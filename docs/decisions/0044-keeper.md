@@ -57,3 +57,7 @@ Real use showed the panel as built was a board of every goal the host ever had: 
 4. The lane becomes Ask: one answer at a time; the brief is no longer shown, its endpoint stays.
 5. Point 6 adds: what arrives while the owner is in the card changes only the words of its foot ("N changes while you're here · show").
 
+## Amended 2026-11-28 (V0.keeper-track-title)
+
+1. Point 4 drops the ↳ parent as a join: an agent starts a thread for a separate topic, so the link joined a finished experiment, the spec it led to and the build of that spec into one goal. A follow-up of the same goal joins through its change group or after.
+2. A track is named after its change group, else its newest thread that is not settled, so a settled first thread no longer names live work; its id stays the oldest thread's.

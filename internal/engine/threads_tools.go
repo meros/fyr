@@ -360,7 +360,7 @@ func (e *Engine) threadTools(s *mcp.Server) {
 		}})
 
 	s.Add(mcp.Tool{Name: "thread_new",
-		Description: "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. At most 12 an hour.",
+		Description: "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. Keeper counts it as a goal of its own; when it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
 		Schema: obj(map[string]any{"cwd": str("The folder to work in (absolute path)."), "text": str("The first message: a full brief."),
 			"title": str("A short title."), "model": str("Optional model id.")}, "cwd", "text"),
 		Call: func(_ context.Context, self string, a map[string]any) (string, error) {

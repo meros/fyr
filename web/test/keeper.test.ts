@@ -42,7 +42,7 @@ test("an evidence chip opens the exact thing", () => {
   assert.equal(refTarget({ kind: "pr", label: "#1" }, TH), null);
 });
 
-// A stack: B's change builds on A's; C is a child thread of B; D is alone.
+// A stack: B's change builds on A's; C is a child thread of B (its own context); D is alone.
 function stack() {
   const ch = (id: string, after?: string[]) => [{ id, key: id, kind: "code", title: id, phase: "review" as const, phaseBy: "agent" as const, createdAt: "", updatedAt: "", ...(after ? { after } : {}) }];
   const a = needsThread("a", "blocked", "approve", { createdAt: "2026-11-14T08:00:00Z", changes: ch("c_a") });
@@ -52,12 +52,12 @@ function stack() {
   return { a, b, c, d };
 }
 
-test("V0.keeper-return-cards (3): a stack, a group or a lineage is one context", () => {
+test("V0.keeper-return-cards (3): a stack or a group is one context; a ↳ child is its own (V0.keeper-track-title)", () => {
   const { a, b, c, d } = stack();
   const k = contextKeys([d, c, b, a]);
   assert.equal(k.a, "a");
   assert.equal(k.b, "a");
-  assert.equal(k.c, "a");
+  assert.equal(k.c, "c");
   assert.equal(k.d, "d");
   const g1 = needsThread("g1", "blocked", "approve", { createdAt: "2026-11-14T09:00:00Z", changes: [{ id: "x", key: "x", kind: "code", title: "x", phase: "review", phaseBy: "agent", group: "Release", createdAt: "", updatedAt: "" }] });
   const g2 = needsThread("g2", "blocked", "approve", { createdAt: "2026-11-14T09:01:00Z", changes: [{ id: "y", key: "y", kind: "code", title: "y", phase: "review", phaseBy: "agent", group: "Release", createdAt: "", updatedAt: "" }] });

@@ -148,7 +148,9 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 		}
 	}
 	// The facts that join. A group and a stack (after) are the agents' own
-	// words: they always join; the ↳ parent joins a few follow-ups. A change
+	// words: they always join. The ↳ parent joins nothing: an agent starts a
+	// thread for a separate topic (V0.keeper-track-title (2)), and a
+	// follow-up of the same goal says so with a group or after. A change
 	// record or a feature branch two threads show joins them only when few
 	// threads share it and they worked on it at about the same time
 	// (V0.keeper-now (3)): a record of a checkout's branch is shown by every
@@ -168,18 +170,7 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 		}
 		shared[k] = append(ms, i)
 	}
-	// A thread that started many threads is a coordinator: each of them is
-	// its own goal, so the ↳ parent joins only a few follow-ups.
-	children := map[string]int{}
-	for _, t := range list {
-		if t.Parent != "" {
-			children[t.Parent]++
-		}
-	}
 	for i, t := range list {
-		if t.Parent != "" && children[t.Parent] <= JoinMaxThreads {
-			union(t.Parent, t.ID)
-		}
 		for _, c := range t.Changes {
 			if c.Dismissed {
 				continue
@@ -258,10 +249,9 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 	return out
 }
 
-// JoinMaxThreads is how many threads may share a change record or a branch,
-// or start from one thread, for that to join them: more is a long-lived
-// checkout, a record every thread shows or a coordinator, not one goal
-// (V0.keeper-now (3)).
+// JoinMaxThreads is how many threads may share a change record or a branch
+// for that to join them: more is a long-lived checkout or a record every
+// thread shows, not one goal (V0.keeper-now (3)).
 const JoinMaxThreads = 6
 
 // JoinWindow is how long after a thread's last activity another may start
@@ -366,12 +356,22 @@ func makeTrack(ms []*Thread, ed TrackEdits) Track {
 
 // trackTitle: the change group's name when the threads share one, else the
 // first thread's title.
+// trackTitle is the track's name: its change group, else the title of its
+// newest thread that is not settled, else its oldest thread's. A settled
+// first thread no longer names the work still going on after it
+// (V0.keeper-track-title (1)); the id stays the oldest thread's, so the
+// track keeps its place.
 func trackTitle(ms []*Thread) string {
 	for _, t := range ms {
 		for _, c := range t.Changes {
 			if g := strings.TrimSpace(c.Group); g != "" && !c.Dismissed {
 				return g
 			}
+		}
+	}
+	for i := len(ms) - 1; i >= 0; i-- {
+		if ms[i].Settle.At == nil {
+			return ms[i].Title
 		}
 	}
 	return ms[0].Title
