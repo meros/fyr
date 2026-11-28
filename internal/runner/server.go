@@ -471,7 +471,16 @@ func (s *Server) link(p *rproc, r *bufio.Reader, enc *encoder) {
 		s.unlink(p, gen)
 		return
 	}
-	go s.ops(p, r, gen)
+	// A write fails once the fyrd hung up, but the frames it sent before
+	// (a close, then a detach) still wait in the socket: the reader must
+	// get them before conn closes the connection under it
+	// (V0.close-then-detach). A link a newer one replaced does not wait:
+	// its fyrd may still hold it open, and the close is what ends the read.
+	read := make(chan struct{})
+	go func() {
+		defer close(read)
+		s.ops(p, r, gen)
+	}()
 
 	var cursor int64
 	exitSent := false
@@ -497,6 +506,7 @@ func (s *Server) link(p *rproc, r *bufio.Reader, enc *encoder) {
 		p.mu.Unlock()
 		for _, l := range batch {
 			if enc.send(frame{Seq: l.seq, Text: l.text}) != nil {
+				<-read
 				return
 			}
 			cursor = l.seq
@@ -504,6 +514,7 @@ func (s *Server) link(p *rproc, r *bufio.Reader, enc *encoder) {
 		if exited && !exitSent {
 			exitSent = true
 			if enc.send(frame{Exit: true, Err: errText}) != nil {
+				<-read
 				return
 			}
 		}
