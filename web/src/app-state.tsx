@@ -5,6 +5,7 @@ import { storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
 import { type Zone, type Dialog, readTheme, usePhone, useViewportVars, useStaticPage, params } from "./app-util.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useNeedsHeld } from "./needs-hold.ts";
 import type { Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useThreadCommands } from "./commands.ts";
@@ -237,7 +238,8 @@ export function useAppState() {
   const arrivalsRef = useRef<Record<string, Arrival>>({});
   // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads change (trackArrivals keeps its state in arrivalsRef); the clock offset is read at that moment
   const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, listThreads, Date.now() + store.clockOffset)), [listThreads]);
-  const sec = useMemo(() => sections(shown, queue, arrivals), [shown, queue, arrivals]);
+  const needsHeldNow = useNeedsHeld(); // V0.keeper-return-cards (3): the owner in Your move holds its order
+  const sec = useMemo(() => sections(shown, queue, arrivals, needsHeldNow), [shown, queue, arrivals, needsHeldNow]);
   // V0.134, V0.169: the two rows (only values with threads in view; a selected one stays) and the empty state, on both
   // fronts.
   /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */

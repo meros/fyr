@@ -1,0 +1,94 @@
+/* Decision 0044: Keeper. The return card docked above the conversation (V0.keeper-return-cards) and the Keeper panel
+   of the Status home (V0.keeper-tracks, -brief, -lane). Facts are plain ink; Keeper's reading has a hollow dot and
+   muted ink. The phone (.m) has 44 px targets and one column: touch, a 360 px screen. */
+
+.kc{margin:8px 12px 0;border-radius:var(--r-l);background:var(--raised);box-shadow:var(--lift-1);min-width:0;flex:0 0 auto}
+.kc.stale{opacity:.92}
+.kc-h{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 12px;min-width:0}
+.kc-who{font:600 12px/16px var(--ui);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-muted);flex:0 0 auto}
+.kc-dec{flex:1 1 auto;min-width:0;font:500 13px/18px var(--ui);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-tag{flex:0 0 auto;font:500 12px/16px var(--ui);color:var(--ink-muted);background:var(--sunken);border-radius:999px;padding:2px 8px}
+.kc-new{flex:0 0 auto}
+.kc-ic{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:var(--r-m);background:transparent;color:var(--ink-muted);cursor:pointer;padding:0}
+.kc-ic:hover{color:var(--ink);background:var(--sunken)}
+.kc-ic svg.up{transform:rotate(180deg)}
+.kc-ic:focus-visible,.kchip:focus-visible,.kt-h:focus-visible,.kt-th:focus-visible,.kp-pill:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
+.kc-b{display:flex;flex-direction:column;gap:10px;padding:2px 12px 12px;max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain}
+.kc-p{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kc-ph{font:600 12px/16px var(--ui);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-muted)}
+.kc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.kc-acts a.btn{text-decoration:none}
+.kc-note{margin:0;font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.kc-how{margin:0;font:400 12px/16px var(--ui);color:var(--ink-muted)}
+
+.kl{margin:0;font:400 13px/19px var(--ui);color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.kl.inf{color:var(--ink-muted);position:relative;padding-left:14px}
+.kl-dot{position:absolute;left:1px;top:6px;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink-muted);box-sizing:border-box}
+.kl-t{margin-right:4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kchip{display:inline-flex;align-items:center;vertical-align:baseline;max-width:100%;margin:0 4px 0 0;padding:0 8px;height:20px;border:0;border-radius:999px;background:var(--sunken);color:var(--harbour);font:500 12px/20px var(--ui);text-decoration:none;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kchip:hover{background:var(--harbour-wash)}
+.kchip.off,.kchip.md-path:not(.on){color:var(--ink-muted);cursor:default;background:var(--sunken)}
+.kchip.code{font-family:var(--mono)}
+.kc-dec.open{color:var(--ink-muted);font-weight:400}
+
+/* The Keeper panel. */
+.kp{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kp-h{display:flex;align-items:center;gap:8px}
+.kp-h>span{flex:1 1 auto;min-width:0}
+.kp-pill{border:0;border-radius:999px;background:var(--harbour-wash);color:var(--harbour);font:500 12px/16px var(--ui);padding:3px 10px;cursor:pointer}
+.kp-host{font:400 12px/16px var(--ui);color:var(--ink);background:var(--sunken);border:0;border-radius:var(--r-m);padding:3px 6px}
+.kp-menu{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r-l);background:var(--raised);box-shadow:var(--lift-1)}
+.kp-grant{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.kp-grant span{display:flex;flex-direction:column}
+.kp-grant b{font:500 13px/18px var(--ui);color:var(--ink)}
+.kp-grant small{font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.kp-budget{margin:4px 0 0;font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.kp-brief{display:flex;flex-direction:column;gap:4px}
+.kp-more-l{margin:0;font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.kp-wait{color:var(--ink-muted)}
+.kp-tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.kt{display:flex;flex-direction:column;gap:4px;padding:8px 12px 10px;border-radius:var(--r-l);background:var(--raised);box-shadow:var(--lift-1);min-width:0}
+.kt-h{display:flex;align-items:center;gap:6px;min-width:0;border:0;background:none;padding:0;cursor:pointer;color:var(--ink);text-align:left;font:500 13px/18px var(--ui);min-height:24px}
+.kt-t{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kt-dot{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--harbour)}
+.kt-st{flex:0 0 auto;font:500 12px/16px var(--ui);color:var(--ink-muted);background:var(--sunken);border-radius:999px;padding:1px 8px}
+.kt-st.live,.kt-st.landed{color:var(--calm)}
+.kt-b{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.kt-threads{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.kt-th{border:0;background:none;padding:2px 0;color:var(--harbour);font:400 13px/18px var(--ui);cursor:pointer;text-align:left;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp-loose{display:flex;flex-direction:column;gap:6px}
+.kp-le{display:flex;align-items:flex-start;gap:8px}
+.kp-le .kl{flex:1 1 auto}
+.kp-lane{display:flex;flex-direction:column;gap:8px}
+.kp-msg{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kp-q{margin:0;align-self:flex-end;max-width:85%;padding:6px 10px;border-radius:var(--r-l);background:var(--sunken);font:400 13px/18px var(--ui);color:var(--ink);overflow-wrap:anywhere}
+.kp-prop{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r-l);background:var(--raised);box-shadow:var(--lift-1)}
+.kp-prop.declined{opacity:.7}
+.kp-plan{margin:0;padding-left:18px;font:400 13px/18px var(--ui);color:var(--ink)}
+.kp-cwd{font:400 12px/16px var(--mono);color:var(--ink-muted)}
+.kp-undo{display:flex;align-items:center;gap:8px;font:400 13px/18px var(--ui);color:var(--ink)}
+.kp-asks{display:flex;flex-wrap:wrap;gap:6px}
+.kp-form{display:flex;gap:8px;min-width:0}
+.kp-in{flex:1 1 auto;min-width:0;height:30px;padding:0 10px;border:0;border-radius:var(--r-m);background:var(--sunken);color:var(--ink);font:400 13px/18px var(--ui)}
+.kp-in:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
+
+/* The phone: 44 px targets for touch, one column for a 360 px screen. */
+.kc.m{margin:8px 12px 0}
+.kc.m .kc-h{min-height:44px}
+.kc.m .kc-ic{width:44px;height:44px}
+.kc.m .kc-dec{font-size:14px}
+.kc.m .kl{font-size:15px;line-height:21px}
+.kc.m .kl-dot{top:7px}
+.kc.m .btn,.kp.m .btn{min-height:44px}
+.kc.m .kchip,.kp.m .kchip{height:32px;line-height:32px;font-size:13px;margin:2px 4px 2px 0}
+.kp.m .kp-tracks{grid-template-columns:1fr}
+.kp.m .kt-h{min-height:44px}
+.kp.m .kt-th{min-height:44px}
+.kp.m .kp-in{height:44px;font-size:16px}
+.kp.m .kc-ic{width:44px;height:44px}
+.kp.m .kp-grant{min-height:44px;align-items:center}
+@media (prefers-reduced-motion: reduce){.kc-ic svg{transition:none}}
+/* A chip sits in a line of text on the phone; its hit area reaches 44 px without making the line taller. */
+.kc.m .kchip,.kp.m .kchip{position:relative;overflow:visible}
+.kc.m .kchip::before,.kp.m .kchip::before{content:"";position:absolute;inset:-6px -2px}

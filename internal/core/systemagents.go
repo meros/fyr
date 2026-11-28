@@ -40,6 +40,8 @@ var SystemJobs = []SystemJob{
 	{ID: JobSetup, Name: "Project setup"},
 	{ID: JobSearch, Name: "Thread search"},
 	{ID: JobApproval, Name: "Tool approvals", DefaultThread: true},
+	{ID: JobKeeper, Name: "Keeper: return cards"},        // V0.keeper-return-cards
+	{ID: JobKeeperLane, Name: "Keeper: briefs and lane"}, // V0.keeper-lane
 }
 
 // IsSystemJob says whether Fyr knows the job.

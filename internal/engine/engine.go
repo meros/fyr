@@ -218,6 +218,7 @@ type Engine struct {
 	titleMu     sync.Mutex
 	titling     map[string]bool
 	searchSlots chan struct{} // V0.ai-search: the searches at once
+	keeper      keeperRT      // decision 0044: Keeper's calls and state
 	// V0.quota-reset-wake: exhausted quota windows observed (profile\x00window
 	// -> resetsAt) and reset frames already sent (thread\x00profile\x00window -> resetsAt), under mu.
 	quotaWindows   map[string]time.Time

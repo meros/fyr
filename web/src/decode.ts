@@ -3,7 +3,7 @@
 // check gets its empty value here, and nothing past this point needs `?? ""`.
 import { decodeHosts } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
-import type { Attention, Change, ChangePhase, Decision, Issue, NewProjectDraft, Offer, OfferRun, Project, StateDTO, Thread } from "./types.ts";
+import type { Attention, Change, ChangePhase, Decision, Issue, KeeperCard, KeeperLine, NewProjectDraft, Offer, OfferRun, Project, StateDTO, Thread } from "./types.ts";
 
 export const str = (v: unknown): string => (typeof v === "string" ? v : "");
 export const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -70,6 +70,15 @@ export function decodeRun(raw: Record<string, unknown>): OfferRun {
 }
 
 /** Slice 2b: a thread is decoded into the state of the host it came in, so its host is that one whatever it says. */
+/** Decision 0044: a return card with its lists present, or null for one the client cannot draw. */
+function decodeKeeper(raw: unknown): KeeperCard | null {
+  if (!raw || typeof raw !== "object") return null;
+  const k = raw as KeeperCard;
+  if (typeof k.for !== "string" || typeof k.at !== "string") return null;
+  const lines = (x: unknown) => records(x).filter((l) => typeof l.text === "string") as unknown as KeeperLine[];
+  return { ...k, why: lines(k.why), did: lines(k.did), means: lines(k.means), look: k.look && typeof k.look.text === "string" ? k.look : null, decision: k.decision && typeof k.decision.text === "string" ? k.decision : null };
+}
+
 export function decodeThread(raw: unknown, host: HostId): Thread {
   const t = obj(raw) as unknown as Thread;
   const a = obj(t.attention);
@@ -97,6 +106,7 @@ export function decodeThread(raw: unknown, host: HostId): Thread {
     runs: records(t.runs).map(decodeRun),
     outbox: arr(t.outbox),
     unavailable: obj(t.unavailable) as Record<string, string>,
+    keeper: decodeKeeper(t.keeper),
     attention: typeof a.section === "string" && typeof a.state === "string" ? ({ ...NO_ATTENTION, ...a } as Attention) : NO_ATTENTION,
   };
 }

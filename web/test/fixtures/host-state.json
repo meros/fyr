@@ -63,6 +63,10 @@
       "name": "thread.dismiss"
     },
     {
+      "label": "Dismiss the return card",
+      "name": "thread.dismissKeeper"
+    },
+    {
       "label": "Dismiss PR",
       "name": "thread.dismissPR"
     },
@@ -297,6 +301,7 @@
         "thread.cancelWait": "Nothing is waited for",
         "thread.cancelWake": "No wake-up is set",
         "thread.dismiss": "No failure to dismiss",
+        "thread.dismissKeeper": "No return card",
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
@@ -351,6 +356,7 @@
         "thread.cancelWait": "Nothing is waited for",
         "thread.cancelWake": "No wake-up is set",
         "thread.dismiss": "No failure to dismiss",
+        "thread.dismissKeeper": "No return card",
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
@@ -423,6 +429,7 @@
         "thread.cancelWait": "Nothing is waited for",
         "thread.cancelWake": "No wake-up is set",
         "thread.dismiss": "No failure to dismiss",
+        "thread.dismissKeeper": "No return card",
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
@@ -480,6 +487,7 @@
         "thread.cancelWait": "Nothing is waited for",
         "thread.cancelWake": "No wake-up is set",
         "thread.dismiss": "No failure to dismiss",
+        "thread.dismissKeeper": "No return card",
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
@@ -533,6 +541,7 @@
         "thread.cancelWait": "Nothing is waited for",
         "thread.cancelWake": "No wake-up is set",
         "thread.dismiss": "No failure to dismiss",
+        "thread.dismissKeeper": "No return card",
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
@@ -590,6 +599,7 @@
         "thread.cancelWait": "Nothing is waited for",
         "thread.cancelWake": "No wake-up is set",
         "thread.dismiss": "No failure to dismiss",
+        "thread.dismissKeeper": "No return card",
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",

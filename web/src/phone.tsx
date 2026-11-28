@@ -56,6 +56,7 @@ import { SavedMark, SetContext, useSaved } from "./settings-rows.tsx";
 import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen, type FilterView } from "./inbox.tsx";
 import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
+import { needsHoldProps } from "./needs-hold.ts";
 import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
 import { drawnRows, type Guest } from "./selection.ts";
 import { PwaControls } from "./pwa-ui.tsx";
@@ -496,7 +497,7 @@ function MInbox(p: PhoneProps) {
           const heads = s.key === "needs" ? needsHeads(shown) : {};
           const hideAt = open ? p.list.hideAt[s.key] : undefined;
           return (
-            <section id={`m-sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
+            <section id={`m-sec-${s.key}`} {...(s.key === "needs" ? needsHoldProps() : {})} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
               <div
                 class={`m-sec${s.key === "seen" && canSettleMerged && !p.list.selecting ? " hasbtn" : ""}`}
                 data-mk={`sec:${s.key}`}
