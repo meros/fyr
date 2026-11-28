@@ -364,6 +364,30 @@ func (f *Front) noteLink(l *link, id, link string) {
 	}
 }
 
+// noteMember puts a record a host just made, with its link and shared
+// values, into this front's copy of that host's projects (V0.project-add-notes).
+// When the host's frame already brought it, only the link and the values are
+// noted. The host's event, when it comes, is the same record.
+func (f *Front) noteMember(l *link, id, link, folder string, vals map[string]any, at time.Time) {
+	f.mu.Lock()
+	known := false
+	for _, p := range l.projects {
+		if pid, _ := p["id"].(string); pid == id {
+			known = true
+		}
+	}
+	if !known {
+		p := map[string]any{"id": id}
+		if folder != "" {
+			p["folder"] = folder
+		}
+		l.projects = append([]map[string]any{f.stampProject(l, p)}, l.projects...)
+	}
+	f.mu.Unlock()
+	f.noteLink(l, id, link)
+	f.noteShared(l, id, vals, at)
+}
+
 // syncLinksLocked sends a link's newest shared values to each online member
 // that keeps older ones (it was offline, or it just joined). The stamp is in
 // the command id, so fronts doing this at once change nothing twice. The
@@ -696,9 +720,11 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 			if err := f.writeLink(ctx, from, link, commandID+":from"); err != nil {
 				return refusal(502, err)
 			}
+			f.noteLink(from.l, from.id, link)
 			if err := f.writeShared(ctx, from.l, from.id, link, vals, at, commandID+":from-shared"); err != nil {
 				return refusal(502, err)
 			}
+			f.noteShared(from.l, from.id, vals, at)
 		}
 		create := map[string]any{"name": vals["name"], "link": link}
 		if folder != "" {
@@ -717,6 +743,10 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 		if err := f.writeShared(ctx, to, id, link, vals, at, commandID+":shared"); err != nil {
 			return refusal(502, err)
 		}
+		// V0.project-add-notes: the front's copy holds the link on both
+		// members once the add is answered, so a second add right after
+		// finds b already a member (409) instead of making a new link.
+		f.noteMember(to, id, link, folder, vals, at)
 		return 200, api.Reply{OK: true, Status: 200, Result: map[string]any{"link": link, "id": host + "/" + id}}
 	})
 }

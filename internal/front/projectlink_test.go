@@ -339,9 +339,13 @@ func TestProjectAdd(t *testing.T) {
 	if ts := b.eng.Snapshot(); len(ts) != 0 {
 		t.Fatalf("a setup thread started: %d", len(ts))
 	}
-	// V0.flaky-project-add: the second add reads the link of the project on
-	// a from the front's copy, which a's stream fills a moment after b's.
-	eventually(t, "the front sees both", func() bool { return frontSees(t, f.URL, onA, link) && frontSees(t, f.URL, ref, link) })
+	// V0.project-add-notes: the second add reads the link from the front's
+	// own copy, which holds it on both members as soon as the add is answered.
+	for _, r := range []string{onA, ref} {
+		if got := copyLink(t, f.URL, r); got != link {
+			t.Fatalf("the front's copy of %s right after the add: %q, want %q", r, got, link)
+		}
+	}
 	if code, rep := add(probe(), "TEST-B", b.home); code != 409 {
 		t.Fatalf("a second member: %d %v", code, rep)
 	}
