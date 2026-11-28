@@ -46,6 +46,19 @@ type Track struct {
 	ChangedAt time.Time    `json:"changedAt"`
 	// Picture is the newest picture its threads showed (an attachment id).
 	Picture string `json:"picture,omitempty"`
+	// Project is the project id of its first thread with one; the engine
+	// fills ProjectName (V0.keeper-now (2)).
+	Project     string `json:"project,omitempty"`
+	ProjectName string `json:"projectName,omitempty"`
+	// Titles are its threads' titles by id, so no thread is named by its id.
+	Titles map[string]string `json:"titles,omitempty"`
+	// Motion, Next and Loose are set by ScopeTracks (V0.keeper-now (1),
+	// (3)): where the track is (waits, stuck, moving, idle, landed), the
+	// one line of what it waits on and the owner's action, and its loose
+	// ends.
+	Motion string       `json:"motion,omitempty"`
+	Next   *TrackNext   `json:"next,omitempty"`
+	Loose  []KeeperLine `json:"loose,omitempty"`
 }
 
 // TrackChange is a change of a track as its card lists it, in stack order.
@@ -58,6 +71,7 @@ type TrackChange struct {
 	URL    string `json:"url,omitempty"`
 	Checks Checks `json:"checks,omitempty"`
 	After  string `json:"after,omitempty"`
+	Repo   string `json:"repo,omitempty"`
 }
 
 // TrackEdits are the owner's own edits of the tracks: a name per track id,
@@ -133,12 +147,37 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 			parent[ra] = rb
 		}
 	}
-	// The facts that join.
+	// The facts that join. A group and a stack (after) are the agents' own
+	// words: they always join; the ↳ parent joins a few follow-ups. A change
+	// record or a feature branch two threads show joins them only when few
+	// threads share it and they worked on it at about the same time
+	// (V0.keeper-now (3)): a record of a checkout's branch is shown by every
+	// thread that ran in that checkout, and joined through it weeks of
+	// unrelated threads became one track.
 	group := map[string]string{}  // group name -> first thread
-	branch := map[string]string{} // repo|branch -> first thread
-	change := map[string]string{} // change id or key -> thread
+	change := map[string]string{} // change id or key -> thread (for after)
+	shared := map[string][]int{}  // change key or repo|branch -> threads, oldest first
+	var sharedKeys []string
+	share := func(k string, i int) {
+		ms := shared[k]
+		if len(ms) > 0 && ms[len(ms)-1] == i {
+			return
+		}
+		if ms == nil {
+			sharedKeys = append(sharedKeys, k)
+		}
+		shared[k] = append(ms, i)
+	}
+	// A thread that started many threads is a coordinator: each of them is
+	// its own goal, so the ↳ parent joins only a few follow-ups.
+	children := map[string]int{}
 	for _, t := range list {
 		if t.Parent != "" {
+			children[t.Parent]++
+		}
+	}
+	for i, t := range list {
+		if t.Parent != "" && children[t.Parent] <= JoinMaxThreads {
 			union(t.Parent, t.ID)
 		}
 		for _, c := range t.Changes {
@@ -149,10 +188,11 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 				if k == "" {
 					continue
 				}
-				if o, ok := change[k]; ok {
-					union(o, t.ID)
-				} else {
+				if _, ok := change[k]; !ok {
 					change[k] = t.ID
+				}
+				if !defaultBranchKey(c.Key) {
+					share("c\x00"+k, i)
 				}
 			}
 			if g := strings.TrimSpace(c.Group); g != "" {
@@ -164,10 +204,26 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 			}
 		}
 		if b := trackBranch(t); b != "" {
-			if o, ok := branch[b]; ok {
-				union(o, t.ID)
-			} else {
-				branch[b] = t.ID
+			share("b\x00"+b, i)
+		}
+	}
+	for _, k := range sharedKeys {
+		ms := shared[k]
+		if len(ms) < 2 || len(ms) > JoinMaxThreads {
+			continue
+		}
+		// In creation order: a thread joins the chain when it started
+		// within JoinWindow of the chain's last activity.
+		head, last := ms[0], lastActive(list[ms[0]])
+		for _, m := range ms[1:] {
+			t := list[m]
+			if t.CreatedAt.After(last.Add(JoinWindow)) {
+				head, last = m, lastActive(t)
+				continue
+			}
+			union(list[head].ID, t.ID)
+			if a := lastActive(t); a.After(last) {
+				last = a
 			}
 		}
 	}
@@ -202,15 +258,57 @@ func BuildTracks(ts []*Thread, ed TrackEdits) []Track {
 	return out
 }
 
+// JoinMaxThreads is how many threads may share a change record or a branch,
+// or start from one thread, for that to join them: more is a long-lived
+// checkout, a record every thread shows or a coordinator, not one goal
+// (V0.keeper-now (3)).
+const JoinMaxThreads = 6
+
+// JoinWindow is how long after a thread's last activity another may start
+// and still join it through a shared record or branch.
+const JoinWindow = 72 * time.Hour
+
+func lastActive(t *Thread) time.Time {
+	if t.ActivityAt.After(t.CreatedAt) {
+		return t.ActivityAt
+	}
+	return t.CreatedAt
+}
+
 // trackBranch is the repo and branch a thread works on, when it is a
 // feature branch ("" for the default branches, which every thread shares).
 func trackBranch(t *Thread) string {
 	b := strings.TrimSpace(t.Branch)
-	switch b {
-	case "", "main", "master", "trunk", "develop", "HEAD":
+	if isDefaultBranch(b) {
 		return ""
 	}
 	return repoOf(t) + "|" + b
+}
+
+// isDefaultBranch: a branch every thread of a repo shares ("main", or a
+// record's "main~2").
+func isDefaultBranch(b string) bool {
+	if i := strings.IndexByte(b, '~'); i > 0 {
+		if _, err := strconv.Atoi(b[i+1:]); err == nil {
+			b = b[:i]
+		}
+	}
+	switch b {
+	case "", "main", "master", "trunk", "develop", "HEAD":
+		return true
+	}
+	return false
+}
+
+// defaultBranchKey: a change key of a checkout on its default branch
+// ("git:<repo>#main~2"), which every thread in that checkout shows.
+func defaultBranchKey(k string) bool {
+	rest, ok := strings.CutPrefix(k, "git:")
+	if !ok {
+		return false
+	}
+	i := strings.LastIndexByte(rest, '#')
+	return i >= 0 && isDefaultBranch(rest[i+1:])
 }
 
 func repoOf(t *Thread) string {
@@ -226,8 +324,13 @@ func makeTrack(ms []*Thread, ed TrackEdits) Track {
 	first := ms[0]
 	tr := Track{ID: "tr_" + first.ID, StartedAt: first.CreatedAt}
 	var latestCard *KeeperCard
+	tr.Titles = map[string]string{}
 	for _, t := range ms {
 		tr.Threads = append(tr.Threads, t.ID)
+		tr.Titles[t.ID] = t.Title
+		if tr.Project == "" {
+			tr.Project = t.ProjectID
+		}
 		if t.ActivityAt.After(tr.ChangedAt) {
 			tr.ChangedAt = t.ActivityAt
 		}
@@ -240,7 +343,7 @@ func makeTrack(ms []*Thread, ed TrackEdits) Track {
 				tc.After = c.After[0]
 			}
 			if p := c.PR; p != nil {
-				tc.PR, tc.URL, tc.Checks = p.Number, p.URL, p.Checks
+				tc.PR, tc.URL, tc.Checks, tc.Repo = p.Number, p.URL, p.Checks, p.Repo
 				if p.Repo != "" && !slices.Contains(tr.Repos, p.Repo) {
 					tr.Repos = append(tr.Repos, p.Repo)
 				}
@@ -354,7 +457,7 @@ func trackFacts(tr Track) []KeeperLine {
 			s = n + " open"
 		}
 		parts = append(parts, s)
-		refs = append(refs, KeeperRef{Kind: "pr", Label: n, URL: c.URL, Thread: c.Thread})
+		refs = append(refs, KeeperRef{Kind: "pr", Label: PRLabel(c.Repo, c.PR), URL: c.URL, Thread: c.Thread})
 		if len(parts) == 4 {
 			break
 		}

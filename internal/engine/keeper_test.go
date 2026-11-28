@@ -108,3 +108,31 @@ func TestParseKeeperWords(t *testing.T) {
 		t.Fatal("prose parsed")
 	}
 }
+
+// V0.keeper-now (1), (2): a thread of a project in its quiet hours is in no
+// track, loose end or count; out of its quiet it is, with the project's
+// name, and a ref to a thread carries its title, never its id.
+func TestKeeperViewHidesQuietProjects(t *testing.T) {
+	h := newHarness(t, time.Minute)
+	id := h.create("hello there")
+	h.wait(id, "the run's end", func(t core.Thread, _ core.Attention) bool { return !t.Running && t.RunEnds > 0 })
+	until := h.e.Now().Add(time.Hour)
+	h.e.mu.Lock()
+	h.e.threads[id].ProjectID = "p_q"
+	h.e.projects["p_q"] = &core.Project{ID: "p_q", Name: "acme", QuietNow: &until}
+	h.e.mu.Unlock()
+	if v := h.e.KeeperView(); len(v.Tracks) != 0 || len(v.Landed) != 0 || v.Counts != (core.KeeperCounts{}) {
+		t.Fatalf("a quiet project's thread is shown: %+v", v)
+	}
+	h.e.mu.Lock()
+	h.e.projects["p_q"].QuietNow = nil
+	h.e.mu.Unlock()
+	v := h.e.KeeperView()
+	if len(v.Tracks) != 1 || v.Tracks[0].ProjectName != "acme" || v.Tracks[0].Titles[id] == "" || v.Tracks[0].Next == nil || v.Headline == "" {
+		t.Fatalf("tracks %+v", v.Tracks)
+	}
+	ref := keeperTrackRefs(v.Tracks)[id]
+	if ref.Label == id || ref.Label != v.Tracks[0].Titles[id] {
+		t.Fatalf("a thread ref is labelled %q", ref.Label)
+	}
+}

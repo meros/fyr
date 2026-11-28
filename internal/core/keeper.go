@@ -271,7 +271,7 @@ func keeperKnownRefs(t *Thread) map[string]KeeperRef {
 			continue
 		}
 		n := "#" + strconv.Itoa(p.Number)
-		out[n] = KeeperRef{Kind: "pr", Label: n, URL: p.URL}
+		out[n] = KeeperRef{Kind: "pr", Label: PRLabel(p.Repo, p.Number), URL: p.URL}
 		for _, f := range p.FailedChecks {
 			out["check:"+f] = KeeperRef{Kind: "check", Label: f, URL: p.URL + "/checks"}
 		}
@@ -299,7 +299,21 @@ func fact(text string, refs ...KeeperRef) KeeperLine {
 }
 
 func prRef(p *PR) KeeperRef {
-	return KeeperRef{Kind: "pr", Label: "#" + strconv.Itoa(p.Number), URL: p.URL}
+	return KeeperRef{Kind: "pr", Label: PRLabel(p.Repo, p.Number), URL: p.URL}
+}
+
+// PRLabel is a PR's chip words: the repo's short name and the number
+// ("web #12"), or "#12" when the repo is not known (V0.keeper-now (2)).
+func PRLabel(repo string, n int) string {
+	num := "#" + strconv.Itoa(n)
+	repo = strings.TrimSuffix(strings.TrimSpace(repo), ".git")
+	if i := strings.LastIndexByte(repo, '/'); i >= 0 {
+		repo = repo[i+1:]
+	}
+	if repo == "" {
+		return num
+	}
+	return repo + " " + num
 }
 
 // keeperChanges are the changes a card speaks of: the thread's own code
@@ -350,7 +364,7 @@ func KeeperFacts(t *Thread) []KeeperLine {
 			continue
 		}
 		r := prRef(p)
-		n := r.Label
+		n := "#" + strconv.Itoa(p.Number)
 		switch {
 		case c.Phase == PhaseLive:
 			out = append(out, fact(n+" is live.", r))
