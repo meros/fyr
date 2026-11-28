@@ -15,7 +15,7 @@ import { useKeyboard } from "./app-keyboard.tsx";
 import { useHostActions } from "./app-hosts.tsx";
 import { usePhoneNav } from "./app-nav.tsx";
 import type { Thread } from "./types.ts";
-import { createApi } from "./api.ts";
+import { createApi, MOCK_OK_HOLD } from "./api.ts";
 import { ApiContext } from "./api-context.ts";
 import {
   sectionOf,
@@ -131,7 +131,7 @@ function App() {
           status={
             <>
               <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} phone />
-              <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} phone onRestartNow={() => void restartNow()} />
+              <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} phone onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
             </>
           }
           overlay={
@@ -166,7 +166,7 @@ function App() {
   return (
     <div class="shell">
       <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} />
-      <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} />
+      <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
       {ctxMenu}
       <PreviewViewer />
       <FileViewer />

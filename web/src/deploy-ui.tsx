@@ -24,6 +24,7 @@ export function DeployBanner({
   conn,
   phone,
   onRestartNow,
+  holdOk,
 }: {
   p: DeployProgress | null;
   threads: Record<string, Thread>;
@@ -32,6 +33,8 @@ export function DeployBanner({
   phone?: boolean;
   /** V0.83: confirm, then stop the drain and switch now */
   onRestartNow?: () => void;
+  /** V0.deploy-done-hold: the mock's ?okhold=1; a success stays until the page is left (the layout check) */
+  holdOk?: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
   const [hidden, setHidden] = useState<string | null>(readDismissed); // #85: a dismissed result stays dismissed on reload
@@ -51,11 +54,11 @@ export function DeployBanner({
   const seenAt = seen?.key === key ? seen.at : null;
   // V0.118 (2): a success goes by itself after a few seconds, and stays gone after a reload (#85's key)
   useEffect(() => {
-    if (line?.tone !== "ok" || seenAt === null || hidden === key) return;
+    if (line?.tone !== "ok" || seenAt === null || hidden === key || holdOk) return;
     const tm = setTimeout(() => (setHidden(key), saveDismissed(key)), Math.max(0, OK_SHOW_MS - (Date.now() - seenAt)));
     return () => clearTimeout(tm);
-  }, [line?.tone, seenAt, key, hidden]);
-  if (!line || hidden === key || !deployShown(p, line, seenAt, now)) return null;
+  }, [line?.tone, seenAt, key, hidden, holdOk]);
+  if (!line || hidden === key || !deployShown(p, line, holdOk ? null : seenAt, now)) return null;
   return (
     <div class={`dbn ${line.tone}${phone ? " m" : ""}${open ? " open" : ""}`} role="status" aria-live="polite">
       <button class="dbn-x" aria-expanded={open} title={open ? "Show less" : line.text} onClick={() => setOpen(!open)}>

@@ -3232,6 +3232,9 @@ section('V0.152', async (h) => {
 // the phone width, with the thread open (its composer and send button) and with the details opened, the status's box
 // overlaps no button, field or composer outside it (the rail's buttons included), sits below the top safe area and
 // inside the screen; a client-only update shows none; a success goes by itself; a failure stays with Details and ×.
+// V0.deploy-done-hold: a success lives 5 s from when the page first sees it, and under load the page's start alone
+// took that long, so the done phase measures a held success (?okhold=1) and then checks, on a page without the hold,
+// that the success goes by its own timer.
 const OVER_CONTROLS = `(() => {
   const e = document.querySelector('.dbn');
   if (!e) return null;
@@ -3260,13 +3263,16 @@ const PHASES = ["build", "test", "drain", "switch", "failed", "done"];
 for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 390, 844, true], ["phone", 360, 640, true]]) {
   for (const ph of PHASES) section(`V0.118 ${label} ${w}×${h} ${ph}`, async ({ send, evaluate, waitFor, settle, navigate, openScreen }) => {
     const ctx = `V0.118 ${label} ${w}×${h} ${ph}`;
-    try {
-      if (mobile) await openScreen({ url: `?mock=rail&open=t_mapperf&deploy=${ph}` }, w, h);
+    const open = async (q) => {
+      if (mobile) await openScreen({ url: `?mock=rail&open=t_mapperf&deploy=${ph}${q}` }, w, h);
       else {
         await send("Emulation.setTouchEmulationEnabled", { enabled: false });
         await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-        await navigate(`${origin}/?mock=rail&open=t_mapperf&deploy=${ph}`, "!!document.querySelector('.cmp')");
+        await navigate(`${origin}/?mock=rail&open=t_mapperf&deploy=${ph}${q}`, "!!document.querySelector('.cmp')");
       }
+    };
+    try {
+      await open(ph === "done" ? "&okhold=1" : "");
       await waitFor(`!!document.querySelector('.dbn')`, { soft: true });
       const b = await evaluate(OVER_CONTROLS);
       check(!!b, `${ctx}: no update status`);
@@ -3286,8 +3292,12 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 39
       const o = await evaluate(OVER_CONTROLS);
       check(!!o && o.hits.length === 0 && o.bottom <= o.vh, `${ctx} opened: the status covers ${JSON.stringify(o?.hits)} (${JSON.stringify(o)})`);
       if (ph === "done") {
-        await waitFor(`!document.querySelector('.dbn')`, { soft: true, timeout: 9000 });
-        check(!(await evaluate(`!!document.querySelector('.dbn')`)), `${ctx}: a success does not go by itself`);
+        // Without the hold the success goes by its own timer: it records itself dismissed (#85) and leaves the page.
+        await evaluate(`localStorage.removeItem('fyr.deploy.dismissed')`);
+        await open("");
+        const gone = `!document.querySelector('.dbn') && /^done:/.test(localStorage.getItem('fyr.deploy.dismissed') ?? '')`;
+        await waitFor(gone, { soft: true, timeout: 30_000 });
+        check(await evaluate(gone), `${ctx}: a success does not go by itself`);
       }
       if (ph === "failed") {
         await evaluate(`document.querySelector('.dbn button[aria-label=Dismiss]')?.click()`);
