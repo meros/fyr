@@ -103,3 +103,52 @@ test("V0.keeper-brief: a brief is due on a return after 30 min, in the morning a
   assert.equal(briefDue(iso(day(17)), iso(day(17, 50)), day(18, 5)), "wrap");
   assert.equal(briefDue(iso(day(18, 10)), iso(day(18, 6)), day(18, 20)), null);
 });
+
+// V0.keeper-now: the Now card merged over the hosts: threads become refs, projects merge by name, the anchor is the
+// newest Mark seen; a picked project keeps only its own; the held line counts what differs.
+import { filterNow, foldedLine, lanePairs, mergeNow, nowChanges, orderProjects, sinceWords } from "../src/keeper.ts";
+import type { KeeperView } from "../src/keeper.ts";
+import type { HostId } from "../src/hostid.ts";
+
+const view = (extra: Partial<KeeperView>): KeeperView => ({ tracks: [], looseEnds: [], lane: [], grants: {}, budget: { day: "", used: {}, max: {} }, exceptions: [], projects: [], settle: [], ...extra });
+
+test("V0.keeper-now: two hosts' views are one card", () => {
+  const a = "AAAA" as HostId;
+  const b = "BBBB" as HostId;
+  const m = mergeNow([
+    { host: a, view: view({ anchor: "2026-11-28T10:00:00Z", seenFront: "phone:x1", exceptions: [{ key: "k", kind: "not-live", title: "Merged 2 h ago, not live yet", text: "x", thread: "t_1", button: "Open thread", threads: ["t_1"], projectName: "Fyr" }], projects: [{ id: "p1", name: "Fyr", merged: [{ thread: "t_1", title: "One", at: "" }], notLive: [], goals: [] }] }) },
+    { host: b, view: view({ anchor: "2026-11-28T12:00:00Z", seenFront: "computer:y2", projects: [{ id: "p9", name: "fyr", merged: [{ thread: "t_2", title: "Two", at: "" }], notLive: [], goals: [{ track: "tr_t_3", title: "Goal", stage: "building", threads: ["t_3", "t_4"], titles: { t_3: "Three", t_4: "Four" }, working: "t_4" }] }, { id: "p2", name: "Garden", merged: [], notLive: [], goals: [] }] }) },
+  ]);
+  assert.equal(m.anchor, "2026-11-28T12:00:00Z");
+  assert.equal(m.front, "computer:y2");
+  assert.equal(m.exceptions[0].thread, "AAAA/t_1");
+  assert.equal(m.projects.length, 2);
+  assert.deepEqual(m.projects[0].merged.map((x) => x.id), ["AAAA/t_1", "BBBB/t_2"]);
+  assert.deepEqual(m.projects[0].goals[0].threads, [{ id: "BBBB/t_3", title: "Three" }, { id: "BBBB/t_4", title: "Four" }]);
+  assert.equal(m.projects[0].goals[0].working, "BBBB/t_4");
+  const f = filterNow(m, "Garden");
+  assert.equal(f.exceptions.length, 0);
+  assert.deepEqual(f.projects.map((p) => p.name), ["Garden"]);
+  assert.deepEqual(orderProjects(m.projects, ["Garden", "Fyr"]).map((p) => p.name), ["Garden", "Fyr"]);
+  assert.equal(foldedLine(m), "1 needs a look · 1 goal moving · 2 merged since " + new Date("2026-11-28T12:00:00Z").toTimeString().slice(0, 5));
+  // The held line: an exception gone and a project's count changed are two changes.
+  const next = { ...m, exceptions: [], projects: [{ ...m.projects[0], merged: m.projects[0].merged.slice(0, 1) }, m.projects[1]] };
+  assert.equal(nowChanges(m, next), 2);
+  assert.equal(nowChanges(m, m), 0);
+});
+
+test("V0.keeper-now: the header names when and on which front the owner looked", () => {
+  const now = new Date(2026, 10, 28, 20, 30).getTime();
+  const at = new Date(2026, 10, 28, 19, 5).toISOString();
+  assert.equal(sinceWords(at, "phone:me", "phone:me", now), "since you looked 19:05 on this phone");
+  assert.equal(sinceWords(at, "computer:x", "phone:me", now), "since you looked 19:05 on the computer");
+  assert.equal(sinceWords(new Date(2026, 10, 27, 22, 10).toISOString(), "computer:x", "phone:me", now), "since you looked yesterday 22:10 on the computer");
+  assert.equal(sinceWords(null, null, "phone:me", now), "the last day");
+});
+
+test("V0.keeper-now: Ask shows one answer; the lane is questions and their answers", () => {
+  const q = (id: string) => ({ id, from: "owner" as const, text: id, at: "" });
+  const a = (id: string) => ({ id, from: "keeper" as const, lines: [], at: "" });
+  const pairs = lanePairs([q("q1"), a("a1"), q("q2"), q("q3"), a("a3")]);
+  assert.deepEqual(pairs.map((x) => `${x.q.id}:${x.a?.id ?? ""}`), ["q1:a1", "q2:", "q3:a3"]);
+});

@@ -356,13 +356,15 @@ export function FilterRow({ f, now, openProject }: { f: FilterView; now: number;
             ×
           </button>
         )}
-        {f.projects.map(({ project: p, n: k, selected }) => {
+        {f.projects.map(({ project: p, n: k, selected, waits }) => {
           // V0.46: a project in its quiet hours says so. V0.114: picking it here opens it only after the hold.
           const note = quietNote(p, now);
           return (
             <button class={`pfc${selected ? " on" : ""}${note ? " quiet" : ""}`} aria-pressed={selected} style={{ "--pc": colorVar(p.color, p.name) }} title={`${p.name}: ${n(k)}${note ? ` · ${note}, hidden from the inbox` : ""}`} onClick={() => f.setProject(selected ? null : p.id ?? null)}>
               <ProjectIcon project={p} name={p.name} size={16} />
               <span class="ell">{p.name}</span>
+              {/* V0.keeper-now: something of it waits for you; Keeper's overview does not count it again */}
+              {waits && <i class="pfd" aria-label="waits for you" />}
               {note && selected && <span class="pfq">{note}</span>}
             </button>
           );

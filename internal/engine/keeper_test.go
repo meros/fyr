@@ -136,3 +136,24 @@ func TestKeeperViewHidesQuietProjects(t *testing.T) {
 		t.Fatalf("a thread ref is labelled %q", ref.Label)
 	}
 }
+
+// V0.keeper-now (5): the anchor moves only by Mark seen, carries the front
+// that set it, never moves back, and a front's newer anchor counts.
+func TestKeeperSeenAnchor(t *testing.T) {
+	h := newHarness(t, time.Minute)
+	at := h.e.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	if r := h.cmd(core.KindKeeperSet, "", core.Args{"op": "seen", "at": at.Format(time.RFC3339), "front": "phone:ab12"}); !r.OK {
+		t.Fatalf("seen %+v", r)
+	}
+	v := h.e.KeeperView()
+	if !v.SeenAt.Equal(at) || v.SeenFront != "phone:ab12" || !v.Anchor.Equal(at) {
+		t.Fatalf("anchor %v %q", v.SeenAt, v.SeenFront)
+	}
+	if r := h.cmd(core.KindKeeperSet, "", core.Args{"op": "seen", "at": at.Add(-time.Hour).Format(time.RFC3339), "front": "desktop:cd34"}); !r.OK || h.e.KeeperView().SeenFront != "phone:ab12" {
+		t.Fatalf("an older Mark seen moved the anchor back %+v", r)
+	}
+	later := at.Add(30 * time.Minute)
+	if v := h.e.KeeperViewSince(later); !v.Anchor.Equal(later) || v.Exceptions == nil || v.Projects == nil || v.Settle == nil {
+		t.Fatalf("since %+v", v.Anchor)
+	}
+}

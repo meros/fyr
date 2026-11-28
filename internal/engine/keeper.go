@@ -61,9 +61,11 @@ type KeeperState struct {
 	Grants map[string]string `json:"grants,omitempty"`
 	Brief  *KeeperBrief      `json:"brief,omitempty"`
 	Lane   []KeeperMsg       `json:"lane,omitempty"`
-	// SeenAt is when the owner last looked at the Keeper view: the brief and
-	// the tracks' dots are "since you looked".
-	SeenAt time.Time `json:"seenAt,omitzero"`
+	// SeenAt is the owner's anchor, "since you looked" (V0.keeper-now (5)):
+	// set only by Mark seen, on every host; SeenFront names the front that
+	// set it ("phone:<id>", "desktop:<id>").
+	SeenAt    time.Time `json:"seenAt,omitzero"`
+	SeenFront string    `json:"seenFront,omitempty"`
 }
 
 // KeeperBrief is the brief of what changed since the owner looked.
@@ -136,11 +138,20 @@ type KeeperView struct {
 	LandedSince time.Time         `json:"landedSince"`
 	Older       int               `json:"older,omitempty"`
 	LooseEnds   []core.LooseEnd   `json:"looseEnds"`
-	Brief       *KeeperBrief      `json:"brief,omitempty"`
-	Lane        []KeeperMsg       `json:"lane"`
-	Grants      map[string]string `json:"grants"`
-	SeenAt      time.Time         `json:"seenAt,omitzero"`
-	Budget      KeeperBudget      `json:"budget"`
+	// The Now card (V0.keeper-now (5)): trouble a row cannot show, the
+	// overview per project since Anchor, and what is ready to settle.
+	Exceptions []core.KeeperException `json:"exceptions"`
+	Projects   []core.KeeperProject   `json:"projects"`
+	Settle     []core.KeeperSettle    `json:"settle"`
+	// Anchor is the "since" the overview counts from: the front's (the
+	// newest of its hosts') or this host's SeenAt; SeenFront who set it.
+	Anchor    time.Time         `json:"anchor,omitzero"`
+	SeenFront string            `json:"seenFront,omitempty"`
+	Brief     *KeeperBrief      `json:"brief,omitempty"`
+	Lane      []KeeperMsg       `json:"lane"`
+	Grants    map[string]string `json:"grants"`
+	SeenAt    time.Time         `json:"seenAt,omitzero"`
+	Budget    KeeperBudget      `json:"budget"`
 }
 
 // KeeperBudget is the day's use of each job.
@@ -490,12 +501,7 @@ func (e *Engine) keeperScope(seenAt time.Time) (core.TrackScope, []core.LooseEnd
 	tracks := e.KeeperTracks()
 	ts := e.keeperVisible()
 	now := e.Now()
-	att := make(map[string]core.Attention, len(ts))
-	e.mu.Lock()
-	for _, t := range ts {
-		att[t.ID] = core.ComputeWith(t, e.views[t.ID], now, e.autoMergeOn)
-	}
-	e.mu.Unlock()
+	att := e.keeperAttention(ts)
 	loose := core.LooseEnds(ts, tracks, now)
 	sc := core.ScopeTracks(tracks, ts, att, loose, seenAt, now)
 	shown := map[string]bool{}
@@ -511,15 +517,69 @@ func (e *Engine) keeperScope(seenAt time.Time) (core.TrackScope, []core.LooseEnd
 	return sc, kept, ts
 }
 
-// KeeperView is GET /api/keeper.
-func (e *Engine) KeeperView() KeeperView {
+// keeperAttention is each thread's attention for the owner.
+func (e *Engine) keeperAttention(ts []*core.Thread) map[string]core.Attention {
+	now := e.Now()
+	att := make(map[string]core.Attention, len(ts))
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, t := range ts {
+		att[t.ID] = core.ComputeWith(t, e.views[t.ID], now, e.autoMergeOn)
+	}
+	return att
+}
+
+// KeeperView is GET /api/keeper, from this host's anchor.
+func (e *Engine) KeeperView() KeeperView { return e.KeeperViewSince(time.Time{}) }
+
+// KeeperViewSince is GET /api/keeper?since=: since is the front's anchor
+// (the newest Mark seen of all its hosts), zero for this host's own.
+func (e *Engine) KeeperViewSince(since time.Time) KeeperView {
 	e.keeper.mu.Lock()
 	s := e.keeperLoad()
 	b := e.keeperBudgetLocked()
 	e.keeper.mu.Unlock()
-	sc, loose, _ := e.keeperScope(s.SeenAt)
+	anchor := s.SeenAt
+	if since.After(anchor) {
+		anchor = since
+	}
+	now := e.Now()
+	sc, loose, ts := e.keeperScope(anchor)
+	att := e.keeperAttention(ts)
+	from := anchor
+	if from.IsZero() {
+		from = now.Add(-core.LandedWithin)
+	}
 	v := KeeperView{Tracks: sc.Tracks, Landed: sc.Landed, Headline: sc.Headline, Counts: sc.Counts, LandedSince: sc.Since, Older: sc.Older,
-		LooseEnds: loose, Brief: s.Brief, Lane: s.Lane, Grants: s.Grants, SeenAt: s.SeenAt, Budget: b}
+		LooseEnds: loose, Brief: s.Brief, Lane: s.Lane, Grants: s.Grants, SeenAt: s.SeenAt, Budget: b,
+		Exceptions: core.Exceptions(ts, now), Projects: core.ProjectOverview(ts, sc, from, now), Settle: core.ReadyToSettle(ts, att, now),
+		Anchor: anchor, SeenFront: s.SeenFront}
+	e.mu.Lock()
+	name := func(id string) string {
+		if p := e.projects[id]; p != nil {
+			return p.Name
+		}
+		return ""
+	}
+	for i := range v.Exceptions {
+		v.Exceptions[i].ProjectName = name(v.Exceptions[i].Project)
+	}
+	for i := range v.Settle {
+		v.Settle[i].ProjectName = name(v.Settle[i].Project)
+	}
+	for i := range v.Projects {
+		v.Projects[i].Name = name(v.Projects[i].ID)
+	}
+	e.mu.Unlock()
+	if v.Exceptions == nil {
+		v.Exceptions = []core.KeeperException{}
+	}
+	if v.Projects == nil {
+		v.Projects = []core.KeeperProject{}
+	}
+	if v.Settle == nil {
+		v.Settle = []core.KeeperSettle{}
+	}
 	if v.Tracks == nil {
 		v.Tracks = []core.Track{}
 	}
@@ -599,7 +659,22 @@ func (e *Engine) keeperSet(a map[string]any) (KeeperView, error) {
 			s.Edits.Leave[th] = true
 			delete(s.Edits.Join, th)
 		case "seen":
-			s.SeenAt = e.Now()
+			// Mark seen (V0.keeper-now (5)): the front sends the same at to
+			// every host; an older one never moves the anchor back.
+			at := e.Now()
+			if raw := str("at"); raw != "" {
+				t, err := time.Parse(time.RFC3339, raw)
+				if err != nil {
+					return fmt.Errorf("seen: at %q is not a time", raw)
+				}
+				if t.After(at.Add(time.Minute)) {
+					t = at // a front's clock ahead of the host's
+				}
+				at = t
+			}
+			if at.After(s.SeenAt) {
+				s.SeenAt, s.SeenFront = at, clipStart(oneLine(str("front")), 80)
+			}
 		case "proposal":
 			id, st := str("id"), str("state")
 			if st != "accepted" && st != "declined" {

@@ -334,7 +334,8 @@ func makeTrack(ms []*Thread, ed TrackEdits) Track {
 		if t.ActivityAt.After(tr.ChangedAt) {
 			tr.ChangedAt = t.ActivityAt
 		}
-		if k := t.Keeper; k != nil && !k.Stale && (latestCard == nil || k.At.After(latestCard.At)) {
+		// V0.keeper-now (5): a reading is dropped when a fact it read changed after it.
+		if k := cardFresh(t); k != nil && (latestCard == nil || k.At.After(latestCard.At)) {
 			latestCard = k
 		}
 		for _, c := range keeperChanges(t) {

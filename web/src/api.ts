@@ -128,7 +128,7 @@ export interface Api {
   /** The PR tab (V0.43): the thread's PR as the host reads it; fresh skips the host's 30 s cache. */
   prDetail(host: HostId, threadId: string, fresh?: boolean, prUrl?: string): Promise<PrReply>;
   /** Decision 0044: the host's Keeper: its tracks, loose ends, brief and lane. Optional: an older host has none. */
-  keeper?(host: HostId): Promise<Result<KeeperView>>;
+  keeper?(host: HostId, since?: string): Promise<Result<KeeperView>>;
   /** V0.keeper-brief: the brief of what changed since the owner looked (a model call). */
   keeperBrief?(host: HostId, kind: "return" | "morning" | "wrap"): Promise<Result<KeeperBrief>>;
   /** V0.keeper-lane: ask Keeper in its lane; `track` is the track asked about. */
@@ -764,7 +764,7 @@ function createHttpApi(): Api {
     },
     forwardUrl: (host, threadId, port, rest) => forwardOpenPath(host, bare(host, threadId), port, rest),
     fileUrl: (host, threadId, path) => (host ? hostUrl(host, `/threads/${encodeURIComponent(bare(host, threadId))}/files?path=${encodeURIComponent(path)}`) : ""),
-    keeper: (host) => read(hostPath(host, "/keeper"), object<KeeperView>),
+    keeper: (host, since) => read(hostPath(host, since ? `/keeper?since=${encodeURIComponent(since)}` : "/keeper"), object<KeeperView>), // V0.keeper-now: since is the front's anchor
     keeperBrief: (host, kind) => read(hostPath(host, "/keeper/brief"), object<KeeperBrief>, { method: "POST", body: { kind }, timeoutMs: SEARCH_TIMEOUT_MS }),
     keeperAsk: (host, text, track) => read(hostPath(host, "/keeper/ask"), object<KeeperMsg>, { method: "POST", body: { text, track: track ?? "" }, timeoutMs: SEARCH_TIMEOUT_MS }),
     searchThreads: (host, query, ids, signal) => read(hostPath(host, "/search"), (j) => arr<SearchHit>(obj(j).hits), { method: "POST", body: { query, ids }, signal, timeoutMs: SEARCH_TIMEOUT_MS }),

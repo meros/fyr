@@ -5,7 +5,9 @@
 // U26 (never interrupt): nothing here takes the focus or moves what the owner reads. A return card that arrives while
 // the thread is open does not dock under the owner: a docked card keeps its place and offers "New card" in its header
 // line (same height), and with no card docked the new one waits for the next visit (its decision is on the row already).
-// The panel holds new data while the owner types in the lane or the pointer is over it, and offers "N updates".
+// The Now card (V0.keeper-now) keeps its height and order while the owner points at it, touches or scrolls it, or types
+// in Ask: what arrives meanwhile waits behind one line of the card's foot ("2 changes while you're here · show"), a line
+// that is always there, so its words change and nothing moves. A dialog (a phone sheet) opens only from the owner's press.
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
@@ -14,33 +16,50 @@ import { ref as refOf } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
 import {
   GRANTS,
-  STAGE_LABEL,
-  briefDue,
   cardKey,
   cardParts,
   decisionLabel,
   dockedCard,
+  filterNow,
+  foldedLine,
+  mergeNow,
+  newestAnchor,
+  nowChanges,
+  lanePairs,
+  nowEmpty,
+  orderProjects,
   proposalLabel,
   proposalSteps,
   refLabel,
   refTarget,
-  trackChanged,
+  sinceWords,
+  stageWord,
   type Grant,
   type KeeperMsg,
   type KeeperProposal,
   type KeeperView,
-  type Track,
+  type NowException,
+  type NowGoal,
+  type NowItem,
+  type NowModel,
+  type NowProject,
+  type NowSettle,
 } from "./keeper.ts";
+import { runningLine } from "./home.ts";
+import { TOUCH_HOLD_MS } from "./needs-hold.ts";
 import { storedGet, storedSet } from "./prefs.ts";
-import { clockTime } from "./format.ts";
+import { clockTime, relTime } from "./format.ts";
+import type { ComponentChildren } from "preact";
 import type { KeeperCard, KeeperDecision, KeeperLine, KeeperRef, Thread } from "./types.ts";
 
 const FOLD_KEY = "fyr.keeper.fold:";
 
-/** One evidence chip: it opens the exact thing (a PR, a check run, a file line, a thread, a track). */
-function Chip({ r, host, onOpen, onTrack }: { r: KeeperRef; host: string; onOpen?: (id: string) => void; onTrack?: (id: string) => void }) {
+/** One evidence chip: it opens the exact thing (a PR, a check run, a file line, a thread, a track). A thread is named by
+ *  its title (V0.keeper-now): the host's label, else the title the front holds, never the id. */
+function Chip({ r, host, onOpen, onTrack, titles }: { r: KeeperRef; host: string; onOpen?: (id: string) => void; onTrack?: (id: string) => void; titles?: Record<string, Thread> }) {
   const to = refTarget(r, host);
-  const label = refLabel(r);
+  let label = refLabel(r);
+  if (r.kind === "thread" && (!label || /^t_[0-9a-f]+$/.test(label))) label = (to?.kind === "thread" && titles?.[to.id]?.title) || "a thread";
   if (!to) return <span class="kchip off">{label}</span>;
   if (to.kind === "url")
     return (
@@ -64,14 +83,14 @@ function Chip({ r, host, onOpen, onTrack }: { r: KeeperRef; host: string; onOpen
 }
 
 /** One of Keeper's sentences: a fact plain, an inference with the hollow dot in muted ink. */
-export function KLine({ l, host, onOpen, onTrack }: { l: KeeperLine; host: string; onOpen?: (id: string) => void; onTrack?: (id: string) => void }) {
+export function KLine({ l, host, onOpen, onTrack, titles }: { l: KeeperLine; host: string; onOpen?: (id: string) => void; onTrack?: (id: string) => void; titles?: Record<string, Thread> }) {
   return (
     <p class={`kl ${l.kind === "inferred" ? "inf" : "fact"}`}>
       {l.kind === "inferred" && <span class="kl-dot" aria-hidden="true" />}
       {l.kind === "inferred" && <span class="vh">Keeper's reading: </span>}
       <span class="kl-t">{l.text}</span>
       {(l.refs ?? []).map((r, i) => (
-        <Chip key={i} r={r} host={host} onOpen={onOpen} onTrack={onTrack} />
+        <Chip key={i} r={r} host={host} onOpen={onOpen} onTrack={onTrack} titles={titles} />
       ))}
     </p>
   );
@@ -203,178 +222,594 @@ function DecisionButton({ d, run, setTab }: { d: KeeperDecision; run: DockProps[
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The Keeper panel of the Status home (V0.keeper-tracks, V0.keeper-brief, V0.keeper-lane, V0.keeper-steer).
+// V0.keeper-now: the Now card. One component on both fronts: the phone draws it at the top of the inbox screen (under
+// the project chips), the desktop in the right pane while no thread is open. The phone's differences, each for its
+// reason: it folds to one line by default when nothing needs a look and caps its height at 40% of the screen (a small
+// screen: the inbox must start above the fold), "N more" and Ask open a sheet on press (no room to expand in place),
+// and its targets are 44 px (touch).
 
-interface PanelProps {
-  /** the hosts with a Keeper, the first is the lane's */
+interface NowProps {
+  /** the online hosts with a Keeper; Ask goes to the first */
   hosts: { id: HostId; name: string }[];
-  /** every thread the front holds, by ref, for titles */
+  /** every thread the front holds, by ref: titles and the live activity line */
   threads: Record<string, Thread>;
+  /** the owner's project order (names) */
+  projectOrder: string[];
+  /** the inbox's picked project (its name), or null */
+  project: string | null;
   now: number;
   phone?: boolean;
+  /** the desktop's day line, in the card's header */
+  day?: ComponentChildren;
   onOpen(id: string): void;
 }
 
 const ASKS = ["Where do things stand?", "What can I close?", "What should I do first?"];
-const UNDO_MS = 5000;
+const EXC_CAP = 3;
+const UNDO_MS = 10_000;
+const FRONT_KEY = "fyr.keeper.front";
+const OPEN_KEY = "fyr.keeper.open";
+const WRONG_KEY = "fyr.keeper.notRight";
+const ANSWER_KEY = "fyr.keeper.answerShut";
 
-/** The panel: the brief, the tracks, the loose ends and the lane, for one host. */
-export function KeeperPanel(p: PanelProps) {
+/** This device as the anchor names it: `phone:<id>` or `computer:<id>`, the id random and kept on the device. */
+function myFront(phone: boolean): string {
+  let id = storedGet(FRONT_KEY);
+  if (!id) {
+    id = Math.random().toString(36).slice(2, 8);
+    storedSet(FRONT_KEY, id);
+  }
+  return `${phone ? "phone" : "computer"}:${id}`;
+}
+
+function readSet(key: string): Set<string> {
+  try {
+    return new Set(JSON.parse(storedGet(key) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+/** A sheet over the phone's screen; it opens only from the owner's press and closes on its backdrop or Close. */
+function KSheet({ title, onClose, children }: { title: string; onClose(): void; children: ComponentChildren }) {
+  return (
+    <div class="ksheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="ksheet" role="dialog" aria-label={title}>
+        <div class="ksheet-h">
+          <b>{title}</b>
+          <button type="button" class="btn sm" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div class="ksheet-b">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function KeeperNow(p: NowProps) {
   const api = useApi();
-  const [hi, setHi] = useState(0);
-  const host = p.hosts[Math.min(hi, p.hosts.length - 1)];
-  const [view, setView] = useState<KeeperView | null>(null);
-  const [pending, setPending] = useState<KeeperView | null>(null);
-  const [briefing, setBriefing] = useState(false);
-  const [openTrack, setOpenTrack] = useState<string | null>(null);
-  const [menu, setMenu] = useState(false);
-  const [text, setText] = useState("");
-  const [asking, setAsking] = useState<string | null>(null);
-  const [askErr, setAskErr] = useState("");
-  const [undo, setUndo] = useState<{ label: string; steps: { action: string; id: string }[]; until: number } | null>(null);
+  const [shown, setShown] = useState<NowModel | null>(null);
+  const [pending, setPending] = useState<NowModel | null>(null);
+  const shownRef = useRef<NowModel | null>(null);
+  const show = (m: NowModel) => {
+    shownRef.current = m;
+    setShown(m);
+    setPending(null);
+  };
+  const [lanes, setLanes] = useState<{ host: HostId; view: KeeperView }[]>([]);
   const holding = useRef(false);
+  const touchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const anchor = useRef<string | null>(null);
   const root = useRef<HTMLElement>(null);
-  const briefAsked = useRef(false);
-  const hostId = host?.id;
+  const mine = useMemo(() => myFront(!!p.phone), [p.phone]);
+  const [open, setOpen] = useState<boolean | null>(() => {
+    const v = storedGet(OPEN_KEY);
+    return v === null ? null : v === "open";
+  });
+  const [more, setMore] = useState(false);
+  const [sheet, setSheet] = useState<"more" | "ask" | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [list, setList] = useState<string | null>(null); // "merged:<key>", "notlive:<key>", "goal:<key>"
+  const [wrong, setWrong] = useState(() => readSet(WRONG_KEY));
+  const hostKey = p.hosts.map((h) => h.id).join(",");
+  const hostsRef = useRef(p.hosts);
+  hostsRef.current = p.hosts;
 
+  // Every online host's view, merged; fetched again with the newest anchor when a host's own is older.
   const load = async (apply: boolean) => {
-    if (!hostId || !api.keeper) return;
-    const r = await api.keeper(hostId);
-    if (!r.ok) return;
-    if (!apply && holding.current) setPending(r.data);
-    else (setView(r.data), setPending(null));
+    if (!api.keeper) return;
+    const hs = hostsRef.current;
+    const get = async (since: string | null) => (await Promise.all(hs.map(async (h) => ({ host: h.id, r: await api.keeper!(h.id, since ?? undefined) })))).flatMap((x) => (x.r.ok ? [{ host: x.host, view: x.r.data }] : []));
+    let parts = await get(anchor.current);
+    const a = newestAnchor(parts).at;
+    if (a && a !== anchor.current) {
+      anchor.current = a;
+      if (parts.some((x) => (x.view.anchor || x.view.seenAt) !== a)) parts = await get(a);
+    }
+    const next = mergeNow(parts);
+    setLanes(parts);
+    const cur = shownRef.current;
+    if (!cur || apply || !holding.current) show(next);
+    else setPending(nowChanges(cur, next) ? next : null);
   };
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => {
-    setView(null);
-    briefAsked.current = false;
     void loadRef.current(true);
     const iv = setInterval(() => void loadRef.current(false), 60_000);
+    // Leaving and coming back, or the page hidden and shown again, applies what waited.
+    const vis = () => document.visibilityState === "visible" && void loadRef.current(true);
+    document.addEventListener("visibilitychange", vis);
     return () => {
       clearInterval(iv);
-      // Leaving the panel is the look: the brief and the dots are "since you looked" (V0.keeper-brief).
-      if (hostId) void api.command(hostId, "host.keeper", undefined, { op: "seen" });
+      document.removeEventListener("visibilitychange", vis);
     };
-  }, [hostId, api]);
-  // The brief is written when it is due (a return after 30 min, the morning, the end of the day), once per visit.
-  useEffect(() => {
-    if (!view || !hostId || !api.keeperBrief || briefAsked.current) return;
-    const due = briefDue(view.seenAt, view.brief?.at, Date.now());
-    if (!due) return;
-    briefAsked.current = true;
-    setBriefing(true);
-    void api.keeperBrief(hostId, due).then((r) => {
-      setBriefing(false);
-      if (r.ok) setView((v) => (v ? { ...v, brief: r.data } : v));
-    });
-  }, [view, hostId, api]);
+  }, [hostKey, api]);
+
+  const hold = (on: boolean) => {
+    if (on) holding.current = true;
+    else if (!root.current?.contains(document.activeElement)) holding.current = false;
+  };
+  const touchHold = () => {
+    holding.current = true;
+    if (touchTimer.current) clearTimeout(touchTimer.current);
+    touchTimer.current = setTimeout(() => hold(false), TOUCH_HOLD_MS);
+  };
+  useEffect(() => () => touchTimer.current && clearTimeout(touchTimer.current), []);
+
+  // Before the first view (or with no Keeper) the desktop's day line still heads the pane.
+  if (!api.keeper || !p.hosts.length || !shown) return p.day ? <div class="kn-day">{p.day}</div> : null;
+  const m = filterNow(shown, p.project);
+  const projects = orderProjects(m.projects, p.projectOrder);
+  const isOpen = !p.phone || (open ?? m.exceptions.length > 0);
+  const setOpenStored = (v: boolean) => (storedSet(OPEN_KEY, v ? "open" : "shut"), setOpen(v));
+  const markSeen = async () => {
+    const at = new Date(p.now).toISOString().replace(/\.\d{3}Z$/, "Z");
+    for (const h of p.hosts) await api.command(h.id, "host.keeper", undefined, { op: "seen", at, front: mine });
+    anchor.current = at;
+    await load(true);
+  };
+  const since = sinceWords(m.anchor, m.front, mine, p.now);
+  const notRight = (key: string) => {
+    const s = new Set(wrong);
+    s.add(key);
+    storedSet(WRONG_KEY, JSON.stringify([...s].slice(-200)));
+    setWrong(s);
+  };
+  const shownX = p.phone || !more ? m.exceptions.slice(0, EXC_CAP) : m.exceptions;
+  const rest = m.exceptions.length - shownX.length;
+  const exc = (x: NowException) => <Exception key={`${x.host}:${x.key}`} x={x} now={p.now} hidden={wrong.has(x.key)} onWrong={() => notRight(x.key)} onOpen={p.onOpen} />;
+
+  const body = (
+    <>
+      {shownX.map(exc)}
+      {rest > 0 && (
+        <button type="button" class="kn-more" onClick={() => (p.phone ? setSheet("more") : setMore(true))}>
+          {rest} more need{rest === 1 ? "s" : ""} a look ›
+        </button>
+      )}
+      {!p.phone && more && m.exceptions.length > EXC_CAP && (
+        <button type="button" class="kn-more" onClick={() => setMore(false)}>
+          Show fewer
+        </button>
+      )}
+      {projects.map((pj) => (
+        <ProjectBlock key={pj.key} pj={pj} threads={p.threads} list={list} setList={setList} onOpen={p.onOpen} since={m.anchor} />
+      ))}
+      {m.settle.length > 0 && <SettleBlock items={m.settle} phone={p.phone} onDone={() => void load(true)} onTouch={touchHold} />}
+      {nowEmpty(m) && <p class="kn-empty">Nothing open — start one with {p.phone ? "+" : "c"}</p>}
+    </>
+  );
+  const lane = lanes[0];
+  const ask = lane && api.keeperAsk ? <AskBox host={lane.host} view={lane.view} threads={p.threads} phone={p.phone} onOpen={p.onOpen} onAsked={() => void load(true)} onBusy={setAsking} /> : null;
+
+  return (
+    <section
+      ref={root}
+      class={`kn${p.phone ? " m" : ""}`}
+      aria-label="Keeper"
+      onPointerEnter={(e) => e.pointerType === "mouse" && hold(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && hold(false)}
+      onPointerDown={(e) => e.pointerType !== "mouse" && touchHold()}
+      onScroll={touchHold}
+      onWheel={touchHold}
+      onFocusIn={() => hold(true)}
+      onFocusOut={(e) => !root.current?.contains(e.relatedTarget as Node | null) && (holding.current = false)}
+    >
+      {p.day}
+      <div class="kn-h">
+        {p.phone && !isOpen ? (
+          // The phone's folded card: one line; a press opens it (the owner's choice is kept on the device).
+          <button type="button" class="kn-fold" aria-expanded={false} onClick={() => setOpenStored(true)}>
+            <span class="kn-lbl">Keeper</span>
+            <span class="kn-fl ell">{foldedLine(m)}</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        ) : (
+          <>
+            <span class="kn-lbl">Keeper</span>
+            <span class="kn-since ell">
+              · {since}
+              {p.project ? ` · ${p.project} only` : ""}
+            </span>
+            <button type="button" class="btn sm" onClick={() => void markSeen()} title="Count from now: what merged and changed since this look">
+              Mark seen
+            </button>
+            {p.phone && (
+              <button type="button" class="kc-ic" aria-expanded={true} aria-label="Fold Keeper" title="Fold Keeper" onClick={() => setOpenStored(false)}>
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class="up">
+                  <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {isOpen && <div class="kn-b">{body}</div>}
+      {isOpen && !p.phone && ask}
+      {isOpen && (
+        // The foot is always there: the held changes change its words, never the card's height (U26).
+        <div class="kn-foot">
+          {pending && !asking ? (
+            <button type="button" class="kn-new" onClick={() => show(pending)}>
+              {nowChanges(shown, pending)} change{nowChanges(shown, pending) === 1 ? "" : "s"} while you're here · show
+            </button>
+          ) : (
+            <span class="sp" />
+          )}
+          {p.phone && ask && (
+            <button type="button" class="btn sm" onClick={() => setSheet("ask")}>
+              Ask Keeper…
+            </button>
+          )}
+        </div>
+      )}
+      {sheet === "more" && (
+        <KSheet title="Needs a look" onClose={() => setSheet(null)}>
+          {m.exceptions.map(exc)}
+        </KSheet>
+      )}
+      {sheet === "ask" && ask && (
+        <KSheet title="Ask Keeper" onClose={() => setSheet(null)}>
+          {ask}
+        </KSheet>
+      )}
+    </section>
+  );
+}
+
+/** One exception: a plain-verb title, the facts with PR numbers small, at most one reading (hollow dot, its age, "not
+ *  right" hides it on this device), and a button that opens a thread, never a mutation. */
+function Exception({ x, now, hidden, onWrong, onOpen }: { x: NowException; now: number; hidden: boolean; onWrong(): void; onOpen(id: string): void }) {
+  return (
+    <div class={`kn-x${x.bad ? " bad" : ""}`} data-kind={x.kind}>
+      <div class="kn-xt">{x.title}</div>
+      <p class="kn-xf">
+        {x.text} {x.small && <small>{x.small}</small>}
+      </p>
+      {x.inferred && !hidden && (
+        <p class="kl inf kn-inf">
+          <span class="kl-dot" aria-hidden="true" />
+          <span class="vh">Keeper's reading: </span>
+          <span class="kl-t">{x.inferred.text}</span>
+          <small>
+            {relTime(x.inferred.at, now)} ago ·{" "}
+            <button type="button" class="kn-link" onClick={onWrong}>
+              not right
+            </button>
+          </small>
+        </p>
+      )}
+      <div class="kc-acts">
+        <button type="button" class="btn sm" onClick={() => onOpen(x.thread)}>
+          {x.button}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A project's block: its name, then only what the count bar cannot say (merged since the anchor, merged and not live),
+ *  each a press away from its named list, and its goals of several threads with their stage and newest activity. */
+function ProjectBlock({ pj, threads, list, setList, onOpen, since }: { pj: NowProject; threads: Record<string, Thread>; list: string | null; setList(v: string | null): void; onOpen(id: string): void; since: string | null }) {
+  const toggle = (k: string) => setList(list === k ? null : k);
+  const items = (xs: NowItem[]) => (
+    <ul class="kn-list">
+      {xs.map((x, i) => (
+        <li key={`${x.id}:${i}`}>
+          <button type="button" class="kn-th ell" onClick={() => onOpen(x.id)}>
+            {threads[x.id]?.title || x.title}
+          </button>
+          {x.pr && <small>{x.pr}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div class="kn-pj" data-project={pj.key}>
+      <div class="kn-pjh">
+        <span class="kn-pjn">{pj.name || "No project"}</span>
+        {pj.merged.length > 0 && (
+          <button type="button" class="kn-c" aria-expanded={list === `m:${pj.key}`} onClick={() => toggle(`m:${pj.key}`)}>
+            {pj.merged.length} merged {since ? "since you looked" : "in the last day"}
+          </button>
+        )}
+        {pj.notLive.length > 0 && (
+          <button type="button" class="kn-c bad" aria-expanded={list === `n:${pj.key}`} onClick={() => toggle(`n:${pj.key}`)}>
+            {pj.notLive.length} not live yet
+          </button>
+        )}
+      </div>
+      {list === `m:${pj.key}` && items(pj.merged)}
+      {list === `n:${pj.key}` && items(pj.notLive)}
+      {pj.goals.map((g) => (
+        <Goal key={g.key} g={g} threads={threads} open={list === `g:${g.key}`} onToggle={() => toggle(`g:${g.key}`)} onOpen={onOpen} />
+      ))}
+    </div>
+  );
+}
+
+function Goal({ g, threads, open, onToggle, onOpen }: { g: NowGoal; threads: Record<string, Thread>; open: boolean; onToggle(): void; onOpen(id: string): void }) {
+  const w = g.working ? threads[g.working] : undefined;
+  const activity = w ? runningLine(w) : g.activity;
+  return (
+    <div class="kn-g">
+      <button type="button" class="kn-gh" aria-expanded={open} onClick={onToggle}>
+        <span class="kn-gt">{g.title}</span>
+        <small>
+          {" "}
+          · {g.threads.length} thread{g.threads.length === 1 ? "" : "s"} · {stageWord(g.stage)}
+        </small>
+      </button>
+      {activity && <p class="kn-ga ell">{activity}</p>}
+      {open && (
+        <ul class="kn-list">
+          {g.threads.map((t) => (
+            <li key={t.id}>
+              <button type="button" class="kn-th ell" onClick={() => onOpen(t.id)}>
+                {threads[t.id]?.title || t.title || "a thread"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Ready to settle, folded: the list is frozen while it is open (what arrives does not move it), ticked from facts only;
+ *  Settle N runs the owner's settle on each, with "N settled · Undo" for 10 s and no focus taken. */
+function SettleBlock({ items, phone, onDone, onTouch }: { items: NowSettle[]; phone?: boolean; onDone(): void; onTouch(): void }) {
+  const api = useApi();
+  const [frozen, setFrozen] = useState<NowSettle[] | null>(null);
+  const [ticks, setTicks] = useState<Set<string>>(new Set());
+  const [undo, setUndo] = useState<{ ids: NowSettle[]; until: number } | null>(null);
   useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), Math.max(0, undo.until - Date.now()));
     return () => clearTimeout(t);
   }, [undo]);
-
-  if (!host || !api.keeper) return null;
-  if (!view) return null;
-  const tid = (id: string) => refOf(host.id, id);
-  const title = (id: string) => p.threads[tid(id)]?.title ?? id;
-  const trackById = new Map(view.tracks.map((t) => [t.id, t]));
-  const live = view.tracks.filter((t) => t.stage !== "settled" || trackChanged(t, view.seenAt));
-  const grant: Grant = view.grants[""] ?? "tidy";
-  const hold = (on: boolean) => {
-    holding.current = on;
-    if (!on && pending && document.activeElement?.closest?.(".kp") == null) (setView(pending), setPending(null));
+  const ready = items.filter((x) => x.ready).length;
+  const openList = () => {
+    setFrozen(items);
+    setTicks(new Set(items.filter((x) => x.ready).map((x) => x.thread)));
   };
-
-  const ask = async (q: string, track?: string) => {
-    q = q.trim();
-    if (!q || !api.keeperAsk || asking) return;
-    setAsking(q);
-    setAskErr("");
-    const mine: KeeperMsg = { id: `local_${Date.now()}`, from: "owner", text: q, track, at: new Date().toISOString() };
-    setView((v) => (v ? { ...v, lane: [...v.lane, mine] } : v));
-    setText("");
-    const r = await api.keeperAsk(host.id, q, track);
-    setAsking(null);
-    if (!r.ok) setAskErr(r.error);
-    await load(true);
-  };
-
-  const accept = async (m: KeeperMsg, pr: KeeperProposal) => {
-    const steps = proposalSteps(pr, host.id, Date.now());
-    const undoable: { action: string; id: string }[] = [];
-    for (const s of steps) {
-      if (s.kind === "open") p.onOpen(s.id);
-      else if (s.kind === "create") await api.command(host.id, "thread.create", undefined, s.args);
-      else if (s.kind === "host") await api.command(host.id, s.action, undefined, s.args);
-      else {
-        const r = await api.command(host.id, s.action, s.id, s.args);
-        const back = { "thread.settle": "thread.unsettle", "thread.snooze": "thread.unsnooze", "thread.pin": "thread.unpin" }[s.action];
-        if (r.ok && back) undoable.push({ action: back, id: s.id });
-      }
+  const settle = async () => {
+    const done: NowSettle[] = [];
+    for (const x of frozen ?? []) {
+      if (!ticks.has(x.thread)) continue;
+      const r = await api.command(x.host, "thread.settle", x.thread);
+      if (r.ok) done.push(x);
     }
-    await api.command(host.id, "host.keeper", undefined, { op: "proposal", id: pr.id, state: "accepted" });
-    if (undoable.length) setUndo({ label: `${proposalLabel(pr)}: done`, steps: undoable, until: Date.now() + UNDO_MS });
-    void m;
-    await load(true);
-  };
-  const decline = async (pr: KeeperProposal) => {
-    await api.command(host.id, "host.keeper", undefined, { op: "proposal", id: pr.id, state: "declined" });
-    await load(true);
+    setFrozen(null);
+    if (done.length) setUndo({ ids: done, until: Date.now() + UNDO_MS });
+    onDone();
   };
   const runUndo = async () => {
     const u = undo;
     setUndo(null);
-    if (!u) return;
-    for (const s of u.steps) await api.command(host.id, s.action, s.id);
-    await load(true);
+    for (const x of u?.ids ?? []) await api.command(x.host, "thread.unsettle", x.thread);
+    onDone();
+  };
+  return (
+    <div class="kn-settle" onPointerDown={onTouch}>
+      {!frozen ? (
+        <button type="button" class="kn-more" aria-expanded={false} onClick={openList}>
+          {ready ? `${ready} ready to settle` : "Ready to settle"} ›
+        </button>
+      ) : (
+        <div class="kn-sl">
+          <div class="kn-xt">Ready to settle</div>
+          {frozen.map((x) => (
+            <label key={x.thread} class={`kn-tick${x.ready ? "" : " off"}`}>
+              <input
+                type="checkbox"
+                checked={ticks.has(x.thread)}
+                onChange={() => {
+                  const s = new Set(ticks);
+                  if (s.has(x.thread)) s.delete(x.thread);
+                  else s.add(x.thread);
+                  setTicks(s);
+                }}
+              />
+              <span>
+                {x.title} — {x.reason}
+              </span>
+            </label>
+          ))}
+          <div class="kc-acts">
+            <button type="button" class="btn p sm" disabled={!ticks.size} onClick={() => void settle()}>
+              Settle {ticks.size}
+            </button>
+            <button type="button" class="btn sm" onClick={() => setFrozen(null)}>
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
+      {undo && (
+        <div class="kp-undo" role="status">
+          <span>
+            {undo.ids.length} settled{phone ? "" : ""}
+          </span>
+          <button type="button" class="btn sm" onClick={() => void runUndo()}>
+            Undo
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ask, not chat: one input, one answer card that stays until dismissed, its proposals as buttons with names, and
+ *  Earlier for the last five questions. The desktop opens the input in place on the owner's press; the phone shows it in
+ *  a sheet the owner opened. */
+function AskBox({ host, view, threads, phone, onOpen, onAsked, onBusy }: { host: HostId; view: KeeperView; threads: Record<string, Thread>; phone?: boolean; onOpen(id: string): void; onAsked(): void; onBusy(b: boolean): void }) {
+  const api = useApi();
+  const [on, setOn] = useState(!!phone);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const [earlier, setEarlier] = useState(false);
+  const [shut, setShut] = useState(() => storedGet(ANSWER_KEY));
+  const [menu, setMenu] = useState(false);
+  const pairs = lanePairs(view.lane);
+  const last = pairs[pairs.length - 1];
+  const showLast = last && last.a && last.a.id !== shut ? last : null;
+  const grant: Grant = view.grants[""] ?? "tidy";
+  const title = (id: string) => threads[refOf(host, id)]?.title ?? "a thread";
+  const ask = async (q: string) => {
+    q = q.trim();
+    if (!q || !api.keeperAsk || busy) return;
+    setBusy(q);
+    onBusy(true);
+    setErr("");
+    setText("");
+    const r = await api.keeperAsk(host, q);
+    setBusy(null);
+    onBusy(false);
+    if (!r.ok) setErr(r.error);
+    setShut(null);
+    storedSet(ANSWER_KEY, null);
+    onAsked();
+  };
+  const accept = async (pr: KeeperProposal) => {
+    for (const s of proposalSteps(pr, host, Date.now())) {
+      if (s.kind === "open") onOpen(s.id);
+      else if (s.kind === "create") await api.command(host, "thread.create", undefined, s.args);
+      else if (s.kind === "host") await api.command(host, s.action, undefined, s.args);
+      else await api.command(host, s.action, s.id, s.args);
+    }
+    await api.command(host, "host.keeper", undefined, { op: "proposal", id: pr.id, state: "accepted" });
+    onAsked();
+  };
+  const decline = async (pr: KeeperProposal) => {
+    await api.command(host, "host.keeper", undefined, { op: "proposal", id: pr.id, state: "declined" });
+    onAsked();
   };
   const setGrant = async (g: Grant) => {
     setMenu(false);
-    const r = await api.command(host.id, "host.keeper", undefined, { op: "grant", project: "", level: g });
-    if (r.ok) await load(true);
+    await api.command(host, "host.keeper", undefined, { op: "grant", project: "", level: g });
+    onAsked();
   };
-
-  return (
-    <section
-      ref={root}
-      class={`kp st-blk${p.phone ? " m" : ""}`}
-      aria-label="Keeper"
-      onPointerEnter={(e) => e.pointerType === "mouse" && hold(true)}
-      onPointerLeave={(e) => e.pointerType === "mouse" && hold(false)}
-      onFocusIn={() => hold(true)}
-      onFocusOut={(e) => !root.current?.contains(e.relatedTarget as Node | null) && hold(false)}
-    >
-      <div class="st-bh kp-h">
-        <span>Keeper{view.brief ? ` · since ${clockTime(view.brief.since)}` : ""}</span>
-        {pending && (
-          <button type="button" class="kp-pill" onClick={() => (setView(pending), setPending(null))}>
-            Updates
+  const answer = (pair: { q: KeeperMsg; a?: KeeperMsg }, dismiss?: () => void) => (
+    <div class="kn-ans" key={pair.q.id}>
+      <div class="kn-ansh">
+        <p class="kp-q">{pair.q.text}</p>
+        {dismiss && (
+          <button type="button" class="kc-ic" aria-label="Dismiss the answer" title="Dismiss the answer" onClick={dismiss}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
           </button>
         )}
-        {p.hosts.length > 1 && (
-          <select class="kp-host" value={hi} onChange={(e) => setHi(Number((e.target as HTMLSelectElement).value))} aria-label="Host">
-            {p.hosts.map((h, i) => (
-              <option key={h.id} value={i}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <button type="button" class="kc-ic kp-more" aria-expanded={menu} aria-label="Keeper settings" title="Keeper settings" onClick={() => setMenu(!menu)}>
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <circle cx="3.5" cy="8" r="1.3" fill="currentColor" />
-            <circle cx="8" cy="8" r="1.3" fill="currentColor" />
-            <circle cx="12.5" cy="8" r="1.3" fill="currentColor" />
-          </svg>
+      </div>
+      {(pair.a?.lines ?? []).map((l, i) => (
+        <KLine key={i} l={l} host={host} onOpen={onOpen} titles={threads} />
+      ))}
+      {pair.a?.error && <p class="kc-note">{pair.a.error}</p>}
+      {(pair.a?.proposals ?? []).map((pr) => (
+        <div key={pr.id} class={`kp-prop${pr.state ? " " + pr.state : ""}`}>
+          <p class="kl inf">
+            <span class="kl-dot" aria-hidden="true" />
+            <span class="kl-t">
+              {pr.why}
+              {pr.threads?.length ? ` (${pr.threads.map((id, i) => pr.titles?.[i] || title(id)).join(", ")})` : ""}
+              {pr.action === "nudge" && pr.text ? `: "${pr.text}"` : ""}
+            </span>
+          </p>
+          {pr.state ? (
+            <span class="kc-tag">{pr.state === "accepted" ? "Accepted" : "Declined"}</span>
+          ) : (
+            <div class="kc-acts">
+              <button type="button" class="btn p sm" onClick={() => void accept(pr)}>
+                {proposalLabel(pr)}
+                {pr.threads?.length === 1 ? ` “${pr.titles?.[0] || title(pr.threads[0])}”` : ""}
+              </button>
+              <button type="button" class="btn sm" onClick={() => void decline(pr)}>
+                Not now
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+  if (!on)
+    return (
+      <div class="kn-askrow">
+        {showLast && answer(showLast, () => (storedSet(ANSWER_KEY, showLast.a!.id), setShut(showLast.a!.id)))}
+        <button type="button" class="btn sm kn-askb" onClick={() => setOn(true)}>
+          Ask Keeper…
         </button>
       </div>
+    );
+  return (
+    <div class="kn-ask" aria-label="Ask Keeper">
+      {showLast && answer(showLast, () => (storedSet(ANSWER_KEY, showLast.a!.id), setShut(showLast.a!.id)))}
+      {busy && <p class="kl fact kp-wait">Keeper is reading…</p>}
+      {err && <p class="kc-note">{err}</p>}
+      <div class="kp-asks">
+        {ASKS.map((q) => (
+          <button key={q} type="button" class="kchip" disabled={!!busy} onClick={() => void ask(q)}>
+            {q}
+          </button>
+        ))}
+      </div>
+      <form
+        class="kp-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(text);
+        }}
+      >
+        <input class="kp-in" value={text} placeholder={grant === "steer" ? "Ask Keeper, or give it a goal" : "Ask Keeper"} aria-label="Ask Keeper" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+        <button type="submit" class="btn sm" disabled={!text.trim() || !!busy}>
+          Ask
+        </button>
+      </form>
+      <div class="kn-askm">
+        {pairs.length > 1 && (
+          <button type="button" class="kn-link" aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>
+            Earlier
+          </button>
+        )}
+        <button type="button" class="kn-link" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          What Keeper may do
+        </button>
+        {!phone && (
+          <button type="button" class="kn-link" onClick={() => setOn(false)}>
+            Close
+          </button>
+        )}
+      </div>
+      {earlier && pairs.slice(-6, -1).reverse().map((x) => answer(x))}
       {menu && (
         <div class="kp-menu" role="group" aria-label="What Keeper may do">
           {GRANTS.map((g) => (
             <label key={g.id} class="kp-grant">
-              <input type="radio" name={`kgrant-${host.id}`} checked={grant === g.id} onChange={() => void setGrant(g.id)} />
+              <input type="radio" name={`kgrant-${host}`} checked={grant === g.id} onChange={() => void setGrant(g.id)} />
               <span>
                 <b>{g.label}</b>
                 <small>{g.hint}</small>
@@ -382,159 +817,8 @@ export function KeeperPanel(p: PanelProps) {
             </label>
           ))}
           <p class="kp-budget">
-            Today: {view.budget.used.keeper ?? 0} of {view.budget.max.keeper} return cards, {view.budget.used.keeperLane ?? 0} of {view.budget.max.keeperLane} briefs and answers. Keeper never answers a question or approves a tool for you.
+            Today: {view.budget.used.keeper ?? 0} of {view.budget.max.keeper} return cards, {view.budget.used.keeperLane ?? 0} of {view.budget.max.keeperLane} answers. Keeper never answers a question or approves a tool for you.
           </p>
-        </div>
-      )}
-
-      {(view.brief?.lines.length || briefing) && (
-        <div class="kp-brief" aria-label="Brief">
-          {briefing && !view.brief?.lines.length && <p class="kl fact kp-wait">Keeper is reading what changed…</p>}
-          {view.brief?.lines.map((l, i) => (
-            <KLine key={i} l={l} host={host.id} onOpen={p.onOpen} onTrack={setOpenTrack} />
-          ))}
-          {!!view.brief?.more && <p class="kp-more-l">and {view.brief.more} more tracks moved</p>}
-          {view.brief?.error && <p class="kc-note">{view.brief.error}</p>}
-        </div>
-      )}
-
-      {live.length > 0 && (
-        <div class="kp-tracks" aria-label="Tracks">
-          {live.map((tr) => (
-            <TrackCard key={tr.id} tr={tr} host={host.id} open={openTrack === tr.id} changed={trackChanged(tr, view.seenAt)} title={title} onToggle={() => setOpenTrack(openTrack === tr.id ? null : tr.id)} onOpen={(id) => p.onOpen(tid(id))} onAsk={() => void ask(`Where does "${tr.title}" stand, and what is next?`, tr.id)} />
-          ))}
-        </div>
-      )}
-
-      {view.looseEnds.length > 0 && (
-        <div class="kp-loose" aria-label="Loose ends">
-          <div class="kc-ph">Loose ends</div>
-          {view.looseEnds.map((le, i) => (
-            <div key={i} class="kp-le">
-              <KLine l={le.line} host={host.id} onOpen={p.onOpen} />
-              <button type="button" class="btn sm" onClick={() => p.onOpen(tid(le.thread))}>
-                Open
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div class="kp-lane" aria-label="Ask Keeper">
-        {view.lane.slice(-8).map((m) => (
-          <div key={m.id} class={`kp-msg ${m.from}`}>
-            {m.from === "owner" ? (
-              <p class="kp-q">{m.text}</p>
-            ) : (
-              <>
-                {(m.lines ?? []).map((l, i) => (
-                  <KLine key={i} l={l} host={host.id} onOpen={p.onOpen} onTrack={setOpenTrack} />
-                ))}
-                {(m.tracks ?? []).map((id) => trackById.get(id)).filter((x): x is Track => !!x).map((tr) => (
-                  <button key={tr.id} type="button" class="kchip" onClick={() => setOpenTrack(tr.id)}>
-                    {tr.title} · {STAGE_LABEL[tr.stage]}
-                  </button>
-                ))}
-                {m.error && <p class="kc-note">{m.error}</p>}
-                {(m.proposals ?? []).map((pr) => (
-                  <div key={pr.id} class={`kp-prop${pr.state ? " " + pr.state : ""}`}>
-                    <p class="kl inf">
-                      <span class="kl-dot" aria-hidden="true" />
-                      <span class="kl-t">
-                        {pr.why}
-                        {pr.threads?.length ? ` (${pr.threads.map(title).join(", ")})` : ""}
-                        {pr.action === "nudge" && pr.text ? `: "${pr.text}"` : ""}
-                      </span>
-                    </p>
-                    {pr.action === "plan" && (
-                      <ol class="kp-plan">
-                        {(pr.plan ?? []).map((s, i) => (
-                          <li key={i}>
-                            <b>{s.title}</b> <span class="kp-cwd">{s.cwd}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                    {pr.state ? (
-                      <span class="kc-tag">{pr.state === "accepted" ? "Accepted" : "Declined"}</span>
-                    ) : (
-                      <div class="kc-acts">
-                        <button type="button" class="btn p sm" onClick={() => void accept(m, pr)}>
-                          {proposalLabel(pr)}
-                        </button>
-                        <button type="button" class="btn sm" onClick={() => void decline(pr)}>
-                          Not now
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        ))}
-        {asking && <p class="kl fact kp-wait">Keeper is reading…</p>}
-        {askErr && <p class="kc-note">{askErr}</p>}
-        {undo && (
-          <div class="kp-undo" role="status">
-            <span>{undo.label}</span>
-            <button type="button" class="btn sm" onClick={() => void runUndo()}>
-              Undo
-            </button>
-          </div>
-        )}
-        <div class="kp-asks">
-          {ASKS.map((q) => (
-            <button key={q} type="button" class="kchip" disabled={!!asking} onClick={() => void ask(q)}>
-              {q}
-            </button>
-          ))}
-        </div>
-        <form
-          class="kp-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(text, openTrack ?? undefined);
-          }}
-        >
-          <input class="kp-in" value={text} placeholder={grant === "steer" ? "Ask Keeper, or give it a goal" : "Ask Keeper"} aria-label="Ask Keeper" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-          <button type="submit" class="btn sm" disabled={!text.trim() || !!asking}>
-            Ask
-          </button>
-        </form>
-      </div>
-    </section>
-  );
-}
-
-function TrackCard({ tr, host, open, changed, title, onToggle, onOpen, onAsk }: { tr: Track; host: string; open: boolean; changed: boolean; title(id: string): string; onToggle(): void; onOpen(id: string): void; onAsk(): void }) {
-  return (
-    <div class={`kt${open ? " open" : ""}`} data-track={tr.id}>
-      <button type="button" class="kt-h" aria-expanded={open} onClick={onToggle}>
-        {changed && <span class="kt-dot" aria-label="Changed since you looked" />}
-        <span class="kt-t ell">{tr.title}</span>
-        <span class={`kt-st ${tr.stage}`}>{STAGE_LABEL[tr.stage]}</span>
-      </button>
-      {(tr.facts ?? []).map((l, i) => (
-        <KLine key={i} l={l} host={host} />
-      ))}
-      {tr.line && <KLine l={tr.line} host={host} />}
-      {open && (
-        <div class="kt-b">
-          <ul class="kt-threads">
-            {tr.threads.map((id) => (
-              <li key={id}>
-                <button type="button" class="kt-th ell" onClick={() => onOpen(id)}>
-                  {title(id)}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div class="kc-acts">
-            <button type="button" class="btn sm" onClick={onAsk}>
-              Ask about this
-            </button>
-          </div>
         </div>
       )}
     </div>

@@ -46,3 +46,14 @@ These are simulated walkthroughs, not a study; real use should confirm them.
 - `thread.keeper` is on the thread record and in the DTO; `keeper.card` and `keeper.stale` are in the thread's log.
 - The Status home grows the Keeper panel; the inbox and the rows stay as they are, except that a fresh card's decision is a Your move row's second line and Your move puts one context's rows together.
 - Deferred: the row summary written by the same call (SPEC 12.4), a picture per track, the "by track" lens in every section (U19), loose ends that need time rules beyond NotLiveAfter (a thread silent while its track waits on it), and Keeper starting threads by itself on Steer (a plan always waits for Accept).
+
+## Amended 2026-11-28 (V0.keeper-now)
+
+Real use showed the panel as built was a board of every goal the host ever had: settled work weeks old, quiet projects, thread ids for names, a growing chat and two tracks of more than fifty unrelated threads (a coordinator's children and a checkout's shared change record joined them). The owner's verdict: human readable, always-relevant overview, never quiet projects, phone first.
+
+1. Point 1 becomes: **Keeper is a Now card, not a board and not a lane.** On the phone it sits at the top of the inbox screen; on the desktop it is the right pane while no thread is open. It shows only what a single row cannot: an order between threads, trouble left in settled or merged work, what can be closed, and goals of several threads, by project. Never ids, never a project in its quiet hours, never old settled work.
+2. Point 4 adds: a ↳ parent, a shared change record and a shared feature branch join only a few threads (at most 6) close in time; the default branch's record joins none.
+3. The anchor "since you looked" is the owner's Mark seen, kept on every host, not the last time the screen was left.
+4. The lane becomes Ask: one answer at a time; the brief is no longer shown, its endpoint stays.
+5. Point 6 adds: what arrives while the owner is in the card changes only the words of its foot ("N changes while you're here · show").
+

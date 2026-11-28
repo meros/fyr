@@ -238,7 +238,11 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("POST /api/board/visit", s.boardVisit)
 	mux.HandleFunc("POST /api/search", s.search)
 	// Decision 0044: Keeper's view, its brief and its lane.
-	mux.HandleFunc("GET /api/keeper", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.KeeperView()) })
+	mux.HandleFunc("GET /api/keeper", func(w http.ResponseWriter, r *http.Request) {
+		// V0.keeper-now (5): ?since= is the front's anchor, the newest Mark seen of its hosts.
+		since, _ := time.Parse(time.RFC3339, r.URL.Query().Get("since"))
+		api.WriteJSON(w, 200, s.Engine.KeeperViewSince(since))
+	})
 	mux.HandleFunc("POST /api/keeper/brief", s.keeperBrief)
 	mux.HandleFunc("POST /api/keeper/ask", s.keeperAsk)
 	// V0.102: the repos and the owner's auto-merge setting of each.

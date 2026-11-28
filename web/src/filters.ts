@@ -45,6 +45,8 @@ export interface ProjectChip {
   project: Project;
   n: number;
   selected: boolean;
+  /** V0.keeper-now: a thread of it waits for the owner (the chip's dot, on both fronts) */
+  waits?: boolean;
 }
 
 /** V0.169: a host's toggle: off when it is on, on when it is off. */
@@ -130,10 +132,12 @@ export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: Pr
   }
   // Row 2 counts only the threads on the hosts that are on.
   const perProject = new Map<string, number>();
+  const waits = new Set<string>();
   for (const t of Object.values(reach)) {
     if (!inView(t, o.open) || !hostOk(t, o.sel.hostsOff)) continue;
     const id = projectOf(t, o.projects)?.id;
     if (id) perProject.set(id, (perProject.get(id) ?? 0) + 1);
+    if (id && t.attention.section === "needs") waits.add(id);
   }
 
   // Hosts in the owner's order; a host the front does not list (yet, or any more) after them, by name. A host that is
@@ -154,7 +158,7 @@ export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: Pr
 
   // Projects in the owner's order (the store keeps it, V0.121). A locked quiet project is not offered unless picked.
   const projects: ProjectChip[] = o.projects
-    .map((p) => ({ project: p, n: (p.id && perProject.get(p.id)) || 0, selected: !!p.id && p.id === project }))
+    .map((p) => ({ project: p, n: (p.id && perProject.get(p.id)) || 0, selected: !!p.id && p.id === project, ...(p.id && waits.has(p.id) ? { waits: true } : {}) }))
     .filter((c) => c.selected || (c.n > 0 && !isQuiet(c.project, o.now)));
 
   return { hosts: hosts.length > 1 || hosts.some((h) => !h.on) ? hosts : [], projects: projects.length > 1 || projects.some((c) => c.selected) ? projects : [] };

@@ -20,7 +20,7 @@ import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProjec
 import { asHostId, type HostId } from "./hostid.ts";
 import { baseName } from "./paths.ts";
 import { mockUsage } from "./mock-usage.ts";
-import { MOCK_HOSTS } from "./mock-util.ts";
+import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
 
 const MOCK_IMAGE =
   "data:image/svg+xml," +
@@ -200,7 +200,11 @@ export function createMockApi(scenario: string): Api {
         const targetRef = ref(refHost(toHost as HostId), newRid);
         return { ok: true, threadId: targetRef, result: { host: toHost, threadId: targetRef, rid: newRid, rung: "resume", cwd: String(args?.cwd ?? "/work") } };
       }
-      if (action === "host.keeper") return { ok: true, result: { ...mockKeeperView(Date.now()) } }; // decision 0044
+      if (action === "host.keeper") {
+        // Decision 0044; V0.keeper-now: Mark seen moves the mock's anchor (never back).
+        if (args?.op === "seen" && typeof args.at === "string" && (!mockSeen.at || Date.parse(args.at) > Date.parse(mockSeen.at))) mockSeen = { at: args.at, front: String(args.front ?? "") };
+        return { ok: true, result: { ...mockKeeperView(Date.now()) } };
+      }
       if (action.startsWith("provider.") || action === "host.autoDeploy" || action === "host.updateNow" || action === "host.autoMerge" || action === "host.systemAgents") {
         const at = hostFor(hn);
         if ("error" in at) return { ok: false, error: at.error };
@@ -690,9 +694,9 @@ export function createMockApi(scenario: string): Api {
       const f = fsOf(nameOf(host));
       return answer(() => (f ? f.mkdir(parent, name) : server.fsMkdir(parent, name)));
     },
-    async keeper() {
-      // Decision 0044: a fixed Keeper view of the mock's threads (tracks, a loose end, a brief, a lane).
-      return answer(() => mockKeeperView(Date.now()));
+    async keeper(host) {
+      // Decision 0044, V0.keeper-now: a fixed Now card of the mock's threads on desk; the other hosts' Keepers have none.
+      return answer(() => (host === deskId ? mockKeeperView(Date.now()) : { ...mockKeeperView(Date.now()), exceptions: [], projects: [], settle: [], lane: [], seenAt: undefined, anchor: undefined }));
     },
     async keeperBrief() {
       await new Promise((r) => setTimeout(r, 200));
@@ -738,6 +742,9 @@ export function createMockApi(scenario: string): Api {
       return mockFiles.get(id) ?? (id === "fx_img" ? MOCK_IMAGE : "data:text/plain,mock%20attachment%20" + encodeURIComponent(id));
     },
   };
+  // V0.keeper-now: the mock's hosts have a Keeper only with ?keeper= (1, or empty for a card with nothing open), as
+  // the return cards: the Now card sits above the phone's inbox rows, and the other scenarios measure those rows.
+  if (!mockParam("keeper")) delete api.keeper, delete api.keeperAsk, delete api.keeperBrief;
   return long === "word" || long === "words" ? withLongValues(api, long) : api;
 }
 
@@ -802,53 +809,68 @@ const mockPeers: PeerState = {
   ignored: [{ id: "W2NF-6TQA-4ZEJ-7HCY", at: new Date(Date.now() - 3 * 86_400_000).toISOString(), addr: "192.168.1.77:7778" }],
 };
 
-/** Decision 0044: the mock's Keeper view. */
+/** V0.keeper-now: the mock's anchor, moved by Mark seen. */
+let mockSeen: { at: string | null; front: string } = { at: null, front: "computer:mock01" };
+
+/** Decision 0044, V0.keeper-now: the mock's Keeper view: four exceptions (the phone shows three and "1 more"), three
+ *  project blocks, a goal with an agent at work, and threads ready to settle. ?keeper=empty has nothing open. */
 export function mockKeeperView(now: number): KeeperView {
   const at = (min: number) => new Date(now - min * 60_000).toISOString();
-  const pr = (n: number, repo = "acme/web") => ({ kind: "pr", label: `#${n}`, url: `https://github.com/${repo}/pull/${n}` });
+  const pr = (n: number, repo = "acme/web") => ({ kind: "pr", label: `${repo.split("/").pop()} #${n}`, url: `https://github.com/${repo}/pull/${n}` });
+  const empty = typeof location !== "undefined" && new URLSearchParams(location.search).get("keeper") === "empty";
+  const anchor = mockSeen.at ?? at(95);
   return {
-    tracks: [
-      {
-        id: "tr_t_done",
-        title: "Placement speed",
-        stage: "review",
-        threads: ["t_done", "t_s1"],
-        changes: [
-          { thread: "t_done", id: "c_rows", title: "Placement rows load in one read", phase: "review", pr: 4131, url: "https://github.com/acme/web/pull/4131", checks: "pass" },
-          { thread: "t_s1", id: "c_filters", title: "Placement filters", phase: "review", pr: 4132, url: "https://github.com/acme/web/pull/4132", checks: "fail", after: "c_rows" },
+    tracks: [],
+    looseEnds: [],
+    brief: null,
+    exceptions: empty
+      ? []
+      : [
+          {
+            key: "stack-fails:t_s1:c_filters",
+            kind: "stack-fails",
+            title: "Merge “Triage sprint issues” before “Lasso polygon perf”",
+            text: "“Lasso polygon perf” fails CI. It builds on “Triage sprint issues”, which is not merged.",
+            small: "web #4132 on web #4131",
+            thread: "t_done",
+            button: "Open “Triage sprint issues”",
+            threads: ["t_done", "t_s1"],
+            project: "p_web",
+            projectName: "acme/web",
+            inferred: { text: "Merging it first should turn the lasso PR green.", at: at(6) },
+          },
+          { key: "settled-conflict:t_z2:c_212", kind: "settled-conflict", title: "Settled, but its PR has a merge conflict", text: "“Check deploy on Monday” is settled, but its PR has a merge conflict.", small: "deploy #212", bad: true, thread: "t_z2", button: "Open thread", threads: ["t_z2"], project: "p_ops", projectName: "acme/ops" },
+          { key: "not-live:t_s2:c_31", kind: "not-live", title: "Merged 3 h ago, not live yet", text: "“Nix flake update” is merged; staging is pending.", small: "dotfiles #31", bad: true, thread: "t_s2", button: "Open thread", threads: ["t_s2"], project: "p_dot", projectName: "dotfiles" },
+          { key: "settled-open:t_z1:c_88", kind: "settled-open", title: "Settled, but its PR is still open", text: "“Follow up on Stripe webhook retries” is settled, but its PR is still open.", small: "web #88", bad: true, thread: "t_z1", button: "Open thread", threads: ["t_z1"], project: "p_web", projectName: "acme/web" },
         ],
-        facts: [{ text: "#4131 green, #4132 CI failed.", kind: "fact", refs: [pr(4131), pr(4132)] }],
-        line: { text: "I expect #4132 to pass after a rebase once #4131 is merged.", kind: "inferred" },
-        startedAt: at(180),
-        changedAt: at(20),
-      },
-      {
-        id: "tr_t_stack",
-        title: "Ship the search index in four steps",
-        stage: "review",
-        threads: ["t_stack"],
-        facts: [{ text: "#7200 merged, #7201 green, #7202 open, #7203 open.", kind: "fact", refs: [pr(7200, "acme/api"), pr(7201, "acme/api")] }],
-        startedAt: at(150),
-        changedAt: at(14),
-      },
-      { id: "tr_t_fail", title: "Speed up e2e suite", stage: "building", threads: ["t_fail"], facts: [], line: { text: "I think the failure is the provider's, not the tests'.", kind: "inferred" }, startedAt: at(90), changedAt: at(9) },
-      { id: "tr_t_s2", title: "Nix flake update", stage: "settled", threads: ["t_s2"], facts: [{ text: "#31 merged.", kind: "fact" }], startedAt: at(300), changedAt: at(115) },
-    ],
-    looseEnds: [{ kind: "settled-open", thread: "t_z2", track: "tr_t_z2", line: { text: "\"Check deploy on Monday\" is settled, but #212 is still open.", kind: "fact", refs: [pr(212, "acme/deploy")] } }],
-    brief: {
-      kind: "return",
-      since: at(95),
-      at: at(1),
-      lines: [
-        { text: "Placement speed: review, #4131 green, #4132 CI failed.", kind: "fact", refs: [{ kind: "track", label: "Placement speed", id: "tr_t_done" }] },
-        { text: "Speed up e2e suite: building.", kind: "fact", refs: [{ kind: "track", label: "Speed up e2e suite", id: "tr_t_fail" }] },
-        { text: "I would merge #4131 first; the rest can wait for it.", kind: "inferred", refs: [pr(4131)] },
-      ],
-      more: 2,
-    },
+    projects: empty
+      ? []
+      : [
+          {
+            id: "p_web",
+            name: "acme/web",
+            merged: [
+              { thread: "t_s4", title: "Sketch the lasso tool", pr: "web #4120", url: pr(4120).url, at: at(50) },
+              { thread: "t_fix", title: "Fix", pr: "web #4125", url: pr(4125).url, at: at(30) },
+            ],
+            notLive: [],
+            goals: [{ track: "tr_t_stack", title: "Ship the search index in four steps", stage: "review", threads: ["t_stack", "t_update"], titles: { t_stack: "Ship the search index in four steps", t_update: "Ship the Changes tab and the hardening" }, working: "t_update", activity: "Running the e2e suite" }],
+          },
+          { id: "p_ops", name: "acme/ops", merged: [], notLive: [{ thread: "t_s2", title: "Nix flake update", pr: "dotfiles #31", at: at(180) }], goals: [] },
+          { id: "p_dot", name: "dotfiles", merged: [{ thread: "t_s2", title: "Nix flake update", pr: "dotfiles #31", at: at(180) }], goals: [], notLive: [] },
+        ],
+    settle: empty
+      ? []
+      : [
+          { thread: "t_s4", title: "Sketch the lasso tool", project: "p_web", projectName: "acme/web", reason: "merged, live", ready: true },
+          { thread: "t_fix", title: "Fix", project: "p_web", projectName: "acme/web", reason: "merged, live", ready: true },
+          { thread: "t_z3", title: "Refactor the billing importer", project: "p_web", projectName: "acme/web", reason: "PR still open, not included", ready: false },
+        ],
     lane: [],
     grants: {},
-    seenAt: at(95),
+    seenAt: anchor,
+    seenFront: mockSeen.front,
+    anchor,
     budget: { day: new Date(now).toISOString().slice(0, 10), used: { keeper: 4, keeperLane: 1 }, max: { keeper: 300, keeperLane: 120 } },
   };
 }

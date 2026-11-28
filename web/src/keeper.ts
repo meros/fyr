@@ -3,9 +3,11 @@
 // lane proposal runs when the owner accepts it. Facts come from the host's records; the client only reads them.
 
 import { ref } from "./hostfeed.ts";
+import type { HostId } from "./hostid.ts";
 import type { KeeperCard, KeeperDecision, KeeperLine, KeeperRef, Thread } from "./types.ts";
 
-/** GET /api/keeper: a host's tracks, loose ends, brief and lane. */
+/** GET /api/keeper: a host's tracks, loose ends, brief and lane; V0.keeper-now: the Now card's exceptions, overview per
+ *  project and ready to settle, counted from `anchor` (optional: an older host has none). */
 export interface KeeperView {
   tracks: Track[];
   looseEnds: LooseEnd[];
@@ -13,7 +15,63 @@ export interface KeeperView {
   lane: KeeperMsg[];
   grants: Record<string, Grant>;
   seenAt?: string;
+  seenFront?: string;
+  anchor?: string;
+  exceptions?: KeeperException[];
+  projects?: KeeperProject[];
+  settle?: KeeperSettle[];
   budget: { day: string; used: Record<string, number>; max: Record<string, number> };
+}
+
+/** V0.keeper-now: trouble a single row cannot show. Its button only opens a thread. */
+export interface KeeperException {
+  key: string;
+  kind: "stack-fails" | "settled-conflict" | "settled-ci" | "settled-open" | "not-live" | string;
+  title: string;
+  text: string;
+  small?: string;
+  bad?: boolean;
+  thread: string;
+  button: string;
+  threads: string[];
+  project?: string;
+  projectName?: string;
+  inferred?: { text: string; at: string } | null;
+}
+
+export interface KeeperSettle {
+  thread: string;
+  title: string;
+  project?: string;
+  projectName?: string;
+  reason: string;
+  ready: boolean;
+}
+
+export interface KeeperItem {
+  thread: string;
+  title: string;
+  pr?: string;
+  url?: string;
+  at: string;
+}
+
+export interface KeeperGoal {
+  track: string;
+  title: string;
+  stage: Stage;
+  threads: string[];
+  titles: Record<string, string>;
+  working?: string;
+  activity?: string;
+}
+
+export interface KeeperProject {
+  id: string;
+  name: string;
+  merged: KeeperItem[];
+  notLive: KeeperItem[];
+  goals: KeeperGoal[];
 }
 
 export type Grant = "watch" | "tidy" | "steer";
@@ -67,6 +125,8 @@ export interface KeeperProposal {
   id: string;
   action: "settle" | "snooze" | "pin" | "nudge" | "merge" | "plan" | "join" | string;
   threads?: string[];
+  /** V0.keeper-now: the titles of `threads`, in their order */
+  titles?: string[];
   why: string;
   text?: string;
   plan?: KeeperStep[];
@@ -82,6 +142,7 @@ export interface KeeperMsg {
   lines?: KeeperLine[];
   tracks?: string[];
   proposals?: KeeperProposal[];
+  trackTitles?: string[];
   at: string;
   error?: string;
 }
@@ -314,4 +375,185 @@ export function briefDue(seenAt: string | undefined, briefAt: string | undefined
 /** Tracks that changed since the owner looked carry a dot. */
 export function trackChanged(tr: Track, seenAt: string | undefined): boolean {
   return !!seenAt && Date.parse(tr.changedAt) > Date.parse(seenAt);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// V0.keeper-now: the Now card, merged over every online host on the front. Threads are refs (`<host>/<id>`), projects
+// are keyed by name (a project linked across hosts has one name), and the anchor is the newest Mark seen of any host.
+
+/** A thread ref and its title, as the card names it. */
+export interface NowItem {
+  id: string;
+  title: string;
+  pr?: string;
+  url?: string;
+  at?: string;
+}
+
+export interface NowGoal {
+  key: string;
+  title: string;
+  stage: Stage;
+  threads: NowItem[];
+  /** the ref of the thread an agent works in, and its last summary */
+  working?: string;
+  activity?: string;
+}
+
+export interface NowProject {
+  key: string;
+  name: string;
+  merged: NowItem[];
+  notLive: NowItem[];
+  goals: NowGoal[];
+}
+
+export interface NowException extends Omit<KeeperException, "thread" | "threads"> {
+  host: HostId;
+  thread: string;
+  threads: string[];
+}
+
+export interface NowSettle extends Omit<KeeperSettle, "thread"> {
+  host: HostId;
+  thread: string;
+}
+
+export interface NowModel {
+  anchor: string | null;
+  front: string | null;
+  exceptions: NowException[];
+  projects: NowProject[];
+  settle: NowSettle[];
+}
+
+/** The project key: its name, folded; a thread with no project is in "". */
+export const projectKey = (name: string | undefined) => (name ?? "").trim().toLowerCase();
+
+/** The anchor of the front: the newest Mark seen of its hosts, and the front that set it. */
+export function newestAnchor(views: readonly { view: KeeperView }[]): { at: string | null; front: string | null } {
+  let at: string | null = null;
+  let front: string | null = null;
+  for (const { view } of views) {
+    const a = view.anchor || view.seenAt;
+    if (a && (!at || Date.parse(a) > Date.parse(at))) (at = a), (front = view.seenFront ?? null);
+  }
+  return { at, front };
+}
+
+/** Every host's view as one card: exceptions and ready to settle in the hosts' order, project blocks merged by name. */
+export function mergeNow(parts: readonly { host: HostId; view: KeeperView }[]): NowModel {
+  const { at, front } = newestAnchor(parts);
+  const out: NowModel = { anchor: at, front, exceptions: [], projects: [], settle: [] };
+  const byKey = new Map<string, NowProject>();
+  for (const { host, view } of parts) {
+    const r = (id: string) => ref(host, id);
+    for (const x of view.exceptions ?? []) out.exceptions.push({ ...x, host, thread: r(x.thread), threads: (x.threads ?? []).map(r) });
+    for (const x of view.settle ?? []) out.settle.push({ ...x, host, thread: r(x.thread) });
+    for (const p of view.projects ?? []) {
+      const key = projectKey(p.name);
+      let q = byKey.get(key);
+      if (!q) {
+        q = { key, name: p.name, merged: [], notLive: [], goals: [] };
+        byKey.set(key, q);
+        out.projects.push(q);
+      }
+      const item = (i: KeeperItem): NowItem => ({ id: r(i.thread), title: i.title, ...(i.pr ? { pr: i.pr } : {}), ...(i.url ? { url: i.url } : {}), at: i.at });
+      q.merged.push(...(p.merged ?? []).map(item));
+      q.notLive.push(...(p.notLive ?? []).map(item));
+      for (const g of p.goals ?? [])
+        q.goals.push({ key: r(g.track), title: g.title, stage: g.stage, threads: g.threads.map((id) => ({ id: r(id), title: g.titles?.[id] ?? "" })), ...(g.working ? { working: r(g.working) } : {}), ...(g.activity ? { activity: g.activity } : {}) });
+    }
+  }
+  return out;
+}
+
+/** The card for a picked project (the inbox's project filter): its block, its exceptions and its threads to settle. */
+export function filterNow(m: NowModel, projectName: string | null): NowModel {
+  if (!projectName) return m;
+  const k = projectKey(projectName);
+  return { ...m, exceptions: m.exceptions.filter((x) => projectKey(x.projectName) === k), projects: m.projects.filter((p) => p.key === k), settle: m.settle.filter((x) => projectKey(x.projectName) === k) };
+}
+
+/** The blocks in the owner's project order (the store's), the others after them by name; "No project" last. */
+export function orderProjects(ps: readonly NowProject[], order: readonly string[]): NowProject[] {
+  const rank = new Map(order.map((n, i) => [projectKey(n), i]));
+  const r = (p: NowProject) => (p.key === "" ? Infinity : rank.get(p.key) ?? order.length);
+  return [...ps].sort((a, b) => r(a) - r(b) || a.name.localeCompare(b.name));
+}
+
+/** What a reader sees of the card, item by item: the count of changes held while the owner is here compares these. */
+export function nowItems(m: NowModel): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const x of m.exceptions) out.set(`x:${x.host}:${x.key}`, `${x.title}|${x.text}|${x.inferred?.text ?? ""}`);
+  for (const p of m.projects) {
+    out.set(`p:${p.key}`, `${p.merged.length}|${p.notLive.length}`);
+    for (const g of p.goals) out.set(`g:${g.key}`, `${g.title}|${g.stage}|${g.threads.length}`);
+  }
+  for (const s of m.settle) out.set(`s:${s.thread}`, `${s.reason}|${s.ready}`);
+  return out;
+}
+
+/** How many items differ between what is shown and what came: added, gone or changed. */
+export function nowChanges(shown: NowModel, next: NowModel): number {
+  const a = nowItems(shown);
+  const b = nowItems(next);
+  let n = 0;
+  for (const [k, v] of b) if (a.get(k) !== v) n++;
+  for (const k of a.keys()) if (!b.has(k)) n++;
+  return n;
+}
+
+/** The stage in plain words. */
+export function stageWord(s: Stage): string {
+  return s === "review" ? "in review" : s === "landed" ? "merged" : s;
+}
+
+/** The front that set the anchor, as the header says it: "on this phone", "on the computer". `front` is `kind:id`. */
+export function frontWords(front: string | null, mine: string): string {
+  if (!front) return "";
+  const kind = front.split(":")[0] === "phone" ? "phone" : "computer";
+  return front === mine ? `on this ${kind}` : `on the ${kind}`;
+}
+
+/** "since you looked 22:10 on this phone" (a day back: "yesterday 22:10"; older: the weekday), or "the last day". */
+export function sinceWords(anchor: string | null, front: string | null, mine: string, now: number): string {
+  if (!anchor) return "the last day";
+  const d = new Date(anchor);
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const day0 = new Date(now);
+  day0.setHours(0, 0, 0, 0);
+  const t = d.getTime();
+  const when = t >= day0.getTime() ? hm : t >= day0.getTime() - 86_400_000 ? `yesterday ${hm}` : `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hm}`;
+  const f = frontWords(front, mine);
+  return `since you looked ${when}${f ? " " + f : ""}`;
+}
+
+/** The phone's folded line: "3 goals moving · 9 merged since 19:30". */
+export function foldedLine(m: NowModel): string {
+  const goals = m.projects.reduce((n, p) => n + p.goals.length, 0);
+  const merged = m.projects.reduce((n, p) => n + p.merged.length, 0);
+  const parts: string[] = [];
+  if (m.exceptions.length) parts.push(`${m.exceptions.length} need${m.exceptions.length === 1 ? "s" : ""} a look`);
+  if (goals) parts.push(`${goals} goal${goals === 1 ? "" : "s"} moving`);
+  if (merged) {
+    const at = m.anchor ? new Date(m.anchor) : null;
+    parts.push(`${merged} merged ${at ? `since ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}` : "in the last day"}`);
+  }
+  return parts.join(" · ") || "Nothing open";
+}
+
+/** Whether the card has anything to show. */
+export function nowEmpty(m: NowModel): boolean {
+  return !m.exceptions.length && !m.projects.length && !m.settle.length;
+}
+
+/** The host's lane as questions and their answers, oldest first. */
+export function lanePairs(lane: readonly KeeperMsg[]): { q: KeeperMsg; a?: KeeperMsg }[] {
+  const out: { q: KeeperMsg; a?: KeeperMsg }[] = [];
+  for (const m of lane) {
+    if (m.from === "owner") out.push({ q: m });
+    else if (out.length && !out[out.length - 1].a) out[out.length - 1].a = m;
+  }
+  return out;
 }
