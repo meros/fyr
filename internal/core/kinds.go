@@ -77,6 +77,10 @@ type (
 		Ask                ChangeAsk
 		Args               map[string]any
 		FyrRepo            bool
+		// Settle: the agent says nothing is left once the merge lands
+		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
+		// read by the engine at the ask, as settle_request's auto.
+		Settle, SettleAuto bool
 	}
 	// ChangeRequestReply is what change_request returns: the change it asks
 	// about (nil for a deploy that names none), the ask's id, and Again when

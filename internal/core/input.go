@@ -255,6 +255,9 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 	res.Events = append(res.Events, voidAsks(t)...)
 	// V0.136: merge asks open on green CI and close on red.
 	res.Events = append(res.Events, gateMergeAsks(t, now)...)
+	// V0.merge-settle: a landed change does what its settle intent says; a
+	// merge that will not happen drops it.
+	res.Events = append(res.Events, settleOnLand(t, now)...)
 	t.Stopped = stoppedNow(t, now)
 	// V0.no-progress: a live run's silence, before the notices read it.
 	res.Events = append(res.Events, noProgressAfter(before, t, in, now)...)
