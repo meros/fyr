@@ -18,7 +18,7 @@ func TestQuotaWaitReadsTheAccountsReset(t *testing.T) {
 	if w := QuotaWaitText(th, now); w != "Waiting for quota · resets "+wakeClock(at.Add(28*time.Minute), now) {
 		t.Fatalf("wait %q", w)
 	}
-	if r := QuotaResumeAt(th); r == nil || !r.Equal(at.Add(28*time.Minute + QuotaResumeBuffer)) {
+	if r := QuotaResumeAt(th); r == nil || !r.Equal(at.Add(28*time.Minute+QuotaResumeBuffer)) {
 		t.Fatalf("resume %v", r)
 	}
 	th.Decisions = []Decision{{ID: "d1", Kind: DecisionAsk}} // not auto-continuable: the branch that read the own reset
