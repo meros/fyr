@@ -248,6 +248,11 @@ function mockScenario(search: string): string | null {
   return decodeURIComponent(m[1]);
 }
 
+/** V0.deploy-done-hold: `?mock=…&okhold=1` keeps a success on the update status until the page is left, so the layout
+ *  check measures it at its own pace instead of racing its few seconds. Only the mock; read once at load (the phone
+ *  app rewrites the URL when it starts). */
+export const MOCK_OK_HOLD = typeof location !== "undefined" && !!mockScenario(location.search) && new URLSearchParams(location.search).get("okhold") === "1";
+
 export async function createApi(search: string = location.search): Promise<Api> {
   const scenario = mockScenario(search);
   return scenario ? (await import("./mock-api.ts")).createMockApi(scenario) : createHttpApi();
