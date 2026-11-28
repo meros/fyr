@@ -269,6 +269,12 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 		cp := *c
 		reply.Change = &cp
 	}
+	if a.Settle && action != FyrMerge {
+		return Result{}, errors.New("settle goes only with ask \"merge\"")
+	}
+	if a.Settle && c != nil { // V0.merge-settle
+		c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
+	}
 	req := EffectReq{Action: action, Args: a.Args, Reason: a.Reason}
 	if id := openAskLike(r.T, req); id != "" { // a retry: the ask is open already
 		reply.ID, reply.Again = id, true

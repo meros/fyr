@@ -105,6 +105,11 @@ type Change struct {
 	// flight (V0.merge-in-flight): from the effect's start until GitHub
 	// reports the PR merged, the merge is refused, or MergingFor passes.
 	Merging *Merging `json:"merging,omitempty"`
+	// SettleOnLand is the agent's word, given with its merge ask, that
+	// nothing is left once this change lands (V0.merge-settle): at the
+	// landing Fyr does what settle_request would, and the merge's success
+	// does not wake the agent. A merge that does not happen drops it.
+	SettleOnLand *SettleOnLand `json:"settleOnLand,omitempty"`
 }
 
 // Park is when the owner pressed Not now on a change, and a fingerprint of

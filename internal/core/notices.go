@@ -301,8 +301,12 @@ func resultNotices(r Reduced) []Notice {
 		case ev.Type == "action" && d["ended"] == true:
 			ok, _ := d["ok"].(bool)
 			exit, _ := d["exit"].(int)
-			out = append(out, Notice{About: aboutOn(d["on"]), Key: fmt.Sprintf("result:%v:%v", d["on"], d["action"]),
-				What: ranText(fmt.Sprint(d["label"]), fmt.Sprint(d["title"]), ok, exit, str(d["output"]))})
+			n := Notice{About: aboutOn(d["on"]), Key: fmt.Sprintf("result:%v:%v", d["on"], d["action"]),
+				What: ranText(fmt.Sprint(d["label"]), fmt.Sprint(d["title"]), ok, exit, str(d["output"]))}
+			if d["settles"] == true { // V0.merge-settle
+				n.Urgency = Next
+			}
+			out = append(out, n)
 		case ev.Type == "decision.closed" && d["cancelled"] == true && d["asked"] == true: // V0.ask-cancel
 			out = append(out, Notice{About: "thread", Key: "result:ask:" + str(d["id"]), What: askCancelText(str(d["answer"]))})
 		case ev.Type == "decision.closed" && d["asked"] == true: // V0.ask-tool
@@ -341,6 +345,9 @@ func resultNotices(r Reduced) []Notice {
 			} else {
 				declined, _ := d["declined"].(bool)
 				n.What = requestText(action, args, ok, declined, str(d["text"]))
+			}
+			if d["settles"] == true { // V0.merge-settle: the agent said nothing is left
+				n.Urgency = Next
 			}
 			out = append(out, n)
 		}

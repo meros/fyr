@@ -157,8 +157,9 @@ func revive(t *Thread, v *View, now time.Time) {
 	t.Failure = nil
 	resetAutoResumes(t)
 	t.Settle.At = nil
-	dropSettleDone(t) // a new run: "when done" was for the last one
-	t.SettleAsk = nil // V0.settle-request: so was the agent's word
+	dropSettleDone(t)   // a new run: "when done" was for the last one
+	t.SettleAsk = nil   // V0.settle-request: so was the agent's word
+	dropSettleOnLand(t) // V0.merge-settle: and the one on its merge ask
 	Unsnooze(v)
 	v.SeenAt = now
 }

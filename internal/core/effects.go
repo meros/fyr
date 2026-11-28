@@ -43,6 +43,8 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	var res Result
 	ef := x.Effect
+	// V0.merge-settle: a merge the agent said is its last work needs it no more.
+	quiet := x.OK && settlesOnLand(r.T, ef.Request)
 	switch {
 	case ef.Press != nil:
 		p := ef.Press
@@ -58,6 +60,13 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 		report(&res, *ef.Request, ef.Allow, x.OK, x.Text)
 	case !x.OK:
 		res.Events = append(res.Events, Event{"effect.error", map[string]any{"kind": ef.Kind, "error": x.Text}})
+	}
+	if quiet {
+		for i := range res.Events {
+			if d, _ := res.Events[i].Data.(map[string]any); (res.Events[i].Type == "effect.result" || res.Events[i].Type == "action") && d != nil {
+				d["settles"] = true
+			}
+		}
 	}
 	mergeResult(r.T, ef.Request, x.OK, now) // V0.merge-in-flight
 	// V0.136: a merge Fyr ran that failed, whoever started it, marks the
