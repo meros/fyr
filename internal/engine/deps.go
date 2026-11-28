@@ -60,6 +60,10 @@ type AgentDeps struct {
 	// ProfileExists checks the target of thread.handover (V0.45); nil
 	// accepts any.
 	ProfileExists func(id string) bool
+	// AccountOf names the account a profile runs on, as its quota identity
+	// (two profiles on one login give one); nil or "" takes the profile id
+	// (V0.quota-account-out).
+	AccountOf func(profile string) string
 	// SystemAgentResolve names the provider and the model a system job runs
 	// on now, or why it cannot run (V0.115); nil: Settings shows the
 	// setting only.

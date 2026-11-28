@@ -237,7 +237,7 @@ func (t *Thread) wakeable() bool { return !t.Asleep() && t.Handover == nil }
 // stopped and that waits for its reset (V0.quota-held-wakes): a notice would
 // start a turn the provider refuses again, so it waits for the auto-continue.
 func (t *Thread) wakeableAt(now time.Time) bool {
-	return t.wakeable() && QuotaWaitText(t, now) == ""
+	return t.wakeable() && QuotaWaitText(t, now) == "" && !AccountOut(t, now) // V0.quota-account-out
 }
 
 // NoticeText is how notices read to the agent: one line each.

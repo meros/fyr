@@ -637,7 +637,10 @@ func init() {
 			if a.HostNotice != "" {
 				t.Feed.Enqueue(Notice{About: "thread", Key: "handover.host", Urgency: Next, What: a.HostNotice, At: now})
 			}
-			return Result{Events: []Event{{"handover", a.Data}}}, nil
+			// V0.quota-account-out: the thread left the out account; what the
+			// owner wrote meanwhile goes to the new agent.
+			fx := releaseHeld(t, now)
+			return Result{Events: []Event{{"handover", a.Data}}, Effects: fx}, nil
 		}},
 		{Name: KindThreadHandedOver, From: ownerOnly, Touch: true, Reduce: reduceThreadHandedOver},
 		{Name: KindThreadRename, From: agentOnly, Reduce: reduceRename},

@@ -352,6 +352,7 @@ func (e *Engine) publish(p *applied) {
 		e.notify(*p.dto, p.prev)
 	}
 	e.publishQuotaResets(p)
+	e.markAccountOut(p) // V0.quota-account-out
 	if p.newPR && e.OnPR != nil {
 		e.OnPR(p.threadID)
 	}

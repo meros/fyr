@@ -85,7 +85,7 @@ func QuotaResumeAt(t *Thread) *time.Time {
 	if !QuotaStopped(t) || t.QuotaResumes >= MaxQuotaAutoResumes {
 		return nil
 	}
-	reset := QuotaReset(t.Failure)
+	reset := quotaUntil(t) // V0.quota-account-out: the account's reset
 	if reset == nil {
 		return nil
 	}
@@ -117,10 +117,13 @@ func QuotaCanAutoContinue(t *Thread) bool {
 // (V0.quota-auto-continue); once loop protection stops auto-continuing, it
 // returns "" so the thread surfaces as Failed in Needs you.
 func QuotaWaitText(t *Thread, now time.Time) string {
+	if w := heldWaitText(t, now); w != "" {
+		return w // V0.quota-account-out: the owner's message waits for the reset
+	}
 	if !QuotaStopped(t) || t.QuotaResumes >= MaxQuotaAutoResumes {
 		return ""
 	}
-	if reset := QuotaReset(t.Failure); reset != nil {
+	if reset := quotaUntil(t); reset != nil {
 		if resume := QuotaResumeAt(t); resume != nil && QuotaCanAutoContinue(t) {
 			if !now.Before(*resume) {
 				return "Waiting for quota · resuming"

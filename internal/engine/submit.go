@@ -125,6 +125,11 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		now := e.Now()
 		fresh = &core.Thread{ID: NewID("t_"), Owner: core.Owner, Visibility: "private", CreatedAt: now}
+		fresh.Profile = a.Str("profile")
+		if fresh.Profile == "" {
+			fresh.Profile = "claude"
+		}
+		fresh.QuotaOut = e.knownOut(fresh.Profile, now) // V0.quota-account-out: a new thread on an out account waits too
 		// V0.42: thread.create files into projectId; without a cwd it starts
 		// in the project's folder (V0.55), else in a fresh scratch folder.
 		args := maps.Clone(a)

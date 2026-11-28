@@ -290,6 +290,10 @@ func (e *Engine) threadTools(s *mcp.Server) {
 				// V0.quota-held-wakes: the provider would refuse the turn again.
 				return "", fmt.Errorf("that thread is stopped by the provider's quota (%s); it continues by itself at the reset, so do not message it now", strings.ToLower(w))
 			}
+			if core.AccountOut(&t, e.Now()) && !t.Running {
+				// V0.quota-account-out: its account is out; a turn now meets the limit.
+				return "", errors.New("that thread's provider account is out of quota until its reset, so do not message it now")
+			}
 			if !e.sendLimit.allow(self, e.Now()) {
 				return "", errors.New("send limit: 30 messages an hour per thread")
 			}

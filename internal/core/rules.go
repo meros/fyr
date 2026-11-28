@@ -591,6 +591,10 @@ func NextCheck(t *Thread, v *View, now time.Time) *time.Time {
 	if at := quotaCheck(t, now); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
+	// V0.quota-account-out: kept messages go, and a passed record goes, at the reset.
+	if at := quotaOutCheck(t); at != nil && (out == nil || at.Before(*out)) {
+		out = at
+	}
 	// V0.merge-in-flight: a started merge with no news ends after MergingFor.
 	if at := mergingCheck(t); at != nil && (out == nil || at.Before(*out)) {
 		out = at

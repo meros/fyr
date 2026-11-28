@@ -33,6 +33,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 		return profile
 	}
 	e.ProfileExists = func(string) bool { return true }
+	guardDeps(t, e) // AccountOf is never called under e.mu
 	mk := func(profile string) string {
 		t.Helper()
 		r := e.Command(api.Cmd{CommandID: NewID("c"), Action: "thread.create", Args: core.Args{"cwd": t.TempDir(), "text": "go", "profile": profile}})
@@ -70,8 +71,12 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	a, b, d, c := mk("agy"), mk("agy-pro"), mk("agy"), mk("claude")
 	idle(b)
 	idle(c)
-	for len(sent) > 0 {
-		<-sent
+	for range 4 { // the creates' own messages
+		select {
+		case <-sent:
+		case <-time.After(2 * time.Second):
+			t.Fatal("a create sent nothing")
+		}
 	}
 
 	// (1) The first stop names 28 minutes; a later one on the same account
@@ -159,8 +164,10 @@ func TestHandoverReleasesTheKeptMessage(t *testing.T) {
 	e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunEnded, Thread: id, Args: core.RunEndedArgs{
 		Failure: &core.Failure{Class: core.ClassQuota, Message: "Individual quota reached. Resets in 1h."}, Data: map[string]any{},
 	}})
-	for len(sent) > 0 {
-		<-sent
+	select {
+	case <-sent: // the create's own message
+	case <-time.After(2 * time.Second):
+		t.Fatal("the create sent nothing")
 	}
 	*now = now.Add(time.Minute)
 	if r := e.Command(api.Cmd{CommandID: NewID("c"), Action: "thread.send", ThreadID: id, Args: core.Args{"text": "keep this"}}); !r.OK {
