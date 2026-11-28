@@ -224,6 +224,17 @@ func sendAction(name, label string) *Action {
 				t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, from the first message
 			}
 			settled := t.Settle.At != nil
+			if a.Str("from") == "" {
+				if t.Profile == "" {
+					t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
+				}
+				// V0.quota-account-out: the owner's message to a thread whose
+				// account is out is kept for the reset, not sent to a run the
+				// provider refuses.
+				if id, held := holdSend(t, v, text, imgs, atts, now); held {
+					return []Effect{{Kind: effectHeld, MessageID: id}}, nil
+				}
+			}
 			revive(t, v, now)
 			if settled && a.Str("from") != "" {
 				// V0.settle-merge-fixes (4): another agent's message to a
@@ -324,6 +335,10 @@ func register(a *Action) {
 				// or becomes the Fyr effect it approved.
 				if ef.Kind == EffectRun && ef.Request != nil && !ef.ByOwner {
 					answerEffect(r.T, &res, *ef.Request, ef.Allow, now)
+					continue
+				}
+				if ef.Kind == effectHeld { // V0.quota-account-out: kept, not sent
+					res.Events = append(res.Events, heldEvent(r.T, ef.MessageID))
 					continue
 				}
 				if ef.Kind == EffectAnswered && ef.Asked != nil { // V0.ask-tool

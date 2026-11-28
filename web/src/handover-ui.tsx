@@ -38,6 +38,12 @@ interface HandoverProps {
   onConfirm(profile: string, model: string, effort: string): Promise<string | null>;
   /** runs front.threadHandover across hosts (decision 0039); resolves to an error text, or null */
   onConfirmHost?(args: CrossHostHandoverArgs): Promise<string | null>;
+  /** V0.quota-account-out: the other threads waiting on the same account's quota; one press can hand them over too */
+  also?: Thread[];
+  /** V0.quota-account-out: opened from "Hand over all": the other threads go too unless the owner unticks it */
+  all?: boolean;
+  /** runs threads.handover for this thread and `also` in one press; resolves to an error text, or null */
+  onConfirmMany?(profile: string, moves: { id: string; title: string; model: string; effort: string }[]): Promise<string | null>;
 }
 
 async function fetchPlan(api: ReturnType<typeof useApi>, t: Thread, profile: string): Promise<HandoverPlan> {
@@ -74,6 +80,8 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   const [useWorktree, setUseWorktree] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const also = p.onConfirmMany ? (p.also ?? []) : [];
+  const [withAlso, setWithAlso] = useState(!!p.all);
   const root = useRef<HTMLDivElement>(null);
   /** a select's list may be open (see onKey) */
   const listOpen = useRef(false);
@@ -166,6 +174,15 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
     if (busy || blocked || hostDown || !profile) return;
     setBusy(true);
     setErr(null);
+    if (!crossHost && withAlso && also.length) {
+      // V0.quota-account-out: one press, one command; each other thread gets the handover it would get alone: the
+      // same provider, the model and effort nearest its own. The host keeps one already on that provider where it is.
+      const moves = [{ id: p.t.id, title: p.t.title, model, effort }, ...also.map((o) => ({ id: o.id, title: o.title, ...handoverPick(o, p.profiles.find((x) => x.id === o.profile), prof) }))];
+      const me = await p.onConfirmMany!(profile, moves);
+      setBusy(false);
+      if (me) return setErr(me);
+      return p.onClose();
+    }
     const e = crossHost
       ? await p.onConfirmHost!({
           toHost: targetHost,
@@ -201,7 +218,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   const listShut = () => (listOpen.current = false);
   // Across hosts the button says what happens to this thread; the sentence above the form says it too. Not for a
   // host that is down: nothing moves, and the sentence that explains "settle here" is not shown.
-  const label = crossHost && toHostName && !hostDown ? `Move to ${toHostName} and settle here` : "Hand over";
+  const label = crossHost && toHostName && !hostDown ? `Move to ${toHostName} and settle here` : withAlso && also.length ? `Hand over ${also.length + 1} threads` : "Hand over";
 
   return (
     <div class="ho-form" ref={root} onKeyDown={onKey} onMouseDown={(e) => (listOpen.current = (e.target as HTMLElement | null)?.tagName === "SELECT")} onChange={listShut} onFocusOut={listShut}>
@@ -278,6 +295,14 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
               {gitLimitationNote(plan?.git, fromHostName, toHostName)}
             </div>
           </>
+        )}
+        {also.length > 0 && !crossHost && !hostDown && (
+          <label class="ho-wt">
+            <input type="checkbox" checked={withAlso} onChange={(e) => setWithAlso((e.target as HTMLInputElement).checked)} />
+            <span>
+              Also hand over the {also.length === 1 ? "other thread" : `${also.length} other threads`} waiting on this account's quota
+            </span>
+          </label>
         )}
         {blocked && (
           <div class="err prose" role="alert">

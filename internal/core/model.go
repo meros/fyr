@@ -134,6 +134,11 @@ type Conversation struct {
 	// rejecting with quota stops for the owner instead of looping.
 	QuotaResumes   int        `json:"quotaResumes,omitempty"`
 	QuotaResumedAt *time.Time `json:"quotaResumedAt,omitempty"`
+	// QuotaOut is the thread's account out of quota until a time, as any
+	// thread on it found (V0.quota-account-out); Held are the owner's
+	// messages kept for that time instead of starting a run it refuses.
+	QuotaOut *QuotaOut `json:"quotaOut,omitempty"`
+	Held     []HeldMsg `json:"held,omitempty"`
 	// OverloadRetries counts consecutive automatic retries after a passing
 	// provider failure (V0.overload-retry); it picks the next wait of the
 	// schedule and bounds it.

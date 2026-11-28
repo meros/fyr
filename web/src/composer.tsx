@@ -124,6 +124,9 @@ interface ComposerProps {
   onInterrupt(): void;
   /** V0.143: Restart an agent that does not respond */
   onRestart(): void;
+  /** V0.quota-account-out: the other threads waiting on this account, and Hand over (all: with them) */
+  peers?: number;
+  onHandover?(all: boolean): void;
 }
 
 /**
@@ -132,12 +135,12 @@ interface ComposerProps {
  * question that arrives over a draft leaves the draft and its Enter alone until it is sent or cleared (V0.no-interrupt (1)).
  * Files: the paperclip, paste and drop, any type; each uploads at once and shows a chip.
  */
-export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart }: ComposerProps) {
+export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart, peers, onHandover }: ComposerProps) {
   const c = useComposer(t, onSend, asked);
   const answer = c.answer;
   return (
     <div class="cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
-      <AgentStatus t={t} now={now} onRestart={onRestart} />
+      <AgentStatus t={t} now={now} onRestart={onRestart} peers={peers} onHandover={onHandover} />
       <ChipStrip chips={c.att.chips} onRemove={c.att.remove} />
       <SlashList s={c.slash} />
       <div class={`cmp${c.disabled ? " off" : ""}`}>
@@ -186,12 +189,12 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
  * - Stop takes Send's place while a run goes on and the field is empty: one 44 px button at the thumb, no width for two.
  * - The camera and file pickers instead of the paperclip: a phone takes a photo where a desktop picks a file.
  */
-export function PhoneComposer({ t, now, onSend, onStop, onRestart }: { t: Thread; now: number; onSend(args: SendArgs): Promise<boolean>; onStop(): void; onRestart(): void }) {
+export function PhoneComposer({ t, now, onSend, onStop, onRestart, peers, onHandover }: { t: Thread; now: number; onSend(args: SendArgs): Promise<boolean>; onStop(): void; onRestart(): void; /** V0.quota-account-out */ peers?: number; onHandover?(all: boolean): void }) {
   const c = useComposer(t, onSend);
   const stop = t.running && c.empty;
   return (
     <div class="m-cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
-      <AgentStatus phone t={t} now={now} onRestart={onRestart} />
+      <AgentStatus phone t={t} now={now} onRestart={onRestart} peers={peers} onHandover={onHandover} />
       <ChipStrip chips={c.att.chips} onRemove={c.att.remove} />
       <SlashList s={c.slash} phone />
       <div class={`m-cmp${c.disabled ? " off" : ""}`}>

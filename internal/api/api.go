@@ -68,6 +68,9 @@ type Thread struct {
 	Wakes []core.WakeUp `json:"wakes,omitempty"`
 	// Waits are all the agent's armed watches (V0.waits-strip), soonest wake-up first.
 	Waits []core.Wait `json:"waits,omitempty"`
+	// QuotaAccount is the account the thread waits on for quota
+	// (V0.quota-account-out): threads with one key are handed over together.
+	QuotaAccount string `json:"quotaAccount,omitempty"`
 	// Settle shadows thread.settle, which the fields above carry.
 	Settle *struct{} `json:"settle,omitempty"`
 	// Feed shadows thread.feed: the notices are the agent's (#47).

@@ -68,6 +68,21 @@ export function handoverTargets(t: Thread, profiles: Profile[]): Profile[] {
   return profiles.filter((p) => p.id !== t.profile);
 }
 
+/** V0.quota-account-out: the other threads on t's host that wait on the same account's quota, the ones one Hand over
+ *  moves with it; [] when t waits on none. */
+export function quotaPeers(t: Thread, threads: Record<string, Thread>): Thread[] {
+  if (!t.quotaAccount) return [];
+  return Object.values(threads).filter((x) => x.id !== t.id && x.hostId === t.hostId && x.quotaAccount === t.quotaAccount);
+}
+
+/** V0.quota-account-out: an account out of quota for a thread that is not running, while its time is ahead: a message
+ *  sent now waits for the reset. null otherwise. */
+export function accountOutUntil(t: Thread, now: number): number | null {
+  if (t.running || !t.quotaOut || t.quotaOut.profile !== t.profile) return null;
+  const at = Date.parse(t.quotaOut.until);
+  return at > now ? at : null;
+}
+
 /** Decision 0039: on the same host, every other provider; on another host, all providers on that target host. */
 export function handoverTargetsForHost(t: Thread, targetHostId: HostId, profiles: Profile[]): Profile[] {
   return targetHostId === t.hostId ? handoverTargets(t, profiles) : profiles;

@@ -43,6 +43,7 @@ import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun } from "./runcard.ts";
 import { HandoverLinkBar } from "./handover-ui.tsx";
+import { quotaPeers } from "./handover.ts";
 import { ProjectIcon, StartedBy } from "./project-ui.tsx";
 import { colorVar, findProject, projectName, projectOf, recordOf } from "./projects.ts";
 import { type NewThreadArgs } from "./new-thread.ts";
@@ -822,6 +823,8 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
           onSend={(a) => sendFrom(p.tab, a, (x) => p.commands.send(t.id, x), setTab)}
           onStop={() => void p.commands.run("thread.interrupt", [t.id])}
           onRestart={() => void p.commands.run("thread.restart", [t.id])}
+          peers={quotaPeers(t, p.store.threads).length}
+          onHandover={(all) => p.nav.go({ ...p.nav.at, sheet: { kind: "handover", ids: [t.id], ...(all ? { all } : {}) } })}
         />
       )}
     </div>

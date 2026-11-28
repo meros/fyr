@@ -35,6 +35,9 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 		t.QuotaResumes = 0
 		t.QuotaResumedAt = nil
 	}
+	if f == nil {
+		t.QuotaOut = nil // V0.quota-account-out: a run got through, the account is not out
+	}
 	// V0.overload-retry: a retried run that worked for a while before the
 	// provider failed again is a new incident, so its schedule starts over.
 	if f == nil || f.Class != ClassOverloaded ||
