@@ -233,8 +233,9 @@ export function decisionLabel(d: KeeperDecision): string {
 }
 
 /** V0.keeper-return-cards (3): the context of each thread: threads joined by a change group, a stack (a change's
- *  `after` naming another's id or key) or the ↳ parent sit in one, keyed by its oldest thread's id. The same joins as
- *  the host's track builder, read from the rows' own facts; a thread with none is its own context. */
+ *  `after` naming another's id or key) or a change record they share sit in one, keyed by its oldest thread's id. The
+ *  ↳ parent joins none: an agent starts a thread for a separate topic (V0.keeper-track-title (2)), as in the host's
+ *  track builder. Read from the rows' own facts; a thread with none is its own context. */
 export function contextKeys(threads: readonly Thread[]): Record<string, string> {
   const list = [...threads].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const idx = new Map(list.map((t, i) => [t.id, i]));
@@ -254,7 +255,6 @@ export function contextKeys(threads: readonly Thread[]): Record<string, string> 
   const byGroup = new Map<string, string>();
   const byChange = new Map<string, string>();
   for (const t of list) {
-    if (t.parent) union(t.parent, t.id); // the client's parent is a ref already (hostfeed.ts)
     for (const c of t.changes ?? []) {
       if (c.dismissed) continue;
       for (const k of [c.id, c.key].filter(Boolean)) {

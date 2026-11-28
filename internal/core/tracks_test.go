@@ -23,8 +23,9 @@ func trackOf(ts []Track, id string) *Track {
 }
 
 // V0.keeper-tracks: threads join on facts only: a stack (after), a change
-// group, a ↳ parent, a feature branch they share in one repo. A thread
-// with none is its own track; the default branch joins nothing.
+// group, a feature branch they share in one repo. A thread with none is its
+// own track; the default branch and the ↳ parent join nothing
+// (V0.keeper-track-title (2)).
 func TestBuildTracksJoinsOnFacts(t *testing.T) {
 	a := tthread("t_a", 0, Change{ID: "c_a", Key: "a", Title: "PR A", Phase: PhaseReview, PR: &PR{Number: 1, Repo: "acme/app", State: "OPEN", Checks: ChecksPass}})
 	b := tthread("t_b", time.Minute, Change{ID: "c_b", Title: "PR B", After: []string{"a"}, Phase: PhaseReview, PR: &PR{Number: 2, Repo: "acme/app", State: "OPEN", Checks: ChecksFail}})
@@ -41,8 +42,11 @@ func TestBuildTracksJoinsOnFacts(t *testing.T) {
 	arch.ArchivedAt = &now
 	ts := BuildTracks([]*Thread{g2, b, a, c, g1, m1, m2, f1, f2, arch}, TrackEdits{})
 	stack := trackOf(ts, "t_a")
-	if stack == nil || stack.ID != "tr_t_a" || strings.Join(stack.Threads, ",") != "t_a,t_b,t_c" || stack.Stage != StageReview {
+	if stack == nil || stack.ID != "tr_t_a" || strings.Join(stack.Threads, ",") != "t_a,t_b" || stack.Stage != StageReview {
 		t.Fatalf("stack %+v", stack)
+	}
+	if trackOf(ts, "t_c") == stack {
+		t.Fatal("the ↳ parent joined a thread its agent started")
 	}
 	if got := stack.Facts[0].Text; got != "#1 green, #2 CI failed." {
 		t.Fatalf("facts %q", got)
@@ -67,17 +71,43 @@ func TestBuildTracksJoinsOnFacts(t *testing.T) {
 		}
 	}
 	// The owner's edits: a name, a thread taken out, a thread joined.
-	ed := TrackEdits{Names: map[string]string{"tr_t_a": "Seller matching"}, Leave: map[string]bool{"t_c": true}, Join: map[string]string{"t_m1": "t_g1"}}
+	ed := TrackEdits{Names: map[string]string{"tr_t_a": "Seller matching"}, Leave: map[string]bool{"t_b": true}, Join: map[string]string{"t_m1": "t_g1", "t_c": "t_a"}}
 	ts = BuildTracks([]*Thread{a, b, c, g1, g2, m1, m2}, ed)
-	if s := trackOf(ts, "t_a"); s.Title != "Seller matching" || !s.Named || len(s.Threads) != 2 {
+	if s := trackOf(ts, "t_a"); s.Title != "Seller matching" || !s.Named || strings.Join(s.Threads, ",") != "t_a,t_c" {
 		t.Fatalf("edited %+v", s)
 	}
-	if trackOf(ts, "t_m1").ID != "tr_t_g1" || len(trackOf(ts, "t_c").Threads) != 1 {
+	if trackOf(ts, "t_m1").ID != "tr_t_g1" || len(trackOf(ts, "t_b").Threads) != 1 {
 		t.Fatal("join or leave did not hold")
 	}
 	order := TrackOrder(ts)
-	if order["t_a"] != order["t_b"] || order["t_a"] == order["t_g1"] {
+	if order["t_a"] != order["t_c"] || order["t_a"] == order["t_g1"] {
 		t.Fatalf("order %v", order)
+	}
+}
+
+// V0.keeper-track-title (1): a track is named after its newest thread that
+// is not settled, so a settled first thread does not name the live work;
+// its id stays the oldest thread's. A change group still wins.
+func TestTrackTitleIsTheNewestOpenThread(t *testing.T) {
+	at := ct0
+	a := tthread("t_a", 0, Change{ID: "c_a", Key: "exp", Title: "Experiment", Phase: PhaseLanded})
+	a.Title, a.Settle.At = "exp/scatter mist", &at
+	b := tthread("t_b", time.Minute, Change{ID: "c_b", Title: "Build A1", After: []string{"exp"}, Phase: PhaseWorking})
+	b.Title = "Build the spec"
+	c := tthread("t_c", 2*time.Minute, Change{ID: "c_c", Title: "Build A2", After: []string{"exp"}, Phase: PhaseLanded})
+	c.Title, c.Settle.At = "A2 follow-up", &at
+	tr := trackOf(BuildTracks([]*Thread{a, b, c}, TrackEdits{}), "t_a")
+	if tr == nil || len(tr.Threads) != 3 || tr.ID != "tr_t_a" || tr.Title != "Build the spec" {
+		t.Fatalf("track %+v", tr)
+	}
+	b.Settle.At = &at
+	if tr := trackOf(BuildTracks([]*Thread{a, b, c}, TrackEdits{}), "t_a"); tr.Title != "exp/scatter mist" {
+		t.Fatalf("all settled: %q", tr.Title)
+	}
+	b.Settle.At = nil
+	c.Changes[0].Group = "Helm"
+	if tr := trackOf(BuildTracks([]*Thread{a, b, c}, TrackEdits{}), "t_a"); tr.Title != "Helm" {
+		t.Fatalf("group: %q", tr.Title)
 	}
 }
 
@@ -156,7 +186,7 @@ func TestRelatedFacts(t *testing.T) {
 }
 
 // V0.keeper-now (3): a record many threads show (a checkout's branch), a
-// thread that started many threads, the default branch's record and a
+// thread that started threads, the default branch's record and a
 // record two threads showed weeks apart join nothing; a few threads on
 // one feature branch at one time still join.
 func TestBuildTracksDoesNotJoinThroughSharedRecords(t *testing.T) {
