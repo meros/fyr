@@ -215,6 +215,12 @@ export interface ThreadDTO {
   liveView?: boolean;
   /** V0.45: a handover to another profile is going on */
   handover?: { to: string; model?: string; at: string } | null;
+  /** V0.quota-account-out: the account the thread runs on is out of quota until `until` (RFC 3339), as a thread on it found */
+  quotaOut?: { account?: string; profile: string; until: string; from?: string } | null;
+  /** V0.quota-account-out: the owner's messages kept for the reset instead of starting a run the provider refuses */
+  held?: { id: string; text: string; at: string }[] | null;
+  /** V0.quota-account-out: the account the thread waits on for quota; threads with one key are handed over together */
+  quotaAccount?: string;
   /** Decision 0039, V0.trans-host-handover: cross-host handover links */
   handedOverFrom?: HandoverLink | null;
   handedOverTo?: HandoverLink | null;

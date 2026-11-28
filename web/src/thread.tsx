@@ -78,6 +78,9 @@ interface ThreadPaneProps {
   onAction?(a: ThreadAction): void;
   /** V0.arrived-from: an answer moved the owner here; the bar names the thread answered and leads back to it */
   arrived?: { a: AnswerMove; onBack(): void; onDismiss(): void };
+  /** V0.quota-account-out: the other threads waiting on this thread's account, and Hand over (all: with them) */
+  quotaPeers?: number;
+  onHandover?(all: boolean): void;
 }
 
 /** A deep link `/?open=<id>&tab=pr` opens that tab on the desktop too. */
@@ -283,7 +286,7 @@ export function ThreadPane(p: ThreadPaneProps) {
       {showsDecision(tab) && !decision && dock && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={p.onRun} onShow={(id) => showCard(id, tab, setTab)} />}
       {showsDecision(tab) && decision && <DecisionCard d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.card} onCard={p.onCard} onAllow={p.onAllow} onSubmitAsk={p.onSubmitAsk} onCancelAsk={p.onCancelAsk} pr={prForEffect(t, decision)} cwd={t.cwd} host={t.host || undefined} />}
       <WaitsStrip t={t} onCancel={(rule) => p.onRun("thread.cancelWait", { rule })} onSnooze={(rule) => p.onRun("thread.snoozeUntilWait", { rule })} />
-      <Composer key={t.id} t={t} now={p.now} onSend={(a) => sendFrom(tab, a, p.onSend, setTab)} onInterrupt={() => p.onRun("thread.interrupt")} onRestart={() => p.onRun("thread.restart")} answer={composerAnswers(tab) ? p.answerField : null} />
+      <Composer key={t.id} t={t} now={p.now} onSend={(a) => sendFrom(tab, a, p.onSend, setTab)} onInterrupt={() => p.onRun("thread.interrupt")} onRestart={() => p.onRun("thread.restart")} answer={composerAnswers(tab) ? p.answerField : null} peers={p.quotaPeers} onHandover={p.onHandover} />
     </section>
   );
 }
@@ -322,7 +325,8 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
       {tab === "conv" && (
         <Conversation
           strip={<Filmstrip cards={previews} threadRef={t.id} phone={phone} />}
-          outbox={t.outbox.map((o) => o.id)}
+          // V0.quota-account-out: a kept message is unread too, not read
+          outbox={[...t.outbox.map((o) => o.id), ...(t.held ?? []).map((h) => h.id)]}
           events={events}
           onAtEnd={onAtEnd}
           threadId={t.id}

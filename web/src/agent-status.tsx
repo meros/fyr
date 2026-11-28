@@ -5,8 +5,30 @@ import { StateIcon } from "./icons.tsx";
 import { liveLine, waitLine } from "./tasks.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import type { Thread } from "./types.ts";
+import { accountOutUntil } from "./handover.ts";
+import { clockAt } from "./format.ts";
 
-export function AgentStatus({ t, now, phone, onRestart }: { t: Thread; now: number; phone?: boolean; onRestart(): void }) {
+/** V0.quota-account-out: Hand over beside a quota wait, and Hand over all when other threads wait on the same account.
+ *  Phone: the buttons keep the phone's touch size (m-bt); the desktop uses its small .btn. */
+function QuotaHandover({ t, phone, peers, onHandover }: { t: Thread; phone?: boolean; peers: number; onHandover?(all: boolean): void }) {
+  if (!onHandover) return null;
+  const why = unavailableReason(t, "thread.handover");
+  const b = phone ? "m-bt" : "btn sm";
+  return (
+    <>
+      <button class={b} disabled={!!why} title={why ?? "Continue this thread on another provider"} onClick={() => onHandover(false)}>
+        Hand over…
+      </button>
+      {peers > 0 && (
+        <button class={b} disabled={!!why} title={why ?? `Move this thread and the ${peers} other${peers > 1 ? "s" : ""} waiting on this account to another provider`} onClick={() => onHandover(true)}>
+          Hand over all {peers + 1}…
+        </button>
+      )}
+    </>
+  );
+}
+
+export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }: { t: Thread; now: number; phone?: boolean; onRestart(): void; /** V0.quota-account-out: other threads waiting on this account */ peers?: number; onHandover?(all: boolean): void }) {
   const stuck = t.unresponsive;
   const cls = phone ? "sys m-status" : "sys live";
   if (!t.running && !stuck && !t.machineWait) {
@@ -20,15 +42,21 @@ export function AgentStatus({ t, now, phone, onRestart }: { t: Thread; now: numb
       const watch = !!t.waits?.length && reason.startsWith(t.waits[0].text);
       const agents = t.tasks.some((x) => x.status === "running");
       const why = t.attention.state === "waiting" && !watch && !agents ? reason : "";
-      if (!why) return null;
+      // V0.quota-account-out: an idle thread on an account another thread found out of quota: the message the owner
+      // writes now waits for the reset, and the line says so before it is sent.
+      const out = !why ? accountOutUntil(t, now) : null;
+      const line = why || (out ? `Quota is out on this account until ${clockAt(out)} · a message now waits for the reset` : "");
+      if (!line) return null;
+      const quota = !!t.quotaAccount || !!out;
       return (
-        <div class={cls} role="status" data-wait>
+        <div class={cls} role="status" data-wait data-quota-out={quota ? "" : undefined}>
           <span class="icw">
             <StateIcon state="waiting" size={14} />
           </span>
-          <span class="ell" title={why}>
-            {why}
+          <span class="ell" title={line}>
+            {line}
           </span>
+          {quota && <QuotaHandover t={t} phone={phone} peers={t.quotaAccount ? peers : 0} onHandover={onHandover} />}
         </div>
       );
     }

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,28 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 		t.Fatalf("account keys: a %q b %q d %q c %q", key, dto(b).QuotaAccount, dto(d).QuotaAccount, dto(c).QuotaAccount)
 	}
 
+	if got := e.QuotaWaiters(key); !slices.Equal(got, sortedIDs(a, b, d)) {
+		t.Fatalf("waiters %v", got)
+	}
+
+	// One press moves a set of threads to one provider, each with its own
+	// thread.handover; a thread already on it stays.
+	r := e.Command(api.Cmd{CommandID: NewID("c"), Action: core.KindThreadsHandover, Args: core.Args{"profile": "claude", "threads": []any{
+		map[string]any{"id": a}, map[string]any{"id": d, "model": "opus"}, map[string]any{"id": c},
+	}}})
+	res, _ := r.Result.(MoveResult)
+	if !r.OK || !slices.Equal(res.Moved, []string{a, d}) || res.Skipped[c] == "" {
+		t.Fatalf("bulk handover: %+v %+v", r, res)
+	}
+	for _, id := range []string{a, d} {
+		if th, _ := e.Thread(id); th.Handover == nil || th.Handover.To != "claude" {
+			t.Fatalf("%s not handing over: %+v", id, th.Handover)
+		}
+	}
+	if th, _ := e.Thread(d); th.Handover.Model != "opus" {
+		t.Fatalf("d's model %q", th.Handover.Model)
+	}
+
 	// (4) Past the reset, the kept message goes to the agent as written.
 	*now = reset.Add(time.Minute)
 	e.Tick()
@@ -193,4 +216,9 @@ func TestHandoverReleasesTheKeptMessage(t *testing.T) {
 	if th, _ := e.Thread(id); len(th.Held) != 0 || th.QuotaOut != nil || th.Profile != "claude" {
 		t.Fatalf("after handover: held %+v out %+v profile %s", th.Held, th.QuotaOut, th.Profile)
 	}
+}
+
+func sortedIDs(ids ...string) []string {
+	slices.Sort(ids)
+	return ids
 }

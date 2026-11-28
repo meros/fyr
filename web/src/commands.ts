@@ -32,6 +32,9 @@ export interface ThreadCommands {
   send(id: string, args: SendArgs): Promise<boolean>;
   /** V0.45: thread.handover; resolves to the host's error text, or null */
   handover(id: string | null, profile?: string, model?: string, effort?: string): Promise<string | null>;
+  /** V0.quota-account-out: threads.handover, one press that moves threads of one host to one provider, each with its
+   *  own model and effort; resolves to the host's error text (naming the threads that did not move), or null */
+  handoverMany(profile: string, moves: { id: string; title: string; model: string; effort: string }[]): Promise<string | null>;
   /** Decision 0039, V0.trans-host-handover: front.threadHandover across hosts; resolves to new threadId or error text */
   handoverHost(id: string | null, target: CrossHostHandoverArgs): Promise<{ threadId?: string; error?: string }>;
   doUndo(): Promise<void>;
@@ -117,6 +120,19 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     return r.ok ? null : (r.error ?? "The handover could not start");
   };
 
+  const handoverMany = async (profile: string, moves: { id: string; title: string; model: string; effort: string }[]): Promise<string | null> => {
+    const host = moves.length ? opts.current.hostIdOf(moves[0].id) : undefined;
+    if (!host || !profile) return "Pick a profile";
+    const r = await api.command(host, "threads.handover", undefined, {
+      profile,
+      threads: moves.map((m) => ({ id: m.id, ...(m.model ? { model: m.model } : {}), ...(m.effort ? { effort: m.effort } : {}) })),
+    });
+    if (!r.ok) return r.error ?? "The handover could not start";
+    const skipped = (r.result?.skipped ?? {}) as Record<string, string>;
+    const bad = moves.filter((m) => skipped[m.id]);
+    return bad.length ? `${moves.length - bad.length} of ${moves.length} threads were handed over. ${bad.map((m) => `${m.title}: ${skipped[m.id]}`).join(" · ")}` : null;
+  };
+
   const handoverHost = async (id: string | null, target: CrossHostHandoverArgs): Promise<{ threadId?: string; error?: string }> => {
     if (!id || !target.profile || !target.toHost) return { error: "Pick a host and provider" };
     const fromHost = opts.current.hostIdOf(id);
@@ -168,5 +184,5 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     opts.current.onUndone?.(entry, !bad);
   };
 
-  return { toast, undo, canUndo: () => undoLive(undo, Date.now()), run, took, send, handover, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError };
+  return { toast, undo, canUndo: () => undoLive(undo, Date.now()), run, took, send, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError };
 }

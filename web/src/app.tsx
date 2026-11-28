@@ -33,6 +33,7 @@ import { Inbox, Rail } from "./inbox.tsx";
 import { UndContext } from "./undeclared-ctx.tsx";
 import { ThreadPane } from "./thread.tsx";
 import { HandoverDialog } from "./handover-ui.tsx";
+import { quotaPeers } from "./handover.ts";
 import { setToolDetails } from "./prefs.ts";
 import { ListResizer } from "./list-resize-ui.tsx";
 import { PreviewViewer } from "./preview-ui.tsx";
@@ -81,7 +82,7 @@ function App() {
   useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G });
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
-  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
+  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, setHandoverAll, setHandoverId, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
 
   const providers: Omit<AppProvidersProps, "children"> = { directory, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost };
 
@@ -239,6 +240,8 @@ function App() {
             }}
             onSnooze={() => openSnooze([view.id])}
             onAction={(a) => runDeskAction(a, view.id)}
+            quotaPeers={quotaPeers(viewThread, store.threads).length}
+            onHandover={(all) => (setHandoverId(view.id), setHandoverAll(all), setDialog("handover"))}
             onSend={send}
             onAtEnd={(b) => setTracker((tr) => setAtEnd(tr, b))}
             onFocusZone={() => {
@@ -320,8 +323,11 @@ function App() {
           t={store.threads[handoverId]}
           profiles={profilesOn(rawStore, store.threads[handoverId].hostId)}
           projects={store.projects}
-          onClose={() => setDialog(null)}
+          onClose={() => (setDialog(null), setHandoverAll(false))}
           onConfirm={(pr, m, e) => cmds.handover(handoverId, pr, m, e)}
+          also={quotaPeers(store.threads[handoverId], store.threads)}
+          all={handoverAll}
+          onConfirmMany={(pr, moves) => cmds.handoverMany(pr, moves)}
           onConfirmHost={async (args) => {
             const r = await cmds.handoverHost(handoverId, args);
             if (r.error) return r.error;

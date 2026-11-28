@@ -19,6 +19,7 @@ import { actionGroups, actionsFor, runAction, type ActionHandlers, type ThreadAc
 import { prChip, rowPrChip } from "./pr.ts";
 import { needsCount } from "./board.ts";
 import { HandoverForm } from "./handover-ui.tsx";
+import { quotaPeers } from "./handover.ts";
 import { ProjectIcon, ProjectList, ProjectTag } from "./project-ui.tsx";
 import { projectName, projectOf } from "./projects.ts";
 import { tildePath } from "./paths.ts";
@@ -268,6 +269,9 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
           projects={p.store.projects}
           onClose={close}
           onConfirm={(pr, m, e) => p.commands.handover(t.id, pr, m, e)}
+          also={quotaPeers(t, p.store.threads)}
+          all={!!sheet.all}
+          onConfirmMany={(pr, moves) => p.commands.handoverMany(pr, moves)}
           onConfirmHost={async (args) => {
             const r = await p.commands.handoverHost(t.id, args);
             if (r.error) return r.error;

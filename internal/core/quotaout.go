@@ -231,3 +231,13 @@ func init() {
 		return Result{}, nil
 	}})
 }
+
+// KindThreadsHandover is the owner's one press that moves a set of threads to
+// one provider (V0.quota-account-out (3)): the engine applies thread.handover
+// to each, so each gets the handover it would get alone. Its args are
+// {profile, threads: [{id, model?, effort?}]}.
+const KindThreadsHandover = "threads.handover"
+
+func init() {
+	RegisterKind(&InputKind{Name: KindThreadsHandover, On: RecHost, From: ownerOnly, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }})
+}

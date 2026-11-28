@@ -60,6 +60,9 @@ func (e *Engine) submit(in core.Input) api.Reply {
 	if k.Await {
 		return e.await(in, k)
 	}
+	if in.Kind == core.KindThreadsHandover { // V0.quota-account-out: one press, a thread.handover each
+		return e.threadsHandover(in, a)
+	}
 	if in.Kind == core.KindHostSetupRun { // V0.208: the thread first
 		return e.startHostSetup(in.CmdID)
 	}

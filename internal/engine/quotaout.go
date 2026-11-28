@@ -2,8 +2,10 @@ package engine
 
 import (
 	"log"
+	"slices"
 	"time"
 
+	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -84,4 +86,106 @@ func (e *Engine) knownOut(profile string, now time.Time) *core.QuotaOut {
 		best.Profile = profile
 	}
 	return best
+}
+
+// ThreadMove is one thread of HandoverThreads: its id, and the model and
+// effort it goes to ("" and nil: the target's default and the thread's
+// effort, as the host picks for a handover alone).
+type ThreadMove struct {
+	ID     string
+	Model  string
+	Effort *string
+}
+
+// MoveResult says which threads HandoverThreads started to move, and why the
+// others did not move.
+type MoveResult struct {
+	Moved   []string          `json:"moved"`
+	Skipped map[string]string `json:"skipped,omitempty"`
+}
+
+// HandoverThreads moves a set of threads to one provider (V0.quota-account-out
+// (3)): each goes down the one path as its own thread.handover from src, so
+// each gets the guard, the rung and the record it would get alone. A thread
+// already on profile stays. cmdID makes each thread's command idempotent.
+// The owner's bulk Hand over calls it; an automatic move to a fallback
+// provider can call it with its own source. Call it without e.mu.
+func (e *Engine) HandoverThreads(src core.Source, actor, front, cmdID, profile string, moves []ThreadMove) MoveResult {
+	res := MoveResult{Moved: []string{}}
+	skip := func(id, why string) {
+		if res.Skipped == nil {
+			res.Skipped = map[string]string{}
+		}
+		res.Skipped[id] = why
+	}
+	for _, m := range moves {
+		t, ok := e.Thread(m.ID)
+		if !ok {
+			skip(m.ID, "no such thread")
+			continue
+		}
+		if t.Profile == profile {
+			skip(m.ID, "it already runs on "+profile)
+			continue
+		}
+		args := core.Args{"profile": profile}
+		if m.Model != "" {
+			args["model"] = m.Model
+		}
+		if m.Effort != nil {
+			args["effort"] = *m.Effort
+		}
+		r := e.submit(core.Input{Source: src, Kind: "thread.handover", Thread: m.ID, Args: args, CmdID: cmdID + "/" + m.ID, Actor: actor, Front: front})
+		if !r.OK {
+			skip(m.ID, r.Error)
+			continue
+		}
+		res.Moved = append(res.Moved, m.ID)
+	}
+	return res
+}
+
+// threadsHandover is the owner's threads.handover: the args read, then
+// HandoverThreads.
+func (e *Engine) threadsHandover(in core.Input, a core.Args) api.Reply {
+	profile := a.Str("profile")
+	if profile == "" {
+		return api.Reply{Error: "profile is required", Status: 400}
+	}
+	raw, _ := a["threads"].([]any)
+	var moves []ThreadMove
+	for _, x := range raw {
+		m, _ := x.(map[string]any)
+		id, _ := m["id"].(string)
+		if id == "" {
+			return api.Reply{Error: "each of threads needs an id", Status: 400}
+		}
+		mv := ThreadMove{ID: id}
+		mv.Model, _ = m["model"].(string)
+		if eff, ok := m["effort"].(string); ok {
+			mv.Effort = &eff
+		}
+		moves = append(moves, mv)
+	}
+	if len(moves) == 0 {
+		return api.Reply{Error: "threads is required", Status: 400}
+	}
+	res := e.HandoverThreads(in.Source, in.Actor, in.Front, in.CmdID, profile, moves)
+	return api.Reply{OK: true, Status: 200, Result: res}
+}
+
+// QuotaWaiters are the threads that wait on account's quota now
+// (core.QuotaAccountOf), the set one Hand over moves. Call it without e.mu.
+func (e *Engine) QuotaWaiters(account string) []string {
+	now := e.Now()
+	var out []string
+	e.mu.Lock()
+	for id, t := range e.threads {
+		if account != "" && core.QuotaAccountOf(t, now) == account {
+			out = append(out, id)
+		}
+	}
+	e.mu.Unlock()
+	slices.Sort(out)
+	return out
 }

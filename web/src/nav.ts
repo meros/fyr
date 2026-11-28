@@ -13,6 +13,8 @@ export interface Sheet {
   kind: SheetKind;
   /** the thread(s) the sheet acts on */
   ids?: string[];
+  /** V0.quota-account-out: Hand over opened from "Hand over all": the threads waiting on the same account go too */
+  all?: boolean;
 }
 
 export interface Nav {

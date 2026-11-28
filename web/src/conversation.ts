@@ -62,7 +62,7 @@ export function agentPrompt(c: ToolCall): string {
 }
 
 /** SPEC 0.5 V0.33: where a message is on its way to the agent; "" for messages from before tracking. */
-type Delivery = "" | "sent" | "queued" | "read" | "cancelled" | "lost";
+type Delivery = "" | "sent" | "queued" | "read" | "cancelled" | "lost" | "held";
 
 /** V0.41: when the event arrived and which run it belongs to (undefined outside a run). */
 interface ItemMeta {
@@ -292,7 +292,8 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
             from: from && from !== "view-typed" ? from : undefined,
             attachments: attachmentsOf(e.data?.attachments),
             id: id || undefined,
-            delivery: id ? "sent" : "",
+            // V0.quota-account-out: kept for the account's reset; the send at the reset writes it again, as sent
+            delivery: id ? (e.data?.held ? "held" : "sent") : "",
             pending: false,
             lastRead: false,
           };
@@ -551,6 +552,8 @@ export function deliveryLabel(it: Extract<Item, { kind: "user" }>): string {
   switch (it.delivery) {
     case "queued":
       return "Waiting";
+    case "held":
+      return "Kept for the quota reset";
     case "sent":
       return "Sent";
     case "read":
