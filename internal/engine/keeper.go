@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -40,8 +41,9 @@ const (
 	keeperStateKey  = "keeper.state"
 	keeperBudgetKey = "keeper.budget"
 
-	// keeperBriefLines caps a brief (round 3: five lines, then "and N more").
-	keeperBriefLines = 5
+	// keeperBriefLines caps a brief (V0.keeper-now (4): three lines, of
+	// which the model writes at most one).
+	keeperBriefLines = 3
 	keeperLaneKeep   = 60
 )
 
@@ -59,9 +61,11 @@ type KeeperState struct {
 	Grants map[string]string `json:"grants,omitempty"`
 	Brief  *KeeperBrief      `json:"brief,omitempty"`
 	Lane   []KeeperMsg       `json:"lane,omitempty"`
-	// SeenAt is when the owner last looked at the Keeper view: the brief and
-	// the tracks' dots are "since you looked".
-	SeenAt time.Time `json:"seenAt,omitzero"`
+	// SeenAt is the owner's anchor, "since you looked" (V0.keeper-now (5)):
+	// set only by Mark seen, on every host; SeenFront names the front that
+	// set it ("phone:<id>", "desktop:<id>").
+	SeenAt    time.Time `json:"seenAt,omitzero"`
+	SeenFront string    `json:"seenFront,omitempty"`
 }
 
 // KeeperBrief is the brief of what changed since the owner looked.
@@ -71,8 +75,11 @@ type KeeperBrief struct {
 	At    time.Time         `json:"at"`
 	Lines []core.KeeperLine `json:"lines"`
 	// More is how many changed tracks the lines leave out.
-	More  int    `json:"more,omitempty"`
-	Error string `json:"error,omitempty"`
+	More int `json:"more,omitempty"`
+	// Landed is how many tracks landed since Since: folded into a count,
+	// never a line each (V0.keeper-now (4)).
+	Landed int    `json:"landed,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
 
 // KeeperMsg is one message of the lane: the owner's, or Keeper's answer
@@ -85,8 +92,10 @@ type KeeperMsg struct {
 	Lines     []core.KeeperLine `json:"lines,omitempty"`
 	Tracks    []string          `json:"tracks,omitempty"`
 	Proposals []KeeperProposal  `json:"proposals,omitempty"`
-	At        time.Time         `json:"at"`
-	Error     string            `json:"error,omitempty"`
+	// TrackTitles are the titles of Tracks, in their order.
+	TrackTitles []string  `json:"trackTitles,omitempty"`
+	At          time.Time `json:"at"`
+	Error       string    `json:"error,omitempty"`
 }
 
 // KeeperProposal is an act Keeper proposes; the owner's Accept runs it with
@@ -97,7 +106,9 @@ type KeeperProposal struct {
 	ID      string   `json:"id"`
 	Action  string   `json:"action"` // settle, snooze, pin, nudge, merge, plan, join
 	Threads []string `json:"threads,omitempty"`
-	Why     string   `json:"why"`
+	// Titles are the titles of Threads, in their order (V0.keeper-now (2)).
+	Titles []string `json:"titles,omitempty"`
+	Why    string   `json:"why"`
 	// Text is a nudge's message; Plan the threads a plan starts.
 	Text  string       `json:"text,omitempty"`
 	Plan  []KeeperStep `json:"plan,omitempty"`
@@ -112,10 +123,30 @@ type KeeperStep struct {
 	Cwd    string `json:"cwd"`
 }
 
-// KeeperView is GET /api/keeper.
+// KeeperView is GET /api/keeper. Tracks are only those in motion and Landed
+// those that landed since the owner looked, never older than a day
+// (V0.keeper-now (1)); threads of a project in its quiet hours are in none
+// of it.
 type KeeperView struct {
-	Tracks    []core.Track      `json:"tracks"`
-	LooseEnds []core.LooseEnd   `json:"looseEnds"`
+	Tracks []core.Track `json:"tracks"`
+	Landed []core.Track `json:"landed"`
+	// Headline is the Now card's line ("2 wait for you · 3 moving · 5
+	// landed since you looked"); Counts its numbers; LandedSince where
+	// Landed starts; Older how many idle tracks are left out.
+	Headline    string            `json:"headline"`
+	Counts      core.KeeperCounts `json:"counts"`
+	LandedSince time.Time         `json:"landedSince"`
+	Older       int               `json:"older,omitempty"`
+	LooseEnds   []core.LooseEnd   `json:"looseEnds"`
+	// The Now card (V0.keeper-now (5)): trouble a row cannot show, the
+	// overview per project since Anchor, and what is ready to settle.
+	Exceptions []core.KeeperException `json:"exceptions"`
+	Projects   []core.KeeperProject   `json:"projects"`
+	Settle     []core.KeeperSettle    `json:"settle"`
+	// Anchor is the "since" the overview counts from: the front's (the
+	// newest of its hosts') or this host's SeenAt; SeenFront who set it.
+	Anchor    time.Time         `json:"anchor,omitzero"`
+	SeenFront string            `json:"seenFront,omitempty"`
 	Brief     *KeeperBrief      `json:"brief,omitempty"`
 	Lane      []KeeperMsg       `json:"lane"`
 	Grants    map[string]string `json:"grants"`
@@ -250,7 +281,7 @@ func (e *Engine) makeKeeperCard(threadID, sig string, run int) core.KeeperMade {
 		made.Error = "no such thread"
 		return made
 	}
-	all := e.keeperThreads()
+	all := e.keeperVisible()
 	made.Related = core.RelatedFacts(&th, all)
 	made.Lineage = core.LineageFacts(&th, all)
 	if e.Keeper == nil {
@@ -387,27 +418,59 @@ func unmarshalLoose(out string, v any) error {
 
 // --- Tracks ------------------------------------------------------------------
 
-// keeperThreads copies the host's threads.
-func (e *Engine) keeperThreads() []*core.Thread {
+// keeperVisible copies the threads Keeper may speak of: not archived or
+// shelved, and not in a project that is quiet now (V0.keeper-now (1): the
+// inbox hides those, and so does Keeper, in its tracks, loose ends, brief
+// and every prompt).
+func (e *Engine) keeperVisible() []*core.Thread {
+	ts, _ := e.keeperVisibleKey()
+	return ts
+}
+
+// keeperVisibleKey is keeperVisible and the quiet projects it left out.
+func (e *Engine) keeperVisibleKey() ([]*core.Thread, string) {
+	now := e.Now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	quiet := map[string]bool{}
 	out := make([]*core.Thread, 0, len(e.threads))
 	for _, t := range e.threads {
+		if t.ArchivedAt != nil || t.ShelvedAt != nil {
+			continue
+		}
+		if t.ProjectID != "" {
+			q, seen := quiet[t.ProjectID]
+			if !seen {
+				q = e.quietUntil(t.ProjectID, now) != nil
+				quiet[t.ProjectID] = q
+			}
+			if q {
+				continue
+			}
+		}
 		c := *t
 		out = append(out, &c)
 	}
-	return out
+	var qs []string
+	for id, q := range quiet {
+		if q {
+			qs = append(qs, id)
+		}
+	}
+	sort.Strings(qs)
+	return out, strings.Join(qs, ",")
 }
 
-// KeeperTracks are the host's tracks, built again when a thread or the
-// owner's edits changed.
+// KeeperTracks are the host's tracks of the visible threads, built again
+// when a thread, a project's quiet or the owner's edits changed.
 func (e *Engine) KeeperTracks() []core.Track {
+	ts, quiet := e.keeperVisibleKey()
 	e.mu.Lock()
 	var rev int64
 	for _, r := range e.revs {
 		rev += r
 	}
-	key := fmt.Sprintf("%d/%d", rev, len(e.threads))
+	key := fmt.Sprintf("%d/%d/%s", rev, len(e.threads), quiet)
 	e.mu.Unlock()
 	e.keeper.mu.Lock()
 	ed := e.keeperLoad().Edits
@@ -419,24 +482,109 @@ func (e *Engine) KeeperTracks() []core.Track {
 		return tr
 	}
 	e.keeper.mu.Unlock()
-	tr := core.BuildTracks(e.keeperThreads(), ed)
+	tr := core.BuildTracks(ts, ed)
+	e.mu.Lock()
+	for i := range tr {
+		if p := e.projects[tr[i].Project]; p != nil {
+			tr[i].ProjectName = p.Name
+		}
+	}
+	e.mu.Unlock()
 	e.keeper.mu.Lock()
 	e.keeper.tracks, e.keeper.tracksKey = tr, key
 	e.keeper.mu.Unlock()
 	return tr
 }
 
-// KeeperView is GET /api/keeper.
-func (e *Engine) KeeperView() KeeperView {
+// keeperScope is what Keeper shows of the tracks now (V0.keeper-now (1)).
+func (e *Engine) keeperScope(seenAt time.Time) (core.TrackScope, []core.LooseEnd, []*core.Thread) {
 	tracks := e.KeeperTracks()
-	ts := e.keeperThreads()
+	ts := e.keeperVisible()
+	now := e.Now()
+	att := e.keeperAttention(ts)
+	loose := core.LooseEnds(ts, tracks, now)
+	sc := core.ScopeTracks(tracks, ts, att, loose, seenAt, now)
+	shown := map[string]bool{}
+	for _, tr := range sc.Tracks {
+		shown[tr.ID] = true
+	}
+	var kept []core.LooseEnd
+	for _, le := range loose {
+		if shown[le.Track] {
+			kept = append(kept, le)
+		}
+	}
+	return sc, kept, ts
+}
+
+// keeperAttention is each thread's attention for the owner.
+func (e *Engine) keeperAttention(ts []*core.Thread) map[string]core.Attention {
+	now := e.Now()
+	att := make(map[string]core.Attention, len(ts))
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, t := range ts {
+		att[t.ID] = core.ComputeWith(t, e.views[t.ID], now, e.autoMergeOn)
+	}
+	return att
+}
+
+// KeeperView is GET /api/keeper, from this host's anchor.
+func (e *Engine) KeeperView() KeeperView { return e.KeeperViewSince(time.Time{}) }
+
+// KeeperViewSince is GET /api/keeper?since=: since is the front's anchor
+// (the newest Mark seen of all its hosts), zero for this host's own.
+func (e *Engine) KeeperViewSince(since time.Time) KeeperView {
 	e.keeper.mu.Lock()
 	s := e.keeperLoad()
 	b := e.keeperBudgetLocked()
 	e.keeper.mu.Unlock()
-	v := KeeperView{Tracks: tracks, LooseEnds: core.LooseEnds(ts, tracks, e.Now()), Brief: s.Brief, Lane: s.Lane, Grants: s.Grants, SeenAt: s.SeenAt, Budget: b}
+	anchor := s.SeenAt
+	if since.After(anchor) {
+		anchor = since
+	}
+	now := e.Now()
+	sc, loose, ts := e.keeperScope(anchor)
+	att := e.keeperAttention(ts)
+	from := anchor
+	if from.IsZero() {
+		from = now.Add(-core.LandedWithin)
+	}
+	v := KeeperView{Tracks: sc.Tracks, Landed: sc.Landed, Headline: sc.Headline, Counts: sc.Counts, LandedSince: sc.Since, Older: sc.Older,
+		LooseEnds: loose, Brief: s.Brief, Lane: s.Lane, Grants: s.Grants, SeenAt: s.SeenAt, Budget: b,
+		Exceptions: core.Exceptions(ts, now), Projects: core.ProjectOverview(ts, sc, from, now), Settle: core.ReadyToSettle(ts, att, now),
+		Anchor: anchor, SeenFront: s.SeenFront}
+	e.mu.Lock()
+	name := func(id string) string {
+		if p := e.projects[id]; p != nil {
+			return p.Name
+		}
+		return ""
+	}
+	for i := range v.Exceptions {
+		v.Exceptions[i].ProjectName = name(v.Exceptions[i].Project)
+	}
+	for i := range v.Settle {
+		v.Settle[i].ProjectName = name(v.Settle[i].Project)
+	}
+	for i := range v.Projects {
+		v.Projects[i].Name = name(v.Projects[i].ID)
+	}
+	e.mu.Unlock()
+	if v.Exceptions == nil {
+		v.Exceptions = []core.KeeperException{}
+	}
+	if v.Projects == nil {
+		v.Projects = []core.KeeperProject{}
+	}
+	if v.Settle == nil {
+		v.Settle = []core.KeeperSettle{}
+	}
 	if v.Tracks == nil {
 		v.Tracks = []core.Track{}
+	}
+	if v.Landed == nil {
+		v.Landed = []core.Track{}
 	}
 	if v.LooseEnds == nil {
 		v.LooseEnds = []core.LooseEnd{}
@@ -511,7 +659,22 @@ func (e *Engine) keeperSet(a map[string]any) (KeeperView, error) {
 			s.Edits.Leave[th] = true
 			delete(s.Edits.Join, th)
 		case "seen":
-			s.SeenAt = e.Now()
+			// Mark seen (V0.keeper-now (5)): the front sends the same at to
+			// every host; an older one never moves the anchor back.
+			at := e.Now()
+			if raw := str("at"); raw != "" {
+				t, err := time.Parse(time.RFC3339, raw)
+				if err != nil {
+					return fmt.Errorf("seen: at %q is not a time", raw)
+				}
+				if t.After(at.Add(time.Minute)) {
+					t = at // a front's clock ahead of the host's
+				}
+				at = t
+			}
+			if at.After(s.SeenAt) {
+				s.SeenAt, s.SeenFront = at, clipStart(oneLine(str("front")), 80)
+			}
 		case "proposal":
 			id, st := str("id"), str("state")
 			if st != "accepted" && st != "declined" {
@@ -542,8 +705,10 @@ func (e *Engine) keeperSet(a map[string]any) (KeeperView, error) {
 // --- The brief ---------------------------------------------------------------
 
 // KeeperBriefNow writes the brief of what changed since the owner looked
-// (kind return, morning or wrap): the changed tracks' facts, at most five
-// lines, then Keeper's inferred lines. With no change there is no call.
+// (kind return, morning or wrap), V0.keeper-now (4): at most three lines,
+// only of tracks in motion that changed, each its next step from facts;
+// the tracks that landed are a count, never a line each. With Keeper, the
+// facts take two lines and the model one. With no change there is no call.
 func (e *Engine) KeeperBriefNow(ctx context.Context, kind string) (*KeeperBrief, error) {
 	switch kind {
 	case "return", "morning", "wrap":
@@ -551,30 +716,42 @@ func (e *Engine) KeeperBriefNow(ctx context.Context, kind string) (*KeeperBrief,
 		return nil, fmt.Errorf("unknown brief %q", kind)
 	}
 	e.keeper.mu.Lock()
-	since := e.keeperLoad().SeenAt
+	seen := e.keeperLoad().SeenAt
 	e.keeper.mu.Unlock()
 	now := e.Now()
+	since := seen
 	if kind == "wrap" || since.IsZero() {
 		since = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	}
-	tracks := e.KeeperTracks()
+	sc, _, _ := e.keeperScope(seen)
 	var changed []core.Track
-	for _, tr := range tracks {
+	for _, tr := range sc.Tracks {
 		if tr.ChangedAt.After(since) {
 			changed = append(changed, tr)
 		}
 	}
-	sort.SliceStable(changed, func(i, j int) bool { return changed[i].ChangedAt.After(changed[j].ChangedAt) })
-	br := &KeeperBrief{Kind: kind, Since: since, At: now}
-	for _, tr := range changed {
-		if len(br.Lines) == keeperBriefLines {
+	landed := 0
+	for _, tr := range sc.Landed {
+		if tr.ChangedAt.After(since) {
+			landed++
+		}
+	}
+	br := &KeeperBrief{Kind: kind, Since: since, At: now, Landed: landed}
+	facts := keeperBriefLines
+	if e.Keeper != nil && len(changed) > 0 {
+		facts = keeperBriefLines - 1
+	}
+	for _, tr := range changed { // in the Now card's order: waits, stuck, moving
+		if len(br.Lines) == facts {
 			br.More++
 			continue
 		}
-		text := tr.Title + ": " + tr.Stage
+		text := tr.Title
+		if tr.Next != nil {
+			text += ": " + strings.TrimSuffix(tr.Next.Text, ".")
+		}
 		var refs []core.KeeperRef
 		if len(tr.Facts) > 0 {
-			text += ", " + strings.TrimSuffix(tr.Facts[0].Text, ".")
 			refs = tr.Facts[0].Refs
 		}
 		refs = append(refs, core.KeeperRef{Kind: "track", Label: tr.Title, ID: tr.ID})
@@ -585,7 +762,7 @@ func (e *Engine) KeeperBriefNow(ctx context.Context, kind string) (*KeeperBrief,
 			br.Error = err.Error()
 		} else {
 			e.keeper.lane.Lock()
-			out, err := e.keeperCallLane(ctx, "brief", e.keeperBriefPrompt(kind, since, changed, tracks))
+			out, err := e.keeperCallLane(ctx, "brief", e.keeperBriefPrompt(kind, since, changed, sc))
 			e.keeper.lane.Unlock()
 			var x struct {
 				Lines []keeperWire `json:"lines"`
@@ -596,9 +773,9 @@ func (e *Engine) KeeperBriefNow(ctx context.Context, kind string) (*KeeperBrief,
 			case unmarshalLoose(out, &x) != nil:
 				br.Error = "the model gave no brief"
 			default:
-				known := keeperTrackRefs(tracks)
+				known := keeperTrackRefs(sc.Tracks)
 				for _, w := range x.Lines {
-					if len(br.Lines) >= keeperBriefLines+2 {
+					if len(br.Lines) >= keeperBriefLines {
 						break
 					}
 					l := w.line()
@@ -622,28 +799,59 @@ func (e *Engine) keeperCallLane(ctx context.Context, task, prompt string) (strin
 	return e.Keeper(ctx, task, "", prompt)
 }
 
-func (e *Engine) keeperBriefPrompt(kind string, since time.Time, changed, all []core.Track) string {
+func (e *Engine) keeperBriefPrompt(kind string, since time.Time, changed []core.Track, sc core.TrackScope) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Brief: %s. The owner last looked at %s; it is now %s.\n\n", kind, since.Local().Format("Mon 15:04"), e.Now().Local().Format("Mon 15:04"))
-	b.WriteString("Tracks that changed since then (Fyr's facts):\n")
+	b.WriteString("Tracks in motion that changed since then (Fyr's facts):\n")
 	for _, tr := range changed {
 		e.writeTrack(&b, tr)
 	}
+	if n := len(sc.Landed); n > 0 {
+		fmt.Fprintf(&b, "\n%d tracks landed since %s:", n, sc.Since.Local().Format("Mon 15:04"))
+		for i, tr := range sc.Landed {
+			if i == 8 {
+				b.WriteString(" …")
+				break
+			}
+			fmt.Fprintf(&b, " %q;", tr.Title)
+		}
+		b.WriteString("\n")
+	}
 	if kind == "wrap" {
 		b.WriteString("\nTracks still going:\n")
-		for _, tr := range all {
-			if tr.Stage != core.StageSettled && tr.Stage != core.StageLive {
-				e.writeTrack(&b, tr)
+		for _, tr := range sc.Tracks {
+			if tr.ChangedAt.After(since) {
+				continue // listed above
 			}
+			e.writeTrack(&b, tr)
 		}
 	}
 	return b.String()
 }
 
+// writeTrack is a track as a prompt reads it: its title, project, stage,
+// motion and next step, its ages, Fyr's facts and its threads by title with
+// their ages (V0.keeper-now (2): the model knows how old a thread is and
+// names it by its title). Ids are given only for refs and proposals.
 func (e *Engine) writeTrack(b *strings.Builder, tr core.Track) {
-	fmt.Fprintf(b, "- track %s %q, stage %s", tr.ID, tr.Title, tr.Stage)
+	now := e.Now()
+	fmt.Fprintf(b, "- track %s %q", tr.ID, tr.Title)
+	if tr.ProjectName != "" {
+		fmt.Fprintf(b, " in project %q", tr.ProjectName)
+	}
+	fmt.Fprintf(b, ", stage %s", tr.Stage)
+	if tr.Motion != "" {
+		fmt.Fprintf(b, ", %s", tr.Motion)
+	}
+	fmt.Fprintf(b, "; started %s ago, last activity %s ago", agoWords(now.Sub(tr.StartedAt)), agoWords(now.Sub(tr.ChangedAt)))
+	if tr.Next != nil {
+		fmt.Fprintf(b, "; next: %s (waits on %s)", tr.Next.Text, tr.Next.Who)
+	}
 	for _, f := range tr.Facts {
 		fmt.Fprintf(b, "; %s", f.Text)
+	}
+	for _, l := range tr.Loose {
+		fmt.Fprintf(b, "; loose end: %s", l.Text)
 	}
 	if tr.Line != nil {
 		fmt.Fprintf(b, "; Keeper read: %s", tr.Line.Text)
@@ -651,11 +859,12 @@ func (e *Engine) writeTrack(b *strings.Builder, tr core.Track) {
 	e.mu.Lock()
 	for _, id := range tr.Threads {
 		if t := e.threads[id]; t != nil {
-			att := core.ComputeWith(t, e.views[id], e.Now(), e.autoMergeOn)
-			fmt.Fprintf(b, "\n    thread %s %q: %s", id, oneLine(t.Title), att.State)
+			att := core.ComputeWith(t, e.views[id], now, e.autoMergeOn)
+			fmt.Fprintf(b, "\n    thread %q (id %s): %s", oneLine(t.Title), id, att.State)
 			if att.Reason != "" {
 				fmt.Fprintf(b, " (%s)", oneLine(att.Reason))
 			}
+			fmt.Fprintf(b, "; started %s ago, last activity %s ago", agoWords(now.Sub(t.CreatedAt)), agoWords(now.Sub(t.ActivityAt)))
 			if t.Summary != "" {
 				fmt.Fprintf(b, "; last: %s", clipStart(oneLine(t.Summary), 160))
 			}
@@ -665,6 +874,19 @@ func (e *Engine) writeTrack(b *strings.Builder, tr core.Track) {
 	b.WriteString("\n")
 }
 
+// agoWords is a duration as a prompt says it: "5 min", "2 h", "3 d".
+func agoWords(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "under a minute"
+	case d < time.Hour:
+		return fmt.Sprintf("%d min", int(d/time.Minute))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%d h", int(d/time.Hour))
+	}
+	return fmt.Sprintf("%d d", int(d/(24*time.Hour)))
+}
+
 func keeperTrackRefs(tracks []core.Track) map[string]core.KeeperRef {
 	out := map[string]core.KeeperRef{}
 	for _, tr := range tracks {
@@ -672,11 +894,15 @@ func keeperTrackRefs(tracks []core.Track) map[string]core.KeeperRef {
 		for _, c := range tr.Changes {
 			if c.PR > 0 {
 				n := fmt.Sprintf("#%d", c.PR)
-				out[n] = core.KeeperRef{Kind: "pr", Label: n, URL: c.URL, Thread: c.Thread}
+				out[n] = core.KeeperRef{Kind: "pr", Label: core.PRLabel(c.Repo, c.PR), URL: c.URL, Thread: c.Thread}
 			}
 		}
 		for _, id := range tr.Threads {
-			out[id] = core.KeeperRef{Kind: "thread", Label: id, Thread: id}
+			label := tr.Titles[id] // a thread is named by its title, never its id (V0.keeper-now (2))
+			if label == "" {
+				label = "a thread"
+			}
+			out[id] = core.KeeperRef{Kind: "thread", Label: label, Thread: id}
 		}
 	}
 	return out
@@ -718,12 +944,23 @@ func (e *Engine) KeeperAsk(ctx context.Context, text, track string) (KeeperMsg, 
 	if err := e.keeperSpend(core.JobKeeperLane); err != nil {
 		reply.Error = err.Error()
 	} else {
-		tracks := e.KeeperTracks()
 		e.keeper.mu.Lock()
 		st := e.keeperLoad()
 		e.keeper.mu.Unlock()
+		sc, loose, _ := e.keeperScope(st.SeenAt)
+		// The model reads the tracks in scope, and a track asked about even
+		// when it is out of scope (it is not in a quiet project: those are in
+		// no track).
+		tracks := append(append([]core.Track{}, sc.Tracks...), sc.Landed...)
+		if track != "" && !slices.ContainsFunc(tracks, func(tr core.Track) bool { return tr.ID == track }) {
+			for _, tr := range e.KeeperTracks() {
+				if tr.ID == track {
+					tracks = append(tracks, tr)
+				}
+			}
+		}
 		e.keeper.lane.Lock()
-		out, err := e.keeperCallLane(ctx, "lane", e.keeperLanePrompt(text, track, tracks, st))
+		out, err := e.keeperCallLane(ctx, "lane", e.keeperLanePrompt(text, track, tracks, loose, st))
 		e.keeper.lane.Unlock()
 		if err != nil {
 			reply.Error = err.Error()
@@ -736,21 +973,21 @@ func (e *Engine) KeeperAsk(ctx context.Context, text, track string) (KeeperMsg, 
 	return reply, err
 }
 
-func (e *Engine) keeperLanePrompt(text, track string, tracks []core.Track, st KeeperState) string {
+func (e *Engine) keeperLanePrompt(text, track string, tracks []core.Track, loose []core.LooseEnd, st KeeperState) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "It is %s.\n\nThe tracks (Fyr's facts):\n", e.Now().Local().Format("Mon 2 Jan 15:04"))
+	fmt.Fprintf(&b, "It is %s.\n\nThe tracks in motion and those landed in the last day (Fyr's facts; older settled work is not listed):\n", e.Now().Local().Format("Mon 2 Jan 15:04"))
+	titles := map[string]string{}
 	for _, tr := range tracks {
-		if tr.Stage == core.StageSettled && track != tr.ID {
-			continue
-		}
 		e.writeTrack(&b, tr)
 		fmt.Fprintf(&b, "    grant: %s\n", GrantOf(st, e.trackProject(tr)))
+		for id, t := range tr.Titles {
+			titles[id] = t
+		}
 	}
-	ts := e.keeperThreads()
-	if le := core.LooseEnds(ts, tracks, e.Now()); len(le) > 0 {
+	if len(loose) > 0 {
 		b.WriteString("\nLoose ends:\n")
-		for _, l := range le {
-			fmt.Fprintf(&b, "- thread %s: %s\n", l.Thread, l.Line.Text)
+		for _, l := range loose {
+			fmt.Fprintf(&b, "- thread %q (id %s): %s\n", titles[l.Thread], l.Thread, l.Line.Text)
 		}
 	}
 	if st.Brief != nil {
@@ -773,7 +1010,7 @@ func (e *Engine) keeperLanePrompt(text, track string, tracks []core.Track, st Ke
 			tail, _ := e.st.EventsFor(id, 0, 120, true)
 			s := core.TruncTail(threadText(tail), min(budget, 3000))
 			budget -= len(s)
-			fmt.Fprintf(&b, "\nThe end of thread %s:\n%s\n", id, s)
+			fmt.Fprintf(&b, "\nThe end of thread %q (id %s):\n%s\n", tr.Titles[id], id, s)
 		}
 	}
 	// The lane so far, newest last.
@@ -848,22 +1085,23 @@ func (e *Engine) parseLaneAnswer(out string, tracks []core.Track, st KeeperState
 		trackByID[tr.ID] = tr
 	}
 	for _, id := range x.Tracks {
-		if _, ok := trackByID[id]; ok && len(reply.Tracks) < 3 {
+		if tr, ok := trackByID[id]; ok && len(reply.Tracks) < 3 {
 			reply.Tracks = append(reply.Tracks, id)
+			reply.TrackTitles = append(reply.TrackTitles, tr.Title)
 		}
 	}
-	e.mu.Lock()
-	threadProject := map[string]string{}
-	for id, t := range e.threads {
-		threadProject[id] = t.ProjectID
+	// Only a thread Keeper may speak of: not in a quiet project.
+	threadProject, threadTitle := map[string]string{}, map[string]string{}
+	for _, t := range e.keeperVisible() {
+		threadProject[t.ID], threadTitle[t.ID] = t.ProjectID, t.Title
 	}
-	e.mu.Unlock()
 	for _, p := range x.Proposals {
 		kp := KeeperProposal{ID: NewID("kp_"), Action: p.Action, Why: oneLine(p.Why), Text: strings.TrimSpace(p.Text), Track: p.Track}
 		project := ""
 		for _, id := range p.Threads {
 			if pr, ok := threadProject[id]; ok {
 				kp.Threads = append(kp.Threads, id)
+				kp.Titles = append(kp.Titles, threadTitle[id])
 				project = pr
 			}
 		}
@@ -896,7 +1134,7 @@ func (e *Engine) parseLaneAnswer(out string, tracks []core.Track, st KeeperState
 				continue
 			}
 			if p.Action == "settle" && len(kp.Threads) > 5 {
-				kp.Threads = kp.Threads[:5] // more than 5 at once is a proposal per five
+				kp.Threads, kp.Titles = kp.Threads[:5], kp.Titles[:5] // more than 5 at once is a proposal per five
 			}
 		}
 		reply.Proposals = append(reply.Proposals, kp)

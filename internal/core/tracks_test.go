@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -151,5 +152,47 @@ func TestRelatedFacts(t *testing.T) {
 	}
 	if got := LineageFacts(c, []*Thread{a, c}); len(got) != 1 || got[0].Refs[0].Thread != "t_a" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// V0.keeper-now (3): a record many threads show (a checkout's branch), a
+// thread that started many threads, the default branch's record and a
+// record two threads showed weeks apart join nothing; a few threads on
+// one feature branch at one time still join.
+func TestBuildTracksDoesNotJoinThroughSharedRecords(t *testing.T) {
+	var ts []*Thread
+	shared := Change{ID: "c_ws", Key: "git:github.com/acme/app#feat/long", Kind: KindCode, Title: "feat/long", Phase: PhaseWorking}
+	for i := range JoinMaxThreads + 1 {
+		x := tthread("t_s"+strconv.Itoa(i), time.Duration(i)*time.Hour, shared)
+		ts = append(ts, x)
+	}
+	coord := tthread("t_coord", 0)
+	ts = append(ts, coord)
+	for i := range JoinMaxThreads + 1 {
+		x := tthread("t_k"+strconv.Itoa(i), time.Duration(i)*time.Minute)
+		x.Parent = "t_coord"
+		ts = append(ts, x)
+	}
+	main := Change{ID: "c_main", Key: "git:github.com/acme/app#main~2", Kind: KindCode, Title: "main", Phase: PhaseWorking}
+	m1, m2 := tthread("t_m1", 0, main), tthread("t_m2", time.Minute, main)
+	late := Change{ID: "c_late", Key: "pr:acme/app#9", Kind: KindCode, Title: "PR 9", Phase: PhaseWorking}
+	l1, l2 := tthread("t_l1", 0, late), tthread("t_l2", 30*24*time.Hour, late)
+	f1, f2 := tthread("t_f1", 0), tthread("t_f2", time.Hour)
+	f1.Branch, f2.Branch, f1.Cwd, f2.Cwd = "feat/x", "feat/x", "/r", "/r"
+	ts = append(ts, m1, m2, l1, l2, f1, f2)
+	tracks := BuildTracks(ts, TrackEdits{})
+	for _, tr := range tracks {
+		if len(tr.Threads) > 2 {
+			t.Fatalf("a shared record or a coordinator joined %d threads: %v", len(tr.Threads), tr.Threads)
+		}
+	}
+	if trackOf(tracks, "t_m1") == trackOf(tracks, "t_m2") || trackOf(tracks, "t_l1") == trackOf(tracks, "t_l2") {
+		t.Fatal("the default branch's record or a record weeks apart joined two threads")
+	}
+	if trackOf(tracks, "t_f1") != trackOf(tracks, "t_f2") {
+		t.Fatal("two threads on one feature branch at one time did not join")
+	}
+	if tr := trackOf(tracks, "t_f1"); tr.Titles["t_f2"] != "T t_f2" {
+		t.Fatalf("titles %+v", tr.Titles)
 	}
 }

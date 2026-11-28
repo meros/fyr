@@ -108,3 +108,52 @@ func TestParseKeeperWords(t *testing.T) {
 		t.Fatal("prose parsed")
 	}
 }
+
+// V0.keeper-now (1), (2): a thread of a project in its quiet hours is in no
+// track, loose end or count; out of its quiet it is, with the project's
+// name, and a ref to a thread carries its title, never its id.
+func TestKeeperViewHidesQuietProjects(t *testing.T) {
+	h := newHarness(t, time.Minute)
+	id := h.create("hello there")
+	h.wait(id, "the run's end", func(t core.Thread, _ core.Attention) bool { return !t.Running && t.RunEnds > 0 })
+	until := h.e.Now().Add(time.Hour)
+	h.e.mu.Lock()
+	h.e.threads[id].ProjectID = "p_q"
+	h.e.projects["p_q"] = &core.Project{ID: "p_q", Name: "acme", QuietNow: &until}
+	h.e.mu.Unlock()
+	if v := h.e.KeeperView(); len(v.Tracks) != 0 || len(v.Landed) != 0 || v.Counts != (core.KeeperCounts{}) {
+		t.Fatalf("a quiet project's thread is shown: %+v", v)
+	}
+	h.e.mu.Lock()
+	h.e.projects["p_q"].QuietNow = nil
+	h.e.mu.Unlock()
+	v := h.e.KeeperView()
+	if len(v.Tracks) != 1 || v.Tracks[0].ProjectName != "acme" || v.Tracks[0].Titles[id] == "" || v.Tracks[0].Next == nil || v.Headline == "" {
+		t.Fatalf("tracks %+v", v.Tracks)
+	}
+	ref := keeperTrackRefs(v.Tracks)[id]
+	if ref.Label == id || ref.Label != v.Tracks[0].Titles[id] {
+		t.Fatalf("a thread ref is labelled %q", ref.Label)
+	}
+}
+
+// V0.keeper-now (5): the anchor moves only by Mark seen, carries the front
+// that set it, never moves back, and a front's newer anchor counts.
+func TestKeeperSeenAnchor(t *testing.T) {
+	h := newHarness(t, time.Minute)
+	at := h.e.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	if r := h.cmd(core.KindKeeperSet, "", core.Args{"op": "seen", "at": at.Format(time.RFC3339), "front": "phone:ab12"}); !r.OK {
+		t.Fatalf("seen %+v", r)
+	}
+	v := h.e.KeeperView()
+	if !v.SeenAt.Equal(at) || v.SeenFront != "phone:ab12" || !v.Anchor.Equal(at) {
+		t.Fatalf("anchor %v %q", v.SeenAt, v.SeenFront)
+	}
+	if r := h.cmd(core.KindKeeperSet, "", core.Args{"op": "seen", "at": at.Add(-time.Hour).Format(time.RFC3339), "front": "desktop:cd34"}); !r.OK || h.e.KeeperView().SeenFront != "phone:ab12" {
+		t.Fatalf("an older Mark seen moved the anchor back %+v", r)
+	}
+	later := at.Add(30 * time.Minute)
+	if v := h.e.KeeperViewSince(later); !v.Anchor.Equal(later) || v.Exceptions == nil || v.Projects == nil || v.Settle == nil {
+		t.Fatalf("since %+v", v.Anchor)
+	}
+}

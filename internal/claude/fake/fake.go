@@ -932,7 +932,7 @@ func printMain() {
 	case strings.Contains(prompt, "Brief:"):
 		out = `{"lines":[{"text":"I would look at the failed track first.","refs":[]}]}`
 	case strings.Contains(system, "Keeper's lane"):
-		tid := regexp.MustCompile(`thread (t_[A-Za-z0-9_]+)`).FindStringSubmatch(prompt)
+		tid := regexp.MustCompile(`\(id (t_[A-Za-z0-9_]+)\)`).FindStringSubmatch(prompt)
 		props := []msg{}
 		if len(tid) > 1 && strings.Contains(prompt, "settle") {
 			props = append(props, msg{"action": "settle", "threads": []string{tid[1]}, "why": "Its work is done."},
