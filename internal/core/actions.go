@@ -224,6 +224,9 @@ func sendAction(name, label string) *Action {
 			}
 			settled := t.Settle.At != nil
 			if a.Str("from") == "" {
+				if t.Profile == "" {
+					t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
+				}
 				// V0.quota-account-out: the owner's message to a thread whose
 				// account is out is kept for the reset, not sent to a run the
 				// provider refuses.
