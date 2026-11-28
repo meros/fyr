@@ -1,0 +1,8 @@
+# V0.close-then-detach: the runner reads a fyrd's last frames before it drops a link whose write failed
+
+→ amends V0.90 (the runner's link) and V0.143 (InputClosed); a fix of the runner, no rule changes.
+
+**The flake.** `TestAdoptedClosedInputIsNotWrittenTo` (internal/engine) failed once on a loaded host: after the test attached, sent `close` and detached, the runner listed the process as `Linked:false, InputClosed:false` for 5 s. That was a race in the runner, not a short timer. A link has two goroutines: `link` sends the stored lines and `ops` reads the fyrd's frames. When the fyrd sends `close` and hangs up while the runner still replays lines to it, the replay's write fails, `link` returns, and `conn` closes the connection. If `ops` had not read the `close` frame waiting in the socket yet, its read ended with "use of closed connection" and the close was lost. A real fyrd does the same when it closes a process's input and shuts down. A longer wait could not help, because the frame was already gone. `TestCloseThenDetachDuringReplay` (internal/runner) shows it without load. It replays 20 000 stored lines to a link that sends `close` and detaches, and the close was dropped in 2 of 3 runs of 20 rounds each.
+
+1. When a write to its link fails, `link` waits until `ops` has read the link to its end, and only then lets `conn` close the connection. A write on a Unix socket fails only once the peer has closed it, so the read ends at EOF after the last frame and does not hang.
+2. A link that a newer one replaced still returns at once. Its fyrd may still hold the connection open, and closing it is what ends that read.

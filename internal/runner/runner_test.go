@@ -429,3 +429,72 @@ func TestListWaitContextCancel(t *testing.T) {
 		t.Fatal("did not stop with its context")
 	}
 }
+
+// SPEC 0.5 V0.close-then-detach: a fyrd that closes the input and detaches
+// at once while the runner still replays stored lines to it. The replay's
+// write fails on the gone link; the close frame that came before the end
+// of the link must still be read, not dropped with the connection.
+func TestCloseThenDetachDuringReplay(t *testing.T) {
+	// No t.Logf: the runner logs exits from its own goroutines.
+	sock := filepath.Join(t.TempDir(), "runner.sock")
+	srv := &runner.Server{}
+	if err := srv.Listen(sock); err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve()
+	t.Cleanup(func() { srv.Close(time.Second) })
+	rc := &runner.Client{Path: sock}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	for i := 0; i < 20; i++ {
+		id := fmt.Sprintf("p%d", i)
+		c, err := rc.Spawn(runner.Spawn{ID: id, Key: id, Binary: sh, Args: []string{"-c", "seq 1 20000; exec sleep 30"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for {
+			b, _, err := c.ReadLine()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(b) == "20000" {
+				break
+			}
+		}
+		c.Detach() // no ack: the runner replays every line to the next link
+		until(t, "the spawn link ended", func() bool {
+			for _, p := range procs(t, rc) {
+				if p.ID == id {
+					return !p.Linked
+				}
+			}
+			return false
+		})
+		a, err := rc.Attach(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.CloseInput()
+		a.Detach()
+		var got runner.Proc
+		until(t, "the link ended", func() bool {
+			for _, p := range procs(t, rc) {
+				if p.ID == id {
+					got = p
+					return !p.Linked
+				}
+			}
+			return false
+		})
+		if !got.InputClosed {
+			t.Fatalf("run %d: the close frame was dropped: %+v", i, got)
+		}
+		k, err := rc.Attach(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		k.Forget()
+	}
+}
