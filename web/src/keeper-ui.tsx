@@ -430,7 +430,7 @@ export function KeeperNow(p: NowProps) {
           <>
             <span class="kn-lbl">Keeper</span>
             <span class="kn-since ell">
-              · {since}
+              {since}
               {p.project ? ` · ${p.project} only` : ""}
             </span>
             <button type="button" class="btn sm" onClick={() => void markSeen()} title="Count from now: what merged and changed since this look">
