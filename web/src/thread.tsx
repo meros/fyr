@@ -1,6 +1,7 @@
 // Thread pane: header with chips and tabs, the tab bodies and the PR tab. The conversation, the agents strip, the
 // decision card and the composer are their own modules (the rail direction (decision 0006)).
 
+import { KeeperDock } from "./keeper-ui.tsx";
 import { ArrivedBar } from "./arrived-bar.tsx";
 import type { AnswerMove } from "./arrived.ts";
 import { PIN_ICON } from "./row-ui.tsx";
@@ -322,6 +323,8 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
   return (
     <>
       {tab === "view" && <LiveViewPanel full t={t} now={now} onPress={(text) => send({ text, from: "view" })} onAction={viewAction} />}
+      {/* V0.keeper-return-cards: the return card, docked above the conversation on both fronts */}
+      {tab === "conv" && <KeeperDock t={t} run={run} setTab={setTab} phone={phone} />}
       {tab === "conv" && (
         <Conversation
           strip={<Filmstrip cards={previews} threadRef={t.id} phone={phone} />}

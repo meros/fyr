@@ -237,6 +237,10 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("GET /api/load", s.load)
 	mux.HandleFunc("POST /api/board/visit", s.boardVisit)
 	mux.HandleFunc("POST /api/search", s.search)
+	// Decision 0044: Keeper's view, its brief and its lane.
+	mux.HandleFunc("GET /api/keeper", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.KeeperView()) })
+	mux.HandleFunc("POST /api/keeper/brief", s.keeperBrief)
+	mux.HandleFunc("POST /api/keeper/ask", s.keeperAsk)
 	// V0.102: the repos and the owner's auto-merge setting of each.
 	mux.HandleFunc("GET /api/autoMerge", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoMergeRepos()) })
 	// V0.111: the owner's auto-deploy setting.
@@ -1007,6 +1011,41 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	default:
 		api.WriteJSON(w, 200, map[string]any{"hits": hits})
 	}
+}
+
+// keeperBrief answers POST /api/keeper/brief {kind}: the brief of what
+// changed since the owner looked (V0.keeper-brief).
+func (s *Server) keeperBrief(w http.ResponseWriter, r *http.Request) {
+	var q struct {
+		Kind string `json:"kind"`
+	}
+	if !api.DecodeBody(w, r, &q, 1<<16) {
+		return
+	}
+	b, err := s.Engine.KeeperBriefNow(r.Context(), q.Kind)
+	if err != nil {
+		api.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, b)
+}
+
+// keeperAsk answers POST /api/keeper/ask {text, track}: Keeper's answer in
+// the lane (V0.keeper-lane). The request's context ends the model call.
+func (s *Server) keeperAsk(w http.ResponseWriter, r *http.Request) {
+	var q struct {
+		Text  string `json:"text"`
+		Track string `json:"track"`
+	}
+	if !api.DecodeBody(w, r, &q, 1<<16) {
+		return
+	}
+	m, err := s.Engine.KeeperAsk(r.Context(), q.Text, q.Track)
+	if err != nil {
+		api.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, m)
 }
 
 func (s *Server) quota(w http.ResponseWriter, r *http.Request) {

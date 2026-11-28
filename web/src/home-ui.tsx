@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
+import { KeeperPanel } from "./keeper-ui.tsx";
 import { HOME_LOG, HOME_MOVES, homeDay, homeLog, hourTicks, openAt, type HomeDay, homeMoves, homeNeeds, homeRunning, homeSummary, lookWindow, runningLine, startOfDay, type HomeMove } from "./home.ts";
 import { profilesOf, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { HostMeters, ThreadCPU, useLoad } from "./load-ui.tsx";
@@ -54,6 +55,7 @@ export function HomeScreen(p: HomeProps) {
   const needs = useMemo(() => homeNeeds(listed), [listed]);
   const moves = useMemo(() => homeMoves(needs.slice(0, HOME_MOVES), p.projects), [needs, p.projects]);
   const running = useMemo(() => homeRunning(listed), [listed]);
+  const keeperHosts = useMemo(() => p.hosts.flatMap((h) => (h.id && h.online ? [{ id: h.id, name: h.name }] : [])), [p.hosts]);
   // The window is fixed while the screen shows, so an entry does not leave under the owner's eyes; leaving the screen
   // (or the page going to the background) is the look.
   const [since] = useState(() => lookWindow(readLook(), Date.now()));
@@ -82,6 +84,9 @@ export function HomeScreen(p: HomeProps) {
           </h1>
           <p class={`st-sum${needs.length ? " att" : ""}`}>{homeSummary({ running: running.filter((t) => t.running).length, needs: needs.length, mergedToday })}</p>
         </header>
+
+        {/* Decision 0044: Keeper's brief, tracks, loose ends and lane, on both fronts */}
+        <KeeperPanel hosts={keeperHosts} threads={byId} now={p.now} phone={p.phone} onOpen={p.onOpen} />
 
         {moves.length > 0 && (
           <section class="st-blk" aria-label="Your move">

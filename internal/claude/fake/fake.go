@@ -62,6 +62,11 @@
 //	saymerge writes "merge" at the start of its text and calls nothing
 //	other    replies "echo: <text>"
 //
+// With -p (a system job's print run) the fake reads the prompt from stdin
+// and prints one result message: for a Keeper system prompt (decision 0044)
+// a return card, a brief or a lane answer as JSON, else "echo: <prompt's
+// first line>". FYR_FAKE_PRINT_FAIL=1 makes the print run fail.
+//
 // When initialize registers a Stop hook (callback "view"), every turn that
 // ends without an error asks it, as the CLI does: a block reply writes the
 // synthetic user message and the stop-hook-error notification, then runs a
@@ -90,10 +95,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -314,6 +321,10 @@ func result(isErr bool, subtype, text string) {
 }
 
 func Main() {
+	if slices.Contains(os.Args, "-p") {
+		printMain()
+		return
+	}
 	resume := false
 	for i, a := range os.Args {
 		if (a == "--session-id" || a == "--resume") && i+1 < len(os.Args) {
@@ -888,3 +899,50 @@ func callMCPList() string {
 }
 
 func mustWd() string { d, _ := os.Getwd(); return d }
+
+// printMain is `claude -p`: one prompt on stdin, one result message out.
+func printMain() {
+	system := ""
+	for i, a := range os.Args {
+		if a == "--system-prompt" && i+1 < len(os.Args) {
+			system = os.Args[i+1]
+		}
+	}
+	in, _ := io.ReadAll(os.Stdin)
+	prompt := string(in)
+	if os.Getenv("FYR_FAKE_PRINT_FAIL") == "1" {
+		fmt.Fprintln(os.Stderr, "fake print failed")
+		os.Exit(1)
+	}
+	var out string
+	switch {
+	case strings.Contains(system, "return card"):
+		ref := "#1"
+		if m := regexp.MustCompile(`#\d+`).FindString(prompt); m != "" {
+			ref = m
+		}
+		b, _ := json.Marshal(msg{
+			"why":      []msg{{"text": "You asked for this change; it is the first half of the work.", "refs": []string{}}},
+			"did":      []msg{{"text": "It changed the plan once and says so in the PR.", "refs": []string{ref, "internal/x.go:42", "../etc/passwd:1"}}},
+			"means":    []msg{{"text": "I expect the next PR to pass after a rebase.", "refs": []string{}}},
+			"look":     msg{"text": "The threshold in one function decides the result.", "refs": []string{"internal/x.go:42"}},
+			"decision": "I suggest the move Fyr named, since the checks are in.",
+		})
+		out = string(b)
+	case strings.Contains(prompt, "Brief:"):
+		out = `{"lines":[{"text":"I would look at the failed track first.","refs":[]}]}`
+	case strings.Contains(system, "Keeper's lane"):
+		tid := regexp.MustCompile(`thread (t_[A-Za-z0-9_]+)`).FindStringSubmatch(prompt)
+		props := []msg{}
+		if len(tid) > 1 && strings.Contains(prompt, "settle") {
+			props = append(props, msg{"action": "settle", "threads": []string{tid[1]}, "why": "Its work is done."},
+				msg{"action": "approve", "threads": []string{tid[1]}, "why": "never allowed"})
+		}
+		b, _ := json.Marshal(msg{"lines": []msg{{"text": "Here is where things stand.", "refs": []string{}}}, "tracks": []string{}, "proposals": props})
+		out = string(b)
+	default:
+		line, _, _ := strings.Cut(strings.TrimSpace(prompt), "\n")
+		out = "echo: " + line
+	}
+	write(msg{"type": "result", "subtype": "success", "is_error": false, "result": out, "session_id": "print", "num_turns": 1})
+}

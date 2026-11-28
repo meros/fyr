@@ -10,6 +10,7 @@ import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, moc
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
 import { decodeHosts } from "./hosts.ts";
+import type { KeeperView } from "./keeper.ts";
 import type { AuthState } from "./devices.ts";
 import type { PeerState } from "./peers.ts";
 import type { HostLoad } from "./host-load.ts";
@@ -199,6 +200,7 @@ export function createMockApi(scenario: string): Api {
         const targetRef = ref(refHost(toHost as HostId), newRid);
         return { ok: true, threadId: targetRef, result: { host: toHost, threadId: targetRef, rid: newRid, rung: "resume", cwd: String(args?.cwd ?? "/work") } };
       }
+      if (action === "host.keeper") return { ok: true, result: { ...mockKeeperView(Date.now()) } }; // decision 0044
       if (action.startsWith("provider.") || action === "host.autoDeploy" || action === "host.updateNow" || action === "host.autoMerge" || action === "host.systemAgents") {
         const at = hostFor(hn);
         if ("error" in at) return { ok: false, error: at.error };
@@ -688,6 +690,30 @@ export function createMockApi(scenario: string): Api {
       const f = fsOf(nameOf(host));
       return answer(() => (f ? f.mkdir(parent, name) : server.fsMkdir(parent, name)));
     },
+    async keeper() {
+      // Decision 0044: a fixed Keeper view of the mock's threads (tracks, a loose end, a brief, a lane).
+      return answer(() => mockKeeperView(Date.now()));
+    },
+    async keeperBrief() {
+      await new Promise((r) => setTimeout(r, 200));
+      return answer(() => mockKeeperView(Date.now()).brief!);
+    },
+    async keeperAsk(_host, text, track) {
+      await new Promise((r) => setTimeout(r, 300));
+      if (/fail/i.test(text)) return failed("Keeper's daily budget for keeperLane is used up (120 calls); it starts again tomorrow");
+      return answer(() => ({
+        id: `km_${Date.now()}`,
+        from: "keeper" as const,
+        at: new Date().toISOString(),
+        track,
+        lines: [
+          { text: "Two tracks wait on you: Placement speed (a merge) and the e2e suite (a retry).", kind: "fact" as const, refs: [{ kind: "track", label: "Placement speed", id: "tr_t_done" }] },
+          { text: "I would merge #4131 first: #4132 can only pass after it.", kind: "inferred" as const, refs: [{ kind: "pr", label: "#4131", url: "https://github.com/acme/web/pull/4131" }] },
+        ],
+        tracks: ["tr_t_done"],
+        proposals: /settle|close/i.test(text) ? [{ id: `kp_${Date.now()}`, action: "settle", threads: ["t_s2"], why: "Its flake update is merged and nothing waits on it." }] : [],
+      }));
+    },
     async searchThreads(host, query, ids) {
       // V0.ai-search: the mock's "model" takes the first threads, or none for a query with "nothing" in it.
       await new Promise((r) => setTimeout(r, 300));
@@ -775,3 +801,54 @@ const mockPeers: PeerState = {
   ],
   ignored: [{ id: "W2NF-6TQA-4ZEJ-7HCY", at: new Date(Date.now() - 3 * 86_400_000).toISOString(), addr: "192.168.1.77:7778" }],
 };
+
+/** Decision 0044: the mock's Keeper view. */
+export function mockKeeperView(now: number): KeeperView {
+  const at = (min: number) => new Date(now - min * 60_000).toISOString();
+  const pr = (n: number, repo = "acme/web") => ({ kind: "pr", label: `#${n}`, url: `https://github.com/${repo}/pull/${n}` });
+  return {
+    tracks: [
+      {
+        id: "tr_t_done",
+        title: "Placement speed",
+        stage: "review",
+        threads: ["t_done", "t_s1"],
+        changes: [
+          { thread: "t_done", id: "c_rows", title: "Placement rows load in one read", phase: "review", pr: 4131, url: "https://github.com/acme/web/pull/4131", checks: "pass" },
+          { thread: "t_s1", id: "c_filters", title: "Placement filters", phase: "review", pr: 4132, url: "https://github.com/acme/web/pull/4132", checks: "fail", after: "c_rows" },
+        ],
+        facts: [{ text: "#4131 green, #4132 CI failed.", kind: "fact", refs: [pr(4131), pr(4132)] }],
+        line: { text: "I expect #4132 to pass after a rebase once #4131 is merged.", kind: "inferred" },
+        startedAt: at(180),
+        changedAt: at(20),
+      },
+      {
+        id: "tr_t_stack",
+        title: "Ship the search index in four steps",
+        stage: "review",
+        threads: ["t_stack"],
+        facts: [{ text: "#7200 merged, #7201 green, #7202 open, #7203 open.", kind: "fact", refs: [pr(7200, "acme/api"), pr(7201, "acme/api")] }],
+        startedAt: at(150),
+        changedAt: at(14),
+      },
+      { id: "tr_t_fail", title: "Speed up e2e suite", stage: "building", threads: ["t_fail"], facts: [], line: { text: "I think the failure is the provider's, not the tests'.", kind: "inferred" }, startedAt: at(90), changedAt: at(9) },
+      { id: "tr_t_s2", title: "Nix flake update", stage: "settled", threads: ["t_s2"], facts: [{ text: "#31 merged.", kind: "fact" }], startedAt: at(300), changedAt: at(115) },
+    ],
+    looseEnds: [{ kind: "settled-open", thread: "t_z2", track: "tr_t_z2", line: { text: "\"Check deploy on Monday\" is settled, but #212 is still open.", kind: "fact", refs: [pr(212, "acme/deploy")] } }],
+    brief: {
+      kind: "return",
+      since: at(95),
+      at: at(1),
+      lines: [
+        { text: "Placement speed: review, #4131 green, #4132 CI failed.", kind: "fact", refs: [{ kind: "track", label: "Placement speed", id: "tr_t_done" }] },
+        { text: "Speed up e2e suite: building.", kind: "fact", refs: [{ kind: "track", label: "Speed up e2e suite", id: "tr_t_fail" }] },
+        { text: "I would merge #4131 first; the rest can wait for it.", kind: "inferred", refs: [pr(4131)] },
+      ],
+      more: 2,
+    },
+    lane: [],
+    grants: {},
+    seenAt: at(95),
+    budget: { day: new Date(now).toISOString().slice(0, 10), used: { keeper: 4, keeperLane: 1 }, max: { keeper: 300, keeperLane: 120 } },
+  };
+}

@@ -613,7 +613,53 @@ function fullFixture(now: number): Fixture {
       { id: "token", on: "thread", label: "Set the Acme token", run: "script", argv: ["bash", `${scratch}/set-acme-token.sh`], cwd: scratch, by: "agent", digest: dg("token") },
     ];
   }
+  if (MOCK_KEEPER) {
+    // Decision 0044: return cards on a merge, a failure and a finished thread (?keeper=1).
+    const card = (id: string, k: NonNullable<ThreadDTO["keeper"]>) => {
+      const t = threads.find((x) => x.id === id);
+      if (t) t.keeper = k;
+    };
+    card("t_done", mockKeeperCard(now));
+    card("t_fail", {
+      for: "failure::",
+      run: 3,
+      at: iso(now - 9 * 60_000),
+      why: [{ text: "You asked for the end-to-end suite to run in under five minutes.", kind: "inferred" }],
+      did: [
+        { text: "The run failed: API error 529: overloaded, stopped after 14 min", kind: "fact" },
+        { text: "It split the suite into four shards before the provider stopped it.", kind: "inferred", refs: [{ kind: "diff", label: "playwright.config.ts:12", path: "playwright.config.ts", line: 12 }] },
+      ],
+      decision: { text: "I suggest Retry: the failure is the provider's, not the tests'.", kind: "inferred", action: "retry", label: "Retry" },
+    });
+  }
   return { threads, events };
+}
+
+const MOCK_KEEPER = mockParam("keeper") === "1";
+
+/** Decision 0044: the mock's return card of t_done, a ready PR in a stack of two. */
+export function mockKeeperCard(now: number): NonNullable<ThreadDTO["keeper"]> {
+  const pr = (n: number) => ({ kind: "pr", label: `#${n}`, url: `https://github.com/acme/web/pull/${n}` });
+  return {
+    for: "need:Merge:Placement rows load in one read",
+    run: 2,
+    at: iso(now - 20 * 60_000),
+    why: [
+      { text: "Part of the group \"Placement speed\".", kind: "fact" },
+      { text: "You asked for the placement page to load in one read instead of one per row; this is the first half.", kind: "inferred" },
+    ],
+    did: [
+      { text: "#4131: 14 of 14 checks green.", kind: "fact", refs: [pr(4131)] },
+      { text: "Replaced the per-row reads with one batched query and a cache keyed by listing.", kind: "inferred", refs: [{ kind: "diff", label: "web/src/placement/rows.ts:88", path: "web/src/placement/rows.ts", line: 88 }] },
+      { text: "Changed the plan once: dropped the prefetch, as it doubled the first paint on slow phones.", kind: "inferred", refs: [pr(4131)] },
+    ],
+    means: [
+      { text: "\"Placement filters\" builds on \"Placement rows load in one read\": #4132 CI failed.", kind: "fact", refs: [{ kind: "thread", label: "Placement filters", thread: "t_s1" }] },
+      { text: "I expect #4132 to pass after a rebase once this is merged: it fails only on the missing batch reader.", kind: "inferred", refs: [{ kind: "check", label: "test", url: "https://github.com/acme/web/pull/4132/checks" }] },
+    ],
+    look: { text: "The cache lives for 30 s; it decides how stale a placement may look.", kind: "inferred", refs: [{ kind: "diff", label: "web/src/placement/cache.ts:14", path: "web/src/placement/cache.ts", line: 14 }] },
+    decision: { text: "I suggest merging #4131 now; #4132 can rebase when it lands.", kind: "inferred", action: "merge", label: "Merge #4131", url: "https://github.com/acme/web/pull/4131" },
+  };
 }
 
 function sparseFixture(now: number): Fixture {

@@ -52,6 +52,9 @@ type AgentDeps struct {
 	// Searcher picks threads for the owner's words (V0.ai-search); nil: this
 	// host has no AI search.
 	Searcher Searcher
+	// Keeper runs the keeper jobs (decision 0044): return cards, briefs and
+	// the lane; nil: this host has no Keeper.
+	Keeper KeeperCall
 	// Providers runs the provider commands' effect (3.16); nil: this host
 	// has no providers.
 	Providers Providers

@@ -7460,6 +7460,79 @@ for (const dark of [false, true]) section(`V0.diff-line-comments phone${dark ? "
   await send("Emulation.setEmulatedMedia", { features: [] });
 });
 
+// Decision 0044, V0.keeper-return-cards: the return card docks above the conversation on both fronts, under the
+// header and over the messages, inside the screen; facts are plain, Keeper's reading has the hollow dot; its decision
+// is wired to Merge (the PR tab) and is the Your move row's second line; the phone's targets are 44 px. The Keeper panel
+// of the Status home shows the brief, the tracks and the lane inside the screen.
+for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.keeper-return-cards ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor, shot }) => {
+  const ctx = `V0.keeper-return-cards ${front}`;
+  try {
+    const url = "?mock=1&keeper=1&open=t_done";
+    const ready = "!!document.querySelector('.kc .kc-b') && !!document.querySelector('.convo')";
+    if (front === "desktop") {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, ready);
+    } else await openScreen({ url, ready }, w, h);
+    const r = await evaluate(`(() => {
+      const kc = document.querySelector('.kc'), b = kc.getBoundingClientRect(), cv = document.querySelector('.convo').getBoundingClientRect();
+      const hits = [...kc.querySelectorAll('button, a.btn')].filter((x) => x.getBoundingClientRect().height > 0 && !x.classList.contains('kchip'));
+      return {
+        wide: document.documentElement.scrollWidth > innerWidth,
+        inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.top >= 0,
+        above: b.bottom <= cv.top + 0.5,
+        parts: [...kc.querySelectorAll('.kc-p')].map((p) => p.dataset.part),
+        inferred: [...kc.querySelectorAll('.kl.inf')].length, dots: [...kc.querySelectorAll('.kl.inf .kl-dot')].length,
+        facts: [...kc.querySelectorAll('.kl.fact')].map((l) => l.textContent),
+        chips: [...kc.querySelectorAll('.kchip')].map((c) => c.textContent),
+        dec: kc.querySelector('.kc-dec')?.textContent ?? '',
+        btn: kc.querySelector('.kc-d .btn.p')?.textContent ?? '',
+        minH: Math.min(...hits.map((x) => x.getBoundingClientRect().height)),
+        dotInk: (() => { const d = kc.querySelector('.kl.inf'); const f = kc.querySelector('.kl.fact'); return d && f ? getComputedStyle(d).color !== getComputedStyle(f).color : false; })(),
+      };
+    })()`);
+    check(!r.wide && r.inside && r.above, `${ctx}: the card leaves the screen or is not above the conversation ${JSON.stringify(r)}`);
+    check(r.parts.join("|") === "why|did|means|look|decision", `${ctx}: the card's parts are ${r.parts.join("|")}`);
+    check(r.inferred >= 5 && r.dots === r.inferred && r.dotInk, `${ctx}: an inferred line has no hollow dot or the ink of a fact ${JSON.stringify(r)}`);
+    check(r.facts.some((f) => f.startsWith("#4131: 14 of 14 checks green.")), `${ctx}: the facts are ${JSON.stringify(r.facts)}`);
+    check(r.chips.includes("#4131") && r.chips.includes("rows.ts:88") && r.chips.includes("cache.ts:14"), `${ctx}: the evidence chips are ${JSON.stringify(r.chips)}`);
+    check(r.dec === "Where this stands" && r.btn === "Merge #4131", `${ctx}: the decision ${JSON.stringify(r)}`);
+    if (front === "phone") check(r.minH >= 44, `${ctx}: a control of the card is ${r.minH} px tall, under 44`);
+    await shot(`keeper-card-${front}.png`);
+    // Fold and open again: the header line stays.
+    await evaluate("document.querySelector('.kc .kc-ic').click()");
+    await waitFor("!document.querySelector('.kc .kc-b')", { what: "the card to fold" });
+    const folded = await evaluate("document.querySelector('.kc .kc-dec').textContent");
+    check(folded.startsWith("I suggest merging #4131"), `${ctx}: the folded card's line is "${folded}"`);
+    await evaluate("document.querySelector('.kc .kc-ic').click()");
+    await waitFor("!!document.querySelector('.kc .kc-d .btn.p')", { what: "the card to open" });
+    // The Merge button opens the PR tab (the PR's own Merge asks as always).
+    await evaluate("document.querySelector('.kc .kc-d .btn.p').click()");
+    await waitFor("!!document.querySelector('.prv')", { what: "the PR tab" });
+    // The Your move row says the card's decision on its second line.
+    const sec = front === "desktop" ? "#sec-needs" : "#m-sec-needs";
+    if (front === "desktop") await navigate(`${origin}/?mock=1&keeper=1`, `!!document.querySelector('${sec}')`);
+    else await openScreen({ url: "?mock=1&keeper=1", ready: `!!document.querySelector('${sec}')` }, w, h);
+    const row = await evaluate(`document.querySelector('${sec}').textContent`);
+    check(row.includes("I suggest merging #4131 now"), `${ctx}: the Your move row does not say the card's decision`);
+    // The Keeper panel on the Status home.
+    if (front === "desktop") await navigate(`${origin}/?mock=1`, "!!document.querySelector('.kp .kt')");
+    else await openScreen({ url: "?mock=1&status", ready: "!!document.querySelector('.kp .kt')" }, w, h);
+    const k = await evaluate(`(() => {
+      const kp = document.querySelector('.kp');
+      const out = [...kp.querySelectorAll('*')].filter((e) => { const x = e.getBoundingClientRect(); return x.width > 0 && (x.left < -0.5 || x.right > innerWidth + 0.5); }).length;
+      const hits = [...kp.querySelectorAll('button, input')].filter((x) => x.getBoundingClientRect().height > 0 && !x.classList.contains('kchip'));
+      return { wide: document.documentElement.scrollWidth > innerWidth, out, tracks: kp.querySelectorAll('.kt').length, brief: kp.querySelectorAll('.kp-brief .kl').length,
+        stage: kp.querySelector('.kt-st')?.textContent ?? '', input: !!kp.querySelector('.kp-in'), minH: Math.min(...hits.map((x) => x.getBoundingClientRect().height)) };
+    })()`);
+    check(!k.wide && k.out === 0 && k.tracks >= 3 && k.brief === 3 && k.stage === "In review" && k.input, `${ctx}: the Keeper panel ${JSON.stringify(k)}`);
+    if (front === "phone") check(k.minH >= 44, `${ctx}: a control of the Keeper panel is ${k.minH} px tall, under 44`);
+    await shot(`keeper-panel-${front}.png`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
 await runJobs(jobs, TABS);
 const poolDone = Date.now();
 await runJobs(timedJobs, 1);

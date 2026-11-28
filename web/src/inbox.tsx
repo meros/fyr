@@ -13,6 +13,7 @@ import { ProjectIcon } from "./project-ui.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
 import { DESKTOP_LOOK, HideClock, NeedsGroupHead, NeedsRowBody, OneRowBody, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
+import { needsHoldProps } from "./needs-hold.ts";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { drawnRows, type Guest, type GuestWhy } from "./selection.ts";
 import { colorVar } from "./projects.ts";
@@ -262,7 +263,7 @@ export function Inbox(p: InboxProps) {
           const heads = s.key === "needs" ? needsHeads(shown) : {};
           const hideAt = open ? p.autoHideAt?.[s.key] : undefined;
           return (
-            <div id={`sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.onSectionActivity?.(s.key))}>
+            <div id={`sec-${s.key}`} {...(s.key === "needs" ? needsHoldProps() : {})} {...hideUse(hideAt !== undefined, () => p.onSectionActivity?.(s.key))}>
               <div class={`sec${list.length ? " tog" : ""}`} data-mk={`sec:${s.key}`} {...sectionHead({ n: list.length, open, toggle: () => p.onToggle(s.key) })} title={list.length ? (open ? "Collapse" : "Expand") : undefined}>
                 <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={14} />} n={list.length} shown={count(list.length)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}

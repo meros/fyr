@@ -104,6 +104,9 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		}
 		e.regenerateTitle(threadID) // V0.108: its result lands as a made title
 		return nil, false
+	case core.EffectKeeper:
+		go e.keeperCard(threadID, ef.Text, ef.Run) // V0.keeper-return-cards: it Applies its card
+		return nil, false
 	case core.EffectMergeText:
 		go e.readMergeText(threadID, ef.Run) // V0.settle-merge-fixes (1): it Applies its reading
 		return nil, false

@@ -165,6 +165,12 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			owners = append(owners, x.(string))
 		}
 		reply.Result = e.Slots.Reorder(owners)
+	case core.EffectKeeperSet: // decision 0044: the owner's Keeper edits
+		v, err := e.keeperSet(ef.Request.Args)
+		if err != nil {
+			return fail(400, err.Error())
+		}
+		reply.Result = v
 	case core.EffectSystemAgentsSet: // V0.115: the owner's setting
 		a := ef.Request.Args
 		job, _ := a["job"].(string)
