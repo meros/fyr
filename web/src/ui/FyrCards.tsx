@@ -71,7 +71,10 @@ export function CommandBlock({ host, why, command, status = "idle", statusText, 
         Run on {host}
       </CardHeader>
       <CardBody>
-        <CodeWell>{command}</CodeWell>
+        <CodeWell>
+          {command}
+          <span class={cx("ui-code-prog", status !== "idle" && status)} aria-hidden="true" />
+        </CodeWell>
       </CardBody>
       <CardFooter>
         {onRun && (

@@ -2,17 +2,17 @@
 //
 // Two orthogonal axes:
 //   1. Color scheme (`data-theme`: "light" | "dark", or unset for system preference)
-//   2. Visual skin (`data-skin`: "warm" | "beacon" | "tactile" | "glass" | "citrus" | "signal")
+//   2. Visual skin (`data-skin`: "warm" | "ceramic" | "botanical" | "aurora" | "solstice" | "meadow")
 //
 // Every skin implements the same semantic + structural token contract in `themes.css`,
-// so components stay flexible across distinct aesthetics without breaking layout density,
-// contrast, or touch targets.
+// so components stay flexible across distinct aesthetics (sculpted 3D ceramic, frosted glass,
+// calm warm paper) without breaking layout density, contrast, or touch targets.
 
 import { storedGet, storedSet } from "../prefs.ts";
 
 export type ColorMode = "system" | "light" | "dark";
 
-export const SKIN_IDS = ["warm", "beacon", "tactile", "glass", "citrus", "signal"] as const;
+export const SKIN_IDS = ["warm", "ceramic", "botanical", "aurora", "solstice", "meadow"] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
 
 export const DEFAULT_SKIN: SkinId = "warm";
@@ -47,48 +47,48 @@ export const SKINS: readonly SkinMeta[] = [
     },
   },
   {
-    id: "beacon",
-    name: "Nordic Beacon",
-    tagline: "Baltic navy rail, crisp porcelain, fjord blue and amber.",
+    id: "ceramic",
+    name: "Ceramic Studio",
+    tagline: "Sculpted soft-3D bevels, recessed wells, glazed sky & emerald.",
     swatches: {
-      light: { rail: "#0f1c32", surface: "#f3f6fb", accent: "#2563eb", beam: "#f59e0b" },
-      dark: { rail: "#080f1d", surface: "#0d1524", accent: "#3b82f6", beam: "#fbbf24" },
+      light: { rail: "#f2f4f7", surface: "#eaecef", accent: "#0284c7", beam: "#f59e0b" },
+      dark: { rail: "#141720", surface: "#0e1016", accent: "#38bdf8", beam: "#fbbf24" },
     },
   },
   {
-    id: "tactile",
-    name: "Tactile Studio",
-    tagline: "Crisp borders, physical press shadows, tangerine and violet.",
+    id: "botanical",
+    name: "Botanical Glass",
+    tagline: "Frosted matcha and yuzu panels with specular rims and spring lift.",
     swatches: {
-      light: { rail: "#f1efe8", surface: "#faf9f5", accent: "#7c3aed", beam: "#ff6b2b" },
-      dark: { rail: "#0c0c0e", surface: "#121215", accent: "#a78bfa", beam: "#ff7b42" },
+      light: { rail: "#eef5f0", surface: "#ffffff", accent: "#059669", beam: "#f59e0b" },
+      dark: { rail: "#09120e", surface: "#12211a", accent: "#34d399", beam: "#facc15" },
     },
   },
   {
-    id: "glass",
-    name: "Luminous Glass",
-    tagline: "Frosted indigo obsidian and pearlescent daylight glow.",
+    id: "aurora",
+    name: "Nordic Aurora",
+    tagline: "Deep obsidian glass with aurora mint-teal, iris and beacon gold.",
     swatches: {
-      light: { rail: "#e8ebf8", surface: "#f1f3fa", accent: "#4f46e5", beam: "#d97706" },
-      dark: { rail: "#080b14", surface: "#0b0e17", accent: "#818cf8", beam: "#fbbf24" },
+      light: { rail: "#eef3f9", surface: "#ffffff", accent: "#0d9488", beam: "#d97706" },
+      dark: { rail: "#080c15", surface: "#121a2d", accent: "#2dd4bf", beam: "#fbbf24" },
     },
   },
   {
-    id: "citrus",
-    name: "Citrus & Matcha",
-    tagline: "Fresh alabaster-mint, bubbly shapes, matcha and yuzu washes.",
+    id: "solstice",
+    name: "Solstice Prism",
+    tagline: "Warm sunset glass in apricot, plum and luminous rose-violet.",
     swatches: {
-      light: { rail: "#edf3eb", surface: "#f7faf6", accent: "#16a34a", beam: "#f59e0b" },
-      dark: { rail: "#0b110d", surface: "#101713", accent: "#22c55e", beam: "#facc15" },
+      light: { rail: "#f8f4f7", surface: "#ffffff", accent: "#9333ea", beam: "#f97316" },
+      dark: { rail: "#100b16", surface: "#1c1428", accent: "#c084fc", beam: "#fb923c" },
     },
   },
   {
-    id: "signal",
-    name: "Signal Deck",
-    tagline: "High-contrast cockpit with 3px signal stripes and electric teal.",
+    id: "meadow",
+    name: "Velvet Meadow",
+    tagline: "Deep pine-teal rail, frosted sage surfaces and warm honey gold.",
     swatches: {
-      light: { rail: "#ffffff", surface: "#f5f6f8", accent: "#2563eb", beam: "#f59e0b" },
-      dark: { rail: "#111319", surface: "#090a0d", accent: "#3b82f6", beam: "#ffaa00" },
+      light: { rail: "#122922", surface: "#ecf1ec", accent: "#0f766e", beam: "#f59e0b" },
+      dark: { rail: "#0c1e18", surface: "#08110e", accent: "#2dd4bf", beam: "#fbbf24" },
     },
   },
 ];
@@ -123,9 +123,9 @@ export type RadiusPreset = "sharp" | "balanced" | "soft" | "pill";
 
 export const RADIUS_PRESETS: Record<RadiusPreset, { xs: string; s: string; m: string; l: string; btn: string }> = {
   sharp: { xs: "4px", s: "6px", m: "8px", l: "10px", btn: "6px" },
-  balanced: { xs: "5px", s: "8px", m: "12px", l: "16px", btn: "9px" },
-  soft: { xs: "6px", s: "10px", m: "14px", l: "18px", btn: "12px" },
-  pill: { xs: "6px", s: "10px", m: "16px", l: "20px", btn: "999px" },
+  balanced: { xs: "6px", s: "10px", m: "14px", l: "18px", btn: "11px" },
+  soft: { xs: "7px", s: "12px", m: "16px", l: "20px", btn: "13px" },
+  pill: { xs: "7px", s: "12px", m: "16px", l: "20px", btn: "999px" },
 };
 
 export interface CustomThemePatch {
@@ -142,10 +142,11 @@ export function customTokensToStyle(patch: CustomThemePatch): Record<string, str
   const vars: Record<string, string> = {};
   if (patch.accent && HEX_COLOR.test(patch.accent)) {
     vars["--ui-accent"] = patch.accent;
-    vars["--ui-btn-primary-bg"] = patch.accent;
+    vars["--ui-btn-primary-bg"] = `linear-gradient(180deg, color-mix(in srgb, #ffffff 16%, ${patch.accent}), ${patch.accent})`;
     vars["--ui-btn-primary-border"] = patch.accent;
     vars["--ui-accent-wash"] = `color-mix(in srgb, ${patch.accent} 13%, transparent)`;
     vars["--ui-accent-border"] = `color-mix(in srgb, ${patch.accent} 34%, transparent)`;
+    vars["--ui-accent-glow"] = `color-mix(in srgb, ${patch.accent} 32%, transparent)`;
     vars["--harbour"] = patch.accent;
   }
   if (patch.radius && RADIUS_PRESETS[patch.radius]) {

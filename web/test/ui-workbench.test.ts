@@ -17,7 +17,7 @@ test("build-workbench produces a self-contained HTML page with all skins and com
   assert.ok(html.startsWith("<!doctype html>"));
   assert.ok(html.includes(".ui-btn"));
   assert.ok(html.includes(".ui-tpick"));
-  assert.ok(html.includes('[data-skin="beacon"]'));
-  assert.ok(html.includes('[data-skin="signal"]'));
+  assert.ok(html.includes('[data-skin="ceramic"]'));
+  assert.ok(html.includes('[data-skin="aurora"]'));
   assert.ok(html.includes("Themeable Component Library"));
 });

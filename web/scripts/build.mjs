@@ -85,7 +85,7 @@ await writeFile(
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
-<script>try{var t=localStorage.getItem("fyr.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var s=localStorage.getItem("fyr.skin");if(s&&/^(beacon|tactile|glass|citrus|signal)$/.test(s))document.documentElement.setAttribute("data-skin",s)}catch(e){}</script>
+<script>try{var t=localStorage.getItem("fyr.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var s=localStorage.getItem("fyr.skin");if(s&&/^(ceramic|botanical|aurora|solstice|meadow)$/.test(s))document.documentElement.setAttribute("data-skin",s)}catch(e){}</script>
 </head>
 <body>
 <div id="app"></div>

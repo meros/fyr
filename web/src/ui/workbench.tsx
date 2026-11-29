@@ -63,7 +63,7 @@ const ACCENT_PRESETS = [
 ];
 
 function Workbench() {
-  const [skin, setSkin] = useState<SkinId>("beacon");
+  const [skin, setSkin] = useState<SkinId>("ceramic");
   const [mode, setMode] = useState<"light" | "dark">("light");
   const [touch, setTouch] = useState(false);
   const [section, setSection] = useState<"workspace" | "primitives" | "domain">("workspace");
@@ -205,7 +205,7 @@ function Workbench() {
         <div class="wb-nav">
           <Tabs
             label="Workbench views"
-            variant={skin === "glass" || skin === "citrus" ? "pill" : "bar"}
+            variant={skin === "warm" ? "bar" : "pill"}
             value={section}
             items={[
               { id: "workspace", label: "Composed Workspace" },

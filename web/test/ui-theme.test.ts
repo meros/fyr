@@ -42,8 +42,8 @@ test("skin registry lists every skin id with unique metadata and hex swatches", 
     }
   }
   assert.equal(skinById("unknown").id, DEFAULT_SKIN);
-  assert.equal(skinById("beacon").id, "beacon");
-  assert.equal(isSkinId("signal"), true);
+  assert.equal(skinById("ceramic").id, "ceramic");
+  assert.equal(isSkinId("aurora"), true);
   assert.equal(isSkinId("nope"), false);
 });
 
@@ -58,10 +58,10 @@ test("readSkin and applySkin persist non-default skins and clear storage for def
   withStorage(ls, () => {
     assert.equal(readSkin(), DEFAULT_SKIN);
 
-    applySkin("beacon", fakeRoot);
-    assert.equal(attrs.get("data-skin"), "beacon");
-    assert.equal(ls.getItem(SKIN_KEY), "beacon");
-    assert.equal(readSkin(), "beacon");
+    applySkin("ceramic", fakeRoot);
+    assert.equal(attrs.get("data-skin"), "ceramic");
+    assert.equal(ls.getItem(SKIN_KEY), "ceramic");
+    assert.equal(readSkin(), "ceramic");
 
     applySkin("warm", fakeRoot);
     assert.equal(attrs.has("data-skin"), false);
