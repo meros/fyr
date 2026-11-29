@@ -7477,21 +7477,27 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
     const r = await evaluate(`(() => {
       const kc = document.querySelector('.kc'), b = kc.getBoundingClientRect(), cv = document.querySelector('.convo').getBoundingClientRect();
       const hits = [...kc.querySelectorAll('button, a.btn')].filter((x) => x.getBoundingClientRect().height > 0 && !x.classList.contains('kchip'));
+      const actBtn = kc.querySelector('.kc-d .btn.p');
+      const ab = actBtn ? actBtn.getBoundingClientRect() : null;
       return {
         wide: document.documentElement.scrollWidth > innerWidth,
         inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.top >= 0,
         above: b.bottom <= cv.top + 0.5,
+        gap: cv.top - b.bottom,
+        border: parseFloat(getComputedStyle(kc).borderBottomWidth) >= 1,
+        btnVisible: !!ab && ab.top >= b.top && ab.bottom <= b.bottom + 0.5,
         parts: [...kc.querySelectorAll('.kc-p')].map((p) => p.dataset.part),
         inferred: [...kc.querySelectorAll('.kl.inf')].length, dots: [...kc.querySelectorAll('.kl.inf .kl-dot')].length,
         facts: [...kc.querySelectorAll('.kl.fact')].map((l) => l.textContent),
         chips: [...kc.querySelectorAll('.kchip')].map((c) => c.textContent),
         dec: kc.querySelector('.kc-dec')?.textContent ?? '',
-        btn: kc.querySelector('.kc-d .btn.p')?.textContent ?? '',
+        btn: actBtn?.textContent ?? '',
         minH: Math.min(...hits.map((x) => x.getBoundingClientRect().height)),
         dotInk: (() => { const d = kc.querySelector('.kl.inf'); const f = kc.querySelector('.kl.fact'); return d && f ? getComputedStyle(d).color !== getComputedStyle(f).color : false; })(),
       };
     })()`);
     check(!r.wide && r.inside && r.above, `${ctx}: the card leaves the screen or is not above the conversation ${JSON.stringify(r)}`);
+    check(r.gap >= 4 && r.border && r.btnVisible, `${ctx}: the card lacks separation, border or clips its decision button ${JSON.stringify(r)}`);
     check(r.parts.join("|") === "why|did|means|look|decision", `${ctx}: the card's parts are ${r.parts.join("|")}`);
     check(r.inferred >= 5 && r.dots === r.inferred && r.dotInk, `${ctx}: an inferred line has no hollow dot or the ink of a fact ${JSON.stringify(r)}`);
     check(r.facts.some((f) => f.startsWith("#4131: 14 of 14 checks green.")), `${ctx}: the facts are ${JSON.stringify(r.facts)}`);
@@ -7532,6 +7538,23 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
     check(!k.wide && k.out === 0 && k.x === 3 && k.more.startsWith("1 more") && k.pj >= 2 && k.settle && k.foot && k.seen && !k.ids && k.above, `${ctx}: the Now card ${JSON.stringify(k)}`);
     if (front === "phone") check(k.minH >= 44, `${ctx}: a control of the Now card is ${k.minH} px tall, under 44`);
     await shot(`keeper-now-${front}.png`);
+    // Ask Keeper (in place on desktop, in a sheet on phone): opens on press, answers cleanly, touch targets >= 44 on phone.
+    await evaluate("document.querySelector('.kn-foot .kn-askb')?.click()");
+    const askSel = front === "phone" ? ".ksheet .kp-in" : ".kn-ask .kp-in";
+    await waitFor(`!!document.querySelector('${askSel}')`, { what: "Ask Keeper input" });
+    await evaluate(`(() => { const cs = [...document.querySelectorAll('${front === "phone" ? ".ksheet" : ".kn-ask"} .kp-asks .kchip')]; cs.find((b) => b.textContent.includes('close'))?.click(); })()`);
+    await waitFor(`!!document.querySelector('${front === "phone" ? ".ksheet" : ".kn-ask"} .kn-ans .kp-prop')`, { what: "Ask Keeper answer and proposal" });
+    const askCheck = await evaluate(`(() => {
+      const box = document.querySelector('${front === "phone" ? ".ksheet" : ".kn-ask"}');
+      const hits = [...box.querySelectorAll('button, input')].filter((x) => x.getBoundingClientRect().height > 0 && !x.classList.contains('kchip'));
+      const b = box.getBoundingClientRect();
+      return { inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && (${front === "phone"} ? b.bottom <= innerHeight + 0.5 : true), grab: !!box.querySelector('.m-grab'), minH: Math.min(...hits.map((x) => x.getBoundingClientRect().height)) };
+    })()`);
+    check(askCheck.inside && (front !== "phone" || (askCheck.grab && askCheck.minH >= 44)), `${ctx}: Ask Keeper layout ${JSON.stringify(askCheck)}`);
+    if (front === "phone") {
+      await evaluate("document.querySelector('.ksheet .ksheet-x')?.click()");
+      await waitFor("!document.querySelector('.ksheet')", { what: "Ask sheet to close" });
+    }
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }

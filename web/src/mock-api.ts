@@ -10,7 +10,7 @@ import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, moc
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
 import { decodeHosts } from "./hosts.ts";
-import type { KeeperView } from "./keeper.ts";
+import type { Grant, KeeperMsg, KeeperView } from "./keeper.ts";
 import type { AuthState } from "./devices.ts";
 import type { PeerState } from "./peers.ts";
 import type { HostLoad } from "./host-load.ts";
@@ -201,8 +201,12 @@ export function createMockApi(scenario: string): Api {
         return { ok: true, threadId: targetRef, result: { host: toHost, threadId: targetRef, rid: newRid, rung: "resume", cwd: String(args?.cwd ?? "/work") } };
       }
       if (action === "host.keeper") {
-        // Decision 0044; V0.keeper-now: Mark seen moves the mock's anchor (never back).
+        // Decision 0044; V0.keeper-now: Mark seen moves the mock's anchor (never back); grant and proposal update in memory.
         if (args?.op === "seen" && typeof args.at === "string" && (!mockSeen.at || Date.parse(args.at) > Date.parse(mockSeen.at))) mockSeen = { at: args.at, front: String(args.front ?? "") };
+        if (args?.op === "grant" && typeof args.level === "string") mockGrants[String(args.project ?? "")] = args.level as Grant;
+        if (args?.op === "proposal" && typeof args.id === "string" && (args.state === "accepted" || args.state === "declined")) {
+          for (const msg of mockLane) for (const pr of msg.proposals ?? []) if (pr.id === args.id) pr.state = args.state;
+        }
         return { ok: true, result: { ...mockKeeperView(Date.now()) } };
       }
       if (action.startsWith("provider.") || action === "host.autoDeploy" || action === "host.updateNow" || action === "host.autoMerge" || action === "host.systemAgents") {
@@ -705,18 +709,22 @@ export function createMockApi(scenario: string): Api {
     async keeperAsk(_host, text, track) {
       await new Promise((r) => setTimeout(r, 300));
       if (/fail/i.test(text)) return failed("Keeper's daily budget for keeperLane is used up (120 calls); it starts again tomorrow");
-      return answer(() => ({
-        id: `km_${Date.now()}`,
-        from: "keeper" as const,
-        at: new Date().toISOString(),
+      const now = Date.now();
+      const qMsg: KeeperMsg = { id: `kq_${now}`, from: "owner", text, track, at: new Date(now).toISOString() };
+      const aMsg: KeeperMsg = {
+        id: `km_${now}`,
+        from: "keeper",
+        at: new Date(now + 1).toISOString(),
         track,
         lines: [
-          { text: "Two tracks wait on you: Placement speed (a merge) and the e2e suite (a retry).", kind: "fact" as const, refs: [{ kind: "track", label: "Placement speed", id: "tr_t_done" }] },
-          { text: "I would merge #4131 first: #4132 can only pass after it.", kind: "inferred" as const, refs: [{ kind: "pr", label: "#4131", url: "https://github.com/acme/web/pull/4131" }] },
+          { text: "Two tracks wait on you: Placement speed (a merge) and the e2e suite (a retry).", kind: "fact", refs: [{ kind: "track", label: "Placement speed", id: "tr_t_done" }] },
+          { text: "I would merge #4131 first: #4132 can only pass after it.", kind: "inferred", refs: [{ kind: "pr", label: "#4131", url: "https://github.com/acme/web/pull/4131" }] },
         ],
         tracks: ["tr_t_done"],
-        proposals: /settle|close/i.test(text) ? [{ id: `kp_${Date.now()}`, action: "settle", threads: ["t_s2"], why: "Its flake update is merged and nothing waits on it." }] : [],
-      }));
+        proposals: /settle|close/i.test(text) ? [{ id: `kp_${now}`, action: "settle", threads: ["t_s2"], titles: ["Nix flake update"], why: "Its flake update is merged and nothing waits on it." }] : [],
+      };
+      mockLane.push(qMsg, aMsg);
+      return answer(() => aMsg);
     },
     async searchThreads(host, query, ids) {
       // V0.ai-search: the mock's "model" takes the first threads, or none for a query with "nothing" in it.
@@ -809,8 +817,10 @@ const mockPeers: PeerState = {
   ignored: [{ id: "W2NF-6TQA-4ZEJ-7HCY", at: new Date(Date.now() - 3 * 86_400_000).toISOString(), addr: "192.168.1.77:7778" }],
 };
 
-/** V0.keeper-now: the mock's anchor, moved by Mark seen. */
+/** V0.keeper-now: the mock's anchor, lane and grants. */
 let mockSeen: { at: string | null; front: string } = { at: null, front: "computer:mock01" };
+const mockLane: KeeperMsg[] = [];
+const mockGrants: Record<string, Grant> = {};
 
 /** Decision 0044, V0.keeper-now: the mock's Keeper view: four exceptions (the phone shows three and "1 more"), three
  *  project blocks, a goal with an agent at work, and threads ready to settle. ?keeper=empty has nothing open. */
@@ -866,8 +876,8 @@ export function mockKeeperView(now: number): KeeperView {
           { thread: "t_fix", title: "Fix", project: "p_web", projectName: "acme/web", reason: "merged, live", ready: true },
           { thread: "t_z3", title: "Refactor the billing importer", project: "p_web", projectName: "acme/web", reason: "PR still open, not included", ready: false },
         ],
-    lane: [],
-    grants: {},
+    lane: empty ? [] : mockLane.map((m) => ({ ...m, proposals: m.proposals?.map((p) => ({ ...p })) })),
+    grants: { ...mockGrants },
     seenAt: anchor,
     seenFront: mockSeen.front,
     anchor,
