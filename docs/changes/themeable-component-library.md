@@ -1,4 +1,4 @@
-# V0.themeable-component-library
+# V0.themeable-component-library: themeable Preact component library and visual theme engine
 
 Adds a themeable Preact component library under `web/src/ui/` and a bounded visual theme engine (`data-skin`) orthogonally paired with the existing light/dark scheme (`data-theme`).
 
