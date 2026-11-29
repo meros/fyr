@@ -4,6 +4,7 @@
 import { storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
 import { type Zone, type Dialog, readTheme, usePhone, useViewportVars, useStaticPage, params } from "./app-util.tsx";
+import { readSkin, type SkinId } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useNeedsHeld } from "./needs-hold.ts";
 import type { Thread } from "./types.ts";
@@ -95,6 +96,7 @@ export function useAppState() {
   const searchRef = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState<Partial<Record<SectionKey, boolean>>>({});
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [skin, setSkin] = useState<SkinId>(readSkin);
   const [tick, setTick] = useState(Date.now());
   const [inText, setInText] = useState(false);
   const toolDetailsOn = useToolDetails();
@@ -307,5 +309,5 @@ export function useAppState() {
   const viewThread = view && !gate.gated ? store.threads[view.id] : undefined;
 
 
-  return { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, setSnoozeTargets, handoverId, setHandoverId, handoverAll, setHandoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
+  return { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, setSnoozeTargets, handoverId, setHandoverId, handoverAll, setHandoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, skin, setSkin, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
 }
