@@ -641,7 +641,7 @@
 
 /* ==========================================================================
    App-shell skin polish: when a non-warm skin is active on the Fyr shell,
-   lift the rail, sculpted controls, recessed wells and frosted planes.
+   lift the rail, inbox, composer, bubbles and phone chrome consistently.
    ========================================================================== */
 :root[data-skin]:not([data-skin="warm"]) .rail {
   background: var(--ui-rail-bg);
@@ -660,23 +660,25 @@
 :root[data-skin]:not([data-skin="warm"]) .rail .ri:not(.att) .n {
   color: var(--ui-rail-ink);
 }
-:root[data-skin]:not([data-skin="warm"]) .th {
+:root[data-skin]:not([data-skin="warm"]) .th,
+:root[data-skin]:not([data-skin="warm"]) .m-thread,
+:root[data-skin]:not([data-skin="warm"]) .m-app .convo {
   background-image: var(--ui-ambient);
 }
-:root[data-skin]:not([data-skin="warm"]) .btn:not(.p):not([disabled]) {
+:root[data-skin]:not([data-skin="warm"]) .btn:not(.ui-btn):not(.p):not([disabled]) {
   background: var(--ui-btn-bg);
   border-radius: var(--ui-btn-radius);
   box-shadow: var(--ui-shadow-control);
   transition: transform 0.16s var(--ui-spring), box-shadow 0.16s ease;
 }
-:root[data-skin]:not([data-skin="warm"]) .btn:not(.p):not([disabled]):hover {
+:root[data-skin]:not([data-skin="warm"]) .btn:not(.ui-btn):not(.p):not([disabled]):hover {
   transform: translateY(var(--ui-hover-y));
 }
-:root[data-skin]:not([data-skin="warm"]) .btn:not(.p):not([disabled]):active {
+:root[data-skin]:not([data-skin="warm"]) .btn:not(.ui-btn):not(.p):not([disabled]):active {
   transform: translate(var(--ui-press-x), var(--ui-press-y));
   box-shadow: var(--ui-shadow-active);
 }
-:root[data-skin]:not([data-skin="warm"]) :is(.btn.p, .m-bt.p, .m-send):not(:disabled):not([disabled]) {
+:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn).p, .m-bt:not(.ui-btn).p, .m-send, .m-bnew):not(:disabled):not([disabled]) {
   background: var(--ui-btn-primary-bg);
   color: var(--ui-btn-primary-ink);
   border-color: var(--ui-btn-primary-border);
@@ -684,42 +686,50 @@
   box-shadow: var(--ui-btn-primary-shadow);
   transition: transform 0.16s var(--ui-spring), box-shadow 0.16s ease, filter 0.16s ease;
 }
-:root[data-skin]:not([data-skin="warm"]) :is(.btn.p, .m-bt.p, .m-send):not(:disabled):not([disabled]):active {
+:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn).p, .m-bt:not(.ui-btn).p, .m-send, .m-bnew):not(:disabled):not([disabled]):active {
   transform: translate(var(--ui-press-x), var(--ui-press-y));
 }
-:root[data-skin="ceramic"] .search,
-:root[data-skin="ceramic"] .cmp,
-:root[data-skin="ceramic"] .m-strip {
+:root[data-skin]:not([data-skin="warm"]) .you {
+  background: var(--ui-bubble-owner-bg);
+  color: var(--ui-bubble-owner-ink);
+  border-color: var(--ui-bubble-owner-border);
+  box-shadow: var(--ui-shadow-control);
+}
+:root[data-skin]:not([data-skin="warm"]) .msgw:not(.proc) {
+  background: var(--ui-raised-bg);
+  box-shadow: var(--ui-shadow-card);
+  backdrop-filter: blur(var(--ui-blur));
+}
+:root[data-skin]:not([data-skin="warm"]) .m-strip {
+  background: var(--ui-sunken);
   box-shadow: var(--ui-shadow-well);
 }
-:root[data-skin="ceramic"] .ask,
-:root[data-skin="ceramic"] .runc,
-:root[data-skin="ceramic"] .msgw:not(.proc),
-:root[data-skin="ceramic"] .sg-c {
+:root[data-skin]:not([data-skin="warm"]) .m-strip > .slide {
+  background: var(--ui-raised-bg);
+  box-shadow: var(--ui-shadow-control);
+}
+:root[data-skin]:not([data-skin="warm"]) .rw.sel,
+:root[data-skin]:not([data-skin="warm"]) .one.sel {
+  background: var(--ui-select);
+  box-shadow: inset 0 0 0 1px var(--ui-accent-border);
+}
+:root[data-skin="ceramic"] .cmp,
+:root[data-skin="ceramic"] .m-cmp {
+  box-shadow: var(--ui-shadow-well);
+}
+:root[data-skin="ceramic"] .sg-c,
+:root[data-skin="ceramic"] .m-bn,
+:root[data-skin="ceramic"] .m-ih,
+:root[data-skin="ceramic"] .m-tth {
   background: var(--ui-raised-bg);
   box-shadow: var(--ui-shadow-card);
 }
 :root[data-skin="ceramic"] .you {
-  background: var(--ui-bubble-owner-bg);
-  color: var(--ui-bubble-owner-ink);
-  border-color: var(--ui-bubble-owner-border);
   box-shadow: var(--ui-btn-primary-shadow);
 }
-:root[data-skin="botanical"] .thh,
-:root[data-skin="botanical"] .ask,
-:root[data-skin="botanical"] .runc,
-:root[data-skin="botanical"] .cmp,
-:root[data-skin="aurora"] .thh,
-:root[data-skin="aurora"] .ask,
-:root[data-skin="aurora"] .runc,
-:root[data-skin="aurora"] .cmp,
-:root[data-skin="solstice"] .thh,
-:root[data-skin="solstice"] .ask,
-:root[data-skin="solstice"] .runc,
-:root[data-skin="solstice"] .cmp,
-:root[data-skin="meadow"] .thh,
-:root[data-skin="meadow"] .ask,
-:root[data-skin="meadow"] .runc,
-:root[data-skin="meadow"] .cmp {
+:root[data-skin="botanical"] :is(.thh, .cmp, .m-cmp, .m-ih, .m-tth, .m-bn),
+:root[data-skin="aurora"] :is(.thh, .cmp, .m-cmp, .m-ih, .m-tth, .m-bn),
+:root[data-skin="solstice"] :is(.thh, .cmp, .m-cmp, .m-ih, .m-tth, .m-bn),
+:root[data-skin="meadow"] :is(.thh, .cmp, .m-cmp, .m-ih, .m-tth, .m-bn) {
   backdrop-filter: blur(var(--ui-blur));
 }

@@ -1,5 +1,5 @@
 // Themeable Badge, Chip, Kbd, StatusDot and Spinner primitives.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, ComponentProps } from "preact";
 import { cx, type Tone } from "./cx.ts";
 
 export type BadgeVariant = "soft" | "outline" | "solid";
@@ -8,12 +8,25 @@ export function Kbd({ children, class: className }: { children: ComponentChildre
   return <kbd class={cx("ui-kbd", className)}>{children}</kbd>;
 }
 
-export function StatusDot({ tone = "neutral", pulse, color, class: className }: { tone?: Tone; pulse?: boolean; color?: string; class?: string }) {
+export function StatusDot({
+  tone = "neutral",
+  pulse,
+  color,
+  "aria-label": ariaLabel,
+  class: className,
+}: {
+  tone?: Tone;
+  pulse?: boolean;
+  color?: string;
+  "aria-label"?: string;
+  class?: string;
+}) {
   return (
     <span
       class={cx("ui-dot", tone, pulse && "pulse", className)}
       style={color ? { background: color } : undefined}
-      aria-hidden="true"
+      aria-label={ariaLabel}
+      aria-hidden={ariaLabel ? undefined : "true"}
     />
   );
 }
@@ -30,7 +43,13 @@ export interface BadgeProps {
   dotColor?: string;
   pulse?: boolean;
   chip?: boolean;
-  onClick?: () => void;
+  raw?: boolean;
+  disabled?: boolean;
+  "aria-pressed"?: boolean;
+  "aria-expanded"?: boolean;
+  "aria-label"?: string;
+  style?: ComponentProps<"span">["style"];
+  onClick?: (e: MouseEvent) => void;
   onRemove?: () => void;
   removeLabel?: string;
   title?: string;
@@ -46,6 +65,12 @@ export function Badge({
   dotColor,
   pulse,
   chip,
+  raw,
+  disabled,
+  "aria-pressed": ariaPressed,
+  "aria-expanded": ariaExpanded,
+  "aria-label": ariaLabel,
+  style,
   onClick,
   onRemove,
   removeLabel = "Remove",
@@ -57,7 +82,7 @@ export function Badge({
   const inner = (
     <>
       {dot && <StatusDot tone={tone} pulse={pulse} color={dotColor} />}
-      <span class="ui-badge-text">{children}</span>
+      {raw ? children : <span class="ui-badge-text">{children}</span>}
       {onRemove && (
         <button
           type="button"
@@ -75,13 +100,23 @@ export function Badge({
   );
   if (onClick) {
     return (
-      <button type="button" class={cls} title={title} onClick={onClick}>
+      <button
+        type="button"
+        class={cls}
+        title={title}
+        disabled={disabled}
+        aria-pressed={ariaPressed}
+        aria-expanded={ariaExpanded}
+        aria-label={ariaLabel}
+        style={style}
+        onClick={onClick}
+      >
         {inner}
       </button>
     );
   }
   return (
-    <span class={cls} title={title}>
+    <span class={cls} title={title} aria-label={ariaLabel} style={style}>
       {inner}
     </span>
   );

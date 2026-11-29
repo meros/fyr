@@ -1,5 +1,5 @@
 // Themeable Field, Input, Textarea, Select, SearchInput and Switch controls.
-import type { ComponentChildren, ComponentProps } from "preact";
+import type { ComponentChildren, ComponentProps, Ref } from "preact";
 import { cx } from "./cx.ts";
 import { Kbd } from "./Badge.tsx";
 
@@ -39,27 +39,57 @@ export function Select({ class: className, invalid, ...rest }: ComponentProps<"s
 }
 
 export interface SearchInputProps {
+  as?: "div" | "label";
   value: string;
   onInput: (value: string) => void;
+  onKeyDown?: (e: KeyboardEvent) => void;
+  inputRef?: Ref<HTMLInputElement>;
+  type?: "search" | "text";
+  spellcheck?: boolean;
+  enterKeyHint?: ComponentProps<"input">["enterKeyHint"];
   placeholder?: string;
   kbd?: string;
+  kbdAlways?: boolean;
+  icon?: ComponentChildren | null;
+  end?: ComponentChildren;
   label?: string;
   class?: string;
 }
 
-export function SearchInput({ value, onInput, placeholder = "Search…", kbd, label = "Search", class: className }: SearchInputProps) {
+export function SearchInput({
+  as: Tag = "div",
+  value,
+  onInput,
+  onKeyDown,
+  inputRef,
+  type = "search",
+  spellcheck,
+  enterKeyHint,
+  placeholder = "Search…",
+  kbd,
+  kbdAlways,
+  icon = "⌕",
+  end,
+  label = "Search",
+  class: className,
+}: SearchInputProps) {
+  const common = {
+    ref: inputRef,
+    value,
+    placeholder,
+    "aria-label": label,
+    spellcheck,
+    enterKeyHint,
+    onInput: (e: Event) => onInput((e.currentTarget as HTMLInputElement).value),
+    onKeyDown,
+  };
   return (
-    <div class={cx("ui-search", className)}>
-      <span aria-hidden="true">⌕</span>
-      <input
-        type="search"
-        value={value}
-        placeholder={placeholder}
-        aria-label={label}
-        onInput={(e) => onInput((e.currentTarget as HTMLInputElement).value)}
-      />
-      {kbd && !value && <Kbd>{kbd}</Kbd>}
-    </div>
+    <Tag class={cx("ui-search", className)}>
+      {icon !== null && <span aria-hidden="true">{icon}</span>}
+      {type === "text" ? <input {...common} type="text" /> : <input {...common} type="search" />}
+      {end}
+      {kbd && (kbdAlways || !value) && <Kbd>{kbd}</Kbd>}
+    </Tag>
   );
 }
 

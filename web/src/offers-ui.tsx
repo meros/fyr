@@ -2,7 +2,7 @@
 // change, the thread, the live view (its page runs them through the bridge).
 
 import { useState } from "preact/hooks";
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import type { Change, Offer, OfferRun, PlaybookEntry, Thread } from "./types.ts";
 import { stageText, stageTrail, stagesOf, type StageStep } from "./playbook.ts";
 import { projectOf } from "./projects.ts";
@@ -15,6 +15,7 @@ import { autoMergeLine } from "./automerge.ts";
 import { changeSensitive, mergeAfterAsk, sensitiveLine } from "./sensitive.ts";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
+import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
 
 type Run = (action: string, args?: Record<string, unknown>) => void;
 /** A command whose refusal the Merge dialog shows: resolves to the host's error, or null when the host took it. */
@@ -23,6 +24,13 @@ type Send = (action: string, args?: Record<string, unknown>) => Promise<string |
 /** V0.dialogs-review: what the Merge dialog asks about a change's merge. The method is the change's own here
  *  (`action.run` and `thread.answer` take none), so the dialog offers no choice of it. */
 const changeMerge = (c: Change | undefined, sha: string | undefined, run: () => Promise<string | null>): MergeAsk => ({ number: c?.pr?.number, title: c?.pr?.title ?? c?.title, repo: c?.pr?.repo, sha, sensitive: changeSensitive(c) || undefined, run });
+
+function offerVariant(cls: string): ButtonVariant {
+  if (cls.includes("bad")) return "danger";
+  if (cls.includes("p")) return "primary";
+  if (cls.includes("used")) return "ghost";
+  return "default";
+}
 
 /** V0.101 (decision 0024 sections 5 and 9): why the change waits on the owner, inline on its card. An ask shows its
  *  answer (a merge ask bound to its head) and Not now, which declines it; Ready shows Merge bound to the head and Not
@@ -47,26 +55,27 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
     // the mark says what the time after the label is: the merge ran then (✓), or failed (✕)
     yes = { label: `${st.mark}${look.button}${st.word}`, cls: st.cls, busy: st.state === "running", off, run: () => void mergeAfterAsk(changeMerge(c, n.head, () => send("action.run", args)), askMerge, () => (onRun("action.run", args), true)) };
   }
+  const yesVariant: ButtonVariant = yes?.cls?.includes("bad") ? "danger" : yes?.cls?.includes("used") ? "ghost" : "primary";
   return (
-    <div class={`chneed ${n.cause}${n.muted ? " muted" : ""}`} role={n.muted ? undefined : "status"}>
-      {look.beam && <span class="beamdot" aria-hidden="true" />}
+    <Callout inline tone={n.muted ? "neutral" : "beam"} role={n.muted ? "" : "status"} class={cx("chneed", n.cause, n.muted && "muted")}>
+      {look.beam && <StatusDot tone="beam" pulse={!n.muted} class="beamdot" />}
       <span class="chnq">{look.line}</span>
       {yes && (
-        <button class={`btn p sm${yes.cls && yes.cls !== " p" ? yes.cls : ""}`} title={yes.off ?? yes.title} disabled={!!yes.off} aria-busy={yes.busy || undefined} onClick={yes.run}>
+        <Button variant={yesVariant} size="sm" loading={yes.busy} class={cx("btn p sm", yes.cls && yes.cls !== " p" && yes.cls.trim())} title={yes.off ?? yes.title} disabled={!!yes.off} onClick={yes.run}>
           {yes.label}
-        </button>
+        </Button>
       )}
       {n.cause === "ask" && (
-        <button class="btn sm" title="Decline the ask" onClick={() => onRun("thread.answer", declineArgs(n))}>
+        <Button size="sm" class="btn sm" title="Decline the ask" onClick={() => onRun("thread.answer", declineArgs(n))}>
           Not now
-        </button>
+        </Button>
       )}
       {canPark(c) && (
-        <button class="btn sm chpark" title="Out of Needs you until the head changes" onClick={() => onRun("change.park", parkArgs(c))}>
+        <Button size="sm" class="btn sm chpark" title="Out of Needs you until the head changes" onClick={() => onRun("change.park", parkArgs(c))}>
           Not now
-        </button>
+        </Button>
       )}
-    </div>
+    </Callout>
   );
 }
 
@@ -103,21 +112,29 @@ function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; 
           const { state: st, last, cls, mark, word } = offerLook(o, runs, hhmm);
           const title = st === "fresh" ? (why ?? offerDetail(o, cwd)) : `${offerDetail(o, cwd)} · the last run ${last?.running ? "is running" : last?.ok ? "succeeded" : "failed"}`;
           return (
-            <button key={o.id} class={`btn sm${cls}`} disabled={!!why} title={title} aria-busy={st === "running" || undefined} onClick={() => void onPress(o)}>
+            <Button key={o.id} variant={offerVariant(cls)} size="sm" loading={st === "running"} class={cx("btn sm", cls.trim())} disabled={!!why} title={title} onClick={() => void onPress(o)}>
               {mark}
               {headLabel(o.label, headOf(o))}
               {word}
-            </button>
+            </Button>
           );
         })}
         {/* the newest run's output, one press away, on a control of its own: a button cannot hold a button */}
         {withOut && (
-          <button class={`offout-b${open === withOut.id ? " on" : ""}`} title={`${withOut.label}: the last run's output`} aria-expanded={open === withOut.id} onClick={() => setOpen(open === withOut.id ? null : withOut.id)}>
+          <IconButton
+            size="xs"
+            variant={open === withOut.id ? "default" : "ghost"}
+            pressed={open === withOut.id}
+            aria-expanded={open === withOut.id}
+            label={`${withOut.label}: the last run's output`}
+            class={cx("offout-b", open === withOut.id && "on")}
+            onClick={() => setOpen(open === withOut.id ? null : withOut.id)}
+          >
             ▤
-          </button>
+          </IconButton>
         )}
       </div>
-      {open !== null && <pre class="offout">{lastRun(runs, open)?.output}</pre>}
+      {open !== null && <CodeWell class="offout">{lastRun(runs, open)?.output}</CodeWell>}
     </div>
   );
 }
@@ -134,18 +151,26 @@ export function useViewAction(onRun: Run, cwd?: string) {
  *  The same on the desktop and the phone. */
 function StageTrail({ steps, inline }: { steps: StageStep[]; inline?: boolean }) {
   if (!steps.length) return null;
-  const items = steps.map((s) => {
+  const items = steps.map((s, i) => {
     const word = s.state === "reached" ? `on ${s.name}` : s.state === "failed" ? `${s.name} failed` : `${s.name} next`;
+    const uiState = s.state === "reached" ? "done" : s.state === "failed" ? "fail" : "pending";
     return (
-      <span key={s.name} class={`chst ${s.state}`}>
-        {s.url && s.state === "reached" ? (
-          <a href={s.url} target="_blank" rel="noreferrer">
-            {word}
-          </a>
-        ) : (
-          word
+      <Fragment key={s.name}>
+        {!inline && i > 0 && (
+          <span class="ui-stage-sep" aria-hidden="true">
+            →
+          </span>
         )}
-      </span>
+        <span class={cx("ui-stage", uiState, "chst", s.state)}>
+          {s.url && s.state === "reached" ? (
+            <a href={s.url} target="_blank" rel="noreferrer">
+              {word}
+            </a>
+          ) : (
+            word
+          )}
+        </span>
+      </Fragment>
     );
   });
   return inline ? (
@@ -153,7 +178,7 @@ function StageTrail({ steps, inline }: { steps: StageStep[]; inline?: boolean })
       {items}
     </span>
   ) : (
-    <div class="chstages" role="note" aria-label={`Stages: ${stageText(steps)}`}>
+    <div class="ui-stages chstages" role="note" aria-label={`Stages: ${stageText(steps)}`}>
       {items}
     </div>
   );
@@ -176,7 +201,7 @@ export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
       {done.length > 0 && (
         <details class="chdone">
           <summary>
-            Done here <span class="bdn">{done.length}</span>
+            Done here <Badge tone="neutral" mono class="bdn">{done.length}</Badge>
           </summary>
           {done.map((c) => (
             <div key={c.id} class="chdrow" title={c.key}>
@@ -204,6 +229,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
   };
   const r = rail(c);
   const conds = openConditions(c);
+  const hasFail = conds.some((k) => k.status === "fail");
   const rev = c.revisions?.at(-1);
   const ask = useAsk();
   const parked = parkedLine(c, hhmm);
@@ -212,93 +238,104 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
     const a = endChangeAsk(c);
     if (await ask(a)) onRun("change.end", endArgs(c, a));
   };
+  const cardTone = hasFail ? "err" : c.need && !c.need.muted ? "beam" : c.done ? "ok" : "neutral";
+  const phaseTone = hasFail ? "err" : c.done ? "ok" : c.need && !c.need.muted ? "beam" : "neutral";
   return (
-    <article class={`chc${r.end ? " end" : ""}${conds.some((k) => k.status === "fail") ? " fail" : ""}`}>
-      {from}
-      <header class="chh">
+    <Card as="article" tone={cardTone} class={cx("chc", r.end && "end", hasFail && "fail")}>
+      {from && <div class="chfrom">{from}</div>}
+      <CardHeader
+        raw
+        class="chh"
+        end={
+          <Badge tone={phaseTone} mono class="chp" title={phaseText(c)}>
+            {phaseText(c)}
+          </Badge>
+        }
+      >
         <span class="chk" title={c.kind} aria-hidden="true">
           {KIND[c.kind] ?? "•"}
         </span>
         <span class="cht ell" title={c.key}>
           {c.title}
         </span>
-        <span class="chp" title={phaseText(c)}>{phaseText(c)}</span>
-      </header>
-      {r.steps.length > 0 && (
-        <ol class="chrail" aria-label={`Phase: ${c.phase}`}>
-          {r.steps.map((s) => (
-            <li key={s.phase} class={s.state}>
-              {s.phase}
-            </li>
-          ))}
-        </ol>
-      )}
-      <StageTrail steps={stageTrail(c, stages ?? [])} />
-      {conds.length > 0 && (
-        <ul class="chcond">
-          {conds.map((k) => (
-            <li key={k.type} class={k.status}>
-              <b>{k.type}</b> {k.reason || k.status}
-              {k.source === "agent" ? <span class="setd"> · reported</span> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-      {c.sensitive && (
-        <div class="chsens" role="note">
-          {sensitiveLine(c.sensitive)}
+      </CardHeader>
+      <CardBody class="chc-b">
+        {r.steps.length > 0 && (
+          <ol class="chrail" aria-label={`Phase: ${c.phase}`}>
+            {r.steps.map((s) => (
+              <li key={s.phase} class={s.state}>
+                {s.phase}
+              </li>
+            ))}
+          </ol>
+        )}
+        <StageTrail steps={stageTrail(c, stages ?? [])} />
+        {conds.length > 0 && (
+          <ul class="chcond">
+            {conds.map((k) => (
+              <li key={k.type} class={k.status}>
+                <b>{k.type}</b> {k.reason || k.status}
+                {k.source === "agent" ? <span class="setd"> · reported</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {c.sensitive && (
+          <Callout tone="err" role="note" class="chsens">
+            {sensitiveLine(c.sensitive)}
+          </Callout>
+        )}
+        {c.need && <NeedLine c={c} onRun={onRun} send={send} />}
+        {autoMergeLine(c) && <div class="chauto setd">{autoMergeLine(c)}</div>}
+        {parked && (
+          <div class="chparked setd" title="It comes back to Needs you when something on it changes">
+            {parked}
+            <Button variant="ghost" size="xs" class="chundo" onClick={() => onRun("change.unpark", parkArgs(c))}>
+              Undo
+            </Button>
+          </div>
+        )}
+        <div class="chmeta setd">
+          {[c.branch && `branch ${c.branch}`, ...(c.targets ?? []), c.group && `group ${c.group}`, rev && `rev ${rev.id.slice(0, 12)}${rev.summary ? `: ${rev.summary}` : ""}`].filter(Boolean).join(" · ")}
         </div>
-      )}
-      {c.need && <NeedLine c={c} onRun={onRun} send={send} />}
-      {autoMergeLine(c) && <div class="chauto setd">{autoMergeLine(c)}</div>}
-      {parked && (
-        <div class="chparked setd" title="It comes back to Needs you when something on it changes">
-          {parked}
-          <button class="chundo" onClick={() => onRun("change.unpark", parkArgs(c))}>
-            Undo
-          </button>
-        </div>
-      )}
-      <div class="chmeta setd">
-        {[c.branch && `branch ${c.branch}`, ...(c.targets ?? []), c.group && `group ${c.group}`, rev && `rev ${rev.id.slice(0, 12)}${rev.summary ? `: ${rev.summary}` : ""}`].filter(Boolean).join(" · ")}
-      </div>
-      {(c.evidence?.length ?? 0) > 0 && (
-        <div class="chev">
-          {c.evidence!.map((e) =>
-            e.url ? (
-              <a key={e.url} href={e.url} target="_blank" rel="noreferrer">
-                {e.title || e.kind}
-              </a>
-            ) : (
-              <span key={e.attachment}>{e.title || e.kind}</span>
-            ),
-          )}
-        </div>
-      )}
-      <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} />
-      {c.done && <div class="chdonel setd">{doneText(c, hhmm)}</div>}
+        {(c.evidence?.length ?? 0) > 0 && (
+          <div class="chev">
+            {c.evidence!.map((e) =>
+              e.url ? (
+                <a key={e.url} href={e.url} target="_blank" rel="noreferrer">
+                  {e.title || e.kind}
+                </a>
+              ) : (
+                <span key={e.attachment}>{e.title || e.kind}</span>
+              ),
+            )}
+          </div>
+        )}
+        <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} />
+        {c.done && <div class="chdonel setd">{doneText(c, hhmm)}</div>}
+      </CardBody>
       {(canEnd(c) || canDone(c) || canRefresh(c)) && (
-        <div class="chfoot">
+        <CardFooter class="chfoot">
           {/* V0.101: Refresh now reads GitHub and git now; the line says when Fyr last read them. */}
           {canRefresh(c) && (
-            <button class="chpark" title="Read GitHub and git now" onClick={() => onRun("change.refresh", { change: c.id })}>
+            <Button variant="ghost" size="xs" class="chpark" title="Read GitHub and git now" onClick={() => onRun("change.refresh", { change: c.id })}>
               Refresh now
-            </button>
+            </Button>
           )}
           {c.pr?.checkedAt && <span class="chchk setd">{checkedText(c.pr.checkedAt, Date.now())}</span>}
           {/* V0.98 (4): the owner's Done; the host sends it to a host record when the card is one. */}
           {canDone(c) && (
-            <button class="chpark" title="Mark this change done: it leaves the board" onClick={() => onRun("change.done", doneArgs(c))}>
+            <Button variant="ghost" size="xs" class="chpark" title="Mark this change done: it leaves the board" onClick={() => onRun("change.done", doneArgs(c))}>
               Done
-            </button>
+            </Button>
           )}
           {canEnd(c) && (
-            <button class="chend" onClick={() => void end()}>
+            <Button variant="ghost" size="xs" class="chend" onClick={() => void end()}>
               End change…
-            </button>
+            </Button>
           )}
-        </div>
+        </CardFooter>
       )}
-    </article>
+    </Card>
   );
 }

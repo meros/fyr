@@ -73,6 +73,7 @@ import { shownHereFor } from "./settings-ui.tsx";
 import type { Hidden } from "./hidden.ts";
 import type { ArchiveInfo } from "./archived.ts";
 import { linkingFor } from "./project-linking.tsx";
+import { Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { AgentsStrip } from "./agents-strip.tsx";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
@@ -226,7 +227,7 @@ export function PhoneApp(p: PhoneProps) {
   const api = useApi(); // V0.98 (3): the board visit
   const openedWithView = useOpenedWithView(s.name === "thread" ? p.open.thread : null); // V0.no-interrupt-rest (1)
   return (
-    <div class={`m-app${bottomBar ? " has-bar" : ""}`}>
+    <div class={`m-app ui-touch${bottomBar ? " has-bar" : ""}`}>
       {p.status}
       {s.name === "inbox" && <MInbox {...p} />}
       {s.name === "search" && <MSearch {...p} />}
@@ -513,7 +514,8 @@ function MInbox(p: PhoneProps) {
                 <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={stripCount(list.length)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}
                 {s.key === "seen" && canSettleMerged && !p.list.selecting ? (
-                  <button
+                  <Button
+                    size="sm"
                     class="m-sbtn"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -521,7 +523,7 @@ function MInbox(p: PhoneProps) {
                     }}
                   >
                     Settle merged
-                  </button>
+                  </Button>
                 ) : (
                   hint && <span class="h ell">{hint}</span>
                 )}
@@ -534,9 +536,9 @@ function MInbox(p: PhoneProps) {
                 </Fragment>
               ))}
               {open && rows.length > shown.length && (
-                <button class="m-more" data-mk={`more:${s.key}`} onClick={() => p.list.onExpand(s.key)}>
+                <Button variant="ghost" class="m-more" data-mk={`more:${s.key}`} onClick={() => p.list.onExpand(s.key)}>
                   Show all {rows.length.toLocaleString()}
-                </button>
+                </Button>
               )}
             </section>
           );
@@ -544,13 +546,13 @@ function MInbox(p: PhoneProps) {
       </div>
       {p.list.selecting && (
         <div class="m-selbar">
-          <button class="m-bt p" disabled={!p.list.picked.size && !unreadLeft} onClick={() => (p.actions.settle([...p.list.picked], true, unreadLeft), p.list.setSelecting(false), p.list.setPicked(new Set()))}>
+          <Button variant="primary" class="m-bt p" disabled={!p.list.picked.size && !unreadLeft} onClick={() => (p.actions.settle([...p.list.picked], true, unreadLeft), p.list.setSelecting(false), p.list.setPicked(new Set()))}>
             Settle {p.list.picked.size || ""}
-          </button>
-          <button class="m-bt" disabled={!p.list.picked.size} onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "snooze", ids: [...p.list.picked] } })}>
+          </Button>
+          <Button class="m-bt" disabled={!p.list.picked.size} onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "snooze", ids: [...p.list.picked] } })}>
             Snooze…
-          </button>
-          <button class="b44" disabled={!p.list.picked.size} aria-label="More actions" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "actions", ids: [...p.list.picked] } })}>
+          </Button>
+          <button type="button" class="b44" disabled={!p.list.picked.size} aria-label="More actions" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "actions", ids: [...p.list.picked] } })}>
             {I.more}
           </button>
         </div>
@@ -579,7 +581,7 @@ function MSearch(p: PhoneProps) {
     <div class="m-screen">
       <div class="m-ih m-sh">
         <form
-          class="m-sfield"
+          class="ui-search m-sfield"
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
