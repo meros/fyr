@@ -472,6 +472,14 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-app .hostf select{min-height:44px;font-size:16px}
 /* V0.143: Restart in the status line; 44px keeps the touch size without the sheet button's 52px */
 .m-status.stuck .m-bt{height:44px;padding:0 14px;font-size:15px}
+/* V0.quota-handover-buttons: Hand over buttons sit on their own row under the quota status line at 44 px touch size
+   so neither the status line nor the labels cramp or clip on a phone screen (as .lftb). */
+.m-app .m-status[data-quota-out]{flex-direction:column;align-items:stretch;gap:6px;padding:0 8px 8px}
+.m-app .m-status[data-quota-out] .sys-msg{flex:none;align-items:flex-start}
+.m-app .m-status[data-quota-out] .sys-msg .icw{margin-top:2px}
+.m-app .m-status[data-quota-out] .sys-msg .ell{white-space:normal;overflow:visible;text-overflow:clip}
+.m-app .m-status[data-quota-out] .sys-acts{gap:8px}
+.m-app .m-status[data-quota-out] .btn{min-height:44px;height:auto;padding:8px 14px;border-radius:10px;font-size:14px;line-height:20px;white-space:normal;text-align:center}
 
 /* V0.149: the Run card on the phone: the same card, 44 px targets (touch size), the gutter of the conversation */
 .m-app .runc-b .btn{min-height:44px;padding:0 14px;font-size:15px}

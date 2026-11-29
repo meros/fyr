@@ -8,23 +8,22 @@ import type { Thread } from "./types.ts";
 import { accountOutUntil } from "./handover.ts";
 import { clockAt } from "./format.ts";
 
-/** V0.quota-account-out: Hand over beside a quota wait, and Hand over all when other threads wait on the same account.
- *  Phone: the buttons keep the phone's touch size (m-bt); the desktop uses its small .btn. */
-function QuotaHandover({ t, phone, peers, onHandover }: { t: Thread; phone?: boolean; peers: number; onHandover?(all: boolean): void }) {
+/** V0.quota-account-out, V0.quota-handover-buttons: Hand over beside a quota wait, and Hand over all when other threads
+ *  wait on the same account. One markup on both fronts; phone.css stacks the row under the text at 44 px touch size. */
+function QuotaHandover({ t, peers, onHandover }: { t: Thread; peers: number; onHandover?(all: boolean): void }) {
   if (!onHandover) return null;
   const why = unavailableReason(t, "thread.handover");
-  const b = phone ? "m-bt" : "btn sm";
   return (
-    <>
-      <button class={b} disabled={!!why} title={why ?? "Continue this thread on another provider"} onClick={() => onHandover(false)}>
+    <span class="sys-acts">
+      <button class="btn" disabled={!!why} title={why ?? "Continue this thread on another provider"} onClick={() => onHandover(false)}>
         Hand over…
       </button>
       {peers > 0 && (
-        <button class={b} disabled={!!why} title={why ?? `Move this thread and the ${peers} other${peers > 1 ? "s" : ""} waiting on this account to another provider`} onClick={() => onHandover(true)}>
+        <button class="btn" disabled={!!why} title={why ?? `Move this thread and the ${peers} other${peers > 1 ? "s" : ""} waiting on this account to another provider`} onClick={() => onHandover(true)}>
           Hand over all {peers + 1}…
         </button>
       )}
-    </>
+    </span>
   );
 }
 
@@ -50,13 +49,15 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
       const quota = !!t.quotaAccount || !!out;
       return (
         <div class={cls} role="status" data-wait data-quota-out={quota ? "" : undefined}>
-          <span class="icw">
-            <StateIcon state="waiting" size={14} />
+          <span class="sys-msg">
+            <span class="icw">
+              <StateIcon state="waiting" size={14} />
+            </span>
+            <span class="ell" title={line}>
+              {line}
+            </span>
           </span>
-          <span class="ell" title={line}>
-            {line}
-          </span>
-          {quota && <QuotaHandover t={t} phone={phone} peers={t.quotaAccount ? peers : 0} onHandover={onHandover} />}
+          {quota && <QuotaHandover t={t} peers={t.quotaAccount ? peers : 0} onHandover={onHandover} />}
         </div>
       );
     }

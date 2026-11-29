@@ -47,6 +47,13 @@
 /* V0.143: an agent that does not respond; the line takes the room, the button keeps its own */
 .sys.stuck{color:var(--signal-ink)}
 .sys.stuck .btn,.sys.stuck .m-bt{flex:none;margin-left:auto}
+/* V0.quota-handover-buttons: the quota wait line keeps its text readable and the Hand over buttons never clip;
+   on a narrow desktop pane they wrap to a second row, and phone.css stacks them under the line at 44 px touch size. */
+.sys[data-quota-out]{flex-wrap:wrap;gap:6px 8px;max-width:none}
+.sys-msg{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}
+.sys-msg .icw{display:inline-flex;flex:none}
+.sys-acts{display:flex;flex-wrap:wrap;gap:6px;flex:none;align-items:center;max-width:100%}
+.sys[data-quota-out] .btn{flex:none;height:26px;padding:0 10px;border-radius:7px;font-size:12px}
 
 /* V0.149: the Run card, desktop and phone. The command wraps at any character and never scrolls sideways. */
 .runc{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:680px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);border-left:3px solid var(--beam)}
