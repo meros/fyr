@@ -103,6 +103,15 @@ interface DockProps {
   phone?: boolean;
 }
 
+function Chev({ open, dir }: { open?: boolean; dir?: "right" | "down" }) {
+  const cls = dir === "right" ? "kchev right" : open ? "kchev up" : "kchev";
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class={cls}>
+      <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}
+
 /** V0.keeper-return-cards (2): the return card, docked above the conversation; collapsible and dismissible. */
 export function KeeperDock({ t, run, setTab, phone }: DockProps) {
   const live = dockedCard(t);
@@ -127,11 +136,15 @@ export function KeeperDock({ t, run, setTab, phone }: DockProps) {
     storedSet(FOLD_KEY + t.id, next);
     setFold(next);
   };
+  const onHead = (e: MouseEvent) => {
+    if (!(e.target as HTMLElement).closest("button")) toggle();
+  };
   const onFile = (e: Event) => openFileLink(e, t.hostId, t.id, api.fileUrl);
+  const parts = cardParts(k);
   const d = k.decision;
   return (
-    <section class={`kc${phone ? " m" : ""}${k.stale ? " stale" : ""}`} aria-label="Keeper's return card" data-keeper-card={cardKey(k)}>
-      <div class="kc-h">
+    <section class={`kc${phone ? " m" : ""}${k.stale ? " stale" : ""}${open ? " open" : " shut"}`} aria-label="Keeper's return card" data-keeper-card={cardKey(k)}>
+      <div class="kc-h" onClick={onHead}>
         <span class="kc-who">Keeper</span>
         {/* Folded, the line is the decision; open, the decision has its own part below. */}
         <span class={`kc-dec ell${open ? " open" : ""}`} title={d?.text}>
@@ -144,9 +157,7 @@ export function KeeperDock({ t, run, setTab, phone }: DockProps) {
           </button>
         )}
         <button type="button" class="kc-ic" aria-expanded={open} title={open ? "Fold the card" : "Show the card"} onClick={toggle}>
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class={open ? "up" : ""}>
-            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <Chev open={open} />
         </button>
         <button type="button" class="kc-ic" title="Dismiss the card" aria-label="Dismiss the card" onClick={() => run("thread.dismissKeeper")}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -156,23 +167,43 @@ export function KeeperDock({ t, run, setTab, phone }: DockProps) {
       </div>
       {open && (
         <div class="kc-b" ref={box} onClick={onFile} onKeyDown={onFile}>
-          {cardParts(k).map((p) => (
-            <div key={p.key} class="kc-p" data-part={p.key}>
-              <div class="kc-ph">{p.head}</div>
-              {p.lines.map((l, i) => (
-                <KLine key={i} l={l} host={t.hostId} />
+          {parts.length > 0 && (
+            <div class="kc-parts">
+              {parts.map((p) => (
+                <div key={p.key} class="kc-p" data-part={p.key}>
+                  <div class="kc-ph">{p.head}</div>
+                  {p.lines.map((l, i) => (
+                    <KLine key={i} l={l} host={t.hostId} />
+                  ))}
+                </div>
               ))}
             </div>
-          ))}
+          )}
           {d && (
-            <div class="kc-p kc-d" data-part="decision">
-              <div class="kc-ph">Your decision</div>
-              <KLine l={d} host={t.hostId} />
+            <div class={`kc-p kc-d${parts.length ? " sep" : ""}`} data-part="decision">
+              <div class="kc-db">
+                <div class="kc-ph">Your decision</div>
+                <KLine l={d} host={t.hostId} />
+              </div>
               <DecisionButton d={d} run={run} setTab={setTab} />
             </div>
           )}
-          {k.error && <p class="kc-note">Keeper wrote no lines of its own ({k.error}); these are Fyr's facts.</p>}
-          <p class="kc-how">Plain lines are Fyr's facts. Lines with a hollow dot are Keeper's reading. Written {clockTime(k.at)}.</p>
+          {k.error && (
+            <div class="kc-errw">
+              <p class="kc-note">Keeper wrote no lines of its own ({k.error}); these are Fyr's facts.</p>
+            </div>
+          )}
+          <div class="kc-how">
+            <span class="kc-key">
+              <span>Fyr's facts</span>
+              <span aria-hidden="true">·</span>
+              <span class="kc-key-inf">
+                <span class="kc-kdot" aria-hidden="true" />
+                Keeper's reading
+              </span>
+            </span>
+            <span class="kc-at tnum">Written {clockTime(k.at)}</span>
+          </div>
         </div>
       )}
     </section>
@@ -270,14 +301,22 @@ function readSet(key: string): Set<string> {
   }
 }
 
-/** A sheet over the phone's screen; it opens only from the owner's press and closes on its backdrop or Close. */
+/** A sheet over the phone's screen; it opens only from the owner's press and closes on its backdrop, Esc or Close. */
 function KSheet({ title, onClose, children }: { title: string; onClose(): void; children: ComponentChildren }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div class="ksheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="ksheet" role="dialog" aria-label={title}>
+        <div class="m-grab" aria-hidden="true" />
         <div class="ksheet-h">
           <b>{title}</b>
-          <button type="button" class="btn sm" onClick={onClose}>
+          <button type="button" class="ksheet-x" onClick={onClose}>
             Close
           </button>
         </div>
@@ -308,6 +347,7 @@ export function KeeperNow(p: NowProps) {
     return v === null ? null : v === "open";
   });
   const [more, setMore] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [sheet, setSheet] = useState<"more" | "ask" | null>(null);
   const [asking, setAsking] = useState(false);
   const [list, setList] = useState<string | null>(null); // "merged:<key>", "notlive:<key>", "goal:<key>"
@@ -386,28 +426,33 @@ export function KeeperNow(p: NowProps) {
       {shownX.map(exc)}
       {rest > 0 && (
         <button type="button" class="kn-more" onClick={() => (p.phone ? setSheet("more") : setMore(true))}>
-          {rest} more need{rest === 1 ? "s" : ""} a look ›
+          <span>
+            {rest} more need{rest === 1 ? "s" : ""} a look
+          </span>
+          <Chev dir="right" />
         </button>
       )}
       {!p.phone && more && m.exceptions.length > EXC_CAP && (
         <button type="button" class="kn-more" onClick={() => setMore(false)}>
-          Show fewer
+          <span>Show fewer</span>
+          <Chev open />
         </button>
       )}
       {projects.map((pj) => (
         <ProjectBlock key={pj.key} pj={pj} threads={p.threads} list={list} setList={setList} onOpen={p.onOpen} since={m.anchor} />
       ))}
-      {m.settle.length > 0 && <SettleBlock items={m.settle} phone={p.phone} onDone={() => void load(true)} onTouch={touchHold} />}
+      {m.settle.length > 0 && <SettleBlock items={m.settle} onDone={() => void load(true)} onTouch={touchHold} />}
       {nowEmpty(m) && <p class="kn-empty">Nothing open — start one with {p.phone ? "+" : "c"}</p>}
     </>
   );
   const lane = lanes[0];
-  const ask = lane && api.keeperAsk ? <AskBox host={lane.host} view={lane.view} threads={p.threads} phone={p.phone} onOpen={p.onOpen} onAsked={() => void load(true)} onBusy={setAsking} /> : null;
+  const hasAsk = !!(lane && api.keeperAsk);
+  const ask = hasAsk ? <AskBox host={lane.host} view={lane.view} threads={p.threads} phone={p.phone} open={!!p.phone || askOpen} onOpen={p.onOpen} onAsked={() => void load(true)} onBusy={setAsking} /> : null;
 
   return (
     <section
       ref={root}
-      class={`kn${p.phone ? " m" : ""}`}
+      class={`kn${p.phone ? " m" : ""}${isOpen ? " open" : " shut"}`}
       aria-label="Keeper"
       onPointerEnter={(e) => e.pointerType === "mouse" && hold(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && hold(false)}
@@ -424,25 +469,27 @@ export function KeeperNow(p: NowProps) {
           <button type="button" class="kn-fold" aria-expanded={false} onClick={() => setOpenStored(true)}>
             <span class="kn-lbl">Keeper</span>
             <span class="kn-fl ell">{foldedLine(m)}</span>
-            <span aria-hidden="true">›</span>
+            <Chev dir="right" />
           </button>
         ) : (
           <>
-            <span class="kn-lbl">Keeper</span>
-            <span class="kn-since ell">
-              {since}
-              {p.project ? ` · ${p.project} only` : ""}
-            </span>
-            <button type="button" class="btn sm" onClick={() => void markSeen()} title="Count from now: what merged and changed since this look">
-              Mark seen
-            </button>
-            {p.phone && (
-              <button type="button" class="kc-ic" aria-expanded={true} aria-label="Fold Keeper" title="Fold Keeper" onClick={() => setOpenStored(false)}>
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class="up">
-                  <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+            <div class="kn-ht">
+              <span class="kn-lbl">Keeper</span>
+              <span class="kn-since ell">
+                {since}
+                {p.project ? ` · ${p.project} only` : ""}
+              </span>
+            </div>
+            <div class="kn-ha">
+              <button type="button" class="btn sm kn-seen" onClick={() => void markSeen()} title="Count from now: what merged and changed since this look">
+                Mark seen
               </button>
-            )}
+              {p.phone && (
+                <button type="button" class="kc-ic" aria-expanded={true} aria-label="Fold Keeper" title="Fold Keeper" onClick={() => setOpenStored(false)}>
+                  <Chev open />
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -458,11 +505,16 @@ export function KeeperNow(p: NowProps) {
           ) : (
             <span class="sp" />
           )}
-          {p.phone && ask && (
-            <button type="button" class="btn sm" onClick={() => setSheet("ask")}>
-              Ask Keeper…
-            </button>
-          )}
+          {hasAsk &&
+            (p.phone ? (
+              <button type="button" class="btn sm kn-askb" onClick={() => setSheet("ask")}>
+                Ask Keeper…
+              </button>
+            ) : (
+              <button type="button" class="btn sm kn-askb" aria-expanded={askOpen} onClick={() => setAskOpen((v) => !v)}>
+                {askOpen ? "Close Ask" : "Ask Keeper…"}
+              </button>
+            ))}
         </div>
       )}
       {sheet === "more" && (
@@ -484,26 +536,31 @@ export function KeeperNow(p: NowProps) {
 function Exception({ x, now, hidden, onWrong, onOpen }: { x: NowException; now: number; hidden: boolean; onWrong(): void; onOpen(id: string): void }) {
   return (
     <div class={`kn-x${x.bad ? " bad" : ""}`} data-kind={x.kind}>
-      <div class="kn-xt">{x.title}</div>
-      <p class="kn-xf">
-        {x.text} {x.small && <small>{x.small}</small>}
-      </p>
-      {x.inferred && !hidden && (
-        <p class="kl inf kn-inf">
-          <span class="kl-dot" aria-hidden="true" />
-          <span class="vh">Keeper's reading: </span>
-          <span class="kl-t">{x.inferred.text}</span>
-          <small>
-            {relTime(x.inferred.at, now)} ago ·{" "}
-            <button type="button" class="kn-link" onClick={onWrong}>
-              not right
-            </button>
-          </small>
+      <div class="kn-xb">
+        <div class="kn-xt">{x.title}</div>
+        <p class="kn-xf">
+          {x.text} {x.small && <small>{x.small}</small>}
         </p>
-      )}
-      <div class="kc-acts">
+        {x.inferred && !hidden && (
+          <div class="kn-infw">
+            <p class="kl inf kn-inf">
+              <span class="kl-dot" aria-hidden="true" />
+              <span class="vh">Keeper's reading: </span>
+              <span class="kl-t">{x.inferred.text}</span>
+            </p>
+            <div class="kn-infm">
+              <span class="tnum">{relTime(x.inferred.at, now)} ago</span>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="kn-link" onClick={onWrong}>
+                not right
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+      <div class="kn-xa">
         <button type="button" class="btn sm" onClick={() => onOpen(x.thread)}>
-          {x.button}
+          <span class="ell">{x.button}</span>
         </button>
       </div>
     </div>
@@ -532,12 +589,16 @@ function ProjectBlock({ pj, threads, list, setList, onOpen, since }: { pj: NowPr
         <span class="kn-pjn">{pj.name || "No project"}</span>
         {pj.merged.length > 0 && (
           <button type="button" class="kn-c" aria-expanded={list === `m:${pj.key}`} onClick={() => toggle(`m:${pj.key}`)}>
-            {pj.merged.length} merged {since ? "since you looked" : "in the last day"}
+            <span>
+              {pj.merged.length} merged {since ? "since you looked" : "in the last day"}
+            </span>
+            <Chev open={list === `m:${pj.key}`} />
           </button>
         )}
         {pj.notLive.length > 0 && (
           <button type="button" class="kn-c bad" aria-expanded={list === `n:${pj.key}`} onClick={() => toggle(`n:${pj.key}`)}>
-            {pj.notLive.length} not live yet
+            <span>{pj.notLive.length} not live yet</span>
+            <Chev open={list === `n:${pj.key}`} />
           </button>
         )}
       </div>
@@ -557,12 +618,20 @@ function Goal({ g, threads, open, onToggle, onOpen }: { g: NowGoal; threads: Rec
     <div class="kn-g">
       <button type="button" class="kn-gh" aria-expanded={open} onClick={onToggle}>
         <span class="kn-gt">{g.title}</span>
-        <small>
-          {" "}
-          · {g.threads.length} thread{g.threads.length === 1 ? "" : "s"} · {stageWord(g.stage)}
-        </small>
+        <span class="kn-gmeta">
+          <span class="kn-stage">{stageWord(g.stage)}</span>
+          <small class="tnum">
+            {g.threads.length} thread{g.threads.length === 1 ? "" : "s"}
+          </small>
+          <Chev open={open} />
+        </span>
       </button>
-      {activity && <p class="kn-ga ell">{activity}</p>}
+      {activity && (
+        <p class="kn-ga ell">
+          {g.working && <span class="kn-dot" aria-hidden="true" />}
+          <span>{activity}</span>
+        </p>
+      )}
       {open && (
         <ul class="kn-list">
           {g.threads.map((t) => (
@@ -580,7 +649,7 @@ function Goal({ g, threads, open, onToggle, onOpen }: { g: NowGoal; threads: Rec
 
 /** Ready to settle, folded: the list is frozen while it is open (what arrives does not move it), ticked from facts only;
  *  Settle N runs the owner's settle on each, with "N settled · Undo" for 10 s and no focus taken. */
-function SettleBlock({ items, phone, onDone, onTouch }: { items: NowSettle[]; phone?: boolean; onDone(): void; onTouch(): void }) {
+function SettleBlock({ items, onDone, onTouch }: { items: NowSettle[]; onDone(): void; onTouch(): void }) {
   const api = useApi();
   const [frozen, setFrozen] = useState<NowSettle[] | null>(null);
   const [ticks, setTicks] = useState<Set<string>>(new Set());
@@ -616,7 +685,8 @@ function SettleBlock({ items, phone, onDone, onTouch }: { items: NowSettle[]; ph
     <div class="kn-settle" onPointerDown={onTouch}>
       {!frozen ? (
         <button type="button" class="kn-more" aria-expanded={false} onClick={openList}>
-          {ready ? `${ready} ready to settle` : "Ready to settle"} ›
+          <span>{ready ? `${ready} ready to settle` : "Ready to settle"}</span>
+          <Chev dir="right" />
         </button>
       ) : (
         <div class="kn-sl">
@@ -633,8 +703,9 @@ function SettleBlock({ items, phone, onDone, onTouch }: { items: NowSettle[]; ph
                   setTicks(s);
                 }}
               />
-              <span>
-                {x.title} — {x.reason}
+              <span class="kn-tl">
+                <span class="kn-tt">{x.title}</span>
+                <span class="kn-tr">{x.reason}</span>
               </span>
             </label>
           ))}
@@ -650,9 +721,7 @@ function SettleBlock({ items, phone, onDone, onTouch }: { items: NowSettle[]; ph
       )}
       {undo && (
         <div class="kp-undo" role="status">
-          <span>
-            {undo.ids.length} settled{phone ? "" : ""}
-          </span>
+          <span>{undo.ids.length} settled</span>
           <button type="button" class="btn sm" onClick={() => void runUndo()}>
             Undo
           </button>
@@ -665,9 +734,8 @@ function SettleBlock({ items, phone, onDone, onTouch }: { items: NowSettle[]; ph
 /** Ask, not chat: one input, one answer card that stays until dismissed, its proposals as buttons with names, and
  *  Earlier for the last five questions. The desktop opens the input in place on the owner's press; the phone shows it in
  *  a sheet the owner opened. */
-function AskBox({ host, view, threads, phone, onOpen, onAsked, onBusy }: { host: HostId; view: KeeperView; threads: Record<string, Thread>; phone?: boolean; onOpen(id: string): void; onAsked(): void; onBusy(b: boolean): void }) {
+function AskBox({ host, view, threads, open, onOpen, onAsked, onBusy }: { host: HostId; view: KeeperView; threads: Record<string, Thread>; phone?: boolean; open: boolean; onOpen(id: string): void; onAsked(): void; onBusy(b: boolean): void }) {
   const api = useApi();
-  const [on, setOn] = useState(!!phone);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
@@ -740,7 +808,7 @@ function AskBox({ host, view, threads, phone, onOpen, onAsked, onBusy }: { host:
             </span>
           </p>
           {pr.state ? (
-            <span class="kc-tag">{pr.state === "accepted" ? "Accepted" : "Declined"}</span>
+            <span class={`kc-tag ${pr.state}`}>{pr.state === "accepted" ? "Accepted" : "Declined"}</span>
           ) : (
             <div class="kc-acts">
               <button type="button" class="btn p sm" onClick={() => void accept(pr)}>
@@ -756,15 +824,10 @@ function AskBox({ host, view, threads, phone, onOpen, onAsked, onBusy }: { host:
       ))}
     </div>
   );
-  if (!on)
-    return (
-      <div class="kn-askrow">
-        {showLast && answer(showLast, () => (storedSet(ANSWER_KEY, showLast.a!.id), setShut(showLast.a!.id)))}
-        <button type="button" class="btn sm kn-askb" onClick={() => setOn(true)}>
-          Ask Keeper…
-        </button>
-      </div>
-    );
+  if (!open) {
+    if (!showLast) return null;
+    return <div class="kn-askrow">{answer(showLast, () => (storedSet(ANSWER_KEY, showLast.a!.id), setShut(showLast.a!.id)))}</div>;
+  }
   return (
     <div class="kn-ask" aria-label="Ask Keeper">
       {showLast && answer(showLast, () => (storedSet(ANSWER_KEY, showLast.a!.id), setShut(showLast.a!.id)))}
@@ -785,30 +848,27 @@ function AskBox({ host, view, threads, phone, onOpen, onAsked, onBusy }: { host:
         }}
       >
         <input class="kp-in" value={text} placeholder={grant === "steer" ? "Ask Keeper, or give it a goal" : "Ask Keeper"} aria-label="Ask Keeper" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-        <button type="submit" class="btn sm" disabled={!text.trim() || !!busy}>
+        <button type="submit" class="btn p sm" disabled={!text.trim() || !!busy}>
           Ask
         </button>
       </form>
       <div class="kn-askm">
         {pairs.length > 1 && (
-          <button type="button" class="kn-link" aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>
-            Earlier
+          <button type="button" class="kn-mbtn" aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>
+            <span>Earlier</span>
+            <Chev open={earlier} />
           </button>
         )}
-        <button type="button" class="kn-link" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-          What Keeper may do
+        <button type="button" class="kn-mbtn" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          <span>What Keeper may do</span>
+          <Chev open={menu} />
         </button>
-        {!phone && (
-          <button type="button" class="kn-link" onClick={() => setOn(false)}>
-            Close
-          </button>
-        )}
       </div>
       {earlier && pairs.slice(-6, -1).reverse().map((x) => answer(x))}
       {menu && (
         <div class="kp-menu" role="group" aria-label="What Keeper may do">
           {GRANTS.map((g) => (
-            <label key={g.id} class="kp-grant">
+            <label key={g.id} class={`kp-grant${grant === g.id ? " on" : ""}`}>
               <input type="radio" name={`kgrant-${host}`} checked={grant === g.id} onChange={() => void setGrant(g.id)} />
               <span>
                 <b>{g.label}</b>
