@@ -772,17 +772,35 @@ function railFixture(now: number): Fixture {
         attention: { state: "done", section: "seen" },
       }),
     );
-  // V0.quota-wait: the provider's quota stopped the run; the thread waits for
-  // the reset rather than needing the owner, and its end of turn says so.
-  if (MOCK_QUOTAW)
+  // V0.quota-wait, V0.quota-handover-buttons: the provider's quota stopped the run; the thread waits for
+  // the reset rather than needing the owner, its end of turn says so, and peer threads on the same account
+  // expose both "Hand over…" and "Hand over all 3…" above the composer.
+  if (MOCK_QUOTAW) {
+    const reset = "Waiting for quota · resets " + new Date(Date.now() + 35 * 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     threads.push(
       base("t_quotaw", "Migrate the billing tables", now, 5, {
         project: "acme/web",
         failure: { class: "quota", message: "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 35m47s.", at: min(5) },
-        attention: { state: "waiting", section: "working", reason: "Waiting for quota · resets " + new Date(Date.now() + 35 * 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) },
+        attention: { state: "waiting", section: "working", reason: reset },
+        quotaAccount: "acct_mock_claude",
+        unavailable: { "thread.retry": "The last run did not fail" },
+      }),
+      base("t_quotaw2", "Backfill invoice tax columns", now, 7, {
+        project: "acme/web",
+        failure: { class: "quota", message: "Individual quota reached. Resets in 35m47s.", at: min(7) },
+        attention: { state: "waiting", section: "working", reason: reset },
+        quotaAccount: "acct_mock_claude",
+        unavailable: { "thread.retry": "The last run did not fail" },
+      }),
+      base("t_quotaw3", "Verify payout webhook retries", now, 9, {
+        project: "acme/api",
+        failure: { class: "quota", message: "Individual quota reached. Resets in 35m47s.", at: min(9) },
+        attention: { state: "waiting", section: "working", reason: reset },
+        quotaAccount: "acct_mock_claude",
         unavailable: { "thread.retry": "The last run did not fail" },
       }),
     );
+  }
   // V0.overload-retry: the provider failed in passing; Fyr retries by itself and the thread waits meanwhile.
   if (MOCK_OVERLOADW)
     threads.push(

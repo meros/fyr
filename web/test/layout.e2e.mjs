@@ -7234,8 +7234,23 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.folder-chip phone ${
     failures.push(`${ctx}: ${e.message}`);
   }
 });
-// V0.quota-wait: a run the provider's quota stopped is a wait, not a failure: the row sits in Working with its reason,
-// the open thread's end of turn says "Waiting for quota", and neither offers Retry. The same on both fronts.
+// V0.quota-wait, V0.quota-handover-buttons: a run the provider's quota stopped is a wait, not a failure: the row sits
+// in Working with its reason, the open thread's end of turn says "Waiting for quota", and neither offers Retry. Above
+// the composer, Hand over… and Hand over all N… never clip or cramp the status text (on the phone they drop under the
+// status line at 44 px touch size). The same on both fronts.
+const quotaStatusExpr = `(() => {
+  const s = document.querySelector('[data-quota-out]');
+  if (!s) return { missing: true };
+  const ell = s.querySelector('.ell'), er = ell?.getBoundingClientRect();
+  const bs = [...s.querySelectorAll('button')].map((b) => {
+    const r = b.getBoundingClientRect();
+    return { text: b.textContent.trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height, sw: b.scrollWidth, cw: b.clientWidth };
+  });
+  return {
+    msg: er ? { text: ell.textContent, left: er.left, right: er.right, top: er.top, bottom: er.bottom, w: er.width, sw: ell.scrollWidth, cw: ell.clientWidth } : null,
+    btns: bs, vw: innerWidth, vh: innerHeight,
+  };
+})()`;
 section("V0.quota-wait desktop", async ({ evaluate, navigate, shot }) => {
   const ctx = "V0.quota-wait desktop";
   try {
@@ -7251,12 +7266,19 @@ section("V0.quota-wait desktop", async ({ evaluate, navigate, shot }) => {
     await navigate(`${origin}/?mock=rail&quotaw=1&open=t_quotaw`, "!!document.querySelector('.convo .runmark, .convo .sys')");
     const run = await evaluate(`(() => { const e = document.querySelector('.convo .runmark, .convo .sys'); return { text: e.textContent, fail: e.classList.contains('fail') }; })()`);
     check(/^Waiting for quota: Individual quota reached/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
+    const qs = await evaluate(quotaStatusExpr);
+    check(!qs.missing && qs.btns.length === 2 && qs.btns[0].text === "Hand over…" && qs.btns[1].text === "Hand over all 3…", `${ctx}: missing quota Hand over buttons (${JSON.stringify(qs)})`);
+    for (const b of qs.btns ?? []) {
+      check(b.sw <= b.cw + 1 && b.left >= 0 && b.right <= qs.vw + 0.5 && b.bottom <= qs.vh + 0.5, `${ctx}: button "${b.text}" clips or leaves the screen (${JSON.stringify(b)})`);
+    }
+    check(qs.btns.length === 2 && (qs.btns[0].right <= qs.btns[1].left + 0.5 || qs.btns[0].bottom <= qs.btns[1].top + 0.5), `${ctx}: Hand over buttons overlap (${JSON.stringify(qs.btns)})`);
+    check(!!qs.msg && qs.msg.sw <= qs.msg.cw + 1, `${ctx}: status text is truncated on desktop (${JSON.stringify(qs.msg)})`);
     await shot("quota-wait-desktop.png");
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
 });
-for (const [w, ht] of [[390, 844]]) section(`V0.quota-wait phone ${w}`, async ({ evaluate, openScreen, shot }) => {
+for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w}`, async ({ evaluate, openScreen, shot }) => {
   const ctx = `V0.quota-wait phone ${w}x${ht}`;
   try {
     await openScreen({ url: "?mock=rail&quotaw=1", ready: "!!document.querySelector('.m-list, .m-inbox')" }, w, ht);
@@ -7268,6 +7290,14 @@ for (const [w, ht] of [[390, 844]]) section(`V0.quota-wait phone ${w}`, async ({
     await openScreen({ url: "?mock=rail&quotaw=1&open=t_quotaw", ready: "!!document.querySelector('.convo .runmark, .convo .sys')" }, w, ht);
     const run = await evaluate(`(() => { const e = document.querySelector('.convo .runmark, .convo .sys'); return { text: e.textContent, fail: e.classList.contains('fail') }; })()`);
     check(/^Waiting for quota: Individual quota reached/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
+    const qs = await evaluate(quotaStatusExpr);
+    check(!qs.missing && qs.btns.length === 2 && qs.btns[0].text === "Hand over…" && qs.btns[1].text === "Hand over all 3…", `${ctx}: missing quota Hand over buttons (${JSON.stringify(qs)})`);
+    for (const b of qs.btns ?? []) {
+      check(b.h >= 44 && b.sw <= b.cw + 1 && b.left >= 0 && b.right <= qs.vw + 0.5 && b.bottom <= qs.vh + 0.5, `${ctx}: button "${b.text}" clips, leaves screen, or is under 44 px (${JSON.stringify(b)})`);
+      check(!!qs.msg && b.top >= qs.msg.bottom - 1, `${ctx}: button "${b.text}" is cramped beside the status text instead of below it (${JSON.stringify({ msg: qs.msg, b })})`);
+    }
+    check(qs.btns.length === 2 && (qs.btns[0].right <= qs.btns[1].left + 0.5 || qs.btns[0].bottom <= qs.btns[1].top + 0.5), `${ctx}: Hand over buttons overlap (${JSON.stringify(qs.btns)})`);
+    check(!!qs.msg && qs.msg.sw <= qs.msg.cw + 1, `${ctx}: status text is clipped on phone (${JSON.stringify(qs.msg)})`);
     await shot(`quota-wait-phone-${w}.png`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
