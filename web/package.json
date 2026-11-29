@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:workbench": "node scripts/build-workbench.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings src test",
     "test": "node --import ./test/text-loader.mjs --test \"test/**/*.test.ts\"",

@@ -42,6 +42,8 @@ import { type AllSettings, useSettingsData } from "./settings-load.ts";
 import { countsFrom, noteSetup, publishCounts, settingsOpened, setupAge, useKnown } from "./settings-count.ts";
 import { EMPTY_FORM, type ProviderForm } from "./providers.ts";
 import { UsagePage } from "./settings-usage.tsx";
+import { ThemePicker } from "./ui/ThemePicker.tsx";
+import type { SkinId } from "./ui/theme.ts";
 
 
 /** This device: kept in this browser. */
@@ -56,6 +58,8 @@ export interface SettingsDevice {
   setPushPrefs(p: PushPrefs): void;
   theme: Theme;
   setTheme(t: Theme): void;
+  skin: SkinId;
+  setSkin(s: SkinId): void;
   canInstall: boolean;
   onInstall(): void;
   /** V0.207: the hosts and projects this device never shows */
@@ -797,6 +801,12 @@ function DevicePage({ d, hosts, projects }: { d: SettingsDevice; hosts: HostInfo
               onChange={d.setTheme}
             />
           }
+        />
+        <Row
+          title="Style"
+          desc="Changes the palette, surfaces and component feel on this device."
+          col
+          end={<ThemePicker value={d.skin} mode={d.theme} onChange={d.setSkin} />}
         />
         <Row label title="Show tool details" desc="Every tool group open, every machine line in full." end={<Switch on={details} label="Show tool details" onChange={setToolDetails} />} />
         {d.canInstall && (

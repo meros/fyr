@@ -4,6 +4,7 @@
 import { browserStorage, sessionStore, storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
 import { applyTheme, params, PAGE, idle } from "./app-util.tsx";
+import { applySkin } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   applySnapshot,
@@ -40,12 +41,16 @@ import { workCount } from "./markdown.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
-export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "setLastOpen" | "view" | "setView" | "setZone" | "setDialog" | "setSnoozeTargets" | "setHandoverId" | "openPicker" | "setTracker" | "theme" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "gate"> & Pick<ReturnType<typeof useNavHistory>, "navReplace">) {
-  const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, setLastOpen, view, setView, setZone, setDialog, setSnoozeTargets, setHandoverId, openPicker, setTracker, theme, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, gate, navReplace } = c;
+export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "setLastOpen" | "view" | "setView" | "setZone" | "setDialog" | "setSnoozeTargets" | "setHandoverId" | "openPicker" | "setTracker" | "theme" | "skin" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "gate"> & Pick<ReturnType<typeof useNavHistory>, "navReplace">) {
+  const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, setLastOpen, view, setView, setZone, setDialog, setSnoozeTargets, setHandoverId, openPicker, setTracker, theme, skin, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, gate, navReplace } = c;
   // ---- connection ----
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applySkin(skin);
+  }, [skin]);
 
   useEffect(() => {
     registerServiceWorker((id) => {

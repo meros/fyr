@@ -1,0 +1,650 @@
+/* Fyr Theme Token Contract & Visual Skins
+ *
+ * Every skin implements the same semantic and structural tokens (`--ui-*`) plus bridges to Fyr's
+ * existing app tokens (`--surface`, `--raised`, `--beam`, ...). Selectors work on `:root` (the app)
+ * and on any scoped element carrying `data-skin` / `data-theme` (e.g. previews or the workbench).
+ */
+
+/* ---- Default / Warm Paper (Light) ---- */
+:root,
+[data-skin="warm"] {
+  /* Surfaces & ink */
+  --ui-surface: var(--surface, #f9f6f1);
+  --ui-raised: var(--raised, #fffefc);
+  --ui-sunken: var(--sunken, #f3eee7);
+  --ui-select: var(--select, #f8f1e7);
+  --ui-line: var(--line, #ece7df);
+  --ui-line-strong: var(--line-strong, #d6cdc0);
+  --ui-ink: var(--ink, #1e1b18);
+  --ui-ink-muted: var(--ink-muted, #645e57);
+  --ui-ink-faint: var(--ink-faint, #6e6760);
+
+  /* Semantic accents */
+  --ui-accent: #3b6c9e;
+  --ui-accent-hover: #2f5884;
+  --ui-on-accent: #ffffff;
+  --ui-accent-wash: #eaf0f6;
+  --ui-accent-border: color-mix(in srgb, var(--ui-accent) 28%, var(--ui-line));
+
+  --ui-beam: #ee9512;
+  --ui-beam-ink: #a05800;
+  --ui-on-beam: #1a1204;
+  --ui-beam-wash: #fff5e6;
+  --ui-beam-border: color-mix(in srgb, var(--ui-beam) 32%, var(--ui-line));
+
+  --ui-ok: #3b7a58;
+  --ui-ok-wash: color-mix(in srgb, #3b7a58 11%, var(--ui-raised));
+  --ui-ok-border: color-mix(in srgb, #3b7a58 28%, var(--ui-line));
+
+  --ui-err: #b23a2a;
+  --ui-err-wash: color-mix(in srgb, #b23a2a 10%, var(--ui-raised));
+  --ui-err-border: color-mix(in srgb, #b23a2a 32%, var(--ui-line));
+
+  --ui-info: #3b6c9e;
+  --ui-info-wash: #eaf0f6;
+  --ui-info-border: color-mix(in srgb, #3b6c9e 28%, var(--ui-line));
+
+  /* Rail & code */
+  --ui-rail-bg: color-mix(in srgb, var(--ui-sunken) 82%, var(--ui-surface));
+  --ui-rail-ink: var(--ui-ink);
+  --ui-rail-muted: var(--ui-ink-muted);
+  --ui-rail-active: var(--ui-raised);
+  --ui-rail-border: var(--ui-line);
+  --ui-code-bg: color-mix(in srgb, var(--ui-sunken) 78%, var(--ui-raised));
+  --ui-code-ink: var(--ui-ink);
+
+  /* Primary button & bubbles */
+  --ui-btn-primary-bg: linear-gradient(to bottom, color-mix(in srgb, #fcfaf7 12%, #292420), #292420);
+  --ui-btn-primary-ink: #fcfaf7;
+  --ui-btn-primary-border: #292420;
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(252, 250, 247, 0.18), 0 1px 2px rgba(70, 45, 15, 0.28), 0 4px 10px -3px rgba(70, 45, 15, 0.24);
+  --ui-bubble-owner-bg: color-mix(in srgb, var(--ui-beam) 11%, var(--ui-raised));
+  --ui-bubble-owner-ink: var(--ui-ink);
+  --ui-bubble-owner-border: color-mix(in srgb, var(--ui-beam) 24%, transparent);
+
+  /* Structural tokens (bounded flexibility across skins) */
+  --ui-radius-xs: 5px;
+  --ui-radius-s: 8px;
+  --ui-radius-m: 12px;
+  --ui-radius-l: 16px;
+  --ui-radius-pill: 999px;
+  --ui-btn-radius: 10px;
+  --ui-badge-radius: 999px;
+  --ui-border-w: 1px;
+  --ui-card-stripe: 0px;
+  --ui-blur: 0px;
+  --ui-ambient: none;
+  --ui-press-x: 0px;
+  --ui-press-y: 0.5px;
+  --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 1px 1px rgba(70, 45, 15, 0.06);
+  --ui-shadow-card: 0 0 0 1px rgba(70, 45, 15, 0.07), 0 1px 2px rgba(70, 45, 15, 0.06), 0 3px 8px -3px rgba(70, 45, 15, 0.1);
+  --ui-shadow-float: 0 0 0 1px rgba(70, 45, 15, 0.06), 0 4px 12px -2px rgba(70, 45, 15, 0.1), 0 16px 36px -10px rgba(70, 45, 15, 0.16);
+  --ui-shadow-active: 0 0 0 1px rgba(70, 45, 15, 0.09);
+  --ui-tab-radius: 0px;
+  --ui-tab-bg: transparent;
+  --ui-tab-active-bg: transparent;
+  --ui-tab-indicator: var(--ui-ink);
+  --ui-font-ui: var(--ui, "Geist", system-ui, -apple-system, sans-serif);
+  --ui-font-display: var(--ui, "Geist", system-ui, -apple-system, sans-serif);
+  --ui-font-mono: var(--mono, "Geist Mono", ui-monospace, monospace);
+}
+
+/* Warm Paper (Dark) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]),
+  [data-skin="warm"]:not([data-theme="light"]) {
+    --ui-accent: #7eaee0;
+    --ui-accent-hover: #9bc2ea;
+    --ui-on-accent: #0f1724;
+    --ui-accent-wash: #1d2631;
+    --ui-beam: #f5a524;
+    --ui-beam-ink: #f5b54a;
+    --ui-beam-wash: #2e251b;
+    --ui-ok: #6cc39a;
+    --ui-err: #ff8f7f;
+    --ui-info: #7eaee0;
+    --ui-info-wash: #1d2631;
+    --ui-btn-primary-bg: #f1ebe3;
+    --ui-btn-primary-ink: #1f1b16;
+    --ui-btn-primary-border: #f1ebe3;
+    --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(0, 0, 0, 0.6);
+    --ui-bubble-owner-bg: color-mix(in srgb, var(--ui-ink) 8%, var(--ui-raised));
+    --ui-bubble-owner-border: var(--ui-line);
+    --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
+    --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4);
+    --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 12px 28px -6px rgba(0, 0, 0, 0.55);
+  }
+}
+:root[data-theme="dark"],
+[data-theme="dark"][data-skin="warm"],
+[data-theme="dark"] [data-skin="warm"] {
+  --ui-accent: #7eaee0;
+  --ui-accent-hover: #9bc2ea;
+  --ui-on-accent: #0f1724;
+  --ui-accent-wash: #1d2631;
+  --ui-beam: #f5a524;
+  --ui-beam-ink: #f5b54a;
+  --ui-beam-wash: #2e251b;
+  --ui-ok: #6cc39a;
+  --ui-err: #ff8f7f;
+  --ui-info: #7eaee0;
+  --ui-info-wash: #1d2631;
+  --ui-btn-primary-bg: #f1ebe3;
+  --ui-btn-primary-ink: #1f1b16;
+  --ui-btn-primary-border: #f1ebe3;
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(0, 0, 0, 0.6);
+  --ui-bubble-owner-bg: color-mix(in srgb, var(--ui-ink) 8%, var(--ui-raised));
+  --ui-bubble-owner-border: var(--ui-line);
+  --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 12px 28px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   01 · NORDIC BEACON — Deep navy anchor rail, crisp porcelain, cobalt + amber
+   ========================================================================== */
+[data-skin="beacon"] {
+  --surface: #f3f6fb; --raised: #ffffff; --sunken: #e9eff7; --select: #ebf3ff;
+  --line: #dce4f0; --line-strong: #c2d0e4;
+  --ink: #0f172a; --ink-muted: #475569; --ink-faint: #7c8da4;
+  --night: #2563eb; --on-night: #ffffff;
+  --beam: #f59e0b; --beam-mark: #d97706; --beam-ink: #b45309; --beam-icon: #d97706; --on-beam: #1a1102; --beam-wash: #fffbeb;
+  --signal-ink: #e11d48; --harbour: #2563eb; --harbour-wash: #eff6ff; --calm: #059669;
+  --shade: 15, 28, 50; --face: linear-gradient(to bottom, #ffffff, #f7faff);
+  --r-s: 9px; --r-m: 12px; --r-l: 16px;
+
+  --ui-surface: #f3f6fb; --ui-raised: #ffffff; --ui-sunken: #e9eff7; --ui-select: #ebf3ff;
+  --ui-line: #dce4f0; --ui-line-strong: #c2d0e4;
+  --ui-ink: #0f172a; --ui-ink-muted: #475569; --ui-ink-faint: #7c8da4;
+  --ui-accent: #2563eb; --ui-accent-hover: #1d4ed8; --ui-on-accent: #ffffff; --ui-accent-wash: #eff6ff; --ui-accent-border: #bfdbfe;
+  --ui-beam: #f59e0b; --ui-beam-ink: #b45309; --ui-on-beam: #1a1102; --ui-beam-wash: #fffbeb; --ui-beam-border: #fde68a;
+  --ui-ok: #059669; --ui-ok-wash: #ecfdf5; --ui-ok-border: #a7f3d0;
+  --ui-err: #e11d48; --ui-err-wash: #fff1f2; --ui-err-border: #fecdd3;
+  --ui-info: #2563eb; --ui-info-wash: #eff6ff; --ui-info-border: #bfdbfe;
+  --ui-rail-bg: #0f1c32; --ui-rail-ink: #e8f0fa; --ui-rail-muted: #8ca2c0; --ui-rail-active: rgba(255, 255, 255, 0.16); --ui-rail-border: rgba(255, 255, 255, 0.08);
+  --ui-code-bg: #0f172a; --ui-code-ink: #e2e8f0;
+  --ui-btn-primary-bg: linear-gradient(180deg, #3b82f6, #2563eb);
+  --ui-btn-primary-ink: #ffffff;
+  --ui-btn-primary-border: #1d4ed8;
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px rgba(37, 99, 235, 0.28);
+  --ui-bubble-owner-bg: #2563eb; --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: #1d4ed8;
+  --ui-radius-xs: 5px; --ui-radius-s: 9px; --ui-radius-m: 13px; --ui-radius-l: 16px; --ui-btn-radius: 9px; --ui-badge-radius: 999px;
+  --ui-border-w: 1px; --ui-card-stripe: 0px; --ui-blur: 0px; --ui-ambient: none;
+  --ui-shadow-control: 0 1px 2px rgba(15, 28, 50, 0.06);
+  --ui-shadow-card: 0 1px 3px rgba(15, 28, 50, 0.06), 0 6px 18px -6px rgba(15, 28, 50, 0.08);
+  --ui-shadow-float: 0 8px 28px -6px rgba(15, 28, 50, 0.15), 0 2px 6px rgba(15, 28, 50, 0.06);
+  --ui-tab-indicator: #2563eb;
+  --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
+}
+@media (prefers-color-scheme: dark) {
+  [data-skin="beacon"]:not([data-theme="light"]) {
+    --surface: #0d1524; --raised: #131e33; --sunken: #0a111e; --select: #1a2b48;
+    --line: #22314d; --line-strong: #32476d;
+    --ink: #f1f5f9; --ink-muted: #9fb1ca; --ink-faint: #6f83a0;
+    --night: #3b82f6; --on-night: #ffffff;
+    --beam: #fbbf24; --beam-mark: #fbbf24; --beam-ink: #fcd34d; --beam-icon: #fbbf24; --on-beam: #1a1102; --beam-wash: rgba(245, 158, 11, 0.14);
+    --signal-ink: #fb7185; --harbour: #60a5fa; --harbour-wash: rgba(59, 130, 246, 0.16); --calm: #34d399;
+    --face: linear-gradient(to bottom, #192742, #131e33);
+
+    --ui-surface: #0d1524; --ui-raised: #131e33; --ui-sunken: #0a111e; --ui-select: #1a2b48;
+    --ui-line: #22314d; --ui-line-strong: #32476d;
+    --ui-ink: #f1f5f9; --ui-ink-muted: #9fb1ca; --ui-ink-faint: #6f83a0;
+    --ui-accent: #3b82f6; --ui-accent-hover: #60a5fa; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(59, 130, 246, 0.16); --ui-accent-border: rgba(96, 165, 250, 0.34);
+    --ui-beam: #fbbf24; --ui-beam-ink: #fcd34d; --ui-beam-wash: rgba(245, 158, 11, 0.14); --ui-beam-border: rgba(251, 191, 36, 0.32);
+    --ui-ok: #34d399; --ui-ok-wash: rgba(16, 185, 129, 0.15); --ui-ok-border: rgba(52, 211, 153, 0.3);
+    --ui-err: #fb7185; --ui-err-wash: rgba(244, 63, 94, 0.15); --ui-err-border: rgba(251, 113, 133, 0.32);
+    --ui-info: #60a5fa; --ui-info-wash: rgba(59, 130, 246, 0.16); --ui-info-border: rgba(96, 165, 250, 0.3);
+    --ui-rail-bg: #080f1d; --ui-rail-active: rgba(59, 130, 246, 0.24);
+    --ui-code-bg: #070c17; --ui-code-ink: #e2e8f0;
+    --ui-btn-primary-bg: linear-gradient(180deg, #60a5fa, #3b82f6);
+    --ui-btn-primary-border: #3b82f6;
+    --ui-bubble-owner-bg: #2563eb; --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: #3b82f6;
+    --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
+    --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.4);
+    --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 32px -6px rgba(0, 0, 0, 0.6);
+    --ui-tab-indicator: #60a5fa;
+  }
+}
+[data-skin="beacon"][data-theme="dark"],
+[data-theme="dark"] [data-skin="beacon"] {
+  --surface: #0d1524; --raised: #131e33; --sunken: #0a111e; --select: #1a2b48;
+  --line: #22314d; --line-strong: #32476d;
+  --ink: #f1f5f9; --ink-muted: #9fb1ca; --ink-faint: #6f83a0;
+  --night: #3b82f6; --on-night: #ffffff;
+  --beam: #fbbf24; --beam-mark: #fbbf24; --beam-ink: #fcd34d; --beam-icon: #fbbf24; --on-beam: #1a1102; --beam-wash: rgba(245, 158, 11, 0.14);
+  --signal-ink: #fb7185; --harbour: #60a5fa; --harbour-wash: rgba(59, 130, 246, 0.16); --calm: #34d399;
+  --face: linear-gradient(to bottom, #192742, #131e33);
+
+  --ui-surface: #0d1524; --ui-raised: #131e33; --ui-sunken: #0a111e; --ui-select: #1a2b48;
+  --ui-line: #22314d; --ui-line-strong: #32476d;
+  --ui-ink: #f1f5f9; --ui-ink-muted: #9fb1ca; --ui-ink-faint: #6f83a0;
+  --ui-accent: #3b82f6; --ui-accent-hover: #60a5fa; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(59, 130, 246, 0.16); --ui-accent-border: rgba(96, 165, 250, 0.34);
+  --ui-beam: #fbbf24; --ui-beam-ink: #fcd34d; --ui-beam-wash: rgba(245, 158, 11, 0.14); --ui-beam-border: rgba(251, 191, 36, 0.32);
+  --ui-ok: #34d399; --ui-ok-wash: rgba(16, 185, 129, 0.15); --ui-ok-border: rgba(52, 211, 153, 0.3);
+  --ui-err: #fb7185; --ui-err-wash: rgba(244, 63, 94, 0.15); --ui-err-border: rgba(251, 113, 133, 0.32);
+  --ui-info: #60a5fa; --ui-info-wash: rgba(59, 130, 246, 0.16); --ui-info-border: rgba(96, 165, 250, 0.3);
+  --ui-rail-bg: #080f1d; --ui-rail-active: rgba(59, 130, 246, 0.24);
+  --ui-code-bg: #070c17; --ui-code-ink: #e2e8f0;
+  --ui-btn-primary-bg: linear-gradient(180deg, #60a5fa, #3b82f6);
+  --ui-btn-primary-border: #3b82f6;
+  --ui-bubble-owner-bg: #2563eb; --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: #3b82f6;
+  --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 32px -6px rgba(0, 0, 0, 0.6);
+  --ui-tab-indicator: #60a5fa;
+}
+
+/* ==========================================================================
+   02 · TACTILE STUDIO — Crisp 1.5px edges, physical offset press shadows
+   ========================================================================== */
+[data-skin="tactile"] {
+  --surface: #faf9f5; --raised: #ffffff; --sunken: #f1efe8; --select: #fff5d6;
+  --line: #d4d4d8; --line-strong: #18181b;
+  --ink: #18181b; --ink-muted: #52525b; --ink-faint: #71717a;
+  --night: #7c3aed; --on-night: #ffffff;
+  --beam: #ff6b2b; --beam-mark: #e55417; --beam-ink: #c2410c; --beam-icon: #ea580c; --on-beam: #ffffff; --beam-wash: #fff1e6;
+  --signal-ink: #dc2626; --harbour: #7c3aed; --harbour-wash: #f3eeff; --calm: #16a34a;
+  --shade: 24, 24, 27; --face: #ffffff;
+  --r-s: 7px; --r-m: 9px; --r-l: 12px;
+
+  --ui-surface: #faf9f5; --ui-raised: #ffffff; --ui-sunken: #f1efe8; --ui-select: #fff5d6;
+  --ui-line: #18181b; --ui-line-strong: #18181b;
+  --ui-ink: #18181b; --ui-ink-muted: #52525b; --ui-ink-faint: #71717a;
+  --ui-accent: #7c3aed; --ui-accent-hover: #6d28d9; --ui-on-accent: #ffffff; --ui-accent-wash: #f3eeff; --ui-accent-border: #7c3aed;
+  --ui-beam: #ff6b2b; --ui-beam-ink: #c2410c; --ui-on-beam: #ffffff; --ui-beam-wash: #fff1e6; --ui-beam-border: #ff6b2b;
+  --ui-ok: #16a34a; --ui-ok-wash: #dcfce7; --ui-ok-border: #16a34a;
+  --ui-err: #dc2626; --ui-err-wash: #fee2e2; --ui-err-border: #dc2626;
+  --ui-info: #2563eb; --ui-info-wash: #dbeafe; --ui-info-border: #2563eb;
+  --ui-rail-bg: #f1efe8; --ui-rail-ink: #18181b; --ui-rail-muted: #52525b; --ui-rail-active: #ffffff; --ui-rail-border: #18181b;
+  --ui-code-bg: #18181b; --ui-code-ink: #a7f3d0;
+  --ui-btn-primary-bg: #7c3aed; --ui-btn-primary-ink: #ffffff; --ui-btn-primary-border: #18181b;
+  --ui-btn-primary-shadow: 2px 2px 0 #18181b;
+  --ui-bubble-owner-bg: #fff5d6; --ui-bubble-owner-ink: #18181b; --ui-bubble-owner-border: #18181b;
+  --ui-radius-xs: 4px; --ui-radius-s: 6px; --ui-radius-m: 9px; --ui-radius-l: 12px; --ui-btn-radius: 7px; --ui-badge-radius: 5px;
+  --ui-border-w: 1.5px; --ui-card-stripe: 0px; --ui-blur: 0px; --ui-ambient: none;
+  --ui-press-x: 1.5px; --ui-press-y: 1.5px;
+  --ui-shadow-control: 1.5px 1.5px 0 #18181b;
+  --ui-shadow-card: 2px 2px 0 #18181b;
+  --ui-shadow-float: 3px 3px 0 #18181b;
+  --ui-shadow-active: 0 0 0 #18181b;
+  --ui-tab-indicator: #ff6b2b;
+  --lift-1: 2px 2px 0 #18181b; --lift-2: 3px 3px 0 #18181b;
+}
+@media (prefers-color-scheme: dark) {
+  [data-skin="tactile"]:not([data-theme="light"]) {
+    --surface: #121215; --raised: #1b1b20; --sunken: #0c0c0e; --select: #2b2318;
+    --line: #3f3f46; --line-strong: #52525b;
+    --ink: #fafafa; --ink-muted: #a1a1aa; --ink-faint: #71717a;
+    --night: #a78bfa; --on-night: #121215;
+    --beam: #ff7b42; --beam-mark: #ff7b42; --beam-ink: #ff9a6c; --beam-icon: #ff7b42; --on-beam: #18181b; --beam-wash: rgba(255, 107, 43, 0.16);
+    --signal-ink: #f87171; --harbour: #a78bfa; --harbour-wash: rgba(167, 139, 250, 0.16); --calm: #4ade80;
+    --face: #1b1b20;
+
+    --ui-surface: #121215; --ui-raised: #1b1b20; --ui-sunken: #0c0c0e; --ui-select: #2b2318;
+    --ui-line: #3f3f46; --ui-line-strong: #52525b;
+    --ui-ink: #fafafa; --ui-ink-muted: #a1a1aa; --ui-ink-faint: #71717a;
+    --ui-accent: #a78bfa; --ui-accent-hover: #c4b5fd; --ui-on-accent: #121215; --ui-accent-wash: rgba(167, 139, 250, 0.16); --ui-accent-border: #a78bfa;
+    --ui-beam: #ff7b42; --ui-beam-ink: #ff9a6c; --ui-on-beam: #18181b; --ui-beam-wash: rgba(255, 107, 43, 0.16); --ui-beam-border: #ff7b42;
+    --ui-ok: #4ade80; --ui-ok-wash: rgba(74, 222, 128, 0.16); --ui-ok-border: #4ade80;
+    --ui-err: #f87171; --ui-err-wash: rgba(248, 113, 113, 0.16); --ui-err-border: #f87171;
+    --ui-info: #60a5fa; --ui-info-wash: rgba(96, 165, 250, 0.16); --ui-info-border: #60a5fa;
+    --ui-rail-bg: #0c0c0e; --ui-rail-ink: #fafafa; --ui-rail-muted: #a1a1aa; --ui-rail-active: #1b1b20; --ui-rail-border: #3f3f46;
+    --ui-code-bg: #09090b; --ui-code-ink: #4ade80;
+    --ui-btn-primary-bg: #a78bfa; --ui-btn-primary-ink: #121215; --ui-btn-primary-border: #000000;
+    --ui-btn-primary-shadow: 2px 2px 0 #000000;
+    --ui-bubble-owner-bg: #2b2318; --ui-bubble-owner-ink: #fafafa; --ui-bubble-owner-border: #52525b;
+    --ui-shadow-control: 1.5px 1.5px 0 #000000;
+    --ui-shadow-card: 2px 2px 0 #000000;
+    --ui-shadow-float: 3px 3px 0 #000000;
+    --ui-tab-indicator: #ff7b42;
+    --lift-1: 2px 2px 0 #000000; --lift-2: 3px 3px 0 #000000;
+  }
+}
+[data-skin="tactile"][data-theme="dark"],
+[data-theme="dark"] [data-skin="tactile"] {
+  --surface: #121215; --raised: #1b1b20; --sunken: #0c0c0e; --select: #2b2318;
+  --line: #3f3f46; --line-strong: #52525b;
+  --ink: #fafafa; --ink-muted: #a1a1aa; --ink-faint: #71717a;
+  --night: #a78bfa; --on-night: #121215;
+  --beam: #ff7b42; --beam-mark: #ff7b42; --beam-ink: #ff9a6c; --beam-icon: #ff7b42; --on-beam: #18181b; --beam-wash: rgba(255, 107, 43, 0.16);
+  --signal-ink: #f87171; --harbour: #a78bfa; --harbour-wash: rgba(167, 139, 250, 0.16); --calm: #4ade80;
+  --face: #1b1b20;
+
+  --ui-surface: #121215; --ui-raised: #1b1b20; --ui-sunken: #0c0c0e; --ui-select: #2b2318;
+  --ui-line: #3f3f46; --ui-line-strong: #52525b;
+  --ui-ink: #fafafa; --ui-ink-muted: #a1a1aa; --ui-ink-faint: #71717a;
+  --ui-accent: #a78bfa; --ui-accent-hover: #c4b5fd; --ui-on-accent: #121215; --ui-accent-wash: rgba(167, 139, 250, 0.16); --ui-accent-border: #a78bfa;
+  --ui-beam: #ff7b42; --ui-beam-ink: #ff9a6c; --ui-on-beam: #18181b; --ui-beam-wash: rgba(255, 107, 43, 0.16); --ui-beam-border: #ff7b42;
+  --ui-ok: #4ade80; --ui-ok-wash: rgba(74, 222, 128, 0.16); --ui-ok-border: #4ade80;
+  --ui-err: #f87171; --ui-err-wash: rgba(248, 113, 113, 0.16); --ui-err-border: #f87171;
+  --ui-info: #60a5fa; --ui-info-wash: rgba(96, 165, 250, 0.16); --ui-info-border: #60a5fa;
+  --ui-rail-bg: #0c0c0e; --ui-rail-ink: #fafafa; --ui-rail-muted: #a1a1aa; --ui-rail-active: #1b1b20; --ui-rail-border: #3f3f46;
+  --ui-code-bg: #09090b; --ui-code-ink: #4ade80;
+  --ui-btn-primary-bg: #a78bfa; --ui-btn-primary-ink: #121215; --ui-btn-primary-border: #000000;
+  --ui-btn-primary-shadow: 2px 2px 0 #000000;
+  --ui-bubble-owner-bg: #2b2318; --ui-bubble-owner-ink: #fafafa; --ui-bubble-owner-border: #52525b;
+  --ui-shadow-control: 1.5px 1.5px 0 #000000;
+  --ui-shadow-card: 2px 2px 0 #000000;
+  --ui-shadow-float: 3px 3px 0 #000000;
+  --ui-tab-indicator: #ff7b42;
+  --lift-1: 2px 2px 0 #000000; --lift-2: 3px 3px 0 #000000;
+}
+
+/* ==========================================================================
+   03 · LUMINOUS GLASS — Prism indigo/obsidian, frosted glow, pill buttons
+   ========================================================================== */
+[data-skin="glass"] {
+  --surface: #f1f3fa; --raised: #ffffff; --sunken: #e6e9f5; --select: #e8eafe;
+  --line: rgba(15, 23, 42, 0.1); --line-strong: rgba(15, 23, 42, 0.18);
+  --ink: #111526; --ink-muted: #4c5675; --ink-faint: #7c86a2;
+  --night: #4f46e5; --on-night: #ffffff;
+  --beam: #f59e0b; --beam-mark: #d97706; --beam-ink: #b45309; --beam-icon: #d97706; --on-beam: #1c1202; --beam-wash: rgba(245, 158, 11, 0.12);
+  --signal-ink: #e11d48; --harbour: #4f46e5; --harbour-wash: rgba(79, 70, 229, 0.11); --calm: #059669;
+  --shade: 30, 41, 80; --face: rgba(255, 255, 255, 0.88);
+  --r-s: 10px; --r-m: 14px; --r-l: 18px;
+
+  --ui-surface: #f1f3fa; --ui-raised: rgba(255, 255, 255, 0.84); --ui-sunken: rgba(15, 23, 42, 0.045); --ui-select: rgba(79, 70, 229, 0.1);
+  --ui-line: rgba(15, 23, 42, 0.1); --ui-line-strong: rgba(15, 23, 42, 0.18);
+  --ui-ink: #111526; --ui-ink-muted: #4c5675; --ui-ink-faint: #7c86a2;
+  --ui-accent: #4f46e5; --ui-accent-hover: #4338ca; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(79, 70, 229, 0.11); --ui-accent-border: rgba(79, 70, 229, 0.34);
+  --ui-beam: #d97706; --ui-beam-ink: #b45309; --ui-on-beam: #ffffff; --ui-beam-wash: rgba(245, 158, 11, 0.13); --ui-beam-border: rgba(217, 119, 6, 0.32);
+  --ui-ok: #059669; --ui-ok-wash: rgba(16, 185, 129, 0.12); --ui-ok-border: rgba(5, 150, 105, 0.28);
+  --ui-err: #e11d48; --ui-err-wash: rgba(225, 29, 72, 0.11); --ui-err-border: rgba(225, 29, 72, 0.28);
+  --ui-info: #0891b2; --ui-info-wash: rgba(8, 145, 178, 0.12); --ui-info-border: rgba(8, 145, 178, 0.28);
+  --ui-rail-bg: rgba(232, 235, 248, 0.82); --ui-rail-ink: #111526; --ui-rail-muted: #4c5675; --ui-rail-active: rgba(255, 255, 255, 0.92); --ui-rail-border: rgba(15, 23, 42, 0.08);
+  --ui-code-bg: #14182b; --ui-code-ink: #e0e7ff;
+  --ui-btn-primary-bg: linear-gradient(135deg, #4f46e5, #7c3aed);
+  --ui-btn-primary-ink: #ffffff;
+  --ui-btn-primary-border: transparent;
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(79, 70, 229, 0.32);
+  --ui-bubble-owner-bg: linear-gradient(135deg, #4f46e5, #7c3aed); --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: transparent;
+  --ui-radius-xs: 6px; --ui-radius-s: 10px; --ui-radius-m: 14px; --ui-radius-l: 18px; --ui-btn-radius: 999px; --ui-badge-radius: 999px;
+  --ui-border-w: 1px; --ui-card-stripe: 0px; --ui-blur: 12px;
+  --ui-ambient: radial-gradient(640px 300px at 12% -10%, rgba(99, 102, 241, 0.14), transparent 65%), radial-gradient(480px 260px at 90% 0%, rgba(245, 158, 11, 0.11), transparent 65%);
+  --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(30, 41, 80, 0.08);
+  --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 20px -8px rgba(30, 41, 80, 0.12);
+  --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 14px 34px -10px rgba(30, 41, 80, 0.18);
+  --ui-tab-radius: 999px; --ui-tab-bg: rgba(15, 23, 42, 0.05); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #4f46e5;
+  --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
+}
+@media (prefers-color-scheme: dark) {
+  [data-skin="glass"]:not([data-theme="light"]) {
+    --surface: #0b0e17; --raised: #14192a; --sunken: #070910; --select: rgba(99, 102, 241, 0.18);
+    --line: rgba(255, 255, 255, 0.09); --line-strong: rgba(255, 255, 255, 0.18);
+    --ink: #f3f5fb; --ink-muted: #a2adc8; --ink-faint: #6f7b99;
+    --night: #6366f1; --on-night: #ffffff;
+    --beam: #fbbf24; --beam-mark: #fbbf24; --beam-ink: #fcd34d; --beam-icon: #fbbf24; --on-beam: #1c1202; --beam-wash: rgba(251, 191, 36, 0.14);
+    --signal-ink: #fb7185; --harbour: #818cf8; --harbour-wash: rgba(99, 102, 241, 0.18); --calm: #34d399;
+    --face: rgba(255, 255, 255, 0.06);
+
+    --ui-surface: #0b0e17; --ui-raised: rgba(255, 255, 255, 0.048); --ui-sunken: rgba(0, 0, 0, 0.3); --ui-select: rgba(99, 102, 241, 0.18);
+    --ui-line: rgba(255, 255, 255, 0.09); --ui-line-strong: rgba(255, 255, 255, 0.18);
+    --ui-ink: #f3f5fb; --ui-ink-muted: #a2adc8; --ui-ink-faint: #6f7b99;
+    --ui-accent: #818cf8; --ui-accent-hover: #a5b4fc; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(99, 102, 241, 0.18); --ui-accent-border: rgba(129, 140, 248, 0.4);
+    --ui-beam: #fbbf24; --ui-beam-ink: #fcd34d; --ui-on-beam: #1c1202; --ui-beam-wash: rgba(251, 191, 36, 0.14); --ui-beam-border: rgba(251, 191, 36, 0.32);
+    --ui-ok: #34d399; --ui-ok-wash: rgba(52, 211, 153, 0.14); --ui-ok-border: rgba(52, 211, 153, 0.32);
+    --ui-err: #fb7185; --ui-err-wash: rgba(251, 113, 133, 0.15); --ui-err-border: rgba(251, 113, 133, 0.32);
+    --ui-info: #22d3ee; --ui-info-wash: rgba(34, 211, 238, 0.14); --ui-info-border: rgba(34, 211, 238, 0.32);
+    --ui-rail-bg: rgba(7, 9, 16, 0.78); --ui-rail-ink: #f3f5fb; --ui-rail-muted: #8b97b4; --ui-rail-active: rgba(255, 255, 255, 0.08); --ui-rail-border: rgba(255, 255, 255, 0.08);
+    --ui-code-bg: rgba(5, 7, 13, 0.8); --ui-code-ink: #c7d2fe;
+    --ui-btn-primary-bg: linear-gradient(135deg, #6366f1, #8b5cf6);
+    --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 16px rgba(99, 102, 241, 0.4);
+    --ui-bubble-owner-bg: linear-gradient(135deg, #6366f1, #8b5cf6); --ui-bubble-owner-ink: #ffffff;
+    --ui-ambient: radial-gradient(600px 300px at 15% -10%, rgba(99, 102, 241, 0.22), transparent 65%), radial-gradient(480px 260px at 88% 0%, rgba(245, 158, 11, 0.13), transparent 65%);
+    --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.4);
+    --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+    --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 16px 38px -10px rgba(0, 0, 0, 0.65);
+    --ui-tab-bg: rgba(0, 0, 0, 0.32); --ui-tab-active-bg: #181e33; --ui-tab-indicator: #818cf8;
+  }
+}
+[data-skin="glass"][data-theme="dark"],
+[data-theme="dark"] [data-skin="glass"] {
+  --surface: #0b0e17; --raised: #14192a; --sunken: #070910; --select: rgba(99, 102, 241, 0.18);
+  --line: rgba(255, 255, 255, 0.09); --line-strong: rgba(255, 255, 255, 0.18);
+  --ink: #f3f5fb; --ink-muted: #a2adc8; --ink-faint: #6f7b99;
+  --night: #6366f1; --on-night: #ffffff;
+  --beam: #fbbf24; --beam-mark: #fbbf24; --beam-ink: #fcd34d; --beam-icon: #fbbf24; --on-beam: #1c1202; --beam-wash: rgba(251, 191, 36, 0.14);
+  --signal-ink: #fb7185; --harbour: #818cf8; --harbour-wash: rgba(99, 102, 241, 0.18); --calm: #34d399;
+  --face: rgba(255, 255, 255, 0.06);
+
+  --ui-surface: #0b0e17; --ui-raised: rgba(255, 255, 255, 0.048); --ui-sunken: rgba(0, 0, 0, 0.3); --ui-select: rgba(99, 102, 241, 0.18);
+  --ui-line: rgba(255, 255, 255, 0.09); --ui-line-strong: rgba(255, 255, 255, 0.18);
+  --ui-ink: #f3f5fb; --ui-ink-muted: #a2adc8; --ui-ink-faint: #6f7b99;
+  --ui-accent: #818cf8; --ui-accent-hover: #a5b4fc; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(99, 102, 241, 0.18); --ui-accent-border: rgba(129, 140, 248, 0.4);
+  --ui-beam: #fbbf24; --ui-beam-ink: #fcd34d; --ui-on-beam: #1c1202; --ui-beam-wash: rgba(251, 191, 36, 0.14); --ui-beam-border: rgba(251, 191, 36, 0.32);
+  --ui-ok: #34d399; --ui-ok-wash: rgba(52, 211, 153, 0.14); --ui-ok-border: rgba(52, 211, 153, 0.32);
+  --ui-err: #fb7185; --ui-err-wash: rgba(251, 113, 133, 0.15); --ui-err-border: rgba(251, 113, 133, 0.32);
+  --ui-info: #22d3ee; --ui-info-wash: rgba(34, 211, 238, 0.14); --ui-info-border: rgba(34, 211, 238, 0.32);
+  --ui-rail-bg: rgba(7, 9, 16, 0.78); --ui-rail-ink: #f3f5fb; --ui-rail-muted: #8b97b4; --ui-rail-active: rgba(255, 255, 255, 0.08); --ui-rail-border: rgba(255, 255, 255, 0.08);
+  --ui-code-bg: rgba(5, 7, 13, 0.8); --ui-code-ink: #c7d2fe;
+  --ui-btn-primary-bg: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 16px rgba(99, 102, 241, 0.4);
+  --ui-bubble-owner-bg: linear-gradient(135deg, #6366f1, #8b5cf6); --ui-bubble-owner-ink: #ffffff;
+  --ui-ambient: radial-gradient(600px 300px at 15% -10%, rgba(99, 102, 241, 0.22), transparent 65%), radial-gradient(480px 260px at 88% 0%, rgba(245, 158, 11, 0.13), transparent 65%);
+  --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+  --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 16px 38px -10px rgba(0, 0, 0, 0.65);
+  --ui-tab-bg: rgba(0, 0, 0, 0.32); --ui-tab-active-bg: #181e33; --ui-tab-indicator: #818cf8;
+}
+
+/* ==========================================================================
+   04 · CITRUS & MATCHA — Upbeat alabaster-mint, bubbly shapes, pastel washes
+   ========================================================================== */
+[data-skin="citrus"] {
+  --surface: #f7faf6; --raised: #ffffff; --sunken: #edf3eb; --select: #e6f7ec;
+  --line: #dde9dd; --line-strong: #c0d6c2;
+  --ink: #16241b; --ink-muted: #4a6152; --ink-faint: #768d7e;
+  --night: #16a34a; --on-night: #ffffff;
+  --beam: #f59e0b; --beam-mark: #d97706; --beam-ink: #a16207; --beam-icon: #d97706; --on-beam: #1c1202; --beam-wash: #fef3c7;
+  --signal-ink: #ea580c; --harbour: #0284c7; --harbour-wash: #e0f2fe; --calm: #15803d;
+  --shade: 22, 36, 27; --face: #ffffff;
+  --r-s: 12px; --r-m: 16px; --r-l: 20px;
+
+  --ui-surface: #f7faf6; --ui-raised: #ffffff; --ui-sunken: #edf3eb; --ui-select: #e6f7ec;
+  --ui-line: #dde9dd; --ui-line-strong: #c0d6c2;
+  --ui-ink: #16241b; --ui-ink-muted: #4a6152; --ui-ink-faint: #768d7e;
+  --ui-accent: #16a34a; --ui-accent-hover: #15803d; --ui-on-accent: #ffffff; --ui-accent-wash: #dcfce7; --ui-accent-border: #86efac;
+  --ui-beam: #f59e0b; --ui-beam-ink: #a16207; --ui-on-beam: #1c1202; --ui-beam-wash: #fef3c7; --ui-beam-border: #fcd34d;
+  --ui-ok: #15803d; --ui-ok-wash: #dcfce7; --ui-ok-border: #86efac;
+  --ui-err: #ea580c; --ui-err-wash: #ffedd5; --ui-err-border: #fdba74;
+  --ui-info: #0284c7; --ui-info-wash: #e0f2fe; --ui-info-border: #7dd3fc;
+  --ui-rail-bg: #edf3eb; --ui-rail-ink: #16241b; --ui-rail-muted: #4a6152; --ui-rail-active: #ffffff; --ui-rail-border: #dde9dd;
+  --ui-code-bg: #16241b; --ui-code-ink: #bbf7d0;
+  --ui-btn-primary-bg: #16a34a; --ui-btn-primary-ink: #ffffff; --ui-btn-primary-border: transparent;
+  --ui-btn-primary-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
+  --ui-bubble-owner-bg: #dcfce7; --ui-bubble-owner-ink: #16241b; --ui-bubble-owner-border: #bbf7d0;
+  --ui-radius-xs: 8px; --ui-radius-s: 12px; --ui-radius-m: 16px; --ui-radius-l: 20px; --ui-btn-radius: 999px; --ui-badge-radius: 999px;
+  --ui-border-w: 1px; --ui-card-stripe: 0px; --ui-blur: 0px; --ui-ambient: none;
+  --ui-shadow-control: 0 2px 5px rgba(22, 36, 27, 0.05);
+  --ui-shadow-card: 0 3px 12px -3px rgba(22, 36, 27, 0.07), 0 1px 3px rgba(22, 36, 27, 0.04);
+  --ui-shadow-float: 0 10px 26px -6px rgba(22, 36, 27, 0.12), 0 2px 6px rgba(22, 36, 27, 0.05);
+  --ui-tab-radius: 999px; --ui-tab-bg: #edf3eb; --ui-tab-active-bg: #16241b; --ui-tab-indicator: #16a34a;
+  --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
+}
+@media (prefers-color-scheme: dark) {
+  [data-skin="citrus"]:not([data-theme="light"]) {
+    --surface: #101713; --raised: #17211b; --sunken: #0b110d; --select: #1c3325;
+    --line: #24352b; --line-strong: #344d3e;
+    --ink: #edf6ef; --ink-muted: #9bb5a4; --ink-faint: #6f8978;
+    --night: #22c55e; --on-night: #052e16;
+    --beam: #facc15; --beam-mark: #facc15; --beam-ink: #fde047; --beam-icon: #facc15; --on-beam: #1c1202; --beam-wash: rgba(250, 204, 21, 0.15);
+    --signal-ink: #fb923c; --harbour: #38bdf8; --harbour-wash: rgba(56, 189, 248, 0.16); --calm: #4ade80;
+    --face: #1c2821;
+
+    --ui-surface: #101713; --ui-raised: #17211b; --ui-sunken: #0b110d; --ui-select: #1c3325;
+    --ui-line: #24352b; --ui-line-strong: #344d3e;
+    --ui-ink: #edf6ef; --ui-ink-muted: #9bb5a4; --ui-ink-faint: #6f8978;
+    --ui-accent: #22c55e; --ui-accent-hover: #4ade80; --ui-on-accent: #052e16; --ui-accent-wash: rgba(34, 197, 94, 0.16); --ui-accent-border: rgba(74, 222, 128, 0.34);
+    --ui-beam: #facc15; --ui-beam-ink: #fde047; --ui-beam-wash: rgba(250, 204, 21, 0.15); --ui-beam-border: rgba(250, 204, 21, 0.32);
+    --ui-ok: #4ade80; --ui-ok-wash: rgba(74, 222, 128, 0.16); --ui-ok-border: rgba(74, 222, 128, 0.32);
+    --ui-err: #fb923c; --ui-err-wash: rgba(251, 146, 60, 0.16); --ui-err-border: rgba(251, 146, 60, 0.32);
+    --ui-info: #38bdf8; --ui-info-wash: rgba(56, 189, 248, 0.16); --ui-info-border: rgba(56, 189, 248, 0.32);
+    --ui-rail-bg: #0b110d; --ui-rail-ink: #edf6ef; --ui-rail-muted: #9bb5a4; --ui-rail-active: #17211b; --ui-rail-border: #24352b;
+    --ui-code-bg: #090f0b; --ui-code-ink: #86efac;
+    --ui-btn-primary-bg: #22c55e; --ui-btn-primary-ink: #052e16;
+    --ui-bubble-owner-bg: rgba(34, 197, 94, 0.18); --ui-bubble-owner-ink: #edf6ef; --ui-bubble-owner-border: rgba(74, 222, 128, 0.3);
+    --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35);
+    --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 20px -6px rgba(0, 0, 0, 0.5);
+    --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px -6px rgba(0, 0, 0, 0.6);
+    --ui-tab-bg: #0b110d; --ui-tab-active-bg: #edf6ef; --ui-tab-indicator: #22c55e;
+  }
+}
+[data-skin="citrus"][data-theme="dark"],
+[data-theme="dark"] [data-skin="citrus"] {
+  --surface: #101713; --raised: #17211b; --sunken: #0b110d; --select: #1c3325;
+  --line: #24352b; --line-strong: #344d3e;
+  --ink: #edf6ef; --ink-muted: #9bb5a4; --ink-faint: #6f8978;
+  --night: #22c55e; --on-night: #052e16;
+  --beam: #facc15; --beam-mark: #facc15; --beam-ink: #fde047; --beam-icon: #facc15; --on-beam: #1c1202; --beam-wash: rgba(250, 204, 21, 0.15);
+  --signal-ink: #fb923c; --harbour: #38bdf8; --harbour-wash: rgba(56, 189, 248, 0.16); --calm: #4ade80;
+  --face: #1c2821;
+
+  --ui-surface: #101713; --ui-raised: #17211b; --ui-sunken: #0b110d; --ui-select: #1c3325;
+  --ui-line: #24352b; --ui-line-strong: #344d3e;
+  --ui-ink: #edf6ef; --ui-ink-muted: #9bb5a4; --ui-ink-faint: #6f8978;
+  --ui-accent: #22c55e; --ui-accent-hover: #4ade80; --ui-on-accent: #052e16; --ui-accent-wash: rgba(34, 197, 94, 0.16); --ui-accent-border: rgba(74, 222, 128, 0.34);
+  --ui-beam: #facc15; --ui-beam-ink: #fde047; --ui-beam-wash: rgba(250, 204, 21, 0.15); --ui-beam-border: rgba(250, 204, 21, 0.32);
+  --ui-ok: #4ade80; --ui-ok-wash: rgba(74, 222, 128, 0.16); --ui-ok-border: rgba(74, 222, 128, 0.32);
+  --ui-err: #fb923c; --ui-err-wash: rgba(251, 146, 60, 0.16); --ui-err-border: rgba(251, 146, 60, 0.32);
+  --ui-info: #38bdf8; --ui-info-wash: rgba(56, 189, 248, 0.16); --ui-info-border: rgba(56, 189, 248, 0.32);
+  --ui-rail-bg: #0b110d; --ui-rail-ink: #edf6ef; --ui-rail-muted: #9bb5a4; --ui-rail-active: #17211b; --ui-rail-border: #24352b;
+  --ui-code-bg: #090f0b; --ui-code-ink: #86efac;
+  --ui-btn-primary-bg: #22c55e; --ui-btn-primary-ink: #052e16;
+  --ui-bubble-owner-bg: rgba(34, 197, 94, 0.18); --ui-bubble-owner-ink: #edf6ef; --ui-bubble-owner-border: rgba(74, 222, 128, 0.3);
+  --ui-shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --ui-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 20px -6px rgba(0, 0, 0, 0.5);
+  --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px -6px rgba(0, 0, 0, 0.6);
+  --ui-tab-bg: #0b110d; --ui-tab-active-bg: #edf6ef; --ui-tab-indicator: #22c55e;
+}
+
+/* ==========================================================================
+   05 · SIGNAL DECK — Sharp 8px high-contrast cockpit, 3.5px signal stripes
+   ========================================================================== */
+[data-skin="signal"] {
+  --surface: #f5f6f8; --raised: #ffffff; --sunken: #eceef2; --select: #eef2ff;
+  --line: #e2e5ec; --line-strong: #c9cfd9;
+  --ink: #090a0d; --ink-muted: #4b5162; --ink-faint: #7a8294;
+  --night: #090a0d; --on-night: #ffffff;
+  --beam: #f59e0b; --beam-mark: #d97706; --beam-ink: #b45309; --beam-icon: #d97706; --on-beam: #140c00; --beam-wash: #fff8e7;
+  --signal-ink: #f43f5e; --harbour: #2563eb; --harbour-wash: #eff6ff; --calm: #00a88f;
+  --shade: 9, 10, 13; --face: #ffffff;
+  --r-s: 6px; --r-m: 8px; --r-l: 10px;
+
+  --ui-surface: #f5f6f8; --ui-raised: #ffffff; --ui-sunken: #eceef2; --ui-select: #eef2ff;
+  --ui-line: #e2e5ec; --ui-line-strong: #c9cfd9;
+  --ui-ink: #090a0d; --ui-ink-muted: #4b5162; --ui-ink-faint: #7a8294;
+  --ui-accent: #2563eb; --ui-accent-hover: #1d4ed8; --ui-on-accent: #ffffff; --ui-accent-wash: #eff6ff; --ui-accent-border: #bfdbfe;
+  --ui-beam: #f59e0b; --ui-beam-ink: #b45309; --ui-on-beam: #140c00; --ui-beam-wash: #fff8e7; --ui-beam-border: #fcd34d;
+  --ui-ok: #00a88f; --ui-ok-wash: #e6faf6; --ui-ok-border: #99f6e4;
+  --ui-err: #f43f5e; --ui-err-wash: #fff1f2; --ui-err-border: #fda4af;
+  --ui-info: #2563eb; --ui-info-wash: #eff6ff; --ui-info-border: #bfdbfe;
+  --ui-rail-bg: #ffffff; --ui-rail-ink: #090a0d; --ui-rail-muted: #4b5162; --ui-rail-active: #eef2ff; --ui-rail-border: #e2e5ec;
+  --ui-code-bg: #0d1017; --ui-code-ink: #e5e9f0;
+  --ui-btn-primary-bg: #090a0d; --ui-btn-primary-ink: #ffffff; --ui-btn-primary-border: #090a0d;
+  --ui-btn-primary-shadow: 0 1px 2px rgba(9, 10, 13, 0.25);
+  --ui-bubble-owner-bg: #eff6ff; --ui-bubble-owner-ink: #090a0d; --ui-bubble-owner-border: #bfdbfe;
+  --ui-radius-xs: 4px; --ui-radius-s: 6px; --ui-radius-m: 8px; --ui-radius-l: 10px; --ui-btn-radius: 7px; --ui-badge-radius: 5px;
+  --ui-border-w: 1px; --ui-card-stripe: 3.5px; --ui-blur: 0px; --ui-ambient: none;
+  --ui-shadow-control: 0 1px 1px rgba(9, 10, 13, 0.05);
+  --ui-shadow-card: 0 1px 2px rgba(9, 10, 13, 0.06);
+  --ui-shadow-float: 0 6px 20px -4px rgba(9, 10, 13, 0.12);
+  --ui-tab-indicator: #2563eb;
+  --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
+}
+@media (prefers-color-scheme: dark) {
+  [data-skin="signal"]:not([data-theme="light"]) {
+    --surface: #090a0d; --raised: #111319; --sunken: #060709; --select: #161b29;
+    --line: #1f2330; --line-strong: #30374a;
+    --ink: #f7f8fa; --ink-muted: #9ba3b8; --ink-faint: #656e85;
+    --night: #f7f8fa; --on-night: #090a0d;
+    --beam: #ffaa00; --beam-mark: #ffaa00; --beam-ink: #ffbe3b; --beam-icon: #ffaa00; --on-beam: #140c00; --beam-wash: rgba(255, 170, 0, 0.12);
+    --signal-ink: #ff4d6a; --harbour: #3b82f6; --harbour-wash: rgba(59, 130, 246, 0.14); --calm: #00e5be;
+    --face: #161922;
+
+    --ui-surface: #090a0d; --ui-raised: #111319; --ui-sunken: #060709; --ui-select: #161b29;
+    --ui-line: #1f2330; --ui-line-strong: #30374a;
+    --ui-ink: #f7f8fa; --ui-ink-muted: #9ba3b8; --ui-ink-faint: #656e85;
+    --ui-accent: #3b82f6; --ui-accent-hover: #60a5fa; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(59, 130, 246, 0.15); --ui-accent-border: rgba(59, 130, 246, 0.36);
+    --ui-beam: #ffaa00; --ui-beam-ink: #ffbe3b; --ui-beam-wash: rgba(255, 170, 0, 0.12); --ui-beam-border: rgba(255, 170, 0, 0.34);
+    --ui-ok: #00e5be; --ui-ok-wash: rgba(0, 229, 190, 0.12); --ui-ok-border: rgba(0, 229, 190, 0.32);
+    --ui-err: #ff4d6a; --ui-err-wash: rgba(255, 77, 106, 0.14); --ui-err-border: rgba(255, 77, 106, 0.34);
+    --ui-info: #3b82f6; --ui-info-wash: rgba(59, 130, 246, 0.15); --ui-info-border: rgba(59, 130, 246, 0.34);
+    --ui-rail-bg: #111319; --ui-rail-ink: #f7f8fa; --ui-rail-muted: #9ba3b8; --ui-rail-active: #161b29; --ui-rail-border: #1f2330;
+    --ui-code-bg: #050608; --ui-code-ink: #e5e9f0;
+    --ui-btn-primary-bg: #f7f8fa; --ui-btn-primary-ink: #090a0d; --ui-btn-primary-border: #f7f8fa;
+    --ui-bubble-owner-bg: rgba(59, 130, 246, 0.16); --ui-bubble-owner-ink: #f7f8fa; --ui-bubble-owner-border: rgba(59, 130, 246, 0.35);
+    --ui-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --ui-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.45);
+    --ui-shadow-float: 0 12px 28px -6px rgba(0, 0, 0, 0.65);
+    --ui-tab-indicator: #3b82f6;
+  }
+}
+[data-skin="signal"][data-theme="dark"],
+[data-theme="dark"] [data-skin="signal"] {
+  --surface: #090a0d; --raised: #111319; --sunken: #060709; --select: #161b29;
+  --line: #1f2330; --line-strong: #30374a;
+  --ink: #f7f8fa; --ink-muted: #9ba3b8; --ink-faint: #656e85;
+  --night: #f7f8fa; --on-night: #090a0d;
+  --beam: #ffaa00; --beam-mark: #ffaa00; --beam-ink: #ffbe3b; --beam-icon: #ffaa00; --on-beam: #140c00; --beam-wash: rgba(255, 170, 0, 0.12);
+  --signal-ink: #ff4d6a; --harbour: #3b82f6; --harbour-wash: rgba(59, 130, 246, 0.14); --calm: #00e5be;
+  --face: #161922;
+
+  --ui-surface: #090a0d; --ui-raised: #111319; --ui-sunken: #060709; --ui-select: #161b29;
+  --ui-line: #1f2330; --ui-line-strong: #30374a;
+  --ui-ink: #f7f8fa; --ui-ink-muted: #9ba3b8; --ui-ink-faint: #656e85;
+  --ui-accent: #3b82f6; --ui-accent-hover: #60a5fa; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(59, 130, 246, 0.15); --ui-accent-border: rgba(59, 130, 246, 0.36);
+  --ui-beam: #ffaa00; --ui-beam-ink: #ffbe3b; --ui-beam-wash: rgba(255, 170, 0, 0.12); --ui-beam-border: rgba(255, 170, 0, 0.34);
+  --ui-ok: #00e5be; --ui-ok-wash: rgba(0, 229, 190, 0.12); --ui-ok-border: rgba(0, 229, 190, 0.32);
+  --ui-err: #ff4d6a; --ui-err-wash: rgba(255, 77, 106, 0.14); --ui-err-border: rgba(255, 77, 106, 0.34);
+  --ui-info: #3b82f6; --ui-info-wash: rgba(59, 130, 246, 0.15); --ui-info-border: rgba(59, 130, 246, 0.34);
+  --ui-rail-bg: #111319; --ui-rail-ink: #f7f8fa; --ui-rail-muted: #9ba3b8; --ui-rail-active: #161b29; --ui-rail-border: #1f2330;
+  --ui-code-bg: #050608; --ui-code-ink: #e5e9f0;
+  --ui-btn-primary-bg: #f7f8fa; --ui-btn-primary-ink: #090a0d; --ui-btn-primary-border: #f7f8fa;
+  --ui-bubble-owner-bg: rgba(59, 130, 246, 0.16); --ui-bubble-owner-ink: #f7f8fa; --ui-bubble-owner-border: rgba(59, 130, 246, 0.35);
+  --ui-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --ui-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --ui-shadow-float: 0 12px 28px -6px rgba(0, 0, 0, 0.65);
+  --ui-tab-indicator: #3b82f6;
+}
+
+/* ==========================================================================
+   App-shell skin polish: when a non-warm skin is active on the Fyr shell,
+   lift the rail, primary buttons, ambient canvas and cards to match.
+   ========================================================================== */
+:root[data-skin]:not([data-skin="warm"]) .rail {
+  background: var(--ui-rail-bg);
+  color: var(--ui-rail-ink);
+  border-right-color: var(--ui-rail-border);
+}
+:root[data-skin]:not([data-skin="warm"]) .rail .ri {
+  color: var(--ui-rail-muted);
+}
+:root[data-skin]:not([data-skin="warm"]) .rail .ri.on {
+  background: var(--ui-rail-active);
+  color: var(--ui-rail-ink);
+}
+:root[data-skin]:not([data-skin="warm"]) .rail .ri:not(.att) .n {
+  color: var(--ui-rail-ink);
+}
+:root[data-skin]:not([data-skin="warm"]) .th {
+  background-image: var(--ui-ambient);
+}
+:root[data-skin="tactile"] .btn,
+:root[data-skin="tactile"] .ask,
+:root[data-skin="tactile"] .runc,
+:root[data-skin="tactile"] .cmp,
+:root[data-skin="tactile"] .sg-c {
+  border: var(--ui-border-w) solid var(--ui-line);
+}
+:root[data-skin="signal"] .ask {
+  border-left: var(--ui-card-stripe) solid var(--ui-beam);
+}
+:root[data-skin="signal"] .runc {
+  border-left: var(--ui-card-stripe) solid var(--ui-ok);
+}
+:root[data-skin="glass"] .thh,
+:root[data-skin="glass"] .ask,
+:root[data-skin="glass"] .runc,
+:root[data-skin="glass"] .cmp {
+  backdrop-filter: blur(var(--ui-blur));
+}
