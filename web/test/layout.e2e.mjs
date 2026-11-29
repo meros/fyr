@@ -7251,7 +7251,36 @@ const quotaStatusExpr = `(() => {
     btns: bs, vw: innerWidth, vh: innerHeight,
   };
 })()`;
-section("V0.quota-wait desktop", async ({ evaluate, navigate, shot }) => {
+const runMarkExpr = `(() => {
+  const e = document.querySelector('.convo .runmark, .convo .sys');
+  if (!e) return { missing: true };
+  const btn = e.querySelector('.rm') ?? e;
+  const span = btn.querySelector('.prose') ?? btn;
+  const cv = e.closest('.cv') ?? e;
+  const br = btn.getBoundingClientRect();
+  const sr = span.getBoundingClientRect();
+  const cr = cv.getBoundingClientRect();
+  return {
+    text: e.textContent,
+    fail: e.classList.contains('fail'),
+    btn: { h: br.height, w: br.width, top: br.top, bottom: br.bottom, sh: btn.scrollHeight, ch: btn.clientHeight, sw: btn.scrollWidth, cw: btn.clientWidth },
+    span: { h: sr.height, top: sr.top, bottom: sr.bottom },
+    cv: { h: cr.height, top: cr.top, bottom: cr.bottom },
+  };
+})()`;
+const checkRunMarkFits = (run, ctx) => {
+  check(
+    !run.missing &&
+      run.span.top >= run.btn.top - 0.5 &&
+      run.span.bottom <= run.btn.bottom + 0.5 &&
+      run.span.top >= run.cv.top - 0.5 &&
+      run.span.bottom <= run.cv.bottom + 0.5 &&
+      run.btn.sh <= run.btn.ch + 1 &&
+      run.btn.sw <= run.btn.cw + 1,
+    `${ctx}: runmark text clips inside its box (${JSON.stringify(run)})`,
+  );
+};
+section("V0.quota-wait desktop", async ({ send, evaluate, navigate, shot }) => {
   const ctx = "V0.quota-wait desktop";
   try {
     await navigate(`${origin}/?mock=rail&quotaw=1`, "!!document.querySelector('.rw, .one')");
@@ -7264,8 +7293,9 @@ section("V0.quota-wait desktop", async ({ evaluate, navigate, shot }) => {
     check(!row.missing && /Waiting for quota · resets \d\d:\d\d/.test(row.line), `${ctx}: the row does not read as a quota wait (${JSON.stringify(row)})`);
     check(row.working && !row.needs, `${ctx}: the row is in Needs you, not Working (${JSON.stringify(row)})`);
     await navigate(`${origin}/?mock=rail&quotaw=1&open=t_quotaw`, "!!document.querySelector('.convo .runmark, .convo .sys')");
-    const run = await evaluate(`(() => { const e = document.querySelector('.convo .runmark, .convo .sys'); return { text: e.textContent, fail: e.classList.contains('fail') }; })()`);
+    const run = await evaluate(runMarkExpr);
     check(/^Waiting for quota: Individual quota reached/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
+    checkRunMarkFits(run, ctx);
     const qs = await evaluate(quotaStatusExpr);
     check(!qs.missing && qs.btns.length === 2 && qs.btns[0].text === "Hand over…" && qs.btns[1].text === "Hand over all 3…", `${ctx}: missing quota Hand over buttons (${JSON.stringify(qs)})`);
     for (const b of qs.btns ?? []) {
@@ -7274,6 +7304,12 @@ section("V0.quota-wait desktop", async ({ evaluate, navigate, shot }) => {
     check(qs.btns.length === 2 && (qs.btns[0].right <= qs.btns[1].left + 0.5 || qs.btns[0].bottom <= qs.btns[1].top + 0.5), `${ctx}: Hand over buttons overlap (${JSON.stringify(qs.btns)})`);
     check(!!qs.msg && qs.msg.sw <= qs.msg.cw + 1, `${ctx}: status text is truncated on desktop (${JSON.stringify(qs.msg)})`);
     await shot("quota-wait-desktop.png");
+    // V0.runmark-wrap-height: a desktop pane narrower than the quota message (1120 px with the list open) wraps the runmark to 2+ lines; it must grow, never clip at 20 px.
+    await send("Emulation.setDeviceMetricsOverride", { width: 1120, height: 800, deviceScaleFactor: 1, mobile: false });
+    const narrowRun = await evaluate(runMarkExpr);
+    check(narrowRun.span.h > 24, `${ctx} narrow: expected wrapped multi-line runmark (${JSON.stringify(narrowRun)})`);
+    checkRunMarkFits(narrowRun, `${ctx} narrow`);
+    await shot("quota-wait-desktop-narrow.png");
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
@@ -7288,8 +7324,10 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w
     })()`);
     check(!row.missing && /Waiting for quota · resets \d\d:\d\d/.test(row.line) && row.working && !row.needs, `${ctx}: the row does not read as a quota wait (${JSON.stringify(row)})`);
     await openScreen({ url: "?mock=rail&quotaw=1&open=t_quotaw", ready: "!!document.querySelector('.convo .runmark, .convo .sys')" }, w, ht);
-    const run = await evaluate(`(() => { const e = document.querySelector('.convo .runmark, .convo .sys'); return { text: e.textContent, fail: e.classList.contains('fail') }; })()`);
+    const run = await evaluate(runMarkExpr);
     check(/^Waiting for quota: Individual quota reached/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
+    checkRunMarkFits(run, ctx);
+    check(run.btn.h >= 44, `${ctx}: phone runmark touch target under 44 px (${JSON.stringify(run)})`);
     const qs = await evaluate(quotaStatusExpr);
     check(!qs.missing && qs.btns.length === 2 && qs.btns[0].text === "Hand over…" && qs.btns[1].text === "Hand over all 3…", `${ctx}: missing quota Hand over buttons (${JSON.stringify(qs)})`);
     for (const b of qs.btns ?? []) {
