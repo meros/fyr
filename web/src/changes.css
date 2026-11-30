@@ -148,7 +148,6 @@
 .board.phone .bdrow{grid-template-columns:minmax(0,1fr) auto}
 .board.phone .bdrow .bdfrom,.board.phone .bdrow .setd{grid-column:1}
 .rchg,.rgear{position:relative} /* V0.settings-ia: the gear carries the one count as Changes carries its own */
-.rchg .rb,.rgear .rb{position:absolute;top:-2px;right:2px;min-width:16px;height:16px;border-radius:8px;background:var(--signal-ink);color:var(--bg,#fff);font:600 10px/16px var(--ui);text-align:center;padding:0 4px}
 
 /* V0.68: Fyr's own confirmation (confirm-ui.tsx); the phone's sheet is in phone.css. */
 .cfm-scrim{z-index:30}

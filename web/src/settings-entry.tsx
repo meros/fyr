@@ -8,6 +8,7 @@ import { ProfilesContext, useHosts } from "./host-pick-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { profilesKey, useSettingsCounts } from "./settings-count.ts";
 import { SETTINGS_HOLDS, needLine, needWords } from "./settings-nav.ts";
+import { Badge } from "./ui/index.ts";
 
 /** What an entry point shows: the count, its words ("2 need you"), and the line that names the pages ("Sign-in 1 ·
  *  Providers 1"), or what Settings holds while nothing waits. Both entry points count every host Settings lists, the
@@ -27,7 +28,11 @@ export function SettingsGear({ onClick }: { onClick(): void }) {
     <button class="ri rgear" title={e.count ? `Settings · ${e.need}: ${e.line}` : `Settings: ${e.line}`} aria-label={e.count ? `Settings, ${e.need}: ${e.line}` : "Settings"} onClick={onClick}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS.settings }} />
       <span class="l">Settings</span>
-      {e.count > 0 && <span class="rb">{e.count}</span>}
+      {e.count > 0 && (
+        <Badge tone="err" variant="solid" class="rb">
+          {e.count}
+        </Badge>
+      )}
     </button>
   );
 }
