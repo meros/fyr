@@ -1,20 +1,39 @@
 // Themeable Card, CodeWell and Callout surfaces.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, ComponentProps } from "preact";
 import { cx, type SurfaceElevation, type Tone } from "./cx.ts";
 
 export interface CardProps {
+  as?: "section" | "article" | "div";
+  id?: string;
   tone?: Tone;
   elevation?: SurfaceElevation;
   interactive?: boolean;
   stripe?: boolean;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
   class?: string;
   onClick?: () => void;
   children: ComponentChildren;
 }
 
-export function Card({ tone = "neutral", elevation = "raised", interactive, stripe = true, class: className, onClick, children }: CardProps) {
+export function Card({
+  as: Tag = "section",
+  id,
+  tone = "neutral",
+  elevation = "raised",
+  interactive,
+  stripe = true,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  class: className,
+  onClick,
+  children,
+}: CardProps) {
   return (
-    <section
+    <Tag
+      id={id}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       class={cx(
         "ui-card",
         tone !== "neutral" && `tone-${tone}`,
@@ -26,14 +45,22 @@ export function Card({ tone = "neutral", elevation = "raised", interactive, stri
       onClick={onClick}
     >
       {children}
-    </section>
+    </Tag>
   );
 }
 
-export function CardHeader({ end, class: className, children }: { end?: ComponentChildren; class?: string; children: ComponentChildren }) {
+export interface CardHeaderProps {
+  end?: ComponentChildren;
+  raw?: boolean;
+  onClick?: () => void;
+  class?: string;
+  children: ComponentChildren;
+}
+
+export function CardHeader({ end, raw, onClick, class: className, children }: CardHeaderProps) {
   return (
-    <header class={cx("ui-card-h", className)}>
-      <span>{children}</span>
+    <header class={cx("ui-card-h", className)} onClick={onClick}>
+      {raw ? children : <span>{children}</span>}
       {end && <span class="ui-card-h-end">{end}</span>}
     </header>
   );
@@ -47,25 +74,36 @@ export function CardFooter({ class: className, children }: { class?: string; chi
   return <footer class={cx("ui-card-f", className)}>{children}</footer>;
 }
 
-export function CodeWell({ class: className, children }: { class?: string; children: ComponentChildren }) {
-  return <pre class={cx("ui-code", className)}>{children}</pre>;
+export function CodeWell({ class: className, children, ...rest }: ComponentProps<"pre">) {
+  return (
+    <pre {...rest} class={cx("ui-code", typeof className === "string" ? className : undefined)}>
+      {children}
+    </pre>
+  );
 }
 
 export interface CalloutProps {
   tone?: Exclude<Tone, "accent">;
   title?: string;
   action?: ComponentChildren;
+  inline?: boolean;
+  role?: ComponentProps<"div">["role"] | "";
   class?: string;
   children: ComponentChildren;
 }
 
-export function Callout({ tone = "info", title, action, class: className, children }: CalloutProps) {
+export function Callout({ tone = "info", title, action, inline, role, class: className, children }: CalloutProps) {
+  const resolvedRole: ComponentProps<"div">["role"] = role !== undefined ? (role || undefined) : tone === "err" ? "alert" : "note";
   return (
-    <div class={cx("ui-callout", tone, className)} role={tone === "err" ? "alert" : "note"}>
-      <div class="ui-callout-body">
-        {title && <span class="ui-callout-title">{title}</span>}
-        <div>{children}</div>
-      </div>
+    <div class={cx("ui-callout", tone, inline && "inline", className)} role={resolvedRole}>
+      {inline ? (
+        children
+      ) : (
+        <div class="ui-callout-body">
+          {title && <span class="ui-callout-title">{title}</span>}
+          <div>{children}</div>
+        </div>
+      )}
       {action}
     </div>
   );

@@ -11,24 +11,25 @@ import { prForEffect } from "./offers.ts";
 import { answerOf, back, goTo, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
 import { ADVANCE_MS, allowCommit, askCommit, stepLabel, type Choice } from "./mobile.ts";
 import { EffectBody, ApprovalBody } from "./decision-card.tsx";
+import { Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";
 
 // ---- decisions ----
 
 function CardHead({ children, collapsed, onCollapse, onCancel }: { children: ComponentChildren; collapsed: boolean; onCollapse(): void; onCancel?(): void }) {
   return (
-    <div class="m-ah" onClick={onCollapse}>
+    <CardHeader raw class="m-ah" onClick={onCollapse}>
       <StateIcon state="asking" size={14} />
       {children}
       <span class="sp" />
       {onCancel && (
-        <button class="b44 m-ahx" aria-label="Cancel the question" title="Cancel the question" onClick={(e) => (e.stopPropagation(), onCancel())}>
+        <IconButton variant="ghost" label="Cancel the question" class="b44 m-ahx" onClick={(e) => (e.stopPropagation(), onCancel())}>
           {I.close}
-        </button>
+        </IconButton>
       )}
-      <button class="b44" aria-label={collapsed ? "Show the question" : "Show the conversation"} onClick={(e) => (e.stopPropagation(), onCollapse())}>
+      <IconButton variant="ghost" label={collapsed ? "Show the question" : "Show the conversation"} class="b44" onClick={(e) => (e.stopPropagation(), onCollapse())}>
         {collapsed ? I.up : I.down}
-      </button>
-    </div>
+      </IconButton>
+    </CardHeader>
   );
 }
 
@@ -86,7 +87,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
 
   return (
     <>
-      <div class={`m-ask${collapsed ? " collapsed" : ""}`}>
+      <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")}>
         <CardHead collapsed={collapsed} onCollapse={onCollapse} onCancel={cancel}>
           <b>{step.text}</b>
           {step.dots && qs.length > 1 && (
@@ -105,16 +106,16 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
               <div class="m-prev">
                 <b>{i + 1}</b>
                 <span class="ell">{answerOf(card, d, i) ?? (card.skipped[i] ? "Skipped" : "Not answered")}</span>
-                <button class="ed" onClick={() => onCard((cs) => goTo(cs, d, i))} aria-label={`Change the answer to: ${pq.question}`}>
+                <button type="button" class="ed" onClick={() => onCard((cs) => goTo(cs, d, i))} aria-label={`Change the answer to: ${pq.question}`}>
                   Change
                 </button>
               </div>
             ))}
-            <div ref={qRef} class={`m-q${readAll ? "" : " clamp"}`}>
+            <div ref={qRef} class={cx("m-q", !readAll && "clamp")}>
               {q.question}
             </div>
             {(clamped || readAll) && (
-              <button class="m-rd" onClick={() => setReadAll(!readAll)}>
+              <button type="button" class="m-rd" onClick={() => setReadAll(!readAll)}>
                 {readAll ? "Show less" : "Read all"}
               </button>
             )}
@@ -122,7 +123,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
               {q.options.map((o, i) => {
                 const on = picks.includes(o.label);
                 return (
-                  <button class={`m-op${q.multiSelect ? " multi" : ""}${on ? " on" : ""}`} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} onClick={() => tap(i)}>
+                  <button type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} onClick={() => tap(i)}>
                     <i class="mk" />
                     <span class="ot">
                       <span class="a">{o.label}</span>
@@ -131,7 +132,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
                   </button>
                 );
               })}
-              <button class={`m-op${q.multiSelect ? " multi" : ""}${otherOn ? " on" : ""}`} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={otherOn} onClick={() => onCard((cs) => chooseOther(cs, d))}>
+              <button type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", otherOn && "on")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={otherOn} onClick={() => onCard((cs) => chooseOther(cs, d))}>
                 <i class="mk" />
                 <span class="ot">
                   <span class="a">Other…</span>
@@ -139,7 +140,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
                 </span>
               </button>
               {otherOn && (
-                <input
+                <Input
                   ref={otherRef}
                   class="m-otherf"
                   value={card.other[card.index] ?? ""}
@@ -161,27 +162,27 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
             {/* V0.ask-cancel: Back to the question before, and Skip to leave this one for the agent */}
             <div class="m-asknav">
               {card.index > 0 && (
-                <button class="m-navb" onClick={() => onCard((cs) => back(cs, d))}>
+                <Button size="sm" class="m-navb" onClick={() => onCard((cs) => back(cs, d))}>
                   {I.back}
                   Back
-                </button>
+                </Button>
               )}
-              <button class={`m-navb${passed ? " on" : ""}`} onClick={() => onCard((cs) => skip(cs, d))}>
+              <Button size="sm" pressed={passed} class={cx("m-navb", passed && "on")} onClick={() => onCard((cs) => skip(cs, d))}>
                 {passed ? "Unskip" : "Skip this question"}
-              </button>
+              </Button>
             </div>
           </div>
         )}
         {!collapsed && below > 0 && (
-          <button class="m-below" onClick={() => bodyRef.current?.scrollBy({ top: bodyRef.current.clientHeight * 0.8, behavior: "smooth" })}>
+          <button type="button" class="m-below" onClick={() => bodyRef.current?.scrollBy({ top: bodyRef.current.clientHeight * 0.8, behavior: "smooth" })}>
             ↓ {below} more {below === 1 ? "option" : "options"}
           </button>
         )}
-      </div>
+      </Card>
       <div class="m-abar">
-        <button class="m-bt p" disabled={!commit.enabled} onClick={onCommit}>
+        <Button variant="primary" class="m-bt p" disabled={!commit.enabled} onClick={onCommit}>
           {commit.label}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -194,7 +195,7 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
   const { approval: a, effect: x } = v;
   const c = allowCommit(d, choice);
   const tile = (value: Choice, label: string, desc: string) => (
-    <button class={`m-op${choice === value ? " on" : ""}`} role="radio" aria-checked={choice === value} onClick={() => setChoice(value)}>
+    <button type="button" class={cx("ui-opt m-op", choice === value && "on")} role="radio" aria-checked={choice === value} onClick={() => setChoice(value)}>
       <i class="mk" />
       <span class="ot">
         <span class="a">{label}</span>
@@ -204,7 +205,7 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
   );
   return (
     <>
-      <div class={`m-ask${collapsed ? " collapsed" : ""}`}>
+      <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")}>
         <CardHead collapsed={collapsed} onCollapse={onCollapse}>
           <b>{v.label}</b>
         </CardHead>
@@ -219,11 +220,11 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
             </div>
           </div>
         )}
-      </div>
+      </Card>
       <div class="m-abar">
-        <button class="m-bt p" disabled={!c.enabled} onClick={() => choice && (haptic("firm"), commit(choice === "allow"))}>
+        <Button variant="primary" class="m-bt p" disabled={!c.enabled} onClick={() => choice && (haptic("firm"), commit(choice === "allow"))}>
           {c.label}
-        </button>
+        </Button>
       </div>
     </>
   );

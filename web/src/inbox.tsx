@@ -23,6 +23,7 @@ import { count } from "./format.ts";
 import { snoozedHint } from "./snooze.ts";
 import { isQuiet, quietNote } from "./quiet.ts";
 import { QuietGate } from "./quiet-ui.tsx";
+import { Badge, Button, Chip, IconButton, SearchInput, cx } from "./ui/index.ts";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -87,10 +88,14 @@ export function Rail(p: RailProps) {
       )}
       {p.extra && <div class="railx">{p.extra}</div>}
       {p.onChanges && (
-        <button class="ri rchg" title="Changes across threads" aria-label={`Changes${p.changesNeeds ? `, ${p.changesNeeds} need you` : ""}`} onClick={p.onChanges}>
+        <button type="button" class="ri rchg" title="Changes across threads" aria-label={`Changes${p.changesNeeds ? `, ${p.changesNeeds} need you` : ""}`} onClick={p.onChanges}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS["layout-dashboard"] }} />
           <span class="l">Changes</span>
-          {!!p.changesNeeds && <span class="rb">{p.changesNeeds}</span>}
+          {!!p.changesNeeds && (
+            <Badge tone="err" variant="solid" class="rb">
+              {p.changesNeeds}
+            </Badge>
+          )}
         </button>
       )}
       {p.onSettings && <SettingsGear onClick={p.onSettings} /> /* V0.settings-ia: with the one count, as Changes has */}
@@ -196,25 +201,27 @@ export function Inbox(p: InboxProps) {
     <aside class="ib" onMouseDown={p.onFocusZone}>
       {p.resizer}
       <div class="top">
-        <label class="search">
-          <input
-            ref={p.searchRef}
-            type="text"
-            value={p.query}
-            placeholder="Search threads"
-            aria-label="Search threads"
-            spellcheck={false}
-            onInput={(e) => p.onQuery((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") ai.run(); // V0.ai-search
-            }}
-          />
-          <kbd>⌘K</kbd>
-        </label>
+        <SearchInput
+          as="label"
+          class="search"
+          inputRef={p.searchRef}
+          type="text"
+          value={p.query}
+          placeholder="Search threads"
+          label="Search threads"
+          spellcheck={false}
+          icon={null}
+          kbd="⌘K"
+          kbdAlways
+          onInput={p.onQuery}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") ai.run(); // V0.ai-search
+          }}
+        />
         {p.extra && <span class="phone-only">{p.extra}</span>}
-        <button class="ibtn" onClick={p.onNew} title="New thread (c)" aria-label="New thread">
+        <IconButton variant="ghost" class="ibtn" onClick={p.onNew} title="New thread (c)" label="New thread">
           {PLUS}
-        </button>
+        </IconButton>
       </div>
       <FilterRow f={p.filter} now={p.now} openProject={p.openProject} />
       {p.quietHits > 0 && <QuietGate now={p.now} what="search" />}
@@ -269,7 +276,8 @@ export function Inbox(p: InboxProps) {
                 {hideAt !== undefined && <HideClock at={hideAt} />}
                 {hint && <span class="h ell">{hint}</span>}
                 {s.key === "seen" && settleMerged.any && p.onSettleMerged && (
-                  <button
+                  <Button
+                    size="xs"
                     class="sbtn"
                     title="Settle the threads whose PR has merged"
                     onClick={(e) => {
@@ -278,7 +286,7 @@ export function Inbox(p: InboxProps) {
                     }}
                   >
                     Settle merged
-                  </button>
+                  </Button>
                 )}
               </div>
               {s.key === "needs" && <InvariantCards phone={false} now={p.now} onOpen={p.onClick} />}
@@ -293,9 +301,9 @@ export function Inbox(p: InboxProps) {
                 ),
               )}
               {open && rows.length > shown.length && (
-                <button class="more" data-mk={`more:${s.key}`} onClick={() => p.onExpand(s.key)}>
+                <Button variant="ghost" size="sm" class="more" data-mk={`more:${s.key}`} onClick={() => p.onExpand(s.key)}>
                   Show all {rows.length.toLocaleString()}
-                </button>
+                </Button>
               )}
             </div>
           );
@@ -341,10 +349,19 @@ export function FilterRow({ f, now, openProject }: { f: FilterView; now: number;
           const state = !h.info ? "is not in the host list" : h.info.idWas ? "has a new id" : h.info.online ? "is online" : "is offline";
           const tip = `${h.name} ${state}, ${n(h.n)}. ${h.on ? (h.last ? "It is the only host shown; click to show every host." : "Click to hide its threads.") : "Hidden; click to show its threads."}`;
           return (
-            <button class={`hft${h.on ? "" : " off"}`} aria-pressed={h.on} title={tip} aria-label={`${h.name}, ${h.on ? "shown" : "hidden"}, ${n(h.n)}`} onClick={() => f.toggleHost(h.key)}>
+            <Chip
+              key={h.key}
+              raw
+              variant={h.on ? "outline" : "soft"}
+              class={cx("hft", !h.on && "off")}
+              aria-pressed={h.on}
+              title={tip}
+              aria-label={`${h.name}, ${h.on ? "shown" : "hidden"}, ${n(h.n)}`}
+              onClick={() => f.toggleHost(h.key)}
+            >
               <HostMark name={h.name} size={16} />
               <span class="hn">{h.n.toLocaleString()}</span>
-            </button>
+            </Chip>
           );
         })}
       </div>
@@ -352,21 +369,30 @@ export function FilterRow({ f, now, openProject }: { f: FilterView; now: number;
     {f.projects.length > 0 && (
       <div class="pfrow" role="toolbar" aria-label="Filter by project">
         {f.sel.project && (
-          <button class="pfx" onClick={() => f.setProject(null)} title="Show every project" aria-label="Clear the project filter">
+          <IconButton variant="ghost" size="xs" class="pfx" onClick={() => f.setProject(null)} title="Show every project" label="Clear the project filter">
             ×
-          </button>
+          </IconButton>
         )}
         {f.projects.map(({ project: p, n: k, selected, waits }) => {
           // V0.46: a project in its quiet hours says so. V0.114: picking it here opens it only after the hold.
           const note = quietNote(p, now);
           return (
-            <button class={`pfc${selected ? " on" : ""}${note ? " quiet" : ""}`} aria-pressed={selected} style={{ "--pc": colorVar(p.color, p.name) }} title={`${p.name}: ${n(k)}${note ? ` · ${note}, hidden from the inbox` : ""}`} onClick={() => f.setProject(selected ? null : p.id ?? null)}>
+            <Chip
+              key={p.id ?? p.name}
+              raw
+              variant={selected ? "soft" : "outline"}
+              class={cx("pfc", selected && "on", note && "quiet")}
+              aria-pressed={selected}
+              style={{ "--pc": colorVar(p.color, p.name) }}
+              title={`${p.name}: ${n(k)}${note ? ` · ${note}, hidden from the inbox` : ""}`}
+              onClick={() => f.setProject(selected ? null : p.id ?? null)}
+            >
               <ProjectIcon project={p} name={p.name} size={16} />
               <span class="ell">{p.name}</span>
               {/* V0.keeper-now: something of it waits for you; Keeper's overview does not count it again */}
               {waits && <i class="pfd" aria-label="waits for you" />}
               {note && selected && <span class="pfq">{note}</span>}
-            </button>
+            </Chip>
           );
         })}
       </div>
@@ -390,9 +416,9 @@ export function FilterEmpty({ f, cls }: { f: FilterView; cls: string }) {
     <div class={cls} role="status" data-mk="empty">
       <span class="fe1">No threads in view {what || "for this filter"}.</span>
       {f.empty && <span class="fe2">{f.empty}</span>}
-      <button class="btn fe3" onClick={f.clear}>
+      <Button size="sm" class="btn fe3" onClick={f.clear}>
         Clear filter
-      </button>
+      </Button>
     </div>
   );
 }
