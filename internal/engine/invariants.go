@@ -247,6 +247,10 @@ func (e *Engine) invEvent(ev resource.GuardEvent, sig resource.Signals) {
 	if own == resource.StallCritical && ev.Reason != "ceiling" && ev.Reason != "gone" {
 		c.pending = append(c.pending, violation{id: InvThawIntoCritical, evidence: fmt.Sprintf("thread=%s work=%s reason=%s %s", ev.Thread, ev.Work, ev.Reason, guard.SignalsLine(sig))})
 	}
+	// V0.freeze-cycling-gone: work that ended while frozen is no flap.
+	if ev.Reason == "gone" || ev.Reason == "ended" {
+		return
+	}
 	if c.thaws == nil {
 		c.thaws, c.cycled = map[string][]time.Time{}, map[string]time.Time{}
 	}

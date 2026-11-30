@@ -164,6 +164,29 @@ func TestInvariantFreezeCyclingFourThawsInAnHour(t *testing.T) {
 	}
 }
 
+// V0.freeze-cycling-gone: a thaw because the frozen work's processes are gone
+// (or its episode ended) is no flap; the guard may freeze a thread a fourth
+// time near oomd's limit (V0.thaw-cap-oomd), and that work finishing frozen
+// is not a cycle.
+func TestInvariantFreezeCyclingNotForGoneOrEnded(t *testing.T) {
+	e, _, now, _, _ := fzEngine(t)
+	out := invLog(t, e)
+	sig := resource.Signals{Provider: "cgroups"}
+	for i, why := range []string{"memory", "memory", "memory", "gone", "ended", "gone"} {
+		e.guardRecord(resource.GuardEvent{At: now.Add(time.Duration(i) * 5 * time.Minute), Kind: "thaw", Thread: "t1", Reason: why}, sig)
+	}
+	e.checkInvariants()
+	if n := invLines(out, InvFreezeCycling); n != 0 {
+		t.Fatalf("thaws of finished work are no cycle:\n%s", out)
+	}
+	// A real fourth thaw still counts.
+	e.guardRecord(resource.GuardEvent{At: now.Add(35 * time.Minute), Kind: "thaw", Thread: "t1", Reason: "memory"}, sig)
+	e.checkInvariants()
+	if n := invLines(out, InvFreezeCycling); n != 1 {
+		t.Fatalf("%d lines:\n%s", n, out)
+	}
+}
+
 func TestInvariantProbeSilent(t *testing.T) {
 	e, _, now, z, _ := fzEngine(t)
 	out := invLog(t, e)
