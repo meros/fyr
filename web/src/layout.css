@@ -446,7 +446,9 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .rail .rldr:focus-visible{outline:2px solid var(--harbour);outline-offset:2px;border-radius:4px}
 /* V0.next-step-dock: a Run card in the dock above the composer, short; the full card points to it while it waits */
 .dockrun .ab{gap:8px}
-.dockrun .runc-cmd{max-height:2.5em}
+.dockrun .ab>.q{margin-bottom:0}
+.dockrun .runc-cmd{max-height:calc(2lh + 16px);flex:none} /* V0.dock-run-spacing: two whole lines plus padding */
+.dockrun .runc-root,.dockrun .runc-b{flex:none}
 .dockrun-show{margin-left:auto}
 .runc-dock{font:500 12px/16px var(--ui);color:var(--beam-ink)}
 /* V0.next-step-chips: the optional next steps, chips under the agent's newest message */

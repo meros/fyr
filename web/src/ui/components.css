@@ -839,8 +839,12 @@
 .ui-card.dockrun .ui-callout.runc-root.no { padding: 6px 10px; font-size: 12px; line-height: 16px; border-radius: var(--ui-radius-s); }
 .ui-card.runc .ui-btn.runc-more { align-self: flex-start; padding-inline: 6px; color: var(--ui-accent); }
 .ui-card.dockrun { margin: 0 24px; }
-.ui-card.dockrun > .ui-card-b.ab { gap: 8px; padding: 10px 14px 12px; }
-.ui-card.dockrun .ui-code.runc-cmd { max-height: 2.5em; }
+/* V0.dock-run-spacing: .ask.dockrun outranks the generic `.ui-card.ask > .ab { gap: 0 }` below; the command shows up to
+   two whole lines plus its padding (2.5em clipped even one line) and never shrinks under the why. */
+.ui-card.ask.dockrun > .ui-card-b.ab { gap: 8px; padding: 10px 14px 12px; }
+.ui-card.ask.dockrun > .ui-card-b.ab > .q { margin-bottom: 0; }
+.ui-card.dockrun .ui-code.runc-cmd { max-height: calc(2lh + 18px); flex: none; }
+.ui-card.dockrun .runc-root, .ui-card.dockrun .runc-b { flex: none; }
 .ui-card.dockrun.chiprun { margin: 0; max-height: none; }
 .ui-card.dockrun.chiprun .ui-code.runc-cmd { max-height: none; }
 .m-app .ui-card.dockrun { margin: 0; border-radius: var(--ui-radius-l) var(--ui-radius-l) 0 0; border-bottom: 0; border-left-width: 0; border-right-width: 0; }

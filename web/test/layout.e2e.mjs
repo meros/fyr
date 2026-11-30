@@ -1619,7 +1619,9 @@ try {
       dock: (() => { const d = document.querySelector('.dockrun'); if (!d) return null; const b = d.getBoundingClientRect(), c = document.querySelector('#composer')?.getBoundingClientRect();
         return { why: d.querySelector('.q')?.textContent ?? '', cmd: d.querySelector('.runc-cmd')?.textContent ?? '', labels: [...d.querySelectorAll('.runc-b button')].map((x) => x.textContent),
           inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5, aboveComposer: !c || b.bottom <= c.top + 0.5,
-          minH: Math.min(...[...d.querySelectorAll('.runc-b button')].map((x) => x.getBoundingClientRect().height)) }; })(),
+          minH: Math.min(...[...d.querySelectorAll('.runc-b button')].map((x) => x.getBoundingClientRect().height)),
+          cmdClip: (() => { const k = d.querySelector('.runc-cmd'); return k.scrollHeight - k.clientHeight; })(),
+          gaps: (() => { const ks = [...d.querySelector('.ab').children].map((x) => x.getBoundingClientRect()); return ks.slice(1).map((x, i) => Math.round(x.top - ks[i].bottom)); })() }; })(),
       second: [...document.querySelectorAll('.convo-in .runc:not(.prose)')][1]?.querySelector('.runc-res')?.textContent ?? '',
       prose: document.querySelector('.runc.prose .runc-cmd')?.textContent ?? '', proseBtns: [...document.querySelectorAll('.runc.prose button')].map((b) => b.textContent),
       header: [...document.querySelectorAll('.offb button')].map((b) => b.textContent),
@@ -1639,6 +1641,8 @@ try {
   check(r.dock && r.dock.why === "Mount the SD card and mint the badge onto it" && r.dock.cmd === "udisksctl mount -b /dev/sdc1 …", `V0.next-step-dock ${front}: the dock ${JSON.stringify(r.dock)}`);
   check(r.dock && r.dock.labels.join("|") === "Run as root|Copy|Not now|Show in conversation", `V0.next-step-dock ${front}: the dock's buttons are ${JSON.stringify(r.dock?.labels)}`);
   check(r.dock && r.dock.inside && r.dock.aboveComposer, `V0.next-step-dock ${front}: the dock leaves the screen or covers the composer ${JSON.stringify(r.dock)}`);
+  // V0.dock-run-spacing: the dock's command is not clipped, and its rows (why, command, root line, buttons) do not touch
+  check(r.dock && r.dock.cmdClip <= 1 && r.dock.gaps.every((g) => g >= 6), `V0.dock-run-spacing ${front}: the dock's command is clipped by ${r.dock?.cmdClip} px or its rows are ${JSON.stringify(r.dock?.gaps)} px apart`);
   if (front === "phone") check(r.dock && r.dock.minH >= 44, `V0.next-step-dock phone: a dock button is ${r.dock?.minH} px tall, under 44`);
   check(r.second.startsWith("Failed (exit 1)"), `V0.149 ${front}: the failed run says "${r.second}"`);
   check(r.prose.startsWith("sudo /nix/store/prc4…-") && r.proseBtns.join("|") === "Copy", `V0.149 ${front}: the prose card ${JSON.stringify(r)}`);
