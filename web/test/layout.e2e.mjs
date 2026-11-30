@@ -7556,8 +7556,11 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
       return {
         wide: document.documentElement.scrollWidth > innerWidth,
         inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.top >= 0,
-        above: b.bottom <= cv.top + 0.5,
-        gap: cv.top - b.bottom,
+        // V0.keeper-card-fade: the conversation tucks under the card's bottom edge and fades out before it, but at the
+        // top of the scroll its first message starts below the card and its fade.
+        above: b.top < cv.top && b.bottom < cv.bottom,
+        first: (() => { const c = document.querySelector('.convo'); const st = c.scrollTop; c.scrollTop = 0; const f = [...c.querySelectorAll('.convo-in > *')].find((x) => x.getBoundingClientRect().height > 0); const t = f ? f.getBoundingClientRect().top : Infinity; c.scrollTop = st; return t - b.bottom; })(),
+        mask: getComputedStyle(document.querySelector('.convo')).maskImage || getComputedStyle(document.querySelector('.convo')).webkitMaskImage || '',
         border: parseFloat(getComputedStyle(kc).borderBottomWidth) >= 1,
         btnVisible: !!ab && ab.top >= b.top && ab.bottom <= b.bottom + 0.5,
         parts: [...kc.querySelectorAll('.kc-p')].map((p) => p.dataset.part),
@@ -7571,7 +7574,7 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
       };
     })()`);
     check(!r.wide && r.inside && r.above, `${ctx}: the card leaves the screen or is not above the conversation ${JSON.stringify(r)}`);
-    check(r.gap >= 4 && r.border && r.btnVisible, `${ctx}: the card lacks separation, border or clips its decision button ${JSON.stringify(r)}`);
+    check(r.first >= 4 && r.mask.includes('gradient') && r.border && r.btnVisible, `${ctx}: the first message is under the card, the conversation has no fade, or the card lacks its border or clips its decision button ${JSON.stringify(r)}`);
     check(r.parts.join("|") === "why|did|means|look|decision", `${ctx}: the card's parts are ${r.parts.join("|")}`);
     check(r.inferred >= 5 && r.dots === r.inferred && r.dotInk, `${ctx}: an inferred line has no hollow dot or the ink of a fact ${JSON.stringify(r)}`);
     check(r.facts.some((f) => f.startsWith("#4131: 14 of 14 checks green.")), `${ctx}: the facts are ${JSON.stringify(r.facts)}`);
@@ -7579,6 +7582,8 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
     check(r.dec === "Where this stands" && r.btn === "Merge #4131", `${ctx}: the decision ${JSON.stringify(r)}`);
     if (front === "phone") check(r.minH >= 44, `${ctx}: a control of the card is ${r.minH} px tall, under 44`);
     await shot(`keeper-card-${front}.png`);
+    await evaluate("(() => { const c = document.querySelector('.convo'); c.scrollTop = Math.max(0, (c.scrollHeight - c.clientHeight) / 2); })()");
+    await shot(`keeper-card-scrolled-${front}.png`);
     // Fold and open again: the header line stays.
     await evaluate("document.querySelector('.kc .kc-ic').click()");
     await waitFor("!document.querySelector('.kc .kc-b')", { what: "the card to fold" });

@@ -54,8 +54,16 @@
 .kc-who,.kn-lbl{flex:0 0 auto;display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;background:var(--k-badge-bg);color:var(--harbour);font:600 11px/14px var(--ui);text-transform:uppercase;letter-spacing:.05em}
 
 /* ---- Return card (.kc), docked above the conversation ---- */
-/* Positioned above .convo with bottom air so scrolled bubbles never fuse into or cut its bottom edge. */
 .kc{position:relative;z-index:2;margin:10px 24px 8px;border:1px solid var(--k-border);border-radius:var(--r-l);background:var(--k-bg);box-shadow:var(--k-shadow);min-width:0;flex:0 0 auto;overflow:hidden}
+/* V0.keeper-card-fade: the conversation runs on under the card instead of stopping at a hard line. The card overlaps the
+   scroller's top by --kc-tuck (the content tucks under its shadowed bottom edge) and a short mask fades the text out
+   just before it reaches the card, so lines dissolve rather than being sliced. The scroller gets the same room back as
+   top padding, so the first message is never hidden when scrolled to the top. The mask is on the scroller's box, so it
+   stays put while the content moves. */
+.kc,.kc+.convo{--kc-tuck:18px;--kc-fade:30px}
+.kc.m,.kc.m+.convo{--kc-tuck:14px;--kc-fade:24px}
+.kc+.convo{-webkit-mask-image:linear-gradient(to bottom,transparent var(--kc-tuck),#000 calc(var(--kc-tuck) + var(--kc-fade)));mask-image:linear-gradient(to bottom,transparent var(--kc-tuck),#000 calc(var(--kc-tuck) + var(--kc-fade)))}
+.kc+.convo>.convo-in{padding-top:calc(12px + var(--kc-tuck) + var(--kc-fade) / 2)}
 .kc.stale{border-color:var(--line-strong)}
 .kc.stale .kc-who{background:var(--k-well);color:var(--ink-muted)}
 .kc-h{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 6px 0 14px;background:var(--k-head);min-width:0;cursor:pointer}
@@ -236,6 +244,7 @@
 
 /* ---- The phone (.m): 44 px targets for touch, one column for a 360 px screen ---- */
 .kc.m{margin:8px 12px 6px}
+.kc:has(+.convo){margin-bottom:calc(-1 * var(--kc-tuck))}
 .kc.m .kc-h{min-height:48px;padding:0 4px 0 14px}
 .kc.m .kc-ic{width:44px;height:44px;border-radius:12px}
 .kc.m .kc-dec{font-size:14px}
