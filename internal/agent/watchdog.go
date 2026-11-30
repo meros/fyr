@@ -224,3 +224,34 @@ func short(d time.Duration) string {
 	}
 	return d.String()
 }
+
+// watchSilence is V0.silent-turn-watchdog: the CLI took a message (so the
+// ack check passed) and then said nothing for good. While the turn is live
+// with no open top-level tool, background task, ask or approval judge, a
+// silence of SilentAfter marks the process unresponsive, which restarts it
+// after RestartAfter. It re-arms itself until the session is replaced.
+func (m *Manager) watchSilence(s *session) {
+	var check func()
+	check = func() {
+		m.mu.Lock()
+		if m.sessions[s.thread] != s || s.restarting != "" {
+			m.mu.Unlock()
+			return
+		}
+		quiet := s.live && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
+		silent := time.Since(s.lastOut)
+		next := m.cfg.SilentAfter
+		if quiet && silent < m.cfg.SilentAfter {
+			next = m.cfg.SilentAfter - silent
+		}
+		m.mu.Unlock()
+		if quiet && silent >= m.cfg.SilentAfter {
+			// V0.153: a thrashing host makes a slow CLI, not a deaf one.
+			if ok, _ := m.pressured(); !ok {
+				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn", short(silent.Round(time.Second))))
+			}
+		}
+		time.AfterFunc(next, check)
+	}
+	time.AfterFunc(m.cfg.SilentAfter, check)
+}

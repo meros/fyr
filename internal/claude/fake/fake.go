@@ -702,6 +702,10 @@ func turn(text string) (took []queued) {
 			write(msg{"type": "result", "subtype": "success", "is_error": false, "result": "the proxy stopped", "session_id": session})
 			os.Exit(0)
 		}()
+	case "silent":
+		// A turn the CLI took (acknowledged) and never answers: no output,
+		// no result, no open tool (V0.silent-turn-watchdog).
+		select {}
 	case "refused":
 		assistant(msg{"type": "tool_use", "id": "tu_ref", "name": "Bash", "input": msg{"command": "cat build.output"}})
 		refuse("tu_ref")
