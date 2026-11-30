@@ -1653,12 +1653,14 @@ try {
   const ch = await evaluate(`(() => {
     const c = [...document.querySelectorAll('.convo-in .nstep')];
     const last = document.querySelector('.convo-in .nsteps');
-    return { labels: c.map((b) => b.textContent), minH: Math.min(...c.map((b) => b.getBoundingClientRect().height)), cards: document.querySelectorAll('.convo-in .runc:not(.prose)').length,
+    return { paint: last ? getComputedStyle(last).contentVisibility : null, labels: c.map((b) => b.textContent), minH: Math.min(...c.map((b) => b.getBoundingClientRect().height)), cards: document.querySelectorAll('.convo-in .runc:not(.prose)').length,
       afterMsg: !!last && !!(document.querySelector('.runc.prose').compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING),
       outside: c.filter((b) => { const x = b.getBoundingClientRect(); return x.left < -0.5 || x.right > innerWidth + 0.5; }).length };
   })()`);
   check(ch.labels.join("|") === "Fix the badge build|▸ Dry-run the minting" && ch.afterMsg && ch.cards === 2 && ch.outside === 0, `V0.next-step-chips ${front}: the chips ${JSON.stringify(ch)}`);
   if (front === "phone") check(ch.minH >= 44, `V0.next-step-chips phone: a chip is ${ch.minH} px tall, under 44`);
+  // V0.nstep-hover-clip: the row does not contain paint, so a chip's hover lift and shadow are not cut at its box
+  check(ch.paint === "visible", `V0.nstep-hover-clip ${front}: the next-step row has content-visibility ${ch.paint}`);
   await evaluate("(() => { const b = [...document.querySelectorAll('.nstep.run')][0]; b.scrollIntoView({ block: 'center' }); b.click(); })()");
   await waitFor("!!document.querySelector('.nsteps .chiprun .runc-cmd')", { soft: true });
   const op = await evaluate(`(() => { const d = document.querySelector('.nsteps .chiprun'); return d ? { cmd: d.querySelector('.runc-cmd')?.textContent ?? '', labels: [...d.querySelectorAll('.runc-b button')].map((x) => x.textContent) } : null; })()`);
