@@ -5,7 +5,7 @@
 (1) **The invariants.** Each has a stable id; the thresholds are constants in `internal/engine/invariants.go`.
 - `thaw-into-critical`: the guard thawed work while the agents' memory stall was critical, other than at the 30 min ceiling (V0.guard-tidy) or because its processes were gone.
 - `freeze-held-long`: work stayed frozen longer than 30 min (the ceiling should have thawed it).
-- `freeze-cycling`: one thread was thawed more than 3 times within 60 min.
+- `freeze-cycling`: one thread was thawed more than 3 times within 60 min (a thaw of work whose processes are gone or whose episode ended does not count, V0.freeze-cycling-gone).
 - `short-nothing-frozen`: memory short for more than 10 min with flagged work running, and nothing frozen and no command held by the gate.
 - `limit-under-prior`: a job's or undeclared work's `memory.high` was written below the prior, the agents' budget / N (the host's `slots`), for a class not yet learned from `slots.LearnRuns` runs (V0.admission-memory). `JobGroups.Limited` hears each `guard: job limit` decision.
 - `probe-silent`: the cgroups provider runs but the slowdown has been absent for more than 5 min.
