@@ -224,8 +224,6 @@ export interface ThreadDTO {
   /** Decision 0039, V0.trans-host-handover: cross-host handover links */
   handedOverFrom?: HandoverLink | null;
   handedOverTo?: HandoverLink | null;
-  /** V0.keeper-return-cards: Keeper's return card, written when a run handed the thread back to the owner */
-  keeper?: KeeperCard | null;
   /** V0.37: the live view; read it through liveViewOf (view.ts) */
   live?: { pageId?: string; state?: Record<string, unknown>; updatedAt?: string; checkedAt?: string; headline?: string; offers?: Offer[]; runs?: OfferRun[] } | null;
   /** V0.33: messages the host still holds (queued or sent, not yet read) */
@@ -577,45 +575,3 @@ export interface OfferRun {
   endedAt?: string;
 }
 
-/** Decision 0044: the evidence behind one of Keeper's lines. */
-export interface KeeperRef {
-  kind: "pr" | "check" | "diff" | "file" | "thread" | "track" | string;
-  label: string;
-  url?: string;
-  path?: string;
-  line?: number;
-  id?: string;
-  /** the host's own id of a thread */
-  thread?: string;
-}
-
-/** Decision 0044: one sentence. `fact`: Fyr rendered it from its records; `inferred`: Keeper's reading (the hollow dot). */
-export interface KeeperLine {
-  text: string;
-  kind: "fact" | "inferred";
-  refs?: KeeperRef[];
-}
-
-/** V0.keeper-return-cards: the card's suggestion, wired to an action Fyr has. */
-export interface KeeperDecision extends KeeperLine {
-  action: "decision" | "merge" | "retry" | "settle" | "pr" | "open" | "";
-  label?: string;
-  change?: string;
-  decision?: string;
-  url?: string;
-}
-
-/** V0.keeper-return-cards: a thread's return card. */
-export interface KeeperCard {
-  why?: KeeperLine[];
-  did?: KeeperLine[];
-  means?: KeeperLine[];
-  look?: KeeperLine | null;
-  decision?: KeeperDecision | null;
-  for: string;
-  run: number;
-  at: string;
-  stale?: boolean;
-  dismissed?: boolean;
-  error?: string;
-}

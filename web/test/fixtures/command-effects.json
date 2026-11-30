@@ -20,7 +20,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -44,7 +43,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -94,7 +92,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -118,7 +115,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -168,7 +164,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -192,7 +187,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -243,7 +237,6 @@
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
         "pinnedAt": "2026-01-01T00:00:06Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -267,7 +260,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Already pinned",
@@ -317,7 +309,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -341,7 +332,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -391,7 +381,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "settled",
@@ -415,7 +404,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Settled threads do not pin",
@@ -472,7 +460,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -496,7 +483,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -546,7 +532,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "snoozed",
@@ -590,7 +575,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Snoozed threads do not pin",
@@ -640,7 +624,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -664,7 +647,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -715,7 +697,6 @@
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
         "archivedAt": "2026-01-01T00:00:12Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "archived",
@@ -740,7 +721,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.handover": "The thread is archived",
           "thread.interrupt": "No run is going",
@@ -797,7 +777,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -821,7 +800,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -872,7 +850,6 @@
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
         "pinnedAt": "2026-01-01T00:00:14Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -896,7 +873,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Already pinned",
@@ -946,7 +922,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "settled",
@@ -970,7 +945,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Settled threads do not pin",
@@ -1027,7 +1001,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -1051,7 +1024,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -1125,7 +1097,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -1149,7 +1120,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -1224,7 +1194,6 @@
         "runEndedAt": "2026-01-01T00:00:03Z",
         "activityAt": "2026-01-01T00:00:03Z",
         "shelvedAt": "2026-01-01T00:00:19Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "seen",
@@ -1248,7 +1217,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -1321,7 +1289,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:22Z",
         "activityAt": "2026-01-01T00:00:22Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -1345,7 +1312,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -1414,7 +1380,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:22Z",
         "activityAt": "2026-01-01T00:00:22Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "snoozed",
@@ -1458,7 +1423,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Snoozed threads do not pin",
@@ -1527,7 +1491,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:26Z",
         "activityAt": "2026-01-01T00:00:26Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -1551,7 +1514,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -1621,7 +1583,6 @@
         "runEndedAt": "2026-01-01T00:00:26Z",
         "activityAt": "2026-01-01T00:00:26Z",
         "archivedAt": "2026-01-01T00:00:27Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "archived",
@@ -1646,7 +1607,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.handover": "The thread is archived",
           "thread.interrupt": "No run is going",
@@ -1722,7 +1682,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:30Z",
         "activityAt": "2026-01-01T00:00:30Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "done",
@@ -1746,7 +1705,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
@@ -1815,7 +1773,6 @@
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:30Z",
         "activityAt": "2026-01-01T00:00:30Z",
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "settled",
@@ -1839,7 +1796,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.pin": "Settled threads do not pin",
@@ -1940,7 +1896,6 @@
             "createdAt": "2026-01-01T00:00:35Z"
           }
         ],
-        "keeperDue": "done@1",
         "rev": 1,
         "attention": {
           "state": "asking",
@@ -1964,7 +1919,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.handover": "Answer the open question first",
           "thread.interrupt": "No run is going",
@@ -2075,7 +2029,6 @@
             "digest": "digest-1"
           }
         ],
-        "keeperDue": "run-request:Run:Say hi@1",
         "rev": 1,
         "attention": {
           "state": "blocked",
@@ -2103,7 +2056,6 @@
           "thread.cancelWait": "Nothing is waited for",
           "thread.cancelWake": "No wake-up is set",
           "thread.dismiss": "No failure to dismiss",
-          "thread.dismissKeeper": "No return card",
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",

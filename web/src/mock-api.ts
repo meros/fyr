@@ -10,7 +10,6 @@ import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, moc
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
 import { decodeHosts } from "./hosts.ts";
-import type { Grant, KeeperMsg, KeeperView } from "./keeper.ts";
 import type { AuthState } from "./devices.ts";
 import type { PeerState } from "./peers.ts";
 import type { HostLoad } from "./host-load.ts";
@@ -20,7 +19,7 @@ import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProjec
 import { asHostId, type HostId } from "./hostid.ts";
 import { baseName } from "./paths.ts";
 import { mockUsage } from "./mock-usage.ts";
-import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
+import { MOCK_HOSTS } from "./mock-util.ts";
 
 const MOCK_IMAGE =
   "data:image/svg+xml," +
@@ -199,15 +198,6 @@ export function createMockApi(scenario: string): Api {
         const newRid = "t_ho_" + Math.random().toString(36).slice(2, 8);
         const targetRef = ref(refHost(toHost as HostId), newRid);
         return { ok: true, threadId: targetRef, result: { host: toHost, threadId: targetRef, rid: newRid, rung: "resume", cwd: String(args?.cwd ?? "/work") } };
-      }
-      if (action === "host.keeper") {
-        // Decision 0044; V0.keeper-now: Mark seen moves the mock's anchor (never back); grant and proposal update in memory.
-        if (args?.op === "seen" && typeof args.at === "string" && (!mockSeen.at || Date.parse(args.at) > Date.parse(mockSeen.at))) mockSeen = { at: args.at, front: String(args.front ?? "") };
-        if (args?.op === "grant" && typeof args.level === "string") mockGrants[String(args.project ?? "")] = args.level as Grant;
-        if (args?.op === "proposal" && typeof args.id === "string" && (args.state === "accepted" || args.state === "declined")) {
-          for (const msg of mockLane) for (const pr of msg.proposals ?? []) if (pr.id === args.id) pr.state = args.state;
-        }
-        return { ok: true, result: { ...mockKeeperView(Date.now()) } };
       }
       if (action.startsWith("provider.") || action === "host.autoDeploy" || action === "host.updateNow" || action === "host.autoMerge" || action === "host.systemAgents") {
         const at = hostFor(hn);
@@ -698,34 +688,6 @@ export function createMockApi(scenario: string): Api {
       const f = fsOf(nameOf(host));
       return answer(() => (f ? f.mkdir(parent, name) : server.fsMkdir(parent, name)));
     },
-    async keeper(host) {
-      // Decision 0044, V0.keeper-now: a fixed Now card of the mock's threads on desk; the other hosts' Keepers have none.
-      return answer(() => (host === deskId ? mockKeeperView(Date.now()) : { ...mockKeeperView(Date.now()), exceptions: [], projects: [], settle: [], lane: [], seenAt: undefined, anchor: undefined }));
-    },
-    async keeperBrief() {
-      await new Promise((r) => setTimeout(r, 200));
-      return answer(() => mockKeeperView(Date.now()).brief!);
-    },
-    async keeperAsk(_host, text, track) {
-      await new Promise((r) => setTimeout(r, 300));
-      if (/fail/i.test(text)) return failed("Keeper's daily budget for keeperLane is used up (120 calls); it starts again tomorrow");
-      const now = Date.now();
-      const qMsg: KeeperMsg = { id: `kq_${now}`, from: "owner", text, track, at: new Date(now).toISOString() };
-      const aMsg: KeeperMsg = {
-        id: `km_${now}`,
-        from: "keeper",
-        at: new Date(now + 1).toISOString(),
-        track,
-        lines: [
-          { text: "Two tracks wait on you: Placement speed (a merge) and the e2e suite (a retry).", kind: "fact", refs: [{ kind: "track", label: "Placement speed", id: "tr_t_done" }] },
-          { text: "I would merge #4131 first: #4132 can only pass after it.", kind: "inferred", refs: [{ kind: "pr", label: "#4131", url: "https://github.com/acme/web/pull/4131" }] },
-        ],
-        tracks: ["tr_t_done"],
-        proposals: /settle|close/i.test(text) ? [{ id: `kp_${now}`, action: "settle", threads: ["t_s2"], titles: ["Nix flake update"], why: "Its flake update is merged and nothing waits on it." }] : [],
-      };
-      mockLane.push(qMsg, aMsg);
-      return answer(() => aMsg);
-    },
     async searchThreads(host, query, ids) {
       // V0.ai-search: the mock's "model" takes the first threads, or none for a query with "nothing" in it.
       await new Promise((r) => setTimeout(r, 300));
@@ -750,9 +712,6 @@ export function createMockApi(scenario: string): Api {
       return mockFiles.get(id) ?? (id === "fx_img" ? MOCK_IMAGE : "data:text/plain,mock%20attachment%20" + encodeURIComponent(id));
     },
   };
-  // V0.keeper-now: the mock's hosts have a Keeper only with ?keeper= (1, or empty for a card with nothing open), as
-  // the return cards: the Now card sits above the phone's inbox rows, and the other scenarios measure those rows.
-  if (!mockParam("keeper")) delete api.keeper, delete api.keeperAsk, delete api.keeperBrief;
   return long === "word" || long === "words" ? withLongValues(api, long) : api;
 }
 
@@ -817,70 +776,3 @@ const mockPeers: PeerState = {
   ignored: [{ id: "W2NF-6TQA-4ZEJ-7HCY", at: new Date(Date.now() - 3 * 86_400_000).toISOString(), addr: "192.168.1.77:7778" }],
 };
 
-/** V0.keeper-now: the mock's anchor, lane and grants. */
-let mockSeen: { at: string | null; front: string } = { at: null, front: "computer:mock01" };
-const mockLane: KeeperMsg[] = [];
-const mockGrants: Record<string, Grant> = {};
-
-/** Decision 0044, V0.keeper-now: the mock's Keeper view: four exceptions (the phone shows three and "1 more"), three
- *  project blocks, a goal with an agent at work, and threads ready to settle. ?keeper=empty has nothing open. */
-export function mockKeeperView(now: number): KeeperView {
-  const at = (min: number) => new Date(now - min * 60_000).toISOString();
-  const pr = (n: number, repo = "acme/web") => ({ kind: "pr", label: `${repo.split("/").pop()} #${n}`, url: `https://github.com/${repo}/pull/${n}` });
-  const empty = typeof location !== "undefined" && new URLSearchParams(location.search).get("keeper") === "empty";
-  const anchor = mockSeen.at ?? at(95);
-  return {
-    tracks: [],
-    looseEnds: [],
-    brief: null,
-    exceptions: empty
-      ? []
-      : [
-          {
-            key: "stack-fails:t_s1:c_filters",
-            kind: "stack-fails",
-            title: "Merge “Triage sprint issues” before “Lasso polygon perf”",
-            text: "“Lasso polygon perf” fails CI. It builds on “Triage sprint issues”, which is not merged.",
-            small: "web #4132 on web #4131",
-            thread: "t_done",
-            button: "Open “Triage sprint issues”",
-            threads: ["t_done", "t_s1"],
-            project: "p_web",
-            projectName: "acme/web",
-            inferred: { text: "Merging it first should turn the lasso PR green.", at: at(6) },
-          },
-          { key: "settled-conflict:t_z2:c_212", kind: "settled-conflict", title: "Settled, but its PR has a merge conflict", text: "“Check deploy on Monday” is settled, but its PR has a merge conflict.", small: "deploy #212", bad: true, thread: "t_z2", button: "Open thread", threads: ["t_z2"], project: "p_ops", projectName: "acme/ops" },
-          { key: "not-live:t_s2:c_31", kind: "not-live", title: "Merged 3 h ago, not live yet", text: "“Nix flake update” is merged; staging is pending.", small: "dotfiles #31", bad: true, thread: "t_s2", button: "Open thread", threads: ["t_s2"], project: "p_dot", projectName: "dotfiles" },
-          { key: "settled-open:t_z1:c_88", kind: "settled-open", title: "Settled, but its PR is still open", text: "“Follow up on Stripe webhook retries” is settled, but its PR is still open.", small: "web #88", bad: true, thread: "t_z1", button: "Open thread", threads: ["t_z1"], project: "p_web", projectName: "acme/web" },
-        ],
-    projects: empty
-      ? []
-      : [
-          {
-            id: "p_web",
-            name: "acme/web",
-            merged: [
-              { thread: "t_s4", title: "Sketch the lasso tool", pr: "web #4120", url: pr(4120).url, at: at(50) },
-              { thread: "t_fix", title: "Fix", pr: "web #4125", url: pr(4125).url, at: at(30) },
-            ],
-            notLive: [],
-            goals: [{ track: "tr_t_stack", title: "Ship the search index in four steps", stage: "review", threads: ["t_stack", "t_update"], titles: { t_stack: "Ship the search index in four steps", t_update: "Ship the Changes tab and the hardening" }, working: "t_update", activity: "Running the e2e suite" }],
-          },
-          { id: "p_ops", name: "acme/ops", merged: [], notLive: [{ thread: "t_s2", title: "Nix flake update", pr: "dotfiles #31", at: at(180) }], goals: [] },
-          { id: "p_dot", name: "dotfiles", merged: [{ thread: "t_s2", title: "Nix flake update", pr: "dotfiles #31", at: at(180) }], goals: [], notLive: [] },
-        ],
-    settle: empty
-      ? []
-      : [
-          { thread: "t_s4", title: "Sketch the lasso tool", project: "p_web", projectName: "acme/web", reason: "merged, live", ready: true },
-          { thread: "t_fix", title: "Fix", project: "p_web", projectName: "acme/web", reason: "merged, live", ready: true },
-          { thread: "t_z3", title: "Refactor the billing importer", project: "p_web", projectName: "acme/web", reason: "PR still open, not included", ready: false },
-        ],
-    lane: empty ? [] : mockLane.map((m) => ({ ...m, proposals: m.proposals?.map((p) => ({ ...p })) })),
-    grants: { ...mockGrants },
-    seenAt: anchor,
-    seenFront: mockSeen.front,
-    anchor,
-    budget: { day: new Date(now).toISOString().slice(0, 10), used: { keeper: 4, keeperLane: 1 }, max: { keeper: 300, keeperLane: 120 } },
-  };
-}

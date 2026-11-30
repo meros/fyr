@@ -13,12 +13,11 @@ import { Pop, SlideMark } from "./motion-ui.tsx";
 import { useApi } from "./api-context.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { SlotQueueSection, useSlotQueue } from "./slot-queue-ui.tsx";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Decision, FyrEvent, Project, Thread } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
-import { KeeperNow } from "./keeper-ui.tsx";
 import { stripHosts } from "./host-load.ts";
 import { SECTIONS, connLabel, connWords, mergedToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
 import type { ThreadCommands } from "./commands.ts";
@@ -57,7 +56,6 @@ import { SavedMark, SetContext, useSaved } from "./settings-rows.tsx";
 import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen, type FilterView } from "./inbox.tsx";
 import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
-import { needsHoldProps } from "./needs-hold.ts";
 import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
 import { drawnRows, type Guest } from "./selection.ts";
 import { PwaControls } from "./pwa-ui.tsx";
@@ -372,8 +370,6 @@ function MInbox(p: PhoneProps) {
   const strip = stripHosts(useLoad(), p.store.hostList);
   // V0.162: the button shows while a merged thread can settle; the bulk settle leaves pinned ones out and counts them.
   const { ids: mergedIds, any: canSettleMerged } = mergedToSettle(p.inbox.sec.seen);
-  const keeperHosts = useMemo(() => p.store.hostList.flatMap((h) => (h.id && h.online ? [{ id: h.id, name: h.name }] : [])), [p.store.hostList]);
-  const projectOrder = useMemo(() => p.store.projects.map((x) => x.name), [p.store.projects]);
 
   return (
     <div class="m-screen">
@@ -462,10 +458,6 @@ function MInbox(p: PhoneProps) {
             onOpen={() => p.nav.go({ screen: { name: "settings", page: "setup" }, sheet: null })}
           />
         )}
-        {/* V0.keeper-now: Keeper's Now card under the count bar and the project chips, above the sections. */}
-        {!p.list.selecting && (
-          <KeeperNow phone hosts={keeperHosts} threads={p.store.threads} projectOrder={projectOrder} project={p.filters.projects.find((c) => c.selected)?.project.name ?? null} now={p.now} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
-        )}
         {!p.list.selecting && <FilterEmpty f={p.filters} cls="m-fempty" />}
         {p.inbox.rows.pinned.length > 0 && (
           // V0.104: the desktop's pinned block, above every section and always open.
@@ -505,7 +497,7 @@ function MInbox(p: PhoneProps) {
           const heads = s.key === "needs" ? needsHeads(shown) : {};
           const hideAt = open ? p.list.hideAt[s.key] : undefined;
           return (
-            <section id={`m-sec-${s.key}`} {...(s.key === "needs" ? needsHoldProps() : {})} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
+            <section id={`m-sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
               <div
                 class={`m-sec${s.key === "seen" && canSettleMerged && !p.list.selecting ? " hasbtn" : ""}`}
                 data-mk={`sec:${s.key}`}

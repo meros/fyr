@@ -8,7 +8,6 @@ import { describeEffect } from "./effects.ts";
 import { headerPrs, prForEffect, threadPrs } from "./offers.ts";
 import type { AttentionState, Project, Thread } from "./types.ts";
 import { rowSummary } from "./view.ts";
-import { rowDecision } from "./keeper.ts";
 
 const LABEL: Record<AttentionState, string> = {
   asking: "Asking",
@@ -188,9 +187,6 @@ export function rowMeta(t: Thread, o: { keys?: boolean } = {}): string {
       return a.subject ? `${a.label} · ${a.subject}` : a.label;
     }
     if (d.kind === "effect") {
-      // V0.keeper-return-cards (2): the return card's decision says the ask with its reason.
-      const kd = rowDecision(t);
-      if (kd) return kd;
       const x = describeEffect(d, prForEffect(t, d));
       return `${x.title}${x.why ? " · " + x.why : ""}`;
     }
@@ -198,10 +194,7 @@ export function rowMeta(t: Thread, o: { keys?: boolean } = {}): string {
   // V0.thread-claims: the host's reason, which rewrites a quota failure's stale countdown; the raw message for an older host.
   if (st === "failed") return `${t.attention.reason || t.failure?.message || ""}${o.keys ? " · r to retry" : ""}`;
   if (st === "working") return t.activity ?? "";
-  // V0.keeper-return-cards (2): a fresh return card's decision is the row's line, on both fronts (this function is theirs).
-  const kd = rowDecision(t);
   const b = blockedReason(t);
-  if (kd) return [b?.what, kd].filter(Boolean).join(" · ");
   if (b) return [b.what, rowSummary(t)].filter(Boolean).join(" · ");
   return rowSummary(t);
 }

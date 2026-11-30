@@ -258,7 +258,7 @@ function App() {
           // V0.status-home: no thread open: the status screen.
           <section class="th">
             <Boundary name="Status">
-              <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} onOpen={(id) => openThread(id, "open")} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} project={filterView.projects.find((c) => c.selected)?.project.name ?? null} threads={store.threads} />
+              <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} onOpen={(id) => openThread(id, "open")} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} />
             </Boundary>
           </section>
         ) : (

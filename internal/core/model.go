@@ -105,14 +105,6 @@ type Thread struct {
 	// handover (decision 0039, V0.trans-host-handover).
 	HandedOverFrom *HandoverLink `json:"handedOverFrom,omitempty"`
 	HandedOverTo   *HandoverLink `json:"handedOverTo,omitempty"`
-
-	// Keeper is the thread's return card (V0.keeper-return-cards): why it
-	// exists, what it did, what it means and the suggested decision, written
-	// when a run handed the thread back to the owner. KeeperDue is the
-	// return a card was asked for ("<ReturnSig>@<run>"), so each is asked
-	// once.
-	Keeper    *KeeperCard `json:"keeper,omitempty"`
-	KeeperDue string      `json:"keeperDue,omitempty"`
 }
 
 // HandoverLink points to the counterpart thread on another host after a

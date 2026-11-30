@@ -1,6 +1,6 @@
 # 0044 Keeper: a surface with a lane that hands work back with its context; facts from Fyr, words from Keeper
 
-Date: 2026-11-28 · Status: **accepted 2026-11-28** (the owner chose the name Keeper, the default level Tidy, and return cards first; then asked for every step in one change) · Builds on D4, R17, SPEC 3.6, 12.7, 13.4 (the Coordinator), V0.115 (system agents), V0.stable-groups · Spec: 3.6, 12.4, 12.7, 13.4, 13.5; change files `keeper-return-cards`, `keeper-tracks`, `keeper-brief`, `keeper-lane`, `keeper-steer`
+Date: 2026-11-28 · Status: **withdrawn 2026-11-30** (V0.remove-keeper: the owner found it did not help and asked for it to be removed; accepted 2026-11-28) · Builds on D4, R17, SPEC 3.6, 12.7, 13.4 (the Coordinator), V0.115 (system agents), V0.stable-groups · Spec: 3.6, 12.4, 12.7, 13.4, 13.5; change files `keeper-return-cards`, `keeper-tracks`, `keeper-brief`, `keeper-lane`, `keeper-steer`
 
 The research thread that led here planned this record as 0038; that number went to the Linux app meanwhile, so it is 0044.
 
@@ -61,3 +61,7 @@ Real use showed the panel as built was a board of every goal the host ever had: 
 
 1. Point 4 drops the ↳ parent as a join: an agent starts a thread for a separate topic, so the link joined a finished experiment, the spec it led to and the build of that spec into one goal. A follow-up of the same goal joins through its change group or after.
 2. A track is named after its change group, else its newest thread that is not settled, so a settled first thread no longer names live work; its id stays the oldest thread's.
+
+## Withdrawn 2026-11-30 (V0.remove-keeper)
+
+In use Keeper did not earn its place, and the owner asked for it to go. Every part of it is removed: the return cards, the Now card, the tracks, the brief and the lane, the `keeper` and `keeperLane` system jobs, `host.keeper`, `thread.dismissKeeper`, `GET /api/keeper` and Your move's grouping by context. The record stays as the history of what was tried.

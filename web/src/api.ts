@@ -23,7 +23,6 @@ import { attachmentUrl, type UploadReply } from "./attach.ts";
 import { previewUrl } from "./previews.ts";
 import type { FileStat } from "./filelinks.ts";
 import { decodeHosts, type HostInfo } from "./hosts.ts";
-import type { KeeperBrief, KeeperMsg, KeeperView } from "./keeper.ts";
 import { forwardOpenPath, frontPath, hostPath, hostUrl } from "./urls.ts";
 import { addressable, bare, decodeFront, hostOfFrame, reachabilityChanged, ref, snapshotOf, stampDeploy, stampEvent, stampLoad, stampPatch, stampProject, stampSlots, stampThread, unrefDeep, type FrontState, type HostResult, type Snapshot } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
@@ -127,12 +126,6 @@ export interface Api {
   forwardUrl(host: HostId, threadId: string, port: number, rest: string): string;
   /** The PR tab (V0.43): the thread's PR as the host reads it; fresh skips the host's 30 s cache. */
   prDetail(host: HostId, threadId: string, fresh?: boolean, prUrl?: string): Promise<PrReply>;
-  /** Decision 0044: the host's Keeper: its tracks, loose ends, brief and lane. Optional: an older host has none. */
-  keeper?(host: HostId, since?: string): Promise<Result<KeeperView>>;
-  /** V0.keeper-brief: the brief of what changed since the owner looked (a model call). */
-  keeperBrief?(host: HostId, kind: "return" | "morning" | "wrap"): Promise<Result<KeeperBrief>>;
-  /** V0.keeper-lane: ask Keeper in its lane; `track` is the track asked about. */
-  keeperAsk?(host: HostId, text: string, track?: string): Promise<Result<KeeperMsg>>;
   /** V0.ai-search: the host's threads among `ids` (its own ids) that fit the owner's words, best first. */
   searchThreads(host: HostId, query: string, ids: string[], signal?: AbortSignal): Promise<Result<SearchHit[]>>;
   /** The host folder picker (V0.42); every path stays inside the owner's home folder. */
@@ -764,9 +757,6 @@ function createHttpApi(): Api {
     },
     forwardUrl: (host, threadId, port, rest) => forwardOpenPath(host, bare(host, threadId), port, rest),
     fileUrl: (host, threadId, path) => (host ? hostUrl(host, `/threads/${encodeURIComponent(bare(host, threadId))}/files?path=${encodeURIComponent(path)}`) : ""),
-    keeper: (host, since) => read(hostPath(host, since ? `/keeper?since=${encodeURIComponent(since)}` : "/keeper"), object<KeeperView>), // V0.keeper-now: since is the front's anchor
-    keeperBrief: (host, kind) => read(hostPath(host, "/keeper/brief"), object<KeeperBrief>, { method: "POST", body: { kind }, timeoutMs: SEARCH_TIMEOUT_MS }),
-    keeperAsk: (host, text, track) => read(hostPath(host, "/keeper/ask"), object<KeeperMsg>, { method: "POST", body: { text, track: track ?? "" }, timeoutMs: SEARCH_TIMEOUT_MS }),
     searchThreads: (host, query, ids, signal) => read(hostPath(host, "/search"), (j) => arr<SearchHit>(obj(j).hits), { method: "POST", body: { query, ids }, signal, timeoutMs: SEARCH_TIMEOUT_MS }),
     async prDetail(host, threadId, fresh, prUrl) {
       try {
