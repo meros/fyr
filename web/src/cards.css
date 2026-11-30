@@ -141,6 +141,9 @@
 .convo-in>*{content-visibility:auto;contain-intrinsic-size:auto 64px}
 /* V0.165: content-visibility contains paint, which would trap a full-screen preview's fixed layer inside its entry */
 .convo-in>*:has(.isfs){content-visibility:visible;contain:none}
+/* V0.nstep-hover-clip: the next-step chips lift on hover (a themed skin's --ui-hover-y) and cast a shadow; paint
+   containment cut the lifted top edge off at the row's box. One short row at the end: nothing to skip. */
+.convo-in>.nsteps{content-visibility:visible;contain:none}
 
 /* SPEC 0.5 V0.39, V0.118: the update status, a line in the layout (never over a control). The desktop's .shell is a
    column: the status on top, the app below it takes the rest. On the phone it is the first line of .m-app. */
