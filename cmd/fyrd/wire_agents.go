@@ -162,7 +162,6 @@ func (w *wiring) wireAgents() {
 		},
 		Titler:           mgr.Title,         // V0.108
 		Searcher:         mgr.SearchThreads, // V0.ai-search
-		Keeper:           mgr.Keeper,        // decision 0044
 		Providers:        h.reg,             // #48: provider commands go down the engine's path
 		AttachmentExists: func(id string) bool { _, err := att.Get(id); return err == nil },
 		ProfileExists:    func(id string) bool { _, ok := h.profile(id); return ok },

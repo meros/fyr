@@ -1,6 +1,5 @@
 // Pure state store: reducer functions over the API DTOs. No I/O, no clock reads (time is passed in).
 import { needsGroupRank } from "./rows.ts";
-import { byContext, contextKeys } from "./keeper.ts";
 import { linkProjects, orderProjects } from "./projects.ts";
 import type { QueueEntry } from "./slot-queue.ts";
 import type { HostInfo } from "./hosts.ts";
@@ -392,23 +391,6 @@ function compareNeeds(arrivals: Readonly<Record<string, Arrival>> = {}): (a: Thr
   return (a, b) => needsGroupRank(a) - needsGroupRank(b) || byArrival(a, b);
 }
 
-/** V0.keeper-return-cards (3): inside each Your move group, the rows of one context (a change group, a stack, a ↳
- *  lineage) sit together, so one context loads once; `held` (the owner is in the section) keeps arrival order. */
-function regroupNeeds(needs: Thread[], arrivals: Readonly<Record<string, Arrival>>, held: boolean): Thread[] {
-  if (needs.length < 2) return needs;
-  const ctx = contextKeys(Object.values(needs));
-  const at = (t: Thread) => arrivals[t.id]?.at ?? naturalAt(t);
-  const out: Thread[] = [];
-  for (let i = 0; i < needs.length; ) {
-    const rank = needsGroupRank(needs[i]);
-    let j = i;
-    while (j < needs.length && needsGroupRank(needs[j]) === rank) j++;
-    out.push(...byContext(needs.slice(i, j), at, ctx, held));
-    i = j;
-  }
-  return out;
-}
-
 function compareActivityDesc(a: Thread, b: Thread): number {
   return activity(b) - activity(a) || a.id.localeCompare(b.id);
 }
@@ -478,7 +460,7 @@ export function sectionOf(t: Thread): SectionKey | null {
  *  thread is in the queue's section and not in the pinned block, so the queue reads in its real order.
  *  V0.stable-groups: `arrivals` (still-list.ts) is when each thread came into its group: Your move (inside each group),
  *  Working and Unread are oldest first by that time, so a new row goes last and later activity does not move a row. */
-export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}, needsHeld = false): Sections {
+export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}): Sections {
   const out: Sections = { needs: [], working: [], slots: [], unread: [], seen: [], snoozed: [], settled: [], pinned: [] };
   // V0.admission-tidy: a thread waiting to grow its slot runs; it stays in its group. V0.grow-waits-moving: but an agent
   // that ended its turn on that wait (Fyr holds its command until memory suffices) is not finished: it moves without
@@ -498,7 +480,6 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
   }
   const byArrival = compareArrival(arrivals);
   out.needs.sort(compareNeeds(arrivals));
-  out.needs = regroupNeeds(out.needs, arrivals, needsHeld);
   out.working.sort(byArrival);
   out.unread.sort(byArrival);
   out.seen.sort(compareSeen);

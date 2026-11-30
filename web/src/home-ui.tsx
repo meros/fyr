@@ -4,7 +4,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
-import { KeeperNow } from "./keeper-ui.tsx";
 import { homeDay, homeLog, hourTicks, openAt, type HomeDay, homeNeeds, homeRunning, homeSummary, startOfDay } from "./home.ts";
 import { profilesOf, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { HostMeters, useLoad } from "./load-ui.tsx";
@@ -15,7 +14,7 @@ import { todayHours, todayRange, tokens, type HostUsage } from "./usage.ts";
 import { SECTIONS, type Sections } from "./store.ts";
 import { clockTime, minuteOf } from "./format.ts";
 import { hostVersions } from "./updates.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types.ts";
 
 interface HomeProps {
   /** what the inbox shows (its filters and quiet hours hold here too) */
@@ -31,9 +30,6 @@ interface HomeProps {
   onOpen(id: string): void;
   /** go to Your move in the list */
   onAllNeeds(): void;
-  /** V0.keeper-now: the inbox's picked project's name (Keeper shows only its block), and every thread by ref */
-  project?: string | null;
-  threads?: Record<string, Thread>;
   /** the desktop's key hints; the phone has none */
   keys?: [string, string][];
 }
@@ -43,8 +39,6 @@ export function HomeScreen(p: HomeProps) {
   const byId = useMemo(() => Object.fromEntries(listed.map((t) => [t.id, t])), [listed]);
   const needs = useMemo(() => homeNeeds(listed), [listed]);
   const running = useMemo(() => homeRunning(listed), [listed]);
-  const keeperHosts = useMemo(() => p.hosts.flatMap((h) => (h.id && h.online ? [{ id: h.id, name: h.name }] : [])), [p.hosts]);
-  const order = useMemo(() => p.projects.map((x) => x.name), [p.projects]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
   const mergedToday = useMemo(() => homeLog(byId, p.projects, startOfDay(p.now)).filter((e) => e.kind === "merged").length, [byId, p.projects, minuteOf(p.now)]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
@@ -63,22 +57,10 @@ export function HomeScreen(p: HomeProps) {
   return (
     <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status">
       <div class="st-body">
-        {/* V0.keeper-now: the desktop's right pane is Keeper's Now card, the day line in its header; Your move, the
-            moving tiles and the since-you-looked log were the inbox's rows again and are gone. The phone's Keeper is at
-            the top of its inbox screen, so its Status screen keeps the day, Today and the tokens. */}
-        {p.phone ? head : <KeeperNow hosts={keeperHosts} threads={p.threads ?? byId} projectOrder={order} project={p.project ?? null} now={p.now} day={head} onOpen={p.onOpen} />}
-        {p.phone ? (
-          <>
-            <Today day={today} phone={p.phone} onOpen={p.onOpen} />
-            <TodayTokens now={p.now} phone={p.phone} />
-          </>
-        ) : (
-          <details class="st-fold">
-            <summary>Today and tokens</summary>
-            <Today day={today} phone={p.phone} onOpen={p.onOpen} />
-            <TodayTokens now={p.now} phone={p.phone} />
-          </details>
-        )}
+        {/* The same blocks on both fronts: the day line, Today and the tokens. */}
+        {head}
+        <Today day={today} phone={p.phone} onOpen={p.onOpen} />
+        <TodayTokens now={p.now} phone={p.phone} />
       </div>
       <SystemStrip hosts={p.hosts} profiles={p.profiles} keys={p.keys} />
     </div>
