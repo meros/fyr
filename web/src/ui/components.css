@@ -1085,6 +1085,8 @@
   font-size: 10px;
   line-height: 16px;
   border: 0;
+  border-radius: 8px;
+  justify-content: center;
 }
 
 /* ---- Touch density (44px targets & 16px inputs on phone / coarse pointer) ---- */
