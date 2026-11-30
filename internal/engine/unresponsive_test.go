@@ -180,3 +180,19 @@ func countEvents(evs []store.Event, typ, contains string) int {
 	}
 	return n
 }
+
+// V0.silent-turn-watchdog: the CLI took the message and then said nothing
+// for good (thread-run-silent-stuck, 8 h of "Starting"). The watchdog marks
+// it unresponsive after SilentAfter, so the owner sees it and Fyr restarts it.
+func TestSilentTurnIsMarkedUnresponsive(t *testing.T) {
+	dir := t.TempDir()
+	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, func(c *agent.Config) {
+		c.SilentAfter = 300 * time.Millisecond
+		c.RestartAfter = time.Hour
+	})
+	id := h.create("silent")
+	th := h.wait(id, "not responding", unresponsive)
+	if !th.Running || !strings.Contains(th.Unresponsive.Reason, "said nothing") {
+		t.Fatalf("running=%v reason=%q", th.Running, th.Unresponsive.Reason)
+	}
+}

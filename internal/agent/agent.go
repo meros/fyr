@@ -156,6 +156,11 @@ type Config struct {
 	AckTimeout     time.Duration
 	ControlTimeout time.Duration
 	RestartAfter   time.Duration
+	// V0.silent-turn-watchdog. SilentAfter: how long a live turn with no
+	// open tool, task, ask or judge may say nothing before the process is
+	// called unresponsive (default 10 min, below the 15 min of the
+	// thread-run-silent-stuck invariant).
+	SilentAfter time.Duration
 	// V0.153, the machine. InitTimeout: the initialize deadline on a calm
 	// host (default 60 s). Pressure says whether the host thrashes (memory
 	// stall critical, or new jobs run far slower) and why; while it does,
@@ -382,6 +387,9 @@ func New(host Host, cfg Config) *Manager {
 	}
 	if cfg.RestartAfter == 0 {
 		cfg.RestartAfter = 10 * time.Minute
+	}
+	if cfg.SilentAfter == 0 {
+		cfg.SilentAfter = 10 * time.Minute
 	}
 	if cfg.InitTimeout == 0 {
 		cfg.InitTimeout = time.Minute
@@ -686,6 +694,7 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 	m.mu.Unlock()
 	if err == nil {
 		go m.read(s)
+		m.watchSilence(s)
 	}
 	close(st.done)
 	return s, err

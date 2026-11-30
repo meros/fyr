@@ -120,6 +120,9 @@ func (m *Manager) Adopt(procs []runner.Proc) {
 			m.sessions[t] = s
 		}
 		m.mu.Unlock()
+		if !taken {
+			m.watchSilence(s)
+		}
 		if taken {
 			m.drop(s, "the thread has a process")
 			continue
