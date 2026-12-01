@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -128,13 +129,13 @@ func (e *Engine) writeSearchEntry(b *strings.Builder, n int, t searchEntry) {
 		fmt.Fprintf(b, "folder: %s\n", oneLine(t.cwd))
 	}
 	head, _ := e.st.EventsFor(t.id, 0, searchHeadEvents, false)
-	if s := clipStart(oneLine(titleText(head)), searchHeadChars); s != "" {
+	if s := core.TruncHeadRunes(oneLine(titleText(head)), searchHeadChars); s != "" {
 		fmt.Fprintf(b, "start: %s\n", s)
 	}
 	if len(head) == searchHeadEvents { // a shorter log is all in the start
 		var tail []store.Event
 		tail, _ = e.st.EventsFor(t.id, 0, searchTailEvents, true)
-		if s := clipEnd(oneLine(titleText(tail)), searchTailChars); s != "" {
+		if s := core.TruncTailRunes(oneLine(titleText(tail)), searchTailChars); s != "" {
 			fmt.Fprintf(b, "latest: %s\n", s)
 		}
 	}
@@ -142,20 +143,6 @@ func (e *Engine) writeSearchEntry(b *strings.Builder, n int, t searchEntry) {
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
-
-func clipStart(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n]) + "…"
-	}
-	return s
-}
-
-func clipEnd(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return "…" + string(r[len(r)-n:])
-	}
-	return s
-}
 
 // parseSearchHits reads the model's answer. A number that is no thread of the
 // digest is dropped, so the answer can only name threads the owner asked
@@ -181,7 +168,7 @@ func parseSearchHits(out string, entries []searchEntry) ([]SearchHit, error) {
 			continue
 		}
 		seen[h.N] = true
-		hits = append(hits, SearchHit{ID: entries[h.N-1].id, Why: clipStart(oneLine(h.Why), searchWhyChars)})
+		hits = append(hits, SearchHit{ID: entries[h.N-1].id, Why: core.TruncHeadRunes(oneLine(h.Why), searchWhyChars)})
 		if len(hits) == searchHits {
 			break
 		}

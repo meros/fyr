@@ -29,9 +29,9 @@ func prUrgency(p *PR) int {
 // prWord is the row chip's word for p.
 func prWord(p *PR) string {
 	switch {
-	case p.State == "MERGED":
+	case p.Merged():
 		return "merged"
-	case p.State == "CLOSED":
+	case p.Closed():
 		return "closed"
 	case p.State == PRMissing:
 		return "missing"

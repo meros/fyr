@@ -51,7 +51,7 @@ func mergeGate(t *Thread, req *EffectReq) (askGate, string, string) {
 	p := c.PR
 	base := baseName(p)
 	switch {
-	case p.State != "OPEN":
+	case !p.Open():
 		return gateClose, "the PR is not open", "nothing; it is not open any more"
 	case head != "" && !SameHead(p.Head, head):
 		return gateClose, fmt.Sprintf("the head moved to %s", shortSHA(p.Head)), "ask again for the new head; Fyr shows it when CI is green on it"
@@ -186,7 +186,7 @@ func mergeRefused(t *Thread, url, text string, now time.Time) []Event {
 		p, id = c.PR, c.ID
 		// A PR already observed merged or closed holds no PR conditions
 		// (decision 0018); the result arrived after the observation.
-		if p == nil || p.State == "OPEN" {
+		if p == nil || p.Open() {
 			setCondition(c, CondMerge, CondFail, "Merge refused: "+first, ByObserved, now)
 			c.UpdatedAt = now
 		}

@@ -146,10 +146,10 @@ func fromView(ctx context.Context, gh Runner, url, repo string, n int, out []byt
 		}
 	}
 	checks, failed := core.ChecksNone, 0
-	if v.State == "OPEN" || len(states) > 0 {
+	if v.State == string(core.PROpen) || len(states) > 0 {
 		checks, failed = Summarize(ctx, gh, repo, states)
 	}
-	p := core.PR{URL: url, Repo: repo, Number: n, Title: v.Title, State: v.State, Checks: checks,
+	p := core.PR{URL: url, Repo: repo, Number: n, Title: v.Title, State: core.PRState(v.State), Checks: checks,
 		Review: v.ReviewDecision, Conflict: v.Mergeable == "CONFLICTING", Branch: v.HeadRefName, CheckedAt: &asked, Head: v.HeadRefOid,
 		Draft: v.IsDraft, MergeState: v.MergeState, AutoMerge: len(v.AutoMerge) > 0 && string(v.AutoMerge) != "null",
 		ChecksDone: done, ChecksTotal: len(states), FailedChecks: failedNames}
@@ -173,7 +173,7 @@ func fromView(ctx context.Context, gh Runner, url, repo string, n int, out []byt
 	// V0.review-thread-notice: every read keeps the count, which fills the
 	// review condition (-1: this read could not see the threads).
 	p.UnresolvedThreads = v.UnresolvedThreads
-	if p.State == "OPEN" && p.MergeState == "BLOCKED" && (checks == core.ChecksPass || checks == core.ChecksNone) {
+	if p.Open() && p.MergeState == "BLOCKED" && (checks == core.ChecksPass || checks == core.ChecksNone) {
 		// V0.136: name what blocks it, once per repo and base (cached).
 		rs := readRules(ctx, gh, repo, p.Base)
 		p.Rules, p.Protected = rs.types, rs.protected
@@ -184,7 +184,7 @@ func fromView(ctx context.Context, gh Runner, url, repo string, n int, out []byt
 			}
 		}
 	}
-	if p.State == "MERGED" && p.Base != "" {
+	if p.Merged() && p.Base != "" {
 		readStacked(ctx, gh, &p)
 	}
 	return p, failed, nil
@@ -669,7 +669,7 @@ func (p *Poller) pollBatch(ctx context.Context, repo string, ts []PRThread) {
 func (p *Poller) observe(c context.Context, t PRThread, pr core.PR, failed int) {
 	p.loadState()
 	delete(p.missing, t.URL)
-	if pr.State == "OPEN" && pr.Checks == core.ChecksFail && pr.Head != "" {
+	if pr.Open() && pr.Checks == core.ChecksFail && pr.Head != "" {
 		pr.Annotations = p.annotations(c, t.URL, pr, failed)
 	} else if _, had := p.notes[t.URL]; had {
 		delete(p.notes, t.URL)

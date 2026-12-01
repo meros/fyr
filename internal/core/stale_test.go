@@ -12,7 +12,7 @@ import (
 func TestV082MergedPRPolledUntilChecksSettle(t *testing.T) {
 	url := "https://github.com/acme/app/pull/71"
 	merged := ct0
-	pr := func(state string, checks Checks) PR {
+	pr := func(state PRState, checks Checks) PR {
 		p := PR{URL: url, Repo: "acme/app", Number: 71, State: state, Checks: checks, Branch: "feat"}
 		if state == "MERGED" {
 			p.MergeSHA, p.MergedAt = "m71", &merged

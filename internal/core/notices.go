@@ -584,7 +584,7 @@ func factNotices(r Reduced, blocks bool) []Notice {
 		switch {
 		case blocks && c.Phase.Ended():
 			state = string(c.Phase)
-			if c.PR != nil && c.PR.State == "CLOSED" {
+			if c.PR.Closed() {
 				state = "closed"
 			}
 			if c.PR != nil && c.PR.State == PRMissing {
@@ -592,7 +592,7 @@ func factNotices(r Reduced, blocks bool) []Notice {
 			}
 		case !blocks && c.Phase == PhaseLanded:
 			state = string(PhaseLanded)
-			if c.PR != nil && c.PR.State == "MERGED" {
+			if c.PR.Merged() {
 				state = "merged"
 			}
 		case !blocks && c.Phase == PhaseLive:

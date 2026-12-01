@@ -59,7 +59,7 @@ func OpenPR(t *Thread) bool {
 // (V0.one-predicate (1)): GitHub shows it open, and the owner has not
 // dismissed it, marked it done or ended it.
 func (c *Change) OpenPR() bool {
-	return c.PR != nil && c.PR.State == "OPEN" && !c.Dismissed && !c.IsDone() && !c.Phase.Ended()
+	return c.PR.Open() && !c.Dismissed && !c.IsDone() && !c.Phase.Ended()
 }
 
 // PRWaitsOnCI reports an open PR (OpenPR) whose checks Fyr read as running.

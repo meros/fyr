@@ -251,7 +251,7 @@ func init() {
 			}
 			if a.PR != "" {
 				repo, n := parsePRURL(a.PR)
-				pr := PR{URL: a.PR, Repo: repo, Number: n, State: "OPEN", Checks: ChecksPending, Branch: c.Branch}
+				pr := PR{URL: a.PR, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending, Branch: c.Branch}
 				group := c.Group
 				if t.MainPR() == nil {
 					// The first PR is also the thread's main PR (the PR tab, the merge gate).
@@ -748,7 +748,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	// A record saved by an older build may hold PR conditions on a PR that
 	// is no longer open (decision 0018); drop them so the load check is clean.
 	for i := range t.Changes {
-		if c := &t.Changes[i]; c.PR != nil && c.PR.State != "OPEN" {
+		if c := &t.Changes[i]; c.PR != nil && !c.PR.Open() {
 			dropConditions(c, CondChecks, CondReview, CondConflict, CondMerge)
 		}
 	}

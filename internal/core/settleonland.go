@@ -46,7 +46,7 @@ func mergeAskAlive(t *Thread, c *Change) bool {
 
 // landed reports a change whose PR merged.
 func (c *Change) landed() bool {
-	return c.Phase.Reached(PhaseLanded) || (c.PR != nil && c.PR.State == "MERGED")
+	return c.Phase.Reached(PhaseLanded) || c.PR.Merged()
 }
 
 // settleOnLand applies or drops the settle intents after a reduce: a change

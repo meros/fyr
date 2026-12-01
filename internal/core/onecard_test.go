@@ -23,7 +23,7 @@ func ocOpen(t *testing.T, th *Thread, o ChangeOpen, pr string) *Thread {
 	return th
 }
 
-func ocPRSeen(t *testing.T, th *Thread, state string, at time.Time) *Thread {
+func ocPRSeen(t *testing.T, th *Thread, state PRState, at time.Time) *Thread {
 	t.Helper()
 	th, _ = fstep(t, th, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: ocPR, Repo: "meros/fyr", Number: 67, Title: "Dual installs", Branch: "fix/y", State: state, Checks: ChecksPass, CheckedAt: &at}}, at)
 	return th
