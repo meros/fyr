@@ -29,6 +29,7 @@ import (
 
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
@@ -59,6 +60,10 @@ const (
 	// above the reserve than its class's peak, beside other running heavy
 	// work, and memory was short within GateSettle.
 	invReleaseShort = "release-short"
+	// V0.gate-pool-one-turn: a held heavy command's thread was told to run it
+	// again more than once, or ran it on its wake and was refused again: the
+	// pool's queue and the gate's release each held it in turn.
+	invDoubleWake = "double-wake"
 )
 
 type scenario struct {
@@ -426,7 +431,26 @@ func (r *simRun) checkThaw(th string, kind unitKind) {
 // gate asks HeavyGate for u, as the gate hook does when the agent runs it.
 func (r *simRun) gate(u *simUnit) {
 	u.lastTry = r.h.t
+	woke := 0
+	if u.state == sGated {
+		woke = r.takeWakes(u.Thread)
+		u.wakes += woke
+	}
 	why := r.e.HeavyGate(HeavyCall{Thread: r.ids[u.Thread], Class: u.Class, ToolUse: u.tool, Background: u.Background})
+	// Memory short again starts a new wait: the wake could not promise it
+	// stays fine (rehold says when the gate's release made it short). A
+	// thread with several commands held at once is woken for all of them.
+	if strings.Contains(why, "memory is short on") {
+		u.wakes = 0
+	} else if r.gatedUnits(u.Thread) == 1 {
+		if woke > 0 && why != "" {
+			r.viol(invDoubleWake, "%s of %s was refused on the run its wake asked for: %.90s", u.Name, u.Thread, why)
+		}
+		if u.wakes > 1 {
+			r.viol(invDoubleWake, "%s of %s was woken %d times while it waited", u.Name, u.Thread, u.wakes)
+			u.wakes = 1 // said once
+		}
+	}
 	if strings.Contains(why, "memory is short on") && u.state != sGated {
 		if at, ok := r.let[u.Thread]; ok && r.h.t-at < 10*time.Minute {
 			r.viol(invRehold, "%s of %s held while memory is short, %s after the gate let the thread's held command run", u.Name, u.Thread, r.h.t-at)
@@ -451,6 +475,34 @@ func (r *simRun) gate(u *simUnit) {
 	if u.state != sGated {
 		u.state, u.gatedAt = sGated, r.h.t
 	}
+}
+
+// gatedUnits is how many of the thread's commands wait at Fyr's gates.
+func (r *simRun) gatedUnits(th string) int {
+	n := 0
+	for _, u := range r.h.units {
+		if u.Thread == th && u.state == sGated {
+			n++
+		}
+	}
+	return n
+}
+
+// takeWakes takes the thread's pending "run it again" wakes out of its feed,
+// as its agent would read them, and counts them (V0.gate-pool-one-turn).
+func (r *simRun) takeWakes(th string) int {
+	n := 0
+	coretest.Patch(r.e, r.ids[th], func(t *core.Thread, _ time.Time) []core.Event {
+		t.Feed.Queue = slices.DeleteFunc(t.Feed.Queue, func(x core.Notice) bool {
+			w := x.Urgency == core.Wake && (strings.Contains(x.What, "admitted now") || strings.Contains(x.What, "Memory has recovered"))
+			if w {
+				n++
+			}
+			return w
+		})
+		return nil
+	})
+	return n
 }
 
 func (r *simRun) arrive(u *simUnit, fyr bool) {

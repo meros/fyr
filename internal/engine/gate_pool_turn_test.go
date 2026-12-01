@@ -40,11 +40,11 @@ func wakes(e *Engine, id string) int {
 	return n
 }
 
-// SPEC V0.gate-pool-one-turn: a pool grant is the gate's release for that
-// thread. On 1 Dec a thread was told "admitted now", ran the command within
-// seconds, and the gate held it "one at a time (0 ahead)" because other
-// threads still waited for the gate's paced release.
-func TestGatePoolOneTurnAGrantPassesTheGatesHold(t *testing.T) {
+// SPEC V0.gate-pool-one-turn: a pool grant while the gate still releases
+// the threads it held one at a time goes on the gate's hold, not to the
+// agent. On 1 Dec a thread was told "admitted now", ran the command within
+// seconds, and the gate held it "one at a time (0 ahead)".
+func TestGatePoolOneTurnAGrantWaitsItsTurnAtTheGateAndWakesOnce(t *testing.T) {
 	e, now, a, b, c, free := gatePoolEngine(t)
 	d := bareThread(t, e)
 	running(e, d)
@@ -63,14 +63,28 @@ func TestGatePoolOneTurnAGrantPassesTheGatesHold(t *testing.T) {
 	}
 	*free = 0.5
 	*now = now.Add(10 * time.Second)
-	e.Tick() // recovered: c is released first, d still waits its turn
-	e.HeavyDone(a, "a1") // a's share goes to b
-	if !holds(e, b) || !told(e, b, "admitted now") {
+	e.Tick()             // recovered: c is released first, d still waits its turn
+	e.HeavyDone(a, "a1") // a's share goes to b, while d still waits its turn at the gate
+	if !holds(e, b) {
+		t.Fatal("b not admitted")
+	}
+	if told(e, b, "admitted now") {
 		th, _ := e.Thread(b)
-		t.Fatalf("b not admitted: %+v", th.Feed.Queue)
+		t.Fatalf("b woken while the gate would hold its command: %+v", th.Feed.Queue)
+	}
+	if th, _ := e.Thread(b); th.GateHold == nil {
+		t.Fatal("b not shown as waiting at the gate")
+	}
+	tickFor(e, now, 10*time.Minute) // the gate releases c, d, then b
+	if !told(e, b, "Memory has recovered") {
+		th, _ := e.Thread(b)
+		t.Fatalf("b not woken at its turn: %+v", th.Feed.Queue)
 	}
 	if r := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b2"}); r != "" {
-		t.Fatalf("b's command after its admission was refused: %q", r)
+		t.Fatalf("b's command after its wake was refused: %q", r)
+	}
+	if !holds(e, b) {
+		t.Fatal("b lost its admission while it waited at the gate")
 	}
 	tickFor(e, now, 5*time.Minute)
 	if n := wakes(e, b); n != 1 {
