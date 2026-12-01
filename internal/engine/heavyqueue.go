@@ -32,6 +32,12 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	for th, c := range e.heavyClass {
 		class[th] = c
 	}
+	// V0.heavy-hold-in-call: the threads whose tool call waits at the gate,
+	// read under heavyMu alone (never nested in mu).
+	inCall := make(map[string]bool, len(e.heldCalls))
+	for th, w := range e.heldCalls {
+		inCall[th] = len(w) > 0
+	}
 	e.heavyMu.Unlock()
 
 	e.mu.Lock()
@@ -40,7 +46,7 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	entry := func(th string, st resource.QueueState) resource.QueueEntry {
 		seen[th] = true
 		f, front := e.heavyFront[th]
-		return resource.QueueEntry{Thread: th, State: st, Class: class[th], Rank: e.ProjectRank(th), Front: front && st.Waiting(), FrontSeq: f}
+		return resource.QueueEntry{Thread: th, State: st, Class: class[th], Rank: e.ProjectRank(th), Front: front && st.Waiting(), FrontSeq: f, InCall: inCall[th] && st.Waiting()}
 	}
 
 	// The gate's hold, in its release order (gateBefore).
@@ -207,9 +213,9 @@ func (e *Engine) HeavyFront(thread string) error {
 	return nil
 }
 
-// cancelledText is what the owner's Cancel tells the agent (and the reason a
-// held tool call is ended with).
-const cancelledText = "cancelled by the owner; it did not run"
+// cancelledText is the reason a held tool call is ended with on the owner's
+// Cancel; the hook's deny adds "; it did not run" (V0.heavy-hold-in-call).
+const cancelledText = "cancelled by the owner"
 
 // HeavyCancel is the owner's Cancel (V0.heavy-queue): thread's waiting job
 // leaves every place it waits in, and its agent is told once that the owner
@@ -257,7 +263,8 @@ func (e *Engine) HeavyCancel(thread string) error {
 	return nil
 }
 
-// endHeldCalls ends the thread's tool calls that wait inside the gate hook,
-// answering them with reason, and says how many it ended. No call waits in
-// the hook yet: the gate denies and wakes instead.
-func (e *Engine) endHeldCalls(string, string) int { return 0 }
+// endHeldCalls ends the thread's tool calls that wait inside the gate hook
+// (V0.heavy-hold-in-call), answering them with reason; the thread already
+// left every place it waited in, and drop says so to the hook. It says how
+// many it ended.
+func (e *Engine) endHeldCalls(thread, reason string) int { return e.EndHeldCalls(thread, reason, true) }

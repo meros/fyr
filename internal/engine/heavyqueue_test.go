@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -221,5 +222,36 @@ func TestHeavyQueueIsOwnerOnly(t *testing.T) {
 	}
 	if r := heavyCmd(e, "bad", b, "jump"); r.OK {
 		t.Fatal("an unknown action was taken")
+	}
+}
+
+// V0.heavy-hold-in-call: a call that waits inside the gate hook shows as inCall, and the owner's Cancel ends it with
+// one deny that names the owner, and no second [Fyr] notice.
+func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
+	e, _, a, b := heavyEngine(t, 1)
+	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
+	ch := admitAsync(t, e, context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
+	if q := queueOf(e)[b]; q.State != resource.QueueQueued || !q.InCall {
+		t.Fatalf("the held call: %+v", q)
+	}
+	if q := queueOf(e)[a]; q.InCall {
+		t.Fatalf("a running job is in a call: %+v", q)
+	}
+	if err := e.HeavyCancel(b); err != nil {
+		t.Fatal(err)
+	}
+	got := answer(t, ch)
+	if !strings.HasPrefix(got.Deny, "Heavy job (go test ./...): cancelled by the owner; it did not run.") {
+		t.Fatalf("deny %q", got.Deny)
+	}
+	if told(e, b, "The owner cancelled") {
+		t.Fatal("told twice: the deny and a notice")
+	}
+	if _, ok := queueOf(e)[b]; ok {
+		t.Fatal("still in the queue")
+	}
+	e.HeavyDone(a, "a1")
+	if holds(e, b) {
+		t.Fatal("the cancelled call's thread was admitted later")
 	}
 }
