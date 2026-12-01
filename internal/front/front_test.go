@@ -444,14 +444,28 @@ func TestFrontDropsDeletedProject(t *testing.T) {
 	if code != 200 || pid == "" {
 		t.Fatalf("create via front: %d %v", code, rep)
 	}
-	eventually(t, "the project on the front", func() bool { return len(projects()) == 1 })
+	// While the host is online, projects() is the host's own answer, not the
+	// front's copy: each step waits for the copy itself, or the host goes down
+	// with a frame still in flight and the front rightly keeps what it last
+	// heard (V0.front-delete-flake).
+	copied := func() int {
+		fw := testFront(t, fs.URL)
+		fw.mu.Lock()
+		defer fw.mu.Unlock()
+		n := 0
+		for _, l := range *fw.links.Load() {
+			n += len(l.projects)
+		}
+		return n
+	}
+	eventually(t, "the project on the front", func() bool { return len(projects()) == 1 && copied() == 1 })
 	if code, rep := post(t, hu+"/command", `{"commandId":"p2","action":"project.delete","args":{"id":"`+pid+`"}}`); code != 200 || rep["ok"] != true {
 		t.Fatalf("delete via front: %d %v", code, rep)
 	}
 	if len(h.eng.Projects()) != 0 {
 		t.Fatal("the host still has the project")
 	}
-	eventually(t, "the project gone from the host", func() bool { return len(projects()) == 0 })
+	eventually(t, "the project gone from the front's copy", func() bool { return len(projects()) == 0 && copied() == 0 })
 	// The front's copy, served while the host is offline, dropped it too.
 	h.setDown(true)
 	eventually(t, "host offline", func() bool { s := getState(t, fs.URL); return len(s.Hosts) == 1 && s.Hosts[0]["online"] == false })
