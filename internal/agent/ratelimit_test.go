@@ -3,6 +3,7 @@ package agent
 import (
 	"testing"
 
+	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
 )
@@ -18,14 +19,14 @@ func (rlHost) Thread(id string) (core.Thread, bool) {
 // profile, resolved as the session resolves it.
 func TestRateLimitEventReachesQuota(t *testing.T) {
 	var gotProfile string
-	var gotInfo map[string]any
+	var got cli.RateLimit
 	m := New(rlHost{}, Config{
 		Profile:     func(string) provider.Profile { return provider.Profile{ID: "claudeAlt"} },
-		OnRateLimit: func(p string, info map[string]any) { gotProfile, gotInfo = p, info },
+		OnRateLimit: func(p string, r cli.RateLimit) { gotProfile, got = p, r },
 	})
 	s := &session{thread: "t1", digest: newDigest()}
 	m.handle(s, map[string]any{"type": "rate_limit_event", "rate_limit_info": map[string]any{"status": "allowed", "utilization": 0.4}})
-	if gotProfile != "claudeAlt" || gotInfo["utilization"] != 0.4 {
-		t.Fatalf("got %q %v", gotProfile, gotInfo)
+	if gotProfile != "claudeAlt" || len(got.Windows) != 1 || got.Windows[0].Used != 0.4 || got.Status != "allowed" {
+		t.Fatalf("got %q %+v", gotProfile, got)
 	}
 }

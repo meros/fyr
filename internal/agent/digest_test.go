@@ -1,19 +1,34 @@
 package agent
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/core"
+)
 
 type M = map[string]any
 
-func asst(parent any, blocks ...M) M {
+func asst(parent any, blocks ...M) cli.Message {
 	bs := []any{}
 	for _, b := range blocks {
 		bs = append(bs, b)
 	}
-	return M{"type": "assistant", "parent_tool_use_id": parent, "message": M{"content": bs}}
+	return msgOf(M{"type": "assistant", "parent_tool_use_id": parent, "message": M{"content": bs}})
 }
 
-func result(id string, content any) M {
-	return M{"type": "user", "parent_tool_use_id": nil, "message": M{"content": []any{M{"type": "tool_result", "tool_use_id": id, "content": content}}}}
+func result(id string, content any) cli.Message {
+	return msgOf(M{"type": "user", "parent_tool_use_id": nil, "message": M{"content": []any{M{"type": "tool_result", "tool_use_id": id, "content": content}}}})
+}
+
+// msgOf is the Message a stream-json message carries (decision 0045).
+func msgOf(raw M) cli.Message {
+	for _, e := range (cli.StreamJSON{}).Translate(raw) {
+		if m, ok := e.(cli.Message); ok {
+			return m
+		}
+	}
+	panic("no message")
 }
 
 // SPEC 0.5 V0.3, 13.5: the row shows the last tool; subagents are counted.
@@ -141,7 +156,7 @@ func TestTaskFromSystem(t *testing.T) {
 	if _, _, ok := taskFromSystem(M{"type": "system", "subtype": "thinking_tokens"}); ok {
 		t.Error("thinking_tokens is not a task")
 	}
-	bg := taskList(M{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{M{"task_id": "b1", "description": "watch CI", "task_type": "local_bash"}}})
+	bg := taskListOf(M{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{M{"task_id": "b1", "description": "watch CI", "task_type": "local_bash"}}})
 	if len(bg) != 1 || bg[0].ID != "b1" || bg[0].Status != "running" {
 		t.Errorf("background list %+v", bg)
 	}
@@ -201,11 +216,11 @@ func TestInitHooksStopOnlyWithView(t *testing.T) {
 // local_bash: is_backgrounded and the tool_use tell them apart.
 func TestTaskBackgroundAndTool(t *testing.T) {
 	d := newDigest()
-	d.feed(M{"type": "assistant", "message": M{"content": []any{M{"type": "tool_use", "id": "tu1", "name": "Monitor", "input": M{}}}}})
+	d.feed(msgOf(M{"type": "assistant", "message": M{"content": []any{M{"type": "tool_use", "id": "tu1", "name": "Monitor", "input": M{}}}}}))
 	m := M{"type": "system", "subtype": "task_started", "task_id": "b1", "tool_use_id": "tu1", "task_type": "local_bash", "is_backgrounded": true}
 	k, _, _ := taskFromSystem(m)
-	if !k.Background || d.taskTool(m) != "Monitor" {
-		t.Fatalf("%+v tool %q", k, d.taskTool(m))
+	if !k.Background || d.taskTool(m["tool_use_id"].(string)) != "Monitor" {
+		t.Fatalf("%+v tool %q", k, d.taskTool(m["tool_use_id"].(string)))
 	}
 	m["is_backgrounded"] = false
 	if k, _, _ = taskFromSystem(m); k.Background {
@@ -226,4 +241,24 @@ func TestDigestIssueFromGhIssueCreate(t *testing.T) {
 	if o := d.feed(result("v", "https://github.com/acme/app/issues/7\n")); len(o.IssueURLs) != 0 {
 		t.Fatalf("gh issue view linked %v", o.IssueURLs)
 	}
+}
+
+// taskFromSystem reads a stream-json task message through the translator
+// and taskFrom (decision 0045).
+func taskFromSystem(raw M) (core.Task, string, bool) {
+	for _, e := range (cli.StreamJSON{}).Translate(raw) {
+		if tc, ok := e.(cli.TaskChanged); ok {
+			return taskFrom(tc)
+		}
+	}
+	return core.Task{}, "", false
+}
+
+func taskListOf(raw M) []core.Task {
+	for _, e := range (cli.StreamJSON{}).Translate(raw) {
+		if b, ok := e.(cli.BackgroundTasks); ok {
+			return taskList(b)
+		}
+	}
+	return nil
 }

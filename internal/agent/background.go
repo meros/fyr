@@ -42,34 +42,27 @@ type openCall struct {
 // subagent's calls are left out: moving one would not let the main agent
 // read a message, since it still waits on its Agent call. A Bash call with
 // run_in_background returns at once and is not a wait.
-func (m *Manager) noteCalls(s *session, msg cli.Msg) {
-	if fromSubagent(msg) {
+func (m *Manager) noteCalls(s *session, msg cli.Message) {
+	if msg.FromSubagent() {
 		return
 	}
-	inner, _ := msg["message"].(map[string]any)
-	blocks, _ := inner["content"].([]any)
 	now := time.Now()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, x := range blocks {
-		b, _ := x.(map[string]any)
-		switch b["type"] {
-		case "tool_use":
-			id, _ := b["id"].(string)
-			name, _ := b["name"].(string)
-			in, _ := b["input"].(map[string]any)
-			if id == "" || (name == "Bash" && in["run_in_background"] == true) {
+	for _, b := range msg.Blocks {
+		switch b := b.(type) {
+		case cli.ToolCall:
+			if b.ID == "" || (b.Name == "Bash" && b.Input["run_in_background"] == true) {
 				continue
 			}
 			if s.calls == nil {
 				s.calls = map[string]openCall{}
 			}
-			cmd, _ := in["command"].(string)
-			s.calls[id] = openCall{name: name, command: cmd, at: now}
-		case "tool_result":
-			id, _ := b["tool_use_id"].(string)
-			delete(s.calls, id)
-			delete(s.heldTools, id)
+			cmd, _ := b.Input["command"].(string)
+			s.calls[b.ID] = openCall{name: b.Name, command: cmd, at: now}
+		case cli.ToolResult:
+			delete(s.calls, b.ToolUseID)
+			delete(s.heldTools, b.ToolUseID)
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -333,7 +334,7 @@ func TestStreamEventUpdatesWindows(t *testing.T) {
 	c, log := newClock(), &bytes.Buffer{}
 	s := svc(c, log, Profile{ID: "claudeAlt", Binary: "claude"}, Profile{ID: "ds", Spec: &Spec{Kind: KindDeepSeek}})
 	reset := float64(c.t.Add(2 * time.Hour).Unix())
-	s.Observe("claudeAlt", map[string]any{"status": "allowed", "unifiedWindows": map[string]any{
+	observeInfo(s, "claudeAlt", map[string]any{"status": "allowed", "unifiedWindows": map[string]any{
 		"seven_day": map[string]any{"utilization": 0.61, "resetsAt": reset},
 		"five_hour": map[string]any{"utilization": 0.342, "resetsAt": reset},
 	}})
@@ -342,20 +343,20 @@ func TestStreamEventUpdatesWindows(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 	// An event with one window replaces only that one.
-	s.Observe("claudeAlt", map[string]any{"status": "allowed_warning", "rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": reset})
+	observeInfo(s, "claudeAlt", map[string]any{"status": "allowed_warning", "rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": reset})
 	st = s.Snapshot()[0]
 	if st.Windows[0].UsedPct != 90 || st.Windows[1].UsedPct != 61 {
 		t.Fatalf("%+v", st.Windows)
 	}
 	// A scoped window from the stream is kept beside the others, after its account window.
-	s.Observe("claudeAlt", map[string]any{"status": "allowed_warning", "rateLimitType": "seven_day_opus", "utilization": 0.95, "resetsAt": reset})
+	observeInfo(s, "claudeAlt", map[string]any{"status": "allowed_warning", "rateLimitType": "seven_day_opus", "utilization": 0.95, "resetsAt": reset})
 	st = s.Snapshot()[0]
 	if len(st.Windows) != 3 || st.Windows[2].Name != "7 d Opus" || st.Windows[2].UsedPct != 95 {
 		t.Fatalf("%+v", st.Windows)
 	}
 	// Other kinds and unknown profiles ignore it.
-	s.Observe("ds", map[string]any{"rateLimitType": "five_hour", "utilization": 0.5})
-	s.Observe("nobody", map[string]any{"rateLimitType": "five_hour", "utilization": 0.5})
+	observeInfo(s, "ds", map[string]any{"rateLimitType": "five_hour", "utilization": 0.5})
+	observeInfo(s, "nobody", map[string]any{"rateLimitType": "five_hour", "utilization": 0.5})
 	if s.Snapshot()[1].Windows != nil {
 		t.Fatal("deepseek took windows")
 	}
@@ -412,7 +413,7 @@ func TestStreamEventKeepsAPIError(t *testing.T) {
 	if st := s.Get(context.Background())[0]; st.Error == "" {
 		t.Fatalf("setup: no error %+v", st)
 	}
-	s.Observe("claudeAlt", map[string]any{"rateLimitType": "seven_day", "utilization": 0.91, "resetsAt": float64(c.t.Add(48 * time.Hour).Unix())})
+	observeInfo(s, "claudeAlt", map[string]any{"rateLimitType": "seven_day", "utilization": 0.91, "resetsAt": float64(c.t.Add(48 * time.Hour).Unix())})
 	st := s.Snapshot()[0]
 	if st.Error == "" {
 		t.Fatalf("the stream event hid the API error: %+v", st)
@@ -431,7 +432,7 @@ func TestQuotaSharedIdentity(t *testing.T) {
 	if len(s.targets) != 2 {
 		t.Fatalf("targets %d", len(s.targets))
 	}
-	s.Observe("a", map[string]any{"rateLimitType": "five_hour", "utilization": 0.5})
+	observeInfo(s, "a", map[string]any{"rateLimitType": "five_hour", "utilization": 0.5})
 	st := s.Snapshot()
 	if len(st) != 3 || st[1].Profile != "b" || len(st[1].Windows) != 1 || len(st[2].Windows) != 0 {
 		t.Fatalf("%+v", st)
@@ -478,7 +479,7 @@ func TestTokenAccountIsNeverPolled(t *testing.T) {
 	if hits.Load() != 0 {
 		t.Fatalf("a token account asked the usage endpoint %d times", hits.Load())
 	}
-	s.Observe("n", map[string]any{"status": "allowed", "rateLimitType": "seven_day", "unifiedWindows": map[string]any{
+	observeInfo(s, "n", map[string]any{"status": "allowed", "rateLimitType": "seven_day", "unifiedWindows": map[string]any{
 		"seven_day": map[string]any{"utilization": 0.67, "resetsAt": float64(c.t.Add(48 * time.Hour).Unix())}}})
 	c.add(12 * time.Minute)
 	st := s.Get(context.Background())[0]
@@ -648,7 +649,7 @@ func TestResetOfResolvesAndRefuses(t *testing.T) {
 	}
 	// Token account with a session event that carries no resetsAt is refused.
 	prevUpdates := updates
-	s.Observe("tok", map[string]any{"rateLimitType": "five_hour", "utilization": 0.9})
+	observeInfo(s, "tok", map[string]any{"rateLimitType": "five_hour", "utilization": 0.9})
 	if updates <= prevUpdates {
 		t.Fatal("OnUpdate did not run on Observe")
 	}
@@ -656,7 +657,7 @@ func TestResetOfResolvesAndRefuses(t *testing.T) {
 		t.Fatalf("token account without resetsAt not refused: %v", err)
 	}
 	// Token account whose session resetsAt is in the past is refused.
-	s.Observe("tok", map[string]any{"rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": float64(c.t.Add(-time.Minute).Unix())})
+	observeInfo(s, "tok", map[string]any{"rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": float64(c.t.Add(-time.Minute).Unix())})
 	if _, _, err := s.ResetOf(context.Background(), "tok", "5 h"); err == nil || !strings.Contains(err.Error(), "no future reset time") {
 		t.Fatalf("past resetsAt not refused: %v", err)
 	}
@@ -668,4 +669,14 @@ func TestResetOfResolvesAndRefuses(t *testing.T) {
 		t.Fatalf("unknown provider not refused: %v", err)
 	}
 	noLeak(t, s.Snapshot(), log)
+}
+
+// observeInfo gives s a rate_limit_event's rate_limit_info, as a session
+// reports it (decision 0045).
+func observeInfo(s *Service, profile string, info map[string]any) {
+	for _, e := range (cli.StreamJSON{}).Translate(cli.Msg{"type": "rate_limit_event", "rate_limit_info": info}) {
+		if r, ok := e.(cli.RateLimit); ok {
+			s.Observe(profile, r)
+		}
+	}
 }

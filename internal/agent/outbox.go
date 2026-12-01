@@ -72,13 +72,13 @@ func content(e core.Effect) []cli.Msg {
 
 // send writes a user message; a non-nil result gets the result of the turn
 // that reads it.
-func (m *Manager) send(threadID string, e core.Effect, result chan cli.Msg) error {
+func (m *Manager) send(threadID string, e core.Effect, result chan cli.TurnEnded) error {
 	return m.sendAs(threadID, e, result, triggerOf(e))
 }
 
 // sendAs is send with what the message starts when it starts a turn
 // (V0.usage-ledger).
-func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.Msg, trig string) error {
+func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnded, trig string) error {
 	if e.MessageID == "" {
 		e.MessageID = newUUID()
 	}

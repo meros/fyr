@@ -99,8 +99,8 @@ type Config struct {
 	// project's setup run: "job:setup"), "" for an ordinary thread
 	// (V0.usage-jobs); optional.
 	ThreadSource func(thread string) string
-	// OnRateLimit gets a session's rate_limit_info with its profile id (V0.44); optional.
-	OnRateLimit func(profile string, info map[string]any)
+	// OnRateLimit gets a session's rate-limit report with its profile id (V0.44); optional.
+	OnRateLimit func(profile string, r cli.RateLimit)
 	// OnCommands gets the commands of a session's initialize answer with
 	// its thread, profile id and folder (V0.79); optional.
 	OnCommands func(thread, profile, cwd string, cmds []core.Command)
@@ -376,7 +376,7 @@ func (m *Manager) releaseCgroup(s *session) {
 // another turn's. An empty msg takes the next result.
 type waiter struct {
 	msg string
-	ch  chan cli.Msg
+	ch  chan cli.TurnEnded
 }
 
 func New(host Host, cfg Config) *Manager {
