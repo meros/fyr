@@ -49,6 +49,10 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 	m.SetOnBash(func(c BashCall) BashAnswer { got = c; return BashAnswer{} }, func(th, id string) { done = append(done, th+" "+id) })
 	s := &session{thread: "t_a"}
 	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_use_id": "tu1", "tool_input": map[string]any{"command": "make test", "run_in_background": true}})
+	if got.Ctx == nil {
+		t.Fatal("no context for a held call")
+	}
+	got.Ctx = nil
 	if got != (BashCall{Thread: "t_a", Command: "make test", ToolUse: "tu1", Background: true}) {
 		t.Fatalf("%+v", got)
 	}

@@ -213,7 +213,7 @@ func TestHeavyHoldAnOwedWakeIsNotSwallowedByAnotherHeldCall(t *testing.T) {
 	if got := answer(t, sub); got.Deny != "" {
 		t.Fatalf("the subagent's held call: %+v", got)
 	}
-	if countTold(e, b, "Your go test job is admitted now: run the command again.") != 1 {
+	if countTold(e, b, "job is admitted now: run the command again.") != 1 || countTold(e, b, "subagent") != 0 {
 		th, _ := e.Thread(b)
 		t.Fatalf("the owed wake was swallowed or misrouted: %+v", th.Feed.Queue)
 	}
