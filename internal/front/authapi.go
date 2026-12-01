@@ -174,13 +174,13 @@ func (f *Front) authState() AuthState {
 // the modes, the newest audit lines and who the owner is; You is the signed-in
 // device, when there is one.
 type AuthState struct {
-	Devices      []auth.DeviceView `json:"devices"`
-	Modes        []auth.ModeView   `json:"modes"`
-	Audit        []auth.Audit      `json:"audit"`
-	LegacyFronts int64             `json:"legacyFronts"`
-	OwnerLogin   string            `json:"ownerLogin"`
-	OwnerSource  string            `json:"ownerSource"`
-	You          string            `json:"you,omitempty"`
+	Devices      []session.DeviceView `json:"devices"`
+	Modes        []session.ModeView   `json:"modes"`
+	Audit        []session.Audit      `json:"audit"`
+	LegacyFronts int64                `json:"legacyFronts"`
+	OwnerLogin   string               `json:"ownerLogin"`
+	OwnerSource  string               `json:"ownerSource"`
+	You          string               `json:"you,omitempty"`
 }
 
 // authAPI is Settings → Devices (desktop and phone): the browser's calls
