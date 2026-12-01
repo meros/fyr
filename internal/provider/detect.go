@@ -2,6 +2,7 @@ package provider
 
 import (
 	"bufio"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/quota"
@@ -54,115 +54,98 @@ type Host struct {
 	Profiles []Profile
 	Getenv   func(string) string
 	LookPath func(string) (string, error)
-	Adapter  cli.Adapter
 }
 
-const (
-	deepseekAnthropic   = "https://api.deepseek.com/anthropic"
-	openrouterAnthropic = "https://openrouter.ai/api"
-)
-
-// knownKeys are endpoint keys detection looks for in fyrd's environment.
-var knownKeys = []struct{ env, id, name, url, quota string }{
-	{"OPENROUTER_API_KEY", "openrouter", "OpenRouter", openrouterAnthropic, quota.KindOpenRouter},
-	{"DEEPSEEK_API_KEY", "deepseek", "DeepSeek", deepseekAnthropic, quota.KindDeepSeek},
-}
-
-// Detect lists what can be imported, the profiles of today first.
+// Detect lists what can be imported, the profiles of today first, then
+// each built-in CLI's logins (its cli.Caps.Logins), then the endpoint keys
+// in fyrd's environment (cli.Caps.EnvKeys) (V0.cli-caps).
 func Detect(h Host) []Found {
 	if h.Getenv == nil {
 		h.Getenv = os.Getenv
-	}
-	if h.Adapter == nil {
-		h.Adapter = claudecli.Adapter{}
 	}
 	var out []Found
 	usedDirs := map[string]bool{}
 	usedURL := map[string]bool{}
 	for _, p := range h.Profiles {
 		f := fromProfile(h, p)
-		if f.Kind == KindAccount {
-			usedDirs[h.dir(f.ConfigDir)] = true
-		} else {
+		if f.Kind == KindEndpoint {
 			usedURL[f.BaseURL] = true
+		} else {
+			usedDirs[h.dir(f.ConfigDir)] = true
 		}
 		out = append(out, f)
 	}
-	// Claude logins: ~/.claude and ~/.claude-* folders.
-	dirs := []string{filepath.Join(h.Home, ".claude")}
-	if m, _ := filepath.Glob(filepath.Join(h.Home, ".claude-*")); len(m) > 0 {
+	for _, ad := range adapters.All() {
+		out = append(out, detectLogins(h, ad, usedDirs)...)
+	}
+	for _, ad := range adapters.All() {
+		caps := ad.Caps()
+		for _, k := range caps.EnvKeys {
+			if h.Getenv(k.Env) == "" || (k.BaseURL != "" && usedURL[k.BaseURL]) {
+				continue
+			}
+			f := Found{ID: k.ID, Name: k.Name, Kind: KindEndpoint, CLI: ad.ID(), Source: k.Env + " in fyrd's environment",
+				BaseURL: k.BaseURL, KeyFrom: k.Env + " in fyrd's environment", KeyRef: "env:" + k.Env, Status: Ready,
+				QuotaKind: quotaKind(k.Quota), Models: []cli.Model{}}
+			if caps.EndpointUsesModels {
+				f.Models = modelsFor(ad.ID(), ids(caps.Models), true)
+				if len(f.Models) > 0 {
+					f.Default = f.Models[0].ID
+				}
+			} else {
+				f.Note = "Add the model ids this endpoint should offer."
+			}
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// detectLogins finds a CLI's logged-in folders: ~/<Folder> and
+// ~/<Folder>-*.
+func detectLogins(h Host, ad cli.Adapter, usedDirs map[string]bool) []Found {
+	caps := ad.Caps()
+	lf := caps.Logins
+	if lf == nil {
+		return nil
+	}
+	dirs := []string{filepath.Join(h.Home, lf.Folder)}
+	if m, _ := filepath.Glob(filepath.Join(h.Home, lf.Folder+"-*")); len(m) > 0 {
 		sort.Strings(m)
 		dirs = append(dirs, m...)
 	}
+	var out []Found
 	for _, d := range dirs {
 		if st, err := os.Stat(d); err != nil || !st.IsDir() || usedDirs[d] {
 			continue
 		}
 		base := filepath.Base(d)
-		f := Found{Kind: KindAccount, CLI: claudecli.ID, Source: "~/" + base, Models: modelsFor(claudecli.ID, ids(claudecli.Models), false)}
-		if base == ".claude" {
-			f.ID, f.Name = "claude", "Claude"
+		f := Found{Kind: caps.LoginKind, CLI: ad.ID(), Source: "~/" + base, Models: modelsFor(ad.ID(), ids(caps.Models), false)}
+		if base == lf.Folder {
+			f.ID, f.Name = lf.ID, lf.Name
 		} else {
-			suffix := strings.TrimPrefix(base, ".claude-")
-			f.ID, f.Name, f.ConfigDir = "claude-"+slug(suffix), "Claude ("+suffix+")", "~/"+base
+			suffix := strings.TrimPrefix(base, lf.Folder+"-")
+			f.ID, f.Name, f.ConfigDir = lf.ID+"-"+slug(suffix), lf.Name+" ("+suffix+")", "~/"+base
 		}
-		f.LoggedIn = h.Adapter.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: h.dir(f.ConfigDir)})
+		f.LoggedIn = ad.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: d})
 		if !f.LoggedIn {
 			continue // a folder without a login is nothing to import
 		}
-		f.Status, f.QuotaKind = Ready, quota.KindAnthropic
-		f.Default = f.Models[0].ID
-		out = append(out, f)
-	}
-	// Antigravity (agy) logins: ~/.gemini and ~/.gemini-* folders.
-	agyDirs := []string{filepath.Join(h.Home, ".gemini")}
-	if m, _ := filepath.Glob(filepath.Join(h.Home, ".gemini-*")); len(m) > 0 {
-		sort.Strings(m)
-		agyDirs = append(agyDirs, m...)
-	}
-	agyAdapter := agycli.Adapter{}
-	for _, d := range agyDirs {
-		if st, err := os.Stat(d); err != nil || !st.IsDir() || usedDirs[d] {
-			continue
-		}
-		base := filepath.Base(d)
-		f := Found{Kind: KindAgyAccount, CLI: agycli.ID, Source: "~/" + base, Models: modelsFor(agycli.ID, ids(agycli.Models), false)}
-		if base == ".gemini" {
-			f.ID, f.Name = "agy", "Antigravity"
-		} else {
-			suffix := strings.TrimPrefix(base, ".gemini-")
-			f.ID, f.Name, f.ConfigDir = "agy-"+slug(suffix), "Antigravity ("+suffix+")", "~/"+base
-		}
-		f.LoggedIn = agyAdapter.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: d})
-		if !f.LoggedIn {
-			continue
-		}
-		f.Status, f.QuotaKind = Ready, quota.KindNone
+		f.Status, f.QuotaKind = Ready, quotaKind(caps.LoginQuota)
 		if len(f.Models) > 0 {
 			f.Default = f.Models[0].ID
 		}
 		out = append(out, f)
 	}
-	// Keys in fyrd's environment, by name.
-	for _, k := range knownKeys {
-		if h.Getenv(k.env) == "" || usedURL[k.url] {
-			continue
-		}
-		out = append(out, Found{ID: k.id, Name: k.name, Kind: KindEndpoint, CLI: claudecli.ID, Source: k.env + " in fyrd's environment",
-			BaseURL: k.url, KeyFrom: k.env + " in fyrd's environment", KeyRef: "env:" + k.env, Status: Ready,
-			QuotaKind: k.quota, Models: []cli.Model{}, Note: "Add the model ids this endpoint should offer."})
-	}
-	if h.Getenv("GEMINI_API_KEY") != "" {
-		ms := modelsFor(agycli.ID, ids(agycli.Models), true)
-		def := ""
-		if len(ms) > 0 {
-			def = ms[0].ID
-		}
-		out = append(out, Found{ID: "gemini", Name: "Gemini API", Kind: KindEndpoint, CLI: agycli.ID,
-			Source: "GEMINI_API_KEY in fyrd's environment", KeyFrom: "GEMINI_API_KEY in fyrd's environment",
-			KeyRef: "env:GEMINI_API_KEY", Status: Ready, QuotaKind: quota.KindNone, Models: ms, Default: def})
-	}
 	return out
+}
+
+// quotaKind is a capability's quota kind, "" being none.
+func quotaKind(k string) string {
+	if k == "" {
+		return quota.KindNone
+	}
+	return k
 }
 
 func ids(ms []cli.Model) []string {
@@ -174,7 +157,7 @@ func ids(ms []cli.Model) []string {
 }
 
 func (h Host) dir(d string) string {
-	return h.dirFor(claudecli.ID, d)
+	return h.dirFor(adapters.Default, d)
 }
 
 func (h Host) dirFor(cliID, d string) string {
@@ -193,7 +176,9 @@ func slug(s string) string {
 }
 
 // fromProfile turns one of today's profiles into a find with the same id,
-// so threads keep their profile.
+// so threads keep their profile. The config's profiles predate providers
+// and only ever ran claude (its wrappers, its env), so this reads them as
+// claude by design.
 func fromProfile(h Host, p Profile) Found {
 	env := parseEnv(p.Env)
 	src := "provider " + p.ID
@@ -221,20 +206,20 @@ func fromProfile(h Host, p Profile) Found {
 	if f.BaseURL == "" {
 		switch {
 		case q.Kind == quota.KindDeepSeek || (q.Kind == "" && strings.Contains(low, "deepseek")):
-			f.BaseURL = deepseekAnthropic
+			f.BaseURL = claudecli.DeepSeekBaseURL
 			note = append(note, "Endpoint assumed for DeepSeek; check it.")
 		case q.Kind == quota.KindOpenRouter || (q.Kind == "" && strings.Contains(low, "openrouter")):
-			f.BaseURL = openrouterAnthropic
+			f.BaseURL = claudecli.OpenRouterBaseURL
 			note = append(note, "Endpoint assumed for OpenRouter; check it.")
 		}
 	}
 	if f.BaseURL == "" {
-		f.Kind = KindAccount
+		f.Kind = claudecli.Adapter{}.Caps().LoginKind
 		f.Models = modelsFor(claudecli.ID, p.Models, false)
 		if len(f.Models) == 0 {
 			f.Models = modelsFor(claudecli.ID, ids(claudecli.Models), false)
 		}
-		f.LoggedIn = h.Adapter.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: h.dir(f.ConfigDir)})
+		f.LoggedIn = claudecli.Adapter{}.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: h.dir(f.ConfigDir)})
 		if tok := env.secrets["CLAUDE_CODE_OAUTH_TOKEN"]; tok != "" {
 			// The wrapper logs in with a token: the folder's login (often
 			// ~/.claude, the main account) is not this account's.
@@ -271,9 +256,9 @@ func fromProfile(h Host, p Profile) Found {
 		if q.KeyEnv != "" {
 			cands = append(cands, "env:"+q.KeyEnv)
 		}
-		for _, k := range knownKeys {
-			if k.url == f.BaseURL {
-				cands = append(cands, "env:"+k.env)
+		for _, k := range (claudecli.Adapter{}).Caps().EnvKeys {
+			if k.BaseURL == f.BaseURL {
+				cands = append(cands, "env:"+k.Env)
 			}
 		}
 		for _, c := range cands {

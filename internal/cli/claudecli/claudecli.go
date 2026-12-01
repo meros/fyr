@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/meros/fyr/internal/quota"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,6 +35,12 @@ var Models = []cli.Model{
 	{ID: "claude-fable-5-2", Name: "Fable 5.2", Efforts: Efforts},
 	{ID: "claude-haiku-5-5", Name: "Haiku 5.5"},
 }
+
+// Anthropic-compatible endpoints detection knows by their key's name.
+const (
+	DeepSeekBaseURL   = "https://api.deepseek.com/anthropic"
+	OpenRouterBaseURL = "https://openrouter.ai/api"
+)
 
 // Adapter runs `claude`.
 type Adapter struct{}
@@ -98,7 +105,14 @@ func (Adapter) LoginNeed(configDir string, token bool) string {
 
 func (Adapter) Caps() cli.Caps {
 	return cli.Caps{Auth: []cli.AuthKind{cli.CLILogin, cli.APIKey, cli.NoAuth}, Efforts: Efforts, Models: Models,
-		CredentialVars: claude.CredentialVars}
+		CredentialVars: claude.CredentialVars,
+		LoginKind:      "claude-account", LoginQuota: quota.KindAnthropic,
+		Logins:               &cli.LoginFolders{Folder: ".claude", ID: "claude", Name: "Claude"},
+		EndpointNeedsBaseURL: true, EndpointListsModels: true, ListsInDefaultDir: true,
+		EnvKeys: []cli.EnvKey{
+			{Env: "OPENROUTER_API_KEY", ID: "openrouter", Name: "OpenRouter", BaseURL: OpenRouterBaseURL, Quota: quota.KindOpenRouter},
+			{Env: "DEEPSEEK_API_KEY", ID: "deepseek", Name: "DeepSeek", BaseURL: DeepSeekBaseURL, Quota: quota.KindDeepSeek},
+		}}
 }
 
 // Env applies auth and endpoint:

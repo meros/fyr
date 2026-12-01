@@ -82,10 +82,10 @@ func TestDetect(t *testing.T) {
 	fs := Detect(f.host())
 	m := byID(fs)
 	a, n, d, r := m["claudeAlt"], m["claudeAcme"], m["claudeDeepseek"], m["openrouter"]
-	if a.Kind != KindAccount || a.ConfigDir != "" || a.Status != Ready || !a.LoggedIn {
+	if a.Kind != "claude-account" || a.ConfigDir != "" || a.Status != Ready || !a.LoggedIn {
 		t.Fatalf("main: %+v", a)
 	}
-	if n.Kind != KindAccount || n.ConfigDir != "~/.claude-acme" || n.Status != NeedsLogin || !strings.Contains(n.Note, "which Fyr does not read") {
+	if n.Kind != "claude-account" || n.ConfigDir != "~/.claude-acme" || n.Status != NeedsLogin || !strings.Contains(n.Note, "which Fyr does not read") {
 		t.Fatalf("acme: %+v", n)
 	}
 	if d.Kind != KindEndpoint || d.BaseURL != "https://api.deepseek.com/anthropic" || d.Status != Ready || d.KeyRef != "file:"+f.keyFile ||

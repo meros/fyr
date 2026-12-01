@@ -10,7 +10,6 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/httpguard"
 )
 
@@ -27,7 +26,12 @@ func (r *Registry) listModels(ctx context.Context, p Provider, key string) (cli.
 	if r.ListModels != nil {
 		return r.ListModels(ctx, p, key)
 	}
-	if p.Auth.Kind == cli.APIKey && p.Endpoint.BaseURL != "" && (p.CLI == "" || p.CLI == claudecli.ID) {
+	ad, err := adapterFor(p.CLI)
+	if err != nil {
+		return cli.Listing{}, err
+	}
+	caps := ad.Caps()
+	if p.Auth.Kind == cli.APIKey && p.Endpoint.BaseURL != "" && caps.EndpointListsModels {
 		c := r.Client
 		if c == nil {
 			c = httpguard.NewClient()
@@ -42,7 +46,7 @@ func (r *Registry) listModels(ctx context.Context, p Provider, key string) (cli.
 	ctx, cancel := context.WithTimeout(ctx, cliTimeout)
 	defer cancel()
 	dir := ""
-	if p.Auth.ConfigDir != "" || p.CLI == "" || p.CLI == claudecli.ID {
+	if p.Auth.ConfigDir != "" || caps.ListsInDefaultDir {
 		dir = r.dirFor(p.CLI, p.Auth.ConfigDir)
 	}
 	l := cli.Launch{Binary: r.LoginBinary, Dir: os.TempDir(), Auth: cli.Auth{Kind: p.Auth.Kind, ConfigDir: dir},
@@ -53,14 +57,10 @@ func (r *Registry) listModels(ctx context.Context, p Provider, key string) (cli.
 	if l.Auth.Kind == cli.APIKey {
 		l.Key = key
 	}
-	ad, err := adapterFor(p.CLI)
-	if err != nil {
-		return cli.Listing{}, err
-	}
 	if ml, ok := ad.(cli.ModelLister); ok {
 		return ml.ListModels(ctx, l)
 	}
-	return cli.Listing{Models: ad.Caps().Models}, nil
+	return cli.Listing{Models: caps.Models}, nil
 }
 
 func (r *Registry) isChecking(id string) bool {
