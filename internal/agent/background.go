@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 )
@@ -43,7 +42,7 @@ type openCall struct {
 // subagent's calls are left out: moving one would not let the main agent
 // read a message, since it still waits on its Agent call. A Bash call with
 // run_in_background returns at once and is not a wait.
-func (m *Manager) noteCalls(s *session, msg claude.Msg) {
+func (m *Manager) noteCalls(s *session, msg cli.Msg) {
 	if fromSubagent(msg) {
 		return
 	}

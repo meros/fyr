@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/store"
@@ -140,7 +139,7 @@ func staticKey(adapter, prompt, tools string, disallowed []string) string {
 }
 
 // ovMessage feeds the tracker a main-agent stream message (V0.usage-overhead).
-func (m *Manager) ovMessage(s *session, msg claude.Msg) {
+func (m *Manager) ovMessage(s *session, msg cli.Msg) {
 	if m.cfg.Meter == nil || fromSubagent(msg) {
 		return
 	}

@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/usage"
 )
@@ -59,26 +59,26 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-func content(e core.Effect) []claude.Msg {
-	var out []claude.Msg
+func content(e core.Effect) []cli.Msg {
+	var out []cli.Msg
 	for _, im := range e.Images {
-		out = append(out, claude.Msg{"type": "image", "source": claude.Msg{"type": "base64", "media_type": im.MediaType, "data": im.Data}})
+		out = append(out, cli.Msg{"type": "image", "source": cli.Msg{"type": "base64", "media_type": im.MediaType, "data": im.Data}})
 	}
 	if e.Text != "" {
-		out = append(out, claude.Msg{"type": "text", "text": e.Text})
+		out = append(out, cli.Msg{"type": "text", "text": e.Text})
 	}
 	return out
 }
 
 // send writes a user message; a non-nil result gets the result of the turn
 // that reads it.
-func (m *Manager) send(threadID string, e core.Effect, result chan claude.Msg) error {
+func (m *Manager) send(threadID string, e core.Effect, result chan cli.Msg) error {
 	return m.sendAs(threadID, e, result, triggerOf(e))
 }
 
 // sendAs is send with what the message starts when it starts a turn
 // (V0.usage-ledger).
-func (m *Manager) sendAs(threadID string, e core.Effect, result chan claude.Msg, trig string) error {
+func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.Msg, trig string) error {
 	if e.MessageID == "" {
 		e.MessageID = newUUID()
 	}

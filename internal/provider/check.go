@@ -53,7 +53,10 @@ func (r *Registry) listModels(ctx context.Context, p Provider, key string) (cli.
 	if l.Auth.Kind == cli.APIKey {
 		l.Key = key
 	}
-	ad := AdapterFor(p.CLI)
+	ad, err := adapterFor(p.CLI)
+	if err != nil {
+		return cli.Listing{}, err
+	}
 	if ml, ok := ad.(cli.ModelLister); ok {
 		return ml.ListModels(ctx, l)
 	}

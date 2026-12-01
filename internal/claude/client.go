@@ -53,10 +53,6 @@ func Env(extra ...string) []string {
 	return launchenv.AgentEnv(CredentialVars, append([]string{"CLAUDE_CODE_ENTRYPOINT=sdk-go"}, extra...)...)
 }
 
-// SeqKey is the key under which a message from a runner carries its
-// sequence number; Handled acks it.
-const SeqKey = runner.SeqKey
-
 type Client struct {
 	// Link writes and logs lines and keeps the runner's ack state (V0.90).
 	*runner.Link
@@ -163,7 +159,7 @@ func (c *Client) read() {
 				c.movesBash.Store(slices.Contains(caps, any(MovesBash)))
 			}
 			if seq > 0 {
-				m[SeqKey] = seq // acked by Handled, after the consumer is done
+				m[runner.SeqKey] = seq // acked by Handled, after the consumer is done
 			}
 			c.Note(seq, true)
 			c.Out <- m

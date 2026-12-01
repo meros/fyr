@@ -287,16 +287,6 @@ type SessionArchiver interface {
 // handover falls back to rung 2 (decision 0039, V0.trans-host-handover).
 var ErrSessionTooLarge = errors.New("session transcript is too large to transfer")
 
-// Accepts reports whether the adapter takes an auth kind.
-func Accepts(a Adapter, k AuthKind) bool {
-	for _, x := range a.Caps().Auth {
-		if x == k {
-			return true
-		}
-	}
-	return false
-}
-
 // EffortFor is the effort to pass for a model: the asked one when the
 // model takes it, else the first default that it takes, else none. A
 // model the list does not know takes no effort unless one is asked.

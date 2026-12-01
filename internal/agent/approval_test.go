@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
@@ -122,7 +121,7 @@ func TestApprovalJudgeAllowsAndCaches(t *testing.T) {
 	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 
 	in := map[string]any{"command": "go test ./...", "BypassSandbox": true}
-	ans := m.canUseTool(s, claude.Msg{"request_id": "r1", "tool_name": "Bash", "input": in})
+	ans := m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": in})
 	if ans["behavior"] != "allow" {
 		t.Fatalf("expected allow, got %+v", ans)
 	}
@@ -134,7 +133,7 @@ func TestApprovalJudgeAllowsAndCaches(t *testing.T) {
 		t.Fatalf("launch: model=%q effort=%q", ad.calls[0].Model, ad.calls[0].Effort)
 	}
 	// Exact same tool+input hits session cache without invoking judge again.
-	ans2 := m.canUseTool(s, claude.Msg{"request_id": "r2", "tool_name": "Bash", "input": in})
+	ans2 := m.canUseTool(s, cli.Msg{"request_id": "r2", "tool_name": "Bash", "input": in})
 	if ans2["behavior"] != "allow" || len(ad.calls) != 1 {
 		t.Fatalf("expected cached allow: ans=%+v calls=%d", ans2, len(ad.calls))
 	}
@@ -216,7 +215,7 @@ func TestApprovalJudgeEscalatesAndFailsClosed(t *testing.T) {
 				go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, DecisionID: d.ID, Allow: false})
 			}
 
-			ans := m.canUseTool(s, claude.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "rm -rf /tmp/x"}})
+			ans := m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "rm -rf /tmp/x"}})
 			if ans["behavior"] != "deny" {
 				t.Fatalf("expected owner deny, got %+v", ans)
 			}
@@ -243,7 +242,7 @@ func TestApprovalJudgeRespectsGateFirst(t *testing.T) {
 	ac := ApprovalContext{AutoJudge: true, ProjectName: "acme", ThreadProfile: agycli.ID}
 	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 
-	ans := m.canUseTool(s, claude.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "gh pr merge 42"}})
+	ans := m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "gh pr merge 42"}})
 	if ans["behavior"] != "deny" {
 		t.Fatalf("expected gate deny, got %+v", ans)
 	}
@@ -267,9 +266,9 @@ func TestApprovalJudgeCancelledMidFlight(t *testing.T) {
 	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 	m.cfg.ApprovalTimeout = 5 * time.Second
 
-	done := make(chan claude.Msg, 1)
+	done := make(chan cli.Msg, 1)
 	go func() {
-		done <- m.canUseTool(s, claude.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "echo hi"}})
+		done <- m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "echo hi"}})
 	}()
 	<-started
 	m.cancelRequest(s, "r1")

@@ -173,7 +173,7 @@ func (w *wiring) wireAgents() {
 		SystemAgentProviders: func() []engine.SystemProvider {
 			var out []engine.SystemProvider
 			for _, p := range h.profiles() {
-				out = append(out, engine.SystemProvider{ID: p.ID, Name: p.Name, Models: p.Models, Haiku: agent.HaikuModel(p), Unavailable: p.Unavailable})
+				out = append(out, engine.SystemProvider{ID: p.ID, Name: p.Name, Models: p.Models, Haiku: mgr.HaikuModel(p), Unavailable: p.Unavailable})
 			}
 			return out
 		},

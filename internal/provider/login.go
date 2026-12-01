@@ -135,7 +135,10 @@ func (r *Registry) startLogin(id string) api.Reply {
 	if p.Auth.Kind != cli.CLILogin {
 		return fail(errors.New(p.Name + " is not a CLI login account; paste its key instead"))
 	}
-	ad := AdapterFor(p.CLI)
+	ad, err := adapterFor(p.CLI)
+	if err != nil {
+		return fail(err)
+	}
 	ln, ok := ad.(cli.Loginer)
 	if !ok {
 		return fail(errors.New(p.Name + " cannot sign in through Fyr"))

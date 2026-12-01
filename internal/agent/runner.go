@@ -11,10 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/cli/agycli"
-	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/runner"
 )
@@ -185,18 +182,10 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		return drop("no thread " + threadID)
 	}
 	id := cliID(meta.CLI)
-	ad, ok := m.cfg.Adapters[id]
-	if !ok {
-		switch id {
-		case claudecli.ID:
-			ad, ok = claudecli.Adapter{}, true
-		case agycli.ID:
-			ad, ok = agycli.Adapter{}, true
-		}
-	}
+	ad, err := m.adapterFor(id)
 	sre, _ := ad.(cli.SessionReattacher)
 	re, _ := ad.(cli.Reattacher)
-	if !ok || (sre == nil && re == nil) {
+	if err != nil || (sre == nil && re == nil) {
 		return drop("no adapter can reattach " + id)
 	}
 	s := &session{thread: t.ID, proc: p.ID, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
@@ -244,9 +233,9 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		m.mu.Unlock()
 	}
 	handlers := cli.Handlers{
-		CanUseTool: func(req claude.Msg) claude.Msg { return m.canUseTool(s, req) },
+		CanUseTool: func(req cli.Msg) cli.Msg { return m.canUseTool(s, req) },
 		Cancel:     func(reqID string) { m.cancelRequest(s, reqID) },
-		Hook:       func(id string, in claude.Msg) claude.Msg { return m.hook(s, id, in) },
+		Hook:       func(id string, in cli.Msg) cli.Msg { return m.hook(s, id, in) },
 	}
 	var c cli.Session
 	if sre != nil {
@@ -318,8 +307,8 @@ func pipeOf(s *session) *runner.Conn {
 }
 
 // handled acks a message the manager is done with (V0.90 (2)).
-func handled(s *session, msg claude.Msg) {
-	if h, ok := s.c.(interface{ Handled(claude.Msg) }); ok {
+func handled(s *session, msg cli.Msg) {
+	if h, ok := s.c.(interface{ Handled(cli.Msg) }); ok {
 		h.Handled(msg)
 	}
 }

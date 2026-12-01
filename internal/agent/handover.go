@@ -2,13 +2,13 @@ package agent
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/fsutil"
@@ -68,7 +68,7 @@ func sameDir(a, b string) bool {
 
 func (m *Manager) sessionsDir(p provider.Profile, ad cli.Adapter) string {
 	// Legacy profiles may pass CLAUDE_CONFIG_DIR in Env rather than ConfigDir.
-	if p.ConfigDir == "" && p.Auth.ConfigDir == "" && len(p.Env) > 0 && cliID(p.CLI) == "claude" {
+	if p.ConfigDir == "" && p.Auth.ConfigDir == "" && len(p.Env) > 0 && cliID(p.CLI) == adapters.Default {
 		return p.ConfigDirPath()
 	}
 	return ad.SessionsDir(authOf(p))
@@ -294,7 +294,7 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 		return "", err
 	}
 	deadline := time.After(BriefTimeout)
-	wait := func(ch chan claude.Msg) (claude.Msg, error) {
+	wait := func(ch chan cli.Msg) (cli.Msg, error) {
 		select {
 		case res, ok := <-ch:
 			if !ok {
@@ -306,9 +306,9 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 		}
 	}
 	m.mu.Lock()
-	var running chan claude.Msg
+	var running chan cli.Msg
 	if s.live {
-		running = make(chan claude.Msg, 1)
+		running = make(chan cli.Msg, 1)
 		s.results = append(s.results, waiter{ch: running})
 	}
 	m.mu.Unlock()
@@ -317,7 +317,7 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 			return "", err
 		}
 	}
-	ch := make(chan claude.Msg, 1)
+	ch := make(chan cli.Msg, 1)
 	text := fmt.Sprintf("[Fyr] Handover: the owner is handing this thread over to another agent (%s) that starts without this conversation. Write the handover now as your whole reply, in Markdown: the goal, what is done, the current state (branch, PR, uncommitted changes), open items and decisions, and exactly how to continue. Do not change files or run anything else.", name(to))
 	if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: text, From: FromHandover}, ch); err != nil {
 		return "", err

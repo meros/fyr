@@ -20,10 +20,8 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/attach"
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/cli/agycli"
-	"github.com/meros/fyr/internal/cli/claudecli"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/runner"
@@ -40,24 +38,22 @@ func authOf(p provider.Profile) cli.Auth {
 }
 
 // cliID normalizes a profile's CLI adapter id ("" is claude).
-func cliID(id string) string {
-	if id == "" {
-		return claudecli.ID
-	}
-	return id
-}
+func cliID(id string) string { return adapters.ID(id) }
 
 // adapter is the CLI adapter a profile runs on.
 func (m *Manager) adapter(p provider.Profile) (cli.Adapter, error) {
-	id := cliID(p.CLI)
+	return m.adapterFor(p.CLI)
+}
+
+// adapterFor is the CLI adapter for a CLI id: the test hook cfg.Adapters
+// first, then the built-in registry. An unknown id is an error.
+func (m *Manager) adapterFor(id string) (cli.Adapter, error) {
+	id = cliID(id)
 	if a, ok := m.cfg.Adapters[id]; ok {
 		return a, nil
 	}
-	switch id {
-	case claudecli.ID:
-		return claudecli.Adapter{}, nil
-	case agycli.ID:
-		return agycli.Adapter{}, nil
+	if a, ok := adapters.Lookup(id); ok {
+		return a, nil
 	}
 	return nil, fmt.Errorf("no CLI adapter %q", id)
 }
@@ -369,7 +365,7 @@ func (m *Manager) releaseCgroup(s *session) {
 // another turn's. An empty msg takes the next result.
 type waiter struct {
 	msg string
-	ch  chan claude.Msg
+	ch  chan cli.Msg
 }
 
 func New(host Host, cfg Config) *Manager {
@@ -846,9 +842,9 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 			MCP: l.MCPConfigFile != ""})
 	}
 	c, err := ad.Start(l, cli.Handlers{
-		CanUseTool: func(req claude.Msg) claude.Msg { return m.canUseTool(s, req) },
+		CanUseTool: func(req cli.Msg) cli.Msg { return m.canUseTool(s, req) },
 		Cancel:     func(reqID string) { m.cancelRequest(s, reqID) },
-		Hook:       func(id string, in claude.Msg) claude.Msg { return m.hook(s, id, in) },
+		Hook:       func(id string, in cli.Msg) cli.Msg { return m.hook(s, id, in) },
 	})
 	if err != nil {
 		dropToken()

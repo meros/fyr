@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"net/http"
 	"strings"
 	"sync"
@@ -254,7 +255,10 @@ func (r *Registry) QuotaProfiles() []quota.Profile {
 // status is ready, needs-login or needs-key, with what to do.
 func (r *Registry) status(p Provider) (string, string) {
 	_, kerr := r.key(p)
-	ad := AdapterFor(p.CLI)
+	ad, err := adapterFor(p.CLI)
+	if err != nil {
+		return NeedsLogin, "Fyr on this host cannot run this provider: " + err.Error() + "."
+	}
 	switch p.Auth.Kind {
 	case cli.APIKey:
 		if kerr != nil {
@@ -339,10 +343,14 @@ func (r *Registry) List() []DTO {
 	now := time.Now()
 	all := r.Providers()
 	for _, p := range all {
-		ad := AdapterFor(p.CLI)
+		efforts := []string{}
+		ad, _ := adapterFor(p.CLI)
+		if ad != nil {
+			efforts = ad.Caps().Efforts
+		}
 		d := DTO{ID: p.ID, Name: p.Name, Kind: p.Kind(), CLI: p.CLI, Color: p.Color, Auth: string(p.Auth.Kind), ConfigDir: p.Auth.ConfigDir,
 			BaseURL: p.Endpoint.BaseURL, ModelEnv: p.Endpoint.ModelEnv, Models: p.Models, DefaultModel: p.DefaultModel,
-			DefaultEffort: p.DefaultEffort, Efforts: ad.Caps().Efforts, Quota: p.quotaSpec().Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects}
+			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec().Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects}
 		// The login first: a status read after it sees what a finished login left.
 		d.Login = r.login(p.ID)
 		d.Status, d.Need = r.status(p)
@@ -552,12 +560,10 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 	if create {
 		kind, _ := str("kind")
 		if v, ok := str("cli"); ok && v != "" {
-			switch v {
-			case claudecli.ID, agycli.ID:
-				p.CLI = v
-			default:
+			if _, known := adapters.Lookup(v); !known {
 				return p, fmt.Errorf("unknown CLI %q", v)
 			}
+			p.CLI = v
 		}
 		switch kind {
 		case KindAccount:
@@ -599,7 +605,10 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 			}
 		}
 	}
-	ad := AdapterFor(p.CLI)
+	ad, err := adapterFor(p.CLI)
+	if err != nil {
+		return p, err
+	}
 	_, setsDefault := a["defaultModel"].(string)
 	if raw, ok := a["models"].([]any); ok {
 		var ids []string

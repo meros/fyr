@@ -272,7 +272,7 @@ func fakeLaunch(t *testing.T) cli.Launch {
 
 func TestEnvAndArgs(t *testing.T) {
 	a := Adapter{}
-	if a.ID() != "agy" || !cli.Accepts(a, cli.CLILogin) || !cli.Accepts(a, cli.APIKey) {
+	if a.ID() != "agy" || !slices.Contains(a.Caps().Auth, cli.CLILogin) || !slices.Contains(a.Caps().Auth, cli.APIKey) {
 		t.Fatalf("caps: %+v", a.Caps())
 	}
 	env, err := a.Env(cli.Launch{Auth: cli.Auth{Kind: cli.CLILogin}})
