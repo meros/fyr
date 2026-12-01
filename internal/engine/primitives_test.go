@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
@@ -235,7 +234,7 @@ func TestOneTurnParser(t *testing.T) {
 	id := bareThread(t, e)
 	e.record(id,
 		core.Event{Type: "user", Data: map[string]any{"text": "typed on the view", "from": "view-typed"}},
-		core.Event{Type: "user", Data: map[string]any{"text": "carry on", "from": agent.FromHandover}},
+		core.Event{Type: "user", Data: map[string]any{"text": "carry on", "from": core.FromHandover}},
 		core.Event{Type: "msg", Data: map[string]any{"type": "assistant", "parent_tool_use_id": nil, "message": map[string]any{"content": []any{
 			map[string]any{"type": "text", "text": "Done åäö"}, map[string]any{"type": "tool_use", "name": "Bash", "input": map[string]any{"command": "ls"}}}}}})
 	evs, _ := st.EventsFor(id, 0, 100, false)

@@ -28,6 +28,12 @@ const (
 
 func (a Args) Str(k string) string { s, _ := a[k].(string); return s }
 
+// FromView marks a message sent by a press in the live view (V0.37).
+const FromView = "view"
+
+// FromHandover marks the messages Fyr sends during a handover (V0.45).
+const FromHandover = "handover"
+
 // Effect is work an Action asks the host to do after its state change is
 // stored. Apply never performs effects itself, so it stays pure.
 type Effect struct {

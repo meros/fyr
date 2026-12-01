@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 	"github.com/meros/fyr/internal/cli/adapters"
+	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"os"
 	"path/filepath"
@@ -34,24 +35,10 @@ type Conversations interface {
 // CLI and Git are populated for cross-host handover inspection (decision 0039,
 // V0.trans-host-handover).
 type Plan struct {
-	Rung string       `json:"rung"`
-	Note string       `json:"note,omitempty"`
-	CLI  string       `json:"cli,omitempty"`
-	Git  *HandoverGit `json:"git,omitempty"`
-}
-
-// HandoverGit summarizes the source checkout's git state so the handover
-// dialog can inform the owner about uncommitted/unpushed work and the target
-// host can inject host-move context (decision 0039, V0.trans-host-handover).
-type HandoverGit struct {
-	Repo     string `json:"repo,omitempty"`
-	Branch   string `json:"branch,omitempty"`
-	Default  string `json:"default,omitempty"`
-	Head     string `json:"head,omitempty"`
-	Ahead    int    `json:"ahead,omitempty"`
-	Unpushed int    `json:"unpushed,omitempty"`
-	Dirty    int    `json:"dirty,omitempty"`
-	Worktree bool   `json:"worktree,omitempty"`
+	Rung string            `json:"rung"`
+	Note string            `json:"note,omitempty"`
+	CLI  string            `json:"cli,omitempty"`
+	Git  *core.HandoverGit `json:"git,omitempty"`
 }
 
 // BriefTimeout bounds the source's handover turn (rung 3).
@@ -99,7 +86,7 @@ func (m *Manager) HandoverPlan(threadID, profile string) Plan {
 		return Plan{Rung: RungAdopt, Note: "No such thread"}
 	}
 	from := m.cfg.Profile(t.Profile)
-	p := Plan{Rung: RungResume, CLI: cliID(from.CLI), Git: readHandoverGit(t.Cwd)}
+	p := Plan{Rung: RungResume, CLI: cliID(from.CLI), Git: gitwt.ReadHandover(t.Cwd)}
 	if profile != "" {
 		to := m.cfg.Profile(profile)
 		if cliID(from.CLI) != cliID(to.CLI) {
@@ -199,7 +186,7 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 		if lines := core.OpenChangesText(&t); lines != "" {
 			first += "\n\n" + lines
 		}
-		if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: first, From: FromHandover}, nil); err != nil {
+		if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: first, From: core.FromHandover}, nil); err != nil {
 			log.Printf("thread %s: handover first message: %v", threadID, err)
 		}
 	}
@@ -319,7 +306,7 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 	}
 	ch := make(chan cli.TurnEnded, 1)
 	text := fmt.Sprintf("[Fyr] Handover: the owner is handing this thread over to another agent (%s) that starts without this conversation. Write the handover now as your whole reply, in Markdown: the goal, what is done, the current state (branch, PR, uncommitted changes), open items and decisions, and exactly how to continue. Do not change files or run anything else.", name(to))
-	if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: text, From: FromHandover}, ch); err != nil {
+	if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: text, From: core.FromHandover}, ch); err != nil {
 		return "", err
 	}
 	res, err := wait(ch)

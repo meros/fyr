@@ -2,9 +2,9 @@ package server
 
 import (
 	"errors"
+	"github.com/meros/fyr/internal/core"
 	"net/http"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/engine"
 )
@@ -20,7 +20,7 @@ type handoverExportRequest struct {
 type handoverExportResponse struct {
 	Thread         *engine.ThreadExport `json:"thread,omitempty"`
 	CLI            string               `json:"cli,omitempty"`
-	Git            *agent.HandoverGit   `json:"git,omitempty"`
+	Git            *core.HandoverGit    `json:"git,omitempty"`
 	Conversation   string               `json:"conversation,omitempty"`
 	SessionArchive []byte               `json:"sessionArchive,omitempty"`
 	SessionNote    string               `json:"sessionNote,omitempty"`
@@ -106,7 +106,7 @@ type handoverImportRequest struct {
 	Summary        string                 `json:"summary,omitempty"`
 	LiveView       bool                   `json:"liveView,omitempty"`
 	PR             *engine.ExportedPR     `json:"pr,omitempty"`
-	Git            *agent.HandoverGit     `json:"git,omitempty"`
+	Git            *core.HandoverGit      `json:"git,omitempty"`
 	Events         []engine.ExportedEvent `json:"events,omitempty"`
 }
 
@@ -165,7 +165,7 @@ func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
 		PR:           req.PR,
 		Git:          req.Git,
 		Events:       req.Events,
-	}, agent.HandoverInReq{
+	}, core.HandoverInReq{
 		FromHostID:     req.FromHostID,
 		FromHostName:   req.FromHostName,
 		FromThreadID:   req.FromThreadID,

@@ -1,4 +1,4 @@
-package agent
+package gitwt
 
 import (
 	"os"
@@ -31,15 +31,15 @@ func TestGitFacts(t *testing.T) {
 	run(work, "commit", "-q", "--allow-empty", "-m", "one")
 	run(work, "commit", "-q", "--allow-empty", "-m", "two")
 	os.WriteFile(filepath.Join(work, "a.txt"), []byte("x"), 0o644)
-	g := gitFacts(work)
+	g := Facts(work)
 	if g.Branch != "feat" || g.Ahead != 2 || g.Unpushed != 2 || g.Dirty != 1 || g.Head == "" || g.Base == "" {
 		t.Fatalf("facts before push: %+v", g)
 	}
 	run(work, "push", "-q", "-u", "origin", "feat")
-	if g := gitFacts(work); g.Unpushed != 0 || g.Ahead != 2 {
+	if g := Facts(work); g.Unpushed != 0 || g.Ahead != 2 {
 		t.Fatalf("after push: %+v", g)
 	}
-	if g := gitFacts(dir); g.Branch != "" {
+	if g := Facts(dir); g.Branch != "" {
 		t.Fatalf("outside git: %+v", g)
 	}
 }
@@ -56,7 +56,7 @@ func TestNormalizeRemote(t *testing.T) {
 	}
 }
 
-// review 2026-11-15: gitFacts reads with optional locks off, as gitdiff
+// review 2026-11-15: Facts reads with optional locks off, as gitdiff
 // does, so `git status` after a run never takes the index lock while the
 // agent runs git itself.
 func TestGitFactsNoOptionalLocks(t *testing.T) {
@@ -81,10 +81,10 @@ func TestGitFactsNoOptionalLocks(t *testing.T) {
 		t.Skipf("git init: %v %s", err, out)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	gitFacts(work)
+	Facts(work)
 	b, err := os.ReadFile(log)
 	if err != nil || len(b) == 0 {
-		t.Fatalf("gitFacts ran no git: %v", err)
+		t.Fatalf("Facts ran no git: %v", err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 		if !strings.HasPrefix(line, "0 ") {
@@ -117,7 +117,7 @@ func TestGitEnd(t *testing.T) {
 	git(work, "checkout", "-q", "-b", "feat")
 	git(work, "commit", "-q", "--allow-empty", "-m", "one")
 	head := git(work, "rev-parse", "--short", "HEAD")
-	if g := gitFacts(work); g.Path == "" || g.Head != head {
+	if g := Facts(work); g.Path == "" || g.Head != head {
 		t.Fatalf("facts: %+v", g)
 	}
 	var g Git

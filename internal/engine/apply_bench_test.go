@@ -17,8 +17,8 @@ import (
 func benchThread(b *testing.B) (*Engine, string) {
 	b.Helper()
 	// The production path: the serialization check is sampled.
-	serialAlways = false
-	b.Cleanup(func() { serialAlways = true })
+	SerialCheckEveryApply = false
+	b.Cleanup(func() { SerialCheckEveryApply = true })
 	st, err := store.Open(filepath.Join(b.TempDir(), "fyr.db"))
 	if err != nil {
 		b.Fatal(err)

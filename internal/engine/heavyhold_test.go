@@ -4,11 +4,11 @@ package engine
 
 import (
 	"context"
+	"github.com/meros/fyr/internal/core"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -119,7 +119,7 @@ func TestHeavyHoldTheOwnersStopEndsTheWaitAndKeepsThePlace(t *testing.T) {
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	ctx, cancel := context.WithCancelCause(context.Background())
 	ch := admitAsync(t, e, ctx, HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "tu2"})
-	cancel(agent.HoldEnded{Why: "the owner pressed Stop, which ended Fyr's wait for room"})
+	cancel(core.HoldEnded{Why: "the owner pressed Stop, which ended Fyr's wait for room"})
 	got := answer(t, ch)
 	want := "Heavy job (go test ./...): the owner pressed Stop, which ended Fyr's wait for room; it did not run. Its place in Fyr's heavy-job queue is kept"
 	if !strings.HasPrefix(got.Deny, want) {
@@ -206,7 +206,7 @@ func TestHeavyHoldAnOwedWakeIsNotSwallowedByAnotherHeldCall(t *testing.T) {
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	ctx, cancel := context.WithCancelCause(context.Background())
 	ch := admitAsync(t, e, ctx, HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "tu2"})
-	cancel(agent.HoldEnded{Why: "the owner's message ended Fyr's wait for room"})
+	cancel(core.HoldEnded{Why: "the owner's message ended Fyr's wait for room"})
 	answer(t, ch)
 	sub := admitAsync(t, e, context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "tu3", Subagent: true, Agent: "a1"})
 	e.HeavyDone(a, "tu1")

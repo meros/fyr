@@ -9,25 +9,12 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// ApprovalContext is the trusted project, thread, and owner-message context
-// fed to the tool approval judge (V0.tool-approval-judge).
-type ApprovalContext struct {
-	AutoJudge     bool
-	ProjectName   string
-	ProjectFolder string
-	ThreadTitle   string
-	ThreadBranch  string
-	ThreadProfile string
-	ThreadModel   string
-	Messages      []core.ApprovalMessage
-}
-
 // judgeApproval runs the approval judge for one tool permission request.
 // It returns allow=true ONLY when the judge explicitly returns JSON
 // {"decision":"allow",...} (or an identical tool+input call was already
 // approved in this session). Any error, timeout, or ambiguous output fails
 // closed to allow=false so the owner sees the normal approval card.
-func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, input map[string]any, agentID string, ac ApprovalContext) (allow bool, reason, model string, dur time.Duration, cached bool) {
+func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, input map[string]any, agentID string, ac core.ApprovalContext) (allow bool, reason, model string, dur time.Duration, cached bool) {
 	key := core.CanonicalApprovalKey(tool, input)
 	if key != "" {
 		m.mu.Lock()

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"net/http"
 	"os"
@@ -14,7 +15,6 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/lockwatch"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
@@ -57,7 +57,7 @@ func (w *wiring) wireDeploy() {
 	}
 	// V0.82: a self-deploy makes the landed changes its build holds live.
 	dep.OnShipped = func(s deploy.Shipped) {
-		n := eng.SelfDeployed(agent.NormalizeRemote(s.Remote), s.Build, s.Contains)
+		n := eng.SelfDeployed(gitwt.NormalizeRemote(s.Remote), s.Build, s.Contains)
 		log.Printf("deploy %s (%s): %d changes live", s.Build, s.Commit, n)
 	}
 	// Decision 0027: auto-update installs CI's signed releases only.

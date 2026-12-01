@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/core"
 	"log"
 	"time"
-
-	"github.com/meros/fyr/internal/agent"
 )
 
 // V0.heavy-hold-in-call: a heavy command that cannot be admitted yet waits
@@ -27,7 +26,7 @@ import (
 
 // DefaultHeavyHoldCap is how long a heavy command waits in its tool call
 // before the gate falls back to a deny. The hook's timeout in the CLI must be
-// longer (agent.GateHookTimeout).
+// longer (the agent manager's GateHookTimeout).
 const DefaultHeavyHoldCap = 10 * time.Minute
 
 // HeavyAnswer is the gate hook's answer for a heavy command: Deny refuses it
@@ -40,7 +39,7 @@ type HeavyAnswer struct {
 // it, EndHeldCalls ends it.
 type heldWait struct {
 	signal chan struct{}
-	end    chan agent.HoldEnded
+	end    chan core.HoldEnded
 	// waiting: the gate refused the call once and it waits now, under
 	// heavyMu. A call is registered before its first ask, so that a grant
 	// during that ask signals it, but it counts as held only from here
@@ -49,7 +48,7 @@ type heldWait struct {
 }
 
 // HeavyAdmit answers the gate hook for c and holds the call while c waits
-// (V0.heavy-hold-in-call). ctx ends the wait: its cause, an agent.HoldEnded,
+// (V0.heavy-hold-in-call). ctx ends the wait: its cause, an core.HoldEnded,
 // says how; any other end is the process's, and the thread leaves the queue.
 func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	if ctx == nil {
@@ -83,10 +82,10 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 			e.noteRefused(c)
 			return HeavyAnswer{Deny: e.holdEnded(c, end)}
 		case <-ctx.Done():
-			var end agent.HoldEnded
+			var end core.HoldEnded
 			cause := context.Cause(ctx)
 			if !errors.As(cause, &end) {
-				end = agent.HoldEnded{Why: "the agent's process ended", Drop: true}
+				end = core.HoldEnded{Why: "the agent's process ended", Drop: true}
 			}
 			e.noteRefused(c)
 			return HeavyAnswer{Deny: e.holdEnded(c, end)}
@@ -165,7 +164,7 @@ func (e *Engine) waitedNote(start time.Time, why string) string {
 }
 
 // holdEnded answers a held call whose wait the owner or the process ended.
-func (e *Engine) holdEnded(c HeavyCall, end agent.HoldEnded) string {
+func (e *Engine) holdEnded(c HeavyCall, end core.HoldEnded) string {
 	if end.Drop {
 		e.leaveQueue(c.Thread)
 	}
@@ -247,7 +246,7 @@ func (e *Engine) clearOwed(thread string) {
 }
 
 func (e *Engine) addHeld(c HeavyCall) *heldWait {
-	w := &heldWait{signal: make(chan struct{}, 1), end: make(chan agent.HoldEnded, 1)}
+	w := &heldWait{signal: make(chan struct{}, 1), end: make(chan core.HoldEnded, 1)}
 	e.load.heavyMu.Lock()
 	defer e.load.heavyMu.Unlock()
 	if e.load.heldCalls == nil {
@@ -364,7 +363,7 @@ func (e *Engine) EndHeldCalls(thread, why string, drop bool) int {
 	n := 0
 	for w := range e.load.heldCalls[thread] {
 		select {
-		case w.end <- agent.HoldEnded{Why: why, Drop: drop}:
+		case w.end <- core.HoldEnded{Why: why, Drop: drop}:
 			n++
 		default:
 		}

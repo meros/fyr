@@ -1,4 +1,4 @@
-package agent
+package gitwt
 
 // V0.change-worktree: change_open {workspace: true} makes a worktree of one
 // repo on the change's branch (decision 0019), so two changes never share a
@@ -82,7 +82,7 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 		return core.Workspace{}, fmt.Errorf("%s already exists and is not a worktree on %s; pick another branch", path, branch)
 	}
 	if err := exclude(common); err != nil { // only keeps git status clean; not worth failing the worktree
-		log.Printf("agent: %s not excluded from git status: %v", WorktreeDir, err)
+		log.Printf("gitwt: %s not excluded from git status: %v", WorktreeDir, err)
 	}
 	if _, err := git(main, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
 		if _, err := git(main, "worktree", "add", path, branch); err != nil {

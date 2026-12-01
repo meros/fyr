@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/gitwt"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/store"
@@ -165,7 +165,7 @@ type HandInSpec struct {
 	Summary      string
 	LiveView     bool
 	PR           *ExportedPR
-	Git          *agent.HandoverGit
+	Git          *core.HandoverGit
 	Events       []ExportedEvent
 }
 
@@ -210,7 +210,7 @@ func (e *Engine) prepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 	}
 	actualCwd = cwd
 	if spec.UseWorktree && scratch == "" && spec.Git != nil {
-		actualCwd, worktreeNote = agent.PrepareTargetWorktree(ctx, cwd, spec.Git)
+		actualCwd, worktreeNote = gitwt.PrepareTargetWorktree(ctx, cwd, spec.Git)
 	}
 	title := strings.TrimSpace(spec.Title)
 	if title == "" {
@@ -328,7 +328,7 @@ type HandInResult struct {
 // HandoverIn dependency, and removes the thread again when the session could
 // not start or needs a Brief first. in carries the session half;
 // WorktreeNote is filled here. HandoverIn is called without e.mu.
-func (e *Engine) HandIn(ctx context.Context, spec HandInSpec, in agent.HandoverInReq) (HandInResult, error) {
+func (e *Engine) HandIn(ctx context.Context, spec HandInSpec, in core.HandoverInReq) (HandInResult, error) {
 	if e.HandoverIn == nil {
 		return HandInResult{}, ErrHandInUnsupported
 	}

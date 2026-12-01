@@ -30,6 +30,7 @@ func TestMain(m *testing.M) {
 		fake.Main()
 		os.Exit(0)
 	}
+	SerialCheckEveryApply = true
 	code := m.Run()
 	if missing := unguardedDeps(); code == 0 && len(missing) > 0 {
 		fmt.Fprintf(os.Stderr, "FAIL: V0.182: no guarded test calls %v; call guardDeps in a test that reaches them\n", missing)

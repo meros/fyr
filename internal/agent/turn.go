@@ -2,6 +2,7 @@ package agent
 
 import (
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/gitwt"
 	"github.com/meros/fyr/internal/runner"
 	"log"
 	"strings"
@@ -347,7 +348,7 @@ func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
 		dur = float64(res.Duration.Milliseconds())
 	}
 	data := map[string]any{"interrupted": interrupted, "durationMs": dur, "failure": f}
-	end := core.RunEndedArgs{Failure: f, Git: gitFacts(s.cwd), Data: data} // V0.59 (3): the git facts
+	end := core.RunEndedArgs{Failure: f, Git: gitwt.Facts(s.cwd), Data: data} // V0.59 (3): the git facts
 	if restore {
 		// V0.37: a forced turn that only updated the view keeps the
 		// run's own last words as the summary.

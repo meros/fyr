@@ -123,9 +123,3 @@ const ViewPrompt = `This thread has a live view: a small page pinned above the c
 - A button can also run an action you declared on the view with mcp__fyr__offer_action {on: "view", id, …}: an element with data-action="<id>", or fyr.run("<id>"). Fyr runs it on the user's press: a script exactly as declared, or a prompt to you or a new thread. Use it for an exact step (run the e2e suite, apply the plan); use data-send for a choice.
 - Update the view as the work moves, not only at the end: when you start or finish an item, change the headline and the items that moved. Fyr reminds you after a few minutes without an update.
 - Before you end a turn, update the view if anything it shows changed, or call mcp__fyr__view_unchanged {reason}. Keep it short and current; it is the first thing the user reads.`
-
-// FromView marks a message sent by a press in the live view (V0.37).
-const FromView = "view"
-
-// FromHandover marks the messages Fyr sends during a handover (V0.45).
-const FromHandover = "handover"

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/gitwt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -9,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/hostfs"
@@ -235,7 +235,7 @@ func originOf(config string) string {
 			continue
 		}
 		if k, v, ok := strings.Cut(l, "="); in && ok && strings.TrimSpace(k) == "url" {
-			return agent.NormalizeRemote(strings.TrimSpace(v))
+			return gitwt.NormalizeRemote(strings.TrimSpace(v))
 		}
 	}
 	return ""
