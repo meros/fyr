@@ -29,7 +29,7 @@
 /* V0.137: Waiting for a slot. The place in the queue ("#2") stands where the state icon stands; on the desktop it is
    the grip (drag, or Alt+↑/↓). The deploy's own tests sit pinned on top. On the phone the one Reorder mode adds ↑, ↓
    and a handle beside each row (touch: no drag handle beside a swipe row, no hover). */
-.sqn{justify-self:center;grid-row:1;min-width:22px;height:18px;padding:0 3px;display:inline-grid;place-items:center;border-radius:5px;background:var(--sunken);color:var(--ink-muted);font:500 11px/1 var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sqn{justify-self:center;grid-row:1;min-width:22px;height:18px;padding:0 3px;display:inline-grid;place-items:center;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink-muted);font:500 11px/1 var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sqn.grip{width:auto;cursor:grab;letter-spacing:0;font:500 11px/1 var(--ui);font-variant-numeric:tabular-nums}
 .sqn.grip:hover{background:var(--select);color:var(--ink)}
 .sqn.pin{background:transparent;border:1px solid var(--line)}
@@ -40,7 +40,7 @@
 .sqhn.m{padding:8px 16px 2px}
 .sqwhy{padding:2px 8px 4px;font-size:12px;line-height:16px;color:var(--ink-muted)}
 .sqwhy.m{padding:2px 16px 6px;font-size:13px}
-.sqerr{margin:4px 8px;padding:6px 8px;border-radius:6px;background:var(--sunken);color:var(--signal-ink);font:400 12px/16px var(--ui)}
+.sqerr{margin:4px 8px;padding:6px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--signal-ink);font:400 12px/16px var(--ui)}
 .sqmv{display:flex;align-items:center;min-width:0}
 .sqmv .sqrow{flex:1;min-width:0}
 .sqmv .mv{padding-right:8px}
@@ -53,10 +53,10 @@
 .sys-msg{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}
 .sys-msg .icw{display:inline-flex;flex:none}
 .sys-acts{display:flex;flex-wrap:wrap;gap:6px;flex:none;align-items:center;max-width:100%}
-.sys[data-quota-out] .btn{flex:none;height:26px;padding:0 10px;border-radius:7px;font-size:12px}
+.sys[data-quota-out] .btn{flex:none;height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:12px}
 
 /* V0.149: the Run card, desktop and phone. The command wraps at any character and never scrolls sideways. */
-.runc{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:680px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);border-left:3px solid var(--beam)}
+.runc{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:680px;padding:10px 12px;border-radius:var(--ui-radius-s);border:1px solid var(--line);background:var(--raised);border-left:3px solid var(--beam)}
 .runc.ok{border-left-color:var(--calm)}
 .runc.failed{border-left-color:var(--signal-ink)}
 .runc.running{border-left-color:var(--harbour)}
@@ -64,15 +64,15 @@
 .runc-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
 .runc-t{font:600 13px/18px var(--ui);color:var(--ink)}
 .runc-why{flex:1 1 14em;min-width:0;font:400 13px/18px var(--ui);color:var(--ink-muted);overflow-wrap:anywhere}
-.runc-cmd{margin:0;padding:8px 10px;border-radius:6px;background:var(--sunken);font:400 12.5px/18px var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;overflow:hidden}
+.runc-cmd{margin:0;padding:8px 10px;border-radius:var(--ui-radius-xs);background:var(--sunken);font:400 12.5px/18px var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;overflow:hidden}
 .runc-cmd.cut{cursor:pointer}
 .runc-cmd.cut:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
 .runc-dir{font:400 12px/16px var(--mono);color:var(--ink-faint);overflow-wrap:anywhere}
 .runc-root{font:400 12px/16px var(--ui);color:var(--ink-muted)}
-.runc-root.no{color:var(--beam-ink);background:var(--beam-wash);padding:6px 8px;border-radius:6px}
+.runc-root.no{color:var(--beam-ink);background:var(--beam-wash);padding:6px 8px;border-radius:var(--ui-radius-xs)}
 .runc-o{display:flex;flex-direction:column;gap:2px;min-width:0}
 .runc-more{align-self:flex-start;font:400 11px/16px var(--ui);color:var(--harbour)}
-.runc-out{margin:0;overflow-x:hidden;padding:6px 8px;border-radius:6px;background:var(--sunken);font:400 11.5px/16px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.runc-out{margin:0;overflow-x:hidden;padding:6px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);font:400 11.5px/16px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .runc-res{font:500 12px/16px var(--ui)}
 .runc-res.ok{color:var(--calm)}
 .runc-res.failed{color:var(--signal-ink)}
@@ -106,7 +106,7 @@
 
 /* 2. The rail: the use Fyr did not admit is a hatched part of the host's meter. */
 /* who it is: a button under the meter (desktop only: the phone has no rail, V0.99 (3)) */
-.rail .rund{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:30px;height:14px;padding:0 3px;border-radius:7px;background:var(--beam-wash);color:var(--beam-ink);font:600 8.5px/9px var(--mono);cursor:pointer}
+.rail .rund{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:30px;height:14px;padding:0 3px;border-radius:var(--ui-radius-s);background:var(--beam-wash);color:var(--beam-ink);font:600 8.5px/9px var(--mono);cursor:pointer}
 .rail .rund svg{flex:none}
 
 
@@ -125,13 +125,13 @@
 .lftb-b{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .lftb-b .err{color:var(--signal-ink)}
 .lftb-a{display:flex;gap:6px;flex:none;align-items:center}
-.lftb .btn{height:26px;padding:0 10px;border-radius:7px;font-size:12px}
+.lftb .btn{height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:12px}
 /* V0.waits-strip: what the agent waits for, above the composer (waits-ui.tsx), one row per watch */
 .wtsb{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px 24px;background:var(--sunken);border-top:1px solid var(--line);font:400 12px/17px var(--ui);color:var(--ink-muted)}
 .wtsb-r{display:flex;align-items:center;gap:10px}
 .wtsb-b{flex:1;min-width:0;overflow-wrap:anywhere}
-.wtsb .btn{flex:none;height:26px;padding:0 10px;border-radius:7px;font-size:12px}
-.rail .rlft{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:14px;padding:0 4px;border:0;border-radius:7px;background:var(--line);color:var(--ink-muted);font:600 8.5px/9px var(--mono);cursor:pointer}
+.wtsb .btn{flex:none;height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:12px}
+.rail .rlft{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:14px;padding:0 4px;border:0;border-radius:var(--ui-radius-s);background:var(--line);color:var(--ink-muted);font:600 8.5px/9px var(--mono);cursor:pointer}
 /* the line in the conversation: what Fyr told the agent */
 .ql.und .qlh{color:var(--beam-ink)}
 
@@ -153,7 +153,7 @@
 .rail .rldx>*{min-width:0;padding:0 4px}
 .rail .rldx:empty{display:none}
 /* V0.157: Settings → Sign-in (decision 0030 3.4), desktop and phone from the same rows. */
-.set .qrimg { display: block; margin: 8px auto; max-width: 100%; height: auto; background: #fff; border-radius: 8px; }
+.set .qrimg { display: block; margin: 8px auto; max-width: 100%; height: auto; background: #fff; border-radius: var(--ui-radius-s); }
 .set .linkout { width: 100%; box-sizing: border-box; }
 .set .codein { display: inline-flex; gap: 8px; align-items: center; }
 .set .codein input { width: 9.5em; letter-spacing: .08em; }
@@ -233,7 +233,7 @@ img{-webkit-user-drag:none}
 .slide{position:absolute;left:0;top:0;display:block;pointer-events:none;z-index:0}
 .slide.ready{transition:translate var(--spring-ms) var(--spring),width var(--spring-ms) var(--spring),height .2s ease-out,opacity .15s}
 .slide.under{background:var(--ink);border-radius:2px 2px 0 0}
-.m-strip>.slide{background:var(--raised);border-radius:12px;box-shadow:0 0 0 1px var(--line),var(--lift-1)}
+.m-strip>.slide{background:var(--raised);border-radius:var(--ui-radius-m);box-shadow:0 0 0 1px var(--line),var(--lift-1)}
 .seg>.slide{background:var(--night)}
 .chg-seg>.slide{background:var(--select)}
 :is(.m-strip,.seg,.chg-seg,.tabs,.m-tabs,.htabs)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
@@ -249,7 +249,7 @@ img{-webkit-user-drag:none}
 :is(.btn.p,.m-bt.p,.m-send,.m-bnew)[data-pressed]{filter:brightness(.86)}
 /* icon buttons get a soft well */
 :is(.b44,.ibtn,.dh .x,.att-b,.att-x,.src-x,.m-load,.m-bi)[data-pressed]{opacity:1;background-color:var(--select);scale:.92;transition-duration:.05s}
-.m-bi{border-radius:14px}
+.m-bi{border-radius:var(--ui-radius-m)}
 /* rows and menu items light up in place */
 :is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.cand,.slash-i,.tl,.al.click,.rw,.one,.m-mv){transition:background-color .24s ease-out,scale .34s var(--spring)}
 :is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.cand,.slash-i,.tl,.al.click,.rw,.one)[data-pressed]{opacity:1;background-color:var(--select);transition-duration:.04s}
@@ -313,7 +313,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-bh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font:500 11px/16px var(--ui);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}
 .st-more{font:500 12px/16px var(--ui);letter-spacing:0;text-transform:none;color:var(--harbour)}
 .st-more:hover{text-decoration:underline}
-.st-mv{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;margin-bottom:6px;background:var(--raised);border:1px solid var(--line);border-left:3px solid var(--beam);border-radius:8px}
+.st-mv{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;margin-bottom:6px;background:var(--raised);border:1px solid var(--line);border-left:3px solid var(--beam);border-radius:var(--ui-radius-s)}
 .st-mvt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .st-tt{display:flex;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
 .st-mvt small{display:block;color:var(--ink-muted);font-size:12px}
@@ -321,7 +321,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-err{color:var(--signal-ink)!important}
 .st-act{min-width:76px;justify-content:center}
 .st-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-.st-tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px 12px;background:var(--raised);border:1px solid var(--line);border-radius:8px}
+.st-tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px 12px;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s)}
 .st-tile:hover,.st-mv:hover{border-color:var(--line-strong)}
 .st-mv:hover{border-left-color:var(--beam)}
 .st-line{display:flex;align-items:center;gap:6px;color:var(--ink-muted);font-size:12px}
@@ -329,7 +329,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 @keyframes st-pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.st-dot{animation:none}}
 .st-meta{font:400 11px/14px var(--ui);color:var(--ink-faint);font-variant-numeric:tabular-nums}
-.st-calm{padding:16px;margin-bottom:22px;border:1px dashed var(--line);border-radius:8px;color:var(--ink-muted);text-align:center}
+.st-calm{padding:16px;margin-bottom:22px;border:1px dashed var(--line);border-radius:var(--ui-radius-s);color:var(--ink-muted);text-align:center}
 .st-log{list-style:none;margin:0;padding:0}
 .st-ev{display:flex;gap:10px;width:100%;padding:5px 0;border-bottom:1px solid var(--line);color:var(--ink);min-width:0}
 .st-ev:hover{background:var(--sunken)}
@@ -339,11 +339,11 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-k.failed{color:var(--signal-ink)}
 .st-lmore{padding:5px 0 0 54px;color:var(--ink-faint);font-size:12px}
 .st-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.st-num{display:flex;flex-direction:column;min-width:0;padding:8px 12px;background:var(--raised);border:1px solid var(--line);border-radius:8px}
+.st-num{display:flex;flex-direction:column;min-width:0;padding:8px 12px;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s)}
 .st-num b{font:600 22px/28px var(--ui);color:var(--ink)}
 .st-num span{color:var(--ink-muted);font-size:12px}
 .st-num small{color:var(--ink-faint);font-size:11px}
-.st-chart{position:relative;padding:0;background:var(--raised);border:1px solid var(--line);border-radius:8px;overflow:hidden;touch-action:pan-y}
+.st-chart{position:relative;padding:0;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden;touch-action:pan-y}
 .st-chart svg{display:block}
 .st-grid{stroke:var(--line);stroke-width:1}
 .st-ax{font:400 10px var(--ui);fill:var(--ink-faint);font-variant-numeric:tabular-nums}
@@ -352,7 +352,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-now{fill:var(--harbour);stroke:var(--raised);stroke-width:2}
 .st-mg{fill:var(--calm);stroke:var(--raised);stroke-width:2}
 .st-cross{stroke:var(--line-strong);stroke-width:1;stroke-dasharray:2 2}
-.st-tip{position:absolute;top:6px;transform:translateX(-50%);max-width:240px;padding:4px 8px;background:var(--raised);border:1px solid var(--line-strong);border-radius:6px;font-size:12px;color:var(--ink-muted);pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.st-tip{position:absolute;top:6px;transform:translateX(-50%);max-width:240px;padding:4px 8px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-xs);font-size:12px;color:var(--ink-muted);pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .st-tip b{color:var(--ink)}
 .st-tip .ell{max-width:224px}
 .st-sys{flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 36px;border-top:1px solid var(--line);background:var(--surface);color:var(--ink-muted);font-size:12px}
@@ -408,7 +408,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lcsrc{margin:0;font:400 11px/14px var(--ui);color:var(--ink-faint)}
 /* V0.popover-place: the popover. The outer box is placed (card-ui.tsx HoverCard) and carries the nub; the inner one
    scrolls when the room on its side is short. The nub is a square turned 45°, half outside the edge that faces the anchor. */
-.lcpop{position:fixed;z-index:60;width:340px;max-width:calc(100vw - 16px);background:var(--raised);border:1px solid var(--line-strong);border-radius:10px;box-shadow:var(--lift-2);pointer-events:none}
+.lcpop{position:fixed;z-index:60;width:340px;max-width:calc(100vw - 16px);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);pointer-events:none}
 .lcpop-in{padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;border-radius:inherit}
 .lcpop::before{content:"";position:absolute;width:10px;height:10px;background:var(--raised);border:1px solid var(--line-strong);transform:rotate(45deg)}
 .lcpop[data-side=below]::before{top:-6px;left:calc(var(--nub,20px) - 6px);border-right:0;border-bottom:0}
@@ -423,12 +423,12 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .ftip{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--on-night);
   z-index:90;max-width:min(320px,calc(100vw - 16px));pointer-events:none;display:none}
 .ftip.on{display:block} /* never takes a press: a click meant for the button under it still lands there */
-.ftip-in{background:var(--night);border-radius:7px;padding:5px 9px 6px;font:500 12px/16px var(--ui);letter-spacing:.005em;
+.ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:5px 9px 6px;font:500 12px/16px var(--ui);letter-spacing:.005em;
   box-shadow:0 4px 14px rgba(20,14,8,.18),0 1px 3px rgba(20,14,8,.14);white-space:pre-line;overflow-wrap:anywhere;
   display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:3px;text-wrap:pretty}
 .ftip-t{min-width:0}
 .ftip-k{display:inline-flex;align-items:center;gap:4px;color:color-mix(in srgb,var(--on-night) 62%,transparent);font-weight:400;white-space:nowrap;margin-left:auto}
-.ftip-k kbd{font:500 10.5px/14px var(--mono);min-width:16px;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--on-night) 14%,transparent);
+.ftip-k kbd{font:500 10.5px/14px var(--mono);min-width:16px;padding:0 4px;border-radius:var(--ui-radius-xs);background:color-mix(in srgb,var(--on-night) 14%,transparent);
   border:1px solid color-mix(in srgb,var(--on-night) 20%,transparent);color:var(--on-night)}
 .ftip::before{content:"";position:absolute;width:8px;height:8px;background:var(--night);transform:rotate(45deg);border-radius:1px}
 .ftip[data-side=above]::before{bottom:-3px;left:calc(var(--nub,16px) - 4px)}
@@ -443,7 +443,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .ftip[data-side=right]{--ftip-dx:-3px}
 @media (forced-colors:active){.ftip-in{border:1px solid CanvasText}}
 .lcpop .lcf{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line);font:400 11px/14px var(--ui);color:var(--ink-faint)}
-.rail .rldr:focus-visible{outline:2px solid var(--harbour);outline-offset:2px;border-radius:4px}
+.rail .rldr:focus-visible{outline:2px solid var(--harbour);outline-offset:2px;border-radius:var(--ui-radius-xs)}
 /* V0.next-step-dock: a Run card in the dock above the composer, short; the full card points to it while it waits */
 .dockrun .ab{gap:8px}
 .dockrun .ab>.q{margin-bottom:0}
@@ -462,7 +462,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .dockrun.chiprun{margin:0;max-height:none}
 /* V0.agent-pill: provider · model · effort in one pill (agent-ui.tsx), on both fronts. Hairlines part the segments; a
    segment that picks lights on hover and holds its select laid over it. */
-.agp{display:inline-flex;align-items:stretch;min-width:0;flex:0 1 auto;overflow:hidden;border-radius:12px;background:var(--sunken);color:var(--ink-muted);white-space:nowrap;--knock:var(--sunken)}
+.agp{display:inline-flex;align-items:stretch;min-width:0;flex:0 1 auto;overflow:hidden;border-radius:var(--ui-radius-m);background:var(--sunken);color:var(--ink-muted);white-space:nowrap;--knock:var(--sunken)}
 .agp.chip{height:24px;padding:0;gap:0;font:500 12px/16px var(--ui)}
 .ags{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 8px;min-width:0;flex:0 1 auto}
 .ags+.ags{box-shadow:inset 1px 0 0 var(--line)}
@@ -477,15 +477,15 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .agb i{width:3px;border-radius:1px;background:var(--line-strong)}
 .agb i.on{background:currentColor}
 .ags.age .agb{color:var(--ink)}
-.agp.field{display:flex;width:100%;height:34px;border-radius:8px;border:1px solid var(--line-strong);background:var(--raised);font:400 14px/20px var(--ui);color:var(--ink);--knock:var(--raised)}
+.agp.field{display:flex;width:100%;height:34px;border-radius:var(--ui-radius-s);border:1px solid var(--line-strong);background:var(--raised);font:400 14px/20px var(--ui);color:var(--ink);--knock:var(--raised)}
 .agp.field .ags{flex:1 1 0;padding:0 10px}
 .agp.field .ags.age{flex:0 0 auto;min-width:96px}
 .agp.field .ags.pick::after{content:"";margin-left:auto;flex:none;width:5px;height:5px;border:solid var(--ink-faint);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
 .agp.field .ags.agm{font-size:13px}
 /* The phone: a 28 px chip in the header row, and a 48 px control (a finger's size) in its forms. */
-.agp.ph.chip{height:28px;border-radius:14px;font-size:13px;min-width:36px}
+.agp.ph.chip{height:28px;border-radius:var(--ui-radius-pill);font-size:13px;min-width:36px}
 .agp.ph.chip .ags.agm{font-size:12px}
-.agp.ph.field{height:48px;border-radius:12px;border-color:var(--line);font-size:15px}
+.agp.ph.field{height:48px;border-radius:var(--ui-radius-m);border-color:var(--line);font-size:15px}
 .agp.ph.field .ags{padding:0 12px}
 /* New thread on the phone: provider · model fills the row up to effort, with no fixed effort floor */
 .agp.ph.field .ags.agv{flex:1 1 0;min-width:0}
@@ -514,7 +514,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .agp.field .ags.agv{flex:1 1 auto}
 /* V0.load-invariants: a broken load invariant, a card at the top of Needs you (invariants-ui.tsx, both fronts) */
 .invc-list{display:flex;flex-direction:column;gap:8px;padding:6px 12px 8px}
-.invc{border:1px solid var(--line);border-left:3px solid var(--signal-ink);border-radius:8px;background:var(--sunken);padding:8px 10px;font:400 12px/17px var(--ui);color:var(--ink-muted);min-width:0}
+.invc{border:1px solid var(--line);border-left:3px solid var(--signal-ink);border-radius:var(--ui-radius-s);background:var(--sunken);padding:8px 10px;font:400 12px/17px var(--ui);color:var(--ink-muted);min-width:0}
 .invc-h{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
 .invc-t{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .invc-w{flex:none}
@@ -525,7 +525,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .invc-n{margin-top:4px}
 .invc-n .err{color:var(--signal-ink)}
 .invc-a{display:flex;gap:6px;margin-top:6px}
-.invc .btn{height:26px;padding:0 10px;border-radius:7px;font-size:12px}
+.invc .btn{height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:12px}
 /* V0.arrived-from: the bar after an answer moved the owner to this thread. It slides in with a wash that fades, so
    the switch is seen; the phone's (.m) buttons are 44 px for touch. */
 .arrived{flex:none;display:flex;align-items:center;gap:10px;padding:8px 24px;background:var(--harbour-wash);border-bottom:1px solid var(--line);font-size:13px;animation:arr-in .35s ease-out,arr-wash 2.4s ease-out}
@@ -533,7 +533,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .arrived .arr-tx{flex:1;display:flex;gap:6px;min-width:0;align-items:baseline;color:var(--ink-muted)}
 .arrived .arr-tx b{color:var(--ink);font-weight:600;flex:0 1 auto}
 .arrived .arr-tx span{flex:0 1 auto}
-.arrived button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:6px;padding:3px 10px;font:inherit;cursor:pointer;flex:none}
+.arrived button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:var(--ui-radius-xs);padding:3px 10px;font:inherit;cursor:pointer;flex:none}
 .arrived .arr-x{border-color:transparent;background:none;color:var(--ink-muted);padding:3px 6px}
 .arrived.m{padding:6px 12px}
 .arrived.m .arr-tx{flex-direction:column;gap:0;align-items:stretch}
@@ -556,14 +556,14 @@ button.chip.wake:hover{color:var(--ink)}
 :root select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--ink-muted) 50%),linear-gradient(135deg,var(--ink-muted) 50%,transparent 50%);background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px;background-repeat:no-repeat;text-overflow:ellipsis}
 
 /* V0.ask-cancel: the question card's quiet controls: Cancel in the header, Back and Skip in the footer */
-.ask .ahx{flex:none;height:22px;padding:0 7px;border-radius:6px;font:500 12px/16px var(--ui);color:var(--ink-muted)}
+.ask .ahx{flex:none;color:var(--ink-muted)} /* size and radius from .ui-btn.xs, like the other card-header buttons */
 .ask .ahx:hover{background:var(--raised);color:var(--ink)}
-.ask .askf .askb{flex:none;height:30px;padding:0 8px;border-radius:8px;font:500 13px/18px var(--ui);color:var(--ink-muted)}
+.ask .askf .askb{flex:none;color:var(--ink-muted)} /* size and radius from .ui-btn.sm: the same 28 px as the footer's other button */
 .ask .askf .askb:hover{background:var(--sunken);color:var(--ink)}
 .ask .askf .askb.on{color:var(--harbour)}
 
 /* V0.setup-wizard: the "Set up · X of 6" inbox card and Settings → Setup wizard (decision 0037) */
-.setup-card{display:flex;flex-direction:column;gap:4px;width:calc(100% - 16px);margin:8px 8px 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
+.setup-card{display:flex;flex-direction:column;gap:4px;width:calc(100% - 16px);margin:8px 8px 4px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
 .setup-card:hover{background:var(--raised)}
 .setup-card.phone{width:calc(100% - 24px);margin:8px 12px 4px;min-height:44px}
 .setup-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 13px/18px var(--ui)}
@@ -572,7 +572,7 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-wiz{display:flex;flex-direction:column;gap:10px}
 .setup-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .setup-prog{font:600 13px/18px var(--ui);color:var(--ink-muted)}
-.setup-step{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:6px}
+.setup-step{border:1px solid var(--line);border-radius:var(--ui-radius-s);padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:6px}
 .setup-step-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 14px/20px var(--ui)}
 .setup-step-h strong{flex:1;min-width:0;overflow-wrap:anywhere}
 .setup-pill{flex:none;font:500 11px/16px var(--ui);padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--ink-muted)}
@@ -581,16 +581,16 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-pill.miss{color:var(--warn, #d97706)}
 .setup-why{margin:0;font:400 13px/18px var(--ui);color:var(--ink-muted)}
 .setup-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
-.setup-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;background:var(--sunken);font:400 13px/18px var(--ui)}
+.setup-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--ui-radius-s);background:var(--sunken);font:400 13px/18px var(--ui)}
 .setup-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.setup-repo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--sunken)}
+.setup-repo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--sunken)}
 .setup-repo-info{display:flex;flex-direction:column;min-width:0;font:400 12px/16px var(--ui);color:var(--ink-muted)}
 .setup-repo-info strong{font:500 13px/18px var(--ui);color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .setup-qr{align-items:center;text-align:center}
-.setup-qr-svg svg{width:180px;height:180px;background:#fff;padding:8px;border-radius:8px}
+.setup-qr-svg svg{width:180px;height:180px;background:#fff;padding:8px;border-radius:var(--ui-radius-s)}
 .setup-qr-url{font-size:11px;word-break:break-all;color:var(--ink-muted)}
 .setup-err{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px}
 
 /* V0.usage-page: today's tokens per hour on the status home, framed like the day chart above it (both fronts). */
-.st-tokens .ug-chart.st-ug{background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:10px 12px 8px}
+.st-tokens .ug-chart.st-ug{background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);padding:10px 12px 8px}
 .st-tokens .ug-days{height:64px}

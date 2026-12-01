@@ -11,9 +11,9 @@
 .ri{border-radius:var(--r-m)}
 .ri.on{box-shadow:var(--lift-1)}
 .ri .n{font-weight:600}
-.search{border-radius:10px}
+.search{border-radius:var(--ui-radius-s)}
 .rw{border-radius:var(--r-m);padding:9px 10px}
-.tile{border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,var(--raised))} /* a soft wash: --sunken is a black hole in the dark */
+.tile{border-radius:var(--ui-radius-s);background:color-mix(in srgb,var(--ink) 6%,var(--raised))} /* a soft wash: --sunken is a black hole in the dark */
 .rw.sel .tile{background:color-mix(in srgb,var(--ink) 6%,var(--select))}
 .pr{border-radius:999px}
 /* Section heads (V0.section-bands): the band is gone on both fronts; the title and its count carry the section */
@@ -24,24 +24,24 @@
 :is(.sec,.m-sec) .sti:not(.att):not(.none) .n{background:var(--sunken)}
 
 /* Buttons and fields */
-.btn:not(.ui-btn){border-radius:10px;border-color:var(--line);box-shadow:var(--lift-1)}
+.btn:not(.ui-btn){border-radius:var(--ui-btn-radius);border-color:var(--line);box-shadow:var(--lift-1)}
 .btn:not(.ui-btn).p kbd{border-color:color-mix(in srgb,var(--on-night) 25%,transparent)}
 /* one disabled look: waiting, not a grey slab */
 .btn:not(.ui-btn)[disabled]{color:var(--ink-faint);box-shadow:none;background:transparent}
 .btn:not(.ui-btn)[disabled] kbd{opacity:.7}
 .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{opacity:1;background:color-mix(in srgb,var(--ink) 6%,var(--raised));border-color:var(--line);color:var(--ink-faint);box-shadow:none}
 .btn:not(.ui-btn).p[disabled] kbd{color:var(--ink-faint);border-color:var(--line)}
-.fld input,.fld select,.fld textarea{border-color:var(--line);border-radius:10px}
+.fld input,.fld select,.fld textarea{border-color:var(--line);border-radius:var(--ui-radius-s)}
 .fld :is(input,select,textarea):focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 4px color-mix(in srgb,var(--harbour) 14%,transparent)}
-.agp.field{border-radius:10px;border-color:var(--line);height:36px}
+.agp.field{border-radius:var(--ui-radius-s);border-color:var(--line);height:36px}
 .agp.field .ags.agm{font-size:14px}
 .ags .agmn{font-family:var(--ui);font-weight:500;font-size:inherit}
-.sr select{border-color:var(--line);border-radius:10px;height:34px}
+.sr select{border-color:var(--line);border-radius:var(--ui-radius-s);height:34px}
 
 /* Dialogs */
-.dlg{border-color:var(--line);border-radius:18px}
+.dlg{border-color:var(--line);border-radius:var(--ui-radius-l)}
 .dh{height:52px;padding:0 10px 0 20px;font-size:15px}
-.dh .x{border-radius:8px}
+.dh .x{border-radius:var(--ui-radius-s)}
 .dh .x:focus-visible{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--harbour) 22%,transparent)}
 .dlg :focus-visible{outline-color:color-mix(in srgb,var(--harbour) 55%,transparent);outline-offset:2px}
 
@@ -85,7 +85,7 @@
 .runc.prose:not(.ui-card){border:1px solid var(--line);box-shadow:none}
 .invc{border-left-width:1px;border-color:color-mix(in srgb,var(--signal-ink) 30%,var(--line))}
 .dl.pk{box-shadow:none}
-.cmp{border-color:var(--line);border-radius:18px;box-shadow:var(--lift-2)}
+.cmp{border-color:var(--line);border-radius:var(--ui-radius-l);box-shadow:var(--lift-2)}
 
 /* Home: one primary action (the first card's), the rest outlined; tiles and numbers lift instead of framing */
 .st-mv,.st-mv:hover{border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--lift-1)}
@@ -97,7 +97,7 @@
 .st-tile:hover{border-color:var(--line)}
 .st-num{padding:12px 14px;gap:2px}
 .st-area{opacity:.10}.st-ln{stroke-width:1.5}.st-grid{stroke-dasharray:2 4}
-.st-tip{border-color:var(--line);border-radius:8px;box-shadow:var(--lift-2)}
+.st-tip{border-color:var(--line);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2)}
 
 /* Settings */
 .sr.two{flex-wrap:wrap;row-gap:8px}
@@ -106,7 +106,7 @@
 .sr.bad{box-shadow:none;background:color-mix(in srgb,var(--signal-ink) 6%,transparent)}
 
 /* Phone */
-.m-mv{border-radius:14px}
+.m-mv{border-radius:var(--ui-radius-m)}
 .m-seg .n{font-weight:600}
 
 /* ---- V0.depth-polish: planes and edges. The colours lose their yellow cast in the tokens (base.css); here the
