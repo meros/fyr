@@ -7,13 +7,11 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,10 +23,7 @@ import (
 
 func ownerCall(data, method, path string, body any) (map[string]any, error) {
 	sock := session.SocketPath(data, session.OwnerSocket)
-	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", sock)
-		}}}
+	c := session.OwnerClient(sock, 10*time.Second)
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)

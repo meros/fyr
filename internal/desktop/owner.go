@@ -16,11 +16,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/session"
 )
 
 // Owner talks to fyrd's owner socket (V0.130, decision 0028): only this
@@ -30,10 +31,7 @@ type Owner struct {
 }
 
 func (o Owner) client(timeout time.Duration) *http.Client {
-	return &http.Client{Timeout: timeout, Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", o.Socket)
-		}}}
+	return session.OwnerClient(o.Socket, timeout)
 }
 
 // Once asks for a one-time sign-in link, as `fyr open` does.
