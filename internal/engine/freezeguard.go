@@ -36,6 +36,7 @@ func (e *Engine) guardTick(s resource.Snapshot) {
 	e.mu.Lock()
 	in.GateHeld, in.GateRan = len(e.gateHeld), e.gateRan // V0.gate-release-paced
 	e.mu.Unlock()
+	in.GateNext = e.gateNext() // V0.gate-release-room
 	if can.Guard {
 		in.Signals = e.SlotSignals()
 		in.Flags = e.flags()
@@ -141,16 +142,7 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 func (e *Engine) releaseGate() string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	next := ""
-	for th := range e.gateHeld {
-		if _, ok := e.threads[th]; !ok { // deleted: no agent to run it again
-			delete(e.gateHeld, th)
-			continue
-		}
-		if next == "" || e.gateBefore(th, next) {
-			next = th
-		}
-	}
+	next := e.nextGateLocked()
 	if next == "" {
 		return ""
 	}
@@ -162,13 +154,44 @@ func (e *Engine) releaseGate() string {
 	return next
 }
 
+// nextGateLocked is the held thread the gate releases next, dropping the
+// deleted ones. Under mu.
+func (e *Engine) nextGateLocked() string {
+	next := ""
+	for th := range e.gateHeld {
+		if _, ok := e.threads[th]; !ok { // deleted: no agent to run it again
+			delete(e.gateHeld, th)
+			continue
+		}
+		if next == "" || e.gateBefore(th, next) {
+			next = th
+		}
+	}
+	return next
+}
+
+// gateNext is the memory the next held command is predicted to take, as
+// admission predicts it (its class's learned peak, else the prior), 0 when
+// none is held or no prediction is wired (V0.gate-release-room).
+func (e *Engine) gateNext() uint64 {
+	e.mu.Lock()
+	th := e.nextGateLocked()
+	class := e.gateHeld[th].class
+	e.mu.Unlock()
+	if th == "" || e.SlotClassNeed == nil {
+		return 0
+	}
+	return e.SlotClassNeed(th, class).Mem
+}
+
 // gateTurn is a held thread's place at the gate: when it was first held, and
 // the order it came in. Two holds can read the same clock (a coarse clock, or
 // two calls between its ticks), and the one held first must still go first,
 // not the one whose random thread id sorts first (V0.gate-order-arrival).
 type gateTurn struct {
-	at  time.Time
-	seq uint64
+	at    time.Time
+	seq   uint64
+	class string // the held command's class (V0.gate-release-room)
 }
 
 // gateBefore says whether held thread a is released before held thread b:

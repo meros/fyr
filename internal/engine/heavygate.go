@@ -229,6 +229,7 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) string {
 			e.gateSeq++
 			since = gateTurn{at: e.Now(), seq: e.gateSeq}
 		}
+		since.class = c.Class
 		e.gateHeld[c.Thread] = since // a released thread held again keeps its place
 	}
 	delete(e.gateReleased, c.Thread)

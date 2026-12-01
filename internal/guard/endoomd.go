@@ -12,8 +12,14 @@ package guard
 // So once the agents' stall has stayed at or over oomd's limit OomdEndAfter,
 // the guard kills one thread's heavy work, never its agent: the frozen work
 // that holds most (it makes no progress, and ending it frees its swap too),
-// else the running heavy work that holds most, never the oldest (one always
-// runs) or a service. The thread is told, and its agent can run it again.
+// else the running heavy work that holds most, the oldest last, never a
+// service. The thread is told, and its agent can run it again.
+//
+// V0.oomd-oldest: the oldest was never ended, so one always runs. On 30 Nov
+// at 11:21 the only heavy work was one thread's pre-push check, which grew to
+// 7.8 GB; the guard logged that it had nothing to end but the oldest for 23 s,
+// and oomd then killed that thread's scope, its agent with it. oomd takes the
+// work either way; ending the job alone keeps the agent.
 
 import (
 	"fmt"
@@ -64,27 +70,33 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 				oldest = th
 			}
 		}
+		pick := func(th string) {
+			owner, best = th, v.Mem(th)
+			held := slices.ContainsFunc(t.in.Held, func(h resource.Holder) bool { return h.Owner == th && !h.Priority })
+			und, cmd = !held, v.Class(th)
+			if und {
+				cmd = ""
+				for _, f := range t.flags {
+					if f.Thread == th {
+						cmd = f.Command
+					}
+				}
+			}
+		}
 		for _, th := range ths {
 			if th == oldest || v.Service(th) {
 				continue
 			}
 			if m := v.Mem(th); owner == "" || m > best {
-				owner, best = th, m
-				held := slices.ContainsFunc(t.in.Held, func(h resource.Holder) bool { return h.Owner == th && !h.Priority })
-				und, cmd = !held, v.Class(th)
-				if und {
-					cmd = ""
-					for _, f := range t.flags {
-						if f.Thread == th {
-							cmd = f.Command
-						}
-					}
-				}
+				pick(th)
 			}
+		}
+		if owner == "" && oldest != "" && !v.Service(oldest) {
+			pick(oldest) // V0.oomd-oldest: else oomd takes its agent too
 		}
 	}
 	if owner == "" {
-		t.once("end:none", fmt.Sprintf("guard: over oomd's limit for %s and no heavy work to end but the oldest (%s)", now.Sub(st.OverOomd).Round(time.Second), SignalsLine(sig)))
+		t.once("end:none", fmt.Sprintf("guard: over oomd's limit for %s and no heavy work to end (%s)", now.Sub(st.OverOomd).Round(time.Second), SignalsLine(sig)))
 		return false
 	}
 	// Running undeclared work is still in cli/ beside the agent: the freeze

@@ -240,6 +240,7 @@ type simKill struct {
 	at        time.Duration
 	thread    string
 	guardable bool
+	ownWork   bool // the victim's own heavy work ran unfrozen
 }
 
 func newSimHost(p simParams) *simHost {
