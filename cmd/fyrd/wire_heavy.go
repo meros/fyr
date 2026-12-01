@@ -86,7 +86,15 @@ func (w *wiring) wireHeavy() {
 		now := time.Now()
 		groups.Bash(c.Thread, c.Command)
 		services.Bash(c.Thread, c.Command)
-		class, text := heavyCmds.Match(c.Command)
+		// V0.heavy-detection: a yarn, npm or make call is heavy when its script
+		// or recipe runs heavy work, read where the thread's shell is.
+		base := ""
+		if t, ok := eng.Thread(c.Thread); ok {
+			base = t.Cwd
+		}
+		dir := calls.Dir(c.Thread, base)
+		calls.Moved(c.Thread, dir, c.Command)
+		class, text := heavyCmds.MatchIn(dir, c.Command)
 		// V0.freeze-controller: a thread that runs heavy work Fyr did not
 		// admit and runs the same command again (the retry of a timeout) has a
 		// class at once, without three finished episodes: the first storm
@@ -147,7 +155,7 @@ func (w *wiring) wireHeavy() {
 			cmd = ep.Command
 		}
 		if cmd != "" {
-			book.Saw(heavy.Seen{Thread: ep.Thread, Command: cmd, At: ep.End, Memory: ep.PeakMem, CPU: ep.MeanCores, Seconds: int(ep.End.Sub(ep.Start).Seconds())})
+			book.Saw(heavy.Seen{Thread: ep.Thread, Command: cmd, At: ep.End, Memory: ep.PeakMem, CPU: ep.MeanCores, Seconds: int(ep.End.Sub(ep.Start).Seconds()), Over: ep.MemOver || ep.Paused})
 		}
 		groups.EndUndeclared(ep.Thread)
 		stops.EndUndeclared(ep.Thread)
