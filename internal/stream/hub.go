@@ -29,7 +29,7 @@ const (
 	FrameQuotaReset = "quotaReset"
 	// FrameTrains are the host's merge trains (V0.merge-train).
 	FrameTrains = "trains"
-	FrameEvent      = "event"
+	FrameEvent  = "event"
 )
 
 // Frame is one Server-Sent Event.
