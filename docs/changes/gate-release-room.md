@@ -13,6 +13,13 @@ While the gate waits for room it logs once: "guard: the gate holds its next comm
 
 (4) **Never interrupt the owner.** Nothing new reaches the owner's screen. A held thread keeps the same Waiting reason it had and waits longer. It is told when its turn comes, as before.
 
-(5) **The simulation.** A new invariant, `release-short`, fails a run where memory goes short within `GateSettle` of the gate letting a held command run. A new scenario, `release-room`, models the incident: a 6 GB dev stack runs as a service, the desktop takes memory for 3 min, and five threads start a learned 3 GB smoke run, so the gate holds them.
+(5) **The simulation.** A new invariant, `release-short`, fails a run where the gate (not the pool's queue) lets a held command run beside other heavy work into less room above the reserve than its class's learned peak, and memory goes short within `GateSettle`. A new scenario, `release-room`, models the incident: a 4 GB dev stack runs as a service, another thread's 3 GB check runs, the desktop takes memory for 3 min, and five threads start a learned 3 GB smoke run, so the gate holds them. `FYR_SIM_ONLY=<scenario>` runs one scenario alone.
+
+| scenario | before | now |
+|---|---|---|
+| `release-room` | `release-short` 3 times (3 GB runs into 2.2–2.6 GB of room); all done in 33 min, longest wait 21 min | no violation; all done in 40 min, longest wait 36 min; critical stall the same (918 s) |
+| `incident-retry` | `release-short` (a 1.2 GB test into 0.0 GB of room) | no violation, the rest of the row unchanged |
+
+The price is time: a held command waits until it fits, not until the stall is calm, so the queue drains more slowly.
 
 Tests: `internal/guard/tick_test.go` (TestReleaseGateWaitsForRoom); `internal/engine/sim_test.go` (TestSimLoad, `release-room`).

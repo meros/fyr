@@ -1014,15 +1014,17 @@ func scenarios() []scenario {
 	add(scenario{name: "oomd-oldest", idle: 4, params: func(p *simParams) { p.SwapCap = 2 * gb }, units: []*simUnit{
 		unit("push", "yarn pre-push:check", "yarn pre-push:check", kAdmitted, 0, 3, 14, 900),
 	}})
-	// 21. V0.gate-release-room: the 1 Dec laptop. A 6 GB dev stack runs as a
-	// service; the desktop takes memory for 3 min while five threads start a
-	// learned 3 GB smoke run, so the gate holds them. Once the stall was calm
-	// the gate let one run every minute while each still ran, into headroom
-	// of 23-27 %, and memory was short again within the minute.
+	// 21. V0.gate-release-room: the 1 Dec laptop. A 4 GB dev stack runs as a
+	// service and another thread's long check beside it; the desktop takes
+	// memory for 3 min while five threads start a learned 3 GB smoke run, so
+	// the gate holds them. Once the stall was calm the gate let one run every
+	// minute while each still ran, into headroom of 23-27 %, and memory was
+	// short again within the minute.
 	{
-		svc := unit("dev", "yarn workspace dev", "", kService, 0, 1, 6, 0)
-		s := scenario{name: "release-room", idle: 1, units: []*simUnit{svc}, soft: map[string]bool{"yarn smoke": true},
-			learned: map[string]resource.Learned{"yarn smoke": learnedClass(2, 3, 300)},
+		svc := unit("dev", "yarn workspace dev", "", kService, 0, 1, 4, 0)
+		chk := unit("mc", "make check", "make check", kAdmitted, 0, 2, 3, 2400)
+		s := scenario{name: "release-room", idle: 1, units: []*simUnit{svc, chk}, soft: map[string]bool{"yarn smoke": true},
+			learned: map[string]resource.Learned{"yarn smoke": learnedClass(2, 3, 300), "make check": learnedClass(2, 3, 1200)},
 			desktop: func(t time.Duration) float64 {
 				if t >= mn && t < 4*mn {
 					return 15 * gb
