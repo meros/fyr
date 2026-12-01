@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"github.com/meros/fyr/internal/engine/tools"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ func TestNamedToolsExist(t *testing.T) {
 		"the changes paragraph":    agent.ChangesPrompt,
 		"the live view prompt":     agent.ViewPrompt,
 		"change_request":           ChangeRequestDesc,
-		"the settle_request words": SettleRequestDesc,
+		"the settle_request words": tools.SettleRequestDesc,
 	}
 	for i, r := range core.GateRules {
 		texts["gate rule "+string(rune('0'+i))] = r.Reason

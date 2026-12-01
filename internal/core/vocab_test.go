@@ -27,7 +27,7 @@ var vocabAllow = map[string][]string{
 	// The name of change_request's ask argument.
 	"internal/engine/change_tools.go": {"ask"},
 	// The name of the ask tool.
-	"internal/engine/ask.go": {"ask"},
+	"internal/engine/tools/ask.go": {"ask"},
 	// The name of the ask tool and change_request's ask argument in approvalDetail.
 	"internal/notify/text.go": {"ask"},
 	// The hub's event name and the front's env key for deploy progress.
