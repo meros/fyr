@@ -37,3 +37,13 @@ test("an unknown effect falls back to its name in words", () => {
   assert.equal(e.yes, "Approve");
   assert.equal(e.no, "Not now");
 });
+
+test("V0.fresh-ci: a merge card on both fronts says when its green ran on an older main", async () => {
+  const { approvalView } = await import("../src/approval-view.ts");
+  const d = eff("pr.merge", { pr: "https://github.com/acme/app/pull/7", change: "c1", head: "abcdef1" });
+  const changes = [{ id: "c1", ciStale: "CI ran on an older main" }] as never;
+  assert.equal(approvalView(d, { changes }).effect?.ciStale, "CI ran on an older main");
+  assert.equal(approvalView(d, { changes: [{ id: "c1" }] as never }).effect?.ciStale, undefined);
+  const { ciStaleLine } = await import("../src/effects.ts");
+  assert.match(ciStaleLine("CI ran on an older main"), /^CI ran on an older main: Fyr does not merge it by itself/);
+});

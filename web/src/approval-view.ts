@@ -2,8 +2,8 @@
 // phone MAllow). Markup stays per front; what the card says does not.
 
 import { describeApproval, type ApprovalText } from "./approvals.ts";
-import { describeEffect, type EffectText } from "./effects.ts";
-import type { Decision, PullRequest } from "./types.ts";
+import { decisionCIStale, describeEffect, type EffectText } from "./effects.ts";
+import type { Change, Decision, PullRequest } from "./types.ts";
 
 interface ApprovalView {
   /** card header word */
@@ -24,10 +24,11 @@ interface ApprovalView {
 }
 
 /** Both fronts show the working folder and the host (the more informative of the two older behaviours). */
-export function approvalView(d: Decision, thread: { cwd?: string; host?: string | null }, pr?: Pick<PullRequest, "url" | "number" | "title"> | null): ApprovalView {
+export function approvalView(d: Decision, thread: { cwd?: string; host?: string | null; changes?: Change[] }, pr?: Pick<PullRequest, "url" | "number" | "title"> | null): ApprovalView {
   const isApproval = d.kind === "approval";
   const approval = isApproval ? describeApproval(d, thread.cwd ?? "") : null;
-  const effect = isApproval ? null : describeEffect(d, pr);
+  const stale = decisionCIStale({ changes: thread.changes ?? [] }, d); // V0.fresh-ci
+  const effect = isApproval ? null : { ...describeEffect(d, pr), ...(stale ? { ciStale: stale } : {}) };
   return {
     label: effect ? effect.label : "Approval",
     title: effect ? effect.title : approval!.title,

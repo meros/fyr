@@ -144,3 +144,111 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	h.e.nudgeTrainOrder()
 	eventually(t, "#2 merged after #1", func() bool { return h.r.n() == 2 })
 }
+
+// V0.fresh-ci: auto-merge needs a green that saw current main. A stale green
+// (its pull_request run was created before main's tip) does not merge; it
+// joins a train of its own, and merges on that train's green, which names
+// main. A fresh green merges at once. In a passed train, main moving by an
+// earlier member's merge keeps the next member fresh; any other move of
+// main makes it stale.
+func TestAutoMergeNeedsFreshCI(t *testing.T) {
+	h := newHarness(t, time.Minute)
+	const repo = "acme/app"
+	sha := func(s string, n int) string { return fmt.Sprintf("%s%02d%036d", s, n, 0) }
+	head := func(n int) string { return sha("aa", n) }
+	url := func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) }
+	t0 := time.Now().Add(-time.Hour)
+	at := func(m int) *time.Time { x := t0.Add(time.Duration(m) * time.Minute); return &x }
+	ids := map[int]string{}
+	observe := func(n int, f func(p *core.PR)) {
+		p := core.PR{URL: url(n), Repo: repo, Number: n, State: core.PROpen, Checks: core.ChecksPass, Head: head(n), MergeState: "CLEAN", Base: "main"}
+		f(&p)
+		coretest.Patch(h.e, ids[n], func(t *core.Thread, now time.Time) []core.Event {
+			core.PRObserved(t, p, now)
+			return nil
+		})
+	}
+	merged := func() int { return h.r.n() }
+	mainM := func(n int) string { return sha("cc", n) }
+	open := func(n int) {
+		ids[n] = h.create(fmt.Sprintf("pr %d", n))
+		h.wait(ids[n], "done", state(core.Done))
+		observe(n, func(p *core.PR) { p.Checks = core.ChecksPending })
+		c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
+		if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr {
+			t.Fatalf("change_request #%d: %s", n, out)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	open(5)
+	open(6)
+	dir := t.TempDir()
+	h.e.mu.Lock()
+	h.e.projects["p_train"] = &core.Project{ID: "p_train", Name: "app", Folder: dir}
+	h.e.mu.Unlock()
+	h.e.train.repos = map[string]string{dir: repo}
+	var mu sync.Mutex
+	var runs [][]int
+	gateMain := mainM(0)
+	h.e.TrainGate = func(_ context.Context, _ string, prs []int) mergetrain.Result {
+		mu.Lock()
+		defer mu.Unlock()
+		runs = append(runs, slices.Clone(prs))
+		return mergetrain.Result{OK: true, Main: gateMain}
+	}
+	h.e.TrainGh = func(context.Context, ...string) ([]byte, error) { return nil, nil }
+	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": repo, "on": true}); !r.OK {
+		t.Fatalf("set: %+v", r)
+	}
+
+	// A fresh green (#6: its run was created after main's tip) merges.
+	observe(6, func(p *core.PR) { p.Main, p.MainAt, p.CIAt = mainM(0), at(0), at(1) })
+	eventually(t, "#6 merged", func() bool { return merged() == 1 })
+
+	// A stale green (#5: its run predates main's tip) is refused, and the
+	// card says why.
+	observe(5, func(p *core.PR) { p.Main, p.MainAt, p.CIAt = mainM(0), at(2), at(1) })
+	time.Sleep(100 * time.Millisecond)
+	if merged() != 1 {
+		t.Fatalf("a stale green merged")
+	}
+	if c := changeOf(h, ids[5], fmt.Sprintf("pr:%s#5", repo)); core.CIStale(c) != core.CIStaleWhy {
+		t.Fatalf("#5 stale = %q", core.CIStale(c))
+	}
+	// It joins a train alone (no pile-up needed), and merges on the
+	// train's local/test, which names main.
+	h.e.TrainOnce(context.Background())
+	if len(runs) != 1 || !slices.Equal(runs[0], []int{5}) {
+		t.Fatalf("runs %v", runs)
+	}
+	observe(5, func(p *core.PR) { p.Main, p.MainAt, p.CIAt, p.CIBase = mainM(0), at(2), at(1), mainM(0)[:12] })
+	eventually(t, "#5 merged on the train's green", func() bool { return merged() == 2 })
+
+	// A train of #1 #2 #3 passes on main M0.
+	for _, n := range []int{1, 2, 3} {
+		open(n)
+	}
+	h.e.TrainOnce(context.Background())
+	if len(runs) != 2 || !slices.Equal(runs[1], []int{1, 2, 3}) {
+		t.Fatalf("runs %v", runs)
+	}
+	observe(1, func(p *core.PR) { p.Main, p.MainAt, p.CIBase = mainM(0), at(2), mainM(0)[:12] })
+	eventually(t, "#1 merged", func() bool { return merged() == 3 })
+	// #1 lands: main is M1, whose parent is M0. #2 is still fresh.
+	observe(1, func(p *core.PR) { p.State, p.MergeSHA, p.MergeParent = core.PRMerged, mainM(1), mainM(0) })
+	observe(2, func(p *core.PR) { p.Main, p.MainAt, p.CIBase = mainM(1), at(3), mainM(0)[:12] })
+	h.e.nudgeTrainOrder()
+	eventually(t, "#2 merged after #1", func() bool { return merged() == 4 })
+	// #2 lands (M2 on M1), then an unrelated commit X lands on top: #3 is
+	// stale, and stays unmerged.
+	observe(2, func(p *core.PR) { p.State, p.MergeSHA, p.MergeParent = core.PRMerged, mainM(2), mainM(1) })
+	observe(3, func(p *core.PR) { p.Main, p.MainAt, p.CIBase = mainM(9), at(5), mainM(0)[:12] })
+	h.e.nudgeTrainOrder()
+	time.Sleep(100 * time.Millisecond)
+	if merged() != 4 {
+		t.Fatalf("#3 merged on a main a stranger moved")
+	}
+	if c := changeOf(h, ids[3], fmt.Sprintf("pr:%s#3", repo)); core.CIStale(c) == "" {
+		t.Fatalf("#3 reads fresh")
+	}
+}

@@ -39,6 +39,11 @@ type Check struct {
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 	URL         string     `json:"url,omitempty"`
+	// V0.fresh-ci: a run's creation and event, a status's description; the
+	// poll reads them, the detail does not serve them.
+	RunCreatedAt *time.Time `json:"-"`
+	RunEvent     string     `json:"-"`
+	Description  string     `json:"-"`
 }
 
 type Comment struct {

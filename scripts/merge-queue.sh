@@ -50,6 +50,9 @@ for n in "$@"; do git fetch -q origin "+pull/$n/head:refs/mq/pr-$n"; done
 cd "$wt"
 git reset -q --hard
 git checkout -q -B "$train" origin/main
+main=$(git rev-parse origin/main)
+# Fyr reads this line, and the status names it, so a green counts only while main is still this commit (V0.fresh-ci).
+echo "merge-queue: main $main"
 
 : >"$heads"
 left=()
@@ -107,7 +110,7 @@ while read -r n h; do
 		continue
 	fi
 	gh api -X POST "repos/$repo/statuses/$h" -f state=success -f context=local/test \
-		-f description="passed in merge train $sha (${took}s): ${prs% }" >/dev/null
+		-f description="passed in merge train ${sha:0:12} on main ${main:0:12} (${took}s): ${prs% }" >/dev/null
 	echo "merge-queue: local/test=success on #$n ($h)"
 	sleep 1 # serialize writes (content-creation limits)
 done <"$heads"

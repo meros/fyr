@@ -417,6 +417,19 @@ type PR struct {
 	// batched read saw them (V0.thread-issues). They move to the thread's
 	// Issues and are not stored on the PR.
 	Closes []Issue `json:"-"`
+	// V0.fresh-ci: the default branch's tip and its commit time, as the
+	// poll's batched read saw them (only on a PR whose base is that
+	// branch); MainUnread when the read could not see main (gh pr view).
+	// CIBase is the main a merge train's green local/test names, CIAt when
+	// the oldest green pull_request run on the head was created (its merge
+	// ref is main at that moment), and MergeParent the merge commit's first
+	// parent: main just before this PR landed.
+	Main        string     `json:"main,omitempty"`
+	MainAt      *time.Time `json:"mainAt,omitempty"`
+	MainUnread  bool       `json:"mainUnread,omitempty"`
+	CIBase      string     `json:"ciBase,omitempty"`
+	CIAt        *time.Time `json:"ciAt,omitempty"`
+	MergeParent string     `json:"mergeParent,omitempty"`
 }
 
 // PRState is a pull request's state as GitHub names it (OPEN, MERGED,

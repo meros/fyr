@@ -1,10 +1,10 @@
 // The docked decision card (V0.27, V0.readable-approvals): effect and approval bodies, the question card.
 import { approvalView } from "./approval-view.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
-import { type EffectText } from "./effects.ts";
+import { ciStaleLine, type EffectText } from "./effects.ts";
 import { sensitiveLine } from "./sensitive.ts";
 import { useState } from "preact/hooks";
-import type { Decision, PullRequest } from "./types.ts";
+import type { Change, Decision, PullRequest } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";
@@ -25,6 +25,8 @@ interface CardProps {
   /** the thread's working directory and host, for readable approval cards */
   cwd?: string;
   host?: string;
+  /** the thread's changes: a merge card says when its green ran on an older main (V0.fresh-ci) */
+  changes?: Change[];
 }
 
 function asker(d: Decision): string {
@@ -39,6 +41,11 @@ export function EffectBody({ d, x, cls = "" }: { d: Decision; x: EffectText; cls
       {x.sensitive && (
         <Callout tone="err" role="note" class="chsens">
           {sensitiveLine(x.sensitive)}
+        </Callout>
+      )}
+      {x.ciStale && (
+        <Callout tone="beam" role="note" class="chstale">
+          {ciStaleLine(x.ciStale)}
         </Callout>
       )}
       {x.why && <p class="eff-why">{x.why}</p>}
@@ -123,7 +130,7 @@ export function ApprovalBody({ a, host, cls = "" }: { a: ApprovalText; host?: st
 export function DecisionCard(p: CardProps) {
   const { d } = p;
   if (d.kind === "ask") return p.card && p.card.decisionId === d.id ? <AskCard {...p} card={p.card} /> : null;
-  const v = approvalView(d, { cwd: p.cwd, host: p.host }, p.pr);
+  const v = approvalView(d, { cwd: p.cwd, host: p.host, changes: p.changes }, p.pr);
   const { approval: a, effect: x } = v;
   return (
     <Card as="div" tone="beam" elevation="float" class="ask">

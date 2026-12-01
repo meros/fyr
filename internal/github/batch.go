@@ -18,11 +18,14 @@ const BatchMax = 20
 
 // prFields are gh pr view's fields of the poll, in GraphQL.
 const prFields = `state mergeable reviewDecision title headRefName headRefOid baseRefName isDraft mergeStateStatus mergedAt
-  mergeCommit { oid } autoMergeRequest { enabledAt } labels(first: 20) { nodes { name } } reviewThreads(first: 100) { totalCount nodes { isResolved } }
+  mergeCommit { oid parents(first: 1) { nodes { oid } } } autoMergeRequest { enabledAt } labels(first: 20) { nodes { name } } reviewThreads(first: 100) { totalCount nodes { isResolved } }
   closingIssuesReferences(first: 10) { nodes { url number title state } }
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
-    __typename ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { workflow { name } } } }
-    ... on StatusContext { context state } } } } } } }`
+    __typename ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { event createdAt workflow { name } } } }
+    ... on StatusContext { context state description } } } } } } }`
+
+// mainFields read the default branch's tip once per query (V0.fresh-ci).
+const mainFields = `main: defaultBranchRef { name target { oid ... on Commit { committedDate } } }`
 
 // FetchViews reads the PRs (URLs of one repo) in one query and returns, by
 // URL, each one's JSON in gh pr view's shape. A PR GitHub did not return
@@ -33,7 +36,7 @@ func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []str
 		return nil, fmt.Errorf("not a repo: %s", repo)
 	}
 	var q strings.Builder
-	q.WriteString("query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {")
+	q.WriteString("query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { " + mainFields)
 	for i, u := range urls {
 		_, n, ok := core.ParsePR(u)
 		if !ok {
@@ -49,7 +52,7 @@ func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []str
 	// A PR that does not exist is null with an error; the others still come.
 	var v struct {
 		Data struct {
-			Repository map[string]*batchPR `json:"repository"`
+			Repository map[string]json.RawMessage `json:"repository"`
 		} `json:"data"`
 	}
 	if jerr := json.Unmarshal(out, &v); jerr != nil {
@@ -58,16 +61,40 @@ func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []str
 		}
 		return nil, fmt.Errorf("batched PR read: %w", jerr)
 	}
+	var main batchMain
+	if raw := v.Data.Repository["main"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &main)
+	}
 	views := map[string][]byte{}
 	for i, u := range urls {
-		p := v.Data.Repository[fmt.Sprintf("p%d", i)]
+		var p *batchPR
+		if raw := v.Data.Repository[fmt.Sprintf("p%d", i)]; len(raw) > 0 {
+			_ = json.Unmarshal(raw, &p)
+		}
 		if p == nil {
 			continue
 		}
-		b, _ := json.Marshal(p.view())
+		pv := p.view()
+		// V0.fresh-ci: main as this read saw it, on a PR that lands on it.
+		if main.Name != "" && main.Target.Oid != "" && p.BaseRefName == main.Name {
+			pv["main"] = main.Target.Oid
+			if main.Target.CommittedDate != nil {
+				pv["mainAt"] = *main.Target.CommittedDate
+			}
+		}
+		b, _ := json.Marshal(pv)
 		views[u] = b
 	}
 	return views, nil
+}
+
+// batchMain is the repo's default branch and its tip.
+type batchMain struct {
+	Name   string `json:"name"`
+	Target struct {
+		Oid           string  `json:"oid"`
+		CommittedDate *string `json:"committedDate"`
+	} `json:"target"`
 }
 
 type batchPR struct {
@@ -178,6 +205,13 @@ func flatCheck(n map[string]any) map[string]any {
 		}
 	}
 	if wr, ok := cs["workflowRun"].(map[string]any); ok {
+		// V0.fresh-ci: when the run was created, and by which event.
+		if v, ok := wr["createdAt"].(string); ok {
+			out["runCreatedAt"] = v
+		}
+		if v, ok := wr["event"].(string); ok {
+			out["runEvent"] = v
+		}
 		if wf, ok := wr["workflow"].(map[string]any); ok {
 			if name, ok := wf["name"].(string); ok {
 				out["workflowName"] = name

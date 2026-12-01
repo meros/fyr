@@ -1,6 +1,6 @@
 // SPEC 0.5 V0.27: what an effect decision says to a person. The action name and
 // its arguments stay available as details; the card leads with words.
-import type { Decision, PullRequest } from "./types.ts";
+import type { Decision, PullRequest, Thread } from "./types.ts";
 import { headLabel, shortHead } from "./pr.ts";
 
 export interface EffectText {
@@ -17,6 +17,19 @@ export interface EffectText {
   details: { action: string; args: Record<string, unknown> };
   /** V0.sensitive-pr: the agent's reason why the merge is sensitive, shown in red */
   sensitive?: string;
+  /** V0.fresh-ci: the merge's green ran on an older main (the change's ciStale) */
+  ciStale?: string;
+}
+
+/** V0.fresh-ci: the line on a merge card whose green ran on an older main. */
+export const ciStaleLine = (why: string) => `${why}: Fyr does not merge it by itself until CI passes on current main.`;
+
+/** V0.fresh-ci: the change's ciStale for the merge decision d of thread t, or "". */
+export function decisionCIStale(t: Pick<Thread, "changes"> | null | undefined, d: Decision): string {
+  if (d.kind !== "effect" || d.effect?.action !== "pr.merge") return "";
+  const args = (d.effect.args ?? {}) as Record<string, unknown>;
+  const c = t?.changes?.find((x) => x.id === args.change || (!!x.pr?.url && x.pr.url === args.pr));
+  return c?.ciStale ?? "";
 }
 
 const METHOD: Record<string, string> = {

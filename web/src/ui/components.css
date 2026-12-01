@@ -941,6 +941,9 @@
 .chc .ui-callout.chsens { padding: 7px 10px; font-size: 12.5px; line-height: 17px; border-radius: var(--ui-radius-s); }
 .eff .ui-callout.chsens,
 .chc .ui-callout.chsens { font-weight: 600; color: var(--ui-err); }
+/* V0.fresh-ci: a merge whose green ran on an older main; the same size as the sensitive line */
+.eff .ui-callout.chstale,
+.chc .ui-callout.chstale { padding: 7px 10px; font-size: 12.5px; line-height: 17px; border-radius: var(--ui-radius-s); }
 .appr .ui-btn.appr-more { align-self: flex-start; padding-inline: 6px; color: var(--ui-accent); }
 
 /* Phone Decision / Ask cards & bar buttons */
