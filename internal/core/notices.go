@@ -26,6 +26,8 @@ type Reduced struct {
 	Before, After *Thread
 	In            Input
 	Events        []Event
+	// Now is the reduce's clock: a rule never reads the wall clock.
+	Now time.Time
 }
 
 // Taking is what a notice rule reads at a delivery point.
@@ -217,8 +219,8 @@ func SubagentName(agent, agentType string) string {
 // returns the effect that wakes the agent when a notice may start a turn:
 // a new one, a pending one on a thread that was just revived, or one the
 // wake budget held back, at the clock (V0.95 (3)).
-func project(r Reduced, now time.Time) []Effect {
-	t := r.After
+func project(r Reduced) []Effect {
+	t, now := r.After, r.Now
 	if r.In.Source == FromOwner && r.In.Kind == "thread.send" {
 		t.Feed.Woke = nil // V0.95 (3): the owner's message resets the budget
 	}
@@ -705,7 +707,7 @@ func ownerNotices(r Reduced) []Notice {
 		out = append(out, cancelledWakes(b, a)...)
 	}
 	if r.In.Kind == KindCancelWait { // V0.waits-strip
-		out = append(out, cancelledWaits(b, a, time.Now())...)
+		out = append(out, cancelledWaits(b, a, r.Now)...)
 	}
 	if (a.ArchivedAt != nil) != (b.ArchivedAt != nil) {
 		s := "unarchived"
