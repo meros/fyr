@@ -118,7 +118,7 @@ func TestSvc3ComposeUpDetachedCountsUntilItsContainersAreGone(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	// Told once an hour, when the containers hold a share of the agents' memory.
-	c := Capacity{CPU: 8, Memory: 12 << 30}
+	c := resource.Capacity{CPU: 8, Memory: 12 << 30}
 	n := s.Notice("t_a", c)
 	if !strings.Contains(n, "compose project acme-dev") || !strings.Contains(n, "docker compose -p acme-dev down") {
 		t.Fatalf("notice %q", n)

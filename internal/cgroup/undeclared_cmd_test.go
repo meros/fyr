@@ -3,6 +3,7 @@ package cgroup
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/guard/resource"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -93,7 +94,7 @@ func TestP1AProcTreeUnderTheCLIGrowingTwoCoresPerSecond(t *testing.T) {
 	d := &Detector{}
 	// Fed to the detector, the growth flags after W (the readings above, replayed).
 	n := boot.Add(time.Hour)
-	s := Capacity{CPU: 4, Memory: 14e9}
+	s := resource.Capacity{CPU: 4, Memory: 14e9}
 	two := 2.0
 	d.Observe(n, DetectInput{Capacity: &s, Config: DefaultUndeclared, Reads: []Reading{{Thread: "t_a", Work: 1e9}}})
 	for i := 0; i < 10; i++ {

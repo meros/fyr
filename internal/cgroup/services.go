@@ -186,7 +186,7 @@ func (s *Services) Extras(name func(thread string) string) []resource.Extra {
 // Notice tells a thread, at most once per serviceNoticeEvery, that the
 // containers it started hold memory outside its cgroup: at least the
 // undeclared memory threshold's share of the agents' capacity c. "" otherwise.
-func (s *Services) Notice(thread string, c Capacity) string {
+func (s *Services) Notice(thread string, c resource.Capacity) string {
 	if s == nil || c.Memory == 0 {
 		return ""
 	}

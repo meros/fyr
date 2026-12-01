@@ -46,14 +46,14 @@ type Load struct {
 	// critical); AgentsPressure is agents/cpu.pressure some avg10;
 	// AgentsMemoryStall is the level of agents/memory.pressure full avg10
 	// (V0.load-tuning), absent without the tree.
-	Provider          string    `json:"provider,omitempty"`
-	Capacity          *Capacity `json:"capacity,omitempty"`
-	Slowdown          *float64  `json:"slowdown,omitempty"`
-	Headroom          *float64  `json:"headroom,omitempty"`
-	MemoryPressure    *float64  `json:"memoryPressure,omitempty"`
-	MemoryStall       Stall     `json:"memoryStall,omitempty"`
-	AgentsPressure    *float64  `json:"agentsCpuPressure,omitempty"`
-	AgentsMemoryStall Stall     `json:"agentsMemoryStall,omitempty"`
+	Provider          string             `json:"provider,omitempty"`
+	Capacity          *resource.Capacity `json:"capacity,omitempty"`
+	Slowdown          *float64           `json:"slowdown,omitempty"`
+	Headroom          *float64           `json:"headroom,omitempty"`
+	MemoryPressure    *float64           `json:"memoryPressure,omitempty"`
+	MemoryStall       Stall              `json:"memoryStall,omitempty"`
+	AgentsPressure    *float64           `json:"agentsCpuPressure,omitempty"`
+	AgentsMemoryStall Stall              `json:"agentsMemoryStall,omitempty"`
 	// AgentsSwapFull: agents/memory.swap.current is at SwapFullShare of a
 	// set memory.swap.max (V0.guard-swap).
 	AgentsSwapFull bool `json:"agentsSwapFull,omitempty"`

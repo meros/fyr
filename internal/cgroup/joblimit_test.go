@@ -134,11 +134,11 @@ func (l *logs) has(prefix string) bool {
 }
 
 func TestJL6TheCLIEnvironmentIsSharesOfTheHost(t *testing.T) {
-	env := JobEnv(Capacity{CPU: 6, Memory: 12 << 30})
+	env := JobEnv(resource.Capacity{CPU: 6, Memory: 12 << 30})
 	if strings.Join(env, " ") != "GOMEMLIMIT=6144MiB PYTEST_XDIST_AUTO_NUM_WORKERS=3" {
 		t.Fatalf("%v", env)
 	}
-	if Workers(Capacity{CPU: 1}) != 1 || len(JobEnv(Capacity{})) != 0 {
+	if Workers(resource.Capacity{CPU: 1}) != 1 || len(JobEnv(resource.Capacity{})) != 0 {
 		t.Fatal("a small or unknown host")
 	}
 }

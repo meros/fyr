@@ -9,6 +9,7 @@ package cgroup
 
 import (
 	"bufio"
+	"github.com/meros/fyr/internal/guard/resource"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -26,12 +27,6 @@ const (
 	StallElevatedPct = 5.0
 	StallCriticalPct = 10.0
 )
-
-// Capacity is what the host's agents may use: cores and bytes.
-type Capacity struct {
-	CPU    float64 `json:"cpu"`
-	Memory uint64  `json:"memory"`
-}
 
 // psi is one pressure file: the "some" and "full" lines' avg10 (percent)
 // and total (µs stalled).
@@ -118,8 +113,8 @@ func cpuCount(list string) int {
 
 // capacity is C: the smallest of agents/cpu.max, the cpuset and the CPU
 // count; agents/memory.high (else memory.max), else share of the RAM.
-func capacity(t *Tree, proc string, cores int, share float64) Capacity {
-	c := Capacity{CPU: float64(cores)}
+func capacity(t *Tree, proc string, cores int, share float64) resource.Capacity {
+	c := resource.Capacity{CPU: float64(cores)}
 	if t != nil {
 		agents := t.agentsDir()
 		if q := cpuMax(filepath.Join(agents, "cpu.max")); q > 0 && q < c.CPU {
@@ -239,7 +234,7 @@ func (s *Sampler) refaulting(stat string) uint64 {
 // (0 without the tree).
 func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 	_, avail, ok := meminfo(proc)
-	var c Capacity
+	var c resource.Capacity
 	if ok {
 		l.Provider = "proc"
 		if s.Tree != nil {
@@ -253,7 +248,7 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 			return // no provider: the fields stay absent
 		}
 		l.Provider = "sysctl"
-		c = Capacity{CPU: float64(l.Cores), Memory: uint64(float64(total) * MemoryShare)}
+		c = resource.Capacity{CPU: float64(l.Cores), Memory: uint64(float64(total) * MemoryShare)}
 		l.MemoryStall = stall
 	}
 	l.Capacity = &c

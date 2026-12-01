@@ -4,6 +4,7 @@ package cgroup
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/guard/resource"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,13 +14,13 @@ import (
 const gb = 1e9
 
 // desk is the 4-core, 14 GB host of the spec: thresholds 1.0 core and 1.12 GB, window 45 s.
-var desk = Capacity{CPU: 4, Memory: 14e9}
+var desk = resource.Capacity{CPU: 4, Memory: 14e9}
 
 type sim struct {
 	t    *testing.T
 	d    *Detector
 	now  time.Time
-	cap  Capacity
+	cap  resource.Capacity
 	cfg  UndeclaredConfig
 	adm  map[string]bool
 	gone map[string]bool // V0.episode-frozen: frozen work whose processes ended
@@ -165,7 +166,7 @@ func TestD7PageCacheIsNotTheWorkingSet(t *testing.T) {
 
 func TestD8ThresholdsAreSharesOfTheHost(t *testing.T) {
 	s := newSim(t)
-	s.cap = Capacity{CPU: 16, Memory: 64e9}
+	s.cap = resource.Capacity{CPU: 16, Memory: 64e9}
 	s.seed("t_a", 0.9*gb)
 	s.run("t_a", 90, 2, 0.9*gb)
 	if s.flag("t_a") != nil {

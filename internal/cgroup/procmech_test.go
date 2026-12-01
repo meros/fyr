@@ -147,7 +147,7 @@ func TestJobHintsFromTheAgentsCapacity(t *testing.T) {
 	s.Tick()
 	h := JobHints{Sampler: s, Worker: func(c string, n int) string { return fmt.Sprintf("%s: %d workers", c, n) }}
 	sig := s.Signals()
-	c := Capacity{CPU: sig.CPU, Memory: sig.Memory}
+	c := resource.Capacity{CPU: sig.CPU, Memory: sig.Memory}
 	if fmt.Sprint(h.Env()) != fmt.Sprint(JobEnv(c)) {
 		t.Fatalf("env %v, want %v", h.Env(), JobEnv(c))
 	}
