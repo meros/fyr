@@ -2,6 +2,8 @@
 
 import type { HostProfiles } from "./hosts.ts";
 import { Fragment, type ComponentChildren, type Ref } from "preact";
+import { memo } from "preact/compat";
+import { useLatest } from "./latest.ts";
 import type { Thread } from "./types.ts";
 import type { FilterSel, HostChip, ProjectChip } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
@@ -116,21 +118,26 @@ interface RowProps {
   sel: boolean;
   picked: boolean;
   guest?: GuestWhy;
-  onClick(): void;
+  /** opens the row's thread; the same function on every render (useLatest), so a row's props are equal when nothing it
+   *  draws changed */
+  onOpen(id: string): void;
 }
 
-function rowAttrs({ t, sel, onClick }: RowProps) {
+function rowAttrs({ t, sel, onOpen }: RowProps) {
   // V0.list-motion: the row's key and the section it is drawn in, for the list's motion (still-list-ui.ts)
-  return { "data-id": t.id, "data-mk": `row:${t.id}`, "data-sec": t.attention.section, onClick, role: "option", "aria-selected": sel };
+  return { "data-id": t.id, "data-mk": `row:${t.id}`, "data-sec": t.attention.section, onClick: () => onOpen(t.id), role: "option", "aria-selected": sel };
 }
 
-function NeedsRow(p: RowProps) {
+// V0.app-state-renders: a row renders only when its thread (the store keeps a thread's object until it changes), the
+// clock, its mark, its pick or its guest note changes; an update of another thread, a key in the search or a dialog
+// re-renders no row.
+const NeedsRow = memo(function NeedsRow(p: RowProps) {
   return <NeedsRowBody t={p.t} now={p.now} look={DESKTOP_LOOK} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
-}
+});
 
-function OneRow(p: RowProps) {
+const OneRow = memo(function OneRow(p: RowProps) {
   return <OneRowBody t={p.t} now={p.now} look={DESKTOP_LOOK} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
-}
+});
 
 function sectionHint(k: SectionKey, list: Thread[], now: number): string {
   if (k === "working") {
@@ -196,6 +203,7 @@ export function Inbox(p: InboxProps) {
   const queue = useSlotQueue();
   const ai = useAiSearch(p.query, p.searchable);
   const why = (t: Thread) => (p.guest?.id === t.id ? p.guest.why : undefined);
+  const onOpen = useLatest(p.onClick);
   return (
     <aside class="ib" onMouseDown={p.onFocusZone}>
       {p.resizer}
@@ -236,9 +244,9 @@ export function Inbox(p: InboxProps) {
             </div>
             {p.rows.pinned.map((t) =>
               t.attention.section === "needs" ? (
-                <NeedsRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onClick={() => p.onClick(t.id)} />
+                <NeedsRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
               ) : (
-                <OneRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onClick={() => p.onClick(t.id)} />
+                <OneRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
               ),
             )}
           </div>
@@ -255,7 +263,7 @@ export function Inbox(p: InboxProps) {
                 threads={p.rows.slots}
                 n={p.sec.slots.length}
                 row={(t, a) => (
-                  <OneRowBody key={t.id} t={t} now={p.now} look={DESKTOP_LOOK} lead={a.lead} guest={why(t)} extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`} attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onClick: () => p.onClick(t.id) }), ref: a.attrs.ref }} />
+                  <OneRowBody key={t.id} t={t} now={p.now} look={DESKTOP_LOOK} lead={a.lead} guest={why(t)} extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`} attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onOpen }), ref: a.attrs.ref }} />
                 )}
               />
             );
@@ -293,10 +301,10 @@ export function Inbox(p: InboxProps) {
                 s.key === "needs" ? (
                   <Fragment key={t.id}>
                     {heads[t.id] && <NeedsGroupHead label={heads[t.id]} />}
-                    <NeedsRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onClick={() => p.onClick(t.id)} />
+                    <NeedsRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
                   </Fragment>
                 ) : (
-                  <OneRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onClick={() => p.onClick(t.id)} />
+                  <OneRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
                 ),
               )}
               {open && rows.length > shown.length && (
