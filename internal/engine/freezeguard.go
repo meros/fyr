@@ -126,32 +126,67 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 	case guard.KeepKills:
 		e.keepRerunKills(d.Kills)
 	case guard.ReleaseGate:
-		th := e.releaseGate()
+		th, killed := e.releaseGate()
 		if th == "" {
 			return guard.Answer{}
 		}
 		e.setGateHold(th, "") // V0.gate-hold-visible: its turn came
-		return guard.Answer{Threads: []string{th}}
+		return guard.Answer{Threads: []string{th}, Killed: killed}
+	case guard.HoldKilled:
+		e.holdKilled(d.Thread, d.Entry)
 	}
 	return guard.Answer{}
 }
 
 // releaseGate takes the next thread off the gate's hold (V0.gate-release-paced):
 // the one of the highest project priority (V0.project-priority), then the one
-// that has waited longest. "" when none is held.
-func (e *Engine) releaseGate() string {
+// that has waited longest. "" when none is held. killed is the job Fyr killed
+// that put it there, "" when the gate held its command (V0.killed-job-wake).
+func (e *Engine) releaseGate() (next, killed string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	next := e.nextGateLocked()
+	next = e.nextGateLocked()
 	if next == "" {
-		return ""
+		return "", ""
 	}
 	if e.gateReleased == nil {
 		e.gateReleased = map[string]gateTurn{}
 	}
-	e.gateReleased[next] = e.gateHeld[next]
+	turn := e.gateHeld[next]
+	e.gateReleased[next] = turn
 	delete(e.gateHeld, next)
-	return next
+	return next, turn.killed
+}
+
+// holdKilled puts thread on the gate's hold after Fyr killed its heavy job
+// (V0.killed-job-wake). The kill told the agent to run the job again once
+// memory has recovered, and it ends its turn on that; a killed job is in no
+// queue, so nothing else would wake it, and the thread looked finished. Held
+// here, it shows as waiting on the host, and the gate's release wakes it
+// once, as for a command the gate held. A thread already held keeps its place.
+func (e *Engine) holdKilled(thread, job string) {
+	e.mu.Lock()
+	if _, ok := e.threads[thread]; !ok {
+		e.mu.Unlock()
+		return
+	}
+	if e.gateHeld == nil {
+		e.gateHeld = map[string]gateTurn{}
+	}
+	if _, held := e.gateHeld[thread]; held {
+		e.mu.Unlock()
+		return
+	}
+	turn, released := e.gateReleased[thread]
+	if !released {
+		e.gateSeq++
+		turn = gateTurn{at: e.Now(), seq: e.gateSeq}
+	}
+	delete(e.gateReleased, thread)
+	turn.class, turn.killed = job, job
+	e.gateHeld[thread] = turn
+	e.mu.Unlock()
+	e.setGateHold(thread, fmt.Sprintf("Fyr killed its heavy job (%s) to free memory on %s; it is told to run it again once memory has recovered", job, e.hostName()))
 }
 
 // nextGateLocked is the held thread the gate releases next, dropping the
@@ -192,6 +227,9 @@ type gateTurn struct {
 	at    time.Time
 	seq   uint64
 	class string // the held command's class (V0.gate-release-room)
+	// killed is the job Fyr killed that put the thread here, "" when the
+	// gate held a command (V0.killed-job-wake).
+	killed string
 }
 
 // gateBefore says whether held thread a is released before held thread b:

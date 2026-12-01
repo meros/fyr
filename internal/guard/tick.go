@@ -82,8 +82,13 @@ const (
 	KeepKills
 	// ReleaseGate lets the next command the gate held run (V0.guard-wake E1,
 	// V0.gate-release-paced): the oldest held thread's. Ask: Threads, the
-	// thread released (none when nothing is held), to be told to retry.
+	// thread released (none when nothing is held), to be told to retry, and
+	// Killed, the command Fyr killed for it when that put it there.
 	ReleaseGate
+	// HoldKilled puts Thread on the gate's hold for Entry, the job Fyr just
+	// killed (V0.killed-job-wake): its release wakes the thread once to run it
+	// again, and meanwhile the thread shows as waiting on the host.
+	HoldKilled
 )
 
 // Decision is one thing the guard decides on a tick. Kind says which fields
@@ -128,6 +133,7 @@ type Answer struct {
 	Units   []resource.WorkUnit
 	Faults  uint64
 	Threads []string
+	Killed  string
 }
 
 // View is what the tick reads of the host besides Inputs. The engine answers
@@ -619,10 +625,15 @@ func (t *tick) releaseGate(sig resource.Signals, short, fine bool, thawed int) {
 		t.once("gate:room", fmt.Sprintf("guard: the gate holds its next command: it needs %s and %s is free above the reserve %s", resource.GB(float64(need)), resource.GB(room), SignalsLine(sig)))
 		return
 	}
-	for _, th := range t.ask(Decision{Kind: ReleaseGate}).Threads {
+	a := t.ask(Decision{Kind: ReleaseGate})
+	for _, th := range a.Threads {
 		st.GateReleased = now
 		t.log("guard: released the gate's hold on thread=%s, %d still held: memory is fine %s", th, t.in.GateHeld-1, SignalsLine(sig))
-		t.notify(th, map[string]any{"retry": true}) // V0.guard-wake (E1)
+		args := map[string]any{"retry": true} // V0.guard-wake (E1)
+		if a.Killed != "" {
+			args["rerun"] = a.Killed // V0.killed-job-wake
+		}
+		t.notify(th, args)
 	}
 }
 
@@ -1082,6 +1093,7 @@ func (t *tick) rerunKill(f Frozen, entry, why string, sig resource.Signals) bool
 		t.emit(Decision{Kind: Raise, Thread: f.Owner})   // while it still holds the admission: its class is known
 		t.emit(Decision{Kind: Release, Thread: f.Owner}) // the rerun is admitted again
 	}
+	t.emit(Decision{Kind: HoldKilled, Thread: f.Owner, Entry: entry}) // V0.killed-job-wake
 	t.notify(f.Owner, map[string]any{"killed": entry, "work": f.Undeclared})
 	return true
 }

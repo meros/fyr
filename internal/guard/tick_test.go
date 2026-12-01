@@ -244,7 +244,7 @@ func TestTickKillsARerunnableFreeze(t *testing.T) {
 	if len(st.Frozen) != 0 || len(st.RerunKills["make test"]) != 1 {
 		t.Fatalf("state %+v", st)
 	}
-	for _, k := range []Kind{Kill, KeepKills, RerunWait, Raise, Release} {
+	for _, k := range []Kind{Kill, KeepKills, RerunWait, Raise, Release, HoldKilled} {
 		if !slices.Contains(h.kinds(), k) {
 			t.Fatalf("no %v in %v", k, h.kinds())
 		}

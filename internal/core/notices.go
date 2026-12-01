@@ -133,7 +133,7 @@ func slotNotices(r Reduced) []Notice {
 			if d["work"] == true {
 				what = "heavy work"
 			}
-			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`) to free memory on this host: the owner marked it rerunnable. Its failure or exit 137 came from that, not from your change. Run the command again: Fyr admits it once memory has recovered and the job fits.", what, class)})
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`) to free memory on this host: the owner marked it rerunnable. Its failure or exit 137 came from that, not from your change. Fyr tells you in a [Fyr] message when memory has recovered and it fits; run the command again then. Do other work meanwhile or end your turn.", what, class)})
 			continue
 		}
 		if cmd, ok := d["ended"].(string); ok { // V0.oomd-frozen-work
@@ -141,11 +141,11 @@ func slotNotices(r Reduced) []Notice {
 			if d["work"] == true {
 				what = "heavy work"
 			}
-			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`): the agents' memory stalled past systemd-oomd's limit, and oomd would have ended this whole thread, you with it, within seconds. Its failure or exit 137 came from that, not from your change. Run it again when you need it: Fyr admits it once memory has recovered and it fits.", what, cmd)})
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`): the agents' memory stalled past systemd-oomd's limit, and oomd would have ended this whole thread, you with it, within seconds. Its failure or exit 137 came from that, not from your change. Fyr tells you in a [Fyr] message when memory has recovered and it fits; run it again then if you need it. Do other work meanwhile or end your turn.", what, cmd)})
 			continue
 		}
 		if d["retry"] == true { // V0.guard-wake (decision 0036 E1)
-			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: HeldRetryText(str(d["agent"]), str(d["agentType"]))})
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: HeldRetryText(str(d["agent"]), str(d["agentType"]), str(d["rerun"]))})
 			continue
 		}
 		if d["resumed"] == true && d["work"] == true {
@@ -192,8 +192,13 @@ func AdmittedText(kind, agent, agentType string) string {
 }
 
 // HeldRetryText is the line that memory has recovered for a heavy command
-// the gate held, worded as AdmittedText (V0.subagent-admission).
-func HeldRetryText(agent, agentType string) string {
+// the gate held, worded as AdmittedText (V0.subagent-admission). killed names
+// the job Fyr killed when that, not a held command, is what waits
+// (V0.killed-job-wake).
+func HeldRetryText(agent, agentType, killed string) string {
+	if killed != "" {
+		return "Memory has recovered on this host: run the heavy job Fyr killed (`" + killed + "`) again if you still need it."
+	}
 	if agent == "" {
 		return "Memory has recovered on this host: run the heavy command Fyr held again."
 	}

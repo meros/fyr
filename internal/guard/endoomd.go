@@ -133,6 +133,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 	st.OverOomd = time.Time{} // the next one waits OomdEndAfter again, for this kill to free memory
 	t.log("guard: ended %s thread=%s before oomd: over its limit for %s cmd=%q frozen=%t procs=%d mem=%s %s", kind, owner, over, cmd, frozen >= 0, n, resource.GB(float64(best)), SignalsLine(sig))
 	t.record(resource.GuardEvent{At: now, Kind: "ended", Work: work, Thread: owner}, sig)
+	t.emit(Decision{Kind: HoldKilled, Thread: owner, Entry: cmd}) // V0.killed-job-wake
 	t.notify(owner, map[string]any{"ended": cmd, "work": und})
 	return true
 }

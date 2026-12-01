@@ -166,6 +166,13 @@ func TestRerunAShortJobIsKilledInsteadOfFrozenAndItsRerunIsAdmittedAgain(t *test
 	if !holds(e, b) || !told(e, b, "admitted now: run the command again") {
 		t.Fatal("the rerun was not admitted once memory was fine")
 	}
+	// V0.killed-job-wake: the pool's admission is its one wake-up; the gate
+	// no longer holds it for the kill.
+	tickFor(e, now, 3*time.Minute)
+	if told(e, b, "Fyr killed (`") || told(e, b, "Memory has recovered") {
+		th, _ := e.Thread(b)
+		t.Fatalf("woken twice: %+v", th.Feed.Queue)
+	}
 	if got := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b3"}); got != "" || e.RerunWaiting(b) {
 		t.Fatalf("the admitted rerun: %q waiting=%t", got, e.RerunWaiting(b))
 	}
@@ -243,5 +250,52 @@ func TestRerunClassesAreTheOwnersCommand(t *testing.T) {
 	}
 	if r := e.Command(api.Cmd{CommandID: "c2", Action: core.KindRerunClasses, Args: map[string]any{"remove": "make test"}}); !r.OK || len(got) != 2 {
 		t.Fatalf("%+v %v", r, got)
+	}
+}
+
+// V0.killed-job-wake: the agent ends its turn on the kill notice, as it says.
+// A killed job is in no queue, so the thread is held at the gate: it shows as
+// waiting on the host meanwhile, and once memory has recovered it is woken
+// exactly once to run the job again.
+func TestKilledJobWakesItsThreadOnceMemoryHasRecovered(t *testing.T) {
+	e, now, _, b, _, free := slotEngine(t)
+	r := useRerun(t, e, "make test")
+	r.wall = 3 * time.Minute
+	e.Tick()
+	if len(r.killed) != 1 || r.killed[0] != b {
+		t.Fatalf("killed %v", r.killed)
+	}
+	if !told(e, b, "Fyr tells you in a [Fyr] message when memory has recovered") {
+		th, _ := e.Thread(b)
+		t.Fatalf("the kill notice does not say a wake-up comes: %+v", th.Feed.Queue)
+	}
+	wake := "run the heavy job Fyr killed (`make test`) again"
+	tickFor(e, now, time.Minute) // still short
+	if th, _ := e.Thread(b); th.GateHold == nil || !strings.Contains(th.GateHold.Why, "Fyr killed its heavy job (make test)") {
+		t.Fatalf("not shown as waiting on the host: %+v", th.GateHold)
+	}
+	if told(e, b, wake) {
+		t.Fatal("woken while memory is still short")
+	}
+	*free = 0.5
+	tickFor(e, now, 5*time.Minute)
+	th, _ := e.Thread(b)
+	n := 0
+	for _, x := range th.Feed.Queue {
+		if strings.Contains(x.What, wake) {
+			n++
+			if x.Urgency != core.Wake {
+				t.Fatalf("the wake-up does not wake: %+v", x)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d wake-ups, want 1: %+v", n, th.Feed.Queue)
+	}
+	if th.GateHold != nil {
+		t.Fatalf("still shown as waiting: %+v", th.GateHold)
+	}
+	if got := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b2"}); got != "" {
+		t.Fatalf("the rerun after the wake-up: %q", got)
 	}
 }

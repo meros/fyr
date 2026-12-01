@@ -218,11 +218,25 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) string {
 	}
 	h, holds := e.Slots.Holding(c.Thread)
 	if !guard.GateHolds(true, holds, h.Priority, soft) {
+		// V0.killed-job-wake: the rerun of a killed job goes on to the pool,
+		// which queues it and says when it is admitted, or runs it; the
+		// gate's hold no longer owes it a wake-up.
+		e.mu.Lock()
+		if t, ok := e.gateHeld[c.Thread]; ok && t.killed != "" {
+			delete(e.gateHeld, c.Thread)
+		}
+		e.mu.Unlock()
 		return ""
 	}
 	e.mu.Lock()
 	if e.gateHeld == nil {
 		e.gateHeld = map[string]gateTurn{}
+	}
+	if t, ok := e.gateHeld[c.Thread]; ok && t.killed != "" {
+		// V0.killed-job-wake: the agent ran the killed job again and the gate
+		// holds that command now: its release names the held command.
+		t.class, t.killed = c.Class, ""
+		e.gateHeld[c.Thread] = t
 	}
 	if !waiting {
 		if !released {
