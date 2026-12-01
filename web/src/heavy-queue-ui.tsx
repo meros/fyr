@@ -1,0 +1,118 @@
+// V0.heavy-queue: the host's one queue of heavy jobs on both fronts. One list (HeavyQueueList) in the host's load card
+// (the desktop rail's card, the phone's load sheet), the thread header's card (HeavyEntryCard, under the chip in
+// thread-load-ui.tsx), and the row's words (ThreadHeavy). Run now and Cancel are the owner's, and only a press acts: a new poll changes the words and the
+// order in place, never the focus, and a list that changes under a pressed Cancel keeps its confirm on the same thread.
+
+// It imports nothing of load-ui.tsx (which draws the list): the caller passes `refresh`, the load poll's "read now".
+
+import { useEffect, useState } from "preact/hooks";
+import { useApi } from "./api-context.ts";
+import { entryText, hostQueue, waits, type HeavyEntry } from "./heavy-queue.ts";
+import type { HostLoad } from "./host-load.ts";
+import { useUnd } from "./undeclared-ctx.tsx";
+
+/** The row's line for a thread's heavy job (desktop and phone share the row). */
+export function ThreadHeavy({ e, at }: { e: HeavyEntry; at: number }) {
+  return (
+    <span class={`tslot hq-${e.state}`} title={e.why ? `${entryText(e, at)}: ${e.why}` : entryText(e, at)}>
+      {entryText(e, at)}
+    </span>
+  );
+}
+
+/** Run now and Cancel on one waiting job. Cancel asks once more in place (its own press turns it into "Cancel job?"
+ *  for a few seconds), because the agent is told its command did not run. */
+export function Actions({ h, e, small, refresh }: { h: HostLoad; e: HeavyEntry; small?: boolean; refresh(): void }) {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirm) return;
+    const t = setTimeout(() => setConfirm(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirm]);
+  if (!waits(e) || e.priority) return null;
+  const act = async (action: "front" | "cancel") => {
+    if (!h.hostId) {
+      setErr("This host reports no install id, so its queue cannot be changed from here");
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    const r = await api.command(h.hostId, "host.heavyQueue", undefined, { thread: e.thread, action });
+    setBusy(false);
+    setConfirm(false);
+    if (!r.ok) setErr(r.error ?? "The queue did not change");
+    refresh();
+  };
+  const cls = small ? "btn sm" : "btn";
+  return (
+    <span class="hq-acts">
+      <button type="button" class={cls} disabled={busy || (e.place === 1 && !!e.front)} title="Move it first. It still waits until the host has room and memory is safe." onClick={() => void act("front")}>
+        Run now
+      </button>
+      <button type="button" class={`${cls}${confirm ? " danger" : ""}`} disabled={busy} title="Drop it from the queue; the agent is told it did not run" onClick={() => (confirm ? void act("cancel") : setConfirm(true))}>
+        {confirm ? "Cancel job?" : "Cancel"}
+      </button>
+      {err && (
+        <span class="hq-err" role="alert">
+          {err}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The host's queue, in its one order: the waiting jobs with their place, state, reason and estimate, then the ones that
+ *  run, are paused or run undeclared. `actions`: the phone's sheet and the thread header's card take presses; the
+ *  desktop rail's card is a hover card that closes when the pointer leaves the meter, so it lists the queue without
+ *  buttons, and the owner acts from the thread's header (the same buttons). */
+export function HeavyQueueList({ h, actions, refresh }: { h: HostLoad; actions: boolean; refresh(): void }) {
+  const und = useUnd();
+  const q = hostQueue(h);
+  if (!q.length) return null;
+  const at = und.now();
+  return (
+    <section class="hq" aria-label="Heavy-job queue">
+      <div class="hq-h">Heavy-job queue</div>
+      <ol class="hq-l">
+        {q.map((e) => {
+          const l = e.priority ? { title: "Fyr's own tests" } : und.lookup(e.thread);
+          return (
+            <li key={e.thread} class={`hq-r hq-${e.state}`} data-thread={e.thread}>
+              <span class="hq-n mono">{e.place ? `#${e.place}` : "·"}</span>
+              <span class="hq-b">
+                <span class="hq-t ell">
+                  {l.title}
+                  {e.front && <small class="hq-f"> · moved first</small>}
+                </span>
+                <span class="hq-s ell">{entryText(e, at)}</span>
+                {e.why && waits(e) && <span class="hq-w ell">{e.why}</span>}
+              </span>
+              {actions && <Actions h={h} e={e} small refresh={refresh} />}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** A thread's job in full, for the thread header's card or sheet: its line, why it waits and, while it waits, Run now
+ *  and Cancel. */
+export function HeavyEntryCard({ h, e, at, phone, refresh }: { h: HostLoad; e: HeavyEntry; at: number; phone?: boolean; refresh(): void }) {
+  return (
+    <div class={`hqpop${phone ? " phone" : ""}`}>
+      <p class="hq-s">{entryText(e, at)}</p>
+      {e.why && (
+        <p class="hq-w">
+          {waits(e) ? "Waits: " : ""}
+          {e.why}
+        </p>
+      )}
+      {waits(e) && !e.priority && <p class="hq-w">Run now moves it first; it still waits until the host has room and memory is safe.</p>}
+      <Actions h={h} e={e} refresh={refresh} />
+    </div>
+  );
+}

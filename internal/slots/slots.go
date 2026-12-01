@@ -754,3 +754,21 @@ func (p *Pool) Reorder(owners []string) resource.Snapshot {
 	p.mu.Unlock()
 	return p.Snapshot()
 }
+
+// Unqueue takes owner's place in the queue away and leaves a slot it holds
+// alone (V0.heavy-queue: the owner cancelled the job that waits); false when
+// it did not wait. Fyr's own tests (priority waiters) are not cancelled here.
+func (p *Pool) Unqueue(owner string) bool {
+	if p.Off() {
+		return false
+	}
+	p.mu.Lock()
+	i := waitIndex(p.wait, owner)
+	if i < 0 || p.wait[i].Priority {
+		p.mu.Unlock()
+		return false
+	}
+	p.wait = slices.Delete(p.wait, i, i+1)
+	p.fillLocked() // unlocks
+	return true
+}

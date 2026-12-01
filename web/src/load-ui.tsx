@@ -15,6 +15,8 @@ import { ContextMenu } from "./menu-ui.tsx";
 import { UndIcon, useUnd } from "./undeclared-ctx.tsx";
 import { railUndeclared } from "./undeclared.ts";
 import { hostLeftovers } from "./leftovers.ts";
+import { threadEntry, type HeavyEntry } from "./heavy-queue.ts";
+import { HeavyQueueList } from "./heavy-queue-ui.tsx";
 import { loadCard, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, STRIP_MAX, type LoadCard, type StripHost, threadJob, threadUse, type ThreadUse, threadService, threadSlot, type HostLoad, type Slots } from "./host-load.ts";
 
 const POLL_MS = 5_000;
@@ -169,6 +171,9 @@ export function LoadRail() {
       {open && shown && (
         <HoverCard at={() => (open.el.isConnected ? open.el.getBoundingClientRect() : null)} onGone={hide}>
           <LoadCardView c={loadCard(shown, { lookup: und.lookup, now: und.now() })} head />
+          {/* V0.heavy-queue: the queue in its order; no buttons in a hover card (it closes when the pointer leaves the
+              meter), so the owner acts from the thread header's chip, which has the same Run now and Cancel */}
+          <HeavyQueueList h={shown} actions={false} refresh={refreshLoad} />
           <p class="lcf">{METERS_LEGEND}</p>
         </HoverCard>
       )}
@@ -235,6 +240,7 @@ export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; ren
               {h.load && <HostMeters h={h.load} />}
             </div>
             {c && <LoadCardView c={c} />}
+            {h.load && <HeavyQueueList h={h.load} actions refresh={refreshLoad} />}
             {h.load && (
               <ul class="mlsl">
                 <SheetLeftovers h={h.load} />
@@ -285,9 +291,11 @@ export function ThreadSlot({ id }: { id: string }) {
 
 /** A row's load in one subscription: whether the thread has a CPU reading, its job and its services (a hook, so one
  *  per row: each useLoad re-renders its row on every poll). */
-export function useRowLoad(id: string): { use: ThreadUse | null; job: string | null; service: string | null } {
+export function useRowLoad(id: string): { use: ThreadUse | null; job: string | null; service: string | null; heavy: HeavyEntry | null } {
   const l = useLoad();
-  return { use: threadUse(l, id), job: threadJob(l, id), service: threadService(l, id) };
+  // V0.heavy-queue: the thread's entry in its host's one queue; undeclared work keeps its own words (RowUndeclared).
+  const e = threadEntry(l, id)?.entry ?? null;
+  return { use: threadUse(l, id), job: threadJob(l, id), service: threadService(l, id), heavy: e && e.state !== "unadmitted" ? e : null };
 }
 
 /** V0.services-not-jobs: the thread's running services ("service · 3.2 GB") after the rest of its line; nothing when it
