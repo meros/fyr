@@ -28,7 +28,7 @@ import { StateChip } from "./state-chip.tsx";
 import { snoozedHint, type SnoozeCmd } from "./snooze.ts";
 import { AgentPill, showOnly, threadAgent } from "./agent-ui.tsx";
 import { UsageChip } from "./usage-ui.tsx";
-import { ThreadMeters } from "./thread-load-ui.tsx";
+import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
 import { LeftoverStrip } from "./leftovers-ui.tsx";
@@ -679,6 +679,9 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
         </div>
         <div class="m-chips">
           <MProjectChip t={t} projects={p.store.projects} onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "project", ids: [t.id] } })} />
+          {/* V0.heavy-queue: the desktop header's heavy-job chip. On the chip row, not beside the meters: the title needs the
+              390 px first row. Outside the Details button, since a tap on it opens its own sheet (Run now, Cancel) */}
+          <ThreadHeavyChip t={t} phone />
           <button class="m-chipsd" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "details", ids: [t.id] } })} aria-label="Thread details">
           <StateChip t={t} phone />
           {hostTag(t, p.store.hostList) && !t.hostOffline && (

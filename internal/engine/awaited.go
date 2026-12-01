@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
@@ -165,6 +166,22 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			owners = append(owners, x.(string))
 		}
 		reply.Result = e.Slots.Reorder(owners)
+	case core.EffectHeavyQueue: // V0.heavy-queue: the owner's Run now or Cancel
+		th, _ := ef.Request.Args["thread"].(string)
+		act, _ := ef.Request.Args["action"].(string)
+		var err error
+		if act == core.HeavyCancel {
+			err = e.HeavyCancel(th)
+		} else {
+			err = e.HeavyFront(th)
+		}
+		if errors.Is(err, ErrNotWaiting) {
+			return fail(409, err.Error())
+		}
+		if err != nil {
+			return fail(500, err.Error())
+		}
+		reply.Result = e.HeavyQueue()
 	case core.EffectSystemAgentsSet: // V0.115: the owner's setting
 		a := ef.Request.Args
 		job, _ := a["job"].(string)

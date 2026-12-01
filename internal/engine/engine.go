@@ -205,6 +205,11 @@ type Engine struct {
 	gateReleased map[string]gateTurn
 	gateRan      time.Time
 	gateSeq      uint64 // the last gateTurn.seq given
+	// V0.heavy-queue: the owner's Run now, thread → the order of the presses
+	// (the latest goes first), while it waits; heavyFrontSeq the last given.
+	// Both under mu.
+	heavyFront    map[string]uint64
+	heavyFrontSeq uint64
 	// V0.subagent-admission: heldBy is the subagent whose heavy command the
 	// gate refused last on a thread (none: the thread's own agent); subWake
 	// is the admission or recovery that waits for that subagent's next tool

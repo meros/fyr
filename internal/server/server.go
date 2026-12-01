@@ -32,6 +32,7 @@ import (
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/gitdiff"
 	"github.com/meros/fyr/internal/github"
+	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/principal"
@@ -1087,6 +1088,9 @@ func (s *Server) threadLoad(w http.ResponseWriter, r *http.Request) {
 		History []cgroup.LoadPoint  `json:"history"`
 		Peak    uint64              `json:"peak,omitempty"`
 		Procs   *cgroup.ThreadProcs `json:"procs,omitempty"`
+		// Queue is the thread's entry in the host's heavy-job queue
+		// (V0.heavy-queue), absent when it has none.
+		Queue *resource.QueueEntry `json:"queue,omitempty"`
 	}
 	out := reply{Every: int(cgroup.HistoryEvery / time.Second), History: []cgroup.LoadPoint{}}
 	if s.Load == nil {
@@ -1099,9 +1103,15 @@ func (s *Server) threadLoad(w http.ResponseWriter, r *http.Request) {
 	if h := s.Load.History(id); h != nil {
 		out.History = h
 	}
-	for _, t := range s.Load.Get().Threads {
+	l := s.Load.Get()
+	for _, t := range l.Threads {
 		if t.ID == id {
 			out.Peak = t.Peak
+		}
+	}
+	for i := range l.Queue {
+		if l.Queue[i].Thread == id {
+			out.Queue = &l.Queue[i]
 		}
 	}
 	if r.URL.Query().Get("procs") == "1" {

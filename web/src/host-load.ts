@@ -3,6 +3,7 @@ import type { HostId } from "./hostid.ts";
 import type { Guard, Invariants } from "./guard.ts";
 import type { Leftover, Temp } from "./leftovers.ts";
 import type { Card, CardRow } from "./card.ts";
+import type { HeavyEntry } from "./heavy-queue.ts";
 
 interface ThreadLoad {
   /** a thread id, or "self-deploy" */
@@ -88,6 +89,8 @@ export interface HostLoad {
   /** V0.oomd-guard: the unit's own memory stall (full avg10, %) and oomd's pressure limit on it (%) */
   unitMemoryStall?: number;
   oomdLimit?: number;
+  /** V0.heavy-queue: the host's one queue of heavy jobs (running, paused and waiting, in order); absent on an older host */
+  queue?: HeavyEntry[];
   /** V0.176: the processes threads left running, past their grace, and the settled threads' worktrees */
   leftovers?: Leftover[];
   temps?: Temp[];
