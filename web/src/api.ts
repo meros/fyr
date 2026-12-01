@@ -15,8 +15,8 @@ import { decodeHostMarks } from "./store.ts";
 import type { OwnerMarks } from "./host-mark.ts";
 import { isTransient, sendWithRetry } from "./retry.ts";
 import type { DeployProgress } from "./deploy.ts";
-import { cache, mergeStateDelta, nextHostState } from "./cache.ts";
-import { chunks, planSync, type IndexEntry } from "./hostsync.ts";
+import { syncHosts, type Batch, type SyncReads } from "./sync.ts";
+import type { IndexEntry } from "./hostsync.ts";
 import type { Conn, ThreadPatch } from "./store.ts";
 import type { CommandReply, FsDir, FsListing, FyrEvent, Profile, Project, StateDTO, ThreadDTO } from "./types.ts";
 import { attachmentUrl, type UploadReply } from "./attach.ts";
@@ -24,7 +24,7 @@ import { previewUrl } from "./previews.ts";
 import type { FileStat } from "./filelinks.ts";
 import { decodeHosts, type HostInfo } from "./hosts.ts";
 import { forwardOpenPath, frontPath, hostPath, hostUrl } from "./urls.ts";
-import { addressable, bare, decodeFront, hostOfFrame, reachabilityChanged, ref, snapshotOf, stampDeploy, stampEvent, stampLoad, stampPatch, stampProject, stampSlots, stampThread, unrefDeep, type FrontState, type HostResult, type Snapshot } from "./hostfeed.ts";
+import { addressable, bare, decodeFront, hostOfFrame, reachabilityChanged, ref, stampDeploy, stampEvent, stampLoad, stampPatch, stampProject, stampSlots, stampThread, unrefDeep, type FrontState, type Snapshot } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
 import { initialBuildWatch, observeBuildId } from "./buildid.ts";
 import type { Quota } from "./quota.ts";
@@ -196,12 +196,6 @@ export const failed = (error: string): { ok: false; error: string } => ({ ok: fa
 /** A request whose reply `decode` turns into the type the screen reads: it gets whatever the host sent (an empty or
  *  unparsable body, a literal null). A refusal answers the host's error; a network failure, a timeout or the caller's
  *  cancel answers UNREACHABLE; a body the decoder refuses (it throws) answers the decoder's message. */
-/** V0.state-index: threads in one batch fetch, the pause before the next one (the list stays responsive), and how many
- *  batches go by between two saves of the stored state (a cut-off sync keeps what it had by then). */
-const BATCH = 40;
-const BATCH_PAUSE_MS = 30;
-const SAVE_EVERY = 3;
-
 async function read<T>(url: string, decode: (raw: unknown) => T, o?: RequestOptions): Promise<Result<T>> {
   let reply: Reply;
   try {
@@ -270,7 +264,6 @@ const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 
 function createHttpApi(): Api {
   let watch = initialBuildWatch();
-  let fromNetwork = false;
   let handlers: ApiHandlers | null = null;
   let es: EventSource | null = null;
   let backoff = 500;
@@ -303,83 +296,18 @@ function createHttpApi(): Api {
     }
     const f = decodeFront(r.json);
     front = f;
-    // V0.state-index: each host lists its threads (id, rev, state); the device compares that with its stored copy
-    // (hostsync.planSync), drops what the host no longer has and draws what it holds at once, then fetches the stale and
-    // missing threads in batches, the ones that wait for the owner first (backfill). Every stored thread carries its own
-    // rev, so a sync that is cut off resumes by the next diff.
+    // V0.api-http-only: which threads to read follows from the device's copy; sync.ts decides and keeps it.
     const gen = generation;
-    const todo: Todo[] = [];
-    const results = await Promise.all(
-      addressable(f.hosts).map(async (host, i): Promise<HostResult> => {
-        const id = host.id;
-        const stored = await cache.hostState(id);
-        try {
-          const r = await read(hostPath(id, "/state?index=1"), object<StateDTO & { partial?: boolean; index?: IndexEntry[] }>);
-          if (!r.ok) throw new Error(r.error);
-          const { index, ...meta } = r.data;
-          if (!index) {
-            // A host from before the index answered the whole state.
-            const state = nextHostState(stored, meta);
-            void cache.saveHostState(id, state);
-            return { host, state };
-          }
-          const plan = planSync(stored, index);
-          let state = { ...meta, partial: undefined, threads: plan.kept } as StateDTO;
-          let want = plan.want;
-          // Nothing stored to draw: the first batch comes before the list does, so it is not drawn empty.
-          if (!plan.kept.length && want.length) {
-            const first = await fetchBatch(id, want.slice(0, BATCH));
-            if (first) {
-              state = mergeStateDelta(state, first);
-              want = want.slice(BATCH);
-            }
-          }
-          if (want.length) todo.push({ i, id, want });
-          if (!want.length || plan.gone) void cache.saveHostState(id, state);
-          void cache.pruneEvents(id, new Set(index.map((e) => ref(id, e.id)))); // the timelines of threads that are gone
-          return { host, state };
-        } catch {
-          return { host, state: { now: f.now, user: f.user, threads: [], actions: [], profiles: [], projects: [] } };
-        }
-      }),
-    );
-    if (todo.length) void backfill(gen, f, results, todo);
-    return snapshotOf(f, results);
+    return syncHosts(f, syncReads, { current: () => gen === generation, progress: (snap) => handlers?.state(snap) });
   };
 
-  type Todo = { i: number; id: HostId; want: string[] };
-  type Batch = StateDTO & { partial: true };
-
-  /** A batch of threads by id. Null when the read fails, or when the host (older than the index) answered its whole
-   *  state: the caller then has everything it asked for and more, which `ok` says. */
-  const fetchBatch = async (host: HostId, ids: string[]): Promise<Batch | null> => {
-    const r = await read(hostPath(host, `/state?ids=${ids.map(encodeURIComponent).join(",")}`), object<StateDTO & { partial?: boolean }>);
-    return r.ok ? ({ ...r.data, partial: true } as Batch) : null;
-  };
-
-  /** The stale and missing threads of each host, a batch at a time, each merged in and drawn as it arrives, saved every
-   *  few batches and at the end. A newer connection or a failed batch ends it; what is stored stays correct. */
-  const backfill = async (gen: number, f: FrontState, results: HostResult[], todo: Todo[]) => {
-    await Promise.all(
-      todo.map(async (m) => {
-        let n = 0;
-        let unsaved = false;
-        for (const ids of chunks(m.want, BATCH)) {
-          await new Promise((res) => setTimeout(res, BATCH_PAUSE_MS));
-          if (gen !== generation) break;
-          const b = await fetchBatch(m.id, ids);
-          if (!b || gen !== generation) break;
-          results[m.i] = { host: results[m.i].host, state: mergeStateDelta(results[m.i].state, b) };
-          handlers?.state(snapshotOf(f, results));
-          unsaved = true;
-          if (++n % SAVE_EVERY === 0) {
-            void cache.saveHostState(m.id, results[m.i].state);
-            unsaved = false;
-          }
-        }
-        if (unsaved) void cache.saveHostState(m.id, results[m.i].state);
-      }),
-    );
+  /** The two reads the sync makes of a host (sync.ts). */
+  const syncReads: SyncReads = {
+    index: (host) => read(hostPath(host, "/state?index=1"), object<StateDTO & { partial?: boolean; index?: IndexEntry[] }>),
+    batch: async (host, ids) => {
+      const r = await read(hostPath(host, `/state?ids=${ids.map(encodeURIComponent).join(",")}`), object<StateDTO & { partial?: boolean }>);
+      return r.ok ? ({ ...r.data, partial: true } as Batch) : null;
+    },
   };
 
   const reload = async (gen: number) => {
@@ -410,7 +338,6 @@ function createHttpApi(): Api {
       if (checkBuild(hello.buildId)) return;
       try {
         const dto = await loadAll();
-        fromNetwork = true;
         if (gen !== generation) return;
         if (checkBuild(dto.buildId)) return;
         backoff = 500;
@@ -578,10 +505,6 @@ function createHttpApi(): Api {
       ),
     start(h) {
       handlers = h;
-      // V0.38: draw the device's copy at once (offline too); the network state replaces it.
-      void cache.state().then((stored) => {
-        if (stored && !fromNetwork) h.state({ ...stored, now: new Date().toISOString() });
-      });
       connect();
       // A page the browser keeps in its back/forward cache would keep its stream open, and a browser has six connections
       // per origin over HTTP/1.1 (decision 0031 2.4): a few pages left that way and the next one cannot connect. The
