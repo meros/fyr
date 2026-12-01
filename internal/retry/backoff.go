@@ -1,4 +1,5 @@
-package httpguard
+// Package retry holds the wait between tries to reach something that is down.
+package retry
 
 import (
 	"math/rand"
