@@ -1,17 +1,17 @@
 // Fixtures for ?mock=1 (full stress set) and ?mock=2 (sparse: empty sections). A tiny in-memory fyrd:
 // commands change the fixtures and push thread upserts, so the UI can be clicked through without a host.
 
-import type { Change, CommandReply, Decision, FsDir, FsListing, Project, QuietHours, TaskDTO, FyrEvent, Offer, StateDTO, ThreadDTO } from "./types.ts";
-import type { PrReply } from "./pr.ts";
+import type { Change, CommandReply, Decision, FsDir, FsListing, Project, QuietHours, TaskDTO, FyrEvent, Offer, StateDTO, ThreadDTO } from "../types.ts";
+import type { PrReply } from "../pr.ts";
 import { mockPrDetail } from "./mock-pr.ts";
 import { mockViewed } from "./mock-changes.ts";
 import { LONG_PROJECT, MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
 import { MOCK_UNDECLARED, UNDECLARED_NOTICE } from "./mock-load.ts";
-import { quietList } from "./quiet.ts";
-import type { SlashCommand } from "./slash.ts";
-import type { DeployProgress } from "./deploy.ts";
-import { baseName } from "./paths.ts";
-import viewBridge from "../viewbridge/bridge.html";
+import { quietList } from "../quiet.ts";
+import type { SlashCommand } from "../slash.ts";
+import type { DeployProgress } from "../deploy.ts";
+import { baseName } from "../paths.ts";
+import viewBridge from "../../viewbridge/bridge.html";
 
 // V0.35: a table that squeezed on the phone (a commit column, long change text).
 const TRIAGE_TABLE =

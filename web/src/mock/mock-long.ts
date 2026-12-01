@@ -3,7 +3,7 @@
 // Only what is read leaves the mock long: what the front sends back is made short again, so the fixtures still match.
 // Loaded through mock-api.ts, so none of it is in the production bundle.
 
-import type { Api } from "./api.ts";
+import type { Api } from "../api.ts";
 
 export type LongMode = "word" | "words";
 

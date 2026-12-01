@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.mock-contract (#457): the mock (src/mock.ts) is a second fyrd for the layout test and sets each
+// SPEC 0.5 V0.mock-contract (#457): the mock (src/mock/mock.ts) is a second fyrd for the layout test and sets each
 // command's attention by hand. The Go test TestCommandEffectsFixture runs the owner's commands on a real engine and
 // writes test/fixtures/command-effects.json: per command, the thread as the host sent it, its attention before, what
 // the command's own upsert showed and, for a command that starts work (an answer, a Run), every attention its upserts
@@ -8,8 +8,8 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createMockServer } from "../src/mock.ts";
-import { createMockProviders } from "../src/mock-providers.ts";
+import { createMockServer } from "../src/mock/mock.ts";
+import { createMockProviders } from "../src/mock/mock-providers.ts";
 import type { Project, ThreadDTO } from "../src/types.ts";
 
 type Att = { state: string; section: string; group?: string; word?: string };

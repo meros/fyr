@@ -1,5 +1,5 @@
 // The mock host's files (V0.message-links-files): what a path in a mock message opens. Loaded with the mock Api only.
-import type { FileStat } from "./filelinks.ts";
+import type { FileStat } from "../filelinks.ts";
 
 const ROOT = "/home/owner/src/acme/web";
 

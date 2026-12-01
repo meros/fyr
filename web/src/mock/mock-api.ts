@@ -1,23 +1,23 @@
 // The mock Api for ?mock=…: fixtures and a tiny in-memory fyrd (src/mock.ts). api.ts loads this module with
 // import() only when a mock scenario is set, so none of it is in the production bundle (#42).
 
-import { failed, newCommandId, type Api, type Result, type UploadResult } from "./api.ts";
-import { initialBuildWatch, observeBuildId } from "./buildid.ts";
+import { failed, newCommandId, type Api, type Result, type UploadResult } from "../api.ts";
+import { initialBuildWatch, observeBuildId } from "../buildid.ts";
 import { HELD_COMMIT, MOCK_COMMANDS, MOCK_HELD, MOCK_PREVIEWS, MOCK_SHOTS, createMockServer, mockHosts, setMockHostOrder, trustMockLab } from "./mock.ts";
 import { mockChanges, mockFilePatch } from "./mock-changes.ts";
 import { mockFileStat, mockFileText, mockFileUrl } from "./mock-files.ts";
 import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockThreadLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
-import { decodeHosts } from "./hosts.ts";
-import type { AuthState } from "./devices.ts";
-import type { PeerState } from "./peers.ts";
-import type { HostLoad } from "./host-load.ts";
-import type { ThreadDTO, Project, CommandReply, StateDTO } from "./types.ts";
-import type { HostInfo } from "./hosts.ts";
-import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, unrefDeep, type Snapshot } from "./hostfeed.ts";
-import { asHostId, type HostId } from "./hostid.ts";
-import { baseName } from "./paths.ts";
+import { decodeHosts } from "../hosts.ts";
+import type { AuthState } from "../devices.ts";
+import type { PeerState } from "../peers.ts";
+import type { HostLoad } from "../host-load.ts";
+import type { ThreadDTO, Project, CommandReply, StateDTO } from "../types.ts";
+import type { HostInfo } from "../hosts.ts";
+import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, unrefDeep, type Snapshot } from "../hostfeed.ts";
+import { asHostId, type HostId } from "../hostid.ts";
+import { baseName } from "../paths.ts";
 import { mockUsage } from "./mock-usage.ts";
 import { MOCK_HOSTS } from "./mock-util.ts";
 
@@ -175,9 +175,9 @@ export function createMockApi(scenario: string): Api {
   // V0.121: the owner's project order, the front's own (&order=p_fyr,p_web sets one; none: by name).
   let order: string[] | null = q.get("order")?.split(",").filter(Boolean) ?? null;
   let onOrder: ((ids: string[]) => void) | undefined;
-  let onHosts: ((hs: import("./hosts.ts").HostInfo[]) => void) | undefined;
+  let onHosts: ((hs: import("../hosts.ts").HostInfo[]) => void) | undefined;
   // V0.171: the owner's host marks by install id, as the front keeps them (&hostMarks=<json> sets some at load).
-  let marks: import("./host-mark.ts").OwnerMarks = (() => {
+  let marks: import("../host-mark.ts").OwnerMarks = (() => {
     try {
       return JSON.parse(new URLSearchParams(typeof location !== "undefined" ? location.search : "").get("hostMarks") ?? "{}");
     } catch {

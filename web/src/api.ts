@@ -7,7 +7,7 @@
 // - A read whose caller has nothing to show for a failure answers its empty value, as documented on it: `null` for one
 //   record (thread, fullEvent, pushStatus, boardVisit), `[]` for a list over the hosts (profiles, quota, load).
 // - A command, a write and an upload answer `{ ok, error }` (CommandReply, PushReply, UploadResult, the mutations).
-// A caller therefore needs no catch for an Api call; the mock Api (mock-api.ts) keeps the same contract.
+// A caller therefore needs no catch for an Api call; the mock Api (mock/mock-api.ts) keeps the same contract.
 
 import type { PushHidden } from "./hidden.ts";
 import type { PushPrefs } from "./push.ts";
@@ -258,7 +258,7 @@ export const MOCK_OK_HOLD = typeof location !== "undefined" && !!mockScenario(lo
 
 export async function createApi(search: string = location.search): Promise<Api> {
   const scenario = mockScenario(search);
-  return scenario ? (await import("./mock-api.ts")).createMockApi(scenario) : createHttpApi();
+  return scenario ? (await import("./mock/mock-api.ts")).createMockApi(scenario) : createHttpApi();
 }
 
 /** A command may run git or start a worktree before it answers; its tries are bounded by this, each. */

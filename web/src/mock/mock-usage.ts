@@ -1,6 +1,6 @@
 // V0.usage-page: a mock usage ledger, rolled up as a host would answer GET /api/usage. Deterministic: the same days,
 // threads and models every run, so the layout test sees the same page.
-import { localDay, type HostUsage, type UsageGroup, type UsageQuery } from "./usage.ts";
+import { localDay, type HostUsage, type UsageGroup, type UsageQuery } from "../usage.ts";
 
 interface Rec {
   daysAgo: number;

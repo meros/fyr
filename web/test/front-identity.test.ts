@@ -9,7 +9,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = join(import.meta.dirname, "..", "src");
-const files = readdirSync(SRC).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("mock"));
+// The top level only: the mock (src/mock/) plays a host and is left out.
+const files = readdirSync(SRC).filter((f) => /\.tsx?$/.test(f));
 const read = (f: string) => readFileSync(join(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 
 test("only the modules of 2.6 read the front's identity", () => {
