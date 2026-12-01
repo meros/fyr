@@ -9,3 +9,5 @@ Why: the self-hosted runner takes one job at a time, about ten minutes each. Wit
 (2) **A cancelled `test` no longer holds a PR that has a green `local/test`.** V0.ci-superseded-checks (2) let a green `local/X` stand in for an `X` that had not finished. A queued job that is cancelled to free the runner for a train now counts the same way. Without a green `local/X`, a cancelled `X` still fails, and so does a red `X` (`internal/github/detail.go` `localFallback`).
 
 (3) **A thread whose PR is in a train does not push only to catch up with main.** A push moves the head, so the train's status no longer applies to it, and the PR goes into the next train.
+
+(4) **A stacked PR is left out.** A PR whose base is not main would merge into its parent's branch, so what lands on main is not what the train tested. The script leaves it out and names it, and its thread retargets it to main first.

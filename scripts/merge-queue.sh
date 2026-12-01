@@ -27,6 +27,23 @@ train=mq/train-$1
 wt="$(git rev-parse --git-common-dir)/mq-worktree"
 heads="$(git rev-parse --git-common-dir)/mq-${1}.heads"
 
+# A PR whose base is not main (a stacked PR) would merge into its parent's branch, not main, so the train's status
+# would not hold for what lands: it is left out until its thread retargets it to main (V0.merge-queue (4)).
+bases=$(gh pr list --state open --limit 200 --json number,baseRefName -q '.[] | "\(.number) \(.baseRefName)"')
+keep=()
+for n in "$@"; do
+	base=$(awk -v n="$n" '$1 == n {print $2}' <<<"$bases")
+	if [ "$base" = main ]; then
+		keep+=("$n")
+	else
+		why="not an open PR"
+		[ -z "$base" ] || why="its base is $base, not main; retarget it to main"
+		echo "merge-queue: left out #$n: $why"
+	fi
+done
+[ ${#keep[@]} -gt 0 ] || { echo "merge-queue: no PR to test" >&2; exit 1; }
+set -- "${keep[@]}"
+
 git fetch -q origin main
 for n in "$@"; do git fetch -q origin "+pull/$n/head:refs/mq/pr-$n"; done
 [ -d "$wt" ] || git worktree add -q --detach "$wt" origin/main
