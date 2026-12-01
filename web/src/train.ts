@@ -13,7 +13,7 @@ export interface TrainInfo {
   repo: string;
   name: string;
   members: TrainMember[];
-  /** waiting (for a heavy slot), running, bisecting, passed, broke or error */
+  /** waiting (for a heavy slot), testing, bisecting, passed, broke or error */
   state: string;
   passed: number[];
   left: number[];
@@ -61,7 +61,7 @@ const list = (ns: number[]): string => ns.map((n) => `#${n}`).join(" ");
 
 /** The one train the banner shows: a running one first, else the newest. */
 export function shownTrain(all: TrainInfo[]): TrainInfo | null {
-  const live = (t: TrainInfo) => t.state === "waiting" || t.state === "running" || t.state === "bisecting";
+  const live = (t: TrainInfo) => t.state === "waiting" || t.state === "testing" || t.state === "bisecting";
   let best: TrainInfo | null = null;
   for (const t of all) {
     if (!best || (live(t) && !live(best)) || (live(t) === live(best) && Date.parse(t.updated) > Date.parse(best.updated))) best = t;
@@ -80,7 +80,7 @@ export function trainLine(t: TrainInfo, multiHost: boolean): { text: string; mor
     case "waiting":
       state = "waiting for a build slot";
       break;
-    case "running":
+    case "testing":
       state = "gate running";
       break;
     case "bisecting":
@@ -105,5 +105,5 @@ export function trainLine(t: TrainInfo, multiHost: boolean): { text: string; mor
   ]
     .filter(Boolean)
     .join("\n");
-  return { text: `${head}: ${state}`, more, fail: t.state === "broke" || t.state === "error", busy: t.state === "waiting" || t.state === "running" || t.state === "bisecting" };
+  return { text: `${head}: ${state}`, more, fail: t.state === "broke" || t.state === "error", busy: t.state === "waiting" || t.state === "testing" || t.state === "bisecting" };
 }

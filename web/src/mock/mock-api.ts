@@ -147,7 +147,7 @@ export function createMockApi(scenario: string): Api {
     if (!h) return null;
     return startHosts.length ? stampProject(p, h) : { ...p, host: p.host || h.name, hostId: h.id };
   };
-  // V0.merge-train: &train=running|broke|passed gives desk a merge train of four PRs.
+  // V0.merge-train: &train=testing|broke|passed gives desk a merge train of four PRs.
   const trainArg = q.get("train");
   const trainMember = (n: number) => ({ pr: `https://github.com/acme/web/pull/${n}`, number: n, head: "a".repeat(40), thread: "t_mapperf", askedAt: "" });
   const mockTrains = trainArg

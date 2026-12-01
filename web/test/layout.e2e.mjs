@@ -228,7 +228,7 @@ const SCREENS = [
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.merge-train)", url: "?mock=rail&train=broke" },
-  { name: "merge train running", url: "?mock=rail&train=running&open=t_mapperf", field: ".m-cmp .in" },
+  { name: "merge train running", url: "?mock=rail&train=testing&open=t_mapperf", field: ".m-cmp .in" },
   { name: "thread", url: "?mock=rail&open=t_mapperf", field: ".m-cmp .in" },
   { name: "project screen", url: "?mock=rail&project=p_web" },
   { name: "inbox filtered by project", url: "?mock=rail", storage: { "fyr.projectFilter": "p_web" } },

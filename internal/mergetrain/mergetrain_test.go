@@ -42,6 +42,13 @@ func TestParse(t *testing.T) {
 	if !r.OK || !slices.Equal(r.Left, []int{12, 15}) || r.NoneMerged {
 		t.Fatalf("%+v", r)
 	}
+	r = Parse("merge-queue: left out #9: its base is feat, not main; retarget it to main\nmerge-queue: left out (conflict; rebase on main after this train): #12\n", 0)
+	if !slices.Equal(r.Left, []int{12}) || r.Skipped[9] != "its base is feat, not main; retarget it to main" {
+		t.Fatalf("skipped: %+v", r)
+	}
+	if r = Parse("merge-queue: left out #9: not an open PR\nmerge-queue: no PR to test\n", 1); !r.NoneMerged {
+		t.Fatalf("none to test: %+v", r)
+	}
 	r = Parse("merge-queue: left out (conflict; rebase on main after this train): #3\nmerge-queue: no PR merged cleanly\n", 1)
 	if r.OK || !r.NoneMerged || !slices.Equal(r.Left, []int{3}) {
 		t.Fatalf("%+v", r)

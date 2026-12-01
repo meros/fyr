@@ -151,10 +151,10 @@ export function viewOf(s: Store): View {
   const prev = lastView?.v;
   const threads = lastThreads && lastThreads.hosts === s.hosts && lastThreads.hostList === s.hostList ? lastThreads.threads : allThreads(s);
   lastThreads = { hosts: s.hosts, hostList: s.hostList, threads };
-  // V0.app-state-renders: what the projects and stalls are made of. A thread's update gives the hosts a new object but
-  // keeps each host's projects and stall, so the lists (and every row that reads a project) keep their identity.
+  // V0.app-state-renders: what the projects, stalls and trains are made of. A thread's update gives the hosts a new object but
+  // keeps each host's projects, stall and trains, so the lists (and every row that reads a project) keep their identity.
   const parts: unknown[] = [s.hostList, s.projectOrder];
-  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall);
+  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains);
   const sameLists = !!prev && !!lastParts && lastParts.length === parts.length && lastParts.every((x, i) => x === parts[i]);
   lastParts = parts;
   const projects = sameLists ? prev!.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);

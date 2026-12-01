@@ -38,7 +38,7 @@ type Train struct {
 	Repo    string              `json:"repo"`
 	Name    string              `json:"name"`
 	Members []mergetrain.Member `json:"members"`
-	// State: waiting (for a heavy slot), running, bisecting, passed, broke
+	// State: waiting (for a heavy slot), testing, bisecting, passed, broke
 	// or error.
 	State string `json:"state"`
 	// Passed are the PRs with a green local/test from this train, in the
@@ -55,7 +55,7 @@ type Train struct {
 // The train states.
 const (
 	TrainWaiting   = "waiting"
-	TrainRunning   = "running"
+	TrainTesting   = "testing"
 	TrainBisecting = "bisecting"
 	TrainPassed    = "passed"
 	TrainBroke     = "broke"
@@ -166,7 +166,9 @@ func (e *Engine) trainCandidates() (map[string][]mergetrain.Member, map[string]s
 			head, _ := d.Effect.Args["head"].(string)
 			for i := range t.Changes {
 				c := &t.Changes[i]
-				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != "OPEN" ||
+				// A stacked PR lands on its parent, not main: the train's
+				// status would not hold for it (V0.merge-queue (4)).
+				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != "OPEN" || c.PR.Stacked ||
 					c.PR.Checks != core.ChecksPending || !core.SameHead(c.PR.Head, head) {
 					continue
 				}
@@ -246,7 +248,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 		return r
 	}
 
-	edit(func() { tr.State = TrainRunning })
+	edit(func() { tr.State = TrainTesting })
 	res := run(ms)
 	if res.Err != nil {
 		e.trainError(tr, ms, res.Err.Error())
@@ -254,6 +256,10 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	}
 	var in []mergetrain.Member
 	for _, m := range ms {
+		if _, skip := res.Skipped[m.Number]; skip {
+			e.tellTrain([]mergetrain.Member{m}, "", "") // not tested, not to blame
+			continue
+		}
 		if slices.Contains(res.Left, m.Number) {
 			edit(func() { tr.Left = append(tr.Left, m.Number) })
 			e.tellTrain([]mergetrain.Member{m}, core.CondFail, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))

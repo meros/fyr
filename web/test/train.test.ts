@@ -6,7 +6,7 @@ import { applySnapshot, initialStore, setTrains, viewOf } from "../src/store.ts"
 import { TH, hid, snapshot } from "./helpers.ts";
 
 const m = (n: number) => ({ pr: `https://github.com/acme/app/pull/${n}`, number: n, head: "a".repeat(40), thread: `t_${n}`, askedAt: "" });
-const running = { repo: "acme/app", name: "train-1", members: [m(1), m(2), m(3)], state: "running", runs: 1, started: "2026-12-01T10:00:00Z", updated: "2026-12-01T10:01:00Z" };
+const running = { repo: "acme/app", name: "train-1", members: [m(1), m(2), m(3)], state: "testing", runs: 1, started: "2026-12-01T10:00:00Z", updated: "2026-12-01T10:01:00Z" };
 const broke = { ...running, state: "broke", passed: [1, 2], left: [4], culprit: 3, note: "main + #1 #2 #3 fails the gate", runs: 3, updated: "2026-12-01T10:30:00Z" };
 
 test("a host's trains are named by the host, from its state or a frame", () => {
@@ -24,7 +24,7 @@ test("the stream replaces a host's trains, and a running one shows before an end
   assert.equal(viewOf(s).trains[0].host, "desk");
   s = setTrains(s, hid("L"), { trains: [{ ...running, repo: "acme/web" }] });
   assert.equal(viewOf(s).trains.length, 2, "each host keeps its own");
-  assert.equal(shownTrain(viewOf(s).trains)?.repo, "acme/web", "a running train shows first");
+  assert.equal(shownTrain(viewOf(s).trains)?.repo, "acme/web", "a train being tested shows first");
   s = setTrains(s, hid("L"), { trains: [] });
   assert.equal(shownTrain(viewOf(s).trains)?.state, "broke");
   assert.equal(shownTrain([]), null);

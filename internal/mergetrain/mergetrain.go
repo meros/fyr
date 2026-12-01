@@ -89,7 +89,11 @@ type Result struct {
 	OK bool
 	// Left are the PRs the script left out for a conflict.
 	Left []int
-	// NoneMerged: no PR merged cleanly, so no gate ran.
+	// Skipped are the PRs the script did not try, with why (a base that is
+	// not main, V0.merge-queue (4)): not tested, and not to blame.
+	Skipped map[int]string
+	// NoneMerged: no PR merged cleanly, or none was left to test, so no
+	// gate ran.
 	NoneMerged bool
 	// Err is a run that could not start or stopped (not a red gate).
 	Err error
@@ -99,10 +103,19 @@ type Result struct {
 
 var leftLine = regexp.MustCompile(`(?m)^merge-queue: left out[^:]*\):\s*(.*)$`)
 var prNum = regexp.MustCompile(`#(\d+)`)
+var skipLine = regexp.MustCompile(`(?m)^merge-queue: left out #(\d+): (.*)$`)
 
 // Parse reads the script's output and exit code (V0.merge-queue's lines).
 func Parse(out string, exit int) Result {
-	r := Result{OK: exit == 0, NoneMerged: strings.Contains(out, "merge-queue: no PR merged cleanly")}
+	r := Result{OK: exit == 0, NoneMerged: strings.Contains(out, "merge-queue: no PR merged cleanly") || strings.Contains(out, "merge-queue: no PR to test")}
+	for _, m := range skipLine.FindAllStringSubmatch(out, -1) {
+		if v, err := strconv.Atoi(m[1]); err == nil {
+			if r.Skipped == nil {
+				r.Skipped = map[int]string{}
+			}
+			r.Skipped[v] = m[2]
+		}
+	}
 	if m := leftLine.FindStringSubmatch(out); m != nil {
 		for _, n := range prNum.FindAllStringSubmatch(m[1], -1) {
 			if v, err := strconv.Atoi(n[1]); err == nil {
