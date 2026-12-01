@@ -303,6 +303,8 @@ func TestRunRequestPressOncePerCommandID(t *testing.T) {
 		mu.Unlock()
 		return "no\n", 1, nil
 	}
+	h.e.FolderEnv = func(_ string, a []string) []string { return a } // the folder's environment changes nothing here
+	guardDeps(t, h.e)                                                // V0.182: FolderEnv runs without e.mu
 	th, _ := h.e.Thread(id)
 	o := findOffer(th.Offers, "run-1")
 	args := core.Args{"on": "thread", "action": "run-1", "digest": o.Digest}
