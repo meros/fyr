@@ -111,6 +111,8 @@ interface HeavyAdded {
   refused: number;
   /** V0.209: Fyr learned it from the work it saw */
   learned?: boolean;
+  /** V0.undeclared-hard-learn: a learned command that grew past 2 GB unadmitted; it waits for room like a built-in one */
+  hard?: boolean;
 }
 /** V0.164: a thread that runs heavy work Fyr did not admit (above its idle level). The host sets overCpu and overMem
  *  true for a measure that is over its threshold or at least a tenth of it; the front names only those. */

@@ -151,8 +151,8 @@ var (
 	split   = regexp.MustCompile("&&|\\|\\||[;|\n()]|\\$\\(|`")
 	// wrap is what runs a command without being it: an assignment, timeout,
 	// time, nice, ionice (V0.freeze-fast-class-name), env, exec, command, npx,
-	// nix develop -c, sh -c, a quote.
-	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|nix\s+develop\s+(?:\S+\s+)*?-c\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
+	// nix develop -c (or --command, V0.undeclared-hard-learn), sh -c, a quote.
+	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|nix\s+develop\s+(?:\S+\s+)*?(?:-c|--command)\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
 )
 
 // script is the "-c " (sh -c, bash -lc, nix develop -c) that makes the
@@ -163,15 +163,37 @@ var script = regexp.MustCompile(`(?:^|\s)-l?c\s*$`)
 // script after -c: the shell runs nothing in single quotes, so a `|` or a
 // backtick there starts no command (V0.heavy-quoted-args). On 2026-11-19 a sed edit of a PR body,
 // 's/- `make check SHELL_RUN=`: …/', was queued as a heavy job.
+//
+// V0.undeclared-hard-learn: inside double quotes the separators (`|`, `;`,
+// `&`, parentheses, newlines) are blanked too, outside a $( ) or a backtick
+// and except a script after -c: `grep -E "KEPT|LOST"` split at its `|` and
+// taught the class `LOST"`.
 func blankQuoted(cmd string) string {
 	b := []byte(cmd)
-	double := false
+	double, dscript, sub, tick := false, false, 0, false
 	for i := 0; i < len(b); i++ {
+		if double && !dscript && sub == 0 && !tick {
+			switch b[i] {
+			case '|', ';', '&', '(', ')', '\n':
+				b[i] = ' '
+				continue
+			}
+		}
 		switch {
 		case b[i] == '\\':
 			i++ // an escaped character is no quote
-		case b[i] == '"':
+		case double && b[i] == '$' && i+1 < len(b) && b[i+1] == '(':
+			sub++
+			i++
+		case double && sub > 0 && b[i] == '(':
+			sub++
+		case double && sub > 0 && b[i] == ')':
+			sub--
+		case double && b[i] == '`':
+			tick = !tick
+		case b[i] == '"' && sub == 0 && !tick:
 			double = !double
+			dscript = double && script.MatchString(cmd[:i])
 		case b[i] == '\'' && !double:
 			end := strings.IndexByte(cmd[i+1:], '\'')
 			if end < 0 {

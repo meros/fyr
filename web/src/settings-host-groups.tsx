@@ -435,7 +435,7 @@ function RuleGroups({ h, host, id, api }: { h: HostLoad; host: string; id?: Host
       })()}
       {h.servicePatterns && <ServiceGroup h={h} host={host} run={run} readOnly={env.readOnly} />}
       {added.length > 0 && (
-        <Group label="Learned commands" title="Learned commands" fold={{ id: `${host}:learned`, open: false, summary: `${added.length} ${added.length === 1 ? "command" : "commands"}` }} foot="Heavy commands Fyr learned, besides the built-in ones (make test, go test ./..., playwright, nix build and the like). Fyr adds a command here after seeing it run heavy three times, and admits it when there is room. Remove one and Fyr does not learn it again.">
+        <Group label="Learned commands" title="Learned commands" fold={{ id: `${host}:learned`, open: false, summary: `${added.length} ${added.length === 1 ? "command" : "commands"}` }} foot="Heavy commands Fyr learned, besides the built-in ones (make test, go test ./..., playwright, nix build and the like). Fyr adds a command here after seeing it run heavy three times, and admits it when there is room. One that grew past 2 GB while it ran unadmitted waits for room, as a built-in one does. Remove one and Fyr does not learn it again.">
           {added.map((a) => (
             <Row
               key={a.pattern}

@@ -14,6 +14,9 @@ type Added struct {
 	At      time.Time `json:"at"`
 	Refused int       `json:"refused"`
 	Learned bool      `json:"learned,omitempty"`
+	// Hard is a learned pattern whose work grew past heavy.HardMemory while it
+	// ran unadmitted: it queues like a built-in one (V0.undeclared-hard-learn).
+	Hard bool `json:"hard,omitempty"`
 }
 
 // ServicePattern is one pattern as Settings shows it.
