@@ -1486,6 +1486,44 @@ try {
 }
 });
 
+// V0.small-surfaces-align: buttons and chips that sit side by side on one line share their height and corner radius,
+// on desktop and phone, and the phone's own Merge button in an inbox row is a tap target (40 px or more).
+const SIBLINGS = `(() => {
+  const bad = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (!/flex|grid/.test(getComputedStyle(el).display)) continue;
+    const kids = [...el.children].filter((c) => { const s = getComputedStyle(c), r = c.getBoundingClientRect();
+      return r.width && r.height <= 56 && (c.tagName === 'BUTTON' || /ui-btn|\\bbtn\\b|chip|ui-badge/.test(c.className || '')) && (s.borderTopWidth !== '0px' || s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none'); });
+    const lines = {};
+    for (const k of kids) { const r = k.getBoundingClientRect(); (lines[Math.round((r.top + r.bottom) / 12)] ??= []).push(k); }
+    for (const g of Object.values(lines)) {
+      if (g.length < 2) continue;
+      const hs = g.map((k) => Math.round(k.getBoundingClientRect().height)), rs = g.map((k) => getComputedStyle(k).borderTopLeftRadius);
+      if (new Set(hs).size > 1 || new Set(rs).size > 1) bad.push(g.map((k, i) => k.textContent.trim().slice(0, 16) + ' ' + hs[i] + 'px r' + rs[i]).join(' | '));
+    }
+  }
+  return bad;
+})()`;
+for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.small-surfaces-align ${front}`, async ({ send, evaluate, navigate, openScreen }) => {
+  for (const [url, ready] of [["?mock=1&open=t_ask", ".ask, .m-ask"], ["?mock=1", ".rneed"], ["?mock=1&open=t_done&tab=changes", ".chc, .ui-card"]]) {
+    try {
+      if (front === "desktop") {
+        await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+        await navigate(`${origin}/${url}`, `!!document.querySelector('${ready}')`);
+      } else await openScreen({ url, ready: `!!document.querySelector('${ready}')` }, w, h);
+      const bad = await evaluate(SIBLINGS);
+      check(!bad.length, `V0.small-surfaces-align ${front} ${url}: buttons on one line differ in height or radius: ${bad.join(' ; ')}`);
+      if (front === "phone" && url === "?mock=1") {
+        const hs = await evaluate(`[...document.querySelectorAll('.rneed .btn')].map((b) => b.getBoundingClientRect().height)`);
+        check(hs.length > 0 && hs.every((x) => x >= 40), `V0.small-surfaces-align phone: the row's Merge button is ${JSON.stringify(hs)} px tall, under 40`);
+      }
+    } catch (e) {
+      failures.push(`V0.small-surfaces-align ${front} ${url}: ${e.message}`);
+    }
+  }
+});
+
 // V0.header-one-block (#60): the thread header is the title (two lines at most), one row of chips and the tabs, on
 // desktop and phone.
 // The desktop runs at the owner's window from #60 (1259 × 676), with a long title.

@@ -1031,9 +1031,9 @@
 .ui-search.search { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border-radius: var(--ui-radius-s); cursor: text; }
 .ui-search.m-sfield { flex: 1; min-width: 0; height: 44px; min-height: 44px; padding: 0 4px 0 12px; border-radius: var(--ui-radius-m); gap: 8px; }
 .ui-search.m-sfield input { font-size: 16px; line-height: 22px; height: 100%; }
-.ui-btn.ibtn { width: 30px; height: 30px; padding: 0; border-radius: var(--ui-radius-s); color: var(--ui-ink-muted); }
+.ui-btn.ibtn { width: 30px; height: 30px; padding: 0; border-radius: var(--ui-btn-radius); color: var(--ui-ink-muted); }
 .ui-touch .ui-btn.ibtn { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--ui-radius-m); }
-.sec .ui-btn.sbtn { margin-left: 8px; height: 22px; min-height: 22px; padding: 0 8px; font-size: 11px; border-radius: var(--ui-radius-xs); }
+.sec .ui-btn.sbtn { margin-left: 8px; height: 22px; min-height: 22px; padding: 0 8px; font-size: 11px; border-radius: var(--ui-btn-radius); }
 .m-sec .ui-btn.m-sbtn {
   margin-left: auto;
   min-height: 44px;

@@ -3,7 +3,7 @@
 .set.phone .stn-g{gap:6px}
 .set.phone .stn-g+.stn-g{margin-top:16px}
 .set.phone .stn-cap{font-size:12px;padding:0 4px}
-.set.phone .stn-c{background:var(--raised);border:1px solid var(--line);border-radius:10px;gap:0;overflow:hidden}
+.set.phone .stn-c{background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);gap:0;overflow:hidden}
 .set.phone .stn-i{min-height:56px;padding:8px 12px;border-radius:0;border-bottom:1px solid var(--line)}
 .set.phone .stn-i:last-child{border-bottom:0}
 .set.phone .stn-t{font-size:15px;line-height:20px}
@@ -25,12 +25,12 @@
 .set.phone .xb,.set.phone .star{width:44px;height:44px}
 .set.phone .star{font-size:20px;margin:0 -8px}
 .set.phone .lnk{min-height:44px;padding:0 8px;font-size:14px}
-.set.phone .sw{width:44px;height:44px;border-radius:22px}
+.set.phone .sw{width:44px;height:44px;border-radius:var(--ui-radius-pill)}
 .set.phone .qd{max-width:none}
 .set.phone .qd button{height:44px}
 .set.phone .ig{height:44px}
 .set.phone .igrid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}
-.set.phone .swt{width:46px;height:28px;border-radius:14px}
+.set.phone .swt{width:46px;height:28px;border-radius:var(--ui-radius-pill)}
 .set.phone .swt::after{width:24px;height:24px}
 .set.phone .swt[aria-checked="true"]::after{transform:translateX(18px)}
 .set.phone .qw-top .allday{min-height:44px;font-size:15px}
@@ -70,7 +70,7 @@
 .chg.nogit{flex:none;overflow:visible;padding-top:0;padding-bottom:8px}
 .chg.nogit .chg-empty{padding:4px 0;font-size:13px}
 .chtab:has(.chg.nogit) .chl{max-height:none}
-.chc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--raised);min-width:0}
+.chc{border:1px solid var(--line);border-radius:var(--ui-radius-s);padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--raised);min-width:0}
 .chc.fail{border-color:var(--signal-ink)}
 .chc.end{opacity:.65}
 .chh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
@@ -84,9 +84,9 @@
 .chcond{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font:400 12px/16px var(--ui)}
 .chcond li.fail{color:var(--signal-ink)}
 .chcond li.pending{color:var(--ink-muted)}
-.chneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:500 12px/16px var(--ui);color:var(--ink);padding:6px 8px;border-radius:8px;background:var(--beam-wash)}
+.chneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:500 12px/16px var(--ui);color:var(--ink);padding:6px 8px;border-radius:var(--ui-radius-s);background:var(--beam-wash)}
 /* V0.sensitive-pr: a sensitive merge's reason, in red on its card */
-.chsens{font:600 12px/16px var(--ui);color:var(--signal-ink);padding:6px 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--signal-ink) 40%,var(--line));overflow-wrap:anywhere}
+.chsens{font:600 12px/16px var(--ui);color:var(--signal-ink);padding:6px 8px;border-radius:var(--ui-radius-s);border:1px solid color-mix(in srgb,var(--signal-ink) 40%,var(--line));overflow-wrap:anywhere}
 .chneed.muted{background:none;padding:0;color:var(--ink-muted);font-weight:400}
 .chneed .chnq{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
 /* A label an agent wrote can be any length: the button wraps inside its card and keeps every word. */
@@ -97,6 +97,7 @@
 .rw.hasneed .m,.rw.hasneed .cl{grid-column:2}
 .rw>.rneed,.rw>.beamdot{grid-column:3;grid-row:2/span 2;align-self:center;justify-self:end;margin-left:0}
 .rneed .btn{min-height:24px;padding:2px 10px}
+.m-app .rneed .btn{min-height:40px;padding:0 14px;font-size:14px} /* touch: a tap target of its own inside the tappable row; the desktop keeps the small button */
 .chchk{font:400 11px/16px var(--mono);align-self:center}
 .chev{display:flex;flex-wrap:wrap;gap:8px;font:400 12px/16px var(--ui)}
 .chc a{min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -108,11 +109,11 @@
 .btn.used{color:var(--ink-muted);background:transparent;border-color:var(--line);font-weight:400} /* #62: AA, 6.3:1 light and 6.9:1 dark; --ink-faint was 3.6 and 3.9 */
 .btn.used:hover:not(:disabled){color:var(--ink);background:var(--sunken)}
 .btn.bad{color:var(--signal-ink);border-color:var(--signal-ink)}
-.offout-b{flex:none;width:24px;height:24px;border-radius:6px;font:400 12px/22px var(--mono);color:var(--ink-muted);border:1px solid var(--line)}
+.offout-b{flex:none;width:24px;height:24px;border-radius:var(--ui-radius-xs);font:400 12px/22px var(--mono);color:var(--ink-muted);border:1px solid var(--line)}
 .offout-b.on{background:var(--sunken);color:var(--ink)}
 
 .offrl{padding:0;text-align:left;color:inherit}
-.offout{margin:4px 0 0;max-height:200px;overflow:auto;padding:6px 8px;border-radius:6px;background:var(--sunken);font:400 11px/15px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.offout{margin:4px 0 0;max-height:200px;overflow:auto;padding:6px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);font:400 11px/15px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 /* V0.64: the Changes board */
 .board{display:flex;flex-direction:column;gap:10px;min-width:0}
 .bdf{display:flex;flex-direction:column;gap:8px}
@@ -156,18 +157,18 @@
 .cfm-t{overflow-wrap:anywhere}
 .cfm-b{padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:0}
 .cfm-text{margin:0;font:400 14px/20px var(--ui);overflow-wrap:anywhere}
-.cfm-cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;background:var(--sunken);border-radius:10px;--knock:var(--sunken)}
+.cfm-cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;background:var(--sunken);border-radius:var(--ui-radius-s);--knock:var(--sunken)}
 .cfm-code{display:flex;flex-direction:column;gap:4px;padding:10px 12px;min-width:0;cursor:pointer;user-select:text;-webkit-user-select:text}
 .cfm-code code{font:400 13px/19px var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .cfm-in{font:400 12px/16px var(--ui);color:var(--ink-muted);overflow-wrap:anywhere}
-.cfm-copy{height:30px;margin:6px 6px 0 0;padding:0 10px;border-radius:7px;font:500 12px/16px var(--ui);color:var(--harbour)}
+.cfm-copy{height:30px;margin:6px 6px 0 0;padding:0 10px;border-radius:var(--ui-radius-s);font:500 12px/16px var(--ui);color:var(--harbour)}
 .cfm-copy:hover{background:var(--raised)}
 .cfm-pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .cfm-pick .cfm-in{flex-basis:100%}
-.cfm-opt{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:7px;font:500 13px/18px var(--ui);color:var(--ink)}
+.cfm-opt{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:500 13px/18px var(--ui);color:var(--ink)}
 .cfm-opt.on{border-color:var(--harbour);background:var(--sunken);color:var(--harbour)}
 .cfm-why{display:flex;flex-direction:column;gap:4px}
-.cfm-why input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--raised);min-width:0}
+.cfm-why input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);min-width:0}
 .chend{align-self:flex-start;padding:0;font:400 12px/16px var(--ui);color:var(--ink-muted);text-decoration:underline;text-underline-offset:2px}
 .chend:hover{color:var(--ink)}
 /* V0.84: Not now beside End this change; a parked card says so quietly, with Undo. */
