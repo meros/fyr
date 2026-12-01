@@ -584,11 +584,16 @@ func (s *Server) defaultProfile() string {
 	return ""
 }
 
-// CommandsReply is the composer's slash commands, and for a thread which
-// provider they are from (V0.79).
+// CommandsReply is the composer's slash commands of a folder (V0.79).
 type CommandsReply struct {
 	Commands []core.Command `json:"commands"`
-	From     string         `json:"from,omitempty"`
+}
+
+// ThreadCommandsReply is a thread's slash commands and where they are from
+// (V0.79): "thread", "folder" or "" while it has none yet; always sent.
+type ThreadCommandsReply struct {
+	Commands []core.Command `json:"commands"`
+	From     string         `json:"from"`
 }
 
 // DirsReply is a list of folders for the host folder picker (V0.42).
@@ -608,7 +613,7 @@ func (s *Server) threadCommands(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
-	api.WriteJSON(w, 200, CommandsReply{Commands: cmds, From: from})
+	api.WriteJSON(w, 200, ThreadCommandsReply{Commands: cmds, From: from})
 }
 
 // folderCommands serves the newest commands of a provider and folder, for

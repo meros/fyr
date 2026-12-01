@@ -44,7 +44,7 @@ func TestDTOContractFixtures(t *testing.T) {
 	fixture[ThreadLoad](t, "threadLoad")
 	fixture[github.Detail](t, "prDetail")
 	fixture[agent.Plan](t, "handoverPlan")
-	fixture[CommandsReply](t, "commands")
+	fixture[ThreadCommandsReply](t, "commands") // the folder's reply is the same without from
 	fixture[hostfs.Listing](t, "fsList")
 	fixture[DirsReply](t, "fsDirs")
 	fixture[SearchReply](t, "search")

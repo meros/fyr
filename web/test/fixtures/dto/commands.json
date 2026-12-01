@@ -14,10 +14,10 @@
   ],
   "optional": [
     ".commands[].description",
-    ".commands[].argumentHint",
-    ".from"
+    ".commands[].argumentHint"
   ],
   "zero": {
-    "commands": null
+    "commands": null,
+    "from": ""
   }
 }
