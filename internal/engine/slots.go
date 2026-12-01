@@ -64,6 +64,9 @@ func (e *Engine) slotGranted(owner, kind string) {
 	if t == nil {
 		return
 	}
+	if e.gateTakesGrant(owner, kind) { // V0.gate-pool-one-turn
+		return
+	}
 	// V0.subagent-admission: a running subagent that was refused the job
 	// hears it at its next tool call; the thread's agent is not woken.
 	by, kept := e.routeToSubagent(owner, subWake{kind: kind})

@@ -13,6 +13,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/heavy"
 )
 
 // guardTick runs the memory guard's tick on the pool's snapshot s: the
@@ -131,6 +132,9 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 			return guard.Answer{}
 		}
 		e.setGateHold(th, "") // V0.gate-hold-visible: its turn came
+		if !e.admitReleased(th) {
+			return guard.Answer{} // V0.gate-pool-one-turn: the pool's grant wakes it
+		}
 		return guard.Answer{Threads: []string{th}, Killed: killed}
 	case guard.HoldKilled:
 		e.holdKilled(d.Thread, d.Entry)
@@ -156,6 +160,88 @@ func (e *Engine) releaseGate() (next, killed string) {
 	e.gateReleased[next] = turn
 	delete(e.gateHeld, next)
 	return next, turn.killed
+}
+
+// admitReleased takes the pool's admission for a thread the gate just
+// released, when its command would queue there (V0.gate-pool-one-turn): a
+// thread that holds none and whose command is not a learned one. On 1 Dec the
+// release woke such threads, and their rerun was queued behind four others.
+// Now the release puts the thread in the pool's queue, and the pool's grant is
+// its one wake. false when it is queued: the gate does not wake it.
+func (e *Engine) admitReleased(th string) bool {
+	if e.Slots == nil || e.Slots.Off() {
+		return true
+	}
+	if _, ok := e.Slots.Holding(th); ok {
+		return true
+	}
+	e.mu.Lock()
+	class := e.gateReleased[th].class
+	_, rerun := e.rerunWait[th]
+	t := e.threads[th]
+	e.mu.Unlock()
+	if class == "" || t == nil || (!rerun && e.HeavySoft != nil && e.HeavySoft(class)) {
+		return true // a learned command never queues: its rerun runs or takes a free share
+	}
+	held, _ := e.Slots.Acquire(th, heavy.KindOf(class))
+	e.syncSlotQueue()
+	e.checkSlotQueueInvariant() // V0.thread-invariants
+	if !held {
+		log.Printf("guard: the gate's release of thread=%s class=%q waits in the pool's queue", th, class)
+		return false
+	}
+	e.mu.Lock()
+	if !t.Running {
+		e.slotIdle[th] = e.Now() // an admission its agent never uses goes back
+	}
+	e.mu.Unlock()
+	return true
+}
+
+// gateTakesGrant puts a thread the pool just granted on the gate's hold
+// instead of waking it, when the gate would hold its command
+// (V0.gate-pool-one-turn): memory is short, or the gate still releases the
+// threads it held one at a time and this one's turn has not come. On 1 Dec a
+// thread told "admitted now" ran the command within seconds, and the gate
+// held it "(0 ahead)". The thread keeps its admission and waits once, at the
+// gate; the gate's paced release is its one wake, and its rerun runs then.
+// A thread the gate already holds keeps its place. false: wake it now.
+func (e *Engine) gateTakesGrant(thread, kind string) bool {
+	e.heavyMu.Lock()
+	class := e.heavyClass[thread]
+	e.heavyMu.Unlock()
+	if class == "" {
+		class = kind
+	}
+	e.mu.Lock()
+	_, released := e.gateReleased[thread]
+	_, held := e.gateHeld[thread]
+	short := e.gs.Short
+	if !held && !short && (released || len(e.gateHeld) == 0) {
+		e.mu.Unlock()
+		return false
+	}
+	if e.gateHeld == nil {
+		e.gateHeld = map[string]gateTurn{}
+	}
+	if !held {
+		turn, ok := e.gateReleased[thread]
+		if !ok {
+			e.gateSeq++
+			turn = gateTurn{at: e.Now(), seq: e.gateSeq}
+		}
+		turn.class, turn.killed = class, ""
+		e.gateHeld[thread] = turn
+		delete(e.gateReleased, thread)
+	}
+	e.mu.Unlock()
+	log.Printf("guard: the pool admitted thread=%s class=%q and the gate holds it: it is woken when its turn at the gate comes", thread, class)
+	why := fmt.Sprintf("memory recovered on %s; the held heavy commands run one at a time, and the %s command waits its turn", e.hostName(), class)
+	if short {
+		why = fmt.Sprintf("memory is short on %s; the %s command runs when it recovers", e.hostName(), class)
+	}
+	e.setGateHold(thread, why)
+	return true
 }
 
 // holdKilled puts thread on the gate's hold after Fyr killed its heavy job
