@@ -249,7 +249,7 @@ func (m *Manager) handle(s *session, msg cli.Msg) {
 		d := core.DigestArgs{Activity: o.Activity, Summary: o.Summary, Subagents: o.Subagents, OpenBash: o.OpenBash, Log: []core.Event{{Type: "msg", Data: trimMsg(msg)}}}
 		for _, u := range o.PRURLs {
 			repo, n, _ := core.ParsePR(u)
-			pr := core.PR{URL: u, Repo: repo, Number: n, State: "OPEN", Checks: core.ChecksPending}
+			pr := core.PR{URL: u, Repo: repo, Number: n, State: core.PROpen, Checks: core.ChecksPending}
 			d.PRs = append(d.PRs, pr)
 			p := pr
 			d.PR = &p

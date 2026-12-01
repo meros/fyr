@@ -64,7 +64,7 @@ type Detail struct {
 	Number         int            `json:"number"`
 	Title          string         `json:"title"`
 	Body           string         `json:"body"`
-	State          string         `json:"state"`
+	State          core.PRState   `json:"state"`
 	Draft          bool           `json:"draft"`
 	Author         string         `json:"author"`
 	Head           string         `json:"head"`
@@ -284,7 +284,7 @@ func FetchDetail(ctx context.Context, gh Runner, url string) (Detail, error) {
 	if err := json.Unmarshal(out, &v); err != nil {
 		return Detail{}, fmt.Errorf("gh pr view: %w", err)
 	}
-	d := Detail{URL: url, Repo: repo, Number: n, Title: v.Title, Body: v.Body, State: v.State, Draft: v.IsDraft,
+	d := Detail{URL: url, Repo: repo, Number: n, Title: v.Title, Body: v.Body, State: core.PRState(v.State), Draft: v.IsDraft,
 		Author: v.Author.name(), Head: v.Head, Base: v.Base, HeadSha: v.HeadSha, Additions: v.Additions,
 		Deletions: v.Deletions, ChangedFiles: v.ChangedFiles, Labels: v.Labels, Mergeable: v.Mergeable,
 		MergeState: v.MergeState, ReviewDecision: v.ReviewDecision, Reviews: []Review{}, Checks: []Check{}, Threads: []ReviewThread{}}
@@ -304,7 +304,7 @@ func FetchDetail(ctx context.Context, gh Runner, url string) (Detail, error) {
 		d.Checks = append(d.Checks, ck)
 	}
 	d.Checked = core.ChecksNone
-	if d.State == "OPEN" || len(d.Checks) > 0 {
+	if d.State == core.PROpen || len(d.Checks) > 0 {
 		gating := d.gating()
 		states := make([]string, len(gating))
 		for i, c := range gating {
@@ -418,9 +418,9 @@ func MergeBlock(d Detail) string {
 		base = "the base branch"
 	}
 	switch {
-	case d.State == "MERGED":
+	case d.State == core.PRMerged:
 		return "The PR is already merged"
-	case d.State != "OPEN":
+	case d.State != core.PROpen:
 		return "The PR is closed"
 	case d.Draft || d.MergeState == "DRAFT":
 		return "The PR is a draft"
@@ -519,7 +519,7 @@ func MergeChecked(ctx context.Context, gh Runner, url, method, head string) (str
 			failed++
 			continue
 		}
-		if trouble != nil && d.State == "MERGED" {
+		if trouble != nil && d.State == core.PRMerged {
 			// The merge GitHub answered with an error went through.
 			return "Merged (GitHub answered with an error, but the PR is merged)", nil
 		}

@@ -256,7 +256,7 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 	case WhenEnded:
 		return truth(c.Phase.Ended())
 	case WhenCondition:
-		if at, ok := armed["pr:"+c.ID]; ok && prFact(w.Type) && c.PR != nil && c.PR.State == "OPEN" && !readAfter(c.PR, at) {
+		if at, ok := armed["pr:"+c.ID]; ok && prFact(w.Type) && c.PR.Open() && !readAfter(c.PR, at) {
 			// V0.checks-follow-head: not known until GitHub is read again.
 			return unknown
 		}
@@ -364,7 +364,7 @@ func (w When) anchorPR(t *Thread, armed map[string]string, now time.Time) bool {
 			return false
 		}
 		c := FindChange(t, x.Change)
-		if c == nil || c.PR == nil || c.PR.State != "OPEN" || c.PR.CheckedAt == nil || !slices.Contains(PRURLs(t, now), c.PRURL()) {
+		if c == nil || !c.PR.Open() || c.PR.CheckedAt == nil || !slices.Contains(PRURLs(t, now), c.PRURL()) {
 			return false
 		}
 		at := now

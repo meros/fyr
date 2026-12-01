@@ -582,7 +582,7 @@ func TestThreadInvariantsUnderRandomStateMachine(t *testing.T) {
 				}
 				in = Input{Source: Observer(ObsProcess), Kind: KindDecisionGone, Args: th.Decisions[0].ID}
 			case 8: // PR observed
-				states := []string{"OPEN", "OPEN", "MERGED", "CLOSED"}
+				states := []PRState{PROpen, PROpen, PRMerged, PRClosed}
 				checks := []Checks{ChecksPass, ChecksFail, ChecksPending}
 				heads := []string{"1111111aaaa", "2222222bbbb"}
 				mstates := []string{"CLEAN", "BLOCKED", "UNKNOWN"}

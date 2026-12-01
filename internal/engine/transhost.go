@@ -113,7 +113,7 @@ func (e *Engine) ExportThread(id string) (ThreadExport, int, string) {
 		LiveView:  t.ViewOn(),
 		Events:    outEvs,
 	}
-	if p := t.MainPR(); p != nil && p.State == "OPEN" && p.URL != "" {
+	if p := t.MainPR(); p.Open() && p.URL != "" {
 		out.PR = &ExportedPR{URL: p.URL, Repo: p.Repo, Number: p.Number, Title: p.Title, Branch: p.Branch}
 	}
 	return out, 200, ""
@@ -224,7 +224,7 @@ func (e *Engine) PrepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 				Number: num,
 				Title:  spec.PR.Title,
 				Branch: spec.PR.Branch,
-				State:  "OPEN",
+				State:  core.PROpen,
 				Checks: core.ChecksPending,
 			}, now)
 		}

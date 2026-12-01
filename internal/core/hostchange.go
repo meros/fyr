@@ -149,7 +149,7 @@ func sameCommit(a, b string) bool {
 // MergedPRCovers reports a merged PR that ends rec: the PR's head is rec's
 // newest revision, or either is unknown (V0.88 (2)).
 func MergedPRCovers(p *PR, rec *Change) bool {
-	if p == nil || p.State != "MERGED" {
+	if !p.Merged() {
 		return false
 	}
 	head := RecordHead(rec)

@@ -83,7 +83,7 @@ func deployWhen(c *Change, since time.Time, seen bool) When {
 // watchMerge arms the watch when the PR merged and the change is not live.
 // A change that already has a deploy condition was watched before.
 func watchMerge(t *Thread, c *Change, p PR, now time.Time) {
-	if p.State != "MERGED" || p.MergeSHA == "" || p.Repo == "" || c.Phase != PhaseLanded || FindRule(t, deployRuleID(c.ID)) != nil || deploySeen(c) {
+	if !p.Merged() || p.MergeSHA == "" || p.Repo == "" || c.Phase != PhaseLanded || FindRule(t, deployRuleID(c.ID)) != nil || deploySeen(c) {
 		return
 	}
 	at := now

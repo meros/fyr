@@ -10,7 +10,7 @@ import (
 func TestSettleWhenMergedWaitsForEveryPR(t *testing.T) {
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const one, two = "https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"
-	pr := func(url, state string) Input {
+	pr := func(url string, state PRState) Input {
 		return Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: url, State: state, Checks: ChecksPass}}
 	}
 	PRObserved(th, PR{URL: one, State: "OPEN", Checks: ChecksPass}, ct0)
