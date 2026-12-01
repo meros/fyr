@@ -105,8 +105,8 @@ type TitleMade struct {
 
 func init() {
 	register(&Action{Name: "thread.regenerateTitle", Label: "Regenerate title",
-		Apply: func(_ *Thread, _ *View, _ Args, _ time.Time) ([]Effect, error) {
-			return []Effect{{Kind: EffectTitle, ByOwner: true}}, nil
+		Apply: func(_ *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
+			return Result{Effects: []Effect{{Kind: EffectTitle, ByOwner: true}}}, nil
 		}})
 	RegisterKind(&InputKind{Name: KindTitleMade, From: observed, Reduce: reduceTitleMade})
 }

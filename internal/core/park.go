@@ -64,33 +64,33 @@ func parkable(t *Thread, c *Change) bool {
 
 // parkChange is the owner's change.park {change}: Not now on a change that
 // waits on them.
-func parkChange(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+func parkChange(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 	c := FindChange(t, strings.TrimSpace(a.Str("change")))
 	if c == nil {
-		return nil, NoChange(a.Str("change"))
+		return Result{}, NoChange(a.Str("change"))
 	}
 	if c.ParkHolds() {
-		return nil, reject(RejectUnavailable, "%q is already parked", c.Title)
+		return Result{}, reject(RejectUnavailable, "%q is already parked", c.Title)
 	}
 	if !parkable(t, c) {
-		return nil, reject(RejectUnavailable, "nothing about %q needs you", c.Title)
+		return Result{}, reject(RejectUnavailable, "nothing about %q needs you", c.Title)
 	}
 	c.Parked = &Park{At: now, Seen: c.fingerprint()}
 	v.SeenAt = now
-	return nil, nil
+	return Result{}, nil
 }
 
 // unparkChange is change.unpark {change}: the Undo of Not now.
-func unparkChange(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+func unparkChange(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 	c := FindChange(t, strings.TrimSpace(a.Str("change")))
 	if c == nil {
-		return nil, NoChange(a.Str("change"))
+		return Result{}, NoChange(a.Str("change"))
 	}
 	if c.Parked == nil {
-		return nil, reject(RejectUnavailable, "%q is not parked", c.Title)
+		return Result{}, reject(RejectUnavailable, "%q is not parked", c.Title)
 	}
 	c.Parked = nil
-	return nil, nil
+	return Result{}, nil
 }
 
 func init() {
