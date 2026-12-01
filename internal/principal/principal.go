@@ -3,6 +3,9 @@
 // handler that needs the owner takes it as an argument; a front sends it to a
 // host as the one header Fyr-Actor, inside a channel that already proved which
 // install speaks. Nothing here reads identity from a Host or a browser header.
+//
+// principal is who acts on a request; internal/session is browser
+// sessions, devices and the owner socket.
 package principal
 
 import (

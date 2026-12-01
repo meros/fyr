@@ -1,14 +1,17 @@
 package session
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 )
 
 // SocketPath is where an install's socket called name lives: <data>/name,
@@ -29,6 +32,16 @@ func SocketPath(data, name string) string {
 
 // OwnerSocket is the owner socket's name (V0.130 (1)).
 const OwnerSocket = "owner.sock"
+
+// OwnerClient is an HTTP client that reaches the owner socket at sock (see
+// SocketPath); its requests go to any host, such as http://owner/…. fyr's
+// auth and device commands and the desktop app share it.
+func OwnerClient(sock string, timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+		}}}
+}
 
 // ServeSocket is where Tailscale Serve proxies the browser (V0.130 (3)).
 const ServeSocket = "serve.sock"
