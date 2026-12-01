@@ -3,9 +3,7 @@ package front
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -33,9 +31,6 @@ const (
 	KindProjectAdd    = "front.projectAdd"
 	maxLinkRefs       = 16
 )
-
-// sharedKeys are the values a link's members share.
-var sharedKeys = []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"} // V0.linked-agent-settle, V0.tool-approval-judge, V0.quiet-now
 
 // linkTarget is one project record a link command writes.
 type linkTarget struct {
@@ -116,12 +111,6 @@ func (f *Front) hostCommand(ctx context.Context, l *link, action, commandID stri
 func (f *Front) writeLink(ctx context.Context, t linkTarget, link, commandID string) error {
 	_, err := f.hostCommand(ctx, t.l, core.KindProjectLink, commandID, map[string]any{"id": t.id, "link": link})
 	return err
-}
-
-func newLinkID() string {
-	b := make([]byte, 8)
-	rand.Read(b)
-	return "l_" + hex.EncodeToString(b)
 }
 
 func refusal(code int, err error) (int, api.Reply) {
@@ -245,33 +234,6 @@ func (f *Front) projectUnlinkCommand(w http.ResponseWriter, commandID string, ar
 	})
 }
 
-// linkMember is one record of a link, as the front last saw it.
-type linkMember struct {
-	l  *link
-	id string
-	at time.Time
-	p  map[string]any
-}
-
-func sharedAtOf(p map[string]any) time.Time {
-	s, _ := p["sharedAt"].(string)
-	at, _ := time.Parse(time.RFC3339Nano, s)
-	return at
-}
-
-// sharedOf is a record's shared values; a cleared quiet list, a normal
-// priority (V0.project-priority), no quiet stretch started by hand
-// (V0.quiet-now), and ask for agentSettle / toolApproval are sent as null.
-func sharedOf(p map[string]any) map[string]any {
-	out := map[string]any{"quiet": p["quiet"], "quietNow": p["quietNow"], "quietLift": p["quietLift"], "priority": p["priority"], "agentSettle": p["agentSettle"], "toolApproval": p["toolApproval"]}
-	for _, k := range sharedKeys[:3] {
-		if v, ok := p[k]; ok {
-			out[k] = v
-		}
-	}
-	return out
-}
-
 // linksLocked is every link's members; the caller holds f.mu.
 func (f *Front) linksLocked() map[string][]linkMember {
 	out := map[string][]linkMember{}
@@ -285,16 +247,6 @@ func (f *Front) linksLocked() map[string][]linkMember {
 		}
 	}
 	return out
-}
-
-func newestMember(ms []linkMember) linkMember {
-	best := ms[0]
-	for _, m := range ms[1:] {
-		if m.at.After(best.at) {
-			best = m
-		}
-	}
-	return best
 }
 
 // writeShared stores the shared values on one record.
@@ -421,12 +373,6 @@ func (f *Front) syncLinksLocked() {
 	f.syncPlaybooksLocked()
 }
 
-func playbookAtOf(p map[string]any) time.Time {
-	s, _ := p["playbookAt"].(string)
-	at, _ := time.Parse(time.RFC3339Nano, s)
-	return at
-}
-
 // syncPlaybooksLocked gives each online member of a link the playbook that
 // was written last (V0.project-playbook): what an agent learned or the owner
 // corrected on one host is known on the others. The playbook has its own
@@ -465,12 +411,6 @@ func (f *Front) syncPlaybooksLocked() {
 			}(m, best.p["playbook"])
 		}
 	}
-}
-
-func imageAtOf(p map[string]any) time.Time {
-	s, _ := p["imageAt"].(string)
-	at, _ := time.Parse(time.RFC3339Nano, s)
-	return at
 }
 
 // syncImagesLocked gives each online member of a link the image that was set
@@ -549,62 +489,6 @@ func (f *Front) iconOf(ctx context.Context, m linkMember) ([]byte, error) {
 		return nil, fmt.Errorf("%s: icon: %s", m.l.name(), resp.Status)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-}
-
-// checkShared refuses a value no host would take, before any host is written.
-func checkShared(args map[string]any) error {
-	if v, ok := args["name"]; ok {
-		if s, _ := v.(string); strings.TrimSpace(s) == "" {
-			return fmt.Errorf("a project needs a name")
-		}
-	}
-	if v, ok := args["color"]; ok {
-		if s, _ := v.(string); !core.ValidColor(s) {
-			return fmt.Errorf("color must be one of %v", core.Palette)
-		}
-	}
-	if v, ok := args["icon"]; ok {
-		var ic core.Icon
-		b, _ := json.Marshal(v)
-		json.Unmarshal(b, &ic)
-		if ic.Kind != "monogram" && ic.Kind != "emoji" && ic.Kind != "line" {
-			return fmt.Errorf("icon kind must be monogram, emoji or line")
-		}
-	}
-	if v, ok := args["priority"]; ok && v != nil {
-		if s, _ := v.(string); !core.ValidPriority(s) {
-			return fmt.Errorf("priority must be high, normal or low")
-		}
-	}
-	if v, ok := args["agentSettle"]; ok && v != nil {
-		if s, _ := v.(string); s != core.AgentSettleAsk && s != core.AgentSettleAuto {
-			return fmt.Errorf("agentSettle must be ask or auto")
-		}
-	}
-	if v, ok := args["toolApproval"]; ok && v != nil {
-		if s, _ := v.(string); s != core.ToolApprovalAsk && s != core.ToolApprovalAuto {
-			return fmt.Errorf("toolApproval must be ask or auto")
-		}
-	}
-	if v, ok := args["quietNow"]; ok {
-		if _, err := core.ParseQuietNow(v, time.Now()); err != nil {
-			return err
-		}
-	}
-	if v, ok := args["quietLift"]; ok { // V0.quiet-lift
-		if _, err := core.ParseQuietLift(v, time.Now()); err != nil {
-			return err
-		}
-	}
-	if v, ok := args["quiet"]; ok && v != nil {
-		var q core.QuietHours
-		b, _ := json.Marshal(v)
-		if err := json.Unmarshal(b, &q); err != nil {
-			return fmt.Errorf("quiet must be a list of {from, to, days?}")
-		}
-		return q.Validate()
-	}
-	return nil
 }
 
 // projectSharedCommand runs front.projectShared {link, name?, color?, icon?,

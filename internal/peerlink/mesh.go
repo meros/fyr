@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/identity"
+	"github.com/meros/fyr/internal/retry"
 	"github.com/meros/fyr/internal/roster"
 )
 
@@ -255,7 +255,7 @@ const (
 
 // connector keeps trying to open a link to one member while none is up.
 func (m *Mesh) connector(ctx context.Context, id string, key ed25519.PublicKey) {
-	backoff := httpguard.Backoff{Min: m.cfg.MinBackoff, Max: m.cfg.MaxBackoff, Jitter: true}
+	backoff := retry.Backoff{Min: m.cfg.MinBackoff, Max: m.cfg.MaxBackoff, Jitter: true}
 	for {
 		if ctx.Err() != nil {
 			return

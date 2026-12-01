@@ -1,4 +1,4 @@
-package httpguard
+package retry
 
 import (
 	"testing"

@@ -17,13 +17,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/discovery"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/peerlink"
 	"github.com/meros/fyr/internal/roster"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
@@ -48,15 +48,15 @@ type Host interface {
 	SetOnWhois(func())
 }
 
-// Auth is the front's ways in and devices (*auth.Store).
+// Auth is the front's ways in and devices (*session.Store).
 type Auth interface {
 	Mode(way string) string
 	Success(way, how string)
 	WouldRefuse(way string)
 	SetPeerGate(gate func() (bool, string), links func() int)
 	OnMode(f func(way, mode string))
-	Signed() []auth.Device
-	OnDevice(f func(d auth.Device))
+	Signed() []session.Device
+	OnDevice(f func(d session.Device))
 	OnRevoke(f func(ids []string))
 	Revoke(id, by string) []string
 }
@@ -214,8 +214,8 @@ func Start(ctx context.Context, d Deps) {
 	// The peer way in's mode (decision 0030 5.1): enforce removes the old listeners, and
 	// is reached by itself only when every followed host is on the pinned link.
 	if st := d.Auth; st != nil {
-		env.Enforce = func() bool { return st.Mode(auth.WayPeer) == auth.ModeEnforce }
-		env.OnServed = func() { st.Success(auth.WayPeer, "link") }
+		env.Enforce = func() bool { return st.Mode(session.WayPeer) == session.ModeEnforce }
+		env.OnServed = func() { st.Success(session.WayPeer, "link") }
 		st.SetPeerGate(func() (bool, string) {
 			if d.Front == nil {
 				return true, ""
@@ -223,13 +223,13 @@ func Start(ctx context.Context, d Deps) {
 			return d.Front.AllOnPeerLink()
 		}, others)
 		if d.Host != nil {
-			d.Host.SetOnWhois(func() { st.WouldRefuse(auth.WayPeer) })
+			d.Host.SetOnWhois(func() { st.WouldRefuse(session.WayPeer) })
 		}
 		if old := d.Old; old != nil {
-			old.SetOnUse(func() { st.WouldRefuse(auth.WayPeer) })
+			old.SetOnUse(func() { st.WouldRefuse(session.WayPeer) })
 			st.OnMode(func(way, mode string) {
-				if way == auth.WayPeer {
-					old.Set(mode != auth.ModeEnforce)
+				if way == session.WayPeer {
+					old.Set(mode != session.ModeEnforce)
 				}
 			})
 		}
@@ -251,7 +251,7 @@ func Start(ctx context.Context, d Deps) {
 		for _, dv := range st.Signed() {
 			ros.DeviceAdd(dv.ID, dv.Name, dv.How)
 		}
-		st.OnDevice(func(dv auth.Device) { ros.DeviceAdd(dv.ID, dv.Name, dv.How) })
+		st.OnDevice(func(dv session.Device) { ros.DeviceAdd(dv.ID, dv.Name, dv.How) })
 		st.OnRevoke(func(ids []string) {
 			for _, id := range ids {
 				ros.DeviceRevoke(id)

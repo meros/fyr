@@ -12,8 +12,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/push"
+	"github.com/meros/fyr/internal/session"
 )
 
 type capturePush struct {
@@ -58,13 +58,13 @@ func (c *fakeClock) add(d time.Duration) {
 
 func TestRule3EnforcesThroughTheFrontAndTellsTheDevices(t *testing.T) {
 	clk := &fakeClock{t: time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)}
-	a, err := auth.Open(&memKV{}, clk.now)
+	a, err := session.Open(&memKV{}, clk.now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.SetPeerGate(func() (bool, string) { return false, "a host is on the whois link" }, nil) // this test is about the browser way
-	a.Mint(auth.HowLocal, "laptop")
-	a.Success(auth.WayBrowser, auth.HowLocal)
+	a.Mint(session.HowLocal, "laptop")
+	a.Success(session.WayBrowser, session.HowLocal)
 	pu := &capturePush{}
 	f := New(Options{Name: "front", BuildID: "b", Auth: a, Push: pu, AuthTick: 10 * time.Millisecond, MinBackoff: 50 * time.Millisecond,
 		Web: fstest.MapFS{"index.html": {Data: []byte("x")}}}, nil)
@@ -77,17 +77,17 @@ func TestRule3EnforcesThroughTheFrontAndTellsTheDevices(t *testing.T) {
 		eventually(t, "rule 3 to look again", func() bool { return f.authTicks.Load() >= from+n })
 	}
 	ticks(3) // several looks on a clock that has not moved
-	if a.Mode(auth.WayBrowser) != auth.ModeObserve {
+	if a.Mode(session.WayBrowser) != session.ModeObserve {
 		t.Fatal("enforced before three days")
 	}
-	a.WouldRefuse(auth.WayBrowser)
+	a.WouldRefuse(session.WayBrowser)
 	clk.add(2 * 24 * time.Hour)
 	ticks(3)
-	if a.Mode(auth.WayBrowser) != auth.ModeObserve {
+	if a.Mode(session.WayBrowser) != session.ModeObserve {
 		t.Fatal("enforced two days after a would-refuse")
 	}
 	clk.add(25 * time.Hour)
-	eventually(t, "rule 3 to enforce the browser way", func() bool { return a.Mode(auth.WayBrowser) == auth.ModeEnforce })
+	eventually(t, "rule 3 to enforce the browser way", func() bool { return a.Mode(session.WayBrowser) == session.ModeEnforce })
 	eventually(t, "the devices to be told", func() bool { return len(pu.bodies()) == 1 })
 	if b := pu.bodies()[0]; !strings.Contains(b, "fyr auth observe") {
 		t.Errorf("the notice does not name the way back: %q", b)

@@ -2,18 +2,13 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"encoding/json"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"sync/atomic"
 	"syscall"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
@@ -21,6 +16,7 @@ import (
 	"github.com/meros/fyr/internal/peerwire"
 	"github.com/meros/fyr/internal/roster"
 	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
@@ -43,59 +39,6 @@ func (t tsStatus) Status(ctx context.Context) (tailnet.StatusNode, []tailnet.Sta
 	return tailnet.Status(ctx, t.socket)
 }
 
-// resolver reads cfg.ResolveFile at each dial.
-func resolver(path string) func(string) string {
-	if path == "" {
-		return nil
-	}
-	return func(hostport string) string {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return ""
-		}
-		var m map[string]string
-		if json.Unmarshal(b, &m) != nil {
-			return ""
-		}
-		if a := m[hostport]; a != "" {
-			return a
-		}
-		// a name alone maps every port of that name to the address, port kept
-		if host, port, err := net.SplitHostPort(hostport); err == nil {
-			if a := m[host]; a != "" {
-				return net.JoinHostPort(a, port)
-			}
-		}
-		return ""
-	}
-}
-
-// serveClient probes a node's Serve endpoint over ordinary WebPKI.
-func serveClient(cfg config) *http.Client {
-	roots, _ := x509.SystemCertPool()
-	if roots == nil {
-		roots = x509.NewCertPool()
-	}
-	if cfg.RootCAs != "" {
-		if pem, err := os.ReadFile(cfg.RootCAs); err == nil {
-			roots.AppendCertsFromPEM(pem)
-		} else {
-			log.Printf("peer: rootCAs: %v", err)
-		}
-	}
-	res := resolver(cfg.ResolveFile)
-	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			if res != nil {
-				if a := res(addr); a != "" {
-					addr = a
-				}
-			}
-			return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, network, addr)
-		}}}
-}
-
 // newPeerSide opens the roster and makes the peer side's environment. It starts
 // nothing: the front needs the environment (Settings → Hosts) before it exists,
 // and the listener needs the front (to follow a member over its peer link).
@@ -106,8 +49,8 @@ func newPeerSide(cfg config, data, name string, key *identity.Key) *peerSide {
 		return nil
 	}
 	p := &peerSide{cfg: cfg, name: name, data: data, key: key}
-	p.dial = &peerlink.Dialer{Key: key, Resolve: resolver(cfg.ResolveFile)}
-	p.env = &peer.Env{Key: key, Roster: ros, Name: name, Serve: serveClient(cfg), ServePort: servePort(cfg), Dial: p.dial,
+	p.dial = &peerlink.Dialer{Key: key, Resolve: peerlink.ResolveFile(cfg.ResolveFile)}
+	p.env = &peer.Env{Key: key, Roster: ros, Name: name, Serve: peer.ServeClient(cfg.RootCAs, cfg.ResolveFile, log.Printf), ServePort: servePort(cfg), Dial: p.dial,
 		Drive: peer.OpenDrive(data), Ignore: peer.OpenIgnored(data), Invites: &peer.Invites{}, Logf: log.Printf, Port: func() int { return int(p.port.Load()) },
 		OwnerLogin: p.effectiveOwner}
 	p.dial.Opts = p.env.DialOptions // a rotated peer is accepted by its chain; this install shows its own
@@ -147,7 +90,7 @@ func (p *peerSide) ownerLogin() string {
 
 // start runs the peer side (internal/peerwire). srv, fr and old are nil when
 // this install has none.
-func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Front, st *auth.Store, old *oldListeners) {
+func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Front, st *session.Store, old *oldListeners) {
 	if p == nil {
 		return
 	}

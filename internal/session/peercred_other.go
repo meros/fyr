@@ -1,6 +1,6 @@
 //go:build !linux && !darwin
 
-package auth
+package session
 
 import (
 	"errors"

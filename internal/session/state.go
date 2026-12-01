@@ -1,4 +1,4 @@
-package auth
+package session
 
 // Decision 0030 slice 2 (V0.157): what a front stores about who may sign in,
 // besides the devices: a mode for each way in (observe or enforce), what

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 )
 
 // OwnerCall calls the owner socket, as the fyr command does; it is never
@@ -22,7 +22,7 @@ func (f *Fyrd) OwnerCall(method, path string, body any) (map[string]any, error) 
 		rd = bytes.NewReader(b)
 	}
 	req, _ := newRequest(method, "http://owner"+path, rd)
-	resp, err := Unix(f.Sock(auth.OwnerSocket)).Do(req)
+	resp, err := Unix(f.Sock(session.OwnerSocket)).Do(req)
 	if err != nil {
 		return nil, err
 	}

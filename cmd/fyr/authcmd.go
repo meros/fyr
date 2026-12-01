@@ -20,11 +20,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 )
 
 func ownerCall(data, method, path string, body any) (map[string]any, error) {
-	sock := auth.SocketPath(data, auth.OwnerSocket)
+	sock := session.SocketPath(data, session.OwnerSocket)
 	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", sock)

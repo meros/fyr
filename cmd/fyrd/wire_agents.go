@@ -1,12 +1,9 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"log"
 	"net/http"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/meros/fyr/internal/agent"
@@ -74,9 +71,8 @@ func (w *wiring) wireUsage() {
 	w.meter = m
 }
 
-// accountOf names a provider's account for the usage ledger: the quota
-// identity (V0.44: two providers on one login are one account), hashed so
-// no login folder or key source reaches a client, and how it is billed.
+// accountOf names a provider's account for the usage ledger: its quota
+// identity, hashed (usage.AccountID), and how it is billed (usage.BillingOf).
 func (w *wiring) accountOf(profile string) (account, billing string) {
 	for _, q := range w.quotaList() {
 		if q.ID != profile {
@@ -86,29 +82,13 @@ func (w *wiring) accountOf(profile string) (account, billing string) {
 		if id == "" {
 			id = quota.Identity(quota.Resolve(q, home()))
 		}
-		sum := sha256.Sum256([]byte(id))
-		account = "a_" + hex.EncodeToString(sum[:6])
+		account = usage.AccountID(id)
 		break
 	}
 	if p, ok := w.h.profile(profile); ok {
-		billing = billingOf(p)
+		billing = usage.BillingOf(p.Auth, p.Endpoint)
 	}
 	return account, billing
-}
-
-// billingOf: a CLI login is a subscription; a key is billed per token, by
-// the provider's API or by another endpoint.
-func billingOf(p provider.Profile) string {
-	switch p.Auth.Kind {
-	case cli.CLILogin:
-		return "subscription"
-	case cli.APIKey:
-		if p.Endpoint.BaseURL != "" && !strings.Contains(p.Endpoint.BaseURL, "anthropic.com") {
-			return "endpoint"
-		}
-		return "api-key"
-	}
-	return "none"
 }
 
 // wireAgents makes the agent manager and the MCP server.

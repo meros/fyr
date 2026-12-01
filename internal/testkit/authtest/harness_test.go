@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/identity"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
@@ -29,7 +29,7 @@ func TestLiveFixtureLoads(t *testing.T) {
 	if l.Local == "" || l.Tailnet == "" || l.Local == l.Tailnet {
 		t.Fatalf("the fixture's sessions: %q %q", l.Local, l.Tailnet)
 	}
-	for _, p := range []string{auth.OwnerSocket, auth.ServeSocket} {
+	for _, p := range []string{session.OwnerSocket, session.ServeSocket} {
 		if c, err := net.Dial("unix", l.Laptop.Sock(p)); err != nil {
 			t.Errorf("%s: %v", p, err)
 		} else {

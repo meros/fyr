@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/httpguard"
+	"github.com/meros/fyr/internal/retry"
 	"io"
 	"net/http"
 	"net/url"
@@ -32,7 +32,7 @@ func (f *Front) followOne(ctx context.Context, l *link) {
 }
 
 func (f *Front) follow(ctx context.Context, l *link) {
-	backoff := httpguard.Backoff{Min: f.opt.MinBackoff, Max: 15 * time.Second}
+	backoff := retry.Backoff{Min: f.opt.MinBackoff, Max: 15 * time.Second}
 	for {
 		start := time.Now()
 		err := f.session(ctx, l)

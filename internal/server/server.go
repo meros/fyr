@@ -26,7 +26,6 @@ import (
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
@@ -35,6 +34,7 @@ import (
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/httpguard"
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/projicon"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
@@ -391,24 +391,24 @@ var prefixRe = regexp.MustCompile(`^/api/h/[A-Za-z0-9_.~-]+$`)
 // pipe; legacy counts the fronts served without one (actorPeer; nil: none).
 func withActor(mode actorMode, self string, legacy *atomic.Int64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var p authn.Principal
-		if h := r.Header.Get(authn.Header); h != "" {
+		var p principal.Principal
+		if h := r.Header.Get(principal.Header); h != "" {
 			var err error
-			if p, err = authn.Parse(h); err != nil {
-				api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "malformed " + authn.Header})
+			if p, err = principal.Parse(h); err != nil {
+				api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "malformed " + principal.Header})
 				return
 			}
 		} else if mode == actorPipe || mode == actorLink {
-			api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "missing " + authn.Header})
+			api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "missing " + principal.Header})
 			return
 		} else {
-			p = authn.Principal{Kind: authn.KindInstall, ID: "legacy", How: authn.HowLegacy}
+			p = principal.Principal{Kind: principal.KindInstall, ID: "legacy", How: principal.HowLegacy}
 			if legacy != nil {
 				legacy.Add(1)
 			}
 			if now := time.Now().Unix(); now-legacyLogged.Load() > 600 {
 				legacyLogged.Store(now)
-				log.Printf("auth (observe): a front without %s was served (%s %s); update that install", authn.Header, r.Method, r.URL.Path)
+				log.Printf("auth (observe): a front without %s was served (%s %s); update that install", principal.Header, r.Method, r.URL.Path)
 			}
 		}
 		if mode == actorPipe {
@@ -418,28 +418,28 @@ func withActor(mode actorMode, self string, legacy *atomic.Int64, next http.Hand
 			li, _ := r.Context().Value(linkKey{}).(linkInfo)
 			// 0030 Amendment 1: over a link the owner's own machine is not a caller, and an
 			// install speaks as itself: the id the handshake proved, nothing else.
-			if p.Kind == authn.KindLocal || (p.Kind == authn.KindInstall && p.ID != li.install) {
+			if p.Kind == principal.KindLocal || (p.Kind == principal.KindInstall && p.ID != li.install) {
 				api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "that principal is not taken over a link"})
 				return
 			}
 			p.Front = li.install // the key the link proved, whatever the header says
-			if p.Kind == authn.KindDevice && li.gate != nil {
+			if p.Kind == principal.KindDevice && li.gate != nil {
 				switch {
 				case li.gate.DeviceRevoked(p.ID):
 					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "that device was revoked"})
 					return
-				case li.gate.Enforcing() && (p.How == authn.HowLegacy || !li.gate.DeviceKnown(p.ID)):
+				case li.gate.Enforcing() && (p.How == principal.HowLegacy || !li.gate.DeviceKnown(p.ID)):
 					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "no member signed that device in"})
 					return
 				}
 			}
 		}
-		ctx := authn.With(r.Context(), p)
-		if o := r.Header.Get(authn.OriginHeader); o != "" && originRe.MatchString(o) {
-			ctx = authn.WithOrigin(ctx, o)
+		ctx := principal.With(r.Context(), p)
+		if o := r.Header.Get(principal.OriginHeader); o != "" && originRe.MatchString(o) {
+			ctx = principal.WithOrigin(ctx, o)
 		}
-		if p := r.Header.Get(authn.PrefixHeader); p != "" && prefixRe.MatchString(p) {
-			ctx = authn.WithPrefix(ctx, p)
+		if p := r.Header.Get(principal.PrefixHeader); p != "" && prefixRe.MatchString(p) {
+			ctx = principal.WithPrefix(ctx, p)
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -725,7 +725,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, front := "", ""
-	if p, ok := authn.From(r.Context()); ok { // the pipe and the peer listener (decision 0030 3.3)
+	if p, ok := principal.From(r.Context()); ok { // the pipe and the peer listener (decision 0030 3.3)
 		actor, front = string(p.Kind)+":"+p.ID, p.Front
 	}
 	rep := s.Engine.CommandAs(c, actor, front) // #48: provider commands too
@@ -832,7 +832,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 // previewRoot is where the browser reads previews: /api/h/<hostId>/previews/
 // when its call named the host (decision 0031), else /api/previews/.
 func previewRoot(r *http.Request) string {
-	if p := authn.PrefixFrom(r.Context()); p != "" {
+	if p := principal.PrefixFrom(r.Context()); p != "" {
 		return p + "/previews/"
 	}
 	return "/api/previews/"
@@ -852,7 +852,7 @@ var previewCDNs = "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https:/
 func previewCSP(r *http.Request, id string) string {
 	base := ""
 	folder := previewRoot(r) + id + "/ "
-	if o, ok := authn.OriginFrom(r.Context()); ok {
+	if o, ok := principal.OriginFrom(r.Context()); ok {
 		// Decision 0030 3.3: the origin the browser used, from the front, on a
 		// channel that proved it is one.
 		base = o + folder

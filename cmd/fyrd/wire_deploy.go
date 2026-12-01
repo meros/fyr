@@ -16,13 +16,13 @@ import (
 	"github.com/meros/fyr/internal/lockwatch"
 
 	"github.com/meros/fyr/internal/agent"
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/setup"
 	"github.com/meros/fyr/internal/stream"
 	"github.com/meros/fyr/internal/tailnet"
@@ -142,7 +142,7 @@ func (w *wiring) wireDeploy() {
 		watcher.Kick()
 		return nil
 	}
-	serveTarget := "unix:" + auth.SocketPath(data, auth.ServeSocket)
+	serveTarget := "unix:" + session.SocketPath(data, session.ServeSocket)
 	if runtime.GOOS == "darwin" {
 		if cfg.WellKnownListen != "" {
 			serveTarget = "http://" + cfg.WellKnownListen

@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 )
 
 // Binaries are built once per process, into one folder that Cleanup (called
@@ -288,7 +288,7 @@ func (f *Fyrd) WaitLog(substr string, d time.Duration) bool {
 func (f *Fyrd) URL() string { return "http://" + f.Addr }
 
 // Sock is the path of one of the install's sockets (serve.sock, owner.sock).
-func (f *Fyrd) Sock(name string) string { return auth.SocketPath(f.Data, name) }
+func (f *Fyrd) Sock(name string) string { return session.SocketPath(f.Data, name) }
 
 // Request is a call made to a fyrd or an emulator.
 type Request struct {
@@ -310,7 +310,7 @@ type Response struct {
 // Session is the fyr_session cookie a response set, "" when none.
 func (r *Response) Session() string {
 	for _, c := range (&http.Response{Header: r.Header}).Cookies() {
-		if c.Name == auth.Cookie {
+		if c.Name == session.Cookie {
 			return c.Value
 		}
 	}
@@ -333,7 +333,7 @@ func Do(base string, r Request) (*Response, error) {
 		req.Host = r.Host
 	}
 	if r.Cookie != "" {
-		req.AddCookie(&http.Cookie{Name: auth.Cookie, Value: r.Cookie})
+		req.AddCookie(&http.Cookie{Name: session.Cookie, Value: r.Cookie})
 	}
 	if m == http.MethodPost && req.Header.Get("X-Fyr") == "" {
 		req.Header.Set("X-Fyr", "1")
@@ -359,7 +359,7 @@ func Unix(sock string) *http.Client {
 
 // OwnerOnce asks the owner socket for a one-time link, as fyr open does.
 func (f *Fyrd) OwnerOnce() (string, error) {
-	resp, err := Unix(f.Sock(auth.OwnerSocket)).Post("http://owner/session/once", "application/json", nil)
+	resp, err := Unix(f.Sock(session.OwnerSocket)).Post("http://owner/session/once", "application/json", nil)
 	if err != nil {
 		return "", err
 	}

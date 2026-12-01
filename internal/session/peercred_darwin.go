@@ -1,4 +1,4 @@
-package auth
+package session
 
 import (
 	"errors"
@@ -19,7 +19,7 @@ func peerUID(c net.Conn) (int, error) {
 	uid := -1
 	var gerr error
 	if err := raw.Control(func(fd uintptr) {
-		cred, e := unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+		cred, e := unix.GetsockoptXucred(int(fd), unix.SOL_LOCAL, unix.LOCAL_PEERCRED)
 		if e != nil {
 			gerr = e
 			return

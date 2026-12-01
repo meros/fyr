@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -41,7 +41,7 @@ func TestServeSocketClosedToAnotherUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Stop()
-	s, err := l.TS.ServeFor(l.Phone, f.Sock(auth.ServeSocket))
+	s, err := l.TS.ServeFor(l.Phone, f.Sock(session.ServeSocket))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,11 +13,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/push"
 	"github.com/meros/fyr/internal/roster"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/tailnet"
 )
@@ -132,7 +132,7 @@ func selftest(data string, webFS fs.FS) {
 			fail("the roster does not hold this install as a member")
 		}
 	}
-	as, err := auth.Open(st, nil)
+	as, err := session.Open(st, nil)
 	if err != nil {
 		fail("reading the devices: %v", err)
 	}

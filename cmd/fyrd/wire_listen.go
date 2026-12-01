@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/pipe"
 	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 	"github.com/meros/fyr/internal/usage"
 )
@@ -194,7 +194,7 @@ func (w *wiring) wireListeners() {
 		}
 		return out
 	}
-	if authStore.Mode(auth.WayPeer) == auth.ModeEnforce {
+	if authStore.Mode(session.WayPeer) == session.ModeEnforce {
 		log.Printf("peer is in enforce: the old host listeners are not started (fyr auth observe brings them back)")
 	} else {
 		old.Set(true)
