@@ -56,7 +56,7 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 	if got != (BashCall{Thread: "t_a", Command: "make test", ToolUse: "tu1", Background: true}) {
 		t.Fatalf("%+v", got)
 	}
-	m.toolResults(s, cli.Msg{"message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "tu2", "is_error": true}, map[string]any{"type": "text"}}}})
+	m.toolResults(s, msgOf(cli.Msg{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "tu2", "is_error": true}, map[string]any{"type": "text"}}}}))
 	if len(done) != 1 || done[0] != "t_a tu2" {
 		t.Fatalf("%v", done)
 	}

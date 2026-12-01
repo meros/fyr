@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/httpguard"
@@ -418,10 +419,10 @@ func (s *Service) apply(t target, r result) {
 	}
 }
 
-// Observe takes a `rate_limit_event`'s rate_limit_info from a running
-// session of the profile (a free update between provider reads).
-func (s *Service) Observe(profile string, info map[string]any) {
-	ws := streamWindows(info)
+// Observe takes a rate-limit report from a running session of the profile
+// (a free update between provider reads).
+func (s *Service) Observe(profile string, r cli.RateLimit) {
+	ws := streamWindows(r)
 	if len(ws) == 0 {
 		return
 	}
@@ -644,46 +645,27 @@ func sortWindows(ws []Window) {
 	})
 }
 
-// streamWindows reads the CLI's rate_limit_info: utilization there is a
-// fraction (0–1) and resetsAt is in Unix seconds.
-func streamWindows(info map[string]any) []Window {
+// streamWindows reads a session's rate-limit report: Used is a fraction
+// (0–1). A window whose name Fyr does not know is left out.
+func streamWindows(r cli.RateLimit) []Window {
 	var out []Window
-	if uw, ok := info["unifiedWindows"].(map[string]any); ok {
-		for key, v := range uw {
-			name := windowName(key)
-			w, ok := v.(map[string]any)
-			if name == "" || !ok {
-				continue
-			}
-			u, ok := w["utilization"].(float64)
-			if !ok {
-				continue
-			}
-			out = append(out, Window{Name: name, UsedPct: pct(u * 100), ResetsAt: unix(w["resetsAt"])})
+	for _, w := range r.Windows {
+		name := windowName(w.Type)
+		if name == "" {
+			continue
 		}
-		if len(out) > 0 {
-			sortWindows(out)
-			return out
+		win := Window{Name: name, UsedPct: pct(w.Used * 100)}
+		if !w.ResetsAt.IsZero() {
+			at := w.ResetsAt.UTC()
+			win.ResetsAt = &at
 		}
+		out = append(out, win)
 	}
-	typ, _ := info["rateLimitType"].(string)
-	u, ok := info["utilization"].(float64)
-	if name := windowName(typ); name != "" && ok {
-		out = append(out, Window{Name: name, UsedPct: pct(u * 100), ResetsAt: unix(info["resetsAt"])})
-	}
+	sortWindows(out)
 	return out
 }
 
 func pct(v float64) float64 { return math.Round(math.Max(0, v)*10) / 10 }
-
-func unix(v any) *time.Time {
-	f, ok := v.(float64)
-	if !ok || f <= 0 {
-		return nil
-	}
-	t := time.Unix(int64(f), 0).UTC()
-	return &t
-}
 
 func (s *Service) fetch(ctx context.Context, t target) result {
 	switch t.spec.Kind {

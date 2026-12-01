@@ -1,7 +1,7 @@
 package agent
 
 import (
-	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"strings"
 
 	"github.com/meros/fyr/internal/core"
@@ -47,49 +47,43 @@ type digestOut struct {
 	OpenBash *int
 }
 
-func (d *digest) feed(m map[string]any) digestOut {
+func (d *digest) feed(m cli.Message) digestOut {
 	var o digestOut
-	msg, _ := m["message"].(map[string]any)
-	blocks, _ := msg["content"].([]any)
-	top := m["parent_tool_use_id"] == nil
+	top := !m.FromSubagent()
 	closedAny := false
 	sawThinking := false
-	for _, x := range blocks {
-		b, _ := x.(map[string]any)
-		switch b["type"] {
-		case "tool_use":
-			id, _ := b["id"].(string)
-			name, _ := b["name"].(string)
-			in, _ := b["input"].(map[string]any)
-			d.tools[id] = toolInfo{name, in}
-			if name == "Bash" && id != "" {
-				d.openBash[id] = true
+	for _, b := range m.Blocks {
+		switch b := b.(type) {
+		case cli.ToolCall:
+			d.tools[b.ID] = toolInfo{b.Name, b.Input}
+			if b.Name == "Bash" && b.ID != "" {
+				d.openBash[b.ID] = true
 				o.OpenBash = d.bashCount()
 			}
 			if !top {
 				continue
 			}
-			if id != "" {
-				d.openTools[id] = true
+			if b.ID != "" {
+				d.openTools[b.ID] = true
 			}
-			if a := activityLabel(name, in); a != "" {
+			if a := activityLabel(b.Name, b.Input); a != "" {
 				o.Activity = a
 			}
-			if name == "Task" || name == "Agent" {
+			if b.Name == "Task" || b.Name == "Agent" {
 				o.Subagents++
 			}
-		case "thinking":
-			if m["type"] == "assistant" && top {
+		case cli.Thinking:
+			if m.Role == cli.Assistant && top {
 				sawThinking = true
 			}
-		case "text":
-			if m["type"] == "assistant" && top {
-				if s := firstLine(fmt.Sprint(b["text"])); s != "" {
+		case cli.Text:
+			if m.Role == cli.Assistant && top {
+				if s := firstLine(b.Text); s != "" {
 					o.Summary = s
 				}
 			}
-		case "tool_result":
-			id, _ := b["tool_use_id"].(string)
+		case cli.ToolResult:
+			id := b.ToolUseID
 			if d.openBash[id] {
 				delete(d.openBash, id)
 				o.OpenBash = d.bashCount()
@@ -103,14 +97,14 @@ func (d *digest) feed(m map[string]any) digestOut {
 			ti := d.tools[id]
 			cmd, _ := ti.input["command"].(string)
 			if ti.name == "Bash" && strings.Contains(cmd, "gh issue create") { // V0.thread-issues
-				for _, u := range createdIssues(resultText(b["content"])) {
+				for _, u := range createdIssues(b.Text) {
 					if !containsStr(o.IssueURLs, u) {
 						o.IssueURLs = append(o.IssueURLs, u)
 					}
 				}
 			}
 			if ti.name == "Bash" && strings.Contains(cmd, "gh pr create") {
-				for _, u := range createdPRs(resultText(b["content"])) {
+				for _, u := range createdPRs(b.Text) {
 					o.PRURL = u
 					if !containsStr(o.PRURLs, u) {
 						o.PRURLs = append(o.PRURLs, u)
@@ -164,23 +158,6 @@ func containsStr(list []string, s string) bool {
 	return false
 }
 
-func resultText(c any) string {
-	switch v := c.(type) {
-	case string:
-		return v
-	case []any:
-		var sb strings.Builder
-		for _, x := range v {
-			if b, _ := x.(map[string]any); b["type"] == "text" {
-				sb.WriteString(fmt.Sprint(b["text"]))
-				sb.WriteByte('\n')
-			}
-		}
-		return sb.String()
-	}
-	return ""
-}
-
 func firstLine(s string) string {
 	for _, l := range strings.Split(s, "\n") {
 		if l = strings.TrimSpace(l); l != "" {
@@ -190,43 +167,40 @@ func firstLine(s string) string {
 	return ""
 }
 
-// taskFromSystem reads one task message of the CLI (SPEC 0.5 V0.16). event
-// is "started" or "ended" when the timeline should record it, else "".
-func taskFromSystem(m map[string]any) (k core.Task, event string, ok bool) {
-	str := func(x map[string]any, key string) string { s, _ := x[key].(string); return s }
-	k.ID = str(m, "task_id")
+// taskFrom reads one task event of the CLI (SPEC 0.5 V0.16). event is
+// "started" or "ended" when the timeline should record it, else "".
+func taskFrom(e cli.TaskChanged) (k core.Task, event string, ok bool) {
+	t := e.Task
+	k.ID = t.ID
 	if k.ID == "" {
 		return k, "", false
 	}
-	switch str(m, "subtype") {
-	case "task_started":
-		k.Description, k.Type, k.Status = str(m, "description"), str(m, "task_type"), core.TaskRunning
-		k.Background, _ = m["is_backgrounded"].(bool) // V0.195
-		k.ToolUseID = str(m, "tool_use_id")           // V0.subagent-timeline
+	switch e.Phase {
+	case cli.TaskStarted:
+		k.Description, k.Type, k.Status = t.Description, t.Type, core.TaskRunning
+		k.Background = t.Background // V0.195
+		k.ToolUseID = t.ToolUseID   // V0.subagent-timeline
 		return k, "started", true
-	case "task_progress":
-		k.Activity = core.TruncHead(firstLine(str(m, "description")), 120)
+	case cli.TaskProgress:
+		k.Activity = core.TruncHead(firstLine(t.Description), 120)
 		if k.Activity == "" {
-			k.Activity = str(m, "last_tool_name")
+			k.Activity = t.LastTool
 		}
-		if u, _ := m["usage"].(map[string]any); u != nil {
-			if n, ok := u["tool_uses"].(float64); ok {
-				k.ToolUses = int(n)
-			}
-			if n, ok := u["total_tokens"].(float64); ok {
-				k.Tokens = int(n)
-			}
+		if t.ToolUses >= 0 {
+			k.ToolUses = t.ToolUses
+		}
+		if t.Tokens >= 0 {
+			k.Tokens = t.Tokens
 		}
 		return k, "", true
-	case "task_updated":
-		p, _ := m["patch"].(map[string]any)
-		k.Status = taskStatus(str(p, "status"))
+	case cli.TaskUpdated:
+		k.Status = taskStatus(t.Status)
 		if k.Status == "" || k.Status == core.TaskRunning {
 			return k, "", k.Status != ""
 		}
 		return k, "ended", true
-	case "task_notification":
-		k.Status, k.Summary = taskStatus(str(m, "status")), core.TruncHead(firstLine(str(m, "summary")), 200)
+	case cli.TaskEnded:
+		k.Status, k.Summary = taskStatus(t.Status), core.TruncHead(firstLine(t.Summary), 200)
 		if k.Status == "" {
 			k.Status = core.TaskCompleted
 		}
@@ -246,32 +220,22 @@ func taskStatus(s string) core.TaskStatus {
 }
 
 // taskTool names the tool that started a task (V0.195): the CLI reports a
-// Monitor as a local_bash, and only its tool_use tells them apart.
-func (d *digest) taskTool(m map[string]any) string {
-	id, _ := m["tool_use_id"].(string)
-	return d.tools[id].name
+// Monitor as a local_bash, and only its tool call tells them apart.
+func (d *digest) taskTool(toolUseID string) string {
+	return d.tools[toolUseID].name
 }
 
 // taskCommand is the command of the Bash that started a task, or "".
-func (d *digest) taskCommand(m map[string]any) string {
-	id, _ := m["tool_use_id"].(string)
-	cmd, _ := d.tools[id].input["command"].(string)
+func (d *digest) taskCommand(toolUseID string) string {
+	cmd, _ := d.tools[toolUseID].input["command"].(string)
 	return cmd
 }
 
-// taskList reads background_tasks_changed: the tasks that run now.
-func taskList(m map[string]any) []core.Task {
-	raw, _ := m["tasks"].([]any)
+// taskList is the tasks that run now.
+func taskList(e cli.BackgroundTasks) []core.Task {
 	var out []core.Task
-	for _, x := range raw {
-		t, _ := x.(map[string]any)
-		id, _ := t["task_id"].(string)
-		if id == "" {
-			continue
-		}
-		d, _ := t["description"].(string)
-		ty, _ := t["task_type"].(string)
-		out = append(out, core.Task{ID: id, Description: d, Type: ty, Status: core.TaskRunning, Background: true})
+	for _, t := range e.Tasks {
+		out = append(out, core.Task{ID: t.ID, Description: t.Description, Type: t.Type, Status: core.TaskRunning, Background: true})
 	}
 	return out
 }

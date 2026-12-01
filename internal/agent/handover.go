@@ -294,21 +294,21 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 		return "", err
 	}
 	deadline := time.After(BriefTimeout)
-	wait := func(ch chan cli.Msg) (cli.Msg, error) {
+	wait := func(ch chan cli.TurnEnded) (cli.TurnEnded, error) {
 		select {
 		case res, ok := <-ch:
 			if !ok {
-				return nil, fmt.Errorf("the agent process ended")
+				return cli.TurnEnded{}, fmt.Errorf("the agent process ended")
 			}
 			return res, nil
 		case <-deadline:
-			return nil, fmt.Errorf("no reply after %s", BriefTimeout)
+			return cli.TurnEnded{}, fmt.Errorf("no reply after %s", BriefTimeout)
 		}
 	}
 	m.mu.Lock()
-	var running chan cli.Msg
+	var running chan cli.TurnEnded
 	if s.live {
-		running = make(chan cli.Msg, 1)
+		running = make(chan cli.TurnEnded, 1)
 		s.results = append(s.results, waiter{ch: running})
 	}
 	m.mu.Unlock()
@@ -317,7 +317,7 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 			return "", err
 		}
 	}
-	ch := make(chan cli.Msg, 1)
+	ch := make(chan cli.TurnEnded, 1)
 	text := fmt.Sprintf("[Fyr] Handover: the owner is handing this thread over to another agent (%s) that starts without this conversation. Write the handover now as your whole reply, in Markdown: the goal, what is done, the current state (branch, PR, uncommitted changes), open items and decisions, and exactly how to continue. Do not change files or run anything else.", name(to))
 	if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: text, From: FromHandover}, ch); err != nil {
 		return "", err
@@ -326,8 +326,8 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, _ := res["result"].(string)
-	if isErr, _ := res["is_error"].(bool); isErr {
+	out := res.Text
+	if res.IsError {
 		return "", fmt.Errorf("%s", core.TruncHead(firstLine(out), 300))
 	}
 	if strings.TrimSpace(out) == "" {
