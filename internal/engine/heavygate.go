@@ -55,6 +55,7 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 	// The admission is taken outside heavyMu (a grant calls into the engine)
 	// and then checked under it: the thread's last call may just have ended.
 	waitsToGrow := false // V0.freeze-controller: a concurrent run that found no room waits, learned or not
+	queued := false      // Acquire put the thread in the pool's queue (V0.heavy-gate-queued-race)
 	for range 3 {
 		held, fresh := false, false
 		if h, ok := e.Slots.Holding(c.Thread); ok {
@@ -85,8 +86,12 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 		} else {
 			held, _ = e.Slots.Acquire(c.Thread, kind)
 			fresh = held
+			queued = !held
 			e.syncSlotQueue()
 			e.checkSlotQueueInvariant() // V0.thread-invariants
+			if queued && e.load.afterQueued != nil {
+				e.load.afterQueued(c.Thread)
+			}
 		}
 		if !held {
 			break
@@ -120,10 +125,7 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 			}
 			head := fmt.Sprintf("Heavy job (%s): %s has no room for it yet, so it is queued (%d ahead; it needs %s).%s Do not work around this.", c.Class, e.hostName(), i, strings.TrimPrefix(jobShare(s, w.Owner), "≈ "), waiting)
 			e.noteRefused(c) // V0.subagent-admission
-			why := "the host had no room for it"
-			if rerun {
-				why = "it reruns a job Fyr killed for memory"
-			}
+			why := queuedWhy(rerun)
 			if c.Subagent {
 				// A subagent cannot wait for a message: on 2026-11-19 one
 				// sent the same queued check four times. V0.subagent-admission:
@@ -138,11 +140,35 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 	// grant is this call's: note it and admit the command through the
 	// tracked path, so its end gives the share back. Without this the
 	// command ran untracked.
-	if _, ok := e.Slots.Holding(c.Thread); ok && again > 0 {
+	_, holds := e.Slots.Holding(c.Thread)
+	if holds && again > 0 {
 		e.noteGrant(c)
-		return e.heavyGateTry(c, again-1)
+		r, why := e.heavyGateTry(c, again-1)
+		if r == "" && queued {
+			// It waited in the queue, however briefly: a held call's answer
+			// says why (V0.heavy-gate-queued-race).
+			why = queuedWhy(rerun)
+		}
+		return r, why
+	}
+	if queued && !holds {
+		// V0.heavy-gate-queued-race: Acquire queued the thread, and before
+		// the look at the queue the owner's cancel (HeavyCancel) or the
+		// process's end (leaveQueue) took it out again. The command must not
+		// run. A held call then gets that cancel's own deny from its wait.
+		e.noteRefused(c) // V0.subagent-admission
+		return fmt.Sprintf("Heavy job (%s): it left Fyr's heavy-job queue before it was admitted (cancelled, or its process ended); it did not run. Run it again when you need it.", c.Class), queuedWhy(rerun)
 	}
 	return "", "" // neither held nor queued: the pool changed under us, let it run
+}
+
+// queuedWhy is why a command waited in the pool's queue, for the line the
+// agent gets when it runs after the wait (V0.heavy-hold-in-call).
+func queuedWhy(rerun bool) string {
+	if rerun {
+		return "it reruns a job Fyr killed for memory"
+	}
+	return "the host had no room for it"
 }
 
 // cheaperThanHold says c is another command whose class needs no more than the

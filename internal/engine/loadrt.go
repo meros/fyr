@@ -39,6 +39,9 @@ type loadRT struct {
 	// (V0.heavy-hold-flake).
 	inGuard    atomic.Bool
 	guardWakes map[string]bool
+	// afterQueued: tests only, runs right after the gate's Acquire queued a
+	// thread, before the gate looks at the queue (V0.heavy-gate-queued-race).
+	afterQueued func(thread string)
 	// heavyOpen: the threads with a heavy foreground call open, published for
 	// admission, which reads it under the pool's lock (V0.admission-tidy).
 	heavyOpen atomic.Pointer[map[string]bool]

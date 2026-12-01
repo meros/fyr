@@ -65,6 +65,11 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	r, why := e.heavyGate(c)
 	if r == "" {
 		e.clearOwed(c.Thread)
+		if why != "" {
+			// Queued and granted within this first look
+			// (V0.heavy-gate-queued-race): the wait still counts.
+			return HeavyAnswer{Note: e.waitedNote(start, why)}
+		}
 		return HeavyAnswer{}
 	}
 	e.restoreHeldBy(c.Thread, prevBy, hadBy)
