@@ -1,7 +1,7 @@
 // V0.freeze-fast-class-name: when the PSI trigger fired and the agents' memory
 // stalls critically the guard does not wait the window; FlagNow flags the
 // thread whose working set grew most above its idle level at once.
-package cgroup
+package learn
 
 import (
 	"testing"

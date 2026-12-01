@@ -1,6 +1,7 @@
 package cgroup
 
 import (
+	"github.com/meros/fyr/internal/guard/resource"
 	"testing"
 	"time"
 )
@@ -32,7 +33,7 @@ func TestLeftoverTimersSurviveRestart(t *testing.T) {
 func TestServiceNoticeSurvivesRestart(t *testing.T) {
 	now := time.Now()
 	db := kv{}
-	c := Capacity{Memory: 10 << 30}
+	c := resource.Capacity{Memory: 10 << 30}
 	open := func() *Services {
 		s := &Services{KV: db, Now: func() time.Time { return now }}
 		s.pub.Store(&map[string][]Service{"t_a": {{Name: "compose acme", Project: "acme", Containers: 4 << 30}}})

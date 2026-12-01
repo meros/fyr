@@ -15,6 +15,7 @@ import (
 	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/heavy"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/provider"
@@ -47,7 +48,7 @@ type wiring struct {
 	book         *heavy.Book
 	ctx          context.Context
 	dep          *deploy.Deployer
-	detector     *cgroup.Detector
+	detector     *learn.Detector
 	eng          *engine.Engine
 	fe           *runningFront
 	gh           ghclient.Runner
@@ -70,12 +71,12 @@ type wiring struct {
 	prDetails    *github.Details
 	quotas       *quota.Service
 	reg          *provider.Registry
-	rerun        *cgroup.RerunClasses
+	rerun        *learn.RerunClasses
 	sampler      *cgroup.Sampler
 	services     *cgroup.Services
 	setupChecker *setup.Checker
 	srvs         *servers
 	stop         context.CancelFunc
 	svcBook      *heavy.Services
-	usettings    *cgroup.UndeclaredSettings
+	usettings    *learn.UndeclaredSettings
 }

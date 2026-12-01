@@ -239,3 +239,9 @@ func NeedOf(demand float64, peak uint64, runs int, s Signals, n int) Need {
 	}
 	return out
 }
+
+// Capacity is what the host's agents may use: cores and bytes.
+type Capacity struct {
+	CPU    float64 `json:"cpu"`
+	Memory uint64  `json:"memory"`
+}

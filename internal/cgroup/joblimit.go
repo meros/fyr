@@ -269,7 +269,7 @@ const (
 
 // Workers is how many workers a parallel test runner should start on a host
 // of capacity c: workerCPUShare of the agents' cores, at least 1.
-func Workers(c Capacity) int {
+func Workers(c resource.Capacity) int {
 	return max(1, int(c.CPU*workerCPUShare))
 }
 
@@ -278,7 +278,7 @@ func Workers(c Capacity) int {
 // reads cpu.max for GOMAXPROCS but not memory limits) and
 // PYTEST_XDIST_AUTO_NUM_WORKERS (`pytest -n auto`). Playwright and turbo read
 // no variable for their workers; the gate hook names their flags (WorkerHint).
-func JobEnv(c Capacity) []string {
+func JobEnv(c resource.Capacity) []string {
 	var env []string
 	if c.Memory > 0 {
 		env = append(env, "GOMEMLIMIT="+strconv.FormatUint(uint64(goMemShare*float64(c.Memory))>>20, 10)+"MiB")
@@ -301,9 +301,9 @@ type JobHints struct {
 }
 
 // capacity is the agents' capacity as the sampler reads it now.
-func (h JobHints) capacity() Capacity {
+func (h JobHints) capacity() resource.Capacity {
 	sig := h.Sampler.Signals()
-	return Capacity{CPU: sig.CPU, Memory: sig.Memory}
+	return resource.Capacity{CPU: sig.CPU, Memory: sig.Memory}
 }
 
 // Env is JobEnv of the agents' capacity now.

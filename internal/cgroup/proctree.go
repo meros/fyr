@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/procfs"
 )
 
@@ -216,7 +217,7 @@ func (r *TreeReader) Table(now time.Time) (procTable, bool) {
 
 // Read gives one reading per thread with a live CLI (its pid by thread), in
 // thread order. Used counts on from the thread's first read.
-func (r *TreeReader) Read(now time.Time, clis map[string]int) []Reading {
+func (r *TreeReader) Read(now time.Time, clis map[string]int) []learn.Reading {
 	t, ok := r.Table(now)
 	if !ok {
 		return nil
@@ -225,7 +226,7 @@ func (r *TreeReader) Read(now time.Time, clis map[string]int) []Reading {
 		r.marks = map[string]*treeMark{}
 	}
 	kids := t.kids()
-	var out []Reading
+	var out []learn.Reading
 	for th, cli := range clis {
 		if _, ok := t[cli]; !ok {
 			continue
@@ -236,7 +237,7 @@ func (r *TreeReader) Read(now time.Time, clis map[string]int) []Reading {
 			m = &treeMark{}
 			r.marks[th] = m
 		}
-		rd := Reading{Thread: th}
+		rd := learn.Reading{Thread: th}
 		cpu := map[int]float64{}
 		grew := 0.0
 		for _, p := range under(kids, cli) {

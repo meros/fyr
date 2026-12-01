@@ -14,6 +14,7 @@ import (
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/heavy"
+	"github.com/meros/fyr/internal/learn"
 )
 
 var (
@@ -34,7 +35,7 @@ func flaggedSampler(t *testing.T, out *string, stops *ProcStops) *Sampler {
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n")
 	cli := psRow(10, 1, 100000, 3600, 1, "claude") + psRow(11, 10, 90000, 3500, 1, "node mcp.js")
 	*out = cli
-	s := &Sampler{Proc: proc, Cores: 8, Groups: &JobGroups{}, Control: stops, Detect: &Detector{}, Trees: stops.Trees,
+	s := &Sampler{Proc: proc, Cores: 8, Groups: &JobGroups{}, Control: stops, Detect: &learn.Detector{}, Trees: stops.Trees,
 		CLIs: stops.CLIs, Now: func() time.Time { return now }}
 	for i := 0; i < 4; i++ {
 		s.Tick()
@@ -147,7 +148,7 @@ func TestJobHintsFromTheAgentsCapacity(t *testing.T) {
 	s.Tick()
 	h := JobHints{Sampler: s, Worker: func(c string, n int) string { return fmt.Sprintf("%s: %d workers", c, n) }}
 	sig := s.Signals()
-	c := Capacity{CPU: sig.CPU, Memory: sig.Memory}
+	c := resource.Capacity{CPU: sig.CPU, Memory: sig.Memory}
 	if fmt.Sprint(h.Env()) != fmt.Sprint(JobEnv(c)) {
 		t.Fatalf("env %v, want %v", h.Env(), JobEnv(c))
 	}
@@ -170,7 +171,7 @@ func TestProcMechanismTakesTurnsWithoutCgroups(t *testing.T) {
 	stops := stopGroups(&out, kv, &sent)
 	g := &JobGroups{}
 	g.Bash("t_a", "turbo build")
-	s := &Sampler{Proc: proc, Cores: 8, Groups: g, Control: stops, Detect: &Detector{}, Trees: stops.Trees,
+	s := &Sampler{Proc: proc, Cores: 8, Groups: g, Control: stops, Detect: &learn.Detector{}, Trees: stops.Trees,
 		CLIs: stops.CLIs, Now: func() time.Time { return now }}
 	for i := 0; i < 4; i++ {
 		s.Tick()
@@ -228,7 +229,7 @@ func TestProcServicesAreProtectedWithoutCgroups(t *testing.T) {
 	stops := stopGroups(&out, &memKV{}, &sent)
 	svcBook := &heavy.Services{}
 	services := &Services{Match: svcBook.Match, Trees: stops.Trees, CLIs: stops.CLIs, Now: func() time.Time { return now }}
-	s := &Sampler{Proc: proc, Cores: 8, Groups: &JobGroups{}, Control: stops, Detect: &Detector{},
+	s := &Sampler{Proc: proc, Cores: 8, Groups: &JobGroups{}, Control: stops, Detect: &learn.Detector{},
 		Services: services, Trees: stops.Trees, CLIs: stops.CLIs, Now: func() time.Time { return now }}
 	for i := 0; i < 4; i++ {
 		s.Tick()

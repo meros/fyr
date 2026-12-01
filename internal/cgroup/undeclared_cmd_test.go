@@ -3,6 +3,8 @@ package cgroup
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,15 +92,15 @@ func TestP1AProcTreeUnderTheCLIGrowingTwoCoresPerSecond(t *testing.T) {
 	if cores < 1.9 || cores > 2.1 {
 		t.Fatalf("cores %.2f", cores)
 	}
-	d := &Detector{}
+	d := &learn.Detector{}
 	// Fed to the detector, the growth flags after W (the readings above, replayed).
 	n := boot.Add(time.Hour)
-	s := Capacity{CPU: 4, Memory: 14e9}
+	s := resource.Capacity{CPU: 4, Memory: 14e9}
 	two := 2.0
-	d.Observe(n, DetectInput{Capacity: &s, Config: DefaultUndeclared, Reads: []Reading{{Thread: "t_a", Work: 1e9}}})
+	d.Observe(n, learn.DetectInput{Capacity: &s, Config: learn.DefaultUndeclared, Reads: []learn.Reading{{Thread: "t_a", Work: 1e9}}})
 	for i := 0; i < 10; i++ {
 		n = n.Add(5 * time.Second)
-		d.Observe(n, DetectInput{Capacity: &s, Config: DefaultUndeclared, Reads: []Reading{{Thread: "t_a", CPU: &two, Work: 1e9}}})
+		d.Observe(n, learn.DetectInput{Capacity: &s, Config: learn.DefaultUndeclared, Reads: []learn.Reading{{Thread: "t_a", CPU: &two, Work: 1e9}}})
 	}
 	if len(d.Flags()) != 1 {
 		t.Fatal("not flagged")
