@@ -31,14 +31,25 @@ type Member struct {
 	Head    string    `json:"head"`
 	Thread  string    `json:"thread"`
 	AskedAt time.Time `json:"askedAt"`
+	// Main is set on a PR that joins because its green ran on an older
+	// main (V0.fresh-ci): the main it is stale against.
+	Main string `json:"main,omitempty"`
 }
 
-// Key names a member on its head: a push is another key.
-func (m Member) Key() string { return m.PR + "@" + m.Head }
+// Key names a member on its head: a push is another key. A stale green's
+// key also names main, so it is tested again once main moves again.
+func (m Member) Key() string {
+	if m.Main != "" {
+		return m.PR + "@" + m.Head + "@" + m.Main
+	}
+	return m.PR + "@" + m.Head
+}
 
 // Form picks the next train of one repo from its candidates: the ones not
 // already tested on their head (seen), oldest ask first, at most MaxMembers.
-// nil when fewer than MinPile are left.
+// nil when fewer than MinPile are left, unless one of them is a stale green
+// (V0.fresh-ci): it has no runner job to wait for, so it never waits for a
+// pile-up.
 func Form(cands []Member, seen func(Member) bool) []Member {
 	var out []Member
 	for _, m := range cands {
@@ -46,7 +57,7 @@ func Form(cands []Member, seen func(Member) bool) []Member {
 			out = append(out, m)
 		}
 	}
-	if len(out) < MinPile {
+	if len(out) < MinPile && !slices.ContainsFunc(out, func(m Member) bool { return m.Main != "" }) {
 		return nil
 	}
 	slices.SortStableFunc(out, func(a, b Member) int {
@@ -99,10 +110,13 @@ type Result struct {
 	Err error
 	// Tail is the end of its output, for the owner.
 	Tail string
+	// Main is the origin/main the train was built on (V0.fresh-ci).
+	Main string
 }
 
 var leftLine = regexp.MustCompile(`(?m)^merge-queue: left out[^:]*\):\s*(.*)$`)
 var prNum = regexp.MustCompile(`#(\d+)`)
+var mainLine = regexp.MustCompile(`(?m)^merge-queue: main ([0-9a-f]{40})\s*$`)
 var skipLine = regexp.MustCompile(`(?m)^merge-queue: left out #(\d+): (.*)$`)
 
 // Parse reads the script's output and exit code (V0.merge-queue's lines).
@@ -122,6 +136,9 @@ func Parse(out string, exit int) Result {
 				r.Left = append(r.Left, v)
 			}
 		}
+	}
+	if m := mainLine.FindStringSubmatch(out); m != nil {
+		r.Main = m[1]
 	}
 	r.Tail = tail(out, 1500)
 	return r

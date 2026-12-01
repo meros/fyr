@@ -13,6 +13,7 @@ import { headLabel, type MergeAsk } from "./pr.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { autoMergeLine } from "./automerge.ts";
 import { changeSensitive, mergeAfterAsk, sensitiveLine } from "./sensitive.ts";
+import { ciStaleLine } from "./effects.ts";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
@@ -283,6 +284,11 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
         {c.sensitive && (
           <Callout tone="err" role="note" class="chsens">
             {sensitiveLine(c.sensitive)}
+          </Callout>
+        )}
+        {c.ciStale && (
+          <Callout tone="beam" role="note" class="chstale">
+            {ciStaleLine(c.ciStale)}
           </Callout>
         )}
         {c.need && <NeedLine c={c} onRun={onRun} send={send} />}

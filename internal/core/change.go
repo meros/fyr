@@ -52,6 +52,11 @@ type Change struct {
 	// stored, the reason an agent gave on a merge ask; in the thread DTO,
 	// SensitiveWhy, which also reads the PR's GitHub label.
 	Sensitive string `json:"sensitive,omitempty"`
+	// TrainFresh: a passed merge train vouches that the PR's head on this
+	// main is the tree it tested (V0.fresh-ci). CIStale is CIStale(c), set
+	// only in the thread DTO, for the merge card.
+	TrainFresh *TrainFresh `json:"trainFresh,omitempty"`
+	CIStale    string      `json:"ciStale,omitempty"`
 	// PR is the code change's pull request as GitHub last reported it (#32);
 	// its "pr" evidence is the link the Changes board shows.
 	PR *PR `json:"pr,omitempty"`

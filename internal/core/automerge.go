@@ -61,6 +61,12 @@ func autoMergeable(t *Thread, d Decision) (repo, why string) {
 // mergeableByFyr is autoMergeable with the thread's run given: false asks
 // whether Fyr merges it once the run is over.
 func mergeableByFyr(t *Thread, d Decision, running bool) (repo, why string) {
+	return mergeableBy(t, d, running, true)
+}
+
+// mergeableBy is mergeableByFyr; fresh false leaves out the fresh-CI rule
+// (V0.fresh-ci).
+func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) {
 	if d.Kind != DecisionEffect || d.Effect == nil || d.Effect.Action != FyrMerge {
 		return "", "not a merge ask"
 	}
@@ -75,6 +81,8 @@ func mergeableByFyr(t *Thread, d Decision, running bool) (repo, why string) {
 		return "", HeadMoved
 	case Ready(c.PR, running) != ReadyMerge:
 		return "", "The PR is not ready to merge"
+	case fresh && CIStale(c) != "": // V0.fresh-ci: the green must have seen today's main
+		return "", CIStaleWhy + ": Fyr merges it after a green on current main"
 	}
 	if why := FyrEffects[FyrMerge].Blocked(t, a); why != "" {
 		return "", why
@@ -91,8 +99,24 @@ func selfMerges(t *Thread, d Decision, on func(repo string) bool) bool {
 	if on == nil {
 		return false
 	}
-	repo, why := mergeableByFyr(t, d, false)
-	return why == "" && on(repo)
+	repo, why := mergeableBy(t, d, false, false)
+	if why != "" || !on(repo) {
+		return false
+	}
+	// V0.fresh-ci: a stale green merges by itself only on the green of the
+	// merge train that holds it now (or just passed it, until the poll reads
+	// that green); else it is the owner's to press.
+	c := changeByPR(t, mergeAskURL(d))
+	if CIStale(c) == "" {
+		return true
+	}
+	k := condition(c, CondTrain)
+	return k != nil && (k.Status == CondPending || k.Status == CondOK)
+}
+
+func mergeAskURL(d Decision) string {
+	url, _ := d.Effect.Args["pr"].(string)
+	return url
 }
 
 // ownerAsks are the open decisions that wait on the owner: all but the merges
@@ -194,7 +218,7 @@ func PushQuiet(t *Thread, state State, on func(repo string) bool) bool {
 	switch state {
 	case Asking:
 		for _, d := range t.Decisions {
-			if repo, why := mergeableByFyr(t, d, false); why != "" || !on(repo) {
+			if !selfMerges(t, d, on) {
 				return false
 			}
 		}

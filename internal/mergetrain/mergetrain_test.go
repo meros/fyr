@@ -76,3 +76,24 @@ func TestBisect(t *testing.T) {
 		}
 	}
 }
+
+// V0.fresh-ci: the gate names main; a stale green forms a train alone and
+// is tried again once main moves.
+func TestFreshCIMainAndStaleMembers(t *testing.T) {
+	r := Parse("merge-queue: main c0ffee0000000000000000000000000000000001\nmerge-queue: train mq/train-5 = main + #5\n", 0)
+	if r.Main != "c0ffee0000000000000000000000000000000001" {
+		t.Fatalf("main %q", r.Main)
+	}
+	m := Member{PR: "u5", Number: 5, Head: "h5", Main: "m1"}
+	if got := Form([]Member{m}, nil); len(got) != 1 {
+		t.Fatalf("a stale green alone formed %v", got)
+	}
+	if Form([]Member{{PR: "u6", Number: 6, Head: "h6"}}, nil) != nil {
+		t.Fatal("one pending PR formed a train")
+	}
+	moved := m
+	moved.Main = "m2"
+	if m.Key() == moved.Key() {
+		t.Fatal("a stale green's key does not name main")
+	}
+}

@@ -43,9 +43,11 @@ type Train struct {
 	State string `json:"state"`
 	// Passed are the PRs with a green local/test from this train, in the
 	// order they merge; Left the ones it left out for a conflict.
-	Passed  []int     `json:"passed,omitempty"`
-	Left    []int     `json:"left,omitempty"`
-	Culprit int       `json:"culprit,omitempty"`
+	Passed  []int `json:"passed,omitempty"`
+	Left    []int `json:"left,omitempty"`
+	Culprit int   `json:"culprit,omitempty"`
+	// Main is the origin/main the gate built the train on (V0.fresh-ci).
+	Main    string    `json:"main,omitempty"`
 	Note    string    `json:"note,omitempty"`
 	Runs    int       `json:"runs"`
 	Started time.Time `json:"started"`
@@ -71,8 +73,14 @@ type trainHost struct {
 	seen  map[string]bool   // members a train decided, by Member.Key
 	repos map[string]string // folder → owner/name, "" for none
 	// order is, by repo, the passed members of the newest train, in merge
-	// order (auto-merge follows it).
-	order atomic.Pointer[map[string][]mergetrain.Member]
+	// order (auto-merge follows it), and the main it tested them on.
+	order atomic.Pointer[map[string]trainOrder]
+}
+
+// trainOrder is a passed train's merge order and the main it was built on.
+type trainOrder struct {
+	Main    string
+	Members []mergetrain.Member
 }
 
 // TrainGateFunc runs the gate on prs in dir; tests replace it.
@@ -169,14 +177,27 @@ func (e *Engine) trainCandidates() (map[string][]mergetrain.Member, map[string]s
 				// A stacked PR lands on its parent, not main: the train's
 				// status would not hold for it (V0.merge-queue (4)).
 				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != core.PROpen || c.PR.Stacked ||
-					c.PR.Checks != core.ChecksPending || !core.SameHead(c.PR.Head, head) {
+					!core.SameHead(c.PR.Head, head) {
 					continue
 				}
 				repo := core.RepoKey(c.PR.Repo)
 				if repo == "" {
 					continue
 				}
-				cands[repo] = append(cands[repo], mergetrain.Member{PR: url, Number: c.PR.Number, Head: c.PR.Head, Thread: t.ID, AskedAt: d.CreatedAt})
+				m := mergetrain.Member{PR: url, Number: c.PR.Number, Head: c.PR.Head, Thread: t.ID, AskedAt: d.CreatedAt}
+				switch {
+				case c.PR.Checks == core.ChecksPending:
+				case e.autoMerge[repo] && core.CIStale(c) != "" && core.SensitiveWhy(c) == "" && e.trainVouchLocked(c) == "":
+					// V0.fresh-ci: green on an older main; auto-merge waits for
+					// a green on current main, which the next train gives it.
+					m.Main = c.PR.Main
+					if m.Main == "" {
+						m.Main = "unread"
+					}
+				default:
+					continue
+				}
+				cands[repo] = append(cands[repo], m)
 			}
 		}
 	}
@@ -250,6 +271,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 
 	edit(func() { tr.State = TrainTesting })
 	res := run(ms)
+	edit(func() { tr.Main = res.Main })
 	if res.Err != nil {
 		e.trainError(tr, ms, res.Err.Error())
 		return
@@ -262,6 +284,9 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 		}
 		if slices.Contains(res.Left, m.Number) {
 			edit(func() { tr.Left = append(tr.Left, m.Number) })
+			if m.Main != "" {
+				e.markSeen(m) // V0.fresh-ci: a stale green that conflicts waits for a push or a new main
+			}
 			e.tellTrain([]mergetrain.Member{m}, core.CondFail, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))
 			continue
 		}
@@ -287,6 +312,9 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 			return
 		}
 		b.Record(k, r.OK)
+		if r.Main != "" {
+			edit(func() { tr.Main = r.Main })
+		}
 		if r.OK {
 			e.trainPassed(ctx, tr, in[:k])
 		}
@@ -443,7 +471,7 @@ func cloneTrain(t *Train) Train {
 
 // setTrainOrder publishes tr's passed members as its repo's merge order.
 func (e *Engine) setTrainOrder(tr *Train) {
-	next := map[string][]mergetrain.Member{}
+	next := map[string]trainOrder{}
 	if p := e.train.order.Load(); p != nil {
 		next = maps.Clone(*p)
 	}
@@ -457,7 +485,7 @@ func (e *Engine) setTrainOrder(tr *Train) {
 			}
 		}
 	}
-	next[tr.Repo] = ms
+	next[tr.Repo] = trainOrder{Main: tr.Main, Members: ms}
 	e.train.order.Store(&next)
 }
 
@@ -471,7 +499,7 @@ func (e *Engine) trainHoldsLocked(repo string, d core.Decision) bool {
 		return false
 	}
 	url, _ := d.Effect.Args["pr"].(string)
-	order := (*p)[core.RepoKey(repo)]
+	order := (*p)[core.RepoKey(repo)].Members
 	at := slices.IndexFunc(order, func(m mergetrain.Member) bool { return m.PR == url })
 	for _, m := range order[:max(at, 0)] {
 		if e.mergeAskOpenLocked(m) {
@@ -514,8 +542,8 @@ func (e *Engine) nudgeTrainOrder() {
 		return
 	}
 	var ids []string
-	for _, ms := range *p {
-		for _, m := range ms {
+	for _, o := range *p {
+		for _, m := range o.Members {
 			if !slices.Contains(ids, m.Thread) {
 				ids = append(ids, m.Thread)
 			}
@@ -524,4 +552,80 @@ func (e *Engine) nudgeTrainOrder() {
 	for _, id := range ids {
 		e.autoApprove(id)
 	}
+}
+
+// trainVouchLocked is the main on which the newest passed train of c's repo
+// vouches for c's head (V0.fresh-ci), or "": c passed in that train on its
+// current head, and main has moved since the train's build only by the
+// merges of the members before c, so main + c is the tree the gate tested.
+// It walks back from main through those members' merge commits (each one's
+// first parent is main before it) to the train's main. Call it with e.mu
+// held.
+func (e *Engine) trainVouchLocked(c *core.Change) string {
+	p := e.train.order.Load()
+	if p == nil || c == nil || c.PR == nil || c.PR.Main == "" {
+		return ""
+	}
+	o := (*p)[core.RepoKey(c.PR.Repo)]
+	at := slices.IndexFunc(o.Members, func(m mergetrain.Member) bool { return m.PR == c.PR.URL })
+	if o.Main == "" || at < 0 || !core.SameHead(c.PR.Head, o.Members[at].Head) {
+		return ""
+	}
+	cur := c.PR.Main
+	for range at + 1 {
+		if core.SameHead(cur, o.Main) {
+			return c.PR.Main
+		}
+		var parent string
+		for _, m := range o.Members[:at] {
+			if x := e.mergedPRLocked(m); x != nil && x.MergeSHA != "" && core.SameHead(cur, x.MergeSHA) {
+				parent = x.MergeParent
+			}
+		}
+		if parent == "" {
+			return ""
+		}
+		cur = parent
+	}
+	if core.SameHead(cur, o.Main) {
+		return c.PR.Main
+	}
+	return ""
+}
+
+// mergedPRLocked is m's PR when it merged, else nil. Call it with e.mu held.
+func (e *Engine) mergedPRLocked(m mergetrain.Member) *core.PR {
+	t := e.threads[m.Thread]
+	if t == nil {
+		return nil
+	}
+	for i := range t.Changes {
+		if x := t.Changes[i].PR; x != nil && x.URL == m.PR && x.Merged() {
+			return x
+		}
+	}
+	return nil
+}
+
+// trainVouches are the train observations that vouch for the stale greens
+// of t's merge asks (V0.fresh-ci). Call it with e.mu held.
+func (e *Engine) trainVouchesLocked(t *core.Thread) []core.Input {
+	var out []core.Input
+	for _, d := range t.Decisions {
+		if d.Effect == nil || d.Effect.Action != core.FyrMerge {
+			continue
+		}
+		url, _ := d.Effect.Args["pr"].(string)
+		for i := range t.Changes {
+			c := &t.Changes[i]
+			if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || core.CIStale(c) == "" {
+				continue
+			}
+			if main := e.trainVouchLocked(c); main != "" {
+				out = append(out, core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: t.ID,
+					Args: core.TrainObservedArgs{PR: url, Head: c.PR.Head, Fresh: main}})
+			}
+		}
+	}
+	return out
 }

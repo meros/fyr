@@ -41,7 +41,15 @@ func fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, int, e
 	if err != nil {
 		return core.PR{}, 0, err
 	}
-	return fromView(ctx, gh, url, repo, n, out, asked)
+	p, failed, err := fromView(ctx, gh, url, repo, n, out, asked)
+	if p.Open() && p.Main == "" {
+		// V0.fresh-ci: gh pr view cannot read main; on a PR that lands on
+		// it (or one whose base Fyr cannot tell), its green is not judged
+		// fresh until the batched read sees main.
+		def := cachedDefault(p.Repo)
+		p.MainUnread = def == "" || def == p.Base
+	}
+	return p, failed, err
 }
 
 // fromView makes the PR of gh pr view's JSON, or of one PR of a batched
@@ -58,8 +66,16 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 		HeadRefOid     string `json:"headRefOid"`
 		BaseRefName    string `json:"baseRefName"`
 		MergeCommit    *struct {
-			Oid string `json:"oid"`
+			Oid     string `json:"oid"`
+			Parents *struct {
+				Nodes []struct {
+					Oid string `json:"oid"`
+				} `json:"nodes"`
+			} `json:"parents"`
 		} `json:"mergeCommit"`
+		// V0.fresh-ci: only the batched read has them.
+		Main       string          `json:"main"`
+		MainAt     *time.Time      `json:"mainAt"`
 		MergedAt   *time.Time      `json:"mergedAt"`
 		IsDraft    bool            `json:"isDraft"`
 		MergeState string          `json:"mergeStateStatus"`
@@ -81,6 +97,11 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 			Conclusion string    `json:"conclusion"`
 			State      string    `json:"state"`
 			StartedAt  time.Time `json:"startedAt"`
+			// V0.fresh-ci: the run's creation and event, and a
+			// status's description (batched read only).
+			RunCreatedAt *time.Time `json:"runCreatedAt"`
+			RunEvent     string     `json:"runEvent"`
+			Description  string     `json:"description"`
 		} `json:"statusCheckRollup"`
 	}
 	v.UnresolvedThreads = -1
@@ -90,7 +111,8 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 	all := make([]Check, 0, len(v.Rollup))
 	for _, c := range v.Rollup {
 		ck := Check{Name: c.Name + c.Context, Workflow: c.Workflow, Conclusion: c.Conclusion, StartedAt: ts(c.StartedAt),
-			State: CheckState(c.Typename, c.Status, c.Conclusion, c.State)}
+			State: CheckState(c.Typename, c.Status, c.Conclusion, c.State), RunCreatedAt: c.RunCreatedAt, RunEvent: c.RunEvent,
+			Description: c.Description}
 		if c.Typename == "StatusContext" {
 			ck.Conclusion = c.State
 		}
@@ -132,6 +154,13 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 	}
 	if v.MergeCommit != nil {
 		p.MergeSHA = v.MergeCommit.Oid
+		if ps := v.MergeCommit.Parents; ps != nil && len(ps.Nodes) > 0 {
+			p.MergeParent = ps.Nodes[0].Oid
+		}
+	}
+	if v.Main != "" { // V0.fresh-ci
+		p.Main, p.MainAt = v.Main, v.MainAt
+		p.CIBase, p.CIAt = ciBase(all, gating)
 	}
 	if v.MergedAt != nil && !v.MergedAt.IsZero() {
 		p.MergedAt = v.MergedAt
@@ -334,6 +363,16 @@ func readRules(ctx context.Context, gh ghclient.Runner, repo, base string) ruleS
 
 // defaultBranches caches each repo's default branch (V0.98 (1)).
 var defaultBranches sync.Map
+
+// cachedDefault is the repo's default branch while the cache knows it, or "".
+func cachedDefault(repo string) string {
+	if v, ok := defaultBranches.Load(repo); ok {
+		if f := v.(defaultBranchFact); f.valid(nowCache()) {
+			return f.branch
+		}
+	}
+	return ""
+}
 
 // readStacked tells a merged PR whose base is not the repo's default branch
 // (stacked), and whether its merge commit is in the default branch yet

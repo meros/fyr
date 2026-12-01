@@ -118,6 +118,23 @@ func (e *Engine) AutoMergeRepos() []AutoMergeRepo {
 func (e *Engine) autoApprove(id string) {
 	e.mu.Lock()
 	t := e.threads[id]
+	var vouches []core.Input
+	if t != nil && len(t.Decisions) > 0 && len(e.autoMerge) > 0 {
+		vouches = e.trainVouchesLocked(t)
+	}
+	e.mu.Unlock()
+	// V0.fresh-ci: a passed train's word comes first; its Apply runs this
+	// again, which then finds the ask fresh.
+	for _, in := range vouches {
+		if _, err := e.Apply(in); err != nil {
+			log.Printf("thread %s: train vouch: %v", id, err)
+		}
+	}
+	if len(vouches) > 0 {
+		return
+	}
+	e.mu.Lock()
+	t = e.threads[id]
 	var asks []core.AutoMergeArgs
 	if t != nil && len(t.Decisions) > 0 && len(e.autoMerge) > 0 {
 		for _, a := range core.AutoMergeAsks(t) {

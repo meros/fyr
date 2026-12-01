@@ -514,6 +514,9 @@ export interface Change {
   /** V0.102: Fyr approved its merge by the repo's auto-merge setting, with no press */
   /** V0.sensitive-pr: why its merge is sensitive (the agent's reason, or the GitHub label "sensitive"); never auto-merged. */
   sensitive?: string;
+  /** V0.fresh-ci: set while its green ran on an older main ("CI ran on an older main"); auto-merge waits for a green
+   *  on current main, the owner's press does not. */
+  ciStale?: string;
   autoApproved?: { repo?: string; deploy?: boolean; head: string; at: string };
   createdAt: string;
   updatedAt: string;

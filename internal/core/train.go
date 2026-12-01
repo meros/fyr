@@ -22,6 +22,9 @@ type TrainObservedArgs struct {
 	Head   string     `json:"head"`
 	Status CondStatus `json:"status,omitempty"`
 	Reason string     `json:"reason,omitempty"`
+	// Fresh, when set, is the main SHA on which a passed train vouches
+	// for Head (V0.fresh-ci); the condition stays as it is.
+	Fresh string `json:"fresh,omitempty"`
 }
 
 func init() {
@@ -43,7 +46,9 @@ func reduceTrainObserved(r Rec, in Input, now time.Time) (Result, error) {
 	if c == nil || c.PR == nil || c.Phase.Ended() || !SameHead(c.PR.Head, a.Head) {
 		return Result{}, nil
 	}
-	if a.Status == "" {
+	if a.Fresh != "" {
+		c.TrainFresh = &TrainFresh{Head: a.Head, Main: a.Fresh}
+	} else if a.Status == "" {
 		dropObserved(c, CondTrain)
 	} else {
 		setCondition(c, CondTrain, a.Status, a.Reason, ByObserved, now)
