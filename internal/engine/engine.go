@@ -20,7 +20,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/github"
+	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/lockwatch"
@@ -172,7 +172,7 @@ type Engine struct {
 	// repo's scripts/merge-queue.sh. TrainGh reads a head's statuses and
 	// cancels its redundant runner jobs; nil cancels nothing.
 	TrainGate TrainGateFunc
-	TrainGh   github.Runner
+	TrainGh   ghclient.Runner
 	// Kept: the threads whose processes the launcher's runner kept across
 	// the restart (V0.90); set before Load.
 	Kept       map[string]bool
