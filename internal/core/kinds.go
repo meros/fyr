@@ -386,6 +386,11 @@ func init() {
 				return Result{}, err
 			}
 			if a.First {
+				// V0.settled-message-first: a run is work again.
+				if r.T.Settle.At != nil {
+					r.T.Settle.At = nil
+					dropSettleDone(r.T)
+				}
 				RunStarted(r.T, now)
 			}
 			SetOutbox(r.T, a.ID, "sent")
