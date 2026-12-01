@@ -3150,7 +3150,7 @@ section("V0.heavy-queue desktop", async ({ evaluate, waitFor, settle, navigate }
 section("V0.heavy-queue phone", async ({ evaluate, waitFor, settle, openScreen, tapCenter }) => {
   const ctx = "V0.heavy-queue phone";
   try {
-    await openScreen({ url: "?mock=rail&queue=1", ready: "!!document.querySelector('.m-load .mlh') && !!document.querySelector('.one[data-id=t_search] .hq-queued')" }, 390, 844);
+    await openScreen({ url: "?mock=rail&queue=1", ready: "!!document.querySelector('.m-load .mlh') && !!document.querySelector('[data-id=t_search] .hq-queued')" }, 390, 844);
     await evaluate(`document.querySelector('.m-load').click()`);
     await waitFor(`!!document.querySelector('.m-sheet[aria-label="Host load"] .hq-r')`, { what: "the queue in the load sheet" });
     await settle();
