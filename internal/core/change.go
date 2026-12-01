@@ -305,6 +305,7 @@ func ReviseChange(c *Change, r Revision, now time.Time) bool {
 	if !addRevision(c, r, now) {
 		return false
 	}
+	dropConditions(c, CondTrain) // V0.merge-train: a new head is out of the train
 	for i := range c.Conditions {
 		if c.Conditions[i].Source != ByOwner && c.Conditions[i].Status != CondPending {
 			c.Conditions[i].Status, c.Conditions[i].Reason, c.Conditions[i].At = CondPending, "", now
@@ -541,7 +542,7 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	if c.PR != nil && c.PR.Head != "" && p.Head != "" && c.PR.Head != p.Head {
 		// V0.136: a refused merge was about the old head; V0.review-correctness (1):
 		// so were its checks and its review, read again below.
-		dropConditions(c, CondMerge)
+		dropConditions(c, CondMerge, CondTrain) // V0.merge-train: a push leaves the train
 		dropObserved(c, CondChecks, CondReview)
 	}
 	snap := p

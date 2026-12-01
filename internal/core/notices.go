@@ -73,6 +73,8 @@ var NoticeRules = []NoticeRule{
 	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                  // V0.prompt-fits-setup
 	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},        // V0.no-progress
 	{Name: "split", Urgency: Next, OnReduce: splitNotices},                  // V0.thread-focus
+	{Name: "train.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, true) }}, // V0.merge-train
+	{Name: "train.moves", Urgency: Next, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, false) }},
 }
 
 // EventSlot is the event of a slot for a heavy job that became the
