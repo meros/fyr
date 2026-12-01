@@ -19,6 +19,10 @@ type Pattern struct {
 	Re   string `json:"pattern"`
 }
 
+// wordEnd ends a learned pattern (V0.heavy-detection): `kill` is not `killed`, `yarn smoke` not
+// `yarn smoke:e2e`.
+const wordEnd = `(?:[\s;&|()<>]|$)`
+
 // Defaults are the patterns without a host setting (#174: the commands that
 // ran 1–10 min in the thread logs). A pattern matches where the shell runs a
 // command: at the start of a segment (see segments). A quick check (one
@@ -39,6 +43,22 @@ var Defaults = []Pattern{
 	{"node $1", `node\s+(?:--\S+\s+)*(?:\S+/)?([\w.-]*e2e[\w.-]*\.m?js)\b`},
 	{"yarn $1", `yarn\s+(?:run\s+)?(pre-push[\w:-]*)`},
 	{"headless chrome", `(?:google-chrome|chromium|chrome)(?:-\S+)?\s+(?:\S+\s+)*?--headless\b`},
+	// V0.heavy-detection: what the guard froze unadmitted most, a week of one
+	// host's log. A repo's gate scripts (`yarn smoke`, `check`, `fix`, `lint`,
+	// `typecheck`), its tests in one workspace, a monorepo task runner, a
+	// type check of a whole project (tsc with no file), a test runner over a
+	// whole package (vitest or jest with no file), a script named for CI.
+	{"$1 $2", `(yarn|pnpm|bun)\s+(?:run\s+)?(smoke[\w:-]*|check[\w:-]*|fix|lint[\w:-]*|typecheck[\w:-]*|type-check)(?:\s|$)`},
+	{"npm run $1", `npm\s+run\s+(?:-\S+\s+)*(smoke[\w:-]*|check[\w:-]*|fix|lint[\w:-]*|typecheck[\w:-]*|type-check)(?:\s|$)`},
+	{"yarn workspace $1 $2", `yarn\s+workspace\s+(\S+)\s+(?:run\s+)?(test[\w:-]*|e2e[\w:-]*|check[\w:-]*|typecheck[\w:-]*|lint[\w:-]*|smoke[\w:-]*)(?:\s|$)`},
+	{"yarn workspaces foreach", `yarn\s+workspaces\s+foreach\b`},
+	{"pnpm -r $1", `pnpm\s+(?:-r|--recursive)\s+(?:run\s+)?(\w[\w:-]*)`},
+	{"turbo $1", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?turbo\s+(?:run\s+)?(?:-\S+\s+)*(\w[\w:-]*)`},
+	{"nx $1", `(?:(?:yarn|pnpm)\s+)?nx\s+(run-many|affected)\b`},
+	{"tsc", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?tsc(?:\s+(?:-p|--project|-b|--build)\s+[^-\s<>]\S*|\s+-\S+(?:\s+(?:false|true|\d+))?)*\s*(?:$|\d*[<>])`},
+	{"$1", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?(vitest|jest)(?:\s+run)?(?:\s+-\S+)*\s*(?:$|\d*[<>])`},
+	{"$1", `(?:(?:ba)?sh\s+)?(?:\./)?(?:\S*/)?(scripts/[\w.-]*\bci\b[\w.-]*\.sh)\b`},
+	{"cargo $1", `cargo\s+(build|clippy|nextest)\b`},
 }
 
 type rule struct {
@@ -55,6 +75,8 @@ type Matcher struct {
 	mu      sync.RWMutex
 	added   []rule
 	refused map[string]int
+
+	scripts Scripts // V0.heavy-detection: what a yarn, npm or make call runs
 }
 
 // SetAdded replaces the added patterns (V0.164) and the ones Fyr learned
@@ -152,7 +174,7 @@ var (
 	// wrap is what runs a command without being it: an assignment, timeout,
 	// time, nice, ionice (V0.freeze-fast-class-name), env, exec, command, npx,
 	// nix develop -c (or --command, V0.undeclared-hard-learn), sh -c, a quote.
-	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|nix\s+develop\s+(?:\S+\s+)*?(?:-c|--command)\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
+	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|(?:do|then|else)\s+|!\s+|nix\s+develop\s+(?:\S+\s+)*?(?:-c|--command)\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
 )
 
 // script is the "-c " (sh -c, bash -lc, nix develop -c) that makes the
@@ -182,6 +204,11 @@ func blankQuoted(cmd string) string {
 		switch {
 		case b[i] == '\\':
 			i++ // an escaped character is no quote
+			// V0.heavy-detection: nor a separator inside double quotes, so
+			// `grep "a\|killed"` is one command, not `killed"`.
+			if i < len(b) && double && !dscript && sub == 0 && !tick && strings.IndexByte("|;&()\n", b[i]) >= 0 {
+				b[i] = ' '
+			}
 		case double && b[i] == '$' && i+1 < len(b) && b[i+1] == '(':
 			sub++
 			i++
@@ -261,7 +288,7 @@ func (m *Matcher) Match(cmd string) (class, text string) {
 	if m == nil {
 		return "", ""
 	}
-	cmd = message.ReplaceAllString(cmd, " ''")
+	cmd = expandVars(message.ReplaceAllString(cmd, " ''"))
 	best, bestLen, bestText := "", 0, ""
 	m.mu.RLock()
 	all := append(append([]rule(nil), m.rules...), m.added...)
@@ -273,13 +300,64 @@ func (m *Matcher) Match(cmd string) (class, text string) {
 				continue
 			}
 			name := r.name
-			if len(loc) >= 4 && loc[2] >= 0 {
-				name = strings.ReplaceAll(name, "$1", seg[loc[2]:loc[3]])
+			for g := len(loc)/2 - 1; g >= 1; g-- { // the highest first, so $1 is not part of $12
+				if loc[2*g] >= 0 {
+					name = strings.ReplaceAll(name, fmt.Sprintf("$%d", g), seg[loc[2*g]:loc[2*g+1]])
+				}
 			}
 			best, bestLen, bestText = name, loc[1]-loc[0], seg[loc[0]:loc[1]]
 		}
 	}
 	return best, bestText
+}
+
+// MatchIn is Match for cmd run in the folder cwd: a command that matches no
+// pattern is heavy when a package.json script or a make target it calls runs
+// heavy work (V0.heavy-detection). The class is the call as the agent wrote
+// it, `yarn smoke` or `make web-layout`.
+func (m *Matcher) MatchIn(cwd, cmd string) (class, text string) {
+	if class, text = m.Match(cmd); class != "" || m == nil {
+		return class, text
+	}
+	return m.scripts.Find(m, cwd, cmd)
+}
+
+var (
+	assign = regexp.MustCompile(`(?:^|[;&|\n(]\s*|\s)([A-Za-z_]\w*)=([^\s;&|()'"` + "`" + `]+)`)
+	varRef = regexp.MustCompile(`\$\{?([A-Za-z_]\w*)\}?`)
+)
+
+// expandVars puts the value of a plain assignment (`T=node_modules/.bin/tsc`)
+// where the line uses it later (`$T --noEmit`), so a tool run through a
+// variable is matched by its name (V0.heavy-detection: a type check of each
+// package in a loop ran as `$TSC -p $p`). Only for matching: a value with a
+// quote or a substitution is left alone, and so is a variable without one.
+func expandVars(cmd string) string {
+	if !strings.Contains(cmd, "$") {
+		return cmd
+	}
+	vals := map[string]string{}
+	var b strings.Builder
+	last := 0
+	for _, loc := range assign.FindAllStringSubmatchIndex(cmd, -1) {
+		b.WriteString(expandRefs(cmd[last:loc[2]], vals))
+		v := expandRefs(cmd[loc[4]:loc[5]], vals)
+		vals[cmd[loc[2]:loc[3]]] = v
+		b.WriteString(cmd[loc[2]:loc[4]])
+		b.WriteString(v)
+		last = loc[5]
+	}
+	b.WriteString(expandRefs(cmd[last:], vals))
+	return b.String()
+}
+
+func expandRefs(s string, vals map[string]string) string {
+	return varRef.ReplaceAllStringFunc(s, func(r string) string {
+		if v, ok := vals[varRef.FindStringSubmatch(r)[1]]; ok {
+			return v
+		}
+		return r
+	})
 }
 
 var detached = regexp.MustCompile(`(?:^|[\s;&|(])(?:nohup|setsid|disown)\b|[^&]&\s*(?:$|[\n;)])`)
