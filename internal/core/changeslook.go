@@ -24,26 +24,26 @@ func lookPath(p string) error {
 
 func init() {
 	register(&Action{Name: "thread.changesSeen", Label: "Changes seen",
-		Apply: func(_ *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(_ *Thread, v *View, a Args, now time.Time) (Result, error) {
 			head := a.Str("head")
 			if !objectID.MatchString(head) {
-				return nil, fmt.Errorf("%w: head must be a commit id", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: head must be a commit id", ErrBadArgs)
 			}
 			raw, ok := a["files"].(map[string]any)
 			if !ok {
-				return nil, fmt.Errorf("%w: files must be {path: blob}", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: files must be {path: blob}", ErrBadArgs)
 			}
 			if len(raw) > MaxLookFiles {
-				return nil, fmt.Errorf("%w: at most %d files", ErrBadArgs, MaxLookFiles)
+				return Result{}, fmt.Errorf("%w: at most %d files", ErrBadArgs, MaxLookFiles)
 			}
 			files := make(map[string]string, len(raw))
 			for p, b := range raw {
 				s, ok := b.(string)
 				if !ok || !objectID.MatchString(s) {
-					return nil, fmt.Errorf("%w: the blob of %q must be a blob id or \"\"", ErrBadArgs, p)
+					return Result{}, fmt.Errorf("%w: the blob of %q must be a blob id or \"\"", ErrBadArgs, p)
 				}
 				if err := lookPath(p); err != nil {
-					return nil, err
+					return Result{}, err
 				}
 				files[p] = s
 			}
@@ -61,21 +61,21 @@ func init() {
 				}
 			}
 			v.ChangesLook = l
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.fileViewed", Label: "Viewed",
-		Apply: func(_ *Thread, v *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(_ *Thread, v *View, a Args, _ time.Time) (Result, error) {
 			p, blob := a.Str("path"), a.Str("blob")
 			if err := lookPath(p); err != nil {
-				return nil, err
+				return Result{}, err
 			}
 			if !objectID.MatchString(blob) {
-				return nil, fmt.Errorf("%w: blob must be a blob id or \"\"", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: blob must be a blob id or \"\"", ErrBadArgs)
 			}
 			on, ok := a["viewed"].(bool)
 			if !ok {
-				return nil, fmt.Errorf("%w: viewed must be true or false", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: viewed must be true or false", ErrBadArgs)
 			}
 			l := &ChangesLook{}
 			if v.ChangesLook != nil {
@@ -87,7 +87,7 @@ func init() {
 			}
 			if on {
 				if _, had := viewed[p]; !had && len(viewed) >= MaxLookFiles {
-					return nil, fmt.Errorf("%w: at most %d viewed files", ErrBadArgs, MaxLookFiles)
+					return Result{}, fmt.Errorf("%w: at most %d viewed files", ErrBadArgs, MaxLookFiles)
 				}
 				viewed[p] = blob
 			} else {
@@ -95,6 +95,6 @@ func init() {
 			}
 			l.Viewed = viewed
 			v.ChangesLook = l
-			return nil, nil
+			return Result{}, nil
 		}})
 }

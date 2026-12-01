@@ -18,14 +18,6 @@ import (
 const (
 	// KindAsk is the agent's ask {questions}.
 	KindAsk = "ask.open"
-	// EffectAnswered is the owner's answer to a question nobody waits on in
-	// a tool call: the reduce logs it, and the agent feed tells the agent.
-	EffectAnswered EffectKind = "answered"
-	// EffectCancelled is the owner closing a question card without an answer
-	// (V0.ask-cancel): the reduce logs it, and the agent feed tells the agent.
-	// A question a run waits on is withdrawn in the process instead
-	// (EffectCancel).
-	EffectCancelled EffectKind = "cancelled"
 	// SkippedAnswer is the answer logged for a question the owner skipped
 	// (V0.ask-cancel): no answer, and the agent is told so.
 	SkippedAnswer = "(skipped)"

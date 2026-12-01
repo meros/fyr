@@ -443,23 +443,23 @@ const maxEndReason = 200
 // ends any change that has not ended, observed ones too (the owner decides),
 // as abandoned (the default) or reverted. The reason becomes the label; the
 // change's actions go, and nothing polls its PR again.
-func endChange(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+func endChange(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 	c := FindChange(t, strings.TrimSpace(a.Str("change")))
 	if c == nil {
-		return nil, NoChange(a.Str("change"))
+		return Result{}, NoChange(a.Str("change"))
 	}
 	if c.Phase.Ended() {
-		return nil, reject(RejectUnavailable, "%q is already %s", c.Title, c.Phase)
+		return Result{}, reject(RejectUnavailable, "%q is already %s", c.Title, c.Phase)
 	}
 	phase := Phase(strings.TrimSpace(a.Str("phase")))
 	if phase == "" {
 		phase = PhaseAbandoned
 	}
 	if !phase.Ended() {
-		return nil, fmt.Errorf("%w: phase must be abandoned or reverted", ErrBadArgs)
+		return Result{}, fmt.Errorf("%w: phase must be abandoned or reverted", ErrBadArgs)
 	}
 	if err := CanWrite(FieldChangePhase, ByOwner, c.PhaseBy, fmt.Sprintf("the phase of %q", c.Title)); err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	reason := strings.Join(strings.Fields(a.Str("reason")), " ")
 	if r := []rune(reason); len(r) > maxEndReason {
@@ -469,7 +469,7 @@ func endChange(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
 	c.Label, c.Offers, c.Annotations = reason, nil, nil
 	c.UpdatedAt = now
 	v.SeenAt = now
-	return nil, nil
+	return Result{}, nil
 }
 
 // AttachEvidence adds proof; the same kind and URL (or attachment) twice is one.

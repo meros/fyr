@@ -36,7 +36,7 @@ func TestHandoverApply(t *testing.T) {
 	if _, err := a.Apply(&th, &View{}, Args{}, at(1)); !errors.Is(err, ErrBadArgs) {
 		t.Fatalf("no profile: %v", err)
 	}
-	effs, err := a.Apply(&th, &View{}, Args{"profile": "b", "model": "m"}, at(1))
+	effs, err := effectsOf(a.Apply(&th, &View{}, Args{"profile": "b", "model": "m"}, at(1)))
 	if err != nil || len(effs) != 1 || effs[0].Kind != "handover" || effs[0].Profile != "b" || effs[0].Model != "m" {
 		t.Fatalf("effects %+v %v", effs, err)
 	}
@@ -53,12 +53,12 @@ func TestHandoverApply(t *testing.T) {
 func TestHandoverEffort(t *testing.T) {
 	a := Registry["thread.handover"]
 	th := Thread{Profile: "a", Effort: "max"}
-	effs, err := a.Apply(&th, &View{}, Args{"profile": "b", "model": "m", "effort": "high"}, at(1))
+	effs, err := effectsOf(a.Apply(&th, &View{}, Args{"profile": "b", "model": "m", "effort": "high"}, at(1)))
 	if err != nil || effs[0].Effort == nil || *effs[0].Effort != "high" || th.Handover.Effort == nil {
 		t.Fatalf("effects %+v %v", effs, err)
 	}
 	th2 := Thread{Profile: "a", Effort: "max"}
-	effs, _ = a.Apply(&th2, &View{}, Args{"profile": "b"}, at(1))
+	effs, _ = effectsOf(a.Apply(&th2, &View{}, Args{"profile": "b"}, at(1)))
 	if effs[0].Effort != nil {
 		t.Fatalf("no effort asked, effect has %q", *effs[0].Effort)
 	}

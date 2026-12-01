@@ -63,17 +63,17 @@ func init() {
 			}
 			return notArchived(t, v, now)
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			provider := strings.TrimSpace(a.Str("provider"))
 			if provider == "" {
 				provider = t.Profile
 			}
 			if provider == "" {
-				return nil, fmt.Errorf("%w: provider is required", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: provider is required", ErrBadArgs)
 			}
 			at, err := time.Parse(time.RFC3339, a.Str("at"))
 			if err != nil || !at.After(now) {
-				return nil, fmt.Errorf("%w: at must be a future RFC 3339 time", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: at must be a future RFC 3339 time", ErrBadArgs)
 			}
 			at = at.UTC()
 			window := strings.TrimSpace(a.Str("window"))
@@ -112,7 +112,7 @@ func init() {
 				After:     AfterDisarm,
 				CreatedBy: ByOwner,
 			}, now)
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: KindCancelWake, Label: "Cancel wake-up",
@@ -123,7 +123,7 @@ func init() {
 			return ""
 		},
 		// rule: the watch to cancel; "" cancels the soonest.
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			id := a.trimmed("rule")
 			ws := Wakes(t)
 			if id == "" && len(ws) > 0 {
@@ -131,10 +131,10 @@ func init() {
 			}
 			x := FindRule(t, id)
 			if x == nil || WakeOf(*x) == nil {
-				return nil, reject(RejectNotFound, "no wake-up %q on this thread", id)
+				return Result{}, reject(RejectNotFound, "no wake-up %q on this thread", id)
 			}
 			DropRules(t, func(y Rule) bool { return y.ID == id })
-			return nil, nil
+			return Result{}, nil
 		}})
 }
 
@@ -203,17 +203,17 @@ func init() {
 			return ""
 		},
 		// rule: the watch to cancel; "" cancels the first.
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			id := a.trimmed("rule")
 			ws := agentWatches(t)
 			if id == "" && len(ws) > 0 {
 				id = ws[0].ID
 			}
 			if !slices.ContainsFunc(ws, func(r Rule) bool { return r.ID == id }) {
-				return nil, reject(RejectNotFound, "no wait %q on this thread", id)
+				return Result{}, reject(RejectNotFound, "no wait %q on this thread", id)
 			}
 			DropRules(t, func(y Rule) bool { return y.ID == id })
-			return nil, nil
+			return Result{}, nil
 		}})
 }
 
@@ -285,13 +285,13 @@ func init() {
 			return ""
 		},
 		// rule: the wait to snooze until.
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			if err := SnoozeUntilWait(t, v, a.trimmed("rule"), now); err != nil {
-				return nil, err
+				return Result{}, err
 			}
 			t.PinnedAt = nil // V0.104
 			v.SeenAt = now
-			return nil, nil
+			return Result{}, nil
 		}})
 }
 

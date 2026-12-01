@@ -144,11 +144,6 @@ func holdSend(t *Thread, v *View, text string, imgs []Image, atts []string, now 
 	return id, true
 }
 
-// effectHeld marks, inside an action's Apply, the message holdSend kept;
-// the command's reduce turns it into the conversation's event. It never
-// leaves core.
-const effectHeld EffectKind = "core.held"
-
 // heldEvent is the conversation's line of a kept message: the owner's words,
 // marked as waiting for the account's reset.
 func heldEvent(t *Thread, id string) Event {
