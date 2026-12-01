@@ -9,7 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
@@ -17,6 +16,7 @@ import (
 	"github.com/meros/fyr/internal/peerwire"
 	"github.com/meros/fyr/internal/roster"
 	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
@@ -90,7 +90,7 @@ func (p *peerSide) ownerLogin() string {
 
 // start runs the peer side (internal/peerwire). srv, fr and old are nil when
 // this install has none.
-func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Front, st *auth.Store, old *oldListeners) {
+func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Front, st *session.Store, old *oldListeners) {
 	if p == nil {
 		return
 	}

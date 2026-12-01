@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/meros/fyr/internal/authn"
+	"github.com/meros/fyr/internal/principal"
 )
 
 func serveReq(h http.Handler, method, path string, hdr map[string]string) *httptest.ResponseRecorder {
@@ -96,10 +96,10 @@ func TestPipeHandlerNeedsFyrActor(t *testing.T) {
 	if w := serveReq(h, "GET", "/api/profiles", map[string]string{"Fyr-Actor": goodActor}); w.Code != 200 {
 		t.Errorf("a good one: %d %s", w.Code, w.Body)
 	}
-	var got authn.Principal
-	probe := withActor(actorPipe, "SELF-0000-0000-0000", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = authn.From(r.Context()) }))
+	var got principal.Principal
+	probe := withActor(actorPipe, "SELF-0000-0000-0000", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = principal.From(r.Context()) }))
 	serveReq(probe, "GET", "/x", map[string]string{"Fyr-Actor": goodActor, "Fyr-Origin": "https://desk.tail.ts.net:7443"})
-	if got.Kind != authn.KindDevice || got.ID != "dev_x" || got.Front != "SELF-0000-0000-0000" {
+	if got.Kind != principal.KindDevice || got.ID != "dev_x" || got.Front != "SELF-0000-0000-0000" {
 		t.Errorf("principal %+v", got)
 	}
 }
@@ -108,7 +108,7 @@ func TestPipeHandlerNeedsFyrActor(t *testing.T) {
 // preview's CSP; a malformed one is ignored.
 func TestPipeHandlerOrigin(t *testing.T) {
 	var origin string
-	probe := withActor(actorPipe, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { origin, _ = authn.OriginFrom(r.Context()) }))
+	probe := withActor(actorPipe, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { origin, _ = principal.OriginFrom(r.Context()) }))
 	for in, want := range map[string]string{"https://desk.tail.ts.net:7443": "https://desk.tail.ts.net:7443", "http://127.0.0.1:7777": "http://127.0.0.1:7777",
 		"https://x.example/ evil": "", "javascript:alert(1)": "", "https://a b": ""} {
 		origin = ""
@@ -181,8 +181,8 @@ func TestLinkHandler(t *testing.T) {
 			t.Errorf("%s over a link: %d (want %d)", actor, got, want)
 		}
 	}
-	var got authn.Principal
-	probe := withActor(actorLink, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = authn.From(r.Context()) }))
+	var got principal.Principal
+	probe := withActor(actorLink, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = principal.From(r.Context()) }))
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		probe.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, linkInfo{"THEM-0000-0000-0000", fakeGate{}})))
 	})

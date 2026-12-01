@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/identity"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -109,14 +109,14 @@ func NewLive() (l *Live, err error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := auth.Open(st, nil)
+	a, err := session.Open(st, nil)
 	if err != nil {
 		st.Close()
 		return nil, err
 	}
-	var d1, d2 *auth.Device
-	l.Local, d1 = a.Mint(auth.HowLocal, "Chrome on Linux · on laptop")
-	l.Tailnet, d2 = a.Mint(auth.HowTailnet, "Chrome on Android")
+	var d1, d2 *session.Device
+	l.Local, d1 = a.Mint(session.HowLocal, "Chrome on Linux · on laptop")
+	l.Tailnet, d2 = a.Mint(session.HowTailnet, "Chrome on Android")
 	l.LocalID, l.TailnetID = d1.ID, d2.ID
 	if err := st.Close(); err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func NewLive() (l *Live, err error) {
 		return nil, err
 	}
 	l.cleanups = append(l.cleanups, l.Laptop.Stop)
-	l.Phones, err = l.TS.ServeFor(l.Phone, l.Laptop.Sock(auth.ServeSocket))
+	l.Phones, err = l.TS.ServeFor(l.Phone, l.Laptop.Sock(session.ServeSocket))
 	if err != nil {
 		return nil, err
 	}
@@ -240,12 +240,12 @@ func (l *Live) EnablePeers() (*Mac, error) {
 	}
 	laptopData := l.Laptop.Data
 	// Each one's view of the other's Serve.
-	toMac, err := macTS.ServeTLS(l.Self, auth.SocketPath(macData, auth.ServeSocket), ca)
+	toMac, err := macTS.ServeTLS(l.Self, session.SocketPath(macData, session.ServeSocket), ca)
 	if err != nil {
 		return nil, err
 	}
 	l.cleanups = append(l.cleanups, toMac.Close)
-	toLaptop, err := l.TS.ServeTLS(macNode, auth.SocketPath(laptopData, auth.ServeSocket), ca)
+	toLaptop, err := l.TS.ServeTLS(macNode, session.SocketPath(laptopData, session.ServeSocket), ca)
 	if err != nil {
 		return nil, err
 	}

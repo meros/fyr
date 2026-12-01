@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -120,7 +120,7 @@ func TestTailnetNodesInEnforce(t *testing.T) {
 		t.Fatalf("the approved phone, no cookie, in enforce: %d %s", r.Status, r.Body)
 	}
 	for name, n := range map[string]authtest.Node{"another user": l.Other, "a tagged node": l.Tag, "a node shared in": shared} {
-		s, err := l.TS.ServeFor(n, l.Laptop.Sock(auth.ServeSocket))
+		s, err := l.TS.ServeFor(n, l.Laptop.Sock(session.ServeSocket))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +130,7 @@ func TestTailnetNodesInEnforce(t *testing.T) {
 		}
 	}
 	// A new node of the owner's waits. It gets a session that does nothing.
-	s2, _ := l.TS.ServeFor(phone2, l.Laptop.Sock(auth.ServeSocket))
+	s2, _ := l.TS.ServeFor(phone2, l.Laptop.Sock(session.ServeSocket))
 	defer s2.Close()
 	r := status(t, s2.URL, authtest.Request{Path: "/api/front/state"})
 	if r.Status != 401 || r.Session() == "" {
@@ -171,8 +171,8 @@ func TestFirstNodeOfAnEmptyInstallIsApprovedAndTheSecondWaits(t *testing.T) {
 	if err := f.SetMode("browser", "enforce"); err != nil {
 		t.Fatal(err)
 	}
-	s1, _ := l.TS.ServeFor(l.Phone, f.Sock(auth.ServeSocket))
-	s2, _ := l.TS.ServeFor(phone2, f.Sock(auth.ServeSocket))
+	s1, _ := l.TS.ServeFor(l.Phone, f.Sock(session.ServeSocket))
+	s2, _ := l.TS.ServeFor(phone2, f.Sock(session.ServeSocket))
 	defer s1.Close()
 	defer s2.Close()
 	if r := status(t, s1.URL, authtest.Request{Path: "/api/front/state"}); r.Status != 200 || r.Session() == "" {
@@ -297,7 +297,7 @@ func TestRevokeClosesTheStreamAndBlocksTheNode(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", l.Laptop.URL()+"/api/front/stream", nil)
-	req.AddCookie(&http.Cookie{Name: auth.Cookie, Value: l.Tailnet})
+	req.AddCookie(&http.Cookie{Name: session.Cookie, Value: l.Tailnet})
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

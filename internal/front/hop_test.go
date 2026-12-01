@@ -20,10 +20,10 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/attach"
-	"github.com/meros/fyr/internal/auth"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
@@ -95,11 +95,11 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 	since := func(n int) []seenReq { mu.Lock(); defer mu.Unlock(); return append([]seenReq(nil), seen[n:]...) }
 	mark := func() int { mu.Lock(); defer mu.Unlock(); return len(seen) }
 
-	a, err := auth.Open(&memKV{}, nil)
+	a, err := session.Open(&memKV{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, dev := a.Mint(auth.HowTailnet, "test")
+	token, dev := a.Mint(session.HowTailnet, "test")
 	f := New(Options{ID: "FRNT-0000-0000-0000", Name: "front", BuildID: "front-build", OwnerLogin: owner, Auth: a, Store: &memKV{},
 		MinBackoff: 50 * time.Millisecond, Web: fstest.MapFS{"index.html": {Data: []byte("<title>Fyr</title>")}}}, []HostConfig{{Name: "desk", URL: hs.URL}})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -142,7 +142,7 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 				path := concretize(pat)
 				before := mark()
 				req, _ := http.NewRequest(method, w.base+path, strings.NewReader(`{"commandId":"hop-1","action":"nope"}`))
-				req.AddCookie(&http.Cookie{Name: auth.Cookie, Value: session})
+				req.AddCookie(&http.Cookie{Name: session.Cookie, Value: token})
 				req.Header.Set("Content-Type", "application/json")
 				req.Header.Set("X-Fyr", "1")
 				req.Header.Set("Authorization", "Bearer browser-token")
@@ -164,17 +164,17 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 				}
 				var asDevice int
 				for _, s := range since(before) {
-					p, perr := authn.Parse(s.h.Get(authn.Header))
+					p, perr := principal.Parse(s.h.Get(principal.Header))
 					if perr != nil {
-						t.Errorf("%s %s %s: the host got Fyr-Actor %q: %v", w.name, method, pat, s.h.Get(authn.Header), perr)
+						t.Errorf("%s %s %s: the host got Fyr-Actor %q: %v", w.name, method, pat, s.h.Get(principal.Header), perr)
 						continue
 					}
-					if p.Kind == authn.KindDevice {
+					if p.Kind == principal.KindDevice {
 						asDevice++
-						if p.ID != dev.ID || p.How != authn.HowTailnet {
+						if p.ID != dev.ID || p.How != principal.HowTailnet {
 							t.Errorf("%s %s %s: the host saw %+v (want device %s, tailnet)", w.name, method, pat, p, dev.ID)
 						}
-						if got := s.h.Get(authn.OriginHeader); got != w.origin {
+						if got := s.h.Get(principal.OriginHeader); got != w.origin {
 							t.Errorf("%s %s %s: Fyr-Origin %q (want %q)", w.name, method, pat, got, w.origin)
 						}
 					}
@@ -191,7 +191,7 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 	for _, path := range settingsPaths {
 		before := mark()
 		req, _ := http.NewRequest("GET", lo.URL+"/api/h/HOST-0000-0000-0000"+strings.TrimPrefix(path, "/api"), nil)
-		req.AddCookie(&http.Cookie{Name: auth.Cookie, Value: session})
+		req.AddCookie(&http.Cookie{Name: session.Cookie, Value: token})
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -203,7 +203,7 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 			t.Errorf("settings read %s: the host saw %d requests", path, len(got))
 			continue
 		}
-		if p, err := authn.Parse(got[0].h.Get(authn.Header)); err != nil || p.Kind != authn.KindDevice || p.ID != dev.ID {
+		if p, err := principal.Parse(got[0].h.Get(principal.Header)); err != nil || p.Kind != principal.KindDevice || p.ID != dev.ID {
 			t.Errorf("settings read %s: the host saw %+v (%v), want device %s", path, p, err, dev.ID)
 		}
 	}
@@ -220,8 +220,8 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 		if s.host != strings.TrimPrefix(hs.URL, "http://") {
 			t.Errorf("%s %s reached the host with Host %q (want its own %q)", s.method, s.path, s.host, strings.TrimPrefix(hs.URL, "http://"))
 		}
-		if _, err := authn.Parse(s.h.Get(authn.Header)); err != nil {
-			t.Errorf("%s %s: Fyr-Actor %q: %v", s.method, s.path, s.h.Get(authn.Header), err)
+		if _, err := principal.Parse(s.h.Get(principal.Header)); err != nil {
+			t.Errorf("%s %s: Fyr-Actor %q: %v", s.method, s.path, s.h.Get(principal.Header), err)
 		}
 	}
 }

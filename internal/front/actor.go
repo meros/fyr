@@ -15,15 +15,15 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/peerlink"
+	"github.com/meros/fyr/internal/principal"
 )
 
 // principalOf is the principal withAuth made for a request. A request that
 // did not pass withAuth (a front with no session store) is a legacy caller:
 // served the old way, as in observe mode.
-func principalOf(r *http.Request) authn.Principal {
-	if p, ok := authn.From(r.Context()); ok {
+func principalOf(r *http.Request) principal.Principal {
+	if p, ok := principal.From(r.Context()); ok {
 		return p
 	}
 	return legacy
@@ -31,7 +31,7 @@ func principalOf(r *http.Request) authn.Principal {
 
 // legacy is who a request with no session is, in observe mode (decision 0030
 // 5.1): served, counted, and named so on every hop.
-var legacy = authn.Principal{Kind: authn.KindDevice, ID: "legacy", How: authn.HowLegacy}
+var legacy = principal.Principal{Kind: principal.KindDevice, ID: "legacy", How: principal.HowLegacy}
 
 // originOf is the origin the browser used, for a preview's CSP (V0.47): the
 // scheme Serve's socket or TLS says, and the Host the listener checked or
@@ -49,11 +49,11 @@ func originOf(r *http.Request) string {
 
 // setActor puts the principal on a request the front builds itself for a
 // browser's call.
-func setActor(req *http.Request, p authn.Principal, front, origin string) {
+func setActor(req *http.Request, p principal.Principal, front, origin string) {
 	p.Front = front
-	req.Header.Set(authn.Header, p.Header())
+	req.Header.Set(principal.Header, p.Header())
 	if origin != "" {
-		req.Header.Set(authn.OriginHeader, origin)
+		req.Header.Set(principal.OriginHeader, origin)
 	}
 }
 
@@ -62,14 +62,14 @@ func setActor(req *http.Request, p authn.Principal, front, origin string) {
 // install itself unless the call already named a principal.
 type actorTransport struct {
 	rt   http.RoundTripper
-	self authn.Principal
+	self principal.Principal
 }
 
 func (t actorTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Host = ""
-	if r.Header.Get(authn.Header) == "" {
-		r.Header.Set(authn.Header, t.self.Header())
+	if r.Header.Get(principal.Header) == "" {
+		r.Header.Set(principal.Header, t.self.Header())
 	}
 	rt := t.rt
 	if rt == nil {
@@ -83,8 +83,8 @@ func (t actorTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // process could write it.
 func refuseActor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(authn.Header) != "" || r.Header.Get(authn.OriginHeader) != "" || r.Header.Get(authn.PrefixHeader) != "" {
-			refuse(w, r, "this listener does not take "+authn.Header, http.StatusBadRequest)
+		if r.Header.Get(principal.Header) != "" || r.Header.Get(principal.OriginHeader) != "" || r.Header.Get(principal.PrefixHeader) != "" {
+			refuse(w, r, "this listener does not take "+principal.Header, http.StatusBadRequest)
 			return
 		}
 		next.ServeHTTP(w, r)

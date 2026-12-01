@@ -20,11 +20,11 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/pipe"
 	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -41,7 +41,7 @@ type forwardRig struct {
 	stop   func() // stops the thread's server, as when its process ends
 }
 
-func newForwardRig(t *testing.T, authStore *auth.Store) *forwardRig {
+func newForwardRig(t *testing.T, authStore *session.Store) *forwardRig {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
@@ -61,7 +61,7 @@ func newForwardRig(t *testing.T, authStore *auth.Store) *forwardRig {
 			"forwarded": r.Header.Get("X-Forwarded-For") + r.Header.Get("Tailscale-User-Login") + r.Header.Get("X-Fyr")})
 	})
 	mux.HandleFunc("/redir", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Add("Set-Cookie", auth.Cookie+"=stolen; Path=/")
+		w.Header().Add("Set-Cookie", session.Cookie+"=stolen; Path=/")
 		w.Header().Add("Set-Cookie", "app=1; Path=/")
 		http.Redirect(w, r, "http://"+r.Host+"/next?a=1", http.StatusFound)
 	})
@@ -181,7 +181,7 @@ func TestForwardServesAThreadsServerThroughTheHostLink(t *testing.T) {
 	}
 	self := "localhost:" + strconv.Itoa(rig.port)
 
-	resp := rig.get(t, "/seen", map[string]string{"Origin": rig.fwd.URL, "Referer": rig.fwd.URL + "/page?x=1", "Cookie": auth.Cookie + "=secret; app=2; theme=dark",
+	resp := rig.get(t, "/seen", map[string]string{"Origin": rig.fwd.URL, "Referer": rig.fwd.URL + "/page?x=1", "Cookie": session.Cookie + "=secret; app=2; theme=dark",
 		"X-Forwarded-For": "10.0.0.9", "X-Fyr": "1"})
 	var seen map[string]string
 	json.NewDecoder(resp.Body).Decode(&seen)
@@ -346,7 +346,7 @@ func TestForwardRefusals(t *testing.T) {
 // V0.forwarded-ports: in enforce mode a forward port serves a signed-in
 // browser only.
 func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
-	st, err := auth.Open(kv{}, nil)
+	st, err := session.Open(kv{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +362,7 @@ func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
 	if cookie == nil {
 		t.Fatal("no session")
 	}
-	if err := st.SetMode(auth.WayBrowser, auth.ModeEnforce, "owner.sock"); err != nil {
+	if err := st.SetMode(session.WayBrowser, session.ModeEnforce, "owner.sock"); err != nil {
 		t.Fatal(err)
 	}
 	if code, m := rig.grant(t, testID("desk"), rig.thread, rig.port, cookie); code != 200 {
@@ -374,10 +374,10 @@ func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
 	if out.StatusCode != 401 || !strings.Contains(string(body), "Sign in to Fyr first") {
 		t.Fatalf("without a session: %d %q", out.StatusCode, body)
 	}
-	if out := rig.get(t, "/seen", map[string]string{"Cookie": auth.Cookie + "=nope"}); out.StatusCode != 401 {
+	if out := rig.get(t, "/seen", map[string]string{"Cookie": session.Cookie + "=nope"}); out.StatusCode != 401 {
 		t.Fatalf("with a wrong session: %d", out.StatusCode)
 	}
-	in := rig.get(t, "/seen", map[string]string{"Cookie": auth.Cookie + "=" + cookie.Value + "; app=2"})
+	in := rig.get(t, "/seen", map[string]string{"Cookie": session.Cookie + "=" + cookie.Value + "; app=2"})
 	var seen map[string]string
 	json.NewDecoder(in.Body).Decode(&seen)
 	in.Body.Close()

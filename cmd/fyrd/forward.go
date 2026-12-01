@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/httpguard"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 
 	"context"
@@ -25,7 +25,7 @@ import (
 
 // forwardSocket is the socket Tailscale Serve proxies forward port p to.
 func forwardSocket(data string, p int) string {
-	return auth.SocketPath(data, "serve-"+strconv.Itoa(p)+".sock")
+	return session.SocketPath(data, "serve-"+strconv.Itoa(p)+".sock")
 }
 
 // forwardTargets is what the setup's Tailscale Serve fix publishes: each
@@ -70,7 +70,7 @@ func serveForwards(cfg config, fr *front.Front, data, listen string, serve func(
 		}
 		serve(ln, h)
 		open = append(open, p)
-		if sock, err := auth.ListenUnix(forwardSocket(data, p)); err != nil {
+		if sock, err := session.ListenUnix(forwardSocket(data, p)); err != nil {
 			log.Printf("forward port %d: serve socket: %v", p, err)
 		} else {
 			public := ""
@@ -78,7 +78,7 @@ func serveForwards(cfg config, fr *front.Front, data, listen string, serve func(
 				public = dns + ":" + strconv.Itoa(p)
 			}
 			// As serve.sock (decision 0030 3.2): only tailscaled, as root, and the listed users.
-			serve(auth.PeerListener{Listener: sock, Name: "forward socket", Allow: func(uid int) bool { return uid == 0 || slices.Contains(cfg.ServeSocketUsers, uid) }},
+			serve(session.PeerListener{Listener: sock, Name: "forward socket", Allow: func(uid int) bool { return uid == 0 || slices.Contains(cfg.ServeSocketUsers, uid) }},
 				httpguard.ServeSocket(public, h))
 		}
 		if pair != nil {

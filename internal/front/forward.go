@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/auth"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/httpguard"
+	"github.com/meros/fyr/internal/principal"
+	"github.com/meros/fyr/internal/session"
 )
 
 // V0.forwarded-ports: a server that a thread's process runs on its host's
@@ -287,7 +287,7 @@ func forwardHeaders(h http.Header, origin, self string) {
 	for _, line := range h.Values("Cookie") {
 		for _, c := range strings.Split(line, ";") {
 			c = strings.TrimSpace(c)
-			if name, _, _ := strings.Cut(c, "="); c != "" && name != auth.Cookie {
+			if name, _, _ := strings.Cut(c, "="); c != "" && name != session.Cookie {
 				keep = append(keep, c)
 			}
 		}
@@ -321,7 +321,7 @@ func forwardAnswer(h http.Header, self, origin string) {
 	if set := h.Values("Set-Cookie"); len(set) > 0 {
 		h.Del("Set-Cookie")
 		for _, c := range set {
-			if name, _, _ := strings.Cut(strings.TrimSpace(c), "="); strings.TrimSpace(name) != auth.Cookie {
+			if name, _, _ := strings.Cut(strings.TrimSpace(c), "="); strings.TrimSpace(name) != session.Cookie {
 				h.Add("Set-Cookie", c)
 			}
 		}
@@ -380,12 +380,12 @@ func (f *Front) forwardAuthed(r *http.Request) bool {
 	if st == nil {
 		return true
 	}
-	if c, err := r.Cookie(auth.Cookie); err == nil {
+	if c, err := r.Cookie(session.Cookie); err == nil {
 		if d, ok := st.Lookup(c.Value); ok && !d.Pending {
 			return true
 		}
 	}
-	return st.Mode(auth.WayBrowser) != auth.ModeEnforce && !httpguard.IsViaLAN(r)
+	return st.Mode(session.WayBrowser) != session.ModeEnforce && !httpguard.IsViaLAN(r)
 }
 
 // ForwardHandler serves one forward port (the listeners of cmd/fyrd give it
@@ -394,8 +394,8 @@ func (f *Front) forwardAuthed(r *http.Request) bool {
 // or another origin, and the browser is signed in.
 func (f *Front) ForwardHandler(port int) http.Handler {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(authn.Header) != "" || r.Header.Get(authn.OriginHeader) != "" || r.Header.Get(authn.PrefixHeader) != "" {
-			http.Error(w, "this listener does not take "+authn.Header, http.StatusBadRequest)
+		if r.Header.Get(principal.Header) != "" || r.Header.Get(principal.OriginHeader) != "" || r.Header.Get(principal.PrefixHeader) != "" {
+			http.Error(w, "this listener does not take "+principal.Header, http.StatusBadRequest)
 			return
 		}
 		if o := r.Header.Get("Origin"); o != "" && o != originOf(r) {

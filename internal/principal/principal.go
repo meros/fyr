@@ -1,9 +1,9 @@
-// Package authn is the principal of decision 0030 (3.2, 3.3): who acts on a
+// Package principal is the principal of decision 0030 (3.2, 3.3): who acts on a
 // request, as a value. A listener makes one with its one authenticator; a
 // handler that needs the owner takes it as an argument; a front sends it to a
 // host as the one header Fyr-Actor, inside a channel that already proved which
 // install speaks. Nothing here reads identity from a Host or a browser header.
-package authn
+package principal
 
 import (
 	"context"
