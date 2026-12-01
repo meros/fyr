@@ -1,0 +1,15 @@
+# V0.layout-poll-budget: the layout test's waits count their budget in polls, not wall time
+
+→ V0.layout-e2e-load, V0.fix-flakes; `web/test/layout.e2e.mjs`.
+
+The gate failed once on a host whose memory was critical: "V0.119 settings closes desktop 1280x900" timed out after 10 000 ms waiting for `?mock=rail&hosts=2&dialog=settings&page=hosts/lab/updates` to show Update history (`section[aria-label="Update history"] .sg-c`, or a crash card). Run alone right after, the whole layout test passed.
+
+(1) **What the 10 s stands for.** It is `poll`'s default timeout, the budget of every `waitFor` with none of its own, here the ready wait in `navigate`. It was wall time on the test's clock: from the navigation's load event to the app having drawn the page. On a host that swaps, that is the time to parse the bundle, boot the mock and render the settings dialog in a renderer that is paged out. So the budget measured the machine, not the page. `settle`, the wait right after it, already counts the page's own frames (each at most 50 ms) for the same reason.
+
+(2) **No slow path in the page.** The Update history of `lab` in mock mode is synchronous: `mockHosts` and the host's `updates` (null for `lab`, a list for `desk`) are read with no timer, and the group opens through the link's `force` on the first render. Nothing in that page waits on a clock, so there is nothing to fix in the app.
+
+(3) **The fix.** `poll` now counts each round for at most `POLL_ROUND_MS` (75 ms): an idle round is about 30 ms (25 ms sleep and one evaluate), so on an idle host the timeouts mean what they say, and a round that took seconds because the host was swapping or busy counts as one round. A wait that never sees its state still fails, after its budget of rounds or after `POLL_CEIL_MS` (60 s, or the timeout if longer) of wall time, whichever is first, so a broken page fails with the state it waited for named, not at the 240 s watchdog. The error says both the budget and the wall time it took. The wait for a navigation's load event (20 s in `navigate` and between jobs) is a hang guard, not a budget, so it is `POLL_CEIL_MS` too.
+
+(4) **Under load.** The sections matching `V0.119|settings` (596 jobs in 8 tabs, `FYR_LAYOUT_TIMING=0`) beside 24 busy loops, on a host that other sessions' builds already loaded and whose memory ran short: before, 2 of 3 runs failed (3 and 9 checks; the jobs took 540 s, 208 s and 128 s). The failures were this kind of wait: `navigate`'s ready wait (10 s, "V0.119 desktop bell"), its load event (20 s), a soft wait that read too early ("a swatch does not save its colour alone"), and a page that stopped answering for 60 s with the checks after it in the same section. After, 3 of 3 runs passed all 1708 checks (126 s, 141 s and 560 s, the last as slow as the worst run before).
+
+(5) **Not changed:** the fixed waits that measure time on purpose and the timing budgets (`FYR_LAYOUT_TIMING`), which are calibrated already (#50). A page that does not answer for 60 s still fails; that is a host past what a gate run can be asked to pass.
