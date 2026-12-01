@@ -199,7 +199,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.OnCanUseTool, c.OnCancel, c.OnHook = h.CanUseTool, h.Cancel, h.Hook
+	wire(c, h)
 	return session{c}, nil
 }
 
@@ -281,9 +281,7 @@ func printResult(b []byte) (cli.Msg, bool) {
 
 // Reattach speaks to a process the runner kept across a restart (V0.90).
 func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
-	c := claude.Open(p, log, func(c *claude.Client) {
-		c.OnCanUseTool, c.OnCancel, c.OnHook = h.CanUseTool, h.Cancel, h.Hook
-	})
+	c := claude.Open(p, log, func(c *claude.Client) { wire(c, h) })
 	return session{c}, nil
 }
 

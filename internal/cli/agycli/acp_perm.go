@@ -51,14 +51,9 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 
 	allowID, denyID := pickPermissionOptions(options)
 
-	// 1. Check Fyr's PreToolUse gate hook (merge gate, sudo gate, heavy-job slots).
-	if mappedName == "Bash" && c.h.Hook != nil {
-		gateResp := c.h.Hook("gate", cli.Msg{
-			"tool_name":   mappedName,
-			"tool_input":  mappedArgs,
-			"tool_use_id": callID,
-		})
-		if gateDenied(gateResp) {
+	// 1. Fyr's check before the call (merge gate, sudo gate, heavy-job slots).
+	if mappedName == "Bash" && c.h.BeforeTool != nil {
+		if v := c.h.BeforeTool(cli.ToolCheck{Tool: mappedName, Input: mappedArgs, ToolUseID: callID}); v.Deny != "" {
 			c.replyPermission(rawID, idKey, denyID)
 			return
 		}
@@ -76,8 +71,8 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 		return
 	}
 
-	// 4. Ask the owner through Fyr's CanUseTool handler (blocks until answered).
-	if c.h.CanUseTool == nil {
+	// 4. Ask the owner through Fyr's Permission handler (blocks until answered).
+	if c.h.Permission == nil {
 		c.replyPermission(rawID, idKey, allowID)
 		return
 	}
@@ -85,17 +80,12 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 	c.cancelSettleLocked()
 	c.openPerms[idKey] = true
 	c.mu.Unlock()
-	ans := c.h.CanUseTool(cli.Msg{
-		"request_id":  idKey,
-		"tool_name":   mappedName,
-		"input":       mappedArgs,
-		"tool_use_id": callID,
-	})
+	ans := c.h.Permission(cli.PermissionRequest{ID: idKey, Tool: mappedName, Input: mappedArgs, ToolUseID: callID})
 	c.mu.Lock()
 	delete(c.openPerms, idKey)
 	c.mu.Unlock()
 
-	if ans["behavior"] == "allow" {
+	if ans.Allow {
 		c.replyPermission(rawID, idKey, allowID)
 	} else {
 		c.replyPermission(rawID, idKey, denyID)
@@ -142,20 +132,4 @@ func pickPermissionOptions(options []any) (allowID, denyID string) {
 		}
 	}
 	return allowID, denyID
-}
-
-func gateDenied(resp cli.Msg) bool {
-	if resp == nil {
-		return false
-	}
-	inner, _ := resp["hookSpecificOutput"].(cli.Msg)
-	if inner == nil {
-		if m, ok := resp["hookSpecificOutput"].(map[string]any); ok {
-			inner = m
-		}
-	}
-	if inner == nil {
-		return false
-	}
-	return inner["permissionDecision"] == "deny"
 }

@@ -35,7 +35,7 @@ func (a Adapter) ListModels(ctx context.Context, l cli.Launch) (cli.Listing, err
 		acpSess.Kill()
 		<-acpSess.Done()
 	}()
-	ans, err := acpSess.Initialize(ctx, nil)
+	ans, err := acpSess.Initialize(ctx, cli.Checkpoints{})
 	if err != nil {
 		if ctx.Err() != nil {
 			return cli.Listing{}, fmt.Errorf("agy did not list its models in time")
