@@ -41,6 +41,11 @@ type HeavyAnswer struct {
 type heldWait struct {
 	signal chan struct{}
 	end    chan agent.HoldEnded
+	// waiting: the gate refused the call once and it waits now, under
+	// heavyMu. A call is registered before its first ask, so that a grant
+	// during that ask signals it, but it counts as held only from here
+	// (V0.heavy-hold-flake).
+	waiting bool
 }
 
 // HeavyAdmit answers the gate hook for c and holds the call while c waits
@@ -63,6 +68,7 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 		return HeavyAnswer{}
 	}
 	e.restoreHeldBy(c.Thread, prevBy, hadBy)
+	e.markWaiting(c, w) // V0.heavy-hold-flake: only now does the call wait
 	limit := e.HeavyHoldCap
 	if limit == 0 {
 		limit = DefaultHeavyHoldCap
@@ -268,25 +274,74 @@ func (e *Engine) dropHeld(c HeavyCall, w *heldWait) {
 func (e *Engine) HeldCall(thread string) bool {
 	e.heavyMu.Lock()
 	defer e.heavyMu.Unlock()
-	return len(e.heldCalls[thread]) > 0
+	return e.heldCallLocked(thread)
+}
+
+// heldCallLocked is HeldCall under heavyMu.
+func (e *Engine) heldCallLocked(thread string) bool {
+	for w := range e.heldCalls[thread] {
+		if w.waiting {
+			return true
+		}
+	}
+	return false
+}
+
+// markWaiting notes that w's call was refused and waits now.
+func (e *Engine) markWaiting(c HeavyCall, w *heldWait) {
+	e.heavyMu.Lock()
+	defer e.heavyMu.Unlock()
+	if e.heldCalls[c.Thread][w] {
+		w.waiting = true
+	}
 }
 
 // wakeHeld signals thread's held calls that their turn may have come; true
 // when one waits, and so no wake is owed: the call runs the command itself.
 // A call that was denied with its place kept (the cap, the owner) is still
 // owed its one wake, even when another held call takes the grant.
+//
+// V0.heavy-hold-flake: inside the guard's tick the signal waits until the
+// tick has stored its state. The guard releases the gate in guard.Run but
+// stores "memory is fine" (gs.Short) only after it; a call signalled in
+// between asked again, read "memory is short" and was held for another
+// release.
 func (e *Engine) wakeHeld(thread string) bool {
 	e.heavyMu.Lock()
 	defer e.heavyMu.Unlock()
+	if e.inGuard.Load() {
+		if e.guardWakes == nil {
+			e.guardWakes = map[string]bool{}
+		}
+		e.guardWakes[thread] = true
+	} else {
+		e.signalHeldLocked(thread)
+	}
+	owed := e.heldOwed[thread]
+	delete(e.heldOwed, thread)
+	return len(e.heldCalls[thread]) > 0 && !owed
+}
+
+// signalHeldLocked signals thread's held calls; under heavyMu.
+func (e *Engine) signalHeldLocked(thread string) {
 	for w := range e.heldCalls[thread] {
 		select {
 		case w.signal <- struct{}{}:
 		default:
 		}
 	}
-	owed := e.heldOwed[thread]
-	delete(e.heldOwed, thread)
-	return len(e.heldCalls[thread]) > 0 && !owed
+}
+
+// guardDone delivers the signals the guard's tick held back
+// (V0.heavy-hold-flake); call it after the tick stored its state.
+func (e *Engine) guardDone() {
+	e.heavyMu.Lock()
+	defer e.heavyMu.Unlock()
+	e.inGuard.Store(false)
+	for th := range e.guardWakes {
+		e.signalHeldLocked(th)
+	}
+	e.guardWakes = nil
 }
 
 // oweWake notes that a denied call of thread kept its place: the next grant

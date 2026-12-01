@@ -192,6 +192,11 @@ type Engine struct {
 	// heldOwed: under heavyMu, the threads whose denied call kept its place
 	// and is owed one wake (the cap, the owner's message).
 	heldOwed map[string]bool
+	// inGuard: the guard's tick runs; guardWakes (under heavyMu) are the
+	// threads whose held calls it signals when it has stored its state
+	// (V0.heavy-hold-flake).
+	inGuard    atomic.Bool
+	guardWakes map[string]bool
 	// HeavyHoldCap: how long a held call waits before the gate falls back to
 	// a deny; 0 is DefaultHeavyHoldCap.
 	HeavyHoldCap time.Duration
