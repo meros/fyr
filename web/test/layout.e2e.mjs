@@ -2052,6 +2052,34 @@ try {
 }
 });
 
+// V0.thread-chips: the header's PR, issue, change, settle and wake-up chips are one component on both fronts. The same
+// thread shows the same PR chips; a press on one opens the PR tab on that PR. On the phone none of them is inside the
+// Details button (it would take their tap), and each tap target is 44 px tall.
+for (const front of ["desktop", "phone"]) section(`V0.thread-chips ${front}`, async ({ evaluate, navigate, openScreen, waitFor, settle, shot }) => {
+try {
+  const phone = front === "phone";
+  const row = phone ? ".m-chips" : ".thh .chips";
+  const pr = phone ? ".m-prb .m-chip.prc:not(.issue)" : ".chip.pr:not(.issue)";
+  const url = "?mock=1&open=t_stack";
+  if (phone) await openScreen({ url, ready: `document.querySelectorAll('${row} ${pr}').length > 0` }, 390, 844);
+  else await navigate(`${origin}/${url}`, `document.querySelectorAll('${row} ${pr}').length > 0`);
+  await settle();
+  const r = await evaluate(`(() => { const row = document.querySelector('${row}');
+    return { prs: [...row.querySelectorAll('${pr}')].map((e) => e.textContent.trim()),
+      inDetails: [...document.querySelectorAll('.m-chipsd .prc, .m-chipsd .wake')].length,
+      short: [...row.querySelectorAll(':scope > .m-pjb')].map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44) }; })()`);
+  check(r.prs.join("|") === "stack #7203 review|stack #7202 running|api #7201 ready", `V0.thread-chips ${front}: the PR chips ${JSON.stringify(r.prs)}`);
+  if (phone) check(r.inDetails === 0 && r.short.length === 0, `V0.thread-chips phone: a chip inside Details or a tap target under 44 px ${JSON.stringify(r)}`);
+  await evaluate(`document.querySelector('${row} ${pr}').closest('a, button').click()`);
+  await waitFor(`[...document.querySelectorAll('[role=tab][aria-selected=true]')].some((b) => /^PR/.test(b.textContent))`, { what: "the PR tab" });
+  const on = await evaluate(`[...document.querySelectorAll('${row} ${pr}.on')].map((e) => e.textContent.trim())`);
+  check(on.length === 1 && on[0] === r.prs[0], `V0.thread-chips ${front}: the pressed chip is not the current one ${JSON.stringify(on)}`);
+  await shot(`thread-chips-${front}.png`);
+} catch (e) {
+  failures.push(`V0.thread-chips ${front}: ${e.message}`);
+}
+});
+
 // SPEC 0.5 V0.45: the thread ⋯ menu offers Hand over…; the dialog says how the context goes over, and a
 // confirmed handover leaves a divider that names both profiles.
 section('V0.45', async (h) => {

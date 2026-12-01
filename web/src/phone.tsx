@@ -34,11 +34,10 @@ import { UndeclaredStrip } from "./undeclared-ui.tsx";
 import { LeftoverStrip } from "./leftovers-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
-import { changeChip, headerPrs, settleLine, threadPrs } from "./offers.ts";
-import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "./issues.ts";
-import { WakeChip } from "./wake-ui.tsx";
+import { threadPrs } from "./offers.ts";
+import { PHONE_CHIPS, ThreadChips } from "./thread-chips.tsx";
 import { WaitsStrip } from "./waits-ui.tsx";
-import { hasMultipleRepos, pickPr, prChip, shortRepo } from "./pr.ts";
+import { pickPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
 import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
@@ -636,7 +635,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
   const cardOpen = !!decision && !collapsed;
   const setTab = (tab: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
   const allPrs = threadPrs(t);
-  const openPrs = headerPrs(t);
   const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : undefined, t.pr?.url);
   const openPr = (url: string) => {
     setSelectedPr({ id: t.id, url });
@@ -699,14 +697,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
           })()}
           {/* V0.usage-ledger: the desktop header's token chip */}
           <UsageChip u={t.usage} phone />
-          {(() => {
-            const c = changeChip(t); // V0.59 (8)
-            return c ? <span class={`m-chip prc ${c.cls}`} title={c.title}>{c.text}</span> : null;
-          })()}
-          {(() => {
-            const l = settleLine(t); // as the desktop header shows it
-            return l ? <span class="m-chip"><span>{l}</span></span> : null;
-          })()}
           </button>
           {/* V0.folder-chip: the desktop header's folder chip (it replaced the branch chip on both fronts). It stands after
               the Details button, not beside the host as on the desktop: that button takes every tap on the chips inside it,
@@ -714,36 +704,18 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
           <FolderChip t={t} phone />
           {/* V0.filmstrip-fold: the desktop header's previews chip, beside the folder chip and outside the Details button */}
           <PreviewsChip phone threadRef={t.id} host={t.hostId} events={p.open.events} onShow={() => setTab("conv")} />
-          {/* V0.multi-pr: every open change's PR as a tappable chip outside Details, jumping straight to that PR in the PR tab. */}
-          {(() => {
-            const multiRepo = hasMultipleRepos(openPrs);
-            return openPrs.map((pr) => {
-              const l = prChip(pr);
-              const repo = multiRepo ? shortRepo(pr.repo) : "";
-              const on = p.tab === "pr" && activePr?.url === pr.url;
-              return (
-                <button key={pr.url} type="button" class="m-pjb m-prb" title={l.title} onClick={() => openPr(pr.url)}>
-                  <span class={`m-chip prc ${l.cls}${on ? " on" : ""}`}>{repo ? `${repo} ${l.text}` : l.text}</span>
-                </button>
-              );
-            });
-          })()}
-          {/* V0.thread-issues: the desktop header's issue chips, each a 44 px tap target that opens the issue on GitHub. */}
-          {(() => {
-            const issues = threadIssues(t);
-            const need = issuesNeedRepo(issues, openPrs);
-            return issues.map((i) => {
-              const l = issueChip(i, issuePrefix(i, need));
-              return (
-                <a key={i.url} class="m-pjb m-prb" href={i.url} target="_blank" rel="noopener noreferrer" title={l.title}>
-                  <span class={`m-chip prc ${l.cls}`}>{l.text}</span>
-                </a>
-              );
-            });
-          })()}
-          {/* V0.wakeups-via-watch: the desktop header's wake chip. Outside the Details button, which takes every tap on the
-              chips row, so a tap here cancels the wake-up as on the desktop. */}
-          <WakeChip t={t} now={p.now} cls="m-chip" button="m-pjb m-wakeb" onCancel={(rule) => p.commands.run("thread.cancelWake", [t.id], { rule })} />
+          {/* V0.thread-chips: the desktop header's PRs, issues, change, settle line and wake-up, the same component. They
+              stand after the Details button, not in it: that button takes every tap on the chips inside it, and these
+              take their own (a PR or the change opens its tab, an issue opens GitHub, the wake-up cancels). */}
+          <ThreadChips
+            t={t}
+            look={PHONE_CHIPS}
+            now={p.now}
+            activePr={p.tab === "pr" ? activePr?.url : undefined}
+            onOpenPr={openPr}
+            onChanges={() => setTab("changes")}
+            onCancelWake={(rule) => p.commands.run("thread.cancelWake", [t.id], { rule })}
+          />
         </div>
         {t.hostOffline && (
           <div class="m-offl" role="status" title="The host is offline. This is the last copy Fyr saw; what you send waits until it is back.">

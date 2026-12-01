@@ -35,12 +35,11 @@ import { CiNotesScope } from "./ci-notes-ui.tsx";
 import { ChangeList, useViewAction } from "./offers-ui.tsx";
 import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun, waitingRuns } from "./runcard.ts";
-import { changeChip, headerPrs, prForEffect, settleLine, threadPrs } from "./offers.ts";
-import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "./issues.ts";
-import { WakeChip } from "./wake-ui.tsx";
+import { prForEffect, threadPrs } from "./offers.ts";
+import { DESKTOP_CHIPS, ThreadChips } from "./thread-chips.tsx";
 import { FolderChip } from "./folder-ui.tsx";
 import { WaitsStrip } from "./waits-ui.tsx";
-import { hasMultipleRepos, pickPr, prChip, shortRepo } from "./pr.ts";
+import { pickPr } from "./pr.ts";
 import { PrView } from "./pr-ui.tsx";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
 import { LeftoverStrip } from "./leftovers-ui.tsx";
@@ -109,7 +108,6 @@ export function ThreadPane(p: ThreadPaneProps) {
     setSelectedPr(null);
   }, [t.id]); // another thread opens on its own default
   const allPrs = threadPrs(t);
-  const openPrs = headerPrs(t);
   const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : undefined, t.pr?.url);
   const openPr = (url: string) => {
     setSelectedPr({ id: t.id, url });
@@ -211,51 +209,17 @@ export function ThreadPane(p: ThreadPaneProps) {
             onWake={(window) => p.onRun("thread.wakeOnQuota", { window })}
             onCancelWake={(rule) => p.onRun("thread.cancelWake", { rule })}
           />
-          {/* V0.98 (6), V0.multi-pr: every open change's PR as a chip; clicking jumps to that PR in the PR tab. */}
-          {(() => {
-            const multiRepo = hasMultipleRepos(openPrs);
-            return openPrs.map((pr) => (
-              <PrChip
-                key={pr.url}
-                pr={pr}
-                repoPrefix={multiRepo ? shortRepo(pr.repo) : ""}
-                active={tab === "pr" && activePr?.url === pr.url}
-                onOpen={() => openPr(pr.url)}
-                onDismiss={isAvailable(t, "thread.dismissPR") && pr.state !== "OPEN" ? () => p.onRun("thread.dismissPR", { pr: pr.url }) : undefined}
-              />
-            ));
-          })()}
-          {/* V0.thread-issues: the linked issues beside the PRs; a click opens the issue on GitHub. The phone header has the same chips. */}
-          {(() => {
-            const issues = threadIssues(t);
-            const need = issuesNeedRepo(issues, openPrs);
-            return issues.map((i) => {
-              const l = issueChip(i, issuePrefix(i, need));
-              return (
-                <a key={i.url} class={`chip pr issue ${l.cls}`} href={i.url} target="_blank" rel="noopener noreferrer" title={l.title}>
-                  <span>{l.text}</span>
-                </a>
-              );
-            });
-          })()}
-          {(() => {
-            const c = changeChip(t); // V0.59 (8)
-            return c ? (
-              <button class={`chip prc ${c.cls}`} title={c.title} onClick={() => setTab("changes")}>
-                <span>{c.text}</span>
-              </button>
-            ) : null;
-          })()}
-          {(() => {
-            const l = settleLine(t);
-            return l ? (
-              <span class="chip">
-                <span>{l}</span>
-              </span>
-            ) : null;
-          })()}
-          {/* V0.wakeups-via-watch: the agent's wake-up, in the settle chip's slot and style; a press cancels it */}
-          <WakeChip t={t} now={p.now} cls="chip" onCancel={(rule) => p.onRun("thread.cancelWake", { rule })} />
+          {/* V0.thread-chips: the PRs, issues, change, settle line and wake-up, the same component as the phone's */}
+          <ThreadChips
+            t={t}
+            look={DESKTOP_CHIPS}
+            now={p.now}
+            activePr={tab === "pr" ? activePr?.url : undefined}
+            onOpenPr={openPr}
+            onChanges={() => setTab("changes")}
+            onDismissPr={isAvailable(t, "thread.dismissPR") ? (pr) => p.onRun("thread.dismissPR", { pr }) : undefined}
+            onCancelWake={(rule) => p.onRun("thread.cancelWake", { rule })}
+          />
         </div>
         <div class="tabs" role="tablist">
           <SlideMark under at={tab} />
@@ -441,35 +405,6 @@ function PrTab({ t, prs, pr, onSelect, now, onSend, onDismiss, onChanges, phone 
   return <PrView key={t.id} t={t} prs={prs} pr={pr} onSelect={onSelect} now={now} onSend={onSend} onDismiss={onDismiss} onChanges={onChanges} phone={phone} />;
 }
 
-function PrChip({ pr, repoPrefix, active, onOpen, onDismiss }: { pr: PullRequest; repoPrefix?: string; active?: boolean; onOpen?: () => void; onDismiss?: () => void }) {
-  const l = prChip(pr);
-  const done = pr.state === "MERGED" || pr.state === "CLOSED" || pr.state === "MISSING";
-  const label = repoPrefix ? `${repoPrefix} ${l.text}` : l.text;
-  return (
-    <span class="prw">
-      <a
-        class={`chip pr ${l.cls}${active ? " on" : ""}`}
-        href={pr.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={l.title}
-        onClick={(e) => {
-          if (onOpen && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-            e.preventDefault();
-            onOpen();
-          }
-        }}
-      >
-        <span>{label}</span>
-      </a>
-      {done && onDismiss && (
-        <button class="chip prx" aria-label="Dismiss PR" title="Dismiss PR: the thread goes on" onClick={onDismiss}>
-          ×
-        </button>
-      )}
-    </span>
-  );
-}
 
 
 
