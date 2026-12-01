@@ -8,6 +8,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // SPEC 0.5 V0.208: host_setup fills what the owner has not set, keeps the
@@ -32,7 +33,7 @@ func TestHostSetupKeepsTheOwners(t *testing.T) {
 		t.Fatalf("an emoji: %q", text)
 	}
 	marks := map[string]any{"AAAA-1": map[string]any{"color": "teal", "by": map[string]any{"icon": "owner"}}}
-	if r := h.e.Command(api.Cmd{CommandID: "m", Action: core.KindHostMarksSet, Args: map[string]any{"marks": marks, "at": time.Now().UTC().Format(time.RFC3339Nano)}}); !r.OK {
+	if r := h.e.Command(api.Cmd{CommandID: "m", Action: hostkinds.KindHostMarksSet, Args: map[string]any{"marks": marks, "at": time.Now().UTC().Format(time.RFC3339Nano)}}); !r.OK {
 		t.Fatalf("marks: %+v", r)
 	}
 	text, isErr := callAs(t, h.e, id, "host_setup", map[string]any{"icon": "box", "color": "blue"})
@@ -78,7 +79,7 @@ func TestHostSetupRun(t *testing.T) {
 	if h.e.SetupHostOnce() {
 		t.Fatal("a second automatic run")
 	}
-	if r := h.cmd(core.KindHostSetupRun, "", core.Args{}); !r.OK || h.e.AgentMark().Setup.Thread == s.Thread {
+	if r := h.cmd(hostkinds.KindHostSetupRun, "", core.Args{}); !r.OK || h.e.AgentMark().Setup.Thread == s.Thread {
 		t.Fatalf("Run again: %+v", r)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/rowpr"
 	"github.com/meros/fyr/internal/mcp"
 )
 
@@ -27,7 +28,7 @@ func threadTools(s *mcp.Server, h Host) {
 					continue
 				}
 				pr := "" // V0.threads-row-pr: the PR the inbox row shows, not the first one the thread got
-				if l := core.RowPRText(d.Changes, d.PR); l != "" {
+				if l := rowpr.Text(d.Changes, d.PR); l != "" {
 					pr = " · " + l
 				}
 				pin := "" // V0.104: the owner's pin; agents read it, never set it

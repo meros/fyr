@@ -16,6 +16,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard/resource"
 
 	"github.com/meros/fyr/internal/cgroup"
@@ -139,8 +140,8 @@ func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 		{Action: core.KindHeavyRemove, Args: map[string]any{"pattern": "make check"}},
 		{Action: core.KindUndeclaredSettings, Args: map[string]any{"on": false}},
 		{Action: core.KindServicePatterns, Args: map[string]any{"add": "rails server"}},
-		{Action: core.KindUpdateNow},
-		{Action: core.KindHostSetupFix, Args: map[string]any{"action": "clt"}},
+		{Action: hostkinds.KindUpdateNow},
+		{Action: hostkinds.KindHostSetupFix, Args: map[string]any{"action": "clt"}},
 	} {
 		c.CommandID = "c" + string(rune('0'+i))
 		if r := e.Command(c); !r.OK {

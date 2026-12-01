@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/approval"
 )
 
 // judgeApproval runs the approval judge for one tool permission request.
@@ -14,8 +15,8 @@ import (
 // {"decision":"allow",...} (or an identical tool+input call was already
 // approved in this session). Any error, timeout, or ambiguous output fails
 // closed to allow=false so the owner sees the normal approval card.
-func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, input map[string]any, agentID string, ac core.ApprovalContext) (allow bool, reason, model string, dur time.Duration, cached bool) {
-	key := core.CanonicalApprovalKey(tool, input)
+func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, input map[string]any, agentID string, ac approval.Context) (allow bool, reason, model string, dur time.Duration, cached bool) {
+	key := approval.CanonicalKey(tool, input)
 	if key != "" {
 		m.mu.Lock()
 		if r, ok := s.approved[key]; ok {
@@ -28,7 +29,7 @@ func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, in
 	sa, err := m.ResolveApprovalJudge(ac.ThreadProfile, ac.ThreadModel)
 	if err != nil {
 		log.Printf("thread %s: approval judge resolve: %v", s.thread, err)
-		return false, core.CleanJudgeReason("Approval judge unavailable: " + err.Error()), "", 0, false
+		return false, approval.CleanJudgeReason("Approval judge unavailable: " + err.Error()), "", 0, false
 	}
 
 	select {
@@ -40,7 +41,7 @@ func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, in
 
 	m.observe(s.thread, core.KindDigest, core.DigestArgs{Activity: "Checking " + tool + " approval…"})
 
-	prompt := core.FormatApprovalPrompt(core.ApprovalPromptInput{
+	prompt := approval.FormatPrompt(approval.PromptInput{
 		ProjectName:   ac.ProjectName,
 		ProjectFolder: ac.ProjectFolder,
 		ThreadTitle:   ac.ThreadTitle,
@@ -55,7 +56,7 @@ func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, in
 	jctx, cancel := context.WithTimeout(ctx, m.cfg.ApprovalTimeout)
 	defer cancel()
 
-	out, err := m.printOn(jctx, core.JobApproval, s.thread, sa, core.ApprovalJudgeSystem, prompt)
+	out, err := m.printOn(jctx, core.JobApproval, s.thread, sa, approval.JudgeSystem, prompt)
 	dur = time.Since(start)
 	if ctx.Err() != nil {
 		return false, "", sa.Model, dur, false
@@ -66,10 +67,10 @@ func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, in
 			return false, "Approval judge timed out", sa.Model, dur, false
 		}
 		log.Printf("thread %s: approval judge error (%s): %v", s.thread, sa.Model, err)
-		return false, core.CleanJudgeReason(fmt.Sprintf("Approval judge failed: %v", err)), sa.Model, dur, false
+		return false, approval.CleanJudgeReason(fmt.Sprintf("Approval judge failed: %v", err)), sa.Model, dur, false
 	}
 
-	okAllow, why, ok := core.ParseApprovalJudge(out)
+	okAllow, why, ok := approval.ParseJudge(out)
 	if !ok {
 		log.Printf("thread %s: approval judge unclear reply (%s): %q", s.thread, sa.Model, core.TruncHead(out, 200))
 		return false, "Approval judge gave an unclear reply", sa.Model, dur, false

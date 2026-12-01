@@ -23,6 +23,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/adapters"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/approval"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/runner"
 	"github.com/meros/fyr/internal/usage"
@@ -145,7 +146,7 @@ type Config struct {
 	// V0.tool-approval-judge: ApprovalContext reads the project/thread/owner
 	// context for a tool approval request; ApprovalTimeout bounds one judge
 	// call (default 15 s).
-	ApprovalContext func(threadID string) core.ApprovalContext
+	ApprovalContext func(threadID string) approval.Context
 	ApprovalTimeout time.Duration
 	// V0.143, the watchdog. AckTimeout: how long a written message may
 	// wait for the CLI's command_lifecycle report (default 60 s);

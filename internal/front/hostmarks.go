@@ -12,6 +12,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // SPEC V0.171: the owner's host marks, an icon and a colour per host by its
@@ -32,8 +33,8 @@ type hostMark struct {
 	Color string `json:"color,omitempty"`
 	// By says who set each field (V0.208). Setup is the host's last setup
 	// run; it is only in what the browsers get.
-	By    core.HostMarkBy    `json:"by,omitzero"`
-	Setup *core.ProjectSetup `json:"setup,omitempty"`
+	By    hostkinds.HostMarkBy `json:"by,omitzero"`
+	Setup *core.ProjectSetup   `json:"setup,omitempty"`
 }
 
 type hostMarks struct {
@@ -53,7 +54,7 @@ func hostMarksOf(v any) hostMarks {
 			e, _ := x.(map[string]any)
 			icon, _ := e["icon"].(string)
 			color, _ := e["color"].(string)
-			o.Marks[id] = hostMark{Icon: icon, Color: color, By: core.HostMarkByOf(e["by"])}
+			o.Marks[id] = hostMark{Icon: icon, Color: color, By: hostkinds.HostMarkByOf(e["by"])}
 		}
 	}
 	if s, ok := m["at"].(string); ok {
@@ -105,7 +106,7 @@ func agentMarkOf(v any) hostMark {
 // the agent's value in each field the owner has not set.
 func shownMark(own, agent hostMark) hostMark {
 	m := own
-	m.By = core.HostMarkOwned(own.Icon, own.Color, own.By)
+	m.By = hostkinds.HostMarkOwned(own.Icon, own.Color, own.By)
 	if m.By.Icon == "" && agent.Icon != "" {
 		m.Icon, m.By.Icon = agent.Icon, core.ByAgent
 	}
@@ -149,9 +150,9 @@ func (f *Front) publishMarksLocked() {
 func (f *Front) pushMarks(ctx context.Context, l *link, o hostMarks, commandID string) error {
 	marks := map[string]any{}
 	for id, m := range o.Marks {
-		marks[id] = map[string]any{"icon": m.Icon, "color": m.Color, "by": core.HostMarkOwned(m.Icon, m.Color, m.By).Map()}
+		marks[id] = map[string]any{"icon": m.Icon, "color": m.Color, "by": hostkinds.HostMarkOwned(m.Icon, m.Color, m.By).Map()}
 	}
-	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": core.KindHostMarksSet, "args": map[string]any{"marks": marks, "at": o.At.UTC().Format(time.RFC3339Nano)}})
+	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": hostkinds.KindHostMarksSet, "args": map[string]any{"marks": marks, "at": o.At.UTC().Format(time.RFC3339Nano)}})
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
@@ -192,14 +193,14 @@ func (f *Front) hostMarkCommand(w http.ResponseWriter, commandID string, args ma
 		icon, _ := args["icon"].(string)
 		color, _ := args["color"].(string)
 		id, icon, color = strings.TrimSpace(id), strings.TrimSpace(icon), strings.TrimSpace(color)
-		if !core.HostMarkOK(id, icon, color) {
+		if !hostkinds.HostMarkOK(id, icon, color) {
 			return 400, api.Reply{Error: "a host mark needs the host's id; an icon is a glyph name or an emoji, a colour a palette name", Status: 400}
 		}
 		f.mu.Lock()
 		o := f.newestMarksLocked()
 		o.Marks = maps.Clone(o.Marks)
 		cur := o.Marks[id]
-		next := hostMark{Icon: cur.Icon, Color: cur.Color, By: core.HostMarkOwned(cur.Icon, cur.Color, cur.By)}
+		next := hostMark{Icon: cur.Icon, Color: cur.Color, By: hostkinds.HostMarkOwned(cur.Icon, cur.Color, cur.By)}
 		shown := f.shownMarksLocked()[id]
 		if icon != shown.Icon {
 			next.Icon, next.By.Icon = icon, core.ByOwner
