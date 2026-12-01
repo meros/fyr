@@ -31,23 +31,23 @@ type HeavyCall struct {
 func (e *Engine) UseSlots(p *slots.Pool) {
 	e.mu.Lock()
 	e.Slots = p
-	e.slotIdle = map[string]time.Time{}
-	e.gs.UndFroze = map[string]guard.UndFreeze{}
-	e.guardLast = map[string]guardLine{}
-	e.rerunWait = map[string]string{}
+	e.load.slotIdle = map[string]time.Time{}
+	e.load.gs.UndFroze = map[string]guard.UndFreeze{}
+	e.load.guardLast = map[string]guardLine{}
+	e.load.rerunWait = map[string]string{}
 	// V0.survive-update: Load read the rerun kills from the store before
 	// fyrd wires the pool, so they are kept here, not made anew (a new map
 	// wiped them on every start); the holds already told come back too.
-	if e.gs.RerunKills == nil {
-		e.gs.RerunKills = map[string][]time.Time{}
+	if e.load.gs.RerunKills == nil {
+		e.load.gs.RerunKills = map[string][]time.Time{}
 	}
 	e.loadSlotOverToldLocked()
 	e.mu.Unlock()
-	e.heavyMu.Lock()
-	e.heavyCalls, e.heavyBg, e.heavyClass = map[string]map[string]bool{}, map[string]bool{}, map[string]string{}
-	e.heavyGranted = map[string]grantedClass{}
+	e.load.heavyMu.Lock()
+	e.load.heavyCalls, e.load.heavyBg, e.load.heavyClass = map[string]map[string]bool{}, map[string]bool{}, map[string]string{}
+	e.load.heavyGranted = map[string]grantedClass{}
 	e.publishOpenLocked()
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Unlock()
 	p.OnGrant = e.slotGranted
 	p.Rank = e.ProjectRank // V0.project-priority
 	p.Fill()               // a pool loaded from the store may have free slots for its queue
@@ -58,7 +58,7 @@ func (e *Engine) slotGranted(owner, kind string) {
 	e.mu.Lock()
 	t := e.threads[owner]
 	if t != nil && !t.Running {
-		e.slotIdle[owner] = e.Now()
+		e.load.slotIdle[owner] = e.Now()
 	}
 	e.mu.Unlock()
 	if t == nil {
@@ -91,10 +91,10 @@ func (e *Engine) slotRunEnded(id string) {
 	if e.Slots == nil {
 		return
 	}
-	e.heavyMu.Lock()
-	delete(e.heavyCalls, id) // a run that ended leaves no call to wait for
+	e.load.heavyMu.Lock()
+	delete(e.load.heavyCalls, id) // a run that ended leaves no call to wait for
 	e.publishOpenLocked()
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Unlock()
 	e.mu.Lock()
 	t := e.threads[id]
 	keep := t != nil && t.RunsAdmittedWork()
@@ -108,15 +108,15 @@ func (e *Engine) slotRunEnded(id string) {
 }
 
 func (e *Engine) dropSlot(id string) bool {
-	e.heavyMu.Lock()
-	delete(e.heavyCalls, id)
-	delete(e.heavyBg, id)
-	delete(e.heavyGranted, id)
+	e.load.heavyMu.Lock()
+	delete(e.load.heavyCalls, id)
+	delete(e.load.heavyBg, id)
+	delete(e.load.heavyGranted, id)
 	e.publishOpenLocked()
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Unlock()
 	e.mu.Lock()
-	delete(e.slotIdle, id)
-	delete(e.jobThawed, id)
+	delete(e.load.slotIdle, id)
+	delete(e.load.jobThawed, id)
 	e.mu.Unlock()
 	return e.Slots.Release(id)
 }
@@ -138,19 +138,19 @@ func (e *Engine) syncSlotQueue() {
 	e.mu.Lock()
 	// V0.load-tuning: how long a job waited, for tuning; the grant resets the
 	// holder's Since, so the queue's start is kept here.
-	if e.queuedAt == nil {
-		e.queuedAt = map[string]time.Time{}
+	if e.load.queuedAt == nil {
+		e.load.queuedAt = map[string]time.Time{}
 	}
 	for _, h := range snap.Waiting {
-		if _, ok := e.queuedAt[h.Owner]; !ok {
-			e.queuedAt[h.Owner] = h.Since
+		if _, ok := e.load.queuedAt[h.Owner]; !ok {
+			e.load.queuedAt[h.Owner] = h.Since
 		}
 	}
-	for id, at := range e.queuedAt {
+	for id, at := range e.load.queuedAt {
 		if queued[id] {
 			continue
 		}
-		delete(e.queuedAt, id)
+		delete(e.load.queuedAt, id)
 		line := fmt.Sprintf("slots: left the queue thread=%s waited=%s", id, e.Now().Sub(at).Round(time.Second))
 		for _, h := range snap.Held {
 			if h.Owner == id {
@@ -198,12 +198,12 @@ func (e *Engine) sweepSlots() {
 	calls, background := e.heavyWork()
 	e.mu.Lock()
 	in := guard.SweepIn{Now: e.Now(), Held: s.Held, Waiting: s.Waiting, Threads: map[string]guard.SweepThread{},
-		Active: active, Calls: calls, Background: background, Frozen: e.gs.Frozen, Thawed: e.jobThawed, Idle: e.slotIdle}
+		Active: active, Calls: calls, Background: background, Frozen: e.load.gs.Frozen, Thawed: e.load.jobThawed, Idle: e.load.slotIdle}
 	for id, t := range e.threads {
 		in.Threads[id] = guard.SweepThread{Running: t.Running, Admitted: t.RunsAdmittedWork()}
 	}
 	drop, idle := guard.Sweep(in)
-	e.slotIdle = idle
+	e.load.slotIdle = idle
 	e.mu.Unlock()
 	for _, id := range drop {
 		e.dropSlot(id)
@@ -228,7 +228,7 @@ func (e *Engine) GuardNow() {
 		return
 	}
 	e.mu.Lock()
-	e.guardTrig = e.Now()
+	e.load.guardTrig = e.Now()
 	e.mu.Unlock()
 	msg := "PSI trigger: the agents' memory stall crossed 200 ms in 2 s (critical); the guard runs now"
 	if e.SlotSignals != nil {
@@ -243,13 +243,13 @@ func (e *Engine) GuardNow() {
 // heavyWork is what carries each admission now: the running foreground calls
 // per thread, and the threads with a job that outlives its call.
 func (e *Engine) heavyWork() (map[string]int, map[string]bool) {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	calls := make(map[string]int, len(e.heavyCalls))
-	for th, c := range e.heavyCalls {
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	calls := make(map[string]int, len(e.load.heavyCalls))
+	for th, c := range e.load.heavyCalls {
 		calls[th] = len(c)
 	}
-	return calls, maps.Clone(e.heavyBg)
+	return calls, maps.Clone(e.load.heavyBg)
 }
 
 // heavierThanPredicted tells a holder once per hold that its job uses more
@@ -260,7 +260,7 @@ func (e *Engine) heavierThanPredicted(s resource.Snapshot) {
 		return
 	}
 	e.mu.Lock()
-	told := maps.Clone(e.slotOverTold)
+	told := maps.Clone(e.load.slotOverTold)
 	e.mu.Unlock()
 	measure := func(owner string) guard.Over {
 		class, live, pred, over := e.SlotOver(owner)
@@ -270,7 +270,7 @@ func (e *Engine) heavierThanPredicted(s resource.Snapshot) {
 		e.mu.Lock()
 		for _, h := range s.Held {
 			if h.Owner == n.Thread {
-				e.slotOverTold[h.Owner] = h.Since
+				e.load.slotOverTold[h.Owner] = h.Since
 			}
 		}
 		e.saveSlotOverToldLocked(s.Held)
@@ -303,12 +303,12 @@ func (e *Engine) adaptBudget(s resource.Snapshot) {
 const slotOverToldKey = "engine.slotOverTold"
 
 func (e *Engine) loadSlotOverToldLocked() {
-	e.slotOverTold = map[string]time.Time{}
+	e.load.slotOverTold = map[string]time.Time{}
 	if e.st == nil {
 		return
 	}
 	if raw, _ := e.st.GetKV(slotOverToldKey); raw != "" {
-		json.Unmarshal([]byte(raw), &e.slotOverTold)
+		json.Unmarshal([]byte(raw), &e.load.slotOverTold)
 	}
 }
 
@@ -323,11 +323,11 @@ func (e *Engine) saveSlotOverToldLocked(held []resource.Holder) {
 		live[h.Owner] = h.Since
 	}
 	out := map[string]time.Time{}
-	for owner, since := range e.slotOverTold {
+	for owner, since := range e.load.slotOverTold {
 		if s, ok := live[owner]; ok && s.Equal(since) {
 			out[owner] = since
 		} else {
-			delete(e.slotOverTold, owner)
+			delete(e.load.slotOverTold, owner)
 		}
 	}
 	if len(out) == 0 {

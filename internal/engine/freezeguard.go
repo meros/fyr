@@ -35,7 +35,7 @@ func (e *Engine) guardTick(s resource.Snapshot) {
 	now := e.Now()
 	in := guard.Inputs{Now: now, Policy: e.SlotPolicy, Held: s.Held, Can: can, View: &guardView{e: e}}
 	e.mu.Lock()
-	in.GateHeld, in.GateRan = len(e.gateHeld), e.gateRan // V0.gate-release-paced
+	in.GateHeld, in.GateRan = len(e.load.gateHeld), e.load.gateRan // V0.gate-release-paced
 	e.mu.Unlock()
 	in.GateNext = e.gateNext() // V0.gate-release-room
 	if can.Guard {
@@ -44,14 +44,14 @@ func (e *Engine) guardTick(s resource.Snapshot) {
 		in.Running = e.Running()
 	}
 	e.mu.Lock()
-	in.Trig = e.guardTrig
-	st := e.gs
+	in.Trig = e.load.guardTrig
+	st := e.load.gs
 	e.mu.Unlock()
-	e.inGuard.Store(true) // V0.heavy-hold-flake: held calls are signalled after the state is stored
+	e.load.inGuard.Store(true) // V0.heavy-hold-flake: held calls are signalled after the state is stored
 	defer e.guardDone()
 	next := guard.Run(in, st, func(d guard.Decision) guard.Answer { return e.applyGuard(d, now) })
 	e.mu.Lock()
-	e.gs = next
+	e.load.gs = next
 	e.mu.Unlock()
 }
 
@@ -114,17 +114,17 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 		e.dropSlot(d.Thread)
 	case guard.Thawed:
 		e.mu.Lock()
-		if e.jobThawed == nil {
-			e.jobThawed = map[string]time.Time{}
+		if e.load.jobThawed == nil {
+			e.load.jobThawed = map[string]time.Time{}
 		}
-		e.jobThawed[d.Thread] = d.At
+		e.load.jobThawed[d.Thread] = d.At
 		e.mu.Unlock()
 	case guard.RerunWait:
 		e.mu.Lock()
-		if e.rerunWait == nil {
-			e.rerunWait = map[string]string{}
+		if e.load.rerunWait == nil {
+			e.load.rerunWait = map[string]string{}
 		}
-		e.rerunWait[d.Thread] = d.Entry
+		e.load.rerunWait[d.Thread] = d.Entry
 		e.mu.Unlock()
 	case guard.KeepKills:
 		e.keepRerunKills(d.Kills)
@@ -155,12 +155,12 @@ func (e *Engine) releaseGate() (next, killed string) {
 	if next == "" {
 		return "", ""
 	}
-	if e.gateReleased == nil {
-		e.gateReleased = map[string]gateTurn{}
+	if e.load.gateReleased == nil {
+		e.load.gateReleased = map[string]gateTurn{}
 	}
-	turn := e.gateHeld[next]
-	e.gateReleased[next] = turn
-	delete(e.gateHeld, next)
+	turn := e.load.gateHeld[next]
+	e.load.gateReleased[next] = turn
+	delete(e.load.gateHeld, next)
 	return next, turn.killed
 }
 
@@ -178,9 +178,9 @@ func (e *Engine) admitReleased(th string) bool {
 		return true
 	}
 	e.mu.Lock()
-	turn := e.gateReleased[th]
+	turn := e.load.gateReleased[th]
 	class := turn.class
-	_, rerun := e.rerunWait[th]
+	_, rerun := e.load.rerunWait[th]
 	t := e.threads[th]
 	e.mu.Unlock()
 	if class == "" || t == nil || (!rerun && e.HeavySoft != nil && e.HeavySoft(class)) {
@@ -200,7 +200,7 @@ func (e *Engine) admitReleased(th string) bool {
 	}
 	e.mu.Lock()
 	if !t.Running {
-		e.slotIdle[th] = e.Now() // an admission its agent never uses goes back
+		e.load.slotIdle[th] = e.Now() // an admission its agent never uses goes back
 	}
 	e.mu.Unlock()
 	return true
@@ -220,29 +220,29 @@ func (e *Engine) admitReleased(th string) bool {
 // admitted it into the room it has now, as it does any other grant.
 // true: the gate holds it, do not wake it.
 func (e *Engine) gateTakesGrant(thread, kind string) bool {
-	e.heavyMu.Lock()
-	class := e.heavyClass[thread]
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	class := e.load.heavyClass[thread]
+	e.load.heavyMu.Unlock()
 	if class == "" {
 		class = kind
 	}
 	e.mu.Lock()
-	turn, held := e.gateHeld[thread]
-	if !e.gs.Short {
-		if held || len(e.gateHeld) > 0 {
+	turn, held := e.load.gateHeld[thread]
+	if !e.load.gs.Short {
+		if held || len(e.load.gateHeld) > 0 {
 			if !held {
-				if t, ok := e.gateReleased[thread]; ok {
+				if t, ok := e.load.gateReleased[thread]; ok {
 					turn = t
 				} else {
-					e.gateSeq++
-					turn = gateTurn{at: e.Now(), seq: e.gateSeq}
+					e.load.gateSeq++
+					turn = gateTurn{at: e.Now(), seq: e.load.gateSeq}
 				}
 			}
-			if e.gateReleased == nil {
-				e.gateReleased = map[string]gateTurn{}
+			if e.load.gateReleased == nil {
+				e.load.gateReleased = map[string]gateTurn{}
 			}
-			e.gateReleased[thread] = turn
-			delete(e.gateHeld, thread)
+			e.load.gateReleased[thread] = turn
+			delete(e.load.gateHeld, thread)
 		}
 		e.mu.Unlock()
 		if held {
@@ -250,18 +250,18 @@ func (e *Engine) gateTakesGrant(thread, kind string) bool {
 		}
 		return false
 	}
-	if e.gateHeld == nil {
-		e.gateHeld = map[string]gateTurn{}
+	if e.load.gateHeld == nil {
+		e.load.gateHeld = map[string]gateTurn{}
 	}
 	if !held {
-		t, ok := e.gateReleased[thread]
+		t, ok := e.load.gateReleased[thread]
 		if !ok {
-			e.gateSeq++
-			t = gateTurn{at: e.Now(), seq: e.gateSeq}
+			e.load.gateSeq++
+			t = gateTurn{at: e.Now(), seq: e.load.gateSeq}
 		}
 		t.class, t.killed = class, ""
-		e.gateHeld[thread] = t
-		delete(e.gateReleased, thread)
+		e.load.gateHeld[thread] = t
+		delete(e.load.gateReleased, thread)
 	}
 	e.mu.Unlock()
 	log.Printf("guard: the pool admitted thread=%s class=%q while memory is short and the gate holds it: it is woken when memory has recovered and its turn comes", thread, class)
@@ -281,21 +281,21 @@ func (e *Engine) holdKilled(thread, job string) {
 		e.mu.Unlock()
 		return
 	}
-	if e.gateHeld == nil {
-		e.gateHeld = map[string]gateTurn{}
+	if e.load.gateHeld == nil {
+		e.load.gateHeld = map[string]gateTurn{}
 	}
-	if _, held := e.gateHeld[thread]; held {
+	if _, held := e.load.gateHeld[thread]; held {
 		e.mu.Unlock()
 		return
 	}
-	turn, released := e.gateReleased[thread]
+	turn, released := e.load.gateReleased[thread]
 	if !released {
-		e.gateSeq++
-		turn = gateTurn{at: e.Now(), seq: e.gateSeq}
+		e.load.gateSeq++
+		turn = gateTurn{at: e.Now(), seq: e.load.gateSeq}
 	}
-	delete(e.gateReleased, thread)
+	delete(e.load.gateReleased, thread)
 	turn.class, turn.killed = job, job
-	e.gateHeld[thread] = turn
+	e.load.gateHeld[thread] = turn
 	e.mu.Unlock()
 	e.setGateHold(thread, fmt.Sprintf("Fyr killed its heavy job (%s) to free memory on %s; it is told to run it again once memory has recovered", job, e.hostName()))
 }
@@ -304,9 +304,9 @@ func (e *Engine) holdKilled(thread, job string) {
 // deleted ones. Under mu.
 func (e *Engine) nextGateLocked() string {
 	next := ""
-	for th := range e.gateHeld {
+	for th := range e.load.gateHeld {
 		if _, ok := e.threads[th]; !ok { // deleted: no agent to run it again
-			delete(e.gateHeld, th)
+			delete(e.load.gateHeld, th)
 			continue
 		}
 		if next == "" || e.gateBefore(th, next) {
@@ -322,7 +322,7 @@ func (e *Engine) nextGateLocked() string {
 func (e *Engine) gateNext() uint64 {
 	e.mu.Lock()
 	th := e.nextGateLocked()
-	class := e.gateHeld[th].class
+	class := e.load.gateHeld[th].class
 	e.mu.Unlock()
 	if th == "" || e.SlotClassNeed == nil {
 		return 0
@@ -349,13 +349,13 @@ type gateTurn struct {
 // held first. Under mu.
 func (e *Engine) gateBefore(a, b string) bool {
 	// V0.heavy-queue: the owner's Run now first, the latest press first.
-	if fa, fb := e.heavyFront[a], e.heavyFront[b]; fa != fb {
+	if fa, fb := e.load.heavyFront[a], e.load.heavyFront[b]; fa != fb {
 		return fa > fb
 	}
 	if ra, rb := e.ProjectRank(a), e.ProjectRank(b); ra != rb {
 		return ra > rb
 	}
-	ta, tb := e.gateHeld[a], e.gateHeld[b]
+	ta, tb := e.load.gateHeld[a], e.load.gateHeld[b]
 	if !ta.at.Equal(tb.at) {
 		return ta.at.Before(tb.at)
 	}
@@ -483,9 +483,9 @@ func (v *guardView) Wall(th string) (time.Duration, bool) {
 
 func (v *guardView) Class(th string) string {
 	return once(v, "class:"+th, func() string {
-		v.e.heavyMu.Lock()
-		defer v.e.heavyMu.Unlock()
-		return v.e.heavyClass[th]
+		v.e.load.heavyMu.Lock()
+		defer v.e.load.heavyMu.Unlock()
+		return v.e.load.heavyClass[th]
 	})
 }
 

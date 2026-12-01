@@ -16,7 +16,6 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
-	"github.com/meros/fyr/internal/slots"
 )
 
 type und struct {
@@ -25,17 +24,12 @@ type und struct {
 
 func undEngine(t *testing.T) (*Engine, *und, *time.Time, string) {
 	t.Helper()
-	e, _, now := bare(t)
-	p := slots.New(2)
-	p.Now = e.Now
-	e.UseSlots(p)
+	e, _, now := poolEngine(t, 2)
 	e.HostName = "desk"
 	u := &und{}
 	e.Undeclared = func() []resource.Undeclared { return u.flags }
 	guardDeps(t, e)
-	a := bareThread(t, e)
-	running(e, a)
-	return e, u, now, a
+	return e, u, now, runningThreads(t, e, 1)[0]
 }
 
 func flagFor(thread string, since time.Time) resource.Undeclared {
@@ -95,9 +89,7 @@ func fzEngine(t *testing.T) (*Engine, *und, *time.Time, *fz, []string) {
 	e.UndeclaredThaw = func(o string) { delete(z.frozen, o) }
 	e.UndeclaredEmpty = func(o string) bool { return z.empty[o] }
 	guardDeps(t, e)
-	b := bareThread(t, e)
-	running(e, b)
-	return e, u, now, z, []string{a, b}
+	return e, u, now, z, []string{a, runningThreads(t, e, 1)[0]}
 }
 
 func TestF1F2NoFreezeWhileMemoryIsFine(t *testing.T) {

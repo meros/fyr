@@ -23,10 +23,10 @@ type guardLine struct {
 // shows each decision without a line per tick.
 func (e *Engine) guardOnce(now time.Time, key, msg string) {
 	e.mu.Lock()
-	last, ok := e.guardLast[key]
+	last, ok := e.load.guardLast[key]
 	repeat := ok && last.msg == msg && now.Sub(last.at) < time.Minute
 	if !repeat {
-		e.guardLast[key] = guardLine{msg, now}
+		e.load.guardLast[key] = guardLine{msg, now}
 	}
 	e.mu.Unlock()
 	if !repeat {
@@ -43,30 +43,30 @@ func (e *Engine) guardRecord(ev resource.GuardEvent, sig resource.Signals) {
 	}
 	ev.Stall = string(sig.Stall)
 	e.mu.Lock()
-	e.guardEvents = append(e.guardEvents, ev)
-	if n := len(e.guardEvents); n > guardKeep {
-		e.guardEvents = append([]resource.GuardEvent(nil), e.guardEvents[n-guardKeep:]...)
+	e.load.guardEvents = append(e.load.guardEvents, ev)
+	if n := len(e.load.guardEvents); n > guardKeep {
+		e.load.guardEvents = append([]resource.GuardEvent(nil), e.load.guardEvents[n-guardKeep:]...)
 	}
 	e.mu.Unlock()
 }
 
 // GuardView is the guard's last published view (nil before the first tick).
 // It waits for nothing: the pool reads it under its own lock.
-func (e *Engine) GuardView() *resource.Guard { return e.guardPub.Load() }
+func (e *Engine) GuardView() *resource.Guard { return e.load.guardPub.Load() }
 
 // publishGuard builds the view at the end of a tick.
 func (e *Engine) publishGuard(now time.Time) {
 	e.mu.Lock()
-	g := &resource.Guard{Short: e.gs.Short, Max: guard.MaxFreezes, RefreezeSec: int(guard.RefreezeAfter / time.Second),
-		Events: append([]resource.GuardEvent{}, e.guardEvents...), // never nil: the front gets [], not null
+	g := &resource.Guard{Short: e.load.gs.Short, Max: guard.MaxFreezes, RefreezeSec: int(guard.RefreezeAfter / time.Second),
+		Events: append([]resource.GuardEvent{}, e.load.guardEvents...), // never nil: the front gets [], not null
 		Rerun:  e.rerunView(now)}
-	if e.gs.Short && !e.gs.ShortSince.IsZero() {
-		t := e.gs.ShortSince
+	if e.load.gs.Short && !e.load.gs.ShortSince.IsZero() {
+		t := e.load.gs.ShortSince
 		g.ShortSince = &t
 	}
-	for thread, u := range e.gs.UndFroze {
+	for thread, u := range e.load.gs.UndFroze {
 		t := resource.GuardThread{Thread: thread, N: u.N, Capped: u.N >= guard.MaxFreezes}
-		if f, ok := guard.FrozenUndeclared(e.gs.Frozen, thread); ok {
+		if f, ok := guard.FrozenUndeclared(e.load.gs.Frozen, thread); ok {
 			t.Frozen = true
 			at := f.At
 			t.FrozenAt = &at
@@ -80,5 +80,5 @@ func (e *Engine) publishGuard(now time.Time) {
 	e.mu.Unlock()
 	g.Invariants = e.invariantView() // V0.load-invariants
 	slices.SortFunc(g.Threads, func(a, b resource.GuardThread) int { return strings.Compare(a.Thread, b.Thread) })
-	e.guardPub.Store(g)
+	e.load.guardPub.Store(g)
 }

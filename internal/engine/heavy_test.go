@@ -12,16 +12,43 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-func heavyEngine(t *testing.T, n int) (*Engine, *time.Time, string, string) {
+// poolEngine is the base of the load tests' engines (heavyEngine,
+// undEngine, slotEngine, and the ones built on them): a bare engine with a
+// pool of n slots on the engine's clock (V0.engine-loadrt).
+func poolEngine(t *testing.T, n int) (*Engine, *slots.Pool, *time.Time) {
 	t.Helper()
 	e, _, now := bare(t)
 	p := slots.New(n)
 	p.Now = e.Now // one clock for the pool and the engine
 	e.UseSlots(p)
-	a, b := bareThread(t, e), bareThread(t, e)
-	running(e, a)
-	running(e, b)
-	return e, now, a, b
+	return e, p, now
+}
+
+// runningThreads makes k threads with a run going.
+func runningThreads(t *testing.T, e *Engine, k int) []string {
+	t.Helper()
+	out := make([]string, k)
+	for i := range out {
+		out[i] = bareThread(t, e)
+		running(e, out[i])
+	}
+	return out
+}
+
+// cgroupSignals gives e the default policy and a cgroups host of 8 CPUs and
+// 16 GiB whose free memory is *free, with the stall that follows from it.
+func cgroupSignals(e *Engine, free *float64) {
+	e.SlotPolicy = resource.DefaultPolicy
+	e.SlotSignals = func() resource.Signals {
+		return resource.Signals{Provider: "cgroups", Headroom: free, Stall: shortStall(*free), CPU: 8, Memory: 16 << 30}
+	}
+}
+
+func heavyEngine(t *testing.T, n int) (*Engine, *time.Time, string, string) {
+	t.Helper()
+	e, _, now := poolEngine(t, n)
+	th := runningThreads(t, e, 2)
+	return e, now, th[0], th[1]
 }
 
 func holds(e *Engine, id string) bool { _, ok := e.Slots.Holding(id); return ok }

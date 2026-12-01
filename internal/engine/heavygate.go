@@ -36,13 +36,13 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 		return "", ""
 	}
 	soft := e.HeavySoft != nil && e.HeavySoft(c.Class)
-	e.heavyMu.Lock()
-	e.heavyClass[c.Thread] = c.Class
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	e.load.heavyClass[c.Thread] = c.Class
+	e.load.heavyMu.Unlock()
 	// V0.rerun-classes: a job Fyr killed to free memory is admitted again,
 	// never just run, so its rerun waits until memory is fine and it fits.
 	e.mu.Lock()
-	entry, rerun := e.rerunWait[c.Thread]
+	entry, rerun := e.load.rerunWait[c.Thread]
 	e.mu.Unlock()
 	if rerun {
 		soft = false
@@ -74,9 +74,9 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 				e.syncSlotQueue()
 				e.checkSlotQueueInvariant() // V0.thread-invariants
 				if held {
-					e.heavyMu.Lock()
-					e.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
-					e.heavyMu.Unlock()
+					e.load.heavyMu.Lock()
+					e.load.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
+					e.load.heavyMu.Unlock()
 				}
 			}
 		} else if soft {
@@ -98,7 +98,7 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 			e.noteAdmitted(c) // V0.subagent-admission
 			if rerun {
 				e.mu.Lock()
-				delete(e.rerunWait, c.Thread)
+				delete(e.load.rerunWait, c.Thread)
 				e.mu.Unlock()
 				log.Printf("guard: rerun admitted thread=%s class=%q", c.Thread, entry)
 			}
@@ -150,9 +150,9 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 // (V0.admission-tidy). The same class is not cheaper: a second run of it at
 // once is another need (V0.freeze-controller).
 func (e *Engine) cheaperThanHold(c HeavyCall, h resource.Holder) bool {
-	e.heavyMu.Lock()
-	g, ok := e.heavyGranted[c.Thread]
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	g, ok := e.load.heavyGranted[c.Thread]
+	e.load.heavyMu.Unlock()
 	if !ok || !g.since.Equal(h.Since) || g.class == c.Class || e.SlotClassNeed == nil {
 		return false
 	}
@@ -166,9 +166,9 @@ func (e *Engine) callOpen(c HeavyCall) bool {
 	if c.ToolUse == "" {
 		return false
 	}
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	return e.heavyCalls[c.Thread][c.ToolUse]
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	return e.load.heavyCalls[c.Thread][c.ToolUse]
 }
 
 // grantedClass is the class a hold (its Since) was admitted for at the gate.
@@ -181,17 +181,17 @@ type grantedClass struct {
 // class h was admitted for (V0.admission-tidy). A hold the gate did not grant
 // (a queued grant, slot_acquire) is taken as granted for c's class.
 func (e *Engine) heavier(c HeavyCall, h resource.Holder) bool {
-	e.heavyMu.Lock()
-	if e.heavyGranted == nil {
-		e.heavyGranted = map[string]grantedClass{}
+	e.load.heavyMu.Lock()
+	if e.load.heavyGranted == nil {
+		e.load.heavyGranted = map[string]grantedClass{}
 	}
-	g, ok := e.heavyGranted[c.Thread]
+	g, ok := e.load.heavyGranted[c.Thread]
 	if !ok || !g.since.Equal(h.Since) || e.SlotClassNeed == nil {
-		e.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
-		e.heavyMu.Unlock()
+		e.load.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
+		e.load.heavyMu.Unlock()
 		return false
 	}
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Unlock()
 	if g.class == c.Class {
 		return false
 	}
@@ -203,12 +203,12 @@ func (e *Engine) heavier(c HeavyCall, h resource.Holder) bool {
 // baseline before the command runs (V0.admission-tidy).
 func (e *Engine) noteGrant(c HeavyCall) {
 	if h, ok := e.Slots.Holding(c.Thread); ok {
-		e.heavyMu.Lock()
-		if e.heavyGranted == nil {
-			e.heavyGranted = map[string]grantedClass{}
+		e.load.heavyMu.Lock()
+		if e.load.heavyGranted == nil {
+			e.load.heavyGranted = map[string]grantedClass{}
 		}
-		e.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
-		e.heavyMu.Unlock()
+		e.load.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
+		e.load.heavyMu.Unlock()
 	}
 	if e.SlotBaseline != nil {
 		e.SlotBaseline(c.Thread)
@@ -229,16 +229,16 @@ func (e *Engine) noteGrant(c HeavyCall) {
 // runs (it is marked as run, which paces the next release).
 func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 	e.mu.Lock()
-	short := e.gs.Short
-	since, released := e.gateReleased[c.Thread]
-	_, waiting := e.gateHeld[c.Thread]
-	draining := len(e.gateHeld) > 0 && !released
+	short := e.load.gs.Short
+	since, released := e.load.gateReleased[c.Thread]
+	_, waiting := e.load.gateHeld[c.Thread]
+	draining := len(e.load.gateHeld) > 0 && !released
 	e.mu.Unlock()
 	if !short && !draining {
 		if released {
 			e.mu.Lock()
-			delete(e.gateReleased, c.Thread)
-			e.gateRan = e.Now()
+			delete(e.load.gateReleased, c.Thread)
+			e.load.gateRan = e.Now()
 			e.mu.Unlock()
 		}
 		return "", ""
@@ -249,33 +249,33 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 		// which queues it and says when it is admitted, or runs it; the
 		// gate's hold no longer owes it a wake-up.
 		e.mu.Lock()
-		if t, ok := e.gateHeld[c.Thread]; ok && t.killed != "" {
-			delete(e.gateHeld, c.Thread)
+		if t, ok := e.load.gateHeld[c.Thread]; ok && t.killed != "" {
+			delete(e.load.gateHeld, c.Thread)
 		}
 		e.mu.Unlock()
 		return "", ""
 	}
 	e.mu.Lock()
-	if e.gateHeld == nil {
-		e.gateHeld = map[string]gateTurn{}
+	if e.load.gateHeld == nil {
+		e.load.gateHeld = map[string]gateTurn{}
 	}
-	if t, ok := e.gateHeld[c.Thread]; ok && t.killed != "" {
+	if t, ok := e.load.gateHeld[c.Thread]; ok && t.killed != "" {
 		// V0.killed-job-wake: the agent ran the killed job again and the gate
 		// holds that command now: its release names the held command.
 		t.class, t.killed = c.Class, ""
-		e.gateHeld[c.Thread] = t
+		e.load.gateHeld[c.Thread] = t
 	}
 	if !waiting {
 		if !released {
-			e.gateSeq++
-			since = gateTurn{at: e.Now(), seq: e.gateSeq}
+			e.load.gateSeq++
+			since = gateTurn{at: e.Now(), seq: e.load.gateSeq}
 		}
 		since.class = c.Class
-		e.gateHeld[c.Thread] = since // a released thread held again keeps its place
+		e.load.gateHeld[c.Thread] = since // a released thread held again keeps its place
 	}
-	delete(e.gateReleased, c.Thread)
+	delete(e.load.gateReleased, c.Thread)
 	ahead := 0
-	for th := range e.gateHeld {
+	for th := range e.load.gateHeld {
 		if th != c.Thread && e.gateBefore(th, c.Thread) {
 			ahead++
 		}
@@ -313,19 +313,19 @@ func subagentWait(when, state string) string {
 // trackHeavy notes what carries the thread's admission; false when the
 // admission is gone by now.
 func (e *Engine) trackHeavy(c HeavyCall) bool {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
 	if _, ok := e.Slots.Holding(c.Thread); !ok {
 		return false
 	}
 	if c.Background || c.ToolUse == "" {
-		e.heavyBg[c.Thread] = true // only its CPU can say when it ends
+		e.load.heavyBg[c.Thread] = true // only its CPU can say when it ends
 		return true
 	}
-	if e.heavyCalls[c.Thread] == nil {
-		e.heavyCalls[c.Thread] = map[string]bool{}
+	if e.load.heavyCalls[c.Thread] == nil {
+		e.load.heavyCalls[c.Thread] = map[string]bool{}
 	}
-	e.heavyCalls[c.Thread][c.ToolUse] = true
+	e.load.heavyCalls[c.Thread][c.ToolUse] = true
 	e.publishOpenLocked()
 	return true
 }
@@ -333,29 +333,29 @@ func (e *Engine) trackHeavy(c HeavyCall) bool {
 // publishOpenLocked publishes the threads with a heavy call open; call it
 // with heavyMu held after heavyCalls changed.
 func (e *Engine) publishOpenLocked() {
-	open := make(map[string]bool, len(e.heavyCalls))
-	n := make(map[string]int, len(e.heavyCalls))
-	for th, c := range e.heavyCalls {
+	open := make(map[string]bool, len(e.load.heavyCalls))
+	n := make(map[string]int, len(e.load.heavyCalls))
+	for th, c := range e.load.heavyCalls {
 		if len(c) > 0 {
 			open[th] = true
 			n[th] = len(c)
 		}
 	}
-	e.heavyOpen.Store(&open)
-	e.heavyOpenN.Store(&n)
+	e.load.heavyOpen.Store(&open)
+	e.load.heavyOpenN.Store(&n)
 }
 
 // HeavyOpen says thread has a heavy foreground call open. It takes no lock:
 // admission asks it under the pool's lock (V0.admission-tidy).
 func (e *Engine) HeavyOpen(thread string) bool {
-	m := e.heavyOpen.Load()
+	m := e.load.heavyOpen.Load()
 	return m != nil && (*m)[thread]
 }
 
 // HeavyOpenCalls is how many heavy foreground calls thread has open. It takes
 // no lock, like HeavyOpen: admission asks it under the pool's lock.
 func (e *Engine) HeavyOpenCalls(thread string) int {
-	m := e.heavyOpenN.Load()
+	m := e.load.heavyOpenN.Load()
 	if m == nil {
 		return 0
 	}
@@ -368,30 +368,30 @@ func (e *Engine) HeavyDone(thread, toolUse string) {
 	if e.Slots == nil {
 		return
 	}
-	e.heavyMu.Lock()
-	calls := e.heavyCalls[thread]
+	e.load.heavyMu.Lock()
+	calls := e.load.heavyCalls[thread]
 	if !calls[toolUse] {
-		e.heavyMu.Unlock()
+		e.load.heavyMu.Unlock()
 		return
 	}
 	delete(calls, toolUse)
 	gave := false
 	e.publishOpenLocked() // V0.freeze-controller: the count changes with every call that ends, not only the last
 	if len(calls) == 0 {
-		delete(e.heavyCalls, thread)
+		delete(e.load.heavyCalls, thread)
 		e.publishOpenLocked()
-		if !e.heavyBg[thread] {
+		if !e.load.heavyBg[thread] {
 			if h, ok := e.Slots.Holding(thread); ok && !h.Priority {
 				gave = e.Slots.Take(thread) // under heavyMu, so no new call slips in
 			}
 		}
 	}
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Unlock()
 	if !gave {
 		return
 	}
 	e.mu.Lock()
-	delete(e.slotIdle, thread)
+	delete(e.load.slotIdle, thread)
 	e.mu.Unlock()
 	e.Slots.Fill()
 	e.syncSlotQueue()

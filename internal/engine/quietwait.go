@@ -41,12 +41,12 @@ func (e *Engine) sweepQuietWaits() {
 	}
 	e.mu.Lock()
 	now := e.Now()
-	if e.quietWaits == nil {
-		e.quietWaits = map[string]*quietWait{}
+	if e.load.quietWaits == nil {
+		e.load.quietWaits = map[string]*quietWait{}
 	}
-	for id := range e.quietWaits {
+	for id := range e.load.quietWaits {
 		if t := e.threads[id]; t == nil || len(core.QuietCandidates(t)) == 0 {
-			delete(e.quietWaits, id)
+			delete(e.load.quietWaits, id)
 		}
 	}
 	var look []string
@@ -54,7 +54,7 @@ func (e *Engine) sweepQuietWaits() {
 		if len(core.QuietCandidates(t)) == 0 {
 			continue
 		}
-		if w := e.quietWaits[id]; w == nil || now.Sub(w.at) >= QuietWindow {
+		if w := e.load.quietWaits[id]; w == nil || now.Sub(w.at) >= QuietWindow {
 			look = append(look, id)
 		}
 	}
@@ -87,10 +87,10 @@ func (e *Engine) quietStep(id string, usage time.Duration, frozen bool, now time
 	if len(tasks) == 0 {
 		return nil
 	}
-	w := e.quietWaits[id]
+	w := e.load.quietWaits[id]
 	// A long gap (a suspended host, a stalled tick) measures nothing.
 	if w == nil || now.Sub(w.at) > 3*QuietWindow {
-		e.quietWaits[id] = &quietWait{at: now, usage: usage, since: now}
+		e.load.quietWaits[id] = &quietWait{at: now, usage: usage, since: now}
 		return nil
 	}
 	gap := now.Sub(w.at)

@@ -271,9 +271,9 @@ func (e *Engine) checkInvariants() {
 	now := e.Now()
 	flags := e.flags()
 	e.mu.Lock()
-	frozen := append([]guard.Frozen(nil), e.gs.Frozen...)
-	short, since, held := e.gs.Short, e.gs.ShortSince, len(e.gateHeld)
-	trig := e.guardTrig
+	frozen := append([]guard.Frozen(nil), e.load.gs.Frozen...)
+	short, since, held := e.load.gs.Short, e.load.gs.ShortSince, len(e.load.gateHeld)
+	trig := e.load.guardTrig
 	e.mu.Unlock()
 	sig := e.SlotSignals().Fresh(trig, now) // as freezeGuard reads it
 	// V0.sim-fixes (3): with nothing frozen the guard keeps its rules when

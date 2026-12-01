@@ -129,7 +129,7 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 func (e *Engine) heldByOf(thread string) (subAgent, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	by, ok := e.heldBy[thread]
+	by, ok := e.load.heldBy[thread]
 	return by, ok
 }
 
@@ -138,13 +138,13 @@ func (e *Engine) restoreHeldBy(thread string, by subAgent, ok bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !ok {
-		delete(e.heldBy, thread)
+		delete(e.load.heldBy, thread)
 		return
 	}
-	if e.heldBy == nil {
-		e.heldBy = map[string]subAgent{}
+	if e.load.heldBy == nil {
+		e.load.heldBy = map[string]subAgent{}
 	}
-	e.heldBy[thread] = by
+	e.load.heldBy[thread] = by
 }
 
 // waitedNote is the line the agent gets with a command that waited: why time
@@ -195,8 +195,8 @@ func (e *Engine) waitsSomewhere(thread string) bool {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	_, held := e.gateHeld[thread]
-	_, rerun := e.rerunWait[thread]
+	_, held := e.load.gateHeld[thread]
+	_, rerun := e.load.rerunWait[thread]
 	return held || rerun
 }
 
@@ -210,9 +210,9 @@ func (e *Engine) leaveQueue(thread string) {
 		}
 	}
 	e.mu.Lock()
-	_, held := e.gateHeld[thread]
-	delete(e.gateHeld, thread)
-	delete(e.gateReleased, thread)
+	_, held := e.load.gateHeld[thread]
+	delete(e.load.gateHeld, thread)
+	delete(e.load.gateReleased, thread)
 	e.mu.Unlock()
 	if held {
 		e.setGateHold(thread, "")
@@ -230,9 +230,9 @@ func (e *Engine) noteQueuedGrant(c HeavyCall) {
 	if !ok {
 		return
 	}
-	e.heavyMu.Lock()
-	g, seen := e.heavyGranted[c.Thread]
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	g, seen := e.load.heavyGranted[c.Thread]
+	e.load.heavyMu.Unlock()
 	if seen && g.since.Equal(h.Since) {
 		return
 	}
@@ -241,45 +241,45 @@ func (e *Engine) noteQueuedGrant(c HeavyCall) {
 
 // clearOwed forgets an owed wake: the thread ran a heavy command after all.
 func (e *Engine) clearOwed(thread string) {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	delete(e.heldOwed, thread)
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	delete(e.load.heldOwed, thread)
 }
 
 func (e *Engine) addHeld(c HeavyCall) *heldWait {
 	w := &heldWait{signal: make(chan struct{}, 1), end: make(chan agent.HoldEnded, 1)}
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	if e.heldCalls == nil {
-		e.heldCalls = map[string]map[*heldWait]bool{}
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	if e.load.heldCalls == nil {
+		e.load.heldCalls = map[string]map[*heldWait]bool{}
 	}
-	if e.heldCalls[c.Thread] == nil {
-		e.heldCalls[c.Thread] = map[*heldWait]bool{}
+	if e.load.heldCalls[c.Thread] == nil {
+		e.load.heldCalls[c.Thread] = map[*heldWait]bool{}
 	}
-	e.heldCalls[c.Thread][w] = true
+	e.load.heldCalls[c.Thread][w] = true
 	return w
 }
 
 func (e *Engine) dropHeld(c HeavyCall, w *heldWait) {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	delete(e.heldCalls[c.Thread], w)
-	if len(e.heldCalls[c.Thread]) == 0 {
-		delete(e.heldCalls, c.Thread)
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	delete(e.load.heldCalls[c.Thread], w)
+	if len(e.load.heldCalls[c.Thread]) == 0 {
+		delete(e.load.heldCalls, c.Thread)
 	}
 }
 
 // HeldCall says a tool call of thread waits at the gate now (the one queue's
 // inCall).
 func (e *Engine) HeldCall(thread string) bool {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
 	return e.heldCallLocked(thread)
 }
 
 // heldCallLocked is HeldCall under heavyMu.
 func (e *Engine) heldCallLocked(thread string) bool {
-	for w := range e.heldCalls[thread] {
+	for w := range e.load.heldCalls[thread] {
 		if w.waiting {
 			return true
 		}
@@ -289,9 +289,9 @@ func (e *Engine) heldCallLocked(thread string) bool {
 
 // markWaiting notes that w's call was refused and waits now.
 func (e *Engine) markWaiting(c HeavyCall, w *heldWait) {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	if e.heldCalls[c.Thread][w] {
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	if e.load.heldCalls[c.Thread][w] {
 		w.waiting = true
 	}
 }
@@ -307,24 +307,24 @@ func (e *Engine) markWaiting(c HeavyCall, w *heldWait) {
 // between asked again, read "memory is short" and was held for another
 // release.
 func (e *Engine) wakeHeld(thread string) bool {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	if e.inGuard.Load() {
-		if e.guardWakes == nil {
-			e.guardWakes = map[string]bool{}
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	if e.load.inGuard.Load() {
+		if e.load.guardWakes == nil {
+			e.load.guardWakes = map[string]bool{}
 		}
-		e.guardWakes[thread] = true
+		e.load.guardWakes[thread] = true
 	} else {
 		e.signalHeldLocked(thread)
 	}
-	owed := e.heldOwed[thread]
-	delete(e.heldOwed, thread)
-	return len(e.heldCalls[thread]) > 0 && !owed
+	owed := e.load.heldOwed[thread]
+	delete(e.load.heldOwed, thread)
+	return len(e.load.heldCalls[thread]) > 0 && !owed
 }
 
 // signalHeldLocked signals thread's held calls; under heavyMu.
 func (e *Engine) signalHeldLocked(thread string) {
-	for w := range e.heldCalls[thread] {
+	for w := range e.load.heldCalls[thread] {
 		select {
 		case w.signal <- struct{}{}:
 		default:
@@ -335,34 +335,34 @@ func (e *Engine) signalHeldLocked(thread string) {
 // guardDone delivers the signals the guard's tick held back
 // (V0.heavy-hold-flake); call it after the tick stored its state.
 func (e *Engine) guardDone() {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	e.inGuard.Store(false)
-	for th := range e.guardWakes {
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	e.load.inGuard.Store(false)
+	for th := range e.load.guardWakes {
 		e.signalHeldLocked(th)
 	}
-	e.guardWakes = nil
+	e.load.guardWakes = nil
 }
 
 // oweWake notes that a denied call of thread kept its place: the next grant
 // or release wakes the thread.
 func (e *Engine) oweWake(thread string) {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
-	if e.heldOwed == nil {
-		e.heldOwed = map[string]bool{}
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
+	if e.load.heldOwed == nil {
+		e.load.heldOwed = map[string]bool{}
 	}
-	e.heldOwed[thread] = true
+	e.load.heldOwed[thread] = true
 }
 
 // EndHeldCalls ends every held call of thread with a deny that names why
 // (the owner's message, an interrupt, Cancel). drop: the thread leaves the
 // queue too. It returns how many calls it ended.
 func (e *Engine) EndHeldCalls(thread, why string, drop bool) int {
-	e.heavyMu.Lock()
-	defer e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	defer e.load.heavyMu.Unlock()
 	n := 0
-	for w := range e.heldCalls[thread] {
+	for w := range e.load.heldCalls[thread] {
 		select {
 		case w.end <- agent.HoldEnded{Why: why, Drop: drop}:
 			n++

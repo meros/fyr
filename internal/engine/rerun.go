@@ -25,10 +25,10 @@ func (e *Engine) loadRerunKillsLocked(now time.Time) {
 	}
 	for entry, ks := range m {
 		if ks = guard.Recent(ks, now); len(ks) > 0 {
-			if e.gs.RerunKills == nil {
-				e.gs.RerunKills = map[string][]time.Time{}
+			if e.load.gs.RerunKills == nil {
+				e.load.gs.RerunKills = map[string][]time.Time{}
 			}
-			e.gs.RerunKills[entry] = ks
+			e.load.gs.RerunKills[entry] = ks
 		}
 	}
 }
@@ -64,14 +64,14 @@ type RerunDeps struct {
 func (e *Engine) RerunWaiting(thread string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	_, ok := e.rerunWait[thread]
+	_, ok := e.load.rerunWait[thread]
 	return ok
 }
 
 // rerunView is the classes killed in the last hour, for the front.
 func (e *Engine) rerunView(now time.Time) []resource.GuardRerun {
 	var out []resource.GuardRerun
-	for entry, ks := range e.gs.RerunKills {
+	for entry, ks := range e.load.gs.RerunKills {
 		ks = guard.Recent(ks, now)
 		if len(ks) == 0 {
 			continue
