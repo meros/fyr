@@ -1,6 +1,7 @@
-// Decision 0032 slice 3 as V0.share-shadow left it: the thread share is only
-// measured (the guard's `budget over` and `budget summary` lines against a
-// shadow share of shadowPercent), and no thread's memory.high is written.
+// Decision 0032 slice 3 as V0.thread-share enforces it: each thread's
+// memory.high is a share of the agents' budget that floats with the active
+// threads, a slot adds its job's limit, and while the agents' swap is full a
+// thread over its share is capped where it stands.
 package cgroup
 
 import (
@@ -19,6 +20,24 @@ const testBudget = uint64(1000) << 20
 // shareConfig is a config.json "cgroups" that still names the removed share.
 const shareConfig = `{"enable":true,"agentsMemoryHigh":"1048576000","threadMemoryHighPercent":12}`
 
+func mib(n uint64) string { return strconv.FormatUint(n<<20, 10) }
+
+// pages is n bytes rounded down to a page, as a control file holds it.
+func pages(n uint64) string {
+	p := uint64(os.Getpagesize())
+	return strconv.FormatUint(n/p*p, 10)
+}
+
+// useMem gives a thread cgroup its memory now, all of it working.
+func useMem(t *testing.T, d string, n uint64) {
+	t.Helper()
+	write(t, filepath.Join(d, "memory.current"), mib(n))
+	write(t, filepath.Join(d, "memory.stat"), "inactive_file 0\npgmajfault 100\n")
+}
+
+// fileOf reads a control file, "max" when it is missing.
+func fileOf(d, f string) string { return readValue(filepath.Join(d, f)) }
+
 func budgetOptions(t *testing.T) (Options, *logs) {
 	t.Helper()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
@@ -30,25 +49,24 @@ func budgetOptions(t *testing.T) (Options, *logs) {
 	return o, l
 }
 
-func budgetTree(t *testing.T) (*Tree, string, string) {
+// budgetLog is a tree whose clock and log lines the test holds, with the
+// cgroups of the named threads.
+func budgetLog(t *testing.T, names ...string) (*Tree, []string, *[]string, *time.Time) {
 	t.Helper()
 	o, _ := budgetOptions(t)
 	tr := Setup(o)
 	if tr == nil {
 		t.Fatal("no tree")
 	}
-	return tr, threadOf(tr, "t_a"), filepath.Join(tr.root, "agents")
-}
-
-// budgetLog is a tree whose clock and log lines the test holds.
-func budgetLog(t *testing.T) (*Tree, string, *[]string, *time.Time) {
-	t.Helper()
-	tr, td, _ := budgetTree(t)
+	var ds []string
+	for _, n := range names {
+		ds = append(ds, threadOf(tr, n))
+	}
 	lines, now := &[]string{}, &time.Time{}
 	*now = time.Unix(1_800_000_000, 0)
 	tr.logf = func(f string, a ...any) { *lines = append(*lines, fmt.Sprintf(f, a...)) }
 	tr.budgetNow = func() time.Time { return *now }
-	return tr, td, lines, now
+	return tr, ds, lines, now
 }
 
 func withWord(lines []string, word string) []string {
@@ -61,8 +79,8 @@ func withWord(lines []string, word string) []string {
 	return out
 }
 
-// V0.share-shadow: a config that still names threadMemoryHighPercent starts
-// fyrd, with one line that it is ignored.
+// V0.share-shadow, V0.thread-share: a config that still names
+// threadMemoryHighPercent starts fyrd, with one line that it is ignored.
 func TestShareShadowTheRemovedSettingIsIgnoredWithOneLine(t *testing.T) {
 	o, l := budgetOptions(t)
 	if Setup(o) == nil {
@@ -73,98 +91,227 @@ func TestShareShadowTheRemovedSettingIsIgnoredWithOneLine(t *testing.T) {
 	}
 }
 
-// V0.share-shadow: the shadow lines still come, and the thread keeps no limit
-// of its own, with a slot held or not.
-func TestShareShadowLogsTheShareAndWritesNoMemoryHigh(t *testing.T) {
-	tr, td, lines, now := budgetLog(t)
-	write(t, filepath.Join(td, "memory.current"), strconv.FormatUint(300<<20, 10))
-	write(t, filepath.Join(td, "memory.stat"), "inactive_file 0\npgmajfault 100\n")
-	write(t, filepath.Join(td, "memory.events"), "low 0\nhigh 5\nmax 0\n")
-	write(t, filepath.Join(td, "memory.pressure"), "some avg10=40.00 avg60=0 avg300=0 total=1\nfull avg10=20.00 avg60=0 avg300=0 total=1\n")
-	tr.ShadowThreadBudget(nil)
-	tr.ShadowThreadBudget(nil)
+func TestThreadShareFloatsWithTheActiveThreadsAndKeepsAFloor(t *testing.T) {
+	b := testBudget
+	for _, c := range []struct {
+		active int
+		want   uint64
+	}{{0, b / 4}, {1, 0}, {2, b / 2}, {3, b / 3}, {4, b / 4}, {8, b / 4}} {
+		if got := ThreadShare(b, c.active); got != c.want {
+			t.Errorf("active %d: %d, want %d", c.active, got, c.want)
+		}
+	}
+	if ThreadShare(0, 3) != 0 {
+		t.Fatal("no budget, no share")
+	}
+}
+
+// V0.thread-share (1): two active threads get half the budget each; an idle
+// one does not count, and is limited the same. Alone, a thread has no limit.
+func TestThreadShareLimitsEachThreadToItsShare(t *testing.T) {
+	tr, ds, lines, now := budgetLog(t, "t_a", "t_b", "t_c")
+	useMem(t, ds[0], 600)
+	useMem(t, ds[1], 300)
+	useMem(t, ds[2], 10)
+	write(t, filepath.Join(ds[0], "memory.events"), "low 0\nhigh 5\nmax 0\n")
+	write(t, filepath.Join(ds[0], "memory.pressure"), "some avg10=40.00 avg60=0 avg300=0 total=1\nfull avg10=20.00 avg60=0 avg300=0 total=1\n")
+	tr.ApplyThreadBudget(nil)
+	half := pages(testBudget / 2)
+	for _, d := range ds {
+		if got := fileOf(d, "memory.high"); got != half {
+			t.Fatalf("%s: memory.high %s, want %s", d, got, half)
+		}
+	}
+	if got := withWord(*lines, "budget limit"); len(got) != 3 || !strings.Contains(got[0], "why=share") || !strings.Contains(got[0], "active=2") || !strings.Contains(got[0], "high=500MB was=max") {
+		t.Fatalf("%q", got)
+	}
+	over := withWord(*lines, "budget over")
+	if len(over) != 1 {
+		t.Fatalf("%q", over)
+	}
+	for _, w := range []string{"thread=t_a", "why=share", "working=600MB", "limit=500MB", "psi_some=40", "psi_full=20"} {
+		if !strings.Contains(over[0], w) {
+			t.Fatalf("no %s in %q", w, over[0])
+		}
+	}
+	if s := withWord(*lines, "budget summary"); len(s) != 1 || !strings.Contains(s[0], "over=1") || !strings.Contains(s[0], "limited=3") {
+		t.Fatalf("%q", s)
+	}
+	// Nothing changed: nothing is written or said again within the minute.
+	tr.ApplyThreadBudget(nil)
+	if got := withWord(*lines, "budget limit"); len(got) != 3 {
+		t.Fatalf("%q", got)
+	}
 	if got := withWord(*lines, "budget over"); len(got) != 1 {
 		t.Fatalf("%q", got)
 	}
+	// A minute on, the over line counts the high events since the last.
 	*now = now.Add(time.Minute)
-	write(t, filepath.Join(td, "memory.stat"), "inactive_file 0\npgmajfault "+strconv.Itoa(100+60*256)+"\n")
-	write(t, filepath.Join(td, "memory.events"), "low 0\nhigh 9\nmax 0\n")
-	tr.ShadowThreadBudget(nil)
-	got := withWord(*lines, "budget over")
-	if len(got) != 2 {
+	write(t, filepath.Join(ds[0], "memory.events"), "low 0\nhigh 9\nmax 0\n")
+	tr.ApplyThreadBudget(nil)
+	if got := withWord(*lines, "budget over"); len(got) != 2 || !strings.Contains(got[1], "high_events=+4") {
 		t.Fatalf("%q", got)
 	}
-	for _, w := range []string{"thread=t_a", "mode=shadow", "working=300MB", "limit=120MB", "high_events=+4", "psi_some=40", "psi_full=20"} {
-		if !strings.Contains(got[1], w) {
-			t.Fatalf("no %s in %q", w, got[1])
-		}
+	// t_b goes idle: t_a is alone and has the whole budget.
+	useMem(t, ds[1], 10)
+	tr.ApplyThreadBudget(nil)
+	if got := fileOf(ds[0], "memory.high"); got != "max" {
+		t.Fatalf("alone: %s", got)
 	}
-	if os.Getpagesize() == 4096 && !strings.Contains(got[1], "read_back=1MB/s") {
-		t.Fatalf("%q", got[1])
+}
+
+// V0.thread-share (2): a slot holder gets its job's own limit on top of the
+// share; a job with no limit, or none moved yet, leaves the thread none.
+func TestThreadShareASlotAddsItsJobsLimit(t *testing.T) {
+	tr, ds, _, _ := budgetLog(t, "t_a", "t_b", "t_c", "t_d")
+	for _, d := range ds {
+		useMem(t, d, 100)
 	}
-	s := withWord(*lines, "budget summary")
-	if len(s) != 2 || !strings.Contains(s[1], "mode=shadow") || !strings.Contains(s[1], "share=120MB") || !strings.Contains(s[1], "over=1") {
+	write(t, filepath.Join(ds[0], jobDir, "memory.high"), mib(200))
+	write(t, filepath.Join(ds[1], jobDir, "memory.high"), "max")
+	tr.ApplyThreadBudget(map[string]bool{"t_a": true, "t_b": true, "t_c": true})
+	quarter := testBudget / 4
+	if got := fileOf(ds[0], "memory.high"); got != pages(quarter+200<<20) {
+		t.Fatalf("slot with a limited job: %s", got)
+	}
+	if got := fileOf(ds[1], "memory.high"); got != "max" {
+		t.Fatalf("slot with an unlimited job: %s", got)
+	}
+	if got := fileOf(ds[2], "memory.high"); got != "max" {
+		t.Fatalf("slot with no job cgroup yet: %s", got)
+	}
+	if got := fileOf(ds[3], "memory.high"); got != pages(quarter) {
+		t.Fatalf("no slot: %s", got)
+	}
+}
+
+// V0.thread-share (3): while the agents' swap is full a thread over its share
+// trades memory.high for a memory.max where it stands; a thread under its
+// share keeps its limit; the cap goes once the swap is below 80 %.
+func TestThreadShareCapsAThreadOverItsShareWhileSwapIsFull(t *testing.T) {
+	tr, ds, lines, now := budgetLog(t, "t_a", "t_b")
+	agents := filepath.Join(tr.root, "agents")
+	useMem(t, ds[0], 900)
+	useMem(t, ds[1], 100)
+	write(t, filepath.Join(agents, "memory.swap.max"), mib(1000))
+	write(t, filepath.Join(agents, "memory.swap.current"), mib(950))
+	tr.ApplyThreadBudget(nil)
+	capAt := pages(900<<20 + testBudget*capMarginPercent/100)
+	if got := fileOf(ds[0], "memory.max"); got != capAt {
+		t.Fatalf("memory.max %s, want %s", got, capAt)
+	}
+	if got := fileOf(ds[0], "memory.high"); got != "max" {
+		t.Fatalf("a capped thread keeps memory.high %s", got)
+	}
+	if got := fileOf(ds[1], "memory.high"); got != pages(testBudget/2) {
+		t.Fatalf("t_b: %s", got)
+	}
+	if got := fileOf(ds[1], "memory.max"); got != "max" {
+		t.Fatalf("t_b is capped: %s", got)
+	}
+	if got := withWord(*lines, "budget capped"); len(got) != 1 || !strings.Contains(got[0], "thread=t_a") {
+		t.Fatalf("%q", got)
+	}
+	if s := withWord(*lines, "budget summary"); len(s) != 1 || !strings.Contains(s[0], "capped=1") {
 		t.Fatalf("%q", s)
 	}
+	// The cap stays where it was set while the thread grows, and a swap
+	// between 80 and 90 % keeps it.
 	*now = now.Add(time.Minute)
-	tr.ShadowThreadBudget(map[string]bool{"t_a": true})
-	if _, err := os.Stat(filepath.Join(td, "memory.high")); !os.IsNotExist(err) {
-		t.Fatalf("a thread got a memory.high: %v", err)
+	useMem(t, ds[0], 920)
+	write(t, filepath.Join(agents, "memory.swap.current"), mib(850))
+	tr.ApplyThreadBudget(nil)
+	if got := fileOf(ds[0], "memory.max"); got != capAt {
+		t.Fatalf("moved: %s", got)
 	}
-	if l := withWord(*lines, "budget limit"); len(l) != 0 {
-		t.Fatalf("%q", l)
+	*now = now.Add(time.Minute)
+	write(t, filepath.Join(agents, "memory.swap.current"), mib(700))
+	tr.ApplyThreadBudget(nil)
+	if got := fileOf(ds[0], "memory.max"); got != "max" {
+		t.Fatalf("still capped: %s", got)
 	}
-}
-
-// V0.share-shadow: in the scope layout a thread's memory.high would go through
-// systemctl set-property; no such call is made.
-func TestShareShadowSetsNoMemoryHighOnAScope(t *testing.T) {
-	o, _, calls := scopeFS(t, false)
-	write(t, filepath.Join(o.FS, slice, "memory.high"), strconv.FormatUint(testBudget, 10))
-	tr := Setup(o)
-	tr.Launch("t_a")
-	scope := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope")
-	write(t, filepath.Join(scope, "cgroup.procs"), "10\n")
-	write(t, filepath.Join(scope, "memory.current"), strconv.FormatUint(300<<20, 10))
-	tr.ShadowThreadBudget(nil)
-	tr.ShadowThreadBudget(map[string]bool{"t_a": true})
-	for _, c := range *calls {
-		if strings.Contains(c, "MemoryHigh") {
-			t.Fatalf("call %q", c)
-		}
+	if got := fileOf(ds[0], "memory.high"); got != pages(testBudget/2) {
+		t.Fatalf("limit not back: %s", got)
+	}
+	if got := withWord(*lines, "budget uncapped"); len(got) != 1 {
+		t.Fatalf("%q", got)
 	}
 }
 
-func TestShareShadowFileCacheDoesNotCountAsOver(t *testing.T) {
-	tr, td, lines, _ := budgetLog(t)
-	write(t, filepath.Join(td, "memory.current"), strconv.FormatUint(300<<20, 10))
-	write(t, filepath.Join(td, "memory.stat"), "inactive_file "+strconv.FormatUint(250<<20, 10)+"\n")
-	tr.ShadowThreadBudget(nil)
+// V0.thread-share: a cap from before fyrd restarted is taken over, and goes
+// when the swap has room.
+func TestThreadShareTakesOverACapAfterARestart(t *testing.T) {
+	tr, ds, lines, _ := budgetLog(t, "t_a", "t_b")
+	useMem(t, ds[0], 600)
+	useMem(t, ds[1], 600)
+	write(t, filepath.Join(ds[0], "memory.max"), mib(700))
+	tr.ApplyThreadBudget(nil)
+	if got := fileOf(ds[0], "memory.max"); got != "max" {
+		t.Fatalf("old cap kept: %s", got)
+	}
+	if got := withWord(*lines, "budget uncapped"); len(got) != 1 {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestThreadShareFileCacheDoesNotCountAsOver(t *testing.T) {
+	tr, ds, lines, _ := budgetLog(t, "t_a", "t_b", "t_c", "t_d", "t_e")
+	for _, d := range ds {
+		useMem(t, d, 100)
+	}
+	write(t, filepath.Join(ds[0], "memory.current"), mib(400))
+	write(t, filepath.Join(ds[0], "memory.stat"), "inactive_file "+mib(250)+"\n")
+	tr.ApplyThreadBudget(nil)
 	if got := withWord(*lines, "budget over"); len(got) != 0 {
 		t.Fatalf("%q", got)
 	}
 }
 
-// A thread holding a slot runs a job fyr admitted: it is not called over.
-func TestShareShadowASlotIsNotCalledOver(t *testing.T) {
-	tr, td, lines, _ := budgetLog(t)
-	write(t, filepath.Join(td, "memory.current"), strconv.FormatUint(900<<20, 10))
-	tr.ShadowThreadBudget(map[string]bool{"t_a": true})
-	if got := withWord(*lines, "budget over"); len(got) != 0 {
-		t.Fatalf("%q", got)
-	}
-}
-
-func TestShareShadowTheDeployAndTheProbeAreLeftAlone(t *testing.T) {
-	tr, _, lines, _ := budgetLog(t)
+func TestThreadShareTheDeployAndTheProbeAreLeftAlone(t *testing.T) {
+	tr, _, lines, _ := budgetLog(t, "t_a", "t_b")
 	agents := filepath.Join(tr.root, "agents")
 	for _, n := range []string{DeployDir, "probe"} {
-		d := filepath.Join(agents, n)
-		os.MkdirAll(d, 0o755)
-		write(t, filepath.Join(d, "memory.current"), strconv.FormatUint(900<<20, 10))
+		useMem(t, filepath.Join(agents, n), 900)
 	}
-	tr.ShadowThreadBudget(nil)
+	tr.ApplyThreadBudget(nil)
+	for _, n := range []string{DeployDir, "probe"} {
+		if got := fileOf(filepath.Join(agents, n), "memory.high"); got != "max" {
+			t.Fatalf("%s limited: %s", n, got)
+		}
+	}
 	if got := withWord(*lines, "budget over"); len(got) != 0 {
 		t.Fatalf("%q", got)
+	}
+}
+
+// V0.thread-share: in the scope layout the limit and the cap go through
+// systemctl set-property on the thread's scope.
+func TestThreadShareSetsAScopesLimitThroughSystemd(t *testing.T) {
+	o, _, calls := scopeFS(t, false)
+	write(t, filepath.Join(o.FS, slice, "memory.high"), strconv.FormatUint(testBudget, 10))
+	write(t, filepath.Join(o.FS, slice, "memory.swap.max"), mib(1000))
+	write(t, filepath.Join(o.FS, slice, "memory.swap.current"), mib(950))
+	tr := Setup(o)
+	for i, n := range []string{"t_a", "t_b"} {
+		tr.Launch(n)
+		scope := filepath.Join(o.FS, slice, "fyr-agent-"+n+".scope")
+		write(t, filepath.Join(scope, "cgroup.procs"), strconv.Itoa(10+i)+"\n")
+		useMem(t, scope, []uint64{900, 100}[i])
+	}
+	tr.ApplyThreadBudget(nil)
+	var high, maxes []string
+	for _, c := range *calls {
+		if strings.Contains(c, "MemoryHigh=") {
+			high = append(high, c)
+		}
+		if strings.Contains(c, "MemoryMax=") {
+			maxes = append(maxes, c)
+		}
+	}
+	if len(high) != 1 || !strings.Contains(high[0], "fyr-agent-t_b.scope MemoryHigh="+pages(testBudget/2)) {
+		t.Fatalf("high %q", high)
+	}
+	if len(maxes) != 1 || !strings.Contains(maxes[0], "fyr-agent-t_a.scope MemoryMax=") || !strings.Contains(maxes[0], "--runtime") {
+		t.Fatalf("max %q", maxes)
 	}
 }

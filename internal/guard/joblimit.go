@@ -6,7 +6,10 @@ package guard
 // demand; internal/cgroup reads the inputs and writes what JobLimit decides.
 // There is no memory.max, so the limit never kills. memory.high with no swap
 // room livelocks, so every job limit lifts while the agents' swap is nearly
-// full (the valve of decision 0032 slice 3).
+// full (the valve of decision 0032 slice 3). V0.thread-share keeps the valve:
+// the job sits inside its thread's cgroup, and a thread over its share is
+// capped while the swap is full, so lifting the job's own limit moves the
+// bound up to the thread instead of removing it.
 
 import (
 	"fmt"
