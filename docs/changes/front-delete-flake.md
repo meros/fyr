@@ -8,4 +8,4 @@
 
 A first attempt waited only for the front's copy to be empty after the delete. It still failed once in 400 runs: the copy was empty because the create frame had not arrived yet, not because the delete had.
 
-(3) **The fix.** Each wait also checks the front's own copy (`link.projects`, read under the front's lock, as `copyLink` and `frontKnows` do in other tests): one project after the create, none after the delete. The offline read then checks what V0.58 claims. With the fix, 1600 runs under the same load passed.
+(3) **The fix.** Each wait also checks the front's own copy (`link.projects`, read under the front's lock, as `copyLink` and `frontKnows` do in other tests): one project after the create, none after the delete. The offline read then checks what V0.58 claims. With the fix, 1600 runs passed, the first 800 of them under the same load.
