@@ -45,6 +45,9 @@ func (e *Engine) runRequestTool(s *mcp.Server) {
 			if n, ok := a["timeoutSec"].(float64); ok {
 				req.TimeoutSec = int(n)
 			}
+			if req.Root {
+				e.rootPrompt() // V0.root-prompt-off-lock: the DTO the Apply sends reads it
+			}
 			out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindRunRequest, Thread: th, Args: req})
 			if err != nil {
 				return "", err
@@ -237,8 +240,16 @@ func (e *Engine) stopPress(threadID string, p *core.Press) {
 }
 
 // rootPrompt is why a root request cannot ask for the owner's password on
-// this host, or "" when it can (V0.149 (4)). Read at most every 30 s.
+// this host, or "" when it can (V0.149 (4)). Read at most every 30 s. It
+// reads /proc and calls the RootPrompt hook, so it is never called under
+// e.mu (V0.root-prompt-off-lock); it keeps what it read for the DTOs.
 func (e *Engine) rootPrompt() string {
+	why := e.readRootPrompt()
+	e.rootShown.Store(&why)
+	return why
+}
+
+func (e *Engine) readRootPrompt() string {
 	if e.RootPrompt != nil {
 		return e.RootPrompt()
 	}

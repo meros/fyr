@@ -122,6 +122,8 @@ func TestProbesMoveAMergedChange(t *testing.T) {
 		}
 		return "not yet", 1, nil
 	}
+	h.e.FolderEnv = func(_ string, argv []string) []string { return argv }
+	guardDeps(t, h.e) // V0.182: RunProbe and FolderEnv run without e.mu
 	// GitHub has no deployment for this repo: the watch stays for the probes.
 	PRWatch{E: h.e}.ObserveDeploy(th, firstChange(h, th).ID, core.DeployObs{None: true})
 	if n := h.e.ProbeOnce(context.Background()); n != 2 || len(ran) != 2 || !slices.Contains(ran, "dev "+probeSHA) {

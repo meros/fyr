@@ -27,51 +27,70 @@ func goid() uint64 {
 	return n
 }
 
-// depGroups are e's dependency groups, by name.
-func depGroups(e *Engine) map[string]reflect.Value {
-	return map[string]reflect.Value{
-		"AgentDeps":      reflect.ValueOf(&e.AgentDeps).Elem(),
-		"OutsideDeps":    reflect.ValueOf(&e.OutsideDeps).Elem(),
-		"DeployDeps":     reflect.ValueOf(&e.DeployDeps).Elem(),
-		"SlotDeps":       reflect.ValueOf(&e.SlotDeps).Elem(),
-		"UndeclaredDeps": reflect.ValueOf(&e.UndeclaredDeps).Elem(),
-		"LeftoverDeps":   reflect.ValueOf(&e.LeftoverDeps).Elem(),
-		"RerunDeps":      reflect.ValueOf(&e.RerunDeps).Elem(),
-	}
+// looseDeps are the hook fields set on Engine itself, outside the groups
+// (V0.root-prompt-off-lock): the engine calls them without e.mu too.
+var looseDeps = []string{"SubagentLive", "FolderEnv", "RunProbe", "RootPrompt", "FetchIcon"}
+
+// depField is one dependency func field of e, settable.
+type depField struct {
+	name string
+	v    reflect.Value
 }
 
-// guardDeps wraps every func e's dependency groups hold now, so a call made
-// while the calling goroutine holds e.mu fails t. Call it after the test set
-// its hooks.
+// depFields are e's dependency funcs: every func field of the groups and
+// the loose hooks.
+func depFields(e *Engine) []depField {
+	groups := []reflect.Value{
+		reflect.ValueOf(&e.AgentDeps).Elem(),
+		reflect.ValueOf(&e.OutsideDeps).Elem(),
+		reflect.ValueOf(&e.DeployDeps).Elem(),
+		reflect.ValueOf(&e.SlotDeps).Elem(),
+		reflect.ValueOf(&e.UndeclaredDeps).Elem(),
+		reflect.ValueOf(&e.LeftoverDeps).Elem(),
+		reflect.ValueOf(&e.RerunDeps).Elem(),
+		reflect.ValueOf(&e.QuietDeps).Elem(),
+	}
+	var out []depField
+	for _, g := range groups {
+		for i := range g.NumField() {
+			if f := g.Field(i); f.Kind() == reflect.Func {
+				out = append(out, depField{g.Type().Field(i).Name, f})
+			}
+		}
+	}
+	ev := reflect.ValueOf(e).Elem()
+	for _, n := range looseDeps {
+		out = append(out, depField{n, ev.FieldByName(n)})
+	}
+	return out
+}
+
+// guardDeps wraps every dependency func e holds now, so a call made while
+// the calling goroutine holds e.mu fails t. Call it after the test set its
+// hooks.
 func guardDeps(t *testing.T, e *Engine) {
 	t.Helper()
-	for _, g := range depGroups(e) {
-		for i := range g.NumField() {
-			f, name := g.Field(i), g.Type().Field(i).Name
-			if f.Kind() != reflect.Func || f.IsNil() {
-				continue
-			}
-			inner := reflect.ValueOf(f.Interface())
-			f.Set(reflect.MakeFunc(f.Type(), func(args []reflect.Value) []reflect.Value {
-				if h, ok := e.mu.Holder(); ok && h.Goroutine == goid() {
-					t.Errorf("%s was called under e.mu (taken at %s)", name, h.Where)
-				}
-				depsSeen.Store(name, true)
-				return inner.Call(args)
-			}))
+	for _, d := range depFields(e) {
+		f, name := d.v, d.name
+		if f.IsNil() {
+			continue
 		}
+		inner := reflect.ValueOf(f.Interface())
+		f.Set(reflect.MakeFunc(f.Type(), func(args []reflect.Value) []reflect.Value {
+			if h, ok := e.mu.Holder(); ok && h.Goroutine == goid() {
+				t.Errorf("%s was called under e.mu (taken at %s)", name, h.Where)
+			}
+			depsSeen.Store(name, true)
+			return inner.Call(args)
+		}))
 	}
 }
 
-// depFuncs names every func field of the groups.
+// depFuncs names every dependency func.
 func depFuncs() []string {
 	var out []string
-	for _, g := range depGroups(New(nil)) {
-		for i := range g.NumField() {
-			if g.Field(i).Kind() == reflect.Func {
-				out = append(out, g.Type().Field(i).Name)
-			}
-		}
+	for _, d := range depFields(New(nil)) {
+		out = append(out, d.name)
 	}
 	slices.Sort(out)
 	return out
