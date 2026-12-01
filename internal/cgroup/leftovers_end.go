@@ -2,11 +2,11 @@ package cgroup
 
 import (
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/meros/fyr/internal/procfs"
 )
 
 func (l *Leftovers) end(byThread map[string][]Leftover, why string) {
@@ -56,8 +56,8 @@ func endPIDs(proc string, ps []int, starts map[int]uint64, wait time.Duration, s
 		if proc == "-" {
 			return syscall.Kill(p, 0) == nil
 		}
-		st, ok := readProcStat(proc, p)
-		return ok && st.started == starts[p]
+		st, ok := procfs.ReadStat(proc, p)
+		return ok && st.Start == starts[p]
 	}
 	var sent []int
 	for _, p := range ps {
@@ -92,11 +92,5 @@ func zombie(proc string, p int) bool {
 	if proc == "-" {
 		return false
 	}
-	b, err := os.ReadFile(filepath.Join(proc, strconv.Itoa(p), "stat"))
-	if err != nil {
-		return true
-	}
-	s := string(b)
-	i := strings.LastIndexByte(s, ')')
-	return i < 0 || strings.HasPrefix(strings.TrimSpace(s[i+1:]), "Z")
+	return procfs.Zombie(proc, p)
 }

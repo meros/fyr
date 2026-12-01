@@ -18,6 +18,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/procfs"
 )
 
 // LiveScriptRunner runs a script and calls out with its output so far as
@@ -275,22 +276,23 @@ func rootPromptFrom(cmdlines []string, pkexec bool) string {
 
 // myProcessNames are the command lines of this user's processes, from
 // /proc (Linux), the program as its base name; none elsewhere.
-func myProcessNames() []string {
-	uid := os.Getuid()
-	dirs, _ := filepath.Glob("/proc/[0-9]*")
+func myProcessNames() []string { return processNames(procfs.Default, os.Getuid()) }
+
+// processNames are the command lines of uid's processes under the proc root,
+// the program as its base name. A zombie runs nothing and is left out.
+func processNames(root string, uid int) []string {
 	var out []string
-	for _, d := range dirs {
-		st, err := os.Stat(d)
+	procfs.EachPID(root, func(pid int) {
+		st, err := os.Stat(procfs.Path(root, pid, ""))
 		if err != nil || !ownedBy(st, uid) {
-			continue
+			return
 		}
-		b, err := os.ReadFile(d + "/cmdline")
-		if err != nil || len(b) == 0 {
-			continue
+		args := procfs.Argv(root, pid)
+		if len(args) == 0 {
+			return
 		}
-		args := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
 		args[0] = filepath.Base(args[0])
 		out = append(out, strings.Join(args, " "))
-	}
+	})
 	return out
 }

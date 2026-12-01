@@ -23,6 +23,7 @@ import (
 
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/kvstore"
+	"github.com/meros/fyr/internal/procfs"
 )
 
 const (
@@ -400,11 +401,11 @@ func (s *Services) read(tr *Tree, thread string) []Service {
 	proc := s.proc()
 	table := map[int]procEntry{}
 	for _, p := range undeclaredPids(td) {
-		st, ok := readProcStat(proc, p)
+		st, ok := procfs.ReadStat(proc, p)
 		if !ok {
 			continue
 		}
-		table[p] = procEntry{ppid: st.ppid, cmd: readCmdline(proc, p), rss: readRSS(proc, p)}
+		table[p] = procEntry{ppid: st.PPID, cmd: procfs.Cmdline(proc, p), rss: readRSS(proc, p)}
 	}
 	return s.findServices(thread, table, func(p int) string {
 		cwd, _ := os.Readlink(filepath.Join(proc, strconv.Itoa(p), "cwd"))

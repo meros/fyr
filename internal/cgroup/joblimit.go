@@ -148,8 +148,8 @@ func LimitSettled(why string, runs int) bool {
 
 // OwnStallLift is the job's own memory full stall (avg10, percent) at which
 // its memory.high lifts (V0.sim-fixes (2)): the job throttles itself into the
-// stall V0.job-limits meant to avoid. StallCritical, as for the agents.
-const OwnStallLift = StallCritical
+// stall V0.job-limits meant to avoid. StallCriticalPct, as for the agents.
+const OwnStallLift = StallCriticalPct
 
 func mbOr(v string) string {
 	if n, err := strconv.ParseUint(v, 10, 64); err == nil {

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/meros/fyr/internal/procfs"
 )
 
 func pageSize() int { return os.Getpagesize() }
@@ -27,33 +29,6 @@ type Root struct {
 	RSS     uint64 // the whole subtree's resident memory, bytes
 }
 
-// procStat is what /proc/<pid>/stat gives that the readers use.
-type procStat struct {
-	ppid    int
-	utime   uint64 // ticks, user + system
-	started uint64 // ticks after boot
-}
-
-func readProcStat(proc string, pid int) (procStat, bool) {
-	b, err := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "stat"))
-	if err != nil {
-		return procStat{}, false
-	}
-	s := string(b)
-	i := strings.LastIndexByte(s, ')')
-	if i < 0 {
-		return procStat{}, false
-	}
-	f := strings.Fields(s[i+1:])
-	// f[0] is field 3 (state): ppid is f[1], utime and stime f[11] and f[12],
-	// starttime f[19].
-	if len(f) < 20 {
-		return procStat{}, false
-	}
-	n := func(i int) uint64 { v, _ := strconv.ParseUint(f[i], 10, 64); return v }
-	return procStat{ppid: int(n(1)), utime: n(11) + n(12), started: n(19)}, true
-}
-
 func readRSS(proc string, pid int) uint64 {
 	b, err := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "statm"))
 	if err != nil {
@@ -65,11 +40,6 @@ func readRSS(proc string, pid int) uint64 {
 	}
 	n, _ := strconv.ParseUint(f[1], 10, 64)
 	return n * uint64(pageSize())
-}
-
-func readCmdline(proc string, pid int) string {
-	b, _ := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "cmdline"))
-	return strings.TrimSpace(strings.ReplaceAll(string(b), "\x00", " "))
 }
 
 func bootTime(proc string) (time.Time, bool) {
@@ -150,13 +120,13 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 	parent := map[int]int{}
 	here := map[int]bool{}
 	for _, p := range in {
-		st, ok := readProcStat(proc, p)
+		st, ok := procfs.ReadStat(proc, p)
 		if !ok {
 			continue
 		}
 		here[p] = true
-		parent[p] = st.ppid
-		start[p] = boot.Add(time.Duration(st.started) * time.Second / clkTck)
+		parent[p] = st.PPID
+		start[p] = boot.Add(time.Duration(st.Start) * time.Second / clkTck)
 	}
 	children := map[int][]int{}
 	for p, pp := range parent {
@@ -178,7 +148,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 			if p == el.CLI || !start[p].Before(cut) {
 				continue
 			}
-			line := readCmdline(proc, p)
+			line := procfs.Cmdline(proc, p)
 			if (pp == el.CLI && agentShell(line)) || !here[pp] {
 				if rss := sum(p); rss >= el.Min {
 					elder[p] = true
@@ -202,16 +172,16 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 		if start[p].Before(cut) || (el.CLI > 0 && p == el.CLI) {
 			continue
 		}
-		if pp := parent[p]; here[pp] && !start[pp].Before(cut) && (pp != el.CLI || !agentShell(readCmdline(proc, p))) {
+		if pp := parent[p]; here[pp] && !start[pp].Before(cut) && (pp != el.CLI || !agentShell(procfs.Cmdline(proc, p))) {
 			continue
 		}
 		if inElder(p) {
 			continue
 		}
-		roots = append(roots, Root{PID: p, Cmdline: readCmdline(proc, p), RSS: sum(p)})
+		roots = append(roots, Root{PID: p, Cmdline: procfs.Cmdline(proc, p), RSS: sum(p)})
 	}
 	if el.Service != nil {
-		roots = skipServices(roots, here, children, func(p int) string { return readCmdline(proc, p) }, el.Service)
+		roots = skipServices(roots, here, children, func(p int) string { return procfs.Cmdline(proc, p) }, el.Service)
 	}
 	sort.Slice(roots, func(i, j int) bool { return roots[i].PID < roots[j].PID })
 	return roots

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/procfs"
 )
 
 // jobDir is the name of a thread's job cgroup.
@@ -98,28 +99,13 @@ func (g *JobGroups) threadDir(thread string) string {
 	return g.Tree.threadDir(unsafe.ReplaceAllString(thread, "_"))
 }
 
-// ppid reads a process's parent from /proc/<pid>/stat; 0 when gone.
+// ppid is a process's parent; 0 when gone.
 func (g *JobGroups) ppid(pid int) int {
-	b, err := os.ReadFile(filepath.Join(g.proc(), strconv.Itoa(pid), "stat"))
-	if err != nil {
-		return 0
-	}
-	s := string(b)
-	if i := strings.LastIndexByte(s, ')'); i >= 0 {
-		s = s[i+1:]
-	}
-	f := strings.Fields(s)
-	if len(f) < 2 {
-		return 0
-	}
-	n, _ := strconv.Atoi(f[1])
-	return n
+	st, _ := procfs.ReadStat(g.proc(), pid)
+	return st.PPID
 }
 
-func (g *JobGroups) cmdline(pid int) string {
-	b, _ := os.ReadFile(filepath.Join(g.proc(), strconv.Itoa(pid), "cmdline"))
-	return strings.ReplaceAll(string(b), "\x00", " ")
-}
+func (g *JobGroups) cmdline(pid int) string { return procfs.Cmdline(g.proc(), pid) }
 
 func pids(file string) []int {
 	b, _ := os.ReadFile(file)

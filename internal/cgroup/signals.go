@@ -20,10 +20,11 @@ import (
 // limit.
 const MemoryShare = 0.8
 
-// The memory stall levels from PSI memory full avg10, in percent.
+// The memory stall levels from PSI memory full avg10, in percent. They are
+// numbers, not the resource.Stall names ("elevated", "critical") they map to.
 const (
-	StallElevated = 5.0
-	StallCritical = 10.0
+	StallElevatedPct = 5.0
+	StallCriticalPct = 10.0
 )
 
 // Capacity is what the host's agents may use: cores and bytes.
@@ -187,9 +188,9 @@ const (
 // stallLevel names memory PSI full avg10.
 func stallLevel(full float64) Stall {
 	switch {
-	case full >= StallCritical:
+	case full >= StallCriticalPct:
 		return StallWorst
-	case full >= StallElevated:
+	case full >= StallElevatedPct:
 		return StallHigh
 	}
 	return StallOK

@@ -16,7 +16,7 @@ import (
 // guard acts at once; the 10 s tick stays as the fallback.
 
 // PressureTrigger is the trigger fyrd writes: 200 ms of full stall in a 2 s
-// window, 10 %, the critical level (StallCritical), so a trigger and
+// window, 10 %, the critical level (StallCriticalPct), so a trigger and
 // "critical" mean the same (V0.freeze-fast-class-name; it was 150 ms). An
 // unprivileged trigger needs a window that is a multiple of 2 s.
 const PressureTrigger = "full 200000 2000000"

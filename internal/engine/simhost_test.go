@@ -701,9 +701,9 @@ func (h *simHost) signals() resource.Signals {
 
 func level(avg float64) resource.Stall {
 	switch {
-	case avg*100 >= cgroup.StallCritical:
+	case avg*100 >= cgroup.StallCriticalPct:
 		return resource.StallCritical
-	case avg*100 >= cgroup.StallElevated:
+	case avg*100 >= cgroup.StallElevatedPct:
 		return resource.StallElevated
 	}
 	return resource.StallOK
@@ -716,5 +716,5 @@ func (h *simHost) psiTrigger() bool {
 	for _, v := range h.inst2 {
 		s += v
 	}
-	return len(h.inst2) == 2 && s/2 >= cgroup.StallCritical/100
+	return len(h.inst2) == 2 && s/2 >= cgroup.StallCriticalPct/100
 }

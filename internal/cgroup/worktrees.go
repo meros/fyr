@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/procfs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -353,16 +354,12 @@ func Cwds(proc string) []string {
 	if proc == "" {
 		proc = "/proc"
 	}
-	if es, err := os.ReadDir(proc); err == nil {
-		out := []string{}
-		for _, e := range es {
-			if e.Name()[0] < '0' || e.Name()[0] > '9' {
-				continue
-			}
-			if d, err := os.Readlink(filepath.Join(proc, e.Name(), "cwd")); err == nil {
-				out = append(out, d)
-			}
+	out := []string{}
+	if err := procfs.EachPID(proc, func(pid int) {
+		if d, err := os.Readlink(procfs.Path(proc, pid, "cwd")); err == nil {
+			out = append(out, d)
 		}
+	}); err == nil {
 		return out
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), PSTimeout)
@@ -371,7 +368,7 @@ func Cwds(proc string) []string {
 	if err != nil && len(b) == 0 {
 		return nil
 	}
-	out := []string{}
+	out = []string{}
 	for _, ln := range strings.Split(string(b), "\n") {
 		if d, ok := strings.CutPrefix(ln, "n"); ok {
 			out = append(out, d)

@@ -14,7 +14,7 @@ import (
 func fakeProc(t *testing.T, proc string, pid, ppid int, argv ...string) {
 	t.Helper()
 	write(t, filepath.Join(proc, fmt.Sprint(pid), "cmdline"), strings.Join(argv, "\x00")+"\x00")
-	write(t, filepath.Join(proc, fmt.Sprint(pid), "stat"), fmt.Sprintf("%d (x) S %d 0 0", pid, ppid))
+	write(t, filepath.Join(proc, fmt.Sprint(pid), "stat"), fmt.Sprintf("%d (x) S %d 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0\n", pid, ppid))
 }
 
 func TestS5AHeavyJobGetsItsOwnCgroup(t *testing.T) {
