@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/meros/fyr/internal/cli/claudecli"
 	"log"
 	"net/http"
 	"path/filepath"
@@ -37,6 +38,7 @@ func (w *wiring) wireQuota() {
 	quotas := quota.New(nil, home())
 	quotas.Client = &http.Client{Timeout: quotaHTTPTimeout}
 	quotas.Logf = log.Printf
+	quotas.Credentials = claudecli.Credentials // the file, or macOS's Keychain
 	// V0.122: the data and the rate-limit wait survive a restart, so frequent deploys never mean frequent reads.
 	quotas.StatePath = filepath.Join(data, "quota-state.json")
 	quotas.OnUpdate = eng.SyncQuotaResets

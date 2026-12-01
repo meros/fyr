@@ -32,11 +32,11 @@ func TestDetectAndImportAgy(t *testing.T) {
 	fs := Detect(h)
 	m := byID(fs)
 	a := m["agy"]
-	if a.Kind != KindAgyAccount || a.CLI != agycli.ID || a.Status != Ready || !a.LoggedIn || a.ConfigDir != "" || a.QuotaKind != quota.KindNone {
+	if a.Kind != "agy-account" || a.CLI != agycli.ID || a.Status != Ready || !a.LoggedIn || a.ConfigDir != "" || a.QuotaKind != quota.KindNone {
 		t.Fatalf("main agy: %+v", a)
 	}
 	w := m["agy-work"]
-	if w.Kind != KindAgyAccount || w.CLI != agycli.ID || w.ConfigDir != "~/.gemini-work" || !w.LoggedIn {
+	if w.Kind != "agy-account" || w.CLI != agycli.ID || w.ConfigDir != "~/.gemini-work" || !w.LoggedIn {
 		t.Fatalf("work agy: %+v", w)
 	}
 	if _, ok := m["agy-empty"]; ok {
@@ -60,7 +60,7 @@ func TestDetectAndImportAgy(t *testing.T) {
 		t.Fatal(rep.Error)
 	}
 	if rep := r.Run(cmd("provider.create", map[string]any{
-		"name": "Antigravity Lab", "kind": KindAgyAccount, "configDir": filepath.Join(home, ".gemini-lab"),
+		"name": "Antigravity Lab", "kind": "agy-account", "configDir": filepath.Join(home, ".gemini-lab"),
 		"defaultEffort": "xhigh",
 	})); !rep.OK {
 		t.Fatal(rep.Error)
@@ -74,7 +74,7 @@ func TestDetectAndImportAgy(t *testing.T) {
 	for _, d := range r.List() {
 		dtos[d.ID] = d
 	}
-	if d := dtos["agy"]; d.CLI != agycli.ID || d.Kind != KindAgyAccount || d.Status != Ready || !d.CanLogin || !slices.Equal(d.Efforts, agycli.Efforts) || d.Quota != quota.KindNone {
+	if d := dtos["agy"]; d.CLI != agycli.ID || d.Kind != "agy-account" || d.Status != Ready || !d.CanLogin || !slices.Equal(d.Efforts, agycli.Efforts) || d.Quota != quota.KindNone {
 		t.Fatalf("agy dto: %+v", d)
 	}
 	if d := dtos["antigravity-lab"]; d.CLI != agycli.ID || d.Status != NeedsLogin || !strings.Contains(d.Need, "agy acp --login") || d.DefaultEffort != "xhigh" {
@@ -120,7 +120,7 @@ exit 1
 		DB: st, Secrets: secrets.Files(filepath.Join(t.TempDir(), "secrets")), Home: home,
 		LoginBinary: bin, LoginTimeout: 10 * time.Second,
 	}
-	if rep := r.Run(cmd("provider.create", map[string]any{"name": "Agy", "kind": KindAgyAccount, "configDir": "~/.gemini-login"})); !rep.OK {
+	if rep := r.Run(cmd("provider.create", map[string]any{"name": "Agy", "kind": "agy-account", "configDir": "~/.gemini-login"})); !rep.OK {
 		t.Fatal(rep.Error)
 	}
 	if rep := r.Run(cmd("provider.login", map[string]any{"id": "agy"})); !rep.OK {

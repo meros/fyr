@@ -7,14 +7,13 @@ import (
 	"fmt"
 	"github.com/meros/fyr/internal/cli/adapters"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/cli/agycli"
-	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/secrets"
 	"github.com/meros/fyr/internal/store"
@@ -130,10 +129,9 @@ func (r *Registry) put(p Provider, pos int) error {
 func (r *Registry) importFound(f Found, copyKey bool) (Provider, error) {
 	cliID := f.CLI
 	if cliID == "" {
-		if f.Kind == KindAgyAccount {
-			cliID = agycli.ID
-		} else {
-			cliID = claudecli.ID
+		cliID = adapters.Default
+		if ad, ok := adapters.ByLoginKind(f.Kind); ok {
+			cliID = ad.ID()
 		}
 	}
 	p := Provider{ID: f.ID, Name: f.Name, Color: f.Color, CLI: cliID, Models: f.Models, DefaultModel: f.Default,
@@ -276,7 +274,24 @@ func (r *Registry) status(p Provider) (string, string) {
 	return Ready, ""
 }
 
-func (r *Registry) dir(d string) string { return r.dirFor(claudecli.ID, d) }
+func (r *Registry) dir(d string) string { return r.dirFor(adapters.Default, d) }
+
+// loginKinds are the UI kinds of the built-in CLIs' logins.
+func loginKinds() []string {
+	var out []string
+	for _, ad := range adapters.All() {
+		if k := ad.Caps().LoginKind; k != "" {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// endpointNeedsBaseURL: an api-key provider on the CLI must name a base URL.
+func endpointNeedsBaseURL(cliID string) bool {
+	ad, err := adapterFor(cliID)
+	return err != nil || ad.Caps().EndpointNeedsBaseURL
+}
 
 func (r *Registry) dirFor(cliID, d string) string {
 	return Host{Home: r.Home}.dirFor(cliID, d)
@@ -434,7 +449,7 @@ func (r *Registry) run(c api.Cmd) api.Reply {
 		}
 		return api.Reply{Error: "nothing found as " + fid, Status: 404}
 	case "provider.create":
-		p, err := r.fromArgs(Provider{CLI: claudecli.ID, CreatedAt: time.Now().UTC()}, a, true)
+		p, err := r.fromArgs(Provider{CLI: adapters.Default, CreatedAt: time.Now().UTC()}, a, true)
 		if err != nil {
 			return fail(err)
 		}
@@ -565,20 +580,16 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 			}
 			p.CLI = v
 		}
-		switch kind {
-		case KindAccount:
+		if ad, ok := adapters.ByLoginKind(kind); ok {
 			p.Auth.Kind = cli.CLILogin
-			p.CLI = claudecli.ID
-		case KindAgyAccount:
-			p.Auth.Kind = cli.CLILogin
-			p.CLI = agycli.ID
-		case KindEndpoint:
+			p.CLI = ad.ID()
+		} else if kind == KindEndpoint {
 			p.Auth.Kind = cli.APIKey
 			if p.CLI == "" {
-				p.CLI = claudecli.ID
+				p.CLI = adapters.Default
 			}
-		default:
-			return p, fmt.Errorf("kind must be %s, %s or %s", KindAccount, KindAgyAccount, KindEndpoint)
+		} else {
+			return p, fmt.Errorf("kind must be %s", strings.Join(append(loginKinds(), KindEndpoint), ", "))
 		}
 		p.ID, _ = str("id")
 		if p.ID == "" {
@@ -594,7 +605,7 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 	if v, ok := str("baseURL"); ok {
 		p.Endpoint.BaseURL = strings.TrimRight(v, "/")
 	}
-	if p.Auth.Kind == cli.APIKey && p.Endpoint.BaseURL == "" && p.CLI != agycli.ID && create {
+	if p.Auth.Kind == cli.APIKey && p.Endpoint.BaseURL == "" && endpointNeedsBaseURL(p.CLI) && create {
 		return p, errors.New("an endpoint needs a base URL")
 	}
 	if m, ok := a["modelEnv"].(map[string]any); ok {
@@ -608,6 +619,9 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 	ad, err := adapterFor(p.CLI)
 	if err != nil {
 		return p, err
+	}
+	if !slices.Contains(ad.Caps().Auth, p.Auth.Kind) {
+		return p, fmt.Errorf("the CLI %q does not take %s", ad.ID(), p.Auth.Kind)
 	}
 	_, setsDefault := a["defaultModel"].(string)
 	if raw, ok := a["models"].([]any); ok {
@@ -627,7 +641,7 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 			return p, errors.New("Star another model first.")
 		}
 		p = setOn(p, next, time.Now().UTC())
-	} else if create && (p.Auth.Kind == cli.CLILogin || p.CLI == agycli.ID) {
+	} else if create && (p.Auth.Kind == cli.CLILogin || ad.Caps().EndpointUsesModels) {
 		p.Models = modelsFor(p.CLI, ids(ad.Caps().Models), p.Auth.Kind == cli.APIKey)
 	}
 	if raw, ok := a["forget"].([]any); ok {
