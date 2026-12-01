@@ -2,6 +2,9 @@
 // 0028): every browser is a device with a session cookie, and the ways in
 // (a one-time link from the owner socket, the tailnet through Serve's
 // socket) only mint one. The front keeps only each session's hash.
+//
+// session is browser sessions, devices and the owner socket;
+// internal/principal is who acts on a request.
 package session
 
 import (
