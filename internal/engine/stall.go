@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/lockwatch"
@@ -15,20 +14,18 @@ import (
 // StallShown is how long a stall shows after it.
 const StallShown = 24 * time.Hour
 
-var stallMu sync.Mutex
-
 // SetStall stores the stall and sends it on the stream.
 func (e *Engine) SetStall(s lockwatch.Stall) {
-	stallMu.Lock()
+	e.stallMu.Lock()
 	e.stall = &s
-	stallMu.Unlock()
+	e.stallMu.Unlock()
 	e.Hub.Send(stream.FrameStall, s)
 }
 
 // StallState is the stall to show at now, or nil.
 func (e *Engine) StallState(now time.Time) any {
-	stallMu.Lock()
-	defer stallMu.Unlock()
+	e.stallMu.Lock()
+	defer e.stallMu.Unlock()
 	if e.stall == nil || now.Sub(e.stall.At) > StallShown {
 		return nil
 	}

@@ -2,13 +2,16 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/stream"
 )
 
 // SPEC V0.149: run_request shows a Run card; the press runs the command
@@ -87,13 +90,47 @@ func TestRootPromptOnTheThread(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
-	h.e.RootPrompt = func() string { return "no polkit agent runs here" }
+	var why atomic.Value
+	why.Store("no polkit agent runs here")
+	h.e.RootPrompt = func() string { return why.Load().(string) }
+	// V0.root-prompt-off-lock: the DTO is built under e.mu and must not
+	// read the host there (it read /proc under the engine's lock).
+	guardDeps(t, h.e)
 	if d := dtoOf(h.e, id); d.RootPrompt != "" {
 		t.Fatalf("a thread without a root request: %q", d.RootPrompt)
 	}
+	sub := h.e.Hub.Subscribe()
+	defer h.e.Hub.Unsubscribe(sub)
 	callAs(t, h.e, id, "run_request", map[string]any{"command": "nixos-rebuild switch", "why": "Apply", "root": true})
 	if d := dtoOf(h.e, id); d.RootPrompt != "no polkit agent runs here" {
 		t.Fatalf("rootPrompt: %q", d.RootPrompt)
+	}
+	for _, d := range h.e.Snapshot() {
+		if d.ID == id && d.RootPrompt != "no polkit agent runs here" {
+			t.Fatalf("snapshot rootPrompt: %q", d.RootPrompt)
+		}
+	}
+	// An agent started: the next Tick reads it outside the lock and sends
+	// the thread with the new answer.
+	why.Store("")
+	h.e.Tick()
+	if d := dtoOf(h.e, id); d.RootPrompt != "" {
+		t.Fatalf("after Tick: %q", d.RootPrompt)
+	}
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case f := <-sub:
+			var d struct {
+				ID         string `json:"id"`
+				RootPrompt string `json:"rootPrompt"`
+			}
+			if f.Event == stream.FrameThread && json.Unmarshal(f.Data, &d) == nil && d.ID == id && d.RootPrompt == "" {
+				return
+			}
+		case <-deadline:
+			t.Fatal("no thread frame with the new root prompt")
+		}
 	}
 }
 
@@ -266,6 +303,8 @@ func TestRunRequestPressOncePerCommandID(t *testing.T) {
 		mu.Unlock()
 		return "no\n", 1, nil
 	}
+	h.e.FolderEnv = func(_ string, a []string) []string { return a } // the folder's environment changes nothing here
+	guardDeps(t, h.e)                                                // V0.182: FolderEnv runs without e.mu
 	th, _ := h.e.Thread(id)
 	o := findOffer(th.Offers, "run-1")
 	args := core.Args{"on": "thread", "action": "run-1", "digest": o.Digest}

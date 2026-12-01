@@ -25,6 +25,7 @@ func newQuietRig(t *testing.T, prompt string) *quietRig {
 	r.h.e.Now = func() time.Time { return time.Now().Add(time.Duration(r.skew.Load())) }
 	r.h.e.ThreadCPUTime = func(string) (time.Duration, bool) { return time.Duration(r.cpu.Load()), true }
 	r.h.e.ThreadFrozen = func(string) bool { return r.frozen.Load() }
+	guardDeps(t, r.h.e) // V0.182: QuietDeps run without e.mu
 	r.id = r.h.create(prompt)
 	r.h.wait(r.id, "the turn ended on the background command", func(t core.Thread, a core.Attention) bool {
 		return a.State == core.Waiting && !t.Running && len(t.Tasks) == 1 && t.Tasks[0].Background

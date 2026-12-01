@@ -45,8 +45,9 @@ type EffectRunner interface {
 }
 
 type Engine struct {
-	deploy *deployState     // V0.39
-	stall  *lockwatch.Stall // V0.147, under stallMu
+	deploy  *deployState     // V0.39
+	stallMu sync.Mutex       // V0.stall-mu: guards stall only, never with e.mu
+	stall   *lockwatch.Stall // V0.147, under stallMu
 	// mu is the core lock (V0.147: watched; held past lockwatch.ExitAfter,
 	// fyrd dumps and exits). Under it the engine calls no other package's
 	// locking method and no callback field: read them before or after.
@@ -150,8 +151,11 @@ type Engine struct {
 	presses      map[string]*pressRun
 	rootWhy      string
 	rootAt       time.Time
-	Hub          *stream.Hub
-	Now          func() time.Time
+	// rootShown is the last rootPrompt read (V0.root-prompt-off-lock), what
+	// a thread's DTO shows: build runs under e.mu and reads only this.
+	rootShown atomic.Pointer[string]
+	Hub       *stream.Hub
+	Now       func() time.Time
 	// Attach stores files for the show tool (V0.19); Shooter takes screenshots.
 	Attach  *attach.Store
 	Shooter Shooter
@@ -458,12 +462,21 @@ func (e *Engine) Tick() {
 	now := e.Now()
 	e.recordExhaustedQuotaLocked(snap, now)
 	var due []string
+	rootOffer := false
 	for id, t := range e.threads {
 		if at := core.NextCheck(t, e.view(id), now); at != nil && !at.After(now) {
 			due = append(due, id)
 		}
+		rootOffer = rootOffer || hasRootOffer(t)
 	}
 	e.mu.Unlock()
+	// V0.root-prompt-off-lock: read the host outside e.mu; a new answer
+	// goes out with the threads that show it.
+	rootChanged := false
+	if rootOffer {
+		old := e.rootShown.Load()
+		rootChanged = old == nil || *old != e.rootPrompt()
+	}
 	// The one timer of the Rules and quota auto-continue (#46, V0.quota-auto-continue):
 	// apply KindClock before computing time-driven attention diffs so due transitions
 	// update state and e.last without broadcasting a transient pre-clock state.
@@ -488,7 +501,7 @@ func (e *Engine) Tick() {
 	var changed []change
 	for id, t := range e.threads {
 		att := core.ComputeWith(t, e.view(id), now, e.autoMergeOn)
-		if att.State != e.last[id] || attentionWhy(att) != e.lastWhy[id] || quiet[t.ProjectID] {
+		if att.State != e.last[id] || attentionWhy(att) != e.lastWhy[id] || quiet[t.ProjectID] || (rootChanged && hasRootOffer(t)) {
 			e.bump(id)
 			d, prev := e.seen(core.CloneThread(t), now)
 			changed = append(changed, change{d, prev})

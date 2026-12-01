@@ -21,7 +21,9 @@ import (
 // groups without e.mu. They take their own locks (the agent manager's, the
 // pool's, the job tracker's, the sampler's) and may call back into the
 // engine; under e.mu that is the cycle that hung fyrd on 17 Nov (#206).
-// TestV182DepsAreCalledWithoutTheEngineLock checks every func field.
+// guardDeps (deps_test.go) checks every func field, and the hooks set on
+// Engine itself (SubagentLive, FolderEnv, RunProbe, RootPrompt, FetchIcon)
+// (V0.root-prompt-off-lock).
 //
 // A field left nil turns its feature off, as each one says.
 
