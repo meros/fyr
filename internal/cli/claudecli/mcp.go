@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/launchenv"
 )
@@ -53,7 +53,7 @@ func (a Adapter) MCPEnv(base []string, l cli.Launch) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cli.LoginEnv(launchenv.Without(base, sessionVars), claude.CredentialVars, env...), nil
+	return cli.LoginEnv(launchenv.Without(base, sessionVars), streamjson.CredentialVars, env...), nil
 }
 
 // MCPCommand is how to run one `claude mcp` command for the provider l.

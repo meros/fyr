@@ -60,7 +60,7 @@ its check; when the runner is down, `scripts/ci-local.sh` on the host posts the 
 
 `CGO_ENABLED=0` everywhere: the SQLite driver is pure Go, and NixOS has no global C compiler.
 
-The fake agent (`internal/claude/fake`) speaks the real control protocol. Test binaries run it as a child process, so tests cover the real client code, the process boundary and the protocol, without the network or a Claude account. A small number of tests run the real `claude` CLI; they are tagged `live` and do not run in CI.
+The fake agent (`internal/cli/claudecli/fake`) speaks the real control protocol. Test binaries run it as a child process, so tests cover the real client code, the process boundary and the protocol, without the network or a Claude account. A small number of tests run the real `claude` CLI; they are tagged `live` and do not run in CI.
 
 ## Commits and PRs
 

@@ -17,7 +17,7 @@ import (
 // else, by file (relative to the repository root) and value.
 var vocabAllow = map[string][]string{
 	// The fake CLI's script commands and its MCP status line.
-	"internal/claude/fake/fake.go": {"ok", "ask", "fail"},
+	"internal/cli/claudecli/fake/fake.go": {"ok", "ask", "fail"},
 	// A word searched for in the CLI's login output.
 	"internal/cli/claudecli/login.go": {"fail"},
 	// A word searched for in `claude mcp login` output (V0.provider-mcp).

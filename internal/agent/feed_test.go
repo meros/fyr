@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/claude/fake"
+	"github.com/meros/fyr/internal/cli/claudecli/fake"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
 )

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/proc"
 )
 
@@ -86,7 +86,7 @@ func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.Tu
 	}
 	cmd := proc.Command(ctx, bin, ProbeArgs(l)...)
 	cmd.Dir = l.Dir
-	cmd.Env = claude.Env(env...)
+	cmd.Env = streamjson.Env(env...)
 	cmd.Stdin = strings.NewReader(prompt)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb

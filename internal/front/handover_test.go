@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/agent"
-	"github.com/meros/fyr/internal/claude/fake"
+	"github.com/meros/fyr/internal/cli/claudecli/fake"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/mcp"

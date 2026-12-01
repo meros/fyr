@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
+	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/runner"
 )
 
@@ -85,13 +85,13 @@ func TestQuestionPendingAcrossStrayAndUpdate(t *testing.T) {
 	_, rc := serveAllow(t, &allow, func(s *runner.Server) {
 		s.Tick, s.Abandon, s.Grace = 10*time.Millisecond, abandon, 10*time.Millisecond
 	})
-	c1, err := claude.Start(claude.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"},
+	c1, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"},
 		Runner: rc, ID: "p1", Key: "t1", Meta: []byte(`{"thread":"t1"}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	asked := make(chan struct{}, 1)
-	c1.OnCanUseTool = func(claude.Msg) claude.Msg {
+	c1.OnCanUseTool = func(streamjson.Msg) streamjson.Msg {
 		asked <- struct{}{}
 		select {} // the owner has not answered yet
 	}
@@ -100,7 +100,7 @@ func TestQuestionPendingAcrossStrayAndUpdate(t *testing.T) {
 	if _, err := c1.Initialize(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := c1.SendUser([]claude.Msg{{"type": "text", "text": "approve"}}, ""); err != nil {
+	if err := c1.SendUser([]streamjson.Msg{{"type": "text", "text": "approve"}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -142,10 +142,10 @@ func TestQuestionPendingAcrossStrayAndUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	answered := make(chan struct{}, 1)
-	c2 := claude.Open(conn, nil, func(c *claude.Client) {
-		c.OnCanUseTool = func(req claude.Msg) claude.Msg {
+	c2 := streamjson.Open(conn, nil, func(c *streamjson.Client) {
+		c.OnCanUseTool = func(req streamjson.Msg) streamjson.Msg {
 			answered <- struct{}{}
-			return claude.Msg{"behavior": "allow", "updatedInput": req["input"]}
+			return streamjson.Msg{"behavior": "allow", "updatedInput": req["input"]}
 		}
 	})
 	var said string
@@ -184,11 +184,11 @@ func TestAgentProcessGetsNoLauncherVars(t *testing.T) {
 	_, rc := serveAllow(t, &allow, nil)
 	for _, via := range []string{"runner", "child"} {
 		out := filepath.Join(dir, via+".env")
-		sp := claude.Spec{Binary: script, Env: []string{"OUT=" + out}, ID: via}
+		sp := streamjson.Spec{Binary: script, Env: []string{"OUT=" + out}, ID: via}
 		if via == "runner" {
 			sp.Runner = rc
 		}
-		c, err := claude.Start(sp)
+		c, err := streamjson.Start(sp)
 		if err != nil {
 			t.Fatal(err)
 		}
