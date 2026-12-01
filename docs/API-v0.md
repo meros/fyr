@@ -428,7 +428,7 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 ## Merge trains (SPEC 8.4, V0.merge-train)
 
 - `GET /api/state` has `trains` (absent without one): the train running now, then the ended ones that ended within 2 h, each `{"repo", "name", "members": [{"pr", "number", "head", "thread", "askedAt"}], "state", "passed"?, "left"?, "culprit"?, "note"?, "runs", "started", "updated"}`. `state` is `waiting` (for a heavy slot), `running`, `bisecting`, `passed`, `broke` or `error`; `passed` are the PR numbers in merge order.
-- Stream `event: trains` with the same list whenever a train moves. A front keeps the newest per host, serves it in that host's state, and sends the frame on with `host: <id>`.
+- Stream `event: trains` `data: {"trains": [...]}`, the same list, whenever a train moves. A front keeps the newest per host, serves it in that host's state, and sends the frame on with `host: <id>`.
 - Each member's change has the observed condition `train` (`pending`, `ok`, `fail`) with the reason as its text.
 
 ## Providers (SPEC 0.5 V0.50)

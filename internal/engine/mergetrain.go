@@ -387,7 +387,7 @@ func (e *Engine) editTrain(f func()) {
 
 func (e *Engine) sendTrains() {
 	if e.Hub != nil {
-		e.Hub.Send(stream.FrameTrains, e.TrainState())
+		e.Hub.Send(stream.FrameTrains, map[string]any{"trains": e.TrainState()}) // an object: a front adds its host
 	}
 }
 

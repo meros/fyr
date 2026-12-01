@@ -365,11 +365,10 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.suspect(l, "the host reported a stall: "+what)
 		}
 	case stream.FrameTrains: // V0.merge-train: the host's trains, a list; kept for a reload
-		var d any
-		if err := json.Unmarshal(data, &d); err == nil {
+		if d, err := decode(data); err == nil {
 			f.mu.Lock()
-			if ts, _ := d.([]any); len(ts) > 0 {
-				l.env["trains"] = d
+			if ts, _ := d["trains"].([]any); len(ts) > 0 {
+				l.env["trains"] = ts
 			} else {
 				delete(l.env, "trains")
 			}

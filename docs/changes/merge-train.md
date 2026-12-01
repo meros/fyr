@@ -14,4 +14,4 @@ Why: V0.merge-queue gave a script that tests many PRs in one gate run, but someo
 
 (5) **Order.** Auto-merge approves the members of a passed train in train order only; the owner's own press is not held.
 
-(6) **See.** One train chip in the inbox header, the same on desktop and phone, shows the train and its state. It appears by itself, so it takes no focus and moves nothing the owner types in.
+(6) **See.** One train line at the top, in the stall line's place, the same on desktop and phone, shows the train and its state. It appears by itself, so it takes no focus and moves nothing the owner types in.
