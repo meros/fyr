@@ -24,20 +24,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # V0.ci-docs-only-hosted: a PR that changes only Markdown files (.md, anywhere; docs/changes_test.go is Go) does not
+  # take a slot on the one self-hosted runner. This job, on a GitHub-hosted runner, reads the PR's files; `test` below
+  # then runs there too, with only the checks a Markdown change can break, under the same check name `test`.
+  scope:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action != 'closed'
-    runs-on: [self-hosted, meros-server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.files.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: does the PR change only Markdown?
+        id: files
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          files=$(git diff --name-only "origin/$BASE...HEAD")
+          printf '%s\n' "$files"
+          other=$(printf '%s\n' "$files" | grep -vE '\.md$' || true)
+          if [ -n "$files" ] && [ -z "$other" ]; then echo "docs=true" >> "$GITHUB_OUTPUT"; else echo "docs=false" >> "$GITHUB_OUTPUT"; fi
+  test:
+    needs: scope
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action != 'closed'
+    runs-on: ${{ fromJSON(needs.scope.outputs.docs == 'true' && '"ubuntu-latest"' || '["self-hosted","meros-server"]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The docs-only path (V0.ci-docs-only-hosted). Two Go tests read the docs: the change log's checks (package
+      # docs) and the SPEC's tool list (5.12). gitleaks is the release main's Nix pins, checked against its checksum.
+      - uses: actions/setup-go@v5
+        if: needs.scope.outputs.docs == 'true'
+        with:
+          go-version-file: go.mod
+      - name: Go tests that read the docs
+        if: needs.scope.outputs.docs == 'true'
+        run: go test ./docs/ && go test -run '^TestSpecListsTheTools$' ./internal/engine/
+      - name: gitleaks over the PR's commits (hosted)
+        if: needs.scope.outputs.docs == 'true'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          v=8.30.1
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks" && tar -xzf gitleaks.tgz -C "$RUNNER_TEMP/gitleaks" gitleaks && rm gitleaks.tgz
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --config .gitleaks.toml --redact --log-opts="origin/$BASE..HEAD" .
+      # The full gate, on the self-hosted runner.
       # V0.ci-skip-proven-head: a head whose local/test already passed (scripts/ci-local.sh, or a merge train of
       # scripts/merge-queue.sh) ran these same steps; the job then passes here instead of taking an ~8 min slot, and is
       # never cancelled (a cancelled test reads as red). Read when the job reaches the runner, not when it was queued,
       # so a train that finished meanwhile counts. Only people with write access can post a commit status.
       - name: local/test already passed on this head?
         id: proven
+        if: needs.scope.outputs.docs != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -55,14 +99,14 @@ jobs:
       # Chromium is on PATH as google-chrome (the runner's NixOS module), so no FYR_ variable reaches the Go tests (the
       # neutrality test forbids them).
       - name: make test-ci
-        if: steps.proven.outputs.skip != 'true'
+        if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix develop --command make test-ci
       # V0.ci-gates: the packages main builds. fyr runs the Go tests in the Nix sandbox and checks the Go and npm
       # dependency hashes; fyr-desktop is the only build of the cgo GTK shell (cmd/fyr-desktop is `linux && cgo`, and
       # make runs with CGO_ENABLED=0, so go vet and go test see only its stub).
       - name: nix build .#fyr .#fyr-desktop
-        if: steps.proven.outputs.skip != 'true'
+        if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix build .#fyr .#fyr-desktop --no-link --print-build-logs
       - name: gitleaks over the PR's commits
-        if: steps.proven.outputs.skip != 'true'
+        if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact --log-opts="origin/${{ github.base_ref }}..HEAD" .
