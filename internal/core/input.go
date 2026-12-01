@@ -225,66 +225,7 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 	if err != nil {
 		return nil, nil, Result{}, asRejection(err)
 	}
-	// V0.merge-in-flight: a merge this Input started, before anything below
-	// reads the change's need or whether work goes on.
-	dropStaleMerging(t, now)
-	markMerging(t, res.Effects, now)
-	// V0.review-correctness (2): the thread lands in its project before the
-	// rules read it.
-	env.file(t)
-	// 0024 §5: an ask whose change is done or whose PR closed is void.
-	res.Events = append(res.Events, voidAsks(t)...)
-	// V0.84 (3): a change that moved since the owner said Not now is back.
-	unparkStale(t)
-	// The scheduler (#46): the Rules this Input made true fire now, in the
-	// same records and the same transaction.
-	more := EvalRules(Rec{T: t, V: v}, now)
-	res.Events = append(res.Events, more.Events...)
-	res.Effects = append(res.Effects, more.Effects...)
-	// V0.quota-auto-continue: when a quota wait reaches its reset + buffer on
-	// KindClock, clear the failure and wake the agent to continue.
-	res.Events = append(res.Events, quotaContinueAfter(t, in, now)...)
-	// V0.overload-retry: the same for a passing provider failure, at the
-	// next retry of its schedule.
-	res.Events = append(res.Events, overloadRetryAfter(t, in, now)...)
-	// V0.quota-account-out: the owner's kept messages go at the account's reset.
-	hev, hfx := heldReleaseAfter(t, in, now)
-	res.Events, res.Effects = append(res.Events, hev...), append(res.Effects, hfx...)
-	// V0.98: touchedAt and done, after the rules (a deploy watch's end).
-	markDone(before, t, now)
-	// V0.101: once more after the done marks (an ask on a change this
-	// reduce finished is void); the 5-minute rule of Stopped on a failure is
-	// read at each reduce (the clock's included).
-	res.Events = append(res.Events, voidAsks(t)...)
-	// V0.136: merge asks open on green CI and close on red.
-	res.Events = append(res.Events, gateMergeAsks(t, now)...)
-	// V0.merge-settle: a landed change does what its settle intent says; a
-	// merge that will not happen drops it.
-	res.Events = append(res.Events, settleOnLand(t, now)...)
-	t.Stopped = stoppedNow(t, now)
-	// V0.no-progress: a live run's silence, before the notices read it.
-	res.Events = append(res.Events, noProgressAfter(before, t, in, now)...)
-	// V0.stall-on-row (2): a subagent's report that will not come.
-	res.Events = append(res.Events, reportLostAfter(t, now)...)
-	// V0.thread-focus: a thread that grows past one topic, told once.
-	res.Events = append(res.Events, splitAfter(before, t)...)
-	// The agent feed (#47): the notice rules project this reduce.
-	res.Effects = append(res.Effects, project(Reduced{Before: before, After: t, In: in, Events: res.Events}, now)...)
-	// V0.185: the snooze until work is done reads all of the above.
-	woke := wakeWhenDone(Rec{T: t, V: v}, in, now)
-	res.Events = append(res.Events, woke.Events...)
-	res.Effects = append(res.Effects, woke.Effects...)
-	// V0.203: so does "settle when done".
-	done := settleWhenWorkDone(Rec{T: t, V: v}, in, now)
-	res.Events = append(res.Events, done.Events...)
-	res.Effects = append(res.Effects, done.Effects...)
-	// V0.settle-merge-fixes (1): so does a merge asked in text.
-	res.Effects = append(res.Effects, mergeTextAfter(before, t, in).Effects...)
-	// V0.auto-title: the first run (V0.auto-title-timely) and a clear goal ask for a title.
-	res.Effects = append(res.Effects, titleAutoAfter(before, t, in, now)...)
-	// V0.project-archive: new work brings a shelved thread back, last, so it
-	// reads every run and question the steps above opened.
-	res.Events = append(res.Events, returnShelved(t)...)
+	runAfter(&afterPass{env: env, before: before, t: t, v: v, in: in, now: now, res: &res})
 	return t, v, res, nil
 }
 
