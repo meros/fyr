@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createApi } from "../src/api.ts";
-import { createMockApi } from "../src/mock-api.ts";
+import { createMockApi } from "../src/mock/mock-api.ts";
 
 test("a mock scenario keeps nothing on the device and sends no push settings", () => {
   const api = createMockApi("default");

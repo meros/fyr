@@ -18,7 +18,7 @@ const watch = process.argv.includes("--dev");
 await mkdir(dist, { recursive: true });
 for (const f of await readdir(dist)) if (f !== ".keep") await rm(join(dist, f), { recursive: true, force: true });
 
-// Code splitting (#42): the mock Api (src/mock-api.ts, loaded with import() only in mock mode) and the code it
+// Code splitting (#42): the mock Api (src/mock/mock-api.ts, loaded with import() only in mock mode) and the code it
 // shares with the app become chunks next to app.js; the service worker precaches every one.
 const app = await build({
   entryPoints: [join(root, "src/app.tsx")],
@@ -32,7 +32,7 @@ const app = await build({
   target: "es2022",
   jsx: "automatic",
   jsxImportSource: "preact",
-  // The live view's bridge (src/mock.ts imports ../viewbridge/bridge.html), the file the Go host embeds too.
+  // The live view's bridge (src/mock/mock.ts imports ../../viewbridge/bridge.html), the file the Go host embeds too.
   loader: { ".html": "text" },
   minify: !watch,
   sourcemap: watch ? "inline" : false,

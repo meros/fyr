@@ -1,8 +1,8 @@
 // PR details for ?mock (SPEC 0.5 V0.43): #88 has a failing check, a running one and 2 unresolved review threads;
 // #1234 passes everything; #1201 is merged; any other PR gets details made from the thread's snapshot.
 
-import type { PrCheck, PrDetail, PrReply } from "./pr.ts";
-import type { ThreadDTO } from "./types.ts";
+import type { PrCheck, PrDetail, PrReply } from "../pr.ts";
+import type { ThreadDTO } from "../types.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 

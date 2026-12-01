@@ -11,7 +11,7 @@ test("V0.remove-t3: desktop inbox and phone menu have no Adopt from T3 entry", (
     assert.doesNotMatch(body, /Adopt from T3/i, `${file} must not expose Adopt from T3`);
   }
   const bad: string[] = [];
-  for (const f of readdirSync(srcDir)) {
+  for (const f of readdirSync(srcDir, { recursive: true, encoding: "utf8" })) {
     if (!/\.tsx?$/.test(f)) continue;
     const body = readFileSync(join(srcDir, f), "utf8");
     if (/Adopt from T3|AdoptDialog|\/t3\/candidates|t3\.adopt|T3Candidate|t3Candidates/.test(body)) {

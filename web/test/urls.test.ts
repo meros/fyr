@@ -18,9 +18,9 @@ test("a call without a host throws instead of reaching another; a shown URL is e
   assert.equal(hostUrl(hid("H1"), "/attachments/a_1"), "/api/h/H1/attachments/a_1");
 });
 
-// Where a module may write "/api/" in a string: the one URL function, the service worker (it never caches /api/), and the
-// mock (it plays the front's agent text and fixture paths). Comments and the agent's own path pattern are not strings.
-const ALLOWED = new Set(["urls.ts", "sw.ts", "mock.ts", "mock-providers.ts"]);
+// Where a module may write "/api/" in a string: the one URL function and the service worker (it never caches /api/). The
+// mock (src/mock/, it plays the front's agent text and fixture paths) is a folder of its own, which the walk leaves out. Comments and the agent's own path pattern are not strings.
+const ALLOWED = new Set(["urls.ts", "sw.ts"]);
 
 test("no module but urls.ts writes an /api/ path in a string", () => {
   const dir = new URL("../src/", import.meta.url).pathname;

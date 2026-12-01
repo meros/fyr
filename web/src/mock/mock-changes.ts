@@ -1,5 +1,5 @@
 // The mock host's Changes tab (V0.25): a branch's files and their patches. Loaded with the mock Api only.
-import type { ChangesDTO, FilePatchDTO } from "./changes.ts";
+import type { ChangesDTO, FilePatchDTO } from "../changes.ts";
 import { LONG_PROJECT } from "./mock-util.ts";
 
 const LONG_CHANGE_PATH = `infrastructure/${LONG_PROJECT}/modules/opensearch/cluster/variables-for-the-search-cluster-and-its-dashboards.tf`;

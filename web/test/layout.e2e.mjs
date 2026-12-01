@@ -7034,7 +7034,7 @@ try {
 // The phone screens after the sections: the sections are the longest jobs, so they start first and the short
 // screens fill the tabs at the end.
 for (const s of SCREENS) for (const [w, hh] of SIZES) jobs.push({ name: `${s.name} ${w}x${hh}`, run: (t) => phonePass(t, w, hh, [s]) });
-// Long values (&long=, src/mock-long.ts): every screen with very long names, paths and messages, on both fronts. word
+// Long values (&long=, src/mock/mock-long.ts): every screen with very long names, paths and messages, on both fronts. word
 // is one unbroken run, at the narrowest width where it hurts most; words is a long sentence, which wraps and grows.
 const LONG_DESK = [
   "?mock=rail", "?mock=1", "?mock=rail&hosts=2", "?mock=rail&open=t_mapperf", "?mock=rail&open=t_lasso", "?mock=rail&open=t_triage",

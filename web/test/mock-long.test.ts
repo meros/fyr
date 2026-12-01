@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lengthen, shorten, type LongMode } from "../src/mock-long.ts";
+import { lengthen, shorten, type LongMode } from "../src/mock/mock-long.ts";
 
 const MODES: LongMode[] = ["word", "words"];
 

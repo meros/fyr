@@ -242,7 +242,7 @@ test("V0.settings-ia: Add provider names an endpoint by what the owner has, and 
 
 // V0.provider-mcp: a provider's MCP section, in words and arguments.
 import { EMPTY_MCP_FORM, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine } from "../src/providers.ts";
-import { createMockProviders } from "../src/mock-providers.ts";
+import { createMockProviders } from "../src/mock/mock-providers.ts";
 
 test("MCP: what each server offers", () => {
   assert.ok(mcpRemovable({ scope: "user" }) && !mcpRemovable({ scope: "plugin" }) && !mcpRemovable({ scope: "connector" }) && !mcpRemovable({ scope: "other" }));

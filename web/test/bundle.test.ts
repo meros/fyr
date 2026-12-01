@@ -27,6 +27,7 @@ test("app.js and what it imports statically carry no fixture text; the mock chun
   const scripts = readdirSync(out).filter((f) => f.endsWith(".js") && f !== "sw.js");
   const mock = scripts.filter((f) => readFileSync(join(out, f), "utf8").includes("Burst message"));
   assert.equal(mock.length, 1, `one chunk has the fixtures: ${mock}`);
+  assert.match(mock[0], /^mock-api-/, "the fixtures chunk is the one src/mock/mock-api.ts starts");
   assert.ok(!loaded.has(mock[0]), `${mock[0]} is loaded at start: ${[...loaded]}`);
   for (const f of loaded) assert.ok(!readFileSync(join(out, f), "utf8").includes("Burst message"), `${f} has fixture text`);
 

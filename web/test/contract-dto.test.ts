@@ -4,8 +4,8 @@
 // TestStateContractFixture still writes only host-state.json).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mockChanges } from "../src/mock-changes.ts";
-import { mockLoad, mockQueueLoad, mockQuota } from "../src/mock-load.ts";
+import { mockChanges } from "../src/mock/mock-changes.ts";
+import { mockLoad, mockQueueLoad, mockQuota } from "../src/mock/mock-load.ts";
 import { stampSlots } from "../src/hostfeed.ts";
 import { sortFiles, statusMark, summaryLine } from "../src/changes.ts";
 import { cardLines } from "../src/card.ts";
@@ -95,7 +95,7 @@ import { changeList, changeChip } from "../src/offers.ts";
 import { decodeThread } from "../src/decode.ts";
 import { guardChart, guardLine, guardLog, guardSummary } from "../src/guard.ts";
 import { hostLeftovers, leftoverRows, tempRows } from "../src/leftovers.ts";
-import { withGuard, withLeftovers } from "../src/mock-load.ts";
+import { withGuard, withLeftovers } from "../src/mock/mock-load.ts";
 import { TH } from "./helpers.ts";
 
 test("changes: a reply with no files, no since.files, null or garbage reads as empty lists", () => {
