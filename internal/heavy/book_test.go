@@ -41,14 +41,14 @@ func TestSuggestIsProgramAndFirstArgumentEscaped(t *testing.T) {
 
 func TestC3TwoEpisodesOfOneCommandAreOneSuggestion(t *testing.T) {
 	b, _, _ := newBook(t)
-	b.Saw(Seen{Thread: "t_a", Command: "node test/layout.run.mjs --shard 1", At: t0, Memory: 2e9, CPU: 1.5, Seconds: 120})
-	b.Saw(Seen{Thread: "t_b", Command: "node test/layout.run.mjs --shard 2", At: t0.Add(time.Hour), Memory: 2.8e9, CPU: 2.1, Seconds: 240})
+	b.Saw(Seen{Thread: "t_a", Command: "node test/layout.run.mjs --shard 1", At: t0, Memory: 1.2e9, CPU: 1.5, Seconds: 120})
+	b.Saw(Seen{Thread: "t_b", Command: "node test/layout.run.mjs --shard 2", At: t0.Add(time.Hour), Memory: 1.8e9, CPU: 2.1, Seconds: 240})
 	got := b.Suggestions()
 	if len(got) != 1 {
 		t.Fatalf("%+v", got)
 	}
 	s := got[0]
-	if s.Seen != 2 || s.Threads != 2 || s.Pattern != `node test/layout\.run\.mjs` || s.Kind != "e2e" || s.LastThread != "t_b" || s.Memory != 2.8e9 || s.CPU != 2.1 || s.Seconds != 240 {
+	if s.Seen != 2 || s.Threads != 2 || s.Pattern != `node test/layout\.run\.mjs` || s.Kind != "e2e" || s.LastThread != "t_b" || s.Memory != 1.8e9 || s.CPU != 2.1 || s.Seconds != 240 {
 		t.Fatalf("%+v", s)
 	}
 }

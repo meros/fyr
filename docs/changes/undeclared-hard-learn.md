@@ -1,6 +1,6 @@
 # V0.undeclared-hard-learn: a learned heavy class whose work grows past 2 GB while it runs unadmitted waits for admission from then on; one such run teaches an unknown command at once; separators in double quotes and `nix develop --command` no longer cut a command; `find`, bare wrappers and quoted fragments are never a class
 
-→ V0.164 section 4.6, V0.209, V0.freeze-fast-class-name, V0.heavy-quoted-args, V0.freeze-controller. *Amends V0.209: a learned pattern is soft until its work grows past `heavy.HardMemory` unadmitted; then it is hard.*
+→ V0.164 section 4.6, V0.209, V0.freeze-fast-class-name, V0.heavy-quoted-args, V0.freeze-controller. *Amends V0.209: a learned pattern is soft until its work grows past `heavy.HardMemory` unadmitted; then it is hard. Amends V0.freeze-controller: a bare `nix develop` is trivial.*
 
 (1) **What happened.** On 1 Dec on host-a, agents ran `yarn smoke > …/smoke.log 2>&1; echo exit=$?; tail …` and the type check of a monorepo in their threads' `undeclared` cgroups. The guard logged `froze undeclared work … mem=9.9 GB … admitted=true`, and a memcg OOM of the agents' slice killed 64 processes. At the same time a harmless `find /` was held at the gate as a heavy job.
 
