@@ -12,7 +12,13 @@ func TestLookup(t *testing.T) {
 	if a, ok := Lookup("acme"); ok || a != nil {
 		t.Fatalf("Lookup(acme) = %v, %v; want no adapter", a, ok)
 	}
-	if got := IDs(); len(got) != 2 || got[0] != "agy" || got[1] != "claude" {
+	if a, ok := ByLoginKind("agy-account"); !ok || a.ID() != "agy" {
+		t.Fatalf("ByLoginKind(agy-account) = %v, %v", a, ok)
+	}
+	if _, ok := ByLoginKind(""); ok {
+		t.Fatal("ByLoginKind(\"\") found an adapter")
+	}
+	if got := IDs(); len(got) != 2 || got[0] != "claude" || got[1] != "agy" {
 		t.Fatalf("IDs() = %v", got)
 	}
 }

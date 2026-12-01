@@ -87,6 +87,46 @@ type Caps struct {
 	// print, model list, login) starts from launchenv.AgentEnv with them. A
 	// profile's own env still sets them, so a legacy profile keeps working.
 	CredentialVars []string `json:"-"`
+
+	// What the provider registry asks of a CLI (V0.cli-caps): it names no
+	// CLI, it reads these.
+
+	// LoginKind is the UI's kind for a cli-login provider on this CLI
+	// ("claude-account"); the web's kind strings never change.
+	LoginKind string `json:"-"`
+	// LoginQuota is the quota kind a cli-login reads its allowance with; ""
+	// is none.
+	LoginQuota string `json:"-"`
+	// Logins says where this CLI's logins are found on a host; nil finds none.
+	Logins *LoginFolders `json:"-"`
+	// EndpointNeedsBaseURL: a new api-key provider must name a base URL.
+	EndpointNeedsBaseURL bool `json:"-"`
+	// EndpointListsModels: an api-key provider with a base URL lists its
+	// models at the endpoint's Anthropic-compatible /v1/models, not through
+	// the CLI.
+	EndpointListsModels bool `json:"-"`
+	// EndpointUsesModels: the CLI's own Models (names, efforts) apply to an
+	// api-key provider too, and a new one starts with them.
+	EndpointUsesModels bool `json:"-"`
+	// ListsInDefaultDir: a login's model listing runs in the CLI's default
+	// config folder when the provider names none (else the CLI picks).
+	ListsInDefaultDir bool `json:"-"`
+	// EnvKeys are endpoint keys detection looks for in fyrd's environment.
+	EnvKeys []EnvKey `json:"-"`
+}
+
+// LoginFolders: a CLI's logins are folders in the home, the default one
+// (Folder, provider ID and Name) and others named Folder-<suffix> (provider
+// <ID>-<suffix>, "<Name> (<suffix>)").
+type LoginFolders struct {
+	Folder, ID, Name string
+}
+
+// EnvKey is an endpoint key in fyrd's environment detection offers to import.
+type EnvKey struct {
+	Env, ID, Name string
+	BaseURL       string // "" is the CLI's own endpoint
+	Quota         string // the quota kind; "" is none
 }
 
 // Launch is everything one session process starts with. Key is the

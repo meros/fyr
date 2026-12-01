@@ -5,8 +5,6 @@
 package adapters
 
 import (
-	"sort"
-
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
@@ -15,10 +13,16 @@ import (
 // Default is the CLI a profile with no CLI id runs on.
 const Default = claudecli.ID
 
-var builtin = map[string]cli.Adapter{
-	claudecli.ID: claudecli.Adapter{},
-	agycli.ID:    agycli.Adapter{},
-}
+// order is the built-in adapters, Default first: detection lists in it.
+var order = []cli.Adapter{claudecli.Adapter{}, agycli.Adapter{}}
+
+var builtin = func() map[string]cli.Adapter {
+	m := map[string]cli.Adapter{}
+	for _, a := range order {
+		m[a.ID()] = a
+	}
+	return m
+}()
 
 // ID normalizes a profile's CLI id: "" is Default.
 func ID(id string) string {
@@ -34,12 +38,24 @@ func Lookup(id string) (cli.Adapter, bool) {
 	return a, ok
 }
 
-// IDs are the built-in CLI ids, sorted.
+// All are the built-in adapters, Default first.
+func All() []cli.Adapter { return append([]cli.Adapter{}, order...) }
+
+// IDs are the built-in CLI ids, Default first.
 func IDs() []string {
-	out := make([]string, 0, len(builtin))
-	for id := range builtin {
-		out = append(out, id)
+	out := make([]string, 0, len(order))
+	for _, a := range order {
+		out = append(out, a.ID())
 	}
-	sort.Strings(out)
 	return out
+}
+
+// ByLoginKind is the adapter whose cli-login the UI calls kind.
+func ByLoginKind(kind string) (cli.Adapter, bool) {
+	for _, a := range order {
+		if k := a.Caps().LoginKind; k != "" && k == kind {
+			return a, true
+		}
+	}
+	return nil, false
 }
