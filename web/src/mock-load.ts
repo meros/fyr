@@ -1,5 +1,6 @@
 // The mock host's quota and load: the busy host, the memory guard's history, leftovers and undeclared work, and the
 // commands that act on them. Loaded with the mock Api only.
+import type { ThreadLoadReply } from "./thread-load.ts";
 import type { CommandReply } from "./types.ts";
 import type { Quota } from "./quota.ts";
 import type { HostLoad, Slots, UndeclaredUse } from "./host-load.ts";
@@ -357,4 +358,28 @@ export function mockQueueLoad(mode: string): HostLoad[] {
   if (mode === "none") h.slots.waiting = [];
   if (mode !== "two") return [h];
   return [h, { host: "lab", cores: 4, load: [1.2, 1, 0.8], cgroups: false, threads: [], slots: { n: 1, held: [{ owner: "t_snap", kind: "test" }], waiting: [{ owner: "t_poly", kind: "test" }] } }];
+}
+
+/** V0.thread-load-header: a thread's last ten minutes, rising to its row's figures, and with procs a breakdown that adds
+ *  up to them (the agent, a test run in its heavy job, a headless Chrome, a dev server). */
+export function mockThreadLoad(row: { cpu?: number; memory: number; peak?: number } | null, procs: boolean): ThreadLoadReply {
+  const now = Date.now();
+  const cpu = row?.cpu ?? 0;
+  const mem = row?.memory ?? 0;
+  const history = Array.from({ length: 40 }, (_, i) => {
+    const f = 0.35 + 0.65 * (i / 39) + 0.12 * Math.sin(i / 2.3);
+    return { at: new Date(now - (40 - i) * 15_000).toISOString(), cpu: row?.cpu === undefined ? undefined : Math.max(0, cpu * f), memory: Math.round(mem * Math.min(1.2, f)) };
+  });
+  const parts: [string, string, string, number, number, number][] = [
+    ["go", "go test ./...", "job", 2, 0.72, 0.55],
+    ["chrome", "chrome --headless --remote-debugging-port=0", "job", 6, 0.16, 0.25],
+    ["claude", "claude --output-format stream-json", "cli", 1, 0.08, 0.12],
+    ["vite", "node node_modules/.bin/vite --port 5173", "cli", 1, 0.04, 0.08],
+  ];
+  return {
+    every: 15,
+    history,
+    peak: Math.max(row?.peak ?? 0, Math.round(mem * 1.25)),
+    procs: procs ? { supported: true, at: new Date(now).toISOString(), procs: parts.map(([name, command, group, count, c, m]) => ({ name, command, group, count, cpu: cpu * c, memory: Math.round(mem * m) })) } : undefined,
+  };
 }

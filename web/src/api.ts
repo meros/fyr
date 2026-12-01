@@ -30,6 +30,7 @@ import { initialBuildWatch, observeBuildId } from "./buildid.ts";
 import type { Quota } from "./quota.ts";
 import { decodeOverhead, decodeUsage, usageSearch, type HostOverhead, type HostUsage, type UsageQuery } from "./usage.ts";
 import type { HostLoad } from "./host-load.ts";
+import { decodeThreadLoad, type ThreadLoadReply } from "./thread-load.ts";
 import type { FoundDTO, ProviderDTO } from "./providers.ts";
 import type { AutoDeploySetting, AutoMergeRepo } from "./automerge.ts";
 import type { UpdatesView } from "./updates.ts";
@@ -112,6 +113,8 @@ export interface Api {
   previewUrl(host: HostId | undefined, id: string): string;
   /** The Changes tab (V0.25): the branch diff of the thread's folder. */
   changes(host: HostId, threadId: string): Promise<Result<ChangesDTO>>;
+  /** V0.thread-load-header: the thread's last ten minutes of CPU and memory, and with procs the processes in its cgroup. */
+  threadLoad(host: HostId, threadId: string, procs?: boolean): Promise<Result<ThreadLoadReply>>;
   /** One file's unified diff (V0.25). */
   filePatch(host: HostId, threadId: string, path: string, since?: string): Promise<Result<FilePatchDTO>>;
   /** V0.message-links-files: which of `paths` (as a message writes them) are files of the thread's folders on its
@@ -677,6 +680,7 @@ function createHttpApi(): Api {
           : `/commands?cwd=${encodeURIComponent(source.cwd)}&profile=${encodeURIComponent(source.profile)}`;
       return read(hostPath(source.host, path), (j) => arr<SlashCommand>(obj(j).commands));
     },
+    threadLoad: (host, threadId, procs) => read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/load${procs ? "?procs=1" : ""}`), decodeThreadLoad),
     changes: (host, threadId) => read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/changes`), decodeChanges),
     filePatch: (host, threadId, path, since) => read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/changes?path=${encodeURIComponent(path)}${since ? `&since=${encodeURIComponent(since)}` : ""}`), (j) => decodeFilePatch(j, path)),
     providers: (host) => read(hostPath(host, "/providers"), arr<ProviderDTO>),

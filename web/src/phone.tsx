@@ -28,6 +28,7 @@ import { StateChip } from "./state-chip.tsx";
 import { snoozedHint, type SnoozeCmd } from "./snooze.ts";
 import { AgentPill, showOnly, threadAgent } from "./agent-ui.tsx";
 import { UsageChip } from "./usage-ui.tsx";
+import { ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
 import { LeftoverStrip } from "./leftovers-ui.tsx";
@@ -669,6 +670,9 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
               </div>
             )}
           </div>
+          {/* V0.thread-load-header: the desktop header's meters, without their labels and with shorter sparklines (the
+              title needs the 390 px row); a tap opens the processes as a sheet */}
+          <ThreadMeters t={t} phone />
           {/* V0.quota-in-thread: what is left on this thread's provider; one figure here, every window in Details */}
           <ThreadQuotaFigure profile={t.profile} host={t.host} name={threadProvider(t, p.profiles).name} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "details", ids: [t.id] } })} />
           <button class="b44" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "thread-menu", ids: [t.id] } })} aria-label="Thread actions">
