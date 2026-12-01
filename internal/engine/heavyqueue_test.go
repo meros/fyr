@@ -255,3 +255,73 @@ func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
 		t.Fatal("the cancelled call's thread was admitted later")
 	}
 }
+
+// V0.heavy-gate-queued-race: the owner cancels a held call's wait right after
+// the gate's Acquire queued it and before the gate looks at the queue. The
+// command must not run: the call gets the cancel's deny and holds nothing.
+func TestHeavyQueueCancelBetweenQueueAndLookIsADeny(t *testing.T) {
+	e, _, a, b := heavyEngine(t, 1)
+	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
+	e.load.afterQueued = func(th string) {
+		if th == b {
+			e.load.afterQueued = nil
+			if err := e.HeavyCancel(b); err != nil {
+				t.Errorf("cancel: %v", err)
+			}
+		}
+	}
+	got := e.HeavyAdmit(context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
+	if !strings.HasPrefix(got.Deny, "Heavy job (go test ./...): cancelled by the owner; it did not run.") {
+		t.Fatalf("answer %+v", got)
+	}
+	if holds(e, b) || e.HeavyOpenCalls(b) != 0 {
+		t.Fatal("the cancelled command was admitted")
+	}
+	if _, ok := queueOf(e)[b]; ok {
+		t.Fatal("still in the queue")
+	}
+	e.HeavyDone(a, "a1")
+	if holds(e, b) {
+		t.Fatal("the cancelled call's thread was admitted later")
+	}
+}
+
+// V0.heavy-gate-queued-race: the same cancel against the plain gate (no held
+// call) is a refusal, not "let it run".
+func TestHeavyGateCancelBetweenQueueAndLookRefuses(t *testing.T) {
+	e, _, a, b := heavyEngine(t, 1)
+	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
+	e.load.afterQueued = func(th string) {
+		if th == b {
+			e.load.afterQueued = nil
+			_ = e.HeavyCancel(b)
+		}
+	}
+	r := e.HeavyGate(HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
+	if !strings.Contains(r, "left Fyr's heavy-job queue before it was admitted") {
+		t.Fatalf("gate %q", r)
+	}
+	if holds(e, b) || e.HeavyOpenCalls(b) != 0 {
+		t.Fatal("the cancelled command was admitted")
+	}
+}
+
+// V0.heavy-gate-queued-race: a grant that lands between the queueing and the
+// look runs the held call on it, and its answer says it waited.
+func TestHeavyQueueGrantBetweenQueueAndLookNotesTheWait(t *testing.T) {
+	e, _, a, b := heavyEngine(t, 1)
+	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
+	e.load.afterQueued = func(th string) {
+		if th == b {
+			e.load.afterQueued = nil
+			e.HeavyDone(a, "a1")
+		}
+	}
+	got := e.HeavyAdmit(context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
+	if got.Deny != "" || !strings.Contains(got.Note, "Waited") || !strings.Contains(got.Note, "the host had no room for it") {
+		t.Fatalf("answer %+v", got)
+	}
+	if !holds(e, b) || e.HeavyOpenCalls(b) != 1 {
+		t.Fatal("the granted command is not tracked as its call")
+	}
+}
