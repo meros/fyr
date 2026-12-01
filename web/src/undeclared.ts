@@ -144,7 +144,7 @@ const dayText = (iso: string) => {
 export function addedRows(h: HostLoad): { pattern: string; line: string }[] {
   return (h.heavyAdded ?? []).map((a) => ({
     pattern: a.pattern,
-    line: a.learned ? `${a.kind} · learned ${dayText(a.at)}` : `${a.kind} · added ${dayText(a.at)} · ${a.refused === 0 ? "not refused since" : a.refused === 1 ? "refused once since" : `refused ${a.refused} times since`}`,
+    line: a.learned ? `${a.kind} · learned ${dayText(a.at)}${a.hard ? " · waits for room" : ""}` : `${a.kind} · added ${dayText(a.at)} · ${a.refused === 0 ? "not refused since" : a.refused === 1 ? "refused once since" : `refused ${a.refused} times since`}`,
   }));
 }
 

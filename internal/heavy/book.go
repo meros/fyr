@@ -36,6 +36,11 @@ const (
 	MaxSuggestions = 30
 	// LearnAfter is how many undeclared episodes make a command a heavy job.
 	LearnAfter = 3
+	// HardMemory is how far an undeclared episode's memory grows before its
+	// command is learned hard at once (V0.undeclared-hard-learn): a learned
+	// class that runs anyway when the host has no room filled it on 1 Dec,
+	// one run to 9.9 GB of a 12 GB budget.
+	HardMemory = 2 << 30
 )
 
 // Seen is one undeclared episode's command and size.
@@ -106,7 +111,7 @@ func (b *Book) Load() {
 		if Trivial(x.Pattern) {
 			continue
 		}
-		if x.Seen < LearnAfter || !b.learnLocked(x) {
+		if x.Seen < LearnAfter || !b.learnLocked(x, false) {
 			keep = append(keep, x)
 		}
 	}
@@ -155,7 +160,7 @@ func (b *Book) applyLocked() error {
 	ps := slices.Clone(b.Base)
 	var learned []Pattern
 	for _, a := range b.added {
-		if a.Learned {
+		if a.Learned && !a.Hard {
 			learned = append(learned, Pattern{Name: a.Name, Re: a.Pattern})
 		} else {
 			ps = append(ps, Pattern{Name: a.Name, Re: a.Pattern})
@@ -171,9 +176,20 @@ func sid(pattern string) string {
 
 // Saw records an undeclared episode's command. It reports whether the command
 // already matches a heavy pattern (then there is no suggestion).
+//
+// V0.undeclared-hard-learn: an episode that grew past HardMemory makes its
+// command a hard heavy job at once, one that waits for admission when the
+// host has no room: a learned class it matched turns hard, and a command that
+// matched none is learned hard without waiting for LearnAfter episodes.
 func (b *Book) Saw(s Seen) (matched bool) {
-	if b.Matcher != nil && b.Matcher.Class(s.Command) != "" {
-		return true
+	big := s.Memory >= HardMemory
+	if b.Matcher != nil {
+		if c := b.Matcher.Class(s.Command); c != "" {
+			if big && b.Matcher.Soft(c) {
+				b.harden(c, s)
+			}
+			return true
+		}
 	}
 	pat, kind := Suggest(s.Command)
 	if pat == "" {
@@ -201,7 +217,7 @@ func (b *Book) Saw(s Seen) (matched bool) {
 	x.Threads = len(x.ThreadIDs)
 	x.LastThread, x.LastAt = s.Thread, s.At
 	x.Memory, x.CPU, x.Seconds = max(x.Memory, s.Memory), max(x.CPU, s.CPU), max(x.Seconds, s.Seconds)
-	if x.Seen >= LearnAfter && b.learnLocked(x) {
+	if (x.Seen >= LearnAfter || big) && b.learnLocked(x, big) {
 		b.save(suggestionsKey, b.sugg)
 		b.publishLocked()
 		return false
@@ -218,7 +234,7 @@ func (b *Book) Saw(s Seen) (matched bool) {
 // learnLocked makes x's pattern a learned heavy command; false when it was
 // not taken (removed by the owner before, known already, or it does not
 // compile). The caller drops x from the suggestions.
-func (b *Book) learnLocked(x Suggestion) bool {
+func (b *Book) learnLocked(x Suggestion, hard bool) bool {
 	if slices.Contains(b.ignored, x.Pattern) || slices.ContainsFunc(b.added, func(a resource.Added) bool { return a.Pattern == x.Pattern }) {
 		return false
 	}
@@ -226,14 +242,38 @@ func (b *Book) learnLocked(x Suggestion) bool {
 	if KindOf(name) != x.Kind {
 		name += " (" + x.Kind + ")"
 	}
-	b.added = append(b.added, resource.Added{Pattern: x.Pattern, Kind: x.Kind, Name: name, At: x.LastAt, Learned: true})
+	b.added = append(b.added, resource.Added{Pattern: x.Pattern, Kind: x.Kind, Name: name, At: x.LastAt, Learned: true, Hard: hard})
 	if err := b.applyLocked(); err != nil {
 		b.added = b.added[:len(b.added)-1]
 		b.applyLocked()
 		return false
 	}
 	b.save(addedKey, b.added)
+	if hard {
+		log.Printf("heavy: learned %q as a heavy job that waits for admission: one run grew to %.1f GB unadmitted", name, float64(x.Memory)/1e9)
+	}
 	return true
+}
+
+// harden makes the learned class c hard (V0.undeclared-hard-learn): its run
+// grew past HardMemory while the host had no room and it ran anyway.
+func (b *Book) harden(c string, s Seen) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.loadLocked()
+	i := slices.IndexFunc(b.added, func(a resource.Added) bool { return a.Learned && !a.Hard && a.Name == c })
+	if i < 0 {
+		return
+	}
+	b.added[i].Hard = true
+	if err := b.applyLocked(); err != nil {
+		b.added[i].Hard = false
+		b.applyLocked()
+		return
+	}
+	b.save(addedKey, b.added)
+	b.publishLocked()
+	log.Printf("heavy: the learned class %q now waits for admission: a run of it grew to %.1f GB unadmitted (thread=%s)", c, float64(s.Memory)/1e9, s.Thread)
 }
 
 // Suggestions are the commands seen and not learned yet, the newest first.
@@ -293,7 +333,10 @@ func (b *Book) Remove(pattern string) bool {
 // are usually just the last thing the thread ran. V0.freeze-fast-class-name:
 // nor is a filter at the end of a pipeline (`| tail -8`, `| cut -c1-100`) or a
 // wrapper left bare; on 20 Nov a learned "cut" held a diagnostic grep as a job.
-var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|time|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
+var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|find|xargs|time|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
+
+// bareWrapper is a wrapper left without the command it runs.
+var bareWrapper = regexp.MustCompile(`^(?:nix\s+develop|nix-shell)(?:\s+-\S*)*\s*$`)
 
 // redirect is a redirection among a command's words (`2>&1`, `>log`): from it
 // on the words are not arguments.
@@ -307,9 +350,15 @@ var redirect = regexp.MustCompile(`^\d*[<>]`)
 // trivial too: on 26 Nov this host had learned both, and the gate held other
 // threads' commands as class "done" while the lint runs it was meant for were
 // never a class. A learned pattern that is trivial now is dropped at load.
+//
+// V0.undeclared-hard-learn: so is `find` (a walk of the disk reads, it does not
+// grow: a learned "find /" held a harmless search at the gate), a bare `nix
+// develop` or `nix-shell` (a wrapper whose command was not seen), a pattern
+// that starts with a redirect (`2>&1`), and one with a quote in it: a word
+// cut out of a quoted argument (`Tests "`, `nix-shell '`).
 func Trivial(pattern string) bool {
 	p := strings.TrimSpace(strings.ReplaceAll(pattern, `\`, ""))
-	if trivial.MatchString(p) {
+	if trivial.MatchString(p) || redirect.MatchString(p) || strings.ContainsAny(p, `"'`) || bareWrapper.MatchString(p) {
 		return true
 	}
 	f := strings.Fields(p)

@@ -20,12 +20,13 @@ func TestSuggestSkipsKeywordsAndBareInterpreters(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range []string{"done", "python3", `python3 <<'EOF'`, `python3 <<'`, "fi", "bash"} {
+	for _, p := range []string{"done", "python3", `python3 <<'EOF'`, `python3 <<'`, "fi", "bash", "nix develop"} {
 		if !Trivial(p) {
 			t.Errorf("Trivial(%q) = false", p)
 		}
 	}
-	for _, p := range []string{"yarn lint", "go test", "node scripts/x\\.mjs", "make check", "nix develop"} {
+	for _, p := range []string{"yarn lint", "go test", "node scripts/x\\.mjs", "make check", "nix build"} {
+		// V0.undeclared-hard-learn: a bare `nix develop` is a wrapper whose command was not seen.
 		if Trivial(p) {
 			t.Errorf("Trivial(%q) = true", p)
 		}
