@@ -67,14 +67,15 @@ test("no file of the client makes a call of its own: every request goes through 
   for (const f of files) assert.doesNotMatch(readFileSync(join(dir, f), "utf8"), /\bfetch\(/, f);
 });
 
-test("a settings list whose body is null or not a list reads as empty; an object one as {}", async () => {
+// V0.dto-contract-fixtures: an object reply whose decoder knows its lists (system agents) gets them as empty lists.
+test("a settings list whose body is null or not a list reads as empty; an object one as {}, with its lists empty", async () => {
   const api = await createApi("");
   for (const text of ["null", "{}", "garbage", ""]) {
     stub(() => body(text));
     assert.deepEqual(await api.providers(H), { ok: true, data: [] }, text);
     assert.deepEqual(await api.autoMerge(H), { ok: true, data: [] }, text);
     assert.deepEqual(await api.autoDeploy(H), { ok: true, data: {} }, text);
-    assert.deepEqual(await api.systemAgents(H), { ok: true, data: {} }, text);
+    assert.deepEqual(await api.systemAgents(H), { ok: true, data: { jobs: [], providers: [] } }, text);
   }
 });
 
