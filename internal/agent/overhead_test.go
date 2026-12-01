@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/store"
 )
@@ -16,7 +17,7 @@ func reqUsage(in, cr, cw int64) map[string]any {
 }
 
 func req(in, cr, cw int64) *cli.TokenCount {
-	c := cli.APIUsage(reqUsage(in, cr, cw))
+	c := claudecli.APIUsage(reqUsage(in, cr, cw))
 	return &c
 }
 

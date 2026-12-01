@@ -16,11 +16,10 @@ import (
 // subagents and the CLI's own small-model calls) and keeps counting across a
 // process that resumes the session; result.usage is the main agent's
 // requests of this turn only.
-var _ cli.UsageReader = Adapter{}
 
-// Usage reads a result's usage. A result without modelUsage (an older CLI)
+// usage reads a result's usage. A result without modelUsage (an older CLI)
 // reports nothing.
-func (Adapter) Usage(m cli.Msg) (cli.UsageReport, bool) {
+func usage(m cli.Msg) (cli.UsageReport, bool) {
 	mu, _ := m["modelUsage"].(map[string]any)
 	if len(mu) == 0 {
 		return cli.UsageReport{}, false
@@ -43,7 +42,7 @@ func (Adapter) Usage(m cli.Msg) (cli.UsageReport, bool) {
 		r.Models[model] = c
 	}
 	if u, _ := m["usage"].(map[string]any); u != nil {
-		c := cli.APIUsage(u)
+		c := APIUsage(u)
 		r.Main = &c
 	}
 	return r, true
@@ -76,10 +75,10 @@ func ProbeArgs(l cli.Launch) []string {
 var _ cli.Prober = Adapter{}
 
 // Probe runs ProbeArgs once with prompt on stdin and returns the result.
-func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.Msg, error) {
+func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.TurnEnded, error) {
 	env, err := a.Env(l)
 	if err != nil {
-		return nil, err
+		return cli.TurnEnded{}, err
 	}
 	bin := l.Binary
 	if bin == "" {
@@ -96,9 +95,9 @@ func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.Ms
 	if !ok {
 		msg := strings.TrimSpace(errb.String())
 		if runErr != nil {
-			return nil, fmt.Errorf("claude: %s", cli.ErrText(msg, runErr.Error()))
+			return cli.TurnEnded{}, fmt.Errorf("claude: %s", cli.ErrText(msg, runErr.Error()))
 		}
-		return nil, fmt.Errorf("claude: the probe printed no result")
+		return cli.TurnEnded{}, fmt.Errorf("claude: the probe printed no result")
 	}
-	return res, nil
+	return resultEvent(res), nil
 }

@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/runner"
 )
 
 type rpcError struct {
@@ -33,21 +32,22 @@ type pendingReq struct {
 	holdSeq bool
 }
 
-func (c *acpSession) emit(m cli.Msg, seq int64) {
+func (c *acpSession) emit(seq int64, evs ...cli.Event) {
 	if seq > 0 {
-		m[runner.SeqKey] = seq
 		c.Note(seq, true)
 	}
-	c.out <- m
+	c.out <- cli.Batch{Events: evs, Seq: seq}
 }
 
 // emitHeld emits a message whose runner seq was already recorded in c.unacked
 // by read() so the runner keeps it until Fyr handles the message (V0.agy-reattach-queue).
-func (c *acpSession) emitHeld(m cli.Msg, seq int64) {
-	if seq > 0 {
-		m[runner.SeqKey] = seq
-	}
-	c.out <- m
+// emitAssistant emits a message of the agent: its turn runs from here.
+func (c *acpSession) emitAssistant(seq int64, blocks ...cli.Block) {
+	c.emit(seq, cli.TurnStarted{}, cli.Message{Role: cli.Assistant, Blocks: blocks})
+}
+
+func (c *acpSession) emitHeld(seq int64, evs ...cli.Event) {
+	c.out <- cli.Batch{Events: evs, Seq: seq}
 }
 
 func (c *acpSession) request(ctx context.Context, method string, params cli.Msg) (cli.Msg, error) {

@@ -302,10 +302,11 @@ func pipeOf(s *session) *runner.Conn {
 	return c
 }
 
-// handled acks a message the manager is done with (V0.90 (2)).
-func handled(s *session, msg cli.Msg) {
-	if h, ok := s.c.(interface{ Handled(cli.Msg) }); ok {
-		h.Handled(msg)
+// handled acks a batch the manager is done with by its line's number
+// (V0.90 (2)).
+func handled(s *session, seq int64) {
+	if h, ok := s.c.(interface{ HandledSeq(int64) }); ok {
+		h.HandledSeq(seq)
 	}
 }
 

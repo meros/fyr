@@ -69,33 +69,18 @@ func (c *acpSession) sortedBGToolsLocked() []bgTool {
 }
 
 func (c *acpSession) emitBackgroundChanged(all []bgTool) {
-	tasks := make([]any, 0, len(all))
+	tasks := make([]cli.Task, 0, len(all))
 	for _, bt := range all {
-		tasks = append(tasks, cli.Msg{
-			"task_id":     bt.id,
-			"task_type":   bt.taskType,
-			"description": bt.desc,
-		})
+		tasks = append(tasks, cli.Task{ID: bt.id, Type: bt.taskType, Description: bt.desc, Background: true, ToolUses: -1, Tokens: -1})
 	}
-	c.emit(cli.Msg{
-		"type":    "system",
-		"subtype": "background_tasks_changed",
-		"tasks":   tasks,
-	}, 0)
+	c.emit(0, cli.BackgroundTasks{Tasks: tasks})
 }
 
 func (c *acpSession) emitBackgroundStarted(added, all []bgTool) {
 	c.emitBackgroundChanged(all)
 	for _, bt := range added {
-		c.emit(cli.Msg{
-			"type":            "system",
-			"subtype":         "task_started",
-			"task_id":         bt.id,
-			"tool_use_id":     bt.id,
-			"task_type":       bt.taskType,
-			"description":     bt.desc,
-			"is_backgrounded": true,
-		}, 0)
+		c.emit(0, cli.TaskChanged{Phase: cli.TaskStarted, Task: cli.Task{ID: bt.id, ToolUseID: bt.id, Type: bt.taskType,
+			Description: bt.desc, Background: true, ToolUses: -1, Tokens: -1}})
 	}
 }
 
@@ -193,13 +178,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		if startUnsolicited {
 			// V0.agy-reactive-wakeup: open the run immediately as "Thinking"
 			// when a reactive wakeup starts thinking before its first tool call.
-			c.emit(cli.Msg{
-				"type": "assistant",
-				"message": cli.Msg{
-					"role":    "assistant",
-					"content": []any{cli.Msg{"type": "thinking", "thinking": ""}},
-				},
-			}, seq)
+			c.emitAssistant(seq, cli.Thinking{})
 			c.emitMu.Unlock()
 			return true
 		}
@@ -287,18 +266,7 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 		c.toolNames[callID] = mappedName
 		c.toolDescs[callID] = bt
 		c.mu.Unlock()
-		c.emit(cli.Msg{
-			"type": "assistant",
-			"message": cli.Msg{
-				"role": "assistant",
-				"content": []any{cli.Msg{
-					"type":  "tool_use",
-					"id":    callID,
-					"name":  mappedName,
-					"input": mappedArgs,
-				}},
-			},
-		}, seq)
+		c.emitAssistant(seq, cli.ToolCall{ID: callID, Name: mappedName, Input: mappedArgs})
 		queued = true
 	}
 
@@ -337,18 +305,8 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 		if queued {
 			resultSeq = 0 // already tracked seq on the tool_use message
 		}
-		c.emit(cli.Msg{
-			"type": "user",
-			"message": cli.Msg{
-				"role": "user",
-				"content": []any{cli.Msg{
-					"type":        "tool_result",
-					"tool_use_id": callID,
-					"content":     resultText,
-					"is_error":    status == toolStatusFailed || status == toolStatusCancelled,
-				}},
-			},
-		}, resultSeq)
+		c.emit(resultSeq, cli.Message{Role: cli.User, Blocks: []cli.Block{cli.ToolResult{ToolUseID: callID, Text: resultText,
+			IsError: status == toolStatusFailed || status == toolStatusCancelled}}})
 		if wasBG {
 			taskStat := "completed"
 			switch status {
@@ -357,13 +315,8 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 			case toolStatusCancelled:
 				taskStat = "stopped"
 			}
-			c.emit(cli.Msg{
-				"type":    "system",
-				"subtype": "task_notification",
-				"task_id": callID,
-				"status":  taskStat,
-				"summary": firstNonEmptyLine(resultText),
-			}, 0)
+			c.emit(0, cli.TaskChanged{Phase: cli.TaskEnded, Task: cli.Task{ID: callID, Status: taskStat,
+				Summary: firstNonEmptyLine(resultText), ToolUses: -1, Tokens: -1}})
 			c.emitBackgroundChanged(remainingBG)
 		}
 		if rearm {

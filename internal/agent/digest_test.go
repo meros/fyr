@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -23,7 +24,7 @@ func result(id string, content any) cli.Message {
 
 // msgOf is the Message a stream-json message carries (decision 0045).
 func msgOf(raw M) cli.Message {
-	for _, e := range (cli.StreamJSON{}).Translate(raw) {
+	for _, e := range claudecli.Translate(raw) {
 		if m, ok := e.(cli.Message); ok {
 			return m
 		}
@@ -246,7 +247,7 @@ func TestDigestIssueFromGhIssueCreate(t *testing.T) {
 // taskFromSystem reads a stream-json task message through the translator
 // and taskFrom (decision 0045).
 func taskFromSystem(raw M) (core.Task, string, bool) {
-	for _, e := range (cli.StreamJSON{}).Translate(raw) {
+	for _, e := range claudecli.Translate(raw) {
 		if tc, ok := e.(cli.TaskChanged); ok {
 			return taskFrom(tc)
 		}
@@ -255,7 +256,7 @@ func taskFromSystem(raw M) (core.Task, string, bool) {
 }
 
 func taskListOf(raw M) []core.Task {
-	for _, e := range (cli.StreamJSON{}).Translate(raw) {
+	for _, e := range claudecli.Translate(raw) {
 		if b, ok := e.(cli.BackgroundTasks); ok {
 			return taskList(b)
 		}

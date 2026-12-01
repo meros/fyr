@@ -60,38 +60,6 @@ func queuedStarted(s *session, id string) {
 	delete(s.trigs, id)
 }
 
-// threadUsage reads a result's usage with the reader of the thread's
-// adapter, looked up only when a result comes.
-type threadUsage struct {
-	m *Manager
-	s *session
-}
-
-func (u threadUsage) Usage(msg cli.Msg) (cli.UsageReport, bool) {
-	if r := u.m.usageReader(u.s); r != nil {
-		return r.Usage(msg)
-	}
-	return cli.UsageReport{}, false
-}
-
-// usageReader is the usage reader of s's thread's adapter, nil when it has
-// none.
-func (m *Manager) usageReader(s *session) cli.UsageReader {
-	if m.cfg.Meter == nil {
-		return nil
-	}
-	t, ok := m.host.Thread(s.thread)
-	if !ok {
-		return nil
-	}
-	ad, err := m.adapter(m.cfg.Profile(t.Profile))
-	if err != nil {
-		return nil
-	}
-	ur, _ := ad.(cli.UsageReader)
-	return ur
-}
-
 // meterResult records a turn's usage. It runs for every result, a stray
 // one too: a result outside a turn still used tokens. seq is the runner's
 // number of the result's line, 0 without a runner.
@@ -167,16 +135,15 @@ func (m *Manager) record(id string, d usage.Dims, r cli.UsageReport) []store.Usa
 // jobResult is the Launch.Result of a system job's print run
 // (V0.usage-jobs): it records the call as Fyr's own, for the thread it
 // served ("" for none, as a search).
-func (m *Manager) jobResult(job, thread string, a SystemAgent, ad cli.Adapter, effort string) func(cli.Msg) {
-	ur, ok := ad.(cli.UsageReader)
-	if m.cfg.Meter == nil || !ok {
+func (m *Manager) jobResult(job, thread string, a SystemAgent, ad cli.Adapter, effort string) func(cli.TurnEnded) {
+	if m.cfg.Meter == nil {
 		return nil
 	}
-	return func(msg cli.Msg) {
-		r, ok := ur.Usage(msg)
-		if !ok {
+	return func(res cli.TurnEnded) {
+		if res.Usage == nil {
 			return
 		}
+		r := *res.Usage
 		// A print run is one session of one turn, never resumed: no
 		// baseline to keep.
 		r.Scope = cli.PerTurn

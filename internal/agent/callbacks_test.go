@@ -3,6 +3,7 @@ package agent
 import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/claudecli"
+	"github.com/meros/fyr/internal/runner"
 )
 
 // Decision 0045 (2): the agent answers typed callbacks. These helpers drive
@@ -26,4 +27,13 @@ func initHooks(feed bool) cli.Msg {
 		return cli.Msg{}
 	}
 	return h
+}
+
+// handle feeds s one stream-json message of a claude process, as its
+// session's Events would.
+func (m *Manager) handle(s *session, msg cli.Msg) {
+	seq, _ := msg[runner.SeqKey].(int64)
+	for _, e := range claudecli.Translate(msg) {
+		m.on(s, e, seq)
+	}
 }

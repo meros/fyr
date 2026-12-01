@@ -92,7 +92,7 @@ type acpSession struct {
 	qCh        chan struct{}
 	readDone   chan struct{}
 	workerDone chan struct{}
-	out        chan cli.Msg
+	out        chan cli.Batch
 	done       chan struct{}
 	err        error
 }
@@ -146,7 +146,7 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 		qCh:            make(chan struct{}, 1),
 		readDone:       make(chan struct{}),
 		workerDone:     make(chan struct{}),
-		out:            make(chan cli.Msg, 256),
+		out:            make(chan cli.Batch, 256),
 		done:           make(chan struct{}),
 	}
 	if reattached {
@@ -158,9 +158,9 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 	return c
 }
 
-func (c *acpSession) Out() <-chan cli.Msg   { return c.out }
-func (c *acpSession) Done() <-chan struct{} { return c.done }
-func (c *acpSession) Err() error            { return c.err }
+func (c *acpSession) Events() <-chan cli.Batch { return c.out }
+func (c *acpSession) Done() <-chan struct{}    { return c.done }
+func (c *acpSession) Err() error               { return c.err }
 
 func isClosed(ch <-chan struct{}) bool {
 	select {

@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/runner"
 )
 
 // stubAdapter is a CLI adapter whose sessions are scripted in Go.
@@ -38,7 +40,7 @@ func (a *stubAdapter) CopySession(_, _, _, _ string) error { return nil }
 
 func (a *stubAdapter) Start(l cli.Launch, _ cli.Handlers) (cli.Session, error) {
 	a.starts.Add(1)
-	s := &stubSession{a: a, model: l.Model, out: make(chan cli.Msg, 64), done: make(chan struct{})}
+	s := &stubSession{a: a, model: l.Model, out: make(chan cli.Batch, 64), done: make(chan struct{})}
 	a.mu.Lock()
 	a.sessions = append(a.sessions, s)
 	a.mu.Unlock()
@@ -63,12 +65,12 @@ func (a *stubAdapter) running() int {
 type stubSession struct {
 	a     *stubAdapter
 	model string
-	out   chan cli.Msg
+	out   chan cli.Batch
 	done  chan struct{}
 	once  sync.Once
 }
 
-func (s *stubSession) Out() <-chan cli.Msg                    { return s.out }
+func (s *stubSession) Events() <-chan cli.Batch               { return s.out }
 func (s *stubSession) Done() <-chan struct{}                  { return s.done }
 func (s *stubSession) Err() error                             { return nil }
 func (s *stubSession) Interrupt(context.Context) error        { return nil }
@@ -106,9 +108,11 @@ func (s *stubSession) SendUser(content []cli.Msg, uuid string) error {
 	return nil
 }
 
+// emit sends stream-json messages as a claude session reports them.
 func (s *stubSession) emit(msgs ...cli.Msg) {
 	for _, m := range msgs {
-		s.out <- m
+		seq, _ := m[runner.SeqKey].(int64)
+		s.out <- cli.Batch{Events: claudecli.Translate(m), Seq: seq}
 	}
 }
 

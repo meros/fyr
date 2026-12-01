@@ -35,7 +35,7 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 	c.queue = append(c.queue, queuedPrompt{uuid: uuid, content: content})
 	c.mu.Unlock()
 	if busy && uuid != "" {
-		c.emit(cli.Msg{"type": "command_lifecycle", "command_uuid": uuid, "state": "queued"}, 0)
+		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Queued})
 	}
 	c.signalWorker()
 	return nil
@@ -48,7 +48,7 @@ func (c *acpSession) CancelMessage(ctx context.Context, uuid string) (bool, erro
 		if q.uuid == uuid {
 			c.queue = append(c.queue[:i], c.queue[i+1:]...)
 			c.mu.Unlock()
-			c.emit(cli.Msg{"type": "command_lifecycle", "command_uuid": uuid, "state": "cancelled"}, 0)
+			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
 			return true, nil
 		}
 	}
@@ -245,10 +245,10 @@ func (c *acpSession) promptWorker() {
 		started := func() {
 			startedOnce.Do(func() {
 				if item.uuid != "" {
-					c.emit(cli.Msg{"type": "command_lifecycle", "command_uuid": item.uuid, "state": "started"}, 0)
+					c.emit(0, cli.Delivery{MessageID: item.uuid, State: cli.Started}, cli.TurnStarted{})
 				}
 				if needInit && sid != "" {
-					c.emit(cli.Msg{"type": "system", "subtype": "init", "session_id": sid, "model": model}, 0)
+					c.emit(0, cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model})
 				}
 			})
 		}
@@ -325,13 +325,7 @@ func convertPromptBlocks(content []cli.Msg) []cli.Msg {
 }
 
 func (c *acpSession) emitAssistantText(text string, seq int64) {
-	c.emit(cli.Msg{
-		"type": "assistant",
-		"message": cli.Msg{
-			"role":    "assistant",
-			"content": []any{cli.Msg{"type": "text", "text": text}},
-		},
-	}, seq)
+	c.emitAssistant(seq, cli.Text{Text: text})
 }
 
 func (c *acpSession) flushAssistantText(seq int64) {
@@ -458,24 +452,26 @@ func (c *acpSession) closeTurn(e turnEnd) {
 		c.emitBackgroundStarted(e.added, e.all)
 	}
 	if e.command != "" {
-		c.emit(cli.Msg{"type": "command_lifecycle", "command_uuid": e.command, "state": "completed"}, 0)
+		c.emit(0, cli.Delivery{MessageID: e.command, State: cli.Completed})
 	}
-	res := cli.Msg{"type": "result", "subtype": "success", "is_error": false, "result": e.full}
+	res := cli.TurnEnded{Text: e.full, Reason: "success"}
 	switch {
 	case e.err != nil:
-		res["subtype"], res["is_error"], res["result"] = "error", true, e.err.Error()
+		res.Reason, res.IsError, res.Text = "error", true, e.err.Error()
 	case e.cancelled():
-		res["subtype"] = "interrupted"
+		res.Reason = "interrupted"
 	}
 	if e.usage != nil && e.err == nil {
-		res["usage"] = e.usage
+		if r, ok := usage(e.usage); ok {
+			res.Usage = &r
+		}
 	}
 	if e.timed {
-		res["duration_ms"] = float64(e.durMs)
+		res.Duration = time.Duration(e.durMs) * time.Millisecond
 	}
 	if e.held {
-		c.emitHeld(res, e.seq)
+		c.emitHeld(e.seq, res)
 	} else {
-		c.emit(res, e.seq)
+		c.emit(e.seq, res)
 	}
 }

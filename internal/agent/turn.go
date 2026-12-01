@@ -3,7 +3,6 @@ package agent
 import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/gitwt"
-	"github.com/meros/fyr/internal/runner"
 	"log"
 	"strings"
 	"time"
@@ -16,10 +15,12 @@ import (
 // activity, tasks, the PR), and how a run ends.
 
 func (m *Manager) read(s *session) {
-	for msg := range s.c.Out() {
-		m.handle(s, msg)
-		handled(s, msg) // V0.90: a later fyrd does not get it again
-		m.heard(s)      // V0.143
+	for b := range s.c.Events() {
+		for _, e := range b.Events {
+			m.on(s, e, b.Seq)
+		}
+		handled(s, b.Seq) // V0.90: a later fyrd does not get it again
+		m.heard(s)        // V0.143
 	}
 	<-s.c.Done()
 	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call
@@ -103,16 +104,6 @@ func (m *Manager) read(s *session) {
 			msg += ": " + core.TruncHead(strings.TrimSpace(err.Error()), 600)
 		}
 		m.observe(s.thread, core.KindProcessLost, msg)
-	}
-}
-
-// handle reads one message of the process's stream: the events it carries
-// (decision 0045), in order.
-func (m *Manager) handle(s *session, msg cli.Msg) {
-	tr := cli.StreamJSON{Usage: threadUsage{m, s}}
-	seq, _ := msg[runner.SeqKey].(int64)
-	for _, e := range tr.Translate(msg) {
-		m.on(s, e, seq)
 	}
 }
 

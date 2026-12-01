@@ -70,6 +70,15 @@ func (l *Link) Handled(m map[string]any) {
 	if !ok {
 		return
 	}
+	l.HandledSeq(seq)
+}
+
+// HandledSeq is Handled for the line numbered seq (decision 0045: a batch
+// of events names its line by number).
+func (l *Link) HandledSeq(seq int64) {
+	if seq == 0 {
+		return
+	}
 	l.amu.Lock()
 	if i := slices.Index(l.unacked, seq); i >= 0 {
 		l.unacked = slices.Delete(l.unacked, i, i+1)

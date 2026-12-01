@@ -27,7 +27,7 @@ func TestUsageReadsResult(t *testing.T) {
 	if err := json.Unmarshal([]byte(resultFixture), &m); err != nil {
 		t.Fatal(err)
 	}
-	r, ok := Adapter{}.Usage(m)
+	r, ok := usage(m)
 	if !ok {
 		t.Fatal("no report")
 	}
@@ -51,11 +51,11 @@ func TestUsageReadsResult(t *testing.T) {
 // the 5-minute kind, the API's default.
 func TestUsageWithoutSplit(t *testing.T) {
 	m := cli.Msg{"modelUsage": map[string]any{"x": map[string]any{"cacheCreationInputTokens": float64(70)}}}
-	r, ok := Adapter{}.Usage(m)
+	r, ok := usage(m)
 	if !ok || r.Models["x"].CacheWrite5m != 70 || r.Main != nil {
 		t.Fatalf("%v %+v", ok, r)
 	}
-	if _, ok := (Adapter{}).Usage(cli.Msg{"type": "result"}); ok {
+	if _, ok := usage(cli.Msg{"type": "result"}); ok {
 		t.Fatal("a result without modelUsage gave a report")
 	}
 }
@@ -64,21 +64,21 @@ func TestUsageWithoutSplit(t *testing.T) {
 // result to Launch.Result and returns its text; an errored result is an
 // error; output that is not a result is the answer as it is.
 func TestPrintReadsTheJSONResult(t *testing.T) {
-	run := func(out string) (string, cli.Msg, error) {
+	run := func(out string) (string, *cli.TurnEnded, error) {
 		p := filepath.Join(t.TempDir(), "claude")
 		if err := os.WriteFile(p, []byte("#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"+out+"\nEOF\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		var got cli.Msg
+		var got *cli.TurnEnded
 		text, err := Adapter{}.Print(context.Background(), cli.Launch{Binary: p, Dir: t.TempDir(), Auth: cli.Auth{Kind: cli.CLILogin},
-			Result: func(m cli.Msg) { got = m }}, "SYS", "hi")
+			Result: func(e cli.TurnEnded) { got = &e }}, "SYS", "hi")
 		return text, got, err
 	}
-	text, res, err := run(`{"type":"result","is_error":false,"result":" ok \n","uuid":"u"}`)
-	if err != nil || text != "ok" || res["uuid"] != "u" {
+	text, res, err := run(`{"type":"result","is_error":false,"result":" ok \n","uuid":"u","modelUsage":{"m":{"inputTokens":1}}}`)
+	if err != nil || text != "ok" || res == nil || res.Usage == nil || res.Usage.ID != "u" {
 		t.Fatalf("%q %v %v", text, res, err)
 	}
-	if _, res, err := run(`{"type":"result","is_error":true,"result":"overloaded","uuid":"u"}`); err == nil || res == nil {
+	if _, res, err := run(`{"type":"result","is_error":true,"result":"overloaded","uuid":"u"}`); err == nil || res == nil || !res.IsError {
 		t.Fatalf("an errored result: %v %v", res, err)
 	}
 	if text, res, err := run("plain words"); err != nil || text != "plain words" || res != nil {

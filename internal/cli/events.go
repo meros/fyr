@@ -9,6 +9,14 @@ import (
 // observes of an agent session. An adapter translates its protocol into
 // them; the engine reads no CLI's wire format.
 
+// Batch is the events of one line a session's process wrote, in order.
+// Seq is the runner's number of that line (V0.90), 0 when no runner holds
+// the process; the consumer acks it when it handled the batch.
+type Batch struct {
+	Events []Event
+	Seq    int64
+}
+
 // Event is one thing a session reported. The set is closed: the types below
 // are all of it.
 type Event interface{ event() }
@@ -139,6 +147,8 @@ type TurnEnded struct {
 	// Reason is the CLI's word for how it ended (success, error_max_turns, …).
 	Reason   string
 	Duration time.Duration
+	// Turns is how many model turns it took, 0 when not said.
+	Turns int
 	// Usage is the turn's report, nil when the CLI gave none (decision 0041).
 	Usage *UsageReport
 }
@@ -219,20 +229,15 @@ func (b Text) JSON() json.RawMessage {
 
 func (b Thinking) JSON() json.RawMessage { return rawOr(b.raw, map[string]any{"type": "thinking"}) }
 
+// A block an adapter builds encodes as agycli's messages always did (V0.typed-events-adapters):
+// a nil input is null, and is_error is always there.
+
 func (b ToolCall) JSON() json.RawMessage {
-	in := b.Input
-	if in == nil {
-		in = map[string]any{}
-	}
-	return rawOr(b.raw, map[string]any{"type": "tool_use", "id": b.ID, "name": b.Name, "input": in})
+	return rawOr(b.raw, map[string]any{"type": "tool_use", "id": b.ID, "name": b.Name, "input": b.Input})
 }
 
 func (b ToolResult) JSON() json.RawMessage {
-	m := map[string]any{"type": "tool_result", "tool_use_id": b.ToolUseID, "content": b.Text}
-	if b.IsError {
-		m["is_error"] = true
-	}
-	return rawOr(b.raw, m)
+	return rawOr(b.raw, map[string]any{"type": "tool_result", "tool_use_id": b.ToolUseID, "content": b.Text, "is_error": b.IsError})
 }
 
 func (b Image) JSON() json.RawMessage {
