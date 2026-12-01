@@ -6,7 +6,7 @@ import { initialBuildWatch, observeBuildId } from "./buildid.ts";
 import { HELD_COMMIT, MOCK_COMMANDS, MOCK_HELD, MOCK_PREVIEWS, MOCK_SHOTS, createMockServer, mockHosts, setMockHostOrder, trustMockLab } from "./mock.ts";
 import { mockChanges, mockFilePatch } from "./mock-changes.ts";
 import { mockFileStat, mockFileText, mockFileUrl } from "./mock-files.ts";
-import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
+import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockThreadLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
 import { decodeHosts } from "./hosts.ts";
@@ -654,6 +654,11 @@ export function createMockApi(scenario: string): Api {
     },
     async commands() {
       return answer(() => MOCK_COMMANDS);
+    },
+    async threadLoad(host, threadId, procs) {
+      const id = bare(host, threadId);
+      const row = (load as HostLoad[]).flatMap((h) => h.threads ?? []).find((t) => t.id === id) ?? null;
+      return answer(() => mockThreadLoad(row, !!procs));
     },
     async changes(host, threadId) {
       return answer(() => mockChanges(bare(host, threadId)));

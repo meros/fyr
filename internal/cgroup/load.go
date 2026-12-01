@@ -187,6 +187,10 @@ type Sampler struct {
 	// critNoted / wasCrit: rate-limit OnCritical to entry into StallWorst or once per TriggerFresh.
 	critNoted time.Time
 	wasCrit   bool
+	// V0.thread-load-header: each thread's last ten minutes, and the last
+	// process read of each thread the header asked about.
+	hist  loadHistory
+	procs procReads
 }
 
 // Get returns the load, read now or at most MinGap ago; the slots and the
@@ -285,6 +289,7 @@ func (s *Sampler) Tick() {
 		s.clis.Store(&c)
 	}
 	l := s.get()
+	s.hist.add(l.Threads, s.now())
 	if s.Services != nil { // V0.services-not-jobs: before the detector, which leaves them out
 		ids := make([]string, 0, len(l.Threads))
 		for _, t := range l.Threads {

@@ -235,6 +235,7 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("GET /api/usage", s.usage)
 	mux.HandleFunc("GET /api/usage/overhead", s.usageOverhead)
 	mux.HandleFunc("GET /api/load", s.load)
+	mux.HandleFunc("GET /api/threads/{id}/load", s.threadLoad)
 	mux.HandleFunc("POST /api/board/visit", s.boardVisit)
 	mux.HandleFunc("POST /api/search", s.search)
 	// V0.102: the repos and the owner's auto-merge setting of each.
@@ -1073,6 +1074,40 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 	l := s.Load.Get()
 	l.Host = s.hostName()
 	api.WriteJSON(w, 200, []cgroup.Load{l})
+}
+
+// threadLoad answers GET /api/threads/{id}/load (V0.thread-load-header): the
+// thread's CPU and memory over the last ten minutes, its memory peak, and with
+// ?procs=1 the processes in its cgroup (read now, so only when asked).
+func (s *Server) threadLoad(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	type reply struct {
+		Every   int                 `json:"every"` // seconds between two points
+		History []cgroup.LoadPoint  `json:"history"`
+		Peak    uint64              `json:"peak,omitempty"`
+		Procs   *cgroup.ThreadProcs `json:"procs,omitempty"`
+	}
+	out := reply{Every: int(cgroup.HistoryEvery / time.Second), History: []cgroup.LoadPoint{}}
+	if s.Load == nil {
+		if r.URL.Query().Get("procs") == "1" {
+			out.Procs = &cgroup.ThreadProcs{Procs: []cgroup.ProcLoad{}}
+		}
+		api.WriteJSON(w, 200, out)
+		return
+	}
+	if h := s.Load.History(id); h != nil {
+		out.History = h
+	}
+	for _, t := range s.Load.Get().Threads {
+		if t.ID == id {
+			out.Peak = t.Peak
+		}
+	}
+	if r.URL.Query().Get("procs") == "1" {
+		p := s.Load.Procs(id)
+		out.Procs = &p
+	}
+	api.WriteJSON(w, 200, out)
 }
 
 // boardVisit is the owner opening the Changes board (V0.98 (3)): the host

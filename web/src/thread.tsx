@@ -13,6 +13,7 @@ import { currentDecision } from "./decode.ts";
 import { StateChip } from "./state-chip.tsx";
 import { AgentPill, threadAgent } from "./agent-ui.tsx";
 import { UsageChip } from "./usage-ui.tsx";
+import { ThreadMeters } from "./thread-load-ui.tsx";
 import { HandoverLinkBar } from "./handover-ui.tsx";
 import { type CardState } from "./question.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
@@ -136,6 +137,8 @@ export function ThreadPane(p: ThreadPaneProps) {
           <div class="tt" title={t.title}>
             {t.title || "Untitled"}
           </div>
+          {/* V0.thread-load-header: CPU and memory with their last ten minutes; a press lists the processes */}
+          <ThreadMeters t={t} />
           <div class="acts">
             {st === "failed" && (
               <button class="btn" disabled={!isAvailable(t, "thread.retry")} title={unavailableReason(t, "thread.retry") ?? "Retry (r)"} onClick={() => p.onRun("thread.retry")}>
