@@ -110,6 +110,9 @@ type Episode struct {
 	PeakMem   uint64  `json:"peakMem"`
 	MeanCores float64 `json:"meanCores"`
 	Paused    bool    `json:"paused"`
+	// MemOver: its memory crossed the memory threshold at some reading
+	// (V0.heavy-detection: the command is learned on this first episode).
+	MemOver bool `json:"memOver,omitempty"`
 }
 
 type hread struct {
@@ -138,6 +141,7 @@ type episode struct {
 	cpu                         float64
 	mem                         uint64
 	overCPU, overMem, memOver   bool
+	everMemOver                 bool
 }
 
 type dthread struct {
@@ -245,7 +249,7 @@ func (d *Detector) FlagNow(now time.Time) string {
 		return ""
 	}
 	d.threads[pick].ep = &episode{since: now, firstOver: now.Add(-d.window), window: d.window,
-		mem: most, peak: most, overMem: true, memOver: true}
+		mem: most, peak: most, overMem: true, memOver: true, everMemOver: true}
 	d.publishLocked()
 	return pick
 }
@@ -348,6 +352,7 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 			ep.cpu, ep.mem = cpuUse, memUse
 			ep.overCPU, ep.overMem = cpuUse >= cpuThr/10, float64(memUse) >= memThr/10
 			ep.memOver = float64(memUse) >= memThr
+			ep.everMemOver = ep.everMemOver || ep.memOver
 			ep.queued = in.Queued[r.Thread]
 			ep.peak = max(ep.peak, memUse)
 			if r.CPU != nil {
@@ -394,7 +399,7 @@ func (d *Detector) emit(ended []Episode) {
 }
 
 func (e *episode) record(thread string, now time.Time, idle Level) Episode {
-	ep := Episode{Thread: thread, Command: e.command, Start: e.since, End: now, PeakMem: e.peak, Paused: e.paused}
+	ep := Episode{Thread: thread, Command: e.command, Start: e.since, End: now, PeakMem: e.peak, Paused: e.paused, MemOver: e.everMemOver}
 	if e.cpuN > 0 {
 		ep.MeanCores = e.cpuSum / float64(e.cpuN)
 	}

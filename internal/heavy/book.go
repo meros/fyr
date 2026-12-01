@@ -35,6 +35,8 @@ const (
 	// MaxSuggestions is how many suggestions are kept, the newest first.
 	MaxSuggestions = 30
 	// LearnAfter is how many undeclared episodes make a command a heavy job.
+	// V0.heavy-detection: one that crossed the memory threshold or was frozen
+	// (Seen.Over) is learned on its first; CPU alone still takes LearnAfter.
 	LearnAfter = 3
 	// HardMemory is how far an undeclared episode's memory grows before its
 	// command is learned hard at once (V0.undeclared-hard-learn): a learned
@@ -51,6 +53,9 @@ type Seen struct {
 	Memory  uint64  // peak bytes above the idle level
 	CPU     float64 // mean cores
 	Seconds int     // how long it ran
+	// Over: it crossed the undeclared memory threshold, or the guard froze it
+	// (V0.heavy-detection: such a command is learned on its first episode).
+	Over bool
 }
 
 // Suggestion is a command seen behind undeclared work, not yet learned.
@@ -160,9 +165,12 @@ func (b *Book) applyLocked() error {
 	ps := slices.Clone(b.Base)
 	var learned []Pattern
 	for _, a := range b.added {
-		if a.Learned && !a.Hard {
-			learned = append(learned, Pattern{Name: a.Name, Re: a.Pattern})
-		} else {
+		switch {
+		case a.Learned && !a.Hard:
+			learned = append(learned, Pattern{Name: a.Name, Re: `(?:` + a.Pattern + `)` + wordEnd})
+		case a.Learned:
+			ps = append(ps, Pattern{Name: a.Name, Re: `(?:` + a.Pattern + `)` + wordEnd})
+		default:
 			ps = append(ps, Pattern{Name: a.Name, Re: a.Pattern})
 		}
 	}
@@ -217,7 +225,7 @@ func (b *Book) Saw(s Seen) (matched bool) {
 	x.Threads = len(x.ThreadIDs)
 	x.LastThread, x.LastAt = s.Thread, s.At
 	x.Memory, x.CPU, x.Seconds = max(x.Memory, s.Memory), max(x.CPU, s.CPU), max(x.Seconds, s.Seconds)
-	if (x.Seen >= LearnAfter || big) && b.learnLocked(x, big) {
+	if (x.Seen >= LearnAfter || big || s.Over) && b.learnLocked(x, big) {
 		b.save(suggestionsKey, b.sugg)
 		b.publishLocked()
 		return false
@@ -333,7 +341,7 @@ func (b *Book) Remove(pattern string) bool {
 // are usually just the last thing the thread ran. V0.freeze-fast-class-name:
 // nor is a filter at the end of a pipeline (`| tail -8`, `| cut -c1-100`) or a
 // wrapper left bare; on 20 Nov a learned "cut" held a diagnostic grep as a job.
-var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|find|xargs|time|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
+var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|find|xargs|kill|pkill|killall|ps|pgrep|stat|du|df|free|uptime|which|time|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
 
 // bareWrapper is a wrapper left without the command it runs.
 var bareWrapper = regexp.MustCompile(`^(?:nix\s+develop|nix-shell)(?:\s+-\S*)*\s*$`)
@@ -356,9 +364,13 @@ var redirect = regexp.MustCompile(`^\d*[<>]`)
 // develop` or `nix-shell` (a wrapper whose command was not seen), a pattern
 // that starts with a redirect (`2>&1`), and one with a quote in it: a word
 // cut out of a quoted argument (`Tests "`, `nix-shell '`).
+//
+// V0.heavy-detection: so is a process tool (`kill`, `pkill`, `ps`): a learned
+// "kill" held a grep for a word that began with it. So is a variable as the
+// program (`$T --noEmit`): its value differs from one line to the next.
 func Trivial(pattern string) bool {
 	p := strings.TrimSpace(strings.ReplaceAll(pattern, `\`, ""))
-	if trivial.MatchString(p) || redirect.MatchString(p) || strings.ContainsAny(p, `"'`) || bareWrapper.MatchString(p) {
+	if trivial.MatchString(p) || redirect.MatchString(p) || strings.HasPrefix(p, "$") || strings.ContainsAny(p, `"'`) || bareWrapper.MatchString(p) {
 		return true
 	}
 	f := strings.Fields(p)
