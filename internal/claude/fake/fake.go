@@ -37,6 +37,9 @@
 //	merge U  calls mcp__fyr__change_request {change: U, ask: merge}
 //	         over HTTP from --mcp-config and reports the tool's text
 //	gate     asks the PreToolUse hook about "gh pr merge 1" and reports it
+//	heavy    makes one Bash call "make test", asks the PreToolUse hook and
+//	         replies "hook: <decision>|<reason>|<additionalContext>|timeout=<the
+//	         gate matcher's timeout from initialize>"
 //	mcpstatus reports whether the MCP server answered at startup, as the
 //	         real CLI connects its MCP servers before the first turn
 //	tool N   runs a tool for N ms, asks the PostToolUse hook and replies
@@ -112,6 +115,8 @@ var (
 	pmu        sync.Mutex
 	pending    = map[string]chan msg{}
 	interrupt  = make(chan struct{}, 1)
+	// gateTimeout: the timeout initialize gave the PreToolUse matcher (V0.heavy-hold-in-call).
+	gateTimeout atomic.Value
 	session    = "fake-session"
 	mcpURL     string
 	mcpAuth    string
@@ -439,6 +444,10 @@ func Main() {
 				hooks, _ := req["hooks"].(msg)
 				_, stopHook = hooks["Stop"]
 				_, postHook = hooks["PostToolUse"]
+				if pre, _ := hooks["PreToolUse"].([]any); len(pre) > 0 {
+					m0, _ := pre[0].(msg)
+					gateTimeout.Store(fmt.Sprint(m0["timeout"]))
+				}
 				// V0.79: a built-in, a terminal-only one and a skill, in the
 				// CLI's shape.
 				resp = msg{"commands": []any{
@@ -591,6 +600,21 @@ func turn(text string) (took []queued) {
 			"input": msg{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": msg{"command": "gh pr merge 1 --squash"}}})
 		hso, _ := r["hookSpecificOutput"].(msg)
 		assistant(msg{"type": "text", "text": fmt.Sprintf("hook: %v %v", hso["permissionDecision"], hso["permissionDecisionReason"])})
+		result(false, "success", "done")
+	case "heavy":
+		// V0.heavy-hold-in-call: one Bash call whose gate hook may be held;
+		// the reply says how it was answered.
+		assistant(msg{"type": "tool_use", "id": "tu_heavy", "name": "Bash", "input": msg{"command": "make test"}})
+		r := request("hookh", msg{"subtype": "hook_callback", "callback_id": "gate", "tool_use_id": "tu_heavy",
+			"input": msg{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": msg{"command": "make test"}}})
+		if r == nil {
+			result(true, "error_during_execution", "")
+			break
+		}
+		hso, _ := r["hookSpecificOutput"].(msg)
+		write(msg{"type": "user", "session_id": session, "parent_tool_use_id": nil, "message": msg{"role": "user",
+			"content": []any{msg{"type": "tool_result", "tool_use_id": "tu_heavy", "content": "ok"}}}})
+		assistant(msg{"type": "text", "text": fmt.Sprintf("hook: %v|%v|%v|timeout=%v", hso["permissionDecision"], hso["permissionDecisionReason"], hso["additionalContext"], gateTimeout.Load())})
 		result(false, "success", "done")
 	case "mcpstatus":
 		assistant(msg{"type": "text", "text": "mcp: " + mcpAtStart})

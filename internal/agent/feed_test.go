@@ -29,6 +29,8 @@ type feedHost struct {
 	queue   []core.Notice
 	takes   []core.Point
 	summary string
+	// summaries: every summary, in order (V0.heavy-hold-in-call).
+	summaries []string
 }
 
 func (h *feedHost) Apply(in core.Input) (any, error) {
@@ -47,6 +49,7 @@ func (h *feedHost) Apply(in core.Input) (any, error) {
 	case core.KindDigest:
 		if d := in.Args.(core.DigestArgs); d.Summary != "" {
 			h.summary = d.Summary
+			h.summaries = append(h.summaries, d.Summary)
 		}
 	}
 	return nil, nil

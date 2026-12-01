@@ -18,8 +18,15 @@ import (
 // the queue, and the reason says so. A learned command never waits: its pattern
 // is a best guess, so it takes a free share or simply runs.
 func (e *Engine) HeavyGate(c HeavyCall) string {
+	r, _ := e.heavyGate(c)
+	return r
+}
+
+// heavyGate is HeavyGate, and why it refused in a few words, for the line the
+// agent gets when the command runs after a wait (V0.heavy-hold-in-call).
+func (e *Engine) heavyGate(c HeavyCall) (string, string) {
 	if c.Class == "" || e.Slots == nil || e.Slots.Off() {
-		return ""
+		return "", ""
 	}
 	soft := e.HeavySoft != nil && e.HeavySoft(c.Class)
 	e.heavyMu.Lock()
@@ -33,8 +40,8 @@ func (e *Engine) HeavyGate(c HeavyCall) string {
 	if rerun {
 		soft = false
 	}
-	if r := e.gateHold(c, soft); r != "" {
-		return r
+	if r, why := e.gateHold(c, soft); r != "" {
+		return r, why
 	}
 	e.setGateHold(c.Thread, "") // V0.gate-hold-visible: not held now
 	kind := heavy.KindOf(c.Class)
@@ -88,11 +95,11 @@ func (e *Engine) HeavyGate(c HeavyCall) string {
 				e.mu.Unlock()
 				log.Printf("guard: rerun admitted thread=%s class=%q", c.Thread, entry)
 			}
-			return ""
+			return "", ""
 		}
 	}
 	if soft && !waitsToGrow {
-		return ""
+		return "", ""
 	}
 	s := e.Slots.Snapshot()
 	for i, w := range s.Waiting {
@@ -100,22 +107,26 @@ func (e *Engine) HeavyGate(c HeavyCall) string {
 			if e.HeavyRefused != nil {
 				e.HeavyRefused(c.Class) // an added pattern counts its refusals
 			}
-			why := ""
+			waiting := ""
 			if i == 0 && s.Why != "" {
-				why = " Waiting: " + s.Why + "."
+				waiting = " Waiting: " + s.Why + "."
 			}
-			head := fmt.Sprintf("Heavy job (%s): %s has no room for it yet, so it is queued (%d ahead; it needs %s).%s Do not work around this.", c.Class, e.hostName(), i, strings.TrimPrefix(jobShare(s, w.Owner), "≈ "), why)
+			head := fmt.Sprintf("Heavy job (%s): %s has no room for it yet, so it is queued (%d ahead; it needs %s).%s Do not work around this.", c.Class, e.hostName(), i, strings.TrimPrefix(jobShare(s, w.Owner), "≈ "), waiting)
 			e.noteRefused(c) // V0.subagent-admission
+			why := "the host had no room for it"
+			if rerun {
+				why = "it reruns a job Fyr killed for memory"
+			}
 			if c.Subagent {
 				// A subagent cannot wait for a message: on 2026-11-19 one
 				// sent the same queued check four times. V0.subagent-admission:
 				// the admission reaches it at its next tool call while it runs.
-				return head + subagentWait("it is admitted", "queued")
+				return head + subagentWait("it is admitted", "queued"), why
 			}
-			return head + " Fyr tells you in a [Fyr] message when it is admitted; run the command again then. Do other work meanwhile or end your turn."
+			return head + " Fyr tells you in a [Fyr] message when it is admitted; run the command again then. Do other work meanwhile or end your turn.", why
 		}
 	}
-	return "" // neither held nor queued: the pool changed under us, let it run
+	return "", "" // neither held nor queued: the pool changed under us, let it run
 }
 
 // cheaperThanHold says c is another command whose class needs no more than the
@@ -200,7 +211,7 @@ func (e *Engine) noteGrant(c HeavyCall) {
 // threads one at a time. Until the gate's hold is empty a new command of such
 // a thread waits its turn behind them, and a released thread's next command
 // runs (it is marked as run, which paces the next release).
-func (e *Engine) gateHold(c HeavyCall, soft bool) string {
+func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 	e.mu.Lock()
 	short := e.gs.Short
 	since, released := e.gateReleased[c.Thread]
@@ -214,7 +225,7 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) string {
 			e.gateRan = e.Now()
 			e.mu.Unlock()
 		}
-		return ""
+		return "", ""
 	}
 	h, holds := e.Slots.Holding(c.Thread)
 	if !guard.GateHolds(true, holds, h.Priority, soft) {
@@ -226,7 +237,7 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) string {
 			delete(e.gateHeld, c.Thread)
 		}
 		e.mu.Unlock()
-		return ""
+		return "", ""
 	}
 	e.mu.Lock()
 	if e.gateHeld == nil {
@@ -259,19 +270,21 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) string {
 		e.setGateHold(c.Thread, fmt.Sprintf("memory recovered on %s; the held heavy commands run one at a time, and the %s command waits its turn", e.hostName(), c.Class))
 		head := fmt.Sprintf("Heavy job (%s): memory has just recovered on %s, and Fyr lets the heavy commands it held run one at a time, so they do not fill it again (%d ahead). It did not run. Do not work around this.", c.Class, e.hostName(), ahead)
 		e.noteRefused(c) // V0.subagent-admission
+		why := "memory had just recovered, and the held commands start one at a time"
 		if c.Subagent {
-			return head + subagentWait("its turn comes", "held")
+			return head + subagentWait("its turn comes", "held"), why
 		}
-		return head + " Fyr tells you in a [Fyr] message when it is its turn; run the command again then. Do other work meanwhile or end your turn."
+		return head + " Fyr tells you in a [Fyr] message when it is its turn; run the command again then. Do other work meanwhile or end your turn.", why
 	}
 	e.guardOnce(e.Now(), "gate:"+c.Thread, fmt.Sprintf("held at the gate thread=%s class=%q admitted=%t learned=%t: memory is short; a new heavy command waits before a running one is frozen", c.Thread, c.Class, holds, soft))
 	e.setGateHold(c.Thread, fmt.Sprintf("memory is short on %s; the %s command runs when it recovers", e.hostName(), c.Class))
 	head := fmt.Sprintf("Heavy job (%s): memory is short on %s, so Fyr holds new heavy commands until it recovers instead of pausing ones that run. It did not run. Do not work around this.", c.Class, e.hostName())
 	e.noteRefused(c) // V0.subagent-admission
+	why := "memory was short"
 	if c.Subagent {
-		return head + subagentWait("memory has recovered", "held")
+		return head + subagentWait("memory has recovered", "held"), why
 	}
-	return head + " Fyr tells you in a [Fyr] message when memory has recovered; run the command again then. Do other work meanwhile or end your turn."
+	return head + " Fyr tells you in a [Fyr] message when memory has recovered; run the command again then. Do other work meanwhile or end your turn.", why
 }
 
 // subagentWait is the end of a subagent's refusal (V0.subagent-admission):

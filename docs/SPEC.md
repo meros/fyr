@@ -1682,7 +1682,7 @@ The values below come from the resource spike on the owner's machine (32 GB, 8 c
   - Never interrupt a `user` run.
   - A run that is paused three times in one day ends `failed` with class `stalled` on its next pause.
 - **Condition `capacity {class, host}`.** State kind. True when that host has a free slot in the class. For another host (post-v1), the governor reads the peer's `resource.level` from the replica.
-- **Heavy tool calls in the gate (12.3).** A heavy call waits for a slot for at most 5 min, with the Wait "waiting for build slot". While it waits, its run's session slot is released and taken again before the call starts. After 5 min the gate denies the call with the reason "No build slot for 5 min. Try again later, or run a smaller test." (K20).
+- **Heavy tool calls in the gate (12.3).** A heavy call waits inside its tool call until it is admitted, for at most 10 min (V0.heavy-hold-in-call): in the pool's queue, at the memory gate, in its paced release, or as the rerun of a job Fyr killed. The thread shows as waiting with the reason, and the command then runs with one line on why time passed. The owner's message or Stop ends the wait with a deny that says whether the place is kept; a process that ends drops it. Past 10 min the gate denies the call with the reason, keeps the place, and wakes the thread once when it is admitted (K20).
 
 ## 9. Cross-thread awareness (R8)
 

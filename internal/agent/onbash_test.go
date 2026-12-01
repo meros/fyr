@@ -10,7 +10,7 @@ import (
 func TestS1GateHookHearsBashCommands(t *testing.T) {
 	var got [][2]string
 	m := New(&stubHost{}, Config{})
-	m.SetOnBash(func(c BashCall) string { got = append(got, [2]string{c.Thread, c.Command}); return "" }, nil)
+	m.SetOnBash(func(c BashCall) BashAnswer { got = append(got, [2]string{c.Thread, c.Command}); return BashAnswer{} }, nil)
 	s := &session{thread: "t_a"}
 	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "make test"}})
 	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "agent_id": "sub1", "tool_input": map[string]any{"command": "yarn screenshot:diff"}})
@@ -23,11 +23,11 @@ func TestS1GateHookHearsBashCommands(t *testing.T) {
 // V0.209: a reason from OnBash (a full host) refuses the command with that reason, for the agent to read.
 func TestH174GateHookRefusesWithTheReason(t *testing.T) {
 	m := New(&stubHost{}, Config{})
-	m.SetOnBash(func(c BashCall) string {
+	m.SetOnBash(func(c BashCall) BashAnswer {
 		if c.Command == "make test" {
-			return "Heavy job (make test): no room yet"
+			return BashAnswer{Deny: "Heavy job (make test): no room yet"}
 		}
-		return ""
+		return BashAnswer{}
 	}, nil)
 	s := &session{thread: "t_a"}
 	out := m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "make test"}})
@@ -46,7 +46,7 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 	var got BashCall
 	var done []string
 	m := New(&stubHost{}, Config{})
-	m.SetOnBash(func(c BashCall) string { got = c; return "" }, func(th, id string) { done = append(done, th+" "+id) })
+	m.SetOnBash(func(c BashCall) BashAnswer { got = c; return BashAnswer{} }, func(th, id string) { done = append(done, th+" "+id) })
 	s := &session{thread: "t_a"}
 	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_use_id": "tu1", "tool_input": map[string]any{"command": "make test", "run_in_background": true}})
 	if got != (BashCall{Thread: "t_a", Command: "make test", ToolUse: "tu1", Background: true}) {
@@ -61,7 +61,7 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 // V0.job-limits: a runner that ignores its cgroup gets the gate hook's notice as context; the command still runs.
 func TestJobLimitsGateHookNamesTheWorkerFlag(t *testing.T) {
 	m := New(&stubHost{}, Config{})
-	m.SetOnBash(func(BashCall) string { return "" }, nil)
+	m.SetOnBash(func(BashCall) BashAnswer { return BashAnswer{} }, nil)
 	m.SetJobHints(nil, func(_, c string) string {
 		if c == "npx playwright test" {
 			return "add --workers=3"
