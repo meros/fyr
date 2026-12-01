@@ -27,7 +27,7 @@ type Watcher struct {
 	// On reports the owner's Auto-update setting; nil is on.
 	On func() bool
 	// Start runs the install of sha (the same path as an owner's or an
-	// agent's ask), in the background.
+	// agent's ask), in the background; nil is D's release install.
 	Start func(sha string)
 	Now   func() time.Time
 
@@ -208,5 +208,7 @@ func (w *Watcher) Step(ctx context.Context) {
 	log.Printf("update: installing release %s", release.Short(wt.SHA))
 	if w.Start != nil {
 		w.Start(wt.SHA)
+	} else {
+		d.startDeploy("deployable", wt.SHA)
 	}
 }

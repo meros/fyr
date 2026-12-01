@@ -89,7 +89,10 @@ func main() {
 	// agents) uses its own login and `gh auth login` can run.
 	updaterToken = deploy.TakeEnvToken()
 	os.MkdirAll(*data, 0o700)
-	cfg := loadConfig(*cfgPath)
+	cfg, err := loadConfig(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
 	// A systemd unit has a minimal PATH; agents need the user's tools: the
 	// config's agentPath, the login shell's PATH (V0.linux-without-nix) and
 	// the profile folders that exist (decision 0007).
@@ -106,12 +109,23 @@ func main() {
 	}
 	// Decision 0037: tools installed by the setup wizard (e.g. gh into <data>/tools).
 	setup.EnsureToolsOnPath(filepath.Join(*data, "tools"))
-	cfg.override(*listen, *ownerLogin, *role, *hostsFlag, *hostListen)
+	if err := cfg.override(*listen, *ownerLogin, *role, *hostsFlag, *hostListen); err != nil {
+		log.Fatal(err)
+	}
 	if *peersFlag != "" || len(cfg.Peers) > 0 {
 		log.Printf("peers: ignored; the old discovery is gone, installs pair instead (fyr pair; V0.retire-discovery)")
 	}
 	if *wellKnownListen != "" {
 		cfg.WellKnownListen = *wellKnownListen
+	}
+	// V0.config-validate: every problem is said once, here, before any
+	// wiring; a fatal one stops fyrd.
+	problems := cfg.validate()
+	for _, p := range problems {
+		log.Printf("config: %v", p)
+	}
+	if err := fatalProblem(problems); err != nil {
+		log.Fatalf("config: %v", err)
 	}
 	var webFS fs.FS = web.Dist()
 	if *webDir != "" {
@@ -224,9 +238,6 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 // serveFront runs fyrd as a front only (V0.51): the client and the browser
 // API, from the configured hosts; no threads, no store.
 func serveFront(cfg config, webFS fs.FS, name, data string) {
-	if len(cfg.Hosts) == 0 {
-		log.Fatal("a front needs hosts (config hosts or -hosts name=url,…)")
-	}
 	// V0.54: a front keeps device data only (push keys and subscriptions).
 	st, err := store.Open(filepath.Join(data, "fyr.db"))
 	if err != nil {

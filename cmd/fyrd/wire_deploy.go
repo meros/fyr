@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
-	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/github"
@@ -78,27 +76,10 @@ func (w *wiring) wireDeploy() {
 	// V0.updater-token-only: github.env's token is the updater's alone.
 	dep.Releases = &deploy.Releases{Repo: cfg.UpdateRepo, Key: cfg.UpdateKey, Channel: cfg.UpdateChannel, Token: deploy.TokenFromEnv(updaterToken), KV: h.st, HTTP: &http.Client{Timeout: releaseHTTPTimeout}}
 	dep.LiveVersion = version
-	// V0.versioned-releases: the channel; a bad one follows main, said once.
-	if _, err := deploy.ParseChannel(cfg.UpdateChannel); err != nil {
-		log.Printf("%v: following main", err)
-	}
+	// The channel and updateKey were checked with the config (config.validate).
 	log.Printf("update channel %s; this is %s", dep.Releases.ChannelName(), versionLine())
-	if fp, builtIn, err := dep.Releases.KeyInfo(); err != nil {
-		log.Printf("updateKey in the config is not an ed25519 public key (%v): no release will verify", err)
-	} else {
+	if fp, builtIn, err := dep.Releases.KeyInfo(); err == nil {
 		log.Printf("releases from %s, verified with %s%s", dep.Releases.Name(), fp, map[bool]string{true: " (built in)", false: " (updateKey)"}[builtIn])
-	}
-	// V0.111, #159: an ask without a checkout installs the newest release by
-	// itself; a local build of a checkout always waits for the owner's press.
-	deployGate := func(ctx context.Context, dir string) (string, string) {
-		if dir != "" {
-			return "", "a local build of " + dir + " needs your press (it is not a CI release)"
-		}
-		sha, err := dep.Releases.Deployable(ctx)
-		if err != nil {
-			return "", err.Error()
-		}
-		return sha, ""
 	}
 	dep.OnIdle = eng.AutoDeploySweep
 	// V0.host-updates: the fronts follow this host's update state live.
@@ -107,41 +88,13 @@ func (w *wiring) wireDeploy() {
 			eng.Hub.Send(stream.FrameUpdate, dep.Summary())
 		}
 	}
-	// #153: follow `deployable`, batched by a quiet period.
-	watcher := &deploy.Watcher{D: dep, On: func() bool { return eng.AutoDeploy().On }, Start: func(sha string) {
-		go func() {
-			req := core.EffectReq{ID: engine.NewID("fx_"), Action: core.FyrDeploy, Args: map[string]any{"commit": sha, "trigger": "deployable"}}
-			if _, err := dep.Deploy(context.Background(), "", req, ""); err != nil && !errors.Is(err, core.ErrReportLater) {
-				log.Printf("update %s: %v", sha, err)
-			}
-		}()
-	}}
+	// #153: follow `deployable`, batched by a quiet period; the watcher
+	// installs through dep (Deployer.startDeploy).
+	watcher := &deploy.Watcher{D: dep, On: func() bool { return eng.AutoDeploy().On }}
 	if cfg.UpdateQuietMinutes > 0 {
 		watcher.Quiet = func() time.Duration { return time.Duration(cfg.UpdateQuietMinutes) * time.Minute }
 	}
 	watcher.Every = time.Duration(cfg.UpdateEveryMinutes) * time.Minute
-	// V0.126: Update now / Back to release (owner only): the newest release,
-	// at once, ending a local build's pause.
-	// V0.host-updates: the press is also the retry of a release held back
-	// as bad here; if it fails again it is marked again.
-	// V0.update-now-fresh: it reads `deployable` at once (not the hourly
-	// read) and skips the quiet period; the watcher reads it again too, so
-	// the host's update state follows.
-	updateNow := func() error {
-		if dep.Busy() {
-			return errors.New("An update runs already")
-		}
-		dep.Unpause()
-		dep.ClearBad()
-		go func() {
-			req := core.EffectReq{ID: engine.NewID("fx_"), Action: core.FyrDeploy, Args: map[string]any{"trigger": "owner"}}
-			if _, err := dep.Deploy(context.Background(), "", req, ""); err != nil && !errors.Is(err, core.ErrReportLater) {
-				log.Printf("update now: %v", err)
-			}
-		}()
-		watcher.Kick()
-		return nil
-	}
 	serveTarget := "unix:" + session.SocketPath(data, session.ServeSocket)
 	if runtime.GOOS == "darwin" {
 		if cfg.WellKnownListen != "" {
@@ -191,7 +144,7 @@ func (w *wiring) wireDeploy() {
 			return setup.PeerInfo{Paired: paired, Candidates: len(pe.Candidates(ctx))}
 		},
 	}
-	eng.DeployDeps = engine.DeployDeps{DeployGate: deployGate, DeployBusy: dep.Busy, DeployNow: dep.DeployNow /* V0.83: the owner's Restart now */, UpdateNow: updateNow,
+	eng.DeployDeps = engine.DeployDeps{DeployGate: dep.Gate /* V0.111 */, DeployBusy: dep.Busy, DeployNow: dep.DeployNow /* V0.83: the owner's Restart now */, UpdateNow: func() error { return dep.UpdateNow(watcher.Kick) }, /* V0.126 */
 		SetupFix: func(action string, args map[string]any) (any, error) {
 			return setupChecker.Fix(context.Background(), action, args)
 		}}
