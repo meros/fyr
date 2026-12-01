@@ -82,9 +82,10 @@ type Server struct {
 	Load *cgroup.Sampler
 	// HandoverPlan says which rung a handover would use (V0.45); optional.
 	HandoverPlan func(threadID, profile string) agent.Plan
-	// HandoverExport and HandoverImport carry sessions across hosts (decision 0039, V0.trans-host-handover); optional.
+	// HandoverExport carries a session to another host (decision 0039,
+	// V0.trans-host-handover); optional. The import side is the engine's
+	// HandIn with its HandoverIn dependency (V0.engine-handin).
 	HandoverExport func(threadID string, wantBrief bool, targetLabel string) (agent.ExportAgentData, error)
-	HandoverImport func(threadID string, req agent.HandoverInReq) (agent.HandoverInResult, error)
 	// ProfileList is the current profiles (the providers, V0.50); it wins
 	// over Profiles. Optional.
 	ProfileList func() []provider.Profile
@@ -240,8 +241,8 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("POST /api/search", s.search)
 	// V0.102: the repos and the owner's auto-merge setting of each.
 	mux.HandleFunc("GET /api/autoMerge", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoMergeRepos()) })
-	// V0.111: the owner's auto-deploy setting.
 	mux.HandleFunc("GET /api/systemAgents", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.SystemAgentsView()) }) // V0.115
+	// V0.111: the owner's auto-deploy setting.
 	mux.HandleFunc("GET /api/autoDeploy", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoDeploy()) })
 	// Decision 0037: the host's setup wizard checks (real host state, never a stored flag).
 	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, r *http.Request) {

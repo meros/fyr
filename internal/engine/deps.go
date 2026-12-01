@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/github"
@@ -60,6 +61,10 @@ type AgentDeps struct {
 	// ProfileExists checks the target of thread.handover (V0.45); nil
 	// accepts any.
 	ProfileExists func(id string) bool
+	// HandoverIn starts the session of a thread handed in from another host
+	// (the agent manager's 3-rung ladder, V0.trans-host-handover); HandIn
+	// calls it (V0.engine-handin). nil: this host takes no hand-ins.
+	HandoverIn func(threadID string, req agent.HandoverInReq) (agent.HandoverInResult, error)
 	// AccountOf names the account a profile runs on, as its quota identity
 	// (two profiles on one login give one); nil or "" takes the profile id
 	// (V0.quota-account-out).
