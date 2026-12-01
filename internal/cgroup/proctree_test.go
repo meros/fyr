@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/slots"
 )
 
@@ -162,7 +163,7 @@ func TestV207BUndeclaredWorkIsNamedFromTheProcessTree(t *testing.T) {
 	out := cli
 	g := &JobGroups{}
 	g.Bash("t_a", "cd web && yarn pre-push:check")
-	s := &Sampler{Proc: proc, Cores: 8, Groups: g, Detect: &Detector{}, Trees: &TreeReader{PS: fixedPS(&out)},
+	s := &Sampler{Proc: proc, Cores: 8, Groups: g, Detect: &learn.Detector{}, Trees: &TreeReader{PS: fixedPS(&out)},
 		CLIs: func() map[string]int { return map[string]int{"t_a": 10} }, Now: func() time.Time { return now },
 		Project: func(string) string { return "Fyr" }}
 	for i := 0; i < 4; i++ {

@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/learn"
 	"log"
 	"os"
 	"os/exec"
@@ -24,8 +25,9 @@ import (
 	"time"
 )
 
-// ProbeEvery is how often the probe runs.
-const ProbeEvery = 5 * time.Second
+// ProbeEvery is how often the probe runs, and the sampler with it: the
+// undeclared-work detector's windows count in its ticks (learn.ProbeEvery).
+const ProbeEvery = learn.ProbeEvery
 
 // probeFresh is how old the last probe may be and still count.
 const probeFresh = 20 * time.Second
@@ -268,4 +270,15 @@ func LoadProbe(w interface{ Write([]byte) (int, error) }) {
 		}
 		time.Sleep(ProbeEvery)
 	}
+}
+
+func mean(xs []float64) float64 {
+	if len(xs) == 0 {
+		return 0
+	}
+	var s float64
+	for _, x := range xs {
+		s += x
+	}
+	return s / float64(len(xs))
 }

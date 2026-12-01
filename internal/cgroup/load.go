@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/lockwatch"
 	"github.com/meros/fyr/internal/sweep"
 )
@@ -66,10 +67,10 @@ type Load struct {
 	Jobs []JobClass `json:"jobs,omitempty"`
 	// V0.164: the suggested heavy jobs, the ones the owner added, and the
 	// thresholds of "undeclared".
-	HeavyAdded         []resource.Added `json:"heavyAdded,omitempty"`
-	UndeclaredSettings *UndeclaredView  `json:"undeclaredSettings,omitempty"`
+	HeavyAdded         []resource.Added      `json:"heavyAdded,omitempty"`
+	UndeclaredSettings *learn.UndeclaredView `json:"undeclaredSettings,omitempty"`
 	// V0.rerun-classes: the classes the owner marked rerunnable.
-	Rerun *RerunView `json:"rerun,omitempty"`
+	Rerun *learn.RerunView `json:"rerun,omitempty"`
 	// V0.176: the leftover processes past their grace, and the temporary
 	// folders listed for the owner (settled threads' worktrees).
 	Leftovers []Leftover   `json:"leftovers,omitempty"`
@@ -156,10 +157,10 @@ type Sampler struct {
 	// defaults) and, on a host without the cgroup tree, the reader of the
 	// process tree under each thread's CLI (CLIs says each thread's pid; each
 	// Tick asks it, so a read of the load calls nothing out).
-	Detect       *Detector
-	DetectConfig func() UndeclaredConfig
-	Settings     *UndeclaredSettings        // GET /api/load shows it
-	Rerun        *RerunClasses              // V0.rerun-classes; GET /api/load shows it
+	Detect       *learn.Detector
+	DetectConfig func() learn.UndeclaredConfig
+	Settings     *learn.UndeclaredSettings  // GET /api/load shows it
+	Rerun        *learn.RerunClasses        // V0.rerun-classes; GET /api/load shows it
 	Book         AddedBook                  // the suggestions and added patterns GET /api/load shows
 	Project      func(thread string) string // a thread's project name, asked outside every lock
 	names        atomic.Pointer[map[string]string]

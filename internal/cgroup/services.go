@@ -23,6 +23,7 @@ import (
 
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/kvstore"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/procfs"
 )
 
@@ -196,7 +197,7 @@ func (s *Services) Notice(thread string, c resource.Capacity) string {
 			big = v
 		}
 	}
-	if float64(big.Containers) < DefaultUndeclared.Memory*float64(c.Memory) {
+	if float64(big.Containers) < learn.DefaultUndeclared.Memory*float64(c.Memory) {
 		return ""
 	}
 	s.mu.Lock()

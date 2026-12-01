@@ -1,6 +1,9 @@
 package cgroup
 
-import "github.com/meros/fyr/internal/guard/resource"
+import (
+	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
+)
 
 // Mechanism is internal/guard's Mechanism on a host with the cgroup tree
 // (V0.guard-mechanism): the job groups freeze, thaw and kill, the sampler
@@ -10,7 +13,7 @@ import "github.com/meros/fyr/internal/guard/resource"
 type Mechanism struct {
 	Groups   *JobGroups
 	Sampler  *Sampler
-	Detector *Detector
+	Detector *learn.Detector
 }
 
 // Sample reads the host's signals now.
@@ -53,7 +56,7 @@ func (m *Mechanism) Kill(thread string, undeclared bool) int {
 type ProcMechanism struct {
 	Stops    *ProcStops
 	Sampler  *Sampler
-	Detector *Detector
+	Detector *learn.Detector
 	// Bashes returns thread's newest Bash commands (JobGroups.Bashes) so
 	// Units names each part by the command that started it; optional.
 	Bashes func(thread string) []string
@@ -93,17 +96,17 @@ func (m *ProcMechanism) Kill(thread string, undeclared bool) int {
 }
 
 // flag is thread's flag of undeclared work, false when it has none.
-func flagOf(d *Detector, thread string) (Flag, bool) {
+func flagOf(d *learn.Detector, thread string) (learn.Flag, bool) {
 	for _, f := range d.Flags() {
 		if f.Thread == thread {
 			return f, true
 		}
 	}
-	return Flag{}, false
+	return learn.Flag{}, false
 }
 
 // rootsMem is what the roots the sampler finds for thread's flag hold.
-func rootsMem(s *Sampler, d *Detector, thread string) (uint64, bool) {
+func rootsMem(s *Sampler, d *learn.Detector, thread string) (uint64, bool) {
 	f, ok := flagOf(d, thread)
 	if !ok {
 		return 0, false

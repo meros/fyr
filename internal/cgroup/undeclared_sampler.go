@@ -1,6 +1,9 @@
 package cgroup
 
-import "github.com/meros/fyr/internal/guard/resource"
+import (
+	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
+)
 
 // detect feeds one tick's readings to the detector (V0.164) and names the
 // command behind each flagged thread. The probe and the self-deploy are never
@@ -9,11 +12,11 @@ func (s *Sampler) detect(l Load) {
 	if s.Detect == nil {
 		return
 	}
-	cfg := DefaultUndeclared
+	cfg := learn.DefaultUndeclared
 	if s.DetectConfig != nil {
 		cfg = s.DetectConfig()
 	}
-	in := DetectInput{Capacity: l.Capacity, Config: cfg, Admitted: map[string]bool{}, Queued: map[string]bool{}}
+	in := learn.DetectInput{Capacity: l.Capacity, Config: cfg, Admitted: map[string]bool{}, Queued: map[string]bool{}}
 	if s.Slots != nil {
 		if s.Slots.Off() {
 			in.Config.Off = true // heavy jobs are off on this host
@@ -33,7 +36,7 @@ func (s *Sampler) detect(l Load) {
 		}
 		// V0.services-not-jobs: a service's memory is reserved, not undeclared work.
 		work := t.Working - min(t.Working, s.Services.InCgroup(t.ID))
-		in.Reads = append(in.Reads, Reading{Thread: t.ID, CPU: t.CPU, Work: work})
+		in.Reads = append(in.Reads, learn.Reading{Thread: t.ID, CPU: t.CPU, Work: work})
 	}
 	if c := s.control(); c != nil {
 		in.Gone = c.UndeclaredEmpty // V0.episode-frozen
@@ -85,7 +88,7 @@ func (s *Sampler) FlagNow() string {
 // memory threshold also takes the older work that holds a quarter of its
 // memory or more (V0.freeze-old-work), so a long job is what is named and
 // frozen, not the newest small process.
-func (s *Sampler) Roots(f Flag) []Root {
+func (s *Sampler) Roots(f learn.Flag) []Root {
 	var minOld uint64
 	if f.MemOver {
 		minOld = max(f.Mem/4, 1)

@@ -11,6 +11,7 @@ import (
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/heavy"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/slots"
 )
 
@@ -68,18 +69,18 @@ func (w *wiring) wireHeavy() {
 	// work that nobody asked for, its settings and the record of its episodes.
 	book := &heavy.Book{KV: h.st, Matcher: heavyCmds, Base: cfg.HeavyAdded}
 	book.Load()
-	usettings := &cgroup.UndeclaredSettings{KV: h.st, Base: cgroup.UndeclaredConfig{
+	usettings := &learn.UndeclaredSettings{KV: h.st, Base: learn.UndeclaredConfig{
 		Off: cfg.Undeclared == "off", CPU: cfg.UndeclaredCPU, Memory: cfg.UndeclaredMemory, After: time.Duration(cfg.UndeclaredAfter) * time.Second}}
 	usettings.Load()
-	detector := &cgroup.Detector{}
-	episodes := &cgroup.Episodes{KV: h.st}
+	detector := &learn.Detector{}
+	episodes := &learn.Episodes{KV: h.st}
 	// V0.services-not-jobs: the service patterns, and the threads' running services.
 	svcBook := &heavy.Services{KV: h.st, Base: cfg.ServicePatterns}
 	svcBook.Load()
 	services := &cgroup.Services{Match: svcBook.Match, Docker: &cgroup.Docker{}, KV: h.st,
 		Cwd: func(th string) string { t, _ := eng.Thread(th); return t.Cwd }}
 	// V0.rerun-classes: the classes the owner marked rerunnable on this host.
-	rerun := &cgroup.RerunClasses{KV: h.st}
+	rerun := &learn.RerunClasses{KV: h.st}
 	rerun.Load()
 	calls := &heavy.Calls{} // V0.freeze-controller: what each agent ran, to name its unadmitted work
 	mgr.SetOnBash(func(c agent.BashCall) agent.BashAnswer {
@@ -145,7 +146,7 @@ func (w *wiring) wireHeavy() {
 		stops.Live = groups.Live
 	}
 	// V0.164: an ended episode is kept, teaches its command, and ends its frozen group.
-	detector.OnEnd = func(ep cgroup.Episode) {
+	detector.OnEnd = func(ep learn.Episode) {
 		ep.Project = eng.ThreadProject(ep.Thread)
 		episodes.Add(ep)
 		// V0.freeze-controller: the command the agent ran names the work (the
