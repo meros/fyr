@@ -113,6 +113,15 @@
 .one .m i:empty{display:none}
 .one .cl{display:flex;gap:4px;flex:none;margin-left:auto;align-items:center;font:400 12px/16px var(--ui)}
 .one .cl{gap:4px 8px}.one .cl .tcpu{font:400 12px/16px var(--ui);font-variant-numeric:tabular-nums}.one .cl .tcpu.hot{font-weight:600} /* V0.row-calm: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted unless hot */
+/* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
+.one .cl .tuse{display:inline-flex;align-items:center;gap:5px;font:400 12px/16px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
+.one .cl .tuse.rest{color:var(--ink-faint)}
+.one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--calm)}
+.one .cl .tuse.warm .tub{--lv:var(--beam-mark)}.one .cl .tuse.hot .tub{--lv:var(--signal-ink)}
+.one .cl .tuse .tub::after{content:"";position:absolute;inset:0 auto 0 0;width:max(2px,var(--v));background:var(--lv)}
+/* V0.thread-load-chip: the line keeps its 180 px of text (V0.tight-cards); the bar shows only on a row of 460 px or more */
+.one .m{container-type:inline-size}
+@container (max-width:459px){.one .cl .tuse .tub{display:none}}
 .one .m i:empty+.cl{margin-left:0}
 .one .age{grid-column:3;grid-row:1;font:400 12px/18px var(--ui);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
 .sb{font:400 11px/16px var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}
