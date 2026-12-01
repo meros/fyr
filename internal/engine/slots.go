@@ -64,6 +64,9 @@ func (e *Engine) slotGranted(owner, kind string) {
 	if t == nil {
 		return
 	}
+	if e.gateTakesGrant(owner, kind) { // V0.gate-pool-one-turn: before a held call is woken
+		return
+	}
 	// V0.heavy-hold-in-call: a call held at the gate runs the command itself.
 	if e.wakeHeld(owner) {
 		return

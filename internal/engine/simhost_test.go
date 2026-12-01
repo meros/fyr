@@ -150,6 +150,7 @@ type simUnit struct {
 	abandoned       bool // its agent killed it (Abandon)
 	byFyr           bool // the guard killed it before oomd could (its agent lives on)
 	gateHeld        bool // its last refusal was the gate's hold, not the pool's queue
+	wakes           int  // the "run it again" wakes its thread had while it waited (V0.gate-pool-one-turn)
 }
 
 func (u *simUnit) live() bool { return u.state == sRunning }
