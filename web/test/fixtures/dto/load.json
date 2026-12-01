@@ -413,7 +413,24 @@
           }
         ],
         "fixDir": "x"
-      }
+      },
+      "queue": [
+        {
+          "thread": "x",
+          "state": "x",
+          "class": "x",
+          "command": "x",
+          "why": "x",
+          "place": 1,
+          "since": "2026-01-01T00:00:00Z",
+          "wallSec": 1.5,
+          "waitSec": 1.5,
+          "mem": 1,
+          "front": true,
+          "inCall": true,
+          "priority": true
+        }
+      ]
     }
   ],
   "nullable": [
@@ -599,7 +616,18 @@
     "[].invariants.cards[].lines",
     "[].invariants.stats[].kind",
     "[].invariants.stats[].last",
-    "[].invariants.fixDir"
+    "[].invariants.fixDir",
+    "[].queue",
+    "[].queue[].class",
+    "[].queue[].command",
+    "[].queue[].why",
+    "[].queue[].place",
+    "[].queue[].wallSec",
+    "[].queue[].waitSec",
+    "[].queue[].mem",
+    "[].queue[].front",
+    "[].queue[].inCall",
+    "[].queue[].priority"
   ],
   "zero": null
 }
