@@ -13,6 +13,7 @@ import (
 
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/lockwatch"
+	"github.com/meros/fyr/internal/sweep"
 )
 
 // Load is what GET /api/load answers for one host (SPEC 0.5 V0.80).
@@ -71,8 +72,8 @@ type Load struct {
 	Rerun *RerunView `json:"rerun,omitempty"`
 	// V0.176: the leftover processes past their grace, and the temporary
 	// folders listed for the owner (settled threads' worktrees).
-	Leftovers []Leftover `json:"leftovers,omitempty"`
-	Temps     []Temp     `json:"temps,omitempty"`
+	Leftovers []Leftover   `json:"leftovers,omitempty"`
+	Temps     []sweep.Temp `json:"temps,omitempty"`
 	// ServicePatterns: the host's service patterns (V0.services-not-jobs).
 	ServicePatterns []resource.ServicePattern `json:"servicePatterns,omitempty"`
 	// Invariants: load and thread invariants when Slots/Guard is absent (V0.thread-invariants).
@@ -163,7 +164,7 @@ type Sampler struct {
 	clis         atomic.Pointer[map[string]int]
 	// V0.176: the leftover tracker and the temp sweep; optional.
 	Leftovers *Leftovers
-	Temps     *Temps
+	Temps     *sweep.Temps
 	// V0.services-not-jobs: the threads' services and the host's patterns; optional.
 	Services    *Services
 	ServiceBook ServiceBook

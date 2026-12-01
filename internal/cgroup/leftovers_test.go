@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/procfs"
 )
 
 func needLinux(t *testing.T) {
@@ -53,7 +55,7 @@ func orphan(t *testing.T, script string) int {
 	pid, _ := strconv.Atoi(strings.TrimSpace(string(out)))
 	t.Cleanup(func() { killTree(pid) })
 	prog := strings.Fields(script)[0]
-	waitFor(t, func() bool { a := readArgv("/proc", pid); return len(a) > 0 && a[0] == prog })
+	waitFor(t, func() bool { a := procfs.Argv("/proc", pid); return len(a) > 0 && a[0] == prog })
 	return pid
 }
 
@@ -369,7 +371,7 @@ func TestV176EProcessTreeModeFollowsTheCLIsDescendantsAfterItEnds(t *testing.T) 
 	// The CLI ends; its child lives on (reparented): a leftover of t_a.
 	p, _ := os.FindProcess(cli)
 	p.Signal(os.Kill)
-	waitFor(t, func() bool { st, ok := readProcStat("/proc", child); return ok && st.ppid != cli })
+	waitFor(t, func() bool { st, ok := procfs.ReadStat("/proc", child); return ok && st.PPID != cli })
 	delete(clis, "t_a")
 	l.Tick()
 	waitFor(t, func() bool { return !alive(child) })

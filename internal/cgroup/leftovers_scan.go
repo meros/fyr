@@ -9,29 +9,18 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/procfs"
 )
 
-// readArgv is the command line; a process with none (a kernel thread, one
-// caught in exec) has its comm.
-func readArgv(proc string, pid int) []string {
-	b, _ := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "cmdline"))
-	if a := strings.FieldsFunc(string(b), func(r rune) bool { return r == 0 }); len(a) > 0 {
-		return a
-	}
-	c, _ := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "comm"))
-	if s := strings.TrimSpace(string(c)); s != "" {
-		return []string{s}
-	}
-	return nil
-}
-
+// readP reads one live process; false when it is gone or a zombie.
 func readP(proc string, pid int, boot time.Time) (pinfo, bool) {
-	st, ok := readProcStat(proc, pid)
-	if !ok {
+	st, ok := procfs.ReadStat(proc, pid)
+	if !ok || st.Zombie() {
 		return pinfo{}, false
 	}
-	return pinfo{pid: pid, ppid: st.ppid, start: st.started, at: boot.Add(time.Duration(st.started) * time.Second / clkTck),
-		rss: readRSS(proc, pid), argv: readArgv(proc, pid)}, true
+	return pinfo{pid: pid, ppid: st.PPID, start: st.Start, at: boot.Add(time.Duration(st.Start) * time.Second / clkTck),
+		rss: readRSS(proc, pid), argv: procfs.Argv(proc, pid)}, true
 }
 
 // ScanLeftovers reads every thread's cgroup under agents/ and returns its
@@ -242,17 +231,12 @@ func (l *Leftovers) table(now time.Time) map[int]pinfo {
 	if !ok {
 		return nil
 	}
-	es, _ := os.ReadDir(proc)
 	t := map[int]pinfo{}
-	for _, e := range es {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil {
-			continue
-		}
-		if pi, ok := readP(proc, pid, boot); ok && !zombie(proc, pid) {
+	procfs.EachPID(proc, func(pid int) {
+		if pi, ok := readP(proc, pid, boot); ok {
 			t[pid] = pi
 		}
-	}
+	})
 	return t
 }
 

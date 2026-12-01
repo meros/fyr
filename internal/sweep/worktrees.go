@@ -1,4 +1,4 @@
-package cgroup
+package sweep
 
 // V0.worktree-sweep: Fyr removes a worktree nobody works in once its work is
 // kept elsewhere, and makes it again when a thread works there again.
@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/procfs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -347,31 +348,30 @@ func (tp *Temps) Restore(dir string) (bool, error) {
 	return true, nil
 }
 
+// lsofTimeout bounds one lsof run, as cgroup.PSTimeout bounds ps.
+const lsofTimeout = 10 * time.Second
+
 // Cwds is every process's working folder: /proc, else lsof (macOS). Nil when
 // neither can be read, and then no worktree is removed on its own.
 func Cwds(proc string) []string {
 	if proc == "" {
 		proc = "/proc"
 	}
-	if es, err := os.ReadDir(proc); err == nil {
-		out := []string{}
-		for _, e := range es {
-			if e.Name()[0] < '0' || e.Name()[0] > '9' {
-				continue
-			}
-			if d, err := os.Readlink(filepath.Join(proc, e.Name(), "cwd")); err == nil {
-				out = append(out, d)
-			}
+	out := []string{}
+	if err := procfs.EachPID(proc, func(pid int) {
+		if d, err := os.Readlink(procfs.Path(proc, pid, "cwd")); err == nil {
+			out = append(out, d)
 		}
+	}); err == nil {
 		return out
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), PSTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), lsofTimeout)
 	defer cancel()
 	b, err := exec.CommandContext(ctx, "lsof", "-a", "-d", "cwd", "-Fn", "-w").Output()
 	if err != nil && len(b) == 0 {
 		return nil
 	}
-	out := []string{}
+	out = []string{}
 	for _, ln := range strings.Split(string(b), "\n") {
 		if d, ok := strings.CutPrefix(ln, "n"); ok {
 			out = append(out, d)

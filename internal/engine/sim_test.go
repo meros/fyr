@@ -397,7 +397,7 @@ func (r *simRun) checkFreeze(o, th string, job bool) {
 // it was frozen 30 min.
 func (r *simRun) checkThaw(th string, kind unitKind) {
 	us := r.h.threadUnits(th, kind)
-	if len(us) == 0 || r.h.agentsAvg*100 < cgroup.StallCritical {
+	if len(us) == 0 || r.h.agentsAvg*100 < cgroup.StallCriticalPct {
 		return
 	}
 	frozen := time.Duration(0)

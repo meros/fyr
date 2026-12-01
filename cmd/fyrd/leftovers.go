@@ -4,17 +4,20 @@ import (
 	"context"
 	"log"
 	"runtime"
-	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/sweep"
 )
 
 // leftoverStart: the first look waits for the runner's CLIs to be adopted
 // after a restart, so an adopted CLI is never taken for a leftover.
 const leftoverStart = 2 * time.Minute
+
+// worktreesEvery: the worktree sweep runs on every 10th leftover tick.
+const worktreesEvery = 10
 
 // runLeftovers starts V0.176: the leftover tracker (every LeftoverTick, at a
 // run's end and at a settle) and the temp sweep (scratch and layout profiles
@@ -44,22 +47,23 @@ func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *cgroup.Sample
 			return splitLines(out)
 		}
 	} else {
-		cmdlines = func() []string { return cgroup.Cmdlines("") }
+		cmdlines = func() []string { return sweep.Cmdlines("") }
 	}
-	tp := &cgroup.Temps{Logf: log.Printf, Cmdlines: cmdlines, Threads: func() []cgroup.TempThread {
+	tp := &sweep.Temps{Logf: log.Printf, Cmdlines: cmdlines, Threads: func() []sweep.TempThread {
 		clis := mgr.LeftoverCLIs()
-		var out []cgroup.TempThread
+		var out []sweep.TempThread
 		for _, t := range eng.TempThreads() {
 			_, live := clis[t.ID]
-			out = append(out, cgroup.TempThread{ID: t.ID, SessionID: t.SessionID, Cwd: t.Cwd, Asleep: t.Asleep, LiveCLI: live, Branches: t.Branches, Done: t.Done})
+			out = append(out, sweep.TempThread{ID: t.ID, SessionID: t.SessionID, Cwd: t.Cwd, Asleep: t.Asleep, LiveCLI: live, Branches: t.Branches, Done: t.Done})
 		}
 		return out
 	},
-		Repos: eng.ProjectFolders, Cwds: func() []string { return cgroup.Cwds("") }, Auto: worktrees != "list",
+		Repos: eng.ProjectFolders, Cwds: func() []string { return sweep.Cwds("") }, Auto: worktrees != "list",
 		KV: h.st, OnRemoved: eng.WorktreeRemoved}
 	mgr.SetRestoreDir(tp.Restore)
 	sampler.Leftovers, sampler.Temps = lt, tp
-	var started atomic.Bool
+	sw := &sweep.Sweeper{Start: leftoverStart, Every: cgroup.LeftoverTick, WorktreesEvery: worktreesEvery,
+		Leftovers: lt.Tick, Files: func() { tp.Sweep(false) }, Worktrees: tp.SweepWorktrees}
 	eng.LeftoverDeps = engine.LeftoverDeps{
 		LeftoverEnd: lt.End, LeftoverKeep: lt.Keep, TempRemove: tp.Remove,
 		ThreadPorts: func(thread string) []int {
@@ -68,37 +72,9 @@ func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *cgroup.Sample
 		LeftoverDeclare: func(thread string, pid int, match string, d time.Duration, why string) error {
 			return lt.Declare(thread, pid, match, d, why, "agent")
 		},
-		LeftoverSweep: func() {
-			if started.Load() {
-				lt.Tick()
-				tp.Sweep(false)
-			}
-		},
+		LeftoverSweep: sw.Now,
 	}
-	go func() {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(leftoverStart):
-		}
-		started.Store(true)
-		t := time.NewTicker(cgroup.LeftoverTick)
-		defer t.Stop()
-		n := 0
-		for {
-			lt.Tick()
-			tp.Sweep(false)
-			if n%10 == 0 {
-				go tp.SweepWorktrees() // git for every worktree: off the minute's loop
-			}
-			n++
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
-		}
-	}()
+	go sw.Run(ctx)
 }
 
 func splitLines(s string) []string {

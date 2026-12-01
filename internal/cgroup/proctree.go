@@ -6,11 +6,12 @@ package cgroup
 // processes to stop under the memory guard (procstop.go).
 
 import (
-	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/procfs"
 )
 
 // TreePS is the `ps -A -o` format TreeReader.PS gives (macOS: rss in KB, etime
@@ -198,23 +199,17 @@ func (r *TreeReader) Table(now time.Time) (procTable, bool) {
 	if proc == "" {
 		proc = "/proc"
 	}
-	es, err := os.ReadDir(proc)
-	if err != nil {
-		return nil, false
-	}
 	boot, _ := bootTime(proc)
 	t := procTable{}
-	for _, e := range es {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil {
-			continue
+	if err := procfs.EachPID(proc, func(pid int) {
+		st, ok := procfs.ReadStat(proc, pid)
+		if !ok || st.Zombie() {
+			return
 		}
-		st, ok := readProcStat(proc, pid)
-		if !ok || zombie(proc, pid) {
-			continue
-		}
-		t[pid] = procRow{pid: pid, ppid: st.ppid, rss: readRSS(proc, pid), cpu: float64(st.utime) / clkTck,
-			at: boot.Add(time.Duration(st.started) * time.Second / clkTck), args: readCmdline(proc, pid)}
+		t[pid] = procRow{pid: pid, ppid: st.PPID, rss: readRSS(proc, pid), cpu: float64(st.Ticks) / clkTck,
+			at: boot.Add(time.Duration(st.Start) * time.Second / clkTck), args: procfs.Cmdline(proc, pid)}
+	}); err != nil {
+		return nil, false
 	}
 	return t, true
 }

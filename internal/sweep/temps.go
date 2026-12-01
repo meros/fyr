@@ -1,4 +1,4 @@
-package cgroup
+package sweep
 
 // V0.176 (3), amended by V0.worktree-sweep (worktrees.go): temporary files threads leave. A layout run's Chrome profile
 // (<tmp>/fyr-layout-*) whose Chrome is gone, and the CLI's scratch folder of
@@ -16,13 +16,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/kvstore"
+	"github.com/meros/fyr/internal/procfs"
 )
 
 // Temp is one listed temporary folder.
@@ -401,16 +401,11 @@ func Cmdlines(proc string) []string {
 	if proc == "" {
 		proc = "/proc"
 	}
-	es, _ := os.ReadDir(proc)
 	var out []string
-	for _, e := range es {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil {
-			continue
+	procfs.EachPID(proc, func(pid int) {
+		if c := procfs.Cmdline(proc, pid); c != "" {
+			out = append(out, c)
 		}
-		if a := readArgv(proc, pid); len(a) > 0 {
-			out = append(out, strings.Join(a, " "))
-		}
-	}
+	})
 	return out
 }

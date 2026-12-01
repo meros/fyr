@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/procfs"
 )
 
 // V0.thread-load-header: the processes of one thread's cgroup (and its child
@@ -77,8 +79,8 @@ func (s *Sampler) Procs(thread string) ThreadProcs {
 	sample := func() map[int]procSample {
 		m := make(map[int]procSample, len(members))
 		for pid := range members {
-			if st, ok := readProcStat(proc, pid); ok {
-				m[pid] = procSample{ticks: st.utime, started: st.started}
+			if st, ok := procfs.ReadStat(proc, pid); ok {
+				m[pid] = procSample{ticks: st.Ticks, started: st.Start}
 			}
 		}
 		return m
@@ -118,7 +120,7 @@ func (s *Sampler) Procs(thread string) ThreadProcs {
 		if !ok {
 			continue // gone since the cgroup was read
 		}
-		argv := readArgv(proc, pid)
+		argv := procfs.Argv(proc, pid)
 		if len(argv) == 0 {
 			continue // a kernel thread or gone
 		}
