@@ -1,4 +1,4 @@
-package cgroup
+package sweep
 
 // V0.176 (3), amended by V0.worktree-sweep (worktrees.go): temporary files threads leave. A layout run's Chrome profile
 // (<tmp>/fyr-layout-*) whose Chrome is gone, and the CLI's scratch folder of
