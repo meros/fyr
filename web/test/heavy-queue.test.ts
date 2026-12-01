@@ -14,6 +14,7 @@ test("each state has one line: place, job and estimate", () => {
     [{ thread: "a", state: "queued", class: "make test", place: 2, since: ago(30), waitSec: 170 }, "Queued 2nd · make test · ~3 min"],
     [{ thread: "a", state: "held", class: "make test", place: 1, since: ago(30) }, "Held: memory short · make test"],
     [{ thread: "a", state: "running", class: "make test", since: ago(80), mem: 2.1e9 }, "Running · make test · 1:20 · 2.1 GB"],
+    [{ thread: "a", state: "running", class: "yarn smoke", since: ago(40), late: true }, "Running, admitted late · yarn smoke · 0:40"],
     [{ thread: "a", state: "paused", class: "make test", since: ago(80) }, "Paused: memory · make test"],
     [{ thread: "a", state: "killed", class: "make test", place: 3, since: ago(80) }, "Killed · reruns when memory recovers · make test"],
     [{ thread: "a", state: "turn", class: "go vet", place: 1, since: ago(5), waitSec: 20 }, "Next after memory recovered 1st · go vet · <1 min"],

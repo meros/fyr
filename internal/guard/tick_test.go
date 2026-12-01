@@ -190,6 +190,23 @@ func TestTickFreezesUndeclaredWorkFirst(t *testing.T) {
 	}
 }
 
+// V0.late-admission: flagged work that holds a share now (admitted late) is an
+// admitted job, never frozen first as undeclared work: the job that grew most
+// goes, as for any holders.
+func TestTickNeverFreezesAdmittedFlaggedWorkFirst(t *testing.T) {
+	v := &fakeView{growth: map[string]uint64{"a": 1e9, "b": 3e9, "u": 1e8}}
+	in := inputs(v, critical(), hold("a", time.Hour), hold("b", time.Minute), hold("u", time.Second))
+	in.Flags = []resource.Undeclared{{Thread: "u", Since: t0.Add(-time.Minute), MemOver: true, Mem: 4e9, Command: "yarn smoke", Class: "yarn smoke"}}
+	h := &host{ok: true, sig: critical()}
+	st := Run(in, State{}, h.apply)
+	if slices.Contains(h.kinds(), FreezeUndeclared) {
+		t.Fatalf("admitted work was frozen as undeclared: %+v", st.Frozen)
+	}
+	if len(st.Frozen) != 1 || st.Frozen[0].Owner != "b" || st.Frozen[0].Undeclared {
+		t.Fatalf("frozen %+v", st.Frozen)
+	}
+}
+
 // A frozen job thaws at FreezeMax when memory is calm and it fits, and its
 // idle clock starts at the thaw.
 func TestTickThawsAtTheLimit(t *testing.T) {

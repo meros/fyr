@@ -81,6 +81,13 @@ func (w *wiring) wireGuard() {
 		// Decision 0032 slice 2: the parts of the work take turns.
 		UndeclaredUnits: parts.Units, UndeclaredRotate: parts.Rotate,
 		UndeclaredFaults: parts.Faults,
+		// V0.late-admission: flagged work admitted late is the gate's admission
+		// to the job records and the job's cgroup.
+		LateAdmitted: func(thread, class, needle string) {
+			jobs.Saw(thread, class)
+			groups.Seen(thread, needle)
+			stops.Seen(thread, needle)
+		},
 	}
 	// Decision 0029 S2–S4, V0.163, V0.164: admission by a budget of costs,
 	// gated by the slowdown and memory; the policy is internal/guard.

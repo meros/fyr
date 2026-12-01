@@ -182,6 +182,12 @@ type Sampler struct {
 	// delegation) reads a critical memory stall on Tick, waking the guard
 	// immediately as the PSI trigger does with cgroups. Optional.
 	OnCritical func()
+	// ClassOf is the heavy class of thread's flagged work since start, and the
+	// text its processes are found by (V0.late-admission: heavy.Calls.Class);
+	// asked once per episode on the tick, outside every lock, until it names
+	// one. Optional.
+	ClassOf func(thread string, start time.Time, command string) (class, needle string)
+	classes atomic.Pointer[map[string]flagClass]
 
 	mu     lockwatch.Mutex
 	pub    atomic.Pointer[Load] // the last read, for readers that must not wait

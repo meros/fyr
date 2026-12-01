@@ -112,6 +112,7 @@ func (e *Engine) dropSlot(id string) bool {
 	delete(e.load.heavyCalls, id)
 	delete(e.load.heavyBg, id)
 	delete(e.load.heavyGranted, id)
+	delete(e.load.heavyLate, id)
 	e.publishOpenLocked()
 	e.load.heavyMu.Unlock()
 	e.mu.Lock()
@@ -181,6 +182,7 @@ func (e *Engine) sweepSlots() {
 	if e.Slots == nil {
 		return
 	}
+	e.admitLate() // V0.late-admission: before the snapshot the guard's tick reads
 	s := e.Slots.Snapshot()
 	// V0.147: the tracker is asked before e.mu is taken. Asking it under
 	// e.mu deadlocked fyrd on 17 Nov: the tracker's tick held its own lock

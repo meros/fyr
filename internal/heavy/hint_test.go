@@ -22,6 +22,12 @@ func TestWorkerHint(t *testing.T) {
 		{"npx playwright test && turbo run test", []string{"--workers=3", "--concurrency=3"}},
 		{"go test ./...", nil},
 		{"git commit -m 'turbo test'", nil},
+		// V0.late-admission: quoted text and heredocs run nothing.
+		{"git commit -F - <<'EOF'\nBump turbo 6 and playwright test runs\nEOF", nil},
+		{`git commit -m "use turbo 6 for the build"`, nil},
+		{`gh pr create --body "runs npx playwright test e2e/"`, nil},
+		{"echo turbo run build", nil},
+		{"FOO=1 npx playwright test e2e/", []string{"--workers=3"}},
 	}
 	for _, c := range cases {
 		got := WorkerHint(c.cmd, 3)

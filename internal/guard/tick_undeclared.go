@@ -56,9 +56,19 @@ func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[s
 			}
 		}
 	}
+	admittedNow := map[string]bool{}
+	for _, h := range t.in.Held {
+		admittedNow[h.Owner] = true
+	}
 	for i := range fl {
 		f := &fl[i]
 		if !f.MemOver || !v.Exists(f.Thread) || IsFrozen(st.Frozen, f.Thread) {
+			continue
+		}
+		// V0.late-admission: work that holds a share now (admitted late, or
+		// at the gate since the detector's last reading) is an admitted job:
+		// the jobs' freeze decides it, never first as undeclared work.
+		if admittedNow[f.Thread] {
 			continue
 		}
 		if svc[f.Thread] {
