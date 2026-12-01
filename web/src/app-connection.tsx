@@ -88,8 +88,16 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       if (document.hidden || typeof requestAnimationFrame !== "function") setTimeout(flush, 250);
       else requestAnimationFrame(flush);
     };
+    // V0.38: draw the device's copy at once (offline too); the network state replaces it. V0.api-http-only: read here,
+    // beside where it is saved, not in api.ts; every state the Api hands over comes from the network.
+    let fromNetwork = false;
+    if (api.cache)
+      void cache.state().then((stored) => {
+        if (stored && !fromNetwork) (flush(), setStore((s) => applySnapshot(s, { ...stored, now: new Date().toISOString() }, Date.now())));
+      });
     api.start({
       state: (dto) => {
+        fromNetwork = true;
         flush();
         setStore((s) => applySnapshot(s, dto, Date.now()));
       },
