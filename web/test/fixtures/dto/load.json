@@ -1,0 +1,605 @@
+{
+  "full": [
+    {
+      "host": "x",
+      "at": "2026-01-01T00:00:00Z",
+      "cores": 1,
+      "load": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "cpuPressure": 1.5,
+      "cgroups": true,
+      "cgroupLayout": "x",
+      "agents": {
+        "cpu": 1.5,
+        "cpuMax": 1.5,
+        "memory": 1,
+        "memoryMax": 1
+      },
+      "threads": [
+        {
+          "id": "x",
+          "cpu": 1.5,
+          "memory": 1,
+          "cpuPressure": 1.5,
+          "peak": 1,
+          "job": "x",
+          "paused": true,
+          "services": [
+            {
+              "name": "x",
+              "memory": 1,
+              "project": "x",
+              "containers": 1,
+              "reserve": 1
+            }
+          ]
+        }
+      ],
+      "heavy": {
+        "n": 1,
+        "held": [
+          {
+            "owner": "x",
+            "kind": "x",
+            "since": "2026-01-01T00:00:00Z",
+            "priority": true,
+            "instances": 1,
+            "need": {
+              "cpu": 1.5,
+              "mem": 1
+            },
+            "cpuPct": 1.5,
+            "memPct": 1.5,
+            "pct": 1.5,
+            "cost": 1.5
+          }
+        ],
+        "waiting": [
+          {
+            "owner": "x",
+            "kind": "x",
+            "since": "2026-01-01T00:00:00Z",
+            "priority": true,
+            "instances": 1,
+            "need": {
+              "cpu": 1.5,
+              "mem": 1
+            },
+            "cpuPct": 1.5,
+            "memPct": 1.5,
+            "pct": 1.5,
+            "cost": 1.5
+          }
+        ],
+        "used": 1.5,
+        "why": "x",
+        "budget": 1.5,
+        "budgetWhy": "x",
+        "cpuPct": 1.5,
+        "memPct": 1.5,
+        "cpuBudgetPct": 1.5,
+        "memBudgetPct": 1.5,
+        "cpuFreePct": 1.5,
+        "memFreePct": 1.5,
+        "usedPct": 1.5,
+        "tight": "x",
+        "binding": "x",
+        "needPct": 1.5,
+        "undeclared": [
+          {
+            "thread": "x",
+            "name": "x",
+            "cpu": 1.5,
+            "mem": 1,
+            "cpuPct": 1.5,
+            "memPct": 1.5,
+            "since": "2026-01-01T00:00:00Z",
+            "command": "x",
+            "paused": true,
+            "queued": true,
+            "overCpu": true,
+            "overMem": true,
+            "matched": true
+          }
+        ],
+        "undeclaredCpuPct": 1.5,
+        "undeclaredMemPct": 1.5,
+        "guard": {
+          "short": true,
+          "shortSince": "2026-01-01T00:00:00Z",
+          "max": 1,
+          "refreezeSec": 1,
+          "events": [
+            {
+              "at": "2026-01-01T00:00:00Z",
+              "kind": "x",
+              "work": "x",
+              "thread": "x",
+              "n": 1,
+              "reason": "x",
+              "class": "x",
+              "headroom": 1.5,
+              "stall": "x"
+            }
+          ],
+          "threads": [
+            {
+              "thread": "x",
+              "n": 1,
+              "frozen": true,
+              "frozenAt": "2026-01-01T00:00:00Z",
+              "nextAt": "2026-01-01T00:00:00Z",
+              "capped": true
+            }
+          ],
+          "rerun": [
+            {
+              "class": "x",
+              "kills": 1,
+              "cappedUntil": "2026-01-01T00:00:00Z"
+            }
+          ],
+          "invariants": {
+            "cards": [
+              {
+                "id": "x",
+                "kind": "x",
+                "text": "x",
+                "at": "2026-01-01T00:00:00Z",
+                "evidence": "x",
+                "lines": [
+                  "x"
+                ]
+              }
+            ],
+            "stats": [
+              {
+                "id": "x",
+                "kind": "x",
+                "text": "x",
+                "count": 1,
+                "last": "2026-01-01T00:00:00Z"
+              }
+            ],
+            "fixDir": "x"
+          }
+        }
+      },
+      "slots": {
+        "n": 1,
+        "held": [
+          {
+            "owner": "x",
+            "kind": "x",
+            "since": "2026-01-01T00:00:00Z",
+            "priority": true,
+            "instances": 1,
+            "need": {
+              "cpu": 1.5,
+              "mem": 1
+            },
+            "cpuPct": 1.5,
+            "memPct": 1.5,
+            "pct": 1.5,
+            "cost": 1.5
+          }
+        ],
+        "waiting": [
+          {
+            "owner": "x",
+            "kind": "x",
+            "since": "2026-01-01T00:00:00Z",
+            "priority": true,
+            "instances": 1,
+            "need": {
+              "cpu": 1.5,
+              "mem": 1
+            },
+            "cpuPct": 1.5,
+            "memPct": 1.5,
+            "pct": 1.5,
+            "cost": 1.5
+          }
+        ],
+        "used": 1.5,
+        "why": "x",
+        "budget": 1.5,
+        "budgetWhy": "x",
+        "cpuPct": 1.5,
+        "memPct": 1.5,
+        "cpuBudgetPct": 1.5,
+        "memBudgetPct": 1.5,
+        "cpuFreePct": 1.5,
+        "memFreePct": 1.5,
+        "usedPct": 1.5,
+        "tight": "x",
+        "binding": "x",
+        "needPct": 1.5,
+        "undeclared": [
+          {
+            "thread": "x",
+            "name": "x",
+            "cpu": 1.5,
+            "mem": 1,
+            "cpuPct": 1.5,
+            "memPct": 1.5,
+            "since": "2026-01-01T00:00:00Z",
+            "command": "x",
+            "paused": true,
+            "queued": true,
+            "overCpu": true,
+            "overMem": true,
+            "matched": true
+          }
+        ],
+        "undeclaredCpuPct": 1.5,
+        "undeclaredMemPct": 1.5,
+        "guard": {
+          "short": true,
+          "shortSince": "2026-01-01T00:00:00Z",
+          "max": 1,
+          "refreezeSec": 1,
+          "events": [
+            {
+              "at": "2026-01-01T00:00:00Z",
+              "kind": "x",
+              "work": "x",
+              "thread": "x",
+              "n": 1,
+              "reason": "x",
+              "class": "x",
+              "headroom": 1.5,
+              "stall": "x"
+            }
+          ],
+          "threads": [
+            {
+              "thread": "x",
+              "n": 1,
+              "frozen": true,
+              "frozenAt": "2026-01-01T00:00:00Z",
+              "nextAt": "2026-01-01T00:00:00Z",
+              "capped": true
+            }
+          ],
+          "rerun": [
+            {
+              "class": "x",
+              "kills": 1,
+              "cappedUntil": "2026-01-01T00:00:00Z"
+            }
+          ],
+          "invariants": {
+            "cards": [
+              {
+                "id": "x",
+                "kind": "x",
+                "text": "x",
+                "at": "2026-01-01T00:00:00Z",
+                "evidence": "x",
+                "lines": [
+                  "x"
+                ]
+              }
+            ],
+            "stats": [
+              {
+                "id": "x",
+                "kind": "x",
+                "text": "x",
+                "count": 1,
+                "last": "2026-01-01T00:00:00Z"
+              }
+            ],
+            "fixDir": "x"
+          }
+        }
+      },
+      "provider": "x",
+      "capacity": {
+        "cpu": 1.5,
+        "memory": 1
+      },
+      "slowdown": 1.5,
+      "headroom": 1.5,
+      "memoryPressure": 1.5,
+      "memoryStall": "x",
+      "agentsCpuPressure": 1.5,
+      "agentsMemoryStall": "x",
+      "agentsSwapFull": true,
+      "unitMemoryStall": 1.5,
+      "oomdLimit": 1.5,
+      "jobs": [
+        {
+          "class": "x",
+          "runs": 1,
+          "cores": 1.5,
+          "demand": 1.5,
+          "peak": 1,
+          "wall": 1.5,
+          "at": "2026-01-01T00:00:00Z",
+          "cpuPct": 1.5,
+          "memPct": 1.5,
+          "cost": 1.5,
+          "learned": 1
+        }
+      ],
+      "heavyAdded": [
+        {
+          "pattern": "x",
+          "kind": "x",
+          "name": "x",
+          "at": "2026-01-01T00:00:00Z",
+          "refused": 1,
+          "learned": true,
+          "hard": true
+        }
+      ],
+      "undeclaredSettings": {
+        "on": true,
+        "cpu": 1.5,
+        "memory": 1.5,
+        "after": 1.5
+      },
+      "rerun": {
+        "classes": [
+          "x"
+        ]
+      },
+      "leftovers": [
+        {
+          "id": "x",
+          "thread": "x",
+          "orphan": true,
+          "pid": 1,
+          "name": "x",
+          "command": "x",
+          "procs": 1,
+          "rss": 1,
+          "started": "2026-01-01T00:00:00Z",
+          "seen": "2026-01-01T00:00:00Z",
+          "until": "2026-01-01T00:00:00Z",
+          "kept": {
+            "thread": "x",
+            "pid": 1,
+            "match": "x",
+            "until": "2026-01-01T00:00:00Z",
+            "why": "x",
+            "by": "x"
+          },
+          "endsAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "temps": [
+        {
+          "path": "x",
+          "kind": "x",
+          "thread": "x",
+          "bytes": 1,
+          "safe": true,
+          "why": "x",
+          "removeAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "servicePatterns": [
+        {
+          "pattern": "x",
+          "builtIn": true
+        }
+      ],
+      "invariants": {
+        "cards": [
+          {
+            "id": "x",
+            "kind": "x",
+            "text": "x",
+            "at": "2026-01-01T00:00:00Z",
+            "evidence": "x",
+            "lines": [
+              "x"
+            ]
+          }
+        ],
+        "stats": [
+          {
+            "id": "x",
+            "kind": "x",
+            "text": "x",
+            "count": 1,
+            "last": "2026-01-01T00:00:00Z"
+          }
+        ],
+        "fixDir": "x"
+      }
+    }
+  ],
+  "nullable": [
+    "[].threads",
+    "[].heavy.held",
+    "[].heavy.waiting",
+    "[].heavy.guard.events",
+    "[].heavy.guard.invariants.stats",
+    "[].slots.held",
+    "[].slots.waiting",
+    "[].slots.guard.events",
+    "[].slots.guard.invariants.stats",
+    "[].rerun.classes",
+    "[].invariants.stats"
+  ],
+  "optional": [
+    "[].cpuPressure",
+    "[].cgroupLayout",
+    "[].agents",
+    "[].agents.cpu",
+    "[].threads[].cpu",
+    "[].threads[].cpuPressure",
+    "[].threads[].peak",
+    "[].threads[].job",
+    "[].threads[].paused",
+    "[].threads[].services",
+    "[].threads[].services[].project",
+    "[].threads[].services[].containers",
+    "[].heavy",
+    "[].heavy.held[].priority",
+    "[].heavy.held[].instances",
+    "[].heavy.held[].need",
+    "[].heavy.held[].cpuPct",
+    "[].heavy.held[].memPct",
+    "[].heavy.held[].pct",
+    "[].heavy.held[].cost",
+    "[].heavy.waiting[].priority",
+    "[].heavy.waiting[].instances",
+    "[].heavy.waiting[].need",
+    "[].heavy.waiting[].cpuPct",
+    "[].heavy.waiting[].memPct",
+    "[].heavy.waiting[].pct",
+    "[].heavy.waiting[].cost",
+    "[].heavy.used",
+    "[].heavy.why",
+    "[].heavy.budget",
+    "[].heavy.budgetWhy",
+    "[].heavy.cpuPct",
+    "[].heavy.memPct",
+    "[].heavy.cpuBudgetPct",
+    "[].heavy.memBudgetPct",
+    "[].heavy.cpuFreePct",
+    "[].heavy.memFreePct",
+    "[].heavy.usedPct",
+    "[].heavy.tight",
+    "[].heavy.binding",
+    "[].heavy.needPct",
+    "[].heavy.undeclared",
+    "[].heavy.undeclared[].name",
+    "[].heavy.undeclared[].command",
+    "[].heavy.undeclared[].queued",
+    "[].heavy.undeclared[].matched",
+    "[].heavy.undeclaredCpuPct",
+    "[].heavy.undeclaredMemPct",
+    "[].heavy.guard",
+    "[].heavy.guard.shortSince",
+    "[].heavy.guard.events[].work",
+    "[].heavy.guard.events[].thread",
+    "[].heavy.guard.events[].n",
+    "[].heavy.guard.events[].reason",
+    "[].heavy.guard.events[].class",
+    "[].heavy.guard.events[].headroom",
+    "[].heavy.guard.events[].stall",
+    "[].heavy.guard.threads",
+    "[].heavy.guard.threads[].frozenAt",
+    "[].heavy.guard.threads[].nextAt",
+    "[].heavy.guard.threads[].capped",
+    "[].heavy.guard.rerun",
+    "[].heavy.guard.rerun[].cappedUntil",
+    "[].heavy.guard.invariants",
+    "[].heavy.guard.invariants.cards",
+    "[].heavy.guard.invariants.cards[].kind",
+    "[].heavy.guard.invariants.cards[].lines",
+    "[].heavy.guard.invariants.stats[].kind",
+    "[].heavy.guard.invariants.stats[].last",
+    "[].heavy.guard.invariants.fixDir",
+    "[].slots",
+    "[].slots.held[].priority",
+    "[].slots.held[].instances",
+    "[].slots.held[].need",
+    "[].slots.held[].cpuPct",
+    "[].slots.held[].memPct",
+    "[].slots.held[].pct",
+    "[].slots.held[].cost",
+    "[].slots.waiting[].priority",
+    "[].slots.waiting[].instances",
+    "[].slots.waiting[].need",
+    "[].slots.waiting[].cpuPct",
+    "[].slots.waiting[].memPct",
+    "[].slots.waiting[].pct",
+    "[].slots.waiting[].cost",
+    "[].slots.used",
+    "[].slots.why",
+    "[].slots.budget",
+    "[].slots.budgetWhy",
+    "[].slots.cpuPct",
+    "[].slots.memPct",
+    "[].slots.cpuBudgetPct",
+    "[].slots.memBudgetPct",
+    "[].slots.cpuFreePct",
+    "[].slots.memFreePct",
+    "[].slots.usedPct",
+    "[].slots.tight",
+    "[].slots.binding",
+    "[].slots.needPct",
+    "[].slots.undeclared",
+    "[].slots.undeclared[].name",
+    "[].slots.undeclared[].command",
+    "[].slots.undeclared[].queued",
+    "[].slots.undeclared[].matched",
+    "[].slots.undeclaredCpuPct",
+    "[].slots.undeclaredMemPct",
+    "[].slots.guard",
+    "[].slots.guard.shortSince",
+    "[].slots.guard.events[].work",
+    "[].slots.guard.events[].thread",
+    "[].slots.guard.events[].n",
+    "[].slots.guard.events[].reason",
+    "[].slots.guard.events[].class",
+    "[].slots.guard.events[].headroom",
+    "[].slots.guard.events[].stall",
+    "[].slots.guard.threads",
+    "[].slots.guard.threads[].frozenAt",
+    "[].slots.guard.threads[].nextAt",
+    "[].slots.guard.threads[].capped",
+    "[].slots.guard.rerun",
+    "[].slots.guard.rerun[].cappedUntil",
+    "[].slots.guard.invariants",
+    "[].slots.guard.invariants.cards",
+    "[].slots.guard.invariants.cards[].kind",
+    "[].slots.guard.invariants.cards[].lines",
+    "[].slots.guard.invariants.stats[].kind",
+    "[].slots.guard.invariants.stats[].last",
+    "[].slots.guard.invariants.fixDir",
+    "[].provider",
+    "[].capacity",
+    "[].slowdown",
+    "[].headroom",
+    "[].memoryPressure",
+    "[].memoryStall",
+    "[].agentsCpuPressure",
+    "[].agentsMemoryStall",
+    "[].agentsSwapFull",
+    "[].unitMemoryStall",
+    "[].oomdLimit",
+    "[].jobs",
+    "[].jobs[].cpuPct",
+    "[].jobs[].memPct",
+    "[].jobs[].cost",
+    "[].jobs[].learned",
+    "[].heavyAdded",
+    "[].heavyAdded[].learned",
+    "[].heavyAdded[].hard",
+    "[].undeclaredSettings",
+    "[].rerun",
+    "[].leftovers",
+    "[].leftovers[].orphan",
+    "[].leftovers[].until",
+    "[].leftovers[].kept",
+    "[].leftovers[].kept.pid",
+    "[].leftovers[].kept.match",
+    "[].leftovers[].kept.why",
+    "[].leftovers[].endsAt",
+    "[].temps",
+    "[].temps[].thread",
+    "[].temps[].why",
+    "[].temps[].removeAt",
+    "[].servicePatterns",
+    "[].servicePatterns[].builtIn",
+    "[].invariants",
+    "[].invariants.cards",
+    "[].invariants.cards[].kind",
+    "[].invariants.cards[].lines",
+    "[].invariants.stats[].kind",
+    "[].invariants.stats[].last",
+    "[].invariants.fixDir"
+  ],
+  "zero": null
+}

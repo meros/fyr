@@ -1,0 +1,70 @@
+{
+  "full": {
+    "devices": [
+      {
+        "id": "x",
+        "name": "x",
+        "how": "x",
+        "created": "2026-01-01T00:00:00Z",
+        "lastSeen": "2026-01-01T00:00:00Z",
+        "node": "x",
+        "by": "x",
+        "pending": true,
+        "code": "x",
+        "codeUntil": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "modes": [
+      {
+        "way": "x",
+        "mode": "x",
+        "hand": true,
+        "since": "2026-01-01T00:00:00Z",
+        "refused": 1,
+        "success": {
+          "key": 1
+        },
+        "ready": true,
+        "why": "x",
+        "by": "x"
+      }
+    ],
+    "audit": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "event": "x",
+        "by": "x",
+        "detail": "x"
+      }
+    ],
+    "legacyFronts": 1,
+    "ownerLogin": "x",
+    "ownerSource": "x",
+    "you": "x"
+  },
+  "nullable": [
+    ".devices",
+    ".modes",
+    ".modes[].success",
+    ".audit"
+  ],
+  "optional": [
+    ".devices[].node",
+    ".devices[].by",
+    ".devices[].pending",
+    ".devices[].code",
+    ".devices[].codeUntil",
+    ".modes[].why",
+    ".modes[].by",
+    ".audit[].detail",
+    ".you"
+  ],
+  "zero": {
+    "devices": null,
+    "modes": null,
+    "audit": null,
+    "legacyFronts": 0,
+    "ownerLogin": "",
+    "ownerSource": ""
+  }
+}

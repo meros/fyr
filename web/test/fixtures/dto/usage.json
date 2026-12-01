@@ -1,0 +1,57 @@
+{
+  "full": {
+    "groups": [
+      {
+        "key": {
+          "key": "x"
+        },
+        "reports": 1,
+        "input": 1,
+        "output": 1,
+        "cacheRead": 1,
+        "cacheWrite5m": 1,
+        "cacheWrite1h": 1,
+        "thinking": 1,
+        "webSearch": 1,
+        "webFetch": 1
+      }
+    ],
+    "names": {
+      "thread": {
+        "key": "x"
+      },
+      "project": {
+        "key": {
+          "name": "x",
+          "link": "x"
+        }
+      },
+      "provider": {
+        "key": "x"
+      },
+      "account": {
+        "key": "x"
+      }
+    }
+  },
+  "nullable": [
+    ".groups",
+    ".groups[].key",
+    ".names.thread",
+    ".names.project",
+    ".names.provider",
+    ".names.account"
+  ],
+  "optional": [
+    ".names.project.*.link"
+  ],
+  "zero": {
+    "groups": null,
+    "names": {
+      "thread": null,
+      "project": null,
+      "provider": null,
+      "account": null
+    }
+  }
+}

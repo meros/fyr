@@ -775,10 +775,10 @@ const mockPeers: PeerState = {
   signedIn: true,
   members: [
     { id: "F7QK-2M9X-AB34-CD56", name: "desk", self: true, drive: true, via: "paired" },
-    { id: "QX2C-7LD4-9PWE-1ABN", name: "mac", port: 7779, drive: true, via: "paired", link: { state: "up", via: "peer", opened: "them", since: new Date(Date.now() - 40 * 60_000).toISOString() } },
-    { id: "H3TT-8KQM-2ZRD-4VYC", name: "box", port: 7779, drive: false, via: "vouched", by: "mac", link: { state: "down", via: "peer", error: { kind: "timeout", text: "" } } },
+    { id: "QX2C-7LD4-9PWE-1ABN", name: "mac", port: 7779, drive: true, via: "paired", link: { state: "up", opened: "them", since: new Date(Date.now() - 40 * 60_000).toISOString() } },
+    { id: "H3TT-8KQM-2ZRD-4VYC", name: "box", port: 7779, drive: false, via: "vouched", by: "mac", link: { state: "down", error: { kind: "timeout", text: "" } } },
     // V0.settings-ia: with ?hosts=2 host-b is a paired host (its page says "Paired"), so it is in the roster too
-    ...(MOCK_HOSTS ? [{ id: "M3RS-QX7P-5LKA-2WNE", name: "host-b", port: 7779, drive: true, via: "paired" as const, link: { state: "down", via: "peer", error: { kind: "timeout", text: "" } } }] : []),
+    ...(MOCK_HOSTS ? [{ id: "M3RS-QX7P-5LKA-2WNE", name: "host-b", port: 7779, drive: true, via: "paired" as const, link: { state: "down", error: { kind: "timeout", text: "" } } }] : []),
   ],
   candidates: [
     { name: "server.tail1234.ts.net", online: true, kind: "tagged" },

@@ -1,0 +1,23 @@
+{
+  "full": {
+    "commands": [
+      {
+        "name": "x",
+        "description": "x",
+        "argumentHint": "x"
+      }
+    ],
+    "from": "x"
+  },
+  "nullable": [
+    ".commands"
+  ],
+  "optional": [
+    ".commands[].description",
+    ".commands[].argumentHint",
+    ".from"
+  ],
+  "zero": {
+    "commands": null
+  }
+}

@@ -81,9 +81,9 @@ func (w *wiring) wireListeners() {
 				}})
 		},
 		// V0.126 (#151): the update record, the pause and the bad release.
-		Updates: func() any {
+		Updates: func() server.UpdatesView {
 			bad, why := dep.Bad()
-			return map[string]any{"updates": dep.Updates(), "paused": dep.PausedBy(), "bad": map[string]string{"commit": bad, "why": why}, "live": BuildID(), "github": ghView(), "repo": dep.Releases.Name(), "key": releaseKey(dep.Releases), "version": version, "channel": dep.Releases.ChannelName()}
+			return server.UpdatesView{Updates: dep.Updates(), Paused: dep.PausedBy(), Bad: server.BadRelease{Commit: bad, Why: why}, Live: BuildID(), GitHub: ghView(), Repo: dep.Releases.Name(), Key: releaseKey(dep.Releases), Version: version, Channel: dep.Releases.ChannelName()}
 		},
 		UpdateLog:   dep.UpdateLog,
 		UpdateState: dep.Summary,        // V0.host-updates

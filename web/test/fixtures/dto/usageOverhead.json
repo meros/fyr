@@ -1,0 +1,18 @@
+{
+  "full": {
+    "parts": {
+      "key": {
+        "key": 1
+      }
+    },
+    "uncalibrated": 1
+  },
+  "nullable": [
+    ".parts"
+  ],
+  "optional": [],
+  "zero": {
+    "parts": null,
+    "uncalibrated": 0
+  }
+}
