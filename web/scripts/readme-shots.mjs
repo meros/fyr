@@ -1,6 +1,7 @@
 // Makes the README's images (docs/images/*.png) from the mock client, in light and dark:
 //   hero:    the desktop with a question card open, beside the phone's inbox (?mock=rail)
 //   approve: a merge ask and a Run card, cut out of their threads (?mock=1, ?mock=rail&runs=1)
+//   themes:  the six skins (Settings → Appearance → Style) on the same thread, three light and three dark
 // Run after `npm run build`: node scripts/readme-shots.mjs [outdir]. Needs google-chrome (or FYR_CHROME).
 // The screens come from the same fixtures the layout test uses, so a UI change shows up here on the next run.
 import { spawn } from "node:child_process";
@@ -95,7 +96,31 @@ const THEMES = {
   dark: { bg: "linear-gradient(135deg,#0e1218 0%,#18202b 100%)", line: "rgba(255,255,255,.12)", shadow: "0 30px 60px -20px rgba(0,0,0,.8),0 10px 24px -12px rgba(0,0,0,.6)", bezel: "#3a4150" },
 };
 
+// The skins in the order Settings lists them (web/src/ui/theme.ts), each in the scheme it shows best in.
+const SKINS = [
+  ["warm", "Warm Paper", false],
+  ["ceramic", "Ceramic Studio", false],
+  ["botanical", "Botanical Glass", false],
+  ["aurora", "Nordic Aurora", true],
+  ["solstice", "Solstice Prism", true],
+  ["meadow", "Velvet Meadow", true],
+];
+const skin = (id) => `document.documentElement.setAttribute("data-skin", ${JSON.stringify(id)})`;
+
 try {
+  for (const [id, , dark] of SKINS) await shot({ path: "/?mock=rail&open=t_lasso", file: `skin-${id}.png`, w: 1440, h: 900, dark, scale: 1.5, js: skin(id) });
+  // 3 × 2 tiles of 500 × 312: the left 960 × 600 of each screen (rail, inbox, the question card), named under it.
+  writeFileSync(join(raw, "themes.html"), `<!doctype html><meta charset=utf-8><style>
+html,body{margin:0;width:1640px;height:820px;background:linear-gradient(135deg,#f6f3ec 0%,#1a212c 100%);overflow:hidden;font:600 17px/1 system-ui,sans-serif}
+.g{position:absolute;left:40px;top:40px;display:grid;grid-template-columns:repeat(3,500px);gap:30px 30px}
+figure{margin:0}
+.t{width:500px;height:312px;border-radius:12px;overflow:hidden;box-shadow:0 20px 40px -18px rgba(0,0,0,.55)}
+.t img{width:750px;height:469px;display:block}
+figcaption{margin-top:12px;text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+</style><div class=g>${SKINS.map(([id, label]) => `<figure><div class=t><img src="skin-${id}.png"></div><figcaption>${label}</figcaption></figure>`).join("")}</div>`);
+  await shot({ path: "/raw/themes.html", file: "themes.png", dir: out, w: 1640, h: 820, scale: 1 });
+  console.log("readme-shots: themes done");
+
   for (const [name, th] of Object.entries(THEMES)) {
     const dark = name === "dark";
     await shot({ path: "/?mock=rail&open=t_lasso", file: `desk-${name}.png`, w: 1440, h: 900, dark });
