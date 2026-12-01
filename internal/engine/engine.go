@@ -144,6 +144,9 @@ type Engine struct {
 	// RootPrompt is why a root run request cannot ask for a password here,
 	// or ""; nil reads this host's processes (V0.149 (4)).
 	RootPrompt func() string
+	// RootWrap is what starts pkexec in the owner's user scope, or nil;
+	// nil reads this host (readRootScope, V0.root-user-scope).
+	RootWrap func() []string
 	// LongRunAfter is when a pressed run request that still runs tells the
 	// agent it started; 0 is core.LongRunAfter (V0.run-long-notice).
 	LongRunAfter time.Duration
