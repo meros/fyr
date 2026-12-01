@@ -119,6 +119,9 @@
 .one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--calm)}
 .one .cl .tuse.warm .tub{--lv:var(--beam-mark)}.one .cl .tuse.hot .tub{--lv:var(--signal-ink)}
 .one .cl .tuse .tub::after{content:"";position:absolute;inset:0 auto 0 0;width:max(2px,var(--v));background:var(--lv)}
+/* V0.thread-load-chip: the line keeps its 180 px of text (V0.tight-cards); a working row narrower than this shows its CPU alone, as before, and no bar */
+.one .m{container-type:inline-size}
+@container (max-width:459px){.one .cl .tuse:not(.rest) .tmem,.one .cl .tuse .tub{display:none}}
 .one .m i:empty+.cl{margin-left:0}
 .one .age{grid-column:3;grid-row:1;font:400 12px/18px var(--ui);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
 .sb{font:400 11px/16px var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}
