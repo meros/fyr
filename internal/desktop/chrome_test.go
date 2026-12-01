@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/cdp"
 )
 
 // fakeChromium answers every command with {} (Browser.getVersion with a user
@@ -18,9 +20,9 @@ type fakeChromium struct {
 	args []string
 
 	mu   sync.Mutex
-	cmds []cdpMsg
+	cmds []cdp.Msg
 	out  io.WriteCloser // to the app
-	got  chan cdpMsg
+	got  chan cdp.Msg
 }
 
 func (f *fakeChromium) start(args []string) (*exec.Cmd, io.ReadCloser, io.WriteCloser, error) {
@@ -28,7 +30,7 @@ func (f *fakeChromium) start(args []string) (*exec.Cmd, io.ReadCloser, io.WriteC
 	appR, chromeW := io.Pipe() // Chromium -> app
 	chromeR, appW := io.Pipe() // app -> Chromium
 	f.out = chromeW
-	f.got = make(chan cdpMsg, 256)
+	f.got = make(chan cdp.Msg, 256)
 	go func() {
 		br := bufio.NewReader(chromeR)
 		for {
@@ -36,7 +38,7 @@ func (f *fakeChromium) start(args []string) (*exec.Cmd, io.ReadCloser, io.WriteC
 			if err != nil {
 				return
 			}
-			var m cdpMsg
+			var m cdp.Msg
 			json.Unmarshal(b[:len(b)-1], &m)
 			f.mu.Lock()
 			f.cmds = append(f.cmds, m)
@@ -69,7 +71,7 @@ func (f *fakeChromium) event(session, method, params string) {
 }
 
 // waitFor waits for a command that matches, after the ones seen before.
-func (f *fakeChromium) waitFor(method string, match func(cdpMsg) bool) cdpMsg {
+func (f *fakeChromium) waitFor(method string, match func(cdp.Msg) bool) cdp.Msg {
 	f.t.Helper()
 	deadline := time.After(3 * time.Second)
 	for {
@@ -84,7 +86,7 @@ func (f *fakeChromium) waitFor(method string, match func(cdpMsg) bool) cdpMsg {
 	}
 }
 
-func param(m cdpMsg, k string) string {
+func param(m cdp.Msg, k string) string {
 	var p map[string]any
 	json.Unmarshal(m.Params, &p)
 	s, _ := p[k].(string)
@@ -195,14 +197,14 @@ func TestChromeWindowSendsLinksOutAndReportsFailures(t *testing.T) {
 	open(t, w, f, "")
 	f.waitFor("Page.navigate", nil)
 	f.event("S", "Fetch.requestPaused", `{"requestId":"r1","request":{"url":"https://github.com/acme/x/pull/1"},"frameId":"T","resourceType":"Document"}`)
-	f.waitFor("Fetch.failRequest", func(m cdpMsg) bool { return param(m, "requestId") == "r1" })
+	f.waitFor("Fetch.failRequest", func(m cdp.Msg) bool { return param(m, "requestId") == "r1" })
 	rec.has(t, "external https://github.com/acme/x/pull/1")
 	f.event("S", "Fetch.requestPaused", `{"requestId":"r2","request":{"url":"http://fyr.localhost:7777/"},"frameId":"T","resourceType":"Document","responseErrorReason":"ConnectionRefused"}`)
-	f.waitFor("Fetch.continueRequest", func(m cdpMsg) bool { return param(m, "requestId") == "r2" })
+	f.waitFor("Fetch.continueRequest", func(m cdp.Msg) bool { return param(m, "requestId") == "r2" })
 	rec.has(t, "loadFailed")
 	// A window a page opens off Fyr closes and the link goes out.
 	f.event("", "Target.attachedToTarget", `{"sessionId":"P","targetInfo":{"targetId":"T2","type":"page","url":"https://example.com/","openerId":"T"},"waitingForDebugger":true}`)
-	f.waitFor("Target.closeTarget", func(m cdpMsg) bool { return param(m, "targetId") == "T2" })
+	f.waitFor("Target.closeTarget", func(m cdp.Msg) bool { return param(m, "targetId") == "T2" })
 	rec.has(t, "external https://example.com/")
 }
 

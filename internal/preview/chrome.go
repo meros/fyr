@@ -5,35 +5,26 @@
 package preview
 
 import (
-	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"sync"
 	"time"
 
+	"github.com/meros/fyr/internal/cdp"
 	"github.com/meros/fyr/internal/proc"
 )
 
 // FindChrome returns the first Chrome or Chromium on PATH, else the macOS
-// app's binary, or "".
+// app's binary, or "". Chrome comes first here; the desktop window prefers
+// Chromium (V0.cdp-client).
 func FindChrome() string {
-	for _, n := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser"} {
-		if p, err := exec.LookPath(n); err == nil {
-			return p
-		}
-	}
-	for _, p := range []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
-	}
-	return ""
+	return cdp.Find("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium")
 }
 
 type Chrome struct {
@@ -41,124 +32,61 @@ type Chrome struct {
 	Dir  string        // profile directory
 	Idle time.Duration // stop after this long without a shot; default 5 min
 
-	mu      sync.Mutex // one shot at a time keeps memory flat
-	cmd     *exec.Cmd
-	w       io.WriteCloser
-	nextID  int
-	pmu     sync.Mutex
-	pending map[int]chan rpcReply
-	events  chan rpcReply
-	timer   *time.Timer
-	dead    chan struct{}
+	mu     sync.Mutex // one shot at a time keeps memory flat
+	cmd    *exec.Cmd
+	w      io.WriteCloser
+	conn   *cdp.Conn
+	events chan cdp.Msg
+	timer  *time.Timer
+	dead   chan struct{}
 }
 
 // closeTimeout bounds closing a shot's tab; a variable for the test.
 var closeTimeout = 5 * time.Second
 
-type rpcReply struct {
-	ID        int             `json:"id"`
-	Method    string          `json:"method"`
-	SessionID string          `json:"sessionId"`
-	Result    json.RawMessage `json:"result"`
-	Params    json.RawMessage `json:"params"`
-	Error     *struct {
-		Message string `json:"message"`
-	} `json:"error"`
-}
+// errExited: Chrome's process ended, or its pipe did.
+var errExited = errors.New("Chrome exited")
 
 func (c *Chrome) start() error {
-	inR, inW, err := os.Pipe() // Chrome reads fd 3
-	if err != nil {
-		return err
-	}
-	outR, outW, err := os.Pipe() // Chrome writes fd 4
-	if err != nil {
-		inR.Close()
-		inW.Close()
-		return err
-	}
 	os.MkdirAll(c.Dir, 0o700)
 	cmd := exec.Command(c.Bin, "--headless=new", "--remote-debugging-pipe", "--no-first-run",
 		"--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--mute-audio",
 		"--disable-extensions", "--user-data-dir="+c.Dir, "about:blank")
-	cmd.ExtraFiles = []*os.File{inR, outW}
 	proc.Group(cmd) // Close stops the whole tree
-	if err := cmd.Start(); err != nil {
-		for _, f := range []*os.File{inR, inW, outR, outW} {
-			f.Close()
-		}
+	rd, wr, err := cdp.Start(cmd)
+	if err != nil {
 		return err
 	}
-	inR.Close()
-	outW.Close()
-	c.cmd, c.w = cmd, inW
-	c.pending = map[int]chan rpcReply{}
-	c.events = make(chan rpcReply, 256)
+	events := make(chan cdp.Msg, 256)
+	c.cmd, c.w, c.events = cmd, wr, events
+	c.conn = cdp.New(rd, wr, func(m cdp.Msg) {
+		select { // a shot reads the events it waits for; the rest are dropped
+		case events <- m:
+		default:
+		}
+	})
 	c.dead = make(chan struct{})
-	go c.read(outR, c.dead)
 	go func(dead chan struct{}) { cmd.Wait(); close(dead) }(c.dead)
 	return nil
 }
 
-func (c *Chrome) read(r io.Reader, dead chan struct{}) {
-	br := bufio.NewReaderSize(r, 1<<20)
-	for {
-		msg, err := br.ReadBytes(0)
-		if err != nil {
-			return
-		}
-		var m rpcReply
-		if json.Unmarshal(msg[:len(msg)-1], &m) != nil {
-			continue
-		}
-		if m.ID != 0 {
-			c.pmu.Lock()
-			ch := c.pending[m.ID]
-			delete(c.pending, m.ID)
-			c.pmu.Unlock()
-			if ch != nil {
-				ch <- m
-			}
-			continue
-		}
-		select {
-		case c.events <- m:
-		default:
-		}
-	}
-}
-
+// call sends one command and returns its result; it ends when Chrome's
+// process does, as well as when ctx does.
 func (c *Chrome) call(ctx context.Context, session, method string, params any) (json.RawMessage, error) {
-	c.nextID++
-	id := c.nextID
-	ch := make(chan rpcReply, 1)
-	c.pmu.Lock()
-	c.pending[id] = ch
-	c.pmu.Unlock()
-	defer func() { // an answer that never came (a timeout, Chrome gone) leaves no entry
-		c.pmu.Lock()
-		delete(c.pending, id)
-		c.pmu.Unlock()
-	}()
-	msg := map[string]any{"id": id, "method": method, "params": params}
-	if session != "" {
-		msg["sessionId"] = session
-	}
-	b, _ := json.Marshal(msg)
-	if _, err := c.w.Write(append(b, 0)); err != nil {
-		return nil, err
-	}
-	select {
-	case r := <-ch:
-		if r.Error != nil {
-			return nil, fmt.Errorf("%s: %s", method, r.Error.Message)
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	go func(dead chan struct{}) {
+		select {
+		case <-dead:
+			cancel(errExited)
+		case <-ctx.Done():
 		}
-		return r.Result, nil
-	case <-c.dead:
-		return nil, errors.New("Chrome exited")
-	case <-ctx.Done():
-		return nil, fmt.Errorf("%s: %w", method, ctx.Err())
+	}(c.dead)
+	r, err := c.conn.Call(ctx, session, method, params)
+	if errors.Is(err, cdp.ErrClosed) || errors.Is(err, errExited) {
+		return nil, errExited
 	}
+	return r, err
 }
 
 // Shoot loads url at width × height and returns a PNG. With full it
