@@ -251,3 +251,8 @@ func threadOf(tr *Tree, id string) string {
 	}
 	return filepath.Dir(d)
 }
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}

@@ -1,4 +1,4 @@
-package cgroup
+package sweep
 
 // V0.worktree-sweep: Fyr removes a worktree nobody works in once its work is
 // kept elsewhere, and makes it again when a thread works there again.
@@ -348,6 +348,9 @@ func (tp *Temps) Restore(dir string) (bool, error) {
 	return true, nil
 }
 
+// lsofTimeout bounds one lsof run, as cgroup.PSTimeout bounds ps.
+const lsofTimeout = 10 * time.Second
+
 // Cwds is every process's working folder: /proc, else lsof (macOS). Nil when
 // neither can be read, and then no worktree is removed on its own.
 func Cwds(proc string) []string {
@@ -362,7 +365,7 @@ func Cwds(proc string) []string {
 	}); err == nil {
 		return out
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), PSTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), lsofTimeout)
 	defer cancel()
 	b, err := exec.CommandContext(ctx, "lsof", "-a", "-d", "cwd", "-Fn", "-w").Output()
 	if err != nil && len(b) == 0 {
