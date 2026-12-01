@@ -111,17 +111,17 @@ import (
 type msg = map[string]any
 
 var (
-	wmu        sync.Mutex
-	pmu        sync.Mutex
-	pending    = map[string]chan msg{}
-	interrupt  = make(chan struct{}, 1)
+	wmu       sync.Mutex
+	pmu       sync.Mutex
+	pending   = map[string]chan msg{}
+	interrupt = make(chan struct{}, 1)
 	// gateTimeout: the timeout initialize gave the PreToolUse matcher (V0.heavy-hold-in-call).
 	gateTimeout atomic.Value
-	session    = "fake-session"
-	mcpURL     string
-	mcpAuth    string
-	mcpAtStart = "none"
-	model      = "fake-model"
+	session     = "fake-session"
+	mcpURL      string
+	mcpAuth     string
+	mcpAtStart  = "none"
+	model       = "fake-model"
 
 	stopHook bool
 	postHook bool
