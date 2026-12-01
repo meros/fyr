@@ -181,6 +181,9 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.Msg, tr
 	// agent: the outbox keeps the owner's text (above) for a resend.
 	var move func()
 	if e.From == "" && !first && !command {
+		// V0.heavy-hold-in-call: the owner's message ends a held heavy
+		// command's wait, so the agent reads it at once.
+		m.endHolds(s, holdOwnerMessage)
 		var line string
 		if line, move = m.toBackground(s); line != "" {
 			e.Text = line + "\n\n" + e.Text

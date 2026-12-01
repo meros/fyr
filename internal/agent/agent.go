@@ -112,9 +112,12 @@ type Config struct {
 	// Cgroups gives each thread's process a cgroup (V0.80); optional.
 	Cgroups Cgroups
 	// OnBash hears each Bash command a thread's agent (or its subagent)
-	// runs, at the gate hook (decision 0029 S1, #185); a reason refuses it
-	// (V0.209: a heavy job the host has no room for), "" lets it run. Optional.
-	OnBash func(BashCall) string
+	// runs, at the gate hook (decision 0029 S1, #185); Deny refuses it
+	// (V0.209: a heavy job the host has no room for), else it runs, with
+	// Note as context. It may block until the command is admitted
+	// (V0.heavy-hold-in-call): the hook answers on its own goroutine, and
+	// BashCall.Ctx ends the wait. Optional.
+	OnBash func(BashCall) BashAnswer
 	// OnToolDone hears that a thread's tool call ended (V0.209). Optional.
 	OnToolDone func(thread, toolUse string)
 	// SubagentNote is the line for a tool call of a thread's subagent: what
@@ -329,6 +332,14 @@ type session struct {
 	// openTools: count of currently open top-level tool calls in the active turn
 	// (mirrored from digest.openTools under m.mu for Inspect, V0.thread-invariants).
 	openTools int
+	// holds: the gate hooks that hold a heavy command until it is admitted
+	// (V0.heavy-hold-in-call); holdsGone: the process ended, so a later one
+	// ends at once.
+	holds     map[*context.CancelCauseFunc]bool
+	holdsGone bool
+	// heldTools: the tool_use ids the gate holds, or denied, until their
+	// result: none runs a command to move to the background.
+	heldTools map[string]bool
 	// V0.143, the watchdog. lastOut: the process's last output;
 	// unresponsive: Fyr reported it unresponsive; restartAt restarts it;
 	// sentAt: when each unread message was written; held: messages Fyr
@@ -442,6 +453,9 @@ func writeMCPConfig(dir string, cfg []byte) (string, error) {
 // Subagent: a subagent of the thread's agent made it (the hook input names an
 // agent_id), and no [Fyr] message reaches a subagent.
 type BashCall struct {
+	// Ctx ends a held call's wait; its cause is a HoldEnded
+	// (V0.heavy-hold-in-call).
+	Ctx                      context.Context
 	Thread, Command, ToolUse string
 	Background, Subagent     bool
 	// Agent and AgentType name the subagent (V0.subagent-admission).
@@ -450,7 +464,7 @@ type BashCall struct {
 
 // SetOnBash sets Config.OnBash and Config.OnToolDone after New (the slots come
 // later in the wiring).
-func (m *Manager) SetOnBash(f func(BashCall) string, done func(thread, toolUse string)) {
+func (m *Manager) SetOnBash(f func(BashCall) BashAnswer, done func(thread, toolUse string)) {
 	m.mu.Lock()
 	m.cfg.OnBash, m.cfg.OnToolDone = f, done
 	m.mu.Unlock()
@@ -891,6 +905,7 @@ func (m *Manager) Stop(threadID string) {
 	s := m.sessions[threadID]
 	m.mu.Unlock()
 	if s != nil {
+		m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call: a settle or archive drops its wait
 		m.closeInput(s)
 		select {
 		case <-s.c.Done():

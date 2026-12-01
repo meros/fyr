@@ -64,6 +64,10 @@ func (e *Engine) slotGranted(owner, kind string) {
 	if t == nil {
 		return
 	}
+	// V0.heavy-hold-in-call: a call held at the gate runs the command itself.
+	if e.wakeHeld(owner) {
+		return
+	}
 	// V0.subagent-admission: a running subagent that was refused the job
 	// hears it at its next tool call; the thread's agent is not woken.
 	by, kept := e.routeToSubagent(owner, subWake{kind: kind})
