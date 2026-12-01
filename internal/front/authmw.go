@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/auth"
-	"github.com/meros/fyr/internal/authn"
+	"github.com/meros/fyr/internal/principal"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
@@ -34,8 +34,8 @@ type NodeAuth interface {
 type deviceKey struct{}
 
 // DeviceOf is the device whose session a request carries, or nil.
-func DeviceOf(r *http.Request) *auth.Device {
-	d, _ := r.Context().Value(deviceKey{}).(*auth.Device)
+func DeviceOf(r *http.Request) *session.Device {
+	d, _ := r.Context().Value(deviceKey{}).(*session.Device)
 	return d
 }
 
@@ -43,9 +43,9 @@ type pendingKey struct{}
 
 // signedIn: the request's principal is a real device (a session), not the
 // legacy one of observe mode.
-func signedIn(r *http.Request) (authn.Principal, bool) {
+func signedIn(r *http.Request) (principal.Principal, bool) {
 	p := principalOf(r)
-	return p, p.Kind == authn.KindDevice && p.How != authn.HowLegacy
+	return p, p.Kind == principal.KindDevice && p.How != principal.HowLegacy
 }
 
 // exempt: what a request without a session may still reach in enforce mode.
@@ -104,7 +104,7 @@ func isDocument(r *http.Request) bool {
 // anything else is looked at. Only tailscaled, through Serve's socket, sets one.
 func (f *Front) refuseTailscale(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if httpguard.IsViaLAN(r) || (f.opt.Auth != nil && !httpguard.IsViaServe(r) && f.opt.Auth.Mode(auth.WayBrowser) == auth.ModeEnforce) {
+		if httpguard.IsViaLAN(r) || (f.opt.Auth != nil && !httpguard.IsViaServe(r) && f.opt.Auth.Mode(session.WayBrowser) == session.ModeEnforce) {
 			for k := range r.Header {
 				if strings.HasPrefix(strings.ToLower(k), "tailscale-") {
 					refuse(w, r, "this listener does not take Tailscale headers", http.StatusBadRequest)
@@ -142,7 +142,7 @@ func (f *Front) browserRules(next http.Handler) http.Handler {
 				return
 			}
 			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") == "" &&
-				(httpguard.IsViaLAN(r) || f.opt.Auth != nil && f.opt.Auth.Mode(auth.WayBrowser) == auth.ModeEnforce) {
+				(httpguard.IsViaLAN(r) || f.opt.Auth != nil && f.opt.Auth.Mode(session.WayBrowser) == session.ModeEnforce) {
 				refuse(w, r, "missing Origin", http.StatusForbidden)
 				return
 			}
@@ -165,7 +165,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 			return
 		}
 		var have string
-		if c, err := r.Cookie(auth.Cookie); err == nil {
+		if c, err := r.Cookie(session.Cookie); err == nil {
 			have = c.Value
 		}
 		d, ok := st.Lookup(have)
@@ -173,7 +173,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 		if pending {
 			ok = false
 		}
-		enforce := st.Mode(auth.WayBrowser) == auth.ModeEnforce || httpguard.IsViaLAN(r) // the LAN is never observed
+		enforce := st.Mode(session.WayBrowser) == session.ModeEnforce || httpguard.IsViaLAN(r) // the LAN is never observed
 		// V0.one-device-per-browser: a request that is served without a session
 		// (another install's probe of /.well-known/fyr, a file of the client) makes
 		// no device.
@@ -183,15 +183,15 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 			} else if nd != nil {
 				d, ok, pending = nd, !p, p
 			}
-		} else if ok && httpguard.IsViaServe(r) && d.How == auth.HowTailnet && d.Node == "" && f.opt.Tailnet != nil && !enforce {
+		} else if ok && httpguard.IsViaServe(r) && d.How == session.HowTailnet && d.Node == "" && f.opt.Tailnet != nil && !enforce {
 			f.bindNode(r, d) // a V0.130 session signed in during observe: its node is approved (5.2)
 		}
 		if ok {
 			r = r.WithContext(context.WithValue(r.Context(), deviceKey{}, d))
-			r = r.WithContext(authn.With(r.Context(), authn.Principal{Kind: authn.KindDevice, ID: d.ID, How: authn.How(d.How)}))
-			st.Success(auth.WayBrowser, d.How)
+			r = r.WithContext(principal.With(r.Context(), principal.Principal{Kind: principal.KindDevice, ID: d.ID, How: principal.How(d.How)}))
+			st.Success(session.WayBrowser, d.How)
 		} else {
-			r = r.WithContext(authn.With(r.Context(), legacy))
+			r = r.WithContext(principal.With(r.Context(), legacy))
 			if pending {
 				r = r.WithContext(context.WithValue(r.Context(), pendingKey{}, d))
 			}
@@ -201,7 +201,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 					return
 				}
 				// Observe (decision 0030 5.1): served the old way, counted.
-				st.WouldRefuse(auth.WayBrowser)
+				st.WouldRefuse(session.WayBrowser)
 				f.wouldRefuse(r)
 			}
 		}
@@ -211,7 +211,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 
 // signedOut answers a request that has no session in enforce mode: the sign-in
 // page for a browser navigation, a 401 for everything else.
-func (f *Front) signedOut(w http.ResponseWriter, r *http.Request, pending bool, d *auth.Device) {
+func (f *Front) signedOut(w http.ResponseWriter, r *http.Request, pending bool, d *session.Device) {
 	drain(r)
 	w.Header().Set("Cache-Control", "no-store")
 	if isDocument(r) {
@@ -227,12 +227,12 @@ func (f *Front) signedOut(w http.ResponseWriter, r *http.Request, pending bool, 
 
 // enrolTailnet is serve.sock's door (decision 0030 3.4): whois says which node
 // the request came from. refused: the answer is already written.
-func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request, enforce bool) (d *auth.Device, pending, refused bool) {
+func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request, enforce bool) (d *session.Device, pending, refused bool) {
 	st := f.opt.Auth
 	agent := BrowserName(r.UserAgent())
 	if f.opt.Tailnet == nil { // no tailscaled to ask: the V0.130 way
-		session, nd := st.Mint(auth.HowTailnet, agent)
-		setSession(w, session, true)
+		token, nd := st.Mint(session.HowTailnet, agent)
+		setSession(w, token, true)
 		log.Printf("auth: %s signed in through the tailnet as %s", nd.Name, f.ownerLogin())
 		return nd, false, false
 	}
@@ -242,8 +242,8 @@ func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request, enforce boo
 	switch {
 	case err != nil && !enforce:
 		// Observe serves the old way when tailscaled cannot say which node it was.
-		session, nd := st.Mint(auth.HowTailnet, agent)
-		setSession(w, session, true)
+		token, nd := st.Mint(session.HowTailnet, agent)
+		setSession(w, token, true)
 		log.Printf("auth (observe): %s signed in through the tailnet; whois failed: %v", nd.Name, err)
 		return nd, false, false
 	case err != nil:
@@ -255,22 +255,22 @@ func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request, enforce boo
 		http.Error(w, "this node is not the owner's", http.StatusForbidden)
 		return nil, false, true
 	}
-	session, nd, res := st.EnrolTailnet(node.StableID, node.Name, agent, enforce)
+	token, nd, res := st.EnrolTailnet(node.StableID, node.Name, agent, enforce)
 	switch res {
-	case auth.EnrolRefused:
+	case session.EnrolRefused:
 		http.Error(w, "this device was removed", http.StatusForbidden)
 		return nil, false, true
-	case auth.EnrolPending:
-		setSession(w, session, true)
+	case session.EnrolPending:
+		setSession(w, token, true)
 		log.Printf("auth: %s (%s) waits for approval, code %s", nd.Name, node.Name, nd.Code)
 		return nd, true, false
 	}
-	setSession(w, session, true)
+	setSession(w, token, true)
 	log.Printf("auth: %s signed in through the tailnet as %s from %s", nd.Name, f.ownerLogin(), node.Name)
 	return nd, false, false
 }
 
-func (f *Front) bindNode(r *http.Request, d *auth.Device) {
+func (f *Front) bindNode(r *http.Request, d *session.Device) {
 	ctx, cancel := context.WithTimeout(r.Context(), tailnetLookupTimeout)
 	defer cancel()
 	node, err := f.opt.Tailnet.Node(ctx, forwardedFor(r))
@@ -291,13 +291,13 @@ func forwardedFor(r *http.Request) string {
 	return h
 }
 
-func setSession(w http.ResponseWriter, session string, secure bool) {
-	http.SetCookie(w, &http.Cookie{Name: auth.Cookie, Value: session, Path: "/", HttpOnly: true,
+func setSession(w http.ResponseWriter, token string, secure bool) {
+	http.SetCookie(w, &http.Cookie{Name: session.Cookie, Value: token, Path: "/", HttpOnly: true,
 		Secure: secure, SameSite: http.SameSiteStrictMode, MaxAge: 400 * 24 * 3600})
 }
 
 func cookieOf(r *http.Request) string {
-	if c, err := r.Cookie(auth.Cookie); err == nil {
+	if c, err := r.Cookie(session.Cookie); err == nil {
 		return c.Value
 	}
 	return ""

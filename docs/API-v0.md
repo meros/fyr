@@ -4,7 +4,7 @@ The contract between `fyrd` and the web client. All JSON. Times are RFC 3339 UTC
 
 ## Guard (V0.156, decision 0030)
 
-Each listener has **one way to name its caller**, and nothing reads identity from the `Host` header. The caller is a principal (`internal/authn`): a `device` (a browser, by its session), `local` (the owner socket), or an `install` (a front acting on its own). A host reads who acts from one header on the hop, `Fyr-Actor`, and only on a channel that already proved which install speaks.
+Each listener has **one way to name its caller**, and nothing reads identity from the `Host` header. The caller is a principal (`internal/principal`): a `device` (a browser, by its session), `local` (the owner socket), or an `install` (a front acting on its own). A host reads who acts from one header on the hop, `Fyr-Actor`, and only on a channel that already proved which install speaks.
 
 | Listener | Authenticator | Notes |
 |---|---|---|

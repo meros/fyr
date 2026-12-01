@@ -12,7 +12,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 )
 
 type kv map[string]string
@@ -20,8 +20,8 @@ type kv map[string]string
 func (k kv) GetKV(key string) (string, error) { return k[key], nil }
 func (k kv) SetKV(key, v string) error        { k[key] = v; return nil }
 
-func authFront(t *testing.T) (*Front, *auth.Store) {
-	st, err := auth.Open(kv{}, nil)
+func authFront(t *testing.T) (*Front, *session.Store) {
+	st, err := session.Open(kv{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func authFront(t *testing.T) (*Front, *auth.Store) {
 
 func sessionCookie(resp *http.Response) *http.Cookie {
 	for _, c := range resp.Cookies() {
-		if c.Name == auth.Cookie {
+		if c.Name == session.Cookie {
 			return c
 		}
 	}
@@ -81,7 +81,7 @@ func TestV130OnceLinkSetsTheSession(t *testing.T) {
 	if resp.StatusCode != 200 || c == nil || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Path != "/" {
 		t.Fatalf("redeem: %d %+v", resp.StatusCode, c)
 	}
-	if d, ok := st.Lookup(c.Value); !ok || d.How != auth.HowLocal || !strings.HasPrefix(d.Name, "Chrome on Linux") {
+	if d, ok := st.Lookup(c.Value); !ok || d.How != session.HowLocal || !strings.HasPrefix(d.Name, "Chrome on Linux") {
 		t.Fatalf("device %+v", d)
 	}
 	if again := post(); again.StatusCode != http.StatusGone || sessionCookie(again) != nil {
@@ -109,7 +109,7 @@ func TestV130ServeSocketMintsATailnetSession(t *testing.T) {
 	if resp.StatusCode != 200 || c == nil || !c.Secure || !c.HttpOnly {
 		t.Fatalf("serve: %d %+v", resp.StatusCode, c)
 	}
-	if d, ok := st.Lookup(c.Value); !ok || d.How != auth.HowTailnet || !strings.HasPrefix(d.Name, "Chrome on Android") {
+	if d, ok := st.Lookup(c.Value); !ok || d.How != session.HowTailnet || !strings.HasPrefix(d.Name, "Chrome on Android") {
 		t.Fatalf("device %+v", d)
 	}
 	if again := serveOne(h, req(c)); sessionCookie(again) != nil || len(st.Devices()) != 1 {

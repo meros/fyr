@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/heavy"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
@@ -220,7 +220,7 @@ type config struct {
 // stepUp is the session age that widens trust.
 func (c config) stepUp() time.Duration {
 	if c.StepUpMinutes == nil {
-		return auth.DefaultStepUp
+		return session.DefaultStepUp
 	}
 	return time.Duration(*c.StepUpMinutes) * time.Minute
 }

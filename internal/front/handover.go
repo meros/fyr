@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/principal"
 )
 
 // Trans-host handover orchestration on the front (decision 0039,
@@ -47,7 +47,7 @@ type handoverImportRes struct {
 	Error     string `json:"error"`
 }
 
-func (f *Front) postHostJSON(ctx context.Context, l *link, actor authn.Principal, origin, path string, body any, timeout time.Duration, out any) (int, error) {
+func (f *Front) postHostJSON(ctx context.Context, l *link, actor principal.Principal, origin, path string, body any, timeout time.Duration, out any) (int, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return 500, err

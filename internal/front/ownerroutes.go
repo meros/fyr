@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/push"
+	"github.com/meros/fyr/internal/session"
 )
 
 // SetLANOrigin is the https://host:port a phone reaches this front at (decision 0030
@@ -31,7 +31,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 	link := func(tok string) string { return strings.TrimRight(origin, "/") + "/auth/once#" + tok }
 	mux.HandleFunc("POST /session/once", func(w http.ResponseWriter, r *http.Request) {
 		if needAuth(w) {
-			api.WriteJSON(w, 200, map[string]any{"url": link(f.opt.Auth.Once(auth.HowLocal, "on "+f.opt.Name))})
+			api.WriteJSON(w, 200, map[string]any{"url": link(f.opt.Auth.Once(session.HowLocal, "on "+f.opt.Name))})
 		}
 	})
 	mux.HandleFunc("POST /device/add", func(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +46,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		if o := f.lanOrigin.Load(); o != nil && *o != "" { // a phone is far from the owner socket's own origin: its link is the HTTPS one
 			add = func(tok string) string { return strings.TrimRight(*o, "/") + "/auth/once#" + tok }
 		}
-		api.WriteJSON(w, 200, f.oneTimeLink(add, auth.HowLink, nameOr(b.Name, "a new device"), "", 10*time.Minute))
+		api.WriteJSON(w, 200, f.oneTimeLink(add, session.HowLink, nameOr(b.Name, "a new device"), "", 10*time.Minute))
 	})
 	mux.HandleFunc("POST /device/approve", func(w http.ResponseWriter, r *http.Request) {
 		if !needAuth(w) {

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
@@ -41,15 +41,15 @@ func TestServeSocketTakesTheOwnerWithHostLocalhost(t *testing.T) {
 	if r.Status != 200 {
 		t.Fatalf("the owner's phone through Serve: %d %s", r.Status, r.Body)
 	}
-	session := r.Session()
-	if session == "" {
+	token := r.Session()
+	if token == "" {
 		t.Fatal("no session was minted for the owner's node")
 	}
 	if !l.Laptop.WaitLog(`Host "localhost"`, 5*time.Second) {
 		t.Fatalf("the emulator did not send Host: localhost, as tailscaled does\n%s", l.Laptop.Log())
 	}
 	// The session works, and is not minted again.
-	r, err = authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state", Cookie: session})
+	r, err = authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state", Cookie: token})
 	if err != nil || r.Status != 200 || r.Session() != "" {
 		t.Fatalf("with its session: %v %v %q", err, r.Status, r.Session())
 	}
@@ -59,7 +59,7 @@ func TestServeSocketTakesTheOwnerWithHostLocalhost(t *testing.T) {
 // replaced, and another tailnet user's node is another owner's.
 func TestServeSocketRefusesAnotherTailnetUser(t *testing.T) {
 	l := live(t)
-	other, err := l.TS.ServeFor(l.Other, l.Laptop.Sock(auth.ServeSocket))
+	other, err := l.TS.ServeFor(l.Other, l.Laptop.Sock(session.ServeSocket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestServeSocketRefusesAnotherTailnetUser(t *testing.T) {
 // A tagged node has no login: Serve sets no header, and no session is minted.
 func TestServeSocketMintsNothingForATaggedNode(t *testing.T) {
 	l := live(t)
-	tagged, err := l.TS.ServeFor(l.Tag, l.Laptop.Sock(auth.ServeSocket))
+	tagged, err := l.TS.ServeFor(l.Tag, l.Laptop.Sock(session.ServeSocket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,9 +98,9 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 	if err != nil || first.Session() == "" {
 		t.Fatalf("sign in: %v %d", err, first.Status)
 	}
-	session := first.Session()
+	token := first.Session()
 	page := "<!doctype html><title>pin</title><p>hello</p>"
-	up, err := authtest.Do(l.Phones.URL, authtest.Request{Method: "POST", Path: "/api/h/" + l.ID + "/attachments", Cookie: session,
+	up, err := authtest.Do(l.Phones.URL, authtest.Request{Method: "POST", Path: "/api/h/" + l.ID + "/attachments", Cookie: token,
 		Header: map[string]string{"Content-Type": "text/html", "X-Fyr-Filename": "pin.html"}, Body: strings.NewReader(page)})
 	if err != nil || up.Status != 200 {
 		t.Fatalf("upload through Serve: %v %d %s", err, up.Status, up.Body)
@@ -112,11 +112,11 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 	if id == "" {
 		t.Fatalf("no id in %s", up.Body)
 	}
-	got, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/attachments/" + id, Cookie: session})
+	got, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/attachments/" + id, Cookie: token})
 	if err != nil || got.Status != 200 || string(got.Body) != page {
 		t.Fatalf("read back through Serve: %v %d %q", err, got.Status, got.Body)
 	}
-	pv, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/previews/" + id, Cookie: session})
+	pv, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/previews/" + id, Cookie: token})
 	if err != nil || pv.Status != 200 {
 		t.Fatalf("preview through Serve: %v %d %s", err, pv.Status, pv.Body)
 	}
@@ -137,7 +137,7 @@ func TestLiveViewThroughServe(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", l.Phones.URL+"/api/front/stream", nil)
-	req.AddCookie(&http.Cookie{Name: auth.Cookie, Value: first.Session()})
+	req.AddCookie(&http.Cookie{Name: session.Cookie, Value: first.Session()})
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

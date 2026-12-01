@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -43,7 +43,7 @@ func TestNoFallbackToTailnetSelfAndFirstRunOwnerStep(t *testing.T) {
 	}
 	t.Cleanup(f.Stop)
 
-	sv, err := ts.ServeFor(phone, f.Sock(auth.ServeSocket))
+	sv, err := ts.ServeFor(phone, f.Sock(session.ServeSocket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestNoFallbackToTailnetSelfAndFirstRunOwnerStep(t *testing.T) {
 	if err := f.Restart(); err != nil {
 		t.Fatal(err)
 	}
-	sv2, err := ts.ServeFor(phone, f.Sock(auth.ServeSocket))
+	sv2, err := ts.ServeFor(phone, f.Sock(session.ServeSocket))
 	if err != nil {
 		t.Fatal(err)
 	}

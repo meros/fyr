@@ -27,10 +27,10 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/auth"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/notify"
 	"github.com/meros/fyr/internal/peer"
+	"github.com/meros/fyr/internal/principal"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/stream"
 )
 
@@ -80,7 +80,7 @@ type Options struct {
 	// (V0.180): Settings → Hosts shows it.
 	ConfigNote func() string
 	// Auth keeps the browser sessions (V0.130); nil keeps none.
-	Auth *auth.Store
+	Auth *session.Store
 	Web  fs.FS // the built client
 	// MinBackoff is the first wait before reconnecting to a host; default 500 ms.
 	MinBackoff time.Duration
@@ -305,7 +305,7 @@ func (f *Front) newLink(h HostConfig) *link {
 	// state reads, its settings) is the install's own: it carries Fyr-Actor
 	// kind=install, and the host's own name as Host, whatever the call set.
 	// A call for a browser sets its own Fyr-Actor first and keeps it.
-	self := authn.Principal{Kind: authn.KindInstall, ID: opt.ID, How: authn.HowLink}
+	self := principal.Principal{Kind: principal.KindInstall, ID: opt.ID, How: principal.HowLink}
 	if self.ID == "" {
 		self.ID = "front"
 	}
@@ -327,18 +327,18 @@ func (f *Front) newLink(h HostConfig) *link {
 			// request goes on. The host's own name is the Host (a preview's
 			// CSP takes the browser's origin from Fyr-Origin instead), and the
 			// principal travels as Fyr-Actor.
-			authn.Strip(pr.Out.Header)
+			principal.Strip(pr.Out.Header)
 			pr.Out.Host = l.base.Host
 			p := principalOf(pr.In)
 			p.Front = opt.ID
-			pr.Out.Header.Set(authn.Header, p.Header())
+			pr.Out.Header.Set(principal.Header, p.Header())
 			if o := originOf(pr.In); o != "" {
-				pr.Out.Header.Set(authn.OriginHeader, o)
+				pr.Out.Header.Set(principal.OriginHeader, o)
 			}
 			// V0.preview-host-prefix: the prefix hostRoute took off, so the
 			// host names a preview's folder where the browser reads it.
-			if p := authn.PrefixFrom(pr.In.Context()); p != "" {
-				pr.Out.Header.Set(authn.PrefixHeader, p)
+			if p := principal.PrefixFrom(pr.In.Context()); p != "" {
+				pr.Out.Header.Set(principal.PrefixHeader, p)
 			}
 		},
 		Transport:     lt,

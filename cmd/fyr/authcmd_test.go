@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 )
 
 func TestOwnerCallPrintsTheErrorField(t *testing.T) {
@@ -20,7 +20,7 @@ func TestOwnerCallPrintsTheErrorField(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(data)
-	ln, err := net.Listen("unix", auth.SocketPath(data, auth.OwnerSocket))
+	ln, err := net.Listen("unix", session.SocketPath(data, session.OwnerSocket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestOwnerCallPrintsTheErrorField(t *testing.T) {
 func TestOwnerCallWithoutAnErrorFieldNamesTheStatus(t *testing.T) {
 	data, _ := os.MkdirTemp("", "fyrcli")
 	defer os.RemoveAll(data)
-	ln, err := net.Listen("unix", auth.SocketPath(data, auth.OwnerSocket))
+	ln, err := net.Listen("unix", session.SocketPath(data, session.OwnerSocket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestAuthOwnerCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(data)
-	ln, err := net.Listen("unix", auth.SocketPath(data, auth.OwnerSocket))
+	ln, err := net.Listen("unix", session.SocketPath(data, session.OwnerSocket))
 	if err != nil {
 		t.Fatal(err)
 	}

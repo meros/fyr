@@ -10,9 +10,9 @@ What is built, from the code at `1725b4a2`:
 
 | Piece | Where | What it gives this record |
 |---|---|---|
-| A session per browser, a device record with its hash | `internal/auth/auth.go` | the place for a per-device switch |
-| A tailnet node record, approved or blocked | `internal/auth/state.go` (`NodeRec`) | the switch must also live here: an approved node gets a new session in silence |
-| The principal on every hop | `internal/authn`, `internal/front/actor.go`, `withActor` in `internal/server/server.go` | the hop that must carry "locked" |
+| A session per browser, a device record with its hash | `internal/session/session.go` | the place for a per-device switch |
+| A tailnet node record, approved or blocked | `internal/session/state.go` (`NodeRec`) | the switch must also live here: an approved node gets a new session in silence |
+| The principal on every hop | `internal/principal`, `internal/front/actor.go`, `withActor` in `internal/server/server.go` | the hop that must carry "locked" |
 | Device statements in the signed roster | `internal/roster` (`DeviceAdd`, `DeviceRevoke`) | how a host learns that a device is read-only without trusting one request |
 | Reads for every member, commands only for one that may drive | `LinkHandler` in `internal/server/server.go` | the precedent, but by HTTP method, which is too coarse here (below) |
 | Step-up by session age (5 min) | `Store.StepUp` | stays, for trust changes on full devices |
@@ -47,7 +47,7 @@ Every route of the front, every route of the host and every Input kind an owner 
 ### 3. Enforced twice: the front that holds the session, and the host that acts
 
 1. **The front** refuses a `write` from a read-only device that is not unlocked, before it forwards anything.
-2. **The hop** says so: `Fyr-Actor` gains `access=read` (locked) or `access=unlocked` (a read-only device inside its 5 minutes). A full device sends neither. `authn.Parse` refuses a field it does not know, so a host older than this change answers 401 to a read-only device: it fails closed. Hosts are updated before a device is switched.
+2. **The hop** says so: `Fyr-Actor` gains `access=read` (locked) or `access=unlocked` (a read-only device inside its 5 minutes). A full device sends neither. `principal.Parse` refuses a field it does not know, so a host older than this change answers 401 to a read-only device: it fails closed. Hosts are updated before a device is switched.
 3. **The host** refuses a `write` when the principal says `access=read`, and also when the roster says the device is read-only and the principal does not say `access=unlocked`. A front that forgot the field is refused, not believed.
 
 The host checks by Input kind in `Engine.CommandAs` and by route class for the other routes, with the same table the front uses (`internal/core`, imported by both).

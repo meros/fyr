@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peerlink"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -134,7 +134,7 @@ func TestATaggedInstallServesNoTailnetBrowserUntilPaired(t *testing.T) {
 	a, tg := m.Node("a"), m.Node("t")
 	phone := authtest.Node{Name: "phone.tail-test.ts.net", IP: "100.64.1.50", UserID: 1, Online: true}
 	tg.TS.AddNode(phone)
-	sv, err := tg.TS.ServeFor(phone, tg.Fyrd.Sock(auth.ServeSocket))
+	sv, err := tg.TS.ServeFor(phone, tg.Fyrd.Sock(session.ServeSocket))
 	if err != nil {
 		t.Fatal(err)
 	}

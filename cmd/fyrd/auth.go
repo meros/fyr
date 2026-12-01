@@ -8,15 +8,15 @@ import (
 	"slices"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/front"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
 // openAuth loads a front's browser sessions (V0.130).
-func openAuth(st *store.Store, stepUp time.Duration) *auth.Store {
-	a, err := auth.Open(st, nil)
+func openAuth(st *store.Store, stepUp time.Duration) *session.Store {
+	a, err := session.Open(st, nil)
 	if err != nil {
 		log.Fatalf("auth: %v", err)
 	}
@@ -32,19 +32,19 @@ func openAuth(st *store.Store, stepUp time.Duration) *auth.Store {
 // browser reaches Serve on (servePublic).
 func serveAuthSockets(fr *front.Front, data, listen, public string, serveUsers []int, serve func(net.Listener, http.Handler)) {
 	_, port, _ := net.SplitHostPort(listen)
-	if ln, err := auth.ListenUnix(auth.SocketPath(data, auth.OwnerSocket)); err != nil {
+	if ln, err := session.ListenUnix(session.SocketPath(data, session.OwnerSocket)); err != nil {
 		log.Printf("auth: owner socket: %v; fyr open will not work", err)
 	} else {
-		serve(auth.OwnerListener{Listener: ln}, fr.OwnerHandler("http://fyr.localhost:"+port))
+		serve(session.OwnerListener{Listener: ln}, fr.OwnerHandler("http://fyr.localhost:"+port))
 		log.Printf("auth: owner socket at %s", ln.Addr())
 	}
-	if ln, err := auth.ListenUnix(auth.SocketPath(data, auth.ServeSocket)); err != nil {
+	if ln, err := session.ListenUnix(session.SocketPath(data, session.ServeSocket)); err != nil {
 		log.Printf("auth: serve socket: %v; Tailscale Serve must proxy to the loopback port", err)
 	} else {
 		// Decision 0030 3.2: tailscaled reaches this socket as root. Another
 		// user, fyrd's own included, could write the login header, so it is
 		// closed (serveSocketUsers lists the users a test or a setup adds).
-		serve(auth.PeerListener{Listener: ln, Name: "serve socket", Allow: func(uid int) bool { return uid == 0 || slices.Contains(serveUsers, uid) }},
+		serve(session.PeerListener{Listener: ln, Name: "serve socket", Allow: func(uid int) bool { return uid == 0 || slices.Contains(serveUsers, uid) }},
 			httpguard.ServeSocket(public, fr.Handler()))
 		log.Printf("auth: Tailscale Serve socket at %s", ln.Addr())
 	}

@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/auth"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/push"
 	"github.com/meros/fyr/internal/qr"
+	"github.com/meros/fyr/internal/session"
 )
 
 // authRoutes: /auth/once (a one-time link), /auth/code (ask for an approval
@@ -45,13 +45,13 @@ func (f *Front) authOnce(w http.ResponseWriter, r *http.Request) {
 		if !api.DecodeBody(w, r, &body, httpguard.SmallBody) {
 			return
 		}
-		session, d, err := f.opt.Auth.Redeem(body.Token, cookieOf(r), BrowserName(r.UserAgent()))
+		token, d, err := f.opt.Auth.Redeem(body.Token, cookieOf(r), BrowserName(r.UserAgent()))
 		if err != nil {
 			api.WriteJSON(w, http.StatusGone, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		if session != "" {
-			setSession(w, session, r.TLS != nil || httpguard.IsViaServe(r))
+		if token != "" {
+			setSession(w, token, r.TLS != nil || httpguard.IsViaServe(r))
 			log.Printf("auth: %s signed in by a link", d.Name)
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": d.Name})
@@ -79,17 +79,17 @@ func (f *Front) authCode(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	session, d, err := st.Pending(auth.HowCode, BrowserName(r.UserAgent()), "")
+	token, d, err := st.Pending(session.HowCode, BrowserName(r.UserAgent()), "")
 	if err != nil {
 		api.WriteJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	setSession(w, session, r.TLS != nil || httpguard.IsViaServe(r))
+	setSession(w, token, r.TLS != nil || httpguard.IsViaServe(r))
 	log.Printf("auth: %s asks to be let in, code %s", d.Name, d.Code)
 	api.WriteJSON(w, 200, codeBody(d))
 }
 
-func codeBody(d *auth.Device) map[string]any {
+func codeBody(d *session.Device) map[string]any {
 	return map[string]any{"ok": true, "pending": true, "code": d.Code, "until": d.CodeUntil}
 }
 
@@ -178,7 +178,7 @@ func (f *Front) authAPI(mux muxer) {
 	if st == nil {
 		return
 	}
-	need := func(w http.ResponseWriter, r *http.Request) (authn.Principal, bool) {
+	need := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) {
 		p, ok := signedIn(r)
 		if !ok {
 			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "sign in first: run fyr open on the machine that runs Fyr"})
@@ -186,7 +186,7 @@ func (f *Front) authAPI(mux muxer) {
 		return p, ok
 	}
 	mux.HandleFunc("GET /api/front/auth/state", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := signedIn(r); !ok && st.Mode(auth.WayBrowser) == auth.ModeEnforce {
+		if _, ok := signedIn(r); !ok && st.Mode(session.WayBrowser) == session.ModeEnforce {
 			f.signedOut(w, r, false, nil)
 			return
 		}
@@ -196,7 +196,7 @@ func (f *Front) authAPI(mux muxer) {
 		}
 		api.WriteJSON(w, 200, s)
 	})
-	wide := func(w http.ResponseWriter, r *http.Request) (authn.Principal, bool) { // trust-widening: a session that has lived a while
+	wide := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) { // trust-widening: a session that has lived a while
 		p, ok := need(w, r)
 		if !ok {
 			return p, false
@@ -216,7 +216,7 @@ func (f *Front) authAPI(mux muxer) {
 		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
 			return
 		}
-		var d *auth.Device
+		var d *session.Device
 		var err error
 		if b.ID != "" {
 			d, err = st.ApproveDevice(b.ID, p.ID)
@@ -262,7 +262,7 @@ func (f *Front) authAPI(mux muxer) {
 			return
 		}
 		origin := originOf(r)
-		api.WriteJSON(w, 200, f.oneTimeLink(func(tok string) string { return origin + "/auth/once#" + tok }, auth.HowLink, nameOr(b.Name, "a new device"), p.ID, 10*time.Minute))
+		api.WriteJSON(w, 200, f.oneTimeLink(func(tok string) string { return origin + "/auth/once#" + tok }, session.HowLink, nameOr(b.Name, "a new device"), p.ID, 10*time.Minute))
 	})
 	mux.HandleFunc("POST /api/front/auth/mode", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
@@ -331,7 +331,7 @@ func (f *Front) watchAuth(ctx context.Context) {
 		defer f.authTicks.Add(1)
 		for _, way := range st.Tick() {
 			msg := "Fyr now asks every browser to sign in (" + way + " way in). Run `fyr auth observe` to go back."
-			if way == auth.WayPeer {
+			if way == session.WayPeer {
 				msg = "Fyr now takes other installs only over their pinned links; the old host listeners are removed. Run `fyr auth observe peer` to go back."
 			}
 			log.Printf("auth: %s", msg)

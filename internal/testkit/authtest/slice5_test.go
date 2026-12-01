@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peerlink"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -314,7 +314,7 @@ func TestAFreshSessionCannotWidenTrust(t *testing.T) {
 	if r, _ := authtest.Do(f.URL(), authtest.Request{Path: "/api/front/auth/state", Cookie: cookie}); r.Status != 200 {
 		t.Errorf("state: %d", r.Status)
 	}
-	_ = auth.Cookie
+	_ = session.Cookie
 }
 
 // selftest runs `fyrd selftest` on a data folder with a client page and no tailscaled.

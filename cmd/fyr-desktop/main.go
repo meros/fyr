@@ -25,8 +25,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/desktop"
+	"github.com/meros/fyr/internal/session"
 )
 
 type app struct {
@@ -82,7 +82,7 @@ func main() {
 		state = filepath.Join(x, "fyr-desktop")
 	}
 	the = &app{
-		owner:     desktop.Owner{Socket: auth.SocketPath(*data, auth.OwnerSocket)},
+		owner:     desktop.Owner{Socket: session.SocketPath(*data, session.OwnerSocket)},
 		svc:       desktop.Service{Unit: *unit},
 		nixos:     desktop.NixOS(),
 		logFile:   filepath.Join(*data, "daemon.log"),

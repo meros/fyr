@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
+	"github.com/meros/fyr/internal/session"
 )
 
 // MeshSpec is one install of a Mesh: a node of the fake tailnet with a fyrd on it.
@@ -136,7 +136,7 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 			if target.Spec.NoServe {
 				continue
 			}
-			front, err := target.TS.ServeTLS(caller.Node, auth.SocketPath(datas[j], auth.ServeSocket), m.CA)
+			front, err := target.TS.ServeTLS(caller.Node, session.SocketPath(datas[j], session.ServeSocket), m.CA)
 			if err != nil {
 				return nil, err
 			}

@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/authn"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/httpguard"
+	"github.com/meros/fyr/internal/principal"
 )
 
 const (
@@ -125,7 +125,7 @@ func (f *Front) forwardTo(l *link, w http.ResponseWriter, r *http.Request) {
 		f.hostOffline(w, l)
 		return
 	}
-	l.proxy.ServeHTTP(w, r.WithContext(authn.With(r.Context(), principalOf(r))))
+	l.proxy.ServeHTTP(w, r.WithContext(principal.With(r.Context(), principalOf(r))))
 }
 
 // noHostID: the id names no host this front follows.
@@ -158,7 +158,7 @@ func stripHostPrefix(r *http.Request) *http.Request {
 	}
 	// V0.preview-host-prefix: the hop tells the host what was taken off.
 	id, _, _ := strings.Cut(after, "/")
-	r2 := r.Clone(authn.WithPrefix(r.Context(), hostPrefix+id))
+	r2 := r.Clone(principal.WithPrefix(r.Context(), hostPrefix+id))
 	r2.URL = &u
 	return r2
 }

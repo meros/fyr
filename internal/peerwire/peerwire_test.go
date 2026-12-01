@@ -16,12 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/auth"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/peerlink"
 	"github.com/meros/fyr/internal/roster"
+	"github.com/meros/fyr/internal/session"
 )
 
 type fakeFront struct {
@@ -61,9 +61,9 @@ type fakeAuth struct {
 	mode     string
 	refused  []string
 	revoked  []string
-	signed   []auth.Device
+	signed   []session.Device
 	onMode   func(way, mode string)
-	onDevice func(auth.Device)
+	onDevice func(session.Device)
 	onRevoke func([]string)
 	gate     func() (bool, string)
 	links    func() int
@@ -78,8 +78,8 @@ func (a *fakeAuth) WouldRefuse(way string) {
 }
 func (a *fakeAuth) SetPeerGate(g func() (bool, string), l func() int) { a.gate, a.links = g, l }
 func (a *fakeAuth) OnMode(f func(way, mode string))                   { a.onMode = f }
-func (a *fakeAuth) Signed() []auth.Device                             { return a.signed }
-func (a *fakeAuth) OnDevice(f func(auth.Device))                      { a.onDevice = f }
+func (a *fakeAuth) Signed() []session.Device                          { return a.signed }
+func (a *fakeAuth) OnDevice(f func(session.Device))                   { a.onDevice = f }
 func (a *fakeAuth) OnRevoke(f func([]string))                         { a.onRevoke = f }
 func (a *fakeAuth) Revoke(id, by string) []string {
 	a.mu.Lock()
@@ -192,20 +192,20 @@ func TestV183AFrontFollowsEachMemberAndDropsARemovedOne(t *testing.T) {
 func TestV183TheModeStartsAndStopsTheOldListeners(t *testing.T) {
 	r := newRig(t)
 	r.member(t, "laptop", "laptop.lan", 7443)
-	st, old, host := &fakeAuth{mode: auth.ModeObserve}, &fakeOld{}, &fakeHost{}
+	st, old, host := &fakeAuth{mode: session.ModeObserve}, &fakeOld{}, &fakeHost{}
 	r.start(t, Deps{Auth: st, Old: old, Host: host})
 	if st.onMode == nil || old.onUse == nil || host.onWhois == nil {
 		t.Fatal("not wired")
 	}
-	st.onMode(auth.WayPeer, auth.ModeEnforce)
-	st.onMode(auth.WayBrowser, auth.ModeEnforce) // another way: no change
-	st.onMode(auth.WayPeer, auth.ModeObserve)
+	st.onMode(session.WayPeer, session.ModeEnforce)
+	st.onMode(session.WayBrowser, session.ModeEnforce) // another way: no change
+	st.onMode(session.WayPeer, session.ModeObserve)
 	if len(old.sets) != 2 || old.sets[0] || !old.sets[1] {
 		t.Fatalf("sets %v", old.sets)
 	}
 	old.onUse()
 	host.onWhois()
-	if len(st.refused) != 2 || st.refused[0] != auth.WayPeer || st.refused[1] != auth.WayPeer {
+	if len(st.refused) != 2 || st.refused[0] != session.WayPeer || st.refused[1] != session.WayPeer {
 		t.Fatalf("refused %v", st.refused)
 	}
 	// Without a front the gate is open; it counts the other members.
@@ -228,12 +228,12 @@ func TestV183TheGateAsksTheFront(t *testing.T) {
 
 func TestV183DevicesFollowTheRoster(t *testing.T) {
 	r := newRig(t)
-	st := &fakeAuth{signed: []auth.Device{{ID: "d1", Name: "phone", How: auth.HowTailnet}}}
+	st := &fakeAuth{signed: []session.Device{{ID: "d1", Name: "phone", How: session.HowTailnet}}}
 	r.start(t, Deps{Auth: st})
 	if !deviceKnown(r.ros, "d1") {
 		t.Fatal("a signed-in device is not in the roster")
 	}
-	st.onDevice(auth.Device{ID: "d2", Name: "tablet", How: auth.HowTailnet})
+	st.onDevice(session.Device{ID: "d2", Name: "tablet", How: session.HowTailnet})
 	if !deviceKnown(r.ros, "d2") {
 		t.Fatal("a new device is not in the roster")
 	}
