@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { HostMark } from "./host-mark-ui.tsx";
 import { stepTabIndex, type HostTabItem } from "./host-tabs.ts";
-import { needWords } from "./settings-nav.ts";
+import { needWords } from "./settings/settings-nav.ts";
 import { SlideMark } from "./motion-ui.tsx";
 
 interface HostTabsProps {

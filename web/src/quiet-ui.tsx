@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Project, QuietHours } from "./types.ts";
 import { DEFAULT_QUIET, QUIET_HOLD_MS, QUIET_PRESETS, WEEK, endWords, hasWindow, isAllDay, liftUntil, manualUntil, nextClock, quietLiftChoices, quietLine, quietNote, quietNowChoices, quietNowLine, setAllDay, toggleDay } from "./quiet.ts";
-import { Group, Switch, useSet } from "./settings-rows.tsx";
+import { Group, Switch, useSet } from "./settings/settings-rows.tsx";
 
 /** V0.quiet-lift: one lift choice of the project page, a row of the list ("30 minutes", "15:30"). Holding it (finger
  *  or mouse button) for 30 s lifts the quiet; lifting, moving off or the row going away before then starts over. No

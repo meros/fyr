@@ -3,25 +3,25 @@
 
 import { HostDiagnostics, HostLoadSection, HostUpdates, diagnosticsLine, hasLoad, useHostLoad } from "./settings-host-groups.tsx";
 import type { PageUi, SettingsProps } from "./settings-ui.tsx";
-import { setupFoldLine, type SetupReport } from "./setup.ts";
+import { setupFoldLine, type SetupReport } from "../setup.ts";
 import type { Data } from "./settings-load.ts";
-import { readOnlyNote, type SettingsHost } from "./host-settings.ts";
-import { HostMark, useHostMarks } from "./host-mark-ui.tsx";
-import { HOST_ICON_NAMES, hostGlyph, ownerIcon } from "./host-mark.ts";
-import { HOST_GLYPHS } from "./lucide.ts";
-import { PALETTE_NAMES } from "./projects.ts";
+import { readOnlyNote, type SettingsHost } from "../host-settings.ts";
+import { HostMark, useHostMarks } from "../host-mark-ui.tsx";
+import { HOST_ICON_NAMES, hostGlyph, ownerIcon } from "../host-mark.ts";
+import { HOST_GLYPHS } from "../lucide.ts";
+import { PALETTE_NAMES } from "../projects.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
-import { hostLine, linkLine, hostState, hostRoute, shortID, updateAction, updateTrouble, updateWords, type HostInfo } from "./hosts.ts";
-import { setupLine } from "./projects.ts";
-import { SetBy } from "./project-ui.tsx";
+import { hostLine, linkLine, hostState, hostRoute, shortID, updateAction, updateTrouble, updateWords, type HostInfo } from "../hosts.ts";
+import { setupLine } from "../projects.ts";
+import { SetBy } from "../project-ui.tsx";
 import { hostJumps, providersSummary, type HostSection, type PageRef } from "./settings-nav.ts";
 import { ConfirmButton, Group, Row, SaveField, Section, SetContext, Switch, useSet } from "./settings-rows.tsx";
-import { Grip, MoveControls, ReorderButton, useReorder } from "./reorder-ui.tsx";
-import { useAsk } from "./confirm-ui.tsx";
+import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
+import { useAsk } from "../confirm-ui.tsx";
 import { removeHostAsk } from "./settings-asks.ts";
-import { useLoadRead } from "./load-ui.tsx";
-import { useUnd } from "./undeclared-ctx.tsx";
+import { useLoadRead } from "../load-ui.tsx";
+import { useUnd } from "../undeclared-ctx.tsx";
 
 // ---- Hosts (V0.125, decision 0026 slice 1) ----
 

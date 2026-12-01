@@ -4,7 +4,7 @@
 
 import { useMemo, useReducer } from "preact/hooks";
 import type { Dialog } from "./app-util.tsx";
-import { parsePage, type PageRef } from "./settings-nav.ts";
+import { parsePage, type PageRef } from "./settings/settings-nav.ts";
 
 export type DialogState = {
   dialog: Dialog;

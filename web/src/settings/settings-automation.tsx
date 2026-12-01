@@ -3,9 +3,9 @@
 // (settings-host-groups.tsx, shown by settings-hosts.tsx). The same page on the desktop and the phone.
 
 import { useState } from "preact/hooks";
-import { repoKey, sortRepos } from "./automerge.ts";
-import { updateTrouble, type HostInfo } from "./hosts.ts";
-import { updateState } from "./updates.ts";
+import { repoKey, sortRepos } from "../automerge.ts";
+import { updateTrouble, type HostInfo } from "../hosts.ts";
+import { updateState } from "../updates.ts";
 import { type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SaveField, Skeleton, Switch } from "./settings-rows.tsx";
 import { AutoUpdateRow } from "./settings-host-groups.tsx";

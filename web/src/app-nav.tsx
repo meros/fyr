@@ -3,7 +3,7 @@
 // either front. A hook of the App in app.tsx; it takes and returns plain objects.
 
 import { useEffect, useRef } from "preact/hooks";
-import { type PageRef } from "./settings-nav.ts";
+import { type PageRef } from "./settings/settings-nav.ts";
 import { type UndNav } from "./undeclared-ctx.tsx";
 import { type PhoneActions } from "./phone.tsx";
 import { backTarget, listenPopState, type Nav } from "./nav.ts";

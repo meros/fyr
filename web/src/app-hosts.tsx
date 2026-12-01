@@ -4,8 +4,8 @@
 import {
   setProfiles,
 } from "./store.ts";
-import { type PageRef } from "./settings-nav.ts";
-import { Settings, type SettingsDevice, type SettingsProps } from "./settings-ui.tsx";
+import { type PageRef } from "./settings/settings-nav.ts";
+import { Settings, type SettingsDevice, type SettingsProps } from "./settings/settings-ui.tsx";
 import { disablePush, testPush, enablePush, isStandalone, promptInstall } from "./pwa.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { HostsContext } from "./host-pick-ui.tsx";

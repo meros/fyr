@@ -26,7 +26,7 @@ import { tildePath } from "./paths.ts";
 import { SnoozeCustom } from "./dialogs.tsx";
 import { setToolDetails, toolDetails } from "./prefs.ts";
 import type { Sheet } from "./nav.ts";
-import { useSettingsEntry } from "./settings-entry.tsx";
+import { useSettingsEntry } from "./settings/settings-entry.tsx";
 import { PIN_ICON } from "./row-ui.tsx";
 import { QuotaList } from "./quota-ui.tsx";
 import { profilesOf, threadProvider, type HostInfo, type HostProfiles } from "./hosts.ts";
