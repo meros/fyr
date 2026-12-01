@@ -38,3 +38,18 @@ func TestUnknownCLIIsNotClaude(t *testing.T) {
 		t.Fatal("a provider on an unknown CLI was created")
 	}
 }
+
+// V0.cli-caps: the kinds the web knows come from the adapters, unchanged.
+func TestLoginKindsStay(t *testing.T) {
+	if got := strings.Join(loginKinds(), ","); got != "claude-account,agy-account" {
+		t.Fatalf("login kinds %q", got)
+	}
+	for cliID, want := range map[string]string{"": "claude-account", "claude": "claude-account", "agy": "agy-account"} {
+		if got := (Provider{CLI: cliID, Auth: cli.Auth{Kind: cli.CLILogin}}).Kind(); got != want {
+			t.Errorf("Kind(%q) = %q, want %q", cliID, got, want)
+		}
+	}
+	if got := (Provider{CLI: "agy", Auth: cli.Auth{Kind: cli.APIKey}}).Kind(); got != KindEndpoint {
+		t.Errorf("an agy key is %q", got)
+	}
+}

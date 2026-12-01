@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/httpguard"
@@ -210,6 +209,10 @@ type Service struct {
 	// OnUpdate runs outside s.mu whenever a fresh read or stream event updates
 	// quota windows (V0.quota-reset-wake).
 	OnUpdate func([]Status)
+	// Credentials reads a Claude login folder's OAuth credentials for an
+	// anthropic-oauth read (fyrd wires claudecli.Credentials, which also
+	// reads macOS's Keychain); nil reads the folder's .credentials.json.
+	Credentials func(configDir string) ([]byte, error)
 
 	loaded  bool
 	home    string
@@ -799,7 +802,11 @@ func (s *Service) fetchAnthropic(ctx context.Context, t target) result {
 		// A token account is never read (V0.122), and never with the folder's login (V0.50).
 		return result{err: &fail{class: errOther, msg: noToken}}
 	} else {
-		b, err := claudecli.Credentials(t.spec.ConfigDir) // the file, or macOS's Keychain
+		read := s.Credentials
+		if read == nil {
+			read = func(dir string) ([]byte, error) { return os.ReadFile(filepath.Join(dir, ".credentials.json")) }
+		}
+		b, err := read(t.spec.ConfigDir)
 		if err != nil {
 			return result{err: &fail{class: errOther, msg: "No Claude login found; run this provider once"}}
 		}

@@ -111,6 +111,11 @@ func (Adapter) Caps() cli.Caps {
 		Efforts:        Efforts,
 		Models:         Models,
 		CredentialVars: CredentialVars,
+		LoginKind:      "agy-account",
+		Logins:         &cli.LoginFolders{Folder: ".gemini", ID: "agy", Name: "Antigravity"},
+		// An api-key provider is Gemini's API: no base URL, the CLI's models.
+		EndpointUsesModels: true,
+		EnvKeys:            []cli.EnvKey{{Env: "GEMINI_API_KEY", ID: "gemini", Name: "Gemini API"}},
 	}
 }
 

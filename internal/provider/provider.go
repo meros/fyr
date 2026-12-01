@@ -14,18 +14,13 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
-	"github.com/meros/fyr/internal/cli/agycli"
-	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/quota"
 )
 
-// The kinds the UI shows.
-const (
-	KindAccount    = "claude-account" // a Claude cli-login
-	KindAgyAccount = "agy-account"    // an Antigravity (agy) cli-login
-	KindEndpoint   = "endpoint"       // an api-key with an endpoint
-)
+// KindEndpoint is the UI's kind for an api-key provider. A cli-login's kind
+// is its CLI's cli.Caps.LoginKind ("claude-account", "agy-account").
+const KindEndpoint = "endpoint"
 
 // adapterFor is the built-in CLI adapter for cliID ("" is claude); an id
 // the registry does not know is an error (V0.adapter-registry).
@@ -104,10 +99,19 @@ func (p Provider) Kind() string {
 	if p.Auth.Kind == cli.APIKey {
 		return KindEndpoint
 	}
-	if p.CLI == agycli.ID {
-		return KindAgyAccount
+	if ad, err := adapterFor(p.CLI); err == nil && ad.Caps().LoginKind != "" {
+		return ad.Caps().LoginKind
 	}
-	return KindAccount
+	def, _ := adapters.Lookup(adapters.Default)
+	return def.Caps().LoginKind // a CLI this Fyr does not know shows as the default's account
+}
+
+// loginQuota is the quota kind a cli-login on the CLI reads; "" is none.
+func loginQuota(cliID string) string {
+	if ad, err := adapterFor(cliID); err == nil {
+		return ad.Caps().LoginQuota
+	}
+	return ""
 }
 
 func (p Provider) binary() string { return defaultBinary(p.CLI) }
@@ -156,8 +160,8 @@ func (p Provider) quotaSpec() *quota.Spec {
 	kind := p.QuotaKind
 	if kind == "" {
 		switch {
-		case p.Auth.Kind == cli.CLILogin && (p.CLI == "" || p.CLI == claudecli.ID):
-			kind = quota.KindAnthropic
+		case p.Auth.Kind == cli.CLILogin && loginQuota(p.CLI) != "":
+			kind = loginQuota(p.CLI)
 		case strings.Contains(p.Endpoint.BaseURL, "openrouter.ai"):
 			kind = quota.KindOpenRouter
 		case strings.Contains(p.Endpoint.BaseURL, "deepseek.com"):
@@ -185,7 +189,7 @@ func (p Provider) identity(home string) string {
 		if dir == "" {
 			dir = defaultConfigDir(p.CLI)
 		}
-		if p.CLI != "" && p.CLI != claudecli.ID {
+		if loginQuota(p.CLI) != quota.KindAnthropic {
 			return p.CLI + ":" + filepath.Clean(hostfs.ExpandHome(dir, home))
 		}
 		return quota.Identity(quota.Resolve(quota.Profile{Spec: &quota.Spec{Kind: quota.KindAnthropic, ConfigDir: dir}}, home))
@@ -194,7 +198,9 @@ func (p Provider) identity(home string) string {
 	if p.KeyRef != "" {
 		src = p.KeyRef
 	}
-	if p.CLI != "" && p.CLI != claudecli.ID {
+	// The default CLI's endpoint keys carry no CLI: they predate other CLIs,
+	// and a key that changed would lose the endpoint's quota data.
+	if adapters.ID(p.CLI) != adapters.Default {
 		return p.CLI + ":" + p.Kind() + ":" + src + "@" + p.Endpoint.BaseURL
 	}
 	return p.Kind() + ":" + src + "@" + p.Endpoint.BaseURL
@@ -221,8 +227,10 @@ func (p Provider) Profile(key func() (string, error), permissionMode string) Pro
 // (V0.120), else a known model of the adapter; other ids get none.
 func modelsFor(cliID string, ids []string, endpoint bool, catalog ...CatalogModel) []cli.Model {
 	var known []cli.Model
+	usesKnown := !endpoint
 	if ad, err := adapterFor(cliID); err == nil {
 		known = ad.Caps().Models
+		usesKnown = usesKnown || ad.Caps().EndpointUsesModels
 	}
 	out := []cli.Model{}
 	seen := map[string]bool{}
@@ -235,7 +243,7 @@ func modelsFor(cliID string, ids []string, endpoint bool, catalog ...CatalogMode
 		m := cli.Model{ID: id}
 		if c, ok := (Provider{Catalog: catalog}).catalogModel(id); ok && !c.Manual {
 			m = cli.Model{ID: id, Name: c.Name, Efforts: c.Efforts}
-		} else if !endpoint || cliID == agycli.ID {
+		} else if usesKnown {
 			for _, k := range known {
 				if k.ID == id {
 					m = k
