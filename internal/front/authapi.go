@@ -160,14 +160,27 @@ func (f *Front) legacyFronts() int64 {
 }
 
 // authState is the view of Settings → Devices and `fyr auth status`.
-func (f *Front) authState() map[string]any {
+func (f *Front) authState() AuthState {
 	st := f.opt.Auth
 	audit := st.Audit()
 	if len(audit) > 20 {
 		audit = audit[len(audit)-20:]
 	}
-	return map[string]any{"devices": st.List(), "modes": st.Modes(), "audit": audit, "legacyFronts": f.legacyFronts(),
-		"ownerLogin": f.ownerLogin(), "ownerSource": f.ownerSource()}
+	return AuthState{Devices: st.List(), Modes: st.Modes(), Audit: audit, LegacyFronts: f.legacyFronts(),
+		OwnerLogin: f.ownerLogin(), OwnerSource: f.ownerSource()}
+}
+
+// AuthState is GET /api/front/auth/state (Settings → Devices): the devices,
+// the modes, the newest audit lines and who the owner is; You is the signed-in
+// device, when there is one.
+type AuthState struct {
+	Devices      []auth.DeviceView `json:"devices"`
+	Modes        []auth.ModeView   `json:"modes"`
+	Audit        []auth.Audit      `json:"audit"`
+	LegacyFronts int64             `json:"legacyFronts"`
+	OwnerLogin   string            `json:"ownerLogin"`
+	OwnerSource  string            `json:"ownerSource"`
+	You          string            `json:"you,omitempty"`
 }
 
 // authAPI is Settings → Devices (desktop and phone): the browser's calls
@@ -192,7 +205,7 @@ func (f *Front) authAPI(mux muxer) {
 		}
 		s := f.authState()
 		if p, ok := signedIn(r); ok {
-			s["you"] = p.ID
+			s.You = p.ID
 		}
 		api.WriteJSON(w, 200, s)
 	})

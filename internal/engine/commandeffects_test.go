@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
+	"github.com/meros/fyr/internal/testkit/dtofixture"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -257,7 +257,6 @@ func TestCommandEffectsFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join("..", "..", "web", "test", "fixtures", "command-effects.json"), append(stableEffects(b, h.dir), '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// V0.dto-contract-fixtures: a fixture that changed fails the test until it is committed.
+	dtofixture.Check(t, filepath.Join("..", "..", "web", "test", "fixtures", "command-effects.json"), append(stableEffects(b, h.dir), '\n'))
 }

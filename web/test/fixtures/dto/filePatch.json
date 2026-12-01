@@ -1,0 +1,16 @@
+{
+  "full": {
+    "path": "x",
+    "patch": "x",
+    "binary": true,
+    "truncated": true
+  },
+  "nullable": [],
+  "optional": [],
+  "zero": {
+    "path": "",
+    "patch": "",
+    "binary": false,
+    "truncated": false
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "full": [
+    {
+      "id": "x",
+      "name": "x",
+      "kind": "x",
+      "cli": "x",
+      "source": "x",
+      "configDir": "x",
+      "baseURL": "x",
+      "modelEnv": {
+        "key": "x"
+      },
+      "models": [
+        {
+          "id": "x",
+          "name": "x",
+          "efforts": [
+            "x"
+          ]
+        }
+      ],
+      "defaultModel": "x",
+      "color": "x",
+      "quotaKind": "x",
+      "keyFrom": "x",
+      "loggedIn": true,
+      "tokenLogin": true,
+      "status": "x",
+      "note": "x",
+      "imported": true
+    }
+  ],
+  "nullable": [
+    "[].models"
+  ],
+  "optional": [
+    "[].cli",
+    "[].configDir",
+    "[].baseURL",
+    "[].modelEnv",
+    "[].models[].name",
+    "[].models[].efforts",
+    "[].defaultModel",
+    "[].color",
+    "[].quotaKind",
+    "[].keyFrom",
+    "[].loggedIn",
+    "[].tokenLogin",
+    "[].note"
+  ],
+  "zero": null
+}

@@ -1,0 +1,20 @@
+{
+  "full": {
+    "dirs": [
+      {
+        "name": "x",
+        "path": "x",
+        "repo": true
+      }
+    ]
+  },
+  "nullable": [
+    ".dirs"
+  ],
+  "optional": [
+    ".dirs[].repo"
+  ],
+  "zero": {
+    "dirs": null
+  }
+}

@@ -94,13 +94,41 @@ type Server struct {
 	Providers Providers
 	// Updates is the update record and state (V0.126); UpdateLog reads a
 	// build's log. Optional.
-	Updates   func() any
+	Updates   func() UpdatesView
 	UpdateLog func(build, name string) ([]byte, error)
 	// UpdateState is this host's update state for its fronts
 	// (V0.host-updates); nil sends none.
 	UpdateState func() deploy.HostUpdate
 	// Setup reports this host's setup wizard checks (decision 0037). Optional.
 	Setup func(ctx context.Context) setup.Report
+}
+
+// UpdatesView is GET /api/updates (V0.126): the update record, the pause,
+// the bad release, the running build and where releases come from.
+type UpdatesView struct {
+	Updates []deploy.Update  `json:"updates"`
+	Paused  *deploy.Paused   `json:"paused"`
+	Bad     BadRelease       `json:"bad"`
+	Live    string           `json:"live"`
+	GitHub  github.MeterView `json:"github"`
+	Repo    string           `json:"repo"`
+	Key     ReleaseKey       `json:"key"`
+	Version string           `json:"version"`
+	Channel string           `json:"channel"`
+}
+
+// BadRelease is the release this host will not install again, and why.
+type BadRelease struct {
+	Commit string `json:"commit"`
+	Why    string `json:"why"`
+}
+
+// ReleaseKey is the key releases verify with (V0.release-without-gh): its
+// fingerprint, whether it is built in, and why it is not a key.
+type ReleaseKey struct {
+	Fingerprint string `json:"fingerprint"`
+	BuiltIn     bool   `json:"builtIn"`
+	Error       string `json:"error,omitempty"`
 }
 
 // Providers is what the provider endpoints need: *provider.Registry.
@@ -556,6 +584,23 @@ func (s *Server) defaultProfile() string {
 	return ""
 }
 
+// CommandsReply is the composer's slash commands, and for a thread which
+// provider they are from (V0.79).
+type CommandsReply struct {
+	Commands []core.Command `json:"commands"`
+	From     string         `json:"from,omitempty"`
+}
+
+// DirsReply is a list of folders for the host folder picker (V0.42).
+type DirsReply struct {
+	Dirs []hostfs.Dir `json:"dirs"`
+}
+
+// SearchReply is the threads the AI search picked (V0.ai-search).
+type SearchReply struct {
+	Hits []engine.SearchHit `json:"hits"`
+}
+
 // threadCommands serves the composer's slash commands (V0.79 (2)).
 func (s *Server) threadCommands(w http.ResponseWriter, r *http.Request) {
 	cmds, from, ok := s.Engine.ThreadCommands(r.PathValue("id"), s.defaultProfile())
@@ -563,7 +608,7 @@ func (s *Server) threadCommands(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
-	api.WriteJSON(w, 200, map[string]any{"commands": cmds, "from": from})
+	api.WriteJSON(w, 200, CommandsReply{Commands: cmds, From: from})
 }
 
 // folderCommands serves the newest commands of a provider and folder, for
@@ -574,7 +619,7 @@ func (s *Server) folderCommands(w http.ResponseWriter, r *http.Request) {
 	if p == "" {
 		p = s.defaultProfile()
 	}
-	api.WriteJSON(w, 200, map[string]any{"commands": s.Engine.FolderCommands(p, q.Get("cwd"))})
+	api.WriteJSON(w, 200, CommandsReply{Commands: s.Engine.FolderCommands(p, q.Get("cwd"))})
 }
 
 // thread returns one thread's DTO (V0.38): a client whose copy does not
@@ -967,10 +1012,10 @@ func (s *Server) fsRoutes(mux *http.ServeMux) {
 		api.WriteJSON(w, 200, l)
 	})
 	mux.HandleFunc("GET /api/fs/recent", func(w http.ResponseWriter, r *http.Request) {
-		api.WriteJSON(w, 200, map[string]any{"dirs": s.FS.RecentDirs()})
+		api.WriteJSON(w, 200, DirsReply{Dirs: s.FS.RecentDirs()})
 	})
 	mux.HandleFunc("GET /api/fs/repos", func(w http.ResponseWriter, r *http.Request) {
-		api.WriteJSON(w, 200, map[string]any{"dirs": s.FS.Repos()})
+		api.WriteJSON(w, 200, DirsReply{Dirs: s.FS.Repos()})
 	})
 	mux.HandleFunc("POST /api/fs/mkdir", func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
@@ -1008,7 +1053,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		api.WriteJSON(w, 502, map[string]any{"error": err.Error()})
 	default:
-		api.WriteJSON(w, 200, map[string]any{"hits": hits})
+		api.WriteJSON(w, 200, SearchReply{Hits: hits})
 	}
 }
 
@@ -1081,18 +1126,19 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 // threadLoad answers GET /api/threads/{id}/load (V0.thread-load-header): the
 // thread's CPU and memory over the last ten minutes, its memory peak, and with
 // ?procs=1 the processes in its cgroup (read now, so only when asked).
+type ThreadLoad struct {
+	Every   int                 `json:"every"` // seconds between two points
+	History []cgroup.LoadPoint  `json:"history"`
+	Peak    uint64              `json:"peak,omitempty"`
+	Procs   *cgroup.ThreadProcs `json:"procs,omitempty"`
+	// Queue is the thread's entry in the host's heavy-job queue
+	// (V0.heavy-queue), absent when it has none.
+	Queue *resource.QueueEntry `json:"queue,omitempty"`
+}
+
 func (s *Server) threadLoad(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	type reply struct {
-		Every   int                 `json:"every"` // seconds between two points
-		History []cgroup.LoadPoint  `json:"history"`
-		Peak    uint64              `json:"peak,omitempty"`
-		Procs   *cgroup.ThreadProcs `json:"procs,omitempty"`
-		// Queue is the thread's entry in the host's heavy-job queue
-		// (V0.heavy-queue), absent when it has none.
-		Queue *resource.QueueEntry `json:"queue,omitempty"`
-	}
-	out := reply{Every: int(cgroup.HistoryEvery / time.Second), History: []cgroup.LoadPoint{}}
+	out := ThreadLoad{Every: int(cgroup.HistoryEvery / time.Second), History: []cgroup.LoadPoint{}}
 	if s.Load == nil {
 		if r.URL.Query().Get("procs") == "1" {
 			out.Procs = &cgroup.ThreadProcs{Procs: []cgroup.ProcLoad{}}

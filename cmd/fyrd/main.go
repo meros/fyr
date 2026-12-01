@@ -28,6 +28,7 @@ import (
 	"github.com/meros/fyr/internal/preview"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/runner"
+	"github.com/meros/fyr/internal/server"
 	"github.com/meros/fyr/internal/setup"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/web"
@@ -321,11 +322,11 @@ func checkModels(ctx context.Context, reg *provider.Registry) {
 // releaseKey is the key releases verify with, for Settings → Updates
 // (V0.release-without-gh): its fingerprint, whether it is built in, and why
 // it is not a key.
-func releaseKey(r *deploy.Releases) map[string]any {
+func releaseKey(r *deploy.Releases) server.ReleaseKey {
 	fp, builtIn, err := r.KeyInfo()
-	m := map[string]any{"fingerprint": fp, "builtIn": builtIn}
+	k := server.ReleaseKey{Fingerprint: fp, BuiltIn: builtIn}
 	if err != nil {
-		m["error"] = "updateKey is not an ed25519 public key"
+		k.Error = "updateKey is not an ed25519 public key"
 	}
-	return m
+	return k
 }

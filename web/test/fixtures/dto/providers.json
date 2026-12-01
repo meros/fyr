@@ -1,0 +1,152 @@
+{
+  "full": [
+    {
+      "id": "x",
+      "name": "x",
+      "kind": "x",
+      "cli": "x",
+      "color": "x",
+      "auth": "x",
+      "configDir": "x",
+      "baseURL": "x",
+      "modelEnv": {
+        "key": "x"
+      },
+      "models": [
+        {
+          "id": "x",
+          "name": "x",
+          "efforts": [
+            "x"
+          ]
+        }
+      ],
+      "defaultModel": "x",
+      "defaultEffort": "x",
+      "efforts": [
+        "x"
+      ],
+      "quota": "x",
+      "status": "x",
+      "need": "x",
+      "keySet": true,
+      "keyLast4": "x",
+      "keyFrom": "x",
+      "imported": "x",
+      "tokenLogin": true,
+      "projects": [
+        "x"
+      ],
+      "threads": 1,
+      "canLogin": true,
+      "login": {
+        "kind": "x",
+        "state": "x",
+        "server": "x",
+        "url": "x",
+        "message": "x",
+        "expires": "2026-01-01T00:00:00Z"
+      },
+      "catalog": [
+        {
+          "id": "x",
+          "name": "x",
+          "efforts": [
+            "x"
+          ],
+          "firstSeen": "2026-01-01T00:00:00Z",
+          "new": true,
+          "gone": true,
+          "manual": true
+        }
+      ],
+      "checkedAt": "2026-01-01T00:00:00Z",
+      "checkError": "x",
+      "checkNote": "x",
+      "checking": true,
+      "mcp": {
+        "servers": [
+          {
+            "name": "x",
+            "scope": "x",
+            "transport": "x",
+            "target": "x",
+            "status": "x",
+            "reason": "x",
+            "headers": [
+              "x"
+            ],
+            "env": [
+              "x"
+            ]
+          }
+        ],
+        "checkedAt": "2026-01-01T00:00:00Z",
+        "error": "x",
+        "listing": true,
+        "config": "x",
+        "sharedWith": [
+          "x"
+        ],
+        "login": {
+          "kind": "x",
+          "state": "x",
+          "server": "x",
+          "url": "x",
+          "message": "x",
+          "expires": "2026-01-01T00:00:00Z"
+        }
+      }
+    }
+  ],
+  "nullable": [
+    "[].models",
+    "[].efforts",
+    "[].catalog",
+    "[].mcp.servers"
+  ],
+  "optional": [
+    "[].color",
+    "[].configDir",
+    "[].baseURL",
+    "[].modelEnv",
+    "[].models[].name",
+    "[].models[].efforts",
+    "[].defaultModel",
+    "[].defaultEffort",
+    "[].need",
+    "[].keyLast4",
+    "[].keyFrom",
+    "[].imported",
+    "[].tokenLogin",
+    "[].projects",
+    "[].canLogin",
+    "[].login",
+    "[].login.server",
+    "[].login.url",
+    "[].login.message",
+    "[].catalog[].name",
+    "[].catalog[].efforts",
+    "[].catalog[].new",
+    "[].catalog[].gone",
+    "[].catalog[].manual",
+    "[].checkedAt",
+    "[].checkError",
+    "[].checkNote",
+    "[].checking",
+    "[].mcp",
+    "[].mcp.servers[].target",
+    "[].mcp.servers[].reason",
+    "[].mcp.servers[].headers",
+    "[].mcp.servers[].env",
+    "[].mcp.checkedAt",
+    "[].mcp.error",
+    "[].mcp.listing",
+    "[].mcp.sharedWith",
+    "[].mcp.login",
+    "[].mcp.login.server",
+    "[].mcp.login.url",
+    "[].mcp.login.message"
+  ],
+  "zero": null
+}

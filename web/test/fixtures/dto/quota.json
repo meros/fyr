@@ -1,0 +1,39 @@
+{
+  "full": [
+    {
+      "profile": "x",
+      "kind": "x",
+      "windows": [
+        {
+          "name": "x",
+          "usedPct": 1.5,
+          "resetsAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "balance": {
+        "amount": 1.5,
+        "spent": 1.5,
+        "currency": "x"
+      },
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "stale": true,
+      "error": "x",
+      "retryAt": "2026-01-01T00:00:00Z",
+      "source": "x"
+    }
+  ],
+  "nullable": [],
+  "optional": [
+    "[].windows",
+    "[].windows[].resetsAt",
+    "[].balance",
+    "[].balance.amount",
+    "[].balance.spent",
+    "[].updatedAt",
+    "[].stale",
+    "[].error",
+    "[].retryAt",
+    "[].source"
+  ],
+  "zero": null
+}

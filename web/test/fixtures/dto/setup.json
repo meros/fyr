@@ -1,0 +1,55 @@
+{
+  "full": {
+    "os": "x",
+    "host": "x",
+    "done": 1,
+    "total": 1,
+    "ready": true,
+    "steps": [
+      {
+        "id": "x",
+        "title": "x",
+        "status": "x",
+        "optional": true,
+        "reason": "x",
+        "fixes": [
+          {
+            "id": "x",
+            "label": "x"
+          }
+        ],
+        "detail": {
+          "key": "x"
+        }
+      }
+    ],
+    "ghAuth": {
+      "running": true,
+      "url": "x",
+      "code": "x",
+      "error": "x",
+      "done": true
+    }
+  },
+  "nullable": [
+    ".steps"
+  ],
+  "optional": [
+    ".steps[].optional",
+    ".steps[].fixes",
+    ".steps[].detail",
+    ".ghAuth",
+    ".ghAuth.url",
+    ".ghAuth.code",
+    ".ghAuth.error",
+    ".ghAuth.done"
+  ],
+  "zero": {
+    "os": "",
+    "host": "",
+    "done": 0,
+    "total": 0,
+    "ready": false,
+    "steps": null
+  }
+}

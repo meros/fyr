@@ -36,7 +36,7 @@ const desk: HostUsage = {
   hostId: "h1",
   host: "desk",
   groups: [
-    { key: { project: "p_1" }, input: 10, output: 5, cacheRead: 100, total: 0 },
+    { key: { project: "p_1" }, input: 10, output: 5, cacheRead: 100 },
     { key: { project: "p_2" }, input: 1, output: 1, cacheRead: 1 },
     { key: { project: "" }, input: 2 },
   ],

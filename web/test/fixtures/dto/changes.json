@@ -1,0 +1,70 @@
+{
+  "full": {
+    "git": true,
+    "root": "x",
+    "branch": "x",
+    "base": "x",
+    "mergeBase": "x",
+    "commits": 1,
+    "head": "x",
+    "files": [
+      {
+        "path": "x",
+        "oldPath": "x",
+        "status": "x",
+        "additions": 1,
+        "deletions": 1,
+        "binary": true,
+        "blob": "x",
+        "viewed": true
+      }
+    ],
+    "truncated": true,
+    "since": {
+      "head": "x",
+      "at": "2026-01-01T00:00:00Z",
+      "mode": "x",
+      "commits": 1,
+      "files": [
+        {
+          "path": "x",
+          "oldPath": "x",
+          "status": "x",
+          "additions": 1,
+          "deletions": 1,
+          "binary": true,
+          "blob": "x",
+          "viewed": true
+        }
+      ],
+      "rangeDiff": "x",
+      "rangeDiffTruncated": true
+    }
+  },
+  "nullable": [
+    ".files",
+    ".since.files"
+  ],
+  "optional": [
+    ".root",
+    ".files[].oldPath",
+    ".files[].blob",
+    ".files[].viewed",
+    ".since",
+    ".since.files[].oldPath",
+    ".since.files[].blob",
+    ".since.files[].viewed",
+    ".since.rangeDiff",
+    ".since.rangeDiffTruncated"
+  ],
+  "zero": {
+    "git": false,
+    "branch": "",
+    "base": "",
+    "mergeBase": "",
+    "commits": 0,
+    "head": "",
+    "files": null,
+    "truncated": false
+  }
+}

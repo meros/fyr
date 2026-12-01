@@ -3,7 +3,17 @@
 // check gets its empty value here, and nothing past this point needs `?? ""`.
 import { decodeHosts } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
-import type { Attention, Change, ChangePhase, Decision, Issue, NewProjectDraft, Offer, OfferRun, Project, StateDTO, Thread } from "./types.ts";
+import type { Attention, Change, ChangePhase, Decision, FsDir, FsListing, Issue, NewProjectDraft, Offer, OfferRun, Project, StateDTO, Thread } from "./types.ts";
+import type { FileStat } from "./filelinks.ts";
+import type { PeerState } from "./peers.ts";
+import type { SlashCommand } from "./slash.ts";
+import type { SearchHit } from "./api.ts";
+import type { SystemAgentsView } from "./system-agents.ts";
+import type { SetupReport } from "./setup.ts";
+import type { UpdatesView } from "./updates.ts";
+import type { ProviderDTO } from "./providers.ts";
+import type { PrDetail, PrReply } from "./pr.ts";
+import type { AuthState } from "./devices.ts";
 
 export const str = (v: unknown): string => (typeof v === "string" ? v : "");
 export const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -136,4 +146,72 @@ export function decodeState(raw: unknown, host: HostId): DecodedState {
 /** #41: the decision the thread waits on (the host sends the oldest first), or null. */
 export function currentDecision(t: Pick<Thread, "decisions">): Decision | null {
   return t.decisions[0] ?? null;
+}
+
+// ---- V0.dto-contract-fixtures: the readers of the other DTO endpoints (api.ts), checked against the Go fixtures ----
+
+/** A settings object as sent: an empty or null body is an empty object, which the page reads with its own defaults. */
+export const decodeObject = <T>(raw: unknown): T => obj(raw) as T;
+
+/** GET /api/fs/list: a folder and its subfolders; the asked path when the host names none. */
+export function decodeFsListing(raw: unknown, path: string): FsListing {
+  const l = obj(raw);
+  return { path: str(l.path) || path, parent: str(l.parent), dirs: arr<FsDir>(l.dirs) };
+}
+
+/** GET /api/fs/recent and /api/fs/repos: a list of folders. */
+export const decodeDirs = (raw: unknown): FsDir[] => arr<FsDir>(obj(raw).dirs);
+
+/** GET /api/threads/{id}/commands, /api/commands: the slash commands. */
+export const decodeCommands = (raw: unknown): SlashCommand[] => arr<SlashCommand>(obj(raw).commands);
+
+/** POST /api/search: the threads the model picked. */
+export const decodeHits = (raw: unknown): SearchHit[] => arr<SearchHit>(obj(raw).hits);
+
+/** POST /api/threads/{id}/files/stat: the named files that exist; one without a path is none. */
+export const decodeFileStats = (raw: unknown): FileStat[] => arr<FileStat>(obj(raw).files).filter((f) => !!asObject(f) && typeof f.path === "string" && typeof f.abs === "string");
+
+// A Go slice without omitempty arrives as null when it is nil (the fixtures' "nullable" paths): each reader below
+// turns the lists its type calls lists into lists.
+
+/** GET /api/front/peer/state. */
+export function decodePeerState(raw: unknown): PeerState {
+  const s = obj(raw) as unknown as PeerState;
+  return { ...s, members: arr(s.members), candidates: arr(s.candidates), ignored: arr(s.ignored) };
+}
+
+/** GET /api/systemAgents. */
+export function decodeSystemAgents(raw: unknown): SystemAgentsView {
+  const v = obj(raw) as unknown as SystemAgentsView;
+  return { ...v, jobs: arr(v.jobs), providers: arr<SystemAgentsView["providers"][number]>(v.providers).map((p) => ({ ...p, models: arr(obj(p).models) })) };
+}
+
+/** GET /api/setup. */
+export function decodeSetup(raw: unknown): SetupReport {
+  const r = obj(raw) as unknown as SetupReport;
+  return { ...r, steps: arr(r.steps) };
+}
+
+/** GET /api/updates. */
+export function decodeUpdates(raw: unknown): UpdatesView {
+  const v = obj(raw) as unknown as UpdatesView;
+  return { ...v, updates: arr(v.updates), ...(asObject(v.github) ? { github: { ...v.github!, uses: arr(v.github!.uses) } } : {}) };
+}
+
+/** GET /api/providers. */
+export const decodeProviders = (raw: unknown): ProviderDTO[] =>
+  arr<ProviderDTO>(raw)
+    .filter((p) => !!asObject(p))
+    .map((p) => ({ ...p, models: arr(p.models), efforts: arr(p.efforts), ...(p.catalog !== undefined ? { catalog: arr(p.catalog) } : {}), ...(asObject(p.mcp) ? { mcp: { ...p.mcp!, servers: arr(p.mcp!.servers) } } : {}) }));
+
+/** GET /api/threads/{id}/pr: the detail, or the host's {error}. */
+export function decodePrReply(raw: unknown): PrReply {
+  const d = obj(raw) as unknown as PrDetail;
+  return { ...d, labels: arr(d.labels), reviews: arr(d.reviews), checks: arr(d.checks), threads: arr<PrDetail["threads"][number]>(d.threads).map((t) => ({ ...t, comments: arr(obj(t).comments) })) };
+}
+
+/** GET /api/front/auth/state. */
+export function decodeAuthState(raw: unknown): AuthState {
+  const s = obj(raw) as unknown as AuthState;
+  return { ...s, devices: arr(s.devices), modes: arr(s.modes) };
 }

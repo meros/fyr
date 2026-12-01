@@ -14,6 +14,7 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
+	"github.com/meros/fyr/internal/testkit/dtofixture"
 )
 
 // stable makes the fixture the same on every run: ids, times, revs, the
@@ -113,7 +114,6 @@ func TestStateContractFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.MarshalIndent(v, "", "  ")
-	if err := os.WriteFile(filepath.Join("..", "..", "web", "test", "fixtures", "host-state.json"), append(stable(b, home), '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// V0.dto-contract-fixtures: a fixture that changed fails the test until it is committed.
+	dtofixture.Check(t, filepath.Join("..", "..", "web", "test", "fixtures", "host-state.json"), append(stable(b, home), '\n'))
 }
