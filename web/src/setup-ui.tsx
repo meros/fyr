@@ -6,9 +6,9 @@ import type { Api } from "./api.ts";
 import { useApi } from "./api-context.ts";
 import type { HostId } from "./hostid.ts";
 import type { HostInfo } from "./hosts.ts";
-import type { PageRef } from "./settings-nav.ts";
-import { Empty, Group } from "./settings-rows.tsx";
-import { noteSetup } from "./settings-count.ts";
+import type { PageRef } from "./settings/settings-nav.ts";
+import { Empty, Group } from "./settings/settings-rows.tsx";
+import { noteSetup } from "./settings/settings-count.ts";
 import { setupErrorHint } from "./setup-hint.ts";
 import { setupCardLabel, setupNeedsCard, stepPill, type GHAuthState, type GHRepoItem, ghAuthOf, ghReposOf, type SetupRepo, type SetupReport, type SetupStep } from "./setup.ts";
 

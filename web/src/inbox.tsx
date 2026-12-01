@@ -10,7 +10,7 @@ import { LoadRail } from "./load-ui.tsx";
 import { SlotQueueSection, useSlotQueue } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
-import { SettingsGear } from "./settings-entry.tsx";
+import { SettingsGear } from "./settings/settings-entry.tsx";
 import { ProjectIcon } from "./project-ui.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
 import { DESKTOP_LOOK, HideClock, NeedsGroupHead, NeedsRowBody, OneRowBody, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";

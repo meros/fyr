@@ -12,7 +12,7 @@ import {
 import { stepRow } from "./selection.ts";
 import { cardKey, goTo } from "./question.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";
-import { escapeTarget } from "./settings-nav.ts";
+import { escapeTarget } from "./settings/settings-nav.ts";
 import { snoozeChoiceForKey } from "./snooze.ts";
 import { takeOpen } from "./push.ts";
 import { JUMP_EVENT, type JumpAsk } from "./jumps.ts";

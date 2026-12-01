@@ -3,7 +3,7 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { Lookup } from "./host-load.ts";
-import type { PageRef } from "./settings-nav.ts";
+import type { PageRef } from "./settings/settings-nav.ts";
 
 /** What the components cannot know alone: a thread's title and project, and the app's two ways to go somewhere (the
  *  desktop closes Settings and selects the row, the phone pushes a screen). */
