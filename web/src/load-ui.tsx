@@ -15,7 +15,7 @@ import { ContextMenu } from "./menu-ui.tsx";
 import { UndIcon, useUnd } from "./undeclared-ctx.tsx";
 import { railUndeclared } from "./undeclared.ts";
 import { hostLeftovers } from "./leftovers.ts";
-import { loadCard, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, STRIP_MAX, type LoadCard, type StripHost, threadCPU, threadJob, threadService, threadSlot, type HostLoad, type Slots } from "./host-load.ts";
+import { loadCard, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, STRIP_MAX, type LoadCard, type StripHost, threadJob, threadUse, type ThreadUse, threadService, threadSlot, type HostLoad, type Slots } from "./host-load.ts";
 
 const POLL_MS = 5_000;
 
@@ -254,19 +254,18 @@ export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; ren
   );
 }
 
-/** " · 2.6 cores" after a working thread's line; nothing before the host's second read. */
-export function ThreadCPU({ id, chip }: { id: string; chip?: boolean }) {
-  const c = threadCPU(useLoad(), id);
-  if (!c) return null;
-  // V0.row-calm: in an inbox row the reading sits with the chips, where the cut at the line's end cannot take it.
-  if (chip) return <span class={`tcpu${c.hot ? " hot" : ""}`} title="CPU this thread and what it started use right now">{c.text}</span>;
+/** V0.thread-load-chip: a row's use, "2.6 cores · 3.1 GB" while it works and "380 MB" while it rests (its CLI still
+ *  holds memory). The bar is the CPU's share of the host's cores; only the desktop draws it, because the phone's row has
+ *  no room beside the chips (360 px). */
+export function ThreadUseChip({ u, working, bar }: { u: ThreadUse; working: boolean; bar: boolean }) {
+  const cpu = working ? u.cpu : null;
   return (
-    <>
-      {" · "}
-      <span class={`tcpu${c.hot ? " hot" : ""}`} title="CPU this thread and what it started use right now">
-        {c.text}
-      </span>
-    </>
+    <span class={`tuse ${u.level}${cpu ? "" : " rest"}`} title={cpu ? "CPU and memory this thread and what it started use right now" : "Memory this thread and what it started hold right now"}>
+      {cpu && bar && <i class="tub" style={{ "--v": `${Math.round(u.share * 100)}%` }} aria-hidden="true" />}
+      {cpu && <span class={`tcpu${u.level === "hot" ? " hot" : ""}`}>{cpu}</span>}
+      {cpu && " · "}
+      <span class="tmem">{u.mem}</span>
+    </span>
   );
 }
 
@@ -286,9 +285,9 @@ export function ThreadSlot({ id }: { id: string }) {
 
 /** A row's load in one subscription: whether the thread has a CPU reading, its job and its services (a hook, so one
  *  per row: each useLoad re-renders its row on every poll). */
-export function useRowLoad(id: string): { hasCPU: boolean; job: string | null; service: string | null } {
+export function useRowLoad(id: string): { use: ThreadUse | null; job: string | null; service: string | null } {
   const l = useLoad();
-  return { hasCPU: !!threadCPU(l, id), job: threadJob(l, id), service: threadService(l, id) };
+  return { use: threadUse(l, id), job: threadJob(l, id), service: threadService(l, id) };
 }
 
 /** V0.services-not-jobs: the thread's running services ("service · 3.2 GB") after the rest of its line; nothing when it

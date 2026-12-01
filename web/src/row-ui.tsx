@@ -6,7 +6,7 @@ import { useContext, useMemo } from "preact/hooks";
 import type { Change, ChangeNeed, Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
-import { ThreadCPU, ThreadJob, ThreadService, ThreadSlot, useRowLoad } from "./load-ui.tsx";
+import { ThreadJob, ThreadUseChip, ThreadService, ThreadSlot, useRowLoad } from "./load-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "./undeclared-ui.tsx";
 import { RowProject, RowProjectName, StartedBy } from "./project-ui.tsx";
 import { ProfilesContext, useHosts } from "./host-pick-ui.tsx";
@@ -30,10 +30,12 @@ interface RowLook {
   link: boolean;
   /** the project icon before the title: the phone's title is 15 px, so its icon is 16 (V0.135) */
   icon: number;
+  /** V0.thread-load-chip: the CPU bar in the use chip; the phone's row has no room for it beside the chips (360 px) */
+  bar: boolean;
 }
 
-export const DESKTOP_LOOK: RowLook = { keys: true, link: true, icon: 14 };
-export const PHONE_LOOK: RowLook = { keys: false, link: false, icon: 16 };
+export const DESKTOP_LOOK: RowLook = { keys: true, link: true, icon: 14, bar: true };
+export const PHONE_LOOK: RowLook = { keys: false, link: false, icon: 16, bar: false };
 
 interface BodyProps {
   t: Thread;
@@ -328,16 +330,17 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   const firstTask = agents.map((x) => x.startedAt).filter(Boolean).sort()[0];
   const when = working ? relTime(t.runStartedAt ?? firstTask, now) : whenLabel(t.activityAt ?? t.updatedAt, now);
   const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
-  // One load subscription per row: its CPU reading, its job (decision 0029 S1: first on the line, which is cut at its
+  // One load subscription per row: its CPU and memory (V0.thread-load-chip), its job (decision 0029 S1: first on the line, which is cut at its
   // end) and its services (V0.services-not-jobs).
-  const { hasCPU, job, service } = useRowLoad(t.id);
+  const { use, job, service } = useRowLoad(t.id);
   // V0.164: heavy work Fyr did not admit starts the line, in the beam ink, and says the use itself (same on both fronts).
   const und = useRowUndeclared(t.id, now);
-  const cpu = working && !und && hasCPU;
+  // V0.thread-load-chip: every row whose CLI runs shows its use: CPU and memory while it works, memory while it rests.
+  const load = !und && !!use;
   // V0.wakeups-via-watch: a thread that waits on the agent's wake-up says so, apart from a finished one. On the row the chip
   // only shows: a tap on a row opens the thread (and the phone's row swipes), where the same chip cancels it.
   const wake = !working && !!t.wakes?.length;
-  const chips = sub || cpu || hasChange(t) || wake;
+  const chips = sub || load || hasChange(t) || wake;
   return (
     <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${extra}`}>
       {lead ?? <StateIcon state={st} />}
@@ -356,7 +359,7 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
         </i>
         {chips && (
           <span class="cl">
-            {cpu && <ThreadCPU id={t.id} chip />}
+            {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
             {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
             {hasChange(t) && <PrBadge t={t} short />}
             {wake && <WakeChip t={t} now={now} cls="pr" />}

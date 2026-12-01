@@ -285,11 +285,30 @@ export function cpuText(c: number): string {
   return `${t} ${t === "1.0" ? "core" : "cores"}`;
 }
 
-/** A thread's CPU from any host's load, or null before its second read. */
-export function threadCPU(list: HostLoad[], id: string): LoadPart | null {
+/** "380 MB" under 1 GB, "6.1 GB" from it (V0.thread-load-chip). */
+export const memText = (b: number) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))} MB` : gbText(b));
+
+/** A thread at or above this many cores is warm on its row's bar (V0.thread-load-chip). */
+const WARM_CORES = 1;
+
+/** V0.thread-load-chip: what a thread's row says of its use: its CPU (null before the second read), its level, its share
+ *  of the host's cores (0 to 1) and the memory its cgroup holds. */
+export interface ThreadUse {
+  cpu: string | null;
+  level: LoadLevel;
+  share: number;
+  mem: string;
+}
+
+/** V0.thread-load-chip: a thread's CPU and memory from any host's load; null when no host counts it (no CLI runs). */
+export function threadUse(list: HostLoad[], id: string): ThreadUse | null {
   for (const h of list) {
     const t = h.threads?.find((x) => x.id === id);
-    if (t) return t.cpu === undefined ? null : { text: cpuText(t.cpu), hot: t.cpu >= HOT_CORES };
+    if (!t) continue;
+    const c = t.cpu;
+    const level: LoadLevel = c === undefined ? "calm" : c >= HOT_CORES ? "hot" : c >= WARM_CORES ? "warm" : "calm";
+    const share = c === undefined || h.cores <= 0 ? 0 : Math.min(1, Math.max(0, c / h.cores));
+    return { cpu: c === undefined ? null : cpuText(c), level, share, mem: memText(t.memory) };
   }
   return null;
 }
