@@ -1,148 +1,52 @@
 package desktop
 
 import (
-	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/cdp"
 )
 
 // V0.desktop-chromium: the app drives its Chromium window over the DevTools
-// protocol on --remote-debugging-pipe: Chromium reads commands on its fd 3 and
-// writes answers and events on its fd 4, each message JSON ended by a NUL. No
-// port is opened, so nothing else on the host can drive the window.
-
-// cdpMsg is one message either way. Sessions are flat (Target.setAutoAttach
-// with flatten): a page's commands and events carry its sessionId.
-type cdpMsg struct {
-	ID        int64           `json:"id,omitempty"`
-	Method    string          `json:"method,omitempty"`
-	Params    json.RawMessage `json:"params,omitempty"`
-	SessionID string          `json:"sessionId,omitempty"`
-	Result    json.RawMessage `json:"result,omitempty"`
-	Error     *struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-	} `json:"error,omitempty"`
-}
+// protocol on --remote-debugging-pipe (internal/cdp, V0.cdp-client). This
+// file is the window's way of calling it: every call waits 10 s at most, and
+// a pipe that ended means the owner closed the window.
 
 // errCDPClosed: the browser went away (the owner closed the window).
 var errCDPClosed = errors.New("the window is closed")
 
-type cdpConn struct {
-	wmu sync.Mutex
-	w   io.Writer
+// callTimeout bounds one call's wait for its answer.
+const callTimeout = 10 * time.Second
 
-	mu      sync.Mutex
-	next    int64
-	pending map[int64]chan cdpMsg
-	closed  bool
+type cdpConn struct{ *cdp.Conn }
 
-	events chan cdpMsg
-	done   chan struct{}
+// newCDP reads r until it ends; see cdp.New.
+func newCDP(r io.Reader, w io.Writer, onEvent func(cdp.Msg)) *cdpConn {
+	return &cdpConn{cdp.New(r, w, onEvent)}
 }
 
-// newCDP reads r until it ends. Events reach onEvent one at a time on a
-// goroutine of their own, so a handler may call c.call; done closes when r
-// ends and the last event is handled.
-func newCDP(r io.Reader, w io.Writer, onEvent func(cdpMsg)) *cdpConn {
-	c := &cdpConn{w: w, pending: map[int64]chan cdpMsg{}, events: make(chan cdpMsg, 256), done: make(chan struct{})}
-	go func() {
-		defer close(c.done)
-		for m := range c.events {
-			onEvent(m)
-		}
-	}()
-	go c.read(r)
-	return c
-}
-
-func (c *cdpConn) read(r io.Reader) {
-	br := bufio.NewReaderSize(r, 1<<16)
-	for {
-		b, err := br.ReadBytes(0)
-		if len(b) > 1 {
-			var m cdpMsg
-			if json.Unmarshal(b[:len(b)-1], &m) == nil {
-				if m.ID != 0 {
-					c.mu.Lock()
-					ch := c.pending[m.ID]
-					delete(c.pending, m.ID)
-					c.mu.Unlock()
-					if ch != nil {
-						ch <- m
-					}
-				} else if m.Method != "" {
-					c.events <- m
-				}
-			}
-		}
-		if err != nil {
-			break
-		}
-	}
-	c.mu.Lock()
-	c.closed = true
-	for id, ch := range c.pending {
-		close(ch)
-		delete(c.pending, id)
-	}
-	c.mu.Unlock()
-	close(c.events)
-}
-
-// call sends one command and waits for its answer (10 s at most).
+// call sends one command and waits for its answer (10 s at most); out, when
+// not nil, takes the result.
 func (c *cdpConn) call(session, method string, params any, out any) error {
-	p, err := json.Marshal(params)
-	if err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+	r, err := c.Call(ctx, session, method, params)
+	switch {
+	case errors.Is(err, cdp.ErrClosed):
+		return errCDPClosed
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("%s: no answer in 10 s", method)
+	case err != nil:
 		return err
 	}
-	if params == nil {
-		p = []byte("{}")
+	if out != nil && len(r) > 0 {
+		return json.Unmarshal(r, out)
 	}
-	ch := make(chan cdpMsg, 1)
-	c.mu.Lock()
-	if c.closed {
-		c.mu.Unlock()
-		return errCDPClosed
-	}
-	c.next++
-	id := c.next
-	c.pending[id] = ch
-	c.mu.Unlock()
-	b, _ := json.Marshal(cdpMsg{ID: id, Method: method, Params: p, SessionID: session})
-	c.wmu.Lock()
-	_, err = c.w.Write(append(b, 0))
-	c.wmu.Unlock()
-	if err != nil {
-		c.mu.Lock()
-		delete(c.pending, id)
-		c.mu.Unlock()
-		return errCDPClosed
-	}
-	t := time.NewTimer(10 * time.Second)
-	defer t.Stop()
-	select {
-	case m, ok := <-ch:
-		if !ok {
-			return errCDPClosed
-		}
-		if m.Error != nil {
-			return fmt.Errorf("%s: %s", method, m.Error.Message)
-		}
-		if out != nil && len(m.Result) > 0 {
-			return json.Unmarshal(m.Result, out)
-		}
-		return nil
-	case <-t.C:
-		c.mu.Lock()
-		delete(c.pending, id)
-		c.mu.Unlock()
-		return fmt.Errorf("%s: no answer in 10 s", method)
-	}
+	return nil
 }
 
 // send is a call whose answer nobody waits for; an error is only logged by
