@@ -287,14 +287,14 @@ func CheckTransition(beforeT *Thread, beforeV *View, afterT *Thread, afterV *Vie
 
 	// 6. Routine PR polling of an already-open PR with no new blocker must never flip Seen -> Done.
 	if in.Kind == KindPRObserved {
-		if p, ok := in.Args.(PR); ok && p.State == "OPEN" {
+		if p, ok := in.Args.(PR); ok && p.Open() {
 			beforeAtt := ComputeWith(beforeT, beforeV, now, on)
 			afterAtt := ComputeWith(afterT, afterV, now, on)
 			if beforeAtt.State == Seen && afterAtt.State == Done {
 				existedOpen := false
 				for i := range beforeT.Changes {
 					bc := &beforeT.Changes[i]
-					if bc.PR != nil && bc.PR.State == "OPEN" && bc.Phase == PhaseReview && (p.URL == "" || bc.PR.URL == p.URL) {
+					if bc.PR.Open() && bc.Phase == PhaseReview && (p.URL == "" || bc.PR.URL == p.URL) {
 						existedOpen = true
 						break
 					}
@@ -657,21 +657,21 @@ func checkChangesInvalid(t *Thread) string {
 		}
 		if c.PR != nil && c.PhaseBy == ByObserved {
 			switch c.PR.State {
-			case "OPEN":
+			case PROpen:
 				if c.Phase != PhaseReview {
 					probs = append(probs, fmt.Sprintf("change %s OPEN PR has observed phase %s", c.ID, c.Phase))
 				}
-			case "MERGED":
+			case PRMerged:
 				if c.Phase != PhaseLanded && c.Phase != PhaseLive {
 					probs = append(probs, fmt.Sprintf("change %s MERGED PR has observed phase %s", c.ID, c.Phase))
 				}
-			case "CLOSED", PRMissing:
+			case PRClosed, PRMissing:
 				if c.Phase != PhaseAbandoned {
 					probs = append(probs, fmt.Sprintf("change %s %s PR has observed phase %s", c.ID, c.PR.State, c.Phase))
 				}
 			}
 		}
-		if c.PR != nil && c.PR.State != "OPEN" {
+		if c.PR != nil && !c.PR.Open() {
 			for _, k := range c.Conditions {
 				if k.Type == CondChecks || k.Type == CondReview || k.Type == CondConflict || k.Type == CondMerge {
 					probs = append(probs, fmt.Sprintf("change %s non-OPEN PR (%s) still has %s condition", c.ID, c.PR.State, k.Type))

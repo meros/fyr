@@ -177,10 +177,8 @@ func reduceStageMoment(r Rec, in Input, now time.Time) (Result, error) {
 	return Result{Events: []Event{{"decision.opened", map[string]any{"decision": d}}}}, nil
 }
 
+// clipWhy is s on one line in at most maxWhy bytes (TruncHead: it never cuts
+// inside a character).
 func clipWhy(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > maxWhy {
-		s = s[:maxWhy-1] + "…"
-	}
-	return s
+	return TruncHead(strings.Join(strings.Fields(s), " "), maxWhy)
 }

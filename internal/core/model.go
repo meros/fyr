@@ -369,7 +369,7 @@ type PR struct {
 	Repo      string     `json:"repo"`
 	Number    int        `json:"number"`
 	Title     string     `json:"title,omitempty"`
-	State     string     `json:"state"` // OPEN, MERGED, CLOSED, or MISSING (PRMissing)
+	State     PRState    `json:"state"`
 	Checks    Checks     `json:"checks"`
 	Review    string     `json:"review,omitempty"`
 	Conflict  bool       `json:"conflict,omitempty"`
@@ -419,13 +419,31 @@ type PR struct {
 	Closes []Issue `json:"-"`
 }
 
-// PRMissing is the state Fyr observes when GitHub answers that the PR or its
-// repository does not exist (V0.72): the change ends as abandoned with
-// MissingPRLabel, and nothing polls the URL again.
+// PRState is a pull request's state as GitHub names it (OPEN, MERGED,
+// CLOSED), or PRMissing, which only Fyr sets (V0.pr-state-type).
+type PRState string
+
+// The states a PR can have. PRMissing is the state Fyr observes when GitHub
+// answers that the PR or its repository does not exist (V0.72): the change
+// ends as abandoned with MissingPRLabel, and nothing polls the URL again.
 const (
-	PRMissing      = "MISSING"
-	MissingPRLabel = "the PR does not exist on GitHub"
+	PROpen    PRState = "OPEN"
+	PRMerged  PRState = "MERGED"
+	PRClosed  PRState = "CLOSED"
+	PRMissing PRState = "MISSING"
 )
+
+// MissingPRLabel is the label of a change whose PR is PRMissing.
+const MissingPRLabel = "the PR does not exist on GitHub"
+
+// Open reports whether the PR is open; false for a nil PR.
+func (p *PR) Open() bool { return p != nil && p.State == PROpen }
+
+// Merged reports whether the PR is merged; false for a nil PR.
+func (p *PR) Merged() bool { return p != nil && p.State == PRMerged }
+
+// Closed reports whether the PR was closed without a merge; false for a nil PR.
+func (p *PR) Closed() bool { return p != nil && p.State == PRClosed }
 
 // Main is the thread's main code change, the one with the PR the PR tab
 // shows (#32), or nil.

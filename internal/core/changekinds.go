@@ -75,7 +75,7 @@ func reportChange(t *Thread, in Input, now time.Time) (*Change, bool, []string, 
 			}
 			repo, n := parsePRURL(u)
 			if cur := changeByPR(t, u); cur == nil {
-				if pc := ChangePRObserved(t, PR{URL: u, Repo: repo, Number: n, State: "OPEN", Checks: ChecksPending}, now); pc != nil {
+				if pc := ChangePRObserved(t, PR{URL: u, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}, now); pc != nil {
 					if pc.Group == "" && group != "" {
 						pc.Group = group
 					}

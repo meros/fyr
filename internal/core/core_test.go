@@ -199,7 +199,7 @@ func TestInvariantsUnderRandomCommands(t *testing.T) {
 			case 3:
 				ProcessLost(th, "process", "exit", now)
 			case 4:
-				states := []string{"OPEN", "MERGED", "CLOSED"}
+				states := []PRState{PROpen, PRMerged, PRClosed}
 				checks := []Checks{"pass", "fail", "pending"}
 				PRObserved(th, pr(PR{State: states[rng.Intn(3)], Checks: checks[rng.Intn(3)]}), now)
 			default:

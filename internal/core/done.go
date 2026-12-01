@@ -109,7 +109,7 @@ func doneNow(t *Thread, c *Change) (string, bool) {
 	case c.Phase == PhaseLanded && stackedWaits(t, c):
 		return "", false
 	}
-	if c.Phase == PhaseLanded && c.PR != nil && c.PR.State == "MERGED" {
+	if c.Phase == PhaseLanded && c.PR.Merged() {
 		return "merged", true
 	}
 	return string(c.Phase), true
@@ -120,7 +120,7 @@ func doneNow(t *Thread, c *Change) (string, bool) {
 // could not tell, the change of its base branch decides.
 func stackedWaits(t *Thread, c *Change) bool {
 	p := c.PR
-	if p == nil || p.State != "MERGED" || !p.Stacked {
+	if !p.Merged() || !p.Stacked {
 		return false
 	}
 	if p.InDefault != nil {
@@ -134,7 +134,7 @@ func stackedWaits(t *Thread, c *Change) bool {
 // stackedOpen reports a merged stacked PR that is not done: the poller keeps
 // reading it until its merge commit is in the default branch.
 func stackedOpen(c *Change) bool {
-	return !c.IsDone() && c.Phase == PhaseLanded && c.PR != nil && c.PR.State == "MERGED" && c.PR.Stacked
+	return !c.IsDone() && c.Phase == PhaseLanded && c.PR.Merged() && c.PR.Stacked
 }
 
 // prTargetRepo is a PR's owner/name in the git observer's form.
