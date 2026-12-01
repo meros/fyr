@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/guard/resource"
 )
 
 // gatePoolEngine is a pool of one slot behind the memory gate: free is the
@@ -18,10 +17,7 @@ func gatePoolEngine(t *testing.T) (e *Engine, now *time.Time, a, b, c string, fr
 	running(e, c)
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
 	f := 0.5
-	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
-		return resource.Signals{Provider: "cgroups", Headroom: &f, Stall: shortStall(f), CPU: 8, Memory: 16 << 30}
-	}
+	cgroupSignals(e, &f)
 	e.SlotFreeze = func(string) bool { return true }
 	e.SlotThaw = func(string) {}
 	guardDeps(t, e)

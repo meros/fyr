@@ -117,7 +117,7 @@ func TestInvariantFreezeHeldLong(t *testing.T) {
 	e, _, now, _, th := fzEngine(t)
 	out := invLog(t, e)
 	e.mu.Lock()
-	e.gs.Frozen = []guard.Frozen{{Owner: th[0], At: now.Add(-InvHeldLong), Undeclared: true}}
+	e.load.gs.Frozen = []guard.Frozen{{Owner: th[0], At: now.Add(-InvHeldLong), Undeclared: true}}
 	e.mu.Unlock()
 	e.checkInvariants()
 	if invLines(out, InvFreezeHeldLong) != 0 {

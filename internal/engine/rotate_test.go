@@ -113,7 +113,7 @@ func TestT6RefusedTurnsFallBackToTheWholeFreeze(t *testing.T) {
 	z.free = 0.04
 	e.Tick()
 	if !z.frozen[th[0]] || e.first().Active != 0 {
-		t.Fatalf("frozen %v, %+v", z.frozen, e.gs.Frozen)
+		t.Fatalf("frozen %v, %+v", z.frozen, e.load.gs.Frozen)
 	}
 }
 
@@ -130,7 +130,7 @@ func TestT7TheThawEndsTheTurns(t *testing.T) {
 	calls := len(r.active)
 	e.Tick()
 	if thawed != 1 || e.first().Owner != "" || len(r.active) != calls {
-		t.Fatalf("thawed %d, frozen %+v, turns %v", thawed, e.gs.Frozen, r.active)
+		t.Fatalf("thawed %d, frozen %+v, turns %v", thawed, e.load.gs.Frozen, r.active)
 	}
 }
 
@@ -138,8 +138,8 @@ func TestT7TheThawEndsTheTurns(t *testing.T) {
 func (e *Engine) first() guard.Frozen {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if len(e.gs.Frozen) == 0 {
+	if len(e.load.gs.Frozen) == 0 {
 		return guard.Frozen{}
 	}
-	return e.gs.Frozen[0]
+	return e.load.gs.Frozen[0]
 }

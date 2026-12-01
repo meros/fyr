@@ -27,31 +27,31 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 		return nil
 	}
 	s := e.Slots.Snapshot()
-	e.heavyMu.Lock()
-	class := make(map[string]string, len(e.heavyClass))
-	for th, c := range e.heavyClass {
+	e.load.heavyMu.Lock()
+	class := make(map[string]string, len(e.load.heavyClass))
+	for th, c := range e.load.heavyClass {
 		class[th] = c
 	}
 	// V0.heavy-hold-in-call: the threads whose tool call waits at the gate,
 	// read under heavyMu alone (never nested in mu).
-	inCall := make(map[string]bool, len(e.heldCalls))
-	for th := range e.heldCalls {
+	inCall := make(map[string]bool, len(e.load.heldCalls))
+	for th := range e.load.heldCalls {
 		inCall[th] = e.heldCallLocked(th) // V0.heavy-hold-flake: waiting, not just asking
 	}
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Unlock()
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	seen := map[string]bool{}
 	entry := func(th string, st resource.QueueState) resource.QueueEntry {
 		seen[th] = true
-		f, front := e.heavyFront[th]
+		f, front := e.load.heavyFront[th]
 		return resource.QueueEntry{Thread: th, State: st, Class: class[th], Rank: e.ProjectRank(th), Front: front && st.Waiting(), FrontSeq: f, InCall: inCall[th] && st.Waiting()}
 	}
 
 	// The gate's hold, in its release order (gateBefore).
-	held := make([]string, 0, len(e.gateHeld))
-	for th := range e.gateHeld {
+	held := make([]string, 0, len(e.load.gateHeld))
+	for th := range e.load.gateHeld {
 		if _, ok := e.threads[th]; ok {
 			held = append(held, th)
 		}
@@ -64,12 +64,12 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	})
 	var gate []resource.QueueEntry
 	for _, th := range held {
-		t := e.gateHeld[th]
+		t := e.load.gateHeld[th]
 		st, why := resource.QueueTurn, "memory recovered; the held heavy commands run one at a time"
 		switch {
 		case t.killed != "":
 			st, why = resource.QueueKilled, "killed to free memory; runs again when memory recovers"
-		case e.gs.Short:
+		case e.load.gs.Short:
 			st, why = resource.QueueHeld, "memory is short"
 		}
 		q := entry(th, st)
@@ -92,7 +92,7 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 			q.Class, q.Front = h.Kind, false
 		}
 		q.Since = h.Since
-		if at, ok := e.queuedAt[h.Owner]; ok {
+		if at, ok := e.load.queuedAt[h.Owner]; ok {
 			q.Since = at
 		}
 		q.Why = "the host has no room for it yet"
@@ -105,13 +105,13 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	// A killed job whose thread was told to run it again (the gate released
 	// it), until its rerun is admitted.
 	var reruns []resource.QueueEntry
-	for th, job := range e.rerunWait {
+	for th, job := range e.load.rerunWait {
 		if seen[th] || e.threads[th] == nil {
 			continue
 		}
 		q := entry(th, resource.QueueKilled)
 		q.Class, q.Why = job, "killed to free memory; the agent was told to run it again"
-		if t, ok := e.gateReleased[th]; ok {
+		if t, ok := e.load.gateReleased[th]; ok {
 			q.Since = t.at
 		}
 		reruns = append(reruns, q)
@@ -121,7 +121,7 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	// The jobs that run or the guard froze, and undeclared work.
 	var rest []resource.QueueEntry
 	frozen := map[string]bool{}
-	for _, f := range e.gs.Frozen {
+	for _, f := range e.load.gs.Frozen {
 		frozen[f.Owner] = true
 	}
 	for _, h := range s.Held {
@@ -156,9 +156,9 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	}
 
 	// V0.heavy-queue: a Run now lasts while its thread waits.
-	for th := range e.heavyFront {
+	for th := range e.load.heavyFront {
 		if !seen[th] {
-			delete(e.heavyFront, th)
+			delete(e.load.heavyFront, th)
 		}
 	}
 	return append(rest, resource.MergeQueue(pool, gate, reruns)...)
@@ -167,8 +167,8 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 // waitingLocked says where thread's heavy job waits; pool is whether the
 // pool's queue held it, read before mu (the pool is never asked under mu).
 func (e *Engine) waitingLocked(thread string, pool bool) (bool, bool, bool) {
-	_, gate := e.gateHeld[thread]
-	_, rerun := e.rerunWait[thread]
+	_, gate := e.load.gateHeld[thread]
+	_, rerun := e.load.rerunWait[thread]
 	return pool, gate, rerun
 }
 
@@ -198,11 +198,11 @@ func (e *Engine) HeavyFront(thread string) error {
 		e.mu.Unlock()
 		return ErrNotWaiting
 	}
-	if e.heavyFront == nil {
-		e.heavyFront = map[string]uint64{}
+	if e.load.heavyFront == nil {
+		e.load.heavyFront = map[string]uint64{}
 	}
-	e.heavyFrontSeq++
-	e.heavyFront[thread] = e.heavyFrontSeq
+	e.load.heavyFrontSeq++
+	e.load.heavyFront[thread] = e.load.heavyFrontSeq
 	e.mu.Unlock()
 	log.Printf("heavy queue: run now thread=%s pool=%t gate=%t rerun=%t", thread, pool, gate, rerun)
 	if pool {
@@ -225,9 +225,9 @@ func (e *Engine) HeavyCancel(thread string) error {
 	if e.Slots == nil || e.Slots.Off() {
 		return ErrNotWaiting
 	}
-	e.heavyMu.Lock()
-	class := e.heavyClass[thread]
-	e.heavyMu.Unlock()
+	e.load.heavyMu.Lock()
+	class := e.load.heavyClass[thread]
+	e.load.heavyMu.Unlock()
 	inPool := e.queued(thread)
 	e.mu.Lock()
 	pool, gate, rerun := e.waitingLocked(thread, inPool)
@@ -235,16 +235,16 @@ func (e *Engine) HeavyCancel(thread string) error {
 		e.mu.Unlock()
 		return ErrNotWaiting
 	}
-	if t, ok := e.gateHeld[thread]; ok && t.class != "" {
+	if t, ok := e.load.gateHeld[thread]; ok && t.class != "" {
 		class = t.class
 	}
-	if job, ok := e.rerunWait[thread]; ok && class == "" {
+	if job, ok := e.load.rerunWait[thread]; ok && class == "" {
 		class = job
 	}
-	delete(e.gateHeld, thread)
-	delete(e.gateReleased, thread)
-	delete(e.rerunWait, thread)
-	delete(e.heavyFront, thread)
+	delete(e.load.gateHeld, thread)
+	delete(e.load.gateReleased, thread)
+	delete(e.load.rerunWait, thread)
+	delete(e.load.heavyFront, thread)
 	e.mu.Unlock()
 	if pool {
 		e.Slots.Unqueue(thread)

@@ -32,24 +32,24 @@ func (e *Engine) noteRefused(c HeavyCall) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if c.Agent == "" {
-		delete(e.heldBy, c.Thread)
+		delete(e.load.heldBy, c.Thread)
 		return
 	}
-	if e.heldBy == nil {
-		e.heldBy = map[string]subAgent{}
+	if e.load.heldBy == nil {
+		e.load.heldBy = map[string]subAgent{}
 	}
-	e.heldBy[c.Thread] = subAgent{c.Agent, c.AgentType}
+	e.load.heldBy[c.Thread] = subAgent{c.Agent, c.AgentType}
 }
 
 // noteAdmitted forgets what waits for c's actor: it ran its command again.
 func (e *Engine) noteAdmitted(c HeavyCall) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if by, ok := e.heldBy[c.Thread]; ok && by.ID == c.Agent {
-		delete(e.heldBy, c.Thread)
+	if by, ok := e.load.heldBy[c.Thread]; ok && by.ID == c.Agent {
+		delete(e.load.heldBy, c.Thread)
 	}
-	if w, ok := e.subWake[c.Thread]; ok && w.by.ID == c.Agent {
-		delete(e.subWake, c.Thread)
+	if w, ok := e.load.subWake[c.Thread]; ok && w.by.ID == c.Agent {
+		delete(e.load.subWake, c.Thread)
 	}
 }
 
@@ -58,8 +58,8 @@ func (e *Engine) noteAdmitted(c HeavyCall) {
 // subagent that has ended (zero when the thread's own agent was refused).
 func (e *Engine) routeToSubagent(thread string, w subWake) (by subAgent, kept bool) {
 	e.mu.Lock()
-	by, ok := e.heldBy[thread]
-	delete(e.heldBy, thread)
+	by, ok := e.load.heldBy[thread]
+	delete(e.load.heldBy, thread)
 	live := e.SubagentLive
 	e.mu.Unlock()
 	if !ok {
@@ -71,10 +71,10 @@ func (e *Engine) routeToSubagent(thread string, w subWake) (by subAgent, kept bo
 	}
 	w.by = by
 	e.mu.Lock()
-	if e.subWake == nil {
-		e.subWake = map[string]subWake{}
+	if e.load.subWake == nil {
+		e.load.subWake = map[string]subWake{}
 	}
-	e.subWake[thread] = w
+	e.load.subWake[thread] = w
 	e.mu.Unlock()
 	log.Printf("slots: held for subagent thread=%s agent=%s kind=%q retry=%t", thread, by.ID, w.kind, w.retry)
 	return by, true
@@ -84,12 +84,12 @@ func (e *Engine) routeToSubagent(thread string, w subWake) (by subAgent, kept bo
 // recovery, once; "" for none. The agent manager adds it to the call's result.
 func (e *Engine) SubagentNote(thread, agent string) string {
 	e.mu.Lock()
-	w, ok := e.subWake[thread]
+	w, ok := e.load.subWake[thread]
 	if !ok || w.by.ID != agent {
 		e.mu.Unlock()
 		return ""
 	}
-	delete(e.subWake, thread)
+	delete(e.load.subWake, thread)
 	e.mu.Unlock()
 	if w.retry {
 		return core.NoticeText([]core.Notice{{What: core.HeldRetryText("", "", "")}})
@@ -101,9 +101,9 @@ func (e *Engine) SubagentNote(thread, agent string) string {
 // goes to the thread's agent, naming it: nobody else will run the command.
 func (e *Engine) SubagentEnded(thread, agent string) {
 	e.mu.Lock()
-	w, ok := e.subWake[thread]
+	w, ok := e.load.subWake[thread]
 	if ok && w.by.ID == agent {
-		delete(e.subWake, thread)
+		delete(e.load.subWake, thread)
 	} else {
 		ok = false
 	}
@@ -117,12 +117,12 @@ func (e *Engine) SubagentEnded(thread, agent string) {
 // ended, or their stop was never heard) to their threads' agents.
 func (e *Engine) sweepSubWakes() {
 	e.mu.Lock()
-	if len(e.subWake) == 0 {
+	if len(e.load.subWake) == 0 {
 		e.mu.Unlock()
 		return
 	}
-	waits := make(map[string]subWake, len(e.subWake))
-	for th, w := range e.subWake {
+	waits := make(map[string]subWake, len(e.load.subWake))
+	for th, w := range e.load.subWake {
 		waits[th] = w
 	}
 	live := e.SubagentLive

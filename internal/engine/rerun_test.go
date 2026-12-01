@@ -16,7 +16,6 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
-	"github.com/meros/fyr/internal/slots"
 )
 
 type rerunRec struct {
@@ -110,18 +109,11 @@ func TestRerunAServiceIsNeverKilled(t *testing.T) {
 
 // slotEngine is two running threads each holding a slot, the newer one in a rerunnable class, and memory short.
 func slotEngine(t *testing.T) (*Engine, *time.Time, string, string, map[string]bool, *float64) {
-	e, _, now := bare(t)
-	p := slots.New(3)
-	p.Now = e.Now
-	e.UseSlots(p)
-	a, b := bareThread(t, e), bareThread(t, e)
-	running(e, a)
-	running(e, b)
+	e, p, now := poolEngine(t, 3)
+	th := runningThreads(t, e, 2)
+	a, b := th[0], th[1]
 	free := 0.5
-	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
-		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free), CPU: 8, Memory: 16 << 30}
-	}
+	cgroupSignals(e, &free)
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	frozen := map[string]bool{}
 	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
@@ -226,7 +218,7 @@ func TestRerunAClassKilledThreeTimesInAnHourIsFrozenInstead(t *testing.T) {
 	}
 	// An hour after the first kill it may be killed again.
 	*now = now.Add(time.Hour)
-	if len(guard.Recent(e.gs.RerunKills["make test"], *now)) >= guard.RerunCap {
+	if len(guard.Recent(e.load.gs.RerunKills["make test"], *now)) >= guard.RerunCap {
 		t.Fatal("still capped after the hour")
 	}
 }
