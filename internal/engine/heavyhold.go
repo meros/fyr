@@ -59,6 +59,22 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	prevBy, hadBy := e.heldByOf(c.Thread)
 	r, why := e.heavyGate(c)
 	if r == "" {
+		// V0.cancel-held-race: the call is held (addHeld) from its start, so
+		// the owner's Cancel can end it while heavyGate runs: after the pool
+		// queued the thread and before heavyGate read the queue back. heavyGate
+		// then finds the thread neither held nor queued and lets the command
+		// run, and the end waits unread. HeavyCancel sends the end before it
+		// unqueues, so a thread found gone here finds it. That end wins, unless the thread
+		// holds an admission: then it was admitted, and its own end gives the
+		// admission back only when the command runs.
+		select {
+		case end := <-w.end:
+			if !e.holdsAdmission(c.Thread) {
+				e.noteRefused(c)
+				return HeavyAnswer{Deny: e.holdEnded(c, end)}
+			}
+		default:
+		}
 		e.clearOwed(c.Thread)
 		return HeavyAnswer{}
 	}
@@ -176,6 +192,15 @@ func (e *Engine) holdEnded(c HeavyCall, end agent.HoldEnded) string {
 		return head + " Its place in Fyr's heavy-job queue is kept." + subagentWait("it can run", "queued")
 	}
 	return head + " Its place in Fyr's heavy-job queue is kept: Fyr tells you in a [Fyr] message when it can run; run the command again then."
+}
+
+// holdsAdmission says the pool holds an admission for thread now.
+func (e *Engine) holdsAdmission(thread string) bool {
+	if e.Slots == nil {
+		return false
+	}
+	_, ok := e.Slots.Holding(thread)
+	return ok
 }
 
 // waitsSomewhere says the thread still waits in the pool's queue or at the gate.

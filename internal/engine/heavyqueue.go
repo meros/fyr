@@ -246,6 +246,11 @@ func (e *Engine) HeavyCancel(thread string) error {
 	delete(e.rerunWait, thread)
 	delete(e.heavyFront, thread)
 	e.mu.Unlock()
+	// V0.cancel-held-race: the held calls are ended before the thread leaves
+	// the pool's queue. A call whose heavyGate reads the queue after the
+	// Unqueue and finds the thread gone then finds the end too (HeavyAdmit);
+	// ended after it, the call had already been let run.
+	ended := e.endHeldCalls(thread, cancelledText)
 	if pool {
 		e.Slots.Unqueue(thread)
 	}
@@ -254,7 +259,7 @@ func (e *Engine) HeavyCancel(thread string) error {
 		e.setGateHold(thread, "")
 	}
 	e.syncSlotQueue()
-	if e.endHeldCalls(thread, cancelledText) > 0 {
+	if ended > 0 {
 		return nil // the held call's answer is the agent's one message
 	}
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindHeavyCancelled, Thread: thread, Args: core.HeavyCancelledArgs{Class: class}}); err != nil {
