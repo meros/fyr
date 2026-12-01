@@ -92,7 +92,7 @@ func (e *Engine) SubagentNote(thread, agent string) string {
 	delete(e.subWake, thread)
 	e.mu.Unlock()
 	if w.retry {
-		return core.NoticeText([]core.Notice{{What: core.HeldRetryText("", "")}})
+		return core.NoticeText([]core.Notice{{What: core.HeldRetryText("", "", "")}})
 	}
 	return core.NoticeText([]core.Notice{{What: core.AdmittedText(w.kind, "", "")}})
 }

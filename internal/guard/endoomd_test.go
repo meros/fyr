@@ -41,6 +41,11 @@ func TestEndBeforeOomdKillsTheFrozenWorkFirst(t *testing.T) {
 	if n := h.notices("b"); len(n) != 1 || n[0]["ended"] != "yarn check" || n[0]["work"] != true {
 		t.Fatalf("notice %+v", n)
 	}
+	// V0.killed-job-wake: the thread waits at the gate, which wakes it once
+	// memory has recovered.
+	if !slices.ContainsFunc(h.applied, func(d Decision) bool { return d.Kind == HoldKilled && d.Thread == "b" && d.Entry == "yarn check" }) {
+		t.Fatalf("b not held for its rerun: %v", h.kinds())
+	}
 }
 
 // Not before OomdEndAfter over the limit, and the clock starts again below it.
