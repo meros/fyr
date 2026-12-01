@@ -75,6 +75,7 @@ func newHandoverHost(t *testing.T, name, id string) *handoverHost {
 	})
 	eng.Agents = mgr
 	eng.ProfileExists = func(pid string) bool { _, ok := profiles[pid]; return ok }
+	eng.HandoverIn = mgr.HandoverIn
 	srv := &server.Server{
 		ID:             id,
 		Host:           name,
@@ -83,7 +84,6 @@ func newHandoverHost(t *testing.T, name, id string) *handoverHost {
 		Profiles:       []provider.Profile{profiles["claude"], profiles["noresume"], profiles["dead"]},
 		HandoverPlan:   mgr.HandoverPlan,
 		HandoverExport: mgr.HandoverExport,
-		HandoverImport: mgr.HandoverIn,
 	}
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() {

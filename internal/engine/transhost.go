@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -54,9 +55,38 @@ type ThreadExport struct {
 	Events    []ExportedEvent `json:"events,omitempty"`
 }
 
+// The handover's errors, by kind; the server maps each kind to its status
+// (V0.engine-handin). Each wraps the reason the caller shows.
+var (
+	// ErrHandoverNoThread: no thread has that id.
+	ErrHandoverNoThread = errors.New("no such thread")
+	// ErrHandoverUnavailable: thread.handover's availability guard says no.
+	ErrHandoverUnavailable = errors.New("handover unavailable")
+	// ErrHandInInvalid: the hand-in names no profile, an unknown profile or
+	// project, or a folder this host lacks.
+	ErrHandInInvalid = errors.New("invalid hand-in")
+	// ErrHandInRefused: the agent manager could not start the target
+	// session; the new thread was rolled back.
+	ErrHandInRefused = errors.New("hand-in refused")
+	// ErrHandInUnsupported: this host has no HandoverIn.
+	ErrHandInUnsupported = errors.New("this host does not support trans-host handover import")
+)
+
+// handoverErr is an error of kind with the reason as its text.
+type handoverErr struct {
+	kind error
+	why  string
+}
+
+func (h *handoverErr) Error() string { return h.why }
+func (h *handoverErr) Unwrap() error { return h.kind }
+
+func handoverError(kind error, why string) error { return &handoverErr{kind: kind, why: why} }
+
 // CanHandover checks the thread.handover availability guard on id and returns
-// the thread when available, or an error status (404/409) and reason.
-func (e *Engine) CanHandover(id string) (core.Thread, int, string) {
+// the thread when available, or ErrHandoverNoThread / ErrHandoverUnavailable
+// with the reason.
+func (e *Engine) CanHandover(id string) (core.Thread, error) {
 	e.mu.Lock()
 	t := e.threads[id]
 	v := e.views[id]
@@ -71,24 +101,24 @@ func (e *Engine) CanHandover(id string) (core.Thread, int, string) {
 	}
 	e.mu.Unlock()
 	if t == nil {
-		return core.Thread{}, 404, "no such thread"
+		return core.Thread{}, handoverError(ErrHandoverNoThread, "no such thread")
 	}
 	if why := core.Registry["thread.handover"].Available(&cp, &vcp, now); why != "" {
-		return core.Thread{}, 409, why
+		return core.Thread{}, handoverError(ErrHandoverUnavailable, why)
 	}
-	return cp, 200, ""
+	return cp, nil
 }
 
 // ExportThread collects the thread's metadata, open main PR and newest lean
 // events for a cross-host handover bundle.
-func (e *Engine) ExportThread(id string) (ThreadExport, int, string) {
-	t, code, why := e.CanHandover(id)
-	if code != 200 {
-		return ThreadExport{}, code, why
+func (e *Engine) ExportThread(id string) (ThreadExport, error) {
+	t, err := e.CanHandover(id)
+	if err != nil {
+		return ThreadExport{}, err
 	}
 	evs, err := e.Events(id, 0, MaxHandoverEvents)
 	if err != nil {
-		return ThreadExport{}, 500, err.Error()
+		return ThreadExport{}, err
 	}
 	lean := LeanAll(evs)
 	outEvs := make([]ExportedEvent, 0, len(lean))
@@ -116,7 +146,7 @@ func (e *Engine) ExportThread(id string) (ThreadExport, int, string) {
 	if p := t.MainPR(); p.Open() && p.URL != "" {
 		out.PR = &ExportedPR{URL: p.URL, Repo: p.Repo, Number: p.Number, Title: p.Title, Branch: p.Branch}
 	}
-	return out, 200, ""
+	return out, nil
 }
 
 // HandInSpec describes the target thread to create on the destination host.
@@ -139,16 +169,16 @@ type HandInSpec struct {
 	Events       []ExportedEvent
 }
 
-// PrepareHandIn resolves the target folder (explicit cwd, project folder, or
+// prepareHandIn resolves the target folder (explicit cwd, project folder, or
 // fresh scratch folder), optionally creates/reuses a branch worktree, and
 // creates the linked target thread with its copied conversation history via
 // core.KindThreadHandedIn.
-func (e *Engine) PrepareHandIn(ctx context.Context, spec HandInSpec) (threadID, actualCwd, projectID, worktreeNote string, status int, errMsg string) {
+func (e *Engine) prepareHandIn(ctx context.Context, spec HandInSpec) (threadID, actualCwd, projectID, worktreeNote string, err error) {
 	if spec.Profile == "" {
-		return "", "", "", "", 400, "profile is required"
+		return "", "", "", "", handoverError(ErrHandInInvalid, "profile is required")
 	}
 	if e.ProfileExists != nil && !e.ProfileExists(spec.Profile) {
-		return "", "", "", "", 400, "no profile " + spec.Profile
+		return "", "", "", "", handoverError(ErrHandInInvalid, "no profile "+spec.Profile)
 	}
 	now := e.Now()
 	cwd := strings.TrimSpace(spec.Cwd)
@@ -158,7 +188,7 @@ func (e *Engine) PrepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 		pr := e.projects[pid]
 		e.mu.Unlock()
 		if pr == nil {
-			return "", "", "", "", 400, "no project " + pid
+			return "", "", "", "", handoverError(ErrHandInInvalid, "no project "+pid)
 		}
 		if cwd == "" && pr.Folder != "" {
 			cwd = pr.Folder
@@ -168,14 +198,14 @@ func (e *Engine) PrepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 	if cwd == "" {
 		dir, err := e.makeScratch(spec.Title, now)
 		if err != nil {
-			return "", "", "", "", 500, "could not make a scratch folder: " + err.Error()
+			return "", "", "", "", fmt.Errorf("could not make a scratch folder: %w", err)
 		}
 		cwd, scratch = dir, dir
 	} else {
 		cwd = hostfs.ExpandHome(cwd, "")
 		fi, err := os.Stat(cwd)
 		if err != nil || !fi.IsDir() {
-			return "", "", "", "", 400, fmt.Sprintf("folder %s does not exist on this host", cwd)
+			return "", "", "", "", handoverError(ErrHandInInvalid, fmt.Sprintf("folder %s does not exist on this host", cwd))
 		}
 	}
 	actualCwd = cwd
@@ -256,19 +286,19 @@ func (e *Engine) PrepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 		if scratch != "" {
 			os.Remove(scratch)
 		}
-		return "", "", "", "", 500, err.Error()
+		return "", "", "", "", err
 	}
 	e.mu.Lock()
 	if got := e.threads[tid]; got != nil {
 		projectID = got.ProjectID
 	}
 	e.mu.Unlock()
-	return tid, actualCwd, projectID, worktreeNote, 200, ""
+	return tid, actualCwd, projectID, worktreeNote, nil
 }
 
-// RollbackHandIn removes a freshly imported thread whose target session could
+// rollbackHandIn removes a freshly imported thread whose target session could
 // not start (or needs a rung-3 Brief first), leaving no orphan thread behind.
-func (e *Engine) RollbackHandIn(id string) {
+func (e *Engine) rollbackHandIn(id string) {
 	if id == "" {
 		return
 	}
@@ -280,4 +310,41 @@ func (e *Engine) RollbackHandIn(id string) {
 	delete(e.revs, id)
 	e.mu.Unlock()
 	_, _ = e.st.Write(func(tx *store.Tx) error { return tx.DeleteThread(id) })
+}
+
+// HandInResult is what a hand-in made: the new thread and where it runs, or
+// NeedBrief when the sender must send a Brief first (no thread is left then).
+type HandInResult struct {
+	ThreadID  string
+	Cwd       string
+	ProjectID string
+	Rung      string
+	Note      string
+	NeedBrief bool
+}
+
+// HandIn is the whole hand-in on the target host (V0.engine-handin): it
+// creates the linked thread (prepareHandIn), starts its session through the
+// HandoverIn dependency, and removes the thread again when the session could
+// not start or needs a Brief first. in carries the session half;
+// WorktreeNote is filled here. HandoverIn is called without e.mu.
+func (e *Engine) HandIn(ctx context.Context, spec HandInSpec, in agent.HandoverInReq) (HandInResult, error) {
+	if e.HandoverIn == nil {
+		return HandInResult{}, ErrHandInUnsupported
+	}
+	tid, cwd, pid, wtNote, err := e.prepareHandIn(ctx, spec)
+	if err != nil {
+		return HandInResult{}, err
+	}
+	in.WorktreeNote = wtNote
+	res, err := e.HandoverIn(tid, in)
+	if err != nil {
+		e.rollbackHandIn(tid)
+		return HandInResult{}, handoverError(ErrHandInRefused, err.Error())
+	}
+	if res.NeedBrief {
+		e.rollbackHandIn(tid)
+		return HandInResult{NeedBrief: true, Note: res.Note}, nil
+	}
+	return HandInResult{ThreadID: tid, Cwd: cwd, ProjectID: pid, Rung: res.Rung, Note: res.Note}, nil
 }
