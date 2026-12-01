@@ -4,10 +4,10 @@
 // rung 1) and what it can do. Adapters (claudecli, agycli) sit behind this
 // package boundary as independent siblings, not special cases.
 //
-// The event stream a Session emits is Fyr's observation format: the
+// Fyr observes a session through its own events (events.go, decision 0045).
+// Until every reader has moved onto them, a Session still emits the
 // stream-json messages of the claude CLI (system/init, assistant, user,
-// result, rate_limit_event, …). Another adapter translates its own events
-// into that shape.
+// result, rate_limit_event, …), and StreamJSON translates them.
 package cli
 
 import (
