@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.80: the machine load in the rail and each working thread's CPU, as words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLines, cpuText, loadCard, railBudget, railLoad, railMeter, shortHostNames, stripHosts, threadService, threadUse, memText, threadSlot, type HostLoad } from "../src/host-load.ts";
+import { cardLines, cpuText, loadCard, railBudget, railLoad, railMeter, shortHostNames, stripHosts, threadService, threadUse, memText, cpuShort, memShort, threadSlot, type HostLoad } from "../src/host-load.ts";
 
 const busy: HostLoad = {
   host: "laptop",
@@ -55,9 +55,9 @@ test("the card shows oomd's limit and the stall it compares, and nothing without
 });
 
 test("a thread's use is its CPU in cores (hot from 2, warm from 1, absent without a second read) and its memory", () => {
-  assert.deepEqual(threadUse([busy], "t_busy"), { cpu: "2.5 cores", level: "hot", share: 2.46 / 8, mem: "3.0 GB" });
-  assert.deepEqual(threadUse([busy], "t_calm"), { cpu: "0.0 cores", level: "calm", share: 0.04 / 8, mem: "200 MB" });
-  assert.deepEqual(threadUse([busy], "t_new"), { cpu: null, level: "calm", share: 0, mem: "100 MB" });
+  assert.deepEqual(threadUse([busy], "t_busy"), { cpu: "2.5c", cpuFull: "2.5 cores", level: "hot", share: 2.46 / 8, mem: "3.0G", memFull: "3.0 GB" });
+  assert.deepEqual(threadUse([busy], "t_calm"), { cpu: "0.0c", cpuFull: "0.0 cores", level: "calm", share: 0.04 / 8, mem: "200M", memFull: "200 MB" });
+  assert.deepEqual(threadUse([busy], "t_new"), { cpu: null, cpuFull: null, level: "calm", share: 0, mem: "100M", memFull: "100 MB" });
   assert.equal(threadUse([busy], "t_none"), null);
   assert.equal(threadUse([], "t_busy"), null);
   assert.equal(threadUse([{ ...busy, threads: [{ id: "t_w", cpu: 1.2, memory: 0 }] }], "t_w")?.level, "warm");
@@ -66,6 +66,10 @@ test("a thread's use is its CPU in cores (hot from 2, warm from 1, absent withou
   assert.equal(memText(380e6), "380 MB");
   assert.equal(memText(0), "1 MB");
   assert.equal(memText(6.12e9), "6.1 GB");
+  assert.equal(cpuShort(2.56), "2.6c");
+  assert.equal(cpuShort(12.4), "12c");
+  assert.equal(memShort(380e6), "380M");
+  assert.equal(memShort(6.12e9), "6.1G");
 });
 
 // SPEC 0.5 V0.86, V0.163: heavy jobs on the rail and on a thread's row; a host that counts jobs (no measures) shows

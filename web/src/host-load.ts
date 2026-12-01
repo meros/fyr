@@ -288,16 +288,23 @@ export function cpuText(c: number): string {
 /** "380 MB" under 1 GB, "6.1 GB" from it (V0.thread-load-chip). */
 export const memText = (b: number) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))} MB` : gbText(b));
 
+/** V0.thread-load-chip: the row chip's short forms, "2.6c" and "3.1G" or "380M", so CPU and memory fit beside the other
+ *  chips without taking the line's 180 px of text (V0.tight-cards). */
+export const cpuShort = (c: number) => (c >= 10 ? `${Math.round(c)}c` : `${one(c)}c`);
+export const memShort = (b: number) => (b < 1e9 ? `${Math.max(1, Math.round(b / 1e6))}M` : `${gb(b)}G`);
+
 /** A thread at or above this many cores is warm on its row's bar (V0.thread-load-chip). */
 const WARM_CORES = 1;
 
 /** V0.thread-load-chip: what a thread's row says of its use: its CPU (null before the second read), its level, its share
- *  of the host's cores (0 to 1) and the memory its cgroup holds. */
+ *  of the host's cores (0 to 1) and the memory its cgroup holds; each short for the chip and in full words for its title. */
 export interface ThreadUse {
   cpu: string | null;
+  cpuFull: string | null;
   level: LoadLevel;
   share: number;
   mem: string;
+  memFull: string;
 }
 
 /** V0.thread-load-chip: a thread's CPU and memory from any host's load; null when no host counts it (no CLI runs). */
@@ -308,7 +315,7 @@ export function threadUse(list: HostLoad[], id: string): ThreadUse | null {
     const c = t.cpu;
     const level: LoadLevel = c === undefined ? "calm" : c >= HOT_CORES ? "hot" : c >= WARM_CORES ? "warm" : "calm";
     const share = c === undefined || h.cores <= 0 ? 0 : Math.min(1, Math.max(0, c / h.cores));
-    return { cpu: c === undefined ? null : cpuText(c), level, share, mem: memText(t.memory) };
+    return { cpu: c === undefined ? null : cpuShort(c), cpuFull: c === undefined ? null : cpuText(c), level, share, mem: memShort(t.memory), memFull: memText(t.memory) };
   }
   return null;
 }

@@ -254,20 +254,17 @@ export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; ren
   );
 }
 
-/** V0.thread-load-chip: a row's use, "2.6 cores · 3.1 GB" while it works and "380 MB" while it rests (its CLI still
- *  holds memory). The bar is the CPU's share of the host's cores; only the desktop draws it, because the phone's row has
- *  no room beside the chips (360 px). A working row narrower than 460 px shows its CPU alone (rail-inbox.css), so the
- *  chips do not push the line's text to a second line. */
+/** V0.thread-load-chip: a row's use, short: "2.6c 3.1G" while it works and "380M" while it rests (its CLI still holds
+ *  memory); the title says it in full. The bar is the CPU's share of the host's cores: only the desktop draws it, because
+ *  the phone's row has no room beside the chips (360 px), and only on a row of 460 px or more (rail-inbox.css). */
 export function ThreadUseChip({ u, working, bar }: { u: ThreadUse; working: boolean; bar: boolean }) {
   const cpu = working ? u.cpu : null;
+  const title = cpu ? `${u.cpuFull} and ${u.memFull}: what this thread and what it started use right now` : `${u.memFull}: the memory this thread and what it started hold right now`;
   return (
-    <span class={`tuse ${u.level}${cpu ? "" : " rest"}`} title={cpu ? "CPU and memory this thread and what it started use right now" : "Memory this thread and what it started hold right now"}>
+    <span class={`tuse ${u.level}${cpu ? "" : " rest"}`} title={title}>
       {cpu && bar && <i class="tub" style={{ "--v": `${Math.round(u.share * 100)}%` }} aria-hidden="true" />}
       {cpu && <span class={`tcpu${u.level === "hot" ? " hot" : ""}`}>{cpu}</span>}
-      <span class="tmem">
-        {cpu && " · "}
-        {u.mem}
-      </span>
+      <span class="tmem">{u.mem}</span>
     </span>
   );
 }
