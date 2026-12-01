@@ -13,6 +13,7 @@ import (
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/heavy"
+	"github.com/meros/fyr/internal/learn"
 )
 
 type svcKV map[string]string
@@ -150,17 +151,16 @@ func TestSvc4ThePeaksOutliveARestart(t *testing.T) {
 	s := &Services{KV: kv, Now: func() time.Time { return now }}
 	s.mu.Lock()
 	s.loadLocked()
-	s.learn("compose x", 4<<30, now)
-	s.dirty = true
+	s.peaks.Learn("compose x", 4<<30, now)
 	s.mu.Unlock()
 	s.Tick(nil, nil)
-	if !strings.Contains(kv[servicePeaksKey], "compose x") {
+	if !strings.Contains(kv[learn.ServicePeaksKey], "compose x") {
 		t.Fatalf("kv %v", kv)
 	}
 	s2 := &Services{KV: kv}
 	s2.mu.Lock()
 	s2.loadLocked()
-	got := s2.learn("compose x", 1<<30, now)
+	got := s2.peaks.Learn("compose x", 1<<30, now)
 	s2.mu.Unlock()
 	if got != 4<<30 {
 		t.Fatalf("%d", got)

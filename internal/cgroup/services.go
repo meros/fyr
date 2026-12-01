@@ -12,7 +12,6 @@ package cgroup
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -28,11 +27,8 @@ import (
 )
 
 const (
-	servicePeaksKey = "service-peaks"
 	// serviceNoticedKey: when each thread was last told about its containers.
 	serviceNoticedKey = "service-noticed"
-	// serviceHalfLife is how fast a service's learned peak decays (Autopilot's 48 h).
-	serviceHalfLife = 48 * time.Hour
 	// composeGrace is how long a compose project a thread started counts with
 	// no container running (docker may still be starting them).
 	composeGrace = 2 * time.Minute
@@ -56,11 +52,6 @@ type Service struct {
 	PID     int    `json:"-"`
 }
 
-type servicePeak struct {
-	Peak float64   `json:"peak"`
-	At   time.Time `json:"at"`
-}
-
 // Services follows the threads' services. Match is the service patterns
 // (*heavy.Services, set by the wiring); Cwd a thread's folder, for a compose
 // project named by its directory; Trees and CLIs read each thread's process
@@ -78,8 +69,7 @@ type Services struct {
 	mu      sync.Mutex
 	loaded  bool
 	compose map[string]map[string]time.Time // thread → compose project → when it was started
-	peaks   map[string]servicePeak          // class → decaying max
-	dirty   bool
+	peaks   learn.ServicePeaks              // class → decaying max (V0.cgroup-learn)
 	saved   time.Time
 	noticed map[string]time.Time
 	pub     atomic.Pointer[map[string][]Service]
@@ -219,14 +209,13 @@ func (s *Services) loadLocked() {
 		return
 	}
 	s.loaded = true
-	s.peaks = map[string]servicePeak{}
 	s.noticed = map[string]time.Time{}
 	if s.KV == nil {
+		s.peaks.Load("")
 		return
 	}
-	if raw, _ := s.KV.GetKV(servicePeaksKey); raw != "" {
-		json.Unmarshal([]byte(raw), &s.peaks)
-	}
+	raw, _ := s.KV.GetKV(learn.ServicePeaksKey)
+	s.peaks.Load(raw)
 	if raw, _ := s.KV.GetKV(serviceNoticedKey); raw != "" {
 		json.Unmarshal([]byte(raw), &s.noticed)
 	}
@@ -251,22 +240,6 @@ func (s *Services) saveNoticedLocked(now time.Time) {
 	if b, err := json.Marshal(s.noticed); err == nil {
 		s.KV.SetKV(serviceNoticedKey, string(b))
 	}
-}
-
-// learn folds a service's memory now into its class's decaying max and
-// returns the reservation. Holds s.mu.
-func (s *Services) learn(class string, cur uint64, now time.Time) uint64 {
-	p := s.peaks[class]
-	decayed := p.Peak
-	if !p.At.IsZero() {
-		decayed *= math.Pow(0.5, now.Sub(p.At).Hours()/serviceHalfLife.Hours())
-	}
-	v := max(float64(cur), decayed)
-	if v != p.Peak {
-		s.dirty = true
-	}
-	s.peaks[class] = servicePeak{Peak: v, At: now}
-	return uint64(v)
 }
 
 // procEntry is one process of a thread's cgroup.
@@ -380,19 +353,19 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 			if v.Project != "" {
 				class = "compose " + v.Project
 			}
-			v.Reserve = s.learn(class, v.Memory+v.Containers, now)
+			v.Reserve = s.peaks.Learn(class, v.Memory+v.Containers, now)
 			out[th] = append(out[th], v)
 		}
 	}
 	var raw []byte
-	if s.dirty && s.KV != nil && now.Sub(s.saved) >= time.Minute {
-		raw, _ = json.Marshal(s.peaks)
-		s.dirty, s.saved = false, now
+	if s.peaks.Dirty() && s.KV != nil && now.Sub(s.saved) >= time.Minute {
+		raw = s.peaks.Marshal()
+		s.saved = now
 	}
 	s.mu.Unlock()
 	s.pub.Store(&out)
 	if raw != nil {
-		s.KV.SetKV(servicePeaksKey, string(raw))
+		s.KV.SetKV(learn.ServicePeaksKey, string(raw))
 	}
 }
 
