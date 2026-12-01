@@ -1,60 +1,60 @@
 package usage
 
 import (
+	"github.com/meros/fyr/internal/tokens"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/store"
 )
 
-func tc(in, out, cr int64) cli.TokenCount {
-	return cli.TokenCount{Input: in, Output: out, CacheRead: cr}
+func tc(in, out, cr int64) tokens.Count {
+	return tokens.Count{Input: in, Output: out, CacheRead: cr}
 }
 
-func cum(session string, main *cli.TokenCount, models map[string]cli.TokenCount) cli.UsageReport {
-	return cli.UsageReport{Session: session, Scope: cli.Cumulative, Models: models, Main: main}
+func cum(session string, main *tokens.Count, models map[string]tokens.Count) tokens.Report {
+	return tokens.Report{Session: session, Scope: tokens.Cumulative, Models: models, Main: main}
 }
 
-func ptr(c cli.TokenCount) *cli.TokenCount { return &c }
+func ptr(c tokens.Count) *tokens.Count { return &c }
 
 // V0.usage-ledger: the fold of decision 0041.
 func TestFold(t *testing.T) {
 	const big, small = "claude-big", "claude-small"
 	cases := []struct {
 		name      string
-		base      map[string]cli.TokenCount
-		r         cli.UsageReport
-		wantDelta map[string]cli.TokenCount
+		base      map[string]tokens.Count
+		r         tokens.Report
+		wantDelta map[string]tokens.Count
 	}{
 		{"first report counts all", nil,
-			cum("s", ptr(tc(10, 5, 100)), map[string]cli.TokenCount{big: tc(10, 5, 100), small: tc(3, 1, 0)}),
-			map[string]cli.TokenCount{big: tc(10, 5, 100), small: tc(3, 1, 0)}},
-		{"a later turn counts the difference", map[string]cli.TokenCount{big: tc(10, 5, 100), small: tc(3, 1, 0)},
-			cum("s", ptr(tc(2, 7, 50)), map[string]cli.TokenCount{big: tc(12, 12, 150), small: tc(3, 1, 0)}),
-			map[string]cli.TokenCount{big: tc(2, 7, 50)}},
-		{"subagent tokens beyond the main share count", map[string]cli.TokenCount{big: tc(10, 5, 100)},
-			cum("s", ptr(tc(1, 1, 10)), map[string]cli.TokenCount{big: tc(31, 26, 400)}),
-			map[string]cli.TokenCount{big: tc(21, 21, 300)}},
-		{"a resume that restored the counts goes on", map[string]cli.TokenCount{big: tc(1000, 500, 90000)},
-			cum("s", ptr(tc(2, 40, 3000)), map[string]cli.TokenCount{big: tc(1002, 540, 93000)}),
-			map[string]cli.TokenCount{big: tc(2, 40, 3000)}},
-		{"a count that went down is a reset", map[string]cli.TokenCount{big: tc(1000, 500, 90000)},
-			cum("s", ptr(tc(2, 40, 3000)), map[string]cli.TokenCount{big: tc(2, 40, 3000)}),
-			map[string]cli.TokenCount{big: tc(2, 40, 3000)}},
-		{"a copied session that outgrew its old baseline is a reset", map[string]cli.TokenCount{big: tc(5, 10, 200)},
-			cum("s", ptr(tc(6, 30, 4000)), map[string]cli.TokenCount{big: tc(6, 30, 4000)}),
-			map[string]cli.TokenCount{big: tc(6, 30, 4000)}},
-		{"a reset counts every model from zero", map[string]cli.TokenCount{big: tc(5, 10, 200), small: tc(1, 1, 0)},
-			cum("s", ptr(tc(6, 30, 4000)), map[string]cli.TokenCount{big: tc(6, 30, 4000), small: tc(2, 2, 0)}),
-			map[string]cli.TokenCount{big: tc(6, 30, 4000), small: tc(2, 2, 0)}},
-		{"a per-turn report is its own delta", map[string]cli.TokenCount{big: tc(9, 9, 9)},
-			cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{big: tc(1, 2, 3)}},
-			map[string]cli.TokenCount{big: tc(1, 2, 3)}},
-		{"an unchanged report counts nothing", map[string]cli.TokenCount{big: tc(10, 5, 100)},
-			cum("s", ptr(cli.TokenCount{}), map[string]cli.TokenCount{big: tc(10, 5, 100)}),
-			map[string]cli.TokenCount{}},
+			cum("s", ptr(tc(10, 5, 100)), map[string]tokens.Count{big: tc(10, 5, 100), small: tc(3, 1, 0)}),
+			map[string]tokens.Count{big: tc(10, 5, 100), small: tc(3, 1, 0)}},
+		{"a later turn counts the difference", map[string]tokens.Count{big: tc(10, 5, 100), small: tc(3, 1, 0)},
+			cum("s", ptr(tc(2, 7, 50)), map[string]tokens.Count{big: tc(12, 12, 150), small: tc(3, 1, 0)}),
+			map[string]tokens.Count{big: tc(2, 7, 50)}},
+		{"subagent tokens beyond the main share count", map[string]tokens.Count{big: tc(10, 5, 100)},
+			cum("s", ptr(tc(1, 1, 10)), map[string]tokens.Count{big: tc(31, 26, 400)}),
+			map[string]tokens.Count{big: tc(21, 21, 300)}},
+		{"a resume that restored the counts goes on", map[string]tokens.Count{big: tc(1000, 500, 90000)},
+			cum("s", ptr(tc(2, 40, 3000)), map[string]tokens.Count{big: tc(1002, 540, 93000)}),
+			map[string]tokens.Count{big: tc(2, 40, 3000)}},
+		{"a count that went down is a reset", map[string]tokens.Count{big: tc(1000, 500, 90000)},
+			cum("s", ptr(tc(2, 40, 3000)), map[string]tokens.Count{big: tc(2, 40, 3000)}),
+			map[string]tokens.Count{big: tc(2, 40, 3000)}},
+		{"a copied session that outgrew its old baseline is a reset", map[string]tokens.Count{big: tc(5, 10, 200)},
+			cum("s", ptr(tc(6, 30, 4000)), map[string]tokens.Count{big: tc(6, 30, 4000)}),
+			map[string]tokens.Count{big: tc(6, 30, 4000)}},
+		{"a reset counts every model from zero", map[string]tokens.Count{big: tc(5, 10, 200), small: tc(1, 1, 0)},
+			cum("s", ptr(tc(6, 30, 4000)), map[string]tokens.Count{big: tc(6, 30, 4000), small: tc(2, 2, 0)}),
+			map[string]tokens.Count{big: tc(6, 30, 4000), small: tc(2, 2, 0)}},
+		{"a per-turn report is its own delta", map[string]tokens.Count{big: tc(9, 9, 9)},
+			tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{big: tc(1, 2, 3)}},
+			map[string]tokens.Count{big: tc(1, 2, 3)}},
+		{"an unchanged report counts nothing", map[string]tokens.Count{big: tc(10, 5, 100)},
+			cum("s", ptr(tokens.Count{}), map[string]tokens.Count{big: tc(10, 5, 100)}),
+			map[string]tokens.Count{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -72,15 +72,15 @@ func TestFold(t *testing.T) {
 }
 
 func TestFoldPerTurnKeepsBaseline(t *testing.T) {
-	base := map[string]cli.TokenCount{"m": tc(1, 1, 1)}
-	_, next := Fold(base, cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"m": tc(5, 5, 5)}}, "m")
+	base := map[string]tokens.Count{"m": tc(1, 1, 1)}
+	_, next := Fold(base, tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"m": tc(5, 5, 5)}}, "m")
 	if next["m"] != tc(1, 1, 1) {
 		t.Fatalf("next %v", next)
 	}
 }
 
 func TestSplit(t *testing.T) {
-	delta := map[string]cli.TokenCount{"big": tc(30, 20, 400), "small": tc(3, 1, 0)}
+	delta := map[string]tokens.Count{"big": tc(30, 20, 400), "small": tc(3, 1, 0)}
 	p := Split(delta, ptr(tc(10, 5, 100)), "big")
 	if p["big"][PartMain] != tc(10, 5, 100) || p["big"][PartOther] != tc(20, 15, 300) {
 		t.Errorf("big: %+v", p["big"])
@@ -110,10 +110,10 @@ func open(t *testing.T) *store.Store {
 	return st
 }
 
-func sum(rows []store.UsageRow) cli.TokenCount {
-	var c cli.TokenCount
+func sum(rows []store.UsageRow) tokens.Count {
+	var c tokens.Count
 	for _, r := range rows {
-		c = c.Add(r.TokenCount)
+		c = c.Add(r.Count)
 	}
 	return c
 }
@@ -125,7 +125,7 @@ func TestRecordReplayAndRestart(t *testing.T) {
 	m.OnRecord = func(string) { heard++ }
 	d := Dims{At: time.Date(2026, 11, 23, 23, 30, 0, 0, time.UTC), Source: SourceTurn, Trigger: TriggerOwner, Thread: "t_1",
 		Project: "p_1", Provider: "acme", Account: "a_1", Billing: "subscription", Adapter: "claude", MainModel: "big"}
-	r1 := cum("s1", ptr(tc(10, 5, 100)), map[string]cli.TokenCount{"big": tc(10, 5, 100), "small": tc(3, 1, 0)})
+	r1 := cum("s1", ptr(tc(10, 5, 100)), map[string]tokens.Count{"big": tc(10, 5, 100), "small": tc(3, 1, 0)})
 	rows, err := m.Record("r1", d, r1)
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("rows %v err %v", rows, err)
@@ -145,7 +145,7 @@ func TestRecordReplayAndRestart(t *testing.T) {
 	if got, _ := m2.ThreadTotal("t_1"); got != tc(13, 6, 100) {
 		t.Fatalf("loaded total %+v", got)
 	}
-	r2 := cum("s1", ptr(tc(1, 2, 50)), map[string]cli.TokenCount{"big": tc(21, 17, 250), "small": tc(3, 1, 0)})
+	r2 := cum("s1", ptr(tc(1, 2, 50)), map[string]tokens.Count{"big": tc(21, 17, 250), "small": tc(3, 1, 0)})
 	rows, err = m2.Record("r2", d, r2)
 	if err != nil {
 		t.Fatal(err)
@@ -153,12 +153,12 @@ func TestRecordReplayAndRestart(t *testing.T) {
 	if got := sum(rows); got != tc(11, 12, 150) {
 		t.Fatalf("second turn %+v", got)
 	}
-	var main, other cli.TokenCount
+	var main, other tokens.Count
 	for _, r := range rows {
 		if r.Part == PartMain {
-			main = main.Add(r.TokenCount)
+			main = main.Add(r.Count)
 		} else {
-			other = other.Add(r.TokenCount)
+			other = other.Add(r.Count)
 		}
 	}
 	if main != tc(1, 2, 50) || other != tc(10, 10, 100) {
@@ -184,7 +184,7 @@ func TestRecordReplayAndRestart(t *testing.T) {
 
 func TestRecordNeedsID(t *testing.T) {
 	m := New(open(t), "test", time.UTC)
-	if _, err := m.Record("", Dims{}, cli.UsageReport{}); err == nil {
+	if _, err := m.Record("", Dims{}, tokens.Report{}); err == nil {
 		t.Fatal("no error")
 	}
 }
@@ -193,13 +193,13 @@ func TestSeed(t *testing.T) {
 	st := open(t)
 	m := New(st, "test", time.UTC)
 	d := Dims{Thread: "t_1", MainModel: "big"}
-	if _, err := m.Record("r1", d, cum("parent", ptr(tc(10, 5, 100)), map[string]cli.TokenCount{"big": tc(10, 5, 100)})); err != nil {
+	if _, err := m.Record("r1", d, cum("parent", ptr(tc(10, 5, 100)), map[string]tokens.Count{"big": tc(10, 5, 100)})); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.Seed("child", "parent"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := m.Record("r2", d, cum("child", ptr(tc(1, 1, 10)), map[string]cli.TokenCount{"big": tc(11, 6, 110)}))
+	rows, err := m.Record("r2", d, cum("child", ptr(tc(1, 1, 10)), map[string]tokens.Count{"big": tc(11, 6, 110)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,11 +211,11 @@ func TestSeed(t *testing.T) {
 // V0.usage-jobs: a report that names no model (agy) is the thread's model's.
 func TestRecordUnnamedModel(t *testing.T) {
 	m := New(open(t), "test", time.UTC)
-	rows, err := m.Record("r", Dims{Thread: "t", MainModel: "gem"}, cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"": tc(1, 2, 3)}})
+	rows, err := m.Record("r", Dims{Thread: "t", MainModel: "gem"}, tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"": tc(1, 2, 3)}})
 	if err != nil || len(rows) != 1 || rows[0].Model != "gem" || rows[0].Part != PartMain {
 		t.Fatalf("%+v %v", rows, err)
 	}
-	rows, _ = m.Record("r2", Dims{Thread: "t"}, cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"": tc(1, 2, 3)}})
+	rows, _ = m.Record("r2", Dims{Thread: "t"}, tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"": tc(1, 2, 3)}})
 	if len(rows) != 1 || rows[0].Model != "unknown" {
 		t.Fatalf("%+v", rows)
 	}

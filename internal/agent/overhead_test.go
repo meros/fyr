@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"github.com/meros/fyr/internal/tokens"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +17,7 @@ func reqUsage(in, cr, cw int64) map[string]any {
 	return map[string]any{"input_tokens": float64(in), "cache_read_input_tokens": float64(cr), "cache_creation_input_tokens": float64(cw), "output_tokens": float64(1)}
 }
 
-func req(in, cr, cw int64) *cli.TokenCount {
+func req(in, cr, cw int64) *tokens.Count {
 	c := claudecli.APIUsage(reqUsage(in, cr, cw))
 	return &c
 }

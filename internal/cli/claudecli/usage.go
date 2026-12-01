@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/meros/fyr/internal/tokens"
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
@@ -19,12 +20,12 @@ import (
 
 // usage reads a result's usage. A result without modelUsage (an older CLI)
 // reports nothing.
-func usage(m cli.Msg) (cli.UsageReport, bool) {
+func usage(m cli.Msg) (tokens.Report, bool) {
 	mu, _ := m["modelUsage"].(map[string]any)
 	if len(mu) == 0 {
-		return cli.UsageReport{}, false
+		return tokens.Report{}, false
 	}
-	r := cli.UsageReport{Scope: cli.Cumulative, Models: map[string]cli.TokenCount{}}
+	r := tokens.Report{Scope: tokens.Cumulative, Models: map[string]tokens.Count{}}
 	r.ID, _ = m["uuid"].(string)
 	r.Session, _ = m["session_id"].(string)
 	for model, x := range mu {
@@ -32,11 +33,11 @@ func usage(m cli.Msg) (cli.UsageReport, bool) {
 		if v == nil {
 			continue
 		}
-		c := cli.TokenCount{Input: cli.Num(v, "inputTokens"), Output: cli.Num(v, "outputTokens"),
-			CacheRead: cli.Num(v, "cacheReadInputTokens"), Thinking: cli.Num(v, "thinkingTokens"),
-			WebSearch: cli.Num(v, "webSearchRequests")}
-		c.CacheWrite5m, c.CacheWrite1h = cli.Num(v, "cacheCreationEphemeral5mInputTokens"), cli.Num(v, "cacheCreationEphemeral1hInputTokens")
-		if all := cli.Num(v, "cacheCreationInputTokens"); c.CacheWrite5m+c.CacheWrite1h < all {
+		c := tokens.Count{Input: tokens.Num(v, "inputTokens"), Output: tokens.Num(v, "outputTokens"),
+			CacheRead: tokens.Num(v, "cacheReadInputTokens"), Thinking: tokens.Num(v, "thinkingTokens"),
+			WebSearch: tokens.Num(v, "webSearchRequests")}
+		c.CacheWrite5m, c.CacheWrite1h = tokens.Num(v, "cacheCreationEphemeral5mInputTokens"), tokens.Num(v, "cacheCreationEphemeral1hInputTokens")
+		if all := tokens.Num(v, "cacheCreationInputTokens"); c.CacheWrite5m+c.CacheWrite1h < all {
 			c.CacheWrite5m += all - c.CacheWrite5m - c.CacheWrite1h // an older CLI: no split, the API's default TTL
 		}
 		r.Models[model] = c

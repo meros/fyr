@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/meros/fyr/internal/cli/claudecli"
+	"github.com/meros/fyr/internal/tokens"
 	"log"
 	"net/http"
 	"path/filepath"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/projicon"
@@ -88,7 +88,7 @@ func (w *wiring) accountOf(profile string) (account, billing string) {
 		break
 	}
 	if p, ok := w.h.profile(profile); ok {
-		billing = usage.BillingOf(p.Auth, p.Endpoint)
+		billing = provider.BillingOf(p.Auth, p.Endpoint)
 	}
 	return account, billing
 }
@@ -188,7 +188,7 @@ func (w *wiring) wireProjects() {
 }
 
 // apiUsage is a thread's total as its DTO carries it (V0.usage-ledger).
-func apiUsage(c cli.TokenCount) api.Usage {
+func apiUsage(c tokens.Count) api.Usage {
 	return api.Usage{Input: c.Input, Output: c.Output, CacheRead: c.CacheRead, CacheWrite5m: c.CacheWrite5m,
 		CacheWrite1h: c.CacheWrite1h, Thinking: c.Thinking, Total: usage.Total(c)}
 }

@@ -11,11 +11,11 @@ package usage
 import (
 	"encoding/json"
 	"errors"
+	"github.com/meros/fyr/internal/tokens"
 	"sort"
 	"sync"
 	"time"
 
-	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -63,9 +63,9 @@ type Dims struct {
 // (delta = now) when a count went down, or when the main model's count
 // grew by less than the main agent's own share of this turn, which a
 // session that kept counting cannot do.
-func Fold(base map[string]cli.TokenCount, r cli.UsageReport, mainModel string) (delta, next map[string]cli.TokenCount) {
-	delta = map[string]cli.TokenCount{}
-	if r.Scope != cli.Cumulative {
+func Fold(base map[string]tokens.Count, r tokens.Report, mainModel string) (delta, next map[string]tokens.Count) {
+	delta = map[string]tokens.Count{}
+	if r.Scope != tokens.Cumulative {
 		for m, c := range r.Models {
 			if !c.Zero() {
 				delta[m] = c
@@ -85,7 +85,7 @@ func Fold(base map[string]cli.TokenCount, r cli.UsageReport, mainModel string) (
 			reset = true
 		}
 	}
-	next = make(map[string]cli.TokenCount, len(base)+len(r.Models))
+	next = make(map[string]tokens.Count, len(base)+len(r.Models))
 	if !reset {
 		for m, c := range base {
 			next[m] = c
@@ -108,14 +108,14 @@ func Fold(base map[string]cli.TokenCount, r cli.UsageReport, mainModel string) (
 // (nil when the CLI does not say it); it belongs to mainModel, or, when
 // that model has no delta, to the model with the most tokens. Without a
 // main share every count is the main part.
-func Split(delta map[string]cli.TokenCount, main *cli.TokenCount, mainModel string) map[string]map[string]cli.TokenCount {
-	out := map[string]map[string]cli.TokenCount{}
-	put := func(model, part string, c cli.TokenCount) {
+func Split(delta map[string]tokens.Count, main *tokens.Count, mainModel string) map[string]map[string]tokens.Count {
+	out := map[string]map[string]tokens.Count{}
+	put := func(model, part string, c tokens.Count) {
 		if c.Zero() {
 			return
 		}
 		if out[model] == nil {
-			out[model] = map[string]cli.TokenCount{}
+			out[model] = map[string]tokens.Count{}
 		}
 		out[model][part] = c
 	}
@@ -140,7 +140,7 @@ func Split(delta map[string]cli.TokenCount, main *cli.TokenCount, mainModel stri
 	return out
 }
 
-func biggest(delta map[string]cli.TokenCount) string {
+func biggest(delta map[string]tokens.Count) string {
 	keys := make([]string, 0, len(delta))
 	for m := range delta {
 		keys = append(keys, m)
@@ -159,7 +159,7 @@ func biggest(delta map[string]cli.TokenCount) string {
 // Total is a plain sum of the token kinds (thinking is part of output, and
 // web requests are not tokens). It is a count, not a weight: a cache-read
 // token and an output token weigh very differently against a quota.
-func Total(c cli.TokenCount) int64 {
+func Total(c tokens.Count) int64 {
 	return c.Input + c.Output + c.CacheRead + c.CacheWrite5m + c.CacheWrite1h
 }
 
@@ -173,7 +173,7 @@ type Meter struct {
 	Logf     func(format string, args ...any)
 
 	mu     sync.Mutex
-	totals map[string]cli.TokenCount
+	totals map[string]tokens.Count
 }
 
 // New makes a meter over st; version is Fyr's build, loc the zone of the
@@ -182,7 +182,7 @@ func New(st *store.Store, version string, loc *time.Location) *Meter {
 	if loc == nil {
 		loc = time.Local
 	}
-	return &Meter{st: st, version: version, loc: loc, totals: map[string]cli.TokenCount{}}
+	return &Meter{st: st, version: version, loc: loc, totals: map[string]tokens.Count{}}
 }
 
 // Load reads every thread's total from the ledger.
@@ -195,7 +195,7 @@ func (m *Meter) Load() error {
 	defer m.mu.Unlock()
 	for _, g := range gs {
 		if t := g.Key["thread"]; t != "" {
-			m.totals[t] = g.TokenCount
+			m.totals[t] = g.Count
 		}
 	}
 	return nil
@@ -214,9 +214,9 @@ func (m *Meter) Threads() []string {
 }
 
 // ThreadTotal is a thread's total so far; ok is false when it has none.
-func (m *Meter) ThreadTotal(thread string) (cli.TokenCount, bool) {
+func (m *Meter) ThreadTotal(thread string) (tokens.Count, bool) {
 	if m == nil {
-		return cli.TokenCount{}, false
+		return tokens.Count{}, false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -227,7 +227,7 @@ func (m *Meter) ThreadTotal(thread string) (cli.TokenCount, bool) {
 // Record writes one report. id names it once: a report with an id the
 // ledger has seen writes nothing (a result the runner delivered again).
 // It returns the rows it wrote.
-func (m *Meter) Record(id string, d Dims, r cli.UsageReport) ([]store.UsageRow, error) {
+func (m *Meter) Record(id string, d Dims, r tokens.Report) ([]store.UsageRow, error) {
 	if id == "" {
 		return nil, errors.New("usage: a report needs an id")
 	}
@@ -236,7 +236,7 @@ func (m *Meter) Record(id string, d Dims, r cli.UsageReport) ([]store.UsageRow, 
 	}
 	if c, ok := r.Models[""]; ok {
 		// A CLI that names no model (agy): its tokens are the thread's model's.
-		ms := make(map[string]cli.TokenCount, len(r.Models))
+		ms := make(map[string]tokens.Count, len(r.Models))
 		for k, v := range r.Models {
 			ms[k] = v
 		}
@@ -251,11 +251,11 @@ func (m *Meter) Record(id string, d Dims, r cli.UsageReport) ([]store.UsageRow, 
 	d.MainModel = MainModel(r, d.MainModel)
 	var rows []store.UsageRow
 	session := r.Session
-	if r.Scope != cli.Cumulative {
+	if r.Scope != tokens.Cumulative {
 		session = "" // nothing to diff against
 	}
 	err := m.st.RecordUsage(id, session, d.At, func(raw []byte) ([]store.UsageRow, []byte, error) {
-		base := map[string]cli.TokenCount{}
+		base := map[string]tokens.Count{}
 		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &base); err != nil {
 				return nil, nil, err
@@ -277,7 +277,7 @@ func (m *Meter) Record(id string, d Dims, r cli.UsageReport) ([]store.UsageRow, 
 				rows = append(rows, store.UsageRow{ID: id + "/" + model + "/" + part, Report: id, At: d.At,
 					Day: d.At.In(m.loc).Format("2006-01-02"), Source: d.Source, Trigger: d.Trigger, Thread: d.Thread,
 					Project: d.Project, Provider: d.Provider, Account: d.Account, Billing: d.Billing, Adapter: d.Adapter,
-					Session: r.Session, Model: model, Effort: d.Effort, Part: part, FyrVersion: m.version, TokenCount: c})
+					Session: r.Session, Model: model, Effort: d.Effort, Part: part, FyrVersion: m.version, Count: c})
 			}
 		}
 		var nb []byte
@@ -300,7 +300,7 @@ func (m *Meter) Record(id string, d Dims, r cli.UsageReport) ([]store.UsageRow, 
 		m.mu.Lock()
 		t := m.totals[d.Thread]
 		for _, r := range rows {
-			t = t.Add(r.TokenCount)
+			t = t.Add(r.Count)
 		}
 		m.totals[d.Thread] = t
 		m.mu.Unlock()
@@ -334,7 +334,7 @@ func (m *Meter) Rollup(group []string, f store.UsageFilter) ([]store.UsageGroup,
 // init names it) when the report has it, else the model with the most
 // tokens in the session (an alias, or a process adopted after a restart
 // that never saw the init).
-func MainModel(r cli.UsageReport, hint string) string {
+func MainModel(r tokens.Report, hint string) string {
 	if _, ok := r.Models[hint]; ok {
 		return hint
 	}

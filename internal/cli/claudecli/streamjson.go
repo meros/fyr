@@ -1,6 +1,7 @@
 package claudecli
 
 import (
+	"github.com/meros/fyr/internal/tokens"
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
@@ -22,7 +23,7 @@ func Translate(msg cli.Msg) []cli.Event {
 			model, _ := msg["model"].(string)
 			return []cli.Event{cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model}}
 		case "api_retry":
-			r := cli.Retry{Attempt: int(cli.Num(msg, "attempt")), Delay: time.Duration(cli.Num(msg, "retry_delay_ms")) * time.Millisecond}
+			r := cli.Retry{Attempt: int(tokens.Num(msg, "attempt")), Delay: time.Duration(tokens.Num(msg, "retry_delay_ms")) * time.Millisecond}
 			r.Error, _ = msg["error"].(string)
 			return []cli.Event{r}
 		case "background_tasks_changed":
@@ -59,7 +60,7 @@ func Translate(msg cli.Msg) []cli.Event {
 		}
 		return []cli.Event{rateLimit(info)}
 	case "result":
-		e := cli.TurnEnded{Duration: time.Duration(cli.Num(msg, "duration_ms")) * time.Millisecond, Turns: int(cli.Num(msg, "num_turns"))}
+		e := cli.TurnEnded{Duration: time.Duration(tokens.Num(msg, "duration_ms")) * time.Millisecond, Turns: int(tokens.Num(msg, "num_turns"))}
 		e.IsError, _ = msg["is_error"].(bool)
 		e.Text, _ = msg["result"].(string)
 		e.Reason, _ = msg["subtype"].(string)
@@ -180,19 +181,19 @@ func rateLimit(info map[string]any) cli.RateLimit {
 
 // APIUsage reads the usage shape of Anthropic's API (a result's usage, an
 // assistant message's usage).
-func APIUsage(u map[string]any) cli.TokenCount {
-	c := cli.TokenCount{Input: cli.Num(u, "input_tokens"), Output: cli.Num(u, "output_tokens"), CacheRead: cli.Num(u, "cache_read_input_tokens")}
+func APIUsage(u map[string]any) tokens.Count {
+	c := tokens.Count{Input: tokens.Num(u, "input_tokens"), Output: tokens.Num(u, "output_tokens"), CacheRead: tokens.Num(u, "cache_read_input_tokens")}
 	if cc, _ := u["cache_creation"].(map[string]any); cc != nil {
-		c.CacheWrite5m, c.CacheWrite1h = cli.Num(cc, "ephemeral_5m_input_tokens"), cli.Num(cc, "ephemeral_1h_input_tokens")
+		c.CacheWrite5m, c.CacheWrite1h = tokens.Num(cc, "ephemeral_5m_input_tokens"), tokens.Num(cc, "ephemeral_1h_input_tokens")
 	}
-	if all := cli.Num(u, "cache_creation_input_tokens"); c.CacheWrite5m+c.CacheWrite1h < all {
+	if all := tokens.Num(u, "cache_creation_input_tokens"); c.CacheWrite5m+c.CacheWrite1h < all {
 		c.CacheWrite5m += all - c.CacheWrite5m - c.CacheWrite1h // an older CLI: no split, the API's default TTL
 	}
 	if d, _ := u["output_tokens_details"].(map[string]any); d != nil {
-		c.Thinking = cli.Num(d, "thinking_tokens")
+		c.Thinking = tokens.Num(d, "thinking_tokens")
 	}
 	if s, _ := u["server_tool_use"].(map[string]any); s != nil {
-		c.WebSearch, c.WebFetch = cli.Num(s, "web_search_requests"), cli.Num(s, "web_fetch_requests")
+		c.WebSearch, c.WebFetch = tokens.Num(s, "web_search_requests"), tokens.Num(s, "web_fetch_requests")
 	}
 	return c
 }

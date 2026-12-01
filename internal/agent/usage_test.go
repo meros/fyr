@@ -1,11 +1,11 @@
 package agent
 
 import (
+	"github.com/meros/fyr/internal/tokens"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/store"
@@ -45,19 +45,19 @@ func usageResult(uuid string, mainOut, bigIn, bigOut, bigCR float64) map[string]
 		}}
 }
 
-func rollup(t *testing.T, st *store.Store, group ...string) map[string]cli.TokenCount {
+func rollup(t *testing.T, st *store.Store, group ...string) map[string]tokens.Count {
 	t.Helper()
 	gs, err := st.UsageRollup(group, store.UsageFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]cli.TokenCount{}
+	out := map[string]tokens.Count{}
 	for _, g := range gs {
 		k := ""
 		for _, n := range group {
 			k += g.Key[n] + "|"
 		}
-		out[k] = g.TokenCount
+		out[k] = g.Count
 	}
 	return out
 }
@@ -73,7 +73,7 @@ func TestResultUsageReachesTheLedger(t *testing.T) {
 	got := rollup(t, st, "thread", "project", "provider", "account", "billing", "adapter", "trigger", "effort", "model", "part")
 	main := "t_1|p_1|acme|a_acme|subscription|claude|owner|high|claude-big|main|"
 	other := "t_1|p_1|acme|a_acme|subscription|claude|owner|high|claude-small|other|"
-	if got[main] != (cli.TokenCount{Input: 1, Output: 3, CacheRead: 10}) || got[other] != (cli.TokenCount{Input: 5, Output: 1}) || len(got) != 2 {
+	if got[main] != (tokens.Count{Input: 1, Output: 3, CacheRead: 10}) || got[other] != (tokens.Count{Input: 5, Output: 1}) || len(got) != 2 {
 		t.Fatalf("ledger %+v", got)
 	}
 	if s.trigger != "" {
@@ -81,7 +81,7 @@ func TestResultUsageReachesTheLedger(t *testing.T) {
 	}
 	// The runner delivers the result again after a restart of fyrd.
 	m.handle(s, usageResult("r-1", 3, 1, 3, 10))
-	if got := rollup(t, st); got[""] != (cli.TokenCount{Input: 6, Output: 4, CacheRead: 10}) {
+	if got := rollup(t, st); got[""] != (tokens.Count{Input: 6, Output: 4, CacheRead: 10}) {
 		t.Fatalf("replay counted again: %+v", got)
 	}
 	// The CLI goes on by itself after a background task: a stray result,
@@ -89,7 +89,7 @@ func TestResultUsageReachesTheLedger(t *testing.T) {
 	// beyond the main share is the other part.
 	m.handle(s, usageResult("r-2", 5, 2, 13, 20))
 	got = rollup(t, st, "trigger", "part")
-	if got["background|main|"] != (cli.TokenCount{Input: 1, Output: 5, CacheRead: 10}) || got["background|other|"] != (cli.TokenCount{Output: 5}) {
+	if got["background|main|"] != (tokens.Count{Input: 1, Output: 5, CacheRead: 10}) || got["background|other|"] != (tokens.Count{Output: 5}) {
 		t.Fatalf("background %+v", got)
 	}
 }

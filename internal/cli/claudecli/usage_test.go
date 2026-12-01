@@ -3,6 +3,7 @@ package claudecli
 import (
 	"context"
 	"encoding/json"
+	"github.com/meros/fyr/internal/tokens"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,17 +32,17 @@ func TestUsageReadsResult(t *testing.T) {
 	if !ok {
 		t.Fatal("no report")
 	}
-	if r.ID != "u-1" || r.Session != "s-1" || r.Scope != cli.Cumulative {
+	if r.ID != "u-1" || r.Session != "s-1" || r.Scope != tokens.Cumulative {
 		t.Errorf("report %+v", r)
 	}
-	big := cli.TokenCount{Input: 50, Output: 7954, CacheRead: 1615374, CacheWrite1h: 50995, Thinking: 1601, WebSearch: 1}
+	big := tokens.Count{Input: 50, Output: 7954, CacheRead: 1615374, CacheWrite1h: 50995, Thinking: 1601, WebSearch: 1}
 	if r.Models["claude-big"] != big {
 		t.Errorf("big %+v", r.Models["claude-big"])
 	}
-	if r.Models["claude-small"] != (cli.TokenCount{Input: 2851, Output: 25}) {
+	if r.Models["claude-small"] != (tokens.Count{Input: 2851, Output: 25}) {
 		t.Errorf("small %+v", r.Models["claude-small"])
 	}
-	main := cli.TokenCount{Input: 6, Output: 220, CacheRead: 157490, CacheWrite1h: 1659, Thinking: 12, WebSearch: 1, WebFetch: 2}
+	main := tokens.Count{Input: 6, Output: 220, CacheRead: 157490, CacheWrite1h: 1659, Thinking: 12, WebSearch: 1, WebFetch: 2}
 	if r.Main == nil || *r.Main != main {
 		t.Errorf("main %+v", r.Main)
 	}

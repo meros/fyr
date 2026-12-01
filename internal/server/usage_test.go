@@ -2,12 +2,12 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/meros/fyr/internal/tokens"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/usage"
@@ -24,7 +24,7 @@ func TestUsageEndpoint(t *testing.T) {
 	m := usage.New(st, "test", time.UTC)
 	at := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	for i, prov := range []string{"acme", "acme", "lab"} {
-		r := cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"claude-big": {Input: 1, Output: 10, CacheRead: 100}}}
+		r := tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"claude-big": {Input: 1, Output: 10, CacheRead: 100}}}
 		if _, err := m.Record(string(rune('a'+i)), usage.Dims{At: at.Add(time.Duration(i) * 24 * time.Hour), Provider: prov, Account: "a_" + prov, MainModel: "claude-big"}, r); err != nil {
 			t.Fatal(err)
 		}

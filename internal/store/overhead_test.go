@@ -1,11 +1,10 @@
 package store
 
 import (
+	"github.com/meros/fyr/internal/tokens"
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/meros/fyr/internal/cli"
 )
 
 // V0.usage-overhead: the overhead sums by the turn's dimensions; the fixed
@@ -20,7 +19,7 @@ func TestUsageOverhead(t *testing.T) {
 	at := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	for _, r := range []struct{ id, thread string }{{"r1", "t_1"}, {"r2", "t_2"}} {
 		if err := st.RecordUsage(r.id, "", at, func([]byte) ([]UsageRow, []byte, error) {
-			return []UsageRow{{ID: r.id + "/m", Report: r.id, At: at, Day: "2026-11-23", Thread: r.thread, Model: "m", Part: "main", TokenCount: cli.TokenCount{Input: 1}}}, nil, nil
+			return []UsageRow{{ID: r.id + "/m", Report: r.id, At: at, Day: "2026-11-23", Thread: r.thread, Model: "m", Part: "main", Count: tokens.Count{Input: 1}}}, nil, nil
 		}); err != nil {
 			t.Fatal(err)
 		}

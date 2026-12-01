@@ -1,11 +1,11 @@
 package usage
 
 import (
+	"github.com/meros/fyr/internal/tokens"
 	"net/url"
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -25,7 +25,7 @@ func TestParseQuery(t *testing.T) {
 // account by its providers' names.
 func TestAnswerNames(t *testing.T) {
 	m := New(open(t), "test", time.UTC)
-	r := cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"m": tc(1, 1, 1)}}
+	r := tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"m": tc(1, 1, 1)}}
 	if _, err := m.Record("r", Dims{Thread: "t_1", Project: "p_1", Provider: "acme", Account: "a_1", MainModel: "m"}, r); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAnswerNames(t *testing.T) {
 // V0.usage-page: the hour key is the UTC hour of each row.
 func TestRollupByHour(t *testing.T) {
 	m := New(open(t), "test", time.FixedZone("X", 5*3600))
-	r := cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"m": tc(1, 1, 1)}}
+	r := tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"m": tc(1, 1, 1)}}
 	for i, at := range []time.Time{time.Date(2026, 11, 23, 17, 5, 0, 0, time.UTC), time.Date(2026, 11, 23, 17, 59, 0, 0, time.UTC), time.Date(2026, 11, 23, 18, 0, 0, 0, time.UTC)} {
 		if _, err := m.Record(string(rune('a'+i)), Dims{At: at, MainModel: "m"}, r); err != nil {
 			t.Fatal(err)
