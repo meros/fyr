@@ -1,0 +1,11 @@
+{
+  "full": [
+    {
+      "repo": "x",
+      "on": true
+    }
+  ],
+  "nullable": [],
+  "optional": [],
+  "zero": null
+}

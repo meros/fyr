@@ -1,0 +1,19 @@
+{
+  "full": {
+    "hits": [
+      {
+        "id": "x",
+        "why": "x"
+      }
+    ]
+  },
+  "nullable": [
+    ".hits"
+  ],
+  "optional": [
+    ".hits[].why"
+  ],
+  "zero": {
+    "hits": null
+  }
+}

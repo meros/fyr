@@ -55,19 +55,13 @@ func (s *Server) filesStat(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 400, map[string]any{"error": "too many paths"})
 		return
 	}
-	type fileDTO struct {
-		Path string `json:"path"`
-		Abs  string `json:"abs"`
-		Size int64  `json:"size"`
-		Kind string `json:"kind"`
-	}
-	files := []fileDTO{}
+	files := []FileStat{}
 	for _, p := range q.Paths {
 		if f, err := s.threadFile(t, p); err == nil {
-			files = append(files, fileDTO{Path: p, Abs: f.Abs, Size: f.Size, Kind: f.Kind})
+			files = append(files, FileStat{Path: p, Abs: f.Abs, Size: f.Size, Kind: f.Kind})
 		}
 	}
-	api.WriteJSON(w, 200, map[string]any{"files": files})
+	api.WriteJSON(w, 200, FilesStatReply{Files: files})
 }
 
 // file serves one file of the thread. Text is served as plain text and
@@ -99,4 +93,18 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	w.Header().Set("Cache-Control", "no-store") // a working file changes
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// FileStat is one file a message names, as POST /api/threads/{id}/files/stat
+// answers it (V0.message-links-files).
+type FileStat struct {
+	Path string `json:"path"`
+	Abs  string `json:"abs"`
+	Size int64  `json:"size"`
+	Kind string `json:"kind"`
+}
+
+// FilesStatReply is the files of a message that exist.
+type FilesStatReply struct {
+	Files []FileStat `json:"files"`
 }

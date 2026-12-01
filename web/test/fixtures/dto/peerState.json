@@ -1,0 +1,79 @@
+{
+  "full": {
+    "members": [
+      {
+        "id": "x",
+        "name": "x",
+        "self": true,
+        "port": 1,
+        "drive": true,
+        "via": "x",
+        "by": "x",
+        "link": {
+          "state": "x",
+          "opened": "x",
+          "since": "2026-01-01T00:00:00Z",
+          "error": {
+            "kind": "x",
+            "text": "x"
+          }
+        }
+      }
+    ],
+    "candidates": [
+      {
+        "name": "x",
+        "online": true,
+        "kind": "x",
+        "id": "x",
+        "addr": "x",
+        "addrs": [
+          "x"
+        ],
+        "dup": true,
+        "source": "x",
+        "spoof": "x"
+      }
+    ],
+    "ignored": [
+      {
+        "id": "x",
+        "at": "2026-01-01T00:00:00Z",
+        "addr": "x"
+      }
+    ],
+    "whoisLinkUses": 1,
+    "configChanged": "x",
+    "inviteUntil": "2026-01-01T00:00:00Z",
+    "signedIn": true
+  },
+  "nullable": [
+    ".members",
+    ".candidates",
+    ".ignored"
+  ],
+  "optional": [
+    ".members[].self",
+    ".members[].port",
+    ".members[].by",
+    ".members[].link",
+    ".members[].link.opened",
+    ".members[].link.error",
+    ".candidates[].id",
+    ".candidates[].addr",
+    ".candidates[].addrs",
+    ".candidates[].dup",
+    ".candidates[].source",
+    ".candidates[].spoof",
+    ".ignored[].addr",
+    ".configChanged",
+    ".inviteUntil"
+  ],
+  "zero": {
+    "members": null,
+    "candidates": null,
+    "ignored": null,
+    "whoisLinkUses": 0,
+    "signedIn": false
+  }
+}

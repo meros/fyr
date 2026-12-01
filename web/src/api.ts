@@ -39,7 +39,7 @@ import type { AuthState } from "./devices.ts";
 import type { PeerState } from "./peers.ts";
 import { reloadIfSignedOut } from "./signout.ts";
 import { request, requestText, replyError, upload, type Reply, type RequestOptions } from "./http.ts";
-import { arr, obj, decodeThread } from "./decode.ts";
+import { arr, obj, decodeCommands, decodeDirs, decodeFileStats, decodeFsListing, decodeHits, decodeAuthState, decodeObject, decodePeerState, decodePrReply, decodeProviders, decodeSetup, decodeSystemAgents, decodeThread, decodeUpdates } from "./decode.ts";
 import type { SystemAgentsView } from "./system-agents.ts";
 import { decodeChanges, decodeFilePatch, type ChangesDTO, type FilePatchDTO } from "./changes.ts";
 import type { PrReply } from "./pr.ts";
@@ -214,9 +214,6 @@ async function read<T>(url: string, decode: (raw: unknown) => T, o?: RequestOpti
   return at ? { ok: true, data, readAt: at } : { ok: true, data };
 }
 
-/** A settings object as sent: an empty or null body is an empty object, which the page reads with its own defaults. */
-const object = <T,>(raw: unknown): T => obj(raw) as T;
-
 /** V0.ai-search: a thread the model picked (the host's own id) and what in it fits. */
 export interface SearchHit {
   id: string;
@@ -303,9 +300,9 @@ function createHttpApi(): Api {
 
   /** The two reads the sync makes of a host (sync.ts). */
   const syncReads: SyncReads = {
-    index: (host) => read(hostPath(host, "/state?index=1"), object<StateDTO & { partial?: boolean; index?: IndexEntry[] }>),
+    index: (host) => read(hostPath(host, "/state?index=1"), decodeObject<StateDTO & { partial?: boolean; index?: IndexEntry[] }>),
     batch: async (host, ids) => {
-      const r = await read(hostPath(host, `/state?ids=${ids.map(encodeURIComponent).join(",")}`), object<StateDTO & { partial?: boolean }>);
+      const r = await read(hostPath(host, `/state?ids=${ids.map(encodeURIComponent).join(",")}`), decodeObject<StateDTO & { partial?: boolean }>);
       return r.ok ? ({ ...r.data, partial: true } as Batch) : null;
     },
   };
@@ -487,12 +484,9 @@ function createHttpApi(): Api {
     cache: true,
     pushes: true,
     fsList: (host, path) =>
-      read(hostPath(host, `/fs/list?path=${encodeURIComponent(path)}`), (j) => {
-        const l = object<Partial<FsListing>>(j);
-        return { path: l.path ?? path, parent: l.parent ?? "", dirs: arr<FsDir>(l.dirs) };
-      }),
-    fsRecent: (host) => read(hostPath(host, "/fs/recent"), (j) => arr<FsDir>(obj(j).dirs)),
-    fsRepos: (host) => read(hostPath(host, "/fs/repos"), (j) => arr<FsDir>(obj(j).dirs)),
+      read(hostPath(host, `/fs/list?path=${encodeURIComponent(path)}`), (j) => decodeFsListing(j, path)),
+    fsRecent: (host) => read(hostPath(host, "/fs/recent"), decodeDirs),
+    fsRepos: (host) => read(hostPath(host, "/fs/repos"), decodeDirs),
     fsMkdir: (host, parent, name) =>
       read(
         hostPath(host, "/fs/mkdir"),
@@ -601,31 +595,26 @@ function createHttpApi(): Api {
         "threadId" in source
           ? `/threads/${encodeURIComponent(bare(source.host, source.threadId))}/commands`
           : `/commands?cwd=${encodeURIComponent(source.cwd)}&profile=${encodeURIComponent(source.profile)}`;
-      return read(hostPath(source.host, path), (j) => arr<SlashCommand>(obj(j).commands));
+      return read(hostPath(source.host, path), decodeCommands);
     },
     threadLoad: (host, threadId, procs) => read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/load${procs ? "?procs=1" : ""}`), decodeThreadLoad),
     changes: (host, threadId) => read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/changes`), decodeChanges),
     filePatch: (host, threadId, path, since) => read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/changes?path=${encodeURIComponent(path)}${since ? `&since=${encodeURIComponent(since)}` : ""}`), (j) => decodeFilePatch(j, path)),
-    providers: (host) => read(hostPath(host, "/providers"), arr<ProviderDTO>),
+    providers: (host) => read(hostPath(host, "/providers"), decodeProviders),
     providersFound: (host) => read(hostPath(host, "/providers/found"), arr<FoundDTO>),
     autoMerge: (host) => read(hostPath(host, "/autoMerge"), arr<AutoMergeRepo>),
-    autoDeploy: (host) => read(hostPath(host, "/autoDeploy"), object<AutoDeploySetting>),
-    updates: (host) => read(hostPath(host, "/updates"), object<UpdatesView>),
-    setup: (host) => read(hostPath(host, "/setup"), object<SetupReport>),
-    systemAgents: (host) => read(hostPath(host, "/systemAgents"), object<SystemAgentsView>),
-    authState: () => read(frontPath("/auth/state"), object<AuthState>),
-    // A front may send null for an empty list (a nil Go slice): the page reads lists.
-    peerState: () =>
-      read(frontPath("/peer/state"), (j) => {
-        const s = object<PeerState>(j);
-        return { ...s, members: s.members ?? [], candidates: s.candidates ?? [] };
-      }),
+    autoDeploy: (host) => read(hostPath(host, "/autoDeploy"), decodeObject<AutoDeploySetting>),
+    updates: (host) => read(hostPath(host, "/updates"), decodeUpdates),
+    setup: (host) => read(hostPath(host, "/setup"), decodeSetup),
+    systemAgents: (host) => read(hostPath(host, "/systemAgents"), decodeSystemAgents),
+    authState: () => read(frontPath("/auth/state"), decodeAuthState),
+    peerState: () => read(frontPath("/peer/state"), decodePeerState),
     peerAct: (action, body) => mutate(frontPath(`/peer/${action}`), body),
     authAct: (action, body) => mutate(frontPath(`/auth/${action}`), body),
     profiles: (host) => eachOne<Profile>(host, "/profiles"),
     // Slice 2b: each quota names the host it was read from, so its provider's name is that host's.
     async quota() {
-      const lists = await Promise.all(addressable(hostsNow()).filter((h) => h.online).map(async (h) => (await eachOne<Quota>(h.id, "/quota")).map((q) => ({ ...q, host: q.host || h.name, hostId: h.id }))));
+      const lists = await Promise.all(addressable(hostsNow()).filter((h) => h.online).map(async (h) => (await eachOne<Quota>(h.id, "/quota")).map((q) => ({ ...q, host: h.name, hostId: h.id }))));
       return lists.flat();
     },
     async usage(q, only) {
@@ -673,7 +662,7 @@ function createHttpApi(): Api {
       return seen.find((x) => x !== null) ?? null;
     },
     fileStat: (host, threadId, paths) =>
-      read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/files/stat`), (j) => arr<FileStat>(obj(j).files).filter((f) => isRecord(f) && typeof f.path === "string" && typeof f.abs === "string"), { method: "POST", body: { paths } }),
+      read(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/files/stat`), decodeFileStats, { method: "POST", body: { paths } }),
     async fileText(host, threadId, path, signal) {
       try {
         const text = await requestText(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/files?path=${encodeURIComponent(path)}`), signal);
@@ -684,7 +673,7 @@ function createHttpApi(): Api {
     },
     forwardUrl: (host, threadId, port, rest) => forwardOpenPath(host, bare(host, threadId), port, rest),
     fileUrl: (host, threadId, path) => (host ? hostUrl(host, `/threads/${encodeURIComponent(bare(host, threadId))}/files?path=${encodeURIComponent(path)}`) : ""),
-    searchThreads: (host, query, ids, signal) => read(hostPath(host, "/search"), (j) => arr<SearchHit>(obj(j).hits), { method: "POST", body: { query, ids }, signal, timeoutMs: SEARCH_TIMEOUT_MS }),
+    searchThreads: (host, query, ids, signal) => read(hostPath(host, "/search"), decodeHits, { method: "POST", body: { query, ids }, signal, timeoutMs: SEARCH_TIMEOUT_MS }),
     async prDetail(host, threadId, fresh, prUrl) {
       try {
         const q = new URLSearchParams();
@@ -692,9 +681,9 @@ function createHttpApi(): Api {
         if (prUrl) q.set("pr", prUrl);
         const qs = q.toString();
         const r = await request(hostPath(host, `/threads/${encodeURIComponent(bare(host, threadId))}/pr${qs ? `?${qs}` : ""}`));
-        const j = obj(r.json) as PrReply;
-        if (!r.ok && !("error" in j)) return { error: `HTTP ${r.status}` };
-        return j;
+        const j = obj(r.json);
+        if (!r.ok && typeof j.error !== "string") return { error: `HTTP ${r.status}` };
+        return typeof j.error === "string" ? { error: j.error } : decodePrReply(j);
       } catch {
         return { error: "Fyr is not reachable." };
       }

@@ -1,0 +1,19 @@
+{
+  "full": {
+    "files": [
+      {
+        "path": "x",
+        "abs": "x",
+        "size": 1,
+        "kind": "x"
+      }
+    ]
+  },
+  "nullable": [
+    ".files"
+  ],
+  "optional": [],
+  "zero": {
+    "files": null
+  }
+}

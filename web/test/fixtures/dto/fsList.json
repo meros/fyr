@@ -1,0 +1,24 @@
+{
+  "full": {
+    "path": "x",
+    "parent": "x",
+    "dirs": [
+      {
+        "name": "x",
+        "path": "x",
+        "repo": true
+      }
+    ]
+  },
+  "nullable": [
+    ".dirs"
+  ],
+  "optional": [
+    ".dirs[].repo"
+  ],
+  "zero": {
+    "path": "",
+    "parent": "",
+    "dirs": null
+  }
+}

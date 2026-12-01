@@ -1,0 +1,68 @@
+{
+  "full": {
+    "every": 1,
+    "history": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "cpu": 1.5,
+        "memory": 1
+      }
+    ],
+    "peak": 1,
+    "procs": {
+      "supported": true,
+      "at": "2026-01-01T00:00:00Z",
+      "procs": [
+        {
+          "name": "x",
+          "command": "x",
+          "group": "x",
+          "count": 1,
+          "cpu": 1.5,
+          "memory": 1
+        }
+      ]
+    },
+    "queue": {
+      "thread": "x",
+      "state": "x",
+      "class": "x",
+      "command": "x",
+      "why": "x",
+      "place": 1,
+      "since": "2026-01-01T00:00:00Z",
+      "wallSec": 1.5,
+      "waitSec": 1.5,
+      "mem": 1,
+      "front": true,
+      "inCall": true,
+      "priority": true
+    }
+  },
+  "nullable": [
+    ".history",
+    ".procs.procs"
+  ],
+  "optional": [
+    ".history[].cpu",
+    ".peak",
+    ".procs",
+    ".procs.procs[].group",
+    ".procs.procs[].cpu",
+    ".queue",
+    ".queue.class",
+    ".queue.command",
+    ".queue.why",
+    ".queue.place",
+    ".queue.wallSec",
+    ".queue.waitSec",
+    ".queue.mem",
+    ".queue.front",
+    ".queue.inCall",
+    ".queue.priority"
+  ],
+  "zero": {
+    "every": 0,
+    "history": null
+  }
+}

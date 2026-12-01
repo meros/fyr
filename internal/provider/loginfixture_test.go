@@ -2,6 +2,7 @@ package provider
 
 import (
 	"encoding/json"
+	"github.com/meros/fyr/internal/testkit/dtofixture"
 	"os"
 	"path/filepath"
 	"testing"
@@ -51,7 +52,6 @@ func TestProviderLoginFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join("..", "..", "web", "test", "fixtures", "provider-login.json"), append(b, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// V0.dto-contract-fixtures: a fixture that changed fails the test until it is committed.
+	dtofixture.Check(t, filepath.Join("..", "..", "web", "test", "fixtures", "provider-login.json"), append(b, '\n'))
 }
