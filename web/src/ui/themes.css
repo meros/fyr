@@ -665,6 +665,10 @@
 :root[data-skin]:not([data-skin="warm"]) .m-app .convo {
   background-image: var(--ui-ambient);
 }
+/* V0.disabled-btn-shape: the skin's shape holds whether a button is on or off; only its fill and lift wait for enabled. */
+:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn), .m-bt:not(.ui-btn).p, .m-send, .m-bnew) {
+  border-radius: var(--ui-btn-radius);
+}
 :root[data-skin]:not([data-skin="warm"]) .btn:not(.ui-btn):not(.p):not([disabled]) {
   background: var(--ui-btn-bg);
   border-radius: var(--ui-btn-radius);
