@@ -43,28 +43,10 @@ func (Adapter) Usage(m cli.Msg) (cli.UsageReport, bool) {
 		r.Models[model] = c
 	}
 	if u, _ := m["usage"].(map[string]any); u != nil {
-		c := mainUsage(u)
+		c := cli.APIUsage(u)
 		r.Main = &c
 	}
 	return r, true
-}
-
-// mainUsage reads the API's usage shape (result.usage, message.usage).
-func mainUsage(u map[string]any) cli.TokenCount {
-	c := cli.TokenCount{Input: cli.Num(u, "input_tokens"), Output: cli.Num(u, "output_tokens"), CacheRead: cli.Num(u, "cache_read_input_tokens")}
-	if cc, _ := u["cache_creation"].(map[string]any); cc != nil {
-		c.CacheWrite5m, c.CacheWrite1h = cli.Num(cc, "ephemeral_5m_input_tokens"), cli.Num(cc, "ephemeral_1h_input_tokens")
-	}
-	if all := cli.Num(u, "cache_creation_input_tokens"); c.CacheWrite5m+c.CacheWrite1h < all {
-		c.CacheWrite5m += all - c.CacheWrite5m - c.CacheWrite1h
-	}
-	if d, _ := u["output_tokens_details"].(map[string]any); d != nil {
-		c.Thinking = cli.Num(d, "thinking_tokens")
-	}
-	if s, _ := u["server_tool_use"].(map[string]any); s != nil {
-		c.WebSearch, c.WebFetch = cli.Num(s, "web_search_requests"), cli.Num(s, "web_fetch_requests")
-	}
-	return c
 }
 
 // ProbeArgs are a calibration run's flags (V0.usage-overhead): a print run

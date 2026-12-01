@@ -11,8 +11,13 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-func req(in, cr, cw int64) map[string]any {
+func reqUsage(in, cr, cw int64) map[string]any {
 	return map[string]any{"input_tokens": float64(in), "cache_read_input_tokens": float64(cr), "cache_creation_input_tokens": float64(cw), "output_tokens": float64(1)}
+}
+
+func req(in, cr, cw int64) *cli.TokenCount {
+	c := cli.APIUsage(reqUsage(in, cr, cw))
+	return &c
 }
 
 func part(rows []store.OverheadRow, p, k string) int64 {
@@ -68,9 +73,9 @@ func TestOverheadThroughTheStream(t *testing.T) {
 	asst := func(id string, u map[string]any, blocks ...any) map[string]any {
 		return map[string]any{"type": "assistant", "message": map[string]any{"id": id, "role": "assistant", "usage": u, "content": blocks}}
 	}
-	m.handle(s, asst("m1", req(5, 0, 1000), map[string]any{"type": "tool_use", "id": "tu1", "name": "mcp__fyr__change_list", "input": map[string]any{}}))
+	m.handle(s, asst("m1", reqUsage(5, 0, 1000), map[string]any{"type": "tool_use", "id": "tu1", "name": "mcp__fyr__change_list", "input": map[string]any{}}))
 	m.handle(s, map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": "tu1", "content": "1 changes."}}}})
-	m.handle(s, asst("m2", req(1, 1005, 200), map[string]any{"type": "text", "text": "done"}))
+	m.handle(s, asst("m2", reqUsage(1, 1005, 200), map[string]any{"type": "text", "text": "done"}))
 	m.handle(s, usageResult("r-1", 3, 1, 3, 10))
 	o, err := st.UsageOverhead(store.UsageFilter{})
 	if err != nil {

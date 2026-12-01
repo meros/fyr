@@ -59,10 +59,7 @@ type overhead struct {
 
 func newOverhead() *overhead { return &overhead{seen: map[string]bool{}, fyrTools: map[string]bool{}} }
 
-func blockBytes(b map[string]any) int64 {
-	j, _ := json.Marshal(b)
-	return int64(len(j))
-}
+func blockBytes(b cli.Block) int64 { return int64(len(b.JSON())) }
 
 // add counts blocks that enter the context; fyr marks them Fyr's.
 func (o *overhead) add(n int64, fyr bool) {
@@ -73,13 +70,12 @@ func (o *overhead) add(n int64, fyr bool) {
 }
 
 // request takes a main-agent request the first time its id shows.
-func (o *overhead) request(id string, u map[string]any, forced bool) {
+func (o *overhead) request(id string, u *cli.TokenCount, forced bool) {
 	if id == "" || o.seen[id] || u == nil {
 		return
 	}
 	o.seen[id] = true
-	r := ovRequest{input: cli.Num(u, "input_tokens"), cacheRead: cli.Num(u, "cache_read_input_tokens"),
-		cacheWrite: cli.Num(u, "cache_creation_input_tokens"), output: cli.Num(u, "output_tokens")}
+	r := ovRequest{input: u.Input, cacheRead: u.CacheRead, cacheWrite: u.CacheWrite5m + u.CacheWrite1h, output: u.Output}
 	c := r.ctx()
 	before := o.resident
 	switch {
@@ -139,40 +135,31 @@ func staticKey(adapter, prompt, tools string, disallowed []string) string {
 }
 
 // ovMessage feeds the tracker a main-agent stream message (V0.usage-overhead).
-func (m *Manager) ovMessage(s *session, msg cli.Msg) {
-	if m.cfg.Meter == nil || fromSubagent(msg) {
+func (m *Manager) ovMessage(s *session, msg cli.Message) {
+	if m.cfg.Meter == nil || msg.FromSubagent() {
 		return
 	}
-	inner, _ := msg["message"].(map[string]any)
-	blocks, _ := inner["content"].([]any)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if s.ov == nil {
 		s.ov = newOverhead()
 	}
 	o := s.ov
-	if msg["type"] == "assistant" {
-		id, _ := inner["id"].(string)
-		u, _ := inner["usage"].(map[string]any)
-		o.request(id, u, s.inForced)
+	if msg.Role == cli.Assistant {
+		o.request(msg.ID, msg.Request, s.inForced)
 	}
-	for _, x := range blocks {
-		b, _ := x.(map[string]any)
-		if b == nil || b["type"] == "thinking" {
-			continue
-		}
+	for _, b := range msg.Blocks {
 		fyr := false
-		switch b["type"] {
-		case "tool_use":
-			name, _ := b["name"].(string)
-			if strings.HasPrefix(name, "mcp__"+fyrMCPName+"__") {
-				id, _ := b["id"].(string)
-				o.fyrTools[id] = true
+		switch b := b.(type) {
+		case cli.Thinking:
+			continue
+		case cli.ToolCall:
+			if strings.HasPrefix(b.Name, "mcp__"+fyrMCPName+"__") {
+				o.fyrTools[b.ID] = true
 				fyr = true
 			}
-		case "tool_result":
-			id, _ := b["tool_use_id"].(string)
-			fyr = o.fyrTools[id]
+		case cli.ToolResult:
+			fyr = o.fyrTools[b.ToolUseID]
 		}
 		o.add(blockBytes(b), fyr)
 	}

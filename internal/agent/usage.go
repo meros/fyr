@@ -2,7 +2,6 @@ package agent
 
 import (
 	"fmt"
-	"github.com/meros/fyr/internal/runner"
 	"log"
 	"strings"
 
@@ -61,10 +60,43 @@ func queuedStarted(s *session, id string) {
 	delete(s.trigs, id)
 }
 
-// meterResult records a result's usage. It runs for every result, a stray
-// one too: a result outside a turn still used tokens.
-func (m *Manager) meterResult(s *session, msg cli.Msg) {
+// threadUsage reads a result's usage with the reader of the thread's
+// adapter, looked up only when a result comes.
+type threadUsage struct {
+	m *Manager
+	s *session
+}
+
+func (u threadUsage) Usage(msg cli.Msg) (cli.UsageReport, bool) {
+	if r := u.m.usageReader(u.s); r != nil {
+		return r.Usage(msg)
+	}
+	return cli.UsageReport{}, false
+}
+
+// usageReader is the usage reader of s's thread's adapter, nil when it has
+// none.
+func (m *Manager) usageReader(s *session) cli.UsageReader {
 	if m.cfg.Meter == nil {
+		return nil
+	}
+	t, ok := m.host.Thread(s.thread)
+	if !ok {
+		return nil
+	}
+	ad, err := m.adapter(m.cfg.Profile(t.Profile))
+	if err != nil {
+		return nil
+	}
+	ur, _ := ad.(cli.UsageReader)
+	return ur
+}
+
+// meterResult records a turn's usage. It runs for every result, a stray
+// one too: a result outside a turn still used tokens. seq is the runner's
+// number of the result's line, 0 without a runner.
+func (m *Manager) meterResult(s *session, res cli.TurnEnded, seq int64) {
+	if m.cfg.Meter == nil || res.Usage == nil {
 		return
 	}
 	t, ok := m.host.Thread(s.thread)
@@ -76,14 +108,7 @@ func (m *Manager) meterResult(s *session, msg cli.Msg) {
 	if err != nil {
 		return
 	}
-	ur, ok := ad.(cli.UsageReader)
-	if !ok {
-		return
-	}
-	r, ok := ur.Usage(msg)
-	if !ok {
-		return
-	}
+	r := *res.Usage
 	m.mu.Lock()
 	trig, model := s.trigger, s.model
 	m.mu.Unlock()
@@ -97,10 +122,10 @@ func (m *Manager) meterResult(s *session, msg cli.Msg) {
 	if id == "" {
 		// A CLI that names no result: the runner's sequence number names the
 		// line in this process, so a line delivered again is the same one.
-		if seq, _ := msg[runner.SeqKey].(int64); seq == 0 {
+		if seq == 0 {
 			id = newUUID()
 		} else {
-			id = fmt.Sprintf("%s:%d", s.proc, msg[runner.SeqKey])
+			id = fmt.Sprintf("%s:%d", s.proc, seq)
 		}
 	}
 	if r.Session == "" {
