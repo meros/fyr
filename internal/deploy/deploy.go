@@ -16,6 +16,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/release"
 )
 
 // Runner runs a command in dir and returns its combined output.
@@ -339,7 +340,7 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 	}
 	// V0.81: fyrd's sources as they are built; equal to the running
 	// daemon's, only the web client changes.
-	sum, _ := SourceSum(dir)
+	sum, _ := release.SourceSum(dir)
 	clientOnly := sum != "" && sum == d.liveSum()
 	out := filepath.Join(d.Data, "builds", id)
 	if err := diskRoom(d.Data); err != nil {

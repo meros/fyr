@@ -29,12 +29,12 @@ var vocabAllow = map[string][]string{
 	// The name of the ask tool.
 	"internal/engine/ask.go": {"ask"},
 	// The name of the ask tool and change_request's ask argument in approvalDetail.
-	"internal/front/notify.go": {"ask"},
+	"internal/notify/text.go": {"ask"},
 	// The hub's event name and the front's env key for deploy progress.
 	"internal/stream/hub.go":   {"deploy"},
 	"internal/front/stream.go": {"deploy"},
 	// GitHub's deployment state before the first status.
-	"internal/github/deploy.go": {"pending"},
+	"internal/github/deployments.go": {"pending"},
 	// Per-check states of the PR detail view: pass, fail, running, skipped.
 	"internal/github/detail.go": {"fail", "running"},
 }
