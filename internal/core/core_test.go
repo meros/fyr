@@ -69,7 +69,7 @@ func apply(t *testing.T, name string, th *Thread, v *View, a Args, now time.Time
 	if r := act.Available(th, v, now); r != "" {
 		return nil, errUnavailable(r)
 	}
-	return act.Apply(th, v, a, now)
+	return effectsOf(act.Apply(th, v, a, now))
 }
 
 type errUnavailable string
@@ -82,7 +82,7 @@ func TestSettleWhileRunningStopsTheRun(t *testing.T) {
 	th, v := &Thread{}, &View{}
 	th.Outbox = []OutMsg{{ID: "m1", State: "queued"}}
 	RunStarted(th, at(0))
-	fx, err := Registry["thread.settle"].Apply(th, v, nil, at(1))
+	fx, err := effectsOf(Registry["thread.settle"].Apply(th, v, nil, at(1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -406,3 +406,6 @@ func TestDismissPR(t *testing.T) {
 		t.Fatal("a thread without a PR offers Dismiss PR")
 	}
 }
+
+// effectsOf is an Apply's effects, for a test that reads only them.
+func effectsOf(r Result, err error) ([]Effect, error) { return r.Effects, err }

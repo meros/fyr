@@ -25,12 +25,12 @@ const (
 
 // changeRefresh is change.refresh {change}: a change of the thread or a
 // host record it shows.
-func changeRefresh(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+func changeRefresh(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 	id := strings.TrimSpace(a.Str("change"))
 	if FindChange(t, id) == nil && !slices.ContainsFunc(t.Refs, func(r Ref) bool { return r.ID == id }) {
-		return nil, NoChange(id)
+		return Result{}, NoChange(id)
 	}
-	return []Effect{{Kind: EffectChangeRefresh}}, nil
+	return Result{Effects: []Effect{{Kind: EffectChangeRefresh}}}, nil
 }
 
 func init() {
