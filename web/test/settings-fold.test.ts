@@ -1,7 +1,7 @@
 // V0.automation-folds: the settings folds a device remembers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { foldNow, storedFold, writeFold } from "../src/settings-fold.ts";
+import { foldNow, storedFold, writeFold } from "../src/settings/settings-fold.ts";
 import { memoryStorage, withStorage } from "./helpers.ts";
 
 const KEY = "fyr.settingsFold";

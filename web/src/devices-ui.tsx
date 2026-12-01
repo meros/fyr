@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { autoNotice, codeShow, deviceLine, devicesNeed, modeLine, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
-import { requireSignInAsk } from "./settings-asks.ts";
-import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings-rows.tsx";
+import { requireSignInAsk } from "./settings/settings-asks.ts";
+import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
 

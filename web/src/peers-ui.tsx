@@ -7,9 +7,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { candidateWarn, candidateWords, configNote, inviteFromUrl, inviteId, memberLink, needsInvite, others, pairAsks, typedInvite, viaWords, type InviteInfo, type PeerState } from "./peers.ts";
-import { Group, LoadError, Row, Skeleton, useSet } from "./settings-rows.tsx";
+import { Group, LoadError, Row, Skeleton, useSet } from "./settings/settings-rows.tsx";
 import { useAsk } from "./confirm-ui.tsx";
-import { removeHostAsk } from "./settings-asks.ts";
+import { removeHostAsk } from "./settings/settings-asks.ts";
 
 type PeersApi = Pick<Api, "peerState" | "peerAct">;
 
