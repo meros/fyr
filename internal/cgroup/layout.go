@@ -156,6 +156,11 @@ func unitProperty(file, v string) (string, string, bool) {
 			v = "infinity"
 		}
 		return "MemoryHigh", v, true
+	case "memory.max": // V0.thread-share: a thread's cap while the swap is full
+		if v == "max" {
+			v = "infinity"
+		}
+		return "MemoryMax", v, true
 	}
 	return "", "", false
 }

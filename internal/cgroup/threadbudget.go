@@ -1,31 +1,59 @@
 package cgroup
 
-// Decision 0032 slice 3, as V0.share-shadow leaves it: a share of the agents'
-// budget per thread is only measured, never enforced. The per-job limits
-// (V0.job-limits) bound a job; a thread's own memory.high is not written. The
-// log says what a share of shadowPercent would have met (`guard: budget over
-// ... mode=shadow`, `guard: budget summary ...`): the tuning data decision 0032
-// asks for.
+// Decision 0032 slice 3 as V0.thread-share enforces it: each thread's cgroup
+// (its scope, or agents/<thread> in the unit layout) has a memory.high of its
+// own, a share of the agents' budget that floats with how many threads are
+// active, so one thread's undeclared work slows itself before it fills the
+// budget every thread shares.
+//
+//   - The share is the budget over the active threads, never below
+//     shareFloorPercent of it. A thread is active when its working memory is
+//     over activePercent of the budget or it holds a slot.
+//   - A slot holder's admitted job has its own memory.high in job/
+//     (V0.job-limits): the thread's limit is the share plus that limit, and no
+//     limit while the job has none.
+//   - memory.high with no swap room is a livelock (decision 0032), and a
+//     thread that grows on while the agents' swap is full fills the slice
+//     until the kernel's OOM kills across every thread's scope (V0.thread-share:
+//     64 processes of several threads at once). So while the agents' swap is
+//     full a thread over its share trades its memory.high for a memory.max
+//     where it stands (its memory plus capMarginPercent of the budget): it
+//     runs on unthrottled, and if it grows the OOM is its own. The cap goes
+//     when the swap is below swapCapClear of its limit.
 
 import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 )
 
 const (
-	// shadowPercent is the share of the agents' budget the log measures against.
-	shadowPercent = 12
+	// shareFloorPercent is the least share of the agents' budget a thread's
+	// memory.high is set to.
+	shareFloorPercent = 25
+	// activePercent is the working memory, as a share of the budget, at which
+	// a thread counts as active and divides the share.
+	activePercent = 2
+	// capMarginPercent is what a capped thread may still grow, as a share of
+	// the budget, before its memory.max.
+	capMarginPercent = 3
+	// swapCapClear is the share of agents/memory.swap.max below which the
+	// caps go (they come at SwapFullShare).
+	swapCapClear = 0.8
 	// budgetLogEvery is how often a thread over the share is logged, and the summary.
 	budgetLogEvery = time.Minute
 )
 
-// budgetSeen is what the log remembers of a thread, under Tree.mu. The counters
-// are from the start of the time the line will cover.
+// budgetSeen is what the budget remembers of a thread, under Tree.mu. The
+// counters are from the start of the time the next over line will cover.
 type budgetSeen struct {
 	logged, since  time.Time
 	events, faults uint64
+	high           string // the memory.high last written ("" none yet)
+	capped         uint64 // the memory.max while capped, 0 for none
 }
 
 func (t *Tree) budgetClock() time.Time {
@@ -37,10 +65,54 @@ func (t *Tree) budgetClock() time.Time {
 
 func inMB(n uint64) string { return fmt.Sprintf("%dMB", n>>20) }
 
-// ShadowThreadBudget logs which threads' working memory is over the shadow
-// share. It writes nothing (V0.share-shadow). A thread holding a slot (held,
-// by thread ID) runs admitted work and is not called over.
-func (t *Tree) ShadowThreadBudget(held map[string]bool) {
+// threadReading is one thread's memory at a tick.
+type threadReading struct {
+	name, dir        string
+	current, working uint64
+	held             bool
+}
+
+// ThreadShare returns the share each thread gets of budget with active
+// threads active: budget / active, never below the floor, 0 (no limit) when
+// it would be the whole budget.
+func ThreadShare(budget uint64, active int) uint64 {
+	if budget == 0 {
+		return 0
+	}
+	share := budget * shareFloorPercent / 100
+	if active > 0 {
+		share = max(share, budget/uint64(active))
+	}
+	if share >= budget {
+		return 0
+	}
+	return share
+}
+
+// threadHigh is the thread's memory.high for share and the memory.high of its
+// slot's job (jobHigh, "" when it holds none), and why.
+func threadHigh(share uint64, held bool, jobHigh string, budget, page uint64) (string, string) {
+	if share == 0 {
+		return "max", "whole-budget"
+	}
+	v, why := share, "share"
+	if held {
+		j, err := strconv.ParseUint(jobHigh, 10, 64)
+		if err != nil {
+			return "max", "slot-no-job-limit"
+		}
+		v, why = v+j, "slot"
+	}
+	if v >= budget {
+		return "max", "slot-fills-budget"
+	}
+	return strconv.FormatUint(max(v/page*page, page), 10), why
+}
+
+// ApplyThreadBudget writes each thread's memory.high (and, while the agents'
+// swap is full, the memory.max of a thread over its share) and logs who is
+// over. held are the threads holding a slot, by thread ID.
+func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 	if t == nil {
 		return
 	}
@@ -50,80 +122,170 @@ func (t *Tree) ShadowThreadBudget(held map[string]bool) {
 	if budget == 0 {
 		budget = readBytes(filepath.Join(agents, "memory.max"))
 	}
-	reference := budget * shadowPercent / 100
-	t.mu.Lock()
-	if t.budgetSeen == nil {
-		t.budgetSeen = map[string]budgetSeen{}
-	}
-	t.mu.Unlock()
+	swapUsed, swapLimit := readBytes(filepath.Join(agents, "memory.swap.current")), readBytes(filepath.Join(agents, "memory.swap.max"))
+	swapFull := swapLimit > 0 && float64(swapUsed) >= SwapFullShare*float64(swapLimit)
+	swapClear := swapLimit == 0 || float64(swapUsed) < swapCapClear*float64(swapLimit)
+	page := uint64(os.Getpagesize())
+
 	byName := make(map[string]bool, len(held))
 	for id := range held {
 		byName[unsafe.ReplaceAllString(id, "_")] = true
 	}
+	var rs []threadReading
 	live := map[string]bool{}
-	threads, over := 0, 0
+	active := 0
 	for _, c := range t.threadCgroups() {
-		name := c.Name
 		// A thread with two cgroups (a handover, or one from before the
-		// switch to scopes) is measured where its newest process runs.
-		if name == DeployDir || live[name] || c.Dir != t.threadDir(name) {
+		// switch to scopes) is limited where its newest process runs.
+		if c.Name == DeployDir || live[c.Name] || c.Dir != t.threadDir(c.Name) {
 			continue
 		}
-		live[name] = true
-		threads++
-		ref := reference
-		if byName[name] {
-			ref = 0
+		live[c.Name] = true
+		r := threadReading{name: c.Name, dir: c.Dir, held: byName[c.Name], current: readBytes(filepath.Join(c.Dir, "memory.current"))}
+		r.working = r.current
+		if in, ok := readKey(filepath.Join(c.Dir, "memory.stat"), "inactive_file"); ok && in <= r.current {
+			r.working -= in
 		}
-		if t.observeThread(now, name, c.Dir, ref) {
-			over++
+		if r.held || (budget > 0 && r.working > budget*activePercent/100) {
+			active++
 		}
+		rs = append(rs, r)
 	}
+	share := ThreadShare(budget, active)
+
 	t.mu.Lock()
+	if t.budgetSeen == nil {
+		t.budgetSeen = map[string]budgetSeen{}
+	}
 	for name := range t.budgetSeen {
 		if !live[name] {
 			delete(t.budgetSeen, name)
 		}
 	}
-	summary := over > 0 && now.Sub(t.budgetSummary) >= budgetLogEvery
+	t.mu.Unlock()
+
+	over, limited, capped := 0, 0, 0
+	for _, r := range rs {
+		jobHigh := ""
+		if r.held {
+			b, _ := os.ReadFile(filepath.Join(r.dir, jobDir, "memory.high"))
+			jobHigh = strings.TrimSpace(string(b))
+		}
+		high, why := threadHigh(share, r.held, jobHigh, budget, page)
+		ref, _ := strconv.ParseUint(high, 10, 64)
+		isOver := ref > 0 && r.working > ref
+
+		t.mu.Lock()
+		s, known := t.budgetSeen[r.name]
+		t.mu.Unlock()
+		if !known {
+			// What the cgroup holds now: a limit or a cap from before a
+			// restart of fyrd is taken over, not written again.
+			s.high = readValue(filepath.Join(r.dir, "memory.high"))
+			if v, err := strconv.ParseUint(readValue(filepath.Join(r.dir, "memory.max")), 10, 64); err == nil {
+				s.capped = v
+			}
+		}
+		capTo := s.capped
+		switch {
+		case capTo == 0 && swapFull && isOver:
+			capTo = r.current + budget*capMarginPercent/100
+			capTo = max(capTo/page*page, page)
+		case capTo != 0 && (swapClear || ref == 0):
+			capTo = 0
+		}
+		if capTo != s.capped {
+			want, verb := "max", "uncapped"
+			if capTo != 0 {
+				want, verb = strconv.FormatUint(capTo, 10), "capped"
+			}
+			if err := t.setAttr(r.dir, "memory.max", want); err != nil {
+				t.logf("guard: budget could not cap thread=%s: %v", r.name, err)
+				capTo = s.capped
+			} else {
+				t.logf("guard: budget %s thread=%s max=%s working=%s mem=%s agents_swap=%s/%s", verb, r.name, want, inMB(r.working), inMB(r.current), inMB(swapUsed), inMB(swapLimit))
+			}
+		}
+		// The cap is in place before memory.high lifts, and only if it took.
+		if capTo != 0 {
+			high, why = "max", "swap-full-cap"
+		}
+		if high != s.high {
+			if err := t.setAttr(r.dir, "memory.high", high); err != nil {
+				t.logf("guard: budget could not limit thread=%s: %v", r.name, err)
+			} else {
+				was := s.high
+				if was == "" {
+					was = "none"
+				}
+				t.logf("guard: budget limit thread=%s high=%s was=%s why=%s share=%s active=%d working=%s", r.name, highMB(high), highMB(was), why, inMB(share), active, inMB(r.working))
+				s.high = high
+			}
+		}
+		s.capped = capTo
+		if high != "max" {
+			limited++
+		}
+		if capTo != 0 {
+			capped++
+		}
+		if t.observeThread(now, r, ref, why, &s) {
+			over++
+		}
+		t.mu.Lock()
+		t.budgetSeen[r.name] = s
+		t.mu.Unlock()
+	}
+
+	t.mu.Lock()
+	summary := (over > 0 || capped > 0) && now.Sub(t.budgetSummary) >= budgetLogEvery
 	if summary {
 		t.budgetSummary = now
 	}
 	t.mu.Unlock()
 	if summary {
-		t.logf("guard: budget summary mode=shadow share=%s budget=%s threads=%d over=%d agents_mem=%s agents_swap=%s/%s",
-			inMB(reference), inMB(budget), threads, over, inMB(readBytes(filepath.Join(agents, "memory.current"))),
-			inMB(readBytes(filepath.Join(agents, "memory.swap.current"))), inMB(readBytes(filepath.Join(agents, "memory.swap.max"))))
+		t.logf("guard: budget summary share=%s budget=%s threads=%d active=%d limited=%d over=%d capped=%d agents_mem=%s agents_swap=%s/%s",
+			inMB(share), inMB(budget), len(rs), active, limited, over, capped, inMB(readBytes(filepath.Join(agents, "memory.current"))), inMB(swapUsed), inMB(swapLimit))
 	}
 }
 
-// observeThread logs, at most once per budgetLogEvery, that the thread's
-// working memory is over ref, and reports whether it is.
-func (t *Tree) observeThread(now time.Time, name, d string, ref uint64) bool {
-	current := readBytes(filepath.Join(d, "memory.current"))
-	working := current
-	if in, ok := readKey(filepath.Join(d, "memory.stat"), "inactive_file"); ok && in <= current {
-		working -= in
+// readValue is a control file's value, "max" when it is missing.
+func readValue(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "max"
 	}
+	return strings.TrimSpace(string(b))
+}
+
+// highMB is a memory.high value for the log: "max", "none", or in MB.
+func highMB(v string) string {
+	if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+		return inMB(n)
+	}
+	return v
+}
+
+// observeThread logs, at most once per budgetLogEvery, that the thread's
+// working memory is over ref (0 for no limit), and reports whether it is. s is
+// the thread's entry, updated in place.
+func (t *Tree) observeThread(now time.Time, r threadReading, ref uint64, why string, s *budgetSeen) bool {
+	d := r.dir
 	events, _ := readKey(filepath.Join(d, "memory.events"), "high")
 	faults, _ := readKey(filepath.Join(d, "memory.stat"), "pgmajfault")
-	isOver := ref > 0 && working > ref
+	isOver := ref > 0 && r.working > ref
 
-	t.mu.Lock()
-	s, known := t.budgetSeen[name]
-	if !known {
+	if s.since.IsZero() {
 		s.since, s.events, s.faults = now, events, faults
 	}
 	logIt := isOver && now.Sub(s.logged) >= budgetLogEvery
-	prev := s
+	prev := *s
 	switch {
 	case logIt:
 		s.logged, s.since, s.events, s.faults = now, now, events, faults
 	case !isOver:
 		s.since, s.events, s.faults = now, events, faults
 	}
-	t.budgetSeen[name] = s
-	t.mu.Unlock()
 
 	if logIt {
 		rate := uint64(0)
@@ -131,8 +293,8 @@ func (t *Tree) observeThread(now time.Time, name, d string, ref uint64) bool {
 			rate = uint64(float64(faults-prev.faults) * float64(os.Getpagesize()) / secs)
 		}
 		p, _ := readPSI(filepath.Join(d, "memory.pressure"))
-		t.logf("guard: budget over thread=%s mode=shadow working=%s mem=%s limit=%s swap=%s read_back=%s/s high_events=+%d psi_some=%.0f psi_full=%.0f",
-			name, inMB(working), inMB(current), inMB(ref), inMB(readBytes(filepath.Join(d, "memory.swap.current"))), inMB(rate), events-min(events, prev.events), p.some, p.full)
+		t.logf("guard: budget over thread=%s why=%s working=%s mem=%s limit=%s swap=%s read_back=%s/s high_events=+%d psi_some=%.0f psi_full=%.0f",
+			r.name, why, inMB(r.working), inMB(r.current), inMB(ref), inMB(readBytes(filepath.Join(d, "memory.swap.current"))), inMB(rate), events-min(events, prev.events), p.some, p.full)
 	}
 	return isOver
 }

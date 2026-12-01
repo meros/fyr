@@ -167,7 +167,7 @@ func Setup(o Options) *Tree {
 		o.Probe = probe
 	}
 	if o.ThreadMemoryHighPercent != nil {
-		o.Logf("cgroups: threadMemoryHighPercent is ignored: a thread's memory.high is no longer set (V0.share-shadow)")
+		o.Logf("cgroups: threadMemoryHighPercent is ignored: a thread's share floats with the active threads (V0.thread-share)")
 	}
 	if o.move == nil {
 		o.move = func(file, pid string) error { return os.WriteFile(file, []byte(pid), 0o644) }

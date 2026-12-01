@@ -368,7 +368,7 @@ in
         type = lib.types.ints.between 0 100;
         default = 0;
         visible = false;
-        description = "Removed (V0.share-shadow): ignored. A thread's memory.high is no longer set; the per-job limits bound a job.";
+        description = "Removed (V0.share-shadow): ignored. V0.thread-share sets a thread's memory.high from the number of active threads.";
       };
       agentsMemorySwapMax = lib.mkOption {
         type = lib.types.str;
@@ -413,7 +413,7 @@ in
       { assertion = hostListen == null || cfg.role != "front"; message = "services.fyr: hostListen and hostPort need the host role (host or both)."; }
     ];
     warnings = lib.optional (cfg.cgroups.threadMemoryHighPercent != 0)
-      "services.fyr.cgroups.threadMemoryHighPercent is ignored: Fyr no longer sets a thread's memory.high (V0.share-shadow).";
+      "services.fyr.cgroups.threadMemoryHighPercent is ignored: a thread's share floats with the active threads (V0.thread-share).";
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && cfg.peerPort != null) [ cfg.peerPort ];
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.mkIf (cfg.hostPort != null && cfg.hostListen == null) [ cfg.hostPort ];
     environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package; # 0038: the Linux app

@@ -70,7 +70,7 @@ A size in percent is a share of the machine: of the RAM for `memory.high` and `m
 | `agentsMemoryMax` | `agentsMemoryHigh` + about 6 % of RAM (default `46%`) | Keep the gap narrow. Past it the kernel OOM-kills a whole thread. |
 | `agentsMemorySwapMax` | about 20–35 % of RAM, below the swap device (default `30%`, a share of the swap) | Keeps the agents' cold pages from filling the disk swap. |
 | `agentsCpuCores` | none (the default) or cores − 1 | The agents' low `cpu.weight` already gives the desktop the CPU first; a cap only bounds them when the desktop is idle. |
-| `threadMemoryHighPercent` | 0 (off) | Each thread's own `memory.high` (decision 0032 slice 3). A throttled thread stalls and becomes the first one oomd's rule takes (decision 0036 (B)); with agentsUnit that is the whole thread, never fyrd. *Removed by V0.share-shadow: fyrd ignores it (one log line) and the module only warns when it is not 0; the `guard: budget over … mode=shadow` lines measure a 12 % share instead.* |
+| `threadMemoryHighPercent` | 0 (off) | Each thread's own `memory.high` (decision 0032 slice 3). A throttled thread stalls and becomes the first one oomd's rule takes (decision 0036 (B)); with agentsUnit that is the whole thread, never fyrd. *Removed by V0.share-shadow: fyrd ignores it (one log line) and the module only warns when it is not 0; the `guard: budget over … mode=shadow` lines measure a 12 % share instead.* *V0.thread-share: fyrd sets each thread's share itself (the budget over the active threads, at least 25 %).* |
 
 ## macOS
 

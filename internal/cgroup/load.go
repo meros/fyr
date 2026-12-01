@@ -304,9 +304,9 @@ func (s *Sampler) Tick() {
 			s.wasCrit = false
 		}
 	}
-	s.Tree.ReclaimCache(s.now())               // V0.cache-reclaim: cache goes before memory.high throttles a task
-	s.Tree.SplitThreads()                      // V0.job-limits: each thread's CLI in its cli/ leaf
-	s.Tree.ShadowThreadBudget(s.threadHolds()) // decision 0032 slice 3, V0.share-shadow: measured, not enforced
+	s.Tree.ReclaimCache(s.now())              // V0.cache-reclaim: cache goes before memory.high throttles a task
+	s.Tree.SplitThreads()                     // V0.job-limits: each thread's CLI in its cli/ leaf
+	s.Tree.ApplyThreadBudget(s.threadHolds()) // decision 0032 slice 3, V0.thread-share: a floating share per thread
 	if s.Jobs == nil || s.Slots == nil || s.Slots.Off() {
 		return
 	}
