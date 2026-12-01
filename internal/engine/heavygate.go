@@ -25,6 +25,13 @@ func (e *Engine) HeavyGate(c HeavyCall) string {
 // heavyGate is HeavyGate, and why it refused in a few words, for the line the
 // agent gets when the command runs after a wait (V0.heavy-hold-in-call).
 func (e *Engine) heavyGate(c HeavyCall) (string, string) {
+	return e.heavyGateTry(c, 2)
+}
+
+// heavyGateTry is heavyGate; again is how many more times it may ask once
+// more when the pool granted the thread between its refusal and the look at
+// the queue (V0.heavy-hold-flake).
+func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 	if c.Class == "" || e.Slots == nil || e.Slots.Off() {
 		return "", ""
 	}
@@ -125,6 +132,15 @@ func (e *Engine) heavyGate(c HeavyCall) (string, string) {
 			}
 			return head + " Fyr tells you in a [Fyr] message when it is admitted; run the command again then. Do other work meanwhile or end your turn.", why
 		}
+	}
+	// V0.heavy-hold-flake: the pool granted the thread between the refusal
+	// and the look at the queue (another call's end filled the slot). The
+	// grant is this call's: note it and admit the command through the
+	// tracked path, so its end gives the share back. Without this the
+	// command ran untracked.
+	if _, ok := e.Slots.Holding(c.Thread); ok && again > 0 {
+		e.noteGrant(c)
+		return e.heavyGateTry(c, again-1)
 	}
 	return "", "" // neither held nor queued: the pool changed under us, let it run
 }
