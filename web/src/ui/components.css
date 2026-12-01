@@ -281,13 +281,26 @@
 .ui-card.interactive { cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease; }
 .ui-card.interactive:hover { border-color: var(--ui-line-strong); box-shadow: var(--ui-shadow-float); }
 
-.ui-card.tone-beam { border-color: var(--ui-beam-border); border-left-width: max(var(--ui-border-w), var(--ui-card-stripe)); border-left-color: var(--ui-beam); }
-.ui-card.tone-accent { border-color: var(--ui-accent-border); border-left-width: max(var(--ui-border-w), var(--ui-card-stripe)); border-left-color: var(--ui-accent); }
-.ui-card.tone-ok { border-color: var(--ui-ok-border); border-left-width: max(var(--ui-border-w), var(--ui-card-stripe)); border-left-color: var(--ui-ok); }
-.ui-card.tone-err { border-color: var(--ui-err-border); border-left-width: max(var(--ui-border-w), var(--ui-card-stripe)); border-left-color: var(--ui-err); }
-.ui-card.tone-info { border-color: var(--ui-info-border); border-left-width: max(var(--ui-border-w), var(--ui-card-stripe)); border-left-color: var(--ui-info); }
-/* When stripe is 0px, keep uniform border color */
-.ui-card.no-stripe { border-left-width: var(--ui-border-w); }
+/* A tone card keeps one border color all round. Its stripe is drawn inside
+   the card (clipped by its radius), not as a wider, stronger left border:
+   a left border of another color meets the others in a diagonal seam at the
+   rounded corners, which read as a glitch on the left edge (V0.card-edge-seam). */
+.ui-card:is(.tone-beam, .tone-accent, .tone-ok, .tone-err, .tone-info) { position: relative; }
+.ui-card:is(.tone-beam, .tone-accent, .tone-ok, .tone-err, .tone-info)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--ui-card-stripe);
+  background: var(--ui-card-tone);
+  pointer-events: none;
+  z-index: 1;
+}
+.ui-card.tone-beam { border-color: var(--ui-beam-border); --ui-card-tone: var(--ui-beam); }
+.ui-card.tone-accent { border-color: var(--ui-accent-border); --ui-card-tone: var(--ui-accent); }
+.ui-card.tone-ok { border-color: var(--ui-ok-border); --ui-card-tone: var(--ui-ok); }
+.ui-card.tone-err { border-color: var(--ui-err-border); --ui-card-tone: var(--ui-err); }
+.ui-card.tone-info { border-color: var(--ui-info-border); --ui-card-tone: var(--ui-info); }
+.ui-card.no-stripe::before { display: none; }
 
 .ui-card-h {
   display: flex;
