@@ -99,7 +99,7 @@ func TestMultiPROwnerActions(t *testing.T) {
 	if why := merge.Available(th, v, now.Add(2*time.Minute)); why != "" {
 		t.Fatalf("pr.merge should be available via #11, got %q", why)
 	}
-	effs, err := merge.Apply(th, v, Args{"pr": u1, "method": "squash", "head": "1111111"}, now.Add(2*time.Minute))
+	effs, err := effectsOf(merge.Apply(th, v, Args{"pr": u1, "method": "squash", "head": "1111111"}, now.Add(2*time.Minute)))
 	if err != nil || len(effs) != 1 || effs[0].Request.Args["pr"] != u1 {
 		t.Fatalf("merge #11: effs=%+v err=%v", effs, err)
 	}
@@ -112,7 +112,7 @@ func TestMultiPROwnerActions(t *testing.T) {
 
 	// Re-run failed can target #22 specifically.
 	rerun := Registry[FyrRerun]
-	effs, err = rerun.Apply(th, v, Args{"pr": u2}, now.Add(2*time.Minute))
+	effs, err = effectsOf(rerun.Apply(th, v, Args{"pr": u2}, now.Add(2*time.Minute)))
 	if err != nil || len(effs) != 1 || effs[0].Request.Args["pr"] != u2 {
 		t.Fatalf("rerun #22: effs=%+v err=%v", effs, err)
 	}

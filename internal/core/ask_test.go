@@ -34,7 +34,7 @@ func TestAskOpensAndAnswerWakes(t *testing.T) {
 		t.Fatalf("still open: %+v", th.Decisions)
 	}
 	for _, e := range res.Effects {
-		if e.Kind == EffectAnswer || e.Kind == EffectAnswered {
+		if e.Kind == EffectAnswer {
 			t.Fatalf("an answer effect went to the process: %+v", e)
 		}
 	}
@@ -76,7 +76,7 @@ func TestAnswerSkipsTheQuestionTheOwnerLeftOut(t *testing.T) {
 		t.Fatalf("still open: %+v", th.Decisions)
 	}
 	for _, e := range res.Effects {
-		if e.Kind == EffectAnswer || e.Kind == EffectAnswered {
+		if e.Kind == EffectAnswer {
 			t.Fatalf("an answer effect left for a question nobody waits on: %+v", e)
 		}
 	}

@@ -501,10 +501,10 @@ func init() {
 				}
 				return "No PR"
 			},
-			Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+			Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 				req, err := args(t, a)
 				if err != nil {
-					return nil, err
+					return Result{}, err
 				}
 				if m, ok := a["method"].(string); ok && id == FyrMerge {
 					req["method"] = m
@@ -513,12 +513,12 @@ func init() {
 					req["head"] = h // V0.97: the head the PR tab showed
 				}
 				if err := fx.Check(req); err != nil {
-					return nil, fmt.Errorf("%w: %v", ErrBadArgs, err)
+					return Result{}, fmt.Errorf("%w: %v", ErrBadArgs, err)
 				}
 				if why := fx.Blocked(t, req); why != "" {
-					return nil, &Rejection{Code: RejectUnavailable, Reason: why}
+					return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 				}
-				return []Effect{{Kind: EffectRun, Allow: true, ByOwner: true, Request: &EffectReq{Action: id, Args: req}}}, nil
+				return Result{Effects: []Effect{{Kind: EffectRun, Allow: true, ByOwner: true, Request: &EffectReq{Action: id, Args: req}}}}, nil
 			}})
 	}
 }

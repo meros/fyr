@@ -19,6 +19,13 @@ const OldViewTyped = "view-typed"
 // Args are the arguments of one command, as decoded from JSON.
 type Args map[string]any
 
+// The arguments the command's reduce sets for Apply, over anything the
+// client sent: the sender's principal and the Input's actor.
+const (
+	ArgSentBy = "core.sentBy"
+	ArgActor  = "core.actor"
+)
+
 func (a Args) Str(k string) string { s, _ := a[k].(string); return s }
 
 // Effect is work an Action asks the host to do after its state change is
@@ -65,8 +72,6 @@ type Effect struct {
 	Git *GitFacts `json:"git,omitempty"`
 	// Run is the run count an EffectMergeText reads.
 	Run int `json:"run,omitempty"`
-	// Asked is the question an EffectAnswered answers (V0.ask-tool).
-	Asked *Decision `json:"asked,omitempty"`
 	// TitleAuto marks an EffectTitle Fyr asked for by itself, and when:
 	// TitleAutoStart or TitleAutoGoal (V0.auto-title).
 	TitleAuto string `json:"titleAuto,omitempty"`
@@ -103,8 +108,10 @@ type Action struct {
 	Bulk  bool   `json:"bulk,omitempty"`
 	// Available returns "" when the action can run, else the reason it cannot.
 	Available func(t *Thread, v *View, now time.Time) string `json:"-"`
-	// Apply changes t and v in place and returns the effects to run.
-	Apply func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) `json:"-"`
+	// Apply changes t and v in place and returns what happened: the events
+	// to log (an answer, a kept message) and the effects to run. The
+	// command's reduce puts its "command" event first.
+	Apply func(t *Thread, v *View, a Args, now time.Time) (Result, error) `json:"-"`
 	// Agent: another thread's agent may send it too (thread_send,
 	// thread_new), as an agent-source Input that names its thread in from.
 	Agent bool `json:"-"`
@@ -165,6 +172,7 @@ func revive(t *Thread, v *View, now time.Time) {
 }
 
 func sendAction(name, label string) *Action {
+	send := sendApply(name)
 	return &Action{
 		Name: name, Label: label, Agent: true,
 		Fields: map[string]Field{"projectId": FieldThreadProject, "view": FieldThreadView, "title": FieldThreadTitle},
@@ -180,79 +188,106 @@ func sendAction(name, label string) *Action {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
-			text := strings.TrimSpace(a.Str("text"))
-			imgs := images(a)
-			atts := AttachmentIDs(a)
-			// V0.empty-thread-start: a thread may start with no message; it
-			// is made idle, and its agent starts with the first send.
-			empty := text == "" && len(imgs) == 0 && len(atts) == 0
-			if empty && name != "thread.create" {
-				return nil, fmt.Errorf("%w: empty message", ErrBadArgs)
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+			res, err := send(t, v, a, now)
+			if err == nil {
+				noteAsker(t, a, now)
 			}
-			t.QuietMerge = "" // V0.200: whoever wrote wants to hear the answer
-			if name == "thread.create" {
-				t.Cwd = a.Str("cwd")
-				if t.Cwd == "" {
-					return nil, fmt.Errorf("%w: cwd is required", ErrBadArgs)
-				}
-				t.Model = a.Str("model")
-				t.Effort = a.Str("effort")
-				t.Profile = a.Str("profile")
-				t.Title = a.Str("title")
-				t.Parent = a.Str("parent")
-				if on, _ := a["view"].(bool); on {
-					SetView(t, true)
-				}
-				switch {
-				case t.Title != "":
-				case empty:
-					t.Title, t.TitleAuto = EmptyTitle, TitleAutoEmpty // named by its first message
-				default:
-					t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, V0.press-thread-title (2)
-				}
-				// V0.42: the engine checked that the project exists.
-				if pid := a.Str("projectId"); pid != "" {
-					t.ProjectID, t.ProjectManual = pid, true
-				}
-			}
-			if empty { // only thread.create gets here: nothing to send, no run starts
-				revive(t, v, now)
-				return nil, nil
-			}
-			if t.TitleAuto == TitleAutoEmpty && t.TitleBy == "" {
-				t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, from the first message
-			}
-			settled := t.Settle.At != nil
-			if a.Str("from") == "" {
-				if t.Profile == "" {
-					t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
-				}
-				// V0.quota-account-out: the owner's message to a thread whose
-				// account is out is kept for the reset, not sent to a run the
-				// provider refuses.
-				if id, held := holdSend(t, v, text, imgs, atts, now); held {
-					return []Effect{{Kind: effectHeld, MessageID: id}}, nil
-				}
-			}
-			revive(t, v, now)
-			if settled && a.Str("from") != "" {
-				// V0.settle-merge-fixes (4): another agent's message to a
-				// settled thread is answered, and the thread settles again
-				// once its work is done; its own settle Rule fired already.
-				SettleWhenDone(t, ByAgent, now)
-			}
-			if !t.Running && t.Starting == nil {
-				// V0.starting-moves: the agent starts for this message;
-				// the thread moves from the press, not from its first turn.
-				t.Starting = &now
-			}
-			from := a.Str("from")
-			if from == OldViewTyped {
-				from = "" // V0.128: a stale client's View-tab message is an ordinary one
-			}
-			return []Effect{{Kind: EffectSend, Text: text, Images: imgs, Attachments: atts, From: from}}, nil
+			return res, err
 		},
+	}
+}
+
+// noteAsker records who asked by a send: a person's device or Fyr's own
+// local sender as the last asker, and the issues the owner's message names.
+func noteAsker(t *Thread, a Args, now time.Time) {
+	t.LastAsker = ""
+	by, actor := a.Str(ArgSentBy), a.Str(ArgActor)
+	// Fyr's own messages go in as the owner's too, without a person's actor.
+	if by == ByOwner && (strings.HasPrefix(actor, "device:") || strings.HasPrefix(actor, "local:")) {
+		t.LastAsker = actor
+	}
+	if by == ByOwner { // V0.thread-issues: an issue the owner's message gives
+		for _, u := range IssueURLsIn(a.Str("text")) {
+			LinkIssue(t, Issue{URL: u, Via: IssueViaOwner}, now)
+		}
+	}
+}
+
+// sendApply is thread.send's and thread.create's Apply before noteAsker.
+func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+	return func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+		text := strings.TrimSpace(a.Str("text"))
+		imgs := images(a)
+		atts := AttachmentIDs(a)
+		// V0.empty-thread-start: a thread may start with no message; it
+		// is made idle, and its agent starts with the first send.
+		empty := text == "" && len(imgs) == 0 && len(atts) == 0
+		if empty && name != "thread.create" {
+			return Result{}, fmt.Errorf("%w: empty message", ErrBadArgs)
+		}
+		t.QuietMerge = "" // V0.200: whoever wrote wants to hear the answer
+		if name == "thread.create" {
+			t.Cwd = a.Str("cwd")
+			if t.Cwd == "" {
+				return Result{}, fmt.Errorf("%w: cwd is required", ErrBadArgs)
+			}
+			t.Model = a.Str("model")
+			t.Effort = a.Str("effort")
+			t.Profile = a.Str("profile")
+			t.Title = a.Str("title")
+			t.Parent = a.Str("parent")
+			if on, _ := a["view"].(bool); on {
+				SetView(t, true)
+			}
+			switch {
+			case t.Title != "":
+			case empty:
+				t.Title, t.TitleAuto = EmptyTitle, TitleAutoEmpty // named by its first message
+			default:
+				t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, V0.press-thread-title (2)
+			}
+			// V0.42: the engine checked that the project exists.
+			if pid := a.Str("projectId"); pid != "" {
+				t.ProjectID, t.ProjectManual = pid, true
+			}
+		}
+		if empty { // only thread.create gets here: nothing to send, no run starts
+			revive(t, v, now)
+			return Result{}, nil
+		}
+		if t.TitleAuto == TitleAutoEmpty && t.TitleBy == "" {
+			t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, from the first message
+		}
+		settled := t.Settle.At != nil
+		if a.Str("from") == "" {
+			if t.Profile == "" {
+				t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
+			}
+			// V0.quota-account-out: the owner's message to a thread whose
+			// account is out is kept for the reset, not sent to a run the
+			// provider refuses.
+			if id, held := holdSend(t, v, text, imgs, atts, now); held {
+				return Result{Events: []Event{heldEvent(t, id)}}, nil // V0.quota-account-out: kept, not sent
+			}
+		}
+		revive(t, v, now)
+		if settled && a.Str("from") != "" {
+			// V0.settle-merge-fixes (4): another agent's message to a
+			// settled thread is answered, and the thread settles again
+			// once its work is done; its own settle Rule fired already.
+			SettleWhenDone(t, ByAgent, now)
+		}
+		if !t.Running && t.Starting == nil {
+			// V0.starting-moves: the agent starts for this message;
+			// the thread moves from the press, not from its first turn.
+			t.Starting = &now
+		}
+		from := a.Str("from")
+		if from == OldViewTyped {
+			from = "" // V0.128: a stale client's View-tab message is an ordinary one
+		}
+		return Result{Effects: []Effect{{Kind: EffectSend, Text: text, Images: imgs, Attachments: atts, From: from}}}, nil
 	}
 }
 
@@ -302,25 +337,16 @@ func register(a *Action) {
 			if by == ByAgent {
 				args["from"], args["parent"] = in.From, in.From
 			}
+			// Who sent it, for an Apply that reads the sender (thread.send's
+			// asker): set here, never taken from the client.
+			args[ArgSentBy], args[ArgActor] = by, in.Actor
 			seen := r.V.SeenAt
-			effs, err := a.Apply(r.T, r.V, args, now)
+			out, err := a.Apply(r.T, r.V, args, now)
 			if err != nil {
 				return Result{}, err
 			}
 			if CanWrite(FieldViewSeen, by, "", "") != nil {
 				r.V.SeenAt = seen
-			}
-			if a.Name == "thread.send" || a.Name == "thread.create" {
-				r.T.LastAsker = ""
-				// Fyr's own messages go in as the owner's too, without a person's actor.
-				if by == ByOwner && (strings.HasPrefix(in.Actor, "device:") || strings.HasPrefix(in.Actor, "local:")) {
-					r.T.LastAsker = in.Actor
-				}
-				if by == ByOwner { // V0.thread-issues: an issue the owner's message gives
-					for _, u := range IssueURLsIn(args.Str("text")) {
-						LinkIssue(r.T, Issue{URL: u, Via: IssueViaOwner}, now)
-					}
-				}
 			}
 			if r.T.Profile == "" {
 				r.T.Profile = "claude"
@@ -329,32 +355,7 @@ func register(a *Action) {
 			if by != ByOwner {
 				ev["by"], ev["from"] = by, in.From
 			}
-			res := Result{Events: []Event{{"command", ev}}}
-			for _, ef := range effs {
-				// The owner's answer to an agent's request (5.10) settles here,
-				// or becomes the Fyr effect it approved.
-				if ef.Kind == EffectRun && ef.Request != nil && !ef.ByOwner {
-					answerEffect(r.T, &res, *ef.Request, ef.Allow, now)
-					continue
-				}
-				if ef.Kind == effectHeld { // V0.quota-account-out: kept, not sent
-					res.Events = append(res.Events, heldEvent(r.T, ef.MessageID))
-					continue
-				}
-				if ef.Kind == EffectAnswered && ef.Asked != nil { // V0.ask-tool
-					answered(&res, *ef.Asked, ef.Answers, ef.Skipped)
-					stageAnswered(r.T, *ef.Asked, ef.Answers) // V0.playbook-moments
-					continue
-				}
-				if ef.Kind == EffectCancelled && ef.Asked != nil { // V0.ask-cancel
-					cancelled(&res, *ef.Asked)
-					if !ef.Asked.Async { // a run waits in its tool call: withdraw it there
-						res.Effects = append(res.Effects, Effect{Kind: EffectCancel, DecisionID: ef.DecisionID})
-					}
-					continue
-				}
-				res.Effects = append(res.Effects, ef)
-			}
+			res := Result{Events: append([]Event{{"command", ev}}, out.Events...), Effects: out.Effects}
 			return res, nil
 		}})
 }
@@ -370,7 +371,7 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			id := a.Str("decisionId")
 			idx := -1
 			for i, d := range t.Decisions {
@@ -379,7 +380,7 @@ func init() {
 				}
 			}
 			if idx < 0 {
-				return nil, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
+				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
 			}
 			d := t.Decisions[idx]
 			e := Effect{Kind: EffectAnswer, DecisionID: id}
@@ -395,28 +396,25 @@ func init() {
 					s, _ := raw[q.Question].(string)
 					if skip[q.Question] {
 						if strings.TrimSpace(s) != "" {
-							return nil, fmt.Errorf("%w: question %q is answered and skipped", ErrBadArgs, q.Question)
+							return Result{}, fmt.Errorf("%w: question %q is answered and skipped", ErrBadArgs, q.Question)
 						}
 						e.Skipped = append(e.Skipped, q.Question)
 						continue
 					}
 					if strings.TrimSpace(s) == "" {
-						return nil, fmt.Errorf("%w: question %q has no answer", ErrBadArgs, q.Question)
+						return Result{}, fmt.Errorf("%w: question %q has no answer", ErrBadArgs, q.Question)
 					}
 					e.Answers[q.Question] = s
 				}
 				for s := range skip {
 					if !slices.Contains(e.Skipped, s) {
-						return nil, fmt.Errorf("%w: %q is not a question of this card", ErrBadArgs, s)
+						return Result{}, fmt.Errorf("%w: %q is not a question of this card", ErrBadArgs, s)
 					}
 				}
 				if len(e.Answers) == 0 {
-					return nil, fmt.Errorf("%w: a card needs an answer to at least one question; cancel it to close it without one", ErrBadArgs)
+					return Result{}, fmt.Errorf("%w: a card needs an answer to at least one question; cancel it to close it without one", ErrBadArgs)
 				}
 				e.Allow = true
-				if d.Async { // V0.ask-tool: nobody waits in a tool call
-					e.Kind, e.Asked = EffectAnswered, &d
-				}
 			} else {
 				e.Allow, _ = a["allow"].(bool)
 			}
@@ -425,18 +423,29 @@ func init() {
 				// checks) is refused, and the ask stays open.
 				if fx := FyrEffects[d.Effect.Action]; e.Allow && fx != nil && fx.Gate != nil {
 					if why := fx.Gate(t, d.Effect.Args); why != "" {
-						return nil, &Rejection{Code: RejectUnavailable, Reason: why}
+						return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 					}
 				}
-				// SPEC 5.10: the agent is not waiting; Fyr runs the effect itself.
-				e.Kind, e.Request = EffectRun, d.Effect
 			}
 			t.Decisions = append(t.Decisions[:idx:idx], t.Decisions[idx+1:]...)
 			if len(t.Decisions) == 0 {
 				t.Decisions = nil
 			}
 			v.SeenAt = now
-			return []Effect{e}, nil
+			var res Result
+			switch {
+			case d.Kind == DecisionEffect:
+				// SPEC 5.10: the agent is not waiting; the owner's answer
+				// settles here, or becomes the Fyr effect it approved.
+				answerEffect(t, &res, *d.Effect, e.Allow, now)
+			case d.Kind == DecisionAsk && d.Async:
+				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
+				answered(&res, d, e.Answers, e.Skipped)
+				stageAnswered(t, d, e.Answers) // V0.playbook-moments
+			default:
+				res.Effects = []Effect{e}
+			}
+			return res, nil
 		}})
 
 	// V0.ask-cancel: the owner closes a question card without answering it.
@@ -451,7 +460,7 @@ func init() {
 			}
 			return "No question to cancel"
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			id := a.Str("decisionId")
 			idx := -1
 			for i, d := range t.Decisions {
@@ -460,18 +469,23 @@ func init() {
 				}
 			}
 			if idx < 0 {
-				return nil, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
+				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
 			}
 			d := t.Decisions[idx]
 			if d.Kind != DecisionAsk {
-				return nil, fmt.Errorf("%w: %q is not a question; answer it instead", ErrBadArgs, id)
+				return Result{}, fmt.Errorf("%w: %q is not a question; answer it instead", ErrBadArgs, id)
 			}
 			t.Decisions = append(t.Decisions[:idx:idx], t.Decisions[idx+1:]...)
 			if len(t.Decisions) == 0 {
 				t.Decisions = nil
 			}
 			v.SeenAt = now
-			return []Effect{{Kind: EffectCancelled, DecisionID: id, Asked: &d}}, nil
+			var res Result
+			cancelled(&res, d)
+			if !d.Async { // a run waits in its tool call: withdraw it there
+				res.Effects = []Effect{{Kind: EffectCancel, DecisionID: id}}
+			}
+			return res, nil
 		}})
 
 	register(&Action{Name: "thread.interrupt", Label: "Stop run", Key: "Escape",
@@ -481,8 +495,8 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) ([]Effect, error) {
-			return []Effect{{Kind: EffectInterrupt}}, nil
+		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
+			return Result{Effects: []Effect{{Kind: EffectInterrupt}}}, nil
 		}})
 
 	register(&Action{Name: "thread.retry", Label: "Retry", Key: "r",
@@ -492,13 +506,13 @@ func init() {
 			}
 			return notArchived(t, v, now)
 		},
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			msg := "The last run stopped with an error (" + t.Failure.Message + "). Continue from where you stopped."
 			revive(t, v, now)
 			if !t.Running && t.Starting == nil {
 				t.Starting = &now
 			}
-			return []Effect{{Kind: EffectSend, Text: msg}}, nil
+			return Result{Effects: []Effect{{Kind: EffectSend, Text: msg}}}, nil
 		}})
 
 	// V0.143: the agent process does not take what Fyr writes; end it and
@@ -510,9 +524,9 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			v.SeenAt = now
-			return []Effect{{Kind: EffectRestart}}, nil
+			return Result{Effects: []Effect{{Kind: EffectRestart}}}, nil
 		}})
 
 	register(&Action{Name: "thread.dismissPR", Label: "Dismiss PR",
@@ -536,20 +550,20 @@ func init() {
 		// V0.36, #32: the change keeps its record and is never shown as an
 		// active PR again. Optional pr/change selects which PR to dismiss; if
 		// it was the main change, another non-dismissed PR becomes main.
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			ref := strings.TrimSpace(a.Str("pr"))
 			if ref == "" {
 				ref = strings.TrimSpace(a.Str("change"))
 			}
 			c := t.PRChange(ref)
 			if c == nil || c.PR == nil {
-				return nil, reject(RejectUnavailable, "No PR")
+				return Result{}, reject(RejectUnavailable, "No PR")
 			}
 			if c.Dismissed {
-				return nil, reject(RejectUnavailable, "The PR is already dismissed")
+				return Result{}, reject(RejectUnavailable, "The PR is already dismissed")
 			}
 			if c.PR.Open() {
-				return nil, reject(RejectUnavailable, "The PR is still open")
+				return Result{}, reject(RejectUnavailable, "The PR is still open")
 			}
 			c.Dismissed = true
 			if t.MainChange == c.ID {
@@ -559,7 +573,7 @@ func init() {
 					t.MainChange = ""
 				}
 			}
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: KindChangeEnd, Label: "End this change",
@@ -580,11 +594,11 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			t.Failure = nil
 			resetAutoResumes(t)
 			v.SeenAt = now
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	// V0.203: Settle settles, now, whatever the thread is doing. A settled
@@ -601,15 +615,15 @@ func init() {
 			}
 			return notArchived(t, v, now)
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			bulk, _ := a["now"].(bool)
 			if bulk && t.PinnedAt != nil {
 				// V0.162: a bulk settle skips a pinned thread; only the
 				// thread's own Settle (or unpin) lets it go.
-				return nil, reject(RejectConflict, "A pinned thread settles only by its own Settle")
+				return Result{}, reject(RejectConflict, "A pinned thread settles only by its own Settle")
 			}
 			if bulk && t.Running {
-				return nil, reject(RejectConflict, "A running thread settles only by its own Settle")
+				return Result{}, reject(RejectConflict, "A running thread settles only by its own Settle")
 			}
 			var fx []Effect
 			for _, m := range t.Outbox {
@@ -623,7 +637,7 @@ func init() {
 			resetAutoResumes(t)
 			v.SeenAt = now
 			Unsnooze(v)
-			return fx, nil
+			return Result{Effects: fx}, nil
 		}})
 
 	// V0.203: the explicit wait. The thread settles when its work is done
@@ -646,9 +660,9 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, _ *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, _ Args, now time.Time) (Result, error) {
 			SettleWhenDone(t, ByOwner, now)
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.unsettle", Label: "Unsettle", Bulk: true,
@@ -659,11 +673,11 @@ func init() {
 			return ""
 		},
 		// #33: clears the settle and every settle Rule, the agent's too.
-		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
 			t.Settle = Settle{}
 			t.SettleAsk = nil
 			DropSettleRules(t)
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.settleWhenMerged", Label: "Settle when merged", Key: "m",
@@ -676,10 +690,10 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			SettleWhenMerged(t, ByOwner, now)
 			v.SeenAt = now
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.snooze", Label: "Snooze", Key: "s", Bulk: true,
@@ -689,15 +703,15 @@ func init() {
 			}
 			return notArchived(t, v, now)
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			until, err := time.Parse(time.RFC3339, a.Str("until"))
 			if err != nil || !until.After(now) {
-				return nil, fmt.Errorf("%w: until must be a future RFC 3339 time", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: until must be a future RFC 3339 time", ErrBadArgs)
 			}
 			Snooze(v, until, now)
 			t.PinnedAt = nil // V0.104
 			v.SeenAt = now
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	// V0.185: until work is done. Off with a reason when no work goes on or
@@ -712,11 +726,11 @@ func init() {
 			}
 			return snoozeDoneReason(t, now)
 		},
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			SnoozeWhenDone(v, now)
 			t.PinnedAt = nil // V0.104
 			v.SeenAt = now
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.unsnooze", Label: "Unsnooze", Bulk: true,
@@ -726,9 +740,9 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(_ *Thread, v *View, _ Args, _ time.Time) ([]Effect, error) {
+		Apply: func(_ *Thread, v *View, _ Args, _ time.Time) (Result, error) {
 			Unsnooze(v)
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	// V0.104: the owner pins a thread above every other; agents cannot.
@@ -745,9 +759,9 @@ func init() {
 			}
 			return notArchived(t, v, now)
 		},
-		Apply: func(t *Thread, _ *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, _ Args, now time.Time) (Result, error) {
 			t.PinnedAt = &now
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.unpin", Label: "Unpin", Bulk: true,
@@ -757,10 +771,10 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
 			t.PinnedAt = nil
 			DropAutoSettle(t) // V0.106: what waited for the pin is dropped, not fired
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.archive", Label: "Archive", Key: "#", Bulk: true,
@@ -778,7 +792,7 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			t.ArchivedAt = &now
 			t.Starting = nil
 			t.MachineWait = nil
@@ -786,7 +800,7 @@ func init() {
 			t.SettleAsk = nil
 			DropSettleRules(t)
 			Unsnooze(v)
-			return []Effect{{Kind: EffectStop}}, nil
+			return Result{Effects: []Effect{{Kind: EffectStop}}}, nil
 		}})
 
 	register(&Action{Name: "thread.unarchive", Label: "Unarchive", Bulk: true,
@@ -796,7 +810,7 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, _ *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, _ Args, now time.Time) (Result, error) {
 			t.ArchivedAt = nil
 			// V0.quota-auto-continue: unarchiving a thread whose quota reset
 			// already passed surfaces the failure for the owner instead of
@@ -813,17 +827,17 @@ func init() {
 				t.Failure = &f
 				t.OverloadRetries, t.OverloadRetriedAt = 0, nil
 			}
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.markSeen", Label: "Mark seen",
 		// SPEC 6.4: up to the activityAt the client showed, never past now.
-		Apply: func(_ *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(_ *Thread, v *View, a Args, now time.Time) (Result, error) {
 			upTo := now
 			if s := a.Str("upTo"); s != "" {
 				t, err := time.Parse(time.RFC3339Nano, s)
 				if err != nil {
-					return nil, fmt.Errorf("%w: upTo must be RFC 3339", ErrBadArgs)
+					return Result{}, fmt.Errorf("%w: upTo must be RFC 3339", ErrBadArgs)
 				}
 				if t.Before(now) {
 					upTo = t
@@ -832,52 +846,52 @@ func init() {
 			if upTo.After(v.SeenAt) {
 				v.SeenAt = upTo
 			}
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.markUnseen", Label: "Mark unseen", Key: "u", Bulk: true,
-		Apply: func(t *Thread, v *View, _ Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			if t.ActivityAt.IsZero() {
 				t.ActivityAt = now
 			}
 			v.SeenAt = t.ActivityAt.Add(-time.Millisecond)
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.setProject", Label: "Move to project", Fields: map[string]Field{"projectId": FieldThreadProject},
 		// SPEC 0.5 V0.23: the engine checks that the project exists.
 		// V0.30: "" unfiles the thread, still by hand, so matching leaves it.
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			if _, ok := a["projectId"].(string); !ok {
-				return nil, fmt.Errorf("%w: projectId is required (\"\" for no project)", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: projectId is required (\"\" for no project)", ErrBadArgs)
 			}
 			t.ProjectID, t.ProjectManual = a.Str("projectId"), true
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.rename", Label: "Rename",
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			s := strings.TrimSpace(a.Str("title"))
 			if s == "" {
-				return nil, fmt.Errorf("%w: empty title", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: empty title", ErrBadArgs)
 			}
 			t.Title, t.TitleBy = s, ByOwner
-			return nil, nil
+			return Result{}, nil
 		}})
 
 	register(&Action{Name: "thread.setView", Label: "Live view", Fields: map[string]Field{"on": FieldThreadView},
 		// SPEC 0.5 V0.37: the agent's prompt and tools change with the next
 		// process, so the host restarts an idle one.
 		Available: notArchived,
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			on, ok := a["on"].(bool)
 			if !ok {
-				return nil, fmt.Errorf("%w: on must be true or false", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: on must be true or false", ErrBadArgs)
 			}
 			if !SetView(t, on) { // V0.60: off drops the view's actions
-				return nil, nil
+				return Result{}, nil
 			}
-			return []Effect{{Kind: EffectRefresh}}, nil
+			return Result{Effects: []Effect{{Kind: EffectRefresh}}}, nil
 		}})
 
 	register(&Action{Name: "thread.handover", Label: "Hand over",
@@ -899,13 +913,13 @@ func init() {
 			}
 			return ""
 		},
-		Apply: func(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			p := a.Str("profile")
 			if p == "" {
-				return nil, fmt.Errorf("%w: profile is required", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: profile is required", ErrBadArgs)
 			}
 			if p == t.Profile {
-				return nil, fmt.Errorf("%w: the thread already runs on %s", ErrBadArgs, p)
+				return Result{}, fmt.Errorf("%w: the thread already runs on %s", ErrBadArgs, p)
 			}
 			// V0.handover-revives-settled: handing over revives a settled or
 			// snoozed thread (keeping Failure until handover.done so a failed
@@ -921,16 +935,16 @@ func init() {
 				eff := a.Str("effort")
 				t.Handover.Effort, e.Effort = &eff, &eff
 			}
-			return []Effect{e}, nil
+			return Result{Effects: []Effect{e}}, nil
 		}})
 
 	register(&Action{Name: "thread.setModel", Label: "Change model",
 		Available: notArchived,
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) ([]Effect, error) {
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			m := a.Str("model")
 			_, hasEffort := a["effort"]
 			if m == "" && !hasEffort {
-				return nil, fmt.Errorf("%w: empty model", ErrBadArgs)
+				return Result{}, fmt.Errorf("%w: empty model", ErrBadArgs)
 			}
 			if m == "" {
 				m = t.Model
@@ -941,7 +955,7 @@ func init() {
 				eff := a.Str("effort")
 				t.Effort, e.Effort = eff, &eff
 			}
-			return []Effect{e}, nil
+			return Result{Effects: []Effect{e}}, nil
 		}})
 }
 

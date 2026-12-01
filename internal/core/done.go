@@ -146,18 +146,18 @@ func prTargetRepo(repo string) string {
 }
 
 // changeDone is the owner's change.done {change} (V0.98 (4)).
-func changeDone(t *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
+func changeDone(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 	c := FindChange(t, strings.TrimSpace(a.Str("change")))
 	if c == nil {
-		return nil, NoChange(a.Str("change"))
+		return Result{}, NoChange(a.Str("change"))
 	}
 	if c.IsDone() {
-		return nil, reject(RejectUnavailable, "%q is already done", c.Title)
+		return Result{}, reject(RejectUnavailable, "%q is already done", c.Title)
 	}
 	c.Done = &DoneMark{At: now, By: ByOwner, Reason: DoneByOwner}
 	c.UpdatedAt = now
 	v.SeenAt = now
-	return nil, nil
+	return Result{}, nil
 }
 
 func init() {
