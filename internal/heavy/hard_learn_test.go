@@ -8,15 +8,16 @@ import (
 	"testing"
 )
 
-const smoke = "yarn smoke > /tmp/s/smoke.log 2>&1; echo exit=$?; tail -15 /tmp/s/smoke.log"
+// V0.heavy-detection: `yarn smoke` is a default now; a repo tool stands in for it.
+const smoke = "tools/qa smoke > /tmp/s/smoke.log 2>&1; echo exit=$?; tail -15 /tmp/s/smoke.log"
 
 func TestHardLearnALearnedClassThatGrewBigWaits(t *testing.T) {
 	b, m, kv := newBook(t)
 	for range LearnAfter {
 		b.Saw(Seen{Thread: "t_a", Command: smoke, At: t0, Memory: 1 << 30})
 	}
-	c := m.Class("cd web && TZ=UTC yarn smoke 2>&1 | tail")
-	if c != "yarn smoke" || !m.Soft(c) {
+	c := m.Class("cd web && TZ=UTC tools/qa smoke 2>&1 | tail")
+	if c != "tools/qa smoke" || !m.Soft(c) {
 		t.Fatalf("class %q soft %v", c, m.Soft(c))
 	}
 	// A run under HardMemory leaves it soft.
