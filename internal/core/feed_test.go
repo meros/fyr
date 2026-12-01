@@ -399,6 +399,48 @@ func TestNoticeRules(t *testing.T) {
 			}
 		},
 	}
+	// V0.merge-train: joining and passing a train is next; breaking it,
+	// or being left out for a conflict, wakes the agent. A push takes the
+	// change out of the train, and an old train's word is then not applied.
+	trainStep := func(t *testing.T, th *Thread, head string, st CondStatus, why string) (*Thread, Result) {
+		t.Helper()
+		return fstep(t, th, Input{Source: Observer(ObsHost), Kind: KindTrainObserved, Args: TrainObservedArgs{PR: fprURL, Head: head, Status: st, Reason: why}}, ct0)
+	}
+	rows["train.moves"] = func(t *testing.T) {
+		th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPending, Head: "aaa1111"}, ct0)
+		th.Feed.Queue = nil
+		th, res := trainStep(t, th, "aaa1111", CondPending, "in merge train train-7 (#7 #8 #9): do not push to catch up with main")
+		n := queued(t, th, "train:"+th.Changes[0].ID)
+		if n.Urgency != Next || wakes(res) || !strings.Contains(n.What, "do not push to catch up") {
+			t.Fatalf("joined: %+v wakes=%v", n, wakes(res))
+		}
+		th.Feed.Queue = nil
+		th, _ = trainStep(t, th, "aaa1111", CondPending, "in merge train train-7 (#7 #8 #9): do not push to catch up with main")
+		if len(th.Feed.Queue) != 0 {
+			t.Fatalf("told twice: %+v", th.Feed.Queue)
+		}
+		th, _ = observePR(t, th, PR{State: "OPEN", Checks: ChecksPending, Head: "bbb2222"}, ct0)
+		if condition(&th.Changes[0], CondTrain) != nil {
+			t.Fatalf("a push left the train condition: %+v", th.Changes[0].Conditions)
+		}
+		th.Feed.Queue = nil
+		th, _ = trainStep(t, th, "aaa1111", CondOK, "passed in train-7")
+		if condition(&th.Changes[0], CondTrain) != nil || len(th.Feed.Queue) != 0 {
+			t.Fatalf("an old head's train was applied: %+v", th.Changes[0].Conditions)
+		}
+	}
+	rows["train.blocks"] = func(t *testing.T) {
+		th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPending, Head: "aaa1111"}, ct0)
+		th.Feed.Queue = nil
+		th, res := trainStep(t, th, "aaa1111", CondFail, "breaks merge train train-7: main + #5 #7 fails the gate")
+		n := queued(t, th, "train:"+th.Changes[0].ID)
+		if n.Urgency != Wake || !wakes(res) || !strings.Contains(n.What, "breaks merge train") {
+			t.Fatalf("broke: %+v wakes=%v", n, wakes(res))
+		}
+		if b := th.Changes[0].Blocking(); b == "" {
+			t.Fatal("a member that broke the train does not block its thread")
+		}
+	}
 	for _, r := range NoticeRules {
 		f := rows[r.Name]
 		if f == nil {

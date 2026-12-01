@@ -6,6 +6,7 @@ import type { HostInfo } from "./hosts.ts";
 import type { OwnerMarks } from "./host-mark.ts";
 import type { DeployProgress } from "./deploy.ts";
 import { decodeStall, type StallInfo } from "./stall.ts";
+import { decodeTrains, type TrainInfo } from "./train.ts";
 import { decodeProject, decodeState, decodeThread } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "./hostfeed.ts";
@@ -53,10 +54,12 @@ interface HostState {
   deploy: DeployProgress | null;
   /** V0.147: the host's newest stall */
   stall: StallInfo | null;
+  /** V0.merge-train: the host's merge trains */
+  trains: TrainInfo[];
 }
 
 export function emptyHost(): HostState {
-  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null };
+  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [] };
 }
 
 export interface Store {
@@ -91,6 +94,8 @@ export interface View extends Store {
   threads: Record<string, Thread>;
   projects: Project[];
   stalls: StallInfo[];
+  /** V0.merge-train: every host's trains */
+  trains: TrainInfo[];
 }
 
 export function initialStore(): Store {
@@ -146,15 +151,16 @@ export function viewOf(s: Store): View {
   const prev = lastView?.v;
   const threads = lastThreads && lastThreads.hosts === s.hosts && lastThreads.hostList === s.hostList ? lastThreads.threads : allThreads(s);
   lastThreads = { hosts: s.hosts, hostList: s.hostList, threads };
-  // V0.app-state-renders: what the projects and stalls are made of. A thread's update gives the hosts a new object but
-  // keeps each host's projects and stall, so the lists (and every row that reads a project) keep their identity.
+  // V0.app-state-renders: what the projects, stalls and trains are made of. A thread's update gives the hosts a new object but
+  // keeps each host's projects, stall and trains, so the lists (and every row that reads a project) keep their identity.
   const parts: unknown[] = [s.hostList, s.projectOrder];
-  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall);
+  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains);
   const sameLists = !!prev && !!lastParts && lastParts.length === parts.length && lastParts.every((x, i) => x === parts[i]);
   lastParts = parts;
   const projects = sameLists ? prev!.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
   const stalls = sameLists ? prev!.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
-  const v: View = { ...s, threads, projects, stalls };
+  const trains = sameLists ? prev!.trains : hostStates(s).flatMap(([, st]) => st.trains ?? []);
+  const v: View = { ...s, threads, projects, stalls, trains };
   lastView = { s, v };
   return v;
 }
@@ -225,7 +231,7 @@ function hostFromSnapshot(prev: HostState | undefined, raw: StateDTO, info: Host
     return cur && !newerProject(cur, q) ? cur : q;
   });
   const profiles = dto.profiles?.length ? dto.profiles : (info.profiles ?? []);
-  return { threads, projects, profiles, actions: dto.actions ?? [], deploy: dto.deploy ?? null, stall: decodeStall(raw.stall, info.name) };
+  return { threads, projects, profiles, actions: dto.actions ?? [], deploy: dto.deploy ?? null, stall: decodeStall(raw.stall, info.name), trains: decodeTrains(raw.trains, info.name) };
 }
 
 export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Store {
@@ -252,7 +258,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
 export function stateForCache(s: Store, now: string): Snapshot {
   const states: Record<string, StateDTO> = {};
   for (const [id, st] of Object.entries(s.hosts) as [HostId, HostState][]) {
-    states[id] = { now, user: s.user, threads: Object.values(st.threads), projects: st.projects, profiles: st.profiles, actions: st.actions, deploy: st.deploy, ...(st.stall ? { stall: st.stall } : {}) };
+    states[id] = { now, user: s.user, threads: Object.values(st.threads), projects: st.projects, profiles: st.profiles, actions: st.actions, deploy: st.deploy, ...(st.stall ? { stall: st.stall } : {}), ...(st.trains?.length ? { trains: st.trains } : {}) };
   }
   return { now, user: s.user, front: s.front, hosts: s.hostList, ...(Object.keys(s.hostMarks).length ? { hostMarks: s.hostMarks } : {}), ...(s.projectOrder ? { projectOrder: s.projectOrder } : {}), states };
 }
@@ -727,6 +733,12 @@ export function setStall(s: Store, host: HostId, raw: unknown): Store {
   const name = s.hostList.find((h) => h.id === host)?.name;
   const st = decodeStall(raw, name);
   return st ? withHost(s, host, (h) => ({ ...h, stall: st })) : s;
+}
+
+/** V0.merge-train: a host's trains from the stream (`{trains}`), replacing what it had. */
+export function setTrains(s: Store, host: HostId, raw: unknown): Store {
+  const name = s.hostList.find((h) => h.id === host)?.name;
+  return withHost(s, host, (h) => ({ ...h, trains: decodeTrains(raw, name) }));
 }
 
 /** V0.39: a deploy progress from the stream, of the host it names (stampDeploy). */

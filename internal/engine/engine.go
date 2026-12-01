@@ -20,6 +20,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/lockwatch"
@@ -48,6 +49,7 @@ type Engine struct {
 	deploy  *deployState     // V0.39
 	stallMu sync.Mutex       // V0.stall-mu: guards stall only, never with e.mu
 	stall   *lockwatch.Stall // V0.147, under stallMu
+	train   trainHost        // V0.merge-train: its own lock, never taken under mu
 	// mu is the core lock (V0.147: watched; held past lockwatch.ExitAfter,
 	// fyrd dumps and exits). Under it the engine calls no other package's
 	// locking method and no callback field: read them before or after.
@@ -166,6 +168,11 @@ type Engine struct {
 	// Slots is the host's pool of slots for heavy jobs (V0.86); set it with
 	// UseSlots. nil: the slot tools say there are none.
 	Slots *slots.Pool
+	// TrainGate runs a merge train's gate (V0.merge-train); nil runs the
+	// repo's scripts/merge-queue.sh. TrainGh reads a head's statuses and
+	// cancels its redundant runner jobs; nil cancels nothing.
+	TrainGate TrainGateFunc
+	TrainGh   github.Runner
 	// Kept: the threads whose processes the launcher's runner kept across
 	// the restart (V0.90); set before Load.
 	Kept       map[string]bool

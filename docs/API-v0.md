@@ -425,6 +425,12 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 - A request other than the stream, `/mcp`, attachments, previews and update files answers `503` with `{"ok": false, "error": "Fyr did not answer in time: …", "code": "host-stalled"}` after 10 s (GET, HEAD) or 60 s (other methods).
 - V0.181: a front that gets that 503 from a host, or a `stall` frame, asks the host for its state; while it gets no answer the host is offline (`hosts[].online: false`, `hosts[].error: "stalled: …"`, a link error of kind `stalled`) and is served from the front's cache, as a host that went away. It is online again when it answers.
 
+## Merge trains (SPEC 8.4, V0.merge-train)
+
+- `GET /api/state` has `trains` (absent without one): the train running now, then the ended ones that ended within 2 h, each `{"repo", "name", "members": [{"pr", "number", "head", "thread", "askedAt"}], "state", "passed"?, "left"?, "culprit"?, "note"?, "runs", "started", "updated"}`. `state` is `waiting` (for a heavy slot), `testing`, `bisecting`, `passed`, `broke` or `error`; `passed` are the PR numbers in merge order.
+- Stream `event: trains` `data: {"trains": [...]}`, the same list, whenever a train moves. A front keeps the newest per host, serves it in that host's state, and sends the frame on with `host: <id>`.
+- Each member's change has the observed condition `train` (`pending`, `ok`, `fail`) with the reason as its text.
+
 ## Providers (SPEC 0.5 V0.50)
 
 `GET /api/state` `profiles` are the providers as launch configs (same ids), each with `cli`, `models` (ids), `modelCaps: [{id, name?, efforts?}]`, `defaultModel`, `defaultEffort?`, `quota: {kind}`; never `env` or a key. `GET /api/profiles` returns the same list alone, for a client after a provider changed.

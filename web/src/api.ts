@@ -55,6 +55,8 @@ interface ApiHandlers {
   deploy?(p: DeployProgress): void;
   /** V0.147: a host's stall */
   stall?(host: HostId, raw: unknown): void;
+  /** V0.merge-train: a host's merge trains moved */
+  trains?(host: HostId, raw: unknown): void;
   /** V0.38: a merge patch against the thread copy with rev === base */
   threadPatch?(p: ThreadPatch): void;
   /** a project made or changed (V0.23); optional for older callers */
@@ -370,6 +372,11 @@ function createHttpApi(): Api {
       const s = frame<{ host?: string }>(m);
       const host = s && hostOfFrame(hostsNow(), s);
       if (s && host) h.stall?.(host.id, { ...s, host: host.name });
+    });
+    es.addEventListener("trains", (m) => {
+      const t = frame<{ host?: string }>(m);
+      const host = t && hostOfFrame(hostsNow(), t);
+      if (t && host) h.trains?.(host.id, t);
     });
     es.addEventListener("deploy", (m) => {
       // Each host's update goes to that host's state; the banner reads the one of the host the front runs in (store.ts).

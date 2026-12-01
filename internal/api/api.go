@@ -165,6 +165,9 @@ type State[T, P, F any] struct {
 	Stall any `json:"stall,omitempty"`
 	// Stalls are a front's hosts' stalls, each with its host (V0.147).
 	Stalls []any `json:"stalls,omitempty"`
+	// Trains are the host's merge trains (V0.merge-train): the running one
+	// and the ended ones still shown.
+	Trains any `json:"trains,omitempty"`
 	// Hosts are a front's hosts (V0.51); a host sends none.
 	Hosts []Host `json:"hosts,omitempty"`
 	// ProjectOrder is the owner's project order, one list of ids across a
