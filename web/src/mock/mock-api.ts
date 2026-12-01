@@ -147,6 +147,16 @@ export function createMockApi(scenario: string): Api {
     if (!h) return null;
     return startHosts.length ? stampProject(p, h) : { ...p, host: p.host || h.name, hostId: h.id };
   };
+  // V0.merge-train: &train=testing|broke|passed gives desk a merge train of four PRs.
+  const trainArg = q.get("train");
+  const trainMember = (n: number) => ({ pr: `https://github.com/acme/web/pull/${n}`, number: n, head: "a".repeat(40), thread: "t_mapperf", askedAt: "" });
+  const mockTrains = trainArg
+    ? [{
+        repo: "acme/web", name: "train-412", members: [412, 415, 418, 420].map(trainMember), state: trainArg,
+        ...(trainArg === "broke" ? { passed: [412, 415], left: [420], culprit: 418, note: "main + #412 #415 #418 fails the gate" } : trainArg === "passed" ? { passed: [412, 415, 418, 420] } : {}),
+        runs: trainArg === "broke" ? 3 : 1, started: new Date(Date.now() - 600_000).toISOString(), updated: new Date().toISOString(),
+      }]
+    : [];
   // Decision 0031 test 8: &sameid=1 (with &hosts=2) gives desk a thread with host-b's thread's id (t_lasso): two records.
   const sameId = (ts: ThreadDTO[]): ThreadDTO[] => {
     if (q.get("sameid") !== "1" || !startHosts.length) return ts;
@@ -171,6 +181,7 @@ export function createMockApi(scenario: string): Api {
         // V0.39: the update in the fixture is desk's, the host the front runs in
         deploy: h.id === deskId && st.deploy ? (startHosts.length ? stampDeploy(st.deploy, h.id) : { ...st.deploy, host: h.id }) : null,
         ...(h.id === deskId && st.stall ? { stall: { ...(st.stall as object), host: h.name } } : {}),
+        ...(h.id === deskId && mockTrains.length ? { trains: mockTrains } : {}),
       };
     }
     return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), states };

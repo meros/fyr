@@ -88,6 +88,7 @@ export function applyHidden(s: View, hidden: Hidden): View {
     projects: linkProjects(shown, hostList),
     hostList,
     stalls: s.stalls.filter((x) => !x.host || !keys.has(x.host)),
+    trains: s.trains.filter((x) => !x.host || !keys.has(x.host)),
   };
 }
 

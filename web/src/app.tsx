@@ -51,6 +51,7 @@ import { HostsContext, ProfilesContext } from "./host-pick-ui.tsx";
 import { HostMarksContext } from "./host-mark-ui.tsx";
 import { DeployBanner } from "./deploy-ui.tsx";
 import { StallBanner } from "./stall-ui.tsx";
+import { TrainBanner } from "./train-ui.tsx";
 import { installPress, Pop } from "./motion-ui.tsx";
 import { installTooltips } from "./tooltip-ui.ts";
 import { Boundary } from "./boundary.tsx";
@@ -132,6 +133,7 @@ function App() {
           status={
             <>
               <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} phone />
+              <TrainBanner trains={store.trains} multiHost={store.hostList.length > 1} phone />
               <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} phone onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
             </>
           }
@@ -167,6 +169,7 @@ function App() {
   return (
     <div class="shell">
       <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} />
+      <TrainBanner trains={store.trains} multiHost={store.hostList.length > 1} />
       <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
       {ctxMenu}
       <PreviewViewer />
