@@ -179,6 +179,15 @@ type Engine struct {
 	// heavyGranted: under heavyMu, thread → the class its hold (since) was
 	// admitted for at the gate (V0.admission-tidy: a heavier one is admitted again).
 	heavyGranted map[string]grantedClass
+	// heldCalls: under heavyMu, thread → its tool calls held at the gate
+	// until admitted (V0.heavy-hold-in-call).
+	heldCalls map[string]map[*heldWait]bool
+	// heldOwed: under heavyMu, the threads whose denied call kept its place
+	// and is owed one wake (the cap, the owner's message).
+	heldOwed map[string]bool
+	// HeavyHoldCap: how long a held call waits before the gate falls back to
+	// a deny; 0 is DefaultHeavyHoldCap.
+	HeavyHoldCap time.Duration
 	// heavyOpen: the threads with a heavy foreground call open, published for
 	// admission, which reads it under the pool's lock (V0.admission-tidy).
 	heavyOpen atomic.Pointer[map[string]bool]

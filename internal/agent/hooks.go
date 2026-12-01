@@ -86,16 +86,28 @@ func (m *Manager) hook(s *session, id string, in cli.Msg) cli.Msg {
 	m.mu.Lock()
 	onBash, jobHint := m.cfg.OnBash, m.cfg.JobHint
 	m.mu.Unlock()
+	var notes []string
 	if c, _ := ti["command"].(string); name == "Bash" && c != "" && onBash != nil && s != nil {
 		u, _ := in["tool_use_id"].(string)
 		bg, _ := ti["run_in_background"].(bool)
 		typ, _ := in["agent_type"].(string)
-		if r := onBash(BashCall{Thread: s.thread, Command: c, ToolUse: u, Background: bg, Subagent: sub != "", Agent: sub, AgentType: typ}); r != "" {
+		// V0.heavy-hold-in-call: the answer may wait until the command is
+		// admitted; the owner's message, Stop or the process's end ends it.
+		held := u
+		if sub != "" {
+			held = "" // a subagent's call is never moved to the background
+		}
+		ctx, done := m.holdCall(s, held)
+		a := onBash(BashCall{Ctx: ctx, Thread: s.thread, Command: c, ToolUse: u, Background: bg, Subagent: sub != "", Agent: sub, AgentType: typ})
+		done(a.Deny == "")
+		if a.Deny != "" {
 			return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse",
-				"permissionDecision": "deny", "permissionDecisionReason": r}}
+				"permissionDecision": "deny", "permissionDecisionReason": a.Deny}}
+		}
+		if a.Note != "" {
+			notes = append(notes, a.Note)
 		}
 	}
-	var notes []string
 	if n := core.GateNudge(name, ti); n != "" { // V0.143
 		notes = append(notes, n)
 	}
@@ -212,7 +224,9 @@ func orNil(v any) any {
 // hook after a compaction (V0.96) only for a process with
 // Fyr's tools, so other processes get no extra round trip.
 func initHooks(feed bool) cli.Msg {
-	h := cli.Msg{"PreToolUse": []cli.Msg{{"matcher": "Bash", "hookCallbackIds": []string{"gate"}}},
+	// V0.heavy-hold-in-call: the gate may hold a heavy command up to its cap;
+	// the CLI's own timeout for the hook is longer.
+	h := cli.Msg{"PreToolUse": []cli.Msg{{"matcher": "Bash", "hookCallbackIds": []string{"gate"}, "timeout": GateHookTimeout}},
 		// V0.subagent-admission: a subagent's end hands what waited for it to the thread's agent.
 		"SubagentStop": []cli.Msg{{"hookCallbackIds": []string{"substop"}}}}
 	if feed {

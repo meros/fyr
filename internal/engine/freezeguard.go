@@ -402,6 +402,9 @@ func (e *Engine) setFrozen(thread string, undeclared bool, why string) {
 
 // slotNotice records a slot event for the thread's agent (decision 0029).
 func (e *Engine) slotNotice(owner string, d map[string]any) {
+	if d["retry"] == true && e.wakeHeld(owner) {
+		return // V0.heavy-hold-in-call: the held call runs the command itself
+	}
 	if d["retry"] == true { // V0.subagent-admission: the held command's actor
 		by, kept := e.routeToSubagent(owner, subWake{retry: true})
 		if kept {

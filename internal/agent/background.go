@@ -69,6 +69,7 @@ func (m *Manager) noteCalls(s *session, msg cli.Msg) {
 		case "tool_result":
 			id, _ := b["tool_use_id"].(string)
 			delete(s.calls, id)
+			delete(s.heldTools, id)
 		}
 	}
 }
@@ -84,6 +85,9 @@ func (m *Manager) movable(s *session) (ids, cmds []string) {
 	}
 	now := time.Now()
 	for id, c := range s.calls {
+		if s.heldTools[id] {
+			continue // V0.heavy-hold-in-call: held at the gate, it runs nothing; the message ends its wait
+		}
 		if c.name != "Bash" {
 			return nil, nil
 		}

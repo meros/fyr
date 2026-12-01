@@ -230,6 +230,7 @@ func (m *Manager) doInterrupt(threadID string) error {
 	if s == nil {
 		return nil
 	}
+	m.endHolds(s, holdOwnerStop) // V0.heavy-hold-in-call: Stop ends a held heavy command's wait
 	ctx, cancel := context.WithTimeout(context.Background(), m.cfg.ControlTimeout)
 	defer cancel()
 	err := s.c.Interrupt(ctx)

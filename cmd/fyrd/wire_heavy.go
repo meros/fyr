@@ -82,7 +82,7 @@ func (w *wiring) wireHeavy() {
 	rerun := &cgroup.RerunClasses{KV: h.st}
 	rerun.Load()
 	calls := &heavy.Calls{} // V0.freeze-controller: what each agent ran, to name its unadmitted work
-	mgr.SetOnBash(func(c agent.BashCall) string {
+	mgr.SetOnBash(func(c agent.BashCall) agent.BashAnswer {
 		now := time.Now()
 		groups.Bash(c.Thread, c.Command)
 		services.Bash(c.Thread, c.Command)
@@ -115,9 +115,12 @@ func (w *wiring) wireHeavy() {
 		groups.Seen(c.Thread, text)
 		stops.Seen(c.Thread, text)
 		if cfg.HeavyGate == "off" {
-			return ""
+			return agent.BashAnswer{}
 		}
-		return eng.HeavyGate(engine.HeavyCall{Thread: c.Thread, Class: class, ToolUse: c.ToolUse, Background: c.Background || heavy.Detached(c.Command), Subagent: c.Subagent, Agent: c.Agent, AgentType: c.AgentType})
+		// V0.heavy-hold-in-call: a command that must wait waits here, in its
+		// tool call, until it is admitted.
+		a := eng.HeavyAdmit(c.Ctx, engine.HeavyCall{Thread: c.Thread, Class: class, ToolUse: c.ToolUse, Background: c.Background || heavy.Detached(c.Command), Subagent: c.Subagent, Agent: c.Agent, AgentType: c.AgentType})
+		return agent.BashAnswer{Deny: a.Deny, Note: a.Note}
 	}, func(thread, toolUse string) { go eng.HeavyDone(thread, toolUse) }) // never on the stream's goroutine: it may grant
 	// V0.subagent-admission: a subagent's admission reaches it, not its parent.
 	eng.SubagentLive = mgr.SubagentLive

@@ -20,6 +20,7 @@ func (m *Manager) read(s *session) {
 		m.heard(s)      // V0.143
 	}
 	<-s.c.Done()
+	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call
 	defer close(s.gone)
 	if p := pipeOf(s); p != nil {
 		p.Forget() // V0.90: this fyrd saw the exit; the runner drops it
