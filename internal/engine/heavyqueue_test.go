@@ -5,6 +5,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -253,5 +254,35 @@ func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
 	e.HeavyDone(a, "a1")
 	if holds(e, b) {
 		t.Fatal("the cancelled call's thread was admitted later")
+	}
+}
+
+// V0.cancel-held-race: the owner's Cancel can land while the held call's first
+// ask is still in heavyGate, as soon as the pool has queued the thread and
+// before the call waits. The call is denied as cancelled; it never runs.
+func TestHeavyQueueCancelDuringTheFirstAskEndsTheCall(t *testing.T) {
+	for i := range 50 {
+		e, _, a, b := heavyEngine(t, 1)
+		e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
+		ch := make(chan HeavyAnswer, 1)
+		go func() {
+			ch <- e.HeavyAdmit(context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
+		}()
+		for !e.queued(b) {
+			runtime.Gosched()
+		}
+		if err := e.HeavyCancel(b); err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+		if got := answer(t, ch); !strings.HasPrefix(got.Deny, "Heavy job (go test ./...): cancelled by the owner; it did not run.") {
+			t.Fatalf("run %d: the cancelled call ran: %+v", i, got)
+		}
+		if countTold(e, b, "The owner cancelled") != 0 {
+			t.Fatalf("run %d: told twice: the deny and a notice", i)
+		}
+		e.HeavyDone(a, "a1")
+		if holds(e, b) {
+			t.Fatalf("run %d: the cancelled call's thread was admitted later", i)
+		}
 	}
 }
