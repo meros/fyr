@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/meros/fyr/internal/agent"
@@ -40,8 +41,8 @@ func (s *Server) handoverExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.WantBrief {
-		if _, code, why := s.Engine.CanHandover(id); code != 200 {
-			api.WriteJSON(w, code, map[string]any{"ok": false, "error": why})
+		if _, err := s.Engine.CanHandover(id); err != nil {
+			writeHandoverErr(w, err)
 			return
 		}
 		targetLabel := req.TargetProfile
@@ -60,9 +61,9 @@ func (s *Server) handoverExport(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, handoverExportResponse{Brief: ag.Brief})
 		return
 	}
-	th, code, why := s.Engine.ExportThread(id)
-	if code != 200 {
-		api.WriteJSON(w, code, map[string]any{"ok": false, "error": why})
+	th, err := s.Engine.ExportThread(id)
+	if err != nil {
+		writeHandoverErr(w, err)
 		return
 	}
 	ag, err := s.HandoverExport(id, false, "")
@@ -109,9 +110,29 @@ type handoverImportRequest struct {
 	Events         []engine.ExportedEvent `json:"events,omitempty"`
 }
 
+// handoverStatus is the HTTP status of an engine handover error
+// (V0.engine-handin): the engine names the kind, the server the code.
+func handoverStatus(err error) int {
+	switch {
+	case errors.Is(err, engine.ErrHandoverNoThread):
+		return 404
+	case errors.Is(err, engine.ErrHandoverUnavailable), errors.Is(err, engine.ErrHandInRefused):
+		return 409
+	case errors.Is(err, engine.ErrHandInInvalid):
+		return 400
+	case errors.Is(err, engine.ErrHandInUnsupported):
+		return 501
+	}
+	return 500
+}
+
+func writeHandoverErr(w http.ResponseWriter, err error) {
+	api.WriteJSON(w, handoverStatus(err), map[string]any{"ok": false, "error": err.Error()})
+}
+
 func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
-	if s.HandoverImport == nil {
-		api.WriteJSON(w, 501, map[string]any{"ok": false, "error": "this host does not support trans-host handover import"})
+	if s.Engine.HandoverIn == nil {
+		writeHandoverErr(w, engine.ErrHandInUnsupported)
 		return
 	}
 	// Allow up to 36 MB JSON body (covers 20 MB base64-encoded session archive + events).
@@ -127,7 +148,7 @@ func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
 	if req.Effort != nil {
 		effort = *req.Effort
 	}
-	tid, actualCwd, pid, wtNote, code, why := s.Engine.PrepareHandIn(r.Context(), engine.HandInSpec{
+	res, err := s.Engine.HandIn(r.Context(), engine.HandInSpec{
 		FromHostID:   req.FromHostID,
 		FromHostName: req.FromHostName,
 		FromThreadID: req.FromThreadID,
@@ -144,12 +165,7 @@ func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
 		PR:           req.PR,
 		Git:          req.Git,
 		Events:       req.Events,
-	})
-	if code != 200 {
-		api.WriteJSON(w, code, map[string]any{"ok": false, "error": why})
-		return
-	}
-	res, err := s.HandoverImport(tid, agent.HandoverInReq{
+	}, agent.HandoverInReq{
 		FromHostID:     req.FromHostID,
 		FromHostName:   req.FromHostName,
 		FromThreadID:   req.FromThreadID,
@@ -167,25 +183,22 @@ func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
 		Conversation:   req.Conversation,
 		Brief:          req.Brief,
 		Git:            req.Git,
-		WorktreeNote:   wtNote,
 		OpenChanges:    req.OpenChanges,
 	})
 	if err != nil {
-		s.Engine.RollbackHandIn(tid)
-		api.WriteJSON(w, 409, map[string]any{"ok": false, "error": err.Error()})
+		writeHandoverErr(w, err)
 		return
 	}
 	if res.NeedBrief {
-		s.Engine.RollbackHandIn(tid)
 		api.WriteJSON(w, 200, map[string]any{"ok": false, "needBrief": true, "note": res.Note})
 		return
 	}
 	api.WriteJSON(w, 200, map[string]any{
 		"ok":        true,
-		"threadId":  tid,
+		"threadId":  res.ThreadID,
 		"rung":      res.Rung,
 		"note":      res.Note,
-		"cwd":       actualCwd,
-		"projectId": pid,
+		"cwd":       res.Cwd,
+		"projectId": res.ProjectID,
 	})
 }
