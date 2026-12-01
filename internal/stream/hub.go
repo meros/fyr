@@ -27,7 +27,9 @@ const (
 	// FrameQuotaReset reports that a provider's quota window reset passed for a
 	// thread (V0.quota-reset-wake), so the front can push if it still waits.
 	FrameQuotaReset = "quotaReset"
-	FrameEvent      = "event"
+	// FrameTrains are the host's merge trains (V0.merge-train).
+	FrameTrains = "trains"
+	FrameEvent  = "event"
 )
 
 // Frame is one Server-Sent Event.

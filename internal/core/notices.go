@@ -67,12 +67,14 @@ var NoticeRules = []NoticeRule{
 	{Name: "task.stopped", Urgency: Next, OnReduce: taskStopNotices},                // V0.stop-ends-background
 	{Name: "task.report", Urgency: Wake, Budget: true, OnReduce: reportLostNotices}, // V0.stall-on-row (2)
 	{Name: "runrequest", Urgency: Next, OnReduce: runRequestNotices},
-	{Name: "mergetext", Urgency: Wake, OnReduce: mergeTextNotices},          // V0.settle-merge-fixes (1)
-	{Name: "overload.retry", Urgency: Wake, OnReduce: overloadRetryNotices}, // V0.overload-retry
-	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices}, // V0.quota-auto-continue
-	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                  // V0.prompt-fits-setup
-	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},        // V0.no-progress
-	{Name: "split", Urgency: Next, OnReduce: splitNotices},                  // V0.thread-focus
+	{Name: "mergetext", Urgency: Wake, OnReduce: mergeTextNotices},                                                           // V0.settle-merge-fixes (1)
+	{Name: "overload.retry", Urgency: Wake, OnReduce: overloadRetryNotices},                                                  // V0.overload-retry
+	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices},                                                  // V0.quota-auto-continue
+	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                                                                   // V0.prompt-fits-setup
+	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},                                                         // V0.no-progress
+	{Name: "split", Urgency: Next, OnReduce: splitNotices},                                                                   // V0.thread-focus
+	{Name: "train.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, true) }}, // V0.merge-train
+	{Name: "train.moves", Urgency: Next, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, false) }},
 }
 
 // EventSlot is the event of a slot for a heavy job that became the

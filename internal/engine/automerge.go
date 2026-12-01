@@ -121,8 +121,8 @@ func (e *Engine) autoApprove(id string) {
 	var asks []core.AutoMergeArgs
 	if t != nil && len(t.Decisions) > 0 && len(e.autoMerge) > 0 {
 		for _, a := range core.AutoMergeAsks(t) {
-			if e.autoMerge[core.RepoKey(a.Repo)] {
-				asks = append(asks, a)
+			if e.autoMerge[core.RepoKey(a.Repo)] && !e.trainHoldsLocked(a.Repo, decisionByID(t, a.Decision)) {
+				asks = append(asks, a) // V0.merge-train: a passed train merges in its order
 			}
 		}
 	}
@@ -132,4 +132,13 @@ func (e *Engine) autoApprove(id string) {
 			log.Printf("thread %s: auto-merge %s: %v", id, a.Decision, err)
 		}
 	}
+}
+
+func decisionByID(t *core.Thread, id string) core.Decision {
+	for _, d := range t.Decisions {
+		if d.ID == id {
+			return d
+		}
+	}
+	return core.Decision{}
 }

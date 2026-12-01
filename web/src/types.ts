@@ -436,6 +436,8 @@ export interface StateDTO {
   projectOrder?: string[];
   /** V0.147: a host's newest stall of the last 24 h */
   stall?: unknown;
+  /** V0.merge-train: a host's merge trains */
+  trains?: unknown;
 }
 
 export interface FyrEvent {

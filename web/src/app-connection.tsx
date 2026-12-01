@@ -21,6 +21,7 @@ import {
   setProjectOrder,
   setDeploy,
   setStall,
+  setTrains,
   type Store,
   applyThreadPatch,
   moveHostInStore,
@@ -120,6 +121,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       projectOrder: (ids) => batch((s) => setProjectOrder(s, ids)),
       deploy: (p) => batch((s) => setDeploy(s, p)),
       stall: (host, raw) => batch((s) => setStall(s, host, raw)),
+      trains: (host, raw) => batch((s) => setTrains(s, host, raw)),
       hosts: (hs) => batch((s) => setHosts(s, hs)),
       hostMarks: (m) => batch((s) => ({ ...s, hostMarks: m })), // V0.171
       conn: (c) => batch((s) => setConn(s, c)),

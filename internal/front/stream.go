@@ -191,7 +191,7 @@ func (f *Front) load(l *link, st map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	env := map[string]any{}
-	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update"} {
+	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains"} {
 		if v, ok := st[k]; ok {
 			env[k] = v
 		}
@@ -364,6 +364,18 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			what, _ := d["what"].(string)
 			f.suspect(l, "the host reported a stall: "+what)
 		}
+	case stream.FrameTrains: // V0.merge-train: the host's trains, a list; kept for a reload
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			if ts, _ := d["trains"].([]any); len(ts) > 0 {
+				l.env["trains"] = ts
+			} else {
+				delete(l.env, "trains")
+			}
+			l.dirty = true
+			f.mu.Unlock()
+		}
+		f.publishFrame(l, ev, data)
 	case stream.FrameQuotaReset: // V0.quota-reset-wake: push if the thread still waits after the window reset
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
