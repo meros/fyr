@@ -29,10 +29,44 @@ type Call struct {
 	At      time.Time
 }
 
-// Calls keeps each thread's latest Bash commands.
+// Calls keeps each thread's latest Bash commands, and the folder its shell is
+// in after them.
 type Calls struct {
-	mu sync.Mutex
-	by map[string][]Call
+	mu  sync.Mutex
+	by  map[string][]Call
+	dir map[string]string
+}
+
+// Dir is the folder thread's shell is in (V0.heavy-detection: where a `yarn
+// smoke` finds its package.json): base, the thread's folder, moved by each
+// `cd` its commands ran. The CLI keeps the shell's folder between calls.
+func (c *Calls) Dir(thread, base string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if d, ok := c.dir[thread]; ok {
+		return d
+	}
+	return base
+}
+
+// Moved follows the `cd`s of command, run in from; a `cd` that cannot be told
+// (a variable) makes the folder unknown until the next absolute one.
+func (c *Calls) Moved(thread, from, command string) {
+	d := from
+	for _, seg := range segments(message.ReplaceAllString(command, " ''")) {
+		if m := cdTo.FindStringSubmatch(seg); m != nil {
+			d = Chdir(d, m[1])
+		}
+	}
+	if d == from {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.dir == nil {
+		c.dir = map[string]string{}
+	}
+	c.dir[thread] = d
 }
 
 // Note records a command the thread ran at at.
@@ -108,5 +142,6 @@ func (c *Calls) Repeat(thread, command string, at time.Time) string {
 func (c *Calls) Forget(thread string) {
 	c.mu.Lock()
 	delete(c.by, thread)
+	delete(c.dir, thread)
 	c.mu.Unlock()
 }

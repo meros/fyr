@@ -395,3 +395,26 @@ func TestEpisodeFrozenEndsWhenTheWorkIsGone(t *testing.T) {
 		t.Fatalf("a frozen episode whose work is gone goes on: ends %+v", s.ends)
 	}
 }
+
+// V0.heavy-detection: an episode whose memory crossed the threshold says so
+// when it ends (its command is then learned at once); one on CPU alone does not.
+func TestHeavyDetectionAnEpisodeOverMemoryIsMarked(t *testing.T) {
+	s := newSim(t)
+	s.seed("t_a", 0.9*gb)
+	s.run("t_a", 50, 0.1, 2.4*gb)
+	s.run("t_a", 50, 0.1, 1.2*gb) // falls under the threshold before it ends
+	s.run("t_a", 120, 0.03, 0.9*gb)
+	s.seed("t_b", 0.9*gb)
+	s.run("t_b", 50, 2, 0.9*gb)
+	s.run("t_b", 120, 0.03, 0.9*gb)
+	got := map[string]bool{}
+	for _, e := range s.ends {
+		got[e.Thread] = e.MemOver
+	}
+	if v, ok := got["t_a"]; !ok || !v {
+		t.Fatalf("memory episode: %+v", s.ends)
+	}
+	if v, ok := got["t_b"]; !ok || v {
+		t.Fatalf("cpu episode: %+v", s.ends)
+	}
+}
