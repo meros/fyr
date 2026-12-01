@@ -12,6 +12,7 @@ import (
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/heavy"
 	"github.com/meros/fyr/internal/mcp"
@@ -49,10 +50,10 @@ type wiring struct {
 	detector     *cgroup.Detector
 	eng          *engine.Engine
 	fe           *runningFront
-	gh           github.Runner
-	ghBudget     *github.Budget
-	ghMeter      *github.Meter
-	ghView       func() github.MeterView
+	gh           ghclient.Runner
+	ghBudget     *ghclient.Budget
+	ghMeter      *ghclient.Meter
+	ghView       func() ghclient.MeterView
 	groups       *cgroup.JobGroups
 	stops        *cgroup.ProcStops // V0.guard-finish: nil with the cgroup tree
 	health       []deploy.Check
@@ -64,7 +65,7 @@ type wiring struct {
 	n            int
 	old          *oldListeners
 	peerEnvPtr   atomic.Pointer[peer.Env]
-	pollGh       github.Runner
+	pollGh       ghclient.Runner
 	pool         *slots.Pool
 	prDetails    *github.Details
 	quotas       *quota.Service

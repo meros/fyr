@@ -1,4 +1,4 @@
-package github
+package ghclient
 
 // V0.173: conditional REST reads. GitHub does not count an answer of 304
 // Not Modified against the rate limit, so a poll that sends the ETag of its
@@ -102,8 +102,8 @@ func header(head, name string) string {
 	return ""
 }
 
-// resetETags empties the cache (tests).
-func resetETags() {
+// ResetETags empties the cache, for tests here and in internal/github.
+func ResetETags() {
 	etagMu.Lock()
 	etags = map[string]etagEntry{}
 	etagMu.Unlock()

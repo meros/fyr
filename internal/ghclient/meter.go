@@ -1,4 +1,4 @@
-package github
+package ghclient
 
 // V0.173: what this host spends of the account's GitHub API limits. Every
 // gh call fyrd makes goes through one Meter, which counts it by kind and

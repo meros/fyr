@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
 // IssueSource is what the poller needs from the engine for linked issues.
@@ -49,7 +50,7 @@ func (b batchIssue) issue(at time.Time) (core.Issue, bool) {
 
 // FetchIssues reads issues (URLs of one repo) in one query and returns
 // each one GitHub answered, by URL.
-func FetchIssues(ctx context.Context, gh Runner, repo string, urls []string) (map[string]core.Issue, error) {
+func FetchIssues(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string]core.Issue, error) {
 	owner, name, ok := strings.Cut(core.RepoKey(repo), "/")
 	if !ok {
 		return nil, fmt.Errorf("not a repo: %s", repo)
@@ -130,7 +131,7 @@ func (p *Poller) pollIssues(ctx context.Context, src IssueSource) {
 		for len(ts) > 0 {
 			chunk := ts[:min(BatchMax, len(ts))]
 			ts = ts[len(chunk):]
-			if errors.Is(p.readIssues(ctx, src, rk, chunk, now), ErrBudget) {
+			if errors.Is(p.readIssues(ctx, src, rk, chunk, now), ghclient.ErrBudget) {
 				return
 			}
 		}
@@ -148,7 +149,7 @@ func (p *Poller) readIssues(ctx context.Context, src IssueSource, repo string, t
 	}
 	got, err := FetchIssues(c, p.Gh, repo, urls)
 	if err != nil {
-		if !errors.Is(err, ErrBudget) {
+		if !errors.Is(err, ghclient.ErrBudget) {
 			log.Printf("issues %s: %v", repo, err) // transient: read again at the next poll
 		}
 		return err

@@ -1,0 +1,131 @@
+package github
+
+// Which of a PR's checks gate its merge, and in which state.
+
+import (
+	"strings"
+)
+
+// The states CheckState gives a check.
+const (
+	checkFail    string = "fail"
+	checkRunning string = "running"
+)
+
+// Counts reports whether a check gates a merge (V0.advisory-checks): every
+// check does but an advisory one, whose name ends in "(advisory)". A
+// self-hosted runner that is asleep keeps such a check queued for hours, and
+// GitHub ends no queued job by itself. Every place that decides whether CI
+// passed for a merge reads the checks through it: the PR's checks (fromView,
+// for the poll, the merge ask and auto-merge), the detail's summary and the
+// host's last look before it merges (MergeBlock). The detail still lists an
+// advisory check with its state.
+func Counts(name string) bool {
+	return !strings.HasSuffix(strings.ToLower(strings.TrimSpace(name)), "(advisory)")
+}
+
+// gating is the detail's checks that gate a merge (Gating).
+func (d Detail) gating() []Check { return Gating(d.Checks) }
+
+// Gating is the checks of one head that gate a merge: every check but an
+// advisory one (Counts), a cancelled run that a newer run of the same check
+// replaced (V0.ci-superseded-checks), and one of a fallback pair that the
+// other settled (localFallback). Every place that decides whether CI passed
+// reads the checks through it: the poll and the merge ask (fromView), the
+// detail's summary and the host's last look before it merges (MergeBlock).
+func Gating(cs []Check) []Check {
+	out := make([]Check, 0, len(cs))
+	for i, c := range cs {
+		if Counts(c.Name) && !superseded(cs, i) && !localFallback(cs, i) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// superseded reports whether cs[i] is a cancelled run that a newer run of
+// the same check (same name, same workflow) on the head replaced: marking a
+// PR ready, a re-run or a second event starts the workflow again, and its
+// concurrency group cancels the older run, which GitHub keeps in the
+// rollup. A run with no start time is replaced by any run that was not
+// cancelled.
+func superseded(cs []Check, i int) bool {
+	c := cs[i]
+	if !strings.EqualFold(c.Conclusion, "CANCELLED") {
+		return false
+	}
+	for j, o := range cs {
+		if j == i || o.Name != c.Name || o.Workflow != c.Workflow {
+			continue
+		}
+		if c.StartedAt != nil && o.StartedAt != nil {
+			if o.StartedAt.After(*c.StartedAt) {
+				return true
+			}
+		} else if !strings.EqualFold(o.Conclusion, "CANCELLED") {
+			return true
+		}
+	}
+	return false
+}
+
+// LocalPrefix names a commit status that stands in for a check of the same
+// name (scripts/ci-local.sh posts local/test for the runner's test).
+const LocalPrefix = "local/"
+
+// localFallback reports whether cs[i] is one of a pair "X" (the runner's
+// check) and "local/X" (the same gate run on a host, a fallback) that does
+// not count because the other one settled it (V0.ci-superseded-checks):
+// the runner's X passed, so local/X does not count, whatever it says (a red
+// local gate is load on that host); or local/X passed while X has not
+// finished (the runner is down, the job stays queued), or X was cancelled
+// (the merge queue, V0.merge-queue, cancels a PR's own run once a merge train
+// that holds its head passed and posted local/X), so X does not count.
+// A failed X always counts: a red runner check is fixed or re-run there,
+// not outvoted by a host.
+func localFallback(cs []Check, i int) bool {
+	c := cs[i]
+	if name, ok := strings.CutPrefix(c.Name, LocalPrefix); ok {
+		for _, o := range cs {
+			if o.Name == name && o.State == "pass" {
+				return true
+			}
+		}
+		return false
+	}
+	if c.State != checkRunning && !strings.EqualFold(c.Conclusion, "CANCELLED") {
+		return false
+	}
+	for _, o := range cs {
+		if o.Name == LocalPrefix+c.Name && o.State == "pass" {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckState reads a CheckRun (status, conclusion) or a commit status (state)
+// as fail, running, pass or skipped.
+func CheckState(typename, status, conclusion, state string) string {
+	if typename == "StatusContext" || (status == "" && state != "") {
+		switch strings.ToUpper(state) {
+		case "SUCCESS":
+			return "pass"
+		case "PENDING", "EXPECTED":
+			return "running"
+		default:
+			return "fail"
+		}
+	}
+	if strings.ToUpper(status) != "COMPLETED" {
+		return "running"
+	}
+	switch strings.ToUpper(conclusion) {
+	case "SUCCESS":
+		return "pass"
+	case "NEUTRAL", "SKIPPED", "STALE":
+		return "skipped"
+	default:
+		return "fail"
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
 // BatchMax is the most PRs one query reads.
@@ -26,7 +27,7 @@ const prFields = `state mergeable reviewDecision title headRefName headRefOid ba
 // FetchViews reads the PRs (URLs of one repo) in one query and returns, by
 // URL, each one's JSON in gh pr view's shape. A PR GitHub did not return
 // is absent.
-func FetchViews(ctx context.Context, gh Runner, repo string, urls []string) (map[string][]byte, error) {
+func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string][]byte, error) {
 	owner, name, ok := strings.Cut(core.RepoKey(repo), "/")
 	if !ok {
 		return nil, fmt.Errorf("not a repo: %s", repo)

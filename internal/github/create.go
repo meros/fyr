@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
 // CreatePRReq is what gh pr create takes (V0.pr-create-tool).
@@ -23,7 +24,7 @@ type CreatePRReq struct {
 
 // CreatePR opens a GitHub pull request with gh pr create and returns its
 // canonical PR URL (V0.pr-create-tool).
-func CreatePR(ctx context.Context, gh Runner, req CreatePRReq) (string, error) {
+func CreatePR(ctx context.Context, gh ghclient.Runner, req CreatePRReq) (string, error) {
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
 		return "", errors.New("title is required")

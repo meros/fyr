@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
 const headA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
@@ -68,7 +69,7 @@ func TestFetchReadsReadyFields(t *testing.T) {
 }
 
 // baseMoved answers gh: the first `fails` merges are refused with err.
-func baseMoved(fails int, msg string) (*int, Runner) {
+func baseMoved(fails int, msg string) (*int, ghclient.Runner) {
 	merges := 0
 	view := `{"state":"OPEN","mergeStateStatus":"CLEAN","mergeable":"MERGEABLE","headRefOid":"` + headA + `",` + greenRollup + `}`
 	return &merges, func(_ context.Context, args ...string) ([]byte, error) {

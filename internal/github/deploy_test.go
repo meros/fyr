@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
 // byArgs answers gh calls by a substring of the joined arguments and records them.
@@ -233,7 +234,7 @@ func TestDeploysRepoKnownReadsTheCommit(t *testing.T) {
 // V0.173: a deployment whose status is final is not read again; a pending
 // one is.
 func TestFinalStatusNotReadAgain(t *testing.T) {
-	resetETags()
+	ghclient.ResetETags()
 	b := &byArgs{out: map[string]string{
 		"repos/o/fin/deployments?sha=m1": `[{"id": 71, "sha": "m1", "environment": "production"}, {"id": 72, "sha": "m1", "environment": "staging"}]`,
 		"deployments/71/statuses":        `[{"state": "success", "environment_url": "https://app"}]`,
@@ -283,5 +284,5 @@ func TestDeployWatchBacksOff(t *testing.T) {
 func resetDeployCaches() {
 	repoDeploys.Range(func(k, _ any) bool { repoDeploys.Delete(k); return true })
 	finalStatus.Range(func(k, _ any) bool { finalStatus.Delete(k); return true })
-	resetETags()
+	ghclient.ResetETags()
 }

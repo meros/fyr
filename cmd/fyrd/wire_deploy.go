@@ -18,6 +18,7 @@ import (
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/session"
@@ -66,11 +67,11 @@ func (w *wiring) wireDeploy() {
 	// rate limited; the updater, merges, re-runs and the PR tab run.
 	// V0.persist-runtime-state: GitHub caches, budget and poller state survive restarts.
 	github.UseCache(h.st)
-	ghBudget := &github.Budget{KV: h.st}
-	ghMeter := &github.Meter{OnRate: ghBudget.SetRate}
-	metered := ghMeter.Wrap(github.Gh)
-	gh, pollGh := ghBudget.Runner(metered, github.Act), ghBudget.Runner(metered, github.Poll)
-	go ghMeter.Run(ctx, github.Gh)
+	ghBudget := &ghclient.Budget{KV: h.st}
+	ghMeter := &ghclient.Meter{OnRate: ghBudget.SetRate}
+	metered := ghMeter.Wrap(ghclient.Gh)
+	gh, pollGh := ghBudget.Runner(metered, ghclient.Act), ghBudget.Runner(metered, ghclient.Poll)
+	go ghMeter.Run(ctx, ghclient.Gh)
 	// V0.release-without-gh: releases are read over HTTPS, no gh; a token
 	// (github.env, else gh's login when gh is there) is optional.
 	// V0.updater-token-only: github.env's token is the updater's alone.
@@ -188,11 +189,11 @@ func (w *wiring) wireBackground() {
 	pollGh := w.pollGh
 	sampler := w.sampler
 	tree := w.tree
-	ghView := func() github.MeterView { v := ghMeter.View(); v.Paused = ghBudget.Paused(); return v }
+	ghView := func() ghclient.MeterView { v := ghMeter.View(); v.Paused = ghBudget.Paused(); return v }
 	prDetails := &github.Details{Gh: gh} // V0.43: the PR tab's details, cached 30 s
 	poller := &github.Poller{Gh: pollGh, Src: engine.PRWatch{E: eng}, KV: h.st}
 	createPR := func(ctx context.Context, req github.CreatePRReq) (string, error) {
-		r := ghBudget.Runner(ghMeter.Wrap(github.GhIn(req.Dir)), github.Act)
+		r := ghBudget.Runner(ghMeter.Wrap(ghclient.GhIn(req.Dir)), ghclient.Act)
 		return github.CreatePR(ctx, r, req)
 	}
 	eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Gh: gh, PR: prDetails, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, CreatePR: createPR}
