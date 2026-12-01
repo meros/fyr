@@ -1,0 +1,9 @@
+# V0.guard-tick-split: the guard's tick is split by concern, and freezeGuard reads as its steps
+
+→ V0.guard-tick. No behaviour changes.
+
+`internal/guard/tick.go` had grown to some 1,100 lines: the tick's types, the ask/answer replay, and every rule of the freeze, thaw, wake, turn, rerun, gate and memory notice in one file, with `freezeGuard` alone some 240 lines of about thirty branches. A reader looking for one rule had to read past all the others.
+
+1. `tick.go` keeps the tick's types (`Kind`, `Decision`, `Answer`, `View`, `Can`, `Inputs`, `State`) and the ask/answer replay (`Tick`, `Run`, `Waits`, `ask`, the `stop` panic) unchanged. The rest moves, word for word, by concern: `tick_freeze.go` (freezeGuard, freezeJob, freezeVictim, cycled), `tick_thaw.go` (the thaws, the wake rule, roomToThaw, frozenFor), `tick_undeclared.go` (freezeUndeclared), `tick_turns.go` (startTurns, nextTurn, frozenParts), `tick_rerun.go` (rerunEntry, shortJob, rerunKill), `tick_gate.go` (releaseGate, gateRoom) and `tick_memory.go` (memoryGuard).
+2. `freezeGuard` is now its steps in order, each a named method: `trackEpisode` (short, the wake cap and clock), `judgeFreezes` (keep, thaw or keep past FreezeMax), `rerunStuck`, `wake`, the turns, `releaseGate`, `applyThaws`, `tellKept`, `endBeforeOomd` and `freezeMore` (with `flagNow` for the fast flag). Each step emits its decisions in the same order as before, and the state each reads is what it read before (the wake reads the last wake from before this tick's, the heavy-work count reads the freezes from the tick's start), so the decisions a tick returns are the same; the existing tick tests check that.
+3. The Decision and Answer unions and the replay by `panic(stop{})` stay as they are: they are the hardest-won part of the guard, and rewriting them is a separate question.

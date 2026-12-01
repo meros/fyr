@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/cdp"
 )
 
 // V0.desktop-chromium: the Linux app's window is a Chromium app window
@@ -178,7 +180,7 @@ func (w *Chrome) Quit() {
 	}
 	_ = r.c.call("", "Browser.close", nil, nil)
 	select {
-	case <-r.c.done:
+	case <-r.c.Done():
 	case <-time.After(3 * time.Second):
 		if r.cmd != nil && r.cmd.Process != nil {
 			r.cmd.Process.Kill()
@@ -263,10 +265,10 @@ func (w *Chrome) launch(boot string) error {
 		return err
 	}
 	r := &chromeRun{cmd: cmd, ctxs: map[int]execCtx{}, popups: map[string]string{}, stop: make(chan struct{}), bounds: w.Size}
-	r.c = newCDP(rd, wr, func(m cdpMsg) { w.event(r, m) })
+	r.c = newCDP(rd, wr, func(m cdp.Msg) { w.event(r, m) })
 	w.run = r
 	go func() {
-		<-r.c.done
+		<-r.c.Done()
 		close(r.stop)
 		rd.Close()
 		wr.Close()
@@ -284,34 +286,17 @@ func (w *Chrome) launch(boot string) error {
 }
 
 func (w *Chrome) startProcess(args []string) (*exec.Cmd, io.ReadCloser, io.WriteCloser, error) {
-	// Chromium reads commands on fd 3 and writes on fd 4.
-	inR, inW, err := os.Pipe()
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	outR, outW, err := os.Pipe()
-	if err != nil {
-		inR.Close()
-		inW.Close()
-		return nil, nil, nil, err
-	}
 	cmd := exec.Command(w.Exec, args...)
-	cmd.ExtraFiles = []*os.File{inR, outW}
 	cmd.Env = os.Environ()
 	if w.activate != "" {
 		cmd.Env = append(cmd.Env, "XDG_ACTIVATION_TOKEN="+w.activate)
 		w.activate = ""
 	}
-	if err := cmd.Start(); err != nil {
-		inR.Close()
-		inW.Close()
-		outR.Close()
-		outW.Close()
+	rd, wr, err := cdp.Start(cmd) // Chromium reads commands on fd 3 and writes on fd 4
+	if err != nil {
 		return nil, nil, nil, err
 	}
-	inR.Close()
-	outW.Close()
-	return cmd, outR, inW, nil
+	return cmd, rd, wr, nil
 }
 
 func (w *Chrome) origin() string {
@@ -322,7 +307,7 @@ func (w *Chrome) origin() string {
 }
 
 // event handles one event of the browser, in order.
-func (w *Chrome) event(r *chromeRun, m cdpMsg) {
+func (w *Chrome) event(r *chromeRun, m cdp.Msg) {
 	switch m.Method {
 	case "Target.attachedToTarget":
 		var p struct {
@@ -639,15 +624,5 @@ func (w *Chrome) bringForward(r *chromeRun) {
 // FindChromium is the Chromium the app starts: the one the package was built
 // with, else one on PATH.
 func FindChromium(built string) string {
-	if built != "" {
-		if _, err := os.Stat(built); err == nil {
-			return built
-		}
-	}
-	for _, n := range []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome"} {
-		if p, err := exec.LookPath(n); err == nil {
-			return p
-		}
-	}
-	return ""
+	return cdp.Find(built, "chromium", "chromium-browser", "google-chrome-stable", "google-chrome")
 }
