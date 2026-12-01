@@ -168,7 +168,7 @@ func (e *Engine) trainCandidates() (map[string][]mergetrain.Member, map[string]s
 				c := &t.Changes[i]
 				// A stacked PR lands on its parent, not main: the train's
 				// status would not hold for it (V0.merge-queue (4)).
-				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != "OPEN" || c.PR.Stacked ||
+				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != core.PROpen || c.PR.Stacked ||
 					c.PR.Checks != core.ChecksPending || !core.SameHead(c.PR.Head, head) {
 					continue
 				}
@@ -492,7 +492,7 @@ func (e *Engine) mergeAskOpenLocked(m mergetrain.Member) bool {
 	for i := range t.Changes {
 		c := &t.Changes[i]
 		if c.PR != nil && c.PR.URL == m.PR {
-			open = c.PR.State == "OPEN" && core.SameHead(c.PR.Head, m.Head)
+			open = c.PR.State == core.PROpen && core.SameHead(c.PR.Head, m.Head)
 		}
 	}
 	if !open {

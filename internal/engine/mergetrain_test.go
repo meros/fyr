@@ -25,7 +25,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	head := func(n int) string { return fmt.Sprintf("%040d", n) }
 	url := func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) }
 	ids := map[int]string{}
-	observe := func(n int, st string, checks core.Checks) {
+	observe := func(n int, st core.PRState, checks core.Checks) {
 		coretest.Patch(h.e, ids[n], func(t *core.Thread, now time.Time) []core.Event {
 			core.PRObserved(t, core.PR{URL: url(n), Repo: repo, Number: n, State: st, Checks: checks, Head: head(n), MergeState: "CLEAN"}, now)
 			return nil
@@ -34,7 +34,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	for n := 1; n <= 4; n++ {
 		ids[n] = h.create(fmt.Sprintf("pr %d", n))
 		h.wait(ids[n], "done", state(core.Done))
-		observe(n, "OPEN", core.ChecksPending)
+		observe(n, core.PROpen, core.ChecksPending)
 		c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
 		if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr {
 			t.Fatalf("change_request #%d: %s", n, out)
@@ -133,14 +133,14 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": repo, "on": true}); !r.OK {
 		t.Fatalf("set: %+v", r)
 	}
-	observe(2, "OPEN", core.ChecksPass)
+	observe(2, core.PROpen, core.ChecksPass)
 	time.Sleep(100 * time.Millisecond)
 	if h.r.n() != 0 {
 		t.Fatalf("#2 merged before #1: %d", h.r.n())
 	}
-	observe(1, "OPEN", core.ChecksPass)
+	observe(1, core.PROpen, core.ChecksPass)
 	eventually(t, "#1 merged", func() bool { return h.r.n() == 1 })
-	observe(1, "MERGED", core.ChecksPass)
+	observe(1, core.PRMerged, core.ChecksPass)
 	h.e.nudgeTrainOrder()
 	eventually(t, "#2 merged after #1", func() bool { return h.r.n() == 2 })
 }
