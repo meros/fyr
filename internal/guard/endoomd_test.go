@@ -77,11 +77,26 @@ func TestEndBeforeOomdKillsTheLargestRunningWorkButTheOldest(t *testing.T) {
 	if !slices.ContainsFunc(h.applied, func(d Decision) bool { return d.Kind == Release && d.Thread == "c" }) {
 		t.Fatalf("c's hold not released: %v", h.kinds())
 	}
-	// The oldest alone is never ended.
+}
+
+// V0.oomd-oldest: when the oldest is the only heavy work its job is ended,
+// not left for oomd, which would kill its whole scope with the agent (30 Nov
+// 11:21). A service is still never ended.
+func TestEndBeforeOomdEndsTheOldestWhenItIsAllThereIs(t *testing.T) {
+	v := &fakeView{mem: map[string]uint64{"a": 9e9}}
+	h := &host{ok: true, kill: 2, sig: overOomdSig()}
+	Run(endInputs(v, overOomdSig(), hold("a", time.Hour)), State{OverOomd: t0.Add(-time.Minute)}, h.apply)
+	if !slices.ContainsFunc(h.applied, func(d Decision) bool { return d.Kind == Kill && d.Thread == "a" && !d.Undeclared }) {
+		t.Fatalf("did not end the only, oldest, job: %+v", h.applied)
+	}
+	if !slices.ContainsFunc(h.applied, func(d Decision) bool { return d.Kind == Release && d.Thread == "a" }) {
+		t.Fatalf("a's hold not released: %v", h.kinds())
+	}
+	v.service = map[string]bool{"a": true}
 	h = &host{ok: true, kill: 2, sig: overOomdSig()}
 	Run(endInputs(v, overOomdSig(), hold("a", time.Hour)), State{OverOomd: t0.Add(-time.Minute)}, h.apply)
 	if slices.Contains(h.kinds(), Kill) {
-		t.Fatal("ended the only, oldest, heavy work")
+		t.Fatal("ended a service")
 	}
 }
 

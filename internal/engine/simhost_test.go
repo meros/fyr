@@ -149,6 +149,7 @@ type simUnit struct {
 	turns           bool // its thread's parts take turns: undeclared/'s limit is lifted (V0.guard-tidy)
 	abandoned       bool // its agent killed it (Abandon)
 	byFyr           bool // the guard killed it before oomd could (its agent lives on)
+	gateHeld        bool // its last refusal was the gate's hold, not the pool's queue
 }
 
 func (u *simUnit) live() bool { return u.state == sRunning }
@@ -240,6 +241,7 @@ type simKill struct {
 	at        time.Duration
 	thread    string
 	guardable bool
+	ownWork   bool // the victim's own heavy work ran unfrozen
 }
 
 func newSimHost(p simParams) *simHost {

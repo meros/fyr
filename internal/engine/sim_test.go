@@ -52,6 +52,13 @@ const (
 	// memory was short within 10 min of letting that thread's held command
 	// run: releasing what it held put memory back over the line.
 	invRehold = "rehold"
+	// V0.oomd-oldest: oomd killed a thread (its agent with it) whose own heavy
+	// work ran unfrozen: the guard could have ended that work alone first.
+	invOomdOwn = "oomd-own-work"
+	// V0.gate-release-room: the gate let a held command run into less room
+	// above the reserve than its class's peak, beside other running heavy
+	// work, and memory was short within GateSettle.
+	invReleaseShort = "release-short"
 )
 
 type scenario struct {
@@ -97,6 +104,9 @@ type simRun struct {
 	lastNow time.Duration
 	ended   map[string]bool
 	let     map[string]time.Duration // thread → when the gate last let a command it had held run
+	lastLet time.Duration            // when the gate last let a held command into less room than its peak, -1 never
+	letWhy  string                   // that command and the room it had
+	short   bool                     // the guard's last tick said memory is short
 }
 
 func (r *simRun) viol(kind, format string, a ...any) {
@@ -422,6 +432,10 @@ func (r *simRun) gate(u *simUnit) {
 			r.viol(invRehold, "%s of %s held while memory is short, %s after the gate let the thread's held command run", u.Name, u.Thread, r.h.t-at)
 		}
 	}
+	if why != "" {
+		// the gate's hold, not the pool's queue (V0.gate-release-room)
+		u.gateHeld = !strings.Contains(why, "so it is queued")
+	}
 	if why == "" {
 		if u.state == sGated {
 			u.waited = r.h.t - u.gatedAt
@@ -429,6 +443,7 @@ func (r *simRun) gate(u *simUnit) {
 				r.let = map[string]time.Duration{}
 			}
 			r.let[u.Thread] = r.h.t
+			r.noteLet(u)
 		}
 		r.h.start(u)
 		return
@@ -501,8 +516,9 @@ func (r *simRun) run(fyr bool, horizon time.Duration) {
 			s := h.signals()
 			fmt.Printf("TRACE t=%4.0fs running=%v gated=%d frozen=%d agentsMem=%.1fGB swap=%.1fGB stall=%.0f%% head=%.0f%%\n", h.t.Seconds(), run, gated, frz, h.agentsRes/gb, h.swapUsed/gb, *s.UnitStall, *s.Headroom*100)
 		}
+		own := r.ownHeavy() // before oomd's kill ends it
 		if v := h.oomd(); v != "" {
-			k := simKill{at: h.t, thread: v, guardable: r.guardable(v)}
+			k := simKill{at: h.t, thread: v, guardable: r.guardable(v), ownWork: own[v]}
 			h.kills = append(h.kills, k)
 			if fyr {
 				switch {
@@ -510,6 +526,8 @@ func (r *simRun) run(fyr bool, horizon time.Duration) {
 					r.viol(invOomd, "oomd killed thread %s, whose work the guard had frozen (its reclaimed pages are oomd's pgscan)", v)
 				case k.guardable:
 					r.viol(invOomd, "oomd killed thread %s; another thread's heavy work ran unfrozen", v)
+				case k.ownWork:
+					r.viol(invOomdOwn, "oomd killed thread %s with its agent; its own heavy work ran unfrozen and the guard did not end it", v)
 				}
 				r.endThread(v)
 			}
@@ -556,6 +574,36 @@ func (r *simRun) endThread(th string) {
 	}
 }
 
+// noteLet records a command the gate (not the pool's queue) held and let run into less room above the
+// reserve than its class's learned peak while other heavy work ran: memory
+// short soon after is then the gate's doing.
+func (r *simRun) noteLet(u *simUnit) {
+	l, ok := r.h.learned[u.Class]
+	sig := r.h.signals()
+	if !u.gateHeld || !ok || l.Peak == 0 || sig.Headroom == nil {
+		return
+	}
+	others := false
+	for _, o := range r.h.units {
+		others = others || (o != u && o.live() && o.heavy() && !o.frozen)
+	}
+	room := max(0, *sig.Headroom-sig.Reserve(resource.DefaultPolicy)) * float64(sig.Memory)
+	if others && room < float64(l.Peak) {
+		r.lastLet, r.letWhy = r.h.t, fmt.Sprintf("%s of %s (%s learned) into %s of room", u.Name, u.Thread, resource.GB(float64(l.Peak)), resource.GB(room))
+	}
+}
+
+// ownHeavy are the threads whose heavy work runs unfrozen, not a service.
+func (r *simRun) ownHeavy() map[string]bool {
+	out := map[string]bool{}
+	for _, u := range r.h.units {
+		if u.live() && u.heavy() && !u.frozen && len(r.h.threadUnits(u.Thread, kService)) == 0 {
+			out[u.Thread] = true
+		}
+	}
+	return out
+}
+
 // guardable: when oomd killed v, another thread's heavy work ran unfrozen,
 // so the guard had something to freeze.
 func (r *simRun) guardable(v string) bool {
@@ -595,6 +643,14 @@ func (r *simRun) restart() {
 // checkTick checks the invariants that hold between ticks.
 func (r *simRun) checkTick() {
 	h := r.h
+	r.e.mu.Lock()
+	short := r.e.gs.Short
+	r.e.mu.Unlock()
+	if short && !r.short && r.lastLet >= 0 && h.t-r.lastLet <= guard.GateSettle {
+		r.viol(invReleaseShort, "memory short %s after the gate let %s", h.t-r.lastLet, r.letWhy)
+		r.lastLet = -1
+	}
+	r.short = short
 	heavyTh, runsTh := map[string]bool{}, map[string]bool{}
 	liveHeavy, runningHeavy := 0, 0
 	for _, u := range h.units {
@@ -951,6 +1007,35 @@ func scenarios() []scenario {
 		}
 		add(s)
 	}
+	// 20. V0.oomd-oldest: the 30 Nov laptop. One thread's pre-push check, a
+	// class nothing was learned of, grows past the agents' room while the
+	// other agents sit idle. It is the only heavy work, so it is the oldest;
+	// the guard spared it, and oomd killed its thread's scope, agent and all.
+	add(scenario{name: "oomd-oldest", idle: 4, params: func(p *simParams) { p.SwapCap = 2 * gb }, units: []*simUnit{
+		unit("push", "yarn pre-push:check", "yarn pre-push:check", kAdmitted, 0, 3, 14, 900),
+	}})
+	// 21. V0.gate-release-room: the 1 Dec laptop. A 4 GB dev stack runs as a
+	// service and another thread's long check beside it; the desktop takes
+	// memory for 3 min while five threads start a learned 3 GB smoke run, so
+	// the gate holds them. Once the stall was calm the gate let one run every
+	// minute while each still ran, into headroom of 23-27 %, and memory was
+	// short again within the minute.
+	{
+		svc := unit("dev", "yarn workspace dev", "", kService, 0, 1, 4, 0)
+		chk := unit("mc", "make check", "make check", kAdmitted, 0, 2, 3, 2400)
+		s := scenario{name: "release-room", idle: 1, units: []*simUnit{svc, chk}, soft: map[string]bool{"yarn smoke": true},
+			learned: map[string]resource.Learned{"yarn smoke": learnedClass(2, 3, 300), "make check": learnedClass(2, 3, 1200)},
+			desktop: func(t time.Duration) float64 {
+				if t >= mn && t < 4*mn {
+					return 15 * gb
+				}
+				return 5 * gb
+			}}
+		for i := range 5 {
+			s.units = append(s.units, unit(fmt.Sprintf("w%d", i), "yarn smoke", "yarn smoke", kAdmitted, 2*mn+time.Duration(i)*5*time.Second, 2, 3, 300))
+		}
+		add(s)
+	}
 	// V0.sim-fixes fixed the rest of V0.load-sim's list: a violation of
 	// those scenarios now fails the test.
 	known := map[string]map[string]string{
@@ -1078,7 +1163,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 			h.learned[k] = v
 		}
 		r := &simRun{t: t, sc: sc, h: h, ids: map[string]string{}, sim: map[string]string{}, ended: map[string]bool{}, allStop: -1,
-			res: simResult{name: sc.name, viol: map[string][]string{}}, dir: t.TempDir(), logs: &bytes.Buffer{}}
+			res: simResult{name: sc.name, viol: map[string][]string{}}, dir: t.TempDir(), logs: &bytes.Buffer{}, lastLet: -1}
 		for i := range sc.idle {
 			h.threads[fmt.Sprintf("idle%d", i)] = true
 		}
@@ -1130,11 +1215,15 @@ func dur(d time.Duration) string {
 }
 
 // TestSimLoad runs every scenario and prints one row each. FYR_SIM_LOG=<name>
-// with -v prints that scenario's guard log.
+// with -v prints that scenario's guard log; FYR_SIM_ONLY=<name> runs that
+// scenario alone.
 func TestSimLoad(t *testing.T) {
 	var rows []string
 	failed := false
 	for _, sc := range scenarios() {
+		if only := os.Getenv("FYR_SIM_ONLY"); only != "" && only != sc.name {
+			continue
+		}
 		res := runScenario(t, sc)
 		var vs []string
 		for k := range res.viol {

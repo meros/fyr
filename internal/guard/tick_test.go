@@ -452,3 +452,47 @@ func TestTickReleasesTheGateOneThreadAtATime(t *testing.T) {
 		t.Fatalf("the release clock outlived the hold: %v", st.GateReleased)
 	}
 }
+
+// V0.gate-release-room: the next held command is released only when the
+// memory free above the reserve fits what it is predicted to take; a command
+// bigger than all the room still goes when nothing else runs.
+func TestReleaseGateWaitsForRoom(t *testing.T) {
+	release := func(headroom float64, next uint64, held ...resource.Holder) []string {
+		sig := calm()
+		sig.Headroom = f(headroom)
+		h := &host{sig: sig, gate: []string{"w"}}
+		in := inputs(&fakeView{}, sig, held...)
+		in.GateHeld, in.GateNext = 1, next
+		Run(in, State{}, h.apply)
+		var told []string
+		for _, d := range h.applied {
+			if d.Kind == Notify && d.Args["retry"] == true {
+				told = append(told, d.Thread)
+			}
+		}
+		return told
+	}
+	busy := hold("a", time.Hour)
+	// 1 Dec: 23 % of 16 GB free is 2.1 GB above the 10 % reserve; a 3 GB run waits.
+	if told := release(0.23, 3e9, busy); len(told) != 0 {
+		t.Fatalf("released a 3 GB command into 2.1 GB of room: %v", told)
+	}
+	if told := release(0.35, 3e9, busy); !slices.Equal(told, []string{"w"}) {
+		t.Fatalf("3.6 GB of room did not release a 3 GB command: %v", told)
+	}
+	// Bigger than the room can ever be: it waits for all of it.
+	if told := release(0.8, 20e9, busy); len(told) != 0 {
+		t.Fatalf("released a 20 GB command beside running work: %v", told)
+	}
+	if told := release(1, 20e9, busy); !slices.Equal(told, []string{"w"}) {
+		t.Fatalf("all the room free did not release a 20 GB command: %v", told)
+	}
+	// Nothing heavy runs: it goes on the old test.
+	if told := release(0.2, 3e9); !slices.Equal(told, []string{"w"}) {
+		t.Fatalf("held with nothing running: %v", told)
+	}
+	// No prediction: the old test.
+	if told := release(0.2, 0, busy); !slices.Equal(told, []string{"w"}) {
+		t.Fatalf("held with no prediction: %v", told)
+	}
+}

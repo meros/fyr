@@ -196,6 +196,9 @@ type Inputs struct {
 	// it released ran its command (zero: none has since).
 	GateHeld int
 	GateRan  time.Time
+	// V0.gate-release-room: GateNext is the memory the next held command is
+	// predicted to take (its class's learned peak, else the prior); 0 unknown.
+	GateNext uint64
 	Can      Can
 	View     View
 	// Answers are the answers to the tick's asks so far, in order.
@@ -612,11 +615,36 @@ func (t *tick) releaseGate(sig resource.Signals, short, fine bool, thawed int) {
 			return
 		}
 	}
+	if room, need, ok := t.gateRoom(sig); !ok {
+		t.once("gate:room", fmt.Sprintf("guard: the gate holds its next command: it needs %s and %s is free above the reserve %s", resource.GB(float64(need)), resource.GB(room), SignalsLine(sig)))
+		return
+	}
 	for _, th := range t.ask(Decision{Kind: ReleaseGate}).Threads {
 		st.GateReleased = now
 		t.log("guard: released the gate's hold on thread=%s, %d still held: memory is fine %s", th, t.in.GateHeld-1, SignalsLine(sig))
 		t.notify(th, map[string]any{"retry": true}) // V0.guard-wake (E1)
 	}
+}
+
+// gateRoom says whether the next held command fits (V0.gate-release-room):
+// the memory free above the reserve is at least what it is predicted to take.
+// With a wake cap the stall alone says memory is fine, and on 1 Dec the gate
+// let a 3 GB smoke run go at 23 % of 12 GB free, then the next a minute later
+// at 27 %, and memory was short again within the minute. The need is capped
+// at what the agents can hold above the reserve, so a command bigger than
+// that still runs once the room is all free; and with no heavy work running
+// the command runs anyway (one always runs, and nothing else would free room).
+func (t *tick) gateRoom(sig resource.Signals) (room float64, need uint64, ok bool) {
+	need = t.in.GateNext
+	if need == 0 || sig.Headroom == nil || sig.Memory == 0 {
+		return 0, need, true
+	}
+	if len(RunningHeavy(t.in.Held, t.flags, t.st.Frozen)) == 0 && len(t.st.Frozen) == 0 {
+		return 0, need, true
+	}
+	reserve := sig.Reserve(t.in.Policy)
+	room = max(0, *sig.Headroom-reserve) * float64(sig.Memory)
+	return room, need, room >= min(float64(need), (1-reserve)*float64(sig.Memory))
 }
 
 // freezeJob freezes the job that grew most, while two or more run: one job
