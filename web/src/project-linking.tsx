@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import type { Project } from "./types.ts";
 import { addHosts, linkCandidates, sameRepo } from "./projects.ts";
 import { tildePath } from "./paths.ts";
-import { Row, useSet } from "./settings-rows.tsx";
+import { Row, useSet } from "./settings/settings-rows.tsx";
 import { useFolderPick } from "./folder-picker.tsx";
 import { HostChip, useHosts } from "./host-pick-ui.tsx";
 import { hostChip } from "./hosts.ts";

@@ -4,7 +4,7 @@
 // release held back, a provider without its key, a providers read that fails, no providers, and no connection.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countsFrom, readDoor, type CountApi, type HostRead } from "../src/settings-count.ts";
+import { countsFrom, readDoor, type CountApi, type HostRead } from "../src/settings/settings-count.ts";
 import { devicesNeed, type AuthState } from "../src/devices.ts";
 import { settingsHosts } from "../src/host-settings.ts";
 import type { HostInfo } from "../src/hosts.ts";

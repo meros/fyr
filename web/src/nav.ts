@@ -2,7 +2,7 @@
 // Each screen has a URL; a sheet adds an entry without changing the URL, so Back closes the sheet,
 // then the thread. A thread opened from a deep link (a push) gets an inbox entry under it.
 
-import { parsePage, pageUrl, type PageId } from "./settings-nav.ts";
+import { parsePage, pageUrl, type PageId } from "./settings/settings-nav.ts";
 
 /** V0.119: Settings is the nav screen (no page), a page, or a page's sub-page (a provider, Add provider, a project). */
 export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string } | { name: "new" } | { name: "search" } | { name: "project"; id: string } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia: the section of a host's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" };

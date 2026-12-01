@@ -1234,7 +1234,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   // ?mock=rail runs on the design's clock (14:32 today), so times read as in the frame.
   const now0 = scenario === "rail" ? railNow(real0) : real0;
   const clock = () => now0 + (Date.now() - real0);
-  const fx = scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0);
+  const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY);
   const threads = new Map(fx.threads.map((t) => [t.id, t]));
   const events = fx.events;
   const replies = new Map<string, CommandReply>();
@@ -1312,6 +1312,9 @@ export function createMockServer(scenario: string, real0: number): MockServer {
     list.push(e);
     setTimeout(() => sub?.event(e), 20);
   };
+  // V0.app-state-renders: the render count (scripts/render-count.mjs) sends one live update of a thread, as the host's
+  // stream does, and measures what it re-renders.
+  if (MOCK_MANY && typeof window !== "undefined") (window as unknown as { __fyrMockTouch?: (id: string) => void }).__fyrMockTouch = (id) => { const t = threads.get(id); if (t) put(t, { activityAt: new Date(clock()).toISOString() }); };
   // V0.conversation-jumps: the layout test makes the agent say something while the owner reads further up.
   if (MOCK_JUMPS && typeof window !== "undefined") (window as unknown as { __fyrMockSay?: (id: string, text: string) => void }).__fyrMockSay = (id, text) => emit(id, "msg", assistantText(text));
   const quiet = { ...NOT_RUNNING };
@@ -1941,6 +1944,20 @@ const MOCK_OVERLOADW = mockParam("overloadw") === "1";
 const OVERLOAD_MSG = "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.";
 const MOCK_RUNS = mockParam("runs") === "1";
 const MOCK_JUMPS = mockParam("jumps") === "1";
+/** V0.app-state-renders: &many=200 pads the inbox to that many open threads (not settled, snoozed or archived) with
+ *  copies of the fixture's, for the render count. */
+const MOCK_MANY = Math.min(Number(mockParam("many")) || 0, 2000);
+function withMany(fx: Fixture, n: number): Fixture {
+  const open = (t: ThreadDTO) => !t.settledAt && !t.archivedAt && !t.shelvedAt && !t.view?.snoozeUntil;
+  const base = fx.threads.filter((t) => open(t) && !t.decisions?.length);
+  if (!n || !base.length) return fx;
+  const more: ThreadDTO[] = [];
+  for (let i = 0, have = fx.threads.filter(open).length; have + more.length < n; i++) {
+    const t = base[i % base.length];
+    more.push({ ...t, id: `${t.id}_m${i}`, title: `${t.title ?? "Thread"} (${i})` });
+  }
+  return { ...fx, threads: [...fx.threads, ...more] };
+}
 const MOCK_ROOTPROMPT = mockParam("rootprompt") === "no";
 const MOCK_REMOTE = new Set(["t_lasso", "t_triage"]);
 /** V0.124: "lab" answers with another install id than the one the front first saw, until the owner trusts it. */

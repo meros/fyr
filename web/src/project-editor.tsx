@@ -8,7 +8,7 @@ import { quietList, quietNote, quietSaver } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
 import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, priorityOf, type ProjectPriority, agentSettleLine, agentSettleOf, type AgentSettle, toolApprovalLine, toolApprovalOf, type ToolApproval, setByAgent, setupLine, colorName, colorVar, monogram, projectDefaults, resolveIcon } from "./projects.ts";
 import { tildePath } from "./paths.ts";
-import { Group, Row, SaveField, Seg, SetContext, Switch, useSet } from "./settings-rows.tsx";
+import { Group, Row, SaveField, Seg, SetContext, Switch, useSet } from "./settings/settings-rows.tsx";
 import { useFolderPick } from "./folder-picker.tsx";
 import { HostChip, useHosts } from "./host-pick-ui.tsx";
 import { orderedMembers, type HostTabItem } from "./host-tabs.ts";

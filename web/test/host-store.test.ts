@@ -78,6 +78,21 @@ test("the view is rebuilt only when something it reads changed", () => {
   assert.ok(viewOf(up).threads[`${A}/t_new`]);
 });
 
+test("V0.app-state-renders: a thread's update keeps the projects, the stalls and the profiles by host", () => {
+  const s = twoHosts();
+  const v = viewOf(s);
+  const by = profilesByHost(s);
+  const up = upsertThread(s, { ...T(A, "t_new") });
+  assert.notEqual(up.hosts, s.hosts, "the update gives the hosts a new object");
+  assert.equal(viewOf(up).projects, v.projects, "the projects keep their identity: no row's project re-renders");
+  assert.equal(viewOf(up).stalls, v.stalls);
+  assert.equal(profilesByHost(up), by, "the providers keep their identity: no row's provider re-renders");
+  assert.equal(viewOf(up).threads[`${A}/t_same`], v.threads[`${A}/t_same`], "a thread that did not change is the same object");
+  const moved = upsertProject(s, P(A, "p_3", "Another"));
+  assert.notEqual(viewOf(moved).projects, v.projects, "a project's change does rebuild the list");
+  assert.ok(viewOf(moved).projects.some((p) => p.name === "Another"));
+});
+
 test("profiles and actions are each host's own: there is no merged list", () => {
   const s = twoHosts();
   assert.deepEqual(profilesOn(s, A).map((p) => p.name), ["Claude"]);

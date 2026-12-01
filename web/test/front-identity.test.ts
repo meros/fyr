@@ -9,12 +9,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = join(import.meta.dirname, "..", "src");
-// The top level only: the mock (src/mock/) plays a host and is left out.
-const files = readdirSync(SRC).filter((f) => /\.tsx?$/.test(f));
+// The top level and Settings (src/settings/, V0.settings-dir); the mock (src/mock/) plays a host and is left out.
+const files = [...readdirSync(SRC), ...readdirSync(join(SRC, "settings")).map((f) => `settings/${f}`)].filter((f) => /\.tsx?$/.test(f));
 const read = (f: string) => readFileSync(join(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 
 test("only the modules of 2.6 read the front's identity", () => {
-  const ALLOWED = new Set(["app-hosts.tsx", "settings-ui.tsx", "deploy-ui.tsx", "buildid.ts", "hostfeed.ts", "store.ts", "api.ts", "decode.ts"]);
+  const ALLOWED = new Set(["app-hosts.tsx", "settings/settings-ui.tsx", "deploy-ui.tsx", "buildid.ts", "hostfeed.ts", "store.ts", "api.ts", "decode.ts"]);
   const pat = /\b(?:store|fullStore|rawStore|p\.store)\.(?:host|hostId|machine|front)\b|\bfront\.front\b/;
   const bad = files.filter((f) => !ALLOWED.has(f) && pat.test(read(f)));
   assert.deepEqual(bad, []);

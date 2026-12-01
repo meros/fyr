@@ -1,7 +1,7 @@
 // V0.settings-ia: what the confirmation dialog says before the presses in Settings that cannot be taken back and reach
 // beyond this host's own small things (settings-rows.tsx ConfirmButton says which press asks where). Pure: the words;
 // confirm-ui.tsx shows them. Delete project and Remove provider are in confirm.ts.
-import type { Ask } from "./confirm.ts";
+import type { Ask } from "../confirm.ts";
 
 /** Hosts: Remove a paired host. It ends trust for good, on another machine too, so it is never an inline press. */
 export function removeHostAsk(name: string): Ask {

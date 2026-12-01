@@ -2,9 +2,9 @@
  *  counted, over a range, by one key at a time, with Fyr's own calls apart. Tokens only: no money. A tap on a row
  *  narrows the page to it (a model, a project, an account…); a thread's row opens the thread. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Api } from "./api.ts";
+import type { Api } from "../api.ts";
 import { Empty, Group, LoadError, Row, Seg, Skeleton } from "./settings-rows.tsx";
-import { UsageBars } from "./usage-ui.tsx";
+import { UsageBars } from "../usage-ui.tsx";
 import {
   BYS,
   RANGES,
@@ -26,7 +26,7 @@ import {
   type UsageFilter,
   type UsageRange,
   type UsageRow,
-} from "./usage.ts";
+} from "../usage.ts";
 
 interface Loaded {
   by: HostUsage[];

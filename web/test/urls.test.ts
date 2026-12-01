@@ -25,7 +25,8 @@ const ALLOWED = new Set(["urls.ts", "sw.ts"]);
 test("no module but urls.ts writes an /api/ path in a string", () => {
   const dir = new URL("../src/", import.meta.url).pathname;
   const bad: string[] = [];
-  for (const f of readdirSync(dir)) {
+  // The top level and Settings (src/settings/, V0.settings-dir).
+  for (const f of [...readdirSync(dir), ...readdirSync(join(dir, "settings")).map((x) => `settings/${x}`)]) {
     if (!/\.tsx?$/.test(f) || ALLOWED.has(f)) continue;
     readFileSync(join(dir, f), "utf8")
       .split("\n")

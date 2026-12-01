@@ -18,8 +18,8 @@ import { SETTLE_DONE_TOAST } from "./menu.ts";
 import { isDeskEntry, leaveDeskThread, recordOpen, type OpenCause } from "./desk-history.ts";
 import type { useAppState } from "./app-state.tsx";
 
-export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store" | "setLastOpen" | "view" | "setView" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "setDialog" | "snoozeTargets" | "setSnoozeTargets" | "setTracker" | "phoneRef" | "cmds" | "sec" | "order" | "walkRows">) {
-  const { store, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, setDialog, snoozeTargets, setSnoozeTargets, setTracker, phoneRef, cmds, sec, order, walkRows } = c;
+export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store" | "setLastOpen" | "view" | "setView" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "setDialog" | "snoozeTargets" | "openSnoozeDialog" | "setTracker" | "phoneRef" | "cmds" | "sec" | "order" | "walkRows">) {
+  const { store, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, setDialog, snoozeTargets, openSnoozeDialog, setTracker, phoneRef, cmds, sec, order, walkRows } = c;
   // ---- actions (#41: run, undo, toasts and errors live in useThreadCommands) ----
 
   /** V0.145: on the desktop a thread the owner opens is one history entry; Fyr's own openings (back and forward, the
@@ -117,8 +117,7 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
 
   const openSnooze = (ids: string[]) => {
     if (!ids.length) return;
-    setSnoozeTargets(ids);
-    setDialog("snooze");
+    openSnoozeDialog(ids);
   };
 
   const snoozeList = () => snoozeChoices(new Date(), snoozeTargets.flatMap((id) => store.threads[id] ?? []));

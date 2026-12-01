@@ -3,7 +3,7 @@
 
 import { storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
-import { type Zone, type Dialog, readTheme, usePhone, useViewportVars, useStaticPage, params } from "./app-util.tsx";
+import { type Zone, readTheme, usePhone, useViewportVars, useStaticPage, params } from "./app-util.tsx";
 import { readSkin, type SkinId } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
@@ -29,7 +29,7 @@ import { SECTION_OPEN_KEY, guestOf, hiddenWhy, markedRow, decodeSectionOpen } fr
 import { initialTracker, type SeenTracker } from "./seen.ts";
 import { type AnswerMove, arrivalOnOpen } from "./arrived.ts";
 import { type CardState } from "./question.ts";
-import { parsePage, type PageRef } from "./settings-nav.ts";
+import { useDialogs } from "./dialog-state.ts";
 import { SECTION_LIMIT, isOpen, type FilterView, type Theme } from "./inbox.tsx";
 import { useSlotQueue } from "./slot-queue-ui.tsx";
 import { pushEnv } from "./pwa.ts";
@@ -75,12 +75,9 @@ export function useAppState() {
   const sel = markedRow(view?.id ?? null, lastOpen);
   const [zone, setZone] = useState<Zone>("list");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [snoozeTargets, setSnoozeTargets] = useState<string[]>([]);
-  // V0.45: the thread the handover dialog is for
-  const [handoverId, setHandoverId] = useState<string | null>(null);
-  /** V0.quota-account-out: the dialog opened from "Hand over all" */
-  const [handoverAll, setHandoverAll] = useState(false);
+  // V0.app-state-renders: the dialogs and their targets, one reducer (dialog-state.ts).
+  const dialogs = useDialogs(params.get("page"));
+  const { dialog, setDialog, snoozeTargets, handoverId, handoverAll, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, openSnoozeDialog, openHandover } = dialogs;
   const [tracker, setTracker] = useState<SeenTracker>(initialTracker);
   const [cards, setCards] = useState<Record<string, CardState>>({});
   // V0.186: the owner's folds, kept per device; a reload (a new build does one by itself) must not undo them.
@@ -151,18 +148,6 @@ export function useAppState() {
     markListFilter();
     setHostsOffState(keys);
     storedSet(HOSTS_OFF_KEY, keys.length ? JSON.stringify(keys) : null);
-  };
-  // V0.119: the page the desktop Settings dialog shows (`?dialog=settings&page=providers/<id>` for screenshots).
-  const [settingsAt, setSettingsAt] = useState<PageRef>(() => parsePage(params.get("page")));
-  const openSettings = (at: PageRef) => {
-    setSettingsAt(at);
-    setDialog("settings");
-  };
-  // The project picker (V0.30): the threads it files.
-  const [pickIds, setPickIds] = useState<string[]>([]);
-  const openPicker = (ids: string[]) => {
-    setPickIds(ids);
-    setDialog("picker");
   };
   // V0.46: quiet hours. One timer to the nearest quietUntil re-renders when a window ends (the host also sends the
   // threads then); no polling.
@@ -307,5 +292,5 @@ export function useAppState() {
   const viewThread = view && !gate.gated ? store.threads[view.id] : undefined;
 
 
-  return { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, setSnoozeTargets, handoverId, setHandoverId, handoverAll, setHandoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, skin, setSkin, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
+  return { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, openSnoozeDialog, handoverId, openHandover, handoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, skin, setSkin, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
 }

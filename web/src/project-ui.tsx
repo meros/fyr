@@ -10,7 +10,6 @@ import { rowProjectName } from "./rows.ts";
 
 /** Threads and projects for labels deep in the tree, and a way to open a thread or a project. */
 export interface Directory {
-  threads: Record<string, Thread>;
   projects: Project[];
   openThread(id: string): void;
   openProject(id: string): void;
@@ -19,8 +18,12 @@ export interface Directory {
   /** the project filter on the inbox (V0.135: then a row does not name its project) */
   projectFilter?: string | null;
 }
-export const DirectoryContext = createContext<Directory>({ threads: {}, projects: [], openThread: () => {}, openProject: () => {}, pickProject: () => {} });
+export const DirectoryContext = createContext<Directory>({ projects: [], openThread: () => {}, openProject: () => {}, pickProject: () => {} });
 export const useDirectory = () => useContext(DirectoryContext);
+/** V0.app-state-renders: every thread by id, for a link that names another thread by its title. Apart from the
+ *  Directory, which changes only with the projects or the filter, so a thread's update re-renders only these links and
+ *  not every row's project. */
+export const ThreadsContext = createContext<Record<string, Thread>>({});
 
 export function ProjectIcon({ project, name, size = 16 }: { project?: Project; name: string; size?: number }) {
   const nm = project?.name ?? name;
@@ -110,8 +113,9 @@ export function RowProjectName({ t, sep }: { t: Pick<Thread, "project" | "projec
  *  share one parent, so the title is the mark's tooltip and stays in full in the open thread's header. */
 export function StartedBy({ parentId, link = true, mark = false }: { parentId?: string | null; link?: boolean; mark?: boolean }) {
   const dir = useDirectory();
+  const threads = useContext(ThreadsContext);
   if (!parentId) return null;
-  const title = dir.threads[parentId]?.title || "another thread";
+  const title = threads[parentId]?.title || "another thread";
   const text = mark ? "↳" : `from ${title}`;
   const cls = `from${mark ? " mark" : ""}`;
   if (!link) return <span class={cls} title={mark ? `from ${title}` : undefined} aria-label={mark ? `from ${title}` : undefined}>{text}</span>;
@@ -133,7 +137,7 @@ export function StartedBy({ parentId, link = true, mark = false }: { parentId?: 
 /** A message another thread's agent sent (V0.22): from that thread, not the user's bubble. */
 export function FromThreadMessage({ fromId, text, children }: { fromId: string; text: string; children?: preact.ComponentChildren }) {
   const dir = useDirectory();
-  const t = dir.threads[fromId];
+  const t = useContext(ThreadsContext)[fromId];
   const p = t ? projectOf(t, dir.projects) : undefined;
   return (
     <div class="fromthread">

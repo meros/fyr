@@ -5,11 +5,11 @@
 
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SlideMark } from "./motion-ui.tsx";
-import { haptic } from "./native.ts";
+import { SlideMark } from "../motion-ui.tsx";
+import { haptic } from "../native.ts";
 import { foldNow, storedFold, writeFold } from "./settings-fold.ts";
-import { savedClock } from "./saved.ts";
-import { pushedValue } from "./no-interrupt.ts";
+import { savedClock } from "../saved.ts";
+import { pushedValue } from "../no-interrupt.ts";
 
 /** What every control on a page reads: the page is read-only (no connection), it is the phone, and how to show Saved. */
 interface SetEnv {

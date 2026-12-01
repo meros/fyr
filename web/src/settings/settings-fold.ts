@@ -1,8 +1,8 @@
 // V0.automation-folds: a settings group that folds to its header line. The folds are remembered per device, keyed by
 // the group and its host, so a group the owner opened stays open and one they closed stays closed.
 
-import { flags } from "./decode.ts";
-import { storedJson, storedSet } from "./prefs.ts";
+import { flags } from "../decode.ts";
+import { storedJson, storedSet } from "../prefs.ts";
 
 const SETTINGS_FOLD_KEY = "fyr.settingsFold";
 
