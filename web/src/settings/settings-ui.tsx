@@ -7,7 +7,8 @@
 // Settings screen, a page is the next screen); the reason for the difference is width.
 
 import { AutomationPage } from "./settings-automation.tsx";
-import { HostEnv, AddProvider, ProviderBadge, ProviderPage, HostParts, ProvidersPage } from "./settings-providers.tsx";
+import { HostEnv, ProviderBadge, ProviderPage, HostParts, ProvidersPage } from "./settings-providers.tsx";
+import { AddProvider } from "./settings-provider-add.tsx";
 import { AddHostButton, HostPill, HostPage, HostsPage, HostsReorderButton } from "./settings-hosts.tsx";
 import { projectsPage } from "./settings-projects.tsx";
 import { type HostTabItem } from "../host-tabs.ts";

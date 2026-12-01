@@ -1,0 +1,108 @@
+// Add provider (V0.web-file-splits): the form that adds a provider on a host, opened from the Providers page.
+
+import { useState } from "preact/hooks";
+import type { HostId } from "../hostid.ts";
+import { useFolderPick } from "../folder-picker.tsx";
+import { Group, Row, useSet } from "./settings-rows.tsx";
+import { createArgs, EMPTY_FORM, kindChoiceLabel, type ProviderForm } from "../providers.ts";
+
+/** Add provider (A5): today's fields and validation, as a page. */
+export function AddProvider(p: { /** slice 2b: the host the provider is added on, whose folders the picker reads */ host?: HostId; /** V0.settings-ia: what the form starts with, and each change of it: Settings keeps a form that was left by Esc or Back (in memory, while it is open), so the text is there on coming back */ draft?: ProviderForm; onDraft?(f: ProviderForm): void; onCancel(): void; onCreate(args: Record<string, unknown>): Promise<string | null> }) {
+  const [f, setForm] = useState<ProviderForm>(p.draft ?? EMPTY_FORM);
+  const setF = (next: ProviderForm) => {
+    setForm(next);
+    p.onDraft?.(next);
+  };
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const env = useSet();
+  const picker = useFolderPick();
+  const set = (k: keyof ProviderForm) => (e: Event) => setF({ ...f, [k]: (e.target as HTMLInputElement).value });
+  const submit = async () => {
+    const r = createArgs(f);
+    if ("error" in r) return setErr(r.error);
+    setErr(null);
+    setBusy(true);
+    const e = await p.onCreate(r.args);
+    setBusy(false);
+    if (e) setErr(e);
+  };
+  const kindKey = f.kind === "endpoint" && f.cli === "agy" ? "agy-endpoint" : f.kind;
+  const setKindKey = (v: string) => {
+    if (v === "agy-endpoint") setF({ ...f, kind: "endpoint", cli: "agy" });
+    else setF({ ...f, kind: v as ProviderForm["kind"], cli: undefined });
+  };
+  return (
+    <>
+      <Group title="The provider">
+        <Row
+          title="Kind"
+          stack
+          end={
+            <select aria-label="Kind" value={kindKey} disabled={env.readOnly} onChange={(e) => setKindKey((e.target as HTMLSelectElement).value)}>
+              <option value="claude-account">{kindChoiceLabel("claude-account")}</option>
+              <option value="agy-account">{kindChoiceLabel("agy-account")}</option>
+              <option value="agy-endpoint">{kindChoiceLabel("endpoint", "agy")}</option>
+              <option value="endpoint">{kindChoiceLabel("endpoint")}</option>
+            </select>
+          }
+        />
+        <Row col>
+          <label class="fld">
+            <span>Name</span>
+            <input value={f.name} onInput={set("name")} placeholder={kindKey === "agy-endpoint" ? "Gemini API" : f.kind === "endpoint" ? "OpenRouter" : f.kind === "agy-account" ? "Antigravity" : "Claude (work)"} disabled={env.readOnly} />
+          </label>
+        </Row>
+        {f.kind === "claude-account" || f.kind === "agy-account" ? (
+          <Row col>
+            <label class="fld">
+              <span>Config folder (empty: {f.kind === "agy-account" ? "~/.gemini" : "~/.claude"})</span>
+              <div class="setkey">
+                <input value={f.configDir} onInput={set("configDir")} placeholder={f.kind === "agy-account" ? "~/.gemini-work" : "~/.claude-work"} disabled={env.readOnly} />
+                <button type="button" class="btn" disabled={env.readOnly} onClick={() => void picker.pick({ title: "Config folder", ...(p.host ? { host: p.host } : {}) }).then((d) => d && setF({ ...f, configDir: d }))}>
+                  Choose…
+                </button>
+              </div>
+            </label>
+            <span class="sr-d">Adding it opens its page; press Log in there: Fyr runs {f.kind === "agy-account" ? "agy" : "claude"}'s login in this folder and shows the sign-in link there.</span>
+          </Row>
+        ) : (
+          <>
+            <Row col>
+              <label class="fld">
+                <span>Base URL{f.cli === "agy" ? " (optional: Gemini API)" : ""}</span>
+                <input value={f.baseURL} onInput={set("baseURL")} placeholder={f.cli === "agy" ? "https://generativelanguage.googleapis.com" : "https://openrouter.ai/api"} inputMode="url" disabled={env.readOnly} />
+              </label>
+            </Row>
+            <Row col>
+              <label class="fld">
+                <span>API key</span>
+                <input type="password" autocomplete="off" value={f.key} onInput={set("key")} placeholder="Paste the key" disabled={env.readOnly} />
+              </label>
+              <span class="sr-d">Kept in a private file on this host.</span>
+            </Row>
+          </>
+        )}
+        <Row col>
+          <label class="fld">
+            <span>Model ids, one per line{f.kind === "claude-account" ? " (empty: Claude's list)" : f.kind === "agy-account" || f.cli === "agy" ? " (empty: Antigravity's list)" : " (optional: Fyr asks the endpoint for its list)"}</span>
+            <textarea rows={3} class="mono" value={f.models} onInput={set("models")} disabled={env.readOnly} />
+          </label>
+        </Row>
+      </Group>
+      {err && (
+        <div class="seterr" role="alert">
+          {err}
+        </div>
+      )}
+      <div class="sbar">
+        <button type="button" class="btn end" onClick={p.onCancel}>
+          Cancel
+        </button>
+        <button type="button" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
+          Add provider
+        </button>
+      </div>
+    </>
+  );
+}

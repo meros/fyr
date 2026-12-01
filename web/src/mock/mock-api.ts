@@ -1,9 +1,11 @@
-// The mock Api for ?mock=…: fixtures and a tiny in-memory fyrd (src/mock.ts). api.ts loads this module with
+// The mock Api for ?mock=…: fixtures and a tiny in-memory fyrd (mock.ts). api.ts loads this module with
 // import() only when a mock scenario is set, so none of it is in the production bundle (#42).
 
 import { failed, newCommandId, type Api, type Result, type UploadResult } from "../api.ts";
 import { initialBuildWatch, observeBuildId } from "../buildid.ts";
-import { HELD_COMMIT, MOCK_COMMANDS, MOCK_HELD, MOCK_PREVIEWS, MOCK_SHOTS, createMockServer, mockHosts, setMockHostOrder, trustMockLab } from "./mock.ts";
+import { MOCK_COMMANDS, createMockServer } from "./mock.ts";
+import { HELD_COMMIT, MOCK_HELD, mockHosts, setMockHostOrder, trustMockLab } from "./mock-hosts.ts";
+import { MOCK_PREVIEWS, MOCK_SHOTS } from "./mock-previews.ts";
 import { mockChanges, mockFilePatch } from "./mock-changes.ts";
 import { mockFileStat, mockFileText, mockFileUrl } from "./mock-files.ts";
 import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockThreadLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
