@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"log"
+	"io/fs"
+	"net/url"
 	"os"
 	"runtime/debug"
 	"slices"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/cli/claudecli"
+	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/heavy"
 	"github.com/meros/fyr/internal/provider"
@@ -258,12 +261,17 @@ func (c config) tsSocket() string {
 
 func home() string { h, _ := os.UserHomeDir(); return h }
 
-func loadConfig(path string) config {
+// loadConfig reads the config file over the defaults. A missing file is the
+// defaults; a file that cannot be read or is not JSON is an error.
+func loadConfig(path string) (config, error) {
 	c := config{Listen: "127.0.0.1:7777", IdleStopMinutes: 10}
 	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return c, fmt.Errorf("config %s: %w", path, err)
+	}
 	if err == nil {
 		if err := json.Unmarshal(b, &c); err != nil {
-			log.Fatalf("config %s: %v", path, err)
+			return c, fmt.Errorf("config %s: %w", path, err)
 		}
 	}
 	c.watch = watchLoaded(path, b, err == nil)
@@ -283,14 +291,15 @@ func loadConfig(path string) config {
 			c.Profiles[i].Quota = q
 		}
 	}
-	return c
+	return c, nil
 }
 
 // override applies the command line over the config file and fills the
 // defaults: the role (V0.51) and the front's hosts. OwnerLogin comes only from
 // config, -owner-login, or the roster (fyr auth owner), never from
-// tailnet.Self (V0.owner-without-tailnet, #197).
-func (c *config) override(listen, ownerLogin, role, hosts, hostListen string) {
+// tailnet.Self (V0.owner-without-tailnet, #197). It checks nothing but the
+// -hosts flag's syntax; validate checks the result.
+func (c *config) override(listen, ownerLogin, role, hosts, hostListen string) error {
 	if listen != "" {
 		c.Listen = listen
 	}
@@ -303,13 +312,10 @@ func (c *config) override(listen, ownerLogin, role, hosts, hostListen string) {
 	if c.Role == "" {
 		c.Role = "both"
 	}
-	if c.Role != "both" && c.Role != "host" && c.Role != "front" {
-		log.Fatalf("role %q: want host, front or both", c.Role)
-	}
 	if hosts != "" {
 		hs, err := parseHosts(hosts)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		c.Hosts = hs
 	}
@@ -319,6 +325,71 @@ func (c *config) override(listen, ownerLogin, role, hosts, hostListen string) {
 	for i := range c.Hosts {
 		c.Hosts[i].Remote = true
 	}
+	return nil
+}
+
+// configProblem is one problem validate finds: the field, what is wrong, and
+// whether fyrd can still start (V0.config-validate). The rule, the same for
+// every field: a problem is fatal when the install cannot do what its role
+// says (no role it knows, a front with no host it can reach); it is a
+// warning when fyrd has a safe fallback, and the message names it.
+type configProblem struct {
+	Field string
+	Fatal bool
+	Msg   string
+}
+
+func (p configProblem) Error() string {
+	if p.Fatal {
+		return p.Field + ": " + p.Msg
+	}
+	return p.Field + ": " + p.Msg + " (warning)"
+}
+
+// validate checks the config after override, once, before any wiring: the
+// role, the update channel and key, and the hosts.
+func (c config) validate() []error {
+	var out []error
+	add := func(field string, fatal bool, format string, a ...any) {
+		out = append(out, configProblem{Field: field, Fatal: fatal, Msg: fmt.Sprintf(format, a...)})
+	}
+	role := c.Role
+	if role == "" {
+		role = "both"
+	}
+	if role != "both" && role != "host" && role != "front" {
+		add("role", true, "%q is not host, front or both", c.Role)
+	}
+	if _, err := deploy.ParseChannel(c.UpdateChannel); err != nil {
+		add("updateChannel", false, "%q is not main, stable or a version (v1.2.3): following main", c.UpdateChannel)
+	}
+	if _, _, err := (&deploy.Releases{Key: c.UpdateKey}).KeyInfo(); err != nil {
+		add("updateKey", false, "not an ed25519 public key (%v): no release will verify, so this host installs none", err)
+	}
+	good := 0
+	for i, h := range c.Hosts {
+		u, err := url.Parse(strings.TrimRight(h.URL, "/"))
+		// The same test the front makes before it follows a host (front.newLink).
+		if err != nil || u.Host == "" {
+			add(fmt.Sprintf("hosts[%d]", i), false, "%s: url %q has no host: left out", h.Name, h.URL)
+			continue
+		}
+		good++
+	}
+	if role == "front" && good == 0 {
+		add("hosts", true, "a front needs hosts (config hosts or -hosts name=url,…)")
+	}
+	return out
+}
+
+// fatalProblem is the first fatal problem of validate, or nil.
+func fatalProblem(errs []error) error {
+	for _, err := range errs {
+		if p, ok := err.(configProblem); ok && p.Fatal {
+			return p
+		}
+	}
+	return nil
 }
 
 // parseHosts reads -hosts: name=url pairs separated by commas.

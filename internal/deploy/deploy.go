@@ -120,6 +120,9 @@ type Deployer struct {
 	gen    int
 	cancel context.CancelFunc
 	force  chan struct{} // set while a deploy drains (V0.83)
+	// launch, when set, takes the release installs startDeploy would run
+	// in the background (tests); nil runs them.
+	launch func(core.EffectReq)
 }
 
 // DeployNow is the owner's Restart now (V0.83): the deploy that drains

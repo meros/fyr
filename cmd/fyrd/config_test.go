@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
@@ -17,12 +20,12 @@ func TestV080ConfigCgroups(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(p, []byte(`{"cgroups": {"enable": true, "serverMemoryLow": "1G", "agentsCpuMax": "400000 100000",
 	  "agentsMemoryHigh": "13G", "agentsMemoryMax": "14G", "agentsMemorySwapMax": "16G"}}`), 0o600)
-	c := loadConfig(p)
+	c := mustLoad(t, p)
 	if g := c.Cgroups; g == nil || !g.Enable || g.ServerMemoryLow != "1G" || g.AgentsCPUMax != "400000 100000" ||
 		g.AgentsMemoryHigh != "13G" || g.AgentsMemoryMax != "14G" || g.AgentsMemorySwapMax != "16G" {
 		t.Fatalf("%+v", c.Cgroups)
 	}
-	if c := loadConfig(filepath.Join(t.TempDir(), "none.json")); c.Cgroups != nil {
+	if c := mustLoad(t, filepath.Join(t.TempDir(), "none.json")); c.Cgroups != nil {
 		t.Fatalf("%+v", c.Cgroups)
 	}
 }
@@ -42,7 +45,7 @@ func TestConfigQuotaByProfile(t *testing.T) {
 	    "claudeDeepseek": {"kind": "deepseek", "keyFile": "/run/secrets/deepseek"}
 	  }
 	}`), 0o600)
-	c := loadConfig(p)
+	c := mustLoad(t, p)
 	ps := c.Profiles
 	if ps[0].Quota != nil || ps[1].Quota.Kind != "anthropic-oauth" || ps[1].Quota.ConfigDir != "~/.claude-acme" ||
 		ps[2].Quota.KeyFile != "/run/secrets/deepseek" || ps[2].Quota.KeyEnv != "" {
@@ -69,7 +72,7 @@ func TestRoleFlags(t *testing.T) {
 			t.Errorf("tailnetIP(%s) = %v", ip, got)
 		}
 	}
-	c := loadConfig(filepath.Join(t.TempDir(), "none.json"))
+	c := mustLoad(t, filepath.Join(t.TempDir(), "none.json"))
 	if c.Role != "" || len(c.Hosts) != 0 || c.HostListen != "" {
 		t.Fatalf("a missing config must leave the role to the default (both): %+v", c)
 	}
@@ -93,7 +96,7 @@ func TestTailscaleSocketConfig(t *testing.T) {
 	}
 	p := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(p, []byte(`{"tailscaleSocket": "/tmp/x/ts.sock"}`), 0o600)
-	c := loadConfig(p)
+	c := mustLoad(t, p)
 	if got := c.tsSocket(); got != "/tmp/x/ts.sock" {
 		t.Errorf("configured %q", got)
 	}
@@ -123,17 +126,101 @@ func TestOverrideDoesNotFallBackToTailnetSelf(t *testing.T) {
 		t.Fatalf("fake tailscaled: %q %v", login, err)
 	}
 	c := config{TailscaleSocket: sock}
-	c.override("", "", "", "", "")
+	mustOverride(t, &c, "", "", "", "", "")
 	if c.OwnerLogin != "" {
 		t.Fatalf("override fell back to tailnet.Self: got %q, want empty", c.OwnerLogin)
 	}
 	c2 := config{TailscaleSocket: sock, OwnerLogin: "cfg@example.com"}
-	c2.override("", "", "", "", "")
+	mustOverride(t, &c2, "", "", "", "", "")
 	if c2.OwnerLogin != "cfg@example.com" {
 		t.Fatalf("config ownerLogin lost: %q", c2.OwnerLogin)
 	}
-	c2.override("", "flag@example.com", "", "", "")
+	mustOverride(t, &c2, "", "flag@example.com", "", "", "")
 	if c2.OwnerLogin != "flag@example.com" {
 		t.Fatalf("-owner-login did not override config: %q", c2.OwnerLogin)
+	}
+}
+
+func mustLoad(t *testing.T, path string) config {
+	t.Helper()
+	c, err := loadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func mustOverride(t *testing.T, c *config, listen, ownerLogin, role, hosts, hostListen string) {
+	t.Helper()
+	if err := c.override(listen, ownerLogin, role, hosts, hostListen); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// V0.config-validate: a config that is not JSON is an error loadConfig
+// returns (main stops on it); a missing file is the defaults.
+func TestLoadConfigBadJSON(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(p, []byte(`{"role": "host",`), 0o600)
+	if _, err := loadConfig(p); err == nil || !strings.Contains(err.Error(), p) {
+		t.Fatalf("bad JSON: %v", err)
+	}
+	if _, err := loadConfig(filepath.Join(t.TempDir(), "none.json")); err != nil {
+		t.Fatalf("missing file: %v", err)
+	}
+}
+
+// V0.config-validate: -hosts that does not parse is override's error, not an exit.
+func TestOverrideBadHostsFlag(t *testing.T) {
+	c := config{}
+	if err := c.override("", "", "", "nourl", ""); err == nil {
+		t.Fatal("a -hosts entry without a url was accepted")
+	}
+}
+
+// V0.config-validate: validate finds the role, channel, updateKey and hosts
+// problems in one pass; a problem is fatal only when the role cannot run,
+// and a warning when fyrd has a fallback.
+func TestConfigValidate(t *testing.T) {
+	type want struct {
+		field string
+		fatal bool
+	}
+	for _, tc := range []struct {
+		name string
+		c    config
+		want []want
+	}{
+		{"defaults", config{}, nil},
+		{"good", config{Role: "front", UpdateChannel: "stable", Hosts: []front.HostConfig{{Name: "host-a", URL: "http://host-a:7778"}}}, nil},
+		{"pinned version", config{UpdateChannel: "v1.2.3"}, nil},
+		{"bad role", config{Role: "server"}, []want{{"role", true}}},
+		{"bad channel", config{UpdateChannel: "nightly"}, []want{{"updateChannel", false}}},
+		{"bad key", config{UpdateKey: "not-a-key"}, []want{{"updateKey", false}}},
+		{"front without hosts", config{Role: "front"}, []want{{"hosts", true}}},
+		{"front whose hosts all are bad", config{Role: "front", Hosts: []front.HostConfig{{Name: "host-a", URL: "host-a"}}},
+			[]want{{"hosts[0]", false}, {"hosts", true}}},
+		{"both with a bad host", config{Hosts: []front.HostConfig{{Name: "host-a", URL: "::"}, {Name: "host-b", URL: "http://host-b"}}},
+			[]want{{"hosts[0]", false}}},
+		{"all at once", config{Role: "nope", UpdateChannel: "x", UpdateKey: "y"},
+			[]want{{"role", true}, {"updateChannel", false}, {"updateKey", false}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			errs := tc.c.validate()
+			if len(errs) != len(tc.want) {
+				t.Fatalf("%d problems, want %d: %v", len(errs), len(tc.want), errs)
+			}
+			fatal := false
+			for i, err := range errs {
+				var p configProblem
+				if !errors.As(err, &p) || p.Field != tc.want[i].field || p.Fatal != tc.want[i].fatal {
+					t.Errorf("problem %d: %+v, want %+v", i, err, tc.want[i])
+				}
+				fatal = fatal || p.Fatal
+			}
+			if got := fatalProblem(errs) != nil; got != fatal {
+				t.Errorf("fatalProblem = %v, want %v", got, fatal)
+			}
+		})
 	}
 }
