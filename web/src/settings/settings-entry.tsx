@@ -2,13 +2,13 @@
 // (settings-nav.ts settingsCounts) and name the pages that hold what is counted, so a login that expired is seen
 // before a thread fails on it, and the number at the door equals the nav's badges inside.
 
-import { useApi } from "./api-context.ts";
+import { useApi } from "../api-context.ts";
 import { useContext } from "preact/hooks";
-import { ProfilesContext, useHosts } from "./host-pick-ui.tsx";
-import { LINE_ICONS } from "./lucide.ts";
+import { ProfilesContext, useHosts } from "../host-pick-ui.tsx";
+import { LINE_ICONS } from "../lucide.ts";
 import { profilesKey, useSettingsCounts } from "./settings-count.ts";
 import { SETTINGS_HOLDS, needLine, needWords } from "./settings-nav.ts";
-import { Badge } from "./ui/index.ts";
+import { Badge } from "../ui/index.ts";
 
 /** What an entry point shows: the count, its words ("2 need you"), and the line that names the pages ("Sign-in 1 ·
  *  Providers 1"), or what Settings holds while nothing waits. Both entry points count every host Settings lists, the

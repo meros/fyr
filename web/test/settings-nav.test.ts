@@ -2,7 +2,7 @@
 // the page ids.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOST_SECTIONS, NAV_GROUPS, PAGES, SETTINGS_HOLDS, escapeTarget, deviceSummary, hostJumps, hostNeeds, hostsSummary, needLine, needWords, pageUrl, parsePage, projectsSummary, providersNeed, providersSummary, settingsCounts, type HostNeeds } from "../src/settings-nav.ts";
+import { HOST_SECTIONS, NAV_GROUPS, PAGES, SETTINGS_HOLDS, escapeTarget, deviceSummary, hostJumps, hostNeeds, hostsSummary, needLine, needWords, pageUrl, parsePage, projectsSummary, providersNeed, providersSummary, settingsCounts, type HostNeeds } from "../src/settings/settings-nav.ts";
 
 const ready = { status: "ready" as const };
 const login = { status: "needs-login" as const };

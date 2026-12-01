@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PlaybookEntry, Project } from "./types.ts";
 import { addableSlots, broken, doubted, entryKey, entryTitle, isLiveStage, learnArgs, lessonNameError, pendingLesson, playbookEntries, playbookSummary, playbookWaiting, probeLine, removeEntryAsk, slotTitle, stageHealth, stageNameError, stagesOf, suggestionLines } from "./playbook.ts";
-import { Group, Row, Switch, useSet } from "./settings-rows.tsx";
+import { Group, Row, Switch, useSet } from "./settings/settings-rows.tsx";
 import { useApi } from "./api-context.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { whenLabel } from "./format.ts";

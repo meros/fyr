@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { automationSummaryHosts, groupLine, readOnlyNote, settingsHosts } from "../src/host-settings.ts";
-import { pageUrl, parsePage, escapeTarget } from "../src/settings-nav.ts";
+import { pageUrl, parsePage, escapeTarget } from "../src/settings/settings-nav.ts";
 import { dayTime } from "../src/format.ts";
 import { quotaFor } from "../src/quota.ts";
 import { hid } from "./helpers.ts";

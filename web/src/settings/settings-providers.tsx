@@ -1,22 +1,22 @@
 // The Providers settings page (split from settings-ui.tsx).
 
 import { subKey } from "./settings-ui.tsx";
-import { activeTabId, type HostTabItem } from "./host-tabs.ts";
-import { HostTabs } from "./host-tabs-ui.tsx";
+import { activeTabId, type HostTabItem } from "../host-tabs.ts";
+import { HostTabs } from "../host-tabs-ui.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
-import type { HostId } from "./hostid.ts";
-import { groupLine, readOnlyNote } from "./host-settings.ts";
-import { quotaFor } from "./quota.ts";
-import { QuotaLine, useQuotas } from "./quota-ui.tsx";
-import { CARD_WORD, cardState } from "./quota.ts";
-import { useFolderPick } from "./folder-picker.tsx";
-import { removeProviderAsk } from "./confirm.ts";
-import { useAsk } from "./confirm-ui.tsx";
-import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions, type Option, type SystemAgentChoice } from "./system-agents.ts";
+import type { HostId } from "../hostid.ts";
+import { groupLine, readOnlyNote } from "../host-settings.ts";
+import { quotaFor } from "../quota.ts";
+import { QuotaLine, useQuotas } from "../quota-ui.tsx";
+import { CARD_WORD, cardState } from "../quota.ts";
+import { useFolderPick } from "../folder-picker.tsx";
+import { removeProviderAsk } from "../confirm.ts";
+import { useAsk } from "../confirm-ui.tsx";
+import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions, type Option, type SystemAgentChoice } from "../system-agents.ts";
 import { type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SaveField, SetContext, Skeleton, Switch, useSet } from "./settings-rows.tsx";
-import { Grip, MoveControls, ReorderButton, useReorder } from "./reorder-ui.tsx";
+import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
 import {
   createArgs,
   EMPTY_FORM,
@@ -54,9 +54,9 @@ import {
   type ModelsOp,
   type ProviderDTO,
   type ProviderForm,
-} from "./providers.ts";
+} from "../providers.ts";
 import { type Run, type Data, type AllSettings } from "./settings-load.ts";
-import { clockTime } from "./format.ts";
+import { clockTime } from "../format.ts";
 
 // ---- Providers ----
 

@@ -11,7 +11,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { dropIndex, edgeSpeed, move, moveLabel, shiftOf, slotOffset, stepOf } from "./reorder.ts";
 import { haptic } from "./native.ts";
-import { useSet } from "./settings-rows.tsx";
+import { useSet } from "./settings/settings-rows.tsx";
 
 /** What a list does with a new order: save it. A string is why it did not save (the order goes back). */
 type OnMove = (next: string[], from: number, to: number) => Promise<string | null | void> | string | null | void;

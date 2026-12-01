@@ -1,9 +1,9 @@
 // SPEC V0.119, V0.125, V0.157, V0.settings-ia: Settings is eight pages behind one nav, in two captioned groups. The
 // pages, their one line of state, the one count of what needs the owner, and the page ids (`providers/<id>`,
 // `hosts/<name>`, `hosts/<name>/<section>`). Pure.
-import type { PushStatus } from "./push.ts";
-import { updateTrouble, type HostInfo } from "./hosts.ts";
-import { setupBadge, type SetupReport } from "./setup.ts";
+import type { PushStatus } from "../push.ts";
+import { updateTrouble, type HostInfo } from "../hosts.ts";
+import { setupBadge, type SetupReport } from "../setup.ts";
 
 export type PageId = "providers" | "automation" | "projects" | "hosts" | "usage" | "devices" | "device" | "setup";
 export interface PageRef {
