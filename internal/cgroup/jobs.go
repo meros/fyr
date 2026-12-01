@@ -21,6 +21,7 @@ import (
 
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/kvstore"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/lockwatch"
 )
 
@@ -110,10 +111,7 @@ type Jobs struct {
 	seen   map[string]string    // thread → class of its newest heavy command (in a hold or while waiting)
 	seenAt map[string]time.Time // and when
 	recs   []JobRecord
-	table  map[string]resource.Learned // decision 0029 S3: per class
-	// raise: per class, a peak raise (RaisePeak) that waits for its first
-	// peak (V0.admission-memory); in memory only.
-	raise map[string]float64
+	costs  learn.Costs // decision 0029 S3: per class (V0.cgroup-learn)
 	// projects: the pool's owners' project names, cached by RefreshProjects
 	projects map[string]string
 	// marks: per thread, the baseline the gate took at its grant
@@ -165,7 +163,7 @@ func (j *Jobs) load() {
 	if j.holds == nil {
 		j.holds, j.seen, j.seenAt = map[string]*hold{}, map[string]string{}, map[string]time.Time{}
 	}
-	j.loadTable()
+	j.costs.KV = j.KV // before the table's first use, which reads it under its own lock
 	if j.KV == nil {
 		return
 	}
@@ -498,11 +496,11 @@ func (j *Jobs) finish(done []ended) {
 	if len(recs) == 0 {
 		return
 	}
-	j.mu.Lock()
-	for _, r := range recs {
-		j.learn(r) // decision 0029 S3: the class's measures, no I/O under j.mu
+	runs := make([]learn.Run, len(recs))
+	for i, r := range recs {
+		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Wall: r.Wall}
 	}
-	table := j.tableRaw()
+	j.mu.Lock()
 	j.recs = append(j.recs, recs...)
 	if len(j.recs) > KeepJobs {
 		j.recs = j.recs[len(j.recs)-KeepJobs:]
@@ -513,7 +511,7 @@ func (j *Jobs) finish(done []ended) {
 	}
 	j.publishLocked()
 	j.mu.Unlock()
-	j.storeTable(table)
+	j.costs.Learn(runs...) // decision 0029 S3: the class's measures, no I/O under j.mu
 	if raw != nil {
 		j.saveMu.Lock()
 		defer j.saveMu.Unlock()

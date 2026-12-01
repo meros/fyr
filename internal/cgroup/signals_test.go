@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/slots"
 )
 
@@ -269,12 +270,7 @@ func TestS3JobsLearnPerClass(t *testing.T) {
 	store := kv{}
 	j := &Jobs{KV: store, Project: func(string) string { return "fyr" }}
 	rec := func(class string, demand, cores float64, peak uint64, wall float64) {
-		j.mu.Lock()
-		j.load()
-		j.learn(JobRecord{Class: class, Demand: demand, Cores: cores, Peak: peak, Wall: wall})
-		raw := j.tableRaw()
-		j.mu.Unlock()
-		j.storeTable(raw) // as finish does: stored after the unlock
+		j.costTable().Learn(learn.Run{Class: class, Demand: demand, Cores: cores, Peak: peak, Wall: wall}) // as finish does
 	}
 	rec("fyr: make test", 2, 2, 4<<30, 100)
 	rec("fyr: make test", 3, 3, 2<<30, 120)

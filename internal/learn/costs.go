@@ -1,0 +1,201 @@
+package learn
+
+// Decision 0029 S3 (#187): each finished job teaches its class. The table
+// keeps raw measures (cores, bytes, seconds), so a changed capacity or
+// another host does not invalidate them; the cost is computed at admission
+// (resource.NeedOf, V0.163: CPU and memory apart). internal/cgroup measures
+// each job (cgroup.Jobs) and hands its record here when it ends.
+
+import (
+	"encoding/json"
+	"log"
+	"sync"
+
+	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/kvstore"
+)
+
+// CostsKey is where the table is kept in the store's KV table.
+const CostsKey = "slot-costs"
+
+// Learning rates: demand and the memory peak follow a run's high and decay by
+// peakDecay a run (V0.load-tuning: the average under-predicted the runs that
+// matter). A starved run (its demand factor above starvedAt) says little about
+// the demand, so it only moves it by α/2.
+const (
+	alpha     = 0.3
+	starvedAt = 3.0
+	peakDecay = 0.9
+	keepWalls = 10
+)
+
+// Run is what one finished job teaches its class: its demand (cores it
+// would have used), the cores it got, its memory peak and its wall time in
+// seconds.
+type Run struct {
+	Class         string
+	Demand, Cores float64
+	Peak          uint64
+	Wall          float64
+}
+
+// Costs is the learned cost table, per class. The zero value works; KV, set
+// before the first call, keeps it across a restart.
+type Costs struct {
+	KV kvstore.Table
+
+	mu     sync.Mutex
+	saveMu sync.Mutex // orders the KV writes; taken without mu
+	loaded bool
+	table  map[string]resource.Learned
+	// raise: per class, a peak raise (RaisePeak) that waits for its first
+	// peak (V0.admission-memory); in memory only.
+	raise map[string]float64
+}
+
+func (c *Costs) loadLocked() {
+	if c.loaded {
+		return
+	}
+	c.loaded = true
+	c.table = map[string]resource.Learned{}
+	if c.KV == nil {
+		return
+	}
+	if raw, _ := c.KV.GetKV(CostsKey); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &c.table); err != nil {
+			log.Printf("jobs: stored costs unreadable, starting empty: %v", err)
+			c.table = map[string]resource.Learned{}
+		}
+	}
+	// V0.process-tree-hosts: a Mac learned classes from holds it could not measure.
+	for k, l := range c.table {
+		if l.Demand == 0 && l.Peak == 0 {
+			delete(c.table, k)
+		}
+	}
+}
+
+// Learn adds each run to its class and stores the table, the I/O after the
+// lock (V0.147).
+func (c *Costs) Learn(runs ...Run) {
+	c.mu.Lock()
+	c.loadLocked()
+	for _, r := range runs {
+		c.learnLocked(r)
+	}
+	raw := c.rawLocked()
+	c.mu.Unlock()
+	c.store(raw)
+}
+
+// learnLocked adds r to its class. A run that measured nothing teaches
+// nothing: it would make the class cost almost nothing.
+func (c *Costs) learnLocked(r Run) {
+	if r.Demand == 0 && r.Peak == 0 {
+		return
+	}
+	l := c.table[r.Class]
+	if f, ok := c.raise[r.Class]; ok && r.Peak > 0 {
+		r.Peak = uint64(float64(r.Peak) * f) // V0.admission-memory: a raise that waited for this peak
+		delete(c.raise, r.Class)
+	}
+	starved := r.Cores > 0 && r.Demand/r.Cores > starvedAt
+	if l.Runs == 0 {
+		l.Demand, l.Peak = r.Demand, r.Peak
+	} else {
+		if starved {
+			l.Demand = round2((1-alpha/2)*l.Demand + alpha/2*r.Demand)
+		} else {
+			l.Demand = round2(max(r.Demand, peakDecay*l.Demand))
+		}
+		l.Peak = max(r.Peak, uint64(peakDecay*float64(l.Peak)))
+	}
+	l.Walls = append(l.Walls, r.Wall)
+	if len(l.Walls) > keepWalls {
+		l.Walls = l.Walls[len(l.Walls)-keepWalls:]
+	}
+	l.Runs++
+	c.table[r.Class] = l
+}
+
+// rawLocked is the table to store; nil without a KV.
+func (c *Costs) rawLocked() []byte {
+	if c.KV == nil {
+		return nil
+	}
+	b, _ := json.Marshal(c.table)
+	return b
+}
+
+// store writes raw (from rawLocked) without c.mu, ordered by saveMu.
+func (c *Costs) store(raw []byte) {
+	if raw == nil {
+		return
+	}
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	if err := c.KV.SetKV(CostsKey, string(raw)); err != nil {
+		log.Printf("jobs: store costs: %v", err)
+	}
+}
+
+// Learned is class's measures; false before its first run.
+func (c *Costs) Learned(class string) (resource.Learned, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.loadLocked()
+	l, ok := c.table[class]
+	return l, ok
+}
+
+// Put sets class's measures as if learned (a test's starting table).
+func (c *Costs) Put(class string, l resource.Learned) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.loadLocked()
+	c.table[class] = l
+}
+
+// RaisePeak multiplies class's learned memory peak by f (V0.rerun-classes,
+// decision 0036 (F): ×1.2 after Fyr killed a job of it to free memory, as
+// VPA raises an estimate after an overrun), so its rerun is admitted only
+// where the larger peak fits. False when the class has no peak yet: then the
+// raise waits for the peak its running job teaches (V0.admission-memory: a
+// first run that hit its limit was lost, and taught the limit as its peak).
+func (c *Costs) RaisePeak(class string, f float64) bool {
+	c.mu.Lock()
+	c.loadLocked()
+	l, ok := c.table[class]
+	if !ok || l.Peak == 0 {
+		if c.raise == nil {
+			c.raise = map[string]float64{}
+		}
+		c.raise[class] = max(1, c.raise[class]) * f
+		c.mu.Unlock()
+		return false
+	}
+	l.Peak = uint64(float64(l.Peak) * f)
+	c.table[class] = l
+	raw := c.rawLocked()
+	c.mu.Unlock()
+	c.store(raw)
+	return true
+}
+
+// Reset forgets class (the owner's Reset); false when it was not learned.
+func (c *Costs) Reset(class string) bool {
+	c.mu.Lock()
+	c.loadLocked()
+	if _, ok := c.table[class]; !ok {
+		c.mu.Unlock()
+		return false
+	}
+	delete(c.table, class)
+	raw := c.rawLocked()
+	c.mu.Unlock()
+	c.store(raw)
+	return true
+}
+
+func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }

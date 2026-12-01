@@ -103,10 +103,7 @@ func TestJL3AMovedJobGetsItsLimitsTheValveLiftsThemAndAHitRaisesItsClass(t *test
 
 func TestJL5RaisePeakAndSizeOf(t *testing.T) {
 	j := &Jobs{}
-	j.mu.Lock()
-	j.load()
-	j.table["fyr: make test-go"] = resource.Learned{Demand: 2.9, Peak: 1000, Runs: 3}
-	j.mu.Unlock()
+	j.costTable().Put("fyr: make test-go", resource.Learned{Demand: 2.9, Peak: 1000, Runs: 3})
 	j.RaiseOverrun("fyr: make test-go")
 	j.RaiseOverrun("unknown")
 	if l, _ := j.Learned("fyr: make test-go"); l.Peak != 1200 {

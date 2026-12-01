@@ -132,7 +132,7 @@ func TestV207AHeldJobIsMeasuredFromTheProcessTree(t *testing.T) {
 
 func TestV207AHoldThatMeasuredNothingTeachesNothing(t *testing.T) {
 	kv := &memKV{}
-	kv.SetKV(costsKey, `{"fyr: make test":{"demand":0,"peak":0,"walls":[60],"runs":9},"fyr: yarn build":{"demand":2,"peak":5,"walls":[60],"runs":3}}`)
+	kv.SetKV(learn.CostsKey, `{"fyr: make test":{"demand":0,"peak":0,"walls":[60],"runs":9},"fyr: yarn build":{"demand":2,"peak":5,"walls":[60],"runs":3}}`)
 	j := &Jobs{KV: kv}
 	if _, ok := j.Learned("fyr: make test"); ok {
 		t.Fatal("a stored class without measures still counts")
