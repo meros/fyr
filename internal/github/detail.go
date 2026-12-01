@@ -181,7 +181,9 @@ const LocalPrefix = "local/"
 // not count because the other one settled it (V0.ci-superseded-checks):
 // the runner's X passed, so local/X does not count, whatever it says (a red
 // local gate is load on that host); or local/X passed while X has not
-// finished (the runner is down, the job stays queued), so X does not count.
+// finished (the runner is down, the job stays queued), or X was cancelled
+// (the merge queue, V0.merge-queue, cancels a PR's own run once a merge train
+// that holds its head passed and posted local/X), so X does not count.
 // A failed X always counts: a red runner check is fixed or re-run there,
 // not outvoted by a host.
 func localFallback(cs []Check, i int) bool {
@@ -194,7 +196,7 @@ func localFallback(cs []Check, i int) bool {
 		}
 		return false
 	}
-	if c.State != checkRunning {
+	if c.State != checkRunning && !strings.EqualFold(c.Conclusion, "CANCELLED") {
 		return false
 	}
 	for _, o := range cs {
