@@ -812,6 +812,11 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
 const QUIET_MS = 80;
 const SETTLE_MS = 5000;
 const SETTLE_CEIL_MS = 60_000;
+// poll's budget (V0.layout-poll-budget): one round counts for at most this much, and a wait ends after the ceiling
+// of wall time whatever its budget left. The ceiling is also how long a navigation may wait for its load event: that
+// wait is a hang guard, not a budget (20 s was missed on a host that swapped).
+const POLL_ROUND_MS = 75;
+const POLL_CEIL_MS = 60_000;
 const SETTLE = `new Promise((ok) => {
   let last = performance.now(), frames = 0, prev = last, spent = 0;
   // The last changes, named, so a page that does not settle says what kept changing.
@@ -855,16 +860,25 @@ function harness(t) {
   // Polls fn every 25 ms until it returns something truthy and returns that. At the timeout it throws (what
   // names the state it waited for), or with soft returns the last value so the check after it reports what it
   // found.
+  // V0.layout-poll-budget: the timeout is counted in polls, not in wall time, as settle counts the page's frames.
+  // Each round counts for at most POLL_ROUND_MS, so a round that took seconds because the machine was swapping or
+  // busy (the page's evaluate, or this process itself) does not eat the budget of a state that is on its way. On
+  // an idle machine a round is about 30 ms and the timeout is what it says. POLL_CEIL_MS of wall time is the guard
+  // against a wait that would otherwise run until the watchdog.
   const poll = async (fn, { timeout = 10_000, what = "a state", soft = false } = {}) => {
     const t0 = Date.now();
+    let spent = 0;
     for (;;) {
+      const r0 = Date.now();
       const v = await fn();
       if (v) return v;
-      if (Date.now() - t0 > timeout) {
+      const wall = Date.now() - t0;
+      if (spent > timeout || wall > Math.max(POLL_CEIL_MS, timeout)) {
         if (soft) return v;
-        throw new Error(`timed out after ${timeout} ms waiting for ${what}`);
+        throw new Error(`timed out after ${timeout} ms of polls (${Math.round(wall / 1000)} s of wall time) waiting for ${what}`);
       }
       await sleep(25);
+      spent += Math.min(Date.now() - r0, POLL_ROUND_MS);
     }
   };
   // The same for a page expression, in the tab or in one of its frames (sessionId).
@@ -881,7 +895,7 @@ function harness(t) {
   };
   // Navigates and waits for the load event, then for ready (the app has drawn its screen) and a settled DOM.
   const navigate = async (url, ready = "!!document.querySelector('.m-app, .shell')") => {
-    const loaded = t.next("Page.loadEventFired", 20_000);
+    const loaded = t.next("Page.loadEventFired", POLL_CEIL_MS);
     const r = await send("Page.navigate", { url });
     if (r.error || r.result?.errorText) throw new Error(`navigate ${url}: ${r.error?.message ?? r.result.errorText}`);
     await loaded;
@@ -1090,7 +1104,7 @@ const jobTimes = [];
 // starts from nothing stored.
 async function resetTab(t) {
   await t.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-  const blank = t.next("Page.loadEventFired", 20_000);
+  const blank = t.next("Page.loadEventFired", POLL_CEIL_MS);
   await t.send("Page.navigate", { url: "about:blank" });
   await blank;
   await t.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
