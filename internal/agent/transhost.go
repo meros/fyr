@@ -22,13 +22,6 @@ import (
 // rung 1; larger sessions cleanly fall back to rung 2 (adopt).
 const MaxSessionArchiveBytes = 20 << 20
 
-func cliFamily(c string) string {
-	if c == "" {
-		return "claude"
-	}
-	return c
-}
-
 // readHandoverGit reads the checkout's git summary for cross-host handover, or
 // nil when dir is not inside a git repo.
 func readHandoverGit(dir string) *HandoverGit {

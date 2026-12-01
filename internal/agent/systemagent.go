@@ -49,7 +49,7 @@ func (m *Manager) SystemAgent(job string) (SystemAgent, error) {
 	}
 	model := c.Model
 	if model == "" {
-		if model = HaikuModel(p); model == "" {
+		if model = m.HaikuModel(p); model == "" {
 			return SystemAgent{}, fmt.Errorf("%s has no Haiku model: pick a model in Settings → Providers → Fyr's own calls", name(p))
 		}
 	}
@@ -74,7 +74,7 @@ func (m *Manager) ResolveApprovalJudge(threadProfileID, threadModel string) (Sys
 	if p.Unavailable != "" {
 		return SystemAgent{}, fmt.Errorf("%s cannot run: %s", name(p), p.Unavailable)
 	}
-	model := HaikuModel(p)
+	model := m.HaikuModel(p)
 	if model == "" {
 		model = p.DefaultModel
 	}
@@ -156,7 +156,7 @@ func lowEffort(caps []cli.Model, model string) string {
 // HaikuModel is a provider's default fast/small model for system jobs:
 // Haiku on Claude (V0.117), Flash on Antigravity, delegated to the adapter's
 // cli.Defaults.FastModel.
-func HaikuModel(p provider.Profile) string {
+func (m *Manager) HaikuModel(p provider.Profile) string {
 	seen := map[string]bool{}
 	var ms []cli.Model
 	for _, id := range p.Models {
@@ -165,13 +165,13 @@ func HaikuModel(p provider.Profile) string {
 			ms = append(ms, cli.Model{ID: id})
 		}
 	}
-	for _, m := range p.ModelCaps {
-		if m.ID != "" && !seen[m.ID] {
-			seen[m.ID] = true
-			ms = append(ms, m)
+	for _, c := range p.ModelCaps {
+		if c.ID != "" && !seen[c.ID] {
+			seen[c.ID] = true
+			ms = append(ms, c)
 		}
 	}
-	ad := provider.AdapterFor(p.CLI)
+	ad, _ := m.adapter(p) // an unknown CLI has no fast model
 	if d, ok := ad.(cli.Defaults); ok {
 		isEndpoint := p.Endpoint.BaseURL != "" || p.Auth.Kind == cli.APIKey
 		return d.FastModel(ms, p.Endpoint.ModelEnv, isEndpoint)

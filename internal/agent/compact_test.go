@@ -1,10 +1,10 @@
 package agent
 
 import (
+	"github.com/meros/fyr/internal/cli"
 	"strings"
 	"testing"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -24,7 +24,7 @@ func (compactHost) Thread(id string) (core.Thread, bool) {
 // with matcher compact, and it returns one line per open change (full id,
 // title, phase) as additionalContext.
 func TestCompactHookListsOpenChanges(t *testing.T) {
-	ss, _ := initHooks(true)["SessionStart"].([]claude.Msg)
+	ss, _ := initHooks(true)["SessionStart"].([]cli.Msg)
 	if len(ss) != 1 || ss[0]["matcher"] != "compact" {
 		t.Fatalf("SessionStart hooks %v, want one with matcher compact", ss)
 	}
@@ -37,8 +37,8 @@ func TestCompactHookListsOpenChanges(t *testing.T) {
 	}
 	m := New(compactHost{}, Config{})
 	s := &session{thread: "t1", changeTools: true}
-	out := m.hook(s, ids[0], claude.Msg{"hook_event_name": "SessionStart", "source": "compact"})
-	hso, _ := out["hookSpecificOutput"].(claude.Msg)
+	out := m.hook(s, ids[0], cli.Msg{"hook_event_name": "SessionStart", "source": "compact"})
+	hso, _ := out["hookSpecificOutput"].(cli.Msg)
 	ctx, _ := hso["additionalContext"].(string)
 	if hso["hookEventName"] != "SessionStart" || ctx == "" {
 		t.Fatalf("hook answer %v", out)

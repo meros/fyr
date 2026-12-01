@@ -2,11 +2,11 @@ package agent
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"log"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -19,7 +19,7 @@ import (
 // again.
 
 // write sends a user message and arms its acknowledgement check.
-func (m *Manager) write(s *session, id string, content []claude.Msg) error {
+func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 	m.mu.Lock()
 	s.sentAt[id] = time.Now()
 	watch := s.lifecycle // an older CLI reports no delivery
@@ -192,7 +192,7 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 			evs = []core.Event{{Type: "run.started", Data: map[string]any{}}}
 		}
 		m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: o.ID, First: first, Log: evs, Text: o.Text})
-		if err := m.write(s, o.ID, []claude.Msg{{"type": "text", "text": text}}); err != nil {
+		if err := m.write(s, o.ID, []cli.Msg{{"type": "text", "text": text}}); err != nil {
 			return err
 		}
 	}

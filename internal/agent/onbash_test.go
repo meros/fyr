@@ -1,9 +1,8 @@
 package agent
 
 import (
+	"github.com/meros/fyr/internal/cli"
 	"testing"
-
-	"github.com/meros/fyr/internal/claude"
 )
 
 // Decision 0029 S1 (#185): the gate hook passes each Bash command of a thread (its subagents' too) to OnBash, so
@@ -13,9 +12,9 @@ func TestS1GateHookHearsBashCommands(t *testing.T) {
 	m := New(&stubHost{}, Config{})
 	m.SetOnBash(func(c BashCall) string { got = append(got, [2]string{c.Thread, c.Command}); return "" }, nil)
 	s := &session{thread: "t_a"}
-	m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "make test"}})
-	m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "agent_id": "sub1", "tool_input": map[string]any{"command": "yarn screenshot:diff"}})
-	m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "gh pr merge 1 --squash"}})
+	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "make test"}})
+	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "agent_id": "sub1", "tool_input": map[string]any{"command": "yarn screenshot:diff"}})
+	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "gh pr merge 1 --squash"}})
 	if len(got) != 2 || got[0] != [2]string{"t_a", "make test"} || got[1] != [2]string{"t_a", "yarn screenshot:diff"} {
 		t.Fatalf("%v", got)
 	}
@@ -31,12 +30,12 @@ func TestH174GateHookRefusesWithTheReason(t *testing.T) {
 		return ""
 	}, nil)
 	s := &session{thread: "t_a"}
-	out := m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "make test"}})
-	h, _ := out["hookSpecificOutput"].(claude.Msg)
+	out := m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "make test"}})
+	h, _ := out["hookSpecificOutput"].(cli.Msg)
 	if h["permissionDecision"] != "deny" || h["permissionDecisionReason"] != "Heavy job (make test): no room yet" {
 		t.Fatalf("%v", out)
 	}
-	if out := m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "ls"}}); out != nil {
+	if out := m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "ls"}}); out != nil {
 		t.Fatalf("a quick command: %v", out)
 	}
 }
@@ -49,11 +48,11 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 	m := New(&stubHost{}, Config{})
 	m.SetOnBash(func(c BashCall) string { got = c; return "" }, func(th, id string) { done = append(done, th+" "+id) })
 	s := &session{thread: "t_a"}
-	m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_use_id": "tu1", "tool_input": map[string]any{"command": "make test", "run_in_background": true}})
+	m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_use_id": "tu1", "tool_input": map[string]any{"command": "make test", "run_in_background": true}})
 	if got != (BashCall{Thread: "t_a", Command: "make test", ToolUse: "tu1", Background: true}) {
 		t.Fatalf("%+v", got)
 	}
-	m.toolResults(s, claude.Msg{"message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "tu2", "is_error": true}, map[string]any{"type": "text"}}}})
+	m.toolResults(s, cli.Msg{"message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "tu2", "is_error": true}, map[string]any{"type": "text"}}}})
 	if len(done) != 1 || done[0] != "t_a tu2" {
 		t.Fatalf("%v", done)
 	}
@@ -70,12 +69,12 @@ func TestJobLimitsGateHookNamesTheWorkerFlag(t *testing.T) {
 		return ""
 	})
 	s := &session{thread: "t_a"}
-	out := m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "npx playwright test"}})
-	h, _ := out["hookSpecificOutput"].(claude.Msg)
+	out := m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "npx playwright test"}})
+	h, _ := out["hookSpecificOutput"].(cli.Msg)
 	if h["additionalContext"] != "add --workers=3" || h["permissionDecision"] != nil {
 		t.Fatalf("%v", out)
 	}
-	if out := m.hook(s, "gate", claude.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "ls"}}); out != nil {
+	if out := m.hook(s, "gate", cli.Msg{"tool_name": "Bash", "tool_input": map[string]any{"command": "ls"}}); out != nil {
 		t.Fatalf("a plain command: %v", out)
 	}
 }

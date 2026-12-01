@@ -1,11 +1,11 @@
 package agent
 
 import (
+	"github.com/meros/fyr/internal/cli"
 	"log"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/usage"
 )
@@ -103,7 +103,7 @@ func (m *Manager) read(s *session) {
 	}
 }
 
-func (m *Manager) handle(s *session, msg claude.Msg) {
+func (m *Manager) handle(s *session, msg cli.Msg) {
 	typ, _ := msg["type"].(string)
 	// V0.stop-ends-background: only the main agent starts a turn. A
 	// background subagent writes between turns too; read as a run, it put
@@ -309,7 +309,7 @@ func (m *Manager) handle(s *session, msg claude.Msg) {
 			}
 		}
 		m.mu.Lock()
-		var due []chan claude.Msg
+		var due []chan cli.Msg
 		kept := s.results[:0]
 		for _, w := range s.results {
 			if w.msg != "" && s.out[w.msg] != "" {
@@ -353,13 +353,13 @@ func (m *Manager) handle(s *session, msg claude.Msg) {
 const stopWindow = 5 * time.Second
 
 // fromSubagent: a stream message of a subagent, not of the main agent.
-func fromSubagent(msg claude.Msg) bool {
+func fromSubagent(msg cli.Msg) bool {
 	p, _ := msg["parent_tool_use_id"].(string)
 	return p != ""
 }
 
 // noteForced marks a forced turn that did more than update the view.
-func (m *Manager) noteForced(s *session, msg claude.Msg) {
+func (m *Manager) noteForced(s *session, msg cli.Msg) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !s.inForced || s.forcedWork {
@@ -412,7 +412,7 @@ func (m *Manager) refreshView(threadID string) {
 
 // noteLastText records the main agent's latest assistant text after the last
 // tool call in the current turn (V0.quota-wait-midturn).
-func (m *Manager) noteLastText(s *session, typ string, msg claude.Msg) {
+func (m *Manager) noteLastText(s *session, typ string, msg cli.Msg) {
 	inner, _ := msg["message"].(map[string]any)
 	blocks, _ := inner["content"].([]any)
 	if len(blocks) == 0 {
@@ -515,7 +515,7 @@ func classify(text string) string {
 
 // toolResults reports the tool calls msg ends (V0.209). The stream carries
 // every result, a failed or cancelled call's and a subagent's too.
-func (m *Manager) toolResults(s *session, msg claude.Msg) {
+func (m *Manager) toolResults(s *session, msg cli.Msg) {
 	inner, _ := msg["message"].(map[string]any)
 	blocks, _ := inner["content"].([]any)
 	for _, x := range blocks {
@@ -528,8 +528,8 @@ func (m *Manager) toolResults(s *session, msg claude.Msg) {
 
 // trimMsg keeps a stream message small enough for the log: long tool
 // results are cut, images are kept (the filmstrip needs them).
-func trimMsg(msg claude.Msg) claude.Msg {
-	out := claude.Msg{"type": msg["type"], "parent_tool_use_id": msg["parent_tool_use_id"]}
+func trimMsg(msg cli.Msg) cli.Msg {
+	out := cli.Msg{"type": msg["type"], "parent_tool_use_id": msg["parent_tool_use_id"]}
 	inner, _ := msg["message"].(map[string]any)
 	blocks, _ := inner["content"].([]any)
 	var kept []any
@@ -546,7 +546,7 @@ func trimMsg(msg claude.Msg) claude.Msg {
 		}
 		kept = append(kept, b)
 	}
-	out["message"] = claude.Msg{"role": inner["role"], "content": kept}
+	out["message"] = cli.Msg{"role": inner["role"], "content": kept}
 	return out
 }
 
@@ -617,7 +617,7 @@ const RejectText = "The user doesn't want to take this action right now"
 // noteRefusals records each tool call the CLI refused with RejectText as a
 // tool.refused event, so the thread says what happened instead of the
 // agent's "stopped at your request".
-func (m *Manager) noteRefusals(s *session, msg claude.Msg) {
+func (m *Manager) noteRefusals(s *session, msg cli.Msg) {
 	inner, _ := msg["message"].(map[string]any)
 	blocks, _ := inner["content"].([]any)
 	var evs []core.Event
@@ -664,7 +664,7 @@ func (m *Manager) noteRefusals(s *session, msg claude.Msg) {
 
 // syntheticText is the text of a synthetic user message (the Stop hook's
 // reason, echoed by the CLI).
-func syntheticText(msg claude.Msg) string {
+func syntheticText(msg cli.Msg) string {
 	inner, _ := msg["message"].(map[string]any)
 	if t, ok := inner["content"].(string); ok {
 		return t

@@ -1,12 +1,12 @@
 package agent
 
 import (
+	"github.com/meros/fyr/internal/cli"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/claude/fake"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
@@ -111,11 +111,11 @@ func TestSubagentHooksTakeNothing(t *testing.T) {
 	h := &feedHost{cwd: t.TempDir(), queue: []core.Notice{{About: "thread", What: "Renamed."}}}
 	m := fakeManager(t, h)
 	s := &session{thread: "t1", changeTools: true}
-	in := claude.Msg{"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": "general-purpose", "tool_name": "Read"}
+	in := cli.Msg{"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": "general-purpose", "tool_name": "Read"}
 	if r := m.hook(s, "viewnudge", in); r != nil {
 		t.Fatalf("a subagent's tool call got %v", r)
 	}
-	in = claude.Msg{"hook_event_name": "Stop", "agent_id": "a1", "agent_type": "general-purpose", "stop_hook_active": false}
+	in = cli.Msg{"hook_event_name": "Stop", "agent_id": "a1", "agent_type": "general-purpose", "stop_hook_active": false}
 	if r := m.hook(s, "view", in); r != nil {
 		t.Fatalf("a subagent's stop got %v", r)
 	}
@@ -149,9 +149,9 @@ func TestSubagentHooksCarryItsAdmission(t *testing.T) {
 	if m.SubagentLive("t1", "a1") {
 		t.Fatal("live before any hook named it")
 	}
-	in := claude.Msg{"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": "worker", "tool_name": "Read"}
+	in := cli.Msg{"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": "worker", "tool_name": "Read"}
 	r := m.hook(s, "viewnudge", in)
-	out, _ := r["hookSpecificOutput"].(claude.Msg)
+	out, _ := r["hookSpecificOutput"].(cli.Msg)
 	if out["additionalContext"] != "[Fyr] Your test job is admitted now: run the command again." {
 		t.Fatalf("the subagent's tool call got %v", r)
 	}
@@ -165,7 +165,7 @@ func TestSubagentHooksCarryItsAdmission(t *testing.T) {
 	if _, takes, q := h.state(); len(takes) != 0 || q != 1 {
 		t.Fatalf("a subagent took the thread's feed: takes %v, queue %d", takes, q)
 	}
-	if r := m.hook(s, "substop", claude.Msg{"hook_event_name": "SubagentStop", "agent_id": "a1", "agent_type": "worker"}); r != nil {
+	if r := m.hook(s, "substop", cli.Msg{"hook_event_name": "SubagentStop", "agent_id": "a1", "agent_type": "worker"}); r != nil {
 		t.Fatalf("SubagentStop got %v", r)
 	}
 	if got := <-ended; got != "t1/a1" {

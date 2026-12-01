@@ -65,7 +65,8 @@ type mcpState struct {
 func mcpKey(id string) string { return "mcp:" + id } // a provider id has no ':'
 
 func mcpManager(p Provider) (cli.MCPManager, bool) {
-	m, ok := AdapterFor(p.CLI).(cli.MCPManager)
+	ad, _ := adapterFor(p.CLI)
+	m, ok := ad.(cli.MCPManager)
 	return m, ok
 }
 

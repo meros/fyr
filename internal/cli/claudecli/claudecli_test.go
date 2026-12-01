@@ -75,7 +75,7 @@ func TestEffortFor(t *testing.T) {
 
 func TestCaps(t *testing.T) {
 	a := Adapter{}
-	if !cli.Accepts(a, cli.APIKey) || !cli.Accepts(a, cli.CLILogin) || a.ID() != "claude" {
+	if !slices.Contains(a.Caps().Auth, cli.APIKey) || !slices.Contains(a.Caps().Auth, cli.CLILogin) || a.ID() != "claude" {
 		t.Fatal("caps")
 	}
 }

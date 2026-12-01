@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"log"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -17,7 +17,7 @@ import (
 
 // canUseTool turns a permission request into a Decision and waits for the
 // answer (SPEC 5.6, 12.3). AskUserQuestion becomes kind "ask".
-func (m *Manager) canUseTool(s *session, req claude.Msg) claude.Msg {
+func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
 	tool, _ := req["tool_name"].(string)
 	input, _ := req["input"].(map[string]any)
 	reqID, _ := req["request_id"].(string)
@@ -32,7 +32,7 @@ func (m *Manager) canUseTool(s *session, req claude.Msg) claude.Msg {
 	} else {
 		// Deterministic policy gates always win before the judge or the owner.
 		if why := core.Gate(tool, input); why != "" {
-			return claude.Msg{"behavior": "deny", "message": why}
+			return cli.Msg{"behavior": "deny", "message": why}
 		}
 		d.Kind, d.Tool, d.Input = core.DecisionApproval, tool, input
 	}
@@ -67,7 +67,7 @@ func (m *Manager) canUseTool(s *session, req claude.Msg) claude.Msg {
 			jcancel()
 
 			if cancelled {
-				return claude.Msg{"behavior": "deny", "message": "The approval request was cancelled."}
+				return cli.Msg{"behavior": "deny", "message": "The approval request was cancelled."}
 			}
 			if allow {
 				data := map[string]any{
@@ -83,7 +83,7 @@ func (m *Manager) canUseTool(s *session, req claude.Msg) claude.Msg {
 					data["cached"] = true
 				}
 				m.observe(s.thread, core.KindRecord, []core.Event{{Type: core.EventDecisionAutoApproved, Data: data}})
-				return claude.Msg{"behavior": "allow", "updatedInput": input}
+				return cli.Msg{"behavior": "allow", "updatedInput": input}
 			}
 			d.JudgeNote = reason
 		}
@@ -106,7 +106,7 @@ func (m *Manager) canUseTool(s *session, req claude.Msg) claude.Msg {
 	delete(s.reqs, reqID)
 	m.mu.Unlock()
 	if !ok || ans.Kind == core.EffectCancel {
-		return claude.Msg{"behavior": "deny", "message": "The owner closed the question without answering it."}
+		return cli.Msg{"behavior": "deny", "message": "The owner closed the question without answering it."}
 	}
 	if d.Kind == core.DecisionAsk {
 		answers := map[string]any{}
@@ -118,12 +118,12 @@ func (m *Manager) canUseTool(s *session, req claude.Msg) claude.Msg {
 		}
 		in := copyMap(input)
 		in["answers"] = answers
-		return claude.Msg{"behavior": "allow", "updatedInput": in}
+		return cli.Msg{"behavior": "allow", "updatedInput": in}
 	}
 	if ans.Allow {
-		return claude.Msg{"behavior": "allow", "updatedInput": input}
+		return cli.Msg{"behavior": "allow", "updatedInput": input}
 	}
-	return claude.Msg{"behavior": "deny", "message": "The user denied this tool call."}
+	return cli.Msg{"behavior": "deny", "message": "The user denied this tool call."}
 }
 
 func (m *Manager) answer(threadID string, e core.Effect) error {

@@ -2,9 +2,9 @@ package agent
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/cli"
 	"strings"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -51,7 +51,7 @@ func (m *Manager) feed(threadID string) error {
 // tool call made inside one) takes nothing and leaves the queue as it is;
 // it gets only what waits for that subagent (V0.subagent-admission). The
 // check covers the Stop hook too. A subagent's stop is SubagentStop.
-func (m *Manager) hook(s *session, id string, in claude.Msg) claude.Msg {
+func (m *Manager) hook(s *session, id string, in cli.Msg) cli.Msg {
 	sub, _ := in["agent_id"].(string)
 	if id == "substop" {
 		m.subagentStopped(s, sub)
@@ -80,7 +80,7 @@ func (m *Manager) hook(s *session, id string, in claude.Msg) claude.Msg {
 	name, _ := in["tool_name"].(string)
 	ti, _ := in["tool_input"].(map[string]any)
 	if r := core.Gate(name, ti); r != "" {
-		return claude.Msg{"hookSpecificOutput": claude.Msg{"hookEventName": "PreToolUse",
+		return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse",
 			"permissionDecision": "deny", "permissionDecisionReason": r}}
 	}
 	m.mu.Lock()
@@ -91,7 +91,7 @@ func (m *Manager) hook(s *session, id string, in claude.Msg) claude.Msg {
 		bg, _ := ti["run_in_background"].(bool)
 		typ, _ := in["agent_type"].(string)
 		if r := onBash(BashCall{Thread: s.thread, Command: c, ToolUse: u, Background: bg, Subagent: sub != "", Agent: sub, AgentType: typ}); r != "" {
-			return claude.Msg{"hookSpecificOutput": claude.Msg{"hookEventName": "PreToolUse",
+			return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse",
 				"permissionDecision": "deny", "permissionDecisionReason": r}}
 		}
 	}
@@ -105,7 +105,7 @@ func (m *Manager) hook(s *session, id string, in claude.Msg) claude.Msg {
 		}
 	}
 	if len(notes) > 0 {
-		return claude.Msg{"hookSpecificOutput": claude.Msg{"hookEventName": "PreToolUse", "additionalContext": strings.Join(notes, "\n")}}
+		return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse", "additionalContext": strings.Join(notes, "\n")}}
 	}
 	return nil
 }
@@ -139,7 +139,7 @@ func (m *Manager) subagentStopped(s *session, agent string) {
 }
 
 // subagentNote gives a subagent's tool call what waits for that subagent.
-func (m *Manager) subagentNote(s *session, agent string) claude.Msg {
+func (m *Manager) subagentNote(s *session, agent string) cli.Msg {
 	m.mu.Lock()
 	f := m.cfg.SubagentNote
 	m.mu.Unlock()
@@ -150,13 +150,13 @@ func (m *Manager) subagentNote(s *session, agent string) claude.Msg {
 	if n == "" {
 		return nil
 	}
-	return claude.Msg{"hookSpecificOutput": claude.Msg{"hookEventName": "PostToolUse", "additionalContext": n}}
+	return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PostToolUse", "additionalContext": n}}
 }
 
 // stopHook answers the Stop hook (SPEC 0.5 V0.37): the feed's stop notices
 // (the upkeep of the view and the changes) block the Stop once per run, in
 // one reason, never while background work runs.
-func (m *Manager) stopHook(s *session, in claude.Msg) claude.Msg {
+func (m *Manager) stopHook(s *session, in cli.Msg) cli.Msg {
 	t, ok := m.host.Thread(s.thread)
 	if !ok {
 		return nil
@@ -184,19 +184,19 @@ func (m *Manager) stopHook(s *session, in claude.Msg) claude.Msg {
 	for i, n := range ns {
 		reasons[i] = n.What
 	}
-	return claude.Msg{"decision": "block", "reason": strings.Join(reasons, "\n")}
+	return cli.Msg{"decision": "block", "reason": strings.Join(reasons, "\n")}
 }
 
 // toolHook answers the PostToolUse hook: the notices due at a tool call
 // (the wake and next ones, and the upkeep reminders, V0.52) as context.
-func (m *Manager) toolHook(s *session) claude.Msg {
+func (m *Manager) toolHook(s *session) cli.Msg {
 	ns := m.take(s, s.thread, core.AtTool)
 	if len(ns) == 0 {
 		return nil
 	}
 	nt := core.NoticeText(ns)
 	m.ovInject(s, len(nt), len(nt)) // V0.usage-overhead
-	return claude.Msg{"hookSpecificOutput": claude.Msg{"hookEventName": "PostToolUse", "additionalContext": nt}}
+	return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PostToolUse", "additionalContext": nt}}
 }
 
 func orNil(v any) any {
@@ -211,21 +211,21 @@ func orNil(v any) any {
 // and the agent feed's Stop and PostToolUse hooks and the SessionStart
 // hook after a compaction (V0.96) only for a process with
 // Fyr's tools, so other processes get no extra round trip.
-func initHooks(feed bool) claude.Msg {
-	h := claude.Msg{"PreToolUse": []claude.Msg{{"matcher": "Bash", "hookCallbackIds": []string{"gate"}}},
+func initHooks(feed bool) cli.Msg {
+	h := cli.Msg{"PreToolUse": []cli.Msg{{"matcher": "Bash", "hookCallbackIds": []string{"gate"}}},
 		// V0.subagent-admission: a subagent's end hands what waited for it to the thread's agent.
-		"SubagentStop": []claude.Msg{{"hookCallbackIds": []string{"substop"}}}}
+		"SubagentStop": []cli.Msg{{"hookCallbackIds": []string{"substop"}}}}
 	if feed {
-		h["Stop"] = []claude.Msg{{"hookCallbackIds": []string{"view"}}}
-		h["PostToolUse"] = []claude.Msg{{"hookCallbackIds": []string{"viewnudge"}}}
-		h["SessionStart"] = []claude.Msg{{"matcher": "compact", "hookCallbackIds": []string{"compact"}}}
+		h["Stop"] = []cli.Msg{{"hookCallbackIds": []string{"view"}}}
+		h["PostToolUse"] = []cli.Msg{{"hookCallbackIds": []string{"viewnudge"}}}
+		h["SessionStart"] = []cli.Msg{{"matcher": "compact", "hookCallbackIds": []string{"compact"}}}
 	}
 	return h
 }
 
 // compactHook answers the SessionStart hook after a compaction (SPEC V0.96
 // (5)): one line per open change, so the agent keeps the changes' ids.
-func (m *Manager) compactHook(s *session) claude.Msg {
+func (m *Manager) compactHook(s *session) cli.Msg {
 	t, ok := m.host.Thread(s.thread)
 	if !ok {
 		return nil
@@ -234,5 +234,5 @@ func (m *Manager) compactHook(s *session) claude.Msg {
 	if lines == "" {
 		return nil
 	}
-	return claude.Msg{"hookSpecificOutput": claude.Msg{"hookEventName": "SessionStart", "additionalContext": lines}}
+	return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "SessionStart", "additionalContext": lines}}
 }

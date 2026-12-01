@@ -49,7 +49,7 @@ func TestAgyAdapterSystemModelAndHandoverPlan(t *testing.T) {
 	if err != nil || ad.ID() != agycli.ID {
 		t.Fatalf("adapter: %v %v", ad, err)
 	}
-	if got := HaikuModel(agyProf); got != "gemini-3.8-flash" {
+	if got := m.HaikuModel(agyProf); got != "gemini-3.8-flash" {
 		t.Fatalf("fast model for agy: %q", got)
 	}
 	// Same CLI with existing conversation DB → Rung 1 (resume).
@@ -386,5 +386,19 @@ func TestKindDigestActivityRequiresRunning(t *testing.T) {
 	}
 	if afterRun.Activity != "Thinking" {
 		t.Fatalf("running thread Activity = %q, want Thinking", afterRun.Activity)
+	}
+}
+
+// V0.adapter-registry (2): an unknown CLI id is an error, never claude.
+func TestUnknownCLIAdapter(t *testing.T) {
+	m := New(fakeHost{}, Config{Profile: func(string) provider.Profile { return provider.Profile{} }})
+	if ad, err := m.adapter(provider.Profile{CLI: "acme"}); err == nil {
+		t.Fatalf("adapter for an unknown CLI: %v", ad)
+	}
+	if got := m.HaikuModel(provider.Profile{CLI: "acme", Models: []string{"claude-haiku-5-5"}}); got != "" {
+		t.Fatalf("fast model for an unknown CLI: %q", got)
+	}
+	if ad, err := m.adapter(provider.Profile{}); err != nil || ad.ID() != "claude" {
+		t.Fatalf("default adapter: %v %v", ad, err)
 	}
 }

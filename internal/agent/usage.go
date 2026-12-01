@@ -2,10 +2,10 @@ package agent
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/runner"
 	"log"
 	"strings"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/store"
@@ -63,7 +63,7 @@ func queuedStarted(s *session, id string) {
 
 // meterResult records a result's usage. It runs for every result, a stray
 // one too: a result outside a turn still used tokens.
-func (m *Manager) meterResult(s *session, msg claude.Msg) {
+func (m *Manager) meterResult(s *session, msg cli.Msg) {
 	if m.cfg.Meter == nil {
 		return
 	}
@@ -97,10 +97,10 @@ func (m *Manager) meterResult(s *session, msg claude.Msg) {
 	if id == "" {
 		// A CLI that names no result: the runner's sequence number names the
 		// line in this process, so a line delivered again is the same one.
-		if seq, _ := msg[claude.SeqKey].(int64); seq == 0 {
+		if seq, _ := msg[runner.SeqKey].(int64); seq == 0 {
 			id = newUUID()
 		} else {
-			id = fmt.Sprintf("%s:%d", s.proc, msg[claude.SeqKey])
+			id = fmt.Sprintf("%s:%d", s.proc, msg[runner.SeqKey])
 		}
 	}
 	if r.Session == "" {

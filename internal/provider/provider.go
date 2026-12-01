@@ -7,6 +7,7 @@ package provider
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,26 +27,31 @@ const (
 	KindEndpoint   = "endpoint"       // an api-key with an endpoint
 )
 
-// AdapterFor returns the built-in CLI adapter for cliID ("" is claude).
-func AdapterFor(cliID string) cli.Adapter {
-	if cliID == agycli.ID {
-		return agycli.Adapter{}
+// adapterFor is the built-in CLI adapter for cliID ("" is claude); an id
+// the registry does not know is an error (V0.adapter-registry).
+func adapterFor(cliID string) (cli.Adapter, error) {
+	if a, ok := adapters.Lookup(cliID); ok {
+		return a, nil
 	}
-	return claudecli.Adapter{}
+	return nil, fmt.Errorf("no CLI adapter %q", adapters.ID(cliID))
 }
 
+// defaultBinary is the adapter's binary; "" for an unknown CLI.
 func defaultBinary(cliID string) string {
-	if d, ok := AdapterFor(cliID).(cli.Defaults); ok {
+	ad, _ := adapterFor(cliID)
+	if d, ok := ad.(cli.Defaults); ok {
 		return d.DefaultBinary()
 	}
-	return "claude"
+	return ""
 }
 
+// defaultConfigDir is the adapter's config folder; "" for an unknown CLI.
 func defaultConfigDir(cliID string) string {
-	if d, ok := AdapterFor(cliID).(cli.Defaults); ok {
+	ad, _ := adapterFor(cliID)
+	if d, ok := ad.(cli.Defaults); ok {
 		return d.DefaultConfigDir()
 	}
-	return "~/.claude"
+	return ""
 }
 
 // Statuses.
@@ -214,7 +220,10 @@ func (p Provider) Profile(key func() (string, error), permissionMode string) Pro
 // modelsFor gives each id its name and effort levels: the catalog's
 // (V0.120), else a known model of the adapter; other ids get none.
 func modelsFor(cliID string, ids []string, endpoint bool, catalog ...CatalogModel) []cli.Model {
-	known := AdapterFor(cliID).Caps().Models
+	var known []cli.Model
+	if ad, err := adapterFor(cliID); err == nil {
+		known = ad.Caps().Models
+	}
 	out := []cli.Model{}
 	seen := map[string]bool{}
 	for _, id := range ids {
