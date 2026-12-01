@@ -9,7 +9,7 @@ import { mockLoad, mockQueueLoad, mockQuota } from "../src/mock-load.ts";
 import { stampSlots } from "../src/hostfeed.ts";
 import { sortFiles, statusMark, summaryLine } from "../src/changes.ts";
 import { cardLines } from "../src/card.ts";
-import { loadCard, normalizeLoad, railBudget, railLabel, threadCPU } from "../src/host-load.ts";
+import { loadCard, normalizeLoad, railBudget, railLabel, threadUse } from "../src/host-load.ts";
 import { cardState, quotaCard, quotaSummary } from "../src/quota.ts";
 
 const NOW = Date.parse("2026-01-01T00:00:00Z");
@@ -65,7 +65,7 @@ test("load: every load function survives a host with any optional field missing"
         cardLines(loadCard(h));
         railBudget(h);
         railLabel(h, true);
-        for (const t of h.threads ?? []) threadCPU(norm, t.id);
+        for (const t of h.threads ?? []) threadUse(norm, t.id);
       }
     });
   }
