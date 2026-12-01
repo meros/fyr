@@ -10,7 +10,9 @@ import { createPortal } from "preact/compat";
 import { useApi } from "./api-context.ts";
 import { HoverCard, usePopoverDismiss } from "./card-ui.tsx";
 import type { HostId } from "./hostid.ts";
-import { useLoad } from "./load-ui.tsx";
+import { refreshLoad, useLoad } from "./load-ui.tsx";
+import { entryText, threadEntry } from "./heavy-queue.ts";
+import { HeavyEntryCard } from "./heavy-queue-ui.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import { headerMeters, procRows, procsEmpty, sparkLines, threadRow, type Meter, type ThreadLoadReply, type ThreadProcs } from "./thread-load.ts";
 
@@ -132,6 +134,46 @@ export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; ti
                   {m.cpu.text} · {m.mem.text}
                   {m.mem.label.includes("peak") ? ` · ${m.mem.label.replace("Memory · ", "")}` : ""}
                 </span>
+              </div>
+              {body}
+            </BottomSheet>,
+            btnRef.current?.closest(".m-app") ?? document.body,
+          )
+        ) : (
+          <HoverCard at={() => btnRef.current?.getBoundingClientRect() ?? null} place="below" interactive popRef={popRef} onGone={() => setOpen(false)}>
+            {body}
+          </HoverCard>
+        ))}
+    </>
+  );
+}
+
+/** V0.heavy-queue: the thread header's chip for its heavy job, one component on both fronts: the job's line ("Queued 2nd ·
+ *  make test · ~3 min"); a press opens its card (desktop) or sheet (phone) with the reason and, while it waits, Run now
+ *  and Cancel. Nothing opens by itself: a poll changes the chip's words in place and never moves the focus. */
+export function ThreadHeavyChip({ t, phone }: { t: { id: string; title?: string }; phone?: boolean }) {
+  const found = threadEntry(useLoad(), t.id);
+  const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  usePopoverDismiss(open && !phone, [btnRef, popRef], () => setOpen(false));
+  useEffect(() => setOpen(false), [t.id]);
+  if (!found || found.entry.state === "unadmitted") return null;
+  const { host, entry: e } = found;
+  const at = Date.now();
+  const line = entryText(e, at);
+  const body = <HeavyEntryCard h={host} e={e} at={at} phone={phone} refresh={refreshLoad} />;
+  return (
+    <>
+      <button ref={btnRef} type="button" class={`hqc hq-${e.state}${phone ? " phone" : ""}`} aria-expanded={open} aria-label={`Heavy job: ${line}. Details`} title={phone ? undefined : line} onClick={() => setOpen((o) => !o)}>
+        <span class="ell">{line}</span>
+      </button>
+      {open &&
+        (phone ? (
+          createPortal(
+            <BottomSheet onClose={() => setOpen(false)} label={`Heavy job of ${t.title || "this thread"}`} cls="hqsheet" layer>
+              <div class="tlsh">
+                <b>{t.title || "This thread"}</b>
               </div>
               {body}
             </BottomSheet>,

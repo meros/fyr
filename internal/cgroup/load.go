@@ -78,6 +78,10 @@ type Load struct {
 	ServicePatterns []resource.ServicePattern `json:"servicePatterns,omitempty"`
 	// Invariants: load and thread invariants when Slots/Guard is absent (V0.thread-invariants).
 	Invariants *resource.Invariants `json:"invariants,omitempty"`
+	// Queue is the host's one queue of heavy jobs (V0.heavy-queue): every
+	// job that runs, is paused, or waits, with its state, reason, place and
+	// estimated wait; nil without a pool.
+	Queue []resource.QueueEntry `json:"queue,omitempty"`
 }
 
 // Use is agents/ as a whole.
@@ -170,6 +174,9 @@ type Sampler struct {
 	ServiceBook ServiceBook
 	// V0.thread-invariants: invariant view fallback when slots are off.
 	Invariants func() *resource.Invariants
+	// Queue is the host's heavy jobs in one order (V0.heavy-queue: the
+	// engine's HeavyQueue); Get adds each one's memory and wait estimate.
+	Queue func() []resource.QueueEntry
 	// OnCritical runs when a host without cgroups (macOS, Linux without
 	// delegation) reads a critical memory stall on Tick, waking the guard
 	// immediately as the PSI trigger does with cgroups. Optional.
@@ -261,7 +268,45 @@ func (s *Sampler) Get() Load {
 		}
 		l.Threads = th
 	}
+	if s.Queue != nil {
+		l.Queue = s.queue(l)
+	}
 	return l
+}
+
+// queue is the host's heavy jobs with each running one's memory and each
+// waiting one's estimated wait (V0.heavy-queue): the running jobs end after
+// their class's learned wall time, and the waiting ones take the lanes the
+// running ones hold, one after another.
+func (s *Sampler) queue(l Load) []resource.QueueEntry {
+	q := s.Queue()
+	mem := make(map[string]uint64, len(l.Threads))
+	for _, t := range l.Threads {
+		mem[t.ID] = t.Memory
+	}
+	lanes := 0
+	for i := range q {
+		if q[i].State == resource.QueueRunning || q[i].State == resource.QueuePaused {
+			if m := mem[q[i].Thread]; m > 0 {
+				q[i].Mem = m
+			}
+		}
+		if q[i].State == resource.QueueRunning {
+			lanes++
+		}
+	}
+	wall := func(class string) float64 {
+		if s.Jobs == nil {
+			return 0
+		}
+		lr, ok := s.Jobs.Learned(class)
+		if !ok {
+			return 0
+		}
+		return lr.WallP90()
+	}
+	resource.EstimateWaits(q, wall, lanes, s.now())
+	return q
 }
 
 // base is the machine's load: read now if no read runs, else the last.

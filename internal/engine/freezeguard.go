@@ -233,9 +233,14 @@ type gateTurn struct {
 }
 
 // gateBefore says whether held thread a is released before held thread b:
-// the higher project priority (V0.project-priority), then the one that has
-// waited longest, then the one held first. Under mu.
+// the owner's Run now (V0.heavy-queue), then the higher project priority
+// (V0.project-priority), then the one that has waited longest, then the one
+// held first. Under mu.
 func (e *Engine) gateBefore(a, b string) bool {
+	// V0.heavy-queue: the owner's Run now first, the latest press first.
+	if fa, fb := e.heavyFront[a], e.heavyFront[b]; fa != fb {
+		return fa > fb
+	}
 	if ra, rb := e.ProjectRank(a), e.ProjectRank(b); ra != rb {
 		return ra > rb
 	}

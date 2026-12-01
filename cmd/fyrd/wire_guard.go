@@ -41,6 +41,7 @@ func (w *wiring) wireGuard() {
 	mgr.SetJobHints(hints.Env, hints.Hint)
 	pool.Guard = eng.GuardView             // decision 0032
 	sampler.Invariants = eng.InvariantView // V0.thread-invariants: fallback when slots are off
+	sampler.Queue = eng.HeavyQueue         // V0.heavy-queue: the one queue of heavy jobs in GET /api/load
 	// V0.guard-mechanism, V0.guard-finish: the guard's freeze, thaw, kill and
 	// signals go through its Mechanism: the cgroup tree's, or the process
 	// table's on a host without it. ctl is the same host's job control.
