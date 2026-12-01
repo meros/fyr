@@ -1,6 +1,6 @@
 # 0015 Hosts, providers, models, projects and workspaces
 
-Date: 2026-11-14 · Status: accepted (owner, three-round walk-through) · Builds on 0008, 0012, 0013
+Date: 2026-11-14 · Status: accepted (owner, three-round walk-through); its event stream amended by 0045 · Builds on 0008, 0012, 0013
 
 **Context.** Fyr grew "profiles" (claudeAlt, claudeAcme, claudeDeepseek) that mix an account, an endpoint and a CLI, defined in NixOS and T3 wrappers. Quota (V0.44) and handover (V0.45) need a clear unit, and a second host is coming. The owner asked to plan how hosts, providers, workspaces and projects relate, and to be grilled.
 
