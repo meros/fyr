@@ -298,7 +298,7 @@ func requestedChange(t *Thread, ref string, now time.Time) (*Change, []Event, er
 	}
 	if url, ok := CanonicalPR(ref); ok {
 		if repo, n := parsePRURL(url); n != 0 {
-			PRObserved(t, PR{URL: url, Repo: repo, Number: n, State: "OPEN", Checks: ChecksPending}, now)
+			PRObserved(t, PR{URL: url, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}, now)
 			if c := changeByPR(t, url); c != nil {
 				return c, []Event{{"pr.linked", map[string]any{"url": url}}}, nil
 			}

@@ -339,7 +339,7 @@ func ReportChange(t *Thread, c *Change, u ChangeUpdate, by string, now time.Time
 		return nil, reject(RejectRights, "the owner marked %q done; open a new change with another key if the work goes on", c.Title)
 	}
 	if u.Phase.Valid() && u.Phase != c.Phase && c.PhaseBy == ByObserved {
-		if u.Phase == PhaseAbandoned && c.PR != nil && c.PR.State == "OPEN" {
+		if u.Phase == PhaseAbandoned && c.PR.Open() {
 			setPhase(t, c, PhaseAbandoned, ByAgent, now)
 			c.Offers, c.Annotations = nil, nil
 			notes = append(notes, StillOpenText)
@@ -366,8 +366,8 @@ func ReportChange(t *Thread, c *Change, u ChangeUpdate, by string, now time.Time
 // sent another one: "Fyr reads #13219 from GitHub: merged 10:42."
 func observedNote(c *Change) string {
 	if p := c.PR; p != nil {
-		state := strings.ToLower(p.State)
-		if p.State == "MERGED" && p.MergedAt != nil {
+		state := strings.ToLower(string(p.State))
+		if p.Merged() && p.MergedAt != nil {
 			state += " " + p.MergedAt.Local().Format("15:04")
 		}
 		if state == "" {
@@ -513,7 +513,7 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	if c != nil && CanWrite(FieldChangePhase, ByObserved, c.PhaseBy, "") != nil {
 		return c // V0.72: the owner ended it; a fact does not move it again
 	}
-	if c != nil && c.Phase == PhaseAbandoned && c.PhaseBy == ByAgent && p.State == "OPEN" {
+	if c != nil && c.Phase == PhaseAbandoned && c.PhaseBy == ByAgent && p.Open() {
 		return c // V0.101: the agent abandoned it; the PR still open does not bring it back
 	}
 	if c == nil && p.Branch != "" {
@@ -529,12 +529,12 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 			return nil
 		}
 	}
-	oldState, oldBlocking := "", c.Blocking()
+	oldState, oldBlocking := PRState(""), c.Blocking()
 	if c.PR != nil {
 		oldState = c.PR.State
 	}
 	defer func() {
-		if b := c.Blocking(); (oldState != p.State || oldBlocking != b) && (b != "" || p.State != "OPEN") {
+		if b := c.Blocking(); (oldState != p.State || oldBlocking != b) && (b != "" || !p.Open()) {
 			t.ActivityAt = now
 		}
 	}()
@@ -570,9 +570,9 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	linkRef(t, c)
 	phase := PhaseReview
 	switch p.State {
-	case "MERGED":
+	case PRMerged:
 		phase = PhaseLanded
-	case "CLOSED":
+	case PRClosed:
 		phase = PhaseAbandoned
 	case PRMissing:
 		phase = PhaseAbandoned
@@ -583,17 +583,17 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		setPhase(t, c, phase, ByObserved, now)
 	}
 	armBuiltins(t, c, now)
-	if oldState != "MERGED" {
+	if oldState != PRMerged {
 		// V0.82: a merged PR is read again while its checks settle; a
 		// watch a repo without deployments ended is not armed again.
 		watchMerge(t, c, p, now)
 	}
-	if p.State == "OPEN" && p.Checks == ChecksFail {
+	if p.Open() && p.Checks == ChecksFail {
 		c.Annotations = p.Annotations
 	} else {
 		c.Annotations = nil
 	}
-	if p.State != "OPEN" {
+	if !p.Open() {
 		// Checks, review and conflict describe the PR before it merged or
 		// closed; they no longer need anyone (decision 0018).
 		dropConditions(c, CondChecks, CondReview, CondConflict, CondMerge)
@@ -768,7 +768,7 @@ func addEvidence(c *Change, ev Evidence) {
 	c.Evidence = append(c.Evidence, ev)
 	if ev.Kind == "pr" && c.PR == nil && ev.URL != "" {
 		repo, n := parsePRURL(ev.URL)
-		c.PR = &PR{URL: ev.URL, Repo: repo, Number: n, State: "OPEN", Checks: ChecksPending}
+		c.PR = &PR{URL: ev.URL, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}
 	}
 }
 
@@ -859,7 +859,7 @@ func settling(c *Change, now time.Time) bool {
 	if at == nil || now.Sub(*at) >= settleAfterMerge {
 		return false
 	}
-	final := c.PR.State == "MERGED" || c.PR.State == "CLOSED"
+	final := c.PR.Merged() || c.PR.Closed()
 	return !final || c.PR.Checks == ChecksPending || c.PR.Checks == ChecksNone
 }
 

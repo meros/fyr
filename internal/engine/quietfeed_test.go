@@ -60,7 +60,7 @@ func TestObservedMergeDoesNotStartARun(t *testing.T) {
 	h.wait(id, "done", state(core.Done))
 	gh := core.Observer(core.ObsGitHub)
 	pr := core.PR{URL: "https://github.com/o/r/pull/13", Repo: "o/r", Number: 13, State: "OPEN", Checks: core.ChecksPass, Branch: "perf/x", Head: "h1"}
-	for _, s := range []string{"OPEN", "MERGED"} {
+	for _, s := range []core.PRState{core.PROpen, core.PRMerged} {
 		pr.State = s
 		if _, err := h.e.Apply(core.Input{Source: gh, Kind: core.KindPRObserved, Thread: id, Args: pr}); err != nil {
 			t.Fatal(err)
@@ -86,7 +86,7 @@ func TestNextNoticeRidesTheOwnersMessage(t *testing.T) {
 	h.wait(id, "done", state(core.Done))
 	gh := core.Observer(core.ObsGitHub)
 	pr := core.PR{URL: "https://github.com/o/r/pull/13", Repo: "o/r", Number: 13, State: "OPEN", Checks: core.ChecksPending, Branch: "perf/x", Head: "h1"}
-	for _, s := range []string{"OPEN", "MERGED"} {
+	for _, s := range []core.PRState{core.PROpen, core.PRMerged} {
 		pr.State = s
 		if _, err := h.e.Apply(core.Input{Source: gh, Kind: core.KindPRObserved, Thread: id, Args: pr}); err != nil {
 			t.Fatal(err)
