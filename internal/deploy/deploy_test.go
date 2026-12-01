@@ -15,6 +15,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/release"
 )
 
 type kv struct {
@@ -389,7 +390,7 @@ func clientOnlySetup(t *testing.T, d *Deployer) (dir string, switched *[]string)
 		os.MkdirAll(filepath.Join(dir, filepath.Dir(p)), 0o755)
 		os.WriteFile(filepath.Join(dir, p), []byte(s), 0o644)
 	}
-	sum, err := SourceSum(dir)
+	sum, err := release.SourceSum(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

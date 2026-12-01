@@ -21,7 +21,6 @@ import (
 	"sort"
 	"time"
 
-	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/release"
 )
 
@@ -82,7 +81,7 @@ func pack(commit, dir, src, goV, nodeV, run, ver string) error {
 	if key == "" {
 		return fmt.Errorf("FYR_RELEASE_KEY is empty")
 	}
-	sum, err := deploy.SourceSum(src)
+	sum, err := release.SourceSum(src)
 	if err != nil {
 		return fmt.Errorf("server sum: %w", err)
 	}
