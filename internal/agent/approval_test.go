@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"sync"
 	"testing"
 	"time"
@@ -25,6 +26,14 @@ type fakePrinterAdapter struct {
 
 func (f *fakePrinterAdapter) ID() string            { return f.id }
 func (f *fakePrinterAdapter) DefaultBinary() string { return f.id }
+
+// The fast model is the real adapter's: the judge picks it through the
+// Config.Adapters hook (V0.adapter-registry).
+func (f *fakePrinterAdapter) DefaultConfigDir() string { return "" }
+func (f *fakePrinterAdapter) FastModel(ms []cli.Model, env map[string]string, endpoint bool) string {
+	real, _ := adapters.Lookup(f.id)
+	return real.(cli.Defaults).FastModel(ms, env, endpoint)
+}
 func (f *fakePrinterAdapter) Caps() cli.Caps {
 	return cli.Caps{Auth: []cli.AuthKind{cli.CLILogin}, Models: f.models}
 }
