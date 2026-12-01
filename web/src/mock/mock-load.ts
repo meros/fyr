@@ -6,6 +6,7 @@ import type { Quota } from "../quota.ts";
 import type { HostLoad, Slots, UndeclaredUse } from "../host-load.ts";
 import type { Guard, GuardEvent, Invariants } from "../guard.ts";
 import type { Leftover, Temp } from "../leftovers.ts";
+import type { HeavyEntry } from "../heavy-queue.ts";
 import { MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
 
 /** Decision 0029 S5: ?paused=1 has the memory guard freeze map perf's job. */
@@ -33,7 +34,39 @@ export function mockQuota(now: number): Quota[] {
 /** SPEC 0.5 V0.80: a busy host: load past the cores, the agents at their cap; one thread in each fixture is hot
  * (t_w2, t_mapperf), one calm, one without a second read yet. */
 export function mockLoad(): HostLoad[] {
-  return withInvariants(withGuard(withLeftovers(withUndeclared(mockLoadBase(), MOCK_UNDECLARED), MOCK_LEFTOVERS), MOCK_GUARD), MOCK_INVARIANTS);
+  return withHeavyQueue(withInvariants(withGuard(withLeftovers(withUndeclared(mockLoadBase(), MOCK_UNDECLARED), MOCK_LEFTOVERS), MOCK_GUARD), MOCK_INVARIANTS), MOCK_QUEUE);
+}
+
+/** V0.heavy-queue: ?queue=1 sends the host's one queue: two jobs run (one paused with ?paused=1), search waits for room
+ *  first with an estimate, babysit's command is held while memory is short, and w3's killed job waits to run again. */
+const MOCK_QUEUE = mockParam("queue") ?? "";
+export function withHeavyQueue(list: HostLoad[], mode: string, now = railNow(Date.now())): HostLoad[] {
+  if (!mode) return list;
+  const [h, ...rest] = list;
+  const ago = (s: number) => new Date(now - s * 1000).toISOString();
+  const queue: HeavyEntry[] = [
+    { thread: "t_w2", state: "running", class: "fyr: make test", since: ago(80), wallSec: 95, mem: 2.1e9 },
+    { thread: "t_mapperf", state: MOCK_PAUSED ? "paused" : "running", class: "yarn build", since: ago(200), mem: 3e9, ...(MOCK_PAUSED ? { why: "memory is short; it resumes when memory recovers" } : {}) },
+    { thread: "t_search", state: "queued", class: "fyr: make test", place: 1, since: ago(40), wallSec: 95, waitSec: 15, why: "needs ≈ 30 % CPU, 5 % free" },
+    { thread: "t_babysit", state: "held", class: "go test ./...", place: 2, since: ago(30), why: "memory is short" },
+    { thread: "t_w3", state: "killed", class: "Acme: yarn screenshot:diff", place: 3, since: ago(300), wallSec: 437, why: "killed to free memory; runs again when memory recovers" },
+  ];
+  return [{ ...h, queue }, ...rest];
+}
+
+/** V0.heavy-queue: host.heavyQueue on the mock host's queue, as the host does it: Run now puts a waiting job first
+ *  (it still waits), Cancel drops it; a job that does not wait is refused. */
+export function mockHeavyQueueCommand(h: HostLoad, args: Record<string, unknown>): CommandReply {
+  const q = h.queue ?? [];
+  const e = q.find((x) => x.thread === args.thread);
+  const waiting = (x: HeavyEntry) => x.state === "queued" || x.state === "held" || x.state === "turn" || x.state === "killed";
+  if (!e || !waiting(e)) return { ok: false, error: "this thread has no heavy job waiting on this host" };
+  let w = q.filter(waiting).sort((a, b) => (a.place ?? 0) - (b.place ?? 0));
+  if (args.action === "cancel") w = w.filter((x) => x !== e);
+  else if (args.action === "front") w = [{ ...e, front: true }, ...w.filter((x) => x !== e)];
+  else return { ok: false, error: "host.heavyQueue needs a thread and an action (front or cancel)" };
+  h.queue = [...q.filter((x) => !waiting(x)), ...w.map((x, i) => ({ ...x, place: i + 1, waitSec: undefined }))];
+  return { ok: true, result: JSON.parse(JSON.stringify(h.queue)) };
 }
 
 /** V0.load-invariants, V0.thread-invariants: ?invariants=1 has a broken load invariant (12 min ago) and a broken thread

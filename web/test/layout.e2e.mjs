@@ -3039,6 +3039,78 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.166 phone ${w}x${ht}
   }
 });
 
+// V0.heavy-queue: the host's one queue of heavy jobs. ?queue=1: two jobs run, Search index waits first for room with an
+// estimate, Babysit's command is held while memory is short, and w3's killed job waits to run again. Desktop at
+// 1280 × 800: the rows say the state in the shared row ("Queued 1st · …", "Held: memory short · …"); the rail's card
+// lists the queue in its order without buttons (a hover card); the open thread's header chip opens a card with Run now
+// and Cancel, Cancel asks once more in place, and each press sends host.heavyQueue. Nothing opens by itself.
+section("V0.heavy-queue desktop", async ({ evaluate, waitFor, settle, navigate }) => {
+  const ctx = "V0.heavy-queue desktop";
+  try {
+    await navigate(`${origin}/?mock=rail&queue=1`, "!!document.querySelector('.one[data-id=t_search] .hq-queued')");
+    const rows = await evaluate(`({ search: document.querySelector('.one[data-id=t_search] .hq-queued')?.textContent ?? '', babysit: document.querySelector('.one[data-id=t_babysit] .tslot')?.textContent ?? '', pop: !!document.querySelector('.hqpop') })`);
+    check(/^Queued 1st · fyr: make test · <1 min$/.test(rows.search) && /^Held: memory short · go test/.test(rows.babysit) && !rows.pop, `${ctx}: the rows' words (${JSON.stringify(rows)})`);
+    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
+    await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the queue in the host's card" });
+    const card = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(); return { order: [...p.querySelectorAll('.hq-r')].map((r) => r.dataset.thread + ' ' + r.querySelector('.hq-n').textContent), buttons: p.querySelectorAll('.hq button').length, inside: b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 }; })()`);
+    check(JSON.stringify(card.order) === JSON.stringify(["t_search #1", "t_babysit #2", "t_w3 #3", "t_w2 ·", "t_mapperf ·"]) && card.buttons === 0 && card.inside, `${ctx}: the rail card's queue (${JSON.stringify(card)})`);
+    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
+    await navigate(`${origin}/?mock=rail&queue=1&open=t_search`, "!!document.querySelector('.th .hqc')");
+    const chip = await evaluate(`({ text: document.querySelector('.th .hqc').textContent, open: !!document.querySelector('.hqpop') })`);
+    check(chip.text.startsWith("Queued 1st · fyr: make test") && !chip.open, `${ctx}: the header chip (${JSON.stringify(chip)})`);
+    await evaluate(`document.querySelector('.th .hqc').click()`);
+    await waitFor(`!!document.querySelector('.hqpop .hq-acts')`, { what: "the chip's card" });
+    await settle();
+    const pop = await evaluate(`(() => { const p = document.querySelector('.hqpop'), b = p.getBoundingClientRect(); return { text: p.innerText, inside: b.left >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5, focus: p.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON' }; })()`);
+    check(/Waits: needs/.test(pop.text) && /Run now/.test(pop.text) && /Cancel/.test(pop.text) && pop.inside, `${ctx}: the chip's card (${JSON.stringify(pop)})`);
+    await evaluate(`[...document.querySelectorAll('.hqpop .hq-acts button')].find((b) => b.textContent === 'Cancel').click()`);
+    await waitFor(`[...document.querySelectorAll('.hqpop .hq-acts button')].some((b) => b.textContent === 'Cancel job?')`, { what: "Cancel's confirm" });
+    check(await evaluate(`${COMMANDS("host.heavyQueue")}.length === 0`), `${ctx}: the first press on Cancel sent the command`);
+    await evaluate(`[...document.querySelectorAll('.hqpop .hq-acts button')].find((b) => b.textContent === 'Cancel job?').click()`);
+    await waitFor(`${COMMANDS("host.heavyQueue")}.length === 1`, { what: "the cancel" });
+    const sent = await evaluate(`${COMMANDS("host.heavyQueue")}.map((c) => c.args)`);
+    check(JSON.stringify(sent[0]) === JSON.stringify({ thread: "t_search", action: "cancel" }), `${ctx}: the cancel's args (${JSON.stringify(sent)})`);
+    const gone = await waitFor(`!document.querySelector('.th .hqc')`, { soft: true, timeout: 12_000 });
+    check(gone !== false, `${ctx}: the cancelled job's chip stays`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// The same on the phone at 390 × 844: the load sheet lists the queue with Run now and Cancel at 44 px (touch), nothing
+// past the screen's edge; Run now on Babysit sends host.heavyQueue and moves it first. The thread's chip sits on its
+// chip row and a tap opens a sheet with the same buttons.
+section("V0.heavy-queue phone", async ({ evaluate, waitFor, settle, openScreen, tapCenter }) => {
+  const ctx = "V0.heavy-queue phone";
+  try {
+    await openScreen({ url: "?mock=rail&queue=1", ready: "!!document.querySelector('.m-load .mlh') && !!document.querySelector('.one[data-id=t_search] .hq-queued')" }, 390, 844);
+    await evaluate(`document.querySelector('.m-load').click()`);
+    await waitFor(`!!document.querySelector('.m-sheet[aria-label="Host load"] .hq-r')`, { what: "the queue in the load sheet" });
+    await settle();
+    const SHEET = `(() => { const sh = document.querySelector('.m-sheet[aria-label="Host load"]');
+      const btns = [...sh.querySelectorAll('.hq button')];
+      return { order: [...sh.querySelectorAll('.hq-r')].map((r) => r.dataset.thread), small: btns.filter((b) => b.getBoundingClientRect().height < 44).length, n: btns.length,
+        wide: [...sh.querySelectorAll('.hq, .hq-r, .hq button')].some((e) => e.getBoundingClientRect().right > innerWidth + 0.5) || document.documentElement.scrollWidth > innerWidth }; })()`;
+    const s = await evaluate(SHEET);
+    check(JSON.stringify(s.order) === JSON.stringify(["t_search", "t_babysit", "t_w3", "t_w2", "t_mapperf"]) && s.n === 6 && s.small === 0 && !s.wide, `${ctx}: the sheet's queue (${JSON.stringify(s)})`);
+    await evaluate(`[...document.querySelectorAll('.hq-r[data-thread=t_babysit] .hq-acts button')].find((b) => b.textContent === 'Run now').scrollIntoView({ block: 'center' })`);
+    await evaluate(`[...document.querySelectorAll('.hq-r[data-thread=t_babysit] .hq-acts button')].find((b) => b.textContent === 'Run now').click()`);
+    await waitFor(`${COMMANDS("host.heavyQueue")}.length === 1`, { what: "Run now" });
+    const moved = await waitFor(`document.querySelector('.m-sheet[aria-label="Host load"] .hq-r')?.dataset.thread === 't_babysit'`, { soft: true, timeout: 12_000 });
+    const sent = await evaluate(`${COMMANDS("host.heavyQueue")}.map((c) => c.args)`);
+    check(JSON.stringify(sent[0]) === JSON.stringify({ thread: "t_babysit", action: "front" }) && moved !== false, `${ctx}: Run now (${JSON.stringify(sent)}, moved ${moved})`);
+    await openScreen({ url: "?mock=rail&queue=1&open=t_search", ready: "!!document.querySelector('.m-chips .hqc.phone')" }, 390, 844);
+    const chip = await evaluate(`(() => { const c = document.querySelector('.m-chips .hqc.phone'), b = c.getBoundingClientRect(); return { text: c.textContent, inside: b.right <= innerWidth + 0.5, sheet: !!document.querySelector('.hqsheet') }; })()`);
+    check(chip.text.startsWith("Queued 1st") && chip.inside && !chip.sheet, `${ctx}: the thread's chip (${JSON.stringify(chip)})`);
+    await tapCenter(".m-chips .hqc.phone", "!!document.querySelector('.hqsheet .hq-acts')");
+    await settle();
+    const sh = await evaluate(`[...document.querySelectorAll('.hqsheet .hq-acts button')].map((b) => [b.textContent, Math.round(b.getBoundingClientRect().height)])`);
+    check(sh.length === 2 && sh.every(([, hgt]) => hgt >= 44), `${ctx}: the chip's sheet (${JSON.stringify(sh)})`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
 // SPEC V0.176: leftover processes. ?leftovers=1: Map perf left a Chrome and a mockup server, Nix flake update a
 // port-forward under timeout, Babysit PR #4170 a dev server its agent kept, a test binary belongs to no thread, and two
 // settled threads' worktrees are listed. Desktop at 1280 × 800, light and dark: the rail shows "5 left" under the host's
