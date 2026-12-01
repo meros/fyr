@@ -35,8 +35,8 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	// V0.heavy-hold-in-call: the threads whose tool call waits at the gate,
 	// read under heavyMu alone (never nested in mu).
 	inCall := make(map[string]bool, len(e.heldCalls))
-	for th, w := range e.heldCalls {
-		inCall[th] = len(w) > 0
+	for th := range e.heldCalls {
+		inCall[th] = e.heldCallLocked(th) // V0.heavy-hold-flake: waiting, not just asking
 	}
 	e.heavyMu.Unlock()
 

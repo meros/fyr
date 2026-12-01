@@ -47,6 +47,8 @@ func (e *Engine) guardTick(s resource.Snapshot) {
 	in.Trig = e.guardTrig
 	st := e.gs
 	e.mu.Unlock()
+	e.inGuard.Store(true) // V0.heavy-hold-flake: held calls are signalled after the state is stored
+	defer e.guardDone()
 	next := guard.Run(in, st, func(d guard.Decision) guard.Answer { return e.applyGuard(d, now) })
 	e.mu.Lock()
 	e.gs = next
