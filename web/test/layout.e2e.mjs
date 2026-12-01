@@ -2070,6 +2070,7 @@ try {
       short: [...row.querySelectorAll(':scope > .m-pjb')].map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44) }; })()`);
   check(r.prs.join("|") === "stack #7203 review|stack #7202 running|api #7201 ready", `V0.thread-chips ${front}: the PR chips ${JSON.stringify(r.prs)}`);
   if (phone) check(r.inDetails === 0 && r.short.length === 0, `V0.thread-chips phone: a chip inside Details or a tap target under 44 px ${JSON.stringify(r)}`);
+  await shot(`thread-chips-header-${front}.png`);
   await evaluate(`document.querySelector('${row} ${pr}').closest('a, button').click()`);
   await waitFor(`[...document.querySelectorAll('[role=tab][aria-selected=true]')].some((b) => /^PR/.test(b.textContent))`, { what: "the PR tab" });
   const on = await evaluate(`[...document.querySelectorAll('${row} ${pr}.on')].map((e) => e.textContent.trim())`);
