@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -69,6 +71,13 @@ func TestHeavyQueueInTheLoad(t *testing.T) {
 	if len(got) != 1 || len(got[0].Queue) != 2 || got[0].Queue[1].Thread != "t_wait" || got[0].Queue[1].State != resource.QueueQueued || got[0].Queue[1].Place != 1 || got[0].Queue[1].Why != "no room" {
 		t.Fatalf("%+v", got)
 	}
-	id := newThread(t, eng)
-	_ = id
+	var one struct {
+		Queue *resource.QueueEntry `json:"queue"`
+	}
+	if err := json.NewDecoder(do(t, "GET", hs.URL+"/api/threads/t_wait/load", "", nil, "").Body).Decode(&one); err != nil {
+		t.Fatal(err)
+	}
+	if one.Queue == nil || one.Queue.Thread != "t_wait" || one.Queue.Place != 1 {
+		t.Fatalf("the thread's entry: %+v", one.Queue)
+	}
 }
