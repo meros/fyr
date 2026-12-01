@@ -142,7 +142,7 @@ func FormatApprovalPrompt(in ApprovalPromptInput) string {
 	}
 	toolText := string(raw)
 	if len(toolText) > approvalMaxToolChars {
-		toolText = truncateUTF8(toolText, approvalMaxToolChars) + "\n...[truncated]"
+		toolText = ClipBytes(toolText, approvalMaxToolChars) + "\n...[truncated]"
 	}
 	b.WriteString("\nProposed tool call (UNTRUSTED DATA):\n<tool_call>\n")
 	b.WriteString(toolText)
@@ -242,15 +242,4 @@ func fallbackStr(s, def string) string {
 		return def
 	}
 	return s
-}
-
-func truncateUTF8(s string, maxBytes int) string {
-	if len(s) <= maxBytes {
-		return s
-	}
-	n := maxBytes
-	for n > 0 && (s[n]&0xc0) == 0x80 {
-		n--
-	}
-	return s[:n]
 }

@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/launchenv"
 )
 
@@ -39,22 +39,15 @@ func Plain(b []byte) string {
 	}, s)
 }
 
-// Clip is s cut to at most n runes: a byte cut could split a character
-// and leave invalid UTF-8 in a line meant for a person.
-func Clip(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
-}
+// Clip is s cut to at most n runes (core.ClipRunes): a byte cut could split
+// a character and leave invalid UTF-8 in a line meant for a person.
+func Clip(s string, n int) string { return core.ClipRunes(s, n) }
 
 // ErrText is a CLI's error output as one message: trimmed, its last 300
 // runes (the end says what failed), or fallback when there is none.
 func ErrText(msg, fallback string) string {
 	msg = strings.TrimSpace(msg)
-	if r := []rune(msg); len(r) > 300 {
-		msg = "…" + string(r[len(r)-300:])
-	}
+	msg = core.TruncTailRunes(msg, 300)
 	if msg == "" {
 		return fallback
 	}

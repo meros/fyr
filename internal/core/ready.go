@@ -26,7 +26,7 @@ const GitHubFailed = "GitHub failed, not the PR"
 // thread has no run or task running; "Review and merge" when the same holds
 // except that only a required review blocks it; "" otherwise.
 func Ready(pr *PR, threadRunning bool) string {
-	if pr == nil || pr.State != "OPEN" || pr.Draft || pr.Checks != ChecksPass || pr.Conflict || pr.AutoMerge || threadRunning {
+	if !pr.Open() || pr.Draft || pr.Checks != ChecksPass || pr.Conflict || pr.AutoMerge || threadRunning {
 		return ""
 	}
 	switch pr.MergeState {
@@ -48,7 +48,7 @@ func Ready(pr *PR, threadRunning bool) string {
 func checksWait(t *Thread, args map[string]any) string {
 	url, _ := args["pr"].(string)
 	c := changeByPR(t, url)
-	if c == nil || c.PR == nil || c.PR.State != "OPEN" || c.PR.Checks != ChecksPending {
+	if c == nil || !c.PR.Open() || c.PR.Checks != ChecksPending {
 		return ""
 	}
 	on := "this PR"

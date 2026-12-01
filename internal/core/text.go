@@ -11,11 +11,7 @@ func TruncHead(s string, limit int) string {
 	if len(s) <= limit {
 		return s
 	}
-	n := limit - len(ellipsis)
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:max(n, 0)] + ellipsis
+	return ClipBytes(s, max(limit-len(ellipsis), 0)) + ellipsis
 }
 
 // TruncTail keeps the end of s in at most limit bytes, the "…" it starts with
@@ -29,6 +25,47 @@ func TruncTail(s string, limit int) string {
 		i++
 	}
 	return ellipsis + s[min(i, len(s)):]
+}
+
+// ClipBytes keeps the start of s in at most limit bytes, with no mark where
+// it cuts. It cuts between characters, never inside one.
+func ClipBytes(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	n := max(limit, 0)
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+// ClipRunes keeps the first n characters (runes) of s, with no mark where it
+// cuts: for a line meant for a person, where a byte budget does not matter.
+func ClipRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}
+
+// TruncHeadRunes keeps the first n characters (runes) of s and adds "…"
+// after them when it cuts; the "…" is not counted in n.
+func TruncHeadRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n]) + ellipsis
+}
+
+// TruncTailRunes keeps the last n characters (runes) of s and puts "…"
+// before them when it cuts; the "…" is not counted in n.
+func TruncTailRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	r := []rune(s)
+	return ellipsis + string(r[len(r)-n:])
 }
 
 // keepLast keeps the newest n items of a list that grows at its end.

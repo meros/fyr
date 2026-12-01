@@ -21,7 +21,7 @@ func TestFetchParsesChecks(t *testing.T) {
 	cases := []struct {
 		json, checks string
 		conflict     bool
-		state        string
+		state        core.PRState
 	}{
 		{`{"state":"OPEN","mergeable":"MERGEABLE","reviewDecision":"","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}`, "pass", false, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","status":"COMPLETED","conclusion":"FAILURE"}]}`, "fail", false, "OPEN"},

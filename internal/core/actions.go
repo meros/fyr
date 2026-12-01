@@ -524,7 +524,7 @@ func init() {
 					continue
 				}
 				hasPR = true
-				if c.PR.State != "OPEN" {
+				if !c.PR.Open() {
 					return ""
 				}
 			}
@@ -548,7 +548,7 @@ func init() {
 			if c.Dismissed {
 				return nil, reject(RejectUnavailable, "The PR is already dismissed")
 			}
-			if c.PR.State == "OPEN" {
+			if c.PR.Open() {
 				return nil, reject(RejectUnavailable, "The PR is still open")
 			}
 			c.Dismissed = true
