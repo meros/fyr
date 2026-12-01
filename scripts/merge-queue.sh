@@ -55,7 +55,12 @@ echo "merge-queue: quick checks passed"
 
 git push -q -f origin "$train"
 sha=$(git rev-parse HEAD)
-gate='set -e; git fetch -q origin main '"$train"' && git checkout -q --detach '"$sha"' &&
+# The browser tests need google-chrome on PATH. The runner's service has it on its own PATH (its NixOS module), and an
+# ssh shell on that host may not: borrow it from the runner unit.
+gate='set -e; command -v google-chrome >/dev/null || PATH="$(systemctl show "github-runner-*" -p Environment 2>/dev/null |
+	grep -o "/nix/store/[^:]*google-chrome/bin" | head -1):$PATH"; command -v google-chrome >/dev/null ||
+	{ echo "merge-queue: no google-chrome on this host" >&2; exit 2; }
+	git fetch -q origin main '"$train"' && git checkout -q --detach '"$sha"' &&
 	nix develop --command make test-ci && nix build .#fyr .#fyr-desktop --no-link &&
 	nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact --log-opts=origin/main..'"$sha"' .'
 log=$(mktemp -t fyr-merge-queue.XXXXXX.log)
