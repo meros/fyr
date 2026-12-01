@@ -81,10 +81,20 @@ export function useAppState() {
   const [tracker, setTracker] = useState<SeenTracker>(initialTracker);
   const [cards, setCards] = useState<Record<string, CardState>>({});
   // V0.186: the owner's folds, kept per device; a reload (a new build does one by itself) must not undo them.
-  const [sectionOpen, setSectionOpen] = useState<Partial<Record<SectionKey, boolean>>>(() => storedJson(SECTION_OPEN_KEY, decodeSectionOpen, {}));
-  useEffect(() => {
-    storedSet(SECTION_OPEN_KEY, JSON.stringify(sectionOpen)); // blocked storage: the folds last until the reload
-  }, [sectionOpen]);
+  // V0.fold-stored-at-press: the fold is stored in the press itself, not in an effect after the next paint: a reload
+  // between the two (the owner's, or a new build's) brought back the fold before it. Blocked storage: the folds last
+  // until the reload.
+  const [sectionOpen, setSectionOpenState] = useState<Partial<Record<SectionKey, boolean>>>(() => storedJson(SECTION_OPEN_KEY, decodeSectionOpen, {}));
+  const sectionOpenRef = useRef(sectionOpen);
+  const setSectionOpen = useMemo(
+    () => (u: Partial<Record<SectionKey, boolean>> | ((o: Partial<Record<SectionKey, boolean>>) => Partial<Record<SectionKey, boolean>>)) => {
+      const next = typeof u === "function" ? u(sectionOpenRef.current) : u;
+      sectionOpenRef.current = next;
+      storedSet(SECTION_OPEN_KEY, JSON.stringify(next));
+      setSectionOpenState(next);
+    },
+    [],
+  );
   const [query, setQueryState] = useState("");
   // V0.list-motion (7): a search, a project or a host chip changes who is in the list; the list plays it as a filter.
   const setQuery = (q: string) => (markListFilter(), setQueryState(q));

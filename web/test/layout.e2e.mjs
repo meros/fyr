@@ -4445,11 +4445,15 @@ section('V0.189', async (h) => {
     await waitFor(inSec("", "seen", "t_triage"), { what: "Mark seen to move the row to Seen" });
     await menu("t_triage", "Mark unseen");
     await waitFor(inSec("", "unread", "t_triage"), { what: "Mark unseen to move the row back to Unread" });
-    // Folding is the section's own.
-    await evaluate(`document.querySelector('#sec-unread .sec').click()`);
+    // Folding is the section's own. V0.fold-stored-at-press: the press stores the fold before it returns, so a reload
+    // right after it keeps it (stored after the paint, the next page here came back with Unread folded).
+    const foldPress = `(() => { document.querySelector('#sec-unread .sec').click(); try { return JSON.parse(localStorage.getItem('fyr.sectionOpen') ?? '{}').unread; } catch { return 'unreadable'; } })()`;
+    const folded = await evaluate(foldPress);
+    check(folded === false, `V0.189 desktop: the fold of Unread was not stored in the press (${JSON.stringify(folded)})`);
     await waitFor(`!${inSec("", "unread", "t_triage")}`, { what: "Unread to fold" });
     check(await evaluate(`document.querySelectorAll('#sec-seen [data-id]').length > 0`), "V0.189 desktop: folding Unread folded Seen too");
-    await evaluate(`document.querySelector('#sec-unread .sec').click()`);
+    const unfolded = await evaluate(foldPress);
+    check(unfolded === true, `V0.189 desktop: the unfold of Unread was not stored in the press (${JSON.stringify(unfolded)})`);
     await waitFor(inSec("", "unread", "t_triage"), { what: "Unread to unfold" });
     // ⇧E from a Seen thread settles Seen and sends nothing for Unread.
     await navigate(`${origin}/?mock=rail&open=t_nix`, inSec("", "seen", "t_nix"));
