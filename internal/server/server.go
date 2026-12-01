@@ -30,6 +30,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/gitdiff"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/guard/resource"
@@ -106,15 +107,15 @@ type Server struct {
 // UpdatesView is GET /api/updates (V0.126): the update record, the pause,
 // the bad release, the running build and where releases come from.
 type UpdatesView struct {
-	Updates []deploy.Update  `json:"updates"`
-	Paused  *deploy.Paused   `json:"paused"`
-	Bad     BadRelease       `json:"bad"`
-	Live    string           `json:"live"`
-	GitHub  github.MeterView `json:"github"`
-	Repo    string           `json:"repo"`
-	Key     ReleaseKey       `json:"key"`
-	Version string           `json:"version"`
-	Channel string           `json:"channel"`
+	Updates []deploy.Update    `json:"updates"`
+	Paused  *deploy.Paused     `json:"paused"`
+	Bad     BadRelease         `json:"bad"`
+	Live    string             `json:"live"`
+	GitHub  ghclient.MeterView `json:"github"`
+	Repo    string             `json:"repo"`
+	Key     ReleaseKey         `json:"key"`
+	Version string             `json:"version"`
+	Channel string             `json:"channel"`
 }
 
 // BadRelease is the release this host will not install again, and why.
