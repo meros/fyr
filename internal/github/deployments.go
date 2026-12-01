@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
 const (
@@ -135,7 +136,7 @@ func (p *Poller) annotations(ctx context.Context, url string, pr core.PR, failed
 	}
 	notes, err := FetchAnnotations(ctx, p.Gh, pr.Repo, pr.Head)
 	if err != nil {
-		if !errors.Is(err, ErrBudget) {
+		if !errors.Is(err, ghclient.ErrBudget) {
 			log.Printf("annotations %s: %v", url, err)
 		}
 		return nil
@@ -176,7 +177,7 @@ func (p *Poller) pollDeploy(ctx context.Context, src DeploySource, d DeployThrea
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	obs, err := FetchDeployments(c, p.Gh, d.Repo, d.SHA, d.First)
-	if errors.Is(err, ErrBudget) {
+	if errors.Is(err, ghclient.ErrBudget) {
 		delete(p.deployAt, key) // not read: due again at the next poll
 		p.saveDeployAt()
 		return
@@ -190,8 +191,8 @@ func (p *Poller) pollDeploy(ctx context.Context, src DeploySource, d DeployThrea
 
 // FetchAnnotations reads the annotations of the failed check runs of a
 // commit: at most 10 runs and 50 annotations.
-func FetchAnnotations(ctx context.Context, gh Runner, repo, sha string) ([]core.Annotation, error) {
-	out, err := RestGet(ctx, gh, fmt.Sprintf("repos/%s/commits/%s/check-runs?per_page=100", repo, sha))
+func FetchAnnotations(ctx context.Context, gh ghclient.Runner, repo, sha string) ([]core.Annotation, error) {
+	out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/commits/%s/check-runs?per_page=100", repo, sha))
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +305,7 @@ type statusRead struct {
 // deployments instead, so a repo without any ends the watch in one call;
 // V0.173: and in none once Fyr knows it has none. The reads send ETags, and
 // a deployment whose status is final is not read again.
-func FetchDeployments(ctx context.Context, gh Runner, repo, sha string, first bool) (core.DeployObs, error) {
+func FetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string, first bool) (core.DeployObs, error) {
 	if first {
 		if has, known := RepoHasDeploys(repo); known {
 			if !has {
@@ -317,7 +318,7 @@ func FetchDeployments(ctx context.Context, gh Runner, repo, sha string, first bo
 	if first {
 		q = fmt.Sprintf("repos/%s/deployments?per_page=30", repo)
 	}
-	out, err := RestGet(ctx, gh, q)
+	out, err := ghclient.RestGet(ctx, gh, q)
 	if err != nil {
 		return core.DeployObs{}, err
 	}
@@ -352,7 +353,7 @@ func FetchDeployments(ctx context.Context, gh Runner, repo, sha string, first bo
 				continue
 			}
 		}
-		out, err := RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments/%d/statuses?per_page=1", repo, d.ID))
+		out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments/%d/statuses?per_page=1", repo, d.ID))
 		if err != nil {
 			return core.DeployObs{}, err
 		}

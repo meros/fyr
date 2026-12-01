@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 )
 
-func fakeGh(out string) Runner {
+func fakeGh(out string) ghclient.Runner {
 	return func(_ context.Context, args ...string) ([]byte, error) { return []byte(out), nil }
 }
 
@@ -287,7 +288,7 @@ func TestPollReportsAMissingPR(t *testing.T) {
 // says whether it is in the default branch yet.
 func TestFetchReadsStackedPR(t *testing.T) {
 	pr := `{"state":"MERGED","baseRefName":"feat/a","mergeCommit":{"oid":"m1"},"statusCheckRollup":[]}`
-	run := func(status string) Runner {
+	run := func(status string) ghclient.Runner {
 		return func(_ context.Context, args ...string) ([]byte, error) {
 			switch {
 			case args[0] == "pr":

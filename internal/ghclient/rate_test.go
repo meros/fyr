@@ -1,4 +1,4 @@
-package github
+package ghclient
 
 import (
 	"context"
@@ -48,7 +48,7 @@ func (f *fakeAPI) run(_ context.Context, args ...string) ([]byte, error) {
 // V0.173: a 304 costs nothing: the second read of an unchanged path sends
 // the ETag and gets the stored body back.
 func TestETagSecondReadIsFree(t *testing.T) {
-	resetETags()
+	ResetETags()
 	f := &fakeAPI{body: map[string]string{"repos/o/r/x": `[1]`}}
 	for i := 0; i < 3; i++ {
 		out, err := RestGet(context.Background(), f.run, "repos/o/r/x")
@@ -67,7 +67,7 @@ func TestETagSecondReadIsFree(t *testing.T) {
 
 // V0.173: the meter counts a 304 as free.
 func TestMeterCounts304AsFree(t *testing.T) {
-	resetETags()
+	ResetETags()
 	f := &fakeAPI{body: map[string]string{"repos/o/r/deployments?sha=m&per_page=30": `[]`}}
 	m := &Meter{}
 	gh := m.Wrap(f.run)

@@ -36,7 +36,7 @@ var vocabAllow = map[string][]string{
 	// GitHub's deployment state before the first status.
 	"internal/github/deployments.go": {"pending"},
 	// Per-check states of the PR detail view: pass, fail, running, skipped.
-	"internal/github/detail.go": {"fail", "running"},
+	"internal/github/checks.go": {"fail", "running"},
 }
 
 // #37: outside vocab.go and tests, no Go file spells a phase, a condition

@@ -1,4 +1,4 @@
-package github
+package ghclient
 
 // V0.178: one budget for a host's GitHub calls. The account's limits are
 // shared by every agent, every host and the owner, so fyrd's polls give
@@ -18,6 +18,10 @@ import (
 	"sync"
 	"time"
 )
+
+// budgetKey is where the budget's state outlives a restart
+// (V0.persist-runtime-state); the name predates the package split and stays.
+const budgetKey = "github.budget"
 
 // Priority orders the callers: Act before Poll.
 type Priority int

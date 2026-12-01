@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 )
 
@@ -13,7 +14,7 @@ import (
 // merge or a re-run of failed checks through GitHub, and a deploy. fyrd sets
 // it as the engine's EffectRunner.
 type Outside struct {
-	Gh github.Runner
+	Gh ghclient.Runner
 	// PR is the PR tab's cache (V0.43); a merge or a re-run forgets the PR.
 	PR *github.Details
 	// Deploy runs fyr.deploy in dir (V0.13).

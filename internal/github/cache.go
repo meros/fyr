@@ -32,7 +32,6 @@ const (
 	defaultBranchesKey = "github.defaultBranches"
 	repoDeploysKey     = "github.repoDeploys"
 	finalStatusKey     = "github.finalStatus"
-	budgetKey          = "github.budget"
 	deployAtKey        = "github.deployAt"
 	notesKey           = "github.notes"
 )
