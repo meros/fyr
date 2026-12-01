@@ -76,7 +76,8 @@ import { QuietGate } from "./quiet-ui.tsx";
 import { AgentsStrip } from "./agents-strip.tsx";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
 import { writingIn } from "./drafts.ts";
-import { workingHint, MRow } from "./phone-row.tsx";
+import { workingHint, MRow, mrowProps } from "./phone-row.tsx";
+import { useLive } from "./latest.ts";
 import { FolderChip } from "./folder-ui.tsx";
 import { PreviewsChip } from "./preview-ui.tsx";
 import { useOpenedWithView } from "./view-ui.tsx";
@@ -330,6 +331,7 @@ function MBottomBar(p: PhoneProps) {
 // ---- inbox ----
 
 function MInbox(p: PhoneProps) {
+  const live = useLive(p);
   const queue = useSlotQueue();
   const listRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<SectionKey | null>("needs");
@@ -466,7 +468,7 @@ function MInbox(p: PhoneProps) {
               <SectionTitle label="Pinned" icon={PIN_ICON} n={p.inbox.sec.pinned.length} shown={stripCount(p.inbox.sec.pinned.length)} mk="pinned" />
             </div>
             {p.inbox.rows.pinned.map((t) => (
-              <MRow key={t.id} t={t} p={p} needs={t.attention.section === "needs"} />
+              <MRow key={t.id} t={t} {...mrowProps(p, live, t)} needs={t.attention.section === "needs"} />
             ))}
           </section>
         )}
@@ -483,7 +485,7 @@ function MInbox(p: PhoneProps) {
                 n={p.inbox.sec.slots.length}
                 row={(t, a) => (
                   <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
-                    <MRow t={t} p={p} needs={false} lead={a.lead} />
+                    <MRow t={t} {...mrowProps(p, live, t)} needs={false} lead={a.lead} />
                   </div>
                 )}
               />
@@ -524,7 +526,7 @@ function MInbox(p: PhoneProps) {
               {shown.map((t) => (
                 <Fragment key={t.id}>
                   {heads[t.id] && <NeedsGroupHead label={heads[t.id]} />}
-                  <MRow t={t} p={p} needs={s.key === "needs"} />
+                  <MRow t={t} {...mrowProps(p, live, t)} needs={s.key === "needs"} />
                 </Fragment>
               ))}
               {open && rows.length > shown.length && (
@@ -555,6 +557,7 @@ function MInbox(p: PhoneProps) {
 
 
 function MSearch(p: PhoneProps) {
+  const live = useLive(p);
   // The query is the app's (the desktop's search box), so the list and quietHits are computed once, in app-state.tsx.
   // The phone has no box on the inbox: the query lives while this screen does and is cleared when it goes, so the
   // inbox it goes back to is not filtered.
@@ -604,7 +607,7 @@ function MSearch(p: PhoneProps) {
         {needle && hits.length === 0 && !quietHits && <div class="m-empty">No title or project has “{q.trim()}”.</div>}
         {!needle && <div class="m-empty">Find a thread by its title, project or PR number, or describe it and ask AI.</div>}
         {hits.map((t) => (
-          <MRow key={t.id} t={t} p={p} needs={false} />
+          <MRow key={t.id} t={t} {...mrowProps(p, live, t)} needs={false} />
         ))}
       </div>
     </div>

@@ -4,13 +4,14 @@ import { haptic } from "./native.ts";
 import { springAway, springTo, x3d } from "./motion-ui.tsx";
 import { addSample, releaseVelocity, type Sample, SNAP_SPRING } from "./motion.ts";
 import { type VNode } from "preact";
+import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
 import { stateLine } from "./rows.ts";
 import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart, type Swipe, type SwipeAvail } from "./gesture.ts";
 import { NeedsRowBody, OneRowBody, PHONE_LOOK } from "./row-ui.tsx";
-import { GUEST_TEXT } from "./selection.ts";
+import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { type PhoneProps } from "./phone.tsx";
 
 export function workingHint(list: Thread[]): string {
@@ -24,9 +25,32 @@ function MHost({ t }: { t: Thread }) {
   return t.hostOffline ? <><b class="m-off">{t.host || "host"} offline</b> · </> : null;
 }
 
+type MRowProps = {
+  t: Thread;
+  needs: boolean;
+  /** V0.137: the queue's "#2" */
+  lead?: VNode;
+  now: number;
+  selecting: boolean;
+  picked: boolean;
+  /** V0.192: why the row is drawn although the filters hide it */
+  guest?: GuestWhy;
+  /** the phone's props as they are now: the handlers read them when they run, so a row that did not re-render acts on
+   *  the current screen, picks and actions */
+  live: { readonly current: PhoneProps };
+};
+
+/** What a row of the list draws from the phone's props. V0.app-state-renders: only these, so a row re-renders when its
+ *  thread, the clock, selection mode, its pick or its guest note changes, not on every update of the app. */
+export function mrowProps(p: PhoneProps, live: { readonly current: PhoneProps }, t: Thread): Omit<MRowProps, "t" | "needs" | "lead"> {
+  // V0.109: no row is marked here. The phone shows the inbox or one thread, never both, so there is no open thread
+  // beside the list for a mark to follow; the desktop marks the open thread's row (app.tsx, selection.ts).
+  return { now: p.now, selecting: p.list.selecting, picked: p.list.picked.has(t.id), guest: p.inbox.guest?.id === t.id ? p.inbox.guest.why : undefined, live };
+}
+
 /** A row with swipes (right settles, left snoozes), long press (actions) and selection. V0.native-feel: the row follows
  *  the finger without a render, a flick commits, and it leaves or returns on a spring that starts at the finger's speed. */
-export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; needs: boolean; /** V0.137: the queue's "#2" */ lead?: VNode }) {
+export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, picked, guest, live }: MRowProps) {
   const avail: SwipeAvail = useMemo(() => swipeAvail(t), [t]);
   const availRef = useRef(avail);
   availRef.current = avail;
@@ -79,6 +103,7 @@ export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; nee
   const onDown = (e: PointerEvent) => {
     if (leaving.current || (e.pointerType === "mouse" && e.button !== 0)) return;
     rowRef.current?.getAnimations().forEach((a) => a.cancel());
+    const p = live.current;
     swRef.current = p.list.selecting ? idle : swipeStart(e.clientX, e.clientY);
     samples.current = [];
     lp.current = { timer: null, x: e.clientX, y: e.clientY, fired: false };
@@ -88,7 +113,8 @@ export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; nee
         suppressClick.current = true;
         paint(idle);
         haptic();
-        p.nav.go({ ...p.nav.at, sheet: { kind: "actions", ids: [t.id] } });
+        const q = live.current;
+        q.nav.go({ ...q.nav.at, sheet: { kind: "actions", ids: [t.id] } });
       }, LONG_PRESS_MS);
     }
   };
@@ -150,10 +176,11 @@ export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; nee
     const r = swipeEnd(cur, el?.offsetWidth ?? 390, avail, v);
     if (r.kind === "settle") {
       haptic("firm");
-      flyOff(off, v, () => p.actions.settle([t.id]));
+      flyOff(off, v, () => live.current.actions.settle([t.id]));
       return;
     }
     snapBack(off, r.kind === "none" && !r.reason ? v : 0);
+    const p = live.current;
     if (r.kind === "snooze") (haptic(), p.nav.go({ ...p.nav.at, sheet: { kind: "snooze", ids: [t.id] } }));
     else if (r.reason) {
       setHint(r.reason);
@@ -172,6 +199,7 @@ export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; nee
       suppressClick.current = false;
       return;
     }
+    const p = live.current;
     if (p.list.selecting) {
       const n = new Set(p.list.picked);
       if (n.has(t.id)) n.delete(t.id);
@@ -183,13 +211,9 @@ export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; nee
   };
 
   const side = under ? (under.dir > 0 ? avail.right : avail.left) : null;
-  const picked = p.list.picked.has(t.id);
-  const lead = p.list.selecting ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
+  const lead = selecting ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
   const pre = <MHost t={t} />;
-  // V0.109: no row is marked here. The phone shows the inbox or one thread, never both, so there is no open thread
-  // beside the list for a mark to follow; the desktop marks the open thread's row (app.tsx, selection.ts).
-  const guest = p.inbox.guest?.id === t.id ? p.inbox.guest.why : undefined; // V0.192: as on the desktop
-  const body = needs ? <NeedsRowBody t={t} now={p.now} look={PHONE_LOOK} lead={lead} pre={pre} guest={guest} /> : <OneRowBody t={t} now={p.now} look={PHONE_LOOK} lead={lead} pre={pre} guest={guest} />;
+  const body = needs ? <NeedsRowBody t={t} now={now} look={PHONE_LOOK} lead={lead} pre={pre} guest={guest} /> : <OneRowBody t={t} now={now} look={PHONE_LOOK} lead={lead} pre={pre} guest={guest} />;
   return (
     <div ref={boxRef} class={`m-swp${picked ? " picked" : ""}${moving ? " moving" : ""}`} data-mk={`row:${t.id}`} data-sec={t.attention.section}>
       {under && side && (
@@ -217,6 +241,6 @@ export function MRow({ t, p, needs, lead: own }: { t: Thread; p: PhoneProps; nee
       </div>
     </div>
   );
-}
+});
 
 // ---- search ----
