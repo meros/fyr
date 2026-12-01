@@ -85,10 +85,7 @@ func TestShootSurvivesUnansweredClose(t *testing.T) {
 			t.Fatalf("shot %d hung behind an unanswered closeTarget", i)
 		}
 	}
-	c.pmu.Lock()
-	n := len(c.pending)
-	c.pmu.Unlock()
-	if n != 0 {
+	if n := c.conn.Pending(); n != 0 {
 		t.Fatalf("%d pending calls left behind", n)
 	}
 }
