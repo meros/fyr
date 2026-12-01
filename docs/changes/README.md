@@ -7,3 +7,5 @@ One file per change, so that two PRs never touch the same line and never have to
 - **The order is the merge order:** `git log --reverse --diff-filter=A --format='%as %s' -- docs/changes/`.
 - **An entry is not removed**, and a later entry amends an earlier one, as in the table. V0.1 to V0.213 stay in that table, which is closed.
 - **A change that alters a rule also updates the numbered section of `../SPEC.md` that states it.** SPEC 0.5 says the section is the rule, so an entry alone leaves the spec wrong.
+
+Probe line (removed; the PR is closed unmerged).
