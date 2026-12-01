@@ -28,7 +28,7 @@ wt="$(git rev-parse --git-common-dir)/mq-worktree"
 heads="$(git rev-parse --git-common-dir)/mq-${1}.heads"
 
 git fetch -q origin main
-for n in "$@"; do git fetch -q origin "pull/$n/head:refs/mq/pr-$n"; done
+for n in "$@"; do git fetch -q origin "+pull/$n/head:refs/mq/pr-$n"; done
 [ -d "$wt" ] || git worktree add -q --detach "$wt" origin/main
 cd "$wt"
 git reset -q --hard
