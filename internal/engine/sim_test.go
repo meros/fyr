@@ -432,6 +432,10 @@ func (r *simRun) gate(u *simUnit) {
 			r.viol(invRehold, "%s of %s held while memory is short, %s after the gate let the thread's held command run", u.Name, u.Thread, r.h.t-at)
 		}
 	}
+	if why != "" {
+		// the gate's hold, not the pool's queue (V0.gate-release-room)
+		u.gateHeld = !strings.Contains(why, "so it is queued")
+	}
 	if why == "" {
 		if u.state == sGated {
 			u.waited = r.h.t - u.gatedAt
@@ -570,13 +574,13 @@ func (r *simRun) endThread(th string) {
 	}
 }
 
-// noteLet records a held command the gate let run into less room above the
+// noteLet records a command the gate (not the pool's queue) held and let run into less room above the
 // reserve than its class's learned peak while other heavy work ran: memory
 // short soon after is then the gate's doing.
 func (r *simRun) noteLet(u *simUnit) {
 	l, ok := r.h.learned[u.Class]
 	sig := r.h.signals()
-	if !ok || l.Peak == 0 || sig.Headroom == nil {
+	if !u.gateHeld || !ok || l.Peak == 0 || sig.Headroom == nil {
 		return
 	}
 	others := false
@@ -1209,11 +1213,15 @@ func dur(d time.Duration) string {
 }
 
 // TestSimLoad runs every scenario and prints one row each. FYR_SIM_LOG=<name>
-// with -v prints that scenario's guard log.
+// with -v prints that scenario's guard log; FYR_SIM_ONLY=<name> runs that
+// scenario alone.
 func TestSimLoad(t *testing.T) {
 	var rows []string
 	failed := false
 	for _, sc := range scenarios() {
+		if only := os.Getenv("FYR_SIM_ONLY"); only != "" && only != sc.name {
+			continue
+		}
 		res := runScenario(t, sc)
 		var vs []string
 		for k := range res.viol {
