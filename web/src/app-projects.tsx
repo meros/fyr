@@ -3,6 +3,7 @@
 // objects.
 
 import { useMemo, useRef, useState } from "preact/hooks";
+import { useLatest } from "./latest.ts";
 import {
   setProjectOrder,
   bannerDeploy,
@@ -206,14 +207,16 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     if (phoneRef.current) navGo({ screen: { name: "project", id }, sheet: null });
     else openSettings({ page: "projects", sub: id });
   };
-  const directory: Directory = {
-    threads: store.threads,
-    projects: store.projects,
-    openThread: (id) => (phoneRef.current ? navGo({ screen: { name: "thread", id }, sheet: null }) : openThread(id, "open")),
-    openProject: openProjectScreen,
-    pickProject: (id) => (phoneRef.current ? navGo({ ...navRef.current, sheet: { kind: "project", ids: [id] } }) : openPicker([id])),
-    projectFilter: filterOn ? filterId : null,
-  };
+  // V0.app-state-renders: the same object until the projects or the filter change, so a row's project does not
+  // re-render on every update; the steps run the latest closures.
+  const dirOpenThread = useLatest((id: string) => (phoneRef.current ? navGo({ screen: { name: "thread", id }, sheet: null }) : openThread(id, "open")));
+  const dirOpenProject = useLatest(openProjectScreen);
+  const dirPickProject = useLatest((id: string) => (phoneRef.current ? navGo({ ...navRef.current, sheet: { kind: "project", ids: [id] } }) : openPicker([id])));
+  const projectFilter = filterOn ? filterId : null;
+  const directory = useMemo<Directory>(
+    () => ({ projects: store.projects, openThread: dirOpenThread, openProject: dirOpenProject, pickProject: dirPickProject, projectFilter }),
+    [store.projects, projectFilter, dirOpenThread, dirOpenProject, dirPickProject],
+  );
 
   const create = async (a: NewThreadArgs): Promise<string | null> => {
     // V0.42: no cwd starts in the project's folder, or in a fresh scratch folder; the host files the project.

@@ -137,6 +137,7 @@ export function allRecords(s: Pick<Store, "hosts" | "hostList">): Project[] {
 }
 
 let lastView: { s: Store; v: View } | null = null;
+let lastParts: unknown[] | null = null;
 let lastThreads: { hosts: Store["hosts"]; hostList: HostInfo[]; threads: Record<string, Thread> } | null = null;
 
 /** The store as the screens read it. The lists are rebuilt only when the hosts' states, the host list or the order change. */
@@ -145,7 +146,12 @@ export function viewOf(s: Store): View {
   const prev = lastView?.v;
   const threads = lastThreads && lastThreads.hosts === s.hosts && lastThreads.hostList === s.hostList ? lastThreads.threads : allThreads(s);
   lastThreads = { hosts: s.hosts, hostList: s.hostList, threads };
-  const sameLists = !!prev && prev.hosts === s.hosts && prev.hostList === s.hostList && prev.projectOrder === s.projectOrder;
+  // V0.app-state-renders: what the projects and stalls are made of. A thread's update gives the hosts a new object but
+  // keeps each host's projects and stall, so the lists (and every row that reads a project) keep their identity.
+  const parts: unknown[] = [s.hostList, s.projectOrder];
+  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall);
+  const sameLists = !!prev && !!lastParts && lastParts.length === parts.length && lastParts.every((x, i) => x === parts[i]);
+  lastParts = parts;
   const projects = sameLists ? prev!.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
   const stalls = sameLists ? prev!.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
   const v: View = { ...s, threads, projects, stalls };
@@ -158,16 +164,19 @@ export function profilesOn(s: Pick<Store, "hosts">, host: HostId | undefined): P
   return (host && s.hosts[host]?.profiles) || [];
 }
 
-const byHostMemo = new WeakMap<object, Record<string, Profile[]>>();
+let lastByHost: { hosts: Store["hosts"]; out: Record<string, Profile[]> } | null = null;
 
-/** Every host's profiles by install id (hosts.ts `HostProfiles`): a thread's provider is looked up on its own host. */
+/** Every host's profiles by install id (hosts.ts `HostProfiles`): a thread's provider is looked up on its own host.
+ *  V0.app-state-renders: the same object while every host keeps its profiles, so a thread's update (a new hosts object)
+ *  does not re-render every row that names a provider. */
 export function profilesByHost(s: Pick<Store, "hosts">): Record<string, Profile[]> {
-  const hit = byHostMemo.get(s.hosts);
-  if (hit) return hit;
+  if (lastByHost?.hosts === s.hosts) return lastByHost.out;
   const out: Record<string, Profile[]> = {};
   for (const [id, st] of Object.entries(s.hosts) as [HostId, HostState][]) out[id] = st.profiles;
-  byHostMemo.set(s.hosts, out);
-  return out;
+  const prev = lastByHost?.out;
+  const same = !!prev && Object.keys(prev).length === Object.keys(out).length && Object.entries(out).every(([id, ps]) => prev[id] === ps);
+  lastByHost = { hosts: s.hosts, out: same ? prev! : out };
+  return lastByHost.out;
 }
 
 /** Decision 0031 2.6 (2): the update banner is the update of the host the front runs in: that host's own deploy. */

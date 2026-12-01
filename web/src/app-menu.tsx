@@ -8,8 +8,8 @@ import { ContextMenu } from "./menu-ui.tsx";
 import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 
-export function useContextMenu(c: Pick<ReturnType<typeof useAppState>, "store" | "threadsRef" | "setDialog" | "setHandoverId" | "phone" | "cmds" | "openPicker"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "settle" | "settleWhenDone" | "archive" | "openSnooze" | "markUnseen">) {
-  const { store, threadsRef, setDialog, setHandoverId, phone, cmds, openPicker, openThread, settle, settleWhenDone, archive, openSnooze, markUnseen } = c;
+export function useContextMenu(c: Pick<ReturnType<typeof useAppState>, "store" | "threadsRef" | "openHandover" | "phone" | "cmds" | "openPicker"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "settle" | "settleWhenDone" | "archive" | "openSnooze" | "markUnseen">) {
+  const { store, threadsRef, openHandover, phone, cmds, openPicker, openThread, settle, settleWhenDone, archive, openSnooze, markUnseen } = c;
   // ---- right-click menu (V0.31) ----
   const [ctx, setCtx] = useState<{ x: number; y: number; items: MenuEntry[]; target: MenuTarget; anchor: Element | null } | null>(null);
   useEffect(() => {
@@ -37,7 +37,7 @@ export function useContextMenu(c: Pick<ReturnType<typeof useAppState>, "store" |
     sheet: (sheet, id) => {
       if (sheet === "snooze") openSnooze([id]);
       else if (sheet === "project") openPicker([id]);
-      else if (sheet === "handover") (setHandoverId(id), setDialog("handover"));
+      else if (sheet === "handover") openHandover(id);
     },
     navigate: (id) => openThread(id, "open"),
     copy: copyText,

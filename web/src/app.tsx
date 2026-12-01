@@ -44,7 +44,7 @@ import { isStandalone, promptInstall } from "./pwa.ts";
 import { PhoneApp } from "./phone.tsx";
 import { ConfirmProvider } from "./confirm-ui.tsx";
 import { MergeProvider } from "./merge-ui.tsx";
-import { DirectoryContext } from "./project-ui.tsx";
+import { DirectoryContext, ThreadsContext } from "./project-ui.tsx";
 import { recordOf } from "./projects.ts";
 import { FolderPickContext } from "./folder-picker.tsx";
 import { HostsContext, ProfilesContext } from "./host-pick-ui.tsx";
@@ -82,9 +82,9 @@ function App() {
   useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G });
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
-  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, setHandoverAll, setHandoverId, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
+  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
 
-  const providers: Omit<AppProvidersProps, "children"> = { directory, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost };
+  const providers: Omit<AppProvidersProps, "children"> = { directory, threads: store.threads, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost };
 
   if (phone) {
     return (
@@ -204,10 +204,7 @@ function App() {
             <SetupInboxCard
               hosts={fullStore.hostList}
               projectCount={fullStore.projects.length}
-              onOpen={() => {
-                setSettingsAt({ page: "setup" });
-                setDialog("settings");
-              }}
+              onOpen={() => openSettings({ page: "setup" })}
             />
           }
           onFocusZone={() => setZone("list")}
@@ -241,7 +238,7 @@ function App() {
             onSnooze={() => openSnooze([view.id])}
             onAction={(a) => runDeskAction(a, view.id)}
             quotaPeers={quotaPeers(viewThread, store.threads).length}
-            onHandover={(all) => (setHandoverId(view.id), setHandoverAll(all), setDialog("handover"))}
+            onHandover={(all) => openHandover(view.id, all)}
             onSend={send}
             onAtEnd={(b) => setTracker((tr) => setAtEnd(tr, b))}
             onFocusZone={() => {
@@ -323,7 +320,7 @@ function App() {
           t={store.threads[handoverId]}
           profiles={profilesOn(rawStore, store.threads[handoverId].hostId)}
           projects={store.projects}
-          onClose={() => (setDialog(null), setHandoverAll(false))}
+          onClose={() => setDialog(null)}
           onConfirm={(pr, m, e) => cmds.handover(handoverId, pr, m, e)}
           also={quotaPeers(store.threads[handoverId], store.threads)}
           all={handoverAll}
@@ -368,6 +365,7 @@ function App() {
 
 type AppProvidersProps = {
   directory: ComponentProps<typeof DirectoryContext.Provider>["value"];
+  threads: ComponentProps<typeof ThreadsContext.Provider>["value"];
   folderPicker: ComponentProps<typeof FolderPickContext.Provider>["value"];
   undNav: ComponentProps<typeof UndContext.Provider>["value"];
   hostsCtx: ComponentProps<typeof HostsContext.Provider>["value"];
@@ -378,11 +376,12 @@ type AppProvidersProps = {
   children: ComponentChildren;
 };
 
-/** The contexts every screen of both fronts reads: projects, the folder picker, undeclared work's navigation, the
+/** The contexts every screen of both fronts reads: projects, the threads by id, the folder picker, undeclared work's navigation, the
  *  hosts and their marks, the confirm dialog and each host's profiles. One nesting, so the fronts cannot differ. */
 function AppProviders(p: AppProvidersProps) {
   return (
     <DirectoryContext.Provider value={p.directory}>
+      <ThreadsContext.Provider value={p.threads}>
       <FolderPickContext.Provider value={p.folderPicker}>
         <UndContext.Provider value={p.undNav}>
           <HostsContext.Provider value={p.hostsCtx}>
@@ -396,6 +395,7 @@ function AppProviders(p: AppProvidersProps) {
           </HostsContext.Provider>
         </UndContext.Provider>
       </FolderPickContext.Provider>
+      </ThreadsContext.Provider>
     </DirectoryContext.Provider>
   );
 }

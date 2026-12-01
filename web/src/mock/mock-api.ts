@@ -9,6 +9,7 @@ import { mockFileStat, mockFileText, mockFileUrl } from "./mock-files.ts";
 import { ageUndeclared, mockInvariantCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockThreadLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
+import { installRenderCount } from "./mock-renders.ts";
 import { decodeHosts } from "../hosts.ts";
 import type { AuthState } from "../devices.ts";
 import type { PeerState } from "../peers.ts";
@@ -27,6 +28,7 @@ const MOCK_IMAGE =
 
 export function createMockApi(scenario: string): Api {
   const server = createMockServer(scenario, Date.now());
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("renders") === "1") installRenderCount();
   const mockFiles = new Map<string, string>();
   // V0.119, for screenshots and the layout test: &providers=fail (the read fails), none (no providers), nokey (DeepSeek
   // has no key); &conn=offline (the host never answers); every command is recorded in window.__fyrCommands.
