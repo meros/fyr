@@ -115,6 +115,60 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 			}
 		},
+		// V0.lost-process-names-tasks: the agent process died (killed while
+		// idle, or with a run) and took its background work with it. One
+		// wake per loss names every task it ended; a task already stopped
+		// (the owner's Stop told it) or a foreground one says nothing, and a
+		// settled or archived thread is not told.
+		"task.lost": func(t *testing.T) {
+			lost := Input{Source: Observer(ObsProcess), Kind: KindProcessLost, Args: "signal: killed"}
+			tasks := func() []Task {
+				return []Task{
+					{ID: "b1", Description: "make test", Type: "local_bash", Status: TaskRunning, Background: true},
+					{ID: "a1", Description: "Audit sources", Type: "local_agent", Status: TaskRunning, Background: true},
+					{ID: "s1", Description: "Stopped earlier", Type: "local_bash", Status: TaskStopped, Background: true},
+					{ID: "f1", Description: "foreground", Type: "local_bash", Status: TaskRunning},
+				}
+			}
+			th := feedThread()
+			th.Tasks = tasks()
+			th, res := fstep(t, th, lost, ct0)
+			var got []Notice
+			for _, n := range th.Feed.Queue {
+				if strings.HasPrefix(n.Key, "task.lost") {
+					got = append(got, n)
+				}
+			}
+			if len(got) != 1 || !wakes(res) {
+				t.Fatalf("want one waking task.lost notice, got %+v wakes=%v", got, wakes(res))
+			}
+			n := got[0]
+			if n.Urgency != Wake || !n.Budget ||
+				!strings.Contains(n.What, `background command "make test" (task b1)`) ||
+				!strings.Contains(n.What, `background agent "Audit sources" (task a1)`) ||
+				strings.Contains(n.What, "s1") || strings.Contains(n.What, "f1") ||
+				!strings.Contains(n.What, "ended with the agent process") || !strings.Contains(n.What, "tell the owner") {
+				t.Fatalf("notice %+v", n)
+			}
+			// The same loss seen again (nothing runs now) says nothing more.
+			th.Feed.Queue = nil
+			th, _ = fstep(t, th, lost, ct0)
+			if len(th.Feed.Queue) != 0 {
+				t.Fatalf("told twice: %+v", th.Feed.Queue)
+			}
+			for name, sleep := range map[string]func(*Thread){
+				"settled":  func(th *Thread) { th.Settle.At = &ct0 },
+				"archived": func(th *Thread) { th.ArchivedAt = &ct0 },
+			} {
+				th := feedThread()
+				th.Tasks = tasks()
+				sleep(th)
+				th, res := fstep(t, th, lost, ct0)
+				if len(th.Feed.Queue) != 0 || wakes(res) {
+					t.Fatalf("%s thread told: %+v", name, th.Feed.Queue)
+				}
+			}
+		},
 		// V0.stop-ends-background: the owner's Stop also killed a background
 		// agent. Told with the next message (Next, never a wake: the owner
 		// just stopped the agent), once; a task the agent stopped itself
