@@ -588,6 +588,11 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	if !(phase == PhaseLanded && c.Phase == PhaseLive) {
 		setPhase(t, c, phase, ByObserved, now)
 	}
+	if !p.Open() && p.State != PRMissing {
+		// A train's word is about an open PR's place in it (V0.train-home):
+		// a merged or closed PR no longer shows "train failed".
+		dropObserved(c, CondTrain)
+	}
 	armBuiltins(t, c, now)
 	if oldState != PRMerged {
 		// V0.82: a merged PR is read again while its checks settle; a

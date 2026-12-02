@@ -1,7 +1,7 @@
-// SPEC 8.4, V0.merge-train: a host's merge trains reach the banner, from its state and from the stream.
+// SPEC 8.4, V0.merge-train, V0.train-home: a host's merge trains reach the Changes board and the rail's mark.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeTrains, shownTrain, trainLine } from "../src/train.ts";
+import { boardTrains, decodeTrains, liveTrain, memberState, trainMark, trainState } from "../src/train.ts";
 import { applySnapshot, initialStore, setTrains, viewOf } from "../src/store.ts";
 import { TH, hid, snapshot } from "./helpers.ts";
 
@@ -24,22 +24,27 @@ test("the stream replaces a host's trains, and a running one shows before an end
   assert.equal(viewOf(s).trains[0].host, "desk");
   s = setTrains(s, hid("L"), { trains: [{ ...running, repo: "acme/web" }] });
   assert.equal(viewOf(s).trains.length, 2, "each host keeps its own");
-  assert.equal(shownTrain(viewOf(s).trains)?.repo, "acme/web", "a train being tested shows first");
+  assert.equal(boardTrains(viewOf(s).trains)[0].repo, "acme/web", "a train being tested shows first");
+  assert.equal(liveTrain(viewOf(s).trains)?.repo, "acme/web", "the rail marks the running one");
   s = setTrains(s, hid("L"), { trains: [] });
-  assert.equal(shownTrain(viewOf(s).trains)?.state, "broke");
-  assert.equal(shownTrain([]), null);
+  assert.equal(boardTrains(viewOf(s).trains)[0].state, "broke");
+  assert.equal(liveTrain(viewOf(s).trains), null, "an ended train puts no mark on the rail");
+  assert.deepEqual(boardTrains([]), []);
 });
 
-test("the line names the repo, the PRs in order and where the train stands", () => {
+test("the mark names the repo, the PRs in order and where the train stands", () => {
   const [r] = decodeTrains([running]);
-  const l = trainLine(r, false);
-  assert.equal(l.text, "Merge train app #1 #2 #3: gate running");
-  assert.ok(l.busy && !l.fail);
+  assert.equal(trainMark(r, false), "Merge train app #1 #2 #3: gate running");
+  assert.ok(trainState(r).busy && !trainState(r).fail);
   const [b] = decodeTrains([broke], "lab");
-  const lb = trainLine(b, true);
-  assert.equal(lb.text, "Merge train app #1 #2 #3 on lab: broke on #3; #1 #2 passed");
-  assert.ok(lb.fail);
-  assert.match(lb.more, /Passed \(merge in this order\): #1 #2/);
-  assert.match(lb.more, /Left out for a conflict \(rebase after the train lands\): #4/);
-  assert.equal(trainLine({ ...r, state: "passed", passed: [1, 2, 3] }, false).text, "Merge train app #1 #2 #3: passed; merge in order #1 #2 #3");
+  assert.equal(trainMark(b, true), "Merge train app #1 #2 #3 on lab: broke on #3; #1 #2 passed");
+  assert.ok(trainState(b).fail);
+  assert.equal(trainState({ ...r, state: "passed", passed: [1, 2, 3] }).text, "passed; merges in order #1 #2 #3");
+});
+
+test("each member says its own place in the train", () => {
+  const [b] = decodeTrains([{ ...broke, members: [m(1), m(2), m(3), m(4), m(5)] }]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => memberState(b, n).text), ["passed", "passed", "breaks it", "conflict: rebase after it lands", "joins the next train"]);
+  const [r] = decodeTrains([running]);
+  assert.equal(memberState(r, 2).tone, "wait");
 });

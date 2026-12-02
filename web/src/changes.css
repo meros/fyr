@@ -198,3 +198,24 @@
 .m-app .qgf .btn{min-height:44px} /* V0.quiet-lift: touch size of Project page on the phone gate; desktop keeps the small button */
 /* V0.decline-reason: Change… opens one line across the need line, under its buttons */
 .chneed .chchgf{flex:1 1 100%;margin-top:0}
+
+/* V0.train-home: the merge trains above the board's columns (train-ui.tsx), and the mark on the rail's Changes button
+   (the phone's More) while one runs. */
+.bdtrain{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 10px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.bdtrain.fail{border-left-color:var(--signal-ink)}
+.bdtrain h3{margin:0;font:600 13px/18px var(--ui);display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.bdtst{font-weight:400;color:var(--ink-muted);margin-left:auto}
+.bdtrain.fail .bdtst{color:var(--signal-ink)}
+.bdtdot{width:8px;height:8px;border-radius:50%;background:var(--calm);flex:none}
+.bdtdot.fail{background:var(--signal-ink)}
+.bdtm{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}
+.bdtrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:4px 0;text-align:left;font:400 13px/18px var(--ui);color:var(--ink);min-width:0}
+.bdtrow:hover .ell{text-decoration:underline}
+.board.phone .bdtrow{min-height:44px} /* touch */
+.bdtms{font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.bdtms.ok{color:var(--calm)}
+.bdtms.fail{color:var(--signal-ink)}
+.bdtnote{font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.rtrain{position:absolute;top:4px;right:4px;width:9px;height:9px}
+.mmore{position:relative}
+.bdtn{min-width:0;overflow-wrap:anywhere}
