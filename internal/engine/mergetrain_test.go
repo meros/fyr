@@ -252,3 +252,90 @@ func TestAutoMergeNeedsFreshCI(t *testing.T) {
 		t.Fatalf("#3 reads fresh")
 	}
 }
+
+// V0.train-main-baseline: a gate that fails on every train, even the one-PR
+// prefix, is tested on main alone before any PR is blamed. When main fails
+// too, no PR breaks the train: none is marked seen or told it fails, and the
+// train ends in error, and the repo forms no train for TrainMainRedHold.
+// When main passes, the first PR is the culprit.
+func TestMergeTrainGateRedOnMainBlamesNoPR(t *testing.T) {
+	for _, mainOK := range []bool{false, true} {
+		t.Run(fmt.Sprintf("mainOK=%v", mainOK), func(t *testing.T) {
+			h := newHarness(t, time.Minute)
+			const repo = "acme/app"
+			head := func(n int) string { return fmt.Sprintf("%040d", n) }
+			url := func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) }
+			ids := map[int]string{}
+			for n := 1; n <= 3; n++ {
+				ids[n] = h.create(fmt.Sprintf("pr %d", n))
+				h.wait(ids[n], "done", state(core.Done))
+				coretest.Patch(h.e, ids[n], func(t *core.Thread, now time.Time) []core.Event {
+					core.PRObserved(t, core.PR{URL: url(n), Repo: repo, Number: n, State: core.PROpen, Checks: core.ChecksPending, Head: head(n), MergeState: "CLEAN"}, now)
+					return nil
+				})
+				c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
+				if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr {
+					t.Fatalf("change_request #%d: %s", n, out)
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			dir := t.TempDir()
+			h.e.mu.Lock()
+			h.e.projects["p_train"] = &core.Project{ID: "p_train", Name: "app", Folder: dir}
+			h.e.mu.Unlock()
+			h.e.train.repos = map[string]string{dir: repo}
+
+			var runs [][]int
+			h.e.TrainGate = func(_ context.Context, _ string, prs []int) mergetrain.Result {
+				runs = append(runs, slices.Clone(prs))
+				if len(prs) == 0 {
+					return mergetrain.Result{OK: mainOK, Tail: "line 35: awk: command not found"}
+				}
+				return mergetrain.Result{Tail: "line 35: awk: command not found"}
+			}
+			h.e.TrainOnce(context.Background())
+
+			if want := [][]int{{1, 2, 3}, {1, 2}, {1}, {}}; !slices.EqualFunc(runs, want, slices.Equal) {
+				t.Fatalf("gate runs %v, want %v", runs, want)
+			}
+			cond := func(n int) *core.Condition {
+				c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
+				for i := range c.Conditions {
+					if c.Conditions[i].Type == core.CondTrain {
+						return &c.Conditions[i]
+					}
+				}
+				return nil
+			}
+			ts := h.e.TrainState()
+			if len(ts) != 1 {
+				t.Fatalf("state %+v", ts)
+			}
+			if mainOK {
+				if k := cond(1); k == nil || k.Status != core.CondFail || !strings.Contains(k.Reason, "breaks merge train") {
+					t.Fatalf("#1 condition %+v", k)
+				}
+				if ts[0].State != TrainBroke || ts[0].Culprit != 1 {
+					t.Fatalf("state %+v", ts[0])
+				}
+				return
+			}
+			for n := 1; n <= 3; n++ {
+				if k := cond(n); k != nil && k.Status == core.CondFail {
+					t.Fatalf("#%d blamed: %+v", n, k)
+				}
+			}
+			if len(h.e.train.seen) != 0 {
+				t.Fatalf("marked seen: %v", h.e.train.seen)
+			}
+			if ts[0].State != TrainError || ts[0].Culprit != 0 || !strings.Contains(ts[0].Note, "fails on main") {
+				t.Fatalf("state %+v", ts[0])
+			}
+			// The repo is held: the next pass does not run the same red train again.
+			h.e.TrainOnce(context.Background())
+			if len(runs) != 4 {
+				t.Fatalf("ran again while held: %v", runs)
+			}
+		})
+	}
+}
