@@ -396,6 +396,10 @@ type PR struct {
 	Base      string `json:"base,omitempty"`
 	Stacked   bool   `json:"stacked,omitempty"`
 	InDefault *bool  `json:"inDefault,omitempty"`
+	// V0.stacked-merge-ask: the number of another open PR Fyr tracks in the
+	// same repo whose head branch is this PR's base (0: none). The host sets
+	// it from its threads when the poller reports the PR.
+	BaseOpen int `json:"baseOpen,omitempty"`
 	// V0.136: how many of the head's checks finished, of how many GitHub
 	// lists, and the names of the failed ones (the poller's read).
 	ChecksDone   int      `json:"checksDone,omitempty"`
