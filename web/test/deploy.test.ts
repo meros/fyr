@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.39: the deploy banner says where an update is, in words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deployLine, deployShown, OK_SHOW_MS, OK_FRESH_MS, canRestartNow, restartNowAsk } from "../src/deploy.ts";
+import { deployLine, deployOnTop, deployShown, OK_SHOW_MS, OK_FRESH_MS, canRestartNow, restartNowAsk } from "../src/deploy.ts";
 import { thread } from "./helpers.ts";
 
 const now = Date.parse("2026-11-14T15:10:00Z");
@@ -83,4 +83,17 @@ test("V0.126 release phases have their own words", () => {
   assert.deepEqual(deployLine({ phase: "download", ...at }, {}, now, "live"), { text: "Updating Fyr · downloading the release c705ef536566 · 4 min", tone: "busy" });
   assert.deepEqual(deployLine({ phase: "smoke", ...at }, {}, now, "live"), { text: "Updating Fyr · checking the new version · 4 min", tone: "busy" });
   assert.equal(deployLine({ phase: "smoke", ...at }, {}, now, "connecting")?.text, "Restarting Fyr · back in a few seconds");
+});
+
+test("V0.update-off-top: the line sits on top only for a failure or Restart now; the rest is the quiet mark", () => {
+  const top = (ph: string, extra: Record<string, unknown> = {}, conn = "live") => {
+    const x = p(ph, extra);
+    return deployOnTop(x, deployLine(x, threads, now, conn), conn);
+  };
+  assert.equal(top("failed", { detail: "go test failed" }), true);
+  assert.equal(top("drain", { blocking: ["t_a"] }), true, "waits with Restart now");
+  assert.equal(top("drain", { blocking: [] }), false, "nothing to restart for");
+  assert.equal(top("drain", { blocking: ["t_a"] }, "offline"), false, "Restarting Fyr · back in a few seconds");
+  for (const ph of ["download", "build", "smoke", "test", "switch", "done"]) assert.equal(top(ph), false, ph);
+  assert.equal(deployOnTop(null, null, "live"), false);
 });

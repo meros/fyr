@@ -235,6 +235,7 @@ const SCREENS = [
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
+  { name: "update mark (V0.update-off-top)", url: "?mock=rail&deploy=build" },
   { name: "merge train running", url: "?mock=rail&train=testing&open=t_mapperf", field: ".m-cmp .in" },
   { name: "thread", url: "?mock=rail&open=t_mapperf", field: ".m-cmp .in" },
   { name: "project screen", url: "?mock=rail&project=p_web" },
@@ -3484,15 +3485,19 @@ section('V0.152', async (h) => {
   await send("Emulation.setEmulatedMedia", { features: [] });
 });
 
-// SPEC 0.5 V0.118: the update status is a line in the layout, never over a control. In each phase, at the desktop and
-// the phone width, with the thread open (its composer and send button) and with the details opened, the status's box
-// overlaps no button, field or composer outside it (the rail's buttons included), sits below the top safe area and
-// inside the screen; a client-only update shows none; a success goes by itself; a failure stays with Details and ×.
+// SPEC 0.5 V0.118, amended by V0.update-off-top: the update's line on top shows only for a failure and while it waits
+// with Restart now; it is a line in the layout, never over a control. In those phases, at the desktop and the phone
+// width, with the thread open (its composer and send button) and with the details opened, the line's box overlaps no
+// button, field or composer outside it (the rail's buttons included), sits below the top safe area and inside the
+// screen; a failure stays with Details and ×. In the other phases (build, test, switch, a success) there is no line on
+// top but the quiet mark: in the rail above the connection on the desktop, in the inbox header on the phone (44 px),
+// inside the screen and over no control, named by the sentence, which a press shows (a card on the desktop, a sheet
+// on the phone); a success's mark goes by itself. A client-only update shows neither.
 // V0.deploy-done-hold: a success lives 5 s from when the page first sees it, and under load the page's start alone
 // took that long, so the done phase measures a held success (?okhold=1) and then checks, on a page without the hold,
 // that the success goes by its own timer.
-const OVER_CONTROLS = `(() => {
-  const e = document.querySelector('.dbn');
+const OVER_CONTROLS = (sel) => `(() => {
+  const e = document.querySelector('${sel}');
   if (!e) return null;
   const b = e.getBoundingClientRect();
   const hits = [...document.querySelectorAll('button, textarea, input, select, [contenteditable=true], .cmp, .m-cmp, .rail .ri, .m-send')]
@@ -3511,29 +3516,62 @@ const OVER_CONTROLS = `(() => {
     .filter(({ r }) => r.left < b.right - 0.5 && b.left < r.right - 0.5 && r.top < b.bottom - 0.5 && b.top < r.bottom - 0.5)
     .map(({ o }) => (o.getAttribute('aria-label') || o.textContent || o.className).trim().slice(0, 30));
   const pos = getComputedStyle(e).position;
-  return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, vw: innerWidth, vh: innerHeight, pos, hits, text: e.textContent,
+  return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, width: b.width, height: b.height, vw: innerWidth, vh: innerHeight, pos, hits, text: e.textContent,
+    label: e.getAttribute('aria-label') ?? '', inRail: !!e.closest('.rail'), inHeader: !!e.closest('.m-ih'),
     btns: [...e.querySelectorAll('button')].map((x) => x.getAttribute('aria-label') || x.textContent.trim()) };
 })()`;
 const PHASES = ["build", "test", "drain", "switch", "failed", "done"];
+const ON_TOP = new Set(["drain", "failed"]); // V0.update-off-top
+const MARK_TEXT = { build: /^Updating Fyr · building the new version/, test: /^Updating Fyr · running the tests/, switch: /^Restarting Fyr/, done: /^Fyr is updated/ };
 // One section per size and phase: a success waits 5 s to go by itself, so they run side by side.
 for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 390, 844, true], ["phone", 360, 640, true]]) {
   for (const ph of PHASES) section(`V0.118 ${label} ${w}×${h} ${ph}`, async ({ send, evaluate, waitFor, settle, navigate, openScreen }) => {
     const ctx = `V0.118 ${label} ${w}×${h} ${ph}`;
+    const top = ON_TOP.has(ph);
+    // the phone's mark is in the inbox header, so the phone opens the inbox for it, not a thread
+    const thread = top || !mobile ? "&open=t_mapperf" : "";
     const open = async (q) => {
-      if (mobile) await openScreen({ url: `?mock=rail&open=t_mapperf&deploy=${ph}${q}` }, w, h);
+      if (mobile) await openScreen({ url: `?mock=rail${thread}&deploy=${ph}${q}` }, w, h);
       else {
         await send("Emulation.setTouchEmulationEnabled", { enabled: false });
         await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-        await navigate(`${origin}/?mock=rail&open=t_mapperf&deploy=${ph}${q}`, "!!document.querySelector('.cmp')");
+        await navigate(`${origin}/?mock=rail${thread}&deploy=${ph}${q}`, "!!document.querySelector('.cmp')");
       }
     };
     try {
       await open(ph === "done" ? "&okhold=1" : "");
+      if (!top) {
+        await waitFor(`!!document.querySelector('.umk')`, { soft: true });
+        const m = await evaluate(OVER_CONTROLS(".umk"));
+        check(!!m, `${ctx}: no update mark`);
+        if (!m) return;
+        check(!(await evaluate(`!!document.querySelector('.dbn')`)), `${ctx}: a line on top while the update needs no press`);
+        check(MARK_TEXT[ph].test(m.label), `${ctx}: the mark is not named by the sentence ("${m.label}")`);
+        check(mobile ? m.inHeader : m.inRail, `${ctx}: the mark is not in the ${mobile ? "inbox header" : "rail"} (${JSON.stringify(m)})`);
+        check(m.hits.length === 0, `${ctx}: the mark covers ${JSON.stringify(m.hits)} (${JSON.stringify(m)})`);
+        check(m.top >= (mobile ? INSETS.top : 0) - 0.5 && m.left >= -0.5 && m.right <= m.vw + 0.5 && m.bottom <= m.vh, `${ctx}: the mark is outside the screen or the safe area (${JSON.stringify(m)})`);
+        if (mobile) check(m.width >= 44 && m.height >= 44, `${ctx}: the mark is smaller than 44 px (${JSON.stringify(m)})`);
+        // a press shows the sentence: a card beside the rail, a sheet on the phone
+        await evaluate(`document.querySelector('.umk').click()`);
+        const shown = mobile ? `document.querySelector('.m-sheet .umk-t')?.textContent ?? ''` : `document.querySelector('.lcpop .umk-t')?.textContent ?? ''`;
+        await waitFor(`${shown} !== ''`, { soft: true });
+        check(MARK_TEXT[ph].test(await evaluate(shown)), `${ctx}: a press on the mark does not show the sentence`);
+        if (ph === "done") {
+          // Without the hold the success's mark goes by its own timer: it records itself dismissed (#85) and goes.
+          await evaluate(`localStorage.removeItem('fyr.deploy.dismissed')`);
+          await open("");
+          const gone = `!document.querySelector('.umk') && !document.querySelector('.dbn') && /^done:/.test(localStorage.getItem('fyr.deploy.dismissed') ?? '')`;
+          await waitFor(gone, { soft: true, timeout: 30_000 });
+          check(await evaluate(gone), `${ctx}: a success does not go by itself`);
+        }
+        return;
+      }
       await waitFor(`!!document.querySelector('.dbn')`, { soft: true });
-      const b = await evaluate(OVER_CONTROLS);
+      const b = await evaluate(OVER_CONTROLS(".dbn"));
       check(!!b, `${ctx}: no update status`);
       if (!b) return;
-      if (process.env.FYR_SHOTS && w !== 360 && (ph === "drain" || ph === "failed")) writeFileSync(join(process.env.FYR_SHOTS, `deploy-${ph}-${label}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
+      check(!(await evaluate(`!!document.querySelector('.umk')`)), `${ctx}: the mark shows beside the line on top`);
+      if (process.env.FYR_SHOTS && w !== 360) writeFileSync(join(process.env.FYR_SHOTS, `deploy-${ph}-${label}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
       check(b.pos !== "fixed" && b.pos !== "absolute", `${ctx}: the status floats (position ${b.pos})`);
       check(b.hits.length === 0, `${ctx}: the status covers ${JSON.stringify(b.hits)} (${JSON.stringify(b)})`);
       check(b.top >= (mobile ? INSETS.top : 0) - 0.5 && b.left >= -0.5 && b.right <= b.vw + 0.5 && b.bottom <= b.vh, `${ctx}: outside the screen or the safe area (${JSON.stringify(b)})`);
@@ -3545,16 +3583,8 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 39
       // the details, opened by a press, are in the layout too
       await evaluate(`(document.querySelector('.dbn .dbn-x') || [...document.querySelectorAll('.dbn button')].find((x) => x.textContent.trim() === 'Details'))?.click()`);
       await settle();
-      const o = await evaluate(OVER_CONTROLS);
+      const o = await evaluate(OVER_CONTROLS(".dbn"));
       check(!!o && o.hits.length === 0 && o.bottom <= o.vh, `${ctx} opened: the status covers ${JSON.stringify(o?.hits)} (${JSON.stringify(o)})`);
-      if (ph === "done") {
-        // Without the hold the success goes by its own timer: it records itself dismissed (#85) and leaves the page.
-        await evaluate(`localStorage.removeItem('fyr.deploy.dismissed')`);
-        await open("");
-        const gone = `!document.querySelector('.dbn') && /^done:/.test(localStorage.getItem('fyr.deploy.dismissed') ?? '')`;
-        await waitFor(gone, { soft: true, timeout: 30_000 });
-        check(await evaluate(gone), `${ctx}: a success does not go by itself`);
-      }
       if (ph === "failed") {
         await evaluate(`document.querySelector('.dbn button[aria-label=Dismiss]')?.click()`);
         await settle();
@@ -3569,7 +3599,7 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 39
     if (mobile) await openScreen({ url: `?mock=rail&open=t_mapperf&deploy=client` }, w, h);
     else await navigate(`${origin}/?mock=rail&open=t_mapperf&deploy=client`, "!!document.querySelector('.cmp')");
     await settle();
-    check(!(await evaluate(`!!document.querySelector('.dbn')`)), `V0.118 ${label} ${w}: a client-only update shows a status`);
+    check(!(await evaluate(`!!document.querySelector('.dbn, .umk')`)), `V0.118 ${label} ${w}: a client-only update shows a status`);
   } catch (e) {
     failures.push(`V0.118 ${label} client: ${e.message}`);
   }
@@ -5912,19 +5942,20 @@ for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
 }
 });
 
-// #85: a dismissed "Fyr is updated" stays dismissed after a reload (the mock stamps the report with a new time on
-// every load, as a restarted host may).
+// #85: a dismissed update result stays dismissed after a reload (the mock stamps the report with a new time on every
+// load, as a restarted host may). V0.update-off-top: a success is a mark that goes by itself, so the result the owner
+// dismisses with × is a failure.
 section('line 2298', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/?mock=rail&deploy=done`, "!!document.querySelector('.dbn.ok [aria-label=Dismiss]')");
-  await evaluate(`document.querySelector('.dbn.ok [aria-label=Dismiss]').click()`);
+  await navigate(`${origin}/?mock=rail&deploy=failed`, "!!document.querySelector('.dbn.fail [aria-label=Dismiss]')");
+  await evaluate(`document.querySelector('.dbn.fail [aria-label=Dismiss]').click()`);
   await waitFor(`!document.querySelector('.dbn')`, { soft: true });
-  await navigate(`${origin}/?mock=rail&deploy=done`, "!!document.querySelector('.rail')");
+  await navigate(`${origin}/?mock=rail&deploy=failed`, "!!document.querySelector('.rail')");
   await settle();
-  check(await evaluate(`!document.querySelector('.dbn')`), "#85 desktop: a dismissed update result shows again after a reload");
+  check(await evaluate(`!document.querySelector('.dbn, .umk')`), "#85 desktop: a dismissed update result shows again after a reload");
 } catch (e) {
   failures.push(`#85 desktop: ${e.message}`);
 }

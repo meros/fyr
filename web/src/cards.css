@@ -314,3 +314,12 @@ html.list-resizing iframe{pointer-events:none}
 @keyframes ahc{from{--p:100%}to{--p:0%}}
 @media (prefers-reduced-motion: reduce){.ahc{animation:none}}
 
+/* V0.update-off-top: a running update's quiet mark (deploy-ui.tsx DeployMark): above the rail's connection foot on the
+   desktop, beside the connection in the phone's inbox header (44 px there, touch). */
+.rail .rupd{display:flex;justify-content:center;margin-top:6px}
+.rail .rupd+.foot{margin-top:4px}
+.umk{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--ui-radius-s);background:none;cursor:pointer}
+.umk:hover{background:var(--raised)}
+.umk.b44{width:44px;height:44px;margin-left:-6px}
+.umk-t{margin:0;max-width:280px;font:400 12.5px/18px var(--ui);color:var(--ink)}
+.umk-t.m{max-width:none;padding:16px;font-size:15px;line-height:22px}

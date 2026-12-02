@@ -47,6 +47,8 @@ interface RailProps {
   changesNeeds?: number;
   /** V0.train-home: a merge train runs; its sentence. The Changes button carries a mark and says it on hover. */
   changesTrain?: string;
+  /** V0.update-off-top: the running update's quiet mark (DeployMark), just above the connection foot */
+  update?: ComponentChildren;
 }
 
 export function Rail(p: RailProps) {
@@ -103,6 +105,7 @@ export function Rail(p: RailProps) {
         </button>
       )}
       {p.onSettings && <SettingsGear onClick={p.onSettings} /> /* V0.settings-ia: with the one count, as Changes has */}
+      {p.update && <div class="rupd">{p.update}</div>}
       <div class={`foot ${p.conn}`} title={title}>
         <i />
         <span class="hn">{connLabel(p.conn)}</span>
