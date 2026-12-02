@@ -130,6 +130,9 @@ func (e *Engine) TrainLoop(ctx context.Context) {
 
 // TrainOnce runs the first pile-up it finds as a train, to its end.
 func (e *Engine) TrainOnce(ctx context.Context) {
+	if e.allFrozen() { // V0.freeze-all: no train starts; one that runs ends as it would
+		return
+	}
 	e.nudgeTrainOrder()
 	cands, dirs := e.trainCandidates()
 	e.train.mu.Lock()

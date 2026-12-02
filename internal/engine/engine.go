@@ -75,6 +75,9 @@ type Engine struct {
 	// and deploys counts the deploys between approval or press and their
 	// end. deployMu makes one auto-deploy pass at a time.
 	autoDeployOff bool
+	// frozenAllSince is when the owner froze all work on this host, nil
+	// when no freeze holds (V0.freeze-all).
+	frozenAllSince *time.Time
 	// hostOrder is the owner's host order (V0.132).
 	hostOrder HostOrder
 	// hostMarks are the owner's host icons and colours by install id (V0.171).
@@ -125,6 +128,7 @@ type Engine struct {
 	LeftoverDeps
 	RerunDeps
 	QuietDeps
+	FreezeAllDeps // V0.freeze-all
 	// Git reads checkouts for the git observer (#35); nil reads with git.
 	Git GitReader
 	// Scripts runs script actions of changes, the thread and its view (V0.60);
@@ -255,6 +259,7 @@ func (e *Engine) Load() error {
 	}
 	e.loadAutoMerge()
 	e.loadAutoDeploy()   // V0.111
+	e.loadFreezeAll()    // V0.freeze-all
 	e.loadHostOrder()    // V0.132
 	e.loadHostMarks()    // V0.171
 	e.loadAgentMark()    // V0.208
@@ -495,6 +500,7 @@ func (e *Engine) Tick() {
 	for _, q := range qresets {
 		e.Hub.Send(stream.FrameQuotaReset, q)
 	}
+	e.refreezeAll()        // V0.freeze-all
 	e.sweepSlots()         // V0.86
 	e.sweepQuietWaits()    // V0.195
 	e.checkThreadTick(now) // V0.thread-invariants

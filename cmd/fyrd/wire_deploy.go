@@ -91,7 +91,8 @@ func (w *wiring) wireDeploy() {
 	}
 	// #153: follow `deployable`, batched by a quiet period; the watcher
 	// installs through dep (Deployer.startDeploy).
-	watcher := &deploy.Watcher{D: dep, On: func() bool { return eng.AutoDeploy().On }}
+	// V0.freeze-all: nothing installs while the owner's freeze holds.
+	watcher := &deploy.Watcher{D: dep, On: func() bool { return eng.AutoDeploy().On && !eng.AllFrozen() }}
 	if cfg.UpdateQuietMinutes > 0 {
 		watcher.Quiet = func() time.Duration { return time.Duration(cfg.UpdateQuietMinutes) * time.Minute }
 	}

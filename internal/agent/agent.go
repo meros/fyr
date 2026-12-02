@@ -218,6 +218,8 @@ type Manager struct {
 	restoreDir atomic.Pointer[func(dir string) (bool, error)]
 	// approvalSlots bounds concurrent approval judge calls on this host.
 	approvalSlots chan struct{}
+	// fz is the owner's freeze of all work (V0.freeze-all, freeze.go).
+	fz freezeState
 }
 
 // SetRestoreDir sets what makes again a thread's folder that Fyr removed.

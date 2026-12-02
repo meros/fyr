@@ -76,6 +76,12 @@ type JobGroups struct {
 	// class's runs. Optional.
 	Limited func(thread, class, why, high string, budget uint64, runs int)
 	sized   map[string]sizedJob
+
+	// V0.freeze-all: the owner's freeze of all work (freezeall.go): the
+	// leaves it froze, and those the guard wants frozen after it.
+	all        bool
+	allDirs    map[string]bool
+	guardWants map[string]bool
 }
 
 // undeclaredDir is the name of a thread's undeclared-work cgroup, beside job/
@@ -124,7 +130,7 @@ func pids(file string) []int {
 // born there. Processes already moved are not read again. Call it on every
 // tick while the thread holds a slot.
 func (g *JobGroups) Sync(thread, needle string) {
-	if g == nil || g.Tree == nil || strings.TrimSpace(needle) == "" {
+	if g == nil || g.Tree == nil || strings.TrimSpace(needle) == "" || !g.moving() {
 		return
 	}
 	td := g.threadDir(thread)
@@ -202,7 +208,7 @@ func (g *JobGroups) Has(thread string) bool {
 func (g *JobGroups) Freeze(thread string) bool {
 	if !g.Has(thread) {
 		return false
-	} else if err := put(g.dir(thread), "cgroup.freeze", "1"); err != nil {
+	} else if err := g.setFreeze(g.dir(thread), "1"); err != nil {
 		return false
 	}
 	g.mu.Lock()
@@ -221,7 +227,7 @@ func (g *JobGroups) Thaw(thread string) {
 		return
 	}
 	if g.Has(thread) {
-		put(g.dir(thread), "cgroup.freeze", "0")
+		g.setFreeze(g.dir(thread), "0")
 	}
 	g.mu.Lock()
 	delete(g.frozen, thread)
@@ -337,7 +343,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 	}
 	g.umu.Lock()
 	defer g.umu.Unlock()
-	if g.Live != nil && !g.Live(thread) {
+	if g.Live != nil && !g.Live(thread) || !g.moving() {
 		return false
 	}
 	if g.Tree == nil || len(roots) == 0 {
@@ -400,7 +406,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 		// A process that ended meanwhile cannot move; the rest does.
 		os.WriteFile(filepath.Join(ud, "cgroup.procs"), []byte(strconv.Itoa(p)), 0o644)
 	}
-	if err := put(ud, "cgroup.freeze", "1"); err != nil {
+	if err := g.setFreeze(ud, "1"); err != nil {
 		return false
 	}
 	g.mu.Lock()
@@ -419,9 +425,9 @@ func (g *JobGroups) ThawUndeclared(thread string) {
 		return
 	}
 	if g.HasUndeclared(thread) {
-		put(g.udir(thread), "cgroup.freeze", "0")
+		g.setFreeze(g.udir(thread), "0")
 		for _, d := range unitDirs(g.udir(thread)) { // decision 0032 slice 2
-			put(d, "cgroup.freeze", "0")
+			g.setFreeze(d, "0")
 		}
 	}
 	g.mu.Lock()
@@ -553,7 +559,7 @@ func (g *JobGroups) ThawLeftFrozen() {
 				continue
 			}
 			rel, _ := filepath.Rel(c.Dir, d)
-			if err := put(d, "cgroup.freeze", "0"); err != nil {
+			if err := g.setFreeze(d, "0"); err != nil {
 				g.Tree.logf("guard: thaw %s/ thread=%s failed: %v", rel, c.Name, err)
 				continue
 			}

@@ -64,6 +64,12 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(500, err.Error())
 		}
 		reply.Result = e.AutoMergeRepos()
+	case core.EffectFreezeAllSet: // V0.freeze-all: the owner's freeze of all work
+		on, _ := ef.Request.Args["on"].(bool)
+		if err := e.setFreezeAll(on); err != nil {
+			return fail(500, err.Error())
+		}
+		reply.Result = e.FreezeAll()
 	case core.EffectAutoDeploySet: // V0.111: the owner's setting
 		on, _ := ef.Request.Args["on"].(bool)
 		if err := e.setAutoDeploy(on); err != nil {

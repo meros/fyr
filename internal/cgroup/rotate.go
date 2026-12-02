@@ -189,7 +189,8 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	g.umu.Lock()
 	defer g.umu.Unlock()
-	if g.Live != nil && !g.Live(thread) {
+	// V0.freeze-all: no process moves while the owner's freeze holds.
+	if g.Live != nil && !g.Live(thread) || !g.moving() {
 		return false
 	}
 	ud := g.udir(thread)
@@ -213,7 +214,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 				os.WriteFile(filepath.Join(d, "cgroup.procs"), []byte(fmt.Sprint(p)), 0o644)
 			}
 		}
-		if u.PID != active && put(d, "cgroup.freeze", "1") == nil {
+		if u.PID != active && g.setFreeze(d, "1") == nil {
 			froze = true
 		}
 	}
@@ -225,12 +226,12 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	for _, d := range unitDirs(ud) {
 		if !listed[d] {
-			put(d, "cgroup.freeze", "0")
+			g.setFreeze(d, "0")
 		}
 	}
 	// A freeze of the whole work (FreezeUndeclared) would hold every unit.
-	put(ud, "cgroup.freeze", "0")
-	put(g.unitDir(thread, active), "cgroup.freeze", "0")
+	g.setFreeze(ud, "0")
+	g.setFreeze(g.unitDir(thread, active), "0")
 	if !froze {
 		return false
 	}

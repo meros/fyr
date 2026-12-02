@@ -52,6 +52,7 @@ type ProcStops struct {
 	umu     sync.Mutex // orders a freeze of undeclared work and its episode's end
 
 	mu      sync.Mutex
+	all     bool // V0.freeze-all: the owner's freeze holds (freezeall.go)
 	frozen  map[string]bool
 	ufrozen map[string]bool
 	needles map[string]string       // thread → its newest heavy command's text
@@ -290,7 +291,7 @@ func (p *ProcStops) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	p.umu.Lock()
 	defer p.umu.Unlock()
-	if p.Live != nil && !p.Live(thread) {
+	if p.Live != nil && !p.Live(thread) || p.AllFrozen() {
 		return false
 	}
 	if !p.ready() {
@@ -505,6 +506,11 @@ func (p *ProcStops) saveStopped() error {
 // itself; it looks again for what they forked meanwhile. False when nothing
 // was stopped.
 func (p *ProcStops) stop(key, thread string, pick func(t procTable, kids map[int][]int, cli int) []int) bool {
+	return p.stopUnder(key, thread, false, pick)
+}
+
+// stopUnder is stop; withCLI stops the CLI too (V0.freeze-all).
+func (p *ProcStops) stopUnder(key, thread string, withCLI bool, pick func(t procTable, kids map[int][]int, cli int) []int) bool {
 	cli := p.CLIs()[thread]
 	if cli <= 0 {
 		return false
@@ -529,7 +535,7 @@ func (p *ProcStops) stop(key, thread string, pick func(t procTable, kids map[int
 		}
 		var fresh []int
 		for _, pid := range pick(t, kids, cli) {
-			if mine[pid] && pid != cli && pid > 1 && pid != os.Getpid() && !done[pid] {
+			if mine[pid] && (pid != cli || withCLI) && pid > 1 && pid != os.Getpid() && !done[pid] {
 				done[pid] = true
 				fresh = append(fresh, pid)
 			}
@@ -570,8 +576,13 @@ func (p *ProcStops) cont(key string) {
 	if len(p.stopped[key]) == 0 {
 		return
 	}
+	// V0.freeze-all: a pid the owner's freeze holds stays stopped (a guard
+	// thaw), and one a guard stop still holds stays stopped (ThawAll).
+	keep := p.heldElsewhere(key)
 	for _, pid := range p.stopped[key] {
-		p.signal(pid, syscall.SIGCONT)
+		if !keep[pid] {
+			p.signal(pid, syscall.SIGCONT)
+		}
 	}
 	delete(p.stopped, key)
 	if err := p.saveStopped(); err != nil {

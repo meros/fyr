@@ -62,12 +62,14 @@ func (w *wiring) wireGuard() {
 		stops.ResumeStopped() // what the last fyrd left stopped
 		pm := &cgroup.ProcMechanism{Stops: stops, Sampler: sampler, Detector: detector, Bashes: groups.Bashes}
 		mech, parts, ctl = pm, pm, stops
+		eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: stops} // V0.freeze-all
 		eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: sampler.TreeCPUTime, ThreadFrozen: stops.Frozen}
 	} else {
 		sampler.CLIs = mgr.CLIs // V0.freeze-old-work: the roots never take the CLI
 		groups.ThawLeftFrozen() // V0.thaw-at-start: what the last fyrd left frozen
 		cm := &cgroup.Mechanism{Groups: groups, Sampler: sampler, Detector: detector}
 		mech, parts, ctl = cm, cm, groups
+		eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: groups} // V0.freeze-all
 		eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: tree.CPUTime, ThreadFrozen: groups.Frozen}
 	}
 	eng.UndeclaredDeps = engine.UndeclaredDeps{

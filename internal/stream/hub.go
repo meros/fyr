@@ -29,6 +29,8 @@ const (
 	FrameQuotaReset = "quotaReset"
 	// FrameTrains are the host's merge trains (V0.merge-train).
 	FrameTrains = "trains"
+	// FrameFreeze is the owner's freeze of all work on the host (V0.freeze-all).
+	FrameFreeze = "freeze"
 	FrameEvent  = "event"
 )
 

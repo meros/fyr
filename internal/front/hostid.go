@@ -108,6 +108,9 @@ func (f *Front) hostLocked(l *link) api.Host {
 	if u := l.env["update"]; u != nil { // V0.host-updates
 		h.Update = u
 	}
+	if z := l.env["freeze"]; z != nil { // V0.freeze-all
+		h.Freeze = z
+	}
 	// V0.170: what it runs on, for its mark.
 	h.Machine, _ = l.env["machine"].(string)
 	h.OS, _ = l.env["os"].(string)

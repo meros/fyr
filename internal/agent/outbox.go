@@ -98,6 +98,17 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnd
 	if e.From == "" && isLoop(userText) {
 		m.noteLoop(threadID) // V0.wakeups-via-watch: /loop keeps the CLI's timers
 	}
+	// V0.freeze-all: while the owner's freeze holds, the message waits in
+	// the conversation and goes to the agent at the thaw.
+	if m.holdSend(threadID, heldSend{e: e, result: result, trig: trig}) {
+		return nil
+	}
+	return m.deliver(threadID, e, result, trig)
+}
+
+// deliver starts the thread's process if needed and writes the message
+// sendAs recorded.
+func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEnded, trig string) error {
 	s, err := m.ensure(threadID)
 	if err != nil {
 		// V0.33: the message stays in the log, marked lost.

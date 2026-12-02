@@ -5,6 +5,7 @@ import type { Profile } from "./types.ts";
 import type { DeployProgress } from "./deploy.ts";
 import { channelLabel } from "./updates.ts";
 import { asHostId, type HostId } from "./hostid.ts";
+import { decodeFreeze, type HostFreeze } from "./freeze.ts";
 
 export interface HostInfo {
   name: string;
@@ -31,6 +32,8 @@ export interface HostInfo {
   link?: HostLink;
   /** V0.host-updates (#154): its update state; missing from a host without a release source or an older one */
   update?: HostUpdate;
+  /** V0.freeze-all: the owner froze all work on it; missing while none holds */
+  freeze?: HostFreeze;
 }
 
 /** V0.host-updates (#154): what a host runs, the release it wants, how far behind, its last update, a release it holds back. */
@@ -110,6 +113,7 @@ export function decodeHosts(raw: unknown): HostInfo[] {
       // decision 0030 Amendment 1, 0031 2.6: how the front reaches it; the pipe is the host in the front's own process
       ...(h.link && typeof h.link === "object" && typeof (h.link as { state?: unknown }).state === "string" ? { link: h.link as HostLink } : {}),
       ...(h.update && typeof h.update === "object" ? { update: decodeUpdate(h.update as Record<string, unknown>) } : {}),
+      ...(decodeFreeze(h.freeze) ? { freeze: decodeFreeze(h.freeze) } : {}),
     }));
 }
 

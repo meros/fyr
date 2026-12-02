@@ -519,7 +519,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, api.State[api.Thread, api.Project, provider.Profile]{
 		Now: time.Now().UTC(), User: core.Owner, BuildID: s.BuildID, Host: s.hostName(), HostID: s.ID, HostOrder: s.hostOrder(), Machine: machine.Kind(), OS: machine.OS(), HostMarks: s.hostMarks(), AgentMark: s.agentMark(), Update: s.updateState(),
 		Threads: threads, Actions: acts, Profiles: profiles, Projects: projects, Index: index,
-		Partial: partial, Deploy: s.Engine.DeployState(time.Now()), Stall: s.Engine.StallState(time.Now()), Trains: trainsOrNil(s.Engine.TrainState()),
+		Partial: partial, Deploy: s.Engine.DeployState(time.Now()), Stall: s.Engine.StallState(time.Now()), Trains: trainsOrNil(s.Engine.TrainState()), Freeze: freezeOrNil(s.Engine.FreezeAll()),
 	})
 }
 
@@ -1251,4 +1251,13 @@ func trainsOrNil(ts []engine.Train) any {
 		return nil
 	}
 	return ts
+}
+
+// freezeOrNil is the host's freeze of all work for GET /api/state, nil when
+// none holds (V0.freeze-all).
+func freezeOrNil(f engine.FreezeAllState) any {
+	if !f.On {
+		return nil
+	}
+	return f
 }

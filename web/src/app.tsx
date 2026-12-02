@@ -51,6 +51,8 @@ import { HostsContext, ProfilesContext } from "./host-pick-ui.tsx";
 import { HostMarksContext } from "./host-mark-ui.tsx";
 import { DeployBanner } from "./deploy-ui.tsx";
 import { StallBanner } from "./stall-ui.tsx";
+import { FreezeBanner } from "./freeze-ui.tsx";
+import type { HostId } from "./hostid.ts";
 import { TrainBanner } from "./train-ui.tsx";
 import { installPress, Pop } from "./motion-ui.tsx";
 import { installTooltips } from "./tooltip-ui.ts";
@@ -84,6 +86,12 @@ function App() {
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
   const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
+
+  /** V0.freeze-all: the banner's Unfreeze, the owner's press. */
+  const thawHost = async (id: HostId): Promise<string | null> => {
+    const r = await api.command(id, "host.freezeAll", undefined, { on: false });
+    return r.ok ? null : (r.error ?? "That did not work");
+  };
 
   const providers: Omit<AppProvidersProps, "children"> = { directory, threads: store.threads, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost };
 
@@ -132,6 +140,7 @@ function App() {
           projectActions={projectActions}
           status={
             <>
+              <FreezeBanner hosts={store.hostList} now={now} phone onThaw={thawHost} />
               <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} phone />
               <TrainBanner trains={store.trains} multiHost={store.hostList.length > 1} phone />
               <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} phone onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
@@ -168,6 +177,7 @@ function App() {
 
   return (
     <div class="shell">
+      <FreezeBanner hosts={store.hostList} now={now} onThaw={thawHost} />
       <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} />
       <TrainBanner trains={store.trains} multiHost={store.hostList.length > 1} />
       <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />

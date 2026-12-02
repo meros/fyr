@@ -31,6 +31,9 @@ func (m *Manager) take(s *session, threadID string, at core.Point) []core.Notice
 // starts a turn, when one of them may wake it (not on a settled or archived
 // thread). A running agent takes them in its hooks, or here after its run.
 func (m *Manager) feed(threadID string) error {
+	if m.holdFeed(threadID) { // V0.freeze-all: the notices wait for the thaw
+		return nil
+	}
 	m.mu.Lock()
 	s := m.sessions[threadID]
 	busy := m.starting[threadID] != nil || (s != nil && (s.live || len(s.out) > 0))

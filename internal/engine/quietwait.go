@@ -61,7 +61,8 @@ func (e *Engine) sweepQuietWaits() {
 	e.mu.Unlock()
 	for _, id := range look {
 		usage, ok := e.ThreadCPUTime(id)
-		frozen := e.ThreadFrozen != nil && e.ThreadFrozen(id)
+		// V0.freeze-all: the owner's freeze holds every thread's work.
+		frozen := e.ThreadFrozen != nil && e.ThreadFrozen(id) || e.allFrozen()
 		if !ok {
 			continue
 		}
