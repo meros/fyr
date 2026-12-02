@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { greenMerges, type BoardItem } from "../src/board.ts";
 import { press } from "../src/confirm.ts";
 import { describeEffect } from "../src/effects.ts";
-import { decisionSensitive, mergeAfterAsk, sensitiveLine } from "../src/sensitive.ts";
+import { decisionDone, decisionSensitive, doneLine, mergeAfterAsk, sensitiveLine } from "../src/sensitive.ts";
 import { mergeConfirm, mergeTitle, shortHead, type MergeAsk } from "../src/pr.ts";
 import type { Change, Decision, Offer } from "../src/types.ts";
 import { thread } from "./helpers.ts";
@@ -68,4 +68,16 @@ test("V0.sensitive-pr: a sensitive Merge button confirms with the reason; cancel
 test("V0.sensitive-pr: the merge ask's card carries the agent's reason", () => {
   assert.equal(describeEffect(mergeAsk({ pr: "https://github.com/a/b/pull/1", sensitive: "promotes to production" })).sensitive, "promotes to production");
   assert.equal(describeEffect(mergeAsk({ pr: "https://github.com/a/b/pull/1" })).sensitive, undefined);
+});
+
+test("V0.sensitive-done: the merge card carries the reason and what the agent did first", () => {
+  const d = mergeAsk({ pr: "https://github.com/a/b/pull/212", sensitive: "promotes to production", done: " DB backup taken: Run card r_12 exited 0 " });
+  const x = describeEffect(d);
+  assert.equal(x.sensitive, "promotes to production");
+  assert.equal(x.done, "DB backup taken: Run card r_12 exited 0");
+  assert.equal(decisionDone(d), "DB backup taken: Run card r_12 exited 0", "the Merge dialog shows it too");
+  assert.equal(doneLine(x.done ?? ""), "Done first: DB backup taken: Run card r_12 exited 0");
+  const plain = describeEffect(mergeAsk({ pr: "https://github.com/a/b/pull/7" }));
+  assert.equal(plain.done, undefined, "a plain merge card is unchanged");
+  assert.equal(plain.sensitive, undefined);
 });

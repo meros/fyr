@@ -18,6 +18,16 @@ export function decisionSensitive(t: Pick<Thread, "changes"> | null | undefined,
 /** The red line on a sensitive change's card. */
 export const sensitiveLine = (why: string) => `Sensitive: ${why}. Fyr never merges it by itself.`;
 
+/** V0.sensitive-done: the line under the reason: what the agent did for the precondition before it asked. */
+export const doneLine = (done: string) => `Done first: ${done}`;
+
+/** V0.sensitive-done: the done line of the merge decision d, or "". */
+export function decisionDone(d: Decision): string {
+  if (d.kind !== "effect" || d.effect?.action !== "pr.merge") return "";
+  const v = ((d.effect.args ?? {}) as Record<string, unknown>).done;
+  return typeof v === "string" ? v.trim() : "";
+}
+
 /** V0.dialogs-review: a sensitive merge asks first, in the Merge dialog (pr.ts `MergeAsk`: red, the reason on top,
  *  the focus on Cancel); a plain merge from a card's need strip or the agent's ask goes at once. `ask` resolves true when the
  *  merge started; `plain` runs the merge that does not ask. True when it went. */

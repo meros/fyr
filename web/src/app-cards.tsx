@@ -10,7 +10,7 @@ import { arrive } from "./arrived.ts";
 import { allowArgs, answerArgs, answerThenNext, cardKey, initCard, setOther, submitOf, updateCard, type CardState } from "./question.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
-import { decisionSensitive } from "./sensitive.ts";
+import { decisionDone, decisionSensitive } from "./sensitive.ts";
 import { threadPrs } from "./offers.ts";
 import { mergeMethod } from "./pr.ts";
 import { lastKeyAt } from "./activity.ts";
@@ -114,6 +114,7 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
       method: mergeMethod(args.method),
       sha: typeof args.head === "string" ? args.head : undefined,
       sensitive: why,
+      done: decisionDone(d) || undefined,
       run: async () => {
         if (!t) return "The thread is gone.";
         const r = await api.command(t.hostId, "thread.answer", id, allowArgs(d, ok));
