@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,12 +105,17 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 	if len(prs) == 0 {
 		args = []string{"--main"}
 	}
-	cmd := exec.CommandContext(ctx, filepath.Join(dir, mergetrain.Script), args...)
+	script, err := mainScript(ctx, dir)
+	if err != nil {
+		return mergetrain.Result{Err: err}
+	}
+	defer os.Remove(script)
+	cmd := exec.CommandContext(ctx, script, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 30 * time.Second
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	err := cmd.Run()
+	err = cmd.Run()
 	exit := 0
 	if err != nil {
 		ee, ok := err.(*exec.ExitError)
@@ -123,6 +127,46 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 		exit = ee.ExitCode()
 	}
 	return mergetrain.Parse(out.String(), exit)
+}
+
+// mainScript writes the gate script as it is on origin/main to a temp file
+// and returns its path. The project folder's checkout may be on an older
+// commit (detached, or a branch the owner works on), and its copy of the
+// script would then miss the fixes main has (V0.train-script-from-main).
+// A failed fetch falls back to the origin/main this clone already has.
+func mainScript(ctx context.Context, dir string) (string, error) {
+	fetch := exec.CommandContext(ctx, "git", "fetch", "-q", "origin", "main")
+	fetch.Dir = dir
+	if out, err := fetch.CombinedOutput(); err != nil {
+		log.Printf("merge train: fetch origin main in %s: %v: %s (using the origin/main it has)", dir, err, bytes.TrimSpace(out))
+	}
+	show := exec.CommandContext(ctx, "git", "show", "origin/main:"+mergetrain.Script)
+	show.Dir = dir
+	var stderr bytes.Buffer
+	show.Stderr = &stderr
+	body, err := show.Output()
+	if err != nil {
+		return "", fmt.Errorf("read %s from origin/main: %v: %s", mergetrain.Script, err, bytes.TrimSpace(stderr.Bytes()))
+	}
+	f, err := os.CreateTemp("", "fyr-merge-queue-*.sh")
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Write(body); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Chmod(0o755); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // TrainLoop looks for a pile-up every TrainEvery and runs one train at a
@@ -225,7 +269,10 @@ func (e *Engine) trainCandidates() (map[string][]mergetrain.Member, map[string]s
 }
 
 // trainRepoOf is the GitHub repo (owner/name) of a project folder that is a
-// checkout holding an executable gate script, else "". Cached per folder.
+// clone whose origin/main holds the gate script, else "". Cached per folder.
+// It checks origin/main, not the working tree, because origin/main's script
+// is what runTrainScript runs (V0.train-script-from-main): a checkout on an
+// old commit or another branch neither hides nor adds a repo's train.
 func (e *Engine) trainRepoOf(folder string) string {
 	e.train.mu.Lock()
 	repo, ok := e.train.repos[folder]
@@ -233,10 +280,10 @@ func (e *Engine) trainRepoOf(folder string) string {
 	if ok {
 		return repo
 	}
-	if fi, err := os.Stat(filepath.Join(folder, mergetrain.Script)); err == nil && fi.Mode()&0o111 != 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if exec.CommandContext(ctx, "git", "-C", folder, "cat-file", "-e", "origin/main:"+mergetrain.Script).Run() == nil {
 		out, err := exec.CommandContext(ctx, "git", "-C", folder, "remote", "get-url", "origin").Output()
-		cancel()
 		if r, ok := strings.CutPrefix(gitwt.NormalizeRemote(string(out)), "github.com/"); err == nil && ok {
 			repo = core.RepoKey(r)
 		}
@@ -266,7 +313,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	if e.Slots != nil {
 		release, err := e.Slots.Wait(ctx, "train:"+repo, "test")
 		if err != nil {
-			e.trainError(tr, ms, "stopped while waiting for a heavy slot")
+			e.trainError(tr, ms, "stopped while waiting for a heavy slot", "")
 			return
 		}
 		defer release()
@@ -294,7 +341,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	res := run(ms)
 	edit(func() { tr.Main = res.Main })
 	if res.Err != nil {
-		e.trainError(tr, ms, res.Err.Error())
+		e.trainError(tr, ms, res.Err.Error(), res.Tail)
 		return
 	}
 	var in []mergetrain.Member
@@ -329,7 +376,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 		k := b.Next()
 		r := run(in[:k])
 		if r.Err != nil {
-			e.trainError(tr, in, r.Err.Error())
+			e.trainError(tr, in, r.Err.Error(), r.Tail)
 			return
 		}
 		b.Record(k, r.OK)
@@ -346,7 +393,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	if b.Culprit() == 0 {
 		r := run(nil)
 		if r.Err != nil {
-			e.trainError(tr, in, r.Err.Error())
+			e.trainError(tr, in, r.Err.Error(), r.Tail)
 			return
 		}
 		if !r.OK {
@@ -356,7 +403,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 			}
 			e.train.hold[repo] = time.Now().Add(TrainMainRedHold)
 			e.train.mu.Unlock()
-			e.trainError(tr, in, fmt.Sprintf("the gate fails on main itself, or could not run on this host: no PR is to blame. No train for %v", TrainMainRedHold))
+			e.trainError(tr, in, fmt.Sprintf("the gate fails on main itself, or could not run on this host: no PR is to blame. No train for %v", TrainMainRedHold), r.Tail)
 			return
 		}
 	}
@@ -423,13 +470,35 @@ func (e *Engine) cancelRedundantRuns(ctx context.Context, repo string, m mergetr
 	}
 }
 
+// noteTail is the gate's last three non-empty lines on one line, at most
+// 300 bytes from the end: the Note is shown as one line.
+func noteTail(s string) string {
+	var ls []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			ls = append(ls, l)
+		}
+	}
+	t := strings.Join(ls[max(0, len(ls)-3):], " | ")
+	if len(t) > 300 {
+		t = "…" + strings.ToValidUTF8(t[len(t)-300:], "")
+	}
+	return t
+}
+
 // lastLines is the last n lines of s.
 func lastLines(s string, n int) string {
 	ls := strings.Split(strings.TrimSpace(s), "\n")
 	return strings.Join(ls[max(0, len(ls)-n):], "\n")
 }
 
-func (e *Engine) trainError(tr *Train, ms []mergetrain.Member, why string) {
+// trainError ends the train in error. The Note carries the gate's last lines
+// (tail, its output), so the owner sees why without daemon.log
+// (V0.train-script-from-main).
+func (e *Engine) trainError(tr *Train, ms []mergetrain.Member, why, tail string) {
+	if t := noteTail(tail); t != "" {
+		why += ". The gate's last lines: " + t
+	}
 	e.editTrain(func() { tr.State, tr.Note = TrainError, why })
 	e.tellTrain(ms, "", "")
 }

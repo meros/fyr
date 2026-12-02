@@ -328,7 +328,7 @@ func TestMergeTrainGateRedOnMainBlamesNoPR(t *testing.T) {
 			if len(h.e.train.seen) != 0 {
 				t.Fatalf("marked seen: %v", h.e.train.seen)
 			}
-			if ts[0].State != TrainError || ts[0].Culprit != 0 || !strings.Contains(ts[0].Note, "fails on main") {
+			if ts[0].State != TrainError || ts[0].Culprit != 0 || !strings.Contains(ts[0].Note, "fails on main") || !strings.Contains(ts[0].Note, "awk: command not found") {
 				t.Fatalf("state %+v", ts[0])
 			}
 			// The repo is held: the next pass does not run the same red train again.
