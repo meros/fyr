@@ -20,10 +20,10 @@ func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
 	if !r.Again || r.ID != "d_merge" || len(th.HeldAsks) != 1 || len(th.Decisions) != 0 {
 		t.Fatalf("a retry made a second ask: %+v held %+v", r, th.HeldAsks)
 	}
-	// Another method is another ask.
+	// Another method replaces the ask (V0.merge-ask-one-per-pr): one per PR.
 	th, _, res, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
 		Args: ChangeRequest{ID: "d_rebase", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"method": "rebase"}}}, now)
-	if r, _ := res.Reply.(ChangeRequestReply); err != nil || r.Again || len(th.HeldAsks) != 2 {
+	if r, _ := res.Reply.(ChangeRequestReply); err != nil || r.Again || len(th.HeldAsks) != 1 || th.HeldAsks[0].ID != "d_rebase" {
 		t.Fatalf("a different ask was taken for a retry: %v %+v", err, r)
 	}
 }
