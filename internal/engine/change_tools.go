@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/meros/fyr/internal/gitwt"
@@ -45,13 +44,10 @@ const (
 	ChangeOpenDesc    = "Start a code change in its own git worktree (workspace: true, branch, repo?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask."
 	ChangeUpdateDesc  = "Tell Fyr what only you know about a code change. Send only what changed; send nothing when nothing moved. Fyr reads PR state, checks, reviews, conflicts and the pushed head itself; if you send one of these, Fyr replies with the value it reads. abandoned takes the card off the board."
 	ChangeRequestDesc = "Ask the owner for an effect Fyr runs: the one way to ask for a merge or a Fyr deploy. It returns at once; the answer comes later as a [Fyr] line. The same open ask made again returns the one already open. ask \"merge\" {change: the change, or the PR URL, args?: {method: squash|merge|rebase, head?: <commit SHA, default the head Fyr reads now>, sensitive?: <why, in a few words>}}: ask right after you push; Fyr shows the ask to the owner when CI is green on that head, closes it and tells you when CI fails or GitHub cannot merge, and merges the head the owner saw; never run gh pr merge. Give sensitive (for example \"promotes to production\") when the merge needs the owner's deliberate press, such as a production promotion, a migration or a release: Fyr then never merges it by the repo's auto-merge setting and shows the reason in red; a PR with the GitHub label \"sensitive\" counts the same. Give settle: true with a merge ask when the PR is your last work and nothing is left once it lands: Fyr then does what settle_request would when it lands, and does not wake you for the merge's success; a merge that fails, is declined or closes on red CI or a review still wakes you and drops it. ask \"fyr.deploy\" {args: {} or {dir: <Fyr checkout>, tests?: true}}, only from a thread on Fyr's own repo, no change needed: Fyr updates itself when CI publishes a green commit on main, so do not ask after a merge; args {} installs the newest CI release now; dir builds that checkout and switches to it to try it, which waits for the owner's press."
-	ChangeListDesc    = "Fyr's facts, one line per change, open changes only by default, at most 4,000 characters. id gives one change of this thread in full."
 	PRCreateDesc      = "Open a GitHub pull request for a pushed branch in this thread's repo or one of its change worktrees, and link it to the change card immediately. Preferred over shelling out to gh pr create (never blocked by CLI permission classifiers and needs no temp files). Call change_request {change, ask: \"merge\"} right after when the PR is ready to merge."
 )
 
 func (e *Engine) changeTools(s *mcp.Server) {
-	e.offerTool(s)      // V0.60
-	e.runRequestTool(s) // V0.149
 	s.Add(mcp.Tool{Name: "change_update",
 		Description: ChangeUpdateDesc,
 		Schema: obj(map[string]any{
@@ -154,7 +150,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			settle, _ := a["settle"].(bool)
 			out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeRequest, Thread: th,
 				Args: core.ChangeRequest{ID: NewID("d_"), Change: sArg(a, "change"), Ask: ask, Args: args, Reason: sArg(a, "reason"),
-					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.settlesOnRequest(th)}})
+					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th)}})
 			if err != nil {
 				return "", err
 			}
@@ -266,87 +262,6 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			return fmt.Sprintf("Opened pull request %s (change %s %q). Fyr is watching its checks; call change_request {change: %q, ask: \"merge\"} now if it is ready to merge.", url, r.Change.ID, r.Change.Title, r.Change.ID), nil
 		}})
 
-	s.Add(mcp.Tool{Name: "change_list",
-		Description: ChangeListDesc,
-		Schema: obj(map[string]any{
-			"scope": map[string]any{"type": "string", "enum": []string{"thread", "project"}},
-			"id":    str("One change, by id or key (this thread only), in full."),
-			"done":  map[string]any{"type": "boolean", "description": "Also list done changes: landed, live, abandoned or reverted."},
-		}),
-		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
-			t, ok := e.Shown(th)
-			if !ok {
-				return "", errors.New("no such thread")
-			}
-			type row struct {
-				Thread string `json:"thread,omitempty"`
-				core.Change
-				// V0.84: the owner parked it (Not now).
-				Note string `json:"note,omitempty"`
-			}
-			if id := sArg(a, "id"); id != "" {
-				c := core.FindChange(&t, id)
-				if c == nil {
-					return "", noChange(map[string]any{"change": id})
-				}
-				rows := []row{{Change: *c, Note: core.ParkedText(c)}}
-				b, _ := json.MarshalIndent(rows, "", " ")
-				return string(b), nil
-			}
-			var rows []row
-			if sArg(a, "scope") == "project" && t.ProjectID != "" {
-				seen := map[string]bool{}
-				for _, d := range e.Snapshot() {
-					if d.ProjectID != t.ProjectID || d.ArchivedAt != nil {
-						continue
-					}
-					for _, c := range d.Changes {
-						if c.Threads != nil { // a host record: once (#35)
-							if seen[c.ID] {
-								continue
-							}
-							seen[c.ID] = true
-						}
-						r := row{Change: c}
-						if d.ID != th {
-							r.Thread = d.ID + " " + d.Title
-						}
-						rows = append(rows, r)
-					}
-				}
-			} else {
-				for _, c := range t.Changes {
-					rows = append(rows, row{Change: c})
-				}
-			}
-			if len(rows) == 0 {
-				return "No changes yet.", nil
-			}
-			// SPEC V0.96 (2): open changes, one line each, within 4,000
-			// characters.
-			all, _ := a["done"].(bool)
-			var lines []string
-			hidden := 0
-			for i := range rows {
-				c := &rows[i].Change
-				if !all && !core.ListedOpen(c) {
-					hidden++
-					continue
-				}
-				l := core.ChangeLine(c)
-				if rows[i].Thread != "" {
-					l += " · thread " + core.TruncHead(rows[i].Thread, 60)
-				}
-				lines = append(lines, l)
-			}
-			head := fmt.Sprintf("%d open", len(lines))
-			if all {
-				head = fmt.Sprintf("%d changes", len(lines))
-			} else if hidden > 0 {
-				head += fmt.Sprintf("; %d done not shown (done: true lists them)", hidden)
-			}
-			return core.CapLines(head+".", lines), nil
-		}})
 }
 
 // changeInput sends a change tool's Input and returns the change it
@@ -379,11 +294,6 @@ func phaseText(c core.Change) string {
 }
 
 func noChange(a map[string]any) error { return core.NoChange(sArg(a, "change")) }
-
-func sArg(a map[string]any, k string) string {
-	v, _ := a[k].(string)
-	return strings.TrimSpace(v)
-}
 
 func listArg(a map[string]any, k string) []string { return listOf[string](a, k) }
 
