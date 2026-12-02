@@ -24,6 +24,9 @@ func stable(b []byte, home string) []byte {
 	if h, err := os.Hostname(); err == nil && h != "" {
 		s = strings.ReplaceAll(s, `"`+h+`"`, `"host"`)
 	}
+	// The kind of machine and its OS are this host's (machine.Kind, machine.OS); a CI runner is another.
+	s = regexp.MustCompile(`"machine": "[^"]*"`).ReplaceAllString(s, `"machine": "laptop"`)
+	s = regexp.MustCompile(`"os": "[^"]*"`).ReplaceAllString(s, `"os": "linux"`)
 	s = regexp.MustCompile(`"\d{4}-\d\d-\d\dT[^"]*"`).ReplaceAllString(s, `"2026-01-01T00:00:00Z"`)
 	s = regexp.MustCompile(`"rev": \d+`).ReplaceAllString(s, `"rev": 1`)
 	ids := map[string]string{}
