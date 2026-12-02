@@ -4,10 +4,8 @@
 // rung 1) and what it can do. Adapters (claudecli, agycli) sit behind this
 // package boundary as independent siblings, not special cases.
 //
-// Fyr observes a session through its own events (events.go, decision 0045).
-// Until every reader has moved onto them, a Session still emits the
-// stream-json messages of the claude CLI (system/init, assistant, user,
-// result, rate_limit_event, …), and StreamJSON translates them.
+// Fyr observes a session through its own events (events.go, decision 0045);
+// each adapter translates its protocol into them.
 package cli
 
 import (
@@ -164,15 +162,17 @@ type Launch struct {
 	// RunnerKey: the runner keeps one live process per key (the thread id).
 	RunnerKey string
 	Meta      []byte
-	// Result, when set, hears a Print run's result message, in the shape
-	// the adapter's UsageReader reads (V0.usage-jobs); Print calls it before
-	// it returns, also when the result is an error.
-	Result func(Msg)
+	// Result, when set, hears how a Print run ended, with its usage
+	// (V0.usage-jobs); Print calls it before it returns, also when the run
+	// failed.
+	Result func(TurnEnded)
 }
 
 // Session is one running CLI process.
 type Session interface {
-	Out() <-chan Msg // closes when the process output ends
+	// Events are what the process reported, one batch per line it wrote;
+	// the channel closes when the process output ends (decision 0045).
+	Events() <-chan Batch
 	Done() <-chan struct{}
 	Err() error
 	// Initialize starts the session with the checkpoints Fyr wants; the
@@ -346,7 +346,7 @@ func EffortFor(models []Model, model, asked string, defaults ...string) string {
 // config and tool lists, and returns its result message, so Fyr can
 // measure what its prompt and tools add to a request (V0.usage-overhead).
 type Prober interface {
-	Probe(ctx context.Context, l Launch, prompt string) (Msg, error)
+	Probe(ctx context.Context, l Launch, prompt string) (TurnEnded, error)
 }
 
 // V0.provider-mcp: the MCP servers a provider's CLI keeps in its own config,

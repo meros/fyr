@@ -200,7 +200,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 		return nil, err
 	}
 	wire(c, h)
-	return session{c}, nil
+	return newSession(c), nil
 }
 
 // PrintArgs are the flags of a one-shot print run (V0.108): no tools, no
@@ -245,7 +245,7 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	runErr := cmd.Run()
 	res, isResult := printResult(out.Bytes())
 	if isResult && l.Result != nil {
-		l.Result(res)
+		l.Result(resultEvent(res))
 	}
 	if runErr != nil {
 		if ctx.Err() != nil {
@@ -282,16 +282,34 @@ func printResult(b []byte) (cli.Msg, bool) {
 // Reattach speaks to a process the runner kept across a restart (V0.90).
 func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	c := claude.Open(p, log, func(c *claude.Client) { wire(c, h) })
-	return session{c}, nil
+	return newSession(c), nil
 }
 
-type session struct{ *claude.Client }
+type session struct {
+	*claude.Client
+	events chan cli.Batch
+}
+
+// newSession starts translating c's output.
+func newSession(c *claude.Client) session {
+	s := session{Client: c, events: make(chan cli.Batch, 64)}
+	go func() {
+		defer close(s.events)
+		for msg := range c.Out {
+			seq, _ := msg[runner.SeqKey].(int64)
+			s.events <- cli.Batch{Events: Translate(msg), Seq: seq}
+		}
+	}()
+	return s
+}
 
 // V0.background-on-message: the client moves a foreground call to the
 // background (background_tasks).
 var _ cli.Backgrounder = session{}
 
-func (s session) Out() <-chan cli.Msg { return s.Client.Out }
+// Events translates the client's stream-json (decision 0045); it is made
+// once per session, when the reader asks.
+func (s session) Events() <-chan cli.Batch { return s.events }
 
 // SessionsDir: the auth's config folder, else the daemon's
 // CLAUDE_CONFIG_DIR, else ~/.claude.

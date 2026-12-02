@@ -350,7 +350,7 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	var lastText string
 	for {
 		select {
-		case msg, ok := <-sess.Out():
+		case b, ok := <-sess.Events():
 			if !ok {
 				if ctx.Err() != nil {
 					return "", fmt.Errorf("no answer in time")
@@ -363,32 +363,24 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 				}
 				return "", fmt.Errorf("agy: ended without a response")
 			}
-			switch msg["type"] {
-			case "assistant":
-				if inner, _ := msg["message"].(cli.Msg); inner != nil {
-					if blocks, _ := inner["content"].([]any); len(blocks) > 0 {
-						for _, x := range blocks {
-							if b, _ := x.(cli.Msg); b["type"] == "text" {
-								if t, _ := b["text"].(string); t != "" {
-									lastText += t
-								}
-							}
-						}
+			for _, ev := range b.Events {
+				switch e := ev.(type) {
+				case cli.Message:
+					if e.Role == cli.Assistant {
+						lastText += e.PlainText()
 					}
+				case cli.TurnEnded:
+					if onResult != nil {
+						onResult(e) // V0.usage-jobs
+					}
+					if e.IsError {
+						return "", fmt.Errorf("agy: %s", cli.ErrText(e.Text, "unknown error"))
+					}
+					if e.Text != "" {
+						return strings.TrimSpace(e.Text), nil
+					}
+					return strings.TrimSpace(lastText), nil
 				}
-			case "result":
-				if onResult != nil {
-					onResult(msg) // V0.usage-jobs
-				}
-				isErr, _ := msg["is_error"].(bool)
-				res, _ := msg["result"].(string)
-				if isErr {
-					return "", fmt.Errorf("agy: %s", cli.ErrText(res, "unknown error"))
-				}
-				if res != "" {
-					return strings.TrimSpace(res), nil
-				}
-				return strings.TrimSpace(lastText), nil
 			}
 		case <-ctx.Done():
 			return "", fmt.Errorf("no answer in time")

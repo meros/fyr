@@ -275,8 +275,7 @@ func (m *Manager) calibrate(ctx context.Context, model, prompt string, cp cliPro
 		return 0, err
 	}
 	pr, ok := ad.(cli.Prober)
-	ur, ok2 := ad.(cli.UsageReader)
-	if !ok || !ok2 {
+	if !ok {
 		return 0, fmt.Errorf("the %s CLI cannot measure its context", ad.ID())
 	}
 	base := cli.Launch{Binary: p.Binary, Dir: os.TempDir(), Auth: authOf(p), Endpoint: p.Endpoint, Env: p.Env, Model: model}
@@ -300,11 +299,11 @@ func (m *Manager) calibrate(ctx context.Context, model, prompt string, cp cliPro
 		if err != nil {
 			return 0, err
 		}
-		r, ok := ur.Usage(res)
-		if !ok || r.Main == nil {
+		if res.Usage == nil || res.Usage.Main == nil {
 			return 0, fmt.Errorf("the probe reported no usage")
 		}
-		if n := cli.Num(res, "num_turns"); n > 1 {
+		r := *res.Usage
+		if n := res.Turns; n > 1 {
 			return 0, fmt.Errorf("the probe took %d turns, not one", n)
 		}
 		r.Scope = cli.PerTurn

@@ -671,12 +671,35 @@ func TestResetOfResolvesAndRefuses(t *testing.T) {
 	noLeak(t, s.Snapshot(), log)
 }
 
-// observeInfo gives s a rate_limit_event's rate_limit_info, as a session
-// reports it (decision 0045).
+// observeInfo gives s a rate_limit_event's rate_limit_info as the claude
+// adapter reports it (decision 0045; claudecli imports quota, so its
+// translator cannot be used here): unifiedWindows, else rateLimitType.
 func observeInfo(s *Service, profile string, info map[string]any) {
-	for _, e := range (cli.StreamJSON{}).Translate(cli.Msg{"type": "rate_limit_event", "rate_limit_info": info}) {
-		if r, ok := e.(cli.RateLimit); ok {
-			s.Observe(profile, r)
+	r := cli.RateLimit{}
+	r.Status, _ = info["status"].(string)
+	win := func(typ string, w map[string]any) {
+		u, ok := w["utilization"].(float64)
+		if !ok {
+			return
 		}
+		rw := cli.RateWindow{Type: typ, Used: u}
+		if f, ok := w["resetsAt"].(float64); ok && f > 0 {
+			rw.ResetsAt = time.Unix(int64(f), 0).UTC()
+		}
+		r.Windows = append(r.Windows, rw)
+	}
+	if uw, ok := info["unifiedWindows"].(map[string]any); ok {
+		for k, v := range uw {
+			if w, ok := v.(map[string]any); ok {
+				win(k, w)
+			}
+		}
+	}
+	if len(r.Windows) == 0 {
+		typ, _ := info["rateLimitType"].(string)
+		win(typ, info)
+	}
+	if len(r.Windows) > 0 {
+		s.Observe(profile, r)
 	}
 }

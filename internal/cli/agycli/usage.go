@@ -7,14 +7,12 @@ import "github.com/meros/fyr/internal/cli"
 // cachedReadTokens, cachedWriteTokens, thoughtTokens, totalTokens} for that
 // turn only (a later turn can be smaller than an earlier one), and
 // totalTokens = input + cached read + output, so thinking is part of
-// output, as with claude. The result the adapter writes carries it as
-// usage. It names no model: the report's one model is "", which the meter
-// gives the thread's.
-var _ cli.UsageReader = Adapter{}
+// output, as with claude. The TurnEnded the adapter emits carries it. It
+// names no model: the report's one model is "", which the meter gives the
+// thread's.
 
-// Usage reads the usage of a result this adapter wrote.
-func (Adapter) Usage(m cli.Msg) (cli.UsageReport, bool) {
-	u, _ := m["usage"].(map[string]any)
+// usage reads the usage of a session/prompt answer.
+func usage(u map[string]any) (cli.UsageReport, bool) {
 	if u == nil {
 		return cli.UsageReport{}, false
 	}
@@ -23,8 +21,5 @@ func (Adapter) Usage(m cli.Msg) (cli.UsageReport, bool) {
 	if c.Zero() {
 		return cli.UsageReport{}, false
 	}
-	r := cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"": c}}
-	r.ID, _ = m["uuid"].(string)
-	r.Session, _ = m["session_id"].(string)
-	return r, true
+	return cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"": c}}, true
 }

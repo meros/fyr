@@ -70,11 +70,6 @@ type UsageReport struct {
 	Main *TokenCount
 }
 
-// UsageReader is an adapter that reads usage from its result messages.
-type UsageReader interface {
-	Usage(result Msg) (UsageReport, bool)
-}
-
 // Num reads a JSON number of a map as int64; 0 when absent.
 func Num(m map[string]any, k string) int64 {
 	switch v := m[k].(type) {

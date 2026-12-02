@@ -174,7 +174,7 @@ func (a *reattachStubAdapter) ReattachSession(p runner.Pipe, state cli.ReattachS
 	a.queue = append([]cli.QueuedMessage(nil), state.Queued...)
 	a.mu.Unlock()
 	return &reattachStubSession{
-		stubSession: stubSession{out: make(chan cli.Msg, 16), done: make(chan struct{})},
+		stubSession: stubSession{out: make(chan cli.Batch, 16), done: make(chan struct{})},
 		p:           p,
 		a:           a,
 	}, nil
