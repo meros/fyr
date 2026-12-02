@@ -30,11 +30,11 @@ func ocPRSeen(t *testing.T, th *Thread, state PRState, at time.Time) *Thread {
 }
 
 func ocShown(th *Thread, rec *Change) []Change {
-	return ShownChanges(th, func(id string) (*Change, []string) {
+	return ShownChanges(th, func(id string) *Change {
 		if rec != nil && id == rec.ID {
-			return rec, []string{th.ID}
+			return rec
 		}
-		return nil, nil
+		return nil
 	})
 }
 

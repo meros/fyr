@@ -199,37 +199,47 @@ func inFolder(dir, root string) bool {
 	return root != "" && dir != "" && (dir == root || strings.HasPrefix(dir, strings.TrimSuffix(root, "/")+"/"))
 }
 
-// shown are the changes a thread shows (core.ShownChanges). Call it with
-// e.mu held.
-func (e *Engine) shown(t *core.Thread) []core.Change {
-	return core.ShownChanges(t, func(id string) (*core.Change, []string) {
-		c := e.records[id]
-		if c == nil {
-			return nil, nil
+// shown are the changes a thread shows (core.ShownChanges) as views: each
+// host record with the threads that reference it. Call it with e.mu held.
+func (e *Engine) shown(t *core.Thread) []api.ChangeView {
+	cs := core.ShownChanges(t, func(id string) *core.Change { return e.records[id] })
+	out := make([]api.ChangeView, len(cs))
+	for i, c := range cs {
+		out[i].Change = c
+		if i >= len(t.Changes) { // a record (V0.change-view)
+			out[i].Threads = e.referencing(c.ID)
 		}
-		var ids []string
-		for tid, x := range e.threads {
-			if x.ArchivedAt == nil && slices.ContainsFunc(x.Refs, func(r core.Ref) bool { return r.ID == id }) {
-				ids = append(ids, tid)
-			}
+	}
+	return out
+}
+
+// referencing are the live threads that reference the record id, sorted,
+// or nil. Call it with e.mu held.
+func (e *Engine) referencing(id string) []string {
+	var ids []string
+	for tid, x := range e.threads {
+		if x.ArchivedAt == nil && slices.ContainsFunc(x.Refs, func(r core.Ref) bool { return r.ID == id }) {
+			ids = append(ids, tid)
 		}
-		sort.Strings(ids)
-		return c, ids
-	})
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // Shown returns a copy of a thread with the changes it shows: its own and
-// the host records it references (change_list, fyr_state).
-func (e *Engine) Shown(id string) (core.Thread, bool) {
+// the host records it references (change_list, fyr_state), and those
+// changes as views, in the same order.
+func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	t := e.threads[id]
 	if t == nil {
-		return core.Thread{}, false
+		return core.Thread{}, nil, false
 	}
 	c := core.CloneThread(t)
-	c.Changes = e.shown(t)
-	return *c, true
+	views := e.shown(t)
+	c.Changes = api.Records(views)
+	return *c, views, true
 }
 
 // observeGit is the git observer after a run (EffectGit, #35). It checks

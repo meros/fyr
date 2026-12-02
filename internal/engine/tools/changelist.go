@@ -1,11 +1,13 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 
+	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mcp"
 )
@@ -25,7 +27,7 @@ func changeListTool(s *mcp.Server, h Host) {
 			"done":  map[string]any{"type": "boolean", "description": "Also list done changes: landed, live, abandoned or reverted."},
 		}),
 		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
-			t, ok := h.Shown(th)
+			t, views, ok := h.Shown(th)
 			if !ok {
 				return "", errors.New("no such thread")
 			}
@@ -40,9 +42,22 @@ func changeListTool(s *mcp.Server, h Host) {
 				if c == nil {
 					return "", noChange(map[string]any{"change": id})
 				}
-				rows := []row{{Change: *c, Note: core.ParkedText(c)}}
-				b, _ := json.MarshalIndent(rows, "", " ")
-				return string(b), nil
+				// The change as a view (a host record with its threads,
+				// V0.change-view), then the note, as one row of JSON.
+				v := api.ChangeView{Change: *c}
+				for i := range t.Changes {
+					if &t.Changes[i] == c {
+						v = views[i]
+					}
+				}
+				obj, _ := json.Marshal(v)
+				if note := core.ParkedText(c); note != "" {
+					n, _ := json.Marshal(note)
+					obj = append(append(append(obj[:len(obj)-1:len(obj)-1], `,"note":`...), n...), '}')
+				}
+				var b bytes.Buffer
+				json.Indent(&b, append(append([]byte{'['}, obj...), ']'), "", " ")
+				return b.String(), nil
 			}
 			var rows []row
 			if SArg(a, "scope") == "project" && t.ProjectID != "" {
@@ -58,7 +73,7 @@ func changeListTool(s *mcp.Server, h Host) {
 							}
 							seen[c.ID] = true
 						}
-						r := row{Change: c}
+						r := row{Change: c.Change}
 						if d.ID != th {
 							r.Thread = d.ID + " " + d.Title
 						}

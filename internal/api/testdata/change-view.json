@@ -1,0 +1,213 @@
+{"full": {
+  "id": "x",
+  "key": "x",
+  "kind": "x",
+  "title": "x",
+  "targets": [
+    "x"
+  ],
+  "branch": "x",
+  "revisions": [
+    {
+      "id": "x",
+      "summary": "x",
+      "url": "x",
+      "by": "x",
+      "at": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "phase": "x",
+  "label": "x",
+  "conditions": [
+    {
+      "type": "x",
+      "status": "x",
+      "reason": "x",
+      "source": "x",
+      "at": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "x",
+      "url": "x",
+      "attachment": "x",
+      "title": "x"
+    }
+  ],
+  "group": "x",
+  "after": [
+    "x"
+  ],
+  "ready": "x",
+  "need": {
+    "cause": "x",
+    "head": "x",
+    "text": "x",
+    "ask": "x",
+    "action": "x",
+    "muted": true
+  },
+  "sensitive": "x",
+  "trainFresh": {
+    "head": "x",
+    "main": "x"
+  },
+  "ciStale": "x",
+  "pr": {
+    "url": "x",
+    "repo": "x",
+    "number": 1,
+    "title": "x",
+    "state": "x",
+    "checks": "x",
+    "review": "x",
+    "conflict": true,
+    "mergeUnknown": true,
+    "branch": "x",
+    "checkedAt": "2026-01-01T00:00:00Z",
+    "head": "x",
+    "mergeSha": "x",
+    "mergedAt": "2026-01-01T00:00:00Z",
+    "draft": true,
+    "mergeState": "x",
+    "autoMerge": true,
+    "base": "x",
+    "stacked": true,
+    "inDefault": true,
+    "checksDone": 1,
+    "checksTotal": 1,
+    "failedChecks": [
+      "x"
+    ],
+    "rules": [
+      "x"
+    ],
+    "missingChecks": [
+      "x"
+    ],
+    "protected": true,
+    "approvals": 1,
+    "threadResolution": true,
+    "unresolvedThreads": 1,
+    "sensitive": true,
+    "main": "x",
+    "mainAt": "2026-01-01T00:00:00Z",
+    "mainUnread": true,
+    "ciBase": "x",
+    "ciAt": "2026-01-01T00:00:00Z",
+    "mergeParent": "x"
+  },
+  "dismissed": true,
+  "offers": [
+    {
+      "id": "x",
+      "on": "x",
+      "label": "x",
+      "run": "x",
+      "effect": "x",
+      "argv": [
+        "x"
+      ],
+      "cwd": "x",
+      "timeoutSec": 1,
+      "prompt": "x",
+      "in": "x",
+      "when": [
+        "x"
+      ],
+      "revision": "x",
+      "onOk": "x",
+      "primary": true,
+      "request": true,
+      "command": "x",
+      "why": "x",
+      "root": true,
+      "optional": true,
+      "by": "x",
+      "digest": "x"
+    }
+  ],
+  "runs": [
+    {
+      "on": "x",
+      "action": "x",
+      "label": "x",
+      "by": "x",
+      "at": "2026-01-01T00:00:00Z",
+      "running": true,
+      "ok": true,
+      "exit": 1,
+      "output": "x",
+      "endedAt": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "annotations": [
+    {
+      "path": "x",
+      "line": 1,
+      "endLine": 1,
+      "level": "x",
+      "message": "x",
+      "title": "x",
+      "check": "x"
+    }
+  ],
+  "phaseBy": "x",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "updatedAt": "2026-01-01T00:00:00Z",
+  "landedAt": "2026-01-01T00:00:00Z",
+  "staged": [
+    "x"
+  ],
+  "aliases": [
+    "x"
+  ],
+  "workspace": {
+    "repo": "x",
+    "path": "x",
+    "branch": "x",
+    "base": "x",
+    "head": "x",
+    "madeByFyr": true
+  },
+  "observed": "x",
+  "threads": [
+    "x"
+  ],
+  "parked": {
+    "at": "2026-01-01T00:00:00Z",
+    "seen": "x"
+  },
+  "done": {
+    "at": "2026-01-01T00:00:00Z",
+    "by": "x",
+    "reason": "x"
+  },
+  "touchedAt": "2026-01-01T00:00:00Z",
+  "autoApproved": {
+    "repo": "x",
+    "deploy": true,
+    "head": "x",
+    "at": "2026-01-01T00:00:00Z"
+  },
+  "merging": {
+    "head": "x",
+    "at": "2026-01-01T00:00:00Z"
+  },
+  "settleOnLand": {
+    "at": "2026-01-01T00:00:00Z",
+    "why": "x",
+    "auto": true
+  }
+},
+"zero": {
+  "id": "",
+  "key": "",
+  "kind": "",
+  "title": "",
+  "phase": "",
+  "phaseBy": "",
+  "createdAt": "0001-01-01T00:00:00Z",
+  "updatedAt": "0001-01-01T00:00:00Z"
+}}
