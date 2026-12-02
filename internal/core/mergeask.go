@@ -38,7 +38,8 @@ func isMergeAsk(d Decision) bool {
 // next step for a close: open when the merge can run (checks pass, or the
 // repo has no CI, and GitHub can merge); wait while CI has not passed on
 // the asked head or GitHub has not computed the merge state; close when CI
-// failed, the head moved, or GitHub will not merge it (a conflict, a
+// failed, the head moved, its base is another open PR's head
+// (V0.stacked-merge-ask), or GitHub will not merge it (a conflict, a
 // review, the branch rules). A merge state Fyr never read ("") does not
 // hold the ask: the runner reads GitHub again before it merges (V0.112).
 func mergeGate(t *Thread, req *EffectReq) (askGate, string, string) {
@@ -55,6 +56,11 @@ func mergeGate(t *Thread, req *EffectReq) (askGate, string, string) {
 		return gateClose, "the PR is not open", "nothing; it is not open any more"
 	case head != "" && !SameHead(p.Head, head):
 		return gateClose, fmt.Sprintf("the head moved to %s", shortSHA(p.Head)), "ask again for the new head; Fyr shows it when CI is green on it"
+	case p.BaseOpen > 0:
+		// V0.stacked-merge-ask: merged now, it would land in its parent's
+		// branch, not the default one; auto-merge never approves it.
+		return gateClose, fmt.Sprintf("its base %s is still open as #%d", base, p.BaseOpen),
+			fmt.Sprintf("ask to merge #%d first; when it lands, GitHub retargets this PR to the default branch (or gh pr edit --base <default branch>)", p.BaseOpen)
 	case p.Draft || p.MergeState == "DRAFT":
 		return gateClose, "the PR is a draft", "mark it ready with gh pr ready"
 	case p.Conflict || p.MergeState == "DIRTY":

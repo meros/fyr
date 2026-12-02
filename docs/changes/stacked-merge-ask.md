@@ -10,4 +10,6 @@ Why: a stacked PR (its base is the head branch of another open PR) passed the me
 
 (3) **Not changed.** A PR into a release or another long-lived branch that no open tracked PR has as its head merges into its base as before. A PR whose parent was merged or closed is read again by the poller, which clears `baseOpen`.
 
-Tests: `TestMergeAskOnStackedPRIsNotAsked` (core), `TestPRWatchMarksAnOpenBase` (engine).
+The PR snapshot gains the field `baseOpen`, so the wire fixture `internal/api/testdata/change-view.json` gains it too.
+
+Tests: `TestMergeAskOnStackedPRIsNotAsked` (core), `TestPRWatchMarksAnOpenBase` (engine), `TestChangeViewWire`.

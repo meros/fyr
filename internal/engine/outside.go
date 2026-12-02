@@ -74,6 +74,9 @@ func (w PRWatch) Snapshot() []github.PRThread {
 }
 
 func (w PRWatch) Observe(id string, pr core.PR) {
+	if pr.Open() && pr.Base != "" {
+		pr.BaseOpen = w.E.openPRWithHead(pr.Repo, pr.Base, pr.URL)
+	}
 	w.E.Apply(core.Input{Source: core.Observer(core.ObsGitHub), Kind: core.KindPRObserved, Thread: id, Args: pr})
 }
 
@@ -154,4 +157,29 @@ func (e *Engine) ThreadsOn(profile string) int {
 		}
 	}
 	return n
+}
+
+// openPRWithHead is the number of an open PR in repo whose head branch is
+// branch, other than skip, that a change in flight of a thread that is not
+// archived tracks, or 0 (V0.stacked-merge-ask).
+func (e *Engine) openPRWithHead(repo, branch, skip string) int {
+	key := core.RepoKey(repo)
+	if key == "" || branch == "" {
+		return 0
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, t := range e.threads {
+		if t.ArchivedAt != nil {
+			continue
+		}
+		for _, c := range t.Changes {
+			p := c.PR
+			if p == nil || p.URL == skip || !p.Open() || p.Branch != branch || c.Phase.Ended() || core.RepoKey(p.Repo) != key {
+				continue
+			}
+			return p.Number
+		}
+	}
+	return 0
 }

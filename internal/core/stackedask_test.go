@@ -42,7 +42,9 @@ func TestMergeAskOnStackedPRIsNotAsked(t *testing.T) {
 	// A PR into a release branch that no open PR has as its head opens.
 	th, _ = heldAsk(t, now)
 	th, _, _, err = Reduce(th, &View{}, askPR(now.Add(time.Minute), func(p *PR) {
-		p.Base = "release-1"; p.Checks = ChecksPass; p.MergeState = "CLEAN"
+		p.Base = "release-1"
+		p.Checks = ChecksPass
+		p.MergeState = "CLEAN"
 	}), now.Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)

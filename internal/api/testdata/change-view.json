@@ -75,6 +75,7 @@
     "base": "x",
     "stacked": true,
     "inDefault": true,
+    "baseOpen": 1,
     "checksDone": 1,
     "checksTotal": 1,
     "failedChecks": [
