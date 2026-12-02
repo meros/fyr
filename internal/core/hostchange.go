@@ -421,22 +421,18 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 }
 
 // ShownChanges are the changes a thread shows: its own, then each record
-// it references that none of its own follows, with the threads that
-// reference it. rec finds a record and those threads; a missing record is
-// skipped.
-func ShownChanges(t *Thread, rec func(id string) (*Change, []string)) []Change {
+// it references that none of its own follows. rec finds a record; a missing
+// record is skipped. The records are the ones after len(t.Changes); the
+// engine adds the threads that reference each (api.ChangeView).
+func ShownChanges(t *Thread, rec func(id string) *Change) []Change {
 	out := slices.Clone(t.Changes)
 	for _, ref := range t.Refs {
 		if slices.ContainsFunc(t.Changes, func(c Change) bool { return c.Observed == ref.ID || c.ID == ref.ID }) {
 			continue
 		}
-		c, threads := rec(ref.ID)
-		if c == nil {
-			continue
+		if c := rec(ref.ID); c != nil {
+			out = append(out, *cloneChange(c))
 		}
-		x := *cloneChange(c)
-		x.Threads = threads
-		out = append(out, x)
 	}
 	return out
 }

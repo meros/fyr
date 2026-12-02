@@ -48,7 +48,7 @@ func TestChangeFollowsRecord(t *testing.T) {
 	if b.Observed != "" {
 		t.Fatalf("another repo followed: %+v", b)
 	}
-	if shown := ShownChanges(th, func(string) (*Change, []string) { return rec, nil }); len(shown) != 2 {
+	if shown := ShownChanges(th, func(string) *Change { return rec }); len(shown) != 2 {
 		t.Fatalf("the record shows beside the change that follows it: %+v", shown)
 	}
 	_, landed, _, _ := ReduceRecord(rs, Input{Source: Observer(ObsGit), Kind: KindGitEnded, Args: GitEnd{Change: rec.ID, Merged: true}}, ct0)

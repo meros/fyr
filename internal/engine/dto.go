@@ -45,15 +45,15 @@ func (e *Engine) build(t *core.Thread, now time.Time) api.Thread {
 	vd.SnoozeWait = core.SnoozedWait(t, v, now)
 	changes := e.shown(t)
 	running := t.Running || t.RunningTasks() > 0
-	for i := range changes { // V0.97: derived, never stored
+	for i := range changes { // V0.97, V0.change-view: derived, never stored
 		c := &changes[i]
 		if c.Phase.InFlight() && !c.Dismissed && !c.InMerge() { // V0.merge-in-flight: a started merge is not Ready
 			c.Ready = core.Ready(c.PR, running)
 		}
-		c.Need = core.ChangeNeedWith(t, c, e.autoMergeOn) // V0.101: the client only reads it
+		c.Need = core.ChangeNeedWith(t, &c.Change, e.autoMergeOn) // V0.101: the client only reads it
 		// V0.sensitive-pr: the agent's reason or the GitHub label.
-		c.Sensitive = core.SensitiveWhy(c)
-		c.CIStale = core.CIStale(c) // V0.fresh-ci: the merge card says so
+		c.Sensitive = core.SensitiveWhy(&c.Change)
+		c.CIStale = core.CIStale(&c.Change) // V0.fresh-ci: the merge card says so
 	}
 	quiet := core.PushQuiet(t, att.State, e.autoMergeOn)
 	return api.Thread{Thread: t, Rev: e.revs[t.ID], Attention: att, View: vd, Unavailable: un, NewProject: e.draft(t), QuietUntil: e.quietUntil(t.ProjectID, now), PushQuiet: quiet,

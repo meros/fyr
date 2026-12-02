@@ -52,10 +52,10 @@ func threadIn(t *testing.T, e *Engine, cwd string) string {
 }
 
 // shownIn is a thread's changes as the client gets them.
-func shownIn(e *Engine, id string) []core.Change {
+func shownIn(e *Engine, id string) []api.ChangeView {
 	b, _ := json.Marshal(dtoOf(e, id))
 	var w struct {
-		Changes []core.Change `json:"changes"`
+		Changes []api.ChangeView `json:"changes"`
 	}
 	json.Unmarshal(b, &w)
 	return w.Changes

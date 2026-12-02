@@ -22,10 +22,11 @@ import (
 type Host interface {
 	// Apply takes an Input as the reducer does (the engine's Apply).
 	Apply(in core.Input) (any, error)
-	// Thread is a thread's record; Shown is it with the fields the owner
-	// sees filled in (the engine's Shown).
+	// Thread is a thread's record; Shown is it with the changes it shows
+	// (its own and the host records it references), and those changes as
+	// views in the same order (the engine's Shown).
 	Thread(id string) (core.Thread, bool)
-	Shown(id string) (core.Thread, bool)
+	Shown(id string) (core.Thread, []api.ChangeView, bool)
 	// Snapshot is every thread as the inbox shows it.
 	Snapshot() []api.Thread
 	// Clock is the engine's now.

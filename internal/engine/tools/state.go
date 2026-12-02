@@ -20,7 +20,7 @@ func stateTool(h Host) mcp.Tool {
 		Description: "Read the current state of this thread's records in Fyr in one compact form: the thread and its settle state, the changes with their PR, git and deploy conditions and actions, the live view, and the rules (your watches among them). Fyr's [Fyr] notices are one sentence each; read the details here instead of polling gh.",
 		Schema:      Obj(map[string]any{"about": Str("Optional: thread, changes, view, rules, settle, or one change's id or key. Empty: everything.")}),
 		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
-			t, ok := h.Shown(th)
+			t, _, ok := h.Shown(th)
 			if !ok {
 				return "", errors.New("no such thread")
 			}

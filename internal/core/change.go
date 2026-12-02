@@ -43,20 +43,15 @@ type Change struct {
 	Evidence   []Evidence  `json:"evidence,omitempty"`
 	Group      string      `json:"group,omitempty"`
 	After      []string    `json:"after,omitempty"`
-	// Ready is core.Ready of its PR, set only in the thread DTO (V0.97).
-	Ready string `json:"ready,omitempty"`
-	// Need is why it waits on the owner (ChangeNeed), set only in the
-	// thread DTO (V0.101); the client only reads it.
-	Need *Need `json:"need,omitempty"`
+	// The thread DTO adds ready and need here (api.ChangeView, V0.change-view).
 	// Sensitive is why the change's merge is sensitive (V0.sensitive-pr):
 	// stored, the reason an agent gave on a merge ask; in the thread DTO,
 	// SensitiveWhy, which also reads the PR's GitHub label.
 	Sensitive string `json:"sensitive,omitempty"`
 	// TrainFresh: a passed merge train vouches that the PR's head on this
-	// main is the tree it tested (V0.fresh-ci). CIStale is CIStale(c), set
-	// only in the thread DTO, for the merge card.
+	// main is the tree it tested (V0.fresh-ci). The thread DTO adds ciStale
+	// after it (api.ChangeView).
 	TrainFresh *TrainFresh `json:"trainFresh,omitempty"`
-	CIStale    string      `json:"ciStale,omitempty"`
 	// PR is the code change's pull request as GitHub last reported it (#32);
 	// its "pr" evidence is the link the Changes board shows.
 	PR *PR `json:"pr,omitempty"`
@@ -90,9 +85,8 @@ type Change struct {
 	// Observed is the host record of the same repo and branch that this
 	// thread's change follows (#35): its git facts are copied here.
 	Observed string `json:"observed,omitempty"`
-	// Threads are the threads that reference a host record; set only where
-	// it is shown (the thread DTO, change_list), never stored.
-	Threads []string `json:"threads,omitempty"`
+	// The thread DTO and change_list add threads here: the threads that
+	// reference a host record (api.ChangeView).
 	// Parked is the owner's Not now (V0.84): it holds while the change is
 	// as the owner saw it.
 	Parked *Park `json:"parked,omitempty"`
