@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 
 	"github.com/meros/fyr/internal/core"
@@ -34,6 +35,7 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	}
 	// V0.heavy-hold-in-call: the threads whose tool call waits at the gate,
 	// read under heavyMu alone (never nested in mu).
+	late := maps.Clone(e.load.heavyLate)
 	inCall := make(map[string]bool, len(e.load.heldCalls))
 	for th := range e.load.heldCalls {
 		inCall[th] = e.heldCallLocked(th) // V0.heavy-hold-flake: waiting, not just asking
@@ -134,6 +136,9 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 		}
 		q := entry(h.Owner, st)
 		q.Priority, q.Since, q.Why = h.Priority, h.Since, why
+		if at, ok := late[h.Owner]; ok && at.Equal(h.Since) {
+			q.Late = true // V0.late-admission
+		}
 		if h.Priority {
 			q.Class = h.Kind
 		}
@@ -151,6 +156,9 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 		q.Command, q.Since, q.Why, q.Mem = u.Command, u.Since, why, u.Mem
 		if !u.Matched {
 			q.Class = ""
+		}
+		if u.Class != "" {
+			q.Class = u.Class // V0.late-admission: the class of the flagged work, when one is known
 		}
 		rest = append(rest, q)
 	}

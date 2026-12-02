@@ -26,6 +26,8 @@ export interface HeavyEntry {
   inCall?: boolean;
   /** Fyr's own tests (the deploy's, the updater's): they go first and nobody moves them */
   priority?: boolean;
+  /** V0.late-admission: Fyr admitted it after it had started, when it was flagged and the host had room */
+  late?: boolean;
 }
 
 /** The job waits: the owner can move it first or cancel it, and its thread is waiting, never finished. */
@@ -60,7 +62,7 @@ export const jobName = (e: HeavyEntry): string => e.class || e.command || "heavy
 
 /** The one line of a job, the same on the row, the header and the host's list:
  *  "Queued 2nd · make test · ~3 min", "Held: memory short · make test", "Running · make test · 1:20 · 2.1 GB",
- *  "Paused: memory · make test", "Killed · reruns when memory recovers · make test". */
+ *  "Running, admitted late · yarn smoke · 0:40", "Paused: memory · make test", "Killed · reruns when memory recovers · make test". */
 export function entryText(e: HeavyEntry, now: number): string {
   const what = jobName(e);
   const est = e.waitSec ? ` · ${waitText(e.waitSec)}` : "";
@@ -76,7 +78,7 @@ export function entryText(e: HeavyEntry, now: number): string {
       return `Killed · reruns when memory recovers · ${what}`;
     case "running": {
       const ran = clockText((now - Date.parse(e.since)) / 1000);
-      return `Running · ${what} · ${ran}${e.mem ? ` · ${gbText(e.mem)}` : ""}`;
+      return `Running${e.late ? ", admitted late" : ""} · ${what} · ${ran}${e.mem ? ` · ${gbText(e.mem)}` : ""}`;
     }
     case "paused":
       return `Paused: memory · ${what}`;

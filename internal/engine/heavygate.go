@@ -234,6 +234,7 @@ func (e *Engine) noteGrant(c HeavyCall) {
 			e.load.heavyGranted = map[string]grantedClass{}
 		}
 		e.load.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
+		delete(e.load.heavyLate, c.Thread)
 		e.load.heavyMu.Unlock()
 	}
 	if e.SlotBaseline != nil {

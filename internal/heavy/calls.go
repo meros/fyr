@@ -145,3 +145,29 @@ func (c *Calls) Forget(thread string) {
 	delete(c.dir, thread)
 	c.mu.Unlock()
 }
+
+// Class is the heavy class of the work flagged on thread since start, and the
+// text its processes are found by (V0.late-admission): the agent's command
+// behind it (Cause) as the gate would match it in the shell's folder, else the
+// process command as the patterns match it, else the class Suggest would learn
+// from either, as Repeat names it. "" when none names work of its own.
+func (c *Calls) Class(m *Matcher, thread, base string, start time.Time, process string) (class, text string) {
+	cause := c.Cause(thread, start)
+	if cause != "" {
+		if class, text = m.MatchIn(c.Dir(thread, base), cause); class != "" {
+			return class, text
+		}
+	}
+	if process != "" {
+		if class, text = m.Match(process); class != "" {
+			return class, text
+		}
+	}
+	for _, cmd := range []string{cause, process} {
+		if pat, _ := Suggest(cmd); pat != "" {
+			pat = strings.ReplaceAll(pat, `\`, "")
+			return pat, pat
+		}
+	}
+	return "", ""
+}

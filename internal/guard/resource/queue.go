@@ -66,6 +66,9 @@ type QueueEntry struct {
 	InCall bool `json:"inCall,omitempty"`
 	// Priority: Fyr's own tests (the deploy's, the updater's) go first.
 	Priority bool `json:"priority,omitempty"`
+	// Late: Fyr admitted it after it had started, when the detector flagged
+	// it and the host had room (V0.late-admission).
+	Late bool `json:"late,omitempty"`
 
 	// Rank is the thread's project priority, FrontSeq the order of the
 	// owner's Run now presses (later is first); both order the merge.

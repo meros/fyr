@@ -1,6 +1,8 @@
 package cgroup
 
 import (
+	"time"
+
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
 )
@@ -51,6 +53,7 @@ func (s *Sampler) detect(l Load) {
 			s.Detect.SetCommand(f.Thread, CommandOf(root, s.Groups.Bashes(f.Thread)))
 		}
 	}
+	s.classify()
 	if s.Project != nil { // V0.services-not-jobs: a service's wait reason names its thread too
 		for _, t := range l.Threads {
 			if _, ok := names[t.ID]; !ok && len(s.Services.Of(t.ID)) > 0 {
@@ -122,9 +125,16 @@ func (s *Sampler) Undeclared() []resource.Undeclared {
 	}
 	var out []resource.Undeclared
 	sig := s.Signals()
+	var classes map[string]flagClass
+	if p := s.classes.Load(); p != nil {
+		classes = *p
+	}
 	for _, f := range s.Detect.Flags() {
 		u := resource.Undeclared{Thread: f.Thread, Name: s.nameOf(f.Thread), CPU: f.CPU, Mem: f.Mem, Since: f.Since, Command: f.Command,
 			Paused: s.paused(f.Thread), Queued: f.Queued, OverCPU: f.OverCPU, OverMem: f.OverMem, Window: f.Window, MemOver: f.MemOver}
+		if c, ok := classes[f.Thread]; ok && c.since.Equal(f.Since) {
+			u.Class, u.Needle = c.class, c.needle
+		}
 		u.CPUPct, u.MemPct = func() (float64, float64) {
 			c, m := resource.Need{CPU: f.CPU, Mem: f.Mem}.Shares(sig)
 			return resource.Pct(c), resource.Pct(m)
@@ -154,4 +164,34 @@ func (s *Sampler) paused(thread string) bool {
 		return c.Frozen(thread)
 	}
 	return false
+}
+
+// flagClass is the class of one flagged episode (V0.late-admission).
+type flagClass struct {
+	since         time.Time
+	class, needle string
+}
+
+// classify names the class of each flagged episode once (ClassOf), on the
+// tick and outside every lock: Undeclared is read under the pool's lock, and
+// the class may read a package.json or a Makefile.
+func (s *Sampler) classify() {
+	if s.ClassOf == nil {
+		return
+	}
+	var was map[string]flagClass
+	if p := s.classes.Load(); p != nil {
+		was = *p
+	}
+	now := map[string]flagClass{}
+	for _, f := range s.Detect.Flags() {
+		if c, ok := was[f.Thread]; ok && c.since.Equal(f.Since) && c.class != "" {
+			now[f.Thread] = c
+			continue
+		}
+		c := flagClass{since: f.Since}
+		c.class, c.needle = s.ClassOf(f.Thread, f.Since, f.Command)
+		now[f.Thread] = c
+	}
+	s.classes.Store(&now)
 }

@@ -385,21 +385,30 @@ func KindOf(class string) string {
 // (V0.job-limits): Playwright's test runner (`--workers`, `-j`) and turbo
 // (`--concurrency`, default 10).
 var (
-	playwrightRun = regexp.MustCompile(`(^|[\s;&|(])(npx\s+|yarn\s+|pnpm\s+(exec\s+)?|bunx\s+)?playwright\s+test\b`)
+	playwrightRun = regexp.MustCompile(`^(npx\s+|yarn\s+|pnpm\s+(exec\s+)?|bunx\s+)?playwright\s+test\b`)
 	playwrightSet = regexp.MustCompile(`(\s--workers[=\s]|\s-j\s*\d)`)
-	turboRun      = regexp.MustCompile(`(^|[\s;&|(])(npx\s+|yarn\s+|pnpm\s+(exec\s+)?|bunx\s+)?turbo\s+(run\s+)?[\w:-]`)
+	turboRun      = regexp.MustCompile(`^(npx\s+|yarn\s+|pnpm\s+(exec\s+)?|bunx\s+)?turbo\s+(run\s+)?[\w:-]`)
 	turboSet      = regexp.MustCompile(`\s--concurrency[=\s]`)
 )
 
 // WorkerHint is the gate hook's notice for a command whose runner sizes its
 // workers from the host's CPUs and ignores the job's cgroup: the flag to add,
 // with workers as its value. "" when the command sets it or runs neither.
+//
+// V0.late-admission: the runner is the program of one of the commands the line
+// runs (segments, as Match reads them), not a word anywhere in it: a commit
+// whose heredoc message said "turbo 6" got the --concurrency hint.
 func WorkerHint(command string, workers int) string {
+	pw, tb := false, false
+	for _, seg := range segments(message.ReplaceAllString(command, " ''")) {
+		pw = pw || playwrightRun.MatchString(seg) && !playwrightSet.MatchString(seg)
+		tb = tb || turboRun.MatchString(seg) && !turboSet.MatchString(seg)
+	}
 	var flags []string
-	if playwrightRun.MatchString(command) && !playwrightSet.MatchString(command) {
+	if pw {
 		flags = append(flags, fmt.Sprintf("`--workers=%d` to `playwright test`", workers))
 	}
-	if turboRun.MatchString(command) && !turboSet.MatchString(command) {
+	if tb {
 		flags = append(flags, fmt.Sprintf("`--concurrency=%d` to `turbo`", workers))
 	}
 	if len(flags) == 0 {

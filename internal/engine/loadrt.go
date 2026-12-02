@@ -28,6 +28,10 @@ type loadRT struct {
 	// heavyGranted: under heavyMu, thread → the class its hold (since) was
 	// admitted for at the gate (V0.admission-tidy: a heavier one is admitted again).
 	heavyGranted map[string]grantedClass
+	// heavyLate: under heavyMu, thread → the Since of its hold taken for
+	// work that already ran, flagged by the detector (V0.late-admission); a
+	// later hold of the thread is not late.
+	heavyLate map[string]time.Time
 	// heldCalls: under heavyMu, thread → its tool calls held at the gate
 	// until admitted (V0.heavy-hold-in-call).
 	heldCalls map[string]map[*heldWait]bool

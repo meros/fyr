@@ -133,6 +133,16 @@ func (w *wiring) wireHeavy() {
 	if stops != nil {
 		sampler.Control = stops
 	}
+	// V0.late-admission: the class of flagged work, so the engine can admit it
+	// late when the pool has room (wireGuard hands the admission on).
+	sampler.ClassOf = func(thread string, start time.Time, command string) (string, string) {
+		base := ""
+		if t, ok := eng.Thread(thread); ok {
+			base = t.Cwd
+		}
+		return calls.Class(heavyCmds, thread, base, start, command)
+	}
+
 	// V0.guard-tidy: a rotation of a thread no longer flagged does nothing.
 	groups.Live = func(thread string) bool {
 		for _, f := range detector.Flags() {

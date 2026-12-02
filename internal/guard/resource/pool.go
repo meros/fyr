@@ -57,6 +57,14 @@ type Undeclared struct {
 	// MemOver: the memory itself is over its threshold (the freeze takes these).
 	MemOver bool `json:"-"`
 	Matched bool `json:"matched,omitempty"`
+	// Class is the heavy class of the command that started the work
+	// (V0.late-admission): the gate's patterns, a script or target that runs
+	// heavy work, else the class Suggest would learn; "" when none is known.
+	// The engine admits the work late under it when the pool has room.
+	Class string `json:"class,omitempty"`
+	// Needle is the text of that command the job's processes are found by
+	// (JobGroups.Seen); not for the front.
+	Needle string `json:"-"`
 	// Kind and Window are for the agent's message, not the front.
 	Kind   string        `json:"-"`
 	Window time.Duration `json:"-"`

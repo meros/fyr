@@ -197,6 +197,10 @@ type UndeclaredDeps struct {
 	HeavyRefused    func(class string)
 	// HeavySoft says a class is learned (V0.209): it never waits.
 	HeavySoft func(class string) bool
+	// LateAdmitted hears that thread's flagged work was admitted late under
+	// class (V0.late-admission): the job records and the job's cgroup take it
+	// as a gate's admission, needle the text its processes are found by.
+	LateAdmitted func(thread, class, needle string)
 }
 
 // QuietDeps are V0.195's: the CPU time a thread and everything it started
