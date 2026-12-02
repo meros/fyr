@@ -135,9 +135,16 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 }
 
 // rootArgv runs argv as root through pkexec, in dir, with this host's PATH
-// (pkexec starts from a minimal environment and its own folder).
-func rootArgv(dir string, argv []string, env, path string) []string {
-	return append([]string{"pkexec", env, "--chdir=" + dir, "PATH=" + path}, argv...)
+// (pkexec starts from a minimal environment and its own folder). A wrap
+// (rootScope.Wrap) starts pkexec in the owner's user scope first
+// (V0.root-user-scope).
+func rootArgv(dir string, argv []string, env, path string, wrap []string) []string {
+	var out []string
+	if len(wrap) > 0 {
+		out = append([]string{env}, wrap...)
+	}
+	out = append(out, "pkexec", env, "--chdir="+dir, "PATH="+path)
+	return append(out, argv...)
 }
 
 // pressKey names one running press.
@@ -166,7 +173,11 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 		if err != nil {
 			env = "/usr/bin/env"
 		}
-		argv = rootArgv(ef.Script.Dir, argv, env, os.Getenv("PATH"))
+		wrap := readRootScope().Wrap
+		if e.RootWrap != nil {
+			wrap = e.RootWrap()
+		}
+		argv = rootArgv(ef.Script.Dir, argv, env, os.Getenv("PATH"), wrap)
 	}
 	var r *pressRun
 	if ef.Press != nil {
@@ -259,7 +270,7 @@ func (e *Engine) readRootPrompt() string {
 	if time.Since(e.rootAt) < 30*time.Second && !e.rootAt.IsZero() {
 		return e.rootWhy
 	}
-	e.rootWhy, e.rootAt = rootPromptFrom(myProcessNames(), proc.PkexecInstalled()), time.Now()
+	e.rootWhy, e.rootAt = rootPromptFrom(myProcessNames(), proc.PkexecInstalled(), readRootScope().Session), time.Now()
 	return e.rootWhy
 }
 
@@ -268,9 +279,14 @@ func (e *Engine) readRootPrompt() string {
 // installed. An agent is a process whose command line names polkit and an
 // agent ("polkit-gnome-authentication-agent-1", "swaypplet polkit-agent"),
 // or lxpolkit; polkitd and the helper that runs during a prompt are not.
-func rootPromptFrom(cmdlines []string, pkexec bool) string {
+// session is false when pkexec could not reach any login session from fyrd
+// (rootScope), so an agent that runs is never asked (V0.root-user-scope).
+func rootPromptFrom(cmdlines []string, pkexec, session bool) string {
 	if !pkexec {
 		return "pkexec is not installed"
+	}
+	if !session {
+		return "Fyr runs outside your login session and cannot start pkexec in your user manager (systemd-run --user), so polkit has no agent to ask"
 	}
 	for _, c := range cmdlines {
 		c = strings.ToLower(c)
