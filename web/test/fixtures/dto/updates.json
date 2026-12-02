@@ -1,0 +1,128 @@
+{
+  "full": {
+    "updates": [
+      {
+        "build": "x",
+        "commit": "x",
+        "trigger": "x",
+        "local": true,
+        "branch": "x",
+        "thread": "x",
+        "result": "x",
+        "reason": "x",
+        "startedAt": "2026-01-01T00:00:00Z",
+        "endedAt": "2026-01-01T00:00:00Z",
+        "phases": [
+          {
+            "name": "x",
+            "at": "2026-01-01T00:00:00Z"
+          }
+        ],
+        "logs": [
+          "x"
+        ],
+        "from": "x",
+        "changes": [
+          {
+            "commit": "x",
+            "title": "x"
+          }
+        ],
+        "changesAll": 1
+      }
+    ],
+    "paused": {
+      "build": "x",
+      "commit": "x",
+      "branch": "x",
+      "dir": "x",
+      "at": "2026-01-01T00:00:00Z"
+    },
+    "bad": {
+      "commit": "x",
+      "why": "x"
+    },
+    "live": "x",
+    "github": {
+      "rate": {
+        "limit": 1,
+        "remaining": 1,
+        "reset": "2026-01-01T00:00:00Z",
+        "graphqlRemaining": 1,
+        "at": "2026-01-01T00:00:00Z"
+      },
+      "since": "2026-01-01T00:00:00Z",
+      "uses": [
+        {
+          "kind": "x",
+          "repo": "x",
+          "calls": 1,
+          "free": 1
+        }
+      ],
+      "calls": 1,
+      "paused": {
+        "resource": "x",
+        "until": "2026-01-01T00:00:00Z",
+        "remaining": 1,
+        "why": "x",
+        "deferred": 1
+      }
+    },
+    "repo": "x",
+    "key": {
+      "fingerprint": "x",
+      "builtIn": true,
+      "error": "x"
+    },
+    "version": "x",
+    "channel": "x"
+  },
+  "nullable": [
+    ".updates",
+    ".paused",
+    ".github.uses"
+  ],
+  "optional": [
+    ".updates[].commit",
+    ".updates[].local",
+    ".updates[].branch",
+    ".updates[].thread",
+    ".updates[].reason",
+    ".updates[].endedAt",
+    ".updates[].phases",
+    ".updates[].logs",
+    ".updates[].from",
+    ".updates[].changes",
+    ".updates[].changesAll",
+    ".paused.commit",
+    ".paused.branch",
+    ".paused.dir",
+    ".github.rate",
+    ".github.uses[].repo",
+    ".github.uses[].free",
+    ".github.paused",
+    ".key.error"
+  ],
+  "zero": {
+    "updates": null,
+    "paused": null,
+    "bad": {
+      "commit": "",
+      "why": ""
+    },
+    "live": "",
+    "github": {
+      "since": "0001-01-01T00:00:00Z",
+      "uses": null,
+      "calls": 0
+    },
+    "repo": "",
+    "key": {
+      "fingerprint": "",
+      "builtIn": false
+    },
+    "version": "",
+    "channel": ""
+  }
+}

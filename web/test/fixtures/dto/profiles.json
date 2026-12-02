@@ -1,0 +1,54 @@
+{
+  "full": [
+    {
+      "id": "x",
+      "name": "x",
+      "binary": "x",
+      "color": "x",
+      "models": [
+        "x"
+      ],
+      "defaultModel": "x",
+      "permissionMode": "x",
+      "env": [
+        "x"
+      ],
+      "quota": {
+        "kind": "x"
+      },
+      "configDir": "x",
+      "cli": "x",
+      "unavailable": "x",
+      "modelCaps": [
+        {
+          "id": "x",
+          "name": "x",
+          "efforts": [
+            "x"
+          ]
+        }
+      ],
+      "defaultEffort": "x",
+      "projects": [
+        "x"
+      ]
+    }
+  ],
+  "nullable": [
+    "[].models"
+  ],
+  "optional": [
+    "[].permissionMode",
+    "[].env",
+    "[].quota",
+    "[].configDir",
+    "[].cli",
+    "[].unavailable",
+    "[].modelCaps",
+    "[].modelCaps[].name",
+    "[].modelCaps[].efforts",
+    "[].defaultEffort",
+    "[].projects"
+  ],
+  "zero": null
+}

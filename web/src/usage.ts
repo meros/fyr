@@ -42,8 +42,9 @@ export function usageTitle(u: Usage | undefined): string {
 
 // ---- V0.usage-page: the Usage page in Settings, on both fronts ----
 
-/** One rollup row of a host: its key values by API name, and its sums. */
-export interface UsageGroup extends Usage {
+/** One rollup row of a host: its key values by API name, and its sums. The host sends no total (store.UsageGroup):
+ *  mergeUsage adds it. */
+export interface UsageGroup extends Omit<Usage, "total"> {
   key: Record<string, string>;
   reports?: number;
   webSearch?: number;

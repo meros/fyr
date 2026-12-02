@@ -13,8 +13,9 @@ interface MemberRow {
   /** "paired": this install signed its add; "vouched": a member did */
   via: "paired" | "vouched";
   by?: string;
-  /** the state of the link to it (decision 0030 Amendment 1); missing for this install */
-  link?: HostLink & { opened?: string };
+  /** the state of the link to it (decision 0030 Amendment 1, peerlink.Status); missing for this install. It has no via:
+   *  a member's link is always a peer link (memberLink says so). */
+  link?: Omit<HostLink, "via">;
 }
 
 interface CandidateRow {
@@ -68,7 +69,7 @@ export function configNote(s: Pick<PeerState, "configChanged"> | null): { title:
 
 /** The member's link in a few words, "" for this install. */
 export function memberLink(m: Pick<MemberRow, "self" | "link">, now: number): string {
-  return m.self || !m.link ? "" : linkLine({ ...m.link, via: m.link.via || "peer" }, now);
+  return m.self || !m.link ? "" : linkLine({ ...m.link, via: "peer" }, now);
 }
 
 /** How an install came into the roster, in a few words. */

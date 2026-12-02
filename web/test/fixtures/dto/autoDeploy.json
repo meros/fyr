@@ -1,0 +1,10 @@
+{
+  "full": {
+    "on": true
+  },
+  "nullable": [],
+  "optional": [],
+  "zero": {
+    "on": false
+  }
+}

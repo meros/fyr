@@ -1,0 +1,112 @@
+{
+  "full": {
+    "url": "x",
+    "repo": "x",
+    "number": 1,
+    "title": "x",
+    "body": "x",
+    "state": "x",
+    "draft": true,
+    "author": "x",
+    "head": "x",
+    "base": "x",
+    "headSha": "x",
+    "additions": 1,
+    "deletions": 1,
+    "changedFiles": 1,
+    "labels": [
+      {
+        "name": "x",
+        "color": "x"
+      }
+    ],
+    "mergeable": "x",
+    "mergeState": "x",
+    "reviewDecision": "x",
+    "reviews": [
+      {
+        "author": "x",
+        "state": "x",
+        "at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "checks": [
+      {
+        "name": "x",
+        "workflow": "x",
+        "state": "x",
+        "status": "x",
+        "conclusion": "x",
+        "startedAt": "2026-01-01T00:00:00Z",
+        "completedAt": "2026-01-01T00:00:00Z",
+        "url": "x"
+      }
+    ],
+    "threads": [
+      {
+        "path": "x",
+        "line": 1,
+        "outdated": true,
+        "url": "x",
+        "comments": [
+          {
+            "author": "x",
+            "body": "x",
+            "at": "2026-01-01T00:00:00Z",
+            "url": "x"
+          }
+        ]
+      }
+    ],
+    "threadsError": "x",
+    "fetchedAt": "2026-01-01T00:00:00Z",
+    "checked": "x"
+  },
+  "nullable": [
+    ".labels",
+    ".reviews",
+    ".checks",
+    ".threads",
+    ".threads[].comments"
+  ],
+  "optional": [
+    ".labels[].color",
+    ".reviews[].at",
+    ".checks[].workflow",
+    ".checks[].status",
+    ".checks[].conclusion",
+    ".checks[].startedAt",
+    ".checks[].completedAt",
+    ".checks[].url",
+    ".threads[].line",
+    ".threads[].url",
+    ".threads[].comments[].at",
+    ".threads[].comments[].url",
+    ".threadsError"
+  ],
+  "zero": {
+    "url": "",
+    "repo": "",
+    "number": 0,
+    "title": "",
+    "body": "",
+    "state": "",
+    "draft": false,
+    "author": "",
+    "head": "",
+    "base": "",
+    "headSha": "",
+    "additions": 0,
+    "deletions": 0,
+    "changedFiles": 0,
+    "labels": null,
+    "mergeable": "",
+    "mergeState": "",
+    "reviewDecision": "",
+    "reviews": null,
+    "checks": null,
+    "threads": null,
+    "fetchedAt": "0001-01-01T00:00:00Z",
+    "checked": ""
+  }
+}

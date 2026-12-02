@@ -1,0 +1,57 @@
+{
+  "full": {
+    "default": {
+      "profile": "x",
+      "model": "x"
+    },
+    "jobs": [
+      {
+        "id": "x",
+        "name": "x",
+        "defaultThread": true,
+        "override": true,
+        "choice": {
+          "profile": "x",
+          "model": "x"
+        },
+        "profile": "x",
+        "model": "x",
+        "error": "x"
+      }
+    ],
+    "providers": [
+      {
+        "id": "x",
+        "name": "x",
+        "models": [
+          "x"
+        ],
+        "haiku": "x",
+        "unavailable": "x"
+      }
+    ]
+  },
+  "nullable": [
+    ".jobs",
+    ".providers",
+    ".providers[].models"
+  ],
+  "optional": [
+    ".default.profile",
+    ".default.model",
+    ".jobs[].defaultThread",
+    ".jobs[].override",
+    ".jobs[].choice.profile",
+    ".jobs[].choice.model",
+    ".jobs[].profile",
+    ".jobs[].model",
+    ".jobs[].error",
+    ".providers[].haiku",
+    ".providers[].unavailable"
+  ],
+  "zero": {
+    "default": {},
+    "jobs": null,
+    "providers": null
+  }
+}

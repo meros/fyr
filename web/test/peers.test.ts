@@ -56,7 +56,7 @@ test("a link in words: up from either side, down with the reason", () => {
   assert.equal(linkLine({ state: "up", via: "whois" }, NOW), "Old link (tailscaled's whois)");
   assert.equal(linkWhy({ error: { kind: "removed", text: "" } }), "it was removed from the roster");
   assert.equal(memberLink({ self: true }, NOW), "");
-  assert.match(memberLink({ link: { state: "up", via: "peer", opened: "them" } }, NOW), /opened by it/);
+  assert.match(memberLink({ link: { state: "up", opened: "them" } }, NOW), /opened by it/);
 });
 
 import { configNote } from "../src/peers.ts";

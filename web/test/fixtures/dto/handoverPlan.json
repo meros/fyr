@@ -1,0 +1,34 @@
+{
+  "full": {
+    "rung": "x",
+    "note": "x",
+    "cli": "x",
+    "git": {
+      "repo": "x",
+      "branch": "x",
+      "default": "x",
+      "head": "x",
+      "ahead": 1,
+      "unpushed": 1,
+      "dirty": 1,
+      "worktree": true
+    }
+  },
+  "nullable": [],
+  "optional": [
+    ".note",
+    ".cli",
+    ".git",
+    ".git.repo",
+    ".git.branch",
+    ".git.default",
+    ".git.head",
+    ".git.ahead",
+    ".git.unpushed",
+    ".git.dirty",
+    ".git.worktree"
+  ],
+  "zero": {
+    "rung": ""
+  }
+}

@@ -7,9 +7,11 @@ package front
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/httpguard"
+	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/qr"
 )
 
@@ -43,17 +45,14 @@ func (f *Front) peerAPI(mux muxer) {
 			f.signedOut(w, r, false, nil)
 			return
 		}
-		out := map[string]any{"members": p.Members(), "candidates": p.Candidates(r.Context()), "ignored": p.IgnoredList(r.Context()), "whoisLinkUses": f.WhoisLinkUses()}
+		out := PeerState{Members: p.Members(), Candidates: p.Candidates(r.Context()), Ignored: p.IgnoredList(r.Context()), WhoisLinkUses: f.WhoisLinkUses()}
 		if f.opt.ConfigNote != nil {
-			if n := f.opt.ConfigNote(); n != "" {
-				out["configChanged"] = n
-			}
+			out.ConfigChanged = f.opt.ConfigNote()
 		}
 		if until, ok := p.Invites.Open(); ok {
-			out["inviteUntil"] = until
+			out.InviteUntil = &until
 		}
-		_, signed := signedIn(r)
-		out["signedIn"] = signed
+		_, out.SignedIn = signedIn(r)
 		api.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /api/front/peer/invite", func(w http.ResponseWriter, r *http.Request) {
@@ -115,4 +114,16 @@ func (f *Front) peerAPI(mux muxer) {
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "name": res.Name, "addr": res.Addr})
 	})
+}
+
+// PeerState is GET /api/front/peer/state (Settings → Hosts): the members, the
+// hosts found nearby, the ignored ones, and an open invite's end.
+type PeerState struct {
+	Members       []peer.MemberView  `json:"members"`
+	Candidates    []peer.Candidate   `json:"candidates"`
+	Ignored       []peer.IgnoredView `json:"ignored"`
+	WhoisLinkUses int64              `json:"whoisLinkUses"`
+	ConfigChanged string             `json:"configChanged,omitempty"`
+	InviteUntil   *time.Time         `json:"inviteUntil,omitempty"`
+	SignedIn      bool               `json:"signedIn"`
 }
