@@ -81,6 +81,14 @@ type (
 		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
 		// read by the engine at the ask, as settle_request's auto.
 		Settle, SettleAuto bool
+		// Elsewhere are the open and held merge asks of the host's other
+		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
+		Elsewhere []OtherAsk
+	}
+	// OtherAsk is another thread's merge ask: its thread, its id, its
+	// canonical PR URL and the head it asks about.
+	OtherAsk struct {
+		Thread, ID, PR, Head string
 	}
 	// ChangeRequestReply is what change_request returns: the change it asks
 	// about (nil for a deploy that names none), the ask's id, and Again when
@@ -90,6 +98,9 @@ type (
 		Change *Change
 		ID     string
 		Again  bool
+		// Elsewhere is the other thread's ask on the same PR and head that
+		// stands for this one: no second card (V0.merge-ask-one-per-pr).
+		Elsewhere *OtherAsk
 	}
 	// ChangeOpenArgs is change_open; PR is its canonical PR URL or "".
 	ChangeOpenArgs struct {

@@ -9,6 +9,7 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -149,6 +150,7 @@ func findByID(t *Thread, id string) *Change {
 // unless c's are the owner's, its evidence, revisions, actions and Rules,
 // and the thread's main change.
 func foldChange(t *Thread, c, x *Change, now time.Time) {
+	moveAsks(t, x, c) // V0.merge-ask-one-per-pr (4)
 	c.Aliases = union(c.Aliases, append([]string{x.Key}, x.Aliases...))
 	c.Targets = union(c.Targets, x.Targets)
 	c.After = union(c.After, x.After)
@@ -230,4 +232,25 @@ func moveRules(t *Thread, from, to string) {
 		out = append(out, moved)
 	}
 	t.Rules = out
+}
+
+// moveAsks points the thread's open and held asks on x at c, which x folds
+// into (V0.merge-ask-one-per-pr (4)): the owner's answer then reaches the
+// agent about the change it knows, under that change's title.
+func moveAsks(t *Thread, x, c *Change) {
+	for _, ds := range [][]Decision{t.Decisions, t.HeldAsks} {
+		for i := range ds {
+			d := &ds[i]
+			if d.Effect == nil || d.Effect.Args["change"] != x.ID {
+				continue
+			}
+			eff := *d.Effect
+			eff.Args = maps.Clone(eff.Args)
+			eff.Args["change"] = c.ID
+			if title, _ := eff.Args["title"].(string); title == "" || title == x.Title {
+				eff.Args["title"] = c.Title
+			}
+			d.Effect = &eff
+		}
+	}
 }
