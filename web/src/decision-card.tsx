@@ -2,7 +2,7 @@
 import { approvalView } from "./approval-view.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
-import { sensitiveLine } from "./sensitive.ts";
+import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { CHANGE, CHANGE_DESC } from "./decline.ts";
 import { ChangeLine } from "./decline-ui.tsx";
 import { useState } from "preact/hooks";
@@ -44,6 +44,7 @@ export function EffectBody({ d, x, cls = "" }: { d: Decision; x: EffectText; cls
       {x.sensitive && (
         <Callout tone="err" role="note" class="chsens">
           {sensitiveLine(x.sensitive)}
+          {x.done && <span class="chdone">{doneLine(x.done)}</span>}
         </Callout>
       )}
       {x.ciStale && (

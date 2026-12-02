@@ -190,7 +190,13 @@ func canRequest(t *Thread, fx *FyrEffect, args map[string]any) error {
 	if why := fx.Guard(t, args); why != "" {
 		return fmt.Errorf("Fyr cannot %s now: %s", strings.ToLower(fx.Label), why)
 	}
-	return fx.Check(args)
+	if err := fx.Check(args); err != nil {
+		return err
+	}
+	if fx.ID == FyrMerge {
+		return checkSensitiveDone(t, args) // V0.sensitive-done
+	}
+	return nil
 }
 
 // openRequest opens the owner's Decision for an agent's request; a merge

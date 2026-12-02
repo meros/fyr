@@ -6,7 +6,7 @@
 import { createContext, type VNode } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { MERGE_METHODS, mergeConfirm, mergeMethodLine, mergeTitle, notMerged, rememberedMergeMethod, rememberMergeMethod, shortHead, type MergeAsk, type MergeMethod } from "./pr.ts";
-import { sensitiveLine } from "./sensitive.ts";
+import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
 import { Modal } from "./dialogs.tsx";
 
@@ -90,6 +90,7 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
         {a.sensitive && (
           <p class="chsens" role="note">
             {sensitiveLine(a.sensitive)}
+            {a.done && <span class="chdone">{doneLine(a.done)}</span>}
           </p>
         )}
         {a.title && <p class="prv-what">{a.title}</p>}

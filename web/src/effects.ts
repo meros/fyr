@@ -18,6 +18,8 @@ export interface EffectText {
   details: { action: string; args: Record<string, unknown> };
   /** V0.sensitive-pr: the agent's reason why the merge is sensitive, shown in red */
   sensitive?: string;
+  /** V0.sensitive-done: what the agent did for the sensitive merge's precondition, with its proof */
+  done?: string;
   /** V0.fresh-ci: the merge's green ran on an older main (the change's ciStale) */
   ciStale?: string;
 }
@@ -76,6 +78,7 @@ export function describeEffect(d: Decision, pr?: Pick<PullRequest, "url" | "numb
       no: NOT_YET, // V0.decline-reason: Change… stands beside it (approval-view.ts)
       details,
       ...(typeof args.sensitive === "string" && args.sensitive.trim() ? { sensitive: args.sensitive.trim() } : {}),
+      ...(typeof args.done === "string" && args.done.trim() ? { done: args.done.trim() } : {}),
     };
   }
   return { label: words(action), title: words(action), why, happens: "Fyr runs it after you approve. The agent does not wait for it.", yes: "Approve", no: "Not now", details };

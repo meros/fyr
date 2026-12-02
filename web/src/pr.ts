@@ -338,6 +338,8 @@ export interface MergeAsk {
   sha?: string;
   /** V0.sensitive-pr: why this merge needs a deliberate press; the dialog is then red and starts on Cancel */
   sensitive?: string;
+  /** V0.sensitive-done: what the agent did for the precondition, shown under the reason */
+  done?: string;
   /** The host takes the method on this path (the PR tab's `pr.merge`): the dialog offers the choice. Without it the
    *  merge runs with the method its change or ask names (`action.run` and `thread.answer` take none), and the dialog
    *  says so instead of offering a choice it could not keep. */

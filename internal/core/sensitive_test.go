@@ -31,7 +31,7 @@ func sensitiveAsk(t *testing.T, url string, now time.Time, args map[string]any) 
 func TestSensitiveAskIsNeverAutoApproved(t *testing.T) {
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
-	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "  promotes   to production "})
+	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "  promotes   to production ", "done": "nothing to do first"})
 	if got := AutoMergeAsks(th); len(got) != 0 {
 		t.Fatalf("a sensitive ask is offered to auto-merge: %+v", got)
 	}
@@ -59,10 +59,10 @@ func TestSensitiveAskIsNeverAutoApproved(t *testing.T) {
 func TestSensitiveChangeStaysSensitiveOnALaterAsk(t *testing.T) {
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
-	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "promotes to production"})
+	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "promotes to production", "done": "nothing to do first"})
 	th.Decisions = nil // the ask closed; the agent asks again without the mark
 	th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678"}}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678", "done": "nothing to do first"}}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -62,6 +62,34 @@ func checkSensitive(a map[string]any) error {
 	return nil
 }
 
+// checkSensitiveDone refuses a merge ask the agent marked sensitive, by its
+// args or on its change, until args.done says what it did for the
+// precondition, with proof (V0.sensitive-done). The card then shows the
+// reason and the done line together, so the owner presses on a done
+// precondition. A PR with only the GitHub label keeps V0.sensitive-pr.
+func checkSensitiveDone(t *Thread, a map[string]any) error {
+	why, _ := a["sensitive"].(string)
+	if why == "" {
+		url, _ := a["pr"].(string)
+		if c := changeByPR(t, url); c != nil {
+			why = c.Sensitive
+		}
+	}
+	if why == "" {
+		return nil
+	}
+	s, _ := a["done"].(string)
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" {
+		return errors.New(`this merge is sensitive (` + why + `): do its precondition first, then ask again with args.done saying what you did and its proof, for example "DB backup taken: Run card <id> exited 0". When the owner must run it, call run_request and wait for its result. Fyr shows the merge to the owner only with args.done`)
+	}
+	if len(s) > 300 {
+		s = s[:300]
+	}
+	a["done"] = s
+	return nil
+}
+
 // HasSensitiveLabel reports whether names hold SensitiveLabel (any case).
 func HasSensitiveLabel(names []string) bool {
 	for _, n := range names {
