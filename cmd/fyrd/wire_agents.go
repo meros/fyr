@@ -74,7 +74,7 @@ func (w *wiring) wireUsage() {
 }
 
 // accountOf names a provider's account for the usage ledger: its quota
-// identity, hashed (usage.AccountID), and how it is billed (usage.BillingOf).
+// identity, hashed (usage.AccountID), and how it is billed (provider.BillingOf).
 func (w *wiring) accountOf(profile string) (account, billing string) {
 	for _, q := range w.quotaList() {
 		if q.ID != profile {
