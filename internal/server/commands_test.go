@@ -17,6 +17,7 @@ import (
 // SPEC 0.5 V0.79 (2): a thread's commands and a folder's newest list are
 // served on their own routes, not in the thread DTO.
 func TestCommandsRoutes(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)

@@ -12,6 +12,7 @@ var ct0 = time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 // SPEC 0.5 V0.59 (1), (5): change_open is idempotent by key; a second call
 // fills only what is empty.
 func TestOpenChangeIdempotent(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, made, err := OpenChange(th, ChangeOpen{Key: "k8s:prod/api", Kind: "infra", Title: "Raise api replicas", Targets: []string{"k8s:prod/api"}}, ByAgent, ct0)
 	if err != nil || !made || c.Phase != PhaseWorking || c.ID != ChangeID("k8s:prod/api") {
@@ -34,6 +35,7 @@ func TestOpenChangeIdempotent(t *testing.T) {
 
 // SPEC 0.5 V0.59 (2): facts beat claims; the agent never approves.
 func TestFactsBeatClaims(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	ChangePRObserved(th, PR{URL: "https://github.com/o/r/pull/7", Repo: "o/r", Number: 7, Title: "Fix it", State: "OPEN", Checks: "fail"}, ct0)
 	c := &th.Changes[0]
@@ -67,6 +69,7 @@ func TestFactsBeatClaims(t *testing.T) {
 // head branch; merged is landed, closed abandoned. #35: a PR on a branch
 // whose host record the thread shows follows that record.
 func TestPRBecomesCodeChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{Refs: []Ref{{ID: "c_rec", Repo: "github.com/o/r", Branch: "feat"}}}
 	ChangePRObserved(th, PR{URL: "https://github.com/o/r/pull/9", Repo: "o/r", Number: 9, Title: "Feature", State: "OPEN", Checks: "pending", Branch: "feat"}, ct0)
 	if len(th.Changes) != 1 {
@@ -115,6 +118,7 @@ func observe(t *testing.T, rs []*Change, g GitFacts, now time.Time) ([]*Change, 
 // SPEC 0.5 V0.59 (3), #35: a branch with work has a host record; clean and
 // pushed follow the facts; a branch with nothing ahead makes none (V0.95 (4)).
 func TestGitObserved(t *testing.T) {
+	t.Parallel()
 	rs, c := observe(t, nil, GitFacts{Branch: "feat", Base: "origin/main", Dirty: 3}, ct0)
 	if c != nil {
 		t.Fatal("a branch with nothing ahead made a record")
@@ -146,6 +150,7 @@ func TestGitObserved(t *testing.T) {
 // SPEC 0.5 V0.59 (5): a new revision resets observed and reported
 // conditions; the same revision twice is one.
 func TestReviseResetsConditions(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "tf:prod", Kind: "infra", Title: "Plan"}, ByAgent, ct0)
 	UpdateChange(th, c, ChangeUpdate{Conditions: []Condition{{Type: "plan", Status: "fail", Reason: "drift"}}}, ByAgent, ct0)
@@ -163,6 +168,7 @@ func TestReviseResetsConditions(t *testing.T) {
 // SPEC 0.5 V0.59 (6), V0.101: a failed condition of a stopped thread is
 // Needs you; an ended change is not.
 func TestChangeAttention(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ActivityAt: ct0, Conversation: Conversation{Stopped: true}}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "k8s:prod/api", Kind: "infra", Title: "api replicas"}, ByAgent, ct0)
 	v := &View{SeenAt: ct0.Add(time.Minute)}
@@ -182,6 +188,7 @@ func TestChangeAttention(t *testing.T) {
 // SPEC 0.5 V0.59 (7): settle when a change reaches a phase; live counts as
 // landed.
 func TestSettleWhenChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "nix:server", Kind: "host", Title: "Rebuild"}, ByAgent, ct0)
 	SettleWhenReached(th, c.ID, PhaseLanded, ByAgent, ct0)
@@ -200,6 +207,7 @@ func TestSettleWhenChange(t *testing.T) {
 
 // SPEC 0.5 V0.59 (1): at most 50 changes; ended ones go first.
 func TestTrimChanges(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	for i := 0; i < 50; i++ {
 		c, _, _ := OpenChange(th, ChangeOpen{Key: "k" + string(rune('A'+i))}, ByAgent, ct0)
@@ -217,6 +225,7 @@ func TestTrimChanges(t *testing.T) {
 // block the thread; the PR's checks, review and conflict describe it before
 // the merge.
 func TestMergedPRWithFailedChecksDoesNotBlock(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	pr := PR{URL: "https://github.com/o/r/pull/9", Repo: "o/r", Number: 9, Title: "Fix", State: "OPEN", Checks: "fail", Review: "CHANGES_REQUESTED", Conflict: true}
 	ChangePRObserved(th, pr, ct0)
@@ -233,6 +242,7 @@ func TestMergedPRWithFailedChecksDoesNotBlock(t *testing.T) {
 // SPEC 0.5 V0.59 (3), #35: new work on a branch after its record landed is
 // a new record; the landed one keeps its history.
 func TestGitObservedAfterLanded(t *testing.T) {
+	t.Parallel()
 	g := GitFacts{Repo: "github.com/o/r", Branch: "feat", Base: "origin/main", Ahead: 1, Head: "h1"}
 	rs, old := observe(t, nil, g, ct0)
 	_, landed, _, err := ReduceRecord(rs, Input{Source: Observer(ObsGit), Kind: KindGitEnded, Args: GitEnd{Change: old.ID, Merged: true}}, ct0)
@@ -259,6 +269,7 @@ func TestGitObservedAfterLanded(t *testing.T) {
 // SPEC 0.5 V0.59 (7): Unsettle cancels a settle_when on a change, and
 // Settle replaces it.
 func TestUnsettleCancelsSettleWhenChange(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "nix:server", Kind: "host", Title: "Rebuild"}, ByAgent, ct0)
 	SettleWhenReached(th, c.ID, PhaseLanded, ByAgent, ct0)
@@ -276,6 +287,7 @@ func TestUnsettleCancelsSettleWhenChange(t *testing.T) {
 // own runs; a running thread action does not block the view action with the
 // same id, and the view's runs go with the view.
 func TestThreadAndViewRunsApart(t *testing.T) {
+	t.Parallel()
 	th := &Thread{Live: &LiveView{Enabled: true}}
 	thr, _ := HolderOf(th, OnThread)
 	view, _ := HolderOf(th, OnView)
@@ -306,6 +318,7 @@ func TestThreadAndViewRunsApart(t *testing.T) {
 // change. Two PRs are two changes with their own PR, and the main one is
 // the PR the PR tab shows; linking another PR makes it the main one.
 func TestPRLivesOnItsChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", State: "OPEN", Checks: "pending"}, ct0)
 	ChangePRObserved(th, PR{URL: "https://github.com/o/r/pull/2", State: "OPEN", Checks: "pass"}, ct0)
@@ -340,6 +353,7 @@ func TestPRLivesOnItsChange(t *testing.T) {
 // #32: attention has one source for blocked: the change's conditions. A
 // failing PR blocks with its change's reason, the main PR or another one.
 func TestPRBlocksThroughItsChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{Conversation: Conversation{Stopped: true}} // V0.101: idle 5 minutes
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", Title: "Main", State: "OPEN", Checks: "fail"}, ct0)
 	if a := Compute(th, &View{SeenAt: ct0.Add(time.Hour)}, ct0); a.State != Blocked || a.Reason != needText(th) || a.Reason != "Main: CI failed" {
@@ -364,6 +378,7 @@ func TestPRBlocksThroughItsChange(t *testing.T) {
 // #32: "settle when merged" is a settle condition on the main change
 // reaching landed; a closed PR does not settle.
 func TestSettleWhenMergedIsTheMainChangeLanding(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", State: "OPEN", Checks: "pass"}, ct0)
 	if r := Registry["thread.settleWhenMerged"].Available(th, &View{}, ct0); r != "" {

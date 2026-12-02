@@ -19,6 +19,7 @@ import (
 // before the upgrade reads the same after it, and a log written after it
 // reads the same in a build rolled back to before it.
 func TestLogShapeIsUnchanged(t *testing.T) {
+	t.Parallel()
 	host := &recordHost{th: core.Thread{ID: "t1", Profile: "p", Cwd: t.TempDir()}}
 	m := New(host, Config{Profile: func(id string) provider.Profile { return provider.Profile{ID: id} }})
 	s := &session{thread: "t1", digest: newDigest(), cwd: host.th.Cwd}

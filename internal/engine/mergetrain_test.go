@@ -20,6 +20,7 @@ import (
 // only #1 and #2 have their runner jobs cancelled, after their green
 // local/test. Auto-merge then merges in train order: #2 waits for #1.
 func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	const repo = "acme/app"
 	head := func(n int) string { return fmt.Sprintf("%040d", n) }
@@ -152,6 +153,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 // earlier member's merge keeps the next member fresh; any other move of
 // main makes it stale.
 func TestAutoMergeNeedsFreshCI(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	const repo = "acme/app"
 	sha := func(s string, n int) string { return fmt.Sprintf("%s%02d%036d", s, n, 0) }

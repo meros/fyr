@@ -13,6 +13,7 @@ import (
 // by install id; the newest write wins, bad marks are refused, and it
 // survives a restart.
 func TestHostMarksNewestWins(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "db"))
 	if err != nil {

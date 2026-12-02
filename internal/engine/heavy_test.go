@@ -54,6 +54,7 @@ func heavyEngine(t *testing.T, n int) (*Engine, *time.Time, string, string) {
 func holds(e *Engine, id string) bool { _, ok := e.Slots.Holding(id); return ok }
 
 func TestV209TheGateAdmitsAndTheEndReleases(t *testing.T) {
+	t.Parallel()
 	e, _, a, _ := heavyEngine(t, 1)
 	if r := e.HeavyGate(HeavyCall{Thread: a, ToolUse: "tu"}); r != "" || holds(e, a) {
 		t.Fatalf("a quick command: %q", r)
@@ -72,6 +73,7 @@ func TestV209TheGateAdmitsAndTheEndReleases(t *testing.T) {
 }
 
 func TestV209AFullHostQueuesThenTheThreadIsToldToRunItAgain(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	r := e.HeavyGate(HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "tu2"})
@@ -92,6 +94,7 @@ func TestV209AFullHostQueuesThenTheThreadIsToldToRunItAgain(t *testing.T) {
 // admission comes with its next tool call (V0.subagent-admission), and to
 // report the job as queued if it ends first.
 func TestASubagentIsToldNotToRetryAQueuedJob(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	r := e.HeavyGate(HeavyCall{Thread: b, Class: "make check", ToolUse: "tu2", Subagent: true, Agent: "a1"})
@@ -103,6 +106,7 @@ func TestASubagentIsToldNotToRetryAQueuedJob(t *testing.T) {
 }
 
 func TestV209TheLastOfSeveralCallsReleases(t *testing.T) {
+	t.Parallel()
 	e, _, a, _ := heavyEngine(t, 2)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	e.HeavyGate(HeavyCall{Thread: a, Class: "nix build", ToolUse: "tu2"})
@@ -117,6 +121,7 @@ func TestV209TheLastOfSeveralCallsReleases(t *testing.T) {
 }
 
 func TestV209ABackgroundJobIsReleasedWhenItGoesQuiet(t *testing.T) {
+	t.Parallel()
 	e, now, a, _ := heavyEngine(t, 2)
 	start := *now
 	active := start
@@ -144,6 +149,7 @@ func TestV209ABackgroundJobIsReleasedWhenItGoesQuiet(t *testing.T) {
 }
 
 func TestV209ARunningCommandKeepsItsAdmissionWhileQuiet(t *testing.T) {
+	t.Parallel()
 	e, now, a, _ := heavyEngine(t, 2)
 	start := *now
 	e.SlotActive = func(owner string) (time.Time, bool) { return start, owner == a }
@@ -162,6 +168,7 @@ func TestV209ARunningCommandKeepsItsAdmissionWhileQuiet(t *testing.T) {
 }
 
 func TestV209ALearnedCommandNeverWaits(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
 	guardDeps(t, e)
@@ -179,6 +186,7 @@ func TestV209ALearnedCommandNeverWaits(t *testing.T) {
 }
 
 func TestV209SlotsOffAdmitsNothing(t *testing.T) {
+	t.Parallel()
 	e, _, a, _ := heavyEngine(t, 0)
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu"}); r != "" {
 		t.Fatalf("%q", r)
@@ -190,6 +198,7 @@ func TestV209SlotsOffAdmitsNothing(t *testing.T) {
 // gate before anything that runs is frozen: also one from a thread that already holds an admission, and a learned
 // one, which never queues. When memory recovers the thread is told to run it again.
 func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
+	t.Parallel()
 	e, now, a, b := heavyEngine(t, 2)
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
 	free := 0.5
@@ -268,6 +277,7 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 // their arrival order instead of breaking ties by thread id; a released thread
 // held again keeps its earlier place, and ahead counts by the same order.
 func TestGateReleaseBreaksTiedTimestampsByArrivalOrder(t *testing.T) {
+	t.Parallel()
 	e, now, a, b := heavyEngine(t, 2)
 	c, d := bareThread(t, e), bareThread(t, e)
 	running(e, c)

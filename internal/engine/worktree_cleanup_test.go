@@ -12,6 +12,7 @@ import (
 // longer keep them in use. A worktree the agent made, and one of a change
 // in flight, stay as before.
 func TestTempThreadsNameFyrsWorktreesOfEndedChanges(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	id := bareThread(t, e)
 	landed := now.Add(-2 * time.Hour)

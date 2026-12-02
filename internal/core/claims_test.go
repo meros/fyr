@@ -10,6 +10,7 @@ import (
 // V0.thread-claims: the precedence, written out. A change of ClaimOrder is a
 // change of where threads stand, so it is made here too.
 func TestClaimOrderIsPinned(t *testing.T) {
+	t.Parallel()
 	want := []string{"ask", "handover", "quota", "failure", "unresponsive", "no-progress", "run", "starting", "machine",
 		"delivering", "gate", "frozen", "tasks", "report", "slot", "need", "run-request", "command", "merging", "settle-offer", "ci", "watch", "waking", "rule"}
 	if !slices.Equal(ClaimOrder, want) {
@@ -131,6 +132,7 @@ func TestClaimsComeInOrder(t *testing.T) {
 
 // The cases the audit found in the wrong place.
 func TestClaimsFixWrongPlaces(t *testing.T) {
+	t.Parallel()
 	now := at(10)
 	v := &View{SeenAt: now}
 	base := func() *Thread { return &Thread{ID: "t", Title: "x", ActivityAt: at(1)} }
@@ -180,6 +182,7 @@ func TestClaimsFixWrongPlaces(t *testing.T) {
 // A notice that wakes an idle agent starts its turn: the thread reads
 // Starting from the take, not Finished until the turn reports.
 func TestWakeReadsStarting(t *testing.T) {
+	t.Parallel()
 	now := at(10)
 	th := &Thread{ID: "t", Title: "x"}
 	th.Feed.Queue = []Notice{{About: "thread", Key: "k", What: "CI failed", Urgency: Wake}}
@@ -194,6 +197,7 @@ func TestWakeReadsStarting(t *testing.T) {
 
 // The owner's Stop ends a run they watched: Finished, seen, not unread.
 func TestInterruptedRunIsSeen(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t", Title: "x"}, &View{}
 	var err error
 	th, v, _, err = Reduce(th, v, Input{Source: Observer(ObsProcess), Kind: KindRunStarted}, at(1))
@@ -217,6 +221,7 @@ func TestInterruptedRunIsSeen(t *testing.T) {
 
 // A held ask that waits on something else than checks keeps its own words.
 func TestCIWaitTextIsNotGlued(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	if r := ciWait(th); r != "Waiting for CI on #846: 2 of 5 checks done" {

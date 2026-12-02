@@ -8,6 +8,7 @@ import (
 // runs stay as history. The live case: a deploy change kept action:status
 // pending after the action was gone.
 func TestRemoveActionDropsCondition(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "deploy", Kind: KindHost, Title: "Deploy"}, ByAgent, ct0)
 	h, _ := HolderOf(th, "deploy")
@@ -36,6 +37,7 @@ func TestRemoveActionDropsCondition(t *testing.T) {
 // the branch moves it unless a PR says how it ended. A change in another
 // repo does not follow.
 func TestChangeFollowsRecord(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	OpenChange(th, ChangeOpen{Key: "a", Kind: KindCode, Title: "A", Branch: "feat", Targets: []string{"repo:github.com/o/r"}}, ByAgent, ct0)
 	OpenChange(th, ChangeOpen{Key: "b", Kind: KindCode, Title: "B", Branch: "feat", Targets: []string{"repo:github.com/o/other"}}, ByAgent, ct0)
@@ -61,6 +63,7 @@ func TestChangeFollowsRecord(t *testing.T) {
 // SPEC 0.5 V0.76 (1), #51: a branch with nothing ahead of its base has nothing to land. When the base moves on and the
 // branch is behind it, the branch is not "merged": it is still the branch, and the record stays in flight.
 func TestRecordBehindItsBaseIsNotLanded(t *testing.T) {
+	t.Parallel()
 	rs, rec := observe(t, nil, GitFacts{Repo: "github.com/o/r", Path: "/w/r", Branch: "feat", Base: "origin/main", Ahead: 1, Unpushed: 0, Head: "h1"}, ct0)
 	if rec.Phase != PhaseWorking || len(rec.Revisions) != 1 || rec.Revisions[0].ID != "h1" {
 		t.Fatalf("with a commit ahead: %+v", rec)
@@ -80,6 +83,7 @@ func TestRecordBehindItsBaseIsNotLanded(t *testing.T) {
 // SPEC 0.5 V0.88 (1): a squash-merged branch that stays checked out is still ahead of its base. Once its record ended,
 // the same head (with or without changed files) makes no new record; a new commit does.
 func TestEndedBranchAtTheSameHeadMakesNoNewRecord(t *testing.T) {
+	t.Parallel()
 	g := GitFacts{Repo: "github.com/o/r", Path: "/w/r", Branch: "feat", Base: "origin/main", Ahead: 1, Head: "cf50fef89f"}
 	rs, rec := observe(t, nil, g, ct0)
 	_, landed, _, _ := ReduceRecord(rs, Input{Source: Observer(ObsGit), Kind: KindGitEnded, Args: GitEnd{Change: rec.ID, Merged: true}}, ct0)
@@ -102,6 +106,7 @@ func TestEndedBranchAtTheSameHeadMakesNoNewRecord(t *testing.T) {
 
 // SPEC 0.5 V0.88 (2): a merged PR ends a record only when the record's newest revision is the PR's head.
 func TestMergedPRCoversOnlyItsHead(t *testing.T) {
+	t.Parallel()
 	pr := &PR{State: "MERGED", Head: "cf50fef89f0123456789abcdef0123456789abcd"}
 	rec := &Change{Revisions: []Revision{{ID: "cf50fef89f"}}}
 	if !MergedPRCovers(pr, rec) {
@@ -121,6 +126,7 @@ func TestMergedPRCoversOnlyItsHead(t *testing.T) {
 // V0.change-worktree (3): a change whose worktree Fyr made stays Fyr's when
 // it follows the record the observer reads from that worktree.
 func TestFyrWorktreeStaysFyrsWhenItFollowsARecord(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	ws := &Workspace{Repo: "github.com/o/r", Path: "/w/r/.claude/worktrees/feat", Branch: "feat", Base: "origin/main", MadeByFyr: true}
 	OpenChange(th, ChangeOpen{Key: "feat", Kind: KindCode, Title: "A", Branch: "feat", Targets: []string{"repo:github.com/o/r"}, Workspace: ws}, ByAgent, ct0)

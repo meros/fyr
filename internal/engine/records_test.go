@@ -68,6 +68,7 @@ func shownIn(e *Engine, id string) []api.ChangeView {
 // its base the record lands; when a branch is gone without a merge it is
 // abandoned. Each thread gets its own notice.
 func TestObservedBranchIsOneHostRecord(t *testing.T) {
+	t.Parallel()
 	e, st, _ := bare(t)
 	g := &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	e.Git = g
@@ -137,6 +138,7 @@ func TestObservedBranchIsOneHostRecord(t *testing.T) {
 // each change's workspace, and each change follows its own record. The
 // thread's folder is not a checkout and yields nothing.
 func TestTwoWorktreesInOneThread(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	g := &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	e.Git = g

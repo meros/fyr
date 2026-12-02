@@ -10,6 +10,7 @@ import (
 // until they settle, for at most 24 hours after the merge; the phase does
 // not move back, and a live change stays live.
 func TestV082MergedPRPolledUntilChecksSettle(t *testing.T) {
+	t.Parallel()
 	url := "https://github.com/acme/app/pull/71"
 	merged := ct0
 	pr := func(state PRState, checks Checks) PR {
@@ -81,6 +82,7 @@ func TestV082MergedPRPolledUntilChecksSettle(t *testing.T) {
 // SPEC 0.5 V0.82 (1): a change that landed before the poller saw its PR
 // merged (the git observer landed it) is read until the PR is merged.
 func TestV082LandedChangeWithOpenPRIsPolled(t *testing.T) {
+	t.Parallel()
 	url := "https://github.com/acme/app/pull/72"
 	th := &Thread{ID: "t1"}
 	ChangePRObserved(th, PR{URL: url, Repo: "acme/app", Number: 72, State: "OPEN", Checks: ChecksPass}, ct0)
@@ -97,6 +99,7 @@ func TestV082LandedChangeWithOpenPRIsPolled(t *testing.T) {
 // deployed repo whose merge commit is in the build to live, observed, with
 // a deploy condition ok and the build as evidence; others stay.
 func TestV082SelfDeployMakesChangesLive(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t1"}
 	merged := ct0
 	for _, p := range []PR{

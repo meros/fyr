@@ -14,6 +14,7 @@ const (
 
 // SPEC 0.5 V0.65: the look goes into the owner's View, not the thread.
 func TestChangesSeenGoesToTheView(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	if _, err := apply(t, "thread.changesSeen", th, v, Args{"head": head1, "files": map[string]any{"a.go": blobA, "gone.go": ""}}, at(3)); err != nil {
 		t.Fatal(err)
@@ -30,6 +31,7 @@ func TestChangesSeenGoesToTheView(t *testing.T) {
 // SPEC 0.5 V0.65: a Viewed mark holds the blob; it resets by itself when the
 // content changes, and a look drops the marks of files no longer listed.
 func TestFileViewedResetsOnContentChange(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	if FileViewed(v, "a.go", blobA) {
 		t.Fatal("viewed without a mark")
@@ -60,6 +62,7 @@ func TestFileViewedResetsOnContentChange(t *testing.T) {
 
 // SPEC 0.5 V0.65: ids are hex, paths are not empty, at most 1,000 files.
 func TestChangesLookBadArgs(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	big := map[string]any{}
 	for i := 0; i < 1001; i++ {

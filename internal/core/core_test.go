@@ -28,6 +28,7 @@ func withPR(th Thread, p PR) Thread {
 func pr(p PR) PR { p.URL = testPR; return p }
 
 func TestAttentionTable(t *testing.T) {
+	t.Parallel()
 	ask := []Decision{{ID: "d1", Kind: "ask", CreatedAt: at(5)}}
 	fail := &Failure{Class: "api", Message: "API error", At: at(5)}
 	openFail := PR{State: "OPEN", Checks: "fail"}
@@ -79,6 +80,7 @@ func (e errUnavailable) Error() string { return string(e) }
 // V0.203: Settle settles at once. A settled thread does not run, so a live
 // run gets the Stop and an unread message is withdrawn.
 func TestSettleWhileRunningStopsTheRun(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	th.Outbox = []OutMsg{{ID: "m1", State: "queued"}}
 	RunStarted(th, at(0))
@@ -96,6 +98,7 @@ func TestSettleWhileRunningStopsTheRun(t *testing.T) {
 
 // V0.203: a bulk settle never stops a run.
 func TestBulkSettleLeavesARunningThread(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	RunStarted(th, at(0))
 	if _, err := Registry["thread.settle"].Apply(th, v, Args{"now": true}, at(1)); err == nil {
@@ -107,6 +110,7 @@ func TestBulkSettleLeavesARunningThread(t *testing.T) {
 }
 
 func TestFailedRunDoesNotSettle(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	RunStarted(th, at(0))
 	apply(t, "thread.settleWhenDone", th, v, nil, at(1))
@@ -118,6 +122,7 @@ func TestFailedRunDoesNotSettle(t *testing.T) {
 }
 
 func TestAnswerRequiresEveryQuestion(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	DecisionOpened(th, Decision{ID: "d", Kind: "ask", CreatedAt: at(0), Questions: []Question{{Question: "A?"}, {Question: "B?"}}})
 	if _, err := apply(t, "thread.answer", th, v, Args{"decisionId": "d", "answers": map[string]any{"A?": "x"}}, at(1)); err == nil {
@@ -130,6 +135,7 @@ func TestAnswerRequiresEveryQuestion(t *testing.T) {
 }
 
 func TestSendBlockedWhileAsking(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	DecisionOpened(th, Decision{ID: "d", Kind: "ask", CreatedAt: at(0)})
 	if _, err := apply(t, "thread.send", th, v, Args{"text": "hi"}, at(1)); err == nil {
@@ -138,6 +144,7 @@ func TestSendBlockedWhileAsking(t *testing.T) {
 }
 
 func TestPRMergeSettlesWhenAsked(t *testing.T) {
+	t.Parallel()
 	th0 := withPR(Thread{}, PR{State: "OPEN", Checks: "pass"})
 	th, v := &th0, &View{}
 	if _, err := apply(t, "thread.settleWhenMerged", th, v, nil, at(1)); err != nil {
@@ -151,6 +158,7 @@ func TestPRMergeSettlesWhenAsked(t *testing.T) {
 }
 
 func TestPollingDoesNotMarkDone(t *testing.T) {
+	t.Parallel()
 	th0 := withPR(Thread{ActivityAt: at(1)}, PR{State: "OPEN", Checks: "pending"})
 	th, v := &th0, &View{SeenAt: at(2)}
 	ChangePRObserved(th, pr(PR{State: "OPEN", Checks: "pass"}), at(3))
@@ -167,6 +175,7 @@ func TestPollingDoesNotMarkDone(t *testing.T) {
 //	--  asking threads are always in Needs you unless settled, archived or snoozed
 //	--  every Apply leaves state unchanged when it returns an error
 func TestInvariantsUnderRandomCommands(t *testing.T) {
+	t.Parallel()
 	names := []string{}
 	for n := range Registry {
 		if n != "thread.create" {
@@ -232,6 +241,7 @@ func TestInvariantsUnderRandomCommands(t *testing.T) {
 }
 
 func TestTitleFrom(t *testing.T) {
+	t.Parallel()
 	if TitleFrom("  fix the bug\nmore") != "fix the bug" {
 		t.Fatal("first line")
 	}
@@ -263,6 +273,7 @@ func stringsRepeat(s string, n int) string {
 
 // V0.203: an open PR does not hold Settle back.
 func TestSettleWithOpenPRSettlesNow(t *testing.T) {
+	t.Parallel()
 	th0 := withPR(Thread{}, PR{State: "OPEN", Checks: "pass"})
 	th, v := &th0, &View{}
 	if _, err := apply(t, "thread.settle", th, v, nil, at(1)); err != nil {
@@ -275,6 +286,7 @@ func TestSettleWithOpenPRSettlesNow(t *testing.T) {
 
 // SPEC 12.3, 0.5 V0.12: the gate denies gh pr merge and names the Fyr tool.
 func TestGate(t *testing.T) {
+	t.Parallel()
 	deny := []string{"gh pr merge 12 --squash", "cd x && gh pr merge 12", "gh  pr merge", "(gh pr merge 1)"}
 	allow := []string{"gh pr view 12", "gh pr create --fill", "echo gh pr merged", "git merge main", "ghx pr merge"}
 	for _, c := range deny {
@@ -294,6 +306,7 @@ func TestGate(t *testing.T) {
 
 // SPEC 5.10: approving an effect Decision yields an effect for Fyr to run.
 func TestApproveEffectDecision(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	req := &EffectReq{Action: "pr.merge", Args: map[string]any{"pr": "u", "method": "squash"}}
 	DecisionOpened(th, Decision{ID: "e1", Kind: "effect", Effect: req, CreatedAt: at(0)})
@@ -309,6 +322,7 @@ func TestApproveEffectDecision(t *testing.T) {
 // SPEC 5.10: an effect Decision does not need the agent process, so it
 // survives a process loss; ask and approval Decisions do not.
 func TestProcessLostKeepsEffectDecisions(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	RunStarted(th, at(0))
 	DecisionOpened(th, Decision{ID: "a", Kind: "ask", CreatedAt: at(1)})
@@ -327,6 +341,7 @@ func TestProcessLostKeepsEffectDecisions(t *testing.T) {
 
 // SPEC 0.5 V0.2, 6.4: markSeen up to what the client showed; a later result stays done.
 func TestMarkSeenUpTo(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ActivityAt: at(5)}, &View{}
 	apply(t, "thread.markSeen", th, v, Args{"upTo": at(3).Format(time.RFC3339Nano)}, at(6))
 	if Compute(th, v, at(6)).State != Done {
@@ -346,6 +361,7 @@ func TestMarkSeenUpTo(t *testing.T) {
 // SPEC 0.5 V0.16: a thread whose turn ended while its agents run is waiting,
 // in Working; it becomes done when they end.
 func TestBackgroundTasksMakeWaiting(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ActivityAt: at(1)}, &View{SeenAt: at(0)}
 	TaskObserved(th, Task{ID: "a1", Description: "Design mobile", Status: "running", ToolUseID: "toolu_1"}, at(1))
 	if a := Compute(th, v, at(2)); a.State != Waiting || a.Section != WorkingSec || a.Reason != "1 subagent running" {
@@ -374,6 +390,7 @@ func TestBackgroundTasksMakeWaiting(t *testing.T) {
 // SPEC 0.5 V0.36: a merged or closed PR can be dismissed while the thread goes
 // on; polling or a later link never brings it back; a new PR attaches as usual.
 func TestDismissPR(t *testing.T) {
+	t.Parallel()
 	a := Registry["thread.dismissPR"]
 	if a == nil {
 		t.Fatal("no thread.dismissPR action")

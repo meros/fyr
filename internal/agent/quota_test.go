@@ -43,6 +43,7 @@ func (h *qhHost) runEnded() *core.RunEndedArgs {
 // provider's notice; the failure is classed quota, not api or error, so the
 // thread waits for the reset instead of needing the owner.
 func TestQuotaFailureFromAnErroredResult(t *testing.T) {
+	t.Parallel()
 	h := &qhHost{}
 	m := New(h, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "claude"} }})
 	s := &session{thread: "t1", digest: newDigest(), live: true}
@@ -62,6 +63,7 @@ func TestQuotaFailureFromAnErroredResult(t *testing.T) {
 // V0.quota-wait: agy ends the run cleanly and writes the notice as the turn's
 // last words; the same class, so the thread reads the same on both providers.
 func TestQuotaFailureFromACleanResult(t *testing.T) {
+	t.Parallel()
 	h := &qhHost{}
 	m := New(h, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "agy"} }})
 	s := &session{thread: "t1", digest: newDigest(), live: true}
@@ -80,6 +82,7 @@ func TestQuotaFailureFromACleanResult(t *testing.T) {
 
 // An interrupted run is the owner's Stop, never a quota stop.
 func TestAnInterruptedRunIsNotAQuotaStop(t *testing.T) {
+	t.Parallel()
 	h := &qhHost{}
 	m := New(h, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "agy"} }})
 	s := &session{thread: "t1", digest: newDigest(), live: true, interrupt: true}
@@ -94,6 +97,7 @@ func TestAnInterruptedRunIsNotAQuotaStop(t *testing.T) {
 
 // A clean end whose text is not the notice keeps failing nothing.
 func TestACleanEndWithAnAgentReportIsNotAQuotaStop(t *testing.T) {
+	t.Parallel()
 	h := &qhHost{}
 	m := New(h, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "claude"} }})
 	s := &session{thread: "t1", digest: newDigest(), live: true}
@@ -111,6 +115,7 @@ func TestACleanEndWithAnAgentReportIsNotAQuotaStop(t *testing.T) {
 // final assistant message holds only the quota notice; the run still ends as a
 // quota wait.
 func TestQuotaFailureMidTurnAfterEarlierProseAndTool(t *testing.T) {
+	t.Parallel()
 	h := &qhHost{}
 	m := New(h, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "agy"} }})
 	s := &session{thread: "t1", digest: newDigest(), live: true}
@@ -158,6 +163,7 @@ func TestQuotaFailureMidTurnAfterEarlierProseAndTool(t *testing.T) {
 // V0.quota-wait-midturn: a subagent's quota notice or an agent report after a
 // tool call never marks the main turn as quota-stopped.
 func TestSubagentOrProseAfterToolIsNotAQuotaStop(t *testing.T) {
+	t.Parallel()
 	h := &qhHost{}
 	m := New(h, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "agy"} }})
 	s := &session{thread: "t1", digest: newDigest(), live: true}
@@ -225,6 +231,7 @@ func (h *quotaFeedHost) Thread(id string) (core.Thread, bool) {
 }
 
 func TestQuotaAutoContinueWakesAgentViaFeed(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	h := &quotaFeedHost{
 		th: &core.Thread{

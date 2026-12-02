@@ -63,6 +63,7 @@ func manyChanges(t *testing.T, h *harness, id string) (failing string, open []st
 // gives one change in full; done: true lists the done ones too; a landed
 // change with a failed condition is open.
 func TestChangeListOpenOnlyAndCapped(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -134,6 +135,7 @@ func TestChangeListOpenOnlyAndCapped(t *testing.T) {
 // SPEC V0.96 (3): fyr_state's changes part shows only the open changes
 // within 4,000 characters, with the same tail.
 func TestFyrStateChangesCapped(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -169,6 +171,7 @@ func TestFyrStateChangesCapped(t *testing.T) {
 // SPEC V0.96 (4): the first message of a handover holds one line per open
 // change of the thread: full id, title and phase.
 func TestHandoverFirstMessageListsOpenChanges(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("hello")
 	callAs(t, h.e, th.ID, "change_open", map[string]any{"key": "k8s:prod/api", "title": "Raise api replicas", "branch": "feat/replicas"})

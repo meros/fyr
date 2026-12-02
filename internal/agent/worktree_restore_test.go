@@ -13,6 +13,7 @@ import (
 )
 
 func TestWorktreeSweepAStartInARemovedFolderMakesItAgain(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "wt")
 	m := New(stubHost{cwd: dir}, Config{
 		Profile:  func(id string) provider.Profile { return provider.Profile{ID: id, CLI: "stub"} },

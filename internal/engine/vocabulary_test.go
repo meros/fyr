@@ -25,6 +25,7 @@ var fyrTool = regexp.MustCompile(`mcp__fyr__([a-z_]+)`)
 // not a registered tool. The texts are read where an agent reads them, and
 // from the Go sources, where the notices and the reasons are written.
 func TestNamedToolsExist(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	srv := mcp.New(func(string) (string, bool) { return "", false })
 	e.Tools(srv)
@@ -76,6 +77,7 @@ func TestNamedToolsExist(t *testing.T) {
 // TestRetiredToolsNamedNowhere: no text an agent reads names a removed tool,
 // none is listed, and a call of one says what to call instead.
 func TestRetiredToolsNamedNowhere(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	srv := mcp.New(func(string) (string, bool) { return "", false })
 	e.Tools(srv)
@@ -105,6 +107,7 @@ func TestRetiredToolsNamedNowhere(t *testing.T) {
 
 // A retry of watch after a lost reply gets the watch it armed.
 func TestWatchRetryAnswersTheArmedWatch(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	a := bareThread(t, e)
 	args := map[string]any{"when": map[string]any{"kind": "at", "at": "2099-01-01T00:00:00Z"}, "then": "notify", "note": "check CI"}
@@ -130,6 +133,7 @@ var specToolRow = regexp.MustCompile("^\\| `([a-z_]+)[ `]")
 // registered tool, no more and no fewer, so the table cannot drift from the
 // tools again.
 func TestSpecListsTheTools(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	srv := mcp.New(func(string) (string, bool) { return "", false })
 	e.Tools(srv)

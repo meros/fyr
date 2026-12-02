@@ -9,6 +9,7 @@ import (
 // clock drives them: a finished deploy leaves the stream two minutes after
 // it ended on that clock, and revs follow it.
 func TestDeployStateAndRevsFollowTheEngineClock(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	*now = time.Date(2020, 1, 1, 10, 0, 0, 0, time.UTC) // far from the wall clock
 	e.SetDeploy("v", "done")

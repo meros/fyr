@@ -7,6 +7,7 @@ import (
 
 // SPEC 0.5 V0.23: the default colour is stable for a name and never the beam.
 func TestDefaultColor(t *testing.T) {
+	t.Parallel()
 	if DefaultColor("acme") != DefaultColor("acme") {
 		t.Fatal("not stable")
 	}
@@ -30,6 +31,7 @@ func TestDefaultColor(t *testing.T) {
 // or contains it; the longest folder wins, ties by id; a folder never
 // covers a sibling with the same prefix.
 func TestMatchFolder(t *testing.T) {
+	t.Parallel()
 	ps := projectMap(
 		&Project{ID: "p_home", Folder: "/home/me"},
 		&Project{ID: "p_fyr", Folder: "/home/me/git/fyr"},
@@ -75,6 +77,7 @@ func reduceP(t *testing.T, p *Project, src Source, kind string, args Args) (*Pro
 // element and the default colour are placeholders, open to the setup
 // agent; a typed name is the owner's. Projects from before V0.116 derive it.
 func TestProjectSetBy(t *testing.T) {
+	t.Parallel()
 	p, _, err := reduceP(t, nil, FromOwner, KindProjectCreate, Args{"folder": "/src/fyr"})
 	if err != nil || p.SetBy("name") != "" || p.SetBy("color") != "" || p.SetBy("image") != "" {
 		t.Fatalf("%v %+v", err, p.By)
@@ -100,6 +103,7 @@ func TestProjectSetBy(t *testing.T) {
 // set; each value it sets is marked the agent's, and the reply says what
 // it set and what it kept.
 func TestProjectSetupKeepsTheOwners(t *testing.T) {
+	t.Parallel()
 	p := &Project{ID: "p_1", Name: "fyr", Folder: "/src/fyr", Color: DefaultColor("fyr")}
 	after, res, err := reduceP(t, p, FromAgent, KindProjectSetup, Args{"name": "Fyr", "color": "teal", "image": "abc123"})
 	if err != nil {
@@ -143,6 +147,7 @@ func TestProjectSetupKeepsTheOwners(t *testing.T) {
 // SPEC 0.5 V0.116: the setup run is recorded on the project: its thread,
 // when, and why it could not start.
 func TestProjectSetupRunRecorded(t *testing.T) {
+	t.Parallel()
 	p := &Project{ID: "p_1", Name: "fyr", Folder: "/src/fyr"}
 	after, _, err := reduceP(t, p, Observer(ObsHost), KindProjectSetupRun, Args{"thread": "t_1"})
 	if err != nil || after.Setup == nil || after.Setup.Thread != "t_1" || after.Setup.At.IsZero() {
@@ -160,6 +165,7 @@ func TestProjectSetupRunRecorded(t *testing.T) {
 // Decision 0034: only the owner links, a link has one shape, and linking
 // makes the shown fields the owner's, so a setup agent cannot change them.
 func TestProjectLink(t *testing.T) {
+	t.Parallel()
 	now := time.Unix(100, 0)
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "fyr", Folder: "/w/fyr"}}
 	const link = "l_0123456789abcdef"
@@ -187,6 +193,7 @@ func TestProjectLink(t *testing.T) {
 
 // Decision 0034: the newest shared values win, and only they change.
 func TestProjectShared(t *testing.T) {
+	t.Parallel()
 	t0 := time.Unix(100, 0).UTC()
 	const link = "l_0123456789abcdef"
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "a", Link: link, Folder: "/w", Model: "m", SharedAt: t0}}
@@ -218,6 +225,7 @@ func projectMap(ps ...*Project) map[string]*Project {
 // it, so the rules and the invariants of that reduce see where the thread
 // lands.
 func TestFiled(t *testing.T) {
+	t.Parallel()
 	ps := projectMap(&Project{ID: "p_home", Folder: "/home/me"}, &Project{ID: "p_web", Folder: "/home/me/web"})
 	cases := []struct {
 		name   string
@@ -256,6 +264,7 @@ func TestFiled(t *testing.T) {
 // not from a project the received thread carries: a chosen project is a
 // filing by hand, no choice files it by its folder.
 func TestHandedInFiledFromTheInput(t *testing.T) {
+	t.Parallel()
 	ps := map[string]*Project{"p_a": {ID: "p_a", Folder: "/w/acme"}, "p_b": {ID: "p_b", Folder: "/w/beta"}}
 	for _, c := range []struct {
 		project, want string

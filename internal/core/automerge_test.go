@@ -21,6 +21,7 @@ func autoIn(repo string) Input {
 }
 
 func TestAutoMergeWaitsForGreenChecksOnTheAskedHead(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := askMerge(t, url, now) // checks pass, but the merge state is not read yet
@@ -45,6 +46,7 @@ func TestAutoMergeWaitsForGreenChecksOnTheAskedHead(t *testing.T) {
 }
 
 func TestAutoMergeApprovesTheAskAndRunsTheBoundMerge(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := askMerge(t, url, now)
@@ -121,6 +123,7 @@ func TestOnlyAnObserverAutoApproves(t *testing.T) {
 }
 
 func TestAutoMergeWaitsWhileTheThreadRuns(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := askMerge(t, url, now)
@@ -134,6 +137,7 @@ func TestAutoMergeWaitsWhileTheThreadRuns(t *testing.T) {
 // V0.200: an auto-merge at work sends no push; what the owner must act on,
 // or asked to hear, still does.
 func TestPushQuietFollowsTheAutoMerge(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 18, 13, 0, 0, 0, time.UTC)
 	const head = "abc1234def5678"
 	url := "https://github.com/acme/app/pull/88"
@@ -222,6 +226,7 @@ func acmeOn(repo string) bool { return RepoKey(repo) == "acme/app" }
 // SPEC V0.205 (1): a merge ask Fyr merges by itself once the turn ends is not
 // an ask of the owner: the thread reads Working, its change a muted line.
 func TestSelfMergingAskIsNotInNeedsYou(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	th := selfMerging(t, now)
 	if a := ComputeWith(th, &View{}, now, acmeOn); a.State != Working || a.Section != WorkingSec {
@@ -242,6 +247,7 @@ func TestSelfMergingAskIsNotInNeedsYou(t *testing.T) {
 
 // SPEC V0.205 (2): the ask counts again when Fyr would no longer merge it.
 func TestSelfMergingAskComesBack(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	off := func(string) bool { return false }
 	for name, tc := range map[string]struct {
@@ -267,6 +273,7 @@ func TestSelfMergingAskComesBack(t *testing.T) {
 // SPEC V0.205 (2): a question beside it keeps the thread asking, and a merge
 // that happens by itself does not break a snooze.
 func TestSelfMergingAskBesideAQuestionAndASnooze(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	th := selfMerging(t, now)
 	th.Decisions = append(th.Decisions, Decision{ID: "d_q", Kind: DecisionAsk, CreatedAt: now})

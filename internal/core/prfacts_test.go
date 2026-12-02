@@ -10,6 +10,7 @@ import (
 // CI starts, or a repo without CI) or with no review decision keeps no
 // condition from an earlier read.
 func TestPRFactsFollowTheSnapshot(t *testing.T) {
+	t.Parallel()
 	cond := func(th *Thread, typ CondType) *Condition {
 		t.Helper()
 		c := changeByPR(th, fprURL)
@@ -58,6 +59,7 @@ func TestPRFactsFollowTheSnapshot(t *testing.T) {
 // The owner's own word on a condition is not a fact Fyr read: a PR read
 // without a review decision leaves it.
 func TestPRFactsKeepTheOwnersCondition(t *testing.T) {
+	t.Parallel()
 	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPass, Head: "aaaa"}, ct0)
 	c := changeByPR(th, fprURL)
 	c.Conditions = append(c.Conditions, Condition{Type: CondReview, Status: CondOK, Source: ByOwner, At: ct0})

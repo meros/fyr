@@ -46,6 +46,7 @@ func status(t *testing.T, th *Thread, u ChangeUpdate, now time.Time) *Thread {
 // blocking, the thread leaves Needs you, and the agent sees it. An agent
 // cannot park, and a change that needs nobody cannot be parked.
 func TestOwnerParksAChange(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
 	th := parkThread(t, now)
 	if a := Compute(th, &View{SeenAt: now.Add(time.Hour)}, now); a.Section != NeedsYou {
@@ -101,6 +102,7 @@ func TestOwnerParksAChange(t *testing.T) {
 // newest revision) or a new failure type appears; a new reason, label or
 // phase does not bring it back, and parked is cleared when it comes back.
 func TestParkExpiresOnANewHead(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
 	later := now.Add(time.Minute)
 	parked := func() *Thread {
@@ -150,6 +152,7 @@ func TestParkExpiresOnANewHead(t *testing.T) {
 // V0.84 (2): a failed condition can be parked, and the thread with
 // another failed change still needs the owner.
 func TestParkOnlyItsChange(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
 	th := parkThread(t, now)
 	OpenChange(th, ChangeOpen{Key: "doc:x", Title: "Doc"}, ByAgent, now)

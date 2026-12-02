@@ -56,6 +56,7 @@ func (b *heldOnBash) waitHeld(t *testing.T) {
 }
 
 func TestHeavyHoldTheHookRunsTheCommandWhenItIsAdmitted(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir()}
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
@@ -90,6 +91,7 @@ func TestHeavyHoldTheHookRunsTheCommandWhenItIsAdmitted(t *testing.T) {
 }
 
 func TestHeavyHoldTheOwnersMessageEndsTheWait(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir()}
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
@@ -114,6 +116,7 @@ func TestHeavyHoldTheOwnersMessageEndsTheWait(t *testing.T) {
 }
 
 func TestHeavyHoldTheOwnersStopEndsTheWait(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir()}
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
@@ -137,6 +140,7 @@ func TestHeavyHoldTheOwnersStopEndsTheWait(t *testing.T) {
 }
 
 func TestHeavyHoldTheProcessEndEndsTheWaitAndDropsThePlace(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir()}
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}

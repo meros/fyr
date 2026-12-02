@@ -93,6 +93,7 @@ func fzEngine(t *testing.T) (*Engine, *und, *time.Time, *fz, []string) {
 }
 
 func TestF1F2NoFreezeWhileMemoryIsFine(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
@@ -108,6 +109,7 @@ func TestF1F2NoFreezeWhileMemoryIsFine(t *testing.T) {
 }
 
 func TestF3UnderPressureTheUndeclaredWorkIsFrozenNotTheJobThatAsked(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
@@ -124,6 +126,7 @@ func TestF3UnderPressureTheUndeclaredWorkIsFrozenNotTheJobThatAsked(t *testing.T
 }
 
 func TestF4TheNewestEpisodeIsFrozenAndOnlyOne(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	u.flags = []resource.Undeclared{flagFor(a, *now), flagFor(b, now.Add(time.Minute))}
@@ -136,6 +139,7 @@ func TestF4TheNewestEpisodeIsFrozenAndOnlyOne(t *testing.T) {
 }
 
 func TestF5CPUOnlyIsNotFrozenTheJobsRuleApplies(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := bareThread(t, e)
@@ -158,6 +162,7 @@ func TestF5CPUOnlyIsNotFrozenTheJobsRuleApplies(t *testing.T) {
 // work (nothing would run; the frozen memory stays charged), only beside
 // other heavy work.
 func TestF6TheOnlyHeavyWorkIsFrozenOnlyBesideOtherHeavyWork(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	endRun(e, th[1], *now) // nobody else runs
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
@@ -179,6 +184,7 @@ func TestF6TheOnlyHeavyWorkIsFrozenOnlyBesideOtherHeavyWork(t *testing.T) {
 }
 
 func TestF7F8ThawByTheRuleAndNotFrozenAgainInTheEpisode(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
@@ -247,6 +253,7 @@ func TestF14AnEpisodeIsFrozenAtMostMaxFreezesTimes(t *testing.T) {
 // Decision 0032 slice 1: a freeze whose cgroup is empty is released at once
 // and does not block the next one.
 func TestF13AFreezeThatHoldsNothingIsReleased(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
@@ -316,6 +323,7 @@ func TestF15TheGuardLogsWhatItDidAndWhy(t *testing.T) {
 }
 
 func TestF8TenMinutesAtMost(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
@@ -391,6 +399,7 @@ func TestF8NoTimedThawIntoACriticalStall(t *testing.T) {
 }
 
 func TestF9ThawedWhenTheEpisodeEndsOrTheThreadIsAdmitted(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
@@ -405,6 +414,7 @@ func TestF9ThawedWhenTheEpisodeEndsOrTheThreadIsAdmitted(t *testing.T) {
 }
 
 func TestF12WhereNothingCanBeFrozenNothingIsToldItWasPaused(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
@@ -421,6 +431,7 @@ func TestF12WhereNothingCanBeFrozenNothingIsToldItWasPaused(t *testing.T) {
 // ---- the owner's commands ----
 
 func TestC9TheCommandsAreTheOwnersOnly(t *testing.T) {
+	t.Parallel()
 	e, _, _, _ := undEngine(t)
 	var got []string
 	e.HeavyRemove = func(p string) bool { got = append(got, p); return true }
@@ -436,6 +447,7 @@ func TestC9TheCommandsAreTheOwnersOnly(t *testing.T) {
 
 // V0.209: flagged work asks nothing of the agent: no notice, however long it runs.
 func TestV209AFlagTellsTheAgentNothing(t *testing.T) {
+	t.Parallel()
 	e, u, now, a := undEngine(t)
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	e.Tick()
@@ -447,6 +459,7 @@ func TestV209AFlagTellsTheAgentNothing(t *testing.T) {
 // V0.190: a host whose guard has done nothing sends an empty list, not null; the
 // front spreads it.
 func TestF16ACalmGuardSendsAnEmptyEventList(t *testing.T) {
+	t.Parallel()
 	e, _, _, z, _ := fzEngine(t)
 	z.free = 0.9
 	e.Tick()
@@ -462,6 +475,7 @@ func TestF16ACalmGuardSendsAnEmptyEventList(t *testing.T) {
 // Decision 0032: the front gets the guard's history and where each thread's
 // freezes stand, from a published view that waits for nothing.
 func TestF16TheGuardViewShowsTheHistoryAndEachThreadsFreezes(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	if e.GuardView() != nil && len(e.GuardView().Events) != 0 {
@@ -506,6 +520,7 @@ func TestF16TheGuardViewShowsTheHistoryAndEachThreadsFreezes(t *testing.T) {
 
 // The history is bounded.
 func TestF17TheGuardHistoryIsBounded(t *testing.T) {
+	t.Parallel()
 	e, _, now, _, _ := fzEngine(t)
 	for range guardKeep + 25 {
 		e.guardRecord(resource.GuardEvent{At: *now, Kind: "short"}, resource.Signals{})
@@ -520,6 +535,7 @@ func TestF17TheGuardHistoryIsBounded(t *testing.T) {
 // thread's record says so, and a thaw the agent is not told about (the
 // episode ended) clears it.
 func TestFreezeVisibleWhileFrozenAndClearedOnAnyThaw(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)

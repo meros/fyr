@@ -16,6 +16,7 @@ import (
 // the same key finds the same worktree; after starts the branch from the
 // change it builds on; the change carries the workspace with MadeByFyr.
 func TestChangeOpenMakesAWorktreePerChange(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	repo := filepath.Join(t.TempDir(), "repo")
 	git := func(d string, args ...string) string {
@@ -80,6 +81,7 @@ func TestChangeOpenMakesAWorktreePerChange(t *testing.T) {
 // again on the same key, and the change points at it; a kind that is not
 // code makes no worktree.
 func TestChangeOpenMakesAGoneWorktreeAgain(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	repo := filepath.Join(t.TempDir(), "repo")
 	git := func(d string, args ...string) {

@@ -16,6 +16,7 @@ import (
 // change with the project's "Agent says done" as the engine reads it; without
 // it nothing is stored.
 func TestChangeRequestSettleReadsTheProject(t *testing.T) {
+	t.Parallel()
 	const head = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 	h := newHarness(t, time.Minute)
 	ws := filepath.Join(h.dir, "acme")

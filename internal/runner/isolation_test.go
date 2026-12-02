@@ -59,6 +59,7 @@ func serveAllow(t *testing.T, allow *atomic.Bool, tune func(*runner.Server)) (*r
 }
 
 func TestPeerPidIsTheListener(t *testing.T) {
+	t.Parallel()
 	var allow atomic.Bool
 	allow.Store(true)
 	_, rc := serveAllow(t, &allow, nil)
@@ -77,6 +78,7 @@ func TestPeerPidIsTheListener(t *testing.T) {
 // process is never abandoned however long its question waits; the next
 // fyrd gets the question again and its answer reaches the CLI.
 func TestQuestionPendingAcrossStrayAndUpdate(t *testing.T) {
+	t.Parallel()
 	var allow atomic.Bool
 	allow.Store(true)
 	// Abandon is long enough for the update's gap (Detach, List, Attach: unlinked for that while) under load: at 50 ms

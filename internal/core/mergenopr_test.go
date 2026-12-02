@@ -10,6 +10,7 @@ import (
 // why and what to do instead: a repository with no GitHub remote cannot be
 // merged by Fyr; a GitHub one needs its PR first.
 func TestMergeAskWithoutPR(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	for _, c := range []struct {
 		repo string

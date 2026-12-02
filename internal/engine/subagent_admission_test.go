@@ -41,6 +41,7 @@ func admissionNotices(e *Engine, id string) []core.Notice {
 }
 
 func TestSubagentAdmissionARunningSubagentHearsItAndTheParentIsNotWoken(t *testing.T) {
+	t.Parallel()
 	e, _, a, b, _ := subEngine(t)
 	e.HeavyDone(a, "tu1") // the slot goes to b
 	if !holds(e, b) {
@@ -65,6 +66,7 @@ func TestSubagentAdmissionARunningSubagentHearsItAndTheParentIsNotWoken(t *testi
 }
 
 func TestSubagentAdmissionASubagentThatRunsItAgainUsesIt(t *testing.T) {
+	t.Parallel()
 	e, _, a, b, _ := subEngine(t)
 	e.HeavyDone(a, "tu1")
 	// The subagent runs the command again by itself before its next tool
@@ -82,6 +84,7 @@ func TestSubagentAdmissionASubagentThatRunsItAgainUsesIt(t *testing.T) {
 }
 
 func TestSubagentAdmissionASubagentThatEndsFirstIsNamedToTheParent(t *testing.T) {
+	t.Parallel()
 	e, _, a, b, _ := subEngine(t)
 	e.HeavyDone(a, "tu1")
 	e.SubagentEnded(b, "a1") // it handed back before another tool call
@@ -99,6 +102,7 @@ func TestSubagentAdmissionASubagentThatEndsFirstIsNamedToTheParent(t *testing.T)
 }
 
 func TestSubagentAdmissionAGrantAfterTheSubagentEndedGoesToTheParentNamed(t *testing.T) {
+	t.Parallel()
 	e, _, a, b, live := subEngine(t)
 	live["a1"] = false // it handed back while queued
 	e.HeavyDone(a, "tu1")
@@ -108,6 +112,7 @@ func TestSubagentAdmissionAGrantAfterTheSubagentEndedGoesToTheParentNamed(t *tes
 }
 
 func TestSubagentAdmissionTheTickHandsAGoneSubagentsWaitToTheParent(t *testing.T) {
+	t.Parallel()
 	e, now, a, b, live := subEngine(t)
 	e.HeavyDone(a, "tu1")
 	live["a1"] = false // its process ended; no SubagentStop came
@@ -120,6 +125,7 @@ func TestSubagentAdmissionTheTickHandsAGoneSubagentsWaitToTheParent(t *testing.T
 
 // The thread's own refused command keeps the plain admission.
 func TestSubagentAdmissionTheThreadsOwnCommandIsUnchanged(t *testing.T) {
+	t.Parallel()
 	e, _, a, b, _ := subEngine(t)
 	if r := e.HeavyGate(HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "tu3"}); !strings.Contains(r, "queued") {
 		t.Fatalf("not queued: %q", r)
@@ -136,6 +142,7 @@ func TestSubagentAdmissionTheThreadsOwnCommandIsUnchanged(t *testing.T) {
 // A command the gate held while memory was short: its recovery reaches the
 // subagent the same way.
 func TestSubagentAdmissionMemoryRecoveryReachesTheSubagent(t *testing.T) {
+	t.Parallel()
 	e, now, a, _ := heavyEngine(t, 2)
 	live := map[string]bool{"a1": true, "a2": true}
 	e.SubagentLive = func(thread, agent string) bool { return thread == a && live[agent] }

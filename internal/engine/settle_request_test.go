@@ -15,6 +15,7 @@ import (
 // project that asks (the default), and settles the thread once it is idle on
 // a project set to auto. A new run clears the chip.
 func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ws := filepath.Join(h.dir, "acme")
 	os.MkdirAll(ws, 0o755)

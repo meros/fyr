@@ -23,6 +23,7 @@ func (f fakeHost) Apply(core.Input) (any, error)     { return nil, nil }
 func (f fakeHost) Thread(string) (core.Thread, bool) { return f.th, true }
 
 func TestAgyAdapterSystemModelAndHandoverPlan(t *testing.T) {
+	t.Parallel()
 	gdir := filepath.Join(t.TempDir(), ".gemini")
 	convDir := filepath.Join(gdir, "antigravity-cli", "conversations")
 	os.MkdirAll(convDir, 0o700)
@@ -95,6 +96,7 @@ func (h *recordHost) snapshot() []core.Input {
 // (KindRunStarted) before marking the message read, even before the model emits
 // any assistant text or tool call.
 func TestQueuedMessageStartedOpensRun(t *testing.T) {
+	t.Parallel()
 	host := &recordHost{th: core.Thread{ID: "t1", Profile: "stub", Cwd: t.TempDir(), SessionID: "s1"}}
 	a := &stubAdapter{}
 	m := New(host, Config{
@@ -204,6 +206,7 @@ func (s *reattachStubSession) CancelMessage(_ context.Context, uuid string) (boo
 // outbox messages into SessionReattacher, so a restored queued message can be
 // cancelled after a fyrd restart.
 func TestAttachPassesQueuedOutboxToSessionReattacher(t *testing.T) {
+	t.Parallel()
 	sock := runner.SocketPath(t.TempDir())
 	srv := &runner.Server{Logf: t.Logf}
 	if err := srv.Listen(sock); err != nil {
@@ -298,6 +301,7 @@ func TestAttachPassesQueuedOutboxToSessionReattacher(t *testing.T) {
 // name, and its timer policy; one that ran without it is not given Fyr's
 // tools it never had.
 func TestAttachPassesTheMCPAllowlistToSessionReattacher(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		meta  procMeta
@@ -362,6 +366,7 @@ func TestAttachPassesTheMCPAllowlistToSessionReattacher(t *testing.T) {
 // V0.agy-reactive-wakeup: KindDigest updates Thread.Activity only while a run
 // is active, so a late tool_result between runs never leaves stale Activity.
 func TestKindDigestActivityRequiresRunning(t *testing.T) {
+	t.Parallel()
 	idle := &core.Thread{ID: "t1"}
 	afterIdle, _, _, err := core.Reduce(idle, &core.View{}, core.Input{
 		Source: core.Observer(core.ObsProcess),
@@ -391,6 +396,7 @@ func TestKindDigestActivityRequiresRunning(t *testing.T) {
 
 // V0.adapter-registry (2): an unknown CLI id is an error, never claude.
 func TestUnknownCLIAdapter(t *testing.T) {
+	t.Parallel()
 	m := New(fakeHost{}, Config{Profile: func(string) provider.Profile { return provider.Profile{} }})
 	if ad, err := m.adapter(provider.Profile{CLI: "acme"}); err == nil {
 		t.Fatalf("adapter for an unknown CLI: %v", ad)

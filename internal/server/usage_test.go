@@ -16,6 +16,7 @@ import (
 // V0.usage-page: GET /api/usage sums the ledger by the asked keys over a
 // day range and names what it counts; a bad key is a 400.
 func TestUsageEndpoint(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +56,7 @@ func TestUsageEndpoint(t *testing.T) {
 // V0.usage-overhead: GET /api/usage/overhead takes the range and filters of
 // /api/usage, and no groups.
 func TestUsageOverheadEndpoint(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)

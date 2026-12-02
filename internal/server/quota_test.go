@@ -17,6 +17,7 @@ import (
 // SPEC 0.5 V0.44: GET /api/quota lists the statuses; the state's profiles
 // carry only the quota kind, never paths or variable names.
 func TestQuotaEndpointAndProfileKind(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)

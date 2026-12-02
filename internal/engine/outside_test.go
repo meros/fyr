@@ -15,6 +15,7 @@ import (
 // #38 (moved from fyrd): the Fyr effects that reach past the host go to
 // GitHub or the deployer; a merge forgets the PR tab's cached detail.
 func TestOutsideRunsFyrEffects(t *testing.T) {
+	t.Parallel()
 	url := "https://github.com/acme/app/pull/7"
 	views := 0
 	gh := func(ctx context.Context, args ...string) ([]byte, error) {
@@ -55,6 +56,7 @@ func TestOutsideRunsFyrEffects(t *testing.T) {
 // archived, and its observations come back as Inputs; a provider counts the
 // threads on it that are not archived.
 func TestPRWatchAndThreadsOn(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	r := e.Command(api.Cmd{CommandID: "c1", Action: "thread.create", Args: core.Args{"cwd": t.TempDir(), "text": "hi", "profile": "p1"}})
 	if !r.OK {
@@ -91,6 +93,7 @@ func TestPRWatchAndThreadsOn(t *testing.T) {
 // V0.72: a PR that GitHub says does not exist, and a change the owner ended,
 // are no longer polled.
 func TestEndedPRIsNotPolled(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	r := e.Command(api.Cmd{CommandID: "c1", Action: "thread.create", Args: core.Args{"cwd": t.TempDir(), "text": "hi"}})
 	if !r.OK {
@@ -122,6 +125,7 @@ func TestEndedPRIsNotPolled(t *testing.T) {
 // self-deploy moves the landed changes of the deployed repo, in any thread,
 // whose merge commit is in the build to live through the Input path.
 func TestV082SelfDeployAndMergedChecks(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	a, b := bareThread(t, e), bareThread(t, e)
 	merged := e.Now().Add(-time.Hour)

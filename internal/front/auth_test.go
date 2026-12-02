@@ -53,6 +53,7 @@ func serveOne(h http.Handler, r *http.Request) *http.Response {
 // SPEC V0.130 (2): the owner socket's one-time link, opened on
 // fyr.localhost, sets an HttpOnly, SameSite=Strict session once.
 func TestV130OnceLinkSetsTheSession(t *testing.T) {
+	t.Parallel()
 	f, st := authFront(t)
 	h := f.Handler()
 	// The owner socket hands out the link.
@@ -92,6 +93,7 @@ func TestV130OnceLinkSetsTheSession(t *testing.T) {
 // SPEC V0.130 (3): through Serve's socket the owner's login mints a tailnet
 // session (Secure: the browser is on HTTPS); with it, no second one.
 func TestV130ServeSocketMintsATailnetSession(t *testing.T) {
+	t.Parallel()
 	f, st := authFront(t)
 	h := httpguard.ViaServe(f.Handler())
 	req := func(c *http.Cookie) *http.Request {
@@ -121,6 +123,7 @@ func TestV130ServeSocketMintsATailnetSession(t *testing.T) {
 // /.well-known/fyr and a file of the client make no device; the requests a page
 // sends together without a cookie make one.
 func TestServeSocketMakesOneDevicePerBrowser(t *testing.T) {
+	t.Parallel()
 	f, st := authFront(t)
 	h := httpguard.ViaServe(f.Handler())
 	get := func(path, agent string) *http.Response {
@@ -150,6 +153,7 @@ func TestServeSocketMakesOneDevicePerBrowser(t *testing.T) {
 // SPEC V0.130 (3), (5): the same header over TCP mints nothing; in observe
 // mode the request is still served (and logged).
 func TestV130HeaderOverTCPMintsNothing(t *testing.T) {
+	t.Parallel()
 	f, st := authFront(t)
 	r := httptest.NewRequest("GET", "http://desk.tail.ts.net/api/front/state", nil)
 	r.Host = "desk.tail.ts.net"
@@ -162,6 +166,7 @@ func TestV130HeaderOverTCPMintsNothing(t *testing.T) {
 
 // SPEC V0.130 (4): fyr.localhost is a loopback name for the guard.
 func TestV130FyrLocalhostPassesTheGuard(t *testing.T) {
+	t.Parallel()
 	f, _ := authFront(t)
 	resp := serveOne(f.Handler(), httptest.NewRequest("GET", "http://fyr.localhost:7777/api/front/state", nil))
 	if resp.StatusCode != 200 {

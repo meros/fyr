@@ -152,6 +152,7 @@ func ask(h *host, id, q string) {
 // hosts, also while another host is down; a thread a device of this front
 // watches gets none.
 func TestFrontPushesForAnyHost(t *testing.T) {
+	t.Parallel()
 	a, b := fullHost(t, "a", "pa"), fullHost(t, "b", "pb")
 	p := &fakePush{}
 	fs := startFront(t, Options{Push: p}, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
@@ -198,6 +199,7 @@ func TestFrontPushesForAnyHost(t *testing.T) {
 // that is offline when the front starts shows its threads from the cache,
 // listed offline and read-only, until it returns.
 func TestFrontCacheSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	a, b := fullHost(t, "a", "pa"), fullHost(t, "b", "pb")
 	pins := &memKV{} // the host ids the front pinned, which name its cache files (decision 0031 4.3)
 	dir := t.TempDir()
@@ -231,6 +233,7 @@ func TestFrontCacheSurvivesRestart(t *testing.T) {
 // SPEC 0.5 V0.54: an upload goes to the host its path names, and the
 // attachment is read back from that host only; profiles are per host.
 func TestFrontRoutesUploadsAndStatePerHost(t *testing.T) {
+	t.Parallel()
 	a, b := fullHost(t, "a", "pa"), fullHost(t, "b", "pb")
 	fs := startFront(t, Options{}, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)
@@ -281,6 +284,7 @@ func TestFrontRoutesUploadsAndStatePerHost(t *testing.T) {
 // stream named by that host's id (decision 0031 2.6: the client's banner is
 // the deploy of the host the front runs in), never as another host's.
 func TestFrontDeployIsPerHost(t *testing.T) {
+	t.Parallel()
 	a, b := fullHost(t, "a", "pa"), fullHost(t, "b", "pb")
 	fs := startFront(t, Options{}, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)

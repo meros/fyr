@@ -16,6 +16,7 @@ import (
 // of starting a run the provider refuses, and the threads that wait on it
 // share one account key, which the bulk Hand over reads.
 func TestQuotaStopMarksTheAccountOut(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	start := *now
 	sent := make(chan core.Effect, 32)
@@ -172,6 +173,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 // V0.quota-account-out (3): a thread that hands over to another provider
 // leaves the account's wait, and the message it kept goes to the new agent.
 func TestHandoverReleasesTheKeptMessage(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	sent := make(chan core.Effect, 32)
 	e.Agents = fakeAgents(func(id string, ef core.Effect) error {

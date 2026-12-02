@@ -67,6 +67,7 @@ func queued(t *testing.T, th *Thread, key string) Notice {
 // #47: the default notice rules of decision 0020 are a table; every row
 // has its test here.
 func TestNoticeRules(t *testing.T) {
+	t.Parallel()
 	rows := map[string]func(t *testing.T){
 		// V0.quota-auto-continue: reaching quota reset + buffer wakes the agent.
 		"quota.continue": func(t *testing.T) {
@@ -456,6 +457,7 @@ func TestNoticeRules(t *testing.T) {
 // call, not as a turn of its own; a failure that arrives wakes it, and
 // the idle message carries both, the most urgent first.
 func TestFeedLoopGuard(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th, _ = fstep(t, th, Input{Source: FromAgent, Kind: KindChangeOpen, Args: ChangeOpenArgs{Open: ChangeOpen{Key: "doc:x", Kind: KindCode, Title: "Doc", Branch: "docs"}}}, ct0)
 	c := FindChange(th, "doc:x")
@@ -496,6 +498,7 @@ func TestFeedLoopGuard(t *testing.T) {
 // #47: the agent's own reports, git facts of its checkout, pending checks
 // and records it touched are silent: nothing is queued.
 func TestFeedSilent(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th, _ = fstep(t, th, Input{Source: FromAgent, Kind: KindChangeOpen, Args: ChangeOpenArgs{Open: ChangeOpen{Key: "doc:x", Kind: KindCode, Title: "Doc", Branch: "docs"}}}, ct0)
 	th, _ = fstep(t, th, Input{Source: FromAgent, Kind: KindChangeUpdate, Args: ChangeUpdateArgs{Change: "doc:x", Update: ChangeUpdate{Phase: PhaseLanded, Conditions: []Condition{{Type: "lint", Status: CondFail}}}}}, ct0)
@@ -510,6 +513,7 @@ func TestFeedSilent(t *testing.T) {
 // #47: a thread saved before the feed loads with an empty queue, and the
 // queue survives a store round trip.
 func TestFeedStored(t *testing.T) {
+	t.Parallel()
 	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksFail}, ct0)
 	c := CloneThread(th)
 	if len(c.Feed.Queue) != 1 || c.Feed.Queue[0].What != "CI on PR #7: failed." {
@@ -526,6 +530,7 @@ func TestFeedStored(t *testing.T) {
 // reports characters per notice and notices per run, and keeps each notice
 // one short sentence.
 func TestFeedCost(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	var delivered []Notice
 	deliver := func(at Point) {
@@ -566,6 +571,7 @@ func TestFeedCost(t *testing.T) {
 // V0.107: the owner turns the view on during a run; the notice asks the
 // running agent to publish it now, because its process has the view tools.
 func TestViewOnNoticeAsksForPublish(t *testing.T) {
+	t.Parallel()
 	b := &Thread{}
 	a := &Thread{Live: &LiveView{Enabled: true}}
 	ns := ownerNotices(Reduced{Before: b, After: a, In: Input{Source: FromOwner, Kind: "thread.setView"}})
@@ -578,6 +584,7 @@ func TestViewOnNoticeAsksForPublish(t *testing.T) {
 // mergeable; CONFLICTING, UNKNOWN, CONFLICTING is one conflict, told once,
 // and UNKNOWN after a resolved read does not bring the conflict back.
 func TestConflictUnknownKeepsLastKnown(t *testing.T) {
+	t.Parallel()
 	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPending, Conflict: true}, ct0)
 	key := "cond:" + th.Changes[0].ID + ":conflict"
 	if n := queued(t, th, key); n.What != "Merge conflicts on PR #7: conflicting." {

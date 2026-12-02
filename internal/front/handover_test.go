@@ -168,6 +168,7 @@ func runGitTest(t *testing.T, dir string, args ...string) string {
 // history, settles source with link, and injects host-move + git limitations
 // into the target agent's next turn.
 func TestTransHostHandoverResumeAndInjectNotice(t *testing.T) {
+	t.Parallel()
 	a := newHandoverHost(t, "host-a", "HOST-A")
 	b := newHandoverHost(t, "host-b", "HOST-B")
 	// Set up a real git repo on host-a with uncommitted & unpushed changes.
@@ -256,6 +257,7 @@ func TestTransHostHandoverResumeAndInjectNotice(t *testing.T) {
 // SPEC V0.trans-host-handover, decision 0039: Rung 2 (adopt) when target
 // rejects resume; host-move notice is included in the adopt prompt.
 func TestTransHostHandoverFallbackToAdopt(t *testing.T) {
+	t.Parallel()
 	a := newHandoverHost(t, "host-a", "HOST-A")
 	b := newHandoverHost(t, "host-b", "HOST-B")
 	f := newFront(t, HostConfig{Name: a.name, URL: a.hs.URL}, HostConfig{Name: b.name, URL: b.hs.URL})
@@ -282,6 +284,7 @@ func TestTransHostHandoverFallbackToAdopt(t *testing.T) {
 // SPEC V0.trans-host-handover, decision 0039: if target fails to start, source
 // stays active and unsettled and no orphan thread remains on target.
 func TestTransHostHandoverFailureLeavesSourceUntouched(t *testing.T) {
+	t.Parallel()
 	a := newHandoverHost(t, "host-a", "HOST-A")
 	b := newHandoverHost(t, "host-b", "HOST-B")
 	f := newFront(t, HostConfig{Name: a.name, URL: a.hs.URL}, HostConfig{Name: b.name, URL: b.hs.URL})
@@ -309,6 +312,7 @@ func TestTransHostHandoverFailureLeavesSourceUntouched(t *testing.T) {
 // SPEC V0.trans-host-handover, decision 0039: Rung 3 (brief) when neither
 // transcript nor conversation export is available.
 func TestTransHostHandoverFallbackToBrief(t *testing.T) {
+	t.Parallel()
 	a := newHandoverHost(t, "host-a", "HOST-A")
 	b := newHandoverHost(t, "host-b", "HOST-B")
 	f := newFront(t, HostConfig{Name: a.name, URL: a.hs.URL}, HostConfig{Name: b.name, URL: b.hs.URL})
@@ -339,6 +343,7 @@ func TestTransHostHandoverFallbackToBrief(t *testing.T) {
 // SPEC V0.trans-host-handover, decision 0039: worktree creation for a pushed
 // branch when useWorktree=true on target host.
 func TestTransHostHandoverCreatesWorktreeForPushedBranch(t *testing.T) {
+	t.Parallel()
 	bare := filepath.Join(t.TempDir(), "origin.git")
 	os.MkdirAll(bare, 0o700)
 	runGitTest(t, bare, "init", "--bare", "-b", "main")

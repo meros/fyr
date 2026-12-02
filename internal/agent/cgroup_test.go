@@ -56,6 +56,7 @@ func (a *launchAdapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error)
 }
 
 func TestV080ThreadProcessStartsInItsCgroup(t *testing.T) {
+	t.Parallel()
 	a := &launchAdapter{stubAdapter: &stubAdapter{}}
 	cg := &fakeCgroups{refs: map[string]int{}}
 	m := New(stubHost{cwd: t.TempDir()}, Config{
@@ -78,6 +79,7 @@ func TestV080ThreadProcessStartsInItsCgroup(t *testing.T) {
 }
 
 func TestV080WithoutCgroupsTheLaunchHasNone(t *testing.T) {
+	t.Parallel()
 	a := &launchAdapter{stubAdapter: &stubAdapter{}}
 	m := New(stubHost{cwd: t.TempDir()}, Config{
 		Profile:  func(id string) provider.Profile { return provider.Profile{ID: id, CLI: "stub"} },

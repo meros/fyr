@@ -15,6 +15,7 @@ import (
 // SPEC V0.98 (4): Done on a host record the board shows goes down the
 // record's path, with a receipt; the threads that show it see it done.
 func TestOwnerDoneOnRecordThroughCommand(t *testing.T) {
+	t.Parallel()
 	e, st, _ := bare(t)
 	e.Git = &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	dir := t.TempDir()
@@ -46,6 +47,7 @@ func TestOwnerDoneOnRecordThroughCommand(t *testing.T) {
 // SPEC V0.98 (3): opening the board is a visit: the host returns the time of
 // the visit before and stores this one.
 func TestBoardVisit(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	if prev := e.BoardVisit(); !prev.IsZero() {
 		t.Fatalf("first visit: %v", prev)
@@ -60,6 +62,7 @@ func TestBoardVisit(t *testing.T) {
 // SPEC V0.98 (7): the load pass marks landed changes and landed records
 // done (once, when store.Open migrates a store: V0.versioned-store).
 func TestLoadMarksLandedDone(t *testing.T) {
+	t.Parallel()
 	th := &core.Thread{ID: "t_old", Cwd: "/w", Changes: []core.Change{
 		{ID: "c1", Key: "doc", Kind: core.KindDoc, Title: "Doc", Phase: core.PhaseLanded, PhaseBy: core.ByAgent},
 		{ID: "c2", Key: "wip", Kind: core.KindCode, Title: "Wip", Phase: core.PhaseWorking, PhaseBy: core.ByAgent},
@@ -98,6 +101,7 @@ func TestLoadMarksLandedDone(t *testing.T) {
 // and the receipt are one transaction under the engine's lock, so every
 // send gets the first one's reply and the record logs one mark.
 func TestOwnerDoneOnRecordDoubleSend(t *testing.T) {
+	t.Parallel()
 	e, st, _ := bare(t)
 	e.Git = &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	dir := t.TempDir()
@@ -131,6 +135,7 @@ func TestOwnerDoneOnRecordDoubleSend(t *testing.T) {
 // receipt's insert fails here (a trigger stands in for the crash): the mark
 // is not stored either, and the same command sent again applies once.
 func TestOwnerDoneOnRecordReceiptWithTheRecord(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "fyr.db")
 	st, err := store.Open(path)
 	if err != nil {

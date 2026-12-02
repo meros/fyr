@@ -20,6 +20,7 @@ func names(cs []core.Command) map[string]core.Command {
 // terminal-only ones stay out; the newest list per provider and folder
 // serves a thread without a session, also after a restart.
 func TestCommandsFromInitialize(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	// The thread names its provider, as the clients' New thread does; the
 	// harness runs every profile on the fake.

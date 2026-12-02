@@ -11,6 +11,7 @@ import (
 // SPEC 0.5 V0.38: what the host sends cuts large tool output (4 KB inside a
 // subagent, 16 KB in the main thread) and says so; the store keeps it whole.
 func TestLeanEventCutsToolOutput(t *testing.T) {
+	t.Parallel()
 	big := strings.Repeat("x", 40_000)
 	mk := func(parent any, content any) store.Event {
 		d, _ := json.Marshal(map[string]any{"type": "user", "parent_tool_use_id": parent,
@@ -53,6 +54,7 @@ func TestLeanEventCutsToolOutput(t *testing.T) {
 // SPEC 0.5 V0.38: base64 images in messages (screenshots in tool results) are left out
 // on the wire; the conversation does not draw them and the full event still has them.
 func TestLeanEventDropsImages(t *testing.T) {
+	t.Parallel()
 	img := map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": strings.Repeat("A", 200_000)}}
 	d, _ := json.Marshal(map[string]any{"type": "user", "parent_tool_use_id": nil,
 		"message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "u1", "content": []any{img, map[string]any{"type": "text", "text": "ok"}}}}}})

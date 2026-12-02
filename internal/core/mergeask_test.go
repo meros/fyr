@@ -50,6 +50,7 @@ func hasEvent(res Result, typ string) map[string]any {
 }
 
 func TestMergeAskOnPendingHeadIsHeld(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	th, res := heldAsk(t, now)
 	if len(th.Decisions) != 0 {
@@ -90,6 +91,7 @@ func TestMergeAskOnPendingHeadIsHeld(t *testing.T) {
 }
 
 func TestHeldMergeAskOpensOnGreen(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	green := now.Add(6 * time.Minute)
@@ -116,6 +118,7 @@ func TestHeldMergeAskOpensOnGreen(t *testing.T) {
 }
 
 func TestHeldMergeAskClosesOnRed(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name string
@@ -159,6 +162,7 @@ func TestHeldMergeAskClosesOnRed(t *testing.T) {
 // An ask on a PR that is already red is refused at once with the reason;
 // an ask on a green PR opens at once, as before.
 func TestMergeAskOnRedOrGreenHead(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	ask := func(f func(*PR)) (*Thread, error) {
 		th, _, _, err := Reduce(&Thread{ID: "t1"}, &View{}, askPR(now, f), now)
@@ -187,6 +191,7 @@ func TestMergeAskOnRedOrGreenHead(t *testing.T) {
 // green. The owner is not asked; the agent hears the rule GitHub enforces
 // and its next step, as for a CI failure.
 func TestBlockedMergeAskTellsTheAgentTheRule(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name      string
@@ -230,6 +235,7 @@ func TestBlockedMergeAskTellsTheAgentTheRule(t *testing.T) {
 // and the agent and the owner (the PR's author, who cannot approve it)
 // chased an approval nobody needed.
 func TestBlockedMergeAskNamesReviewThreadsOrApproval(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	rules := []string{"pull_request", "required_status_checks"}
 	cases := []struct {
@@ -290,6 +296,7 @@ func TestBlockedMergeAskNamesReviewThreadsOrApproval(t *testing.T) {
 // Stopped on a failure applies; the agent hears them once, with the next
 // step. A push clears it.
 func TestRefusedMergeTellsTheAgent(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	green := now.Add(5 * time.Minute)

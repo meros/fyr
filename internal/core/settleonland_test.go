@@ -81,6 +81,7 @@ func mergeNotice(th *Thread) *Notice {
 }
 
 func TestMergeAskWithSettleDoesNotWakeOnSuccessAndShowsTheChip(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	th := settleAsk(t, true, false, now)
 	th, _ = landMerge(t, th, true, now.Add(time.Minute))
@@ -111,6 +112,7 @@ func TestMergeAskWithSettleDoesNotWakeOnSuccessAndShowsTheChip(t *testing.T) {
 }
 
 func TestMergeAskWithSettleSettlesOnLandWhenTheProjectSettles(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	th := settleAsk(t, true, true, now)
 	th, _ = landMerge(t, th, true, now.Add(time.Minute))
@@ -128,6 +130,7 @@ func TestMergeAskWithSettleSettlesOnLandWhenTheProjectSettles(t *testing.T) {
 }
 
 func TestMergeAskWithoutSettleStillWakes(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	th := settleAsk(t, false, true, now)
 	th, _ = landMerge(t, th, true, now.Add(time.Minute))
@@ -142,6 +145,7 @@ func TestMergeAskWithoutSettleStillWakes(t *testing.T) {
 }
 
 func TestMergeAskWithSettleFailedMergeWakesAndDrops(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	th := settleAsk(t, true, true, now)
 	th, _ = landMerge(t, th, false, now.Add(time.Minute))
@@ -154,6 +158,7 @@ func TestMergeAskWithSettleFailedMergeWakesAndDrops(t *testing.T) {
 }
 
 func TestMergeAskWithSettleDeclinedOrRedDrops(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	// declined by the owner
 	th := settleAsk(t, true, true, now)
@@ -182,6 +187,7 @@ func TestMergeAskWithSettleDeclinedOrRedDrops(t *testing.T) {
 }
 
 func TestSettleOnlyWithMerge(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	th := prThread(t, landURL, now)
 	if _, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",

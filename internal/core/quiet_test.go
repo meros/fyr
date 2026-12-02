@@ -11,6 +11,7 @@ import (
 
 // SPEC 0.5 V0.46: is a project quiet at a moment, and until when.
 func TestQuietNow(t *testing.T) {
+	t.Parallel()
 	sthlm, err := time.LoadLocation("Europe/Stockholm")
 	if err != nil {
 		t.Fatal(err)
@@ -69,6 +70,7 @@ func TestQuietNow(t *testing.T) {
 
 // SPEC 0.5 V0.46: bad times and days are refused.
 func TestQuietValid(t *testing.T) {
+	t.Parallel()
 	good := []Quiet{{From: "17:00", To: "06:00"}, {From: "0:00", To: "23:59", Days: []string{"mon", "sun"}}}
 	bad := []Quiet{{From: "", To: "06:00"}, {From: "24:00", To: "06:00"}, {From: "17:60", To: "06:00"}, {From: "5pm", To: "06:00"}, {From: "17:00", To: "06:00", Days: []string{"monday"}}}
 	for _, q := range good {
@@ -86,6 +88,7 @@ func TestQuietValid(t *testing.T) {
 // Decision 0014 addendum: several windows. The project is quiet while any
 // holds, and windows that overlap or follow on join into one stretch.
 func TestQuietWindows(t *testing.T) {
+	t.Parallel()
 	sthlm, err := time.LoadLocation("Europe/Stockholm")
 	if err != nil {
 		t.Fatal(err)
@@ -145,6 +148,7 @@ func TestQuietWindows(t *testing.T) {
 // Decision 0014 addendum: the stored single object reads as a list of one;
 // the list, null and an empty list read as they are.
 func TestQuietHoursJSON(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in   string
 		want QuietHours
@@ -188,6 +192,7 @@ func TestQuietHoursJSON(t *testing.T) {
 
 // Decision 0014 addendum: every window is checked, and the error names it.
 func TestQuietHoursValid(t *testing.T) {
+	t.Parallel()
 	ok := QuietHours{{From: "17:00", To: "06:00"}, {From: "00:00", To: "00:00", Days: []string{"sat", "sun"}}}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
@@ -217,6 +222,7 @@ func quietNow(qs QuietHours, t time.Time) bool {
 // V0.quiet-lift: a lift reads like quietNow, at most a day ahead, and while
 // it runs the project is not quiet, whatever its windows and quietNow say.
 func TestQuietLift(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 13, 18, 0, 0, 0, time.UTC)
 	if got, err := ParseQuietLift(now.Add(30*time.Minute).Format(time.RFC3339), now); err != nil || got == nil || !got.Equal(now.Add(30*time.Minute)) {
 		t.Fatalf("30 min: %v %v", got, err)

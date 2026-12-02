@@ -46,6 +46,7 @@ func openEngine(t *testing.T) (*Engine, *store.Store, string) {
 // V0.persist-runtime-state: the runaway limits of thread_new and
 // thread_send (V0.22) are not reset by a restart.
 func TestThreadToolLimitsSurviveRestart(t *testing.T) {
+	t.Parallel()
 	e, st, dir := openEngine(t)
 	now := time.Now()
 	for i := 0; i < 12; i++ {
@@ -72,6 +73,7 @@ func TestThreadToolLimitsSurviveRestart(t *testing.T) {
 // resets already announced survive a restart, so the wake at the reset is
 // neither lost nor sent twice (V0.quota-reset-wake).
 func TestQuotaResetsSurviveRestart(t *testing.T) {
+	t.Parallel()
 	e, st, dir := openEngine(t)
 	now := time.Now().UTC().Truncate(time.Second)
 	reset := now.Add(2 * time.Hour)
@@ -101,6 +103,7 @@ func TestQuotaResetsSurviveRestart(t *testing.T) {
 // V0.persist-runtime-state: the rerun cap (decision 0036 (F)) counts kills
 // from before a restart.
 func TestRerunKillsSurviveRestart(t *testing.T) {
+	t.Parallel()
 	e, st, dir := openEngine(t)
 	now := time.Now()
 	e.mu.Lock()
@@ -120,6 +123,7 @@ func TestRerunKillsSurviveRestart(t *testing.T) {
 // V0.survive-update: a hold told once that its job is heavier than predicted
 // (decision 0029 S3) is not told again after a restart; a new hold is.
 func TestSlotOverToldSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	told := 0
 	over := func(string) (string, float64, float64, bool) { told++; return "build", 40, 20, true }
 	e, st, dir := openEngine(t)

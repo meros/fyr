@@ -13,6 +13,7 @@ import (
 // Stop. The owner's Stop then made the CLI kill every background agent, the
 // agent was not told, and the strip read "finished".
 func TestSubagentOutputIsNotARun(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, 0)
 	id := h.create("agentwork")
 	h.wait(id, "the turn that launched the agent ended", func(t core.Thread, _ core.Attention) bool {
@@ -37,6 +38,7 @@ func TestSubagentOutputIsNotARun(t *testing.T) {
 // stopped, never finished, and the agent is told with its next message
 // which one ended, so it can start it again.
 func TestStopNamesTheBackgroundAgentsItEnded(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, 0)
 	id := h.create("agentwork")
 	h.wait(id, "the turn that launched the agent ended", func(t core.Thread, _ core.Attention) bool {

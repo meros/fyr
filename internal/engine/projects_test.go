@@ -56,6 +56,7 @@ func gitRemote(t *testing.T, dir, url string) {
 // folder}; project.create {folder} makes the project and every unfiled
 // thread in that folder or below joins it.
 func TestNoAutoProjectAndCreate(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	repo := filepath.Join(h.dir, "lasso-app")
 	gitInit(t, repo)
@@ -99,6 +100,7 @@ func TestNoAutoProjectAndCreate(t *testing.T) {
 // SPEC 0.5 V0.23: project.update changes the identity; the beam amber is
 // refused.
 func TestProjectUpdate(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ws := filepath.Join(h.dir, "acme")
 	os.MkdirAll(filepath.Join(ws, "web"), 0o755)
@@ -127,6 +129,7 @@ func TestProjectUpdate(t *testing.T) {
 // SPEC 0.5 V0.55: at start a thread not filed by hand lands in the project
 // whose folder covers it, and a thread whose project is gone loses it.
 func TestMatchAtLoad(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	c := h.cmd("project.create", "", core.Args{"name": "Here", "folder": h.dir})
 	pid := c.Result.(map[string]any)["id"].(string)
@@ -158,6 +161,7 @@ func TestMatchAtLoad(t *testing.T) {
 // SPEC 0.5 V0.23, V0.55: a project needs no folder; threads are filed into
 // it by hand, and folder matching keeps the choice.
 func TestProjectWithoutFolderAndManualFiling(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.cmd("project.create", "", core.Args{"name": "Here", "folder": h.dir})
 	r := h.e.Command(api.Cmd{CommandID: "p1", Action: "project.create", Args: core.Args{"name": "Garden"}})
@@ -209,6 +213,7 @@ func TestHomeGitRootMakesNoProject(t *testing.T) {
 // its project. (Found
 // live: a project made with the typo /home/owner/… matched nothing.)
 func TestFolderChecksAndRematch(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	repo := filepath.Join(h.dir, "src", "fyr")
 	os.MkdirAll(repo, 0o755)
@@ -274,6 +279,7 @@ func TestHomeFolderThreadHasNoProject(t *testing.T) {
 // that thread by hand; other unfiled threads in the same folder join it by
 // matching. An unknown thread is a 404 and makes nothing.
 func TestCreateAndFile(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	dir := filepath.Join(h.dir, "Garden")
 	os.MkdirAll(dir, 0o755)
@@ -305,6 +311,7 @@ func TestCreateAndFile(t *testing.T) {
 // SPEC 0.5 V0.30: thread.setProject with an empty projectId unfiles the
 // thread; it counts as filed by hand, so matching leaves it unfiled.
 func TestUnfile(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	repo := filepath.Join(h.dir, "lasso-app")
 	os.MkdirAll(repo, 0o755)
@@ -328,6 +335,7 @@ func TestUnfile(t *testing.T) {
 // the filed-by-hand mark, then matching runs, so a thread inside another
 // project's folder lands there. The stream says {id, deleted: true}.
 func TestProjectDelete(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	outer := filepath.Join(h.dir, "work")
 	inner := filepath.Join(outer, "app")
@@ -387,6 +395,7 @@ func TestProjectDelete(t *testing.T) {
 // #42: a project carries rev, a stamp of when its DTO was built, so a client
 // keeps the newer of a snapshot and a stream frame that crossed it.
 func TestProjectRev(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	c := h.cmd("project.create", "", core.Args{"name": "App"})
 	pid := c.Result.(map[string]any)["id"].(string)
@@ -434,6 +443,7 @@ func TestProjectRev(t *testing.T) {
 // an event on the project, and the thread it files reduced in the same step
 // as its own Input.
 func TestProjectInputOnPath(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	th := h.create("recept")
 	var ids []any
@@ -464,6 +474,7 @@ func TestProjectInputOnPath(t *testing.T) {
 
 // Decision 0034: a project says its folder's origin, read without running git.
 func TestProjectRepo(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[core]\n\turl = no\n[remote \"upstream\"]\n\turl = git@github.com:x/other.git\n[remote \"origin\"]\n\turl = git@github.com:x/fyr.git\n"), 0o644)
@@ -479,6 +490,7 @@ func TestProjectRepo(t *testing.T) {
 // same write and is refused, with the thread named, while one of them asks;
 // a new message brings only that thread back; unarchive brings the rest.
 func TestProjectArchive(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	sub := filepath.Join(h.dir, "asking")
 	os.MkdirAll(sub, 0o755)

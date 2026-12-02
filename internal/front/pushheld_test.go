@@ -46,6 +46,7 @@ func (p *fakePush) take() []push.Payload {
 // restart, and the window's end sends one summary of what still needs the
 // owner; a thread seen meanwhile is left out.
 func TestQuietHoursEndWithOneSummary(t *testing.T) {
+	t.Parallel()
 	kv, p := heldKV{}, &fakePush{}
 	f := heldFront(t, kv, p)
 	now := time.Now()
@@ -83,6 +84,7 @@ func TestQuietHoursEndWithOneSummary(t *testing.T) {
 // V0.push-summary-batch: nothing at the window's end when all of it was seen
 // or settled; one thread left is its own push, which opens it.
 func TestQuietHoursEndQuietWhenAllSeen(t *testing.T) {
+	t.Parallel()
 	p := &fakePush{}
 	f := heldFront(t, heldKV{}, p)
 	end := time.Now().Add(time.Hour)
@@ -110,6 +112,7 @@ func TestQuietHoursEndQuietWhenAllSeen(t *testing.T) {
 // into one push BatchEvery later; asking still pushes at once; a beat drops
 // what was collected before it.
 func TestAwayBatch(t *testing.T) {
+	t.Parallel()
 	p := &fakePush{}
 	f := heldFront(t, heldKV{}, p)
 	now := time.Now()

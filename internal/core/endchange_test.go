@@ -28,6 +28,7 @@ func prThread(t *testing.T, url string, now time.Time) *Thread {
 // abandoned (observed) with that note, nothing polls the URL, and the
 // built-in Merge goes away.
 func TestMissingPREndsTheChange(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := prThread(t, url, now)
@@ -66,6 +67,7 @@ func TestMissingPREndsTheChange(t *testing.T) {
 // V0.72 (2): the owner ends an observed change; the agent cannot, and
 // cannot move it again afterwards; a later fact does not move it either.
 func TestOwnerEndsAnObservedChange(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := prThread(t, url, now)
@@ -112,6 +114,7 @@ func TestOwnerEndsAnObservedChange(t *testing.T) {
 // V0.72 (2): the default end is abandoned, and the thread offers the
 // command only while a change has not ended.
 func TestOwnerEndDefaultsToAbandoned(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
 	if why := Registry[KindChangeEnd].Available(th, &View{}, now); why == "" {

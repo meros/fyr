@@ -54,6 +54,7 @@ func runCard(t *testing.T, th *Thread, id string, m int, ok, keepRunning bool, e
 }
 
 func TestRunCardKeepsItsRunPastTheRunsCap(t *testing.T) {
+	t.Parallel()
 	th := cardsThread(t, 12)
 	// run-1 is still running; run-2 succeeded; the other ten run after them.
 	th = runCard(t, th, "run-1", 1, true, true, nil)
@@ -91,6 +92,7 @@ func TestRunCardKeepsItsRunPastTheRunsCap(t *testing.T) {
 // card sends after Fyr's confirmation (V0.run-card-rerun). A failed one runs
 // again from its button.
 func TestRunCardRerunNeedsConfirmation(t *testing.T) {
+	t.Parallel()
 	th := cardsThread(t, 2)
 	th = runCard(t, th, "run-1", 1, true, false, nil)
 	th = runCard(t, th, "run-2", 2, false, false, nil)
@@ -110,6 +112,7 @@ func TestRunCardRerunNeedsConfirmation(t *testing.T) {
 // SPEC V0.run-card-keeps-run (3): the action event of a press records its
 // commandId, beside the actor and the front.
 func TestActionEventRecordsCommandID(t *testing.T) {
+	t.Parallel()
 	th := cardsThread(t, 1)
 	o := th.Offers[0]
 	_, _, res, err := Reduce(th, nil, Input{Source: FromOwner, Kind: KindActionPress, Thread: th.ID, CmdID: "cmd-1", Actor: "device:dev_1", Front: "FRNT-0000-0000-0000", Args: Args{"on": OnThread, "action": o.ID, "digest": o.Digest}}, at(3))

@@ -190,6 +190,7 @@ func hasEvent(evs []store.Event, typ, contains string) bool {
 
 // SPEC 0.5 V0.3, 6.2: a run goes working → done, with its timeline.
 func TestRunLifecycle(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello there")
 	th := h.wait(id, "done", state(core.Done))
@@ -208,6 +209,7 @@ func TestRunLifecycle(t *testing.T) {
 
 // SPEC I7: the same command id twice changes state once.
 func TestCommandExactlyOnce(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	r1 := h.cmdID("same", "thread.create", "", core.Args{"cwd": h.dir, "text": "x"})
 	r2 := h.cmdID("same", "thread.create", "", core.Args{"cwd": h.dir, "text": "x"})
@@ -219,6 +221,7 @@ func TestCommandExactlyOnce(t *testing.T) {
 // SPEC 5.6, 13.2: AskUserQuestion becomes an ask Decision; the answer
 // reaches the agent.
 func TestAskRoundTrip(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("ask")
 	th := h.wait(id, "asking", state(core.Asking))
@@ -241,6 +244,7 @@ func TestAskRoundTrip(t *testing.T) {
 
 // SPEC 0.5 V0.3: an interrupt ends the run without a failure.
 func TestInterruptIsNotAFailure(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hang")
 	h.wait(id, "working with activity", func(t core.Thread, a core.Attention) bool {
@@ -257,6 +261,7 @@ func TestInterruptIsNotAFailure(t *testing.T) {
 
 // SPEC 0.5 V0.3, 3.3: an API error is failed with class api; Retry resumes.
 func TestFailureAndRetry(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("fail")
 	th := h.wait(id, "failed", state(core.Failed))
@@ -279,6 +284,7 @@ func TestFailureAndRetry(t *testing.T) {
 
 // SPEC 0.5 V0.3: a crash during a run is failed with class process and the stderr tail.
 func TestCrashIsAFailure(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("crash")
 	th := h.wait(id, "failed", state(core.Failed))
@@ -289,6 +295,7 @@ func TestCrashIsAFailure(t *testing.T) {
 
 // SPEC 0.5 V0.7: an idle process stops; the next message resumes the same session.
 func TestIdleStopAndResume(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, 150*time.Millisecond)
 	id := h.create("first")
 	th := h.wait(id, "done", state(core.Done))
@@ -312,6 +319,7 @@ func TestIdleStopAndResume(t *testing.T) {
 
 // SPEC 0.5 V0.6: a host restart turns live work into failed/restart.
 func TestRestartRecovery(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hang")
 	h.wait(id, "running", runLive)
@@ -334,6 +342,7 @@ func TestRestartRecovery(t *testing.T) {
 // SPEC 0.5 V0.90: a restart of fyrd keeps the agent's turn and its open
 // question; the next fyrd adopts the process and the answer reaches it.
 func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
+	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
 	srv := &rnr.Server{Logf: t.Logf}
 	if err := srv.Listen(sock); err != nil {
@@ -388,6 +397,7 @@ func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
 // list missed it) never starts a second one: the next send finds the
 // runner's process for the thread and links to it.
 func TestRunnerNeverStartsASecondProcess(t *testing.T) {
+	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
 	srv := &rnr.Server{Logf: t.Logf}
 	if err := srv.Listen(sock); err != nil {
@@ -419,6 +429,7 @@ func TestRunnerNeverStartsASecondProcess(t *testing.T) {
 
 // SPEC 0.5 V0.8: gh pr create output links the PR.
 func TestPRLinkedFromGhPrCreate(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("pr")
 	th := h.wait(id, "pr", func(t core.Thread, _ core.Attention) bool { return t.MainPR() != nil })
@@ -429,6 +440,7 @@ func TestPRLinkedFromGhPrCreate(t *testing.T) {
 
 // SPEC 0.5 V0.12, 12.3: the gate hook denies gh pr merge with the redirect.
 func TestGateHookDeniesMerge(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("gate")
 	th := h.wait(id, "done", state(core.Done))
@@ -440,6 +452,7 @@ func TestGateHookDeniesMerge(t *testing.T) {
 // SPEC 0.5 V0.12, 5.10: change_request merge on a PR URL → asking → approve runs once → the
 // agent gets the result in a new turn.
 func TestEffectMergeLoop(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("merge https://github.com/acme/app/pull/42")
 	// V0.136: the ask waits for CI on its head; the owner is not asked yet
@@ -477,6 +490,7 @@ func TestEffectMergeLoop(t *testing.T) {
 
 // SPEC 5.10: a declined effect is reported to the agent and never runs.
 func TestEffectDeclined(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("merge https://github.com/acme/app/pull/7")
 	h.wait(id, "held", func(t core.Thread, a core.Attention) bool { return len(t.HeldAsks) == 1 && !t.Running })
@@ -493,6 +507,7 @@ func TestEffectDeclined(t *testing.T) {
 
 // SPEC 0.5 V0.2: rev increases on every change, also across a restart.
 func TestRevIsMonotonic(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -523,6 +538,7 @@ func TestRevIsMonotonic(t *testing.T) {
 
 // SPEC 0.5 V0.2: events page back with before.
 func TestEventsBefore(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -539,6 +555,7 @@ func TestEventsBefore(t *testing.T) {
 
 // SPEC 0.5 V0.2: the branch of the checkout is read after each run.
 func TestBranchObserved(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	for _, args := range [][]string{{"init", "-q", "-b", "feat/lasso"}, {"commit", "-q", "--allow-empty", "-m", "x"}} {
 		cmd := exec.Command("git", args...)
@@ -555,6 +572,7 @@ func TestBranchObserved(t *testing.T) {
 // SPEC 16.2 MCP binding: the token works from the moment the process
 // starts, because the CLI connects its MCP servers before initialize.
 func TestMCPTokenValidAtStartup(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("mcpstatus")
 	th := h.wait(id, "done", state(core.Done))
@@ -566,6 +584,7 @@ func TestMCPTokenValidAtStartup(t *testing.T) {
 // SPEC 0.5 V0.15: the host pushes when a thread enters asking or failed,
 // once per transition; a snapshot or a visit does not push again.
 func TestAttentionTransitionsNotify(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	var mu sync.Mutex
 	got := []string{}
@@ -608,6 +627,7 @@ func TestAttentionTransitionsNotify(t *testing.T) {
 
 // SPEC 0.5 V0.15: a host restart does not push old states again.
 func TestRestartDoesNotRenotify(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("fail")
 	h.wait(id, "failed", state(core.Failed))
@@ -629,6 +649,7 @@ func TestRestartDoesNotRenotify(t *testing.T) {
 // SPEC 6.2, 0.5 V0.3: a turn the CLI starts on its own (a background task
 // finished) is a run too: working while it goes, done when it ends.
 func TestTurnWithoutUserMessageIsARun(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("bg")
 	h.wait(id, "working again in the second turn", func(t core.Thread, _ core.Attention) bool {
@@ -649,6 +670,7 @@ func TestTurnWithoutUserMessageIsARun(t *testing.T) {
 // SPEC 0.5 V0.16: a background agent keeps the thread waiting after the
 // turn; it is done when the agent completes; the timeline has both ends.
 func TestBackgroundAgentWaiting(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("agentbg")
 	th := h.wait(id, "waiting with activity", func(t core.Thread, a core.Attention) bool {
@@ -669,6 +691,7 @@ func TestBackgroundAgentWaiting(t *testing.T) {
 
 // SPEC 0.5 V0.16: running tasks become stopped when the host restarts.
 func TestRestartStopsTasks(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("agentbg")
 	h.wait(id, "waiting", state(core.Waiting))
@@ -686,6 +709,7 @@ func TestRestartStopsTasks(t *testing.T) {
 // SPEC 0.5 V0.13, V0.16: a deploy drains background agents too, so the
 // engine reports a waiting thread as busy.
 func TestRunningIncludesBackgroundTasks(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("agentbg")
 	h.wait(id, "waiting", state(core.Waiting))
@@ -698,6 +722,7 @@ func TestRunningIncludesBackgroundTasks(t *testing.T) {
 // SPEC 0.5 V0.18: an image goes inline and every attachment is listed with
 // its path; the user event records them.
 func TestAttachmentsReachTheAgent(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	png, _ := h.att.Save("shot.png", "image/png", strings.NewReader("\x89PNG fake"))
 	pdf, _ := h.att.Save("report.pdf", "application/pdf", strings.NewReader("%PDF-1.7"))
@@ -728,6 +753,7 @@ func TestAttachmentsReachTheAgent(t *testing.T) {
 // own, not the 10 minutes of other effects (found live: "context deadline
 // exceeded" while the requesting thread was still working).
 func TestEffectDeadlines(t *testing.T) {
+	t.Parallel()
 	if d := core.FyrEffects[core.FyrDeploy].Timeout; d < 45*time.Minute {
 		t.Fatalf("deploy deadline %s is shorter than build, test and a 30 min drain", d)
 	}
@@ -740,6 +766,7 @@ func TestEffectDeadlines(t *testing.T) {
 // V0.43); the result is an effect.result by the owner and, like every fyr
 // action's result (V0.60 (4)), it is sent to the agent.
 func TestOwnerMergeFromTab(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("pr")
 	h.wait(id, "pr", func(t core.Thread, _ core.Attention) bool { return t.MainPR() != nil })
@@ -779,6 +806,7 @@ func TestOwnerMergeFromTab(t *testing.T) {
 
 // SPEC 0.5 V0.43: Merge and Re-run are unavailable without an open, mergeable PR.
 func TestOwnerPRActionsUnavailable(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -818,6 +846,7 @@ func TestOwnerPRActionsUnavailable(t *testing.T) {
 // #32: the wire DTO keeps "pr" and "settleWhenMerged" for the client,
 // derived from the main change; every PR is on the Changes board.
 func TestDTOPRIsTheMainChange(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -855,6 +884,7 @@ func TestDTOPRIsTheMainChange(t *testing.T) {
 // and project, derived from the thread's Settle and Live and its project;
 // thread.settle itself is not sent.
 func TestDTODerivesSettleViewAndProject(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.cmd("project.create", "", core.Args{"name": "Kök", "folder": h.dir})
 	id := h.create("hello")
@@ -891,6 +921,7 @@ func TestDTODerivesSettleViewAndProject(t *testing.T) {
 // the live thread's process keeps its pending question, and the live fyrd
 // still gets it and its answer reaches the CLI.
 func TestAdoptLeavesAnotherInstallsProcesses(t *testing.T) {
+	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
 	srv := &rnr.Server{Logf: t.Logf}
 	if err := srv.Listen(sock); err != nil {

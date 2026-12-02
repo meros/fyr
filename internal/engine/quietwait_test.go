@@ -67,6 +67,7 @@ func (r *quietRig) task() core.Task {
 // The 18 Nov stall: the awaited work is over, the wait never ends. The agent
 // is woken, once, and the thread shows what it waits for and since when.
 func TestStuckBackgroundWaitWakesTheAgentOnce(t *testing.T) {
+	t.Parallel()
 	r := newQuietRig(t, "bgstuck")
 	if got := r.reason(); got != "Running in background: Wait for both experiments to finish" {
 		t.Fatalf("reason %q", got)
@@ -93,6 +94,7 @@ func TestStuckBackgroundWaitWakesTheAgentOnce(t *testing.T) {
 }
 
 func TestBusyBackgroundJobIsNeverCalledStuck(t *testing.T) {
+	t.Parallel()
 	r := newQuietRig(t, "bgstuck")
 	for range 6 { // a build with pauses shorter than QuietAfter
 		r.pass(4, 0.01)
@@ -104,6 +106,7 @@ func TestBusyBackgroundJobIsNeverCalledStuck(t *testing.T) {
 }
 
 func TestQuietMarkClearsWhenTheJobWorksAgain(t *testing.T) {
+	t.Parallel()
 	r := newQuietRig(t, "bgstuck")
 	r.pass(7, 0)
 	r.h.wait(r.id, "told", func(th core.Thread, _ core.Attention) bool { return r.told() == 1 && !th.Running })
@@ -116,6 +119,7 @@ func TestQuietMarkClearsWhenTheJobWorksAgain(t *testing.T) {
 }
 
 func TestMonitorAndFrozenWorkAreNotStuck(t *testing.T) {
+	t.Parallel()
 	m := newQuietRig(t, "bgmonitor")
 	m.pass(30, 0)
 	if m.told() != 0 {
@@ -134,6 +138,7 @@ func TestMonitorAndFrozenWorkAreNotStuck(t *testing.T) {
 
 // A suspended host measures nothing: the first look after it starts over.
 func TestAGapInTheClockIsNotQuiet(t *testing.T) {
+	t.Parallel()
 	r := newQuietRig(t, "bgstuck")
 	r.pass(2, 0)
 	r.skew.Add(int64(2 * time.Hour))
@@ -148,6 +153,7 @@ func TestAGapInTheClockIsNotQuiet(t *testing.T) {
 // a deploy or a job. A command that visibly waits on a remote system is
 // left alone for QuietRemoteAfter, and then told once like any other.
 func TestRemoteWaitIsToldMuchLater(t *testing.T) {
+	t.Parallel()
 	r := newQuietRig(t, "bgremote")
 	if !r.task().RemoteWait {
 		t.Fatalf("not read as a remote wait: %+v", r.task())
@@ -170,6 +176,7 @@ func TestRemoteWaitIsToldMuchLater(t *testing.T) {
 
 // A local wait keeps the short count.
 func TestLocalWaitIsNotARemoteWait(t *testing.T) {
+	t.Parallel()
 	r := newQuietRig(t, "bgstuck")
 	if r.task().RemoteWait {
 		t.Fatalf("a local loop read as a remote wait: %+v", r.task())

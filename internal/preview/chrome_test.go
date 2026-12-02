@@ -14,6 +14,7 @@ import (
 // SPEC 0.5 V0.19: one long-lived Chrome takes screenshots at a size; a
 // second shot reuses the browser and is fast.
 func TestShootRealChrome(t *testing.T) {
+	t.Parallel()
 	bin := FindChrome()
 	if bin == "" {
 		t.Skip("no Chrome on this host")

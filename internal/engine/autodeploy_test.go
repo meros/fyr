@@ -78,6 +78,7 @@ func deployCalls(h *harness) []core.EffectReq {
 // commit; a held ask waits for the owner with a line that says why; the
 // owner turns the setting off, and it outlives a restart.
 func TestAutoDeployByTheSetting(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	g := &gate{}
 	h.e.DeployGate = g.check
@@ -139,6 +140,7 @@ func TestAutoDeployByTheSetting(t *testing.T) {
 // SPEC V0.111 (4): one deploy at a time. While one runs, a second ask gets
 // the wait line once and runs when the first ends.
 func TestAutoDeployOneAtATime(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	g := &gate{}
 	h.e.DeployGate = g.check
@@ -190,6 +192,7 @@ func TestAutoDeployOneAtATime(t *testing.T) {
 // V0.one-tool-vocabulary: a thread that is not on Fyr's own repo cannot ask
 // to deploy Fyr; the refusal names run_request.
 func TestFyrDeployAskOnlyOnFyrsRepo(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

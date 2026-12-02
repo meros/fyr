@@ -10,6 +10,7 @@ import (
 // CLI runs a command only when its text starts with "/", and notices in
 // front of it made the command plain text. They stay for the run's hooks.
 func TestSlashCommandTakesNoTurnNotices(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		text string
 		take bool

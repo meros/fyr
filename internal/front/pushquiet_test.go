@@ -11,6 +11,7 @@ import (
 // SPEC V0.200: a thread the host marks as an auto-merge at work sends no
 // push; the same move on an unmarked thread does.
 func TestFrontSendsNoPushForAnAutoMerge(t *testing.T) {
+	t.Parallel()
 	a := fullHost(t, "a", "pa")
 	p := &fakePush{}
 	fs := startFront(t, Options{Push: p, NotifyDelay: 1}, HostConfig{Name: "a", URL: a.hs.URL})

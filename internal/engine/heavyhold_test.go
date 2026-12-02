@@ -58,6 +58,7 @@ func countTold(e *Engine, id, what string) int {
 // A full pool: the call waits in the queue, shown as queued, and runs when
 // the slot is its own, with one line on why time passed and no wake.
 func TestHeavyHoldAQueuedCallRunsOnItsGrantWithoutADenyOrAWake(t *testing.T) {
+	t.Parallel()
 	e, now, a, b := heavyEngine(t, 1)
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"}); r != "" {
 		t.Fatalf("a: %q", r)
@@ -96,6 +97,7 @@ func TestHeavyHoldAQueuedCallRunsOnItsGrantWithoutADenyOrAWake(t *testing.T) {
 // Past the cap the call falls back to today's deny; the place is kept and the
 // grant then wakes the thread once.
 func TestHeavyHoldPastTheCapDeniesOnceAndTheGrantWakesOnce(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyHoldCap = 20 * time.Millisecond
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
@@ -115,6 +117,7 @@ func TestHeavyHoldPastTheCapDeniesOnceAndTheGrantWakesOnce(t *testing.T) {
 // The owner's Stop or message ends the wait at once: a short deny that says
 // the place is kept, and the grant later wakes the thread once.
 func TestHeavyHoldTheOwnersStopEndsTheWaitAndKeepsThePlace(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	ctx, cancel := context.WithCancelCause(context.Background())
@@ -134,6 +137,7 @@ func TestHeavyHoldTheOwnersStopEndsTheWaitAndKeepsThePlace(t *testing.T) {
 // The process's end (a settle, an archive, an exit) drops the thread from the
 // queue: nothing is left to wake, and the next thread gets the slot.
 func TestHeavyHoldAProcessEndLeavesTheQueue(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -151,6 +155,7 @@ func TestHeavyHoldAProcessEndLeavesTheQueue(t *testing.T) {
 
 // EndHeldCalls (the queue's Cancel) ends the wait with its reason.
 func TestHeavyHoldEndHeldCallsDeniesWithTheReason(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	ch := admitAsync(t, e, context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "tu2"})
@@ -166,6 +171,7 @@ func TestHeavyHoldEndHeldCallsDeniesWithTheReason(t *testing.T) {
 // Memory short: the gate holds a new command of an admitted thread in its
 // call; the gate's release runs it, with no "Memory has recovered" wake.
 func TestHeavyHoldTheGatesReleaseRunsTheHeldCall(t *testing.T) {
+	t.Parallel()
 	e, now, a, _ := heavyEngine(t, 2)
 	free := 0.5
 	e.SlotPolicy = resource.DefaultPolicy
@@ -202,6 +208,7 @@ func TestHeavyHoldTheGatesReleaseRunsTheHeldCall(t *testing.T) {
 // A call denied with its place kept is still owed its wake when another held
 // call of the thread (a subagent's) takes the grant: both hear of it.
 func TestHeavyHoldAnOwedWakeIsNotSwallowedByAnotherHeldCall(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	ctx, cancel := context.WithCancelCause(context.Background())

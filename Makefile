@@ -31,10 +31,14 @@ go:
 # GNU make before 4.0 (macOS's /usr/bin/make is 3.81) has no --output-sync; its output then interleaves.
 SYNC := $(if $(filter 3.%,$(MAKE_VERSION)),,--output-sync=target)
 
+# V0.make-test-speed: make test is the quick local check. The web checks and the e2e tests skip when their inputs match a
+# run that passed (scripts/testcache.sh, like go test's cache; NOCACHE=1 runs them all), and the layout test runs the
+# phone screens at 390 x 844 only, in 4 tabs (half the memory of 8). make test-ci, the gate, caches nothing and runs
+# every size.
 test: web-deps
 	cd web && npm run build
-	$(MAKE) -j7 $(SYNC) go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout
-	$(MAKE) web-auth # alone: beside the layout test its Chrome and Go build break the long-task budget
+	$(MAKE) -j7 $(SYNC) go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout CACHED=1 LAYOUT_SIZES=390x844 LAYOUT_TABS=4
+	$(MAKE) web-auth CACHED=1 # alone: beside the layout test its Chrome and Go build break the long-task budget and raise the memory peak
 
 # The CI gate (pr.yml, test.yml, scripts/ci-local.sh): make test's parts with the layout timing budgets on. The budgets
 # measure wall time, so the Go side runs first and the web side after it, never beside it.
@@ -56,6 +60,13 @@ go-fmt:
 go-test:
 	go test ./...
 
+# CACHED=1 (make test) runs a target through scripts/testcache.sh with the inputs named; otherwise the command runs as is.
+cached = $(if $(CACHED),scripts/testcache.sh $(1) $(2) --,)
+CHROME_VERSION := 'cmd:"$${FYR_CHROME:-google-chrome}" --version || true'
+WEB_INPUTS := web 'cmd:node --version'
+LAYOUT_SIZES ?=
+LAYOUT_TABS ?=
+
 # A fresh checkout (CI) has no web/node_modules; install them from the lock file once.
 web-deps: node-lts
 	cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund --silent; }
@@ -68,23 +79,23 @@ test-web: web-deps
 	cd web && npm run typecheck && npm run lint && npm test && npm run build && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) npm run test:layout && npm run test:auth
 
 web-typecheck: web-deps
-	cd web && npm run typecheck
+	$(call cached,web-typecheck,$(WEB_INPUTS)) sh -c 'cd web && npm run typecheck'
 
 # V0.lint-gates: the rules of hooks and exhaustive deps (web/.oxlintrc.json); a warning fails too.
 web-lint: web-deps
-	cd web && npm run lint
+	$(call cached,web-lint,$(WEB_INPUTS)) sh -c 'cd web && npm run lint'
 
 web-unit: web-deps
-	cd web && npm test
+	$(call cached,web-unit,$(WEB_INPUTS)) sh -c 'cd web && npm test'
 
 # Runs against the web/dist already built (make test builds it first).
 web-layout: web-deps
-	cd web && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) npm run test:layout
+	$(call cached,web-layout,web/dist web/test/layout.e2e.mjs web/test/fixtures $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) FYR_LAYOUT_SIZES=$(LAYOUT_SIZES) FYR_LAYOUT_TABS=$(LAYOUT_TABS) npm run test:layout'
 
 # Decision 0030 (4.5): sign-in in a real browser, against scratch fyrds and a fake tailscaled (internal/testkit/authtest).
 # Needs web/dist built (the fyrd it builds embeds it) and Go on the PATH.
 web-auth: web-deps
-	cd web && npm run test:auth
+	$(call cached,web-auth,web/dist web/test/auth.e2e.mjs go 'cmd:go version' $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && npm run test:auth'
 
 test-timing: web-deps
 	cd web && npm run build && FYR_LAYOUT_TIMING=1 npm run test:layout

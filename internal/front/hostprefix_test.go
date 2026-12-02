@@ -207,6 +207,7 @@ func getJSON(t *testing.T, url string, v any) int {
 // Test 3 (Go): one id on two hosts is two records; a call reaches only the host
 // the path names.
 func TestPrefixReachesOnlyTheNamedHost(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 
@@ -257,6 +258,7 @@ func probedPaths(name string, hs ...*fakeHost) []string {
 
 // Test 2 (an unknown id, with the reads of each kind): 404 no-host, reaching no host.
 func TestUnknownHostIsNotFoundAndReachesNoHost(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	for _, p := range []string{"/threads/t_same/events", "/state", "/providers", "/previews/p1/app.js"} {
@@ -286,6 +288,7 @@ func TestUnknownHostIsNotFoundAndReachesNoHost(t *testing.T) {
 // from the front's cache with X-Fyr-Read-At; a command is 503 host-offline with
 // the link; nothing goes to the other host.
 func TestOfflineHostIsServedFromTheCache(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	// read the settings page once while it is up, so the cache holds it
@@ -361,6 +364,7 @@ func TestOfflineHostIsServedFromTheCache(t *testing.T) {
 
 // /api/front/state: what belongs to no host, and every host with its id and link.
 func TestFrontStateListsHostsByIdWithTheirLink(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	var st map[string]any
@@ -392,6 +396,7 @@ func TestFrontStateListsHostsByIdWithTheirLink(t *testing.T) {
 // Test 3 (Go, stream) and 2.4: one stream; every frame from a host carries
 // host: <id>, so a thread with the same id on two hosts is two frames.
 func TestFrontStreamNamesTheHostOnEveryFrame(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	resp, err := http.Get(fs.URL + "/api/front/stream")
@@ -455,6 +460,7 @@ func TestFrontStreamNamesTheHostOnEveryFrame(t *testing.T) {
 // and reaches no host, whichever host is first; an unknown id is 404 no-host
 // and reaches no host. Each fake host counts the requests that reach it.
 func TestNoDefaultHost(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	f, fs := startFakes(t, "", one, two)
 
@@ -522,6 +528,7 @@ func TestNoDefaultHost(t *testing.T) {
 // A preview page's relative URLs resolve under the prefix, and nothing is
 // remembered by the front: a restart changes nothing.
 func TestPreviewFilesFollowThePrefixAcrossARestart(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	code, _, page := probeGet(t, fs.URL+"/api/h/"+idTwo+"/previews/p1/")
@@ -539,6 +546,7 @@ func TestPreviewFilesFollowThePrefixAcrossARestart(t *testing.T) {
 // Same id on two hosts in the state each host gives: the host's own shape,
 // the host's own rev, not stamped.
 func TestHostStateIsTheHostsOwn(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	for _, c := range []struct{ id, name string }{{idOne, "one"}, {idTwo, "two"}} {
@@ -560,6 +568,7 @@ func TestHostStateIsTheHostsOwn(t *testing.T) {
 // The same thread id on two hosts is two threads on the stream: the second
 // whole frame is not a patch against the first host's.
 func TestFrontStreamKeepsTwoThreadsWithOneId(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	resp, err := http.Get(fs.URL + "/api/front/stream")
@@ -597,6 +606,7 @@ func TestFrontStreamKeepsTwoThreadsWithOneId(t *testing.T) {
 
 // front.hostOrder takes host ids and refuses one the front does not follow.
 func TestFrontCommandOrdersHostsByID(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	order := func() []string {
@@ -633,6 +643,7 @@ func TestFrontCommandOrdersHostsByID(t *testing.T) {
 
 // /api/front/presence names the host: the focus goes to that host and to no other.
 func TestFrontPresenceFocusesTheNamedHost(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	if code, _ := probePost(t, fs.URL+"/api/front/presence", `{"host":"ZZZZ-9999-ZZZZ-9999","threadId":"t_same","device":"d1"}`); code != 404 {
@@ -658,6 +669,7 @@ func TestFrontPresenceFocusesTheNamedHost(t *testing.T) {
 // The cache of a host is its install id's file (decision 0031 4.3), so a
 // rename keeps it; a file the old way named after the host is still read.
 func TestCacheFileIsNamedByTheInstallID(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	one := newFakeHost(t, "one", idOne)
 	f, _ := startFakes(t, dir, one)
@@ -672,6 +684,7 @@ func TestCacheFileIsNamedByTheInstallID(t *testing.T) {
 
 // The front's own frames (hosts, projectOrder) are on /api/front/stream too, with no host.
 func TestFrontStreamCarriesTheFrontsOwnFrames(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	resp, err := http.Get(fs.URL + "/api/front/stream")
@@ -715,6 +728,7 @@ func TestFrontStreamCarriesTheFrontsOwnFrames(t *testing.T) {
 // script's Origin is "null". The front serves them; any other /api/ call
 // that says so is still refused.
 func TestSandboxedPreviewReadsItsOwnFiles(t *testing.T) {
+	t.Parallel()
 	one, two := newFakeHost(t, "one", idOne), newFakeHost(t, "two", idTwo)
 	_, fs := startFakes(t, "", one, two)
 	get := func(path string, hdr map[string]string) int {

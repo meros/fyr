@@ -7,6 +7,7 @@ import (
 
 // V0.thread-issues: issue URLs parse to one canonical form; a PR URL is not one.
 func TestParseIssue(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"https://github.com/acme/app/issues/12":                    "https://github.com/acme/app/issues/12",
 		"https://github.com/acme/app/issues/12#issuecomment-1":     "https://github.com/acme/app/issues/12",
@@ -40,6 +41,7 @@ func issueRed(t *testing.T, th *Thread, in Input, now time.Time) *Thread {
 
 // V0.thread-issues: each way an issue joins a thread, and the poller's read.
 func TestThreadLinksIssues(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1", Cwd: "/w", Profile: "claude"}
 
@@ -121,6 +123,7 @@ func TestThreadLinksIssues(t *testing.T) {
 
 // V0.thread-issues: a thread links at most MaxIssues issues.
 func TestLinkIssueCap(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	now := time.Now()
 	for i := 1; i <= MaxIssues+3; i++ {

@@ -10,6 +10,7 @@ import (
 // worktree helpers live in internal/gitwt; the manager is reached through the
 // Agents interface).
 func TestEngineImports(t *testing.T) {
+	t.Parallel()
 	p, err := build.Default.ImportDir(".", 0)
 	if err != nil {
 		t.Fatal(err)

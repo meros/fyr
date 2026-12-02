@@ -57,6 +57,7 @@ func (c *fakeClock) add(d time.Duration) {
 }
 
 func TestRule3EnforcesThroughTheFrontAndTellsTheDevices(t *testing.T) {
+	t.Parallel()
 	clk := &fakeClock{t: time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)}
 	a, err := session.Open(&memKV{}, clk.now)
 	if err != nil {

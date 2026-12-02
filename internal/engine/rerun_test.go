@@ -78,6 +78,7 @@ func TestRerunAFrozenRerunnableWorkIsKilledAfterTwoMinutes(t *testing.T) {
 }
 
 func TestRerunNothingIsKilledUnlessMarked(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	r := useRerun(t, e) // no entries
@@ -92,6 +93,7 @@ func TestRerunNothingIsKilledUnlessMarked(t *testing.T) {
 }
 
 func TestRerunAServiceIsNeverKilled(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	r := useRerun(t, e, "layout.e2e")
@@ -137,6 +139,7 @@ func slotEngine(t *testing.T) (*Engine, *time.Time, string, string, map[string]b
 }
 
 func TestRerunAShortJobIsKilledInsteadOfFrozenAndItsRerunIsAdmittedAgain(t *testing.T) {
+	t.Parallel()
 	e, now, a, b, frozen, free := slotEngine(t)
 	e.HeavySoft = func(string) bool { return true } // learned: it would never queue
 	r := useRerun(t, e, "make test")
@@ -171,6 +174,7 @@ func TestRerunAShortJobIsKilledInsteadOfFrozenAndItsRerunIsAdmittedAgain(t *test
 }
 
 func TestRerunALongJobIsFrozenFirst(t *testing.T) {
+	t.Parallel()
 	e, _, _, b, frozen, _ := slotEngine(t)
 	r := useRerun(t, e, "make test")
 	r.wall = 20 * time.Minute
@@ -225,6 +229,7 @@ func TestRerunAClassKilledThreeTimesInAnHourIsFrozenInstead(t *testing.T) {
 
 // The owner's add and remove reach the host's list; an agent or an observer cannot change it.
 func TestRerunClassesAreTheOwnersCommand(t *testing.T) {
+	t.Parallel()
 	e, _, _, _ := undEngine(t)
 	var got []map[string]any
 	e.RerunSet = func(a map[string]any) error { got = append(got, a); return nil }
@@ -250,6 +255,7 @@ func TestRerunClassesAreTheOwnersCommand(t *testing.T) {
 // waiting on the host meanwhile, and once memory has recovered it is woken
 // exactly once to run the job again.
 func TestKilledJobWakesItsThreadOnceMemoryHasRecovered(t *testing.T) {
+	t.Parallel()
 	e, now, _, b, _, free := slotEngine(t)
 	r := useRerun(t, e, "make test")
 	r.wall = 3 * time.Minute

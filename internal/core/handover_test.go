@@ -8,6 +8,7 @@ import (
 
 // SPEC 0.5 V0.45: a handover is the owner's action, only when nothing is live.
 func TestHandoverAvailability(t *testing.T) {
+	t.Parallel()
 	a := Registry["thread.handover"]
 	cases := []struct {
 		name string
@@ -28,6 +29,7 @@ func TestHandoverAvailability(t *testing.T) {
 }
 
 func TestHandoverApply(t *testing.T) {
+	t.Parallel()
 	a := Registry["thread.handover"]
 	th := Thread{Profile: "a"}
 	if _, err := a.Apply(&th, &View{}, Args{"profile": "a"}, at(1)); !errors.Is(err, ErrBadArgs) {
@@ -51,6 +53,7 @@ func TestHandoverApply(t *testing.T) {
 
 // V0.model-choice: Hand over carries the effort picked for the target; without one the thread keeps its own.
 func TestHandoverEffort(t *testing.T) {
+	t.Parallel()
 	a := Registry["thread.handover"]
 	th := Thread{Profile: "a", Effort: "max"}
 	effs, err := effectsOf(a.Apply(&th, &View{}, Args{"profile": "b", "model": "m", "effort": "high"}, at(1)))
@@ -102,6 +105,7 @@ func TestHandoverDoneQueuesHostNotice(t *testing.T) {
 // SPEC V0.trans-host-handover, decision 0039: thread.handedOver records the
 // target link, appends a handover divider event, and settles the source thread.
 func TestThreadHandedOverSettlesSourceAndLinks(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t_src", Profile: "claude", Conversation: Conversation{Failure: &Failure{Class: "api", Message: "err"}}}
 	v := &View{User: Owner, Entity: "t_src"}
 	next, nextV, res, err := Reduce(th, v, Input{
@@ -140,6 +144,7 @@ func TestThreadHandedOverSettlesSourceAndLinks(t *testing.T) {
 // SPEC V0.trans-host-handover, decision 0039: thread.handedIn creates the
 // target thread with its copied conversation history and handedOverFrom link.
 func TestThreadHandedInCreatesTargetWithHistory(t *testing.T) {
+	t.Parallel()
 	src := &Thread{
 		Title:          "Fix auth",
 		Cwd:            "/b/fyr",
@@ -171,6 +176,7 @@ func TestThreadHandedInCreatesTargetWithHistory(t *testing.T) {
 // commit and the message does not start a run on a settled thread
 // (thread-settled-run-started).
 func TestHandoverDoneWithFirstMessageDoesNotSettle(t *testing.T) {
+	t.Parallel()
 	now := at(1)
 	th := &Thread{ID: "t1", Profile: "a", Conversation: Conversation{Handover: &Handover{}}}
 	SettleWhenDone(th, ByOwner, at(0))
@@ -207,6 +213,7 @@ func TestHandoverDoneWithFirstMessageDoesNotSettle(t *testing.T) {
 // thread (thread-settled-contradiction / thread-settled-run-started), and a
 // settled thread cannot stay settled while a handover runs.
 func TestHandoverOnSettledThreadRevives(t *testing.T) {
+	t.Parallel()
 	now := at(10)
 	th := &Thread{ID: "t1", Profile: "a", Settle: Settle{At: ptr(at(5))}}
 	v := &View{User: Owner, Entity: "t1", SeenAt: at(5)}
@@ -270,6 +277,7 @@ func TestHandoverOnSettledThreadRevives(t *testing.T) {
 // V0.handover-revives-settled: neither thread.settle nor a settle Rule may
 // settle a thread while a handover is in progress.
 func TestSettleWaitsForHandover(t *testing.T) {
+	t.Parallel()
 	now := at(10)
 	th := withPR(Thread{
 		ID:           "t1",

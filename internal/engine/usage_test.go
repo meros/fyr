@@ -10,6 +10,7 @@ import (
 // V0.usage-ledger: the meter's total for a thread reaches the thread's DTO,
 // and a thread without one has none.
 func TestThreadUsageInTheDTO(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	a, b := bareThread(t, e), bareThread(t, e)
 	e.SetThreadUsage(a, api.Usage{Input: 1, Output: 2, CacheRead: 30, Total: 33})
@@ -37,6 +38,7 @@ func TestThreadUsageInTheDTO(t *testing.T) {
 
 // V0.usage-jobs: a project's setup thread is Fyr's job in the ledger.
 func TestThreadSourceOfASetupRun(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	a, b := bareThread(t, e), bareThread(t, e)
 	e.mu.Lock()

@@ -6,6 +6,7 @@ import (
 )
 
 func TestProjectToolApproval(t *testing.T) {
+	t.Parallel()
 	var nilProj *Project
 	if nilProj.AutoJudgesApprovals() {
 		t.Fatal("nil project should not auto-judge")
@@ -45,6 +46,7 @@ func TestProjectToolApproval(t *testing.T) {
 }
 
 func TestSystemAgentsApprovalJob(t *testing.T) {
+	t.Parallel()
 	if !IsSystemJob(JobApproval) || !JobUsesThread(JobApproval) {
 		t.Fatal("approval should be a thread-defaulting system job")
 	}

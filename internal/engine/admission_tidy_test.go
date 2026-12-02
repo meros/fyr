@@ -12,6 +12,7 @@ import (
 )
 
 func TestAdmissionTidyAHeavierSecondCommandIsAdmitted(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 2)
 	needs := map[string]resource.Need{"go test ./...": {CPU: 1, Mem: 1 << 30}, "yarn e2e": {CPU: 6, Mem: 8 << 30}, "go vet ./...": {CPU: 0.5, Mem: 1 << 29}}
 	e.SlotClassNeed = func(_, class string) resource.Need { return needs[class] }

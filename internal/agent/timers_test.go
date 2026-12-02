@@ -30,6 +30,7 @@ func (a *mcpAdapter) lastArgs() string {
 // V0.wakeups-via-watch (1): a process with Fyr's tools starts without the
 // CLI's own timers.
 func TestTimersOffWithFyrTools(t *testing.T) {
+	t.Parallel()
 	a := &mcpAdapter{stubAdapter: &stubAdapter{}}
 	m := timerManager(t, a, "http://127.0.0.1:1/mcp")
 	if _, err := m.ensure("t_1"); err != nil {
@@ -45,6 +46,7 @@ func TestTimersOffWithFyrTools(t *testing.T) {
 
 // Without Fyr's tools there is no watch to snooze with: the timers stay.
 func TestTimersOnWithoutFyrTools(t *testing.T) {
+	t.Parallel()
 	a := &mcpAdapter{stubAdapter: &stubAdapter{}}
 	m := timerManager(t, a, "")
 	if _, err := m.ensure("t_1"); err != nil {
@@ -58,6 +60,7 @@ func TestTimersOnWithoutFyrTools(t *testing.T) {
 // V0.wakeups-via-watch (1): the owner's /loop starts a process that keeps
 // the timers; an idle process without them ends first.
 func TestLoopKeepsTimers(t *testing.T) {
+	t.Parallel()
 	a := &mcpAdapter{stubAdapter: &stubAdapter{}}
 	m := timerManager(t, a, "http://127.0.0.1:1/mcp")
 	if _, err := m.ensure("t_1"); err != nil {
@@ -79,6 +82,7 @@ func TestLoopKeepsTimers(t *testing.T) {
 }
 
 func TestIsLoop(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]bool{"/loop": true, " /loop 5m /x": true, "/looper": false, "run /loop": false, "": false} {
 		if isLoop(in) != want {
 			t.Errorf("%q", in)
@@ -88,6 +92,7 @@ func TestIsLoop(t *testing.T) {
 
 // V0.wakeups-via-watch (2): the prompt names the watch as the only snooze.
 func TestFyrPromptSaysWakeUpIsAWatch(t *testing.T) {
+	t.Parallel()
 	for _, want := range []string{"A wake-up, a reminder or \"check back at T\" is mcp__fyr__watch", `kind: "at"`, "the prompt to run then", "CronCreate, CronDelete and ScheduleWakeup are off"} {
 		if !strings.Contains(FyrPrompt, want) {
 			t.Errorf("the Fyr prompt lacks %q", want)

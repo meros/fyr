@@ -11,6 +11,7 @@ import (
 )
 
 func TestS3HeavierThanPredictedIsToldOnce(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	p := slots.New(2)
 	p.Now = e.Now
@@ -34,6 +35,7 @@ func TestS3HeavierThanPredictedIsToldOnce(t *testing.T) {
 }
 
 func TestS3OwnerResetsAClass(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	p := slots.New(2)
 	p.Now = e.Now // one clock for the pool and the engine

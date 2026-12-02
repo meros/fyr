@@ -8,6 +8,7 @@ import (
 // V0.settle-merge-fixes (2): "settle when merged" waits until no PR of the
 // thread is open, not only the main one.
 func TestSettleWhenMergedWaitsForEveryPR(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const one, two = "https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"
 	pr := func(url string, state PRState) Input {
@@ -38,6 +39,7 @@ func TestSettleWhenMergedWaitsForEveryPR(t *testing.T) {
 // state that came true while the thread was settled fires then, instead of
 // staying armed for good (which kept WorkDone false and the thread open).
 func TestOneShotWatchFiresOnResume(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/7"
 	PRObserved(th, PR{URL: url, State: "OPEN", Checks: ChecksPass}, ct0)
@@ -72,6 +74,7 @@ func TestOneShotWatchFiresOnResume(t *testing.T) {
 // V0.settle-merge-fixes (1): "merge" in text is read only on a thread with an
 // open PR and no merge ask; the reading wakes the agent with the call.
 func TestMergeTextOnlyWithoutAnAsk(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	th.RunEnds = 3
 	in := Input{Source: Observer(ObsMergeText), Kind: KindMergeText, Args: MergeTextArgs{Run: 3}}

@@ -14,6 +14,7 @@ import (
 // guard, deadlines and gzip as a stream: the first event arrives while it
 // stays open.
 func TestMCPStreamThroughTheMainPort(t *testing.T) {
+	t.Parallel()
 	m := mcp.New(func(tok string) (string, bool) { return "t1", tok == "tok" })
 	s := &Server{MCP: m}
 	hs := httptest.NewServer(httpguard.Gzip(s.Handler()))

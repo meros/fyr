@@ -11,6 +11,7 @@ import (
 // CLI sends no background_tasks_changed after it. The stale count kept the
 // process from stopping and read as thread-phantom-tasks.
 func TestBackgroundCountFollowsEndedTasks(t *testing.T) {
+	t.Parallel()
 	m := New(rlHost{}, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "claude"} }})
 	s := &session{thread: "t1", digest: newDigest()}
 	changed := func(ids ...string) {

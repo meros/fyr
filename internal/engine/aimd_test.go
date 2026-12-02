@@ -12,6 +12,7 @@ import (
 )
 
 func TestS4TheTickRaisesTheBudgetOnACalmHost(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	p := slots.New(1)
 	p.Now = e.Now

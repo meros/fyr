@@ -16,6 +16,7 @@ import (
 // its own host in-process. The link's URL names no listening port; the
 // front dials the pipe, and commands and state go through it as over TCP.
 func TestV129FrontFollowsAHostOverAPipe(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)

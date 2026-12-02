@@ -5,6 +5,7 @@ import "testing"
 // SPEC V0.next-step-chips (3): an optional run request waits on nobody, so
 // it never puts the thread in Your move; a blocking one does.
 func TestOptionalRequestIsNotPending(t *testing.T) {
+	t.Parallel()
 	th, _, err := runReq(t, requestThread(), RunRequestArgs{Command: "make e2e", Why: "Run the e2e suite", Optional: true})
 	if err != nil {
 		t.Fatal(err)
@@ -24,6 +25,7 @@ func TestOptionalRequestIsNotPending(t *testing.T) {
 // SPEC V0.next-step-chips: optional changes the digest only when set, so a
 // request declared before this version keeps the digest its card showed.
 func TestOptionalDigest(t *testing.T) {
+	t.Parallel()
 	a := ActionSpec{ID: "r", Label: "Run", Run: RunScript, Argv: RunArgv("x"), Request: true, Command: "x", Why: "y"}
 	b := a
 	b.Optional = true
@@ -36,6 +38,7 @@ func TestOptionalDigest(t *testing.T) {
 // message (the agent's thread actions and the optional requests that never
 // ran); a blocking request and a request that ran stay.
 func TestRunStartDropsStaleSteps(t *testing.T) {
+	t.Parallel()
 	th := requestThread()
 	th.Offers = []ActionSpec{
 		{ID: "fix", Run: RunAgent, Prompt: "fix it", By: ByAgent},

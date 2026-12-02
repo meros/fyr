@@ -82,6 +82,7 @@ func frames(ch chan stream.Frame) map[string][]stream.Frame {
 // #36: an event alone does not move the thread's UpdatedAt, so it does not
 // jump to the top of the list.
 func TestObserveEventOnlyKeepsUpdatedAt(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	id := bareThread(t, e)
 	before, _ := e.Thread(id)
@@ -107,6 +108,7 @@ func TestObserveEventOnlyKeepsUpdatedAt(t *testing.T) {
 // #36: a change tool is one observation: one write of the thread with its
 // change event, one thread broadcast.
 func TestChangeToolIsOneObservation(t *testing.T) {
+	t.Parallel()
 	e, st, _ := bare(t)
 	id := bareThread(t, e)
 	ch := e.Hub.Subscribe()
@@ -134,6 +136,7 @@ func TestChangeToolIsOneObservation(t *testing.T) {
 // #36: a thread that had only background tasks running when the host
 // stopped gets its tasks stopped, and no run.ended: there was no run.
 func TestLoadTasksOnlyNoRunEnded(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	db := filepath.Join(dir, "fyr.db")
 	st, err := store.Open(db)
@@ -167,6 +170,7 @@ func TestLoadTasksOnlyNoRunEnded(t *testing.T) {
 // #36: the receipt check and the receipt are one step: the same command id
 // sent at once from many clients makes one project.
 func TestReplayUnderLock(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	var wg sync.WaitGroup
 	for range 16 {
@@ -192,6 +196,7 @@ func TestReplayUnderLock(t *testing.T) {
 // #36: one sliding-window limiter serves the screenshot and the thread
 // limits.
 func TestWindowLimiter(t *testing.T) {
+	t.Parallel()
 	w := window{max: 2, span: time.Minute}
 	t0 := time.Now()
 	if !w.allow("a", t0) || !w.allow("a", t0.Add(time.Second)) || w.allow("a", t0.Add(2*time.Second)) {
@@ -207,6 +212,7 @@ func TestWindowLimiter(t *testing.T) {
 
 // #36: storeOnce saves a content key once, and again when its file is gone.
 func TestStoreOnce(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	e.Attach = &attach.Store{Dir: t.TempDir()}
 	saves := 0
@@ -230,6 +236,7 @@ func TestStoreOnce(t *testing.T) {
 // parser, so both know every sender: a handover included. V0.128: a message
 // stored with the old View-tab mark reads as the owner's own.
 func TestOneTurnParser(t *testing.T) {
+	t.Parallel()
 	e, st, _ := bare(t)
 	id := bareThread(t, e)
 	e.record(id,

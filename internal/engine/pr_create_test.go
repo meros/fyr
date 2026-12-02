@@ -16,6 +16,7 @@ import (
 // resolves the change's worktree directory, links the PR to the change card,
 // kicks OnPR, and refuses directories outside the thread's folder/worktrees.
 func TestPRCreateTool(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

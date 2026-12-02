@@ -9,6 +9,7 @@ import (
 // SPEC 0.5 V0.69: the agent names its thread; a name the owner gave wins;
 // a title is one trimmed line of at most 80 characters.
 func TestAgentRename(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 15, 13, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1", Title: "Find the acme token"}
 	in := func(title string) Input {

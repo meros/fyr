@@ -17,6 +17,7 @@ import (
 // asked paths, and the file route serves one in a sandbox and nothing from
 // outside the thread's folders.
 func TestThreadFiles(t *testing.T) {
+	t.Parallel()
 	hs, e := newServer(t)
 	root, _ := filepath.EvalSymlinks(t.TempDir())
 	dir := filepath.Join(root, "acme")

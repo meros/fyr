@@ -25,6 +25,7 @@ func fakeClaude(t *testing.T, out string) string {
 // V0.usage-jobs: a system job's print run reaches the ledger as Fyr's own
 // call, filed under the thread it served.
 func TestSystemJobUsageReachesTheLedger(t *testing.T) {
+	t.Parallel()
 	m, st, _ := usageManager(t)
 	bin := fakeClaude(t, `{"type":"result","subtype":"success","is_error":false,"result":"A title","uuid":"j-1","session_id":"x",
 "usage":{"input_tokens":2,"output_tokens":4,"cache_creation_input_tokens":845,"cache_creation":{"ephemeral_5m_input_tokens":845}},
@@ -51,6 +52,7 @@ func TestSystemJobUsageReachesTheLedger(t *testing.T) {
 
 // A project's setup run is a thread whose turns are Fyr's job.
 func TestSetupThreadIsAJob(t *testing.T) {
+	t.Parallel()
 	m, st, _ := usageManager(t)
 	m.cfg.ThreadSource = func(id string) string {
 		if id == "t_1" {

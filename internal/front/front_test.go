@@ -262,6 +262,7 @@ func (s sse) next(t *testing.T) (string, string) {
 // and the host's change comes back on the front's stream, named by the host's
 // install id (decision 0031 2.4).
 func TestFrontCommandAndStateRoundTrip(t *testing.T) {
+	t.Parallel()
 	h := newHost(t, "host-a")
 	fs := newFront(t, HostConfig{Name: "host-a", URL: h.hs.URL})
 	online(t, fs.URL, 1)
@@ -338,6 +339,7 @@ func TestFrontCommandAndStateRoundTrip(t *testing.T) {
 // SPEC 0.5 V0.51, decision 0031 2.2: with two hosts, a command goes to the
 // host its path names, and to no other.
 func TestFrontRoutesToTheNamedHost(t *testing.T) {
+	t.Parallel()
 	a, b := newHost(t, "a"), newHost(t, "b")
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)
@@ -366,6 +368,7 @@ func TestFrontRoutesToTheNamedHost(t *testing.T) {
 // (read from its cache) and lists the host offline; commands are refused
 // until it returns.
 func TestFrontMarksOfflineHost(t *testing.T) {
+	t.Parallel()
 	h := newHost(t, "host-a")
 	fs := newFront(t, HostConfig{Name: "host-a", URL: h.hs.URL})
 	online(t, fs.URL, 1)
@@ -401,6 +404,7 @@ func TestFrontMarksOfflineHost(t *testing.T) {
 // A host that is unreachable for a moment (a dead pooled connection, a link
 // that resets as the Mac wakes) is not marked offline: the dot does not blink.
 func TestFrontHostDotSurvivesABlip(t *testing.T) {
+	t.Parallel()
 	h := newHost(t, "host-a")
 	fs := newFront(t, HostConfig{Name: "host-a", URL: h.hs.URL})
 	online(t, fs.URL, 1)
@@ -416,6 +420,7 @@ func TestFrontHostDotSurvivesABlip(t *testing.T) {
 
 // SPEC 0.5 V0.51: the front serves the web client; the browser guard holds.
 func TestFrontServesClientAndGuards(t *testing.T) {
+	t.Parallel()
 	h := newHost(t, "x")
 	fs := newFront(t, HostConfig{Name: "x", URL: h.hs.URL})
 	r, _ := http.Get(fs.URL + "/")
@@ -433,6 +438,7 @@ func TestFrontServesClientAndGuards(t *testing.T) {
 // SPEC 0.5 V0.58: project.delete through the front reaches the project's
 // host, and the front drops the project from its copy of that host's state.
 func TestFrontDropsDeletedProject(t *testing.T) {
+	t.Parallel()
 	h := newHost(t, "host-a")
 	fs := newFront(t, HostConfig{Name: "host-a", URL: h.hs.URL})
 	online(t, fs.URL, 1)

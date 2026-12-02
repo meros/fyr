@@ -8,6 +8,7 @@ import (
 // V0.starting-moves: a thread whose agent is starting moves without the
 // owner; it is not finished until the agent answers.
 func TestStartingMoves(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	th := &Thread{ID: "t"}
 	if _, err := Registry["thread.create"].Apply(th, &View{}, Args{"text": "hi", "cwd": "/tmp"}, now); err != nil {

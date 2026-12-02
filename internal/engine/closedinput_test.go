@@ -14,6 +14,7 @@ import (
 // tool call in it comes back as "The user doesn't want to take this action
 // right now" although nobody refused it.
 func TestIdleStopWaitsForBackgroundWork(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, 100*time.Millisecond) // idle stop long before the task ends
 	id := h.create("bgwait 700")
 	th := h.wait(id, "the self-started turn read its task's output", func(t core.Thread, _ core.Attention) bool {
@@ -38,6 +39,7 @@ func TestIdleStopWaitsForBackgroundWork(t *testing.T) {
 // V0.133: a live view switched on while a background task runs ends the
 // process only after the task, not at once.
 func TestViewRefreshWaitsForBackgroundWork(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("bgwait 700")
 	h.wait(id, "the first turn ended", func(t core.Thread, _ core.Attention) bool {
@@ -58,6 +60,7 @@ func TestViewRefreshWaitsForBackgroundWork(t *testing.T) {
 // Fyr never sends, is recorded as a refusal that names the tool, so the
 // owner does not read "stopped at your request" as their own doing.
 func TestCLIRefusalIsRecorded(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("refused")
 	h.wait(id, "done", state(core.Done))

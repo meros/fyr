@@ -8,6 +8,7 @@ import (
 // V0.ci-wait-moves: a thread whose run ended while CI runs is in Moving
 // without you, with why, not in Finished; when CI is over it leaves Moving.
 func TestCIWaitMoves(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	if a := Compute(th, &View{}, now); a.State != Waiting || a.Section != WorkingSec || a.Reason != "Waiting for CI on #846: 2 of 5 checks done" {
@@ -37,6 +38,7 @@ func TestCIWaitMoves(t *testing.T) {
 // a slower check) is Waiting for CI in Moving, not Stopped on a failure; once
 // every check is done the failure is the owner's.
 func TestCIFailedStillRunning(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	red := func(done int) func(*PR) {
 		return func(p *PR) {

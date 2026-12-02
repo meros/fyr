@@ -11,6 +11,7 @@ import (
 // idle (no run, no agent session); its first send starts the agent and
 // names it.
 func TestEmptyThreadStart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir})
 	if !r.OK {

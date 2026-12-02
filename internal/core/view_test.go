@@ -18,6 +18,7 @@ func js(s string) any {
 
 // SPEC 0.5 V0.37: view_state applies an RFC 7396 merge patch.
 func TestMergePatch(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ target, patch, want string }{
 		{`{"a":"b"}`, `{"a":"c"}`, `{"a":"c"}`},
 		{`{"a":"b"}`, `{"b":"c"}`, `{"a":"b","b":"c"}`},
@@ -49,6 +50,7 @@ func TestMergePatch(t *testing.T) {
 // SPEC 0.5 V0.37: the DTO's view folds from the events; the headline is
 // state.headline when it is a string.
 func TestViewFold(t *testing.T) {
+	t.Parallel()
 	start := time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
 	th := &Thread{Live: &LiveView{Enabled: true}}
 	RunStarted(th, start)
@@ -76,6 +78,7 @@ func TestViewFold(t *testing.T) {
 
 // SPEC 0.5 V0.37: view_state needs a page first.
 func TestViewStateNeedsAPage(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t", Live: &LiveView{Enabled: true}}
 	_, _, _, err := Reduce(th, nil, Input{Source: FromAgent, Kind: KindViewState, Thread: "t", Args: map[string]any{}}, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "view_publish first") {

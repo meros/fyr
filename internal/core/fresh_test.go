@@ -7,6 +7,7 @@ import (
 
 // V0.fresh-ci: when a PR's green counts as fresh.
 func TestCIStale(t *testing.T) {
+	t.Parallel()
 	t0 := time.Now()
 	at := func(m int) *time.Time { x := t0.Add(time.Duration(m) * time.Minute); return &x }
 	const m0, m1 = "c0ffee0000000000000000000000000000000000", "beef000000000000000000000000000000000000"

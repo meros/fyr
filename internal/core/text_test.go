@@ -9,6 +9,7 @@ import (
 // #36: the truncators never cut inside a UTF-8 character, and a cut string
 // fits the limit with its "…".
 func TestTruncIsRuneSafe(t *testing.T) {
+	t.Parallel()
 	s := strings.Repeat("åäö", 10) // 2 bytes a rune
 	for n := 4; n <= len(s); n++ {
 		h, tl := TruncHead(s, n), TruncTail(s, n)
@@ -37,6 +38,7 @@ func TestTruncIsRuneSafe(t *testing.T) {
 
 // #36: keepLast keeps the newest n, in order.
 func TestKeepLast(t *testing.T) {
+	t.Parallel()
 	if got := keepLast([]int{1, 2, 3, 4}, 2); len(got) != 2 || got[0] != 3 || got[1] != 4 {
 		t.Fatalf("%v", got)
 	}

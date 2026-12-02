@@ -9,6 +9,7 @@ import (
 // open the PR, and request merge when a code change is ready, rather than
 // stopping at a local commit; non-GitHub repos keep promptNoGitHub.
 func TestPromptOpenPRWhenReady(t *testing.T) {
+	t.Parallel()
 	want := []string{
 		"push the branch, open a pull request with gh pr create",
 		"Use mcp__fyr__pr_create to open a GitHub pull request",

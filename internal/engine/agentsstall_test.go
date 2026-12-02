@@ -13,6 +13,7 @@ import (
 
 // Decision 0032's incident: the agents stalled at 53 % while the host read 0.1 %.
 func TestAgentsStallCriticalFreezesWithTheHostFine(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test)
@@ -28,6 +29,7 @@ func TestAgentsStallCriticalFreezesWithTheHostFine(t *testing.T) {
 }
 
 func TestAgentsStallElevatedIsNotFine(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test)
@@ -50,6 +52,7 @@ func TestAgentsStallElevatedIsNotFine(t *testing.T) {
 }
 
 func TestNearOomdsLimitTheNextFreezeDoesNotWait(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := third(t, e)

@@ -30,6 +30,7 @@ func told(e *Engine, id, what string) bool {
 }
 
 func TestV086SlotToolsAndRunEnd(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	e.UseSlots(slots.New(1))
 	a, b := bareThread(t, e), bareThread(t, e)
@@ -75,6 +76,7 @@ func TestV086SlotToolsAndRunEnd(t *testing.T) {
 }
 
 func TestV086SlotsOff(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	a := bareThread(t, e)
 	if out := acquire(e, a, "test"); out != "off" {
@@ -96,6 +98,7 @@ func TestV086SlotsOff(t *testing.T) {
 // SPEC 0.5 V0.86 (3): after a restart a thread that held a slot without a
 // live run gives it back after 2 minutes; a queued one is told on its turn.
 func TestV086SlotsAfterRestart(t *testing.T) {
+	t.Parallel()
 	e, st, now := bare(t)
 	a, b := bareThread(t, e), bareThread(t, e)
 	for _, id := range []string{a, b} {
@@ -124,6 +127,7 @@ func TestV086SlotsAfterRestart(t *testing.T) {
 // with a receipt), and the next free slot goes to the thread now first; the
 // self-deploy's priority wait stays ahead and an agent cannot reorder.
 func TestV0137SlotOrderDecidesTheNextGrant(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	e.UseSlots(slots.New(1))
 	a, b, c := bareThread(t, e), bareThread(t, e), bareThread(t, e)
@@ -160,6 +164,7 @@ func TestV0137SlotOrderDecidesTheNextGrant(t *testing.T) {
 // and goes back guard.SlotIdle after the task is done. A Monitor or a command gone
 // quiet holds nothing.
 func TestV201AdmissionOutlivesTheRunWhileTheJobRuns(t *testing.T) {
+	t.Parallel()
 	quiet := time.Unix(1, 0)
 	for _, c := range []struct {
 		name string

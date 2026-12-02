@@ -215,11 +215,18 @@ async function newTab() {
   return tab;
 }
 
-const SIZES = [
+const ALL_SIZES = [
   [360, 640],
   [390, 844],
   [430, 932],
 ];
+// FYR_LAYOUT_SIZES=390x844 (a comma list): the phone screens at these sizes only. make test runs one size to stay quick;
+// make test-ci, the gate, sets nothing and runs all three (V0.make-test-speed).
+const SIZES = process.env.FYR_LAYOUT_SIZES ? ALL_SIZES.filter(([w, h]) => process.env.FYR_LAYOUT_SIZES.split(",").includes(`${w}x${h}`)) : ALL_SIZES;
+if (!SIZES.length) {
+  console.error(`layout test: FYR_LAYOUT_SIZES=${process.env.FYR_LAYOUT_SIZES} names none of ${ALL_SIZES.map(([w, h]) => `${w}x${h}`).join(", ")}`);
+  process.exit(1);
+}
 
 // The PR tab has its detail from GitHub (the mock answers after 120 ms), not only the thread's own PR line.
 const PR_LOADED = "!!document.querySelector('.prv .prv-st') && !document.querySelector('.prv .prv-empty')";

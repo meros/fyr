@@ -11,6 +11,7 @@ import (
 // V0.ask-tool: ask shows a question card and returns at once; the owner's
 // answer closes it without a process waiting on it.
 func TestAskTool(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -43,6 +44,7 @@ func TestAskTool(t *testing.T) {
 // closes the card without answering it; the agent hears which, and the
 // thread leaves Needs you either way.
 func TestAskSkipAndCancel(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

@@ -15,6 +15,7 @@ import (
 // The post-reduce order is a contract (after.go): a move must edit this
 // list too, and say in its Why which step it now follows and why.
 func TestAfterStepsOrder(t *testing.T) {
+	t.Parallel()
 	want := []string{
 		"merge.stale", "merge.mark", "file", "void.ended", "unpark",
 		"rules", "quota.continue", "overload.retry", "held.release",
@@ -63,6 +64,7 @@ func TestVoidAskDoesNotBlockQuotaContinue(t *testing.T) {
 // The reducer is pure: no file of package core outside tests reads the
 // wall clock; the reduce's now is passed in (Reduced.Now, Taking.Now).
 func TestCoreReadsNoWallClock(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)

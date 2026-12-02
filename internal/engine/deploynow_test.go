@@ -15,6 +15,7 @@ import (
 // SPEC 0.5 V0.83: host.deployNow is the owner's alone; it reaches the
 // deployer and answers its refusal.
 func TestDeployNowCommand(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	if r := e.Command(api.Cmd{CommandID: "n0", Action: hostkinds.KindDeployNow}); r.OK || r.Status != 409 {
 		t.Fatalf("without a deployer: %+v", r)
@@ -63,6 +64,7 @@ func (s *sends) Do(th string, ef core.Effect) error {
 // owner's message, once per command id; a thread settled or archived since
 // gets nothing.
 func TestContinueAfterForcedRestart(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	// V0.147: the agents are in place before any command; the settle's and
 	// the archive's effects run on their own goroutines and read e.Agents.

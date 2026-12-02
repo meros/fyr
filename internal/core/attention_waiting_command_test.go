@@ -5,6 +5,7 @@ import "testing"
 // V0.waiting-for-command: a run request whose command runs, with the agent's
 // turn over, is Waiting in Moving without you, not Finished.
 func TestRunningRequestWaits(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t", Title: "x"}
 	th.Offers = []ActionSpec{{ID: "r1", Request: true, Why: "copy the database"}}
 	v := &View{SeenAt: at(9)}
@@ -25,6 +26,7 @@ func TestRunningRequestWaits(t *testing.T) {
 // V0.invariant-running-command-wait: the placement invariant knows the
 // running-command wait, so a thread that waits for its command is no violation.
 func TestPlacementInvariantRunningCommandWait(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t", Title: "x"}
 	th.Offers = []ActionSpec{{ID: "r1", Request: true, Why: "copy the database"}}
 	th.Runs = []ActionRun{{Action: "r1", On: OnThread, Running: true}}

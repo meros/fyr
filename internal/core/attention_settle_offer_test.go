@@ -5,6 +5,7 @@ import "testing"
 // V0.settle-offer-your-move: a settle offer puts the thread in Your move once
 // its run ended, as the last cause; a settle clears it.
 func TestSettleOfferIsYourMove(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t", Title: "x"}
 	th.Running = true
 	th, _, _, err := Reduce(th, nil, Input{Source: FromAgent, Kind: KindSettleRequest, Thread: th.ID, Args: map[string]any{"why": "PR #12 merged"}}, at(1))

@@ -29,6 +29,7 @@ func byPath(ts []Temp) map[string]Temp {
 }
 
 func TestV176CLayoutProfilesWhoseChromeIsGoneAreRemovedOthersStay(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	now := time.Now()
 	old, busy, fresh := filepath.Join(tmp, "fyr-layout-old"), filepath.Join(tmp, "fyr-layout-busy"), filepath.Join(tmp, "fyr-layout-new")
@@ -52,6 +53,7 @@ func TestV176CLayoutProfilesWhoseChromeIsGoneAreRemovedOthersStay(t *testing.T) 
 }
 
 func TestV176CScratchOfAnAsleepThreadWithoutCLIGoesAndAnAwakeOneStays(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	a := filepath.Join(tmp, "claude-1000", "-home-x-proj", "sess-a")
 	b := filepath.Join(tmp, "claude-1000", "-home-x-proj", "sess-b")
@@ -78,6 +80,7 @@ func TestV176CScratchOfAnAsleepThreadWithoutCLIGoesAndAnAwakeOneStays(t *testing
 }
 
 func TestV176CWorktreesOfSettledThreadsAreListedOnlyAPushedCleanOneCanGo(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.EvalSymlinks(t.TempDir()) // macOS: git names /var/folders as /private/var/folders
 	if err != nil {
 		t.Fatal(err)

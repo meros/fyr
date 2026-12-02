@@ -37,6 +37,7 @@ func (r *turns) last() int { return r.active[len(r.active)-1] }
 var threeUnits = []resource.WorkUnit{{PID: 30, RSS: 1 << 30}, {PID: 31, RSS: 1 << 30}, {PID: 32, RSS: 1 << 30}}
 
 func TestT1SeveralPartsTakeTurnsInsteadOfAllStopping(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
@@ -50,6 +51,7 @@ func TestT1SeveralPartsTakeTurnsInsteadOfAllStopping(t *testing.T) {
 }
 
 func TestT2TheTurnMovesWhenItIsOverAndWrapsAround(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
@@ -69,6 +71,7 @@ func TestT2TheTurnMovesWhenItIsOverAndWrapsAround(t *testing.T) {
 }
 
 func TestT3APartThatEndedGivesUpItsTurnAtOnce(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
@@ -82,6 +85,7 @@ func TestT3APartThatEndedGivesUpItsTurnAtOnce(t *testing.T) {
 }
 
 func TestT4ATurnPaysForTheSwapIn(t *testing.T) {
+	t.Parallel()
 	// turnLength itself: internal/guard (TestT4ATurnLength).
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
@@ -96,6 +100,7 @@ func TestT4ATurnPaysForTheSwapIn(t *testing.T) {
 }
 
 func TestT5OnePartIsFrozenWhole(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits[0])
 	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
@@ -107,6 +112,7 @@ func TestT5OnePartIsFrozenWhole(t *testing.T) {
 }
 
 func TestT6RefusedTurnsFallBackToTheWholeFreeze(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	r.refuse = true
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
@@ -118,6 +124,7 @@ func TestT6RefusedTurnsFallBackToTheWholeFreeze(t *testing.T) {
 }
 
 func TestT7TheThawEndsTheTurns(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	thawed := 0
 	e.UndeclaredThaw = func(string) { thawed++ }

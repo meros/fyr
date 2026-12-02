@@ -75,6 +75,7 @@ var routes = map[string]routeClass{
 }
 
 func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
+	t.Parallel()
 	const owner = "me@example.com"
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {

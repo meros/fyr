@@ -19,6 +19,7 @@ import (
 // thread.wakeOnQuota resolve against QuotaReset without e.mu, follow a moved
 // reset time via SyncQuotaResets, wake at reset and emit FrameQuotaReset.
 func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	reset := now.Add(2 * time.Hour)
 	var stale bool
@@ -156,6 +157,7 @@ func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
 // after its reset + buffer via KindClock + EffectFeed without ever flickering
 // through Failed or sending a Failed attention notification.
 func TestQuotaAutoContinueViaEngineTick(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	fed := make(chan string, 8)
 	e.Agents = fakeAgents(func(id string, ef core.Effect) error {
@@ -221,6 +223,7 @@ func TestQuotaAutoContinueViaEngineTick(t *testing.T) {
 // polling (such as antigravity) when the notice's reset time is in the future,
 // and refuse expired/missing notices, mismatched providers, or unknown windows.
 func TestQuotaWakeFallsBackToNoticeReset(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	e.QuotaReset = func(_ context.Context, provider, _ string) (string, time.Time, error) {
 		return "", time.Time{}, errors.New(`provider "` + provider + `" has no quota tracking`)
@@ -295,6 +298,7 @@ func (f fakeAgents) Do(id string, ef core.Effect) error { return f(id, ef) }
 // provider refused with the limit (it stays unread in the outbox) and the
 // spellings of the reset.
 func TestQuotaFirstLimitArmsWaitAndContinues(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		msg    string

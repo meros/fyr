@@ -36,6 +36,7 @@ const goodActor = "v=1; kind=device; id=dev_x; how=tailnet"
 // The rebinding row of decision 0030 4.3: a request with an Origin, or with a
 // Host that is not this node's, gets nothing on the whois listener.
 func TestPeerHandlerRefusesABrowserAndAForeignHost(t *testing.T) {
+	t.Parallel()
 	s := &Server{OwnerLogin: "me@example.com", MCP: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("mcp")) })}
 	h := s.PeerHandler(fakePeers{"192.0.2.1:1234": "me@example.com"})
 	for name, c := range map[string]struct {
@@ -64,6 +65,7 @@ func TestPeerHandlerRefusesABrowserAndAForeignHost(t *testing.T) {
 // Slice 1's lockout guard: a front of an older build sends no Fyr-Actor, is
 // still served by a new host, and is counted.
 func TestPeerHandlerServesALegacyFront(t *testing.T) {
+	t.Parallel()
 	s := &Server{OwnerLogin: "me@example.com"}
 	h := s.PeerHandler(fakePeers{"192.0.2.1:1234": "me@example.com"})
 	before := s.LegacyFronts()
@@ -82,6 +84,7 @@ func TestPeerHandlerServesALegacyFront(t *testing.T) {
 // default; a good one reaches the handler as the principal, with the host's
 // own install as the front.
 func TestPipeHandlerNeedsFyrActor(t *testing.T) {
+	t.Parallel()
 	s := &Server{ID: "SELF-0000-0000-0000"}
 	h := s.PipeHandler()
 	for name, hdr := range map[string]map[string]string{
@@ -107,6 +110,7 @@ func TestPipeHandlerNeedsFyrActor(t *testing.T) {
 // Fyr-Origin is the browser's public origin, read on the pipe only for a
 // preview's CSP; a malformed one is ignored.
 func TestPipeHandlerOrigin(t *testing.T) {
+	t.Parallel()
 	var origin string
 	probe := withActor(actorPipe, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { origin, _ = principal.OriginFrom(r.Context()) }))
 	for in, want := range map[string]string{"https://desk.tail.ts.net:7443": "https://desk.tail.ts.net:7443", "http://127.0.0.1:7777": "http://127.0.0.1:7777",
@@ -140,6 +144,7 @@ func (g fakeGate) Served()                                 {}
 // it; a call that changes things from an install switched off here is 403; the
 // front is the key the link proved; no /mcp.
 func TestLinkHandler(t *testing.T) {
+	t.Parallel()
 	s := &Server{MCP: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("mcp")) })}
 	good := map[string]string{"Fyr-Actor": goodActor}
 	for name, c := range map[string]struct {

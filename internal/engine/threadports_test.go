@@ -8,6 +8,7 @@ import (
 // V0.forwarded-ports: a thread's ports come from the host's process table,
 // outside the engine's lock; a host that cannot tell has none.
 func TestThreadPortsAsksTheHostOutsideTheLock(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	if got := e.ThreadPorts("t_a"); got == nil || len(got) != 0 {
 		t.Fatalf("without a reader: %v", got)

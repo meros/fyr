@@ -41,6 +41,7 @@ func wakes(e *Engine, id string) int {
 // ran the command within seconds, and the gate held it "one at a time
 // (0 ahead)" because other threads still waited for its paced release.
 func TestGatePoolOneTurnAGrantAfterRecoveryIsTheGatesRelease(t *testing.T) {
+	t.Parallel()
 	e, now, a, b, c, free := gatePoolEngine(t)
 	d := bareThread(t, e)
 	running(e, d)
@@ -79,6 +80,7 @@ func TestGatePoolOneTurnAGrantAfterRecoveryIsTheGatesRelease(t *testing.T) {
 // gate holds every new heavy command, goes on the gate's hold with the
 // admission kept; the gate's release is the thread's one wake.
 func TestGatePoolOneTurnAGrantWhileShortWaitsAtTheGateAndWakesOnce(t *testing.T) {
+	t.Parallel()
 	e, now, a, b, _, free := gatePoolEngine(t)
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"}); r != "" {
 		t.Fatalf("a: %q", r)
@@ -120,6 +122,7 @@ func TestGatePoolOneTurnAGrantWhileShortWaitsAtTheGateAndWakesOnce(t *testing.T)
 // to be queued there. On 1 Dec a thread was told "Memory has recovered", ran
 // the command, and the pool queued it with 4 ahead.
 func TestGatePoolOneTurnAReleaseIntoAFullPoolQueuesInsteadOfWaking(t *testing.T) {
+	t.Parallel()
 	e, now, a, _, c, free := gatePoolEngine(t)
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"}); r != "" {
 		t.Fatalf("a: %q", r)

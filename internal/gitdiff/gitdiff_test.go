@@ -58,6 +58,7 @@ func byPath(c Changes) map[string]File {
 
 // SPEC 0.5 V0.25: a folder outside git has no changes view.
 func TestNotGit(t *testing.T) {
+	t.Parallel()
 	c, err := Summary(context.Background(), t.TempDir())
 	if err != nil || c.Git {
 		t.Fatalf("%+v %v", c, err)
@@ -71,6 +72,7 @@ func TestNotGit(t *testing.T) {
 // SPEC 0.5 V0.25: merge base to working tree: commits, staged, unstaged,
 // untracked (as added), deleted, renamed, binary; ignored files stay out.
 func TestBranchDiffAgainstMain(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "main")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	write(t, dir, "committed.txt", "x\ny\n")
@@ -131,6 +133,7 @@ func TestBranchDiffAgainstMain(t *testing.T) {
 
 // SPEC 0.5 V0.25: origin/HEAD is the base when there is one.
 func TestBaseIsOriginHead(t *testing.T) {
+	t.Parallel()
 	up := repo(t, "trunk")
 	dir := filepath.Join(t.TempDir(), "clone")
 	git(t, filepath.Dir(dir), "clone", "-q", up, dir)
@@ -145,6 +148,7 @@ func TestBaseIsOriginHead(t *testing.T) {
 // SPEC 0.5 V0.25: without a base the diff is the uncommitted work; a
 // repository without commits diffs against the empty tree.
 func TestNoBaseAndNoCommits(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "trunk")
 	write(t, dir, "keep.txt", "a\n")
 	c, err := Summary(context.Background(), dir)
@@ -179,6 +183,7 @@ func TestTooManyFiles(t *testing.T) {
 // SPEC 0.5 V0.25: one file's unified diff, for tracked, renamed, untracked
 // and binary files; nothing outside the repository or ignored is read.
 func TestFilePatch(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "main")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	write(t, dir, "edit.txt", "one\nTWO\nthree\n")

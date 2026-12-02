@@ -67,6 +67,7 @@ func newProject(t *testing.T, h *harness, args core.Args) string {
 // stores it square at 64 and 128 px, takes the colour from it, and sets the
 // name; each value is the agent's.
 func TestProjectSetupToolFromFile(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "fyr")
 	os.MkdirAll(filepath.Join(dir, "public"), 0o755)
@@ -96,6 +97,7 @@ func TestProjectSetupToolFromFile(t *testing.T) {
 // SPEC 0.5 V0.116: the default project is the calling thread's; an icon may
 // come from a public URL; a file that is not an image is refused.
 func TestProjectSetupToolFromURL(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/bad" {
@@ -134,6 +136,7 @@ func TestProjectSetupToolFromURL(t *testing.T) {
 // it; the owner's remove goes back to the glyph and deletes the files, and
 // the agent does not put one back.
 func TestProjectImageOwner(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "app")
 	os.MkdirAll(dir, 0o755)
@@ -175,6 +178,7 @@ func TestProjectImageOwner(t *testing.T) {
 // project records the run. A project without a folder cannot be set up;
 // a system agent that cannot run is recorded and shown.
 func TestProjectSetupRun(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "fyr")
 	os.MkdirAll(dir, 0o755)
@@ -232,6 +236,7 @@ func TestProjectSetupRun(t *testing.T) {
 // SPEC 0.5 V0.116: with AutoSetup a project made with a folder gets one
 // setup run; one without a folder does not.
 func TestAutoSetupOnCreate(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	h.e.AutoSetup = true
 	dir := filepath.Join(h.dir, "fyr")
@@ -250,6 +255,7 @@ func TestAutoSetupOnCreate(t *testing.T) {
 // SPEC 0.5 V0.116: once for each existing project: every project with a
 // folder, no image and no setup run gets one; a second pass starts none.
 func TestSetupExisting(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	a, b := filepath.Join(h.dir, "a"), filepath.Join(h.dir, "b")
 	os.MkdirAll(a, 0o755)
@@ -273,6 +279,7 @@ func TestSetupExisting(t *testing.T) {
 
 // The wait between two setup runs ends when the host shuts down.
 func TestSetupExistingStopsOnCancel(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	for _, n := range []string{"a", "b"} {
 		d := filepath.Join(h.dir, n)
@@ -289,6 +296,7 @@ func TestSetupExistingStopsOnCancel(t *testing.T) {
 
 // SPEC 0.5 V0.116: deleting a project deletes its icon files.
 func TestDeleteProjectRemovesIcon(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "x")
 	os.MkdirAll(dir, 0o755)
@@ -305,6 +313,7 @@ func TestDeleteProjectRemovesIcon(t *testing.T) {
 // SPEC V0.117: a setup run that could not start (the system agent failed) is
 // not done once: the next pass after the fix starts it, and the error goes.
 func TestSetupThatCouldNotStartRunsAgain(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "a")
 	os.MkdirAll(dir, 0o755)
@@ -336,6 +345,7 @@ func TestSetupThatCouldNotStartRunsAgain(t *testing.T) {
 // the owner's icon and name; the claim alone does not, and neither does a
 // message Fyr or another agent wrote.
 func TestProjectSetupOwnerAsked(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "fyr")
 	os.MkdirAll(dir, 0o755)
@@ -389,6 +399,7 @@ func TestProjectSetupOwnerAsked(t *testing.T) {
 // stamped as the link's newest, which the front passes on; its image is the
 // host's, stamped so that the client shows the newest.
 func TestProjectSetupOwnerAskedLinked(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "fyr")
 	os.MkdirAll(dir, 0o755)
@@ -416,6 +427,7 @@ func TestProjectSetupOwnerAskedLinked(t *testing.T) {
 // automatically) sets every field, the owner's too, and they stay the owner's;
 // the pass for projects from before keeps them; another thread cannot ride on it.
 func TestProjectSetupRunSetsAll(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	dir := filepath.Join(h.dir, "fyr")
 	os.MkdirAll(dir, 0o755)
@@ -472,6 +484,7 @@ func TestProjectSetupRunSetsAll(t *testing.T) {
 
 // V0.linked-values-sync: a new project with a folder gets a run that sets all.
 func TestAutoSetupOnCreateSetsAll(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	h.e.AutoSetup = true
 	dir := filepath.Join(h.dir, "fyr")
@@ -493,6 +506,7 @@ func TestAutoSetupOnCreateSetsAll(t *testing.T) {
 // V0.linked-values-sync: project.sharedImage stores the picture it carries with
 // the source's imageAt; an older stamp stores nothing, "" removes the files.
 func TestProjectSharedImage(t *testing.T) {
+	t.Parallel()
 	h := setupHarness(t)
 	pid := newProject(t, h, core.Args{"name": "Fyr"})
 	const link = "l_0123456789abcdef"

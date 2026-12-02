@@ -25,6 +25,7 @@ func agentThread() *Thread {
 // says so; after ReportLostAfter with nothing of the thread running, the
 // agent is told once that it will not come, and the row says so.
 func TestReportThatNeverComesIsToldOnce(t *testing.T) {
+	t.Parallel()
 	th := reportLater(t, agentThread(), "a1", ct0)
 	k := findTask(th, "a1")
 	if k == nil || k.ReportDue == nil || !k.ReportDue.Equal(ct0) || k.ReportLost {
@@ -75,6 +76,7 @@ func TestReportThatNeverComesIsToldOnce(t *testing.T) {
 // V0.stall-on-row (2): the report that comes, or the subagent started again,
 // ends the wait; work of the thread that still runs holds the bound.
 func TestReportThatComesEndsTheWait(t *testing.T) {
+	t.Parallel()
 	th := reportLater(t, agentThread(), "a1", ct0)
 	done := Task{ID: "a1", Status: TaskCompleted, Summary: "This agent's report was delivered to you as a message from \"a1\" (its SubagentHandback call)."}
 	th2, _ := fstep(t, th, Input{Source: Observer(ObsProcess), Kind: KindTask, Args: TaskArgs{Task: done, Log: []Event{{"task", map[string]any{"kind": "ended", "id": "a1", "summary": done.Summary}}}}}, ct0.Add(time.Minute))
@@ -109,6 +111,7 @@ func TestReportThatComesEndsTheWait(t *testing.T) {
 // V0.stall-on-row (1): a background command Fyr found quiet leads the
 // Waiting reason as a wait that does not move.
 func TestQuietWaitLeadsTheReason(t *testing.T) {
+	t.Parallel()
 	at := ct0.Add(-40 * time.Minute)
 	quiet := ct0.Add(-35 * time.Minute)
 	th := &Thread{ID: "t", Title: "x"}

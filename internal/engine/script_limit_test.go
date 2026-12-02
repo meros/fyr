@@ -14,6 +14,7 @@ import (
 // #39: a script that starts a background child returns at its time limit,
 // and the child does not outlive it.
 func TestScriptActionLimitKillsBackgroundChild(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "child.pid")
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)

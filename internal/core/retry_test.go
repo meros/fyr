@@ -9,6 +9,7 @@ import (
 // whose reply it lost gets the ask or the watch it made, not a second one.
 
 func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
@@ -31,6 +32,7 @@ func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
 // A merge ask may name an untracked PR by its URL: Fyr tracks it as a change
 // and holds the ask for CI (it was effect_request pr.merge).
 func TestChangeRequestOnAnUntrackedPR(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	th, _, res, err := Reduce(&Thread{ID: "t1"}, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
 		Args: ChangeRequest{ID: "d1", Change: "https://github.com/o/r/pull/9", Ask: AskMerge, Args: map[string]any{"head": "abc1234def"}}}, now)
@@ -43,6 +45,7 @@ func TestChangeRequestOnAnUntrackedPR(t *testing.T) {
 }
 
 func TestWatchRetryReturnsTheArmedWatch(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
 	at := now.Add(time.Hour)
@@ -71,6 +74,7 @@ func TestWatchRetryReturnsTheArmedWatch(t *testing.T) {
 // settle_when done is watch {when: {kind: workDone}, then: settle}: the
 // thread's one "settle when done", and only with then settle, alone.
 func TestWatchWorkDoneSettles(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
 	RunStarted(th, now) // work goes on: the rule waits

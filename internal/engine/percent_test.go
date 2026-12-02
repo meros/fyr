@@ -12,6 +12,7 @@ import (
 )
 
 func TestV163GateSpeaksPercent(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	p := slots.New(2)
 	p.Now = e.Now
@@ -36,6 +37,7 @@ func TestV163GateSpeaksPercent(t *testing.T) {
 }
 
 func TestV163NoticesSpeakPercent(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	e.UseSlots(slots.New(2))
 	a := bareThread(t, e)

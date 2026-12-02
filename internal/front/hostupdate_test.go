@@ -11,6 +11,7 @@ import (
 // it wants, how far behind, its last update) comes as the frame "update" and
 // shows on that host's row in hosts[], for Settings → Hosts on every device.
 func TestHostUpdateShowsOnItsRow(t *testing.T) {
+	t.Parallel()
 	a, b := newHost(t, "a"), newHost(t, "b")
 	f := startFront(t, Options{}, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	eventually(t, "b online", func() bool { r := hostRow(t, f.URL, "b"); return r != nil && r["online"] == true })

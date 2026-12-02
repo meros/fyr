@@ -10,6 +10,7 @@ import (
 // short, in the owner's language, never generic, and kept unless the goal
 // moved.
 func TestTitlePromptAsksForTheGoal(t *testing.T) {
+	t.Parallel()
 	for _, want := range []string{"like an issue title", "newest goal", "Do not name the step the agent is at",
 		"at most 50 characters", "language of the owner's own words", "[attached image]", "never write a generic title",
 		"keep it word for word", "titles of the thread's changes"} {

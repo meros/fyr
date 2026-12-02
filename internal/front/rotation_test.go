@@ -17,6 +17,7 @@ import (
 // so a client that has not yet moved its keys is not cut off. An id no host
 // has, or had, is still 404 no-host.
 func TestOldIDReachesTheHostDuringARotation(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "front.db"))
 	if err != nil {
 		t.Fatal(err)

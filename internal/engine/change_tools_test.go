@@ -24,6 +24,7 @@ func changeOf(h *harness, id, ref string) *core.Change {
 // list; facts beat claims; settle_when change. Code only since
 // V0.changes-code-only (TestChangeToolsCodeOnly has the refusals).
 func TestChangeTools(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -68,6 +69,7 @@ func TestChangeTools(t *testing.T) {
 // digest they saw, binds to its revision, and records its result; a failed
 // one blocks the thread.
 func TestChangeActions(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -154,6 +156,7 @@ func TestChangeActions(t *testing.T) {
 
 // SPEC 0.5 V0.60: a PR change gets Fyr's own actions from what was observed.
 func TestBuiltinActions(t *testing.T) {
+	t.Parallel()
 	th := &core.Thread{}
 	now := time.Now()
 	core.ChangePRObserved(th, core.PR{URL: "https://github.com/o/r/pull/5", Repo: "o/r", Number: 5, State: "OPEN", Checks: "fail", Review: "CHANGES_REQUESTED"}, now)
@@ -217,6 +220,7 @@ func findOffer(list []core.ActionSpec, id string) *core.ActionSpec {
 // view's actions need a view and go away with it; change-only fields are
 // refused elsewhere.
 func TestThreadAndViewActions(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -267,6 +271,7 @@ func TestThreadAndViewActions(t *testing.T) {
 // SPEC 0.5 V0.60 (3): two presses at the same time (two devices) run a
 // script once; the second gets "It is running".
 func TestConcurrentPressRunsOnce(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -315,6 +320,7 @@ func TestConcurrentPressRunsOnce(t *testing.T) {
 // SPEC 0.5 V0.12, review 2026-11-15: change_open and a merge ask store the PR
 // in the one canonical form, whatever page of it the agent passed.
 func TestPRLinkStoresCanonicalURL(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -338,6 +344,7 @@ func TestPRLinkStoresCanonicalURL(t *testing.T) {
 // by the PR URL) all refuse a PR with a conflict with the same reason; once it clears, the
 // press merges the change's PR and the agent hears the result (V0.60 (4)).
 func TestMergeOneGuard(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -418,6 +425,7 @@ func TestMergeOneGuard(t *testing.T) {
 // two threads per press, on the owner's personal account instead of
 // claudeAcme).
 func TestNewThreadActionFollowsParent(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "x", "profile": "claudeAcme", "model": "claude-opus-5-5", "effort": "high"})
 	if !r.OK {
@@ -477,6 +485,7 @@ func declareOffer(e *Engine, th, on string, a core.ActionSpec) error {
 // each field that went is refused with the way now, and run_request takes
 // optional for a command nothing waits on.
 func TestOfferActionIsAChip(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

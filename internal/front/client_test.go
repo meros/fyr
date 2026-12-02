@@ -15,6 +15,7 @@ import (
 // reads the new buildId in hello and reloads (V0.13). A client without
 // index.html is refused and the old one stays.
 func TestSetClientSwapsWithoutRestart(t *testing.T) {
+	t.Parallel()
 	f := New(Options{Name: "front", BuildID: "b1", Web: fstest.MapFS{"index.html": {Data: []byte("v1")}}}, nil)
 	hs := httptest.NewServer(f.Handler())
 	defer func() { hs.CloseClientConnections(); hs.Close() }()
