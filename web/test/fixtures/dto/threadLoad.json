@@ -36,7 +36,8 @@
       "mem": 1,
       "front": true,
       "inCall": true,
-      "priority": true
+      "priority": true,
+      "late": true
     }
   },
   "nullable": [
@@ -59,7 +60,8 @@
     ".queue.mem",
     ".queue.front",
     ".queue.inCall",
-    ".queue.priority"
+    ".queue.priority",
+    ".queue.late"
   ],
   "zero": {
     "every": 0,

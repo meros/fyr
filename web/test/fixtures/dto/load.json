@@ -102,7 +102,8 @@
             "queued": true,
             "overCpu": true,
             "overMem": true,
-            "matched": true
+            "matched": true,
+            "class": "x"
           }
         ],
         "undeclaredCpuPct": 1.5,
@@ -232,7 +233,8 @@
             "queued": true,
             "overCpu": true,
             "overMem": true,
-            "matched": true
+            "matched": true,
+            "class": "x"
           }
         ],
         "undeclaredCpuPct": 1.5,
@@ -428,7 +430,8 @@
           "mem": 1,
           "front": true,
           "inCall": true,
-          "priority": true
+          "priority": true,
+          "late": true
         }
       ]
     }
@@ -493,6 +496,7 @@
     "[].heavy.undeclared[].command",
     "[].heavy.undeclared[].queued",
     "[].heavy.undeclared[].matched",
+    "[].heavy.undeclared[].class",
     "[].heavy.undeclaredCpuPct",
     "[].heavy.undeclaredMemPct",
     "[].heavy.guard",
@@ -551,6 +555,7 @@
     "[].slots.undeclared[].command",
     "[].slots.undeclared[].queued",
     "[].slots.undeclared[].matched",
+    "[].slots.undeclared[].class",
     "[].slots.undeclaredCpuPct",
     "[].slots.undeclaredMemPct",
     "[].slots.guard",
@@ -627,7 +632,8 @@
     "[].queue[].mem",
     "[].queue[].front",
     "[].queue[].inCall",
-    "[].queue[].priority"
+    "[].queue[].priority",
+    "[].queue[].late"
   ],
   "zero": null
 }
