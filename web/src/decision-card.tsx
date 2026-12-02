@@ -3,6 +3,8 @@ import { approvalView } from "./approval-view.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
 import { sensitiveLine } from "./sensitive.ts";
+import { CHANGE, CHANGE_DESC } from "./decline.ts";
+import { ChangeLine } from "./decline-ui.tsx";
 import { useState } from "preact/hooks";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
@@ -15,7 +17,8 @@ interface CardProps {
   card: CardState | null;
   /** V0.app-shell-tidy: an updater on the card as it is now, as the phone's card takes it */
   onCard(fn: (cs: CardState) => CardState): void;
-  onAllow(d: Decision, allow: boolean): void;
+  /** V0.decline-reason: a no to a merge ask is Not yet, or Change with the owner's line in `change` */
+  onAllow(d: Decision, allow: boolean, change?: string): void;
   /** U15: send the answers of an ask card */
   onSubmitAsk?(d: Decision): void;
   /** V0.ask-cancel: close the card without an answer */
@@ -129,6 +132,9 @@ export function ApprovalBody({ a, host, cls = "" }: { a: ApprovalText; host?: st
 
 export function DecisionCard(p: CardProps) {
   const { d } = p;
+  // V0.decline-reason: Change… opens one line under the choices; a new decision starts closed.
+  const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
+  const change = chg && chg.id === d.id ? chg : null;
   if (d.kind === "ask") return p.card && p.card.decisionId === d.id ? <AskCard {...p} card={p.card} /> : null;
   const v = approvalView(d, { cwd: p.cwd, host: p.host, changes: p.changes }, p.pr);
   const { approval: a, effect: x } = v;
@@ -150,7 +156,7 @@ export function DecisionCard(p: CardProps) {
           {a && <ApprovalBody a={a} host={v.host} />}
           {x && <EffectBody d={d} x={x} />}
         </div>
-        <div class="ui-opt-grid grid4">
+        <div class={cx("ui-opt-grid grid4", v.change && "chg3")}>
           <button type="button" class="ui-opt op" onClick={() => p.onAllow(d, true)}>
             <span class="a ell">{v.yes}</span>
             <Kbd>1</Kbd>
@@ -161,7 +167,14 @@ export function DecisionCard(p: CardProps) {
             <Kbd>2</Kbd>
             <span class="d">{v.noDesc}</span>
           </button>
+          {v.change && (
+            <button type="button" class={cx("ui-opt op decl-op", change && "on")} aria-expanded={!!change} onClick={() => setChg(change ? null : { id: d.id, text: "" })}>
+              <span class="a ell">{CHANGE}</span>
+              <span class="d">{CHANGE_DESC}</span>
+            </button>
+          )}
         </div>
+        {change && <ChangeLine value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
       </CardBody>
     </Card>
   );

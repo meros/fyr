@@ -14,6 +14,8 @@ import { useAsk } from "./confirm-ui.tsx";
 import { autoMergeLine } from "./automerge.ts";
 import { changeSensitive, mergeAfterAsk, sensitiveLine } from "./sensitive.ts";
 import { ciStaleLine } from "./effects.ts";
+import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "./decline.ts";
+import { ChangeLine } from "./decline-ui.tsx";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
@@ -56,6 +58,9 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
     // the mark says what the time after the label is: the merge ran then (✓), or failed (✕)
     yes = { label: `${st.mark}${look.button}${st.word}`, cls: st.cls, busy: st.state === "running", off, run: () => void mergeAfterAsk(changeMerge(c, n.head, () => send("action.run", args)), askMerge, () => (onRun("action.run", args), true)) };
   }
+  // V0.decline-reason: a merge ask's no is Not yet, or Change… with one line
+  const [chg, setChg] = useState<string | null>(null);
+  const withReason = n.cause === "ask" && declinesWithReason(n.action);
   const yesVariant: ButtonVariant = yes?.cls?.includes("bad") ? "danger" : yes?.cls?.includes("used") ? "ghost" : "primary";
   return (
     <Callout inline tone={n.muted ? "neutral" : "beam"} role={n.muted ? "" : "status"} class={cx("chneed", n.cause, n.muted && "muted")}>
@@ -67,10 +72,16 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
         </Button>
       )}
       {n.cause === "ask" && (
-        <Button size="sm" class="btn sm" title="Decline the ask" onClick={() => onRun("thread.answer", declineArgs(n))}>
-          Not now
+        <Button size="sm" class="btn sm chdecl" title={withReason ? NOT_YET_DESC : "Decline the ask"} onClick={() => onRun("thread.answer", declineArgs(n))}>
+          {withReason ? NOT_YET : "Not now"}
         </Button>
       )}
+      {withReason && (
+        <Button size="sm" class={cx("btn sm chdecl chchg", chg !== null && "on")} title={CHANGE_DESC} aria-expanded={chg !== null} onClick={() => setChg(chg === null ? "" : null)}>
+          {CHANGE}
+        </Button>
+      )}
+      {withReason && chg !== null && <ChangeLine class="chchgf" value={chg} onInput={setChg} onSend={() => onRun("thread.answer", declineArgs(n, chg))} onCancel={() => setChg(null)} />}
       {canPark(c) && (
         <Button size="sm" class="btn sm chpark" title="Out of Needs you until the head changes" onClick={() => onRun("change.park", parkArgs(c))}>
           Not now

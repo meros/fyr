@@ -1,5 +1,6 @@
 // Question card state and key handling (SPEC 13.2). Pure: the UI feeds keys in and sends the result.
 
+import { declineArgs } from "./decline.ts";
 import type { Decision, Question } from "./types.ts";
 
 export interface CardState {
@@ -264,8 +265,9 @@ export function answerArgs(d: Decision, send: Submit): Record<string, unknown> {
 }
 
 /** The `thread.answer` arguments for a tool approval. */
-export function allowArgs(d: Decision, allow: boolean): Record<string, unknown> {
-  return { decisionId: d.id, allow };
+export function allowArgs(d: Decision, allow: boolean, change?: string): Record<string, unknown> {
+  // V0.decline-reason: a merge ask's no carries Not yet, or Change and the owner's line.
+  return allow ? { decisionId: d.id, allow } : declineArgs(d.id, d.effect?.action, change);
 }
 
 /** Send the answer, then open the next thread that needs you, only when the host took it (as the phone does). */

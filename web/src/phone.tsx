@@ -106,7 +106,7 @@ interface PhoneOpen {
   submitAsk(d: Decision): Promise<boolean>;
   /** V0.ask-cancel: close the question card without an answer */
   cancelAsk(d: Decision): Promise<boolean>;
-  allow(d: Decision, ok: boolean): Promise<boolean>;
+  allow(d: Decision, ok: boolean, change?: string): Promise<boolean>;
   /** V0.arrived-from: the answer that moved the owner to this thread, as on the desktop */
   arrival: AnswerMove | null;
   setArrival(a: AnswerMove | null): void;
@@ -780,7 +780,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
         <MAsk d={decision} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => void p.open.cancelAsk(decision)} />
       )}
       {decision && decision.kind !== "ask" && (
-        <MAllow d={decision} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok) => p.open.allow(decision, ok).then(afterAnswer)} />
+        <MAllow d={decision} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} />
       )}
       {!decision && nextOffer && (
         <div class="m-abar">

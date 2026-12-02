@@ -1,5 +1,6 @@
 // Changes and actions in the client (SPEC 0.5 V0.59, V0.60, decision 0018). Pure: what a change shows, which
 // actions the owner can press now, and the words for the conversation lines.
+import { declineArgs as declineAnswer } from "./decline.ts";
 import { dayMonth, clockTime, ago, clip } from "./format.ts";
 
 import type { Change, ChangeNeed, ChangePhase, Offer, OfferRun, PullRequest, Thread } from "./types.ts";
@@ -163,8 +164,9 @@ export const canPark = (c: Pick<Change, "need" | "threads">) => !c.threads?.leng
 /** The command args of change.park and change.unpark. */
 export const parkArgs = (c: Pick<Change, "id">) => ({ change: c.id });
 
-/** V0.101: Not now on an ask declines it: the owner's answer with allow false. */
-export const declineArgs = (n: Pick<ChangeNeed, "ask">) => ({ decisionId: n.ask ?? "", allow: false });
+/** V0.101: Not now on an ask declines it: the owner's answer with allow false. V0.decline-reason: a merge ask's no is
+ *  Not yet, or Change with the owner's line. */
+export const declineArgs = (n: Pick<ChangeNeed, "ask" | "action">, change?: string) => declineAnswer(n.ask ?? "", n.action, change);
 
 /** V0.101: Yes on an ask (a merge ask runs the merge bound to the head the agent's ask fixed). */
 export const allowArgs = (n: Pick<ChangeNeed, "ask">) => ({ decisionId: n.ask ?? "", allow: true });

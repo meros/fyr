@@ -583,3 +583,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-app .dcm-pend{margin:4px 16px 6px;width:calc(100cqw - 32px)}
 .dcm-box.phone{margin:0;padding:4px 16px 16px;border:0;background:none;max-width:none}
 .dcm-box.phone .dcm-ta{font-size:16px;min-height:96px}
+/* V0.decline-reason: Not yet, Change… and the line take a finger (44 px); the line's text is 16 px so the phone does not zoom */
+.m-app .chdecl{min-height:44px;min-width:44px}
+.m-app .decl-chg .decl-in{min-height:44px;font-size:16px}
+.m-chgf{margin-top:8px}
