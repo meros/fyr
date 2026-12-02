@@ -356,3 +356,26 @@ func TestFetchNamesBlockingRules(t *testing.T) {
 		t.Errorf("a CLEAN PR read the rules: %v", clean.calls)
 	}
 }
+
+// V0.mergeable-unknown: an open PR whose mergeable GitHub has not computed
+// (UNKNOWN, or left out) is read as not known, not as free of conflicts.
+func TestFetchMergeableUnknown(t *testing.T) {
+	for _, c := range []struct {
+		json              string
+		conflict, unknown bool
+	}{
+		{`{"state":"OPEN","mergeable":"UNKNOWN","statusCheckRollup":[]}`, false, true},
+		{`{"state":"OPEN","statusCheckRollup":[]}`, false, true},
+		{`{"state":"OPEN","mergeable":"CONFLICTING","statusCheckRollup":[]}`, true, false},
+		{`{"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[]}`, false, false},
+		{`{"state":"MERGED","mergeable":"UNKNOWN","statusCheckRollup":null}`, false, false},
+	} {
+		p, err := Fetch(context.Background(), fakeGh(c.json), "https://github.com/a/b/pull/1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Conflict != c.conflict || p.MergeUnknown != c.unknown {
+			t.Errorf("%s: conflict %v unknown %v", c.json, p.Conflict, p.MergeUnknown)
+		}
+	}
+}

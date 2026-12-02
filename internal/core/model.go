@@ -365,16 +365,20 @@ type Option struct {
 // PR is a pull request snapshot as GitHub reported it. It lives on its code
 // change (Change.PR, #32).
 type PR struct {
-	URL       string     `json:"url"`
-	Repo      string     `json:"repo"`
-	Number    int        `json:"number"`
-	Title     string     `json:"title,omitempty"`
-	State     PRState    `json:"state"`
-	Checks    Checks     `json:"checks"`
-	Review    string     `json:"review,omitempty"`
-	Conflict  bool       `json:"conflict,omitempty"`
-	Branch    string     `json:"branch,omitempty"` // the head branch (V0.59)
-	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+	URL      string  `json:"url"`
+	Repo     string  `json:"repo"`
+	Number   int     `json:"number"`
+	Title    string  `json:"title,omitempty"`
+	State    PRState `json:"state"`
+	Checks   Checks  `json:"checks"`
+	Review   string  `json:"review,omitempty"`
+	Conflict bool    `json:"conflict,omitempty"`
+	// V0.mergeable-unknown: GitHub had not computed mergeable yet (UNKNOWN,
+	// while it recomputes after a push to the head or the base); Conflict
+	// then says nothing, and the change keeps what the last known read said.
+	MergeUnknown bool       `json:"mergeUnknown,omitempty"`
+	Branch       string     `json:"branch,omitempty"` // the head branch (V0.59)
+	CheckedAt    *time.Time `json:"checkedAt,omitempty"`
 	// V0.66: the head and merge commits, and the failed checks' annotations
 	// (carried to the change, not stored on the PR).
 	Head        string       `json:"head,omitempty"`

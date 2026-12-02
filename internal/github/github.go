@@ -139,7 +139,8 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 		checks, failed = Summarize(ctx, gh, repo, states)
 	}
 	p := core.PR{URL: url, Repo: repo, Number: n, Title: v.Title, State: core.PRState(v.State), Checks: checks,
-		Review: v.ReviewDecision, Conflict: v.Mergeable == "CONFLICTING", Branch: v.HeadRefName, CheckedAt: &asked, Head: v.HeadRefOid,
+		Review: v.ReviewDecision, Conflict: v.Mergeable == "CONFLICTING",
+		MergeUnknown: v.State == string(core.PROpen) && v.Mergeable != "CONFLICTING" && v.Mergeable != "MERGEABLE", Branch: v.HeadRefName, CheckedAt: &asked, Head: v.HeadRefOid,
 		Draft: v.IsDraft, MergeState: v.MergeState, AutoMerge: len(v.AutoMerge) > 0 && string(v.AutoMerge) != "null",
 		ChecksDone: done, ChecksTotal: len(states), FailedChecks: failedNames}
 	for _, l := range v.Labels { // V0.sensitive-pr

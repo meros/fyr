@@ -93,6 +93,8 @@ export interface PullRequest {
   checks?: "pass" | "fail" | "pending" | "none" | string;
   review?: string;
   conflict?: boolean;
+  /** V0.mergeable-unknown: GitHub had not computed mergeable; conflict is the last known answer */
+  mergeUnknown?: boolean;
   /** V0.97: the head commit Fyr last read, and what the Ready rule reads */
   head?: string;
   draft?: boolean;

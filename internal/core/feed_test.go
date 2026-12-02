@@ -573,3 +573,39 @@ func TestViewOnNoticeAsksForPublish(t *testing.T) {
 		t.Fatalf("notices %+v", ns)
 	}
 }
+
+// V0.mergeable-unknown: GitHub answers UNKNOWN while it recomputes
+// mergeable; CONFLICTING, UNKNOWN, CONFLICTING is one conflict, told once,
+// and UNKNOWN after a resolved read does not bring the conflict back.
+func TestConflictUnknownKeepsLastKnown(t *testing.T) {
+	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPending, Conflict: true}, ct0)
+	key := "cond:" + th.Changes[0].ID + ":conflict"
+	if n := queued(t, th, key); n.What != "Merge conflicts on PR #7: conflicting." {
+		t.Fatalf("first: %+v", n)
+	}
+	th.Feed.Queue = nil // the agent took it
+	for i, p := range []PR{
+		{State: "OPEN", Checks: ChecksPending, MergeUnknown: true},
+		{State: "OPEN", Checks: ChecksPending, Conflict: true},
+		{State: "OPEN", Checks: ChecksPending, MergeUnknown: true},
+		{State: "OPEN", Checks: ChecksPending, Conflict: true},
+	} {
+		th, _ = observePR(t, th, p, ct0.Add(time.Duration(i+1)*time.Minute))
+		if len(th.Feed.Queue) != 0 {
+			t.Fatalf("read %d: notices %v", i, whats(th.Feed.Queue))
+		}
+		if !th.Changes[0].PR.Conflict || th.Changes[0].Blocking() == "" {
+			t.Fatalf("read %d: the conflict must stay known: %+v", i, th.Changes[0].PR)
+		}
+	}
+	// Resolved, then UNKNOWN: still resolved, nothing new.
+	th, _ = observePR(t, th, PR{State: "OPEN", Checks: ChecksPending}, ct0.Add(10*time.Minute))
+	if n := queued(t, th, key); n.What != "Merge conflicts on PR #7: resolved." {
+		t.Fatalf("resolved: %+v", n)
+	}
+	th.Feed.Queue = nil
+	th, _ = observePR(t, th, PR{State: "OPEN", Checks: ChecksPending, MergeUnknown: true}, ct0.Add(11*time.Minute))
+	if len(th.Feed.Queue) != 0 || th.Changes[0].PR.Conflict {
+		t.Fatalf("unknown after resolved: %v %+v", whats(th.Feed.Queue), th.Changes[0].PR)
+	}
+}
