@@ -5,6 +5,7 @@ import "testing"
 // V0.quiet-remote-wait: the shapes of the 25 Nov waits, and local waits that
 // keep the short count.
 func TestRemoteWait(t *testing.T) {
+	t.Parallel()
 	remote := []string{
 		"deploy-status --env production --wait 498ebcb9 2>&1 | tail -3",
 		"cd /src/acme && timeout 5400 deploy-status --workload web --wait=252418bb 2>&1 | tail -5",

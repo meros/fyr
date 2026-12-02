@@ -24,6 +24,7 @@ import (
 // are read there, and the CSP names that folder. Before, the redirect went to
 // /api/previews/…, which the front sent to its first host: 404.
 func TestFolderPreviewOpensOnAHostThatIsNotTheFirst(t *testing.T) {
+	t.Parallel()
 	type host struct {
 		id  string
 		att *attach.Store

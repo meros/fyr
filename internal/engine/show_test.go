@@ -71,6 +71,7 @@ func previews(t *testing.T, e *Engine, id string) []map[string]any {
 // SPEC 0.5 V0.19: show {path} copies an image and appends one preview event;
 // the reply is short text with the path, never the pixels.
 func TestShowImage(t *testing.T) {
+	t.Parallel()
 	e, id, call := showEngine(t)
 	img := filepath.Join(t.TempDir(), "chart.png")
 	os.WriteFile(img, []byte("\x89PNG data"), 0o644)
@@ -98,6 +99,7 @@ func TestShowImage(t *testing.T) {
 // SPEC 0.5 V0.19: an HTML fragment is wrapped with the theme; identical
 // HTML is stored once.
 func TestShowHTML(t *testing.T) {
+	t.Parallel()
 	e, id, call := showEngine(t)
 	call(map[string]any{"html": "<h1>Hej å</h1>", "title": "Mock"})
 	call(map[string]any{"html": "<h1>Hej å</h1>", "title": "Mock again"})
@@ -122,6 +124,7 @@ func TestShowHTML(t *testing.T) {
 // SPEC 0.5 V0.47: show {path} takes a folder or an HTML page with its
 // files: stored once, entry inside the folder, links out of it named.
 func TestShowFolder(t *testing.T) {
+	t.Parallel()
 	e, id, call := showEngine(t)
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "models"), 0o755)
@@ -184,6 +187,7 @@ func TestShowFolder(t *testing.T) {
 // SPEC 0.5 V0.19: show {url} takes a screenshot at a named size; a rate limit
 // of 10 a minute per thread.
 func TestShowURL(t *testing.T) {
+	t.Parallel()
 	e, id, call := showEngine(t)
 	text, isErr := call(map[string]any{"url": "http://127.0.0.1:7777/", "size": "phone"})
 	if isErr || !strings.Contains(text, "390×844") {
@@ -206,6 +210,7 @@ func TestShowURL(t *testing.T) {
 // SPEC 16.2: every tool schema is valid JSON Schema; one invalid schema
 // made the CLI drop all Fyr tools (found live after the V0.19 deploy).
 func TestToolSchemasValid(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	e := New(st)

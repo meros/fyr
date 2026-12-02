@@ -42,6 +42,7 @@ func drain(ev chan string) []string {
 // asked for at a run's end; then the leftovers and files every tick, and the
 // worktrees on the first tick and every tenth after.
 func TestSweeperWaitsThenSweepsWorktreesEveryTenthTick(t *testing.T) {
+	t.Parallel()
 	s, after, tick, ev, durs, stopped := fakeSweeper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -100,6 +101,7 @@ func TestSweeperWaitsThenSweepsWorktreesEveryTenthTick(t *testing.T) {
 }
 
 func TestSweeperEndsDuringTheStartDelay(t *testing.T) {
+	t.Parallel()
 	s, _, _, ev, durs, _ := fakeSweeper()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

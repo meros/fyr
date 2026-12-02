@@ -44,6 +44,7 @@ func memoryWait(t *testing.T, headroom float64, held, head uint64) (*slots.Pool,
 }
 
 func TestAdmissionMemoryHeadroomBoundHeadKeepsTheMemoryBudget(t *testing.T) {
+	t.Parallel()
 	// 8 GB for the agents, 30 % of it free (the rest is the owner's browser): the budget has 7 GB free, the
 	// host 1.6 GB above the reserve; the head needs 3 GB.
 	p, s := memoryWait(t, 0.3, 1<<30, 3<<30)
@@ -56,6 +57,7 @@ func TestAdmissionMemoryHeadroomBoundHeadKeepsTheMemoryBudget(t *testing.T) {
 }
 
 func TestAdmissionMemoryBudgetBoundHeadGrowsTheMemoryBudget(t *testing.T) {
+	t.Parallel()
 	// 90 % free: the host has 6.4 GB above the reserve, the budget 2 GB beside a 6 GB holder; the head needs 3.
 	p, _ := memoryWait(t, 0.9, 6<<30, 3<<30)
 	if p.Budget().Mem <= 1 {

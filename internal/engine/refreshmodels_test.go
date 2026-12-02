@@ -19,6 +19,7 @@ import (
 // engine's path to the registry, keeps its receipt (a retried commandId
 // checks once), and an agent's Input is refused.
 func TestRefreshModelsOwnerCommand(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "fyr.db"))
 	if err != nil {

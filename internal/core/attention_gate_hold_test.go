@@ -6,6 +6,7 @@ import "testing"
 // Waiting in Moving without you, with the reason, not Finished; ending the
 // hold puts it back.
 func TestGateHoldWaits(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t", Title: "x"}
 	v := &View{SeenAt: at(9)}
 	if a := Compute(th, v, at(10)); a.Section != SeenSec {

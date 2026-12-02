@@ -50,6 +50,7 @@ func (f *fakeTitler) n() int { f.mu.Lock(); defer f.mu.Unlock(); return f.calls 
 // V0.108 (1): the owner's Regenerate title names the thread from its
 // conversation, also when the owner named it before.
 func TestOwnerRegeneratesTheTitle(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ft := &fakeTitler{title: "\"Move the login to OAuth.\""}
 	h.e.Titler = ft.make
@@ -75,6 +76,7 @@ func TestOwnerRegeneratesTheTitle(t *testing.T) {
 
 // V0.108 (3): a failed call keeps the title and says why in the thread.
 func TestFailedRegenerateKeepsTheTitle(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ft := &fakeTitler{err: errors.New("the provider needs a login")}
 	h.e.Titler = ft.make
@@ -98,6 +100,7 @@ func TestFailedRegenerateKeepsTheTitle(t *testing.T) {
 // V0.108 (2): thread_rename {regenerate: true} names the thread from its
 // conversation, and never replaces a name the owner typed (no call is made).
 func TestAgentRegeneratesTheTitle(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ft := &fakeTitler{title: "Move the login to OAuth"}
 	h.e.Titler = ft.make
@@ -146,6 +149,7 @@ func TestAgentRegeneratesTheTitle(t *testing.T) {
 // V0.108 (2): the conversation the call reads keeps the first message and
 // the newest turns, at most titleChars characters.
 func TestTitleConversationKeepsTheStartAndTheEnd(t *testing.T) {
+	t.Parallel()
 	long := "first words " + strings.Repeat("middle ", 4000) + " last words"
 	got := clipConversation(long)
 	if len([]rune(got)) > titleChars+20 || !strings.HasPrefix(got, "first words") || !strings.HasSuffix(got, "last words") || !strings.Contains(got, "…") {
@@ -160,6 +164,7 @@ func TestTitleConversationKeepsTheStartAndTheEnd(t *testing.T) {
 // first message ends, Fyr titles it from the conversation by itself, and
 // the title stays Fyr's.
 func TestAutoTitleAtTheFirstRunsEnd(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ft := &fakeTitler{title: "Toast unreadable in dark mode"}
 	h.e.Titler = ft.make
@@ -178,6 +183,7 @@ func TestAutoTitleAtTheFirstRunsEnd(t *testing.T) {
 // V0.auto-title (5): the title call reads an attachment as one, and leaves
 // out Fyr's own notices.
 func TestTitleTextNamesImages(t *testing.T) {
+	t.Parallel()
 	ev := func(typ, data string) store.Event { return store.Event{Type: typ, Data: []byte(data)} }
 	got := titleText([]store.Event{
 		ev("user", `{"text":"","images":1,"attachments":[{"id":"a","name":"s.png","mediaType":"image/png"}]}`),
@@ -193,6 +199,7 @@ func TestTitleTextNamesImages(t *testing.T) {
 // V0.auto-title (2): when the thread's first change appears, the goal call
 // reads the current title, to keep unless the goal moved, and the change's.
 func TestAutoTitleAtTheGoalKeepsOrMoves(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ft := &fakeTitler{title: "Why the listing was not updated"}
 	h.e.Titler = ft.make
@@ -223,6 +230,7 @@ func TestAutoTitleAtTheGoalKeepsOrMoves(t *testing.T) {
 // V0.auto-title-timely (2): the goal call does not keep a title that is
 // still the first message's line: no model made it.
 func TestGoalTitleDoesNotKeepThePlaceholder(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	guardDeps(t, h.e)
 	id := created(h, "order snoozed is earliest deadline first")
@@ -246,6 +254,7 @@ func TestGoalTitleDoesNotKeepThePlaceholder(t *testing.T) {
 // as its brief, without Fyr's frame; later [Fyr] notices, a press on the
 // thread among them, are still left out.
 func TestTitleTextReadsTheStartingPress(t *testing.T) {
+	t.Parallel()
 	ev := func(typ, text string) store.Event {
 		b, _ := json.Marshal(map[string]any{"text": text})
 		return store.Event{Type: typ, Data: b}

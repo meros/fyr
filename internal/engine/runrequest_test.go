@@ -18,6 +18,7 @@ import (
 // on this host, streams its output, Stop stops it, and root goes through
 // pkexec.
 func TestRunRequestTool(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -88,6 +89,7 @@ func TestRunRequestTool(t *testing.T) {
 // V0.149 (4): the thread says why a root request cannot ask for a
 // password on this host.
 func TestRootPromptOnTheThread(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -136,6 +138,7 @@ func TestRootPromptOnTheThread(t *testing.T) {
 }
 
 func TestPolkitAgentFromProcesses(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		names  []string
 		pkexec bool
@@ -157,6 +160,7 @@ func TestPolkitAgentFromProcesses(t *testing.T) {
 }
 
 func TestRootArgv(t *testing.T) {
+	t.Parallel()
 	got := strings.Join(rootArgv("/srv/x", []string{"bash", "-c", "ls"}, "/usr/bin/env", "/bin:/usr/bin", nil), " ")
 	if got != "pkexec /usr/bin/env --chdir=/srv/x PATH=/bin:/usr/bin bash -c ls" {
 		t.Fatalf("argv: %q", got)
@@ -166,12 +170,14 @@ func TestRootArgv(t *testing.T) {
 // V0.root-user-scope: an agent that runs is no help when pkexec cannot reach
 // a session from fyrd.
 func TestRootPromptNoSession(t *testing.T) {
+	t.Parallel()
 	if got := rootPromptFrom([]string{"swaypplet polkit-agent"}, true, false); !strings.Contains(got, "outside your login session") {
 		t.Fatalf("got %q", got)
 	}
 }
 
 func TestCgroupOwner(t *testing.T) {
+	t.Parallel()
 	cases := map[string]int{
 		"/user.slice/user-1000.slice/session-3.scope":                          1000,
 		"/user.slice/user-1000.slice/user@1000.service/app.slice/run-r1.scope": 1000,
@@ -191,6 +197,7 @@ func TestCgroupOwner(t *testing.T) {
 }
 
 func TestRootScope(t *testing.T) {
+	t.Parallel()
 	const run, sh, rt = "/bin/systemd-run", "/bin/sh", "/run/user/1000"
 	// In the owner's session or user manager: pkexec runs directly.
 	for _, cg := range []string{"0::/user.slice/user-1000.slice/session-3.scope\n", "0::/user.slice/user-1000.slice/user@1000.service/app.slice/fyr.service\n", ""} {
@@ -218,6 +225,7 @@ func TestRootScope(t *testing.T) {
 }
 
 func TestLiveScriptStreams(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var seen []string
 	out, exit, err := runScriptLive(context.Background(), t.TempDir(), []string{"bash", "-c", "echo one; echo two >&2; exit 3"}, func(s string) {
@@ -238,6 +246,7 @@ func TestLiveScriptStreams(t *testing.T) {
 // V0.run-long-notice: a run request that still runs after LongRunAfter
 // tells the agent it started; one that ends before says only its result.
 func TestRunRequestLongRunTellsStart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -281,6 +290,7 @@ func TestRunRequestLongRunTellsStart(t *testing.T) {
 // V0.run-card-rerun: action.run and action.dismiss sent through CommandAs
 // record the acting device and front on their stored action events.
 func TestActionEventsRecordDeviceThroughEngine(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -323,6 +333,7 @@ func TestActionEventsRecordDeviceThroughEngine(t *testing.T) {
 // V0.run-card-replaces: a new card replaces the agent's earlier one that
 // never ran, and the tool's reply names it.
 func TestRunRequestToolSaysWhatItReplaced(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -344,6 +355,7 @@ func TestRunRequestToolSaysWhatItReplaced(t *testing.T) {
 // commandId (a retry, a resend) runs its card once, also after the run ended
 // and the double-press window has passed. The press event records the id.
 func TestRunRequestPressOncePerCommandID(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

@@ -9,6 +9,7 @@ import "testing"
 // Arming a watch on a change that already landed is refused, rather than
 // arming a watch that can never fire.
 func TestWatchOnLandedChangeIsRefused(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	step(t, th, v, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: url, State: "OPEN", Checks: ChecksPass}}, ct0)
@@ -30,6 +31,7 @@ func TestWatchOnLandedChangeIsRefused(t *testing.T) {
 // A watch armed before the landing is dropped when the change lands, so it
 // never sits armed on a condition that is gone.
 func TestWatchIsDroppedWhenItsChangeLands(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	step(t, th, v, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: url, State: "OPEN", Checks: ChecksPending}}, ct0)
@@ -48,6 +50,7 @@ func TestWatchIsDroppedWhenItsChangeLands(t *testing.T) {
 // A watch that landing cannot make unwatchable stays: a phase watch, and a
 // thread condition, are still readable after the change lands.
 func TestLandingKeepsOtherWatches(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	step(t, th, v, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: url, State: "OPEN", Checks: ChecksPending}}, ct0)
@@ -62,6 +65,7 @@ func TestLandingKeepsOtherWatches(t *testing.T) {
 
 // A brand-new change is in flight, so a watch on its checks arms as usual.
 func TestWatchOnANewChangeArms(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	c, _, err := OpenChange(th, ChangeOpen{Key: "k", Kind: KindCode}, ByAgent, ct0)
 	if err != nil {

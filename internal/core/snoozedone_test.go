@@ -29,6 +29,7 @@ func workingThread(t *testing.T) (*Thread, *View) {
 }
 
 func TestSnoozeDoneWakesWhenTheRunEnds(t *testing.T) {
+	t.Parallel()
 	th, v := workingThread(t)
 	at := ct0.Add(time.Minute)
 	if a := Compute(th, v, at); a.Reason != "until work is done" {
@@ -46,6 +47,7 @@ func TestSnoozeDoneWakesWhenTheRunEnds(t *testing.T) {
 // Anything that needs the owner shows the thread at once, and the snooze is
 // gone: it never hides a request, not even before a reduce has run.
 func TestSnoozeDoneNeverHidesARequest(t *testing.T) {
+	t.Parallel()
 	ready := []Change{{ID: "c1", Kind: KindCode, Phase: PhaseWorking, PR: &PR{State: "OPEN", Checks: ChecksPass, MergeState: "CLEAN", Head: "abc"}}}
 	for name, set := range map[string]func(*Thread){
 		"question": func(x *Thread) {
@@ -85,6 +87,7 @@ func agentWatch() Rule {
 // What the thread still waits on keeps it snoozed after the run; when that
 // ends, it wakes.
 func TestSnoozeDoneWaitsForWhatTheThreadArmed(t *testing.T) {
+	t.Parallel()
 	read := ct0
 	pending := []Change{{ID: "c1", Kind: KindCode, Phase: PhaseWorking, PR: &PR{State: "OPEN", Checks: ChecksPending, Head: "abc", CheckedAt: &read}}}
 	for name, c := range map[string]struct{ set, clear func(*Thread) }{
@@ -118,6 +121,7 @@ func heldMerge() Decision {
 // A merge ask held for CI keeps the snooze; when CI goes green the ask opens,
 // and the same reduce wakes the thread.
 func TestSnoozeDoneWakesWhenAHeldMergeAskOpens(t *testing.T) {
+	t.Parallel()
 	th, v := workingThread(t)
 	th.Changes = []Change{{ID: "c1", Kind: KindCode, Phase: PhaseWorking, PR: &PR{URL: "https://x/pull/1", State: "OPEN", Checks: ChecksPending, Head: "abc", MergeState: "BLOCKED"}}}
 	th.MainChange = "c1"
@@ -136,6 +140,7 @@ func TestSnoozeDoneWakesWhenAHeldMergeAskOpens(t *testing.T) {
 // A firing watch wakes the agent: the thread stays snoozed through the turn
 // that follows, and wakes when that turn ends.
 func TestSnoozeDoneWatchFiresThenTheTurnEnds(t *testing.T) {
+	t.Parallel()
 	th, v := workingThread(t)
 	at := ct0.Add(time.Hour)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w1", When: When{Kind: WhenAt, At: &at}, Then: "notify", Note: "look"}}, ct0)
@@ -162,6 +167,7 @@ func TestSnoozeDoneWatchFiresThenTheTurnEnds(t *testing.T) {
 // The safety net: a watch that never fires hides the thread for at most
 // SnoozeDoneMax.
 func TestSnoozeDoneHasAMaximum(t *testing.T) {
+	t.Parallel()
 	th, v := workingThread(t)
 	th.Rules = []Rule{agentWatch()}
 	th.Rules[0].When = When{Kind: WhenIdleFor, Ms: int64(1000 * time.Hour / time.Millisecond)}
@@ -183,6 +189,7 @@ func TestSnoozeDoneHasAMaximum(t *testing.T) {
 // A thread with no work going cannot take this snooze: the option is off with
 // a reason, and the host refuses it, so nothing is hidden silently.
 func TestSnoozeDoneNeedsWorkGoing(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		th   Thread
 		want string
@@ -206,6 +213,7 @@ func TestSnoozeDoneNeedsWorkGoing(t *testing.T) {
 
 // As every snooze (V0.104): it removes the pin, and a snoozed thread does not pin.
 func TestSnoozeDoneRemovesThePin(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t_1", PinnedAt: &ct0, Conversation: Conversation{Running: true}}
 	v := &View{SeenAt: ct0}
 	step(t, th, v, Input{Source: FromOwner, Kind: snoozeDone}, ct0)
@@ -222,6 +230,7 @@ func TestSnoozeDoneRemovesThePin(t *testing.T) {
 
 // It is stored on the View as a Rule, so it survives a restart of fyrd.
 func TestSnoozeDoneIsStored(t *testing.T) {
+	t.Parallel()
 	th, v := workingThread(t)
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -243,6 +252,7 @@ func TestSnoozeDoneIsStored(t *testing.T) {
 
 // The timed snooze keeps its meaning.
 func TestTimedSnoozeIsNotWorkBound(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t_1", ActivityAt: ct0, Conversation: Conversation{Running: true}}
 	v := &View{SeenAt: ct0}
 	step(t, th, v, Input{Source: FromOwner, Kind: "thread.snooze", Args: Args{"until": ct0.Add(time.Hour).Format(time.RFC3339)}}, ct0)

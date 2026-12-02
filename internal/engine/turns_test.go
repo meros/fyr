@@ -43,6 +43,7 @@ func order(ts []turn) string {
 
 // V0.midrun-answer: a message with an id is placed where the agent read it, as the web places it.
 func TestReadTurnsPlacesMessageWhereRead(t *testing.T) {
+	t.Parallel()
 	evs := turnEvents(
 		"user", map[string]any{"text": "go"},
 		"msg", agentText("first answer"),
@@ -59,6 +60,7 @@ func TestReadTurnsPlacesMessageWhereRead(t *testing.T) {
 }
 
 func TestReadTurnsCancelledAndLostTakeTheirPlaceToo(t *testing.T) {
+	t.Parallel()
 	for _, st := range []string{"cancelled", "lost"} {
 		evs := turnEvents(
 			"user", map[string]any{"text": "x", "id": "m1"},
@@ -74,6 +76,7 @@ func TestReadTurnsCancelledAndLostTakeTheirPlaceToo(t *testing.T) {
 
 // A message whose state never arrives stays where it was sent; two sent at one place keep their order.
 func TestReadTurnsUnreadMessageStaysWhereSent(t *testing.T) {
+	t.Parallel()
 	evs := turnEvents(
 		"msg", agentText("a"),
 		"user", map[string]any{"text": "one", "id": "m1"},

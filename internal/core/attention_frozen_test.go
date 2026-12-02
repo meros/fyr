@@ -8,6 +8,7 @@ import (
 // V0.freeze-visible: a job the memory guard froze is the thread's claim,
 // above its running tasks, until the freeze ends.
 func TestFrozenWorkWaits(t *testing.T) {
+	t.Parallel()
 	now := at(10)
 	v := &View{SeenAt: at(9)}
 	const why = "memory is short on host-a; it resumes when memory recovers"

@@ -12,6 +12,7 @@ import (
 )
 
 func TestS2QueuedWithAReasonAndGrantedAtTheTick(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	p := slots.New(2)
 	p.Now = e.Now
@@ -43,6 +44,7 @@ func TestS2QueuedWithAReasonAndGrantedAtTheTick(t *testing.T) {
 }
 
 func TestS2MemoryGuardTellsTheBiggestJobOnce(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	p := slots.New(2)
 	p.Now = e.Now

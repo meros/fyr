@@ -10,6 +10,7 @@ import (
 // front carries both in hosts[], so the clients draw the host's mark. A host
 // the front cannot reach has none until it is seen.
 func TestV170HostsCarryTheirMachine(t *testing.T) {
+	t.Parallel()
 	a := hostWithID(t, "a", "AAAA-AAAA-AAAA-AAAA")
 	f := startFront(t, Options{}, HostConfig{Name: "a", URL: a.URL}, HostConfig{Name: "c", URL: "http://127.0.0.1:1"})
 	eventually(t, "a online", func() bool { r := hostRow(t, f.URL, "a"); return r != nil && r["online"] == true })

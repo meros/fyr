@@ -9,6 +9,7 @@ import (
 // before the first write to something Fyr cannot see; a write the owner must
 // approve is a Run card.
 func TestPromptCodeOnly(t *testing.T) {
+	t.Parallel()
 	for _, old := range []string{"Before the first write", "cannot see (a cluster", "a document or a design), open a change", "Ask the owner with change_request"} {
 		if strings.Contains(FyrPrompt, old) {
 			t.Errorf("the prompt still says %q", old)

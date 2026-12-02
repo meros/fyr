@@ -13,6 +13,7 @@ import (
 )
 
 func TestV176TheEndedLineIsOnTheThreadAndANoticeNotAWake(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	a := bareThread(t, e)
 	e.LeftoversEnded(a, []LeftoverItem{{Name: "chromium", RSS: 2 << 30}, {Name: "http.server", RSS: 20 << 20}}, "the thread settled")
@@ -55,6 +56,7 @@ func TestV176TheEndedLineIsOnTheThreadAndANoticeNotAWake(t *testing.T) {
 }
 
 func TestV176TheOwnersCommandsReachTheHostAndAreTheOwnersOnly(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	var ended, kept, removed []string
 	var keptFor time.Duration
@@ -86,6 +88,7 @@ func TestV176TheOwnersCommandsReachTheHostAndAreTheOwnersOnly(t *testing.T) {
 }
 
 func TestV176ARunsEndAndASettleLookAtOnce(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	a := bareThread(t, e)
 	looked := make(chan struct{}, 4)
@@ -112,6 +115,7 @@ func TestV176ARunsEndAndASettleLookAtOnce(t *testing.T) {
 }
 
 func TestV176KeepProcessDeclaresForTheCallingThread(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	var got struct {
 		th, match, why string

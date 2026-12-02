@@ -65,6 +65,7 @@ func (f *endpointPush) NotifyOne(user, endpoint string, pl push.Payload) int {
 
 // SPEC 0.5 V0.15: key, subscribe, test and unsubscribe.
 func TestPushEndpoints(t *testing.T) {
+	t.Parallel()
 	fp := &endpointPush{subs: map[string]string{}}
 	mux := http.NewServeMux()
 	pushRoutes(mux, fp, nil)
@@ -133,6 +134,7 @@ func TestPushEndpoints(t *testing.T) {
 // SPEC 0.5 V0.15: the manifest has its media type; the service worker is
 // never cached, so a new build's worker is picked up.
 func TestPWAFiles(t *testing.T) {
+	t.Parallel()
 	hs := httptest.NewServer(httpguard.Browser("", webClient(fstest.MapFS{
 		"index.html": {Data: []byte("x")}, "manifest.webmanifest": {Data: []byte("{}")}, "sw.js": {Data: []byte("//")}})))
 	defer hs.Close()

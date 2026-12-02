@@ -132,6 +132,7 @@ func (h *handoverHarness) transcript(cfg, sid string) string {
 // Rung 1: the transcript goes into the target's config dir and the target
 // resumes the same session there.
 func TestHandoverResumeCopiesTranscript(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("remember the word tulip")
 	sid := th.SessionID
@@ -165,6 +166,7 @@ func TestHandoverResumeCopiesTranscript(t *testing.T) {
 
 // Rung 1 with one config dir: nothing to copy, the same session resumes.
 func TestHandoverSameConfigDirResumes(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("hello")
 	ev := h.handover(th.ID, "s")
@@ -179,6 +181,7 @@ func TestHandoverSameConfigDirResumes(t *testing.T) {
 
 // Rung 1 fails at resume → rung 2: the new agent reads the old conversation.
 func TestHandoverResumeErrorFallsBackToAdopt(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("remember the word tulip")
 	ev := h.handover(th.ID, "x")
@@ -202,6 +205,7 @@ func TestHandoverResumeErrorFallsBackToAdopt(t *testing.T) {
 
 // No transcript at all → rung 2, and the plan says so before.
 func TestHandoverWithoutTranscriptAdopts(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("hello")
 	os.RemoveAll(filepath.Join(h.dirA, "projects"))
@@ -216,6 +220,7 @@ func TestHandoverWithoutTranscriptAdopts(t *testing.T) {
 
 // Rungs 1 and 2 fail → rung 3: one turn on the source writes the handover.
 func TestHandoverBriefWhenExportFails(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("hello")
 	os.RemoveAll(filepath.Join(h.dirA, "projects"))
@@ -243,6 +248,7 @@ func TestHandoverBriefWhenExportFails(t *testing.T) {
 
 // A target that cannot start leaves the thread where it was.
 func TestHandoverTargetCannotStart(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("hello")
 	if r := h.cmd("thread.handover", th.ID, core.Args{"profile": "dead"}); !r.OK {
@@ -261,6 +267,7 @@ func TestHandoverTargetCannotStart(t *testing.T) {
 }
 
 func TestHandoverRefused(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("hello")
 	if r := h.cmd("thread.handover", th.ID, core.Args{"profile": "nope"}); r.Status != 400 {
@@ -279,6 +286,7 @@ func TestHandoverRefused(t *testing.T) {
 
 // A host restart in the middle ends the handover; the thread stays usable.
 func TestHandoverClearedOnRestart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -297,6 +305,7 @@ func TestHandoverClearedOnRestart(t *testing.T) {
 // V0.handover-attachments: the conversation file lists the owner's
 // attachments with their stored paths, so the new agent can Read them.
 func TestConversationListsAttachments(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.e.Attach = h.att
 	png, _ := h.att.Save("shot.png", "image/png", strings.NewReader("\x89PNG fake"))
@@ -318,6 +327,7 @@ func TestConversationListsAttachments(t *testing.T) {
 // (FirstMessage: true) revives it cleanly without tripping
 // thread-settled-contradiction or thread-settled-run-started.
 func TestHandoverSettledThreadAdoptNoViolation(t *testing.T) {
+	t.Parallel()
 	h := newHandoverHarness(t)
 	th := h.start("remember the word tulip")
 	if r := h.cmd("thread.settle", th.ID, nil); !r.OK {

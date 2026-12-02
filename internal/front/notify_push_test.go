@@ -12,6 +12,7 @@ import (
 // V0.notification-polish: a thread that finishes, starts again and finishes
 // inside the wait sends one push, not one per finish.
 func TestFrontPushesOnceForATurnThatEndsTwice(t *testing.T) {
+	t.Parallel()
 	a := fullHost(t, "a", "pa")
 	p := &fakePush{}
 	const wait = 1500 * time.Millisecond
@@ -62,6 +63,7 @@ func TestFrontPushesOnceForATurnThatEndsTwice(t *testing.T) {
 // front pushes after NotifyDelay if the thread still waits, and stays silent
 // if the thread resumed working.
 func TestFrontPushesOnQuotaResetWhenThreadStillWaits(t *testing.T) {
+	t.Parallel()
 	a := fullHost(t, "a", "pa")
 	p := &fakePush{}
 	const wait = 80 * time.Millisecond

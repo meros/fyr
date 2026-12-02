@@ -15,6 +15,7 @@ import (
 // with it: they read stopped, the thread has no Waiting claim for them, and
 // the timeline says the process was lost.
 func TestIdleProcessKilledEndsItsBackgroundTasks(t *testing.T) {
+	t.Parallel()
 	t.Run("direct", func(t *testing.T) { idleKill(t, newHarness(t, time.Hour)) })
 	t.Run("runner", func(t *testing.T) {
 		sock := rnr.SocketPath(t.TempDir())

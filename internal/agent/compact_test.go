@@ -24,6 +24,7 @@ func (compactHost) Thread(id string) (core.Thread, bool) {
 // with matcher compact, and it returns one line per open change (full id,
 // title, phase) as additionalContext.
 func TestCompactHookListsOpenChanges(t *testing.T) {
+	t.Parallel()
 	ss, _ := initHooks(true)["SessionStart"].([]cli.Msg)
 	if len(ss) != 1 || ss[0]["matcher"] != "compact" {
 		t.Fatalf("SessionStart hooks %v, want one with matcher compact", ss)

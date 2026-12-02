@@ -28,6 +28,7 @@ func paths(fs []File) string {
 // SPEC 0.5 V0.65: the head and every file's blob id; a blob is the content,
 // so the same content has the same id committed or not.
 func TestHeadAndBlobs(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "main")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	write(t, dir, "edit.txt", "one\nTWO\nthree\n")
@@ -63,6 +64,7 @@ func TestHeadAndBlobs(t *testing.T) {
 // from what was seen, with stats from the seen head; commits counted;
 // uncommitted edits count; a file back to its base content counts too.
 func TestSinceAncestor(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "main")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	write(t, dir, "edit.txt", "one\nTWO\nthree\n")
@@ -129,6 +131,7 @@ func TestSinceAncestor(t *testing.T) {
 // range-diff names the rewritten commits, and the files are those whose
 // content differs; a file the rebase only carried over is not new.
 func TestSinceRebased(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "main")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	write(t, dir, "edit.txt", "one\nTWO\nthree\n")
@@ -169,6 +172,7 @@ func TestSinceRebased(t *testing.T) {
 // SPEC 0.5 V0.65: a seen commit that no longer exists, and a since that is
 // not a commit id.
 func TestSinceMissingAndBadIDs(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, "main")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	write(t, dir, "edit.txt", "one\nTWO\nthree\n")

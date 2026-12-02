@@ -34,6 +34,7 @@ func snoozedRun(t *testing.T, kept bool) (*Engine, string) {
 // V0.185: the wire says "until work is done", and the snooze survives a
 // restart of fyrd that keeps the agent's turn.
 func TestSnoozeDoneWireAndRestart(t *testing.T) {
+	t.Parallel()
 	e, id := snoozedRun(t, true)
 	if d := dtoOf(e, id); !d.View.SnoozeWhenDone || d.Attention.State != core.Snoozed || d.Attention.Reason != "until work is done" {
 		t.Fatalf("after the restart: %+v %+v", d.View, d.Attention)
@@ -48,6 +49,7 @@ func TestSnoozeDoneWireAndRestart(t *testing.T) {
 
 // A run that a restart lost is a failure: the thread wakes and says so.
 func TestSnoozeDoneWakesWhenARestartLosesTheRun(t *testing.T) {
+	t.Parallel()
 	e, id := snoozedRun(t, false)
 	if d := dtoOf(e, id); d.View.SnoozeWhenDone || d.Attention.State != core.Failed {
 		t.Fatalf("after the restart: %+v %+v", d.View, d.Attention)
@@ -56,6 +58,7 @@ func TestSnoozeDoneWakesWhenARestartLosesTheRun(t *testing.T) {
 
 // The wake is an attention change like any snooze's end: done, so it pushes.
 func TestSnoozeDoneWakeNotifies(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	id := bareThread(t, e)
 	running(e, id)
@@ -80,6 +83,7 @@ func TestSnoozeDoneWakeNotifies(t *testing.T) {
 // The queue lives in the slot pool; the thread's record follows it, so a
 // queued thread stays snoozed after its run and wakes when its turn is over.
 func TestSnoozeDoneFollowsTheSlotQueue(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	e.UseSlots(slots.New(1))
 	a, b := bareThread(t, e), bareThread(t, e)

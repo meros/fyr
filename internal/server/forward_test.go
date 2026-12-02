@@ -17,6 +17,7 @@ import (
 // V0.forwarded-ports: the host lists a thread's ports and carries a
 // connection to one of them, both ways at once, and to no other port.
 func TestForwardCarriesAConnectionToAThreadsPortOnly(t *testing.T) {
+	t.Parallel()
 	hs, e := newServer(t)
 	r := e.Command(api.Cmd{CommandID: "c1", Action: "thread.create", Args: core.Args{"cwd": t.TempDir(), "text": "x", "profile": "claude"}})
 	if !r.OK {

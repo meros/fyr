@@ -25,6 +25,7 @@ func projectDTO(e *Engine, id string) api.Project {
 // without a cwd starts there and is filed by hand; project.update changes
 // the folder; the commands of several folders are gone.
 func TestProjectFolderAndNewThread(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a, b := filepath.Join(h.dir, "a"), filepath.Join(h.dir, "b")
 	os.MkdirAll(a, 0o755)
@@ -121,6 +122,7 @@ func TestScratchThread(t *testing.T) {
 // SPEC 0.5 V0.55: no repo matching: a clone of the project's repository in
 // another folder does not land in the project.
 func TestNoRepoMatching(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	main := filepath.Join(h.dir, "fyr")
 	gitInit(t, main)

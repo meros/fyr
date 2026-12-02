@@ -10,6 +10,7 @@ import (
 // V0.wakeups-via-watch (3): an agent's timed watch is a wake-up the owner
 // sees and cancels; the agent is told.
 func TestWakeIsShownAndTheOwnerCancelsIt(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{}
 	at := ct0.Add(6 * time.Hour)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", When: When{Kind: WhenAt, At: &at}, Then: "notify", Note: "Check the deploy\nthen report"}}, ct0)
@@ -40,6 +41,7 @@ func TestWakeIsShownAndTheOwnerCancelsIt(t *testing.T) {
 
 // A wake-up that fires is gone without a cancel notice.
 func TestWakeFiresWithoutCancelNotice(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	at := ct0.Add(time.Hour)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", When: When{Kind: WhenAt, At: &at}, Then: "notify", Note: "go"}}, ct0)
@@ -111,6 +113,7 @@ func TestQuotaWakeShownCancelledAndFires(t *testing.T) {
 // moves the thread to Waiting, follows a moved reset time (without postponing
 // on a new window jump), and cancels quietly without scolding the agent.
 func TestOwnerWakeOnQuotaClearsFailureAndFollowsMovedReset(t *testing.T) {
+	t.Parallel()
 	now := ct0
 	at := ct0.Add(2 * time.Hour)
 	th, v := &Thread{ID: "t_1", Profile: "claude", ActivityAt: now, Conversation: Conversation{Failure: &Failure{Class: "api", Message: "Quota reached", At: now}}}, &View{SeenAt: now}
@@ -157,6 +160,7 @@ func TestOwnerWakeOnQuotaClearsFailureAndFollowsMovedReset(t *testing.T) {
 // settled) follows a moved reset too, so it does not resume with the
 // earlier time and fire before the quota is back.
 func TestQuotaSyncMovesASuspendedWake(t *testing.T) {
+	t.Parallel()
 	now := ct0
 	at := ct0.Add(2 * time.Hour)
 	th, v := &Thread{ID: "t_1", Profile: "claude", ActivityAt: now}, &View{SeenAt: now}
@@ -193,6 +197,7 @@ func TestQuotaSyncMovesASuspendedWake(t *testing.T) {
 // V0.waits-strip: every armed watch of the agent's is a wait the owner sees and
 // cancels one by one; the agent is told.
 func TestWaitsAreShownAndCancelled(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{}
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_idle", When: When{Kind: WhenIdleFor, Ms: 1_800_000}, Then: "notify"}}, ct0)
 	ws := Waits(th, ct0)
@@ -221,6 +226,7 @@ func TestWaitsAreShownAndCancelled(t *testing.T) {
 // V0.snooze-until-wake: a wait on a time carries the time, so the owner can
 // snooze the thread until then; a wait on anything else has none.
 func TestWaitOnATimeCarriesIt(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{}
 	at := ct0.Add(20 * time.Hour)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_idle", When: When{Kind: WhenIdleFor, Ms: 1_800_000}, Then: "notify"}}, ct0)
@@ -242,6 +248,7 @@ func TestWaitOnATimeCarriesIt(t *testing.T) {
 // until its watch fires (or is cancelled), at most SnoozeDoneMax; a wait on a
 // time until that time.
 func TestEveryWaitSnoozesUntilItEnds(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{}
 	at := ct0.Add(20 * time.Hour)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_idle", When: When{Kind: WhenIdleFor, Ms: 1_800_000}, Then: "notify"}}, ct0)

@@ -9,6 +9,7 @@ import (
 // V0.agent-local-time: the prompt names the owner's time zone and asks for
 // local time; a setup without a zone says nothing about it.
 func TestPromptZone(t *testing.T) {
+	t.Parallel()
 	if p := Prompt(FullSetup); strings.Contains(p, "time zone") {
 		t.Error("a setup without a zone mentions one")
 	}

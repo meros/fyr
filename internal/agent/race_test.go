@@ -157,6 +157,7 @@ func waitFor(d time.Duration, cond func() bool) bool {
 
 // #40: two sends to a stopped thread start one process.
 func TestConcurrentSendsStartOneProcess(t *testing.T) {
+	t.Parallel()
 	a := &stubAdapter{gate: make(chan struct{})}
 	m := stubManager(t, a)
 	errs := make(chan error, 2)
@@ -184,6 +185,7 @@ func TestConcurrentSendsStartOneProcess(t *testing.T) {
 // #40: a handover start that races a send ends with one process, the
 // handover's, and the send's process does not stay behind.
 func TestHandoverStartRacingSendLeavesOneProcess(t *testing.T) {
+	t.Parallel()
 	a := &stubAdapter{gate: make(chan struct{})}
 	m := stubManager(t, a)
 	errs := make(chan error, 2)
@@ -219,6 +221,7 @@ func TestHandoverStartRacingSendLeavesOneProcess(t *testing.T) {
 // not the running one's. This CLI reports no command_lifecycle (an older
 // CLI), so only waiting for the running turn tells the results apart.
 func TestBriefWaitsForRunningTurn(t *testing.T) {
+	t.Parallel()
 	a := &stubAdapter{}
 	var mu sync.Mutex
 	var cur *stubSession
@@ -269,6 +272,7 @@ func TestBriefWaitsForRunningTurn(t *testing.T) {
 // #40: a turn the CLI starts on its own just as the brief is sent ends
 // first; its result is not the brief.
 func TestBriefMatchesItsOwnMessage(t *testing.T) {
+	t.Parallel()
 	a := &stubAdapter{}
 	a.onSend = func(s *stubSession, text, uuid string) {
 		s.emit(lifecycle(uuid, "queued"),

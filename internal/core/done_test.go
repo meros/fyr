@@ -17,6 +17,7 @@ func dstep(t *testing.T, th *Thread, src Source, kind string, args any, now time
 
 // SPEC V0.98 (1): done by kind and phase; Ended keeps its meaning.
 func TestIsDoneByKindAndPhase(t *testing.T) {
+	t.Parallel()
 	merged := &PR{URL: "https://github.com/o/r/pull/1", Repo: "o/r", Number: 1, State: "MERGED", Checks: ChecksPass}
 	cases := []struct {
 		name   string
@@ -66,6 +67,7 @@ func TestIsDoneByKindAndPhase(t *testing.T) {
 // not done until its merge commit is in the default branch; until then the
 // poller keeps reading it. When that read failed, the base change decides.
 func TestStackedPRNotDoneUntilInDefault(t *testing.T) {
+	t.Parallel()
 	no, yes := false, true
 	pr := func(in *bool) PR {
 		at := dt0
@@ -105,6 +107,7 @@ func TestStackedPRNotDoneUntilInDefault(t *testing.T) {
 // with its deploy watch armed; the watch still moves it to live, as a fact on
 // the done card.
 func TestDeployWatchAddsLiveToDoneChange(t *testing.T) {
+	t.Parallel()
 	merged := func(at time.Time) PR {
 		return PR{URL: "https://github.com/meros/fyr/pull/9", Repo: "meros/fyr", Number: 9, State: "MERGED", Checks: ChecksPass, MergeSHA: "m9", MergedAt: &at, CheckedAt: &at}
 	}
@@ -129,6 +132,7 @@ func TestDeployWatchAddsLiveToDoneChange(t *testing.T) {
 // SPEC V0.98 (4): touchedAt moves with the change's facts, not with a poll
 // that reads the same PR; the owner's Done finishes an open change.
 func TestUntouchedAndOwnerDoneOnThreadChange(t *testing.T) {
+	t.Parallel()
 	open := func(at time.Time, checks Checks) PR {
 		return PR{URL: "https://github.com/o/r/pull/3", Repo: "o/r", Number: 3, State: "OPEN", Checks: checks, Branch: "x", CheckedAt: &at}
 	}
@@ -168,6 +172,7 @@ func TestUntouchedAndOwnerDoneOnThreadChange(t *testing.T) {
 // SPEC V0.98 (4): the owner's Done on a host record, the one owner Input a
 // record takes; an observed record is touched when its facts move.
 func TestOwnerDoneOnHostRecord(t *testing.T) {
+	t.Parallel()
 	rs, rec := observe(t, nil, GitFacts{Repo: ocRepo, Path: "/w/fyr", Branch: "spike", Base: "origin/main", Ahead: 1, Unpushed: 1, Head: "s1"}, dt0)
 	if rec.TouchedAt == nil || !rec.TouchedAt.Equal(dt0) {
 		t.Fatalf("a new record is not touched: %v", rec.TouchedAt)
@@ -205,6 +210,7 @@ func TestOwnerDoneOnHostRecord(t *testing.T) {
 // first poll reads its head and joins the agent's open change on that branch
 // in the same repo: one card.
 func TestGhPRCreateJoinsBranchChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocOpen(t, th, ChangeOpen{Key: "fyr:x", Kind: KindCode, Title: "Fix x", Branch: "fix/y", Targets: []string{"repo:" + ocRepo}}, "")
 	th = ocOpen(t, th, ChangeOpen{Key: "other:x", Kind: KindCode, Title: "Other repo", Branch: "fix/y", Targets: []string{"repo:github.com/acme/app"}}, "")
@@ -229,6 +235,7 @@ func TestGhPRCreateJoinsBranchChange(t *testing.T) {
 // SPEC V0.98 (7): the load pass folds duplicate pairs and marks every change
 // at or past landed done, also one whose deploy watch is armed (V0.105 (1)).
 func TestMigrateDone(t *testing.T) {
+	t.Parallel()
 	merged := &PR{URL: "https://github.com/o/r/pull/5", Repo: "o/r", Number: 5, State: "MERGED", Checks: ChecksPass, Branch: "dup"}
 	watched := &PR{URL: "https://github.com/o/r/pull/6", Repo: "o/r", Number: 6, State: "MERGED", Checks: ChecksPass, Branch: "w"}
 	th := &Thread{ID: "t", Changes: []Change{

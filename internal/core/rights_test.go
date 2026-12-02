@@ -10,6 +10,7 @@ import (
 // (the PR's checks, its phase), marking a review or an approval ok, or
 // sending an observer's Input is rejected by the reducer; nothing changes.
 func TestFieldRightsRejectTheAgent(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t"}
 	c := ChangePRObserved(th, PR{URL: "https://github.com/o/r/pull/5", Repo: "o/r", Number: 5, State: "OPEN", Checks: ChecksFail}, now)

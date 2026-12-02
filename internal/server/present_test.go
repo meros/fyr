@@ -7,6 +7,7 @@ import (
 
 // An unset value is left out of /state; a set one is sent whole.
 func TestPresent(t *testing.T) {
+	t.Parallel()
 	type st struct {
 		A any `json:"a,omitempty"`
 		B any `json:"b,omitempty"`

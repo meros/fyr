@@ -83,6 +83,7 @@ func runningUnits(td string) int {
 }
 
 func TestRealGuardTakesTurns(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("FYR_REAL_CGROUP") == "" {
 		t.Skip("FYR_REAL_CGROUP is not set")
 	}

@@ -87,6 +87,7 @@ func (g *simFixGuard) holds(o string) bool {
 // after a restart); the guard then thawed it as "episode or hold ended" into the
 // same critical stall.
 func TestSimFixesAFrozenJobKeepsItsHold(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"call", "background", "restart"} {
 		g := newSimFixGuard(t, how)
 		g.agents, g.mem = resource.StallCritical, 11e9
@@ -118,6 +119,7 @@ func TestSimFixesAFrozenJobKeepsItsHold(t *testing.T) {
 // A hold that ends while its job is frozen (the call's result came) ends, but
 // the job does not thaw while the agents' memory stalls critically.
 func TestSimFixesAHoldThatEndsWhileFrozenThawsByTheStallRule(t *testing.T) {
+	t.Parallel()
 	g := newSimFixGuard(t, "call")
 	g.agents, g.mem = resource.StallCritical, 11e9
 	g.e.Tick()
@@ -144,6 +146,7 @@ func TestSimFixesAHoldThatEndsWhileFrozenThawsByTheStallRule(t *testing.T) {
 // nothing ran until the 10 min thaw. The cap is now the threads with heavy
 // work less one, and the last heavy work that runs is never frozen.
 func TestSimFixesTheLastRunningHeavyWorkIsNeverFrozen(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	third(t, e)
@@ -165,6 +168,7 @@ func TestSimFixesTheLastRunningHeavyWorkIsNeverFrozen(t *testing.T) {
 // RAM: it comes back with the thaw. 2.8 GB of the 12 GB budget in swap and
 // 15 % free would leave the agents under their 10 % reserve.
 func TestSimFixesTheTimedThawCountsTheMemoryThatComesBack(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test)
@@ -197,6 +201,7 @@ func TestSimFixesTheTimedThawCountsTheMemoryThatComesBack(t *testing.T) {
 // headroom with no stall now holds new heavy commands at the gate and freezes
 // nothing; a stall (elevated, the agents' or the host's) freezes as before.
 func TestSimFixesNoFreezeOnTheHeadroomAloneWhileNothingStalls(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test)
@@ -218,6 +223,7 @@ func TestSimFixesNoFreezeOnTheHeadroomAloneWhileNothingStalls(t *testing.T) {
 // parts that ended since included ("agents=0.8 GB + its 11.2 GB >= cap=12.0 GB"
 // with one part left). It counts the frozen parts' memory only.
 func TestSimFixesTheWakeRuleOfTurnsCountsTheFrozenPartsOnly(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test)
@@ -253,6 +259,7 @@ func (e *Engine) frozenOwners() []string {
 // for 30 s of calm with nothing else running. Frozen work that is all the
 // heavy work left wakes at once, unless memory stalls critically.
 func TestSimFixesFrozenWorkLeftAloneWakesAtOnce(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)

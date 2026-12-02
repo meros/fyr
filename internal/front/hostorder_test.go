@@ -9,6 +9,7 @@ import (
 // stored on every host; every front that follows those hosts shows it, and
 // no command goes to its first host by default (V0.old-routes-end).
 func TestHostOrderIsTheOwnersAcrossFronts(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}
 	fa, fb := newFront(t, hosts...), newFront(t, hosts...)
@@ -40,6 +41,7 @@ func TestHostOrderIsTheOwnersAcrossFronts(t *testing.T) {
 // SPEC V0.132: a host that was offline when the order changed gets it when
 // it is back; a front started later reads it from its hosts.
 func TestHostOrderReachesAHostThatWasOffline(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}
 	fa := newFront(t, hosts...)
@@ -62,6 +64,7 @@ func TestHostOrderReachesAHostThatWasOffline(t *testing.T) {
 // that is renamed keeps its place; an order set by name before the ids still
 // ranks the hosts.
 func TestHostOrderIsKeptByIDAcrossARename(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "AAAA-0000-0000-0000"), newSettingsHostID(t, "b", "BBBB-0000-0000-0000")
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}
 	fa := newFront(t, hosts...)
@@ -90,6 +93,7 @@ func TestHostOrderIsKeptByIDAcrossARename(t *testing.T) {
 
 // V0.host-ids: an order a front before the ids set (names only) still ranks.
 func TestHostOrderByNameStillRanks(t *testing.T) {
+	t.Parallel()
 	o := hostOrderOf(map[string]any{"names": []any{"b", "a"}, "at": "2026-11-19T10:00:00Z"})
 	if !slices.Equal(o.Names, []string{"b", "a"}) || o.IDs != nil || o.At.IsZero() {
 		t.Fatalf("names only: %+v", o)

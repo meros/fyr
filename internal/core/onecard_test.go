@@ -42,6 +42,7 @@ func ocShown(th *Thread, rec *Change) []Change {
 // linked (observed), shows the record's revisions until the agent writes its own, and lands with the branch. The
 // thread shows one card for it.
 func TestDocChangeOnBranchFollowsRecord(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocOpen(t, th, ChangeOpen{Key: "doc:x", Kind: KindCode, Title: "Doc", Branch: "fix/y", Targets: []string{"repo:" + ocRepo}}, "")
 	rs, rec := observe(t, nil, GitFacts{Repo: ocRepo, Path: "/w/fyr", Branch: "fix/y", Base: "origin/main", Ahead: 1, Unpushed: 1, Head: "h1"}, ct0)
@@ -84,6 +85,7 @@ func TestDocChangeOnBranchFollowsRecord(t *testing.T) {
 // SPEC 0.5 V0.87 (2), V0.59 (4): a PR for the branch of a change that follows a record lands on that change, not on a
 // second change keyed by the PR.
 func TestPRForBranchLandsOnFollower(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocOpen(t, th, ChangeOpen{Key: "doc:x", Kind: KindCode, Title: "Doc", Branch: "fix/y", Targets: []string{"repo:" + ocRepo}}, "")
 	_, rec := observe(t, nil, GitFacts{Repo: ocRepo, Path: "/w/fyr", Branch: "fix/y", Base: "origin/main", Ahead: 1, Unpushed: 0, Head: "h1"}, ct0)
@@ -105,6 +107,7 @@ func TestPRForBranchLandsOnFollower(t *testing.T) {
 // its own change with that PR. Fyr's change folds into the agent's: one change, the PR's key an alias, the observed
 // phase and the thread's main change on it.
 func TestAgentChangeWithPRFoldsFyrsPRChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	PRObserved(th, PR{URL: ocPR, Repo: "meros/fyr", Number: 67, State: "OPEN", Checks: ChecksPending}, ct0)
 	th = ocPRSeen(t, th, "OPEN", ct0)
@@ -138,6 +141,7 @@ func TestAgentChangeWithPRFoldsFyrsPRChange(t *testing.T) {
 
 // SPEC 0.5 V0.87 (2): change_update with the PR as proof on an agent's change folds Fyr's change for that PR into it.
 func TestAttachPRFoldsFyrsPRChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocPRSeen(t, th, "OPEN", ct0)
 	th = ocOpen(t, th, ChangeOpen{Key: "fyr:decision-0021", Kind: KindCode, Title: "Decision 0021", Branch: "docs/0021"}, "")
@@ -152,6 +156,7 @@ func TestAttachPRFoldsFyrsPRChange(t *testing.T) {
 
 // SPEC 0.5 V0.87 (2): the agent opens a code change on the branch of Fyr's PR change: the PR's change folds into it.
 func TestDocChangeOnPRBranchFoldsFyrsPRChange(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocPRSeen(t, th, "OPEN", ct0)
 	th = ocOpen(t, th, ChangeOpen{Key: "doc:x", Kind: KindCode, Title: "Doc", Branch: "fix/y"}, "")
@@ -164,6 +169,7 @@ func TestDocChangeOnPRBranchFoldsFyrsPRChange(t *testing.T) {
 // SPEC 0.5 V0.87 (2): a thread stored with two changes that hold one PR (Fyr's and the agent's) is one change after
 // the next poll of that PR.
 func TestPRPollFoldsStoredTwins(t *testing.T) {
+	t.Parallel()
 	at := ct0
 	th := &Thread{ID: "t", Changes: []Change{
 		{ID: ChangeID("pr:meros/fyr#67"), Key: "pr:meros/fyr#67", Kind: KindCode, Title: "meros/fyr#67", Branch: "fix/y", Phase: PhaseLanded, PhaseBy: ByObserved, LandedAt: &at,

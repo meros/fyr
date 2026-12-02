@@ -90,6 +90,7 @@ func TestSplitNudgeSecondRepo(t *testing.T) {
 // Changes Fyr made from a PR it observed count like opened ones, and an
 // abandoned change is no piece of work.
 func TestSplitPiecesSkipAbandoned(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t", Changes: []Change{
 		{ID: "1", Kind: KindCode, Phase: PhaseLanded},
 		{ID: "2", Kind: KindCode, Phase: PhaseAbandoned},

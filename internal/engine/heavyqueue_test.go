@@ -27,6 +27,7 @@ func heavyCmd(e *Engine, id, thread, action string) api.Reply {
 }
 
 func TestHeavyQueueRunningAndQueuedInOneOrder(t *testing.T) {
+	t.Parallel()
 	e, now, a, b := heavyEngine(t, 1)
 	c := bareThread(t, e)
 	running(e, c)
@@ -56,6 +57,7 @@ func TestHeavyQueueRunningAndQueuedInOneOrder(t *testing.T) {
 }
 
 func TestHeavyQueueHeldPausedAndKilled(t *testing.T) {
+	t.Parallel()
 	e, now, a, b, _, free := slotEngine(t)
 	r := useRerun(t, e, "make test")
 	r.wall = 3 * time.Minute
@@ -92,6 +94,7 @@ func TestHeavyQueueHeldPausedAndKilled(t *testing.T) {
 
 // Run now moves a waiting job to the front of the pool's queue; it still waits for room.
 func TestHeavyQueueRunNowGoesFirstButWaitsForRoom(t *testing.T) {
+	t.Parallel()
 	e, now, a, b := heavyEngine(t, 1)
 	c := bareThread(t, e)
 	running(e, c)
@@ -128,6 +131,7 @@ func TestHeavyQueueRunNowGoesFirstButWaitsForRoom(t *testing.T) {
 
 // Run now on a job the gate holds for memory: first in the gate's order, but the gate still waits for memory.
 func TestHeavyQueueRunNowNeverBypassesTheMemoryHold(t *testing.T) {
+	t.Parallel()
 	e, now, _, _, _, _ := slotEngine(t)
 	e.Tick()
 	e.HeavySoft = func(string) bool { return true }
@@ -151,6 +155,7 @@ func TestHeavyQueueRunNowNeverBypassesTheMemoryHold(t *testing.T) {
 }
 
 func TestHeavyQueueCancelDropsTheWaitAndTellsTheAgentOnce(t *testing.T) {
+	t.Parallel()
 	e, now, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	*now = now.Add(time.Second)
@@ -187,6 +192,7 @@ func TestHeavyQueueCancelDropsTheWaitAndTellsTheAgentOnce(t *testing.T) {
 }
 
 func TestHeavyQueueCancelEndsAGateHold(t *testing.T) {
+	t.Parallel()
 	e, now, _, b, _, _ := slotEngine(t)
 	r := useRerun(t, e, "make test")
 	r.wall = 3 * time.Minute
@@ -209,6 +215,7 @@ func TestHeavyQueueCancelEndsAGateHold(t *testing.T) {
 
 // Only the owner acts on the queue: an agent's input is refused.
 func TestHeavyQueueIsOwnerOnly(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b1"})
@@ -228,6 +235,7 @@ func TestHeavyQueueIsOwnerOnly(t *testing.T) {
 // V0.heavy-hold-in-call: a call that waits inside the gate hook shows as inCall, and the owner's Cancel ends it with
 // one deny that names the owner, and no second [Fyr] notice.
 func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	ch := admitAsync(t, e, context.Background(), HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
@@ -260,6 +268,7 @@ func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
 // the gate's Acquire queued it and before the gate looks at the queue. The
 // command must not run: the call gets the cancel's deny and holds nothing.
 func TestHeavyQueueCancelBetweenQueueAndLookIsADeny(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	e.load.afterQueued = func(th string) {
@@ -289,6 +298,7 @@ func TestHeavyQueueCancelBetweenQueueAndLookIsADeny(t *testing.T) {
 // V0.heavy-gate-queued-race: the same cancel against the plain gate (no held
 // call) is a refusal, not "let it run".
 func TestHeavyGateCancelBetweenQueueAndLookRefuses(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	e.load.afterQueued = func(th string) {
@@ -309,6 +319,7 @@ func TestHeavyGateCancelBetweenQueueAndLookRefuses(t *testing.T) {
 // V0.heavy-gate-queued-race: a grant that lands between the queueing and the
 // look runs the held call on it, and its answer says it waited.
 func TestHeavyQueueGrantBetweenQueueAndLookNotesTheWait(t *testing.T) {
+	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	e.load.afterQueued = func(th string) {

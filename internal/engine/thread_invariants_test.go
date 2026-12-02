@@ -327,6 +327,7 @@ func TestThreadInvariantProcessConsistency(t *testing.T) {
 }
 
 func TestThreadInvariantFixStartsThreadWithTailoredPrompt(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	e.HostName = "desk"
 	ag := &sends{}
@@ -605,6 +606,7 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 // (project.matched) and by a host record's Input (change.observed) pass the
 // thread invariants like any apply.
 func TestThreadInvariantsCheckEveryPath(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	e.Git = &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	dir := t.TempDir()
@@ -629,6 +631,7 @@ func TestThreadInvariantsCheckEveryPath(t *testing.T) {
 // V0.quota-held-wakes: an agent's message to a thread waiting for its quota
 // is refused, so it cannot start the refused turn again and again.
 func TestAgentSendToQuotaWaitRefused(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	e.Agents = &sends{}
 	id := bareThread(t, e)

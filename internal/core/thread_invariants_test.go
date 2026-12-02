@@ -18,6 +18,7 @@ func hasViolation(vs []Violation, id string) bool {
 }
 
 func TestThreadInvariantsPureStateViolations(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(10 * time.Minute)
 	later := now.Add(time.Hour)
 
@@ -252,6 +253,7 @@ func TestThreadInvariantsPureStateViolations(t *testing.T) {
 }
 
 func TestThreadInvariantsTransitionViolations(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(5 * time.Minute)
 
 	t.Run("archived-mutated", func(t *testing.T) {
@@ -337,6 +339,7 @@ func TestThreadInvariantsTransitionViolations(t *testing.T) {
 
 // Regression tests for the real transition bugs uncovered by the thread invariants.
 func TestThreadInvariantUncoveredFixes(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(10 * time.Minute)
 
 	t.Run("rule.settle clears snooze on view", func(t *testing.T) {
@@ -504,6 +507,7 @@ func TestThreadInvariantUncoveredFixes(t *testing.T) {
 // ticks through core.Reduce and verifies EVERY pure state and transition
 // invariant after every single step.
 func TestThreadInvariantsUnderRandomStateMachine(t *testing.T) {
+	t.Parallel()
 	rng := rand.New(rand.NewSource(42))
 	for run := range 400 {
 		now := t0
@@ -724,6 +728,7 @@ func TestThreadInvariantsUnderRandomStateMachine(t *testing.T) {
 // A merge result that arrives after the PR was observed merged must not
 // leave a mergeable condition on the non-OPEN PR.
 func TestMergeRefusedAfterMergedLeavesNoCondition(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(10 * time.Minute)
 	th := &Thread{ID: "t1"}
 	url := "https://github.com/acme/x/pull/1"
@@ -735,6 +740,7 @@ func TestMergeRefusedAfterMergedLeavesNoCondition(t *testing.T) {
 }
 
 func TestRestartDropsConditionsOfNonOpenPR(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(10 * time.Minute)
 	th := &Thread{ID: "t1"}
 	url := "https://github.com/acme/x/pull/1"
@@ -752,6 +758,7 @@ func TestRestartDropsConditionsOfNonOpenPR(t *testing.T) {
 // no longer open and re-anchors the built-in rule; after the thread is saved and
 // loaded, the rule must not read the change as moved.
 func TestRestartKeepsBuiltinsRuleQuietAfterSaveAndLoad(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(10 * time.Minute)
 	th := &Thread{ID: "t1"}
 	c := ChangePRObserved(th, PR{URL: "https://github.com/acme/x/pull/1", Repo: "acme/x", Number: 1, State: "MERGED", Branch: "b"}, now)

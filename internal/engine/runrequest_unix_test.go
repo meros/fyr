@@ -13,6 +13,7 @@ import (
 // V0.procfs-reader: the owner's process names come from the shared /proc
 // reader: the program's base name, empty arguments dropped, zombies left out.
 func TestProcessNamesFromAFakeProc(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put := func(pid, name, s string) {
 		t.Helper()

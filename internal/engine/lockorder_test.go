@@ -40,6 +40,7 @@ func noHang(t *testing.T, d time.Duration, f func()) {
 }
 
 func TestV147LoadSlotsAndTicksDoNotDeadlock(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	pool := slots.New(1)
 	e.UseSlots(pool)
@@ -96,6 +97,7 @@ func TestV147LoadSlotsAndTicksDoNotDeadlock(t *testing.T) {
 
 // The owner hears of a stall while e.mu is the stuck lock.
 func TestV147StallIsToldWhileTheEngineIsStuck(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	sub := e.Hub.Subscribe()
 	defer e.Hub.Unsubscribe(sub)
@@ -123,6 +125,7 @@ func TestV147StallIsToldWhileTheEngineIsStuck(t *testing.T) {
 // SPEC 0.5 V0.182: the hooks no other test reaches are called without e.mu
 // too: the owner's heavy-job and update commands and the gate's refusal count.
 func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
+	t.Parallel()
 	e, _, now, a := undEngine(t)
 	var calls []string
 	e.HeavyRemove = func(p string) bool { calls = append(calls, "remove "+p); return true }

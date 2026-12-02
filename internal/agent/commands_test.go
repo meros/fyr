@@ -10,6 +10,7 @@ import (
 // commands (a "__" name) and the ones that drive its terminal screen or a
 // setting Fyr has its own control for. Names from a live list, 16 Nov.
 func TestCommandsLeaveOutInternalAndTerminalOnes(t *testing.T) {
+	t.Parallel()
 	var raw []any
 	for _, n := range []string{
 		"morning-coordinator", "dev:review", "compact", "init", "security-review",

@@ -26,6 +26,7 @@ func TestUnresponsiveAttention(t *testing.T) {
 // restart ends the run without a failure, stops the tasks and keeps the
 // unread messages.
 func TestRestartActionAndReduce(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	if why := Registry["thread.restart"].Available(th, nil, time.Now()); why == "" {
 		t.Fatal("restart available while responding")
@@ -47,6 +48,7 @@ func TestRestartActionAndReduce(t *testing.T) {
 // V0.143 (5): the gate nudges a background Bash of an hour or more, and
 // nothing else.
 func TestGateNudgesLongBackgroundBash(t *testing.T) {
+	t.Parallel()
 	long := map[string]any{"command": "cloud-sql-proxy", "run_in_background": true, "timeout": float64(7200000)}
 	if n := GateNudge("Bash", long); !strings.Contains(n, "setsid nohup timeout") {
 		t.Fatalf("nudge %q", n)
@@ -67,6 +69,7 @@ func TestGateNudgesLongBackgroundBash(t *testing.T) {
 // V0.195: an unbounded polling loop in the background gets the note; the job
 // itself, a loop under timeout and a foreground loop do not.
 func TestGateNudgesUnboundedBackgroundPoll(t *testing.T) {
+	t.Parallel()
 	bg := func(cmd string) map[string]any { return map[string]any{"command": cmd, "run_in_background": true} }
 	stall := `until ! pgrep -f 'exp' | grep -qv "^$$\$"; do sleep 15; done`
 	if n := GateNudge("Bash", bg(stall)); n != PollNudge {

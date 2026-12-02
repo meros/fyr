@@ -28,6 +28,7 @@ func lateFlag(thread string, since time.Time, class string) resource.Undeclared 
 }
 
 func TestLateAdmissionTakesAFreeShareAndTheQueueSaysSo(t *testing.T) {
+	t.Parallel()
 	e, u, now, a, seen := lateEngine(t)
 	b := bareThread(t, e)
 	running(e, b)
@@ -75,6 +76,7 @@ func TestLateAdmissionTakesAFreeShareAndTheQueueSaysSo(t *testing.T) {
 // Without room the work is never queued (it already runs) and never jumps the
 // queue: it stays unadmitted, the first to freeze.
 func TestLateAdmissionWithoutRoomStaysUnadmitted(t *testing.T) {
+	t.Parallel()
 	e, u, now, a, seen := lateEngine(t)
 	b, c, d := bareThread(t, e), bareThread(t, e), bareThread(t, e)
 	for _, th := range []string{b, c, d} {
@@ -112,6 +114,7 @@ func TestLateAdmissionWithoutRoomStaysUnadmitted(t *testing.T) {
 // Not while memory is short, and not work the guard froze or a thread whose
 // command waits at the gate.
 func TestLateAdmissionNotWhileMemoryShortOrFrozen(t *testing.T) {
+	t.Parallel()
 	e, u, now, a, seen := lateEngine(t)
 	u.flags = []resource.Undeclared{lateFlag(a, *now, "yarn smoke")}
 	e.mu.Lock()
@@ -144,6 +147,7 @@ func TestLateAdmissionNotWhileMemoryShortOrFrozen(t *testing.T) {
 // An unadmitted row names the class of the flagged work when one is known, not
 // only its command.
 func TestLateAdmissionUnadmittedRowNamesItsClass(t *testing.T) {
+	t.Parallel()
 	e, u, now, a, _ := lateEngine(t)
 	e.Slots.Host = func() resource.Signals { return resource.Signals{CPU: 8, Memory: 16 << 30} }
 	e.Slots.Cost = func(resource.Holder) resource.Need { return resource.Need{CPU: 1, Mem: 1 << 30} }

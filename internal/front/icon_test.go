@@ -13,6 +13,7 @@ import (
 // SPEC 0.5 V0.116: a project's icon is read from and uploaded to the host
 // the project lives on, which the path names (decision 0031).
 func TestFrontProjectIconOnItsHost(t *testing.T) {
+	t.Parallel()
 	a, b := newHost(t, "a"), newHost(t, "b")
 	b.eng.Icons = &projicon.Store{Dir: t.TempDir()}
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})

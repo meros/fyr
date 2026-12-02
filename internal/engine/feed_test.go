@@ -25,6 +25,7 @@ func lastUser(h *harness, id string) string {
 // #47: a notice that arrives while the agent runs is taken at its next tool
 // call as context, not as a message; nothing is left to start another turn.
 func TestFeedRunningAtToolCall(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("tool 800")
 	h.wait(id, "running", func(t core.Thread, _ core.Attention) bool { return t.Running })
@@ -45,6 +46,7 @@ func TestFeedRunningAtToolCall(t *testing.T) {
 // it is a next notice (V0.95 (1)): it wakes nobody, and the notices go out
 // together with the owner's next message.
 func TestFeedSettledQueuesUntilRevived(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -82,6 +84,7 @@ func TestFeedSettledQueuesUntilRevived(t *testing.T) {
 // #47: fyr_state returns the thread's records in one compact form, and one
 // change by its key.
 func TestFyrStateTool(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("pr")
 	h.wait(id, "pr", func(t core.Thread, _ core.Attention) bool { return t.MainPR() != nil })

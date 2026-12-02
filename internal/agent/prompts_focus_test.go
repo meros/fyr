@@ -9,6 +9,7 @@ import (
 // a stack or a group is one piece of work, and that a separate topic or a
 // spec's implementation starts in a new thread with a full brief.
 func TestPromptThreadFocus(t *testing.T) {
+	t.Parallel()
 	for _, s := range []Setup{FullSetup, {Git: true, OS: "linux"}, {OS: "darwin"}} {
 		p := Prompt(s)
 		for _, w := range []string{

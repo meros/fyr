@@ -123,6 +123,7 @@ func read(t *testing.T, url string) (int, http.Header, string) {
 // agents, the update setting and a project on host b exactly as on host a;
 // each lands on b and nowhere else, and a retried commandId runs once.
 func TestFrontHostSettingsReachTheirHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)
@@ -216,6 +217,7 @@ func TestFrontHostSettingsReachTheirHost(t *testing.T) {
 // refused, for a command and for a read; nothing goes to the first host
 // instead, and a host's name is not its id.
 func TestFrontRefusesAnUnknownHost(t *testing.T) {
+	t.Parallel()
 	a := newSettingsHost(t, "a")
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL})
 	online(t, fs.URL, 1)
@@ -238,6 +240,7 @@ func TestFrontRefusesAnUnknownHost(t *testing.T) {
 // while the host is offline it serves them marked with when they were read
 // (X-Fyr-Read-At), also after the front restarts; a change is refused.
 func TestFrontServesLastKnownSettingsOfAnOfflineHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	cache := t.TempDir()
 	pins := &memKV{} // the host ids the front pinned, which name its cache files (decision 0031 4.3)
@@ -288,6 +291,7 @@ func TestFrontServesLastKnownSettingsOfAnOfflineHost(t *testing.T) {
 // quotas, each read from its own host by its prefix (the client stamps each
 // with its host; the front merges nothing).
 func TestFrontQuotaPerHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)
@@ -306,6 +310,7 @@ func TestFrontQuotaPerHost(t *testing.T) {
 // SPEC V0.126 (3): a host that stops answering before the front has marked
 // it offline still shows what was last read, not an error.
 func TestFrontServesLastKnownSettingsWhenTheReadFails(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)

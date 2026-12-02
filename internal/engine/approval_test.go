@@ -8,6 +8,7 @@ import (
 )
 
 func TestEngineApprovalContext(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	p := h.cmd(core.KindProjectCreate, "", core.Args{"name": "acme"})
 	if !p.OK {
@@ -79,6 +80,7 @@ func TestEngineApprovalContext(t *testing.T) {
 }
 
 func TestEngineSystemAgentsApprovalDefaultAndOverride(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.e.ProfileExists = func(id string) bool { return id == "claude" || id == "agy" }
 	h.e.SystemAgentResolve = func(job string) (string, string, error) {

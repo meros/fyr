@@ -31,6 +31,7 @@ func growing(t *testing.T, e *Engine, u *und, thread string, now *time.Time) *in
 }
 
 func TestFreezeFastTheTriggerWithACriticalStallFreezesAtOnce(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
@@ -44,6 +45,7 @@ func TestFreezeFastTheTriggerWithACriticalStallFreezesAtOnce(t *testing.T) {
 }
 
 func TestFreezeFastNearOomdsLimitWithTheTrigger(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
@@ -57,6 +59,7 @@ func TestFreezeFastNearOomdsLimitWithTheTrigger(t *testing.T) {
 }
 
 func TestFreezeFastWithoutTheTriggerTheWindowHolds(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	asked := growing(t, e, u, a, now)
@@ -68,6 +71,7 @@ func TestFreezeFastWithoutTheTriggerTheWindowHolds(t *testing.T) {
 }
 
 func TestFreezeFastAnElevatedStallWithoutTheTriggerWaits(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	asked := growing(t, e, u, a, now)
@@ -79,6 +83,7 @@ func TestFreezeFastAnElevatedStallWithoutTheTriggerWaits(t *testing.T) {
 }
 
 func TestFreezeFastAnOldTriggerDoesNotCount(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	z.free, z.agents = 0.30, resource.StallElevated
@@ -94,6 +99,7 @@ func TestFreezeFastAnOldTriggerDoesNotCount(t *testing.T) {
 
 // The other rules hold: a service is never frozen.
 func TestFreezeFastNeverAService(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
@@ -109,6 +115,7 @@ func TestFreezeFastNeverAService(t *testing.T) {
 // V0.sim-fixes (3): the trigger does not lift "one always runs": the growing
 // work flagged early is not frozen whole while it is the only heavy work.
 func TestFreezeFastNeverTheOnlyHeavyWork(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	asked := growing(t, e, u, a, now)
@@ -128,6 +135,7 @@ func TestFreezeFastNeverTheOnlyHeavyWork(t *testing.T) {
 // 64 %). A fresh trigger is a critical stall (10 %, the trigger's own level),
 // so the growing work is frozen by the trigger plus one tick.
 func TestFreezeFastTheTwentyNovemberTimeline(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
@@ -149,6 +157,7 @@ func TestFreezeFastTheTwentyNovemberTimeline(t *testing.T) {
 // Past resource.TriggerFresh with avg10 still elevated, memory is no longer short by
 // the trigger.
 func TestFreezeFastTheTriggerCountsForTriggerFreshOnly(t *testing.T) {
+	t.Parallel()
 	e, _, now, z, _ := fzEngine(t)
 	z.free, z.agents = 0.64, resource.StallElevated
 	e.GuardNow()

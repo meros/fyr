@@ -10,6 +10,7 @@ import (
 // #22 point 6: a host's cache file is written when its state changed, and a
 // busy host's at most every saveGap; the front's stop writes the rest.
 func TestCacheWritesOnlyOnChangeAndAtMostEverySaveGap(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	f := New(Options{CacheDir: dir}, []HostConfig{{Name: "one", URL: "http://127.0.0.1:1"}})
 	l := f.all()[0]

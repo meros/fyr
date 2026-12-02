@@ -11,6 +11,7 @@ import (
 // unsettles it for the answer, and the thread settles again once that run
 // is over and nothing is left; the settle Rule that settled it had fired.
 func TestAgentMessageToSettledThreadSettlesAgain(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("coordinator")
 	b := h.create("worker")
@@ -40,6 +41,7 @@ func TestAgentMessageToSettledThreadSettlesAgain(t *testing.T) {
 // on a thread with an open PR and no merge ask wakes the agent with the call
 // it should have made. Prose ("Merged.") does not.
 func TestMergeInTextIsNudged(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("worker")
 	h.wait(a, "done", state(core.Done))

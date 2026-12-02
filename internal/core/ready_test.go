@@ -6,6 +6,7 @@ import "testing"
 // clean PR, "Review and merge" when only a required review blocks it, and
 // "" otherwise.
 func TestReady(t *testing.T) {
+	t.Parallel()
 	green := PR{State: "OPEN", Checks: ChecksPass, MergeState: "CLEAN", Head: "abc"}
 	with := func(f func(*PR)) *PR { p := green; f(&p); return &p }
 	cases := []struct {

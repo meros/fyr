@@ -10,6 +10,7 @@ import (
 // as abandoned with the reason; it lands under Done here, nothing about it
 // reaches Your move, and an open ask on it is closed and the agent told once.
 func TestMigrateCodeOnly(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	was := now.Add(-time.Hour)
 	th := &Thread{ID: "t1", ActivityAt: was, Changes: []Change{

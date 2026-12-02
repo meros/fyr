@@ -42,6 +42,7 @@ func providerHarness(t *testing.T, profiles map[string]provider.Profile) *harnes
 // without one; a Claude account passes the thread's effort; an endpoint
 // without a key does not start.
 func TestProviderLaunch(t *testing.T) {
+	t.Parallel()
 	fake := []string{"FYR_FAKE_CLAUDE=1"}
 	sec := secrets.Files(filepath.Join(t.TempDir(), "secrets"))
 	sec.Put("ds.key", "sk-test-0123456789-zq")
@@ -114,6 +115,7 @@ func TestAgentProcessDoesNotInheritAmbientCredentials(t *testing.T) {
 
 // thread.setModel takes an effort alone; the thread keeps it.
 func TestSetEffort(t *testing.T) {
+	t.Parallel()
 	h := providerHarness(t, map[string]provider.Profile{"acct": {ID: "acct", Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"},
 		ModelCaps: []cli.Model{{ID: "m", Efforts: []string{"low", "high"}}}}})
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "launch", "profile": "acct", "model": "m"})

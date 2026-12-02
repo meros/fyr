@@ -10,6 +10,7 @@ import (
 // once, and each change's built-in Rule fires once for its own move. That is
 // not a loop: no rule.loop, and every Rule has seen its change's new state.
 func TestSelfDeployOfManyChangesIsNoRuleLoop(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t1"}, &View{}
 	merged := ct0
 	var ids []string

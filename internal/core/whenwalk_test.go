@@ -8,6 +8,7 @@ import (
 // V0.one-predicate (2): every reader of a Condition's structure looks
 // through All, Any and Not alike.
 func TestWhenWalkSeesEveryBranch(t *testing.T) {
+	t.Parallel()
 	later := ct0.Add(time.Hour)
 	cases := []struct {
 		name                       string
@@ -44,6 +45,7 @@ func TestWhenWalkSeesEveryBranch(t *testing.T) {
 // so the end of Reduce fires each one, not only the owner's "settle when
 // done" (settleDoneRule): another settle Rule on workDone fires too.
 func TestEveryWorkDoneRuleFires(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t", Title: "x", ActivityAt: ct0}, &View{SeenAt: ct0}
 	ArmRule(th, Rule{ID: "settle:other", Purpose: PurposeSettle, CreatedBy: ByOwner, When: All(When{Kind: WhenWorkDone}, When{Kind: WhenIdle}),
 		Then: Then{Kind: KindRuleSettle}, After: AfterDisarm}, ct0)

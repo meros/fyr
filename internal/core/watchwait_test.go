@@ -10,6 +10,7 @@ import (
 // Waiting in Working, the watch its reason; when the watch fires and the
 // run ends with none left, it is back in Seen.
 func TestArmedWatchIsWaitingInWorking(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0, Changes: []Change{{ID: "c_1", Title: "quiet sales", PR: &PR{Number: 1009, State: "MERGED"}}}}, &View{SeenAt: ct0}
 	if a := Compute(th, v, ct0); a.Section != SeenSec {
 		t.Fatalf("no watch: %+v", a)

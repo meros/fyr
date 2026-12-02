@@ -10,6 +10,7 @@ import (
 // the Condition it has now, drops any other Rule on it, and a second pass
 // changes nothing.
 func TestMigrateRetiredWhens(t *testing.T) {
+	t.Parallel()
 	old := When{All: []When{{Kind: WhenRunEnded}, {Kind: retiredNoDecisions}, {Kind: WhenIdle}}}
 	th := &Thread{ID: "t", Rules: []Rule{
 		{ID: settleDoneRule, Purpose: PurposeSettle, When: old, Then: Then{Kind: KindRuleSettle}, After: AfterDisarm, CreatedBy: ByOwner, Status: RuleArmed},

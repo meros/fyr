@@ -15,6 +15,7 @@ import (
 // V0.project-priority: ProjectRank follows the project's priority and the
 // thread's project, at once and after a restart, and the slot pool asks it.
 func TestVProjectPriorityRank(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	ws := filepath.Join(h.dir, "acme")
 	os.MkdirAll(ws, 0o755)

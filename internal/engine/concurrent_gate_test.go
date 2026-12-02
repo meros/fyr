@@ -11,6 +11,7 @@ import (
 )
 
 func TestConcurrentRunOfTheSameCommandAsksForRoom(t *testing.T) {
+	t.Parallel()
 	e, _, a, _ := heavyEngine(t, 2)
 	needs := map[string]resource.Need{"yarn lint": {CPU: 1.5, Mem: 3 << 30}, "go vet ./...": {CPU: 0.5, Mem: 1 << 29}}
 	e.SlotClassNeed = func(_, class string) resource.Need { return needs[class] }

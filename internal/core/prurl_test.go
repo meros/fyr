@@ -3,6 +3,7 @@ package core
 import "testing"
 
 func TestParsePR(t *testing.T) {
+	t.Parallel()
 	repo, n, ok := ParsePR("https://github.com/acme/web/pull/12345")
 	if !ok || repo != "acme/web" || n != 12345 {
 		t.Fatal(repo, n, ok)
@@ -15,6 +16,7 @@ func TestParsePR(t *testing.T) {
 // review 2026-11-15: a PR URL is the whole value, not a URL found inside
 // it, so a value like "--subject=x <url>" never reaches gh as arguments.
 func TestParsePRAnchored(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{
 		"--subject=x https://github.com/o/r/pull/1",
 		"https://github.com/o/r/pull/1 --admin",

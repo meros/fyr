@@ -72,6 +72,7 @@ func enumOf(schema map[string]any, prop string) []string {
 // merge only; a kind or an ask that went answers with one line that names
 // its replacement; the four aliases are gone.
 func TestChangeToolsCodeOnly(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -131,6 +132,7 @@ func TestChangeToolsCodeOnly(t *testing.T) {
 // and the agent hears it once; the pass is stored. Since
 // V0.versioned-store the pass runs once, when store.Open migrates a store.
 func TestLoadEndsChangesThatAreNotCode(t *testing.T) {
+	t.Parallel()
 	was := time.Now().Add(-time.Hour)
 	th := &core.Thread{ID: "t_old", Cwd: "/w", ActivityAt: was, Changes: []core.Change{
 		{ID: "c_infra", Key: "k8s:prod/api", Kind: core.KindInfra, Title: "Raise replicas", Phase: core.PhaseReview, PhaseBy: core.ByAgent, UpdatedAt: was},

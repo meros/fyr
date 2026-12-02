@@ -45,7 +45,9 @@ Milestones and their order are in `docs/PLAN.md`.
 
 ```sh
 nix develop            # Go, Node, gh, sqlite
-make test              # go vet, gofmt, go test, web typecheck, hooks lint, unit, layout and sign-in tests
+make test              # go vet, gofmt, go test, web typecheck, hooks lint, unit, layout and sign-in tests; the web
+                       # checks skip when their inputs match a passing run, the layout test runs one phone size
+                       # (V0.make-test-speed); NOCACHE=1 runs them all
 make web-layout        # the layout browser test alone (against web/dist)
 make web-auth          # the sign-in browser test alone: scratch fyrds and a fake tailscaled
 make test-ci           # CI's gate: make test's parts with the layout timing budgets on

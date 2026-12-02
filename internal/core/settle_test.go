@@ -10,6 +10,7 @@ import (
 // #33: a settle condition that holds while a run is live waits for the run
 // to end; a working thread is never hidden as settled.
 func TestSettleWaitsForTheRun(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "nix:server", Kind: KindHost, Title: "Rebuild"}, ByAgent, ct0)
 	RunStarted(th, ct0)
@@ -35,6 +36,7 @@ func TestSettleWaitsForTheRun(t *testing.T) {
 // one that holds settles the thread. Pressing m keeps the agent's
 // condition; Unsettle clears them all.
 func TestSettleAnyArmedCondition(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{}, &View{}
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", State: "OPEN", Checks: ChecksPass}, ct0)
 	doc, _, _ := OpenChange(th, ChangeOpen{Key: "doc:x", Kind: KindDoc, Title: "Design doc"}, ByAgent, ct0)
@@ -70,6 +72,7 @@ func TestSettleAnyArmedCondition(t *testing.T) {
 // #33: a run that fails drops "when done", and a failure is not hidden by
 // a change condition that holds.
 func TestSettleNotOnAFailedRun(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "nix:server", Kind: KindHost, Title: "Rebuild"}, ByAgent, ct0)
 	RunStarted(th, ct0)
@@ -95,6 +98,7 @@ func TestSettleNotOnAFailedRun(t *testing.T) {
 // SPEC V0.remove-t3 (#68): a thread JSON carrying the removed t3Id and source
 // fields loads without error, keeps its history identity, and saves without them.
 func TestDecodeThreadDropsT3Fields(t *testing.T) {
+	t.Parallel()
 	old := `{"id":"t_1","title":"Adopted thread","cwd":"/src/app","profile":"claudeAlt","sessionId":"sess-1","source":"t3","t3Id":"t3_abc"}`
 	th := &Thread{}
 	if err := json.Unmarshal([]byte(old), th); err != nil {
@@ -117,6 +121,7 @@ func TestDecodeThreadDropsT3Fields(t *testing.T) {
 // V0.203: "settle when done" waits for the work itself: the run, an open
 // question and every open PR. It fires in the Reduce that ends the last one.
 func TestSettleWhenDoneWaitsForTheWork(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
 	clock := func() { step(t, th, v, Input{Source: Observer(ObsClock), Kind: KindClock}, ct0) }
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", State: "OPEN", Checks: ChecksPass}, ct0)
@@ -145,6 +150,7 @@ func TestSettleWhenDoneWaitsForTheWork(t *testing.T) {
 
 // V0.203: with nothing to wait for the action is off, with the reason.
 func TestSettleWhenDoneNeedsSomethingToWaitFor(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	if r := Registry["thread.settleWhenDone"].Available(th, v, ct0); r != SettleDoneIdle {
 		t.Fatalf("idle thread: %q", r)
@@ -160,6 +166,7 @@ func TestSettleWhenDoneNeedsSomethingToWaitFor(t *testing.T) {
 // gap waits, so the run is not born on a settled thread
 // (thread-settled-run-started).
 func TestSettleWaitsForAnUnreadMessage(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "nix:server", Kind: KindHost, Title: "Rebuild"}, ByAgent, ct0)
 	SettleWhenReached(th, c.ID, PhaseLanded, ByAgent, ct0)

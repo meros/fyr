@@ -21,6 +21,7 @@ func learn(t *testing.T, ps map[string]*Project, src Source, args Args) (Result,
 // agent's later finding waits beside the taken lesson; the owner's own lesson
 // is in the prompt at once; there are at most MaxLessons.
 func TestPlaybookLessons(t *testing.T) {
+	t.Parallel()
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme"}}
 	if _, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "how": "run e2e"}); err == nil {
 		t.Fatal("a lesson without a name was taken")
@@ -94,6 +95,7 @@ func TestPlaybookLessons(t *testing.T) {
 // V0.project-playbook: an agent writes an entry, the owner's entry is kept
 // against it, and a probe runs only on the owner's yes, for that command.
 func TestPlaybookLearn(t *testing.T) {
+	t.Parallel()
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme"}}
 	res, err := learn(t, ps, FromAgent, Args{"slot": "stage", "name": "Dev", "how": "automatic on merge, about 5 min", "url": "https://dev.example.com", "probe": "check {sha}", "thread": "t1"})
 	if err != nil {
@@ -161,6 +163,7 @@ func TestPlaybookLearn(t *testing.T) {
 
 // V0.project-playbook: a link's members take the newest playbook whole.
 func TestPlaybookShared(t *testing.T) {
+	t.Parallel()
 	old := ct0.Add(time.Hour)
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme", Link: "l_0123456789abcdef", PlaybookAt: old, Playbook: []PlaybookEntry{{Slot: SlotRun, How: "make run", By: ByOwner}}}}
 	send := func(at time.Time, pb any) (*Project, error) {
@@ -188,6 +191,7 @@ func TestPlaybookShared(t *testing.T) {
 // the stage's address is kept, and the agent's line says where to look. A
 // repo without GitHub deployments keeps its watch for the probes.
 func TestProbeStages(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	ChangeDeployObserved(th, c.ID, DeployObs{None: true}, true, ct0.Add(3*time.Minute))
 	if len(DeployWatches(th, ct0.Add(time.Hour))) != 0 || len(ProbeWatches(th, ct0.Add(time.Hour))) != 1 {
@@ -222,6 +226,7 @@ func TestProbeStages(t *testing.T) {
 // V0.playbook-moments: what an agent writes on the owner's entry waits
 // beside it; the owner takes it (a new probe waits for its yes) or drops it.
 func TestPlaybookSuggestion(t *testing.T) {
+	t.Parallel()
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme"}}
 	if _, err := learn(t, ps, FromOwner, Args{"slot": "stage", "name": "dev", "how": "by hand", "probe": "old {sha}"}); err != nil {
 		t.Fatal(err)
@@ -252,6 +257,7 @@ func TestPlaybookSuggestion(t *testing.T) {
 // gets there; the next stage's deploy command is a Run card only after the
 // owner said it looks good; an entry written after the fact asks nothing.
 func TestStageMoments(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	c.PR.MergeSHA = "abc1234"
 	dev := PlaybookEntry{Slot: SlotStage, Name: "dev", OwnerChecks: true, URL: "https://dev.example.com", At: ct0}
@@ -315,6 +321,7 @@ func TestStageMoments(t *testing.T) {
 // the merges it missed) stays this host's when a link's playbook arrives,
 // for the same command only; and a run is read as one of four answers.
 func TestProbeAnswerIsTheHosts(t *testing.T) {
+	t.Parallel()
 	mine := &ProbeResult{State: ProbeTimeout, Exit: -1, At: ct0}
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme", Link: "l_0123456789abcdef", PlaybookAt: ct0, Playbook: []PlaybookEntry{
 		{Slot: SlotStage, Name: "dev", Probe: "check {sha}", ProbeOK: true, Missed: 2, Last: mine, By: ByOwner}}}}

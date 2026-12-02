@@ -8,6 +8,7 @@ import (
 
 // Pin: the owner pins and unpins; the agent cannot.
 func TestPinIsTheOwners(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
 	if r := Registry["thread.unpin"].Available(th, v, ct0); r != "Not pinned" {
 		t.Fatalf("unpin of an unpinned thread: %q", r)
@@ -33,6 +34,7 @@ func TestPinIsTheOwners(t *testing.T) {
 // Snooze, settle and archive remove the pin; unsnooze, unsettle and a new
 // run do not bring it back.
 func TestHidingDropsThePin(t *testing.T) {
+	t.Parallel()
 	pinned := func() (*Thread, *View) {
 		th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
 		step(t, th, v, Input{Source: FromOwner, Kind: "thread.pin"}, ct0)
@@ -78,6 +80,7 @@ func TestHidingDropsThePin(t *testing.T) {
 // pin holds; unpin drops them. The owner's Settle still settles it, and
 // removes the pin.
 func TestPinnedNeverAutoSettles(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
 	step(t, th, v, Input{Source: FromOwner, Kind: "thread.pin"}, ct0)
 	RunStarted(th, ct0)
@@ -119,6 +122,7 @@ func TestPinnedNeverAutoSettles(t *testing.T) {
 // pinned thread gets no "settle when done" either. The owner's Settle on
 // the thread itself still settles it.
 func TestBulkSettleSkipsAPinnedThread(t *testing.T) {
+	t.Parallel()
 	for _, running := range []bool{false, true} {
 		th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
 		step(t, th, v, Input{Source: FromOwner, Kind: "thread.pin"}, ct0)

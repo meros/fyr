@@ -7,6 +7,7 @@ import "testing"
 // run is real work, so it revives the thread; it must not leave it settled
 // (thread-settled-run-started).
 func TestSelfStartedTurnRevivesSettledThread(t *testing.T) {
+	t.Parallel()
 	now := at(1)
 	th := &Thread{ID: "t1", Settle: Settle{At: ptr(at(0))}}
 	in := Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}
@@ -26,6 +27,7 @@ func TestSelfStartedTurnRevivesSettledThread(t *testing.T) {
 // (the CLI restarted and took a queued message) starts a run; on a settled
 // thread that run revives it, like a self-started turn.
 func TestFirstMessageSentRevivesSettledThread(t *testing.T) {
+	t.Parallel()
 	now := at(1)
 	th := &Thread{ID: "t1", Settle: Settle{At: ptr(at(0))}}
 	in := Input{Source: Observer(ObsProcess), Kind: KindMessageSent, Thread: "t1", Args: MessageSentArgs{ID: "m1", First: true}}

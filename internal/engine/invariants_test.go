@@ -342,6 +342,7 @@ func TestInvariantCardOncePerDayAndDismiss(t *testing.T) {
 
 // The record outlives a restart: the same store, a new engine.
 func TestInvariantCardsAreKept(t *testing.T) {
+	t.Parallel()
 	e, st, now := bare(t)
 	e.violate(violation{id: InvProbeSilent, evidence: "x"}, *now)
 	e2 := New(st)
@@ -368,6 +369,7 @@ func fyrRepo(t *testing.T) string {
 }
 
 func TestInvariantFixStartsAThreadWithThePrompt(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	e.HostName = "desk"
 	ag := &sends{}

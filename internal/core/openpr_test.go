@@ -11,6 +11,7 @@ import (
 // that "Settle when merged" is offered on (OpenMain), and the work that
 // goes on and the "Waiting for CI" line (PRWaitsOnCI).
 func TestOnePRPredicate(t *testing.T) {
+	t.Parallel()
 	read := ct0
 	cases := []struct {
 		name          string
@@ -62,6 +63,7 @@ func TestOnePRPredicate(t *testing.T) {
 // V0.one-predicate (1): "Settle when merged" is not offered on a main PR the
 // owner marked done, which OpenPR does not count as open.
 func TestSettleWhenMergedNotOnADoneMainPR(t *testing.T) {
+	t.Parallel()
 	read := ct0
 	th := &Thread{ID: "t", MainChange: "c1", Changes: []Change{{ID: "c1", Kind: KindCode, Title: "x", Phase: PhaseReview,
 		PR: &PR{State: "OPEN", Checks: ChecksPass, CheckedAt: &read}, Done: &DoneMark{At: ct0, By: ByOwner, Reason: DoneByOwner}}}}
@@ -76,6 +78,7 @@ func TestSettleWhenMergedNotOnADoneMainPR(t *testing.T) {
 // V0.one-predicate (3): every Fyr effect a change_request asks for is found
 // by its ask, and no ask finds another.
 func TestFyrEffectForEveryAsk(t *testing.T) {
+	t.Parallel()
 	for id, fx := range FyrEffects {
 		if fx.Ask == "" {
 			continue

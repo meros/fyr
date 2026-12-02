@@ -11,6 +11,7 @@ import (
 // On NixOS the unit's PATH comes first and the profile folders that exist
 // follow.
 func TestAgentPathNixOS(t *testing.T) {
+	t.Parallel()
 	exists := func(p string) bool { return p != "/home/u/.nix-profile/bin" }
 	got := AgentPath(PathInput{Unit: "/nix/store/x/bin:/run/current-system/sw/bin", Home: "/home/u", User: "u", Exists: exists})
 	want := "/nix/store/x/bin:/run/current-system/sw/bin:/run/wrappers/bin:/home/u/.local/bin:/etc/profiles/per-user/u/bin"
@@ -22,6 +23,7 @@ func TestAgentPathNixOS(t *testing.T) {
 // V0.linux-without-nix (2): on a Linux without Nix the login shell's PATH
 // joins systemd's default, and no NixOS folder is added when it is missing.
 func TestAgentPathLogin(t *testing.T) {
+	t.Parallel()
 	home := "/home/u"
 	exists := func(p string) bool { return p == "/home/u/.local/bin" }
 	got := AgentPath(PathInput{
@@ -38,6 +40,7 @@ func TestAgentPathLogin(t *testing.T) {
 // V0.linux-without-nix (2): the config's agentPath comes first, `~/` is the
 // home folder, and a folder already there is not repeated.
 func TestAgentPathConfig(t *testing.T) {
+	t.Parallel()
 	got := AgentPath(PathInput{
 		Config: []string{"~/bin", "/opt/claude/bin", "/usr/bin"},
 		Unit:   "/usr/bin:/bin",
@@ -64,6 +67,7 @@ func fakeShell(t *testing.T, body string) string {
 // A profile's own output does not end up in the PATH; the line after the
 // mark does.
 func TestLoginPathSkipsProfileOutput(t *testing.T) {
+	t.Parallel()
 	sh := fakeShell(t, `echo "Welcome"; PATH=/login/bin:/usr/bin; shift 2; eval "$1"; echo bye`)
 	got, err := LoginPath(sh, 5*time.Second)
 	if err != nil || got != "/login/bin:/usr/bin" {
@@ -72,6 +76,7 @@ func TestLoginPathSkipsProfileOutput(t *testing.T) {
 }
 
 func TestLoginPathFails(t *testing.T) {
+	t.Parallel()
 	if _, err := LoginPath("", time.Second); err == nil {
 		t.Fatal("no shell: want an error")
 	}
@@ -84,6 +89,7 @@ func TestLoginPathFails(t *testing.T) {
 }
 
 func TestPasswdShell(t *testing.T) {
+	t.Parallel()
 	passwd := "root:x:0:0:root:/root:/bin/bash\nu:x:1000:1000:U:/home/u:/usr/bin/zsh\n"
 	if got := passwdShell(passwd, "u"); got != "/usr/bin/zsh" {
 		t.Fatalf("got %q", got)

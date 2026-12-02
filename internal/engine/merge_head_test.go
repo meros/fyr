@@ -14,6 +14,7 @@ import (
 // PR. The last read still has the conflict and the old head; the push resolved
 // the one and moved the other.
 func TestMergeAskReadsThePRFirst(t *testing.T) {
+	t.Parallel()
 	const oldHead, newHead = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "b2c3d4e5f60718293a4b5c6d7e8f901234567890"
 	// V0.one-tool-vocabulary: by the change, or by the PR URL (once effect_request's).
 	for _, tool := range []string{"change", "pr"} {
@@ -56,6 +57,7 @@ func TestMergeAskReadsThePRFirst(t *testing.T) {
 // moved (GitHub then refuses it); the PR tab's Merge and a change's Merge
 // button refuse a head Fyr no longer sees, and pass the current one on.
 func TestMergeBoundToHead(t *testing.T) {
+	t.Parallel()
 	const headA, headB = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "b2c3d4e5f60718293a4b5c6d7e8f901234567890"
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
@@ -148,6 +150,7 @@ func TestMergeBoundToHead(t *testing.T) {
 
 // SPEC V0.97: each change in the thread DTO carries its Ready value.
 func TestReadyInDTO(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

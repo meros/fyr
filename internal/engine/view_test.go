@@ -49,6 +49,7 @@ func toolNames(t *testing.T, e *Engine, as string) []string {
 // that started before the owner turned the view on can still fill it; while
 // the view is off a call is refused with a reason.
 func TestViewToolsOnlyWithFlag(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.e.Attach = h.att
 	plain := h.create("hello")
@@ -99,6 +100,7 @@ func TestViewToolsOnlyWithFlag(t *testing.T) {
 // SPEC 0.5 V0.37: publish stores a page once by hash, view_state merges a
 // patch (null deletes, arrays replace), and both keep the size caps.
 func TestViewTools(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.e.Attach = h.att
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "view first", "view": true})
@@ -198,6 +200,7 @@ func TestViewTools(t *testing.T) {
 // once; the forced turn updates it, the synthetic message never shows, and
 // the run's own last words stay the summary.
 func TestViewStopHookBlocksOnce(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.e.Attach = h.att
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hello", "view": true})
@@ -260,6 +263,7 @@ func TestViewStopHookBlocksOnce(t *testing.T) {
 // SPEC 0.5 V0.37: a press in the view is a message from:"view"; the agent
 // reads it labelled, the log keeps the plain text.
 func TestViewPressSendsMessage(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -281,6 +285,7 @@ func TestViewPressSendsMessage(t *testing.T) {
 // SPEC 0.5 V0.37: every view gives a pressed button immediate feedback, whatever the
 // agent wrote: busy at once, then Sent or Not sent from the host's reply.
 func TestViewBridgeGivesPressFeedback(t *testing.T) {
+	t.Parallel()
 	page := viewPage("<button data-send=\"Go\">Go</button>")
 	for _, want := range []string{`[data-fyr=busy]`, `Sent`, `Not sent`, `setAttribute("data-fyr","busy")`, `wait[d.id]`} {
 		if !strings.Contains(page, want) {
@@ -292,6 +297,7 @@ func TestViewBridgeGivesPressFeedback(t *testing.T) {
 // SPEC V0.128 (supersedes V0.49): a message typed on the View tab is an ordinary message. A stale client that
 // still sends the old mark gets the same: the agent reads the plain text, and the log keeps no mark.
 func TestOldViewTypedMarkIsOrdinary(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))

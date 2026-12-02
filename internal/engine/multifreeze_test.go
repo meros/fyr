@@ -32,6 +32,7 @@ func third(t *testing.T, e *Engine) string {
 }
 
 func TestMultiStillShortAMinuteLaterASecondThreadIsFrozen(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := third(t, e)
@@ -53,6 +54,7 @@ func TestMultiStillShortAMinuteLaterASecondThreadIsFrozen(t *testing.T) {
 }
 
 func TestMultiNoSecondFreezeOnceMemoryIsFine(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	third(t, e)
@@ -68,6 +70,7 @@ func TestMultiNoSecondFreezeOnceMemoryIsFine(t *testing.T) {
 
 // V0.guard-wake (decision 0036 E4): at most the running threads less one are frozen; it was 3.
 func TestMultiAtMostTheRunningThreadsLessOne(t *testing.T) {
+	t.Parallel()
 	for _, n := range []int{2, 4, 6} {
 		e, u, now, z, th := fzEngine(t)
 		ids := th
@@ -88,6 +91,7 @@ func TestMultiAtMostTheRunningThreadsLessOne(t *testing.T) {
 
 // V0.guard-wake (decision 0036 E3): the oldest freeze wakes first, then the next at most guard.WakeEvery later.
 func TestMultiWakeOldestFirstOnePerWakeEvery(t *testing.T) {
+	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := third(t, e)
@@ -169,6 +173,7 @@ func TestWakeRuleTheCapFromTheFirstCriticalStall(t *testing.T) {
 // V0.guard-wake (decision 0036 E6): the thaw notice names how long the work was frozen, from frozen_usec where the
 // kernel has it, else the wall time.
 func TestThawSaysHowLongItWasFrozen(t *testing.T) {
+	t.Parallel()
 	for _, kernel := range []bool{true, false} {
 		e, u, now, z, th := fzEngine(t)
 		a := th[0]
@@ -196,6 +201,7 @@ func TestThawSaysHowLongItWasFrozen(t *testing.T) {
 }
 
 func TestMultiTurnsSkipSmallParts(t *testing.T) {
+	t.Parallel()
 	units := []resource.WorkUnit{{PID: 30, RSS: 1 << 30}, {PID: 31, RSS: 1 << 20}, {PID: 32, RSS: 1 << 30}}
 	e, u, now, z, th, r := turnEngine(t, units...)
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}

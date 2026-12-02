@@ -30,6 +30,7 @@ func openChange(t *testing.T, th *Thread, v *View) Result {
 // V0.auto-title (1), (2): a thread titled from its first message is titled
 // by Fyr when its first run ends, and once more when its goal is clear.
 func TestAutoTitleAtFirstRunEndAndGoal(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": "Stämmer det?", "cwd": "/repo"}, ct0); err != nil {
 		t.Fatal(err)
@@ -54,6 +55,7 @@ func TestAutoTitleAtFirstRunEndAndGoal(t *testing.T) {
 // V0.auto-title (2): a thread that settles with no change gets its goal
 // title then; a goal that comes in the first run makes the start's moot.
 func TestAutoTitleOnSettleAndGoalFirst(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Image", TitleAuto: TitleAutoStart}, &View{}
 	if got := autoTitles(step(t, th, v, Input{Source: FromOwner, Kind: "thread.settle"}, ct0)); len(got) != 1 || got[0] != TitleAutoGoal {
 		t.Fatalf("settle asked %v", got)
@@ -72,6 +74,7 @@ func TestAutoTitleOnSettleAndGoalFirst(t *testing.T) {
 // V0.auto-title (1): a name the owner or the agent gave, or one thread_new
 // gave at the start, gets no automatic title.
 func TestNoAutoTitleForAGivenName(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": "go", "cwd": "/repo", "title": "Fix the flaky test"}, ct0); err != nil {
 		t.Fatal(err)
@@ -97,6 +100,7 @@ func TestNoAutoTitleForAGivenName(t *testing.T) {
 // and stays Fyr's; a name given while the call ran is kept; a failure is
 // quiet.
 func TestAutoTitleLands(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Image", TitleAuto: TitleAutoStart}, &View{}
 	res := step(t, th, v, Input{Source: Observer(ObsTitle), Kind: KindTitleMade, Thread: "t_1", Args: TitleMade{Title: "Toast unreadable in dark mode.", By: ByFyr, Auto: TitleAutoStart}}, ct0)
 	if th.Title != "Toast unreadable in dark mode" || th.TitleBy != "" {
@@ -123,6 +127,7 @@ func TestAutoTitleLands(t *testing.T) {
 // V0.auto-title-timely (1): the start title is asked StartTitleAfter into
 // the first run, on the agent's next message, not only at the run's end.
 func TestAutoTitleEarlyInTheFirstRun(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "order snoozed first", TitleAuto: TitleAutoFirst}, &View{}
 	start := ct0
 	th.Running, th.RunStartedAt = true, &start
@@ -146,6 +151,7 @@ func TestAutoTitleEarlyInTheFirstRun(t *testing.T) {
 // V0.press-thread-title (2): a thread a press started is first named by
 // the press's label, not by Fyr's notice line.
 func TestPressThreadPlaceholderIsTheLabel(t *testing.T) {
+	t.Parallel()
 	text := PressNotice("Start #12 also", "this thread", "Fix the header that overlaps the menu.\nCloses #12.")
 	if label, prompt, ok := PressBrief(text); !ok || label != "Start #12 also" || prompt != "Fix the header that overlaps the menu.\nCloses #12." {
 		t.Fatalf("brief %q %q %v", label, prompt, ok)
@@ -168,6 +174,7 @@ func TestPressThreadPlaceholderIsTheLabel(t *testing.T) {
 // V0.press-thread-title (3): a goal title that found no conversation stays
 // due and is asked again at the end of the next run, once.
 func TestGoalTitleWithoutConversationIsAskedAgain(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Start #12 also", TitleAuto: TitleAutoFirst}, &View{}
 	th.Running = true
 	if got := autoTitles(openChange(t, th, v)); len(got) != 1 || got[0] != TitleAutoGoal {

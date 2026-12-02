@@ -9,6 +9,7 @@ import (
 // Moving without you (V0.slot-queued-waits); the placement invariant must
 // accept that, not call the thread idle.
 func TestSlotQueuedPlacementIsNotViolation(t *testing.T) {
+	t.Parallel()
 	now := t0.Add(10 * time.Minute)
 	th := &Thread{ID: "t1", ActivityAt: t0}
 	th.SlotQueued = true

@@ -41,6 +41,7 @@ func hostRow(t *testing.T, base, name string) map[string]any {
 // host under that name later reports another, and keeps following it. The
 // owner trusts the new id with front.hostId; the pin survives a restart.
 func TestFrontPinsHostIDs(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "front.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +125,7 @@ func TestFrontPinsHostIDs(t *testing.T) {
 // An offline host keeps its pinned id on its row; a host older than V0.124
 // reports none and the row has none.
 func TestFrontHostIDOfflineAndOld(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "front.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -175,6 +177,7 @@ func decodeJSON(t *testing.T, resp *http.Response, v any) {
 // carries the URL the front dials for it, as configured or as discovery
 // found it, also while the host is offline.
 func TestFrontHostURL(t *testing.T) {
+	t.Parallel()
 	a := hostWithID(t, "a", "AAAA-AAAA-AAAA-AAAA")
 	b := hostWithID(t, "b", "BBBB-BBBB-BBBB-BBBB")
 	f := startFront(t, Options{},

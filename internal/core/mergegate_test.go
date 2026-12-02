@@ -20,6 +20,7 @@ func gatePR(url string, checks Checks, at time.Time) Input {
 }
 
 func TestOwnerPressWaitsForPendingChecks(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 15, 5, 22, 0, time.UTC)
 	th := prThread(t, gateURL, now)
 	th, _, _, err := Reduce(th, &View{}, gatePR(gateURL, ChecksPending, now), now)
@@ -48,6 +49,7 @@ func TestOwnerPressWaitsForPendingChecks(t *testing.T) {
 // A repo with no CI (the poller reads none: no check ever showed on its
 // PRs) does not wait: the agent's ask opens at once and the yes runs.
 func TestOwnerMergeOnNoCI(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 15, 5, 22, 0, time.UTC)
 	th := prThread(t, gateURL, now)
 	th, _, _, err := Reduce(th, &View{}, gatePR(gateURL, ChecksNone, now), now)

@@ -16,6 +16,7 @@ import (
 )
 
 func TestS5MemoryGuardFreezesTheNewestJob(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	p := slots.New(3)
 	p.Now = e.Now
@@ -65,6 +66,7 @@ func TestS5MemoryGuardFreezesTheNewestJob(t *testing.T) {
 }
 
 func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	p := slots.New(2)
 	p.Now = e.Now
@@ -114,6 +116,7 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 // V0.load-tuning: the job whose memory grew most is frozen. V0.guard-wake (decision 0036 E4): never the oldest, which
 // always runs, even when it grew most.
 func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	p := slots.New(3)
 	p.Now = e.Now
@@ -155,6 +158,7 @@ func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
 
 // V0.guard-wake (decision 0036 (D), E4): a service is never frozen.
 func TestGuardNeverFreezesAService(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	p := slots.New(3)
 	p.Now = e.Now

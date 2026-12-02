@@ -9,6 +9,7 @@ import (
 
 // V0.overload-retry: only the CLI's own passing provider failure is read.
 func TestOverloadNotice(t *testing.T) {
+	t.Parallel()
 	yes := []string{
 		"API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.",
 		`API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`,

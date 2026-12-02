@@ -38,6 +38,7 @@ func callAs(t *testing.T, e *Engine, as, tool string, args map[string]any) (stri
 
 // SPEC 0.5 V0.22: list and read other threads.
 func TestThreadsListAndRead(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("hello from A")
 	b := h.create("lasso work")
@@ -69,6 +70,7 @@ func TestThreadsListAndRead(t *testing.T) {
 // after the last words does not hide them, and the result says when older
 // events were left out.
 func TestThreadReadSkipsToolCalls(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("reader")
 	b := h.create("busy worker")
@@ -106,6 +108,7 @@ func TestThreadReadSkipsToolCalls(t *testing.T) {
 
 // SPEC 0.5 V0.22: send to another thread starts its run and says who sent it.
 func TestThreadSend(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("coordinator")
 	b := h.create("worker")
@@ -129,6 +132,7 @@ func TestThreadSend(t *testing.T) {
 
 // SPEC 0.5 V0.22: new threads record their parent. V0.202: at most 12 an hour.
 func TestThreadNewAndLimit(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("parent")
 	// V0.empty-thread-start: only the owner starts a thread with nothing in it.
@@ -162,6 +166,7 @@ func TestThreadNewAndLimit(t *testing.T) {
 // SPEC 0.5 V0.69: thread_rename names this thread or a thread it started,
 // never another of the owner's threads.
 func TestThreadRenameTool(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("parent")
 	other := h.create("other")
@@ -200,6 +205,7 @@ func TestThreadRenameTool(t *testing.T) {
 // mark the owner's view seen, and an agent cannot file a thread in a
 // project or turn on its live view.
 func TestAgentThreadToolsAreAgentInputs(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("coordinator")
 	b := h.create("worker")
@@ -247,6 +253,7 @@ func TestAgentThreadToolsAreAgentInputs(t *testing.T) {
 // V0.106: the agent's watch {workDone, then settle} (once settle_when done)
 // on a pinned thread says it waits for the owner.
 func TestSettleWhenOnAPinnedThreadSaysItWaits(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("coordinator")
 	h.wait(a, "done", state(core.Done))
@@ -271,6 +278,7 @@ func TestSettleWhenOnAPinnedThreadSaysItWaits(t *testing.T) {
 // V0.thread-issues: issue_link links an issue to the agent's own thread
 // and unlinks it; a URL that is not an issue is refused.
 func TestIssueLinkTool(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("work")
 	if text, isErr := callAs(t, h.e, a, "issue_link", map[string]any{"issue": "https://github.com/acme/app/issues/12#issuecomment-3"}); isErr || !strings.Contains(text, "Linked https://github.com/acme/app/issues/12") {

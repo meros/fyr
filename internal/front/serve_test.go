@@ -25,6 +25,7 @@ import (
 // names the folder by Host: both must see the public name, over https.
 // Loopback is unchanged.
 func TestV130ServeSocketProxiesWithThePublicHost(t *testing.T) {
+	t.Parallel()
 	const owner = "me@example.com"
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {

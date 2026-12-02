@@ -8,6 +8,7 @@ import (
 )
 
 func TestV085PresenceForwardsFocusToTheThreadsHost(t *testing.T) {
+	t.Parallel()
 	a, b := newHost(t, "a"), newHost(t, "b")
 	fs := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, fs.URL, 2)

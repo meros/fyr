@@ -56,6 +56,7 @@ func next(t *testing.T, c *streamjson.Client) streamjson.Msg {
 // unread; the next fyrd attaches, gets the question again and the output,
 // and the turn ends.
 func TestProcessSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	rc := serve(t)
 	c1, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"},
 		Runner: rc, ID: "p1", Meta: []byte(`{"thread":"t1"}`)})
@@ -162,6 +163,7 @@ func TestProcessSurvivesRestart(t *testing.T) {
 // SPEC 0.5 V0.90 (5): a process that exits while no fyrd listens is listed
 // as exited, and its exit reaches the next link.
 func TestExitWhileDetached(t *testing.T) {
+	t.Parallel()
 	rc := serve(t)
 	c1, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"}, Runner: rc, ID: "p2"})
 	if err != nil {
@@ -220,6 +222,7 @@ func procs(t *testing.T, rc *runner.Client) []runner.Proc {
 // SPEC 0.5 V0.90 (1): one live process per key. A second spawn names the
 // first; once that one exited, the key is free.
 func TestOneProcessPerKey(t *testing.T) {
+	t.Parallel()
 	rc := serve(t)
 	fake := []string{"FYR_FAKE_CLAUDE=1"}
 	a, err := rc.Spawn(runner.Spawn{ID: "a", Key: "t1", Binary: os.Args[0], Env: fake})
@@ -255,6 +258,7 @@ func TestOneProcessPerKey(t *testing.T) {
 // gets stdin closed, then a kill after the grace; an exited one that no
 // fyrd collected is dropped. A linked process is never abandoned.
 func TestAbandonedProcessEnds(t *testing.T) {
+	t.Parallel()
 	sock := filepath.Join(t.TempDir(), "r.sock")
 	srv := &runner.Server{Abandon: 150 * time.Millisecond, Grace: 100 * time.Millisecond, Tick: 10 * time.Millisecond}
 	if err := srv.Listen(sock); err != nil {
@@ -301,6 +305,7 @@ func TestAbandonedProcessEnds(t *testing.T) {
 // CLI with background work lives on after it, and a fyrd that adopts it
 // must not take it for a process that reads what it writes.
 func TestListSaysInputClosed(t *testing.T) {
+	t.Parallel()
 	// No t.Logf: the runner logs the exit from its own goroutine.
 	sock := filepath.Join(t.TempDir(), "runner.sock")
 	srv := &runner.Server{}
@@ -356,6 +361,7 @@ func within(t *testing.T, d time.Duration, what string, ok func() bool) {
 // SPEC 0.5 V0.147: a process that reads nothing fills its stdin pipe; the
 // runner still reads the link, so fyrd's writes and its kill do not hang.
 func TestV147KillReachesAProcessThatReadsNothing(t *testing.T) {
+	t.Parallel()
 	// No t.Logf: the writer logs the lost writes after the kill. A short
 	// directory: this test's name in t.TempDir() makes the socket path
 	// longer than a unix socket allows (108 bytes) under CI's temp dir.
@@ -404,6 +410,7 @@ func TestV147KillReachesAProcessThatReadsNothing(t *testing.T) {
 
 // V0.193: a second launcher on the same data folder learns that one runs.
 func TestListenRefusesALiveRunner(t *testing.T) {
+	t.Parallel()
 	sock := filepath.Join(t.TempDir(), "runner.sock")
 	first := &runner.Server{Logf: t.Logf}
 	if err := first.Listen(sock); err != nil {
@@ -418,6 +425,7 @@ func TestListenRefusesALiveRunner(t *testing.T) {
 
 // ListWaitContext returns at once when its context ends, not after the wait.
 func TestListWaitContextCancel(t *testing.T) {
+	t.Parallel()
 	c := &runner.Client{Path: t.TempDir() + "/none.sock"}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -435,6 +443,7 @@ func TestListWaitContextCancel(t *testing.T) {
 // write fails on the gone link; the close frame that came before the end
 // of the link must still be read, not dropped with the connection.
 func TestCloseThenDetachDuringReplay(t *testing.T) {
+	t.Parallel()
 	// No t.Logf: the runner logs exits from its own goroutines.
 	sock := filepath.Join(t.TempDir(), "runner.sock")
 	srv := &runner.Server{}

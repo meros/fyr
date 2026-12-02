@@ -170,6 +170,7 @@ func (rig *forwardRig) get(t *testing.T, path string, hdr map[string]string) *ht
 // forward port then serves that server: its pages, its posts and a
 // connection it upgrades, with the server seeing its own address.
 func TestForwardServesAThreadsServerThroughTheHostLink(t *testing.T) {
+	t.Parallel()
 	rig := newForwardRig(t, nil)
 	desk := testID("desk")
 	code, m := rig.grant(t, desk, rig.thread, rig.port, nil)
@@ -240,6 +241,7 @@ func TestForwardServesAThreadsServerThroughTheHostLink(t *testing.T) {
 // V0.forwarded-ports: what a forward refuses, and what the front does not
 // forward at all.
 func TestForwardRefusals(t *testing.T) {
+	t.Parallel()
 	rig := newForwardRig(t, nil)
 	desk := testID("desk")
 	if code, m := rig.grant(t, desk, rig.thread, rig.other, nil); code != 404 || m["code"] != "not-thread-port" {
@@ -346,6 +348,7 @@ func TestForwardRefusals(t *testing.T) {
 // V0.forwarded-ports: in enforce mode a forward port serves a signed-in
 // browser only.
 func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
+	t.Parallel()
 	st, err := session.Open(kv{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -390,6 +393,7 @@ func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
 // makes the forward and redirects to it; on the thread's own machine it
 // redirects to the server itself.
 func TestForwardOpenRedirectsToTheForwardOrTheServerItself(t *testing.T) {
+	t.Parallel()
 	rig := newForwardRig(t, nil)
 	desk := testID("desk")
 	open := func(hostHeader, query string, via func(http.Handler) http.Handler) *http.Response {

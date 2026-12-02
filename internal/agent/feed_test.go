@@ -83,6 +83,7 @@ func fakeManager(t *testing.T, h *feedHost) *Manager {
 // #49: a subagent's tool call takes no notice and leaves the queue as it
 // is; the next top-level tool call takes it.
 func TestToolHookSkipsSubagent(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir(), queue: []core.Notice{{About: "thread", What: "Renamed."}}}
 	m := fakeManager(t, h)
 	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "subtool"}); err != nil {
@@ -111,6 +112,7 @@ func TestToolHookSkipsSubagent(t *testing.T) {
 // at a stop. The CLI sends a subagent's stop as SubagentStop, which Fyr
 // registers for V0.subagent-admission (TestSubagentHooksCarryItsAdmission).
 func TestSubagentHooksTakeNothing(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir(), queue: []core.Notice{{About: "thread", What: "Renamed."}}}
 	m := fakeManager(t, h)
 	s := &session{thread: "t1", changeTools: true}
@@ -131,6 +133,7 @@ func TestSubagentHooksTakeNothing(t *testing.T) {
 // its tool call's result carries what waits for it (its heavy job's
 // admission), and its stop hands what is left to the engine.
 func TestSubagentHooksCarryItsAdmission(t *testing.T) {
+	t.Parallel()
 	h := &feedHost{cwd: t.TempDir(), queue: []core.Notice{{About: "thread", What: "Renamed."}}}
 	m := fakeManager(t, h)
 	s := &session{thread: "t1", changeTools: true}

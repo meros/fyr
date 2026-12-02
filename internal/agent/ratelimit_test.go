@@ -18,6 +18,7 @@ func (rlHost) Thread(id string) (core.Thread, bool) {
 // V0.44: the CLI's rate_limit_event reaches OnRateLimit with the thread's
 // profile, resolved as the session resolves it.
 func TestRateLimitEventReachesQuota(t *testing.T) {
+	t.Parallel()
 	var gotProfile string
 	var got cli.RateLimit
 	m := New(rlHost{}, Config{

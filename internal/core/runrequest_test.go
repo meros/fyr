@@ -17,6 +17,7 @@ func runReq(t *testing.T, th *Thread, a RunRequestArgs) (*Thread, Result, error)
 }
 
 func TestRunRequestDeclares(t *testing.T) {
+	t.Parallel()
 	th, _, err := runReq(t, requestThread(), RunRequestArgs{Command: "udisksctl mount -b /dev/sdc1", Why: "Mount the SD card"})
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +52,7 @@ func TestRunRequestDeclares(t *testing.T) {
 // V0.run-cards-in-conversation: the log says where the agent asked, so the
 // card can stand there.
 func TestRunRequestLogsWhereItWasAsked(t *testing.T) {
+	t.Parallel()
 	_, res, err := runReq(t, requestThread(), RunRequestArgs{Command: "true", Why: "w"})
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +66,7 @@ func TestRunRequestLogsWhereItWasAsked(t *testing.T) {
 }
 
 func TestRunRequestRefusesSudoAndEmpty(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		a    RunRequestArgs
 		want string
@@ -92,6 +95,7 @@ func pressReq(t *testing.T, th *Thread, kind string, args Args) (*Thread, Result
 }
 
 func TestRunRequestPressStreamStop(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "nixos-rebuild switch", Why: "Apply", Root: true})
 	o := th.Offers[0]
 	th, res, err := pressReq(t, th, KindActionPress, Args{"on": OnThread, "action": o.ID, "digest": o.Digest})
@@ -127,6 +131,7 @@ func TestRunRequestPressStreamStop(t *testing.T) {
 }
 
 func TestRunRequestNotNow(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "ls", Why: "List it"})
 	nt, res, err := pressReq(t, th, KindActionDismiss, Args{"on": OnThread, "action": "run-1"})
 	if err != nil || len(nt.Offers) != 0 {
@@ -145,6 +150,7 @@ func TestRunRequestNotNow(t *testing.T) {
 }
 
 func TestRunRequestResultTellsExitAndTail(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "make", Why: "Build"})
 	o := th.Offers[0]
 	th, res, _ := pressReq(t, th, KindActionPress, Args{"on": OnThread, "action": o.ID, "digest": o.Digest})
@@ -164,6 +170,7 @@ func TestRunRequestResultTellsExitAndTail(t *testing.T) {
 }
 
 func TestProseCommands(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		text string
 		want []string
@@ -182,6 +189,7 @@ func TestProseCommands(t *testing.T) {
 }
 
 func TestProseCommandNudgesOnce(t *testing.T) {
+	t.Parallel()
 	th := requestThread()
 	msg := map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": "Run this:\n\n```\n! udisksctl mount -b /dev/sdc1\n```"}}}}
 	ns := runRequestNotices(Reduced{In: Input{Kind: KindDigest}, After: th, Events: []Event{{"msg", msg}}})
@@ -197,6 +205,7 @@ func TestProseCommandNudgesOnce(t *testing.T) {
 // V0.149: sudo waits for a password nobody can type in Fyr; the gate names
 // run_request instead. sudo -n never asks, so it passes.
 func TestGateSendsSudoToRunRequest(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		cmd  string
 		deny bool
@@ -218,6 +227,7 @@ func TestGateSendsSudoToRunRequest(t *testing.T) {
 // started, under the result's key so the result replaces it while queued;
 // on one that ended it says nothing.
 func TestRunRequestLongNotice(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "make", Why: "Build", Root: true})
 	o := th.Offers[0]
 	th, press, _ := pressReq(t, th, KindActionPress, Args{"on": OnThread, "action": o.ID, "digest": o.Digest})
@@ -244,6 +254,7 @@ func TestRunRequestLongNotice(t *testing.T) {
 // agent is not woken by it; the result wakes it once and it reads one line.
 // In a live turn it goes out with the next tool call.
 func TestRunRequestLongNoticeWaitsForNext(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "make", Why: "Build"})
 	o := th.Offers[0]
 	th, press, _ := pressReq(t, th, KindActionPress, Args{"on": OnThread, "action": o.ID, "digest": o.Digest})
@@ -274,6 +285,7 @@ func TestRunRequestLongNoticeWaitsForNext(t *testing.T) {
 // V0.run-card-rerun: action.run and action.dismiss record the acting device and
 // front on their action events, matching command events.
 func TestActionEventsRecordActor(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "true", Why: "Check"})
 	o := th.Offers[0]
 	th, _, res, err := Reduce(th, nil, Input{Source: FromOwner, Kind: KindActionPress, Thread: th.ID, Actor: "device:dev_1", Front: "FRNT-0000-0000-0000", Args: Args{"on": OnThread, "action": o.ID, "digest": o.Digest}}, at(3))
@@ -308,6 +320,7 @@ func TestActionEventsRecordActor(t *testing.T) {
 
 // V0.run-cards-new-card: asking with an id that is taken makes a new card; the card the owner sees is not updated.
 func TestRunRequestSameIDIsANewCard(t *testing.T) {
+	t.Parallel()
 	th, _, err := runReq(t, requestThread(), RunRequestArgs{ID: "mount", Command: "true", Why: "first"})
 	if err != nil {
 		t.Fatal(err)
@@ -329,6 +342,7 @@ func TestRunRequestSameIDIsANewCard(t *testing.T) {
 // One that ran, an optional chip, the playbook's deploy card and a card
 // asked alongside stay.
 func TestRunRequestReplacesWaitingCards(t *testing.T) {
+	t.Parallel()
 	th, _, _ := runReq(t, requestThread(), RunRequestArgs{Command: "old-script", Why: "Create the rule (old)"})
 	th, _, _ = runReq(t, th, RunRequestArgs{Command: "ls", Why: "Ran already", Alongside: true})
 	nt, _, err := pressReq(t, th, KindActionPress, Args{"on": OnThread, "action": "run-2", "digest": th.Offers[1].Digest})

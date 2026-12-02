@@ -10,6 +10,7 @@ import (
 // condition whatever the review decision, tell the agent with the count
 // and wake it, fire a review fail watch, and clear when resolved.
 func TestReviewThreadsNotice(t *testing.T) {
+	t.Parallel()
 	reviewOf := func(th *Thread) *Condition { return condition(&th.Changes[0], CondReview) }
 	key := func(th *Thread) string { return "cond:" + th.Changes[0].ID + ":review" }
 
@@ -94,6 +95,7 @@ func TestReviewThreadsNotice(t *testing.T) {
 // V0.review-thread-notice: a {type: review, status: fail} watch fires when
 // a COMMENTED review leaves threads, with an empty review decision.
 func TestReviewThreadsFireWatch(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	step(t, th, v, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: url, State: "OPEN", Checks: ChecksPass}}, ct0)

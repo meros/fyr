@@ -10,6 +10,7 @@ import (
 // pr.rerunFailed and thread.dismissPR, and dismissing the main PR promotes
 // another non-dismissed PR.
 func TestMultiPRChangeOpenAndEvidence(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
 	v := &View{}
@@ -65,6 +66,7 @@ func TestMultiPRChangeOpenAndEvidence(t *testing.T) {
 
 // V0.multi-pr: DigestArgs.PRs links every PR printed by gh pr create.
 func TestDigestMultiplePRs(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
 	v := &View{}
@@ -85,6 +87,7 @@ func TestDigestMultiplePRs(t *testing.T) {
 // V0.multi-pr: pr.merge, pr.rerunFailed and thread.dismissPR act on a chosen
 // PR; dismissing the main PR promotes another active PR.
 func TestMultiPROwnerActions(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
 	v := &View{}

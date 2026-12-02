@@ -41,6 +41,7 @@ func systemManager(s core.SystemAgents) *Manager {
 // V0.115 (3): with no setting a system job runs Haiku on the host's default
 // provider; the setting picks the provider and the model, per job.
 func TestSystemAgent(t *testing.T) {
+	t.Parallel()
 	m := systemManager(core.SystemAgents{})
 	a, err := m.SystemAgent(core.JobTitle)
 	if err != nil || a.Host != "host-a" || a.Profile.ID != "claude" || a.Model != "claude-haiku-5-5" {
@@ -62,6 +63,7 @@ func TestSystemAgent(t *testing.T) {
 // V0.115 (4): a provider or model that cannot run fails the job with a reason;
 // it never falls back to another provider or to a bigger model.
 func TestSystemAgentFailsVisibly(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		s    core.SystemAgentChoice
@@ -90,6 +92,7 @@ func TestSystemAgentFailsVisibly(t *testing.T) {
 // V0.117: with no setting, a title on the live Claude login (no Haiku in its
 // stored list) runs on claude-haiku-5-5.
 func TestSystemAgentDefaultOnAStoredClaudeLogin(t *testing.T) {
+	t.Parallel()
 	login := provider.Profile{ID: "claudeAlt", Name: "Claude", CLI: "claude", Auth: cli.Auth{Kind: cli.CLILogin},
 		Models: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"}}
 	m := New(nil, Config{Profile: func(string) provider.Profile { return login }})

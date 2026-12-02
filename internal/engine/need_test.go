@@ -29,6 +29,7 @@ const needPR = "https://github.com/o/r/pull/7"
 // SPEC V0.101 (1): the DTO carries need {cause, head}; the client only
 // reads it.
 func TestDTOCarriesNeed(t *testing.T) {
+	t.Parallel()
 	e, _, now := bare(t)
 	id := bareThread(t, e)
 	observePRIn(t, e, id, core.PR{URL: needPR, Repo: "o/r", Number: 7, State: "OPEN", Checks: core.ChecksPass, MergeState: "CLEAN", Head: "a1b2c3d4e5f6"})
@@ -47,6 +48,7 @@ func TestDTOCarriesNeed(t *testing.T) {
 // observed value and no error; abandoned on an open PR is taken;
 // the aliases went (V0.changes-code-only (5)).
 func TestChangeUpdateObserved(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -91,6 +93,7 @@ func TestChangeUpdateObserved(t *testing.T) {
 // and on a host record; Abandon on a host record goes down the record's
 // path and the thread shows it done.
 func TestOwnerCorrectionsOnBothStorages(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	e.Git = &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	dir := t.TempDir()

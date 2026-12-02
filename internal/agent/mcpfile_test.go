@@ -40,6 +40,7 @@ func (a *mcpAdapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 }
 
 func TestV129MCPTokenInAFileNotArgv(t *testing.T) {
+	t.Parallel()
 	a := &mcpAdapter{stubAdapter: &stubAdapter{}}
 	run := t.TempDir()
 	m := New(stubHost{cwd: t.TempDir()}, Config{

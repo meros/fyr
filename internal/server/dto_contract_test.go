@@ -31,6 +31,7 @@ func fixture[T any](t *testing.T, name string) {
 // committed; the web typecheck then fails where the client reads a key the
 // host no longer sends.
 func TestDTOContractFixtures(t *testing.T) {
+	t.Parallel()
 	fixture[engine.AutoDeploySetting](t, "autoDeploy")
 	fixture[[]engine.AutoMergeRepo](t, "autoMerge")
 	fixture[engine.SystemAgentsView](t, "systemAgents")

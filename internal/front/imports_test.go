@@ -11,6 +11,7 @@ import (
 )
 
 func TestV183TheFrontDoesNotImportTheServer(t *testing.T) {
+	t.Parallel()
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {

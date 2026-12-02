@@ -13,6 +13,7 @@ import (
 // a record of it from before has no revision. Run after run makes no new
 // record, and nothing wakes the agent.
 func TestRecordLoopReplay(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	g := &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}}
 	e.Git = g
@@ -55,6 +56,7 @@ func TestRecordLoopReplay(t *testing.T) {
 // SPEC V0.95 (1): with the fake agent: an observed merge on an idle thread
 // starts no run; CI failed on another PR does.
 func TestObservedMergeDoesNotStartARun(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -81,6 +83,7 @@ func TestObservedMergeDoesNotStartARun(t *testing.T) {
 // message carries it, before the owner's words, and a later tool call does
 // not repeat it.
 func TestNextNoticeRidesTheOwnersMessage(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))

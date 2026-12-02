@@ -17,6 +17,7 @@ import (
 // POST needs X-Fyr), list inside home, refuse paths outside with 400, list
 // repos and recent folders, and make a folder.
 func TestFolderEndpoints(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	os.MkdirAll(filepath.Join(home, "git", "fyr", ".git"), 0o755)

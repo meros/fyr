@@ -12,6 +12,7 @@ import (
 // ask merges with no press once its head is green, and the setting outlives
 // a restart. A repo not in the setting waits for the owner as before.
 func TestAutoMergeByRepoSetting(t *testing.T) {
+	t.Parallel()
 	const head = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
@@ -97,6 +98,7 @@ func TestAutoMergeByRepoSetting(t *testing.T) {
 // SPEC V0.205 (1), (2): while the agent runs, an ask in a repo of the setting
 // is not in Needs you, and it is the owner's again when the repo is turned off.
 func TestSelfMergingAskReadsWorking(t *testing.T) {
+	t.Parallel()
 	const head = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 	h := newHarness(t, time.Minute)
 	id := h.create("x")

@@ -13,6 +13,7 @@ import (
 // thread; the engine's clock fires it once at its nextCheck, which records
 // rule.fired and removes it.
 func TestWatchToolFiresOnce(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))
@@ -56,6 +57,7 @@ func TestWatchToolFiresOnce(t *testing.T) {
 // #46: a snooze is the View's Rule; the wire view keeps snoozeUntil and
 // snoozedAt, and the clock ends it.
 func TestSnoozeWireAndEnd(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hello")
 	h.wait(id, "done", state(core.Done))

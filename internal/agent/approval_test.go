@@ -112,6 +112,7 @@ func newApprovalTestManager(t *testing.T, ad *fakePrinterAdapter, ac approval.Co
 }
 
 func TestApprovalJudgeAllowsAndCaches(t *testing.T) {
+	t.Parallel()
 	ad := &fakePrinterAdapter{
 		id:     agycli.ID,
 		models: agycli.Models,
@@ -169,6 +170,7 @@ func TestApprovalJudgeAllowsAndCaches(t *testing.T) {
 }
 
 func TestApprovalJudgeEscalatesAndFailsClosed(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		fn       func(ctx context.Context, l cli.Launch, sys, prompt string) (string, error)
@@ -241,6 +243,7 @@ func TestApprovalJudgeEscalatesAndFailsClosed(t *testing.T) {
 }
 
 func TestApprovalJudgeRespectsGateFirst(t *testing.T) {
+	t.Parallel()
 	ad := &fakePrinterAdapter{
 		id:     agycli.ID,
 		models: agycli.Models,
@@ -262,6 +265,7 @@ func TestApprovalJudgeRespectsGateFirst(t *testing.T) {
 }
 
 func TestApprovalJudgeCancelledMidFlight(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{})
 	ad := &fakePrinterAdapter{
 		id:     agycli.ID,
@@ -294,6 +298,7 @@ func TestApprovalJudgeCancelledMidFlight(t *testing.T) {
 }
 
 func TestResolveApprovalJudgeModes(t *testing.T) {
+	t.Parallel()
 	profiles := map[string]provider.Profile{
 		"claude": {ID: "claude", Name: "Claude", CLI: claudecli.ID, Models: []string{"claude-opus-5-5", "claude-haiku-5-5"}, DefaultModel: "claude-opus-5-5"},
 		"agy":    {ID: "agy", Name: "Antigravity", CLI: agycli.ID, Models: []string{"gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"}, DefaultModel: "gemini-4-neon"},

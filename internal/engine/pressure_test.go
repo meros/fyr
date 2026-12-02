@@ -43,6 +43,7 @@ func slowStart(t *testing.T, ms string, init, maxWait time.Duration, p *pressure
 // (1): a start slower than the initialize deadline goes on while the host
 // thrashes, and the thread says it waits for the machine, not a failure.
 func TestSlowStartWaitsUnderPressure(t *testing.T) {
+	t.Parallel()
 	p := &pressure{}
 	p.on.Store(true)
 	opt, _ := slowStart(t, "1200", 300*time.Millisecond, 10*time.Second, p)
@@ -63,6 +64,7 @@ func TestSlowStartWaitsUnderPressure(t *testing.T) {
 
 // (1): on a calm host the deadline holds as before: the start fails.
 func TestSlowStartFailsOnCalmHost(t *testing.T) {
+	t.Parallel()
 	opt, _ := slowStart(t, "1200", 300*time.Millisecond, 10*time.Second, &pressure{})
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, opt)
@@ -76,6 +78,7 @@ func TestSlowStartFailsOnCalmHost(t *testing.T) {
 // (2): a start that fails under pressure is tried again; once the host
 // recovers the message is read.
 func TestFailedStartRetriesUnderPressure(t *testing.T) {
+	t.Parallel()
 	p := &pressure{}
 	p.on.Store(true)
 	// The deadline stretches to InitTimeout + PressureMaxWait; a short
@@ -98,6 +101,7 @@ func TestFailedStartRetriesUnderPressure(t *testing.T) {
 // (3): an unresponsive agent is not restarted while the host thrashes;
 // the restart comes once it is calm.
 func TestNoAutoRestartUnderPressure(t *testing.T) {
+	t.Parallel()
 	p := &pressure{}
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, ackOpts(200*time.Millisecond, time.Second, 300*time.Millisecond),
@@ -121,6 +125,7 @@ func TestNoAutoRestartUnderPressure(t *testing.T) {
 // (18 Nov, 15:30: systemd-oomd killed it). The next host shows no wait, and
 // the thread is not left in Working with nothing going on.
 func TestMachineWaitDoesNotOutliveTheHost(t *testing.T) {
+	t.Parallel()
 	p := &pressure{}
 	p.on.Store(true)
 	opt, _ := slowStart(t, "60000", 100*time.Millisecond, time.Minute, p)
@@ -160,6 +165,7 @@ func TestMachineWaitDoesNotOutliveTheHost(t *testing.T) {
 // V0.message-before-start: the owner's message is in the conversation while
 // the start waits for the machine, not only once the process answers.
 func TestMessageShowsWhileStartWaits(t *testing.T) {
+	t.Parallel()
 	p := &pressure{}
 	p.on.Store(true)
 	opt, _ := slowStart(t, "1500", 300*time.Millisecond, 10*time.Second, p)

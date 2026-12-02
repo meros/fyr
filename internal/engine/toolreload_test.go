@@ -83,6 +83,7 @@ func summaryIs(s string) func(core.Thread, core.Attention) bool {
 // replaced at once, the one in a turn only when the turn ends; each
 // resumes its session on the next message, and each thread gets one line.
 func TestToolReloadReplacesAtIdlePoint(t *testing.T) {
+	t.Parallel()
 	rc := runnerFor(t)
 	dir := t.TempDir()
 	db := filepath.Join(dir, "fyr.db")
@@ -154,6 +155,7 @@ func TestToolReloadReplacesAtIdlePoint(t *testing.T) {
 // A process whose CLI read the new tools itself (the server stream), or
 // that started with the same tools, keeps running.
 func TestToolReloadLeavesCurrentProcesses(t *testing.T) {
+	t.Parallel()
 	rc := runnerFor(t)
 	dir := t.TempDir()
 	db := filepath.Join(dir, "fyr.db")

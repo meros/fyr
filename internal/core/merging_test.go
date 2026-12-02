@@ -9,6 +9,7 @@ import (
 // Moving without you until GitHub reports the PR merged; it read "Merge" in
 // Your move from the press until the poller's next read.
 func TestMergeInFlight(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	start := func() (*Thread, Effect) {

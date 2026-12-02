@@ -66,6 +66,7 @@ func rollup(t *testing.T, st *store.Store, group ...string) map[string]tokens.Co
 // trigger and the thread's dimensions, split into the main agent's part and
 // the rest, and a replayed result counts once.
 func TestResultUsageReachesTheLedger(t *testing.T) {
+	t.Parallel()
 	m, st, _ := usageManager(t)
 	s := &session{thread: "t_1", proc: "p", digest: newDigest(), live: true, model: "claude-big"}
 	noteTrigger(s, "msg-1", usage.TriggerOwner, true)
@@ -97,6 +98,7 @@ func TestResultUsageReachesTheLedger(t *testing.T) {
 // A queued message that the CLI starts after the turn ended gives the new
 // turn its trigger; a turn the CLI starts on its own is background.
 func TestTriggerOfAQueuedMessage(t *testing.T) {
+	t.Parallel()
 	m, _, _ := usageManager(t)
 	s := &session{thread: "t_1", digest: newDigest(), out: map[string]string{}}
 	m.mu.Lock()
@@ -117,6 +119,7 @@ func TestTriggerOfAQueuedMessage(t *testing.T) {
 }
 
 func TestTriggers(t *testing.T) {
+	t.Parallel()
 	for e, want := range map[string]string{"": usage.TriggerOwner, core.FromView: usage.TriggerView, core.FromHandover: usage.TriggerHandover, "t_9": usage.TriggerThread} {
 		if got := triggerOf(core.Effect{From: e}); got != want {
 			t.Errorf("from %q: %q, want %q", e, got, want)

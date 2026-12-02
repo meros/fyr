@@ -30,6 +30,7 @@ func playbookProject(t *testing.T) (*harness, string, string) {
 // project and reads it back; a probe waits for the owner; the owner's entry
 // is kept; ownerAsked makes the entry the owner's, its probe allowed.
 func TestProjectLearnTool(t *testing.T) {
+	t.Parallel()
 	h, pid, th := playbookProject(t)
 	if out, isErr := callAs(t, h.e, th, "project_learn", map[string]any{}); isErr || !strings.Contains(out, "is empty") {
 		t.Fatalf("%q", out)
@@ -83,6 +84,7 @@ func TestProjectLearnTool(t *testing.T) {
 // a settled thread too, each stage until it holds the commit; the change
 // moves through them and is live at the live stage.
 func TestProbesMoveAMergedChange(t *testing.T) {
+	t.Parallel()
 	h, pid, th := playbookProject(t)
 	for _, a := range []core.Args{
 		{"slot": "stage", "name": "dev", "probe": "dev {sha}", "url": "https://dev.example.com"},
@@ -170,6 +172,7 @@ func firstChange(h *harness, th string) core.Change {
 // V0.project-playbook: the owner's "Learn from the repository" starts a
 // thread in the project's folder with the brief.
 func TestPlaybookRun(t *testing.T) {
+	t.Parallel()
 	h, pid, _ := playbookProject(t)
 	r := h.cmd(core.KindProjectPlaybookRun, "", core.Args{"id": pid})
 	if !r.OK || r.ThreadID == "" {
@@ -189,6 +192,7 @@ func TestPlaybookRun(t *testing.T) {
 // good" brings the Run card of the next stage's deploy command; an agent's
 // finding on the owner's entry is a suggestion.
 func TestStageMomentsOnTheHost(t *testing.T) {
+	t.Parallel()
 	h, pid, th := playbookProject(t)
 	for _, a := range []core.Args{
 		{"slot": "stage", "name": "dev", "probe": "dev {sha}", "url": "https://dev.example.com", "ownerChecks": true},
@@ -240,6 +244,7 @@ func TestStageMomentsOnTheHost(t *testing.T) {
 // V0.playbook-moments: a merge whose watch ends with the probe never having
 // seen it counts on the stage; the next merge the probe sees clears it.
 func TestProbeMissCountsAndClears(t *testing.T) {
+	t.Parallel()
 	h, pid, th := playbookProject(t)
 	for _, a := range []core.Args{{"slot": "stage", "name": "dev", "probe": "dev {sha}"}, {"slot": "stage", "name": "dev", "allow": true}} {
 		a["id"] = pid

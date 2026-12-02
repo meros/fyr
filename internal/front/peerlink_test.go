@@ -17,6 +17,7 @@ import (
 )
 
 func TestLinkTransportPrefersThePeerLinkAndFallsBack(t *testing.T) {
+	t.Parallel()
 	hostKey, frontKey := mustKey(t), mustKey(t)
 	var viaPeer, viaWhois int
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -80,6 +81,7 @@ func mustKey(t *testing.T) *identity.Key {
 // one in this process aside) is on a pinned link; a host removed from the roster
 // is dropped, and one that also has a whois link keeps it.
 func TestAllOnPeerLinkAndDropPeers(t *testing.T) {
+	t.Parallel()
 	hostKey, frontKey := mustKey(t), mustKey(t)
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	srv, err := peerlink.Serve(ln, hostKey, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("{}")) }))

@@ -41,6 +41,7 @@ func closedEvent(res Result, id string) map[string]any {
 }
 
 func TestMergeAskIsVoidWhenThePRMergesElsewhere(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := askMerge(t, url, now)
@@ -67,6 +68,7 @@ func TestMergeAskIsVoidWhenThePRMergesElsewhere(t *testing.T) {
 // V0.void-held-ask-and-prompts: a held merge ask whose PR merges closes as
 // void (not a gate failure telling the agent to ask again).
 func TestHeldMergeAskClosesAsVoidWhenPRMerges(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	later := now.Add(time.Minute)
@@ -93,6 +95,7 @@ func TestHeldMergeAskClosesAsVoidWhenPRMerges(t *testing.T) {
 // V0.136: a failed check closes a merge ask (the agent hears why); an
 // open PR whose checks pass keeps it.
 func TestMergeAskStaysWhileThePRIsOpen(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := askMerge(t, url, now)
@@ -118,6 +121,7 @@ func TestMergeAskStaysWhileThePRIsOpen(t *testing.T) {
 // The host side of the report: a settle ranks above an open ask, so a
 // settled thread is never in Needs you, whatever it still waits on.
 func TestSettledThreadWithAnOpenAskIsNotInNeedsYou(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	th := askMerge(t, "https://github.com/acme/app/pull/88", now)
 	th, v, _, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: "thread.settle", Thread: "t1", Args: Args{"now": true}}, now.Add(time.Minute))

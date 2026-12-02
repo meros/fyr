@@ -9,6 +9,7 @@ import (
 // the owner's move, and a reason a row splits carries its word and subject,
 // so no client parses the reason's words.
 func TestAttentionGroupCodes(t *testing.T) {
+	t.Parallel()
 	v := &View{SeenAt: at(9)}
 	type want struct {
 		state         State

@@ -13,6 +13,7 @@ func askIn(id string, qs ...Question) Input {
 // V0.ask-tool: a question asked with Fyr's tool is an ask Decision nobody
 // waits on in a tool call: the answer is logged and wakes the agent.
 func TestAskOpensAndAnswerWakes(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	q1 := Question{Question: " Which database? ", Options: []Option{{Label: "Postgres"}, {Label: "SQLite"}}}
 	q2 := Question{Question: "What is the key?"}
@@ -47,6 +48,7 @@ func TestAskOpensAndAnswerWakes(t *testing.T) {
 
 // V0.ask-tool: the question lives in the thread, not in the process.
 func TestAskSurvivesTheProcess(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th, _ = fstep(t, th, askIn("d_1", Question{Question: "Go on?"}), ct0)
 	th.Decisions = append(th.Decisions, Decision{ID: "d_cli", Kind: DecisionAsk})
@@ -67,6 +69,7 @@ func TestAskSurvivesTheProcess(t *testing.T) {
 // V0.ask-cancel: a question may be sent unanswered, named in skipped: the
 // agent is told which one, so it does not take the gap for an answer.
 func TestAnswerSkipsTheQuestionTheOwnerLeftOut(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th, _ = fstep(t, th, askIn("d_1", Question{Question: "Which database?"}, Question{Question: "What is the key?"}), ct0)
 	th, res := fstep(t, th, Input{Source: FromOwner, Kind: "thread.answer", Args: Args{
@@ -89,6 +92,7 @@ func TestAnswerSkipsTheQuestionTheOwnerLeftOut(t *testing.T) {
 }
 
 func TestAnswerRefusesABadSkip(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th, _ = fstep(t, th, askIn("d_1", Question{Question: "A?"}, Question{Question: "B?"}), ct0)
 	for name, args := range map[string]Args{
@@ -105,6 +109,7 @@ func TestAnswerRefusesABadSkip(t *testing.T) {
 // V0.ask-cancel: cancelling closes the card without an answer, and the
 // agent is told, so it is not left waiting for one.
 func TestCancelAskClosesTheCardAndTellsTheAgent(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th, _ = fstep(t, th, askIn("d_1", Question{Question: "Which database?"}, Question{Question: "What is the key?"}), ct0)
 	th, res := fstep(t, th, Input{Source: FromOwner, Kind: "thread.cancelAsk", Args: Args{"decisionId": "d_1"}}, ct0)
@@ -128,6 +133,7 @@ func TestCancelAskClosesTheCardAndTellsTheAgent(t *testing.T) {
 // A question the CLI's AskUserQuestion waits on is withdrawn in the
 // process: its tool call hears a deny and the run goes on.
 func TestCancelAskWithdrawsTheQuestionARunWaitsOn(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th.Decisions = append(th.Decisions, Decision{ID: "d_cli", Kind: DecisionAsk, Assignee: Owner, Questions: []Question{{Question: "Go on?"}}})
 	th, res := fstep(t, th, Input{Source: FromOwner, Kind: "thread.cancelAsk", Args: Args{"decisionId": "d_cli"}}, ct0)
@@ -147,6 +153,7 @@ func TestCancelAskWithdrawsTheQuestionARunWaitsOn(t *testing.T) {
 }
 
 func TestCancelAskRefusesWhatIsNotAQuestion(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	th.Decisions = append(th.Decisions, Decision{ID: "d_appr", Kind: DecisionApproval, Assignee: Owner, Tool: "Bash"})
 	if _, _, _, err := Reduce(th, nil, Input{Source: FromOwner, Kind: "thread.cancelAsk", Thread: th.ID, Args: Args{"decisionId": "d_appr"}}, ct0); err == nil {
@@ -155,6 +162,7 @@ func TestCancelAskRefusesWhatIsNotAQuestion(t *testing.T) {
 }
 
 func TestAskRefusesBadQuestions(t *testing.T) {
+	t.Parallel()
 	five := []Option{{Label: "a"}, {Label: "b"}, {Label: "c"}, {Label: "d"}, {Label: "e"}}
 	for name, qs := range map[string][]Question{
 		"none":         nil,

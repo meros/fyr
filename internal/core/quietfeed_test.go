@@ -10,6 +10,7 @@ import (
 // SPEC V0.95 (1): an observed "merged" on an idle thread is next and does not
 // wake the agent; CI failed does.
 func TestNextDoesNotWake(t *testing.T) {
+	t.Parallel()
 	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPass, Head: "h1"}, ct0)
 	th, res := observePR(t, th, PR{State: "MERGED", Checks: ChecksPass, Head: "h1", MergeSHA: "m1"}, ct0.Add(time.Minute))
 	if n := queued(t, th, "phase:"+th.Changes[0].ID); n.Urgency != Next || wakes(res) {
@@ -43,6 +44,7 @@ func TestNextDoesNotWake(t *testing.T) {
 // SPEC V0.95 (2): a fact said on one head is not said again on that head,
 // across runs; a new head is a new notice.
 func TestFactSaidOncePerHead(t *testing.T) {
+	t.Parallel()
 	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksFail, Head: "h1"}, ct0)
 	th, ns := take(t, th, FeedTake{At: AtIdle}, ct0)
 	if len(ns) != 1 {
@@ -84,6 +86,7 @@ func failOn(t *testing.T, th *Thread, h string, at time.Time) (*Thread, Result) 
 // delivers it. The owner's message resets the budget; a result is not
 // counted.
 func TestWakeBudget(t *testing.T) {
+	t.Parallel()
 	th := feedThread()
 	var res Result
 	for i := range 5 {
@@ -156,6 +159,7 @@ func legacyRecord(t *testing.T, js string) *Change {
 // is not the default; it stores the head it read, so an ended record is
 // found by its head even without a revision.
 func TestRecordNeedsCommitsAhead(t *testing.T) {
+	t.Parallel()
 	g := GitFacts{Repo: "github.com/o/r", Path: "/w/r", Branch: "perf/x", Base: "origin/main", Head: "h1"}
 	for _, x := range []GitFacts{
 		{Dirty: 3}, {Unpushed: 2}, {Dirty: 1, Unpushed: 1},

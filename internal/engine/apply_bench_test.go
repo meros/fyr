@@ -90,6 +90,7 @@ func BenchmarkThreadTick(b *testing.B) {
 // view, or nothing, the store holds what e.threads and e.views hold, and
 // the kept bytes are theirs.
 func TestStoredJSONIsWhatIsStored(t *testing.T) {
+	t.Parallel()
 	e, st, _ := bare(t)
 	id := bareThread(t, e)
 	ins := []core.Input{

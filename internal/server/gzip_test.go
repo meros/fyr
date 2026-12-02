@@ -15,6 +15,7 @@ import (
 // SPEC 0.5 V0.38: text responses are gzipped when the client accepts it, the
 // event stream too (flushed per event); other bodies pass unchanged.
 func TestGzipJSONAndStream(t *testing.T) {
+	t.Parallel()
 	hs, _ := newServer(t)
 	req, _ := http.NewRequest("GET", hs.URL+"/api/state", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
@@ -74,6 +75,7 @@ func TestGzipJSONAndStream(t *testing.T) {
 
 // SPEC 0.5 V0.38: GET /api/threads/{id}/events/{seq} returns one event whole.
 func TestFullEvent(t *testing.T) {
+	t.Parallel()
 	hs, e := newServer(t)
 	r := do(t, "POST", hs.URL+"/api/command", "", map[string]string{"X-Fyr": "1"}, `{"commandId":"c1","action":"thread.create","args":{"cwd":"/tmp","text":"hi"}}`)
 	var rep struct{ ThreadID string }

@@ -56,6 +56,7 @@ func do(t *testing.T, method, url, host string, hdr map[string]string, body stri
 
 // SPEC 0.5 V0.2: non-loopback Host is refused (DNS rebinding).
 func TestGuardRefusesForeignHost(t *testing.T) {
+	t.Parallel()
 	hs, _ := newServer(t)
 	if r := do(t, "GET", hs.URL+"/api/state", "evil.example:80", nil, ""); r.StatusCode != 403 {
 		t.Fatalf("foreign host: %d", r.StatusCode)
@@ -70,6 +71,7 @@ func TestGuardRefusesForeignHost(t *testing.T) {
 
 // SPEC 0.5 V0.2: commands need X-Fyr (blocks cross-site form posts).
 func TestCommandNeedsHeader(t *testing.T) {
+	t.Parallel()
 	hs, _ := newServer(t)
 	body := `{"commandId":"c1","action":"thread.markSeen","threadId":"nope"}`
 	if r := do(t, "POST", hs.URL+"/api/command", "", nil, body); r.StatusCode != 403 {
@@ -83,6 +85,7 @@ func TestCommandNeedsHeader(t *testing.T) {
 // SPEC 0.5 V0.2, V0.13: the stream says hello with the build id, then
 // carries thread upserts.
 func TestStreamHelloAndUpserts(t *testing.T) {
+	t.Parallel()
 	hs, _ := newServer(t)
 	resp := do(t, "GET", hs.URL+"/api/stream", "", nil, "")
 	defer resp.Body.Close()
@@ -123,6 +126,7 @@ func TestStreamHelloAndUpserts(t *testing.T) {
 }
 
 func TestStateHasThreadsAndActions(t *testing.T) {
+	t.Parallel()
 	hs, _ := newServer(t)
 	do(t, "POST", hs.URL+"/api/command", "", map[string]string{"X-Fyr": "1"},
 		`{"commandId":"c3","action":"thread.create","args":{"cwd":"/tmp","text":"hi"}}`)
@@ -144,6 +148,7 @@ func TestStateHasThreadsAndActions(t *testing.T) {
 // must be the owner's login; any other login, or none from a non-loopback
 // host, is refused.
 func TestTailnetIdentity(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	s := &Server{Engine: engine.New(st), BuildID: "b1", OwnerLogin: "owner@example.com"}
@@ -175,6 +180,7 @@ func TestTailnetIdentity(t *testing.T) {
 // Host and can set any header, so a header request must name a ts.net host,
 // the only Host Tailscale Serve forwards (https://<host>.ts.net).
 func TestTailnetHeaderNeedsTailnetHost(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	s := &Server{Engine: engine.New(st), BuildID: "b1", OwnerLogin: "owner@example.com"}
@@ -195,6 +201,7 @@ func TestTailnetHeaderNeedsTailnetHost(t *testing.T) {
 
 // SPEC 0.5 V0.18: upload with X-Fyr and a file name; read it back; limits.
 func TestAttachmentEndpoints(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	s := &Server{Engine: engine.New(st), BuildID: "b1", Attach: &attach.Store{Dir: t.TempDir(), Max: 16}}
@@ -235,6 +242,7 @@ func TestAttachmentEndpoints(t *testing.T) {
 // SPEC 0.5 V0.19, V0.47: previews are served sandboxed: scripts run, but the
 // page has no origin, so it cannot read the API or cookies.
 func TestPreviewSandbox(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	att := &attach.Store{Dir: t.TempDir()}
@@ -261,6 +269,7 @@ func TestPreviewSandbox(t *testing.T) {
 // layout test serves its folder preview with the same policy from
 // web/test/fixtures/preview-csp.txt.
 func TestPreviewCSP(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("..", "..", "web", "test", "fixtures", "preview-csp.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -287,6 +296,7 @@ func TestPreviewCSP(t *testing.T) {
 // SPEC 0.5 V0.47: a folder preview redirects to its page and serves its files
 // with their media types, never a path outside the folder.
 func TestPreviewFolder(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	att := &attach.Store{Dir: t.TempDir()}
@@ -336,6 +346,7 @@ func TestPreviewFolder(t *testing.T) {
 // SPEC 0.5 V0.25: the Changes tab's data: the branch diff of the thread's
 // folder, one file's patch, {git:false} outside git, 404 for no thread.
 func TestThreadChanges(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
 	}
@@ -415,6 +426,7 @@ func TestThreadChanges(t *testing.T) {
 // files new since the look, viewed until the content changes, the since
 // patch; the look stays out of the thread DTO.
 func TestThreadChangesSinceYouLooked(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
 	}
@@ -538,6 +550,7 @@ func (f *fakeDetails) Get(_ context.Context, url string, fresh bool) (github.Det
 
 // SPEC 0.5 V0.43: GET /api/threads/{id}/pr returns the detail, errors as 200 {error}.
 func TestThreadPRDetail(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
 		t.Fatal(err)
@@ -598,6 +611,7 @@ func TestThreadPRDetail(t *testing.T) {
 
 // SPEC 0.5 V0.45: the dialog asks which rung a handover would use.
 func TestHandoverPlan(t *testing.T) {
+	t.Parallel()
 	hs, e := newServer(t)
 	r := e.Command(api.Cmd{CommandID: "h1", Action: "thread.create", Args: map[string]any{"cwd": "/tmp", "text": "hi"}})
 	if got := do(t, "GET", hs.URL+"/api/threads/nope/handover?profile=b", "", nil, ""); got.StatusCode != 404 {
@@ -623,6 +637,7 @@ func (f fakePeers) Login(_ context.Context, addr string) (string, error) {
 // SPEC 0.5 V0.51: on a host's tailnet address only peers whose Tailscale
 // identity is the owner's are served; an identity header is not trusted.
 func TestPeerGuard(t *testing.T) {
+	t.Parallel()
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	g := PeerGuard("owner@example.com", fakePeers{"100.64.0.2:5000": "owner@example.com", "100.64.0.3:5000": "other@example.com"}, ok)
 	try := func(addr, method string, hdr map[string]string) int {
@@ -664,6 +679,7 @@ func TestPeerGuard(t *testing.T) {
 // A request on Serve's socket carries tailscaled's identity header with a
 // Host that is not a ts.net name; the owner is served, any other login is not.
 func TestServeSocketNeedsNoTailnetHost(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	s := &Server{Engine: engine.New(st), BuildID: "b1", OwnerLogin: "owner@example.com"}
@@ -679,6 +695,7 @@ func TestServeSocketNeedsNoTailnetHost(t *testing.T) {
 
 // SPEC V0.remove-t3 (#68): the T3 candidates endpoint is gone and returns 404.
 func TestT3CandidatesNotFound(t *testing.T) {
+	t.Parallel()
 	hs, _ := newServer(t)
 	if r := do(t, "GET", hs.URL+"/api/t3/candidates", "", nil, ""); r.StatusCode != 404 {
 		t.Fatalf("GET /api/t3/candidates: got %d, want 404", r.StatusCode)
@@ -688,6 +705,7 @@ func TestT3CandidatesNotFound(t *testing.T) {
 // V0.owner-without-tailnet: Server.OwnerFn supplies the owner login dynamically
 // (from the roster) when OwnerLogin is not set in config.
 func TestServerOwnerFnDynamic(t *testing.T) {
+	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
 	rosterOwner := ""

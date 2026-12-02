@@ -14,6 +14,7 @@ import (
 // refused; clearing an override goes back to the default; the setting
 // outlives a restart; GET /api/systemAgents shows what each job runs.
 func TestSystemAgentsSetting(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	h.e.ProfileExists = func(id string) bool { return id == "claude" || id == "zai" }
 	if s := h.e.SystemAgents(); s.Default != (core.SystemAgentChoice{}) || len(s.Jobs) != 0 {

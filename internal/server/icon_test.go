@@ -18,6 +18,7 @@ import (
 // 2 MB, an image) and every client reads it at /api/projects/<id>/icon as
 // a PNG square of 64 or 128 px.
 func TestProjectIconRoutes(t *testing.T) {
+	t.Parallel()
 	hs, e := newServer(t)
 	e.Icons = &projicon.Store{Dir: t.TempDir()}
 	dir := t.TempDir()

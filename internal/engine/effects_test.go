@@ -17,6 +17,7 @@ import (
 // does not run it again, and its result lands: the run ends, failed, with
 // why, and the agent's thread records it.
 func TestEffectAtMostOnceAcrossRestart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
@@ -75,6 +76,7 @@ func TestEffectAtMostOnceAcrossRestart(t *testing.T) {
 // the host stopped, lands its stored result after the restart, once; the
 // old runner's late report is not landed again.
 func TestEffectResultLandsAfterRestart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))

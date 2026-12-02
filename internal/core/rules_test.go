@@ -39,6 +39,7 @@ func fired(res Result, rule string) int {
 // #46: a Rule the agent arms fires once, when its Condition goes from false
 // to true, records rule.fired and is then removed.
 func TestAgentRuleFiresOnce(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	step(t, th, v, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: url, State: "OPEN", Checks: ChecksPending}}, ct0)
@@ -63,6 +64,7 @@ func TestAgentRuleFiresOnce(t *testing.T) {
 // #46: the agent removes only its own Rules, and its Conditions are
 // checked.
 func TestAgentRuleRemoveAndCheck(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", Then: "settle", When: When{Kind: WhenRunEnded}}}, ct0)
 	if _, _, _, err := Reduce(th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_2", Then: "notify", When: When{Kind: WhenIdle}}}, ct0); err == nil {
@@ -115,6 +117,7 @@ func TestRuleLoopIsBounded(t *testing.T) {
 // #46: a snooze is a Rule on the View; the clock's Input at its nextCheck
 // fires it, which wakes the thread.
 func TestSnoozeIsARule(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
 	until := ct0.Add(time.Hour).Format(time.RFC3339)
 	step(t, th, v, Input{Source: FromOwner, Kind: "thread.snooze", Args: Args{"until": until}}, ct0)
@@ -136,6 +139,7 @@ func TestSnoozeIsARule(t *testing.T) {
 // state that became true during the pause, as the agent's watches fire once
 // (V0.settle-merge-fixes (3)).
 func TestWatchSuspendedWhileSettled(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "k"}, ByAgent, ct0)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_state", Then: "notify", When: When{Kind: WhenReached, Change: c.ID, Phase: PhaseReview}}}, ct0)
@@ -163,6 +167,7 @@ func TestWatchSuspendedWhileSettled(t *testing.T) {
 // previous head's result. It holds only on a PR read after it was armed,
 // and arming it reads the PR at once.
 func TestWatchOnChecksWaitsForNewHead(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	read := func(checks Checks, head string, at time.Time) Result {
@@ -192,6 +197,7 @@ func TestWatchOnChecksWaitsForNewHead(t *testing.T) {
 // A watch on checks armed when nothing is pending fires on the next read
 // of the same head: the anchor waits for a read, not for a new head.
 func TestWatchOnChecksFiresOnTheNextReadOfTheSameHead(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	at := ct0
@@ -209,6 +215,7 @@ func TestWatchOnChecksFiresOnTheNextReadOfTheSameHead(t *testing.T) {
 // A read GitHub was asked for before the watch was armed (a poll in flight
 // during the push) does not count as a read after it.
 func TestWatchOnChecksIgnoresAReadAskedBeforeItWasArmed(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	read := func(checks Checks, head string, asked, at time.Time) Result {
@@ -230,6 +237,7 @@ func TestWatchOnChecksIgnoresAReadAskedBeforeItWasArmed(t *testing.T) {
 // A watch on a PR Fyr no longer polls (the change is done) is not anchored:
 // no read would come, so it reads the stored state as before.
 func TestWatchOnChecksOfAnUnpolledPRIsNotAnchored(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	at := ct0
@@ -251,6 +259,7 @@ func TestWatchOnChecksOfAnUnpolledPRIsNotAnchored(t *testing.T) {
 // V0.rule-fanout: one Input that moves more changes than maxFirings fires each
 // change's built-in rule once; the firing limit is for a loop, not a fan-out.
 func TestRuleFanoutIsNotALoop(t *testing.T) {
+	t.Parallel()
 	now := ct0.Add(time.Hour)
 	th := &Thread{ID: "t_1"}
 	var ids []string
@@ -281,6 +290,7 @@ func TestRuleFanoutIsNotALoop(t *testing.T) {
 // fire on the change's other facts (checks, review), fires once when Fyr
 // reads head B, whoever pushed it, and is then removed.
 func TestWatchHeadMovedFiresOnceOnANewHead(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	const url = "https://github.com/o/r/pull/12"
 	read := func(pr PR, at time.Time) Result {
@@ -308,6 +318,7 @@ func TestWatchHeadMovedFiresOnceOnANewHead(t *testing.T) {
 // V0.watch-head-moved: with no head read yet there is nothing to compare
 // with, so the watch is refused rather than fire on the first read.
 func TestWatchHeadMovedNeedsAKnownHead(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
 	step(t, th, v, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: PR{URL: "https://github.com/o/r/pull/12", State: "OPEN"}}, ct0)
 	c := th.Changes[0]

@@ -46,6 +46,7 @@ func ids(r *Roster) map[string]bool {
 }
 
 func TestAnInstallStartsAsItsOwnMember(t *testing.T) {
+	t.Parallel()
 	a := newInst(t, "a")
 	if m := a.r.Members(); len(m) != 1 || m[0].ID != a.k.ID() || m[0].Name != "a" {
 		t.Fatalf("members %+v", m)
@@ -55,6 +56,7 @@ func TestAnInstallStartsAsItsOwnMember(t *testing.T) {
 // Condition 1 pairs both ways: each side signs the other's add. Then each
 // holds both, and a sync gives them the same statements.
 func TestPairingIsMutual(t *testing.T) {
+	t.Parallel()
 	a, b := newInst(t, "a"), newInst(t, "b")
 	a.r.Add(b.k.Public, "b", "b.ts.net", 7779)
 	b.r.Add(a.k.Public, "a", "a.ts.net", 7779)
@@ -72,6 +74,7 @@ func TestPairingIsMutual(t *testing.T) {
 // Condition 2: a member vouches. A pairs with B, B pairs with C; A learns C by
 // sync, with no press.
 func TestAMemberVouches(t *testing.T) {
+	t.Parallel()
 	a, b, c := newInst(t, "a"), newInst(t, "b"), newInst(t, "c")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)
@@ -89,6 +92,7 @@ func TestAMemberVouches(t *testing.T) {
 
 // The same statements in any order give the same members.
 func TestMergeOrderDoesNotMatter(t *testing.T) {
+	t.Parallel()
 	a, b, c := newInst(t, "a"), newInst(t, "b"), newInst(t, "c")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)
@@ -121,6 +125,7 @@ func TestMergeOrderDoesNotMatter(t *testing.T) {
 // A statement signed by someone who is not a member counts for nothing, and a
 // forged or altered one is dropped.
 func TestStrangersAndForgeriesCountForNothing(t *testing.T) {
+	t.Parallel()
 	a, evil, c := newInst(t, "a"), newInst(t, "evil"), newInst(t, "c")
 	// evil adds itself and c to its own roster and offers that to a
 	evil.r.Add(c.k.Public, "c", "", 1)
@@ -154,6 +159,7 @@ func TestStrangersAndForgeriesCountForNothing(t *testing.T) {
 // Device statements: a revoke wins whatever order they come in; a revoke by a
 // stranger counts for nothing.
 func TestDeviceRevokeWinsForEver(t *testing.T) {
+	t.Parallel()
 	a, b := newInst(t, "a"), newInst(t, "b")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)
@@ -185,6 +191,7 @@ func TestDeviceRevokeWinsForEver(t *testing.T) {
 }
 
 func TestRosterIsKeptAcrossARestart(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	k, _ := identity.Load(dir)
 	r, _ := Open(dir, k, "a", nil)
@@ -201,6 +208,7 @@ func TestRosterIsKeptAcrossARestart(t *testing.T) {
 }
 
 func TestSetAddressSpreads(t *testing.T) {
+	t.Parallel()
 	a, b := newInst(t, "a"), newInst(t, "b")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 0)
@@ -214,6 +222,7 @@ func TestSetAddressSpreads(t *testing.T) {
 // V0.159: the owner's login travels in the roster, so a tagged install (which
 // has none of its own) takes it from a member; a stranger's word is not taken.
 func TestOwnerLoginSpreadsToAMember(t *testing.T) {
+	t.Parallel()
 	a, tagged := newInst(t, "a"), newInst(t, "tagged")
 	if a.r.OwnerLogin() != "" {
 		t.Fatal("a login from nothing")
@@ -240,6 +249,7 @@ func TestOwnerLoginSpreadsToAMember(t *testing.T) {
 
 // Who added a member is kept: Settings → Hosts says "vouched for by b".
 func TestAddedByIsKept(t *testing.T) {
+	t.Parallel()
 	a, b, c := newInst(t, "a"), newInst(t, "b"), newInst(t, "c")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)
@@ -257,6 +267,7 @@ func TestAddedByIsKept(t *testing.T) {
 // for nothing, so the members only it vouched for drop out, unless the remover
 // signs for them in the same batch, which it does for the ones the owner keeps.
 func TestRemovalVoidsWhatTheRemovedSignedAndTheRemoverKeepsTheRest(t *testing.T) {
+	t.Parallel()
 	a, b, c := newInst(t, "a"), newInst(t, "b"), newInst(t, "c")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)
@@ -290,6 +301,7 @@ func TestRemovalVoidsWhatTheRemovedSignedAndTheRemoverKeepsTheRest(t *testing.T)
 // The removal reaches every member with one sync, whatever the order; a removed
 // install learns it was removed.
 func TestRemovalSpreadsInAnyOrder(t *testing.T) {
+	t.Parallel()
 	a, b, c := newInst(t, "a"), newInst(t, "b"), newInst(t, "c")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)
@@ -320,6 +332,7 @@ func TestRemovalSpreadsInAnyOrder(t *testing.T) {
 // A key that may be stolen is removed and paired again, not rotated: the same
 // machine with a new key is a new install, and the old key stays refused.
 func TestRemovedThenPairedAgainWithANewKey(t *testing.T) {
+	t.Parallel()
 	a, old := newInst(t, "a"), newInst(t, "b")
 	a.r.Add(old.k.Public, "b", "", 1)
 	if err := a.r.Remove(old.k.ID()); err != nil {
@@ -336,6 +349,7 @@ func TestRemovedThenPairedAgainWithANewKey(t *testing.T) {
 // V0.160: rotation. The statement is signed by the old key; a peer that was
 // offline follows the new key; the old key is no longer a member.
 func TestRotationIsFollowedByAPeerThatWasOffline(t *testing.T) {
+	t.Parallel()
 	a, bOld := newInst(t, "a"), newInst(t, "b")
 	a.r.Add(bOld.k.Public, "b", "b.ts.net", 7779)
 	bOld.r.Add(a.k.Public, "a", "", 1)
@@ -400,6 +414,7 @@ func TestRotationIsFollowedByAPeerThatWasOffline(t *testing.T) {
 
 // A rotation that is not signed by the old key, or a forged one, moves nobody.
 func TestAForgedRotationMovesNobody(t *testing.T) {
+	t.Parallel()
 	a, b, evil := newInst(t, "a"), newInst(t, "b"), newInst(t, "evil")
 	a.r.Add(b.k.Public, "b", "", 1)
 	forged := evil.r.Rotate(evil.k.Public) // evil rotating itself is not b's rotation
@@ -414,6 +429,7 @@ func TestAForgedRotationMovesNobody(t *testing.T) {
 // holds under no key this roster can name is dropped; valid ones from strangers are
 // bounded; a member's removal always merges.
 func TestAStrangerCannotFillTheRoster(t *testing.T) {
+	t.Parallel()
 	a, b, evil := newInst(t, "a"), newInst(t, "b"), newInst(t, "evil")
 	a.r.Add(b.k.Public, "b", "", 1)
 	before := len(a.r.Statements())
@@ -459,6 +475,7 @@ func newInstQuiet(t *testing.T) Statement {
 // An install's own statements order by when it made them, even within one second: a
 // restart that moves its port a moment after the last start must win over the old one.
 func TestAnInstallsLaterStatementWinsWithinTheSameSecond(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC)
 	for i := 0; i < 20; i++ { // the hash order is arbitrary: try many keys
 		dir := t.TempDir()
@@ -484,6 +501,7 @@ func TestAnInstallsLaterStatementWinsWithinTheSameSecond(t *testing.T) {
 // owner (and Tailscale Serve sign-in with it) on the removal. A later owner
 // login from the removed install still counts for nothing.
 func TestRemovalKeepsTheOwnerLoginTheRemovedAloneSaid(t *testing.T) {
+	t.Parallel()
 	a, b, c := newInst(t, "a"), newInst(t, "b"), newInst(t, "c")
 	a.r.Add(b.k.Public, "b", "", 1)
 	b.r.Add(a.k.Public, "a", "", 1)

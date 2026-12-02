@@ -8,6 +8,7 @@ import (
 // Decision 0029 S1 (#185): the gate hook passes each Bash command of a thread (its subagents' too) to OnBash, so
 // a slot hold is named by the heavy command it runs; a denied merge is not passed on.
 func TestS1GateHookHearsBashCommands(t *testing.T) {
+	t.Parallel()
 	var got [][2]string
 	m := New(&stubHost{}, Config{})
 	m.SetOnBash(func(c BashCall) BashAnswer { got = append(got, [2]string{c.Thread, c.Command}); return BashAnswer{} }, nil)
@@ -22,6 +23,7 @@ func TestS1GateHookHearsBashCommands(t *testing.T) {
 
 // V0.209: a reason from OnBash (a full host) refuses the command with that reason, for the agent to read.
 func TestH174GateHookRefusesWithTheReason(t *testing.T) {
+	t.Parallel()
 	m := New(&stubHost{}, Config{})
 	m.SetOnBash(func(c BashCall) BashAnswer {
 		if c.Command == "make test" {
@@ -43,6 +45,7 @@ func TestH174GateHookRefusesWithTheReason(t *testing.T) {
 // V0.209: the gate passes the call's id and whether it runs in the background, and the end of the call is heard from
 // the PostToolUse hook and from the stream's tool_result, a failed one's too.
 func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
+	t.Parallel()
 	var got BashCall
 	var done []string
 	m := New(&stubHost{}, Config{})
@@ -64,6 +67,7 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 
 // V0.job-limits: a runner that ignores its cgroup gets the gate hook's notice as context; the command still runs.
 func TestJobLimitsGateHookNamesTheWorkerFlag(t *testing.T) {
+	t.Parallel()
 	m := New(&stubHost{}, Config{})
 	m.SetOnBash(func(BashCall) BashAnswer { return BashAnswer{} }, nil)
 	m.SetJobHints(nil, func(_, c string) string {

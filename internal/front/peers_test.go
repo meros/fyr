@@ -21,6 +21,7 @@ import (
 // (the whois port, the loopback hostListen) is gone: the front reaches the host
 // over the peer link only, and hosts[].link says so.
 func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T) {
+	t.Parallel()
 	hostKey, frontKey := mustKey(t), mustKey(t)
 	b := newHostID(t, "server", hostKey.ID()) // a host reports its key id
 	bu, _ := url.Parse(b.hs.URL)
@@ -84,6 +85,7 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 
 // The front answers /.well-known/fyr, which the pairing reads (condition 1).
 func TestFrontAnswersWellKnown(t *testing.T) {
+	t.Parallel()
 	f := New(Options{Name: "front", WellKnown: func() peer.WellKnown {
 		return peer.WellKnown{Fyr: 1, Name: "laptop", Role: "both", Owner: "", ID: "k1", Peer: 7780}
 	}}, nil)

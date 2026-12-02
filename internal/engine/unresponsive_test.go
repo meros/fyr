@@ -31,6 +31,7 @@ func unresponsive(th core.Thread, _ core.Attention) bool { return th.Unresponsiv
 // owner's Restart ends the process with its background task, resumes the
 // session and delivers the unread message again.
 func TestUnresponsiveAgentIsNamedAndRestarted(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, ackOpts(300*time.Millisecond, time.Second, time.Minute))
 	id := h.create("deaf 20000")
@@ -80,6 +81,7 @@ func TestUnresponsiveAgentIsNamedAndRestarted(t *testing.T) {
 // (2): without the owner, Fyr restarts an unresponsive agent after
 // RestartAfter.
 func TestUnresponsiveAgentRestartsItself(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, ackOpts(200*time.Millisecond, time.Second, 400*time.Millisecond))
 	id := h.create("deaf 20000")
@@ -93,6 +95,7 @@ func TestUnresponsiveAgentRestartsItself(t *testing.T) {
 
 // (1): a Stop the CLI does not answer marks it unresponsive too.
 func TestUnansweredStopMarksUnresponsive(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, ackOpts(time.Minute, 300*time.Millisecond, time.Minute))
 	id := h.create("deaf 20000")
@@ -111,6 +114,7 @@ func TestUnansweredStopMarksUnresponsive(t *testing.T) {
 // and when the CLI ends after its background work the message goes to a
 // new process of the same session.
 func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
+	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
 	srv := &rnr.Server{} // no t.Logf: the runner logs exits from its own goroutines
 	if err := srv.Listen(sock); err != nil {
@@ -185,6 +189,7 @@ func countEvents(evs []store.Event, typ, contains string) int {
 // for good (thread-run-silent-stuck, 8 h of "Starting"). The watchdog marks
 // it unresponsive after SilentAfter, so the owner sees it and Fyr restarts it.
 func TestSilentTurnIsMarkedUnresponsive(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, func(c *agent.Config) {
 		c.SilentAfter = 300 * time.Millisecond

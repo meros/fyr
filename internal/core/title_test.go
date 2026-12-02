@@ -9,6 +9,7 @@ import (
 // V0.108 (1): the owner's Regenerate title asks Fyr for a title; the agent
 // cannot send it.
 func TestRegenerateTitleIsTheOwners(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Fix the login", TitleBy: ByOwner, ActivityAt: ct0}, &View{SeenAt: ct0}
 	a := Registry["thread.regenerateTitle"]
 	if a == nil || a.Label != "Regenerate title" {
@@ -31,6 +32,7 @@ func TestRegenerateTitleIsTheOwners(t *testing.T) {
 // V0.108 (1): the title Fyr made for the owner replaces even a name the
 // owner gave, and is kept as the owner's.
 func TestOwnerRegeneratedTitleReplacesTheOwnersName(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Fix the login", TitleBy: ByOwner, ActivityAt: ct0}, &View{SeenAt: ct0}
 	nt, _, res, err := Reduce(th, v, Input{Source: Observer(ObsTitle), Kind: KindTitleMade, Thread: "t_1", Args: TitleMade{Title: "  Move the login to OAuth  ", By: ByOwner}}, ct0)
 	if err != nil {
@@ -46,6 +48,7 @@ func TestOwnerRegeneratedTitleReplacesTheOwnersName(t *testing.T) {
 
 // V0.108 (3): a failed call keeps the title and says why in the thread.
 func TestFailedTitleKeepsTheTitle(t *testing.T) {
+	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Fix the login", ActivityAt: ct0}, &View{SeenAt: ct0}
 	_, _, res, err := Reduce(th, v, Input{Source: Observer(ObsTitle), Kind: KindTitleMade, Thread: "t_1", Args: TitleMade{By: ByOwner, Error: "the provider needs a login"}}, ct0)
 	if err != nil {
@@ -67,6 +70,7 @@ func TestFailedTitleKeepsTheTitle(t *testing.T) {
 // V0.108 (2): CleanTitle makes one line of at most MaxTitle characters from
 // what the model wrote.
 func TestCleanTitle(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"Move the login to OAuth":                   "Move the login to OAuth",
 		"\n\"Move the login to OAuth.\"\nextra":     "Move the login to OAuth",

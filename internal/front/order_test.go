@@ -81,6 +81,7 @@ func (roStore) SetKV(string, string) error   { return errors.New("read-only file
 
 // V0.121: a front that cannot store the order refuses with the reason.
 func TestFrontProjectOrderReadOnly(t *testing.T) {
+	t.Parallel()
 	h := newHost(t, "a")
 	f := startFront(t, Options{Store: roStore{}}, HostConfig{Name: "a", URL: h.hs.URL})
 	code, rep := post(t, f.URL+"/api/front/command", `{"commandId":"o1","action":"front.projectOrder","args":{"ids":["p1"]}}`)

@@ -34,6 +34,7 @@ func msgOf(raw M) cli.Message {
 
 // SPEC 0.5 V0.3, 13.5: the row shows the last tool; subagents are counted.
 func TestDigestActivityAndSubagents(t *testing.T) {
+	t.Parallel()
 	d := newDigest()
 	o := d.feed(asst(nil, M{"type": "tool_use", "id": "a", "name": "Bash", "input": M{"command": "yarn test --watch=false\nmore"}}))
 	if o.Activity != "Running yarn test --watch=false" {
@@ -57,6 +58,7 @@ func TestDigestActivityAndSubagents(t *testing.T) {
 // tool_result (or a top-level thinking block arrives with no tools open),
 // Activity updates to "Thinking" instead of staying on a completed tool.
 func TestDigestActivityMovesToThinkingWhenToolsFinish(t *testing.T) {
+	t.Parallel()
 	d := newDigest()
 	o := d.feed(asst(nil, M{"type": "tool_use", "id": "t1", "name": "mcp__fyr__thread_rename", "input": M{"title": "New"}}))
 	if o.Activity != "Fyr thread rename" {
@@ -96,6 +98,7 @@ func TestDigestActivityMovesToThinkingWhenToolsFinish(t *testing.T) {
 
 // SPEC 0.5 V0.8: a PR URL printed by gh pr create links the PR.
 func TestDigestPRFromGhPrCreate(t *testing.T) {
+	t.Parallel()
 	d := newDigest()
 	d.feed(asst(nil, M{"type": "tool_use", "id": "p", "name": "Bash", "input": M{"command": "gh pr create --fill"}}))
 	o := d.feed(result("p", "Creating pull request\nhttps://github.com/acme/app/pull/42\n"))
@@ -118,6 +121,7 @@ func TestDigestPRFromGhPrCreate(t *testing.T) {
 // it; a command that mentions gh pr create and prints a PR URL inside other
 // text (a test run, a grep) links nothing.
 func TestDigestPRNeedsOwnLine(t *testing.T) {
+	t.Parallel()
 	d := newDigest()
 	d.feed(asst(nil, M{"type": "tool_use", "id": "g", "name": "Bash", "input": M{"command": "go test ./internal/github/ 2>&1 | grep -v 'gh pr create'"}}))
 	o := d.feed(result("g", "detail_test.go:45: \"url\": \"https://github.com/acme/app/pull/88\"\nok\n"))
@@ -132,6 +136,7 @@ func TestDigestPRNeedsOwnLine(t *testing.T) {
 
 // SPEC 0.5 V0.16: the CLI's task messages, in the shapes CLI 2.1.325 sends.
 func TestTaskFromSystem(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		msg          M
 		status, act  string
@@ -165,6 +170,7 @@ func TestTaskFromSystem(t *testing.T) {
 
 // SPEC 0.5 V0.21: the live activity line is human-readable.
 func TestActivityLabels(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   M
@@ -195,6 +201,7 @@ func TestActivityLabels(t *testing.T) {
 // SPEC 0.5 V0.37: only a process started with the live view registers the
 // Stop hook; other threads pay no extra round trip at the end of each turn.
 func TestInitHooksStopOnlyWithView(t *testing.T) {
+	t.Parallel()
 	if _, ok := initHooks(false)["Stop"]; ok {
 		t.Fatal("a thread without the live view registers the Stop hook")
 	}
@@ -216,6 +223,7 @@ func TestInitHooksStopOnlyWithView(t *testing.T) {
 // V0.195: the CLI reports foreground Bash as tasks too, and a Monitor as a
 // local_bash: is_backgrounded and the tool_use tell them apart.
 func TestTaskBackgroundAndTool(t *testing.T) {
+	t.Parallel()
 	d := newDigest()
 	d.feed(msgOf(M{"type": "assistant", "message": M{"content": []any{M{"type": "tool_use", "id": "tu1", "name": "Monitor", "input": M{}}}}}))
 	m := M{"type": "system", "subtype": "task_started", "task_id": "b1", "tool_use_id": "tu1", "task_type": "local_bash", "is_backgrounded": true}
@@ -232,6 +240,7 @@ func TestTaskBackgroundAndTool(t *testing.T) {
 // V0.thread-issues: an issue URL printed by gh issue create links the issue;
 // gh issue view links nothing.
 func TestDigestIssueFromGhIssueCreate(t *testing.T) {
+	t.Parallel()
 	d := newDigest()
 	d.feed(asst(nil, M{"type": "tool_use", "id": "i", "name": "Bash", "input": M{"command": "gh issue create --title x --body y"}}))
 	o := d.feed(result("i", "Creating issue in acme/app\n\nhttps://github.com/acme/app/issues/12\n"))

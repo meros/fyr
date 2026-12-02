@@ -35,6 +35,7 @@ func part(rows []store.OverheadRow, p, k string) int64 {
 // Fyr's share of the bytes added; what is resident is read again by each
 // later request; a compaction empties it; a request counts once.
 func TestOverheadDeltaSplit(t *testing.T) {
+	t.Parallel()
 	o := newOverhead()
 	o.request("a", req(10, 0, 990), false)   // the first request: 1000, cold
 	o.add(400, true)                         // a Fyr tool call and its result
@@ -68,6 +69,7 @@ func TestOverheadDeltaSplit(t *testing.T) {
 // Through the stream: a Fyr tool call and its result between two requests
 // are Fyr's; the turn's overhead lands beside its report.
 func TestOverheadThroughTheStream(t *testing.T) {
+	t.Parallel()
 	m, st, _ := usageManager(t)
 	s := &session{thread: "t_1", proc: "p", digest: newDigest(), live: true, model: "claude-big", out: map[string]string{}}
 	s.ov = newOverhead()
@@ -91,6 +93,7 @@ func TestOverheadThroughTheStream(t *testing.T) {
 // A calibration runs the probe without and with Fyr's prompt and MCP server
 // and keeps the difference; both runs are counted as calibration.
 func TestCalibrate(t *testing.T) {
+	t.Parallel()
 	m, st, _ := usageManager(t)
 	m.cfg.MCPURL, m.cfg.RunDir = "http://127.0.0.1:1/mcp", t.TempDir()
 	bin := filepath.Join(t.TempDir(), "claude")

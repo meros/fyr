@@ -37,6 +37,7 @@ func markOf(t *testing.T, base, id string) map[string]any {
 // them shows it, and clearing both gives the automatic mark back. A host
 // that was offline gets it when it is back.
 func TestV171OwnerSetsAHostMark(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}
 	fa, fb := newFront(t, hosts...), newFront(t, hosts...)
@@ -94,6 +95,7 @@ func hostSetup(t *testing.T, e *engine.Engine, args map[string]any) string {
 // the owner's change makes a field the owner's, an unchanged field stays the
 // agent's, and the agent cannot change the owner's value or a cleared field.
 func TestV208AgentFillsAHostMark(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
 	b.eng.InstallID, b.srv.ID = "BBBB-0001", "BBBB-0001"
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}

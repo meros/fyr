@@ -10,6 +10,7 @@ import (
 // V0.quota-wait: the providers' out-of-quota notices are read, and only the
 // line that opens with one counts.
 func TestQuotaNotice(t *testing.T) {
+	t.Parallel()
 	for _, s := range []string{
 		"⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 35m47s.",
 		"Individual quota reached. Resets in 13m48s.",
@@ -40,6 +41,7 @@ func TestQuotaNotice(t *testing.T) {
 
 // V0.quota-wait: the reset time comes from the notice, never invented.
 func TestQuotaReset(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	cases := []struct {
 		msg  string

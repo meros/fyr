@@ -8,6 +8,7 @@ import (
 )
 
 func TestVProjectPriorityUpdate(t *testing.T) {
+	t.Parallel()
 	now := time.Unix(100, 0).UTC()
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "a"}}
 	set := func(v any) (*Project, error) {
@@ -49,6 +50,7 @@ func TestVProjectPriorityUpdate(t *testing.T) {
 }
 
 func TestVProjectPriorityShared(t *testing.T) {
+	t.Parallel()
 	t0 := time.Unix(100, 0).UTC()
 	const link = "l_0123456789abcdef"
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "a", Link: link, Priority: PriorityLow}}
@@ -66,6 +68,7 @@ func TestVProjectPriorityShared(t *testing.T) {
 // V0.linked-agent-settle: a linked project shares what an agent's
 // settle_request does; null is ask.
 func TestVLinkedAgentSettleShared(t *testing.T) {
+	t.Parallel()
 	t0 := time.Unix(100, 0).UTC()
 	const link = "l_0123456789abcdef"
 	ps := map[string]*Project{"p1": {ID: "p1", Name: "a", Link: link}}

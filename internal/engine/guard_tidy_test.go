@@ -188,6 +188,7 @@ func TestGuardTidyFrozeJobLogsLikeUndeclaredWork(t *testing.T) {
 // memoryGuard's notice ("nothing is stopped") went to the job the guard froze
 // on the same tick, beside the pause notice.
 func TestGuardTidyAFrozenJobGetsOneNotice(t *testing.T) {
+	t.Parallel()
 	e, _, _, b, _, _, frozen := jobGuard(t)
 	e.SlotGrowth = func(o string) uint64 {
 		if o == b {

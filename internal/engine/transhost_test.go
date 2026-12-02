@@ -84,6 +84,7 @@ func TestHandInFiledByTheReduce(t *testing.T) {
 // needs a Brief first leaves no thread behind, the agent manager is called
 // without e.mu, and each failure is a typed error, not an HTTP status.
 func TestHandInRollsBackAndTypesItsErrors(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bare(t)
 	spec := HandInSpec{FromHostID: "h_a", FromThreadID: "t_src", Title: "moved", Cwd: t.TempDir(), Profile: "claude"}
 	if _, err := e.HandIn(context.Background(), spec, core.HandoverInReq{}); !errors.Is(err, ErrHandInUnsupported) {

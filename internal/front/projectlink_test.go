@@ -90,6 +90,7 @@ func linkCmd(t *testing.T, front, id string, refs ...string) (int, map[string]an
 // Decision 0034: a link is stored on each host's own record, by any front,
 // one member per host, and only while the hosts can be written.
 func TestProjectLink(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}
 	fa, fb := newFront(t, hosts...), newFront(t, hosts...)
@@ -145,6 +146,7 @@ func TestProjectLink(t *testing.T) {
 // whose record had lost the link (CI: "relink ... stored:[TEST-A TEST-B]",
 // b "").
 func TestProjectLinkThroughAStaleCopy(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	f := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, f.URL, 2)
@@ -209,6 +211,7 @@ func TestProjectLinkThroughAStaleCopy(t *testing.T) {
 
 // A host too old to keep a link says so; the hosts that can keep it do.
 func TestProjectLinkOldHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	f := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, f.URL, 2)
@@ -239,6 +242,7 @@ func projectNamed(h *settingsHost, ref string) (name, color string) {
 // Decision 0034, slice 2: a new link takes the first project's values, an edit
 // reaches every member, and a member that was offline catches up.
 func TestProjectSharedValues(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	hosts := []HostConfig{{Name: "a", URL: a.hs.URL}, {Name: "b", URL: b.hs.URL}}
 	f, g := newFront(t, hosts...), newFront(t, hosts...)
@@ -289,6 +293,7 @@ func TestProjectSharedValues(t *testing.T) {
 // V0.project-icons-on-demand: values a host stamps by itself (an agent asked by
 // the owner) reach the link's other members through the front.
 func TestProjectSharedFromAHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	f := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, f.URL, 2)
@@ -311,6 +316,7 @@ func TestProjectSharedFromAHost(t *testing.T) {
 // Decision 0034, slice 3: a project gets a member on another host, in a folder
 // of that host, with the link's values and no setup run.
 func TestProjectAdd(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	f := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, f.URL, 2)
@@ -354,6 +360,7 @@ func TestProjectAdd(t *testing.T) {
 // V0.project-priority: a linked project's priority is shared: an edit reaches
 // every member, normal clears it on each, and a bad value reaches none.
 func TestProjectSharedPriority(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	f := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, f.URL, 2)
@@ -433,6 +440,7 @@ func projectRecord(h *settingsHost, ref string) (image string, at time.Time) {
 // V0.linked-values-sync: the image set last reaches every member, a removal
 // too, and a member that was offline catches up when it is back.
 func TestProjectSharedImageReachesEveryHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	a.eng.Icons = &projicon.Store{Dir: t.TempDir()}
 	b.eng.Icons = &projicon.Store{Dir: t.TempDir()}
@@ -478,6 +486,7 @@ func TestProjectSharedImageReachesEveryHost(t *testing.T) {
 // link, the owner's yes for a probe too; a member that was offline catches
 // up when it is back.
 func TestProjectPlaybookReachesEveryHost(t *testing.T) {
+	t.Parallel()
 	a, b := newSettingsHostID(t, "a", "TEST-A"), newSettingsHostID(t, "b", "TEST-B")
 	f := newFront(t, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})
 	online(t, f.URL, 2)

@@ -13,6 +13,7 @@ import (
 // SPEC V0.132: host.hostOrder is the owner's; the newest write wins, so a
 // front that set an older order cannot undo a newer one; it survives a restart.
 func TestHostOrderNewestWins(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "db"))
 	if err != nil {

@@ -103,6 +103,7 @@ func stableEffects(b []byte, dir string) []byte {
 // thread after the reply: an answer shows Seen until the agent takes it, and
 // how long that is depends on the machine.
 func TestCommandEffectsFixture(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	var out []commandEffect
 	// run sends one command and records it. work, when set, is what the

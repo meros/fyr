@@ -5,6 +5,7 @@ import "testing"
 // V0.slot-queued-waits: a thread whose heavy job waits for room on the host
 // moves without the owner, even when its PR is ready to merge.
 func TestSlotQueuedWaitsAheadOfReadyMerge(t *testing.T) {
+	t.Parallel()
 	th := needThread(t, ready(headA))
 	v := &View{SeenAt: at(9)}
 	if a := Compute(th, v, at(10)); a.State != Blocked || a.Section != NeedsYou {

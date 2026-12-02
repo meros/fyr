@@ -11,6 +11,7 @@ import (
 // as its error; the class is overloaded, so the thread waits and Fyr retries.
 // A request the provider refuses every time stays a plain API failure.
 func TestOverloadFailureFromAnErroredResult(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check https://status.example.com.": core.ClassOverloaded,
 		"API Error: 500 Internal server error":      core.ClassOverloaded,

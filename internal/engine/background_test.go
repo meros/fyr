@@ -50,6 +50,7 @@ func backgroundHarness(t *testing.T, env ...string) *harness {
 // message, with one line naming the command, before the command ends, and
 // the command's end still arrives.
 func TestMessageMovesLongCommandToBackground(t *testing.T) {
+	t.Parallel()
 	h := backgroundHarness(t)
 	id := h.create("long 3000")
 	h.wait(id, "the command runs", func(core.Thread, core.Attention) bool { return eventAt(h.events(id), "msg", "tu_long") >= 0 })
@@ -76,6 +77,7 @@ func TestMessageMovesLongCommandToBackground(t *testing.T) {
 // (before 2.1.327) keeps today's delivery: the message waits for the
 // command's end and the agent gets no line.
 func TestMessageWaitsWhenCLICannotBackground(t *testing.T) {
+	t.Parallel()
 	h := backgroundHarness(t, "FYR_FAKE_OLD_CLI=1")
 	id := h.create("long 1500")
 	h.wait(id, "the command runs", func(core.Thread, core.Attention) bool { return eventAt(h.events(id), "msg", "tu_long") >= 0 })

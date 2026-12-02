@@ -42,6 +42,7 @@ var vocabAllow = map[string][]string{
 // #37: outside vocab.go and tests, no Go file spells a phase, a condition
 // type or status, a decision kind or a task status as a raw string.
 func TestNoRawVocabulary(t *testing.T) {
+	t.Parallel()
 	words := map[string]bool{}
 	add := func(xs ...string) {
 		for _, x := range xs {
@@ -145,6 +146,7 @@ func rawLiterals(f *ast.File) []*ast.BasicLit {
 // #37: the phase list, the tool description and the error messages come from
 // the constants.
 func TestPhaseVocabulary(t *testing.T) {
+	t.Parallel()
 	if got := OrList(Phases()); got != "working, review, landed, live, abandoned or reverted" {
 		t.Fatalf("Phases: %s", got)
 	}

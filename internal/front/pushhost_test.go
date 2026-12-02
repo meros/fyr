@@ -8,6 +8,7 @@ import (
 // SPEC V0.140: with several hosts a push says which host the thread runs on,
 // first in its body; with one host it says nothing more.
 func TestFrontPushNamesTheHost(t *testing.T) {
+	t.Parallel()
 	a, b := fullHost(t, "a", "pa"), fullHostID(t, "b", "pb", "IDBB-0000-0000-0000")
 	p := &fakePush{}
 	fs := startFront(t, Options{Push: p, NotifyDelay: 1}, HostConfig{Name: "a", URL: a.hs.URL}, HostConfig{Name: "b", URL: b.hs.URL})

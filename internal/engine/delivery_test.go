@@ -60,6 +60,7 @@ func (h *harness) waitEvent(id, msgID, state string) {
 // SPEC 0.5 V0.33: a message sent during a step waits in the agent's queue,
 // is read at the next tool boundary, and leaves the outbox.
 func TestMessageDeliveryStates(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "slow 700"})
 	first := messageID(t, r)
@@ -83,6 +84,7 @@ func TestMessageDeliveryStates(t *testing.T) {
 // SPEC 0.5 V0.33: Cancel withdraws an unread message; the agent never sees
 // it; a read message cannot be cancelled (409).
 func TestCancelUnreadMessage(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	// The turn takes its queue in only after "release" below: under load a
 	// fixed delay ran out before the cancel, and B was read (409).
@@ -118,6 +120,7 @@ func TestCancelUnreadMessage(t *testing.T) {
 
 // SPEC 0.5 V0.33: an unread message dies with the process: lost.
 func TestUnreadMessageLostWithProcess(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hang")
 	h.wait(id, "running", runLive)
@@ -131,6 +134,7 @@ func TestUnreadMessageLostWithProcess(t *testing.T) {
 // SPEC 0.5 V0.33, V0.6: after a host restart, unread messages are lost,
 // not resent.
 func TestUnreadMessageLostOnRestart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("hang")
 	h.wait(id, "running", runLive)
@@ -157,6 +161,7 @@ func TestUnreadMessageLostOnRestart(t *testing.T) {
 // SPEC 0.5 V0.33: a message the agent could not start for is not dropped
 // from the log: it is lost.
 func TestMessageLostWhenAgentCannotStart(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, time.Minute)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir + "/missing", "text": "hello"})
 	m := messageID(t, r)

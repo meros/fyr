@@ -11,6 +11,7 @@ import (
 // arrives after it) does not bring the task back into the count. It left bg
 // at 1 with the engine at 0 running tasks: thread-phantom-tasks.
 func TestBackgroundListAfterEndedKeepsCountZero(t *testing.T) {
+	t.Parallel()
 	m := New(rlHost{}, Config{Profile: func(string) provider.Profile { return provider.Profile{ID: "claude"} }})
 	s := &session{thread: "t1", digest: newDigest()}
 	bg := func() int { m.mu.Lock(); defer m.mu.Unlock(); return s.bg }

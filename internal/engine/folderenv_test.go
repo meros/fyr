@@ -12,6 +12,7 @@ import (
 )
 
 func TestFolderArgvWrapsOnlyAnAllowedEnvrc(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	dir := filepath.Join(root, "repo", "sub")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

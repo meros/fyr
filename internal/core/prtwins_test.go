@@ -14,6 +14,7 @@ func twinThread() *Thread {
 }
 
 func TestStoredAgentTwinsOnOnePRFoldOnLoad(t *testing.T) {
+	t.Parallel()
 	th := twinThread()
 	if !migrateDone(th, ct0) {
 		t.Fatal("migration reported no change")
@@ -27,6 +28,7 @@ func TestStoredAgentTwinsOnOnePRFoldOnLoad(t *testing.T) {
 }
 
 func TestSecondAgentChangeOnOnePRFolds(t *testing.T) {
+	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocOpen(t, th, ChangeOpen{Key: "agent:a", Kind: KindCode, Title: "a", Branch: "x"}, ocPR)
 	th = ocOpen(t, th, ChangeOpen{Key: "agent:b", Kind: KindCode, Title: "b", Branch: "y"}, ocPR)

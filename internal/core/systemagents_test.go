@@ -34,6 +34,7 @@ func TestSystemAgentsSetIsTheOwners(t *testing.T) {
 
 // V0.115 (2): a job's choice is its override, else the default, field by field.
 func TestSystemAgentsFor(t *testing.T) {
+	t.Parallel()
 	var s SystemAgents
 	if c := s.For(JobTitle); c != (SystemAgentChoice{}) {
 		t.Fatalf("empty setting: %+v", c)

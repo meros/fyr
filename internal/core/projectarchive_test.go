@@ -23,6 +23,7 @@ func archiveProject(t *testing.T, ps map[string]*Project, kind, id string) (befo
 // threads that is not archived already; unarchive clears the stamp and
 // brings the shelved ones back. Another project's threads are left alone.
 func TestProjectArchiveShelvesItsThreads(t *testing.T) {
+	t.Parallel()
 	ps := projectMap(&Project{ID: "p_a", Name: "acme"}, &Project{ID: "p_b", Name: "other"})
 	ths := map[string]*Thread{
 		"t_2": {ID: "t_2", ProjectID: "p_a"},
@@ -75,6 +76,7 @@ func TestProjectArchiveShelvesItsThreads(t *testing.T) {
 // V0.project-archive: a thread that works or asks cannot be shelved, and the
 // reason names it; that refusal is what keeps the project from archiving.
 func TestShelveRefusesLiveWork(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		th   Thread
 		want string
@@ -101,6 +103,7 @@ func TestShelveRefusesLiveWork(t *testing.T) {
 // the owner's message, a run another thread starts, the agent's question. The
 // project stays archived (nothing here touches it).
 func TestShelvedThreadReturnsOnNewWork(t *testing.T) {
+	t.Parallel()
 	shelved := func() (*Thread, *View) {
 		th, v := &Thread{ID: "t_1", Title: "Old", ProjectID: "p_a", Cwd: "/w"}, &View{}
 		step(t, th, v, Input{Source: FromOwner, Kind: KindThreadShelve}, at0)

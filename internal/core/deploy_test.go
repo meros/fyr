@@ -19,6 +19,7 @@ func mergedThread(t *testing.T) (*Thread, *Change) {
 
 // SPEC 0.5 V0.66 (1): a merged PR's change watches its merge commit.
 func TestMergeStartsDeployWatch(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	r := FindRule(th, deployRuleID(c.ID))
 	if c.Phase != PhaseLanded || r == nil || r.Purpose != PurposeDeploy || r.Observe.SHA != "m1" || r.Observe.Repo != "o/r" || !r.Observe.Since.Equal(ct0.Add(time.Minute)) {
@@ -33,6 +34,7 @@ func TestMergeStartsDeployWatch(t *testing.T) {
 // SPEC 0.5 V0.66 (3): a production success moves the change to live, with
 // the environment URL as evidence; the watch ends.
 func TestProductionSuccessIsLive(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	at := ct0.Add(10 * time.Minute)
 	ChangeDeployObserved(th, c.ID, DeployObs{Deployments: []Deployment{
@@ -66,6 +68,7 @@ func TestProductionSuccessIsLive(t *testing.T) {
 // SPEC 0.5 V0.66 (3), (6): a production failure blocks the thread and offers
 // Investigate the failed deploy; the watch ends.
 func TestProductionFailureBlocks(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	at := ct0.Add(10 * time.Minute)
 	ChangeDeployObserved(th, c.ID, DeployObs{Deployments: []Deployment{{Env: "prod-eu", Production: true, State: "failure", LogURL: "https://github.com/o/r/actions/runs/9"}}}, false, at)
@@ -97,6 +100,7 @@ func TestProductionFailureBlocks(t *testing.T) {
 // SPEC 0.5 V0.66 (3), (4): pending production and other environments are
 // conditions; they do not move the phase.
 func TestPendingAndStaging(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	at := ct0.Add(10 * time.Minute)
 	ChangeDeployObserved(th, c.ID, DeployObs{Deployments: []Deployment{
@@ -125,6 +129,7 @@ func TestPendingAndStaging(t *testing.T) {
 // SPEC 0.5 V0.66 (2), (5): a repo without deployments ends the watch and
 // changes nothing; without a deployment the watch ends after 24 h.
 func TestNoDeployments(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	before := len(c.Conditions)
 	ChangeDeployObserved(th, c.ID, DeployObs{None: true}, false, ct0.Add(5*time.Minute))
@@ -144,6 +149,7 @@ func TestNoDeployments(t *testing.T) {
 
 // SPEC 0.5 V0.66 (1): a change reported live before the merge is not watched.
 func TestLiveIsNotWatched(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	ChangePRObserved(th, PR{URL: dpr, Repo: "o/r", Number: 7, State: "OPEN", Checks: "pass"}, ct0)
 	c := &th.Changes[0]
@@ -156,6 +162,7 @@ func TestLiveIsNotWatched(t *testing.T) {
 
 // SPEC 0.5 V0.66 (7): annotations follow failing checks of an open PR.
 func TestAnnotationsFollowFailingChecks(t *testing.T) {
+	t.Parallel()
 	th := &Thread{}
 	notes := []Annotation{{Path: "a.go", Line: 3, Level: "failure", Message: "boom", Check: "lint"}}
 	ChangePRObserved(th, PR{URL: dpr, Repo: "o/r", Number: 7, State: "OPEN", Checks: "fail", Head: "h1", Annotations: notes}, ct0)
@@ -172,6 +179,7 @@ func TestAnnotationsFollowFailingChecks(t *testing.T) {
 // #48, SPEC 0.5 V0.66 (5): the watch ends when its change ends (reverted or
 // abandoned).
 func TestDeployWatchEndsWithItsChange(t *testing.T) {
+	t.Parallel()
 	th, c := mergedThread(t)
 	at := ct0.Add(10 * time.Minute)
 	setPhase(th, c, PhaseReverted, ByAgent, at)

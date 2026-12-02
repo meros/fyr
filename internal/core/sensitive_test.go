@@ -29,6 +29,7 @@ func sensitiveAsk(t *testing.T, url string, now time.Time, args map[string]any) 
 }
 
 func TestSensitiveAskIsNeverAutoApproved(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "  promotes   to production "})
@@ -57,6 +58,7 @@ func TestSensitiveAskIsNeverAutoApproved(t *testing.T) {
 }
 
 func TestSensitiveChangeStaysSensitiveOnALaterAsk(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "promotes to production"})
@@ -72,6 +74,7 @@ func TestSensitiveChangeStaysSensitiveOnALaterAsk(t *testing.T) {
 }
 
 func TestSensitiveLabelBlocksAutoMerge(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := sensitiveAsk(t, url, now, map[string]any{})
@@ -95,6 +98,7 @@ func TestSensitiveLabelBlocksAutoMerge(t *testing.T) {
 }
 
 func TestSensitiveArgMustSayWhy(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
 	th := prThread(t, url, now)
@@ -109,6 +113,7 @@ func TestSensitiveArgMustSayWhy(t *testing.T) {
 }
 
 func TestHasSensitiveLabel(t *testing.T) {
+	t.Parallel()
 	if !HasSensitiveLabel([]string{"bug", " Sensitive "}) || HasSensitiveLabel([]string{"insensitive", "prod"}) {
 		t.Fatal("label match")
 	}

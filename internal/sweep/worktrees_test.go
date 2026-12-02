@@ -43,6 +43,7 @@ func exists(p string) bool {
 }
 
 func TestWorktreeSweepRemovesOnlyIdleCleanKeptWorktreesAndPinsThem(t *testing.T) {
+	t.Parallel()
 	_, _, repo, wt, commit := sweepRepo(t)
 	pushed, merged, build := wt("pushed"), wt("merged"), wt("build")
 	dirty, ahead, env, locked, busy, fresh, awake := wt("dirty"), wt("ahead"), wt("env"), wt("locked"), wt("busy"), wt("fresh"), wt("awake")
@@ -113,6 +114,7 @@ func TestWorktreeSweepRemovesOnlyIdleCleanKeptWorktreesAndPinsThem(t *testing.T)
 }
 
 func TestWorktreeSweepRestoreMakesARemovedWorktreeAgain(t *testing.T) {
+	t.Parallel()
 	_, _, repo, wt, commit := sweepRepo(t)
 	onBranch, detached := wt("on-branch"), wt("detached")
 	for _, p := range []string{onBranch, detached} {
@@ -150,6 +152,7 @@ func TestWorktreeSweepRestoreMakesARemovedWorktreeAgain(t *testing.T) {
 }
 
 func TestWorktreeSweepWithoutAutoOrCwdsRemovesNothing(t *testing.T) {
+	t.Parallel()
 	_, _, repo, wt, commit := sweepRepo(t)
 	p := wt("pushed")
 	commit(p, "x")
@@ -176,6 +179,7 @@ func TestWorktreeSweepWithoutAutoOrCwdsRemovesNothing(t *testing.T) {
 // uncommitted work, and not while another awake thread is on its branch or
 // a process works in it.
 func TestWorktreeSweepRemovesFyrsWorktreeOfAnEndedChange(t *testing.T) {
+	t.Parallel()
 	_, _, repo, wt, commit := sweepRepo(t)
 	landed, recent, dirty, shared, busy, open := wt("landed"), wt("recent"), wt("dirty"), wt("shared"), wt("busy"), wt("open")
 	for _, p := range []string{landed, recent, dirty, shared, busy, open} {

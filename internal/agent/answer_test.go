@@ -22,6 +22,7 @@ func askSession(m *Manager, thread, id string) (*session, chan core.Effect) {
 // A second answer to a question nobody has read yet must return, not
 // block the caller forever.
 func TestAnswerTwiceDoesNotBlock(t *testing.T) {
+	t.Parallel()
 	m := New(rlHost{}, Config{})
 	askSession(m, "t1", "d1")
 	e := core.Effect{Kind: "answer", DecisionID: "d1", Allow: true}
@@ -43,6 +44,7 @@ func TestAnswerTwiceDoesNotBlock(t *testing.T) {
 // The process exit closes every ask channel under the lock (read()); an
 // answer racing it must not panic with "send on closed channel".
 func TestAnswerRacesProcessExit(t *testing.T) {
+	t.Parallel()
 	m := New(rlHost{}, Config{})
 	for i := 0; i < 2000; i++ {
 		s, _ := askSession(m, "t1", "d1")
@@ -68,6 +70,7 @@ func TestAnswerRacesProcessExit(t *testing.T) {
 // V0.ask-cancel: cancelling a question a run waits on puts a cancel on its
 // channel, so the tool call hears a deny and the run goes on.
 func TestCancelAskWithdrawsTheWaitingQuestion(t *testing.T) {
+	t.Parallel()
 	m := New(rlHost{}, Config{})
 	_, ch := askSession(m, "t1", "d1")
 	if err := m.cancelAsk("t1", "d1"); err != nil {
@@ -90,6 +93,7 @@ func TestCancelAskWithdrawsTheWaitingQuestion(t *testing.T) {
 // A skipped question reaches the waiting tool call marked, not as an answer
 // the owner gave.
 func TestAnswerCarriesASkippedQuestion(t *testing.T) {
+	t.Parallel()
 	m := New(rlHost{}, Config{})
 	_, ch := askSession(m, "t1", "d1")
 	e := core.Effect{Kind: core.EffectAnswer, DecisionID: "d1", Answers: map[string]string{"A?": "x"}, Skipped: []string{"B?"}}

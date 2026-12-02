@@ -13,6 +13,7 @@ import (
 )
 
 func TestLinkNameDuringLoad(t *testing.T) {
+	t.Parallel()
 	f := New(Options{}, []HostConfig{{URL: "http://127.0.0.1:1"}})
 	l := f.all()[0]
 	st := map[string]any{"host": "h1", "actions": []any{}, "profiles": []any{}, "deploy": map[string]any{}, "user": "u"}

@@ -31,6 +31,7 @@ func autoDeployIn(a AutoDeployArgs) Input {
 }
 
 func TestAutoDeployApprovesTheAskAndBindsTheCommit(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	th := askDeploy(t, now)
 	asks := AutoDeployAsks(th)
@@ -72,6 +73,7 @@ func TestAutoDeployApprovesTheAskAndBindsTheCommit(t *testing.T) {
 }
 
 func TestAutoDeployHeldAsk(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	th := askDeploy(t, now)
 	for _, a := range []AutoDeployArgs{{Held: "the checkout has uncommitted changes"}, {Wait: true}} {
@@ -98,6 +100,7 @@ func TestAutoDeployHeldAsk(t *testing.T) {
 }
 
 func TestOnlyAnObserverAutoDeploys(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	th := askDeploy(t, now)
 	for _, src := range []Source{FromAgent, FromOwner} {
@@ -136,6 +139,7 @@ func TestAutoDeploySettingIsTheOwners(t *testing.T) {
 // V0.one-tool-vocabulary: only a thread on Fyr's own repo may ask to deploy
 // Fyr; any other thread is told what to call instead.
 func TestFyrDeployOnlyFromFyrsRepo(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 20, 13, 0, 0, 0, time.UTC)
 	th := prThread(t, "https://github.com/acme/app/pull/88", now)
 	_, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
