@@ -49,7 +49,7 @@ import { recordOf } from "./projects.ts";
 import { FolderPickContext } from "./folder-picker.tsx";
 import { HostsContext, ProfilesContext } from "./host-pick-ui.tsx";
 import { HostMarksContext } from "./host-mark-ui.tsx";
-import { DeployBanner } from "./deploy-ui.tsx";
+import { DeployBanner, DeployMark } from "./deploy-ui.tsx";
 import { StallBanner } from "./stall-ui.tsx";
 import { FreezeBanner } from "./freeze-ui.tsx";
 import type { HostId } from "./hostid.ts";
@@ -185,7 +185,7 @@ function App() {
       <FileViewer />
       <AppProviders {...providers}>
       <div class={`${view ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
-        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={() => setDialog("changes")} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} />
+        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={() => setDialog("changes")} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />} />
         <Boundary name="The inbox">
         <Inbox
           sec={sec}

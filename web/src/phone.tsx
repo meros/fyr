@@ -20,7 +20,9 @@ import type { HostId } from "./hostid.ts";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
 import { stripHosts } from "./host-load.ts";
-import { SECTIONS, connLabel, connWords, mergedToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
+import { SECTIONS, bannerDeploy, connLabel, connWords, mergedToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
+import { DeployMark } from "./deploy-ui.tsx";
+import { MOCK_OK_HOLD } from "./api.ts";
 import type { ThreadCommands } from "./commands.ts";
 import { currentDecision } from "./decode.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
@@ -404,6 +406,9 @@ function MInbox(p: PhoneProps) {
             <i />
             <span class="ell">{connLabel(p.store.conn)}</span>
           </span>
+          {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
+              connection here; a press opens a sheet with the sentence (no hover on a phone). */}
+          <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} phone holdOk={MOCK_OK_HOLD} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}
           <LoadStrip hosts={strip} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "load" } })} />

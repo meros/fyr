@@ -16,7 +16,7 @@ export interface DeployProgress {
   host?: string;
 }
 
-type DeployLine = { text: string; tone: "busy" | "ok" | "fail"; more?: string };
+export type DeployLine = { text: string; tone: "busy" | "ok" | "fail"; more?: string };
 
 function minutes(fromIso: string | undefined, now: number): string {
   const t = fromIso ? Date.parse(fromIso) : NaN;
@@ -87,4 +87,12 @@ export function deployShown(p: DeployProgress | null | undefined, line: DeployLi
   const at = p.at ? Date.parse(p.at) : NaN;
   if (!Number.isNaN(at) && now - at > OK_FRESH_MS) return false;
   return seenAt === null || now - seenAt < OK_SHOW_MS;
+}
+
+/** V0.update-off-top: the owner's rule for the top of the window: a line there only when it needs the owner's press or
+ *  something is broken. So the update line sits on top only for a failure and while it waits with Restart now (V0.83);
+ *  a running update and its short success are a quiet mark (the rail's foot on the desktop, the inbox header on the
+ *  phone). */
+export function deployOnTop(p: DeployProgress | null | undefined, line: DeployLine | null, conn: string): boolean {
+  return !!line && (line.tone === "fail" || canRestartNow(p, conn));
 }
