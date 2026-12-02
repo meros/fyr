@@ -114,8 +114,14 @@ func TestProjectLink(t *testing.T) {
 		t.Fatalf("repeat: %d %v", code, again)
 	}
 	// The other front knows the link from the hosts' frames: a second member
-	// on a host that has one is refused there too.
-	eventually(t, "front b sees the link", func() bool { return frontSees(t, fb.URL, onA, link) && frontSees(t, fb.URL, onB, link) })
+	// on a host that has one is refused there too. frontSees reads the live
+	// host through front b; the refusal reads front b's own copy, which its
+	// frames fill a frame later, so the wait covers both
+	// (V0.flaky-project-link).
+	eventually(t, "front b sees the link", func() bool {
+		return frontSees(t, fb.URL, onA, link) && frontSees(t, fb.URL, onB, link) &&
+			copyLink(t, fb.URL, onA) == link && copyLink(t, fb.URL, onB) == link
+	})
 	if code, rep := linkCmd(t, fb.URL, probe(), second, onB); code != 409 {
 		t.Fatalf("a second member on a host: %d %v", code, rep)
 	}
