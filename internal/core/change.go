@@ -558,6 +558,12 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		// (gh pr view) keeps the count the last read saw; threads outlive a push.
 		snap.UnresolvedThreads = c.PR.UnresolvedThreads
 	}
+	if snap.MergeUnknown && c.PR != nil {
+		// V0.mergeable-unknown: GitHub is recomputing mergeable; the last
+		// known answer stays, so UNKNOWN between two CONFLICTING reads is
+		// no "resolved" and no "resolved → conflicting".
+		snap.Conflict = c.PR.Conflict
+	}
 	if p.State == PRMissing && c.PR != nil {
 		// GitHub said nothing about it; what it said before stays.
 		snap.Title, snap.Branch, snap.Head = c.PR.Title, c.PR.Branch, c.PR.Head
@@ -634,9 +640,12 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		// V0.review-correctness (1): no decision (dismissed, or none required).
 		dropObserved(c, CondReview)
 	}
-	if p.Conflict {
+	switch {
+	case p.MergeUnknown:
+		// V0.mergeable-unknown: not known; the condition stays as it was.
+	case p.Conflict:
 		setCondition(c, CondConflict, CondFail, "Merge conflict", ByObserved, now)
-	} else if condition(c, CondConflict) != nil {
+	case condition(c, CondConflict) != nil:
 		setCondition(c, CondConflict, CondOK, "", ByObserved, now)
 	}
 	c.UpdatedAt = now
