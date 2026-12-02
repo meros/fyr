@@ -2,6 +2,7 @@
 # A local merge queue (V0.merge-queue): test many open PRs in one gate run instead of one runner job each.
 #
 #   scripts/merge-queue.sh [-n] <pr>...     # e.g. scripts/merge-queue.sh 796 801 807
+#   scripts/merge-queue.sh [-n] --main      # the gate on origin/main alone; posts nothing
 #
 # It builds a merge train, the branch mq/train-<first pr>: origin/main with each PR's head merged in the order given.
 # A PR that conflicts with main or with the PRs before it is left out and named, and its thread rebases it. It then
@@ -14,25 +15,35 @@
 # tree the gate tested.
 #
 # FYR_MQ_HOST=<ssh host> runs the gate on that host (in ~/.cache/fyr-mq there) instead of here: a host with the Nix
-# store and Chrome, and spare cores. -n builds and checks the train but runs no gate and posts nothing.
+# store and Chrome, and spare cores. -n builds and checks the train but runs no gate and posts nothing. --main runs the
+# gate on main with no PR: Fyr runs it when even a one-PR train fails, so that a gate that fails on main (or cannot run
+# on this host) blames no PR (V0.train-main-baseline).
+#
+# It uses no awk: fyrd's service PATH need not have it (V0.train-main-baseline).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 dry=0
 if [ "${1:-}" = -n ]; then dry=1; shift; fi
-[ $# -gt 0 ] || { sed -n '2,4p' "$0" >&2; exit 2; }
+mainonly=0
+if [ "${1:-}" = --main ]; then mainonly=1; shift; set -- main; fi
+[ $# -gt 0 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 train=mq/train-$1
-wt="$(git rev-parse --git-common-dir)/mq-worktree"
-heads="$(git rev-parse --git-common-dir)/mq-${1}.heads"
+# Absolute: from a main checkout the common dir is a relative .git, which no longer holds after cd "$wt".
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+wt="$common/mq-worktree"
+heads="$common/mq-${1}.heads"
 
 # A PR whose base is not main (a stacked PR) would merge into its parent's branch, not main, so the train's status
 # would not hold for what lands: it is left out until its thread retargets it to main (V0.merge-queue (4)).
+if [ "$mainonly" -eq 0 ]; then
 bases=$(gh pr list --state open --limit 200 --json number,baseRefName -q '.[] | "\(.number) \(.baseRefName)"')
 keep=()
 for n in "$@"; do
-	base=$(awk -v n="$n" '$1 == n {print $2}' <<<"$bases")
+	base=
+	while read -r num b; do [ "$num" != "$n" ] || base=$b; done <<<"$bases"
 	if [ "$base" = main ]; then
 		keep+=("$n")
 	else
@@ -43,9 +54,10 @@ for n in "$@"; do
 done
 [ ${#keep[@]} -gt 0 ] || { echo "merge-queue: no PR to test" >&2; exit 1; }
 set -- "${keep[@]}"
+fi
 
 git fetch -q origin main
-for n in "$@"; do git fetch -q origin "+pull/$n/head:refs/mq/pr-$n"; done
+[ "$mainonly" -eq 1 ] || for n in "$@"; do git fetch -q origin "+pull/$n/head:refs/mq/pr-$n"; done
 [ -d "$wt" ] || git worktree add -q --detach "$wt" origin/main
 cd "$wt"
 git reset -q --hard
@@ -56,7 +68,7 @@ echo "merge-queue: main $main"
 
 : >"$heads"
 left=()
-for n in "$@"; do
+[ "$mainonly" -eq 1 ] || for n in "$@"; do
 	if git merge -q --no-ff --no-edit -m "train: merge #$n" "refs/mq/pr-$n" >/dev/null 2>&1; then
 		echo "$n $(git rev-parse "refs/mq/pr-$n")" >>"$heads"
 	else
@@ -65,8 +77,15 @@ for n in "$@"; do
 	fi
 done
 [ ${#left[@]} -eq 0 ] || echo "merge-queue: left out (conflict; rebase on main after this train): ${left[*]/#/#}"
-[ -s "$heads" ] || { echo "merge-queue: no PR merged cleanly" >&2; exit 1; }
-echo "merge-queue: train $train = main + $(awk '{printf "#%s ", $1}' "$heads")"
+# The PR list, "#1 #2 ", read from the heads file without awk.
+prs=
+while read -r n _; do prs+="#$n "; done <"$heads"
+if [ "$mainonly" -eq 1 ]; then
+	echo "merge-queue: train $train = main alone"
+else
+	[ -s "$heads" ] || { echo "merge-queue: no PR merged cleanly" >&2; exit 1; }
+	echo "merge-queue: train $train = main + $prs"
+fi
 
 nix develop --command bash -c 'go build ./... && go vet ./... && test -z "$(gofmt -l $(git ls-files "*.go"))" &&
 	cd web && npm ci --no-audit --no-fund --silent && npm run -s typecheck'
@@ -92,7 +111,10 @@ if [ -n "${FYR_MQ_HOST:-}" ]; then
 else
 	# One gate at a time on this host, the lock scripts/ci-local.sh holds (V0.fix-flakes).
 	lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fyr-ci-local.lock"
-	(exec 9>>"$lock"; flock 9; bash -c "$gate" 9>&-) 2>&1 | tee "$log"
+	# fyrd's service PATH may have no flock (util-linux) until its module is deployed (V0.train-main-baseline).
+	flock=flock
+	command -v flock >/dev/null || flock="nix shell --inputs-from . nixpkgs#util-linux -c flock"
+	(exec 9>>"$lock"; $flock 9; bash -c "$gate" 9>&-) 2>&1 | tee "$log"
 	rc=${PIPESTATUS[0]}
 fi
 set -e
@@ -101,8 +123,11 @@ if [ "$rc" -ne 0 ]; then
 	echo "merge-queue: the gate FAILED on the train (exit $rc); log $log. No status posted. Bisect by running a shorter train." >&2
 	exit "$rc"
 fi
+if [ "$mainonly" -eq 1 ]; then
+	echo "merge-queue: the gate passed on main alone (${took}s); no status posted"
+	exit 0
+fi
 
-prs=$(awk '{printf "#%s ", $1}' "$heads")
 while read -r n h; do
 	now=$(gh pr view "$n" --json headRefOid -q .headRefOid)
 	if [ "$now" != "$h" ]; then

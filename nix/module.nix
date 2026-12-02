@@ -476,8 +476,10 @@ in
       # warns, and it would reload on every package change too.)
       reloadTriggers = [ configJSON ];
       # nix: self-deploys build with `nix develop <checkout>` (decision 0007).
+      # gawk, util-linux: the merge train's gate script runs under this PATH
+      # (flock; awk for repo scripts), V0.train-main-baseline.
       path = cfg.path ++ (with pkgs; [
-        claude-code git gh openssh nix gnumake bash coreutils gnugrep gnused findutils ripgrep
+        claude-code git gh openssh nix gnumake bash coreutils gnugrep gnused gawk findutils util-linux ripgrep
       ]);
       environment = {
         HOME = home;

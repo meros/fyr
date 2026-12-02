@@ -30,6 +30,10 @@ import (
 // TrainEvery is how often the host looks for a pile-up.
 const TrainEvery = time.Minute
 
+// TrainMainRedHold is how long a repo forms no train after its gate failed on
+// main alone (V0.train-main-baseline).
+const TrainMainRedHold = 30 * time.Minute
+
 // TrainGateTimeout bounds one run of the gate script.
 const TrainGateTimeout = 90 * time.Minute
 
@@ -72,6 +76,10 @@ type trainHost struct {
 	last  map[string]*Train // by repo: the newest that ended
 	seen  map[string]bool   // members a train decided, by Member.Key
 	repos map[string]string // folder → owner/name, "" for none
+	// hold is, by repo, when trains may start again after the gate failed
+	// on main alone (V0.train-main-baseline): no member was decided, so
+	// without it the same train would run again each TrainEvery.
+	hold map[string]time.Time
 	// order is, by repo, the passed members of the newest train, in merge
 	// order (auto-merge follows it), and the main it tested them on.
 	order atomic.Pointer[map[string]trainOrder]
@@ -86,13 +94,17 @@ type trainOrder struct {
 // TrainGateFunc runs the gate on prs in dir; tests replace it.
 type TrainGateFunc func(ctx context.Context, dir string, prs []int) mergetrain.Result
 
-// runTrainScript is the default gate: the repo's scripts/merge-queue.sh.
+// runTrainScript is the default gate: the repo's scripts/merge-queue.sh. No
+// PRs runs it on main alone (--main, V0.train-main-baseline).
 func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Result {
 	ctx, cancel := context.WithTimeout(ctx, TrainGateTimeout)
 	defer cancel()
 	args := make([]string, len(prs))
 	for i, n := range prs {
 		args[i] = strconv.Itoa(n)
+	}
+	if len(prs) == 0 {
+		args = []string{"--main"}
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(dir, mergetrain.Script), args...)
 	cmd.Dir = dir
@@ -134,10 +146,11 @@ func (e *Engine) TrainOnce(ctx context.Context) {
 	cands, dirs := e.trainCandidates()
 	e.train.mu.Lock()
 	seen := maps.Clone(e.train.seen)
+	hold := maps.Clone(e.train.hold)
 	e.train.mu.Unlock()
 	for _, repo := range slices.Sorted(maps.Keys(cands)) {
 		dir := dirs[repo]
-		if dir == "" {
+		if dir == "" || time.Now().Before(hold[repo]) {
 			continue
 		}
 		ms := mergetrain.Form(cands[repo], func(m mergetrain.Member) bool { return seen[m.Key()] })
@@ -265,7 +278,15 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	run := func(part []mergetrain.Member) mergetrain.Result {
 		edit(func() { tr.Runs++ })
 		r := gate(ctx, dir, mergetrain.Numbers(part))
-		log.Printf("merge train %s: %s → ok=%v left=%v err=%v", tr.Name, mergetrain.List(mergetrain.Numbers(part)), r.OK, r.Left, r.Err)
+		what := mergetrain.List(mergetrain.Numbers(part))
+		if len(part) == 0 {
+			what = "main alone"
+		}
+		log.Printf("merge train %s: %s → ok=%v left=%v err=%v", tr.Name, what, r.OK, r.Left, r.Err)
+		if !r.OK || r.Err != nil {
+			// The reason, so a red run is not a bare ok=false (V0.train-main-baseline).
+			log.Printf("merge train %s: %s: the gate's last lines:\n%s", tr.Name, what, lastLines(r.Tail, 20))
+		}
 		return r
 	}
 
@@ -317,6 +338,26 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 		}
 		if r.OK {
 			e.trainPassed(ctx, tr, in[:k])
+		}
+	}
+	// Bisect takes main alone to pass. When even the first member alone
+	// fails, test that, or a gate that is red on main (or cannot run on this
+	// host) would be blamed on the first PR (V0.train-main-baseline).
+	if b.Culprit() == 0 {
+		r := run(nil)
+		if r.Err != nil {
+			e.trainError(tr, in, r.Err.Error())
+			return
+		}
+		if !r.OK {
+			e.train.mu.Lock()
+			if e.train.hold == nil {
+				e.train.hold = map[string]time.Time{}
+			}
+			e.train.hold[repo] = time.Now().Add(TrainMainRedHold)
+			e.train.mu.Unlock()
+			e.trainError(tr, in, fmt.Sprintf("the gate fails on main itself, or could not run on this host: no PR is to blame. No train for %v", TrainMainRedHold))
+			return
 		}
 	}
 	bad := in[b.Culprit()]
@@ -380,6 +421,12 @@ func (e *Engine) cancelRedundantRuns(ctx context.Context, repo string, m mergetr
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// lastLines is the last n lines of s.
+func lastLines(s string, n int) string {
+	ls := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.Join(ls[max(0, len(ls)-n):], "\n")
 }
 
 func (e *Engine) trainError(tr *Train, ms []mergetrain.Member, why string) {
