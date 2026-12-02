@@ -12,6 +12,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -63,7 +64,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 	if in.Kind == core.KindThreadsHandover { // V0.quota-account-out: one press, a thread.handover each
 		return e.threadsHandover(in, a)
 	}
-	if in.Kind == core.KindHostSetupRun { // V0.208: the thread first
+	if in.Kind == hostkinds.KindHostSetupRun { // V0.208: the thread first
 		return e.startHostSetup(in.CmdID)
 	}
 	if in.Kind == core.KindProjectSetupRun { // V0.116: the thread first

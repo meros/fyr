@@ -2,6 +2,7 @@ package engine
 
 import (
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/approval"
 )
 
 const approvalContextEvents = 200
@@ -9,18 +10,18 @@ const approvalContextEvents = 200
 // ApprovalContext reads the project, thread metadata, and recent owner-authored
 // messages for the tool approval judge (V0.tool-approval-judge). It releases
 // e.mu before reading the event log (V0.147).
-func (e *Engine) ApprovalContext(threadID string) core.ApprovalContext {
+func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	e.mu.Lock()
 	t := e.threads[threadID]
 	if t == nil {
 		e.mu.Unlock()
-		return core.ApprovalContext{}
+		return approval.Context{}
 	}
 	var p *core.Project
 	if t.ProjectID != "" {
 		p = e.projects[t.ProjectID]
 	}
-	ac := core.ApprovalContext{
+	ac := approval.Context{
 		AutoJudge:     p.AutoJudgesApprovals(),
 		ThreadTitle:   t.Title,
 		ThreadBranch:  t.Branch,
@@ -48,10 +49,10 @@ func (e *Engine) ApprovalContext(threadID string) core.ApprovalContext {
 			continue
 		}
 		if tr.From == "" {
-			ac.Messages = append(ac.Messages, core.ApprovalMessage{Text: tr.Text})
+			ac.Messages = append(ac.Messages, approval.Message{Text: tr.Text})
 		} else if parent != "" && !parentIncluded && tr.From == "thread:"+parent {
 			parentIncluded = true
-			ac.Messages = append(ac.Messages, core.ApprovalMessage{Text: tr.Text, FromParent: true})
+			ac.Messages = append(ac.Messages, approval.Message{Text: tr.Text, FromParent: true})
 		}
 	}
 	return ac

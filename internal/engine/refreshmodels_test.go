@@ -9,6 +9,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/secrets"
 	"github.com/meros/fyr/internal/store"
@@ -40,7 +41,7 @@ func TestRefreshModelsOwnerCommand(t *testing.T) {
 		t.Fatal(r.Error)
 	}
 	for range 2 {
-		if r := cmd("c1", core.KindRefreshModels, core.Args{"id": "ds"}); !r.OK {
+		if r := cmd("c1", hostkinds.KindRefreshModels, core.Args{"id": "ds"}); !r.OK {
 			t.Fatal(r.Error)
 		}
 	}
@@ -50,7 +51,7 @@ func TestRefreshModelsOwnerCommand(t *testing.T) {
 	if d := reg.List()[0]; len(d.Catalog) != 2 || d.CheckedAt == nil {
 		t.Fatalf("%+v", d)
 	}
-	if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindRefreshModels, Args: core.Args{"id": "ds"}}); err == nil {
+	if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: hostkinds.KindRefreshModels, Args: core.Args{"id": "ds"}}); err == nil {
 		t.Fatal("an agent checked a provider")
 	}
 	if calls != 1 {

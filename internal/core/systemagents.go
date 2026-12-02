@@ -127,3 +127,7 @@ func init() {
 		return Result{Effects: []Effect{{Kind: EffectSystemAgentsSet, Request: &EffectReq{Action: KindSystemAgentsSet, Args: args}}}}, nil
 	}})
 }
+
+// EventDecisionAutoApproved is the quiet timeline event recorded when the
+// approval judge (core/approval) allows a tool call without waking the owner.
+const EventDecisionAutoApproved = "decision.autoApproved"

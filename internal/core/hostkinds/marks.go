@@ -1,6 +1,7 @@
-package core
+package hostkinds
 
 import (
+	"github.com/meros/fyr/internal/core"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,8 +26,8 @@ const (
 	// KindHostSetupRun starts this host's mark setup run (V0.208).
 	KindHostSetupRun = "host.setupRun"
 	// EffectHostMarksSet stores the marks on the host.
-	EffectHostMarksSet EffectKind = "hostMarks.set"
-	maxHostMarks                  = 100
+	EffectHostMarksSet core.EffectKind = "hostMarks.set"
+	maxHostMarks                       = 100
 	// MaxHostIcon bounds an icon: a glyph name or one emoji (a few code points).
 	MaxHostIcon = 24
 )
@@ -37,8 +38,8 @@ var hostColor = regexp.MustCompile(`^[a-z]{1,16}$`)
 // HostIcons are the glyph names of a host's icon, as the clients draw them.
 var HostIcons = []string{"laptop", "monitor", "server", "house", "cloud", "cpu", "database", "terminal", "box"}
 
-// HostMarkBy says who set a mark's icon and colour (V0.208): ByOwner, ByAgent
-// or "". In the owner's set an empty value with ByOwner is the owner's choice
+// HostMarkBy says who set a mark's icon and colour (V0.208): core.ByOwner, core.ByAgent
+// or "". In the owner's set an empty value with core.ByOwner is the owner's choice
 // of the automatic one, which an agent does not replace.
 type HostMarkBy struct {
 	Icon  string `json:"icon,omitempty"`
@@ -49,7 +50,7 @@ type HostMarkBy struct {
 func HostMarkByOf(v any) HostMarkBy {
 	m, _ := v.(map[string]any)
 	who := func(k string) string {
-		if s, _ := m[k].(string); s == ByOwner || s == ByAgent {
+		if s, _ := m[k].(string); s == core.ByOwner || s == core.ByAgent {
 			return s
 		}
 		return ""
@@ -73,11 +74,11 @@ func (b HostMarkBy) Map() map[string]any {
 // owner's (marks from before V0.208 have no by), and so is a cleared field.
 func HostMarkOwned(icon, color string, by HostMarkBy) HostMarkBy {
 	var o HostMarkBy
-	if icon != "" || by.Icon == ByOwner {
-		o.Icon = ByOwner
+	if icon != "" || by.Icon == core.ByOwner {
+		o.Icon = core.ByOwner
 	}
-	if color != "" || by.Color == ByOwner {
-		o.Color = ByOwner
+	if color != "" || by.Color == core.ByOwner {
+		o.Color = core.ByOwner
 	}
 	return o
 }
@@ -98,33 +99,33 @@ func HostMarkOK(id, icon, color string) bool {
 
 func init() {
 	// V0.208: the engine starts the thread first, as for project.setupRun.
-	RegisterKind(&InputKind{Name: KindHostSetupRun, On: RecHost, From: []string{ByOwner, ByObserved}, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }})
-	RegisterKind(&InputKind{Name: KindHostMarksSet, On: RecHost, From: ownerOnly, Await: true, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-		a := mapArgs(in)
+	core.RegisterKind(&core.InputKind{Name: KindHostSetupRun, On: core.RecHost, From: []string{core.ByOwner, core.ByObserved}, Reduce: func(core.Rec, core.Input, time.Time) (core.Result, error) { return core.Result{}, nil }})
+	core.RegisterKind(&core.InputKind{Name: KindHostMarksSet, On: core.RecHost, From: ownerOnly, Await: true, Reduce: func(_ core.Rec, in core.Input, _ time.Time) (core.Result, error) {
+		a := core.MapArgs(in)
 		raw, ok := a["marks"].(map[string]any)
 		if !ok || len(raw) > maxHostMarks {
-			return Result{}, reject(RejectBadArgs, "marks must be an object of at most %d marks by host id", maxHostMarks)
+			return core.Result{}, reject(core.RejectBadArgs, "marks must be an object of at most %d marks by host id", maxHostMarks)
 		}
 		at, err := time.Parse(time.RFC3339Nano, a.Str("at"))
 		if err != nil || at.IsZero() {
-			return Result{}, reject(RejectBadArgs, "at must be the time the owner set the marks (RFC 3339)")
+			return core.Result{}, reject(core.RejectBadArgs, "at must be the time the owner set the marks (RFC 3339)")
 		}
 		marks := map[string]any{}
 		for id, v := range raw {
 			m, ok := v.(map[string]any)
 			if !ok {
-				return Result{}, reject(RejectBadArgs, "the mark of %s must be {icon, color}", id)
+				return core.Result{}, reject(core.RejectBadArgs, "the mark of %s must be {icon, color}", id)
 			}
 			icon, _ := m["icon"].(string)
 			color, _ := m["color"].(string)
 			if !HostMarkOK(id, icon, color) {
-				return Result{}, reject(RejectBadArgs, "the mark of %q: an icon is a glyph name or an emoji, a colour a palette name", id)
+				return core.Result{}, reject(core.RejectBadArgs, "the mark of %q: an icon is a glyph name or an emoji, a colour a palette name", id)
 			}
 			by := HostMarkByOf(m["by"])
-			if by.Icon != ByOwner {
+			if by.Icon != core.ByOwner {
 				by.Icon = ""
 			}
-			if by.Color != ByOwner {
+			if by.Color != core.ByOwner {
 				by.Color = ""
 			}
 			if icon == "" && color == "" && by == (HostMarkBy{}) {
@@ -142,6 +143,6 @@ func init() {
 			}
 			marks[id] = e
 		}
-		return Result{Effects: []Effect{{Kind: EffectHostMarksSet, Request: &EffectReq{Action: KindHostMarksSet, Args: map[string]any{"marks": marks, "at": at.UTC().Format(time.RFC3339Nano)}}}}}, nil
+		return core.Result{Effects: []core.Effect{{Kind: EffectHostMarksSet, Request: &core.EffectReq{Action: KindHostMarksSet, Args: map[string]any{"marks": marks, "at": at.UTC().Format(time.RFC3339Nano)}}}}}, nil
 	}})
 }

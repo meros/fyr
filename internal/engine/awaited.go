@@ -6,6 +6,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // awaited runs one effect of an Await kind and gives the reply its outcome.
@@ -19,21 +20,21 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 		if err := e.Agents.Do(in.Thread, ef); err != nil {
 			return fail(409, err.Error())
 		}
-	case core.EffectDeployNow:
+	case hostkinds.EffectDeployNow:
 		if e.DeployNow == nil {
 			return fail(409, "This host runs no deploy")
 		}
 		if err := e.DeployNow(); err != nil {
 			return fail(409, err.Error())
 		}
-	case core.EffectUpdateNow:
+	case hostkinds.EffectUpdateNow:
 		if e.UpdateNow == nil {
 			return fail(409, "This host has no release source")
 		}
 		if err := e.UpdateNow(); err != nil {
 			return fail(409, err.Error())
 		}
-	case core.EffectHostSetupFix:
+	case hostkinds.EffectHostSetupFix:
 		if e.SetupFix == nil {
 			return fail(409, "This host does not run setup fixes")
 		}
@@ -69,7 +70,7 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(500, err.Error())
 		}
 		reply.Result = e.AutoDeploy()
-	case core.EffectHostOrderSet: // V0.132: the owner's host order, newest wins
+	case hostkinds.EffectHostOrderSet: // V0.132: the owner's host order, newest wins
 		var o HostOrder
 		for _, x := range ef.Request.Args["names"].([]any) {
 			o.Names = append(o.Names, x.(string))
@@ -85,7 +86,7 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(500, err.Error())
 		}
 		reply.Result = kept
-	case core.EffectHostMarksSet: // V0.171: the owner's host marks, newest wins
+	case hostkinds.EffectHostMarksSet: // V0.171: the owner's host marks, newest wins
 		kept, err := e.setHostMarks(hostMarksOf(ef.Request.Args))
 		if err != nil {
 			return fail(500, err.Error())
@@ -192,7 +193,7 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(400, err.Error())
 		}
 		reply.Result = e.SystemAgentsView()
-	case core.EffectProvider:
+	case hostkinds.EffectProvider:
 		if e.Providers == nil {
 			return fail(404, "no providers on this host")
 		}

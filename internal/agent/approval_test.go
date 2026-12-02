@@ -12,6 +12,7 @@ import (
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/approval"
 	"github.com/meros/fyr/internal/provider"
 )
 
@@ -77,7 +78,7 @@ func (h *stubApprovalHost) Thread(id string) (core.Thread, bool) {
 	return core.Thread{ID: id}, true
 }
 
-func newApprovalTestManager(t *testing.T, ad *fakePrinterAdapter, ac core.ApprovalContext, sa core.SystemAgents) (*Manager, *stubApprovalHost, *session) {
+func newApprovalTestManager(t *testing.T, ad *fakePrinterAdapter, ac approval.Context, sa core.SystemAgents) (*Manager, *stubApprovalHost, *session) {
 	t.Helper()
 	h := &stubApprovalHost{}
 	p := provider.Profile{
@@ -97,7 +98,7 @@ func newApprovalTestManager(t *testing.T, ad *fakePrinterAdapter, ac core.Approv
 		ProfileExists:   func(id string) bool { return id == p.ID },
 		SystemAgents:    func() core.SystemAgents { return sa },
 		Adapters:        map[string]cli.Adapter{ad.id: ad},
-		ApprovalContext: func(string) core.ApprovalContext { return ac },
+		ApprovalContext: func(string) approval.Context { return ac },
 		ApprovalTimeout: 500 * time.Millisecond,
 	})
 	s := &session{
@@ -118,14 +119,14 @@ func TestApprovalJudgeAllowsAndCaches(t *testing.T) {
 			return `{"decision":"allow","reason":"Routine go test command"}`, nil
 		},
 	}
-	ac := core.ApprovalContext{
+	ac := approval.Context{
 		AutoJudge:     true,
 		ProjectName:   "acme",
 		ProjectFolder: "/src/acme",
 		ThreadTitle:   "Fix tests",
 		ThreadProfile: agycli.ID,
 		ThreadModel:   "gemini-4-neon",
-		Messages:      []core.ApprovalMessage{{Text: "Run the test suite"}},
+		Messages:      []approval.Message{{Text: "Run the test suite"}},
 	}
 	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 
@@ -214,7 +215,7 @@ func TestApprovalJudgeEscalatesAndFailsClosed(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ad := &fakePrinterAdapter{id: claudecli.ID, models: claudecli.Models, fn: c.fn}
-			ac := core.ApprovalContext{AutoJudge: true, ProjectName: "acme", ThreadProfile: claudecli.ID, ThreadModel: "claude-opus-5-5"}
+			ac := approval.Context{AutoJudge: true, ProjectName: "acme", ThreadProfile: claudecli.ID, ThreadModel: "claude-opus-5-5"}
 			m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 			m.cfg.ApprovalTimeout = 50 * time.Millisecond
 
@@ -248,7 +249,7 @@ func TestApprovalJudgeRespectsGateFirst(t *testing.T) {
 			return "", nil
 		},
 	}
-	ac := core.ApprovalContext{AutoJudge: true, ProjectName: "acme", ThreadProfile: agycli.ID}
+	ac := approval.Context{AutoJudge: true, ProjectName: "acme", ThreadProfile: agycli.ID}
 	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 
 	ans := m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "gh pr merge 42"}})
@@ -271,7 +272,7 @@ func TestApprovalJudgeCancelledMidFlight(t *testing.T) {
 			return "", ctx.Err()
 		},
 	}
-	ac := core.ApprovalContext{AutoJudge: true, ProjectName: "acme", ThreadProfile: agycli.ID}
+	ac := approval.Context{AutoJudge: true, ProjectName: "acme", ThreadProfile: agycli.ID}
 	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 	m.cfg.ApprovalTimeout = 5 * time.Second
 

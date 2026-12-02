@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/approval"
 )
 
 // Decisions (SPEC 4): a permission request becomes a Decision on the
@@ -69,7 +70,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 			if allow {
 				data := map[string]any{
 					"tool":       tool,
-					"summary":    core.ApprovalToolSummary(tool, input),
+					"summary":    approval.ToolSummary(tool, input),
 					"reason":     reason,
 					"durationMs": dur.Milliseconds(),
 				}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/stream"
 )
@@ -69,11 +70,11 @@ func (e *Engine) changeAgentMark(change func(*AgentMark)) error {
 }
 
 // ownerMarkBy is who set this host's mark in the owner's marks it keeps.
-func (e *Engine) ownerMarkBy() core.HostMarkBy {
+func (e *Engine) ownerMarkBy() hostkinds.HostMarkBy {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	m := e.hostMarks.Marks[e.InstallID]
-	return core.HostMarkOwned(m.Icon, m.Color, m.By)
+	return hostkinds.HostMarkOwned(m.Icon, m.Color, m.By)
 }
 
 func (e *Engine) hostSetupBrief() string {
@@ -82,7 +83,7 @@ func (e *Engine) hostSetupBrief() string {
 	b.WriteString("Give this host its mark in Fyr with the tool host_setup {icon?, color?}. Fyr keeps every field the owner set and tells you which; do not try again for those. ")
 	b.WriteString("Do not ask the owner anything, do not change anything on this machine, and finish in a minute or two.\n\n")
 	b.WriteString("1. Look at what this machine is, read-only: its hostname, hostnamectl, /etc/os-release, /sys/class/dmi/id/product_name, and what it mainly runs.\n")
-	b.WriteString("2. Icon: the glyph that fits best (" + strings.Join(core.HostIcons, ", ") + "), or one emoji when the hostname suggests one clearly.\n")
+	b.WriteString("2. Icon: the glyph that fits best (" + strings.Join(hostkinds.HostIcons, ", ") + "), or one emoji when the hostname suggests one clearly.\n")
 	b.WriteString("3. Colour: one of " + strings.Join(core.Palette, ", ") + ", one that suits the machine or its name.\n\n")
 	b.WriteString("End with one line saying what you set and why.")
 	return b.String()
@@ -148,7 +149,7 @@ func (e *Engine) hostSetupTools(s *mcp.Server) {
 		Description: "Set this host's mark in Fyr: its icon and colour. Fyr fills only the fields the owner has not set and says which it kept. " +
 			"icon is a glyph name or one emoji.",
 		Schema: obj(map[string]any{
-			"icon":  str("One of " + strings.Join(core.HostIcons, ", ") + ", or one emoji."),
+			"icon":  str("One of " + strings.Join(hostkinds.HostIcons, ", ") + ", or one emoji."),
 			"color": map[string]any{"type": "string", "enum": core.Palette, "description": "A palette colour."},
 		}),
 		Call: func(_ context.Context, _ string, a map[string]any) (string, error) {
@@ -156,8 +157,8 @@ func (e *Engine) hostSetupTools(s *mcp.Server) {
 			if icon == "" && color == "" {
 				return "", errors.New("give icon or color")
 			}
-			if icon != "" && !core.HostIconOK(icon) {
-				return "", fmt.Errorf("icon must be one of %s, or one emoji", strings.Join(core.HostIcons, ", "))
+			if icon != "" && !hostkinds.HostIconOK(icon) {
+				return "", fmt.Errorf("icon must be one of %s, or one emoji", strings.Join(hostkinds.HostIcons, ", "))
 			}
 			if color != "" && !core.ValidColor(color) {
 				return "", fmt.Errorf("color must be one of %v", core.Palette)
