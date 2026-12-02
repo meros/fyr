@@ -416,8 +416,15 @@ func requestText(action string, args map[string]any, ok, declined bool, text str
 	switch {
 	case ok:
 		status = "succeeded"
+	case declined && text != "" && text != declineLegacy: // V0.decline-reason: the owner's reason, whole
+		return text
 	case declined:
-		status = "was declined by the owner"
+		// V0.decline-reason: a plain decline (an older client) has no reason; asking why costs the owner a press.
+		wait := "wait for the owner's message"
+		if action == FyrMerge {
+			wait += ", or for a new head that needs a new ask"
+		}
+		return fmt.Sprintf("Your change_request %s on %s was declined by the owner: do not ask again and do not ask why; %s.", what, target(args), wait)
 	}
 	return fmt.Sprintf("Your change_request %s on %s %s%s.", what, target(args), status, detail(text))
 }

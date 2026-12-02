@@ -449,3 +449,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .m-lsheet .hq-r{grid-template-columns:28px minmax(0,1fr);font-size:13.5px;line-height:19px}
 .m-lsheet .hq-r .hq-acts{grid-column:2}
 .m-lsheet .hq-acts .btn{min-height:44px;padding:0 16px}
+/* V0.decline-reason: a merge card's Merge, Not yet and Change…; Change… opens one line under them */
+.ui-opt-grid.grid4.chg3{grid-template-columns:1fr 1fr 1fr}
+.decl-chg{display:flex;gap:8px;align-items:center;margin-top:8px;min-width:0}
+.decl-chg .decl-in{flex:1;min-width:0}

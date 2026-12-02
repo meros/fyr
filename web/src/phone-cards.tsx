@@ -1,5 +1,7 @@
 // The phone's decision cards: the ask card, the approval card and their header (split from phone.tsx).
 
+import { CHANGE, CHANGE_DESC } from "./decline.ts";
+import { ChangeLine } from "./decline-ui.tsx";
 import { I } from "./phone-icons.tsx";
 import { haptic } from "./native.ts";
 import { type ComponentChildren } from "preact";
@@ -188,12 +190,19 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
   );
 }
 
-export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean): void }) {
+export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): void }) {
   const [choice, setChoice] = useState<Choice>(null);
-  useEffect(() => setChoice(null), [d.id]);
+  // V0.decline-reason: the line of Change… on a merge ask
+  const [text, setText] = useState("");
+  useEffect(() => (setChoice(null), setText("")), [d.id]);
   const v = approvalView(d, t, prForEffect(t, d));
   const { approval: a, effect: x } = v;
-  const c = allowCommit(d, choice);
+  const c = allowCommit(d, choice, text);
+  const send = () => {
+    if (!c.enabled || !choice) return;
+    haptic("firm");
+    commit(choice === "allow", choice === "change" ? text : undefined);
+  };
   const tile = (value: Choice, label: string, desc: string) => (
     <button type="button" class={cx("ui-opt m-op", choice === value && "on")} role="radio" aria-checked={choice === value} onClick={() => setChoice(value)}>
       <i class="mk" />
@@ -217,12 +226,15 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
             <div class="m-opts" role="radiogroup">
               {tile("allow", v.yes, v.yesDesc)}
               {tile("deny", v.no, v.noDesc)}
+              {v.change && tile("change", CHANGE, CHANGE_DESC)}
             </div>
+            {/* the phone sends from the bottom bar, as its every card does, so the line has no Send of its own */}
+            {choice === "change" && <ChangeLine class="m-chgf" value={text} onInput={setText} onSend={send} onCancel={() => setChoice(null)} sendButton={false} />}
           </div>
         )}
       </Card>
       <div class="m-abar">
-        <Button variant="primary" class="m-bt p" disabled={!c.enabled} onClick={() => choice && (haptic("firm"), commit(choice === "allow"))}>
+        <Button variant="primary" class="m-bt p" disabled={!c.enabled} onClick={send}>
           {c.label}
         </Button>
       </div>

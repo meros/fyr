@@ -1,5 +1,6 @@
 // SPEC 0.5 V0.27: what an effect decision says to a person. The action name and
 // its arguments stay available as details; the card leads with words.
+import { NOT_YET } from "./decline.ts";
 import type { Decision, PullRequest, Thread } from "./types.ts";
 import { headLabel, shortHead } from "./pr.ts";
 
@@ -72,7 +73,7 @@ export function describeEffect(d: Decision, pr?: Pick<PullRequest, "url" | "numb
       why,
       happens: `${METHOD[String(args.method ?? "")] ?? "GitHub merges the branch."}${head ? ` Only commit ${head}: if the branch moved since the agent asked, Fyr refuses.` : ""} The agent gets the result.`,
       yes: headLabel("Merge", head),
-      no: "Not now",
+      no: NOT_YET, // V0.decline-reason: Change… stands beside it (approval-view.ts)
       details,
       ...(typeof args.sensitive === "string" && args.sensitive.trim() ? { sensitive: args.sensitive.trim() } : {}),
     };

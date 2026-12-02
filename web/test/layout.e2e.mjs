@@ -4761,6 +4761,55 @@ section('V0.dialogs-review round 2', async (h) => {
   }
 });
 
+// V0.decline-reason: a merge card's no is Not yet or Change… with one line, on the desktop card and the phone card
+// alike; each sends thread.answer with its reason, and Change its text.
+section('V0.decline-reason', async (h) => {
+  const { send, evaluate, waitFor, settle, navigate, openScreen } = h;
+  const last = `(() => { const c = (window.__fyrCommands || []).filter((x) => x.action === 'thread.answer'); return c.length ? c[c.length - 1].args : null; })()`;
+  const line = "Split the migration into its own PR first";
+  try {
+    await navigate(`${origin}/?mock=1&open=t_effect`, "!!document.querySelector('.ask .decl-op')");
+    const labels = await evaluate(`[...document.querySelectorAll('.ask .ui-opt.op .a')].map((e) => e.textContent.trim())`);
+    check(JSON.stringify(labels) === JSON.stringify(["Merge", "Not yet", "Change…"]), `V0.decline-reason desktop: the merge card's choices are ${JSON.stringify(labels)}`);
+    check(!(await evaluate(`!!document.querySelector('.ask .decl-in')`)), "V0.decline-reason desktop: the line is open before Change… is pressed");
+    await evaluate(`document.querySelector('.ask .decl-op').click()`);
+    await waitFor(`document.activeElement === document.querySelector('.ask .decl-in')`, { what: "the Change… line, focused after the press" });
+    await send("Input.insertText", { text: line });
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await waitFor(`!!${last}`, { what: "the desktop's Change answer", soft: true });
+    const a = await evaluate(last);
+    check(a && a.allow === false && a.reason === "change" && a.text === line, `V0.decline-reason desktop: Change… sent ${JSON.stringify(a)}`);
+    await navigate(`${origin}/?mock=1&open=t_effect`, "!!document.querySelector('.ask .decl-op')");
+    await evaluate(`[...document.querySelectorAll('.ask .ui-opt.op')].find((b) => b.textContent.startsWith('Not yet')).click()`);
+    await waitFor(`!!${last}`, { what: "the desktop's Not yet answer", soft: true });
+    const b = await evaluate(last);
+    check(b && b.allow === false && b.reason === "notyet" && !b.text, `V0.decline-reason desktop: Not yet sent ${JSON.stringify(b)}`);
+  } catch (e) {
+    failures.push(`V0.decline-reason desktop: ${e.message}`);
+  }
+  try {
+    await openScreen({ url: `?mock=1&open=t_effect`, ready: "document.querySelectorAll('.m-ask .m-op').length === 3" }, 390, 844);
+    const labels = await evaluate(`[...document.querySelectorAll('.m-ask .m-op .a')].map((e) => e.textContent.trim())`);
+    check(JSON.stringify(labels) === JSON.stringify(["Merge", "Not yet", "Change…"]), `V0.decline-reason phone: the merge card's choices are ${JSON.stringify(labels)}`);
+    await evaluate(`[...document.querySelectorAll('.m-ask .m-op')].find((b) => b.textContent.startsWith('Change')).click()`);
+    await waitFor(`document.activeElement === document.querySelector('.m-ask .decl-in')`, { what: "the phone's Change… line, focused after the press" });
+    check(await evaluate(`document.querySelector('.m-abar .m-bt').disabled`), "V0.decline-reason phone: Send is on before the line has text");
+    await send("Input.insertText", { text: line });
+    await settle();
+    const box = await evaluate(`(() => { const r = document.querySelector('.m-ask .decl-in').getBoundingClientRect(); return { h: r.height, right: r.right, vw: innerWidth }; })()`);
+    check(box.h >= 43.5 && box.right <= box.vw + 0.5, `V0.decline-reason phone: the line is under 44 px or off the screen ${JSON.stringify(box)}`);
+    await evaluate(`document.querySelector('.m-abar .m-bt').click()`);
+    await waitFor(`!!${last}`, { what: "the phone's Change answer", soft: true });
+    const a = await evaluate(last);
+    check(a && a.allow === false && a.reason === "change" && a.text === line, `V0.decline-reason phone: Change… sent ${JSON.stringify(a)}`);
+  } catch (e) {
+    failures.push(`V0.decline-reason phone: ${e.message}`);
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+});
+
 // V0.dialogs-review, round 3: what its review found by running, kept from coming back. A held Enter that opened the
 // Merge dialog does not merge (real key events: the repeat is the browser's); a phone page reloaded over a layer has
 // no history entry that a Back spends on nothing; the New project step's own buttons are in view above the phone's

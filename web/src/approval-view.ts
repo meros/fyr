@@ -1,6 +1,7 @@
 // The words of an approval or effect card, built once for both fronts (desktop DecisionCard,
 // phone MAllow). Markup stays per front; what the card says does not.
 
+import { declinesWithReason, NOT_YET_DESC } from "./decline.ts";
 import { describeApproval, type ApprovalText } from "./approvals.ts";
 import { decisionCIStale, describeEffect, type EffectText } from "./effects.ts";
 import type { Change, Decision, PullRequest } from "./types.ts";
@@ -21,6 +22,8 @@ interface ApprovalView {
   /** the line under each choice, "" for none */
   yesDesc: string;
   noDesc: string;
+  /** V0.decline-reason: a merge ask's decline also offers Change… with one line of text */
+  change: boolean;
 }
 
 /** Both fronts show the working folder and the host (the more informative of the two older behaviours). */
@@ -28,6 +31,7 @@ export function approvalView(d: Decision, thread: { cwd?: string; host?: string 
   const isApproval = d.kind === "approval";
   const approval = isApproval ? describeApproval(d, thread.cwd ?? "") : null;
   const stale = decisionCIStale({ changes: thread.changes ?? [] }, d); // V0.fresh-ci
+  const change = !isApproval && declinesWithReason(d.effect?.action);
   const effect = isApproval ? null : { ...describeEffect(d, pr), ...(stale ? { ciStale: stale } : {}) };
   return {
     label: effect ? effect.label : "Approval",
@@ -38,6 +42,7 @@ export function approvalView(d: Decision, thread: { cwd?: string; host?: string 
     yes: effect ? effect.yes : "Allow",
     no: effect ? effect.no : "Deny",
     yesDesc: isApproval ? "Run it once." : "",
-    noDesc: isApproval ? "The agent is told no and continues." : "Nothing happens; the agent is told.",
+    noDesc: isApproval ? "The agent is told no and continues." : change ? NOT_YET_DESC : "Nothing happens; the agent is told.",
+    change,
   };
 }

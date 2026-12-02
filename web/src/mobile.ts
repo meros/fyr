@@ -42,11 +42,13 @@ export function askCommit(cs: CardState, d: Decision): Commit {
   return { label: n === 1 ? "Answer" : `Answer · ${left} of ${n} left`, enabled: false, act: "none" };
 }
 
-export type Choice = "allow" | "deny" | null;
+/** V0.decline-reason: "change" is a merge ask's Change…, sent with its line */
+export type Choice = "allow" | "deny" | "change" | null;
 
-export function allowCommit(d: Decision, choice: Choice): Commit {
+export function allowCommit(d: Decision, choice: Choice, text = ""): Commit {
   const approval = d.kind === "approval";
   const e = approval ? null : describeEffect(d);
+  if (choice === "change") return text.trim() ? { label: "Send", enabled: true, act: "submit" } : { label: "Say what to change", enabled: false, act: "none" };
   if (choice === "allow") return { label: e ? e.yes : "Allow", enabled: true, act: "submit" };
   if (choice === "deny") return { label: e ? e.no : "Deny", enabled: true, act: "submit" };
   return { label: e ? "Pick one" : "Allow or deny", enabled: false, act: "none" };

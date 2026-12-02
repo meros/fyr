@@ -122,7 +122,7 @@ func ownerLine(req EffectReq, ok bool, text string) string {
 // a decline, and an old change ask Fyr does not run (review, approve,
 // apply, revert: gone since V0.changes-code-only, but a stored one may still
 // be open), are reported at once; a yes to a Fyr effect runs it.
-func answerEffect(t *Thread, res *Result, req EffectReq, allow bool, now time.Time) {
+func answerEffect(t *Thread, res *Result, req EffectReq, allow bool, decline Decline, now time.Time) {
 	if ask, ok := strings.CutPrefix(req.Action, "change."); ok {
 		title, _ := req.Args["title"].(string)
 		if !allow {
@@ -133,7 +133,7 @@ func answerEffect(t *Thread, res *Result, req EffectReq, allow bool, now time.Ti
 		return
 	}
 	if !allow {
-		report(res, req, false, false, "The user declined it.")
+		report(res, req, false, false, decline.text(req))
 		return
 	}
 	res.Effects = append(res.Effects, Effect{Kind: EffectRun, Allow: true, Request: &req})

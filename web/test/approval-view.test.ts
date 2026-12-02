@@ -28,7 +28,7 @@ test("an effect card takes its words from the effect, has no yes line, and keeps
   assert.equal(v.title, "Merge pull request #15: Fyr v0");
   assert.equal(v.yes, "Merge");
   assert.equal(v.yesDesc, "");
-  assert.equal(v.noDesc, "Nothing happens; the agent is told.");
+  assert.equal(v.noDesc, "The agent waits for you or a new head, and does not ask why."); // V0.decline-reason
   assert.equal(v.host, undefined, "an empty host is no host");
 });
 

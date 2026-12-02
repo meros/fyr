@@ -62,7 +62,7 @@ interface ThreadPaneProps {
   card: CardState | null;
   answerField: AnswerField | null;
   onCard(fn: (cs: CardState) => CardState): void;
-  onAllow(d: Decision, allow: boolean): void;
+  onAllow(d: Decision, allow: boolean, change?: string): void;
   onRun(action: string, args?: Record<string, unknown>): void;
   onSnooze(): void;
   onSend(args: SendArgs): Promise<boolean>;

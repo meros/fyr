@@ -47,7 +47,7 @@ test("approval and Fyr action commits", () => {
   assert.equal(allowCommit(ap, "deny").label, "Deny");
   // SPEC 0.5 V0.27: an effect's buttons are verbs.
   assert.equal(allowCommit(ef, "allow").label, "Merge");
-  assert.equal(allowCommit(ef, "deny").label, "Not now");
+  assert.equal(allowCommit(ef, "deny").label, "Not yet"); // V0.decline-reason
   assert.deepEqual(allowCommit(ef, null), { label: "Pick one", enabled: false, act: "none" });
 });
 

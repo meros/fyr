@@ -92,14 +92,14 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
   };
   /** V0.ask-cancel: close the card without answering; the agent hears why it has no answer. */
   const cancel = async (d: Decision): Promise<boolean> => (view ? (await cmds.run("thread.cancelAsk", [view.id], { decisionId: d.id })) > 0 : false);
-  const allow = async (d: Decision, ok: boolean): Promise<boolean> => {
+  const allow = async (d: Decision, ok: boolean, changeText?: string): Promise<boolean> => {
     if (!view) return false;
     // V0.sensitive-pr: the yes to a sensitive merge asks first, with its reason, in the Merge dialog (V0.dialogs-review:
     // the one every merge asks in).
     const id = view.id;
     const t = threadsRef.current[id];
     const why = ok ? decisionSensitive(t, d) : "";
-    const plain = async () => (await cmds.run("thread.answer", [id], allowArgs(d, ok))) > 0;
+    const plain = async () => (await cmds.run("thread.answer", [id], allowArgs(d, ok, changeText))) > 0;
     if (!why) return plain();
     const args = (d.effect?.args ?? {}) as Record<string, unknown>;
     const pr = t ? threadPrs(t).find((x) => x.url === args.pr) : undefined;

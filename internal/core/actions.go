@@ -424,6 +424,13 @@ func init() {
 			} else {
 				e.Allow, _ = a["allow"].(bool)
 			}
+			var decline Decline
+			if d.Kind == DecisionEffect && !e.Allow {
+				var err error
+				if decline, err = declineOf(a); err != nil {
+					return Result{}, err
+				}
+			}
 			if d.Kind == DecisionEffect {
 				// V0.112: a yes whose effect must wait (a merge on pending
 				// checks) is refused, and the ask stays open.
@@ -443,7 +450,7 @@ func init() {
 			case d.Kind == DecisionEffect:
 				// SPEC 5.10: the agent is not waiting; the owner's answer
 				// settles here, or becomes the Fyr effect it approved.
-				answerEffect(t, &res, *d.Effect, e.Allow, now)
+				answerEffect(t, &res, *d.Effect, e.Allow, decline, now)
 			case d.Kind == DecisionAsk && d.Async:
 				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
 				answered(&res, d, e.Answers, e.Skipped)

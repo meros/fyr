@@ -194,3 +194,5 @@
 .chst.failed{color:var(--signal-ink)}
 .chst a{color:inherit;text-decoration:underline}
 .m-app .qgf .btn{min-height:44px} /* V0.quiet-lift: touch size of Project page on the phone gate; desktop keeps the small button */
+/* V0.decline-reason: Change… opens one line across the need line, under its buttons */
+.chneed .chchgf{flex:1 1 100%;margin-top:0}
