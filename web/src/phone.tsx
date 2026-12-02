@@ -40,6 +40,7 @@ import { PHONE_CHIPS, ThreadChips } from "./thread-chips.tsx";
 import { WaitsStrip } from "./waits-ui.tsx";
 import { pickPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
+import { liveTrain, trainMark } from "./train.ts";
 import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun } from "./runcard.ts";
@@ -250,7 +251,7 @@ export function PhoneApp(p: PhoneProps) {
         <div class="m-screen m-changes">
           <MHeader onBack={p.nav.back} title="Changes" />
           <div class="m-nbody">
-            <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
+            <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
           </div>
         </div>
       )}
@@ -372,6 +373,7 @@ function MInbox(p: PhoneProps) {
   }, [p.list.selecting]);
   const unreadLeft = swept ? sweptUnread(all, p.list.picked) : 0;
   const strip = stripHosts(useLoad(), p.store.hostList);
+  const train = liveTrain(p.store.trains); // V0.train-home
   // V0.162: the button shows while a merged thread can settle; the bulk settle leaves pinned ones out and counts them.
   const { ids: mergedIds, any: canSettleMerged } = mergedToSettle(p.inbox.sec.seen);
 
@@ -413,8 +415,10 @@ function MInbox(p: PhoneProps) {
             onBell={() => p.nav.go({ screen: { name: "settings", page: "device" }, sheet: null })}
             onInstall={p.device.onInstall}
           />
-          <button class="b44" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "menu" } })} aria-label="More">
+          {/* V0.train-home: the phone has no rail, so the rail's train mark on Changes sits on More, which holds Changes. */}
+          <button class="b44 mmore" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "menu" } })} aria-label={train ? `More. ${trainMark(train, p.store.hostList.length > 1)}` : "More"}>
             {I.more}
+            {train && <span class="dbn-spin rtrain" aria-hidden="true" />}
           </button>
         </div>
       )}

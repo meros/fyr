@@ -234,7 +234,7 @@ const SCREENS = [
   { name: "inbox", url: "?mock=rail" },
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
-  { name: "merge train (V0.merge-train)", url: "?mock=rail&train=broke" },
+  { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
   { name: "merge train running", url: "?mock=rail&train=testing&open=t_mapperf", field: ".m-cmp .in" },
   { name: "thread", url: "?mock=rail&open=t_mapperf", field: ".m-cmp .in" },
   { name: "project screen", url: "?mock=rail&project=p_web" },
@@ -1265,6 +1265,44 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
     check(ph.covered.length === 0, `V0.toast-spot phone: the toast covers ${ph.covered.join(", ")}`);
   } catch (e) {
     failures.push(`V0.toast-spot phone: ${e.message}`);
+  }
+});
+
+// V0.train-home: a merge train is not a top line. It stands in the Changes board above the columns, its PRs in merge
+// order, each opening its thread; while it runs the rail's Changes button (the phone's More) carries a mark.
+section("V0.train-home", async ({ send, evaluate, waitFor, navigate, openScreen, tapCenter }) => {
+  const BLOCK = `(() => { const b = document.querySelector('.bdtrain'); if (!b) return null; const r = b.getBoundingClientRect();
+    return { prs: [...b.querySelectorAll('.bdtrow .bdn')].map((e) => e.textContent), states: [...b.querySelectorAll('.bdtms')].map((e) => e.textContent),
+      st: b.querySelector('.bdtst')?.textContent ?? '', first: (() => { const c = document.querySelector('.board > .bdcols, .board > .bdempty'); return !c || !!(b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); })(), in: r.left >= 0 && r.right <= innerWidth + 0.5,
+      rows: [...b.querySelectorAll('.bdtrow')].map((e) => Math.round(e.getBoundingClientRect().height)) }; })()`;
+  const NO_TOP = `![...document.querySelectorAll('.dbn')].some((e) => /Merge train/.test(e.textContent))`;
+  try {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&train=testing`, "!!document.querySelector('.rail .rchg')");
+    check(await evaluate(NO_TOP), "V0.train-home desktop: the train is a top line");
+    const rail = await evaluate(`({ mark: !!document.querySelector('.rail .rchg .rtrain'), title: document.querySelector('.rail .rchg').title })`);
+    check(rail.mark && /Merge train web #412 #415 #418 #420: gate running/.test(rail.title), `V0.train-home desktop: no train mark on Changes (${JSON.stringify(rail)})`);
+    await evaluate(`document.querySelector('.rail .rchg').click()`);
+    await waitFor(`!!document.querySelector('.board .bdtrain')`, { soft: true });
+    const b = await evaluate(BLOCK);
+    check(b && b.first && b.in && b.prs.join(" ") === "#412 #415 #418 #420" && /gate running/.test(b.st), `V0.train-home desktop: the board's train block (${JSON.stringify(b)})`);
+    await navigate(`${origin}/?mock=rail&train=broke`, "!!document.querySelector('.rail .rchg')");
+    check(!(await evaluate(`!!document.querySelector('.rail .rchg .rtrain')`)), "V0.train-home desktop: an ended train keeps its mark on the rail");
+    check(await evaluate(NO_TOP), "V0.train-home desktop: a broken train is a top line");
+  } catch (e) {
+    failures.push(`V0.train-home desktop: ${e.message}`);
+  }
+  try {
+    await openScreen({ url: "?mock=rail&train=testing" }, 390, 844);
+    check(await evaluate(NO_TOP), "V0.train-home phone: the train is a top line");
+    check(await evaluate(`!!document.querySelector('.mmore .rtrain') && /Merge train/.test(document.querySelector('.mmore').getAttribute('aria-label'))`), "V0.train-home phone: no train mark on More");
+    await openScreen({ url: "?mock=rail&train=broke&changes" }, 390, 844);
+    await waitFor(`!!document.querySelector('.board .bdtrain')`, { soft: true });
+    const b = await evaluate(BLOCK);
+    check(b && b.in && b.states.join("|") === "passed|passed|breaks it|conflict: rebase after it lands" && b.rows.every((h) => h >= 44), `V0.train-home phone: the board's train block (${JSON.stringify(b)})`);
+  } catch (e) {
+    failures.push(`V0.train-home phone: ${e.message}`);
   }
 });
 

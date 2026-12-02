@@ -53,7 +53,7 @@ import { DeployBanner } from "./deploy-ui.tsx";
 import { StallBanner } from "./stall-ui.tsx";
 import { FreezeBanner } from "./freeze-ui.tsx";
 import type { HostId } from "./hostid.ts";
-import { TrainBanner } from "./train-ui.tsx";
+import { liveTrain, trainMark } from "./train.ts";
 import { installPress, Pop } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { installTooltips } from "./tooltip-ui.ts";
@@ -143,7 +143,6 @@ function App() {
             <>
               <FreezeBanner hosts={store.hostList} now={now} phone onThaw={thawHost} />
               <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} phone />
-              <TrainBanner trains={store.trains} multiHost={store.hostList.length > 1} phone />
               <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} phone onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
             </>
           }
@@ -180,14 +179,13 @@ function App() {
     <div class="shell">
       <FreezeBanner hosts={store.hostList} now={now} onThaw={thawHost} />
       <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} />
-      <TrainBanner trains={store.trains} multiHost={store.hostList.length > 1} />
       <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
       {ctxMenu}
       <PreviewViewer />
       <FileViewer />
       <AppProviders {...providers}>
       <div class={`${view ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
-        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={() => setDialog("changes")} changesNeeds={needsCount(store.threads)} />
+        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={() => setDialog("changes")} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} />
         <Boundary name="The inbox">
         <Inbox
           sec={sec}
@@ -354,6 +352,7 @@ function App() {
             <ChangesBoard
               threads={store.threads}
               projects={store.projects}
+              trains={store.trains}
               onRun={(id, a, args) => void cmds.run(a, [id], args)}
               visit={api.boardVisit ? () => api.boardVisit!() : undefined}
               onOpenThread={(id) => {

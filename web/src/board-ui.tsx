@@ -15,6 +15,8 @@ import { ProjectIcon } from "./project-ui.tsx";
 import { colorVar } from "./projects.ts";
 import { boardSettledPref, setBoardSettledPref } from "./prefs.ts";
 import { baseName } from "./paths.ts";
+import { TrainBlocks } from "./train-ui.tsx";
+import type { TrainInfo } from "./train.ts";
 import { shortWeekday } from "./format.ts";
 
 interface BoardProps {
@@ -28,6 +30,8 @@ interface BoardProps {
   visit?(): Promise<string | null>;
   /** the clock (tests); Date.now by default */
   now?: number;
+  /** V0.train-home: every host's merge trains, shown above the columns */
+  trains?: TrainInfo[];
 }
 
 /** V0.98 (3): the hour:minute of a done mark, in the owner's own time. */
@@ -103,6 +107,7 @@ export function ChangesBoard(p: BoardProps) {
           </label>
         </div>
       </div>
+      <TrainBlocks trains={p.trains ?? []} threads={p.threads} multiHost={useHosts().hosts.length > 1} onOpenThread={p.onOpenThread} />
       {total === 0 ? (
         <div class="bdempty">{q || projectId ? "No change matches." : "No changes in flight. Agents record them with change_open; Fyr records git branches and PRs itself."}</div>
       ) : total === stale.length ? null : (

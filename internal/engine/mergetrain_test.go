@@ -144,6 +144,22 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	observe(1, core.PRMerged, core.ChecksPass)
 	h.e.nudgeTrainOrder()
 	eventually(t, "#2 merged after #1", func() bool { return h.r.n() == 2 })
+
+	// V0.train-home: the ended train stays on the fronts while a member is
+	// open on its tested head, and goes once all have merged or closed; the
+	// merged culprit's "breaks merge train" goes with its PR.
+	observe(2, core.PRMerged, core.ChecksPass)
+	if ts := h.e.TrainState(); len(ts) != 1 {
+		t.Fatalf("with #3 and #4 open: %+v", ts)
+	}
+	observe(3, core.PRMerged, core.ChecksPass)
+	observe(4, core.PRClosed, core.ChecksPending)
+	if ts := h.e.TrainState(); len(ts) != 0 {
+		t.Fatalf("every member merged or closed, still shown: %+v", ts)
+	}
+	if k := cond(3); k != nil {
+		t.Fatalf("#3 merged, train condition stays: %+v", k)
+	}
 }
 
 // V0.fresh-ci: auto-merge needs a green that saw current main. A stale green

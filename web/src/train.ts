@@ -1,5 +1,5 @@
-// SPEC 8.4, V0.merge-train: a host's merge trains. Fyr runs one when PRs pile up on a repo; the line says which PRs
-// it holds, in merge order, and where it stands.
+// SPEC 8.4, V0.merge-train: a host's merge trains. Fyr runs one when PRs pile up on a repo. V0.train-home: they show in the
+// Changes board (train-ui.tsx), with a mark on the rail's Changes button (the phone's More) while one runs.
 
 export interface TrainMember {
   pr: string;
@@ -59,51 +59,56 @@ export function decodeTrains(raw: unknown, host?: string): TrainInfo[] {
 
 const list = (ns: number[]): string => ns.map((n) => `#${n}`).join(" ");
 
-/** The one train the banner shows: a running one first, else the newest. */
-export function shownTrain(all: TrainInfo[]): TrainInfo | null {
-  const live = (t: TrainInfo) => t.state === "waiting" || t.state === "testing" || t.state === "bisecting";
-  let best: TrainInfo | null = null;
-  for (const t of all) {
-    if (!best || (live(t) && !live(best)) || (live(t) === live(best) && Date.parse(t.updated) > Date.parse(best.updated))) best = t;
-  }
-  return best;
+const isLive = (t: TrainInfo) => t.state === "waiting" || t.state === "testing" || t.state === "bisecting";
+
+/** V0.train-home: a train that runs now (waiting for a slot, testing or bisecting): the rail's mark on Changes. */
+export function liveTrain(all: TrainInfo[]): TrainInfo | null {
+  return all.find(isLive) ?? null;
 }
 
-/** The banner's sentence and its details. `fail`: the train broke or could not run. */
-export function trainLine(t: TrainInfo, multiHost: boolean): { text: string; more: string; fail: boolean; busy: boolean } {
-  const where = multiHost && t.host ? ` on ${t.host}` : "";
-  const repo = t.repo.split("/").pop() || t.repo;
-  const all = list(t.members.map((m) => m.number));
-  const head = `Merge train ${repo} ${all}${where}`;
-  let state: string;
+/** The trains the Changes board shows: running ones first, then the newest. The host keeps an ended train only while a
+ * member is still open on its tested head (V0.train-home). */
+export function boardTrains(all: TrainInfo[]): TrainInfo[] {
+  return [...all].sort((a, b) => Number(isLive(b)) - Number(isLive(a)) || Date.parse(b.updated) - Date.parse(a.updated));
+}
+
+/** Where the train stands, in a few words. `fail`: it broke or could not run; `busy`: it runs. */
+export function trainState(t: TrainInfo): { text: string; fail: boolean; busy: boolean } {
+  let text: string;
   switch (t.state) {
     case "waiting":
-      state = "waiting for a build slot";
+      text = "waiting for a build slot";
       break;
     case "testing":
-      state = "gate running";
+      text = "gate running";
       break;
     case "bisecting":
-      state = `red, finding the PR that breaks it (run ${t.runs})`;
+      text = `red, finding the PR that breaks it (run ${t.runs})`;
       break;
     case "passed":
-      state = `passed; merge in order ${list(t.passed)}`;
+      text = `passed; merges in order ${list(t.passed)}`;
       break;
     case "broke":
-      state = t.culprit ? `broke on #${t.culprit}` + (t.passed.length ? `; ${list(t.passed)} passed` : "") : t.note || "broke";
+      text = t.culprit ? `broke on #${t.culprit}` + (t.passed.length ? `; ${list(t.passed)} passed` : "") : t.note || "broke";
       break;
     default:
-      state = `could not run: ${t.note || t.state}`;
+      text = `could not run: ${t.note || t.state}`;
   }
-  const more = [
-    `Repo: ${t.repo}`,
-    `In order: ${all}`,
-    t.passed.length ? `Passed (merge in this order): ${list(t.passed)}` : "",
-    t.left.length ? `Left out for a conflict (rebase after the train lands): ${list(t.left)}` : "",
-    t.culprit ? `Breaks it: #${t.culprit}${t.note ? ` (${t.note})` : ""}` : "",
-    `Gate runs: ${t.runs}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  return { text: `${head}: ${state}`, more, fail: t.state === "broke" || t.state === "error", busy: t.state === "waiting" || t.state === "testing" || t.state === "bisecting" };
+  return { text, fail: t.state === "broke" || t.state === "error", busy: isLive(t) };
+}
+
+/** One member's place in the train: passed, breaks it, left out for a conflict, or waiting for the gate. */
+export function memberState(t: TrainInfo, n: number): { text: string; tone: "ok" | "fail" | "wait" } {
+  if (t.passed.includes(n)) return { text: "passed", tone: "ok" };
+  if (t.culprit === n) return { text: "breaks it", tone: "fail" };
+  if (t.left.includes(n)) return { text: "conflict: rebase after it lands", tone: "fail" };
+  if (isLive(t)) return { text: "in the gate", tone: "wait" };
+  return { text: "joins the next train", tone: "wait" };
+}
+
+/** The rail's and the phone menu's words for a running train. */
+export function trainMark(t: TrainInfo, multiHost: boolean): string {
+  const repo = t.repo.split("/").pop() || t.repo;
+  const where = multiHost && t.host ? ` on ${t.host}` : "";
+  return `Merge train ${repo} ${list(t.members.map((m) => m.number))}${where}: ${trainState(t).text}`;
 }

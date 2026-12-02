@@ -113,6 +113,13 @@ func migrateDone(t *Thread, now time.Time) bool {
 			at := c.UpdatedAt
 			c.TouchedAt, changed = &at, true
 		}
+		// V0.train-home: a change that landed or ended before a merged PR
+		// dropped its train condition loses it on load.
+		if !c.Phase.InFlight() && condition(c, CondTrain) != nil {
+			n := len(c.Conditions)
+			dropObserved(c, CondTrain)
+			changed = changed || len(c.Conditions) != n
+		}
 		if c.Done != nil {
 			continue
 		}

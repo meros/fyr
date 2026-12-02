@@ -565,21 +565,49 @@ func (e *Engine) setTrain(tr *Train, ended bool) {
 const TrainShown = 2 * time.Hour
 
 // TrainState is what the fronts show: the running train, then the ended ones
-// that still have a member waiting to merge or ended within TrainShown.
+// that ended within TrainShown and still have a member open on the head the
+// train tested (V0.train-home): once every member merged, closed or moved on,
+// the train has nothing left to say.
 func (e *Engine) TrainState() []Train {
 	e.train.mu.Lock()
-	var out []Train
+	var out, ended []Train
 	if e.train.cur != nil {
 		out = append(out, cloneTrain(e.train.cur))
 	}
 	for _, repo := range slices.Sorted(maps.Keys(e.train.last)) {
 		t := e.train.last[repo]
 		if time.Since(t.Updated) < TrainShown && (e.train.cur == nil || e.train.cur.Repo != repo) {
-			out = append(out, cloneTrain(t))
+			ended = append(ended, cloneTrain(t))
 		}
 	}
 	e.train.mu.Unlock()
+	if len(ended) == 0 {
+		return out
+	}
+	// e.mu after the train lock is released: train.mu is never taken under e.mu.
+	e.mu.Lock()
+	for _, t := range ended {
+		if slices.ContainsFunc(t.Members, e.memberOpenLocked) {
+			out = append(out, t)
+		}
+	}
+	e.mu.Unlock()
 	return out
+}
+
+// memberOpenLocked reports that m's PR is still open on the head the train
+// tested. Call it with e.mu held.
+func (e *Engine) memberOpenLocked(m mergetrain.Member) bool {
+	t := e.threads[m.Thread]
+	if t == nil {
+		return false
+	}
+	for i := range t.Changes {
+		if x := t.Changes[i].PR; x != nil && x.URL == m.PR {
+			return x.State == core.PROpen && core.SameHead(x.Head, m.Head)
+		}
+	}
+	return false
 }
 
 func cloneTrain(t *Train) Train {
