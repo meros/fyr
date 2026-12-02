@@ -1101,12 +1101,16 @@ const jobTimes = [];
 // A worker keeps its tab: a new window per job costs Chrome's browser process more than the job (measured: 218
 // windows kept it at 92 % of a core and made the run slower than three tabs). Between jobs the tab goes to
 // about:blank and its origin's storage (localStorage, IndexedDB, caches, service workers) is cleared, so a job still
-// starts from nothing stored.
+// starts from nothing stored, and with a history of one entry.
 async function resetTab(t) {
   await t.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   const blank = t.next("Page.loadEventFired", POLL_CEIL_MS);
   await t.send("Page.navigate", { url: "about:blank" });
   await blank;
+  // V0.layout-fresh-history: a tab's history keeps at most 50 entries. A worker's tab that reached them drops the
+  // oldest on every push, and a Back the page asks for meanwhile can land on the wrong entry (under load). Each job
+  // starts with the one entry it is on.
+  await t.send("Page.resetNavigationHistory");
   await t.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
   t.attached.length = 0;
 }
@@ -5943,9 +5947,6 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   // V0.status-home: the desktop starts on the status screen; the first click opens the first thread in the page's entry.
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.ib .list [data-id]') && !!document.querySelector('.th .home')");
-  // The tab is shared with earlier sections, and Chrome caps history.length at 50: start from an empty history so
-  // three opened threads always add three entries.
-  await send("Page.resetNavigationHistory", {});
   const AT = `(() => ({ marked: document.querySelector('.ib .list [aria-selected="true"]')?.dataset.id ?? null, pane: document.querySelector('.th .tt')?.getAttribute('title') ?? null,
     tab: document.querySelector('.th [role=tab].on')?.textContent ?? null, open: new URLSearchParams(location.search).get('open'), n: history.length }))()`;
   const ids = await evaluate(`[...document.querySelectorAll('.ib .list [data-id]')].map((r) => r.dataset.id)`);
