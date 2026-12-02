@@ -1,10 +1,13 @@
-package cli
+// Package tokens is what a turn used, in Fyr's own shape (decision 0041), in
+// a leaf package so the store and the meter need not import the CLI seam
+// (decision 0045, V0.typed-events-tokens).
+package tokens
 
 // V0.usage-ledger (decision 0041): what a CLI says a turn used, in one
 // shape, so the meter never reads a CLI's own JSON.
 
-// TokenCount is the tokens of one model, by kind.
-type TokenCount struct {
+// Count is the tokens of one model, by kind.
+type Count struct {
 	Input        int64 `json:"input"`
 	Output       int64 `json:"output"`
 	CacheRead    int64 `json:"cacheRead"`
@@ -16,58 +19,58 @@ type TokenCount struct {
 }
 
 // Add returns c + o.
-func (c TokenCount) Add(o TokenCount) TokenCount {
-	return TokenCount{c.Input + o.Input, c.Output + o.Output, c.CacheRead + o.CacheRead, c.CacheWrite5m + o.CacheWrite5m,
+func (c Count) Add(o Count) Count {
+	return Count{c.Input + o.Input, c.Output + o.Output, c.CacheRead + o.CacheRead, c.CacheWrite5m + o.CacheWrite5m,
 		c.CacheWrite1h + o.CacheWrite1h, c.Thinking + o.Thinking, c.WebSearch + o.WebSearch, c.WebFetch + o.WebFetch}
 }
 
 // Sub returns c − o.
-func (c TokenCount) Sub(o TokenCount) TokenCount {
-	return TokenCount{c.Input - o.Input, c.Output - o.Output, c.CacheRead - o.CacheRead, c.CacheWrite5m - o.CacheWrite5m,
+func (c Count) Sub(o Count) Count {
+	return Count{c.Input - o.Input, c.Output - o.Output, c.CacheRead - o.CacheRead, c.CacheWrite5m - o.CacheWrite5m,
 		c.CacheWrite1h - o.CacheWrite1h, c.Thinking - o.Thinking, c.WebSearch - o.WebSearch, c.WebFetch - o.WebFetch}
 }
 
 // Min returns the smaller of c and o in each kind.
-func (c TokenCount) Min(o TokenCount) TokenCount {
+func (c Count) Min(o Count) Count {
 	m := func(a, b int64) int64 {
 		if a < b {
 			return a
 		}
 		return b
 	}
-	return TokenCount{m(c.Input, o.Input), m(c.Output, o.Output), m(c.CacheRead, o.CacheRead), m(c.CacheWrite5m, o.CacheWrite5m),
+	return Count{m(c.Input, o.Input), m(c.Output, o.Output), m(c.CacheRead, o.CacheRead), m(c.CacheWrite5m, o.CacheWrite5m),
 		m(c.CacheWrite1h, o.CacheWrite1h), m(c.Thinking, o.Thinking), m(c.WebSearch, o.WebSearch), m(c.WebFetch, o.WebFetch)}
 }
 
 // Less: some kind of c is below o's (a counter went down).
-func (c TokenCount) Less(o TokenCount) bool {
+func (c Count) Less(o Count) bool {
 	return c.Input < o.Input || c.Output < o.Output || c.CacheRead < o.CacheRead || c.CacheWrite5m < o.CacheWrite5m ||
 		c.CacheWrite1h < o.CacheWrite1h || c.Thinking < o.Thinking || c.WebSearch < o.WebSearch || c.WebFetch < o.WebFetch
 }
 
 // Zero: no tokens and no requests.
-func (c TokenCount) Zero() bool { return c == TokenCount{} }
+func (c Count) Zero() bool { return c == Count{} }
 
-// UsageScope says what a report's Models count.
-type UsageScope string
+// Scope says what a report's Models count.
+type Scope string
 
 const (
 	// Cumulative: everything the session used so far, across processes
 	// that resumed it (claude's result.modelUsage).
-	Cumulative UsageScope = "cumulative"
+	Cumulative Scope = "cumulative"
 	// PerTurn: what this turn used.
-	PerTurn UsageScope = "turn"
+	PerTurn Scope = "turn"
 )
 
-// UsageReport is one result's usage.
-type UsageReport struct {
+// Report is one result's usage.
+type Report struct {
 	ID      string // the result's own id (claude: uuid), "" when it has none
 	Session string
-	Scope   UsageScope
-	Models  map[string]TokenCount // model id → counts
+	Scope   Scope
+	Models  map[string]Count // model id → counts
 	// Main: the main agent's share of this turn, when the CLI says it
 	// (claude: result.usage); nil when it does not.
-	Main *TokenCount
+	Main *Count
 }
 
 // Num reads a JSON number of a map as int64; 0 when absent.

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"github.com/meros/fyr/internal/tokens"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +35,7 @@ func TestSystemJobUsageReachesTheLedger(t *testing.T) {
 		t.Fatalf("print %q %v", out, err)
 	}
 	got := rollup(t, st, "source", "thread", "project", "provider", "account", "model", "part", "trigger")
-	want := cli.TokenCount{Input: 2, Output: 4, CacheWrite5m: 845}
+	want := tokens.Count{Input: 2, Output: 4, CacheWrite5m: 845}
 	if got["job:title|t_1|p_1|acme|a_acme|claude-small|main||"] != want || len(got) != 1 {
 		t.Fatalf("ledger %+v", got)
 	}
@@ -43,7 +44,7 @@ func TestSystemJobUsageReachesTheLedger(t *testing.T) {
 	if _, err := m.printOn(context.Background(), core.JobSearch, "", a, "SYS", "q"); err != nil {
 		t.Fatal(err)
 	}
-	if got := rollup(t, st, "source", "thread"); got["job:search||"] != (cli.TokenCount{Input: 9, Output: 1}) {
+	if got := rollup(t, st, "source", "thread"); got["job:search||"] != (tokens.Count{Input: 9, Output: 1}) {
 		t.Fatalf("search %+v", got)
 	}
 }

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"github.com/meros/fyr/internal/tokens"
 	"log"
 	"strings"
 
@@ -121,7 +122,7 @@ func (m *Manager) meterResult(s *session, res cli.TurnEnded, seq int64) {
 
 // record gives a report its account and writes it; it returns the rows it
 // wrote (none for a report seen before).
-func (m *Manager) record(id string, d usage.Dims, r cli.UsageReport) []store.UsageRow {
+func (m *Manager) record(id string, d usage.Dims, r tokens.Report) []store.UsageRow {
 	if m.cfg.Account != nil {
 		d.Account, d.Billing = m.cfg.Account(d.Provider)
 	}
@@ -146,7 +147,7 @@ func (m *Manager) jobResult(job, thread string, a SystemAgent, ad cli.Adapter, e
 		r := *res.Usage
 		// A print run is one session of one turn, never resumed: no
 		// baseline to keep.
-		r.Scope = cli.PerTurn
+		r.Scope = tokens.PerTurn
 		d := usage.Dims{Source: usage.SourceJob(job), Thread: thread, Provider: a.Profile.ID, Adapter: ad.ID(),
 			MainModel: a.Model, Effort: effort}
 		if t, ok := m.host.Thread(thread); ok && thread != "" {

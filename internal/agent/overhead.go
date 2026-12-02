@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/meros/fyr/internal/tokens"
 	"log"
 	"os"
 	"strings"
@@ -70,7 +71,7 @@ func (o *overhead) add(n int64, fyr bool) {
 }
 
 // request takes a main-agent request the first time its id shows.
-func (o *overhead) request(id string, u *cli.TokenCount, forced bool) {
+func (o *overhead) request(id string, u *tokens.Count, forced bool) {
 	if id == "" || o.seen[id] || u == nil {
 		return
 	}
@@ -306,7 +307,7 @@ func (m *Manager) calibrate(ctx context.Context, model, prompt string, cp cliPro
 		if n := res.Turns; n > 1 {
 			return 0, fmt.Errorf("the probe took %d turns, not one", n)
 		}
-		r.Scope = cli.PerTurn
+		r.Scope = tokens.PerTurn
 		id := r.ID
 		if id == "" {
 			id = newUUID()

@@ -1,6 +1,6 @@
 package agycli
 
-import "github.com/meros/fyr/internal/cli"
+import "github.com/meros/fyr/internal/tokens"
 
 // V0.usage-jobs (decision 0041). Proved against recorded protocol logs: the
 // answer to session/prompt carries usage {inputTokens, outputTokens,
@@ -12,14 +12,14 @@ import "github.com/meros/fyr/internal/cli"
 // thread's.
 
 // usage reads the usage of a session/prompt answer.
-func usage(u map[string]any) (cli.UsageReport, bool) {
+func usage(u map[string]any) (tokens.Report, bool) {
 	if u == nil {
-		return cli.UsageReport{}, false
+		return tokens.Report{}, false
 	}
-	c := cli.TokenCount{Input: cli.Num(u, "inputTokens"), Output: cli.Num(u, "outputTokens"),
-		CacheRead: cli.Num(u, "cachedReadTokens"), CacheWrite5m: cli.Num(u, "cachedWriteTokens"), Thinking: cli.Num(u, "thoughtTokens")}
+	c := tokens.Count{Input: tokens.Num(u, "inputTokens"), Output: tokens.Num(u, "outputTokens"),
+		CacheRead: tokens.Num(u, "cachedReadTokens"), CacheWrite5m: tokens.Num(u, "cachedWriteTokens"), Thinking: tokens.Num(u, "thoughtTokens")}
 	if c.Zero() {
-		return cli.UsageReport{}, false
+		return tokens.Report{}, false
 	}
-	return cli.UsageReport{Scope: cli.PerTurn, Models: map[string]cli.TokenCount{"": c}}, true
+	return tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"": c}}, true
 }

@@ -2,6 +2,7 @@ package claudecli
 
 import (
 	"encoding/json"
+	"github.com/meros/fyr/internal/tokens"
 	"reflect"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func TestStreamJSONTranslate(t *testing.T) {
 			[]cli.Event{cli.BackgroundTasks{Tasks: []cli.Task{{ID: "t1", Description: "d", Type: "local_bash", Background: true, ToolUses: -1, Tokens: -1}}}}},
 		{"result", `{"type":"result","subtype":"success","is_error":false,"result":"all done","duration_ms":2500,"uuid":"r1","session_id":"s1","modelUsage":{"m":{"inputTokens":3}}}`,
 			[]cli.Event{cli.TurnEnded{Text: "all done", Reason: "success", Duration: 2500 * time.Millisecond,
-				Usage: &cli.UsageReport{ID: "r1", Session: "s1", Scope: cli.Cumulative, Models: map[string]cli.TokenCount{"m": {Input: 3}}}}}},
+				Usage: &tokens.Report{ID: "r1", Session: "s1", Scope: tokens.Cumulative, Models: map[string]tokens.Count{"m": {Input: 3}}}}}},
 		{"error result", `{"type":"result","subtype":"error_during_execution","is_error":true}`,
 			[]cli.Event{cli.TurnEnded{IsError: true, Reason: "error_during_execution"}}},
 		{"unknown", `{"type":"stream_event"}`, nil},
@@ -86,7 +87,7 @@ func TestStreamJSONMessage(t *testing.T) {
 	if m.Role != cli.Assistant || m.ID != "msg_1" || m.FromSubagent() || m.Synthetic {
 		t.Fatalf("message %#v", m)
 	}
-	if want := (cli.TokenCount{Input: 10, Output: 5, CacheRead: 100, CacheWrite5m: 20}); m.Request == nil || *m.Request != want {
+	if want := (tokens.Count{Input: 10, Output: 5, CacheRead: 100, CacheWrite5m: 20}); m.Request == nil || *m.Request != want {
 		t.Fatalf("request %#v", m.Request)
 	}
 	if len(m.Blocks) != 4 {
@@ -134,7 +135,7 @@ func TestAPIUsage(t *testing.T) {
 	u := decode(t, `{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":9,
 		"cache_creation":{"ephemeral_5m_input_tokens":4,"ephemeral_1h_input_tokens":5},"output_tokens_details":{"thinking_tokens":6},
 		"server_tool_use":{"web_search_requests":7,"web_fetch_requests":8}}`)
-	want := cli.TokenCount{Input: 1, Output: 2, CacheRead: 3, CacheWrite5m: 4, CacheWrite1h: 5, Thinking: 6, WebSearch: 7, WebFetch: 8}
+	want := tokens.Count{Input: 1, Output: 2, CacheRead: 3, CacheWrite5m: 4, CacheWrite1h: 5, Thinking: 6, WebSearch: 7, WebFetch: 8}
 	if got := APIUsage(u); got != want {
 		t.Fatalf("got %#v", got)
 	}

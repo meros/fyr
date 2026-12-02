@@ -1,9 +1,8 @@
 package agycli
 
 import (
+	"github.com/meros/fyr/internal/tokens"
 	"testing"
-
-	"github.com/meros/fyr/internal/cli"
 )
 
 // V0.usage-jobs: the usage of agy's answer to session/prompt, as the TurnEnded
@@ -12,10 +11,10 @@ func TestUsageReadsResult(t *testing.T) {
 	u := map[string]any{"inputTokens": float64(70), "outputTokens": float64(29),
 		"cachedReadTokens": float64(1500), "cachedWriteTokens": float64(4), "thoughtTokens": float64(15), "totalTokens": float64(1599)}
 	r, ok := usage(u)
-	if !ok || r.Scope != cli.PerTurn || r.Main != nil {
+	if !ok || r.Scope != tokens.PerTurn || r.Main != nil {
 		t.Fatalf("%v %+v", ok, r)
 	}
-	want := cli.TokenCount{Input: 70, Output: 29, CacheRead: 1500, CacheWrite5m: 4, Thinking: 15}
+	want := tokens.Count{Input: 70, Output: 29, CacheRead: 1500, CacheWrite5m: 4, Thinking: 15}
 	if r.Models[""] != want || len(r.Models) != 1 {
 		t.Fatalf("models %+v", r.Models)
 	}

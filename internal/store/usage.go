@@ -4,10 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/tokens"
 	"strings"
 	"time"
-
-	"github.com/meros/fyr/internal/cli"
 )
 
 // V0.usage-ledger (decision 0041): the usage ledger is a measurement kept
@@ -36,7 +35,7 @@ type UsageRow struct {
 	Day                                                        string // the host's local day
 	Source, Trigger, Thread, Project, Provider, Account        string
 	Billing, Adapter, Session, Model, Effort, Part, FyrVersion string
-	cli.TokenCount
+	tokens.Count
 }
 
 // ErrUsageSeen: the report was recorded before (a replayed result).
@@ -131,7 +130,7 @@ type UsageFilter struct {
 type UsageGroup struct {
 	Key     map[string]string `json:"key"`
 	Reports int64             `json:"reports"`
-	cli.TokenCount
+	tokens.Count
 }
 
 // UsageRollup sums the ledger by the given keys (API names).
@@ -192,7 +191,7 @@ func (s *Store) UsageRollup(group []string, f UsageFilter) ([]UsageGroup, error)
 		if err := rows.Scan(dst...); err != nil {
 			return nil, err
 		}
-		g.TokenCount = cli.TokenCount{Input: sums[0].Int64, Output: sums[1].Int64, CacheRead: sums[2].Int64, CacheWrite5m: sums[3].Int64,
+		g.Count = tokens.Count{Input: sums[0].Int64, Output: sums[1].Int64, CacheRead: sums[2].Int64, CacheWrite5m: sums[3].Int64,
 			CacheWrite1h: sums[4].Int64, Thinking: sums[5].Int64, WebSearch: sums[6].Int64, WebFetch: sums[7].Int64}
 		if g.Reports == 0 && len(cols) == 0 {
 			continue // no rows: no group

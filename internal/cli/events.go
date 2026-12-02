@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/meros/fyr/internal/tokens"
 	"time"
 )
 
@@ -70,7 +71,7 @@ type Message struct {
 	Blocks []Block
 	// Request is what the request that wrote this assistant message used,
 	// nil when the CLI does not say (V0.usage-overhead).
-	Request *TokenCount
+	Request *tokens.Count
 	// Text is the whole content of a message whose content is a plain
 	// string, not blocks (a synthetic message).
 	Text string
@@ -150,7 +151,7 @@ type TurnEnded struct {
 	// Turns is how many model turns it took, 0 when not said.
 	Turns int
 	// Usage is the turn's report, nil when the CLI gave none (decision 0041).
-	Usage *UsageReport
+	Usage *tokens.Report
 }
 
 func (SessionStarted) event()  {}
