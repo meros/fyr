@@ -1222,6 +1222,52 @@ try {
 }
 });
 
+// V0.toast-spot: with a thread open the Undo toast hangs under the thread's header, so it covers neither the next-step
+// chips (the next thread's Settle) nor the docked card nor the composer at the conversation's bottom. Desktop: `e`
+// settles the open thread and the next one opens; phone: settle from the ⋯ sheet, then open another thread.
+section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tapCenter, key, openScreen }) => {
+  const SPOT = (sel) => `(() => {
+    const t = document.querySelector('${sel}:not([data-ghost])')?.getBoundingClientRect();
+    const c = document.querySelector('.convo')?.getBoundingClientRect();
+    const hit = (b) => !!t && !!b && b.width > 0 && t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom;
+    const covered = ['.nsteps', '.dockrun', '.cmpw', '.dcard'].filter((q) => [...document.querySelectorAll(q)].some((e) => hit(e.getBoundingClientRect())));
+    return { text: document.querySelector('${sel}')?.textContent ?? '', top: Math.round((t?.top ?? 0) - (c?.top ?? 0)), centre: Math.round(t ? t.left + t.width / 2 - (c.left + c.width / 2) : 9999), covered, url: location.search };
+  })()`;
+  try {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&open=t_e2e`, "!!document.querySelector('.th .convo')");
+    await evaluate(`document.activeElement?.blur()`);
+    await key("e", "KeyE");
+    await waitFor(`/Undo/.test(document.querySelector('.toast')?.textContent ?? '') && !/open=t_e2e/.test(location.search) && !!document.querySelector('.th .convo')`, { soft: true });
+    await settle();
+    const d = await evaluate(SPOT(".toast"));
+    check(/Settled/.test(d.text), `V0.toast-spot desktop: no Undo toast after e (${JSON.stringify(d)})`);
+    check(d.top >= 0 && d.top <= 16 && Math.abs(d.centre) <= 2, `V0.toast-spot desktop: the toast does not hang under the header, centred on the conversation (${JSON.stringify(d)})`);
+    check(d.covered.length === 0, `V0.toast-spot desktop: the toast covers ${d.covered.join(", ")}`);
+  } catch (e) {
+    failures.push(`V0.toast-spot desktop: ${e.message}`);
+  }
+  try {
+    await openScreen({ url: "?mock=rail&open=t_e2e" }, 390, 844);
+    await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
+    await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
+    await waitFor(`!!document.querySelector('.m-strip') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
+    // In the inbox it keeps its place above the bottom bar.
+    const inbox = await evaluate(`(() => { const t = document.querySelector('.m-toast').getBoundingClientRect(), b = document.querySelector('.m-bn').getBoundingClientRect(); return { above: t.bottom <= b.top, spot: document.querySelector('.m-toast').dataset.spot ?? '' }; })()`);
+    check(inbox.above && !inbox.spot, `V0.toast-spot phone: in the inbox the toast is not above the bottom bar (${JSON.stringify(inbox)})`);
+    await evaluate(`document.querySelector('[data-id=t_cards] .m-row, [data-id=t_cards]')?.click()`);
+    await waitFor(`/open=t_cards/.test(location.search) && !!document.querySelector('.m-thread .convo') && !!document.querySelector('.m-toast')`, { soft: true });
+    await settle();
+    const ph = await evaluate(SPOT(".m-toast"));
+    check(/Settled/.test(ph.text), `V0.toast-spot phone: the toast went with the screen change (${JSON.stringify(ph)})`);
+    check(ph.top >= 0 && ph.top <= 16, `V0.toast-spot phone: the toast does not hang under the thread's header (${JSON.stringify(ph)})`);
+    check(ph.covered.length === 0, `V0.toast-spot phone: the toast covers ${ph.covered.join(", ")}`);
+  } catch (e) {
+    failures.push(`V0.toast-spot phone: ${e.message}`);
+  }
+});
+
 // V0.29: a draft survives a reload (a deploy reloads the page); clearing it removes it.
 // V0.native-feel: a sheet follows the finger, goes back from a short drag, closes from a long one, and plays its way out.
 section("V0.native-feel sheet drag", async ({ send, evaluate, openScreen, tapCenter, waitFor }) => {

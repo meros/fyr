@@ -356,6 +356,8 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .kh{display:inline-flex;align-items:center;gap:5px;flex:none}
 .kh.theme{margin-left:auto;font:400 12px/16px var(--mono)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 32px));padding:8px 8px 8px 14px;border-radius:var(--ui-radius-s);border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);font:500 13px/18px var(--ui);box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:30}
+/* V0.toast-spot: with a thread open, script places it under the header (top and left inline); bottom lets go */
+.toast[data-spot=thread]{bottom:auto}
 .toast.err{background:var(--signal-ink);border-color:var(--signal-ink);color:#fff}
 /* V0.toast-theme: the toast follows the theme (light in light mode, dark in dark mode), so its Undo is an ordinary button */
 .toast .btn{height:26px;padding:0 9px}

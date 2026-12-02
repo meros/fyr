@@ -290,6 +290,8 @@ export function DialogScrim({ onClose, onBack, label, cls, scrimCls, role = "dia
 
 const POPS = {
   toast: { from: { opacity: 0, translate: "0 16px", scale: 0.96 }, to: { opacity: 1, translate: "0 0", scale: 1 }, inMs: 320, outMs: 160 },
+  // V0.toast-spot: a toast that hangs under an open thread's header drops down from it instead of rising
+  toastDrop: { from: { opacity: 0, translate: "0 -12px", scale: 0.96 }, to: { opacity: 1, translate: "0 0", scale: 1 }, inMs: 320, outMs: 160 },
   menu: { from: { opacity: 0, scale: 0.96 }, to: { opacity: 1, scale: 1 }, inMs: 140, outMs: 90 },
 };
 
@@ -297,7 +299,7 @@ export function useEnterExit(ref: ElRef, kind: keyof typeof POPS) {
   /* eslint-disable react-hooks/exhaustive-deps -- the enter animation runs once, on mount, and the exit on unmount; kind is fixed for the element's life and ref is a ref */
   useLayoutEffect(() => {
     const el = ref.current!;
-    const p = POPS[kind];
+    const p = kind === "toast" && el.dataset.spot === "thread" ? POPS.toastDrop : POPS[kind];
     if (reducedMotion() || !el.animate) return;
     el.animate([p.from, p.to], { duration: p.inMs, easing: EASE_OUT });
     return () => {
@@ -311,9 +313,21 @@ export function useEnterExit(ref: ElRef, kind: keyof typeof POPS) {
   /* eslint-enable react-hooks/exhaustive-deps */
 }
 
-/** A div that animates in and out with `kind`. */
-export function Pop({ kind, children, ...rest }: { kind: keyof typeof POPS; children: ComponentChildren; class?: string; role?: "status" }) {
+/** A div that animates in and out with `kind`. `place` positions it before it animates in, again when `placeKey`
+ *  changes and when the window is resized (V0.toast-spot). */
+export function Pop({ kind, children, place, placeKey, ...rest }: { kind: keyof typeof POPS; children: ComponentChildren; class?: string; role?: "status"; place?: (el: HTMLElement) => void; placeKey?: unknown }) {
   const ref = useRef<HTMLDivElement>(null);
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  useLayoutEffect(() => {
+    if (placeRef.current) placeRef.current(ref.current!);
+  }, [placeKey]);
+  useEffect(() => {
+    if (!placeRef.current) return;
+    const on = () => placeRef.current?.(ref.current!);
+    addEventListener("resize", on);
+    return () => removeEventListener("resize", on);
+  }, []);
   useEnterExit(ref, kind);
   return (
     <div ref={ref} {...rest}>

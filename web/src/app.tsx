@@ -55,6 +55,7 @@ import { FreezeBanner } from "./freeze-ui.tsx";
 import type { HostId } from "./hostid.ts";
 import { TrainBanner } from "./train-ui.tsx";
 import { installPress, Pop } from "./motion-ui.tsx";
+import { placeToast } from "./toast-spot.ts";
 import { installTooltips } from "./tooltip-ui.ts";
 import { Boundary } from "./boundary.tsx";
 import { HomeScreen } from "./home-ui.tsx";
@@ -297,7 +298,8 @@ function App() {
         </footer>
       )}
       {toast && (
-        <Pop kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status">
+        // V0.toast-spot: with a thread open the toast hangs under its header, off the chips and the composer
+        <Pop kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status" place={(el) => placeToast(el, false)} placeKey={`${view ?? ""}|${listOn}`}>
           <span class="ell">{toast.text}</span>
           {toast.undo && cmds.canUndo() && (
             <button class="btn sm" onClick={() => void cmds.doUndo()}>
