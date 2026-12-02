@@ -1,6 +1,6 @@
 // review 2026-11-15: a control request that times out or fails to write
 // leaves no entry in pending.
-package claude
+package streamjson
 
 import (
 	"context"

@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/hostfs"
 )
 
@@ -40,9 +40,9 @@ func LoginArgs(k LoginKind) (args []string, terminal bool) {
 // open a browser on the host (the link is shown in Fyr's page instead).
 func LoginEnv(base []string, configDir string) []string {
 	if configDir == "" {
-		return cli.LoginEnv(base, claude.CredentialVars)
+		return cli.LoginEnv(base, streamjson.CredentialVars)
 	}
-	return cli.LoginEnv(base, claude.CredentialVars, "CLAUDE_CONFIG_DIR="+hostfs.ExpandHome(configDir, ""))
+	return cli.LoginEnv(base, streamjson.CredentialVars, "CLAUDE_CONFIG_DIR="+hostfs.ExpandHome(configDir, ""))
 }
 
 // loginErrorWords mark a line of a login worth showing (cli.LastErrorLine).

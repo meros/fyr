@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/claude"
-	"github.com/meros/fyr/internal/claude/fake"
+	"github.com/meros/fyr/internal/cli/claudecli/fake"
+	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/runner"
 )
 
@@ -38,7 +38,7 @@ func serve(t *testing.T) *runner.Client {
 	return &runner.Client{Path: sock}
 }
 
-func next(t *testing.T, c *claude.Client) claude.Msg {
+func next(t *testing.T, c *streamjson.Client) streamjson.Msg {
 	t.Helper()
 	select {
 	case m, ok := <-c.Out:
@@ -57,13 +57,13 @@ func next(t *testing.T, c *claude.Client) claude.Msg {
 // and the turn ends.
 func TestProcessSurvivesRestart(t *testing.T) {
 	rc := serve(t)
-	c1, err := claude.Start(claude.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"},
+	c1, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"},
 		Runner: rc, ID: "p1", Meta: []byte(`{"thread":"t1"}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	asked := make(chan struct{}, 1)
-	c1.OnCanUseTool = func(claude.Msg) claude.Msg {
+	c1.OnCanUseTool = func(streamjson.Msg) streamjson.Msg {
 		asked <- struct{}{}
 		select {} // the first fyrd never answers: it dies first
 	}
@@ -73,10 +73,10 @@ func TestProcessSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The first fyrd reads a whole turn but dies before it handles it.
-	c1.SendUser([]claude.Msg{{"type": "text", "text": "hello"}}, "")
+	c1.SendUser([]streamjson.Msg{{"type": "text", "text": "hello"}}, "")
 	for m := next(t, c1); m["type"] != "result"; m = next(t, c1) {
 	}
-	if err := c1.SendUser([]claude.Msg{{"type": "text", "text": "approve"}}, ""); err != nil {
+	if err := c1.SendUser([]streamjson.Msg{{"type": "text", "text": "approve"}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -99,11 +99,11 @@ func TestProcessSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	answered := make(chan string, 1)
-	c2 := claude.Open(conn, nil, func(c *claude.Client) {
-		c.OnCanUseTool = func(req claude.Msg) claude.Msg {
+	c2 := streamjson.Open(conn, nil, func(c *streamjson.Client) {
+		c.OnCanUseTool = func(req streamjson.Msg) streamjson.Msg {
 			tool, _ := req["tool_name"].(string)
 			answered <- tool
-			return claude.Msg{"behavior": "allow", "updatedInput": req["input"]}
+			return streamjson.Msg{"behavior": "allow", "updatedInput": req["input"]}
 		}
 	})
 	var said string
@@ -139,7 +139,7 @@ func TestProcessSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c3 := claude.Open(conn3, nil, nil)
+	c3 := streamjson.Open(conn3, nil, nil)
 	select {
 	case m := <-c3.Out:
 		t.Fatalf("handled output came back: %v", m)
@@ -163,7 +163,7 @@ func TestProcessSurvivesRestart(t *testing.T) {
 // as exited, and its exit reaches the next link.
 func TestExitWhileDetached(t *testing.T) {
 	rc := serve(t)
-	c1, err := claude.Start(claude.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"}, Runner: rc, ID: "p2"})
+	c1, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"}, Runner: rc, ID: "p2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestExitWhileDetached(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := claude.Open(conn, nil, nil)
+	c := streamjson.Open(conn, nil, nil)
 	select {
 	case <-c.Done():
 	case <-time.After(5 * time.Second):
@@ -310,14 +310,14 @@ func TestListSaysInputClosed(t *testing.T) {
 	go srv.Serve()
 	t.Cleanup(func() { srv.Close(time.Second) })
 	rc := &runner.Client{Path: sock}
-	c, err := claude.Start(claude.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"}, Runner: rc, ID: "p142"})
+	c, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"}, Runner: rc, ID: "p142"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The background task outlives the check: the process must still run
 	// when the list is read. A short one (600 ms) let it exit first under
 	// CI load, and InputClosed && !Exited never held again.
-	if err := c.SendUser([]claude.Msg{{"type": "text", "text": "bgwait 60000"}}, "u1"); err != nil {
+	if err := c.SendUser([]streamjson.Msg{{"type": "text", "text": "bgwait 60000"}}, "u1"); err != nil {
 		t.Fatal(err)
 	}
 	for m := next(t, c); m["type"] != "result"; m = next(t, c) {

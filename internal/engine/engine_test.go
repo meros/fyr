@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
-	"github.com/meros/fyr/internal/claude/fake"
+	"github.com/meros/fyr/internal/cli/claudecli/fake"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/mcp"

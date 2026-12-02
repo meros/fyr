@@ -15,8 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/meros/fyr/internal/claude"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/proc"
 	"github.com/meros/fyr/internal/runner"
@@ -105,7 +105,7 @@ func (Adapter) LoginNeed(configDir string, token bool) string {
 
 func (Adapter) Caps() cli.Caps {
 	return cli.Caps{Auth: []cli.AuthKind{cli.CLILogin, cli.APIKey, cli.NoAuth}, Efforts: Efforts, Models: Models,
-		CredentialVars: claude.CredentialVars,
+		CredentialVars: streamjson.CredentialVars,
 		LoginKind:      "claude-account", LoginQuota: quota.KindAnthropic,
 		Logins:               &cli.LoginFolders{Folder: ".claude", ID: "claude", Name: "Claude"},
 		EndpointNeedsBaseURL: true, EndpointListsModels: true, ListsInDefaultDir: true,
@@ -194,7 +194,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	if bin == "" {
 		bin = "claude"
 	}
-	c, err := claude.Start(claude.Spec{Binary: bin, Args: Args(l), Dir: l.Dir, Env: env, Log: l.Log, Cgroup: l.Cgroup, Wrap: l.Wrap,
+	c, err := streamjson.Start(streamjson.Spec{Binary: bin, Args: Args(l), Dir: l.Dir, Env: env, Log: l.Log, Cgroup: l.Cgroup, Wrap: l.Wrap,
 		Runner: l.Runner, ID: l.ProcID, Key: l.RunnerKey, Meta: l.Meta})
 	if err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	}
 	cmd := proc.Command(ctx, bin, printArgs(l.Model, l.Effort, system)...)
 	cmd.Dir = l.Dir
-	cmd.Env = claude.Env(env...) // #167, V0.agent-env
+	cmd.Env = streamjson.Env(env...) // #167, V0.agent-env
 	cmd.Stdin = strings.NewReader(prompt)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
@@ -281,17 +281,17 @@ func printResult(b []byte) (cli.Msg, bool) {
 
 // Reattach speaks to a process the runner kept across a restart (V0.90).
 func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
-	c := claude.Open(p, log, func(c *claude.Client) { wire(c, h) })
+	c := streamjson.Open(p, log, func(c *streamjson.Client) { wire(c, h) })
 	return newSession(c), nil
 }
 
 type session struct {
-	*claude.Client
+	*streamjson.Client
 	events chan cli.Batch
 }
 
 // newSession starts translating c's output.
-func newSession(c *claude.Client) session {
+func newSession(c *streamjson.Client) session {
 	s := session{Client: c, events: make(chan cli.Batch, 64)}
 	go func() {
 		defer close(s.events)

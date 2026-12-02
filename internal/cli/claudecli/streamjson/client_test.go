@@ -1,4 +1,4 @@
-package claude
+package streamjson
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/claude/fake"
+	"github.com/meros/fyr/internal/cli/claudecli/fake"
 )
 
 func TestMain(m *testing.M) {
