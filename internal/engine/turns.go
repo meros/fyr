@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/store"
 )
@@ -170,9 +169,9 @@ func speaker(person, from string) string {
 	switch from {
 	case "", core.OldViewTyped:
 		return person
-	case agent.FromView:
+	case core.FromView:
 		return person + " (live view)"
-	case agent.FromHandover:
+	case core.FromHandover:
 		return "Fyr"
 	}
 	return "Thread " + from

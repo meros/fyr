@@ -131,7 +131,7 @@ func TestHeavyHoldTheOwnersStopEndsTheWait(t *testing.T) {
 	b.mu.Lock()
 	cause := b.cause
 	b.mu.Unlock()
-	if he, ok := cause.(HoldEnded); !ok || he.Drop || !strings.Contains(he.Why, "Stop") {
+	if he, ok := cause.(core.HoldEnded); !ok || he.Drop || !strings.Contains(he.Why, "Stop") {
 		t.Fatalf("cause %#v", cause)
 	}
 }
@@ -152,7 +152,7 @@ func TestHeavyHoldTheProcessEndEndsTheWaitAndDropsThePlace(t *testing.T) {
 	b.mu.Lock()
 	cause := b.cause
 	b.mu.Unlock()
-	if he, ok := cause.(HoldEnded); !ok || !he.Drop {
+	if he, ok := cause.(core.HoldEnded); !ok || !he.Drop {
 		t.Fatalf("cause %#v", cause)
 	}
 }

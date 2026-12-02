@@ -145,7 +145,7 @@ type Config struct {
 	// V0.tool-approval-judge: ApprovalContext reads the project/thread/owner
 	// context for a tool approval request; ApprovalTimeout bounds one judge
 	// call (default 15 s).
-	ApprovalContext func(threadID string) ApprovalContext
+	ApprovalContext func(threadID string) core.ApprovalContext
 	ApprovalTimeout time.Duration
 	// V0.143, the watchdog. AckTimeout: how long a written message may
 	// wait for the CLI's command_lifecycle report (default 60 s);

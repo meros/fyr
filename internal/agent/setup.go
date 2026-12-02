@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/gitwt"
 	"os"
 	"os/exec"
 	"runtime"
@@ -66,7 +67,7 @@ func gitRemotes(dir string) (git, github bool) {
 	}
 	out, _ := gitdiff.Output(ctx, dir, "remote", "-v")
 	for _, l := range strings.Split(out, "\n") {
-		if f := strings.Fields(l); len(f) >= 2 && strings.HasPrefix(NormalizeRemote(f[1]), "github.com/") {
+		if f := strings.Fields(l); len(f) >= 2 && strings.HasPrefix(gitwt.NormalizeRemote(f[1]), "github.com/") {
 			return true, true
 		}
 	}

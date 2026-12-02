@@ -51,6 +51,19 @@ Return "ask" whenever there is real risk, ambiguity, or doubt:
 
 When in doubt, always return "ask".`
 
+// ApprovalContext is the trusted project, thread, and owner-message context
+// fed to the tool approval judge (V0.tool-approval-judge).
+type ApprovalContext struct {
+	AutoJudge     bool
+	ProjectName   string
+	ProjectFolder string
+	ThreadTitle   string
+	ThreadBranch  string
+	ThreadProfile string
+	ThreadModel   string
+	Messages      []ApprovalMessage
+}
+
 // ApprovalMessage is one owner-authored message (or a parent thread's initial
 // brief for a child thread) shown to the approval judge.
 type ApprovalMessage struct {

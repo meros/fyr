@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"github.com/meros/fyr/internal/core"
 )
 
 // V0.heavy-hold-in-call: the gate hook may hold a heavy Bash command until
@@ -15,20 +16,11 @@ import (
 // run unadmitted).
 const GateHookTimeout = 660
 
-// HoldEnded is why a held call's wait ended before its admission: Why for the
-// agent, and Drop when the thread leaves the queue too.
-type HoldEnded struct {
-	Why  string
-	Drop bool
-}
-
-func (h HoldEnded) Error() string { return h.Why }
-
 // The ends of a held call's wait.
 var (
-	holdOwnerMessage = HoldEnded{Why: "the owner's message ended Fyr's wait for room"}
-	holdOwnerStop    = HoldEnded{Why: "the owner pressed Stop, which ended Fyr's wait for room"}
-	holdProcessGone  = HoldEnded{Why: "the agent's process ended", Drop: true}
+	holdOwnerMessage = core.HoldEnded{Why: "the owner's message ended Fyr's wait for room"}
+	holdOwnerStop    = core.HoldEnded{Why: "the owner pressed Stop, which ended Fyr's wait for room"}
+	holdProcessGone  = core.HoldEnded{Why: "the agent's process ended", Drop: true}
 )
 
 // BashAnswer is OnBash's answer: Deny refuses the command with that reason;
@@ -73,7 +65,7 @@ func (m *Manager) holdCall(s *session, toolUse string) (ctx context.Context, don
 
 // endHolds ends every held gate hook of s with why. A process end also ends
 // the ones that come later.
-func (m *Manager) endHolds(s *session, why HoldEnded) {
+func (m *Manager) endHolds(s *session, why core.HoldEnded) {
 	if s == nil {
 		return
 	}

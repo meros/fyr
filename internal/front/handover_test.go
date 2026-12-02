@@ -26,6 +26,7 @@ func TestMain(m *testing.M) {
 		fake.Main()
 		os.Exit(0)
 	}
+	engine.SerialCheckEveryApply = true
 	os.Exit(m.Run())
 }
 

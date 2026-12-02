@@ -12,7 +12,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"testing"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
@@ -451,13 +450,15 @@ func (e *Engine) selfWakeRun(s *staged) *violation {
 // apply is checked.
 const serialEvery = 64
 
-// serialAlways checks every apply: under go test (a benchmark of the
-// production path turns it off).
-var serialAlways = testing.Testing()
+// SerialCheckEveryApply checks every apply instead of every serialEvery-th.
+// Tests turn it on in their TestMain (a benchmark of the production path turns
+// it off again); the daemon leaves it off, so it does not link the testing
+// package (V0.engine-boundaries).
+var SerialCheckEveryApply bool
 
 // serialCheckDue reports whether this apply runs the serialization check.
 func (e *Engine) serialCheckDue() bool {
-	if serialAlways {
+	if SerialCheckEveryApply {
 		return true
 	}
 	c := &e.inv

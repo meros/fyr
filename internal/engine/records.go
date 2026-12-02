@@ -10,19 +10,19 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"maps"
 	"slices"
 	"sort"
 	"strings"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/store"
 )
 
-// GitReader reads checkouts for the git observer. agent.Git reads with git.
+// GitReader reads checkouts for the git observer. gitwt.Git reads with git.
 type GitReader interface {
 	Facts(dir string) core.GitFacts
 	End(dir, branch, base, lastHead string) (gone, merged, known bool)
@@ -32,7 +32,7 @@ func (e *Engine) git() GitReader {
 	if e.Git != nil {
 		return e.Git
 	}
-	return agent.Git{}
+	return gitwt.Git{}
 }
 
 // loadRecords reads the host records and drops records that ended over 30

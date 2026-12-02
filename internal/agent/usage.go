@@ -19,9 +19,9 @@ func triggerOf(e core.Effect) string {
 	switch e.From {
 	case "":
 		return usage.TriggerOwner
-	case FromView:
+	case core.FromView:
 		return usage.TriggerView
-	case FromHandover:
+	case core.FromHandover:
 		return usage.TriggerHandover
 	}
 	return usage.TriggerThread

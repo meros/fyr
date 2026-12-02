@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/gitwt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/mcp"
@@ -538,7 +538,7 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo string, o *core.Cha
 		}
 		from = b.Branch
 	}
-	ws, err := agent.MakeWorktree(ctx, agent.WorktreeReq{Dir: dir, Branch: o.Branch, From: from})
+	ws, err := gitwt.MakeWorktree(ctx, gitwt.WorktreeReq{Dir: dir, Branch: o.Branch, From: from})
 	if err != nil {
 		return err
 	}

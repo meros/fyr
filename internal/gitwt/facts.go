@@ -1,4 +1,4 @@
-package agent
+package gitwt
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 
 // The git observer (#35): branch facts of a checkout.
 
-// gitFacts reads the branch facts of a checkout after a run (SPEC 0.5 V0.2,
+// Facts reads the branch facts of a checkout after a run (SPEC 0.5 V0.2,
 // V0.59 (3)): branch, base, commits ahead of the base, unpushed commits and
 // changed files. Outside git, or on a timeout, only what was read is set.
-func gitFacts(dir string) core.GitFacts {
+func Facts(dir string) core.GitFacts {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	// gitdiff's runner turns optional locks off, so `git status` never takes
@@ -65,7 +65,7 @@ func gitFacts(dir string) core.GitFacts {
 type Git struct{}
 
 // Facts are the branch facts of the checkout at dir.
-func (Git) Facts(dir string) core.GitFacts { return gitFacts(dir) }
+func (Git) Facts(dir string) core.GitFacts { return Facts(dir) }
 
 // End reads whether branch in the checkout at dir is gone, and whether it
 // is merged into base: its tip, or lastHead when it is gone, is an ancestor

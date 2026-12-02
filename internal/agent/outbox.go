@@ -128,9 +128,9 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnd
 		s.results = append(s.results, waiter{e.MessageID, result})
 	}
 	m.mu.Unlock()
-	if e.From == FromHandover {
+	if e.From == core.FromHandover {
 		// V0.45: Fyr's own words, no prefix.
-	} else if e.From == FromView {
+	} else if e.From == core.FromView {
 		// V0.37: a press in the live view; the user pressed it.
 		e.Text = "[From the live view] " + e.Text
 	} else if e.From != "" {

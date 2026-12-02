@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/github"
@@ -66,7 +65,7 @@ type AgentDeps struct {
 	// HandoverIn starts the session of a thread handed in from another host
 	// (the agent manager's 3-rung ladder, V0.trans-host-handover); HandIn
 	// calls it (V0.engine-handin). nil: this host takes no hand-ins.
-	HandoverIn func(threadID string, req agent.HandoverInReq) (agent.HandoverInResult, error)
+	HandoverIn func(threadID string, req core.HandoverInReq) (core.HandoverInResult, error)
 	// AccountOf names the account a profile runs on, as its quota identity
 	// (two profiles on one login give one); nil or "" takes the profile id
 	// (V0.quota-account-out).

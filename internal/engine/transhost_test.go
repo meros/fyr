@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 )
@@ -21,8 +20,8 @@ func TestHandInFiledByTheReduce(t *testing.T) {
 	e, _, _ := bare(t)
 	out := invLog(t, e)
 	e.ProfileExists = func(id string) bool { return id == "claude" }
-	e.HandoverIn = func(string, agent.HandoverInReq) (agent.HandoverInResult, error) {
-		return agent.HandoverInResult{Rung: "resume"}, nil
+	e.HandoverIn = func(string, core.HandoverInReq) (core.HandoverInResult, error) {
+		return core.HandoverInResult{Rung: "resume"}, nil
 	}
 	guardDeps(t, e)
 	acme, beta := t.TempDir(), t.TempDir()
@@ -53,7 +52,7 @@ func TestHandInFiledByTheReduce(t *testing.T) {
 		res, err := e.HandIn(context.Background(), HandInSpec{
 			FromHostID: "h_a", FromHostName: "host-a", FromThreadID: "t_src",
 			Title: "moved", Cwd: sub, ProjectID: c.project, Profile: "claude",
-		}, agent.HandoverInReq{})
+		}, core.HandoverInReq{})
 		if err != nil {
 			t.Fatalf("%s: hand-in: %v", c.name, err)
 		}
@@ -87,22 +86,22 @@ func TestHandInFiledByTheReduce(t *testing.T) {
 func TestHandInRollsBackAndTypesItsErrors(t *testing.T) {
 	e, _, _ := bare(t)
 	spec := HandInSpec{FromHostID: "h_a", FromThreadID: "t_src", Title: "moved", Cwd: t.TempDir(), Profile: "claude"}
-	if _, err := e.HandIn(context.Background(), spec, agent.HandoverInReq{}); !errors.Is(err, ErrHandInUnsupported) {
+	if _, err := e.HandIn(context.Background(), spec, core.HandoverInReq{}); !errors.Is(err, ErrHandInUnsupported) {
 		t.Fatalf("no HandoverIn: %v, want ErrHandInUnsupported", err)
 	}
 	var gotWT string
-	reply := func(string) (agent.HandoverInResult, error) { return agent.HandoverInResult{}, nil }
-	e.HandoverIn = func(tid string, in agent.HandoverInReq) (agent.HandoverInResult, error) {
+	reply := func(string) (core.HandoverInResult, error) { return core.HandoverInResult{}, nil }
+	e.HandoverIn = func(tid string, in core.HandoverInReq) (core.HandoverInResult, error) {
 		gotWT = in.WorktreeNote
 		return reply(tid)
 	}
 	guardDeps(t, e)
 	threads := func() int { e.mu.Lock(); defer e.mu.Unlock(); return len(e.threads) }
 
-	reply = func(string) (agent.HandoverInResult, error) {
-		return agent.HandoverInResult{}, errors.New("no session")
+	reply = func(string) (core.HandoverInResult, error) {
+		return core.HandoverInResult{}, errors.New("no session")
 	}
-	if _, err := e.HandIn(context.Background(), spec, agent.HandoverInReq{WorktreeNote: "stale"}); !errors.Is(err, ErrHandInRefused) || err.Error() != "no session" {
+	if _, err := e.HandIn(context.Background(), spec, core.HandoverInReq{WorktreeNote: "stale"}); !errors.Is(err, ErrHandInRefused) || err.Error() != "no session" {
 		t.Fatalf("refused: %v, want ErrHandInRefused \"no session\"", err)
 	}
 	if n := threads(); n != 0 {
@@ -112,10 +111,10 @@ func TestHandInRollsBackAndTypesItsErrors(t *testing.T) {
 		t.Fatalf("WorktreeNote %q reached the manager; HandIn sets it", gotWT)
 	}
 
-	reply = func(string) (agent.HandoverInResult, error) {
-		return agent.HandoverInResult{NeedBrief: true, Note: "brief"}, nil
+	reply = func(string) (core.HandoverInResult, error) {
+		return core.HandoverInResult{NeedBrief: true, Note: "brief"}, nil
 	}
-	res, err := e.HandIn(context.Background(), spec, agent.HandoverInReq{})
+	res, err := e.HandIn(context.Background(), spec, core.HandoverInReq{})
 	if err != nil || !res.NeedBrief || res.Note != "brief" || res.ThreadID != "" {
 		t.Fatalf("need brief: %+v %v", res, err)
 	}
@@ -131,7 +130,7 @@ func TestHandInRollsBackAndTypesItsErrors(t *testing.T) {
 		"unknown proj":   {HandInSpec{Cwd: spec.Cwd, Profile: "claude", ProjectID: "p_none"}, ErrHandInInvalid},
 		"missing folder": {HandInSpec{Cwd: spec.Cwd + "/nope", Profile: "claude"}, ErrHandInInvalid},
 	} {
-		if _, err := e.HandIn(context.Background(), c.spec, agent.HandoverInReq{}); !errors.Is(err, c.kind) {
+		if _, err := e.HandIn(context.Background(), c.spec, core.HandoverInReq{}); !errors.Is(err, c.kind) {
 			t.Fatalf("%s: %v, want %v", name, err, c.kind)
 		}
 	}
