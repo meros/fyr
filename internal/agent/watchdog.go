@@ -34,6 +34,12 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 			if !waiting {
 				return
 			}
+			// V0.freeze-all: a frozen CLI is not a deaf one, however long
+			// the owner's freeze holds.
+			if m.holding() {
+				time.AfterFunc(m.cfg.AckTimeout, check)
+				return
+			}
 			// V0.153: on a thrashing host a slow CLI is not a deaf one.
 			if ok, _ := m.pressured(); ok && time.Since(sent) < m.cfg.AckTimeout+m.cfg.PressureMaxWait {
 				time.AfterFunc(m.cfg.AckTimeout, check)

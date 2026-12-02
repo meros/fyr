@@ -192,6 +192,9 @@ type State[T, P, F any] struct {
 	// runs, the release it wants, how far behind, the last update and a
 	// release held back; nil on a host without a release source.
 	Update any `json:"update,omitempty"`
+	// Freeze: on a host, the owner's freeze of all work on it (V0.freeze-all):
+	// {on, since}; nil when none holds.
+	Freeze any `json:"freeze,omitempty"`
 }
 
 // Action is an owner action as clients list it.
@@ -214,6 +217,9 @@ type Host struct {
 	Deploy   any   `json:"deploy,omitempty"`
 	// Update is the host's update state (V0.host-updates), as it sent it.
 	Update any `json:"update,omitempty"`
+	// Freeze is the owner's freeze of all work on the host (V0.freeze-all),
+	// as it sent it; nil when none holds.
+	Freeze any `json:"freeze,omitempty"`
 	// Found: not in the config; the roster brought it (a paired install,
 	// V0.retire-discovery; V0.123's tailnet discovery did until then).
 	Found bool `json:"found,omitempty"`

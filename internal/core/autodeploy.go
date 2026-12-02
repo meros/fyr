@@ -17,6 +17,10 @@ const (
 	KindAutoDeploy    = "deploy.autoApproved"
 	// EffectAutoDeploySet stores the owner's setting on the host.
 	EffectAutoDeploySet EffectKind = "autoDeploy.set"
+	// KindFreezeAllSet is the owner's freeze of all work on the host and its
+	// thaw (V0.freeze-all); EffectFreezeAllSet stores it and freezes or thaws.
+	KindFreezeAllSet              = "host.freezeAll"
+	EffectFreezeAllSet EffectKind = "freezeAll.set"
 )
 
 // AutoDeployArgs are what the engine found for one open deploy ask: the
@@ -61,6 +65,14 @@ func init() {
 		return Result{Effects: []Effect{{Kind: EffectAutoDeploySet, Request: &EffectReq{Action: KindAutoDeploySet, Args: map[string]any{"on": on}}}}}, nil
 	}})
 	RegisterKind(&InputKind{Name: KindAutoDeploy, From: observed, Reduce: reduceAutoDeploy})
+	// V0.freeze-all: the owner's freeze of all work on the host.
+	RegisterKind(&InputKind{Name: KindFreezeAllSet, On: RecHost, From: ownerOnly, Await: true, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
+		on, ok := mapArgs(in)["on"].(bool)
+		if !ok {
+			return Result{}, reject(RejectBadArgs, "on must be true or false")
+		}
+		return Result{Effects: []Effect{{Kind: EffectFreezeAllSet, Request: &EffectReq{Action: KindFreezeAllSet, Args: map[string]any{"on": on}}}}}, nil
+	}})
 }
 
 // AutoDeployWait is the line a deploy ask gets while another deploy runs.

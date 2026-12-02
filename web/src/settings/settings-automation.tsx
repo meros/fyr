@@ -7,7 +7,8 @@ import { repoKey, sortRepos } from "../automerge.ts";
 import { updateTrouble, type HostInfo } from "../hosts.ts";
 import { updateState } from "../updates.ts";
 import { type PageRef } from "./settings-nav.ts";
-import { Empty, Group, LoadError, Row, SaveField, Skeleton, Switch } from "./settings-rows.tsx";
+import { ConfirmButton, Empty, Group, LoadError, Row, SaveField, Skeleton, Switch } from "./settings-rows.tsx";
+import { FREEZE_HOW, freezeLine } from "../freeze.ts";
 import { AutoUpdateRow } from "./settings-host-groups.tsx";
 import { type Data } from "./settings-load.ts";
 
@@ -27,6 +28,7 @@ export function AutomationPage({ d, row, hasDeploy, go }: { d: Data; row: HostIn
   const on = d.host.label;
   return (
     <>
+      <FreezeGroup d={d} row={row} />
       {hasDeploy && (
         <Group title="Auto-update" label="Auto-update" how="A release is installed once it has been the newest for 10 minutes. A local build always waits for your press.">
           <AutoUpdateRow d={d} />
@@ -91,5 +93,37 @@ function RepoAdd({ run }: { run(repo: string, on: boolean): Promise<string | nul
     <Row error={err} class="fieldrow">
       <SaveField value="" label="Repo to add" placeholder="owner/repo" mono clears alwaysButton button="Add" onError={setErr} check={(v) => (repoKey(v) ? null : "Write it as owner/repo.")} onSave={(v) => run(repoKey(v), true)} />
     </Row>
+  );
+}
+
+/** V0.freeze-all: the owner's freeze of all work on this host. Freeze asks once in place (ConfirmButton, no dialog);
+ *  Unfreeze is one press, as on the banner. The state comes from the host's row, live. */
+function FreezeGroup({ d, row }: { d: Data; row: HostInfo | undefined }) {
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const f = row?.freeze;
+  const run = async (on: boolean) => {
+    setBusy(true);
+    setErr(await d.runFreeze(on));
+    setBusy(false);
+  };
+  return (
+    <Group title="Freeze all work" label="Freeze all work" how={FREEZE_HOW}>
+      <Row
+        class="freezeall"
+        title={f ? "All work is frozen" : "Freeze all work"}
+        desc={f ? freezeLine(d.host.label, f, false, Date.now()) : `Pause everything on ${d.host.label || "this host"} now, when you need the machine.`}
+        error={err}
+        end={
+          f ? (
+            <button type="button" class="btn" disabled={busy} onClick={() => void run(false)}>
+              {busy ? "Unfreezing…" : "Unfreeze"}
+            </button>
+          ) : (
+            <ConfirmButton label="Freeze" confirm="Freeze all work" disabled={busy} onConfirm={() => void run(true)} />
+          )
+        }
+      />
+    </Group>
   );
 }

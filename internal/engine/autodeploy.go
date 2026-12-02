@@ -73,7 +73,7 @@ func (e *Engine) AutoDeploySweep() {
 // settled: not held for the owner and not approved. Call it with e.mu held.
 func (e *Engine) deployAsks(id string) []core.AutoDeployAsk {
 	t := e.threads[id]
-	if t == nil || len(t.Decisions) == 0 || e.autoDeployOff || e.DeployGate == nil {
+	if t == nil || len(t.Decisions) == 0 || e.autoDeployOff || e.frozenAllSince != nil || e.DeployGate == nil {
 		return nil
 	}
 	var out []core.AutoDeployAsk

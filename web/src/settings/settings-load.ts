@@ -187,6 +187,8 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
         return r.ok ? null : (r.error ?? "That did not work");
       },
       runDeploy: (on: boolean) => command(host, "host.autoDeploy", { on }, () => loadDeploy(host)),
+      /** V0.freeze-all: the state comes back on the host's row (hosts[].freeze), live. */
+      runFreeze: (on: boolean) => command(host, "host.freezeAll", { on }, async () => {}),
       loadUpdates: () => loadUpdates(host),
       runUpdateNow: () => command(host, "host.updateNow", {}, () => loadUpdates(host)),
       runRepo: (repo: string, on: boolean) => command(host, "host.autoMerge", { repo, on }, () => loadRepos(host)),

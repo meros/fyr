@@ -196,6 +196,7 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	w.wireProjects()
 	w.wireHeavy()
 	w.wireGuard()
+	w.eng.ResumeFreezeAll() // V0.freeze-all: a freeze the owner left holds across the restart
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go cfg.watch.run(ctx, cfg.configEvery()) // V0.180: say when the config changed under fyrd

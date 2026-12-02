@@ -28,6 +28,9 @@ func (m *Manager) SetPressure(f func() (bool, string)) {
 
 // pressured says whether the host thrashes now, and why. Not under m.mu.
 func (m *Manager) pressured() (bool, string) {
+	if m.holding() { // V0.freeze-all: the owner froze the work
+		return true, "the owner's freeze"
+	}
 	m.mu.Lock()
 	f := m.cfg.Pressure
 	m.mu.Unlock()

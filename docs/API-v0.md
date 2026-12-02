@@ -418,6 +418,12 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 - Stream `event: update` with the same object when any of it changes. A front keeps the newest per host and serves it as `hosts[].update`, and sends `hosts` again.
 - `host.updateNow` also clears the bad mark (Update now · retry): the release is tried again, and marked again if it fails again. A release that goes live clears it too.
 
+## Freeze all work (V0.freeze-all)
+
+- `host.freezeAll {"on": true|false}` (owner only, its reply waits): freezes or thaws all work on the host. The reply's `result` is `{"on", "since"?}`.
+- `GET /api/state` has `freeze` `{"on": true, "since"}` while the owner's freeze holds; absent otherwise.
+- Stream `event: freeze` `data: {"on", "since"?}` on each change. A front keeps it per host while `on`, serves it as `hosts[].freeze`, and sends `hosts` again.
+
 ## Stalls (SPEC 0.5 V0.147)
 
 - Stream `event: stall` `data: {"at", "what", "file", "exiting"}`: the host's watchdog saw a watched lock held, or a request running, past its limit (`what` names the longest holder; `file` is the goroutine dump on that host). A front adds `"host"`.

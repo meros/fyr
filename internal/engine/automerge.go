@@ -117,6 +117,10 @@ func (e *Engine) AutoMergeRepos() []AutoMergeRepo {
 // ends, or when the owner turns the setting on.
 func (e *Engine) autoApprove(id string) {
 	e.mu.Lock()
+	if e.frozenAllSince != nil { // V0.freeze-all: the asks wait for the thaw
+		e.mu.Unlock()
+		return
+	}
 	t := e.threads[id]
 	var vouches []core.Input
 	if t != nil && len(t.Decisions) > 0 && len(e.autoMerge) > 0 {
