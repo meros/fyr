@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -268,29 +269,40 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 		c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
 	}
 	req := EffectReq{Action: action, Args: a.Args, Reason: a.Reason}
-	if id := openAskLike(r.T, req); id != "" { // a retry: the ask is open already
+	id, older := openAskLike(r.T, req)
+	if id != "" { // a retry: the ask is open already
 		reply.ID, reply.Again = id, true
-		return Result{Reply: reply}, nil
+		return Result{Events: linked, Reply: reply}, nil
+	}
+	if o := askElsewhere(a.Elsewhere, req); o != nil { // V0.merge-ask-one-per-pr (5)
+		reply.ID, reply.Elsewhere = o.ID, o
+		return Result{Events: linked, Reply: reply}, nil
 	}
 	res, err := openRequest(r.T, a.ID, req, now)
 	if err != nil {
 		return Result{}, err
 	}
-	res.Events = append(linked, res.Events...)
+	res.Events = append(append(linked, res.Events...), replaceAsks(r.T, older, a.ID)...)
 	res.Reply = reply
 	return res, nil
 }
 
 // requestedChange is the change a change_request names. A PR URL the thread
 // does not track yet becomes its change, so Fyr watches the PR (it was
-// effect_request's pr.merge, V0.136).
+// effect_request's pr.merge, V0.136): the thread's one open change on that
+// repo that has a branch and no PR yet takes it, else Fyr makes a change for
+// it (V0.merge-ask-one-per-pr (3)).
 func requestedChange(t *Thread, ref string, now time.Time) (*Change, []Event, error) {
 	if c := FindChange(t, ref); c != nil {
 		return c, nil, nil
 	}
 	if url, ok := CanonicalPR(ref); ok {
 		if repo, n := parsePRURL(url); n != 0 {
-			PRObserved(t, PR{URL: url, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}, now)
+			p := PR{URL: url, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}
+			if c := trackingChange(t, repo); c != nil {
+				p.Branch = c.Branch
+			}
+			PRObserved(t, p, now)
 			if c := changeByPR(t, url); c != nil {
 				return c, []Event{{"pr.linked", map[string]any{"url": url}}}, nil
 			}
@@ -299,18 +311,131 @@ func requestedChange(t *Thread, ref string, now time.Time) (*Change, []Event, er
 	return nil, nil, NoChange(ref)
 }
 
+// trackingChange is the thread's one open code change on repo that has a
+// branch and no PR yet, or nil when there is none or more than one: the
+// work a PR the agent names by URL belongs to.
+func trackingChange(t *Thread, repo string) *Change {
+	var found *Change
+	for i := range t.Changes {
+		x := &t.Changes[i]
+		if x.Kind != KindCode || x.Branch == "" || x.PRURL() != "" || x.Phase.Ended() || x.IsDone() || x.Dismissed ||
+			!sameRepo(x.Targets, repoTargets(prTargetRepo(repo))) {
+			continue
+		}
+		if found != nil {
+			return nil
+		}
+		found = x
+	}
+	return found
+}
+
 // openAskLike is the id of the thread's open or held ask for the same effect
 // with the same args, or "" (V0.one-tool-vocabulary): an agent that retries a
-// call whose reply it lost gets the ask it made.
-func openAskLike(t *Thread, req EffectReq) string {
+// call whose reply it lost gets the ask it made. A merge ask is one per PR
+// (V0.merge-ask-one-per-pr): one on the same PR and head (a short SHA names
+// the same commit) with the same method is the same ask, whatever change
+// record it names; the other merge asks on that PR are older, and the new
+// ask replaces them.
+func openAskLike(t *Thread, req EffectReq) (string, []string) {
 	want, _ := json.Marshal(req.Args)
+	var older []string
 	for _, d := range slices.Concat(t.Decisions, t.HeldAsks) {
 		if d.Kind != DecisionEffect || d.Effect == nil || d.Effect.Action != req.Action {
 			continue
 		}
 		if got, _ := json.Marshal(d.Effect.Args); string(got) == string(want) {
-			return d.ID
+			return d.ID, nil
+		}
+		if req.Action != FyrMerge || !samePR(d.Effect.Args["pr"], req.Args["pr"]) {
+			continue
+		}
+		if sameMerge(d.Effect.Args, req.Args) {
+			return d.ID, nil
+		}
+		older = append(older, d.ID)
+	}
+	return "", older
+}
+
+// samePR reports two PR URLs that name one PR.
+func samePR(a, b any) bool {
+	x, _ := a.(string)
+	y, _ := b.(string)
+	cx, okx := CanonicalPR(x)
+	cy, oky := CanonicalPR(y)
+	return okx && oky && strings.EqualFold(cx, cy)
+}
+
+// sameHead reports two heads that name one commit: equal, or one a prefix
+// of at least 7 characters of the other.
+func sameHead(a, b any) bool {
+	x, _ := a.(string)
+	y, _ := b.(string)
+	return SameHead(x, y) || SameHead(y, x)
+}
+
+// sameMerge reports two merge asks on one PR that ask the same: the same
+// head, and the same args besides the change record that names the PR.
+func sameMerge(a, b map[string]any) bool {
+	if !sameHead(a["head"], b["head"]) {
+		return false
+	}
+	rest := func(m map[string]any) string {
+		c := maps.Clone(m)
+		for _, k := range []string{"head", "change", "title", "pr"} {
+			delete(c, k)
+		}
+		if c["method"] == "" || c["method"] == nil {
+			c["method"] = "squash"
+		}
+		out, _ := json.Marshal(c)
+		return string(out)
+	}
+	return rest(a) == rest(b)
+}
+
+// askElsewhere is the other thread's merge ask on the same PR and head as
+// req, or nil (V0.merge-ask-one-per-pr (5)).
+func askElsewhere(others []OtherAsk, req EffectReq) *OtherAsk {
+	if req.Action != FyrMerge {
+		return nil
+	}
+	for i := range others {
+		o := others[i]
+		if samePR(o.PR, req.Args["pr"]) && sameHead(o.Head, req.Args["head"]) {
+			return &o
 		}
 	}
-	return ""
+	return nil
+}
+
+// replaceAsks closes the thread's older asks that the ask by replaced
+// (V0.merge-ask-one-per-pr (2)). The owner sees the new ask instead; the
+// agent made it, so nothing is told.
+func replaceAsks(t *Thread, ids []string, by string) []Event {
+	if len(ids) == 0 {
+		return nil
+	}
+	var evs []Event
+	drop := func(ds []Decision) []Decision {
+		out := ds[:0:0]
+		for _, d := range ds {
+			if !slices.Contains(ids, d.ID) {
+				out = append(out, d)
+				continue
+			}
+			evs = append(evs, Event{"decision.closed", map[string]any{
+				"id": d.ID, "answer": "replaced by a newer ask", "replaced": by,
+				"action": d.Effect.Action, "args": d.Effect.Args,
+			}})
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
+	t.Decisions = drop(t.Decisions)
+	t.HeldAsks = drop(t.HeldAsks)
+	return evs
 }

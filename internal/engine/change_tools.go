@@ -7,6 +7,7 @@ import (
 	"github.com/meros/fyr/internal/gitwt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -150,7 +151,8 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			settle, _ := a["settle"].(bool)
 			out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeRequest, Thread: th,
 				Args: core.ChangeRequest{ID: NewID("d_"), Change: sArg(a, "change"), Ask: ask, Args: args, Reason: sArg(a, "reason"),
-					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th)}})
+					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th),
+					Elsewhere: e.otherMergeAsks(th, ask)}})
 			if err != nil {
 				return "", err
 			}
@@ -161,6 +163,9 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			what := "deploy Fyr"
 			if r.Change != nil {
 				what = fmt.Sprintf("%s %q", ask, r.Change.Title)
+			}
+			if o := r.Elsewhere; o != nil { // V0.merge-ask-one-per-pr (5)
+				return fmt.Sprintf("Not asked again: thread %s already asks the owner to merge this PR at %s (ask %s), and one card is enough. The owner's answer goes to that thread; Fyr tells you here when the PR merges, its CI fails or its head moves. Do not ask again or merge another way.", o.Thread, shortHead(o.Head), o.ID), nil
 			}
 			if r.Again {
 				return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle), nil
@@ -521,4 +526,38 @@ func settleNote(settle bool) string {
 		return ""
 	}
 	return " When it lands Fyr acts as if you called settle_request, and the merge's success does not wake you; a failed, declined or closed merge still does. Do not call settle_request for it."
+}
+
+// otherMergeAsks are the open and held merge asks of the host's other
+// threads, for a merge ask from th (V0.merge-ask-one-per-pr (5)): an ask on
+// the same PR and head is not shown twice.
+func (e *Engine) otherMergeAsks(th string, ask core.ChangeAsk) []core.OtherAsk {
+	if ask != core.AskMerge {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var out []core.OtherAsk
+	for id, t := range e.threads {
+		if id == th || t.ArchivedAt != nil {
+			continue
+		}
+		for _, d := range slices.Concat(t.Decisions, t.HeldAsks) {
+			if d.Kind != core.DecisionEffect || d.Effect == nil || d.Effect.Action != core.FyrMerge {
+				continue
+			}
+			pr, _ := d.Effect.Args["pr"].(string)
+			head, _ := d.Effect.Args["head"].(string)
+			out = append(out, core.OtherAsk{Thread: id, ID: d.ID, PR: pr, Head: head})
+		}
+	}
+	return out
+}
+
+// shortHead is a head as the owner reads it: 7 characters.
+func shortHead(h string) string {
+	if len(h) > 7 {
+		return h[:7]
+	}
+	return h
 }
