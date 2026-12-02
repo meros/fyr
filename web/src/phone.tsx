@@ -10,6 +10,7 @@ import { MNew } from "./phone-new.tsx";
 import { MAsk, MAllow } from "./phone-cards.tsx";
 import { I } from "./phone-icons.tsx";
 import { Pop, SlideMark } from "./motion-ui.tsx";
+import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { SlotQueueSection, useSlotQueue } from "./slot-queue-ui.tsx";
@@ -294,7 +295,8 @@ function MToast(p: PhoneProps & { bottomBar: boolean }) {
     if (title) text = `${verb} “${title}”`;
   }
   return (
-    <Pop kind="toast" class={`m-toast${toast.error ? " err" : ""}${p.bottomBar ? " over-bar" : ""}`} role="status">
+    // V0.toast-spot: on a thread screen the toast hangs under the header, as on the desktop, off the chips and composer
+    <Pop kind="toast" class={`m-toast${toast.error ? " err" : ""}${p.bottomBar ? " over-bar" : ""}`} role="status" place={(el) => placeToast(el, true)} placeKey={p.nav.at.screen.name === "thread" ? p.nav.at.screen.id : p.nav.at.screen.name}>
       <span class="ell">{text}</span>
       {toast.undo && p.commands.canUndo() && (
         <button class="tb" onClick={() => void p.commands.doUndo()}>
