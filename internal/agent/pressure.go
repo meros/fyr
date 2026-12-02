@@ -52,7 +52,7 @@ func (m *Manager) poll() time.Duration {
 // initialize asks the CLI to start. Past InitTimeout it gives up only on
 // a calm host; under pressure it waits on, up to PressureMaxWait more, and
 // the thread says it waits for the machine.
-func (m *Manager) initialize(threadID string, c cli.Session, hooks cli.Msg) (cli.Msg, error) {
+func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints) (cli.Msg, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), m.cfg.InitTimeout+m.cfg.PressureMaxWait)
 	defer cancel()
 	done, exited := make(chan struct{}), make(chan struct{})
@@ -84,7 +84,7 @@ func (m *Manager) initialize(threadID string, c cli.Session, hooks cli.Msg) (cli
 			}
 		}
 	}()
-	answer, err := c.Initialize(ctx, hooks)
+	answer, err := c.Initialize(ctx, cp)
 	close(done)
 	<-exited
 	if waited.Load() {

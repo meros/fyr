@@ -82,7 +82,7 @@ func (s *stubSession) Close() error {
 }
 func (s *stubSession) Kill() { s.Close() }
 
-func (s *stubSession) Initialize(ctx context.Context, _ cli.Msg) (cli.Msg, error) {
+func (s *stubSession) Initialize(ctx context.Context, _ cli.Checkpoints) (cli.Msg, error) {
 	if s.a.gate != nil {
 		select {
 		case <-s.a.gate:

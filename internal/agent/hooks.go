@@ -1,9 +1,9 @@
 package agent
 
 import (
-	"fmt"
 	"github.com/meros/fyr/internal/cli"
 	"strings"
+	"time"
 
 	"github.com/meros/fyr/internal/core"
 )
@@ -45,81 +45,78 @@ func (m *Manager) feed(threadID string) error {
 	return m.sendAs(threadID, core.Effect{Kind: core.EffectSend, Text: core.NoticeText(ns)}, nil, noticeTrigger(ns))
 }
 
-// hook answers a hook callback of s's process by its callback id. The
-// feed's notices are for the thread's own agent (#49): a hook input that
-// names a subagent (the CLI adds agent_id and agent_type to the input of a
-// tool call made inside one) takes nothing and leaves the queue as it is;
-// it gets only what waits for that subagent (V0.subagent-admission). The
-// check covers the Stop hook too. A subagent's stop is SubagentStop.
-func (m *Manager) hook(s *session, id string, in cli.Msg) cli.Msg {
-	sub, _ := in["agent_id"].(string)
-	if id == "substop" {
-		m.subagentStopped(s, sub)
-		return nil
-	}
-	m.subagentSeen(s, sub)
-	switch id {
-	case "view", "viewnudge":
-		if id == "viewnudge" {
-			u, _ := in["tool_use_id"].(string)
-			m.toolDone(s, u)
-		}
-		if sub != "" {
-			if id == "viewnudge" {
-				return m.subagentNote(s, sub)
+// handlers are the callbacks of s's process. The feed's notices are for
+// the thread's own agent (#49): a callback that names a subagent (the CLI
+// names the subagent of a tool call made inside one) takes nothing and
+// leaves the queue as it is; it gets only what waits for that subagent
+// (V0.subagent-admission). The check covers the Stop too. A subagent's stop
+// is SubagentStop.
+func (m *Manager) handlers(s *session) cli.Handlers {
+	return cli.Handlers{
+		Permission: func(r cli.PermissionRequest) cli.PermissionReply { return m.permission(s, r) },
+		Cancel:     func(reqID string) { m.cancelRequest(s, reqID) },
+		BeforeTool: func(c cli.ToolCheck) cli.Verdict {
+			m.subagentSeen(s, c.Agent)
+			return m.beforeTool(s, c)
+		},
+		AfterTool: func(d cli.ToolDone) string {
+			m.subagentSeen(s, d.Agent)
+			m.toolDone(s, d.ToolUseID)
+			if d.Agent != "" {
+				return m.subagentNote(s, d.Agent)
 			}
-			return nil
-		}
-		if id == "view" {
-			return m.stopHook(s, in)
-		}
-		return m.toolHook(s)
-	case "compact":
-		return m.compactHook(s)
+			return m.toolHook(s)
+		},
+		Stop: func(c cli.StopCheck) string {
+			m.subagentSeen(s, c.Agent)
+			if c.Agent != "" {
+				return ""
+			}
+			return m.stopHook(s, c)
+		},
+		SubagentStop: func(agent string) { m.subagentStopped(s, agent) },
+		Compacted:    func() string { return m.compactHook(s) },
 	}
-	name, _ := in["tool_name"].(string)
-	ti, _ := in["tool_input"].(map[string]any)
-	if r := core.Gate(name, ti); r != "" {
-		return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse",
-			"permissionDecision": "deny", "permissionDecisionReason": r}}
+}
+
+// beforeTool checks a tool call before it runs: the merge gate and the
+// heavy-job gate deny, a nudge goes with it.
+func (m *Manager) beforeTool(s *session, c cli.ToolCheck) cli.Verdict {
+	if r := core.Gate(c.Tool, c.Input); r != "" {
+		return cli.Verdict{Deny: r}
 	}
 	m.mu.Lock()
 	onBash, jobHint := m.cfg.OnBash, m.cfg.JobHint
 	m.mu.Unlock()
 	var notes []string
-	if c, _ := ti["command"].(string); name == "Bash" && c != "" && onBash != nil && s != nil {
-		u, _ := in["tool_use_id"].(string)
-		bg, _ := ti["run_in_background"].(bool)
-		typ, _ := in["agent_type"].(string)
+	cmd, _ := c.Input["command"].(string)
+	if c.Tool == "Bash" && cmd != "" && onBash != nil && s != nil {
+		bg, _ := c.Input["run_in_background"].(bool)
 		// V0.heavy-hold-in-call: the answer may wait until the command is
 		// admitted; the owner's message, Stop or the process's end ends it.
-		held := u
-		if sub != "" {
+		held := c.ToolUseID
+		if c.Agent != "" {
 			held = "" // a subagent's call is never moved to the background
 		}
 		ctx, done := m.holdCall(s, held)
-		a := onBash(BashCall{Ctx: ctx, Thread: s.thread, Command: c, ToolUse: u, Background: bg, Subagent: sub != "", Agent: sub, AgentType: typ})
+		a := onBash(BashCall{Ctx: ctx, Thread: s.thread, Command: cmd, ToolUse: c.ToolUseID, Background: bg, Subagent: c.Agent != "", Agent: c.Agent, AgentType: c.AgentType})
 		done(a.Deny == "")
 		if a.Deny != "" {
-			return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse",
-				"permissionDecision": "deny", "permissionDecisionReason": a.Deny}}
+			return cli.Verdict{Deny: a.Deny}
 		}
 		if a.Note != "" {
 			notes = append(notes, a.Note)
 		}
 	}
-	if n := core.GateNudge(name, ti); n != "" { // V0.143
+	if n := core.GateNudge(c.Tool, c.Input); n != "" { // V0.143
 		notes = append(notes, n)
 	}
-	if c, _ := ti["command"].(string); name == "Bash" && c != "" && jobHint != nil && s != nil {
-		if n := jobHint(s.thread, c); n != "" { // V0.job-limits
+	if c.Tool == "Bash" && cmd != "" && jobHint != nil && s != nil {
+		if n := jobHint(s.thread, cmd); n != "" { // V0.job-limits
 			notes = append(notes, n)
 		}
 	}
-	if len(notes) > 0 {
-		return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PreToolUse", "additionalContext": strings.Join(notes, "\n")}}
-	}
-	return nil
+	return cli.Verdict{Note: strings.Join(notes, "\n")}
 }
 
 // subagentSeen notes a subagent a hook named as running.
@@ -151,41 +148,35 @@ func (m *Manager) subagentStopped(s *session, agent string) {
 }
 
 // subagentNote gives a subagent's tool call what waits for that subagent.
-func (m *Manager) subagentNote(s *session, agent string) cli.Msg {
+func (m *Manager) subagentNote(s *session, agent string) string {
 	m.mu.Lock()
 	f := m.cfg.SubagentNote
 	m.mu.Unlock()
 	if f == nil || s == nil {
-		return nil
+		return ""
 	}
-	n := f(s.thread, agent)
-	if n == "" {
-		return nil
-	}
-	return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PostToolUse", "additionalContext": n}}
+	return f(s.thread, agent)
 }
 
 // stopHook answers the Stop hook (SPEC 0.5 V0.37): the feed's stop notices
 // (the upkeep of the view and the changes) block the Stop once per run, in
 // one reason, never while background work runs.
-func (m *Manager) stopHook(s *session, in cli.Msg) cli.Msg {
+func (m *Manager) stopHook(s *session, c cli.StopCheck) string {
 	t, ok := m.host.Thread(s.thread)
 	if !ok {
-		return nil
+		return ""
 	}
-	bg, _ := in["background_tasks"].([]any)
-	active, _ := in["stop_hook_active"].(bool)
 	m.mu.Lock()
 	blocked := s.stopBlocked
 	m.mu.Unlock()
-	if blocked || active || len(bg)+t.RunningTasks() > 0 {
-		return nil
+	if blocked || c.Again || c.Background+t.RunningTasks() > 0 {
+		return ""
 	}
 	ns := m.take(s, s.thread, core.AtStop)
 	if len(ns) == 0 {
-		return nil
+		return ""
 	}
-	summary := firstLine(fmt.Sprint(orNil(in["last_assistant_message"])))
+	summary := firstLine(c.LastText)
 	if summary == "" {
 		summary = t.Summary
 	}
@@ -196,57 +187,39 @@ func (m *Manager) stopHook(s *session, in cli.Msg) cli.Msg {
 	for i, n := range ns {
 		reasons[i] = n.What
 	}
-	return cli.Msg{"decision": "block", "reason": strings.Join(reasons, "\n")}
+	return strings.Join(reasons, "\n")
 }
 
 // toolHook answers the PostToolUse hook: the notices due at a tool call
 // (the wake and next ones, and the upkeep reminders, V0.52) as context.
-func (m *Manager) toolHook(s *session) cli.Msg {
+func (m *Manager) toolHook(s *session) string {
 	ns := m.take(s, s.thread, core.AtTool)
 	if len(ns) == 0 {
-		return nil
+		return ""
 	}
 	nt := core.NoticeText(ns)
 	m.ovInject(s, len(nt), len(nt)) // V0.usage-overhead
-	return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "PostToolUse", "additionalContext": nt}}
+	return nt
 }
 
-func orNil(v any) any {
-	if v == nil {
-		return ""
-	}
-	return v
-}
-
-// initHooks is what a process registers at start: the merge gate and the
-// subagents' stop always,
-// and the agent feed's Stop and PostToolUse hooks and the SessionStart
-// hook after a compaction (V0.96) only for a process with
-// Fyr's tools, so other processes get no extra round trip.
-func initHooks(feed bool) cli.Msg {
-	// V0.heavy-hold-in-call: the gate may hold a heavy command up to its cap;
-	// the CLI's own timeout for the hook is longer.
-	h := cli.Msg{"PreToolUse": []cli.Msg{{"matcher": "Bash", "hookCallbackIds": []string{"gate"}, "timeout": GateHookTimeout}},
-		// V0.subagent-admission: a subagent's end hands what waited for it to the thread's agent.
-		"SubagentStop": []cli.Msg{{"hookCallbackIds": []string{"substop"}}}}
-	if feed {
-		h["Stop"] = []cli.Msg{{"hookCallbackIds": []string{"view"}}}
-		h["PostToolUse"] = []cli.Msg{{"hookCallbackIds": []string{"viewnudge"}}}
-		h["SessionStart"] = []cli.Msg{{"matcher": "compact", "hookCallbackIds": []string{"compact"}}}
-	}
-	return h
+// checkpoints are what a process asks its CLI for at start: the merge
+// gate before a Bash call and the subagents' stop always, and the agent
+// feed's Stop and after-tool checks and the context after a compaction
+// (V0.96) only for a process with Fyr's tools, so other processes get no
+// extra round trip.
+func checkpoints(feed bool) cli.Checkpoints {
+	// V0.heavy-hold-in-call: the gate may hold a call until it is admitted;
+	// the CLI's own timeout for it is longer.
+	return cli.Checkpoints{BeforeTool: []string{"Bash"}, BeforeToolTimeout: GateHookTimeout * time.Second,
+		SubagentStop: true, Stop: feed, AfterTool: feed, Compacted: feed}
 }
 
 // compactHook answers the SessionStart hook after a compaction (SPEC V0.96
 // (5)): one line per open change, so the agent keeps the changes' ids.
-func (m *Manager) compactHook(s *session) cli.Msg {
+func (m *Manager) compactHook(s *session) string {
 	t, ok := m.host.Thread(s.thread)
 	if !ok {
-		return nil
+		return ""
 	}
-	lines := core.OpenChangesText(&t)
-	if lines == "" {
-		return nil
-	}
-	return cli.Msg{"hookSpecificOutput": cli.Msg{"hookEventName": "SessionStart", "additionalContext": lines}}
+	return core.OpenChangesText(&t)
 }

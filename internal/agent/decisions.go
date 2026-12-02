@@ -15,13 +15,10 @@ import (
 // Decisions (SPEC 4): a permission request becomes a Decision on the
 // thread; the owner's answer goes back to the CLI.
 
-// canUseTool turns a permission request into a Decision and waits for the
+// permission turns a permission request into a Decision and waits for the
 // answer (SPEC 5.6, 12.3). AskUserQuestion becomes kind "ask".
-func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
-	tool, _ := req["tool_name"].(string)
-	input, _ := req["input"].(map[string]any)
-	reqID, _ := req["request_id"].(string)
-	agentID, _ := req["agent_id"].(string)
+func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.PermissionReply {
+	tool, input, reqID, agentID := req.Tool, req.Input, req.ID, req.Agent
 	// V0.90: a request the runner asks again after a restart finds the
 	// Decision the last fyrd opened.
 	d := core.Decision{ID: decisionID(s.proc, reqID), Assignee: core.Owner, Agent: agentID}
@@ -32,7 +29,7 @@ func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
 	} else {
 		// Deterministic policy gates always win before the judge or the owner.
 		if why := core.Gate(tool, input); why != "" {
-			return cli.Msg{"behavior": "deny", "message": why}
+			return cli.Deny(why)
 		}
 		d.Kind, d.Tool, d.Input = core.DecisionApproval, tool, input
 	}
@@ -67,7 +64,7 @@ func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
 			jcancel()
 
 			if cancelled {
-				return cli.Msg{"behavior": "deny", "message": "The approval request was cancelled."}
+				return cli.Deny("The approval request was cancelled.")
 			}
 			if allow {
 				data := map[string]any{
@@ -83,7 +80,7 @@ func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
 					data["cached"] = true
 				}
 				m.observe(s.thread, core.KindRecord, []core.Event{{Type: core.EventDecisionAutoApproved, Data: data}})
-				return cli.Msg{"behavior": "allow", "updatedInput": input}
+				return cli.Allow(input)
 			}
 			d.JudgeNote = reason
 		}
@@ -106,7 +103,7 @@ func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
 	delete(s.reqs, reqID)
 	m.mu.Unlock()
 	if !ok || ans.Kind == core.EffectCancel {
-		return cli.Msg{"behavior": "deny", "message": "The owner closed the question without answering it."}
+		return cli.Deny("The owner closed the question without answering it.")
 	}
 	if d.Kind == core.DecisionAsk {
 		answers := map[string]any{}
@@ -118,12 +115,12 @@ func (m *Manager) canUseTool(s *session, req cli.Msg) cli.Msg {
 		}
 		in := copyMap(input)
 		in["answers"] = answers
-		return cli.Msg{"behavior": "allow", "updatedInput": in}
+		return cli.Allow(in)
 	}
 	if ans.Allow {
-		return cli.Msg{"behavior": "allow", "updatedInput": input}
+		return cli.Allow(input)
 	}
-	return cli.Msg{"behavior": "deny", "message": "The user denied this tool call."}
+	return cli.Deny("The user denied this tool call.")
 }
 
 func (m *Manager) answer(threadID string, e core.Effect) error {

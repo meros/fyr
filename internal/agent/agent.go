@@ -855,11 +855,7 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 			ViewTools: s.viewTools, ChangeTools: s.changeTools, Cgroup: s.cgroup, Tools: s.toolsHash, Timers: s.timers,
 			MCP: l.MCPConfigFile != ""})
 	}
-	c, err := ad.Start(l, cli.Handlers{
-		CanUseTool: func(req cli.Msg) cli.Msg { return m.canUseTool(s, req) },
-		Cancel:     func(reqID string) { m.cancelRequest(s, reqID) },
-		Hook:       func(id string, in cli.Msg) cli.Msg { return m.hook(s, id, in) },
-	})
+	c, err := ad.Start(l, m.handlers(s))
 	if err != nil {
 		dropToken()
 		m.releaseCgroup(s)
@@ -875,7 +871,7 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		return nil, err
 	}
 	s.c = c
-	answer, err := m.initialize(threadID, c, initHooks(s.viewTools || s.changeTools))
+	answer, err := m.initialize(threadID, c, checkpoints(s.viewTools || s.changeTools))
 	if err != nil {
 		c.Kill()
 		<-c.Done()

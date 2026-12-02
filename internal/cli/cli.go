@@ -170,19 +170,14 @@ type Launch struct {
 	Result func(Msg)
 }
 
-// Handlers answer the CLI's callbacks; they run on their own goroutines.
-type Handlers struct {
-	CanUseTool func(req Msg) Msg
-	Cancel     func(requestID string)
-	Hook       func(callbackID string, input Msg) Msg
-}
-
 // Session is one running CLI process.
 type Session interface {
 	Out() <-chan Msg // closes when the process output ends
 	Done() <-chan struct{}
 	Err() error
-	Initialize(ctx context.Context, hooks Msg) (Msg, error)
+	// Initialize starts the session with the checkpoints Fyr wants; the
+	// answer is the CLI's own (its commands, for one).
+	Initialize(ctx context.Context, cp Checkpoints) (Msg, error)
 	SendUser(content []Msg, uuid string) error
 	Interrupt(ctx context.Context) error
 	SetModel(ctx context.Context, model string) error

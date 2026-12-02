@@ -326,8 +326,8 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 		l.Dir = os.TempDir()
 	}
 	denyAll := cli.Handlers{
-		CanUseTool: func(cli.Msg) cli.Msg {
-			return cli.Msg{"behavior": "deny", "message": "Tools are disabled for this call."}
+		Permission: func(cli.PermissionRequest) cli.PermissionReply {
+			return cli.Deny("Tools are disabled for this call.")
 		},
 	}
 	sess, err := a.Start(l, denyAll)
@@ -338,7 +338,7 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 		sess.Kill()
 		<-sess.Done()
 	}()
-	if _, err := sess.Initialize(ctx, nil); err != nil {
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		if ctx.Err() != nil {
 			return "", fmt.Errorf("no answer in time")
 		}

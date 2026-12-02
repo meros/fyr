@@ -232,11 +232,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		m.tokens[s.token] = t.ID // the CLI calls Fyr's tools with the token it started with
 		m.mu.Unlock()
 	}
-	handlers := cli.Handlers{
-		CanUseTool: func(req cli.Msg) cli.Msg { return m.canUseTool(s, req) },
-		Cancel:     func(reqID string) { m.cancelRequest(s, reqID) },
-		Hook:       func(id string, in cli.Msg) cli.Msg { return m.hook(s, id, in) },
-	}
+	handlers := m.handlers(s)
 	var c cli.Session
 	if sre != nil {
 		// V0.agy-reattach-allowlist: an adapter that answers for Fyr's own

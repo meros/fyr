@@ -334,7 +334,7 @@ func TestACPLifecycleMCPSystemPromptAndImages(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	ans, err := sess.Initialize(ctx, nil)
+	ans, err := sess.Initialize(ctx, cli.Checkpoints{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,20 +392,17 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 	var asked []string
 	var gated []string
 	sess, err := Adapter{}.Start(l, cli.Handlers{
-		Hook: func(id string, in cli.Msg) cli.Msg {
-			if id == "gate" {
-				ti, _ := in["tool_input"].(map[string]any)
-				cmd, _ := ti["command"].(string)
-				gated = append(gated, cmd)
-				if strings.Contains(cmd, "gh pr merge") {
-					return cli.Msg{"hookSpecificOutput": cli.Msg{"permissionDecision": "deny", "permissionDecisionReason": "Fyr owns merges"}}
-				}
+		BeforeTool: func(c cli.ToolCheck) cli.Verdict {
+			cmd, _ := c.Input["command"].(string)
+			gated = append(gated, cmd)
+			if strings.Contains(cmd, "gh pr merge") {
+				return cli.Verdict{Deny: "Fyr owns merges"}
 			}
-			return nil
+			return cli.Verdict{}
 		},
-		CanUseTool: func(req cli.Msg) cli.Msg {
-			asked = append(asked, fmt.Sprint(req["tool_name"]))
-			return cli.Msg{"behavior": "allow"}
+		Permission: func(req cli.PermissionRequest) cli.PermissionReply {
+			asked = append(asked, req.Tool)
+			return cli.Allow(req.Input)
 		},
 	})
 	if err != nil {
@@ -417,7 +414,7 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := sess.Initialize(ctx, nil); err != nil {
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -477,7 +474,7 @@ func TestACPQueueCancelAndInterrupt(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := sess.Initialize(ctx, nil); err != nil {
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -533,7 +530,7 @@ func TestACPStartedFollowsThePrompt(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := sess.Initialize(ctx, nil); err != nil {
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 20; i++ {
@@ -821,14 +818,14 @@ func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
 	var hooks []string
 	var mu sync.Mutex
 	sess, err := Adapter{}.Start(l, cli.Handlers{
-		Hook: func(id string, in cli.Msg) cli.Msg {
+		AfterTool: func(cli.ToolDone) string {
 			mu.Lock()
-			hooks = append(hooks, id)
+			hooks = append(hooks, "viewnudge")
 			mu.Unlock()
-			return nil
+			return ""
 		},
-		CanUseTool: func(cli.Msg) cli.Msg {
-			return cli.Msg{"behavior": "allow"}
+		Permission: func(r cli.PermissionRequest) cli.PermissionReply {
+			return cli.Allow(r.Input)
 		},
 	})
 	if err != nil {
@@ -840,7 +837,7 @@ func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := sess.Initialize(ctx, nil); err != nil {
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "tool:echo ok"}}, "u1"); err != nil {
@@ -855,7 +852,7 @@ func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
 	got := append([]string(nil), hooks...)
 	mu.Unlock()
 	if slices.Contains(got, "viewnudge") {
-		t.Fatalf("acpSession must not call viewnudge hook and drop notices: %v", got)
+		t.Fatalf("acpSession must not call AfterTool and drop notices: %v", got)
 	}
 }
 

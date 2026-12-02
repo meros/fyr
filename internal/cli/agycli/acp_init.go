@@ -11,7 +11,7 @@ import (
 // session (`session/new` or `session/resume`), applies the requested model,
 // effort, and permission mode, and returns Fyr's initialize answer with
 // discovered commands and models.
-func (c *acpSession) Initialize(ctx context.Context, hooks cli.Msg) (cli.Msg, error) {
+func (c *acpSession) Initialize(ctx context.Context, _ cli.Checkpoints) (cli.Msg, error) {
 	if _, err := c.request(ctx, "initialize", cli.Msg{
 		"protocolVersion":    1,
 		"clientCapabilities": cli.Msg{},
