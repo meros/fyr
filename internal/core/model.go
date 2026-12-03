@@ -59,6 +59,10 @@ type Thread struct {
 	// QuietMerge is the change whose auto-approved merge is the thread's
 	// latest news (V0.200): no push for it. A new ask or message clears it.
 	QuietMerge string `json:"quietMerge,omitempty"`
+	// NotYet are the PR heads (pr URL → head) the owner said Not yet to
+	// merging (V0.quiet-void-notyet (2)): the agent's merge ask on one is
+	// refused until the owner's next message or a new head.
+	NotYet map[string]string `json:"notYet,omitempty"`
 	// SplitNudged: Fyr told the agent once to start its other topics in
 	// threads of their own (V0.thread-focus).
 	SplitNudged bool `json:"splitNudged,omitempty"`
