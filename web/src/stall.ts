@@ -22,15 +22,30 @@ export function decodeStall(raw: unknown, host?: string): StallInfo | null {
   return { ...(h ? { host: h } : {}), at: r.at, what: typeof r.what === "string" ? r.what : "", file: typeof r.file === "string" ? r.file : "", exiting: r.exiting === true };
 }
 
-/** The newest stall not dismissed (by its time and host), or null. */
+/** The newest stall after the dismissed time, or null. Dismissing hides every stall up to the one it hid, on every
+ *  host: remembering only that one stall let × show the next host's older stall, and dismissing that one brought the
+ *  first back (V0.stall-dismiss-all). `dismissed` is the time the owner dismissed up to; a key from before
+ *  (`host@time`) is read by its time. */
 export function shownStall(list: StallInfo[], dismissed: string | null): StallInfo | null {
+  const upTo = dismissedUpTo(dismissed);
   let best: StallInfo | null = null;
-  for (const s of list) if (stallKey(s) !== dismissed && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;
+  for (const s of list) {
+    const t = Date.parse(s.at);
+    if (upTo !== null && !(t > upTo)) continue;
+    if (!best || t > Date.parse(best.at)) best = s;
+  }
   return best;
 }
 
+/** What × stores: the shown stall's time. */
 export function stallKey(s: StallInfo): string {
-  return `${s.host ?? ""}@${s.at}`;
+  return s.at;
+}
+
+function dismissedUpTo(v: string | null): number | null {
+  if (!v) return null;
+  const t = Date.parse(v.slice(v.lastIndexOf("@") + 1));
+  return Number.isNaN(t) ? null : t;
 }
 
 function hhmm(iso: string): string {

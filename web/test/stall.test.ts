@@ -13,7 +13,7 @@ test("a host's own stall is named by the host", () => {
   assert.equal(decodeStall("x"), null);
 });
 
-test("the stream replaces a host's stall, and the newest undismissed shows", () => {
+test("the stream replaces a host's stall, and the newest after the dismissed time shows", () => {
   let s = applySnapshot(initialStore(), snapshot({ hosts: [{ name: "desk", id: TH, online: true }, { name: "lab", id: hid("L"), online: true }] }), 0);
   s = setStall(s, TH, a);
   assert.equal(viewOf(s).stalls[0].host, "desk", "slice 2b: a stall is its host's, named by it");
@@ -24,7 +24,10 @@ test("the stream replaces a host's stall, and the newest undismissed shows", () 
   assert.equal(viewOf(setStall(s, hid("L"), other)).stalls.length, 2, "each host keeps its own");
   const list = viewOf(setStall(s, hid("L"), other)).stalls;
   assert.equal(shownStall(list, null)?.at, later.at);
-  assert.equal(shownStall(list, stallKey(list[0]))?.host, "lab");
+  assert.equal(shownStall(list, stallKey(list[0])), null, "× hides the older stall of the other host too");
+  assert.equal(shownStall(list, "2026-11-17T12:05:00Z")?.at, later.at, "a stall after the dismissed time shows");
+  assert.equal(shownStall(list, "desk@2026-11-17T12:10:00Z"), null, "a key stored before (host@time) is read by its time");
+  assert.equal(shownStall(list, "junk")?.at, later.at);
   assert.equal(shownStall([], null), null);
 });
 
