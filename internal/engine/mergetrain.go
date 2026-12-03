@@ -110,7 +110,11 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 		return mergetrain.Result{Err: err}
 	}
 	defer os.Remove(script)
-	cmd := exec.CommandContext(ctx, script, args...)
+	// bash runs the script; the temp file is never exec'd itself. A fork
+	// fyrd makes while the file's write fd is open keeps that fd until its
+	// child execs, and exec of the file then fails with "text file busy"
+	// (golang/go#22315, V0.train-script-etxtbsy). bash only opens it to read.
+	cmd := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 30 * time.Second
 	var out bytes.Buffer
@@ -130,7 +134,8 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 }
 
 // mainScript writes the gate script as it is on origin/main to a temp file
-// and returns its path. The project folder's checkout may be on an older
+// and returns its path. The file is not executable: runTrainScript runs it
+// through bash. The project folder's checkout may be on an older
 // commit (detached, or a branch the owner works on), and its copy of the
 // script would then miss the fixes main has (V0.train-script-from-main).
 // A failed fetch falls back to the origin/main this clone already has.
@@ -153,11 +158,6 @@ func mainScript(ctx context.Context, dir string) (string, error) {
 		return "", err
 	}
 	if _, err := f.Write(body); err != nil {
-		f.Close()
-		os.Remove(f.Name())
-		return "", err
-	}
-	if err := f.Chmod(0o755); err != nil {
 		f.Close()
 		os.Remove(f.Name())
 		return "", err
