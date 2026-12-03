@@ -4041,6 +4041,9 @@ for (const [label, w, ht] of [
     // V0.139: host first; the Host field is always the owner's pick (it no longer follows the project). V0.dialogs-review: its
     // help is the label's tooltip in New thread, not a standing line.
     check(locked.n === 3 && /^The thread runs there\./.test(locked.line), `${ctx}: the Host field is the owner's pick ${JSON.stringify(locked)}`);
+    // V0.new-thread-where-first: Host, then Project, then the prompt, on both fronts.
+    const order = await evaluate(`(() => { const q = (s) => document.querySelector('${root} ' + s); const [h, pr, t] = [q('.hostf'), q('.ppick, .m-ppick'), q('textarea[aria-label=Prompt]')]; const after = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); return after(h, pr) && after(pr, t); })()`);
+    check(order, `${ctx}: New thread's order is not Host, Project, prompt`);
     await evaluate(`document.querySelector('${root} .ppick, ${root} .m-ppick')?.click()`);
     await settle();
     await click(`${root} button, ${root} [role=option]`, "No project");
