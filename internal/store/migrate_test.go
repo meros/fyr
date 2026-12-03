@@ -271,3 +271,74 @@ func TestOpenFoldsStoredPRTwinsAtVersionOne(t *testing.T) {
 		t.Fatalf("invariant still fires: %+v", v)
 	}
 }
+
+// V0.train-home-store: a store already past migration 1 when V0.train-home
+// put its drop in the load passes keeps a landed change's "train failed";
+// the next Open drops the train condition Fyr read from every change and
+// host record that is not in flight, once, and leaves every other condition,
+// an in-flight change's train and one the owner or an agent set.
+func TestOpenDropsEndedTrainAtVersionTwo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fyr.db")
+	conds := `"conditions":[{"type":"train","status":"fail","reason":"breaks merge train","source":"observed","at":"2026-12-01T09:00:00Z"},
+		{"type":"deploy:prod","status":"pass","source":"observed","at":"2026-12-01T09:00:00Z"}]`
+	change := func(id, phase string) string {
+		return `{"id":"` + id + `","key":"agent:` + id + `","kind":"code","title":"` + id + `","phase":"` + phase + `","phaseBy":"observed",
+			"updatedAt":"2026-12-01T09:00:00Z","touchedAt":"2026-12-01T09:00:00Z",` + conds + `}`
+	}
+	agentSet := `{"id":"own","key":"agent:own","kind":"code","title":"own","phase":"landed","phaseBy":"observed",
+		"updatedAt":"2026-12-01T09:00:00Z","touchedAt":"2026-12-01T09:00:00Z",
+		"conditions":[{"type":"train","status":"fail","source":"agent","at":"2026-12-01T09:00:00Z"}]}`
+	writeRaw(t, path, map[string][][2]string{
+		"threads": {{"t_tr", `{"id":"t_tr","title":"Train","cwd":"/w/app","createdAt":"2026-12-01T09:00:00Z","updatedAt":"2026-12-01T09:00:00Z",
+			"changes":[` + change("live", "live") + `,` + change("gone", "abandoned") + `,` + change("open", "review") + `,` + agentSet + `]}`}},
+		"changes": {{"r_landed", change("r_landed", "landed")}, {"r_open", change("r_open", "working")}},
+	}, map[string]string{SchemaKey: "2"})
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := version(t, s); v != SchemaVersion() {
+		t.Fatalf("schema version %d, want %d", v, SchemaVersion())
+	}
+	types := func(c *core.Change) []string {
+		var out []string
+		for _, k := range c.Conditions {
+			out = append(out, string(k.Type))
+		}
+		return out
+	}
+	want := map[string][]string{
+		"live": {"deploy:prod"}, "gone": {"deploy:prod"}, "open": {"train", "deploy:prod"}, "own": {"train"},
+		"r_landed": {"deploy:prod"}, "r_open": {"train", "deploy:prod"},
+	}
+	got := map[string][]string{}
+	ts, err := s.Threads()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range ts[0].Changes {
+		got[ts[0].Changes[i].ID] = types(&ts[0].Changes[i])
+	}
+	rs, err := s.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range rs {
+		got[c.ID] = types(c)
+	}
+	for id, w := range want {
+		if !slices.Equal(got[id], w) {
+			t.Errorf("%s: conditions %v, want %v", id, got[id], w)
+		}
+	}
+	before := dump(t, s)
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if after := dump(t, s); after != before {
+		t.Fatalf("second Open changed the store:\n%s\nvs\n%s", before, after)
+	}
+}
