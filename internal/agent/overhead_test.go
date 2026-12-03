@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"github.com/meros/fyr/internal/tokens"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -105,9 +104,7 @@ case "$*" in
 esac
 printf '{"type":"result","is_error":false,"num_turns":1,"uuid":"u-%s","result":"OK","usage":{"input_tokens":3,"output_tokens":1,"cache_creation_input_tokens":%s},"modelUsage":{"m":{"inputTokens":3,"outputTokens":1,"cacheCreationInputTokens":%s}}}' $n $n $n
 `
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExec(t, bin, script)
 	n, err := m.calibrate(context.Background(), "m", "FYR PROMPT", cliProfile{p: provider.Profile{ID: "acme", Binary: bin, Auth: cli.Auth{Kind: cli.CLILogin}}, disallowed: []string{"CronCreate"}})
 	if err != nil || n != 7000 {
 		t.Fatalf("calibrate %d %v", n, err)
