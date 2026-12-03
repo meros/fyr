@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -58,9 +57,7 @@ func TestAgentPathConfig(t *testing.T) {
 func fakeShell(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "sh")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExec(t, p, "#!/bin/sh\n"+body+"\n")
 	return p
 }
 
