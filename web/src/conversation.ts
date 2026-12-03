@@ -969,7 +969,8 @@ export function liveRun(items: Item[]): number | undefined {
 
 /**
  * V0.41: consecutive process items fold into one line ("Read 3 files · ran 2 commands · 2 min"),
- * one tap from every step. Not folded: a single step, a stretch of system lines only (they are one
+ * one tap from every step. The agent's messages never fold (V0.messages-never-fold): an earlier
+ * message of a run reads quiet but stays in sight and splits the steps around it. Not folded: a single step, a stretch of system lines only (they are one
  * line each already), the newest stretch of the live run (what is happening now), and everything
  * when tool details are on.
  */
@@ -991,7 +992,9 @@ export function pace(items: Item[], opts: { details?: boolean } = {}): Entry[] {
     out.push(foldOf(s));
   };
   items.forEach((it, i) => {
-    if (rs[i] === "process") {
+    // V0.messages-never-fold: the agent's words to the owner never hide in a fold; an earlier
+    // message of a run stays quiet (process) but in sight, and the tools on either side fold apart.
+    if (rs[i] === "process" && !(it.kind === "assistant" && !it.quiet)) {
       stretch.push(it);
       return;
     }
@@ -1003,7 +1006,7 @@ export function pace(items: Item[], opts: { details?: boolean } = {}): Entry[] {
 }
 
 /** V0.midrun-answer: a fold that holds the agent's text says so first ("1 message · Ran 5
- *  commands"), so no text hides behind a line that names only tools. */
+ *  commands"). Since V0.messages-never-fold only a quiet text (V0.37) can be in a fold. */
 function foldText(s: Item[], calls: ToolCall[], steps: number): string {
   const msgs = s.filter((it) => it.kind === "assistant").length;
   const said = msgs ? `${msgs} ${msgs === 1 ? "message" : "messages"}` : "";

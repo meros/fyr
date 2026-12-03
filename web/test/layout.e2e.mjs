@@ -5214,10 +5214,10 @@ try {
   console.log(`V0.38: ${burst.flushes} flushes in ${burst.frames} frames, ${burst.parses} markdown parses; ${burst.long.length} long tasks (${burst.long.slice(0, 8).join(", ")} ms), informational`);
   check(burst.flushes > 0, `V0.38 work: no store flush was counted (${burst.flushes}); the counter is not wired`);
   check(burst.flushes <= burst.frames + 1, `V0.38 work: ${burst.flushes} store flushes in ${burst.frames} animation frames; messages must be applied together, once per frame`);
-  // Each flush draws the messages it brought and parses each once: with the memo, parses equal flushes in every run
-  // (24 to 77 flushes under load, 0 difference); without it, a render parses again and the count doubles (41 flushes, 82
-  // parses). The bound is the flushes plus a quarter and 2, so it follows the frames drawn, not a message count.
-  const parseMax = Math.ceil(burst.flushes * 1.25) + 2;
+  // Each message is parsed once: since V0.messages-never-fold the 300 burst messages all stay in sight (none folds), so
+  // the parses are the messages; without the memo, a render parses the drawn ones again and the count is a multiple.
+  // The slack is a quarter of the flushes and 2, for the newest message parsed again as it turns from outcome to step.
+  const parseMax = 300 + Math.ceil(burst.flushes * 0.25) + 2;
   check(burst.parses <= parseMax, `V0.38 work: ${burst.parses} markdown parses over ${burst.flushes} flushes (at most ${parseMax}); a message's markdown must render once`);
   check(/Burst message 300/.test(last), `V0.38 main thread: the last burst message is not shown ("${last.slice(0, 60)}")`);
 } catch (e) {
