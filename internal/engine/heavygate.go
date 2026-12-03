@@ -255,6 +255,7 @@ func (e *Engine) noteGrant(c HeavyCall) {
 // a thread waits its turn behind them, and a released thread's next command
 // runs (it is marked as run, which paces the next release).
 func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
+	entry := e.rerunEntry(c.Class) // V0.killed-wake-held-call: outside e.mu
 	e.mu.Lock()
 	short := e.load.gs.Short
 	since, released := e.load.gateReleased[c.Thread]
@@ -275,8 +276,10 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 		// V0.killed-job-wake: the rerun of a killed job goes on to the pool,
 		// which queues it and says when it is admitted, or runs it; the
 		// gate's hold no longer owes it a wake-up.
+		// V0.killed-wake-held-call: only the killed job's own rerun; another
+		// heavy command leaves the wake owed.
 		e.mu.Lock()
-		if t, ok := e.load.gateHeld[c.Thread]; ok && t.killed != "" {
+		if t, ok := e.load.gateHeld[c.Thread]; ok && t.killed != "" && rerunOf(t.killed, c.Class, entry) {
 			delete(e.load.gateHeld, c.Thread)
 		}
 		e.mu.Unlock()
@@ -287,9 +290,15 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 		e.load.gateHeld = map[string]gateTurn{}
 	}
 	if t, ok := e.load.gateHeld[c.Thread]; ok && t.killed != "" {
-		// V0.killed-job-wake: the agent ran the killed job again and the gate
-		// holds that command now: its release names the held command.
-		t.class, t.killed = c.Class, ""
+		// V0.killed-job-wake: the gate holds a command of a killed job's
+		// thread now. Its release names the held command; when that is the
+		// killed job's rerun, it is owed no other wake. Another command
+		// (V0.killed-wake-held-call) leaves the killed job's wake owed: on
+		// 3 Dec the release ran the other command and the wake was lost.
+		t.class = c.Class
+		if rerunOf(t.killed, c.Class, entry) {
+			t.killed = ""
+		}
 		e.load.gateHeld[c.Thread] = t
 	}
 	if !waiting {
@@ -328,6 +337,31 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 		return head + subagentWait("memory has recovered", "held"), why
 	}
 	return head + " Fyr tells you in a [Fyr] message when memory has recovered; run the command again then. Do other work meanwhile or end your turn.", why
+}
+
+// rerunEntry is the rerunnable entry class matches, "" for none; read
+// outside e.mu (RerunMatch is a dependency).
+func (e *Engine) rerunEntry(class string) string {
+	if e.RerunMatch == nil || class == "" {
+		return ""
+	}
+	return e.RerunMatch(class, "")
+}
+
+// rerunOf says whether a heavy command of class, whose rerunnable entry is
+// entry (rerunEntry), is the rerun of killed, the job Fyr killed
+// (V0.killed-wake-held-call): the same class, the rerunnable class it
+// matches, or a killed command line that runs it ("cd x && yarn check" is
+// the rerun of class "yarn check"; a class with no space, such as "d=", is
+// too short to tell).
+func rerunOf(killed, class, entry string) bool {
+	if killed == "" || class == "" {
+		return false
+	}
+	if killed == class || (entry != "" && entry == killed) {
+		return true
+	}
+	return strings.Contains(class, " ") && strings.Contains(killed, class)
 }
 
 // subagentWait is the end of a subagent's refusal (V0.subagent-admission):

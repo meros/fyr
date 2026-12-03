@@ -130,7 +130,7 @@ func slotNotices(r Reduced) []Notice {
 			if d["work"] == true {
 				what = "Your heavy work"
 			}
-			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: what + " stays frozen past 10 min: memory still stalls critically on this host, and thawing it now would make that worse. It resumes when the stall eases; Fyr tells you then."})
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: what + " stays frozen past 10 min: memory still stalls critically on this host, and thawing it now would make that worse. It resumes when the stall eases, and its own end reports its result; no other message comes for it."})
 			continue
 		}
 		if class, ok := d["killed"].(string); ok { // V0.rerun-classes (decision 0036 (F))
