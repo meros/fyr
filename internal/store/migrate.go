@@ -41,6 +41,7 @@ type migration struct {
 var migrations = []migration{
 	{"the load passes of V0.98 (7), V0.105 (2), V0.changes-code-only (4) and V0.structure-cost (2)", loadPasses},
 	{"two changes on one PR fold into one (V0.thread-change-pr-twins)", foldPRTwins},
+	{"a change that landed or ended keeps no train condition (V0.train-home-store)", dropEndedTrain},
 }
 
 // SchemaVersion is the version Open brings a store to.
@@ -207,6 +208,57 @@ func foldPRTwins(sqlTx *sql.Tx, now time.Time) error {
 	for _, t := range ts {
 		if core.FoldSamePR(t, now) {
 			if err := tx.PutThread(t); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// dropEndedTrain is migration 3: V0.train-home put its drop of a landed
+// change's train condition in the load passes, which a store already at
+// version 1 never ran again. It runs core.DropEndedTrain on every change of
+// every thread and on every host record.
+func dropEndedTrain(sqlTx *sql.Tx, _ time.Time) error {
+	tx := &Tx{tx: sqlTx}
+	var ts []*core.Thread
+	err := rowsOf(sqlTx, `SELECT data FROM threads`, func(d string) error {
+		t := &core.Thread{}
+		if err := json.Unmarshal([]byte(d), t); err != nil {
+			return err
+		}
+		ts = append(ts, t)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	var rs []*core.Change
+	err = rowsOf(sqlTx, `SELECT data FROM changes`, func(d string) error {
+		c := &core.Change{}
+		if err := json.Unmarshal([]byte(d), c); err != nil {
+			return err
+		}
+		rs = append(rs, c)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, t := range ts {
+		changed := false
+		for i := range t.Changes {
+			changed = core.DropEndedTrain(&t.Changes[i]) || changed
+		}
+		if changed {
+			if err := tx.PutThread(t); err != nil {
+				return err
+			}
+		}
+	}
+	for _, c := range rs {
+		if core.DropEndedTrain(c) {
+			if err := tx.PutChange(c); err != nil {
 				return err
 			}
 		}

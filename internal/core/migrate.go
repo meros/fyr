@@ -1,10 +1,16 @@
 package core
 
-// The load passes (V0.structure-cost (2)): every repair of a record stored by an
-// older build lives here. They run once per store (V0.versioned-store): the
-// store's migration at Open calls Migrate on every thread and MigrateRecord
-// on every host record, and stores what they changed in the transaction that
-// records the store's schema version. The repairs of shapes stored before
+// The load passes (V0.structure-cost (2)): the repairs of records stored by
+// builds before V0.versioned-store. They are store migration 1 and run once
+// per store: the store's migration at Open calls Migrate on every thread and
+// MigrateRecord on every host record, and stores what they changed in the
+// transaction that records the store's schema version.
+//
+// FROZEN (V0.train-home-store): a store at version 1 or later never runs
+// these again, so a repair added here is dead on every existing store. A new
+// repair is a new numbered migration at the end of internal/store/migrate.go
+// that calls its own exported pass (DropEndedTrain is one).
+// TestLoadPassesFrozen fails when the code of this file changes. The repairs of shapes stored before
 // V0.100 (#31, #32, #33, #35, #46, #48, V0.70) are gone: Open refuses such a
 // store.
 
@@ -112,13 +118,6 @@ func migrateDone(t *Thread, now time.Time) bool {
 		if c.TouchedAt == nil && !c.UpdatedAt.IsZero() {
 			at := c.UpdatedAt
 			c.TouchedAt, changed = &at, true
-		}
-		// V0.train-home: a change that landed or ended before a merged PR
-		// dropped its train condition loses it on load.
-		if !c.Phase.InFlight() && condition(c, CondTrain) != nil {
-			n := len(c.Conditions)
-			dropObserved(c, CondTrain)
-			changed = changed || len(c.Conditions) != n
 		}
 		if c.Done != nil {
 			continue
