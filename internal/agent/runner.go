@@ -188,10 +188,13 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	if err != nil || (sre == nil && re == nil) {
 		return drop("no adapter can reattach " + id)
 	}
+	bgIDs := runningTaskIDs(t.Tasks)
 	s := &session{thread: t.ID, proc: p.ID, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
 		digest: newDigest(), out: map[string]string{}, cancelling: map[string]bool{}, effort: meta.Effort, toolsHash: meta.Tools, timers: meta.Timers,
 		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, lifecycle: true,
-		bg: t.RunningTasks(), // V0.133: until the CLI reports its tasks again
+		// V0.133: until the CLI reports its tasks again. The ids come with
+		// the count, so a task that ends leaves it (V0.bg-reattach-ids).
+		bg: len(bgIDs), bgIDs: bgIDs,
 		// V0.143: a process whose input an earlier fyrd closed reads
 		// nothing Fyr writes; the runner knows.
 		inputClosed: p.InputClosed, lastOut: t.ActivityAt, sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{})}
@@ -394,4 +397,16 @@ func (m *Manager) refreshed(s *session) {
 	if why != "" {
 		m.observe(s.thread, core.KindRestarted, core.RestartedArgs{Why: why})
 	}
+}
+
+// runningTaskIDs is the set of the thread's running tasks, which an adopted
+// process starts its background count from (V0.bg-reattach-ids).
+func runningTaskIDs(ks []core.Task) map[string]bool {
+	ids := map[string]bool{}
+	for _, k := range ks {
+		if k.Status == core.TaskRunning {
+			ids[k.ID] = true
+		}
+	}
+	return ids
 }
