@@ -191,6 +191,12 @@ func (e *Engine) admitReleased(th string) bool {
 		// admits, and its rerun does not wait there; it is woken as before.
 		return true
 	}
+	if turn.killed != "" && e.HeldCall(th) {
+		// V0.killed-wake-held-call: another command waits in its call. The
+		// release signals it, and it asks the pool itself; the pool's grant
+		// would go to that call, so the release carries the killed job's wake.
+		return true
+	}
 	held, _ := e.Slots.Acquire(th, heavy.KindOf(class))
 	e.syncSlotQueue()
 	e.checkSlotQueueInvariant() // V0.thread-invariants
@@ -226,9 +232,15 @@ func (e *Engine) gateTakesGrant(thread, kind string) bool {
 	if class == "" {
 		class = kind
 	}
+	entry := e.rerunEntry(class) // V0.killed-wake-held-call: outside e.mu
 	e.mu.Lock()
 	turn, held := e.load.gateHeld[thread]
 	if !e.load.gs.Short {
+		owed := "" // V0.killed-wake-held-call
+		if held && turn.killed != "" && !rerunOf(turn.killed, class, entry) {
+			owed = turn.killed
+		}
+		turn.killed = ""
 		if held || len(e.load.gateHeld) > 0 {
 			if !held {
 				if t, ok := e.load.gateReleased[thread]; ok {
@@ -247,6 +259,11 @@ func (e *Engine) gateTakesGrant(thread, kind string) bool {
 		e.mu.Unlock()
 		if held {
 			e.setGateHold(thread, "") // V0.gate-hold-visible: its turn came
+		}
+		if owed != "" {
+			// V0.killed-wake-held-call: the grant is for another command; the
+			// job Fyr killed is still owed its wake, and memory has recovered.
+			e.applySlotPause(thread, map[string]any{"retry": true, "rerun": owed})
 		}
 		return false
 	}
@@ -518,6 +535,14 @@ func (e *Engine) setFrozen(thread string, undeclared bool, why string) {
 
 // slotNotice records a slot event for the thread's agent (decision 0029).
 func (e *Engine) slotNotice(owner string, d map[string]any) {
+	if k, _ := d["rerun"].(string); k != "" && d["retry"] == true {
+		// V0.killed-wake-held-call: the release of a killed job's thread.
+		// A call held meanwhile is another command: it runs now, and the
+		// killed job is still owed its wake, to the agent the kill told.
+		e.wakeHeld(owner)
+		e.applySlotPause(owner, d)
+		return
+	}
 	if d["retry"] == true && e.wakeHeld(owner) {
 		return // V0.heavy-hold-in-call: the held call runs the command itself
 	}

@@ -6,6 +6,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"log"
 	"os"
 	"strings"
@@ -295,5 +296,51 @@ func TestKilledJobWakesItsThreadOnceMemoryHasRecovered(t *testing.T) {
 	}
 	if got := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b2"}); got != "" {
 		t.Fatalf("the rerun after the wake-up: %q", got)
+	}
+}
+
+// V0.killed-wake-held-call: on 3 Dec Fyr killed a thread's `yarn check`
+// before oomd, and 4 s later the agent ran another heavy command, which the
+// gate held in its tool call. The gate's release went to that call, the
+// killed job's wake was dropped with it, and the agent, told a [Fyr] message
+// would come, waited for one that never did. Another command held or queued
+// is not the killed job's rerun: the wake still comes, once, after it runs.
+func TestKilledJobWakeSurvivesAnotherHeldCommand(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		soft bool // a learned command: the gate holds it; else the pool queues it
+	}{{"gate", true}, {"pool", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e, now, _, b, _, free := slotEngine(t)
+			r := useRerun(t, e, "make test")
+			r.wall = 3 * time.Minute
+			e.HeavySoft = func(class string) bool { return tc.soft && class == "go vet ./..." }
+			e.Tick()
+			if len(r.killed) != 1 || r.killed[0] != b {
+				t.Fatalf("killed %v", r.killed)
+			}
+			ch := admitAsync(t, e, context.Background(), HeavyCall{Thread: b, Class: "go vet ./...", ToolUse: "b2"})
+			tickFor(e, now, time.Minute) // still short
+			*free = 0.5
+			tickFor(e, now, 5*time.Minute)
+			if a := answer(t, ch); a.Deny != "" {
+				t.Fatalf("the held command was refused: %+v", a)
+			}
+			wake := "run the heavy job Fyr killed (`make test`) again"
+			th, _ := e.Thread(b)
+			n := 0
+			for _, x := range th.Feed.Queue {
+				if strings.Contains(x.What, wake) {
+					n++
+					if x.Urgency != core.Wake {
+						t.Fatalf("the wake-up does not wake: %+v", x)
+					}
+				}
+			}
+			if n != 1 {
+				t.Fatalf("%d wake-ups for the killed job, want 1: %+v", n, th.Feed.Queue)
+			}
+		})
 	}
 }
