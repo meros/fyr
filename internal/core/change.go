@@ -961,6 +961,20 @@ func dropObserved(c *Change, types ...CondType) {
 	c.Conditions = out
 }
 
+// DropEndedTrain drops the train condition Fyr read from a change that is
+// not in flight (V0.train-home (4)): a train's word is about an open PR's
+// place in it. It is store migration 3 (V0.train-home-store), for changes
+// that landed or ended before a merged PR dropped it. It reports whether c
+// changed.
+func DropEndedTrain(c *Change) bool {
+	if c.Phase.InFlight() {
+		return false
+	}
+	n := len(c.Conditions)
+	dropObserved(c, CondTrain)
+	return len(c.Conditions) != n
+}
+
 // firstPRURL is the first canonical PR URL in evs, or "".
 func firstPRURL(evs []Evidence) string {
 	for _, ev := range evs {
