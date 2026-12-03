@@ -54,6 +54,17 @@ func TestTrainRunsTheScriptOnOriginMain(t *testing.T) {
 	if r.Err != nil || !r.OK {
 		t.Fatalf("ran the checkout's stale script, not origin/main's: %+v", r)
 	}
+	// V0.train-script-etxtbsy: the temp script is never exec'd itself (a
+	// fork holding its write fd made that fail with "text file busy"); bash
+	// reads it, so it carries no exec bit and the gate above still passed.
+	script, err := mainScript(context.Background(), proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(script)
+	if fi, err := os.Stat(script); err != nil || fi.Mode()&0o111 != 0 {
+		t.Fatalf("temp script mode = %v, %v; want no exec bit (run through bash)", fi.Mode(), err)
+	}
 
 	// The repo trains when origin/main has the script, whatever the
 	// working tree holds: here the checkout is on a commit without it.
