@@ -267,6 +267,7 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 		}
 		settled := t.Settle.At != nil
 		if a.Str("from") == "" {
+			dropNotYet(t) // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
 			if t.Profile == "" {
 				t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
 			}

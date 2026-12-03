@@ -341,6 +341,9 @@ func resultNotices(r Reduced) []Notice {
 			if c, _ := args["change"].(string); c != "" {
 				n.About = "change:" + c
 			}
+			if d["done"] == true { // V0.quiet-void-notyet (1): the change's own notice says the end
+				n.Urgency = Next
+			}
 			out = append(out, n)
 		case ev.Type == "effect.result":
 			ok, _ := d["ok"].(bool)
@@ -360,7 +363,7 @@ func resultNotices(r Reduced) []Notice {
 				declined, _ := d["declined"].(bool)
 				n.What = requestText(action, args, ok, declined, str(d["text"]))
 			}
-			if d["settles"] == true { // V0.merge-settle: the agent said nothing is left
+			if d["settles"] == true || d["notYet"] == true { // V0.merge-settle: the agent said nothing is left; V0.quiet-void-notyet (2): the owner said wait
 				n.Urgency = Next
 			}
 			out = append(out, n)

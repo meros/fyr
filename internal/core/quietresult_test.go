@@ -128,3 +128,30 @@ func TestChangeDeclineStillWakes(t *testing.T) {
 		}
 	}
 }
+
+// V0.quiet-void-notyet (2): the owner's message lifts Not yet; another
+// thread's message does not.
+func TestNotYetLiftsOnTheOwnersMessage(t *testing.T) {
+	t.Parallel()
+	th, _, at := declined(t, Args{"reason": DeclineNotYet})
+	ask := func(th *Thread, id string) error {
+		_, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+			Args: ChangeRequest{ID: id, Change: th.Changes[0].ID, Ask: AskMerge}}, at.Add(2*time.Minute))
+		return err
+	}
+	th2, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: "thread.send", Thread: "t1",
+		From: "t_other", Args: Args{"text": "status?"}}, at.Add(time.Minute))
+	if err == nil {
+		if err := ask(th2, "d_m2"); err == nil {
+			t.Errorf("another thread's message lifted Not yet")
+		}
+	}
+	th3, _, _, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: "thread.send", Thread: "t1",
+		Args: Args{"text": "go ahead and ask again"}}, at.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ask(th3, "d_m3"); err != nil {
+		t.Errorf("after the owner's message: %v", err)
+	}
+}

@@ -55,3 +55,39 @@ func (d Decline) text(req EffectReq) string {
 	}
 	return ""
 }
+
+// notYet keeps the head the owner said Not yet to on its change and marks
+// the result so the agent hears it at its next step, not as a wake
+// (V0.quiet-void-notyet (2)): the decline waits for the owner, so a wake
+// only started a turn whose output was "waiting".
+func notYet(t *Thread, res *Result, req EffectReq) {
+	if n := len(res.Events); n > 0 {
+		if d, _ := res.Events[n-1].Data.(map[string]any); res.Events[n-1].Type == "effect.result" && d != nil {
+			d["notYet"] = true
+		}
+	}
+	head, _ := req.Args["head"].(string)
+	url, _ := req.Args["pr"].(string)
+	if url != "" && head != "" {
+		if t.NotYet == nil {
+			t.NotYet = map[string]string{}
+		}
+		t.NotYet[url] = head
+	}
+}
+
+// notYetHeld is why the agent's merge ask args may not open: the owner said
+// Not yet on that head and has sent no message since. The Next notice can
+// reach the agent after its next ask; this refusal says it then.
+func notYetHeld(t *Thread, args map[string]any) string {
+	head, _ := args["head"].(string)
+	url, _ := args["pr"].(string)
+	held := t.NotYet[url]
+	if head == "" || held == "" || !SameHead(held, head) {
+		return ""
+	}
+	return fmt.Sprintf("The owner said not yet for the merge of %s at %s: do not ask again on this head and do not ask why; wait for the owner's message, or for a new head that needs a new ask", target(args), shortSHA(head))
+}
+
+// dropNotYet forgets every Not yet: the owner's message may be the go-ahead.
+func dropNotYet(t *Thread) { t.NotYet = nil }

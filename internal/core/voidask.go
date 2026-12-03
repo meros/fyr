@@ -16,11 +16,8 @@ func voidAsks(t *Thread) []Event {
 			evs = append(evs, Event{"decision.closed", map[string]any{"id": d.ID, "answer": "void: the thread is archived"}})
 			continue
 		}
-		if why := askVoid(t, d); why != "" {
-			evs = append(evs, Event{"decision.closed", map[string]any{
-				"id": d.ID, "answer": "void: " + why, "void": true, "reason": why,
-				"action": d.Effect.Action, "args": d.Effect.Args,
-			}})
+		if why, done := askVoidWhy(t, d); why != "" {
+			evs = append(evs, voidClosed(d, why, done))
 			continue
 		}
 		keep = append(keep, d)
@@ -35,29 +32,50 @@ func voidAsks(t *Thread) []Event {
 	return evs
 }
 
+// voidClosed is the decision.closed event of the void ask d. done marks a
+// void whose reason is that the change ended (done, landed, abandoned,
+// reverted): the agent hears that end in the change's own notice, so this
+// one waits for its next step (V0.quiet-void-notyet (1)).
+func voidClosed(d Decision, why string, done bool) Event {
+	data := map[string]any{
+		"id": d.ID, "answer": "void: " + why, "void": true, "reason": why,
+		"action": d.Effect.Action, "args": d.Effect.Args,
+	}
+	if done {
+		data["done"] = true
+	}
+	return Event{"decision.closed", data}
+}
+
 // askVoid is why the effect ask d no longer applies, or "".
 func askVoid(t *Thread, d Decision) string {
+	why, _ := askVoidWhy(t, d)
+	return why
+}
+
+// askVoidWhy is askVoid, and whether the reason is that the change ended.
+func askVoidWhy(t *Thread, d Decision) (string, bool) {
 	if d.Kind != DecisionEffect || d.Effect == nil {
-		return ""
+		return "", false
 	}
 	a := d.Effect.Args
 	// V0.101: an archived thread's asks are void, and so is an ask on a done
 	// change (a deploy ask follows the merge and stays).
 	if t.ArchivedAt != nil {
-		return "the thread is archived"
+		return "the thread is archived", false
 	}
 	if id, _ := a["change"].(string); id != "" {
 		if c := FindChange(t, id); c != nil && c.Phase.Ended() {
-			return fmt.Sprintf("%q is %s", c.Title, c.Phase)
+			return fmt.Sprintf("%q is %s", c.Title, c.Phase), true
 		} else if c != nil && c.IsDone() && d.Effect.Action != FyrDeploy {
-			return fmt.Sprintf("%q is done", c.Title)
+			return fmt.Sprintf("%q is done", c.Title), true
 		}
 	}
 	if fx := FyrEffects[d.Effect.Action]; fx != nil && fx.OnPR {
 		url, _ := a["pr"].(string)
 		if c := changeByPR(t, url); url != "" && c != nil && !c.Phase.InFlight() {
-			return fmt.Sprintf("%q is %s", c.Title, c.Phase)
+			return fmt.Sprintf("%q is %s", c.Title, c.Phase), true
 		}
 	}
-	return ""
+	return "", false
 }

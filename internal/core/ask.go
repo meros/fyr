@@ -187,6 +187,9 @@ func askCancelText(questions string) string {
 func canRequest(t *Thread, fx *FyrEffect, args map[string]any) error {
 	if fx.ID == FyrMerge {
 		fixHead(t, args)
+		if why := notYetHeld(t, args); why != "" { // V0.quiet-void-notyet (2)
+			return errors.New(why)
+		}
 	}
 	if why := fx.Guard(t, args); why != "" {
 		return fmt.Errorf("Fyr cannot %s now: %s", strings.ToLower(fx.Label), why)
