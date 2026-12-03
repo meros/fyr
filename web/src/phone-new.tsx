@@ -20,7 +20,7 @@ import { useGrow } from "./grow-ui.ts";
 import { useBackLayer } from "./back-layer.ts";
 
 /** New thread on the phone. V0.dialogs-review: the same fields, order and words as the desktop dialog (dialogs.tsx
- *  `NewThreadDialog`): the prompt, the attach row, Host, Project, Folder, Agent, More, and one Start button with the
+ *  `NewThreadDialog`): Host, Project, the prompt, the attach row, Folder, Agent, More, and one Start button with the
  *  error beside it. Each difference from the desktop has its reason at the code that makes it. #41: the state is
  *  useNewThreadForm's, shared with the desktop dialog. */
 export function MNew(p: PhoneProps) {
@@ -76,34 +76,7 @@ export function MNew(p: PhoneProps) {
     <div class="m-screen m-new">
       <MHeader onBack={() => void close()} title="New thread" close />
       <div class="m-nbody" onDrop={att.onDrop} onDragOver={att.onDragOver}>
-        <DraftLine n={n} />
-        <SlashList s={slash} phone />
-        {/* Not focused on open, and no return of the focus after a pick (the desktop does both): a focused field
-            raises the keyboard over the form. Enter is a new line: the phone has no modifier key for one, so Start
-            is the button. */}
-        <textarea
-          ref={ta}
-          class="m-ta"
-          rows={3}
-          value={f.text}
-          aria-label="Prompt"
-          placeholder={promptPlaceholder(att.chips.length > 0)}
-          onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
-          onKeyDown={(e) => void slash.onKeyDown(e)}
-          onPaste={att.onPaste}
-        />
-        {/* Four buttons where the desktop has a paperclip and "Paste or drop files": touch has no drop, the clipboard
-            needs a press, and camera and photo library are separate system pickers. V0.new-thread-skills: Skills as a
-            fifth tile, where the desktop has a small button in its attach row. */}
-        <div class="m-capr">
-          <SkillsButton s={slash} big />
-          <button class="m-capb" onClick={() => void paste()}>
-            {I.paste}
-            Paste
-          </button>
-          <PhonePickers onFiles={att.add} big />
-        </div>
-        <ChipStrip chips={att.chips} onRemove={att.remove} />
+        {/* V0.new-thread-where-first: Host then Project above the prompt, as on the desktop */}
         <div class="m-defs">
           {/* V0.139: the host decides the projects, folders and providers below it */}
           <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />
@@ -159,6 +132,36 @@ export function MNew(p: PhoneProps) {
               />
             </div>
           )}
+        </div>
+        <DraftLine n={n} />
+        <SlashList s={slash} phone />
+        {/* Not focused on open, and no return of the focus after a pick (the desktop does both): a focused field
+            raises the keyboard over the form. Enter is a new line: the phone has no modifier key for one, so Start
+            is the button. */}
+        <textarea
+          ref={ta}
+          class="m-ta"
+          rows={3}
+          value={f.text}
+          aria-label="Prompt"
+          placeholder={promptPlaceholder(att.chips.length > 0)}
+          onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
+          onKeyDown={(e) => void slash.onKeyDown(e)}
+          onPaste={att.onPaste}
+        />
+        {/* Four buttons where the desktop has a paperclip and "Paste or drop files": touch has no drop, the clipboard
+            needs a press, and camera and photo library are separate system pickers. V0.new-thread-skills: Skills as a
+            fifth tile, where the desktop has a small button in its attach row. */}
+        <div class="m-capr">
+          <SkillsButton s={slash} big />
+          <button class="m-capb" onClick={() => void paste()}>
+            {I.paste}
+            Paste
+          </button>
+          <PhonePickers onFiles={att.add} big />
+        </div>
+        <ChipStrip chips={att.chips} onRemove={att.remove} />
+        <div class="m-defs">
           {!n.making && (
             <>
               <div class="m-dl">Folder</div>

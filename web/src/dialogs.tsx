@@ -40,9 +40,9 @@ export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { titl
   );
 }
 
-/** New thread on the desktop. V0.dialogs-review: the prompt first (the one field filled every time), the attach row
- *  under it, then what decides where it runs, each following from the one before: Host (with several), Project,
- *  Folder, Agent; then the rare options folded under More. The phone's screen (phone-new.tsx `MNew`) has the same
+/** New thread on the desktop. V0.new-thread-where-first: where it runs first, Host (with several) then Project, each
+ *  following from the one before; then the prompt and its attach row; then Folder, Agent, and the rare options
+ *  folded under More. The prompt still has the focus on open, so typing a task goes on at once. The phone's screen (phone-new.tsx `MNew`) has the same
  *  fields, order and words. #41: the state is useNewThreadForm's, shared with the phone. */
 export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddProject"]; profiles: HostProfiles; hosts?: HostInfo[]; projects: Project[]; projectFilter: string | null; clockOffset?: number; onClose(): void; onCreate(a: NewThreadArgs): Promise<string | null>; onNewProject(name: string, folder: string, host: HostId): Promise<{ error: string | null; id?: string }> }) {
   const n = useNewThreadForm(p);
@@ -110,34 +110,8 @@ export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddP
   return (
     <Modal title="New thread" onClose={() => void close()} wide onKeyDown={onKey}>
       <div class="db nt" ref={body}>
-        <div class="fld ntp">
-          <DraftLine n={n} />
-          <SlashList s={slash} />
-          <textarea
-            ref={promptRef}
-            class="ntta"
-            rows={5}
-            value={f.text}
-            aria-label="Prompt"
-            placeholder={promptPlaceholder(att.chips.length > 0)}
-            onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
-            onPaste={att.onPaste}
-            onDrop={att.onDrop}
-            onDragOver={att.onDragOver}
-            onKeyDown={(e) => {
-              if (slash.onKeyDown(e)) return;
-              enter(e);
-            }}
-          />
-        </div>
-        <div class="att-row">
-          <ClipPicker onFiles={att.add} />
-          <ChipStrip chips={att.chips} onRemove={att.remove} />
-          {!att.chips.length && <span class="srcl atth">Paste or drop files</span>}
-          {/* V0.new-thread-skills: the phone's Skills tile; the focus goes back to the prompt, whose keys move in the list */}
-          <SkillsButton s={slash} after={toPrompt} />
-        </div>
-        {/* V0.139: the host decides the projects, folders and providers below it */}
+        {/* V0.new-thread-where-first: where it runs comes first, Host then Project (V0.139: the host decides the
+            projects, folders and providers below it); then the prompt, then the rest */}
         <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />
         {f.reset && (
           <span class="srcl mnote" role="status">
@@ -196,6 +170,33 @@ export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddP
               }}
             />
           )}
+        </div>
+        <div class="fld ntp">
+          <DraftLine n={n} />
+          <SlashList s={slash} />
+          <textarea
+            ref={promptRef}
+            class="ntta"
+            rows={5}
+            value={f.text}
+            aria-label="Prompt"
+            placeholder={promptPlaceholder(att.chips.length > 0)}
+            onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
+            onPaste={att.onPaste}
+            onDrop={att.onDrop}
+            onDragOver={att.onDragOver}
+            onKeyDown={(e) => {
+              if (slash.onKeyDown(e)) return;
+              enter(e);
+            }}
+          />
+        </div>
+        <div class="att-row">
+          <ClipPicker onFiles={att.add} />
+          <ChipStrip chips={att.chips} onRemove={att.remove} />
+          {!att.chips.length && <span class="srcl atth">Paste or drop files</span>}
+          {/* V0.new-thread-skills: the phone's Skills tile; the focus goes back to the prompt, whose keys move in the list */}
+          <SkillsButton s={slash} after={toPrompt} />
         </div>
         {!n.making && (
           <div class="fld">
