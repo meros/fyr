@@ -17,7 +17,7 @@ function shape(entries: Entry[]): string[] {
   return entries.map((e) => (e.kind === "fold" ? `fold(${e.items.map((i) => i.kind).join(",")})` : `${e.role}:${e.item.kind}${e.item.kind === "assistant" ? `:${e.item.text}` : ""}`));
 }
 
-test("a finished run: the last message is the outcome, the steps before it fold into one line", () => {
+test("a finished run: the last message is the outcome; the earlier ones stay quiet and in sight (V0.messages-never-fold)", () => {
   const items = buildConversation([
     ev("user", { text: "Fix it" }),
     ev("run.started", {}),
@@ -32,11 +32,35 @@ test("a finished run: the last message is the outcome, the steps before it fold 
     text("160 tests pass and the typecheck is clean."),
     ev("run.ended", { durationMs: 12_000 }),
   ]);
-  assert.deepEqual(shape(pace(items)), ["outcome:user", "fold(assistant,tools,assistant,tools)", "outcome:assistant:160 tests pass and the typecheck is clean.", "end:run"]);
+  assert.deepEqual(shape(pace(items)), [
+    "outcome:user",
+    "process:assistant:I'll look before I touch anything.",
+    "process:tools",
+    "process:assistant:Test first, then the code:",
+    "process:tools",
+    "outcome:assistant:160 tests pass and the typecheck is clean.",
+    "end:run",
+  ]);
+});
+
+test("the steps between two messages fold into one line", () => {
+  const items = buildConversation([
+    ev("run.started", {}),
+    text("Test first."),
+    toolUse("a"),
+    result("a"),
+    ev("effect.result", { action: "x", ok: true, text: "Done" }),
+    toolUse("b", "Read", { file_path: "/x/a.ts" }),
+    result("b"),
+    toolUse("c", "Edit", { file_path: "/x/a.ts", old_string: "a", new_string: "b" }),
+    result("c"),
+    text("160 tests pass."),
+    ev("run.ended", { durationMs: 12_000 }),
+  ]);
+  assert.deepEqual(shape(pace(items)), ["process:assistant:Test first.", "fold(tools,effect,tools)", "outcome:assistant:160 tests pass.", "end:run"]);
   const fold = pace(items).find((e) => e.kind === "fold") as Extract<Entry, { kind: "fold" }>;
-  // V0.midrun-answer: the line names the messages it holds before the tools
-  assert.equal(fold.text, "2 messages · Ran the tests · read 1 file · edited 1 file");
-  assert.equal(fold.steps, 5);
+  assert.equal(fold.text, "Ran the tests · read 1 file · edited 1 file");
+  assert.equal(fold.steps, 4);
   assert.equal(fold.failed, 0);
   assert.ok(fold.durationMs !== null && fold.durationMs > 0);
 });
@@ -73,12 +97,29 @@ test("while the run goes on, the newest message reads as the outcome and the ste
   ];
   const items = buildConversation(evs);
   assert.equal(liveRun(items), 1);
-  assert.deepEqual(shape(pace(items)), ["outcome:user", "fold(assistant,tools,assistant,tools)", "outcome:assistant:160 tests pass. I'll check the layout.", "process:tools", "process:effect"]);
-  const fold = pace(items)[1] as Extract<Entry, { kind: "fold" }>;
-  assert.equal(fold.running, 0);
-  // once a newer message arrives, the one before becomes a step and the finished run folds whole
+  assert.deepEqual(shape(pace(items)), [
+    "outcome:user",
+    "process:assistant:A new deploy went live; not mine.",
+    "process:tools",
+    "process:assistant:Test first:",
+    "process:tools",
+    "outcome:assistant:160 tests pass. I'll check the layout.",
+    "process:tools",
+    "process:effect",
+  ]);
+  // once a newer message arrives, the one before becomes quiet; the steps after it fold, the messages stay
   const later = pace(buildConversation([...evs, result("c"), text("The layout holds at 700 px."), ev("run.ended", {})]));
-  assert.deepEqual(shape(later), ["outcome:user", "fold(assistant,tools,assistant,tools,assistant,tools,effect)", "outcome:assistant:The layout holds at 700 px.", "end:run"]);
+  assert.deepEqual(shape(later), [
+    "outcome:user",
+    "process:assistant:A new deploy went live; not mine.",
+    "process:tools",
+    "process:assistant:Test first:",
+    "process:tools",
+    "process:assistant:160 tests pass. I'll check the layout.",
+    "fold(tools,effect)",
+    "outcome:assistant:The layout holds at 700 px.",
+    "end:run",
+  ]);
 });
 
 test("the owner's message in the middle of a run splits the steps and closes the answer before it; one step alone is not folded", () => {
@@ -104,15 +145,15 @@ test("events without run markers: the last message before the owner's next one i
 });
 
 test("with tool details on, nothing folds", () => {
-  const items = buildConversation([ev("run.started", {}), text("one"), toolUse("a"), result("a"), text("two"), ev("run.ended", {})], { details: true });
+  const items = buildConversation([ev("run.started", {}), toolUse("a"), result("a"), ev("effect.result", { action: "x", ok: true, text: "Done" }), toolUse("b"), result("b"), text("two"), ev("run.ended", {})], { details: true });
   assert.ok(!pace(items, { details: true }).some((e) => e.kind === "fold"));
   assert.ok(pace(items).some((e) => e.kind === "fold"));
 });
 
 test("subagents in a folded line are named as subagents", () => {
-  const items = buildConversation([ev("run.started", {}), text("Exploring."), toolUse("a", "Task", { description: "explore" }), toolUse("b", "Task", { description: "explore" }), result("a"), result("b"), text("Found it."), ev("run.ended", {})]);
+  const items = buildConversation([ev("run.started", {}), toolUse("a", "Task", { description: "explore" }), toolUse("b", "Task", { description: "explore" }), result("a"), result("b"), ev("effect.result", { action: "x", ok: true, text: "Done" }), text("Found it."), ev("run.ended", {})]);
   const fold = pace(items).find((e) => e.kind === "fold") as Extract<Entry, { kind: "fold" }>;
-  assert.equal(fold.text, "1 message · Started 2 subagents");
+  assert.equal(fold.text, "Started 2 subagents");
 });
 
 // V0.midrun-answer: an answer the owner's mid-run message closed is not folded away.
@@ -142,12 +183,11 @@ test("the reported run: the answer before the owner's mid-run message and the la
     "outcome:assistant:A: the priced comparison table.",
     "process:tools",
     "outcome:user",
-    "fold(assistant,tools)",
+    "process:assistant:Looking up the cloud prices.",
+    "process:tools",
     "outcome:assistant:B: the cloud comparison.",
     "end:run",
   ]);
-  const fold = pace(items).find((e) => e.kind === "fold") as Extract<Entry, { kind: "fold" }>;
-  assert.equal(fold.text, "1 message · Ran the tests and 2 more");
 });
 
 test("a mid-run message the agent never read closes no answer", () => {
@@ -175,13 +215,12 @@ test("a text in an earlier run is not closed by a message read in a later one", 
     text("three"),
     ev("run.ended", {}),
   ]);
-  assert.deepEqual(shape(pace(items)), ["fold(assistant,tools)", "outcome:assistant:two", "end:run", "process:tools", "outcome:user", "outcome:assistant:three", "end:run"]);
+  assert.deepEqual(shape(pace(items)), ["process:assistant:one", "process:tools", "outcome:assistant:two", "end:run", "process:tools", "outcome:user", "outcome:assistant:three", "end:run"]);
 });
 
-test("a fold of messages only names them", () => {
+test("messages alone never fold (V0.messages-never-fold)", () => {
   const items = buildConversation([ev("run.started", {}), text("one"), text("two"), text("three"), ev("run.ended", {})]);
-  const fold = pace(items).find((e) => e.kind === "fold") as Extract<Entry, { kind: "fold" }>;
-  assert.equal(fold.text, "2 messages");
+  assert.deepEqual(shape(pace(items)), ["process:assistant:one", "process:assistant:two", "outcome:assistant:three", "end:run"]);
 });
 
 // V0.ask-closes-answer: the text the agent wrote before it asked the owner something is not folded away.
@@ -206,7 +245,7 @@ test("the reported run: the explanation before a question card and the closing l
   ]);
 });
 
-test("AskUserQuestion and a Run card request close the text before them too; narration between still folds", () => {
+test("AskUserQuestion and a Run card request close the text before them too; narration between stays quiet", () => {
   for (const name of ["AskUserQuestion", "mcp__fyr__run_request"]) {
     const items = buildConversation([
       ev("run.started", {}),

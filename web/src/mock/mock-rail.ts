@@ -353,6 +353,8 @@ export function railFixture(now: number): Fixture {
         e("msg", toolResult(`j${i}-${k}`));
         if (k === 0) e("msg", assistantText("Checking the cluster next."));
       }
+      // A step after the calls, so each run keeps a stretch that folds (V0.messages-never-fold).
+      e("effect.result", { action: "cache.clear", ok: true, text: "Cleared the status cache" });
       e("msg", assistantText(para(i)));
       if (i === 2) e("run.requested", { on: "thread", action: "ro-1" });
       e("run.ended", { failure: null, interrupted: false, durationMs: 60_000 });

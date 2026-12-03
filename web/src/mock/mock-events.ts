@@ -192,6 +192,9 @@ export function calmTurn(subject: string, now: number): FyrEvent[] {
     e((t += 0.1), "msg", toolUse(id, name, input));
     e((t += dur), "msg", toolResult(id, err, null, text ?? "ok"));
   }
+  // A step after the calls, so the finished run still has a stretch that folds (V0.messages-never-fold:
+  // the agent's messages no longer fold with the tools).
+  e((t += 0.5), "effect.result", { action: "cache.clear", ok: true, text: "Cleared the vitest cache" });
   e((t += 1), "task", { kind: "started", id: "mt1", description: "Profile the map render", status: "running" });
   e((t += 40), "task", { kind: "ended", id: "mt1", description: "Profile the map render", status: "completed", summary: "Render takes 4 ms a tile" });
   e((t += 1), "task", { kind: "ended", id: "mt2", description: "Bisect the snapshot failure", status: "failed", summary: "Could not start a browser" });
