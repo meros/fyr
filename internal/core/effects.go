@@ -134,6 +134,9 @@ func answerEffect(t *Thread, res *Result, req EffectReq, allow bool, decline Dec
 	}
 	if !allow {
 		report(res, req, false, false, decline.text(req))
+		if decline.Reason == DeclineNotYet && req.Action == FyrMerge {
+			notYet(t, res, req)
+		}
 		return
 	}
 	res.Effects = append(res.Effects, Effect{Kind: EffectRun, Allow: true, Request: &req})
