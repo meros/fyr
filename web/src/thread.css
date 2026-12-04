@@ -1,7 +1,7 @@
 /* thread */
 .th{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
 .empty-th{align-items:center;justify-content:center}
-.thh{padding:14px 24px 0;background:var(--raised);border-bottom:1px solid var(--line);flex:none;--knock:var(--raised)}
+.thh{container:thh/inline-size;padding:14px 24px 0;background:var(--raised);border-bottom:1px solid var(--line);flex:none;--knock:var(--raised)}
 .tr{display:flex;gap:12px;align-items:flex-start}
 .tt{flex:1;min-width:0;font:600 20px/26px var(--ui);letter-spacing:-.015em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .acts{display:flex;gap:6px;flex:none}
@@ -411,6 +411,17 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlm.phone{flex-direction:column;gap:0;justify-content:center;height:44px;padding:0 4px;margin:0}
 .tlm.phone .tlm-m{min-width:0}
 .tlm.phone .tlm-v{font:500 11.5px/16px var(--mono);gap:4px;justify-content:flex-end;width:100%}
+/* V0.header-meters-narrow: a narrow desktop pane (a half-screen window) has no room for the labelled meters beside
+   Pin, Snooze, Settle and ⋯, which then left the window. The meters fold as the phone's do (two lines, no labels),
+   then lose their sparklines; the figures stay and a press still lists the processes. The phone is always folded. */
+@container thh (max-width:760px){
+  .tlm{flex-direction:column;gap:0;justify-content:center;padding:0 4px;margin:0}
+  .tlm-m{min-width:0}
+  .tlm-m small{display:none}
+  .tlm-v{font:500 11.5px/16px var(--mono);gap:4px;justify-content:flex-end;width:100%}
+  .tlm-spark{width:28px;height:12px}
+}
+@container thh (max-width:560px){.tlm-spark{display:none}}
 .tlpop{min-width:300px;max-width:440px;font-size:12.5px}
 .tlp-r{display:grid;grid-template-columns:minmax(0,1fr) 52px 72px;gap:8px;padding:3px 0;font:400 12.5px/18px var(--mono);font-variant-numeric:tabular-nums}
 .tlp-r span:nth-child(n+2){text-align:right}
