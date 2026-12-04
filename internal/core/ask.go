@@ -274,6 +274,17 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if a.Settle && action != FyrMerge {
 		return Result{}, errors.New("settle goes only with ask \"merge\"")
 	}
+	if a.Then != nil && (action != FyrMerge || c == nil) {
+		return Result{}, errors.New("then goes only with ask \"merge\" on a change")
+	}
+	if a.Then != nil && a.Settle {
+		return Result{}, errors.New("then and settle exclude each other: settle says nothing is left, then that a check on a stage is")
+	}
+	if a.Then != nil { // V0.merge-then-stage
+		w := *a.Then
+		w.At = now
+		c.ThenOnLand = &w
+	}
 	if a.Settle && c != nil { // V0.merge-settle
 		c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
 	}

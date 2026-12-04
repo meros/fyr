@@ -81,6 +81,9 @@ type (
 		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
 		// read by the engine at the ask, as settle_request's auto.
 		Settle, SettleAuto bool
+		// Then: the agent waits for this playbook stage after the merge
+		// lands (V0.merge-then-stage), resolved by the engine.
+		Then *ThenOnLand
 		// Elsewhere are the open and held merge asks of the host's other
 		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
 		Elsewhere []OtherAsk

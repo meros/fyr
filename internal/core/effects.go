@@ -44,7 +44,8 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 	var res Result
 	ef := x.Effect
 	// V0.merge-settle: a merge the agent said is its last work needs it no more.
-	quiet := x.OK && settlesOnLand(r.T, ef.Request)
+	settles, then := settlesOnLand(r.T, ef.Request), thenOnLand(r.T, ef.Request)
+	quiet := x.OK && (settles || then != "") // V0.merge-then-stage: nor one that waits for a stage
 	switch {
 	case ef.Press != nil:
 		p := ef.Press
@@ -64,7 +65,12 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 	if quiet {
 		for i := range res.Events {
 			if d, _ := res.Events[i].Data.(map[string]any); (res.Events[i].Type == "effect.result" || res.Events[i].Type == "action") && d != nil {
-				d["settles"] = true
+				if settles {
+					d["settles"] = true
+				}
+				if then != "" {
+					d["then"] = then
+				}
 			}
 		}
 	}
