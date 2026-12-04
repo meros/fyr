@@ -19,7 +19,7 @@ func TestAfterStepsOrder(t *testing.T) {
 	want := []string{
 		"merge.stale", "merge.mark", "file", "void.ended", "unpark",
 		"rules", "quota.continue", "overload.retry", "held.release",
-		"done", "void.done", "merge.gate", "settle.land", "stopped",
+		"done", "void.done", "merge.gate", "settle.land", "then.land", "stopped",
 		"noprogress", "report.lost", "split", "notices",
 		"wake.done", "settle.done", "merge.text", "title.auto", "shelve.return",
 	}

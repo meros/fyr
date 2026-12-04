@@ -317,7 +317,7 @@ func resultNotices(r Reduced) []Notice {
 			exit, _ := d["exit"].(int)
 			n := Notice{About: aboutOn(d["on"]), Key: fmt.Sprintf("result:%v:%v", d["on"], d["action"]),
 				What: ranText(fmt.Sprint(d["label"]), fmt.Sprint(d["title"]), ok, exit, str(d["output"]))}
-			if d["settles"] == true { // V0.merge-settle
+			if d["settles"] == true || str(d["then"]) != "" { // V0.merge-settle, V0.merge-then-stage
 				n.Urgency = Next
 			}
 			out = append(out, n)
@@ -363,7 +363,10 @@ func resultNotices(r Reduced) []Notice {
 				declined, _ := d["declined"].(bool)
 				n.What = requestText(action, args, ok, declined, str(d["text"]))
 			}
-			if d["settles"] == true || d["notYet"] == true { // V0.merge-settle: the agent said nothing is left; V0.quiet-void-notyet (2): the owner said wait
+			if stage := str(d["then"]); stage != "" { // V0.merge-then-stage
+				n.What += " " + thenWakeText(stage)
+			}
+			if d["settles"] == true || str(d["then"]) != "" || d["notYet"] == true { // V0.merge-settle: the agent said nothing is left; V0.quiet-void-notyet (2): the owner said wait
 				n.Urgency = Next
 			}
 			out = append(out, n)

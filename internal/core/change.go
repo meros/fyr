@@ -109,6 +109,10 @@ type Change struct {
 	// landing Fyr does what settle_request would, and the merge's success
 	// does not wake the agent. A merge that does not happen drops it.
 	SettleOnLand *SettleOnLand `json:"settleOnLand,omitempty"`
+	// ThenOnLand is the agent's word, given with its merge ask, that its
+	// next step is a check on a stage (V0.merge-then-stage): the merge's
+	// success does not wake it, and the landing arms a watch on the stage.
+	ThenOnLand *ThenOnLand `json:"thenOnLand,omitempty"`
 }
 
 // Park is when the owner pressed Not now on a change, and a fingerprint of

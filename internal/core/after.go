@@ -66,6 +66,8 @@ var afterSteps = []afterStep{
 		func(p *afterPass) { p.events(gateMergeAsks(p.t, p.now)...) }},
 	{"settle.land", "after done and merge.gate: a landed change does what its settle intent says; a merge that will not happen drops it (V0.merge-settle)",
 		func(p *afterPass) { p.events(settleOnLand(p.t, p.now)...) }},
+	{"then.land", "with settle.land: a landed change arms the agent's watch on the stage it named; a merge that will not happen drops the word (V0.merge-then-stage)",
+		func(p *afterPass) { p.events(armThenOnLand(p.t, p.now)...) }},
 	{"stopped", "after the asks settle: Stopped reads the open asks and the failure's 5 minutes at every reduce (V0.101)",
 		func(p *afterPass) { p.t.Stopped = stoppedNow(p.t, p.now) }},
 	{"noprogress", "after stopped, before notices: a live run's silence is an event the notices read (V0.no-progress)",
