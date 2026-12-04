@@ -1665,6 +1665,29 @@ try {
 }
 });
 
+// V0.header-meters-narrow: on a narrow desktop window (half a screen) the header's meters fold, so the title keeps its
+// room and Pin, Snooze, Settle and ⋯ stay inside the header; a wide window keeps the labelled meters. t_w2 has meters and a heavy-job chip.
+section("V0.header-meters-narrow", async ({ send, evaluate, navigate, waitFor }) => {
+  for (const w of [1280, 1100, 1000, 900, 780]) {
+    try {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/?mock=1&open=t_w2`, "!!document.querySelector('.thh .tmenu-b')");
+      await waitFor("!!document.querySelector('.thh .tlm')", { what: "the header's meters" });
+      const r = await evaluate(`(() => {
+        const hd = document.querySelector('.thh').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.querySelector('.thh')).paddingRight);
+        const out = [...document.querySelectorAll('.thh .tr > *, .thh .acts > *')].filter((e) => e.getBoundingClientRect().right > hd.right - pad + 0.5).map((e) => e.className || e.tagName);
+        return { thh: Math.round(hd.width), tt: Math.round(document.querySelector('.thh .tt').getBoundingClientRect().width), out, labels: [...document.querySelectorAll('.thh .tlm small')].filter((e) => e.offsetWidth > 0).length, vw: innerWidth };
+      })()`);
+      check(!r.out.length, `V0.header-meters-narrow ${w}: leaves the header: ${JSON.stringify(r.out)}`);
+      check(r.tt >= 160, `V0.header-meters-narrow ${w}: the meters squeeze the title to ${r.tt} px (header ${r.thh} px)`);
+      if (w === 1280) check(r.labels === 2, `V0.header-meters-narrow ${w}: the meters lost their labels (${r.labels})`);
+    } catch (e) {
+      failures.push(`V0.header-meters-narrow ${w}: ${e.message}`);
+    }
+  }
+});
+
 // V0.187: an entry of the conversation clips what leaves its box (content-visibility, V0.41's list work), so a message's
 // Copy has to lie inside its entry to be seen. On the desktop it shows on hover, under the message.
 section("V0.187 message copy", async ({ send, evaluate, waitFor, navigate }) => {

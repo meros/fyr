@@ -21,7 +21,7 @@ const PROCS_MS = 5_000;
 
 function Spark({ m, w, h }: { m: Meter; w: number; h: number }) {
   return (
-    <svg class="tlm-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+    <svg class="tlm-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
       {sparkLines(m.spark, w, h, m.max).map((pts) => (
         <polyline points={pts} />
       ))}
