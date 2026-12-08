@@ -3,7 +3,10 @@
 
 import { useState } from "preact/hooks";
 import { Fragment, type ComponentChildren } from "preact";
-import type { Change, Offer, OfferRun, PlaybookEntry, Thread } from "./types.ts";
+import type { Change, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
+import { targetLabel } from "./targets.ts";
+import { MoreMenu } from "./menu-ui.tsx";
+import type { MenuItem } from "./menu.ts";
 import { stageText, stageTrail, stagesOf, type StageStep } from "./playbook.ts";
 import { projectOf } from "./projects.ts";
 import { useDirectory } from "./project-ui.tsx";
@@ -18,7 +21,7 @@ import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "
 import { ChangeLine } from "./decline-ui.tsx";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";import { GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
+import { Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";import { GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
 
 
 type Run = (action: string, args?: Record<string, unknown>) => void;
@@ -213,12 +216,13 @@ const KIND: Record<string, string> = { code: "⌥", infra: "☁", host: "▣", d
 export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
   const { open, done } = openAndDone(t);
   // V0.project-playbook: where a merged change is among the project's stages.
-  const stages = stagesOf(projectOf(t, useDirectory().projects));
+  const project = projectOf(t, useDirectory().projects);
+  const stages = stagesOf(project);
   if (!open.length && !done.length) return null;
   return (
     <section class="chl" aria-label="Changes">
       {open.map((c) => (
-        <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} />
+        <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} project={project} />
       ))}
       {done.length > 0 && (
         <details class="chdone">
@@ -242,7 +246,7 @@ export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
 
 /** One change: rail, conditions, targets, proof and its actions. `from` is a line above the title (the board names
  *  the thread there). */
-export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change; cwd?: string; onRun: Run; from?: ComponentChildren; /** the thread the change is of: its merge then reports the host's refusal in the Merge dialog */ thread?: Pick<Thread, "id" | "hostId">; /** V0.project-playbook: the stages of the change's project */ stages?: PlaybookEntry[] }) {
+export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c: Change; cwd?: string; onRun: Run; from?: ComponentChildren; /** the thread the change is of: its merge then reports the host's refusal in the Merge dialog */ thread?: Pick<Thread, "id" | "hostId">; /** V0.project-playbook: the stages of the change's project */ stages?: PlaybookEntry[]; /** V0.board-view: the change's project, so a repo target reads as its name */ project?: Pick<Project, "name" | "repo"> }) {
   const api = useApi();
   const send: Send = async (action, args) => {
     if (!thread) return (onRun(action, args), null);
@@ -260,6 +264,17 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
     const a = endChangeAsk(c);
     if (await ask(a)) onRun("change.end", endArgs(c, a));
   };
+  // V0.board-view: the owner's corrections are one step away, behind the card's ⋯, not a footer on every card.
+  const menu: MenuItem[] = [
+    ...(canRefresh(c) ? [{ id: "refresh", label: "Refresh now", hint: "Read GitHub and git now", ...(c.pr?.checkedAt ? { sub: checkedText(c.pr.checkedAt, Date.now()) } : {}) }] : []),
+    ...(canDone(c) ? [{ id: "done", label: "Done", hint: "Mark this change done: it leaves the board" }] : []),
+    ...(canEnd(c) ? [{ id: "end", label: "End change…" }] : []),
+  ];
+  const pick = (id: string) => {
+    if (id === "refresh") onRun("change.refresh", { change: c.id }); // V0.101: reads GitHub and git now
+    else if (id === "done") onRun("change.done", doneArgs(c)); // V0.98 (4): the host sends it to a host record when the card is one
+    else if (id === "end") void end();
+  };
   const cardTone = hasFail ? "err" : c.need && !c.need.muted ? "beam" : c.done ? "ok" : "neutral";
   const phaseTone = hasFail ? "err" : c.done ? "ok" : c.need && !c.need.muted ? "beam" : "neutral";
   return (
@@ -269,9 +284,12 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
         raw
         class="chh"
         end={
-          <Badge tone={phaseTone} mono class="chp" title={phaseText(c)}>
-            {phaseText(c)}
-          </Badge>
+          <>
+            <Badge tone={phaseTone} class="chp" title={phaseText(c)}>
+              {phaseText(c)}
+            </Badge>
+            {menu.length > 0 && <MoreMenu items={menu} onPick={pick} label={`Actions for ${c.title}`} />}
+          </>
         }
       >
         <span class="chk" title={c.kind} aria-hidden="true">
@@ -302,10 +320,15 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
             ))}
           </ul>
         )}
+        {/* V0.board-view: one ink line with a lock: red is only for a failure. */}
         {c.sensitive && (
-          <Callout tone="err" role="note" class="chsens">
-            {sensitiveLine(c.sensitive)}
-          </Callout>
+          <div role="note" class="chsens">
+            <svg class="chlock" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>{sensitiveLine(c.sensitive)}</span>
+          </div>
         )}
         {c.ciStale && (
           <Callout tone="beam" role="note" class="chstale">
@@ -323,7 +346,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
           </div>
         )}
         <div class="chmeta setd">
-          {[c.branch && `branch ${c.branch}`, ...(c.targets ?? []), c.group && `group ${c.group}`, rev && `rev ${rev.id.slice(0, 12)}${rev.summary ? `: ${rev.summary}` : ""}`].filter(Boolean).join(" · ")}
+          {[c.branch && `branch ${c.branch}`, ...(c.targets ?? []).map((t) => targetLabel(t, project)), c.group && `group ${c.group}`, rev && `rev ${rev.id.slice(0, 12)}${rev.summary ? `: ${rev.summary}` : ""}`].filter(Boolean).join(" · ")}
         </div>
         {(c.evidence?.length ?? 0) > 0 && (
           <div class="chev">
@@ -341,28 +364,6 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages }: { c: Change;
         <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} />
         {c.done && <div class="chdonel setd">{doneText(c, hhmm)}</div>}
       </CardBody>
-      {(canEnd(c) || canDone(c) || canRefresh(c)) && (
-        <CardFooter class="chfoot">
-          {/* V0.101: Refresh now reads GitHub and git now; the line says when Fyr last read them. */}
-          {canRefresh(c) && (
-            <Button variant="ghost" size="xs" class="chpark" title="Read GitHub and git now" onClick={() => onRun("change.refresh", { change: c.id })}>
-              Refresh now
-            </Button>
-          )}
-          {c.pr?.checkedAt && <span class="chchk setd">{checkedText(c.pr.checkedAt, Date.now())}</span>}
-          {/* V0.98 (4): the owner's Done; the host sends it to a host record when the card is one. */}
-          {canDone(c) && (
-            <Button variant="ghost" size="xs" class="chpark" title="Mark this change done: it leaves the board" onClick={() => onRun("change.done", doneArgs(c))}>
-              Done
-            </Button>
-          )}
-          {canEnd(c) && (
-            <Button variant="ghost" size="xs" class="chend" onClick={() => void end()}>
-              End change…
-            </Button>
-          )}
-        </CardFooter>
-      )}
     </Card>
   );
 }

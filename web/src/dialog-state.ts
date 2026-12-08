@@ -22,7 +22,7 @@ export type DialogState = {
 
 export type DialogAction =
   /** Settings opens on the page it showed last */
-  | { type: "open"; dialog: "new" | "settings" | "changes" }
+  | { type: "open"; dialog: "new" | "settings" }
   | { type: "close" }
   | { type: "snooze"; ids: string[] }
   | { type: "handover"; id: string; all: boolean }
@@ -60,7 +60,7 @@ export function useDialogs(page: string | null) {
   const steps = useMemo(
     () => ({
       /** Opens New thread, Settings (on the page it showed last) or Changes, or closes the open dialog. */
-      setDialog: (d: "new" | "settings" | "changes" | null) => dispatch(d === null ? { type: "close" } : { type: "open", dialog: d }),
+      setDialog: (d: "new" | "settings" | null) => dispatch(d === null ? { type: "close" } : { type: "open", dialog: d }),
       openSnoozeDialog: (ids: string[]) => dispatch({ type: "snooze", ids }),
       openHandover: (id: string, all = false) => dispatch({ type: "handover", id, all }),
       openPicker: (ids: string[]) => dispatch({ type: "picker", ids }),

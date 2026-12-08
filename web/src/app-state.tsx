@@ -3,6 +3,7 @@
 
 import { storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
+import { showDeskBoard } from "./desk-history.ts";
 import { type Zone, readTheme, usePhone, useViewportVars, useStaticPage, params } from "./app-util.tsx";
 import { readSkin, type SkinId } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -73,6 +74,13 @@ export function useAppState() {
   const [lastOpen, setLastOpen] = useState<string | null>(null);
   const [view, setView] = useState<{ id: string; mode: "open" | "peek" } | null>(null);
   const sel = markedRow(view?.id ?? null, lastOpen);
+  // V0.board-view: the desktop's Changes board in the main pane, where a thread or the status screen is; `?changes`
+  // opens it (an old `?dialog=changes` link too). A thread that opens takes the pane (app.tsx).
+  const [board, setBoardState] = useState(() => params.has("changes") || params.get("dialog") === "changes");
+  const setBoard = (on: boolean) => {
+    setBoardState(on);
+    showDeskBoard(on);
+  };
   const [zone, setZone] = useState<Zone>("list");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   // V0.app-state-renders: the dialogs and their targets, one reducer (dialog-state.ts).
@@ -302,5 +310,5 @@ export function useAppState() {
   const viewThread = view && !gate.gated ? store.threads[view.id] : undefined;
 
 
-  return { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, openSnoozeDialog, handoverId, openHandover, handoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, skin, setSkin, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
+  return { board, setBoard, setBoardState, api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, openSnoozeDialog, handoverId, openHandover, handoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, skin, setSkin, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
 }

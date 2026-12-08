@@ -44,6 +44,8 @@ interface RailProps {
   /** V0.64: open the Changes board; needs is how many changes need the owner */
   onChanges?(): void;
   changesNeeds?: number;
+  /** V0.board-view: the board is in the main pane */
+  changesOn?: boolean;
   /** V0.train-home: a merge train runs; its sentence. The Changes button carries a mark and says it on hover. */
   changesTrain?: string;
   /** V0.update-off-top: the running update's quiet mark (DeployMark), just above the connection foot */
@@ -93,7 +95,7 @@ export function Rail(p: RailProps) {
       )}
       {p.extra && <div class="railx">{p.extra}</div>}
       {p.onChanges && (
-        <button type="button" class="ri rchg" title={p.changesTrain ?? "Changes across threads"} aria-label={`Changes${p.changesNeeds ? `, ${p.changesNeeds} need you` : ""}${p.changesTrain ? `. ${p.changesTrain}` : ""}`} onClick={p.onChanges}>
+        <button type="button" class={`ri rchg${p.changesOn ? " on" : ""}`} aria-current={p.changesOn ? "page" : undefined} title={p.changesTrain ?? "Changes across threads"} aria-label={`Changes${p.changesNeeds ? `, ${p.changesNeeds} need you` : ""}${p.changesTrain ? `. ${p.changesTrain}` : ""}`} onClick={p.onChanges}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS["layout-dashboard"] }} />
           <span class="l">Changes</span>
           {p.changesTrain && <span class="dbn-spin rtrain" aria-hidden="true" />}

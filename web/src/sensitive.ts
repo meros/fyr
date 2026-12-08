@@ -1,7 +1,7 @@
 // V0.sensitive-pr: a PR whose merge needs the owner's deliberate press, such as a promotion to production. The agent
 // marks it on its merge ask (args.sensitive: the reason), or the PR has the GitHub label "sensitive"; the host sends
 // the reason as the change's `sensitive`. Fyr never auto-merges it, Merge all green leaves it out, its card shows the
-// reason in red, and every Merge of it asks first, on the desktop and the phone alike.
+// reason on one line with a lock (V0.board-view: red is only for a failure), and every Merge of it asks first, on the desktop and the phone alike.
 
 import type { MergeAsk } from "./pr.ts";
 import type { Change, Decision, Thread } from "./types.ts";
@@ -15,7 +15,7 @@ export function decisionSensitive(t: Pick<Thread, "changes"> | null | undefined,
   return t?.changes.find((c) => c.id === id)?.sensitive ?? "";
 }
 
-/** The red line on a sensitive change's card. */
+/** The line on a sensitive change's card. */
 export const sensitiveLine = (why: string) => `Sensitive: ${why}. Fyr never merges it by itself.`;
 
 /** V0.sensitive-done: the line under the reason: what the agent did for the precondition before it asked. */
