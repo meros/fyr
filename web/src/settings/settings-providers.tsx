@@ -107,7 +107,8 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
         // places decide (V0.settings-ia: the rule was told only under one provider's models).
         <Group
           label="Providers"
-          foot="A new thread starts on the provider and model of its project's defaults (Projects, a project, New threads), else on what you picked last on this device, else on the first provider here that is ready and its ★ model."
+          foot="A new thread starts on its project's default provider and model."
+          how="A project's defaults are on its page (Projects, a project, New threads). When its project names none, a new thread starts on what you picked last on this device; when there is no such pick either, on the first provider here that is ready, with its ★ model."
         >
           {d.providers.map((x) => {
             const q = quotaFor(quotas, x.id, d.host.name || undefined);
@@ -139,7 +140,7 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
       {finds.length > 0 && (
         // Open while there is no provider yet (importing one is then the first step); once there is one it is an offer
         // on the side, folded with its count.
-        <Group title="Found on this host" label="Found on this host" fold={{ id: `${d.host.name}:found`, open: none, summary: `${finds.length} ${finds.length === 1 ? "login or key" : "logins and keys"} to import` }} foot="Logins and keys Fyr found here. Import makes one a provider; nothing is copied off this host.">
+        <Group title="Found on this host" label="Found on this host" fold={{ id: `${d.host.name}:found`, open: none, summary: `${finds.length} ${finds.length === 1 ? "login or key" : "logins and keys"} to import` }} foot="Logins and keys Fyr found here: Import makes one a provider, and nothing is copied off this host.">
           {(more ? finds : finds.slice(0, 3)).map((f) => (
             <Row
               class="found"
@@ -216,7 +217,7 @@ function SystemAgents({ d }: { d: Data }) {
   const sum = jobsSummary(v);
   return (
     <>
-    <Group class="sacalls" title="Fyr's own calls" label="Fyr's own calls" foot="The model calls Fyr makes itself: thread titles, project setup and the like. A job that cannot run fails and says why; it never moves to a bigger model.">
+    <Group class="sacalls" title="Fyr's own calls" label="Fyr's own calls" foot="The model calls Fyr makes itself: thread titles, project setup and the like." how="A job that cannot run fails and says why; it never moves to a bigger model.">
       <Row
         title="Every job"
         desc="Unless a job under Per job has its own."
@@ -322,7 +323,7 @@ function ProjectsGroup({ p, projects, run }: { p: ProviderDTO; projects: { id: s
   // a project that is gone stays listed (by id) so the owner can take it off
   const gone = on.filter((id) => !projects.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (not on this host)` }));
   return (
-    <Group title="Projects" foot={on.length ? "Offered only to the projects switched on." : "Offered to every project. Switch some on to limit it to them."}>
+    <Group title="Projects" foot={on.length ? "Offered only to the projects switched on." : "Offered to every project; switch some on to limit it to them."}>
       {[...projects, ...gone].map((x) => (
         <Row key={x.id} title={x.name} error={err} end={<Switch on={on.includes(x.id)} label={`Offer to ${x.name}`} disabled={env.readOnly} onChange={(v) => void set(v ? [...on, x.id] : on.filter((y) => y !== x.id))} />} />
       ))}

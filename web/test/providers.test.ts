@@ -211,7 +211,7 @@ test("V0.120: the Models foot: a failed check, the known-list note, else what th
   const known = "Claude answered with its short names only (its own list was not ready), so this is Fyr's known list. Refresh in a minute.";
   assert.deepEqual(modelsFoot(dto({ checkNote: known }), T), { text: known, error: false });
   assert.deepEqual(modelsFoot(dto({ checkNote: known, checkError: "claude ended without listing its models" }), T), { text: "Could not list the models: claude ended without listing its models. The list below is the one from today; it still works.", error: true });
-  assert.deepEqual(modelsFoot(dto(), T), { text: `${STAR_LINE} Fyr asks the provider for its models when you open this page and once a day.`, error: false });
+  assert.deepEqual(modelsFoot(dto(), T), { text: STAR_LINE, error: false });
   // V0.settings-ia: the line used to say "★ is the default for a new thread", which is not what new-thread.ts does.
   assert.match(STAR_LINE, /when it runs on this provider/);
   assert.doesNotMatch(STAR_LINE, /default for a new thread/);

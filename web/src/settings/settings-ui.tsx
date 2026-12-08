@@ -229,6 +229,15 @@ export function Settings(p: SettingsProps) {
   const pane = useRef<HTMLDivElement>(null);
   const prev = useRef<PageRef | null>(p.at);
   const byKeys = useRef(false);
+  // V0.settings-calm: on open the focus starts on the page's heading, which draws no ring (base.css), so the nav shows
+  // one active item: the page's. Without this the dialog's trap focused the first nav item (This device) whatever page
+  // was open. This effect runs before the trap's (a child's effects run first), and the trap leaves a focus that is
+  // already inside the panel. The phone has no heading in the page (the header carries the title).
+  /* eslint-disable react-hooks/exhaustive-deps -- once, when Settings opens; the front does not change while it is open */
+  useEffect(() => {
+    if (!p.phone) pane.current?.querySelector<HTMLElement>(".stp-h h2")?.focus({ preventScroll: true });
+  }, []);
+  /* eslint-enable react-hooks/exhaustive-deps */
   /* eslint-disable react-hooks/exhaustive-deps -- moves the focus only when the page, sub-page or host changes; p.at and the front are read at that moment */
   useEffect(() => {
     const was = prev.current;
@@ -414,7 +423,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         return {
           title: "Add provider",
           parent: "Providers",
-          lede: on ? `On ${on}. A key you paste is kept on ${on} and never leaves it.` : undefined,
+          lede: on ? `This provider is on ${on}; a key you paste is kept there and never leaves it.` : undefined,
           body: (
             <HostEnv d={d}>
               {/* V0.settings-ia: after adding, the form lands on the new provider's page, where its next step is (Log in,
@@ -468,7 +477,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
             Add provider
           </button>
         ),
-        lede: s.grouped ? "The logins and API endpoints threads run on. Each host has its own." : "The logins and API endpoints threads run on.",
+        lede: s.grouped ? "The logins and API endpoints threads run on, each host with its own." : "The logins and API endpoints threads run on.",
         body: (
           <HostParts
             s={s}
@@ -484,7 +493,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
     case "automation":
       return {
         title: "Automation",
-        lede: "What Fyr does without your press. Only you change these; an agent cannot.",
+        lede: "What Fyr does without your press, which only you change and an agent cannot.",
         body: <HostParts s={s} now={p.now} picked={ui.hostPick} onPick={ui.setHostPick} part={(d) => <AutomationPage d={d} row={s.grouped ? (p.hosts ?? []).find((h) => h.name === d.host.name) : p.hosts?.[0]} hasDeploy={!!p.api.autoDeploy} go={go} />} />,
       };
     case "projects": {
@@ -661,11 +670,11 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       return { title: "Sign-in", lede, body: <DevicesPage api={{ authState: p.api.authState, authAct: p.api.authAct }} now={p.now} st={auth} bottom={here} /> };
     }
     case "device":
-      return { title: "This device", lede: "Kept on this device only. Each device has its own.", body: <DevicePage d={p.device} hosts={p.hosts ?? []} projects={p.projects} /> };
+      return { title: "This device", lede: "Kept on this device only, so each device has its own.", body: <DevicePage d={p.device} hosts={p.hosts ?? []} projects={p.projects} /> };
     case "setup":
       return {
         title: "Setup",
-        lede: "What a host needs before it can run threads. The checks run on the host each time this page opens.",
+        lede: "What a host needs before it can run threads, checked on the host each time this page opens.",
         body: (
           <HostParts
             s={s}
@@ -717,7 +726,7 @@ function ShownHere({ d, hosts, projects }: { d: SettingsDevice; hosts: HostInfo[
   if (hosts.length < 2 && !list.length) return null;
   const n = hiddenCount(d.hidden);
   return (
-    <Group title="Shown on this device" label="Shown on this device" fold={{ id: "device:shown", open: n > 0, summary: n ? `${n} hidden` : "Everything shows" }} foot="What you turn off leaves this device's inbox, filters, Changes, pickers and notifications. It keeps running, and your other devices still show it. The same switch is on each host's and project's page.">
+    <Group title="Shown on this device" label="Shown on this device" fold={{ id: "device:shown", open: n > 0, summary: n ? `${n} hidden` : "Everything shows" }} foot="What you turn off is hidden on this device only, and keeps running." how="It leaves this device's inbox, filters, Changes, pickers and notifications; your other devices still show it. The same switch is on each host's and project's page.">
       {hosts.length > 1 &&
         hosts.map((h) => {
           const label = `Show host ${h.name}`;

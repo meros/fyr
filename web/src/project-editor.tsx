@@ -500,7 +500,7 @@ function ProjectEditorBody({ project, profiles, now, onSave, onSetFolder, onDele
       {shownHere && (
         // V0.207, V0.settings-ia: kept in this browser, so it works with no connection and on an offline host's project
         <SetContext.Provider value={{ ...env, readOnly: false }}>
-          <Group title="Show on this device" label="Show on this device" foot="Only on this device. A project you turn off leaves this device's inbox, filters, Changes, pickers and notifications; it keeps running, and your other devices still show it.">
+          <Group title="Show on this device" label="Show on this device" foot="A project you turn off is hidden on this device only, and keeps running." how="It leaves this device's inbox, filters, Changes, pickers and notifications; your other devices still show it.">
             <Row label title={`Show ${project.name}`} end={<Switch on={shownHere.on} label={`Show project ${project.name}`} onChange={shownHere.set} />} />
           </Group>
         </SetContext.Provider>

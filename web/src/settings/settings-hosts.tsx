@@ -82,7 +82,8 @@ export function HostsPage({ rows, now, go, ui, run, viewOf }: { rows: HostInfo[]
   return (
     <Group
       label="Hosts"
-      foot={rows.length > 1 ? "The first host is the default for New project, New thread and the folder picker. The order is kept on your hosts, so every device shows it." : "This is your only host."}
+      foot={rows.length > 1 ? "The first host is the default for New project, New thread and the folder picker." : "This is your only host."}
+      how={rows.length > 1 ? "The order is kept on your hosts, so every device shows it." : undefined}
     >
       {ro.err && (
         <div class="seterr" role="alert">
@@ -451,7 +452,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
               <b>Another host answers as {h.name}.</b> That is normal after you reinstalled or replaced {h.name}. It is wrong if you did not.
             </span>
           </div>
-          <Group title="Identity" foot={`Fyr still follows ${h.name} meanwhile: today it trusts a host through your tailnet login, not its key. If you do not know this host, take it off your tailnet.`}>
+          <Group title="Identity" foot={`Fyr still follows ${h.name}; if you do not know this host, take it off your tailnet.`} how="Today Fyr trusts a host through your tailnet login, not its key.">
             <IdRow title="It was" id={h.idWas} desc={`The id Fyr first saw for ${h.name}.`} />
             <IdRow title="It is now" id={h.id} bad desc={`To check, open Fyr on ${h.name}: Settings → Hosts → ${h.name} shows its own id under About.`} end={<CopyId id={h.id} />} />
             <Row
@@ -496,7 +497,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
         {shown && (
           // kept in this browser, so it works with no connection, as on This device and on a project's page
           <SetContext.Provider value={{ ...env, readOnly: false }}>
-            <Group title="Show on this device" foot="Only on this device. A host you turn off leaves this device's inbox, filters, Changes, pickers and notifications; it keeps running, and your other devices still show it.">
+            <Group title="Show on this device" foot="A host you turn off is hidden on this device only, and keeps running." how="It leaves this device's inbox, filters, Changes, pickers and notifications; your other devices still show it.">
               <Row label title={`Show ${h.name}`} desc={shown.locked ? "The last host this device shows cannot be turned off." : undefined} end={<Switch on={shown.on} label={`Show host ${h.name}`} disabled={shown.locked} onChange={shown.set} />} />
             </Group>
           </SetContext.Provider>

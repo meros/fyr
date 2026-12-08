@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Group, Row, SaveField, Switch, useSet } from "./settings-rows.tsx";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
-import { checkLine, modelsFoot, modelParts, modelsAfter, needsCheck, offLimit, type ModelRow, type ModelsOp, type ProviderDTO } from "../providers.ts";
+import { checkLine, MODELS_HOW, modelsFoot, modelParts, modelsAfter, needsCheck, offLimit, type ModelRow, type ModelsOp, type ProviderDTO } from "../providers.ts";
 import { type Run } from "./settings-load.ts";
 
 /** V0.120 (amends V0.44, V0.50): the model chooser. What the provider reports, in two parts: On (what every model
@@ -91,6 +91,7 @@ export function ModelsGroup({ p, run, refresh, now, clockKnown }: { p: ProviderD
         </>
       }
       foot={foot.text}
+      how={MODELS_HOW}
       footErr={foot.error}
     >
       {rowErr("check") && <Row error={rowErr("check")} />}

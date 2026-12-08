@@ -15,7 +15,7 @@ Fyr is a calm control room for coding agents. Like a lighthouse, it watches ever
 - `beam` is reserved. It fills the asking icon and the Needs you count, and `beam-wash` marks the Decision card header. Never use beam for buttons, links, brand decoration or charts. The one place it touches the logo is the halo below, and that halo is a signal, not decoration.
 - State colours carry meaning only with their icon: `signal-ink` (failed), `harbour` (blocked, links, focus), `calm` (settled, passing). Working, waiting, seen and snoozed are `ink-muted` on purpose.
 - `night` fills the one primary button per view; text on it is `on-night`.
-- Every text pair is at least 4.5:1 in both themes; icons and borders at least 3:1. The focus ring is a 2px `harbour` outline with 2px offset.
+- Every text pair is at least 4.5:1 in both themes; icons and borders at least 3:1. The focus ring is a 2px `harbour` outline with 2px offset, drawn for the keyboard (`:focus-visible`). A heading the app moves the focus to (`tabindex="-1"`, so a screen reader reads where the owner is) draws none (V0.settings-calm).
 
 ### State colour
 

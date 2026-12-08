@@ -206,14 +206,14 @@ function InvariantGroup({ h, host }: { h: HostLoad; host: string }) {
   return (
     <>
       {loadRows.length > 0 && (
-        <Group label="Load invariants" title="Load invariants" fold={{ id: `${host}:invariants`, open: false, summary: loadBroken ? `${loadBroken} of ${loadRows.length} broken` : `${loadRows.length} held` }} foot="Fyr checks these on each tick of the memory guard. A broken one writes an invariant line to Fyr's log and, at most once a day, a card in Needs you with the evidence; its Fix it starts a thread in this host's Fyr checkout. Fyr never starts the fix by itself.">
+        <Group label="Load invariants" title="Load invariants" fold={{ id: `${host}:invariants`, open: false, summary: loadBroken ? `${loadBroken} of ${loadRows.length} broken` : `${loadRows.length} held` }} foot="Fyr checks these while it watches this host's memory, and a broken one puts a card in Needs you." how="Fyr checks them on each tick of the memory guard. A broken one writes an invariant line to Fyr's log and, at most once a day, a card in Needs you with the evidence; its Fix it starts a thread in this host's Fyr checkout. Fyr never starts the fix by itself.">
           {loadRows.map((r) => (
             <Row key={r.id} class="invrow" title={r.id} mono desc={`${r.text} ${r.desc}.`} />
           ))}
         </Group>
       )}
       {threadRows.length > 0 && (
-        <Group label="Thread invariants" title="Thread invariants" fold={{ id: `${host}:thread-invariants`, open: false, summary: threadBroken ? `${threadBroken} of ${threadRows.length} broken` : `${threadRows.length} held` }} foot="Fyr checks these on every thread transition, on host restart, and on each tick. A broken one writes an invariant line to Fyr's log and, at most once a day, a card in Needs you with the evidence and recent transitions; its Fix it starts a thread in this host's Fyr checkout.">
+        <Group label="Thread invariants" title="Thread invariants" fold={{ id: `${host}:thread-invariants`, open: false, summary: threadBroken ? `${threadBroken} of ${threadRows.length} broken` : `${threadRows.length} held` }} foot="Fyr checks these as threads change state, and a broken one puts a card in Needs you." how="Fyr checks them on every thread transition, on host restart, and on each tick. A broken one writes an invariant line to Fyr's log and, at most once a day, a card in Needs you with the evidence and recent transitions; its Fix it starts a thread in this host's Fyr checkout.">
           {threadRows.map((r) => (
             <Row key={r.id} class="invrow" title={r.id} mono desc={`${r.text} ${r.desc}.`} />
           ))}
@@ -283,7 +283,7 @@ function WorktreeGroup({ h, host, id, api }: { h: HostLoad; host: string; id?: H
   const temps = tempRows(h, und.lookup, und.now());
   if (!temps.length) return null;
   return (
-    <Group label="Unused worktrees" title="Unused worktrees" fold={{ id: `${host}:worktrees`, open: false, summary: `${temps.length} · Fyr removes them by itself` }} foot="Worktrees no thread works in. Fyr removes these by itself; Remove does it now, and Fyr makes the worktree again when a thread works there." how="Fyr removes a worktree a day after its last commit or checkout when nothing in it is uncommitted and its commit is on the remote (a branch or a pull request); the branch stays. One with uncommitted or unpushed work, or locked with git worktree lock, stays.">
+    <Group label="Unused worktrees" title="Unused worktrees" fold={{ id: `${host}:worktrees`, open: false, summary: `${temps.length} · Fyr removes them by itself` }} foot="Worktrees no thread works in: Fyr removes them by itself, and Remove does it now." how="Fyr removes a worktree a day after its last commit or checkout when nothing in it is uncommitted and its commit is on the remote (a branch or a pull request); the branch stays. One with uncommitted or unpushed work, or locked with git worktree lock, stays. Fyr makes a removed worktree again when a thread works there.">
       {temps.map((t) => (
         <Row
           key={t.path}
@@ -330,7 +330,7 @@ function UnexpectedGroup({ h, host }: { h: HostLoad; host: string }) {
   const rows = undeclaredRows(h, und.now(), und.lookup);
   if (!rows.length) return null;
   return (
-    <Group label="Heavy work Fyr did not expect" title="Heavy work Fyr did not expect" fold={{ id: `${host}:undeclared`, open: false, summary: `${rows.length} ${rows.length === 1 ? "thread" : "threads"}` }} foot="Threads that use clearly more than their idle level in work Fyr did not recognise as a heavy job. There is nothing to do." how="Fyr counts the use against this host's heavy jobs, so admitted jobs wait instead of overloading it, and learns a command it sees again. Only when memory is short does Fyr pause the newest one; nothing is killed.">
+    <Group label="Heavy work Fyr did not expect" title="Heavy work Fyr did not expect" fold={{ id: `${host}:undeclared`, open: false, summary: `${rows.length} ${rows.length === 1 ? "thread" : "threads"}` }} foot="Threads doing heavy work Fyr did not recognise; there is nothing to do." how="Fyr counts the use against this host's heavy jobs, so admitted jobs wait instead of overloading it, and learns a command it sees again. Only when memory is short does Fyr pause the newest one; nothing is killed. A thread shows here when it uses clearly more than its idle level in work Fyr did not recognise as a heavy job.">
       {rows.map((r) => (
         <Row
           key={r.thread}
@@ -372,7 +372,7 @@ function RuleGroups({ h, host, id, api }: { h: HostLoad; host: string; id?: Host
   return (
     <>
       {th && (
-        <Group label="What counts as heavy" title="What counts as heavy" fold={{ id: `${host}:thresholds`, open: false, summary: thresholdSummary(th) }} foot="A thread counts as heavy when it uses this much above its idle level for this long. Its idle level is what its agent uses between jobs (the CLI and the servers it keeps running), learned per thread.">
+        <Group label="What counts as heavy" title="What counts as heavy" fold={{ id: `${host}:thresholds`, open: false, summary: thresholdSummary(th) }} foot="A thread counts as heavy when it uses this much above its idle level for this long." how="Its idle level is what its agent uses between jobs (the CLI and the servers it keeps running), learned per thread.">
           {th.map((r) => (
             <Row
               key={r.key}
@@ -408,7 +408,7 @@ function RuleGroups({ h, host, id, api }: { h: HostLoad; host: string; id?: Host
             label="Kill and rerun"
             title="Kill and rerun"
             fold={{ id: `${host}:rerun`, open: false, summary: reruns.length ? `${reruns.length} ${reruns.length === 1 ? "command" : "commands"}` : "none" }}
-            foot="Commands Fyr may kill and run again when memory is short. Add only what is safe to run twice, such as tests, lint or a type check, never a dev server."
+            foot="Commands Fyr may kill and run again when memory is short: add only what is safe to run twice, such as tests, lint or a type check, never a dev server."
             how="Fyr kills a job of one of these instead of freezing it when it was frozen for 2 minutes and could not resume, or when it usually ends within 5 minutes. The agent is told to run it again, and Fyr admits the rerun once memory has recovered and the job fits. A command killed 3 times in an hour is frozen instead for the rest of that hour. Nothing is here unless you add it."
           >
             {reruns.map((r) => (
@@ -435,7 +435,7 @@ function RuleGroups({ h, host, id, api }: { h: HostLoad; host: string; id?: Host
       })()}
       {h.servicePatterns && <ServiceGroup h={h} host={host} run={run} readOnly={env.readOnly} />}
       {added.length > 0 && (
-        <Group label="Learned commands" title="Learned commands" fold={{ id: `${host}:learned`, open: false, summary: `${added.length} ${added.length === 1 ? "command" : "commands"}` }} foot="Heavy commands Fyr learned, besides the built-in ones (make test, go test ./..., playwright, nix build and the like). Fyr adds a command here after seeing it run heavy three times, and admits it when there is room. One that grew past 2 GB while it ran unadmitted waits for room, as a built-in one does. Remove one and Fyr does not learn it again.">
+        <Group label="Learned commands" title="Learned commands" fold={{ id: `${host}:learned`, open: false, summary: `${added.length} ${added.length === 1 ? "command" : "commands"}` }} foot="Heavy commands Fyr learned, besides the built-in ones; remove one and Fyr does not learn it again." how="The built-in ones are make test, go test ./..., playwright, nix build and the like. Fyr adds a command here after seeing it run heavy three times, and admits it when there is room. One that grew past 2 GB while it ran unadmitted waits for room, as a built-in one does.">
           {added.map((a) => (
             <Row
               key={a.pattern}
@@ -595,7 +595,7 @@ function GitHubGroup({ d }: { d: Data }) {
   const s = githubState(v);
   const pause = githubPause(v);
   return (
-    <Group title="GitHub API" label="GitHub API" fold={{ id: `${d.host.name}:github`, open: false, force: s.low, summary: s.title }} foot="Every agent, every host's Fyr and your own gh share this limit. Fyr reads it every 10 minutes; a call answered 304 costs nothing.">
+    <Group title="GitHub API" label="GitHub API" fold={{ id: `${d.host.name}:github`, open: false, force: s.low, summary: s.title }} foot="Every agent, every host's Fyr and your own gh share this limit." how="Fyr reads it every 10 minutes; a call answered 304 (nothing changed) costs nothing.">
       <Row title={s.title} desc={s.desc} class={s.low ? "bad" : undefined} />
       {pause && <Row title={pause.title} desc={pause.desc} />}
       {githubRows(v).map((r) => (

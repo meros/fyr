@@ -2743,7 +2743,7 @@ try {
   check(rf.cmds.join() === "claude" && rf.line === "Checked just now", `V0.120 desktop: Refresh (${JSON.stringify(rf)})`);
   // DeepSeek: Gone on an on model, × only on the hand-typed model that is off.
   await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/claudeDeepseek&providers=checkfail`, "document.querySelectorAll('.dlg .model').length === 3");
-  const ds = await evaluate(`({ gone: !!document.querySelector('.dlg .model[data-model="deepseek-coder"] .tag.gone'), hand: !!document.querySelector('.dlg .omodel[data-model="my-finetune-v3"] .tag'), x: [...document.querySelectorAll('.dlg .models [aria-label^="Remove"]')].map(b => b.getAttribute('aria-label')), foot: document.querySelector('.dlg .models .sg-f.err')?.textContent ?? '', line: document.querySelector('.dlg .models .mchk')?.textContent ?? '' })`);
+  const ds = await evaluate(`({ gone: !!document.querySelector('.dlg .model[data-model="deepseek-coder"] .tag.gone'), hand: !!document.querySelector('.dlg .omodel[data-model="my-finetune-v3"] .tag'), x: [...document.querySelectorAll('.dlg .models [aria-label^="Remove"]')].map(b => b.getAttribute('aria-label')), foot: (() => { const f = document.querySelector('.dlg .models .sg-f.err'); return f ? f.textContent.slice(0, f.textContent.length - (f.querySelector('.sg-how')?.textContent.length ?? 0)) : ''; })() /* V0.settings-calm: without the How it works after it */, line: document.querySelector('.dlg .models .mchk')?.textContent ?? '' })`);
   check(ds.gone && ds.hand && ds.x.join() === "Remove my-finetune-v3" && /^Could not list the models: .*401\. The list below is the one from yesterday; it still works\.$/.test(ds.foot) && ds.line === "Last checked yesterday 14:02",
     `V0.120 desktop: DeepSeek's marks and failed check (${JSON.stringify(ds)})`);
   await shot("models-failed-desktop.png");
@@ -3838,6 +3838,53 @@ try {
 }
 });
 
+// V0.settings-calm: the desktop Settings dialog draws one active nav item and no focus ring on the page's heading: on
+// open (the focus starts on the heading, not on the first nav item), after a press with the mouse on another page, and
+// on every page in both themes. The keyboard keeps its ring: ↓ in the nav moves the focus and the page together.
+section("V0.settings-calm desktop", async (hn) => {
+  const { send, evaluate, waitFor, settle, navigate } = hn;
+  const ctx = "V0.settings-calm desktop";
+  // What looks active in the nav: the page's item (.on), and any item that draws a ring (an outline, from the focus).
+  const LOOK = `(() => { const ring = (e) => { const s = getComputedStyle(e); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0; };
+    const h = document.querySelector('.dlg .stp-h h2'); const a = document.activeElement;
+    return { page: document.querySelector('.dlg .stp')?.dataset.page ?? null, looks: [...document.querySelectorAll('.dlg .stn-i')].filter((b) => b.classList.contains('on') || ring(b)).map((b) => b.dataset.page),
+      focus: a === h ? 'h2' : (a?.dataset?.page ?? a?.tagName ?? null), h2Ring: !!h && ring(h) }; })()`;
+  const mouse = async (sel) => {
+    const c = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(sel)})?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+    check(!!c, `${ctx}: no ${sel}`);
+    if (!c) return;
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c[0], y: c[1] });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: c[0], y: c[1], button: "left", buttons: 1, clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: c[0], y: c[1], button: "left", buttons: 0, clickCount: 1 });
+  };
+  for (const dark of [false, true]) {
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
+    for (const page of ["device", "devices", "providers", "projects", "automation", "hosts", "usage", "setup", "hosts/desk", "projects/p_fyr"]) {
+      const top = page.split("/")[0];
+      await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=${page}`, `document.querySelector('.dlg .stp')?.dataset.page === ${JSON.stringify(page)}`);
+      await settle();
+      const l = await evaluate(LOOK);
+      const tag = `${ctx} ${dark ? "dark" : "light"} ${page}`;
+      check(l.focus === "h2" && !l.h2Ring, `${tag}: on open the focus is not on the heading, or the heading draws a ring ${JSON.stringify(l)}`);
+      check(l.looks.join() === top, `${tag}: the nav shows ${l.looks.length} active items, not one (${top}) ${JSON.stringify(l)}`);
+    }
+  }
+  await send("Emulation.setEmulatedMedia", { features: [] });
+  // A press with the mouse on another page: the heading takes the focus without a ring, and one item looks active.
+  await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=device`, `document.querySelector('.dlg .stp')?.dataset.page === 'device'`);
+  await mouse(`.dlg .stn-i[data-page="hosts"]`);
+  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts' && document.activeElement === document.querySelector('.dlg .stp-h h2')`, { soft: true });
+  const c = await evaluate(LOOK);
+  check(c.page === "hosts" && c.focus === "h2" && !c.h2Ring && c.looks.join() === "hosts", `${ctx}: after a click on Hosts ${JSON.stringify(c)}`);
+  // The keyboard keeps its ring: Tab into the nav, then ↓ moves the focus and the page together, still one item.
+  await evaluate(`document.querySelector('.dlg .stn-i[data-page="hosts"]').focus()`);
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'usage'`, { soft: true });
+  const k = await evaluate(LOOK);
+  check(k.page === "usage" && k.focus === "usage" && k.looks.join() === "usage", `${ctx}: ↓ in the nav ${JSON.stringify(k)}`);
+});
+
 // SPEC 0.5 V0.125 (decision 0026, amends V0.124 (5) and V0.119): Settings → Hosts is its own page, the same on the
 // desktop and the phone. 1 the nav has five pages and Hosts its badge; 2 the Hosts page's rows and foot; 3 a changed
 // id on the host's page and Trust; 4 a plain host's page and the way back; 5 This device's new row.
@@ -3863,7 +3910,7 @@ for (const [label, w, ht] of [
       failures.push(`${ctx} ${name}: ${e.message}`);
     }
   };
-  const NAV = `[...document.querySelectorAll('${root} .stn-i')].map(b => ({ t: b.querySelector('.stn-t')?.textContent, s: b.querySelector('.stn-s')?.textContent, badge: b.querySelector('.pst')?.textContent ?? '' }))`;
+  const NAV = `[...document.querySelectorAll('${root} .stn-i')].map(b => ({ t: b.querySelector('.stn-t')?.textContent, s: b.querySelector('.stn-s')?.textContent, badge: b.querySelector('.stn-n')?.textContent ?? '' }))`;
   // 1. The nav.
   await step("nav", async () => {
     const ready = phone ? `document.querySelectorAll('.m-settings .stn-i').length === 8` : `document.querySelectorAll('.dlg .stn-i').length === 8`;
@@ -3896,9 +3943,10 @@ for (const [label, w, ht] of [
     check(/ · LAN · needs an update$/.test(by["old-nuc"]?.line) && by["old-nuc"]?.badge === "Update needed" && by["old-nuc"]?.amber === "" && !by["old-nuc"]?.bad /* not counted: its update is a command on that machine */, `${ctx}: old-nuc ${JSON.stringify(by["old-nuc"])}`);
     check(by.lab?.line === "Another host answers as lab: id B7LA, it was AX2C." && by.lab?.bad && by.lab?.badge === "Needs you" && by.lab?.amber === "Needs you" && /^hmark/.test(by.lab?.dot), `${ctx}: lab ${JSON.stringify(by.lab)}`); // V0.170: the mark; the line and the pill say the id changed
     if (phone) check(rows.every((r) => r.h >= 55.5), `${ctx}: a row under 56 px ${JSON.stringify(rows.map((r) => r.h))}`);
-    const foot = await evaluate(`[...document.querySelectorAll('${root} section[aria-label="Hosts"] .sg-f')].map(e => e.textContent).join(' ')`); // V0.159: the installs panel has its own groups
-    // V0.132 adds the order's sentence before it.
-    check(foot === "The first host is the default for New project, New thread and the folder picker. The order is kept on your hosts, so every device shows it.", `${ctx}: the foot "${foot}"`);
+    const foot = await evaluate(`[...document.querySelectorAll('${root} section[aria-label="Hosts"] .sg-f')].map(e => e.firstChild?.textContent ?? '').join(' ')`); // V0.159: the installs panel has its own groups
+    const how = await evaluate(`[...document.querySelectorAll('${root} section[aria-label="Hosts"] .sg-f > .sg-how')].map(e => e.textContent).join(' ')`);
+    // V0.132 adds the order's sentence; V0.settings-calm keeps it behind How it works.
+    check(foot === "The first host is the default for New project, New thread and the folder picker." && how === "How it worksThe order is kept on your hosts, so every device shows it.", `${ctx}: the foot "${foot}" and its how "${how}"`);
     // V0.settings-ia: the one visible way to add a host, and under the list one Add a host group with both ways, then
     // the two status groups, folded.
     const add = await evaluate(`({ btn: [...document.querySelectorAll('${root} .btn.addh')].map((b) => b.textContent.trim()).join('|'), groups: [...document.querySelectorAll('${root} .peers section.sg')].map((g) => g.getAttribute('aria-label')).join('|'), acts: [...document.querySelectorAll('${root} .peers .pinvite .btn, ${root} .peers .pjoin .btn')].map((b) => b.textContent.trim()).join('|') })`);

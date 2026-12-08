@@ -51,7 +51,7 @@ export function McpGroup({ p, run, now }: { p: ProviderDTO; run: Run; now: numbe
           </button>
         </>
       }
-      foot={m.error ? `Could not list the servers: ${m.error.replace(/\.$/, "")}.${m.servers.length ? " The list below is the last one." : ""}` : `Kept in ${m.config}. Every new session on ${p.name} starts with them.`}
+      foot={m.error ? `Could not list the servers: ${m.error.replace(/\.$/, "")}${m.servers.length ? "; the list below is the last one" : ""}.` : `Every new session on ${p.name} starts with these servers, kept in ${m.config}.`}
       footErr={!!m.error}
     >
       {shared && <Row class="mcpshared" desc={shared} />}
