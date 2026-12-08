@@ -84,7 +84,13 @@ export function StateIcon({ state, size = 16 }: { state: AttentionState; size?: 
 }
 
 /** The Fyr logo (V0.93): the rendered lighthouse, 128 px, shown smaller. The rail (32 px) and the phone's
- * inbox header (28 px, V0.103) share it; neither shows the word "Fyr" (V0.113), so `alt` is the name. */
-export function BrandMark({ size, alt = "Fyr" }: { size: number; alt?: string }) {
-  return <img class="brandmark" src="/logo.png" alt={alt} width={size} height={size} />;
+ * inbox header (28 px, V0.103) share it; neither shows the word "Fyr" (V0.113), so `alt` is the name.
+ * V0.beam-halo: `lit` (Your move > 0) lights a still beam halo behind it (base.css `.lamp-halo`); it is a signal in the
+ * corner of the eye, not a count, and it never moves. */
+export function BrandMark({ size, alt = "Fyr", lit = false }: { size: number; alt?: string; lit?: boolean }) {
+  return (
+    <span class="lamp-halo" data-lit={lit ? "on" : "off"}>
+      <img class="brandmark" src="/logo.png" alt={alt} width={size} height={size} />
+    </span>
+  );
 }

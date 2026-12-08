@@ -397,7 +397,7 @@ function MInbox(p: PhoneProps) {
           {/* V0.103, V0.113: the rail's logo (V0.93) alone, as on the desktop rail; its alt is the name. */}
           {/* V0.status-home: the logo opens the Status screen. */}
           <button class="m-brand b44" onClick={() => p.nav.go({ screen: { name: "status" }, sheet: null })} aria-label="Status">
-            <BrandMark size={28} />
+            <BrandMark size={28} lit={p.inbox.sec.needs.length > 0} />
           </button>
           {/* V0.166: with several hosts the load strip names each one, so the connection keeps only its dot (the name on
               hover and for the screen reader): a 360 px header has no room for both. */}

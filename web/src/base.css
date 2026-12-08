@@ -113,6 +113,14 @@ button:disabled{cursor:default}
 input,textarea,select{font:inherit;color:inherit}
 
 .s-ask{color:var(--beam-icon)}.s-fail{color:var(--signal-ink)}.s-block{color:var(--harbour)}.s-done{color:var(--ink)}
+/* V0.beam-halo: the logo's lamp is lit while something needs the owner (Your move > 0, `data-lit` from BrandMark) and dark
+   when nothing does. A still, low glow of the beam tier around the lamp, read from the corner of the eye: not a count
+   (the rail and the bottom bar carry that) and never moving (calm technology: an ambient signal in the periphery).
+   One rule for the rail and the phone's inbox header, and every skin, since it reads only beam-tint and beam-wash. The glow
+   is the wrapper's own background, 8 px beyond the logo, with the padding taken back by the margin: the layout is
+   unchanged and nothing paints outside its box. (`.beam` is the beam tone of ui components, hence `lamp-halo`.) */
+.lamp-halo{display:inline-flex;flex:none;padding:8px;margin:-8px;border-radius:50%}
+.lamp-halo[data-lit="on"]{background:radial-gradient(circle closest-side at 50% 44%,var(--beam-tint) 0,var(--beam-tint) 30%,var(--beam-wash) 62%,transparent)}
 .s-work,.s-wait,.s-seen,.s-snz,.s-arch{color:var(--ink-muted)}.s-set{color:var(--calm)}
 svg.ic{display:block;flex:none}
 .ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
