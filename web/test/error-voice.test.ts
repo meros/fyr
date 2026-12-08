@@ -2,7 +2,7 @@
 // own text is behind Details; and the run end the live status line already says is not said twice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failureDetails, failureLine, failureWords, isProviderWait, liveWaitRunKey, overloadWhat } from "../src/failure-words.ts";
+import { failureDetails, failureLine, isProviderWait, liveWaitRunKey, overloadWhat } from "../src/failure-words.ts";
 import { failedWhy } from "../src/rows.ts";
 import type { Thread } from "../src/types.ts";
 
