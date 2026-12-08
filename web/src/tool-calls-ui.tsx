@@ -6,6 +6,7 @@ import { onToolDetails, toolDetails } from "./prefs.ts";
 import type { HostId } from "./hostid.ts";
 import { createContext } from "preact";
 import { agentPrompt, capCalls, cutOutput, friendlyName, fullInput, groupStats, groupSummary, groupTone, segments, type Item, type ToolCall, type SubStep, runLabel, failureWait, fullOutputOf } from "./conversation.ts";
+import { failureDetails, failureLine } from "./failure-words.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "./icons.tsx";
 import { duration } from "./format.ts";
@@ -50,33 +51,67 @@ export function QuietLine({ icon, line, full, fail, und }: { icon: "settled" | "
   );
 }
 
-/** The end of a turn: a small mark; a tap shows how long a failed turn ran. A failure keeps its text in one line.
- *  V0.quota-wait: a run the provider's quota stopped waits, so it wears the waiting mark, not the failed one. */
+/** V0.error-voice: the provider's own text behind a disclosure, selectable, with Copy. One control on both fronts;
+ *  phone.css gives the toggle the 44 px touch size. It opens only on the owner's press. */
+export function FailureDetails({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return null;
+  return (
+    <>
+      <DetailsToggle open={open} onToggle={() => setOpen(!open)} />
+      {open && <DetailsText text={text} />}
+    </>
+  );
+}
+
+/** The two halves of FailureDetails, for a row that puts the toggle beside its line and the text under the whole row. */
+export function DetailsToggle({ open, onToggle }: { open: boolean; onToggle(): void }) {
+  return (
+    <button type="button" class="fdt" aria-expanded={open} title={open ? "Hide the provider's own text" : "Show the provider's own text"} onClick={onToggle}>
+      Details
+    </button>
+  );
+}
+
+export function DetailsText({ text }: { text: string }) {
+  return (
+    <div class="fdx">
+      <CopyPre cls="qlx" text={text} />
+    </div>
+  );
+}
+
+/** The end of a turn: a small mark; a tap shows how long a failed turn ran. A failure is one line in Fyr's voice
+ *  (V0.error-voice), with the provider's text behind Details.
+ *  V0.quota-wait: a run the provider stopped is not red; it was a wait, not the owner's failure. */
 export function RunMark({ it }: { it: Extract<Item, { kind: "run" }> }) {
   const [open, setOpen] = useState(false);
   const facts = it.durationMs !== undefined ? duration(it.durationMs) : "";
-  const wait = failureWait(it.failure?.class);
-  const quota = !!wait; // V0.overload-retry: a passing provider failure Fyr retries is a wait too
-  const icon = quota ? "waiting" : it.failure ? "failed" : it.interrupted ? "seen" : "settled";
-  const word = quota ? `${wait}: ${it.failure?.message}` : it.failure ? `Failed (${it.failure.class}): ${it.failure.message}` : it.interrupted ? "Interrupted" : "Finished";
+  const wait = failureWait(it.failure?.class); // V0.overload-retry: a passing provider failure is a wait too
+  const fail = !!it.failure && !wait;
+  const icon = wait ? "seen" : it.failure ? "failed" : it.interrupted ? "seen" : "settled";
+  const raw = it.failure ? failureDetails(it.failure) : "";
   if (!it.compact) {
+    const word = it.failure ? failureLine(it.failure) : it.interrupted ? "Interrupted" : "Finished";
     return (
-      <div class={`sys prose${it.failure && !quota ? " fail" : ""}`}>
+      <div class={`sys prose fwrap${fail ? " fail" : ""}`}>
         <StateIcon state={icon} size={14} />
         <span>{word}</span>
         {facts && <span class="tnum">{facts}</span>}
+        <FailureDetails text={raw} />
       </div>
     );
   }
   // V0.21: words, never a bare symbol.
   const lbl = runLabel(it);
   return (
-    <div class={`runmark${it.failure && !quota ? " fail" : ""}`}>
+    <div class={`runmark fwrap${fail ? " fail" : ""}`}>
       <button class="rm" aria-expanded={open} title={[lbl.text, lbl.more].filter(Boolean).join(" · ")} onClick={() => lbl.more && setOpen(!open)}>
         {it.failure && <StateIcon state={icon} size={12} />}
         <span class="prose">{lbl.text}</span>
         {open && lbl.more && <span class="rmx tnum">{lbl.more}</span>}
       </button>
+      <FailureDetails text={raw} />
     </div>
   );
 }

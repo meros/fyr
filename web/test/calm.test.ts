@@ -129,7 +129,7 @@ test("run end label", () => {
   assert.deepEqual(runLabel(run({ durationMs: 840000 })), { text: "Finished in 14 min", more: "" });
   assert.deepEqual(runLabel(run({ interrupted: true, durationMs: 120000 })), { text: "Stopped after 2 min", more: "" });
   assert.deepEqual(runLabel(run({})), { text: "Finished", more: "" });
-  assert.equal(runLabel(run({ failure: { class: "api", message: "overloaded" } as never })).text, "Failed (api): overloaded");
+  assert.equal(runLabel(run({ failure: { class: "api", message: "overloaded" } as never })).text, "The provider returned an error · Retry to go on");
 });
 
 // V0.quota-wait: a run the provider's quota stopped waits for the reset; it did not break, so it wears the waiting
@@ -137,14 +137,14 @@ test("run end label", () => {
 test("a quota stop reads as a wait", () => {
   const run = (o: Partial<Extract<Item, { kind: "run" }>>) => ({ kind: "run", key: "k", failure: null, interrupted: false, compact: true, ...o }) as Extract<Item, { kind: "run" }>;
   const it = run({ failure: { class: "quota", message: "Individual quota reached. Resets in 35m47s." } as never });
-  assert.deepEqual(runLabel(it), { text: "Waiting for quota: Individual quota reached. Resets in 35m47s.", more: "" });
+  assert.deepEqual(runLabel(it), { text: "Out of quota · the run stopped", more: "" });
   const items = buildConversation([ev("run.ended", { failure: { class: "quota", message: "Individual quota reached." }, interrupted: false })]);
   const end = items.find((i) => i.kind === "run") as Extract<Item, { kind: "run" }>;
   assert.equal(end.failure?.class, "quota");
   assert.equal(roles(items).find((_, i) => items[i].kind === "run"), "end", "a quota wait is not the outcome");
   // V0.overload-retry: a passing provider failure Fyr retries is a wait too.
   const over = run({ failure: { class: "overloaded", message: "API Error: 529 Overloaded." } as never });
-  assert.deepEqual(runLabel(over), { text: "Waiting to retry: API Error: 529 Overloaded.", more: "" });
+  assert.deepEqual(runLabel(over), { text: "The provider is overloaded · the run stopped", more: "" });
   const overItems = buildConversation([ev("run.ended", { failure: { class: "overloaded", message: "API Error: 529 Overloaded." }, interrupted: false })]);
   assert.equal(roles(overItems).find((_, i) => overItems[i].kind === "run"), "end", "a retry wait is not the outcome");
   // A failure that is not the quota's still is.

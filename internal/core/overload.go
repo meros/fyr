@@ -108,9 +108,31 @@ func OverloadCanRetry(t *Thread) bool {
 		len(t.Decisions) == 0 && OverloadRetryAt(t) != nil
 }
 
+// OverloadWhat names a passing provider failure the way the owner knows it
+// (V0.error-voice), from the status the CLI's "API Error" line carries: 529
+// or the word overloaded, 429, a connection error, or another 5xx.
+func OverloadWhat(msg string) string {
+	l := strings.ToLower(msg)
+	code := ""
+	if m := overloadStatus.FindStringSubmatch(l); m != nil {
+		code = m[1]
+	}
+	switch {
+	case code == "529" || strings.Contains(l, "overloaded"):
+		return "The provider is overloaded"
+	case code == "429" || strings.Contains(l, "rate limit") || strings.Contains(l, "rate_limit"):
+		return "The provider is limiting requests"
+	case code == "" && (strings.Contains(l, "connection") || strings.Contains(l, "timed out") || strings.Contains(l, "timeout") ||
+		strings.Contains(l, "econnreset") || strings.Contains(l, "fetch failed") || strings.Contains(l, "socket hang up")):
+		return "Fyr cannot reach the provider"
+	}
+	return "The provider is having trouble"
+}
+
 // OverloadWaitText is the Waiting reason of a thread a provider failure
-// stopped, or "": "Waiting for the provider · retry 2 of 7 at 18:41", in the
-// host's local time. It stays Waiting until KindClock retries it.
+// stopped, or "": "The provider is overloaded · retrying at 18:41 (2 of 7)",
+// in the host's local time (V0.error-voice). It stays Waiting until KindClock
+// retries it.
 func OverloadWaitText(t *Thread, now time.Time) string {
 	at := OverloadRetryAt(t)
 	if at == nil {
@@ -118,11 +140,11 @@ func OverloadWaitText(t *Thread, now time.Time) string {
 	}
 	if !now.Before(*at) {
 		if OverloadCanRetry(t) {
-			return "Waiting for the provider · retrying"
+			return OverloadWhat(t.Failure.Message) + " · retrying now"
 		}
 		return "" // something else holds the thread: the failure is the owner's
 	}
-	return fmt.Sprintf("Waiting for the provider · retry %d of %d at %s", t.OverloadRetries+1, MaxOverloadRetries, wakeClock(*at, now))
+	return fmt.Sprintf("%s · retrying at %s (%d of %d)", OverloadWhat(t.Failure.Message), wakeClock(*at, now), t.OverloadRetries+1, MaxOverloadRetries)
 }
 
 // ProviderWaitText is the Waiting reason of a thread whose last run the

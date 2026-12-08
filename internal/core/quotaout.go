@@ -108,9 +108,9 @@ func heldWaitText(t *Thread, now time.Time) string {
 		n = fmt.Sprintf("your %d messages wait", len(t.Held))
 	}
 	if t.QuotaOut == nil || !now.Before(*at) {
-		return "Waiting for quota · sending your message"
+		return "Out of quota · sending your message now"
 	}
-	return "Waiting for quota · resets " + wakeClock(t.QuotaOut.Until, now) + " · " + n
+	return "Out of quota until " + wakeClock(t.QuotaOut.Until, now) + " · " + n
 }
 
 // QuotaAccountOf is the account a thread waits on (V0.quota-account-out):

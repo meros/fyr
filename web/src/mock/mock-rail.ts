@@ -127,7 +127,7 @@ export function railFixture(now: number): Fixture {
   // the reset rather than needing the owner, its end of turn says so, and peer threads on the same account
   // expose both "Hand over…" and "Hand over all 3…" above the composer.
   if (MOCK_QUOTAW) {
-    const reset = "Waiting for quota · resets " + new Date(Date.now() + 35 * 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const reset = "Out of quota until " + new Date(Date.now() + 35 * 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " · nothing to do";
     threads.push(
       base("t_quotaw", "Migrate the billing tables", now, 5, {
         project: "acme/web",
@@ -158,7 +158,7 @@ export function railFixture(now: number): Fixture {
       base("t_overloadw", "Rename the invoice fields", now, 1, {
         project: "acme/web",
         failure: { class: "overloaded", message: OVERLOAD_MSG, at: min(1) },
-        attention: { state: "waiting", section: "working", reason: "Waiting for the provider · retry 2 of 7 at " + new Date(Date.now() + 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) },
+        attention: { state: "waiting", section: "working", reason: "The provider is overloaded · retrying at " + new Date(Date.now() + 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " (2 of 7)" },
       }),
     );
   const working: [string, string, string, number, number, "working" | "waiting"][] = [
@@ -262,7 +262,11 @@ export function railFixture(now: number): Fixture {
       ev(1, T, "t_overloadw", "user", { id: "m_ow1", text: "Rename the invoice fields to the new names.", images: 0 }),
       ev(2, T, "t_overloadw", "run.started", {}),
       ev(3, T + 20_000, "t_overloadw", "msg", assistantText("I will start with the model.")),
+      // V0.error-voice: the first stop is history (Fyr retried); the second is the live wait the status line says.
       ev(4, T + 40_000, "t_overloadw", "run.ended", { failure: { class: "overloaded", message: OVERLOAD_MSG, at: iso(T + 40_000) }, interrupted: false, durationMs: 40_000 }),
+      ev(5, T + 100_000, "t_overloadw", "run.started", {}),
+      ev(6, T + 120_000, "t_overloadw", "msg", assistantText("Picking up where I stopped: the model first.")),
+      ev(7, T + 180_000, "t_overloadw", "run.ended", { failure: { class: "overloaded", message: OVERLOAD_MSG, at: iso(T + 180_000) }, interrupted: false, durationMs: 80_000 }),
     ];
   }
   // V0.quota-wait: ?quotaw=1 has a thread whose run the provider's quota

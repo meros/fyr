@@ -40,8 +40,8 @@ test("an effect row shows its title and why", () => {
 test("a failed row names the retry key only with a keyboard", () => {
   const t = thread("f", "failed", "needs", { failure: { message: "exit 1" } as never });
   assert.equal(rowState(t), "Failed");
-  assert.equal(rowMeta(t, { keys: true }), "exit 1 · r to retry");
-  assert.equal(rowMeta(t), "exit 1");
+  assert.equal(rowMeta(t, { keys: true }), "The run failed · r to retry");
+  assert.equal(rowMeta(t), "The run failed");
 });
 
 test("other rows take the attention reason and the summary", () => {

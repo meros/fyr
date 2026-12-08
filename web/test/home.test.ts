@@ -31,7 +31,7 @@ test("V0.home-next-decision: each move names its state, its reason without the e
   assert.equal(m2.meta, "Which?");
   assert.equal(m3.verb, "Open");
   assert.equal(m3.state, "Failed");
-  assert.equal(m3.meta, "boom");
+  assert.equal(m3.meta, "The run failed", "V0.error-voice: what happened, not the raw text");
 });
 
 test("V0.status-home: what moves: working threads, running ones first and the longest running first", () => {
