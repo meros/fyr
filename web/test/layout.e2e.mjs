@@ -7893,7 +7893,7 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.folder-chip phone ${
   }
 });
 // V0.quota-wait, V0.quota-handover-buttons: a run the provider's quota stopped is a wait, not a failure: the row sits
-// in Working with its reason, the open thread's end of turn says "Waiting for quota", and neither offers Retry. Above
+// in Working with its reason, the open thread says the wait once, on its status line in Fyr's words (V0.error-voice), and neither offers Retry. Above
 // the composer, Hand over… and Hand over all N… never clip or cramp the status text (on the phone they drop under the
 // status line at 44 px touch size). The same on both fronts.
 const quotaStatusExpr = `(() => {
