@@ -197,4 +197,3 @@ test("V0.settings-ia: a link to a host's tab of Setup or Automation; the setup c
   for (const s of ["setup", "setup/lab", "automation/lab", "hosts/lab/about", "hosts/lab/more"]) assert.equal(pageUrl(parsePage(s)), s);
   assert.equal(escapeTarget({ page: "setup", host: "lab" }), null, "a tab is not a level");
 });
-
