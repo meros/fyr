@@ -20,7 +20,7 @@ const BatchMax = 20
 const prFields = `state mergeable reviewDecision title headRefName headRefOid baseRefName isDraft mergeStateStatus mergedAt
   mergeCommit { oid parents(first: 1) { nodes { oid } } } autoMergeRequest { enabledAt } labels(first: 20) { nodes { name } } reviewThreads(first: 100) { totalCount nodes { isResolved } }
   closingIssuesReferences(first: 10) { nodes { url number title state } }
-  commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+  commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { pageInfo { hasNextPage } nodes {
     __typename ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { event createdAt workflow { name } } } }
     ... on StatusContext { context state description } } } } } } }`
 
@@ -29,7 +29,7 @@ const mainFields = `main: defaultBranchRef { name target { oid ... on Commit { c
 
 // FetchViews reads the PRs (URLs of one repo) in one query and returns, by
 // URL, each one's JSON in gh pr view's shape. A PR GitHub did not return
-// is absent.
+// is absent, and so is one whose head has more checks than one page holds.
 func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string][]byte, error) {
 	owner, name, ok := strings.Cut(core.RepoKey(repo), "/")
 	if !ok {
@@ -71,7 +71,7 @@ func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []str
 		if raw := v.Data.Repository[fmt.Sprintf("p%d", i)]; len(raw) > 0 {
 			_ = json.Unmarshal(raw, &p)
 		}
-		if p == nil {
+		if p == nil || p.moreChecks() {
 			continue
 		}
 		pv := p.view()
@@ -130,12 +130,28 @@ type batchPR struct {
 			Commit struct {
 				Rollup *struct {
 					Contexts struct {
+						PageInfo struct {
+							HasNextPage bool `json:"hasNextPage"`
+						} `json:"pageInfo"`
 						Nodes []map[string]any `json:"nodes"`
 					} `json:"contexts"`
 				} `json:"statusCheckRollup"`
 			} `json:"commit"`
 		} `json:"nodes"`
 	} `json:"commits"`
+}
+
+// moreChecks reports a head with more checks than the query read
+// (V0.merge-pending-held): one past the first 100 may be pending or red, so
+// the PR is left out and the poller reads it alone with gh pr view, which
+// reads every page. Re-runs pile up on one head, so a busy PR gets there.
+func (p *batchPR) moreChecks() bool {
+	for _, c := range p.Commits.Nodes {
+		if c.Commit.Rollup != nil && c.Commit.Rollup.Contexts.PageInfo.HasNextPage {
+			return true
+		}
+	}
+	return false
 }
 
 // view is the PR as gh pr view --json prints it.

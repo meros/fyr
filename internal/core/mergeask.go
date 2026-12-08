@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -198,6 +199,44 @@ func mergeRefused(t *Thread, url, text string, now time.Time) []Event {
 		}
 	}
 	return []Event{{"merge.refused", map[string]any{"pr": url, "change": id, "reason": first, "next": refusedNext(p, text)}}}
+}
+
+// mergeHeldAgain puts a merge ask back to held when the runner refused its
+// merge only because CI has not passed on the asked head yet (V0.merge-pending-held,
+// amends V0.136 (8)): the poller read the head green and opened the ask,
+// and the runner's own read, newer, found a check pending. The change takes
+// that read (its checks pending until the poller reads them again), so the
+// card waits for CI as for any held ask (V0.136 (3), (5)) and opens again on
+// green; no Merge refused, no word to the agent. Any other refusal, a merge
+// with no ask (the PR tab's Merge), or a head that moved: nil.
+func mergeHeldAgain(t *Thread, ef Effect, x EffectResult, now time.Time) []Event {
+	req := ef.Request
+	if x.OK || req == nil || req.Action != FyrMerge || req.Ask == "" || !ef.Allow || ef.Press != nil ||
+		!strings.Contains(x.Text, WaitsForCI) {
+		return nil
+	}
+	url, _ := req.Args["pr"].(string)
+	head, _ := req.Args["head"].(string)
+	c := changeByPR(t, url)
+	if c == nil || c.PR == nil || !c.PR.Open() || head == "" || !SameHead(c.PR.Head, head) {
+		return nil
+	}
+	if c.PR.Checks != ChecksFail {
+		p := *c.PR
+		p.Checks = ChecksPending
+		if p.ChecksTotal > 0 && p.ChecksDone >= p.ChecksTotal {
+			p.ChecksDone = p.ChecksTotal - 1 // one is pending, though the poll did not see it
+		}
+		c.PR = &p
+	}
+	r := *req
+	r.Args = maps.Clone(req.Args)
+	delete(r.Args, "auto")
+	r.Ask = ""
+	d := Decision{ID: req.Ask, Kind: DecisionEffect, Assignee: "owner", Effect: &r, CreatedAt: now}
+	t.HeldAsks = append(t.HeldAsks, d)
+	c.UpdatedAt = now
+	return []Event{{"decision.held", map[string]any{"decision": d, "why": waitingText(c.PR), "refused": strings.TrimPrefix(strings.TrimSpace(x.Text), "not merged: ")}}}
 }
 
 // waitingText is the card's line while CI runs.

@@ -352,6 +352,9 @@ type EffectReq struct {
 	Action string         `json:"action"`
 	Args   map[string]any `json:"args"`
 	Reason string         `json:"reason,omitempty"`
+	// Ask is the decision whose yes runs this effect (V0.merge-pending-held):
+	// a merge the runner refuses only for pending CI puts that ask back.
+	Ask string `json:"ask,omitempty"`
 }
 
 type Question struct {
