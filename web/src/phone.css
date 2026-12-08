@@ -347,7 +347,7 @@ input.m-dchip{font:var(--tm-input);font-family:var(--mono)}
 .m-app .foldb{margin-left:4px;padding-left:12px}
 .m-app .tl.row{padding-left:20px}
 .m-app .tld{margin-left:20px}
-.m-app .qlh.click,.m-app .rm{min-height:44px}
+.m-app .qlh.click,.m-app .rm,.m-app .fdt{min-height:44px} /* touch size: the Details toggle (V0.error-voice) too */
 .m-app .qlh{font-size:var(--fs-13)}
 /* projects on the phone */
 .m-ttw{flex:1;min-width:0;display:flex;flex-direction:column}

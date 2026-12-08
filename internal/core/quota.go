@@ -111,7 +111,7 @@ func QuotaCanAutoContinue(t *Thread) bool {
 }
 
 // QuotaWaitText is the Waiting reason of a thread whose quota is out, or "":
-// "Waiting for quota · resets 18:41", the notice's own time (QuotaReset) in
+// "Out of quota until 18:41 · nothing to do", the notice's own time (QuotaReset) in
 // the host's local time, as V0.143's. While auto-continue is armed, the thread
 // stays Waiting across the reset buffer until KindClock resumes it
 // (V0.quota-auto-continue); once loop protection stops auto-continuing, it
@@ -126,19 +126,26 @@ func QuotaWaitText(t *Thread, now time.Time) string {
 	if reset := quotaUntil(t); reset != nil {
 		if resume := QuotaResumeAt(t); resume != nil && QuotaCanAutoContinue(t) {
 			if !now.Before(*resume) {
-				return "Waiting for quota · resuming"
+				return "Out of quota · going on now"
 			}
 			if resume.After(reset.Add(QuotaResumeBuffer)) {
-				return "Waiting for quota · retries " + wakeClock(*resume, now)
+				return "Out of quota · trying again at " + wakeClock(*resume, now)
 			}
-			return "Waiting for quota · resets " + wakeClock(*reset, now)
+			return QuotaUntilText(*reset, now)
 		}
 		if !reset.After(now) {
 			return ""
 		}
-		return "Waiting for quota · resets " + wakeClock(*reset, now)
+		return QuotaUntilText(*reset, now)
 	}
-	return "Waiting for quota"
+	return "Out of quota · waiting for the reset"
+}
+
+// QuotaUntilText is a quota wait in Fyr's voice (V0.error-voice): what
+// happened and that the owner has nothing to do, "Out of quota until 18:41 ·
+// nothing to do".
+func QuotaUntilText(reset, now time.Time) string {
+	return "Out of quota until " + wakeClock(reset, now) + " · nothing to do"
 }
 
 // FailureReason formats t.Failure for owner-facing views (Attention and
@@ -154,15 +161,15 @@ func FailureReason(t *Thread, now time.Time) string {
 	reset := QuotaReset(t.Failure)
 	if t.QuotaResumes >= MaxQuotaAutoResumes && t.QuotaResumedAt != nil {
 		if reset != nil && reset.After(now) {
-			return fmt.Sprintf("Quota still exhausted after %d automatic retries · resets %s", MaxQuotaAutoResumes, wakeClock(*reset, now))
+			return fmt.Sprintf("Still out of quota after %d tries · resets %s", MaxQuotaAutoResumes, wakeClock(*reset, now))
 		}
-		return fmt.Sprintf("Quota still exhausted after %d automatic retries", MaxQuotaAutoResumes)
+		return fmt.Sprintf("Still out of quota after %d tries", MaxQuotaAutoResumes)
 	}
 	if reset != nil {
 		if !reset.After(now) {
-			return "Quota reset passed (" + wakeClock(*reset, now) + ") — ready to retry"
+			return "Quota is back since " + wakeClock(*reset, now) + " · Retry to go on"
 		}
-		return "Quota limit reached · resets " + wakeClock(*reset, now)
+		return "Out of quota until " + wakeClock(*reset, now)
 	}
 	return t.Failure.Message
 }

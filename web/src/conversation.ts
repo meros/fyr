@@ -1,4 +1,5 @@
 // Turns the event timeline into render items. Pure.
+import { failureLine, isProviderWait } from "./failure-words.ts";
 import { firstLine, middleTruncate, oneLine, span } from "./format.ts";
 import { tildePath } from "./paths.ts";
 
@@ -863,18 +864,18 @@ export function pastTense(description: string): string {
 /** V0.quota-wait, V0.overload-retry: the words of a failure that is a wait, not the owner's move: the provider's quota
  *  is out until its reset, or the provider failed in passing (overloaded, a 5xx) and Fyr retries by itself. undefined
  *  for a failure that is the owner's. */
-export function failureWait(cls: string | undefined): string | undefined {
-  return cls === "quota" ? "Waiting for quota" : cls === "overloaded" ? "Waiting to retry" : undefined;
+export function failureWait(cls: string | undefined): boolean {
+  return isProviderWait(cls);
 }
 
 /** SPEC 0.5 V0.21: the words for the end of a run, and what one tap adds (a failure's duration).
  *  V0.quota-in-thread: no cost. The providers are subscriptions; the CLI's dollar figure is what the API would charge.
- *  V0.quota-wait: a run the provider's quota stopped waits for the reset; it did not break. */
+ *  V0.quota-wait: a run the provider's quota stopped waits for the reset; it did not break.
+ *  V0.error-voice: a failure reads by its class, never the provider's words. */
 export function runLabel(it: Extract<Item, { kind: "run" }>): { text: string; more: string } {
   const d = it.durationMs !== undefined ? span(it.durationMs) : "";
-  const wait = it.failure && failureWait(it.failure.class);
-  if (it.failure && wait) return { text: `${wait}: ${it.failure.message}`, more: d };
-  if (it.failure) return { text: `Failed (${it.failure.class}): ${it.failure.message}`, more: d };
+  // V0.error-voice: one line in Fyr's voice; the provider's text is behind Details (failureDetails).
+  if (it.failure) return { text: failureLine(it.failure), more: d };
   const text = it.interrupted ? (d ? `Stopped after ${d}` : "Stopped") : d ? `Finished in ${d}` : "Finished";
   return { text, more: "" };
 }

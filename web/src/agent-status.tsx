@@ -7,6 +7,9 @@ import { isAvailable, unavailableReason } from "./store.ts";
 import type { Thread } from "./types.ts";
 import { accountOutUntil } from "./handover.ts";
 import { clockAt } from "./format.ts";
+import { failureDetails, isProviderWait } from "./failure-words.ts";
+import { DetailsText, DetailsToggle } from "./tool-calls-ui.tsx";
+import { useState } from "preact/hooks";
 
 /** V0.quota-account-out, V0.quota-handover-buttons: Hand over beside a quota wait, and Hand over all when other threads
  *  wait on the same account. One markup on both fronts; phone.css stacks the row under the text at 44 px touch size. */
@@ -28,6 +31,7 @@ function QuotaHandover({ t, peers, onHandover }: { t: Thread; peers: number; onH
 }
 
 export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }: { t: Thread; now: number; phone?: boolean; onRestart(): void; /** V0.quota-account-out: other threads waiting on this account */ peers?: number; onHandover?(all: boolean): void }) {
+  const [details, setDetails] = useState(false); // V0.error-voice: opens only on the owner's press
   const stuck = t.unresponsive;
   const cls = phone ? "sys m-status" : "sys live";
   if (!t.running && !stuck && !t.machineWait) {
@@ -47,8 +51,10 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
       const line = why || (out ? `Quota is out on this account until ${clockAt(out)} · a message now waits for the reset` : "");
       if (!line) return null;
       const quota = !!t.quotaAccount || !!out;
+      // V0.error-voice: the line is Fyr's (the host's reason); the provider's own text is one press away.
+      const raw = why && t.failure && isProviderWait(t.failure.class) ? failureDetails(t.failure) : "";
       return (
-        <div class={cls} role="status" data-wait data-quota-out={quota ? "" : undefined}>
+        <div class={`${cls}${raw ? " fwrap" : ""}`} role="status" data-wait data-quota-out={quota ? "" : undefined}>
           <span class="sys-msg">
             <span class="icw">
               <StateIcon state="waiting" size={14} />
@@ -56,8 +62,10 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
             <span class="ell" title={line}>
               {line}
             </span>
+            {raw && <DetailsToggle open={details} onToggle={() => setDetails(!details)} />}
           </span>
           {quota && <QuotaHandover t={t} peers={t.quotaAccount ? peers : 0} onHandover={onHandover} />}
+          {raw && details && <DetailsText text={raw} />}
         </div>
       );
     }
