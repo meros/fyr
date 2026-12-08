@@ -330,3 +330,55 @@ func TestRefusedMergeTellsTheAgent(t *testing.T) {
 		t.Fatal("a push kept the refused merge on the card")
 	}
 }
+
+// V0.merge-pending-held: the ask opened on a green read, the owner pressed
+// Merge, and the runner's own read found a check still pending on the asked
+// head. That is not a failed merge: the ask goes back to held (V0.136 (3)),
+// with no Merge refused on the card and no word to the agent, and the card
+// comes back when the head reads green.
+func TestMergeRefusedForPendingCIIsHeldAgain(t *testing.T) {
+	t.Parallel()
+	for _, why := range []string{
+		"not merged: CI has not passed on 7333251 yet: " + WaitsForCI,
+		"not merged: No check has reported on 7333251 yet: " + WaitsForCI,
+	} {
+		now := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
+		th, _ := heldAsk(t, now)
+		green := now.Add(5 * time.Minute)
+		th, _, _, err := Reduce(th, &View{}, askPR(green, func(p *PR) { p.Checks, p.MergeState, p.ChecksDone = ChecksPass, "CLEAN", 5 }), green)
+		if err != nil || len(th.Decisions) != 1 {
+			t.Fatalf("setup: %v %+v", err, th.Decisions)
+		}
+		th, _, res, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: "thread.answer", Thread: "t1", Args: Args{"decisionId": "d_merge", "allow": true}}, green)
+		if err != nil || len(res.Effects) != 1 {
+			t.Fatalf("yes: %v %+v", err, res.Effects)
+		}
+		at := green.Add(10 * time.Second)
+		th, _, res, err = Reduce(th, &View{}, Input{Source: FromEffect("fx1"), Kind: KindEffectResult, Thread: "t1",
+			Args: EffectResult{Effect: res.Effects[0], OK: false, Text: why}}, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k := condition(&th.Changes[0], CondMerge); k != nil {
+			t.Fatalf("%s: the card shows a refused merge: %+v", why, k)
+		}
+		if n := resultNotices(Reduced{Before: th, After: th, Events: res.Events}); len(n) != 0 {
+			t.Fatalf("%s: the agent hears %+v", why, n)
+		}
+		if hasEvent(res, "merge.refused") != nil || hasEvent(res, "effect.result") != nil {
+			t.Fatalf("%s: events %+v", why, res.Events)
+		}
+		if len(th.Decisions) != 0 || len(th.HeldAsks) != 1 || th.HeldAsks[0].ID != "d_merge" || hasEvent(res, "decision.held") == nil {
+			t.Fatalf("%s: the ask is not held again: open %+v held %+v", why, th.Decisions, th.HeldAsks)
+		}
+		if n := ChangeNeed(th, &th.Changes[0]); n == nil || n.Cause != CauseWaiting {
+			t.Fatalf("%s: the card does not wait for CI: %+v", why, n)
+		}
+		// the poller reads the head green: the card comes back
+		later := at.Add(time.Minute)
+		th, _, res, err = Reduce(th, &View{}, askPR(later, func(p *PR) { p.Checks, p.MergeState, p.ChecksDone = ChecksPass, "CLEAN", 5 }), later)
+		if err != nil || len(th.Decisions) != 1 || th.Decisions[0].ID != "d_merge" || hasEvent(res, "decision.opened") == nil {
+			t.Fatalf("%s: green did not open the ask again: %v %+v", why, err, th.Decisions)
+		}
+	}
+}

@@ -44,6 +44,13 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 	var res Result
 	ef := x.Effect
 	// V0.merge-settle: a merge the agent said is its last work needs it no more.
+	if held := mergeHeldAgain(r.T, ef, x, now); held != nil {
+		// V0.merge-pending-held: CI still runs on the asked head; the ask
+		// waits for green again, and nobody hears of a failure.
+		mergeResult(r.T, ef.Request, false, now)
+		res.Events = append(res.Events, held...)
+		return res, nil
+	}
 	settles, then := settlesOnLand(r.T, ef.Request), thenOnLand(r.T, ef.Request)
 	quiet := x.OK && (settles || then != "") // V0.merge-then-stage: nor one that waits for a stage
 	switch {

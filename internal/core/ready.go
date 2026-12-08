@@ -20,6 +20,11 @@ const HeadMoved = "The head moved. Look again."
 // the PR was not merged, and nothing in it is the cause.
 const GitHubFailed = "GitHub failed, not the PR"
 
+// WaitsForCI ends the refusal of a merge whose checks have not passed on
+// the asked head yet (V0.112). A merge the runner refuses only for that is
+// not a failed merge: its ask goes back to held (V0.merge-pending-held).
+const WaitsForCI = "Merge waits for CI"
+
 // Ready is what a PR waits for from the owner (V0.97): "Merge" when it is
 // open, not a draft, its checks pass (none is not pass), it has no conflict,
 // GitHub's merge state is CLEAN or HAS_HOOKS, no auto-merge is set and the
@@ -55,7 +60,7 @@ func checksWait(t *Thread, args map[string]any) string {
 	if c.PR.Head != "" {
 		on = shortSHA(c.PR.Head)
 	}
-	return "CI has not passed on " + on + " yet: Merge waits for the checks"
+	return "CI has not passed on " + on + " yet: " + WaitsForCI
 }
 
 // SameHead reports whether head, the full SHA or a prefix of at least 7

@@ -91,9 +91,9 @@ func waitCI(d Detail) string {
 		on = d.HeadSha[:7]
 	}
 	if len(d.gating()) == 0 {
-		return "No check has reported on " + on + " yet: Merge waits for CI"
+		return "No check has reported on " + on + " yet: " + core.WaitsForCI
 	}
-	return "CI has not passed on " + on + " yet: Merge waits for the checks"
+	return "CI has not passed on " + on + " yet: " + core.WaitsForCI
 }
 
 var methods = map[string]bool{"squash": true, "merge": true, "rebase": true}

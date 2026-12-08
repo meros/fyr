@@ -451,7 +451,9 @@ func init() {
 			case d.Kind == DecisionEffect:
 				// SPEC 5.10: the agent is not waiting; the owner's answer
 				// settles here, or becomes the Fyr effect it approved.
-				answerEffect(t, &res, *d.Effect, e.Allow, decline, now)
+				req := *d.Effect
+				req.Ask = d.ID // V0.merge-pending-held
+				answerEffect(t, &res, req, e.Allow, decline, now)
 			case d.Kind == DecisionAsk && d.Async:
 				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
 				answered(&res, d, e.Answers, e.Skipped)

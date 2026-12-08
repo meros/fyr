@@ -191,6 +191,7 @@ func reduceAutoMerge(r Rec, in Input, now time.Time) (Result, error) {
 	req := *d.Effect
 	req.Args = maps.Clone(req.Args)
 	req.Args["auto"] = repo
+	req.Ask = d.ID // V0.merge-pending-held
 	head, _ := req.Args["head"].(string)
 	if id, _ := req.Args["change"].(string); id != "" {
 		if c := FindChange(t, id); c != nil {

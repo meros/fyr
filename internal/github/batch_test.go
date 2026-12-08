@@ -121,3 +121,31 @@ func TestPollerReadsReviewThreadsAndRuleParameters(t *testing.T) {
 		t.Fatalf("read %+v", p)
 	}
 }
+
+// V0.merge-pending-held: the batched read sees the first 100 checks of a
+// head. A head with more (re-runs pile up) may hide a pending one past
+// them, so the poll read the PR green while the runner's gh pr view, which
+// reads every page, found it pending. Such a PR is read alone.
+func TestPollerReadsAPRWithMoreChecksAlone(t *testing.T) {
+	batch := `{"data":{"repository":{
+	  "p0":{"state":"OPEN","mergeable":"MERGEABLE","reviewDecision":null,"title":"one","headRefName":"a","headRefOid":"h1","baseRefName":"main","isDraft":false,"mergeStateStatus":"CLEAN","mergedAt":null,"mergeCommit":null,"autoMergeRequest":null,
+	    "commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"pageInfo":{"hasNextPage":true},"nodes":[{"__typename":"CheckRun","name":"go","status":"COMPLETED","conclusion":"SUCCESS"}]}}}}]}}}}}`
+	view := `{"state":"OPEN","mergeable":"MERGEABLE","reviewDecision":"","title":"one","headRefName":"a","headRefOid":"h1","baseRefName":"main","isDraft":false,"mergeStateStatus":"CLEAN","labels":[],
+	  "statusCheckRollup":[{"__typename":"CheckRun","name":"go","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"StatusContext","context":"review","state":"PENDING"}]}`
+	c := &counting{out: func(args []string) ([]byte, error) {
+		j := strings.Join(args, " ")
+		switch {
+		case strings.HasPrefix(j, "api graphql"):
+			return []byte(batch), nil
+		case strings.HasPrefix(j, "pr view"):
+			return []byte(view), nil
+		}
+		return []byte("[]"), nil
+	}}
+	src := &prSrc{ts: []PRThread{{ID: "t1", URL: "https://github.com/o/r/pull/1"}, {ID: "t2", URL: "https://github.com/o/r/pull/2"}}}
+	p := &Poller{Gh: c.run, Src: src}
+	p.pollAll(context.Background())
+	if got := src.got["t1"]; got.Checks != core.ChecksPending {
+		t.Fatalf("a check past the first page was not read: %+v (calls %v)", got, c.calls)
+	}
+}
