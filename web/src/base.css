@@ -28,6 +28,45 @@
   --scrim:rgba(40,30,20,.3);
   --r-s:8px;--r-m:12px;--r-l:16px;
   --ui:"Geist",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+  /* V0.type-scale: the type system. Source of truth design/system/tokens.json; the rules are in
+     design/system/README.md "Type" and web/test/type-scale.test.ts keeps every stylesheet on them.
+     Write a role (font:var(--t-label)), never a raw size; a lone size takes a ramp step (font-size:var(--fs-13)). */
+  --fs-9:9px;--fs-10:10px;--fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-15:15px;--fs-16:16px;--fs-17:17px;--fs-20:20px;
+  /* desktop roles */
+  --t-title:600 20px/26px var(--ui);
+  --t-heading:600 15px/22px var(--ui);
+  --t-subheading:600 14px/20px var(--ui);
+  --t-prose:400 14px/22px var(--ui);
+  --t-body:400 14px/20px var(--ui);
+  --t-strong:600 13px/18px var(--ui);
+  --t-label:500 13px/18px var(--ui);
+  --t-copy:400 13px/18px var(--ui);
+  --t-meta-strong:500 12px/16px var(--ui);
+  --t-meta:400 12px/16px var(--ui);
+  --t-note:400 12px/18px var(--ui);
+  --t-caps:600 11px/16px var(--ui);
+  --t-badge:500 11px/16px var(--ui);
+  --t-tiny:400 11px/16px var(--ui);
+  --t-micro:500 10px/12px var(--ui);
+  --t-readout:400 9px/11px var(--ui);
+  --t-mono-l:400 13px/20px var(--mono);
+  --t-mono:400 12px/18px var(--mono);
+  --t-mono-s:400 11px/16px var(--mono);
+  /* touch roles: the phone and every .phone / .ui-touch variant */
+  --tm-title:600 17px/22px var(--ui);
+  --tm-lead:500 17px/24px var(--ui);
+  --tm-heading:600 16px/22px var(--ui);
+  --tm-option:500 16px/22px var(--ui);
+  --tm-input:400 16px/22px var(--ui);
+  --tm-prose:400 16px/24px var(--ui);
+  --tm-strong:600 15px/20px var(--ui);
+  --tm-label:500 15px/20px var(--ui);
+  --tm-copy:400 15px/22px var(--ui);
+  --tm-meta-strong:500 13px/18px var(--ui);
+  --tm-meta:400 13px/18px var(--ui);
+  --tm-badge:500 12px/16px var(--ui);
+  --tm-caption:400 12px/16px var(--ui);
+  --ls-title:-0.01em;--ls-caps:0.04em;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -55,9 +94,9 @@ html,body{margin:0;height:100%;background:var(--surface)}
    the whole app (the browser's own zoom), and the system's text size still applies where the browser honours it. */
 html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 /* iOS zooms into a field under 16 px when it gets focus; on a touch screen every field is 16 px or more. */
-@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),textarea,select{font-size:16px!important}}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),textarea,select{font-size:var(--fs-16)!important}}
 /* .frame */
-body{color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;font-size:13px;overflow:hidden}
+body{color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;font-size:var(--fs-13);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
 button:disabled{cursor:default}
 :focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
@@ -71,7 +110,7 @@ svg.ic{display:block;flex:none}
 .tnum{font-variant-numeric:tabular-nums}
 code{font-family:var(--mono);font-size:.92em}
 b{font-weight:600}
-kbd{font:500 11px/14px var(--mono);padding:1px 5px;min-width:18px;text-align:center;border-radius:var(--ui-radius-xs);border:1px solid var(--line);background:var(--raised);color:var(--ink-muted);display:inline-block;flex:none}
+kbd{font:var(--t-mono-s);font-weight:500;padding:1px 5px;min-width:18px;text-align:center;border-radius:var(--ui-radius-xs);border:1px solid var(--line);background:var(--raised);color:var(--ink-muted);display:inline-block;flex:none}
 
 .app{display:grid;grid-template-columns:76px var(--list-w,372px) minmax(0,1fr);height:100vh;height:100dvh}
 

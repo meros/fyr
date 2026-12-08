@@ -51,7 +51,7 @@
     var open = p.open !== false;
     return h("div", { className: cx("fy-section", "fy-section-" + (p.kind || "plain")), role: "button", tabIndex: 0, "aria-expanded": String(open), onClick: p.onToggle },
       h("svg", { className: "fy-chev", viewBox: "0 0 10 10", "aria-hidden": "true" }, h("path", { d: "M2 3.5 5 6.5 8 3.5", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" })),
-      h("span", { className: "label" }, p.title),
+      h("span", { className: "t-caps" }, p.title),
       p.count != null ? h("span", { className: "fy-count" }, p.count) : null,
       p.hint ? h("span", { className: "fy-hint" }, p.hint) : null);
   }

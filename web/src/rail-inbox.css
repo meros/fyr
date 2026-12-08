@@ -5,11 +5,11 @@
 .ri{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;border-radius:var(--ui-radius-s);color:var(--ink-muted);text-align:center}
 .ri:hover:not(.on){background:var(--select);--knock:var(--select)}
 .ri.on{background:var(--raised);color:var(--ink);box-shadow:0 0 0 1px var(--line);--knock:var(--raised)}
-.ri .n{font:500 13px/18px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink);max-width:100%;overflow:hidden}
+.ri .n{font:var(--t-label);font-variant-numeric:tabular-nums;color:var(--ink);max-width:100%;overflow:hidden}
 .ri.att .n{background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 6px}
-.ri .l{font:500 10px/12px var(--ui);letter-spacing:.02em}
-.ri .k{font:400 10px/12px var(--mono);color:var(--ink-faint)}
-.rail .foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:4px;font:400 10px/12px var(--mono);color:var(--ink-muted);max-width:100%;overflow:hidden}
+.ri .l{font:var(--t-micro);letter-spacing:.02em}
+.ri .k{font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-faint)}
+.rail .foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:4px;font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted);max-width:100%;overflow:hidden}
 .rail .foot i{width:8px;height:8px;border-radius:50%;background:var(--calm)}
 .rail .foot.connecting i{background:var(--ink-faint)}
 .rail .foot.offline i{background:var(--signal-ink)}
@@ -17,26 +17,26 @@
 /* inbox */
 .ib{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--raised);border-right:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border-bottom:1px solid var(--line);flex:none}
-.search{flex:1;min-width:0;display:flex;align-items:center;height:30px;padding:0 10px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink-muted);font:400 13px/18px var(--ui);cursor:text}
-.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0;font:400 13px/18px var(--ui);color:var(--ink)}
+.search{flex:1;min-width:0;display:flex;align-items:center;height:30px;padding:0 10px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink-muted);font:var(--t-copy);cursor:text}
+.search input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0;font:var(--t-copy);color:var(--ink)}
 .search input::placeholder{color:var(--ink-muted);opacity:1}
 .search kbd{margin-left:auto}
 /* V0.ai-search: the AI part of a search, on desktop and phone (phone.css sizes it for touch) */
 .ais{display:flex;flex-direction:column;gap:2px;margin:6px 8px}
-.ais-ask{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink);font:500 13px/18px var(--ui);text-align:left;cursor:pointer}
+.ais-ask{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink);font:var(--t-label);text-align:left;cursor:pointer}
 .ais-ask svg,.ais-st svg{flex:none;width:16px;height:16px;color:var(--harbour)}
 .ais-ask span{min-width:0;overflow-wrap:anywhere}
 .ais-st{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px}
-.ais-note{flex:1;min-width:0;font:400 12px/16px var(--ui);color:var(--ink-muted);overflow-wrap:anywhere}
-.ais-x{flex:none;padding:0 6px;color:var(--harbour);font:500 12px/16px var(--ui);cursor:pointer}
+.ais-note{flex:1;min-width:0;font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
+.ais-x{flex:none;padding:0 6px;color:var(--harbour);font:var(--t-meta-strong);cursor:pointer}
 .ais-hit{display:block;width:100%;padding:6px 10px;border-radius:var(--ui-radius-s);text-align:left;cursor:pointer}
 .ais-hit:hover{background:var(--sunken)}
-.ais-t{display:block;font:500 13px/18px var(--ui);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ais-w{display:block;font:400 12px/16px var(--ui);color:var(--ink-muted)}
+.ais-t{display:block;font:var(--t-label);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ais-w{display:block;font:var(--t-meta);color:var(--ink-muted)}
 .ibtn{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--ui-btn-radius);color:var(--ink-muted)}
 .ibtn:hover{background:var(--sunken);color:var(--ink)}
 .list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 6px 8px;scrollbar-width:thin;scrollbar-gutter:stable}
-.sec{display:flex;align-items:center;gap:8px;height:28px;margin-top:10px;padding:0 8px;border-radius:var(--ui-radius-s);background:var(--sunken);font:500 12px/16px var(--ui);color:var(--ink-muted);min-width:0;margin-bottom:4px}
+.sec{display:flex;align-items:center;gap:8px;height:28px;margin-top:10px;padding:0 8px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-meta-strong);color:var(--ink-muted);min-width:0;margin-bottom:4px}
 .sec.tog{cursor:pointer}
 /* V0.section-heads: the header's title, on both fronts; a section with rows reads in full ink, an empty one steps back */
 .sti{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--ink);font-weight:600}
@@ -56,12 +56,12 @@
    is not a row, so what follows it reads as its rows. An empty section uses the softer --surface fill so it steps back. */
 .sec:has(>.sti.none){background:var(--surface)}
 .sec.tog:hover{background:var(--line)}
-.ngh{padding:6px 8px 2px;font:500 11px/14px var(--ui);color:var(--ink-faint)}
-.sec .n{font:400 12px/16px var(--ui);font-variant-numeric:tabular-nums}
-.sec .sbtn{flex:none;margin-left:8px;height:20px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--ui-btn-radius);background:var(--raised);color:var(--ink);font:500 11px/16px var(--ui);cursor:pointer}
-.sec .h{margin-left:auto;font-size:11px;min-width:0;max-width:62%}
+.ngh{padding:6px 8px 2px;font:var(--t-badge);color:var(--ink-faint)}
+.sec .n{font:var(--t-meta);font-variant-numeric:tabular-nums}
+.sec .sbtn{flex:none;margin-left:8px;height:20px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--ui-btn-radius);background:var(--raised);color:var(--ink);font:var(--t-badge);cursor:pointer}
+.sec .h{margin-left:auto;font-size:var(--fs-11);min-width:0;max-width:62%}
 /* V0.186: the folded section that holds the current thread, marked as a selected row is; same 30 px in all */
-.more{display:block;width:100%;height:30px;padding:0 8px 0 46px;font:500 12px/30px var(--ui);color:var(--harbour);border-radius:var(--ui-radius-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{display:block;width:100%;height:30px;padding:0 8px 0 46px;font:var(--t-meta-strong);line-height:30px;color:var(--harbour);border-radius:var(--ui-radius-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more:hover{background:var(--sunken)}
 .rw{display:grid;grid-template-columns:28px minmax(0,1fr) max-content;column-gap:10px;grid-auto-rows:auto;min-height:52px;padding:7px 8px;border-radius:var(--ui-radius-s);align-content:center;cursor:pointer}
 .rw .tile{grid-row:1/span 2;align-self:start}
@@ -93,28 +93,28 @@
 .rw.sel{background:var(--select);--knock:var(--select)}
 .tile{grid-row:1/3;width:28px;height:28px;border-radius:var(--ui-radius-s);background:var(--sunken);display:grid;place-items:center;align-self:center;--knock:var(--sunken)}
 .rw.sel .tile{background:var(--raised);--knock:var(--raised)}
-.rw .t{font:500 13px/20px var(--ui)}
+.rw .t{font:var(--t-label);line-height:20px} /* V0.type-scale: a title that wraps to two lines takes copy leading */
 .rw .hd{--tlh:20px}
 .rw.dn .t{font-weight:600}
-.rw .age{grid-column:3;grid-row:1;justify-self:end;align-self:start;min-width:0;font:400 12px/20px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink-muted);text-align:right;white-space:nowrap}
-.rw .m{grid-column:2/4;grid-row:2;font:400 12px/18px var(--ui);color:var(--ink-muted)}
-.pr{display:inline-block;height:18px;padding:0 7px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:500 11px/16px var(--ui);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
+.rw .age{grid-column:3;grid-row:1;justify-self:end;align-self:start;min-width:0;font:var(--t-note);font-variant-numeric:tabular-nums;color:var(--ink-muted);text-align:right;white-space:nowrap}
+.rw .m{grid-column:2/4;grid-row:2;font:var(--t-note);color:var(--ink-muted)}
+.pr{display:inline-block;height:18px;padding:0 7px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
 .pr.ok{color:var(--calm)}.pr.fail{color:var(--signal-ink);border-color:var(--signal-ink)}.pr.merged{background:var(--sunken)}
 .pr.none{display:none}
-.one{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;column-gap:10px;align-items:start;min-height:30px;padding:4px 8px;border-radius:var(--ui-radius-s);font:400 12px/16px var(--ui);color:var(--ink-muted);cursor:pointer}
+.one{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;column-gap:10px;align-items:start;min-height:30px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer}
 .one.sel{background:var(--select);--knock:var(--select)}
 .one .ic{justify-self:center;grid-row:1;margin-top:1px}
-.one .t{font:500 13px/18px var(--ui)}
+.one .t{font:var(--t-label)}
 .one .hd{--tlh:18px}
 .one .m{grid-column:2/4;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
 .one .m:not(:has(.cl)):has(> i:empty){display:none}
-.one .m i{flex:1 1 180px;min-width:0;font:400 12px/16px var(--ui);font-style:normal}
+.one .m i{flex:1 1 180px;min-width:0;font:var(--t-meta);font-style:normal}
 /* V0.tight-cards: a wide chip (a wake time) no longer cuts the line to "acme/ops · Clau…": under 180 px of text the chips wrap to their own line, right-aligned */
 .one .m i:empty{display:none}
-.one .cl{display:flex;gap:4px;flex:none;margin-left:auto;align-items:center;font:400 12px/16px var(--ui)}
-.one .cl{gap:4px 8px}.one .cl .tcpu{font:400 12px/16px var(--ui);font-variant-numeric:tabular-nums}.one .cl .tcpu.hot{font-weight:600} /* V0.row-calm: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted unless hot */
+.one .cl{display:flex;gap:4px;flex:none;margin-left:auto;align-items:center;font:var(--t-meta)}
+.one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}.one .cl .tcpu.hot{font-weight:600} /* V0.row-calm: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted unless hot */
 /* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
-.one .cl .tuse{display:inline-flex;align-items:center;gap:5px;font:400 12px/16px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
+.one .cl .tuse{display:inline-flex;align-items:center;gap:5px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .one .cl .tuse.rest{color:var(--ink-faint)}
 .one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--calm)}
 .one .cl .tuse.warm .tub{--lv:var(--beam-mark)}.one .cl .tuse.hot .tub{--lv:var(--signal-ink)}
@@ -123,8 +123,8 @@
 .one .m{container-type:inline-size}
 @container (max-width:459px){.one .cl .tuse .tub{display:none}}
 .one .m i:empty+.cl{margin-left:0}
-.one .age{grid-column:3;grid-row:1;font:400 12px/18px var(--ui);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
-.sb{font:400 11px/16px var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.one .age{grid-column:3;grid-row:1;font:var(--t-note);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
+.sb{font:var(--t-tiny);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rw.picked,.one.picked{box-shadow:inset 0 0 0 1px var(--harbour)}
 
 /* V0.list-motion, both fronts: the list is the layer its leaving copies sit in (still-list-ui.ts); a count rolls inside

@@ -5,7 +5,7 @@ Fyr is a calm control room for coding agents. Like a lighthouse, it watches ever
 - Say what happened and what the user can do: "Checks failed on head", "2 questions", "Settled". No exclamation marks, no emoji, no "Oops".
 - Name things by what the user recognises: thread, question, pull request, host. Never internal names (projection, Rule, eseq).
 - Times are relative under a day ("9 min", "2 h"), absolute after ("Mon 06:00"), always Europe/Stockholm.
-- Sentence case everywhere, except section headers (`label`, uppercase).
+- Sentence case everywhere, except section headers (`caps`, uppercase).
 - Swedish text keeps å, ä, ö. The name is always written Fyr.
 
 ## Colour
@@ -19,10 +19,45 @@ Fyr is a calm control room for coding agents. Like a lighthouse, it watches ever
 
 ## Type
 
-- Geist for the interface, numbers included (tabular figures); Geist Mono for commands, paths, branches, code and output.
-- Four sizes only: `meta` and `label` 12px, `row` 13px, `body` 15px, `title` 20px. `code` is 12px mono.
-- One `title` per view. Row titles are `row` (500); done rows go to 600, nothing else changes weight.
-- Use `font-variant-numeric: tabular-nums` for times and counts.
+Text is set by **role**, never by size. A role is a whole `font` (weight, size, line height, family) named for what the text is: `font: var(--t-label)`. The roles come from `tokens.json`; `web/src/base.css` carries them and `web/test/type-scale.test.ts` fails on a raw size, a fourth weight or a role that is not defined.
+
+- **Families.** Geist for the interface, numbers included; Geist Mono for commands, paths, branches, hashes, code and output. Mono sits a step below the sans beside it (12 next to 13), as Geist, Primer and Atlassian do.
+- **The ramp.** 9 · 10 · 11 · 12 · 13 · 14 · 15 · 16 · 17 · 20 px (`--fs-N`), and nothing between: no half pixels. The desktop lives on 11–14 with 15 and 20 for headings; the phone on 12–17. 9 and 10 are for the rail and charts only. A lone `font-size` (one that keeps the weight it inherits) takes a step: `font-size: var(--fs-13)`. A character drawn as an icon (×, ‹, an emoji) may keep its own size, marked `/* glyph */`.
+- **Three weights.** 400 for text, 500 for things you act on and read at a glance (labels, buttons, tabs, counts), 600 for headings and the one emphasised name. No 300, no 700.
+- **Single line or wrapping.** A label is one line next to an icon: tight leading (13/18, 12/16). Text that wraps takes copy leading (`prose` 14/22, `note` 12/18). A role's line height is its box: change it only for a fixed-height control (`line-height: 44px`) or a title that is always two lines.
+- **Hierarchy has three levers, used together and sparingly:** size (the role), weight, colour (`ink`, `ink-muted`; `ink-faint` only for marks). Step one lever at a time between neighbours: a row is `label` in `ink` over `meta` in `ink-muted`. Never make a level by size alone at 0.5 px, and never by colour alone.
+- **Tracking.** `title` takes −0.01em (`--ls-title`); `caps` takes +0.04em (`--ls-caps`) and is always uppercase. Everything else is 0.
+- **Numbers.** `font-variant-numeric: tabular-nums` for times, counts, sizes and anything that updates in place.
+- **Touch.** The phone and every `.phone` / `.ui-touch` variant use the `tm-` roles, which are the same roles two steps larger. Every field on a touch screen is 16 px or more (`tm-input`): iOS zooms the page into a smaller one.
+
+| Desktop role | Font | For |
+|---|---|---|
+| `title` | 600 20/26 | the view's one title |
+| `heading` | 600 15/22 | a pane, dialog or sheet heading |
+| `subheading` | 600 14/20 | a card or step heading |
+| `prose` | 400 14/22 | conversation and Markdown |
+| `body` | 400 14/20 | text in a card, a field's value, the composer |
+| `strong` | 600 13/18 | a heading inside a card, an emphasised name |
+| `label` | 500 13/18 | row titles, buttons, tabs, menu items |
+| `copy` | 400 13/18 | default interface text |
+| `meta-strong` | 500 12/16 | counts, chips, the strong part of a meta line |
+| `meta` | 400 12/16 | summaries, reasons, times |
+| `note` | 400 12/18 | small text that wraps |
+| `caps` | 600 11/16 | section headers, uppercase |
+| `badge` | 500 11/16 | badges, pills, keys |
+| `tiny` | 400 11/16 | fine print |
+| `micro`, `readout` | 500 10/12, 400 9/11 | the rail and charts only |
+| `mono-l`, `mono`, `mono-s` | 400 13/20, 12/18, 11/16 mono | file views; commands and code; hashes and hosts |
+
+| Touch role | Font | For |
+|---|---|---|
+| `tm-title` | 600 17/22 | the screen's title |
+| `tm-lead` | 500 17/24 | a Decision's question |
+| `tm-heading`, `tm-option` | 600 / 500 16/22 | section headings and large buttons; options of a sheet |
+| `tm-input`, `tm-prose` | 400 16/22, 16/24 | every field; conversation |
+| `tm-strong`, `tm-label`, `tm-copy` | 600 15/20, 500 15/20, 400 15/22 | buttons; row titles and tabs; text |
+| `tm-meta-strong`, `tm-meta` | 500 / 400 13/18 | section heads and chips; row lines |
+| `tm-badge`, `tm-caption` | 500 / 400 12/16 | counts; fine print |
 
 ## Space and shape
 

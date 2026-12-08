@@ -2027,7 +2027,7 @@ type HoursBody = {
 - **U8. Phone parity.** The phone has the same inbox, Actions and Decisions. At 760 px or less the layout has one column, touch targets are at least 44 px, and option tiles are full width and at least 56 px high. On a phone, settling or archiving the open thread (from its header, ⋯ menu or a key) returns to the inbox through Back history, and the Undo toast shows there; undo reopens the thread. The translation rules are in `design/mobile/README.md`.
 - **U9. Visual system.**
   - Geist and Geist Mono (decision 0006), self-hosted in the PWA (no outside font requests).
-  - Four type sizes: 12, 14, 16 and 20 px. 12 px is the floor.
+  - Text is set by named roles on one ramp (V0.type-scale): sizes 9, 10, 11, 12, 13, 14, 15, 16, 17 and 20 px, no half pixels; weights 400, 500 and 600. The desktop reads on 11 to 14 px with 15 and 20 px headings, the phone on 12 to 17 px; 9 and 10 px are for the rail and charts only, and a field on a touch screen is at least 16 px. The roles and the rules for choosing are in `design/system/README.md`, Type; `web/test/type-scale.test.ts` holds every stylesheet to them.
   - A 4 px grid.
   - A neutral palette with one accent (`beam`) and four state colours.
   - Light and dark themes.
