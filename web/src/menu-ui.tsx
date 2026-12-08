@@ -42,7 +42,7 @@ export function useKeepMenuFocus(ref: RefObject<HTMLElement | null>) {
 }
 
 /** anchor: the element the menu was opened on; a scroll closes the menu only when it moves that element. */
-export function ContextMenu({ x, y, items, anchor, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; onPick(it: MenuItem): void; onClose(): void }) {
+export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; /** V0.lens-quiet: the menu's name for a screen reader */ label?: string; cls?: string; onPick(it: MenuItem): void; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   useEnterExit(ref, "menu");
@@ -54,7 +54,8 @@ export function ContextMenu({ x, y, items, anchor, onPick, onClose }: { x: numbe
     const left = Math.max(4, Math.min(x, window.innerWidth - r.width - 4));
     const top = y + r.height > window.innerHeight - 4 ? Math.max(4, y - r.height) : y;
     setPos({ left, top });
-    el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
+    // V0.lens-quiet: a menu with a chosen entry (the lens and project menus) opens on it.
+    (el.querySelector<HTMLElement>("[role=menuitem][aria-current=true]") ?? el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"))?.focus();
   }, [x, y]);
   /* eslint-disable react-hooks/exhaustive-deps -- the menu's listeners are set once, for the menu's life; the anchor's place when it opened (top0) is what a scroll is measured against */
   useEffect(() => {
@@ -99,7 +100,7 @@ export function ContextMenu({ x, y, items, anchor, onPick, onClose }: { x: numbe
     }
   };
   return (
-    <div class="ctxm" ref={ref} role="menu" style={{ left: `${pos.left}px`, top: `${pos.top}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`ctxm${cls ? " " + cls : ""}`} ref={ref} role="menu" aria-label={label} style={{ left: `${pos.left}px`, top: `${pos.top}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       <MenuRows items={items} onPick={onPick} />
     </div>
   );
@@ -114,15 +115,68 @@ export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: Men
         "sep" in it ? (
           <div key={k} class="ctxm-sep" role="separator" />
         ) : (
-          <button key={it.id} class="ctxm-i" role="menuitem" aria-disabled={it.disabled ? true : undefined} title={it.disabled ? undefined : it.hint} onClick={() => !it.disabled && onPick(it)}>
+          <button key={it.id} class={`ctxm-i${it.on ? " on" : ""}`} role="menuitem" aria-current={it.on ? true : undefined} aria-disabled={it.disabled ? true : undefined} title={it.disabled ? undefined : it.hint} onClick={() => !it.disabled && onPick(it)}>
+            {it.lead && <span class="ctxm-l">{it.lead}</span>}
             <span class="ctxm-t">
               <span class="ell">{it.label}</span>
-              {it.disabled && <small class="ell">{it.disabled}</small>}
+              {(it.disabled || it.sub) && <small class="ell">{it.disabled || it.sub}</small>}
             </span>
+            {it.end && <span class="ctxm-e">{it.end}</span>}
             {it.key && <kbd>{it.key}</kbd>}
           </button>
         ),
       )}
     </>
+  );
+}
+
+/** V0.board-view: a ⋯ button that opens a menu of its own entries under it (a change card's Refresh now, Done, End
+ *  change…). The thread header's ⋯ (thread.tsx `ThreadMenu`) behaves the same: click or Enter opens it, the arrows move,
+ *  Esc closes it and gives the focus back to the button, a click outside closes it. The phone taps the same button; its
+ *  touch size is in changes.css. */
+export function MoreMenu({ items, onPick, label }: { items: MenuEntry[]; onPick(id: string): void; label: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useKeepMenuFocus(ref);
+  useEffect(() => {
+    if (!open) return;
+    ref.current?.querySelector<HTMLElement>(ENTRY)?.focus();
+    const away = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  const run = (id: string) => {
+    setOpen(false);
+    onPick(id);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    e.stopPropagation(); // the inbox keys must not act while the menu has focus
+    if (!open) return;
+    const els = [...(ref.current?.querySelectorAll<HTMLElement>(ENTRY) ?? [])];
+    const i = els.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      btn.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = els.length;
+      els[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n]?.focus();
+    } else if (e.key === "Tab") setOpen(false);
+  };
+  return (
+    <div class="tmenu mmenu" ref={ref} onKeyDown={onKey}>
+      <button ref={btn} type="button" class="btn mmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+        ⋯
+      </button>
+      {open && (
+        <div class="tmenu-l" role="menu" aria-label={label}>
+          <MenuRows items={items} onPick={(it) => run(it.id)} />
+        </div>
+      )}
+    </div>
   );
 }

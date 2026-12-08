@@ -55,7 +55,8 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   const now0 = scenario === "rail" ? railNow(real0) : real0;
   const clock = () => now0 + (Date.now() - real0);
   const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY);
-  const threads = new Map(fx.threads.map((t) => [t.id, t]));
+  // V0.home-next-decision: &calm=1 leaves out every thread that needs the owner, so the status screen is all clear.
+  const threads = new Map(fx.threads.filter((t) => !MOCK_CALM || t.attention?.section !== "needs").map((t) => [t.id, t]));
   const events = fx.events;
   const replies = new Map<string, CommandReply>();
   const subs = new Map<string, { endpoint: string; device: string }>();
@@ -694,6 +695,8 @@ const MOCK_QUIET = mockParam("quiet");
 const MOCK_LIFT = mockParam("lift") === "1";
 // V0.project-archive: ?archived=<projectId> (read once at load).
 const MOCK_ARCHIVED = mockParam("archived");
+// V0.home-next-decision: ?calm=1 (read once at load).
+const MOCK_CALM = mockParam("calm") === "1";
 
 /** V0.app-state-renders: &many=200 pads the inbox to that many open threads (not settled, snoozed or archived) with
  *  copies of the fixture's, for the render count. */

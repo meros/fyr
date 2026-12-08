@@ -144,6 +144,16 @@
 /* V0.nstep-hover-clip: the next-step chips lift on hover (a themed skin's --ui-hover-y) and cast a shadow; paint
    containment cut the lifted top edge off at the row's box. One short row at the end: nothing to skip. */
 .convo-in>.nsteps{content-visibility:visible;contain:none}
+/* V0.beam-halo (2): while the owner's own focus is in a decision (a question or approval in the dock, the dock's Run card, a
+   Run card in the conversation), the rest of the conversation steps back a little, and returns when focus leaves. It
+   follows focus only (U26): an arriving card takes no focus, so it dims nothing. Opacity .9 is the lowest that keeps
+   ink-muted text at 4.5:1 or more over surface and raised in all six skins and both themes (web/test/lamp.test.ts);
+   saturate takes the colour down a step so the lit card is the one warm thing. Opacity and filter only, 180 ms, none
+   under reduced motion. Desktop (.th) and phone (.m-thread) alike. */
+:root{--lamp-dim:.9;--lamp-sat:.85}
+.convo-in>*{transition:opacity .18s ease-out,filter .18s ease-out}
+:is(.th,.m-thread):has(:is(.ask,.m-ask,.runc:not(.prose)):focus-within) .convo-in>:not(:has(:focus-within)){opacity:var(--lamp-dim);filter:saturate(var(--lamp-sat))}
+@media (prefers-reduced-motion:reduce){.convo-in>*{transition:none}}
 
 /* SPEC 0.5 V0.39, V0.118: the update status, a line in the layout (never over a control). The desktop's .shell is a
    column: the status on top, the app below it takes the rest. On the phone it is the first line of .m-app. */
@@ -184,9 +194,6 @@ html.list-resizing,html.list-resizing *{cursor:col-resize!important;user-select:
 html.list-resizing iframe{pointer-events:none}
 /* The filters at any list width. A mouse has no sideways swipe, so on the desktop the project chips wrap (three lines,
    then they scroll) and the host segments give way; the phone keeps its one row, which a finger swipes. */
-.ib .pfrow{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:102px}
-.ib .pfc{max-width:min(150px,100%)}
-.ib .pfc.on.quiet{max-width:min(260px,100%)}
 .ri.lt{margin-top:6px}
 .ri.lt svg{display:block;margin:0 auto 2px}
 
@@ -254,7 +261,7 @@ html.list-resizing iframe{pointer-events:none}
 .qline .qsum i{width:8px;height:8px;border-radius:50%;flex:none}
 .qline.stale .qsum .ell{opacity:.7}
 .qline .qdet{margin:6px 0 2px;padding:0 0 0 14px}
-.qline .hot,.qchip .hot,.qfig.hot{color:var(--signal-ink);font-weight:600}
+.qline .hot,.qchip .hot,.qfig.hot{color:var(--ink);font-weight:600} /* V0.calm-chrome: a quota near its end is ink and strong, not red: nothing failed */
 /* V0.quota-in-thread: the quota of the thread's provider, a chip in the desktop thread's header: quiet, tabular
    figures, red only from 80 % (V0.44). It shrinks after the chips with names do. */
 .qchip{font-variant-numeric:tabular-nums;cursor:default;flex-shrink:1;max-width:100%}
@@ -267,15 +274,12 @@ html.list-resizing iframe{pointer-events:none}
 /* SPEC 0.5 V0.80: the machine load in the rail, and a working thread's CPU in its row; colour only when hot. */
 .rail .rld{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px;font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted)}
 .rail .rld+.railx,.rail .rld+.foot{margin-top:8px}
-:is(.rail,.m-load,.m-lsheet) .rldr{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default;max-width:100%;--lv:var(--calm)}
-:is(.rail,.m-load,.m-lsheet) .rldr.warm{--lv:var(--beam-mark)}
-:is(.rail,.m-load,.m-lsheet) .rldr.hot{--lv:var(--signal-ink)}
+:is(.rail,.m-load,.m-lsheet) .rldr{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default;max-width:100%}
 .rail .rldr small{font:var(--t-readout);color:var(--ink-faint)}
 /* V0.99: the load as a ring (share of the cores, coloured by level) with the figure inside. */
 .rail .rldr small.rlds{white-space:nowrap}
 /* Decision 0029 S2: the slot budget in use as a bar under the ring. */
 /* The bar keeps the pips' 11 px (V0.141: the rail's middle fits at 900 px with two hosts). */
-.rail .rld .hot,.tcpu.hot{color:var(--signal-ink);font-weight:600}
 .qlist{display:flex;flex-direction:column;gap:2px;min-width:0}
 /* V0.45: the handover dialog and the divider in the conversation */
 .ho-from{font:var(--t-copy);color:var(--ink-muted);overflow-wrap:anywhere}
@@ -321,5 +325,6 @@ html.list-resizing iframe{pointer-events:none}
 .umk{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--ui-radius-s);background:none;cursor:pointer}
 .umk:hover{background:var(--raised)}
 .umk.b44{width:44px;height:44px;margin-left:-6px}
+.m-brand+.umk.b44{margin-left:4px} /* V0.calm-chrome: right after the logo when the connection is hidden (live) */
 .umk-t{margin:0;max-width:280px;font:var(--t-note);color:var(--ink)}
 .umk-t.m{max-width:none;padding:16px;font-size:var(--fs-15);line-height:22px}

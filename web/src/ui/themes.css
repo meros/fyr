@@ -657,8 +657,10 @@
   color: var(--ui-rail-ink);
   box-shadow: var(--ui-shadow-control);
 }
+/* V0.lens-quiet: only Your move's count is loud; the rail's other counts take the rail's quiet ink */
 :root[data-skin]:not([data-skin="warm"]) .rail .ri:not(.att) .n {
-  color: var(--ui-rail-ink);
+  color: var(--ui-rail-muted);
+  font-weight: 500;
 }
 :root[data-skin]:not([data-skin="warm"]) .th,
 :root[data-skin]:not([data-skin="warm"]) .m-thread,
@@ -703,14 +705,6 @@
   background: var(--ui-raised-bg);
   box-shadow: var(--ui-shadow-card);
   backdrop-filter: blur(var(--ui-blur));
-}
-:root[data-skin]:not([data-skin="warm"]) .m-strip {
-  background: var(--ui-sunken);
-  box-shadow: var(--ui-shadow-well);
-}
-:root[data-skin]:not([data-skin="warm"]) .m-strip > .slide {
-  background: var(--ui-raised-bg);
-  box-shadow: var(--ui-shadow-control);
 }
 :root[data-skin]:not([data-skin="warm"]) .rw.sel,
 :root[data-skin]:not([data-skin="warm"]) .one.sel {

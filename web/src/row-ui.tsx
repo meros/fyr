@@ -95,7 +95,8 @@ export function SectionTitle(p: { label: string; icon: ComponentChildren; n: num
         {p.icon}
       </span>
       <span class="stl ell">{p.label}</span>
-      <Count mk={p.mk} shown={p.shown} />
+      {/* V0.lens-quiet: a section whose number is never news (Settled) shows none */}
+      {p.shown && <Count mk={p.mk} shown={p.shown} />}
     </span>
   );
 }

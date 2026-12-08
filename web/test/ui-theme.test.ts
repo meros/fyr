@@ -132,7 +132,7 @@ test("migrated cards and inbox controls use web/src/ui/ primitives on desktop an
   assert.ok(phoneSrc.includes("m-app ui-touch"), "phone shell enables ui-touch density");
 
   const compCss = readFileSync(join(web, "src/ui/components.css"), "utf8");
-  for (const sel of [".ui-card.runc", ".ui-card.ask", ".ui-card.m-ask", ".ui-card.chc", ".ui-badge.nstep", ".ui-badge.hft", ".ui-badge.pfc", ".ui-search.search", ".ui-search.m-sfield"]) {
+  for (const sel of [".ui-card.runc", ".ui-card.ask", ".ui-card.m-ask", ".ui-card.chc", ".ui-badge.nstep", ".ui-badge.hft", ".pfb", ".ui-search.search", ".ui-search.m-sfield"]) {
     assert.ok(compCss.includes(sel), `components.css styles ${sel}`);
   }
 });

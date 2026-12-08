@@ -6,6 +6,7 @@
 .ri:hover:not(.on){background:var(--select);--knock:var(--select)}
 .ri.on{background:var(--raised);color:var(--ink);box-shadow:0 0 0 1px var(--line);--knock:var(--raised)}
 .ri .n{font:var(--t-label);font-variant-numeric:tabular-nums;color:var(--ink);max-width:100%;overflow:hidden}
+.rail .ri:not(.att) .n{color:var(--ink-faint);font-weight:500} /* V0.lens-quiet: only Your move's count is loud */
 .ri.att .n{background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 6px}
 .ri .l{font:var(--t-micro);letter-spacing:.02em}
 .ri .k{font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-faint)}
@@ -47,6 +48,7 @@
 .stl{min-width:0}
 .sti .n{flex:none;min-width:18px;padding:0 4px;border-radius:var(--ui-radius-s);background:var(--line);color:var(--ink);font-weight:500;text-align:center}
 .sti.att,.sti.att .stc{color:var(--beam-icon)}
+.sti:not(.att) .n{background:none;color:var(--ink-faint)} /* V0.lens-quiet: normal is not news */
 .sti.att .n{background:var(--beam);color:var(--on-beam)}
 .sti.none{color:var(--ink-faint);font-weight:500}
 .sti.none .ic{color:var(--ink-faint)}
@@ -112,12 +114,11 @@
 /* V0.tight-cards: a wide chip (a wake time) no longer cuts the line to "acme/ops · Clau…": under 180 px of text the chips wrap to their own line, right-aligned */
 .one .m i:empty{display:none}
 .one .cl{display:flex;gap:4px;flex:none;margin-left:auto;align-items:center;font:var(--t-meta)}
-.one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}.one .cl .tcpu.hot{font-weight:600} /* V0.row-calm: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted unless hot */
+.one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}/* V0.row-calm, V0.calm-chrome: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted at every level */
 /* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
 .one .cl .tuse{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .one .cl .tuse.rest{color:var(--ink-faint)}
-.one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--calm)}
-.one .cl .tuse.warm .tub{--lv:var(--beam-mark)}.one .cl .tuse.hot .tub{--lv:var(--signal-ink)}
+.one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--ink-muted)} /* V0.calm-chrome: its length is the reading, at every level */
 .one .cl .tuse .tub::after{content:"";position:absolute;inset:0 auto 0 0;width:max(2px,var(--v));background:var(--lv)}
 /* V0.thread-load-chip: the line keeps its 180 px of text (V0.tight-cards); the bar shows only on a row of 460 px or more */
 .one .m{container-type:inline-size}

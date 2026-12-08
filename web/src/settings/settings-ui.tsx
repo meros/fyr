@@ -353,7 +353,7 @@ function SettingsNav({ phone, active, summaries, badges, onPick }: { phone: bool
               <span class="stn-t">{x.title}</span>
               <span class="stn-s" title={phone ? undefined : summaries[x.id] /* the desktop cuts a long line with an ellipsis */}>{summaries[x.id]}</span>
               <span class="stn-a">
-                {(badges[x.id] ?? 0) > 0 && <span class="pst needs-login">{badges[x.id]}</span>}
+                {(badges[x.id] ?? 0) > 0 && <span class="pst stn-n">{badges[x.id]}</span>}
                 {phone && <span class="chev">›</span>}
               </span>
             </button>

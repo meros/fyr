@@ -196,7 +196,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       setTracker((tr) => openView(tr, first, "open", Date.now(), document.hasFocus()));
     }
     const d = params.get("dialog");
-    if (d === "new" || d === "settings" || d === "changes") setDialog(d);
+    if (d === "new" || d === "settings") setDialog(d); // V0.board-view: `?changes` (and an old `?dialog=changes`) is the board, app-state.tsx
     if (d === "snooze" && first) openSnoozeDialog([first]);
     // V0.dialogs-review (32): the dialogs of the open thread have a link too (screenshots, the layout test).
     if (d === "handover" && first) openHandover(first);

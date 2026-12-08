@@ -17,7 +17,7 @@ import { railUndeclared } from "./undeclared.ts";
 import { hostLeftovers } from "./leftovers.ts";
 import { threadEntry, type HeavyEntry } from "./heavy-queue.ts";
 import { HeavyQueueList } from "./heavy-queue-ui.tsx";
-import { loadCard, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, STRIP_MAX, type LoadCard, type StripHost, threadJob, threadUse, type ThreadUse, threadService, threadSlot, type HostLoad, type Slots } from "./host-load.ts";
+import { loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, STRIP_MAX, type LoadCard, type StripHost, threadJob, threadUse, type ThreadUse, threadService, threadSlot, type HostLoad, type Slots } from "./host-load.ts";
 
 const POLL_MS = 5_000;
 
@@ -91,12 +91,14 @@ export function useLoad(): HostLoad[] {
 const METERS_LEGEND = "ld: the load as a share of the cores · job: heavy jobs' use of their budget";
 
 /** V0.167: one host's load and heavy jobs as two labelled meters, the same on the desktop rail, the phone's strip and
- *  its sheet: the host's name (when given), "ld" with a bar in the load colour (V0.99's and decision 0029's rule) and
- *  the load as a share of the cores (V0.152), "job" with a blue bar and the heavy jobs' use (V0.163; V0.164's
- *  undeclared part hatched; red with "+n" while jobs wait). An offline host: its name and "offline". */
+ *  its sheet: the host's name (when given), "ld" with a bar and the load as a share of the cores (V0.152), "job" with a
+ *  bar and the heavy jobs' use (V0.163; V0.164's undeclared part hatched; "+n" while jobs wait). V0.calm-chrome: the
+ *  bars and figures are ink-muted at every level (their length is the reading); when the load changes an outcome the
+ *  words under them say what (loadNews), in ink, never red. An offline host: its name and "offline". */
 export function HostMeters({ h, name, full, offline }: { h?: HostLoad; name?: string; full?: string; offline?: boolean }) {
   const m = h && railMeter(h);
   const bud = h && railBudget(h);
+  const news = h && !offline ? loadNews(h) : null;
   return (
     <span class={`hm${m ? ` ${m.level}` : ""}${offline ? " off" : ""}`}>
       {name && (
@@ -130,6 +132,7 @@ export function HostMeters({ h, name, full, offline }: { h?: HostLoad; name?: st
               </span>
             </span>
           )}
+          {news && <span class="hmw">{news}</span>}
         </>
       )}
     </span>

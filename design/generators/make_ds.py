@@ -506,7 +506,7 @@ readme = """Fyr is a calm control room for coding agents. Like a lighthouse, it 
 
 - `surface` is the page; `surface-raised` holds cards, the list pane and the thread header; `surface-sunken` is for wells (the rail, search, code). A row's tile takes the wash of its state (`beam-wash`, `harbour-wash`, a red wash).
 - `ink` for text, `ink-muted` for metadata, `ink-faint` for icons and dividers only.
-- `beam` is reserved. It fills the asking icon and the Needs you count, and `beam-wash` marks the Decision card header. Never use beam for buttons, links, brand decoration or charts.
+- `beam` is reserved. It fills the asking icon and the Needs you count, and `beam-wash` marks the Decision card header. Never use beam for buttons, links, brand decoration or charts. The one place it touches the logo is the halo below, and that halo is a signal, not decoration.
 - State colours carry meaning only with their icon: `signal-ink` (failed), `harbour` (blocked, links, focus), `calm` (settled, passing). Working, waiting, seen and snoozed are `ink-muted` on purpose.
 - `night` fills the one primary button per view; text on it is `on-night`.
 - Every text pair is at least 4.5:1 in both themes; icons and borders at least 3:1. The focus ring is a 2px `harbour` outline with 2px offset.
@@ -604,6 +604,8 @@ Space, like type, comes from one ramp, and each value has a job. `web/test/space
 - Working shows one static icon per row; the only spinner is in the thread header of a running thread.
 - Respect `prefers-reduced-motion`: no movement at all.
 - Notifications only when something enters Needs you. Sound is off by default.
+- **The lit lamp (V0.beam-halo).** While Your move is above zero, the logo in the rail and the phone's inbox header has a still halo: a radial glow of `beam-tint` fading through `beam-wash` to nothing, centred on the lamp. When nothing needs the user the lamp is dark: no halo. It is read from the corner of the eye, like a lit window (calm technology: the periphery informs without demanding the centre). It is never a count and it never moves: no pulse, no fade-in.
+- **Lamp focus (V0.beam-halo (2)).** While the user's own focus is in a decision (a question, an approval or merge ask, a Run card), the rest of the conversation steps back: opacity .9 and saturate(.85), 180 ms, opacity and filter only, none under reduced motion. It follows the user's focus, never an arriving card. .9 is the floor: below it `ink-muted` drops under 4.5:1 in some skin; `web/test/lamp.test.ts` checks all six skins in both themes.
 
 ## Layout
 
@@ -614,7 +616,7 @@ Space, like type, comes from one ramp, and each value has a job. `web/test/space
 ## Icons
 
 - The nine state icons are part of the bundle (`StatusBadge`); they are geometric so they read at 14px: disc with ? (asking), diamond with ! (failed), rounded square with a bar (blocked), dot (done), quarter arc (working), dashed ring (waiting), open rounded square (seen), crescent (snoozed), check (settled); archived is a box.
-- The logo is an isometric lighthouse rendered with Blender: `design/logo/lighthouse.py` builds the scene, `design/logo/lighthouse-512.png` is the master, `web/assets/logo.png` (128 px) is what the desktop rail shows at 32 px. Render again with `nix shell nixpkgs#blender --command blender -b -P design/logo/lighthouse.py -- OUT 128 256`. The app icons are cut from the same render by `design/logo/icons.sh` (V0.110). Where the name is set as text, use Geist 600.
+- The logo is an isometric lighthouse rendered with Blender: `design/logo/lighthouse.py` builds the scene, `design/logo/lighthouse-512.png` is the master, `web/assets/logo.png` (128 px) is what the desktop rail shows at 32 px and the phone's inbox header at 28 px, inside the lit-lamp halo (Motion and calm). Render again with `nix shell nixpkgs#blender --command blender -b -P design/logo/lighthouse.py -- OUT 128 256`. The app icons are cut from the same render by `design/logo/icons.sh` (V0.110). Where the name is set as text, use Geist 600.
 """
 w("README.md", readme)
 

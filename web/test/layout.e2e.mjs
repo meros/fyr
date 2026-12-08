@@ -233,6 +233,8 @@ const PR_LOADED = "!!document.querySelector('.prv .prv-st') && !document.querySe
 const SCREENS = [
   { name: "inbox", url: "?mock=rail" },
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
+  { name: "status all clear (V0.home-next-decision)", url: "?mock=rail&calm=1&status" },
+  { name: "status unreachable (V0.home-next-decision)", url: "?mock=rail&conn=offline&status" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
   { name: "update mark (V0.update-off-top)", url: "?mock=rail&deploy=build" },
@@ -367,7 +369,10 @@ const MEASURE = `(() => {
     composer: rect('.m-cmp'),
     commit: rect('.m-abar .m-bt'),
     sheet: rect('.m-sheet'),
-    chend: [...document.querySelectorAll('.chend')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, right: r.right }; }),
+    // V0.board-view: a change card's actions are behind its ⋯; the board's cards say no raw repo id, no red box.
+    chmenu: [...document.querySelectorAll('.chc .mmenu-b')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, right: r.right }; }),
+    board: (() => { const b = document.querySelector('.board'); if (!b) return null; const g = b.querySelector('.bdgreen'); const cols = [...b.querySelectorAll('.bdcols > .bdcol')].map((c) => c.getAttribute('aria-label'));
+      return { foot: b.querySelectorAll('.chfoot').length, repo: /repo:github\.com/.test(b.textContent), cols, greenPrimary: !!g && g.classList.contains('p'), sensRed: [...b.querySelectorAll('.chc .chsens')].some((e) => getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth) > 0) }; })(),
     // V0.84: Not now, inside its card (left, right and bottom within the card's box).
     chpark: [...document.querySelectorAll('.chpark')].map((b) => { const r = b.getBoundingClientRect(), c = b.closest('.chc')?.getBoundingClientRect(); return { h: r.height, w: r.width, inside: !!c && r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5, right: r.right }; }),
     cfm: (() => { const s = document.querySelector('.m-sheet.cfm'); if (!s) return null; const r = s.getBoundingClientRect(); const bs = [...s.querySelectorAll('.cfm-f .m-bt, .cfm-copy')].map((b) => b.getBoundingClientRect()); const p = s.querySelector('.cfm-f .m-bt.p'); return { danger: !!p?.classList.contains('danger'), onCancel: document.activeElement === s.querySelector('.cfm-f .m-bt:not(.p)'), top: r.top, bottom: r.bottom, left: r.left, right: r.right, vw: innerWidth, minBtn: Math.min(...bs.map((b) => b.height)), btnBottom: Math.max(...bs.map((b) => b.bottom)), title: s.querySelector('.cfm-t')?.textContent ?? '', code: s.querySelector('.cfm-code code')?.textContent ?? '', folder: s.querySelector('.cfm-in')?.textContent ?? '', primary: p?.textContent ?? '', danger: !!p?.classList.contains('danger'), focused: document.activeElement === p, codeOverflow: s.querySelector('.cfm-code') ? s.querySelector('.cfm-code').scrollWidth - s.querySelector('.cfm-code').clientWidth : 0 }; })(),
@@ -380,7 +385,7 @@ const MEASURE = `(() => {
     pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
     innerWidth: window.innerWidth,
     projectEditor: !!document.querySelector('.pedit'),
-    filterLine: !!document.querySelector('.m-screen .pfrow .pfc.on'),
+    filterLine: !!document.querySelector('.m-screen .pfb.on'),
     otherProjectRows: [...document.querySelectorAll('.m-list .rpi')].filter(e => e.getAttribute('title') !== 'acme/web').length, // V0.135: the row's project is its icon
     saveButton: [...document.querySelectorAll('.pedit button')].some((b) => b.textContent.trim() === 'Save' && b.getBoundingClientRect().height > 0),
     projectGroups: [...document.querySelectorAll('.pedit > .sg > .sg-h .sg-t')].map((e) => e.textContent),
@@ -477,7 +482,7 @@ const MEASURE = `(() => {
     liveFrame: rect('.m-thread .lv-f'),
     innerHeight: window.innerHeight,
     dishwasher: (document.querySelector('.m-app')?.innerText ?? '').includes('Pick a dishwasher'),
-    quietNote: document.querySelector('.m-screen .pfc.on .pfq')?.textContent ?? null,
+    quietNote: document.querySelector('.m-screen .pfb.on .pfq')?.textContent ?? null,
     quietGate: (() => { const g = document.querySelector('.m-app .qgate'); if (!g) return null; const f = g.querySelector('.qgf'); const b = f?.querySelector('button')?.getBoundingClientRect();
       return { head: g.querySelector('.qgh')?.textContent ?? '', foot: f?.textContent ?? '', h: b?.height ?? 0, right: g.getBoundingClientRect().right }; })(),
     quietRow: (() => {
@@ -581,7 +586,7 @@ const LONG_FIT = `(() => {
       const b = a.getBoundingClientRect();
       // The project chips, the header's chips (V0.phone-chips-scroll), the PR switcher (V0.multi-pr), the host tab strip
       // (V0.host-tabs: many hosts scroll sideways on one line) and a message's table are sideways scrollers by design.
-      if (cs.textOverflow !== 'ellipsis' && !a.matches('.pfrow, .m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
+      if (cs.textOverflow !== 'ellipsis' && !a.matches('.m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
       break;
     }
   }
@@ -746,9 +751,12 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
   }
   if (ctx.startsWith("ended changes")) checkFlow(m.flow, ctx);
   if (ctx.startsWith("board of changes")) {
-    // V0.72: every change that has not ended offers End this change, a 44 px target inside the screen.
-    check(m.chend.length >= 1, `${ctx}: no End this change on the board`);
-    check(m.chend.every((b) => b.h >= 43.5 && b.right <= window_innerWidth(m) + 0.5), `${ctx}: End this change is under 44 px or past the edge ${JSON.stringify(m.chend)}`);
+    // V0.72, V0.board-view: End this change is in each card's ⋯ menu; the ⋯ is a 44 px target inside the screen.
+    check(m.chmenu.length >= 1, `${ctx}: no ⋯ on the board's cards`);
+    check(m.chmenu.every((b) => b.h >= 43.5 && b.w >= 43.5 && b.right <= window_innerWidth(m) + 0.5), `${ctx}: a card's ⋯ is under 44 px or past the edge ${JSON.stringify(m.chmenu)}`);
+    // V0.board-view: no footer on the cards, no raw repo id, Needs you leads, Merge all green is secondary, Sensitive is no box.
+    const b = m.board;
+    check(!!b && b.foot === 0 && !b.repo && b.cols[0] === "Needs you" && !b.greenPrimary && !b.sensRed, `${ctx}: the calm board ${JSON.stringify(b)}`);
   }
   if (ctx.startsWith("PR tab")) {
     check(!!m.pr, `${ctx}: no PR tab`);
@@ -1209,8 +1217,8 @@ try {
   await openScreen({ url: "?mock=rail&open=t_triage" }, 390, 844);
   await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
   await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
-  await waitFor(`!!document.querySelector('.m-strip') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
-  const r = await evaluate(`({ inbox: !!document.querySelector('.m-strip'), toast: document.querySelector('.m-toast')?.textContent ?? '', url: location.search })`);
+  await waitFor(`!!document.querySelector('.m-lens') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
+  const r = await evaluate(`({ inbox: !!document.querySelector('.m-lens'), toast: document.querySelector('.m-toast')?.textContent ?? '', url: location.search })`);
   check(r.inbox, `U8 settle from the thread: the inbox does not show (${r.url})`);
   check(/Settled/.test(r.toast) && /Undo/.test(r.toast), `U8 settle from the thread: no Undo toast on the inbox ("${r.toast}")`);
   // Undo reopens the thread.
@@ -1253,7 +1261,7 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
     await openScreen({ url: "?mock=rail&open=t_e2e" }, 390, 844);
     await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
     await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
-    await waitFor(`!!document.querySelector('.m-strip') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
+    await waitFor(`!!document.querySelector('.m-lens') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
     // In the inbox it keeps its place above the bottom bar.
     const inbox = await evaluate(`(() => { const t = document.querySelector('.m-toast').getBoundingClientRect(), b = document.querySelector('.m-bn').getBoundingClientRect(); return { above: t.bottom <= b.top, spot: document.querySelector('.m-toast').dataset.spot ?? '' }; })()`);
     check(inbox.above && !inbox.spot, `V0.toast-spot phone: in the inbox the toast is not above the bottom bar (${JSON.stringify(inbox)})`);
@@ -1304,6 +1312,111 @@ section("V0.train-home", async ({ send, evaluate, waitFor, navigate, openScreen,
     check(b && b.in && b.states.join("|") === "passed|passed|breaks it|conflict: rebase after it lands" && b.rows.every((h) => h >= 44), `V0.train-home phone: the board's train block (${JSON.stringify(b)})`);
   } catch (e) {
     failures.push(`V0.train-home phone: ${e.message}`);
+  }
+});
+
+// V0.beam-halo: the logo's lamp is lit iff Your move > 0, in every skin and both themes, on the rail and the phone's
+// inbox header, and it never moves. With focus in a decision card the rest of the conversation steps back to .9, and
+// its text still reads at 4.5:1 as rendered.
+const HALO = `(() => {
+  const b = document.querySelector('.rail .brand .lamp-halo, .m-ih .m-brand .lamp-halo');
+  if (!b) return null;
+  const cs = getComputedStyle(b);
+  return { lit: b.dataset.lit, shown: cs.backgroundImage.includes('radial-gradient'), anim: cs.animationName, trans: cs.transitionDuration, moving: document.getAnimations().some((a) => a.effect?.target === b) };
+})()`;
+const LAMP = `(() => {
+  // [r, g, b, alpha] from rgb(), rgba() or color(srgb …) (what color-mix computes to)
+  const parse = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const rgb = c.startsWith('color(') ? m.slice(0, 3).map((v) => v * 255) : m.slice(0, 3); return [...rgb, m[3] ?? 1]; };
+  const lum = (c) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // The colour behind e, alpha composited over what is behind it; null over a gradient or image (not measured here).
+  const bgOf = (e) => {
+    if (!e) return [255, 255, 255];
+    const cs = getComputedStyle(e);
+    if (cs.backgroundImage !== 'none') return null;
+    const [r, g, b, a] = parse(cs.backgroundColor);
+    if (a >= 1) return [r, g, b];
+    const under = bgOf(e.parentElement);
+    return under && [r, g, b].map((v, i) => a * v + (1 - a) * under[i]);
+  };
+  const items = [...document.querySelectorAll('.convo-in>*')].filter((e) => e.offsetHeight > 0 && !e.querySelector(':focus'));
+  const ops = items.map((e) => +getComputedStyle(e).opacity);
+  let low = 1e9, where = '';
+  for (const it of items) {
+    const a = +getComputedStyle(it).opacity, surf = bgOf(it.parentElement);
+    for (const el of it.querySelectorAll('p, span, div')) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.fontSize) < 9 || cs.visibility !== 'visible' || el.closest('[aria-hidden="true"]')) continue;
+      const fg = parse(cs.color).slice(0, 3), bg = bgOf(el);
+      if (!bg || !surf || cs.color.endsWith(' 0)')) continue;
+      const mix = (c) => c.map((v, i) => a * v + (1 - a) * surf[i]);
+      const c = cr(mix(fg), mix(bg));
+      if (c < low) { low = c; where = (el.className || el.tagName) + ': ' + el.textContent.trim().slice(0, 30); }
+    }
+  }
+  return { n: items.length, ops: [...new Set(ops)], low: Math.round(low * 100) / 100, where };
+})()`;
+section("V0.beam-halo", async ({ send, evaluate, navigate, waitFor, settle, openScreen }) => {
+  const skins = ["warm", "ceramic", "botanical", "aurora", "solstice", "meadow"];
+  for (const skin of skins)
+    for (const theme of ["light", "dark"]) {
+      const storage = { "fyr.skin": skin, "fyr.theme": theme };
+      for (const [mock, lit] of [["rail", "on"], ["2", "off"]]) {
+        const ctx = `V0.beam-halo ${skin} ${theme} ?mock=${mock}`;
+        try {
+          await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+          await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+          await navigate(`${origin}/?mock=${mock}`, "!!document.body");
+          await evaluate(`(() => { const s = ${JSON.stringify(storage)}; for (const k in s) localStorage.setItem(k, s[k]); })()`);
+          await navigate(`${origin}/?mock=${mock}`, "!!document.querySelector('.rail .brand .lamp-halo')");
+          const d = await evaluate(HALO);
+          check(d && d.lit === lit && d.shown === (lit === "on") && d.anim === "none" && parseFloat(d.trans) === 0 && !d.moving, `${ctx} desktop: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(d)})`);
+          await openScreen({ url: `?mock=${mock}`, storage, ready: "!!document.querySelector('.m-ih .m-brand .lamp-halo')" }, 390, 844);
+          const p = await evaluate(HALO);
+          check(p && p.lit === lit && p.shown === (lit === "on") && p.anim === "none" && parseFloat(p.trans) === 0 && !p.moving, `${ctx} phone: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(p)})`);
+        } catch (e) {
+          failures.push(`${ctx}: ${e.message}`);
+        }
+      }
+    }
+  // Lamp focus, desktop: focus in the dock's question dims the rest to .9, the text still reads, and leaving restores it.
+  for (const [skin, theme] of [["warm", "light"], ["ceramic", "light"], ["solstice", "dark"]]) {
+    const ctx = `V0.beam-halo lamp ${skin} ${theme}`;
+    try {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.body");
+      await evaluate(`(() => { localStorage.setItem("fyr.skin", ${JSON.stringify(skin)}); localStorage.setItem("fyr.theme", ${JSON.stringify(theme)}); })()`);
+      await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.querySelector('.th .ask button') && document.querySelectorAll('.th .convo-in>*').length > 2");
+      const rest = await evaluate(LAMP);
+      check(rest.ops.length === 1 && rest.ops[0] === 1, `${ctx}: the conversation is dimmed before any focus (${JSON.stringify(rest)})`);
+      await evaluate(`document.querySelector('.th .ask button').focus()`);
+      await settle();
+      const on = await evaluate(LAMP);
+      check(on.n > 2 && on.ops.length === 1 && on.ops[0] === 0.9, `${ctx}: focus in the question does not dim the rest to .9 (${JSON.stringify(on)})`);
+      check(on.low >= 4.5, `${ctx}: dimmed text below 4.5:1 (${JSON.stringify(on)})`);
+      const tr = await evaluate(`getComputedStyle(document.querySelector('.th .convo-in>*')).transitionDuration`);
+      check(/^0s(, 0s)*$/.test(tr), `${ctx}: lamp focus moves under reduced motion (${tr})`);
+      await evaluate(`document.activeElement.blur()`);
+      await settle();
+      const off = await evaluate(LAMP);
+      check(off.ops.length === 1 && off.ops[0] === 1, `${ctx}: the conversation stays dimmed after focus left (${JSON.stringify(off)})`);
+    } catch (e) {
+      failures.push(`${ctx}: ${e.message}`);
+    }
+  }
+  // Lamp focus, phone: the collapsed question shows the conversation; focus in it dims the rest.
+  try {
+    await openScreen({ url: "?mock=rail&open=t_lasso", ready: "!!document.querySelector('.m-ask .m-ah')" }, 390, 844);
+    await evaluate(`document.querySelector('.m-ask .m-ah').click()`);
+    await waitFor(`document.querySelectorAll('.m-thread .convo-in>*').length > 2`, { what: "the conversation under the collapsed question" });
+    await evaluate(`document.querySelector('.m-ask button').focus()`);
+    await settle();
+    const on = await evaluate(LAMP);
+    check(on.ops.length === 1 && on.ops[0] === 0.9 && on.low >= 4.5, `V0.beam-halo lamp phone: focus in the question does not dim the rest to .9 with readable text (${JSON.stringify(on)})`);
+  } catch (e) {
+    failures.push(`V0.beam-halo lamp phone: ${e.message}`);
   }
 });
 
@@ -1508,6 +1621,62 @@ for (const [name, w, h, mobile, tabs] of [
     }
   } catch (e) {
     failures.push(`V0.conversation-jumps ${name}: ${e.message}`);
+  }
+});
+
+// V0.catch-up: a thread that changed since the owner last looked opens with one block over the conversation's top:
+// what it asks (pointing at the card below), the last step, what changed, and the jump to where they left off. It
+// takes no room and no focus: the conversation still opens at its end. The jump lands on the first new message and the
+// block goes; scrolling up past that message makes it go too. Desktop and phone, nothing wider than the screen.
+for (const [name, w, h, mobile, tabs] of [
+  ["phone", 390, 844, true, ".m-tabs button"],
+  ["desktop", 1280, 800, false, ".th .tabs [role=tab]"],
+]) section(`V0.catch-up ${name}`, async ({ evaluate, waitFor, settle, navigate, openScreen, shot }) => {
+  const url = "?mock=rail&jumps=1&since=1&open=t_jumps";
+  const open = async () => {
+    if (mobile) await openScreen({ url }, w, h);
+    else await navigate(`${origin}/${url}`, "!!document.querySelector('.th #composer')");
+    await evaluate(`[...document.querySelectorAll('${tabs}')].find((x) => x.textContent.trim() === 'Conversation')?.click()`);
+    await waitFor("!!document.querySelector('.convo .cu') && !!document.querySelector('.convo [data-ck]')", { what: "the catch-up block" });
+    await settle();
+  };
+  try {
+    await open();
+    const r = await evaluate(`(() => {
+      const c = document.querySelector('.convo'), cb = c.getBoundingClientRect(), b = document.querySelector('.cu').getBoundingClientRect();
+      const rows = Object.fromEntries([...document.querySelectorAll('.cu-r')].map((x) => [x.querySelector('.cu-k').textContent, x.querySelector('.cu-v').textContent]));
+      const sizes = [...document.querySelectorAll('.cu button')].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+      return { inside: b.left >= cb.left && b.right <= cb.right && b.top >= cb.top && b.bottom <= cb.bottom, top: b.top - cb.top, rows, sizes,
+        atEnd: c.scrollHeight - c.scrollTop - c.clientHeight < 24, focus: !!document.activeElement?.closest('.cu'),
+        wide: document.documentElement.scrollWidth > innerWidth || c.scrollWidth > c.clientWidth };
+    })()`);
+    check(r.inside && !r.wide && r.top < 24, `V0.catch-up ${name}: the block is not at the conversation's top, or something is wider than the screen ${JSON.stringify(r)}`);
+    check(r.atEnd && !r.focus, `V0.catch-up ${name}: the block moved the conversation off its end or took the focus ${JSON.stringify(r)}`);
+    check(/in the card below/.test(r.rows["Needs you"] ?? "") && /^Pushed the fix to #851/.test(r.rows["Last step"] ?? ""), `V0.catch-up ${name}: what it asks or the last step ${JSON.stringify(r.rows)}`);
+    check(r.rows.Changed === "3 new messages · PR #848 merged · New PR #851, CI failing", `V0.catch-up ${name}: what changed ${JSON.stringify(r.rows)}`);
+    check(r.sizes.length === 2 && r.sizes.every(([bw, bh]) => bw >= (mobile ? 44 : 28) && bh >= (mobile ? 44 : 28)), `V0.catch-up ${name}: a control is too small ${JSON.stringify(r.sizes)}`);
+    await shot(`catch-up-${name}.png`);
+    // Where you left off: the first new message in view (at the top when the content below it lets the view scroll
+    // that far, V0.conversation-jumps (4)), and the block gone.
+    await evaluate("window.__ck = document.querySelector('.convo [data-ck]'); document.querySelector('.cu-b').click()");
+    await waitFor(`(() => {
+      const c = document.querySelector('.convo').getBoundingClientRect(), x = window.__ck?.getBoundingClientRect();
+      return !document.querySelector('.cu') && !!x && x.top >= c.top - 1 && x.top < c.bottom - 20;
+    })()`, { what: "the first new message in view, without the block" });
+    // Opened again and scrolled up past where the news starts: the block goes by itself.
+    await open();
+    await evaluate(`(() => { const c = document.querySelector('.convo'); c.scrollTop = 0; c.dispatchEvent(new Event('scroll')); })()`);
+    await waitFor("!document.querySelector('.cu')", { what: "the block gone after scrolling past it" });
+    // Opened again and closed with ×: a message that arrives afterwards does not bring it back (it appears only on opening).
+    await open();
+    await evaluate("document.querySelector('.cu-x').click()");
+    await waitFor("!document.querySelector('.cu')", { what: "the block gone after ×" });
+    await evaluate("window.__fyrMockSay('t_jumps', 'One more thing.')");
+    await waitFor("[...document.querySelectorAll('.convo .cv')].some((x) => x.textContent.includes('One more thing.'))", { what: "the new message" });
+    await settle();
+    check(!(await evaluate("!!document.querySelector('.cu')")), `V0.catch-up ${name}: the block came back by itself when a message arrived`);
+  } catch (e) {
+    failures.push(`V0.catch-up ${name}: ${e.message}`);
   }
 });
 
@@ -2282,6 +2451,17 @@ try {
 // SPEC V0.119 (amends V0.50): the gear at the bottom of the desktop rail opens Settings: the nav with four pages on the
 // left, Providers open with its three providers; the dialog keeps one size on every page.
 const COMMANDS = (action) => `(window.__fyrCommands ?? []).filter((c) => c.action === ${JSON.stringify(action)})`;
+// V0.lens-quiet: the project filter (.pfb, both fronts) and the phone's section lens (.m-lensb) are menu buttons.
+// LENS_ITEMS presses one, as the owner would, reads its menu's entries and closes it with Esc; LENS_PICK picks the
+// entry whose label starts with `start`. LENS_PROJECTS is the project menu without its "All projects" entry.
+const LENS_WAIT = `async (gone) => { for (let i = 0; i < 100 && !!document.querySelector('.ctxm.lensm') === gone; i++) await new Promise((r) => setTimeout(r, 20)); }`;
+const LENS_ITEMS = (btn) => `(async () => { const w = ${LENS_WAIT}; const b = document.querySelector(${JSON.stringify(btn)}); if (!b) return []; b.click(); await w(false); const m = document.querySelector('.ctxm.lensm'); if (!m) return [];
+  const out = [...m.querySelectorAll('[role=menuitem]')].map((e) => ({ name: e.querySelector('.ctxm-t .ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(e.title) ?? [])[1] ?? -1), h: Math.round(e.getBoundingClientRect().height), on: e.getAttribute('aria-current') === 'true', count: e.querySelector('.lc')?.textContent ?? '' }));
+  m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(true); return out; })()`;
+const LENS_PROJECTS = (root = "") => `${LENS_ITEMS(root + ".pfb")}.then((xs) => xs.slice(1))`;
+const LENS_PICK = (btn, start) => `(async () => { const w = ${LENS_WAIT}; document.querySelector(${JSON.stringify(btn)})?.click(); await w(false);
+  const it = [...document.querySelectorAll('.ctxm.lensm [role=menuitem]')].find((e) => (e.querySelector('.ctxm-t .ell')?.textContent ?? '').startsWith(${JSON.stringify(start)})); it?.click(); await w(true); return !!it; })()`;
+
 section('V0.119 settings', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
@@ -2524,7 +2704,7 @@ try {
   await tapCenter(".m-ih [aria-label=More]", "!!document.querySelector('.m-sheet .m-mi')");
   await waitFor(`/need you/.test([...document.querySelectorAll('.m-sheet .m-mi')].find((b) => b.textContent.startsWith('Settings'))?.textContent ?? '')`, { soft: true });
   const more = await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].map((b) => ({ label: b.querySelector('.ell')?.firstChild?.textContent ?? '', right: b.querySelector('.w')?.textContent ?? '', sub: b.querySelector('small')?.textContent ?? '' }))`);
-  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Settings|Filter by project…|Show tool details" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia: the one count (a device that waits, a provider that needs a login) and the pages that hold it */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
+  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Host load|Settings|Filter by project…|Show tool details" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia: the one count (a device that waits, a provider that needs a login) and the pages that hold it */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
 } catch (e) {
   failures.push(`V0.119 phone: ${e.message}`);
 } finally {
@@ -2670,8 +2850,8 @@ section('V0.121', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.pfrow .pfc')");
-  const chipsOf = `[...document.querySelectorAll('.pfrow .pfc')].map(b => b.title.split(':')[0])`;
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.ib .pfb')");
+  const chipsOf = `${LENS_PROJECTS(".ib ")}.then((xs) => xs.map((x) => x.name))`;
   const before = await evaluate(chipsOf);
   await shot("chips-before-desktop.png");
   await navigate(`${origin}/?mock=rail&dialog=settings&page=projects`, "document.querySelectorAll('.dlg .pli.g .grip').length > 3");
@@ -2736,8 +2916,8 @@ try {
   check(JSON.stringify(sent[0]) === JSON.stringify([ids[1], ids[0], ...ids.slice(2)]), `V0.121 phone: ↓ on the first project (${JSON.stringify({ sent, ids })})`);
   await tapCenter(".m-settings .btn.p", "!document.querySelector('.m-settings .pli.mvrow')");
   // The phone's chips in a set order.
-  await navigate(`${origin}/?mock=rail&order=p_dot,p_home,p_web`, "!!document.querySelector('.m-screen .pfrow .pfc')");
-  const pc = await evaluate(`[...document.querySelectorAll('.m-screen .pfrow .pfc')].slice(0, 3).map(b => b.title.split(':')[0])`);
+  await navigate(`${origin}/?mock=rail&order=p_dot,p_home,p_web`, "!!document.querySelector('.m-screen .pfb')");
+  const pc = (await evaluate(LENS_PROJECTS(".m-screen "))).slice(0, 3).map((x) => x.name);
   check(pc.join("|") === "dotfiles|Garden|acme/web", `V0.121 phone: the chips do not follow the order (${JSON.stringify(pc)})`);
   await shot("chips-after-phone.png");
   // The provider page on the phone: both parts, the switch 44 px wide at least as a row target.
@@ -2814,8 +2994,8 @@ section('V0.142', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.startsWith('yarn build'))", { what: "the Working section's holder with a job" });
     await settle();
     const r = await evaluate(`(() => {
@@ -2852,8 +3032,8 @@ section('S5 paused', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.includes('paused'))", { what: "the paused row on the phone" });
     await settle();
     const r = await evaluate(read);
@@ -2889,8 +3069,8 @@ section('V0.195 background wait', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await navigate(url, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(url, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor(`!!${row}`, { what: "the waiting thread's row" });
     const text = await evaluate(`${row}.textContent`);
     await evaluate(`${row}.click()`);
@@ -2954,8 +3134,8 @@ section('V0.188 guard', async (h) => {
     await waitFor("!!document.querySelector('[data-guard-chart]')", { what: "the guard chart" });
     await settle();
     ok(await evaluate(read), "phone");
-    await navigate(`${origin}/?mock=rail&guard=1&undeclared=paused`, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(`${origin}/?mock=rail&guard=1&undeclared=paused`, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor("document.body.innerText.includes('undeclared · paused 3/8')", { what: "the guard's words on the frozen thread's row" });
   } catch (e) {
     failures.push(`V0.188 phone: ${e.message}`);
@@ -3098,14 +3278,14 @@ for (const dark of [false, true]) section(`V0.164 phone${dark ? " dark" : ""}`, 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
     const working = async (url, ready) => {
       await openScreen({ url, ready }, W, 844);
-      await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+      await evaluate(LENS_PICK(".m-lensb", "Moving"));
       await waitFor(`[...document.querySelectorAll('.one')].some((x) => x.querySelector('.t')?.textContent === 'Map perf')`, { what: "the Working rows" });
       await settle();
     };
     const rowH = `(() => { const r = [...document.querySelectorAll('.one')].find((x) => x.querySelector('.t')?.textContent === 'Map perf'); return r ? Math.round(r.getBoundingClientRect().height * 10) / 10 : 0; })()`;
-    await working("?mock=rail", "!!document.querySelector('.m-seg')");
+    await working("?mock=rail", "!!document.querySelector('.m-lensb')");
     const base = await evaluate(rowH);
-    await working("?mock=rail&undeclared=2", "!!document.querySelector('.m-seg')");
+    await working("?mock=rail&undeclared=2", "!!document.querySelector('.m-lensb')");
     await waitFor(`document.querySelectorAll('.one .tund').length === 2`, { what: "the marks on the phone's rows" });
     const r = await evaluate(`(() => ({ t: [...document.querySelectorAll('.one .tund')].map((e) => [e.closest('.one').querySelector('.t').textContent, e.textContent, getComputedStyle(e).color === ${UND_INK}, e.getBoundingClientRect().right <= innerWidth]), h: ${rowH}, wide: document.documentElement.scrollWidth > innerWidth }))()`);
     check(r.t.length === 2 && r.t.every((x) => x[2] && x[3]) && r.t.find((x) => x[0] === "Map perf")[1] === "undeclared · 2.8 GB · 2.1 cores", `${ctx}: the rows' marks (${JSON.stringify(r)})`);
@@ -3202,9 +3382,9 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.166 phone ${w}x${ht}
     const r = await evaluate(`(() => {
       const b = document.querySelector('.m-load'), bb = b.getBoundingClientRect(), hd = document.querySelector('.m-ih').getBoundingClientRect();
       const cards = [...b.querySelectorAll('.mlh')].map((c) => ({ fig: c.querySelector('.hmr.ld .hmv')?.textContent ?? '', off: c.classList.contains('off'), names: [c.querySelector('.hmn'), c.querySelector('.hmr.job .hmv')].filter(Boolean).map((x) => x.textContent.replace(/\\s/g, '')) }));
-      const conn = document.querySelector('.m-conn .ell').getBoundingClientRect();
+      const conn = document.querySelector('.m-conn .ell')?.getBoundingClientRect(); // V0.calm-chrome: absent while connected
       return { h: Math.round(bb.height), inHeader: bb.top >= hd.top - 0.5 && bb.bottom <= hd.bottom + 0.5 && bb.left >= 0 && bb.right <= innerWidth, over: document.documentElement.scrollWidth - innerWidth,
-        cards, more: b.querySelector('.mlmore')?.textContent ?? '', connHidden: conn.width <= 1, label: b.getAttribute('aria-label') };
+        cards, more: b.querySelector('.mlmore')?.textContent ?? '', connHidden: !conn || conn.width <= 1, label: b.getAttribute('aria-label') };
     })()`);
     check(r.h >= 44 && r.inHeader && r.over <= 0, `${ctx}: the strip is not a 44 px button inside the header (${JSON.stringify(r)})`);
     check(r.cards.length === 2 && r.cards.every((c) => !c.off) && r.more === "+1" && /host-b: offline/.test(r.label), `${ctx}: the strip does not show the two live hosts and "+1" for the offline one (${JSON.stringify(r)})`);
@@ -4181,9 +4361,9 @@ for (const [label, w, ht] of [
   await step("inbox", async () => {
     const ready = `document.querySelectorAll('[data-id]').length > 3`;
     await open("?mock=rail", ready);
-    const before = await evaluate(`({ row: !!document.querySelector('[data-id="t_nix"]'), chips: [...document.querySelectorAll('.pfrow .pfc')].map((b) => b.title.split(':')[0]) })`);
+    const before = await evaluate(`(async () => ({ row: !!document.querySelector('[data-id="t_nix"]'), chips: (await ${LENS_PROJECTS()}).map((x) => x.name) }))()`);
     await open("?mock=rail&archived=p_dot", ready);
-    const after = await evaluate(`({ row: !!document.querySelector('[data-id="t_nix"]'), chips: [...document.querySelectorAll('.pfrow .pfc')].map((b) => b.title.split(':')[0]) })`);
+    const after = await evaluate(`(async () => ({ row: !!document.querySelector('[data-id="t_nix"]'), chips: (await ${LENS_PROJECTS()}).map((x) => x.name) }))()`);
     check(before.row && before.chips.includes("dotfiles") && !after.row && after.chips.length > 0 && !after.chips.includes("dotfiles"), `${ctx}: the inbox of an archived project ${JSON.stringify({ before, after })}`);
     await shot(`inbox-archived-project-${label}.png`);
   });
@@ -4319,13 +4499,51 @@ for (const [label, w, ht] of [
   const phone = label === "phone";
   try {
     if (phone) await openScreen({ url: "?mock=1&hosts=2&changes", ready: "document.querySelectorAll('.bdfrom').length > 0" }, w, ht);
-    else await navigate(`${origin}/?mock=1&hosts=2&dialog=changes`, "document.querySelectorAll('.bdfrom').length > 0");
+    else await navigate(`${origin}/?mock=1&hosts=2&changes`, "document.querySelectorAll('.bdfrom').length > 0");
     const cards = await evaluate(`[...document.querySelectorAll('.bdfrom')].map(b => b.querySelector('.bdhost')?.textContent ?? '')`);
     check(cards.length > 0 && cards.every((h) => h === "desk" || h === "host-b"), `${ctx}: every card names its host ${JSON.stringify(cards)}`);
     await shot(`hostdisplay-board-${label}.png`);
     if (phone) await openScreen({ url: "?mock=1&changes", ready: "document.querySelectorAll('.bdfrom').length > 0" }, w, ht);
-    else await navigate(`${origin}/?mock=1&dialog=changes`, "document.querySelectorAll('.bdfrom').length > 0");
+    else await navigate(`${origin}/?mock=1&changes`, "document.querySelectorAll('.bdfrom').length > 0");
     check((await evaluate("document.querySelectorAll('.bdhost').length")) === 0, `${ctx}: one host: no host on the cards`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// V0.board-view: on the desktop the Changes board is a view in the main pane, like a thread, not a dialog: the rail's
+// Changes opens it and marks itself, a thread opened from it takes the pane, Esc goes back to the status screen. A
+// card's actions are behind its ⋯ (arrows move, Esc closes and gives the focus back), and a quiet row opens to its card.
+section("V0.board-view", async ({ evaluate, waitFor, navigate }) => {
+  const ctx = "V0.board-view";
+  try {
+    await navigate(`${origin}/?mock=1`, "!!document.querySelector('.rail .rchg')");
+    await evaluate(`document.querySelector('.rail .rchg').click()`);
+    await waitFor(`!!document.querySelector('.th.bdpane .board .bdcol')`, { soft: true });
+    const v = await evaluate(`({ pane: !!document.querySelector('.th.bdpane .board'), dlg: !!document.querySelector('.dlg .board'), on: document.querySelector('.rail .rchg').getAttribute('aria-current'), url: location.search, first: document.querySelector('.bdcols > .bdcol')?.getAttribute('aria-label'), quiet: document.querySelectorAll('.bdq').length })`);
+    check(v.pane && !v.dlg && v.on === "page" && /(^|[?&])changes(&|$)/.test(v.url.slice(1)) && v.first === "Needs you" && v.quiet > 0, `${ctx}: the board in the main pane ${JSON.stringify(v)}`);
+    // The ⋯ of the first card: Refresh now, Done and End change…; Esc closes it and the focus is on the ⋯ again.
+    await evaluate(`document.querySelector('.bdpane .chc .mmenu-b').click()`);
+    await waitFor(`!!document.querySelector('.bdpane .mmenu .tmenu-l')`, { soft: true });
+    const m = await evaluate(`({ items: [...document.querySelectorAll('.bdpane .mmenu .tmenu-l .ctxm-i .ell')].map((e) => e.textContent), focus: document.activeElement?.classList.contains('ctxm-i') })`);
+    check(m.items.includes("End change…") && m.items.includes("Refresh now") && m.focus, `${ctx}: the card's ⋯ menu ${JSON.stringify(m)}`);
+    await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await waitFor(`!document.querySelector('.bdpane .mmenu .tmenu-l')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.bdpane .mmenu .tmenu-l') && document.activeElement?.classList.contains('mmenu-b')`), `${ctx}: Esc does not close the ⋯ menu back to its button`);
+    // A quiet row opens to its card in place, and folds back.
+    const n0 = await evaluate(`document.querySelectorAll('.bdpane .chc').length`);
+    await evaluate(`document.querySelector('.bdpane .bdq .bdqt').click()`);
+    await waitFor(`document.querySelectorAll('.bdpane .chc').length === ${n0 + 1}`, { soft: true });
+    check((await evaluate(`document.querySelectorAll('.bdpane .chc').length`)) === n0 + 1, `${ctx}: a quiet row does not open to its card`);
+    // A thread opened from the board takes the pane; Changes again, then Esc, goes to the status screen.
+    await evaluate(`document.querySelector('.bdpane .bdfrom').click()`);
+    await waitFor(`!document.querySelector('.th.bdpane')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.th.bdpane') && new URLSearchParams(location.search).has('open') && !new URLSearchParams(location.search).has('changes')`), `${ctx}: a thread opened from the board does not take the pane`);
+    await evaluate(`document.querySelector('.rail .rchg').click()`);
+    await waitFor(`!!document.querySelector('.th.bdpane')`, { soft: true });
+    await evaluate(`document.activeElement?.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await waitFor(`!document.querySelector('.th.bdpane')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.th.bdpane') && !!document.querySelector('.home') && !new URLSearchParams(location.search).has('changes')`), `${ctx}: Esc does not leave the board for the status screen`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
@@ -4721,9 +4939,9 @@ section('V0.189', async (h) => {
   try {
     await openScreen({ url: "?mock=rail" }, 390, 844);
     await waitFor(inSec("m-", "unread", "t_triage"), { what: "the phone's Unread" });
-    const m = await evaluate(`({ order: ${order("m-")}, strip: [...document.querySelectorAll('.m-seg .l')].map(e => e.textContent), over: [...document.querySelectorAll('.m-seg .l')].filter(e => e.scrollWidth > e.parentElement.clientWidth + 1).map(e => e.textContent), inSeen: ${inSec("m-", "seen", "t_triage")} })`);
+    const m = await evaluate(`(async () => ({ order: ${order("m-")}, lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name), inSeen: ${inSec("m-", "seen", "t_triage")} }))()`);
     check(JSON.stringify(m.order) === WANT, `V0.189 phone: the section order (${JSON.stringify(m.order)})`);
-    check(m.strip.includes("Unread") && !m.over.length && !m.inSeen, `V0.189 phone: the strip and the row (${JSON.stringify(m)})`);
+    check(m.lens.includes("Finished, unread") && !m.inSeen, `V0.189 phone: the section lens and the row (${JSON.stringify(m)})`);
     await openScreen({ url: "?mock=1" }, 390, 844);
     await waitFor(`[...document.querySelectorAll('#m-sec-unread .m-swp')].some(r => r.textContent.includes('Fyr: review'))`, { what: "the phone's unread row with a change" });
     await evaluate(`document.querySelector('#m-sec-unread').scrollIntoView({ block: 'start' })`);
@@ -5693,12 +5911,13 @@ try {
 
   // Phone.
   await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-slots .one')" }, 390, 844);
-  const p = await evaluate(`({
-    tops: [...new Set([...document.querySelectorAll('.m-strip .m-seg')].map(b => Math.round(b.getBoundingClientRect().top)))].length,
-    segs: document.querySelectorAll('.m-strip .m-seg').length,
+  // V0.lens-quiet: the section lens lists Waiting while threads wait (seven sections), on one row.
+  const p = await evaluate(`(async () => ({
+    lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name),
+    row: Math.round(document.querySelector('.m-lens').getBoundingClientRect().height),
     rows: ${rows(".m-list")},
-    wide: document.documentElement.scrollWidth > innerWidth })`);
-  check(p.tops === 1 && p.segs === 7 && JSON.stringify(p.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && !p.wide, `V0.137 phone: the strip and the rows (${JSON.stringify(p)})`);
+    wide: document.documentElement.scrollWidth > innerWidth }))()`);
+  check(p.row <= 48 && p.lens.length === 7 && p.lens.includes("Waiting to run") && JSON.stringify(p.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && !p.wide, `V0.137 phone: the strip and the rows (${JSON.stringify(p)})`);
   await evaluate(`document.getElementById('m-sec-slots').scrollIntoView()`);
   await tapCenter("#m-sec-slots .m-sbtn", "!!document.querySelector('#m-sec-slots .sqmv .mv')");
   const r = await evaluate(`({ mv: [...document.querySelectorAll('#m-sec-slots .sqmv .mv .xb')].map(b => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), wide: [...document.querySelectorAll('#m-sec-slots .sqmv, #m-sec-slots .sqmv .xb, #m-sec-slots .m-sec, #m-sec-slots .m-sbtn')].some(e => e.getBoundingClientRect().right > innerWidth + 0.5) })`);
@@ -6264,6 +6483,80 @@ section('V0.status-home desktop', async (h) => {
   }
 });
 
+// V0.home-next-decision: the status screen leads with one of three states, on both fronts. Your move: the first thread
+// of Your move as a card with its one button (and Enter on the desktop, which opens it), at most two lines under it, and
+// Today folded. All clear: "Nothing needs you", a still strip with a segment per moving thread and no card. Host
+// unreachable: its own heading in signal ink and neither card nor all clear. Nothing on the screen takes the focus.
+for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0.home-next-decision ${phone ? "phone" : "desktop"}`, async (h) => {
+  const { send, evaluate, navigate, openScreen, key, waitFor } = h;
+  const ctx = `V0.home-next-decision ${phone ? "phone" : "desktop"}`;
+  const ready = "!!document.querySelector('.home[data-mode]')";
+  const go = async (q) => {
+    if (phone) await openScreen({ url: `?mock=rail${q}&status`, ready }, w, hh);
+    else {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/?mock=rail${q}`, ready);
+    }
+  };
+  const STATE = `(() => {
+    const home = document.querySelector('.home[data-mode]');
+    const r = (e) => e && e.getBoundingClientRect();
+    const go = document.querySelector('.home .st-card .st-go');
+    const fold = document.querySelector('.home .st-fold');
+    return {
+      mode: home.dataset.mode,
+      card: document.querySelector('.home .st-card')?.dataset.id ?? null,
+      goH: go ? r(go).height : 0, goText: go?.textContent ?? '',
+      lines: [...document.querySelectorAll('.home .st-nl')].map((b) => r(b).height),
+      foldOpen: !!fold?.open, nums: !!document.querySelector('.home .st-nums'),
+      clear: document.querySelector('.home .st-clear .st-ch')?.textContent ?? null,
+      segs: [...document.querySelectorAll('.home .st-seg')].map((e) => ({ h: r(e).height, anim: getComputedStyle(e).animationName })),
+      off: document.querySelector('.home .st-off .st-ch')?.textContent?.trim() ?? null,
+      offColor: document.querySelector('.home .st-off .st-ch') ? getComputedStyle(document.querySelector('.home .st-off .st-ch')).color : null,
+      clearColor: null,
+      focus: document.activeElement === document.body || !document.activeElement,
+      overflow: document.querySelector('.home .st-body').scrollWidth > document.querySelector('.home .st-body').clientWidth + 1,
+    };
+  })()`;
+  try {
+    // Your move: the card is the list's first needs row.
+    await go("");
+    const n = await evaluate(STATE);
+    const first = await evaluate(phone ? `document.querySelector('.home .st-card')?.dataset.id` : `document.querySelector('#sec-needs [data-id]')?.dataset.id`);
+    check(n.mode === "next" && n.card && n.card === first, `${ctx}: Your move does not lead with the first needs row as a card (${JSON.stringify({ n, first })})`);
+    check(n.lines.length <= 2, `${ctx}: more than two lines under the card (${n.lines.length})`);
+    check(!n.foldOpen && !n.nums, `${ctx}: Today is not folded (${JSON.stringify(n)})`);
+    check(n.focus, `${ctx}: the status screen took the focus`);
+    check(!n.overflow, `${ctx}: the status screen scrolls sideways`);
+    if (phone) {
+      check(n.goH >= 44 && n.lines.every((x) => x >= 44), `${ctx}: a target is under 44 px (${JSON.stringify(n)})`);
+      check(!/Enter/.test(n.goText), `${ctx}: the phone names a key (${n.goText})`);
+    } else {
+      check(/Enter/.test(n.goText), `${ctx}: the card's button names no key (${n.goText})`);
+      await key("Enter");
+      await waitFor(`new URLSearchParams(location.search).get('open') === ${JSON.stringify(n.card)}`, { soft: true });
+      check((await evaluate(`new URLSearchParams(location.search).get('open')`)) === n.card, `${ctx}: Enter does not open the card's thread`);
+    }
+    // All clear.
+    await go("&calm=1");
+    const c = await evaluate(STATE);
+    const moving = Number((await evaluate(`document.querySelector('.home .st-cl')?.textContent ?? ''`)).match(/^(\d+) agents? moving/)?.[1] ?? 0);
+    check(c.mode === "clear" && c.clear === "Nothing needs you" && !c.card && c.off === null, `${ctx}: all clear is not the screen's news (${JSON.stringify(c)})`);
+    check(c.segs.length > 0 && c.segs.length === moving, `${ctx}: the strip has ${c.segs.length} segments for the line's ${moving} moving`);
+    check(c.segs.every((x) => x.anim === "none" && x.h <= 6), `${ctx}: the strip moves or is not thin (${JSON.stringify(c.segs)})`);
+    check(c.focus && !c.overflow, `${ctx}: all clear took the focus or scrolls sideways (${JSON.stringify(c)})`);
+    // Host unreachable: never the all-clear screen, not even with the last copy's asks.
+    await go("&conn=offline");
+    const o = await evaluate(STATE);
+    check(o.mode === "off" && o.off === "Host unreachable" && o.clear === null && !o.card, `${ctx}: unreachable can pass for another state (${JSON.stringify(o)})`);
+    const signal = await evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--signal-ink').trim()`);
+    check(!!o.offColor && o.offColor !== (await evaluate(`getComputedStyle(document.querySelector('.home .st-day')).color`)), `${ctx}: unreachable's heading is not in signal ink (${o.offColor} vs ${signal})`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
 // SPEC 0.5 V0.134, V0.169: the filter rows, the same on the desktop and the phone. 1 one host: no host row; every project
 // chip has a thread in view, and folding the sections takes their projects' chips away. 2 two hosts: row 1 is a switch,
 // one segment per host in the owner's order, all on, with its dot and count, above row 2. 3 turning host-b off hides its
@@ -6294,14 +6587,15 @@ try {
   };
   const seg = (name) => `${root}.hfrow .hft[aria-label^="${name},"]`;
   const secHead = (k) => (phone ? `#m-sec-${k} .m-sec` : `#sec-${k} .sec`);
-  const STATE = `(() => {
+  const STATE = `(async () => {
     const box = (e) => e?.getBoundingClientRect();
     const rows = [...document.querySelectorAll(${JSON.stringify(phone ? ".m-list .m-mv" : ".ib .list [data-id]")})];
     return {
       hosts: [...document.querySelectorAll('${root}.hfrow .hft')].map((b) => ({ name: b.getAttribute('aria-label').split(',')[0], on: b.getAttribute('aria-pressed') === 'true', words: !!b.querySelector('.nm'), w: Math.round(box(b).width), n: b.querySelector('.hn')?.textContent ?? '', struck: getComputedStyle(b.querySelector('.hn')).textDecorationLine, dot: (() => { const m = b.querySelector('.hmark'); return m ? m.className + ':' + m.dataset.glyph : null; })(), h: Math.round(box(b).height) })),
-      projects: [...document.querySelectorAll('${root}.pfrow .pfc')].map((b) => ({ name: b.querySelector('.ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(b.title) ?? [])[1] ?? -1), h: Math.round(box(b).height) })),
-      order: (() => { const a = box(document.querySelector('${root}.hfrow')), b = box(document.querySelector('${root}.pfrow')); return a && b ? b.top >= a.bottom : null; })(),
-      fits: [...document.querySelectorAll('${root}.hfrow, ${root}.pfrow')].every((e) => box(e).right <= innerWidth + 0.5),
+      projects: await ${LENS_PROJECTS(root)},
+      // V0.lens-quiet: the project filter is beside the search field (desktop) or in the lens row (phone), above the hosts.
+      order: (() => { const a = box(document.querySelector('${root}.hfrow')), b = box(document.querySelector('${root}.pfb')); return a && b ? b.bottom <= a.top + 0.5 : null; })(),
+      fits: [...document.querySelectorAll('${root}.hfrow, ${root}.pfb')].every((e) => box(e).right <= innerWidth + 0.5),
       // The phone rows carry their host's mark (V0.170); the desktop rows too, but there the ids say it.
       rowHosts: [...new Set(rows.map((r) => (${JSON.stringify(phone)} ? r.querySelector('.rhm .hmark')?.dataset.host : r.dataset.id) ?? ''))],
       rows: rows.filter((r) => !r.matches('.guest') && !r.querySelector('.guest')).length, // V0.192: the open thread's row is not the filter's
@@ -6318,7 +6612,7 @@ try {
   // Fold Needs, Working and Seen (Snoozed and Settled are folded already): only the pinned threads' projects keep a
   // chip. (Not by opening Settled: its auto-close clock keeps the DOM moving.)
   for (const k of ["needs", "working", "seen"]) await click(secHead(k), "true");
-  const foldedAll = await evaluate(`({ s: ${STATE}, pinned: document.querySelectorAll(${JSON.stringify(phone ? "#m-sec-pinned .m-mv" : "#sec-pinned [data-id]")}).length })`);
+  const foldedAll = await evaluate(`(async () => ({ s: await ${STATE}, pinned: document.querySelectorAll(${JSON.stringify(phone ? "#m-sec-pinned .m-mv" : "#sec-pinned [data-id]")}).length }))()`);
   check(foldedAll.s.projects.length < one.projects.length && foldedAll.s.projects.reduce((a, c) => a + c.n, 0) <= foldedAll.pinned, `${ctx}: folding the sections does not take their projects' chips away (${JSON.stringify({ before: one.projects.map((c) => c.name), after: foldedAll.s.projects, pinned: foldedAll.pinned })})`);
   await evaluate(`localStorage.removeItem('fyr.sectionOpen')`); // V0.186: the folds outlive a reload; the rest starts unfolded
   // 2. Two hosts: the switch, all on, in the owner's order, above the projects. 5: V0.134's old key filters nothing
@@ -6330,9 +6624,9 @@ try {
   check(two.hosts.every((c) => !c.words && c.w <= 72), `${ctx}: a host pill is too wide or carries the name (${JSON.stringify(two.hosts)})`);
   // V0.170: the segments carry the host's mark (an offline host's with its ring).
   check(two.hosts[0]?.dot === "hmark off:server" && two.hosts[1]?.dot === "hmark:laptop", `${ctx}: the hosts' marks (${JSON.stringify(two.hosts.map((c) => c.dot))})`);
-  check(two.order === true && two.fits, `${ctx}: the host row is not above the project row, or a row runs past the edge (${JSON.stringify({ order: two.order, fits: two.fits })})`);
+  check(two.order === true && two.fits, `${ctx}: the project filter is not above the host row, or one runs past the edge (${JSON.stringify({ order: two.order, fits: two.fits })})`);
   check(two.stored === null && two.rows > 2, `${ctx}: V0.134's one-host filter still applies (${JSON.stringify({ old: two.old, stored: two.stored, rows: two.rows })})`);
-  if (phone) check(two.hosts.every((c) => c.h >= 36) && two.projects.every((c) => c.h >= 32), `${ctx}: a host segment under 36 px or a chip under 32 px on the phone`);
+  if (phone) check(two.hosts.every((c) => c.h >= 36) && two.projects.every((c) => c.h >= 32), `${ctx}: a host segment under 36 px or a project entry under 32 px on the phone`);
   await shot(`host-rows-${phone ? "phone" : "desktop"}.png`);
   // 3. host-b off: its threads go, its projects fall out of row 2, remembered; desk is the last one on.
   await click(seg("host-b"), `localStorage.getItem('fyr.hostsOff') === '["M3RS-QX7P-5LKA-2WNE"]'`);
@@ -6390,11 +6684,11 @@ try {
   const LIST = phone ? "!!document.querySelector('.m-list')" : "!!document.querySelector('.ib .list')";
   const SETTINGS = phone ? "?mock=rail&hosts=2&settings=device" : "?mock=rail&hosts=2&dialog=settings&page=device";
   const sw = (label) => `button[aria-label=${JSON.stringify(label)}]`;
-  const INBOX = `({
+  const INBOX = `(async () => ({
     hostRow: !!document.querySelector('${root}.hfrow'),
-    projects: [...document.querySelectorAll('${root}.pfrow .pfc .ell')].map((e) => e.textContent),
+    projects: (await ${LENS_PROJECTS(root)}).map((x) => x.name),
     stored: localStorage.getItem('fyr.hidden'),
-  })`;
+  }))()`;
   await go("?mock=rail&hosts=2", LIST, { "fyr.hidden": null, "fyr.hostsOff": null, "fyr.projectFilter": null });
   const before = await evaluate(INBOX);
   check(before.hostRow && before.projects.includes("acme/ops"), `${ctx}: the start (${JSON.stringify(before)})`);
@@ -6855,7 +7149,8 @@ try {
   // 3, 4. One host: the connection in words, no host on the rows, This device names the front.
   await go("?mock=rail", `!!document.querySelector('${L} [data-id]')`);
   const one = await evaluate(`({ conn: document.querySelector(${JSON.stringify(phone ? ".m-conn .ell" : ".rail .foot .hn")})?.textContent ?? null, marks: document.querySelectorAll('${L} [data-id] .hmark').length })`);
-  check(one.conn === "Connected" && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
+  // V0.calm-chrome: the phone's header says the connection only while it is not live (normal is not news)
+  check(one.conn === (phone ? null : "Connected") && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
   await go(phone ? "?mock=rail&settings=devices" : "?mock=rail&dialog=settings&page=devices", "!!document.querySelector('.sr.front')"); // V0.settings-ia: on Sign-in
   const front = await evaluate(`document.querySelector('.sr.front')?.textContent ?? ''`);
   check(/Connected through\s*desk/.test(front), `${ctx}: Sign-in (${JSON.stringify(front)})`);
@@ -7261,10 +7556,10 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
       await key(k, k);
       const m = await evaluate(`(() => { const box = (e) => e.getBoundingClientRect(), ib = box(document.querySelector('.ib')), de = document.documentElement, app = document.querySelector('.app'), rail = document.querySelector('.rail'), r = box(rail);
         const inside = (e) => { const b = box(e); return b.left >= ib.left - 0.5 && b.right <= ib.right + 0.5; };
-        const list = document.querySelector('.ib .list'), hf = document.querySelector('.ib .hfrow'), pf = document.querySelector('.ib .pfrow');
+        const list = document.querySelector('.ib .list'), hf = document.querySelector('.ib .hfrow'), pf = document.querySelector('.ib .pfb');
         const rows = [...document.querySelectorAll('.ib .list [data-id]')];
         return { w: Math.round(ib.width), list: list.scrollWidth - list.clientWidth, hf: hf.scrollWidth - hf.clientWidth, pf: pf.scrollWidth - pf.clientWidth,
-          top: [...document.querySelectorAll('.ib .top > *')].filter((e) => e.getClientRects().length && !inside(e)).length, chips: [...document.querySelectorAll('.ib .pfc, .ib .hft')].filter((e) => !inside(e)).length,
+          top: [...document.querySelectorAll('.ib .top > *')].filter((e) => e.getClientRects().length && !inside(e)).length, chips: [...document.querySelectorAll('.ib .pfb, .ib .hft')].filter((e) => !inside(e)).length,
           rows: rows.length, wideRows: rows.filter((e) => !inside(e)).length, titles: [...document.querySelectorAll('.ib .list .hd .t')].filter((e) => box(e).right > box(e.closest('[data-id]')).right + 0.5 || getComputedStyle(e).overflow !== 'hidden').length,
           ages: rows.filter((e) => { const a = e.querySelector('.age'); return a && box(a).right > box(e).right + 0.5; }).length,
           pageX: de.scrollWidth - innerWidth, pageY: de.scrollHeight - innerHeight, sx: scrollX, sy: scrollY, appX: app.scrollWidth - app.clientWidth, appY: app.scrollHeight - app.clientHeight,

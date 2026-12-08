@@ -15,6 +15,9 @@ const MOCK_OVERLOADW = mockParam("overloadw") === "1";
 const OVERLOAD_MSG = "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.";
 const MOCK_RUNS = mockParam("runs") === "1";
 export const MOCK_JUMPS = mockParam("jumps") === "1";
+// V0.catch-up: &since=1 (with &jumps=1): the owner last looked before the end of the long conversation; since then the
+// agent said three things, CI turned red on one PR and another merged.
+const MOCK_SINCE = mockParam("since") === "1";
 const MOCK_ROOTPROMPT = mockParam("rootprompt") === "no";
 
 // V0.35: a table that squeezed on the phone (a commit column, long change text).
@@ -363,6 +366,30 @@ export function railFixture(now: number): Fixture {
       if (i === 2) e("run.requested", { on: "thread", action: "ro-1" });
       e("run.ended", { failure: null, interrupted: false, durationMs: 60_000 });
     });
+    if (MOCK_SINCE) {
+      const looked = T + s * 20_000 + 10_000;
+      e("run.started", {});
+      e("msg", assistantText("The runbook has a new section on the cluster move: the freeze, the reindex and the alias swap."));
+      e("msg", toolUse("j-since", "Bash", { command: "gh pr create --fill" }));
+      e("msg", toolResult("j-since"));
+      e("msg", assistantText("Opened #851 with the runbook. CI fails on the link check; I am fixing the two dead links."));
+      e("msg", assistantText("Pushed the fix to #851; waiting for CI."));
+      e("run.ended", { failure: null, interrupted: false, durationMs: 60_000 });
+      const at = (ms: number) => new Date(ms).toISOString();
+      t.view = { seenAt: at(looked) };
+      t.changes = [
+        {
+          id: "c_since1", key: "pr:acme/ops#848", kind: "code", title: "Freeze the old cluster before a reindex", phase: "landed", phaseBy: "observed",
+          pr: { url: "https://github.com/acme/ops/pull/848", repo: "acme/ops", number: 848, state: "MERGED", checks: "pass", mergedAt: at(looked + 40_000) },
+          createdAt: at(T), updatedAt: at(looked + 40_000), touchedAt: at(looked + 40_000),
+        },
+        {
+          id: "c_since2", key: "pr:acme/ops#851", kind: "code", title: "Runbook: moving the search index", phase: "review", phaseBy: "observed",
+          pr: { url: "https://github.com/acme/ops/pull/851", repo: "acme/ops", number: 851, state: "OPEN", checks: "fail" },
+          createdAt: at(looked + 60_000), updatedAt: at(looked + 100_000), touchedAt: at(looked + 100_000),
+        },
+      ];
+    }
     events.t_jumps = list;
   }
   events.t_babysit = [

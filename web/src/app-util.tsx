@@ -87,7 +87,7 @@ export const PAGE = 400;
 
 export const params = new URLSearchParams(location.search);
 
-export type Dialog = "new" | "snooze" | "picker" | "handover" | "settings" | "changes" | null;
+export type Dialog = "new" | "snooze" | "picker" | "handover" | "settings" | null;
 export type Zone = "list" | "thread";
 
 export function readTheme(): Theme {

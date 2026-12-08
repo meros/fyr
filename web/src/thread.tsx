@@ -297,6 +297,7 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
           // V0.quota-account-out: a kept message is unread too, not read
           outbox={[...t.outbox.map((o) => o.id), ...(t.held ?? []).map((h) => h.id)]}
           events={events}
+          now={now}
           onAtEnd={onAtEnd}
           threadId={t.id}
           onEarlier={onEarlier}

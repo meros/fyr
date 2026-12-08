@@ -19,7 +19,7 @@ import type { Decision, FyrEvent, Project, Thread } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
-import { stripHosts } from "./host-load.ts";
+import { stripHosts, stripNews } from "./host-load.ts";
 import { SECTIONS, bannerDeploy, connLabel, connWords, mergedToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
 import { MOCK_OK_HOLD } from "./api.ts";
@@ -58,6 +58,7 @@ import { type PageRef } from "./settings/settings-nav.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
 import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
 import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen, type FilterView } from "./inbox.tsx";
+import { ProjectFilter, SectionLens, lensCount } from "./lens-ui.tsx";
 import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
 import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
@@ -262,7 +263,7 @@ export function PhoneApp(p: PhoneProps) {
         <div class="m-screen m-status">
           <MHeader onBack={p.nav.back} title="Status" />
           <div class="m-nbody">
-            <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
+            <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.conn} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
           </div>
         </div>
       )}
@@ -375,6 +376,7 @@ function MInbox(p: PhoneProps) {
   }, [p.list.selecting]);
   const unreadLeft = swept ? sweptUnread(all, p.list.picked) : 0;
   const strip = stripHosts(useLoad(), p.store.hostList);
+  const loadShown = stripNews(strip);
   const train = liveTrain(p.store.trains); // V0.train-home
   // V0.162: the button shows while a merged thread can settle; the bulk settle leaves pinned ones out and counts them.
   const { ids: mergedIds, any: canSettleMerged } = mergedToSettle(p.inbox.sec.seen);
@@ -397,21 +399,28 @@ function MInbox(p: PhoneProps) {
           {/* V0.103, V0.113: the rail's logo (V0.93) alone, as on the desktop rail; its alt is the name. */}
           {/* V0.status-home: the logo opens the Status screen. */}
           <button class="m-brand b44" onClick={() => p.nav.go({ screen: { name: "status" }, sheet: null })} aria-label="Status">
-            <BrandMark size={28} />
+            <BrandMark size={28} lit={p.inbox.sec.needs.length > 0} />
           </button>
           {/* V0.166: with several hosts the load strip names each one, so the connection keeps only its dot (the name on
               hover and for the screen reader): a 360 px header has no room for both. */}
           {/* Decision 0031 2.6: the connection in the same words as the desktop rail's foot, through every front. */}
-          <span class={`m-conn ${p.store.conn}${strip.length > 1 ? " dot" : ""}`} title={connWords(p.store.conn)}>
-            <i />
-            <span class="ell">{connLabel(p.store.conn)}</span>
-          </span>
+          {/* V0.calm-chrome: normal is not news. The phone's 360 px header shows the connection only while it is not live
+              and the load strip only while a host is offline or its load changes an outcome (stripNews); the More sheet's
+              Host load row opens the same sheet meanwhile. The desktop rail keeps both: they sit in its own slot and take
+              no room from anything else. Either one appearing by itself only shifts the header's own items; it never
+              takes the focus or moves the field the owner types in. */}
+          {p.store.conn !== "live" && (
+            <span class={`m-conn ${p.store.conn}${loadShown && strip.length > 1 ? " dot" : ""}`} title={connWords(p.store.conn)}>
+              <i />
+              <span class="ell">{connLabel(p.store.conn)}</span>
+            </span>
+          )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
               connection here; a press opens a sheet with the sentence (no hover on a phone). */}
           <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} phone holdOk={MOCK_OK_HOLD} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}
-          <LoadStrip hosts={strip} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "load" } })} />
+          {loadShown && <LoadStrip hosts={strip} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "load" } })} />}
           <PwaControls
             push={p.device.push}
             pushReason={p.device.pushReason}
@@ -428,21 +437,11 @@ function MInbox(p: PhoneProps) {
         </div>
       )}
       {!p.list.selecting && (
-        <div class="m-strip" role="tablist" aria-label="Sections">
-          <SlideMark at={active ?? ""} />
-          {SECTIONS.map((s) => {
-            const n = p.inbox.sec[s.key].length;
-            if (s.transient && n === 0) return null; // V0.137: Waiting for a slot only while threads wait
-            return (
-              <button class={`m-seg${active === s.key ? " on" : ""}${s.key === "needs" && n > 0 ? " att" : ""}`} onClick={() => jump(s.key)} title={`${s.label}: ${n}`}>
-                <span class="c">
-                  <StateIcon state={s.state} size={14} />
-                  <span class="n">{stripCount(n)}</span>
-                </span>
-                <span class="l">{s.short}</span>
-              </button>
-            );
-          })}
+        // V0.lens-quiet: one compact row in place of the six-segment strip and the project chips, so the queue starts
+        // high: the section lens (the section in view; its menu jumps) and the project filter (the one picked).
+        <div class="m-lens">
+          <SectionLens sec={p.inbox.sec} active={active} fmt={stripCount} onJump={jump} />
+          <ProjectFilter f={p.filters} now={p.now} phone />
         </div>
       )}
       {!p.list.selecting && <FilterRow f={p.filters} now={p.now} openProject={p.inbox.openProject} />}
@@ -516,7 +515,7 @@ function MInbox(p: PhoneProps) {
                 data-mk={`sec:${s.key}`}
                 {...sectionHead({ n: list.length, open, toggle: () => p.list.toggleSection(s.key) })}
               >
-                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={stripCount(list.length)} open={open} attention={s.key === "needs"} mk={s.key} />
+                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={lensCount(s.key, list.length, stripCount)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}
                 {s.key === "seen" && canSettleMerged && !p.list.selecting ? (
                   <Button
