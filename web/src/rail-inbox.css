@@ -17,7 +17,7 @@
 /* inbox */
 .ib{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--raised);border-right:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border-bottom:1px solid var(--line);flex:none}
-.search{flex:1;min-width:0;display:flex;align-items:center;height:30px;padding:0 10px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink-muted);font:var(--t-copy);cursor:text}
+.search{flex:1;min-width:0;display:flex;align-items:center;height:32px;padding:0 10px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink-muted);font:var(--t-copy);cursor:text}
 .search input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0;font:var(--t-copy);color:var(--ink)}
 .search input::placeholder{color:var(--ink-muted);opacity:1}
 .search kbd{margin-left:auto}
@@ -33,7 +33,7 @@
 .ais-hit:hover{background:var(--sunken)}
 .ais-t{display:block;font:var(--t-label);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ais-w{display:block;font:var(--t-meta);color:var(--ink-muted)}
-.ibtn{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--ui-btn-radius);color:var(--ink-muted)}
+.ibtn{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--ui-btn-radius);color:var(--ink-muted)}
 .ibtn:hover{background:var(--sunken);color:var(--ink)}
 .list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 6px 8px;scrollbar-width:thin;scrollbar-gutter:stable}
 .sec{display:flex;align-items:center;gap:8px;height:28px;margin-top:10px;padding:0 8px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-meta-strong);color:var(--ink-muted);min-width:0;margin-bottom:4px}
@@ -45,7 +45,7 @@
 .sec.tog:hover .stc{color:var(--ink)}
 .sticon{flex:none;display:grid;place-items:center}
 .stl{min-width:0}
-.sti .n{flex:none;min-width:18px;padding:0 5px;border-radius:var(--ui-radius-s);background:var(--line);color:var(--ink);font-weight:500;text-align:center}
+.sti .n{flex:none;min-width:18px;padding:0 4px;border-radius:var(--ui-radius-s);background:var(--line);color:var(--ink);font-weight:500;text-align:center}
 .sti.att,.sti.att .stc{color:var(--beam-icon)}
 .sti.att .n{background:var(--beam);color:var(--on-beam)}
 .sti.none{color:var(--ink-faint);font-weight:500}
@@ -61,9 +61,9 @@
 .sec .sbtn{flex:none;margin-left:8px;height:20px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--ui-btn-radius);background:var(--raised);color:var(--ink);font:var(--t-badge);cursor:pointer}
 .sec .h{margin-left:auto;font-size:var(--fs-11);min-width:0;max-width:62%}
 /* V0.186: the folded section that holds the current thread, marked as a selected row is; same 30 px in all */
-.more{display:block;width:100%;height:30px;padding:0 8px 0 46px;font:var(--t-meta-strong);line-height:30px;color:var(--harbour);border-radius:var(--ui-radius-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{display:block;width:100%;height:32px;padding:0 8px 0 46px;font:var(--t-meta-strong);line-height:32px;color:var(--harbour);border-radius:var(--ui-radius-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more:hover{background:var(--sunken)}
-.rw{display:grid;grid-template-columns:28px minmax(0,1fr) max-content;column-gap:10px;grid-auto-rows:auto;min-height:52px;padding:7px 8px;border-radius:var(--ui-radius-s);align-content:center;cursor:pointer}
+.rw{display:grid;grid-template-columns:28px minmax(0,1fr) max-content;column-gap:10px;grid-auto-rows:auto;min-height:52px;padding:8px 8px;border-radius:var(--ui-radius-s);align-content:center;cursor:pointer}
 .rw .tile{grid-row:1/span 2;align-self:start}
 /* V0.135: the title wraps to two lines before it is cut, and its box is always two lines high, so a row does not jump
    while a title streams in; the project is its icon at the title's start, inline, so the second line starts under it. */
@@ -81,14 +81,14 @@
 .m .rpn{white-space:nowrap} /* V0.row-calm: cut in the text (rowProjectName), so no gap before the "·" */
 .m .rpv{display:inline-block;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .rpv .pdot{display:inline-block;width:7px;height:7px;margin-right:4px;vertical-align:1px}
-.from.mark{margin-right:5px;color:var(--ink-faint);font:inherit;text-decoration:none}
+.from.mark{margin-right:4px;color:var(--ink-faint);font:inherit;text-decoration:none}
 .from.mark.link:hover{color:var(--ink);text-decoration:none}
-.rw .cl{grid-column:2/4;grid-row:3;display:flex;flex-wrap:wrap;gap:4px;min-width:0;margin-top:3px}
+.rw .cl{grid-column:2/4;grid-row:3;display:flex;flex-wrap:wrap;gap:4px;min-width:0;margin-top:4px}
 .rw .cl .pr{max-width:100%}
 .rw:hover:not(.sel),.one:hover:not(.sel){background:var(--surface)}
 /* V0.192: the current thread's row where the filters or a fold would hide it: dashed, since it is only visiting */
 .rw.guest,.one.guest{outline:1px dashed var(--line-strong);outline-offset:-1px}
-.gst{display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-weight:500;font-style:normal;color:var(--ink-muted);white-space:nowrap}
+.gst{display:inline-flex;align-items:center;gap:4px;margin-right:6px;font-weight:500;font-style:normal;color:var(--ink-muted);white-space:nowrap}
 .gst svg{flex:none}
 .rw.sel{background:var(--select);--knock:var(--select)}
 .tile{grid-row:1/3;width:28px;height:28px;border-radius:var(--ui-radius-s);background:var(--sunken);display:grid;place-items:center;align-self:center;--knock:var(--sunken)}
@@ -98,10 +98,10 @@
 .rw.dn .t{font-weight:600}
 .rw .age{grid-column:3;grid-row:1;justify-self:end;align-self:start;min-width:0;font:var(--t-note);font-variant-numeric:tabular-nums;color:var(--ink-muted);text-align:right;white-space:nowrap}
 .rw .m{grid-column:2/4;grid-row:2;font:var(--t-note);color:var(--ink-muted)}
-.pr{display:inline-block;height:18px;padding:0 7px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
+.pr{display:inline-block;height:18px;padding:0 8px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
 .pr.ok{color:var(--calm)}.pr.fail{color:var(--signal-ink);border-color:var(--signal-ink)}.pr.merged{background:var(--sunken)}
 .pr.none{display:none}
-.one{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;column-gap:10px;align-items:start;min-height:30px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer}
+.one{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;column-gap:10px;align-items:start;min-height:32px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer}
 .one.sel{background:var(--select);--knock:var(--select)}
 .one .ic{justify-self:center;grid-row:1;margin-top:1px}
 .one .t{font:var(--t-label)}
@@ -114,7 +114,7 @@
 .one .cl{display:flex;gap:4px;flex:none;margin-left:auto;align-items:center;font:var(--t-meta)}
 .one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}.one .cl .tcpu.hot{font-weight:600} /* V0.row-calm: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted unless hot */
 /* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
-.one .cl .tuse{display:inline-flex;align-items:center;gap:5px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
+.one .cl .tuse{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .one .cl .tuse.rest{color:var(--ink-faint)}
 .one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--calm)}
 .one .cl .tuse.warm .tub{--lv:var(--beam-mark)}.one .cl .tuse.hot .tub{--lv:var(--signal-ink)}

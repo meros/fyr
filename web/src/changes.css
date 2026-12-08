@@ -78,7 +78,7 @@
 .cht{flex:1 1 60%;font:var(--t-subheading)}
 .chp{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--t-mono);color:var(--ink-muted)} /* #84: a long phase label ends in … inside its card */
 .chrail{display:flex;gap:4px;margin:0;padding:0;list-style:none}
-.chrail li{flex:1;font:var(--t-badge);color:var(--ink-muted);border-top:3px solid var(--line);padding-top:3px}
+.chrail li{flex:1;font:var(--t-badge);color:var(--ink-muted);border-top:3px solid var(--line);padding-top:4px}
 .chrail li.done{border-color:var(--harbour);color:var(--ink)}
 .chrail li.now{border-color:var(--harbour);color:var(--harbour);font-weight:600}
 .chcond{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font:var(--t-meta)}
@@ -92,7 +92,7 @@
 .chneed.muted{background:none;padding:0;color:var(--ink-muted);font-weight:400}
 .chneed .chnq{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
 /* A label an agent wrote can be any length: the button wraps inside its card and keeps every word. */
-.chneed .btn,.offb .btn{flex:0 1 auto;min-width:0;max-width:100%;height:auto;padding-block:5px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.chneed .btn,.offb .btn{flex:0 1 auto;min-width:0;max-width:100%;height:auto;padding-block:4px;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .beamdot{width:8px;height:8px;border-radius:50%;background:var(--beam);flex:none;display:inline-block}
 .rneed{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 /* V0.row-calm: a Your move row's button (or its beam dot) stands right of the state line and the chip, under the age */
@@ -163,11 +163,11 @@
 .cfm-code{display:flex;flex-direction:column;gap:4px;padding:10px 12px;min-width:0;cursor:pointer;user-select:text;-webkit-user-select:text}
 .cfm-code code{font:var(--t-mono-l);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .cfm-in{font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
-.cfm-copy{height:30px;margin:6px 6px 0 0;padding:0 10px;border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--harbour)}
+.cfm-copy{height:32px;margin:6px 6px 0 0;padding:0 10px;border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--harbour)}
 .cfm-copy:hover{background:var(--raised)}
 .cfm-pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .cfm-pick .cfm-in{flex-basis:100%}
-.cfm-opt{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-label);color:var(--ink)}
+.cfm-opt{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-label);color:var(--ink)}
 .cfm-opt.on{border-color:var(--harbour);background:var(--sunken);color:var(--harbour)}
 .cfm-why{display:flex;flex-direction:column;gap:4px}
 .cfm-why input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);min-width:0}

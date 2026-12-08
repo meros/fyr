@@ -12,7 +12,7 @@
 .ri.on{box-shadow:var(--lift-1)}
 .ri .n{font-weight:600}
 .search{border-radius:var(--ui-radius-s)}
-.rw{border-radius:var(--r-m);padding:9px 10px}
+.rw{border-radius:var(--r-m);padding:8px 10px}
 .tile{border-radius:var(--ui-radius-s);background:color-mix(in srgb,var(--ink) 6%,var(--raised))} /* a soft wash: --sunken is a black hole in the dark */
 .rw.sel .tile{background:color-mix(in srgb,var(--ink) 6%,var(--select))}
 .pr{border-radius:999px}
@@ -36,7 +36,7 @@
 .agp.field{border-radius:var(--ui-radius-s);border-color:var(--line);height:36px}
 .agp.field .ags.agm{font-size:var(--fs-14)}
 .ags .agmn{font-family:var(--ui);font-weight:500;font-size:inherit}
-.sr select{border-color:var(--line);border-radius:var(--ui-radius-s);height:34px}
+.sr select{border-color:var(--line);border-radius:var(--ui-radius-s);height:32px}
 
 /* Dialogs */
 .dlg{border-color:var(--line);border-radius:var(--ui-radius-l)}
@@ -58,11 +58,11 @@
 .you{border-radius:18px 18px 6px 18px;padding:10px 14px;background:color-mix(in srgb,var(--beam) 9%,var(--raised));border:1px solid color-mix(in srgb,var(--beam) 14%,var(--line))}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .you{background:color-mix(in srgb,var(--ink) 7%,var(--raised));border-color:var(--line)}}
 :root[data-theme="dark"] .you{background:color-mix(in srgb,var(--ink) 7%,var(--raised));border-color:var(--line)}
-.msgw:not(.proc){width:fit-content;max-width:min(720px,82%);padding:11px 16px;border-radius:18px 18px 18px 6px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--lift-1);--knock:var(--raised)}
+.msgw:not(.proc){width:fit-content;max-width:min(720px,82%);padding:12px 16px;border-radius:18px 18px 18px 6px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--lift-1);--knock:var(--raised)}
 .msgw:not(.proc)>*+.cl{margin-top:8px}
 .msgw:not(.proc)>.msgcp{right:-1px;bottom:-23px} /* V0.187: under the bubble, past its 1 px border */
 .msgw:not(.proc) .runc.prose{border:0;box-shadow:none;padding:0;margin:10px 0;background:transparent}
-.m-app .msgw:not(.proc){max-width:88%;padding:11px 15px;border-radius:20px 20px 20px 6px}
+.m-app .msgw:not(.proc){max-width:88%;padding:12px 16px;border-radius:20px 20px 20px 6px}
 /* touch: Copy is a quiet foot inside the bubble (outside it, it would paint past the entry's clipped box) */
 @media (hover:none){.msgw:not(.proc)>.msgcp{margin:2px -8px -6px auto;border:0;background:none;color:var(--ink-faint)}}
 .fromthread{border-left-width:1px;border-left-color:var(--line);border-radius:18px 18px 18px 6px;box-shadow:var(--lift-1)}
@@ -77,7 +77,7 @@
 .ah:not(.ui-card-h){padding:10px 16px}
 .ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom:1px solid color-mix(in srgb,var(--beam) 20%,transparent)}
 .ab:not(.ui-card-b){padding:12px 16px 14px}
-.op:not(.ui-opt){height:auto;min-height:58px;grid-template-rows:auto auto;row-gap:2px;align-content:center;padding:10px 12px;border-radius:var(--r-m);border-color:var(--line);background:var(--raised)}
+.op:not(.ui-opt){height:auto;min-height:56px;grid-template-rows:auto auto;row-gap:2px;align-content:center;padding:10px 12px;border-radius:var(--r-m);border-color:var(--line);background:var(--raised)}
 .op:not(.ui-opt):hover:not(.on){box-shadow:var(--lift-1)}
 .op .d:empty{display:none}
 .m-ask:not(.ui-card){border-top-color:var(--line)}

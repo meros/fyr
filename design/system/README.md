@@ -61,7 +61,15 @@ Text is set by **role**, never by size. A role is a whole `font` (weight, size, 
 
 ## Space and shape
 
-- A 4px grid: `space-1` to `space-8`. Rows use `space-3` vertical and `space-4` horizontal padding.
+Space, like type, comes from one ramp, and each value has a job. `web/test/space-scale.test.ts` fails on a padding, margin or gap off the ramp and on a control height off the ladder.
+
+- **The ramp.** 2 · 4 · 6 · 8 · 10 · 12 · 14 · 16 · 20 · 24 px (`space-N` is N px), then 32 and 48 for page regions. It is a 4px grid with 2px half-steps below 16, which a dense interface needs and Primer and Atlassian also keep. 1px is allowed only to make up for a border. An odd value is a mistake: it goes to the multiple of 4 one pixel away. A value over 24 is an alignment (an indent under an icon column, a box offset), not rhythm: derive it from the column it lines up with.
+- **Grouping by proximity.** Space inside a group is smaller than space between groups, by at least half a step again (×1.5): about 4 inside a row (icon to label, title to meta), 8–12 between rows of a group, 16 between groups in a card, 20 between cards and 24 between sections. A heading has at least twice the space above it that it has below it.
+- **Inset, stack, inline.** Inset is a box's padding: square (16 for cards, 12 for compact cards) or squish (vertical half to two thirds of the inline padding, for rows, buttons and chips). Stack is the vertical gap between blocks: use `gap` on the parent, not margins on the children. Inline is the gap between items on one line: 4 icon to text, 6 between chips, 8 between buttons.
+- **Controls.** Heights come from a ladder: 20 (badges), 24 (chips), 28 (compact), 32 (the desktop default: buttons, fields, search, tabs), 36, 40; on touch 44 (the floor for anything pressed), 48, 52, 56, 60. A control's vertical padding is (height − line height) / 2, so the type role and the height decide it; its inline padding is 1.5 to 2 times that. A square control's width follows its height.
+- **Touch.** A target is at least 44 px; it may be bigger than what it draws. The phone's side margin is 16.
+- **Separation.** Space first, then one hairline (`line`) where space alone does not separate; a card only around something that is one thing (a Decision, a Run card), never around everything.
+- **Radius follows space.** A box nested inside another with a gap g takes the outer radius minus g, never less than 0, so the corners stay concentric.
 - `radius-sm` for keys, `radius-md` for controls, `radius-lg` for rows, cards, the palette and toasts, `radius-xl` for the Decision card, the composer and dialogs. Chips and badges are pills.
 - Surfaces have an order: the rail lies under the list, the list over the page, cards over both. A card shows it with `lift-1` (a ring, a contact shadow, an ambient one) and no border; the Decision card and the composer with `lift-2`; dialogs, menus and toasts with `shadow-overlay`.
 - Controls have an edge: a secondary button has `edge-control`, the primary `edge-primary`. What sits in (search, a disabled primary) has `well`. Rows in the list stay flat; only the selected one is tinted.

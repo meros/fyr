@@ -9,14 +9,14 @@
 .df{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--line);flex:none}
 .fld{display:flex;flex-direction:column;gap:4px;min-width:0;font:var(--t-meta-strong);color:var(--ink-muted)}
 .fld input,.fld select,.fld textarea{font:var(--t-body);color:var(--ink);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);padding:6px 10px;min-width:0;width:100%}
-.fld input,.fld select{height:34px}
+.fld input,.fld select{height:32px}
 .fld textarea{resize:vertical;min-height:120px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .row1{display:grid;grid-template-columns:minmax(0,1fr)} /* V0.model-choice: one field across, as .row2 lays out two */
 .err{color:var(--signal-ink);font:var(--t-copy)}
 .lede{margin:0;font:var(--t-copy);color:var(--ink-muted)}
 .cands{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden}
-.cand{display:grid;grid-template-columns:18px minmax(0,1fr) auto;grid-template-rows:20px 16px;column-gap:10px;align-items:center;height:54px;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
+.cand{display:grid;grid-template-columns:18px minmax(0,1fr) auto;grid-template-rows:20px 16px;column-gap:10px;align-items:center;height:56px;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
 .cand:last-child{border-bottom:0}
 .cand:hover{background:var(--sunken)}
 .cand input{grid-row:1/3;margin:0}
@@ -104,7 +104,7 @@
 .att-chip{position:relative;flex:none;display:flex;align-items:center;gap:8px;width:220px;height:48px;padding:4px 4px 4px 4px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);overflow:hidden;min-width:0}
 .att-chip.error{border-color:var(--signal-ink)}
 .att-chip.error .att-m{color:var(--signal-ink)}
-.att-th{flex:none;width:38px;height:38px;border-radius:var(--ui-radius-s);object-fit:cover;background:var(--sunken);display:grid;place-items:center}
+.att-th{flex:none;width:40px;height:40px;border-radius:var(--ui-radius-s);object-fit:cover;background:var(--sunken);display:grid;place-items:center}
 .att-th.lab{font:var(--t-micro);font-family:var(--mono);color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 .att-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .att-n{font:var(--t-meta-strong);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -119,7 +119,7 @@
 .att-sent{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:100%}
 .att-img{display:block;width:96px;height:96px;border-radius:var(--ui-radius-s);overflow:hidden;border:1px solid rgba(255,255,255,.25);padding:0;cursor:zoom-in;background:var(--sunken)}
 .att-img img{width:100%;height:100%;object-fit:cover;display:block}
-.att-file{display:flex;align-items:center;gap:8px;max-width:240px;height:44px;padding:3px 10px 3px 3px;border-radius:var(--ui-radius-s);background:rgba(255,255,255,.12);color:inherit;text-decoration:none;min-width:0}
+.att-file{display:flex;align-items:center;gap:8px;max-width:240px;height:44px;padding:4px 10px 4px 4px;border-radius:var(--ui-radius-s);background:rgba(255,255,255,.12);color:inherit;text-decoration:none;min-width:0}
 .att-fw{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%}
 .att-dl{flex:none;width:44px;height:44px;border-radius:var(--ui-radius-s);display:grid;place-items:center;background:rgba(255,255,255,.12);color:inherit}
 .att-file .att-th{width:36px;height:36px}
@@ -197,7 +197,7 @@
 .qlh.click{cursor:pointer}
 .qlh.click:hover span{text-decoration:underline}
 .ql.fail .qlh{color:var(--signal-ink)}
-.qlx{margin:0 0 0 18px;padding:8px 10px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.qlx{margin:0 0 0 20px;padding:8px 10px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .runmark{display:flex;align-items:center;gap:8px;min-height:20px;flex:none;min-width:0}
 /* V0.runmark-wrap-height: min-height instead of fixed height so multi-line run/quota messages grow instead of clipping under content-visibility */
 .rm{display:inline-flex;align-items:center;gap:6px;min-width:20px;min-height:20px;max-width:100%;padding:0 4px;border-radius:var(--ui-radius-xs);color:var(--ink-muted);font:var(--t-meta)}
@@ -219,7 +219,7 @@
 .fv-path{display:flex;font-family:var(--mono);font-size:var(--fs-13)}
 .fv-dir{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;color:var(--ink-muted)}
 .fv-name{flex:none}
-.fv .fv-cp{flex:none;opacity:1;font-size:var(--fs-12);line-height:20px;padding:3px 10px}
+.fv .fv-cp{flex:none;opacity:1;font-size:var(--fs-12);line-height:20px;padding:4px 10px}
 .fv-body{position:relative;flex:1;min-height:0;overflow:auto;display:flex;align-items:flex-start;font:var(--t-mono-l);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .fv-body pre{margin:0;font:inherit;white-space:pre;tab-size:4}
 .fv-nums{flex:none;position:sticky;left:0;padding:10px 10px 24px 14px;text-align:right;color:var(--ink-faint);background:var(--surface);border-right:1px solid var(--line);user-select:none;min-height:100%}
