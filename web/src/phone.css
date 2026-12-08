@@ -221,6 +221,15 @@
 .m-app .cv-endb,.m-app .cv-jn,.m-app .cv-jp{height:44px;border-radius:var(--ui-radius-pill)}
 .m-app .cv-endb{min-width:44px}
 .m-app .cv-jo{width:44px}
+/* V0.catch-up: the phone's side margin, its touch roles and 44 px targets (touch size); otherwise the desktop's block. */
+.m-app .cv-cu{padding:0 16px}
+.m-app .cu-t,.m-app .cu-k{font:var(--tm-meta-strong)}
+.m-app .cu-t{letter-spacing:var(--ls-caps)}
+.m-app .cu-at,.m-app .cu-v{font:var(--tm-meta)}
+.m-app .cu-k{width:84px}
+.m-app .cu-x{width:44px;height:44px}
+.m-app .cu-l{min-height:44px;font:var(--tm-meta-strong)}
+.m-app .cu-b{height:44px;padding:0 16px;font:var(--tm-label);border-radius:var(--ui-radius-pill)}
 .m-app .you{max-width:85%;padding:10px 14px;border-radius:18px 18px 4px 18px;font:var(--tm-copy)}
 .m-app .dl{font:var(--tm-meta)}
 .m-app .dlb{min-height:36px;padding:0 12px;margin:-6px -8px -6px 0;font:var(--tm-meta-strong)}

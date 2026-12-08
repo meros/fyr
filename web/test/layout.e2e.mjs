@@ -1513,6 +1513,62 @@ for (const [name, w, h, mobile, tabs] of [
   }
 });
 
+// V0.catch-up: a thread that changed since the owner last looked opens with one block over the conversation's top:
+// what it asks (pointing at the card below), the last step, what changed, and the jump to where they left off. It
+// takes no room and no focus: the conversation still opens at its end. The jump lands on the first new message and the
+// block goes; scrolling up past that message makes it go too. Desktop and phone, nothing wider than the screen.
+for (const [name, w, h, mobile, tabs] of [
+  ["phone", 390, 844, true, ".m-tabs button"],
+  ["desktop", 1280, 800, false, ".th .tabs [role=tab]"],
+]) section(`V0.catch-up ${name}`, async ({ evaluate, waitFor, settle, navigate, openScreen, shot }) => {
+  const url = "?mock=rail&jumps=1&since=1&open=t_jumps";
+  const open = async () => {
+    if (mobile) await openScreen({ url }, w, h);
+    else await navigate(`${origin}/${url}`, "!!document.querySelector('.th #composer')");
+    await evaluate(`[...document.querySelectorAll('${tabs}')].find((x) => x.textContent.trim() === 'Conversation')?.click()`);
+    await waitFor("!!document.querySelector('.convo .cu') && !!document.querySelector('.convo [data-ck]')", { what: "the catch-up block" });
+    await settle();
+  };
+  try {
+    await open();
+    const r = await evaluate(`(() => {
+      const c = document.querySelector('.convo'), cb = c.getBoundingClientRect(), b = document.querySelector('.cu').getBoundingClientRect();
+      const rows = Object.fromEntries([...document.querySelectorAll('.cu-r')].map((x) => [x.querySelector('.cu-k').textContent, x.querySelector('.cu-v').textContent]));
+      const sizes = [...document.querySelectorAll('.cu button')].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+      return { inside: b.left >= cb.left && b.right <= cb.right && b.top >= cb.top && b.bottom <= cb.bottom, top: b.top - cb.top, rows, sizes,
+        atEnd: c.scrollHeight - c.scrollTop - c.clientHeight < 24, focus: !!document.activeElement?.closest('.cu'),
+        wide: document.documentElement.scrollWidth > innerWidth || c.scrollWidth > c.clientWidth };
+    })()`);
+    check(r.inside && !r.wide && r.top < 24, `V0.catch-up ${name}: the block is not at the conversation's top, or something is wider than the screen ${JSON.stringify(r)}`);
+    check(r.atEnd && !r.focus, `V0.catch-up ${name}: the block moved the conversation off its end or took the focus ${JSON.stringify(r)}`);
+    check(/in the card below/.test(r.rows["Needs you"] ?? "") && /^Pushed the fix to #851/.test(r.rows["Last step"] ?? ""), `V0.catch-up ${name}: what it asks or the last step ${JSON.stringify(r.rows)}`);
+    check(r.rows.Changed === "3 new messages · PR #848 merged · New PR #851, CI failing", `V0.catch-up ${name}: what changed ${JSON.stringify(r.rows)}`);
+    check(r.sizes.length === 2 && r.sizes.every(([bw, bh]) => bw >= (mobile ? 44 : 28) && bh >= (mobile ? 44 : 28)), `V0.catch-up ${name}: a control is too small ${JSON.stringify(r.sizes)}`);
+    await shot(`catch-up-${name}.png`);
+    // Where you left off: the first new message in view (at the top when the content below it lets the view scroll
+    // that far, V0.conversation-jumps (4)), and the block gone.
+    await evaluate("window.__ck = document.querySelector('.convo [data-ck]'); document.querySelector('.cu-b').click()");
+    await waitFor(`(() => {
+      const c = document.querySelector('.convo').getBoundingClientRect(), x = window.__ck?.getBoundingClientRect();
+      return !document.querySelector('.cu') && !!x && x.top >= c.top - 1 && x.top < c.bottom - 20;
+    })()`, { what: "the first new message in view, without the block" });
+    // Opened again and scrolled up past where the news starts: the block goes by itself.
+    await open();
+    await evaluate(`(() => { const c = document.querySelector('.convo'); c.scrollTop = 0; c.dispatchEvent(new Event('scroll')); })()`);
+    await waitFor("!document.querySelector('.cu')", { what: "the block gone after scrolling past it" });
+    // Opened again and closed with ×: a message that arrives afterwards does not bring it back (it appears only on opening).
+    await open();
+    await evaluate("document.querySelector('.cu-x').click()");
+    await waitFor("!document.querySelector('.cu')", { what: "the block gone after ×" });
+    await evaluate("window.__fyrMockSay('t_jumps', 'One more thing.')");
+    await waitFor("[...document.querySelectorAll('.convo .cv')].some((x) => x.textContent.includes('One more thing.'))", { what: "the new message" });
+    await settle();
+    check(!(await evaluate("!!document.querySelector('.cu')")), `V0.catch-up ${name}: the block came back by itself when a message arrived`);
+  } catch (e) {
+    failures.push(`V0.catch-up ${name}: ${e.message}`);
+  }
+});
+
 // V0.79: on the phone, `/` at the start of the composer lists the commands above it, inside the screen, rows 44 px
 // tall; a tap fills `/name ` and the argument hint shows above the field.
 section('V0.79', async (h) => {

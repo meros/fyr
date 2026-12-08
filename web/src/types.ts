@@ -104,6 +104,8 @@ export interface PullRequest {
   checkedAt?: string;
   /** V0.workflow-scope: the scope Fyr's gh login lacks to merge it ("workflow"); the card links GitHub instead of Merge */
   missingScope?: string;
+  /** V0.catch-up: when GitHub merged it (RFC 3339) */
+  mergedAt?: string;
 }
 
 /** A subagent or background task of a thread (SPEC V0.16). */
