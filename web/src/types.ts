@@ -37,9 +37,11 @@ export interface Failure {
   at?: string;
 }
 
-interface QuestionOption {
+export interface QuestionOption {
   label: string;
   description?: string;
+  /** V0.one-decision: the option the agent suggests (the ask tool's `recommended`) */
+  recommended?: boolean;
 }
 
 export interface Question {

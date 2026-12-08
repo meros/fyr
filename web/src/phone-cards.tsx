@@ -1,6 +1,5 @@
 // The phone's decision cards: the ask card, the approval card and their header (split from phone.tsx).
 
-import { CHANGE, CHANGE_DESC } from "./decline.ts";
 import { ChangeLine } from "./decline-ui.tsx";
 import { I } from "./phone-icons.tsx";
 import { haptic } from "./native.ts";
@@ -11,9 +10,11 @@ import { StateIcon } from "./icons.tsx";
 import { approvalView } from "./approval-view.ts";
 import { prForEffect } from "./offers.ts";
 import { answerOf, back, goTo, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
-import { ADVANCE_MS, allowCommit, askCommit, stepLabel, type Choice } from "./mobile.ts";
+import { ADVANCE_MS, askCommit, stepLabel } from "./mobile.ts";
 import { EffectBody, ApprovalBody } from "./decision-card.tsx";
-import { Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";import { GITHUB_MERGE } from "./workflow-scope.ts";
+import { Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";
+import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
+import { DecisionActions, DecisionHead, SuggestedMark } from "./decision-ui.tsx";
 
 
 // ---- decisions ----
@@ -125,11 +126,15 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
             <div class="m-opts" role={q.multiSelect ? "group" : "radiogroup"}>
               {q.options.map((o, i) => {
                 const on = picks.includes(o.label);
+                const look = optionLook(o); // V0.one-decision: the suggested option says so, as on the desktop
                 return (
-                  <button type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} onClick={() => tap(i)}>
+                  <button type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on", look.suggested && "sugg")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} onClick={() => tap(i)}>
                     <i class="mk" />
                     <span class="ot">
-                      <span class="a">{o.label}</span>
+                      <span class="a">
+                        {look.label}
+                        {look.suggested && <SuggestedMark />}
+                      </span>
                       {o.description && <span class="d">{o.description}</span>}
                     </span>
                   </button>
@@ -192,65 +197,34 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
 }
 
 export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): void }) {
-  const [choice, setChoice] = useState<Choice>(null);
   // V0.decline-reason: the line of Change… on a merge ask
-  const [text, setText] = useState("");
-  useEffect(() => (setChoice(null), setText("")), [d.id]);
-  const v = approvalView(d, t, prForEffect(t, d));
+  const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
+  const change = chg && chg.id === d.id ? chg : null;
+  const pr = prForEffect(t, d);
+  const v = approvalView(d, t, pr);
   const { approval: a, effect: x } = v;
-  const c = allowCommit(d, choice, text);
-  const send = () => {
-    if (!c.enabled || !choice) return;
+  // V0.one-decision: the desktop's row of choices, one press each (no pick-then-send bar): the default is the night
+  // primary, the others secondary, a sensitive yes red. 44 px targets (phone.css, touch size).
+  const choices = decisionChoices(v);
+  const lead = decisionLead(v, pr);
+  const send = (ok: boolean, text?: string) => {
     haptic("firm");
-    commit(choice === "allow", choice === "change" ? text : undefined);
+    commit(ok, text);
   };
-  const tile = (value: Choice, label: string, desc: string) => (
-    <button type="button" class={cx("ui-opt m-op", choice === value && "on")} role="radio" aria-checked={choice === value} onClick={() => setChoice(value)}>
-      <i class="mk" />
-      <span class="ot">
-        <span class="a">{label}</span>
-        {desc && <span class="d">{desc}</span>}
-      </span>
-    </button>
-  );
+  const choose = (id: ChoiceId) => (id === "yes" ? send(true) : id === "no" ? send(false) : setChg(change ? null : { id: d.id, text: "" }));
   return (
-    <>
-      <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")}>
-        <CardHead collapsed={collapsed} onCollapse={onCollapse}>
-          <b>{v.label}</b>
-        </CardHead>
-        {!collapsed && (
-          <div class="m-abody">
-            {a && <div class="m-asker">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by the thread"}</div>}
-            <div class="m-q">{v.title}</div>
-            {a ? <ApprovalBody a={a} host={host || v.host} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" />}
-            <div class="m-opts" role="radiogroup">
-              {v.github ? (
-                // V0.workflow-scope: Fyr cannot merge it; the yes is GitHub's own Merge (a link, not a choice the bar sends)
-                <a class="ui-opt m-op ghm" href={v.github.url} target="_blank" rel="noreferrer">
-                  <i class="mk" />
-                  <span class="ot">
-                    <span class="a">{GITHUB_MERGE}</span>
-                    <span class="d">{v.github.why}</span>
-                  </span>
-                </a>
-              ) : (
-                tile("allow", v.yes, v.yesDesc)
-              )}
-              {tile("deny", v.no, v.noDesc)}
-              {v.change && tile("change", CHANGE, CHANGE_DESC)}
-            </div>
-            {/* the phone sends from the bottom bar, as its every card does, so the line has no Send of its own */}
-            {choice === "change" && <ChangeLine class="m-chgf" value={text} onInput={setText} onSend={send} onCancel={() => setChoice(null)} sendButton={false} />}
-          </div>
-        )}
-      </Card>
-      <div class="m-abar">
-        <Button variant="primary" class="m-bt p" disabled={!c.enabled} onClick={send}>
-          {c.label}
-        </Button>
-      </div>
-    </>
+    <Card as="div" tone="beam" elevation="float" class={cx("m-ask dcard", collapsed && "collapsed")}>
+      <CardHead collapsed={collapsed} onCollapse={onCollapse}>
+        <DecisionHead text={decisionHead(v, pr)} />
+      </CardHead>
+      {!collapsed && (
+        <div class="m-abody">
+          {lead && <div class="m-q">{lead}</div>}
+          {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" />}
+          <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} />
+          {change && <ChangeLine class="m-chgf" value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => change.text.trim() && send(false, change.text)} onCancel={() => setChg(null)} />}
+        </div>
+      )}
+    </Card>
   );
 }
-

@@ -7,7 +7,8 @@ import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
 import type { Offer, Thread } from "./types.ts";
 import { copyToClipboard } from "./copy.ts";
-import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRunCard, requests, shortStore, stopArgs } from "./runcard.ts";
+import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRunCard, requests, shortStore, stopArgs, waitingRequests } from "./runcard.ts";
+import { sameAsRunCard } from "./decision.ts";
 import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, Chip, CodeWell, cx } from "./ui/index.ts";
@@ -40,6 +41,38 @@ function Command({ text, status }: { text: string; status?: "idle" | "running" |
   );
 }
 
+/** V0.one-decision: the dock's command, its first line until pressed; a press (a tap, a click, Enter) shows the whole
+ *  command, since the conversation keeps only an anchor line while the request waits here. */
+function DockCommand({ text }: { text: string }) {
+  const [full, setFull] = useState(false);
+  const short = shortStore(firstCommandLine(text));
+  const more = short !== text;
+  if (full)
+    return (
+      <div class="dock-full">
+        <Command text={text} />
+      </div>
+    );
+  return (
+    <CodeWell
+      class={cx("runc-cmd", more && "cut")}
+      tabIndex={more ? 0 : undefined}
+      role={more ? "button" : undefined}
+      aria-expanded={more ? false : undefined}
+      title={more ? "Show the whole command" : undefined}
+      onClick={() => more && setFull(true)}
+      onKeyDown={(e) => {
+        if (more && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          setFull(true);
+        }
+      }}
+    >
+      {short}
+    </CodeWell>
+  );
+}
+
 function CopyCmd({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -68,6 +101,9 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
   const onPress = () => void pressRunCard(o, l.state, { host }, ask, onRun);
   const tone = l.state === "ok" ? "ok" : l.state === "failed" ? "err" : l.state === "running" ? "info" : "beam";
   const prog = l.state === "fresh" ? "idle" : l.state;
+  // V0.one-decision: while the card waits in the dock, the conversation holds one line that points at it, not a second
+  // copy of the command; the full card (with its output) stands here once the owner runs it.
+  if (docked) return <RunAnchor id={o.id} title={l.title} why={l.why} />;
   return (
     <Card as="article" id={cardDomId(o.id)} tone={tone} class={cx("runc", l.state, o.root && "root")} aria-label={`${l.title}: ${l.why}`}>
       <CardHeader raw class="runc-h">
@@ -96,10 +132,7 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
           </Badge>
         )}
       </CardBody>
-      {docked ? (
-        <CardFooter class="runc-dock">Waiting in the dock below</CardFooter>
-      ) : (
-        <CardFooter class="runc-b">
+      <CardFooter class="runc-b">
           {l.state === "running" ? (
             <>
               <Button variant="danger" size="sm" class="btn sm bad" onClick={() => onRun("action.stop", stopArgs(o))}>
@@ -129,14 +162,14 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
               </Button>
             </>
           )}
-        </CardFooter>
-      )}
+      </CardFooter>
     </Card>
   );
 }
 
 /** V0.next-step-dock (3), (4): a run request in the dock above the composer, short: why, the command's first line, the
- *  host, and Run, Copy, Not now and Show in conversation. Run scrolls to the full card, which streams the output.
+ *  host, and Run, Copy and Not now (V0.one-decision: a press on the command shows all of it). Run scrolls to the full
+ *  card, which streams the output.
  *  Desktop and phone share it; the phone's buttons are 44 px (ui-touch / phone.css, touch size). */
 export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; more: number; onRun: Run; onShow(id: string): void; chip?: boolean }) {
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
@@ -155,7 +188,7 @@ export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t
       <CardBody class="ab">
         <div class="q">{l.why}</div>
         {/* V0.next-step-chips (4): an opened chip shows the whole command, since no card stands in the conversation yet */}
-        {chip ? <Command text={o.command ?? ""} /> : <CodeWell class="runc-cmd">{shortStore(firstCommandLine(o.command ?? ""))}</CodeWell>}
+        {chip ? <Command text={o.command ?? ""} /> : <DockCommand text={o.command ?? ""} />}
         {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
         <div class="runc-b">
           <Button
@@ -174,11 +207,6 @@ export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t
           <Button size="sm" class="btn sm" onClick={() => onRun("action.dismiss", dismissArgs(o))}>
             {l.close}
           </Button>
-          {!chip && (
-            <Button variant="ghost" size="sm" class="btn sm ghost dockrun-show" onClick={() => onShow(o.id)}>
-              Show in conversation
-            </Button>
-          )}
         </div>
       </CardBody>
     </Card>
@@ -208,8 +236,32 @@ export function RunCardAt({ id }: { id: string }) {
   return <RunCard o={o} t={c.t} host={c.t.host || undefined} onRun={c.onRun} docked={dockRun(c.t)?.o.id === id} />;
 }
 
-/** A command in an agent's message (V0.149 (8)): Copy only, since the agent did not declare it. */
+/** V0.one-decision: the line a docked request leaves in the conversation. A press moves the focus to the dock's card
+ *  (the owner's own press), where its primary takes Enter. */
+function RunAnchor({ id, title, why }: { id: string; title: string; why: string }) {
+  return (
+    <button
+      type="button"
+      id={cardDomId(id)}
+      class="runc-anchor"
+      onClick={() => {
+        const dock = document.querySelector<HTMLElement>(".dockrun:not(.chiprun)");
+        dock?.scrollIntoView({ block: "nearest" });
+        dock?.querySelector<HTMLElement>(".runc-b .p")?.focus();
+      }}
+    >
+      <b>{title}</b>
+      <span class="ell">{why}</span>
+      <span class="runc-anchor-go">Run card below ↓</span>
+    </button>
+  );
+}
+
+/** A command in an agent's message (V0.149 (8)): Copy only, since the agent did not declare it. V0.one-decision: the
+ *  same command as a Run card that waits is one folded line, since the card already shows it. */
 export function ProseCommand({ text }: { text: string }) {
+  const c = useContext(RunCards);
+  if (c && sameAsRunCard(text, waitingRequests(c.t))) return <FoldedCommand text={text} />;
   return (
     <Card as="article" tone="neutral" elevation="flat" class="runc prose" aria-label="A command in the agent's message">
       <CardHeader raw class="runc-h">
@@ -223,6 +275,18 @@ export function ProseCommand({ text }: { text: string }) {
         <CopyCmd text={text} />
       </CardFooter>
     </Card>
+  );
+}
+
+function FoldedCommand({ text }: { text: string }) {
+  return (
+    <details class="runc-fold">
+      <summary>
+        <span class="runc-t">Command</span>
+        <span class="runc-why">The same as the Run card below</span>
+      </summary>
+      <Command text={text} />
+    </details>
   );
 }
 

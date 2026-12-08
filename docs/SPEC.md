@@ -1241,7 +1241,7 @@ Each session gets Fyr's MCP server (V0.12, 16.2). A tool call becomes an Input w
 
 | Tool | Input kind | Does |
 |---|---|---|
-| `ask {questions[1..4]}` | `ask.open` | Shows a question card to the owner on desktop and phone and returns at once; the answer, skipped questions or cancellation arrive as a `[Fyr]` notice (V0.ask-tool, V0.ask-cancel). |
+| `ask {questions[1..4]}` | `ask.open` | Shows a question card to the owner on desktop and phone and returns at once; the answer, skipped questions or cancellation arrive as a `[Fyr]` notice (V0.ask-tool, V0.ask-cancel). An option may carry `recommended: true`; the card marks it "suggested" (V0.one-decision). |
 | `run_request {command, why, cwd?, root?, timeoutSec?, id?, optional?}` | `run.request` | Asks the owner to run a shell script on this host, as root through pkexec with `root`; `optional` makes it a chip instead of a card. Fyr streams the output into the card and sends the exit code and the tail back (V0.next-step-dock, V0.run-long-notice). |
 | `change_open {title, key?, kind?, branch?, pr?, targets?, group?, after?, revision?, workspace?, repo?}` | `change.open` | Opens a code change, or returns the one with that key or PR (3.13); `workspace: true` makes a git worktree of `repo` on `branch` and returns its path (V0.change-worktree). |
 | `change_update {change, phase?, label?, conditions?, revision?, evidence?}` | `change.update` | Reports what Fyr cannot observe about a change: its phase, a label, conditions, a new revision, evidence (3.13, decision 0024). |
@@ -2077,9 +2077,17 @@ type HoursBody = {
   - Enter sends the answers and the skips when every question is answered or skipped. Then the next row that needs the user opens (`n`).
   - `⇧Esc` (the card's Cancel) closes the card without an answer; the agent is told it was cancelled and does not wait, and a question a run waits on is withdrawn in its tool call (V0.ask-cancel).
   - The same card works from a phone push (U22).
+  - The option the agent suggests (the ask tool's `recommended: true`, or a Claude label that ends in "(Recommended)", shown without it) carries a small "suggested" mark on both fronts. The first option is not assumed to be the suggestion (V0.one-decision).
 - **Docking.** The card docks above the composer, at the end of the conversation.
+- **One decision component (V0.one-decision).** A merge ask, an approval and an effect card show, on the desktop and the phone alike, one head line, the body, and the choices as one row of buttons shaped like the Run card's:
+  - The head and the title are one line: the label and, for a merge, what GitHub says ("Merge #4170 · CI green · approved"). Under it a merge names only the PR's title; who asked is in Details.
+  - The safe default (Merge, Allow, Approve, Update Fyr) is the one night primary and comes first; the others (Not yet, Deny, Not now, Change…) are secondary. A merge the agent marked sensitive has no default: its yes is red, unlike an approve.
+  - Enter takes the default only while the card has the focus, which only the owner's click or Tab gives it (U26); a button or field inside takes Enter itself, and a held or composing Enter is no answer. `1` and `2` stay as they were.
+  - The phone has no hover, so one line under its buttons says what the secondary choices do; the buttons are 44 px and stay in view at the card's bottom.
+  - The inbox row's Merge is the same primary (the board's Merge all green stays secondary, V0.board-view). A merge cannot be undone, so both still confirm; the row's Merge dialog has an outlined confirm, unlike the night-filled approve (red when sensitive). Elsewhere a press acts without a confirm.
+  - A Run card that waits in the dock leaves one line in the conversation ("Run on desk · why · Run card below ↓") instead of a second copy of the command, and a Copy-only command in the agent's message with the same lines as a waiting Run card (a leading root prefix aside, in any order) is folded to "Command · The same as the Run card below".
 - **What every card shows:**
-  - who asked (U25);
+  - who asked (U25; in Details on an approval or effect card, V0.one-decision);
   - the subject, exactly as `payloadHash` covers it (for a Bash command: the command, the working directory and the host);
   - the default and its time, only if there is one;
   - the deadline, only within 2 h of it.

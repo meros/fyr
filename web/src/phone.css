@@ -604,3 +604,11 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-app .chdecl{min-height:44px;min-width:44px}
 .m-app .decl-chg .decl-in{min-height:44px;font-size:var(--fs-16)}
 .m-chgf{margin-top:8px}
+/* V0.one-decision: the decision card's buttons and the Run card anchor are 44 px targets (touch size); the buttons fill
+   the row, the default first */
+.m-app .dec-b .btn,.m-app a.dec-gh{min-height:44px;padding:0 14px;font-size:var(--fs-15);flex:1 1 auto;justify-content:center}
+.m-app .dec-note{font-size:var(--fs-14);line-height:20px}
+.m-app .runc-anchor{min-height:44px;align-items:center}
+.m-app .runc-fold>summary{min-height:44px;align-items:center}
+/* the choices stay in view at the card's bottom while a long approval scrolls above them, as the bar they replace did */
+.m-ask.dcard .dec{position:sticky;bottom:0;z-index:1;margin:0 -16px;padding:8px 16px;background:var(--raised)}
