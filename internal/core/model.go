@@ -367,6 +367,9 @@ type Question struct {
 type Option struct {
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+	// Recommended marks the option the agent suggests (V0.one-decision): the
+	// card shows it with a small "suggested" mark.
+	Recommended bool `json:"recommended,omitempty"`
 }
 
 // PR is a pull request snapshot as GitHub reported it. It lives on its code

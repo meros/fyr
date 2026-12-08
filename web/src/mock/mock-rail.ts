@@ -45,7 +45,7 @@ export function railFixture(now: number): Fixture {
         header: "Close gesture",
         multiSelect: false,
         options: [
-          { label: "Swipe down", description: "Matches the iOS sheet the app already uses." },
+          { label: "Swipe down", description: "Matches the iOS sheet the app already uses.", recommended: true },
           { label: "Tap outside", description: "Simpler; conflicts with the lasso on small screens." },
           { label: "Both", description: "Most forgiving; two code paths to test." },
         ],

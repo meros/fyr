@@ -30,7 +30,7 @@ export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true
           }
         }}
       />
-      {/* the phone sends from its card's bottom bar, as every phone card does */}
+      {/* sendButton false: a card that sends from a bar of its own */}
       {sendButton && (
         <Button size="sm" variant="primary" class="btn p sm decl-send" disabled={!ok} onClick={onSend}>
           Send

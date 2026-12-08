@@ -13,6 +13,9 @@ export interface CardProps {
   "aria-labelledby"?: string;
   class?: string;
   onClick?: () => void;
+  /** V0.one-decision: a decision card takes the focus on the owner's click or Tab, and Enter there */
+  tabIndex?: number;
+  onKeyDown?: (e: KeyboardEvent) => void;
   children: ComponentChildren;
 }
 
@@ -27,11 +30,15 @@ export function Card({
   "aria-labelledby": ariaLabelledBy,
   class: className,
   onClick,
+  tabIndex,
+  onKeyDown,
   children,
 }: CardProps) {
   return (
     <Tag
       id={id}
+      tabIndex={tabIndex}
+      onKeyDown={onKeyDown}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       class={cx(

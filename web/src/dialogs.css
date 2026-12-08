@@ -125,3 +125,6 @@
 /* Hand over: how the context goes over is text with its label, not a box that looks like a control. */
 .ho-rung{padding:0;border:0;border-radius:0;font-weight:400}
 .ho-rung .ho-rl{color:var(--ink-muted)}
+/* V0.one-decision: the confirm of what cannot be undone (a merge) looks unlike an approve: amber, not the night primary */
+.prv-df .btn.p.commit:not(.danger){background:var(--beam);border-color:var(--beam-mark);color:var(--on-beam)}
+.prv-df .btn.p.commit:not(.danger):hover{background:var(--beam-mark)}
