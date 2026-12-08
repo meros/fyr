@@ -181,6 +181,10 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 			}
 		}
 	}
+	if p.Open() {
+		// V0.workflow-scope: a PR Fyr's login cannot merge (cached reads).
+		p.MissingScope = missingScope(ctx, gh, url, p.Head)
+	}
 	if p.Merged() && p.Base != "" {
 		readStacked(ctx, gh, &p)
 	}

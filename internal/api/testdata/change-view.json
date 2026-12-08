@@ -92,6 +92,7 @@
     "threadResolution": true,
     "unresolvedThreads": 1,
     "sensitive": true,
+    "missingScope": "x",
     "main": "x",
     "mainAt": "2026-01-01T00:00:00Z",
     "mainUnread": true,

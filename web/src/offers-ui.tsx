@@ -18,7 +18,8 @@ import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "
 import { ChangeLine } from "./decline-ui.tsx";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
+import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";import { GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
+
 
 type Run = (action: string, args?: Record<string, unknown>) => void;
 /** A command whose refusal the Merge dialog shows: resolves to the host's error, or null when the host took it. */
@@ -61,6 +62,9 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
   // V0.decline-reason: a merge ask's no is Not yet, or Change… with one line
   const [chg, setChg] = useState<string | null>(null);
   const withReason = n.cause === "ask" && declinesWithReason(n.action);
+  // V0.workflow-scope: Fyr cannot merge this PR; Merge on GitHub stands where Merge stood, with why
+  const gh = (n.cause === "ask" && n.action === "pr.merge") || n.cause === "ready" ? changeGitHubMerge(c) : null;
+  if (gh) yes = null;
   const yesVariant: ButtonVariant = yes?.cls?.includes("bad") ? "danger" : yes?.cls?.includes("used") ? "ghost" : "primary";
   return (
     <Callout inline tone={n.muted ? "neutral" : "beam"} role={n.muted ? "" : "status"} class={cx("chneed", n.cause, n.muted && "muted")}>
@@ -71,6 +75,12 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
           {yes.label}
         </Button>
       )}
+      {gh && (
+        <a class="btn p sm ghm" href={gh.url} target="_blank" rel="noreferrer" title={gh.why}>
+          {GITHUB_MERGE}
+        </a>
+      )}
+      {gh && <span class="chnq ghwhy">{gh.why}</span>}
       {n.cause === "ask" && (
         <Button size="sm" class="btn sm chdecl" title={withReason ? NOT_YET_DESC : "Decline the ask"} onClick={() => onRun("thread.answer", declineArgs(n))}>
           {withReason ? NOT_YET : "Not now"}

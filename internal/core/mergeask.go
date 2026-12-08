@@ -148,6 +148,8 @@ func refusedNext(p *PR, text string) string {
 	switch {
 	case strings.Contains(l, strings.ToLower(GitHubFailed)): // V0.merge-github-trouble
 		return "nothing in the PR to fix: check GitHub's status, wait a few minutes, and ask again"
+	case strings.Contains(l, "without `workflow` scope") || strings.Contains(l, "lacks the workflow scope"): // V0.workflow-scope
+		return "nothing in the PR to fix and nothing to ask again: Fyr's gh login lacks the workflow scope, which GitHub needs to merge a PR that edits .github/workflows/; the owner merges it on GitHub"
 	case strings.Contains(l, strings.ToLower(HeadMoved)) || strings.Contains(l, "head branch was modified"):
 		return "ask again for the new head; Fyr shows it when CI is green on it"
 	case strings.Contains(l, "conversation") || strings.Contains(l, "review thread"): // V0.review-threads

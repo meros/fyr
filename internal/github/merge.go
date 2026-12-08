@@ -150,7 +150,11 @@ func MergeChecked(ctx context.Context, gh ghclient.Runner, url, method, head str
 		if why := MergeBlock(d); why != "" {
 			return "", fmt.Errorf("not merged: %s", why)
 		}
+		if sc := missingScope(ctx, gh, url, d.HeadSha); sc != "" { // V0.workflow-scope
+			return "", fmt.Errorf("not merged: %s", core.ScopeBlock(&core.PR{MissingScope: sc}))
+		}
 		out, err := Merge(ctx, gh, url, method, d.HeadSha)
+		noteScopeRefusal(err)
 		switch {
 		case err == nil:
 			return out, nil

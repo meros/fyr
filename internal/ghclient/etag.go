@@ -102,6 +102,22 @@ func header(head, name string) string {
 	return ""
 }
 
+// HTTPHeader is the value of the header name in gh api -i output; ok is
+// false when the output has no HTTP head or the head lacks the header.
+func HTTPHeader(out []byte, name string) (string, bool) {
+	status, head, _ := splitHTTP(out)
+	if status == 0 {
+		return "", false
+	}
+	for _, l := range strings.Split(head, "\n") {
+		k, v, ok := strings.Cut(l, ":")
+		if ok && strings.EqualFold(strings.TrimSpace(k), name) {
+			return strings.TrimSpace(v), true
+		}
+	}
+	return "", false
+}
+
 // ResetETags empties the cache, for tests here and in internal/github.
 func ResetETags() {
 	etagMu.Lock()

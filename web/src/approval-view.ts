@@ -5,6 +5,7 @@ import { declinesWithReason, NOT_YET_DESC } from "./decline.ts";
 import { describeApproval, type ApprovalText } from "./approvals.ts";
 import { decisionCIStale, describeEffect, type EffectText } from "./effects.ts";
 import type { Change, Decision, PullRequest } from "./types.ts";
+import { decisionGitHubMerge, type GitHubMerge } from "./workflow-scope.ts";
 
 interface ApprovalView {
   /** card header word */
@@ -24,6 +25,8 @@ interface ApprovalView {
   noDesc: string;
   /** V0.decline-reason: a merge ask's decline also offers Change… with one line of text */
   change: boolean;
+  /** V0.workflow-scope: Fyr cannot merge it; the yes is a link to the PR on GitHub, with why */
+  github: GitHubMerge | null;
 }
 
 /** Both fronts show the working folder and the host (the more informative of the two older behaviours). */
@@ -44,5 +47,6 @@ export function approvalView(d: Decision, thread: { cwd?: string; host?: string 
     yesDesc: isApproval ? "Run it once." : "",
     noDesc: isApproval ? "The agent is told no and continues." : change ? NOT_YET_DESC : "Nothing happens; the agent is told.",
     change,
+    github: decisionGitHubMerge({ changes: thread.changes ?? [] }, d),
   };
 }

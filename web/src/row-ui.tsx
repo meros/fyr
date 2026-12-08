@@ -274,7 +274,8 @@ export function NeedsRowBody({ t, now, look, extra = "", lead, pre, attrs, guest
 /** The button a Needs you cause shows on its row ("Merge", "Answer"), or "" when it shows only the beam dot. */
 function needButton(change: Change, need: ChangeNeed): string {
   const merge = (change.offers ?? []).some((o) => o.run === "fyr" && o.effect === "pr.merge");
-  const canMerge = need.cause === "ready" && merge && !!need.head;
+  // V0.workflow-scope: no Merge on a row whose PR Fyr cannot merge; the thread's card links GitHub
+  const canMerge = need.cause === "ready" && merge && !!need.head && !change.pr?.missingScope;
   return need.cause === "ask" || canMerge ? needLook(need).button : "";
 }
 
@@ -283,7 +284,7 @@ function NeedButton({ t, change, need }: { t: Thread; change: Change; need: Chan
   const askMerge = useMerge();
   const look = needLook(need);
   const merge = (change.offers ?? []).find((o) => o.run === "fyr" && o.effect === "pr.merge");
-  const canMerge = need.cause === "ready" && !!merge && !!need.head;
+  const canMerge = need.cause === "ready" && !!merge && !!need.head && !change.pr?.missingScope;
   if (!needButton(change, need)) return <span class="beamdot" aria-hidden="true" />;
   return (
     <span class="rneed">
