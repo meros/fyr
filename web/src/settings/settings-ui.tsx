@@ -233,9 +233,11 @@ export function Settings(p: SettingsProps) {
   // one active item: the page's. Without this the dialog's trap focused the first nav item (This device) whatever page
   // was open. This effect runs before the trap's (a child's effects run first), and the trap leaves a focus that is
   // already inside the panel. The phone has no heading in the page (the header carries the title).
+  /* eslint-disable react-hooks/exhaustive-deps -- once, when Settings opens; the front does not change while it is open */
   useEffect(() => {
     if (!p.phone) pane.current?.querySelector<HTMLElement>(".stp-h h2")?.focus({ preventScroll: true });
   }, []);
+  /* eslint-enable react-hooks/exhaustive-deps */
   /* eslint-disable react-hooks/exhaustive-deps -- moves the focus only when the page, sub-page or host changes; p.at and the front are read at that moment */
   useEffect(() => {
     const was = prev.current;
