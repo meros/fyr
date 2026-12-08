@@ -1,0 +1,8 @@
+# V0.board-menu-focus: a change card's ⋯ menu focuses its first entry in the commit that opens it
+
+→ V0.board-view. The V0.board-view layout section failed on main's test run after #904 merged: the ⋯ menu was open with no entry focused, Esc then reached the app (which left the board), and the next step found no board.
+
+1. **The cause.** `MoreMenu` (web/src/menu-ui.tsx) moved the focus to its first entry in a `useEffect`. Preact runs an effect after the next paint: on a requestAnimationFrame, or after 100 ms when the tab gets no frames. The layout suite runs eight tabs at once, and a tab that is not in front gets no frames, so for up to 100 ms the menu was on screen with the focus still on the ⋯. A key pressed in that time went to the button and on to the app; for the owner, an Esc pressed right after opening the menu left the board instead of closing the menu.
+2. **The fix.** The focus moves in a `useLayoutEffect`, which runs in the same commit that draws the menu, before anything can read or press. The outside-click listener stays in the effect.
+3. **How it was found.** The section alone: 0 of 10 runs failed, also beside 8 busy loops (one tab, in front, gets its frames). With about 600 other sections in 8 tabs (`FYR_SECTIONS="V0\.1|V0\.2|board"`): it failed in 1 of 4 runs before the fix, with the same three failures as on main. After the fix: 0 of 6 runs of the same set failed, and no other check failed in them.
+4. **Not changed here.** The thread header's ⋯ (`ThreadMenu` in web/src/thread.tsx) still focuses in a `useEffect`; its own layout check waits for the focus (V0.menu-keeps-focus), so it does not fail, but it has the same gap. It is left to its own change.
