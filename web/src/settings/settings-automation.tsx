@@ -55,11 +55,8 @@ export function AutomationPage({ d, row, hasDeploy, go }: { d: Data; row: HostIn
         <Group
           title="Auto-merge"
           label="Auto-merge"
-          foot={
-            d.host.name
-              ? `For threads that run on ${on}: in a repo that is on, an agent's merge ask merges once the checks pass on the head it asked for. A thread on another host follows that host's list.`
-              : "In a repo that is on, an agent's merge ask merges once the checks pass on the head it asked for."
-          }
+          foot="In a repo that is on, an agent's merge ask merges once the checks pass on the head it asked for."
+          how={d.host.name ? `This list is for threads that run on ${on}; a thread on another host follows that host's list.` : undefined}
         >
           {repos.length > 8 && (
             <div class="sr srch">

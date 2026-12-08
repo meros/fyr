@@ -134,13 +134,13 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           ))}
         </Group>
       )}
-      <Group label="Devices" title="Signed in" foot="A device is signed in on this host only. Sign out ends its session here and closes what it has open; the devices it added go with it.">
+      <Group label="Devices" title="Signed in" foot="A device is signed in on this host only." how="Sign out ends its session here and closes what it has open; the devices it added go with it.">
         {signedIn.length === 0 && <Empty text="No device is signed in." />}
         {signedIn.map((d) => (
           <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} />
         ))}
       </Group>
-      <Group label="Add a device" title="Add a device" foot="Open the link or scan the code on the other device. It works once, for 10 minutes. A device you add is signed out when this one is.">
+      <Group label="Add a device" title="Add a device" foot="Open the link or scan the code on the other device; it works once, for 10 minutes." how="A device you add is signed out when this one is.">
         <Row
           stack
           title="Name"
@@ -170,7 +170,7 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
         )}
       </Group>
       {/* One word for the act: a waiting device is allowed by its row's Allow, or by typing its code here. */}
-      <Group label="Allow by code" title="Allow by code" foot="A device that is not signed in shows a code. Type it here, or run fyr device approve on the host.">
+      <Group label="Allow by code" title="Allow by code" foot="Type the code a device that is not signed in shows, or run fyr device approve on the host.">
         <Row
           stack
           title="Code"

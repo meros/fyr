@@ -147,7 +147,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
         </div>
       )}
       {/* One group for the two ways to add a host. */}
-      <Group class="pinvite" label="Add a host" title="Add a host" foot="Either way pairs the two hosts: make an invite here and type it on the other one (fyr pair CODE there), or type here the invite the other one made. An invite works once, for 10 minutes." how="Hosts know each other by key. A paired host reads every host, and drives it unless that host switched it off (fyr host drive). Hosts of one Tailscale login pair by themselves; a host that is not paired goes in the config file (hosts).">
+      <Group class="pinvite" label="Add a host" title="Add a host" foot="Make an invite here and type it on the other host (fyr pair CODE there), or type here the invite the other one made." how="Hosts know each other by key. A paired host reads every host, and drives it unless that host switched it off (fyr host drive). Hosts of one Tailscale login pair by themselves; a host that is not paired goes in the config file (hosts). Either way pairs the two hosts. An invite works once, for 10 minutes.">
         <Row
           title="Invite from here"
           desc="For the other host to type."
@@ -205,7 +205,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
         />
       </Group>
       {(s.candidates.length > 0 || ignored.length > 0) && (
-        <Group label="Found, not paired" title="Found, not paired" fold={{ id: "hosts:found", open: false, summary: found ? `${found} found${ignored.length ? ` · ${ignored.length} ignored` : ""}` : `${ignored.length} ignored` }} foot="Tailnet nodes and hosts found on this LAN. Being found gives a host nothing: only pairing does, and Join… asks for that host's invite. A host you do not know is probably someone else's: ignore it.">
+        <Group label="Found, not paired" title="Found, not paired" fold={{ id: "hosts:found", open: false, summary: found ? `${found} found${ignored.length ? ` · ${ignored.length} ignored` : ""}` : `${ignored.length} ignored` }} foot="Tailnet nodes and hosts found on this LAN; one you do not know is probably someone else's, so ignore it." how="Being found gives a host nothing: only pairing does, and Join… asks for that host's invite.">
           {s.candidates.map((c) => {
             if (c.kind !== "lan" || !c.id)
               return <Row key={c.name} class={`peercand${c.online ? "" : " off"}`} mono ell title={c.name} desc={candidateWords(c)} end={needsInvite(c) ? <span class="pill">needs an invite</span> : undefined} />;
@@ -284,7 +284,8 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
         label="Pairing"
         title="Pairing"
         fold={{ id: "hosts:pairing", open: false, summary: rest.length ? `Paired with ${rest.length} ${rest.length === 1 ? "host" : "hosts"}` : "Not paired with another host" }}
-        foot="The hosts that know this one by key. A paired host is in the list above once it is reachable. Remove ends a pairing for ever: its link closes, and what that host signed counts for nothing."
+        foot="The hosts that know this one by key; Remove ends a pairing for ever."
+        how="A paired host is in the list above once it is reachable. When you remove one, its link closes, and what that host signed counts for nothing."
       >
         {s.members.map((m) => (
           <Row
