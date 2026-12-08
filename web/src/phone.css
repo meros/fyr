@@ -44,16 +44,8 @@
 .m-nh .m-nt{margin-left:4px}
 
 /* count strip */
-.m-strip{position:relative;flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:6px 8px;background:var(--sunken);border-block:1px solid var(--line);--knock:var(--sunken)}
 /* V0.137: Waiting for a slot adds a sixth segment while threads wait; every segment stays one column of the strip. */
-.m-seg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border-radius:var(--ui-radius-m);color:var(--ink-muted);min-width:0}
-.m-seg .c{display:flex;align-items:center;gap:4px;max-width:100%}
-.m-seg .n{font:var(--tm-label);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
-.m-seg.att .n{background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 4px}
-.m-seg .l{font:var(--tm-badge);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* seven sections in 360 px left 2 px between "Waiting", "Snoozed" and "Settled": the labels read as one word */
-@media (max-width:400px){.m-seg .l{font-size:var(--fs-11);letter-spacing:-.01em}}
-.m-seg.on{color:var(--ink);--knock:var(--raised)}
 .m-cstrip,.m-iosrow{flex:none;display:flex;align-items:center;min-height:44px;padding:0 4px 0 16px;font:var(--t-body);background:var(--harbour-wash);min-width:0}
 .m-cstrip{background:var(--sunken)}
 .m-cstrip>.ell,.m-iosrow>.ell{flex:1}
@@ -108,9 +100,13 @@
 .m-list .rw>.m-ck{grid-row:1/span 2;align-self:start;justify-self:center}
 .m-list .one>.m-ck{justify-self:center}
 /* The project filter is the desktop row (inbox.tsx ProjectFilterRow) with 32 px touch targets. */
-.m-screen .pfrow{padding:8px 12px;gap:8px}
-.m-screen .pfc{height:32px;border-radius:var(--ui-radius-pill);font-size:var(--fs-13);max-width:180px}
-.m-screen .pfx{width:32px;height:32px;border-radius:var(--ui-radius-pill);line-height:32px}
+/* V0.lens-quiet: one row in place of the six-segment strip and the project chips: the section lens at the left, the
+   project filter at the right, both at touch height. */
+.m-lens{flex:none;display:flex;align-items:center;gap:8px;padding:2px 8px;border-bottom:1px solid var(--line)}
+.m-lensb{flex:1;display:inline-flex;align-items:center;gap:6px;min-width:0;height:40px;padding:0 8px;border-radius:var(--ui-radius-s);font:var(--tm-label);color:var(--ink)}
+.m-lensb .lchev{flex:none;color:var(--ink-faint)}
+.m-lens .pfb{height:36px;max-width:50%;font-size:var(--fs-13)}
+.m-lens .pfb.quiet{max-width:65%}
 /* V0.169: the host switch at the phone's touch size (36 px segments, 13 px names). */
 .m-screen .hfrow{gap:8px;margin:8px 12px 0}
 .m-screen .hfrow:last-child{margin-bottom:8px}

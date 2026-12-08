@@ -1070,26 +1070,16 @@
 .ui-badge.hft:hover { border-color: var(--ui-line-strong); filter: none; }
 .ui-badge.hft.off { background: var(--ui-sunken); border-color: var(--ui-line); color: var(--ui-ink-faint); box-shadow: var(--ui-shadow-well); }
 .m-screen .ui-badge.hft { height: 36px; min-height: 36px; padding: 0 12px 0 8px; font-size: var(--fs-13); }
-.ui-badge.pfc {
-  flex: none;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 8px 0 4px;
-  gap: 6px;
-  max-width: min(150px, 100%);
+/* V0.lens-quiet: the project filter's one button, in the themed control's look */
+.pfb {
   background: var(--ui-btn-bg);
   border-color: var(--ui-line);
   color: var(--ui-ink-muted);
   box-shadow: var(--ui-shadow-control);
-  font: var(--t-meta-strong);
   transition: transform 0.14s var(--ui-spring), box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
-.ui-badge.pfc:hover { border-color: var(--ui-line-strong); color: var(--ui-ink); filter: none; }
-.ui-badge.pfc.on { border-color: var(--pc); color: var(--pc); background: color-mix(in srgb, var(--pc) 12%, var(--ui-raised)); box-shadow: var(--ui-shadow-well); }
-.ui-badge.pfc.on.quiet { max-width: min(260px, 100%); }
-.m-screen .ui-badge.pfc { height: 32px; min-height: 32px; font-size: var(--fs-13); max-width: 180px; }
-.ui-btn.pfx { width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 50%; }
-.m-screen .ui-btn.pfx { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; }
+.pfb:hover, .pfb[aria-expanded="true"] { border-color: var(--ui-line-strong); color: var(--ui-ink); }
+.pfb.on { border-color: var(--pc, var(--ui-line-strong)); color: var(--ui-ink); background: color-mix(in srgb, var(--pc, transparent) 10%, var(--ui-raised)); }
 .rail .ui-badge.rb {
   position: absolute;
   top: -2px;

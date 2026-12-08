@@ -58,6 +58,7 @@ import { type PageRef } from "./settings/settings-nav.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
 import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
 import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen, type FilterView } from "./inbox.tsx";
+import { ProjectFilter, SectionLens, lensCount } from "./lens-ui.tsx";
 import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
 import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
@@ -428,21 +429,11 @@ function MInbox(p: PhoneProps) {
         </div>
       )}
       {!p.list.selecting && (
-        <div class="m-strip" role="tablist" aria-label="Sections">
-          <SlideMark at={active ?? ""} />
-          {SECTIONS.map((s) => {
-            const n = p.inbox.sec[s.key].length;
-            if (s.transient && n === 0) return null; // V0.137: Waiting for a slot only while threads wait
-            return (
-              <button class={`m-seg${active === s.key ? " on" : ""}${s.key === "needs" && n > 0 ? " att" : ""}`} onClick={() => jump(s.key)} title={`${s.label}: ${n}`}>
-                <span class="c">
-                  <StateIcon state={s.state} size={14} />
-                  <span class="n">{stripCount(n)}</span>
-                </span>
-                <span class="l">{s.short}</span>
-              </button>
-            );
-          })}
+        // V0.lens-quiet: one compact row in place of the six-segment strip and the project chips, so the queue starts
+        // high: the section lens (the section in view; its menu jumps) and the project filter (the one picked).
+        <div class="m-lens">
+          <SectionLens sec={p.inbox.sec} active={active} fmt={stripCount} onJump={jump} />
+          <ProjectFilter f={p.filters} now={p.now} phone />
         </div>
       )}
       {!p.list.selecting && <FilterRow f={p.filters} now={p.now} openProject={p.inbox.openProject} />}
@@ -516,7 +507,7 @@ function MInbox(p: PhoneProps) {
                 data-mk={`sec:${s.key}`}
                 {...sectionHead({ n: list.length, open, toggle: () => p.list.toggleSection(s.key) })}
               >
-                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={stripCount(list.length)} open={open} attention={s.key === "needs"} mk={s.key} />
+                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={lensCount(s.key, list.length, stripCount)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}
                 {s.key === "seen" && canSettleMerged && !p.list.selecting ? (
                   <Button
