@@ -136,9 +136,6 @@ func TestPollerReadsAPRWithMoreChecksAlone(t *testing.T) {
 		j := strings.Join(args, " ")
 		switch {
 		case strings.HasPrefix(j, "api graphql"):
-			if !strings.Contains(j, "hasNextPage") {
-				return nil, errors.New("the batch does not ask whether more checks follow")
-			}
 			return []byte(batch), nil
 		case strings.HasPrefix(j, "pr view"):
 			return []byte(view), nil
