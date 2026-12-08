@@ -165,6 +165,12 @@ export function useKeyboard(c: Pick<ReturnType<typeof useAppState>, "store" | "s
         e.preventDefault();
         if (zone === "thread" && view?.mode === "open") document.getElementById("composer")?.focus();
         else if (sel) openThread(sel, "open");
+        // V0.home-next-decision: with no thread open and no row marked, Enter does the status screen's card: it opens
+        // the thread the card shows (read from the screen, so the key does what the owner sees).
+        else if (!view) {
+          const next = document.querySelector<HTMLElement>(".th .home .st-card")?.dataset.id;
+          if (next) openThread(next, "open");
+        }
         return;
       case " ":
         e.preventDefault();
