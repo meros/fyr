@@ -24,12 +24,12 @@ button.ptag{padding:0}
 .ftw{flex:none}
 .ftb{font:var(--t-prose);color:var(--ink);white-space:pre-wrap}
 .pfrow{flex:none;display:flex;gap:6px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.pfc{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:150px;height:26px;padding:0 9px 0 5px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);font:var(--t-meta-strong);color:var(--ink-muted);min-width:0}
+.pfc{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:150px;height:28px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);font:var(--t-meta-strong);color:var(--ink-muted);min-width:0}
 .pfc.on{border-color:var(--pc);color:var(--pc);background:color-mix(in srgb,var(--pc) 10%,transparent)}
 .pfc.on.quiet{max-width:260px}
 .pfc .pfq{flex:none;font-weight:400;color:var(--ink-muted)}
 .pfc.quiet:not(.on) .ell{opacity:.6}
-.pfx{flex:none;width:26px;height:26px;border-radius:var(--ui-radius-pill);background:var(--sunken);color:var(--ink-muted);font-size:var(--fs-15);line-height:26px;text-align:center}
+.pfx{flex:none;width:28px;height:28px;border-radius:var(--ui-radius-pill);background:var(--sunken);color:var(--ink-muted);font-size:var(--fs-15);line-height:28px;text-align:center}
 /* V0.170: the host mark: a circle (hosts) with the machine's glyph in the host's colour; squares are projects. */
 .hmark{flex:none;position:relative;display:inline-grid;place-items:center;width:var(--hs,16px);height:var(--hs,16px);border-radius:50%;background:color-mix(in srgb,var(--hc) 16%,transparent);color:var(--hc)}
 .hmark svg{width:calc(var(--hs,16px) * .62);height:calc(var(--hs,16px) * .62)}
@@ -41,7 +41,7 @@ button.ptag{padding:0}
 .frows .pfrow{border-bottom:0}
 .hfrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 12px 0}
 .hfrow:last-child{margin-bottom:6px}
-.hft{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 5px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:var(--raised);font:var(--t-meta-strong);font-variant-numeric:tabular-nums;color:var(--ink)}
+.hft{flex:none;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:var(--raised);font:var(--t-meta-strong);font-variant-numeric:tabular-nums;color:var(--ink)}
 .hft .hmark{pointer-events:none} /* the button's tooltip says what a click does; the mark's would cover it */
 .hft.off{background:none;color:var(--ink-faint)}
 .hft.off .hmark{filter:grayscale(1);opacity:.55}
@@ -52,7 +52,7 @@ button.ptag{padding:0}
 .fempty .fe2,.m-fempty .fe2{font:var(--tm-caption);color:var(--ink-muted)}
 .fempty .fe3{margin-top:6px}
 .plist{display:flex;flex-direction:column;gap:6px;min-width:0}
-.pq{height:34px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-body);min-width:0}
+.pq{height:32px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-body);min-width:0}
 .pls{display:flex;flex-direction:column;max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--ui-radius-s)}
 .pli{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;min-width:0}
 .pli:last-child{border-bottom:0}
@@ -92,7 +92,7 @@ button.ptag{padding:0}
 .srct{display:flex;gap:8px;align-items:baseline;min-width:0}
 .srcl{font:var(--t-meta);color:var(--ink-muted)}
 .srcl.mnote{color:var(--ink)} /* V0.model-choice: the project default that cannot run, said once under Model */
-.fline{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-mono-l);color:var(--ink);min-width:0}
+.fline{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-mono-l);color:var(--ink);min-width:0}
 .fline .ell{flex:1;min-width:0}
 .ppick{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);text-align:left;min-width:0}
 .pform{display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -102,7 +102,7 @@ button.ptag{padding:0}
 .setby{margin-left:8px;padding:1px 6px;border-radius:var(--ui-radius-xs);font:var(--t-badge);font-style:normal;color:var(--ink-muted);background:var(--sunken)}
 .phead{display:flex;align-items:center;gap:12px;min-width:0}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
-.sw{width:30px;height:30px;border-radius:var(--ui-radius-pill);background:var(--pc);box-shadow:inset 0 0 0 2px var(--raised)}
+.sw{width:32px;height:32px;border-radius:var(--ui-radius-pill);background:var(--pc);box-shadow:inset 0 0 0 2px var(--raised)}
 .sw.on{outline:2px solid var(--pc);outline-offset:2px}
 .qtimes{display:inline-flex;align-items:center;gap:6px;color:var(--ink-muted);flex-wrap:wrap}
 .qtime{display:inline-flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums}
@@ -140,7 +140,7 @@ button.ptag{padding:0}
 .pbrun .warn{color:var(--signal-ink)}
 .set.phone .pbrun{min-height:44px} /* the label is the switch's touch target */
 /* V0.playbook-probe-health: each field has its name over it; the probe's state has a dot and what it last printed */
-.pbf{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pbf{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pbl{font:var(--t-meta-strong);color:var(--ink-muted)}
 .pbstate{position:relative;padding-left:14px}
 .pbstate::before{content:"";position:absolute;left:0;top:5px;width:7px;height:7px;border-radius:50%;background:var(--ink-faint)}
@@ -163,12 +163,12 @@ button.pbp{cursor:pointer}
 .pbp.ask .pbp-n::before{background:var(--beam-icon,var(--harbour))}
 .pbp.bad .pbp-n::before{background:var(--signal-ink)}
 .pbp.bad{border-color:color-mix(in srgb,var(--signal-ink) 45%,var(--line))}
-.pbp-n em{font:var(--t-badge);font-style:normal;color:var(--ink-muted);padding:0 5px;border:1px solid var(--line);border-radius:var(--ui-radius-xs)}
-.pbp-w{font:var(--t-meta);color:var(--ink-muted);padding-left:13px}
+.pbp-n em{font:var(--t-badge);font-style:normal;color:var(--ink-muted);padding:0 4px;border:1px solid var(--line);border-radius:var(--ui-radius-xs)}
+.pbp-w{font:var(--t-meta);color:var(--ink-muted);padding-left:12px}
 .pbp.bad .pbp-w,.pbp.ask .pbp-w{color:var(--signal-ink)}
 @media (hover:hover){button.pbp:hover{background:var(--hover)}}
 .set.phone .pbp{min-height:44px} /* a touch target */
-.pbarea textarea,.pbadd input{border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:5px 10px;font:var(--t-body);min-width:0;max-width:100%;box-sizing:border-box}
+.pbarea textarea,.pbadd input{border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:4px 10px;font:var(--t-body);min-width:0;max-width:100%;box-sizing:border-box}
 .pbadd input{height:32px;padding:0 10px}
 .set.phone .pbarea textarea,.set.phone .pbadd input{font-size:var(--fs-16);line-height:22px;padding:10px 12px;min-height:44px}
 .pbarea textarea:focus-visible,.pbadd input:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}

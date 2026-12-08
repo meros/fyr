@@ -67,7 +67,7 @@ function Seg({ s }: { s: AgentSeg }) {
 }
 
 /** The pill. size "chip" sits in a header's chip row (24 px desktop, 28 px phone); "field" is a form's full-width
- *  control (34 px desktop, 48 px phone: a finger's size, the phone's stated difference). */
+ *  control (32 px desktop, 48 px phone: a finger's size, the phone's stated difference). */
 export function AgentPill(p: { segs: (AgentSeg | null)[]; size: "chip" | "field"; phone?: boolean }) {
   return (
     <span class={`agp ${p.size}${p.phone ? " ph" : ""}`} role="group" aria-label="Agent">

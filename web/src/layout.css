@@ -21,7 +21,7 @@
    to a row. (V0.quota-in-thread: the quota grid is gone from the rail.) */
 @container rail (max-height: 1010px){
   .rail .ri .k{display:none}
-  .rail .ri{padding:5px 0 4px}
+  .rail .ri{padding:4px 0 4px}
   .rail .brand{margin-bottom:4px}
   .rail .ri[data-sec]{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:4px;row-gap:1px}
   .rail .ri[data-sec] .l{flex-basis:100%}
@@ -29,11 +29,11 @@
 /* V0.137: Waiting for a slot. The place in the queue ("#2") stands where the state icon stands; on the desktop it is
    the grip (drag, or Alt+↑/↓). The deploy's own tests sit pinned on top. On the phone the one Reorder mode adds ↑, ↓
    and a handle beside each row (touch: no drag handle beside a swipe row, no hover). */
-.sqn{justify-self:center;grid-row:1;min-width:22px;height:18px;padding:0 3px;display:inline-grid;place-items:center;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink-muted);font:var(--t-badge);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sqn{justify-self:center;grid-row:1;min-width:22px;height:18px;padding:0 4px;display:inline-grid;place-items:center;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink-muted);font:var(--t-badge);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sqn.grip{width:auto;cursor:grab;letter-spacing:0;font:var(--t-badge);line-height:1;font-variant-numeric:tabular-nums}
 .sqn.grip:hover{background:var(--select);color:var(--ink)}
 .sqn.pin{background:transparent;border:1px solid var(--line)}
-.sqp{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:10px;align-items:center;min-height:30px;padding:4px 8px;font:var(--t-meta);color:var(--ink-muted)}
+.sqp{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:10px;align-items:center;min-height:32px;padding:4px 8px;font:var(--t-meta);color:var(--ink-muted)}
 .sqp.m{min-height:44px;padding:4px 16px}
 .sqp .sqk{font:var(--t-mono-s);color:var(--ink-faint)}
 .sqhn{padding:6px 8px 2px;font:var(--t-mono-s);font-weight:500;color:var(--ink-faint)}
@@ -53,7 +53,7 @@
 .sys-msg{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}
 .sys-msg .icw{display:inline-flex;flex:none}
 .sys-acts{display:flex;flex-wrap:wrap;gap:6px;flex:none;align-items:center;max-width:100%}
-.sys[data-quota-out] .btn{flex:none;height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
+.sys[data-quota-out] .btn{flex:none;height:28px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
 
 /* V0.149: the Run card, desktop and phone. The command wraps at any character and never scrolls sideways. */
 .runc{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:680px;padding:10px 12px;border-radius:var(--ui-radius-s);border:1px solid var(--line);background:var(--raised);border-left:3px solid var(--beam)}
@@ -85,7 +85,7 @@
 
 /* 1. The row (desktop and phone, web/src/row-ui.tsx): the word and the use start the second line. */
 .tund{color:var(--beam-ink);font-weight:500}
-.tund .und-ic{vertical-align:-2px;margin-right:3px}
+.tund .und-ic{vertical-align:-2px;margin-right:4px}
 
 /* Decision 0032: the memory guard's chart (Settings → Hosts → a host). Short memory is a wash, a freeze is hatched in the beam
    colour, the lane's line is the work running. Tokens only, so it follows the theme. */
@@ -106,7 +106,7 @@
 
 /* 2. The rail: the use Fyr did not admit is a hatched part of the host's meter. */
 /* who it is: a button under the meter (desktop only: the phone has no rail, V0.99 (3)) */
-.rail .rund{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:30px;height:14px;padding:0 3px;border-radius:var(--ui-radius-s);background:var(--beam-wash);color:var(--beam-ink);font:var(--t-readout);font-weight:600;font-family:var(--mono);cursor:pointer}
+.rail .rund{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:30px;height:14px;padding:0 4px;border-radius:var(--ui-radius-s);background:var(--beam-wash);color:var(--beam-ink);font:var(--t-readout);font-weight:600;font-family:var(--mono);cursor:pointer}
 .rail .rund svg{flex:none}
 
 
@@ -125,18 +125,18 @@
 .lftb-b{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .lftb-b .err{color:var(--signal-ink)}
 .lftb-a{display:flex;gap:6px;flex:none;align-items:center}
-.lftb .btn{height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
+.lftb .btn{height:28px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
 /* V0.waits-strip: what the agent waits for, above the composer (waits-ui.tsx), one row per watch */
 .wtsb{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px 24px;background:var(--sunken);border-top:1px solid var(--line);font:var(--t-meta);color:var(--ink-muted)}
 .wtsb-r{display:flex;align-items:center;gap:10px}
 .wtsb-b{flex:1;min-width:0;overflow-wrap:anywhere}
-.wtsb .btn{flex:none;height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
+.wtsb .btn{flex:none;height:28px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
 .rail .rlft{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:14px;padding:0 4px;border:0;border-radius:var(--ui-radius-s);background:var(--line);color:var(--ink-muted);font:var(--t-readout);font-weight:600;font-family:var(--mono);cursor:pointer}
 /* the line in the conversation: what Fyr told the agent */
 .ql.und .qlh{color:var(--beam-ink)}
 
 /* 4. Settings -> Automation -> Heavy jobs. */
-.sr-t .und-ic{vertical-align:-2px;margin-right:5px}
+.sr-t .und-ic{vertical-align:-2px;margin-right:4px}
 .sr .cmd{font:var(--t-mono);color:var(--ink);overflow-wrap:anywhere}
 .sr.col .inl .btn{flex:none}
 .sr .unit{font:var(--t-meta);color:var(--ink-muted);white-space:nowrap}
@@ -148,7 +148,7 @@
 .sr .inl input.mono{font:var(--t-mono)}
 
 /* the rail's host: the meter and the button under it are one block; the button is outside the ring's role=img */
-.rail .rldw{display:flex;flex-direction:column;align-items:center;gap:3px;max-width:100%}
+.rail .rldw{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:100%}
 .rail .rldx{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:66px}
 .rail .rldx>*{min-width:0;padding:0 4px}
 .rail .rldx:empty{display:none}
@@ -168,8 +168,8 @@
 .hm.warm{--lv:var(--beam-mark)}
 .hm.hot{--lv:var(--signal-ink)}
 .hmn{display:flex;align-items:center;gap:4px;min-width:0;font:var(--t-micro);font-family:var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hostc .hmark{margin-left:-3px}
-.hmr{display:grid;grid-template-columns:17px minmax(8px,1fr) auto;align-items:center;column-gap:3px;font:var(--t-readout);color:var(--ink-faint);cursor:default;font-variant-numeric:tabular-nums}
+.hostc .hmark{margin-left:-4px}
+.hmr{display:grid;grid-template-columns:17px minmax(8px,1fr) auto;align-items:center;column-gap:4px;font:var(--t-readout);color:var(--ink-faint);cursor:default;font-variant-numeric:tabular-nums}
 .hmb{display:flex;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .hmb i{display:block;flex:none;height:100%}
 .hmr.ld .hmb i{background:var(--lv)}
@@ -180,7 +180,7 @@
 .hmr.hot .hmv{color:var(--signal-ink);font-weight:600}
 .hmv em{font-style:normal}
 .hmo{font:var(--t-readout);color:var(--ink-faint);font-variant-numeric:tabular-nums}
-.rail .rmid{padding:0 3px;gap:10px}
+.rail .rmid{padding:0 4px;gap:10px}
 .rail .rmid::-webkit-scrollbar{display:none}
 .rail .rmid>.rld{flex-direction:column;align-items:center;gap:8px}
 .rail .rmid .rldw{align-items:center}
@@ -304,12 +304,12 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
    .phone: the phone's sizes (44 px targets, one column of tiles, a step larger type: touch on a 360 px screen). */
 .home{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .st-body{flex:1;min-height:0;overflow-y:auto;padding:28px 36px 16px;width:100%;max-width:880px;margin:0 auto;box-sizing:border-box}
-.st-head{margin-bottom:22px}
+.st-head{margin-bottom:24px}
 .st-day{margin:0;font:var(--t-title);color:var(--ink)}
 .st-day .tnum{color:var(--ink-muted);font-weight:500}
 .st-sum{margin:2px 0 0;color:var(--ink-muted)}
 .st-sum.att{color:var(--beam-ink)}
-.st-blk{margin-bottom:22px}
+.st-blk{margin-bottom:24px}
 .st-bh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font:var(--t-badge);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}
 .st-more{font:var(--t-meta-strong);letter-spacing:0;text-transform:none;color:var(--harbour)}
 .st-more:hover{text-decoration:underline}
@@ -329,15 +329,15 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 @keyframes st-pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.st-dot{animation:none}}
 .st-meta{font:var(--t-tiny);color:var(--ink-faint);font-variant-numeric:tabular-nums}
-.st-calm{padding:16px;margin-bottom:22px;border:1px dashed var(--line);border-radius:var(--ui-radius-s);color:var(--ink-muted);text-align:center}
+.st-calm{padding:16px;margin-bottom:24px;border:1px dashed var(--line);border-radius:var(--ui-radius-s);color:var(--ink-muted);text-align:center}
 .st-log{list-style:none;margin:0;padding:0}
-.st-ev{display:flex;gap:10px;width:100%;padding:5px 0;border-bottom:1px solid var(--line);color:var(--ink);min-width:0}
+.st-ev{display:flex;gap:10px;width:100%;padding:4px 0;border-bottom:1px solid var(--line);color:var(--ink);min-width:0}
 .st-ev:hover{background:var(--sunken)}
 .st-ev time{flex:none;width:44px;font:var(--t-mono-s);color:var(--ink-faint)}
 .st-k{font-weight:500}
 .st-k.merged,.st-k.done,.st-k.settled{color:var(--calm)}
 .st-k.failed{color:var(--signal-ink)}
-.st-lmore{padding:5px 0 0 54px;color:var(--ink-faint);font-size:var(--fs-12)}
+.st-lmore{padding:4px 0 0 54px;color:var(--ink-faint);font-size:var(--fs-12)}
 .st-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .st-num{display:flex;flex-direction:column;min-width:0;padding:8px 12px;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s)}
 .st-num b{font:var(--t-title);color:var(--ink)}
@@ -387,19 +387,19 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lcv{display:flex;align-items:center;gap:8px;min-width:0}
 .lcv b{font:var(--t-strong);color:var(--ink);min-width:0}
 .lcv b.mono{font-family:var(--mono)}
-.lcl{display:inline-flex;align-items:center;gap:5px;font:var(--t-meta-strong);font-weight:600;color:var(--lv);white-space:nowrap}
+.lcl{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta-strong);font-weight:600;color:var(--lv);white-space:nowrap}
 .lcl::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lv)}
 .lcv b+.lcl{margin-left:auto}
 .lcs{margin:0;font:var(--t-copy);color:var(--ink)}
 .lcsec{display:flex;flex-direction:column;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
 .lcsec.first:first-child{padding-top:0;border-top:0}
 /* V0.hover-cards: a list section (the rail's undeclared threads, leftover processes): value and note on one line */
-.lclist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+.lclist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
 .lclist li{display:flex;flex-wrap:wrap;column-gap:8px;min-width:0;font:var(--t-meta)}
 .lclist li .lcval{min-width:0;overflow-wrap:anywhere}
 .lclist li.hot .lcval,.lcsec dd.hot .lcval{color:var(--signal-ink);font-weight:600}
 .lcsec h4{margin:0;font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
-.lcsec dl{margin:0;display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);column-gap:12px;row-gap:3px}
+.lcsec dl{margin:0;display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);column-gap:12px;row-gap:4px}
 /* a label wraps only past 45 % of the card (a provider's long window name); a short one stays on one line */
 .lcsec dt{font:var(--t-meta);color:var(--ink-muted);min-width:0;overflow-wrap:anywhere}
 .lcsec dd{margin:0;display:flex;flex-wrap:wrap;column-gap:8px;min-width:0;font:var(--t-meta)}
@@ -423,9 +423,9 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .ftip{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--on-night);
   z-index:90;max-width:min(320px,calc(100vw - 16px));pointer-events:none;display:none}
 .ftip.on{display:block} /* never takes a press: a click meant for the button under it still lands there */
-.ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:5px 9px 6px;font:var(--t-meta-strong);letter-spacing:.005em;
+.ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:4px 8px 6px;font:var(--t-meta-strong);letter-spacing:.005em;
   box-shadow:0 4px 14px rgba(20,14,8,.18),0 1px 3px rgba(20,14,8,.14);white-space:pre-line;overflow-wrap:anywhere;
-  display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:3px;text-wrap:pretty}
+  display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:4px;text-wrap:pretty}
 .ftip-t{min-width:0}
 .ftip-k{display:inline-flex;align-items:center;gap:4px;color:color-mix(in srgb,var(--on-night) 62%,transparent);font-weight:400;white-space:nowrap;margin-left:auto}
 .ftip-k kbd{font:var(--t-mono-s);font-weight:500;min-width:16px;padding:0 4px;border-radius:var(--ui-radius-xs);background:color-mix(in srgb,var(--on-night) 14%,transparent);
@@ -454,7 +454,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 /* V0.next-step-chips: the optional next steps, chips under the agent's newest message */
 .nsteps{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;max-width:680px}
 .nsteps-b{display:flex;flex-wrap:wrap;gap:6px}
-.nstep{display:inline-flex;align-items:center;max-width:100%;min-height:30px;padding:4px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);font:var(--t-label);color:var(--ink);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.nstep{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);font:var(--t-label);color:var(--ink);text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .nstep:hover{border-color:var(--harbour);color:var(--harbour)}
 .nstep.run{font-family:var(--ui)}
 .nstep.settle{border-color:var(--harbour);color:var(--harbour)}
@@ -468,16 +468,16 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .ags+.ags{box-shadow:inset 1px 0 0 var(--line)}
 .ags.agv{flex-shrink:2}
 .ags.agm{font-family:var(--ui);font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums}
-.ags.age{flex:none;gap:5px}
+.ags.age{flex:none;gap:4px}
 .ags .agt{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ags.pick{cursor:pointer}
 .ags.pick:hover{background:var(--select)}
 .ags.pick select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
-.agb{display:inline-flex;align-items:flex-end;gap:1.5px;height:10px;flex:none}
+.agb{display:inline-flex;align-items:flex-end;gap:2px;height:10px;flex:none}
 .agb i{width:3px;border-radius:1px;background:var(--line-strong)}
 .agb i.on{background:currentColor}
 .ags.age .agb{color:var(--ink)}
-.agp.field{display:flex;width:100%;height:34px;border-radius:var(--ui-radius-s);border:1px solid var(--line-strong);background:var(--raised);font:var(--t-body);color:var(--ink);--knock:var(--raised)}
+.agp.field{display:flex;width:100%;height:32px;border-radius:var(--ui-radius-s);border:1px solid var(--line-strong);background:var(--raised);font:var(--t-body);color:var(--ink);--knock:var(--raised)}
 .agp.field .ags{flex:1 1 0;padding:0 10px}
 .agp.field .ags.age{flex:0 0 auto;min-width:96px}
 .agp.field .ags.pick::after{content:"";margin-left:auto;flex:none;width:5px;height:5px;border:solid var(--ink-faint);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
@@ -504,7 +504,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
    is in the title and in Details), and the effort is its meter alone (the level's name is in Details). */
 .agp.ph.chip .ags.agm{flex-shrink:0}
 .agp.ph.chip .ags.agv{min-width:24px}
-.agp.ph.chip:has(.ags.agm .agt:not(:empty)) .ags.agv{padding:0 7px}
+.agp.ph.chip:has(.ags.agm .agt:not(:empty)) .ags.agv{padding:0 8px}
 .agp.ph.chip:has(.ags.agm .agt:not(:empty)) .ags.agv .agt{display:none}
 .agp.ph.chip .ags.age .agt{display:none}
 /* V0.agent-pill on V0.model-choice: New thread's provider · model is one part over one choice; a hairline inside it
@@ -525,7 +525,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .invc-n{margin-top:4px}
 .invc-n .err{color:var(--signal-ink)}
 .invc-a{display:flex;gap:6px;margin-top:6px}
-.invc .btn{height:26px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
+.invc .btn{height:28px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
 /* V0.arrived-from: the bar after an answer moved the owner to this thread. It slides in with a wash that fades, so
    the switch is seen; the phone's (.m) buttons are 44 px for touch. */
 .arrived{flex:none;display:flex;align-items:center;gap:10px;padding:8px 24px;background:var(--harbour-wash);border-bottom:1px solid var(--line);font-size:var(--fs-13);animation:arr-in .35s ease-out,arr-wash 2.4s ease-out}
@@ -533,8 +533,8 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .arrived .arr-tx{flex:1;display:flex;gap:6px;min-width:0;align-items:baseline;color:var(--ink-muted)}
 .arrived .arr-tx b{color:var(--ink);font-weight:600;flex:0 1 auto}
 .arrived .arr-tx span{flex:0 1 auto}
-.arrived button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:var(--ui-radius-xs);padding:3px 10px;font:inherit;cursor:pointer;flex:none}
-.arrived .arr-x{border-color:transparent;background:none;color:var(--ink-muted);padding:3px 6px}
+.arrived button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:var(--ui-radius-xs);padding:4px 10px;font:inherit;cursor:pointer;flex:none}
+.arrived .arr-x{border-color:transparent;background:none;color:var(--ink-muted);padding:4px 6px}
 .arrived.m{padding:6px 12px}
 .arrived.m .arr-tx{flex-direction:column;gap:0;align-items:stretch}
 .arrived.m .arr-tx>*{min-width:0}
