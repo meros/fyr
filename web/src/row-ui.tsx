@@ -6,6 +6,7 @@ import { useContext, useMemo } from "preact/hooks";
 import type { Change, ChangeNeed, Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
+import { DecisionPrimary } from "./decision-ui.tsx";
 import { ThreadJob, ThreadUseChip, ThreadService, ThreadSlot, useRowLoad } from "./load-ui.tsx";
 import { ThreadHeavy } from "./heavy-queue-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "./undeclared-ui.tsx";
@@ -290,29 +291,34 @@ function NeedButton({ t, change, need }: { t: Thread; change: Change; need: Chan
   return (
     <span class="rneed">
       <span class="beamdot" aria-hidden="true" />
-      <button
-        class={`btn sm${canMerge ? " p" : ""}`}
-        title={look.line}
-        onClick={(e) => {
-          if (!canMerge) return; // Answer: the row's own click opens the thread
-          e.stopPropagation();
-          // V0.dialogs-review: the row's Merge always asks first (a press in a list is easy to make by mistake), in the Merge dialog every merge asks in.
-          const args = pressArgs(change.id, merge!, need.head);
-          void askMerge({
-            number: change.pr?.number,
-            title: change.pr?.title ?? change.title,
-            repo: change.pr?.repo,
-            sha: need.head,
-            sensitive: change.sensitive || undefined,
-            run: async () => {
-              const r = await api.command(t.hostId, "action.run", t.id, args);
-              return r.ok ? null : (r.error ?? "The merge did not start.");
-            },
-          });
-        }}
-      >
-        {look.button}
-      </button>
+      {canMerge ? (
+        // V0.one-decision: the row's Merge is the decision's default, the same night primary as the card's
+        <DecisionPrimary
+          label={look.button}
+          title={look.line}
+          onClick={(e) => {
+            e.stopPropagation();
+            // V0.dialogs-review: the row's Merge always asks first (a press in a list is easy to make by mistake), in the Merge dialog every merge asks in.
+            const args = pressArgs(change.id, merge!, need.head);
+            void askMerge({
+              number: change.pr?.number,
+              title: change.pr?.title ?? change.title,
+              repo: change.pr?.repo,
+              sha: need.head,
+              sensitive: change.sensitive || undefined,
+              run: async () => {
+                const r = await api.command(t.hostId, "action.run", t.id, args);
+                return r.ok ? null : (r.error ?? "The merge did not start.");
+              },
+            });
+          }}
+        />
+      ) : (
+        // Answer: the row's own click opens the thread
+        <button class="btn sm" title={look.line}>
+          {look.button}
+        </button>
+      )}
     </span>
   );
 }

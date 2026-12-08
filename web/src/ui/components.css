@@ -842,7 +842,6 @@
 .ui-card.runc .runc-why { flex: 1 1 14em; min-width: 0; font: var(--t-copy); color: var(--ui-ink-muted); overflow-wrap: anywhere; }
 .ui-card.runc > .ui-card-b.runc-body { padding: 10px 12px; gap: 6px; }
 .ui-card.runc > .ui-card-f.runc-b,
-.ui-card.runc > .ui-card-f.runc-dock { padding: 8px 12px; gap: 6px; }
 .ui-card.runc .runc-res { align-self: flex-start; }
 .ui-card.runc.prose { margin: 8px 0; max-width: 680px; }
 .msgw:not(.proc) .ui-card.runc.prose { margin: 10px 0; }

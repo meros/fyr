@@ -3,13 +3,14 @@ import { approvalView } from "./approval-view.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
-import { CHANGE, CHANGE_DESC } from "./decline.ts";
 import { ChangeLine } from "./decline-ui.tsx";
 import { useState } from "preact/hooks";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";import { GITHUB_MERGE } from "./workflow-scope.ts";
+import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";
+import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
+import { cardKeys, DecisionActions, DecisionHead, SuggestedMark } from "./decision-ui.tsx";
 
 
 interface CardProps {
@@ -96,7 +97,7 @@ function ApprovalFieldRow({ f }: { f: ApprovalField }) {
 /** V0.readable-approvals: the human-readable body of an approval card, shared between desktop and phone.
  *  V0.tool-approval-judge: the sandbox badge and the judge's note stand above it on both fronts.
  *  The raw tool name and full JSON input stay behind Details. */
-export function ApprovalBody({ a, host, cls = "" }: { a: ApprovalText; host?: string; cls?: string }) {
+export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host?: string; /** V0.one-decision: who asked, in Details now that the head line does not say it */ who?: string; cls?: string }) {
   const hasInput = Object.keys(a.details.input).length > 0;
   const whereLine = [a.where ? `in ${a.where}` : "", host ? `on ${host}` : ""].filter(Boolean).join(" · ");
   const metaLine = [a.details.tool || "tool", a.details.cwd ? `in ${a.details.cwd}` : "", host ? `on ${host}` : ""].filter(Boolean).join(" · ");
@@ -125,7 +126,7 @@ export function ApprovalBody({ a, host, cls = "" }: { a: ApprovalText; host?: st
       {a.showWhere && whereLine && <div class="appr-where ell">{whereLine}</div>}
       <details class="eff-det">
         <summary>Details</summary>
-        <div class="eff-who">{metaLine}</div>
+        <div class="eff-who">{who ? `${who[0].toUpperCase()}${who.slice(1)} · ${metaLine}` : metaLine}</div>
         {hasInput && <CodeWell>{JSON.stringify(a.details.input, null, 2)}</CodeWell>}
       </details>
     </div>
@@ -140,12 +141,16 @@ export function DecisionCard(p: CardProps) {
   if (d.kind === "ask") return p.card && p.card.decisionId === d.id ? <AskCard {...p} card={p.card} /> : null;
   const v = approvalView(d, { cwd: p.cwd, host: p.host, changes: p.changes }, p.pr);
   const { approval: a, effect: x } = v;
+  // V0.one-decision: one head line ("Merge #4170 · CI green · approved"), the choices as one row of buttons, the
+  // default the night primary; Enter takes it only while the owner has put the focus on the card.
+  const choices = decisionChoices(v);
+  const lead = decisionLead(v, p.pr);
+  const choose = (id: ChoiceId) => (id === "yes" ? p.onAllow(d, true) : id === "no" ? p.onAllow(d, false) : setChg(change ? null : { id: d.id, text: "" }));
   return (
-    <Card as="div" tone="beam" elevation="float" class="ask">
+    <Card as="div" tone="beam" elevation="float" class="ask dcard" aria-label={decisionHead(v, p.pr)} {...cardKeys(choices, choose)}>
       <CardHeader raw class="ah">
         <StateIcon state="asking" size={14} />
-        <b>{v.label}</b>
-        <span class="ell">{asker(d)}</span>
+        <DecisionHead text={decisionHead(v, p.pr)} />
         {p.more > 0 && (
           <Badge tone="beam" variant="soft" class="ml">
             +{p.more} more
@@ -153,37 +158,12 @@ export function DecisionCard(p: CardProps) {
         )}
       </CardHeader>
       <CardBody class="ab">
-        <div class="q">{v.title}</div>
+        {lead && <div class="q">{lead}</div>}
         <div class="payload">
-          {a && <ApprovalBody a={a} host={v.host} />}
+          {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
           {x && <EffectBody d={d} x={x} />}
         </div>
-        <div class={cx("ui-opt-grid grid4", v.change && "chg3")}>
-          {v.github ? (
-            // V0.workflow-scope: Fyr cannot merge it; the owner's yes is GitHub's own Merge, one press away
-            <a class="ui-opt op ghm" href={v.github.url} target="_blank" rel="noreferrer">
-              <span class="a ell">{GITHUB_MERGE}</span>
-              <span class="d">{v.github.why}</span>
-            </a>
-          ) : (
-            <button type="button" class="ui-opt op" onClick={() => p.onAllow(d, true)}>
-              <span class="a ell">{v.yes}</span>
-              <Kbd>1</Kbd>
-              {v.yesDesc && <span class="d">{v.yesDesc}</span>}
-            </button>
-          )}
-          <button type="button" class="ui-opt op" onClick={() => p.onAllow(d, false)}>
-            <span class="a ell">{v.no}</span>
-            <Kbd>2</Kbd>
-            <span class="d">{v.noDesc}</span>
-          </button>
-          {v.change && (
-            <button type="button" class={cx("ui-opt op decl-op", change && "on")} aria-expanded={!!change} onClick={() => setChg(change ? null : { id: d.id, text: "" })}>
-              <span class="a ell">{CHANGE}</span>
-              <span class="d">{CHANGE_DESC}</span>
-            </button>
-          )}
-        </div>
+        <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} />
         {change && <ChangeLine value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
       </CardBody>
     </Card>
@@ -229,20 +209,27 @@ function AskCard(p: CardProps & { card: CardState }) {
         <div class="q">{q.question}</div>
         {/* V0.composer-focus-reach (3): the options are a radio group (checkboxes for multi-select), as the phone's are */}
         <div class="ui-opt-grid grid4" role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question}>
-          {q.options.map((o, i) => (
-            <button
-              type="button"
-              class={cx("ui-opt op", picks.includes(o.label) && "on")}
-              role={q.multiSelect ? "checkbox" : "radio"}
-              aria-checked={picks.includes(o.label)}
-              title={`${o.label}${o.description ? `\n${o.description}` : ""}`}
-              onClick={() => p.onCard((cs) => pick(cs, d, i))}
-            >
-              <span class="a ell">{o.label}</span>
-              <Kbd>{i + 1}</Kbd>
-              <span class="d">{o.description ?? ""}</span>
-            </button>
-          ))}
+          {q.options.map((o, i) => {
+            // V0.one-decision: the option the agent suggests says so, in a small mark beside its label
+            const look = optionLook(o);
+            return (
+              <button
+                type="button"
+                class={cx("ui-opt op", picks.includes(o.label) && "on", look.suggested && "sugg")}
+                role={q.multiSelect ? "checkbox" : "radio"}
+                aria-checked={picks.includes(o.label)}
+                title={`${look.label}${look.suggested ? " (suggested)" : ""}${o.description ? `\n${o.description}` : ""}`}
+                onClick={() => p.onCard((cs) => pick(cs, d, i))}
+              >
+                <span class="a ell">
+                  {look.label}
+                  {look.suggested && <SuggestedMark />}
+                </span>
+                <Kbd>{i + 1}</Kbd>
+                <span class="d">{o.description ?? ""}</span>
+              </button>
+            );
+          })}
           <button
             type="button"
             class={cx("ui-opt op", !!other && "on")}

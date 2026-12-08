@@ -66,7 +66,7 @@ const DESTROYS = [
   ".hq-acts .btn.danger", ".chg", ".chg-st.deleted", ".chg-n .d", ".dl.del .sg", ".prv-size .d",
 ];
 const NEEDS_YOU = [
-  ".s-ask", ".chneed", ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-dock", ".und-ic", ".tund",
+  ".s-ask", ".chneed", ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-anchor-go", ".runc-anchor:hover" /* V0.one-decision: the line that points at a waiting Run card */, ".und-ic", ".tund",
   ".rail .rund", ".undb", ".undb-b b", ".ql.und .qlh", ".st-mvt small b", ".m-bdg", ".m-ah", ".m-ah b", ".m-dots i", ".m-dots i.on", ".m-lsheet .mlsl li.und", ".ri.att .n", ".sti.att,.sti.att .stc",
   ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge", ".ah:not(.ui-card-h),.m-ah:not(.ui-card-h)",
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,

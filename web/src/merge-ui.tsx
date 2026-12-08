@@ -138,7 +138,9 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
         <button ref={cancel} class="btn" onClick={() => onDone(false)}>
           Cancel{!phone && <kbd>Esc</kbd>}
         </button>
-        <button ref={btn} class={`btn p${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
+        {/* V0.one-decision: a merge cannot be undone, so it is confirmed, and the confirm looks unlike an approve (the night
+            primary): amber, the colour of a decision; red when the agent marked it sensitive */}
+        <button ref={btn} class={`btn p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
           {sending ? "Merging…" : mergeConfirm(a, method)}
           {/* the key hint only where Enter merges: a sensitive merge starts on Cancel, and Enter there cancels */}
           {!phone && !sending && !a.sensitive && <kbd>⏎</kbd>}

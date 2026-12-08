@@ -1,0 +1,102 @@
+// V0.one-decision: the one row of choices of every decision, on the desktop and the phone: the thread's merge ask,
+// approval and effect cards, shaped like the Run card's buttons (the audit's best surface). The safe default is the
+// night primary; the rest are secondary; a sensitive yes is red and is no default. Enter on the card takes the
+// default only while the card has the focus (decision.ts cardEnter): the card never takes the focus by itself (U26).
+// The phone differs in its stylesheet only (44 px targets, touch size) and in the one line under the buttons that
+// says what the secondary choices do, since it has no hover to show their titles.
+
+import type { ComponentChildren } from "preact";
+import { cardEnter, type ChoiceId, type DecisionChoice } from "./decision.ts";
+import { GITHUB_MERGE } from "./workflow-scope.ts";
+import type { GitHubMerge } from "./workflow-scope.ts";
+import { Button, Kbd, cx } from "./ui/index.ts";
+
+/** The buttons: the default first, then the others; a GitHub-only merge leads with its link. `open` marks Change… while
+ *  its line is open. `phone`: no key hints (no keyboard), and the secondaries' words in one line under the row. */
+export function DecisionActions({ choices, github, open, phone, onChoose }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; onChoose(id: ChoiceId): void }) {
+  const notes = phone ? choices.filter((c) => !c.primary && c.desc) : [];
+  return (
+    <div class="dec">
+      <div class="runc-b dec-b">
+        {github && (
+          // V0.workflow-scope: Fyr cannot merge it; the owner's yes is GitHub's own Merge, one press away
+          <a class="ui-btn primary sm btn sm p dec-gh" href={github.url} target="_blank" rel="noreferrer" title={github.why}>
+            {GITHUB_MERGE}
+          </a>
+        )}
+        {choices.map((c) => (
+          <Button
+            key={c.id}
+            variant={c.danger ? "danger" : c.primary ? "primary" : "default"}
+            size="sm"
+            class={cx("btn sm dec-op", c.primary && "p", c.danger && "bad", c.id === "change" && "decl-op", open === c.id && "on")}
+            data-choice={c.id}
+            data-default={c.primary ? "" : undefined}
+            aria-expanded={c.id === "change" ? open === "change" : undefined}
+            title={c.desc || undefined}
+            onClick={() => onChoose(c.id)}
+          >
+            <span class="a">{c.label}</span>
+            {!phone && c.key && <Kbd>{c.primary ? `${c.key} ↵` : c.key}</Kbd>}
+          </Button>
+        ))}
+      </div>
+      {github && <p class="dec-note">{github.why}</p>}
+      {notes.length > 0 && (
+        <p class="dec-note">
+          {notes.map((c, i) => (
+            <>
+              {i > 0 && " "}
+              <b>{c.label}:</b> {lowerFirst(c.desc)}
+            </>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function lowerFirst(s: string): string {
+  return s ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
+/** The card's keyboard: Enter on the card itself (focused by the owner's click or Tab) takes the default. A button or
+ *  a field inside takes Enter itself; nothing here moves the focus. */
+export function cardKeys(choices: readonly DecisionChoice[], onChoose: (id: ChoiceId) => void) {
+  return {
+    tabIndex: 0,
+    onKeyDown(e: KeyboardEvent) {
+      const id = cardEnter({ key: e.key, repeat: e.repeat, isComposing: e.isComposing, onCard: e.target === e.currentTarget }, choices);
+      if (!id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onChoose(id);
+    },
+  };
+}
+
+/** The head line of a decision card, shared by both fronts' headers. */
+export function DecisionHead({ text, children }: { text: string; children?: ComponentChildren }) {
+  return (
+    <>
+      <b class="dec-h ell">{text}</b>
+      {children}
+    </>
+  );
+}
+
+/** V0.one-decision: the small mark on the option the agent suggests, the same on both fronts. */
+export function SuggestedMark() {
+  return <span class="dec-sugg">suggested</span>;
+}
+
+/** V0.one-decision: a decision's default where a list shows it alone (an inbox row's Merge, the board's Merge all
+ *  green): the same night primary as the card's. A merge cannot be undone, so these still ask in the Merge dialog,
+ *  whose confirm looks unlike this approve (merge-ui.tsx). */
+export function DecisionPrimary({ label, title, disabled, onClick, class: cls }: { label: string; title?: string; disabled?: boolean; onClick(e: MouseEvent): void; class?: string }) {
+  return (
+    <Button variant="primary" size="sm" class={cx("btn sm p dec-op", cls)} data-default="" title={title} disabled={disabled} onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
