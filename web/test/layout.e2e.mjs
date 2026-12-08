@@ -368,6 +368,7 @@ const MEASURE = `(() => {
     bar: rect('.m-bn .m-bnew'),
     composer: rect('.m-cmp'),
     commit: rect('.m-abar .m-bt'),
+    choices: rect('.m-ask .dec-b'),
     sheet: rect('.m-sheet'),
     // V0.board-view: a change card's actions are behind its ⋯; the board's cards say no raw repo id, no red box.
     chmenu: [...document.querySelectorAll('.chc .mmenu-b')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, right: r.right }; }),
@@ -626,6 +627,7 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
     ["bottom bar", m.bar],
     ["composer", m.composer],
     ["commit button", m.commit],
+    ["decision buttons", m.choices],
     ["last sheet item", m.sheetItem],
     ["attachment chips", m.chips],
     ["camera button", m.camera],
@@ -1939,7 +1941,9 @@ section("V0.tooltips", async ({ send, evaluate, navigate, waitFor, key, tapCente
 for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.149 ${front}`, async ({ send, evaluate, navigate, openScreen, tapCenter, waitFor, shot }) => {
 try {
   const url = "?mock=rail&runs=1&open=t_run";
-  const ready = "document.querySelectorAll('.convo-in .runc:not(.prose)').length === 2 && !!document.querySelector('.runc.prose') && !!document.querySelector('.dockrun')";
+  // V0.one-decision: the waiting request is one anchor line in the conversation (its card is in the dock), and the
+  // agent's Copy-only block of the same command is folded to one line.
+  const ready = "document.querySelectorAll('.convo-in .runc:not(.prose)').length === 1 && !!document.querySelector('.convo-in .runc-anchor') && !!document.querySelector('.runc-fold') && !!document.querySelector('.dockrun')";
   if (front === "desktop") {
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
@@ -1949,25 +1953,29 @@ try {
     const cards = [...document.querySelectorAll('.runc')];
     const cmds = [...document.querySelectorAll('.runc-cmd')];
     const btns = [...document.querySelectorAll('.runc-b button')].filter((b) => b.getBoundingClientRect().height > 0);
-    const first = document.querySelector('.convo-in .runc:not(.prose)');
+    const first = document.querySelector('.convo-in .runc-anchor');
+    const fold = document.querySelector('.convo-in .runc-fold');
+    if (fold) fold.open = true;
     return {
       vw: innerWidth, wide: document.documentElement.scrollWidth > innerWidth,
       sideways: cmds.filter((c) => c.scrollWidth > c.clientWidth + 1).length,
       outside: cards.filter((c) => { const b = c.getBoundingClientRect(); return b.width > 0 && (b.left < -0.5 || b.right > innerWidth + 0.5); }).length,
       minH: Math.min(...btns.map((b) => b.getBoundingClientRect().height)),
-      title: first?.querySelector('.runc-t')?.textContent ?? '', why: first?.querySelector('.runc-why')?.textContent ?? '',
-      cmd: first?.querySelector('.runc-cmd')?.textContent ?? '', labels: [...first.querySelectorAll('.runc-b button')].map((b) => b.textContent),
-      docked: first?.querySelector('.runc-dock')?.textContent ?? '',
+      title: first?.querySelector('b')?.textContent ?? '', why: first?.querySelector('.ell')?.textContent ?? '',
+      anchorH: first?.getBoundingClientRect().height ?? 0,
+      cmd: fold?.querySelector('.runc-cmd')?.textContent ?? '', labels: [...first.querySelectorAll('.runc-b button')].map((b) => b.textContent),
+      docked: first?.querySelector('.runc-anchor-go')?.textContent ?? '',
       dock: (() => { const d = document.querySelector('.dockrun'); if (!d) return null; const b = d.getBoundingClientRect(), c = document.querySelector('#composer')?.getBoundingClientRect();
         return { why: d.querySelector('.q')?.textContent ?? '', cmd: d.querySelector('.runc-cmd')?.textContent ?? '', labels: [...d.querySelectorAll('.runc-b button')].map((x) => x.textContent),
           inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5, aboveComposer: !c || b.bottom <= c.top + 0.5,
           minH: Math.min(...[...d.querySelectorAll('.runc-b button')].map((x) => x.getBoundingClientRect().height)),
           cmdClip: (() => { const k = d.querySelector('.runc-cmd'); return k.scrollHeight - k.clientHeight; })(),
           gaps: (() => { const ks = [...d.querySelector('.ab').children].map((x) => x.getBoundingClientRect()); return ks.slice(1).map((x, i) => Math.round(x.top - ks[i].bottom)); })() }; })(),
-      second: [...document.querySelectorAll('.convo-in .runc:not(.prose)')][1]?.querySelector('.runc-res')?.textContent ?? '',
-      prose: document.querySelector('.runc.prose .runc-cmd')?.textContent ?? '', proseBtns: [...document.querySelectorAll('.runc.prose button')].map((b) => b.textContent),
+      second: [...document.querySelectorAll('.convo-in .runc:not(.prose)')][0]?.querySelector('.runc-res')?.textContent ?? '',
+      prose: fold?.querySelector('.runc-cmd')?.textContent ?? '', proseBtns: [...document.querySelectorAll('.runc.prose button')].map((b) => b.textContent),
+      foldLine: fold?.querySelector('summary')?.textContent ?? '', foldH: fold?.querySelector('summary')?.getBoundingClientRect().height ?? 0,
       header: [...document.querySelectorAll('.offb button')].map((b) => b.textContent),
-      beforeMsg: !!(first.compareDocumentPosition(document.querySelector('.runc.prose')) & Node.DOCUMENT_POSITION_FOLLOWING),
+      beforeMsg: !!(first.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING),
       afterUser: !!(first.compareDocumentPosition(document.querySelector('.you')) & Node.DOCUMENT_POSITION_PRECEDING),
       innerScroll: [...document.querySelectorAll('.runc-out')].filter((o) => o.scrollHeight > o.clientHeight + 1 && getComputedStyle(o).overflowY !== 'visible').length,
       moves: (() => { const c = document.querySelector('.convo'), a = first.getBoundingClientRect().top, t = c.scrollTop; c.scrollTop = t > 40 ? t - 40 : t + 40; const m = first.getBoundingClientRect().top !== a; c.scrollTop = t; return m; })(),
@@ -1977,17 +1985,19 @@ try {
   check(r.moves && r.innerScroll === 0, `V0.run-cards-in-conversation ${front}: the card does not scroll with the messages, or its output scrolls by itself ${JSON.stringify(r)}`);
   check(!r.wide && r.sideways === 0 && r.outside === 0, `V0.149 ${front}: a command scrolls sideways or a card leaves the screen ${JSON.stringify(r)}`);
   check(r.title === "Run on desk" && r.why === "Mount the SD card and mint the badge onto it", `V0.149 ${front}: the card's title or why ${JSON.stringify(r)}`);
-  check(r.cmd.includes("/nix/store/prc4…-nfc-mint") && r.cmd.startsWith("udisksctl mount -b /dev/sdc1"), `V0.149 ${front}: the command is not shortened in the middle: ${r.cmd}`);
-  // V0.next-step-dock: the waiting request's buttons are in the dock above the composer; its full card points there.
-  check(r.labels.length === 0 && r.docked === "Waiting in the dock below", `V0.next-step-dock ${front}: the waiting card still has buttons ${JSON.stringify(r.labels)} "${r.docked}"`);
+  check(r.cmd.includes("/nix/store/prc4…-nfc-mint") && r.cmd.startsWith("sudo /nix/store/prc4…-"), `V0.149 ${front}: the command is not shortened in the middle: ${r.cmd}`);
+  // V0.next-step-dock, V0.one-decision: the waiting request's card is in the dock above the composer; the conversation
+  // keeps one line that points there, not the command a second time.
+  check(r.labels.length === 0 && r.docked === "Run card below ↓", `V0.one-decision ${front}: the waiting request's place in the conversation is not one anchor line ${JSON.stringify(r.labels)} "${r.docked}"`);
+  if (front === "phone") check(r.anchorH >= 44 && r.foldH >= 44, `V0.one-decision phone: the anchor (${r.anchorH} px) or the folded command (${r.foldH} px) is under 44 px`);
   check(r.dock && r.dock.why === "Mount the SD card and mint the badge onto it" && r.dock.cmd === "udisksctl mount -b /dev/sdc1 …", `V0.next-step-dock ${front}: the dock ${JSON.stringify(r.dock)}`);
-  check(r.dock && r.dock.labels.join("|") === "Run as root|Copy|Not now|Show in conversation", `V0.next-step-dock ${front}: the dock's buttons are ${JSON.stringify(r.dock?.labels)}`);
+  check(r.dock && r.dock.labels.join("|") === "Run as root|Copy|Not now", `V0.next-step-dock ${front}: the dock's buttons are ${JSON.stringify(r.dock?.labels)}`);
   check(r.dock && r.dock.inside && r.dock.aboveComposer, `V0.next-step-dock ${front}: the dock leaves the screen or covers the composer ${JSON.stringify(r.dock)}`);
   // V0.dock-run-spacing: the dock's command is not clipped, and its rows (why, command, root line, buttons) do not touch
   check(r.dock && r.dock.cmdClip <= 1 && r.dock.gaps.every((g) => g >= 6), `V0.dock-run-spacing ${front}: the dock's command is clipped by ${r.dock?.cmdClip} px or its rows are ${JSON.stringify(r.dock?.gaps)} px apart`);
   if (front === "phone") check(r.dock && r.dock.minH >= 44, `V0.next-step-dock phone: a dock button is ${r.dock?.minH} px tall, under 44`);
   check(r.second.startsWith("Failed (exit 1)"), `V0.149 ${front}: the failed run says "${r.second}"`);
-  check(r.prose.startsWith("sudo /nix/store/prc4…-") && r.proseBtns.join("|") === "Copy", `V0.149 ${front}: the prose card ${JSON.stringify(r)}`);
+  check(r.prose.startsWith("sudo /nix/store/prc4…-") && r.proseBtns.length === 0 && /The same as the Run card below/.test(r.foldLine), `V0.one-decision ${front}: the Copy-only block of the waiting command is not folded ${JSON.stringify(r)}`);
   check(!r.header.some((x) => /Run/.test(x)), `V0.149 ${front}: a run request shows as a header button ${JSON.stringify(r.header)}`);
   if (front === "phone") check(r.minH >= 44, `V0.149 phone: a button is ${r.minH} px tall, under 44`);
   // V0.next-step-chips: the optional next steps are chips under the newest message, after the conversation's cards; an
@@ -1996,10 +2006,10 @@ try {
     const c = [...document.querySelectorAll('.convo-in .nstep')];
     const last = document.querySelector('.convo-in .nsteps');
     return { paint: last ? getComputedStyle(last).contentVisibility : null, labels: c.map((b) => b.textContent), minH: Math.min(...c.map((b) => b.getBoundingClientRect().height)), cards: document.querySelectorAll('.convo-in .runc:not(.prose)').length,
-      afterMsg: !!last && !!(document.querySelector('.runc.prose').compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING),
+      afterMsg: !!last && !!(document.querySelector('.runc-fold').compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING),
       outside: c.filter((b) => { const x = b.getBoundingClientRect(); return x.left < -0.5 || x.right > innerWidth + 0.5; }).length };
   })()`);
-  check(ch.labels.join("|") === "Fix the badge build|▸ Dry-run the minting" && ch.afterMsg && ch.cards === 2 && ch.outside === 0, `V0.next-step-chips ${front}: the chips ${JSON.stringify(ch)}`);
+  check(ch.labels.join("|") === "Fix the badge build|▸ Dry-run the minting" && ch.afterMsg && ch.cards === 1 && ch.outside === 0, `V0.next-step-chips ${front}: the chips ${JSON.stringify(ch)}`);
   if (front === "phone") check(ch.minH >= 44, `V0.next-step-chips phone: a chip is ${ch.minH} px tall, under 44`);
   // V0.nstep-hover-clip: the row does not contain paint, so a chip's hover lift and shadow are not cut at its box
   check(ch.paint === "visible", `V0.nstep-hover-clip ${front}: the next-step row has content-visibility ${ch.paint}`);
@@ -2011,10 +2021,10 @@ try {
   await evaluate("document.querySelector('.nstep.run').click()");
   await shot(`runcard-${front}.png`);
   // A press on the command shows the full store path.
-  await evaluate("document.querySelector('.runc:not(.prose) .runc-cmd').scrollIntoView({ block: 'center' })");
-  if (front === "phone") await tapCenter(".runc:not(.prose) .runc-cmd", "document.querySelector('.runc:not(.prose) .runc-cmd').textContent.includes('prc4lv5v5kppd7rgz3h2fh9wq3n4zj9y')");
-  else await evaluate("document.querySelector('.runc:not(.prose) .runc-cmd').click()");
-  const full = await evaluate("({ t: document.querySelector('.runc:not(.prose) .runc-cmd').textContent, side: document.querySelector('.runc:not(.prose) .runc-cmd').scrollWidth > document.querySelector('.runc:not(.prose) .runc-cmd').clientWidth + 1 })");
+  await evaluate("(() => { const f = document.querySelector('.runc-fold'); f.open = true; f.querySelector('.runc-cmd').scrollIntoView({ block: 'center' }); })()");
+  if (front === "phone") await tapCenter(".runc-fold .runc-cmd", "document.querySelector('.runc-fold .runc-cmd').textContent.includes('prc4lv5v5kppd7rgz3h2fh9wq3n4zj9y')");
+  else await evaluate("document.querySelector('.runc-fold .runc-cmd').click()");
+  const full = await evaluate("({ t: document.querySelector('.runc-fold .runc-cmd').textContent, side: document.querySelector('.runc-fold .runc-cmd').scrollWidth > document.querySelector('.runc-fold .runc-cmd').clientWidth + 1 })");
   check(full.t.includes("prc4lv5v5kppd7rgz3h2fh9wq3n4zj9y") && !full.side, `V0.149 ${front}: the press does not show the full command, or it scrolls ${JSON.stringify(full)}`);
   // Run in the dock sends the press with the digest the card showed.
   await evaluate("document.querySelector('.dockrun .runc-b .btn.p').click()");
@@ -5134,7 +5144,7 @@ section('V0.decline-reason', async (h) => {
   const line = "Split the migration into its own PR first";
   try {
     await navigate(`${origin}/?mock=1&open=t_effect`, "!!document.querySelector('.ask .decl-op')");
-    const labels = await evaluate(`[...document.querySelectorAll('.ask .ui-opt.op .a')].map((e) => e.textContent.trim())`);
+    const labels = await evaluate(`[...document.querySelectorAll('.ask .dec-op .a')].map((e) => e.textContent.trim())`);
     check(JSON.stringify(labels) === JSON.stringify(["Merge", "Not yet", "Change…"]), `V0.decline-reason desktop: the merge card's choices are ${JSON.stringify(labels)}`);
     check(!(await evaluate(`!!document.querySelector('.ask .decl-in')`)), "V0.decline-reason desktop: the line is open before Change… is pressed");
     await evaluate(`document.querySelector('.ask .decl-op').click()`);
@@ -5146,7 +5156,7 @@ section('V0.decline-reason', async (h) => {
     const a = await evaluate(last);
     check(a && a.allow === false && a.reason === "change" && a.text === line, `V0.decline-reason desktop: Change… sent ${JSON.stringify(a)}`);
     await navigate(`${origin}/?mock=1&open=t_effect`, "!!document.querySelector('.ask .decl-op')");
-    await evaluate(`[...document.querySelectorAll('.ask .ui-opt.op')].find((b) => b.textContent.startsWith('Not yet')).click()`);
+    await evaluate(`[...document.querySelectorAll('.ask .dec-op')].find((b) => b.textContent.startsWith('Not yet')).click()`);
     await waitFor(`!!${last}`, { what: "the desktop's Not yet answer", soft: true });
     const b = await evaluate(last);
     check(b && b.allow === false && b.reason === "notyet" && !b.text, `V0.decline-reason desktop: Not yet sent ${JSON.stringify(b)}`);
@@ -5154,17 +5164,17 @@ section('V0.decline-reason', async (h) => {
     failures.push(`V0.decline-reason desktop: ${e.message}`);
   }
   try {
-    await openScreen({ url: `?mock=1&open=t_effect`, ready: "document.querySelectorAll('.m-ask .m-op').length === 3" }, 390, 844);
-    const labels = await evaluate(`[...document.querySelectorAll('.m-ask .m-op .a')].map((e) => e.textContent.trim())`);
+    await openScreen({ url: `?mock=1&open=t_effect`, ready: "document.querySelectorAll('.m-ask .dec-op').length === 3" }, 390, 844);
+    const labels = await evaluate(`[...document.querySelectorAll('.m-ask .dec-op .a')].map((e) => e.textContent.trim())`);
     check(JSON.stringify(labels) === JSON.stringify(["Merge", "Not yet", "Change…"]), `V0.decline-reason phone: the merge card's choices are ${JSON.stringify(labels)}`);
-    await evaluate(`[...document.querySelectorAll('.m-ask .m-op')].find((b) => b.textContent.startsWith('Change')).click()`);
+    await evaluate(`[...document.querySelectorAll('.m-ask .dec-op')].find((b) => b.textContent.startsWith('Change')).click()`);
     await waitFor(`document.activeElement === document.querySelector('.m-ask .decl-in')`, { what: "the phone's Change… line, focused after the press" });
-    check(await evaluate(`document.querySelector('.m-abar .m-bt').disabled`), "V0.decline-reason phone: Send is on before the line has text");
+    check(await evaluate(`document.querySelector('.m-ask .decl-send').disabled`), "V0.decline-reason phone: Send is on before the line has text");
     await send("Input.insertText", { text: line });
     await settle();
     const box = await evaluate(`(() => { const r = document.querySelector('.m-ask .decl-in').getBoundingClientRect(); return { h: r.height, right: r.right, vw: innerWidth }; })()`);
     check(box.h >= 43.5 && box.right <= box.vw + 0.5, `V0.decline-reason phone: the line is under 44 px or off the screen ${JSON.stringify(box)}`);
-    await evaluate(`document.querySelector('.m-abar .m-bt').click()`);
+    await evaluate(`document.querySelector('.m-ask .decl-send').click()`);
     await waitFor(`!!${last}`, { what: "the phone's Change answer", soft: true });
     const a = await evaluate(last);
     check(a && a.allow === false && a.reason === "change" && a.text === line, `V0.decline-reason phone: Change… sent ${JSON.stringify(a)}`);
@@ -5173,6 +5183,76 @@ section('V0.decline-reason', async (h) => {
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+});
+
+// V0.one-decision: one decision component on both fronts. The merge card's default (Merge) is the one night primary and
+// comes first; its head is one line with CI and review; the card never takes the focus by itself (U26), Enter does
+// nothing until the owner puts the focus on the card, and then takes the default. The suggested option says so.
+for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.one-decision ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor, settle }) => {
+  const phone = front === "phone";
+  const card = phone ? ".m-ask.dcard" : ".th .ask.dcard";
+  const answers = `(window.__fyrCommands || []).filter((x) => x.action === 'thread.answer').map((x) => x.args)`;
+  try {
+    const url = "?mock=1&open=t_effect";
+    const ready = `document.querySelectorAll('${card} .dec-op').length === 3`;
+    if (phone) await openScreen({ url, ready }, w, h);
+    else {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, ready);
+    }
+    const r = await evaluate(`(() => {
+      const c = document.querySelector('${card}');
+      const bs = [...c.querySelectorAll('.dec-op')];
+      return {
+        head: c.querySelector('.dec-h')?.textContent ?? '',
+        primary: bs.filter((b) => b.classList.contains('primary')).map((b) => b.querySelector('.a').textContent),
+        first: bs[0]?.querySelector('.a').textContent, isDefault: bs[0]?.hasAttribute('data-default'),
+        minH: Math.min(...bs.map((b) => b.getBoundingClientRect().height)),
+        outside: bs.filter((b) => { const x = b.getBoundingClientRect(); return x.left < -0.5 || x.right > innerWidth + 0.5 || x.bottom > innerHeight + 0.5; }).length,
+        oneRow: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
+        wide: document.documentElement.scrollWidth > innerWidth,
+        focusIn: c.contains(document.activeElement),
+        title: c.querySelector('.q, .m-q')?.textContent ?? '',
+      };
+    })()`);
+    check(r.primary.join("|") === "Merge" && r.first === "Merge" && r.isDefault, `V0.one-decision ${front}: the default is not the one primary, first ${JSON.stringify(r)}`);
+    check(/^Merge #4170/.test(r.head) && !/asked by/.test(r.head) && !/^Merge pull request/.test(r.title), `V0.one-decision ${front}: the head and the title repeat each other ${JSON.stringify(r)}`);
+    check(r.outside === 0 && r.oneRow && !r.wide, `V0.one-decision ${front}: the choices leave the screen or wrap ${JSON.stringify(r)}`);
+    check(!r.focusIn, `V0.one-decision ${front}: the card took the focus by itself (U26)`);
+    if (phone) check(r.minH >= 44, `V0.one-decision phone: a choice is ${r.minH} px tall, under 44`);
+    if (!phone) {
+      // Enter with the focus elsewhere is not the card's: nothing is answered.
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13 });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      await settle();
+      check((await evaluate(answers)).length === 0, `V0.one-decision desktop: Enter answered the card without its focus ${JSON.stringify(await evaluate(answers))}`);
+      // The owner puts the focus on the card (a click on it); Enter takes the default.
+      await evaluate(`(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); document.querySelector('${card}').focus(); })()`);
+      check(await evaluate(`document.activeElement === document.querySelector('${card}')`), "V0.one-decision desktop: the card cannot take the focus");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13 });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      await waitFor(`${answers}.length > 0`, { what: "the answer Enter sent", soft: true });
+      const a = await evaluate(answers);
+      check(a.length === 1 && a[0].allow === true, `V0.one-decision desktop: Enter on the focused card sent ${JSON.stringify(a)}`);
+    }
+  } catch (e) {
+    failures.push(`V0.one-decision ${front}: ${e.message}`);
+  }
+  try {
+    const url = "?mock=rail&open=t_lasso";
+    const ready = phone ? "!!document.querySelector('.m-ask .m-op')" : "!!document.querySelector('.th .ask .op')";
+    if (phone) await openScreen({ url, ready }, w, h);
+    else await navigate(`${origin}/${url}`, ready);
+    const s = await evaluate(`[...document.querySelectorAll('${phone ? ".m-ask .m-op" : ".th .ask .op"}')].filter((b) => b.querySelector('.dec-sugg')).map((b) => b.querySelector('.a').firstChild.textContent)`);
+    check(s.join("|") === "Swipe down", `V0.one-decision ${front}: the suggested option is marked on ${JSON.stringify(s)}`);
+  } catch (e) {
+    failures.push(`V0.one-decision ${front} (suggested): ${e.message}`);
+  }
+  if (phone) {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  }
 });
 
 // V0.dialogs-review, round 3: what its review found by running, kept from coming back. A held Enter that opened the

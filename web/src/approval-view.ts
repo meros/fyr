@@ -7,7 +7,7 @@ import { decisionCIStale, describeEffect, type EffectText } from "./effects.ts";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import { decisionGitHubMerge, type GitHubMerge } from "./workflow-scope.ts";
 
-interface ApprovalView {
+export interface ApprovalView {
   /** card header word */
   label: string;
   /** the question the card asks */

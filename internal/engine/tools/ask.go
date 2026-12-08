@@ -14,17 +14,18 @@ import (
 // answer arrives in the agent feed.
 
 // AskDesc is the ask tool's description.
-const AskDesc = "Ask the owner a question on a card. Use it whenever the owner must answer or choose before the work can go on, instead of writing the question in your message: a question in text is easy to miss, because the thread looks finished. Fyr shows a question card in this thread on desktop and phone, puts the thread in the owner's Your move and notifies them. The call returns at once: the answer arrives as a message starting with [Fyr], also after a restart. Give each question 2 to 4 options when you can name them, the one you recommend first; the owner can always answer in their own words, and a question without options is answered that way. The owner may answer only some of the questions (the rest come back as (skipped)) or cancel the card without answering it: both arrive as a [Fyr] message that says so, and you go on from it instead of asking the same question again. Ask up to 4 questions that belong together in one call. Do not ask for permission to go on, and do not ask what you can find out yourself."
+const AskDesc = "Ask the owner a question on a card. Use it whenever the owner must answer or choose before the work can go on, instead of writing the question in your message: a question in text is easy to miss, because the thread looks finished. Fyr shows a question card in this thread on desktop and phone, puts the thread in the owner's Your move and notifies them. The call returns at once: the answer arrives as a message starting with [Fyr], also after a restart. Give each question 2 to 4 options when you can name them, the one you recommend first and marked recommended; the owner can always answer in their own words, and a question without options is answered that way. The owner may answer only some of the questions (the rest come back as (skipped)) or cancel the card without answering it: both arrive as a [Fyr] message that says so, and you go on from it instead of asking the same question again. Ask up to 4 questions that belong together in one call. Do not ask for permission to go on, and do not ask what you can find out yourself."
 
 func askTool(h Host) mcp.Tool {
 	option := Obj(map[string]any{
 		"label":       Str("The choice in 1 to 5 words."),
 		"description": Str("What choosing it means."),
+		"recommended": map[string]any{"type": "boolean", "description": "true on the one option you suggest; the card marks it \"suggested\". At most one per question."},
 	}, "label")
 	question := Obj(map[string]any{
 		"question":    Str("The whole question, as one sentence that stands on its own: the owner may read only the card."),
 		"header":      Str("A label of one or two words."),
-		"options":     map[string]any{"type": "array", "maxItems": 4, "items": option, "description": "The choices, at most 4, the recommended one first. Leave it out for a question the owner answers in their own words."},
+		"options":     map[string]any{"type": "array", "maxItems": 4, "items": option, "description": "The choices, at most 4, the recommended one first and marked recommended. Leave it out for a question the owner answers in their own words."},
 		"multiSelect": map[string]any{"type": "boolean", "description": "The owner may choose several options."},
 	}, "question")
 	return mcp.Tool{Name: "ask",

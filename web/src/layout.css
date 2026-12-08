@@ -612,3 +612,35 @@ button.chip.wake:hover{color:var(--ink)}
 /* V0.usage-page: today's tokens per hour on the status home, framed like the day chart above it (both fronts). */
 .st-tokens .ug-chart.st-ug{background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);padding:10px 12px 8px}
 .st-tokens .ug-days{height:64px}
+
+/* V0.one-decision: the one row of choices of every decision card, shaped like the Run card's buttons. The head line is
+   the card's one title; the default is the night primary (.ui-btn.primary); "suggested" marks the agent's pick. */
+.ask .ah .dec-h{min-width:0;flex:0 1 auto}
+.ask.dcard:focus{outline:none}
+.ask.dcard:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
+.dec{display:flex;flex-direction:column;gap:6px;margin-top:10px;flex:none}
+.dec-b{align-items:center}
+.dec-b .ui-kbd{margin-left:6px}
+.dec-op.on{box-shadow:0 0 0 1px var(--harbour);border-color:var(--harbour)}
+a.dec-gh{text-decoration:none;display:inline-flex;align-items:center}
+.dec-note{margin:0;font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
+.dec-note b{font:var(--t-meta-strong);color:var(--ink)}
+.dec-sugg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--ui-radius-xs);background:var(--harbour-wash);color:var(--harbour);font:var(--t-badge);vertical-align:1px}
+/* V0.one-decision: a Run card that waits in the dock leaves one line in the conversation that points at it */
+.runc-anchor{display:flex;align-items:baseline;gap:8px;min-width:0;max-width:680px;padding:6px 12px;border:1px dashed var(--line-strong);border-radius:var(--ui-radius-s);background:transparent;color:var(--ink-muted);font:var(--t-copy);text-align:left;cursor:pointer}
+.runc-anchor b{font:var(--t-label);color:var(--ink);flex:none}
+.runc-anchor .ell{flex:1 1 auto}
+.runc-anchor-go{flex:none;margin-left:auto;font:var(--t-meta-strong);color:var(--beam-ink)}
+.runc-anchor:hover{border-color:var(--beam)}
+/* a Copy-only command that a waiting Run card already holds: one folded line */
+.runc-fold{margin:8px 0;max-width:680px}
+.runc-fold>summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;color:var(--ink-muted);font:var(--t-copy)}
+.runc-fold>summary .runc-t{font:var(--t-label)}
+.runc-fold[open]>summary{margin-bottom:6px}
+.runc-fold>summary{list-style:none}
+.runc-fold>summary::-webkit-details-marker{display:none}
+.runc-fold>summary::before{content:"▸";color:var(--ink-muted)}
+.runc-fold[open]>summary::before{content:"▾"}
+.ask .payload+.dec{margin-top:0}
+.dockrun .dock-full{flex:none;min-height:0}
+.dockrun .dock-full .runc-cmd{max-height:40vh;overflow-y:auto} /* the whole command, after a press on its first line */
