@@ -1,20 +1,23 @@
 // V0.status-home: the status screen. One component for both fronts (CLAUDE.md): the desktop draws it in the thread
 // pane while no thread is open, the phone as its own Status screen. The phone passes `phone` for its 44 px targets and
 // one-column tiles (touch, a 360 px screen); the desktop adds its key hints (it has a keyboard).
+// V0.home-next-decision: it leads with one of three states: the next decision (a card), all clear (a harbour at rest)
+// or host unreachable, which must never pass for all clear. The day's numbers fold into Today below.
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
-import { homeDay, homeLog, hourTicks, openAt, type HomeDay, homeNeeds, homeRunning, homeSummary, startOfDay } from "./home.ts";
+import { clearLine, homeDay, homeMode, homeMoves, hourTicks, nextWake, offLine, openAt, partlyDown, type HomeDay, type HomeMove, homeNeeds, homeRunning } from "./home.ts";
+import { StateIcon } from "./icons.tsx";
 import { profilesOf, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { HostMeters, useLoad } from "./load-ui.tsx";
 import { stripHosts } from "./host-load.ts";
 import { QuotaLine, useQuotas } from "./quota-ui.tsx";
 import { UsageBars } from "./usage-ui.tsx";
 import { todayHours, todayRange, tokens, type HostUsage } from "./usage.ts";
-import { SECTIONS, type Sections } from "./store.ts";
+import { SECTIONS, type Conn, type Sections } from "./store.ts";
 import { clockTime, minuteOf } from "./format.ts";
 import { hostVersions } from "./updates.ts";
-import type { Project } from "./types.ts";
+import type { Project, Thread } from "./types.ts";
 
 interface HomeProps {
   /** what the inbox shows (its filters and quiet hours hold here too) */
@@ -26,6 +29,8 @@ interface HomeProps {
   /** the server-adjusted clock */
   now: number;
   loaded: boolean;
+  /** the browser's link to Fyr: offline turns the screen to Host unreachable */
+  conn: Conn;
   phone?: boolean;
   onOpen(id: string): void;
   /** go to Your move in the list */
@@ -40,30 +45,148 @@ export function HomeScreen(p: HomeProps) {
   const needs = useMemo(() => homeNeeds(listed), [listed]);
   const running = useMemo(() => homeRunning(listed), [listed]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
-  const mergedToday = useMemo(() => homeLog(byId, p.projects, startOfDay(p.now)).filter((e) => e.kind === "merged").length, [byId, p.projects, minuteOf(p.now)]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
-  const today = useMemo(() => homeDay(byId, p.projects, p.now), [byId, p.projects, minuteOf(p.now)]);
+  const wake = useMemo(() => nextWake(listed, p.now), [listed, minuteOf(p.now)]);
+  // Today is folded: its numbers explain the day, they are not what needs the owner. Its chart and its token read wait
+  // until the owner opens it, and it stays as they left it while the screen is shown.
+  const [todayOpen, setTodayOpen] = useState(false);
   const day = new Date(p.now).toLocaleDateString(undefined, { weekday: "long" });
 
   if (!p.loaded) return null;
-  const head = (
-    <header class="st-head">
-      <h1 class="st-day">
-        {day} <span class="tnum">{clockTime(new Date(p.now).toISOString())}</span>
-      </h1>
-      <p class={`st-sum${needs.length ? " att" : ""}`}>{homeSummary({ running: running.filter((t) => t.running).length, needs: needs.length, mergedToday })}</p>
-    </header>
-  );
+  const mode = homeMode({ conn: p.conn, hosts: p.hosts, needs: needs.length });
+  const down = mode === "off" ? [] : partlyDown(p.hosts);
   return (
-    <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status">
+    <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status" data-mode={mode}>
       <div class="st-body">
-        {/* The same blocks on both fronts: the day line, Today and the tokens. */}
-        {head}
-        <Today day={today} phone={p.phone} onOpen={p.onOpen} />
-        <TodayTokens now={p.now} phone={p.phone} />
+        <header class="st-head">
+          <p class="st-day">
+            {day} <span class="tnum">{clockTime(new Date(p.now).toISOString())}</span>
+          </p>
+        </header>
+        {mode === "off" && <Unreachable text={offLine({ conn: p.conn, hosts: p.hosts })} />}
+        {mode === "next" && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} phone={p.phone} onOpen={p.onOpen} onAll={p.onAllNeeds} />}
+        {mode === "clear" && <AllClear line={clearLine(running.length, wake?.text ?? null)} moving={running} onOpen={p.onOpen} />}
+        {down.length > 0 && (
+          <p class="st-down" role="status">
+            <StateIcon state="failed" size={14} />
+            {down.join(" · ")}
+          </p>
+        )}
+        <details class="st-fold" open={todayOpen} onToggle={(e) => setTodayOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary class="st-fh">Today</summary>
+          {todayOpen && <TodayBlocks byId={byId} projects={p.projects} now={p.now} phone={p.phone} onOpen={p.onOpen} />}
+        </details>
       </div>
       <SystemStrip hosts={p.hosts} profiles={p.profiles} keys={p.keys} />
     </div>
+  );
+}
+
+/** Today's two blocks, built only while Today is open. */
+function TodayBlocks(p: { byId: Record<string, Thread>; projects: Project[]; now: number; phone?: boolean; onOpen(id: string): void }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
+  const today = useMemo(() => homeDay(p.byId, p.projects, p.now), [p.byId, p.projects, minuteOf(p.now)]);
+  return (
+    <div class="st-fb">
+      <Today day={today} phone={p.phone} onOpen={p.onOpen} />
+      <TodayTokens now={p.now} phone={p.phone} />
+    </div>
+  );
+}
+
+/** V0.home-next-decision: the first thread of Your move as a card (its state, its title, its reason and the one thing
+ *  to do, which Enter does too on the desktop), the next two as lines, and the rest as a count that opens the list. The
+ *  card is a button's target only: nothing here takes the focus by itself (U26). */
+function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[]; total: number; phone?: boolean; onOpen(id: string): void; onAll(): void }) {
+  const [first, ...rest] = moves;
+  const t = first.thread;
+  return (
+    <section class="st-next" aria-label="Your move">
+      <div class="st-bh">
+        <span>Your move</span>
+        <b class="st-cnt tnum">{total}</b>
+      </div>
+      <article class="st-card" data-id={t.id}>
+        <div class="st-cs">
+          <StateIcon state={t.attention.state} size={16} />
+          <b>{first.state}</b>
+          {t.project && <span class="ell">{t.project}</span>}
+        </div>
+        <h2 class="st-ct">{t.title}</h2>
+        {first.meta && <p class="st-cr">{first.meta}</p>}
+        <div class="st-ca">
+          <button type="button" class="btn p st-go" onClick={() => onOpen(t.id)}>
+            {first.verb}
+            {!phone && <kbd>Enter</kbd>}
+          </button>
+        </div>
+      </article>
+      {rest.map((m) => (
+        <button type="button" key={m.thread.id} class="st-nl" data-id={m.thread.id} onClick={() => onOpen(m.thread.id)}>
+          <StateIcon state={m.thread.attention.state} size={14} />
+          <b class="st-nls">{m.state}</b>
+          <span class="st-nlt ell">{m.thread.title}</span>
+          <span class="st-nlv">{m.verb}</span>
+        </button>
+      ))}
+      {total > moves.length && (
+        <button type="button" class="st-more" onClick={onAll}>
+          All {total} in Your move →
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** V0.home-next-decision: nothing needs the owner, and that is the screen's news: a harbour at rest, the line that says
+ *  what still moves and when the next one wakes, and a still strip with a segment per moving thread (ink-muted, no
+ *  motion: it is a count, not a progress bar). */
+function AllClear({ line, moving, onOpen }: { line: string; moving: Thread[]; onOpen(id: string): void }) {
+  return (
+    <section class="st-clear" aria-label="All clear">
+      <Harbour />
+      <h2 class="st-ch">Nothing needs you</h2>
+      <p class="st-cl">{line}</p>
+      {moving.length > 0 && (
+        <div class="st-strip" aria-label={`${moving.length} moving`}>
+          {moving.map((t) => (
+            <button type="button" key={t.id} class="st-seg" title={t.title} aria-label={t.title} onClick={() => onOpen(t.id)} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** V0.home-next-decision: no answer from Fyr or from any host. The same harbour, but dark: the lighthouse greyed, the
+ *  horizon broken, and the failed diamond with its words in signal ink, so an empty lane never reads as a calm one. */
+function Unreachable({ text }: { text: string }) {
+  return (
+    <section class="st-off" role="status" aria-label="Host unreachable">
+      <Harbour off />
+      <h2 class="st-ch">
+        <StateIcon state="failed" size={18} />
+        Host unreachable
+      </h2>
+      <p class="st-cl">{text}</p>
+    </section>
+  );
+}
+
+/** The harbour at rest: Fyr's lighthouse on its rock at the horizon, its reflection in still water. Drawn, never moving. */
+function Harbour({ off }: { off?: boolean }) {
+  return (
+    <svg class={`st-hb${off ? " off" : ""}`} viewBox="0 0 320 120" role="img" aria-hidden="true">
+      <circle class="st-hbm" cx="64" cy="34" r="9" />
+      <line class="st-hbz" x1="0" x2="320" y1="88" y2="88" />
+      <path class="st-hbr" d="M196 88c4-10 14-14 24-14s22 4 26 14Z" />
+      <image class="st-hbl" href="/logo.png" x="190" y="17" width="64" height="64" />
+      <g class="st-hbw">
+        <line x1="24" x2="88" y1="98" y2="98" />
+        <line x1="120" x2="168" y1="106" y2="106" />
+        <line x1="204" x2="236" y1="98" y2="98" />
+        <line x1="252" x2="300" y1="110" y2="110" />
+      </g>
+    </svg>
   );
 }
 

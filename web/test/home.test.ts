@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOME_LOOK_DEFAULT_MS, HOME_LOOK_MAX_MS, homeLog, homeMoves, homeNeeds, homeRunning, homeSummary, lookWindow, runningLine } from "../src/home.ts";
+import { HOME_LOOK_DEFAULT_MS, HOME_LOOK_MAX_MS, clearLine, homeLog, homeMode, homeMoves, homeNeeds, homeRunning, lookWindow, nextWake, offLine, partlyDown, runningLine } from "../src/home.ts";
 import { homeUrl } from "../src/desk-history.ts";
 import { parseUrl, urlFor } from "../src/nav.ts";
 import type { Change, Offer } from "../src/types.ts";
@@ -18,18 +18,20 @@ test("V0.status-home: Your move keeps the inbox's groups, Answer before Approve 
   assert.deepEqual(homeNeeds([fail, work, old, ask, ask]).map((t) => t.id), ["ask", "fail", "fail-old"]);
 });
 
-test("V0.status-home: a thread with one green PR merges from the status screen; the others open the thread", () => {
+test("V0.home-next-decision: each move names its state, its reason without the echo, and the thread's verb", () => {
   const ready = needsThread("ready", "blocked", "approve", {
     changes: [ch({ id: "c1", ready: "Merge", pr: { url: "https://github.com/o/r/pull/7", number: 7, head: "abc1234", state: "OPEN" }, offers: [merge], need: { cause: "ready", head: "abc1234" } })],
   });
   const ask = needsThread("ask", "asking", "answer", { decisions: [{ id: "d", kind: "ask", questions: [{ question: "Which?", options: [] }] }] });
   const broke = needsThread("broke", "failed", "unblock", { failure: { class: "x", message: "boom" } });
-  const [m1, m2, m3] = homeMoves([ready, ask, broke], []);
-  assert.equal(m1.verb, "Merge");
-  assert.deepEqual(m1.merge?.args, { on: "c1", action: "fyr.merge", digest: "d1", head: "abc1234" });
+  const [m1, m2, m3] = homeMoves([ready, ask, broke]);
+  assert.equal(m1.verb, "Review", "a merge is read in its thread before it is pressed");
   assert.equal(m2.verb, "Answer");
-  assert.equal(m2.merge, undefined);
+  assert.equal(m2.state, "1 question");
+  assert.equal(m2.meta, "Which?");
   assert.equal(m3.verb, "Open");
+  assert.equal(m3.state, "Failed");
+  assert.equal(m3.meta, "boom");
 });
 
 test("V0.status-home: what moves: working threads, running ones first and the longest running first", () => {
@@ -70,10 +72,36 @@ test("V0.status-home: the window starts at the last look, a day without one, a w
   assert.equal(lookWindow(now + 1000, now), now - HOME_LOOK_DEFAULT_MS, "a clock from the future is no look");
 });
 
-test("V0.status-home: the summary line", () => {
-  assert.equal(homeSummary({ running: 3, needs: 2, mergedToday: 5 }), "3 running · 2 need you · 5 merged today");
-  assert.equal(homeSummary({ running: 0, needs: 1, mergedToday: 0 }), "1 needs you");
-  assert.equal(homeSummary({ running: 0, needs: 0, mergedToday: 2 }), "Nothing running · nothing needs you · 2 merged today");
+test("V0.home-next-decision: the screen leads with unreachable before anything else, then Your move, then all clear", () => {
+  const up = { online: true };
+  const down = { online: false };
+  assert.equal(homeMode({ conn: "live", hosts: [up], needs: 2 }), "next");
+  assert.equal(homeMode({ conn: "live", hosts: [], needs: 0 }), "clear");
+  assert.equal(homeMode({ conn: "live", hosts: [up, down], needs: 0 }), "clear", "one host down of two is a line, not the screen");
+  assert.equal(homeMode({ conn: "live", hosts: [down], needs: 0 }), "off", "no host answers: never all clear");
+  assert.equal(homeMode({ conn: "offline", hosts: [up], needs: 3 }), "off", "the last copy's asks are not today's");
+});
+
+test("V0.home-next-decision: the all-clear line counts what moves and names the next wake-up", () => {
+  assert.equal(clearLine(0, null), "Nothing moving");
+  assert.equal(clearLine(1, null), "1 agent moving");
+  assert.equal(clearLine(3, "wakes 18:54"), "3 agents moving · next wakes 18:54");
+  const now = Date.parse(at(0));
+  const soon = thread("soon", "waiting", "working", { wakes: [{ rule: "r1", at: at(30) }] });
+  const later = thread("later", "waiting", "working", { wakes: [{ rule: "r2", at: at(50) }] });
+  const past = thread("past", "waiting", "working", { wakes: [{ rule: "r3", at: new Date(now - 60_000).toISOString() }] });
+  const w = nextWake([later, past, soon, thread("none", "working", "working")], now);
+  assert.equal(w?.thread.id, "soon");
+  assert.match(w!.text, /^wakes \d\d:\d\d$/);
+  assert.equal(nextWake([past], now), null);
+});
+
+test("V0.home-next-decision: unreachable says who and since when; one host down of several is a line", () => {
+  assert.match(offLine({ conn: "offline", hosts: [] }), /^This browser has no answer from Fyr\./);
+  assert.match(offLine({ conn: "live", hosts: [{ name: "desk", online: false, since: at(7) }] }), /^Your host has not answered since \d\d:\d\d\. /);
+  assert.match(offLine({ conn: "live", hosts: [{ name: "desk", online: false }, { name: "host-b", online: false }] }), /^desk, host-b have not answered\. /);
+  assert.deepEqual(partlyDown([{ name: "desk", online: true }, { name: "host-b", online: false }]), ["host-b unreachable"]);
+  assert.deepEqual(partlyDown([{ name: "desk", online: false }]), [], "all down is the whole screen");
 });
 
 test("V0.status-home: closing the thread drops open and tab from the URL and keeps the rest", () => {

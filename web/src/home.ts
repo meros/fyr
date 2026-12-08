@@ -2,8 +2,12 @@
 // headline, Your move with the one action each row offers, what moves now, and what happened since the owner last
 // looked. home-ui.tsx draws it on both fronts.
 
-import { allChanges, boardItems, finishedSince, greenMerges, type GreenMerge } from "./board.ts";
-import { needsGroup, needsGroupRank, rowMeta, rowState } from "./rows.ts";
+import { allChanges, finishedSince } from "./board.ts";
+import { clockTime } from "./format.ts";
+import type { HostInfo } from "./hosts.ts";
+import { wakeChip } from "./offers.ts";
+import { needsGroup, needsGroupRank, rowDetail, rowState } from "./rows.ts";
+import type { Conn } from "./store.ts";
 import type { Project, Thread } from "./types.ts";
 
 /** Your move shows this many rows; the rest are a count that opens the list. */
@@ -19,12 +23,10 @@ export interface HomeMove {
   thread: Thread;
   /** the bold word, as the inbox row says it */
   state: string;
-  /** the line after it */
+  /** the reason after it, without what the word already says */
   meta: string;
-  /** the button: Merge when the thread has one green PR to merge, else what the owner does in the thread */
+  /** the button, which opens the thread where its card is: Answer, Review or Open */
   verb: string;
-  /** set when the button merges here, without opening the thread */
-  merge?: GreenMerge;
 }
 
 /** The threads whose move it is, in Your move's order: the group (Answer, Approve, Unblock), then
@@ -41,15 +43,13 @@ export function homeNeeds(threads: Thread[]): Thread[] {
   return out.sort((a, b) => needsGroupRank(a) - needsGroupRank(b) || at(b) - at(a));
 }
 
-/** Your move's rows. A thread with exactly one green PR merges from here (the board's Merge, bound to the head shown);
- *  every other row opens the thread, where its card is. */
-export function homeMoves(needs: Thread[], projects: Project[]): HomeMove[] {
+/** Your move's rows (V0.home-next-decision): each names its state, its reason and the one thing the owner does. The
+ *  button opens the thread, where its card is: the next decision is read before it is acted on. */
+export function homeMoves(needs: Thread[]): HomeMove[] {
   return needs.map((t) => {
     const g = needsGroup(t);
-    const greens = greenMerges(boardItems({ [t.id]: t }, projects));
-    const merge = g === "approve" && greens.length === 1 ? greens[0] : undefined;
-    const verb = merge ? "Merge" : g === "answer" ? "Answer" : g === "approve" ? "Review" : "Open";
-    return { thread: t, state: rowState(t), meta: rowMeta(t), verb, ...(merge ? { merge } : {}) };
+    const verb = g === "answer" ? "Answer" : g === "approve" ? "Review" : "Open";
+    return { thread: t, state: rowState(t), meta: rowDetail(t), verb };
   });
 }
 
@@ -105,14 +105,51 @@ export function lookWindow(lastLook: number | null, now: number): number {
   return Math.max(lastLook, now - HOME_LOOK_MAX_MS);
 }
 
-/** The line under the clock: "3 running · 2 need you · 5 merged today", or the calm line when nothing goes on. */
-export function homeSummary(o: { running: number; needs: number; mergedToday: number }): string {
-  const parts: string[] = [];
-  if (o.running) parts.push(`${o.running} running`);
-  if (o.needs) parts.push(`${o.needs} need${o.needs === 1 ? "s" : ""} you`);
-  if (!parts.length) parts.push("Nothing running · nothing needs you");
-  if (o.mergedToday) parts.push(`${o.mergedToday} merged today`);
+/** V0.home-next-decision: what the status screen leads with. `off` when the browser has no answer from Fyr or no host
+ *  answers (it must never pass for all clear), `next` when something needs the owner, else `clear`. */
+export type HomeMode = "off" | "next" | "clear";
+
+export function homeMode(o: { conn: Conn; hosts: Pick<HostInfo, "online">[]; needs: number }): HomeMode {
+  if (o.conn === "offline" || (o.hosts.length > 0 && o.hosts.every((h) => !h.online))) return "off";
+  return o.needs > 0 ? "next" : "clear";
+}
+
+/** V0.home-next-decision: the soonest armed wake-up on a thread in view, as its chip says it ("wakes 18:54", "wakes 9 Dec
+ *  06:00"); null when none is ahead. */
+export function nextWake(threads: Thread[], now: number): { thread: Thread; text: string } | null {
+  let best: { thread: Thread; at: number } | null = null;
+  for (const t of threads) {
+    const at = Date.parse(t.wakes?.[0]?.at ?? "");
+    if (Number.isNaN(at) || at <= now) continue;
+    if (!best || at < best.at) best = { thread: t, at };
+  }
+  const chip = best && wakeChip({ wakes: [best.thread.wakes![0]] }, now);
+  return best && chip ? { thread: best.thread, text: chip.text } : null;
+}
+
+/** V0.home-next-decision: the line under "Nothing needs you": "3 agents moving · next wakes 18:54", "Nothing moving". */
+export function clearLine(moving: number, wake: string | null): string {
+  const parts = [moving === 0 ? "Nothing moving" : moving === 1 ? "1 agent moving" : `${moving} agents moving`];
+  if (wake) parts.push(`next ${wake}`);
   return parts.join(" · ");
+}
+
+/** V0.home-next-decision: why the screen is off, in the owner's words. With the browser offline it names no host; with
+ *  hosts down it names them and since when (one host is not named, as on the rail, V0.140). */
+export function offLine(o: { conn: Conn; hosts: Pick<HostInfo, "name" | "online" | "since">[] }): string {
+  if (o.conn === "offline") return "This browser has no answer from Fyr. What you see is the last copy it read and may be out of date. It reconnects by itself.";
+  const down = o.hosts.filter((h) => !h.online);
+  const since = down.map((h) => Date.parse(h.since ?? "")).filter((n) => !Number.isNaN(n));
+  const when = since.length ? ` since ${clockTime(new Date(Math.min(...since)).toISOString())}` : "";
+  const who = o.hosts.length > 1 ? down.map((h) => h.name).join(", ") : "Your host";
+  return `${who} ${down.length > 1 ? "have" : "has"} not answered${when}. What you see is the last copy Fyr read and may be out of date. Fyr tries again by itself.`;
+}
+
+/** V0.home-next-decision: hosts that do not answer while others do, for the line under the hero: "host-b unreachable
+ *  since 14:07". Empty when every host answers or when all are down (then the whole screen says so). */
+export function partlyDown(hosts: Pick<HostInfo, "name" | "online" | "since">[]): string[] {
+  if (hosts.every((h) => !h.online)) return [];
+  return hosts.filter((h) => !h.online).map((h) => `${h.name} unreachable${h.since ? ` since ${clockTime(h.since)}` : ""}`);
 }
 
 /** Midnight of `now`'s day, local time. */

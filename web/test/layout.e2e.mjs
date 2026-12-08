@@ -233,6 +233,8 @@ const PR_LOADED = "!!document.querySelector('.prv .prv-st') && !document.querySe
 const SCREENS = [
   { name: "inbox", url: "?mock=rail" },
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
+  { name: "status all clear (V0.home-next-decision)", url: "?mock=rail&calm=1&status" },
+  { name: "status unreachable (V0.home-next-decision)", url: "?mock=rail&conn=offline&status" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
   { name: "update mark (V0.update-off-top)", url: "?mock=rail&deploy=build" },
@@ -6259,6 +6261,80 @@ section('V0.status-home desktop', async (h) => {
     await waitFor(`${HOME}.open !== ${JSON.stringify(seen)}`, { soft: true });
     const s3 = await evaluate(HOME);
     check(s3.open && s3.open !== seen && s3.marked === s3.open && !s3.home, `${ctx}: Settle in the thread pane does not move on to the next row (${JSON.stringify({ seen, s3 })})`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// V0.home-next-decision: the status screen leads with one of three states, on both fronts. Your move: the first thread
+// of Your move as a card with its one button (and Enter on the desktop, which opens it), at most two lines under it, and
+// Today folded. All clear: "Nothing needs you", a still strip with a segment per moving thread and no card. Host
+// unreachable: its own heading in signal ink and neither card nor all clear. Nothing on the screen takes the focus.
+for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0.home-next-decision ${phone ? "phone" : "desktop"}`, async (h) => {
+  const { send, evaluate, navigate, openScreen, key, waitFor } = h;
+  const ctx = `V0.home-next-decision ${phone ? "phone" : "desktop"}`;
+  const ready = "!!document.querySelector('.home[data-mode]')";
+  const go = async (q) => {
+    if (phone) await openScreen({ url: `?mock=rail${q}&status`, ready }, w, hh);
+    else {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/?mock=rail${q}`, ready);
+    }
+  };
+  const STATE = `(() => {
+    const home = document.querySelector('.home[data-mode]');
+    const r = (e) => e && e.getBoundingClientRect();
+    const go = document.querySelector('.home .st-card .st-go');
+    const fold = document.querySelector('.home .st-fold');
+    return {
+      mode: home.dataset.mode,
+      card: document.querySelector('.home .st-card')?.dataset.id ?? null,
+      goH: go ? r(go).height : 0, goText: go?.textContent ?? '',
+      lines: [...document.querySelectorAll('.home .st-nl')].map((b) => r(b).height),
+      foldOpen: !!fold?.open, nums: !!document.querySelector('.home .st-nums'),
+      clear: document.querySelector('.home .st-clear .st-ch')?.textContent ?? null,
+      segs: [...document.querySelectorAll('.home .st-seg')].map((e) => ({ h: r(e).height, anim: getComputedStyle(e).animationName })),
+      off: document.querySelector('.home .st-off .st-ch')?.textContent?.trim() ?? null,
+      offColor: document.querySelector('.home .st-off .st-ch') ? getComputedStyle(document.querySelector('.home .st-off .st-ch')).color : null,
+      clearColor: null,
+      focus: document.activeElement === document.body || !document.activeElement,
+      overflow: document.querySelector('.home .st-body').scrollWidth > document.querySelector('.home .st-body').clientWidth + 1,
+    };
+  })()`;
+  try {
+    // Your move: the card is the list's first needs row.
+    await go("");
+    const n = await evaluate(STATE);
+    const first = await evaluate(phone ? `document.querySelector('.home .st-card')?.dataset.id` : `document.querySelector('#sec-needs [data-id]')?.dataset.id`);
+    check(n.mode === "next" && n.card && n.card === first, `${ctx}: Your move does not lead with the first needs row as a card (${JSON.stringify({ n, first })})`);
+    check(n.lines.length <= 2, `${ctx}: more than two lines under the card (${n.lines.length})`);
+    check(!n.foldOpen && !n.nums, `${ctx}: Today is not folded (${JSON.stringify(n)})`);
+    check(n.focus, `${ctx}: the status screen took the focus`);
+    check(!n.overflow, `${ctx}: the status screen scrolls sideways`);
+    if (phone) {
+      check(n.goH >= 44 && n.lines.every((x) => x >= 44), `${ctx}: a target is under 44 px (${JSON.stringify(n)})`);
+      check(!/Enter/.test(n.goText), `${ctx}: the phone names a key (${n.goText})`);
+    } else {
+      check(/Enter/.test(n.goText), `${ctx}: the card's button names no key (${n.goText})`);
+      await key("Enter");
+      await waitFor(`new URLSearchParams(location.search).get('open') === ${JSON.stringify(n.card)}`, { soft: true });
+      check((await evaluate(`new URLSearchParams(location.search).get('open')`)) === n.card, `${ctx}: Enter does not open the card's thread`);
+    }
+    // All clear.
+    await go("&calm=1");
+    const c = await evaluate(STATE);
+    const moving = Number((await evaluate(`document.querySelector('.home .st-cl')?.textContent ?? ''`)).match(/^(\d+) agents? moving/)?.[1] ?? 0);
+    check(c.mode === "clear" && c.clear === "Nothing needs you" && !c.card && c.off === null, `${ctx}: all clear is not the screen's news (${JSON.stringify(c)})`);
+    check(c.segs.length > 0 && c.segs.length === moving, `${ctx}: the strip has ${c.segs.length} segments for the line's ${moving} moving`);
+    check(c.segs.every((x) => x.anim === "none" && x.h <= 6), `${ctx}: the strip moves or is not thin (${JSON.stringify(c.segs)})`);
+    check(c.focus && !c.overflow, `${ctx}: all clear took the focus or scrolls sideways (${JSON.stringify(c)})`);
+    // Host unreachable: never the all-clear screen, not even with the last copy's asks.
+    await go("&conn=offline");
+    const o = await evaluate(STATE);
+    check(o.mode === "off" && o.off === "Host unreachable" && o.clear === null && !o.card, `${ctx}: unreachable can pass for another state (${JSON.stringify(o)})`);
+    const signal = await evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--signal-ink').trim()`);
+    check(!!o.offColor && o.offColor !== (await evaluate(`getComputedStyle(document.querySelector('.home .st-day')).color`)), `${ctx}: unreachable's heading is not in signal ink (${o.offColor} vs ${signal})`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
