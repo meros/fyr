@@ -23,6 +23,7 @@ import { openFileLink, useFileLinks } from "./file-view-ui.tsx";
 import type { PreviewCard } from "./previews.ts";
 import { NextSteps, ProseCommand, RunCardAt, RunCards } from "./runcard-ui.tsx";
 import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests } from "./runcard.ts";
+import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchUpGone } from "./catch-up.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "./jumps.ts";
 import { type SendArgs } from "./composer.tsx";
 import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, CopyButton, QuietLine, keyActivate, ThreadIdContext } from "./tool-calls-ui.tsx";
@@ -37,8 +38,12 @@ interface DeliveryActions {
 }
 const DeliveryCtx = createContext<DeliveryActions | null>(null);
 
+/** V0.catch-up: when this front last left each thread with its end in view, in ms. Held for the page's life only:
+ *  across reloads and fronts the host's seen mark (view.seenAt) says when the owner looked. */
+const LEFT_AT = new Map<string, number>();
 
-export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards }: { events: FyrEvent[] | undefined; outbox?: string[]; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => void; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
+
+export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards, now }: { events: FyrEvent[] | undefined; outbox?: string[]; /** the server-adjusted clock, for "38 min ago" */ now?: number; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => void; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
   const details = useToolDetails();
   const api = useApi();
   const outKey = outbox ? outbox.join(",") : null;
@@ -73,6 +78,30 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   const [hit, setHit] = useState<string | null>(null);
   const landed = useRef<string | null>(null);
   const [can, setCan] = useState({ prev: false, next: false, own: false, needs: 0 });
+  // V0.catch-up: the owner's last look, taken once when the thread opens (the seen mark moves while they read), and
+  // why the block went away. It goes by itself; nothing it does takes the focus.
+  const t = cards?.t;
+  const seenAt = t?.view?.seenAt;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the look is the one before this opening: a later seen mark is this visit's
+  const since = useMemo(() => lookedAt(seenAt, LEFT_AT.get(threadId)), [threadId]);
+  const [gone, setGone] = useState<CatchUpGone | null>(null);
+  const wasAway = useRef(false);
+  const docked = !!t && (t.decisions.length > 0 || waitingRequests(t).length > 0);
+  const cu = useMemo(
+    () => (t && !gone ? catchUp({ items, changes: t.changes, attention: t.attention, docked, waitingCard: [...stops.values()].includes("needs"), since }) : null),
+    [t, gone, items, docked, stops, since],
+  );
+  const cuFrom = useRef<string | null>(null);
+  cuFrom.current = cu?.from ?? null;
+  // The block is decided when the conversation first loads: shown then, or not at all this visit. One that is empty later
+  // (the owner wrote, which is a look) is gone, so a message that arrives afterwards never makes it appear by itself.
+  const decided = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (events === undefined || gone) return;
+    const first = decided.current !== threadId;
+    decided.current = threadId;
+    if (!cu) setGone(first ? "none" : "sent");
+  }, [events, cu, threadId, gone]);
 
   /** The stops as drawn, in the content's coordinates, and the visible part of it. */
   const measure = (el: HTMLElement) => {
@@ -92,6 +121,12 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     setAway(!atEnd);
     onAtEnd(atEnd);
     setMark((m) => (atEnd ? null : m ?? leftAt(itemsNow.current)));
+    // V0.catch-up: the block goes once the owner read through what arrived or scrolled past where it starts.
+    if (!atEnd) wasAway.current = true;
+    const f = cuFrom.current ? el.querySelector<HTMLElement>(`[data-ck="${CSS.escape(cuFrom.current)}"]`) : null;
+    const fromTop = f ? f.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
+    const g = goneByScroll({ atEnd, wasAway: wasAway.current, viewTop: el.scrollTop, fromTop });
+    if (g) setGone((x) => x ?? g);
     if (atEnd) return;
     const { placed, view } = measure(el);
     const n = {
@@ -116,6 +151,17 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     el.scrollTo({ top: Math.max(0, s.top - LAND), behavior: reducedMotion() ? "auto" : "smooth" });
     setHit(s.key);
     check(); // a stop already in view moves nothing, so no scroll event says where the next jump goes
+  };
+  /** V0.catch-up: Where you left off: the first message that arrived since the look, at the top of the view and marked. */
+  const toFrom = () => {
+    const el = ref.current;
+    const key = cu?.from;
+    const f = key ? el?.querySelector<HTMLElement>(`[data-ck="${CSS.escape(key)}"]`) : null;
+    if (!el || !f || !key) return;
+    stick.current = false;
+    el.scrollTo({ top: Math.max(0, f.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - LAND), behavior: reducedMotion() ? "auto" : "smooth" });
+    setHit(key);
+    setGone("jumped");
   };
   const jumpNow = useRef(jump);
   jumpNow.current = jump;
@@ -150,7 +196,13 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     setAway(false);
     setMark(null);
     setHit(null);
+    setGone(null);
+    wasAway.current = false;
     landed.current = null;
+    // V0.catch-up: leaving with the end in view is a look at everything there was.
+    return () => {
+      if (stick.current) LEFT_AT.set(threadId, Date.now());
+    };
   }, [threadId]);
 
   /* eslint-disable react-hooks/exhaustive-deps -- follows new content (all), a new thread or new cards; onAtEnd is the parent's callback, which only updates the seen-tracker through a setter */
@@ -198,6 +250,11 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     <HostContext.Provider value={host}>
     <RunCards.Provider value={cards ?? null}>
     <div class="convo" ref={ref} onScroll={check} onClick={onCodeCopy}>
+      {cu && (
+        <div class="cv-cu">
+          <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onCard={() => jump({ kind: "needs", dir: 1 })} onClose={() => setGone("closed")} />
+        </div>
+      )}
       <div class="convo-in">
         {/* V0.75 (2), #64: the filmstrip scrolls with the conversation, so a thread without previews has no empty band */}
         {strip && <div class="cv-strip">{strip}</div>}
@@ -223,7 +280,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
           ))}
           {entries.map((en) => (
             <Boundary key={en.key} name="This message">
-              <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={hit === en.key} />
+              <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={hit === en.key} from={cu?.from === en.key} />
             </Boundary>
           ))}
           {/* V0.next-step-chips: the optional next steps, under the newest message */}
@@ -316,17 +373,66 @@ function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
 }
 
 
+/**
+ * V0.catch-up: what changed since the owner last looked, at the top of the conversation: what the thread asks of them
+ * (pointing at the card, never repeating it), the agent's last step, the news, and the jump to where they left off.
+ * The same block on the desktop and the phone; the phone's controls are 44 px (phone.css, touch size).
+ */
+function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onCard(): void; onClose(): void }) {
+  return (
+    <section class="cu" aria-label="Since you last looked">
+      <div class="cu-h">
+        <span class="cu-t">Since you looked</span>
+        <span class="cu-at">{lookedLabel(since, now)}</span>
+        <button type="button" class="cu-x" aria-label="Hide what changed since you looked" title="Hide" onClick={onClose}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      {cu.asks && (
+        <p class="cu-r cu-ask">
+          <span class="cu-k">Needs you</span>
+          <span class="cu-v">
+            {cu.asks}
+            {cu.where === "dock" && <span class="cu-w"> · in the card below</span>}
+          </span>
+          {cu.where === "conversation" && (
+            <button type="button" class="cu-l" onClick={onCard}>
+              Show
+            </button>
+          )}
+        </p>
+      )}
+      {cu.last && (
+        <p class="cu-r">
+          <span class="cu-k">Last step</span>
+          <span class="cu-v cu-one">{cu.last}</span>
+        </p>
+      )}
+      <p class="cu-r">
+        <span class="cu-k">Changed</span>
+        <span class="cu-v">{cu.changed.join(" · ")}</span>
+      </p>
+      {cu.from && (
+        <button type="button" class="cu-b" onClick={onFrom}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
+          Where you left off
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** V0.conversation-jumps: a stop's wrapper names its kind and key, so a jump finds it where it is drawn. */
 function stopAttrs(key: string, kind: StopKind | undefined) {
   return kind ? { "data-stop": kind, "data-jk": key } : {};
 }
 
 /** V0.41: one paced entry. The wrapper's class carries the rhythm: more room before an outcome, little between steps. */
-function EntryView({ en, previews, stop, hit }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; hit?: boolean }) {
+function EntryView({ en, previews, stop, hit, from }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; hit?: boolean; from?: boolean }) {
   if (en.kind === "fold") return <div class="cv proc"><Fold en={en} previews={previews} /></div>;
   const cls = en.role === "outcome" ? (en.item.kind === "user" ? "out own" : "out") : en.role === "end" ? "end" : "proc";
   return (
-    <div class={`cv ${cls}${hit ? " cv-hit" : ""}`} {...stopAttrs(en.key, stop)}>
+    <div class={`cv ${cls}${hit ? " cv-hit" : ""}`} {...stopAttrs(en.key, stop)} {...(from ? { "data-ck": en.key } : {})}>
       <ItemView it={en.item} previews={previews} process={en.role === "process"} />
     </div>
   );

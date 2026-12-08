@@ -241,6 +241,24 @@
 .cv-jo[disabled]{opacity:.35;cursor:default}
 .cv-endb:hover,.cv-jn:hover,.cv-jo:hover:not([disabled]){background:var(--select)}
 .cv-endb:focus-visible,.cv-jn:focus-visible,.cv-jo:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
+/* V0.catch-up: what changed since you looked, over the conversation's top edge. A zero-height sticky row at the start
+   of the scroller, as .cv-end is at its end: it pins to the top and moves nothing under it. */
+.cv-cu{position:sticky;top:0;height:0;flex:none;padding:0 24px;pointer-events:none;z-index:2}
+.cu{pointer-events:auto;margin-top:12px;max-width:640px;display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--raised);border-radius:var(--ui-radius-l);box-shadow:var(--lift-2)}
+.cu-h{display:flex;align-items:center;gap:6px;min-height:28px}
+.cu-t{font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted)}
+.cu-at{font:var(--t-meta);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.cu-x{margin-left:auto;width:28px;height:28px;flex:none;display:grid;place-items:center;border:0;padding:0;background:none;color:var(--ink-muted);border-radius:var(--ui-radius-m);cursor:pointer}
+.cu-r{margin:0;display:flex;align-items:baseline;gap:8px;min-width:0}
+.cu-k{flex:none;width:76px;font:var(--t-meta-strong);color:var(--ink-muted)}
+.cu-v{flex:1;min-width:0;font:var(--t-copy);color:var(--ink);overflow-wrap:anywhere}
+.cu-one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cu-ask .cu-k{color:var(--beam-ink)}
+.cu-w{color:var(--ink-muted)}
+.cu-l{flex:none;font:var(--t-meta-strong);color:var(--harbour);background:none;border:0;padding:0 4px;cursor:pointer}
+.cu-b{align-self:flex-start;margin-top:4px;height:28px;padding:0 10px;display:flex;align-items:center;gap:4px;font:var(--t-label);color:var(--ink);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);cursor:pointer}
+.cu-x:hover,.cu-b:hover,.cu-l:hover{background:var(--select)}
+.cu-x:focus-visible,.cu-b:focus-visible,.cu-l:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
 .cv-hit{border-radius:var(--ui-radius-m);animation:cvhit 1.6s ease-out}
 @keyframes cvhit{0%,40%{box-shadow:0 0 0 3px var(--harbour-wash),0 0 0 4px var(--harbour)}100%{box-shadow:0 0 0 3px transparent,0 0 0 4px transparent}}
 @media (prefers-reduced-motion: reduce){.cv-hit{animation:none;box-shadow:0 0 0 3px var(--harbour-wash),0 0 0 4px var(--harbour)}}
