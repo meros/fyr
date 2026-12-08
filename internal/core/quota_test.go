@@ -85,7 +85,7 @@ func TestQuotaStopIsWaiting(t *testing.T) {
 		Failure: &Failure{Class: ClassQuota, Message: "Individual quota reached. Resets in 2h.", At: at},
 	}}, &View{SeenAt: at}
 	a := Compute(th, v, at.Add(time.Minute))
-	if a.State != Waiting || a.Section != WorkingSec || a.Reason != "Waiting for quota · resets 14:00" {
+	if a.State != Waiting || a.Section != WorkingSec || a.Reason != "Out of quota until 14:00 · nothing to do" {
 		t.Fatalf("at the stop: %+v", a)
 	}
 	// Not the owner's move, and counts as work going on.
@@ -121,7 +121,7 @@ func TestQuotaStopWithoutATime(t *testing.T) {
 	th, v := &Thread{ID: "t_1", ActivityAt: at, Conversation: Conversation{
 		Failure: &Failure{Class: ClassQuota, Message: "Individual quota reached.", At: at},
 	}}, &View{SeenAt: at}
-	if a := Compute(th, v, at.Add(24*time.Hour)); a.State != Waiting || a.Reason != "Waiting for quota" {
+	if a := Compute(th, v, at.Add(24*time.Hour)); a.State != Waiting || a.Reason != "Out of quota · waiting for the reset" {
 		t.Fatalf("%+v", a)
 	}
 	if c := NextCheck(th, v, at.Add(time.Minute)); c != nil {

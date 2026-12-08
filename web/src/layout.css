@@ -52,6 +52,8 @@
 .sys[data-quota-out]{flex-wrap:wrap;gap:6px 8px;max-width:none}
 .sys-msg{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}
 .sys-msg .icw{display:inline-flex;flex:none}
+.sys.fwrap:not([data-quota-out]) .sys-msg{flex:0 1 auto} /* V0.error-voice: Details right after the line */
+.sys.fwrap .sys-msg .ell{white-space:normal;overflow:visible;text-overflow:clip} /* V0.error-voice: the line wraps rather than cut when Details sits beside it on a narrow phone */
 .sys-acts{display:flex;flex-wrap:wrap;gap:6px;flex:none;align-items:center;max-width:100%}
 .sys[data-quota-out] .btn{flex:none;height:28px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
 

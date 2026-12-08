@@ -57,7 +57,7 @@ func TestOverloadStopWaitsAndRetries(t *testing.T) {
 	step(t, th, v, overloadEnd(), now)
 
 	a := Compute(th, v, now.Add(10*time.Second))
-	if a.State != Waiting || a.Section != WorkingSec || a.Reason != "Waiting for the provider · retry 1 of 7 at 12:01" {
+	if a.State != Waiting || a.Section != WorkingSec || a.Reason != "The provider is overloaded · retrying at 12:01 (1 of 7)" {
 		t.Fatalf("attention: %+v", a)
 	}
 	if NeedsOwnerNowAt(th, now) || !WorkGoingAt(th, now) {
