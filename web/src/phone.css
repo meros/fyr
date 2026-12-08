@@ -230,7 +230,7 @@
 .m-app .dlb{min-height:36px;padding:0 12px;margin:-6px -8px -6px 0;font:var(--tm-meta-strong)}
 .m-app .cl{font:var(--tm-prose)}
 .m-app .act{max-width:none}
-.m-app .al{grid-template-columns:14px max(40px,calc(var(--nmw,40px) * 1.12)) minmax(0,1fr) 52px;column-gap:8px;height:32px}
+.m-app .al{grid-template-columns:14px 45px minmax(0,1fr) 52px;column-gap:8px;height:32px}
 .m-app .al .nm{font:var(--tm-meta-strong)}
 .m-app .al.click{height:44px}
 .m-app .sys{font:var(--tm-meta)}

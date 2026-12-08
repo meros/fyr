@@ -26,6 +26,16 @@
   /* project palette (V0.23): ten hues, never amber */
   --p-slate:#56616d;--p-blue:#2f6fb0;--p-sky:#1f7ea8;--p-teal:#1d7a74;--p-green:#2e7d5b;--p-olive:#6b7a1f;--p-violet:#7a4fc0;--p-indigo:#4a55b5;--p-rose:#b8406a;--p-brown:#8a4f3a;
   --scrim:rgba(40,30,20,.3);
+  /* V0.state-colors: the four state hues in fixed emphasis tiers (design/system/README.md, Colour). Each hue's text or
+     icon is its own token (beam-ink, signal-ink, harbour, calm); -wash is a subtle background, -tint a selected or
+     hovered one, -border a muted edge; the hue itself is the solid fill. Washes and tints are alpha, so they sit on
+     any surface, and every tier follows the theme because it is mixed from the theme's hue. Write a tier, never a
+     color-mix of a state hue. */
+  --signal-wash:color-mix(in srgb,var(--signal-ink) 9%,transparent);--calm-wash:color-mix(in srgb,var(--calm) 10%,transparent);
+  --beam-tint:color-mix(in srgb,var(--beam) 20%,transparent);--signal-tint:color-mix(in srgb,var(--signal-ink) 18%,transparent);
+  --harbour-tint:color-mix(in srgb,var(--harbour) 18%,transparent);--calm-tint:color-mix(in srgb,var(--calm) 18%,transparent);
+  --beam-border:color-mix(in srgb,var(--beam) 35%,var(--line));--signal-border:color-mix(in srgb,var(--signal-ink) 40%,var(--line));
+  --harbour-border:color-mix(in srgb,var(--harbour) 40%,var(--line));--calm-border:color-mix(in srgb,var(--calm) 40%,var(--line));
   --r-s:8px;--r-m:12px;--r-l:16px;
   --ui:"Geist",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
   /* V0.type-scale: the type system. Source of truth design/system/tokens.json; the rules are in

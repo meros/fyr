@@ -32,7 +32,7 @@
 .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{opacity:1;background:color-mix(in srgb,var(--ink) 6%,var(--raised));border-color:var(--line);color:var(--ink-faint);box-shadow:none}
 .btn:not(.ui-btn).p[disabled] kbd{color:var(--ink-faint);border-color:var(--line)}
 .fld input,.fld select,.fld textarea{border-color:var(--line);border-radius:var(--ui-radius-s)}
-.fld :is(input,select,textarea):focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 4px color-mix(in srgb,var(--harbour) 14%,transparent)}
+.fld :is(input,select,textarea):focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 4px var(--harbour-tint)}
 .agp.field{border-radius:var(--ui-radius-s);border-color:var(--line);height:36px}
 .agp.field .ags.agm{font-size:var(--fs-14)}
 .ags .agmn{font-family:var(--ui);font-weight:500;font-size:inherit}
@@ -42,8 +42,8 @@
 .dlg{border-color:var(--line);border-radius:var(--ui-radius-l)}
 .dh{height:52px;padding:0 10px 0 20px;font-size:var(--fs-15)}
 .dh .x{border-radius:var(--ui-radius-s)}
-.dh .x:focus-visible{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--harbour) 22%,transparent)}
-.dlg :focus-visible{outline-color:color-mix(in srgb,var(--harbour) 55%,transparent);outline-offset:2px}
+.dh .x:focus-visible{outline:0;box-shadow:0 0 0 3px var(--harbour-tint)}
+.dlg :focus-visible{outline-color:var(--harbour-border);outline-offset:2px}
 
 /* Thread header: chips are outlines; only the state and the PR keep a fill (desktop and phone alike) */
 .tt{letter-spacing:-.02em}
@@ -55,7 +55,7 @@
 
 /* Conversation: the owner's messages on the right, the agent's replies on the left, one bubble per reply. Its
    process notes, tool lines and run summaries stay plain: they are the agent working, not talking. */
-.you{border-radius:18px 18px 6px 18px;padding:10px 14px;background:color-mix(in srgb,var(--beam) 9%,var(--raised));border:1px solid color-mix(in srgb,var(--beam) 14%,var(--line))}
+.you{border-radius:18px 18px 6px 18px;padding:10px 14px;background:var(--beam-wash);border:1px solid var(--beam-tint)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .you{background:color-mix(in srgb,var(--ink) 7%,var(--raised));border-color:var(--line)}}
 :root[data-theme="dark"] .you{background:color-mix(in srgb,var(--ink) 7%,var(--raised));border-color:var(--line)}
 .msgw:not(.proc){width:fit-content;max-width:min(720px,82%);padding:12px 16px;border-radius:18px 18px 18px 6px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--lift-1);--knock:var(--raised)}
@@ -75,7 +75,7 @@
 /* Cards: the question, the Run card. No coloured left edge: the header and the result line say the state. */
 .ask:not(.ui-card){border-color:var(--line);border-radius:var(--r-l);box-shadow:var(--lift-2)}
 .ah:not(.ui-card-h){padding:10px 16px}
-.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom:1px solid color-mix(in srgb,var(--beam) 20%,transparent)}
+.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom:1px solid var(--beam-tint)}
 .ab:not(.ui-card-b){padding:12px 16px 14px}
 .op:not(.ui-opt){height:auto;min-height:56px;grid-template-rows:auto auto;row-gap:2px;align-content:center;padding:10px 12px;border-radius:var(--r-m);border-color:var(--line);background:var(--raised)}
 .op:not(.ui-opt):hover:not(.on){box-shadow:var(--lift-1)}
@@ -83,7 +83,7 @@
 .m-ask:not(.ui-card){border-top-color:var(--line)}
 .runc:not(.ui-card),.runc.ok:not(.ui-card),.runc.failed:not(.ui-card),.runc.running:not(.ui-card){max-width:min(720px,82%);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--lift-1)}
 .runc.prose:not(.ui-card){border:1px solid var(--line);box-shadow:none}
-.invc{border-left-width:1px;border-color:color-mix(in srgb,var(--signal-ink) 30%,var(--line))}
+.invc{border-left-width:1px;border-color:var(--signal-border)}
 .dl.pk{box-shadow:none}
 .cmp{border-color:var(--line);border-radius:var(--ui-radius-l);box-shadow:var(--lift-2)}
 
@@ -103,7 +103,7 @@
 .sr.two{flex-wrap:wrap;row-gap:8px}
 .sr.two .sr-b{flex:1 1 200px}.sr.two .sr-e{max-width:none;flex:1 1 300px}
 .sg-c{border-radius:var(--r-m)}
-.sr.bad{box-shadow:none;background:color-mix(in srgb,var(--signal-ink) 6%,transparent)}
+.sr.bad{box-shadow:none;background:var(--signal-wash)}
 
 /* Phone */
 .m-mv{border-radius:var(--ui-radius-m)}
@@ -119,16 +119,16 @@
 .thh{box-shadow:0 8px 16px -14px rgba(var(--shade),.18);position:relative;z-index:1}
 
 /* The selected row: a warm tint with a faint amber edge (the tan slab is gone) */
-.rw.sel{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--beam) 16%,transparent)}
+.rw.sel{box-shadow:inset 0 0 0 1px var(--harbour-tint)} /* V0.state-colors: selection is harbour, never beam (beam means needs you) */
 .rw.sel .tile{background:var(--raised);box-shadow:var(--lift-1)}
 /* A row's tile takes the hue of its state, so the list reads by colour before it reads by word */
 .tile:has(.s-ask){background:var(--beam-wash)}
 .tile:has(.s-block){background:var(--harbour-wash)}
-.tile:has(.s-fail){background:color-mix(in srgb,var(--signal-ink) 9%,var(--raised))}
+.tile:has(.s-fail){background:var(--signal-wash)}
 
 /* Fields sit in: the search is a shallow well */
 .search:not(.ui-search){background:var(--sunken);box-shadow:inset 0 1px 2px rgba(var(--shade),.09)}
-.search:not(.ui-search):focus-within{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--harbour) 50%,var(--line)),0 0 0 3px color-mix(in srgb,var(--harbour) 12%,transparent)}
+.search:not(.ui-search):focus-within{box-shadow:inset 0 0 0 1px var(--harbour-border),0 0 0 3px var(--harbour-wash)}
 
 /* Buttons stand out: a face that falls off a little towards its foot, a contact shadow, and a primary with a lit top */
 .btn:not(.ui-btn):not(.p):not([disabled]),.m-bt:not(.ui-btn):not(.p):not(:disabled),.m-navb:not(.ui-btn),.m-sec .m-sbtn:not(.ui-btn)::before{background:var(--face);border-color:rgba(var(--shade),.16);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 1px 1px rgba(var(--shade),.06)}
@@ -145,14 +145,14 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
 .st-mv,.st-mv:hover,.st-tile:hover{border-color:transparent}
 .st-mv:hover,.st-tile:hover{box-shadow:var(--lift-2)}
 .msgw:not(.proc),.runc:not(.ui-card),.runc.ok:not(.ui-card),.runc.failed:not(.ui-card),.runc.running:not(.ui-card),.ask:not(.ui-card),.cmp,.fromthread,.nstep:not(.ui-badge){border-color:transparent}
-.cmp:focus-within{box-shadow:0 0 0 1px color-mix(in srgb,var(--harbour) 45%,transparent),0 0 0 4px color-mix(in srgb,var(--harbour) 12%,transparent),var(--lift-2)}
+.cmp:focus-within{box-shadow:0 0 0 1px var(--harbour-border),0 0 0 4px var(--harbour-wash),var(--lift-2)}
 .op:not(.ui-opt):not(.on),.m-op:not(.ui-opt):not(.on){border-color:rgba(var(--shade),.13);background:var(--raised);box-shadow:0 1px 0 rgba(var(--shade),.06)}
 .op:not(.ui-opt):hover:not(.on){border-color:rgba(var(--shade),.2);box-shadow:var(--lift-1)}
-.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom-color:color-mix(in srgb,var(--beam) 26%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent)}
+.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom-color:var(--beam-tint);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent)}
 /* the owner's bubble: a clean amber tint, not a beige */
-.you{background:color-mix(in srgb,var(--beam) 11%,var(--raised));border-color:color-mix(in srgb,var(--beam) 22%,transparent);box-shadow:0 1px 2px rgba(var(--shade),.05)}
-:is(.pr,.chip.pr,.m-chip.prc):is(.merged,.ok){background:color-mix(in srgb,var(--calm) 10%,var(--raised));color:var(--calm);border-color:color-mix(in srgb,var(--calm) 22%,transparent)}
-:is(.pr,.chip.pr,.m-chip.prc).fail{background:color-mix(in srgb,var(--signal-ink) 7%,var(--raised))}
+.you{background:var(--beam-wash);border-color:var(--beam-tint);box-shadow:0 1px 2px rgba(var(--shade),.05)}
+:is(.pr,.chip.pr,.m-chip.prc):is(.merged,.ok){background:var(--calm-wash);color:var(--calm);border-color:var(--calm-tint)}
+:is(.pr,.chip.pr,.m-chip.prc).fail{background:var(--signal-wash)}
 .pfc:not(.ui-badge){background:var(--raised);border-color:color-mix(in srgb,var(--ink) 8%,var(--line))}
 
 /* Dialogs float highest: a darker, frosted page behind, a deep shadow under */
@@ -172,7 +172,7 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
 /* The dark: no outline on the chosen row (it would read as focus), wells that are shallow rather than holes, and a
    primary that stays one flat cream with a lit top */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  .rw.sel{background:color-mix(in srgb,var(--beam) 4%,color-mix(in srgb,#fff 4%,var(--raised)));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .rw.sel{background:var(--select);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
   .search:not(.ui-search){background:color-mix(in srgb,var(--surface) 60%,var(--sunken));box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
   .m-strip{background:color-mix(in srgb,var(--surface) 45%,var(--raised));box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
   .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:color-mix(in srgb,var(--ink) 6%,var(--raised));box-shadow:none}
@@ -185,7 +185,7 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
   .m-bnew{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.6)!important}
 }}
 :root[data-theme="dark"]{
-  .rw.sel{background:color-mix(in srgb,var(--beam) 4%,color-mix(in srgb,#fff 4%,var(--raised)));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .rw.sel{background:var(--select);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
   .search:not(.ui-search){background:color-mix(in srgb,var(--surface) 60%,var(--sunken));box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
   .m-strip{background:color-mix(in srgb,var(--surface) 45%,var(--raised));box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
   .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:color-mix(in srgb,var(--ink) 6%,var(--raised));box-shadow:none}
