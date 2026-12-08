@@ -459,7 +459,7 @@ func withActor(mode actorMode, self string, legacy *atomic.Int64, next http.Hand
 				case li.gate.DeviceRevoked(p.ID):
 					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "that device was revoked"})
 					return
-				case li.gate.Enforcing() && (p.How == principal.HowLegacy || !li.gate.DeviceKnown(p.ID)):
+				case li.gate.Enforcing() && !previewRead(r) && (p.How == principal.HowLegacy || !li.gate.DeviceKnown(p.ID)):
 					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "no member signed that device in"})
 					return
 				}
@@ -880,6 +880,18 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
 	http.ServeContent(w, r, m.Name, time.Time{}, f)
+}
+
+// previewRead: a GET or HEAD of a preview's page or one of its files. A
+// sandboxed page has no origin, so the browser sends no cookie with its
+// subresources and the front forwards them as the legacy device; the 80-bit id
+// in the URL is the key (V0.19, V0.preview-link-gate), as on the front.
+func previewRead(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/previews/")
+	return ok && rest != ""
 }
 
 // previewRoot is where the browser reads previews: /api/h/<hostId>/previews/

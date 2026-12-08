@@ -196,3 +196,35 @@ func TestLinkHandler(t *testing.T) {
 		t.Errorf("the front is %q: it is the key the link proved, not what the header says", got.Front)
 	}
 }
+
+// V0.preview-link-gate: a folder preview's files are read by a sandboxed page,
+// which has no origin and so sends no cookie: the front forwards them as the
+// legacy device. Over a link to an enforcing host they are still served (the
+// 80-bit id is the key, V0.19, as on the front); nothing else is.
+func TestLinkGateServesPreviewReads(t *testing.T) {
+	t.Parallel()
+	probe := withActor(actorLink, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		probe.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, linkInfo{"THEM-0000-0000-0000", fakeGate{enforce: true}})))
+	})
+	const noCookie = "v=1; kind=device; id=legacy; how=legacy"
+	const unknown = "v=1; kind=device; id=dev_y; how=tailnet"
+	for name, c := range map[string]struct {
+		method, path, actor string
+		want                int
+	}{
+		"a preview's image, no cookie": {"GET", "/api/previews/0123456789abcdef0123/before.png", noCookie, 200},
+		"a preview's page, no cookie":  {"GET", "/api/previews/0123456789abcdef0123", noCookie, 200},
+		"a HEAD of a preview's file":   {"HEAD", "/api/previews/0123456789abcdef0123/a.js", noCookie, 200},
+		"a preview, an unknown device": {"GET", "/api/previews/0123456789abcdef0123/a.png", unknown, 200},
+		"another read, no cookie":      {"GET", "/api/profiles", noCookie, 401},
+		"an attachment, no cookie":     {"GET", "/api/attachments/0123456789abcdef0123", noCookie, 401},
+		"a POST under previews":        {"POST", "/api/previews/0123456789abcdef0123/a.png", noCookie, 401},
+		"the previews root, no cookie": {"GET", "/api/previews/", noCookie, 401},
+		"a path that only starts so":   {"GET", "/api/previewsX/a", noCookie, 401},
+	} {
+		if got := serveReq(h, c.method, c.path, map[string]string{"Fyr-Actor": c.actor}).Code; got != c.want {
+			t.Errorf("%s: %d (want %d)", name, got, c.want)
+		}
+	}
+}
