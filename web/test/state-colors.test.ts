@@ -52,13 +52,13 @@ const FAILED = [
   ".chsens", ".offrun.fail", ".bderr", ".chst.failed", ".bdtrain.fail", ".bdtrain.fail .bdtst", ".bdtdot.fail", ".bdtms.fail",
   ".err", ".tk.failed .tkl", ".att-chip.error", ".att-chip.error .att-m", ".tlt.err,.tlerr", ".tlout.err", ".ql.fail .qlh",
   ".snzy", ".pform input[aria-invalid=true]", ".sqerr", ".sys.stuck", ".runc.failed", ".runc-res.failed", ".g-short", ".lftb-b .err",
-  ".st-err", ".st-k.failed", ".invc", ".invc-n .err", ".m-toast.err", ".m-chip.prc.fail", ".pbrun .warn", ".pbstate.bad::before",
+  ".st-k.failed", ".invc", ".invc-n .err", ".m-toast.err", ".m-chip.prc.fail", ".pbrun .warn", ".pbstate.bad::before",
   ".pbp.bad .pbp-n::before", ".pbp.bad", ".pbp.bad .pbp-w,.pbp.ask .pbp-w", ".rail .foot.offline i", ".pr.fail", ".hostf .srcl.hbad",
   ".sg-f.err", ".sr-d.err", ".sr-d .cwarn", ".sr.bad", ".note-err", ".hdot.warn", ".note.bad", ".seterr", ".tag.mcpst.failed",
   ".hj.w .hj-w", ".sg-sum.bad", ".fldfail", ".chg-empty.fail,.chg-note.fail", ".chg-ci.fail", ".chg-rr.dropped .chg-rk",
   ".prv-swb.fail", ".prv-swb.on.fail", ".prv-status.fail", ".prv-status.fail .prv-st", ".prv-note.fail,.prv-sub.fail,.prv-empty.fail",
   ".prv-ck.fail .prv-ckn", ".prv-rv.changes_requested", ".al .err", ".sys.fail", ".toast.err", ".hq-err", ".tile:has(.s-fail)",
-  ":is(.pr,.chip.pr,.m-chip.prc).fail",
+  ":is(.pr,.chip.pr,.m-chip.prc).fail", ".st-off .st-ch", ".st-down" /* the host cannot be reached */,
 ];
 /** a press that destroys or removes, and a diff's removed lines: red by convention, not a state */
 const DESTROYS = [
@@ -67,10 +67,10 @@ const DESTROYS = [
 ];
 const NEEDS_YOU = [
   ".s-ask", ".chneed", ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-dock", ".und-ic", ".tund",
-  ".rail .rund", ".undb", ".undb-b b", ".ql.und .qlh", ".st-sum.att", ".st-mv", ".st-mv:hover", ".st-mvt small b", ".m-seg.att .n",
-  ".m-bdg", ".m-ah", ".m-ah b", ".m-dots i", ".m-dots i.on", ".m-lsheet .mlsl li.und", ".ri.att .n", ".sti.att,.sti.att .stc",
+  ".rail .rund", ".undb", ".undb-b b", ".ql.und .qlh", ".st-mvt small b", ".m-bdg", ".m-ah", ".m-ah b", ".m-dots i", ".m-dots i.on", ".m-lsheet .mlsl li.und", ".ri.att .n", ".sti.att,.sti.att .stc",
   ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge", ".ah:not(.ui-card-h),.m-ah:not(.ui-card-h)",
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,
+  ".st-cnt", ".st-cs b", ".st-nls" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */, ".cu-ask .cu-k" /* the catch-up line of what a thread asks */,
   // the memory guard froze or held a job: Run now or Cancel is the owner's (guard-ui.tsx, heavy-queue-ui.tsx)
   ".g-hatch-bg", ".g-hatch", ".g-frozen", ".g-n", ".g-dot.live", ".hqc.hq-held,.hqc.hq-killed,.hqc.hq-paused",
   ".hq-r.hq-held .hq-s,.hq-r.hq-killed .hq-s,.hq-r.hq-paused .hq-s",
