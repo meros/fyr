@@ -23,14 +23,15 @@ Colour is for the states that ask the owner to act or report an outcome; everyth
 
 | Meaning | Hue | Shape | States |
 |---|---|---|---|
-| Needs you | `beam` (icon `beam-icon`, text `beam-ink`) | filled disc with ? | asking, the Needs you count, a Run card waiting for a press |
+| Needs you | `beam` (icon `beam-icon`, text `beam-ink`) | filled disc with ? | asking, the Needs you count, a Run card waiting for a press, the board's Needs you head, the jump to the next card that waits |
 | Failed | `signal-ink` | filled diamond with ! | failed, CI failing, a refused or broken run |
 | Blocked, information, links, focus, selection | `harbour` | rounded square with a bar | blocked, a link, the focus ring, the selected row's edge |
 | Settled, passing, merged | `calm` | check | settled, CI passing, merged, a stage reached |
 | Done | `ink` | dot | done: the strongest neutral, not a hue |
 | In progress or at rest | `ink-muted` | quarter arc, dashed ring, open square, crescent, box | working, waiting, seen, snoozed, archived, pending, draft |
 
-- **One hue, one meaning.** `beam` means needs you and nothing else: not a warning, not pending, not selection, not decoration. The only other use is `beam-mark` for the warm middle level of a meter (load, usage).
+- **One hue, one meaning.** `beam` means needs you and nothing else: not a warning, not pending, not selection, not decoration. `signal` means something failed and needs the owner; the only other uses are conventions, not states: a press that destroys and a diff's removed lines. `web/test/state-colors.test.ts` lists every rule that reads either hue and why (V0.calm-chrome).
+- **Normal is not news.** A readout that is on all the time (load, CPU, quota, a count) is neutral at every level: `ink-muted`, and a bar's length is the reading. When it changes an outcome, say so in words in `ink` ("busy · jobs about 3× slower", "1 job waits") instead of turning a number red. A colour that is always on stops meaning anything. A count badge other than the Needs you count is neutral (ink on `raised`, `line-strong` ring) and counts only what needs the owner. On the phone, chrome that only says "all is well" (Connected, a calm load) hides until it is not.
 - **Never colour alone.** Every coloured state also has its shape or its word (WCAG 1.4.1). Red and green are never the only difference: the diamond and the check differ in shape.
 - **Emphasis tiers.** Each hue has the same tiers, and a state uses the weakest one that is enough:
 

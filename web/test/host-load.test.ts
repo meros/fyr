@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.80: the machine load in the rail and each working thread's CPU, as words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLines, cpuText, loadCard, railBudget, railLoad, railMeter, shortHostNames, stripHosts, threadService, threadUse, memText, cpuShort, memShort, threadSlot, type HostLoad } from "../src/host-load.ts";
+import { cardLines, cpuText, loadCard, loadNews, railBudget, stripNews, railLoad, railMeter, shortHostNames, stripHosts, threadService, threadUse, memText, cpuShort, memShort, threadSlot, type HostLoad } from "../src/host-load.ts";
 
 const busy: HostLoad = {
   host: "laptop",
@@ -150,4 +150,18 @@ test("a thread's services on its row", () => {
   assert.equal(threadService([h], "t_one"), "service · 3.2 GB");
   assert.equal(threadService([h], "t_two"), "2 services · 3.1 GB");
   assert.equal(threadService([h], "t_busy"), null);
+});
+
+test("V0.calm-chrome: the load is news only when it changes an outcome, and then in words", () => {
+  const calm: HostLoad = { ...busy, load: [2, 1, 1], cpuPressure: 5 };
+  assert.equal(loadNews(calm), null);
+  assert.equal(loadNews(busy), "busy · jobs run slower", "no slowdown measured: past the cores");
+  assert.equal(loadNews({ ...busy, slowdown: 2 }), null, "warm is not news");
+  assert.equal(loadNews({ ...calm, slowdown: 3.2 }), "busy · jobs about 3× slower");
+  assert.equal(loadNews({ ...calm, slowdown: 1, memoryStall: "critical" }), "memory short");
+  const waits: HostLoad = { ...calm, slots: { n: 2, held: [{ owner: "t_busy", kind: "test" }], waiting: [{ owner: "t_new", kind: "test" }] } };
+  assert.equal(loadNews(waits), "1 job waits");
+  assert.equal(stripNews([{ name: "laptop", load: calm }]), false);
+  assert.equal(stripNews([{ name: "laptop", load: calm }, { name: "server", offline: "" }]), true, "an offline host is news");
+  assert.equal(stripNews([{ name: "laptop", load: waits }]), true);
 });
