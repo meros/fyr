@@ -92,9 +92,9 @@
 .gwrap{padding:4px 14px 10px}
 .gchart{margin:0;min-width:0}
 .gchart svg{display:block;width:100%;height:auto;max-width:100%}
-.g-short{fill:color-mix(in srgb,var(--signal-ink) 16%,transparent)}
+.g-short{fill:var(--signal-tint)}
 .g-run{stroke:var(--harbour);stroke-width:1.5;opacity:.7}
-.g-hatch-bg{fill:color-mix(in srgb,var(--beam) 22%,transparent)}
+.g-hatch-bg{fill:var(--beam-tint)}
 .g-hatch{fill:var(--beam)}
 .g-frozen{stroke:var(--beam-mark);stroke-width:.75}
 .g-n{font:var(--t-mono);font-weight:600;fill:var(--on-beam);paint-order:stroke;stroke:var(--beam);stroke-width:2px}
@@ -111,13 +111,13 @@
 
 
 /* 3. The thread: a strip under the header, on both fronts; the phone sets its sizes in phone.css */
-.undb{flex:none;display:flex;align-items:flex-start;gap:10px;padding:8px 24px;background:var(--beam-wash);border-bottom:1px solid color-mix(in srgb,var(--beam) 35%,var(--line));font:var(--t-meta);color:var(--ink)}
+.undb{flex:none;display:flex;align-items:flex-start;gap:10px;padding:8px 24px;background:var(--beam-wash);border-bottom:1px solid var(--beam-border);font:var(--t-meta);color:var(--ink)}
 .undb .und-ic{margin-top:2px}
 .undb-b{flex:1;min-width:0;overflow-wrap:anywhere}
 .undb-b b{color:var(--beam-ink);font-weight:600}
 .undb-b .mono{font-size:var(--fs-11)}
 .undb-b .dim{color:var(--ink-muted)}
-.undb.paused{background:var(--harbour-wash);border-bottom-color:color-mix(in srgb,var(--harbour) 35%,var(--line))}
+.undb.paused{background:var(--harbour-wash);border-bottom-color:var(--harbour-border)}
 .undb.paused .undb-b b,.undb.paused .und-ic{color:var(--harbour)}
 /* V0.176, V0.leftovers-strip-cap: what a thread left running (leftovers-ui.tsx), capped to three lines on both fronts so
    a long name or error never pushes the conversation off screen; its count sits under a host's meters in the rail. */
@@ -175,7 +175,7 @@
 .hmr.ld .hmb i{background:var(--lv)}
 .hmr.job .hmb i{background:var(--harbour)}
 .hmr.job.hot .hmb i{background:var(--signal-ink)}
-.hmr.job .hmb i.und,.hmr.job.hot .hmb i.und{background:repeating-linear-gradient(135deg,var(--beam) 0 2px,color-mix(in srgb,var(--beam) 30%,transparent) 2px 4px)}
+.hmr.job .hmb i.und,.hmr.job.hot .hmb i.und{background:repeating-linear-gradient(135deg,var(--beam) 0 2px,var(--beam-border) 2px 4px)}
 .hmv{color:var(--ink-muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hmr.hot .hmv{color:var(--signal-ink);font-weight:600}
 .hmv em{font-style:normal}
@@ -205,7 +205,7 @@
   --edge-light:inset 0 1px 0 rgba(255,255,255,.08);
 }
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;text-rendering:optimizeLegibility}
-::selection{background:color-mix(in srgb,var(--harbour) 28%,transparent)}
+::selection{background:var(--harbour-border)}
 input,textarea{caret-color:var(--harbour)}
 img{-webkit-user-drag:none}
 [data-ghost]{pointer-events:none}
@@ -271,14 +271,14 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 
 /* A swipe says when letting go will commit. */
 .m-under{transition:background-color .16s ease-out}
-.m-under.set:not(.armed){background:color-mix(in srgb,var(--calm) 55%,var(--sunken))}
+.m-under.set:not(.armed){background:var(--calm-border)}
 .m-under.snz:not(.armed){background:color-mix(in srgb,var(--night) 62%,var(--sunken))}
 .m-under>*{transition:scale .4s var(--spring-pop)}
 .m-under.armed>:not(.ell){scale:1.28}
 
 /* Fields wake up. */
 .m-cmp,.m-ta,.m-custom input,.m-otherf,.fld :is(input,select,textarea),.cmp{transition:border-color .16s ease-out,box-shadow .16s ease-out}
-.m-cmp:focus-within,.m-ta:focus,.m-custom input:focus,.fld :is(input,select,textarea):focus{border-color:var(--harbour);box-shadow:0 0 0 3px color-mix(in srgb,var(--harbour) 16%,transparent);outline:0}
+.m-cmp:focus-within,.m-ta:focus,.m-custom input:focus,.fld :is(input,select,textarea):focus{border-color:var(--harbour);box-shadow:0 0 0 3px var(--harbour-tint);outline:0}
 .m-send{transition:opacity .2s ease-out,filter .2s ease-out,scale .34s var(--spring-pop)}
 .m-send:disabled{scale:.9}
 .m-bt.p,.btn.p,.m-bnew,.m-send{box-shadow:var(--edge-light)}
@@ -576,9 +576,9 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-step-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:var(--t-subheading)}
 .setup-step-h strong{flex:1;min-width:0;overflow-wrap:anywhere}
 .setup-pill{flex:none;font:var(--t-badge);padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--ink-muted)}
-.setup-pill.ok{color:var(--ok, #16a34a)}
+.setup-pill.ok{color:var(--calm)}
 .setup-pill.fix{color:var(--harbour)}
-.setup-pill.miss{color:var(--warn, #d97706)}
+.setup-pill.miss{color:var(--ink-muted)} /* V0.state-colors: an optional step not yet done is not-started: neutral, never an off-palette amber */
 .setup-why{margin:0;font:var(--t-copy);color:var(--ink-muted)}
 .setup-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 .setup-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-copy)}

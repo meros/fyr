@@ -2029,7 +2029,7 @@ type HoursBody = {
   - Geist and Geist Mono (decision 0006), self-hosted in the PWA (no outside font requests).
   - Text is set by named roles on one ramp (V0.type-scale): sizes 9, 10, 11, 12, 13, 14, 15, 16, 17 and 20 px, no half pixels; weights 400, 500 and 600. The desktop reads on 11 to 14 px with 15 and 20 px headings, the phone on 12 to 17 px; 9 and 10 px are for the rail and charts only, and a field on a touch screen is at least 16 px. The roles and the rules for choosing are in `design/system/README.md`, Type; `web/test/type-scale.test.ts` holds every stylesheet to them.
   - Space comes from one ramp on a 4 px grid with 2 px half-steps (V0.space-scale): 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, then 32 and 48; space inside a group is smaller than between groups by at least ×1.5. Controls are 20, 24, 28, 32 (the desktop default), 36 or 40 px high, touch targets 44, 48, 52, 56 or 60. The rules are in `design/system/README.md`, Space and shape; `web/test/space-scale.test.ts` holds every stylesheet to them.
-  - A neutral palette with one accent (`beam`) and four state colours.
+  - A neutral palette with one accent (`beam`) and four state colours. `beam` means needs you and nothing else; each hue is used through the same emphasis tiers (text, wash, tint, border, solid), and in-progress states stay neutral (V0.state-colors, `design/system/README.md`, State colour).
   - Light and dark themes.
   - No module styles.
   - Text never uses `ink-faint`.

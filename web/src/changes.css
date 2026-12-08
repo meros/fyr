@@ -86,7 +86,7 @@
 .chcond li.pending{color:var(--ink-muted)}
 .chneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:var(--t-meta-strong);color:var(--ink);padding:6px 8px;border-radius:var(--ui-radius-s);background:var(--beam-wash)}
 /* V0.sensitive-pr: a sensitive merge's reason, in red on its card */
-.chsens{font:var(--t-meta-strong);font-weight:600;color:var(--signal-ink);padding:6px 8px;border-radius:var(--ui-radius-s);border:1px solid color-mix(in srgb,var(--signal-ink) 40%,var(--line));overflow-wrap:anywhere}
+.chsens{font:var(--t-meta-strong);font-weight:600;color:var(--signal-ink);padding:6px 8px;border-radius:var(--ui-radius-s);border:1px solid var(--signal-border);overflow-wrap:anywhere}
 /* V0.sensitive-done: what the agent did first, on its own line under the red reason, in the text colour */
 .chsens .chdone{display:block;margin-top:4px;font-weight:500;color:var(--ink)}
 .chneed.muted{background:none;padding:0;color:var(--ink-muted);font-weight:400}

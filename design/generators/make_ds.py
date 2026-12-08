@@ -511,6 +511,35 @@ readme = """Fyr is a calm control room for coding agents. Like a lighthouse, it 
 - `night` fills the one primary button per view; text on it is `on-night`.
 - Every text pair is at least 4.5:1 in both themes; icons and borders at least 3:1. The focus ring is a 2px `harbour` outline with 2px offset.
 
+### State colour
+
+Colour is for the states that ask the owner to act or report an outcome; everything in progress stays neutral, so the inbox never becomes a rainbow. `web/test/state-colors.test.ts` keeps the row states, the tiers and the defined properties honest.
+
+| Meaning | Hue | Shape | States |
+|---|---|---|---|
+| Needs you | `beam` (icon `beam-icon`, text `beam-ink`) | filled disc with ? | asking, the Needs you count, a Run card waiting for a press |
+| Failed | `signal-ink` | filled diamond with ! | failed, CI failing, a refused or broken run |
+| Blocked, information, links, focus, selection | `harbour` | rounded square with a bar | blocked, a link, the focus ring, the selected row's edge |
+| Settled, passing, merged | `calm` | check | settled, CI passing, merged, a stage reached |
+| Done | `ink` | dot | done: the strongest neutral, not a hue |
+| In progress or at rest | `ink-muted` | quarter arc, dashed ring, open square, crescent, box | working, waiting, seen, snoozed, archived, pending, draft |
+
+- **One hue, one meaning.** `beam` means needs you and nothing else: not a warning, not pending, not selection, not decoration. The only other use is `beam-mark` for the warm middle level of a meter (load, usage).
+- **Never colour alone.** Every coloured state also has its shape or its word (WCAG 1.4.1). Red and green are never the only difference: the diamond and the check differ in shape.
+- **Emphasis tiers.** Each hue has the same tiers, and a state uses the weakest one that is enough:
+
+  | Tier | Token | For |
+  |---|---|---|
+  | text | `signal-ink`, `harbour`, `calm`, `beam-ink` | the default in dense lists: an icon, a word, a count |
+  | wash | `<hue>-wash` | a row, banner or card that carries the state (about 10 %, alpha) |
+  | tint | `<hue>-tint` | a selected or hovered thing in that state; a soft ring (about 20 %, alpha) |
+  | border | `<hue>-border` | the edge of a washed box (the hue at 35–40 % into `line`) |
+  | solid | the hue itself, text `on-*` | the one thing that must win: the Needs you count, a primary destructive press |
+
+  Washes and tints are alpha, so they sit on any surface, and every tier is mixed from the theme's own hue, so dark mode and the skins follow. Write a tier, never a `color-mix` of a state hue.
+- **Interaction is an overlay on the state**, not a new colour: hover `sunken` (or the tint on a stated thing), pressed `well`, focus the harbour ring.
+- **Every custom property exists.** A `var(--x, #fallback)` whose `--x` is never set silently draws the fallback, often off the palette.
+
 ## Type
 
 Text is set by **role**, never by size. A role is a whole `font` (weight, size, line height, family) named for what the text is: `font: var(--t-label)`. The roles come from `tokens.json`; `web/src/base.css` carries them and `web/test/type-scale.test.ts` fails on a raw size, a fourth weight or a role that is not defined.
@@ -584,7 +613,7 @@ Space, like type, comes from one ramp, and each value has a job. `web/test/space
 
 ## Icons
 
-- The nine state icons are part of the bundle (`StatusBadge`); they are geometric so they read at 14px: disc (asking), diamond (failed), ring with centre (blocked), dot (done), quarter arc (working), dashed ring (waiting), open ring (seen), crescent (snoozed), check (settled).
+- The nine state icons are part of the bundle (`StatusBadge`); they are geometric so they read at 14px: disc with ? (asking), diamond with ! (failed), rounded square with a bar (blocked), dot (done), quarter arc (working), dashed ring (waiting), open rounded square (seen), crescent (snoozed), check (settled); archived is a box.
 - The logo is an isometric lighthouse rendered with Blender: `design/logo/lighthouse.py` builds the scene, `design/logo/lighthouse-512.png` is the master, `web/assets/logo.png` (128 px) is what the desktop rail shows at 32 px. Render again with `nix shell nixpkgs#blender --command blender -b -P design/logo/lighthouse.py -- OUT 128 256`. The app icons are cut from the same render by `design/logo/icons.sh` (V0.110). Where the name is set as text, use Geist 600.
 """
 w("README.md", readme)

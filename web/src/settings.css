@@ -104,7 +104,7 @@ a.lnk:hover{text-decoration:underline}
 .sg-fb:hover .sg-t{color:var(--ink)}
 .sg-sum{font-weight:400;color:var(--ink-faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg.shut{gap:0}
-.danger-z .sg-c{border-color:color-mix(in srgb,var(--signal-ink) 30%,var(--line))}
+.danger-z .sg-c{border-color:var(--signal-border)}
 /* a row: title and help text, the control at the end */
 .sr{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 12px;border-bottom:1px solid var(--line);min-width:0;text-align:left;width:100%;background:none}
 .sr:last-child{border-bottom:0}
@@ -174,7 +174,7 @@ label.sr{cursor:pointer}
 .skelb{gap:8px}
 .skel{display:block;height:12px;border-radius:var(--ui-radius-xs);background:var(--sunken)} /* still: nothing moves on its own */
 .skel.s{height:10px}
-.note-err{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid color-mix(in srgb,var(--signal-ink) 35%,var(--line));border-radius:var(--ui-radius-s);background:var(--raised);font:var(--t-copy);color:var(--signal-ink);overflow-wrap:anywhere}
+.note-err{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--signal-border);border-radius:var(--ui-radius-s);background:var(--raised);font:var(--t-copy);color:var(--signal-ink);overflow-wrap:anywhere}
 .note-err .btn{margin-left:auto;color:var(--ink)}
 /* V0.125 (design/pairing/pairing.css part 1): a host's state mark: never the only sign, the words beside it say the same */
 .hdot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--calm)}
@@ -190,7 +190,7 @@ label.sr{cursor:pointer}
 .sr.host .sr-t .tag{font-family:var(--ui)}
 /* notes: what Fyr found, above the group it is about */
 .note{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--ui-radius-s);background:var(--harbour-wash);font:var(--t-copy);color:var(--ink)}
-.note.bad{background:color-mix(in srgb,var(--signal-ink) 9%,var(--raised));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--signal-ink) 35%,var(--line))}
+.note.bad{background:var(--signal-wash);box-shadow:inset 0 0 0 1px var(--signal-border)}
 .note>span{flex:1;min-width:0}
 .note .btn{margin:-4px -4px -4px 0}
 .set.phone .note{flex-wrap:wrap;font-size:var(--fs-14);line-height:20px}

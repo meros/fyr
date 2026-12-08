@@ -121,7 +121,7 @@ button.ptag{padding:0}
 .src b{font:var(--t-meta-strong);font-weight:600;color:var(--ink-muted);flex:none;width:44px}
 .src .ell{flex:1;min-width:0}
 .src-x{flex:none;width:28px;height:28px;margin-left:auto;border:0;border-radius:var(--ui-radius-xs);background:none;color:var(--ink-muted);font:400 18px/1 var(--ui);cursor:pointer}
-.src-x:hover{background:var(--hover);color:var(--ink)}
+.src-x:hover{background:var(--sunken);color:var(--ink)}
 .src.none{font-family:var(--ui);color:var(--ink-muted)}
 .addsrc{display:flex;gap:8px;min-width:0}
 .addsrc input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-mono-l)}
@@ -149,7 +149,7 @@ button.ptag{padding:0}
 .pbstate.bad::before{background:var(--signal-ink)}
 .pbnote{display:block;margin-top:4px;padding:4px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink);font:var(--t-mono);overflow-wrap:anywhere;white-space:pre-wrap}
 .pbe .sbar .btn.pbrm{border-color:transparent;background:none;box-shadow:none;color:var(--ink-muted)}
-@media (hover:hover){.pbe .sbar .btn.pbrm:hover{color:var(--signal-ink);background:var(--hover)}}
+@media (hover:hover){.pbe .sbar .btn.pbrm:hover{color:var(--signal-ink);background:var(--sunken)}}
 /* the pipeline: Merge, then each stage in the order a change reaches it, with how Fyr follows it */
 .pbpipe ol{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px 0;margin:0;padding:0;list-style:none}
 .pbpipe li{display:flex;align-items:center;min-width:0;max-width:100%}
@@ -162,11 +162,11 @@ button.pbp{cursor:pointer}
 .pbp.ok .pbp-n::before{background:var(--calm)}
 .pbp.ask .pbp-n::before{background:var(--beam-icon,var(--harbour))}
 .pbp.bad .pbp-n::before{background:var(--signal-ink)}
-.pbp.bad{border-color:color-mix(in srgb,var(--signal-ink) 45%,var(--line))}
+.pbp.bad{border-color:var(--signal-border)}
 .pbp-n em{font:var(--t-badge);font-style:normal;color:var(--ink-muted);padding:0 4px;border:1px solid var(--line);border-radius:var(--ui-radius-xs)}
 .pbp-w{font:var(--t-meta);color:var(--ink-muted);padding-left:12px}
 .pbp.bad .pbp-w,.pbp.ask .pbp-w{color:var(--signal-ink)}
-@media (hover:hover){button.pbp:hover{background:var(--hover)}}
+@media (hover:hover){button.pbp:hover{background:var(--sunken)}}
 .set.phone .pbp{min-height:44px} /* a touch target */
 .pbarea textarea,.pbadd input{border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:4px 10px;font:var(--t-body);min-width:0;max-width:100%;box-sizing:border-box}
 .pbadd input{height:32px;padding:0 10px}

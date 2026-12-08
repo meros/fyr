@@ -57,7 +57,7 @@
 .pane-note a{color:var(--harbour)}
 
 /* Changes tab (SPEC 0.5 V0.25): file rows, then each file's diff in place. */
-.chg{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:12px 24px 16px;scrollbar-width:thin;--add-wash:color-mix(in srgb,var(--calm) 13%,transparent);--del-wash:color-mix(in srgb,var(--signal-ink) 11%,transparent)}
+.chg{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:12px 24px 16px;scrollbar-width:thin;--add-wash:var(--calm-tint);--del-wash:var(--signal-wash)}
 .chg-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:8px}
 .chg-sum{flex:1;font:var(--t-label);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .chg-ref{height:28px;padding:0 10px}
@@ -141,8 +141,8 @@
 .prv-num{font:var(--t-prose);font-family:var(--mono);color:var(--ink-muted)}
 .prv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;font:var(--t-note);color:var(--ink-muted)}
 .prv-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--ui-radius-pill);font:var(--t-meta-strong);border:1px solid var(--line);color:var(--ink-muted)}
-.prv-pill.open{color:var(--calm);border-color:color-mix(in srgb,var(--calm) 45%,transparent)}
-.prv-pill.merged{color:var(--harbour);border-color:color-mix(in srgb,var(--harbour) 45%,transparent)}
+.prv-pill.open{color:var(--calm);border-color:var(--calm-border)}
+.prv-pill.merged{color:var(--harbour);border-color:var(--harbour-border)}
 .prv-pill.draft{background:var(--sunken)}
 .prv-br{display:inline-flex;gap:4px;min-width:0;max-width:100%;font:var(--t-mono)}
 .prv-br .ell{min-width:0}
@@ -153,7 +153,7 @@
 .prv-status{display:flex;align-items:center;gap:8px;min-width:0;padding:10px 12px;border-radius:var(--ui-radius-s);border:1px solid var(--line);background:var(--raised)}
 .prv-status .icw{display:inline-flex;flex:none}
 .prv-st{flex:1;min-width:0;font:var(--t-subheading);overflow-wrap:anywhere}
-.prv-status.fail{border-color:color-mix(in srgb,var(--signal-ink) 40%,var(--line))}.prv-status.fail .prv-st{color:var(--signal-ink)}
+.prv-status.fail{border-color:var(--signal-border)}.prv-status.fail .prv-st{color:var(--signal-ink)}
 .prv-status.ok .prv-st{color:var(--calm)}
 .prv-upd{flex:none;font:var(--t-meta);color:var(--ink-faint);white-space:nowrap}
 .prv-ref{height:28px;padding:0 10px}
@@ -284,7 +284,7 @@
 }
 .act{max-width:680px;border:1px solid var(--line);border-radius:var(--ui-radius-m);background:var(--raised);padding:4px 0;min-width:0;--knock:var(--raised);flex:none}
 .act.nested{margin:2px 12px 4px 38px;max-width:none}
-.al{display:grid;grid-template-columns:16px var(--nmw,44px) minmax(0,1fr) 60px;column-gap:10px;align-items:center;height:28px;padding:0 12px;font:var(--t-meta);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.al{display:grid;grid-template-columns:16px 44px minmax(0,1fr) 60px;column-gap:10px;align-items:center;height:28px;padding:0 12px;font:var(--t-meta);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .al.click{cursor:pointer}
 .al.click:hover{background:var(--surface)}
 .al .nm{color:var(--ink);font-weight:500;font-family:var(--ui)}

@@ -209,7 +209,7 @@
 
 /* V0.message-links-files: a file path the thread's host has is a link; the file viewer shows text in the theme
    (the image viewer's layer, which is dark for pictures). */
-.md .md-path.on{color:var(--harbour);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--harbour) 40%,transparent);text-underline-offset:2px}
+.md .md-path.on{color:var(--harbour);cursor:pointer;text-decoration:underline;text-decoration-color:var(--harbour-border);text-underline-offset:2px}
 .md .md-path.on:hover{text-decoration-color:currentColor}
 .md .md-path.on:focus-visible{outline:2px solid var(--harbour);outline-offset:1px;border-radius:3px}
 .pv-full.fv{background:var(--surface);color:var(--ink)}

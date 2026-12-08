@@ -46,7 +46,7 @@
 .m-customw .m-custom{padding:0}
 .m-customw .snzl,.m-customw .snzy{font-size:var(--fs-13);line-height:18px;padding:0 4px}
 .snzc input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-body)}
-.snzc input:focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 3px color-mix(in srgb,var(--harbour) 16%,transparent)}
+.snzc input:focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 3px var(--harbour-tint)}
 
 /* Hand over: the plan line stays in view above the foot while the form scrolls; the phone's buttons centre their
    words like every other sheet's (30). */
