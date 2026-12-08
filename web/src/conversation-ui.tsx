@@ -22,6 +22,7 @@ import { PreviewCardView, openMarkdownImage } from "./preview-ui.tsx";
 import { openFileLink, useFileLinks } from "./file-view-ui.tsx";
 import type { PreviewCard } from "./previews.ts";
 import { NextSteps, ProseCommand, RunCardAt, RunCards } from "./runcard-ui.tsx";
+import { liveWaitRunKey } from "./failure-words.ts";
 import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests } from "./runcard.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "./jumps.ts";
 import { type SendArgs } from "./composer.tsx";
@@ -48,10 +49,14 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   // V0.33: messages the agent has not read stand after "Agent is here".
   // V0.run-cards-in-conversation: a Run card stands where the agent asked, on desktop and phone.
   const openCards = cards ? requests(cards.t).filter((o) => cardShows(o, cards.t.runs)).map((o) => o.id).join("\n") : "";
+  // V0.error-voice, one fact one line: while the thread waits on the provider, the status line above the composer says
+  // it with the time; the run end that stopped is not said again above it.
+  const sent = useMemo(() => all.filter((i) => !(i.kind === "user" && i.pending)), [all]);
+  const liveWait = cards ? liveWaitRunKey(sent, cards.t) : null;
   const [items, pending, looseCards] = useMemo(() => {
-    const placed = placeCards(all.filter((i) => !(i.kind === "user" && i.pending)), openCards ? openCards.split("\n") : []);
+    const placed = placeCards(liveWait ? sent.filter((i) => i.key !== liveWait) : sent, openCards ? openCards.split("\n") : []);
     return [placed.items, all.filter((i) => i.kind === "user" && i.pending), placed.loose] as const;
-  }, [all, openCards]);
+  }, [all, sent, liveWait, openCards]);
   const followCards = cards ? cardsKey(cards.t) : "";
   const previews = useMemo(() => items.flatMap((it) => (it.kind === "preview" ? [it.card] : [])), [items]);
   // V0.41: outcome at full weight, the work quiet and folded.

@@ -15,7 +15,7 @@ func TestQuotaWaitReadsTheAccountsReset(t *testing.T) {
 	}}
 	v := &View{SeenAt: at}
 	now := at.Add(20 * time.Minute) // its own reset has passed, the account's has not
-	if w := QuotaWaitText(th, now); w != "Waiting for quota · resets "+wakeClock(at.Add(28*time.Minute), now) {
+	if w := QuotaWaitText(th, now); w != "Out of quota until "+wakeClock(at.Add(28*time.Minute), now)+" · nothing to do" {
 		t.Fatalf("wait %q", w)
 	}
 	if r := QuotaResumeAt(th); r == nil || !r.Equal(at.Add(28*time.Minute+QuotaResumeBuffer)) {

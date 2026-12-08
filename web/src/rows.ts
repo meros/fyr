@@ -1,9 +1,10 @@
 // The text of an inbox row that needs you: the state word and the line after it. Pure; the desktop
 // inbox and the phone inbox draw the same words (review 2026-11-15).
 
+import { failureWords } from "./failure-words.ts";
 import { describeApproval } from "./approvals.ts";
 import { currentDecision } from "./decode.ts";
-import { clip } from "./format.ts";
+import { clip, firstLine } from "./format.ts";
 import { describeEffect } from "./effects.ts";
 import { headerPrs, prForEffect, threadPrs } from "./offers.ts";
 import type { AttentionState, Project, Thread } from "./types.ts";
@@ -102,7 +103,7 @@ export function stateChip(t: Thread): { word: string; why: string } {
     case "asking":
       return { word: rowState(t), why: rowDetail(t) };
     case "failed":
-      return { word: "Failed", why: a.reason || t.failure?.message || "" };
+      return { word: "Failed", why: failedWhy(t) };
     case "blocked": {
       const b = blockedReason(t);
       // A host before V0.thread-claims sends no word for an agent that does not respond: the reason is the why.
@@ -175,6 +176,16 @@ export function trimEcho(state: string, meta: string): string {
   return parts.join(" · ");
 }
 
+/** V0.error-voice: a failed thread's why in Fyr's voice. The host's reason when it wrote its own (a quota stop it
+ *  rewrote); for one that is the provider's raw text, what happened, by the failure's class. */
+export function failedWhy(t: Thread): string {
+  const reason = t.attention.reason ?? "";
+  const f = t.failure;
+  if (!f) return reason;
+  if (reason && reason !== f.message && reason !== firstLine(f.message)) return reason;
+  return failureWords(f).what;
+}
+
 /** The line after it. `keys`: a failed row names the retry key (the desktop has a keyboard). */
 export function rowMeta(t: Thread, o: { keys?: boolean } = {}): string {
   const st = t.attention.state;
@@ -192,7 +203,7 @@ export function rowMeta(t: Thread, o: { keys?: boolean } = {}): string {
     }
   }
   // V0.thread-claims: the host's reason, which rewrites a quota failure's stale countdown; the raw message for an older host.
-  if (st === "failed") return `${t.attention.reason || t.failure?.message || ""}${o.keys ? " · r to retry" : ""}`;
+  if (st === "failed") return `${failedWhy(t)}${o.keys ? " · r to retry" : ""}`;
   if (st === "working") return t.activity ?? "";
   const b = blockedReason(t);
   if (b) return [b.what, rowSummary(t)].filter(Boolean).join(" · ");

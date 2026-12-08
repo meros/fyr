@@ -7605,7 +7605,7 @@ const quotaStatusExpr = `(() => {
   const s = document.querySelector('[data-quota-out]');
   if (!s) return { missing: true };
   const ell = s.querySelector('.ell'), er = ell?.getBoundingClientRect();
-  const bs = [...s.querySelectorAll('button')].map((b) => {
+  const bs = [...s.querySelectorAll('button.btn')].map((b) => {
     const r = b.getBoundingClientRect();
     return { text: b.textContent.trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height, sw: b.scrollWidth, cw: b.clientWidth };
   });
@@ -7614,6 +7614,34 @@ const quotaStatusExpr = `(() => {
     btns: bs, vw: innerWidth, vh: innerHeight,
   };
 })()`;
+// V0.error-voice: the status line of a provider wait, its Details, and the run ends left in the conversation.
+const QUOTA_MSG = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 35m47s.";
+const OVERLOAD_RAW = "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.";
+const waitLineExpr = `(() => {
+  const s = document.querySelector('[data-wait]');
+  if (!s) return { missing: true };
+  const d = s.querySelector('.fdt'), x = s.querySelector('.fdx pre'), dr = d?.getBoundingClientRect(), xr = x?.getBoundingClientRect();
+  const ell = s.querySelector('.ell');
+  return {
+    line: ell?.textContent ?? '', clipped: ell ? ell.scrollWidth > ell.clientWidth + 1 : true,
+    details: d ? { text: d.textContent, h: dr.height, left: dr.left, right: dr.right, open: d.getAttribute('aria-expanded') } : null,
+    raw: x ? { text: x.textContent, select: getComputedStyle(x).userSelect, left: xr.left, right: xr.right, bottom: xr.bottom, sw: x.scrollWidth, cw: x.clientWidth } : null,
+    copy: !!s.querySelector('.fdx .cpy'), red: s.classList.contains('stuck') || s.classList.contains('fail'),
+    ends: [...document.querySelectorAll('.convo .runmark, .convo .sys')].map((e) => e.textContent),
+    vw: innerWidth, vh: innerHeight,
+  };
+})()`;
+const checkWaitLine = async (evaluate, waitFor, ctx, want, raw, phone) => {
+  const w = await evaluate(waitLineExpr);
+  check(!w.missing && want.test(w.line) && !w.clipped && !w.red, `${ctx}: the status line is not one line in Fyr's voice (${JSON.stringify(w)})`);
+  check(w.ends.every((e) => !e.includes(raw.slice(0, 20))), `${ctx}: the provider's words are in the conversation (${JSON.stringify(w.ends)})`);
+  check(w.details?.text === "Details" && w.details.open === "false" && !w.raw && w.details.right <= w.vw + 0.5 && (!phone || w.details.h >= 44), `${ctx}: no closed Details beside the line, or it is under 44 px on the phone (${JSON.stringify(w.details)})`);
+  await evaluate(`document.querySelector('[data-wait] .fdt').click()`);
+  await waitFor(`!!document.querySelector('[data-wait] .fdx pre')`, { what: "the Details text" });
+  const o = await evaluate(waitLineExpr);
+  check(o.raw?.text === raw && o.raw.select !== "none" && o.copy && o.raw.left >= 0 && o.raw.right <= o.vw + 0.5 && o.raw.sw <= o.raw.cw + 1, `${ctx}: Details does not show the provider's text whole, selectable, with Copy (${JSON.stringify(o.raw)})`);
+  return o;
+};
 const runMarkExpr = `(() => {
   const e = document.querySelector('.convo .runmark, .convo .sys');
   if (!e) return { missing: true };
@@ -7643,7 +7671,7 @@ const checkRunMarkFits = (run, ctx) => {
     `${ctx}: runmark text clips inside its box (${JSON.stringify(run)})`,
   );
 };
-section("V0.quota-wait desktop", async ({ send, evaluate, navigate, shot }) => {
+section("V0.quota-wait desktop", async ({ send, evaluate, waitFor, navigate, shot }) => {
   const ctx = "V0.quota-wait desktop";
   try {
     await navigate(`${origin}/?mock=rail&quotaw=1`, "!!document.querySelector('.rw, .one')");
@@ -7653,12 +7681,11 @@ section("V0.quota-wait desktop", async ({ send, evaluate, navigate, shot }) => {
       const line = r.innerText;
       return { line, needs: !!r.closest('#sec-needs'), working: !!r.closest('#sec-working') };
     })()`);
-    check(!row.missing && /Waiting for quota · resets \d\d:\d\d/.test(row.line), `${ctx}: the row does not read as a quota wait (${JSON.stringify(row)})`);
+    check(!row.missing && /Out of quota until \d\d:\d\d · nothing to do/.test(row.line), `${ctx}: the row does not read as a quota wait (${JSON.stringify(row)})`);
     check(row.working && !row.needs, `${ctx}: the row is in Needs you, not Working (${JSON.stringify(row)})`);
-    await navigate(`${origin}/?mock=rail&quotaw=1&open=t_quotaw`, "!!document.querySelector('.convo .runmark, .convo .sys')");
-    const run = await evaluate(runMarkExpr);
-    check(/^Waiting for quota: Individual quota reached/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
-    checkRunMarkFits(run, ctx);
+    await navigate(`${origin}/?mock=rail&quotaw=1&open=t_quotaw`, "!!document.querySelector('[data-wait]')");
+    // V0.error-voice: one line in Fyr's voice; the provider's "Please upgrade…" only behind Details.
+    await checkWaitLine(evaluate, waitFor, ctx, /^Out of quota until \d\d:\d\d · nothing to do$/, QUOTA_MSG, false);
     const qs = await evaluate(quotaStatusExpr);
     check(!qs.missing && qs.btns.length === 2 && qs.btns[0].text === "Hand over…" && qs.btns[1].text === "Hand over all 3…", `${ctx}: missing quota Hand over buttons (${JSON.stringify(qs)})`);
     for (const b of qs.btns ?? []) {
@@ -7667,17 +7694,16 @@ section("V0.quota-wait desktop", async ({ send, evaluate, navigate, shot }) => {
     check(qs.btns.length === 2 && (qs.btns[0].right <= qs.btns[1].left + 0.5 || qs.btns[0].bottom <= qs.btns[1].top + 0.5), `${ctx}: Hand over buttons overlap (${JSON.stringify(qs.btns)})`);
     check(!!qs.msg && qs.msg.sw <= qs.msg.cw + 1, `${ctx}: status text is truncated on desktop (${JSON.stringify(qs.msg)})`);
     await shot("quota-wait-desktop.png");
-    // V0.runmark-wrap-height: a desktop pane narrower than the quota message (1120 px with the list open) wraps the runmark to 2+ lines; it must grow, never clip at 20 px.
+    // V0.runmark-wrap-height: in a narrower pane (1120 px with the list open) the open Details wraps under the line and grows; nothing clips.
     await send("Emulation.setDeviceMetricsOverride", { width: 1120, height: 800, deviceScaleFactor: 1, mobile: false });
-    const narrowRun = await evaluate(runMarkExpr);
-    check(narrowRun.span.h > 24, `${ctx} narrow: expected wrapped multi-line runmark (${JSON.stringify(narrowRun)})`);
-    checkRunMarkFits(narrowRun, `${ctx} narrow`);
+    const narrow = await evaluate(waitLineExpr);
+    check(!!narrow.raw && narrow.raw.sw <= narrow.raw.cw + 1 && narrow.raw.right <= narrow.vw + 0.5 && !narrow.clipped, `${ctx} narrow: the open Details clips (${JSON.stringify(narrow)})`);
     await shot("quota-wait-desktop-narrow.png");
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
 });
-for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w}`, async ({ evaluate, openScreen, shot }) => {
+for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w}`, async ({ evaluate, waitFor, openScreen, shot }) => {
   const ctx = `V0.quota-wait phone ${w}x${ht}`;
   try {
     await openScreen({ url: "?mock=rail&quotaw=1", ready: "!!document.querySelector('.m-list, .m-inbox')" }, w, ht);
@@ -7685,12 +7711,8 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w
       const r = [...document.querySelectorAll('.rw, .one')].find((x) => /Migrate the billing tables/.test(x.textContent));
       return r ? { line: r.innerText, needs: !!r.closest('#m-sec-needs'), working: !!r.closest('#m-sec-working') } : { missing: true };
     })()`);
-    check(!row.missing && /Waiting for quota · resets \d\d:\d\d/.test(row.line) && row.working && !row.needs, `${ctx}: the row does not read as a quota wait (${JSON.stringify(row)})`);
-    await openScreen({ url: "?mock=rail&quotaw=1&open=t_quotaw", ready: "!!document.querySelector('.convo .runmark, .convo .sys')" }, w, ht);
-    const run = await evaluate(runMarkExpr);
-    check(/^Waiting for quota: Individual quota reached/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
-    checkRunMarkFits(run, ctx);
-    check(run.btn.h >= 44, `${ctx}: phone runmark touch target under 44 px (${JSON.stringify(run)})`);
+    check(!row.missing && /Out of quota until \d\d:\d\d · nothing to do/.test(row.line) && row.working && !row.needs, `${ctx}: the row does not read as a quota wait (${JSON.stringify(row)})`);
+    await openScreen({ url: "?mock=rail&quotaw=1&open=t_quotaw", ready: "!!document.querySelector('[data-wait]')" }, w, ht);
     const qs = await evaluate(quotaStatusExpr);
     check(!qs.missing && qs.btns.length === 2 && qs.btns[0].text === "Hand over…" && qs.btns[1].text === "Hand over all 3…", `${ctx}: missing quota Hand over buttons (${JSON.stringify(qs)})`);
     for (const b of qs.btns ?? []) {
@@ -7699,14 +7721,16 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w
     }
     check(qs.btns.length === 2 && (qs.btns[0].right <= qs.btns[1].left + 0.5 || qs.btns[0].bottom <= qs.btns[1].top + 0.5), `${ctx}: Hand over buttons overlap (${JSON.stringify(qs.btns)})`);
     check(!!qs.msg && qs.msg.sw <= qs.msg.cw + 1, `${ctx}: status text is clipped on phone (${JSON.stringify(qs.msg)})`);
+    await checkWaitLine(evaluate, waitFor, ctx, /^Out of quota until \d\d:\d\d · nothing to do$/, QUOTA_MSG, true);
     await shot(`quota-wait-phone-${w}.png`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
 });
 // V0.overload-retry: a run a passing provider failure stopped (529 Overloaded) is a wait Fyr retries, not a failure:
-// the row sits in Working with the retry time, and the end of the run says "Waiting to retry". The same on both fronts.
-for (const [name, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.overload-retry ${name}`, async ({ evaluate, openScreen, shot }) => {
+// the row sits in Working with the retry time. V0.error-voice: the thread says it once, in the status line, in Fyr's
+// words, with the provider's text behind Details; the earlier stop Fyr retried reads as history. The same on both fronts.
+for (const [name, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.overload-retry ${name}`, async ({ evaluate, waitFor, openScreen, shot }) => {
   const ctx = `V0.overload-retry ${name}`;
   const sec = name === "phone" ? "m-sec" : "sec";
   try {
@@ -7715,10 +7739,15 @@ for (const [name, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
       const r = [...document.querySelectorAll('.rw, .one')].find((x) => /Rename the invoice fields/.test(x.textContent));
       return r ? { line: r.innerText, needs: !!r.closest('#${sec}-needs'), working: !!r.closest('#${sec}-working') } : { missing: true };
     })()`);
-    check(!row.missing && /Waiting for the provider · retry 2 of 7 at \d\d:\d\d/.test(row.line) && row.working && !row.needs, `${ctx}: the row does not read as a retry wait (${JSON.stringify(row)})`);
-    await openScreen({ url: "?mock=rail&overloadw=1&open=t_overloadw", ready: "!!document.querySelector('.convo .runmark, .convo .sys')" }, w, ht);
-    const run = await evaluate(`(() => { const e = document.querySelector('.convo .runmark, .convo .sys'); return { text: e.textContent, fail: e.classList.contains('fail') }; })()`);
-    check(/^Waiting to retry: API Error: 529 Overloaded/.test(run.text) && !run.fail, `${ctx}: the end of the run does not read as a wait (${JSON.stringify(run)})`);
+    check(!row.missing && /The provider is overloaded · retrying at \d\d:\d\d \(2 of 7\)/.test(row.line) && row.working && !row.needs, `${ctx}: the row does not read as a retry wait (${JSON.stringify(row)})`);
+    await openScreen({ url: "?mock=rail&overloadw=1&open=t_overloadw", ready: "!!document.querySelector('[data-wait]') && !!document.querySelector('.convo .runmark, .convo .sys')" }, w, ht);
+    const run = await evaluate(runMarkExpr);
+    check(/^The provider is overloaded · the run stoppedDetails$/.test(run.text) && !run.fail, `${ctx}: the earlier stop does not read as history in Fyr's words (${JSON.stringify(run)})`);
+    checkRunMarkFits(run, ctx);
+    const ends = await evaluate(`document.querySelectorAll('.convo .runmark, .convo .sys').length`);
+    check(ends === 1, `${ctx}: the live wait is said twice, in the conversation and the status line (${ends} run ends)`);
+    if (name === "phone") check(run.btn.h >= 44, `${ctx}: phone runmark touch target under 44 px (${JSON.stringify(run)})`);
+    await checkWaitLine(evaluate, waitFor, ctx, /^The provider is overloaded · retrying at \d\d:\d\d \(2 of 7\)$/, OVERLOAD_RAW, name === "phone");
     await shot(`overload-retry-${name}.png`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);

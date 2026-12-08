@@ -205,6 +205,12 @@
 .runmark.fail .rm{color:var(--signal-ink)}
 .rmx{flex:none;white-space:nowrap;font:var(--t-meta);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .kh.details{font:var(--t-mono)}
+/* V0.error-voice: a failure's line wraps its Details under it; the provider's text is selectable, in the mono role */
+.fwrap{flex-wrap:wrap}
+.fdt{flex:none;display:inline-flex;align-items:center;min-height:20px;padding:0 4px;border:0;border-radius:var(--ui-radius-xs);background:none;color:var(--ink-muted);font:var(--t-meta);cursor:pointer}
+.fdt:hover{background:var(--sunken);text-decoration:underline}
+.fdx{flex:1 0 100%;min-width:0;max-width:680px}
+.fdx .qlx{margin:0;padding-right:64px;user-select:text} /* room for Copy, which sits in the corner */
 
 
 /* V0.message-links-files: a file path the thread's host has is a link; the file viewer shows text in the theme

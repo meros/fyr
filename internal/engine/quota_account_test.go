@@ -87,7 +87,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	*now = start.Add(time.Minute)
 	stop(d, "⚠ Individual quota reached. Resets in 12m.")
 	ra, rd := dto(a).Attention, dto(d).Attention
-	if ra.State != core.Waiting || !strings.HasPrefix(ra.Reason, "Waiting for quota · resets") {
+	if ra.State != core.Waiting || !strings.HasPrefix(ra.Reason, "Out of quota until ") {
 		t.Fatalf("a: %+v", ra)
 	}
 	if rd.Reason != ra.Reason {
@@ -116,7 +116,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	if th := db.Thread; len(th.Held) != 1 || th.Held[0].Text != "please go on with the fix" || th.Starting != nil {
 		t.Fatalf("message not kept: held %+v starting %v", th.Held, th.Starting)
 	}
-	if db.Attention.State != core.Waiting || !strings.Contains(db.Attention.Reason, "resets") || !strings.Contains(db.Attention.Reason, "message") {
+	if db.Attention.State != core.Waiting || !strings.Contains(db.Attention.Reason, "Out of quota until") || !strings.Contains(db.Attention.Reason, "message") {
 		t.Fatalf("b's row: %+v", db.Attention)
 	}
 	if why := db.Unavailable["thread.handover"]; why != "" {
