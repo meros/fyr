@@ -56,7 +56,7 @@ a.lnk:hover{text-decoration:underline}
 .hchip-l{font:var(--t-copy);color:var(--ink-muted)}
 .phost{display:flex;align-items:center;gap:8px;padding:0 2px;min-width:0}
 /* V0.140: the host a change card's thread runs on, and each load ring's host on the rail, with several hosts */
-.bdhost{flex:none;font:var(--t-mono-s);color:var(--ink-muted);border:1px solid var(--line);border-radius:var(--ui-radius-xs);padding:0 5px}
+.bdhost{flex:none;font:var(--t-mono-s);color:var(--ink-muted);border:1px solid var(--line);border-radius:var(--ui-radius-xs);padding:0 4px}
 /* V0.132: the Host field of New project and New thread; an offline host's note in the error colour */
 .hostf .srcl.hbad{color:var(--signal-ink)}
 .fnote{margin:4px 0}
@@ -81,13 +81,13 @@ a.lnk:hover{text-decoration:underline}
 .htab-m{font-size:var(--fs-11);color:var(--ink-faint);font-variant-numeric:tabular-nums}
 .htab-m.warm{color:var(--beam-ink)}
 .htab-m.hot{color:var(--signal-ink);font-weight:600}
-.htab-b{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 5px;border-radius:var(--ui-radius-pill);background:var(--beam-wash);color:var(--beam-ink);font:var(--t-caps);font-variant-numeric:tabular-nums}
+.htab-b{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:var(--ui-radius-pill);background:var(--beam-wash);color:var(--beam-ink);font:var(--t-caps);font-variant-numeric:tabular-nums}
 .stx .stp>.htabs{margin:-4px -20px 0;padding:0 16px}
 .stx .stp .pedit>.htabs{margin:-4px 0 0}
 /* Compact variant inside form fields (HostField): pill track with sliding raised fill */
 .htabs.compact{padding:2px;gap:2px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--sunken);border-bottom-color:var(--line-strong)}
 .htabs.compact>.slide{background:var(--raised);border-radius:var(--ui-radius-s);box-shadow:0 0 0 1px var(--line),var(--lift-1)}
-.htabs.compact .htab{height:30px;padding:0 10px;border-radius:var(--ui-radius-s)}
+.htabs.compact .htab{height:32px;padding:0 10px;border-radius:var(--ui-radius-s)}
 .m-ban{padding:8px 16px;background:var(--sunken);border-bottom:1px solid var(--line);font:var(--tm-meta);color:var(--ink-muted);overflow-wrap:anywhere}
 .m-ban.d{margin:-16px -20px 0;padding:8px 20px}
 /* a group: a label, a card of rows, a foot note */
@@ -148,7 +148,7 @@ label.sr{cursor:pointer}
 .sbar .end{margin-left:auto}
 .mono{font-family:var(--mono)}
 /* the switch: every on/off in Settings; ink when on, in both themes (not a link and not "passing") */
-.swt{position:relative;flex:none;width:38px;height:22px;border-radius:var(--ui-radius-pill);background:var(--line-strong);transition:background .2s ease-out;border:0;padding:0;cursor:pointer}
+.swt{position:relative;flex:none;width:38px;height:24px;border-radius:var(--ui-radius-pill);background:var(--line-strong);transition:background .2s ease-out;border:0;padding:0;cursor:pointer}
 .swt::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--raised);box-shadow:0 1px 2px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.05);transition:transform var(--spring-ms) var(--spring),width .18s ease-out}
 .swt[aria-checked="true"]{background:var(--ink)}
 .swt[aria-checked="true"]::after{transform:translateX(16px)}
@@ -157,19 +157,19 @@ label.sr{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.swt,.swt::after{transition:none}}
 /* the one segmented control */
 .seg{position:relative;display:inline-flex;gap:0;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);overflow:hidden;align-self:flex-start;max-width:100%}
-.seg button{border:0;background:none;color:var(--ink-muted);padding:0 12px;height:30px;font:var(--t-label);cursor:pointer;white-space:nowrap}
+.seg button{border:0;background:none;color:var(--ink-muted);padding:0 12px;height:32px;font:var(--t-label);cursor:pointer;white-space:nowrap}
 .seg button.on{color:var(--on-night)}
 .seg button[disabled]{opacity:.5;cursor:default}
 /* Saved, for 2 s after a change landed */
 .savedm{display:inline-flex}
 .saved{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta-strong);color:var(--calm)}
 .saved::before{content:"✓"}
-.xb{width:30px;height:30px;display:grid;place-items:center;border-radius:var(--ui-radius-s);font:400 18px/1 var(--ui);color:var(--ink-muted);flex:none}
+.xb{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--ui-radius-s);font:400 18px/1 var(--ui);color:var(--ink-muted);flex:none}
 .xb:hover:not([disabled]){background:var(--sunken);color:var(--ink)}
 .xb[disabled]{opacity:.35}
 .lnk{font:var(--t-meta-strong);color:var(--harbour);padding:0 2px}
 .more{font:var(--t-label);color:var(--harbour);padding:10px 12px;text-align:left;min-height:44px}
-.empty{padding:18px 12px;text-align:center;font:var(--t-copy);color:var(--ink-muted)}
+.empty{padding:20px 12px;text-align:center;font:var(--t-copy);color:var(--ink-muted)}
 .empty b{display:block;color:var(--ink);font-weight:500}
 .skelb{gap:8px}
 .skel{display:block;height:12px;border-radius:var(--ui-radius-xs);background:var(--sunken)} /* still: nothing moves on its own */
@@ -199,7 +199,7 @@ label.sr{cursor:pointer}
 /* V0.reorder-one: the one reorder control (reorder-ui.tsx), the same rules for every list. A grip to drag on the
    desktop; the phone's Reorder mode has ↑, ↓ and a handle of 44 px (MoveControls). While a row is held it lifts and
    follows the pointer, the others slide out of its way, and on letting go it glides into its place. */
-.grip{flex:none;width:20px;height:30px;display:grid;place-items:center;color:var(--ink-faint);cursor:grab;border-radius:var(--ui-radius-xs);font:400 14px/1 var(--ui);letter-spacing:-2px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.grip{flex:none;width:20px;height:32px;display:grid;place-items:center;color:var(--ink-faint);cursor:grab;border-radius:var(--ui-radius-xs);font:400 14px/1 var(--ui);letter-spacing:-2px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .grip:hover{color:var(--ink);background:var(--sunken)}
 .grip:focus-visible{outline:2px solid var(--harbour);outline-offset:0}
 .ro-lift{position:relative;z-index:3;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.2),0 0 0 1px var(--line);border-radius:var(--ui-radius-s);border-bottom-color:transparent}
@@ -211,7 +211,7 @@ label.sr{cursor:pointer}
 .mv .xb,.mv .mvh{width:44px;height:44px}
 .mv .mvh{font-size:18px /* glyph */;color:var(--ink-muted);border-radius:var(--ui-radius-s)}
 @media (prefers-reduced-motion: reduce){.ro-shift,.ro-settle{transition:none}}
-.star{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:var(--ui-radius-s);color:var(--ink-faint);font-size:var(--fs-16)}
+.star{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:var(--ui-radius-s);color:var(--ink-faint);font-size:var(--fs-16)}
 .star[aria-pressed="true"]{color:var(--ink)}
 /* V0.120: the model chooser. On and Off are parts of one card; an off model reads fainter; New, Gone and Added by hand are marks */
 .sg-sub{padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--line);font:var(--t-badge);letter-spacing:.03em;text-transform:uppercase;color:var(--ink-faint)}
@@ -286,9 +286,9 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .qli.qhold{min-height:36px;padding:0 12px;background:var(--raised)}
 .qli.qhold.off{cursor:default;opacity:.5}
 .qli.qnow-at{display:flex;justify-content:flex-start;padding:6px 12px}
-.qtime select{height:30px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 6px;font:var(--t-copy)}
+.qtime select{height:32px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 6px;font:var(--t-copy)}
 .qd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:360px}
-.qd button{height:30px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--ink-muted);text-align:center;padding:0 2px}
+.qd button{height:32px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--ink-muted);text-align:center;padding:0 2px}
 .qd button.on{background:var(--night);border-color:var(--night);color:var(--on-night)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .pimg{display:flex;align-items:center;gap:10px;flex-wrap:wrap} /* the Image tab: the thumbnail, Upload or Replace, Remove (not .thumb: that is an attachment) */

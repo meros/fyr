@@ -90,12 +90,31 @@ tokens = {
     ],
   },
   "spacing": {"tokens": [
-    {"name": "space-1", "value": "4px", "usage": "Icon to label."},
-    {"name": "space-2", "value": "8px", "usage": "Inside chips and badges; between row meta items."},
-    {"name": "space-3", "value": "12px", "usage": "Row vertical padding; gap between buttons."},
-    {"name": "space-4", "value": "16px", "usage": "Row horizontal padding, card padding, page gutter."},
-    {"name": "space-6", "value": "24px", "usage": "Between card sections."},
-    {"name": "space-8", "value": "32px", "usage": "Between page regions."},
+    {"name": "space-2", "value": "2px", "usage": "A title to its meta line; hairline offsets."},
+    {"name": "space-4", "value": "4px", "usage": "Icon to label; inside a badge."},
+    {"name": "space-6", "value": "6px", "usage": "Between chips; the vertical inset of a small control."},
+    {"name": "space-8", "value": "8px", "usage": "Between related items in a row or group; a chip's inset."},
+    {"name": "space-10", "value": "10px", "usage": "The vertical inset of a 13/18 control row."},
+    {"name": "space-12", "value": "12px", "usage": "Between rows of a group; a button's inline padding; a compact card's inset."},
+    {"name": "space-14", "value": "14px", "usage": "The vertical inset of a touch row."},
+    {"name": "space-16", "value": "16px", "usage": "A card's inset, the phone's side margin, between groups inside a card."},
+    {"name": "space-20", "value": "20px", "usage": "Between cards."},
+    {"name": "space-24", "value": "24px", "usage": "Between sections."},
+    {"name": "space-32", "value": "32px", "usage": "Between page regions."},
+    {"name": "space-48", "value": "48px", "usage": "Around a page's empty state."},
+  ]},
+  "controls": {"tokens": [
+    {"name": "control-20", "value": "20px", "usage": "Badges and PR pills."},
+    {"name": "control-24", "value": "24px", "usage": "Chips and small icon buttons in a header row."},
+    {"name": "control-28", "value": "28px", "usage": "Compact buttons, section headers, segmented controls."},
+    {"name": "control-32", "value": "32px", "usage": "Buttons, fields, the search, tabs: the desktop default."},
+    {"name": "control-36", "value": "36px", "usage": "Large desktop buttons and option rows."},
+    {"name": "control-40", "value": "40px", "usage": "Desktop primary actions in a dialog."},
+    {"name": "control-44", "value": "44px", "usage": "Every touch target: the floor on a phone."},
+    {"name": "control-48", "value": "48px", "usage": "Touch fields and header bars."},
+    {"name": "control-52", "value": "52px", "usage": "Touch list rows and large buttons."},
+    {"name": "control-56", "value": "56px", "usage": "Touch option tiles and the tab bar."},
+    {"name": "control-60", "value": "60px", "usage": "The phone's search header."},
   ]},
   "radius": {"tokens": [
     {"name": "radius-sm", "value": "5px", "usage": "Kbd keys and small marks. Badges and chips are pills."},
@@ -123,7 +142,7 @@ lines = ["/* Fyr — generated from tokens.json */",
          ":root, [data-theme=\"light\"] {", css_colors("light"), css_shadows("light"), "}",
          "[data-theme=\"dark\"] {", css_colors("dark"), css_shadows("dark"), "}",
          ":root {"]
-for fam in ("spacing", "radius"):
+for fam in ("spacing", "controls", "radius"):
     for t in tokens[fam]["tokens"]:
         lines.append(f"  --{t['name']}: {t['value']};")
 for k, v in tokens["type"]["families"].items():
@@ -143,13 +162,13 @@ w("tokens.css", "\n".join(lines) + "\n")
 # ---------------------------------------------------------------- bundle.css
 bundle_css = r"""@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap");
 body { margin: 0; background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 13px; line-height: 18px; -webkit-font-smoothing: antialiased; }
-.fy-pad { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
-.fy-hstack { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.fy-pad { padding: var(--space-16); display: flex; flex-direction: column; gap: var(--space-12); }
+.fy-hstack { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
 :focus-visible { outline: 2px solid var(--harbour); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Button */
-.fy-btn { font: 500 13px/18px var(--font-sans); display: inline-flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: linear-gradient(to bottom, var(--surface-raised), color-mix(in srgb, var(--surface) 60%, var(--surface-raised))); box-shadow: var(--edge-control); color: var(--ink); cursor: pointer; }
+.fy-btn { font: 500 13px/18px var(--font-sans); display: inline-flex; align-items: center; gap: var(--space-8); height: var(--control-32); padding: 0 var(--space-12); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: linear-gradient(to bottom, var(--surface-raised), color-mix(in srgb, var(--surface) 60%, var(--surface-raised))); box-shadow: var(--edge-control); color: var(--ink); cursor: pointer; }
 .fy-btn:hover { border-color: var(--ink-faint); }
 .fy-btn-primary { background: linear-gradient(to bottom, color-mix(in srgb, var(--on-night) 12%, var(--night)), var(--night)); border-color: var(--night); box-shadow: var(--edge-primary); color: var(--on-night); }
 .fy-btn-primary:hover { background: var(--night); filter: brightness(1.15); }
@@ -157,14 +176,14 @@ body { margin: 0; background: var(--surface); color: var(--ink); font-family: va
 .fy-btn-ghost:hover { color: var(--ink); background: var(--surface-sunken); }
 .fy-btn-danger { color: var(--signal-ink); }
 .fy-btn[disabled] { background: var(--surface-sunken); border-color: transparent; box-shadow: var(--well); color: var(--ink-faint); cursor: not-allowed; }
-.fy-btn .fy-kbd { margin-left: var(--space-1); }
+.fy-btn .fy-kbd { margin-left: var(--space-4); }
 .fy-btn-primary .fy-kbd { background: transparent; color: var(--on-night); border-color: color-mix(in srgb, var(--on-night) 30%, transparent); }
 
 /* Kbd */
 .fy-kbd { font: 500 11px/16px var(--font-mono); min-width: 16px; padding: 0 4px; text-align: center; border: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); border-radius: var(--radius-sm); color: var(--ink-muted); background: var(--surface-raised); display: inline-block; }
 
 /* Status */
-.fy-status { display: inline-flex; align-items: center; gap: var(--space-1); font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
+.fy-status { display: inline-flex; align-items: center; gap: var(--space-4); font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
 .fy-icon { width: 14px; height: 14px; flex: none; display: block; }
 .fy-s-asking { color: var(--beam-ink); }
 .fy-s-failed { color: var(--signal-ink); }
@@ -188,7 +207,7 @@ body { margin: 0; background: var(--surface); color: var(--ink); font-family: va
 .fy-host-off { color: var(--ink-faint); }
 
 /* Section header */
-.fy-section { display: flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-4); background: transparent; color: var(--ink-muted); cursor: pointer; user-select: none; }
+.fy-section { display: flex; align-items: center; gap: var(--space-8); height: var(--control-28); padding: 0 var(--space-16); background: transparent; color: var(--ink-muted); cursor: pointer; user-select: none; }
 .fy-section .t-caps { color: var(--ink-muted); }
 .fy-section .fy-count { font: 500 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface-sunken); border-radius: 8px; padding: 0 5px; }
 .fy-section-attention .fy-count { color: var(--on-beam); background: var(--beam); }
@@ -197,13 +216,13 @@ body { margin: 0; background: var(--surface); color: var(--ink); font-family: va
 .fy-section[aria-expanded="false"] .fy-chev { transform: rotate(-90deg); }
 
 /* Thread row */
-.fy-row { display: grid; grid-template-columns: 14px minmax(0,1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: start; padding: var(--space-3) var(--space-4); background: var(--surface-raised); cursor: pointer; }
+.fy-row { display: grid; grid-template-columns: 14px minmax(0,1fr) auto; column-gap: var(--space-12); row-gap: 2px; align-items: start; padding: var(--space-12) var(--space-16); background: var(--surface-raised); cursor: pointer; }
 .fy-row:hover { background: var(--surface-sunken); }
 .fy-row[aria-selected="true"] { background: var(--surface-select); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--beam) 16%, transparent); }
 .fy-row > .fy-icon { margin-top: 2px; grid-row: span 2; }
 .fy-row-title { font: 500 13px/18px var(--font-sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fy-row-done .fy-row-title { font-weight: 600; }
-.fy-row-side { display: flex; align-items: center; gap: var(--space-2); justify-self: end; }
+.fy-row-side { display: flex; align-items: center; gap: var(--space-8); justify-self: end; }
 .fy-row-time { font: 400 12px/16px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .fy-row-meta { grid-column: 2 / 4; font: 400 12px/16px var(--font-sans); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fy-row-meta .fy-reason { font-weight: 500; }
@@ -212,32 +231,32 @@ body { margin: 0; background: var(--surface); color: var(--ink); font-family: va
 
 /* Decision card */
 .fy-decision { background: var(--surface-raised); border-radius: var(--radius-xl); box-shadow: var(--lift-2); overflow: hidden; max-width: 640px; }
-.fy-decision-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--beam-wash); border-bottom: 1px solid color-mix(in srgb, var(--beam) 26%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); font: 400 12px/16px var(--font-sans); color: var(--ink-muted); flex-wrap: wrap; }
+.fy-decision-head { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16); background: var(--beam-wash); border-bottom: 1px solid color-mix(in srgb, var(--beam) 26%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); font: 400 12px/16px var(--font-sans); color: var(--ink-muted); flex-wrap: wrap; }
 .fy-decision-head strong { color: var(--beam-ink); font-weight: 600; }
-.fy-decision-body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-6); }
-.fy-q { display: flex; flex-direction: column; gap: var(--space-2); }
+.fy-decision-body { padding: var(--space-16); display: flex; flex-direction: column; gap: var(--space-24); }
+.fy-q { display: flex; flex-direction: column; gap: var(--space-8); }
 .fy-q-text { font: 500 15px/24px var(--font-sans); color: var(--ink); }
-.fy-opt { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: var(--space-3); align-items: start; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: 0 1px 0 var(--line); cursor: pointer; background: var(--surface-raised); text-align: left; font: inherit; color: inherit; }
+.fy-opt { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: var(--space-12); align-items: start; padding: var(--space-8) var(--space-12); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: 0 1px 0 var(--line); cursor: pointer; background: var(--surface-raised); text-align: left; font: inherit; color: inherit; }
 .fy-opt:hover { box-shadow: var(--lift-1); }
 .fy-opt[aria-checked="true"] { border-color: var(--harbour); background: var(--harbour-wash); box-shadow: 0 0 0 1px var(--harbour); }
 .fy-opt .fy-kbd { margin-top: 1px; }
 .fy-opt-label { font: 500 13px/18px var(--font-sans); color: var(--ink); }
 .fy-opt-desc { font: 400 12px/16px var(--font-sans); color: var(--ink-muted); }
-.fy-field { font: 400 13px/18px var(--font-sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); padding: 7px var(--space-3); width: 100%; box-sizing: border-box; }
-.fy-decision-foot { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); flex-wrap: wrap; }
+.fy-field { font: 400 13px/18px var(--font-sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); padding: 7px var(--space-12); width: 100%; box-sizing: border-box; }
+.fy-decision-foot { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--line); flex-wrap: wrap; }
 .fy-decision-foot .fy-default { font: 400 12px/16px var(--font-sans); color: var(--ink-muted); margin-right: auto; }
 
 /* Toast */
-.fy-toast { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); font: 500 13px/18px var(--font-sans); position: relative; overflow: hidden; }
+.fy-toast { display: inline-flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16); background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); font: 500 13px/18px var(--font-sans); position: relative; overflow: hidden; }
 .fy-toast span { color: var(--ink-muted); font-weight: 400; }
 .fy-toast .fy-btn { height: 26px; }
 .fy-toast-timer { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--ink); opacity: .25; }
 
 /* Palette */
 .fy-palette { width: 100%; max-width: 560px; background: var(--surface-raised); border-radius: var(--radius-xl); box-shadow: var(--shadow-overlay); overflow: hidden; }
-.fy-palette input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line); padding: var(--space-3) var(--space-4); font: 400 15px/24px var(--font-sans); background: transparent; color: var(--ink); outline: none; }
-.fy-palette-group { padding: var(--space-2) var(--space-4) 2px; font: 600 11px/16px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
-.fy-palette-item { display: flex; align-items: center; gap: var(--space-3); padding: 7px var(--space-4); font: 500 13px/18px var(--font-sans); color: var(--ink); cursor: pointer; }
+.fy-palette input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line); padding: var(--space-12) var(--space-16); font: 400 15px/24px var(--font-sans); background: transparent; color: var(--ink); outline: none; }
+.fy-palette-group { padding: var(--space-8) var(--space-16) 2px; font: 600 11px/16px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+.fy-palette-item { display: flex; align-items: center; gap: var(--space-12); padding: 7px var(--space-16); font: 500 13px/18px var(--font-sans); color: var(--ink); cursor: pointer; }
 .fy-palette-item[aria-selected="true"] { background: var(--surface-select); }
 .fy-palette-item .fy-sub { color: var(--ink-muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fy-palette-item .fy-kbd, .fy-palette-item .fy-host { margin-left: auto; }
@@ -536,7 +555,15 @@ Text is set by **role**, never by size. A role is a whole `font` (weight, size, 
 
 ## Space and shape
 
-- A 4px grid: `space-1` to `space-8`. Rows use `space-3` vertical and `space-4` horizontal padding.
+Space, like type, comes from one ramp, and each value has a job. `web/test/space-scale.test.ts` fails on a padding, margin or gap off the ramp and on a control height off the ladder.
+
+- **The ramp.** 2 · 4 · 6 · 8 · 10 · 12 · 14 · 16 · 20 · 24 px (`space-N` is N px), then 32 and 48 for page regions. It is a 4px grid with 2px half-steps below 16, which a dense interface needs and Primer and Atlassian also keep. 1px is allowed only to make up for a border. An odd value is a mistake: it goes to the multiple of 4 one pixel away. A value over 24 is an alignment (an indent under an icon column, a box offset), not rhythm: derive it from the column it lines up with.
+- **Grouping by proximity.** Space inside a group is smaller than space between groups, by at least half a step again (×1.5): about 4 inside a row (icon to label, title to meta), 8–12 between rows of a group, 16 between groups in a card, 20 between cards and 24 between sections. A heading has at least twice the space above it that it has below it.
+- **Inset, stack, inline.** Inset is a box's padding: square (16 for cards, 12 for compact cards) or squish (vertical half to two thirds of the inline padding, for rows, buttons and chips). Stack is the vertical gap between blocks: use `gap` on the parent, not margins on the children. Inline is the gap between items on one line: 4 icon to text, 6 between chips, 8 between buttons.
+- **Controls.** Heights come from a ladder: 20 (badges), 24 (chips), 28 (compact), 32 (the desktop default: buttons, fields, search, tabs), 36, 40; on touch 44 (the floor for anything pressed), 48, 52, 56, 60. A control's vertical padding is (height − line height) / 2, so the type role and the height decide it; its inline padding is 1.5 to 2 times that. A square control's width follows its height.
+- **Touch.** A target is at least 44 px; it may be bigger than what it draws. The phone's side margin is 16.
+- **Separation.** Space first, then one hairline (`line`) where space alone does not separate; a card only around something that is one thing (a Decision, a Run card), never around everything.
+- **Radius follows space.** A box nested inside another with a gap g takes the outer radius minus g, never less than 0, so the corners stay concentric.
 - `radius-sm` for keys, `radius-md` for controls, `radius-lg` for rows, cards, the palette and toasts, `radius-xl` for the Decision card, the composer and dialogs. Chips and badges are pills.
 - Surfaces have an order: the rail lies under the list, the list over the page, cards over both. A card shows it with `lift-1` (a ring, a contact shadow, an ambient one) and no border; the Decision card and the composer with `lift-2`; dialogs, menus and toasts with `shadow-overlay`.
 - Controls have an edge: a secondary button has `edge-control`, the primary `edge-primary`. What sits in (search, a disabled primary) has `well`. Rows in the list stay flat; only the selected one is tinted.
@@ -582,8 +609,8 @@ cover = """<!-- @dsCard height=300 -->
 <div class="cv">
   <!-- blocks: night slab 288x300 (the tower), beam 96x96 (the lamp), beam-wash band 192x120, harbour 96x48, surface-sunken 192x72
        arrangement: one tall slab bleeding off top and bottom with the lamp set into its upper edge; satellites stepped to the right
-       pattern: precise, mono, a 4px grid -> a dot grid at space-6 (24px) pitch; dots inside the beam-wash band light up in beam (the light falling on the water)
-       steps and radii: blocks sized in multiples of space-6; corners radius-sm (3px) on satellites, square on the slab -->
+       pattern: precise, mono, a 4px grid -> a dot grid at space-24 (24px) pitch; dots inside the beam-wash band light up in beam (the light falling on the water)
+       steps and radii: blocks sized in multiples of space-24; corners radius-sm (3px) on satellites, square on the slab -->
   <svg viewBox="0 0 480 300" aria-hidden="true">
     <rect class="sunk" x="0" y="216" width="192" height="72" rx="3"/>
     <rect class="night" x="192" y="-12" width="168" height="324"/>

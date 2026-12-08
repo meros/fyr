@@ -110,7 +110,7 @@ svg.ic{display:block;flex:none}
 .tnum{font-variant-numeric:tabular-nums}
 code{font-family:var(--mono);font-size:.92em}
 b{font-weight:600}
-kbd{font:var(--t-mono-s);font-weight:500;padding:1px 5px;min-width:18px;text-align:center;border-radius:var(--ui-radius-xs);border:1px solid var(--line);background:var(--raised);color:var(--ink-muted);display:inline-block;flex:none}
+kbd{font:var(--t-mono-s);font-weight:500;padding:1px 4px;min-width:18px;text-align:center;border-radius:var(--ui-radius-xs);border:1px solid var(--line);background:var(--raised);color:var(--ink-muted);display:inline-block;flex:none}
 
 .app{display:grid;grid-template-columns:76px var(--list-w,372px) minmax(0,1fr);height:100vh;height:100dvh}
 

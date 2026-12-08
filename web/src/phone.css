@@ -49,7 +49,7 @@
 .m-seg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border-radius:var(--ui-radius-m);color:var(--ink-muted);min-width:0}
 .m-seg .c{display:flex;align-items:center;gap:4px;max-width:100%}
 .m-seg .n{font:var(--tm-label);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
-.m-seg.att .n{background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 5px}
+.m-seg.att .n{background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 4px}
 .m-seg .l{font:var(--tm-badge);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* seven sections in 360 px left 2 px between "Waiting", "Snoozed" and "Settled": the labels read as one word */
 @media (max-width:400px){.m-seg .l{font-size:var(--fs-11);letter-spacing:-.01em}}
@@ -82,7 +82,7 @@
 .m-mv{position:relative;background:var(--raised);border-radius:var(--ui-radius-m);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;--knock:var(--raised)}
 .m-swp.moving .m-mv{box-shadow:0 0 0 1px var(--line),0 4px 14px rgba(0,0,0,.12)}
 .m-swp.picked .m-mv{background:var(--select);--knock:var(--select)}
-.m-under{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 18px;font:var(--tm-strong);border-radius:var(--ui-radius-m);min-width:0}
+.m-under{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 20px;font:var(--tm-strong);border-radius:var(--ui-radius-m);min-width:0}
 .m-under.l{justify-content:flex-start}.m-under.r{justify-content:flex-end}
 .m-under.set{background:var(--calm);color:#fff}.m-under.set .ic{color:#fff}
 .m-under.snz{background:var(--night);color:var(--on-night)}.m-under.snz .ic{color:var(--on-night)}
@@ -119,7 +119,7 @@
 .m-fempty .fe1{font-size:var(--fs-15);line-height:20px}
 .m-fempty .fe2{font-size:var(--fs-13)}
 .m-fempty .fe3{margin-top:8px;min-height:44px}
-.m-ck{width:22px;height:22px;border:2px solid var(--line-strong);border-radius:var(--ui-radius-xs);display:inline-block;flex:none}
+.m-ck{width:24px;height:24px;border:2px solid var(--line-strong);border-radius:var(--ui-radius-xs);display:inline-block;flex:none}
 .m-ck.on{background:var(--harbour);border-color:var(--harbour);box-shadow:inset 0 0 0 3px var(--raised)}
 .m-swp.picked .m-ck.on{box-shadow:inset 0 0 0 3px var(--select)}
 
@@ -127,11 +127,11 @@
 .m-bn{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--raised);border-top:1px solid var(--line)}
 .m-bi{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font:var(--tm-badge);color:var(--ink-muted);position:relative}
 .m-bi.on{color:var(--ink)}
-.m-bdg{position:absolute;top:3px;left:calc(50% + 8px);font:var(--tm-badge);font-style:normal;background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 5px;font-variant-numeric:tabular-nums}
-.m-bnew{justify-self:center;display:flex;align-items:center;gap:6px;height:44px;padding:0 18px 0 14px;border-radius:var(--ui-radius-pill);background:var(--night);color:var(--on-night);font:var(--tm-strong)}
+.m-bdg{position:absolute;top:3px;left:calc(50% + 8px);font:var(--tm-badge);font-style:normal;background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 4px;font-variant-numeric:tabular-nums}
+.m-bnew{justify-self:center;display:flex;align-items:center;gap:6px;height:44px;padding:0 20px 0 14px;border-radius:var(--ui-radius-pill);background:var(--night);color:var(--on-night);font:var(--tm-strong)}
 .m-selbar,.m-abar{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--raised);border-top:1px solid var(--line)}
 .m-selbar .m-bt.p,.m-abar .m-bt.p{flex:1}
-.m-bt{height:52px;border-radius:var(--ui-radius-m);display:grid;place-items:center;padding:0 18px;border:1px solid var(--line-strong);font:var(--tm-heading);color:var(--ink);background:var(--raised);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.m-bt{height:52px;border-radius:var(--ui-radius-m);display:grid;place-items:center;padding:0 20px;border:1px solid var(--line-strong);font:var(--tm-heading);color:var(--ink);background:var(--raised);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .m-bt.p{background:var(--night);border-color:var(--night);color:var(--on-night)}
 .m-bt:disabled{opacity:.5}
 .m-bt .ell{max-width:100%}
@@ -172,7 +172,7 @@
 .m-tr1 .qfig{flex:none;height:44px;padding:0 4px;font:var(--tm-caption);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .m-tr1 .qfig.stale{opacity:.7}
 .m-tr1 .qfig{display:inline-flex;align-items:center;max-width:96px}
-.m-tr1 .qfig small{flex:0 1 auto;min-width:0;max-width:44px;margin-right:3px;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-11);color:var(--ink-faint);font-weight:400}
+.m-tr1 .qfig small{flex:0 1 auto;min-width:0;max-width:44px;margin-right:4px;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-11);color:var(--ink-faint);font-weight:400}
 /* the quota lines in Details, one under the other */
 .m-qrow{align-items:start;padding:12px 0}
 .m-qrow .m-ql{display:block}
@@ -240,10 +240,10 @@
 .m-cmpw{flex:none;padding:8px 8px calc(6px + env(safe-area-inset-bottom));background:var(--surface)}
 .kb-open .m-cmpw,.kb-open .m-abar{padding-bottom:6px}
 .m-status{padding:0 8px 6px}
-.m-cmp{display:flex;align-items:flex-end;gap:2px;min-height:54px;padding:4px;border:1px solid var(--line-strong);border-radius:27px;background:var(--raised)}
+.m-cmp{display:flex;align-items:flex-end;gap:2px;min-height:56px;padding:4px;border:1px solid var(--line-strong);border-radius:27px;background:var(--raised)}
 .m-cmp.off{background:var(--sunken)}
 .m-cmp .att{border-radius:22px}
-.m-cmp .in{flex:1;min-width:0;padding:11px 4px;border:0;outline:0;resize:none;background:transparent;color:var(--ink);font:var(--tm-input);max-height:132px} /* V0.composer-focus-reach (1): grows to 5 lines; the keyboard takes half the screen, the thread keeps the rest */
+.m-cmp .in{flex:1;min-width:0;padding:12px 4px;border:0;outline:0;resize:none;background:transparent;color:var(--ink);font:var(--tm-input);max-height:132px} /* V0.composer-focus-reach (1): grows to 5 lines; the keyboard takes half the screen, the thread keeps the rest */
 .m-cmp .in::placeholder{color:var(--ink-muted);opacity:1}
 .m-send{width:44px;height:44px;border-radius:var(--ui-radius-pill);background:var(--night);color:var(--on-night);display:grid;place-items:center;flex:none}
 .m-send:disabled{opacity:.45}
@@ -265,8 +265,8 @@
 .m-q.clamp{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .m-rd{flex:none;height:44px;margin:-10px 0 -6px;display:flex;align-items:center;font:var(--tm-label);color:var(--harbour);align-self:flex-start}
 .m-opts{display:flex;flex-direction:column;gap:8px;flex:none}
-.m-op{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:12px;align-items:start;min-height:56px;padding:15px 14px 13px;border:1px solid var(--line);border-radius:var(--ui-radius-m);background:var(--raised);text-align:left;width:100%}
-.m-op .mk{width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);display:block}
+.m-op{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:12px;align-items:start;min-height:56px;padding:16px 14px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-m);background:var(--raised);text-align:left;width:100%}
+.m-op .mk{width:24px;height:24px;border-radius:50%;border:2px solid var(--line-strong);display:block}
 .m-op.multi .mk{border-radius:var(--ui-radius-xs)}
 .m-op.on{border-color:var(--harbour);background:var(--harbour-wash);box-shadow:0 0 0 1px var(--harbour)}
 .m-op.on .mk{border-color:var(--harbour);background:var(--harbour);box-shadow:inset 0 0 0 4px var(--harbour-wash)}
@@ -496,7 +496,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
    two hosts show, the rest are "+n". */
 .m-load{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 6px;margin-right:2px;border-radius:var(--ui-radius-s);min-width:0}
 .m-conn.dot .ell{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.m-load .mlh,.m-load .mlh.rldr{display:flex;flex-direction:row;align-items:center;gap:3px;max-width:none}
+.m-load .mlh,.m-load .mlh.rldr{display:flex;flex-direction:row;align-items:center;gap:4px;max-width:none}
 .m-load .mlmore{font:var(--t-mono-s);font-weight:500;line-height:1;color:var(--ink-muted)}
 /* the sheet: per host a head (ring, name, state, the heavy jobs' bar), then the rail's tooltip lines as text */
 .m-lsheet{display:flex;flex-direction:column;gap:14px;padding:4px 16px 16px;overflow-y:auto;min-height:0}
@@ -528,7 +528,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-load .mlmore{align-self:center}
 .m-load .mlh .hm{width:62px}
 .m-lsheet .mlsk{margin:0;font:var(--tm-caption);color:var(--ink-faint)}
-.m-lsheet .mlsh .hm{width:150px;gap:3px}
+.m-lsheet .mlsh .hm{width:150px;gap:4px}
 .m-lsheet .mlsh .hmr{grid-template-columns:24px minmax(20px,1fr) auto;font-size:var(--fs-12);line-height:16px;column-gap:6px}
 .m-lsheet .mlsh .hmb{height:6px;border-radius:3px}
 .m-lsheet .mlsh.tabbed{grid-template-columns:minmax(0,1fr)}
@@ -579,7 +579,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-lsheet .htabs{margin:-4px -16px 0;padding:0 12px}
 /* V0.diff-line-comments: a tap anywhere on a diff line picks it (the line is the target: 26 px tall and the full width,
    as a 44 px row per diff line would show a third of the code); the bars' buttons and the sheet's are 44 px. */
-.m-app .chg-lines.pickable .dl{min-height:26px;align-items:center;cursor:pointer}
+.m-app .chg-lines.pickable .dl{min-height:28px;align-items:center;cursor:pointer}
 .m-app .dcm-bar,.m-app .dcm-pick{margin-left:16px;margin-right:16px}
 .m-app :is(.dcm-bar,.dcm-pick,.dcm-acts,.dcm-ph) .btn{min-height:44px;padding:0 14px;font-size:var(--fs-14)}
 .m-app .dcm-pend{margin:4px 16px 6px;width:calc(100cqw - 32px)}

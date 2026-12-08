@@ -9,7 +9,7 @@
 
 /* New thread, desktop. The prompt grows with its text (grow-ui.ts) up to 40vh, then scrolls. */
 .fld .ntta{resize:none;min-height:114px;max-height:40vh;overflow-y:auto}
-.nt .att-row{align-items:center;margin-top:-6px;min-height:30px}
+.nt .att-row{align-items:center;margin-top:-6px;min-height:32px}
 .nt .att-row .att-strip{padding-bottom:0}
 .att-row .atth{margin-left:auto;white-space:nowrap}
 /* V0.new-thread-skills: the Skills button and its `/` glyph, in the place of an icon */
@@ -26,7 +26,7 @@
 .ntmore[open]>summary{margin-bottom:8px}
 .ntmore>.fld{margin-bottom:10px}
 .ntmore .lvc{margin-left:0;height:auto;align-items:flex-start;white-space:normal}
-.ntmore .lvc input{margin-top:3px;flex:none}
+.ntmore .lvc input{margin-top:4px;flex:none}
 .ntmore .lvc .srcl{display:block}
 /* The foot's left side: the error of the last try, why Start is off, that a draft came back. Always in view. */
 .df{align-items:center}
@@ -45,7 +45,7 @@
 .m-customw{display:flex;flex-direction:column;gap:4px;padding:6px 16px}
 .m-customw .m-custom{padding:0}
 .m-customw .snzl,.m-customw .snzy{font-size:var(--fs-13);line-height:18px;padding:0 4px}
-.snzc input{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-body)}
+.snzc input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-body)}
 .snzc input:focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 3px color-mix(in srgb,var(--harbour) 16%,transparent)}
 
 /* Hand over: the plan line stays in view above the foot while the form scrolls; the phone's buttons centre their
@@ -77,7 +77,7 @@
 .m-new .dfn .dfl,.m-new .ntdraft .dfl{display:inline-flex;align-items:center;min-height:44px;padding:0 6px} /* a finger's height for Discard and Undo */
 
 /* The line about a draft, above the prompt on both fronts: what it is and × to hide it; after a Discard, Undo. */
-.ntdraft{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0;padding:5px 6px 5px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--surface);font:var(--t-meta);color:var(--ink)}
+.ntdraft{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0;padding:4px 6px 4px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--surface);font:var(--t-meta);color:var(--ink)}
 .ntdraft .ntdt{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
 .ntdraft .ntdx{flex:none;width:24px;height:24px;border-radius:var(--ui-radius-xs);color:var(--ink-muted);font:400 16px/1 var(--ui)}
 .ntdraft .ntdx:hover{background:var(--select)}
