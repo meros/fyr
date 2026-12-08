@@ -425,6 +425,11 @@ type PR struct {
 	UnresolvedThreads int  `json:"unresolvedThreads,omitempty"`
 	// V0.sensitive-pr: the PR has the GitHub label "sensitive".
 	Sensitive bool `json:"sensitive,omitempty"`
+	// V0.workflow-scope: the OAuth scope GitHub needs to merge this PR that
+	// Fyr's gh login lacks ("workflow": the PR edits .github/workflows/),
+	// or "". The poller reads the login's scopes once and the PR's files
+	// only when a scope is missing.
+	MissingScope string `json:"missingScope,omitempty"`
 	// Closes are the issues GitHub says the PR closes, as the poll's
 	// batched read saw them (V0.thread-issues). They move to the thread's
 	// Issues and are not stored on the PR.
