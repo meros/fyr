@@ -106,6 +106,12 @@ func TestAgentRegeneratesTheTitle(t *testing.T) {
 	h.e.Titler = ft.make
 	guardDeps(t, h.e)
 	id := created(h, "fix the login page")
+	// Fyr's own start title (V0.auto-title) runs in a goroutine when the
+	// harness's agent ends its first run. Wait for it to land, so no title
+	// call of Fyr's is still on its way when the test counts the calls below.
+	h.wait(id, "the start title", func(th core.Thread, _ core.Attention) bool {
+		return !th.Running && th.TitleAuto == core.TitleAutoStart && th.Title == "Move the login to OAuth"
+	})
 	text, isErr := callAs(t, h.e, id, "thread_rename", map[string]any{"regenerate": true})
 	if isErr || !strings.Contains(text, "Move the login to OAuth") {
 		t.Fatalf("%v %q", isErr, text)
@@ -120,7 +126,7 @@ func TestAgentRegeneratesTheTitle(t *testing.T) {
 	ft.mu.Lock()
 	ft.title = "Something else"
 	ft.mu.Unlock()
-	calls := ft.n() // Fyr's own start title (V0.auto-title) may have run too
+	calls := ft.n() // the start title's call and the agent's, both done
 	text, isErr = callAs(t, h.e, id, "thread_rename", map[string]any{"regenerate": true})
 	if !isErr || !strings.Contains(text, "owner named") {
 		t.Fatalf("regenerated over the owner's name: %v %q", isErr, text)
