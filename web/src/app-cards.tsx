@@ -14,7 +14,8 @@ import { decisionDone, decisionSensitive } from "./sensitive.ts";
 import { threadPrs } from "./offers.ts";
 import { mergeMethod } from "./pr.ts";
 import { lastKeyAt } from "./activity.ts";
-import { moveOnAfterAnswer } from "./no-interrupt.ts";
+import { moveOnAfterAnswer } from "./no-interrupt.ts";import { decisionGitHubMerge } from "./workflow-scope.ts";
+
 
 export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "setInText" | "sec" | "gatedRef" | "viewThread">) {
   const { api, threadsRef, tracker, setTracker, cards, setCards, setInText, sec, gatedRef, viewThread } = c;
@@ -98,6 +99,8 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
     // the one every merge asks in).
     const id = view.id;
     const t = threadsRef.current[id];
+    // V0.workflow-scope: Fyr cannot merge it (the host refuses too); the card's yes is a link to GitHub, so 1 does nothing
+    if (ok && decisionGitHubMerge(t, d)) return false;
     const why = ok ? decisionSensitive(t, d) : "";
     const plain = async () => (await cmds.run("thread.answer", [id], allowArgs(d, ok, changeText))) > 0;
     if (!why) return plain();

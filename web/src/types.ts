@@ -102,6 +102,8 @@ export interface PullRequest {
   autoMerge?: boolean;
   /** V0.101: when Fyr last read the PR, for "checked N s ago" */
   checkedAt?: string;
+  /** V0.workflow-scope: the scope Fyr's gh login lacks to merge it ("workflow"); the card links GitHub instead of Merge */
+  missingScope?: string;
 }
 
 /** A subagent or background task of a thread (SPEC V0.16). */

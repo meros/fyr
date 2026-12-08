@@ -16,7 +16,9 @@ import (
 func TestNoWorkflowScopeNeverRunsFyrsMerge(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
-	green := func(p *PR) { p.Checks, p.MergeState, p.ChecksDone, p.ChecksTotal, p.MissingScope = ChecksPass, "CLEAN", 5, 5, "workflow" }
+	green := func(p *PR) {
+		p.Checks, p.MergeState, p.ChecksDone, p.ChecksTotal, p.MissingScope = ChecksPass, "CLEAN", 5, 5, "workflow"
+	}
 	th, _, _, err := Reduce(&Thread{ID: "t1"}, &View{}, askPR(now, green), now)
 	if err != nil {
 		t.Fatal(err)

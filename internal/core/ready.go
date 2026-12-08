@@ -48,6 +48,11 @@ func Ready(pr *PR, threadRunning bool) string {
 func checksWait(t *Thread, args map[string]any) string {
 	url, _ := args["pr"].(string)
 	c := changeByPR(t, url)
+	if c != nil && c.PR != nil && c.PR.Open() {
+		if why := ScopeBlock(c.PR); why != "" {
+			return why // V0.workflow-scope: GitHub would refuse it
+		}
+	}
 	if c == nil || !c.PR.Open() || c.PR.Checks != ChecksPending {
 		return ""
 	}
@@ -96,4 +101,17 @@ func needHead(a map[string]any) error {
 		return fmt.Errorf("args.head must be the PR's head commit the owner saw (Fyr has not read it yet: try again after the next poll)")
 	}
 	return nil
+}
+
+// ScopeBlock is why Fyr's own merge of p cannot work, or "": GitHub
+// refuses a merge of a PR that edits .github/workflows/ by a login without
+// the workflow scope (V0.workflow-scope). The merge ask still reaches the
+// owner, whose decision it is; the card links the PR on GitHub instead of
+// a Merge button, and every way to Fyr's merge (the press, the yes,
+// auto-merge) is refused with this reason. Fyr never widens its token.
+func ScopeBlock(p *PR) string {
+	if p == nil || p.MissingScope == "" {
+		return ""
+	}
+	return fmt.Sprintf("Fyr's gh login lacks the %s scope, which GitHub needs to merge a PR that edits .github/workflows/: merge it on GitHub", p.MissingScope)
 }

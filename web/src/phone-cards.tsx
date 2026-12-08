@@ -13,7 +13,8 @@ import { prForEffect } from "./offers.ts";
 import { answerOf, back, goTo, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
 import { ADVANCE_MS, allowCommit, askCommit, stepLabel, type Choice } from "./mobile.ts";
 import { EffectBody, ApprovalBody } from "./decision-card.tsx";
-import { Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";
+import { Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";import { GITHUB_MERGE } from "./workflow-scope.ts";
+
 
 // ---- decisions ----
 
@@ -224,7 +225,18 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
             <div class="m-q">{v.title}</div>
             {a ? <ApprovalBody a={a} host={host || v.host} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" />}
             <div class="m-opts" role="radiogroup">
-              {tile("allow", v.yes, v.yesDesc)}
+              {v.github ? (
+                // V0.workflow-scope: Fyr cannot merge it; the yes is GitHub's own Merge (a link, not a choice the bar sends)
+                <a class="ui-opt m-op ghm" href={v.github.url} target="_blank" rel="noreferrer">
+                  <i class="mk" />
+                  <span class="ot">
+                    <span class="a">{GITHUB_MERGE}</span>
+                    <span class="d">{v.github.why}</span>
+                  </span>
+                </a>
+              ) : (
+                tile("allow", v.yes, v.yesDesc)
+              )}
               {tile("deny", v.no, v.noDesc)}
               {v.change && tile("change", CHANGE, CHANGE_DESC)}
             </div>

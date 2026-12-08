@@ -9,7 +9,8 @@ import { useState } from "preact/hooks";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";
+import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";import { GITHUB_MERGE } from "./workflow-scope.ts";
+
 
 interface CardProps {
   d: Decision;
@@ -158,11 +159,19 @@ export function DecisionCard(p: CardProps) {
           {x && <EffectBody d={d} x={x} />}
         </div>
         <div class={cx("ui-opt-grid grid4", v.change && "chg3")}>
-          <button type="button" class="ui-opt op" onClick={() => p.onAllow(d, true)}>
-            <span class="a ell">{v.yes}</span>
-            <Kbd>1</Kbd>
-            {v.yesDesc && <span class="d">{v.yesDesc}</span>}
-          </button>
+          {v.github ? (
+            // V0.workflow-scope: Fyr cannot merge it; the owner's yes is GitHub's own Merge, one press away
+            <a class="ui-opt op ghm" href={v.github.url} target="_blank" rel="noreferrer">
+              <span class="a ell">{GITHUB_MERGE}</span>
+              <span class="d">{v.github.why}</span>
+            </a>
+          ) : (
+            <button type="button" class="ui-opt op" onClick={() => p.onAllow(d, true)}>
+              <span class="a ell">{v.yes}</span>
+              <Kbd>1</Kbd>
+              {v.yesDesc && <span class="d">{v.yesDesc}</span>}
+            </button>
+          )}
           <button type="button" class="ui-opt op" onClick={() => p.onAllow(d, false)}>
             <span class="a ell">{v.no}</span>
             <Kbd>2</Kbd>
