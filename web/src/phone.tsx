@@ -19,7 +19,7 @@ import type { Decision, FyrEvent, Project, Thread } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
-import { stripHosts } from "./host-load.ts";
+import { stripHosts, stripNews } from "./host-load.ts";
 import { SECTIONS, bannerDeploy, connLabel, connWords, mergedToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
 import { MOCK_OK_HOLD } from "./api.ts";
@@ -376,6 +376,7 @@ function MInbox(p: PhoneProps) {
   }, [p.list.selecting]);
   const unreadLeft = swept ? sweptUnread(all, p.list.picked) : 0;
   const strip = stripHosts(useLoad(), p.store.hostList);
+  const loadShown = stripNews(strip);
   const train = liveTrain(p.store.trains); // V0.train-home
   // V0.162: the button shows while a merged thread can settle; the bulk settle leaves pinned ones out and counts them.
   const { ids: mergedIds, any: canSettleMerged } = mergedToSettle(p.inbox.sec.seen);
@@ -403,16 +404,23 @@ function MInbox(p: PhoneProps) {
           {/* V0.166: with several hosts the load strip names each one, so the connection keeps only its dot (the name on
               hover and for the screen reader): a 360 px header has no room for both. */}
           {/* Decision 0031 2.6: the connection in the same words as the desktop rail's foot, through every front. */}
-          <span class={`m-conn ${p.store.conn}${strip.length > 1 ? " dot" : ""}`} title={connWords(p.store.conn)}>
-            <i />
-            <span class="ell">{connLabel(p.store.conn)}</span>
-          </span>
+          {/* V0.calm-chrome: normal is not news. The phone's 360 px header shows the connection only while it is not live
+              and the load strip only while a host is offline or its load changes an outcome (stripNews); the More sheet's
+              Host load row opens the same sheet meanwhile. The desktop rail keeps both: they sit in its own slot and take
+              no room from anything else. Either one appearing by itself only shifts the header's own items; it never
+              takes the focus or moves the field the owner types in. */}
+          {p.store.conn !== "live" && (
+            <span class={`m-conn ${p.store.conn}${loadShown && strip.length > 1 ? " dot" : ""}`} title={connWords(p.store.conn)}>
+              <i />
+              <span class="ell">{connLabel(p.store.conn)}</span>
+            </span>
+          )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
               connection here; a press opens a sheet with the sentence (no hover on a phone). */}
           <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} phone holdOk={MOCK_OK_HOLD} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}
-          <LoadStrip hosts={strip} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "load" } })} />
+          {loadShown && <LoadStrip hosts={strip} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "load" } })} />}
           <PwaControls
             push={p.device.push}
             pushReason={p.device.pushReason}

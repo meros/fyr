@@ -164,20 +164,19 @@
    the load colour and the load as % of the cores, "job" with a blue bar and the heavy jobs' use (red with "+n" while
    jobs wait). The rail's middle shows no scrollbar (it scrolls by wheel or touch only when even the compact rail is
    short); its parts are 10 px apart, with no rule; the quotas wrap two to a row only where two fit, so none is cut. */
-.hm{display:flex;flex-direction:column;gap:2px;width:64px;min-width:0;--lv:var(--calm)}
-.hm.warm{--lv:var(--beam-mark)}
-.hm.hot{--lv:var(--signal-ink)}
+/* V0.calm-chrome: the meters are ink-muted at every level, their length is the reading; .hmw says in words what a busy
+   host changes (loadNews), in ink. A colour that is always on stops meaning anything. */
+.hm{display:flex;flex-direction:column;gap:2px;width:64px;min-width:0;--lv:var(--ink-muted)}
+.hmw{font:var(--t-readout);color:var(--ink);overflow-wrap:anywhere}
 .hmn{display:flex;align-items:center;gap:4px;min-width:0;font:var(--t-micro);font-family:var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hostc .hmark{margin-left:-4px}
 .hmr{display:grid;grid-template-columns:17px minmax(8px,1fr) auto;align-items:center;column-gap:4px;font:var(--t-readout);color:var(--ink-faint);cursor:default;font-variant-numeric:tabular-nums}
 .hmb{display:flex;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .hmb i{display:block;flex:none;height:100%}
 .hmr.ld .hmb i{background:var(--lv)}
-.hmr.job .hmb i{background:var(--harbour)}
-.hmr.job.hot .hmb i{background:var(--signal-ink)}
-.hmr.job .hmb i.und,.hmr.job.hot .hmb i.und{background:repeating-linear-gradient(135deg,var(--beam) 0 2px,var(--beam-border) 2px 4px)}
+.hmr.job .hmb i{background:var(--lv)}
+.hmr.job .hmb i.und{background:repeating-linear-gradient(135deg,var(--lv) 0 2px,var(--line-strong) 2px 4px)}
 .hmv{color:var(--ink-muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.hmr.hot .hmv{color:var(--signal-ink);font-weight:600}
 .hmv em{font-style:normal}
 .hmo{font:var(--t-readout);color:var(--ink-faint);font-variant-numeric:tabular-nums}
 .rail .rmid{padding:0 4px;gap:10px}
@@ -185,9 +184,7 @@
 .rail .rmid>.rld{flex-direction:column;align-items:center;gap:8px}
 .rail .rmid .rldw{align-items:center}
 .rail .rmid .rldr{align-items:center;gap:0;min-width:0}
-/* the labels stay quiet when a value is hot (the rail's older ".rld .hot" rule colours whole rows) */
-.hmr .hmk,.rail .rld .hmr.hot .hmk{color:var(--ink-faint);font-weight:400}
-.rail .rld .hmr.hot{font-weight:400}
+.hmr .hmk{color:var(--ink-faint);font-weight:400}
 
 /* Amendment 1 of decision 0030: a host's link line under its state line. */
 .set .hlink { display: block; opacity: .75; }
@@ -404,8 +401,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 /* ---- V0.load-card: a host's load as a card (LoadCardView, web/src/load-ui.tsx): the rail's hover card on desktop,
    the same card in the phone's load sheet. A verdict and its sentence, then label · value · quiet note rows. ---- */
 .lcard{display:flex;flex-direction:column;gap:8px;min-width:0;--lv:var(--calm)}
-.lcard.warm{--lv:var(--beam-mark)}
-.lcard.hot{--lv:var(--signal-ink)}
+.lcard.warm{--lv:var(--ink-muted)}.lcard.hot{--lv:var(--ink)} /* V0.calm-chrome: Busy and Overloaded in ink, not amber or red: neither needs the owner */
 .lcv{display:flex;align-items:center;gap:8px;min-width:0}
 .lcv b{font:var(--t-strong);color:var(--ink);min-width:0}
 .lcv b.mono{font-family:var(--mono)}
@@ -419,7 +415,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lclist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
 .lclist li{display:flex;flex-wrap:wrap;column-gap:8px;min-width:0;font:var(--t-meta)}
 .lclist li .lcval{min-width:0;overflow-wrap:anywhere}
-.lclist li.hot .lcval,.lcsec dd.hot .lcval{color:var(--signal-ink);font-weight:600}
+.lclist li.hot .lcval,.lcsec dd.hot .lcval{color:var(--ink);font-weight:600}
 .lcsec h4{margin:0;font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
 .lcsec dl{margin:0;display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);column-gap:12px;row-gap:4px}
 /* a label wraps only past 45 % of the card (a provider's long window name); a short one stays on one line */

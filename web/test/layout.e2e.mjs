@@ -2704,7 +2704,7 @@ try {
   await tapCenter(".m-ih [aria-label=More]", "!!document.querySelector('.m-sheet .m-mi')");
   await waitFor(`/need you/.test([...document.querySelectorAll('.m-sheet .m-mi')].find((b) => b.textContent.startsWith('Settings'))?.textContent ?? '')`, { soft: true });
   const more = await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].map((b) => ({ label: b.querySelector('.ell')?.firstChild?.textContent ?? '', right: b.querySelector('.w')?.textContent ?? '', sub: b.querySelector('small')?.textContent ?? '' }))`);
-  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Settings|Filter by project…|Show tool details" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia: the one count (a device that waits, a provider that needs a login) and the pages that hold it */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
+  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Host load|Settings|Filter by project…|Show tool details" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia: the one count (a device that waits, a provider that needs a login) and the pages that hold it */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
 } catch (e) {
   failures.push(`V0.119 phone: ${e.message}`);
 } finally {
@@ -3382,9 +3382,9 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.166 phone ${w}x${ht}
     const r = await evaluate(`(() => {
       const b = document.querySelector('.m-load'), bb = b.getBoundingClientRect(), hd = document.querySelector('.m-ih').getBoundingClientRect();
       const cards = [...b.querySelectorAll('.mlh')].map((c) => ({ fig: c.querySelector('.hmr.ld .hmv')?.textContent ?? '', off: c.classList.contains('off'), names: [c.querySelector('.hmn'), c.querySelector('.hmr.job .hmv')].filter(Boolean).map((x) => x.textContent.replace(/\\s/g, '')) }));
-      const conn = document.querySelector('.m-conn .ell').getBoundingClientRect();
+      const conn = document.querySelector('.m-conn .ell')?.getBoundingClientRect(); // V0.calm-chrome: absent while connected
       return { h: Math.round(bb.height), inHeader: bb.top >= hd.top - 0.5 && bb.bottom <= hd.bottom + 0.5 && bb.left >= 0 && bb.right <= innerWidth, over: document.documentElement.scrollWidth - innerWidth,
-        cards, more: b.querySelector('.mlmore')?.textContent ?? '', connHidden: conn.width <= 1, label: b.getAttribute('aria-label') };
+        cards, more: b.querySelector('.mlmore')?.textContent ?? '', connHidden: !conn || conn.width <= 1, label: b.getAttribute('aria-label') };
     })()`);
     check(r.h >= 44 && r.inHeader && r.over <= 0, `${ctx}: the strip is not a 44 px button inside the header (${JSON.stringify(r)})`);
     check(r.cards.length === 2 && r.cards.every((c) => !c.off) && r.more === "+1" && /host-b: offline/.test(r.label), `${ctx}: the strip does not show the two live hosts and "+1" for the offline one (${JSON.stringify(r)})`);
@@ -7149,7 +7149,8 @@ try {
   // 3, 4. One host: the connection in words, no host on the rows, This device names the front.
   await go("?mock=rail", `!!document.querySelector('${L} [data-id]')`);
   const one = await evaluate(`({ conn: document.querySelector(${JSON.stringify(phone ? ".m-conn .ell" : ".rail .foot .hn")})?.textContent ?? null, marks: document.querySelectorAll('${L} [data-id] .hmark').length })`);
-  check(one.conn === "Connected" && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
+  // V0.calm-chrome: the phone's header says the connection only while it is not live (normal is not news)
+  check(one.conn === (phone ? null : "Connected") && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
   await go(phone ? "?mock=rail&settings=devices" : "?mock=rail&dialog=settings&page=devices", "!!document.querySelector('.sr.front')"); // V0.settings-ia: on Sign-in
   const front = await evaluate(`document.querySelector('.sr.front')?.textContent ?? ''`);
   check(/Connected through\s*desk/.test(front), `${ctx}: Sign-in (${JSON.stringify(front)})`);
