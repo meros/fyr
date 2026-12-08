@@ -72,10 +72,69 @@
   --radius-xl: 16px;
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-9: 9px; --fs-10: 10px; --fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-15: 15px; --fs-16: 16px; --fs-17: 17px; --fs-20: 20px;
+  --t-title: 600 20px/26px var(--font-sans);
+  --t-heading: 600 15px/22px var(--font-sans);
+  --t-subheading: 600 14px/20px var(--font-sans);
+  --t-prose: 400 14px/22px var(--font-sans);
+  --t-body: 400 14px/20px var(--font-sans);
+  --t-strong: 600 13px/18px var(--font-sans);
+  --t-label: 500 13px/18px var(--font-sans);
+  --t-copy: 400 13px/18px var(--font-sans);
+  --t-meta-strong: 500 12px/16px var(--font-sans);
+  --t-meta: 400 12px/16px var(--font-sans);
+  --t-note: 400 12px/18px var(--font-sans);
+  --t-caps: 600 11px/16px var(--font-sans);
+  --t-badge: 500 11px/16px var(--font-sans);
+  --t-tiny: 400 11px/16px var(--font-sans);
+  --t-micro: 500 10px/12px var(--font-sans);
+  --t-readout: 400 9px/11px var(--font-sans);
+  --t-mono-l: 400 13px/20px var(--font-mono);
+  --t-mono: 400 12px/18px var(--font-mono);
+  --t-mono-s: 400 11px/16px var(--font-mono);
+  --tm-title: 600 17px/22px var(--font-sans);
+  --tm-lead: 500 17px/24px var(--font-sans);
+  --tm-heading: 600 16px/22px var(--font-sans);
+  --tm-option: 500 16px/22px var(--font-sans);
+  --tm-input: 400 16px/22px var(--font-sans);
+  --tm-prose: 400 16px/24px var(--font-sans);
+  --tm-strong: 600 15px/20px var(--font-sans);
+  --tm-label: 500 15px/20px var(--font-sans);
+  --tm-copy: 400 15px/22px var(--font-sans);
+  --tm-meta-strong: 500 13px/18px var(--font-sans);
+  --tm-meta: 400 13px/18px var(--font-sans);
+  --tm-badge: 500 12px/16px var(--font-sans);
+  --tm-caption: 400 12px/16px var(--font-sans);
 }
-.title { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
-.body { font-family: var(--font-sans); font-size: 15px; line-height: 24px; font-weight: 400; }
-.row { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 500; }
-.meta { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
-.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; }
-.code { font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 400; }
+.t-title { font: var(--t-title); letter-spacing: -0.01em; }
+.t-heading { font: var(--t-heading); }
+.t-subheading { font: var(--t-subheading); }
+.t-prose { font: var(--t-prose); }
+.t-body { font: var(--t-body); }
+.t-strong { font: var(--t-strong); }
+.t-label { font: var(--t-label); }
+.t-copy { font: var(--t-copy); }
+.t-meta-strong { font: var(--t-meta-strong); }
+.t-meta { font: var(--t-meta); }
+.t-note { font: var(--t-note); }
+.t-caps { font: var(--t-caps); letter-spacing: 0.04em; text-transform: uppercase; }
+.t-badge { font: var(--t-badge); }
+.t-tiny { font: var(--t-tiny); }
+.t-micro { font: var(--t-micro); }
+.t-readout { font: var(--t-readout); }
+.t-mono-l { font: var(--t-mono-l); }
+.t-mono { font: var(--t-mono); }
+.t-mono-s { font: var(--t-mono-s); }
+.tm-title { font: var(--tm-title); letter-spacing: -0.01em; }
+.tm-lead { font: var(--tm-lead); }
+.tm-heading { font: var(--tm-heading); }
+.tm-option { font: var(--tm-option); }
+.tm-input { font: var(--tm-input); }
+.tm-prose { font: var(--tm-prose); }
+.tm-strong { font: var(--tm-strong); }
+.tm-label { font: var(--tm-label); }
+.tm-copy { font: var(--tm-copy); }
+.tm-meta-strong { font: var(--tm-meta-strong); }
+.tm-meta { font: var(--tm-meta); }
+.tm-badge { font: var(--tm-badge); }
+.tm-caption { font: var(--tm-caption); }

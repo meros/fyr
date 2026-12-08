@@ -47,16 +47,45 @@ tokens = {
       "sans": "\"Geist\", ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
       "mono": "\"Geist Mono\", ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
     },
+    "ramp": [9, 10, 11, 12, 13, 14, 15, 16, 17, 20],
     "groups": [
-      {"name": "Interface", "family": "sans", "styles": [
-        {"name": "title", "fontSize": "20px", "lineHeight": "28px", "fontWeight": 600, "letterSpacing": "-0.01em", "sample": "Fix map lasso on mobile", "usage": "Thread and pane titles. One per view."},
-        {"name": "body", "fontSize": "15px", "lineHeight": "24px", "fontWeight": 400, "sample": "The agent merged the fix and CI is green.", "usage": "Messages, Briefs, Decision questions."},
-        {"name": "row", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 500, "sample": "Babysit PR #4182", "usage": "Row titles, buttons, menu items."},
-        {"name": "meta", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 400, "sample": "waiting for build slot · 4 min", "usage": "Row summaries, reasons, timestamps, section counts."},
-        {"name": "label", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 600, "letterSpacing": "0.04em", "sample": "NEEDS YOU", "usage": "Section headers only, uppercase."},
+      {"name": "Interface", "family": "sans", "prefix": "t", "styles": [
+        {"name": "title", "fontSize": "20px", "lineHeight": "26px", "fontWeight": 600, "letterSpacing": "-0.01em", "sample": "Fix map lasso on mobile", "usage": "The view's one title: a thread, a pane, the day on Home."},
+        {"name": "heading", "fontSize": "15px", "lineHeight": "22px", "fontWeight": 600, "sample": "Hosts and providers", "usage": "A pane, dialog or sheet heading under the title."},
+        {"name": "subheading", "fontSize": "14px", "lineHeight": "20px", "fontWeight": 600, "sample": "Merge pull request #4182", "usage": "A card or step heading."},
+        {"name": "prose", "fontSize": "14px", "lineHeight": "22px", "fontWeight": 400, "sample": "The agent merged the fix and CI is green.", "usage": "Conversation and Markdown: text read as paragraphs."},
+        {"name": "body", "fontSize": "14px", "lineHeight": "20px", "fontWeight": 400, "sample": "Run the migration on host-a?", "usage": "Reading text inside a card, a field's value, the composer."},
+        {"name": "strong", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 600, "sample": "Checks failed", "usage": "A heading inside a card; an emphasised name in a row."},
+        {"name": "label", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 500, "sample": "Babysit PR #4182", "usage": "Row titles, buttons, tabs, menu items: one line, next to an icon."},
+        {"name": "copy", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 400, "sample": "Waiting for the build slot on host-a.", "usage": "Default interface text and short descriptions."},
+        {"name": "meta-strong", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 500, "sample": "2 questions", "usage": "Counts, chips and the strong part of a meta line."},
+        {"name": "meta", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 400, "sample": "waiting for build slot · 4 min", "usage": "Row summaries, reasons, timestamps: one line."},
+        {"name": "note", "fontSize": "12px", "lineHeight": "18px", "fontWeight": 400, "sample": "Fyr keeps the worktree until it is pushed.", "usage": "Small text that wraps: hints, footnotes."},
+        {"name": "caps", "fontSize": "11px", "lineHeight": "16px", "fontWeight": 600, "letterSpacing": "0.04em", "textTransform": "uppercase", "sample": "Needs you", "usage": "Section headers, uppercase with caps tracking."},
+        {"name": "badge", "fontSize": "11px", "lineHeight": "16px", "fontWeight": 500, "sample": "main", "usage": "Badges, pills and keys."},
+        {"name": "tiny", "fontSize": "11px", "lineHeight": "16px", "fontWeight": 400, "sample": "updated 2 min ago", "usage": "The smallest readable text: axis notes, fine print."},
+        {"name": "micro", "fontSize": "10px", "lineHeight": "12px", "fontWeight": 500, "sample": "Inbox", "usage": "The rail and chart labels only."},
+        {"name": "readout", "fontSize": "9px", "lineHeight": "11px", "fontWeight": 400, "sample": "42%", "usage": "Rail readouts in fixed cells only."},
       ]},
-      {"name": "Code", "family": "mono", "styles": [
-        {"name": "code", "fontSize": "12px", "lineHeight": "18px", "fontWeight": 400, "sample": "gh pr merge 4182 --squash", "usage": "Commands, paths, hashes, PR numbers, host names."},
+      {"name": "Code", "family": "mono", "prefix": "t", "styles": [
+        {"name": "mono-l", "fontSize": "13px", "lineHeight": "20px", "fontWeight": 400, "sample": "web/src/app.tsx", "usage": "File views and path pickers."},
+        {"name": "mono", "fontSize": "12px", "lineHeight": "18px", "fontWeight": 400, "sample": "gh pr merge 4182 --squash", "usage": "Commands, output, code blocks, paths."},
+        {"name": "mono-s", "fontSize": "11px", "lineHeight": "16px", "fontWeight": 400, "sample": "host-a · 3f2a91c", "usage": "Hashes, host names and keys in a meta line."},
+      ]},
+      {"name": "Touch", "family": "sans", "prefix": "tm", "styles": [
+        {"name": "title", "fontSize": "17px", "lineHeight": "22px", "fontWeight": 600, "letterSpacing": "-0.01em", "sample": "Fix map lasso on mobile", "usage": "The screen's title and sheet titles."},
+        {"name": "lead", "fontSize": "17px", "lineHeight": "24px", "fontWeight": 500, "sample": "Merge the fix now?", "usage": "The question of a Decision card."},
+        {"name": "heading", "fontSize": "16px", "lineHeight": "22px", "fontWeight": 600, "sample": "Hosts", "usage": "A section heading; large buttons."},
+        {"name": "option", "fontSize": "16px", "lineHeight": "22px", "fontWeight": 500, "sample": "Merge now", "usage": "Menu items and options of a sheet."},
+        {"name": "input", "fontSize": "16px", "lineHeight": "22px", "fontWeight": 400, "sample": "Ask the agent…", "usage": "Every field: under 16px iOS zooms the page on focus."},
+        {"name": "prose", "fontSize": "16px", "lineHeight": "24px", "fontWeight": 400, "sample": "The agent merged the fix and CI is green.", "usage": "Conversation and Markdown."},
+        {"name": "strong", "fontSize": "15px", "lineHeight": "20px", "fontWeight": 600, "sample": "New thread", "usage": "Primary and header text buttons."},
+        {"name": "label", "fontSize": "15px", "lineHeight": "20px", "fontWeight": 500, "sample": "Babysit PR #4182", "usage": "Row titles, tabs, text buttons."},
+        {"name": "copy", "fontSize": "15px", "lineHeight": "22px", "fontWeight": 400, "sample": "Nothing needs you.", "usage": "Empty states, own messages, card text."},
+        {"name": "meta-strong", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 500, "sample": "2 questions", "usage": "Section heads and chips."},
+        {"name": "meta", "fontSize": "13px", "lineHeight": "18px", "fontWeight": 400, "sample": "waiting for build slot · 4 min", "usage": "Row lines and secondary text."},
+        {"name": "badge", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 500, "sample": "3", "usage": "Badges and counts."},
+        {"name": "caption", "fontSize": "12px", "lineHeight": "16px", "fontWeight": 400, "sample": "updated 2 min ago", "usage": "Fine print."},
       ]},
     ],
   },
@@ -100,10 +129,15 @@ for fam in ("spacing", "radius"):
 for k, v in tokens["type"]["families"].items():
     lines.append(f"  --font-{k}: {v};")
 lines.append("}")
+lines.insert(len(lines) - 1, "  " + "".join(f"--fs-{n}: {n}px; " for n in tokens["type"]["ramp"]).rstrip())
+for g in tokens["type"]["groups"]:
+    for s in g["styles"]:
+        lines.insert(len(lines) - 1, f"  --{g['prefix']}-{s['name']}: {s['fontWeight']} {s['fontSize']}/{s['lineHeight']} var(--font-{g['family']});")
 for g in tokens["type"]["groups"]:
     for s in g["styles"]:
         ls = f" letter-spacing: {s['letterSpacing']};" if "letterSpacing" in s else ""
-        lines.append(f".{s['name']} {{ font-family: var(--font-{g['family']}); font-size: {s['fontSize']}; line-height: {s['lineHeight']}; font-weight: {s['fontWeight']};{ls} }}")
+        tt = f" text-transform: {s['textTransform']};" if "textTransform" in s else ""
+        lines.append(f".{g['prefix']}-{s['name']} {{ font: var(--{g['prefix']}-{s['name']});{ls}{tt} }}")
 w("tokens.css", "\n".join(lines) + "\n")
 
 # ---------------------------------------------------------------- bundle.css
@@ -155,7 +189,7 @@ body { margin: 0; background: var(--surface); color: var(--ink); font-family: va
 
 /* Section header */
 .fy-section { display: flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-4); background: transparent; color: var(--ink-muted); cursor: pointer; user-select: none; }
-.fy-section .label { color: var(--ink-muted); text-transform: uppercase; }
+.fy-section .t-caps { color: var(--ink-muted); }
 .fy-section .fy-count { font: 500 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface-sunken); border-radius: 8px; padding: 0 5px; }
 .fy-section-attention .fy-count { color: var(--on-beam); background: var(--beam); }
 .fy-section .fy-hint { margin-left: auto; font: 400 12px/16px var(--font-sans); color: var(--ink-faint); }
@@ -264,7 +298,7 @@ bundle_js = r"""/* @ds-bundle: {"format":4,"namespace":"Fyr","components":[{"nam
     var open = p.open !== false;
     return h("div", { className: cx("fy-section", "fy-section-" + (p.kind || "plain")), role: "button", tabIndex: 0, "aria-expanded": String(open), onClick: p.onToggle },
       h("svg", { className: "fy-chev", viewBox: "0 0 10 10", "aria-hidden": "true" }, h("path", { d: "M2 3.5 5 6.5 8 3.5", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" })),
-      h("span", { className: "label" }, p.title),
+      h("span", { className: "t-caps" }, p.title),
       p.count != null ? h("span", { className: "fy-count" }, p.count) : null,
       p.hint ? h("span", { className: "fy-hint" }, p.hint) : null);
   }
@@ -446,7 +480,7 @@ readme = """Fyr is a calm control room for coding agents. Like a lighthouse, it 
 - Say what happened and what the user can do: "Checks failed on head", "2 questions", "Settled". No exclamation marks, no emoji, no "Oops".
 - Name things by what the user recognises: thread, question, pull request, host. Never internal names (projection, Rule, eseq).
 - Times are relative under a day ("9 min", "2 h"), absolute after ("Mon 06:00"), always Europe/Stockholm.
-- Sentence case everywhere, except section headers (`label`, uppercase).
+- Sentence case everywhere, except section headers (`caps`, uppercase).
 - Swedish text keeps å, ä, ö. The name is always written Fyr.
 
 ## Colour
@@ -460,10 +494,45 @@ readme = """Fyr is a calm control room for coding agents. Like a lighthouse, it 
 
 ## Type
 
-- Geist for the interface, numbers included (tabular figures); Geist Mono for commands, paths, branches, code and output.
-- Four sizes only: `meta` and `label` 12px, `row` 13px, `body` 15px, `title` 20px. `code` is 12px mono.
-- One `title` per view. Row titles are `row` (500); done rows go to 600, nothing else changes weight.
-- Use `font-variant-numeric: tabular-nums` for times and counts.
+Text is set by **role**, never by size. A role is a whole `font` (weight, size, line height, family) named for what the text is: `font: var(--t-label)`. The roles come from `tokens.json`; `web/src/base.css` carries them and `web/test/type-scale.test.ts` fails on a raw size, a fourth weight or a role that is not defined.
+
+- **Families.** Geist for the interface, numbers included; Geist Mono for commands, paths, branches, hashes, code and output. Mono sits a step below the sans beside it (12 next to 13), as Geist, Primer and Atlassian do.
+- **The ramp.** 9 · 10 · 11 · 12 · 13 · 14 · 15 · 16 · 17 · 20 px (`--fs-N`), and nothing between: no half pixels. The desktop lives on 11–14 with 15 and 20 for headings; the phone on 12–17. 9 and 10 are for the rail and charts only. A lone `font-size` (one that keeps the weight it inherits) takes a step: `font-size: var(--fs-13)`. A character drawn as an icon (×, ‹, an emoji) may keep its own size, marked `/* glyph */`.
+- **Three weights.** 400 for text, 500 for things you act on and read at a glance (labels, buttons, tabs, counts), 600 for headings and the one emphasised name. No 300, no 700.
+- **Single line or wrapping.** A label is one line next to an icon: tight leading (13/18, 12/16). Text that wraps takes copy leading (`prose` 14/22, `note` 12/18). A role's line height is its box: change it only for a fixed-height control (`line-height: 44px`) or a title that is always two lines.
+- **Hierarchy has three levers, used together and sparingly:** size (the role), weight, colour (`ink`, `ink-muted`; `ink-faint` only for marks). Step one lever at a time between neighbours: a row is `label` in `ink` over `meta` in `ink-muted`. Never make a level by size alone at 0.5 px, and never by colour alone.
+- **Tracking.** `title` takes −0.01em (`--ls-title`); `caps` takes +0.04em (`--ls-caps`) and is always uppercase. Everything else is 0.
+- **Numbers.** `font-variant-numeric: tabular-nums` for times, counts, sizes and anything that updates in place.
+- **Touch.** The phone and every `.phone` / `.ui-touch` variant use the `tm-` roles, which are the same roles two steps larger. Every field on a touch screen is 16 px or more (`tm-input`): iOS zooms the page into a smaller one.
+
+| Desktop role | Font | For |
+|---|---|---|
+| `title` | 600 20/26 | the view's one title |
+| `heading` | 600 15/22 | a pane, dialog or sheet heading |
+| `subheading` | 600 14/20 | a card or step heading |
+| `prose` | 400 14/22 | conversation and Markdown |
+| `body` | 400 14/20 | text in a card, a field's value, the composer |
+| `strong` | 600 13/18 | a heading inside a card, an emphasised name |
+| `label` | 500 13/18 | row titles, buttons, tabs, menu items |
+| `copy` | 400 13/18 | default interface text |
+| `meta-strong` | 500 12/16 | counts, chips, the strong part of a meta line |
+| `meta` | 400 12/16 | summaries, reasons, times |
+| `note` | 400 12/18 | small text that wraps |
+| `caps` | 600 11/16 | section headers, uppercase |
+| `badge` | 500 11/16 | badges, pills, keys |
+| `tiny` | 400 11/16 | fine print |
+| `micro`, `readout` | 500 10/12, 400 9/11 | the rail and charts only |
+| `mono-l`, `mono`, `mono-s` | 400 13/20, 12/18, 11/16 mono | file views; commands and code; hashes and hosts |
+
+| Touch role | Font | For |
+|---|---|---|
+| `tm-title` | 600 17/22 | the screen's title |
+| `tm-lead` | 500 17/24 | a Decision's question |
+| `tm-heading`, `tm-option` | 600 / 500 16/22 | section headings and large buttons; options of a sheet |
+| `tm-input`, `tm-prose` | 400 16/22, 16/24 | every field; conversation |
+| `tm-strong`, `tm-label`, `tm-copy` | 600 15/20, 500 15/20, 400 15/22 | buttons; row titles and tabs; text |
+| `tm-meta-strong`, `tm-meta` | 500 / 400 13/18 | section heads and chips; row lines |
+| `tm-badge`, `tm-caption` | 500 / 400 12/16 | counts; fine print |
 
 ## Space and shape
 

@@ -34,13 +34,13 @@
 .fld input,.fld select,.fld textarea{border-color:var(--line);border-radius:var(--ui-radius-s)}
 .fld :is(input,select,textarea):focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 4px color-mix(in srgb,var(--harbour) 14%,transparent)}
 .agp.field{border-radius:var(--ui-radius-s);border-color:var(--line);height:36px}
-.agp.field .ags.agm{font-size:14px}
+.agp.field .ags.agm{font-size:var(--fs-14)}
 .ags .agmn{font-family:var(--ui);font-weight:500;font-size:inherit}
 .sr select{border-color:var(--line);border-radius:var(--ui-radius-s);height:34px}
 
 /* Dialogs */
 .dlg{border-color:var(--line);border-radius:var(--ui-radius-l)}
-.dh{height:52px;padding:0 10px 0 20px;font-size:15px}
+.dh{height:52px;padding:0 10px 0 20px;font-size:var(--fs-15)}
 .dh .x{border-radius:var(--ui-radius-s)}
 .dh .x:focus-visible{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--harbour) 22%,transparent)}
 .dlg :focus-visible{outline-color:color-mix(in srgb,var(--harbour) 55%,transparent);outline-offset:2px}

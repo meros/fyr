@@ -1,0 +1,14 @@
+# V0.type-scale: text is set by named roles on one ramp, and a test keeps every stylesheet on them
+
+→ amends SPEC U9 ("four type sizes: 12, 14, 16 and 20 px") and the Type rules of `design/system/README.md`, which the client had long left behind.
+
+**Why.** The brand book named six text styles, but the client's stylesheets had grown to about 150 distinct font declarations: 20 sizes (including 8.5, 9.5, 10.5, 11.5, 12.5 and 13.5 px), four weights (700 among them) and more than 25 size and line-height pairs. Neighbouring levels often differed by half a pixel, so the hierarchy was hard to read and every new rule picked yet another value. Current design systems (Geist, Primer, Carbon, Atlassian, Material 3, Apple HIG, Radix) agree on the remedy: a short ramp of whole sizes, three weights, a tight line height for one-line labels and a taller one for text that wraps, mono a step below the sans beside it, and text styles named by role rather than size.
+
+1. **Roles.** `web/src/base.css` defines each role as a whole `font` (weight, size, line height, family): desktop `--t-title`, `heading`, `subheading`, `prose`, `body`, `strong`, `label`, `copy`, `meta-strong`, `meta`, `note`, `caps`, `badge`, `tiny`, `micro`, `readout`, `mono-l`, `mono`, `mono-s`; touch `--tm-title`, `lead`, `heading`, `option`, `input`, `prose`, `strong`, `label`, `copy`, `meta-strong`, `meta`, `badge`, `caption`. The table and the rules for choosing are in `design/system/README.md`, Type.
+2. **The ramp.** 9, 10, 11, 12, 13, 14, 15, 16, 17 and 20 px (`--fs-N`). No half pixels. A lone `font-size` takes a step; a character drawn as an icon keeps its size, marked `/* glyph */`.
+3. **Weights.** 400, 500 and 600. The three 700s are 600.
+4. **Source of truth.** `design/system/tokens.json` (written by `design/generators/make_ds.py`) holds the ramp and the roles; `design/system/tokens.css` now emits them as custom properties and `.t-<role>` classes.
+5. **Migration.** Every declaration was mapped to the nearest role: a half-pixel size goes to its neighbour (12.5 → 12 for text, 13 for labels and buttons; 13.5 → 13, or 14 for message text), and a line height within 3 px of the role's snaps to it. A fixed-height control keeps its box line height after the role (`font:var(--tm-meta-strong);line-height:44px`). The inbox row title keeps its two-line leading (20 px desktop, 22 px phone, V0.135). The `ui-btn` and `ui-tab` components go from 600 12.5 px to `label` (500 13 px), as the classic `.btn` and tabs already were.
+6. **Guard.** `web/test/type-scale.test.ts` fails on a raw size in a `font` or `font-size`, on a weight other than 400, 500 and 600, on a role used but not defined, and when `base.css` and `tokens.json` disagree.
+
+Desktop and phone change together: the phone's rules use the `tm-` roles, which are the desktop roles two steps larger. Nothing here appears by itself or touches focus (U26).
