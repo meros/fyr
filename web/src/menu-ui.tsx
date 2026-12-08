@@ -139,9 +139,14 @@ export function MoreMenu({ items, onPick, label }: { items: MenuEntry[]; onPick(
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   useKeepMenuFocus(ref);
+  // V0.board-menu-focus: the first entry takes the focus in the commit that draws the menu. A useEffect runs after a
+  // paint (preact waits for requestAnimationFrame, or 100 ms where a tab gets no frames), so a key pressed in between
+  // went to the button, and the inbox's Esc acted under the open menu.
+  useLayoutEffect(() => {
+    if (open) ref.current?.querySelector<HTMLElement>(ENTRY)?.focus();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>(ENTRY)?.focus();
     const away = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
