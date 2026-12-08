@@ -458,8 +458,11 @@ export function modelsFoot(p: Pick<ProviderDTO, "checkedAt" | "checkError" | "ch
   const failed = checkErrorLine(p, now);
   if (failed) return { text: failed, error: true };
   if (p.checkNote) return { text: p.checkNote, error: false };
-  return { text: `${STAR_LINE} Fyr asks the provider for its models when you open this page and once a day.`, error: false };
+  return { text: STAR_LINE, error: false };
 }
+
+/** V0.settings-calm: the Models group's How it works, one step away from the one-sentence foot. */
+export const MODELS_HOW = "Fyr asks the provider for its models when you open this page and once a day.";
 
 // ---- V0.provider-mcp: a provider's MCP servers ----
 

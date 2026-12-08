@@ -164,7 +164,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
   return (
     <div class={`ug${u.loading ? " busy" : ""}`}>
       {controls}
-      <Group title="Tokens" foot={`A plain sum of the kinds, a count and not a weight: a cache read costs far less of a quota than an output token. Subagents and the CLI's own calls are in it.${d.failed.length ? ` Not read: ${d.failed.join(", ")}.` : ""}`}>
+      <Group title="Tokens" foot={`Every kind of token added up, subagents and the CLI's own calls included.${d.failed.length ? ` Not read: ${d.failed.join(", ")}.` : ""}`} how="A plain sum of the kinds, a count and not a weight: a cache read costs far less of a quota than an output token.">
         <Row title={<span class="ug-big mono">{tokens(total.total)}</span>} desc={kindsLine(total)} />
         {range !== "today" && <UsageBars bars={days.map((x) => ({ at: x.day, total: x.total }))} label={`Tokens per day, ${days[0]?.day} to ${days[days.length - 1]?.day}`} />}
       </Group>
@@ -189,7 +189,7 @@ function OverheadGroup({ hosts, total }: { hosts: HostOverhead[]; total: number 
   return (
     <Group
       title="Fyr's overhead in agent turns"
-      foot={`Inside the turns' tokens above, not on top of them: ${pct(sum)} of the range.${uncalibrated ? ` ${uncalibrated.toLocaleString()} requests wait for their fixed context to be measured.` : ""}`}
+      foot={`Inside the turns' tokens above, not on top of them: ${pct(sum)} of the range${uncalibrated ? `, and ${uncalibrated.toLocaleString()} requests wait for their fixed context to be measured` : ""}.`}
     >
       {lines.map((l) => (
         <Row class="ug-r ug-ov" title={l.label} desc={`${l.desc}. ${overheadKinds(l)}`} end={<span class="ug-n mono" title={`${l.total.toLocaleString()} tokens, ${pct(l.total)}`}>{tokens(l.total)}</span>} />

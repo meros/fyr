@@ -110,6 +110,9 @@ body{color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;f
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
 button:disabled{cursor:default}
 :focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
+/* V0.settings-calm: a heading the app moves the focus to (tabindex -1: Tab never reaches it) draws no ring, whatever
+   moved the focus there; it is focused so a screen reader reads the page's name, not to mark a control. */
+:is(h1,h2,h3)[tabindex="-1"]:focus{outline:none}
 input,textarea,select{font:inherit;color:inherit}
 
 .s-ask{color:var(--beam-icon)}.s-fail{color:var(--signal-ink)}.s-block{color:var(--harbour)}.s-done{color:var(--ink)}

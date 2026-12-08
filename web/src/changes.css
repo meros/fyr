@@ -8,7 +8,7 @@
 .set.phone .stn-i:last-child{border-bottom:0}
 .set.phone .stn-t{font-size:var(--fs-15);line-height:20px}
 .set.phone .stn-s{font-size:var(--fs-13);line-height:18px}
-.set.phone .stp{display:flex;flex-direction:column;gap:16px;min-width:0}
+.set.phone .stp{display:flex;flex-direction:column;gap:24px;min-width:0}
 .set.phone .stp-lede{margin:0}
 .set.phone .sr{min-height:56px}
 .set.phone .sg-fb{min-height:44px;font-size:var(--fs-13);line-height:18px} /* touch: the fold header is a 44 px target */
@@ -19,7 +19,7 @@
 .set.phone .htab{height:44px;min-height:44px;padding:0 12px;font-size:var(--fs-14)}
 .set.phone .htab-n{font-size:var(--fs-14)}
 .set.phone .htabs.compact .htab{height:44px;min-height:44px;padding:0 12px}
-.set.phone .stp>.htabs{margin:-4px 0 0}
+.set.phone .stp>.htabs{margin:-8px 0 0}
 .set.phone :is(.sr select,.inl input,.pq,.fld input,.fld select,.qtime select){height:44px;font-size:var(--fs-16)}
 .set.phone .fld{font-size:var(--fs-13)}
 .set.phone .xb,.set.phone .star{width:44px;height:44px}
