@@ -60,7 +60,7 @@ export function Rail(p: RailProps) {
     <nav class="rail" aria-label="Sections">
       {/* V0.93: the rendered isometric lighthouse (128 px, shown at 32) in place of the name */}
       <div class="brand" title="Fyr">
-        <BrandMark size={32} />
+        <BrandMark size={32} lit={p.sec.needs.length > 0} />
       </div>
       {SECTIONS.map((s) => {
         const n = p.sec[s.key].length;

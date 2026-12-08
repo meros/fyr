@@ -1315,6 +1315,111 @@ section("V0.train-home", async ({ send, evaluate, waitFor, navigate, openScreen,
   }
 });
 
+// V0.beam-halo: the logo's lamp is lit iff Your move > 0, in every skin and both themes, on the rail and the phone's
+// inbox header, and it never moves. With focus in a decision card the rest of the conversation steps back to .9, and
+// its text still reads at 4.5:1 as rendered.
+const HALO = `(() => {
+  const b = document.querySelector('.rail .brand .lamp-halo, .m-ih .m-brand .lamp-halo');
+  if (!b) return null;
+  const cs = getComputedStyle(b);
+  return { lit: b.dataset.lit, shown: cs.backgroundImage.includes('radial-gradient'), anim: cs.animationName, trans: cs.transitionDuration, moving: document.getAnimations().some((a) => a.effect?.target === b) };
+})()`;
+const LAMP = `(() => {
+  // [r, g, b, alpha] from rgb(), rgba() or color(srgb …) (what color-mix computes to)
+  const parse = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const rgb = c.startsWith('color(') ? m.slice(0, 3).map((v) => v * 255) : m.slice(0, 3); return [...rgb, m[3] ?? 1]; };
+  const lum = (c) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // The colour behind e, alpha composited over what is behind it; null over a gradient or image (not measured here).
+  const bgOf = (e) => {
+    if (!e) return [255, 255, 255];
+    const cs = getComputedStyle(e);
+    if (cs.backgroundImage !== 'none') return null;
+    const [r, g, b, a] = parse(cs.backgroundColor);
+    if (a >= 1) return [r, g, b];
+    const under = bgOf(e.parentElement);
+    return under && [r, g, b].map((v, i) => a * v + (1 - a) * under[i]);
+  };
+  const items = [...document.querySelectorAll('.convo-in>*')].filter((e) => e.offsetHeight > 0 && !e.querySelector(':focus'));
+  const ops = items.map((e) => +getComputedStyle(e).opacity);
+  let low = 1e9, where = '';
+  for (const it of items) {
+    const a = +getComputedStyle(it).opacity, surf = bgOf(it.parentElement);
+    for (const el of it.querySelectorAll('p, span, div')) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.fontSize) < 9 || cs.visibility !== 'visible' || el.closest('[aria-hidden="true"]')) continue;
+      const fg = parse(cs.color).slice(0, 3), bg = bgOf(el);
+      if (!bg || !surf || cs.color.endsWith(' 0)')) continue;
+      const mix = (c) => c.map((v, i) => a * v + (1 - a) * surf[i]);
+      const c = cr(mix(fg), mix(bg));
+      if (c < low) { low = c; where = (el.className || el.tagName) + ': ' + el.textContent.trim().slice(0, 30); }
+    }
+  }
+  return { n: items.length, ops: [...new Set(ops)], low: Math.round(low * 100) / 100, where };
+})()`;
+section("V0.beam-halo", async ({ send, evaluate, navigate, waitFor, settle, openScreen }) => {
+  const skins = ["warm", "ceramic", "botanical", "aurora", "solstice", "meadow"];
+  for (const skin of skins)
+    for (const theme of ["light", "dark"]) {
+      const storage = { "fyr.skin": skin, "fyr.theme": theme };
+      for (const [mock, lit] of [["rail", "on"], ["2", "off"]]) {
+        const ctx = `V0.beam-halo ${skin} ${theme} ?mock=${mock}`;
+        try {
+          await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+          await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+          await navigate(`${origin}/?mock=${mock}`, "!!document.body");
+          await evaluate(`(() => { const s = ${JSON.stringify(storage)}; for (const k in s) localStorage.setItem(k, s[k]); })()`);
+          await navigate(`${origin}/?mock=${mock}`, "!!document.querySelector('.rail .brand .lamp-halo')");
+          const d = await evaluate(HALO);
+          check(d && d.lit === lit && d.shown === (lit === "on") && d.anim === "none" && parseFloat(d.trans) === 0 && !d.moving, `${ctx} desktop: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(d)})`);
+          await openScreen({ url: `?mock=${mock}`, storage, ready: "!!document.querySelector('.m-ih .m-brand .lamp-halo')" }, 390, 844);
+          const p = await evaluate(HALO);
+          check(p && p.lit === lit && p.shown === (lit === "on") && p.anim === "none" && parseFloat(p.trans) === 0 && !p.moving, `${ctx} phone: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(p)})`);
+        } catch (e) {
+          failures.push(`${ctx}: ${e.message}`);
+        }
+      }
+    }
+  // Lamp focus, desktop: focus in the dock's question dims the rest to .9, the text still reads, and leaving restores it.
+  for (const [skin, theme] of [["warm", "light"], ["ceramic", "light"], ["solstice", "dark"]]) {
+    const ctx = `V0.beam-halo lamp ${skin} ${theme}`;
+    try {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.body");
+      await evaluate(`(() => { localStorage.setItem("fyr.skin", ${JSON.stringify(skin)}); localStorage.setItem("fyr.theme", ${JSON.stringify(theme)}); })()`);
+      await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.querySelector('.th .ask button') && document.querySelectorAll('.th .convo-in>*').length > 2");
+      const rest = await evaluate(LAMP);
+      check(rest.ops.length === 1 && rest.ops[0] === 1, `${ctx}: the conversation is dimmed before any focus (${JSON.stringify(rest)})`);
+      await evaluate(`document.querySelector('.th .ask button').focus()`);
+      await settle();
+      const on = await evaluate(LAMP);
+      check(on.n > 2 && on.ops.length === 1 && on.ops[0] === 0.9, `${ctx}: focus in the question does not dim the rest to .9 (${JSON.stringify(on)})`);
+      check(on.low >= 4.5, `${ctx}: dimmed text below 4.5:1 (${JSON.stringify(on)})`);
+      const tr = await evaluate(`getComputedStyle(document.querySelector('.th .convo-in>*')).transitionDuration`);
+      check(/^0s(, 0s)*$/.test(tr), `${ctx}: lamp focus moves under reduced motion (${tr})`);
+      await evaluate(`document.activeElement.blur()`);
+      await settle();
+      const off = await evaluate(LAMP);
+      check(off.ops.length === 1 && off.ops[0] === 1, `${ctx}: the conversation stays dimmed after focus left (${JSON.stringify(off)})`);
+    } catch (e) {
+      failures.push(`${ctx}: ${e.message}`);
+    }
+  }
+  // Lamp focus, phone: the collapsed question shows the conversation; focus in it dims the rest.
+  try {
+    await openScreen({ url: "?mock=rail&open=t_lasso", ready: "!!document.querySelector('.m-ask .m-ah')" }, 390, 844);
+    await evaluate(`document.querySelector('.m-ask .m-ah').click()`);
+    await waitFor(`document.querySelectorAll('.m-thread .convo-in>*').length > 2`, { what: "the conversation under the collapsed question" });
+    await evaluate(`document.querySelector('.m-ask button').focus()`);
+    await settle();
+    const on = await evaluate(LAMP);
+    check(on.ops.length === 1 && on.ops[0] === 0.9 && on.low >= 4.5, `V0.beam-halo lamp phone: focus in the question does not dim the rest to .9 with readable text (${JSON.stringify(on)})`);
+  } catch (e) {
+    failures.push(`V0.beam-halo lamp phone: ${e.message}`);
+  }
+});
+
 // V0.29: a draft survives a reload (a deploy reloads the page); clearing it removes it.
 // V0.native-feel: a sheet follows the finger, goes back from a short drag, closes from a long one, and plays its way out.
 section("V0.native-feel sheet drag", async ({ send, evaluate, openScreen, tapCenter, waitFor }) => {
