@@ -380,7 +380,7 @@ const MEASURE = `(() => {
     pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
     innerWidth: window.innerWidth,
     projectEditor: !!document.querySelector('.pedit'),
-    filterLine: !!document.querySelector('.m-screen .pfrow .pfc.on'),
+    filterLine: !!document.querySelector('.m-screen .pfb.on'),
     otherProjectRows: [...document.querySelectorAll('.m-list .rpi')].filter(e => e.getAttribute('title') !== 'acme/web').length, // V0.135: the row's project is its icon
     saveButton: [...document.querySelectorAll('.pedit button')].some((b) => b.textContent.trim() === 'Save' && b.getBoundingClientRect().height > 0),
     projectGroups: [...document.querySelectorAll('.pedit > .sg > .sg-h .sg-t')].map((e) => e.textContent),
@@ -477,7 +477,7 @@ const MEASURE = `(() => {
     liveFrame: rect('.m-thread .lv-f'),
     innerHeight: window.innerHeight,
     dishwasher: (document.querySelector('.m-app')?.innerText ?? '').includes('Pick a dishwasher'),
-    quietNote: document.querySelector('.m-screen .pfc.on .pfq')?.textContent ?? null,
+    quietNote: document.querySelector('.m-screen .pfb.on .pfq')?.textContent ?? null,
     quietGate: (() => { const g = document.querySelector('.m-app .qgate'); if (!g) return null; const f = g.querySelector('.qgf'); const b = f?.querySelector('button')?.getBoundingClientRect();
       return { head: g.querySelector('.qgh')?.textContent ?? '', foot: f?.textContent ?? '', h: b?.height ?? 0, right: g.getBoundingClientRect().right }; })(),
     quietRow: (() => {
@@ -581,7 +581,7 @@ const LONG_FIT = `(() => {
       const b = a.getBoundingClientRect();
       // The project chips, the header's chips (V0.phone-chips-scroll), the PR switcher (V0.multi-pr), the host tab strip
       // (V0.host-tabs: many hosts scroll sideways on one line) and a message's table are sideways scrollers by design.
-      if (cs.textOverflow !== 'ellipsis' && !a.matches('.pfrow, .m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
+      if (cs.textOverflow !== 'ellipsis' && !a.matches('.m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
       break;
     }
   }
@@ -1209,8 +1209,8 @@ try {
   await openScreen({ url: "?mock=rail&open=t_triage" }, 390, 844);
   await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
   await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
-  await waitFor(`!!document.querySelector('.m-strip') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
-  const r = await evaluate(`({ inbox: !!document.querySelector('.m-strip'), toast: document.querySelector('.m-toast')?.textContent ?? '', url: location.search })`);
+  await waitFor(`!!document.querySelector('.m-lens') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
+  const r = await evaluate(`({ inbox: !!document.querySelector('.m-lens'), toast: document.querySelector('.m-toast')?.textContent ?? '', url: location.search })`);
   check(r.inbox, `U8 settle from the thread: the inbox does not show (${r.url})`);
   check(/Settled/.test(r.toast) && /Undo/.test(r.toast), `U8 settle from the thread: no Undo toast on the inbox ("${r.toast}")`);
   // Undo reopens the thread.
@@ -1253,7 +1253,7 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
     await openScreen({ url: "?mock=rail&open=t_e2e" }, 390, 844);
     await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
     await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
-    await waitFor(`!!document.querySelector('.m-strip') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
+    await waitFor(`!!document.querySelector('.m-lens') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
     // In the inbox it keeps its place above the bottom bar.
     const inbox = await evaluate(`(() => { const t = document.querySelector('.m-toast').getBoundingClientRect(), b = document.querySelector('.m-bn').getBoundingClientRect(); return { above: t.bottom <= b.top, spot: document.querySelector('.m-toast').dataset.spot ?? '' }; })()`);
     check(inbox.above && !inbox.spot, `V0.toast-spot phone: in the inbox the toast is not above the bottom bar (${JSON.stringify(inbox)})`);
@@ -2282,6 +2282,17 @@ try {
 // SPEC V0.119 (amends V0.50): the gear at the bottom of the desktop rail opens Settings: the nav with four pages on the
 // left, Providers open with its three providers; the dialog keeps one size on every page.
 const COMMANDS = (action) => `(window.__fyrCommands ?? []).filter((c) => c.action === ${JSON.stringify(action)})`;
+// V0.lens-quiet: the project filter (.pfb, both fronts) and the phone's section lens (.m-lensb) are menu buttons.
+// LENS_ITEMS presses one, as the owner would, reads its menu's entries and closes it with Esc; LENS_PICK picks the
+// entry whose label starts with `start`. LENS_PROJECTS is the project menu without its "All projects" entry.
+const LENS_WAIT = `async (gone) => { for (let i = 0; i < 100 && !!document.querySelector('.ctxm.lensm') === gone; i++) await new Promise((r) => setTimeout(r, 20)); }`;
+const LENS_ITEMS = (btn) => `(async () => { const w = ${LENS_WAIT}; const b = document.querySelector(${JSON.stringify(btn)}); if (!b) return []; b.click(); await w(false); const m = document.querySelector('.ctxm.lensm'); if (!m) return [];
+  const out = [...m.querySelectorAll('[role=menuitem]')].map((e) => ({ name: e.querySelector('.ctxm-t .ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(e.title) ?? [])[1] ?? -1), h: Math.round(e.getBoundingClientRect().height), on: e.getAttribute('aria-current') === 'true', count: e.querySelector('.lc')?.textContent ?? '' }));
+  m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(true); return out; })()`;
+const LENS_PROJECTS = (root = "") => `${LENS_ITEMS(root + ".pfb")}.then((xs) => xs.slice(1))`;
+const LENS_PICK = (btn, start) => `(async () => { const w = ${LENS_WAIT}; document.querySelector(${JSON.stringify(btn)})?.click(); await w(false);
+  const it = [...document.querySelectorAll('.ctxm.lensm [role=menuitem]')].find((e) => (e.querySelector('.ctxm-t .ell')?.textContent ?? '').startsWith(${JSON.stringify(start)})); it?.click(); await w(true); return !!it; })()`;
+
 section('V0.119 settings', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
@@ -2670,8 +2681,8 @@ section('V0.121', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.pfrow .pfc')");
-  const chipsOf = `[...document.querySelectorAll('.pfrow .pfc')].map(b => b.title.split(':')[0])`;
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.ib .pfb')");
+  const chipsOf = `${LENS_PROJECTS(".ib ")}.then((xs) => xs.map((x) => x.name))`;
   const before = await evaluate(chipsOf);
   await shot("chips-before-desktop.png");
   await navigate(`${origin}/?mock=rail&dialog=settings&page=projects`, "document.querySelectorAll('.dlg .pli.g .grip').length > 3");
@@ -2736,8 +2747,8 @@ try {
   check(JSON.stringify(sent[0]) === JSON.stringify([ids[1], ids[0], ...ids.slice(2)]), `V0.121 phone: ↓ on the first project (${JSON.stringify({ sent, ids })})`);
   await tapCenter(".m-settings .btn.p", "!document.querySelector('.m-settings .pli.mvrow')");
   // The phone's chips in a set order.
-  await navigate(`${origin}/?mock=rail&order=p_dot,p_home,p_web`, "!!document.querySelector('.m-screen .pfrow .pfc')");
-  const pc = await evaluate(`[...document.querySelectorAll('.m-screen .pfrow .pfc')].slice(0, 3).map(b => b.title.split(':')[0])`);
+  await navigate(`${origin}/?mock=rail&order=p_dot,p_home,p_web`, "!!document.querySelector('.m-screen .pfb')");
+  const pc = (await evaluate(LENS_PROJECTS(".m-screen "))).slice(0, 3).map((x) => x.name);
   check(pc.join("|") === "dotfiles|Garden|acme/web", `V0.121 phone: the chips do not follow the order (${JSON.stringify(pc)})`);
   await shot("chips-after-phone.png");
   // The provider page on the phone: both parts, the switch 44 px wide at least as a row target.
@@ -2814,8 +2825,8 @@ section('V0.142', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.startsWith('yarn build'))", { what: "the Working section's holder with a job" });
     await settle();
     const r = await evaluate(`(() => {
@@ -2852,8 +2863,8 @@ section('S5 paused', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.includes('paused'))", { what: "the paused row on the phone" });
     await settle();
     const r = await evaluate(read);
@@ -2889,8 +2900,8 @@ section('V0.195 background wait', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await navigate(url, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(url, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor(`!!${row}`, { what: "the waiting thread's row" });
     const text = await evaluate(`${row}.textContent`);
     await evaluate(`${row}.click()`);
@@ -2954,8 +2965,8 @@ section('V0.188 guard', async (h) => {
     await waitFor("!!document.querySelector('[data-guard-chart]')", { what: "the guard chart" });
     await settle();
     ok(await evaluate(read), "phone");
-    await navigate(`${origin}/?mock=rail&guard=1&undeclared=paused`, "!!document.querySelector('.m-seg')");
-    await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+    await navigate(`${origin}/?mock=rail&guard=1&undeclared=paused`, "!!document.querySelector('.m-lensb')");
+    await evaluate(LENS_PICK(".m-lensb", "Moving"));
     await waitFor("document.body.innerText.includes('undeclared · paused 3/8')", { what: "the guard's words on the frozen thread's row" });
   } catch (e) {
     failures.push(`V0.188 phone: ${e.message}`);
@@ -3098,14 +3109,14 @@ for (const dark of [false, true]) section(`V0.164 phone${dark ? " dark" : ""}`, 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
     const working = async (url, ready) => {
       await openScreen({ url, ready }, W, 844);
-      await evaluate(`[...document.querySelectorAll('.m-seg')].find((b) => b.title.startsWith('Moving')).click()`);
+      await evaluate(LENS_PICK(".m-lensb", "Moving"));
       await waitFor(`[...document.querySelectorAll('.one')].some((x) => x.querySelector('.t')?.textContent === 'Map perf')`, { what: "the Working rows" });
       await settle();
     };
     const rowH = `(() => { const r = [...document.querySelectorAll('.one')].find((x) => x.querySelector('.t')?.textContent === 'Map perf'); return r ? Math.round(r.getBoundingClientRect().height * 10) / 10 : 0; })()`;
-    await working("?mock=rail", "!!document.querySelector('.m-seg')");
+    await working("?mock=rail", "!!document.querySelector('.m-lensb')");
     const base = await evaluate(rowH);
-    await working("?mock=rail&undeclared=2", "!!document.querySelector('.m-seg')");
+    await working("?mock=rail&undeclared=2", "!!document.querySelector('.m-lensb')");
     await waitFor(`document.querySelectorAll('.one .tund').length === 2`, { what: "the marks on the phone's rows" });
     const r = await evaluate(`(() => ({ t: [...document.querySelectorAll('.one .tund')].map((e) => [e.closest('.one').querySelector('.t').textContent, e.textContent, getComputedStyle(e).color === ${UND_INK}, e.getBoundingClientRect().right <= innerWidth]), h: ${rowH}, wide: document.documentElement.scrollWidth > innerWidth }))()`);
     check(r.t.length === 2 && r.t.every((x) => x[2] && x[3]) && r.t.find((x) => x[0] === "Map perf")[1] === "undeclared · 2.8 GB · 2.1 cores", `${ctx}: the rows' marks (${JSON.stringify(r)})`);
@@ -4181,9 +4192,9 @@ for (const [label, w, ht] of [
   await step("inbox", async () => {
     const ready = `document.querySelectorAll('[data-id]').length > 3`;
     await open("?mock=rail", ready);
-    const before = await evaluate(`({ row: !!document.querySelector('[data-id="t_nix"]'), chips: [...document.querySelectorAll('.pfrow .pfc')].map((b) => b.title.split(':')[0]) })`);
+    const before = await evaluate(`(async () => ({ row: !!document.querySelector('[data-id="t_nix"]'), chips: (await ${LENS_PROJECTS()}).map((x) => x.name) }))()`);
     await open("?mock=rail&archived=p_dot", ready);
-    const after = await evaluate(`({ row: !!document.querySelector('[data-id="t_nix"]'), chips: [...document.querySelectorAll('.pfrow .pfc')].map((b) => b.title.split(':')[0]) })`);
+    const after = await evaluate(`(async () => ({ row: !!document.querySelector('[data-id="t_nix"]'), chips: (await ${LENS_PROJECTS()}).map((x) => x.name) }))()`);
     check(before.row && before.chips.includes("dotfiles") && !after.row && after.chips.length > 0 && !after.chips.includes("dotfiles"), `${ctx}: the inbox of an archived project ${JSON.stringify({ before, after })}`);
     await shot(`inbox-archived-project-${label}.png`);
   });
@@ -4721,9 +4732,9 @@ section('V0.189', async (h) => {
   try {
     await openScreen({ url: "?mock=rail" }, 390, 844);
     await waitFor(inSec("m-", "unread", "t_triage"), { what: "the phone's Unread" });
-    const m = await evaluate(`({ order: ${order("m-")}, strip: [...document.querySelectorAll('.m-seg .l')].map(e => e.textContent), over: [...document.querySelectorAll('.m-seg .l')].filter(e => e.scrollWidth > e.parentElement.clientWidth + 1).map(e => e.textContent), inSeen: ${inSec("m-", "seen", "t_triage")} })`);
+    const m = await evaluate(`(async () => ({ order: ${order("m-")}, lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name), inSeen: ${inSec("m-", "seen", "t_triage")} }))()`);
     check(JSON.stringify(m.order) === WANT, `V0.189 phone: the section order (${JSON.stringify(m.order)})`);
-    check(m.strip.includes("Unread") && !m.over.length && !m.inSeen, `V0.189 phone: the strip and the row (${JSON.stringify(m)})`);
+    check(m.lens.includes("Finished, unread") && !m.inSeen, `V0.189 phone: the section lens and the row (${JSON.stringify(m)})`);
     await openScreen({ url: "?mock=1" }, 390, 844);
     await waitFor(`[...document.querySelectorAll('#m-sec-unread .m-swp')].some(r => r.textContent.includes('Fyr: review'))`, { what: "the phone's unread row with a change" });
     await evaluate(`document.querySelector('#m-sec-unread').scrollIntoView({ block: 'start' })`);
@@ -5693,12 +5704,13 @@ try {
 
   // Phone.
   await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-slots .one')" }, 390, 844);
-  const p = await evaluate(`({
-    tops: [...new Set([...document.querySelectorAll('.m-strip .m-seg')].map(b => Math.round(b.getBoundingClientRect().top)))].length,
-    segs: document.querySelectorAll('.m-strip .m-seg').length,
+  // V0.lens-quiet: the section lens lists Waiting while threads wait (seven sections), on one row.
+  const p = await evaluate(`(async () => ({
+    lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name),
+    row: Math.round(document.querySelector('.m-lens').getBoundingClientRect().height),
     rows: ${rows(".m-list")},
-    wide: document.documentElement.scrollWidth > innerWidth })`);
-  check(p.tops === 1 && p.segs === 7 && JSON.stringify(p.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && !p.wide, `V0.137 phone: the strip and the rows (${JSON.stringify(p)})`);
+    wide: document.documentElement.scrollWidth > innerWidth }))()`);
+  check(p.row <= 48 && p.lens.length === 7 && p.lens.includes("Waiting to run") && JSON.stringify(p.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && !p.wide, `V0.137 phone: the strip and the rows (${JSON.stringify(p)})`);
   await evaluate(`document.getElementById('m-sec-slots').scrollIntoView()`);
   await tapCenter("#m-sec-slots .m-sbtn", "!!document.querySelector('#m-sec-slots .sqmv .mv')");
   const r = await evaluate(`({ mv: [...document.querySelectorAll('#m-sec-slots .sqmv .mv .xb')].map(b => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), wide: [...document.querySelectorAll('#m-sec-slots .sqmv, #m-sec-slots .sqmv .xb, #m-sec-slots .m-sec, #m-sec-slots .m-sbtn')].some(e => e.getBoundingClientRect().right > innerWidth + 0.5) })`);
@@ -6294,14 +6306,15 @@ try {
   };
   const seg = (name) => `${root}.hfrow .hft[aria-label^="${name},"]`;
   const secHead = (k) => (phone ? `#m-sec-${k} .m-sec` : `#sec-${k} .sec`);
-  const STATE = `(() => {
+  const STATE = `(async () => {
     const box = (e) => e?.getBoundingClientRect();
     const rows = [...document.querySelectorAll(${JSON.stringify(phone ? ".m-list .m-mv" : ".ib .list [data-id]")})];
     return {
       hosts: [...document.querySelectorAll('${root}.hfrow .hft')].map((b) => ({ name: b.getAttribute('aria-label').split(',')[0], on: b.getAttribute('aria-pressed') === 'true', words: !!b.querySelector('.nm'), w: Math.round(box(b).width), n: b.querySelector('.hn')?.textContent ?? '', struck: getComputedStyle(b.querySelector('.hn')).textDecorationLine, dot: (() => { const m = b.querySelector('.hmark'); return m ? m.className + ':' + m.dataset.glyph : null; })(), h: Math.round(box(b).height) })),
-      projects: [...document.querySelectorAll('${root}.pfrow .pfc')].map((b) => ({ name: b.querySelector('.ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(b.title) ?? [])[1] ?? -1), h: Math.round(box(b).height) })),
-      order: (() => { const a = box(document.querySelector('${root}.hfrow')), b = box(document.querySelector('${root}.pfrow')); return a && b ? b.top >= a.bottom : null; })(),
-      fits: [...document.querySelectorAll('${root}.hfrow, ${root}.pfrow')].every((e) => box(e).right <= innerWidth + 0.5),
+      projects: await ${LENS_PROJECTS(root)},
+      // V0.lens-quiet: the project filter is beside the search field (desktop) or in the lens row (phone), above the hosts.
+      order: (() => { const a = box(document.querySelector('${root}.hfrow')), b = box(document.querySelector('${root}.pfb')); return a && b ? b.bottom <= a.top + 0.5 : null; })(),
+      fits: [...document.querySelectorAll('${root}.hfrow, ${root}.pfb')].every((e) => box(e).right <= innerWidth + 0.5),
       // The phone rows carry their host's mark (V0.170); the desktop rows too, but there the ids say it.
       rowHosts: [...new Set(rows.map((r) => (${JSON.stringify(phone)} ? r.querySelector('.rhm .hmark')?.dataset.host : r.dataset.id) ?? ''))],
       rows: rows.filter((r) => !r.matches('.guest') && !r.querySelector('.guest')).length, // V0.192: the open thread's row is not the filter's
@@ -6318,7 +6331,7 @@ try {
   // Fold Needs, Working and Seen (Snoozed and Settled are folded already): only the pinned threads' projects keep a
   // chip. (Not by opening Settled: its auto-close clock keeps the DOM moving.)
   for (const k of ["needs", "working", "seen"]) await click(secHead(k), "true");
-  const foldedAll = await evaluate(`({ s: ${STATE}, pinned: document.querySelectorAll(${JSON.stringify(phone ? "#m-sec-pinned .m-mv" : "#sec-pinned [data-id]")}).length })`);
+  const foldedAll = await evaluate(`(async () => ({ s: await ${STATE}, pinned: document.querySelectorAll(${JSON.stringify(phone ? "#m-sec-pinned .m-mv" : "#sec-pinned [data-id]")}).length }))()`);
   check(foldedAll.s.projects.length < one.projects.length && foldedAll.s.projects.reduce((a, c) => a + c.n, 0) <= foldedAll.pinned, `${ctx}: folding the sections does not take their projects' chips away (${JSON.stringify({ before: one.projects.map((c) => c.name), after: foldedAll.s.projects, pinned: foldedAll.pinned })})`);
   await evaluate(`localStorage.removeItem('fyr.sectionOpen')`); // V0.186: the folds outlive a reload; the rest starts unfolded
   // 2. Two hosts: the switch, all on, in the owner's order, above the projects. 5: V0.134's old key filters nothing
@@ -6330,9 +6343,9 @@ try {
   check(two.hosts.every((c) => !c.words && c.w <= 72), `${ctx}: a host pill is too wide or carries the name (${JSON.stringify(two.hosts)})`);
   // V0.170: the segments carry the host's mark (an offline host's with its ring).
   check(two.hosts[0]?.dot === "hmark off:server" && two.hosts[1]?.dot === "hmark:laptop", `${ctx}: the hosts' marks (${JSON.stringify(two.hosts.map((c) => c.dot))})`);
-  check(two.order === true && two.fits, `${ctx}: the host row is not above the project row, or a row runs past the edge (${JSON.stringify({ order: two.order, fits: two.fits })})`);
+  check(two.order === true && two.fits, `${ctx}: the project filter is not above the host row, or one runs past the edge (${JSON.stringify({ order: two.order, fits: two.fits })})`);
   check(two.stored === null && two.rows > 2, `${ctx}: V0.134's one-host filter still applies (${JSON.stringify({ old: two.old, stored: two.stored, rows: two.rows })})`);
-  if (phone) check(two.hosts.every((c) => c.h >= 36) && two.projects.every((c) => c.h >= 32), `${ctx}: a host segment under 36 px or a chip under 32 px on the phone`);
+  if (phone) check(two.hosts.every((c) => c.h >= 36) && two.projects.every((c) => c.h >= 32), `${ctx}: a host segment under 36 px or a project entry under 32 px on the phone`);
   await shot(`host-rows-${phone ? "phone" : "desktop"}.png`);
   // 3. host-b off: its threads go, its projects fall out of row 2, remembered; desk is the last one on.
   await click(seg("host-b"), `localStorage.getItem('fyr.hostsOff') === '["M3RS-QX7P-5LKA-2WNE"]'`);
@@ -6390,11 +6403,11 @@ try {
   const LIST = phone ? "!!document.querySelector('.m-list')" : "!!document.querySelector('.ib .list')";
   const SETTINGS = phone ? "?mock=rail&hosts=2&settings=device" : "?mock=rail&hosts=2&dialog=settings&page=device";
   const sw = (label) => `button[aria-label=${JSON.stringify(label)}]`;
-  const INBOX = `({
+  const INBOX = `(async () => ({
     hostRow: !!document.querySelector('${root}.hfrow'),
-    projects: [...document.querySelectorAll('${root}.pfrow .pfc .ell')].map((e) => e.textContent),
+    projects: (await ${LENS_PROJECTS(root)}).map((x) => x.name),
     stored: localStorage.getItem('fyr.hidden'),
-  })`;
+  }))()`;
   await go("?mock=rail&hosts=2", LIST, { "fyr.hidden": null, "fyr.hostsOff": null, "fyr.projectFilter": null });
   const before = await evaluate(INBOX);
   check(before.hostRow && before.projects.includes("acme/ops"), `${ctx}: the start (${JSON.stringify(before)})`);
@@ -7261,10 +7274,10 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
       await key(k, k);
       const m = await evaluate(`(() => { const box = (e) => e.getBoundingClientRect(), ib = box(document.querySelector('.ib')), de = document.documentElement, app = document.querySelector('.app'), rail = document.querySelector('.rail'), r = box(rail);
         const inside = (e) => { const b = box(e); return b.left >= ib.left - 0.5 && b.right <= ib.right + 0.5; };
-        const list = document.querySelector('.ib .list'), hf = document.querySelector('.ib .hfrow'), pf = document.querySelector('.ib .pfrow');
+        const list = document.querySelector('.ib .list'), hf = document.querySelector('.ib .hfrow'), pf = document.querySelector('.ib .pfb');
         const rows = [...document.querySelectorAll('.ib .list [data-id]')];
         return { w: Math.round(ib.width), list: list.scrollWidth - list.clientWidth, hf: hf.scrollWidth - hf.clientWidth, pf: pf.scrollWidth - pf.clientWidth,
-          top: [...document.querySelectorAll('.ib .top > *')].filter((e) => e.getClientRects().length && !inside(e)).length, chips: [...document.querySelectorAll('.ib .pfc, .ib .hft')].filter((e) => !inside(e)).length,
+          top: [...document.querySelectorAll('.ib .top > *')].filter((e) => e.getClientRects().length && !inside(e)).length, chips: [...document.querySelectorAll('.ib .pfb, .ib .hft')].filter((e) => !inside(e)).length,
           rows: rows.length, wideRows: rows.filter((e) => !inside(e)).length, titles: [...document.querySelectorAll('.ib .list .hd .t')].filter((e) => box(e).right > box(e.closest('[data-id]')).right + 0.5 || getComputedStyle(e).overflow !== 'hidden').length,
           ages: rows.filter((e) => { const a = e.querySelector('.age'); return a && box(a).right > box(e).right + 0.5; }).length,
           pageX: de.scrollWidth - innerWidth, pageY: de.scrollHeight - innerHeight, sx: scrollX, sy: scrollY, appX: app.scrollWidth - app.clientWidth, appY: app.scrollHeight - app.clientHeight,

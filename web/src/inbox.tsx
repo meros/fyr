@@ -11,19 +11,18 @@ import { SlotQueueSection, useSlotQueue } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
-import { ProjectIcon } from "./project-ui.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
 import { DESKTOP_LOOK, HideClock, NeedsGroupHead, NeedsRowBody, OneRowBody, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { drawnRows, type Guest, type GuestWhy } from "./selection.ts";
-import { colorVar } from "./projects.ts";
 import { SECTIONS, connLabel, connWords, isOpen, mergedToSettle, unpinned, type Conn, type SectionKey, type Sections } from "./store.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
 import { snoozedHint } from "./snooze.ts";
-import { isQuiet, quietNote } from "./quiet.ts";
+import { isQuiet } from "./quiet.ts";
 import { QuietGate } from "./quiet-ui.tsx";
+import { ProjectFilter, lensCount } from "./lens-ui.tsx";
 import { Badge, Button, Chip, IconButton, SearchInput, cx } from "./ui/index.ts";
 
 export type Theme = "system" | "light" | "dark";
@@ -68,7 +67,8 @@ export function Rail(p: RailProps) {
         return (
           <button class={`ri${s.key === "needs" && n > 0 ? " att" : ""}${p.active === s.key && n > 0 ? " on" : ""}`} data-sec={s.key} title={n ? `${s.label}: ${n}${g}` : `${s.label}: none`} disabled={n === 0} onClick={() => p.onJump(s.key)}>
             <StateIcon state={s.state} />
-            <span class="n">{count(n)}</span>
+            {/* V0.lens-quiet: Your move's count is the loud one; the others are faint, and Settled has none */}
+            <span class="n">{lensCount(s.key, n, count)}</span>
             <span class="l">{s.short}</span>
             {s.g && <span class="k">g{s.g}</span>}
           </button>
@@ -231,6 +231,7 @@ export function Inbox(p: InboxProps) {
             if (e.key === "Enter") ai.run(); // V0.ai-search
           }}
         />
+        <ProjectFilter f={p.filter} now={p.now} />
         {p.extra && <span class="phone-only">{p.extra}</span>}
         <IconButton variant="ghost" class="ibtn" onClick={p.onNew} title="New thread (c)" label="New thread">
           {PLUS}
@@ -285,7 +286,7 @@ export function Inbox(p: InboxProps) {
           return (
             <div id={`sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.onSectionActivity?.(s.key))}>
               <div class={`sec${list.length ? " tog" : ""}`} data-mk={`sec:${s.key}`} {...sectionHead({ n: list.length, open, toggle: () => p.onToggle(s.key) })} title={list.length ? (open ? "Collapse" : "Expand") : undefined}>
-                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={14} />} n={list.length} shown={count(list.length)} open={open} attention={s.key === "needs"} mk={s.key} />
+                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={14} />} n={list.length} shown={lensCount(s.key, list.length, count)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}
                 {hint && <span class="h ell">{hint}</span>}
                 {s.key === "seen" && settleMerged.any && p.onSettleMerged && (
@@ -341,20 +342,21 @@ export interface FilterView {
   empty: string | null;
 }
 
-/** Desktop and phone (V0.100, V0.134, V0.169, V0.204): two rows under the search field. Row 1 is a small pill per host
+/** Desktop and phone (V0.100, V0.134, V0.169, V0.204): the host row under the search field, a small pill per host
  *  (its mark, as on every thread row, and its threads in view; the name is in the tooltip and the label); a click turns
- *  the host off (mark grey, count struck through) or back on, and a click on the only host on shows every host again. Row 2 is the project chips, counted
- *  over the hosts that are on: a click picks a project, a click on the picked one or the × clears it. Each row shows
- *  only when it has a choice. V0.114: picking a quiet project shows the gate under the rows, not its threads, until the
- *  30 s hold. */
+ *  the host off (mark grey, count struck through) or back on, and a click on the only host on shows every host again.
+ *  It shows only with a choice. V0.lens-quiet: the projects are one menu button (lens-ui.tsx ProjectFilter), beside the
+ *  search field on the desktop and in the lens row on the phone. V0.114: picking a quiet project shows the gate here,
+ *  not its threads, until the 30 s hold. */
 export function FilterRow({ f, now, openProject }: { f: FilterView; now: number; openProject(id: string): void }) {
-  if (!f.hosts.length && !f.projects.length) return null;
   const picked = f.projects.find((c) => c.selected)?.project;
+  const gate = picked && isQuiet(picked, now);
+  if (!f.hosts.length && !gate) return null;
   const n = (x: number) => `${x.toLocaleString()} thread${x === 1 ? "" : "s"} in view`;
   return (
     <>
-    <div class="frows">
     {f.hosts.length > 0 && (
+    <div class="frows">
       <div class="hfrow" role="group" aria-label="Hosts">
         {f.hosts.map((h) => {
           // V0.170: the host's mark, as everywhere (an offline host's has a ring at its corner).
@@ -378,40 +380,9 @@ export function FilterRow({ f, now, openProject }: { f: FilterView; now: number;
           );
         })}
       </div>
-    )}
-    {f.projects.length > 0 && (
-      <div class="pfrow" role="toolbar" aria-label="Filter by project">
-        {f.sel.project && (
-          <IconButton variant="ghost" size="xs" class="pfx" onClick={() => f.setProject(null)} title="Show every project" label="Clear the project filter">
-            ×
-          </IconButton>
-        )}
-        {f.projects.map(({ project: p, n: k, selected, waits }) => {
-          // V0.46: a project in its quiet hours says so. V0.114: picking it here opens it only after the hold.
-          const note = quietNote(p, now);
-          return (
-            <Chip
-              key={p.id ?? p.name}
-              raw
-              variant={selected ? "soft" : "outline"}
-              class={cx("pfc", selected && "on", note && "quiet")}
-              aria-pressed={selected}
-              style={{ "--pc": colorVar(p.color, p.name) }}
-              title={`${p.name}: ${n(k)}${note ? ` · ${note}, hidden from the inbox` : ""}`}
-              onClick={() => f.setProject(selected ? null : p.id ?? null)}
-            >
-              <ProjectIcon project={p} name={p.name} size={16} />
-              <span class="ell">{p.name}</span>
-              {/* V0.keeper-now: something of it waits for you */}
-              {waits && <i class="pfd" aria-label="waits for you" />}
-              {note && selected && <span class="pfq">{note}</span>}
-            </Chip>
-          );
-        })}
-      </div>
-    )}
     </div>
-    {picked && isQuiet(picked, now) && <QuietGate project={picked} now={now} what="threads" onProject={openProject} />}
+    )}
+    {gate && <QuietGate project={picked} now={now} what="threads" onProject={openProject} />}
     </>
   );
 }

@@ -51,7 +51,6 @@
 .chip.st,.m-chip.st{border-color:var(--line)}
 .thh .chip:not(.st):not(.pr):not(.peek),.m-chip:not(.st):not(.prc){background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 .agp.ph.chip{background:transparent;box-shadow:inset 0 0 0 1px var(--line);--knock:var(--raised)}
-.m-strip{background:color-mix(in srgb,var(--ink) 4%,var(--surface));border-block-color:transparent}
 
 /* Conversation: the owner's messages on the right, the agent's replies on the left, one bubble per reply. Its
    process notes, tool lines and run summaries stay plain: they are the agent working, not talking. */
@@ -107,7 +106,6 @@
 
 /* Phone */
 .m-mv{border-radius:var(--ui-radius-m)}
-.m-seg .n{font-weight:600}
 
 /* ---- V0.depth-polish: planes and edges. The colours lose their yellow cast in the tokens (base.css); here the
    surfaces get an order (the rail under the list, the list over the page, cards over both) and the controls an
@@ -153,15 +151,12 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
 .you{background:var(--beam-wash);border-color:var(--beam-tint);box-shadow:0 1px 2px rgba(var(--shade),.05)}
 :is(.pr,.chip.pr,.m-chip.prc):is(.merged,.ok){background:var(--calm-wash);color:var(--calm);border-color:var(--calm-tint)}
 :is(.pr,.chip.pr,.m-chip.prc).fail{background:var(--signal-wash)}
-.pfc:not(.ui-badge){background:var(--raised);border-color:color-mix(in srgb,var(--ink) 8%,var(--line))}
 
 /* Dialogs float highest: a darker, frosted page behind, a deep shadow under */
 .scrim{backdrop-filter:blur(8px)}
 .sg-c{border-color:color-mix(in srgb,var(--ink) 7%,var(--line));box-shadow:0 1px 2px rgba(var(--shade),.04)}
 
 /* Phone: the same order of planes. The strip is a track and the chosen section a pill on it. */
-.m-strip{background:var(--sunken);box-shadow:inset 0 1px 2px rgba(var(--shade),.07)}
-.m-strip>.slide{box-shadow:var(--lift-1)}
 .m-cmp{border-color:transparent;box-shadow:var(--lift-2)}
 .m-bn{box-shadow:0 -1px 0 var(--line),0 -10px 24px -14px rgba(var(--shade),.2)}
 .m-bnew{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--on-night) 18%,transparent),0 2px 4px rgba(var(--shade),.25),0 10px 20px -8px rgba(var(--shade),.4)!important}
@@ -174,7 +169,6 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   .rw.sel{background:var(--select);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
   .search:not(.ui-search){background:color-mix(in srgb,var(--surface) 60%,var(--sunken));box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
-  .m-strip{background:color-mix(in srgb,var(--surface) 45%,var(--raised));box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
   .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:color-mix(in srgb,var(--ink) 6%,var(--raised));box-shadow:none}
   .op:not(.ui-opt):not(.on),.m-op:not(.ui-opt):not(.on){border-color:var(--line);background:color-mix(in srgb,#fff 5%,var(--raised));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
   :is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(:disabled):not([disabled]),.st-bh+.st-mv .btn.p:not([disabled]){background:var(--night);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}
@@ -187,7 +181,6 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
 :root[data-theme="dark"]{
   .rw.sel{background:var(--select);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
   .search:not(.ui-search){background:color-mix(in srgb,var(--surface) 60%,var(--sunken));box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
-  .m-strip{background:color-mix(in srgb,var(--surface) 45%,var(--raised));box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
   .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:color-mix(in srgb,var(--ink) 6%,var(--raised));box-shadow:none}
   .op:not(.ui-opt):not(.on),.m-op:not(.ui-opt):not(.on){border-color:var(--line);background:color-mix(in srgb,#fff 5%,var(--raised));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
   :is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(:disabled):not([disabled]),.st-bh+.st-mv .btn.p:not([disabled]){background:var(--night);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}

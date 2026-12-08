@@ -233,10 +233,9 @@ img{-webkit-user-drag:none}
 .slide{position:absolute;left:0;top:0;display:block;pointer-events:none;z-index:0}
 .slide.ready{transition:translate var(--spring-ms) var(--spring),width var(--spring-ms) var(--spring),height .2s ease-out,opacity .15s}
 .slide.under{background:var(--ink);border-radius:2px 2px 0 0}
-.m-strip>.slide{background:var(--raised);border-radius:var(--ui-radius-m);box-shadow:0 0 0 1px var(--line),var(--lift-1)}
 .seg>.slide{background:var(--night)}
 .chg-seg>.slide{background:var(--select)}
-:is(.m-strip,.seg,.chg-seg,.tabs,.m-tabs,.htabs)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
+:is(.seg,.chg-seg,.tabs,.m-tabs,.htabs)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
 .tabs button,.m-tabs button,.htabs .htab{border-bottom-color:transparent}
 
 /* Presses: on at once, off softly. Each kind of control answers as its native kind does. `scale` leaves `transform` to
@@ -244,7 +243,7 @@ img{-webkit-user-drag:none}
 :where(button,[role=tab],[role=button],summary,a.btn){transition:opacity .2s ease-out,background-color .2s ease-out,border-color .2s ease-out,color .2s ease-out,filter .2s ease-out,scale .32s var(--spring)}
 :where(button,[role=tab],summary)[data-pressed]{opacity:.55;transition-duration:.05s}
 /* solid buttons sink */
-:is(.btn,.m-bt,.m-send,.m-bnew,.m-sbtn,.m-capb,.m-dchip,.pfc,.hft,.m-seg,.seg button,.chg-mode,.htabs.compact .htab,.m-chip,.m-pjb,.m-chipsd)[data-pressed]{opacity:1;scale:.965;transition-duration:.06s}
+:is(.btn,.m-bt,.m-send,.m-bnew,.m-sbtn,.m-capb,.m-dchip,.pfb,.m-lensb,.hft,.seg button,.chg-mode,.htabs.compact .htab,.m-chip,.m-pjb,.m-chipsd)[data-pressed]{opacity:1;scale:.965;transition-duration:.06s}
 :is(.btn,.m-bt,.m-sbtn,.m-capb,.m-dchip)[data-pressed]:not(.p){background-color:var(--sunken)}
 :is(.btn.p,.m-bt.p,.m-send,.m-bnew)[data-pressed]{filter:brightness(.86)}
 /* icon buttons get a soft well */

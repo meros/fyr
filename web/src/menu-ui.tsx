@@ -42,7 +42,7 @@ export function useKeepMenuFocus(ref: RefObject<HTMLElement | null>) {
 }
 
 /** anchor: the element the menu was opened on; a scroll closes the menu only when it moves that element. */
-export function ContextMenu({ x, y, items, anchor, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; onPick(it: MenuItem): void; onClose(): void }) {
+export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; /** V0.lens-quiet: the menu's name for a screen reader */ label?: string; cls?: string; onPick(it: MenuItem): void; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   useEnterExit(ref, "menu");
@@ -54,7 +54,8 @@ export function ContextMenu({ x, y, items, anchor, onPick, onClose }: { x: numbe
     const left = Math.max(4, Math.min(x, window.innerWidth - r.width - 4));
     const top = y + r.height > window.innerHeight - 4 ? Math.max(4, y - r.height) : y;
     setPos({ left, top });
-    el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
+    // V0.lens-quiet: a menu with a chosen entry (the lens and project menus) opens on it.
+    (el.querySelector<HTMLElement>("[role=menuitem][aria-current=true]") ?? el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"))?.focus();
   }, [x, y]);
   /* eslint-disable react-hooks/exhaustive-deps -- the menu's listeners are set once, for the menu's life; the anchor's place when it opened (top0) is what a scroll is measured against */
   useEffect(() => {
@@ -99,7 +100,7 @@ export function ContextMenu({ x, y, items, anchor, onPick, onClose }: { x: numbe
     }
   };
   return (
-    <div class="ctxm" ref={ref} role="menu" style={{ left: `${pos.left}px`, top: `${pos.top}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`ctxm${cls ? " " + cls : ""}`} ref={ref} role="menu" aria-label={label} style={{ left: `${pos.left}px`, top: `${pos.top}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       <MenuRows items={items} onPick={onPick} />
     </div>
   );
@@ -114,11 +115,13 @@ export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: Men
         "sep" in it ? (
           <div key={k} class="ctxm-sep" role="separator" />
         ) : (
-          <button key={it.id} class="ctxm-i" role="menuitem" aria-disabled={it.disabled ? true : undefined} title={it.disabled ? undefined : it.hint} onClick={() => !it.disabled && onPick(it)}>
+          <button key={it.id} class={`ctxm-i${it.on ? " on" : ""}`} role="menuitem" aria-current={it.on ? true : undefined} aria-disabled={it.disabled ? true : undefined} title={it.disabled ? undefined : it.hint} onClick={() => !it.disabled && onPick(it)}>
+            {it.lead && <span class="ctxm-l">{it.lead}</span>}
             <span class="ctxm-t">
               <span class="ell">{it.label}</span>
               {it.disabled && <small class="ell">{it.disabled}</small>}
             </span>
+            {it.end && <span class="ctxm-e">{it.end}</span>}
             {it.key && <kbd>{it.key}</kbd>}
           </button>
         ),

@@ -2055,12 +2055,12 @@ type HoursBody = {
   | snoozed | crescent | `ink-muted` |
   | settled | check | `calm` |
 
-- **U19. Lenses.** Lenses (in hours now, by repo, by goal) are chosen in the palette or the filter menu, not in the inbox header. Grouping by goal or repo applies inside the section `seen` only.
+- **U19. Lenses.** Lenses (in hours now, by repo, by goal, by project) are chosen in the palette or a filter menu, not as rows of chips in the inbox header. The project filter is one button beside the search field (on the phone, in the lens row), which names the project while one is picked and opens the projects as a menu. On the phone the sections are one lens button that names the section in view and opens them as a menu. Only Your move's count is loud; the other counts are faint, and Settled shows none (V0.lens-quiet). Grouping by goal or repo applies inside the section `seen` only.
 - **U20. Capture.** The New screen shows a "Paste screenshot" chip and a photo picker at the top. On iOS the share sheet uses the Fyr Shortcut (11.4); on Android the PWA is a share target. Host, profile and checkout default to the last used. iOS PWAs cannot be share targets; this is a platform limit.
 - **U21. Phone navigation.** The bottom bar has Inbox · New (centre) · Search. Hosts are in settings.
 - **U22. Push to answer.** A push opens the Decision card with the first question focused and a sticky Answer bar. If the Decision was answered on another device, the card says "Answered on desktop 14:03".
 - **U23. Outbox.** When the target host is unreachable, a capture or a send goes to the client outbox and is sent when the host returns, or to another online host if the user chooses one.
-- **U24. No header chrome.** The inbox header has the name, the host chips (only with more than one host) and the search field.
+- **U24. No header chrome.** The inbox header has the name, the host chips (only with more than one host), the search field and the project filter's one button beside it (U19, V0.lens-quiet).
 - **U25. Asker.** A Decision card names who asked: the thread, or "subagent 'explore gestures' in <thread>".
 - **U26. Never interrupt the owner (V0.no-interrupt).** Nothing the host, an agent or the clock does takes over what the owner is doing in Fyr. While the owner types, fills a field or has a dialog open, an arrival may show beside it (a card, a badge, a toast) but never takes the focus, never removes or repurposes the field they are in, never changes what their next key does, never replaces their text and never reloads the page. It waits until they are done, or until they reach for it. A dialog or sheet opens only from the owner's own press. This holds on both fronts and for every new feature; a change that needs an exception says why in its change entry.
 
