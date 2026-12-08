@@ -76,7 +76,7 @@
 .chh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
 .chk{flex:none;width:20px;text-align:center;color:var(--ink-muted)}
 .cht{flex:1 1 60%;font:var(--t-subheading)}
-.chp{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--t-mono);color:var(--ink-muted)} /* #84: a long phase label ends in … inside its card */
+.chp{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--t-meta);color:var(--ink-muted)} /* #84: a long phase label ends in … inside its card */
 .chrail{display:flex;gap:4px;margin:0;padding:0;list-style:none}
 .chrail li{flex:1;font:var(--t-badge);color:var(--ink-muted);border-top:3px solid var(--line);padding-top:4px}
 .chrail li.done{border-color:var(--harbour);color:var(--ink)}
@@ -87,6 +87,14 @@
 .chneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:var(--t-meta-strong);color:var(--ink);padding:6px 8px;border-radius:var(--ui-radius-s);background:var(--beam-wash)}
 /* V0.sensitive-pr: a sensitive merge's reason, in red on its card */
 .chsens{font:var(--t-meta-strong);font-weight:600;color:var(--signal-ink);padding:6px 8px;border-radius:var(--ui-radius-s);border:1px solid var(--signal-border);overflow-wrap:anywhere}
+/* V0.board-view: on a change card it is one ink line with a lock; red is only for a failure */
+.chc .chsens{display:flex;align-items:flex-start;gap:6px;padding:0;border:0;font-weight:500;color:var(--ink)}
+.chlock{flex:none;margin-top:2px;color:var(--ink-muted)}
+/* V0.board-view: the card's ⋯ holds Refresh now, Done and End change… */
+.mmenu{flex:none}
+.mmenu-b{height:24px;padding:0 8px;border-color:transparent;background:none;font-size:var(--fs-16);line-height:1;color:var(--ink-muted)}
+.m-app .mmenu-b{height:44px;min-width:44px} /* touch: a tap target of its own on the card; the desktop keeps the small button */
+.m-app .mmenu .ctxm-i{min-height:44px} /* touch */
 /* V0.sensitive-done: what the agent did first, on its own line under the red reason, in the text colour */
 .chsens .chdone{display:block;margin-top:4px;font-weight:500;color:var(--ink)}
 .chneed.muted{background:none;padding:0;color:var(--ink-muted);font-weight:400}
@@ -123,14 +131,31 @@
 .bdchips .chip{cursor:pointer}
 .bdchips .chip.on{border-color:var(--pc,var(--harbour));color:var(--pc,var(--harbour))}
 .bdend{display:inline-flex;gap:6px;align-items:center;font:var(--t-meta);color:var(--ink-muted);margin-left:auto}
-.bdcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}
+/* V0.board-view: one column on both fronts, Needs you first with its cards, every other stage quiet rows */
+.bdcols{display:flex;flex-direction:column;gap:20px;min-width:0}
 .bdcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.bdch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.bdcol.quiet{gap:0}
+.bdcol.quiet h3{font:var(--t-meta-strong);color:var(--ink-muted)}
+.bdcol.quiet .bdch{padding-bottom:4px;border-bottom:1px solid var(--line)}
+.bdcol.quiet .chc{margin:6px 0}
+.bdq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;gap:4px 12px;align-items:center;min-height:36px;border-bottom:1px solid var(--line);min-width:0}
+.bdqt{display:flex;min-width:0;padding:0;text-align:left;font:var(--t-copy);color:var(--ink)}
+.bdqt:hover .ell{text-decoration:underline}
+.bdqp{font:var(--t-meta);color:var(--ink-muted);white-space:nowrap}
+.bdqp.fail{color:var(--signal-ink)}
+.chfrom{display:flex;align-items:center;gap:12px;min-width:0}
+.chfrom .bdfrom{flex:1 1 auto}
+.bdqx{flex:none;padding:0;font:var(--t-meta);color:var(--ink-muted);text-decoration:underline;text-underline-offset:2px}
+.bdqx:hover{color:var(--ink)}
+.board.phone .bdq{grid-template-columns:minmax(0,1fr) auto;padding:6px 0}
+.board.phone .bdq .bdfrom{grid-column:1;grid-row:2}
+.board.phone .bdqt,.board.phone .bdqx{min-height:44px} /* touch */
 .bdcol h3{margin:0;font:var(--t-strong);display:flex;gap:6px;align-items:center}
 .bdcol.needs h3{color:var(--signal-ink)}
 .bdn{font:var(--t-mono);color:var(--ink-muted)}
-.bdsum{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font:var(--t-meta);color:var(--ink-muted)}
 .bdgreen{flex:none}
-.board.phone .bdgreen{width:100%;min-height:44px;justify-content:center}
+.board.phone .bdgreen{min-height:44px} /* touch */
 .bdmerged{display:flex;flex-direction:column;gap:4px}
 .bderr{font:var(--t-meta);color:var(--signal-ink)}
 .bdgroup{display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--line);padding-left:8px}
@@ -138,7 +163,6 @@
 .bdfrom{display:flex;align-items:center;gap:6px;padding:0;min-width:0;font:var(--t-meta);color:var(--ink-muted);text-align:left}
 .bdfrom:hover{color:var(--ink)}
 .bdempty{padding:24px 0;font:var(--t-copy);color:var(--ink-muted)}
-.board.phone .bdcols{grid-template-columns:1fr}
 /* V0.98: Untouched for 3 days and Finished since your last visit fold under the columns; Done here under a thread's changes. */
 .bdfold,.chdone{border-top:1px solid var(--line);padding-top:8px;margin-top:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .bdfold summary,.chdone summary{cursor:pointer;font:var(--t-strong);display:flex;gap:6px;align-items:center;list-style:none}
@@ -171,10 +195,7 @@
 .cfm-opt.on{border-color:var(--harbour);background:var(--sunken);color:var(--harbour)}
 .cfm-why{display:flex;flex-direction:column;gap:4px}
 .cfm-why input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);min-width:0}
-.chend{align-self:flex-start;padding:0;font:var(--t-meta);color:var(--ink-muted);text-decoration:underline;text-underline-offset:2px}
-.chend:hover{color:var(--ink)}
-/* V0.84: Not now beside End this change; a parked card says so quietly, with Undo. */
-.chfoot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
+/* V0.84: Not now on the need line; a parked card says so quietly, with Undo. */
 .chpark{padding:0;font:var(--t-meta-strong);font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 .chpark:hover{color:var(--signal-ink)}
 .chparked{display:flex;align-items:center;gap:8px;font:var(--t-meta)}
@@ -219,3 +240,11 @@
 .rtrain{position:absolute;top:4px;right:4px;width:9px;height:9px}
 .mmore{position:relative}
 .bdtn{min-width:0;overflow-wrap:anywhere}
+
+/* V0.board-view: the desktop's board in the main pane, laid out as the status screen is (layout.css .home): a title,
+   then one scrolling column. The phone has its own header (MHeader) and the screen's padding. */
+.bdpane{flex:1;min-height:0;overflow:hidden}
+.bdph{padding:28px 36px 12px;width:100%;max-width:880px;margin:0 auto;box-sizing:border-box}
+.bdph h1{margin:0;font:var(--t-title);color:var(--ink)}
+.bdpb{flex:1;min-height:0;overflow-y:auto;padding:0 36px 24px}
+.bdpb>.board{max-width:808px;margin:0 auto}

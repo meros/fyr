@@ -3,6 +3,7 @@
 
 import { type Zone } from "./app-util.tsx";
 import { render, type ComponentChildren, type ComponentProps } from "preact";
+import { useEffect } from "preact/hooks";
 import { useAppState } from "./app-state.tsx";
 import { useNavHistory } from "./app-history.tsx";
 import { useConnection } from "./app-connection.tsx";
@@ -92,6 +93,17 @@ function App() {
   const thawHost = async (id: HostId): Promise<string | null> => {
     const r = await api.command(id, "host.freezeAll", undefined, { on: false });
     return r.ok ? null : (r.error ?? "That did not work");
+  };
+
+  // V0.board-view: a thread that opens takes the main pane from the board (its URL already names the thread).
+  const { board, setBoard, setBoardState } = A;
+  useEffect(() => {
+    if (view) setBoardState(false);
+  }, [view, setBoardState]);
+  const openBoard = () => {
+    if (board && !view) return setBoard(false); // a second press on Changes goes back to the status screen
+    if (view) closeThread();
+    setBoard(true);
   };
 
   const providers: Omit<AppProvidersProps, "children"> = { directory, threads: store.threads, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost };
@@ -185,7 +197,7 @@ function App() {
       <FileViewer />
       <AppProviders {...providers}>
       <div class={`${view ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
-        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={() => setDialog("changes")} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />} />
+        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={openBoard} changesOn={board && !view} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />} />
         <Boundary name="The inbox">
         <Inbox
           sec={sec}
@@ -262,6 +274,25 @@ function App() {
         ) : gatedThread ? (
           <section class="th empty-th">
             <QuietGate project={recordOf(store.projects, gatedThread.projectId)} now={Date.now() + store.clockOffset} what="thread" onProject={openProjectScreen} />
+          </section>
+        ) : board && store.loaded ? (
+          // V0.board-view: the Changes board in the main pane, like a thread: the same view the phone shows as a screen.
+          <section class="th bdpane" aria-label="Changes">
+            <Boundary name="Changes">
+              <header class="bdph">
+                <h1>Changes</h1>
+              </header>
+              <div class="bdpb">
+                <ChangesBoard
+                  threads={store.threads}
+                  projects={store.projects}
+                  trains={store.trains}
+                  onRun={(id, a, args) => void cmds.run(a, [id], args)}
+                  visit={api.boardVisit ? () => api.boardVisit!() : undefined}
+                  onOpenThread={(id) => openThread(id, "open")}
+                />
+              </div>
+            </Boundary>
           </section>
         ) : store.loaded ? (
           // V0.status-home: no thread open: the status screen.
@@ -345,23 +376,6 @@ function App() {
             return null;
           }}
         />
-      )}
-      {dialog === "changes" && (
-        <Modal title="Changes" wide onClose={() => setDialog(null)}>
-          <div class="db">
-            <ChangesBoard
-              threads={store.threads}
-              projects={store.projects}
-              trains={store.trains}
-              onRun={(id, a, args) => void cmds.run(a, [id], args)}
-              visit={api.boardVisit ? () => api.boardVisit!() : undefined}
-              onOpenThread={(id) => {
-                setDialog(null);
-                openThread(id, "open");
-              }}
-            />
-          </div>
-        </Modal>
       )}
       {dialog === "settings" && (
         <Modal title="Settings" wide cls="settings" onClose={() => setDialog(null)}>

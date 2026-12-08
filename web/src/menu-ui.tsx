@@ -119,7 +119,7 @@ export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: Men
             {it.lead && <span class="ctxm-l">{it.lead}</span>}
             <span class="ctxm-t">
               <span class="ell">{it.label}</span>
-              {it.disabled && <small class="ell">{it.disabled}</small>}
+              {(it.disabled || it.sub) && <small class="ell">{it.disabled || it.sub}</small>}
             </span>
             {it.end && <span class="ctxm-e">{it.end}</span>}
             {it.key && <kbd>{it.key}</kbd>}
@@ -127,5 +127,56 @@ export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: Men
         ),
       )}
     </>
+  );
+}
+
+/** V0.board-view: a ⋯ button that opens a menu of its own entries under it (a change card's Refresh now, Done, End
+ *  change…). The thread header's ⋯ (thread.tsx `ThreadMenu`) behaves the same: click or Enter opens it, the arrows move,
+ *  Esc closes it and gives the focus back to the button, a click outside closes it. The phone taps the same button; its
+ *  touch size is in changes.css. */
+export function MoreMenu({ items, onPick, label }: { items: MenuEntry[]; onPick(id: string): void; label: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useKeepMenuFocus(ref);
+  useEffect(() => {
+    if (!open) return;
+    ref.current?.querySelector<HTMLElement>(ENTRY)?.focus();
+    const away = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  const run = (id: string) => {
+    setOpen(false);
+    onPick(id);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    e.stopPropagation(); // the inbox keys must not act while the menu has focus
+    if (!open) return;
+    const els = [...(ref.current?.querySelectorAll<HTMLElement>(ENTRY) ?? [])];
+    const i = els.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      btn.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = els.length;
+      els[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n]?.focus();
+    } else if (e.key === "Tab") setOpen(false);
+  };
+  return (
+    <div class="tmenu mmenu" ref={ref} onKeyDown={onKey}>
+      <button ref={btn} type="button" class="btn mmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+        ⋯
+      </button>
+      {open && (
+        <div class="tmenu-l" role="menu" aria-label={label}>
+          <MenuRows items={items} onPick={(it) => run(it.id)} />
+        </div>
+      )}
+    </div>
   );
 }

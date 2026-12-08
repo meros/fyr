@@ -2107,6 +2107,11 @@ What the desktop shows with no thread open, and the phone's Status screen: one c
 - **All clear** otherwise: "Nothing needs you" is the lead, over a still drawing of the lighthouse at the horizon, with one line ("3 agents moving · next wakes 18:54", "Nothing moving") and a thin strip with one ink-muted segment per moving thread, which never moves.
 Under the lead, **Today** is folded: the day's numbers and chart (V0.day-chart) and its tokens (3.18) are built only when the owner opens it. At the foot are the hosts' meters, the quota lines and, on the desktop, the main keys. Nothing on the screen takes the focus or moves by itself (U26). The phone uses touch roles and 44 px targets and names no keys.
 
+### 13.7 Changes board
+- **A view, like a thread (V0.board-view).** On the desktop the board takes the main pane, opened from the rail's Changes (marked while it shows) or `?changes`; on the phone it is the Changes screen. Both show the same structure: the search and project filter, the merge trains (V0.train-home), then one column of stages. Esc or a second press on Changes goes back to the status screen; a thread that opens takes the pane.
+- **Needs you leads.** Needs you comes first with its full cards and, as a secondary button on its head, Merge all green (V0.97). Every other stage is a quiet list of rows (title, thread, phase), each opening to its full card in place.
+- **The card.** Its head has the title, the phase as a word and a ⋯ menu with the owner's corrections: Refresh now, Done and End change… (0024 section 6). A `repo:` target reads as its project's name or `owner/name`. A sensitive merge's reason is one ink line with a lock; red marks only a failure.
+
 ## 14. Workflow module (probe for R16, post-v1)
 
 - **Kinds.** The module registers the entity kind `workflow` (replicated, movable) and the Document schema `workflow.definition`.
