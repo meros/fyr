@@ -152,7 +152,7 @@
 .board.phone .bdq .bdfrom{grid-column:1;grid-row:2}
 .board.phone .bdqt,.board.phone .bdqx{min-height:44px} /* touch */
 .bdcol h3{margin:0;font:var(--t-strong);display:flex;gap:6px;align-items:center}
-.bdcol.needs h3{color:var(--signal-ink)}
+.bdcol.needs h3{color:var(--beam-ink)} /* V0.calm-chrome: needs you is amber; red is for failed */
 .bdn{font:var(--t-mono);color:var(--ink-muted)}
 .bdgreen{flex:none}
 .board.phone .bdgreen{min-height:44px} /* touch */
@@ -175,6 +175,9 @@
 .board.phone .bdrow{grid-template-columns:minmax(0,1fr) auto}
 .board.phone .bdrow .bdfrom,.board.phone .bdrow .setd{grid-column:1}
 .rchg,.rgear{position:relative} /* V0.settings-ia: the gear carries the one count as Changes carries its own */
+/* V0.calm-chrome: the two counts are neutral ink on raised (the rail itself is sunken): they count only what needs the owner, and the rail's Yours
+   count is the one amber number; red is for something that failed. */
+.rail .ri .ui-badge.rb{color:var(--ink);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-strong)}
 
 /* V0.68: Fyr's own confirmation (confirm-ui.tsx); the phone's sheet is in phone.css. */
 .cfm-scrim{z-index:30}

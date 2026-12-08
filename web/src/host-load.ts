@@ -283,6 +283,26 @@ export function railMeter(h: HostLoad): RailMeter {
   return { text: h.cores > 0 ? `${Math.round(Math.max(0, h.load[0]) / h.cores * 100)}%` : f.text, share, level };
 }
 
+/** V0.calm-chrome: what a host's load changes for the owner, in words ("busy · jobs about 3× slower", "1 job waits");
+ *  null while it changes nothing. The meters stay ink-muted at every level, so a busy host is said, not coloured red:
+ *  a colour that is always on stops meaning anything. Only the hot level counts: a new job runs 3× slower or more,
+ *  memory stalls hard, or (on a host that measures neither) the load is past the cores; and a heavy job waits. */
+export function loadNews(h: HostLoad): string | null {
+  const out: string[] = [];
+  const s = h.slowdown;
+  if (s !== undefined && s >= HOT_SLOWDOWN) out.push(`busy · jobs about ${Math.round(s)}× slower`);
+  else if (s === undefined && h.memoryStall === undefined && railLoad(h).hot) out.push("busy · jobs run slower");
+  if (h.memoryStall === "critical") out.push("memory short");
+  const w = h.slots?.waiting.length ?? 0;
+  if (w) out.push(`${w} ${w === 1 ? "job waits" : "jobs wait"}`);
+  return out.length ? out.join(" · ") : null;
+}
+
+/** V0.calm-chrome: whether the phone's header shows the load strip: a host is offline or its load is news. */
+export function stripNews(hosts: StripHost[]): boolean {
+  return hosts.some((h) => !h.load || loadNews(h.load) !== null);
+}
+
 /** "0.4 cores", "1.0 core", "12 cores". */
 export function cpuText(c: number): string {
   if (c >= 10) return `${Math.round(c)} cores`;
@@ -444,7 +464,8 @@ export function railLabel(h: HostLoad, several: boolean): string {
   const b = railBudget(h);
   const of = h.slots?.tight ? ` of their ${h.slots.tight === "memory" ? "memory" : "CPU"} budget` : " of their budget";
   const heavy = b ? `, heavy jobs use ${b.text}${of}${b.waiting ? `, ${b.waiting} waiting` : ""}` : "";
-  const s = `oad ${railLoad(h).text} on ${h.cores} cores${h.cores > 0 ? ` (${m.text} of the cores)` : ""}${heavy}`;
+  const news = loadNews(h);
+  const s = `oad ${railLoad(h).text} on ${h.cores} cores${h.cores > 0 ? ` (${m.text} of the cores)` : ""}${heavy}${news ? `. ${news}` : ""}`;
   return several ? `${h.host}: l${s}` : `L${s}`;
 }
 

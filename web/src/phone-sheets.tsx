@@ -7,7 +7,7 @@ import { type ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
-import { stripHosts } from "./host-load.ts";
+import { loadNews, stripHosts } from "./host-load.ts";
 import { unavailableReason } from "./store.ts";
 import { currentDecision } from "./decode.ts";
 import { StateIcon, stateClass } from "./icons.tsx";
@@ -63,6 +63,15 @@ function MSettingsItem({ onClick }: { onClick(): void }) {
   return <Item label="Settings" sub={e.line} right={e.need || undefined} onClick={onClick} />;
 }
 
+/** V0.calm-chrome: the More sheet's way to the load sheet, for the time the header hides its strip (nothing is news):
+ *  what a host's load changes, or that it changes nothing. */
+function MLoadItem({ hosts, onClick }: { hosts: HostInfo[]; onClick(): void }) {
+  const list = stripHosts(useLoad(), hosts);
+  const several = list.length > 1;
+  const news = list.flatMap((h) => (!h.load ? [`${h.name} offline`] : ((n) => (n ? [several ? `${h.name} ${n}` : n] : []))(loadNews(h.load))));
+  return <Item label="Host load" sub={news.length ? news.join(" · ") : "Nothing slows new jobs"} onClick={onClick} />;
+}
+
 /** V0.166, V0.host-tabs: the host load sheet: what the desktop rail's tooltips say, as text, and the host's provider quotas. */
 function MLoadSheet({ hosts, profiles, onClose }: { hosts: HostInfo[]; profiles: HostProfiles; onClose(): void }) {
   const list = stripHosts(useLoad(), hosts);
@@ -99,6 +108,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => p.list.setSelecting(true))} />
         <Item label="Status" sub="What needs you, what runs, what happened" onClick={() => p.nav.replace({ screen: { name: "status" }, sheet: null })} />
         <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={needsCount(p.store.threads) ? `${needsCount(p.store.threads)} need you` : undefined} onClick={() => p.nav.replace({ screen: { name: "changes" }, sheet: null })} />
+        <MLoadItem hosts={p.store.hostList} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "load" } })} />
         <MSettingsItem onClick={() => p.nav.replace({ screen: { name: "settings" }, sheet: null })} />
         <Item label="Filter by project…" right={p.filter.id ? p.store.projects.find((x) => x.id === p.filter.id)?.name : "all"} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "filter" } })} />
         <Item label="Show tool details" sub="Every tool group open, every machine line in full" right={toolDetails() ? "on" : "off"} onClick={after(() => setToolDetails(!toolDetails()))} />

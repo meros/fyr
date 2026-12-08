@@ -234,7 +234,7 @@
 .cv-endb{min-width:36px;border-radius:var(--ui-radius-l);display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0 8px;flex:none}
 .cv-endb.new{padding:0 12px 0 8px;color:var(--harbour);border-color:var(--harbour)}
 .cv-new{font:var(--t-strong);white-space:nowrap}
-.cv-jn{border-radius:var(--ui-radius-l);padding:0 12px;font:var(--t-strong);white-space:nowrap;cursor:pointer;color:var(--signal-ink);flex:none}
+.cv-jn{border-radius:var(--ui-radius-l);padding:0 12px;font:var(--t-strong);white-space:nowrap;cursor:pointer;color:var(--beam-ink);flex:none} /* V0.calm-chrome: the next card that waits for you: amber, as every needs you */
 .cv-jp{display:flex;border-radius:var(--ui-radius-l);overflow:hidden;flex:none}
 .cv-jo{width:36px;height:100%;display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer;padding:0}
 .cv-jo+.cv-jo{border-left:1px solid var(--line)}
@@ -419,9 +419,8 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
    the phone (no labels, shorter sparklines, the row's 44 px height: the title needs the room) */
 .tlm{display:flex;gap:14px;align-items:flex-start;flex:none;padding:2px 6px;margin-top:-1px;border:0;border-radius:var(--ui-radius-s);background:transparent;color:var(--ink);cursor:pointer;text-align:left}
 .tlm:hover,.tlm[aria-expanded="true"]{background:var(--select)}
-.tlm-m{display:flex;flex-direction:column;gap:1px;min-width:96px;--spark:var(--calm)}
+.tlm-m{display:flex;flex-direction:column;gap:1px;min-width:96px;--spark:var(--ink-muted)} /* V0.calm-chrome: a thread's CPU is ink-muted at every level */
 .tlm-m.mem{--spark:var(--harbour)}
-.tlm-m.hot{--spark:var(--signal-ink);color:var(--signal-ink)}
 .tlm-m small{font:var(--t-caps);color:var(--ink-faint);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
 .tlm-v{display:inline-flex;align-items:center;gap:6px;font:var(--t-mono-l);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tlm-spark{flex:none;overflow:visible}
@@ -443,7 +442,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlpop{min-width:300px;max-width:440px;font-size:var(--fs-13)}
 .tlp-r{display:grid;grid-template-columns:minmax(0,1fr) 52px 72px;gap:8px;padding:4px 0;font:var(--t-mono);font-variant-numeric:tabular-nums}
 .tlp-r span:nth-child(n+2){text-align:right}
-.tlp-r .hot{color:var(--signal-ink)}
+.tlp-r .hot{color:var(--ink);font-weight:600}
 .tlp-h{font:var(--t-caps);color:var(--ink-faint);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:2px}
 .tlp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlp-n small{font:var(--t-meta);color:var(--ink-faint)}

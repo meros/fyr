@@ -100,7 +100,7 @@ export function Rail(p: RailProps) {
           <span class="l">Changes</span>
           {p.changesTrain && <span class="dbn-spin rtrain" aria-hidden="true" />}
           {!!p.changesNeeds && (
-            <Badge tone="err" variant="solid" class="rb">
+            <Badge tone="neutral" class="rb">
               {p.changesNeeds}
             </Badge>
           )}
