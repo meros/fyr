@@ -369,7 +369,10 @@ const MEASURE = `(() => {
     composer: rect('.m-cmp'),
     commit: rect('.m-abar .m-bt'),
     sheet: rect('.m-sheet'),
-    chend: [...document.querySelectorAll('.chend')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, right: r.right }; }),
+    // V0.board-view: a change card's actions are behind its ⋯; the board's cards say no raw repo id, no red box.
+    chmenu: [...document.querySelectorAll('.chc .mmenu-b')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, right: r.right }; }),
+    board: (() => { const b = document.querySelector('.board'); if (!b) return null; const g = b.querySelector('.bdgreen'); const cols = [...b.querySelectorAll('.bdcols > .bdcol')].map((c) => c.getAttribute('aria-label'));
+      return { foot: b.querySelectorAll('.chfoot').length, repo: /repo:github\.com/.test(b.textContent), cols, greenPrimary: !!g && g.classList.contains('p'), sensRed: [...b.querySelectorAll('.chc .chsens')].some((e) => getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth) > 0) }; })(),
     // V0.84: Not now, inside its card (left, right and bottom within the card's box).
     chpark: [...document.querySelectorAll('.chpark')].map((b) => { const r = b.getBoundingClientRect(), c = b.closest('.chc')?.getBoundingClientRect(); return { h: r.height, w: r.width, inside: !!c && r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5, right: r.right }; }),
     cfm: (() => { const s = document.querySelector('.m-sheet.cfm'); if (!s) return null; const r = s.getBoundingClientRect(); const bs = [...s.querySelectorAll('.cfm-f .m-bt, .cfm-copy')].map((b) => b.getBoundingClientRect()); const p = s.querySelector('.cfm-f .m-bt.p'); return { danger: !!p?.classList.contains('danger'), onCancel: document.activeElement === s.querySelector('.cfm-f .m-bt:not(.p)'), top: r.top, bottom: r.bottom, left: r.left, right: r.right, vw: innerWidth, minBtn: Math.min(...bs.map((b) => b.height)), btnBottom: Math.max(...bs.map((b) => b.bottom)), title: s.querySelector('.cfm-t')?.textContent ?? '', code: s.querySelector('.cfm-code code')?.textContent ?? '', folder: s.querySelector('.cfm-in')?.textContent ?? '', primary: p?.textContent ?? '', danger: !!p?.classList.contains('danger'), focused: document.activeElement === p, codeOverflow: s.querySelector('.cfm-code') ? s.querySelector('.cfm-code').scrollWidth - s.querySelector('.cfm-code').clientWidth : 0 }; })(),
@@ -748,9 +751,12 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
   }
   if (ctx.startsWith("ended changes")) checkFlow(m.flow, ctx);
   if (ctx.startsWith("board of changes")) {
-    // V0.72: every change that has not ended offers End this change, a 44 px target inside the screen.
-    check(m.chend.length >= 1, `${ctx}: no End this change on the board`);
-    check(m.chend.every((b) => b.h >= 43.5 && b.right <= window_innerWidth(m) + 0.5), `${ctx}: End this change is under 44 px or past the edge ${JSON.stringify(m.chend)}`);
+    // V0.72, V0.board-view: End this change is in each card's ⋯ menu; the ⋯ is a 44 px target inside the screen.
+    check(m.chmenu.length >= 1, `${ctx}: no ⋯ on the board's cards`);
+    check(m.chmenu.every((b) => b.h >= 43.5 && b.w >= 43.5 && b.right <= window_innerWidth(m) + 0.5), `${ctx}: a card's ⋯ is under 44 px or past the edge ${JSON.stringify(m.chmenu)}`);
+    // V0.board-view: no footer on the cards, no raw repo id, Needs you leads, Merge all green is secondary, Sensitive is no box.
+    const b = m.board;
+    check(!!b && b.foot === 0 && !b.repo && b.cols[0] === "Needs you" && !b.greenPrimary && !b.sensRed, `${ctx}: the calm board ${JSON.stringify(b)}`);
   }
   if (ctx.startsWith("PR tab")) {
     check(!!m.pr, `${ctx}: no PR tab`);
@@ -4493,13 +4499,51 @@ for (const [label, w, ht] of [
   const phone = label === "phone";
   try {
     if (phone) await openScreen({ url: "?mock=1&hosts=2&changes", ready: "document.querySelectorAll('.bdfrom').length > 0" }, w, ht);
-    else await navigate(`${origin}/?mock=1&hosts=2&dialog=changes`, "document.querySelectorAll('.bdfrom').length > 0");
+    else await navigate(`${origin}/?mock=1&hosts=2&changes`, "document.querySelectorAll('.bdfrom').length > 0");
     const cards = await evaluate(`[...document.querySelectorAll('.bdfrom')].map(b => b.querySelector('.bdhost')?.textContent ?? '')`);
     check(cards.length > 0 && cards.every((h) => h === "desk" || h === "host-b"), `${ctx}: every card names its host ${JSON.stringify(cards)}`);
     await shot(`hostdisplay-board-${label}.png`);
     if (phone) await openScreen({ url: "?mock=1&changes", ready: "document.querySelectorAll('.bdfrom').length > 0" }, w, ht);
-    else await navigate(`${origin}/?mock=1&dialog=changes`, "document.querySelectorAll('.bdfrom').length > 0");
+    else await navigate(`${origin}/?mock=1&changes`, "document.querySelectorAll('.bdfrom').length > 0");
     check((await evaluate("document.querySelectorAll('.bdhost').length")) === 0, `${ctx}: one host: no host on the cards`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// V0.board-view: on the desktop the Changes board is a view in the main pane, like a thread, not a dialog: the rail's
+// Changes opens it and marks itself, a thread opened from it takes the pane, Esc goes back to the status screen. A
+// card's actions are behind its ⋯ (arrows move, Esc closes and gives the focus back), and a quiet row opens to its card.
+section("V0.board-view", async ({ evaluate, waitFor, navigate }) => {
+  const ctx = "V0.board-view";
+  try {
+    await navigate(`${origin}/?mock=1`, "!!document.querySelector('.rail .rchg')");
+    await evaluate(`document.querySelector('.rail .rchg').click()`);
+    await waitFor(`!!document.querySelector('.th.bdpane .board .bdcol')`, { soft: true });
+    const v = await evaluate(`({ pane: !!document.querySelector('.th.bdpane .board'), dlg: !!document.querySelector('.dlg .board'), on: document.querySelector('.rail .rchg').getAttribute('aria-current'), url: location.search, first: document.querySelector('.bdcols > .bdcol')?.getAttribute('aria-label'), quiet: document.querySelectorAll('.bdq').length })`);
+    check(v.pane && !v.dlg && v.on === "page" && /(^|[?&])changes(&|$)/.test(v.url.slice(1)) && v.first === "Needs you" && v.quiet > 0, `${ctx}: the board in the main pane ${JSON.stringify(v)}`);
+    // The ⋯ of the first card: Refresh now, Done and End change…; Esc closes it and the focus is on the ⋯ again.
+    await evaluate(`document.querySelector('.bdpane .chc .mmenu-b').click()`);
+    await waitFor(`!!document.querySelector('.bdpane .mmenu .tmenu-l')`, { soft: true });
+    const m = await evaluate(`({ items: [...document.querySelectorAll('.bdpane .mmenu .tmenu-l .ctxm-i .ell')].map((e) => e.textContent), focus: document.activeElement?.classList.contains('ctxm-i') })`);
+    check(m.items.includes("End change…") && m.items.includes("Refresh now") && m.focus, `${ctx}: the card's ⋯ menu ${JSON.stringify(m)}`);
+    await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await waitFor(`!document.querySelector('.bdpane .mmenu .tmenu-l')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.bdpane .mmenu .tmenu-l') && document.activeElement?.classList.contains('mmenu-b')`), `${ctx}: Esc does not close the ⋯ menu back to its button`);
+    // A quiet row opens to its card in place, and folds back.
+    const n0 = await evaluate(`document.querySelectorAll('.bdpane .chc').length`);
+    await evaluate(`document.querySelector('.bdpane .bdq .bdqt').click()`);
+    await waitFor(`document.querySelectorAll('.bdpane .chc').length === ${n0 + 1}`, { soft: true });
+    check((await evaluate(`document.querySelectorAll('.bdpane .chc').length`)) === n0 + 1, `${ctx}: a quiet row does not open to its card`);
+    // A thread opened from the board takes the pane; Changes again, then Esc, goes to the status screen.
+    await evaluate(`document.querySelector('.bdpane .bdfrom').click()`);
+    await waitFor(`!document.querySelector('.th.bdpane')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.th.bdpane') && new URLSearchParams(location.search).has('open') && !new URLSearchParams(location.search).has('changes')`), `${ctx}: a thread opened from the board does not take the pane`);
+    await evaluate(`document.querySelector('.rail .rchg').click()`);
+    await waitFor(`!!document.querySelector('.th.bdpane')`, { soft: true });
+    await evaluate(`document.activeElement?.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await waitFor(`!document.querySelector('.th.bdpane')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.th.bdpane') && !!document.querySelector('.home') && !new URLSearchParams(location.search).has('changes')`), `${ctx}: Esc does not leave the board for the status screen`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }

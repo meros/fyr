@@ -450,7 +450,7 @@ export function fullFixture(now: number): Fixture {
         offers: [{ id: "fyr.merge", label: "Merge", run: "fyr", effect: "pr.merge", primary: true, by: "observed", digest: dg("fyr.merge") }],
         createdAt: iso(60), updatedAt: iso(30),
       },
-      // V0.sensitive-pr: a green promotion the agent marked sensitive: red reason, a confirm on Merge, not in Merge all green.
+      // V0.sensitive-pr: a green promotion the agent marked sensitive: its reason with a lock (V0.board-view), a confirm on Merge, not in Merge all green.
       {
         id: "c_promote", key: "pr:acme/deploy#212", kind: "code", title: "Promote 2026.11.22 to production", targets: ["repo:github.com/acme/deploy"],
         phase: "review", phaseBy: "observed", ready: "Merge", need: { cause: "ready", text: "Merge", head: "e5f60718293a4b5c6d7e8f9012345678a1b2c3d4" },

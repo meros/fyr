@@ -7,8 +7,9 @@ import type { ComponentChildren } from "preact";
 export { SETTLE_DONE_HINT, SETTLE_DONE_TOAST, seenToggle, settleDoneEntry } from "./actions.ts";
 
 /** V0.lens-quiet: `lead` draws before the label (a project's icon), `end` after it (a dot, a quiet count), and `on` marks
- *  the entry that is chosen now (the lens and project menus). */
-export type MenuItem = { id: string; label: string; key?: string; disabled?: string; hint?: string; lead?: ComponentChildren; end?: ComponentChildren; on?: boolean };
+ *  the entry that is chosen now (the lens and project menus). V0.board-view: `sub` is a quiet line under the label (when
+ *  Fyr last read a change). */
+export type MenuItem = { id: string; label: string; key?: string; disabled?: string; hint?: string; lead?: ComponentChildren; end?: ComponentChildren; on?: boolean; sub?: string };
 export type MenuEntry = MenuItem | { sep: true };
 
 export type MenuTarget =

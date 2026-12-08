@@ -28,6 +28,7 @@ export function deskEntry(id: string, desk: number, tab?: string): DeskEntry {
 export function deskUrl(search: string, id: string, tab?: string): string {
   const p = new URLSearchParams(search);
   p.delete("dialog");
+  p.delete("changes"); // V0.board-view: a thread takes the main pane from the board
   p.set("open", id);
   if (tab) p.set("tab", tab);
   else p.delete("tab");
@@ -109,8 +110,23 @@ export function homeUrl(search: string): string {
   p.delete("open");
   p.delete("tab");
   p.delete("dialog");
+  p.delete("changes");
   const q = p.toString();
   return q ? `/?${q}` : "/";
+}
+
+/** V0.board-view: the URL with the Changes board in the main pane (no thread open), so a reload lands on it; the phone's
+ *  board has the same `?changes` (nav.ts). */
+export function boardUrl(search: string): string {
+  const h = homeUrl(search);
+  return h === "/" ? "/?changes" : `${h}&changes`;
+}
+
+/** V0.board-view: the board opened or closed on the desktop. Like closing a thread, the entry stays and only its URL
+ *  changes. */
+export function showDeskBoard(on: boolean): void {
+  if (typeof history === "undefined") return;
+  history.replaceState(history.state, "", on ? boardUrl(location.search) : homeUrl(location.search));
 }
 
 /** V0.status-home: the owner closed the thread. The entry stays (Back and Forward still reach the thread), only its URL

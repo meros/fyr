@@ -1,5 +1,6 @@
-// The Changes board (SPEC 0.5 V0.64): every open change of every thread, by stage, with its actions. The same body on
-// desktop (a dialog) and phone (a screen).
+// The Changes board (SPEC 0.5 V0.64): every open change of every thread, by stage, with its actions. V0.board-view: the
+// same view on both fronts, in the main pane on the desktop (like a thread) and as a screen on the phone. Needs you
+// leads with its full cards; every other stage is a quiet row that opens to its card.
 
 import { useHosts } from "./host-pick-ui.tsx";
 import { useEffect, useState } from "preact/hooks";
@@ -10,7 +11,7 @@ import { useAsk } from "./confirm-ui.tsx";
 import { shortHead } from "./pr.ts";
 import { ChangeCard } from "./offers-ui.tsx";
 import { stagesOf } from "./playbook.ts";
-import { doneArgs, doneText } from "./offers.ts";
+import { doneArgs, doneText, openConditions, phaseText } from "./offers.ts";
 import { ProjectIcon } from "./project-ui.tsx";
 import { colorVar } from "./projects.ts";
 import { boardSettledPref, setBoardSettledPref } from "./prefs.ts";
@@ -112,35 +113,38 @@ export function ChangesBoard(p: BoardProps) {
         <div class="bdempty">{q || projectId ? "No change matches." : "No changes in flight. Agents record them with change_open; Fyr records git branches and PRs itself."}</div>
       ) : total === stale.length ? null : (
         <div class="bdcols">
-          <div class="bdsum">
-            <span>{cols.map((c) => `${c.label} ${c.count}`).join(" · ")}</span>
-            {greens.length > 0 && (
-              <button class="btn p sm bdgreen" disabled={merging} onClick={() => void mergeAll()}>
-                {merging ? "Merging…" : `Merge all green (${greens.length})`}
-              </button>
-            )}
-          </div>
-          {cols.filter((c) => c.count > 0).map((col) => (
-            <section key={col.key} class={`bdcol ${col.key}`} aria-label={col.label}>
-              <h3>
-                {col.label} <span class="bdn">{col.count}</span>
-              </h3>
-              {col.entries.map((e) =>
-                e.kind === "one" ? (
-                  <Card key={e.item.change.id + e.item.thread.id} i={e.item} p={p} err={mergeErrs[`${e.item.thread.id}/${e.item.change.id}`]} />
-                ) : (
-                  <div key={`g-${e.group}`} class="bdgroup">
-                    <div class="bdgh">
-                      Group <b>{e.group}</b> · {e.items.length}
+          {cols.filter((c) => c.count > 0).map((col) => {
+            const needs = col.key === "needs";
+            return (
+              <section key={col.key} class={`bdcol ${col.key}${needs ? "" : " quiet"}`} aria-label={col.label}>
+                <div class="bdch">
+                  <h3>
+                    {col.label} <span class="bdn">{col.count}</span>
+                  </h3>
+                  {/* V0.board-view: a secondary button beside the cards it merges, not a primary one above them */}
+                  {needs && greens.length > 0 && (
+                    <button class="btn sm bdgreen" disabled={merging} onClick={() => void mergeAll()}>
+                      {merging ? "Merging…" : `Merge all green (${greens.length})`}
+                    </button>
+                  )}
+                </div>
+                {col.entries.map((e) =>
+                  e.kind === "one" ? (
+                    <Item key={e.item.change.id + e.item.thread.id} i={e.item} p={p} full={needs} err={mergeErrs[`${e.item.thread.id}/${e.item.change.id}`]} />
+                  ) : (
+                    <div key={`g-${e.group}`} class="bdgroup">
+                      <div class="bdgh">
+                        Group <b>{e.group}</b> · {e.items.length}
+                      </div>
+                      {e.items.map((i) => (
+                        <Item key={i.change.id + i.thread.id} i={i} p={p} full={needs} err={mergeErrs[`${i.thread.id}/${i.change.id}`]} />
+                      ))}
                     </div>
-                    {e.items.map((i) => (
-                      <Card key={i.change.id + i.thread.id} i={i} p={p} err={mergeErrs[`${i.thread.id}/${i.change.id}`]} />
-                    ))}
-                  </div>
-                ),
-              )}
-            </section>
-          ))}
+                  ),
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
       {stale.length > 0 && (
@@ -191,8 +195,9 @@ function BoardHost({ i }: { i: BoardItem }) {
   return host ? <span class="bdhost mono">{host}</span> : null;
 }
 
-function Card({ i, p, err }: { i: BoardItem; p: BoardProps; err?: string }) {
-  const from = (
+/** The thread a card is of, with its project and host; a press opens the thread. */
+function From({ i, p }: { i: BoardItem; p: BoardProps }) {
+  return (
     <button class="bdfrom" onClick={() => p.onOpenThread(i.thread.id)} title="Open the thread">
       {i.project && <ProjectIcon project={i.project} name={i.project.name} size={14} />}
       <span class="ell">{i.thread.title || "Untitled thread"}</span>
@@ -200,7 +205,37 @@ function Card({ i, p, err }: { i: BoardItem; p: BoardProps; err?: string }) {
       <span aria-hidden="true">›</span>
     </button>
   );
-  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
+}
+
+/** V0.board-view: a card that needs the owner is shown whole; any other is one quiet row (its title, its thread and
+ *  its phase) that opens to the whole card in place: the detail is one press away. */
+function Item({ i, p, err, full }: { i: BoardItem; p: BoardProps; err?: string; full: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (full || open) return <Card i={i} p={p} err={err} onClose={full ? undefined : () => setOpen(false)} />;
+  const fail = openConditions(i.change).some((k) => k.status === "fail");
+  return (
+    <div class="bdq">
+      <button type="button" class="bdqt" aria-expanded={false} title="Show the change" onClick={() => setOpen(true)}>
+        <span class="ell">{i.change.title}</span>
+      </button>
+      <From i={i} p={p} />
+      <span class={`bdqp${fail ? " fail" : ""}`}>{phaseText(i.change)}</span>
+    </div>
+  );
+}
+
+function Card({ i, p, err, onClose }: { i: BoardItem; p: BoardProps; err?: string; onClose?(): void }) {
+  const from = (
+    <>
+      <From i={i} p={p} />
+      {onClose && (
+        <button type="button" class="bdqx" aria-expanded={true} title="Fold the change to its row" onClick={onClose}>
+          Fold
+        </button>
+      )}
+    </>
+  );
+  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
   if (!err) return card;
   return (
     <div class="bdmerged">
