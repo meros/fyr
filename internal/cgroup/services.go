@@ -27,6 +27,8 @@ import (
 )
 
 const (
+	// serviceComposeKey: each thread's started compose projects (V0.compose-persist).
+	serviceComposeKey = "service-compose"
 	// serviceNoticedKey: when each thread was last told about its containers.
 	serviceNoticedKey = "service-noticed"
 	// composeGrace is how long a compose project a thread started counts with
@@ -54,13 +56,16 @@ type Service struct {
 
 // Services follows the threads' services. Match is the service patterns
 // (*heavy.Services, set by the wiring); Cwd a thread's folder, for a compose
-// project named by its directory; Trees and CLIs read each thread's process
-// tree on hosts without cgroups (macOS, Linux without delegation). Each optional.
+// project named by its directory; Alive whether a thread is still live (not
+// settled, archived or gone), to prune its persisted compose projects; Trees
+// and CLIs read each thread's process tree on hosts without cgroups (macOS,
+// Linux without delegation). Each optional.
 type Services struct {
 	Match  func(command string) bool
 	Docker *Docker
 	KV     kvstore.Table
 	Cwd    func(thread string) string
+	Alive  func(thread string) bool
 	Now    func() time.Time
 	Proc   string
 	Trees  *TreeReader
@@ -116,17 +121,22 @@ func (s *Services) Bash(thread, command string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.compose == nil {
-		s.compose = map[string]map[string]time.Time{}
-	}
+	s.loadLocked()
 	if down {
-		delete(s.compose[thread], project)
+		if _, ok := s.compose[thread][project]; ok {
+			delete(s.compose[thread], project)
+			if len(s.compose[thread]) == 0 {
+				delete(s.compose, thread)
+			}
+			s.saveComposeLocked()
+		}
 		return
 	}
 	if s.compose[thread] == nil {
 		s.compose[thread] = map[string]time.Time{}
 	}
 	s.compose[thread][project] = s.now()
+	s.saveComposeLocked()
 }
 
 // Of is thread's services at the last tick.
@@ -138,6 +148,25 @@ func (s *Services) Of(thread string) []Service {
 		return (*p)[thread]
 	}
 	return nil
+}
+
+// Threads are the thread ids that had running services at the last tick.
+func (s *Services) Threads() []string {
+	if s == nil {
+		return nil
+	}
+	p := s.pub.Load()
+	if p == nil || len(*p) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(*p))
+	for th, vs := range *p {
+		if len(vs) > 0 {
+			out = append(out, th)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // InCgroup is what thread's services hold in its cgroup: the undeclared-work
@@ -209,6 +238,7 @@ func (s *Services) loadLocked() {
 		return
 	}
 	s.loaded = true
+	s.compose = map[string]map[string]time.Time{}
 	s.noticed = map[string]time.Time{}
 	if s.KV == nil {
 		s.peaks.Load("")
@@ -216,8 +246,42 @@ func (s *Services) loadLocked() {
 	}
 	raw, _ := s.KV.GetKV(learn.ServicePeaksKey)
 	s.peaks.Load(raw)
+	now := s.now()
 	if raw, _ := s.KV.GetKV(serviceNoticedKey); raw != "" {
 		json.Unmarshal([]byte(raw), &s.noticed)
+		for th, at := range s.noticed {
+			if now.Sub(at) >= serviceNoticeEvery {
+				delete(s.noticed, th)
+			}
+		}
+	}
+	if raw, _ := s.KV.GetKV(serviceComposeKey); raw != "" {
+		json.Unmarshal([]byte(raw), &s.compose)
+		for th, ps := range s.compose {
+			if len(ps) == 0 {
+				delete(s.compose, th)
+			}
+		}
+	}
+}
+
+// saveComposeLocked keeps each thread's started compose projects
+// (V0.compose-persist), so detached containers outlive a fyrd restart. Holds s.mu.
+func (s *Services) saveComposeLocked() {
+	for th, ps := range s.compose {
+		if len(ps) == 0 {
+			delete(s.compose, th)
+		}
+	}
+	if s.KV == nil {
+		return
+	}
+	if len(s.compose) == 0 {
+		s.KV.SetKV(serviceComposeKey, "")
+		return
+	}
+	if b, err := json.Marshal(s.compose); err == nil {
+		s.KV.SetKV(serviceComposeKey, string(b))
 	}
 }
 
@@ -309,8 +373,20 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 		}
 	}
 	s.mu.Unlock()
+	type composeDrop struct {
+		thread, project string
+		at              time.Time
+	}
+	var drop []composeDrop
 	// The containers, outside every lock (docker is asked at most every 10 s).
 	for th, ps := range compose {
+		if s.Alive != nil && !s.Alive(th) {
+			for p, at := range ps {
+				drop = append(drop, composeDrop{thread: th, project: p, at: at})
+			}
+			delete(compose, th)
+			continue
+		}
 		counted := map[string]bool{}
 		for i, v := range found[th] {
 			if v.Project != "" {
@@ -318,16 +394,20 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 				found[th][i].Containers, _ = s.Docker.Memory(v.Project)
 			}
 		}
-		for p, at := range ps {
+		projects := make([]string, 0, len(ps))
+		for p := range ps {
+			projects = append(projects, p)
+		}
+		sort.Strings(projects)
+		for _, p := range projects {
 			if counted[p] {
 				continue
 			}
+			at := ps[p]
 			mem, n := s.Docker.Memory(p)
 			if n == 0 {
 				if now.Sub(at) >= composeGrace {
-					s.mu.Lock()
-					delete(s.compose[th], p)
-					s.mu.Unlock()
+					drop = append(drop, composeDrop{thread: th, project: p, at: at})
 				}
 				continue
 			}
@@ -346,6 +426,19 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 		}
 	}
 	s.mu.Lock()
+	composeDirty := false
+	for _, d := range drop {
+		if cur, ok := s.compose[d.thread][d.project]; ok && cur.Equal(d.at) {
+			delete(s.compose[d.thread], d.project)
+			if len(s.compose[d.thread]) == 0 {
+				delete(s.compose, d.thread)
+			}
+			composeDirty = true
+		}
+	}
+	if composeDirty {
+		s.saveComposeLocked()
+	}
 	out := map[string][]Service{}
 	for th, vs := range found {
 		for _, v := range vs {

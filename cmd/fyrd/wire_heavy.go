@@ -89,7 +89,8 @@ func (w *wiring) wireHeavy() {
 	svcBook := &heavy.Services{KV: h.st, Base: cfg.ServicePatterns}
 	svcBook.Load()
 	services := &cgroup.Services{Match: svcBook.Match, Docker: &cgroup.Docker{}, KV: h.st,
-		Cwd: func(th string) string { t, _ := eng.Thread(th); return t.Cwd }}
+		Cwd:   func(th string) string { t, _ := eng.Thread(th); return t.Cwd },
+		Alive: func(th string) bool { t, ok := eng.Thread(th); return ok && !t.Asleep() }}
 	// V0.rerun-classes: the classes the owner marked rerunnable on this host.
 	rerun := &learn.RerunClasses{KV: h.st}
 	rerun.Load()
