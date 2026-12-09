@@ -181,6 +181,11 @@ type Engine struct {
 	// Kept: the threads whose processes the launcher's runner kept across
 	// the restart (V0.90); set before Load.
 	Kept map[string]bool
+	// restartFx: the effects the host.restarted reduces of Load returned
+	// that are not durable (an agent.feed of a wake the restart queued,
+	// V0.restart-feed). Load runs before the agents are wired, so
+	// ResumeEffects starts them; under mu.
+	restartFx map[string][]core.Effect
 	// HeavyHoldCap: how long a held call waits before the gate falls back to
 	// a deny; 0 is DefaultHeavyHoldCap.
 	HeavyHoldCap time.Duration
@@ -278,9 +283,22 @@ func (e *Engine) Load() error {
 	// (no broadcast: no client is connected yet).
 	for _, id := range ids {
 		in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindHostRestarted, Thread: id, Args: core.RestartArgs{Kept: e.Kept[id]}}
-		if _, err := e.apply(in, nil); err != nil {
+		p, err := e.apply(in, nil)
+		if err != nil {
 			e.mu.Lock()
 			return err
+		}
+		// V0.restart-feed: a durable effect was stored with the reduce and
+		// ResumeEffects runs it; the rest would be lost here.
+		if p != nil {
+			if fx := slices.DeleteFunc(slices.Clone(p.res.Effects), core.Effect.Durable); len(fx) > 0 {
+				e.mu.Lock()
+				if e.restartFx == nil {
+					e.restartFx = map[string][]core.Effect{}
+				}
+				e.restartFx[id] = fx
+				e.mu.Unlock()
+			}
 		}
 	}
 	e.mu.Lock()

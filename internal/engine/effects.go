@@ -201,9 +201,19 @@ func (e *Engine) Report(threadID string, req core.EffectReq, allowed, ok bool, t
 // ResumeEffects finishes the durable effects the last run of the host left
 // (at most once): a pending one runs now; one that had started is not run
 // again and lands as lost; a finished one's stored result lands; one that
-// reports later waits for its reporter. Call it once, after Load, with the
+// reports later waits for its reporter. It also starts the other effects
+// Load's restart reduces returned (V0.restart-feed). Call it once, after Load, with the
 // runners set.
 func (e *Engine) ResumeEffects() error {
+	// V0.restart-feed: the other effects of Load's host.restarted reduces
+	// (a wake the restart queued) run now that the agents are wired.
+	e.mu.Lock()
+	fx := e.restartFx
+	e.restartFx = nil
+	e.mu.Unlock()
+	for id, effs := range fx {
+		e.start(id, effs)
+	}
 	open, err := e.st.OpenEffects()
 	if err != nil {
 		return err
