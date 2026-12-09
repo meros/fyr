@@ -863,8 +863,11 @@
 .m-app .ui-card.dockrun { margin: 0; border-radius: var(--ui-radius-l) var(--ui-radius-l) 0 0; border-bottom: 0; border-left-width: 0; border-right-width: 0; }
 .m-app .ui-card.dockrun.chiprun { border-radius: var(--ui-radius-m); border: var(--ui-border-w) solid var(--ui-beam-border); }
 
-/* Next steps chips (desktop + phone) */
+/* Next steps chips (desktop + phone). V0.nstep-wrap: the thread's own .chip rule (thread.css: a 24 px tall, clipped
+   one-line pill) also matches a Chip's class; a long next step wraps, so its pill grows with its lines. */
 .ui-badge.nstep {
+  height: auto;
+  overflow: visible;
   min-height: 32px;
   padding: 4px 12px;
   font: var(--t-label);
