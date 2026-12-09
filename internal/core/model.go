@@ -319,6 +319,9 @@ type Task struct {
 	// not come within ReportLostAfter and the agent was told.
 	ReportDue  *time.Time `json:"reportDue,omitempty"`
 	ReportLost bool       `json:"reportLost,omitempty"`
+	// V0.task-end-once: an ended timeline line was already written for this
+	// run of the task; cleared if the same task starts again.
+	EndLogged bool `json:"endLogged,omitempty"`
 }
 
 // RunningTasks counts the conversation's running tasks.

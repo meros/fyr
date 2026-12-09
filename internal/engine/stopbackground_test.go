@@ -67,6 +67,11 @@ func TestStopNamesTheBackgroundAgentsItEnded(t *testing.T) {
 	if strings.Contains(eventsText(h, id, "task"), `"status":"killed"`) {
 		t.Fatal("the timeline carries the CLI's killed, which the strip reads as finished")
 	}
+	// V0.task-end-once: task_updated followed by task_notification emits one
+	// ended timeline line with the summary, never a blank duplicate before it.
+	if n := strings.Count(eventsText(h, id, "task"), `"kind":"ended"`); n != 1 {
+		t.Fatalf("ended task events = %d, want 1:\n%s", n, eventsText(h, id, "task"))
+	}
 	var told string
 	for _, n := range th.Feed.Queue {
 		if n.Key == "task.stopped:ag2" {
