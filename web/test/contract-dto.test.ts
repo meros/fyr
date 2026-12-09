@@ -24,7 +24,7 @@ import { groupChecks, mergeStatus, reviewMessage, threadsByFile, type PrDetail }
 import { parsePlan } from "../src/handover.ts";
 import { argHint, browseCommands, matchCommands, pickText } from "../src/slash.ts";
 import { decodeChanges, decodeFilePatch, defaultMode, sinceLabel, sinceLine, sortFiles, statusMark, summaryLine } from "../src/changes.ts";
-import { decodeOverhead, decodeUsage, mergeOverhead, mergeUsage, overheadKinds } from "../src/usage.ts";
+import { buildQuotaCalib, decodeOverhead, decodeUsage, decodeUsageQuota, estimateQuotaShare, flattenQuotaAccounts, mergeOverhead, mergeUsage, overheadKinds } from "../src/usage.ts";
 import { autoNotice, deviceLine, devicesNeed, devicesSummary, modeLine, splitDevices } from "../src/devices.ts";
 import { candidateWarn, candidateWords, configNote, memberLink, others, viaWords } from "../src/peers.ts";
 import type { Profile } from "../src/types.ts";
@@ -256,6 +256,12 @@ test("usage and its overhead", () => {
   });
   survives("usageOverhead", (raw) => {
     for (const l of mergeOverhead([decodeOverhead(raw, "h_1", "desk")]).lines) overheadKinds(l);
+  });
+  survives("usageQuota", (raw) => {
+    const q = decodeUsageQuota(raw, "h_1", "desk");
+    flattenQuotaAccounts([q]);
+    const calib = buildQuotaCalib([q]);
+    estimateQuotaShare({ "h_1/x": 100 }, calib);
   });
 });
 

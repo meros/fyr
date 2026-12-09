@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/tokens"
 	"net/http/httptest"
 	"path/filepath"
@@ -76,5 +78,43 @@ func TestUsageOverheadEndpoint(t *testing.T) {
 	}
 	if r := do(t, "GET", hs.URL+"/api/usage/overhead?group=model", "", nil, ""); r.StatusCode != 400 {
 		t.Errorf("a group: %d", r.StatusCode)
+	}
+}
+
+// V0.usage-quota: GET /api/usage/quota returns each account's live quota
+// windows, pacing and calibrated tokens-per-quota estimates.
+func TestUsageQuotaEndpoint(t *testing.T) {
+	t.Parallel()
+	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	m := usage.New(st, "test", time.UTC)
+	now := time.Date(2026, 12, 9, 15, 0, 0, 0, time.UTC)
+	reset := now.Add(2 * time.Hour)
+	if _, err := m.Record("q1", usage.Dims{At: now.Add(-30 * time.Minute), Source: usage.SourceTurn, Provider: "claude", Account: "a_1", MainModel: "claude-opus-5-5"},
+		tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"claude-opus-5-5": {Input: 1000, Output: 5000, CacheRead: 500_000}}}); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Engine: engine.New(st), UsageQuota: func(ctx context.Context) (usage.QuotaView, error) {
+		return m.QuotaEstimate(now, []quota.Status{{
+			Profile:   "claude",
+			Kind:      quota.KindAnthropic,
+			Windows:   []quota.Window{{Name: "5 h", UsedPct: 25, ResetsAt: &reset}},
+			UpdatedAt: &now,
+		}}, usage.Lookup{
+			Providers: func() map[string]string { return map[string]string{"claude": "Claude"} },
+			AccountOf: func(string) (string, string) { return "a_1", "subscription" },
+		})
+	}}
+	hs := httptest.NewServer(s.Handler())
+	defer hs.Close()
+	var v usage.QuotaView
+	if err := json.NewDecoder(do(t, "GET", hs.URL+"/api/usage/quota", "", nil, "").Body).Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Accounts) != 1 || len(v.Accounts[0].Windows) != 1 || v.Accounts[0].Windows[0].EstWindowTokens <= 0 {
+		t.Fatalf("unexpected usageQuota: %+v", v)
 	}
 }

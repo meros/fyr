@@ -1,0 +1,77 @@
+{
+  "full": {
+    "accounts": [
+      {
+        "account": "x",
+        "label": "x",
+        "providers": [
+          "x"
+        ],
+        "kind": "x",
+        "source": "x",
+        "updatedAt": "2026-01-01T00:00:00Z",
+        "stale": true,
+        "error": "x",
+        "balance": {
+          "amount": 1.5,
+          "spent": 1.5,
+          "currency": "x"
+        },
+        "windows": [
+          {
+            "name": "x",
+            "spanHours": 1.5,
+            "scope": "x",
+            "usedPct": 1.5,
+            "resetsAt": "2026-01-01T00:00:00Z",
+            "elapsedPct": 1.5,
+            "projectedPct": 1.5,
+            "runOutAt": "2026-01-01T00:00:00Z",
+            "windowTokens": 1,
+            "windowWeighted": 1.5,
+            "windowReports": 1,
+            "windowObservedPct": 1.5,
+            "weightedPerPct": 1.5,
+            "estTokensPerPct": 1,
+            "estWindowTokens": 1,
+            "estRemainingTokens": 1,
+            "method": "x",
+            "samples": 1
+          }
+        ]
+      }
+    ]
+  },
+  "nullable": [
+    ".accounts"
+  ],
+  "optional": [
+    ".accounts[].providers",
+    ".accounts[].source",
+    ".accounts[].updatedAt",
+    ".accounts[].stale",
+    ".accounts[].error",
+    ".accounts[].balance",
+    ".accounts[].balance.amount",
+    ".accounts[].balance.spent",
+    ".accounts[].windows",
+    ".accounts[].windows[].scope",
+    ".accounts[].windows[].resetsAt",
+    ".accounts[].windows[].elapsedPct",
+    ".accounts[].windows[].projectedPct",
+    ".accounts[].windows[].runOutAt",
+    ".accounts[].windows[].windowTokens",
+    ".accounts[].windows[].windowWeighted",
+    ".accounts[].windows[].windowReports",
+    ".accounts[].windows[].windowObservedPct",
+    ".accounts[].windows[].weightedPerPct",
+    ".accounts[].windows[].estTokensPerPct",
+    ".accounts[].windows[].estWindowTokens",
+    ".accounts[].windows[].estRemainingTokens",
+    ".accounts[].windows[].method",
+    ".accounts[].windows[].samples"
+  ],
+  "zero": {
+    "accounts": null
+  }
+}

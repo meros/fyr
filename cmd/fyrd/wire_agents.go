@@ -72,6 +72,16 @@ func (w *wiring) wireUsage() {
 		put(t)
 	}
 	m.OnRecord = put
+	if w.quotas != nil {
+		prev := w.quotas.OnUpdate
+		w.quotas.OnUpdate = func(sts []quota.Status) {
+			if prev != nil {
+				prev(sts)
+			}
+			m.RecordQuotaSamples(sts, w.accountOf)
+		}
+		m.RecordQuotaSamples(w.quotas.Snapshot(), w.accountOf)
+	}
 	w.meter = m
 }
 

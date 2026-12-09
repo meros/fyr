@@ -300,26 +300,120 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .rail .rgear+.foot{margin-top:6px}
 
 
-/* V0.usage-page: Settings → Usage, the same on both fronts. The day bars are one series in one hue (--harbour), with a
-   2px gap between bars and rounded data ends; the rows under them are the table view. */
+/* V0.usage-page, V0.usage-quota: Settings → Usage, shared by desktop and phone. Live quota meters with linear pace
+   ticks, calibrated tokens-per-quota, range KPIs, token mix, interactive hourly/daily bars, and sortable breakdown. */
 .ug.busy{opacity:.6;transition:opacity .15s}
-.ug-by{font:inherit;font-size:var(--fs-13);color:var(--ink);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-xs);padding:4px 8px;max-width:100%}
+.ug-by{flex:none;font:var(--t-meta-strong);height:28px;color:var(--ink-muted);background:none;border:1px solid var(--line);border-radius:var(--ui-radius-pill);padding:0 10px;max-width:100%;cursor:pointer}
+.ug-by:hover{color:var(--ink);background:var(--sunken)}
+.ug-by.on{background:var(--night);border-color:var(--night);color:var(--on-night)}
+.set.phone .ug-by{height:44px;font-size:var(--fs-14);padding:0 12px} /* touch */
 .ug-big{font-size:var(--fs-20);font-weight:600;color:var(--ink)}
-.ug-days{display:flex;align-items:flex-end;gap:2px;height:72px;padding:8px 14px 12px;box-sizing:border-box}
+
+/* Compact range + metric + filter toolbar */
+.ug-ctrl{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ug-ctrl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.ug-flt{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--harbour-wash);border:1px solid var(--harbour-border);border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink)}
+.ug-flt b{font-weight:600}
+
+/* Quotas & capacity cards */
+.ug-qa{padding:10px 14px;gap:8px;min-height:0}
+.ug-qa .bdhost{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.ug-qah{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.ug-qat{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex-wrap:wrap}
+.ug-qab{padding:0;margin:0;border:0;background:none;text-align:left;cursor:pointer;display:inline-flex;align-items:center;min-width:0;max-width:100%}
+.set.phone .ug-qab{min-height:44px} /* touch */
+.ug-qab:hover .sr-t{color:var(--harbour);text-decoration:underline;text-underline-offset:2px}
+.ug-qab:focus-visible{outline:2px solid var(--harbour);outline-offset:2px;border-radius:var(--ui-radius-xs)}
+.ug-qam{display:inline-flex;align-items:center;gap:8px;font:var(--t-meta);color:var(--ink-faint);flex-wrap:wrap;min-width:0;max-width:100%}
+.ug-qbal{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.ug-qage{color:var(--ink-faint)}
+.ug-qws{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ug-qw{display:flex;flex-direction:column;gap:4px;min-width:0}
+/* 3-column grid keeps the % pinned at top-right even when pace text wraps on narrow phones */
+.ug-qwh{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;align-items:baseline;column-gap:8px;min-width:0}
+.ug-qwn{font-size:var(--fs-11);font-weight:600;color:var(--ink);background:var(--sunken);border:1px solid var(--line);border-radius:var(--ui-radius-xs);padding:1px 6px;max-width:100%;overflow-wrap:anywhere}
+.ug-qwr{display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap;font:var(--t-meta);color:var(--ink-muted);min-width:0;overflow-wrap:anywhere}
+.ug-pace{color:var(--ink-muted)}
+.ug-pace.hot{color:var(--ink);font-weight:600} /* V0.calm-chrome: fast pace in ink and strong, not amber/red */
+.ug-qwp{font-size:var(--fs-13);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.ug-qwp.hot{font-weight:600}
+.ug-qbar{position:relative;height:6px;background:var(--sunken);border-radius:var(--ui-radius-pill);overflow:visible;margin:2px 0}
+.ug-qbar i{display:block;height:100%;background:var(--harbour);border-radius:var(--ui-radius-pill);transition:width .2s ease-out}
+.ug-qbar i.hot{background:var(--ink)}
+.ug-qtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink-faint);border-radius:1px;pointer-events:none}
+.ug-qwc{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums;min-width:0}
+.ug-qci{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ug-qci b{font-weight:500;color:var(--ink)}
+
+/* Overview KPI strip: 4 columns on desktop, 2x2 on phone */
+.ug-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border-bottom:1px solid var(--line);min-width:0}
+.ug-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-right:1px solid var(--line);min-width:0}
+.ug-kpi:last-child{border-right:0}
+.ug-kl{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
+.ug-kv{font-size:var(--fs-17);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ug-ks{font:var(--t-tiny);color:var(--ink-muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.set.phone .ug-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.set.phone .ug-kpi{border-bottom:1px solid var(--line);padding:10px 12px}
+.set.phone .ug-kpi:nth-child(2n){border-right:0}
+.set.phone .ug-kpi:nth-last-child(-n+2){border-bottom:0}
+
+/* Token mix stacked bar + compact legend */
+.ug-mix{display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);min-width:0}
+.ug-mixh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ug-mixt{font:var(--t-tiny);color:var(--ink-faint)}
+.ug-mixb{display:flex;gap:2px;height:6px;border-radius:var(--ui-radius-pill);overflow:hidden;background:var(--sunken)}
+.ug-mixb i{display:block;height:100%}
+.ug-mixl{display:flex;flex-wrap:wrap;gap:4px 14px;font:var(--t-tiny);color:var(--ink-muted)}
+.ug-mixi{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ug-mixi i{width:8px;height:8px;border-radius:2px;flex:none}
+.ug-mixi b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.k-out{background:var(--ink)}
+.k-cw{background:var(--harbour)}
+.k-in{background:var(--ink-muted)}
+.k-cr{background:var(--line-strong)}
+
+/* Interactive activity chart header + bars */
+.ug-act{display:flex;flex-direction:column;min-width:0}
+.ug-acth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px 0;min-width:0}
+.ug-actl{font:var(--t-meta-strong);color:var(--ink-muted)}
+.ug-actv{font-size:var(--fs-12);color:var(--ink);font-variant-numeric:tabular-nums;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ug-actp{color:var(--ink-muted)}
+.ug-days{display:flex;align-items:flex-end;gap:2px;height:76px;padding:8px 14px 12px;box-sizing:border-box}
 .ug-day{flex:1 1 0;min-width:2px;height:100%;display:flex;align-items:flex-end;border-bottom:1px solid var(--line)}
-.ug-day i{display:block;width:100%;background:var(--harbour);border-radius:4px 4px 0 0}
-.ug-day:hover i{opacity:.75}
-.ug-r .sr-d{display:block}
-.ug-bar{display:block;height:3px;margin-top:6px;background:var(--sunken);border-radius:2px;overflow:hidden}
-.ug-bar i{display:block;height:100%;background:var(--harbour);border-radius:2px}
-.ug-n{font-size:var(--fs-13);color:var(--ink)}
-.ug-host{color:var(--ink-muted)}
+.ug-day.hit{cursor:pointer}
+.ug-day i{display:block;width:100%;background:var(--harbour);border-radius:4px 4px 0 0;transition:opacity .12s}
+.ug-day:hover i,.ug-day.act i{background:var(--ink);opacity:1}
 .ug-chart{padding:8px 14px 12px}
 .ug-chart .ug-days{padding:0}
 .ug-day.now i{opacity:.55}
-.ug-ticks{position:relative;height:14px;margin-top:4px;font-size:var(--fs-11);color:var(--ink-faint)}
+.ug-day.now:hover i,.ug-day.now.act i{opacity:1}
+.ug-ticks{position:relative;height:16px;margin-top:4px;font-size:var(--fs-11);color:var(--ink-faint);font-variant-numeric:tabular-nums}
 .ug-ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
-.ug-ticks span:first-child{transform:none}
+.ug-ticks span.first{transform:none}
+.ug-ticks span.last{transform:translateX(-100%)}
+
+/* Quick grouping pills inside Breakdown */
+.ug-pills{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);min-width:0}
+.ug-pill{flex:none;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:none;color:var(--ink-muted);font:var(--t-meta-strong);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.ug-pill:hover{color:var(--ink);background:var(--sunken)}
+.ug-pill.on{background:var(--night);border-color:var(--night);color:var(--on-night)}
+.ug-pill:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
+.set.phone .ug-pill{height:44px;padding:0 14px;font-size:var(--fs-14)} /* touch */
+
+/* Breakdown & overhead rows */
+.ug-rt{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.ug-rt .bdhost{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ug-sh{font-size:var(--fs-11);color:var(--ink-faint);font-variant-numeric:tabular-nums;flex:none}
+.ug-r .sr-d{display:block}
+.ug-r .sr-e{flex:0 1 auto;max-width:45%;min-width:0}
+.ug-rd{display:block;font-variant-numeric:tabular-nums}
+.ug-bar{display:block;height:4px;margin-top:6px;background:var(--sunken);border-radius:2px;overflow:hidden}
+.ug-bar i{display:block;height:100%;background:var(--harbour);border-radius:2px}
+.ug-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;text-align:right;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ug-n{font-size:var(--fs-13);font-weight:600;color:var(--ink);max-width:100%;overflow-wrap:anywhere}
+.ug-sub{font-size:var(--fs-11);color:var(--ink-muted);max-width:100%;overflow-wrap:anywhere}
+.ug-host{color:var(--ink-muted)}
+@media (prefers-reduced-motion:reduce){.ug-qbar i,.ug-day i{transition:none}}
 
 /* V0.settings-ia: a host's page. The jump links under the tabs: the page's sections, each with a word only when it is
    not fine; the word is in the count's colour only when this host's tab counts it (.hj.w), else muted. The same links

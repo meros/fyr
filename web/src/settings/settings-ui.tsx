@@ -86,7 +86,7 @@ interface ProjectActions {
 }
 
 export interface SettingsProps {
-  api: Pick<Api, "providers" | "providersFound" | "command" | "frontCommand"> & Partial<Pick<Api, "autoMerge" | "autoDeploy" | "updates" | "setup" | "systemAgents" | "authState" | "authAct" | "peerState" | "peerAct" | "usage" | "usageOverhead">>;
+  api: Pick<Api, "providers" | "providersFound" | "command" | "frontCommand"> & Partial<Pick<Api, "autoMerge" | "autoDeploy" | "updates" | "setup" | "systemAgents" | "authState" | "authAct" | "peerState" | "peerAct" | "usage" | "usageOverhead" | "usageQuota">>;
   /** decision 0031 2.6: the name of the front this browser is connected through, for This device only */
   front: string;
   /** V0.51: the front's hosts with their state, the front's own among them */
@@ -200,7 +200,7 @@ export function Settings(p: SettingsProps) {
     automation: automationSummaryHosts(data.all.map((d) => ({ deploy: p.api.autoDeploy ? d.deploy : false, repos: d.repos, skip: (!d.host.online && d.repos === null) || !!d.host.noId }))) || (autoErr ? COULD_NOT_READ : ""),
     projects: projectsSummary(settingsProjects(p.projects).length),
     hosts: hostsSummary(p.hosts, counts.pages.hosts),
-    usage: "Tokens by model and project", // V0.usage-page: read only when the page opens
+    usage: "Quotas, tokens and pace", // V0.usage-page, V0.usage-quota: read only when the page opens
     devices: devicesSummary(auth.s),
     device: deviceSummary(p.device.push, p.device.theme, hiddenCount(p.device.hidden)),
     setup: setupSummaryHosts(
@@ -648,7 +648,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       };
     }
     case "usage":
-      return { title: "Usage", lede: "The tokens every host counted: each agent's turns and Fyr's own calls.", body: <UsagePage api={p.api} now={p.now} onOpenThread={p.onOpenThread} /> };
+      return { title: "Usage", lede: "Live quotas, estimated tokens per quota, and where every host's tokens went.", body: <UsagePage api={p.api} now={p.now} onOpenThread={p.onOpenThread} /> };
     case "devices": {
       // V0.settings-ia: Sign-in also says how this device gets in and through which host.
       const here = <HowIn user={p.user ?? ""} front={p.front} />;

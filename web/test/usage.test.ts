@@ -137,3 +137,102 @@ test("V0.usage-no-turns-note: a range of Fyr's own calls only says it has no age
   assert.match(ownCallsFoot(268, 536), /50 % of the range's tokens\.$/);
   assert.doesNotMatch(ownCallsFoot(0, 0), /No agent turns/);
 });
+
+// ---- V0.usage-quota ----
+import {
+  buildQuotaCalib,
+  cacheHitRate,
+  decodeUsageQuota,
+  estimateQuotaShare,
+  formatQuotaPct,
+  formatQuotaTag,
+  modelWeight,
+  primaryQuotaEst,
+  weightedTokens,
+  type HostUsageQuota,
+} from "../src/usage.ts";
+
+test("V0.usage-quota: weightedTokens, modelWeight and cacheHitRate", () => {
+  assert.equal(modelWeight("claude-opus-5-5"), 1.67);
+  assert.equal(modelWeight("claude-haiku-5-5"), 0.33);
+  assert.equal(modelWeight("gemini-3-flash"), 0.33);
+  assert.equal(modelWeight("claude-sonnet-5-5"), 1);
+  assert.equal(weightedTokens({ input: 100, output: 20, cacheRead: 1000, cacheWrite5m: 40, cacheWrite1h: 50 }), 100 + 100 + 100 + 50 + 100);
+  assert.equal(Math.round((cacheHitRate({ input: 10, cacheRead: 90 }) ?? 0) * 10) / 10, 90);
+  assert.equal(cacheHitRate({ output: 50 }), null);
+});
+
+test("V0.usage-quota: calibration prefers unscoped windows and estimates single vs pooled accounts", () => {
+  const h1: HostUsageQuota = decodeUsageQuota(
+    {
+      accounts: [
+        {
+          account: "a_1",
+          label: "Claude",
+          kind: "anthropic-oauth",
+          windows: [
+            { name: "5 h", spanHours: 5, usedPct: 30, weightedPerPct: 10_000 },
+            { name: "7 d", spanHours: 168, usedPct: 50, weightedPerPct: 100_000 },
+            { name: "7 d Opus", spanHours: 168, scope: "Opus", usedPct: 40, weightedPerPct: 80_000 },
+          ],
+        },
+      ],
+    },
+    "h1",
+    "desk",
+  );
+  const h2: HostUsageQuota = decodeUsageQuota(
+    {
+      accounts: [
+        {
+          account: "a_2",
+          label: "Claude",
+          kind: "anthropic-oauth",
+          windows: [
+            { name: "5 h", spanHours: 5, usedPct: 10, weightedPerPct: 10_000 },
+            { name: "7 d", spanHours: 168, usedPct: 20, weightedPerPct: 100_000 },
+          ],
+        },
+      ],
+    },
+    "h2",
+    "lab",
+  );
+  const calib = buildQuotaCalib([h1, h2]);
+  // Single account: exact w / wPerPct
+  const single = estimateQuotaShare({ "h1/a_1": 250_000 }, calib);
+  assert.deepEqual(single.short, { name: "5 h", pct: 25, pooled: false });
+  assert.deepEqual(single.long, { name: "7 d", pct: 2.5, pooled: false });
+  // Two accounts: pooled capacity (600k + 200k) / (100k + 100k) = 4 % of combined 7 d
+  const pooled = estimateQuotaShare({ "h1/a_1": 600_000, "h2/a_2": 200_000 }, calib);
+  assert.deepEqual(pooled.long, { name: "7 d", pct: 4, pooled: true });
+  assert.equal(primaryQuotaEst(single, "today")?.name, "5 h");
+  assert.equal(primaryQuotaEst(single, "7d")?.name, "7 d");
+  assert.deepEqual(decodeUsageQuota(null, "h", "x"), { hostId: "h", host: "x", accounts: [] });
+});
+
+test("V0.usage-quota: formatQuotaPct and formatQuotaTag stay readable from tiny to multi-window", () => {
+  assert.equal(formatQuotaPct(0), "0%");
+  assert.equal(formatQuotaPct(0.02), "<0.1%");
+  assert.equal(formatQuotaPct(1.44), "1.4%");
+  assert.equal(formatQuotaPct(61.4), "61%");
+  assert.equal(formatQuotaPct(240), "2.4×");
+  assert.equal(formatQuotaTag({ name: "7 d", pct: 61 }), "~61% of 7 d");
+  assert.equal(formatQuotaTag({ name: "7 d", pct: 240 }), "~2.4× 7 d");
+});
+
+test("V0.usage-quota: mergeUsage tracks per-account weighted totals when account is in the rollup", () => {
+  const h: HostUsage = {
+    hostId: "h1",
+    host: "desk",
+    groups: [
+      { key: { model: "claude-opus-5-5", account: "a_1" }, input: 100, output: 10, weighted: 250 },
+      { key: { model: "claude-opus-5-5", account: "a_2" }, input: 50, output: 5, weighted: 125 },
+    ],
+    names: {},
+  };
+  const rows = mergeUsage([h], "model");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].weighted, 375);
+  assert.deepEqual(rows[0].byAccount, { "h1/a_1": 250, "h1/a_2": 125 });
+});
