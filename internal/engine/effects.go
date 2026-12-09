@@ -62,6 +62,14 @@ func (e *Engine) runEffect(threadID string, ef core.Effect) {
 func (e *Engine) land(threadID string, r core.EffectResult) {
 	if _, err := e.Apply(core.Input{Source: core.FromEffect(r.Effect.ID), Kind: core.KindEffectResult, Thread: threadID, Args: r}); err != nil {
 		log.Printf("thread %s: result of effect %s: %v", threadID, r.Effect.ID, err)
+		return
+	}
+	// V0.merge-settle-land-race: kick the PR poller only after effect.result
+	// has landed so an immediate MERGED observation cannot race ahead of it.
+	if r.Effect.Kind == core.EffectRun && r.Effect.Request != nil && e.OnPR != nil {
+		if fx := core.FyrEffects[r.Effect.Request.Action]; fx != nil && fx.OnPR {
+			e.OnPR(threadID)
+		}
 	}
 }
 
@@ -156,11 +164,6 @@ func (e *Engine) runFyr(threadID string, req core.EffectReq, id string) (ok bool
 		return false, "The thread is gone.", false
 	}
 	fx := core.FyrEffects[req.Action]
-	defer func() {
-		if fx != nil && fx.OnPR && e.OnPR != nil {
-			e.OnPR(threadID)
-		}
-	}()
 	switch {
 	case fx == nil:
 		return false, fmt.Sprintf("Fyr has no effect %q.", req.Action), false
