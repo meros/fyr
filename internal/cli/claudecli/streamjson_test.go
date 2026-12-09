@@ -29,7 +29,7 @@ func TestStreamJSONTranslate(t *testing.T) {
 		want []cli.Event
 	}{
 		{"init", `{"type":"system","subtype":"init","session_id":"s1","model":"opus"}`,
-			[]cli.Event{cli.TurnStarted{}, cli.SessionStarted{SessionID: "s1", Model: "opus"}}},
+			[]cli.Event{cli.TurnStarted{}, cli.SessionStarted{SessionID: "s1", Model: "opus", Reads: cli.ReadsAtStep}}},
 		{"retry", `{"type":"system","subtype":"api_retry","attempt":2,"retry_delay_ms":1500,"error":"overloaded"}`,
 			[]cli.Event{cli.Retry{Attempt: 2, Delay: 1500 * time.Millisecond, Error: "overloaded"}}},
 		{"other system", `{"type":"system","subtype":"compact_boundary"}`, nil},

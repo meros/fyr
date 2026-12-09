@@ -115,3 +115,24 @@ test("V0.33 a read message without its read event keeps its place", () => {
   assert.equal(m.delivery, "read");
   assert.equal(m.pending, false);
 });
+
+test("decision 0048: a message the agent has but has not read says Next step, and Waiting says when the CLI reads it", () => {
+  const items = buildConversation([
+    ev("user", { id: "s1", text: "use the other API" }),
+    state("s1", "accepted"),
+    ev("user", { id: "s2", text: "and skip the build" }),
+    state("s2", "queued"),
+    say("Still going"),
+  ]);
+  const u = users(items);
+  assert.deepEqual(
+    u.map((x) => [x.delivery, x.pending]),
+    [
+      ["accepted", true],
+      ["queued", true],
+    ],
+  );
+  assert.deepEqual(u.map((x) => deliveryLabel(x, "step")), ["Next step", "Waiting"]);
+  assert.deepEqual(u.map((x) => deliveryLabel(x, "turn")), ["Next step", "Waiting for the turn to end"]);
+  assert.equal(deliveryLabel(u[1]), "Waiting", "a session that has not said keeps today's word");
+});

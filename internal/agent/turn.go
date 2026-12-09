@@ -133,6 +133,8 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		switch e.State {
 		case cli.Queued:
 			m.delivered(s, e.MessageID, "queued")
+		case cli.Accepted:
+			m.delivered(s, e.MessageID, "accepted") // decision 0048
 		case cli.Started:
 			m.mu.Lock()
 			queuedStarted(s, e.MessageID) // V0.usage-ledger
@@ -185,7 +187,7 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		m.mu.Lock()
 		s.model = e.Model // V0.usage-ledger
 		m.mu.Unlock()
-		m.observe(s.thread, core.KindSession, core.SessionArgs{SessionID: e.SessionID, Model: e.Model})
+		m.observe(s.thread, core.KindSession, core.SessionArgs{SessionID: e.SessionID, Model: e.Model, Reads: string(e.Reads)})
 	case cli.Plan:
 		// V0.agent-plan: the main agent's own steps, whatever CLI keeps them.
 		a := core.PlanArgs{}

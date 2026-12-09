@@ -5,7 +5,7 @@ import { useApi } from "./api-context.ts";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createContext } from "preact";
 import { reducedMotion } from "./motion-ui.tsx";
-import type { FyrEvent, Thread } from "./types.ts";
+import type { FyrEvent, Reads, Thread } from "./types.ts";
 import { conversationCache, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "./icons.tsx";
@@ -36,6 +36,8 @@ import { SentComments } from "./diff-comments-ui.tsx";
 interface DeliveryActions {
   cancel(messageId: string): Promise<unknown>;
   resend(args: SendArgs): Promise<unknown>;
+  /** decision 0048: when the thread's session reads a message sent during a turn */
+  reads?: Reads;
 }
 const DeliveryCtx = createContext<DeliveryActions | null>(null);
 
@@ -345,12 +347,12 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
 function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
   const acts = useContext(DeliveryCtx);
   const [busy, setBusy] = useState(false);
-  const word = deliveryLabel(it);
+  const word = deliveryLabel(it, acts?.reads);
   if (!word) return null;
   const gone = it.delivery === "cancelled" || it.delivery === "lost";
   return (
     <div class={`dl${it.from ? " from" : ""}`}>
-      <span>{busy ? "Cancelling…" : word}</span>
+      <span title={it.delivery === "accepted" ? "The agent has this message and reads it when its current step ends; it can no longer be taken back" : undefined}>{busy ? "Cancelling…" : word}</span>
       {it.delivery === "queued" && it.id && acts && (
         <button
           class="dlb"

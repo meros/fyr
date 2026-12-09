@@ -19,6 +19,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -91,6 +94,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -163,6 +169,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -235,6 +244,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "pinnedAt": "2026-01-01T00:00:06Z",
         "rev": 1,
@@ -308,6 +320,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -380,6 +395,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -459,6 +477,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -531,6 +552,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -623,6 +647,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -695,6 +722,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "archivedAt": "2026-01-01T00:00:12Z",
         "rev": 1,
@@ -776,6 +806,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -848,6 +881,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "pinnedAt": "2026-01-01T00:00:14Z",
         "rev": 1,
@@ -921,6 +957,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -1000,6 +1039,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -1096,6 +1138,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "rev": 1,
         "attention": {
@@ -1192,6 +1237,9 @@
         "summary": "echo: hello",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:03Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:03Z",
         "shelvedAt": "2026-01-01T00:00:19Z",
         "rev": 1,
@@ -1288,6 +1336,9 @@
         "summary": "echo: unread snooze",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:22Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:22Z",
         "rev": 1,
         "attention": {
@@ -1379,6 +1430,9 @@
         "summary": "echo: unread snooze",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:22Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:22Z",
         "rev": 1,
         "attention": {
@@ -1490,6 +1544,9 @@
         "summary": "echo: unread archive",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:26Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:26Z",
         "rev": 1,
         "attention": {
@@ -1581,6 +1638,9 @@
         "summary": "echo: unread archive",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:26Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:26Z",
         "archivedAt": "2026-01-01T00:00:27Z",
         "rev": 1,
@@ -1681,6 +1741,9 @@
         "summary": "echo: unread settle",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:30Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:30Z",
         "rev": 1,
         "attention": {
@@ -1772,6 +1835,9 @@
         "summary": "echo: unread settle",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:30Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:30Z",
         "rev": 1,
         "attention": {
@@ -1873,6 +1939,9 @@
         "summary": "echo: x",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:34Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:35Z",
         "decisions": [
           {
@@ -2008,6 +2077,9 @@
         "summary": "echo: x",
         "runEnds": 1,
         "runEndedAt": "2026-01-01T00:00:38Z",
+        "conduct": {
+          "reads": "step"
+        },
         "activityAt": "2026-01-01T00:00:39Z",
         "offers": [
           {

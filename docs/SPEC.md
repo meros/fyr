@@ -491,7 +491,8 @@ type Conversation = {
   tasks?: Task[];                  // native subagents and background tasks (V0.16)
   failure?: { class: FailureClass; message: string; at: Time };
   runEnds?: number;                // runs that ended; `runEnded` Rules compare with it (7.2)
-  outbox?: { id: string; state: "sent" | "queued" }[];   // messages the agent has not read (V0.33)
+  outbox?: { id: string; state: "sent" | "queued" | "accepted" }[];   // messages the agent has not read (V0.33, decision 0048)
+  conduct?: { reads?: "step" | "turn" };   // when the session reads a message sent during a turn (decision 0048)
   handover?: { to: string; model?: string; at: Time };    // a move to another provider that runs (V0.45)
 };
 
@@ -505,7 +506,7 @@ type FailureClass = "api" | "auth" | "mcp" | "process" | "restart" | "error";
 - **Failure classes.** The agent manager reads `api`, `auth`, `mcp` and `error` from the CLI's result text; `process` is a process that ended or could not be written to; `restart` is 3.3 Restart. A failed deploy is no failure class: its rollback reaches the thread as the deploy effect's result (5.10).
 
 - **Tasks.** A thread with no live run and at least one running task is `waiting` (6.1). When the process ends or the host restarts, running tasks become `stopped`.
-- **Outbox.** A message is `sent` or `queued` while unread. `read`, `cancelled` and `lost` remove it from the outbox; the `message.state` event records them.
+- **Outbox.** A message is `sent`, `queued` or `accepted` while unread (`accepted`: the agent has it and reads it at its next step, and it can no longer be cancelled; decision 0048). `read`, `cancelled` and `lost` remove it from the outbox; the `message.state` event records them.
 - **Restart (V0.6).** The Input `host.restarted` marks every message in the outbox `lost`, ends a handover with an error, and makes a live run or an open question `failed` with class `restart`. Effect Decisions stay open, because they do not need the process (5.10).
 - **Handover (V0.45).** While `handover` is set, `thread.send` is unavailable ("Wait for the handover to finish").
 

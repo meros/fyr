@@ -713,7 +713,7 @@ func checkOutboxInvalid(t *Thread) string {
 			probs = append(probs, fmt.Sprintf("duplicate outbox id %s", m.ID))
 		}
 		seen[m.ID] = true
-		if m.State != "sent" && m.State != "queued" {
+		if !Unread(m.State) {
 			probs = append(probs, fmt.Sprintf("outbox %s has terminal/invalid state %q", m.ID, m.State))
 		}
 	}

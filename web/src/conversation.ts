@@ -5,7 +5,7 @@ import { tildePath } from "./paths.ts";
 
 import type { HostId } from "./hostid.ts";
 import { actionEventLine, changeEventLine } from "./offers.ts";
-import type { Failure, FyrEvent } from "./types.ts";
+import type { Failure, FyrEvent, Reads } from "./types.ts";
 import { taskEventText } from "./tasks.ts";
 import { toldLine } from "./undeclared.ts";
 import { previewCard, type PreviewCard } from "./previews.ts";
@@ -63,7 +63,7 @@ export function agentPrompt(c: ToolCall): string {
 }
 
 /** SPEC 0.5 V0.33: where a message is on its way to the agent; "" for messages from before tracking. */
-type Delivery = "" | "sent" | "queued" | "read" | "cancelled" | "lost" | "held";
+type Delivery = "" | "sent" | "queued" | "accepted" | "read" | "cancelled" | "lost" | "held";
 
 /** V0.41: when the event arrived and which run it belongs to (undefined outside a run). */
 interface ItemMeta {
@@ -308,7 +308,7 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           const it = held.get(str(e.data?.id));
           const st = str(e.data?.state);
           if (!it) break;
-          if (st === "queued") it.delivery = "queued";
+          if (st === "queued" || st === "accepted") it.delivery = st;
           else if (st === "read" || st === "cancelled" || st === "lost") {
             it.delivery = st;
             held.delete(it.id!);
@@ -548,11 +548,15 @@ function grewFrom(prev: readonly FyrEvent[], next: readonly FyrEvent[]): boolean
   return true;
 }
 
-/** V0.33: the quiet word under a message: Waiting, Sent, Read (the last read one only), Cancelled, Not delivered. */
-export function deliveryLabel(it: Extract<Item, { kind: "user" }>): string {
+/** V0.33: the quiet word under a message: Waiting, Next step, Sent, Read (the last read one only), Cancelled, Not delivered.
+ *  Decision 0048: reads is when the thread's session takes a message sent during a turn; a CLI that reads it only
+ *  once the turn ended says so, so the same Waiting does not promise the next step on every CLI. */
+export function deliveryLabel(it: Extract<Item, { kind: "user" }>, reads?: Reads): string {
   switch (it.delivery) {
     case "queued":
-      return "Waiting";
+      return reads === "turn" ? "Waiting for the turn to end" : "Waiting";
+    case "accepted":
+      return "Next step";
     case "held":
       return "Kept for the quota reset";
     case "sent":

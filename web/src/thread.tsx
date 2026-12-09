@@ -266,7 +266,7 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
           onEarlier={onEarlier}
           cwd={t.cwd}
           host={t.hostId}
-          delivery={{ cancel: async (messageId) => run("thread.cancelMessage", { messageId }), resend: send }}
+          delivery={{ cancel: async (messageId) => run("thread.cancelMessage", { messageId }), resend: send, reads: t.conduct.reads }}
           cards={{ t, onRun: run }}
         />
       )}

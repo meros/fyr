@@ -220,7 +220,7 @@ type (
 		IDs   []string
 		Since *time.Time
 	}
-	SessionArgs struct{ SessionID, Model string }
+	SessionArgs struct{ SessionID, Model, Reads string }
 	// PlanArgs is agent.plan's: the agent's whole list of steps now.
 	PlanArgs struct{ Steps []PlanStep }
 	// DigestArgs is one stream message's digest (agent/digest.go).
@@ -445,7 +445,7 @@ func init() {
 				}
 				if d, ok := ev.Data.(map[string]any); ok {
 					if id, _ := d["id"].(string); id != "" {
-						if st, _ := d["state"].(string); st != "" && st != "sent" && st != "queued" {
+						if st, _ := d["state"].(string); st != "" && !Unread(st) {
 							SetOutbox(r.T, id, st)
 						}
 					}
@@ -615,6 +615,9 @@ func init() {
 			}
 			if a.Model != "" && r.T.Model == "" {
 				r.T.Model = a.Model
+			}
+			if a.Reads != "" { // decision 0048: the session now running says
+				r.T.Conduct.Reads = a.Reads
 			}
 			return Result{}, nil
 		}},
