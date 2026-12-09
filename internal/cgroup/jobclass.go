@@ -48,7 +48,11 @@ func (j *Jobs) Reset(class string) bool { return j.costTable().Reset(class) }
 // the heavy command of its hold, or the one it named while waiting (within
 // seenFor), else the slot's kind.
 func (j *Jobs) ClassOf(thread, kind string) string {
+	if j == nil {
+		return kind
+	}
 	j.mu.Lock()
+	j.load()
 	c := ""
 	if h := j.holds[thread]; h != nil && h.class != "" {
 		c = h.class

@@ -369,8 +369,16 @@ func (s *Sampler) Tick() {
 		return
 	}
 	// Decision 0029 S3: the project names ClassOf reads under the pool's
-	// lock, asked here outside every lock.
+	// lock, asked here outside every lock, before JobGroups.Tick sizes holds.
 	snap := s.Slots.Snapshot()
+	owners := make([]string, 0, len(snap.Held)+len(snap.Waiting))
+	for _, h := range snap.Held {
+		owners = append(owners, h.Owner)
+	}
+	for _, h := range snap.Waiting {
+		owners = append(owners, h.Owner)
+	}
+	s.Jobs.RefreshProjects(owners)
 	// Decision 0029 S5: the holders' jobs in their own cgroups.
 	if c := s.control(); c != nil {
 		held := make([]string, 0, len(snap.Held))
@@ -381,11 +389,6 @@ func (s *Sampler) Tick() {
 		}
 		c.Tick(held)
 	}
-	owners := make([]string, 0, len(snap.Held)+len(snap.Waiting))
-	for _, h := range append(snap.Held, snap.Waiting...) {
-		owners = append(owners, h.Owner)
-	}
-	s.Jobs.RefreshProjects(owners)
 	rates := map[string]*float64{}
 	var trees map[string]reading
 	at := s.now()

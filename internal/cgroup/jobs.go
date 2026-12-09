@@ -28,6 +28,15 @@ import (
 // jobsKey is where the records are kept in the store's KV table.
 const jobsKey = "slot-jobs"
 
+// seenKey is where the threads' newest heavy-command classes are kept in
+// the store's KV table (V0.job-class-restart, V0.persist-runtime-state).
+const seenKey = "slot-seen"
+
+type savedSeen struct {
+	Class string    `json:"class"`
+	At    time.Time `json:"at"`
+}
+
 // KeepJobs is how many records are kept.
 const KeepJobs = 200
 
@@ -173,6 +182,55 @@ func (j *Jobs) load() {
 			j.recs = nil
 		}
 	}
+	if raw, _ := j.KV.GetKV(seenKey); raw != "" {
+		var m map[string]savedSeen
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			log.Printf("jobs: stored seen classes unreadable, starting empty: %v", err)
+		} else {
+			now := j.now()
+			for th, s := range m {
+				if s.Class != "" && now.Sub(s.At) < seenFor {
+					j.seen[th], j.seenAt[th] = s.Class, s.At
+				}
+			}
+		}
+	}
+}
+
+func (j *Jobs) marshalSeenLocked(now time.Time) string {
+	m := make(map[string]savedSeen, len(j.seen))
+	for th, c := range j.seen {
+		if c == "" {
+			continue
+		}
+		at := j.seenAt[th]
+		if j.holds[th] == nil && now.Sub(at) >= seenFor {
+			continue
+		}
+		m[th] = savedSeen{Class: c, At: at.UTC()}
+	}
+	if len(m) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func (j *Jobs) saveSeen(now time.Time) {
+	if j.KV == nil {
+		return
+	}
+	j.saveMu.Lock()
+	defer j.saveMu.Unlock()
+	j.mu.Lock()
+	raw := j.marshalSeenLocked(now)
+	j.mu.Unlock()
+	if err := j.KV.SetKV(seenKey, raw); err != nil {
+		log.Printf("jobs: store seen: %v", err)
+	}
 }
 
 // Saw tells the tracker that thread ran a heavy command of class (the gate
@@ -183,14 +241,16 @@ func (j *Jobs) Saw(thread, class string) {
 		return
 	}
 	j.mu.Lock()
-	defer j.mu.Unlock()
 	j.load()
+	now := j.now()
 	if h := j.holds[thread]; h != nil {
 		h.class = class
-		h.active = j.now()
+		h.active = now
 	}
-	j.seen[thread], j.seenAt[thread] = class, j.now()
+	j.seen[thread], j.seenAt[thread] = class, now
 	j.publishLocked()
+	j.mu.Unlock()
+	j.saveSeen(now)
 }
 
 func (j *Jobs) now() time.Time {
@@ -379,7 +439,11 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 		}
 		r, hasDir := reads[sh.Owner]
 		if h == nil {
-			h = &hold{kind: sh.Kind, since: sh.Since, last: now, active: now, class: j.seen[sh.Owner]}
+			cls := ""
+			if s, ok := j.seen[sh.Owner]; ok && now.Sub(j.seenAt[sh.Owner]) < seenFor {
+				cls = s
+			}
+			h = &hold{kind: sh.Kind, since: sh.Since, last: now, active: now, class: cls}
 			if r := rates[sh.Owner]; r != nil {
 				h.base = min(*r, baselineMax)
 			}
@@ -436,10 +500,18 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 			done = append(done, ended{owner, h})
 		}
 	}
+	seenDirty := false
+	for owner, h := range j.holds {
+		if h.class != "" && (j.seen[owner] != h.class || now.Sub(j.seenAt[owner]) >= seenFor/2) {
+			j.seen[owner], j.seenAt[owner] = h.class, now
+			seenDirty = true
+		}
+	}
 	for th, at := range j.seenAt {
 		if !live[th] && now.Sub(at) >= seenFor {
 			delete(j.seen, th)
 			delete(j.seenAt, th)
+			seenDirty = true
 		}
 	}
 	for th, m := range j.marks {
@@ -452,6 +524,9 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 	}
 	j.publishLocked()
 	j.mu.Unlock()
+	if seenDirty {
+		j.saveSeen(now)
+	}
 	for _, f := range peaks {
 		if f != nil {
 			f.Close() // a concurrent tick made the hold first
