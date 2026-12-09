@@ -30,20 +30,30 @@ const (
 // muted on its card, never in Needs you.
 const CauseWaiting = "waiting"
 
+// MissingChecksGrace is how long a merge ask blocked only by required checks
+// that have not reported yet waits before closing (V0.missing-checks-grace).
+// A fast status check can pass before slower required workflows queue; the
+// grace is measured by the PR read's CheckedAt from the ask's CreatedAt so a
+// stale snapshot from within the grace window never closes the ask prematurely.
+const MissingChecksGrace = 3 * time.Minute
+
 // isMergeAsk reports whether d is an agent's merge ask.
 func isMergeAsk(d Decision) bool {
 	return d.Kind == DecisionEffect && d.Effect != nil && d.Effect.Action == FyrMerge
 }
 
-// mergeGate is what the merge ask req may do now, why, and the agent's
+// mergeGate is what the merge ask d may do now, why, and the agent's
 // next step for a close: open when the merge can run (checks pass, or the
 // repo has no CI, and GitHub can merge); wait while CI has not passed on
-// the asked head or GitHub has not computed the merge state; close when CI
-// failed, the head moved, its base is another open PR's head
-// (V0.stacked-merge-ask), or GitHub will not merge it (a conflict, a
-// review, the branch rules). A merge state Fyr never read ("") does not
-// hold the ask: the runner reads GitHub again before it merges (V0.112).
-func mergeGate(t *Thread, req *EffectReq) (askGate, string, string) {
+// the asked head, GitHub has not computed the merge state, or required
+// checks have not reported yet within MissingChecksGrace
+// (V0.missing-checks-grace); close when CI failed, the head moved, its base
+// is another open PR's head (V0.stacked-merge-ask), or GitHub will not
+// merge it (a conflict, a review, the branch rules). A merge state Fyr
+// never read ("") does not hold the ask unless MissingChecks is non-empty:
+// the runner reads GitHub again before it merges (V0.112).
+func mergeGate(t *Thread, d Decision) (askGate, string, string) {
+	req := d.Effect
 	url, _ := req.Args["pr"].(string)
 	head, _ := req.Args["head"].(string)
 	c := changeByPR(t, url)
@@ -79,10 +89,46 @@ func mergeGate(t *Thread, req *EffectReq) (askGate, string, string) {
 	case "BEHIND":
 		return gateClose, "it is behind " + base + " and the branch rules require it to be up to date", "rebase on " + base + " and push"
 	case "BLOCKED":
+		if missingChecksWaiting(p, d.CreatedAt) {
+			return gateWait, "Waiting for CI: required checks have not reported yet", ""
+		}
+		why, next := blockedWhy(p)
+		return gateClose, why, next
+	}
+	if len(p.MissingChecks) > 0 {
+		// V0.missing-checks-grace: never open while MissingChecks is non-empty.
+		if missingChecksWaiting(p, d.CreatedAt) {
+			return gateWait, "Waiting for CI: required checks have not reported yet", ""
+		}
 		why, next := blockedWhy(p)
 		return gateClose, why, next
 	}
 	return gateOpen, "", ""
+}
+
+// missingChecksOnly reports whether a PR is blocked only by required checks
+// that have not reported yet (no missing review/approval and no required
+// unresolved review threads).
+func missingChecksOnly(p *PR) bool {
+	if len(p.MissingChecks) == 0 {
+		return false
+	}
+	if p.Review == "REVIEW_REQUIRED" || (p.Approvals > 0 && p.Review != "APPROVED") {
+		return false
+	}
+	if p.ThreadResolution && p.UnresolvedThreads > 0 {
+		return false
+	}
+	return true
+}
+
+// missingChecksWaiting reports whether p is within MissingChecksGrace of
+// heldAt, measured by the PR read's CheckedAt (V0.missing-checks-grace).
+func missingChecksWaiting(p *PR, heldAt time.Time) bool {
+	if !missingChecksOnly(p) || heldAt.IsZero() || p.CheckedAt == nil {
+		return false
+	}
+	return p.CheckedAt.Before(heldAt.Add(MissingChecksGrace))
 }
 
 func baseName(p *PR) string {
@@ -264,7 +310,7 @@ func failedNames(names []string) string {
 // now, held while CI runs, and refused with the reason when it cannot
 // merge at all.
 func openMergeAsk(t *Thread, d Decision) (Result, error) {
-	switch g, why, next := mergeGate(t, d.Effect); g {
+	switch g, why, next := mergeGate(t, d); g {
 	case gateClose:
 		return Result{}, fmt.Errorf("Fyr does not ask the owner to merge: %s. Next: %s; then ask again", why, next)
 	case gateWait:
@@ -295,7 +341,7 @@ func gateMergeAsks(t *Thread, now time.Time) []Event {
 			evs = append(evs, voidClosed(d, why, done))
 			continue
 		}
-		switch g, why, next := mergeGate(t, d.Effect); g {
+		switch g, why, next := mergeGate(t, d); g {
 		case gateWait:
 			held = append(held, d)
 		case gateClose:
@@ -312,7 +358,7 @@ func gateMergeAsks(t *Thread, now time.Time) []Event {
 			keep = append(keep, d)
 			continue
 		}
-		switch g, why, next := mergeGate(t, d.Effect); g {
+		switch g, why, next := mergeGate(t, d); g {
 		case gateWait:
 			held = append(held, d)
 			evs = append(evs, Event{"decision.held", map[string]any{"decision": d, "why": why}})
@@ -339,7 +385,7 @@ func heldNeed(t *Thread, c *Change) *Need {
 			continue
 		}
 		head, _ := d.Effect.Args["head"].(string)
-		_, why, _ := mergeGate(t, d.Effect)
+		_, why, _ := mergeGate(t, d)
 		if why == "" {
 			why = "Waiting for CI"
 		}
