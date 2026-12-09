@@ -126,6 +126,12 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 	}
 	kind, _ := upd["sessionUpdate"].(string)
 	switch kind {
+	case "agent_message_chunk", "agent_thought_chunk", "tool_call":
+		// V0.agy-prompt-steer: output after the end of a step is the next
+		// step, which has read the steers the agent had.
+		c.releaseAccepted()
+	}
+	switch kind {
 	case "agent_message_chunk":
 		if content, _ := upd["content"].(map[string]any); content != nil {
 			if t, _ := content["text"].(string); t != "" {
@@ -190,6 +196,14 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			// while commands or subagents run; flush the note right away without
 			// closing the turn. A reattached prompted turn (reattachActive) waits
 			// for its JSON-RPC stopReason response rather than settling on silence.
+			flush = true
+		}
+		if c.turnRunning && len(c.accepted) > 0 {
+			// V0.agy-prompt-steer: the agent ends a step with usage_update and
+			// reads a steer only after the step it was on. The reply so far
+			// is that step's: it stands before the steer, not merged with the
+			// reply that follows it.
+			c.stepEnded = true
 			flush = true
 		}
 		c.mu.Unlock()

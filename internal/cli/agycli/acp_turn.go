@@ -23,13 +23,51 @@ type queuedPrompt struct {
 	content []cli.Msg
 }
 
+// promptAnswer is a session/prompt's answer, for the prompt numbered gen.
+type promptAnswer struct {
+	gen uint64
+	res cli.Msg
+	seq int64
+	err error
+}
+
 // SendUser enqueues a user message for the session's prompt worker and emits
 // command_lifecycle ("queued") immediately when a turn is already running.
+// An agent that steers (V0.agy-prompt-steer) gets a message sent during a
+// turn at once, as another prompt: it is accepted, and read when the step
+// the agent is on ends.
 func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
+	c.promptMu.Lock()
+	defer c.promptMu.Unlock()
 	c.mu.Lock()
 	if c.inputClosed {
 		c.mu.Unlock()
 		return fmt.Errorf("session input is closed")
+	}
+	if c.canSteerLocked(content) {
+		if !c.turnRunning {
+			// A turn the agent started by itself, or one begun before a
+			// restart: the steer becomes its prompt, and its answer ends it.
+			c.turnRunning = true
+			c.reattachActive = false
+			c.unsolicitedActive = false
+			c.unsolicitedInterrupted = false
+			c.cancelSettleLocked()
+			c.turnStart = time.Now()
+		}
+		gen := c.beginPromptLocked(uuid, true)
+		sid := c.sessionID
+		c.mu.Unlock()
+		// Accepted before the write: the agent's answer to the prompt (and
+		// the step that reads it) can only come after it, so "read" never
+		// overtakes "accepted". A write that fails means the process is gone,
+		// and the message ends lost as any unread one does.
+		if uuid != "" {
+			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Accepted})
+		}
+		c.writePrompt(gen, sid, content, nil)
+		c.signalWorker()
+		return nil
 	}
 	busy := c.turnRunning || c.reattachActive || c.unsolicitedActive || len(c.queue) > 0
 	c.queue = append(c.queue, queuedPrompt{uuid: uuid, content: content})
@@ -39,6 +77,84 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 	}
 	c.signalWorker()
 	return nil
+}
+
+// canSteerLocked: the message goes to the agent now, as a steer of the turn
+// it runs (V0.agy-prompt-steer). Not behind a queued message (order), and
+// not a /command, which the agent runs as a turn of its own.
+func (c *acpSession) canSteerLocked(content []cli.Msg) bool {
+	return c.steers && c.sessionID != "" && len(c.queue) == 0 && !slashCommand(content) &&
+		(c.turnRunning || c.unsolicitedActive || c.reattachActive)
+}
+
+func slashCommand(content []cli.Msg) bool {
+	for _, b := range content {
+		if b["type"] == "text" {
+			t, _ := b["text"].(string)
+			return strings.HasPrefix(strings.TrimSpace(t), "/")
+		}
+	}
+	return false
+}
+
+// beginPromptLocked numbers a prompt of the turn and makes it the newest,
+// the one whose answer ends the turn. A steer's message is accepted until
+// the agent's next step.
+func (c *acpSession) beginPromptLocked(uuid string, steer bool) uint64 {
+	c.promptGen++
+	c.newest = c.promptGen
+	if uuid != "" {
+		c.turnCommands = append(c.turnCommands, uuid)
+		if steer {
+			c.accepted = append(c.accepted, uuid)
+			c.stepEnded = false
+		}
+	}
+	return c.promptGen
+}
+
+// writePrompt writes prompt gen and brings its answer to the worker. The
+// caller holds promptMu from numbering the prompt to here, so the newest
+// number is the last prompt the agent got. onWritten runs once it is out: a
+// turn is announced there, so an Interrupt reaches the agent after the
+// prompt it cancels (V0.agy-interrupt-before-prompt).
+func (c *acpSession) writePrompt(gen uint64, sid string, content []cli.Msg, onWritten func()) {
+	wait, err := c.writeRequest("session/prompt", cli.Msg{
+		"sessionId": sid,
+		"prompt":    convertPromptBlocks(content),
+	}, true)
+	if err == nil && onWritten != nil {
+		onWritten()
+	}
+	go func() {
+		a := promptAnswer{gen: gen, err: err}
+		if err == nil {
+			a.res, a.seq, a.err = wait(context.Background())
+		}
+		select {
+		case c.answers <- a:
+		case <-c.workerDone:
+		}
+	}()
+}
+
+// releaseAccepted: the agent ended the step it was on and goes on, so it has
+// read the steers it was given (V0.agy-prompt-steer).
+func (c *acpSession) releaseAccepted() {
+	c.mu.Lock()
+	if !c.stepEnded || len(c.accepted) == 0 {
+		c.mu.Unlock()
+		return
+	}
+	ids := c.accepted
+	c.accepted = nil
+	c.stepEnded = false
+	c.mu.Unlock()
+	c.emitMu.Lock()
+	for _, id := range ids {
+		c.emit(0, cli.Delivery{MessageID: id, State: cli.Started})
+	}
+	c.emitMu.Unlock()
 }
 
 // CancelMessage withdraws a queued user message before it starts executing.
@@ -164,6 +280,38 @@ func (c *acpSession) promptWorker() {
 
 	for {
 		c.mu.Lock()
+		if c.turnRunning {
+			// A turn runs: wait for the newest prompt's answer. An older
+			// prompt's answer (a steer superseded it) ends nothing.
+			c.mu.Unlock()
+			stopTimer()
+			var a promptAnswer
+			select {
+			case a = <-c.answers:
+			case <-c.readDone:
+				a.err = fmt.Errorf("process exited")
+			}
+			if a.err != nil && isClosed(c.readDone) {
+				// The process exited: read() closes Out and reports Err. A
+				// result here would be a made-up one, and read() waits for this
+				// worker before it closes Out (V0.review-hangs (9)).
+				c.mu.Lock()
+				c.turnRunning = false
+				c.mu.Unlock()
+				return
+			}
+			c.mu.Lock()
+			if a.gen != c.newest {
+				c.mu.Unlock()
+				c.HandledSeq(a.seq)
+				continue
+			}
+			c.mu.Unlock()
+			if c.endTurn(a) {
+				return
+			}
+			continue
+		}
 		if c.settleArmed {
 			now := time.Now()
 			if !now.Before(c.settleDeadline) {
@@ -224,6 +372,16 @@ func (c *acpSession) promptWorker() {
 			c.mu.Unlock()
 			return
 		}
+		// Number and write the turn's prompt under promptMu (lock order
+		// promptMu -> mu), as a steer is (V0.agy-prompt-steer).
+		c.mu.Unlock()
+		c.promptMu.Lock()
+		c.mu.Lock()
+		if len(c.queue) == 0 || c.turnRunning || c.reattachActive || c.unsolicitedActive {
+			c.mu.Unlock()
+			c.promptMu.Unlock()
+			continue
+		}
 		item := c.queue[0]
 		c.queue = c.queue[1:]
 		c.turnRunning = true
@@ -238,9 +396,14 @@ func (c *acpSession) promptWorker() {
 		model := c.currentModel
 		needInit := !c.initEmitted
 		c.initEmitted = true
+		reads := cli.ReadsAtTurnEnd
+		if c.steers {
+			reads = cli.ReadsAtStep
+		}
+		c.turnStart = time.Now()
+		gen := c.beginPromptLocked(item.uuid, false)
 		c.mu.Unlock()
 		stopTimer()
-
 		var startedOnce sync.Once
 		started := func() {
 			startedOnce.Do(func() {
@@ -248,52 +411,52 @@ func (c *acpSession) promptWorker() {
 					c.emit(0, cli.Delivery{MessageID: item.uuid, State: cli.Started}, cli.TurnStarted{})
 				}
 				if needInit && sid != "" {
-					c.emit(0, cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model, Reads: cli.ReadsAtTurnEnd})
+					c.emit(0, cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model, Reads: reads})
 				}
 			})
 		}
-		start := time.Now()
-		res, respSeq, err := c.requestOn(context.Background(), "session/prompt", cli.Msg{
-			"sessionId": sid,
-			"prompt":    convertPromptBlocks(item.content),
-		}, true, started)
-		durMs := time.Since(start).Milliseconds()
-		if err != nil && isClosed(c.readDone) {
-			// The process exited: read() closes Out and reports Err. A
-			// result here would be a made-up one, and read() waits for this
-			// worker before it closes Out (V0.review-hangs (9)).
-			c.mu.Lock()
-			c.turnRunning = false
-			c.mu.Unlock()
-			return
-		}
-
-		// Flush any trailing assistant text, promote any still-open background
-		// tools, and emit result atomically under emitMu so a subsequent
-		// reactive-wakeup notification cannot interleave before result.
-		end := turnEnd{err: err, seq: respSeq, held: true, command: item.uuid, durMs: durMs, timed: true}
-		if err == nil {
-			end.stopReason, _ = res["stopReason"].(string)
-			end.usage, _ = res["usage"].(map[string]any)
-		}
-		c.emitMu.Lock()
-		c.mu.Lock()
-		c.takeTurnLocked(&end)
-		c.turnRunning = false
-		shouldClose := c.inputClosed && len(c.queue) == 0
-		c.mu.Unlock()
-		c.closeTurn(end)
-		c.emitMu.Unlock()
-		if shouldClose {
-			if sid != "" {
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				_, _ = c.request(ctx, "session/close", cli.Msg{"sessionId": sid})
-				cancel()
-			}
-			_ = c.Pipe().CloseInput()
-			return
-		}
+		c.writePrompt(gen, sid, item.content, started)
+		c.promptMu.Unlock()
 	}
+}
+
+// endTurn closes the turn with its newest prompt's answer, and closes the
+// session when its input is closed and nothing waits (true: the worker ends).
+func (c *acpSession) endTurn(a promptAnswer) bool {
+	// Flush any trailing assistant text, promote any still-open background
+	// tools, and emit result atomically under emitMu so a subsequent
+	// reactive-wakeup notification cannot interleave before result.
+	c.mu.Lock()
+	durMs := time.Since(c.turnStart).Milliseconds()
+	sid := c.sessionID
+	c.mu.Unlock()
+	end := turnEnd{err: a.err, seq: a.seq, held: true, durMs: durMs, timed: true}
+	if a.err == nil {
+		end.stopReason, _ = a.res["stopReason"].(string)
+		end.usage, _ = a.res["usage"].(map[string]any)
+	}
+	c.emitMu.Lock()
+	c.mu.Lock()
+	end.commands = c.turnCommands
+	c.turnCommands = nil
+	c.accepted = nil
+	c.stepEnded = false
+	c.takeTurnLocked(&end)
+	c.turnRunning = false
+	shouldClose := c.inputClosed && len(c.queue) == 0
+	c.mu.Unlock()
+	c.closeTurn(end)
+	c.emitMu.Unlock()
+	if shouldClose {
+		if sid != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_, _ = c.request(ctx, "session/close", cli.Msg{"sessionId": sid})
+			cancel()
+		}
+		_ = c.Pipe().CloseInput()
+		return true
+	}
+	return false
 }
 
 func convertPromptBlocks(content []cli.Msg) []cli.Msg {
@@ -414,7 +577,7 @@ type turnEnd struct {
 	err        error
 	seq        int64
 	held       bool
-	command    string
+	commands   []string
 	durMs      int64
 	timed      bool
 
@@ -452,8 +615,8 @@ func (c *acpSession) closeTurn(e turnEnd) {
 	if len(e.added) > 0 {
 		c.emitBackgroundStarted(e.added, e.all)
 	}
-	if e.command != "" {
-		c.emit(0, cli.Delivery{MessageID: e.command, State: cli.Completed})
+	for _, id := range e.commands {
+		c.emit(0, cli.Delivery{MessageID: id, State: cli.Completed})
 	}
 	res := cli.TurnEnded{Text: e.full, Reason: "success"}
 	switch {
