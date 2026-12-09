@@ -185,6 +185,19 @@ type Config struct {
 	// owner's message moves it to the background (default
 	// DefaultBackgroundAfter; V0.background-on-message).
 	BackgroundAfter time.Duration
+	// TaskEndGrace: how long a task_updated terminal status waits for a
+	// following task_notification before logging a summary-less ended event
+	// (default DefaultTaskEndGrace; V0.task-end-once).
+	TaskEndGrace time.Duration
+}
+
+// DefaultTaskEndGrace is how long task_updated waits for task_notification
+// before falling back to a summary-less ended timeline event (V0.task-end-once).
+const DefaultTaskEndGrace = 2 * time.Second
+
+type pendingTaskEnd struct {
+	ev    core.Event
+	timer *time.Timer
 }
 
 // Cgroups is what the agent needs from the cgroup tree (*cgroup.Tree):
@@ -326,6 +339,12 @@ type session struct {
 	// bgEnded: ids whose end was seen; a later list that still names one
 	// does not count it (V0.bg-list-after-ended).
 	bgEnded map[string]bool
+	// V0.task-end-once: pendingTaskEnd holds a task_updated terminal log event
+	// until task_notification arrives (or TaskEndGrace / stream EOF), and
+	// taskEndLogged records ids whose ended event was already emitted for the
+	// current run of that task.
+	pendingTaskEnd map[string]*pendingTaskEnd
+	taskEndLogged  map[string]bool
 	// inputClosed: Fyr closed the process's stdin (closeInput).
 	inputClosed bool
 	// tools: tool_use id → tool name, until its result (V0.133).
@@ -413,6 +432,9 @@ func New(host Host, cfg Config) *Manager {
 	}
 	if cfg.BackgroundAfter == 0 {
 		cfg.BackgroundAfter = DefaultBackgroundAfter
+	}
+	if cfg.TaskEndGrace == 0 {
+		cfg.TaskEndGrace = DefaultTaskEndGrace
 	}
 	if cfg.Setup == nil {
 		cfg.Setup = HostSetup

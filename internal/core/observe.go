@@ -159,6 +159,7 @@ func TaskObserved(t *Thread, k Task, now time.Time) {
 			continue
 		}
 		ended := cur.Status == TaskRunning && k.Status != "" && k.Status != TaskRunning
+		restarted := cur.Status != TaskRunning && k.Status == TaskRunning
 		if k.Description != "" {
 			cur.Description = k.Description
 		}
@@ -187,6 +188,9 @@ func TaskObserved(t *Thread, k Task, now time.Time) {
 		}
 		if k.ToolUseID != "" {
 			cur.ToolUseID = k.ToolUseID
+		}
+		if restarted {
+			cur.EndLogged = false // V0.task-end-once
 		}
 		cur.UpdatedAt = now
 		if ended {
