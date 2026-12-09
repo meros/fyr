@@ -58,6 +58,10 @@ await copyFile(join(root, "node_modules/geist/LICENSE.txt"), join(dist, "fonts/L
 // V0.93: the sidebar logo, an isometric lighthouse rendered with Blender (design/logo/lighthouse.py).
 await copyFile(join(root, "assets/logo.png"), join(dist, "logo.png"));
 
+// V0.harbour-render: the status screen's harbour, rendered with Blender (design/harbour/harbour.py).
+await mkdir(join(dist, "harbour"), { recursive: true });
+for (const n of ["day.webp", "night.webp"]) await copyFile(join(root, "assets/harbour", n), join(dist, "harbour", n));
+
 // Icons (V0.110): cut from the rendered lighthouse by design/logo/icons.sh and committed in assets/icons.
 const iconDir = join(dist, ICON_DIR.slice(1));
 await mkdir(iconDir, { recursive: true });
@@ -106,6 +110,8 @@ const shell = [
   "/fonts/GeistMono-Variable.woff2",
   ...Object.values(ICON_FILES).map((n) => `${ICON_DIR}/${n}`),
   "/logo.png",
+  "/harbour/day.webp",
+  "/harbour/night.webp",
 ];
 const hash = createHash("sha256");
 for (const p of shell) hash.update(await readFile(join(dist, p.slice(1))));

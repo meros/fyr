@@ -332,14 +332,17 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-nlv{flex:none;font:var(--t-meta);color:var(--ink-muted)}
 .st-next .st-more{align-self:flex-start;padding:0 12px}
 .st-clear,.st-off{display:flex;flex-direction:column;align-items:center;gap:6px;margin:16px 0 32px;text-align:center}
-.st-hb{width:100%;max-width:320px;height:auto;margin-bottom:12px}
-.st-hbz{stroke:var(--line-strong);stroke-width:1}
-.st-hbr{fill:var(--sunken);stroke:var(--line-strong);stroke-width:1}
-.st-hbm{fill:var(--sunken);stroke:var(--line-strong);stroke-width:1}
-.st-hbw line{stroke:var(--line-strong);stroke-width:1;stroke-linecap:round;opacity:.7}
-.st-hb.off .st-hbz{stroke-dasharray:6 10}
-.st-hb.off .st-hbl{filter:grayscale(1);opacity:.45}
-.st-hb.off .st-hbm,.st-hb.off .st-hbw{display:none}
+/* V0.harbour-render: the rendered harbour, an evening in the light theme and a night in the dark one. */
+.st-hb{position:relative;width:100%;max-width:480px;aspect-ratio:8/3;margin-bottom:14px;border-radius:var(--r-l);overflow:hidden;background:var(--sunken);box-shadow:var(--lift-2)}
+.st-hb img{display:block;width:100%;height:100%;object-fit:cover}
+.st-hb .st-hbn,:root[data-theme="dark"] .st-hb .st-hbd{display:none}
+:root[data-theme="dark"] .st-hb .st-hbn{display:block}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .st-hb .st-hbd{display:none}
+  :root:not([data-theme="light"]) .st-hb .st-hbn{display:block}
+}
+/* Unreachable: the same harbour gone grey and dim, so a broken link never reads as the calm one. */
+.st-hb.off img{filter:grayscale(1) brightness(.75) contrast(.9);opacity:.55}
 .st-ch{display:flex;align-items:center;gap:8px;margin:0;font:var(--t-title);letter-spacing:var(--ls-title);color:var(--ink)}
 .st-off .st-ch{color:var(--signal-ink)}
 .st-cl{margin:0;max-width:440px;font:var(--t-body);color:var(--ink-muted)}

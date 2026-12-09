@@ -172,21 +172,15 @@ function Unreachable({ text }: { text: string }) {
   );
 }
 
-/** The harbour at rest: Fyr's lighthouse on its rock at the horizon, its reflection in still water. Drawn, never moving. */
+/** The harbour at rest (V0.harbour-render): Fyr's lighthouse on its islet in a calm sea, rendered with Blender
+ *  (design/harbour/harbour.py) from the logo's own model. An evening for the light theme and a night with the beams lit
+ *  for the dark one; CSS shows the one that fits the theme. Still: a picture, never motion. */
 function Harbour({ off }: { off?: boolean }) {
   return (
-    <svg class={`st-hb${off ? " off" : ""}`} viewBox="0 0 320 120" role="img" aria-hidden="true">
-      <circle class="st-hbm" cx="64" cy="34" r="9" />
-      <line class="st-hbz" x1="0" x2="320" y1="88" y2="88" />
-      <path class="st-hbr" d="M196 88c4-10 14-14 24-14s22 4 26 14Z" />
-      <image class="st-hbl" href="/logo.png" x="190" y="17" width="64" height="64" />
-      <g class="st-hbw">
-        <line x1="24" x2="88" y1="98" y2="98" />
-        <line x1="120" x2="168" y1="106" y2="106" />
-        <line x1="204" x2="236" y1="98" y2="98" />
-        <line x1="252" x2="300" y1="110" y2="110" />
-      </g>
-    </svg>
+    <div class={`st-hb${off ? " off" : ""}`} aria-hidden="true">
+      <img class="st-hbd" src="/harbour/day.webp" alt="" width={480} height={180} decoding="async" />
+      <img class="st-hbn" src="/harbour/night.webp" alt="" width={480} height={180} decoding="async" />
+    </div>
   );
 }
 
