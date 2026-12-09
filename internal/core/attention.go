@@ -49,6 +49,10 @@ type Attention struct {
 	// when the reason is a run request, a settle offer or a change's need.
 	Word    string `json:"word,omitempty"`
 	Subject string `json:"subject,omitempty"`
+	// Kind is the claim the attention comes from (ClaimRun, ClaimQuota,
+	// ClaimCI, ClaimWatch, ClaimTasks, …; V0.state-glyphs), so a client draws
+	// what the thread waits on without reading the words of Reason.
+	Kind string `json:"kind,omitempty"`
 }
 
 // Group is the code of the owner's move in Needs you (V0.row-group-code).

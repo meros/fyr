@@ -35,11 +35,13 @@ func (d *digest) resetOpen() {
 
 // digestOut is what one message changes. Empty fields change nothing.
 type digestOut struct {
-	Activity  string
-	Summary   string
-	Subagents int // added
-	PRURL     string
-	PRURLs    []string
+	Activity string
+	// ActivityKind is Activity's code (V0.state-glyphs).
+	ActivityKind string
+	Summary      string
+	Subagents    int // added
+	PRURL        string
+	PRURLs       []string
 	// IssueURLs are the issues gh issue create printed (V0.thread-issues).
 	IssueURLs []string
 	// OpenBash is the count of running Bash calls when this message
@@ -68,6 +70,7 @@ func (d *digest) feed(m cli.Message) digestOut {
 			}
 			if a := activityLabel(b.Name, b.Input); a != "" {
 				o.Activity = a
+				o.ActivityKind = activityKind(b.Name)
 			}
 			if b.Name == "Task" || b.Name == "Agent" {
 				o.Subagents++
@@ -115,6 +118,7 @@ func (d *digest) feed(m cli.Message) digestOut {
 	}
 	if top && o.Activity == "" && len(d.openTools) == 0 && (closedAny || sawThinking) {
 		o.Activity = "Thinking"
+		o.ActivityKind = core.ActThinking
 	}
 	return o
 }
@@ -305,4 +309,24 @@ func activityLabel(name string, in map[string]any) string {
 		}
 	}
 	return name
+}
+
+// activityKind is the code of a top-level tool call's activity
+// (V0.state-glyphs): the clients draw one icon per code.
+func activityKind(name string) string {
+	switch name {
+	case "Bash", "BashOutput", "KillShell":
+		return core.ActCommand
+	case "Edit", "MultiEdit", "NotebookEdit", "Write":
+		return core.ActEdit
+	case "Read":
+		return core.ActRead
+	case "Grep", "Glob":
+		return core.ActSearch
+	case "WebSearch", "WebFetch":
+		return core.ActWeb
+	case "Task", "Agent":
+		return core.ActAgent
+	}
+	return core.ActTool
 }

@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.143: the status line above the composer, one component on desktop and phone. While a run goes it
 // spins with the live line (V0.153: "Waiting for the machine (memory pressure)" while Fyr waits for the host); while the agent does not respond it says since when and why, and offers Restart.
 // V0.195: after the turn, it names the background command the thread waits for, how long it has run, and that the thread went quiet.
-import { StateIcon } from "./icons.tsx";
+import { StateIcon, ThreadIcon } from "./icons.tsx";
 import { liveLine, waitLine } from "./tasks.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import type { Thread } from "./types.ts";
@@ -57,7 +57,7 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
         <div class={`${cls}${raw ? " fwrap" : ""}`} role="status" data-wait data-quota-out={quota ? "" : undefined}>
           <span class="sys-msg">
             <span class="icw">
-              <StateIcon state="waiting" size={14} />
+              <ThreadIcon t={t} size={14} as="waiting" />
             </span>
             <span class="ell" title={line}>
               {line}
@@ -73,7 +73,7 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
     return (
       <div class={`${cls}${quiet ? " stuck" : ""}`} role="status" data-bg-wait>
         <span class="icw">
-          <StateIcon state="waiting" size={14} />
+          <ThreadIcon t={t} size={14} as="waiting" />
         </span>
         <span class="ell" title={wait}>
           {wait}
@@ -84,8 +84,9 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
   if (!stuck) {
     return (
       <div class={cls}>
-        <span class="spin icw">
-          <StateIcon state="working" size={14} />
+        {/* V0.state-glyphs: thinking, a command, an edit…; the glyph moves by itself */}
+        <span class="icw">
+          <ThreadIcon t={t} size={14} as="working" />
         </span>
         <span class="ell">{liveLine(t, now)}</span>
       </div>

@@ -16,7 +16,7 @@ import { HostMark } from "./host-mark-ui.tsx";
 import { rowProvider } from "./hosts.ts";
 import { rowHost, usualProvider } from "./usual.ts";
 import { useDirectory } from "./project-ui.tsx";
-import { StateIcon, stateClass } from "./icons.tsx";
+import { StateIcon, ThreadIcon, stateClass } from "./icons.tsx";
 import { rowDetail, rowState, stateNamesPr } from "./rows.ts";
 import { relTime, whenLabel } from "./format.ts";
 import { snoozeLine } from "./snooze.ts";
@@ -375,7 +375,8 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   const chips = sub || load || hasChange(t) || wake;
   return (
     <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${extra}`}>
-      {lead ?? <StateIcon state={st} />}
+      {/* V0.state-glyphs: what the thread does or waits for (thinking, a command, a timer, CI), same on both fronts */}
+      {lead ?? <ThreadIcon t={t} />}
       <RowHead t={t} look={look} />
       {/* V0.rows-quiet (SPEC U16): one line: the title, then what the thread does and its chips, then the age */}
       <span class="m">

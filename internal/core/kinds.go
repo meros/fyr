@@ -216,9 +216,11 @@ type (
 	// DigestArgs is one stream message's digest (agent/digest.go).
 	DigestArgs struct {
 		Activity, Summary string
-		Subagents         int
-		PR                *PR
-		PRs               []PR
+		// ActivityKind is Activity's code (V0.state-glyphs).
+		ActivityKind string
+		Subagents    int
+		PR           *PR
+		PRs          []PR
 		// Issues are the issue URLs gh issue create printed (V0.thread-issues).
 		Issues []string
 		Log    []Event
@@ -607,6 +609,7 @@ func init() {
 			t := r.T
 			if a.Activity != "" && t.Running {
 				t.Activity = a.Activity
+				t.ActivityKind = a.ActivityKind
 			}
 			if a.Summary != "" {
 				t.Summary = a.Summary

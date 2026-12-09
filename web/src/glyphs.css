@@ -1,0 +1,29 @@
+/* V0.state-glyphs: the motion of a working thread's glyph (icons.tsx glyphShape). Only working glyphs move: the agent
+   does something now. Each motion is small, slow and loops without a jump, so a list of them reads as calm activity in
+   the corner of the eye, not as alarms. Waiting glyphs, `.still` and reduced motion hold still. */
+.gl .g-a,.gl .g-b{transform-box:fill-box;transform-origin:center}
+.gl-thinking .g-a{animation:gl-breathe 1.8s ease-in-out infinite}
+.gl-thinking .g-b{animation:gl-twinkle 1.8s ease-in-out infinite .45s}
+.gl-command .g-a{animation:gl-blink 1.05s steps(1,end) infinite}
+.gl-edit .g-a{animation:gl-write 1.4s ease-in-out infinite}
+.gl-edit .g-b{transform-origin:left center;animation:gl-line 1.4s ease-in-out infinite}
+.gl-read .g-a{transform-box:view-box;transform-origin:0 0;animation:gl-scan 2.2s ease-in-out infinite}
+.gl-search .g-a{transform-box:view-box;animation:gl-orbit 2.4s linear infinite}
+.gl-web .g-a{animation:gl-turn 2.6s linear infinite}
+.gl-agent .g-a{animation:gl-pulse 1.4s ease-in-out infinite}
+.gl-agent .g-b{animation:gl-pulse 1.4s ease-in-out infinite .7s}
+.gl-tool .g-a{animation:gl-pulse 1.6s ease-in-out infinite}
+.gl-approval .g-a{animation:gl-pulse 1.4s ease-in-out infinite}
+.gl-working .g-a{animation:spin 1.2s linear infinite}
+.gl-starting .g-a{animation:spin .8s linear infinite}
+@keyframes gl-breathe{0%,100%{transform:scale(.82);opacity:.75}50%{transform:scale(1);opacity:1}}
+@keyframes gl-twinkle{0%,100%{transform:scale(.4);opacity:.2}50%{transform:scale(1);opacity:1}}
+@keyframes gl-blink{0%{opacity:1}50%{opacity:0}}
+@keyframes gl-write{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-.8px,.4px) rotate(-4deg)}75%{transform:translate(.8px,-.2px) rotate(3deg)}}
+@keyframes gl-line{0%{transform:scaleX(.2)}60%,100%{transform:scaleX(1)}}
+@keyframes gl-scan{0%,100%{transform:translateY(0)}50%{transform:translateY(6.5px)}}
+@keyframes gl-orbit{from{transform:rotate(0) translate(.9px) rotate(0)}to{transform:rotate(360deg) translate(.9px) rotate(-360deg)}}
+@keyframes gl-turn{0%{transform:scaleX(1)}50%{transform:scaleX(.08)}100%{transform:scaleX(1)}}
+@keyframes gl-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.gl.still *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.gl *{animation:none!important}}

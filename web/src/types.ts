@@ -29,6 +29,8 @@ export interface Attention {
    *  word goes in the state's place ("Run", "Settle", "Merge"), the subject on the line under it. */
   word?: string;
   subject?: string;
+  /** V0.state-glyphs: the claim the attention comes from (run, quota, ci, watch, tasks, …); absent from an older host */
+  kind?: string;
 }
 
 export interface Failure {
@@ -179,6 +181,8 @@ export interface ThreadDTO {
   running: boolean;
   runStartedAt?: string | null;
   activity?: string;
+  /** V0.state-glyphs: what the run does now, as a code (thinking, command, edit, read, search, web, agent, tool, approval, starting) */
+  activityKind?: string;
   subagents?: number;
   activityAt?: string | null;
   summary?: string;

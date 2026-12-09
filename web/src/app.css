@@ -1,6 +1,7 @@
 /* The desktop client's stylesheet, in cascade order: one bundle, so the order of these imports is the order of the rules. */
 @import "./phone.css";
 @import "./base.css";
+@import "./glyphs.css";
 @import "./rail-inbox.css";
 @import "./thread.css";
 @import "./chrome.css";

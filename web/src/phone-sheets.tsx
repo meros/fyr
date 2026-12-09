@@ -10,7 +10,7 @@ import type { Thread } from "./types.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
 import { loadNews, stripHosts } from "./host-load.ts";
 import { currentDecision } from "./decode.ts";
-import { StateIcon, stateClass } from "./icons.tsx";
+import { StateIcon, ThreadIcon, stateClass } from "./icons.tsx";
 import { rowDetail, rowState } from "./rows.ts";
 import { SNOOZE_CUSTOM_LABEL, snoozeChoices, snoozeCommand, type SnoozeChoice } from "./snooze.ts";
 import { rowPrs } from "./offers.ts";
@@ -228,7 +228,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         {peek && (
           <div class="m-pk">
             <div class="m-pkh">
-              <StateIcon state={t.attention.state} />
+              <ThreadIcon t={t} />
               <div class="m-pkt">{t.title}</div>
             </div>
             <div class="m-pkm ell">

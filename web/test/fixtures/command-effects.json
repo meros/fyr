@@ -1901,7 +1901,8 @@
           "state": "asking",
           "section": "needs",
           "reason": "ask",
-          "group": "answer"
+          "group": "answer",
+          "kind": "ask"
         },
         "view": {
           "user": "owner",
@@ -2036,7 +2037,8 @@
           "reason": "Run: Say hi",
           "group": "approve",
           "word": "Run",
-          "subject": "Say hi"
+          "subject": "Say hi",
+          "kind": "run-request"
         },
         "view": {
           "user": "owner",
