@@ -225,10 +225,10 @@ export function calmTurn(subject: string, now: number): FyrEvent[] {
   e(t, "run.started", {});
   e((t += 1), "msg", assistantText(`The snapshot differs only in the sheet's shadow. I'll run that test alone first.${FILE_LINKS}`));
   e((t += 2), "msg", toolUse("sn1", "Bash", { command: "yarn vitest src/map/snapshot", description: "Run the snapshot test" }));
-  e((t += 30), "user", { id: "m_map3", text: "Keep the snapshot itself; only make the test faster.", images: 0 });
-  e(t, "message.state", { id: "m_map3", state: "queued" });
   // Decision 0048: a CLI that steers with the message has it at once and reads it at its next step; no Cancel.
-  e((t += 5), "user", { id: "m_map4", text: "And leave the shadow token as it is.", images: 0 });
+  e((t += 25), "user", { id: "m_map4", text: "And leave the shadow token as it is.", images: 0 });
   e(t, "message.state", { id: "m_map4", state: "accepted" });
+  e((t += 5), "user", { id: "m_map3", text: "Keep the snapshot itself; only make the test faster.", images: 0 });
+  e(t, "message.state", { id: "m_map3", state: "queued" });
   return out;
 }
