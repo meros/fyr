@@ -5405,6 +5405,95 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 });
 
+// V0.github-merge-recheck: a missingScope merge card on desktop, phone, and the change card's need strip shows Merge on
+// GitHub and Check now; clicking Merge on GitHub arms a bounded change.refresh on return (focus / visibilitychange)
+// without taking focus (U26), and Check now fires change.refresh immediately without closing or declining the ask.
+for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.github-merge-recheck ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor }) => {
+  const phone = front === "phone";
+  const card = phone ? ".m-ask.dcard" : ".th .ask.dcard";
+  const refreshes = `(window.__fyrCommands || []).filter((c) => c.action === 'change.refresh' && c.args?.change === 'c_effect').length`;
+  try {
+    const url = "?mock=1&open=t_effect&scope=workflow";
+    const ready = `!!document.querySelector('${card} .dec-gh') && !!document.querySelector('${card} .dec-check')`;
+    if (phone) await openScreen({ url, ready }, w, h);
+    else {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, ready);
+    }
+    const r = await evaluate(`(() => {
+      const c = document.querySelector('${card}');
+      const gh = c.querySelector('.dec-gh');
+      const chk = c.querySelector('.dec-check');
+      const notes = [...c.querySelectorAll('.dec-note')].map((n) => n.textContent || '').join(' ');
+      return {
+        ghText: gh?.textContent?.trim(),
+        chkText: chk?.textContent?.trim(),
+        ghH: gh?.getBoundingClientRect().height ?? 0,
+        chkH: chk?.getBoundingClientRect().height ?? 0,
+        wide: document.documentElement.scrollWidth > innerWidth,
+        focusIn: c.contains(document.activeElement),
+        notes,
+      };
+    })()`);
+    check(r.ghText === "Merge on GitHub" && r.chkText === "Check now", `V0.github-merge-recheck ${front}: buttons ${JSON.stringify(r)}`);
+    check(!r.wide && !r.focusIn, `V0.github-merge-recheck ${front}: overflow or stole focus ${JSON.stringify(r)}`);
+    if (phone) {
+      check(r.ghH >= 43.5 && r.chkH >= 43.5, `V0.github-merge-recheck phone: touch targets under 44px ${JSON.stringify(r)}`);
+      check(/Check now:/.test(r.notes), `V0.github-merge-recheck phone: Check now missing from note ${JSON.stringify(r.notes)}`);
+    }
+    // Returning before clicking Merge on GitHub does not refresh.
+    await evaluate(`window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'));`);
+    check((await evaluate(refreshes)) === 0, `V0.github-merge-recheck ${front}: refreshed before Merge on GitHub was clicked`);
+    // Clicking Merge on GitHub (preventing navigation in test) arms refresh on return without taking focus (U26).
+    await evaluate(`(() => {
+      const a = document.querySelector('${card} .dec-gh');
+      a.addEventListener('click', (e) => e.preventDefault(), { once: true });
+      a.click();
+      const comp = document.getElementById('composer');
+      if (comp) comp.focus();
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('focus'));
+    })()`);
+    await waitFor(`${refreshes} === 1`, { what: "return refresh after Merge on GitHub" });
+    if (!phone) {
+      check(await evaluate(`document.activeElement === document.getElementById('composer')`), `V0.github-merge-recheck desktop: return refresh stole focus from composer (U26)`);
+    }
+    // A stray focus after returning without leaving again does not fire another refresh.
+    await evaluate(`window.dispatchEvent(new Event('focus'));`);
+    check((await evaluate(refreshes)) === 1, `V0.github-merge-recheck ${front}: stray focus without leave double-fired`);
+    // Once checkedAt updates, Check now clears its busy state and can be pressed directly.
+    await waitFor(`!document.querySelector('${card} .dec-check')?.disabled`, { what: "Check now ready after refresh" });
+    await evaluate(`document.querySelector('${card} .dec-check').click()`);
+    await waitFor(`${refreshes} === 2`, { what: "Check now refresh" });
+    check(await evaluate(`!!document.querySelector('${card} .dec-gh')`), `V0.github-merge-recheck ${front}: Check now closed the ask`);
+    // Change card need strip (&tab=changes) shows Merge on GitHub and Check now and dispatches change.refresh.
+    const chUrl = "?mock=1&open=t_effect&scope=workflow&tab=changes";
+    const chReady = `!!document.querySelector('.chneed .ghm') && !!document.querySelector('.chneed .ghchk')`;
+    if (phone) {
+      await openScreen({ url: chUrl, ready: `!!document.querySelector('.m-ah')` }, w, h);
+      await evaluate(`document.querySelector('.m-ah').click()`);
+      await waitFor(chReady, { what: "phone change card need strip" });
+    } else {
+      await navigate(`${origin}/${chUrl}`, chReady);
+    }
+    const cr = await evaluate(`(() => {
+      const m = document.querySelector('.chneed .ghm');
+      const k = document.querySelector('.chneed .ghchk');
+      return { m: m?.textContent?.trim(), k: k?.textContent?.trim(), mH: m?.getBoundingClientRect().height ?? 0, kH: k?.getBoundingClientRect().height ?? 0, wide: document.documentElement.scrollWidth > innerWidth };
+    })()`);
+    check(cr.m === "Merge on GitHub" && cr.k === "Check now" && !cr.wide, `V0.github-merge-recheck ${front} need strip: ${JSON.stringify(cr)}`);
+    if (phone) check(cr.mH >= 43.5 && cr.kH >= 43.5, `V0.github-merge-recheck phone need strip: touch targets under 44px ${JSON.stringify(cr)}`);
+    await evaluate(`document.querySelector('.chneed .ghchk').click()`);
+    await waitFor(`${refreshes} === 1`, { what: "need strip Check now refresh" });
+  } catch (e) {
+    failures.push(`V0.github-merge-recheck ${front}: ${e.message}`);
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+});
+
 // V0.dialogs-review, round 3: what its review found by running, kept from coming back. A held Enter that opened the
 // Merge dialog does not merge (real key events: the repeat is the browser's); a phone page reloaded over a layer has
 // no history entry that a Back spends on nothing; the New project step's own buttons are in view above the phone's

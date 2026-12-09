@@ -7,22 +7,47 @@
 
 import type { ComponentChildren } from "preact";
 import { cardEnter, type ChoiceId, type DecisionChoice } from "./decision.ts";
-import { GITHUB_MERGE } from "./workflow-scope.ts";
-import type { GitHubMerge } from "./workflow-scope.ts";
+import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, type GitHubMerge } from "./workflow-scope.ts";
+import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
 import { Button, Kbd, cx } from "./ui/index.ts";
 
-/** The buttons: the default first, then the others; a GitHub-only merge leads with its link. `open` marks Change… while
- *  its line is open. `phone`: no key hints (no keyboard), and the secondaries' words in one line under the row. */
-export function DecisionActions({ choices, github, open, phone, onChoose }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; onChoose(id: ChoiceId): void }) {
-  const notes = phone ? choices.filter((c) => !c.primary && c.desc) : [];
+/** The buttons: the default first, then the others; a GitHub-only merge leads with its link and Check now. `open` marks
+ *  Change… while its line is open. `phone`: no key hints (no keyboard), and the secondaries' words in one line under
+ *  the row. */
+export function DecisionActions({ choices, github, open, phone, onChoose, onRefresh }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; onChoose(id: ChoiceId): void; onRefresh?(change: string): void }) {
+  const { checking, onOpenGitHub, onCheckNow } = useGitHubMergeRefresh(github, onRefresh);
+  const canCheck = !!github?.change && !!onRefresh;
+  const notes = phone
+    ? [
+        ...(canCheck ? [{ label: GITHUB_CHECK, desc: GITHUB_CHECK_DESC }] : []),
+        ...choices.filter((c) => !c.primary && c.desc).map((c) => ({ label: c.label, desc: c.desc })),
+      ]
+    : [];
   return (
     <div class="dec">
       <div class="runc-b dec-b">
         {github && (
-          // V0.workflow-scope: Fyr cannot merge it; the owner's yes is GitHub's own Merge, one press away
-          <a class="ui-btn primary sm btn sm p dec-gh" href={github.url} target="_blank" rel="noreferrer" title={github.why}>
+          // V0.workflow-scope: Fyr cannot merge it; the owner's yes is GitHub's own Merge, one press away.
+          // V0.github-merge-recheck: clicking arms a bounded refresh on return to Fyr (never moves focus, U26).
+          <a
+            class="ui-btn primary sm btn sm p dec-gh"
+            href={github.url}
+            target="_blank"
+            rel="noreferrer"
+            title={github.why}
+            onClick={onOpenGitHub}
+            onAuxClick={(e) => {
+              if (e.button === 1) onOpenGitHub();
+            }}
+          >
             {GITHUB_MERGE}
           </a>
+        )}
+        {canCheck && (
+          // V0.github-merge-recheck: non-destructive re-check so the owner can confirm a merge on GitHub immediately
+          <Button size="sm" loading={checking} class="btn sm dec-op dec-check" data-action="check-github" title={GITHUB_CHECK_DESC} onClick={onCheckNow}>
+            <span class="a">{checking ? GITHUB_CHECKING : GITHUB_CHECK}</span>
+          </Button>
         )}
         {choices.map((c) => (
           <Button

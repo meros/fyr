@@ -23,6 +23,8 @@ interface CardProps {
   onCard(fn: (cs: CardState) => CardState): void;
   /** V0.decline-reason: a no to a merge ask is Not yet, or Change with the owner's line in `change` */
   onAllow(d: Decision, allow: boolean, change?: string): void;
+  /** V0.github-merge-recheck: ask the host to re-check a change's PR on GitHub (`change.refresh`) */
+  onRefresh?(change: string): void;
   /** U15: send the answers of an ask card */
   onSubmitAsk?(d: Decision): void;
   /** V0.ask-cancel: close the card without an answer */
@@ -172,7 +174,7 @@ export function DecisionCard(p: CardProps) {
           {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
           {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
         </div>
-        <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} />
+        <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} onRefresh={p.onRefresh} />
         {change && <ChangeLine value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
       </CardBody>
     </Card>

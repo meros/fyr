@@ -196,7 +196,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
   );
 }
 
-export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): void }) {
+export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): void; onRefresh?(change: string): void }) {
   // V0.decline-reason: the line of Change… on a merge ask
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
   const change = chg && chg.id === d.id ? chg : null;
@@ -221,7 +221,7 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
         <div class="m-abody">
           {lead && <div class="m-q">{lead}</div>}
           {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
-          <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} />
+          <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} onRefresh={onRefresh} />
           {change && <ChangeLine class="m-chgf" value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => change.text.trim() && send(false, change.text)} onCancel={() => setChg(null)} />}
         </div>
       )}

@@ -76,10 +76,13 @@ test("V0.github-merge-recheck: clicking Merge on GitHub refreshes once on return
   // Paired focus right after visibilitychange is debounced.
   r = onReturnToFyr(r.state, 4_020);
   assert.equal(r.refresh, false);
+  // A stray focus later without leaving Fyr again does not fire, even past the cooldown.
+  r = onReturnToFyr(r.state, 4_000 + RETURN_COOLDOWN_MS + 1_000);
+  assert.equal(r.refresh, false);
   // Even within cooldown after another leave, still debounced.
   r = onReturnToFyr(noteReturnLeave(r.state), 4_000 + RETURN_COOLDOWN_MS - 1);
   assert.equal(r.refresh, false);
-  // After cooldown, a second return refreshes again.
+  // After cooldown, a second leave and return refreshes again.
   r = onReturnToFyr(noteReturnLeave(r.state), 4_000 + RETURN_COOLDOWN_MS);
   assert.equal(r.refresh, true);
 });
