@@ -150,6 +150,20 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 	case cli.Retry:
 		// V0.no-progress: the CLI waits on the provider and says so.
 		m.observe(s.thread, core.KindProgress, nil)
+	case cli.Commands:
+		// V0.agy-skills-discovery: late available_commands_update notifications
+		// reach the thread and folder command lists after Initialize.
+		if m.cfg.OnCommands != nil {
+			if cmds := filterCommands(e.Commands); len(cmds) > 0 {
+				prof := s.profile
+				if prof == "" && m.host != nil && m.cfg.Profile != nil {
+					if t, ok := m.host.Thread(s.thread); ok {
+						prof = m.cfg.Profile(t.Profile).ID
+					}
+				}
+				m.cfg.OnCommands(s.thread, prof, s.cwd, cmds)
+			}
+		}
 	case cli.BackgroundTasks:
 		ks := taskList(e)
 		for _, k := range ks {

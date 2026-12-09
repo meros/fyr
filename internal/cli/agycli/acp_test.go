@@ -1601,3 +1601,39 @@ func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 0.5 V0.79 (1), V0.agy-skills-discovery: agy sends
+// available_commands_update asynchronously after session/new returns; the
+// adapter emits a cli.Commands event so Fyr updates the thread and folder
+// command lists instead of dropping late updates.
+func TestACPLateAvailableCommandsUpdateEmitsEvent(t *testing.T) {
+	p := newChanPipe()
+	sess := openACP(p, acpSpec{SessionID: "s-cmd"}, cli.Handlers{}, false)
+	defer func() {
+		sess.Kill()
+		<-sess.Done()
+	}()
+
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-cmd","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"fyr-improve","description":"Self-improvement loop","input":{"hint":"24h"}},{"name":"compact","description":"Compact context","argumentHint":"<focus>"}]}}}`)
+
+	select {
+	case b, ok := <-sess.Events():
+		if !ok {
+			t.Fatal("Events closed before cli.Commands arrived")
+		}
+		var got *cli.Commands
+		for _, ev := range b.Events {
+			if c, ok := ev.(cli.Commands); ok {
+				got = &c
+			}
+		}
+		if got == nil {
+			t.Fatalf("expected cli.Commands event, got %+v", b.Events)
+		}
+		if len(got.Commands) != 2 || got.Commands[0].Name != "fyr-improve" || got.Commands[0].ArgumentHint != "24h" || got.Commands[1].Name != "compact" || got.Commands[1].ArgumentHint != "<focus>" {
+			t.Fatalf("unexpected commands: %+v", got.Commands)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for cli.Commands event from late available_commands_update")
+	}
+}

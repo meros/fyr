@@ -140,6 +140,20 @@ type Retry struct {
 	Error   string
 }
 
+// Command is one slash command or skill a session offers (SPEC 0.5 V0.79,
+// V0.agy-skills-discovery).
+type Command struct {
+	Name         string
+	Description  string
+	ArgumentHint string
+}
+
+// Commands: the CLI announced its available slash commands and skills,
+// including asynchronously after Initialize (V0.agy-skills-discovery).
+type Commands struct {
+	Commands []Command
+}
+
 // TurnEnded: a turn ended, cleanly or not.
 type TurnEnded struct {
 	IsError bool
@@ -162,6 +176,7 @@ func (TaskChanged) event()     {}
 func (BackgroundTasks) event() {}
 func (RateLimit) event()       {}
 func (Retry) event()           {}
+func (Commands) event()        {}
 func (TurnEnded) event()       {}
 
 // Block is one part of a Message. The set is closed.
