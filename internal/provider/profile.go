@@ -30,7 +30,11 @@ type Profile struct {
 	// adapter id ("" is claude); Auth and Endpoint are applied by the
 	// adapter; Key reads the provider's secret at launch and never leaves
 	// the host.
-	CLI      string                 `json:"cli,omitempty"`
+	CLI string `json:"cli,omitempty"`
+	// AuthKind is the non-secret auth kind ("cli-login", "api-key", "none")
+	// exposed on the wire so clients can badge pay-per-token providers without
+	// exposing Auth (decision 0046, V0.provider-policy).
+	AuthKind string                 `json:"authKind,omitempty"`
 	Auth     cli.Auth               `json:"-"`
 	Endpoint cli.Endpoint           `json:"-"`
 	Key      func() (string, error) `json:"-"`

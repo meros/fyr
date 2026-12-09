@@ -331,8 +331,27 @@ export interface Profile {
   cli?: string;
   /** V0.50: why it cannot run now (no token or key yet); not offered in pickers */
   unavailable?: string;
+  /** Decision 0046, V0.provider-policy: non-secret auth kind ("cli-login" | "api-key" | "none") */
+  authKind?: string;
   /** the project ids (on its host) it is limited to; none or empty is every project */
   projects?: string[];
+}
+
+/** Decision 0046, V0.provider-policy: one provider entry in a project's provider policy. */
+export interface ProviderEntry {
+  profile: string;
+  model?: string;
+  effort?: string;
+}
+
+/** Decision 0046, V0.provider-policy: host-local Primary/Fallback tiers and fail-closed Strict isolation. */
+export interface ProviderPolicy {
+  primary?: ProviderEntry[];
+  fallback?: ProviderEntry[];
+  pickMode?: string;
+  quotaFallback?: string;
+  allowPaidFallback?: boolean;
+  strict?: boolean;
 }
 
 /** What "New project from this thread" starts with (V0.55): a name and the thread's folder. */
@@ -381,6 +400,8 @@ export interface Project {
   model?: string;
   /** V0.model-choice: the default effort of a new thread here, when its model takes it */
   effort?: string;
+  /** Decision 0046, V0.provider-policy: host-local provider policy (Primary/Fallback tiers and Strict isolation) */
+  providers?: ProviderPolicy;
   threads?: number;
   lastUsed?: string;
   /** when the host made it; V0.121: projects the owner has not placed follow by this */

@@ -149,6 +149,7 @@ func (w *wiring) wireAgents() {
 		Providers:        h.reg,             // #48: provider commands go down the engine's path
 		AttachmentExists: func(id string) bool { _, err := att.Get(id); return err == nil },
 		ProfileExists:    func(id string) bool { _, ok := h.profile(id); return ok },
+		ProfileList:      h.profiles,
 		HandoverIn:       mgr.HandoverIn,                                               // V0.engine-handin
 		AccountOf:        func(id string) string { a, _ := w.accountOf(id); return a }, // V0.quota-account-out
 		SystemAgentResolve: func(job string) (string, string, error) { // V0.115: Settings shows what each job runs

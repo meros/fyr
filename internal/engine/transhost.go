@@ -183,16 +183,15 @@ func (e *Engine) prepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 	now := e.Now()
 	cwd := strings.TrimSpace(spec.Cwd)
 	pid := strings.TrimSpace(spec.ProjectID)
-	if pid != "" {
-		e.mu.Lock()
-		pr := e.projects[pid]
-		e.mu.Unlock()
-		if pr == nil {
-			return "", "", "", "", handoverError(ErrHandInInvalid, "no project "+pid)
-		}
-		if cwd == "" && pr.Folder != "" {
-			cwd = pr.Folder
-		}
+	pr, ok := e.resolveProjectCopy(pid, cwd)
+	if !ok {
+		return "", "", "", "", handoverError(ErrHandInInvalid, "no project "+pid)
+	}
+	if pid != "" && cwd == "" && pr.Folder != "" {
+		cwd = pr.Folder
+	}
+	if errMsg := e.checkProviderAllowed(spec.Profile, pr); errMsg != "" {
+		return "", "", "", "", handoverError(ErrHandInInvalid, errMsg)
 	}
 	scratch := ""
 	if cwd == "" {

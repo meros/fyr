@@ -46,6 +46,7 @@ import {
   type NewThreadForm,
 } from "./new-thread.ts";
 import { projectChip, findProject, memberOn } from "./projects.ts";
+import { strictEmptyError } from "./provider-policy.ts";
 import { effortsFor, startEffort } from "./providers.ts";
 import { createProjects, isQuiet } from "./quiet.ts";
 import type { Project } from "./types.ts";
@@ -246,8 +247,11 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   const hereId = here;
   const wanted = findProject(ctx.projects, o.projectFilter);
   const missing = o.onAddProject && wanted && hereId && (o.hosts?.length ?? 0) > 1 && !making && !memberOn(wanted, hereId) ? wanted : null;
-  // V0.dialogs-review (5, 23): why Start is off, one rule for both fronts: nothing to send, or the host cannot take it.
-  const block = startBlock(plan.ok ? null : plan.reason, hostOfflineNote(here, o.hosts, now));
+  // V0.dialogs-review (5, 23), decision 0046: why Start is off, one rule for both fronts: nothing to send, host
+  // cannot take it, or fail-closed strict policy / provider isolation leaves zero providers on this host.
+  const hostHasProfiles = !!(here && o.profiles[here]?.length);
+  const providerBlock = !making && !profiles.length ? (strictEmptyError(cur) ? `${strictEmptyError(cur)}.` : hostHasProfiles ? (cur ? `No allowed providers for ${cur.name} on this host.` : "No allowed providers on this host.") : "") : "";
+  const block = startBlock(plan.ok ? null : plan.reason, hostOfflineNote(here, o.hosts, now) || providerBlock);
 
   /** `by`: "enter" for the key. A restored draft nobody touched does not start on the first Enter (the owner may
    *  not have seen what is in the form); a press of the button is a look at it. */

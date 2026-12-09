@@ -241,7 +241,7 @@ func (p Provider) Profile(key func() (string, error), permissionMode string) Pro
 	}
 	return Profile{ID: p.ID, Name: p.Name, Binary: p.binary(), Color: p.Color, Models: ids, DefaultModel: def,
 		PermissionMode: permissionMode, Quota: p.quotaSpec(), ConfigDir: p.Auth.ConfigDir,
-		CLI: p.CLI, Auth: p.Auth, Endpoint: p.Endpoint, Key: key, KeyRequired: p.Auth.Kind == cli.APIKey || p.TokenLogin,
+		CLI: p.CLI, AuthKind: string(p.Auth.Kind), Auth: p.Auth, Endpoint: p.Endpoint, Key: key, KeyRequired: p.Auth.Kind == cli.APIKey || p.TokenLogin,
 		ModelCaps: p.Models, DefaultEffort: p.DefaultEffort, Projects: p.Projects}
 }
 

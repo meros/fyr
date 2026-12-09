@@ -82,7 +82,11 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 	}
 	switch ef.Kind {
 	case core.EffectThread:
-		r := e.Command(api.Cmd{CommandID: ef.ID, Action: "thread.create", Args: childArgs(e, threadID, core.Args{"cwd": ef.Cwd, "text": ef.Text, "projectId": ef.Project})})
+		cargs, err := childArgs(e, threadID, core.Args{"cwd": ef.Cwd, "text": ef.Text, "projectId": ef.Project})
+		if err != nil {
+			return res(false, 0, err.Error()), false
+		}
+		r := e.Command(api.Cmd{CommandID: ef.ID, Action: "thread.create", Args: cargs})
 		if !r.OK {
 			return res(false, 0, r.Error), false
 		}
@@ -139,20 +143,49 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 }
 
 // childArgs completes the args of a thread that another thread starts
-// (V0.71): unless they name them, it follows the parent's provider, model and
-// effort, and names the parent.
-func childArgs(e *Engine, parent string, args core.Args) core.Args {
+// (V0.71, decision 0046, V0.provider-policy): unless they name them, it
+// follows the parent's provider, model and effort, and names the parent. When
+// the parent's profile is disallowed on the resolved target project, it falls
+// back to the first allowed ready provider in the target project's Primary ->
+// Fallback tiers (or returns an error if none is allowed/ready) instead of
+// leaking the parent's profile across projects.
+func childArgs(e *Engine, parent string, args core.Args) (core.Args, error) {
 	p, ok := e.Thread(parent)
 	if !ok {
-		return args
+		return args, nil
 	}
 	args["parent"] = parent
+	if _, set := args["profile"]; !set {
+		targetPr, _ := e.resolveProjectCopy(args.Str("projectId"), args.Str("cwd"))
+		parentProf := p.Profile
+		if parentProf == "" {
+			parentProf = "claude"
+		}
+		if e.checkProviderAllowed(parentProf, targetPr) != "" {
+			profID, model, effort, err := e.pickFallbackForChild(targetPr, args.Str("model"))
+			if err != nil {
+				return nil, err
+			}
+			args["profile"] = profID
+			if model != "" {
+				args["model"] = model
+			} else {
+				delete(args, "model")
+			}
+			if effort != "" {
+				args["effort"] = effort
+			} else {
+				delete(args, "effort")
+			}
+			return args, nil
+		}
+	}
 	for k, v := range map[string]string{"profile": p.Profile, "model": p.Model, "effort": p.Effort} {
 		if _, set := args[k]; !set && v != "" {
 			args[k] = v
 		}
 	}
-	return args
+	return args, nil
 }
 
 // runFyr runs one Fyr effect, whoever started it. The args are completed

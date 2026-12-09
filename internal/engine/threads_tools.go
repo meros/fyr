@@ -280,7 +280,11 @@ func (e *Engine) threadTools(s *mcp.Server) {
 					args[k] = v
 				}
 			}
-			args = childArgs(e, self, args)
+			var err error
+			args, err = childArgs(e, self, args)
+			if err != nil {
+				return "", err
+			}
 			r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: "thread.create", Args: args, CmdID: NewID("agent_")})
 			if !r.OK {
 				return "", errors.New(r.Error)
