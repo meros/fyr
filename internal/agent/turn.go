@@ -265,6 +265,7 @@ func (m *Manager) clearTaskEnd(s *session, id string) {
 		delete(s.pendingTaskEnd, id)
 	}
 	delete(s.taskEndLogged, id)
+	delete(s.bgEnded, id) // V0.agy-subagents: allow a resumed subagent to be counted again
 	m.mu.Unlock()
 }
 

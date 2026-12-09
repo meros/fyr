@@ -226,6 +226,13 @@ type ReattachState struct {
 	// `mcp_<server>_<tool>` name apart from a flatter name by them, and
 	// without them it guesses (V0.agy-reattach-allowlist).
 	MCPServers []Msg
+	// ConfigDir is the provider's auth config folder (e.g. ~/.gemini), so a
+	// reattached adapter can locate its session transcripts (V0.agy-subagents).
+	ConfigDir string
+	// Tasks are the thread's running background tasks/subagents at reattach
+	// time, so an adapter that tracks subagents across turns can resume
+	// watching them after a restart (V0.agy-subagents).
+	Tasks []Task
 }
 
 // SessionReattacher is a Reattacher that also takes the thread's known

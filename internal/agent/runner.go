@@ -261,6 +261,22 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 			Running:   t.Running,
 			Queued:    queued,
 		}
+		if m.cfg.Profile != nil {
+			state.ConfigDir = m.cfg.Profile(prof).Auth.ConfigDir
+		}
+		for _, k := range t.Tasks {
+			if k.Status == core.TaskRunning {
+				state.Tasks = append(state.Tasks, cli.Task{
+					ID:          k.ID,
+					ToolUseID:   k.ToolUseID,
+					Type:        k.Type,
+					Description: k.Description,
+					Background:  k.Background,
+					ToolUses:    k.ToolUses,
+					Tokens:      k.Tokens,
+				})
+			}
+		}
 		if meta.MCP {
 			state.AllowedTools = []string{fyrMCPTools}
 			// V0.agy-reattach-allowlist: the MCP server's name is part of

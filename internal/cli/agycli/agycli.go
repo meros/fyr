@@ -281,6 +281,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 		MCPServers:      mcpServers,
 		AllowedTools:    l.AllowedTools,
 		DisallowedTools: l.DisallowedTools,
+		AppDataDir:      AppDataDir(geminiDir),
 		Cleanup:         cleanup,
 	}, h)
 	if err != nil {
@@ -307,6 +308,8 @@ func (Adapter) ReattachSession(p runner.Pipe, state cli.ReattachState, log io.Wr
 		AllowedTools:    state.AllowedTools,
 		DisallowedTools: state.DisallowedTools,
 		MCPServers:      state.MCPServers,
+		AppDataDir:      AppDataDir(state.ConfigDir),
+		ReattachTasks:   state.Tasks,
 	}, h, true), nil
 }
 

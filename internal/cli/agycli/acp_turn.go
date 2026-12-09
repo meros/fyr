@@ -420,7 +420,8 @@ type turnEnd struct {
 
 	// Filled by takeTurnLocked.
 	text, full string
-	added, all []bgTool
+	added      []bgTool
+	all        []cli.Task
 }
 
 // cancelled: the agent ended the turn because it was interrupted.

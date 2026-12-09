@@ -25,9 +25,14 @@ type bgTool struct {
 	desc     string
 }
 
-func (c *acpSession) promoteOpenToolsLocked() (added, all []bgTool) {
+func (c *acpSession) promoteOpenToolsLocked() (added []bgTool, all []cli.Task) {
 	for id := range c.emittedTools {
 		if c.finishedTools[id] {
+			continue
+		}
+		if c.rawNames[id] == "invoke_subagent" {
+			// V0.agy-subagents: invoke_subagent is a fast launch RPC tracked
+			// through c.subagents once it completes.
 			continue
 		}
 		if _, exists := c.bgTools[id]; exists {
@@ -52,31 +57,15 @@ func (c *acpSession) promoteOpenToolsLocked() (added, all []bgTool) {
 		return nil, nil
 	}
 	sort.Slice(added, func(i, j int) bool { return added[i].id < added[j].id })
-	all = c.sortedBGToolsLocked()
+	all = c.allBackgroundTasksLocked()
 	return added, all
 }
 
-func (c *acpSession) sortedBGToolsLocked() []bgTool {
-	if len(c.bgTools) == 0 {
-		return nil
-	}
-	all := make([]bgTool, 0, len(c.bgTools))
-	for _, bt := range c.bgTools {
-		all = append(all, bt)
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].id < all[j].id })
-	return all
+func (c *acpSession) emitBackgroundChanged(all []cli.Task) {
+	c.emit(0, cli.BackgroundTasks{Tasks: all})
 }
 
-func (c *acpSession) emitBackgroundChanged(all []bgTool) {
-	tasks := make([]cli.Task, 0, len(all))
-	for _, bt := range all {
-		tasks = append(tasks, cli.Task{ID: bt.id, Type: bt.taskType, Description: bt.desc, Background: true, ToolUses: -1, Tokens: -1})
-	}
-	c.emit(0, cli.BackgroundTasks{Tasks: tasks})
-}
-
-func (c *acpSession) emitBackgroundStarted(added, all []bgTool) {
+func (c *acpSession) emitBackgroundStarted(added []bgTool, all []cli.Task) {
 	c.emitBackgroundChanged(all)
 	for _, bt := range added {
 		c.emit(0, cli.TaskChanged{Phase: cli.TaskStarted, Task: cli.Task{ID: bt.id, ToolUseID: bt.id, Type: bt.taskType,
@@ -185,14 +174,26 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		c.emitMu.Unlock()
 		return false
 	case "usage_update":
+		c.emitMu.Lock()
 		wake := false
+		flush := false
 		c.mu.Lock()
 		if !c.turnRunning && (c.unsolicitedActive || c.reattachActive) &&
 			strings.TrimSpace(c.textBuf.String()) != "" && len(c.openPerms) == 0 && !c.openToolLocked() {
 			c.armSettleLocked(c.settleDelay)
 			wake = true
+		} else if c.turnRunning && c.hasRunningSubagentLocked() &&
+			strings.TrimSpace(c.textBuf.String()) != "" && !c.openToolLocked() {
+			// V0.agy-subagents: agy holds session/prompt open while waiting on
+			// background subagents; flush the parent's interim status message
+			// right away instead of buffering it until the subagent finishes.
+			flush = true
 		}
 		c.mu.Unlock()
+		if flush {
+			c.flushAssistantText(0)
+		}
+		c.emitMu.Unlock()
 		if wake {
 			c.signalWorker()
 		}
@@ -271,6 +272,14 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 	if rawName != "" {
 		c.rawNames[callID] = rawName
 	}
+	if args != nil {
+		switch rawName {
+		case "invoke_subagent":
+			c.subMeta[callID] = extractSubLaunchMeta(args)
+		case "manage_subagents", "send_message":
+			c.subToolArgs[callID] = copyMap(args)
+		}
+	}
 	alreadyEmitted := c.emittedTools[callID]
 	alreadyFinished := c.finishedTools[callID]
 	mcpNames := c.mcpNames
@@ -300,14 +309,19 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 			c.flushAssistantText(0)
 		}
 		var wasBG bool
-		var remainingBG []bgTool
+		var remainingBG []cli.Task
+		var savedToolArgs map[string]any
 		rearm := false
 		c.mu.Lock()
 		c.finishedTools[callID] = true
+		if a, ok := c.subToolArgs[callID]; ok {
+			savedToolArgs = a
+			delete(c.subToolArgs, callID)
+		}
 		if _, ok := c.bgTools[callID]; ok {
 			wasBG = true
 			delete(c.bgTools, callID)
-			remainingBG = c.sortedBGToolsLocked()
+			remainingBG = c.allBackgroundTasksLocked()
 		}
 		// V0.agy-settle-final-text (amends V0.agy-open-tool-settle): a tool
 		// ending is not a turn ending. The live streams complete a tool and
@@ -341,6 +355,24 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 			c.emit(0, cli.TaskChanged{Phase: cli.TaskEnded, Task: cli.Task{ID: callID, Status: taskStat,
 				Summary: firstNonEmptyLine(resultText), ToolUses: -1, Tokens: -1}})
 			c.emitBackgroundChanged(remainingBG)
+		}
+		if status == toolStatusCompleted {
+			callArgs := args
+			if callArgs == nil {
+				callArgs = savedToolArgs
+			}
+			switch rawName {
+			case "invoke_subagent":
+				c.startSubagent(callID, resultText)
+			case "manage_subagents":
+				c.handleManageSubagents(callArgs, resultText)
+			case "send_message":
+				c.handleSendMessage(callArgs)
+			}
+		} else if rawName == "invoke_subagent" {
+			c.mu.Lock()
+			delete(c.subMeta, callID)
+			c.mu.Unlock()
 		}
 		if rearm {
 			c.signalWorker()
