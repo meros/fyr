@@ -35,6 +35,13 @@ const (
 	// start; it is written on each move and at least this often.
 	AIMDKeep  = 30 * time.Minute
 	AIMDWrite = 5 * time.Minute
+	// V0.admission-blips: on a roomy host (the agents' headroom at least
+	// AIMDRoomy, the host's own stall not critical, oomd not near) the agents'
+	// critical stall cuts the memory budget only once it has held AIMDHold;
+	// a single PSI trigger fire (200 ms in 2 s) is a blip. While roomy, a
+	// factor under 1 grows back AIMDRestore a step, an elevated stall or not.
+	AIMDRoomy   = 0.5
+	AIMDRestore = 0.25
 )
 
 // AIMD is one host's budget controller; N is the host's `slots` setting:
@@ -52,6 +59,7 @@ type AIMD struct {
 	started   bool
 	last      time.Time
 	slowSince time.Time
+	critSince time.Time // the agents' critical stall, held since (V0.admission-blips)
 	why       string
 	written   time.Time
 	wrote     resource.Factors // the budget Path holds
@@ -99,6 +107,15 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	} else if a.slowSince.IsZero() {
 		a.slowSince = now
 	}
+	own := s.AgentsStall
+	if own == "" {
+		own = s.Stall
+	}
+	if own != resource.StallCritical {
+		a.critSince = time.Time{}
+	} else if a.critSince.IsZero() {
+		a.critSince = now
+	}
 	if now.Sub(a.last) < AIMDEvery {
 		return a.f, a.why
 	}
@@ -107,17 +124,27 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	if a.N > 0 {
 		floor = 1 / a.N
 	}
-	own := s.AgentsStall
-	if own == "" {
-		own = s.Stall
-	}
 	pol := a.Policy
 	if pol == (resource.Policy{}) {
 		pol = resource.DefaultPolicy
 	}
-	short := (s.Headroom != nil && *s.Headroom < s.Reserve(pol)) || own == resource.StallCritical
-	calm := s.Slowdown != nil && *s.Slowdown < AIMDCalm && !short && own != resource.StallElevated &&
-		s.Stall != resource.StallElevated && s.Stall != resource.StallCritical
+	roomy := Roomy(s, pol)
+	// V0.admission-blips: on a roomy host the agents' critical stall must hold
+	// AIMDHold (two steps in a row) before it cuts; a squeeze cuts at once.
+	stalled := own == resource.StallCritical && (!roomy || now.Sub(a.critSince) >= AIMDHold)
+	short := (s.Headroom != nil && *s.Headroom < s.Reserve(pol)) || stalled
+	quiet := s.Slowdown != nil && *s.Slowdown < AIMDCalm && !short && own != resource.StallCritical
+	calm := quiet && own != resource.StallElevated && s.Stall != resource.StallElevated && s.Stall != resource.StallCritical
+	// restore: a cut factor grows back fast on a roomy, quiet host (V0.admission-blips).
+	restore := quiet && roomy
+	// grow is f's next step up, and false when it may not grow: past a cut
+	// (f at 1 or more) only on the full calm.
+	grow := func(f float64) (float64, bool) {
+		if restore && f < 1 {
+			return min(1, f+AIMDRestore), true
+		}
+		return min(AIMDMax, f+AIMDUp), calm
+	}
 	switch {
 	case short:
 		a.f.Mem = max(floor, round(a.f.Mem*AIMDDown))
@@ -125,21 +152,33 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	case slow && now.Sub(a.slowSince) >= AIMDHold:
 		a.f.CPU = max(floor, round(a.f.CPU*AIMDDown))
 		a.why = fmt.Sprintf("new jobs run %.1f× slower: the CPU budget shrinks", *s.Slowdown)
-	case calm && waiting && (lastGrant.IsZero() || now.Sub(lastGrant) >= AIMDHold):
+	case (calm || restore) && waiting && (lastGrant.IsZero() || now.Sub(lastGrant) >= AIMDHold):
 		switch binding {
 		case resource.ResHeadroom:
 			// V0.admission-memory: memory outside the budget holds the head
 			// back; a larger budget would not admit it, only admit more once
 			// that memory is freed (up to AIMDMax of the host).
 		case resource.ResMem:
-			a.f.Mem = min(AIMDMax, a.f.Mem+AIMDUp)
-			a.why = "the host is calm and a job waits for memory: the memory budget grows"
+			if v, ok := grow(a.f.Mem); ok {
+				a.f.Mem, a.why = v, "the host is calm and a job waits for memory: the memory budget grows"
+			}
 		default:
-			a.f.CPU = min(AIMDMax, a.f.CPU+AIMDUp)
-			a.why = "the host is calm and a job waits for CPU: the CPU budget grows"
+			if v, ok := grow(a.f.CPU); ok {
+				a.f.CPU, a.why = v, "the host is calm and a job waits for CPU: the CPU budget grows"
+			}
 		}
 	}
 	return a.f, a.why
+}
+
+// Roomy says the host has room whatever the agents' stall reads
+// (V0.admission-blips): their headroom is at least AIMDRoomy, the host's own
+// stall is not critical, the swap is not full and oomd's limit is not near.
+// On 9 Dec a host at 68-77 % headroom saw the PSI trigger fire about once a
+// minute and each fire cut the memory budget, down to 1/N for an hour.
+func Roomy(s resource.Signals, p resource.Policy) bool {
+	return s.Headroom != nil && *s.Headroom >= max(AIMDRoomy, s.Reserve(p)) &&
+		s.Stall != resource.StallCritical && !s.SwapFull && !s.NearOomd()
 }
 
 func round(v float64) float64 { return float64(int(v*1000+0.5)) / 1000 }

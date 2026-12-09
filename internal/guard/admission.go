@@ -104,7 +104,17 @@ func (a *Admission) Predict(h resource.Holder) (need resource.Need, wall float64
 	if !ok {
 		return resource.Prior(sig, a.N), 0
 	}
-	return resource.NeedOf(l.Demand, l.Peak, l.Runs, sig, a.N), l.WallP90()
+	return resource.NeedOfLearned(l, sig, a.N), l.WallP90()
+}
+
+// Instant says h's class is instant (resource.Learned.Instant,
+// V0.admission-blips): a priority hold never is.
+func (a *Admission) Instant(h resource.Holder) bool {
+	if h.Priority {
+		return false
+	}
+	l, ok := a.Jobs.Learned(a.Jobs.ClassOf(h.Owner, h.Kind))
+	return ok && l.Instant(a.Host.Signals())
 }
 
 // Live is what a holder uses now: its cores and how much its memory grew
@@ -161,7 +171,7 @@ func (a *Admission) ClassNeed(thread, class string) resource.Need {
 	if !ok {
 		return resource.Prior(sig, a.N)
 	}
-	return resource.NeedOf(l.Demand, l.Peak, l.Runs, sig, a.N)
+	return resource.NeedOfLearned(l, sig, a.N)
 }
 
 // idle: no heavy command or busy reading for IdleAfter, and no heavy
@@ -216,6 +226,9 @@ func (a *Admission) extras(held []resource.Holder) []resource.Extra {
 // It returns why not and the binding resource.
 func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, string, string) {
 	need, _ := a.Predict(head)
+	if head.Instances <= 1 && a.Instant(head) {
+		return a.instant(need)
+	}
 	needs, sig := a.heldNeeds(held)
 	// V0.freeze-controller: a grow for another run at once is decided for one
 	// more run beside the ones that go now. They are held need, so the pool's
@@ -243,11 +256,22 @@ func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, s
 	return DecideWith(a.Policy, sig, a.Pool.Budget(), a.N, needs, a.extras(held), head.Owner, need)
 }
 
+// instant decides an Instant class's job (V0.admission-blips) as if nothing
+// held a slot: it costs about nothing, so no budget holds it back, but memory
+// short with a full swap, a critical stall and oomd's limit still do.
+func (a *Admission) instant(need resource.Need) (bool, string, string) {
+	return DecideWith(a.Policy, a.Host.Signals(), a.Pool.Budget(), a.N, nil, nil, "", need)
+}
+
 // Backfill is EASY backfill: c may pass the head when it fits now and is
 // cheap, or ends (its class's p90) before the earliest running job is
 // expected to.
 func (a *Admission) Backfill(head, c resource.Holder, held []resource.Holder) bool {
 	need, wall := a.Predict(c)
+	if c.Instances <= 1 && a.Instant(c) {
+		ok, _, _ := a.instant(need)
+		return ok
+	}
 	needs, sig := a.heldNeeds(held)
 	if ok, _, _ := DecideWith(a.Policy, sig, a.Pool.Budget(), a.N, needs, a.extras(held), c.Owner, need); !ok {
 		return false

@@ -63,6 +63,11 @@ type Pool struct {
 	// start now without delaying it (decision 0029 S3, EASY); nil never.
 	// Under the pool's lock, like Admit.
 	Backfill func(head, c resource.Holder, held []resource.Holder) bool
+	// Instant says c's class is instant and costs about nothing
+	// (V0.admission-blips): it backfills past the cap (BackfillPasses,
+	// BackfillFor) and does not count as a pass. Optional; under the pool's
+	// lock, like Admit.
+	Instant func(c resource.Holder) bool
 	// Rank is an owner's project priority (V0.project-priority): 1 high, 0
 	// normal, -1 low; nil ranks all alike. It places a new waiter, under the
 	// pool's lock, so it must read a published value and not call the pool.
@@ -133,6 +138,9 @@ func (p *Pool) Install(a Admitter) {
 	p.Cost = a.Cost
 	p.Admit = a.Admit
 	p.Backfill = a.Backfill
+	if i, ok := a.(interface{ Instant(resource.Holder) bool }); ok {
+		p.Instant = i.Instant
+	}
 }
 
 // Off reports a pool of 0 slots: no limit.
@@ -510,12 +518,14 @@ func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 		p.passHead, p.passSince, p.passes = head.Owner, head.Since, 0
 	}
 	for i := 1; i < len(p.wait); {
-		if p.passes >= BackfillPasses || p.now().Sub(head.Since) >= BackfillFor {
-			break
-		}
-		if p.Backfill(head, p.wait[i].Holder, p.othersLocked(p.wait[i].Owner)) {
+		c := p.wait[i].Holder
+		instant := p.Instant != nil && p.Instant(c)
+		capped := p.passes >= BackfillPasses || p.now().Sub(head.Since) >= BackfillFor
+		if (!capped || instant) && p.Backfill(head, c, p.othersLocked(c.Owner)) {
 			grant(i)
-			p.passes++
+			if !instant {
+				p.passes++
+			}
 			continue
 		}
 		i++
