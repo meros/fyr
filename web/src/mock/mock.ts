@@ -56,7 +56,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   const clock = () => now0 + (Date.now() - real0);
   const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY);
   // V0.home-next-decision: &calm=1 leaves out every thread that needs the owner, so the status screen is all clear.
-  const threads = new Map(fx.threads.filter((t) => !MOCK_CALM || t.attention?.section !== "needs").map((t) => [t.id, t]));
+  const threads = new Map(fx.threads.filter((t) => !MOCK_CALM || t.attention?.section !== "needs").map((t) => [t.id, MOCK_BRIEF ? withBrief(t, MOCK_BRIEF) : t]));
   const events = fx.events;
   const replies = new Map<string, CommandReply>();
   const subs = new Map<string, { endpoint: string; device: string }>();
@@ -697,6 +697,8 @@ const MOCK_LIFT = mockParam("lift") === "1";
 const MOCK_ARCHIVED = mockParam("archived");
 // V0.home-next-decision: ?calm=1 (read once at load).
 const MOCK_CALM = mockParam("calm") === "1";
+// V0.merge-brief: &brief=low or &brief=high puts an agent's brief and Fyr's read of the PR on t_effect's merge ask.
+const MOCK_BRIEF = mockParam("brief");
 
 /** V0.app-state-renders: &many=200 pads the inbox to that many open threads (not settled, snoozed or archived) with
  *  copies of the fixture's, for the render count. */
@@ -715,3 +717,37 @@ export const MOCK_COMMANDS: SlashCommand[] = [
   { name: "dev:check", description: "The repo's single local gate: tests, typecheck, lint and format by repo type" },
   { name: "dev:review", description: "Pre-PR review gate: one pass for correctness bugs and security only" },
 ];
+
+/** V0.merge-brief: t_effect's merge ask with a brief: "low" is the one-line card; "high" has before/after pairs and a
+ *  hunk, open for its risk. */
+function withBrief(t: ThreadDTO, level: string): ThreadDTO {
+  if (t.id !== "t_effect") return t;
+  const facts = { head: "4f1c2a9", files: 6, additions: 148, deletions: 31, kinds: ["ui", "tests", "code"], sensitive: level === "high" ? ["web/src/auth-session.ts"] : [] };
+  const brief =
+    level === "high"
+      ? {
+          what: "The search field keeps what you typed when the list reloads",
+          risk: "high",
+          riskWhy: "it changes when the session token is read",
+          verified: ["make test", "the app locally on desktop and phone", "a reload with text in the field"],
+          lookAt: [
+            {
+              file: "web/src/auth-session.ts",
+              lines: "40-52",
+              why: "the token is now read once per load",
+              hunk: "@@ -40,6 +40,9 @@ export function session() {\n   const s = store();\n-  const token = s.read(\"token\");\n+  // read once: a reload must not drop the field's text\n+  const token = cached ?? s.read(\"token\");\n+  cached = token;\n   return token;\n }",
+            },
+          ],
+          evidence: [
+            { attachment: "pv_desk", label: "before", pair: "desktop", source: "agent" },
+            { attachment: "pv_desk", label: "after", pair: "desktop", source: "agent" },
+            { attachment: "pv_phone", label: "before", pair: "phone", source: "agent" },
+            { attachment: "pv_phone", label: "after", pair: "phone", source: "agent" },
+          ],
+        }
+      : { what: "Search field labels are in Swedish on the changes page", risk: "low", riskWhy: "strings only", verified: ["make test"] };
+  return {
+    ...t,
+    decisions: (t.decisions ?? []).map((d) => (d.effect?.action === "pr.merge" ? { ...d, effect: { ...d.effect, brief, facts } } : d)) as ThreadDTO["decisions"],
+  };
+}

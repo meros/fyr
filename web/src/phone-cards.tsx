@@ -220,7 +220,7 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit }: { d: Decis
       {!collapsed && (
         <div class="m-abody">
           {lead && <div class="m-q">{lead}</div>}
-          {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" />}
+          {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
           <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} />
           {change && <ChangeLine class="m-chgf" value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => change.text.trim() && send(false, change.text)} onCancel={() => setChg(null)} />}
         </div>

@@ -321,3 +321,38 @@ html.list-resizing iframe{pointer-events:none}
 .m-brand+.umk.b44{margin-left:4px} /* V0.calm-chrome: right after the logo when the connection is hidden (live) */
 .umk-t{margin:0;max-width:280px;font:var(--t-note);color:var(--ink)}
 .umk-t.m{max-width:none;padding:16px;font-size:var(--fs-15);line-height:22px}
+
+/* V0.merge-brief: the merge card's brief, the same on desktop and phone (.m-eff sizes it for touch). What Fyr knows
+   and what the agent says are rows with a small source label; pictures pair a before with its after. A risk and a
+   sensitive path are ink, not red or amber: neither failed nor needs the owner more than the card already does. */
+.mb{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mb-row{display:flex;gap:8px;align-items:baseline;min-width:0;font:var(--t-body);color:var(--ink)}
+.mb-src{flex:0 0 44px;font:var(--t-badge);color:var(--ink-muted);letter-spacing:.01em;text-transform:uppercase}
+.mb-t{min-width:0;flex:1;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.mb-known .mb-t{color:var(--ink-muted)}
+.mb-sens .mb-t{color:var(--ink);font:var(--t-mono)}
+.mb-what{font-weight:600}
+.mb-risk{color:var(--ink-muted)}
+.mb-risk.medium,.mb-risk.high{color:var(--ink)}
+.mb-risk.high{font-weight:600}
+.mb-ran{color:var(--ink-muted)}
+.mb-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;color:var(--ink-muted)}
+.mb-pairs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mb-pn{font:var(--t-badge);color:var(--ink-muted);text-transform:uppercase;margin-bottom:2px}
+.mb-shots{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.mb-shots.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mb-shot{position:relative;display:block;padding:0;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--sunken);cursor:zoom-in;overflow:hidden;min-width:0}
+.mb-shot img{display:block;width:100%;max-height:220px;object-fit:contain;object-position:top}
+.mb-lab{position:absolute;left:6px;top:6px;padding:1px 6px;border-radius:var(--ui-radius-xs);background:var(--raised);color:var(--ink);font:var(--t-badge);text-transform:capitalize}
+.mb-look{display:flex;flex-direction:column;gap:2px}
+.mb-hunk summary{gap:8px;flex-wrap:wrap}
+.mb-ref{font:var(--t-mono);color:var(--ink)}
+.mb-why{color:var(--ink-muted)}
+.mb .mb-diff{max-height:calc(19px * 14 + 18px);overflow:auto;white-space:pre;overflow-wrap:normal}
+.mb-diff .a{background:var(--calm-tint);display:block}
+.mb-diff .r{background:var(--signal-wash);display:block}
+.mb-diff .h{color:var(--ink-muted);display:block}
+.mb .mb-nohunk{color:var(--ink-muted);font:var(--t-copy)}
+.m-eff .mb-row{font-size:var(--fs-15)}
+.m-eff .mb-hunk summary{min-height:44px}
+.m-eff .mb-shot img{max-height:300px}

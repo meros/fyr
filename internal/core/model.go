@@ -359,6 +359,10 @@ type EffectReq struct {
 	// Ask is the decision whose yes runs this effect (V0.merge-pending-held):
 	// a merge the runner refuses only for pending CI puts that ask back.
 	Ask string `json:"ask,omitempty"`
+	// V0.merge-brief: on a merge ask, what the agent says of it and what
+	// Fyr read of the PR when it was asked.
+	Brief *MergeBrief `json:"brief,omitempty"`
+	Facts *MergeFacts `json:"facts,omitempty"`
 }
 
 type Question struct {

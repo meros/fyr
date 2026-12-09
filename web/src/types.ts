@@ -57,6 +57,41 @@ interface Effect {
   action: string;
   args?: Record<string, unknown>;
   reason?: string;
+  /** V0.merge-brief: on a merge ask, what the agent says of it */
+  brief?: MergeBrief;
+  /** V0.merge-brief: on a merge ask, what Fyr read of the PR when it was asked */
+  facts?: MergeFacts;
+}
+
+/** V0.merge-brief: the agent's brief on a merge ask (internal/core/mergebrief.go). */
+export interface MergeBrief {
+  what?: string;
+  risk?: "low" | "medium" | "high";
+  riskWhy?: string;
+  lookAt?: { file: string; lines?: string; why?: string; hunk?: string }[];
+  verified?: string[];
+  evidence?: BriefShot[];
+}
+
+export interface BriefShot {
+  attachment?: string;
+  url?: string;
+  label?: string;
+  pair?: string;
+  title?: string;
+  /** who made it: "agent" now; Fyr's own shots are a later phase */
+  source?: string;
+}
+
+/** V0.merge-brief: what Fyr read of the PR at the ask. */
+export interface MergeFacts {
+  head?: string;
+  files: number;
+  additions: number;
+  deletions: number;
+  kinds?: string[];
+  sensitive?: string[];
+  more?: boolean;
 }
 
 export interface Decision {

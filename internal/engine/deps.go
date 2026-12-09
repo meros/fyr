@@ -96,6 +96,9 @@ type OutsideDeps struct {
 	// CreatePR opens a GitHub pull request from a checkout inside the thread
 	// (V0.pr-create-tool). nil: this host cannot open PRs via MCP.
 	CreatePR func(ctx context.Context, req github.CreatePRReq) (string, error)
+	// MergeFacts reads a PR's files (and its diff, when diff) at a merge ask
+	// (V0.merge-brief). nil: the card shows only the agent's brief.
+	MergeFacts func(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error)
 	// OnAttention is called when a thread's attention state changes (push,
 	// SPEC 0.5 V0.15). prev is "" for a new thread.
 	OnAttention func(d api.Thread, prev core.State)
