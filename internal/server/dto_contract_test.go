@@ -54,4 +54,5 @@ func TestDTOContractFixtures(t *testing.T) {
 	fixture[gitdiff.Patch](t, "filePatch")
 	fixture[usage.View](t, "usage")
 	fixture[store.OverheadSum](t, "usageOverhead")
+	fixture[usage.QuotaView](t, "usageQuota")
 }

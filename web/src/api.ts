@@ -28,7 +28,7 @@ import { addressable, bare, decodeFront, hostOfFrame, reachabilityChanged, ref, 
 import type { HostId } from "./hostid.ts";
 import { initialBuildWatch, observeBuildId } from "./buildid.ts";
 import type { Quota } from "./quota.ts";
-import { decodeOverhead, decodeUsage, usageSearch, type HostOverhead, type HostUsage, type UsageQuery } from "./usage.ts";
+import { decodeOverhead, decodeUsage, decodeUsageQuota, usageSearch, type HostOverhead, type HostUsage, type HostUsageQuota, type UsageQuery } from "./usage.ts";
 import type { HostLoad } from "./host-load.ts";
 import { decodeThreadLoad, type ThreadLoadReply } from "./thread-load.ts";
 import type { FoundDTO, ProviderDTO } from "./providers.ts";
@@ -146,6 +146,8 @@ export interface Api {
   usage?(q: UsageQuery, only?: Record<string, Record<string, string>>): Promise<{ hosts: HostUsage[]; failed: string[] }>;
   /** V0.usage-overhead: each online host's overhead inside the turns of the query (its group is not sent). */
   usageOverhead?(q: UsageQuery, only?: Record<string, Record<string, string>>): Promise<{ hosts: HostOverhead[]; failed: string[] }>;
+  /** V0.usage-quota: each online host's account quota windows, pacing and calibrated tokens-per-quota estimates. */
+  usageQuota?(): Promise<{ hosts: HostUsageQuota[]; failed: string[] }>;
   /** V0.80: each host's load and its threads' CPU, one read per host; [] when no host can say. */
   load(): Promise<HostLoad[]>;
   // V0.127: the per-host settings reads. An offline host answers what the front last read from it, with when (readAt).
@@ -633,6 +635,11 @@ function createHttpApi(): Api {
     async usageOverhead(q, only) {
       const on = addressable(hostsNow()).filter((h) => h.online && (!only || h.id in only));
       const rs = await Promise.all(on.map((h) => read(hostPath(h.id, `/usage/overhead${usageSearch({ ...q, group: [], where: { ...q.where, ...(only?.[h.id] ?? {}) } })}`), (j) => decodeOverhead(j, h.id, h.name))));
+      return { hosts: rs.flatMap((r) => (r.ok ? [r.data] : [])), failed: on.filter((_, i) => !rs[i].ok).map((h) => h.name) };
+    },
+    async usageQuota() {
+      const on = addressable(hostsNow()).filter((h) => h.online);
+      const rs = await Promise.all(on.map((h) => read(hostPath(h.id, "/usage/quota"), (j) => decodeUsageQuota(j, h.id, h.name))));
       return { hosts: rs.flatMap((r) => (r.ok ? [r.data] : [])), failed: on.filter((_, i) => !rs[i].ok).map((h) => h.name) };
     },
     async load() {

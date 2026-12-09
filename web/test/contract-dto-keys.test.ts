@@ -23,7 +23,7 @@ import type { FsDir, FsListing, Profile } from "../src/types.ts";
 import type { ThreadLoadReply } from "../src/thread-load.ts";
 import type { HandoverPlan } from "../src/handover.ts";
 import type { ChangesDTO, FilePatchDTO } from "../src/changes.ts";
-import type { HostOverhead, HostUsage } from "../src/usage.ts";
+import type { HostOverhead, HostUsage, HostUsageQuota } from "../src/usage.ts";
 import type { SearchHit } from "../src/api.ts";
 
 /** The paths of keys T reads that J (the host's value, every field filled) never has. A map (an index signature)
@@ -71,9 +71,10 @@ export type Contract = [
   Expect<Covered<{ files: FileStat[] }, Full<typeof import("./fixtures/dto/filesStat.json")>>>,
   Expect<Covered<ChangesDTO, Full<typeof import("./fixtures/dto/changes.json")>>>,
   Expect<Covered<FilePatchDTO, Full<typeof import("./fixtures/dto/filePatch.json")>>>,
-  // hostId, host: decodeUsage and decodeOverhead stamp the host the sums are from.
+  // hostId, host: decodeUsage, decodeOverhead and decodeUsageQuota stamp the host the sums are from.
   Expect<Covered<Omit<HostUsage, "hostId" | "host">, Full<typeof import("./fixtures/dto/usage.json")>>>,
   Expect<Covered<Omit<HostOverhead, "hostId" | "host">, Full<typeof import("./fixtures/dto/usageOverhead.json")>>>,
+  Expect<Covered<Omit<HostUsageQuota, "hostId" | "host">, Full<typeof import("./fixtures/dto/usageQuota.json")>>>,
   Expect<Covered<AuthState, Full<typeof import("./fixtures/dto/authState.json")>>>,
   Expect<Covered<PeerState, Full<typeof import("./fixtures/dto/peerState.json")>>>,
 ];
@@ -81,7 +82,7 @@ export type Contract = [
 /** The endpoints checked above, so a fixture the Go side adds is not left unchecked. */
 export const CHECKED = [
   "autoDeploy", "autoMerge", "systemAgents", "setup", "updates", "providers", "providersFound", "profiles", "quota", "load", "threadLoad",
-  "prDetail", "handoverPlan", "commands", "fsList", "fsDirs", "search", "filesStat", "changes", "filePatch", "usage", "usageOverhead",
+  "prDetail", "handoverPlan", "commands", "fsList", "fsDirs", "search", "filesStat", "changes", "filePatch", "usage", "usageOverhead", "usageQuota",
   "authState", "peerState",
 ];
 

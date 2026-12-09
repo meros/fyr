@@ -47,6 +47,7 @@ export function usageTitle(u: Usage | undefined): string {
 export interface UsageGroup extends Omit<Usage, "total"> {
   key: Record<string, string>;
   reports?: number;
+  weighted?: number;
   webSearch?: number;
   webFetch?: number;
 }
@@ -155,9 +156,12 @@ export interface UsageRow extends Required<Pick<Usage, "input" | "output" | "cac
   /** a second line: the host, for a thing that lives on one */
   sub?: string;
   total: number;
+  weighted: number;
   reports: number;
   /** each host's own value of the key for this row (a linked project has one per host) */
   hosts: Record<string, string>;
+  /** quota-weighted units contributed by each (hostId/account) pair when account was in the rollup */
+  byAccount: Record<string, number>;
 }
 
 /** What the page is narrowed to: a key, its label, and each host's value. A model, a source, a trigger, a part or a
@@ -253,7 +257,7 @@ export function mergeUsage(hosts: HostUsage[], by: UsageBy | "day" | "hour"): Us
           sub = many ? h.host : undefined;
           break;
       }
-      const r = rows.get(id) ?? { id, label, sub, hosts: {}, input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, thinking: 0, total: 0, reports: 0 };
+      const r = rows.get(id) ?? { id, label, sub, hosts: {}, byAccount: {}, input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, thinking: 0, total: 0, weighted: 0, reports: 0 };
       r.hosts[h.hostId] = v;
       r.input += g.input ?? 0;
       r.output += g.output ?? 0;
@@ -262,6 +266,13 @@ export function mergeUsage(hosts: HostUsage[], by: UsageBy | "day" | "hour"): Us
       r.cacheWrite1h += g.cacheWrite1h ?? 0;
       r.thinking += g.thinking ?? 0;
       r.reports += g.reports ?? 0;
+      const w = g.weighted ?? weightedTokens(g, g.key.model);
+      r.weighted += w;
+      const acct = g.key.account;
+      if (acct !== undefined) {
+        const ak = `${h.hostId}/${acct}`;
+        r.byAccount[ak] = (r.byAccount[ak] ?? 0) + w;
+      }
       r.total = r.input + r.output + r.cacheRead + r.cacheWrite5m + r.cacheWrite1h;
       rows.set(id, r);
     }
@@ -269,10 +280,24 @@ export function mergeUsage(hosts: HostUsage[], by: UsageBy | "day" | "hour"): Us
   return [...rows.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
 }
 
-/** The tokens of each day of the range, zero for a day with none. */
-export function perDay(hosts: HostUsage[], days: string[]): { day: string; total: number }[] {
-  const by = new Map(mergeUsage(hosts, "day").map((r) => [r.id, r.total]));
-  return days.map((day) => ({ day, total: by.get(day) ?? 0 }));
+/** The tokens of each day of the range, zero for a day with none. Carries weighted tokens, reports and per-account
+ *  shares so the daily chart can also show estimated quota % and hover/tap breakdowns. */
+export function perDay(hosts: HostUsage[], days: string[]): { day: string; total: number; weighted: number; reports: number; input: number; output: number; cacheRead: number; cacheWrite: number; byAccount: Record<string, number> }[] {
+  const by = new Map(mergeUsage(hosts, "day").map((r) => [r.id, r]));
+  return days.map((day) => {
+    const r = by.get(day);
+    return {
+      day,
+      total: r?.total ?? 0,
+      weighted: r?.weighted ?? 0,
+      reports: r?.reports ?? 0,
+      input: r?.input ?? 0,
+      output: r?.output ?? 0,
+      cacheRead: r?.cacheRead ?? 0,
+      cacheWrite: (r?.cacheWrite5m ?? 0) + (r?.cacheWrite1h ?? 0),
+      byAccount: r?.byAccount ?? {},
+    };
+  });
 }
 
 /** Fyr's own calls: every source that is not an agent's turn. */
@@ -296,16 +321,36 @@ export function decodeUsage(raw: unknown, hostId: string, host: string): HostUsa
 /** V0.usage-page: today's tokens by local hour, midnight to the hour now, from the hosts' UTC hours ("2026-11-23T17").
  *  A UTC hour goes to the local hour it starts in (a zone with a half-hour offset gives each to one local hour). Hours
  *  after now are left out. */
-export function todayHours(hosts: HostUsage[], now: number): { at: string; total: number; now: boolean }[] {
+export function todayHours(hosts: HostUsage[], now: number): { at: string; total: number; weighted: number; reports: number; input: number; output: number; cacheRead: number; cacheWrite: number; byAccount: Record<string, number>; now: boolean }[] {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   const cur = new Date(now).getHours();
-  const out = Array.from({ length: cur + 1 }, (_, h) => ({ at: `${String(h).padStart(2, "0")}:00`, total: 0, now: h === cur }));
+  const out = Array.from({ length: cur + 1 }, (_, h) => ({
+    at: `${String(h).padStart(2, "0")}:00`,
+    total: 0,
+    weighted: 0,
+    reports: 0,
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    byAccount: {} as Record<string, number>,
+    now: h === cur,
+  }));
   for (const r of mergeUsage(hosts, "hour")) {
     const t = Date.parse(`${r.id}:00:00Z`);
     if (!Number.isFinite(t) || t < start.getTime() || t > now) continue;
     const h = new Date(t).getHours();
-    if (out[h]) out[h].total += r.total;
+    const b = out[h];
+    if (!b) continue;
+    b.total += r.total;
+    b.weighted += r.weighted;
+    b.reports += r.reports;
+    b.input += r.input;
+    b.output += r.output;
+    b.cacheRead += r.cacheRead;
+    b.cacheWrite += r.cacheWrite5m + r.cacheWrite1h;
+    for (const [k, v] of Object.entries(r.byAccount)) b.byAccount[k] = (b.byAccount[k] ?? 0) + v;
   }
   return out;
 }
@@ -383,4 +428,205 @@ export function ownCallsFoot(own: number, total: number): string {
   const share = total ? Math.round((own / total) * 1000) / 10 : 0;
   const base = `Titles, search, the question check, the approval judge and project setup: ${share} % of the range's tokens.`;
   return own > 0 && own >= total ? `${base} No agent turns in this range.` : base;
+}
+
+// ---- V0.usage-quota: quota calibration, pacing and estimated quota share ----
+
+/** Relative quota-cost weight by model tier, matching internal/usage.ModelWeight and store.weightedSQL. */
+export function modelWeight(model?: string): number {
+  const low = (model ?? "").toLowerCase();
+  if (low.includes("opus")) return 1.67;
+  if (low.includes("haiku") || low.includes("flash") || low.includes("mini")) return 0.33;
+  return 1;
+}
+
+/** Input-equivalent quota-weighted token units: input 1×, output 5×, cache write 1.25×/2×, cache read 0.1×. */
+export function weightedTokens(u: Usage, model?: string): number {
+  const base =
+    (u.input ?? 0) +
+    5 * (u.output ?? 0) +
+    1.25 * (u.cacheWrite5m ?? 0) +
+    2 * (u.cacheWrite1h ?? 0) +
+    0.1 * (u.cacheRead ?? 0);
+  return base * modelWeight(model);
+}
+
+/** Cache hit rate (% of prompt tokens served from cache), or null when there are no prompt tokens. */
+export function cacheHitRate(u: Usage): number | null {
+  const read = u.cacheRead ?? 0;
+  const denom = (u.input ?? 0) + read + (u.cacheWrite5m ?? 0) + (u.cacheWrite1h ?? 0);
+  return denom > 0 ? (read / denom) * 100 : null;
+}
+
+export interface QuotaWindowEst {
+  name: string;
+  spanHours: number;
+  scope?: string;
+  usedPct: number;
+  resetsAt?: string;
+  elapsedPct?: number;
+  projectedPct?: number;
+  runOutAt?: string;
+  windowTokens?: number;
+  windowWeighted?: number;
+  windowReports?: number;
+  windowObservedPct?: number;
+  weightedPerPct?: number;
+  estTokensPerPct?: number;
+  estWindowTokens?: number;
+  estRemainingTokens?: number;
+  method?: string;
+  samples?: number;
+}
+
+export interface QuotaAccountBalance {
+  amount?: number;
+  spent?: number;
+  currency: string;
+}
+
+export interface QuotaAccount {
+  account: string;
+  label: string;
+  providers?: string[];
+  kind: string;
+  source?: string;
+  updatedAt?: string;
+  stale?: boolean;
+  error?: string;
+  balance?: QuotaAccountBalance;
+  windows?: QuotaWindowEst[];
+}
+
+/** A host's answer to GET /api/usage/quota, stamped with the host it came from. */
+export interface HostUsageQuota {
+  hostId: string;
+  host: string;
+  accounts: QuotaAccount[];
+}
+
+export function decodeUsageQuota(raw: unknown, hostId: string, host: string): HostUsageQuota {
+  const j = (raw && typeof raw === "object" ? raw : {}) as { accounts?: unknown };
+  const accounts = Array.isArray(j.accounts) ? (j.accounts as QuotaAccount[]) : [];
+  return { hostId, host, accounts };
+}
+
+/** A host-stamped quota account for display on Settings → Usage. */
+export interface DisplayQuotaAccount extends QuotaAccount {
+  hostId: string;
+  host: string;
+  key: string;
+}
+
+export function flattenQuotaAccounts(hosts: HostUsageQuota[]): DisplayQuotaAccount[] {
+  const out: DisplayQuotaAccount[] = [];
+  for (const h of hosts) {
+    for (const a of h.accounts ?? []) {
+      out.push({ ...a, hostId: h.hostId, host: h.host, key: `${h.hostId}/${a.account}` });
+    }
+  }
+  return out;
+}
+
+/** Estimated % of short (e.g. 5 h) and long (e.g. 7 d) quota windows for any slice of usage. */
+export interface QuotaShareEst {
+  short?: { name: string; pct: number; pooled?: boolean };
+  long?: { name: string; pct: number; pooled?: boolean };
+}
+
+interface AcctCalib {
+  short?: { name: string; wPerPct: number };
+  long?: { name: string; wPerPct: number };
+}
+
+/** Builds per-account calibration lookup (shortest <=24 h window and longest >24 h window). Unscoped windows are
+ *  preferred over model-scoped windows when both are calibrated. */
+export function buildQuotaCalib(hosts: HostUsageQuota[]): Map<string, AcctCalib> {
+  const map = new Map<string, AcctCalib>();
+  for (const h of hosts) {
+    for (const a of h.accounts ?? []) {
+      const ws = (a.windows ?? []).filter((w) => (w.weightedPerPct ?? 0) > 0 && w.spanHours > 0);
+      if (!ws.length) continue;
+      const pick = (list: QuotaWindowEst[], longest: boolean) => {
+        if (!list.length) return undefined;
+        const unscoped = list.filter((w) => !w.scope);
+        const pool = unscoped.length ? unscoped : list;
+        const chosen = pool.reduce((best, cur) => (longest ? (cur.spanHours > best.spanHours ? cur : best) : cur.spanHours < best.spanHours ? cur : best));
+        return { name: chosen.name, wPerPct: chosen.weightedPerPct! };
+      };
+      const short = pick(ws.filter((w) => w.spanHours <= 24), false);
+      const long = pick(ws.filter((w) => w.spanHours > 24), true);
+      if (short || long) map.set(`${h.hostId}/${a.account}`, { short, long });
+    }
+  }
+  return map;
+}
+
+/** Estimates the short (e.g. 5 h) and long (e.g. 7 d) quota % for a slice's per-account weighted tokens.
+ *  For a single account this is exact (`w / wPerPct`); across multiple accounts it pools the touched accounts'
+ *  capacities (`sum(w) / sum(wPerPct)`) and marks `pooled: true`. */
+export function estimateQuotaShare(byAccount: Record<string, number>, calib: Map<string, AcctCalib>): QuotaShareEst {
+  if (!calib.size) return {};
+  const calc = (which: "short" | "long") => {
+    let sumW = 0;
+    let sumRate = 0;
+    let count = 0;
+    let name = "";
+    for (const [k, w] of Object.entries(byAccount)) {
+      if (w <= 0) continue;
+      const c = calib.get(k)?.[which];
+      if (!c) continue;
+      sumW += w;
+      sumRate += c.wPerPct;
+      count++;
+      if (!name) name = c.name;
+    }
+    if (!count || sumRate <= 0) return undefined;
+    return { name, pct: sumW / sumRate, pooled: count > 1 };
+  };
+  return { short: calc("short"), long: calc("long") };
+}
+
+/** Formats an estimated quota percentage cleanly: "<0.1%", "1.4%", "61%", or "2.4×" at >= 200%. */
+export function formatQuotaPct(pct: number): string {
+  if (!Number.isFinite(pct) || pct <= 0) return "0%";
+  if (pct < 0.05) return "<0.1%";
+  if (pct < 10) return `${pct.toFixed(1).replace(/\.0$/, "")}%`;
+  if (pct < 200) return `${Math.round(pct)}%`;
+  return `${(pct / 100).toFixed(1).replace(/\.0$/, "")}×`;
+}
+
+/** "~61% of 7 d" or "~2.4× 7 d" */
+export function formatQuotaTag(est: { name: string; pct: number }): string {
+  const s = formatQuotaPct(est.pct);
+  return s.endsWith("×") ? `~${s} ${est.name}` : `~${s} of ${est.name}`;
+}
+
+/** Picks the primary quota figure to show on a row or chart: 5 h for Today, 7 d for multi-day ranges (falling back to
+ *  whichever window is calibrated). */
+export function primaryQuotaEst(est: QuotaShareEst, range: UsageRange): { name: string; pct: number; pooled?: boolean } | undefined {
+  return range === "today" ? (est.short ?? est.long) : (est.long ?? est.short);
+}
+
+/** Compact day label for axis ticks ("Mon", "Dec 3"). */
+export function shortDayLabel(isoDay: string, todayIso: string): string {
+  if (isoDay === todayIso) return "Today";
+  const d = new Date(`${isoDay}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDay;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Compact weekday label for 7-day range ("Mon", "Tue", "Today"). */
+export function weekdayLabel(isoDay: string, todayIso: string): string {
+  if (isoDay === todayIso) return "Today";
+  const d = new Date(`${isoDay}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDay;
+  return d.toLocaleDateString(undefined, { weekday: "short" });
+}
+
+/** Computes weighted overhead tokens for an OverheadLine, scaled by the range's average model weight. */
+export function overheadWeighted(l: OverheadLine, avgModelWeight = 1): number {
+  const k = l.kinds;
+  const base = (k.input ?? 0) + 5 * (k.output ?? 0) + 1.5 * (k.cacheWrite ?? 0) + 0.1 * (k.cacheRead ?? 0);
+  return base * avgModelWeight;
 }

@@ -75,6 +75,9 @@ type Server struct {
 	// UsageOverhead sums Fyr's overhead inside the turns of a query
 	// (V0.usage-overhead); nil answers none.
 	UsageOverhead func(q usage.Query) (store.OverheadSum, error)
+	// UsageQuota returns live quota pacing and calibrated tokens-per-quota
+	// estimates per account (V0.usage-quota); nil answers none.
+	UsageQuota func(ctx context.Context) (usage.QuotaView, error)
 	// Quota lists the profiles' provider quota (V0.44); optional.
 	Quota func(ctx context.Context) []quota.Status
 	// Focus raises or drops the CPU weight of a thread a device shows
@@ -265,6 +268,7 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("GET /api/quota", s.quota)
 	mux.HandleFunc("GET /api/usage", s.usage)
 	mux.HandleFunc("GET /api/usage/overhead", s.usageOverhead)
+	mux.HandleFunc("GET /api/usage/quota", s.usageQuota)
 	mux.HandleFunc("GET /api/load", s.load)
 	mux.HandleFunc("GET /api/threads/{id}/load", s.threadLoad)
 	mux.HandleFunc("POST /api/board/visit", s.boardVisit)
@@ -1127,6 +1131,23 @@ func (s *Server) usageOverhead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, 200, o)
+}
+
+// usageQuota answers GET /api/usage/quota (V0.usage-quota): each account's
+// live quota windows, pacing and calibrated tokens-per-quota estimates.
+func (s *Server) usageQuota(w http.ResponseWriter, r *http.Request) {
+	if s.UsageQuota == nil {
+		api.WriteJSON(w, 200, usage.QuotaView{Accounts: []usage.QuotaAccount{}})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	v, err := s.UsageQuota(ctx)
+	if err != nil {
+		api.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, v)
 }
 
 // load answers GET /api/load (V0.80): this host's load as a list of one,

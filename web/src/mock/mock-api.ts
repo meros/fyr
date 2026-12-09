@@ -21,7 +21,7 @@ import type { HostInfo } from "../hosts.ts";
 import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, unrefDeep, type Snapshot } from "../hostfeed.ts";
 import { asHostId, type HostId } from "../hostid.ts";
 import { baseName } from "../paths.ts";
-import { mockUsage } from "./mock-usage.ts";
+import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
 import { MOCK_HOSTS } from "./mock-util.ts";
 
 const MOCK_IMAGE =
@@ -662,6 +662,12 @@ export function createMockApi(scenario: string): Api {
         }),
         failed: u.failed,
       };
+    },
+    async usageQuota() {
+      const hs = mockHostList();
+      const now = Date.now();
+      const all = hs.length ? [{ id: idOfName(hs[0].name), name: hs[0].name, lab: false }, { id: idOfName("lab"), name: "lab", lab: true }] : [{ id: deskId, name: "desk", lab: false }];
+      return { hosts: all.map((h) => mockUsageQuota(now, h.id, h.name, h.lab)), failed: [] };
     },
     async load() {
       // V0.140: with &hosts=2 the rail has a ring per host (desk's, and a calm lab).

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net"
@@ -69,6 +70,21 @@ func (w *wiring) wireListeners() {
 		Quota:         quotas.Get,
 		Load:          sampler,
 		UsageOverhead: meter.Overhead, // V0.usage-overhead
+		// V0.usage-quota: live quota pacing and calibrated tokens-per-quota estimates per account.
+		UsageQuota: func(ctx context.Context) (usage.QuotaView, error) {
+			sts := quotas.Get(ctx)
+			meter.RecordQuotaSamples(sts, accountOf)
+			return meter.QuotaEstimate(time.Now(), sts, usage.Lookup{
+				AccountOf: accountOf,
+				Providers: func() map[string]string {
+					out := map[string]string{}
+					for _, p := range h.profiles() {
+						out[p.ID] = p.Name
+					}
+					return out
+				},
+			})
+		},
 		// V0.usage-page: the host's token sums, named.
 		Usage: func(q usage.Query) (usage.View, error) {
 			return meter.Answer(q, usage.Lookup{Threads: eng.ThreadTitles, Projects: eng.ProjectNames, AccountOf: accountOf,
