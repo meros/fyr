@@ -16,6 +16,7 @@ import (
 // 19 Nov 20:48: memory short, the guard moved t_5428's work into undeclared/
 // and the unknown class got the agents' free memory, 73 MB, as its memory.high.
 func TestFreezeChargeUndeclaredWorkOfAnUnknownClassGetsNoLimit(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -47,6 +48,7 @@ func TestFreezeChargeUndeclaredWorkOfAnUnknownClassGetsNoLimit(t *testing.T) {
 // A job of an unknown class moved into job/ while memory is short is not held
 // to the little that is free: never below the prior, 1/N of the agents.
 func TestFreezeChargeAnUnknownJobIsNeverLimitedBelowThePrior(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -68,6 +70,7 @@ func TestFreezeChargeAnUnknownJobIsNeverLimitedBelowThePrior(t *testing.T) {
 // 19 Nov 20:48-20:54: the work frozen in undeclared/ held 11.6 GB, all charged
 // to cli/ where it started; the reclaim asked undeclared/, which held nothing.
 func TestFreezeChargeAFreezeReclaimsWhereTheWorkIsCharged(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")

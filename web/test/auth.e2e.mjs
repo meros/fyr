@@ -22,24 +22,76 @@ const check = (ok, what) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The stack: build once, run, read its one line. Every FYR_* variable out of its environment (#167, V0.131).
+// Start Chrome and build+start authstack in parallel so Chrome's boot overlaps Go compilation and fyrd startup.
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("FYR_CHROME") && !k.startsWith("FYR_")));
-const bin = join(mkdtempSync(join(tmpdir(), "fyr-authstack-")), "authstack");
-const build = spawnSync("go", ["build", "-o", bin, "./internal/testkit/authtest/cmd/authstack"], { cwd: root, env: { ...env, CGO_ENABLED: "0" }, encoding: "utf8" });
-if (build.status !== 0) {
-  console.error(`auth e2e: go build authstack failed\n${build.stderr}`);
+const chromeBin = process.env.FYR_CHROME || "google-chrome";
+const profile = mkdtempSync(join(tmpdir(), "fyr-auth-e2e-"));
+const port = 9800 + Math.floor(Math.random() * 400);
+const chrome = spawn(chromeBin, [
+  "--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars",
+  "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-ipc-flooding-protection",
+  "--disable-extensions", "--disable-component-update", "--disable-sync", "--metrics-recording-only", "--no-first-run", "--disable-default-apps",
+  `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank",
+], { stdio: "ignore", detached: true });
+
+const binDir = mkdtempSync(join(tmpdir(), "fyr-authstack-"));
+const bin = join(binDir, "authstack");
+let stack = null;
+const cleanup = () => {
+  try {
+    process.kill(-chrome.pid, "SIGKILL");
+  } catch {}
+  if (stack) {
+    try { stack.stdin.end(); } catch {}
+    setTimeout(() => stack.kill("SIGKILL"), 5000).unref();
+  }
+  rmSync(profile, { recursive: true, force: true });
+  rmSync(binDir, { recursive: true, force: true });
+};
+const watchdog = setTimeout(() => {
+  console.error("auth e2e: timed out");
+  cleanup();
+  process.exit(2);
+}, 240_000);
+
+const chromeReady = (async () => {
+  for (const t0 = Date.now(); Date.now() - t0 < 60_000; ) {
+    try {
+      const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+      if (v.webSocketDebuggerUrl) return v;
+    } catch {}
+    await sleep(50);
+  }
+  throw new Error(`Chrome (${chromeBin}) did not open its debug port ${port}`);
+})();
+
+const stackReady = (async () => {
+  await new Promise((resolve, reject) => {
+    const b = spawn("go", ["build", "-o", bin, "./internal/testkit/authtest/cmd/authstack"], { cwd: root, env: { ...env, CGO_ENABLED: "0" }, stdio: ["ignore", "pipe", "pipe"] });
+    let err = "";
+    b.stderr.on("data", (d) => (err += d));
+    b.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`go build authstack failed\n${err}`))));
+  });
+  stack = spawn(bin, [], { env, stdio: ["pipe", "pipe", "inherit"] });
+  return new Promise((resolve, reject) => {
+    let buf = "";
+    stack.stdout.on("data", (d) => {
+      buf += d;
+      if (buf.includes("\n")) resolve(JSON.parse(buf.split("\n")[0]));
+    });
+    stack.on("exit", (c) => reject(new Error(`authstack exited with ${c}`)));
+    setTimeout(() => reject(new Error("authstack not ready within 120 s")), 120_000);
+  });
+})();
+
+let version, stackInfo;
+try {
+  [version, stackInfo] = await Promise.all([chromeReady, stackReady]);
+} catch (e) {
+  console.error(`auth e2e: ${e.message}`);
+  cleanup();
   process.exit(1);
 }
-const stack = spawn(bin, [], { env, stdio: ["pipe", "pipe", "inherit"] });
-const stackInfo = await new Promise((resolve, reject) => {
-  let buf = "";
-  stack.stdout.on("data", (d) => {
-    buf += d;
-    if (buf.includes("\n")) resolve(JSON.parse(buf.split("\n")[0]));
-  });
-  stack.on("exit", (c) => reject(new Error(`authstack exited with ${c}`)));
-  setTimeout(() => reject(new Error("authstack not ready within 120 s")), 120_000);
-});
 
 // The owner socket, as `fyr` uses it (decision 0030 5.1: no mode gates it).
 const owner = (method, path, body) =>
@@ -58,38 +110,6 @@ const owner = (method, path, body) =>
     req.on("error", reject);
     req.end(body ? JSON.stringify(body) : undefined);
   });
-
-const chromeBin = process.env.FYR_CHROME || "google-chrome";
-const profile = mkdtempSync(join(tmpdir(), "fyr-auth-e2e-"));
-const port = 9800 + Math.floor(Math.random() * 400);
-const chrome = spawn(chromeBin, ["--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
-const cleanup = () => {
-  try {
-    process.kill(-chrome.pid, "SIGKILL");
-  } catch {}
-  stack.stdin.end();
-  setTimeout(() => stack.kill("SIGKILL"), 5000).unref();
-  rmSync(profile, { recursive: true, force: true });
-};
-const watchdog = setTimeout(() => {
-  console.error("auth e2e: timed out");
-  cleanup();
-  process.exit(2);
-}, 240_000);
-
-let version;
-for (const t0 = Date.now(); Date.now() - t0 < 60_000; ) {
-  try {
-    version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    if (version.webSocketDebuggerUrl) break;
-  } catch {}
-  await sleep(100);
-}
-if (!version?.webSocketDebuggerUrl) {
-  console.error(`auth e2e: Chrome (${chromeBin}) did not open its debug port ${port}`);
-  cleanup();
-  process.exit(1);
-}
 const ws = new WebSocket(version.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
@@ -118,20 +138,21 @@ const sendRaw = (method, params = {}, sessionId) =>
 // A tab in its own browser context: its own cookie jar, so a signed-in tab does not sign in another.
 async function newTab(size) {
   const ctx = await sendRaw("Target.createBrowserContext", { disposeOnDetach: true });
-  const target = await sendRaw("Target.createTarget", { url: "about:blank", browserContextId: ctx.result.browserContextId });
+  const target = await sendRaw("Target.createTarget", { url: "about:blank", browserContextId: ctx.result.browserContextId, newWindow: true });
   const att = await sendRaw("Target.attachToTarget", { targetId: target.result.targetId, flatten: true });
   const sessionId = att.result.sessionId;
   const send = (m, p) => sendRaw(m, p, sessionId);
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Network.enable");
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   await send("Emulation.setDeviceMetricsOverride", { width: size.w, height: size.h, deviceScaleFactor: 1, mobile: size.mobile });
   const evaluate = async (expression) => {
     const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     return r.result?.result?.value;
   };
   const waitFor = async (expr, what, ms = 20_000) => {
-    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(50)) if (await evaluate(`!!(${expr})`)) return true;
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(15)) if (await evaluate(`!!(${expr})`)) return true;
     failures.push(`timed out waiting for ${what}`);
     console.log(`FAIL timed out waiting for ${what}`);
     return false;
@@ -144,14 +165,18 @@ async function newTab(size) {
   const text = () => evaluate("document.body.innerText");
   const cookies = async (url) => (await send("Network.getCookies", { urls: [url] })).result?.cookies ?? [];
   const setCookie = (url, value) => send("Network.setCookie", { url, name: "fyr_session", value, httpOnly: true, sameSite: "Strict" });
-  return { evaluate, waitFor, navigate, cookies, setCookie, text, send };
+  const close = async () => {
+    await sendRaw("Target.closeTarget", { targetId: target.result.targetId });
+    await sendRaw("Target.disposeBrowserContext", { browserContextId: ctx.result.browserContextId });
+  };
+  return { evaluate, waitFor, navigate, cookies, setCookie, text, send, close };
 }
 
 // Runs action in the page of `press` every 500 ms until the page of `watch` shows expr; false after ms.
 async function pressUntil(press, action, watch, expr, ms) {
   for (const t0 = Date.now(); Date.now() - t0 < ms; ) {
     await press.evaluate(action);
-    for (const t1 = Date.now(); Date.now() - t1 < 500; await sleep(50)) if (await watch.evaluate(`!!(${expr})`)) return true;
+    for (const t1 = Date.now(); Date.now() - t1 < 500; await sleep(15)) if (await watch.evaluate(`!!(${expr})`)) return true;
   }
   return false;
 }
@@ -160,43 +185,53 @@ const sizes = [
   { name: "desktop", w: 1280, h: 800, mobile: false },
   { name: "phone", w: 390, h: 844, mobile: true },
 ];
+const app = `document.querySelector('.m-app, .shell')`;
 try {
-  for (const [si, size] of sizes.entries()) {
+  // Phase 1 (observe): desktop and phone run concurrently.
+  await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
+  await Promise.all(sizes.map(async (size) => {
     // The owner's phone, through Tailscale Serve, with no cookie: the tailnet identity signs it in.
     const t = await newTab(size);
     await t.navigate(stackInfo.serve + "/");
-    await t.waitFor(`document.querySelector('.m-app, .shell')`, `${size.name}: the app to draw after a tailnet sign-in`);
+    await t.waitFor(app, `${size.name}: the app to draw after a tailnet sign-in`);
     const jar = await t.cookies(stackInfo.serve);
     const session = jar.find((c) => c.name === "fyr_session");
     check(!!session, `${size.name}: the tailnet identity minted a session cookie`);
     check(session?.httpOnly === true && session?.sameSite === "Strict", `${size.name}: the session cookie is HttpOnly and SameSite=Strict`);
     const hosts = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.hosts.map(h => h.name).sort().join(','))`);
     check(hosts === "laptop,server", `${size.name}: the signed-in page reads the API and its front follows its host (${hosts})`);
+    await t.close();
 
     // A browser that holds the fixture's tailnet session (the phone as V0.130 left it) is let in and gets no new one.
     const k = await newTab(size);
     await k.setCookie(stackInfo.serve, stackInfo.tailnet);
     await k.navigate(stackInfo.serve + "/");
-    await k.waitFor(`document.querySelector('.m-app, .shell')`, `${size.name}: the app to draw with the fixture's cookie`);
+    await k.waitFor(app, `${size.name}: the app to draw with the fixture's cookie`);
     const jar2 = await k.cookies(stackInfo.serve);
     check(jar2.find((c) => c.name === "fyr_session")?.value === stackInfo.tailnet, `${size.name}: the fixture's cookie is kept, not replaced`);
-    const app = `document.querySelector('.m-app, .shell')`;
-    const settingsUrl = (base) => (size.mobile ? `${base}/?settings=devices` : `${base}/?dialog=settings&page=devices`);
+    await k.close();
 
     // A QR link: `fyr device add` over the owner socket; the link signs a fresh browser in, once.
-    await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
     const added = await owner("POST", "/device/add", { name: `${size.name} QR` });
     check(added.status === 200 && /\/auth\/once#/.test(added.body.url) && /^<svg/.test(added.body.svg), `${size.name}: fyr device add gives a link and a QR image`);
     const q = await newTab(size);
     await q.navigate(added.body.url);
     await q.waitFor(app, `${size.name}: the app to draw after a one-time link`);
     check((await q.cookies(added.body.url)).some((c) => c.name === "fyr_session" && c.httpOnly), `${size.name}: the link minted an HttpOnly session`);
+    await q.close();
     const again = await newTab(size);
     await again.navigate(added.body.url);
     await again.waitFor(`/no longer works/.test(document.body.innerText)`, `${size.name}: a used link says so`);
+    await again.close();
+  }));
+
+  // Phase 2 (enforce): desktop and phone run concurrently, each matching its own tablet's code.
+  await owner("POST", "/auth/mode", { way: "browser", mode: "enforce" });
+  await Promise.all(sizes.map(async (size, si) => {
+    const settingsUrl = (base) => (size.mobile ? `${base}/?settings=devices` : `${base}/?dialog=settings&page=devices`);
+    const hostsUrl = (base) => (size.mobile ? `${base}/?settings=hosts` : `${base}/?dialog=settings&page=hosts`);
 
     // Enforce: a browser with no session sees a code; the owner approves it from the shell; the page goes in.
-    await owner("POST", "/auth/mode", { way: "browser", mode: "enforce" });
     const c = await newTab(size);
     await c.navigate(stackInfo.loopback + "/");
     await c.waitFor(`/[A-Z2-9]{4}-[A-Z2-9]{4}/.test(document.body.innerText)`, `${size.name}: the signed-out page to show a code`);
@@ -205,25 +240,29 @@ try {
     const ok = await owner("POST", "/device/approve", { code: code[1] + code[2] });
     check(ok.status === 200, `${size.name}: fyr device approve takes the code`);
     await c.waitFor(app, `${size.name}: the waiting page to go in after approval`);
+    await c.close();
 
     // A new tailnet node waits; a signed-in device allows it in Settings → Devices.
     const w = await newTab(size);
     await w.navigate(stackInfo.tablets[si] + "/");
     await w.waitFor(`/[A-Z2-9]{4}-[A-Z2-9]{4}/.test(document.body.innerText)`, `${size.name}: the new tablet's page to show a code`);
+    const wCode = (await w.text()).match(/[A-Z2-9]{4}-[A-Z2-9]{4}/)?.[0] ?? "";
     const s2 = await newTab(size);
     await s2.setCookie(stackInfo.loopback, stackInfo.local);
     await s2.navigate(settingsUrl(stackInfo.loopback));
     await s2.waitFor(`document.querySelectorAll('.dev').length >= 3`, `${size.name}: Settings, Devices to list the devices`);
-    await s2.waitFor(`document.querySelector('.dev.wait')`, `${size.name}: the waiting tablet to show in Devices`);
+    const myWait = `[...document.querySelectorAll('.dev.wait')].find((d) => d.textContent.includes(${JSON.stringify(wCode)}))`;
+    await s2.waitFor(myWait, `${size.name}: the waiting tablet to show in Devices`);
     check((await s2.evaluate(`document.documentElement.scrollWidth <= innerWidth`)) === true, `${size.name}: Devices does not scroll sideways`);
     check((await s2.evaluate(`!!document.querySelector('.qrimg') || true`)) === true, `${size.name}: Devices renders`);
     // A button is disabled while the page has no connection to Fyr yet (Settings is read-only then), and a click on a
     // disabled button does nothing: wait for it to be enabled, and press again until the tablet is in.
-    const allow = `[...document.querySelectorAll('.dev.wait button')].find((b) => b.textContent.trim() === 'Allow' && !b.disabled)`;
+    const allow = `[...(${myWait}?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Allow' && !b.disabled)`;
     await s2.waitFor(allow, `${size.name}: Allow to be enabled`);
     const tabletIn = await pressUntil(s2, `${allow}?.click()`, w, app, 30_000);
     if (!tabletIn) failures.push(`timed out waiting for ${size.name}: the tablet to go in once Allow was pressed`), console.log(`FAIL timed out waiting for ${size.name}: the tablet to go in once Allow was pressed`);
     else console.log(`ok   ${size.name}: the tablet went in once Allow was pressed`);
+    await w.close();
 
     // Add a device on a signed-in device: Create link (V0.settings-ia: the button names what the press makes; "Add a
     // device" is the group), and a link and a QR image show.
@@ -235,7 +274,6 @@ try {
     // Settings → Hosts: the pairing panel. V0.settings-ia: Add a host first, then Found, not paired and Pairing, both
     // folded with their count: the test opens them. Tailnet nodes that are not paired show with why; Create invite
     // (was Pair) opens an invite.
-    const hostsUrl = (base) => (size.mobile ? `${base}/?settings=hosts` : `${base}/?dialog=settings&page=hosts`);
     await s2.navigate(hostsUrl(stackInfo.loopback));
     await s2.waitFor(`!!document.querySelector('.peers section[aria-label="Pairing"] .sg-fb') && !!document.querySelector('.peers section[aria-label="Found, not paired"] .sg-fb')`, `${size.name}: Hosts to show its pairing groups`);
     await s2.evaluate(`(() => { for (const b of document.querySelectorAll('.peers .sg-fb[aria-expanded="false"]')) b.click(); return true; })()`);
@@ -247,6 +285,7 @@ try {
     await s2.evaluate(`${pairBtn}.click()`);
     await s2.waitFor(`document.querySelector('.peers .qrimg') && /^fyr1-/.test(document.querySelector('.peers input[aria-label="Invite"]').value)`, `${size.name}: Create invite to show an invite and its QR code`);
     check((await s2.evaluate(`document.documentElement.scrollWidth <= innerWidth`)) === true, `${size.name}: Hosts does not scroll sideways`);
+    await s2.close();
 
     // Revoke: the device lands on the signed-out page, its stream closes, and its cookie is dead.
     const rv = await newTab(size);
@@ -254,11 +293,12 @@ try {
     await rv.navigate(link2.body.url);
     await rv.waitFor(app, `${size.name}: the device to be revoked signs in`);
     const list = await owner("GET", "/device/list");
-    const victim = list.body.devices.find((d) => /to revoke/.test(d.name));
+    const victim = list.body.devices.find((d) => d.name?.includes(`${size.name} to revoke`));
     await owner("POST", "/device/revoke", { id: victim.id });
     await rv.waitFor(`/This device is not signed in/.test(document.body.innerText)`, `${size.name}: a revoked device to land on the signed-out page`, 30_000);
-    await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
-  }
+    await rv.close();
+  }));
+  await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
 } catch (e) {
   failures.push(String(e?.stack ?? e));
   console.error(e);

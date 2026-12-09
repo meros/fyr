@@ -7,6 +7,7 @@ import (
 )
 
 func TestResolveFile(t *testing.T) {
+	t.Parallel()
 	if ResolveFile("") != nil {
 		t.Fatal("an empty path is no resolver")
 	}

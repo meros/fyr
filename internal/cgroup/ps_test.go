@@ -8,6 +8,7 @@ import (
 )
 
 func TestPS(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("ps"); err != nil {
 		t.Skip("no ps")
 	}

@@ -21,6 +21,7 @@ func memPSI(full float64) string {
 }
 
 func TestS1CapacityIsReadFromTheHost(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")
@@ -40,6 +41,7 @@ func TestS1CapacityIsReadFromTheHost(t *testing.T) {
 }
 
 func TestS1SignalsByProvider(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")
@@ -86,6 +88,7 @@ func TestS1SignalsByProvider(t *testing.T) {
 }
 
 func TestS1SlowdownIsTheMedianOfTheLastThreeAndFollowsTheHostsFit(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	var sd Slowdown
 	for _, v := range []float64{1.0, 9.0, 1.2, 1.4} {
@@ -120,6 +123,7 @@ func (m kv) GetKV(k string) (string, error) { return m[k], nil }
 func (m kv) SetKV(k, v string) error        { m[k] = v; return nil }
 
 func TestS1ASlotHoldLeavesAJobRecord(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -182,6 +186,7 @@ func TestS1ASlotHoldLeavesAJobRecord(t *testing.T) {
 }
 
 func TestS1AHoldWithoutAMatchedCommandIsNamedByItsKind(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_b")
@@ -207,6 +212,7 @@ func TestS1AHoldWithoutAMatchedCommandIsNamedByItsKind(t *testing.T) {
 // #174: a hold is active at its grant, at each heavy command and at each reading above its baseline; an idle hold
 // keeps its last active time.
 func TestH174HoldActivity(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -247,6 +253,7 @@ func TestH174HoldActivity(t *testing.T) {
 // kernel drops first (inactive_file); the headroom counts the working set (current − inactive_file), as Kubernetes
 // does. Live on 17 Nov: 9215 of 9216 MiB "used", 5456 MiB of it inactive_file, and every heavy job held.
 func TestHeadroomCountsTheWorkingSetNotTheCache(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")
@@ -267,6 +274,7 @@ func TestHeadroomCountsTheWorkingSetNotTheCache(t *testing.T) {
 // decaying max of the peak, the last ten wall times; kept in the store; Reset forgets a class. A waiting thread's
 // class is the heavy command it named (slot_acquire's command or the refused one).
 func TestS3JobsLearnPerClass(t *testing.T) {
+	t.Parallel()
 	store := kv{}
 	j := &Jobs{KV: store, Project: func(string) string { return "fyr" }}
 	rec := func(class string, demand, cores float64, peak uint64, wall float64) {
@@ -311,6 +319,7 @@ func TestS3JobsLearnPerClass(t *testing.T) {
 // Decision 0029 S3 with #206's lock order: ClassOf runs under the pool's lock (Admit, Backfill, Cost), so it never
 // calls Project (the engine); it reads the names Tick cached outside every lock.
 func TestS3ClassOfReadsCachedProjectNames(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	j := &Jobs{KV: kv{}, Project: func(id string) string { calls++; return "fyr" }}
 	if c := j.ClassOf("t_a", "test"); c != "test" || calls != 0 {

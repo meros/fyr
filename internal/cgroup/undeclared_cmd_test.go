@@ -25,6 +25,7 @@ func fakeProc2(t *testing.T, proc string, pid, ppid int, start int, rssPages int
 var boot = time.Date(2026, 11, 17, 8, 0, 0, 0, time.UTC)
 
 func TestC1TheRootIsTheNewShellAndItsCommandTheOneTheGateSaw(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -54,6 +55,7 @@ func TestC1TheRootIsTheNewShellAndItsCommandTheOneTheGateSaw(t *testing.T) {
 }
 
 func TestC2WithoutAMatchTheRootsOwnCommandLineCut(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("x", 400)
 	r := Root{PID: 7, Cmdline: "node " + long}
 	got := CommandOf(r, []string{"ls"})
@@ -69,6 +71,7 @@ func TestC2WithoutAMatchTheRootsOwnCommandLineCut(t *testing.T) {
 // ---- section 10 / 12.6: without cgroups, the process tree under the CLI ----
 
 func TestP1AProcTreeUnderTheCLIGrowingTwoCoresPerSecond(t *testing.T) {
+	t.Parallel()
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "stat"), fmt.Sprintf("cpu 1 2 3\nbtime %d\n", boot.Unix()))
 	fakeProc2(t, proc, 10, 1, 100, 100, "claude")
@@ -108,6 +111,7 @@ func TestP1AProcTreeUnderTheCLIGrowingTwoCoresPerSecond(t *testing.T) {
 }
 
 func TestP2PsOutputInTheMacOSFormSumsEachThreadsTree(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 100000, 60, 1, "claude") + psRow(20, 10, 400000, 50, 5, "make") + psRow(21, 20, 100000, 40, 2, "cc") +
 		psRow(50, 1, 50000, 60, 0.1, "claude") + psRow(60, 50, 25000, 50, 0.2, "sh") + psRow(1, 0, 1000, 90, 0, "launchd")
 	r := &TreeReader{PS: fixedPS(&out)}
@@ -118,6 +122,7 @@ func TestP2PsOutputInTheMacOSFormSumsEachThreadsTree(t *testing.T) {
 }
 
 func TestP3TheSameTracesGiveTheSameFlags(t *testing.T) {
+	t.Parallel()
 	// D1, D3 and D6 are about the detector, which does not care where the readings came from; the tree reader's
 	// readings carry no inactive_file, so Work is the summed RSS.
 	for name, run := range map[string]func(s *sim){
@@ -136,6 +141,7 @@ func TestP3TheSameTracesGiveTheSameFlags(t *testing.T) {
 
 // V0.201: the CLI's wrapper quotes the command; a wrapper that matches nothing names none.
 func TestV201CommandInsideTheShellWrapper(t *testing.T) {
+	t.Parallel()
 	w := `/bin/zsh -c source /home/u/.claude/shell-snapshots/snapshot-zsh-1.sh 2>/dev/null || true && export A=$'b'; eval 'cd x && grep '\''a b'\'' f
 make check' < /dev/null`
 	cmd := "cd x && grep 'a b' f\nmake check"

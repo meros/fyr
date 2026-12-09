@@ -29,6 +29,7 @@ const MOCK_IMAGE =
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844"><rect width="390" height="844" fill="#edeff2"/><rect width="390" height="120" fill="#14212d"/><rect x="24" y="170" width="250" height="18" rx="4" fill="#b4bcc6"/><rect x="24" y="210" width="320" height="14" rx="4" fill="#dde1e6"/><rect x="24" y="240" width="290" height="14" rx="4" fill="#dde1e6"/><circle cx="195" cy="560" r="90" fill="#e8960f" opacity=".5"/></svg>');
 
 export function createMockApi(scenario: string): Api {
+  const fastDelay = (ms: number) => ((globalThis as { __fyrFastMock?: boolean }).__fyrFastMock ? 5 : ms);
   const server = createMockServer(scenario, Date.now());
   if (typeof location !== "undefined" && new URLSearchParams(location.search).get("renders") === "1") installRenderCount();
   const mockFiles = new Map<string, string>();
@@ -461,6 +462,7 @@ export function createMockApi(scenario: string): Api {
       setTimeout(() => {
         h.state({ ...snapshot(server.state()), ...(order ? { projectOrder: order } : {}), ...(Object.keys(marks).length ? { hostMarks: marks } : {}) });
         h.conn(offline ? "offline" : "live");
+        (globalThis as { __fyrMockReady?: boolean }).__fyrMockReady = true;
       }, 0);
       // V0.207, the layout test's hook: a host update of one thread, as the stream brings it.
       const patched = new Map<string, ThreadDTO>();
@@ -700,12 +702,12 @@ export function createMockApi(scenario: string): Api {
           if (signal?.aborted) return resolve({ ok: false, status: 0, error: "cancelled" });
           step++;
           onProgress(Math.round((file.size * step) / 4), file.size);
-          if (step < 4) return void setTimeout(tick, 120);
+          if (step < 4) return void setTimeout(tick, fastDelay(120));
           const reply = server.putAttachment(file.name || "file", file.type || "application/octet-stream", file.size);
           mockFiles.set(reply.id, URL.createObjectURL(file));
           resolve({ ok: true, reply });
         };
-        setTimeout(tick, 120);
+        setTimeout(tick, fastDelay(120));
       });
     },
     previewUrl(_host, id) {
@@ -799,13 +801,13 @@ export function createMockApi(scenario: string): Api {
     },
     async searchThreads(host, query, ids) {
       // V0.ai-search: the mock's "model" takes the first threads, or none for a query with "nothing" in it.
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, fastDelay(300)));
       if (/nothing/i.test(query)) return answer(() => []);
       if (/fail/i.test(query)) return failed("the model gave no usable answer");
       return answer(() => ids.slice(0, 2).map((id) => ({ id: bare(host, id), why: `Talks about ${query.trim()}` })));
     },
     async prDetail(host, threadId, _fresh, prUrl) {
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, fastDelay(120)));
       return server.prDetail(bare(host, threadId), prUrl);
     },
     async uploadProjectIcon(host, projectId0, file) {

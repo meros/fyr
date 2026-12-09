@@ -7,6 +7,7 @@ import (
 )
 
 func TestDarwinLoadavgParse(t *testing.T) {
+	t.Parallel()
 	b := make([]byte, 24)
 	for i, v := range []uint32{2048, 3072, 512} {
 		binary.LittleEndian.PutUint32(b[i*4:], v)
@@ -21,6 +22,7 @@ func TestDarwinLoadavgParse(t *testing.T) {
 }
 
 func TestDarwinPressureLevel(t *testing.T) {
+	t.Parallel()
 	for lvl, want := range map[uint32]Stall{0: StallOK, 1: StallOK, 2: StallHigh, 4: StallWorst} {
 		if got := pressureLevel(lvl); got != want {
 			t.Fatalf("level %d: %s, want %s", lvl, got, want)
@@ -29,6 +31,7 @@ func TestDarwinPressureLevel(t *testing.T) {
 }
 
 func TestDarwinAvailablePagesCountHalfOfTheProgramsOwn(t *testing.T) {
+	t.Parallel()
 	if got := availablePages(10, 1, 2, 5, 22); got != 28 { // 10+1+2+5 + (22-2)/2
 		t.Fatalf("%d", got)
 	}
@@ -38,6 +41,7 @@ func TestDarwinAvailablePagesCountHalfOfTheProgramsOwn(t *testing.T) {
 }
 
 func TestDarwinQueueCountsTheThreadsThatCompute(t *testing.T) {
+	t.Parallel()
 	out := `USER  PID TT %CPU STAT PRI STIME UTIME COMMAND
 me    1   ??  99.0 R    31T 0:00.05 0:00.01 /bin/hog 99.0 R
       1       98.0 R    31T 0:00.05 0:00.01          98.0 R+
@@ -57,6 +61,7 @@ me    3   ??  40.0 T    31T 0:00.05 0:00.01 /bin/stopped 40.0 T
 }
 
 func TestDarwinQueueReadsThisHost(t *testing.T) {
+	t.Parallel()
 	if v, ok := hostQueue(t.Context()); !ok || v < 1 {
 		t.Fatalf("%v %v", v, ok)
 	}
@@ -65,6 +70,7 @@ func TestDarwinQueueReadsThisHost(t *testing.T) {
 // Without /proc the Mac's sampler reads sysctl: a provider, a capacity of
 // a share of the RAM, a headroom and a stall level, and the load average.
 func TestDarwinSamplerReadsSysctl(t *testing.T) {
+	t.Parallel()
 	l := (&Sampler{Proc: t.TempDir(), Cores: 8}).Get()
 	if l.Provider != "sysctl" || l.Capacity == nil || l.Capacity.CPU != 8 || l.Capacity.Memory == 0 {
 		t.Fatalf("provider %q capacity %+v", l.Provider, l.Capacity)
@@ -85,6 +91,7 @@ func TestDarwinSamplerReadsSysctl(t *testing.T) {
 
 // V0.mac-swap-stall: the swap traffic is the Mac's memory stall.
 func TestDarwinSwapTrafficIsTheStall(t *testing.T) {
+	t.Parallel()
 	const mb = 1 << 20
 	for _, c := range []struct {
 		in, out float64
@@ -105,6 +112,7 @@ func TestDarwinSwapTrafficIsTheStall(t *testing.T) {
 }
 
 func TestDarwinSwapMeterReadsRates(t *testing.T) {
+	t.Parallel()
 	var in, out uint64
 	m := &swapMeter{counts: func() (uint64, uint64, uint64, bool) { return in, out, 16384, true }}
 	t0 := time.Unix(1000, 0)
@@ -133,6 +141,7 @@ func TestDarwinSwapMeterReadsRates(t *testing.T) {
 }
 
 func TestDarwinSwapMeterReadsThisHost(t *testing.T) {
+	t.Parallel()
 	if _, _, _, ok := hostSwap.counts(); !ok {
 		t.Fatal("no swap counters")
 	}

@@ -51,6 +51,7 @@ func highOf(t *testing.T, job string) uint64 {
 // 1.5 GB whose job grows to 7 GB got ×1.2 on its class once, kept a third of
 // its memory and crawled.
 func TestSimFixesAJobThatHitsItsLimitIsRaisedToItsUseEachTime(t *testing.T) {
+	t.Parallel()
 	g, job, l, raised := simFixJob(t)
 	first := highOf(t, job)
 	if first != uint64(1.25*float64(1500<<20))/uint64(os.Getpagesize())*uint64(os.Getpagesize()) {
@@ -86,6 +87,7 @@ func TestSimFixesAJobThatHitsItsLimitIsRaisedToItsUseEachTime(t *testing.T) {
 // V0.job-limits meant to avoid: its limit lifts while it stalls, and comes
 // back no lower than its use × 1.25.
 func TestSimFixesAJobStallingOnItsOwnLimitIsLifted(t *testing.T) {
+	t.Parallel()
 	g, job, l, _ := simFixJob(t)
 	write(t, filepath.Join(job, "memory.current"), "2000M")
 	write(t, filepath.Join(job, "memory.pressure"), "some avg10=60.00 avg60=40.00 avg300=10.00 total=1\nfull avg10=35.00 avg60=20.00 avg300=5.00 total=1\n")

@@ -18,6 +18,7 @@ func fakeProc(t *testing.T, proc string, pid, ppid int, argv ...string) {
 }
 
 func TestS5AHeavyJobGetsItsOwnCgroup(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -58,6 +59,7 @@ func TestS5AHeavyJobGetsItsOwnCgroup(t *testing.T) {
 }
 
 func TestS5ReleaseRemovesTheJobCgroupFirst(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -71,6 +73,7 @@ func TestS5ReleaseRemovesTheJobCgroupFirst(t *testing.T) {
 
 // V0.guard-wake (decision 0036 E6): how long a job's or undeclared work's cgroup was frozen, from cgroup.stat.local.
 func TestFrozenUsecReadsCgroupStatLocal(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	tr.Thread("t_a") // the CLI's cli/ leaf (V0.job-limits); the job sits beside it

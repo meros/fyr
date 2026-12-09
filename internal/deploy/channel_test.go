@@ -98,6 +98,7 @@ func versionedGitHub(t *testing.T) (*fakeGitHub, *Releases) {
 // not a prerelease and not a draft, passes build releases over, and fetches
 // that version's release (its manifest names the version).
 func TestChannelStablePicksNewestVersion(t *testing.T) {
+	t.Parallel()
 	_, r := versionedGitHub(t)
 	r.Channel = "stable"
 	sha, err := r.Deployable(context.Background())
@@ -116,6 +117,7 @@ func TestChannelStablePicksNewestVersion(t *testing.T) {
 // V0.versioned-releases: main (and a config without the key) is unchanged:
 // `deployable` and its build release.
 func TestChannelMainUnchanged(t *testing.T) {
+	t.Parallel()
 	for _, ch := range []string{"", "main", "nonsense"} {
 		g, r := versionedGitHub(t)
 		r.Channel = ch
@@ -140,6 +142,7 @@ func TestChannelMainUnchanged(t *testing.T) {
 // V0.versioned-releases: a pinned version stays on that version, a
 // prerelease too; no list of releases is read.
 func TestChannelPinned(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ tag, sha string }{{"v1.0.0", v100SHA}, {"v1.2.0-rc.1", rcSHA}} {
 		g, r := versionedGitHub(t)
 		r.Channel = c.tag
@@ -162,6 +165,7 @@ func TestChannelPinned(t *testing.T) {
 // V0.versioned-releases: a release whose signed manifest names another
 // version is refused, as one of another commit is.
 func TestChannelRefusesAMislabelledVersion(t *testing.T) {
+	t.Parallel()
 	g, r := versionedGitHub(t)
 	next := g.handle
 	pub, k, _ := ed25519.GenerateKey(rand.Reader)
@@ -186,6 +190,7 @@ func TestChannelRefusesAMislabelledVersion(t *testing.T) {
 
 // V0.versioned-releases: stable with no version release yet says so.
 func TestChannelStableWithoutVersions(t *testing.T) {
+	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	g := newFakeGitHub(t, relSHA, priv)
 	g.handle = func(w http.ResponseWriter, q *http.Request) bool {
@@ -203,6 +208,7 @@ func TestChannelStableWithoutVersions(t *testing.T) {
 }
 
 func TestParseChannel(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"": "main", "main": "main", " stable ": "stable", "v1.2.3": "v1.2.3", "v1.0.0-rc.1": "v1.0.0-rc.1"} {
 		if got, err := ParseChannel(in); err != nil || got != want {
 			t.Errorf("%q: %q %v", in, got, err)

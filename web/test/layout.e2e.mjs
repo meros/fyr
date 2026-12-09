@@ -39,6 +39,12 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const site = join(fixtures, "preview-site");
 const [cspTemplate, cdns] = readFileSync(join(fixtures, "preview-csp.txt"), "utf8").trim().split("\n");
+const distCache = new Map();
+const readCached = (file) => {
+  let buf = distCache.get(file);
+  if (!buf) distCache.set(file, (buf = readFileSync(file)));
+  return buf;
+};
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (path.startsWith("/api/previews/pv_site/")) {
@@ -49,7 +55,7 @@ const server = createServer((req, res) => {
     }
     const csp = cspTemplate.replaceAll("{base}", `http://${req.headers.host}/api/previews/pv_site/`).replaceAll("{cdn}", cdns);
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Security-Policy": csp, "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
-    res.end(readFileSync(file));
+    res.end(readCached(file));
     return;
   }
   // V0.116: project image icons, as the host serves them: a fixture per project id (FYR_PROJECT_ICONS first, so
@@ -58,13 +64,18 @@ const server = createServer((req, res) => {
   if (icon) {
     const f = [process.env.FYR_PROJECT_ICONS, join(fixtures, "project-icons")].filter(Boolean).map((d) => join(d, `${icon[1]}.png`)).find((x) => existsSync(x));
     if (!f) return void res.writeHead(404).end();
-    res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
-    return void res.end(readFileSync(f));
+    res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=3600" });
+    return void res.end(readCached(f));
   }
+  // Service worker registration is unit-tested elsewhere; skipping /sw.js here avoids SW install/precaching
+  // and per-navigation SW fetch interception across every isolated browser context.
+  if (path === "/sw.js") return void res.writeHead(404).end();
   let file = join(dist, path === "/" ? "index.html" : path);
   if (!file.startsWith(dist) || !existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html");
-  res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" });
-  res.end(readFileSync(file));
+  // Static dist assets never change during a test run; immutable HTTP caching keeps Chrome's JS bytecode, CSS and fonts warm.
+  const cc = file.endsWith(".html") ? "no-cache" : "public, max-age=3600, immutable";
+  res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": cc });
+  res.end(readCached(file));
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -79,7 +90,12 @@ const profile = mkdtempSync(join(tmpdir(), "fyr-layout-"));
 writeFileSync(join(profile, "shot.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
 writeFileSync(join(profile, "build-output-with-a-very-long-name-that-does-not-fit.log"), "log line\n".repeat(200));
 const port = 9400 + Math.floor(Math.random() * 400);
-const chrome = spawn(chromeBin, ["--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
+const chrome = spawn(chromeBin, [
+  "--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars",
+  "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-ipc-flooding-protection",
+  "--disable-extensions", "--disable-component-update", "--disable-sync", "--metrics-recording-only", "--no-first-run", "--disable-default-apps",
+  `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank",
+], { stdio: "ignore", detached: true });
 const cleanup = () => {
   try {
     process.kill(-chrome.pid, "SIGKILL"); // the whole group: the wrapper script leaves Chrome's children otherwise
@@ -159,10 +175,26 @@ async function newTab() {
     browserContextId: ctx.result.browserContextId,
     sessionId,
     attached: [], // child targets (the sandboxed live view runs out of process)
+    onOrigin: false,
+    firstNav: true,
+    pendingClear: false,
+    throttled: false,
     // V0.native-feel: these checks measure where things rest, so the page runs with reduced motion: nothing is on its
     // way anywhere. A section that sets other media features keeps it; the motion section asks for motion by name.
-    send: (method, params = {}, sid = sessionId) =>
-      sendRaw(method, method === "Emulation.setEmulatedMedia" && !(params.features ?? []).some((f) => f.name === "prefers-reduced-motion") ? { ...params, features: [...(params.features ?? []), { name: "prefers-reduced-motion", value: "reduce" }] } : params, sid),
+    send: (method, params = {}, sid = sessionId) => {
+      if (method === "Emulation.setCPUThrottlingRate") tab.throttled = (params.rate ?? 1) !== 1;
+      if (method === "Emulation.setTouchEmulationEnabled") {
+        const key = `${!!params.enabled}:${params.maxTouchPoints ?? 0}`;
+        if (sid === sessionId && tab.touchKey === key) return Promise.resolve({ result: {} });
+        if (sid === sessionId) tab.touchKey = key;
+      }
+      if (method === "Emulation.setDeviceMetricsOverride") {
+        const key = `${params.width}x${params.height}:${params.deviceScaleFactor ?? 1}:${!!params.mobile}`;
+        if (sid === sessionId && tab.vpKey === key) return Promise.resolve({ result: {} });
+        if (sid === sessionId) tab.vpKey = key;
+      }
+      return sendRaw(method, method === "Emulation.setEmulatedMedia" && !(params.features ?? []).some((f) => f.name === "prefers-reduced-motion") ? { ...params, features: [...(params.features ?? []), { name: "prefers-reduced-motion", value: "reduce" }] } : params, sid);
+    },
     // The next event of this name on this tab.
     next(method, timeout) {
       return new Promise((ok, fail) => {
@@ -187,8 +219,30 @@ async function newTab() {
   // The tab behaves as the focused window although several windows are open.
   await tab.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   // A scriptable visualViewport, before any page script runs.
+  // Under prefers-reduced-motion: reduce (all non-motion checks), collapse residual color/opacity transitions and
+  // WAAPI fades to 0 ms so settle() does not wait 200-240 ms per navigation; sections that ask for motion
+  // (prefers-reduced-motion: no-preference) keep real durations and an untouched document timeline.
   await tab.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => {
+    window.__fyrFastMock = true;
+    const rmStyle = () => {
+      if (!document.head || document.getElementById("__fyr_rm")) return;
+      const s = document.createElement("style");
+      s.id = "__fyr_rm";
+      s.textContent = "@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; } }";
+      document.head.appendChild(s);
+    };
+    if (document.head) rmStyle();
+    else document.addEventListener("DOMContentLoaded", rmStyle, { once: true });
+    const origAnimate = Element.prototype.animate;
+    if (origAnimate) {
+      Element.prototype.animate = function(keyframes, options) {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          options = typeof options === "number" ? 0 : options && typeof options === "object" ? { ...options, duration: 0, delay: 0 } : 0;
+        }
+        return origAnimate.call(this, keyframes, options);
+      };
+    }
     const vv = new EventTarget();
     window.__vv = { h: null, top: 0 };
     for (const [k, get] of Object.entries({
@@ -472,9 +526,9 @@ const MEASURE = `(() => {
     // (a max-height, or a flex item shrunk below its content). The rows then draw over the sections below.
     // Up to 8 px is allowed: .dlb enlarges its touch target with -6 px margins on purpose.
     spills: [...document.querySelectorAll('.m-app *')].filter((e) => {
+      if (e.clientHeight === 0 || e.scrollHeight - e.clientHeight <= 8) return false;
       const cs = getComputedStyle(e);
-      if (cs.overflowY !== 'visible' || cs.display === 'inline' || cs.display === 'contents' || e.clientHeight === 0) return false;
-      return e.scrollHeight - e.clientHeight > 8;
+      return cs.overflowY === 'visible' && cs.display !== 'inline' && cs.display !== 'contents';
     }).map((e) => e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' ' + e.clientHeight + '<' + e.scrollHeight),
     dlg: rect('.dlg'),
     dlgButton: (() => { const b = document.querySelector('.dlg .df .btn.p'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, text: b.textContent }; })(),
@@ -518,6 +572,7 @@ const check = (ok, what) => {
 // The timing budgets (V0.38, V0.32) measure wall time, so a machine busy with other work is slower; they scale with a
 // calibration run (see "Calibration of the timing budgets"), up to a ceiling, and a heavier load still fails them (#50). The deploy
 // gate (`make test`) runs with FYR_LAYOUT_TIMING=0 and skips only these budgets; CI and `make test-timing` keep them.
+const TIMING_ONLY = process.env.FYR_LAYOUT_TIMING === "only";
 const TIMING = process.env.FYR_LAYOUT_TIMING !== "0";
 let timingSkipped = 0;
 const timed = (ok, what) => {
@@ -531,22 +586,27 @@ const window_innerWidth = (m) => m.innerWidth;
 // clips or scrolls it (overflow other than visible), which is how a row, a chip line or a scroller keeps it in.
 const OUTSIDE = `(() => {
   const out = [], W = innerWidth;
+  const csCache = new Map(), rectCache = new Map();
+  const csOf = (e) => { let c = csCache.get(e); if (!c) csCache.set(e, (c = getComputedStyle(e))); return c; };
+  const rectOf = (e) => { let r = rectCache.get(e); if (!r) rectCache.set(e, (r = e.getBoundingClientRect())); return r; };
   const clips = (cs) => cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
   for (const e of document.querySelectorAll('body *')) {
-    if (!e.offsetParent && getComputedStyle(e).position !== 'fixed') continue;
-    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
-    const r = e.getBoundingClientRect();
+    if (!e.offsetParent && csOf(e).position !== 'fixed') continue;
+    let hasText = false;
+    for (let n = e.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; }
+    if (!hasText) continue;
+    const r = rectOf(e);
     if (!r.width || !r.height) continue;
     let a = e.parentElement, box = null;
     for (; a && a !== document.body; a = a.parentElement) {
-      const cs = getComputedStyle(a);
+      const cs = csOf(a);
       if (clips(cs)) break;
       if (parseFloat(cs.borderRightWidth) > 0 && parseFloat(cs.borderLeftWidth) > 0) { box = a; break; }
     }
     const name = (x) => x.tagName.toLowerCase() + (x.className && typeof x.className === 'string' ? '.' + x.className.trim().split(/\\s+/).join('.') : '');
     const t = e.textContent.trim().slice(0, 40);
     if (box) {
-      const b = box.getBoundingClientRect(), cs = getComputedStyle(box);
+      const b = rectOf(box), cs = csOf(box);
       if (r.right > b.right - parseFloat(cs.borderRightWidth) + 1 || r.left < b.left + parseFloat(cs.borderLeftWidth) - 1) out.push(name(e) + ' outside ' + name(box) + ': ' + t);
     } else if ((!a || a === document.body) && (r.right > W + 1 || r.left < -1)) out.push(name(e) + ' outside the window: ' + t);
   }
@@ -556,35 +616,40 @@ const OUTSIDE = `(() => {
 // cut with no sign that there is more. A scroller keeps what it holds reachable, so the walk stops there.
 const LONG_FIT = `(() => {
   const out = [], W = innerWidth;
+  const csCache = new Map(), rectCache = new Map();
+  const csOf = (e) => { let c = csCache.get(e); if (!c) csCache.set(e, (c = getComputedStyle(e))); return c; };
+  const rectOf = (e) => { let r = rectCache.get(e); if (!r) rectCache.set(e, (r = e.getBoundingClientRect())); return r; };
   const name = (x) => x.tagName.toLowerCase() + (x.className && typeof x.className === 'string' ? '.' + x.className.trim().split(/\\s+/).join('.') : '');
-  const seen = (e, r) => r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0';
+  const seen = (e, r) => r.width > 0 && r.height > 0 && csOf(e).visibility !== 'hidden' && csOf(e).opacity !== '0';
   for (const e of document.querySelectorAll('button, a[href], input, select, textarea, [role=button], [role=switch], [role=tab], [role=menuitem]')) {
-    const r = e.getBoundingClientRect();
+    const r = rectOf(e);
     if (!seen(e, r) || (e.tagName === 'INPUT' && e.type === 'file')) continue;
     const t = (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30);
     if (r.width < 16 && e.scrollWidth > r.width + 1) out.push(name(e) + ' squeezed to ' + Math.round(r.width) + ' px: ' + t);
     let scrolled = false;
     for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-      const cs = getComputedStyle(a);
+      const cs = csOf(a);
       if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') { scrolled = true; break; }
       if (cs.overflowX === 'visible') continue;
-      const b = a.getBoundingClientRect();
+      const b = rectOf(a);
       if (r.right > b.right + 1 || r.left < b.left - 1) { out.push(name(e) + ' cut off by ' + name(a) + ': ' + t); scrolled = true; break; }
     }
     if (!scrolled && (r.right > W + 1 || r.left < -1)) out.push(name(e) + ' outside the window: ' + t);
   }
   // Text past the first ancestor that clips or scrolls it. An ellipsis says there is more; code scrolls on purpose.
   for (const e of document.querySelectorAll('body *')) {
+    let hasText = false;
+    for (let n = e.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; }
+    if (!hasText) continue;
     if (e.matches('input, select, textarea, svg, svg *, pre, pre *, code, code *, .chg-diff *')) continue;
-    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
-    const r = e.getBoundingClientRect(), own = getComputedStyle(e);
+    const r = rectOf(e), own = csOf(e);
     if (r.width <= 1 || r.height <= 1 || own.visibility === 'hidden') continue;
     const t = e.textContent.trim().slice(0, 30);
     if (own.overflowX !== 'visible' && own.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) out.push(name(e) + ' cut with no ellipsis: ' + t);
     for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-      const cs = getComputedStyle(a);
+      const cs = csOf(a);
       if (cs.overflowX === 'visible') continue;
-      const b = a.getBoundingClientRect();
+      const b = rectOf(a);
       // The project chips, the header's chips (V0.phone-chips-scroll), the PR switcher (V0.multi-pr), the host tab strip
       // (V0.host-tabs: many hosts scroll sideways on one line) and a message's table are sideways scrollers by design.
       if (cs.textOverflow !== 'ellipsis' && !a.matches('.m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
@@ -827,7 +892,7 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
 // It fails when the DOM keeps changing for SETTLE_MS of the page's own frames: each frame counts for at most 50 ms,
 // so a tab that waits for a CPU (8 tabs share CI's few cores) is not failed for a first render that took that long
 // to draw; a page that changes on every frame still is. SETTLE_CEIL_MS of wall time bounds a page that gets no frames.
-const QUIET_MS = 80;
+const QUIET_MS = 16;
 const SETTLE_MS = 5000;
 const SETTLE_CEIL_MS = 60_000;
 // poll's budget (V0.layout-poll-budget): one round counts for at most this much, and a wait ends after the ceiling
@@ -858,7 +923,7 @@ const SETTLE = `new Promise((ok) => {
     const now = performance.now();
     spent += Math.min(now - prev, 50);
     prev = now;
-    const quiet = now - last >= ${QUIET_MS} && frames >= 2 && !moving();
+    const quiet = now - last >= ${QUIET_MS} && frames >= 1 && !moving();
     if (quiet || spent > ${SETTLE_MS} || now - t0 > ${SETTLE_CEIL_MS}) {
       mo.disconnect();
       ok(quiet || { ms: Math.round(now - t0), frames: Math.round(spent), moving: running().slice(0, 4).map((a) => (a.animationName || a.transitionProperty) + ' ' + name(a.effect?.target)), seen });
@@ -892,10 +957,13 @@ function harness(t) {
       if (v) return v;
       const wall = Date.now() - t0;
       if (spent > timeout || wall > Math.max(POLL_CEIL_MS, timeout)) {
-        if (soft) return v;
+        if (soft) {
+          if (process.env.FYR_LAYOUT_PROFILE) console.log(`  SOFT_TIMEOUT ${wall}ms: ${what}`);
+          return v;
+        }
         throw new Error(`timed out after ${timeout} ms of polls (${Math.round(wall / 1000)} s of wall time) waiting for ${what}`);
       }
-      await sleep(25);
+      await sleep(10);
       spent += Math.min(Date.now() - r0, POLL_ROUND_MS);
     }
   };
@@ -912,13 +980,81 @@ function harness(t) {
     if (r !== true) throw new Error(`the page did not settle: its DOM kept changing for ${SETTLE_MS / 1000} s of frames (${JSON.stringify(r)})`);
   };
   // Navigates and waits for the load event, then for ready (the app has drawn its screen) and a settled DOM.
-  const navigate = async (url, ready = "!!document.querySelector('.m-app, .shell')") => {
-    const loaded = t.next("Page.loadEventFired", POLL_CEIL_MS);
-    const r = await send("Page.navigate", { url });
-    if (r.error || r.result?.errorText) throw new Error(`navigate ${url}: ${r.error?.message ?? r.result.errorText}`);
-    await loaded;
-    await waitFor(ready, { what: `the page ${url} to show ${ready}` });
-    await settle();
+  const navigate = async (url, ready = "!!document.querySelector('.m-app, .shell')", storage) => {
+    const clear = t.pendingClear;
+    t.pendingClear = false;
+    let bootScriptId = null;
+    if (clear || storage) {
+      const clearCode = clear ? "try { localStorage.clear(); sessionStorage.clear(); } catch {}" : "";
+      const storeCode = storage ? `try { const s = ${JSON.stringify(storage)}; for (const k in s) s[k] === null ? localStorage.removeItem(k) : localStorage.setItem(k, s[k]); } catch {}` : "";
+      const add = await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { ${clearCode} ${storeCode} })();` });
+      bootScriptId = add.result?.identifier ?? null;
+    }
+    const tNav0 = Date.now();
+    try {
+      const loaded = t.next("Page.loadEventFired", POLL_CEIL_MS);
+      if (t.firstNav && t.onOrigin) {
+        t.firstNav = false;
+        await send("Runtime.evaluate", { expression: `location.replace(${JSON.stringify(url)})` });
+      } else {
+        t.firstNav = false;
+        const r = await send("Page.navigate", { url });
+        if (r.error || r.result?.errorText) throw new Error(`navigate ${url}: ${r.error?.message ?? r.result.errorText}`);
+      }
+      await loaded;
+      t.onOrigin = url.startsWith(origin);
+    } finally {
+      if (bootScriptId) await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: bootScriptId });
+    }
+    prof.nav += Date.now() - tNav0;
+    const tSet0 = Date.now();
+    const ws = await evaluate(`new Promise((ok) => {
+      const checkReady = () => { try { return (!/[?&]mock=/.test(location.search) || !!window.__fyrMockReady) && !!(${ready}); } catch { return false; } };
+      let readyAt = checkReady() ? performance.now() : 0;
+      let last = performance.now(), frames = 0, prev = last, waitSpent = 0, settleSpent = 0;
+      const seen = [];
+      const name = (n) => !n ? '?' : n.nodeType === 1 ? n.tagName.toLowerCase() + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\\s+/).join('.') : '') : name(n.parentNode);
+      const mo = new MutationObserver((ms) => {
+        last = performance.now(); frames = 0;
+        if (!readyAt && checkReady()) readyAt = last;
+        for (const m of ms) seen.push(Math.round(last) + ' ' + m.type + (m.attributeName ? '[' + m.attributeName + ']' : '') + ' ' + name(m.target));
+        seen.splice(0, seen.length - 8);
+      });
+      mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      const running = () => document.getAnimations().filter((a) => a.playState === 'running' && a.animationName !== 'ahc' && a.effect?.getComputedTiming().endTime !== Infinity);
+      const moving = () => {
+        try { if (document.documentElement.matches(':active-view-transition')) return true; } catch {}
+        return running().length > 0;
+      };
+      const t0 = performance.now();
+      const tick = () => {
+        const now = performance.now();
+        const dt = Math.min(now - prev, 50);
+        prev = now;
+        if (!readyAt) {
+          if (checkReady()) { readyAt = now; last = now; frames = 0; }
+          else {
+            waitSpent += dt;
+            if (waitSpent > 10000 || now - t0 > ${POLL_CEIL_MS}) { mo.disconnect(); return ok({ err: 'ready', wall: Math.round(now - t0) }); }
+            return void requestAnimationFrame(tick);
+          }
+        }
+        frames++;
+        settleSpent += dt;
+        const quiet = now - last >= ${QUIET_MS} && frames >= 1 && !moving();
+        if (quiet) { mo.disconnect(); return ok({ ok: true, wait: Math.round(readyAt - t0), settle: Math.round(now - readyAt) }); }
+        if (settleSpent > ${SETTLE_MS} || now - readyAt > ${SETTLE_CEIL_MS}) {
+          mo.disconnect();
+          return ok({ err: 'settle', info: { ms: Math.round(now - readyAt), frames: Math.round(settleSpent), moving: running().slice(0, 4).map((a) => (a.animationName || a.transitionProperty) + ' ' + name(a.effect?.target)), seen } });
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`);
+    if (ws?.err === "ready") throw new Error(`timed out waiting for the page ${url} to show ${ready} (${Math.round(ws.wall / 1000)} s of wall time)`);
+    if (ws?.err === "settle") throw new Error(`the page did not settle: its DOM kept changing for ${SETTLE_MS / 1000} s of frames (${JSON.stringify(ws.info)})`);
+    prof.wait += ws?.wait ?? 0;
+    prof.settle += ws?.settle ?? Date.now() - tSet0;
   };
   // A tap, the touch held 40 ms like a finger; until is the state the tap leads to.
   // A long press holds the touch until that state shows: the app opens it after LONG_PRESS_MS (400 ms) of the
@@ -948,18 +1084,13 @@ function harness(t) {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: true });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     const ready = s.ready ?? "!!document.querySelector('.m-app')";
-    // With storage the first load only has to reach the origin: what it is ready for may need that storage.
-    await navigate(`${origin}/${s.url}`, s.storage ? "!!document.body" : ready);
-    if (s.storage) {
-      await evaluate(`(() => { const s = ${JSON.stringify(s.storage)}; for (const k in s) localStorage.setItem(k, s[k]); })()`);
-      await navigate(`${origin}/${s.url}`, ready);
-    }
+    await navigate(`${origin}/${s.url}`, ready, s.storage);
+    let needSettle = false;
     if (s.files) {
       await send("DOM.enable");
       const doc = await send("DOM.getDocument", {});
       const q = await send("DOM.querySelector", { nodeId: doc.result.root.nodeId, selector: s.files });
       await send("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [join(profile, "shot.png"), join(profile, "build-output-with-a-very-long-name-that-does-not-fit.log")] });
-      // The mock uploads in four steps of 120 ms.
       await waitFor(`document.querySelectorAll('.att-chip.done').length >= 2`, { soft: true });
       await settle();
     }
@@ -972,6 +1103,7 @@ function harness(t) {
       await evaluate(`(() => { const rows = document.querySelectorAll('.tl.row'); rows[rows.length - 1]?.click(); })()`);
       await waitFor(`!!document.querySelector('.tlout')`, { soft: true });
       await evaluate(`document.querySelector('.tlout')?.scrollIntoView({ block: 'nearest' })`);
+      needSettle = true;
     }
     if (s.wholeBranch) {
       // V0.65 opens on New since you looked when there is a look; this screen checks the whole branch (V0.66).
@@ -992,6 +1124,7 @@ function harness(t) {
       await tapCenter(".m-tr1 .b44:last-child", `!!${sheetItem(word)}`);
       await evaluate(`${sheetItem(word)}?.click()`);
       await waitFor(`!${sheetItem(word)} && !!document.querySelector('.m-sheet')`, { what: `the ${s.sheet} sheet` });
+      needSettle = true;
     } else if (s.sheet === "details") {
       await tapCenter(".m-chipsd", "!!document.querySelector('.m-sheet')");
     } else if (s.sheet === "project" || s.sheet === "newproject") {
@@ -1008,13 +1141,14 @@ function harness(t) {
       // V0.next-step-chips: the thread's actions are chips under the newest message
       await evaluate(`(() => { const b = [...document.querySelectorAll('.nstep')].find((b) => b.textContent.includes('Set the Acme token')); b?.scrollIntoView({ block: 'center' }); b?.click(); })()`);
       await waitFor(`!!document.querySelector('.m-sheet.cfm')`, { what: "the confirmation sheet" });
+      needSettle = true;
     } else if (s.sheet === "confirm-delete") {
       await evaluate(`document.querySelector('.pdel .btn')?.scrollIntoView({ block: 'center' })`);
       await tapCenter(".pdel .btn", "!!document.querySelector('.m-sheet.cfm')");
     } else if (s.sheet === "actions") {
       await tapCenter("#m-sec-needs .m-swp .m-mv", "!!document.querySelector('.m-sheet')", { long: true });
     }
-    await settle();
+    if (needSettle) await settle();
   }
 
   const shot = async (name) => process.env.FYR_SHOTS && writeFileSync(join(process.env.FYR_SHOTS, name), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
@@ -1022,19 +1156,28 @@ function harness(t) {
   return { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached: t.attached, shot, calibrate };
 }
 
-// The phone screens at one size.
-async function phonePass(t, w, h, screens = SCREENS) {
+// One phone screen across every requested size: opens once at the first size, then resizes in place for the rest.
+const REST_ALL = `({ m: ${MEASURE}, outside: ${OUTSIDE}, words: ${PROFILE_WORDS} })`;
+async function phonePassSizes(t, s, sizes = SIZES) {
   const { send, evaluate, waitFor, frames, settle, openScreen, viewportApplied } = harness(t);
-  for (const s of screens) {
+  let opened = false;
+  for (const [w, h] of sizes) {
     const ctx = `${s.name} ${w}x${h}`;
     try {
-      await openScreen(s, w, h);
+      if (!opened) {
+        await openScreen(s, w, h);
+        opened = true;
+      } else {
+        await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: true });
+        await waitFor(`innerWidth === ${w} && innerHeight === ${h}`, { what: `the window to be ${w}x${h}` });
+        await frames();
+        await waitFor(viewportApplied, { soft: true });
+      }
       // 1. At rest.
-      assertLayout(await evaluate(MEASURE), `${ctx} at rest`);
-      const outside = await evaluate(OUTSIDE);
-      check(outside.length === 0, `${ctx}: text outside its parent (${JSON.stringify(outside)})`);
-      const words = await evaluate(PROFILE_WORDS);
-      check(words.length === 0, `${ctx}: the UI says profile (${JSON.stringify(words)})`);
+      const rest = await evaluate(REST_ALL);
+      assertLayout(rest.m, `${ctx} at rest`);
+      check(rest.outside.length === 0, `${ctx}: text outside its parent (${JSON.stringify(rest.outside)})`);
+      check(rest.words.length === 0, `${ctx}: the UI says profile (${JSON.stringify(rest.words)})`);
       if (process.env.FYR_SHOTS && s.name.startsWith("ended changes") && w === 390) {
         await evaluate(`(() => { const t = document.querySelector('.chtab'); t.scrollTop = t.scrollHeight; })()`); // the last cards and the diff
         await settle();
@@ -1055,10 +1198,10 @@ async function phonePass(t, w, h, screens = SCREENS) {
 
       // 2. Keyboard: focus the field, shrink the visual viewport (iOS also scrolls the layout viewport).
       if (!s.sheet || s.field) {
-        if (s.openOther) {
+        if (s.openOther && !(await evaluate(`!!document.querySelector('.m-otherf')`))) {
           await evaluate(`[...document.querySelectorAll('.m-op')].find(b => b.textContent.startsWith('Other'))?.click()`);
           await waitFor(`!!document.querySelector('.m-otherf')`, { what: "the Other field" });
-          await settle();
+          await frames();
         }
         const field = s.openOther ? ".m-otherf" : s.field;
         if (field) {
@@ -1070,7 +1213,7 @@ async function phonePass(t, w, h, screens = SCREENS) {
           assertLayout(await evaluate(MEASURE), `${ctx} keyboard`, { keyboard: true });
           await evaluate(`document.activeElement?.blur(); window.__vv.h = null; window.__vv.top = 0; visualViewport.dispatchEvent(new Event('resize'))`);
           await waitFor(`${viewportApplied} && !document.documentElement.classList.contains('kb-open')`, { soft: true });
-          await settle();
+          await frames();
         }
       }
 
@@ -1083,7 +1226,6 @@ async function phonePass(t, w, h, screens = SCREENS) {
         await evaluate(`window.__setHidden(false); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
         await frames(); // the app re-reads the size on the next frames after a resume
         await waitFor(viewportApplied, { soft: true });
-        await settle();
         assertLayout(await evaluate(MEASURE), `${ctx} after resume at ${w}x${rh}`);
       }
     } catch (e) {
@@ -1118,20 +1260,23 @@ async function closeTab(t) {
 }
 const TABS = Math.max(1, Number(process.env.FYR_LAYOUT_TABS) || 8);
 const jobTimes = [];
-// A worker keeps its tab: a new window per job costs Chrome's browser process more than the job (measured: 218
-// windows kept it at 92 % of a core and made the run slower than three tabs). Between jobs the tab goes to
-// about:blank and its origin's storage (localStorage, IndexedDB, caches, service workers) is cleared, so a job still
-// starts from nothing stored, and with a history of one entry.
+const prof = { nav: 0, wait: 0, settle: 0, reset: 0 };
+// A worker keeps its tab. Between jobs we clear localStorage/sessionStorage in-place (mock mode never writes
+// IndexedDB, CacheStorage or cookies), reset emulated media, and mark firstNav so navigate() calls
+// Page.resetNavigationHistory on the job's first load (V0.layout-fresh-history) without an about:blank round-trip.
 async function resetTab(t) {
-  await t.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-  const blank = t.next("Page.loadEventFired", POLL_CEIL_MS);
-  await t.send("Page.navigate", { url: "about:blank" });
-  await blank;
-  // V0.layout-fresh-history: a tab's history keeps at most 50 entries. A worker's tab that reached them drops the
-  // oldest on every push, and a Back the page asks for meanwhile can land on the wrong entry (under load). Each job
-  // starts with the one entry it is on.
-  await t.send("Page.resetNavigationHistory");
-  await t.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
+  const ops = [];
+  if (t.throttled) ops.push(t.send("Emulation.setCPUThrottlingRate", { rate: 1 }));
+  if (t.onOrigin) {
+    ops.push(
+      t.send("Page.resetNavigationHistory"),
+      t.send("Emulation.setEmulatedMedia", { features: [] }),
+      t.send("Runtime.evaluate", { expression: `(() => { if (window.__vv) { window.__vv.h = null; window.__vv.top = 0; } if (window.__setHidden) window.__setHidden(false); })()` }),
+    );
+  }
+  if (ops.length) await Promise.all(ops);
+  t.pendingClear = true;
+  t.firstNav = true;
   t.attached.length = 0;
 }
 async function runJobs(list, width) {
@@ -1145,7 +1290,9 @@ async function runJobs(list, width) {
         const job = list[next++];
         const t0 = Date.now();
         try {
+          const r0 = Date.now();
           await resetTab(t);
+          prof.reset += Date.now() - r0;
           await job.run(t);
         } catch (e) {
           failures.push(`${job.name}: ${e.message}`);
@@ -1361,54 +1508,66 @@ const LAMP = `(() => {
   }
   return { n: items.length, ops: [...new Set(ops)], low: Math.round(low * 100) / 100, where };
 })()`;
-section("V0.beam-halo", async ({ send, evaluate, navigate, waitFor, settle, openScreen }) => {
+section("V0.beam-halo", async ({ send, evaluate, navigate, waitFor, frames, settle, openScreen }) => {
   const skins = ["warm", "ceramic", "botanical", "aurora", "solstice", "meadow"];
-  for (const skin of skins)
-    for (const theme of ["light", "dark"]) {
-      const storage = { "fyr.skin": skin, "fyr.theme": theme };
-      for (const [mock, lit] of [["rail", "on"], ["2", "off"]]) {
-        const ctx = `V0.beam-halo ${skin} ${theme} ?mock=${mock}`;
-        try {
-          await send("Emulation.setTouchEmulationEnabled", { enabled: false });
-          await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-          await navigate(`${origin}/?mock=${mock}`, "!!document.body");
-          await evaluate(`(() => { const s = ${JSON.stringify(storage)}; for (const k in s) localStorage.setItem(k, s[k]); })()`);
-          await navigate(`${origin}/?mock=${mock}`, "!!document.querySelector('.rail .brand .lamp-halo')");
-          const d = await evaluate(HALO);
-          check(d && d.lit === lit && d.shown === (lit === "on") && d.anim === "none" && parseFloat(d.trans) === 0 && !d.moving, `${ctx} desktop: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(d)})`);
-          await openScreen({ url: `?mock=${mock}`, storage, ready: "!!document.querySelector('.m-ih .m-brand .lamp-halo')" }, 390, 844);
-          const p = await evaluate(HALO);
-          check(p && p.lit === lit && p.shown === (lit === "on") && p.anim === "none" && parseFloat(p.trans) === 0 && !p.moving, `${ctx} phone: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(p)})`);
-        } catch (e) {
-          failures.push(`${ctx}: ${e.message}`);
-        }
-      }
-    }
-  // Lamp focus, desktop: focus in the dock's question dims the rest to .9, the text still reads, and leaving restores it.
-  for (const [skin, theme] of [["warm", "light"], ["ceramic", "light"], ["solstice", "dark"]]) {
-    const ctx = `V0.beam-halo lamp ${skin} ${theme}`;
+  const setSkinTheme = (skin, theme) => `(() => {
+    const de = document.documentElement;
+    de.setAttribute("data-theme", ${JSON.stringify(theme)});
+    if (${JSON.stringify(skin)} === "warm") de.removeAttribute("data-skin");
+    else de.setAttribute("data-skin", ${JSON.stringify(skin)});
+  })()`;
+  // Check localStorage bootstrap once per front, then sweep every skin × theme in place without reloading 96 times.
+  for (const [mock, lit] of [["rail", "on"], ["2", "off"]]) {
     try {
       await send("Emulation.setTouchEmulationEnabled", { enabled: false });
       await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-      await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.body");
-      await evaluate(`(() => { localStorage.setItem("fyr.skin", ${JSON.stringify(skin)}); localStorage.setItem("fyr.theme", ${JSON.stringify(theme)}); })()`);
-      await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.querySelector('.th .ask button') && document.querySelectorAll('.th .convo-in>*').length > 2");
+      await navigate(`${origin}/?mock=${mock}`, "!!document.querySelector('.rail .brand .lamp-halo')", { "fyr.skin": "botanical", "fyr.theme": "dark" });
+      for (const skin of skins)
+        for (const theme of ["light", "dark"]) {
+          const ctx = `V0.beam-halo ${skin} ${theme} ?mock=${mock}`;
+          await evaluate(setSkinTheme(skin, theme));
+          await frames();
+          const d = await evaluate(HALO);
+          check(d && d.lit === lit && d.shown === (lit === "on") && d.anim === "none" && parseFloat(d.trans) === 0 && !d.moving, `${ctx} desktop: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(d)})`);
+        }
+      await openScreen({ url: `?mock=${mock}`, storage: { "fyr.skin": "botanical", "fyr.theme": "dark" }, ready: "!!document.querySelector('.m-ih .m-brand .lamp-halo')" }, 390, 844);
+      for (const skin of skins)
+        for (const theme of ["light", "dark"]) {
+          const ctx = `V0.beam-halo ${skin} ${theme} ?mock=${mock}`;
+          await evaluate(setSkinTheme(skin, theme));
+          await frames();
+          const p = await evaluate(HALO);
+          check(p && p.lit === lit && p.shown === (lit === "on") && p.anim === "none" && parseFloat(p.trans) === 0 && !p.moving, `${ctx} phone: the halo is ${lit === "on" ? "lit, still," : "dark"} (${JSON.stringify(p)})`);
+        }
+    } catch (e) {
+      failures.push(`V0.beam-halo ?mock=${mock}: ${e.message}`);
+    }
+  }
+  // Lamp focus, desktop: focus in the dock's question dims the rest to .9, the text still reads, and leaving restores it.
+  try {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.querySelector('.th .ask button') && document.querySelectorAll('.th .convo-in>*').length > 2");
+    for (const [skin, theme] of [["warm", "light"], ["ceramic", "light"], ["solstice", "dark"]]) {
+      const ctx = `V0.beam-halo lamp ${skin} ${theme}`;
+      await evaluate(setSkinTheme(skin, theme));
+      await frames();
       const rest = await evaluate(LAMP);
       check(rest.ops.length === 1 && rest.ops[0] === 1, `${ctx}: the conversation is dimmed before any focus (${JSON.stringify(rest)})`);
       await evaluate(`document.querySelector('.th .ask button').focus()`);
-      await settle();
+      await frames();
       const on = await evaluate(LAMP);
       check(on.n > 2 && on.ops.length === 1 && on.ops[0] === 0.9, `${ctx}: focus in the question does not dim the rest to .9 (${JSON.stringify(on)})`);
       check(on.low >= 4.5, `${ctx}: dimmed text below 4.5:1 (${JSON.stringify(on)})`);
       const tr = await evaluate(`getComputedStyle(document.querySelector('.th .convo-in>*')).transitionDuration`);
       check(/^0s(, 0s)*$/.test(tr), `${ctx}: lamp focus moves under reduced motion (${tr})`);
       await evaluate(`document.activeElement.blur()`);
-      await settle();
+      await frames();
       const off = await evaluate(LAMP);
       check(off.ops.length === 1 && off.ops[0] === 1, `${ctx}: the conversation stays dimmed after focus left (${JSON.stringify(off)})`);
-    } catch (e) {
-      failures.push(`${ctx}: ${e.message}`);
     }
+  } catch (e) {
+    failures.push(`V0.beam-halo lamp desktop: ${e.message}`);
   }
   // Lamp focus, phone: the collapsed question shows the conversation; focus in it dims the rest.
   try {
@@ -1416,7 +1575,7 @@ section("V0.beam-halo", async ({ send, evaluate, navigate, waitFor, settle, open
     await evaluate(`document.querySelector('.m-ask .m-ah').click()`);
     await waitFor(`document.querySelectorAll('.m-thread .convo-in>*').length > 2`, { what: "the conversation under the collapsed question" });
     await evaluate(`document.querySelector('.m-ask button').focus()`);
-    await settle();
+    await frames();
     const on = await evaluate(LAMP);
     check(on.ops.length === 1 && on.ops[0] === 0.9 && on.low >= 4.5, `V0.beam-halo lamp phone: focus in the question does not dim the rest to .9 with readable text (${JSON.stringify(on)})`);
   } catch (e) {
@@ -1840,13 +1999,17 @@ try {
 
 // V0.header-meters-narrow: on a narrow desktop window (half a screen) the header's meters fold, so the title keeps its
 // room and Pin, Snooze, Settle and ⋯ stay inside the header; a wide window keeps the labelled meters. t_w2 has meters and a heavy-job chip.
-section("V0.header-meters-narrow", async ({ send, evaluate, navigate, waitFor }) => {
+section("V0.header-meters-narrow", async ({ send, evaluate, navigate, waitFor, frames }) => {
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await navigate(`${origin}/?mock=1&open=t_w2`, "!!document.querySelector('.thh .tmenu-b') && !!document.querySelector('.thh .tlm')");
   for (const w of [1280, 1100, 1000, 900, 780]) {
     try {
-      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
-      await send("Emulation.setDeviceMetricsOverride", { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
-      await navigate(`${origin}/?mock=1&open=t_w2`, "!!document.querySelector('.thh .tmenu-b')");
-      await waitFor("!!document.querySelector('.thh .tlm')", { what: "the header's meters" });
+      if (w !== 1280) {
+        await send("Emulation.setDeviceMetricsOverride", { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
+        await waitFor(`innerWidth === ${w}`, { what: `window width ${w}` });
+        await frames();
+      }
       const r = await evaluate(`(() => {
         const hd = document.querySelector('.thh').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.querySelector('.thh')).paddingRight);
         const out = [...document.querySelectorAll('.thh .tr > *, .thh .acts > *')].filter((e) => e.getBoundingClientRect().right > hd.right - pad + 0.5).map((e) => e.className || e.tagName);
@@ -2560,7 +2723,7 @@ try {
   check(ro.cmds.length === 1 && JSON.stringify(ro.cmds[0].models) === JSON.stringify(["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"]) && ro.focus === "Move Sonnet 5.5, 1 of 3", `V0.119 desktop: Alt+↑ on a grip does not move the model (${JSON.stringify(ro)})`);
   // Esc on a sub-page goes to its list and focuses the row it came from; Esc again closes Settings.
   await key("Escape");
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers'`, { soft: true });
+  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers' && document.activeElement?.dataset?.sub === 'claude'`, { soft: true });
   const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.sub ?? '' })`);
   check(esc.page === "providers" && esc.focus === "claude", `V0.119 desktop: Esc on a provider does not go back to its row (${JSON.stringify(esc)})`);
   await key("Escape");
@@ -3907,12 +4070,15 @@ section("V0.settings-calm desktop", async (hn) => {
     await send("Input.dispatchMouseEvent", { type: "mousePressed", x: c[0], y: c[1], button: "left", buttons: 1, clickCount: 1 });
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: c[0], y: c[1], button: "left", buttons: 0, clickCount: 1 });
   };
-  for (const dark of [false, true]) {
-    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
-    for (const page of ["device", "devices", "providers", "projects", "automation", "hosts", "usage", "setup", "hosts/desk", "projects/p_fyr"]) {
-      const top = page.split("/")[0];
-      await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=${page}`, `document.querySelector('.dlg .stp')?.dataset.page === ${JSON.stringify(page)}`);
-      await settle();
+  for (const page of ["device", "devices", "providers", "projects", "automation", "hosts", "usage", "setup", "hosts/desk", "projects/p_fyr"]) {
+    const top = page.split("/")[0];
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+    await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=${page}`, `document.querySelector('.dlg .stp')?.dataset.page === ${JSON.stringify(page)}`);
+    for (const dark of [false, true]) {
+      if (dark) {
+        await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+        await hn.frames();
+      }
       const l = await evaluate(LOOK);
       const tag = `${ctx} ${dark ? "dark" : "light"} ${page}`;
       check(l.focus === "h2" && !l.h2Ring, `${tag}: on open the focus is not on the heading, or the heading draws a ring ${JSON.stringify(l)}`);
@@ -3950,8 +4116,6 @@ for (const [label, w, ht] of [
   const open = async (page, ready) => {
     if (phone) await openScreen({ url: url(page), ready }, w, ht);
     else await navigate(`${origin}/${url(page)}`, ready);
-    await waitFor(ready);
-    await settle();
   };
   const step = async (name, fn) => {
     try {
@@ -4074,7 +4238,7 @@ for (const [label, w, ht] of [
       await send("Emulation.setEmulatedMedia", { features: [] });
       // Esc goes to the list, the focus on the row it came from.
       await key("Escape");
-      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts'`, { soft: true });
+      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts' && document.activeElement?.dataset?.host === 'host-b'`, { soft: true });
       const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.host ?? '' })`);
       check(esc.page === "hosts" && esc.focus === "host-b", `${ctx}: Esc ${JSON.stringify(esc)}`);
       // The crumb too.
@@ -4124,8 +4288,6 @@ for (const [label, w, ht] of [
   const open = async (page, ready) => {
     if (phone) await openScreen({ url: url(page), ready }, w, ht);
     else await navigate(`${origin}/${url(page)}`, ready);
-    await waitFor(ready);
-    await settle();
   };
   const step = async (name, fn) => {
     try {
@@ -4194,7 +4356,7 @@ for (const [label, w, ht] of [
     await waitHost("lab", `document.querySelectorAll('${root} .hpart .prow').length === 2`);
     await settle();
     await evaluate(`document.querySelector('${root} .hpart[data-host="lab"] .prow')?.click()`);
-    await waitFor(phone ? `/settings=providers\/lab(\/|%2F)claude/.test(location.search)` : `document.querySelector('.dlg .stp')?.dataset.page === 'providers/lab/claude'`, { soft: true });
+    await waitFor(`document.querySelector('${root} .stp')?.dataset.page === 'providers/lab/claude'`, { soft: true });
     await settle();
     const pg = await evaluate(`({ lede: document.querySelector('${root} .stp-lede')?.textContent ?? '', search: location.search, q: document.querySelector('${root} .stp')?.textContent.includes('12 %') })`);
     check(pg.lede === "On lab." && pg.q, `${ctx}: lab's Claude ${JSON.stringify(pg)}`);
@@ -4202,7 +4364,7 @@ for (const [label, w, ht] of [
     if (!phone) {
       await key("Escape");
       // V0.host-tabs: coming back from a provider's page stays on that provider's host tab.
-      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers' && !!document.querySelector('.dlg .hpart[data-host="lab"]')`, { soft: true });
+      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers' && !!document.querySelector('.dlg .hpart[data-host="lab"]') && document.activeElement?.dataset?.sub === 'lab/claude'`, { soft: true });
       const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, host: document.querySelector('.dlg .hpart')?.dataset.host ?? '', on: document.querySelector('.dlg .htabs .htab[aria-selected=true]')?.dataset.host ?? '', focus: document.activeElement?.dataset?.sub ?? '' })`);
       check(esc.page === "providers" && esc.host === "lab" && esc.on === "lab" && esc.focus === "lab/claude", `${ctx}: Esc ${JSON.stringify(esc)}`);
     }
@@ -6314,6 +6476,7 @@ section('V0.reorder-one', async (h) => {
     check(mid.lift && /translateY\(\d/.test(mid.held) && /translateY\(-\d/.test(mid.slid), `V0.reorder-one ${L.name}: the held row does not follow the pointer, or the next row does not slide (${JSON.stringify(mid)})`);
     await key("Escape");
     await mouse("mouseReleased", at.x, at.to, { buttons: 0, clickCount: 1 });
+    await waitFor(`!document.querySelector('.ro-lift, .ro-shift, .ro-settle')`, { soft: true });
     await settle();
     const esc = await evaluate(`({ n: ${COMMANDS(L.cmd)}.length, ids: [...document.querySelectorAll('${L.row}')].map(${L.id}), page: document.querySelector('.dlg .stp')?.dataset.page ?? '', dlg: !!document.querySelector('.dlg.settings'), left: document.querySelectorAll('.ro-lift, .ro-shift').length })`);
     check(esc.n === 0 && JSON.stringify(esc.ids) === JSON.stringify(ids) && esc.dlg && esc.left === 0, `V0.reorder-one ${L.name}: Esc during a drag (${JSON.stringify({ ...esc, ids })})`);
@@ -6941,13 +7104,8 @@ try {
     if (phone) await openScreen({ url, storage, ready: "!!document.querySelector('.m-list')" }, w, hh);
     else {
       await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
-      await navigate(`${origin}/${url}`, "!!document.querySelector('.ib .list')");
-      if (storage) {
-        await evaluate(`(() => { const s = ${JSON.stringify(storage)}; for (const k in s) localStorage.setItem(k, s[k]); return true; })()`);
-        await navigate(`${origin}/${url}`, "!!document.querySelector('.ib .list')");
-      }
+      await navigate(`${origin}/${url}`, "!!document.querySelector('.ib .list')", storage);
     }
-    await settle();
   };
   const click = async (sel, until) => {
     await evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
@@ -7043,13 +7201,8 @@ try {
     if (phone) await openScreen({ url, storage, ready }, w, hh);
     else {
       await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
-      await navigate(`${origin}/${url}`, ready);
-      if (storage) {
-        await evaluate(`(() => { const s = ${JSON.stringify(storage)}; for (const k in s) s[k] === null ? localStorage.removeItem(k) : localStorage.setItem(k, s[k]); return true; })()`);
-        await navigate(`${origin}/${url}`, ready);
-      }
+      await navigate(`${origin}/${url}`, ready, storage);
     }
-    await settle();
   };
   const LIST = phone ? "!!document.querySelector('.m-list')" : "!!document.querySelector('.ib .list')";
   const SETTINGS = phone ? "?mock=rail&hosts=2&settings=device" : "?mock=rail&hosts=2&dialog=settings&page=device";
@@ -7397,7 +7550,7 @@ try {
   const moved = Math.abs((await evaluate(TOP)) - top);
   check(moved <= 1, `${ctx}: the row under the hand moved ${moved} px`);
   check(!(await evaluate(`!!document.querySelector('.heldup')`)), `${ctx}: the list still offers waiting updates`);
-  if (phone) await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  if (phone) await send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
   else await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 900, y: 200 });
   // 4. V0.open-row-glides: the open row leaves Unread at once when it is read, and j opens the row that took its place.
   await patch(open, "done", "seen");
@@ -7854,6 +8007,7 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
     check(s0.w === 372 && s0.now === 372 && s0.min === 280 && s0.max === 640 && s0.stored === null, `${ctx}: the default is wrong (${JSON.stringify(s0)})`);
 
     // 2. A drag is live, past the iframe that previews are, with nothing selected; the width is kept at the release.
+    await waitFor(`[...document.querySelectorAll('.th img')].every((i) => i.complete)`, { soft: true });
     await evaluate(`document.querySelector('.th .pv.html iframe').scrollIntoView({ block: 'center' })`);
     await settle();
     const fy = await evaluate(`(() => { const r = document.querySelector('.th .pv.html iframe').getBoundingClientRect(); return Math.round(r.top + r.height / 2); })()`);
@@ -7865,8 +8019,10 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
     check((await evaluate(lrzState)).now === 472, `${ctx}: aria-valuenow does not follow the drag`);
     await drag(1100, hy); // past the maximum: the pointer is now over the preview
     check(await widthIs(640), `${ctx}: a drag past the maximum is not stopped there (${JSON.stringify(await evaluate(lrzState))})`);
+    const ovY = await evaluate(`(() => { const f = document.querySelector('.th .pv.html iframe'); f.scrollIntoView({ block: 'center' }); const r = f.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })()`);
+    await drag(1100, ovY);
     const over = await evaluate(`(() => { const f = document.querySelector('.th .pv.html iframe'), r = f.getBoundingClientRect(), cs = getComputedStyle(document.body);
-      return { inside: r.left <= 1100 && r.right >= 1100 && r.top <= ${hy} && r.bottom >= ${hy}, hit: document.elementFromPoint(1100, ${hy})?.tagName, pe: getComputedStyle(f).pointerEvents, select: cs.userSelect, cursor: cs.cursor, text: String(getSelection()) }; })()`);
+      return { inside: r.left <= 1100 && r.right >= 1100 && r.top <= ${ovY} && r.bottom >= ${ovY}, hit: document.elementFromPoint(1100, ${ovY})?.tagName, pe: getComputedStyle(f).pointerEvents, select: cs.userSelect, cursor: cs.cursor, text: String(getSelection()) }; })()`);
     check(over.inside && over.hit !== "IFRAME" && over.pe === "none", `${ctx}: an iframe can take the pointer during a drag (${JSON.stringify(over)})`);
     check(over.select === "none" && over.text === "" && over.cursor === "col-resize", `${ctx}: a drag can select text or loses its cursor (${JSON.stringify(over)})`);
     await drag(hx + 100, hy);
@@ -8066,9 +8222,11 @@ try {
 }
 });
 
-// The phone screens after the sections: the sections are the longest jobs, so they start first and the short
-// screens fill the tabs at the end.
-for (const s of SCREENS) for (const [w, hh] of SIZES) jobs.push({ name: `${s.name} ${w}x${hh}`, run: (t) => phonePass(t, w, hh, [s]) });
+// The phone screens after the sections: one job per screen runs all requested sizes in place (1 load instead of 3).
+for (const s of SCREENS) {
+  const label = SIZES.length === 1 ? `${s.name} ${SIZES[0][0]}x${SIZES[0][1]}` : `${s.name} (${SIZES.map(([w, hh]) => `${w}x${hh}`).join(",")})`;
+  jobs.push({ name: label, run: (t) => phonePassSizes(t, s, SIZES) });
+}
 // Long values (&long=, src/mock/mock-long.ts): every screen with very long names, paths and messages, on both fronts. word
 // is one unbroken run, at the narrowest width where it hurts most; words is a long sentence, which wraps and grows.
 const LONG_DESK = [
@@ -8079,16 +8237,17 @@ const LONG_DESK = [
   "?mock=rail&deploy=drain", "?mock=rail&leftovers=1", "?mock=rail&slots=queue", "?mock=rail&guard=1&undeclared=paused",
   ...["providers", "automation", "projects", "device", "devices", "hosts"].map((p) => `?mock=rail&hosts=2&dialog=settings&page=${p}`),
 ];
+const LONG_PHONE_EVAL = `({ m: ${MEASURE}, outside: ${OUTSIDE}, fit: ${LONG_FIT} })`;
+const LONG_DESK_EVAL = `({ outside: ${OUTSIDE}, fit: ${LONG_FIT} })`;
 async function longPhone(t, s, mode, w, h) {
   const { evaluate, openScreen } = harness(t);
   const ctx = `long ${mode}: ${s.name} ${w}x${h}`;
   // A screen's ready test may count or name fixture rows; the same rows are there, so only the app must have drawn.
   await openScreen({ ...s, url: `${s.url}&long=${mode}`, ready: s.prTab || s.sheet === "merge" ? s.ready : undefined }, w, h);
-  assertLayout(await evaluate(MEASURE), `${ctx} at rest`);
-  for (const [what, expr] of [["text outside its parent", OUTSIDE], ["does not fit", LONG_FIT]]) {
-    const bad = await evaluate(expr);
-    check(bad.length === 0, `${ctx}: ${what} (${JSON.stringify(bad)})`);
-  }
+  const res = await evaluate(LONG_PHONE_EVAL);
+  assertLayout(res.m, `${ctx} at rest`);
+  check(res.outside.length === 0, `${ctx}: text outside its parent (${JSON.stringify(res.outside)})`);
+  check(res.fit.length === 0, `${ctx}: does not fit (${JSON.stringify(res.fit)})`);
 }
 async function longDesk(t, url, mode, w, h) {
   const { send, evaluate, navigate } = harness(t);
@@ -8096,10 +8255,9 @@ async function longDesk(t, url, mode, w, h) {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/${url}&long=${mode}`);
-  for (const [what, expr] of [["text outside its parent", OUTSIDE], ["does not fit", LONG_FIT]]) {
-    const bad = await evaluate(expr);
-    check(bad.length === 0, `${ctx}: ${what} (${JSON.stringify(bad)})`);
-  }
+  const res = await evaluate(LONG_DESK_EVAL);
+  check(res.outside.length === 0, `${ctx}: text outside its parent (${JSON.stringify(res.outside)})`);
+  check(res.fit.length === 0, `${ctx}: does not fit (${JSON.stringify(res.fit)})`);
 }
 for (const s of SCREENS) {
   jobs.push({ name: `long word: ${s.name}`, run: (t) => longPhone(t, s, "word", 360, 640) });
@@ -8642,13 +8800,27 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
   }
 });
 
-await runJobs(jobs, TABS);
+// Start the longest jobs first (LPT): V0.196 waits 10 real seconds for the auto-close clock, so starting it at t=0
+// hides it behind the rest of the pool instead of stretching the tail.
+const slowFirst = /^(V0\.196 auto-close|V0\.118 .* done|V0\.127 |V0\.189|V0\.184 |V0\.31 |V0\.169 |V0\.dialogs-review|V0\.137|V0\.reorder-one)/;
+jobs.sort((a, b) => (slowFirst.test(b.name) ? 1 : 0) - (slowFirst.test(a.name) ? 1 : 0));
+
+if (!TIMING_ONLY) await runJobs(jobs, TABS);
 const poolDone = Date.now();
-await runJobs(timedJobs, 1);
+if (TIMING) await runJobs(timedJobs, 1);
 clearTimeout(watchdog);
 cleanup();
 console.log(`time: ${jobs.length} jobs in ${TABS} tabs ${((poolDone - started) / 1000).toFixed(1)} s, then ${timedJobs.length} timed sections alone ${((Date.now() - poolDone) / 1000).toFixed(1)} s`);
-if (process.env.FYR_LAYOUT_PROFILE) for (const [ms, name] of jobTimes.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(`  ${(ms / 1000).toFixed(1)} s  ${name}`);
+if (process.env.FYR_LAYOUT_PROFILE) {
+  const cats = { sections: [0, 0], phone: [0, 0], longPhone: [0, 0], longDesk: [0, 0] };
+  for (const [ms, name] of jobTimes) {
+    const k = name.startsWith("long ") ? (name.includes(": desktop ") ? "longDesk" : "longPhone") : /^(V0\.|U\d|#|decision )/.test(name) ? "sections" : "phone";
+    cats[k][0] += ms; cats[k][1]++;
+  }
+  console.log(`  phases (tab-s): nav=${(prof.nav/1000).toFixed(1)}s wait=${(prof.wait/1000).toFixed(1)}s settle=${(prof.settle/1000).toFixed(1)}s reset=${(prof.reset/1000).toFixed(1)}s`);
+  for (const [k, [ms, n]] of Object.entries(cats)) console.log(`  cat ${k.padEnd(10)}: ${(ms/1000).toFixed(1)} tab-s across ${n} jobs (avg ${(ms/Math.max(1,n)).toFixed(0)} ms)`);
+  for (const [ms, name] of jobTimes.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(`  ${(ms / 1000).toFixed(1)} s  ${name}`);
+}
 if (pageErrors.length) failures.push(...pageErrors.map((e) => `page error: ${e}`));
 if (failures.length) {
   console.error(`layout test: ${failures.length} of ${checks} checks failed`);

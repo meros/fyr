@@ -11,6 +11,7 @@ import (
 
 // The 19 Nov case: a build detached with setsid 26 min before the episode, and a waiter that forks a fresh `sleep 30`.
 func TestElderTheDetachedBuildIsTheRootNotTheWaitersSleep(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -52,6 +53,7 @@ func TestElderTheDetachedBuildIsTheRootNotTheWaitersSleep(t *testing.T) {
 // A long run_in_background Bash whose memory grew late is an elder, and the new processes under it are not roots of
 // their own.
 func TestElderAnOldBackgroundBashHoldsTheMemory(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -77,6 +79,7 @@ func TestElderAnOldBackgroundBashHoldsTheMemory(t *testing.T) {
 
 // Without cgroups: an old Bash of the CLI that holds the memory is a root; an old small one is not.
 func TestElderProcessTree(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 19, 11, 0, 0, 0, time.UTC)
 	wrap := func(c string) string {
 		return "/bin/zsh -c source /Users/u/.claude/shell-snapshots/snapshot-zsh-1.sh && eval '" + c + "'"

@@ -12,6 +12,7 @@ import (
 // on, read from the real /proc: this test's process is put in a thread's
 // cgroup and listens.
 func TestThreadPortsAreTheListeningPortsOfItsProcesses(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -47,6 +48,7 @@ func TestThreadPortsAreTheListeningPortsOfItsProcesses(t *testing.T) {
 }
 
 func TestListenPortsReadsOnlyLoopbackAndAnyAddresses(t *testing.T) {
+	t.Parallel()
 	proc := t.TempDir()
 	fd := filepath.Join(proc, "42", "fd")
 	os.MkdirAll(fd, 0o755)
@@ -74,6 +76,7 @@ func TestListenPortsReadsOnlyLoopbackAndAnyAddresses(t *testing.T) {
 }
 
 func TestLsofPortsOfTheGivenProcesses(t *testing.T) {
+	t.Parallel()
 	out := "p100\nn*:5173\nn127.0.0.1:9229\np200\nn[::1]:8001\nn192.168.1.5:8080\np300\nn*:7000\n"
 	if got := lsofPorts(out, []int{100, 200}); !slices.Equal(got, []int{5173, 8001, 9229}) {
 		t.Fatalf("ports: %v", got)

@@ -78,6 +78,7 @@ func byID(fs []Found) map[string]Found {
 // SPEC 0.5 V0.50 (3): detection on a fixture home reads, runs nothing and
 // keeps no secret value.
 func TestDetect(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	fs := Detect(f.host())
 	m := byID(fs)
@@ -139,6 +140,7 @@ func newReg(t *testing.T, f fixture) *Registry {
 // (5) The first start imports today's profiles with their ids, copies no
 // key, and runs once.
 func TestCutoverKeepsIDs(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	n, err := r.Cutover(r.Found(), []string{"claudeAlt", "claudeAcme", "claudeDeepseek", "claudeTok"})
@@ -210,6 +212,7 @@ func cmd(action string, args map[string]any) api.Cmd {
 // (1)(3) A key lives only in the secret store: not in the database, a DTO
 // or a reply. Import on click copies a found key.
 func TestKeysNeverLeave(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	rep := r.Run(cmd("provider.create", map[string]any{"name": "My Router", "kind": "endpoint", "baseURL": "https://openrouter.ai/api/",
@@ -256,6 +259,7 @@ func TestKeysNeverLeave(t *testing.T) {
 }
 
 func TestUpdateDeleteAndQuotaIdentity(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Cutover(r.Found(), []string{"claudeAlt", "claudeAcme"})
@@ -292,6 +296,7 @@ func TestUpdateDeleteAndQuotaIdentity(t *testing.T) {
 // never shares the quota of the login folder it points at, and it is not
 // offered for new threads or Hand over until its token is set.
 func TestTokenLoginOwnIdentityAndUnavailable(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	main := Provider{ID: "claudeAlt", Auth: cli.Auth{Kind: cli.CLILogin}}

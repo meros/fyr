@@ -47,13 +47,23 @@ fi
 # The web client is the same for every target; build it once.
 make web
 export CGO_ENABLED=0
+# V0.versioned-releases: `fyr --version` and `fyrd --version` print the version, or the build on main.
+ld="-s -w -X main.buildID=$short -X main.version=$version"
+pids=()
 for t in linux-amd64 linux-arm64 darwin-arm64 darwin-amd64; do
   os="${t%-*}" arch="${t#*-}"
   say "building $t"
-  # V0.versioned-releases: `fyr --version` and `fyrd --version` print the version, or the build on main.
-  ld="-s -w -X main.buildID=$short -X main.version=$version"
-  GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ld" -o "$out/fyrd-$t" ./cmd/fyrd
-  GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ld" -o "$out/fyr-$t" ./cmd/fyr
+  (
+    GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ld" -o "$out/fyrd-$t" ./cmd/fyrd &
+    p1=$!
+    GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ld" -o "$out/fyr-$t" ./cmd/fyr &
+    p2=$!
+    wait "$p1" && wait "$p2"
+  ) &
+  pids+=("$!")
+done
+for p in "${pids[@]}"; do
+  wait "$p"
 done
 run=""
 if [ -n "${GITHUB_RUN_ID:-}" ]; then run="${GITHUB_SERVER_URL:-https://github.com}/$repo/actions/runs/$GITHUB_RUN_ID"; fi

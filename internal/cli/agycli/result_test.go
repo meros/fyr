@@ -13,6 +13,7 @@ import (
 // envelope's timestamps and exit line are cut, a preview is replaced by the
 // file it names, and any result without an envelope is left exactly as it is.
 func TestUnwrapToolResult(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	brain := filepath.Join(dir, "brain", "s1", ".system_generated", "steps", "7")
 	if err := os.MkdirAll(brain, 0o700); err != nil {
@@ -82,6 +83,7 @@ func TestUnwrapToolResult(t *testing.T) {
 
 // A truncated result pointing outside agy's brain folder is not read.
 func TestUnwrapToolResultRefusesOtherFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	secret := filepath.Join(dir, "etc", "passwd")
 	if err := os.MkdirAll(filepath.Dir(secret), 0o700); err != nil {
@@ -104,6 +106,7 @@ func TestUnwrapToolResultRefusesOtherFiles(t *testing.T) {
 // URL line is what Fyr's PR detection reads, and without the unwrap it was
 // hidden behind the timestamps, the exit line and gh's own "Working…" lines.
 func TestUnwrapToolResultKeepsGHPROutputUsable(t *testing.T) {
+	t.Parallel()
 	const live = "Created At: 2026-11-21T04:52:01+01:00\nCompleted At: 2026-11-21T05:58:58+01:00\n" +
 		"Command exited with code 0.\n\nCommand output:\nWorking...\r\n\r\n" +
 		"Creating pull request for feature-one into main in acme/app\r\n\r\nWorking...\r\n" +

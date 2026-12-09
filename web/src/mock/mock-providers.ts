@@ -100,7 +100,8 @@ export function createMockProviders(mode = "", hostNow: () => number = Date.now)
     // The main account was listed 3 minutes ago; the others have not been, so their page asks on open.
     p.mcp = { servers: p.id === "claude" || p.id === "claudeAlt" ? serversOf(p) : [], config: configOf(p), ...(shared.length ? { sharedWith: shared } : {}), ...(p.id === "claude" || p.id === "claudeAlt" ? { checkedAt: ago(3 * 60_000) } : {}) };
   }
-  const relist = (p: ProviderDTO, after = 1200) => {
+  const fastDelay = (ms: number, fast = 15) => ((globalThis as { __fyrFastMock?: boolean }).__fyrFastMock ? fast : ms);
+  const relist = (p: ProviderDTO, after = fastDelay(1200)) => {
     if (!p.mcp) return;
     p.mcp = { ...p.mcp, listing: true };
     setTimeout(() => {
@@ -200,7 +201,7 @@ export function createMockProviders(mode = "", hostNow: () => number = Date.now)
           p.login = login;
           setTimeout(() => {
             if (p.login === login) p.login = { ...login, state: "waiting", url: "https://claude.com/cai/oauth/authorize?code=true&client_id=mock" };
-          }, 800);
+          }, fastDelay(800));
           return { ok: true };
         }
         case "provider.loginCode": {
@@ -256,7 +257,7 @@ export function createMockProviders(mode = "", hostNow: () => number = Date.now)
           p.mcp = { ...p.mcp, login };
           setTimeout(() => {
             if (p.mcp?.login === login) p.mcp = { ...p.mcp, login: { ...login, state: "waiting", url: "https://auth.example.com/authorize?response_type=code&client_id=mock&state=s1" } };
-          }, 800);
+          }, fastDelay(800));
           return { ok: true };
         }
         case "provider.mcpLoginCode": {

@@ -18,6 +18,7 @@ import (
 // V0.admission-tidy (2): one core got over 100 s on a host that ran new jobs
 // 2× slow wanted about two; a factor over 3 learns at half weight.
 func TestAdmissionTidyDemandWithoutAStallReadingUsesTheSlowdown(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	h := &hold{kind: resource.Test, since: t0, last: t0.Add(100 * time.Second), cpu: 100_000_000, sSum: 4, sN: 2}
 	r, ok := (&Jobs{}).record("t_a", h)
@@ -38,6 +39,7 @@ func TestAdmissionTidyDemandWithoutAStallReadingUsesTheSlowdown(t *testing.T) {
 // grant (up to 5 s late), so the job's first seconds went into its baseline. A
 // mark at the gate is the baseline.
 func TestAdmissionTidyTheBaselineIsTakenAtTheGrant(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	now := t0
 	p := slots.New(2)
@@ -78,6 +80,7 @@ func TestAdmissionTidyTheBaselineIsTakenAtTheGrant(t *testing.T) {
 // took off was being read back (refaulted) as fast as it was dropped. The
 // headroom takes off only the page cache that is not read back within 10 s.
 func TestAdmissionTidyRefaultedCacheIsNotHeadroom(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")

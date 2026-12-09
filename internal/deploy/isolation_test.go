@@ -87,6 +87,7 @@ func strayDaemon() {
 // The live runner keeps its other processes, the live fyrd keeps its link,
 // and the live ready file still names the live fyrd.
 func TestStrayFyrdLeavesTheLiveRunnerAlone(t *testing.T) {
+	t.Parallel()
 	data, dir := t.TempDir(), t.TempDir()
 	build(t, data, "a", "runner")
 	link(t, data, "current", "a")
@@ -150,6 +151,7 @@ func TestStrayFyrdLeavesTheLiveRunnerAlone(t *testing.T) {
 
 // #167: the launcher trusts a ready file only from the fyrd it started.
 func TestLauncherIgnoresAnotherProcesssReadyFile(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "slow")

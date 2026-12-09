@@ -237,6 +237,7 @@ func TestFailedTestsNameTheTestAndKeepTheLog(t *testing.T) {
 }
 
 func TestFailingFindsGoTestsAndPackages(t *testing.T) {
+	t.Parallel()
 	out := "=== RUN TestA\n--- FAIL: TestA (0.10s)\n    a_test.go:9: boom\nFAIL\nFAIL\tgithub.com/meros/fyr/internal/x\t0.2s\nok  \tgithub.com/meros/fyr/internal/y\t0.1s\n"
 	got := Failing([]byte(out))
 	if !strings.Contains(got, "TestA") || !strings.Contains(got, "internal/x") || strings.Contains(got, "internal/y") {
@@ -310,6 +311,7 @@ func TestSummarySaysWhenTheWaitingReleaseIsDue(t *testing.T) {
 
 // A Kick before Run is kept, not lost: the first Step after it is at once.
 func TestKickBeforeRunIsKept(t *testing.T) {
+	t.Parallel()
 	w := &Watcher{}
 	w.Kick()
 	w.Kick() // a second one while the first waits is folded into it
@@ -356,6 +358,7 @@ func TestWatcherSkipsABadRelease(t *testing.T) {
 // #147: prune keeps the linked builds and the newest others, and database
 // snapshots only in current and previous.
 func TestPruneKeepsLinkedAndNewest(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	names := []string{"a", "b", "c", "d", "e", "f"}
 	for i, n := range names {
@@ -475,6 +478,7 @@ func TestUpdateRecordHasItsChangelog(t *testing.T) {
 
 // V0.update-changelog: the list keeps the newest changesKeep and counts them all; lines that are not a commit drop.
 func TestParseChangesKeepsTheNewest(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("noise\n")
 	for i := 0; i < changesKeep+5; i++ {

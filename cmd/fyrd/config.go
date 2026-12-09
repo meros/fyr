@@ -199,7 +199,9 @@ type config struct {
 		Name   string `json:"name"`
 	} `json:"tls"`
 	// PeerEverySeconds: how often installs pair and sync; 0 is 60.
+	// PeerEveryMillis overrides PeerEverySeconds when positive (for fast tests).
 	PeerEverySeconds int `json:"peerEverySeconds"`
+	PeerEveryMillis  int `json:"peerEveryMillis"`
 	// ResolveFile: a JSON object, host:port (or a host alone, for every port) → the
 	// address to connect to, read at each dial (a network with no MagicDNS; the test harness). RootCAs: extra
 	// PEM roots for the Serve probe of condition 1 (a Serve behind the owner's

@@ -16,6 +16,7 @@ import (
 // V0.persist-runtime-state: GitHub's "wait until" for the release API
 // outlives a restart: the new daemon sends no request before the reset.
 func TestRateLimitHoldSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	_, k, _ := ed25519.GenerateKey(rand.Reader)
 	now := time.Unix(1_800_000_000, 0)
 	g := newFakeGitHub(t, relSHA, k)

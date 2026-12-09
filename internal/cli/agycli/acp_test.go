@@ -317,6 +317,7 @@ func fakeLaunch(t *testing.T) cli.Launch {
 }
 
 func TestEnvAndArgs(t *testing.T) {
+	t.Parallel()
 	a := Adapter{}
 	if a.ID() != "agy" || !slices.Contains(a.Caps().Auth, cli.CLILogin) || !slices.Contains(a.Caps().Auth, cli.APIKey) {
 		t.Fatalf("caps: %+v", a.Caps())
@@ -357,6 +358,7 @@ func TestEnvAndArgs(t *testing.T) {
 }
 
 func TestACPLifecycleMCPSystemPromptAndImages(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mcpPath := filepath.Join(dir, "mcp.json")
 	os.WriteFile(mcpPath, []byte(`{"mcpServers":{"fyr":{"type":"http","url":"http://127.0.0.1:9999/mcp","headers":{"Authorization":"Bearer tok"}}}}`), 0o600)
@@ -433,6 +435,7 @@ func TestACPLifecycleMCPSystemPromptAndImages(t *testing.T) {
 }
 
 func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
+	t.Parallel()
 	l := fakeLaunch(t)
 	l.AllowedTools = []string{"mcp__fyr__*"}
 	var asked []string
@@ -509,6 +512,7 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 }
 
 func TestACPQueueCancelAndInterrupt(t *testing.T) {
+	t.Parallel()
 	l := fakeLaunch(t)
 	// An agy that queues a message sent during a turn (before 1.5); one that
 	// steers is TestACPSteerReadsAtTheNextStep.
@@ -568,6 +572,7 @@ func TestACPQueueCancelAndInterrupt(t *testing.T) {
 // not received: both sides waited forever (CI hit it once in 10 minutes, and
 // `go test -count=60` under load hangs the same way).
 func TestACPStartedFollowsThePrompt(t *testing.T) {
+	t.Parallel()
 	l := fakeLaunch(t)
 	sess, err := Adapter{}.Start(l, cli.Handlers{})
 	if err != nil {
@@ -614,6 +619,7 @@ func TestACPStartedFollowsThePrompt(t *testing.T) {
 }
 
 func TestPrintAndListModels(t *testing.T) {
+	t.Parallel()
 	l := fakeLaunch(t)
 	l.Model = "gemini-3.8-flash"
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -697,6 +703,7 @@ func TestAgentEnvDropsAmbientCredentials(t *testing.T) {
 }
 
 func TestSessionsLoggedInAndCopy(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	g1 := filepath.Join(home, ".gemini-a")
 	g2 := filepath.Join(home, ".gemini-b")
@@ -741,6 +748,7 @@ func TestSessionsLoggedInAndCopy(t *testing.T) {
 }
 
 func TestParseLoginAndTools(t *testing.T) {
+	t.Parallel()
 	url := "https://accounts.google.com/o/oauth2/auth?client_id=abc&state=xyz"
 	out := "Open this link in a browser to log in with Google:\n\n  " + url + "\n\nThen paste the authorization code, or the full URL of the page you land on, and press Enter:\n"
 	o := ParseLogin([]byte(out))
@@ -815,6 +823,7 @@ func (p *fakePipe) Pid() int          { return 42 }
 // V0.agy-adapter: a reattached ACP process finishing an in-flight pre-restart
 // turn must flush buffered text and emit a result carrying its runner seq.
 func TestACPReattachFinishesMidTurn(t *testing.T) {
+	t.Parallel()
 	p := &fakePipe{
 		lines: []struct {
 			seq int64
@@ -863,6 +872,7 @@ func TestACPReattachFinishesMidTurn(t *testing.T) {
 // V0.agy-adapter: tool completion must not invoke the viewnudge hook and
 // discard returned feed notices (turn.go handles toolDone via tool_result).
 func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
+	t.Parallel()
 	l := fakeLaunch(t)
 	var hooks []string
 	var mu sync.Mutex
@@ -991,6 +1001,7 @@ func (p *chanPipe) Pid() int          { return 42 }
 // they run, queues new messages behind them, and holds prompt response runner
 // seqs until Fyr handles the result.
 func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess, err := Adapter{}.ReattachSession(p, cli.ReattachState{
 		SessionID: "s1",
@@ -1167,6 +1178,7 @@ func nextWritten(t *testing.T, p *chanPipe, timeout time.Duration) cli.Msg {
 // agent_thought_chunk, settles after usage_update, flushes the final text, and
 // emits result so Fyr never stays stuck in Working.
 func TestACPReactiveWakeupSettlesAndTracksBackgroundTool(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-bg",
@@ -1295,6 +1307,7 @@ func TestACPReactiveWakeupSettlesAndTracksBackgroundTool(t *testing.T) {
 // compaction) must not settle an unsolicited turn, and a tool_call arriving
 // after text+usage_update cancels the settle timer and keeps the turn open.
 func TestACPReactiveWakeupCompactionAndMidTurnToolDoNotPrematurelySettle(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-compact",
@@ -1351,6 +1364,7 @@ func TestACPReactiveWakeupCompactionAndMidTurnToolDoNotPrematurelySettle(t *test
 // active is queued, the reactive turn's reply is flushed intact (never wiped),
 // and the queued prompt starts immediately afterward.
 func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-q",
@@ -1423,6 +1437,7 @@ func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
 // Before V0.agy-open-tool-settle, a 1.5 s settle over a five-minute command
 // ended the turn mid-flight and promoted the command to background work.
 func TestACPUnsolicitedTurnWaitsForItsOpenTool(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-open",
@@ -1495,6 +1510,7 @@ func TestACPUnsolicitedTurnWaitsForItsOpenTool(t *testing.T) {
 // closed into 47 runs, each 1.5 s after a tool completion, with no result
 // text). The turn's end is its last assistant text; only that arms the window.
 func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-mid",
@@ -1573,6 +1589,7 @@ func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
 // JSON-RPC stopReason response; an unsolicited message without usage_update
 // (such as a quota notice) settles via the fallback window.
 func TestACPReactiveWakeupInterruptAndFallbackSettle(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-int",
@@ -1611,6 +1628,7 @@ func TestACPReactiveWakeupInterruptAndFallbackSettle(t *testing.T) {
 // up no result for the running prompt, starts none of the queued ones, and
 // Out and Done close.
 func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess, err := Adapter{}.ReattachSession(p, cli.ReattachState{
 		SessionID: "s1",
@@ -1656,6 +1674,7 @@ func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
 // adapter emits a cli.Commands event so Fyr updates the thread and folder
 // command lists instead of dropping late updates.
 func TestACPLateAvailableCommandsUpdateEmitsEvent(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{SessionID: "s-cmd"}, cli.Handlers{}, false)
 	defer func() {
@@ -1693,6 +1712,7 @@ func TestACPLateAvailableCommandsUpdateEmitsEvent(t *testing.T) {
 // owner can read it while the thread stays Working, and closes only when the
 // real JSON-RPC stopReason arrives.
 func TestACPReattachPromptedTurnDoesNotSettleOnInterimText(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:       "s-reattach-wait",
@@ -1775,6 +1795,7 @@ sendStop:
 // arriving after a new session/prompt has already started must be ignored and
 // must never end the new turn mid-flight.
 func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:   "s-stale",
@@ -1827,6 +1848,7 @@ func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
 // settle on its interim "waiting for subagent" status note while that subagent
 // is still running.
 func TestACPUnsolicitedTurnWaitsForRunningSubagent(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:            "s-unsol-sub",
@@ -1862,6 +1884,7 @@ func TestACPUnsolicitedTurnWaitsForRunningSubagent(t *testing.T) {
 // V0.agy-reattach-settle: a reattached reactive-wakeup turn (no session/prompt
 // in flight before fyrd restarted) still settles cleanly via usage_update.
 func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID:           "s-reattach-unsol",
@@ -1900,6 +1923,7 @@ func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
 // background commands so their completion emits task_notification + updated
 // background_tasks_changed without duplicating tool_use.
 func TestACPReattachRestoresBackgroundToolTask(t *testing.T) {
+	t.Parallel()
 	p := newChanPipe()
 	sess := openACP(p, acpSpec{
 		SessionID: "s-reattach-bg",

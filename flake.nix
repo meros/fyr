@@ -12,10 +12,22 @@
     {
       packages = forAll (pkgs: rec {
         # The web client (web/), built once and embedded into fyrd.
+        # Fixed version ("0") keeps the npm-deps FOD name stable across commits so Nix caches it until npmDepsHash
+        # changes; fileset excludes web/test so Go-only and test-only commits reuse the built dist from the store.
         fyr-web = pkgs.buildNpmPackage {
           pname = "fyr-web";
-          version = "0-${rev}";
-          src = ./web;
+          version = "0";
+          src = pkgs.lib.fileset.toSource {
+            root = ./web;
+            fileset = pkgs.lib.fileset.unions [
+              ./web/package.json
+              ./web/package-lock.json
+              ./web/scripts
+              ./web/src
+              ./web/assets
+              ./web/viewbridge
+            ];
+          };
           npmDepsHash = "sha256-5qiAnBcN/hWzDoef7IEP8WrWhWpGOVJBMsnXh4jkk7c=";
           npmFlags = [ "--legacy-peer-deps" ];
           installPhase = ''
@@ -37,8 +49,9 @@
           preBuild = ''
             cp -r ${fyr-web}/dist/. web/dist/
           '';
-          # Fetching the Go modules does not need the web build.
-          overrideModAttrs = _: { preBuild = ""; };
+          # Fixed FOD name keeps go-modules cached in the Nix store across commits (shared with fyr-desktop) until
+          # vendorHash changes, and fetching modules does not need the web build.
+          overrideModAttrs = _: { name = "fyr-go-modules"; preBuild = ""; };
           # The tests start child processes (a fake claude, fake daemons)
           # and pass in the sandbox; they also run in `make test`.
           doCheck = true;
@@ -60,9 +73,25 @@
         # scripts/install-linux.sh runs, through the owner socket.
         fyr-desktop = pkgs.buildGoModule {
           pname = "fyr-desktop";
-          version = "0-${rev}";
-          src = ./.;
+          version = "0";
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./go.mod
+              ./go.sum
+              ./cmd/fyr-desktop
+              ./internal/desktop
+              ./internal/cdp
+              ./internal/core
+              ./internal/fsutil
+              ./internal/kvstore
+              ./internal/session
+              ./design/logo/lighthouse-512.png
+            ];
+          };
           inherit (fyr) vendorHash;
+          # Share the exact same go-modules FOD with fyr (fixed name + full source for vendorHash stability).
+          overrideModAttrs = _: { name = "fyr-go-modules"; src = ./.; };
           subPackages = [ "cmd/fyr-desktop" ];
           env.CGO_ENABLED = 1;
           ldflags = [ "-s" "-w" "-X main.chromium=${pkgs.chromium}/bin/chromium" ];

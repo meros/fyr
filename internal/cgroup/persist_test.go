@@ -15,6 +15,7 @@ import (
 // thread is idle survive a restart, so a restart does not start the grace
 // and the idle limit again.
 func TestLeftoverTimersSurviveRestart(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	db := kv{}
 	l := &Leftovers{KV: db, Now: func() time.Time { return now }}
@@ -36,6 +37,7 @@ func TestLeftoverTimersSurviveRestart(t *testing.T) {
 // V0.survive-update: a thread told about its compose containers is not told
 // again because fyrd restarted, only after serviceNoticeEvery.
 func TestServiceNoticeSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	db := kv{}
 	c := resource.Capacity{Memory: 10 << 30}
@@ -61,6 +63,7 @@ func TestServiceNoticeSurvivesRestart(t *testing.T) {
 // and its cost attribution, even past seenFor while held; expired non-held
 // entries are pruned past seenFor.
 func TestJobClassSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -166,6 +169,7 @@ func TestJobClassSurvivesRestart(t *testing.T) {
 // peak yet survives a fyrd restart through Jobs' KV table and applies to the
 // first measured peak after restart.
 func TestJobsPendingPeakRaiseSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	db := kv{}
 	j1 := &Jobs{KV: db}
 	if j1.RaisePeak("acme: make test", 1.2) {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestF3TheRootsAndTheirDescendantsAreFrozenInTheirOwnCgroup(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -48,6 +49,7 @@ func TestF3TheRootsAndTheirDescendantsAreFrozenInTheirOwnCgroup(t *testing.T) {
 }
 
 func TestF11ARootThatExitsDuringTheMoveIsSkipped(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -69,6 +71,7 @@ func TestF11ARootThatExitsDuringTheMoveIsSkipped(t *testing.T) {
 }
 
 func TestBashCommandsAreKeptPerThreadNewestLast(t *testing.T) {
+	t.Parallel()
 	g := &JobGroups{}
 	for i := 0; i < 15; i++ {
 		g.Bash("t_a", "cmd number "+string(rune('a'+i)))
@@ -81,6 +84,7 @@ func TestBashCommandsAreKeptPerThreadNewestLast(t *testing.T) {
 
 // Decision 0032 slice 1: a freeze whose cgroup holds no process, or is gone, holds nothing.
 func TestUndeclaredEmptyReadsPopulated(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -105,6 +109,7 @@ func TestUndeclaredEmptyReadsPopulated(t *testing.T) {
 // Decision 0032 slice 1: a thaw leaves the work in undeclared/, so the next
 // freeze of the episode has nothing to move and must still freeze it.
 func TestF18WorkThawedInItsCgroupIsFrozenAgain(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")

@@ -105,6 +105,7 @@ func get(t *testing.T, l *Link, path string) string {
 // Requests go both ways over the one connection, each side serving the other as
 // the key the handshake proved; a stream passes.
 func TestOneLinkCarriesRequestsBothWays(t *testing.T) {
+	t.Parallel()
 	dl, al, dk, ak := pair(t)
 	if got := get(t, dl, "/hello"); got != "acceptor-served "+dk.ID()+" /hello" {
 		t.Errorf("dialer -> acceptor: %q", got)
@@ -132,6 +133,7 @@ func TestOneLinkCarriesRequestsBothWays(t *testing.T) {
 
 // Closing either end closes the link for both, and the requests in flight end.
 func TestClosingEitherEndEndsTheLink(t *testing.T) {
+	t.Parallel()
 	for _, closeDialer := range []bool{true, false} {
 		dl, al, _, _ := pair(t)
 		req, _ := http.NewRequest("GET", "http://x/stream", nil)
@@ -166,6 +168,7 @@ func mustReq(path string) *http.Request {
 
 // A second tunnel on the same link is refused.
 func TestOnlyOneTunnelPerLink(t *testing.T) {
+	t.Parallel()
 	dl, _, _, _ := pair(t)
 	req, _ := http.NewRequest("POST", "http://x"+tunnelPath, strings.NewReader(""))
 	resp, err := dl.RoundTrip(req)
@@ -182,6 +185,7 @@ func TestOnlyOneTunnelPerLink(t *testing.T) {
 // a connection over the link, in either direction: each line sent is
 // answered before the next is sent.
 func TestALinkCarriesATwoWayStream(t *testing.T) {
+	t.Parallel()
 	echo := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rc := http.NewResponseController(w)
 		rc.EnableFullDuplex()

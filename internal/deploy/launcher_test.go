@@ -76,7 +76,7 @@ func fakeDaemon(mode string) {
 		go http.Serve(ln, Health(http.NotFoundHandler(), check))
 		MarkReady(ln.Addr().String())
 		if mode == "latecrash" {
-			time.Sleep(1500 * time.Millisecond) // past the 500 ms probation
+			time.Sleep(500 * time.Millisecond) // past the 200 ms probation
 			os.Exit(1)
 		}
 		for i := 0; i < 1000; i++ {
@@ -124,12 +124,13 @@ func target(data, name string) string {
 
 func launcher(data string) *Launcher {
 	// ReadyTimeout is loose: on a busy machine (a full `make test` on macOS) a fake daemon takes seconds to start.
-	return &Launcher{Data: data, ReadyTimeout: 10 * time.Second, Probation: 500 * time.Millisecond,
+	return &Launcher{Data: data, ReadyTimeout: 10 * time.Second, Probation: 200 * time.Millisecond,
 		Env: []string{"FYR_STOP_FILE=" + filepath.Join(data, "stop")}}
 }
 
 // SPEC 0.5 V0.13: exit 75 promotes next to current and keeps previous.
 func TestLauncherPromotesNext(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "ok")
@@ -158,6 +159,7 @@ func TestLauncherPromotesNext(t *testing.T) {
 
 // SPEC 0.5 V0.13: a next that crashes in probation is rolled back.
 func TestLauncherRollsBackCrash(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "crash")
@@ -182,6 +184,7 @@ func TestLauncherRollsBackCrash(t *testing.T) {
 
 // SPEC 0.5 V0.13: a next that never becomes ready is rolled back.
 func TestLauncherRollsBackNotReady(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "slow")
@@ -207,6 +210,7 @@ func seedLauncher(t *testing.T, data, seedMode string) *Launcher {
 
 // SPEC 12.6, decision 0007: without a current build the launcher runs the seed.
 func TestLauncherRunsSeedWithoutCurrent(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	l := seedLauncher(t, data, "ok")
 	go func() { time.Sleep(300 * time.Millisecond); os.WriteFile(filepath.Join(data, "stop"), nil, 0o644) }()
@@ -220,6 +224,7 @@ func TestLauncherRunsSeedWithoutCurrent(t *testing.T) {
 
 // Decision 0007: the pin file forces the seed even when current exists.
 func TestLauncherPinForcesSeed(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "crash")
 	link(t, data, "current", "a")
@@ -236,6 +241,7 @@ func TestLauncherPinForcesSeed(t *testing.T) {
 
 // Decision 0007: a failed promote with no previous build falls back to the seed.
 func TestLauncherRollsBackToSeed(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "b", "crash")
 	link(t, data, "next", "b")
@@ -255,17 +261,17 @@ func TestLauncherRollsBackToSeed(t *testing.T) {
 // #148: a next that is ready but answers /healthz with 503 is rolled back,
 // and the report says why.
 func TestLauncherRollsBackUnhealthy(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "sick")
 	link(t, data, "current", "a")
 	link(t, data, "next", "b")
 	l := launcher(data)
-	// The health probe retries a 503 until the deadline, so this run lasts about the deadline. 3 s was too short
-	// under load (load average 31: no answer came before it, so the report said "context deadline exceeded"); 8 s is
-	// generous and stays under the fake's 10 s life. The report keeps the last answer (probeHealth), so the
-	// connection errors after the fake exits cannot hide the 503's cause.
-	l.ReadyTimeout = 8 * time.Second
+	// ReadyTimeout stays generous so slow process startup under load never misses the 503; HealthTimeout caps how
+	// long /healthz retries 503 once the daemon has already written its ready address.
+	l.ReadyTimeout = 10 * time.Second
+	l.HealthTimeout = 300 * time.Millisecond
 	l.maxStarts = 2
 	l.Run()
 	if target(data, "current") != "a" {
@@ -280,6 +286,7 @@ func TestLauncherRollsBackUnhealthy(t *testing.T) {
 // #148: a next that passes its probation and then crashes within the watch
 // window goes back to previous instead of crash-looping.
 func TestLauncherRollsBackLateCrash(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "latecrash")
@@ -303,6 +310,7 @@ func TestLauncherRollsBackLateCrash(t *testing.T) {
 // #148: a healthy next gets probation-ok with its build once its probation
 // ended.
 func TestLauncherWritesProbationOK(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "deploy")
 	build(t, data, "b", "healthy")
@@ -332,6 +340,7 @@ func TestLauncherWritesProbationOK(t *testing.T) {
 // the new current without a switch; it still writes probation-ok for it once
 // it has run its probation, so the deploy's report is not left waiting.
 func TestLauncherRestartedInProbationWritesProbationOK(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "ok")
 	build(t, data, "b", "healthy")
@@ -362,6 +371,7 @@ func TestLauncherRestartedInProbationWritesProbationOK(t *testing.T) {
 // the launcher starts it again (the runner, and with it the agents, stays) instead
 // of stopping as it does on SIGTERM.
 func TestLauncherReloadsOnSIGHUP(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	build(t, data, "a", "hup")
 	link(t, data, "current", "a")

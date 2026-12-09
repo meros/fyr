@@ -42,6 +42,7 @@ func TestLiveFixtureLoads(t *testing.T) {
 // process has: a scratch fyrd that inherited FYR_RUNNER once killed the live
 // threads.
 func TestScratchEnvironmentHasNoFYRVariables(t *testing.T) {
+	t.Parallel()
 	for _, e := range authtest.CleanEnv([]string{"PATH=/bin", "FYR_RUNNER=/run/live", "FYR_READY_FILE=x", "FYRISH=1", "HOME=/h"}) {
 		if strings.HasPrefix(e, "FYR_") {
 			t.Errorf("%s survived", e)

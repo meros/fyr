@@ -1,10 +1,11 @@
 // V0.state-index: the client's sync against a stubbed front and host: the index first, then the threads in batches,
 // the ones that wait for the owner before the rest, and the whole state from a host that has no index.
-import { test, afterEach } from "node:test";
+import { describe, test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createApi, type Api } from "../src/api.ts";
 import type { Snapshot } from "../src/hostfeed.ts";
 
+describe("state-sync", () => {
 const realFetch = globalThis.fetch;
 const realES = (globalThis as { EventSource?: unknown }).EventSource;
 afterEach(() => {
@@ -74,4 +75,5 @@ test("a host without an index answers its whole state, and that is taken as it i
   await done();
   assert.equal(Object.values(drawn[drawn.length - 1].states)[0].threads.length, 100);
   assert.equal(asked.filter((u) => u.includes("ids=")).length, 0, "nothing more is asked of it");
+});
 });

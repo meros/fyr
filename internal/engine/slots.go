@@ -170,7 +170,7 @@ func (e *Engine) syncSlotQueue() {
 	}
 	e.mu.Unlock()
 	for _, w := range waits {
-		log.Print(w)
+		e.logf("%s", w)
 	}
 	for _, id := range moved {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotQueued, Thread: id, Args: queued[id]}); err != nil {
@@ -301,7 +301,7 @@ func (e *Engine) adaptBudget(s resource.Snapshot) {
 	sig := e.SlotSignals()
 	m := guard.Budget(e.SlotAIMD, guard.BudgetIn{Now: e.Now(), Snapshot: s, Old: e.Slots.Budget(), LastGrant: e.Slots.LastGrant(), Signals: sig})
 	if m.Log != "" { // V0.load-tuning: the budget's moves can be read back
-		log.Print(m.Log)
+		e.logf("%s", m.Log)
 	}
 	if m.Set {
 		e.Slots.SetBudget(m.F, m.Why)

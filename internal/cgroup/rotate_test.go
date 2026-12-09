@@ -30,6 +30,7 @@ func turboTree(t *testing.T) (*JobGroups, string) {
 }
 
 func TestR1TheUnitsAreWhereTheMemoryFansOut(t *testing.T) {
+	t.Parallel()
 	g, _ := turboTree(t)
 	us := g.Units("t_a", []Root{{PID: 20}})
 	var got []int
@@ -51,6 +52,7 @@ func TestR1TheUnitsAreWhereTheMemoryFansOut(t *testing.T) {
 }
 
 func TestR2AJobWithOneHeavyProcessIsOneUnit(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -66,6 +68,7 @@ func TestR2AJobWithOneHeavyProcessIsOneUnit(t *testing.T) {
 }
 
 func TestR3OneUnitRunsTheOthersAreFrozenAndTheTurnMoves(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	us := g.Units("t_a", []Root{{PID: 20}})
 	if !g.RotateUndeclared("t_a", us, 30) {
@@ -93,6 +96,7 @@ func TestR3OneUnitRunsTheOthersAreFrozenAndTheTurnMoves(t *testing.T) {
 }
 
 func TestR4AThawReleasesEveryUnitAndTheEndRemovesThem(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	us := g.Units("t_a", []Root{{PID: 20}})
 	g.RotateUndeclared("t_a", us, 30)
@@ -114,6 +118,7 @@ func TestR4AThawReleasesEveryUnitAndTheEndRemovesThem(t *testing.T) {
 }
 
 func TestR5RootsAreStillFoundInsideUnits(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	us := g.Units("t_a", []Root{{PID: 20}})
 	g.RotateUndeclared("t_a", us, 30)
@@ -129,6 +134,7 @@ func TestR5RootsAreStillFoundInsideUnits(t *testing.T) {
 }
 
 func TestR6MajorFaultsAreReadAsBytes(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	write(t, filepath.Join(td, "memory.stat"), "anon 1\npgmajfault 3\n")
 	if got := g.MajorFaultBytes("t_a"); got != uint64(3*os.Getpagesize()) {
@@ -137,6 +143,7 @@ func TestR6MajorFaultsAreReadAsBytes(t *testing.T) {
 }
 
 func TestR7AUnitStaysAUnitWhenItsMemoryChanges(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	us := g.Units("t_a", []Root{{PID: 20}})
 	g.RotateUndeclared("t_a", us, 30)
@@ -152,6 +159,7 @@ func TestR7AUnitStaysAUnitWhenItsMemoryChanges(t *testing.T) {
 }
 
 func TestR8AUnitThatIsNoLongerListedIsLetRun(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	us := g.Units("t_a", []Root{{PID: 20}})
 	g.RotateUndeclared("t_a", us, 30)

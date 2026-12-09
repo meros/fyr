@@ -54,6 +54,7 @@ func install(t *testing.T, smokeFails bool) (*Deployer, *Watcher) {
 // bad and links nothing; the other installs it. Nothing of one lands in the
 // other's folder, and the bad mark stays with the install it belongs to.
 func TestTwoInstallsUpdateOnTheirOwn(t *testing.T) {
+	t.Parallel()
 	a, wa := install(t, true)
 	b, wb := install(t, false)
 	if a.Data == b.Data {

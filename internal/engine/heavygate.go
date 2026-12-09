@@ -113,7 +113,7 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 					e.saveRerunWaitLocked()
 				}
 				e.mu.Unlock()
-				log.Printf("guard: rerun admitted thread=%s class=%q", c.Thread, entry)
+				e.logf("guard: rerun admitted thread=%s class=%q", c.Thread, entry)
 			}
 			return "", ""
 		}

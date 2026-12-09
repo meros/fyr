@@ -24,6 +24,7 @@ import (
 )
 
 func TestRealJobLimits(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("FYR_REAL_CGROUP_SCOPE") == "" {
 		t.Skip("FYR_REAL_CGROUP_SCOPE is not set")
 	}

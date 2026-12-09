@@ -173,6 +173,7 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 }
 
 func TestNeutralityThroughEitherFront(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("two pairs of real fyrds")
 	}

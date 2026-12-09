@@ -11,6 +11,7 @@ import (
 // A git command through the default Runner must not prompt for credentials or
 // print in the user's locale; every command builds with CGO off.
 func TestExecRunnerGitEnv(t *testing.T) {
+	t.Parallel()
 	out, err := execRunner(context.Background(), t.TempDir(), "git", "-c", "alias.e=!env", "e")
 	if err != nil {
 		t.Skip("git unavailable: ", err)
@@ -27,6 +28,7 @@ func TestExecRunnerGitEnv(t *testing.T) {
 }
 
 func TestReplaceDir(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	mk := func(name, file string) string {
 		d := filepath.Join(root, name)

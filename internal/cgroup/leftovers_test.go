@@ -132,6 +132,7 @@ func byPID(ls []Leftover) map[int]Leftover {
 }
 
 func TestV176ALeftoverIsWhatIsNotTheCLIsTree(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	cli, child := startCLI(t)
@@ -168,6 +169,7 @@ func TestV176ALeftoverIsWhatIsNotTheCLIsTree(t *testing.T) {
 }
 
 func TestV176AThreadWithoutALiveCLILeavesEverythingAndAnUnknownPidLeavesNothing(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	cli, child := startCLI(t)
@@ -207,6 +209,7 @@ func newTracker(t *testing.T, tr *Tree, clis map[string]int, th fakeThreads, now
 }
 
 func TestV176BSettledThreadsLeftoversEndAtOnceAndLeaveALine(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	cli, child := startCLI(t)
@@ -225,6 +228,7 @@ func TestV176BSettledThreadsLeftoversEndAtOnceAndLeaveALine(t *testing.T) {
 }
 
 func TestV176BLiveThreadKeepsLeftoversUntilIdleLimitUnlessKeptOrTimed(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	cli, child := startCLI(t)
@@ -295,6 +299,7 @@ func TestV176BLiveThreadKeepsLeftoversUntilIdleLimitUnlessKeptOrTimed(t *testing
 }
 
 func TestV176BOwnerKeepHoldsThroughSettleAndOwnerEndEndsAtOnce(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	a := orphan(t, "sleep 307")
@@ -331,6 +336,7 @@ func TestV176BOwnerKeepHoldsThroughSettleAndOwnerEndEndsAtOnce(t *testing.T) {
 }
 
 func TestV176BOrphanCgroupEndsAfterTheGraceAndPidReuseIsRefused(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	tr, agents := scratch(t)
 	a := orphan(t, "sleep 309")
@@ -358,6 +364,7 @@ func TestV176BOrphanCgroupEndsAfterTheGraceAndPidReuseIsRefused(t *testing.T) {
 }
 
 func TestV176EProcessTreeModeFollowsTheCLIsDescendantsAfterItEnds(t *testing.T) {
+	t.Parallel()
 	needLinux(t)
 	cli, child := startCLI(t)
 	now := time.Now()
@@ -381,6 +388,7 @@ func TestV176EProcessTreeModeFollowsTheCLIsDescendantsAfterItEnds(t *testing.T) 
 }
 
 func TestV176TimeoutDuration(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]time.Duration{
 		"timeout 12h kubectl port-forward x": 12 * time.Hour,
 		"timeout -s INT 90 sleep 1":          90 * time.Second,
@@ -396,6 +404,7 @@ func TestV176TimeoutDuration(t *testing.T) {
 }
 
 func TestV176NameIsShort(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"/nix/store/abc-chromium/bin/chromium --headless --user-data-dir=/tmp/x": "chromium",
 		"python3 -m http.server 8000":                                            "http.server",
@@ -411,6 +420,7 @@ func TestV176NameIsShort(t *testing.T) {
 }
 
 func TestV176EPsTableKeepsAProcessIdentityAcrossReads(t *testing.T) {
+	t.Parallel()
 	out := "  101     1  2048 01:02:03 /usr/bin/python3 -m http.server 8000\n  102   101   100 1-00:00:05 timeout 4h cloud-sql-proxy x\n"
 	now := time.Now()
 	a, b := psTable(out, now), psTable(out, now.Add(1500*time.Millisecond))

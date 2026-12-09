@@ -8,6 +8,7 @@ import (
 // V0.usage-jobs: the usage of agy's answer to session/prompt, as the TurnEnded
 // carries it (the numbers are made up).
 func TestUsageReadsResult(t *testing.T) {
+	t.Parallel()
 	u := map[string]any{"inputTokens": float64(70), "outputTokens": float64(29),
 		"cachedReadTokens": float64(1500), "cachedWriteTokens": float64(4), "thoughtTokens": float64(15), "totalTokens": float64(1599)}
 	r, ok := usage(u)

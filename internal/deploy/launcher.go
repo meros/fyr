@@ -50,11 +50,12 @@ const ProbationOK = "probation-ok"
 // Launcher runs <Data>/current/fyrd and switches builds. It holds the
 // links current, previous and next, each pointing into <Data>/builds.
 type Launcher struct {
-	Data         string
-	Args         []string // passed to fyrd
-	Env          []string // added to the environment
-	ReadyTimeout time.Duration
-	Probation    time.Duration
+	Data          string
+	Args          []string // passed to fyrd
+	Env           []string // added to the environment
+	ReadyTimeout  time.Duration
+	HealthTimeout time.Duration // optional cap on /healthz retries after ready; 0 uses ReadyTimeout (min 2s)
+	Probation     time.Duration
 	// Watch: a promoted build that crashes this long after its switch is
 	// rolled back too, instead of crash-looping (#148). Default 10 min.
 	Watch time.Duration
@@ -212,9 +213,12 @@ func (l *Launcher) Run() error {
 			// #148: a build that wrote its address must also answer
 			// /healthz within what is left of the ready timeout.
 			if addr := readyAddr(ready, cmd.Process.Pid); !exited && addr != "" {
-				left := l.ReadyTimeout - time.Since(started)
-				if left < 2*time.Second {
-					left = 2 * time.Second
+				left := l.HealthTimeout
+				if left <= 0 {
+					left = l.ReadyTimeout - time.Since(started)
+					if left < 2*time.Second {
+						left = 2 * time.Second
+					}
 				}
 				hctx, cancel := context.WithTimeout(context.Background(), left)
 				herr := probeHealth(hctx, addr)

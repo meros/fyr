@@ -15,6 +15,7 @@ const secretKey = "sk-live-NEVERSHOWN-4242"
 // V0.120 (1): an endpoint is asked at <base>/v1/models with its key in the
 // Anthropic style; pages are followed.
 func TestFetchModelsAnthropicStyleAndPaging(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/anthropic/v1/models" || r.Header.Get("x-api-key") != secretKey || r.Header.Get("anthropic-version") == "" {
 			w.WriteHeader(401)
@@ -39,6 +40,7 @@ func TestFetchModelsAnthropicStyleAndPaging(t *testing.T) {
 
 // When x-api-key answers 401 or 404, the key goes as a Bearer token.
 func TestFetchModelsBearerFallback(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+secretKey {
 			w.WriteHeader(404)
@@ -56,6 +58,7 @@ func TestFetchModelsBearerFallback(t *testing.T) {
 // The limits: 2 MB a page, 15 s, no redirect to another host, and the key
 // in no error text.
 func TestFetchModelsLimits(t *testing.T) {
+	t.Parallel()
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"data":[{"id":"stolen"}]}`)
 	}))

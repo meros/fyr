@@ -9,6 +9,7 @@ import (
 // Decision 0036 (D): a service's pid in the thread's job or undeclared cgroup
 // (or a part under it) is held; one in the thread's cli/ is not.
 func TestJobGroupsHoldsAServiceInTheJobOrUndeclaredWork(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	tr := &Tree{root: root}
 	g := &JobGroups{Tree: tr}

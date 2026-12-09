@@ -167,6 +167,11 @@ type Engine struct {
 	rootShown atomic.Pointer[string]
 	Hub       *stream.Hub
 	Now       func() time.Time
+	// Logf overrides log.Printf for guard log lines when set (so tests can capture
+	// logs per engine without mutating the global logger).
+	Logf func(format string, args ...any)
+	// ProbeTimeout overrides probeTimeout for stage probes when positive.
+	ProbeTimeout time.Duration
 	// Attach stores files for the show tool (V0.19); Shooter takes screenshots.
 	Attach  *attach.Store
 	Shooter Shooter

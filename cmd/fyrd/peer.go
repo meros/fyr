@@ -94,9 +94,13 @@ func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Fron
 	if p == nil {
 		return
 	}
+	every := time.Duration(p.cfg.PeerEverySeconds) * time.Second
+	if p.cfg.PeerEveryMillis > 0 {
+		every = time.Duration(p.cfg.PeerEveryMillis) * time.Millisecond
+	}
 	d := peerwire.Deps{Config: peerwire.Config{PeerListen: p.cfg.PeerListen, LANBusFile: p.cfg.LANBusFile, MDNS: p.cfg.Discovery.MDNS == nil || *p.cfg.Discovery.MDNS,
 		LinkBackoff: time.Duration(p.cfg.LinkBackoffMillis) * time.Millisecond, LinkDial: time.Duration(p.cfg.LinkDialMillis) * time.Millisecond,
-		Every: time.Duration(p.cfg.PeerEverySeconds) * time.Second, OwnerLogin: p.cfg.OwnerLogin, TSSocket: p.cfg.tsSocket()},
+		Every: every, OwnerLogin: p.cfg.OwnerLogin, TSSocket: p.cfg.tsSocket()},
 		Name: p.name, Key: p.key, Env: p.env, Dial: p.dial, Port: &p.port}
 	// A nil pointer in an interface is not nil: set each only when there is one.
 	if fr != nil {

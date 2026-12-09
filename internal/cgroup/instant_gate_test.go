@@ -13,6 +13,7 @@ import (
 // Qualify resolves "Project: class" on the first call before any sampler tick,
 // and OnLearn reports finished unqualified class names outside j.mu.
 func TestJobsSawCachesProjectAndOnLearnFires(t *testing.T) {
+	t.Parallel()
 	j := &Jobs{}
 	j.Project = func(th string) string {
 		j.Active(th) // must not deadlock: Project is called outside j.mu

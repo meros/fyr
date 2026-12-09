@@ -419,7 +419,11 @@ func (e *Engine) runProbe(ctx context.Context, j probeJob) probeRan {
 			return runScriptLive(ctx, dir, argv, nil)
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	limit := e.ProbeTimeout
+	if limit <= 0 {
+		limit = probeTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	out, exit, err := run(ctx, j.dir, script)
 	timedOut := ctx.Err() == context.DeadlineExceeded

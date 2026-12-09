@@ -3,6 +3,7 @@ package cgroup
 import "testing"
 
 func TestComposeProject(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		cmd, cwd, want string
 		up, down       bool

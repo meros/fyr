@@ -13,6 +13,7 @@ import (
 // V0.compose-persist: detached compose projects keep their thread ownership,
 // memory reservation, and hourly notice cadence across a fyrd restart.
 func TestComposeProjectsSurviveRestart(t *testing.T) {
+	t.Parallel()
 	fs := t.TempDir()
 	write(t, filepath.Join(fs, "docker", "aaa", "memory.current"), "3G")
 	now := boot
@@ -68,6 +69,7 @@ func TestComposeProjectsSurviveRestart(t *testing.T) {
 // V0.compose-persist: a Bash compose command arriving after a restart before
 // the first Tick loads persisted projects instead of overwriting them.
 func TestComposeBashBeforeTickPreservesPersisted(t *testing.T) {
+	t.Parallel()
 	fs := t.TempDir()
 	write(t, filepath.Join(fs, "docker", "aaa", "memory.current"), "2G")
 	write(t, filepath.Join(fs, "docker", "bbb", "memory.current"), "2G")
@@ -97,6 +99,7 @@ func TestComposeBashBeforeTickPreservesPersisted(t *testing.T) {
 // V0.compose-persist: persisted compose projects are pruned from memory and KV
 // once their containers stop past composeGrace or their thread settles.
 func TestComposeProjectsPrunedWhenStoppedOrSettled(t *testing.T) {
+	t.Parallel()
 	fs := t.TempDir()
 	write(t, filepath.Join(fs, "docker", "bbb", "memory.current"), "2G")
 	now := boot
@@ -152,6 +155,7 @@ func TestComposeProjectsPrunedWhenStoppedOrSettled(t *testing.T) {
 
 // V0.compose-persist: expired service-noticed entries are dropped on load.
 func TestServiceNoticeDropsExpiredOnLoad(t *testing.T) {
+	t.Parallel()
 	now := boot
 	db := kv{}
 	c := resource.Capacity{Memory: 10 << 30}

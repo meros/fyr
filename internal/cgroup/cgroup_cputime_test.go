@@ -9,6 +9,7 @@ import (
 
 // V0.195: a thread's CPU time is its cgroup's usage_usec; no cgroup, no reading.
 func TestTreeCPUTime(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	d := filepath.Join(root, "agents", "t_1")
 	if err := os.MkdirAll(d, 0o755); err != nil {

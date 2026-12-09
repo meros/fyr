@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/session"
@@ -126,6 +127,9 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 	}
 	// For each caller, where each target's Serve answers: a TLS front that is
 	// the caller's own view of the target's Serve (it carries the caller's node).
+	// Prepare every node's resolve file, reserved ports and config first, then
+	// start all fyrds in parallel.
+	extras := make([]map[string]any, len(m.Nodes))
 	for i, caller := range m.Nodes {
 		resolve := map[string]string{}
 		for j, target := range m.Nodes {
@@ -155,8 +159,8 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 		if err != nil {
 			return nil, err
 		}
-		extra := map[string]any{"serveSocketUsers": []int{os.Getuid()}, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(caller.PeerPort)), "peerEverySeconds": 1, "resolveFile": rf, "rootCAs": caFile,
-			"linkBackoffMillis": 100, "linkDialMillis": 700}
+		extra := map[string]any{"serveSocketUsers": []int{os.Getuid()}, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(caller.PeerPort)), "peerEveryMillis": 150, "resolveFile": rf, "rootCAs": caFile,
+			"linkBackoffMillis": 50, "linkDialMillis": 400}
 		if !caller.Spec.NoOwnerLogin && caller.Spec.UserID != 0 && len(caller.Spec.Tags) == 0 {
 			for _, u := range users {
 				if u.ID == caller.Spec.UserID {
@@ -171,28 +175,50 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 			}
 			extra["hostListen"] = net.JoinHostPort("127.0.0.1", strconv.Itoa(caller.HostPort))
 		}
-		if len(caller.Spec.Block) > 0 { // before it starts: it never dials an earlier node's peer port, so no link is opened the other way before the block is set
-			caller.SetBlocked(caller.Spec.Block...)
-		}
-		caller.Fyrd, err = Start(Options{Name: caller.Name, Role: caller.Spec.Role, Data: datas[i], Tailscale: caller.TS, Extra: extra})
-		if err != nil {
-			return nil, err
-		}
-		m.cleanups = append(m.cleanups, caller.Fyrd.Stop)
-		if _, err := caller.Fyrd.WaitRoster(30*time.Second, func(r *Roster) bool { // the peer port is up
-			for _, mm := range r.Members {
-				if mm.Self && mm.Port == caller.PeerPort {
-					return true
-				}
-			}
-			return false
-		}); err != nil {
-			return nil, err
-		}
+		extras[i] = extra
 	}
 	for _, n := range m.Nodes {
-		if len(n.Spec.Block) > 0 {
+		if len(n.Spec.Block) > 0 { // before any node starts: no link is opened before blocks are set
 			n.SetBlocked(n.Spec.Block...)
+		}
+	}
+	// Pre-build the fyrd binary once before fanning out, then start all nodes in parallel.
+	if _, err := Binary("fyrd"); err != nil {
+		return nil, err
+	}
+	startErrs := make([]error, len(m.Nodes))
+	var wg sync.WaitGroup
+	for i, caller := range m.Nodes {
+		wg.Add(1)
+		go func(i int, caller *MeshNode) {
+			defer wg.Done()
+			f, err := Start(Options{Name: caller.Name, Role: caller.Spec.Role, Data: datas[i], Tailscale: caller.TS, Extra: extras[i]})
+			if err != nil {
+				startErrs[i] = err
+				return
+			}
+			caller.Fyrd = f
+			if _, err := f.WaitRoster(30*time.Second, func(r *Roster) bool { // the peer port is up
+				for _, mm := range r.Members {
+					if mm.Self && mm.Port == caller.PeerPort {
+						return true
+					}
+				}
+				return false
+			}); err != nil {
+				startErrs[i] = err
+			}
+		}(i, caller)
+	}
+	wg.Wait()
+	for _, caller := range m.Nodes {
+		if caller.Fyrd != nil {
+			m.cleanups = append(m.cleanups, caller.Fyrd.Stop)
+		}
+	}
+	for _, e := range startErrs {
+		if e != nil {
+			return nil, e
 		}
 	}
 	return m, nil

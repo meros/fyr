@@ -82,6 +82,7 @@ func withWord(lines []string, word string) []string {
 // V0.share-shadow, V0.thread-share: a config that still names
 // threadMemoryHighPercent starts fyrd, with one line that it is ignored.
 func TestShareShadowTheRemovedSettingIsIgnoredWithOneLine(t *testing.T) {
+	t.Parallel()
 	o, l := budgetOptions(t)
 	if Setup(o) == nil {
 		t.Fatalf("no tree: %q", l.lines)
@@ -92,6 +93,7 @@ func TestShareShadowTheRemovedSettingIsIgnoredWithOneLine(t *testing.T) {
 }
 
 func TestThreadShareFloatsWithTheActiveThreadsAndKeepsAFloor(t *testing.T) {
+	t.Parallel()
 	b := testBudget
 	for _, c := range []struct {
 		active int
@@ -109,6 +111,7 @@ func TestThreadShareFloatsWithTheActiveThreadsAndKeepsAFloor(t *testing.T) {
 // V0.thread-share (1): two active threads get half the budget each; an idle
 // one does not count, and is limited the same. Alone, a thread has no limit.
 func TestThreadShareLimitsEachThreadToItsShare(t *testing.T) {
+	t.Parallel()
 	tr, ds, lines, now := budgetLog(t, "t_a", "t_b", "t_c")
 	useMem(t, ds[0], 600)
 	useMem(t, ds[1], 300)
@@ -163,6 +166,7 @@ func TestThreadShareLimitsEachThreadToItsShare(t *testing.T) {
 // V0.thread-share (2): a slot holder gets its job's own limit on top of the
 // share; a job with no limit, or none moved yet, leaves the thread none.
 func TestThreadShareASlotAddsItsJobsLimit(t *testing.T) {
+	t.Parallel()
 	tr, ds, _, _ := budgetLog(t, "t_a", "t_b", "t_c", "t_d")
 	for _, d := range ds {
 		useMem(t, d, 100)
@@ -189,6 +193,7 @@ func TestThreadShareASlotAddsItsJobsLimit(t *testing.T) {
 // trades memory.high for a memory.max where it stands; a thread under its
 // share keeps its limit; the cap goes once the swap is below 80 %.
 func TestThreadShareCapsAThreadOverItsShareWhileSwapIsFull(t *testing.T) {
+	t.Parallel()
 	tr, ds, lines, now := budgetLog(t, "t_a", "t_b")
 	agents := filepath.Join(tr.root, "agents")
 	useMem(t, ds[0], 900)
@@ -241,6 +246,7 @@ func TestThreadShareCapsAThreadOverItsShareWhileSwapIsFull(t *testing.T) {
 // V0.thread-share: a cap from before fyrd restarted is taken over, and goes
 // when the swap has room.
 func TestThreadShareTakesOverACapAfterARestart(t *testing.T) {
+	t.Parallel()
 	tr, ds, lines, _ := budgetLog(t, "t_a", "t_b")
 	useMem(t, ds[0], 600)
 	useMem(t, ds[1], 600)
@@ -255,6 +261,7 @@ func TestThreadShareTakesOverACapAfterARestart(t *testing.T) {
 }
 
 func TestThreadShareFileCacheDoesNotCountAsOver(t *testing.T) {
+	t.Parallel()
 	tr, ds, lines, _ := budgetLog(t, "t_a", "t_b", "t_c", "t_d", "t_e")
 	for _, d := range ds {
 		useMem(t, d, 100)
@@ -268,6 +275,7 @@ func TestThreadShareFileCacheDoesNotCountAsOver(t *testing.T) {
 }
 
 func TestThreadShareTheDeployAndTheProbeAreLeftAlone(t *testing.T) {
+	t.Parallel()
 	tr, _, lines, _ := budgetLog(t, "t_a", "t_b")
 	agents := filepath.Join(tr.root, "agents")
 	for _, n := range []string{DeployDir, "probe"} {
@@ -287,6 +295,7 @@ func TestThreadShareTheDeployAndTheProbeAreLeftAlone(t *testing.T) {
 // V0.thread-share: in the scope layout the limit and the cap go through
 // systemctl set-property on the thread's scope.
 func TestThreadShareSetsAScopesLimitThroughSystemd(t *testing.T) {
+	t.Parallel()
 	o, _, calls := scopeFS(t, false)
 	write(t, filepath.Join(o.FS, slice, "memory.high"), strconv.FormatUint(testBudget, 10))
 	write(t, filepath.Join(o.FS, slice, "memory.swap.max"), mib(1000))

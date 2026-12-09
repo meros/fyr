@@ -13,6 +13,7 @@ import (
 
 // Run with: go test -tags live -v ./internal/cli/agycli
 func TestLiveAgyAdapter(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
@@ -48,6 +49,7 @@ func TestLiveAgyAdapter(t *testing.T) {
 // the steer.
 // Run with: go test -tags live -run TestLiveAgySteer -v ./internal/cli/agycli
 func TestLiveAgySteer(t *testing.T) {
+	t.Parallel()
 	ad := Adapter{}
 	if !ad.LoggedIn(cli.Auth{Kind: cli.CLILogin}) {
 		t.Skip("agy is not logged in on this host")

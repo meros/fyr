@@ -23,12 +23,21 @@ import (
 // "engine.(*Engine)", unless Name sets one.
 type Mutex struct {
 	mu   sync.Mutex
-	held atomic.Pointer[Holder]
+	held atomic.Pointer[heldState]
 	reg  atomic.Bool
 	// Critical marks the core lock: held past the watchdog's Exit limit,
 	// fyrd writes the dump and exits so the launcher restarts it.
 	Critical bool
 	Name     string
+	// Unwatched disables holder tracking for tight single-goroutine test simulations.
+	Unwatched bool
+}
+
+type heldState struct {
+	pc       uintptr
+	goid     uint64
+	since    time.Time
+	critical bool
 }
 
 // Holder is who holds a mutex, or runs an operation.
@@ -68,7 +77,9 @@ var registry struct {
 // Lock locks m and records the caller as its holder.
 func (m *Mutex) Lock() {
 	m.mu.Lock()
-	m.taken(2)
+	if !m.Unwatched {
+		m.taken(2)
+	}
 }
 
 // TryLock locks m if it is free.
@@ -76,38 +87,47 @@ func (m *Mutex) TryLock() bool {
 	if !m.mu.TryLock() {
 		return false
 	}
-	m.taken(2)
+	if !m.Unwatched {
+		m.taken(2)
+	}
 	return true
 }
 
 // Unlock unlocks m.
 func (m *Mutex) Unlock() {
-	m.held.Store(nil)
+	if !m.Unwatched {
+		m.held.Store(nil)
+	}
 	m.mu.Unlock()
 }
 
 func (m *Mutex) taken(skip int) {
-	pc, file, line, _ := runtime.Caller(skip)
-	fn := ""
-	if f := runtime.FuncForPC(pc); f != nil {
-		fn = f.Name()
-	}
+	var pcs [1]uintptr
+	runtime.Callers(skip+1, pcs[:])
+	pc := pcs[0]
 	if !m.reg.Load() && m.reg.CompareAndSwap(false, true) {
 		if m.Name == "" {
-			m.Name = typeOf(fn)
+			if f := runtime.FuncForPC(pc); f != nil {
+				m.Name = typeOf(f.Name())
+			}
 		}
 		registry.mu.Lock()
 		registry.locks = slices.DeleteFunc(registry.locks, func(w weak.Pointer[Mutex]) bool { return w.Value() == nil })
 		registry.locks = append(registry.locks, weak.Make(m))
 		registry.mu.Unlock()
 	}
-	m.held.Store(&Holder{Lock: m.Name, Goroutine: goid(), Where: fmt.Sprintf("%s (%s:%d)", shortFn(fn), short(file), line), Since: time.Now(), Critical: m.Critical})
+	m.held.Store(&heldState{pc: pc, goid: goid(), since: time.Now(), critical: m.Critical})
 }
 
 // Holder is m's holder now; false while m is free.
 func (m *Mutex) Holder() (Holder, bool) {
 	if h := m.held.Load(); h != nil {
-		return *h, true
+		where := ""
+		if f := runtime.FuncForPC(h.pc); f != nil {
+			file, line := f.FileLine(h.pc)
+			where = fmt.Sprintf("%s (%s:%d)", shortFn(f.Name()), short(file), line)
+		}
+		return Holder{Lock: m.Name, Goroutine: h.goid, Where: where, Since: h.since, Critical: h.critical}, true
 	}
 	return Holder{}, false
 }
