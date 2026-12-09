@@ -48,3 +48,47 @@ func TestInstantRunsTeachANearZeroCost(t *testing.T) {
 		t.Fatalf("a short heavy run read as instant: %+v", l)
 	}
 }
+
+// V0.instant-gate-hold: TinyMemory holds for an instant class from its first
+// run, or any class with at least LearnRuns runs whose peak is at most MinShare
+// of host memory; Costs.TinyMemory checks every project entry for the class.
+func TestTinyMemoryAcrossProjects(t *testing.T) {
+	host := resource.Signals{CPU: 6, Memory: 31e9}
+	var c Costs
+
+	// Unknown class is not tiny.
+	if c.TinyMemory("acme-board move", host) {
+		t.Fatal("unknown class read as tiny")
+	}
+
+	// Single instant run (29 MB, 0.01 cores, 0.7 s) proves tiny memory.
+	c.Learn(Run{Class: "acme: acme-board move", Demand: 0.01, Peak: 29e6, Wall: 0.7})
+	if !c.TinyMemory("acme-board move", host) {
+		t.Fatal("instant 29 MB helper did not read as tiny memory")
+	}
+
+	// A class with 3 runs of 35 MB peak is tiny even if a run burst CPU > 2% or waited > 10 s on network.
+	for _, w := range []float64{0.3, 2.89, 12.0} {
+		c.Learn(Run{Class: "acme: local-mark review", Demand: 0.25, Peak: 35e6, Wall: w})
+	}
+	if !c.TinyMemory("local-mark review", host) {
+		t.Fatal("3-run 35 MB helper did not read as tiny memory")
+	}
+
+	// Under LearnRuns with a non-instant run (> 10 s) does not prove tiny memory.
+	c.Learn(Run{Class: "acme: slow-init", Demand: 0.2, Peak: 30e6, Wall: 15})
+	if c.TinyMemory("slow-init", host) {
+		t.Fatal("single non-instant run read as tiny memory")
+	}
+
+	// If another project runs the same command name heavily, the class is NOT tiny.
+	c.Learn(Run{Class: "beta: acme-board move", Demand: 2.0, Peak: 3e9, Wall: 40})
+	if c.TinyMemory("acme-board move", host) {
+		t.Fatal("class with a 3 GB run in another project still read as tiny")
+	}
+
+	// Missing host memory returns false.
+	if c.TinyMemory("local-mark review", resource.Signals{}) {
+		t.Fatal("tiny without host memory")
+	}
+}

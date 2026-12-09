@@ -108,17 +108,52 @@ func TestHeavierThanPredicted(t *testing.T) {
 }
 
 func TestGateHolds(t *testing.T) {
+	// V0.instant-gate-hold: tiny/instant commands bypass recovery draining and
+	// mild memory short, and are held only under extreme short pressure.
 	for _, c := range []struct {
-		short, holds, priority, soft, want bool
+		name string
+		in   GateIn
+		want bool
 	}{
-		{short: false, holds: true, want: false},
-		{short: true, holds: true, want: true},
-		{short: true, holds: true, priority: true, want: false},
-		{short: true, soft: true, want: true},
-		{short: true, want: false}, // the pool queues it
+		{name: "calm host holds nothing", in: GateIn{Holds: true}, want: false},
+		{name: "short holds non-priority holder", in: GateIn{Short: true, Holds: true}, want: true},
+		{name: "short never holds priority holder", in: GateIn{Short: true, Holds: true, Priority: true}, want: false},
+		{name: "short holds learned command", in: GateIn{Short: true, Soft: true}, want: true},
+		{name: "short lets pool queue non-holding hard command", in: GateIn{Short: true}, want: false},
+		{name: "draining holds heavy learned command", in: GateIn{Draining: true, Soft: true}, want: true},
+		{name: "draining holds heavy holder", in: GateIn{Draining: true, Holds: true}, want: true},
+		{name: "draining never holds tiny learned command", in: GateIn{Draining: true, Soft: true, Tiny: true}, want: false},
+		{name: "draining never holds tiny command on holder", in: GateIn{Draining: true, Holds: true, Tiny: true}, want: false},
+		{name: "mild short never holds tiny learned command", in: GateIn{Short: true, Soft: true, Tiny: true, Extreme: false}, want: false},
+		{name: "extreme short holds tiny learned command", in: GateIn{Short: true, Soft: true, Tiny: true, Extreme: true}, want: true},
+		{name: "extreme short holds tiny command on holder", in: GateIn{Short: true, Holds: true, Tiny: true, Extreme: true}, want: true},
+		{name: "extreme short never holds priority holder", in: GateIn{Short: true, Holds: true, Priority: true, Tiny: true, Extreme: true}, want: false},
 	} {
-		if got := GateHolds(c.short, c.holds, c.priority, c.soft); got != c.want {
-			t.Errorf("%+v: %t", c, got)
+		if got := GateHolds(c.in); got != c.want {
+			t.Errorf("%s (%+v): got %t, want %t", c.name, c.in, got, c.want)
+		}
+	}
+}
+
+func TestInstantBlocked(t *testing.T) {
+	// V0.instant-gate-hold: matches V0.admission-blips (5) extreme conditions.
+	p := resource.DefaultPolicy
+	f := func(v float64) *float64 { return &v }
+	for _, c := range []struct {
+		name string
+		sig  resource.Signals
+		want bool
+	}{
+		{name: "no provider", sig: resource.Signals{Stall: resource.StallCritical}, want: false},
+		{name: "calm host", sig: resource.Signals{Provider: "cgroups", Headroom: f(0.5), Stall: resource.StallOK}, want: false},
+		{name: "mild headroom short without full swap", sig: resource.Signals{Provider: "cgroups", Headroom: f(0.04), Stall: resource.StallOK}, want: false},
+		{name: "headroom short with full swap", sig: resource.Signals{Provider: "cgroups", Headroom: f(0.15), SwapFull: true, Stall: resource.StallOK}, want: true},
+		{name: "host critical stall", sig: resource.Signals{Provider: "cgroups", Headroom: f(0.5), Stall: resource.StallCritical}, want: true},
+		{name: "agents critical stall", sig: resource.Signals{Provider: "cgroups", Headroom: f(0.5), AgentsStall: resource.StallCritical}, want: true},
+		{name: "near oomd limit", sig: resource.Signals{Provider: "cgroups", Headroom: f(0.5), UnitStall: f(55), OomdLimit: 60}, want: true},
+	} {
+		if got := InstantBlocked(c.sig, p); got != c.want {
+			t.Errorf("%s: got %t, want %t", c.name, got, c.want)
 		}
 	}
 }
