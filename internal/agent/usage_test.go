@@ -112,7 +112,7 @@ func TestTriggerOfAQueuedMessage(t *testing.T) {
 		t.Fatalf("trigger %q", s.trigger)
 	}
 	s.live, s.trigger = false, ""
-	m.turnStarted(s)
+	m.turnStarted(s, false)
 	if s.trigger != usage.TriggerBackground {
 		t.Fatalf("trigger %q", s.trigger)
 	}

@@ -117,7 +117,7 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		// background subagent writes between turns too; read as a run, it put
 		// the thread in Running and offered Stop, and the CLI's interrupt kills
 		// every background task. The translator sends none for a subagent.
-		m.turnStarted(s)
+		m.turnStarted(s, false)
 	case cli.RateLimit:
 		m.observe(s.thread, core.KindProgress, nil) // V0.no-progress: the provider holds the run
 		// V0.44: a free quota update between the host's reads.
@@ -141,7 +141,7 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 			// after a previous result starts the run before the agent emits
 			// its first tool call or text, so the thread never looks idle
 			// while the model thinks.
-			m.turnStarted(s)
+			m.turnStarted(s, true)
 			m.delivered(s, e.MessageID, "read")
 		case cli.Completed:
 			m.delivered(s, e.MessageID, "read")
@@ -581,8 +581,9 @@ func (m *Manager) noteLastText(s *session, msg cli.Message) {
 	}
 }
 
-// turnStarted opens a run for a turn the CLI started without a send.
-func (m *Manager) turnStarted(s *session) {
+// turnStarted opens a run for a turn the CLI started without a send (or a
+// queued prompt that began executing when prompted is true).
+func (m *Manager) turnStarted(s *session, prompted bool) {
 	m.mu.Lock()
 	if s.live {
 		m.mu.Unlock()
@@ -597,7 +598,11 @@ func (m *Manager) turnStarted(s *session) {
 		s.idle.Stop()
 	}
 	m.mu.Unlock()
-	m.observe(s.thread, core.KindRunStarted, nil)
+	var args any
+	if prompted {
+		args = core.RunStartedArgs{Prompted: true}
+	}
+	m.observe(s.thread, core.KindRunStarted, args)
 }
 
 func (m *Manager) armIdle(s *session) {

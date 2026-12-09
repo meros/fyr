@@ -269,7 +269,7 @@ func TestAttachPassesQueuedOutboxToSessionReattacher(t *testing.T) {
 	ad.mu.Lock()
 	got := ad.got
 	ad.mu.Unlock()
-	if got.SessionID != "sess-1" || got.Model != "gemini-4-neon" || !got.Running {
+	if got.SessionID != "sess-1" || got.Model != "gemini-4-neon" || !got.Running || got.Unsolicited {
 		t.Fatalf("unexpected reattach state: %+v", got)
 	}
 	if len(got.Queued) != 1 || got.Queued[0].ID != "m-queued" {
@@ -441,6 +441,8 @@ func TestAttachPassesConfigDirAndRunningTasksToSessionReattacher(t *testing.T) {
 	host := &recordHost{th: core.Thread{
 		ID: "t1", Profile: "agy-prof", SessionID: "sess-1", Cwd: t.TempDir(),
 		Conversation: core.Conversation{
+			Running:        true,
+			RunUnsolicited: true,
 			Tasks: []core.Task{
 				{ID: "call_run", ToolUseID: "call_run", Type: "local_agent", Description: "Code Reviewer", Status: core.TaskRunning, Background: true},
 				{ID: "call_done", ToolUseID: "call_done", Type: "local_agent", Description: "Old Worker", Status: core.TaskCompleted, Background: true},
@@ -469,6 +471,9 @@ func TestAttachPassesConfigDirAndRunningTasksToSessionReattacher(t *testing.T) {
 	ad.mu.Unlock()
 	if got.ConfigDir != "~/.gemini-work" {
 		t.Fatalf("ConfigDir = %q, want ~/.gemini-work", got.ConfigDir)
+	}
+	if !got.Running || !got.Unsolicited {
+		t.Fatalf("Running=%v Unsolicited=%v, want true/true", got.Running, got.Unsolicited)
 	}
 	if len(got.Tasks) != 1 || got.Tasks[0].ID != "call_run" || got.Tasks[0].Type != "local_agent" {
 		t.Fatalf("Tasks = %+v, want only running call_run", got.Tasks)
@@ -621,5 +626,67 @@ func TestAgySubagentUpdatesThreadTasksAndWaitingState(t *testing.T) {
 		bg := s.bg
 		m.mu.Unlock()
 		t.Fatalf("resumed subagent not counted: runningTasks=%d s.bg=%d tasks=%+v", th.RunningTasks(), bg, th.Tasks)
+	}
+}
+
+// V0.agy-reattach-settle: Thread.RunUnsolicited distinguishes CLI-initiated
+// reactive wakeups from prompted turns (both first messages and queued prompts)
+// and Adopt forwards it into ReattachState.Unsolicited.
+func TestRunUnsolicitedTrackedAndPassedToReattach(t *testing.T) {
+	t.Parallel()
+	host := &reducingHost{
+		th:   &core.Thread{ID: "t1", Profile: "stub", Cwd: t.TempDir(), SessionID: "s1"},
+		view: &core.View{},
+	}
+	a := &stubAdapter{}
+	m := New(host, Config{
+		Profile:  func(id string) provider.Profile { return provider.Profile{ID: id, CLI: "stub"} },
+		Adapters: map[string]cli.Adapter{"stub": a},
+		Prompt:   "-",
+	})
+	t.Cleanup(m.StopAll)
+
+	// 1. Prompted turn (EffectSend): RunUnsolicited must be false.
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "start"}); err != nil {
+		t.Fatal(err)
+	}
+	th, _ := host.snapshot()
+	if !th.Running || th.RunUnsolicited {
+		t.Fatalf("prompted turn: Running=%v RunUnsolicited=%v, want true/false", th.Running, th.RunUnsolicited)
+	}
+	m.mu.Lock()
+	s := m.sessions["t1"]
+	m.mu.Unlock()
+	ss := s.c.(*stubSession)
+
+	// End turn 1, then start queued prompt m2 via Delivery{Started}: still prompted (RunUnsolicited=false).
+	ss.out <- cli.Batch{Events: []cli.Event{cli.TurnEnded{Reason: "success"}}}
+	if !waitFor(2*time.Second, func() bool { th, _ := host.snapshot(); return !th.Running }) {
+		t.Fatal("turn 1 did not end")
+	}
+	ss.out <- cli.Batch{Events: []cli.Event{
+		cli.Delivery{MessageID: "m2", State: cli.Started},
+		cli.TurnStarted{},
+	}}
+	if !waitFor(2*time.Second, func() bool { th, _ := host.snapshot(); return th.Running }) {
+		t.Fatal("queued turn did not start")
+	}
+	th, _ = host.snapshot()
+	if th.RunUnsolicited {
+		t.Fatalf("queued prompted turn set RunUnsolicited=true")
+	}
+
+	// End turn 2, then start an unsolicited reactive wakeup (TurnStarted alone): RunUnsolicited=true.
+	ss.out <- cli.Batch{Events: []cli.Event{cli.TurnEnded{Reason: "success"}}}
+	if !waitFor(2*time.Second, func() bool { th, _ := host.snapshot(); return !th.Running }) {
+		t.Fatal("turn 2 did not end")
+	}
+	ss.out <- cli.Batch{Events: []cli.Event{cli.TurnStarted{}}}
+	if !waitFor(2*time.Second, func() bool { th, _ := host.snapshot(); return th.Running }) {
+		t.Fatal("unsolicited turn did not start")
+	}
+	th, _ = host.snapshot()
+	if !th.RunUnsolicited {
+		t.Fatalf("reactive wakeup turn did not set RunUnsolicited=true")
 	}
 }

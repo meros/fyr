@@ -214,7 +214,10 @@ type ReattachState struct {
 	SessionID string
 	Model     string
 	Running   bool
-	Queued    []QueuedMessage
+	// Unsolicited is true when Running is a reactive-wakeup turn that the CLI
+	// started without a session/prompt RPC (V0.agy-reattach-settle).
+	Unsolicited bool
+	Queued      []QueuedMessage
 	// AllowedTools are the launch's AllowedTools: the tools the adapter
 	// answers itself instead of asking. They are not part of the ACP
 	// handshake, so an adapter that reattaches without them asks the owner
