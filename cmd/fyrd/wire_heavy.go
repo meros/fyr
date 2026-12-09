@@ -50,6 +50,17 @@ func (w *wiring) wireHeavy() {
 		log.Fatal(err)
 	}
 	jobs := &cgroup.Jobs{KV: h.st, Project: eng.ThreadProject}
+	if !pool.Off() {
+		snap := pool.Snapshot()
+		owners := make([]string, 0, len(snap.Held)+len(snap.Waiting))
+		for _, hd := range snap.Held {
+			owners = append(owners, hd.Owner)
+		}
+		for _, wt := range snap.Waiting {
+			owners = append(owners, wt.Owner)
+		}
+		jobs.RefreshProjects(owners)
+	}
 	// V0.209: the gate hook admits a heavy command by itself.
 	groups := &cgroup.JobGroups{Tree: tree, N: n}              // decision 0029 S5: each holder's job in a cgroup of its own; V0.admission-memory: N sizes a class under three runs
 	groups.Size, groups.Raise = jobs.SizeOf, jobs.RaiseOverrun // V0.job-limits: a job sizes itself
