@@ -408,3 +408,218 @@ func TestUnknownCLIAdapter(t *testing.T) {
 		t.Fatalf("default adapter: %v %v", ad, err)
 	}
 }
+
+// V0.agy-subagents: Adopt forwards the profile's ConfigDir and the thread's
+// running tasks into SessionReattacher so agy can resume subagent transcript
+// tailing after a fyrd restart.
+func TestAttachPassesConfigDirAndRunningTasksToSessionReattacher(t *testing.T) {
+	t.Parallel()
+	sock := runner.SocketPath(t.TempDir())
+	srv := &runner.Server{Logf: t.Logf}
+	if err := srv.Listen(sock); err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve()
+	t.Cleanup(func() { srv.Close(time.Second) })
+	rc := &runner.Client{Path: sock}
+
+	meta, _ := json.Marshal(procMeta{Thread: "t1", CLI: "reattach-stub"})
+	conn, err := rc.Spawn(runner.Spawn{
+		ID: "t1-proc", Key: "t1", Binary: "/bin/sh",
+		Args: []string{"-c", "read _"}, Dir: t.TempDir(), Meta: meta,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.Detach()
+	procs, err := rc.List()
+	if err != nil || len(procs) != 1 {
+		t.Fatalf("runner list: %+v %v", procs, err)
+	}
+
+	ad := &reattachStubAdapter{}
+	host := &recordHost{th: core.Thread{
+		ID: "t1", Profile: "agy-prof", SessionID: "sess-1", Cwd: t.TempDir(),
+		Conversation: core.Conversation{
+			Tasks: []core.Task{
+				{ID: "call_run", ToolUseID: "call_run", Type: "local_agent", Description: "Code Reviewer", Status: core.TaskRunning, Background: true},
+				{ID: "call_done", ToolUseID: "call_done", Type: "local_agent", Description: "Old Worker", Status: core.TaskCompleted, Background: true},
+			},
+		},
+	}}
+	m := New(host, Config{
+		Profile: func(id string) provider.Profile {
+			return provider.Profile{ID: id, CLI: "reattach-stub", Auth: cli.Auth{Kind: cli.CLILogin, ConfigDir: "~/.gemini-work"}}
+		},
+		Adapters: map[string]cli.Adapter{"reattach-stub": ad},
+		Runner:   rc,
+		Prompt:   "-",
+	})
+	t.Cleanup(func() {
+		if c, err := rc.Attach("t1-proc"); err == nil {
+			c.Kill()
+			c.Forget()
+		}
+		m.StopAll()
+	})
+	m.Adopt(procs)
+
+	ad.mu.Lock()
+	got := ad.got
+	ad.mu.Unlock()
+	if got.ConfigDir != "~/.gemini-work" {
+		t.Fatalf("ConfigDir = %q, want ~/.gemini-work", got.ConfigDir)
+	}
+	if len(got.Tasks) != 1 || got.Tasks[0].ID != "call_run" || got.Tasks[0].Type != "local_agent" {
+		t.Fatalf("Tasks = %+v, want only running call_run", got.Tasks)
+	}
+}
+
+type reducingHost struct {
+	mu     sync.Mutex
+	th     *core.Thread
+	view   *core.View
+	events []core.Event
+}
+
+func (h *reducingHost) Apply(in core.Input) (any, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	next, _, res, err := core.Reduce(h.th, h.view, in, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	h.th = next
+	h.events = append(h.events, res.Events...)
+	return nil, nil
+}
+
+func (h *reducingHost) Thread(id string) (core.Thread, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.th.ID != id {
+		return core.Thread{}, false
+	}
+	return *h.th, true
+}
+
+func (h *reducingHost) snapshot() (core.Thread, []core.Event) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return *h.th, append([]core.Event(nil), h.events...)
+}
+
+// V0.agy-subagents: verifies that subagent events emitted by agycli put the
+// thread into Waiting ("1 subagent running") after the parent turn ends, log
+// child messages with parent_tool_use_id, update task progress/completion, and
+// restore background counting when a completed subagent is resumed.
+func TestAgySubagentUpdatesThreadTasksAndWaitingState(t *testing.T) {
+	t.Parallel()
+	host := &reducingHost{
+		th:   &core.Thread{ID: "t1", Profile: "stub", Cwd: t.TempDir(), SessionID: "s1"},
+		view: &core.View{},
+	}
+	a := &stubAdapter{}
+	m := New(host, Config{
+		Profile:  func(id string) provider.Profile { return provider.Profile{ID: id, CLI: "stub"} },
+		Adapters: map[string]cli.Adapter{"stub": a},
+		Prompt:   "-",
+	})
+	t.Cleanup(m.StopAll)
+
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "review"}); err != nil {
+		t.Fatal(err)
+	}
+	m.mu.Lock()
+	s := m.sessions["t1"]
+	m.mu.Unlock()
+	ss := s.c.(*stubSession)
+
+	send := func(evs ...cli.Event) {
+		ss.out <- cli.Batch{Events: evs}
+	}
+
+	// Turn 1 launches subagent and ends while the subagent runs in the background.
+	send(
+		cli.TurnStarted{},
+		cli.Message{Role: cli.Assistant, Blocks: []cli.Block{
+			cli.ToolCall{ID: "call_sub1", Name: "Agent", Input: map[string]any{"description": "Code Reviewer", "prompt": "Review diff", "subagent_type": "self", "run_in_background": true}},
+		}},
+		cli.Message{Role: cli.User, Blocks: []cli.Block{
+			cli.ToolResult{ToolUseID: "call_sub1", Text: ""},
+		}},
+		cli.TaskChanged{Phase: cli.TaskStarted, Task: cli.Task{ID: "call_sub1", ToolUseID: "call_sub1", Type: "local_agent", Description: "Code Reviewer", Background: true, ToolUses: -1, Tokens: -1}},
+		cli.BackgroundTasks{Tasks: []cli.Task{{ID: "call_sub1", ToolUseID: "call_sub1", Type: "local_agent", Description: "Code Reviewer", Background: true, ToolUses: -1, Tokens: -1}}},
+		cli.TurnEnded{Reason: "success", Text: "Waiting for reviewer."},
+	)
+
+	if !waitFor(2*time.Second, func() bool {
+		th, _ := host.snapshot()
+		att := core.ComputeWith(&th, &core.View{}, time.Now().UTC(), nil)
+		return !th.Running && th.RunningTasks() == 1 && att.State == core.Waiting && att.Reason == "1 subagent running"
+	}) {
+		th, _ := host.snapshot()
+		att := core.ComputeWith(&th, &core.View{}, time.Now().UTC(), nil)
+		t.Fatalf("expected Waiting (1 subagent running), got running=%v tasks=%+v att=%+v", th.Running, th.Tasks, att)
+	}
+
+	// Child emits a tool call + progress between parent turns; parent must stay non-Running.
+	send(
+		cli.Message{Role: cli.Assistant, Parent: "call_sub1", Blocks: []cli.Block{
+			cli.ToolCall{ID: "call_sub1:sub:1", Name: "Read", Input: map[string]any{"file_path": "/work/a.go"}},
+		}},
+		cli.TaskChanged{Phase: cli.TaskProgress, Task: cli.Task{ID: "call_sub1", ToolUseID: "call_sub1", Description: "Reading a.go", LastTool: "Read", ToolUses: 1, Tokens: 12000}},
+	)
+	if !waitFor(2*time.Second, func() bool {
+		th, _ := host.snapshot()
+		return len(th.Tasks) == 1 && th.Tasks[0].Activity == "Reading a.go" && th.Tasks[0].ToolUses == 1 && th.Tasks[0].Tokens == 12000
+	}) {
+		th, _ := host.snapshot()
+		t.Fatalf("expected updated task progress, got %+v", th.Tasks)
+	}
+	th, evs := host.snapshot()
+	if th.Running {
+		t.Fatal("child subagent message must not flip parent thread to Running")
+	}
+	var sawParented bool
+	for _, ev := range evs {
+		if d, ok := ev.Data.(map[string]any); ok && ev.Type == "msg" && d["parent_tool_use_id"] == "call_sub1" {
+			sawParented = true
+		}
+	}
+	if !sawParented {
+		t.Fatal("expected logged msg event carrying parent_tool_use_id=call_sub1")
+	}
+
+	// Subagent finishes -> task completed and s.bg drops to 0.
+	send(
+		cli.TaskChanged{Phase: cli.TaskEnded, Task: cli.Task{ID: "call_sub1", Status: "completed", Summary: "Ready to merge", ToolUses: -1, Tokens: -1}},
+		cli.BackgroundTasks{Tasks: nil},
+	)
+	if !waitFor(2*time.Second, func() bool {
+		th, _ := host.snapshot()
+		return th.RunningTasks() == 0 && len(th.Tasks) == 1 && th.Tasks[0].Status == core.TaskCompleted && th.Tasks[0].Summary == "Ready to merge"
+	}) {
+		th, _ := host.snapshot()
+		t.Fatalf("expected completed task, got %+v", th.Tasks)
+	}
+
+	// Resuming the same subagent via send_message must recount it in s.bg.
+	send(
+		cli.TaskChanged{Phase: cli.TaskStarted, Task: cli.Task{ID: "call_sub1", ToolUseID: "call_sub1", Type: "local_agent", Description: "Code Reviewer", Background: true, ToolUses: -1, Tokens: -1}},
+		cli.BackgroundTasks{Tasks: []cli.Task{{ID: "call_sub1", ToolUseID: "call_sub1", Type: "local_agent", Description: "Code Reviewer", Background: true, ToolUses: -1, Tokens: -1}}},
+	)
+	if !waitFor(2*time.Second, func() bool {
+		th, _ := host.snapshot()
+		m.mu.Lock()
+		bg := s.bg
+		m.mu.Unlock()
+		return th.RunningTasks() == 1 && bg == 1
+	}) {
+		th, _ := host.snapshot()
+		m.mu.Lock()
+		bg := s.bg
+		m.mu.Unlock()
+		t.Fatalf("resumed subagent not counted: runningTasks=%d s.bg=%d tasks=%+v", th.RunningTasks(), bg, th.Tasks)
+	}
+}

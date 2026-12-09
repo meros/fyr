@@ -157,10 +157,16 @@ func translateToolCall(name string, args map[string]any, mcpServers []string) (s
 		in := copyMap(args)
 		if r := str("Role", "description"); r != "" {
 			in["description"] = r
+		} else if typ := str("TypeName", "subagent_type"); typ != "" {
+			in["description"] = typ
+		}
+		if typ := str("TypeName", "subagent_type"); typ != "" {
+			in["subagent_type"] = typ
 		}
 		if p := str("Prompt", "prompt"); p != "" {
 			in["prompt"] = p
 		}
+		in["run_in_background"] = true
 		return "Agent", in
 	case "ask_question":
 		return "AskUserQuestion", translateAskQuestion(args)

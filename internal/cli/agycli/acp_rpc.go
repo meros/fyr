@@ -203,6 +203,12 @@ func (c *acpSession) read() {
 	default:
 	}
 	<-c.workerDone
+	c.mu.Lock()
+	subDone := c.subWatchDone
+	c.mu.Unlock()
+	if subDone != nil {
+		<-subDone
+	}
 	close(c.out)
 	if c.cleanup != nil {
 		c.cleanup()

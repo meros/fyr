@@ -55,6 +55,11 @@ func (c *acpSession) Initialize(ctx context.Context, _ cli.Checkpoints) (cli.Msg
 	models := ParseACPModels(res)
 	c.mu.Lock()
 	c.sessionID = sid
+	if c.spec.Resume && c.appDataDir != "" && c.parentOffset == 0 {
+		// V0.agy-subagents: start tailing the parent transcript from the end of
+		// pre-resume history so earlier completed subagents are not re-bound.
+		c.parentOffset = fileSizeOf(transcriptPathFor(c.appDataDir, sid))
+	}
 	c.availableModels = parseAvailableModels(res)
 	c.updateConfigOptionsLocked(res["configOptions"])
 	c.availableModes = parseAvailableModes(res)
