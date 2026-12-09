@@ -201,6 +201,14 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	if s.lastOut.IsZero() {
 		s.lastOut = time.Now()
 	}
+	// V0.adopted-open-tool: a turn adopted in the middle of a tool call
+	// still waits on it. Without this the watchdog and the
+	// thread-run-silent-stuck invariant took a long quiet command for a
+	// deaf turn right after the restart.
+	if t.Running && toolActivity(t.ActivityKind) {
+		s.digest.adopted = true
+		s.openTools = s.digest.open()
+	}
 	var queued []cli.QueuedMessage
 	for _, o := range t.Outbox {
 		s.out[o.ID] = o.State

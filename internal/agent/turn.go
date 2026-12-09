@@ -249,7 +249,7 @@ func (m *Manager) message(s *session, msg cli.Message) {
 	m.ovMessage(s, msg) // V0.usage-overhead
 	o := s.digest.feed(msg)
 	m.mu.Lock()
-	s.openTools = len(s.digest.openTools)
+	s.openTools = s.digest.open()
 	m.mu.Unlock()
 	d := core.DigestArgs{Activity: o.Activity, ActivityKind: o.ActivityKind, Summary: o.Summary, Subagents: o.Subagents, OpenBash: o.OpenBash, Log: []core.Event{{Type: "msg", Data: msg.LogData(logCut)}}}
 	for _, u := range o.PRURLs {
