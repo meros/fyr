@@ -56,7 +56,15 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   const clock = () => now0 + (Date.now() - real0);
   const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY);
   // V0.home-next-decision: &calm=1 leaves out every thread that needs the owner, so the status screen is all clear.
-  const threads = new Map(fx.threads.filter((t) => !MOCK_CALM || t.attention?.section !== "needs").map((t) => [t.id, MOCK_BRIEF ? withBrief(t, MOCK_BRIEF) : t]));
+  const threads = new Map(
+    fx.threads
+      .filter((t) => !MOCK_CALM || t.attention?.section !== "needs")
+      .map((t) => {
+        let out = MOCK_BRIEF ? withBrief(t, MOCK_BRIEF) : t;
+        if (MOCK_SCOPE) out = withScope(out, MOCK_SCOPE);
+        return [out.id, out] as const;
+      }),
+  );
   const events = fx.events;
   const replies = new Map<string, CommandReply>();
   const subs = new Map<string, { endpoint: string; device: string }>();
@@ -699,6 +707,8 @@ const MOCK_ARCHIVED = mockParam("archived");
 const MOCK_CALM = mockParam("calm") === "1";
 // V0.merge-brief: &brief=low or &brief=high puts an agent's brief and Fyr's read of the PR on t_effect's merge ask.
 const MOCK_BRIEF = mockParam("brief");
+// V0.github-merge-recheck: &scope=workflow puts a workflow-scope PR and change on t_effect's merge ask.
+const MOCK_SCOPE = mockParam("scope");
 
 /** V0.app-state-renders: &many=200 pads the inbox to that many open threads (not settled, snoozed or archived) with
  *  copies of the fixture's, for the render count. */
@@ -749,5 +759,31 @@ function withBrief(t: ThreadDTO, level: string): ThreadDTO {
   return {
     ...t,
     decisions: (t.decisions ?? []).map((d) => (d.effect?.action === "pr.merge" ? { ...d, effect: { ...d.effect, brief, facts } } : d)) as ThreadDTO["decisions"],
+  };
+}
+
+/** V0.github-merge-recheck: t_effect's merge ask with a missingScope PR and matching change card. */
+function withScope(t: ThreadDTO, scope: string): ThreadDTO {
+  if (t.id !== "t_effect" || !t.pr) return t;
+  const pr = { ...t.pr, head: "4f1c2a9", missingScope: scope, checkedAt: t.updatedAt };
+  const change: Change = {
+    id: "c_effect",
+    key: "pr:4170",
+    title: t.title,
+    kind: "code",
+    phase: "review",
+    phaseBy: "observed",
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+    pr,
+    need: { cause: "ask", ask: "d_eff", action: "pr.merge", head: "4f1c2a9", text: `Merge #${pr.number}` },
+  };
+  return {
+    ...t,
+    pr,
+    changes: [change, ...(t.changes ?? [])],
+    decisions: (t.decisions ?? []).map((d) =>
+      d.effect?.action === "pr.merge" ? { ...d, effect: { ...d.effect, args: { ...(d.effect.args ?? {}), change: "c_effect" } } } : d,
+    ) as ThreadDTO["decisions"],
   };
 }

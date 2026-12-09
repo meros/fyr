@@ -626,7 +626,7 @@ button.chip.wake:hover{color:var(--ink)}
 .dec-b{align-items:center}
 .dec-b .ui-kbd{margin-left:6px}
 .dec-op.on{box-shadow:0 0 0 1px var(--harbour);border-color:var(--harbour)}
-a.dec-gh{text-decoration:none;display:inline-flex;align-items:center}
+a.dec-gh,a.ghm{text-decoration:none;display:inline-flex;align-items:center}
 .dec-note{margin:0;font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
 .dec-note b{font:var(--t-meta-strong);color:var(--ink)}
 .dec-sugg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--ui-radius-xs);background:var(--harbour-wash);color:var(--harbour);font:var(--t-badge);vertical-align:1px}

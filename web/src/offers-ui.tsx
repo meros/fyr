@@ -21,7 +21,9 @@ import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "
 import { ChangeLine } from "./decline-ui.tsx";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";import { GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
+import { Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
+import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
+import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
 
 
 type Run = (action: string, args?: Record<string, unknown>) => void;
@@ -68,6 +70,8 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
   // V0.workflow-scope: Fyr cannot merge this PR; Merge on GitHub stands where Merge stood, with why
   const gh = (n.cause === "ask" && n.action === "pr.merge") || n.cause === "ready" ? changeGitHubMerge(c) : null;
   if (gh) yes = null;
+  // V0.github-merge-recheck: arm return-to-Fyr refresh on click, and offer Check now beside Merge on GitHub
+  const { checking, onOpenGitHub, onCheckNow } = useGitHubMergeRefresh(gh, (change) => onRun("change.refresh", { change }));
   const yesVariant: ButtonVariant = yes?.cls?.includes("bad") ? "danger" : yes?.cls?.includes("used") ? "ghost" : "primary";
   return (
     <Callout inline tone={n.muted ? "neutral" : "beam"} role={n.muted ? "" : "status"} class={cx("chneed", n.cause, n.muted && "muted")}>
@@ -79,9 +83,24 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
         </Button>
       )}
       {gh && (
-        <a class="btn p sm ghm" href={gh.url} target="_blank" rel="noreferrer" title={gh.why}>
+        <a
+          class="ui-btn primary sm btn p sm ghm"
+          href={gh.url}
+          target="_blank"
+          rel="noreferrer"
+          title={gh.why}
+          onClick={onOpenGitHub}
+          onAuxClick={(e) => {
+            if (e.button === 1) onOpenGitHub();
+          }}
+        >
           {GITHUB_MERGE}
         </a>
+      )}
+      {gh && (
+        <Button size="sm" loading={checking} class="btn sm ghchk" data-action="check-github" title={GITHUB_CHECK_DESC} onClick={onCheckNow}>
+          {checking ? GITHUB_CHECKING : GITHUB_CHECK}
+        </Button>
       )}
       {gh && <span class="chnq ghwhy">{gh.why}</span>}
       {n.cause === "ask" && (
