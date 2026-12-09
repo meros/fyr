@@ -35,19 +35,38 @@ func commandsOf(answer cli.Msg) []core.Command {
 	if !ok {
 		return nil
 	}
-	out := []core.Command{}
-	seen := map[string]bool{}
+	in := make([]cli.Command, 0, len(raw))
 	for _, r := range raw {
 		m, _ := r.(cli.Msg)
 		name, _ := m["name"].(string)
-		name = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "/"))
+		desc, _ := m["description"].(string)
+		hint, _ := m["argumentHint"].(string)
+		if hint == "" {
+			if inp, _ := m["input"].(map[string]any); inp != nil {
+				hint, _ = inp["hint"].(string)
+			}
+		}
+		in = append(in, cli.Command{Name: name, Description: desc, ArgumentHint: hint})
+	}
+	return filterCommands(in)
+}
+
+// filterCommands normalizes and deduplicates a session's commands, leaving out
+// internal ("__") and terminal-only ones (SPEC 0.5 V0.79 (1)).
+func filterCommands(raw []cli.Command) []core.Command {
+	out := []core.Command{}
+	seen := map[string]bool{}
+	for _, c := range raw {
+		name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(c.Name), "/"))
 		if name == "" || strings.ContainsAny(name, " \t\n") || seen[name] || terminalOnly[name] || strings.HasPrefix(name, "__") { // "__": the CLI's internal ones
 			continue
 		}
 		seen[name] = true
-		desc, _ := m["description"].(string)
-		hint, _ := m["argumentHint"].(string)
-		out = append(out, core.Command{Name: name, Description: strings.TrimSpace(desc), ArgumentHint: strings.TrimSpace(hint)})
+		out = append(out, core.Command{
+			Name:         name,
+			Description:  strings.TrimSpace(c.Description),
+			ArgumentHint: strings.TrimSpace(c.ArgumentHint),
+		})
 	}
 	return out
 }

@@ -200,14 +200,31 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 	case "available_commands_update":
 		if rawCmds, _ := upd["availableCommands"].([]any); len(rawCmds) > 0 {
 			cmds := make([]cli.Msg, 0, len(rawCmds))
+			evCmds := make([]cli.Command, 0, len(rawCmds))
 			for _, x := range rawCmds {
 				if m, ok := x.(map[string]any); ok {
 					cmds = append(cmds, m)
+					name, _ := m["name"].(string)
+					desc, _ := m["description"].(string)
+					hint, _ := m["argumentHint"].(string)
+					if hint == "" {
+						if inp, _ := m["input"].(map[string]any); inp != nil {
+							hint, _ = inp["hint"].(string)
+						}
+					}
+					evCmds = append(evCmds, cli.Command{Name: name, Description: desc, ArgumentHint: hint})
 				}
 			}
+			// V0.agy-skills-discovery: agy sends available_commands_update
+			// asynchronously after Initialize returns; emit a typed event so
+			// Fyr updates the thread and folder command lists whenever it arrives.
+			c.emitMu.Lock()
 			c.mu.Lock()
 			c.commands = cmds
 			c.mu.Unlock()
+			c.emit(seq, cli.Commands{Commands: evCmds})
+			c.emitMu.Unlock()
+			return true
 		}
 		return false
 	case "config_option_update":

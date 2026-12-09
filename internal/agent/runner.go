@@ -189,7 +189,11 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		return drop("no adapter can reattach " + id)
 	}
 	bgIDs := runningTaskIDs(t.Tasks)
-	s := &session{thread: t.ID, proc: p.ID, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
+	prof := t.Profile
+	if prof == "" && m.cfg.Profile != nil {
+		prof = m.cfg.Profile("").ID
+	}
+	s := &session{thread: t.ID, proc: p.ID, profile: prof, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
 		digest: newDigest(), out: map[string]string{}, cancelling: map[string]bool{}, effort: meta.Effort, toolsHash: meta.Tools, timers: meta.Timers,
 		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, lifecycle: true,
 		// V0.133: until the CLI reports its tasks again. The ids come with

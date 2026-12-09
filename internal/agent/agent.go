@@ -229,11 +229,12 @@ type session struct {
 	thread string
 	// proc names the process (its id in the runner, V0.90); Decision ids
 	// derive from it.
-	proc   string
-	cwd    string
-	token  string
-	c      cli.Session
-	effort string // the --effort it started with (V0.50)
+	proc    string
+	profile string
+	cwd     string
+	token   string
+	c       cli.Session
+	effort  string // the --effort it started with (V0.50)
 	// V0.usage-ledger: model is the main agent's model as the CLI's init
 	// names it; trigger is what started the current turn, and trigs what
 	// each queued message starts when the CLI starts it.
@@ -748,7 +749,7 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		}
 		l.Key = k
 	}
-	s := &session{thread: threadID, proc: threadID + "-" + randHex(6), cwd: t.Cwd, asks: map[string]chan core.Effect{}, reqs: map[string]string{}, digest: newDigest(),
+	s := &session{thread: threadID, proc: threadID + "-" + randHex(6), profile: p.ID, cwd: t.Cwd, asks: map[string]chan core.Effect{}, reqs: map[string]string{}, digest: newDigest(),
 		out: map[string]string{}, cancelling: map[string]bool{}, effort: l.Effort,
 		lastOut: time.Now(), sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{})}
 	if m.cfg.MCPURL != "" {
