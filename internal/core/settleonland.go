@@ -87,13 +87,18 @@ func dropSettleOnLand(t *Thread) {
 	}
 }
 
-// settlesOnLand reports that the merge req is for a change that carries the
-// agent's settle intent.
-func settlesOnLand(t *Thread, req *EffectReq) bool {
+// settlesOnLand reports that the merge effect is for a change that carries the
+// agent's settle intent, or already landed and consumed it before the effect's
+// result arrived (V0.merge-settle-land-race).
+func settlesOnLand(t *Thread, ef Effect) bool {
+	req := ef.Request
 	if req == nil || req.Action != FyrMerge {
 		return false
 	}
 	url, _ := req.Args["pr"].(string)
 	c := changeByPR(t, url)
-	return c != nil && c.SettleOnLand != nil
+	if c == nil {
+		return false
+	}
+	return c.SettleOnLand != nil || (ef.Settle && c.landed() && !c.Phase.Ended())
 }

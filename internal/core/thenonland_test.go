@@ -49,7 +49,7 @@ func TestMergeAskWithThenDoesNotWakeOnSuccess(t *testing.T) {
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
 	th := thenAsk(t, now)
 	th, _ = landMerge(t, th, true, now.Add(time.Minute))
-	n := mergeNotice(th)
+	n := mergeResultNotice(th)
 	if n == nil || !strings.Contains(n.What, "succeeded") || !strings.Contains(n.What, "dev") {
 		t.Fatalf("no merge notice naming the stage: %+v", th.Feed.Queue)
 	}
@@ -166,5 +166,40 @@ func TestThenOnlyWithMergeAndNotWithSettle(t *testing.T) {
 	if _, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
 		Args: ChangeRequest{ID: "d_m", Change: th.Changes[0].ID, Ask: AskMerge, Settle: true, Then: then}}, now); err == nil {
 		t.Fatal("then with settle was accepted")
+	}
+}
+
+// V0.merge-settle-land-race (V0.merge-then-stage, SPEC 5.12): if GitHub
+// reports the PR merged before effect.result lands (consuming c.ThenOnLand and
+// arming the stage watch first), the succeeded merge result still carries the
+// stage note, stays Next, and never wakes the agent.
+func TestMergeAskWithThenObservedMergedBeforeEffectResultDoesNotWake(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	th := thenAsk(t, now)
+	th, ef := startMerge(t, th, now.Add(time.Minute))
+	at := now.Add(2 * time.Minute)
+	th, _, _, err := Reduce(th, &View{}, mergedPR(at), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Changes[0].ThenOnLand != nil {
+		t.Fatal("the word survived the landing")
+	}
+	if r := FindRule(th, thenRuleID(th.Changes[0].ID)); r == nil {
+		t.Fatalf("the stage watch was not armed at landing: %+v", th.Rules)
+	}
+	resAt := at.Add(400 * time.Millisecond)
+	th, _, _, err = Reduce(th, &View{}, Input{Source: FromEffect("fx1"), Kind: KindEffectResult, Thread: "t1",
+		Args: EffectResult{Effect: ef, OK: true, Text: "merged"}}, resAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := mergeResultNotice(th)
+	if n == nil || !strings.Contains(n.What, "succeeded") || !strings.Contains(n.What, "dev") {
+		t.Fatalf("no merge notice naming the stage: %+v", th.Feed.Queue)
+	}
+	if n.Urgency == Wake || th.Feed.wakes(resAt) {
+		t.Fatalf("merge success wakes agent after PR already landed: %+v", th.Feed.Queue)
 	}
 }
