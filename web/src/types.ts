@@ -345,6 +345,43 @@ export interface Profile {
   authKind?: string;
   /** the project ids (on its host) it is limited to; none or empty is every project */
   projects?: string[];
+  /** Decision 0047, V0.project-groups: the group ids it is limited to; combined with projects (OR) */
+  groups?: string[];
+}
+
+/** Decision 0047, V0.project-groups: cross-host replicated project policy group. */
+export interface ProjectGroup {
+  id: string;
+  name: string;
+  /** standing schedule only (no quietNow/quietLift on groups) */
+  quiet?: QuietHours[] | QuietHours;
+  priority?: "high" | "low";
+  agentSettle?: "auto";
+  toolApproval?: "auto";
+  /** cross-host fail-closed restriction: unconfigured hosts offer zero providers */
+  strictProviders?: boolean;
+  updatedAt?: string;
+  deletedAt?: string;
+}
+
+/** Decision 0047, V0.project-groups: explicit per-project cross-host override flags. */
+export interface ProjectOverrides {
+  quiet?: boolean;
+  priority?: boolean;
+  agentSettle?: boolean;
+  toolApproval?: boolean;
+}
+
+/** Decision 0047, V0.project-groups: resolved policy values for a grouped project. */
+export interface ResolvedProject {
+  quiet?: QuietHours[] | QuietHours;
+  quietNow?: string;
+  quietLift?: string;
+  priority?: "high" | "low";
+  agentSettle?: "auto";
+  toolApproval?: "auto";
+  providers?: ProviderPolicy;
+  strictProviders?: boolean;
 }
 
 /** Decision 0046, V0.provider-policy: one provider entry in a project's provider policy. */
@@ -445,6 +482,16 @@ export interface Project {
   playbook?: PlaybookEntry[];
   /** V0.project-playbook: when the playbook was last written; a linked project shows its newest member's */
   playbookAt?: string;
+  /** Decision 0047, V0.project-groups: replicated group id; absent is ungrouped */
+  groupId?: string;
+  /** Decision 0047, V0.project-groups: explicit per-project cross-host override flags */
+  own?: ProjectOverrides;
+  /** Decision 0047, V0.project-groups: stamps groupId and own for linked projects (separate from sharedAt) */
+  groupAt?: string;
+  /** Decision 0047, V0.project-groups: host-local override flag for project.providers */
+  ownProviders?: boolean;
+  /** Decision 0047, V0.project-groups: resolved policy values when grouped */
+  effective?: ResolvedProject;
 }
 
 /** V0.project-playbook: one entry of a project's playbook: a stage a merged change reaches, or one of the notes. */
@@ -525,6 +572,10 @@ export interface StateDTO {
   stall?: unknown;
   /** V0.merge-train: a host's merge trains */
   trains?: unknown;
+  /** Decision 0047, V0.project-groups: replicated project groups */
+  projectGroups?: ProjectGroup[];
+  /** Decision 0047, V0.project-groups: this host's host-local group provider policies keyed by group id */
+  groupProviders?: Record<string, ProviderPolicy>;
 }
 
 export interface FyrEvent {

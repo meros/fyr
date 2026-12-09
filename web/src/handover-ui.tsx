@@ -22,6 +22,7 @@ import { HostField, ProfilesContext, useHosts } from "./host-pick-ui.tsx";
 import { hostChoices, hostOfflineNote, profilesOf } from "./hosts.ts";
 import { useFolderPick } from "./folder-picker.tsx";
 import { useDirectory } from "./project-ui.tsx";
+import { findGroup } from "./project-groups.ts";
 import { SCRATCH_LABEL, projectRecords, recordOf } from "./projects.ts";
 import { strictEmptyError } from "./provider-policy.ts";
 import { tildePath } from "./paths.ts";
@@ -57,6 +58,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   const api = useApi();
   const { hosts, now } = useHosts();
   const allProfiles = useContext(ProfilesContext);
+  const directory = useDirectory();
   const folderPicker = useFolderPick();
   const hostOpts = hostChoices(hosts);
   const canPickHost = !!p.onConfirmHost && hostOpts.length > 1;
@@ -69,7 +71,9 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   const activeProject = crossHost
     ? (projectId ? projectRecords(p.projects ?? []).find((x) => x.hostId === targetHost && (x.id === projectId || x.rid === projectId)) : undefined)
     : srcProject;
-  const targets = handoverTargetsForHost(p.t, targetHost, hostProfiles, activeProject);
+  const activeGroup = findGroup(directory.projectGroups, activeProject?.groupId);
+  const activeGroupProv = activeProject?.groupId ? directory.groupProvidersByHost?.[targetHost]?.[activeProject.groupId] : undefined;
+  const targets = handoverTargetsForHost(p.t, targetHost, hostProfiles, activeProject, activeGroup, activeGroupProv);
   const fromProf = p.profiles.find((x) => x.id === p.t.profile);
 
   const [profile, setProfile] = useState(() => targets.find((x) => !x.unavailable)?.id ?? "");
@@ -101,7 +105,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   // When target host changes, pick the best default provider/model on that host and suggest its folder.
   /* eslint-disable react-hooks/exhaustive-deps -- resets the targets only when the target host or target project changes; the thread, the profiles and fromProf are read at that moment */
   useEffect(() => {
-    const nextTargets = handoverTargetsForHost(p.t, targetHost, targetHost === p.t.hostId ? p.profiles : profilesOf({ hostId: targetHost }, allProfiles), activeProject);
+    const nextTargets = handoverTargetsForHost(p.t, targetHost, targetHost === p.t.hostId ? p.profiles : profilesOf({ hostId: targetHost }, allProfiles), activeProject, activeGroup, activeGroupProv);
     const preferred = targetHost !== p.t.hostId ? nextTargets.find((x) => x.id === p.t.profile && !x.unavailable) : undefined;
     const def = preferred ?? nextTargets.find((x) => !x.unavailable);
     setProfile(def?.id ?? "");
@@ -206,8 +210,9 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
     else p.onClose();
   };
 
-  const emptyReason = strictEmptyError(activeProject)
-    ? `${strictEmptyError(activeProject)}.`
+  const strictMsg = strictEmptyError(activeProject, activeGroup, activeGroupProv);
+  const emptyReason = strictMsg
+    ? `${strictMsg}.`
     : crossHost
       ? activeProject
         ? `No allowed providers for ${activeProject.name} on ${toHostName || "that host"}.`

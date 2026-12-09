@@ -15,7 +15,7 @@ const T = (id: string, projectId: string, host: string, hostId: string): Thread 
 const hosts = [H("desk", "D"), H("lab", "L")];
 const projects = [P("D/p1", "fyr", "desk", "D"), P("D/p2", "garden", "desk", "D"), P("L/p3", "ops", "lab", "L")];
 const threads = [T("D/a", "D/p1", "desk", "D"), T("D/b", "D/p2", "desk", "D"), T("L/c", "L/p3", "lab", "L")];
-const store: View = { ...initialStore(), hostList: hosts, projects, threads: Object.fromEntries(threads.map((t) => [t.id, t])), stalls: [{ host: "lab", at: "", what: "x", file: "" }] as View["stalls"], trains: [] };
+const store: View = { ...initialStore(), hostList: hosts, projects, threads: Object.fromEntries(threads.map((t) => [t.id, t])), stalls: [{ host: "lab", at: "", what: "x", file: "" }] as View["stalls"], trains: [], groupProvidersByHost: {} };
 const H0 = (h: Partial<Hidden>): Hidden => ({ ...NOTHING_HIDDEN, ...h });
 
 test("nothing hidden is the same store", () => {

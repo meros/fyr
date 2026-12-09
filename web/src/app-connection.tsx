@@ -19,6 +19,8 @@ import {
   upsertProject,
   setHosts,
   setProjectOrder,
+  setProjectGroups,
+  setGroupProviders,
   setDeploy,
   setStall,
   setTrains,
@@ -126,6 +128,8 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       event: (e) => batch((s) => liveEvent(s, e)),
       project: (p) => batch((s) => upsertProject(s, p)),
       projectOrder: (ids) => batch((s) => setProjectOrder(s, ids)),
+      projectGroups: (gs) => batch((s) => setProjectGroups(s, gs)),
+      groupProviders: (host, gp) => batch((s) => setGroupProviders(s, host, gp)),
       deploy: (p) => batch((s) => setDeploy(s, p)),
       stall: (host, raw) => batch((s) => setStall(s, host, raw)),
       trains: (host, raw) => batch((s) => setTrains(s, host, raw)),
@@ -324,7 +328,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     const sv = save.current;
     sv.dirty = true;
     if (sv.timer === undefined) sv.timer = setTimeout(() => idle(saveState), cacheSaveDelay(sv.last, Date.now()));
-  }, [rawStore.hosts, rawStore.hostList, rawStore.loaded]);
+  }, [rawStore.hosts, rawStore.hostList, rawStore.projectGroups, rawStore.loaded]);
   useEffect(() => {
     if (!api.cache) return;
     const hide = () => {

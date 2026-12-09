@@ -172,6 +172,22 @@ button.ptag{padding:0}
 .set.phone .ppol-selects{grid-template-columns:minmax(0,1fr)}
 .set.phone .ppol-addbar{padding:10px 14px}
 .set.phone .ppol-addbar .lnk{min-height:44px;display:inline-flex;align-items:center}
+/* Decision 0047, V0.project-groups-ui: Groups card, Group page, and compact ProjectEditor inheritance rows */
+.pgcnt{font:var(--t-mono);color:var(--ink-muted);white-space:nowrap}
+.pgrp-cnt{font:var(--t-mono);color:var(--ink-muted)}
+.pgrp-edit,.pgrp-rst{font:inherit}
+.pgrp-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pgrp-ban{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-meta-strong);color:var(--ink)}
+.pgrp-htabs{padding:10px 14px 4px;border-bottom:1px solid var(--line)}
+.pgrp-off{margin:10px 14px 0}
+.pgrp-plink{font:var(--t-subheading);font-weight:500;color:var(--pc,var(--ink));padding:0;text-align:left}
+.pgrp-plink:hover{text-decoration:underline}
+.pgrp-qend{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pgrp-add .inl{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.pgrp-add select{min-width:0;flex:1}
+.set.phone .pgrp-rst,.set.phone .pgrp-edit{min-height:44px;display:inline-flex;align-items:center}
+.set.phone .pgrp-ban{padding:10px 12px}
+.set.phone .pgrp-htabs{padding:10px 12px 6px}
 .pbnote{display:block;margin-top:4px;padding:4px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink);font:var(--t-mono);overflow-wrap:anywhere;white-space:pre-wrap}
 .pbe .sbar .btn.pbrm{border-color:transparent;background:none;box-shadow:none;color:var(--ink-muted)}
 @media (hover:hover){.pbe .sbar .btn.pbrm:hover{color:var(--signal-ink);background:var(--sunken)}}

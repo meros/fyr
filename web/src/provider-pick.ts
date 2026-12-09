@@ -26,7 +26,7 @@ export interface PickThread {
 
 export interface PickInput {
   policy: ProviderPolicy;
-  project?: Pick<Project, "id" | "rid" | "name">;
+  project?: Pick<Project, "id" | "rid" | "name" | "groupId">;
   profiles: readonly Profile[];
   quotas: readonly Quota[];
   threads: readonly PickThread[];
@@ -115,9 +115,15 @@ function resolveEntryModel(entry: ProviderEntry, prof: Profile): string {
   return prof.defaultModel ?? prof.models[0] ?? "";
 }
 
-function allowedProvider(p: Profile, project: Pick<Project, "id" | "rid"> | undefined, policy: ProviderPolicy): boolean {
+function allowedProvider(p: Profile, project: Pick<Project, "id" | "rid" | "groupId"> | undefined, policy: ProviderPolicy): boolean {
   const pid = project?.rid ?? project?.id;
-  if (p.projects?.length && (!pid || !p.projects.includes(pid))) return false;
+  const gid = project?.groupId;
+  if (p.projects?.length || p.groups?.length) {
+    if (!project) return false;
+    const inProject = !!pid && !!p.projects?.includes(pid);
+    const inGroup = !!gid && !!p.groups?.includes(gid);
+    if (!inProject && !inGroup) return false;
+  }
   if (policy.strict) {
     const inPrimary = (policy.primary ?? []).some((e) => e.profile === p.id);
     const inFallback = (policy.fallback ?? []).some((e) => e.profile === p.id);

@@ -11,6 +11,8 @@ import { HostEnv, ProviderBadge, ProviderPage, HostParts, ProvidersPage } from "
 import { AddProvider } from "./settings-provider-add.tsx";
 import { AddHostButton, HostPill, HostPage, HostsPage, HostsReorderButton } from "./settings-hosts.tsx";
 import { projectsPage } from "./settings-projects.tsx";
+import { GroupPage, NewGroupPage } from "./settings-group.tsx";
+import { findGroup, groupMembers } from "../project-groups.ts";
 import { type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -21,7 +23,7 @@ import { howIn, profilesOf, type HostInfo, type HostProfiles } from "../hosts.ts
 import type { HostId } from "../hostid.ts";
 import { resolveRef } from "../store.ts";
 import { automationSummaryHosts, readOnlyNote } from "../host-settings.ts";
-import type { Project } from "../types.ts";
+import type { Project, ProjectGroup, ProviderPolicy } from "../types.ts";
 import type { Theme } from "../inbox.tsx";
 import { findProject, projectRecords, recordOf, settingsProjects } from "../projects.ts";
 import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow, type PushPrefs, type PushStatus } from "../push.ts";
@@ -72,8 +74,8 @@ interface ProjectActions {
   update(id: string, patch: ProjectPatch): Promise<string | null>;
   setFolder(id: string, path: string): Promise<string | null>;
   delete(id: string): Promise<string | null>;
-  /** New project without a thread; the error, or null. V0.132: on `host` (several hosts) */
-  create(name: string, folder: string, host: HostId): Promise<string | null>;
+  /** New project without a thread; the error, or null. V0.132: on `host` (several hosts); Decision 0047: optional `groupId` */
+  create(name: string, folder: string, host: HostId, groupId?: string): Promise<string | null>;
   /** V0.121: the owner's project order (front.projectOrder); the error, or null */
   order(ids: string[]): Promise<string | null>;
   /** Decision 0034: linked projects; the error, or null */
@@ -83,6 +85,10 @@ interface ProjectActions {
   /** V0.project-archive: Archive (on) or Unarchive; the error, or null */
   archive(id: string, on: boolean): Promise<string | null>;
   archiveInfo(id: string): ArchiveInfo;
+  /** Decision 0047: replicated project groups and host-local group provider policies */
+  saveGroup?(args: Record<string, unknown>): Promise<{ error: string | null; id?: string }>;
+  deleteGroup?(id: string): Promise<string | null>;
+  setGroupProviders?(host: HostId, groupId: string, policy: Record<string, unknown> | null): Promise<string | null>;
 }
 
 export interface SettingsProps {
@@ -108,6 +114,10 @@ export interface SettingsProps {
   onChanged?(): void;
   device: SettingsDevice;
   projects: Project[];
+  /** Decision 0047: replicated project groups */
+  projectGroups?: ProjectGroup[];
+  /** Decision 0047: host-local group provider policies by host id -> group id */
+  groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
   /** slice 2b: each host's profiles; a project's editor offers its own host's */
   profilesByHost: HostProfiles;
   /** the host's clock */
@@ -405,7 +415,7 @@ export interface PageUi {
 
 /** The half-filled forms Settings keeps while it is open. */
 interface Drafts {
-  project?: { name: string; folder: string };
+  project?: { name: string; folder: string; groupId?: string };
   /** by the host's name ("" with one host) */
   provider?: Record<string, ProviderForm>;
 }
@@ -461,7 +471,28 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
           body: (
             <HostEnv d={d}>
               {note && x && <div class="note hnote">{note}</div>}
-              {x ? <ProviderPage key={`${d.host.name}/${x.id}`} p={x} host={d.host.name} projects={projectRecords(p.projects).filter((r) => r.hostId === d.host.id && r.rid).map((r) => ({ id: r.rid!, name: r.name }))} run={d.runProvider} refresh={() => d.refreshModels(x.id)} now={p.now} clockKnown={p.clockKnown ?? true} onRemoved={() => go({ page: "providers" })} /> : d.providers === null && !d.provErr ? <Skeleton rows={4} /> : d.provErr ? <LoadError text={d.provErr} onRetry={() => void d.loadProviders()} /> : <Group><Empty text="This provider is not here anymore." /></Group>}
+              {x ? (
+                <ProviderPage
+                  key={`${d.host.name}/${x.id}`}
+                  p={x}
+                  host={d.host.name}
+                  groups={(p.projectGroups ?? []).map((g) => ({ id: g.id, name: g.name, count: groupMembers(g.id, settingsProjects(p.projects)).length }))}
+                  projects={projectRecords(p.projects).filter((r) => r.hostId === d.host.id && (r.rid || r.id)).map((r) => ({ id: r.rid ?? r.id!, name: r.name }))}
+                  run={d.runProvider}
+                  refresh={() => d.refreshModels(x.id)}
+                  now={p.now}
+                  clockKnown={p.clockKnown ?? true}
+                  onRemoved={() => go({ page: "providers" })}
+                />
+              ) : d.providers === null && !d.provErr ? (
+                <Skeleton rows={4} />
+              ) : d.provErr ? (
+                <LoadError text={d.provErr} onRetry={() => void d.loadProviders()} />
+              ) : (
+                <Group>
+                  <Empty text="This provider is not here anymore." />
+                </Group>
+              )}
             </HostEnv>
           ),
         };
@@ -497,6 +528,75 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         body: <HostParts s={s} now={p.now} picked={ui.hostPick} onPick={ui.setHostPick} part={(d) => <AutomationPage d={d} row={s.grouped ? (p.hosts ?? []).find((h) => h.name === d.host.name) : p.hosts?.[0]} hasDeploy={!!p.api.autoDeploy} go={go} />} />,
       };
     case "projects": {
+      // Decision 0047: project group sub-pages (`projects/group/new` and `projects/group/<id>`).
+      if (at.sub === "group/new") {
+        const saveGroup = p.projectActions.saveGroup ?? (async (args: Record<string, unknown>) => {
+          const r = await p.api.frontCommand("front.projectGroupSave", args);
+          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "That did not work" };
+        });
+        return {
+          title: "New group",
+          parent: "Projects",
+          body: (
+            <NewGroupPage
+              onCancel={() => go({ page: "projects" })}
+              onCreate={async (name) => {
+                const r = await saveGroup({ name });
+                if (r.error) return r.error;
+                if (r.id) (p.replace ?? go)({ page: "projects", sub: `group/${r.id}` });
+                else go({ page: "projects" });
+                return null;
+              }}
+            />
+          ),
+        };
+      }
+      if (at.sub?.startsWith("group/")) {
+        const gid = at.sub.slice("group/".length);
+        const groups = p.projectGroups ?? [];
+        const grp = findGroup(groups, gid);
+        const saveGroup = p.projectActions.saveGroup ?? (async (args: Record<string, unknown>) => {
+          const r = await p.api.frontCommand("front.projectGroupSave", args);
+          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "That did not work" };
+        });
+        const deleteGroup = p.projectActions.deleteGroup ?? (async (id: string) => {
+          const r = await p.api.frontCommand("front.projectGroupDelete", { id });
+          return r.ok ? null : (r.error ?? "That did not work");
+        });
+        const setGroupProviders = p.projectActions.setGroupProviders ?? (async (host: HostId, groupId: string, policy: Record<string, unknown> | null) => {
+          const r = await p.api.command(host, "projectGroup.setProviders", undefined, { groupId, policy });
+          return r.ok ? null : (r.error ?? "That did not work");
+        });
+        return {
+          title: grp?.name ?? "Group",
+          parent: "Projects",
+          body: grp ? (
+            <GroupPage
+              key={grp.id}
+              group={grp}
+              allGroups={groups}
+              projects={p.projects}
+              hosts={p.hosts ?? []}
+              profilesByHost={p.profilesByHost}
+              groupProvidersByHost={p.groupProvidersByHost ?? {}}
+              pickedHost={ui.hostPick}
+              onPickHost={ui.setHostPick}
+              actions={{
+                saveGroup,
+                deleteGroup,
+                setGroupProviders,
+                setProjectGroup: (projectId, groupId) => p.projectActions.update(projectId, { groupId }),
+              }}
+              onOpenProject={(id) => go({ page: "projects", sub: id })}
+              onDeleted={() => go({ page: "projects" })}
+            />
+          ) : (
+            <Group>
+              <Empty text={groups.length ? "This group is not here anymore." : "Loading…"} />
+            </Group>
+          ),
+        };
+      }
       // V0.settings-ia: New project is a sub-page, so Esc and Back go to the list (as from Add provider), not out of
       // Settings with the typed text dropped.
       if (at.sub === "new")
@@ -509,15 +609,17 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 <NewProjectStep
                   initialName={ui.drafts.project?.name ?? ""}
                   initialFolder={ui.drafts.project?.folder ?? ""}
+                  initialGroupId={ui.drafts.project?.groupId ?? ""}
+                  groups={p.projectGroups ?? []}
                   fromThread={false}
                   cancelLabel="Cancel"
-                  onDraft={(name, folder) => (ui.drafts.project = { name, folder })}
+                  onDraft={(name, folder, groupId) => (ui.drafts.project = { name, folder, groupId })}
                   onCancel={() => {
                     delete ui.drafts.project;
                     go({ page: "projects" });
                   }}
-                  onCreate={async (name, folder, host) => {
-                    const e = await p.projectActions.create(name, folder, host);
+                  onCreate={async (name, folder, host, groupId) => {
+                    const e = await p.projectActions.create(name, folder, host, groupId);
                     if (e) return e;
                     delete ui.drafts.project;
                     go({ page: "projects" });
@@ -532,6 +634,8 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         const rid = resolveRef(projectRecords(p.projects), at.sub!); // a link names the host's own id (C12)
         const pr = recordOf(p.projects, rid); // decision 0034: a member of a linked project has its own page
         const group = findProject(p.projects, rid);
+        const effGroupId = group?.groupId ?? pr?.groupId;
+        const hostGroupProv = pr?.hostId && effGroupId ? p.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
         return {
           title: pr?.name ?? "Project",
           parent: "Projects",
@@ -539,6 +643,9 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
             <ProjectEditor
               key={pr.id}
               project={pr}
+              projectGroups={p.projectGroups ?? []}
+              groupProviders={hostGroupProv}
+              onOpenGroup={(gid) => go({ page: "projects", sub: `group/${gid}` })}
               linking={group && linkingFor(group, p.projects, p.projectActions, (id) => go({ page: "projects", sub: id }))}
               profiles={profilesOf(pr, p.profilesByHost) /* V0.127: its host's providers */}
               now={p.now}

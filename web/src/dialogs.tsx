@@ -1,7 +1,7 @@
 // New thread and the snooze menu.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Project, Thread } from "./types.ts";
+import type { Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
 import { ProfileQuota } from "./quota-ui.tsx";
 import { AgentPill, newThreadAgent } from "./agent-ui.tsx";
 import { ChipStrip, ClipPicker } from "./attach-ui.tsx";
@@ -44,7 +44,7 @@ export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { titl
  *  following from the one before; then the prompt and its attach row; then Folder, Agent, and the rare options
  *  folded under More. The prompt still has the focus on open, so typing a task goes on at once. The phone's screen (phone-new.tsx `MNew`) has the same
  *  fields, order and words. #41: the state is useNewThreadForm's, shared with the phone. */
-export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddProject"]; profiles: HostProfiles; hosts?: HostInfo[]; projects: Project[]; threads?: Thread[]; projectFilter: string | null; clockOffset?: number; onClose(): void; onCreate(a: NewThreadArgs): Promise<string | null>; onNewProject(name: string, folder: string, host: HostId): Promise<{ error: string | null; id?: string }> }) {
+export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddProject"]; profiles: HostProfiles; hosts?: HostInfo[]; projects: Project[]; threads?: Thread[]; projectGroups?: ProjectGroup[]; groupProviders?: Record<string, Record<string, ProviderPolicy>>; projectFilter: string | null; clockOffset?: number; onClose(): void; onCreate(a: NewThreadArgs): Promise<string | null>; onNewProject(name: string, folder: string, host: HostId, groupId?: string): Promise<{ error: string | null; id?: string }> }) {
   const n = useNewThreadForm(p);
   const { form: f, cur, chip, folder, profiles, att } = n;
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -150,6 +150,8 @@ export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddP
             <NewProjectStep
               initialName={f.creating}
               initialFolder={f.draft?.folder ?? ""}
+              initialGroupId={f.draft?.groupId ?? ""}
+              groups={p.projectGroups}
               fromThread={false}
               host={n.host}
               plain
@@ -163,8 +165,8 @@ export function NewThreadDialog(p: { onAddProject?: NewThreadFormOptions["onAddP
               onEnter={n.block ? undefined : () => void start()}
               onDraft={n.setDraft}
               onCancel={n.cancelCreating}
-              onCreate={async (name, dir) => {
-                const e = await n.createProject(name, dir);
+              onCreate={async (name, dir, host, groupId) => {
+                const e = await n.createProject(name, dir, host, groupId);
                 if (!e) toPrompt();
                 return e;
               }}

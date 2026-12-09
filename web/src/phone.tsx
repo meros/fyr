@@ -192,8 +192,8 @@ export interface PhoneProps {
   projectActions: {
     update(id: string, patch: ProjectPatch): Promise<string | null>;
     setFolder(id: string, path: string): Promise<string | null>;
-    /** V0.132: on `host`, else the threads' host */
-    create(name: string, folder: string, threadIds?: string[], host?: HostId): Promise<{ error: string | null; id?: string }>;
+    /** V0.132: on `host`, else the threads' host; Decision 0047: optional `groupId` */
+    create(name: string, folder: string, threadIds?: string[], host?: HostId, groupId?: string): Promise<{ error: string | null; id?: string }>;
     /** null: No project */
     move(ids: string[], projectId: string | null): Promise<string | null>;
     /** V0.58 */
@@ -802,6 +802,8 @@ function MProject(p: PhoneProps & { id: string }) {
   // V0.207: Settings lists a project this device hides, so its page opens too.
   const pr = recordOf(p.allProjects, p.id);
   const group = findProject(p.allProjects, p.id);
+  const effGroupId = group?.groupId ?? pr?.groupId;
+  const hostGroupProv = pr?.hostId && effGroupId ? p.store.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
   const sv = useSaved();
   const offline = p.store.conn === "offline";
   return (
@@ -814,6 +816,9 @@ function MProject(p: PhoneProps & { id: string }) {
         {pr ? (
           <ProjectEditor
             project={pr}
+            projectGroups={p.store.projectGroups}
+            groupProviders={hostGroupProv}
+            onOpenGroup={(gid) => p.nav.go({ screen: { name: "settings", page: "projects", sub: `group/${gid}` }, sheet: null })}
             linking={group && linkingFor(group, p.allProjects, { ...p.projectActions, add: async (id, host, folder) => (await p.projectActions.add(id, host, folder)).error }, (id) => p.nav.replace({ screen: { name: "project", id }, sheet: null }))}
             profiles={profilesOf(pr, p.profiles)}
             now={p.now}

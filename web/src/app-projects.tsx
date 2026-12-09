@@ -53,14 +53,15 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     },
     /** V0.55: the project's one folder, from the picker. */
     setFolder: (id: string, path: string) => projectCommand("project.update", { id, folder: path }),
-    /** New project (V0.30): with threadIds, the host files one thread in the same write; more are filed after. */
-    create: async (name: string, folder: string, threadIds: string[] = [], host?: HostId): Promise<{ error: string | null; id?: string }> => {
+    /** New project (V0.30, Decision 0047): with threadIds, the host files one thread in the same write; optional groupId joins a group. */
+    create: async (name: string, folder: string, threadIds: string[] = [], host?: HostId, groupId?: string): Promise<{ error: string | null; id?: string }> => {
       const args: Record<string, unknown> = { name };
       // V0.132: on the host picked, else the threads' host (a project made from threads lives where they run). Slice 2b:
       // never a default host; the forms name one.
       const on = host ?? (threadIds.length ? hostOfId(threadIds[0]) : undefined);
       if (!on) return { error: "Pick the host the project lives on" };
       if (folder) args.folder = folder;
+      if (groupId) args.groupId = groupId;
       if (threadIds.length === 1) args.threadId = threadIds[0];
       const r = await api.command(on, "project.create", undefined, args);
       if (!r.ok) return { error: r.error ?? "That did not work" };
@@ -142,6 +143,25 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
       const r = await api.frontCommand("front.projectUnlink", { ref: id });
       return r.ok ? null : (r.error ?? "That did not work");
     },
+    /** Decision 0047: create or update a replicated project group via front.projectGroupSave. */
+    saveGroup: async (args: Record<string, unknown>): Promise<{ error: string | null; id?: string }> => {
+      const r = await api.frontCommand("front.projectGroupSave", args);
+      if (!r.ok) return { error: r.error ?? "That did not work" };
+      return { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined };
+    },
+    /** Decision 0047: delete a replicated project group via front.projectGroupDelete. */
+    deleteGroup: async (id: string): Promise<string | null> => {
+      const name = fullStore.projectGroups.find((g) => g.id === id)?.name ?? "the group";
+      const r = await api.frontCommand("front.projectGroupDelete", { id });
+      if (!r.ok) return r.error ?? "That did not work";
+      cmds.notify(`Deleted ${name}`);
+      return null;
+    },
+    /** Decision 0047: update a group's host-local provider policy via projectGroup.setProviders. */
+    setGroupProviders: async (host: HostId, groupId: string, policy: Record<string, unknown> | null): Promise<string | null> => {
+      const r = await api.command(host, "projectGroup.setProviders", undefined, { groupId, policy });
+      return r.ok ? null : (r.error ?? "That did not work");
+    },
   };
   // V0.42: the host folder picker, a dialog on the desktop and a sheet on the phone, over whatever asked for it.
   const [folderPick, setFolderPick] = useState<(PickOptions & { at: number; resolve(p: string | null): void }) | null>(null);
@@ -214,8 +234,8 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
   const dirPickProject = useLatest((id: string) => (phoneRef.current ? navGo({ ...navRef.current, sheet: { kind: "project", ids: [id] } }) : openPicker([id])));
   const projectFilter = filterOn ? filterId : null;
   const directory = useMemo<Directory>(
-    () => ({ projects: store.projects, openThread: dirOpenThread, openProject: dirOpenProject, pickProject: dirPickProject, projectFilter }),
-    [store.projects, projectFilter, dirOpenThread, dirOpenProject, dirPickProject],
+    () => ({ projects: store.projects, openThread: dirOpenThread, openProject: dirOpenProject, pickProject: dirPickProject, projectFilter, projectGroups: fullStore.projectGroups, groupProvidersByHost: fullStore.groupProvidersByHost }),
+    [store.projects, projectFilter, dirOpenThread, dirOpenProject, dirPickProject, fullStore.projectGroups, fullStore.groupProvidersByHost],
   );
 
   const create = async (a: NewThreadArgs): Promise<string | null> => {

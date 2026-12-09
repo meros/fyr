@@ -47,6 +47,7 @@ import {
 } from "./new-thread.ts";
 import { projectChip, findProject, memberOn } from "./projects.ts";
 import { strictEmptyError } from "./provider-policy.ts";
+import { findGroup } from "./project-groups.ts";
 import { effortsFor, startEffort } from "./providers.ts";
 import { pollQuotasNow, useQuotas } from "./quota-ui.tsx";
 import { createProjects, isQuiet } from "./quiet.ts";
@@ -58,8 +59,8 @@ export interface NewThreadFormOptions extends FormCtx {
   clockOffset?: number;
   /** thread.create; resolves to the host's error text, or null */
   onCreate(a: NewThreadArgs): Promise<string | null>;
-  /** V0.30, V0.63: project.create; V0.132: on the form's host */
-  onNewProject(name: string, folder: string, host: HostId): Promise<{ error: string | null; id?: string }>;
+  /** V0.30, V0.63: project.create; V0.132: on the form's host; Decision 0047: optional groupId */
+  onNewProject(name: string, folder: string, host: HostId, groupId?: string): Promise<{ error: string | null; id?: string }>;
   /** Decision 0034: the project gets a member on that host (by install id), in that folder */
   onAddProject?(id: string, host: HostId, folder: string): Promise<{ error: string | null; id?: string }>;
 }
@@ -98,7 +99,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   // A quiet project the draft was written for is offered while its picks wait, as the picked one is.
   const offered = createProjects(o.projects, now, keep.current, waiting.current?.project || undefined);
   const quietCount = o.projects.filter((x) => isQuiet(x, now)).length;
-  const ctx: FormCtx = { projects: offered, profiles: o.profiles, hosts: o.hosts, quotas, threads: o.threads, now };
+  const ctx: FormCtx = { projects: offered, profiles: o.profiles, hosts: o.hosts, quotas, threads: o.threads, now, projectGroups: o.projectGroups, groupProviders: o.groupProviders };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
   /** the line above the prompt: the form opened with a draft, or the owner just discarded what was in it */
@@ -261,7 +262,10 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   // V0.dialogs-review (5, 23), decision 0046: why Start is off, one rule for both fronts: nothing to send, host
   // cannot take it, or fail-closed strict policy / provider isolation leaves zero providers on this host.
   const hostHasProfiles = !!(here && o.profiles[here]?.length);
-  const providerBlock = !making && !profiles.length ? (strictEmptyError(cur) ? `${strictEmptyError(cur)}.` : hostHasProfiles ? (cur ? `No allowed providers for ${cur.name} on this host.` : "No allowed providers on this host.") : "") : "";
+  const curGroup = findGroup(o.projectGroups, cur?.groupId);
+  const curGroupProv = here && cur?.groupId ? o.groupProviders?.[here]?.[cur.groupId] : undefined;
+  const strictMsg = strictEmptyError(cur, curGroup, curGroupProv);
+  const providerBlock = !making && !profiles.length ? (strictMsg ? `${strictMsg}.` : hostHasProfiles ? (cur ? `No allowed providers for ${cur.name} on this host.` : "No allowed providers on this host.") : "") : "";
   const block = startBlock(plan.ok ? null : plan.reason, hostOfflineNote(here, o.hosts, now) || providerBlock);
 
   /** `by`: "enter" for the key. A restored draft nobody touched does not start on the first Enter (the owner may
@@ -285,10 +289,10 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
       if (making) {
         const name = making.name.trim();
         if (!name) return (setErr("A project needs a name."), "name");
-        const r = await o.onNewProject(name, making.folder, on);
+        const r = await o.onNewProject(name, making.folder, on, making.groupId || undefined);
         if (r.error || !r.id) return void setErr(r.error ?? "The project was not made.");
         const id = r.id;
-        formRef.current = madeProject(formRef.current, id, name, making.folder, ctxRef.current);
+        formRef.current = madeProject(formRef.current, id, name, making.folder, ctxRef.current, making.groupId || undefined);
         setF(formRef.current);
         pid = id;
       }
@@ -410,16 +414,16 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     startCreating: (q: string) => {
       const name = q.trim() || f.draft?.name || "";
       touch();
-      show({ picking: true, creating: name, draft: { name, folder: f.draft?.folder ?? "" } });
+      show({ picking: true, creating: name, draft: { name, folder: f.draft?.folder ?? "", ...(f.draft?.groupId ? { groupId: f.draft.groupId } : {}) } });
     },
     /** Back in the New project step: to the project list, the name back in its search */
     cancelCreating: () => (setListQuery(f.draft?.name.trim() ?? ""), show({ picking: true, creating: null })),
     listQuery,
-    setDraft: (name: string, folder: string) => {
+    setDraft: (name: string, folder: string, groupId?: string) => {
       const was = formRef.current.draft;
-      if (was?.name === name && was.folder === folder) return; // the step reports what it opened with
+      if (was?.name === name && was.folder === folder && (was.groupId ?? "") === (groupId ?? "")) return; // the step reports what it opened with
       touch();
-      setF((x) => ({ ...x, draft: { name, folder }, ...(folder ? { reset: "" } : {}) }));
+      setF((x) => ({ ...x, draft: { name, folder, ...(groupId ? { groupId } : {}) }, ...(folder ? { reset: "" } : {}) }));
     },
     /** V0.dialogs-review (3): one level up, for Esc and the phone's Back: the New project step, then the project
      *  list. False when nothing is open (the caller then closes the form; the draft stays). */
@@ -434,14 +438,14 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
       return true;
     },
     /** NewProjectStep's Create: make the project and pick it */
-    createProject: async (name: string, folder: string): Promise<string | null> => {
+    createProject: async (name: string, folder: string, _host?: HostId, groupId?: string): Promise<string | null> => {
       const on = formHost(f, ctxRef.current);
       if (!on) return hostOfflineNote(on, o.hosts, Date.now() + off);
-      const r = await o.onNewProject(name, folder, on);
+      const r = await o.onNewProject(name, folder, on, groupId || undefined);
       if (r.error) return r.error;
       const id = r.id;
       touch();
-      if (id) setF((x) => madeProject(x, id, name, folder, ctxRef.current));
+      if (id) setF((x) => madeProject(x, id, name, folder, ctxRef.current, groupId || undefined));
       return null;
     },
     missing,

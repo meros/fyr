@@ -8539,6 +8539,109 @@ for (const dark of [false, true]) section(`V0.diff-line-comments phone${dark ? "
   await send("Emulation.setEmulatedMedia", { features: [] });
 });
 
+// Decision 0047 (PR 5), V0.project-groups-ui: Settings → Projects Groups card, Group sub-page,
+// compact inheritance UX on ProjectEditor, New Project group selector, and ProviderPage Groups & projects
+// switches on both desktop and phone.
+for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["phone", 360, 640]]) section(`V0.project-groups-ui ${front} ${w}`, async ({ send, evaluate, navigate, openScreen, waitFor, shot }) => {
+  const ctx = `V0.project-groups-ui ${front} ${w}x${ht}`;
+  const phone = front === "phone";
+  const root = phone ? ".m-settings" : ".dlg";
+  const openPage = async (page, ready) => {
+    const url = phone ? `?mock=rail&groups=1&settings=${page}` : `?mock=rail&groups=1&dialog=settings&page=${page}`;
+    if (phone) await openScreen({ url, ready }, w, ht);
+    else {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: ht, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, ready);
+    }
+  };
+  try {
+    // 1. Settings → Projects: Groups card above flat Projects list, policy summary, group subtitle prefix.
+    await openPage("projects", `document.querySelectorAll('${root} .pgcard .pgrow').length === 2`);
+    const list = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      const groups = [...r.querySelectorAll('.pgcard .pgrow')].map((x) => ({
+        name: x.querySelector('.sr-t')?.textContent?.trim(),
+        summary: x.querySelector('.sr-d')?.textContent?.trim(),
+        count: x.querySelector('.pgcnt')?.textContent?.trim(),
+      }));
+      const subs = [...r.querySelectorAll('.pli .pls2')].map((x) => x.textContent?.trim());
+      const newBtn = !!r.querySelector('.pgcard button[data-sub="group/new"]');
+      const overflow = document.documentElement.scrollWidth - innerWidth;
+      return { groups, subs, newBtn, overflow };
+    })()`);
+    check(list.newBtn && list.groups.length === 2, `${ctx}: Groups card missing rows or + New group (${JSON.stringify(list)})`);
+    check(list.groups.some((g) => g.name === "Personal" && g.summary === "Settle · Auto-judge · High · Quiet hours" && g.count === "1 project"), `${ctx}: Personal group row mismatch (${JSON.stringify(list.groups)})`);
+    check(list.groups.some((g) => g.name === "Acme" && g.summary === "Strict" && g.count === "1 project"), `${ctx}: Acme group row mismatch (${JSON.stringify(list.groups)})`);
+    check(list.subs.some((s) => s?.startsWith("Personal · ")) && list.subs.some((s) => s?.startsWith("Acme · ")), `${ctx}: project subtitles missing group prefix (${JSON.stringify(list.subs)})`);
+    check(list.overflow <= 1, `${ctx}: Settings → Projects overflows horizontally (${list.overflow}px)`);
+    if (w !== 360) await shot(`project-groups-list-${front}.png`);
+
+    // 2. Group sub-page (`projects/group/<id>`): Name, Members, Providers, Without asking, Priority, standing Quiet hours (no QuietNow), Delete.
+    await openPage("projects/group/g_0000000000000001", `!!document.querySelector('${root} .pedit input[aria-label="Group name"]')`);
+    const grp = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      const titles = [...r.querySelectorAll('.sg-t')].map((x) => x.textContent?.trim());
+      const hasQuietNow = !!r.querySelector('.qnow');
+      const hasStrict = !!r.querySelector('button[aria-label="Only allow listed providers"]');
+      const hasDelete = !!r.querySelector('.pdel button.danger');
+      const overflow = document.documentElement.scrollWidth - innerWidth;
+      return { titles, hasQuietNow, hasStrict, hasDelete, overflow };
+    })()`);
+    check(grp.titles.includes("Members") && grp.titles.includes("Providers") && grp.titles.includes("Without asking") && grp.titles.includes("Priority") && grp.titles.includes("Quiet hours"), `${ctx}: Group page missing sections (${JSON.stringify(grp.titles)})`);
+    check(!grp.hasQuietNow, `${ctx}: Group page must NOT render per-project QuietNow`);
+    check(grp.hasStrict && grp.hasDelete, `${ctx}: Group page missing strict switch or Delete button (${JSON.stringify(grp)})`);
+    check(grp.overflow <= 1, `${ctx}: Group page overflows horizontally (${grp.overflow}px)`);
+    if (w !== 360) await shot(`project-groups-page-${front}.png`);
+
+    // 3. ProjectEditor compact inheritance UX (`p_web` in `Acme` with 1 override: Priority).
+    await openPage("projects/p_web", `!!document.querySelector('${root} .pgrp-ban')`);
+    const ed = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      const banner = r.querySelector('.pgrp-ban span')?.textContent?.trim();
+      const inh = [...r.querySelectorAll('.pgrp-inh')].map((x) => x.querySelector('.sr-t')?.textContent?.trim() + ': ' + x.querySelector('.sr-d')?.textContent?.trim());
+      const editLink = r.querySelector('.pgrp-edit')?.textContent?.trim();
+      const hasQuietNow = !!r.querySelector('.qnow');
+      const overflow = document.documentElement.scrollWidth - innerWidth;
+      return { banner, inh, editLink, hasQuietNow, overflow };
+    })()`);
+    check(ed.banner === "1 setting differs from Acme", `${ctx}: differing-settings banner mismatch (${JSON.stringify(ed)})`);
+    check(ed.editLink === "Edit Acme ›", `${ctx}: Edit group link mismatch (${JSON.stringify(ed)})`);
+    check(ed.inh.length === 3 && ed.inh.every((s) => s.includes("From Acme:")), `${ctx}: expected 3 compact inherited rows (${JSON.stringify(ed.inh)})`);
+    check(ed.hasQuietNow, `${ctx}: per-project QuietNow must stay accessible below inherited Quiet hours`);
+    check(ed.overflow <= 1, `${ctx}: ProjectEditor overflows horizontally (${ed.overflow}px)`);
+    if (w !== 360) await shot(`project-groups-editor-${front}.png`);
+
+    // Clicking "Use group settings" sends project.update with reset: "all".
+    await evaluate(`document.querySelector(${JSON.stringify(root)} + ' .pgrp-ban button').click()`);
+    await waitFor(`!document.querySelector(${JSON.stringify(root)} + ' .pgrp-ban')`, { what: "banner cleared after reset all" });
+    const resetCmd = await evaluate(`(window.__fyrCommands ?? []).find((c) => c.action === 'project.update' && c.args?.reset === 'all')`);
+    check(!!resetCmd, `${ctx}: Use group settings did not send reset: "all"`);
+
+    // 4. New Project step shows optional Group selector defaulting to None.
+    await openPage("projects/new", `!!document.querySelector('${root} .pform select[aria-label="Group"]')`);
+    const newProj = await evaluate(`(() => {
+      const s = document.querySelector(${JSON.stringify(root)} + ' .pform select[aria-label="Group"]');
+      return { value: s?.value, opts: [...(s?.options ?? [])].map((o) => o.textContent?.trim()) };
+    })()`);
+    check(newProj.value === "" && newProj.opts.includes("None") && newProj.opts.includes("Personal") && newProj.opts.includes("Acme"), `${ctx}: New Project group selector mismatch (${JSON.stringify(newProj)})`);
+
+    // 5. ProviderPage shows "Groups and projects" with group switches above individual project switches.
+    await openPage("providers/claude", `!!document.querySelector('${root} button[aria-label="Offer to group Personal"]')`);
+    const prov = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      const hasTitle = [...r.querySelectorAll('.sg-t')].some((x) => x.textContent?.trim() === "Groups and projects");
+      const subs = [...r.querySelectorAll('.sg-sub')].map((x) => x.textContent?.trim());
+      const overflow = document.documentElement.scrollWidth - innerWidth;
+      return { hasTitle, subs, overflow };
+    })()`);
+    check(prov.hasTitle && prov.subs.includes("Groups") && prov.subs.includes("Projects"), `${ctx}: ProviderPage missing Groups and projects section (${JSON.stringify(prov)})`);
+    check(prov.overflow <= 1, `${ctx}: ProviderPage overflows horizontally (${prov.overflow}px)`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
 await runJobs(jobs, TABS);
 const poolDone = Date.now();
 await runJobs(timedJobs, 1);

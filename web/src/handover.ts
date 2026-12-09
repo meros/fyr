@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.45, decision 0013; V0.trans-host-handover, decision 0039: hand a thread over to another profile or host.
 // Pure: the dialog's words, the divider's words, target folder resolution, git limitations, and effective rung.
 import type { HostId } from "./hostid.ts";
-import type { Profile, Project, Thread } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
 import { forProject } from "./new-thread.ts";
 
 type Rung = "resume" | "adopt" | "brief";
@@ -64,10 +64,16 @@ export function rungDone(r: string): string {
   }
 }
 
-/** The profiles a thread can go to on its own host: every other allowed one (decision 0046, V0.provider-policy);
+/** The profiles a thread can go to on its own host: every other allowed one (decision 0046, 0047);
  *  V0.model-choice: one that cannot run is shown, not pickable. */
-export function handoverTargets(t: Thread, profiles: Profile[], project?: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort">): Profile[] {
-  return forProject(profiles, project).filter((p) => p.id !== t.profile);
+export function handoverTargets(
+  t: Thread,
+  profiles: Profile[],
+  project?: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort" | "groupId" | "ownProviders" | "effective">,
+  group?: ProjectGroup,
+  groupProvider?: ProviderPolicy,
+): Profile[] {
+  return forProject(profiles, project, group, groupProvider).filter((p) => p.id !== t.profile);
 }
 
 /** V0.quota-account-out: the other threads on t's host that wait on the same account's quota, the ones one Hand over
@@ -85,9 +91,16 @@ export function accountOutUntil(t: Thread, now: number): number | null {
   return at > now ? at : null;
 }
 
-/** Decision 0039, 0046: on the same host, every other allowed provider; on another host, all allowed providers on that target host. */
-export function handoverTargetsForHost(t: Thread, targetHostId: HostId, profiles: Profile[], project?: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort">): Profile[] {
-  return targetHostId === t.hostId ? handoverTargets(t, profiles, project) : forProject(profiles, project);
+/** Decision 0039, 0046, 0047: on the same host, every other allowed provider; on another host, all allowed providers on that target host. */
+export function handoverTargetsForHost(
+  t: Thread,
+  targetHostId: HostId,
+  profiles: Profile[],
+  project?: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort" | "groupId" | "ownProviders" | "effective">,
+  group?: ProjectGroup,
+  groupProvider?: ProviderPolicy,
+): Profile[] {
+  return targetHostId === t.hostId ? handoverTargets(t, profiles, project, group, groupProvider) : forProject(profiles, project, group, groupProvider);
 }
 
 /** Adjust the source host's plan for a target host and provider (decision 0039). */

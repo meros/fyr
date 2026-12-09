@@ -244,7 +244,45 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       const p = projects.find((x) => x.id === args.id);
       if (!p) return { ok: false, error: "No such project" };
       const patch: Partial<Project> = {};
-      for (const k of ["name", "color", "icon", "profile", "model", "quiet", "quietNow", "quietLift", "priority", "agentSettle"] as const) if (k in args) (patch as Record<string, unknown>)[k] = args[k] ?? undefined;
+      for (const k of ["name", "color", "icon", "profile", "model", "effort", "providers", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"] as const) if (k in args) (patch as Record<string, unknown>)[k] = args[k] ?? undefined;
+      if ("groupId" in args) {
+        patch.groupId = args.groupId ? String(args.groupId) : undefined;
+        patch.groupAt = new Date(clock()).toISOString();
+        if (!patch.groupId) {
+          patch.own = undefined;
+          patch.ownProviders = undefined;
+        }
+      }
+      const nextGroupId = "groupId" in patch ? patch.groupId : p.groupId;
+      const own = { ...(patch.own ?? p.own) };
+      let ownProviders = "ownProviders" in patch ? patch.ownProviders : p.ownProviders;
+      if (nextGroupId) {
+        if ("quiet" in args) own.quiet = true;
+        if ("priority" in args) own.priority = true;
+        if ("agentSettle" in args) own.agentSettle = true;
+        if ("toolApproval" in args) own.toolApproval = true;
+        if ("providers" in args || "profile" in args || "model" in args || "effort" in args) ownProviders = true;
+      }
+      if ("own" in args) {
+        if (!args.own) {
+          own.quiet = own.priority = own.agentSettle = own.toolApproval = false;
+        } else if (typeof args.own === "object") {
+          Object.assign(own, args.own);
+        }
+      }
+      if ("ownProviders" in args) ownProviders = !!args.ownProviders;
+      if ("reset" in args && args.reset) {
+        const list = Array.isArray(args.reset) ? args.reset.map(String) : [String(args.reset)];
+        for (const f of list) {
+          if (f === "all" || f === "quiet") (own.quiet = false), (patch.quiet = undefined);
+          if (f === "all" || f === "priority") (own.priority = false), (patch.priority = undefined);
+          if (f === "all" || f === "agentSettle") (own.agentSettle = false), (patch.agentSettle = undefined);
+          if (f === "all" || f === "toolApproval") (own.toolApproval = false), (patch.toolApproval = undefined);
+          if (f === "all" || f === "providers") (ownProviders = false), (patch.providers = undefined), (patch.profile = undefined), (patch.model = undefined), (patch.effort = undefined);
+        }
+      }
+      patch.own = own.quiet || own.priority || own.agentSettle || own.toolApproval ? own : undefined;
+      patch.ownProviders = ownProviders || undefined;
       // V0.116: a changed value is the owner's; the image's upload or remove too.
       const by = { ...p.by };
       for (const k of ["name", "color"] as const) if (k in args && args[k] !== p[k]) by[k] = "owner";
@@ -344,7 +382,8 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       const folder = args.folder ? expand(String(args.folder)) : undefined;
       const ft = args.threadId ? threads.get(String(args.threadId)) : undefined;
       if (args.threadId && !ft) return { ok: false, error: `no thread ${args.threadId}` };
-      const p = putProject({ id: `p_new${nextId++}`, name, folder, threads: ft ? 1 : 0, lastUsed: new Date(clock()).toISOString(), ...(typeof args.host === "string" && args.host ? { host: args.host } : {}) }); // V0.132
+      const groupId = typeof args.groupId === "string" && args.groupId ? args.groupId : undefined;
+      const p = putProject({ id: `p_new${nextId++}`, name, folder, ...(groupId ? { groupId, groupAt: new Date(clock()).toISOString() } : {}), threads: ft ? 1 : 0, lastUsed: new Date(clock()).toISOString(), ...(typeof args.host === "string" && args.host ? { host: args.host } : {}) }); // V0.132
       if (ft) put(ft, { projectId: p.id, project: p.name });
       return { ok: true, result: { id: p.id } };
     }
