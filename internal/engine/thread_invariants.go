@@ -570,6 +570,12 @@ func (e *Engine) checkThreadLoad() {
 
 // checkSlotQueueInvariant checks that every thread's SlotQueued flag agrees
 // with the slot pool's waiting list right after syncSlotQueue. Call without e.mu.
+//
+// V0.slot-queue-drift-race: the pool is not under e.mu, so another goroutine
+// can queue or admit a thread between this caller's sync and this check.
+// The records then lag until that goroutine's own sync, which is not drift.
+// So the check runs only while the pool's waiting list is still the one the
+// last sync applied; when it has moved, the mover's sync and check follow.
 func (e *Engine) checkSlotQueueInvariant() {
 	if e.Slots == nil {
 		return
@@ -579,6 +585,10 @@ func (e *Engine) checkSlotQueueInvariant() {
 		waiting[h.Owner] = true
 	}
 	e.mu.Lock()
+	if !sameSet(waiting, e.load.syncedWaiting) {
+		e.mu.Unlock()
+		return
+	}
 	now := e.Now()
 	var vs []violation
 	for id, t := range e.threads {
@@ -951,4 +961,17 @@ func cloneViewCopy(v *core.View, threadID string) *core.View {
 	cp := *v
 	cp.Rules = slices.Clone(v.Rules)
 	return &cp
+}
+
+// sameSet reports whether two sets of thread ids hold the same ids.
+func sameSet(a, b map[string]bool) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k := range a {
+		if !b[k] {
+			return false
+		}
+	}
+	return true
 }

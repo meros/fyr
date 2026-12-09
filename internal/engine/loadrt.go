@@ -53,14 +53,18 @@ type loadRT struct {
 	heavyOpenN atomic.Pointer[map[string]int]
 	// gs is the memory guard's state between ticks (V0.guard-tick: internal/guard
 	// decides; the engine keeps it and applies the decisions), under mu.
-	gs           guard.State
-	jobThawed    map[string]time.Time           // under mu: owner → when the guard last thawed its job (V0.sim-fixes: its idle clock starts there)
-	queuedAt     map[string]time.Time           // under mu: when each waiting thread joined the queue (V0.load-tuning)
-	slotOverTold map[string]time.Time           // under mu: owner → the hold already told
-	guardLast    map[string]guardLine           // under mu: the guard's log lines, to say a repeat once a minute
-	guardTrig    time.Time                      // under mu: the PSI trigger's last firing (V0.freeze-fast-class-name)
-	guardEvents  []resource.GuardEvent          // under mu: the guard's last decisions, for the front
-	guardPub     atomic.Pointer[resource.Guard] // atomic: the guard's view, published for readers without mu
+	gs        guard.State
+	jobThawed map[string]time.Time // under mu: owner → when the guard last thawed its job (V0.sim-fixes: its idle clock starts there)
+	queuedAt  map[string]time.Time // under mu: when each waiting thread joined the queue (V0.load-tuning)
+	// syncedWaiting: under mu, the pool's waiting list the last syncSlotQueue
+	// applied to the records; the drift check holds the records to it
+	// (V0.slot-queue-drift-race).
+	syncedWaiting map[string]bool
+	slotOverTold  map[string]time.Time           // under mu: owner → the hold already told
+	guardLast     map[string]guardLine           // under mu: the guard's log lines, to say a repeat once a minute
+	guardTrig     time.Time                      // under mu: the PSI trigger's last firing (V0.freeze-fast-class-name)
+	guardEvents   []resource.GuardEvent          // under mu: the guard's last decisions, for the front
+	guardPub      atomic.Pointer[resource.Guard] // atomic: the guard's view, published for readers without mu
 	// V0.guard-wake (decision 0036 E1): the threads whose new heavy command
 	// the gate held while memory was short, each since when it waits.
 	// V0.gate-release-paced: the guard releases them one at a time;

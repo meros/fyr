@@ -38,7 +38,7 @@
 - `thread-rule-overdue`: an armed rule without a future `RetryAt` still evaluated true with `LastValue=false` after `Tick`'s clock pass.
 - `thread-action-run-stuck`: a pressed `ActionRun` stayed `Running=true` for more than 2 hours.
 - `thread-attention-drift`: `e.last[id]` disagreed with `ComputeWith` after a commit or after `Tick`.
-- `thread-slot-queue-drift`: `t.SlotQueued` disagreed with `Slots.Snapshot().Waiting` right after `syncSlotQueue`.
+- `thread-slot-queue-drift`: `t.SlotQueued` disagreed with `Slots.Snapshot().Waiting` right after `syncSlotQueue`. It is checked only while the pool's waiting list is still the one the last sync applied (V0.slot-queue-drift-race).
 - `thread-phantom-running`, `thread-ghost-running`, `thread-phantom-tasks`, `thread-phantom-decision`, `thread-ghost-decision`, `thread-phantom-outbox`: mismatches between the engine's thread state and `agent.Manager.Inspect()` persisting past a 30-second grace window.
 - `thread-self-wake-churn` (V0.thread-self-wake-churn): the CLI started 3 or more turns by itself within 10 minutes, each of which ended before the model answered (no measured duration, so the adapter's settle timer closed it) or was refused by the provider's quota.
 - `thread-duplicate-send` (V0.thread-invariants-recent-bugs): identical non-empty owner `thread.send` text arrived twice on the same thread within 3 seconds with distinct command ids.

@@ -174,6 +174,11 @@ func (e *Engine) syncSlotQueue() {
 			log.Printf("slot queue %s: %v", id, err)
 		}
 	}
+	// V0.slot-queue-drift-race: recorded after the records are written, so
+	// the drift check never holds a record to a list not yet applied.
+	e.mu.Lock()
+	e.load.syncedWaiting = queued
+	e.mu.Unlock()
 }
 
 // sweepSlots gives back the slots of threads that are gone or held one for
