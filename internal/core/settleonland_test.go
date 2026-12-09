@@ -195,3 +195,110 @@ func TestSettleOnlyWithMerge(t *testing.T) {
 		t.Fatal("settle with a deploy was accepted")
 	}
 }
+
+// startMerge approves the merge ask via auto-merge and returns the EffectRun
+// without landing its result yet.
+func startMerge(t *testing.T, th *Thread, at time.Time) (*Thread, Effect) {
+	t.Helper()
+	th, _, res, err := Reduce(th, &View{}, autoIn("acme/app"), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range res.Effects {
+		if e.Kind == EffectRun {
+			return th, e
+		}
+	}
+	t.Fatalf("no merge effect: %+v", res)
+	return th, Effect{}
+}
+
+// mergeResultNotice is the queued result notice of the merge effect (not the
+// PR's own phase: merged fact notice).
+func mergeResultNotice(th *Thread) *Notice {
+	for i, n := range th.Feed.Queue {
+		if strings.HasPrefix(n.Key, "result:") {
+			return &th.Feed.Queue[i]
+		}
+	}
+	return nil
+}
+
+// V0.merge-settle-land-race (V0.merge-settle, SPEC 5.12): if GitHub reports
+// the PR merged before effect.result lands (consuming c.SettleOnLand first),
+// a succeeded merge with settle: true still stays Next and never wakes the
+// agent; a merge without settle or a failed merge still wakes.
+func TestMergeAskWithSettleObservedMergedBeforeEffectResultDoesNotWake(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	for _, auto := range []bool{false, true} {
+		th := settleAsk(t, true, auto, now)
+		th, ef := startMerge(t, th, now.Add(time.Minute))
+		// Poll observes MERGED before effect.result lands.
+		at := now.Add(2 * time.Minute)
+		th, _, _, err := Reduce(th, &View{}, mergedPR(at), at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Changes[0].SettleOnLand != nil {
+			t.Fatalf("auto=%v: settle intent survived landing", auto)
+		}
+		if auto && th.Settle.At == nil {
+			t.Fatalf("auto=true: thread did not settle on landing")
+		}
+		if !auto && th.SettleAsk == nil {
+			t.Fatalf("auto=false: Settle chip not shown on landing")
+		}
+		// Now effect.result (ok: true) arrives.
+		resAt := at.Add(400 * time.Millisecond)
+		th, _, _, err = Reduce(th, &View{}, Input{Source: FromEffect("fx1"), Kind: KindEffectResult, Thread: "t1",
+			Args: EffectResult{Effect: ef, OK: true, Text: "merged"}}, resAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := mergeResultNotice(th)
+		if n == nil || !strings.Contains(n.What, "succeeded") {
+			t.Fatalf("auto=%v: no merge notice: %+v", auto, th.Feed.Queue)
+		}
+		if n.Urgency == Wake {
+			t.Fatalf("auto=%v: merge success wakes agent after PR already landed: %+v", auto, n)
+		}
+		if th.Feed.wakes(resAt) {
+			t.Fatalf("auto=%v: feed wakes agent: %+v", auto, th.Feed.Queue)
+		}
+	}
+
+	// Control: a merge without settle still wakes even when PR merged first.
+	th := settleAsk(t, false, false, now)
+	th, ef := startMerge(t, th, now.Add(time.Minute))
+	at := now.Add(2 * time.Minute)
+	th, _, _, err := Reduce(th, &View{}, mergedPR(at), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resAt := at.Add(400 * time.Millisecond)
+	th, _, _, err = Reduce(th, &View{}, Input{Source: FromEffect("fx2"), Kind: KindEffectResult, Thread: "t1",
+		Args: EffectResult{Effect: ef, OK: true, Text: "merged"}}, resAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := mergeResultNotice(th); n == nil || n.Urgency != Wake {
+		t.Fatalf("merge without settle must still wake: %+v", th.Feed.Queue)
+	}
+
+	// Control: a failed merge with settle still wakes even if PR was observed merged.
+	th = settleAsk(t, true, false, now)
+	th, ef = startMerge(t, th, now.Add(time.Minute))
+	th, _, _, err = Reduce(th, &View{}, mergedPR(at), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{Source: FromEffect("fx3"), Kind: KindEffectResult, Thread: "t1",
+		Args: EffectResult{Effect: ef, OK: false, Text: "GraphQL: Pull request is not mergeable"}}, resAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !th.Feed.wakes(resAt) {
+		t.Fatalf("failed merge must still wake: %+v", th.Feed.Queue)
+	}
+}

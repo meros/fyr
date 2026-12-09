@@ -40,14 +40,24 @@ func durText(d time.Duration) string {
 	return d.String()
 }
 
-// thenOnLand is the stage the merge req's change waits for, or "".
-func thenOnLand(t *Thread, req *EffectReq) string {
+// thenOnLand is the stage the merge effect's change waits for (still pending,
+// or already consumed by the landing before the effect's result arrived,
+// V0.merge-settle-land-race), or "".
+func thenOnLand(t *Thread, ef Effect) string {
+	req := ef.Request
 	if req == nil || req.Action != FyrMerge {
 		return ""
 	}
 	url, _ := req.Args["pr"].(string)
-	if c := changeByPR(t, url); c != nil && c.ThenOnLand != nil {
+	c := changeByPR(t, url)
+	if c == nil {
+		return ""
+	}
+	if c.ThenOnLand != nil {
 		return c.ThenOnLand.Stage
+	}
+	if ef.Then != "" && c.landed() && !c.Phase.Ended() {
+		return ef.Then
 	}
 	return ""
 }
