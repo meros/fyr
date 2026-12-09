@@ -129,9 +129,10 @@ func reject(code RejectCode, format string, a ...any) *Rejection {
 // Rec is the records one Input reduces: the thread (with its changes and
 // Rules) and the owner's view of it (with the owner's Rules), or a project.
 type Rec struct {
-	T *Thread
-	V *View
-	P *Project
+	T          *Thread
+	V          *View
+	P          *Project
+	ProjectEnv ProjectEnv
 }
 
 // Record names the record an Input kind changes.
@@ -233,6 +234,12 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 // project: fresh for a kind that makes one, else the project args.id names
 // in ps. after is nil when the reduce deleted the project. It is pure.
 func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Time) (before, after *Project, res Result, err error) {
+	return ReduceProjectIn(ps, ProjectEnv{}, fresh, in, now)
+}
+
+// ReduceProjectIn is ReduceProject with the host's project environment
+// (replicated groups and host-local group provider policies, decision 0047).
+func ReduceProjectIn(ps map[string]*Project, env ProjectEnv, fresh *Project, in Input, now time.Time) (before, after *Project, res Result, err error) {
 	k, err := kindOf(in, RecProject)
 	if err != nil {
 		return nil, nil, Result{}, err
@@ -246,7 +253,7 @@ func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Ti
 		before = cur
 	}
 	p := *cur
-	p.Quiet = slices.Clone(cur.Quiet)
+	p.Quiet = cloneQuiet(cur.Quiet)
 	p.By = maps.Clone(cur.By)
 	p.Playbook = slices.Clone(cur.Playbook)
 	if cur.Providers != nil {
@@ -255,7 +262,7 @@ func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Ti
 		cp.Fallback = slices.Clone(cur.Providers.Fallback)
 		p.Providers = &cp
 	}
-	res, err = k.Reduce(Rec{P: &p}, in, now)
+	res, err = k.Reduce(Rec{P: &p, ProjectEnv: env}, in, now)
 	if err != nil {
 		return nil, nil, Result{}, asRejection(err)
 	}

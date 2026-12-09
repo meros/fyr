@@ -4,10 +4,15 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/secrets"
+	"github.com/meros/fyr/internal/store"
 )
 
 // SPEC 0.5 V0.45: where a profile's CLI keeps its sessions.
@@ -58,5 +63,67 @@ func TestProfileAuthKindJSON(t *testing.T) {
 		if strings.Contains(raw, "super-secret-ref") {
 			t.Fatalf("secret leaked in Profile JSON: %s", raw)
 		}
+	}
+}
+
+// Decision 0047, V0.project-groups: provider.update accepts groups alongside
+// projects, and DTO and Profile expose Groups on the wire.
+func TestProviderGroupsUpdateAndDTO(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "fyr.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	reg := &Registry{
+		DB:      st,
+		Secrets: secrets.Files(filepath.Join(dir, "secrets")),
+		Home:    dir,
+	}
+	if err := reg.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if r := reg.Run(api.Cmd{
+		CommandID: "c1",
+		Action:    "provider.create",
+		Args: core.Args{
+			"id":     "work-claude",
+			"name":   "Work Claude",
+			"kind":   "claude-account",
+			"groups": []any{"g_acme", " g_acme ", "g_beta"},
+		},
+	}); !r.OK {
+		t.Fatalf("provider.create failed: %+v", r)
+	}
+	list := reg.List()
+	if len(list) != 1 || !slices.Equal(list[0].Groups, []string{"g_acme", "g_beta"}) {
+		t.Fatalf("DTO.Groups = %v, want [g_acme g_beta]", list[0].Groups)
+	}
+	profs := reg.Profiles()
+	if len(profs) != 1 || !slices.Equal(profs[0].Groups, []string{"g_acme", "g_beta"}) {
+		t.Fatalf("Profile.Groups = %v, want [g_acme g_beta]", profs[0].Groups)
+	}
+
+	// provider.update changes groups and clears when given empty list.
+	if r := reg.Run(api.Cmd{
+		CommandID: "c2",
+		Action:    "provider.update",
+		Args:      core.Args{"id": "work-claude", "groups": []any{"g_acme"}},
+	}); !r.OK {
+		t.Fatalf("provider.update failed: %+v", r)
+	}
+	if got := reg.List()[0].Groups; !slices.Equal(got, []string{"g_acme"}) {
+		t.Fatalf("updated DTO.Groups = %v, want [g_acme]", got)
+	}
+	if r := reg.Run(api.Cmd{
+		CommandID: "c3",
+		Action:    "provider.update",
+		Args:      core.Args{"id": "work-claude", "groups": []any{}},
+	}); !r.OK {
+		t.Fatalf("provider.update clear failed: %+v", r)
+	}
+	if got := reg.List()[0].Groups; len(got) != 0 {
+		t.Fatalf("cleared DTO.Groups = %v, want empty", got)
 	}
 }

@@ -331,6 +331,9 @@ func (f *Front) frontState(w http.ResponseWriter, r *http.Request) {
 	if ms := f.shownMarksLocked(); len(ms) > 0 { // V0.171: by host install id
 		out["hostMarks"] = ms
 	}
+	if gs := f.shownGroupsLocked(); len(gs) > 0 { // decision 0047: live replicated project groups
+		out["projectGroups"] = gs
+	}
 	b, err := json.Marshal(out)
 	f.mu.Unlock()
 	if err != nil {
@@ -364,6 +367,10 @@ func (f *Front) frontCommandRoute(w http.ResponseWriter, r *http.Request) {
 		f.orderCommand(w, c.CommandID, c.Args)
 	case KindHostMark: // V0.171: keyed by install id already
 		f.hostMarkCommand(w, c.CommandID, c.Args)
+	case KindProjectGroupSave: // decision 0047: replicated project groups
+		f.projectGroupSaveCommand(w, c.CommandID, c.Args)
+	case KindProjectGroupDelete:
+		f.projectGroupDeleteCommand(w, c.CommandID, c.Args)
 	case KindProjectLink: // decision 0034: by ref
 		f.projectLinkCommand(w, c.CommandID, c.Args)
 	case KindProjectUnlink:

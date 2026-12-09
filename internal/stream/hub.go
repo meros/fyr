@@ -20,6 +20,10 @@ const (
 	FrameHostOrder = "hostOrder"
 	// FrameHostMarks are the owner's host marks (V0.171), as a host keeps them.
 	FrameHostMarks = "hostMarks"
+	// FrameProjectGroups are the replicated project groups (decision 0047).
+	FrameProjectGroups = "projectGroups"
+	// FrameGroupProviders are this host's host-local group provider policies (decision 0047).
+	FrameGroupProviders = "groupProviders"
 	// FrameAgentMark is this host's own agent's mark (V0.208).
 	FrameAgentMark = "agentMark"
 	// FrameUpdate is this host's update state (V0.host-updates).

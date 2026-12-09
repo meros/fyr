@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS views(user TEXT NOT NULL, entity TEXT NOT NULL, data 
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, at TEXT NOT NULL, result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS project_groups(id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS group_providers(group_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 DROP TABLE IF EXISTS workspaces; -- V0.55: workspaces are gone (decision 0017)
 CREATE TABLE IF NOT EXISTS providers(id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, thread TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, result TEXT NOT NULL DEFAULT '', at TEXT NOT NULL);
@@ -463,6 +465,115 @@ func (s *Store) Projects() ([]*core.Project, error) {
 
 func (tx *Tx) DeleteProject(id string) error {
 	_, err := tx.tx.Exec(`DELETE FROM projects WHERE id=?`, id)
+	return err
+}
+
+// PutProjectGroup stores or replaces a replicated project group (including
+// tombstones, decision 0047).
+func (tx *Tx) PutProjectGroup(g *core.ProjectGroup) error {
+	b, _ := json.Marshal(g)
+	_, err := tx.tx.Exec(`INSERT INTO project_groups(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, g.ID, string(b))
+	return err
+}
+
+// DeleteProjectGroup removes a pruned project group tombstone.
+func (tx *Tx) DeleteProjectGroup(id string) error {
+	_, err := tx.tx.Exec(`DELETE FROM project_groups WHERE id=?`, id)
+	return err
+}
+
+// ProjectGroups returns all stored project groups (live and tombstones).
+func (s *Store) ProjectGroups() ([]*core.ProjectGroup, error) {
+	rows, err := s.db.Query(`SELECT data FROM project_groups`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*core.ProjectGroup
+	for rows.Next() {
+		var d string
+		if err := rows.Scan(&d); err != nil {
+			return nil, err
+		}
+		g := &core.ProjectGroup{}
+		if err := json.Unmarshal([]byte(d), g); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
+// PutGroupProvider stores or clears a host-local provider policy for groupID
+// (decision 0047). A nil or empty policy deletes the row.
+func (tx *Tx) PutGroupProvider(groupID string, pol *core.ProviderPolicy) error {
+	if pol == nil || pol.IsEmpty() {
+		return tx.DeleteGroupProvider(groupID)
+	}
+	b, _ := json.Marshal(pol)
+	_, err := tx.tx.Exec(`INSERT INTO group_providers(group_id,data) VALUES(?,?) ON CONFLICT(group_id) DO UPDATE SET data=excluded.data`, groupID, string(b))
+	return err
+}
+
+// DeleteGroupProvider removes a host-local group provider policy.
+func (tx *Tx) DeleteGroupProvider(groupID string) error {
+	_, err := tx.tx.Exec(`DELETE FROM group_providers WHERE group_id=?`, groupID)
+	return err
+}
+
+// GroupProviders returns this host's host-local group provider policies keyed
+// by group id (decision 0047).
+func (s *Store) GroupProviders() (map[string]*core.ProviderPolicy, error) {
+	rows, err := s.db.Query(`SELECT group_id, data FROM group_providers`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*core.ProviderPolicy{}
+	for rows.Next() {
+		var id, d string
+		if err := rows.Scan(&id, &d); err != nil {
+			return nil, err
+		}
+		pol := &core.ProviderPolicy{}
+		if err := json.Unmarshal([]byte(d), pol); err != nil {
+			return nil, err
+		}
+		out[id] = pol
+	}
+	return out, rows.Err()
+}
+
+// StoredProvider is one row of the providers table read inside a transaction.
+type StoredProvider struct {
+	ID   string
+	Pos  int
+	Data []byte
+}
+
+// Providers reads all provider rows inside tx in position order.
+func (tx *Tx) Providers() ([]StoredProvider, error) {
+	rows, err := tx.tx.Query(`SELECT id, pos, data FROM providers ORDER BY pos, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StoredProvider
+	for rows.Next() {
+		var sp StoredProvider
+		var d string
+		if err := rows.Scan(&sp.ID, &sp.Pos, &d); err != nil {
+			return nil, err
+		}
+		sp.Data = []byte(d)
+		out = append(out, sp)
+	}
+	return out, rows.Err()
+}
+
+// PutProvider stores a provider's JSON inside tx.
+func (tx *Tx) PutProvider(id string, pos int, data []byte) error {
+	_, err := tx.tx.Exec(`INSERT INTO providers(id,pos,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET pos=excluded.pos, data=excluded.data`, id, pos, string(data))
 	return err
 }
 

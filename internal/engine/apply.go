@@ -285,7 +285,7 @@ func (e *Engine) commit(s *staged, show bool) {
 		e.threads[t.ID] = t
 		return
 	}
-	if s.cur.ProjectID != t.ProjectID || e.projects[t.ProjectID].Rank() != e.ProjectRank(t.ID) {
+	if s.cur.ProjectID != t.ProjectID || e.resolveProjectByIDLocked(t.ProjectID).Rank() != e.ProjectRank(t.ID) {
 		e.threads[t.ID] = t
 		e.publishRanksLocked() // V0.project-priority: a new thread, or one filed elsewhere
 	}

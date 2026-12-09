@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/notify"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/principal"
@@ -164,6 +165,8 @@ type Front struct {
 	hosts hostOrder
 	// marks are the owner's host marks as this front last set them (V0.171).
 	marks hostMarks
+	// groups are the replicated project groups including tombstones (decision 0047).
+	groups map[string]core.ProjectGroup
 	// linkSync: shared values of linked projects already sent (decision 0034).
 	linkSync map[string]bool
 }
@@ -238,7 +241,8 @@ func New(opt Options, hosts []HostConfig) *Front {
 	f.loadOrder()
 	f.loadPins()
 	f.loadHostOrder()
-	f.loadHostMarks() // V0.171
+	f.loadHostMarks()     // V0.171
+	f.loadProjectGroups() // decision 0047
 	f.loadPending(time.Now())
 	for _, h := range hosts {
 		if l := f.newLink(h); l != nil {

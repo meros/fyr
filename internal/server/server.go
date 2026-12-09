@@ -524,6 +524,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Now: time.Now().UTC(), User: core.Owner, BuildID: s.BuildID, Host: s.hostName(), HostID: s.ID, HostOrder: s.hostOrder(), Machine: machine.Kind(), OS: machine.OS(), HostMarks: s.hostMarks(), AgentMark: s.agentMark(), Update: s.updateState(),
 		Threads: threads, Actions: acts, Profiles: profiles, Projects: projects, Index: index,
 		Partial: partial, Deploy: s.Engine.DeployState(time.Now()), Stall: s.Engine.StallState(time.Now()), Trains: trainsOrNil(s.Engine.TrainState()), Freeze: freezeOrNil(s.Engine.FreezeAll()),
+		ProjectGroups: s.projectGroups(), GroupProviders: s.groupProviders(),
 	})
 }
 
@@ -1287,6 +1288,26 @@ func trainsOrNil(ts []engine.Train) any {
 		return nil
 	}
 	return ts
+}
+
+// projectGroups is this host's replicated project groups (including tombstones
+// for cross-host sync, decision 0047), or nil when none exist.
+func (s *Server) projectGroups() []core.ProjectGroup {
+	gs := s.Engine.ProjectGroups()
+	if len(gs) == 0 {
+		return nil
+	}
+	return gs
+}
+
+// groupProviders is this host's host-local group provider policies (decision
+// 0047), or nil when none are configured.
+func (s *Server) groupProviders() map[string]core.ProviderPolicy {
+	gps := s.Engine.GroupProviders()
+	if len(gps) == 0 {
+		return nil
+	}
+	return gps
 }
 
 // freezeOrNil is the host's freeze of all work for GET /api/state, nil when

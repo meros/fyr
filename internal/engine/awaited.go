@@ -98,6 +98,21 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(500, err.Error())
 		}
 		reply.Result = kept
+	case hostkinds.EffectProjectGroupsSet: // decision 0047: replicated project groups, per-group LWW
+		gs, _ := ef.Request.Args["groups"].([]core.ProjectGroup)
+		kept, err := e.setProjectGroups(gs)
+		if err != nil {
+			return fail(500, err.Error())
+		}
+		reply.Result = map[string]any{"groups": kept}
+	case hostkinds.EffectProjectGroupSetProviders: // decision 0047: host-local group provider policy
+		gid, _ := ef.Request.Args["groupId"].(string)
+		pol, _ := ef.Request.Args["policy"].(*core.ProviderPolicy)
+		res, status, err := e.setGroupProviders(gid, pol)
+		if err != nil {
+			return fail(status, err.Error())
+		}
+		reply.Result = res
 	case core.EffectJobReset: // decision 0029 S3: the owner's Reset of a learned class
 		c, _ := ef.Request.Args["class"].(string)
 		if e.JobReset == nil || !e.JobReset(c) {

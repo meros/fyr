@@ -135,6 +135,9 @@ type Project struct {
 	// Repo is the folder's normalised git origin, read from its .git/config;
 	// the client suggests linking projects that have the same (decision 0034).
 	Repo string `json:"repo,omitempty"`
+	// Effective holds the resolved policy values when the project belongs to a
+	// group (decision 0047), alongside raw groupId/own/ownProviders.
+	Effective *core.ResolvedProject `json:"effective,omitempty"`
 }
 
 // State is GET /api/state (docs/API-v0.md). A host fills it with its own
@@ -195,6 +198,12 @@ type State[T, P, F any] struct {
 	// Freeze: on a host, the owner's freeze of all work on it (V0.freeze-all):
 	// {on, since}; nil when none holds.
 	Freeze any `json:"freeze,omitempty"`
+	// ProjectGroups are the replicated project groups (decision 0047):
+	// includes tombstones on host /api/state for cross-host catch-up.
+	ProjectGroups []core.ProjectGroup `json:"projectGroups,omitempty"`
+	// GroupProviders are this host's host-local group provider policies keyed
+	// by group id (decision 0047).
+	GroupProviders map[string]core.ProviderPolicy `json:"groupProviders,omitempty"`
 }
 
 // Action is an owner action as clients list it.
@@ -237,6 +246,9 @@ type Host struct {
 	OS      string `json:"os,omitempty"`
 	// Link is how the front reaches the host (decision 0031 2.7, 0030 5b).
 	Link *Link `json:"link,omitempty"`
+	// GroupProviders are the host's host-local provider policies keyed by
+	// group id (decision 0047).
+	GroupProviders map[string]core.ProviderPolicy `json:"groupProviders,omitempty"`
 }
 
 // Link is the state of the front's link to one host.
