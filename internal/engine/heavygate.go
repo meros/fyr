@@ -103,7 +103,10 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 			e.noteAdmitted(c) // V0.subagent-admission
 			if rerun {
 				e.mu.Lock()
-				delete(e.load.rerunWait, c.Thread)
+				if _, ok := e.load.rerunWait[c.Thread]; ok {
+					delete(e.load.rerunWait, c.Thread)
+					e.saveRerunWaitLocked()
+				}
 				e.mu.Unlock()
 				log.Printf("guard: rerun admitted thread=%s class=%q", c.Thread, entry)
 			}
