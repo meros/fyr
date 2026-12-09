@@ -74,6 +74,9 @@ def main():
     notice_example = {}
     wake_notice = collections.Counter()  # notice template -> short runs it started
     prods, asks, merges, effects, holds, failures = [], [], [], [], [], []
+    # V0.foreground-command-quiet: every red task line the owner saw, so a red line for something
+    # that did not fail (a command's exit code, a stopped wait) stands out by its type and summary.
+    red_tasks = []
     last_user = {}  # thread -> (template list, at) of the last user event
     run_start = {}
     active = set()
@@ -117,7 +120,7 @@ def main():
             f = d.get("failure")
             if f:
                 failures.append((at, subj, f.get("class", ""), (f.get("message") or "")[:120]))
-            if st and st[2] and st[2][0] and d.get("durationMs", 10**9) < SHORT_WAKE_MS and (t - st[2][1]).total_seconds() < 120:
+            if st and st[2] and st[2][0] and (d.get("durationMs") or 10**9) < SHORT_WAKE_MS and (t - st[2][1]).total_seconds() < 120:
                 wasted += 1
                 for tp in st[2][0]:
                     wake_notice[tp] += 1
@@ -128,6 +131,8 @@ def main():
             o, kind = opened.pop(d["id"])
             who = "auto" if d.get("auto") else ("not asked" if str(d.get("answer", "")).startswith("Not asked") else "owner")
             waits[(kind, who)].append((t - o).total_seconds() / 60)
+        elif typ == "task" and d.get("kind") == "ended" and d.get("status") == "failed":
+            red_tasks.append((at, subj, d.get("type") or "?", (d.get("summary") or d.get("description") or "")[:120]))
         elif typ == "textAsk.nudged":
             asks.append((at, subj, (d.get("question") or "")[:140]))
         elif typ == "merge.refused":
@@ -195,6 +200,7 @@ def main():
         "unasked_question_nudges": len(asks),
         "merge_refusals_or_not_asked": len(merges),
         "holds_and_freezes": len(holds),
+        "red_task_lines": len(red_tasks),
         "prs_merged": len(lead),
         "pr_lead_hours_median": med(lead),
         "decision_wait_minutes_median": {f"{k[0]}/{k[1]}": (len(v), med(v)) for k, v in sorted(waits.items())},
@@ -209,6 +215,8 @@ def main():
         "unasked_question_nudges": asks,
         "merge_refusals": merges,
         "failed_effects": effects,
+        "red_task_lines": red_tasks,
+        "red_task_lines_by_type": collections.Counter(r[2] for r in red_tasks).most_common(),
         "holds": collections.Counter(h[1] for h in holds).most_common(15),
         "hold_reasons": collections.Counter(re.sub(r"\d+", "·", h[2])[:90] for h in holds).most_common(10),
         "run_failures": collections.Counter((f[2], f[3][:60]) for f in failures).most_common(10),
@@ -246,6 +254,11 @@ def main():
     p(f"\n## Failed effects ({len(effects)})")
     for at, tid, act, why in effects:
         p(f"- {at[:16]} {tid} {act}: {why}")
+    p(f"\n## Red task lines ({len(red_tasks)}): judge each, a real failure or a false-failure")
+    for ty, n in out["red_task_lines_by_type"]:
+        p(f"- {n} · type {ty}")
+    for at, tid, ty, what in red_tasks[:40]:
+        p(f"  - {at[:16]} {tid} [{title(tid)}] {ty}: {what}")
     p("\n## Holds and freezes by thread")
     for tid, n in out["holds"]:
         p(f"- {n} · {tid} [{title(tid)}]")

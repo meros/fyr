@@ -61,6 +61,8 @@ test("task events become log lines", () => {
   assert.equal(taskEventText({ kind: "started", description: "Design mobile" }), "Agent started: Design mobile");
   assert.equal(taskEventText({ kind: "ended", description: "Design mobile", status: "completed", summary: "Design delivered" }), "Agent finished: Design delivered");
   assert.equal(taskEventText({ kind: "ended", description: "Build", status: "failed" }), "Agent failed: Build");
+  // V0.foreground-command-quiet: a background command is a command, never an agent.
+  assert.equal(taskEventText({ kind: "ended", type: "local_bash", description: "Build", status: "failed" }), "Command failed: Build");
 });
 
 // SPEC 0.5 V0.21: the live line while a thread works, the same on desktop and phone:

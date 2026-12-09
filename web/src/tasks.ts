@@ -137,13 +137,15 @@ export function workingLine(t: Thread, now?: number): string {
 }
 
 /** The log line for a `task` event. */
-export function taskEventText(d: { kind?: string; description?: string; status?: string; summary?: string; minutes?: number }): string {
-  const what = d.description || "agent";
-  if (d.kind === "started") return `Agent started: ${what}`;
+export function taskEventText(d: { kind?: string; type?: string; description?: string; status?: string; summary?: string; minutes?: number }): string {
+  // V0.foreground-command-quiet: a background command is named a command, never an agent.
+  const noun = d.type === "local_bash" ? "Command" : "Agent";
+  const what = d.description || noun.toLowerCase();
+  if (d.kind === "started") return `${noun} started: ${what}`;
   if (d.kind === "quiet") return `No CPU use for ${d.minutes ?? 0} min while waiting for ${what}. The agent was asked to check.`;
   if (d.kind === "reportLost") return `No report from ${what} after ${d.minutes ?? 0} min: it will not come. The agent was told.`;
   const verb = d.status === "failed" ? "failed" : d.status === "stopped" ? "stopped" : "finished";
-  return `Agent ${verb}: ${d.summary || what}`;
+  return `${noun} ${verb}: ${d.summary || what}`;
 }
 
 /** SPEC 0.5 V0.21: the live line under a working thread, desktop and phone. */

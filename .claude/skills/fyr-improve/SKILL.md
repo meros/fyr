@@ -41,6 +41,7 @@ python3 -I .claude/skills/fyr-improve/signals.py --since ${WINDOW:-24h} --json >
 - unasked-question nudges;
 - merge refusals and merge asks that were not shown;
 - failed effects;
+- red task lines ("Agent failed", "Command failed") by task type;
 - holds and freezes;
 - run failures;
 - threads with many PRs or repos;
@@ -74,6 +75,7 @@ Group the events by root cause, not by thread. Most kinds hurt one goal mainly; 
 
 - **Clarity:**
   - **wrong-state:** a row or chip says something false.
+  - **false-failure:** a red line, icon or failed state for something that did not fail (a command's exit code the agent expected, a wait that was stopped on purpose). The scorecard's red task lines lead here; an unknown type (`?`) is a line from before V0.foreground-command-quiet.
   - **wrong-row-info:** the row shows the wrong PR, a stale summary or a bad title.
   - **hidden-wait:** a wait whose reason the owner can't see.
   - **interrupt:** something took focus while the owner typed.
