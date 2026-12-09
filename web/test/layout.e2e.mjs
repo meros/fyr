@@ -2723,7 +2723,7 @@ try {
   check(ro.cmds.length === 1 && JSON.stringify(ro.cmds[0].models) === JSON.stringify(["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"]) && ro.focus === "Move Sonnet 5.5, 1 of 3", `V0.119 desktop: Alt+↑ on a grip does not move the model (${JSON.stringify(ro)})`);
   // Esc on a sub-page goes to its list and focuses the row it came from; Esc again closes Settings.
   await key("Escape");
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers'`, { soft: true });
+  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers' && document.activeElement?.dataset?.sub === 'claude'`, { soft: true });
   const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.sub ?? '' })`);
   check(esc.page === "providers" && esc.focus === "claude", `V0.119 desktop: Esc on a provider does not go back to its row (${JSON.stringify(esc)})`);
   await key("Escape");
@@ -8007,6 +8007,7 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
     check(s0.w === 372 && s0.now === 372 && s0.min === 280 && s0.max === 640 && s0.stored === null, `${ctx}: the default is wrong (${JSON.stringify(s0)})`);
 
     // 2. A drag is live, past the iframe that previews are, with nothing selected; the width is kept at the release.
+    await waitFor(`[...document.querySelectorAll('.th img')].every((i) => i.complete)`, { soft: true });
     await evaluate(`document.querySelector('.th .pv.html iframe').scrollIntoView({ block: 'center' })`);
     await settle();
     const fy = await evaluate(`(() => { const r = document.querySelector('.th .pv.html iframe').getBoundingClientRect(); return Math.round(r.top + r.height / 2); })()`);
@@ -8018,8 +8019,10 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
     check((await evaluate(lrzState)).now === 472, `${ctx}: aria-valuenow does not follow the drag`);
     await drag(1100, hy); // past the maximum: the pointer is now over the preview
     check(await widthIs(640), `${ctx}: a drag past the maximum is not stopped there (${JSON.stringify(await evaluate(lrzState))})`);
+    const ovY = await evaluate(`(() => { const f = document.querySelector('.th .pv.html iframe'); f.scrollIntoView({ block: 'center' }); const r = f.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })()`);
+    await drag(1100, ovY);
     const over = await evaluate(`(() => { const f = document.querySelector('.th .pv.html iframe'), r = f.getBoundingClientRect(), cs = getComputedStyle(document.body);
-      return { inside: r.left <= 1100 && r.right >= 1100 && r.top <= ${hy} && r.bottom >= ${hy}, hit: document.elementFromPoint(1100, ${hy})?.tagName, pe: getComputedStyle(f).pointerEvents, select: cs.userSelect, cursor: cs.cursor, text: String(getSelection()) }; })()`);
+      return { inside: r.left <= 1100 && r.right >= 1100 && r.top <= ${ovY} && r.bottom >= ${ovY}, hit: document.elementFromPoint(1100, ${ovY})?.tagName, pe: getComputedStyle(f).pointerEvents, select: cs.userSelect, cursor: cs.cursor, text: String(getSelection()) }; })()`);
     check(over.inside && over.hit !== "IFRAME" && over.pe === "none", `${ctx}: an iframe can take the pointer during a drag (${JSON.stringify(over)})`);
     check(over.select === "none" && over.text === "" && over.cursor === "col-resize", `${ctx}: a drag can select text or loses its cursor (${JSON.stringify(over)})`);
     await drag(hx + 100, hy);
