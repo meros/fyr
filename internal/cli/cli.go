@@ -215,6 +215,10 @@ type ReattachState struct {
 	Model     string
 	Running   bool
 	Queued    []QueuedMessage
+	// Reads is what the session said when it started (decision 0048): a
+	// reattached ACP session does not shake hands again, so it learns from
+	// the thread whether it steers (V0.agy-prompt-steer).
+	Reads Reads
 	// AllowedTools are the launch's AllowedTools: the tools the adapter
 	// answers itself instead of asking. They are not part of the ACP
 	// handshake, so an adapter that reattaches without them asks the owner

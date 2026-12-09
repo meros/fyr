@@ -62,41 +62,55 @@ func (c *acpSession) request(ctx context.Context, method string, params cli.Msg)
 // true, read() records the response's runner seq in c.unacked and returns it so
 // the caller can attach it to the emitted result message (V0.agy-reattach-queue).
 func (c *acpSession) requestOn(ctx context.Context, method string, params cli.Msg, holdSeq bool, onWritten func()) (cli.Msg, int64, error) {
+	wait, err := c.writeRequest(method, params, holdSeq)
+	if err != nil {
+		return nil, 0, err
+	}
+	if onWritten != nil {
+		onWritten()
+	}
+	return wait(ctx)
+}
+
+// writeRequest writes a request and returns the wait for its answer, so a
+// caller can order writes under its own lock (V0.agy-prompt-steer).
+func (c *acpSession) writeRequest(method string, params cli.Msg, holdSeq bool) (func(context.Context) (cli.Msg, int64, error), error) {
 	idNum := c.seq.Add(1)
 	idKey := strconv.FormatInt(idNum, 10)
 	ch := make(chan rpcResp, 1)
 	c.pmu.Lock()
 	c.pending[idKey] = pendingReq{ch: ch, holdSeq: holdSeq}
 	c.pmu.Unlock()
-	defer func() {
+	drop := func() {
 		c.pmu.Lock()
 		delete(c.pending, idKey)
 		c.pmu.Unlock()
-	}()
+	}
 	req := cli.Msg{"jsonrpc": "2.0", "id": idNum, "method": method}
 	if params != nil {
 		req["params"] = params
 	}
 	if err := c.Write(req); err != nil {
-		return nil, 0, err
+		drop()
+		return nil, err
 	}
-	if onWritten != nil {
-		onWritten()
-	}
-	select {
-	case r, open := <-ch:
-		if !open {
+	return func(ctx context.Context) (cli.Msg, int64, error) {
+		defer drop()
+		select {
+		case r, open := <-ch:
+			if !open {
+				return nil, 0, fmt.Errorf("process exited before %s was answered", method)
+			}
+			if r.err != nil {
+				return nil, r.seq, r.err
+			}
+			return r.result, r.seq, nil
+		case <-c.readDone:
 			return nil, 0, fmt.Errorf("process exited before %s was answered", method)
+		case <-ctx.Done():
+			return nil, 0, fmt.Errorf("%s: %w", method, ctx.Err())
 		}
-		if r.err != nil {
-			return nil, r.seq, r.err
-		}
-		return r.result, r.seq, nil
-	case <-c.readDone:
-		return nil, 0, fmt.Errorf("process exited before %s was answered", method)
-	case <-ctx.Done():
-		return nil, 0, fmt.Errorf("%s: %w", method, ctx.Err())
-	}
+	}, nil
 }
 
 func (c *acpSession) notify(method string, params cli.Msg) error {

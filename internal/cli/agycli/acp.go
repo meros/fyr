@@ -13,32 +13,36 @@ import (
 )
 
 type acpSpec struct {
-	Binary               string
-	Args                 []string
-	Dir                  string
-	Env                  []string
-	Log                  io.Writer
-	Cgroup               string
-	Wrap                 []string
-	Runner               *runner.Client
-	ID                   string
-	Key                  string
-	Meta                 []byte
-	SessionID            string
-	Resume               bool
-	Model                string
-	Effort               string
-	PermissionMode       string
-	SystemPrompt         string
-	AddDirs              []string
-	MCPServers           []cli.Msg
-	AllowedTools         []string
-	DisallowedTools      []string
-	AppDataDir           string
-	Cleanup              func()
-	ReattachRunning      bool
-	ReattachQueued       []cli.QueuedMessage
-	ReattachTasks        []cli.Task
+	Binary          string
+	Args            []string
+	Dir             string
+	Env             []string
+	Log             io.Writer
+	Cgroup          string
+	Wrap            []string
+	Runner          *runner.Client
+	ID              string
+	Key             string
+	Meta            []byte
+	SessionID       string
+	Resume          bool
+	Model           string
+	Effort          string
+	PermissionMode  string
+	SystemPrompt    string
+	AddDirs         []string
+	MCPServers      []cli.Msg
+	AllowedTools    []string
+	DisallowedTools []string
+	AppDataDir      string
+	Cleanup         func()
+	ReattachRunning bool
+	ReattachQueued  []cli.QueuedMessage
+	ReattachTasks   []cli.Task
+	// Steers: the agent reads a session/prompt sent during a turn as a steer
+	// (V0.agy-prompt-steer); Initialize learns it from the agent's version,
+	// a reattach from the thread.
+	Steers               bool
 	SettleDelay          time.Duration
 	SubagentPollInterval time.Duration
 }
@@ -57,8 +61,11 @@ type acpSession struct {
 
 	// Session + turn + prompt queue state.
 	// Lock order: emitMu -> mu (never mu -> emitMu).
-	emitMu          sync.Mutex
-	mu              sync.Mutex
+	emitMu sync.Mutex
+	mu     sync.Mutex
+	// promptMu orders the writes of session/prompt with their numbers
+	// (V0.agy-prompt-steer). Lock order: promptMu -> mu.
+	promptMu        sync.Mutex
 	sessionID       string
 	currentModel    string
 	currentEffort   string
@@ -82,6 +89,24 @@ type acpSession struct {
 	bgTools         map[string]bgTool
 	openPerms       map[string]bool
 	reattachActive  bool
+
+	// Steering (V0.agy-prompt-steer): a message sent during a turn goes out
+	// as another session/prompt. The agent answers the open prompt end_turn
+	// at once and carries the turn on under the new one, so only the newest
+	// prompt's answer ends the turn. promptGen numbers the prompts, newest
+	// is the one that ends it, answers brings each prompt's answer to the
+	// worker, turnCommands are the messages the turn took, accepted the
+	// steers the agent has not read yet (it reads one when the step it is
+	// on ends: the output after the next usage_update), and stepEnded says
+	// such a usage_update came.
+	steers       bool
+	promptGen    uint64
+	newest       uint64
+	answers      chan promptAnswer
+	turnCommands []string
+	accepted     []string
+	stepEnded    bool
+	turnStart    time.Time
 
 	// Subagent tracking and live transcript tailing (V0.agy-subagents).
 	appDataDir      string
@@ -176,6 +201,8 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 		settleDelay:     settleDelay,
 		reattachActive:  reattached && s.ReattachRunning,
 		qCh:             make(chan struct{}, 1),
+		steers:          s.Steers,
+		answers:         make(chan promptAnswer, 16),
 		readDone:        make(chan struct{}),
 		workerDone:      make(chan struct{}),
 		out:             make(chan cli.Batch, 256),

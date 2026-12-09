@@ -304,6 +304,7 @@ func (Adapter) ReattachSession(p runner.Pipe, state cli.ReattachState, log io.Wr
 		SessionID:       state.SessionID,
 		Model:           state.Model,
 		ReattachRunning: state.Running,
+		Steers:          state.Reads == cli.ReadsAtStep,
 		ReattachQueued:  state.Queued,
 		AllowedTools:    state.AllowedTools,
 		DisallowedTools: state.DisallowedTools,

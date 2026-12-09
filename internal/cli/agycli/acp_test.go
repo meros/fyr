@@ -118,7 +118,7 @@ func runFakeACP() {
 		case "initialize":
 			write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{
 				"protocolVersion": 1,
-				"agentInfo":       map[string]any{"name": "Fake AGY ACP", "version": "1.5.13"},
+				"agentInfo":       map[string]any{"name": "Fake AGY ACP", "version": fakeVersion()},
 			}})
 		case "session/new", "session/resume":
 			if method == "session/resume" {
@@ -234,6 +234,43 @@ func runFakeACP() {
 					"update":    map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "mcp:" + choice}},
 				}})
 				write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "end_turn"}})
+			case text == "steerable":
+				// V0.agy-prompt-steer, as agy 1.5.26 does: a prompt sent
+				// during the turn answers this one end_turn at once; the agent
+				// ends the step it is on (usage_update), follows the steer in
+				// its next reply, and answers the steer's prompt at the end.
+				update := func(u map[string]any) {
+					write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": sid, "update": u}})
+				}
+				update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "before"}})
+				for sc.Scan() {
+					var m2 map[string]any
+					if json.Unmarshal(sc.Bytes(), &m2) != nil {
+						continue
+					}
+					if m2["method"] == "session/cancel" {
+						write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "cancelled"}})
+						break
+					}
+					if m2["method"] != "session/prompt" {
+						continue
+					}
+					var steer string
+					p2, _ := m2["params"].(map[string]any)
+					blocks, _ := p2["prompt"].([]any)
+					for _, x := range blocks {
+						if b, _ := x.(map[string]any); b["type"] == "text" {
+							steer += fmt.Sprint(b["text"])
+						}
+					}
+					write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "end_turn"}})
+					update(map[string]any{"sessionUpdate": "usage_update", "used": 100, "size": 1000})
+					update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "steered:" + steer}})
+					update(map[string]any{"sessionUpdate": "usage_update", "used": 200, "size": 1000})
+					write(map[string]any{"jsonrpc": "2.0", "id": m2["id"], "result": map[string]any{"stopReason": "end_turn",
+						"usage": map[string]any{"inputTokens": 10, "outputTokens": 5, "totalTokens": 15}}})
+					break
+				}
 			case text == "slow":
 				// Wait for session/cancel notification.
 				for sc.Scan() {
@@ -258,6 +295,15 @@ func runFakeACP() {
 			}
 		}
 	}
+}
+
+// fakeVersion is the agy release the fake plays (FYR_FAKE_AGY_VERSION):
+// 1.5 and later steer with a prompt sent during a turn (V0.agy-prompt-steer).
+func fakeVersion() string {
+	if v := os.Getenv("FYR_FAKE_AGY_VERSION"); v != "" {
+		return v
+	}
+	return "1.5.13"
 }
 
 func fakeLaunch(t *testing.T) cli.Launch {
@@ -464,6 +510,9 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 
 func TestACPQueueCancelAndInterrupt(t *testing.T) {
 	l := fakeLaunch(t)
+	// An agy that queues a message sent during a turn (before 1.5); one that
+	// steers is TestACPSteerReadsAtTheNextStep.
+	l.Env = append(l.Env, "FYR_FAKE_AGY_VERSION=1.4.2")
 	sess, err := Adapter{}.Start(l, cli.Handlers{})
 	if err != nil {
 		t.Fatal(err)
