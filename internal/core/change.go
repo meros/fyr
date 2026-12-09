@@ -592,9 +592,9 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	if !(phase == PhaseLanded && c.Phase == PhaseLive) {
 		setPhase(t, c, phase, ByObserved, now)
 	}
-	if !p.Open() && p.State != PRMissing {
+	if !p.Open() {
 		// A train's word is about an open PR's place in it (V0.train-home):
-		// a merged or closed PR no longer shows "train failed".
+		// a merged, closed or missing PR no longer shows "train failed".
 		dropObserved(c, CondTrain)
 	}
 	armBuiltins(t, c, now)
@@ -712,6 +712,11 @@ func setPhase(t *Thread, c *Change, phase Phase, by string, now time.Time) {
 		c.LandedAt = &now
 	case !phase.Reached(PhaseLanded) && !phase.Ended():
 		c.LandedAt = nil
+	}
+	if !phase.InFlight() {
+		// V0.train-late-observed: a train's word is about an open PR's place
+		// in it; leaving in-flight drops the observed train condition.
+		dropObserved(c, CondTrain)
 	}
 	if moved && phase != PhaseWorking && t != nil {
 		t.ActivityAt = now
@@ -967,9 +972,8 @@ func dropObserved(c *Change, types ...CondType) {
 
 // DropEndedTrain drops the train condition Fyr read from a change that is
 // not in flight (V0.train-home (4)): a train's word is about an open PR's
-// place in it. It is store migration 3 (V0.train-home-store), for changes
-// that landed or ended before a merged PR dropped it. It reports whether c
-// changed.
+// place in it. It is run by store migrations 3 (V0.train-home-store) and 4
+// (V0.train-late-observed). It reports whether c changed.
 func DropEndedTrain(c *Change) bool {
 	if c.Phase.InFlight() {
 		return false

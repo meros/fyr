@@ -42,6 +42,7 @@ var migrations = []migration{
 	{"the load passes of V0.98 (7), V0.105 (2), V0.changes-code-only (4) and V0.structure-cost (2)", loadPasses},
 	{"two changes on one PR fold into one (V0.thread-change-pr-twins)", foldPRTwins},
 	{"a change that landed or ended keeps no train condition (V0.train-home-store)", dropEndedTrain},
+	{"late train observations leave no train condition on a landed or ended change (V0.train-late-observed)", dropEndedTrain},
 }
 
 // SchemaVersion is the version Open brings a store to.
@@ -215,10 +216,11 @@ func foldPRTwins(sqlTx *sql.Tx, now time.Time) error {
 	return nil
 }
 
-// dropEndedTrain is migration 3: V0.train-home put its drop of a landed
-// change's train condition in the load passes, which a store already at
-// version 1 never ran again. It runs core.DropEndedTrain on every change of
-// every thread and on every host record.
+// dropEndedTrain is run by migration 3 (V0.train-home-store: V0.train-home
+// put its drop in the load passes, which a store at version 1 never ran) and
+// migration 4 (V0.train-late-observed: late train.observed failures attached
+// to landed/live changes on stores already at version 3). It runs
+// core.DropEndedTrain on every change of every thread and on every host record.
 func dropEndedTrain(sqlTx *sql.Tx, _ time.Time) error {
 	tx := &Tx{tx: sqlTx}
 	var ts []*core.Thread

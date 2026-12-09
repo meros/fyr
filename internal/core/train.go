@@ -32,8 +32,9 @@ func init() {
 }
 
 // reduceTrainObserved applies a train's read to the change that holds the
-// PR, only while the PR is still on the head the train tested: a push took
-// it out of the train, and an old train's word is not news.
+// PR, only while the change is in flight and the PR is still open on the head
+// the train tested (V0.train-late-observed): a push took it out of the train,
+// and an old or late train's word on a merged or ended change is not news.
 func reduceTrainObserved(r Rec, in Input, now time.Time) (Result, error) {
 	a, err := argsOf[TrainObservedArgs](in)
 	if err != nil {
@@ -43,7 +44,7 @@ func reduceTrainObserved(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, errors.New("train.observed needs the pr and the head")
 	}
 	c := changeByPR(r.T, a.PR)
-	if c == nil || c.PR == nil || c.Phase.Ended() || !SameHead(c.PR.Head, a.Head) {
+	if c == nil || !c.Phase.InFlight() || !c.PR.Open() || !SameHead(c.PR.Head, a.Head) {
 		return Result{}, nil
 	}
 	if a.Fresh != "" {
