@@ -10,12 +10,14 @@ package learn
 // pool counts the use, and the memory guard may freeze it.
 
 import (
-	"github.com/meros/fyr/internal/guard/resource"
 	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/kvstore"
 )
 
 // UndeclaredConfig is the host's settings for it (shares of what the host
@@ -159,6 +161,9 @@ type dthread struct {
 type Detector struct {
 	// OnEnd hears an episode that ended, outside the detector's lock.
 	OnEnd func(Episode)
+	// KV keeps each thread's idle level across fyrd restarts (V0.undeclared-idle-persist, #540);
+	// nil keeps it in memory only.
+	KV kvstore.Table
 
 	mu      sync.Mutex
 	threads map[string]*dthread
