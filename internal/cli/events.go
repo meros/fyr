@@ -22,11 +22,28 @@ type Batch struct {
 // are all of it.
 type Event interface{ event() }
 
-// SessionStarted: the CLI named its session and model.
+// SessionStarted: the CLI named its session and model, and how the session
+// takes a message sent while the agent works (decision 0048).
 type SessionStarted struct {
 	SessionID string
 	Model     string
+	// Reads is when a message sent during a turn reaches the agent; ""
+	// when the adapter does not say.
+	Reads Reads
 }
+
+// Reads is when a message sent during a turn reaches the agent (decision
+// 0048): the owner's same press does this much on each CLI, and the fronts
+// say which.
+type Reads string
+
+const (
+	// ReadsAtStep: at the agent's next step, the end of the tool call or
+	// reply it is on, in the same turn (claude's queue, decision 0009).
+	ReadsAtStep Reads = "step"
+	// ReadsAtTurnEnd: only once the whole turn ended, as the next turn.
+	ReadsAtTurnEnd Reads = "turn"
+)
 
 // TurnStarted: the main agent began a turn. It may come more than once per
 // turn; a reader treats a repeat as nothing.
@@ -37,7 +54,11 @@ type TurnStarted struct{}
 type DeliveryState string
 
 const (
-	Queued    DeliveryState = "queued"
+	Queued DeliveryState = "queued"
+	// Accepted: the agent has the message and reads it at its next step,
+	// and it can no longer be taken back (decision 0048): a prompt written
+	// to an ACP agent that steers with it.
+	Accepted  DeliveryState = "accepted"
 	Started   DeliveryState = "started"
 	Completed DeliveryState = "completed"
 	Cancelled DeliveryState = "cancelled"

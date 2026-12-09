@@ -553,7 +553,7 @@ func TestThreadInvariantsUnderRandomStateMachine(t *testing.T) {
 					continue
 				}
 				if len(th.Outbox) > 0 && rng.Intn(2) == 0 {
-					states := []string{"queued", "read", "cancelled", "lost"}
+					states := []string{"queued", "accepted", "read", "cancelled", "lost"}
 					in = Input{Source: Observer(ObsProcess), Kind: KindMessageState, Args: MessageStateArgs{ID: th.Outbox[0].ID, State: states[rng.Intn(len(states))]}}
 				} else {
 					msgSeq++

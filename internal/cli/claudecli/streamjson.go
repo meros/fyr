@@ -21,7 +21,7 @@ func Translate(msg cli.Msg) []cli.Event {
 		case "init":
 			sid, _ := msg["session_id"].(string)
 			model, _ := msg["model"].(string)
-			return []cli.Event{cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model}}
+			return []cli.Event{cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model, Reads: cli.ReadsAtStep}}
 		case "api_retry":
 			r := cli.Retry{Attempt: int(tokens.Num(msg, "attempt")), Delay: time.Duration(tokens.Num(msg, "retry_delay_ms")) * time.Millisecond}
 			r.Error, _ = msg["error"].(string)

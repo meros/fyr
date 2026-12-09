@@ -109,6 +109,7 @@ export function decodeThread(raw: unknown, host: HostId): Thread {
     offers: records(t.offers).map(decodeOffer),
     runs: records(t.runs).map(decodeRun),
     outbox: arr(t.outbox),
+    conduct: { reads: t.conduct?.reads === "step" || t.conduct?.reads === "turn" ? t.conduct.reads : undefined },
     unavailable: obj(t.unavailable) as Record<string, string>,
     attention: typeof a.section === "string" && typeof a.state === "string" ? ({ ...NO_ATTENTION, ...a } as Attention) : NO_ATTENTION,
   };

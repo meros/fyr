@@ -286,7 +286,7 @@ type session struct {
 	// per-session auto-approval cache (canonical tool+input hash → reason).
 	judging  map[string]context.CancelFunc
 	approved map[string]string
-	// out holds unread messages: id → "sent" or "queued" (V0.33);
+	// out holds unread messages: id → "sent", "queued" or "accepted" (V0.33, decision 0048);
 	// cancelling marks the ones a cancel request is out for.
 	out        map[string]string
 	cancelling map[string]bool

@@ -248,7 +248,7 @@ func (c *acpSession) promptWorker() {
 					c.emit(0, cli.Delivery{MessageID: item.uuid, State: cli.Started}, cli.TurnStarted{})
 				}
 				if needInit && sid != "" {
-					c.emit(0, cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model})
+					c.emit(0, cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model, Reads: cli.ReadsAtTurnEnd})
 				}
 			})
 		}

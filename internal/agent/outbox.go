@@ -217,7 +217,7 @@ func (m *Manager) delivered(s *session, id, state string) {
 		m.mu.Unlock()
 		return
 	}
-	if state == "queued" {
+	if core.Unread(state) {
 		s.out[id] = state
 	} else {
 		delete(s.out, id)
@@ -242,6 +242,11 @@ func (m *Manager) cancelMessage(threadID, id string) error {
 	m.mu.Lock()
 	s := m.sessions[threadID]
 	waiting := s != nil && s.out[id] != ""
+	if waiting && s.out[id] == "accepted" {
+		// Decision 0048: the agent has it; no CLI can take a prompt back.
+		m.mu.Unlock()
+		return fmt.Errorf("The agent already has this message and reads it at its next step")
+	}
 	if waiting {
 		s.cancelling[id] = true
 	}

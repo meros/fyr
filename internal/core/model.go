@@ -172,6 +172,9 @@ type Conversation struct {
 	Stopped bool `json:"stopped,omitempty"`
 	// Outbox holds the messages the agent has not read yet (V0.33).
 	Outbox []OutMsg `json:"outbox,omitempty"`
+	// Conduct is how the thread's session takes the owner's actions
+	// (decision 0048), as its CLI last said.
+	Conduct Conduct `json:"conduct,omitzero"`
 	// Unresponsive is set while the live agent process does not take what
 	// Fyr writes to it (V0.143): a message, a Stop. Any output clears it.
 	Unresponsive *Unresponsive `json:"unresponsive,omitempty"`
@@ -220,14 +223,24 @@ type Handover struct {
 }
 
 // OutMsg is a message sent to the agent and not read yet (SPEC 0.5 V0.33).
-// State is "sent" (written, no report from the agent) or "queued" (in the
-// agent's queue).
+// State is "sent" (written, no report from the agent), "queued" (in the
+// agent's queue, it can be taken back) or "accepted" (the agent has it and
+// reads it at its next step; decision 0048).
 type OutMsg struct {
 	ID    string `json:"id"`
 	State string `json:"state"`
 	// Text is what Fyr wrote to the CLI (V0.143): a restart delivers it
 	// again to the next process.
 	Text string `json:"text,omitempty"`
+}
+
+// Conduct is how a thread's session takes the owner's actions (decision
+// 0048): the same press on every CLI, with what it does on this one.
+type Conduct struct {
+	// Reads is when a message sent during a turn reaches the agent: "step"
+	// (at its next step, in the same turn) or "turn" (once the turn ended);
+	// "" before a session said.
+	Reads string `json:"reads,omitempty"`
 }
 
 // MachineWait: since when and why Fyr waits for the machine (V0.153).
@@ -565,12 +578,19 @@ func (t *Thread) nextPRChange(skipID string) *Change {
 	return fallback
 }
 
-// SetOutbox records a message's delivery state: "sent" and "queued" keep it
-// in the outbox, any other state (read, cancelled, lost) removes it.
+// Unread: a message in this delivery state is still in the outbox, not read
+// by the agent (V0.33, decision 0048).
+func Unread(state string) bool {
+	return state == "sent" || state == "queued" || state == "accepted"
+}
+
+// SetOutbox records a message's delivery state: an unread one (sent,
+// queued, accepted) keeps it in the outbox, any other state (read,
+// cancelled, lost) removes it.
 func SetOutbox(t *Thread, id, state string) {
 	for i, m := range t.Outbox {
 		if m.ID == id {
-			if state == "sent" || state == "queued" {
+			if Unread(state) {
 				t.Outbox[i].State = state
 			} else {
 				t.Outbox = append(t.Outbox[:i:i], t.Outbox[i+1:]...)
@@ -578,7 +598,7 @@ func SetOutbox(t *Thread, id, state string) {
 			return
 		}
 	}
-	if state == "sent" || state == "queued" {
+	if Unread(state) {
 		t.Outbox = append(t.Outbox, OutMsg{ID: id, State: state})
 	}
 }

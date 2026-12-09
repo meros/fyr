@@ -193,6 +193,9 @@ interface HandoverLink {
   threadId: string;
 }
 
+/** decision 0048: a message sent during a turn reaches the agent at its next step, or once the turn ended */
+export type Reads = "step" | "turn";
+
 export interface ThreadDTO {
   /** Increases on every change, also across host restarts: keep the higher (API v0). */
   rev?: number;
@@ -281,8 +284,10 @@ export interface ThreadDTO {
   handedOverTo?: HandoverLink | null;
   /** V0.37: the live view; read it through liveViewOf (view.ts) */
   live?: { pageId?: string; state?: Record<string, unknown>; updatedAt?: string; checkedAt?: string; headline?: string; offers?: Offer[]; runs?: OfferRun[] } | null;
-  /** V0.33: messages the host still holds (queued or sent, not yet read) */
+  /** V0.33: messages the host still holds (sent, queued or accepted, not yet read) */
   outbox?: { id: string; state: string }[] | null;
+  /** decision 0048: how the thread's session takes the owner's actions; reads: when a message sent during a turn reaches the agent */
+  conduct?: { reads?: Reads } | null;
   /** V0.143: the live agent process takes nothing Fyr writes; since its last output, and why */
   unresponsive?: { since: string; at: string; reason: string } | null;
   /** V0.153: Fyr waits for a thrashing host instead of killing a slow agent */
@@ -309,6 +314,7 @@ export interface Thread extends ThreadDTO {
   offers: Offer[];
   runs: OfferRun[];
   outbox: { id: string; state: string }[];
+  conduct: { reads?: Reads };
   unavailable: Record<string, string>;
 }
 
