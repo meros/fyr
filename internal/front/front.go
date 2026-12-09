@@ -147,9 +147,11 @@ type Front struct {
 	// held: the pushes held for quiet hours and the away batch
 	// (V0.push-summary-batch).
 	held *notify.Queue
-	// noticed: per host and thread, the number of its last change of
-	// attention state, so a waiting push knows it is still the newest.
-	noticed map[string]uint64
+	// pending: delayed done/blocked and quota-reset pushes waiting for their
+	// NotifyDelay deadline, keyed by pendingPush.key(); persisted under
+	// front.pendingPushes (V0.persist-delayed-pushes, V0.persist-runtime-state).
+	pending map[string]*pendingEntry
+	stopped bool
 	// order is the owner's project order (V0.121); receipts the replies of
 	// the front's own commands by commandId.
 	order    []string
@@ -237,6 +239,7 @@ func New(opt Options, hosts []HostConfig) *Front {
 	f.loadPins()
 	f.loadHostOrder()
 	f.loadHostMarks() // V0.171
+	f.loadPending(time.Now())
 	for _, h := range hosts {
 		if l := f.newLink(h); l != nil {
 			f.append(l)
@@ -404,6 +407,7 @@ func (f *Front) Run(ctx context.Context) {
 		}()
 	}
 	<-ctx.Done()
+	f.stopPendingTimers()
 	f.runMu.Lock()
 	f.runCtx = nil // a host found now is not followed
 	f.runMu.Unlock()

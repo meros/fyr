@@ -220,6 +220,7 @@ func (f *Front) load(l *link, st map[string]any) {
 		}
 	}
 	l.raw = raw
+	f.rearmPendingLocked(l, time.Now())
 	l.dirty = true
 	l.projects = nil
 	ps, _ := st["projects"].([]any)
