@@ -21,19 +21,19 @@ export function PlanStrip({ steps }: { steps: PlanStepDTO[] }) {
   const [open, setOpen] = useState(false);
   const v = planView(steps);
   return (
-    <div class={`plan${open ? " open" : ""}`}>
-      <button class="plsum" onClick={() => setOpen(!open)} aria-expanded={open} title={planLine(steps)}>
+    <div class={`stepstrip${open ? " open" : ""}`}>
+      <button class="sst-sum" onClick={() => setOpen(!open)} aria-expanded={open} title={planLine(steps)}>
         <StateIcon state={v.current ? "working" : "settled"} size={14} />
         <span class="ell">{planLine(steps)}</span>
-        <span class="plbar" aria-hidden="true">
+        <span class="sst-bar" aria-hidden="true">
           <span style={{ width: `${(100 * v.done) / Math.max(v.total, 1)}%` }} />
         </span>
         <span class="chev">{open ? "▾" : "▸"}</span>
       </button>
       {open && (
-        <ol class="plrows">
+        <ol class="sst-rows">
           {steps.map((s, i) => (
-            <li class={`pls ${s.status}`} key={i}>
+            <li class={`sst-step ${s.status}`} key={i}>
               <StepIcon s={s} />
               <span class="ell" title={s.text}>
                 {s.text}
