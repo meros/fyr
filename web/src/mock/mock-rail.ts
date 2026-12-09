@@ -318,7 +318,8 @@ export function railFixture(now: number): Fixture {
         req("run-2", "nix build .#badges --print-build-logs", "Build the badge images", false),
         // V0.next-step-chips: a prompt chip and an optional command under the newest message
         { id: "fix-build", on: "thread", label: "Fix the badge build", run: "agent", prompt: "Fix the failing badge build.", in: "this", by: "agent", digest: "d-fix" },
-        { ...req("run-3", "nix flake check\nnix run .#badges -- --dry-run", "Dry-run the minting", false), optional: true },
+        { ...req("run-3", "nix flake check\nnix run .#badges -- --dry-run", "Dry-run the minting against a copy of the badge database before the real run, and keep its log", false), optional: true },
+        // V0.nstep-wrap: the long why above wraps to three lines on a phone; its chip grows with them
       ],
       runs: [{ action: "run-2", label: "Run", by: "owner", at: min(4), ok: false, exit: 1, endedAt: min(3), output: Array.from({ length: 16 }, (_, i) => `badges> building layer ${i + 1}/16`).join("\n") + "\nerror: builder for '/nix/store/x3k9-badges.drv' failed with exit code 1" }],
       ...(MOCK_ROOTPROMPT ? { rootPrompt: "no polkit authentication agent runs in your session" } : {}),
