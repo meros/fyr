@@ -51,10 +51,14 @@ func TestStopNamesTheBackgroundAgentsItEnded(t *testing.T) {
 	if r := h.cmd("thread.interrupt", id, nil); !r.OK {
 		t.Fatalf("interrupt: %+v", r)
 	}
-	th := h.wait(id, "the background agent ended", func(t core.Thread, _ core.Attention) bool {
+	// V0.stop-background-test-flake: V0.task-end-once updates Thread.Tasks on
+	// task_updated but defers the timeline's ended line until task_notification
+	// arrives with the summary (or TaskEndGrace), so wait for both the terminal
+	// status and the notification's summary.
+	th := h.wait(id, "the background agent ended with its notification", func(t core.Thread, _ core.Attention) bool {
 		for _, k := range t.Tasks {
 			if k.ID == "ag2" {
-				return k.Status != core.TaskRunning
+				return k.Status != core.TaskRunning && k.Summary != ""
 			}
 		}
 		return false
@@ -64,13 +68,14 @@ func TestStopNamesTheBackgroundAgentsItEnded(t *testing.T) {
 			t.Fatalf("the killed agent reads %q, not stopped", k.Status)
 		}
 	}
-	if strings.Contains(eventsText(h, id, "task"), `"status":"killed"`) {
+	taskEvents := eventsText(h, id, "task")
+	if strings.Contains(taskEvents, `"status":"killed"`) {
 		t.Fatal("the timeline carries the CLI's killed, which the strip reads as finished")
 	}
 	// V0.task-end-once: task_updated followed by task_notification emits one
 	// ended timeline line with the summary, never a blank duplicate before it.
-	if n := strings.Count(eventsText(h, id, "task"), `"kind":"ended"`); n != 1 {
-		t.Fatalf("ended task events = %d, want 1:\n%s", n, eventsText(h, id, "task"))
+	if n := strings.Count(taskEvents, `"kind":"ended"`); n != 1 || !strings.Contains(taskEvents, `"summary":"Audit sources"`) {
+		t.Fatalf("ended task events = %d, want 1 with summary:\n%s", n, taskEvents)
 	}
 	var told string
 	for _, n := range th.Feed.Queue {
