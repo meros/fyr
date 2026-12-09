@@ -40,6 +40,8 @@ import { UndeclaredStrip } from "./undeclared-ui.tsx";
 import { LeftoverStrip } from "./leftovers-ui.tsx";
 import { type AnswerField, sendFrom, Composer, type SendArgs } from "./composer.tsx";
 import { AgentsStrip } from "./agents-strip.tsx";
+import { PlanStrip } from "./plan-strip.tsx";
+import { planShows } from "./plan.ts";
 import { DecisionCard } from "./decision-card.tsx";
 import { Conversation } from "./conversation-ui.tsx";
 
@@ -196,6 +198,7 @@ export function ThreadPane(p: ThreadPaneProps) {
       <HandoverLinkBar t={t} />
       <UndeclaredStrip id={t.id} />
       <LeftoverStrip id={t.id} now={p.now} />
+      {planShows(t.plan, t.running) && <PlanStrip key={t.id} steps={t.plan} />}
       {t.tasks.length > 0 && <AgentsStrip key={t.id} tasks={t.tasks} now={p.now} events={p.events} cwd={t.cwd} />}
       <ThreadTabBody
         t={t}

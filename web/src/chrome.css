@@ -96,6 +96,25 @@
   .tkmore{height:44px;line-height:44px}
 }
 
+/* V0.agent-plan: the agent's own steps, one line until opened; the same on desktop and phone but for the touch height. */
+.plan{flex:none;background:var(--raised);border-bottom:1px solid var(--line);padding:2px 12px;--knock:var(--raised)}
+.plsum{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 12px;font:var(--t-label);color:var(--ink-muted);border-radius:var(--ui-radius-s);text-align:left}
+.plsum:hover{background:var(--surface)}
+.plsum .ell{flex:1 1 auto;min-width:0}
+.plsum .chev{flex:none}
+.plbar{flex:none;width:56px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.plbar span{display:block;height:100%;background:var(--ink-muted)}
+.plrows{list-style:none;margin:0 0 4px;padding:0;max-height:200px;overflow-y:auto;scrollbar-width:thin}
+.pls{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:10px;align-items:center;height:28px;padding:0 12px;font:var(--t-meta);color:var(--ink-muted)}
+.pls.active{font:var(--t-label);color:var(--ink)}
+.pls.done .ell{text-decoration:line-through;text-decoration-color:var(--line)}
+@media (max-width:760px){
+  .plan{padding:0 6px}
+  .plsum{height:44px}
+  .pls{height:44px}
+  .plbar{width:40px}
+}
+
 /* One-line rows: the title and the meta share the line, so a long title never hides the meta. */
 .back{display:none}
 

@@ -280,6 +280,18 @@ export function fullFixture(now: number): Fixture {
         runStartedAt: iso(now - min * 60_000),
         activity: act,
         subagents: subs,
+        // V0.agent-plan: the agent's own steps
+        ...(id === "t_w2"
+          ? {
+              plan: [
+                { text: "Profile the map render on a long listing", status: "done" as const },
+                { text: "Memoize the marker layer", status: "done" as const },
+                { text: "Running the map tests", status: "active" as const },
+                { text: "Compare frame times before and after", status: "pending" as const },
+                { text: "Open the PR", status: "pending" as const },
+              ],
+            }
+          : {}),
         attention: { state: "working", section: "working", reason: "" },
         unavailable: { "thread.retry": "Nothing failed", "thread.markUnseen": "A run is going" },
       }),

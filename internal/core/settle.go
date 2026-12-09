@@ -136,6 +136,7 @@ func settleNow(t *Thread, now time.Time) {
 	t.Frozen = nil
 	t.PinnedAt = nil
 	t.SettleAsk = nil
+	t.Plan = nil // V0.agent-plan: the work it listed is done
 	DropSettleRules(t)
 }
 

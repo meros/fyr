@@ -197,6 +197,12 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			c.signalWorker()
 		}
 		return false
+	case "plan":
+		// V0.agent-plan: ACP's plan update is the agent's whole list of steps.
+		c.emitMu.Lock()
+		c.emit(0, acpPlan(upd))
+		c.emitMu.Unlock()
+		return false
 	case "available_commands_update":
 		if rawCmds, _ := upd["availableCommands"].([]any); len(rawCmds) > 0 {
 			cmds := make([]cli.Msg, 0, len(rawCmds))
@@ -367,4 +373,21 @@ func extractToolResult(upd map[string]any) string {
 		return unwrapToolResult(s)
 	}
 	return ""
+}
+
+// acpPlan reads an ACP plan update ({entries: [{content, priority, status}]})
+// as Fyr's Plan (V0.agent-plan).
+func acpPlan(upd map[string]any) cli.Plan {
+	var p cli.Plan
+	entries, _ := upd["entries"].([]any)
+	for _, x := range entries {
+		e, _ := x.(map[string]any)
+		text, _ := e["content"].(string)
+		if strings.TrimSpace(text) == "" {
+			continue
+		}
+		st, _ := e["status"].(string)
+		p.Steps = append(p.Steps, cli.PlanStep{Text: text, Status: cli.StepStatusOf(st)})
+	}
+	return p
 }

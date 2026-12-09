@@ -45,7 +45,7 @@ func init() {
 // tool calls (digest), its tasks, a turn's start, a message it took in, a
 // tool approval it asks, its process's other output, and the slot of its
 // heavy job.
-var progressKinds = []string{KindDigest, KindTask, KindRunStarted, KindMessageState, KindSession,
+var progressKinds = []string{KindDigest, KindTask, KindRunStarted, KindMessageState, KindSession, KindPlan,
 	KindDecisionOpened, KindProgress, KindSlotGranted, KindSlotMemory, KindSlotOver, KindSlotPause}
 
 // progressed reports an Input that is the run's progress: one of

@@ -75,6 +75,8 @@ import { linkingFor } from "./project-linking.tsx";
 import { Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { AgentsStrip } from "./agents-strip.tsx";
+import { PlanStrip } from "./plan-strip.tsx";
+import { planShows } from "./plan.ts";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
 import { writingIn } from "./drafts.ts";
 import { workingHint, MRow, mrowProps } from "./phone-row.tsx";
@@ -731,6 +733,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
       {!cardOpen && <HandoverLinkBar t={t} phone />}
       {!cardOpen && <UndeclaredStrip id={t.id} />}
       {!cardOpen && <LeftoverStrip id={t.id} now={p.now} />}
+      {planShows(t.plan, t.running) && !cardOpen && <PlanStrip key={t.id} steps={t.plan} />}
       {t.tasks.length > 0 && !cardOpen && <AgentsStrip key={t.id} tasks={t.tasks} now={p.now} events={p.open.events} cwd={t.cwd} />}
       {cardOpen ? (
         <div class="m-peekc ell">{t.summary ? `Claude: ${t.summary}` : `${stateChip(t).word} · ${t.project}`}</div>

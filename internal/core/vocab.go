@@ -274,3 +274,12 @@ func OrList[T ~string](xs []T) string {
 	}
 	return strings.Join(s[:len(s)-1], ", ") + " or " + s[len(s)-1]
 }
+
+// StepStatus is where one step of the agent's plan stands (V0.agent-plan).
+type StepStatus string
+
+const (
+	StepPending StepStatus = "pending"
+	StepActive  StepStatus = "active"
+	StepDone    StepStatus = "done"
+)

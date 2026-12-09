@@ -36,7 +36,11 @@ func Translate(msg cli.Msg) []cli.Event {
 	case "assistant", "user":
 		m := message(msg)
 		if m.Role == cli.Assistant && !m.FromSubagent() {
-			return []cli.Event{cli.TurnStarted{}, m}
+			out := []cli.Event{cli.TurnStarted{}, m}
+			if p, ok := todoPlan(m); ok {
+				out = append(out, p)
+			}
+			return out
 		}
 		return []cli.Event{m}
 	case "command_lifecycle":
@@ -91,6 +95,37 @@ func message(msg cli.Msg) cli.Message {
 		m.Request = &c
 	}
 	return m
+}
+
+// todoPlan is the main agent's to-do list as a Plan (V0.agent-plan): the
+// last TodoWrite call of the message, whose input is the whole list.
+func todoPlan(m cli.Message) (cli.Plan, bool) {
+	var p cli.Plan
+	found := false
+	for _, b := range m.Blocks {
+		c, ok := b.(cli.ToolCall)
+		if !ok || c.Name != "TodoWrite" {
+			continue
+		}
+		todos, ok := c.Input["todos"].([]any)
+		if !ok {
+			continue
+		}
+		p, found = cli.Plan{}, true
+		for _, x := range todos {
+			t, _ := x.(map[string]any)
+			text, _ := t["content"].(string)
+			st, _ := t["status"].(string)
+			if s, _ := t["activeForm"].(string); s != "" && cli.StepStatusOf(st) == cli.StepActive {
+				text = s // the present-tense form of the step that runs
+			}
+			if text == "" {
+				continue
+			}
+			p.Steps = append(p.Steps, cli.PlanStep{Text: text, Status: cli.StepStatusOf(st)})
+		}
+	}
+	return p, found
 }
 
 // taskEvent reads a task message (SPEC 0.5 V0.16).
