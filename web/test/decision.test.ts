@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { approvalView } from "../src/approval-view.ts";
-import { cardEnter, decisionChoices, decisionHead, decisionLead, defaultChoice, optionLook, sameAsRunCard } from "../src/decision.ts";
+import { briefView, cardEnter, decisionChoices, decisionHead, decisionLead, defaultChoice, factsLine, lookAtRef, optionLook, riskLine, sameAsRunCard, shotPairs } from "../src/decision.ts";
 import type { Change, Decision } from "../src/types.ts";
 
 const approval = { id: "a1", kind: "approval", tool: "Bash", input: { command: "git status" } } as Decision;
@@ -78,4 +78,58 @@ test("a Copy-only command equal to a waiting Run card's is folded; another comma
   assert.equal(sameAsRunCard("udisksctl mount -b /dev/sdc1", waiting), false);
   assert.equal(sameAsRunCard("udisksctl mount -b /dev/sdc1", []), false);
   assert.equal(sameAsRunCard("", [{ command: "" }]), false);
+});
+
+// V0.merge-brief: the merge card splits what Fyr knows from what the agent says, and its depth follows the risk.
+const briefed = (brief: unknown, facts?: unknown) => ({ id: "e2", kind: "effect", effect: { action: "pr.merge", args: { pr: URL }, brief, facts } }) as Decision;
+const facts = { files: 4, additions: 120, deletions: 8, kinds: ["ui", "tests"] };
+
+test("merge brief: Fyr's facts are one line of size and kinds; CI and review stay in the head line", () => {
+  assert.equal(factsLine(facts), "4 files +120 −8 · UI, tests");
+  assert.equal(factsLine({ files: 1, additions: 1, deletions: 0, more: false }), "1 file +1 −0");
+  assert.equal(factsLine({ files: 100, additions: 9, deletions: 9, more: true }), "100+ files +9 −9");
+  const v = briefView(briefed(undefined, facts));
+  assert.equal(v?.known, "4 files +120 −8 · UI, tests", "CI and review are the head line's, not repeated");
+  assert.equal(v?.says, null, "no brief: the agent says nothing");
+  assert.equal(briefView(effect("fyr.deploy")), null, "not a merge: no brief");
+});
+
+test("merge brief: low risk with nothing to look at is one line; pictures, places or sensitive paths make it full", () => {
+  const low = { what: "The search field keeps its text", risk: "low", riskWhy: "one component", verified: ["make test"] };
+  assert.equal(briefView(briefed(low, facts))?.depth, "line");
+  assert.equal(briefView(briefed({ ...low, risk: "medium" }, facts))?.depth, "full");
+  assert.equal(briefView(briefed({ ...low, lookAt: [{ file: "a.ts" }] }, facts))?.depth, "full");
+  assert.equal(briefView(briefed({ ...low, evidence: [{ attachment: "x", label: "after" }] }, facts))?.depth, "full");
+  const sens = briefView(briefed(low, { ...facts, sensitive: [".github/workflows/pr.yml"] }));
+  assert.equal(sens?.depth, "full", "Fyr's sensitive path outweighs the agent's low");
+  assert.deepEqual(sens?.sensitive, [".github/workflows/pr.yml"]);
+  assert.equal(riskLine("low", "one component"), "Low risk: one component");
+  assert.equal(riskLine("", "x"), "");
+});
+
+test("merge brief: a high risk opens the named hunks; a lower one folds them", () => {
+  const look = [{ file: "web/src/a.tsx", lines: "40-62", why: "the new guard", hunk: "@@ -40 +40 @@\n+x" }];
+  assert.equal(briefView(briefed({ risk: "high", lookAt: look }))?.hunksOpen, true);
+  assert.equal(briefView(briefed({ risk: "medium", lookAt: look }))?.hunksOpen, false);
+  assert.equal(lookAtRef({ file: "web/src/a.tsx", lines: "40-62" }), "web/src/a.tsx:40-62");
+  assert.equal(lookAtRef({ file: "go.mod", lines: "" }), "go.mod");
+});
+
+test("merge brief: shots pair a before with its after by pair name, in the agent's order; a link stays a link", () => {
+  const { pairs, links } = shotPairs([
+    { attachment: "d2", label: "after", pair: "desktop" },
+    { attachment: "d1", label: "before", pair: "desktop" },
+    { attachment: "p1", label: "before", pair: "phone" },
+    { attachment: "p2", label: "after", pair: "phone" },
+    { attachment: "x", label: "after", pair: "phone" },
+    { url: "https://example.com/log", title: "log" },
+  ]);
+  assert.deepEqual(
+    pairs.map((p) => [p.name, p.before?.attachment, p.after?.attachment, p.other.map((o) => o.attachment)]),
+    [
+      ["desktop", "d1", "d2", []],
+      ["phone", "p1", "p2", ["x"]],
+    ],
+  );
+  assert.deepEqual(links.map((l) => l.url), ["https://example.com/log"]);
 });

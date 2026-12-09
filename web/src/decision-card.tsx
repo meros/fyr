@@ -6,11 +6,13 @@ import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { ChangeLine } from "./decline-ui.tsx";
 import { useState } from "preact/hooks";
 import type { Change, Decision, PullRequest } from "./types.ts";
+import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
 import { cardKeys, DecisionActions, DecisionHead, SuggestedMark } from "./decision-ui.tsx";
+import { MergeBrief } from "./merge-brief-ui.tsx";
 
 
 interface CardProps {
@@ -30,6 +32,8 @@ interface CardProps {
   /** the thread's working directory and host, for readable approval cards */
   cwd?: string;
   host?: string;
+  /** V0.merge-brief: the thread's host id, whose store holds a merge brief's pictures */
+  hostId?: HostId;
   /** the thread's changes: a merge card says when its green ran on an older main (V0.fresh-ci) */
   changes?: Change[];
 }
@@ -39,8 +43,11 @@ function asker(d: Decision): string {
 }
 
 /** One sentence for an effect decision (V0.27), for rows and previews. */
-/** The plain body of an effect card (V0.27): reason, what happens, details behind a toggle. */
-export function EffectBody({ d, x, cls = "" }: { d: Decision; x: EffectText; cls?: string }) {
+/** The plain body of an effect card (V0.27): reason, what happens, details behind a toggle. V0.merge-brief: a merge
+ *  ask shows its brief (what Fyr knows, what the agent says) first; with a brief, what Fyr does on Merge moves into
+ *  Details, so a low-risk card is one line over its buttons. */
+export function EffectBody({ d, x, cls = "", hostId }: { d: Decision; x: EffectText; cls?: string; hostId?: HostId }) {
+  const briefed = !!d.effect?.brief;
   return (
     <div class={cx("eff", cls)}>
       {x.sensitive && (
@@ -54,10 +61,12 @@ export function EffectBody({ d, x, cls = "" }: { d: Decision; x: EffectText; cls
           {ciStaleLine(x.ciStale)}
         </Callout>
       )}
+      <MergeBrief d={d} hostId={hostId} />
       {x.why && <p class="eff-why">{x.why}</p>}
-      <p class="eff-what">{x.happens}</p>
+      {!briefed && <p class="eff-what">{x.happens}</p>}
       <details class="eff-det">
         <summary>Details</summary>
+        {briefed && <p class="eff-what">{x.happens}</p>}
         <div class="eff-who">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by this thread"} · the agent does not wait for the result</div>
         <CodeWell>{x.details.action + "\n" + JSON.stringify(x.details.args, null, 2)}</CodeWell>
       </details>
@@ -161,7 +170,7 @@ export function DecisionCard(p: CardProps) {
         {lead && <div class="q">{lead}</div>}
         <div class="payload">
           {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
-          {x && <EffectBody d={d} x={x} />}
+          {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
         </div>
         <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} />
         {change && <ChangeLine value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}

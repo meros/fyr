@@ -5336,6 +5336,75 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
   }
 });
 
+// V0.merge-brief: the merge card splits what Fyr knows from what the agent says, the same on both fronts. A low risk is
+// one line each; a high risk shows its before/after pairs side by side and the named hunk open. Nothing in it takes the
+// focus (U26); a press on a picture opens it full screen. Nothing leaves the screen's width.
+for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.merge-brief ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor, settle }) => {
+  const phone = front === "phone";
+  const card = phone ? ".m-ask.dcard" : ".th .ask.dcard";
+  const go = async (level) => {
+    const url = `?mock=1&open=t_effect&brief=${level}`;
+    const ready = `!!document.querySelector('${card} .mb')`;
+    if (phone) await openScreen({ url, ready }, w, h);
+    else {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, ready);
+    }
+  };
+  const read = `(() => {
+    const c = document.querySelector('${card}');
+    const mb = c.querySelector('.mb');
+    const row = (q) => { const e = mb.querySelector(q); return e ? { src: e.querySelector('.mb-src')?.textContent, text: e.querySelector('.mb-t')?.textContent ?? '' } : null; };
+    const shots = [...mb.querySelectorAll('.mb-shot')].map((b) => b.getBoundingClientRect());
+    return {
+      depth: mb.dataset.depth,
+      known: row('.mb-known'), says: row('.mb-says'), sens: row('.mb-sens'), ran: row('.mb-verified'),
+      pairs: [...mb.querySelectorAll('.mb-pair')].map((p) => ({ name: p.querySelector('.mb-pn')?.textContent, n: p.querySelectorAll('.mb-shot').length, tops: new Set([...p.querySelectorAll('.mb-shot')].map((b) => Math.round(b.getBoundingClientRect().top))).size })),
+      shotsOut: shots.filter((r) => r.left < -0.5 || r.right > innerWidth + 0.5).length,
+      hunkOpen: [...mb.querySelectorAll('.mb-hunk')].map((d) => d.open),
+      hunkLines: mb.querySelectorAll('.mb-diff .a').length,
+      happensShown: !!c.querySelector('.eff > .eff-what'),
+      wide: document.documentElement.scrollWidth > innerWidth,
+      focusIn: c.contains(document.activeElement),
+      minRow: Math.min(...[...mb.querySelectorAll('.mb-hunk summary')].map((e) => e.getBoundingClientRect().height)),
+    };
+  })()`;
+  try {
+    await go("low");
+    const r = await evaluate(read);
+    check(r.depth === "line" && r.known?.src === "Fyr" && /6 files \+148 −31 · UI, tests, code/.test(r.known.text), `V0.merge-brief ${front} low: Fyr's line ${JSON.stringify(r)}`);
+    check(r.says?.src === "Agent" && /Search field labels/.test(r.says.text) && /Low risk: strings only/.test(r.says.text) && /ran make test/.test(r.says.text), `V0.merge-brief ${front} low: the agent's one line ${JSON.stringify(r.says)}`);
+    check(!r.ran && r.pairs.length === 0 && r.hunkOpen.length === 0 && !r.happensShown, `V0.merge-brief ${front} low: more than one line each ${JSON.stringify(r)}`);
+    check(!r.wide && !r.focusIn, `V0.merge-brief ${front} low: wide page or the card took the focus ${JSON.stringify(r)}`);
+  } catch (e) {
+    failures.push(`V0.merge-brief ${front} low: ${e.message}`);
+  }
+  try {
+    await go("high");
+    const r = await evaluate(read);
+    check(r.depth === "full" && r.sens?.text.includes("web/src/auth-session.ts"), `V0.merge-brief ${front} high: no sensitive line ${JSON.stringify(r)}`);
+    check(JSON.stringify(r.pairs) === JSON.stringify([{ name: "desktop", n: 2, tops: 1 }, { name: "phone", n: 2, tops: 1 }]), `V0.merge-brief ${front} high: before and after are not side by side ${JSON.stringify(r.pairs)}`);
+    check(r.shotsOut === 0 && !r.wide, `V0.merge-brief ${front} high: a picture leaves the screen ${JSON.stringify(r)}`);
+    check(r.hunkOpen.join() === "true" && r.hunkLines === 3, `V0.merge-brief ${front} high: the named hunk is not open ${JSON.stringify(r)}`);
+    check(/High risk/.test(r.says?.text ?? "") && /make test/.test(r.ran?.text ?? ""), `V0.merge-brief ${front} high: risk or what ran ${JSON.stringify(r)}`);
+    check(!r.focusIn, `V0.merge-brief ${front} high: the card took the focus by itself (U26)`);
+    if (phone) check(r.minRow >= 43.5, `V0.merge-brief phone: a hunk's row is ${r.minRow} px, under 44`);
+    // A press on a picture opens the viewer; nothing opened before it.
+    check(!(await evaluate(`!!document.querySelector('.pv-full')`)), `V0.merge-brief ${front}: a viewer was open before the press`);
+    await evaluate(`document.querySelector('${card} .mb-shot').click()`);
+    await waitFor(`!!document.querySelector('.pv-full')`, { what: "the full-screen viewer after a press on a picture", soft: true });
+    check(await evaluate(`!!document.querySelector('.pv-full')`), `V0.merge-brief ${front}: a press on a picture did not open it full screen`);
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await settle();
+  } catch (e) {
+    failures.push(`V0.merge-brief ${front} high: ${e.message}`);
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+});
+
 // V0.dialogs-review, round 3: what its review found by running, kept from coming back. A held Enter that opened the
 // Merge dialog does not merge (real key events: the repeat is the browser's); a phone page reloaded over a layer has
 // no history entry that a Back spends on nothing; the New project step's own buttons are in view above the phone's

@@ -16,6 +16,7 @@ import (
 	"github.com/meros/fyr/internal/lockwatch"
 
 	"github.com/meros/fyr/internal/cgroup"
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/ghclient"
@@ -197,7 +198,10 @@ func (w *wiring) wireBackground() {
 		r := ghBudget.Runner(ghMeter.Wrap(ghclient.GhIn(req.Dir)), ghclient.Act)
 		return github.CreatePR(ctx, r, req)
 	}
-	eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Gh: gh, PR: prDetails, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, CreatePR: createPR}
+	eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Gh: gh, PR: prDetails, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, CreatePR: createPR,
+		MergeFacts: func(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error) {
+			return github.FetchMergeFacts(ctx, gh, url, diff)
+		}}
 	go poller.Run(ctx)
 	go eng.ProbeLoop(ctx) // V0.project-playbook: the stage probes after a merge
 	eng.TrainGh = gh

@@ -44,7 +44,7 @@ const changeRef = "The change: its id (c_…), its key, its PR URL, owner/repo#N
 const (
 	ChangeOpenDesc    = "Start a code change in its own git worktree (workspace: true, branch, repo?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask."
 	ChangeUpdateDesc  = "Tell Fyr what only you know about a code change. Send only what changed; send nothing when nothing moved. Fyr reads PR state, checks, reviews, conflicts and the pushed head itself; if you send one of these, Fyr replies with the value it reads. abandoned takes the card off the board."
-	ChangeRequestDesc = "Ask the owner for an effect Fyr runs: the one way to ask for a merge or a Fyr deploy. It returns at once; the answer comes later as a [Fyr] line. The same open ask made again returns the one already open. ask \"merge\" {change: the change, or the PR URL, args?: {method: squash|merge|rebase, head?: <commit SHA, default the head Fyr reads now>, sensitive?: <why, in a few words>, done?: <what you did for its precondition, with proof>}}: ask right after you push; Fyr shows the ask to the owner when CI is green on that head, closes it and tells you when CI fails or GitHub cannot merge, and merges the head the owner saw; never run gh pr merge. Give sensitive (for example \"promotes to production\") when the merge needs the owner's deliberate press, such as a production promotion, a migration or a release: Fyr then never merges it by the repo's auto-merge setting and shows the reason in red; a PR with the GitHub label \"sensitive\" counts the same. A merge you mark sensitive also needs done: do its precondition first (a backup, a migration check; run_request when the owner must run it), then ask with done saying what you did and its proof, for example \"DB backup taken: Run card <id> exited 0\"; without done Fyr refuses the ask and shows nothing. Give settle: true with a merge ask when the PR is your last work and nothing is left once it lands: Fyr then does what settle_request would when it lands, and does not wake you for the merge's success; a merge that fails, is declined or closes on red CI or a review still wakes you and drops it. Give then: \"<stage>\" (a stage of the project's playbook, not with settle) when your next step after the merge is a check on that stage: the merge's success does not wake you, and Fyr wakes you once when the change reaches the stage, fails there, or after 1 h; a merge that does not happen drops it and wakes you as before. A declined merge says why: Not yet (wait for the owner or a new head) or a change the owner wants (make it, then ask again on the new head); never post a card or ask after a decline to ask why. ask \"fyr.deploy\" {args: {} or {dir: <Fyr checkout>, tests?: true}}, only from a thread on Fyr's own repo, no change needed: Fyr updates itself when CI publishes a green commit on main, so do not ask after a merge; args {} installs the newest CI release now; dir builds that checkout and switches to it to try it, which waits for the owner's press."
+	ChangeRequestDesc = "Ask the owner for an effect Fyr runs: the one way to ask for a merge or a Fyr deploy. It returns at once; the answer comes later as a [Fyr] line. The same open ask made again returns the one already open. ask \"merge\" {change: the change, or the PR URL, args?: {method: squash|merge|rebase, head?: <commit SHA, default the head Fyr reads now>, sensitive?: <why, in a few words>, done?: <what you did for its precondition, with proof>}}: ask right after you push; Fyr shows the ask to the owner when CI is green on that head, closes it and tells you when CI fails or GitHub cannot merge, and merges the head the owner saw; never run gh pr merge. Give sensitive (for example \"promotes to production\") when the merge needs the owner's deliberate press, such as a production promotion, a migration or a release: Fyr then never merges it by the repo's auto-merge setting and shows the reason in red; a PR with the GitHub label \"sensitive\" counts the same. A merge you mark sensitive also needs done: do its precondition first (a backup, a migration check; run_request when the owner must run it), then ask with done saying what you did and its proof, for example \"DB backup taken: Run card <id> exited 0\"; without done Fyr refuses the ask and shows nothing. With a merge ask give brief, so the owner can decide from the card alone: what (one line in the owner's terms, not the code's), risk (low, medium or high) and riskWhy (one line), lookAt (1-3 places in the diff worth reading: file, lines, why; Fyr folds those hunks into the card), verified (what you actually ran: the tests, the app locally, dev) and evidence (attachments from show, for a UI change before/after shots: label \"before\" or \"after\", pair \"desktop\" or \"phone\"). Fyr adds what it reads itself (CI, review, diff size, kinds of files, sensitive paths): do not repeat those. A low risk brief makes a one-line card; asking again with a newer brief updates the open card. Give settle: true with a merge ask when the PR is your last work and nothing is left once it lands: Fyr then does what settle_request would when it lands, and does not wake you for the merge's success; a merge that fails, is declined or closes on red CI or a review still wakes you and drops it. Give then: \"<stage>\" (a stage of the project's playbook, not with settle) when your next step after the merge is a check on that stage: the merge's success does not wake you, and Fyr wakes you once when the change reaches the stage, fails there, or after 1 h; a merge that does not happen drops it and wakes you as before. A declined merge says why: Not yet (wait for the owner or a new head) or a change the owner wants (make it, then ask again on the new head); never post a card or ask after a decline to ask why. ask \"fyr.deploy\" {args: {} or {dir: <Fyr checkout>, tests?: true}}, only from a thread on Fyr's own repo, no change needed: Fyr updates itself when CI publishes a green commit on main, so do not ask after a merge; args {} installs the newest CI release now; dir builds that checkout and switches to it to try it, which waits for the owner's press."
 	PRCreateDesc      = "Open a GitHub pull request for a pushed branch in this thread's repo or one of its change worktrees, and link it to the change card immediately. Preferred over shelling out to gh pr create (never blocked by CLI permission classifiers and needs no temp files). Call change_request {change, ask: \"merge\"} right after when the PR is ready to merge."
 )
 
@@ -136,6 +136,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			"reason": str("One sentence for the owner: why now."),
 			"settle": map[string]any{"type": "boolean", "description": "Only with ask \"merge\": true when nothing is left for you once the PR lands; Fyr then acts as if you called settle_request at the landing, and the merge's success does not wake you."},
 			"then":   str("Only with ask \"merge\", not with settle: the playbook stage (for example \"dev\") whose check is your next step once the PR lands. The merge's success then does not wake you; Fyr wakes you once, when the change reaches that stage, fails there, or after 1 h."),
+			"brief":  briefSchema(),
 		}, "ask"),
 		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
 			ask := core.ChangeAsk(sArg(a, "ask"))
@@ -154,10 +155,15 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			if err != nil {
 				return "", err
 			}
+			brief := briefArg(a["brief"])
+			var facts *core.MergeFacts
+			if ask == core.AskMerge {
+				facts = e.mergeFacts(ctx, th, sArg(a, "change"), args, brief)
+			}
 			out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeRequest, Thread: th,
 				Args: core.ChangeRequest{ID: NewID("d_"), Change: sArg(a, "change"), Ask: ask, Args: args, Reason: sArg(a, "reason"),
 					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th), Then: then,
-					Elsewhere: e.otherMergeAsks(th, ask)}})
+					Elsewhere: e.otherMergeAsks(th, ask), Brief: brief, Facts: facts}})
 			if err != nil {
 				return "", err
 			}
@@ -172,10 +178,14 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			if o := r.Elsewhere; o != nil { // V0.merge-ask-one-per-pr (5)
 				return fmt.Sprintf("Not asked again: thread %s already asks the owner to merge this PR at %s (ask %s), and one card is enough. The owner's answer goes to that thread; Fyr tells you here when the PR merges, its CI fails or its head moves. Do not ask again or merge another way.", o.Thread, shortHead(o.Head), o.ID), nil
 			}
+			nudge := briefNudge(facts, brief)
 			if r.Again {
-				return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then), nil
+				if r.Rebriefed {
+					return fmt.Sprintf("Already asked: the owner has your ask to %s, and its card now shows your newer brief. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + nudge, nil
+				}
+				return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + nudge, nil
 			}
-			return fmt.Sprintf("Asked the owner to %s. The answer arrives in a later message starting with [Fyr]. Continue with other work or end your turn; do not do it another way meanwhile.", what) + settleNote(settle) + thenNote(then), nil
+			return fmt.Sprintf("Asked the owner to %s. The answer arrives in a later message starting with [Fyr]. Continue with other work or end your turn; do not do it another way meanwhile.", what) + settleNote(settle) + thenNote(then) + nudge, nil
 		}})
 
 	s.Add(mcp.Tool{Name: "pr_create",
@@ -325,6 +335,97 @@ func revisionSchema() map[string]any {
 		"summary": str("One line: what this version changes."),
 		"url":     str("A link to this version."),
 	}, "id")
+}
+
+// briefSchema is change_request's brief (V0.merge-brief).
+func briefSchema() map[string]any {
+	return map[string]any{"type": "object", "description": "Only with ask \"merge\": what the owner needs to decide from the card alone. All fields optional.",
+		"properties": map[string]any{
+			"what":     str("One line in the owner's terms, not the code's: what changes for them."),
+			"risk":     map[string]any{"type": "string", "enum": []string{core.RiskLow, core.RiskMedium, core.RiskHigh}, "description": "How much could go wrong if this is wrong."},
+			"riskWhy":  str("One line: why that risk."),
+			"lookAt":   map[string]any{"type": "array", "maxItems": 3, "description": "1-3 places in the diff worth the owner's reading; Fyr shows their hunks on the card.", "items": obj(map[string]any{"file": str("The file's path in the repo."), "lines": str("A line or a range of the new file, for example 40-62."), "why": str("One line: why look here.")}, "file")},
+			"verified": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What you actually ran, one item each: \"go test ./internal/core\", \"the app locally on desktop and phone\", \"dev after deploy\"."},
+			"evidence": map[string]any{"type": "array", "maxItems": 8, "description": "Attachments from show. For a UI change, before/after shots of the same screen.", "items": obj(map[string]any{
+				"attachment": str("A Fyr attachment id (from show's result)."),
+				"url":        str("A link, when it is not an attachment."),
+				"label":      str("before or after (or a short word)."),
+				"pair":       str("What pairs a before with its after: desktop, phone, or a screen's name."),
+				"title":      str("A short label."),
+			})},
+		}}
+}
+
+// briefArg reads change_request's brief; nil when none was given.
+func briefArg(raw any) *core.MergeBrief {
+	m, ok := raw.(map[string]any)
+	if !ok || len(m) == 0 {
+		return nil
+	}
+	b := &core.MergeBrief{What: sArg(m, "what"), Risk: sArg(m, "risk"), RiskWhy: sArg(m, "riskWhy"), Verified: listArg(m, "verified")}
+	if s, ok := m["verified"].(string); ok && s != "" { // a single line is fine too
+		b.Verified = []string{s}
+	}
+	for _, x := range anyList(m["lookAt"]) {
+		l, _ := x.(map[string]any)
+		lines := sArg(l, "lines")
+		if n, ok := l["lines"].(float64); ok {
+			lines = fmt.Sprint(int(n))
+		}
+		b.LookAt = append(b.LookAt, core.LookAt{File: sArg(l, "file"), Lines: lines, Why: sArg(l, "why")})
+	}
+	for _, x := range anyList(m["evidence"]) {
+		e, _ := x.(map[string]any)
+		b.Evidence = append(b.Evidence, core.BriefShot{Attachment: sArg(e, "attachment"), URL: sArg(e, "url"), Label: sArg(e, "label"), Pair: sArg(e, "pair"), Title: sArg(e, "title")})
+	}
+	return b
+}
+
+func anyList(v any) []any { l, _ := v.([]any); return l }
+
+// mergeFacts reads the PR a merge ask names (V0.merge-brief): its facts for
+// the card and, for the brief's lookAt, the hunks. nil when Fyr cannot read
+// it; the ask goes on without them.
+func (e *Engine) mergeFacts(ctx context.Context, th, ref string, args map[string]any, b *core.MergeBrief) *core.MergeFacts {
+	if e.MergeFacts == nil {
+		return nil
+	}
+	url, _ := args["pr"].(string)
+	if url == "" {
+		if t, ok := e.Thread(th); ok {
+			if c := core.FindChange(&t, ref); c != nil {
+				url = c.PRURL()
+			} else if u, ok := core.CanonicalPR(ref); ok {
+				url = u
+			}
+		}
+	}
+	if url == "" {
+		return nil
+	}
+	c, cancel := context.WithTimeout(ctx, mergeAskReadWait)
+	defer cancel()
+	f, diff, err := e.MergeFacts(c, url, b != nil && len(b.LookAt) > 0)
+	if err != nil {
+		return nil
+	}
+	if b != nil {
+		for i := range b.LookAt {
+			l := &b.LookAt[i]
+			from, to, _ := core.ParseLines(l.Lines)
+			l.Hunk = core.HunkOf(diff, strings.TrimPrefix(strings.TrimSpace(l.File), "./"), from, to)
+		}
+	}
+	return &f
+}
+
+// briefNudge is the hint for a merge ask that touches UI files and shows no
+// picture (V0.merge-brief (3)); "" otherwise. It never blocks.
+func briefNudge(f *core.MergeFacts, b *core.MergeBrief) string {
+	if !f.TouchesUI() || b.HasImage() {
+		return ""
+	}
+	return " " + core.UINudge
 }
 
 func evidenceSchema() map[string]any {

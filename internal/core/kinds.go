@@ -87,6 +87,10 @@ type (
 		// Elsewhere are the open and held merge asks of the host's other
 		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
 		Elsewhere []OtherAsk
+		// Brief is the agent's account of a merge ask and Facts what Fyr
+		// read of the PR at the ask (V0.merge-brief); both may be nil.
+		Brief *MergeBrief
+		Facts *MergeFacts
 	}
 	// OtherAsk is another thread's merge ask: its thread, its id, its
 	// canonical PR URL and the head it asks about.
@@ -104,6 +108,9 @@ type (
 		// Elsewhere is the other thread's ask on the same PR and head that
 		// stands for this one: no second card (V0.merge-ask-one-per-pr).
 		Elsewhere *OtherAsk
+		// Rebriefed: Again, and the open ask took the newer brief
+		// (V0.merge-brief).
+		Rebriefed bool
 	}
 	// ChangeOpenArgs is change_open; PR is its canonical PR URL or "".
 	ChangeOpenArgs struct {

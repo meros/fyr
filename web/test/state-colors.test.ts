@@ -64,6 +64,7 @@ const FAILED = [
 const DESTROYS = [
   ".btn.bad", ".chpark:hover", ".btn.p.danger,.m-bt.p.danger", ".pbe .sbar .btn.pbrm:hover", ".danger-z .sg-c", ".btn.danger",
   ".hq-acts .btn.danger", ".chg", ".chg-st.deleted", ".chg-n .d", ".dl.del .sg", ".prv-size .d",
+  ".mb-diff .r" /* V0.merge-brief: a removed line in a merge card's hunk */,
 ];
 const NEEDS_YOU = [
   ".s-ask", ".chneed", ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-anchor-go", ".runc-anchor:hover" /* V0.one-decision: the line that points at a waiting Run card */, ".und-ic", ".tund",

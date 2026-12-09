@@ -288,10 +288,19 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if a.Settle && c != nil { // V0.merge-settle
 		c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
 	}
-	req := EffectReq{Action: action, Args: a.Args, Reason: a.Reason}
+	if a.Brief != nil || a.Facts != nil {
+		if action != FyrMerge {
+			return Result{}, errors.New("brief goes only with ask \"merge\"")
+		}
+		if err := a.Brief.Check(); err != nil {
+			return Result{}, err
+		}
+	}
+	req := EffectReq{Action: action, Args: a.Args, Reason: a.Reason, Brief: a.Brief, Facts: a.Facts}
 	id, older := openAskLike(r.T, req)
 	if id != "" { // a retry: the ask is open already
 		reply.ID, reply.Again = id, true
+		reply.Rebriefed = rebrief(r.T, id, a.Brief, a.Facts) // V0.merge-brief: the same ask with a newer brief
 		return Result{Events: linked, Reply: reply}, nil
 	}
 	if o := askElsewhere(a.Elsewhere, req); o != nil { // V0.merge-ask-one-per-pr (5)
@@ -305,6 +314,32 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	res.Events = append(append(linked, res.Events...), replaceAsks(r.T, older, a.ID)...)
 	res.Reply = reply
 	return res, nil
+}
+
+// rebrief puts a newer brief (and Fyr's newer read) on the open ask id, so
+// an agent that asks again to add its brief or its shots is not told only
+// "already asked" with the card unchanged. It reports a change.
+func rebrief(t *Thread, id string, b *MergeBrief, f *MergeFacts) bool {
+	if b == nil && f == nil {
+		return false
+	}
+	for _, list := range [][]Decision{t.Decisions, t.HeldAsks} {
+		for i := range list {
+			d := &list[i]
+			if d.ID != id || d.Effect == nil {
+				continue
+			}
+			changed := false
+			if b != nil {
+				d.Effect.Brief, changed = b, true
+			}
+			if f != nil {
+				d.Effect.Facts, changed = f, true
+			}
+			return changed
+		}
+	}
+	return false
 }
 
 // requestedChange is the change a change_request names. A PR URL the thread

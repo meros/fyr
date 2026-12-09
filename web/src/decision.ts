@@ -9,7 +9,7 @@
 
 import type { ApprovalView } from "./approval-view.ts";
 import { CHANGE, CHANGE_DESC } from "./decline.ts";
-import type { PullRequest, QuestionOption } from "./types.ts";
+import type { BriefShot, Decision, MergeBrief, MergeFacts, PullRequest, QuestionOption } from "./types.ts";
 
 export type ChoiceId = "yes" | "no" | "change";
 
@@ -110,4 +110,101 @@ function commandLines(cmd: string): string[] {
 export function sameAsRunCard(prose: string, waiting: readonly { command?: string }[]): boolean {
   const a = commandLines(prose).join("\n");
   return !!a && waiting.some((o) => commandLines(o.command ?? "").join("\n") === a);
+}
+
+// V0.merge-brief: the merge card splits what Fyr knows (CI, review, the diff's size, kinds of files and sensitive paths,
+// all read by Fyr) from what the agent says (its brief). The card's depth follows the agent's risk: low is one line
+// over Merge; pictures come as before/after pairs; a high risk shows the hunks the agent named open, a lower one folded.
+
+export type BriefDepth = "line" | "full";
+
+export interface ShotPair {
+  /** "desktop", "phone", a screen's name, or "" for shots the agent gave no pair */
+  name: string;
+  before?: BriefShot;
+  after?: BriefShot;
+  /** shots of the pair that are neither before nor after */
+  other: BriefShot[];
+}
+
+export interface BriefView {
+  /** what Fyr knows beyond the head line (which says CI and review): "4 files +120 −8 · UI, tests" */
+  known: string;
+  /** paths a reader looks at first (workflows, migrations, secrets), from Fyr's read */
+  sensitive: string[];
+  /** what the agent says; null when it gave no brief */
+  says: null | {
+    what: string;
+    risk: "" | "low" | "medium" | "high";
+    riskWhy: string;
+    verified: string[];
+    lookAt: { file: string; lines: string; why: string; hunk: string }[];
+    pairs: ShotPair[];
+    links: BriefShot[];
+  };
+  depth: BriefDepth;
+  /** the named hunks start open (a high risk) */
+  hunksOpen: boolean;
+}
+
+const KIND_WORD: Record<string, string> = { ui: "UI", tests: "tests", docs: "docs", migrations: "migrations", workflows: "workflows", deps: "dependencies", code: "code" };
+
+/** "4 files +120 −8 · UI, tests", or "" when Fyr did not read the PR. */
+export function factsLine(f: MergeFacts | undefined | null): string {
+  if (!f) return "";
+  const size = `${f.files}${f.more ? "+" : ""} ${f.files === 1 ? "file" : "files"} +${f.additions} −${f.deletions}`;
+  const kinds = (f.kinds ?? []).map((k) => KIND_WORD[k] ?? k).join(", ");
+  return [size, kinds].filter(Boolean).join(" · ");
+}
+
+/** The agent's shots as pairs: a before beside its after, by pair name, in the order the agent gave them. */
+export function shotPairs(shots: readonly BriefShot[]): { pairs: ShotPair[]; links: BriefShot[] } {
+  const pairs: ShotPair[] = [];
+  const links: BriefShot[] = [];
+  for (const s of shots) {
+    if (!s.attachment) {
+      links.push(s);
+      continue;
+    }
+    const name = s.pair ?? "";
+    let p = pairs.find((x) => x.name === name);
+    if (!p) pairs.push((p = { name, other: [] }));
+    const slot = s.label === "before" ? "before" : s.label === "after" ? "after" : "";
+    if (slot && !p[slot]) p[slot] = s;
+    else p.other.push(s);
+  }
+  return { pairs, links };
+}
+
+/** The merge card's brief, or null for a decision that is not a merge ask. */
+export function briefView(d: Pick<Decision, "effect">): BriefView | null {
+  const e = d.effect;
+  if (!e || e.action !== "pr.merge") return null;
+  const known = factsLine(e.facts);
+  const b: MergeBrief | undefined = e.brief;
+  const sensitive = e.facts?.sensitive ?? [];
+  if (!b) return { known, sensitive, says: null, depth: "line", hunksOpen: false };
+  const risk = b.risk ?? "";
+  const { pairs, links } = shotPairs(b.evidence ?? []);
+  const lookAt = (b.lookAt ?? []).map((l) => ({ file: l.file, lines: l.lines ?? "", why: l.why ?? "", hunk: l.hunk ?? "" }));
+  // Low risk with nothing to look at is one line: the owner reads it and presses Merge.
+  const full = risk !== "low" || pairs.length > 0 || lookAt.length > 0 || sensitive.length > 0;
+  return {
+    known,
+    sensitive,
+    says: { what: b.what ?? "", risk, riskWhy: b.riskWhy ?? "", verified: b.verified ?? [], lookAt, pairs, links },
+    depth: full ? "full" : "line",
+    hunksOpen: risk === "high",
+  };
+}
+
+/** "Low risk: one component" / "High risk" / "". */
+export function riskLine(risk: string, why: string): string {
+  if (!risk) return "";
+  return `${risk[0].toUpperCase()}${risk.slice(1)} risk${why ? `: ${why}` : ""}`;
+}
+
+/** "web/src/a.tsx:40-62" */
+export function lookAtRef(l: { file: string; lines: string }): string {
+  return l.lines ? `${l.file}:${l.lines}` : l.file;
 }
