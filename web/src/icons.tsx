@@ -263,7 +263,6 @@ export function ThreadIcon({ t, size = 16, still = false, as }: { t: Thread; siz
 export function GlyphIcon({ glyph, state, size = 16, still = false }: { glyph: Glyph; state: AttentionState; size?: number; still?: boolean }) {
   return (
     <svg class={`ic gl gl-${glyph} ${stateClass(state)}${still ? " still" : ""}`} width={size} height={size} viewBox="0 0 16 16" aria-label={GLYPH_LABEL[glyph]} role="img" data-glyph={glyph}>
-      <title>{GLYPH_LABEL[glyph]}</title>
       {glyphShape(glyph)}
     </svg>
   );
