@@ -51,6 +51,7 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 		}
 		return f, briefDiff, nil
 	}
+	guardDeps(t, h.e) // V0.182: Fyr reads the PR outside the engine's lock
 	brief := map[string]any{"what": "The card says more", "risk": "LOW", "riskWhy": "one component",
 		"lookAt":   []any{map[string]any{"file": "web/src/card.tsx", "lines": "11", "why": "the new line"}},
 		"verified": []any{"make test"}}
