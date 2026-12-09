@@ -1,0 +1,12 @@
+# V0.agy-quota: read Antigravity account quota limits via `agy -p /usage`
+
+→ V0.44, V0.agy-adapter, V0.quota-all-windows, V0.quota-reset-wake.
+
+Why: Antigravity accounts (`agy-account`) had `LoginQuota: ""` (`none`), so Fyr showed no usage limits, no thread-header low-quota warning, and no quota-reset wake controls for Antigravity providers.
+
+1. **Quota kind and reader (`internal/quota`, `internal/cli/agycli`, `cmd/fyrd`).** Adds `quota.KindAgy` (`"agy"`). `agycli.ReadUsage` runs `agy -p /usage --output-format json` in `os.TempDir()` with launcher and API-key environment variables scrubbed (`launchenv.AgentEnv(CredentialVars)`), spending zero tokens and creating no conversation. `quota.Service` caches the result for the standard 5-minute TTL, persists it across restarts in `quota-state.json`, and backs off on rate limits.
+2. **Windows and names.** Each model group (`Gemini Models`, `Claude and GPT models`, …) keeps the CLI's group order, with shorter spans first inside each group (`5 h Gemini`, `7 d Gemini`, `5 h Claude & GPT`, `7 d Claude & GPT`). `remaining_fraction` converts to `usedPct` (`(1 - remaining_fraction) * 100`), disabled buckets are skipped, and Unix epoch `1970-01-01T00:00:00Z` reset times on unused buckets become `ResetsAt: nil`. `ResetOf` and `NormalizeWindow` accept both canonical names and shorthands (`gemini-5h`, `gemini-weekly`, `3p-5h`, `5h gemini`, `7 d claude and gpt`), so `thread.wakeOnQuota` and `watch {kind: "quota"}` work on Antigravity accounts.
+3. **Default login scope and migration (`internal/provider`).** `agy -p /usage` reads the default `~/.gemini` login only, so secondary folders (`~/.gemini-*`) stay `quota.KindNone`. Existing imported default-folder Antigravity providers whose stored `quotaKind` was `"none"` from before this change are migrated once in `Registry.Load()` so they begin reporting quota immediately; explicit `quotaKind: "none"` overrides are kept on subsequent reloads.
+4. **Web client (`web/src/providers.ts`, `web/src/mock/mock-providers.ts`).** Adds `"agy": "Read from the Antigravity login"` to `usageLine`. All existing quota surfaces on both desktop and phone (Home footer, thread Details popover/sheet, low-quota quiet line, New thread, load sheet, Settings → Providers) render the windows and wake controls without layout changes.
+
+Tests: `internal/quota/agy_test.go`, `internal/cli/agycli/quota_test.go`, `internal/provider/agy_test.go`, `web/test/quota.test.ts`, `web/test/providers.test.ts`.

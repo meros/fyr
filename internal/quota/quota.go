@@ -27,6 +27,7 @@ import (
 
 const (
 	KindAnthropic  = "anthropic-oauth"
+	KindAgy        = "agy"
 	KindDeepSeek   = "deepseek"
 	KindOpenRouter = "openrouter"
 	KindNone       = "none"
@@ -73,10 +74,13 @@ type Profile struct {
 }
 
 // Identity is the default quota identity of a resolved spec: the login
-// folder for anthropic-oauth, else the kind, key source and endpoint.
+// folder for anthropic-oauth and agy, else the kind, key source and endpoint.
 func Identity(s Spec) string {
 	if s.Kind == KindAnthropic {
 		return "login:" + filepath.Clean(s.ConfigDir)
+	}
+	if s.Kind == KindAgy {
+		return "agy:" + filepath.Clean(s.ConfigDir)
 	}
 	src := "file:" + s.KeyFile
 	if s.KeyFile == "" {
@@ -95,13 +99,16 @@ var defaultKeyEnv = map[string]string{KindDeepSeek: "DEEPSEEK_API_KEY", KindOpen
 
 // Resolve fills a profile's spec with defaults. Without a spec, a plain
 // `claude` profile that does not point at another endpoint is
-// anthropic-oauth; anything else is none.
+// anthropic-oauth, a plain `agy` profile without an API key is agy, and
+// anything else is none.
 func Resolve(p Profile, home string) Spec {
 	var s Spec
 	if p.Spec != nil && p.Spec.Kind != "" {
 		s = *p.Spec
 	} else if (p.Binary == "" || p.Binary == "claude") && envOf(p.Env, "ANTHROPIC_BASE_URL") == "" {
 		s.Kind = KindAnthropic
+	} else if p.Binary == "agy" && envOf(p.Env, "GEMINI_API_KEY") == "" && envOf(p.Env, "GOOGLE_API_KEY") == "" {
+		s.Kind = KindAgy
 	} else {
 		s.Kind = KindNone
 	}
@@ -112,6 +119,11 @@ func Resolve(p Profile, home string) Spec {
 		}
 		if s.ConfigDir == "" {
 			s.ConfigDir = "~/.claude"
+		}
+		s.ConfigDir = hostfs.ExpandHome(s.ConfigDir, home)
+	case KindAgy:
+		if s.ConfigDir == "" {
+			s.ConfigDir = "~/.gemini"
 		}
 		s.ConfigDir = hostfs.ExpandHome(s.ConfigDir, home)
 	case KindDeepSeek, KindOpenRouter:
@@ -175,19 +187,21 @@ type Status struct {
 const SourceSession = "session"
 
 const (
-	TTL        = 5 * time.Minute
-	retryShort = time.Minute // a network failure or a 5xx
-	fetchLimit = 10 * time.Second
+	TTL           = 5 * time.Minute
+	retryShort    = time.Minute // a network failure or a 5xx
+	fetchLimit    = 10 * time.Second
+	cliFetchLimit = 20 * time.Second // a CLI quota read (`agy -p /usage`)
 )
 
 // Backoff is the wait after each consecutive rate limit.
 var Backoff = []time.Duration{5 * time.Minute, 10 * time.Minute, 20 * time.Minute, 30 * time.Minute}
 
 type target struct {
-	id   string // the identity
-	spec Spec
-	env  []string
-	key  func() (string, error)
+	id     string // the identity
+	binary string
+	spec   Spec
+	env    []string
+	key    func() (string, error)
 }
 
 type entry struct {
@@ -214,6 +228,9 @@ type Service struct {
 	// anthropic-oauth read (fyrd wires claudecli.Credentials, which also
 	// reads macOS's Keychain); nil reads the folder's .credentials.json.
 	Credentials func(configDir string) ([]byte, error)
+	// ReadAgyUsage reads an Antigravity account's quota JSON via `agy`
+	// (fyrd wires agycli.ReadUsage); nil runs `agy -p /usage --output-format json`.
+	ReadAgyUsage func(ctx context.Context, binary, configDir string) ([]byte, error)
 
 	loaded  bool
 	home    string
@@ -256,7 +273,7 @@ func (s *Service) SetProfiles(profiles []Profile) {
 		if ent[id] != nil {
 			continue
 		}
-		s.targets = append(s.targets, target{id: id, spec: sp, env: p.Env, key: p.Key})
+		s.targets = append(s.targets, target{id: id, binary: p.Binary, spec: sp, env: p.Env, key: p.Key})
 		if e := s.ent[id]; e != nil && e.st.Kind == sp.Kind {
 			ent[id] = e
 		} else {
@@ -309,7 +326,11 @@ func (s *Service) Get(ctx context.Context) []Status {
 		wg.Add(1)
 		go func(t target) {
 			defer wg.Done()
-			fctx, cancel := context.WithTimeout(context.Background(), fetchLimit)
+			lim := fetchLimit
+			if t.spec.Kind == KindAgy {
+				lim = cliFetchLimit
+			}
+			fctx, cancel := context.WithTimeout(context.Background(), lim)
 			defer cancel()
 			r := s.fetch(fctx, t)
 			s.apply(t, r)
@@ -457,17 +478,20 @@ func (s *Service) Observe(profile string, r cli.RateLimit) {
 }
 
 // NormalizeWindow maps common window spellings ("5h", "five_hour", "7d",
-// "seven_day", "seven_day_opus") to Fyr's canonical names ("5 h", "7 d",
-// "7 d Opus").
+// "seven_day", "seven_day_opus", "gemini-5h", "weekly gemini") to Fyr's
+// canonical names ("5 h", "7 d", "7 d Opus", "5 h Gemini", "7 d Gemini").
 func NormalizeWindow(name string) string {
 	s := strings.TrimSpace(name)
 	switch strings.ToLower(strings.ReplaceAll(s, " ", "")) {
 	case "5h", "five_hour", "5hours", "5hour":
 		return "5 h"
-	case "7d", "seven_day", "7days", "7day":
+	case "7d", "seven_day", "7days", "7day", "weekly":
 		return "7 d"
 	}
 	if n := windowName(strings.ToLower(s)); n != "" {
+		return n
+	}
+	if n := normalizeAgyWindow(s); n != "" {
 		return n
 	}
 	return s
@@ -545,7 +569,7 @@ func (s *Service) ResetOf(ctx context.Context, profile, window string) (string, 
 	if st == nil {
 		return "", time.Time{}, fmt.Errorf("provider %q has no quota tracking", profile)
 	}
-	if st.Balance != nil || (st.Kind != KindAnthropic && len(st.Windows) == 0) {
+	if st.Balance != nil || (st.Kind != KindAnthropic && st.Kind != KindAgy && len(st.Windows) == 0) {
 		return "", time.Time{}, fmt.Errorf("provider %q uses a balance, not reset windows", profile)
 	}
 	if st.Stale {
@@ -671,6 +695,8 @@ func (s *Service) fetch(ctx context.Context, t target) result {
 	switch t.spec.Kind {
 	case KindAnthropic:
 		return s.fetchAnthropic(ctx, t)
+	case KindAgy:
+		return s.fetchAgy(ctx, t)
 	case KindDeepSeek:
 		return s.fetchDeepSeek(ctx, t)
 	case KindOpenRouter:

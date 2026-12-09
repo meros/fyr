@@ -20,6 +20,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
+	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/runner"
 )
 
@@ -112,6 +113,7 @@ func (Adapter) Caps() cli.Caps {
 		Models:         Models,
 		CredentialVars: CredentialVars,
 		LoginKind:      "agy-account",
+		LoginQuota:     quota.KindAgy,
 		Logins:         &cli.LoginFolders{Folder: ".gemini", ID: "agy", Name: "Antigravity"},
 		// An api-key provider is Gemini's API: no base URL, the CLI's models.
 		EndpointUsesModels: true,

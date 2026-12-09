@@ -137,7 +137,9 @@ export function createMockProviders(mode = "", hostNow: () => number = Date.now)
           if (get(id)) return fail(`a provider ${id} exists`);
           const kind = a.kind === "endpoint" ? "endpoint" : a.kind === "agy-account" ? "agy-account" : "claude-account";
           const cli = kind === "agy-account" || a.cli === "agy" ? "agy" : "claude";
-          const p: ProviderDTO = { id, name, kind, cli, auth: kind === "endpoint" ? "api-key" : "cli-login", configDir: a.configDir as string | undefined, baseURL: a.baseURL as string | undefined, models: models(a.models) ?? (kind === "endpoint" ? [] : CLAUDE_MODELS), efforts: EFFORTS, quota: kind === "claude-account" ? "anthropic-oauth" : "none", status: kind === "endpoint" ? "needs-key" : "needs-login", keySet: false, canLogin: kind !== "endpoint", threads: 0 };
+          const configDir = a.configDir as string | undefined;
+          const quota = kind === "claude-account" ? "anthropic-oauth" : kind === "agy-account" && (!configDir || configDir === "~/.gemini") ? "agy" : "none";
+          const p: ProviderDTO = { id, name, kind, cli, auth: kind === "endpoint" ? "api-key" : "cli-login", configDir, baseURL: a.baseURL as string | undefined, models: models(a.models) ?? (kind === "endpoint" ? [] : CLAUDE_MODELS), efforts: EFFORTS, quota, status: kind === "endpoint" ? "needs-key" : "needs-login", keySet: false, canLogin: kind !== "endpoint", threads: 0 };
           p.defaultModel = p.models[0]?.id;
           if (a.key) keys.set(id, String(a.key));
           keyed(p);

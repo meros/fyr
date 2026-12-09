@@ -86,6 +86,7 @@ test("the list row's line: kind, where, model count", () => {
 test("the usage sentence per quota kind", () => {
   assert.equal(usageLine({ quota: "anthropic-oauth", threads: 9, imported: "profile claudeAlt" }), "Read from the Claude login · imported from profile claudeAlt · used by 9 threads");
   assert.equal(usageLine({ quota: "anthropic-oauth", threads: 1 }), "Read from the Claude login · used by 1 thread");
+  assert.equal(usageLine({ quota: "agy", threads: 2 }), "Read from the Antigravity login · used by 2 threads");
   assert.equal(usageLine({ quota: "deepseek", threads: 0 }), "Read from the DeepSeek balance");
   assert.equal(usageLine({ quota: "openrouter", threads: 0 }), "Read from the OpenRouter credits");
   assert.equal(usageLine({ quota: "none", threads: 0 }), "This provider reports no usage.");

@@ -291,6 +291,7 @@ export function listLine(p: { kind: string; cli?: string; configDir?: string; ba
 
 const USAGE: Record<string, string> = {
   "anthropic-oauth": "Read from the Claude login",
+  agy: "Read from the Antigravity login",
   deepseek: "Read from the DeepSeek balance",
   openrouter: "Read from the OpenRouter credits",
 };

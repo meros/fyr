@@ -148,20 +148,39 @@ func (p Provider) validate() error {
 		}
 	}
 	switch p.QuotaKind {
-	case "", quota.KindAnthropic, quota.KindDeepSeek, quota.KindOpenRouter, quota.KindNone:
+	case "", quota.KindAnthropic, quota.KindAgy, quota.KindDeepSeek, quota.KindOpenRouter, quota.KindNone:
 	default:
 		return fmt.Errorf("unknown quota kind %q", p.QuotaKind)
 	}
 	return nil
 }
 
+func isDefaultConfigDir(cliID, configDir, home string) bool {
+	if configDir == "" {
+		return true
+	}
+	def := defaultConfigDir(cliID)
+	if def == "" {
+		return false
+	}
+	return filepath.Clean(hostfs.ExpandHome(configDir, home)) == filepath.Clean(hostfs.ExpandHome(def, home))
+}
+
 // quotaSpec is where the provider's allowance is read (V0.44).
-func (p Provider) quotaSpec() *quota.Spec {
+func (p Provider) quotaSpec(home ...string) *quota.Spec {
+	h := ""
+	if len(home) > 0 {
+		h = home[0]
+	}
 	kind := p.QuotaKind
 	if kind == "" {
 		switch {
 		case p.Auth.Kind == cli.CLILogin && loginQuota(p.CLI) != "":
-			kind = loginQuota(p.CLI)
+			if lq := loginQuota(p.CLI); lq == quota.KindAgy && !isDefaultConfigDir(p.CLI, p.Auth.ConfigDir, h) {
+				kind = quota.KindNone
+			} else {
+				kind = lq
+			}
 		case strings.Contains(p.Endpoint.BaseURL, "openrouter.ai"):
 			kind = quota.KindOpenRouter
 		case strings.Contains(p.Endpoint.BaseURL, "deepseek.com"):
@@ -171,9 +190,12 @@ func (p Provider) quotaSpec() *quota.Spec {
 		}
 	}
 	s := &quota.Spec{Kind: kind}
-	if kind == quota.KindAnthropic {
+	switch kind {
+	case quota.KindAnthropic:
 		s.ConfigDir = p.Auth.ConfigDir
 		s.Token = p.TokenLogin // V0.50: its own token, never the folder's login
+	case quota.KindAgy:
+		s.ConfigDir = p.Auth.ConfigDir
 	}
 	return s
 }

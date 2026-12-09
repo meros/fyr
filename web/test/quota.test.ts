@@ -143,3 +143,33 @@ test("V0.quota-all-windows: a window that counts one model reads with its span a
   assert.equal(quotaSummary(q, "Claude"), "Claude 5 h 34 % · 7 d 61 % · 7 d Opus 92 %");
   assert.equal(busiestFigure(q)?.text, "92 %");
 });
+
+test("V0.agy-quota: Antigravity model-group windows format cleanly in summary, card and wake controls", () => {
+  const agy: Quota = {
+    profile: "agy",
+    kind: "agy",
+    windows: [
+      { name: "5 h Gemini", usedPct: 82, resetsAt: "2026-11-14T13:30:00Z" },
+      { name: "7 d Gemini", usedPct: 45, resetsAt: "2026-11-20T14:00:00Z" },
+      { name: "5 h Claude & GPT", usedPct: 0 },
+      { name: "7 d Claude & GPT", usedPct: 0 },
+    ],
+    updatedAt: "2026-11-14T09:58:00Z",
+  };
+  assert.equal(windowName("5 h Gemini"), "5 hours, Gemini");
+  assert.equal(windowName("7 d Claude & GPT"), "7 days, Claude & GPT");
+  assert.equal(quotaSummary(agy, "Antigravity"), "Antigravity 5 h Gemini 82 % · 7 d Gemini 45 % · 5 h Claude & GPT 0 % · 7 d Claude & GPT 0 %");
+  assert.deepEqual(busiestFigure(agy), { text: "82 %", hot: true, window: "5 h Gemini" });
+  const c = quotaCard(agy, "Antigravity", now);
+  assert.equal(c.verdict, "Running low");
+  const lines = cardLines(c);
+  assert.match(lines[1], /^5 hours, Gemini: 82 % used · resets /);
+  assert.match(lines[2], /^7 days, Gemini: 45 % used · resets /);
+  assert.equal(lines[3], "5 hours, Claude & GPT: 0 % used");
+  assert.equal(lines[4], "7 days, Claude & GPT: 0 % used");
+  const opts = quotaWakeOptions(agy, undefined, now);
+  assert.equal(opts[0].disabledReason, undefined);
+  assert.equal(opts[1].disabledReason, undefined);
+  assert.match(opts[2].disabledReason ?? "", /No reset time known/);
+  assert.match(opts[3].disabledReason ?? "", /No reset time known/);
+});
