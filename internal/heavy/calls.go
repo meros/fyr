@@ -4,6 +4,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/guard/resource"
 )
 
 // V0.freeze-controller: what an agent ran, kept briefly, so work nobody
@@ -25,8 +27,19 @@ const (
 
 // Call is one Bash command of a thread.
 type Call struct {
-	Command string
-	At      time.Time
+	Command    string
+	At         time.Time
+	ToolUse    string
+	End        time.Time
+	Background bool
+}
+
+// shortFinished reports a finished non-detached foreground command whose wall
+// time was at most resource.InstantWall (V0.instant-gate-hold): such a quick
+// helper cannot sustain an undeclared episode and should not be blamed for a
+// peer process's memory spike.
+func (c Call) shortFinished() bool {
+	return !c.Background && !c.End.IsZero() && c.End.Sub(c.At).Seconds() <= resource.InstantWall
 }
 
 // Calls keeps each thread's latest Bash commands, and the folder its shell is
@@ -71,6 +84,13 @@ func (c *Calls) Moved(thread, from, command string) {
 
 // Note records a command the thread ran at at.
 func (c *Calls) Note(thread, command string, at time.Time) {
+	c.NoteCall(thread, "", command, Detached(command), at)
+}
+
+// NoteCall records a Bash tool call the thread ran at at, with its toolUse ID
+// and whether it may outlive its tool call (background or detached,
+// V0.instant-gate-hold).
+func (c *Calls) NoteCall(thread, toolUse, command string, background bool, at time.Time) {
 	if thread == "" || command == "" {
 		return
 	}
@@ -82,23 +102,52 @@ func (c *Calls) Note(thread, command string, at time.Time) {
 	if c.by == nil {
 		c.by = map[string][]Call{}
 	}
-	l := append(c.by[thread], Call{Command: command, At: at})
+	l := append(c.by[thread], Call{Command: command, At: at, ToolUse: toolUse, Background: background || Detached(command)})
 	if len(l) > callsKept {
 		l = l[len(l)-callsKept:]
 	}
 	c.by[thread] = l
 }
 
+// Done records when a thread's Bash tool call finished (V0.instant-gate-hold).
+func (c *Calls) Done(thread, toolUse string, at time.Time) {
+	if thread == "" || toolUse == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l := c.by[thread]
+	for i := len(l) - 1; i >= 0; i-- {
+		if l[i].ToolUse == toolUse && l[i].End.IsZero() {
+			l[i].End = at
+			return
+		}
+	}
+}
+
 // Cause is the newest command of thread run within CallsBefore before start
 // (or CallsAfter after it) that names work of its own: one Suggest would
 // teach. "" when there is none, then the caller keeps the process command.
+//
+// V0.instant-gate-hold: prefers background/detached, still-running, or longer
+// (> InstantWall) commands over a short finished foreground helper; a short
+// finished foreground helper that exited before start or started after start
+// is never blamed for a concurrent process's spike.
 func (c *Calls) Cause(thread string, start time.Time) string {
 	c.mu.Lock()
 	l := append([]Call(nil), c.by[thread]...)
 	c.mu.Unlock()
 	for i := len(l) - 1; i >= 0; i-- {
 		d := start.Sub(l[i].At)
-		if d > CallsBefore || d < -CallsAfter {
+		if d > CallsBefore || d < -CallsAfter || l[i].shortFinished() {
+			continue
+		}
+		if p, _ := Suggest(l[i].Command); p != "" {
+			return l[i].Command
+		}
+	}
+	for i := len(l) - 1; i >= 0; i-- {
+		if !l[i].shortFinished() || l[i].At.After(start) || l[i].End.Before(start) {
 			continue
 		}
 		if p, _ := Suggest(l[i].Command); p != "" {

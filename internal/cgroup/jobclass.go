@@ -41,6 +41,15 @@ func (j *Jobs) RaisePeak(class string, f float64) bool {
 	return j.costTable().RaisePeak(class, f)
 }
 
+// TinyMemory says every learned entry for class proves tiny memory on sig
+// (V0.instant-gate-hold).
+func (j *Jobs) TinyMemory(class string, sig resource.Signals) bool {
+	if j == nil {
+		return false
+	}
+	return j.costTable().TinyMemory(class, sig)
+}
+
 // Reset forgets class (the owner's Reset); false when it was not learned.
 func (j *Jobs) Reset(class string) bool { return j.costTable().Reset(class) }
 
@@ -97,7 +106,24 @@ func (j *Jobs) RefreshProjects(threads []string) {
 		names[th] = j.Project(th)
 	}
 	j.mu.Lock()
-	j.projects = names
+	if j.projects == nil {
+		j.projects = names
+	} else {
+		// V0.instant-gate-hold: keep project names cached by Saw for seen
+		// threads not yet in the pool's snapshot.
+		for th := range j.projects {
+			if _, ok := names[th]; !ok && j.seen[th] == "" && j.holds[th] == nil {
+				delete(j.projects, th)
+			}
+		}
+		for th, p := range names {
+			if p != "" {
+				j.projects[th] = p
+			} else {
+				delete(j.projects, th)
+			}
+		}
+	}
 	j.mu.Unlock()
 }
 

@@ -113,7 +113,7 @@ func (w *wiring) wireGuard() {
 		SlotMem: sampler.ThreadMemory, FrozenUsec: groups.FrozenUsec,
 		GuardService: services.HoldChecker(ctl), // decision 0036 (D)
 		// V0.admission-tidy: a heavier second command, and the job's baseline at the grant
-		SlotClassNeed: adm.ClassNeed, SlotBaseline: sampler.Baseline,
+		SlotClassNeed: adm.ClassNeed, SlotClassTiny: adm.ClassTinyMemory, SlotBaseline: sampler.Baseline,
 	}
 	if !pool.Off() {
 		// decision 0029 S4: the budget adapts; V0.budget-restart: and outlives a deploy
