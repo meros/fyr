@@ -62,11 +62,19 @@ func (e *Engine) markAccountOut(p *applied) {
 			on = append(on, x)
 		}
 	}
+	stamped := make([]string, 0, len(on))
 	for _, x := range on {
 		out := core.QuotaOut{Account: acct, Profile: x.profile, Until: *reset, From: t.ID}
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsQuota), Kind: core.KindQuotaOut, Thread: x.id, Args: core.QuotaOutArgs{Out: out}}); err != nil {
 			log.Printf("thread %s: quota.out: %v", x.id, err)
+			continue
 		}
+		stamped = append(stamped, x.id)
+	}
+	// Decision 0046 §5: enqueue only peers actively waiting on quota
+	// (QuotaStopped || len(Held) > 0), never idle bystanders.
+	if peers := e.collectAutoFallbackPeers(stamped); len(peers) > 0 {
+		e.enqueueAutoFallback(peers...)
 	}
 }
 

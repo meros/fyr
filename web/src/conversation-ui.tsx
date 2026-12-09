@@ -568,7 +568,7 @@ function HandoverDivider({ it }: { it: Extract<Item, { kind: "handover" }> }) {
   return (
     <div class="hodiv" role="separator">
       <span class="hot">
-        <span>{dividerLine(it, profiles, clockTime(it.atIso))}</span>
+        <span>{dividerLine(it, profiles, clockTime(it.atIso), it.until ? clockTime(it.until) : undefined)}</span>
         <small title={it.note}>
           {rungDone(it.rung)}
           {it.note ? ` · ${it.note}` : ""}

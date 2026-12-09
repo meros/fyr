@@ -38,6 +38,7 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 	if f == nil || f.Class != ClassQuota {
 		t.QuotaResumes = 0
 		t.QuotaResumedAt = nil
+		t.FallbackVisited = nil // decision 0046 §5: a non-quota run clears fallback hop history
 	}
 	if f == nil {
 		t.QuotaOut = nil // V0.quota-account-out: a run got through, the account is not out

@@ -94,7 +94,7 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnd
 	if e.From != "" {
 		ud["from"] = e.From
 	}
-	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, Log: []core.Event{{Type: "user", Data: ud}}})
+	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, Attachments: e.Attachments, Log: []core.Event{{Type: "user", Data: ud}}})
 	if e.From == "" && isLoop(userText) {
 		m.noteLoop(threadID) // V0.wakeups-via-watch: /loop keeps the CLI's timers
 	}
@@ -178,7 +178,7 @@ func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEn
 	if first {
 		evs = append(evs, core.Event{Type: "run.started", Data: map[string]any{}})
 	}
-	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, First: first, Log: evs, Text: e.Text})
+	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, First: first, Log: evs, Text: e.Text, Attachments: e.Attachments})
 	if hold {
 		if holdFor {
 			m.markUnresponsive(s, "its input is closed, so it reads no message; it lives on only for its background work")

@@ -211,6 +211,9 @@ type Engine struct {
 	// -> resetsAt) and reset frames already sent (thread\x00profile\x00window -> resetsAt), under mu.
 	quotaWindows   map[string]time.Time
 	quotaResetSent map[string]time.Time
+	// Decision 0046 §5 (V0.auto-quota-fallback): serialized per-host worker for
+	// automatic mid-thread quota fallback; has its own lock, never taken under e.mu.
+	fallback fallbackQueue
 }
 
 func New(st *store.Store) *Engine {

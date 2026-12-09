@@ -120,3 +120,31 @@ test("V0.trans-host-handover targets, effective plan, folder suggestion and git 
   assert.equal(h.toHost, "host-b");
   assert.equal(h.toThread, "t_dst");
 });
+
+// Decision 0046 §5: automatic mid-thread quota fallback renders a calm divider naming
+// the target and the out-of-quota source (with reset time when known).
+test("Decision 0046: automatic fallback handover divider renders calmly", () => {
+  assert.equal(
+    dividerLine({ from: "claude", to: "acme", auto: true, until: "2026-12-09T17:41:00Z" }, profiles, "17:20", "18:41"),
+    "Moved to Claude (acme) automatically · Claude is out of quota until 18:41",
+  );
+  assert.equal(
+    dividerLine({ from: "claude", to: "acme", auto: true }, profiles, "17:20"),
+    "Moved to Claude (acme) automatically · Claude is out of quota",
+  );
+  const items = buildConversation([
+    {
+      seq: 1,
+      at: "2026-12-09T16:20:00Z",
+      subject: "t",
+      type: "handover",
+      data: { from: "claude", to: "acme", rung: "resume", auto: true, until: "2026-12-09T17:41:00Z", reason: "Claude is out of quota until 18:41" },
+    },
+  ]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, "handover");
+  const h = items[0] as Extract<(typeof items)[number], { kind: "handover" }>;
+  assert.equal(h.auto, true);
+  assert.equal(h.until, "2026-12-09T17:41:00Z");
+  assert.equal(h.reason, "Claude is out of quota until 18:41");
+});

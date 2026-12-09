@@ -93,8 +93,11 @@ func (e *Engine) submit(in core.Input) api.Reply {
 			return api.Reply{Error: "no project " + a.Str("projectId"), Status: 400}
 		}
 	}
-	if in.Kind == "thread.handover" {
+	if in.Kind == "thread.handover" || in.Kind == core.KindAutoFallback {
 		profileID := a.Str("profile")
+		if af, ok := in.Args.(core.AutoFallbackArgs); ok && af.Profile != "" {
+			profileID = af.Profile
+		}
 		if e.ProfileExists != nil && profileID != "" && !e.ProfileExists(profileID) {
 			return api.Reply{Error: "no profile " + profileID, Status: 400}
 		}

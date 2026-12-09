@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
 import { handoverTargets, handoverTargetsForHost } from "../src/handover.ts";
 import { effectiveProviders, projectDefaults } from "../src/projects.ts";
-import { addPolicyEntry, isPolicyExpanded, movePolicyEntry, removePolicyEntry, reorderPolicyTier, updatePolicyEntry } from "../src/provider-policy.ts";
+import { addPolicyEntry, isPolicyExpanded, movePolicyEntry, policyHasPaidEntry, policyMixesCLIs, removePolicyEntry, reorderPolicyTier, updatePolicyEntry } from "../src/provider-policy.ts";
 import type { Profile, Project } from "../src/types.ts";
 import { hid, TH, thread } from "./helpers.ts";
 
@@ -139,4 +139,22 @@ test("Decision 0046: provider policy editor helpers manage Primary/Fallback tier
   // Remove entry.
   const removed = removePolicyEntry(moved, "fallback", 0);
   assert.deepEqual(removed.fallback, []);
+});
+
+test("Decision 0046 §6: policyHasPaidEntry and policyMixesCLIs drive fallback controls", () => {
+  const mixed: Profile[] = [
+    { id: "c1", name: "Claude 1", color: "#000", models: ["opus"], cli: "claude", authKind: "cli-login" },
+    { id: "c2", name: "Claude 2", color: "#111", models: ["sonnet"], authKind: "cli-login" }, // default cli is claude
+    { id: "a1", name: "Agy 1", color: "#222", models: ["gemini"], cli: "agy", authKind: "cli-login" },
+    { id: "k1", name: "API Key", color: "#333", models: ["opus"], cli: "claude", authKind: "api-key" },
+  ];
+
+  assert.equal(policyHasPaidEntry({ primary: [{ profile: "c1" }, { profile: "c2" }] }, mixed), false);
+  assert.equal(policyHasPaidEntry({ primary: [{ profile: "c1" }], fallback: [{ profile: "k1" }] }, mixed), true);
+  assert.equal(policyHasPaidEntry({ primary: [{ profile: "k1" }] }, mixed), true);
+
+  assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }, { profile: "c2" }] }, mixed), false);
+  assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }], fallback: [{ profile: "k1" }] }, mixed), false);
+  assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }], fallback: [{ profile: "a1" }] }, mixed), true);
+  assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }, { profile: "a1" }] }, mixed), true);
 });

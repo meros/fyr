@@ -169,6 +169,7 @@ button.ptag{padding:0}
 .ppol-meta .tag{margin-left:0}
 .ppol-acts{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .ppol-addbar{padding:8px 14px;border-bottom:1px solid var(--line)}
+.ppol-note{display:block;margin-top:4px;color:var(--ink-muted)}
 .set.phone .ppol-selects{grid-template-columns:minmax(0,1fr)}
 .set.phone .ppol-addbar{padding:10px 14px}
 .set.phone .ppol-addbar .lnk{min-height:44px;display:inline-flex;align-items:center}

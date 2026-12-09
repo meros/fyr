@@ -181,7 +181,7 @@ func TestHandoverDoneWithFirstMessageDoesNotSettle(t *testing.T) {
 	th := &Thread{ID: "t1", Profile: "a", Conversation: Conversation{Handover: &Handover{}}}
 	SettleWhenDone(th, ByOwner, at(0))
 	in := Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Thread: "t1",
-		Args: HandoverDoneArgs{Profile: "b", Model: "m", FirstMessage: true}}
+		Args: HandoverDoneArgs{Profile: "b", Model: "m", FirstText: "[Fyr] Handover"}}
 	after, v, _, err := Reduce(th, &View{User: Owner, Entity: "t1"}, in, now)
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestHandoverOnSettledThreadRevives(t *testing.T) {
 
 	// Handover finishes with a first message (rung 2/3).
 	doneIn := Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Thread: "t1",
-		Args: HandoverDoneArgs{Profile: "b", Model: "m", SessionID: "s2", FirstMessage: true}}
+		Args: HandoverDoneArgs{Profile: "b", Model: "m", SessionID: "s2", FirstText: "[Fyr] Handover"}}
 	after2, afterV2, res2, err := Reduce(after, afterV, doneIn, now.Add(time.Second))
 	if err != nil {
 		t.Fatalf("handover.done: %v", err)
@@ -258,7 +258,7 @@ func TestHandoverOnSettledThreadRevives(t *testing.T) {
 	settled := &Thread{ID: "t2", Profile: "a", Settle: Settle{At: ptr(at(5))}}
 	sv := &View{User: Owner, Entity: "t2", SeenAt: at(5)}
 	done2 := Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Thread: "t2",
-		Args: HandoverDoneArgs{Profile: "b", Model: "m", SessionID: "s2", FirstMessage: true}}
+		Args: HandoverDoneArgs{Profile: "b", Model: "m", SessionID: "s2", FirstText: "[Fyr] Handover"}}
 	sAfter, sAfterV, sRes, err := Reduce(settled, sv, done2, now)
 	if err != nil {
 		t.Fatalf("handover.done on settled thread: %v", err)
