@@ -1,0 +1,11 @@
+# V0.gate-hold-restart: a restart wakes a thread the gate held, instead of leaving it waiting for a wake that is gone
+
+→ V0.gate-hold-visible, V0.gate-release-paced, V0.killed-job-wake, V0.6, V0.90, V0.thaw-at-start.
+
+(1) **The cause.** When memory is short the gate holds a thread's new heavy command, and after the 10-min hold cap the hook refuses it with "its place kept … Fyr tells you in a [Fyr] message when it is its turn"; the agent ends its turn on that. The thread's place (`gateHeld`) and the release that sends the wake live only in the host's memory, and the restart repair cleared the thread's `GateHold` with no event. After a restart nothing held the thread, nothing would wake it, and its row read "Finished" while the agent waited. On 9 Dec a self-update about 15 min after the gate held nine threads left all nine so. Restarts on the main channel come several times a day. A thread held after Fyr killed its job (V0.killed-job-wake) has the same shape.
+
+(2) **The repair.** At a start, a thread that had a gate hold is woken once with a [Fyr] line: Fyr restarted while it held the heavy command back (the hold's reason, which names a killed job), the hold ended with the restart and no other message comes, so run the command again now; if memory is still short Fyr holds it again and tells it when its turn comes. The gate's own pacing applies to the rerun as to any new command, so a wake of several threads at once does not run them all at once. A thread whose process the runner kept is woken the same way. A thread whose run dies with the restart is not woken: its run fails with class restart, as before, and the owner's Retry goes on.
+
+(3) **Not persisted.** The held queue itself is not kept across a restart: the guard's view of memory starts fresh too, so the order of a queue that was held for a shortage the new host may not see has little to keep, and the re-held commands get new places in arrival order.
+
+(4) **The other waits the repair clears.** A freeze (`Frozen`) needs no wake: the start thaws the work the last host left frozen (V0.thaw-at-start), and the work runs on and reports its own end. A wait for the machine ends with the host already (V0.machine-wait-restart). Threads left waiting by a restart before this version had their hold cleared then and are not found by this repair.

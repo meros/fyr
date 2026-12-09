@@ -766,8 +766,21 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 			dropConditions(c, CondChecks, CondReview, CondConflict, CondMerge)
 		}
 	}
-	t.GateHold = nil // the hold lived in the last host
-	t.Frozen = nil   // V0.freeze-visible: so did the freeze
+	// V0.gate-hold-restart: the hold lived in the last host, and so did the
+	// release that was to wake the agent. An agent that ended its turn on
+	// "Fyr tells you when it is its turn" would wait for a wake that no
+	// longer exists, its row "Finished". Wake it now: if memory is still
+	// short, the gate holds its command again and its release wakes it.
+	// A thread whose run dies with this restart fails instead (below).
+	if t.GateHold != nil {
+		if a.Kept || (!t.Running && t.Starting == nil) {
+			res.Events = append(res.Events, Event{EventSlot, map[string]any{"retry": true, "restarted": t.GateHold.Why}})
+		}
+		t.GateHold = nil
+	}
+	// V0.freeze-visible: so did the freeze. The frozen work itself is thawed
+	// at the start (V0.thaw-at-start) and runs on, so no wake is owed.
+	t.Frozen = nil
 	if t.MachineWait != nil {
 		t.MachineWait = nil
 		res.Events = append(res.Events, Event{"agent.machineWait", map[string]any{"done": true}})
