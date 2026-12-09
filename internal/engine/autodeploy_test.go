@@ -135,6 +135,9 @@ func TestAutoDeployByTheSetting(t *testing.T) {
 		t.Fatalf("on: %+v", r)
 	}
 	eventually(t, "the waiting ask ran", func() bool { return len(deployCalls(h2)) == 1 })
+	if n := countEvents(h2.events(id), "effect.error", "Not auto-approved:"); n != 1 {
+		t.Fatalf("the held ask got %d Not auto-approved lines after restart, want 1", n)
+	}
 }
 
 // SPEC V0.111 (4): one deploy at a time. While one runs, a second ask gets
@@ -202,5 +205,108 @@ func TestFyrDeployAskOnlyOnFyrsRepo(t *testing.T) {
 	}
 	if th, _ := h.e.Thread(id); len(th.Decisions) != 0 {
 		t.Fatalf("an ask opened: %+v", th.Decisions)
+	}
+}
+
+// SPEC V0.deploy-seen-persist (#539): held and waiting deploy asks survive a
+// fyrd restart without repeating their "Not auto-approved" or wait lines;
+// waiting asks still run once the deployer goes idle, new asks are gated, and
+// closed asks are pruned from kv.
+func TestDeploySeenSurvivesRestart(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	g := &gate{}
+	h.e.DeployGate = g.check
+	guardDeps(t, h.e)
+	a := h.create("a")
+	b := h.create("b")
+	h.wait(a, "done", state(core.Done))
+	h.wait(b, "done", state(core.Done))
+
+	// A held deploy ask gets one "Not auto-approved" line.
+	askDeployTool(t, h, a, "/src/dirty")
+	eventually(t, "the hold is shown", func() bool {
+		return countEvents(h.events(a), "effect.error", "Not auto-approved:") == 1
+	})
+
+	// Restart while idle: startup AutoDeploySweep must not re-gate or append
+	// a second "Not auto-approved" line.
+	h2 := startHarness(t, h.dir, h.db, time.Minute)
+	h2.e.DeployGate = g.check
+	guardDeps(t, h2.e)
+	before := g.calls()
+	h2.e.AutoDeploySweep()
+	h2.e.gateDeploys(a)
+	if g.calls() != before {
+		t.Fatalf("held ask re-gated across restart: %d→%d", before, g.calls())
+	}
+	if n := countEvents(h2.events(a), "effect.error", "Not auto-approved:"); n != 1 {
+		t.Fatalf("held ask has %d Not auto-approved lines after restart, want 1", n)
+	}
+
+	// While another deploy or probation is busy, a second ask gets one wait line.
+	var busyMu sync.Mutex
+	busy := true
+	isBusy := func() bool { busyMu.Lock(); defer busyMu.Unlock(); return busy }
+	h2.e.DeployBusy = isBusy
+	guardDeps(t, h2.e)
+	askDeployTool(t, h2, b, "/src/fyr")
+	eventually(t, "the wait line is shown", func() bool {
+		return countEvents(h2.events(b), "effect.error", core.AutoDeployWait) == 1
+	})
+
+	// Restart while still busy (e.g. new build in probation): neither the held
+	// ask nor the waiting ask repeats its line.
+	h3 := startHarness(t, h.dir, h.db, time.Minute)
+	h3.e.DeployGate = g.check
+	h3.e.DeployBusy = isBusy
+	guardDeps(t, h3.e)
+	before = g.calls()
+	h3.e.AutoDeploySweep()
+	h3.e.gateDeploys(a)
+	h3.e.gateDeploys(b)
+	if g.calls() != before || len(deployCalls(h3)) != 0 {
+		t.Fatalf("ran while busy after restart: gate %d→%d, deploys %d", before, g.calls(), len(deployCalls(h3)))
+	}
+	if n := countEvents(h3.events(a), "effect.error", "Not auto-approved:"); n != 1 {
+		t.Fatalf("held ask has %d Not auto-approved lines, want 1", n)
+	}
+	if n := countEvents(h3.events(a), "effect.error", core.AutoDeployWait); n != 0 {
+		t.Fatalf("held ask got %d wait lines after restart, want 0", n)
+	}
+	if n := countEvents(h3.events(b), "effect.error", core.AutoDeployWait); n != 1 {
+		t.Fatalf("waiting ask has %d wait lines after restart, want 1", n)
+	}
+
+	// Once the deployer goes idle, the waiting ask runs while the held ask stays held.
+	busyMu.Lock()
+	busy = false
+	busyMu.Unlock()
+	h3.e.AutoDeploySweep()
+	eventually(t, "the waiting ask ran after idle", func() bool { return len(deployCalls(h3)) == 1 })
+	h3.e.gateDeploys(a)
+	if n := countEvents(h3.events(a), "effect.error", "Not auto-approved:"); n != 1 {
+		t.Fatalf("held ask has %d Not auto-approved lines after idle sweep, want 1", n)
+	}
+
+	// A new deploy ask on thread a (different checkout) is still gated and recorded.
+	askDeployTool(t, h3, a, "/src/dirty-two")
+	eventually(t, "the new dirty ask is held", func() bool {
+		return countEvents(h3.events(a), "effect.error", "Not auto-approved:") == 2
+	})
+
+	// Declining all held asks and restarting prunes them from kv.
+	thA, _ := h3.e.Thread(a)
+	if len(thA.Decisions) != 2 {
+		t.Fatalf("expected 2 open held asks, got %d", len(thA.Decisions))
+	}
+	for _, d := range thA.Decisions {
+		if r := h3.cmd("thread.answer", a, core.Args{"decisionId": d.ID, "allow": false}); !r.OK {
+			t.Fatalf("decline %s: %+v", d.ID, r)
+		}
+	}
+	h4 := startHarness(t, h.dir, h.db, time.Minute)
+	if raw, err := h4.e.st.GetKV("engine.deploySeen"); err != nil || raw != "" {
+		t.Fatalf("closed asks not pruned from kv on restart: raw=%q err=%v", raw, err)
 	}
 }

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"maps"
 	"slices"
@@ -12,7 +13,13 @@ import (
 
 // autoDeployKey is the host kv key of the auto-deploy setting (V0.111):
 // "off", or "on"; empty is on, the owner's default.
-const autoDeployKey = "autoDeploy"
+// deploySeenKey keeps open deploy asks already held or waiting across fyrd
+// restarts (V0.deploy-seen-persist, #539), so startup AutoDeploySweep does not
+// append duplicate "Not auto-approved" or wait lines.
+const (
+	autoDeployKey = "autoDeploy"
+	deploySeenKey = "engine.deploySeen"
+)
 
 // AutoDeploySetting is GET /api/autoDeploy and the reply of host.autoDeploy.
 type AutoDeploySetting struct {
@@ -26,10 +33,87 @@ const (
 	deployApproving = "approving" // approved
 )
 
-// loadAutoDeploy reads the setting. Call it with e.mu held.
+// loadAutoDeploy reads the setting and persisted deploySeen state. Call it
+// with e.mu held, after e.threads are loaded.
 func (e *Engine) loadAutoDeploy() {
+	if e.st == nil {
+		return
+	}
 	raw, _ := e.st.GetKV(autoDeployKey)
 	e.autoDeployOff = raw == "off"
+	e.loadDeploySeenLocked()
+}
+
+func (e *Engine) openDeployAsksLocked() map[string]bool {
+	open := map[string]bool{}
+	for id, t := range e.threads {
+		for _, a := range core.AutoDeployAsks(t) {
+			open[id+"/"+a.Decision] = true
+		}
+	}
+	return open
+}
+
+func (e *Engine) loadDeploySeenLocked() {
+	e.deploySeen = map[string]string{}
+	if e.st == nil {
+		return
+	}
+	raw, _ := e.st.GetKV(deploySeenKey)
+	if raw == "" {
+		return
+	}
+	var saved map[string]string
+	if json.Unmarshal([]byte(raw), &saved) != nil {
+		return
+	}
+	open := e.openDeployAsksLocked()
+	pruned := false
+	for k, v := range saved {
+		if open[k] && (v == deployHeld || v == deployWaiting) {
+			e.deploySeen[k] = v
+		} else {
+			pruned = true
+		}
+	}
+	if pruned {
+		e.writeDeploySeen(e.deploySeen)
+	}
+}
+
+// saveDeploySeen prunes closed asks from e.deploySeen and writes held/waiting
+// entries to kv. Call it with e.deployMu held and without e.mu.
+func (e *Engine) saveDeploySeen() {
+	if e.st == nil {
+		return
+	}
+	e.mu.Lock()
+	open := e.openDeployAsksLocked()
+	out := map[string]string{}
+	for k, v := range e.deploySeen {
+		if !open[k] {
+			delete(e.deploySeen, k)
+			continue
+		}
+		if v == deployHeld || v == deployWaiting {
+			out[k] = v
+		}
+	}
+	e.mu.Unlock()
+	e.writeDeploySeen(out)
+}
+
+func (e *Engine) writeDeploySeen(m map[string]string) {
+	if e.st == nil {
+		return
+	}
+	if len(m) == 0 {
+		e.st.SetKV(deploySeenKey, "")
+		return
+	}
+	if b, err := json.Marshal(m); err == nil {
+		e.st.SetKV(deploySeenKey, string(b))
+	}
 }
 
 // AutoDeploy is the setting.
@@ -139,13 +223,26 @@ func (e *Engine) gateDeploys(id string) {
 			e.deploys++ // until the deploy effect ends (do)
 		}
 		e.mu.Unlock()
+		if state == deployHeld || state == deployWaiting {
+			e.saveDeploySeen()
+		}
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindAutoDeploy, Thread: id, Args: args}); err != nil {
 			log.Printf("thread %s: auto-deploy %s: %v", id, a.Decision, err)
-			if state == deployApproving {
-				e.mu.Lock()
-				e.deploys--
-				e.mu.Unlock()
+			e.mu.Lock()
+			if prev == "" {
+				delete(e.deploySeen, key)
+			} else {
+				e.deploySeen[key] = prev
 			}
+			if state == deployApproving {
+				e.deploys--
+			}
+			e.mu.Unlock()
+			e.saveDeploySeen()
+			continue
+		}
+		if state == deployApproving {
+			e.saveDeploySeen()
 		}
 	}
 }
