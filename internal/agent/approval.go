@@ -39,7 +39,7 @@ func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, in
 		return false, "", sa.Model, 0, false
 	}
 
-	m.observe(s.thread, core.KindDigest, core.DigestArgs{Activity: "Checking " + tool + " approval…"})
+	m.observe(s.thread, core.KindDigest, core.DigestArgs{Activity: "Checking " + tool + " approval…", ActivityKind: core.ActApproval})
 
 	prompt := approval.FormatPrompt(approval.PromptInput{
 		ProjectName:   ac.ProjectName,

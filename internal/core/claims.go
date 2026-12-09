@@ -78,7 +78,7 @@ type Claim struct {
 
 // attention is the claim as the row reads it.
 func (c Claim) attention() Attention {
-	a := Attention{State: c.State, Section: WorkingSec, Reason: c.Reason, Group: c.Group, Word: c.Word, Subject: c.Subject}
+	a := Attention{State: c.State, Section: WorkingSec, Reason: c.Reason, Group: c.Group, Word: c.Word, Subject: c.Subject, Kind: c.Kind}
 	if c.Side == SideYours {
 		a.Section = NeedsYou
 	}

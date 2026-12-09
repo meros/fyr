@@ -272,3 +272,33 @@ func taskListOf(raw M) []core.Task {
 	}
 	return nil
 }
+
+// V0.state-glyphs: the activity carries a code the clients draw an icon for,
+// also when a Bash's description stands in for its command.
+func TestDigestActivityKind(t *testing.T) {
+	t.Parallel()
+	d := newDigest()
+	cases := []struct {
+		name string
+		in   M
+		want string
+	}{
+		{"Bash", M{"command": "make test", "description": "Run the tests"}, core.ActCommand},
+		{"Edit", M{"file_path": "/a.go"}, core.ActEdit},
+		{"Read", M{"file_path": "/a.go"}, core.ActRead},
+		{"Grep", M{"pattern": "x"}, core.ActSearch},
+		{"WebFetch", M{"url": "https://example.com/x"}, core.ActWeb},
+		{"Agent", M{"prompt": "look"}, core.ActAgent},
+		{"mcp__fyr__show", M{"title": "x"}, core.ActTool},
+	}
+	for i, c := range cases {
+		id := string(rune('a' + i))
+		o := d.feed(asst(nil, M{"type": "tool_use", "id": id, "name": c.name, "input": c.in}))
+		if o.ActivityKind != c.want {
+			t.Fatalf("%s: kind %q, want %q", c.name, o.ActivityKind, c.want)
+		}
+		if o = d.feed(result(id, "ok")); o.Activity != "Thinking" || o.ActivityKind != core.ActThinking {
+			t.Fatalf("%s: after its result %q/%q, want Thinking", c.name, o.Activity, o.ActivityKind)
+		}
+	}
+}

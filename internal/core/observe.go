@@ -10,6 +10,7 @@ func RunStarted(t *Thread, now time.Time) {
 	t.Starting = nil
 	t.RunStartedAt = &now
 	t.Activity = "Starting"
+	t.ActivityKind = ActStarting
 	t.Subagents = 0
 	t.Failure = nil
 	t.Stopped = false
@@ -27,6 +28,7 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 	}
 	t.RunStartedAt = nil
 	t.Activity = ""
+	t.ActivityKind = ""
 	t.ActivityAt = now
 	t.Failure = f
 	t.RunEnds++
@@ -204,3 +206,17 @@ func TaskObserved(t *Thread, k Task, now time.Time) {
 	t.Tasks = append(t.Tasks, k)
 	t.Tasks = keepLast(t.Tasks, 20) // keep the list short
 }
+
+// The codes of Thread.ActivityKind (V0.state-glyphs).
+const (
+	ActStarting = "starting"
+	ActThinking = "thinking"
+	ActCommand  = "command"
+	ActEdit     = "edit"
+	ActRead     = "read"
+	ActSearch   = "search"
+	ActWeb      = "web"
+	ActAgent    = "agent"
+	ActTool     = "tool"
+	ActApproval = "approval"
+)

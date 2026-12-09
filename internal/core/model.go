@@ -129,10 +129,14 @@ type Conversation struct {
 	Starting     *time.Time `json:"starting,omitempty"`
 	RunStartedAt *time.Time `json:"runStartedAt,omitempty"`
 	Activity     string     `json:"activity,omitempty"` // last tool or text, one line
-	Subagents    int        `json:"subagents,omitempty"`
-	Summary      string     `json:"summary,omitempty"` // last assistant text, one line
-	Tasks        []Task     `json:"tasks,omitempty"`   // subagents and background tasks (V0.16)
-	Failure      *Failure   `json:"failure,omitempty"`
+	// ActivityKind is what Activity does, as a code the clients draw an icon
+	// for (V0.state-glyphs): thinking, command, edit, read, search, web,
+	// agent, tool, approval or starting; empty when no run goes.
+	ActivityKind string   `json:"activityKind,omitempty"`
+	Subagents    int      `json:"subagents,omitempty"`
+	Summary      string   `json:"summary,omitempty"` // last assistant text, one line
+	Tasks        []Task   `json:"tasks,omitempty"`   // subagents and background tasks (V0.16)
+	Failure      *Failure `json:"failure,omitempty"`
 	// QuotaResumes counts consecutive automatic continues after a provider
 	// quota stop (V0.quota-auto-continue): bounded so a provider that keeps
 	// rejecting with quota stops for the owner instead of looping.

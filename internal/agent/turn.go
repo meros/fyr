@@ -251,7 +251,7 @@ func (m *Manager) message(s *session, msg cli.Message) {
 	m.mu.Lock()
 	s.openTools = len(s.digest.openTools)
 	m.mu.Unlock()
-	d := core.DigestArgs{Activity: o.Activity, Summary: o.Summary, Subagents: o.Subagents, OpenBash: o.OpenBash, Log: []core.Event{{Type: "msg", Data: msg.LogData(logCut)}}}
+	d := core.DigestArgs{Activity: o.Activity, ActivityKind: o.ActivityKind, Summary: o.Summary, Subagents: o.Subagents, OpenBash: o.OpenBash, Log: []core.Event{{Type: "msg", Data: msg.LogData(logCut)}}}
 	for _, u := range o.PRURLs {
 		repo, n, _ := core.ParsePR(u)
 		pr := core.PR{URL: u, Repo: repo, Number: n, State: core.PROpen, Checks: core.ChecksPending}
