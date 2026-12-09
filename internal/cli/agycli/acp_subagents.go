@@ -158,7 +158,27 @@ func (c *acpSession) restoreReattachedSubagents(tasks []cli.Task) {
 	c.mu.Lock()
 	started := false
 	for _, k := range tasks {
-		if k.Type != "local_agent" || k.ID == "" {
+		if k.ID == "" {
+			continue
+		}
+		if k.Type != "local_agent" {
+			// V0.agy-reattach-settle: keep pre-restart promoted background tools
+			// in bgTools/emittedTools so their completion emits TaskEnded and
+			// clears BackgroundTasks without duplicating tool_use.
+			if _, exists := c.bgTools[k.ID]; !exists {
+				taskType := k.Type
+				if taskType == "" {
+					taskType = "local_bash"
+				}
+				desc := k.Description
+				if desc == "" {
+					desc = "Bash"
+				}
+				bt := bgTool{id: k.ID, taskType: taskType, desc: desc}
+				c.bgTools[k.ID] = bt
+				c.emittedTools[k.ID] = true
+				c.toolDescs[k.ID] = bt
+			}
 			continue
 		}
 		callID := k.ID

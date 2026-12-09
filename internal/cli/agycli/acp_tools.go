@@ -140,9 +140,9 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 						c.unsolicitedActive = true
 						// Fallback settle window in case agy omits usage_update
 						// (e.g. quota warnings); usage_update tightens this to settleDelay.
-						// Not while a tool is open: the model wrote this note and
-						// then waited on the tool, it did not end its turn.
-						if len(c.openPerms) == 0 && !c.openToolLocked() {
+						// Not while a tool or subagent is open: the model wrote this
+						// note and then waited on it, it did not end its turn.
+						if len(c.openPerms) == 0 && !c.openToolLocked() && !c.hasRunningSubagentLocked() {
 							c.armSettleLocked(3 * c.settleDelay)
 							wake = true
 						}
@@ -178,15 +178,18 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		wake := false
 		flush := false
 		c.mu.Lock()
-		if !c.turnRunning && (c.unsolicitedActive || c.reattachActive) &&
-			strings.TrimSpace(c.textBuf.String()) != "" && len(c.openPerms) == 0 && !c.openToolLocked() {
+		hasText := strings.TrimSpace(c.textBuf.String()) != ""
+		if !c.turnRunning && c.unsolicitedActive &&
+			hasText && len(c.openPerms) == 0 && !c.openToolLocked() && !c.hasRunningSubagentLocked() {
 			c.armSettleLocked(c.settleDelay)
 			wake = true
-		} else if c.turnRunning && c.hasRunningSubagentLocked() &&
-			strings.TrimSpace(c.textBuf.String()) != "" && !c.openToolLocked() {
-			// V0.agy-subagents: agy holds session/prompt open while waiting on
-			// background subagents; flush the parent's interim status message
-			// right away instead of buffering it until the subagent finishes.
+		} else if hasText && (c.reattachActive ||
+			((c.turnRunning || c.unsolicitedActive) && (c.hasRunningSubagentLocked() || c.openToolLocked()))) {
+			// V0.agy-subagents, V0.agy-reattach-settle: agy holds session/prompt
+			// open across interim status notes ("Waiting for tests/subagent...")
+			// while commands or subagents run; flush the note right away without
+			// closing the turn. A reattached prompted turn (reattachActive) waits
+			// for its JSON-RPC stopReason response rather than settling on silence.
 			flush = true
 		}
 		c.mu.Unlock()

@@ -1637,3 +1637,269 @@ func TestACPLateAvailableCommandsUpdateEmitsEvent(t *testing.T) {
 		t.Fatal("timed out waiting for cli.Commands event from late available_commands_update")
 	}
 }
+
+// V0.agy-reattach-settle: a reattached prompted turn (session/prompt still in
+// flight across a fyrd restart) must NOT arm the unsolicited settle timer on
+// interim assistant text + usage_update. It flushes the status note so the
+// owner can read it while the thread stays Working, and closes only when the
+// real JSON-RPC stopReason arrives.
+func TestACPReattachPromptedTurnDoesNotSettleOnInterimText(t *testing.T) {
+	p := newChanPipe()
+	sess := openACP(p, acpSpec{
+		SessionID:       "s-reattach-wait",
+		Model:           "gemini-4-neon",
+		ReattachRunning: true,
+		SettleDelay:     40 * time.Millisecond,
+	}, cli.Handlers{}, true)
+	defer func() {
+		sess.Kill()
+		<-sess.Done()
+	}()
+
+	// Pre-restart tool is already running (not in emittedTools); model writes
+	// an interim wait note + usage_update while session/prompt id=5 stays open.
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for workspace tests to complete."}}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"usage_update","used":225000,"size":1048576}}}`)
+
+	// The interim status note should flush immediately, and NO result may
+	// arrive well past the settle window.
+	var sawNote bool
+	deadline := time.After(6 * sess.settleDelay)
+	for {
+		select {
+		case m := <-outOf(sess):
+			if m["type"] == "result" {
+				t.Fatalf("reattached prompted turn settled prematurely on interim text: %+v", m)
+			}
+			if m["type"] == "assistant" {
+				inner, _ := m["message"].(cli.Msg)
+				if blocks, _ := inner["content"].([]any); len(blocks) == 1 {
+					if b, _ := blocks[0].(cli.Msg); b["type"] == "text" && b["text"] == "Waiting for workspace tests to complete." {
+						sawNote = true
+					}
+				}
+			}
+		case <-deadline:
+			goto afterWait
+		}
+	}
+afterWait:
+	if !sawNote {
+		t.Fatal("expected interim status note to flush on usage_update during reattached turn")
+	}
+
+	// Pre-restart command completes, model writes final reply + usage_update,
+	// still must wait for the real stopReason RPC response.
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_pre","name":"run_command","status":"completed","rawOutput":{"output":"ok"}}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"\nAll green."}}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"usage_update","used":226000,"size":1048576}}}`)
+
+	deadline2 := time.After(6 * sess.settleDelay)
+	for {
+		select {
+		case m := <-outOf(sess):
+			if m["type"] == "result" {
+				t.Fatalf("reattached prompted turn settled before stopReason arrived: %+v", m)
+			}
+		case <-deadline2:
+			goto sendStop
+		}
+	}
+sendStop:
+	// Now the real pre-restart session/prompt response arrives with seq 42.
+	p.line(42, `{"jsonrpc":"2.0","id":5,"result":{"stopReason":"end_turn"}}`)
+	for {
+		m := nextOut(t, outOf(sess), 2*time.Second)
+		if m["type"] == "result" {
+			if m[runner.SeqKey] != int64(42) {
+				t.Fatalf("result seq = %v, want 42", m[runner.SeqKey])
+			}
+			if !strings.Contains(fmt.Sprint(m["result"]), "All green.") {
+				t.Fatalf("result text = %q, want final reply", m["result"])
+			}
+			return
+		}
+	}
+}
+
+// V0.agy-reattach-settle: a stale pre-restart JSON-RPC stopReason response
+// arriving after a new session/prompt has already started must be ignored and
+// must never end the new turn mid-flight.
+func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
+	p := newChanPipe()
+	sess := openACP(p, acpSpec{
+		SessionID:   "s-stale",
+		Model:       "gemini-4-neon",
+		SettleDelay: 40 * time.Millisecond,
+	}, cli.Handlers{}, true)
+	defer func() {
+		sess.Kill()
+		<-sess.Done()
+	}()
+
+	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "check CI"}}, "u1"); err != nil {
+		t.Fatal(err)
+	}
+	req := nextWritten(t, p, 2*time.Second)
+	if req["method"] != "session/prompt" {
+		t.Fatalf("expected session/prompt, got %+v", req)
+	}
+	newID := req["id"]
+
+	// Drain initial command_lifecycle started.
+	m := nextOut(t, outOf(sess), 2*time.Second)
+	if m["type"] != "command_lifecycle" || m["state"] != "started" {
+		t.Fatalf("expected started lifecycle, got %+v", m)
+	}
+
+	// Stale pre-restart stopReason for id=5 arrives 10ms after id=1000001 starts.
+	p.line(50, `{"jsonrpc":"2.0","id":5,"result":{"stopReason":"end_turn"}}`)
+	select {
+	case got := <-outOf(sess):
+		t.Fatalf("stale pre-restart stopReason closed the active new turn: %+v", got)
+	case <-time.After(120 * time.Millisecond):
+	}
+
+	// Only the response for newID closes the turn.
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-stale","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Checked CI."}}}}`)
+	p.line(51, fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"result":{"stopReason":"end_turn"}}`, newID))
+	for {
+		got := nextOut(t, outOf(sess), 2*time.Second)
+		if got["type"] == "result" {
+			if got[runner.SeqKey] != int64(51) || got["result"] != "Checked CI." {
+				t.Fatalf("unexpected result for new turn: %+v", got)
+			}
+			return
+		}
+	}
+}
+
+// V0.agy-reattach-settle: an unsolicited turn that launched a subagent must not
+// settle on its interim "waiting for subagent" status note while that subagent
+// is still running.
+func TestACPUnsolicitedTurnWaitsForRunningSubagent(t *testing.T) {
+	p := newChanPipe()
+	sess := openACP(p, acpSpec{
+		SessionID:            "s-unsol-sub",
+		AppDataDir:           t.TempDir(),
+		SettleDelay:          40 * time.Millisecond,
+		SubagentPollInterval: 50 * time.Millisecond,
+	}, cli.Handlers{}, false)
+	defer func() {
+		sess.Kill()
+		<-sess.Done()
+	}()
+
+	// Reactive wakeup launches a subagent (invoke_subagent completes immediately)
+	// and writes an interim wait note + usage_update.
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-unsol-sub","update":{"sessionUpdate":"tool_call","toolCallId":"call_sub1","name":"invoke_subagent","args":{"TypeName":"self","Role":"Reviewer"},"status":"in_progress"}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-unsol-sub","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_sub1","name":"invoke_subagent","status":"completed"}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-unsol-sub","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for the reviewer subagent."}}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-unsol-sub","update":{"sessionUpdate":"usage_update","used":2000,"size":1048576}}}`)
+
+	deadline := time.After(6 * sess.settleDelay)
+	for {
+		select {
+		case m := <-outOf(sess):
+			if m["type"] == "result" {
+				t.Fatalf("unsolicited turn settled while its subagent was still running: %+v", m)
+			}
+		case <-deadline:
+			return
+		}
+	}
+}
+
+// V0.agy-reattach-settle: a reattached reactive-wakeup turn (no session/prompt
+// in flight before fyrd restarted) still settles cleanly via usage_update.
+func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
+	p := newChanPipe()
+	sess := openACP(p, acpSpec{
+		SessionID:           "s-reattach-unsol",
+		Model:               "gemini-4-neon",
+		ReattachRunning:     true,
+		ReattachUnsolicited: true,
+		SettleDelay:         40 * time.Millisecond,
+	}, cli.Handlers{}, true)
+	defer func() {
+		sess.Kill()
+		<-sess.Done()
+	}()
+
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-unsol","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Reactive turn done."}}}}`)
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-unsol","update":{"sessionUpdate":"usage_update","used":2100,"size":1048576}}}`)
+
+	var sawText, sawResult bool
+	for !sawResult {
+		m := nextOut(t, outOf(sess), 2*time.Second)
+		if m["type"] == "assistant" {
+			sawText = true
+		}
+		if m["type"] == "result" {
+			if m["result"] != "Reactive turn done." {
+				t.Fatalf("result text = %q, want Reactive turn done.", m["result"])
+			}
+			sawResult = true
+		}
+	}
+	if !sawText {
+		t.Fatal("expected assistant text before result")
+	}
+}
+
+// V0.agy-reattach-settle: ReattachSession restores pre-restart promoted
+// background commands so their completion emits task_notification + updated
+// background_tasks_changed without duplicating tool_use.
+func TestACPReattachRestoresBackgroundToolTask(t *testing.T) {
+	p := newChanPipe()
+	sess := openACP(p, acpSpec{
+		SessionID: "s-reattach-bg",
+		ReattachTasks: []cli.Task{{
+			ID:          "call_bg_pre",
+			ToolUseID:   "call_bg_pre",
+			Type:        "local_bash",
+			Description: "go test ./...",
+			Background:  true,
+		}},
+		SettleDelay: 40 * time.Millisecond,
+	}, cli.Handlers{}, true)
+	defer func() {
+		sess.Kill()
+		<-sess.Done()
+	}()
+
+	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-bg","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_bg_pre","name":"run_command","status":"completed","rawOutput":{"output":"ok all"}}}}`)
+
+	var sawResult, sawTaskNotif, sawBGEmpty, sawDupUse bool
+	deadline := time.After(2 * time.Second)
+	for !(sawResult && sawTaskNotif && sawBGEmpty) {
+		select {
+		case m := <-outOf(sess):
+			switch m["type"] {
+			case "assistant":
+				inner, _ := m["message"].(cli.Msg)
+				if blocks, _ := inner["content"].([]any); len(blocks) == 1 {
+					if b, _ := blocks[0].(cli.Msg); b["type"] == "tool_use" && b["id"] == "call_bg_pre" {
+						sawDupUse = true
+					}
+				}
+			case "user":
+				sawResult = true
+			case "system":
+				if m["subtype"] == "task_notification" && m["task_id"] == "call_bg_pre" && m["status"] == "completed" {
+					sawTaskNotif = true
+				}
+				if m["subtype"] == "background_tasks_changed" {
+					if tasks, _ := m["tasks"].([]any); len(tasks) == 0 {
+						sawBGEmpty = true
+					}
+				}
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for restored bg tool completion: res=%v notif=%v empty=%v", sawResult, sawTaskNotif, sawBGEmpty)
+		}
+	}
+	if sawDupUse {
+		t.Fatal("duplicate tool_use emitted for restored background command")
+	}
+}

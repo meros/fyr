@@ -7,6 +7,7 @@ import "time"
 
 func RunStarted(t *Thread, now time.Time) {
 	t.Running = true
+	t.RunUnsolicited = false
 	t.Starting = nil
 	t.RunStartedAt = &now
 	t.Activity = "Starting"
@@ -22,6 +23,7 @@ func RunStarted(t *Thread, now time.Time) {
 // interrupted by the user.
 func RunEnded(t *Thread, f *Failure, now time.Time) {
 	t.Running = false
+	t.RunUnsolicited = false
 	t.Starting = nil
 	if f != nil {
 		t.Unresponsive = nil // V0.143: the process is gone

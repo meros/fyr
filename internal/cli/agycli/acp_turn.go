@@ -375,7 +375,7 @@ func (c *acpSession) finishReattachedTurn(resp rpcResp, seq int64) bool {
 	c.emitMu.Lock()
 	c.mu.Lock()
 	active := (c.reattachActive || c.unsolicitedActive) && !c.turnRunning
-	if !hasStop && !(resp.err != nil && active) {
+	if !active || (!hasStop && resp.err == nil) {
 		c.mu.Unlock()
 		c.emitMu.Unlock()
 		return false

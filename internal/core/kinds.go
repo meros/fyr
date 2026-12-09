@@ -199,6 +199,12 @@ type (
 		Message string
 		Log     []Event
 	}
+	// RunStartedArgs is run.started's optional payload (V0.agy-reattach-settle).
+	// Prompted marks a queued prompt that started executing (session/prompt in
+	// flight), distinguishing it from a CLI-initiated reactive wakeup.
+	RunStartedArgs struct {
+		Prompted bool
+	}
 	RunEndedArgs struct {
 		Failure *Failure
 		Git     GitFacts
@@ -454,7 +460,7 @@ func init() {
 			RunEnded(r.T, &Failure{Class: "process", Message: a.Message, At: now}, now)
 			return Result{Events: a.Log}, nil
 		}},
-		{Name: KindRunStarted, From: observed, Reduce: func(r Rec, _ Input, now time.Time) (Result, error) {
+		{Name: KindRunStarted, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			// V0.settled-self-turn: the CLI of a settled thread lives on for
 			// its background work and can start a turn by itself; that run
 			// is work again, so the thread is not settled any more.
@@ -462,7 +468,9 @@ func init() {
 				r.T.Settle.At = nil
 				dropSettleDone(r.T)
 			}
+			a, _ := in.Args.(RunStartedArgs)
 			RunStarted(r.T, now)
+			r.T.RunUnsolicited = !a.Prompted
 			return Result{Events: []Event{{"run.started", map[string]any{"by": "agent"}}}}, nil
 		}},
 		{Name: KindRunEnded, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {

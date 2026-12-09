@@ -123,6 +123,11 @@ type HandoverLink struct {
 // written only by observations from the agent.
 type Conversation struct {
 	Running bool `json:"running"`
+	// RunUnsolicited is true while the active run was opened by the CLI on its
+	// own (a reactive wakeup without a session/prompt RPC), so reattaching
+	// across a fyrd restart knows whether the turn expects a JSON-RPC
+	// stopReason response or must settle on silence (V0.agy-reattach-settle).
+	RunUnsolicited bool `json:"runUnsolicited,omitempty"`
 	// Starting is set while Fyr starts the agent for a message the owner or
 	// another thread sent and the run has not begun yet
 	// (V0.starting-moves): a fresh process can take a minute to start.

@@ -300,16 +300,17 @@ func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Sessi
 // session state restored across a restart of fyrd (V0.90, V0.agy-reattach-queue).
 func (Adapter) ReattachSession(p runner.Pipe, state cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return openACP(p, acpSpec{
-		Log:             log,
-		SessionID:       state.SessionID,
-		Model:           state.Model,
-		ReattachRunning: state.Running,
-		ReattachQueued:  state.Queued,
-		AllowedTools:    state.AllowedTools,
-		DisallowedTools: state.DisallowedTools,
-		MCPServers:      state.MCPServers,
-		AppDataDir:      AppDataDir(state.ConfigDir),
-		ReattachTasks:   state.Tasks,
+		Log:                 log,
+		SessionID:           state.SessionID,
+		Model:               state.Model,
+		ReattachRunning:     state.Running,
+		ReattachUnsolicited: state.Unsolicited,
+		ReattachQueued:      state.Queued,
+		AllowedTools:        state.AllowedTools,
+		DisallowedTools:     state.DisallowedTools,
+		MCPServers:          state.MCPServers,
+		AppDataDir:          AppDataDir(state.ConfigDir),
+		ReattachTasks:       state.Tasks,
 	}, h, true), nil
 }
 

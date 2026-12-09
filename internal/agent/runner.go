@@ -256,10 +256,11 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		// this, every mcp__fyr__* call of an adopted agy process opened an
 		// approval card the owner had never seen before the restart.
 		state := cli.ReattachState{
-			SessionID: t.SessionID,
-			Model:     t.Model,
-			Running:   t.Running,
-			Queued:    queued,
+			SessionID:   t.SessionID,
+			Model:       t.Model,
+			Running:     t.Running,
+			Unsolicited: t.Running && t.RunUnsolicited,
+			Queued:      queued,
 		}
 		if m.cfg.Profile != nil {
 			state.ConfigDir = m.cfg.Profile(prof).Auth.ConfigDir
