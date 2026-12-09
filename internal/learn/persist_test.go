@@ -62,12 +62,14 @@ func TestIdleBaselineSurvivesRestartAndFlagsHeavyWork(t *testing.T) {
 		t.Fatal("flagged before the window filled")
 	}
 
-	// Sustained heavy memory across the 45 s window flags against the real baseline.
-	s.run("t_a", 40, 0.1, 2.4*gb)
+	// Sustained heavy memory across the window flags against the real baseline.
+	// Because the tick-0 reading at restart is already 2.4 GB and window() allows
+	// slack of 1.5*ProbeEvery (7.5 s), it is still unflagged at 35 s and flags by 45 s.
+	s.run("t_a", 35, 0.1, 2.4*gb)
 	if s.flag("t_a") != nil {
-		t.Fatal("flagged at 40 s")
+		t.Fatal("flagged at 35 s")
 	}
-	s.run("t_a", 5, 0.1, 2.4*gb)
+	s.run("t_a", 10, 0.1, 2.4*gb)
 	f := s.flag("t_a")
 	if f == nil || !f.OverMem || !f.MemOver {
 		t.Fatalf("not flagged after restart: %+v", f)

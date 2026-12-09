@@ -10,6 +10,7 @@ package learn
 // pool counts the use, and the memory guard may freeze it.
 
 import (
+	"encoding/json"
 	"slices"
 	"sort"
 	"sync"
@@ -51,6 +52,26 @@ func (c UndeclaredConfig) Norm() UndeclaredConfig {
 
 // idleSpan is how far back the idle level looks.
 const idleSpan = 10 * time.Minute
+
+const (
+	// idleKey is where each thread's idle level is kept in the store's KV table
+	// (V0.undeclared-idle-persist, #540).
+	idleKey = "undeclared-idle"
+	// idleTTL drops a persisted idle level after a day without an observation.
+	idleTTL = 24 * time.Hour
+	// idleSaveEvery throttles KV writes when only quiet readings nudge idle levels.
+	idleSaveEvery = time.Minute
+	// idleRefreshEvery refreshes timestamps of long-lived threads so they stay inside idleTTL.
+	idleRefreshEvery = time.Hour
+	// idleMaxEntries caps the persisted map to prevent unbounded KV growth.
+	idleMaxEntries = 200
+)
+
+type savedIdle struct {
+	CPU float64   `json:"cpu"`
+	Mem uint64    `json:"mem"`
+	At  time.Time `json:"at"`
+}
 
 // Reading is one thread's use at a tick: the cores since the last reading
 // (nil on the first) and the working set in bytes (memory.current less
@@ -165,12 +186,18 @@ type Detector struct {
 	// nil keeps it in memory only.
 	KV kvstore.Table
 
-	mu      sync.Mutex
-	threads map[string]*dthread
-	memThr  float64       // the last tick's memory threshold, bytes; 0 while detection is off
-	window  time.Duration // the last tick's window W
-	pub     atomic.Pointer[[]Flag]
-	levels  atomic.Pointer[map[string]Level]
+	saveMu   sync.Mutex // serializes KV writes outside mu; always acquired before mu
+	mu       sync.Mutex
+	loaded   bool
+	loadedAt time.Time
+	saved    map[string]savedIdle // persisted idle levels awaiting a thread's first reading after start
+	savedAt  time.Time
+	dirty    bool
+	threads  map[string]*dthread
+	memThr   float64       // the last tick's memory threshold, bytes; 0 while detection is off
+	window   time.Duration // the last tick's window W
+	pub      atomic.Pointer[[]Flag]
+	levels   atomic.Pointer[map[string]Level]
 }
 
 // Flags are the flagged threads, the oldest episode first; a published copy,
@@ -275,6 +302,7 @@ func mean(xs []float64) float64 {
 func (d *Detector) Observe(now time.Time, in DetectInput) {
 	cfg := in.Config.Norm()
 	var ended []Episode
+	needSave := false
 	d.mu.Lock()
 	if d.threads == nil {
 		d.threads = map[string]*dthread{}
@@ -292,6 +320,9 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 		d.emit(ended)
 		return
 	}
+	if d.loadLocked(now) {
+		needSave = true
+	}
 	cpuThr := cfg.CPU * in.Capacity.CPU
 	memThr := cfg.Memory * float64(in.Capacity.Memory)
 	d.memThr, d.window = memThr, cfg.After
@@ -301,7 +332,19 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 	for _, r := range in.Reads {
 		th := d.threads[r.Thread]
 		if th == nil {
-			th = &dthread{}
+			if s, ok := d.saved[r.Thread]; ok {
+				delete(d.saved, r.Thread)
+				if s.At.After(now.Add(-idleTTL)) {
+					th = &dthread{
+						seeded: true,
+						idle:   Level{CPU: s.CPU, Mem: s.Mem},
+						quiet:  []qread{{at: s.At, cpu: s.CPU, mem: s.Mem}},
+					}
+				}
+			}
+			if th == nil {
+				th = &dthread{}
+			}
 			d.threads[r.Thread] = th
 		}
 		th.touched = true
@@ -311,6 +354,7 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 			th.idle = Level{Mem: r.Work}
 			th.quiet = []qread{{now, 0, r.Work}}
 			th.hist = []hread{{at: now, work: r.Work}}
+			needSave = true
 			continue
 		}
 		if in.Admitted[r.Thread] {
@@ -339,10 +383,14 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 			}
 		}
 		cpu15 := mean(recent)
-		quiet := work < float64(th.idle.Mem)+memThr/2 && cpu15 < cpuThr/2
+		quiet := len(recent) > 0 && work < float64(th.idle.Mem)+memThr/2 && cpu15 < cpuThr/2
 		if quiet {
+			prev := th.idle
 			th.quiet = append(th.quiet, qread{now, cpu15, r.Work})
 			th.updateIdle(now)
+			if th.idle != prev {
+				d.dirty = true
+			}
 		}
 		cpuOver, memOver, cpuUse := th.window(now, cfg.After, cpuThr, memThr)
 		if th.ep == nil {
@@ -390,10 +438,123 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 			ended = append(ended, th.ep.record(name, now, th.idle))
 		}
 		delete(d.threads, name)
+		needSave = true
+	}
+	if len(d.saved) > 0 {
+		cut := now.Add(-idleTTL)
+		stale := now.Sub(d.loadedAt) >= idleSpan
+		for name, s := range d.saved {
+			if stale || !s.At.After(cut) {
+				delete(d.saved, name)
+				needSave = true
+			}
+		}
+	}
+	if d.KV == nil {
+		needSave = false
+	} else if !needSave {
+		if d.dirty && now.Sub(d.savedAt) >= idleSaveEvery {
+			needSave = true
+		} else if len(d.threads) > 0 && now.Sub(d.savedAt) >= idleRefreshEvery {
+			needSave = true
+		}
 	}
 	d.publishLocked()
 	d.mu.Unlock()
+	if needSave {
+		d.flush(now)
+	}
 	d.emit(ended)
+}
+
+func (d *Detector) loadLocked(now time.Time) bool {
+	if d.loaded {
+		return false
+	}
+	d.loaded = true
+	d.loadedAt = now
+	d.savedAt = now
+	if d.KV == nil {
+		return false
+	}
+	raw, _ := d.KV.GetKV(idleKey)
+	if raw == "" {
+		return false
+	}
+	var m map[string]savedIdle
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return false
+	}
+	cut := now.Add(-idleTTL)
+	d.saved = map[string]savedIdle{}
+	dropped := false
+	for name, s := range m {
+		if !s.At.After(cut) {
+			dropped = true
+			continue
+		}
+		d.saved[name] = s
+	}
+	return dropped
+}
+
+func (d *Detector) flush(now time.Time) {
+	if d.KV == nil {
+		return
+	}
+	d.saveMu.Lock()
+	defer d.saveMu.Unlock()
+	d.mu.Lock()
+	raw := d.marshalIdleLocked(now)
+	d.dirty = false
+	d.savedAt = now
+	d.mu.Unlock()
+	d.KV.SetKV(idleKey, raw)
+}
+
+func (d *Detector) marshalIdleLocked(now time.Time) string {
+	out := map[string]savedIdle{}
+	for name, th := range d.threads {
+		if th.seeded {
+			out[name] = savedIdle{CPU: th.idle.CPU, Mem: th.idle.Mem, At: now}
+		}
+	}
+	if now.Sub(d.loadedAt) < idleSpan {
+		cut := now.Add(-idleTTL)
+		for name, s := range d.saved {
+			if _, active := out[name]; !active && s.At.After(cut) {
+				out[name] = s
+			}
+		}
+	}
+	if len(out) > idleMaxEntries {
+		type entry struct {
+			name string
+			val  savedIdle
+		}
+		all := make([]entry, 0, len(out))
+		for name, val := range out {
+			all = append(all, entry{name, val})
+		}
+		sort.Slice(all, func(i, j int) bool {
+			if !all[i].val.At.Equal(all[j].val.At) {
+				return all[i].val.At.After(all[j].val.At)
+			}
+			return all[i].name < all[j].name
+		})
+		out = make(map[string]savedIdle, idleMaxEntries)
+		for _, e := range all[:idleMaxEntries] {
+			out[e.name] = e.val
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 func (d *Detector) emit(ended []Episode) {
