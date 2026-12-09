@@ -185,6 +185,13 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		s.model = e.Model // V0.usage-ledger
 		m.mu.Unlock()
 		m.observe(s.thread, core.KindSession, core.SessionArgs{SessionID: e.SessionID, Model: e.Model})
+	case cli.Plan:
+		// V0.agent-plan: the main agent's own steps, whatever CLI keeps them.
+		a := core.PlanArgs{}
+		for _, st := range e.Steps {
+			a.Steps = append(a.Steps, core.PlanStep{Text: st.Text, Status: core.StepStatus(st.Status)})
+		}
+		m.observe(s.thread, core.KindPlan, a)
 	case cli.Message:
 		m.message(s, e)
 	case cli.TurnEnded:

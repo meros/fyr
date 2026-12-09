@@ -168,7 +168,44 @@ type TurnEnded struct {
 	Usage *tokens.Report
 }
 
+// StepStatus is where one step of the agent's plan stands (V0.agent-plan).
+type StepStatus string
+
+const (
+	StepPending StepStatus = "pending"
+	StepActive  StepStatus = "active"
+	StepDone    StepStatus = "done"
+)
+
+// PlanStep is one step of the agent's plan.
+type PlanStep struct {
+	Text   string
+	Status StepStatus
+}
+
+// Plan: the main agent's own list of steps, whole, as it stands now
+// (V0.agent-plan). A CLI that keeps a to-do list or a plan (claude's
+// TodoWrite, an ACP agent's plan update) reports it this way; no steps
+// clears it.
+type Plan struct {
+	Steps []PlanStep
+}
+
+// StepStatusOf reads a CLI's own word for a step's state: pending,
+// in_progress (or active) and completed (or done). An unknown word
+// is pending.
+func StepStatusOf(s string) StepStatus {
+	switch s {
+	case "in_progress", "active":
+		return StepActive
+	case "completed", "done", "complete":
+		return StepDone
+	}
+	return StepPending
+}
+
 func (SessionStarted) event()  {}
+func (Plan) event()            {}
 func (TurnStarted) event()     {}
 func (Delivery) event()        {}
 func (Message) event()         {}

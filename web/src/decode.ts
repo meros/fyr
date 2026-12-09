@@ -98,6 +98,9 @@ export function decodeThread(raw: unknown, host: HostId): Thread {
     running: t.running === true,
     decisions: arr(t.decisions),
     tasks: arr(t.tasks),
+    plan: records(t.plan)
+      .filter((s) => typeof s.text === "string")
+      .map((s) => ({ text: s.text as string, status: (s.status === "active" || s.status === "done" ? s.status : "pending") as "pending" | "active" | "done" })),
     changes: records(t.changes).map(decodeChange),
     // V0.thread-issues: an issue the header can draw (a URL and a number), with the fields it sorts by.
     issues: records(t.issues)

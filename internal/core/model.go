@@ -132,11 +132,15 @@ type Conversation struct {
 	// ActivityKind is what Activity does, as a code the clients draw an icon
 	// for (V0.state-glyphs): thinking, command, edit, read, search, web,
 	// agent, tool, approval or starting; empty when no run goes.
-	ActivityKind string   `json:"activityKind,omitempty"`
-	Subagents    int      `json:"subagents,omitempty"`
-	Summary      string   `json:"summary,omitempty"` // last assistant text, one line
-	Tasks        []Task   `json:"tasks,omitempty"`   // subagents and background tasks (V0.16)
-	Failure      *Failure `json:"failure,omitempty"`
+	ActivityKind string `json:"activityKind,omitempty"`
+	Subagents    int    `json:"subagents,omitempty"`
+	Summary      string `json:"summary,omitempty"` // last assistant text, one line
+	Tasks        []Task `json:"tasks,omitempty"`   // subagents and background tasks (V0.16)
+	// Plan is the agent's own list of steps as it last reported it
+	// (V0.agent-plan): claude's to-do list, an ACP agent's plan. Settling
+	// the thread clears it.
+	Plan    []PlanStep `json:"plan,omitempty"`
+	Failure *Failure   `json:"failure,omitempty"`
 	// QuotaResumes counts consecutive automatic continues after a provider
 	// quota stop (V0.quota-auto-continue): bounded so a provider that keeps
 	// rejecting with quota stops for the owner instead of looping.
@@ -193,6 +197,13 @@ type Conversation struct {
 
 // ViewOn reports that the agent keeps a live view (V0.37).
 func (t *Thread) ViewOn() bool { return t.Live != nil && t.Live.Enabled }
+
+// PlanStep is one step of the agent's plan (V0.agent-plan). Status is
+// pending, active or done.
+type PlanStep struct {
+	Text   string     `json:"text"`
+	Status StepStatus `json:"status"`
+}
 
 // Handover is a move to another profile that is going on (SPEC 0.5 V0.45).
 type Handover struct {

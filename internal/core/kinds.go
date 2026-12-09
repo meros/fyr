@@ -54,6 +54,7 @@ const (
 	KindTask             = "task"
 	KindTaskQuiet        = "task.quiet" // V0.195: a background command waits while the thread uses no CPU
 	KindSession          = "session"
+	KindPlan             = "agent.plan" // V0.agent-plan: the agent's list of steps
 	KindDigest           = "digest"
 	KindDecisionOpened   = "decision.opened"
 	KindDecisionGone     = "decision.withdrawn"
@@ -220,6 +221,8 @@ type (
 		Since *time.Time
 	}
 	SessionArgs struct{ SessionID, Model string }
+	// PlanArgs is agent.plan's: the agent's whole list of steps now.
+	PlanArgs struct{ Steps []PlanStep }
 	// DigestArgs is one stream message's digest (agent/digest.go).
 	DigestArgs struct {
 		Activity, Summary string
@@ -608,6 +611,7 @@ func init() {
 			}
 			return Result{}, nil
 		}},
+		{Name: KindPlan, From: observed, Reduce: reducePlan},
 		{Name: KindDigest, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			a, err := argsOf[DigestArgs](in)
 			if err != nil {
@@ -683,6 +687,39 @@ func init() {
 	} {
 		RegisterKind(k)
 	}
+}
+
+// The bounds of a kept plan: an agent's list is short, and the record is
+// sent on every change of the thread.
+const (
+	planMaxSteps = 50
+	planMaxText  = 200
+)
+
+// reducePlan keeps the agent's list of steps (V0.agent-plan): the whole list
+// replaces the one before; an empty list clears it.
+func reducePlan(r Rec, in Input, _ time.Time) (Result, error) {
+	a, err := argsOf[PlanArgs](in)
+	if err != nil {
+		return Result{}, err
+	}
+	var steps []PlanStep
+	for _, s := range a.Steps {
+		text := strings.TrimSpace(s.Text)
+		if text == "" {
+			continue
+		}
+		if len(steps) == planMaxSteps {
+			break
+		}
+		st := s.Status
+		if st != StepActive && st != StepDone {
+			st = StepPending
+		}
+		steps = append(steps, PlanStep{Text: TruncHead(text, planMaxText), Status: st})
+	}
+	r.T.Plan = steps
+	return Result{}, nil
 }
 
 // reduceThreadHandedOver marks the source thread handed over to another host

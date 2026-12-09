@@ -148,6 +148,12 @@ export interface PullRequest {
 }
 
 /** A subagent or background task of a thread (SPEC V0.16). */
+/** V0.agent-plan: one step of the agent's own plan */
+export interface PlanStepDTO {
+  text: string;
+  status: "pending" | "active" | "done";
+}
+
 export interface TaskDTO {
   id: string;
   description: string;
@@ -258,6 +264,8 @@ export interface ThreadDTO {
   /** The checkout branch, read after each run; empty when not a git checkout. */
   branch?: string | null;
   tasks?: TaskDTO[] | null;
+  /** V0.agent-plan: the agent's own list of steps as it last reported it */
+  plan?: PlanStepDTO[] | null;
   /** V0.37: the agent keeps a live view */
   liveView?: boolean;
   /** V0.45: a handover to another profile is going on */
@@ -296,6 +304,7 @@ export interface Thread extends ThreadDTO {
   hostId: HostId;
   decisions: Decision[];
   tasks: TaskDTO[];
+  plan: PlanStepDTO[];
   changes: Change[];
   offers: Offer[];
   runs: OfferRun[];
