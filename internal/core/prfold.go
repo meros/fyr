@@ -187,6 +187,7 @@ func foldChange(t *Thread, c, x *Change, now time.Time) {
 			*cur = k
 		}
 	}
+	DropEndedTrain(c)
 	if len(c.Annotations) == 0 {
 		c.Annotations = x.Annotations
 	}
