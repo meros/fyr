@@ -1,6 +1,7 @@
 // The phone's bottom sheets (split from phone.tsx). The New thread screen is phone-new.tsx.
 
-import { type PhoneProps, ThreadQuotaRow } from "./phone.tsx";
+import { type PhoneProps } from "./phone.tsx";
+import { ThreadDetails } from "./thread-details.tsx";
 import { I } from "./phone-icons.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import { type ComponentChildren } from "preact";
@@ -8,21 +9,18 @@ import { useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
 import { loadNews, stripHosts } from "./host-load.ts";
-import { unavailableReason } from "./store.ts";
 import { currentDecision } from "./decode.ts";
 import { StateIcon, stateClass } from "./icons.tsx";
-import { rowDetail, rowState, stateLine } from "./rows.ts";
+import { rowDetail, rowState } from "./rows.ts";
 import { SNOOZE_CUSTOM_LABEL, snoozeChoices, snoozeCommand, type SnoozeChoice } from "./snooze.ts";
-import { AgentPill, threadAgent } from "./agent-ui.tsx";
-import { rowPrs, threadPrs } from "./offers.ts";
+import { rowPrs } from "./offers.ts";
 import { actionGroups, actionsFor, runAction, type ActionHandlers, type ThreadAction } from "./actions.ts";
-import { prChip, rowPrChip } from "./pr.ts";
+import { rowPrChip } from "./pr.ts";
 import { needsCount } from "./board.ts";
 import { HandoverForm } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
-import { ProjectIcon, ProjectList, ProjectTag } from "./project-ui.tsx";
+import { ProjectIcon, ProjectList } from "./project-ui.tsx";
 import { projectName, projectOf } from "./projects.ts";
-import { tildePath } from "./paths.ts";
 import { SnoozeCustom } from "./dialogs.tsx";
 import { setToolDetails, toolDetails } from "./prefs.ts";
 import type { Sheet } from "./nav.ts";
@@ -172,7 +170,6 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     );
   }
   if (!t) return null;
-  const reason = (a: string) => unavailableReason(t, a);
   if (sheet.kind === "actions" || sheet.kind === "thread-menu") {
     const peek = sheet.kind === "actions";
     const d = currentDecision(t);
@@ -294,66 +291,25 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     );
   }
   if (sheet.kind === "details") {
-    const prof = profilesOf(t, p.profiles).find((x) => x.id === t.profile); // V0.139: its host's
-    const row = (k: string, v: ComponentChildren) => (
-      <div class="m-kvrow">
-        <span class="k">{k}</span>
-        <span class="v prose">{v}</span>
-      </div>
-    );
+    // V0.quiet-header: the desktop's details popover, the same component; what the header no longer shows is here
+    const go = (tab: string, pr?: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab, pr }, sheet: null });
     return (
       <MSheet onClose={close} label="Details">
         <div class="m-shh prose">{t.title}</div>
-        <div class="m-kvs">
-          {row("State", stateLine(t))}
-          {row(
-            "Project",
-            (() => {
-              const pr = projectOf(t, p.store.projects);
-              return (
-                <span class="m-nopj">
-                  <button class="m-plink" onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "project", ids: [t.id] } })} aria-label={`Project: ${projectName(t, p.store.projects)}. Change`}>
-                    {pr ? <ProjectTag project={pr} name={pr.name} /> : <span>No project</span>}
-                    <span class="m-plc">Change</span>
-                  </button>
-                </span>
-              );
-            })(),
-          )}
-          <ThreadQuotaRow
-            profile={t.profile}
-            host={t.host}
-            name={threadProvider(t, p.profiles).name}
-            wakes={t.wakes}
-            wakeDisabled={reason("thread.wakeOnQuota")}
-            onWake={(window) => void p.commands.run("thread.wakeOnQuota", [t.id], { window })}
-            onCancelWake={(rule) => void p.commands.run("thread.cancelWake", [t.id], { rule })}
-          />
-          {/* V0.dialogs-review (29): the host with several, and the folder short ("~/…"), as every other surface */}
-          {p.store.hostList.length > 1 && t.host && row("Host", t.host)}
-          {row("Folder", <span title={t.cwd}>{tildePath(t.cwd)}</span>)}
-          {t.branch && row("Branch", t.branch)}
-          {/* V0.agent-pill: the desktop header's pill, at a finger's size; full width in Details so provider, model and effort never squeeze */}
-          <div class="m-kvrow m-agrow">
-            <span class="k">Agent</span>
-            <AgentPill size="field" phone segs={threadAgent(t, prof, threadProvider(t, p.profiles), reason("thread.setModel"), (a) => void p.commands.run("thread.setModel", [t.id], a))} />
-          </div>
-          {(() => {
-            const prs = threadPrs(t);
-            if (!prs.length) return null;
-            return row(
-              prs.length > 1 ? "PRs" : "PR",
-              <span class="m-kvprs">
-                {prs.map((pr) => (
-                  <a key={pr.url} href={pr.url} target="_blank" rel="noopener noreferrer">
-                    {pr.repo ? `${pr.repo}#${pr.number}` : `#${pr.number}`}
-                    {prs.length > 1 ? ` · ${prChip(pr).text.replace(/^#\d+\s*/, "")}` : ""}
-                  </a>
-                ))}
-              </span>,
-            );
-          })()}
-        </div>
+        <ThreadDetails
+          phone
+          t={t}
+          profiles={p.profiles}
+          projects={p.store.projects}
+          multiHost={p.store.hostList.length > 1}
+          events={p.open.events}
+          now={p.now}
+          run={(a, args) => void p.commands.run(a, [t.id], args)}
+          onProject={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "project", ids: [t.id] } })}
+          onOpenPr={(url) => go("pr", url)}
+          onChanges={() => go("changes")}
+          onShowPreviews={() => go("conv")}
+        />
       </MSheet>
     );
   }

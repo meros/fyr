@@ -227,7 +227,7 @@ export function changeList(t: Pick<Thread, "changes">): Change[] {
 }
 
 /** The inbox chip when the thread has no open PR: the most urgent change that is not a PR (V0.59 (8)). */
-export function changeChip(t: Pick<Thread, "changes" | "pr">, short = false): { text: string; cls: string; title: string } | null {
+export function changeChip(t: Pick<Thread, "changes" | "pr">, short = false): { text: string; cls: string; title: string; urgent: boolean } | null {
   if (headerPrs(t).length > 0) return null;
   const live = t.changes.filter((c) => !ended(c.phase) && !isDone(c) && !(c.evidence ?? []).some((e) => e.kind === "pr"));
   if (!live.length) return null;
@@ -241,7 +241,9 @@ export function changeChip(t: Pick<Thread, "changes" | "pr">, short = false): { 
   const phase = c.phase === "working" ? "change open" : c.phase;
   const word = fail ? `${fail.type} failed` : c.parked ? "not now" : needsOwner(c) ? "needs you" : c.label || phase;
   const more = live.length > 1 ? ` +${live.length - 1}` : "";
-  return { text: short ? `${word}${more}` : `${clip(c.title, 24)} · ${word}${more}`, cls: fail ? "fail" : c.phase === "live" ? "ok" : "", title: `${c.title} · ${c.phase === "working" ? [phase, c.label].filter(Boolean).join(" · ") : phaseText(c)}` };
+  // V0.quiet-header: urgent when it needs the owner or failed; only then does it take the header's one attention chip
+  const urgent = !c.parked && (!!fail || needsOwner(c));
+  return { urgent, text: short ? `${word}${more}` : `${clip(c.title, 24)} · ${word}${more}`, cls: fail ? "fail" : c.phase === "live" ? "ok" : "", title: `${c.title} · ${c.phase === "working" ? [phase, c.label].filter(Boolean).join(" · ") : phaseText(c)}` };
 }
 
 /** Canonical key for deduplicating PR URLs (ignores /files, #fragments, and case). */

@@ -22,23 +22,11 @@
 .chip.st .stw{color:var(--ink);max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.m{font-family:var(--ui);font-weight:400;font-variant-numeric:tabular-nums}
 .chip.pj{max-width:36%}
-.chip.fldc{flex:1 1 0;max-width:max-content;border:0;cursor:pointer} /* V0.folder-chip: shrinks first, as the branch chip it replaced, so the row stays one line */
-.chip.fldc:hover,.chip.fldc[aria-expanded="true"]{background:var(--select)}
 .chip.pvc{flex:none;border:0;cursor:pointer} /* V0.filmstrip-fold: brings the hidden filmstrip back */
 .chip.pvc:hover{background:var(--select);color:var(--ink)}
-.fldc .fldn{color:var(--ink);flex:0 1 auto}
-.fldc .fldb{flex:0 1000 auto} /* the branch gives way before the name */
-.fldc .fldb::before{content:"· ";color:var(--ink-faint)}
-.fldpop .lcval{overflow-wrap:anywhere}
-.fldact{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
 .fldfail{font:var(--t-meta);color:var(--signal-ink)}
-.fldpop.phone .fldcopy{height:44px;padding:0 16px;font-size:var(--fs-15)} /* the phone's button is a finger's size */
 /* V0.popover-place: the phone's folder card is a bottom sheet: the page's gutter, the phone's text size, the path
    selectable (the app is not, elsewhere) for when Copy fails, and Copy path the sheet's width */
-.fldsheet .fldpop{padding:4px 16px 0}
-.fldsheet .lcsec dt,.fldsheet .lcsec dd{font-size:var(--fs-13);line-height:19px}
-.fldsheet .lcval{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
-.fldsheet .fldcopy{flex:1 1 100%;justify-content:center}
 .chip.pr{border:0;height:24px;border-radius:var(--ui-radius-pill);padding:0 8px;max-width:100%;flex:0 1 auto;display:inline-flex;cursor:pointer}
 .chip.pr:hover{background:var(--select)}
 .chip.pr.on{box-shadow:inset 0 0 0 1px var(--line-strong)}
@@ -483,3 +471,36 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .ui-opt-grid.grid4.chg3{grid-template-columns:1fr 1fr 1fr}
 .decl-chg{display:flex;gap:8px;align-items:center;margin-top:8px;min-width:0}
 .decl-chg .decl-in{flex:1;min-width:0}
+
+/* V0.quiet-header: the header's quiet details line, and the details it opens. The line is text, not a chip: no fill and
+   no ring (warm.css rings the other chips), ink-muted, the chevron in ink-faint; hover and open take sunken. */
+.thh .chip.tdc{flex:0 1 auto;background:transparent;box-shadow:none;border:0;gap:4px;padding:0 6px;cursor:pointer;color:var(--ink-muted)}
+.thh .chip.tdc:hover,.thh .chip.tdc[aria-expanded="true"]{background:var(--sunken);color:var(--ink)}
+.tdc .tdtxt{flex:0 1 auto}
+.tdc .tdhot{flex:none;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.tdc .tdhot::before{content:"· ";color:var(--ink-faint)}
+.tdc .tdchev{flex:none;color:var(--ink-faint);font-size:var(--fs-14)} /* glyph */
+.chip.prc{border:0;cursor:pointer}
+.chip.prc.fail{color:var(--signal-ink)}
+.lcpop:has(.tdpop){width:380px}
+.tdk{display:flex;flex-direction:column;gap:2px}
+.tdrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:baseline;padding:4px 0;font:var(--t-copy);color:var(--ink)}
+.tdrow .k{font:var(--t-meta);color:var(--ink-muted)}
+.tdrow .v{min-width:0;overflow-wrap:anywhere}
+.tdrow.tdag{align-items:center}
+.tdrow.tdag .agp{justify-self:start;max-width:100%}
+.tdrow.tdq .v{display:flex;flex-direction:column;gap:8px}
+.tdrow.tdq .lcsec{margin:0}
+.tdlink{display:inline-flex;align-items:center;gap:8px;min-width:0;padding:0;color:var(--ink);cursor:pointer;text-align:left}
+.tdlink:hover .tdact,.tdlink:hover .tdst{text-decoration:underline}
+.tdact{font:var(--t-label);color:var(--harbour)}
+.tdpj{display:flex;min-width:0}
+.tdhost{display:inline-flex;align-items:center;gap:6px}
+.tdmono{font:var(--t-mono)}
+.tdfold{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.tdlist{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.tdlist a{color:var(--harbour)}
+.tdst.ok,.tdst.merged{color:var(--calm)}
+.tdst.fail{color:var(--signal-ink)}
+.tdwake{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.btn.sm.tdcancel,.btn.sm.fldcopy{height:24px;padding:0 8px;font:var(--t-meta-strong)}

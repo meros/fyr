@@ -140,7 +140,7 @@ export function threadActions(t: Thread, where: Where): ThreadAction[] {
     out.push(cmd("dismissPR", "thread.dismissPR", label, "thread", { args: { pr: donePr.url } }));
   }
   if (where === "thread")
-    out.push({ id: "details", kind: "sheet", sheet: "details", label: "Details", group: "thread", only: { front: "phone", why: "the desktop's thread header shows the details (state, project, host, provider) at all times; the phone's header has no room for them" } });
+    out.push({ id: "details", kind: "sheet", sheet: "details", label: "Details", group: "thread", only: { front: "phone", why: "the desktop's header line opens the details in place, one click from the pointer (V0.quiet-header); the phone's ⋯ sheet lists them too, a thumb's reach from the sheet the owner is in" } });
   if (where === "row")
     out.push({ id: "select", kind: "select", label: "Select", group: "thread", only: { front: "phone", why: "the desktop picks rows with x or a ⌘/⇧-click; the phone has no keyboard or modifier keys, so its sheet starts a selection" } });
   out.push({ id: "copyLink", kind: "copy", label: "Copy link", group: "link" });

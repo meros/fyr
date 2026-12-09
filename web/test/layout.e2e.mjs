@@ -993,9 +993,11 @@ function harness(t) {
       await evaluate(`${sheetItem(word)}?.click()`);
       await waitFor(`!${sheetItem(word)} && !!document.querySelector('.m-sheet')`, { what: `the ${s.sheet} sheet` });
     } else if (s.sheet === "details") {
-      await tapCenter(".m-chipsd .m-chip.st", "!!document.querySelector('.m-sheet')");
+      await tapCenter(".m-chipsd", "!!document.querySelector('.m-sheet')");
     } else if (s.sheet === "project" || s.sheet === "newproject") {
-      await tapCenter(".m-pjb", "!!document.querySelector('.m-sheet .pli.new')");
+      // V0.quiet-header: the project is in Details; its Change opens the picker
+      await tapCenter(".m-chipsd", "!!document.querySelector('.m-sheet .m-plink')");
+      await tapCenter(".m-sheet .m-plink", "!!document.querySelector('.m-sheet .pli.new')");
       if (s.sheet === "newproject") await tapCenter(".m-sheet .pli.new", "!!document.querySelector('.m-sheet .pform input')");
     } else if (s.sheet === "folder") {
       await tapCenter(".m-new .m-fchg", "!!document.querySelector('.fsheet .fsec.browse .fpr')");
@@ -2214,8 +2216,8 @@ try {
   await send("Input.insertText", { text: "garden" }); // V0.61: Enter picks a project by its exact name (any case)
   await settle();
   await key("Enter");
-  await waitFor(`!document.querySelector('.dlg') && /Garden/.test(document.querySelector('.thh .chip.proj')?.textContent ?? '')`, { soft: true });
-  const r = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.thh .chip.proj')?.textContent ?? '' })`);
+  await waitFor(`!document.querySelector('.dlg') && /Garden/.test(document.querySelector('.thh .tdc')?.textContent ?? '')`, { soft: true });
+  const r = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.thh .tdc')?.textContent ?? '' })`);
   check(!r.dlg && /Garden/.test(r.chip), `V0.26, V0.61 desktop: Enter on an exact project name does not move the thread there (chip "${r.chip}")`);
 } catch (e) {
   failures.push(`V0.26 desktop: ${e.message}`);
@@ -2404,32 +2406,55 @@ try {
 }
 });
 
-// V0.thread-chips: the header's PR, issue, change, settle and wake-up chips are one component on both fronts. The same
-// thread shows the same PR chips; a press on one opens the PR tab on that PR. On the phone none of them is inside the
-// Details button (it would take their tap), and each tap target is 44 px tall.
-for (const front of ["desktop", "phone"]) section(`V0.thread-chips ${front}`, async ({ evaluate, navigate, openScreen, waitFor, settle, shot }) => {
+// V0.quiet-header (amends V0.thread-chips): the header's chip row holds the state, at most one chip that needs the owner
+// and the quiet details line, nothing else (the phone's heavy-job chip stands there for its stated reason). The same
+// thread shows the same attention chip on both fronts; no token count is in the header (SPEC U17). A press on the chip
+// opens the PR tab on that PR; the details line opens the details (popover or sheet) with every PR, and a PR there
+// opens its tab.
+for (const front of ["desktop", "phone"]) section(`V0.quiet-header ${front}`, async ({ evaluate, navigate, openScreen, waitFor, tapCenter, settle, shot }) => {
 try {
   const phone = front === "phone";
   const row = phone ? ".m-chips" : ".thh .chips";
-  const pr = phone ? ".m-prb .m-chip.prc:not(.issue)" : ".chip.pr:not(.issue)";
+  const att = phone ? ".m-prb .m-chip.att" : ".chip.att";
+  const details = phone ? ".m-chipsd" : ".thh .tdc";
   const url = "?mock=1&open=t_stack";
-  if (phone) await openScreen({ url, ready: `document.querySelectorAll('${row} ${pr}').length > 0` }, 390, 844);
-  else await navigate(`${origin}/${url}`, `document.querySelectorAll('${row} ${pr}').length > 0`);
+  if (phone) await openScreen({ url, ready: `!!document.querySelector('${row} ${att}')` }, 390, 844);
+  else await navigate(`${origin}/${url}`, `!!document.querySelector('${row} ${att}')`);
   await settle();
   const r = await evaluate(`(() => { const row = document.querySelector('${row}');
-    return { prs: [...row.querySelectorAll('${pr}')].map((e) => e.textContent.trim()),
-      inDetails: [...document.querySelectorAll('.m-chipsd .prc, .m-chipsd .wake')].length,
-      short: [...row.querySelectorAll(':scope > .m-pjb')].map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44) }; })()`);
-  check(r.prs.join("|") === "stack #7203 review|stack #7202 running|api #7201 ready", `V0.thread-chips ${front}: the PR chips ${JSON.stringify(r.prs)}`);
-  if (phone) check(r.inDetails === 0 && r.short.length === 0, `V0.thread-chips phone: a chip inside Details or a tap target under 44 px ${JSON.stringify(r)}`);
-  await shot(`thread-chips-header-${front}.png`);
-  await evaluate(`document.querySelector('${row} ${pr}').closest('a, button').click()`);
+    // each item of the row: a tap wrapper (the phone's 44 px button) counts as the chip it holds
+    const kind = (e) => e.matches('.st, :has(> .st)') ? 'state' : e.matches('.att, :has(> .att)') ? 'attention' : e.matches('${phone ? ".m-chipsd" : ".tdc"}') ? 'details' : e.matches('.hqc, :has(> .hqc), .peek') ? 'aside' : 'other:' + e.className;
+    const kinds = [...row.children].filter((e) => e.getBoundingClientRect().width > 0).map(kind);
+    return { kinds, att: [...row.querySelectorAll('${att}')].map((e) => e.textContent.trim()), line: document.querySelector('${details}').textContent.trim(),
+      tokCount: /\btok\b/.test(document.querySelector('${phone ? ".m-tth" : ".thh"}').textContent),
+      short: ${phone} ? [...row.children].filter((e) => e.matches('button')).map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44) : [] }; })()`);
+  const counts = r.kinds.reduce((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {});
+  check(counts.state === 1 && (counts.attention ?? 0) <= 1 && counts.details === 1 && r.kinds.every((k) => !k.startsWith("other")), `V0.quiet-header ${front}: the chip row holds more than the state, one attention chip and the details line ${JSON.stringify(r.kinds)}`);
+  check(r.att.join("|") === "stack #7203 review +1", `V0.quiet-header ${front}: the attention chip ${JSON.stringify(r.att)}`);
+  check(/Opus 5\.5/.test(r.line) && /acme\/api/.test(r.line) && !r.tokCount, `V0.quiet-header ${front}: the details line "${r.line}", or a count of tok in the header (${r.tokCount})`);
+  if (phone) check(r.short.length === 0, `V0.quiet-header phone: a tap target under 44 px ${JSON.stringify(r.short)}`);
+  await shot(`quiet-header-${front}.png`);
+  await evaluate(`document.querySelector('${row} ${att}').closest('a, button').click()`);
   await waitFor(`[...document.querySelectorAll('[role=tab][aria-selected=true]')].some((b) => /^PR/.test(b.textContent))`, { what: "the PR tab" });
-  const on = await evaluate(`[...document.querySelectorAll('${row} ${pr}.on')].map((e) => e.textContent.trim())`);
-  check(on.length === 1 && on[0] === r.prs[0], `V0.thread-chips ${front}: the pressed chip is not the current one ${JSON.stringify(on)}`);
-  await shot(`thread-chips-${front}.png`);
+  const on = await evaluate(`[...document.querySelectorAll('${row} ${att}.on')].length`);
+  check(on === 1, `V0.quiet-header ${front}: the pressed chip is not marked as the current PR`);
+  // the details: every PR, in the same order on both fronts; a press on one opens the PR tab on it and closes them
+  if (phone) await tapCenter(details, "document.querySelectorAll('.m-sheet .tdpr').length > 0");
+  else {
+    await evaluate(`document.querySelector('${details}').click()`);
+    await waitFor(`document.querySelectorAll('.lcpop .tdpr').length > 0`, { what: "the details popover" });
+  }
+  await settle();
+  const d = await evaluate(`[...document.querySelectorAll('${phone ? ".m-sheet" : ".lcpop"} .tdpr')].map((e) => e.textContent.trim())`);
+  check(d.join("|") === "stack #7203 review|stack #7202 running|api #7201 ready|api #7200 merged", `V0.quiet-header ${front}: the details' PRs ${JSON.stringify(d)}`);
+  await shot(`quiet-header-details-${front}.png`);
+  await evaluate(`document.querySelectorAll('${phone ? ".m-sheet" : ".lcpop"} .tdpr')[1].click()`);
+  await waitFor(`!document.querySelector('${phone ? ".m-sheet" : ".lcpop .tdpr"}')`, { what: "the details close" });
+  await settle();
+  const sel = await evaluate(`document.querySelector('.prv-sw .on, .prv-sw [aria-selected=true], .prv-sw [aria-pressed=true]')?.textContent ?? document.querySelector('.prv h2, .prv-t, .prv-title')?.textContent ?? ''`);
+  check(/7202/.test(sel), `V0.quiet-header ${front}: a PR in the details does not open the PR tab on it ("${sel.slice(0, 80)}")`);
 } catch (e) {
-  failures.push(`V0.thread-chips ${front}: ${e.message}`);
+  failures.push(`V0.quiet-header ${front}: ${e.message}`);
 }
 });
 
@@ -2769,7 +2794,11 @@ try {
   await shot("models-search-desktop.png");
   // A thread on a model that is off: its chip and Hand over say "(off)".
   await navigate(`${origin}/?mock=rail&open=t_triage`, "!!document.querySelector('.thh .tmenu-b')");
-  const chip = await evaluate(`[...document.querySelectorAll('.thh .agp .ags.agm .agt')].map(e => e.textContent).join('|')`);
+  // V0.quiet-header: the agent pill is in the details the header's quiet line opens
+  await evaluate(`document.querySelector('.thh .tdc').click()`);
+  await waitFor(`!!document.querySelector('.lcpop .agp')`, { soft: true });
+  const chip = await evaluate(`[...document.querySelectorAll('.lcpop .agp .ags.agm .agt')].map(e => e.textContent).join('|')`);
+  await evaluate(`document.querySelector('.thh .tdc').click()`);
   await evaluate(`document.querySelector('.thh .tmenu-b')?.click()`);
   await waitFor(`!!document.querySelector('.thh [role=menuitem]')`, { soft: true });
   await evaluate(`[...document.querySelectorAll('.thh [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
@@ -3840,8 +3869,9 @@ try {
     check(/^host-b offline since \d\d:\d\d · read-only$/.test(b.text), `V0.54 header: text "${b.text}"`);
   }
   await openScreen({ url: "?mock=rail&hosts=2&open=t_mapperf" }, 390, 844);
-  const chip = await evaluate(`document.querySelector('.m-hostc')?.textContent ?? ''`);
-  check(chip === "desk", `V0.54 header: an online thread's host chip reads "${chip}"`);
+  // V0.quiet-header: with several hosts the header's details line ends in the host
+  const chip = await evaluate(`document.querySelector('.m-chipsd .tdtxt')?.textContent ?? ''`);
+  check(/ · desk$/.test(chip), `V0.54 header: an online thread's details line reads "${chip}"`);
   await openScreen({ url: "?mock=rail&open=t_mapperf" }, 390, 844);
   const none = await evaluate(`!document.querySelector('.m-hostc, .m-hostn, .m-offl, .rhm')`);
   check(none, "V0.54: one host still shows a host on the phone");
@@ -4526,8 +4556,8 @@ for (const [label, w, ht] of [
   if (!phone)
     await step("thread header", async () => {
       await open("?mock=rail&hosts=2&open=t_mapperf", "!!document.querySelector('.thh .chips')");
-      const c = await evaluate(`document.querySelector('.thh .hostc')?.textContent ?? ''`);
-      check(c === "desk", `${ctx}: the header's host chip "${c}"`);
+      const c = await evaluate(`document.querySelector('.thh .tdc .tdtxt')?.textContent ?? ''`);
+      check(/ · desk$/.test(c), `${ctx}: the header's details line "${c}"`);
     });
 });
 
@@ -5413,9 +5443,13 @@ try {
 section('V0.30, V0.55', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
-  await navigate(`${origin}/?mock=1&open=t_s4`, "!!document.querySelector('.thh .chip.pj')");
+  // V0.quiet-header: the project is a row of the details the header's line opens; both are reached from the keyboard
+  await navigate(`${origin}/?mock=1&open=t_s4`, "!!document.querySelector('.thh .tdc')");
   check(!(await evaluate(`!!document.querySelector('.thh .chip.mkp')`)), "V0.55 desktop: the Make project chip still shows");
-  await evaluate(`document.querySelector('.thh .chip.pj')?.focus()`);
+  await evaluate(`document.querySelector('.thh .tdc')?.focus()`);
+  await key("Enter");
+  await waitFor(`!!document.querySelector('.lcpop .tdpj .tdlink')`, { what: "the details" });
+  await evaluate(`document.querySelector('.lcpop .tdpj .tdlink')?.focus()`);
   await key("Enter");
   await waitFor(`!!document.querySelector('.dlg .plist')`, { soft: true });
   await key("ArrowDown");
@@ -5425,8 +5459,8 @@ try {
   const b = await evaluate(`({ name: document.activeElement?.value ?? '', folder: document.querySelector('.dlg .pform .pfolder .ell')?.textContent ?? '', button: document.querySelector('.dlg .pform .btn.p')?.textContent ?? '' })`);
   check(b.name === "lasso-app" && b.folder === "~/src/lasso-app" && /Create and file this thread/.test(b.button), `V0.30 desktop: the step is not prefilled and focused (${JSON.stringify(b)})`);
   await key("Enter");
-  await waitFor(`!document.querySelector('.dlg') && /lasso-app/.test(document.querySelector('.thh .chip.proj')?.textContent ?? '')`, { soft: true });
-  const c = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.thh .chip.proj')?.textContent ?? '' })`);
+  await waitFor(`!document.querySelector('.dlg') && /lasso-app/.test(document.querySelector('.thh .tdc')?.textContent ?? '')`, { soft: true });
+  const c = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.thh .tdc')?.textContent ?? '' })`);
   check(!c.dlg && /lasso-app/.test(c.chip), `V0.30 desktop: Enter does not make the project and file the thread (${JSON.stringify(c)})`);
   await evaluate(`document.activeElement?.blur()`);
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "p", code: "KeyP", text: "p", windowsVirtualKeyCode: 80 });
@@ -5438,8 +5472,10 @@ try {
   const f = await evaluate(`document.activeElement?.textContent ?? ''`);
   check(/^No project/.test(f), `V0.30 desktop: the second row is not No project ("${f}")`);
   await key("Enter");
-  await waitFor(`!document.querySelector('.dlg') && document.querySelector('.thh .chip.pj')?.textContent === 'No project'`, { soft: true });
-  const u = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.thh .chip.pj')?.textContent ?? '' })`);
+  await waitFor(`!document.querySelector('.dlg')`, { soft: true });
+  await evaluate(`document.querySelector('.thh .tdc')?.click()`);
+  await waitFor(`!!document.querySelector('.lcpop .tdpj')`, { soft: true });
+  const u = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.lcpop .tdpj .tdlink > span')?.textContent ?? '' })`);
   check(!u.dlg && u.chip === "No project", `V0.30 desktop: No project does not unfile the thread (${JSON.stringify(u)})`);
 } catch (e) {
   failures.push(`V0.30 desktop: ${e.message}`);
@@ -6930,9 +6966,13 @@ try {
   check(segs.length === 2 && segs.every((s) => s.mark && !s.dot), `${ctx}: the host switch's segments (${JSON.stringify(segs)})`);
   await shot(`host-marks-${phone ? "phone" : "desktop"}.png`);
   // 3. The thread header.
-  await go("?mock=rail&hosts=2&open=t_mapperf", phone ? "!!document.querySelector('.m-hostc')" : "!!document.querySelector('.th .hostc')");
-  const hc = await evaluate(`(() => { const c = document.querySelector(${JSON.stringify(phone ? ".m-hostc" : ".th .hostc")}); return { mark: c?.querySelector('.hmark')?.dataset.host ?? null, text: c?.textContent ?? '' }; })()`);
-  check(hc.mark === "desk" && hc.text === "desk", `${ctx}: the header's host chip (${JSON.stringify(hc)})`);
+  // V0.quiet-header: the host, with its mark, is in the details the header's line opens
+  const dl = phone ? ".m-chipsd" : ".thh .tdc";
+  await go("?mock=rail&hosts=2&open=t_mapperf", `!!document.querySelector('${dl}')`);
+  await evaluate(`document.querySelector('${dl}').click()`);
+  await waitFor(`!!document.querySelector('.tdhost .hmark')`, { what: "the details' host" });
+  const hc = await evaluate(`(() => { const c = document.querySelector('.tdhost'); return { mark: c?.querySelector('.hmark')?.dataset.host ?? null, text: c?.textContent ?? '' }; })()`);
+  check(hc.mark === "desk" && hc.text === "desk", `${ctx}: the details' host (${JSON.stringify(hc)})`);
   // Settings → Hosts: a laptop, a server, a desktop, each its own colour.
   await go(phone ? "?mock=rail&hosts=2&settings=hosts" : "?mock=rail&hosts=2&dialog=settings&page=hosts", `document.querySelectorAll('.sr.host .hmark').length === 4`);
   const sh = await evaluate(`[...document.querySelectorAll('.sr.host .hmark')].map((m) => ({ host: m.dataset.host, glyph: m.dataset.glyph, color: getComputedStyle(m).color }))`);
@@ -7776,13 +7816,15 @@ section("V0.184 phone", async ({ evaluate, openScreen }) => {
 
 // V0.filmstrip-fold (#61): the filmstrip is one "N previews" line on both fronts (28 px on the desktop, 44 on the
 // phone) until a press opens it; its × hides it for the thread on this device, through a reload; the "N previews"
-// chip in the header row, beside the folder chip, brings it back open. Nothing runs past the right edge.
+// chip in the thread's details (V0.quiet-header: the header's quiet line opens them) brings it back open. Nothing runs
+// past the right edge.
 for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.filmstrip-fold ${front}`, async ({ send, evaluate, waitFor, settle, navigate, openScreen, shot }) => {
   const ctx = `V0.filmstrip-fold ${front}`;
   const phone = front === "phone";
   const url = "?mock=1&open=t_w3";
   const ready = phone ? "!!document.querySelector('.m-app .fs')" : "!!document.querySelector('.th .fs')";
-  const chipSel = phone ? ".m-chips .m-pvbtn" : ".thh .chips .chip.pvc";
+  const chipSel = phone ? ".m-sheet .m-pvbtn" : ".lcpop .chip.pvc";
+  const details = phone ? ".m-chipsd" : ".thh .tdc";
   const open = async (r = ready) => {
     if (phone) await openScreen({ url, ready: r }, w, hh);
     else {
@@ -7804,7 +7846,7 @@ for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) sect
     await waitFor(until, { what: `${until} after a press on ${sel}` });
     await settle();
   };
-  const STATE = `(() => { const fs = document.querySelector('.fs'); const sum = fs?.querySelector('.fs-sum')?.getBoundingClientRect(); const x = fs?.querySelector('.fs-x')?.getBoundingClientRect(); const chip = document.querySelector(${JSON.stringify(chipSel)}); const cr = chip?.getBoundingClientRect(); const key = Object.keys(localStorage).find((k) => k.startsWith('fyr.filmstrip.')) ?? ''; return { fs: !!fs, open: !!fs?.classList.contains('open'), row: fs?.querySelectorAll('.fs-row .fs-item').length ?? 0, label: fs?.querySelector('.fs-sum')?.textContent ?? '', expanded: fs?.querySelector('.fs-sum')?.getAttribute('aria-expanded') ?? '', sumH: Math.round(sum?.height ?? 0), xW: Math.round(x?.width ?? 0), xH: Math.round(x?.height ?? 0), chip: !!chip, chipText: chip?.textContent ?? '', chipH: Math.round(cr?.height ?? 0), besideFolder: !!chip?.previousElementSibling?.matches(${JSON.stringify(phone ? ".m-fldbtn" : ".fldc")}), key, value: key ? localStorage.getItem(key) : null, cards: document.querySelectorAll('.pv').length, wide: document.documentElement.scrollWidth - innerWidth, fsRight: Math.round(fs?.getBoundingClientRect().right ?? 0) - innerWidth }; })()`;
+  const STATE = `(() => { const fs = document.querySelector('.fs'); const sum = fs?.querySelector('.fs-sum')?.getBoundingClientRect(); const x = fs?.querySelector('.fs-x')?.getBoundingClientRect(); const chip = document.querySelector(${JSON.stringify(chipSel)}); const cr = chip?.getBoundingClientRect(); const key = Object.keys(localStorage).find((k) => k.startsWith('fyr.filmstrip.')) ?? ''; return { fs: !!fs, open: !!fs?.classList.contains('open'), row: fs?.querySelectorAll('.fs-row .fs-item').length ?? 0, label: fs?.querySelector('.fs-sum')?.textContent ?? '', expanded: fs?.querySelector('.fs-sum')?.getAttribute('aria-expanded') ?? '', sumH: Math.round(sum?.height ?? 0), xW: Math.round(x?.width ?? 0), xH: Math.round(x?.height ?? 0), chip: !!chip, chipText: chip?.textContent ?? '', chipH: Math.round(cr?.height ?? 0), inDetails: !!chip?.closest('.tdk, .m-kvs'), key, value: key ? localStorage.getItem(key) : null, cards: document.querySelectorAll('.pv').length, wide: document.documentElement.scrollWidth - innerWidth, fsRight: Math.round(fs?.getBoundingClientRect().right ?? 0) - innerWidth }; })()`;
   const size = phone ? 44 : 28;
 try {
   await open();
@@ -7823,15 +7865,17 @@ try {
   check(opened.open && opened.row === n && n > 0 && opened.expanded === "true" && opened.wide <= 0 && opened.fsRight <= 0, `${ctx}: a press did not open the strip with its ${n} previews (${JSON.stringify(opened)})`);
   await shot(`filmstrip-open-${front}.png`);
   // 3. The × hides it for this thread, kept under the thread's ref; the header chip shows the count.
-  await press(".fs .fs-x", `!document.querySelector('.fs') && !!document.querySelector(${JSON.stringify(chipSel)})`);
+  await press(".fs .fs-x", `!document.querySelector('.fs')`);
+  await press(details, `!!document.querySelector(${JSON.stringify(chipSel)})`);
   const hidden = await evaluate(STATE);
-  check(!hidden.fs && hidden.chip && hidden.chipText.includes(folded.label.replace(/[▸▾]/g, "").trim()) && hidden.besideFolder && /^fyr\.filmstrip\.(.+\/)?t_w3$/.test(hidden.key) && hidden.value === "hidden" && hidden.cards > 0 && hidden.wide <= 0, `${ctx}: × did not hide the strip behind a "${n} previews" chip beside the folder chip (${JSON.stringify(hidden)})`);
+  check(!hidden.fs && hidden.chip && hidden.chipText.includes(folded.label.replace(/[▸▾]/g, "").trim()) && hidden.inDetails && /^fyr\.filmstrip\.(.+\/)?t_w3$/.test(hidden.key) && hidden.value === "hidden" && hidden.cards > 0 && hidden.wide <= 0, `${ctx}: × did not hide the strip behind a "${n} previews" chip in the details (${JSON.stringify(hidden)})`);
   if (phone) check(hidden.chipH >= 44, `${ctx}: the previews chip is not a 44 px tap target (${JSON.stringify(hidden)})`);
   await evaluate(`document.querySelector(${JSON.stringify(chipSel)})?.scrollIntoView({ block: 'nearest', inline: 'nearest' })`);
   await waitFor(`(() => { const r = document.querySelector(${JSON.stringify(chipSel)})?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()`, { soft: true, timeout: 2000 });
   await shot(`filmstrip-hidden-${front}.png`);
   // 4. Kept on this device: a reload still hides it.
-  await open(`!!document.querySelector(${JSON.stringify(chipSel)}) && !!document.querySelector('.pv')`);
+  await open(`!!document.querySelector(${JSON.stringify(details)}) && !!document.querySelector('.pv')`);
+  await press(details, `!!document.querySelector(${JSON.stringify(chipSel)})`);
   const reloaded = await evaluate(STATE);
   check(!reloaded.fs && reloaded.chip, `${ctx}: the hide did not last a reload (${JSON.stringify(reloaded)})`);
   // 5. The chip brings it back, open, and forgets the hide.
@@ -7886,77 +7930,50 @@ for (const url of LONG_DESK) {
   jobs.push({ name: `long word: desktop ${url}`, run: (t) => longDesk(t, url, "word", 1024, 700) });
   jobs.push({ name: `long words: desktop ${url}`, run: (t) => longDesk(t, url, "words", 1280, 800) });
 }
-// V0.quota-in-thread: the quota of the provider a thread runs on is a chip in the thread's header on both fronts, and
-// the rail holds none. Desktop: every window ("5 h 34 % · 7 d 61 %"), the reset times on hover, red only from 80 %,
-// whole inside the header. Phone: one figure, the busiest window's share, in the title bar before the ⋯ button; a tap opens Details with every line. The
-// end of a turn names no cost.
-section("V0.quota-in-thread desktop", async ({ evaluate, navigate, waitFor, shot }) => {
-  const ctx = "V0.quota-in-thread desktop";
+// V0.quota-in-thread, V0.quiet-header: the quota of the provider a thread runs on is in the thread's details on both
+// fronts (the header's quiet line opens them), and the rail holds none: every window, its share and its reset time,
+// the age of the reading. The header shows a quota only when a window is nearly spent. The end of a turn names no cost.
+for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["phone", 360, 640]]) section(`V0.quota-in-thread ${front} ${w}`, async ({ send, evaluate, navigate, openScreen, waitFor, tapCenter, shot }) => {
+  const ctx = `V0.quota-in-thread ${front} ${w}x${ht}`;
+  const phone = front === "phone";
+  const details = phone ? ".m-chipsd" : ".thh .tdc";
   try {
-    await navigate(`${origin}/?mock=rail&hosts=2&open=t_mapperf`, "!!document.querySelector('.thh .chips .qchip')");
-    const r = await evaluate(`(() => {
-      const c = document.querySelector('.thh .chips .qchip'), b = c.getBoundingClientRect(), h = document.querySelector('.thh').getBoundingClientRect();
-      return { text: c.textContent, title: c.title, hot: [...c.querySelectorAll('.hot')].map((x) => x.textContent), cut: c.scrollWidth > c.clientWidth + 1,
-        inside: b.left >= h.left && b.right <= h.right + 0.5 && b.width > 0, rail: !!document.querySelector('.rail .rq, .rail .rqr'),
-        money: [...document.querySelectorAll('.convo .runmark, .convo .sys')].map((x) => x.textContent + ' ' + (x.querySelector('button')?.title ?? '')).filter((x) => x.includes('$')) };
-    })()`);
-    check(/^5 h \d+ % · 7 d \d+ %$/.test(r.text), `${ctx}: the chip does not read as its windows ("${r.text}")`);
-    // V0.hover-cards: the hover is a card under the chip: the verdict, each window with its reset time, the age
-    check(r.title === "", `${ctx}: the chip still has a browser tooltip (${JSON.stringify(r.title)})`);
-    await evaluate(`document.querySelector('.thh .chips .qchip').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop')`, { what: "the quota card" });
-    const qc = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(), c = document.querySelector('.thh .chips .qchip').getBoundingClientRect();
-      return { text: p.innerText, verdict: p.querySelector('.lcl')?.textContent ?? '', rows: [...p.querySelectorAll('dt')].map((x) => x.textContent + ': ' + x.nextElementSibling.textContent), under: b.top >= c.bottom, inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; })()`);
-    check(/^(Plenty left|Running low|Used up)$/.test(qc.verdict) && /^5 hours: \d+ % used/.test(qc.rows[0] ?? "") && qc.rows.some((x) => /^7 days: \d+ % used/.test(x)) && /resets /.test(qc.text) && /(Read|From the last run,) .* ago/.test(qc.text) && qc.under && qc.inside, `${ctx}: the quota card is wrong (${JSON.stringify(qc)})`);
-    await shot("quota-card-desktop.png");
-    await evaluate(`document.querySelector('.thh .chips .qchip').dispatchEvent(new MouseEvent('mouseleave'))`);
-    check(r.hot.every((x) => parseInt(x.replace(/^\d \w /, "")) >= 80) && r.inside && !r.cut, `${ctx}: the chip is cut, outside the header, or red below 80 % (${JSON.stringify(r)})`);
+    const url = "?mock=rail&hosts=2&open=t_mapperf";
+    if (phone) await openScreen({ url, ready: `!!document.querySelector('${details}')` }, w, ht);
+    else {
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: ht, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, `!!document.querySelector('${details}')`);
+    }
+    const r = await evaluate(`({ header: !!document.querySelector('.thh .qchip, .m-tth .qfig, .tdc .tdhot'), rail: !!document.querySelector('.rail .rq, .rail .rqr'),
+      money: [...document.querySelectorAll('.convo .runmark, .convo .sys')].map((x) => x.textContent + ' ' + (x.querySelector('button')?.title ?? '')).filter((x) => x.includes('$')) })`);
+    check(!r.header, `${ctx}: the header shows a quota that is not nearly spent`);
     check(!r.rail, `${ctx}: the rail still shows a quota`);
     check(r.money.length === 0, `${ctx}: the end of a turn names a cost (${JSON.stringify(r.money)})`);
-    await shot("quota-in-thread-desktop.png");
+    const row = phone ? ".m-sheet .m-qrow" : ".lcpop .tdq";
+    if (phone) await tapCenter(details, `!!document.querySelector('${row}')`);
+    else {
+      await evaluate(`document.querySelector('${details}').click()`);
+      await waitFor(`!!document.querySelector('${row}')`, { what: "the details' quota" });
+    }
+    // V0.hover-cards: the quota card, as text in the details
+    const d = await evaluate(`(() => { const c = document.querySelector('${row} .lcard'); return c ? { verdict: c.querySelector('.lcl')?.textContent ?? '', rows: [...c.querySelectorAll('dt')].map((x) => x.textContent + ': ' + x.nextElementSibling.textContent), age: c.querySelector('.lcsrc')?.textContent ?? '', right: c.getBoundingClientRect().right <= innerWidth + 0.5 } : null; })()`);
+    check(!!d && /^5 hours: \d+ % used/.test(d.rows[0]) && /resets /.test(d.rows[0]) && /^7 days: /.test(d.rows[1]) && /(Read|From the last run,) .* ago/.test(d.age) && d.right, `${ctx}: the details do not list the windows, their resets and the age (${JSON.stringify(d)})`);
+    await shot(`quota-in-thread-${front}-${w}.png`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
 });
-for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-in-thread phone ${w}`, async ({ evaluate, openScreen, tapCenter, shot }) => {
-  const ctx = `V0.quota-in-thread phone ${w}x${ht}`;
-  try {
-    await openScreen({ url: "?mock=rail&hosts=2&open=t_mapperf", ready: "!!document.querySelector('.m-tr1 .qfig')" }, w, ht);
-    const r = await evaluate(`(() => {
-      const row = document.querySelector('.m-tr1').getBoundingClientRect(), c = document.querySelector('.m-tr1 .qfig'), b = c.getBoundingClientRect(), more = c.nextElementSibling.getBoundingClientRect();
-      return { text: [...c.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''), win: c.querySelector('small')?.textContent ?? '', inside: b.left >= row.left && b.right <= row.right + 0.5 && b.width > 0 && b.top >= row.top && b.bottom <= row.bottom, cut: c.scrollWidth > c.clientWidth + 1 || b.right > more.left + 0.5, h: Math.round(b.height), chips: Math.round(document.querySelector('.m-chips').getBoundingClientRect().height), wide: document.documentElement.scrollWidth > innerWidth };
-    })()`);
-    check(/^\d+ %$/.test(r.text), `${ctx}: the title bar's figure is not the busiest window's share ("${r.text}")`);
-    // V0.tight-cards: the figure names the window it counts
-    check(r.win === "7 d", `${ctx}: the title bar's figure does not name its window ("${r.win}")`);
-    check(r.inside && !r.cut && r.h >= 44 && r.chips === 44 && !r.wide, `${ctx}: the figure is cut, under 44 px or outside the title bar (${JSON.stringify(r)})`);
-    await tapCenter(".m-tr1 .qfig", "!!document.querySelector('.m-sheet .m-qrow')");
-    // V0.hover-cards: the desktop chip's hover card, as text in Details (no hover on a phone)
-    const d = await evaluate(`(() => { const c = document.querySelector('.m-sheet .m-qrow .lcard'); return c ? { rows: [...c.querySelectorAll('dt')].map((x) => x.textContent + ': ' + x.nextElementSibling.textContent), age: c.querySelector('.lcsrc')?.textContent ?? '', right: c.getBoundingClientRect().right <= innerWidth + 0.5 } : null; })()`);
-    check(!!d && /^5 hours: \d+ % used/.test(d.rows[0]) && /resets /.test(d.rows[0]) && /^7 days: /.test(d.rows[1]) && /(Read|From the last run,) .* ago/.test(d.age) && d.right, `${ctx}: Details does not list the windows, their resets and the age (${JSON.stringify(d)})`);
-    await shot(`quota-in-thread-phone-${w}.png`);
-  } catch (e) {
-    failures.push(`${ctx}: ${e.message}`);
-  }
-});
-// V0.phone-chips-scroll: the phone header scrolls as one chip rail with a compact agent pill; Details stacks the
-// provider band above full-width 48 px model and effort pickers so long names never squeeze; New thread fills its row.
+// V0.phone-chips-scroll, V0.quiet-header: the phone's chip row scrolls as one rail and holds the details line, not the
+// agent pill; Details stacks the provider band above full-width 48 px model and effort pickers so long names never
+// squeeze; New thread fills its row.
 for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.phone-chips-scroll phone ${w}`, async ({ evaluate, openScreen, tapCenter }) => {
   const ctx = `V0.phone-chips-scroll phone ${w}x${ht}`;
   try {
-    await openScreen({ url: "?mock=rail&hosts=2&open=t_mapperf", ready: "!!document.querySelector('.m-chips .agp')" }, w, ht);
-    const hdr = await evaluate(`(() => {
-      const bar = document.querySelector('.m-chips'), d = document.querySelector('.m-chipsd'), agp = d.querySelector('.agp');
-      const vtxt = agp.querySelector('.ags.agv .agt'), mtxt = agp.querySelector('.ags.agm .agt');
-      return {
-        barScroll: getComputedStyle(bar).overflowX,
-        dScroll: getComputedStyle(d).overflowX,
-        providerHidden: getComputedStyle(vtxt).display === 'none',
-        modelFull: mtxt.scrollWidth <= mtxt.clientWidth + 1 && mtxt.clientWidth > 20,
-      };
-    })()`);
-    check(hdr.barScroll === "auto" && hdr.dScroll === "visible" && hdr.providerHidden && hdr.modelFull, `${ctx}: header chips wrong (${JSON.stringify(hdr)})`);
-    await tapCenter(".m-chipsd .m-chip.st", "!!document.querySelector('.m-sheet .agp')");
+    await openScreen({ url: "?mock=rail&hosts=2&open=t_mapperf", ready: "!!document.querySelector('.m-chips .m-chipsd')" }, w, ht);
+    const hdr = await evaluate(`(() => { const bar = document.querySelector('.m-chips'), d = document.querySelector('.m-chipsd');
+      return { barScroll: getComputedStyle(bar).overflowX, pill: !!bar.querySelector('.agp'), inside: d.getBoundingClientRect().right <= innerWidth + 0.5, h: Math.round(d.getBoundingClientRect().height) }; })()`);
+    check(hdr.barScroll === "auto" && !hdr.pill && hdr.inside && hdr.h >= 44, `${ctx}: header chips wrong (${JSON.stringify(hdr)})`);
+    await tapCenter(".m-chipsd", "!!document.querySelector('.m-sheet .agp')");
     const det = await evaluate(`(() => {
       const agp = document.querySelector('.m-sheet .agp'), ar = agp.getBoundingClientRect();
       const seg = (s) => { const e = agp.querySelector(s), r = e.getBoundingClientRect(), t = e.querySelector('.agt'); return { top: r.top, bottom: r.bottom, w: r.width, h: r.height, cut: t.scrollWidth > t.clientWidth + 1 }; };
@@ -7974,80 +7991,48 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.phone-chips-scroll p
     failures.push(`${ctx}: ${e.message}`);
   }
 });
-// V0.folder-chip (#26): the folder is a chip in the header's one chip row on both fronts (it replaced the branch chip):
-// a worktree Fyr made reads as the repo and its branch, a scratch folder without git as its name alone. A click (a tap)
-// opens a card under it with the full path, the branch, the worktree, the host and Copy path, inside the window; no
-// horizontal page scroll.
-const FOLDER_CHIP = (sel) => `(() => {
-  const c = document.querySelector(${JSON.stringify(sel)}); if (!c) return null;
-  const b = c.getBoundingClientRect(), hd = document.querySelector('.thh, .m-tth').getBoundingClientRect();
-  return { name: c.querySelector('.fldn')?.textContent ?? '', branch: c.querySelector('.fldb')?.textContent ?? null, h: Math.round(b.height), cut: [...c.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth + 1),
-    inHeader: b.top >= hd.top && b.bottom <= hd.bottom + 0.5 && b.width > 0, brn: !!document.querySelector('.brn'), wide: document.documentElement.scrollWidth > innerWidth };
-})()`;
-const FOLDER_POP = `(() => {
-  const p = document.querySelector('.lcpop .fldpop, .m-sheet .fldpop'); if (!p) return null;
-  const b = p.closest('.lcpop, .m-sheet').getBoundingClientRect(), cp = p.querySelector('.fldcopy');
-  // V0.popover-place: the desktop's card hangs from its chip (under it, the chip's middle within its width)
-  const c = document.querySelector('.thh .chips .fldc')?.getBoundingClientRect(), mid = c ? c.left + c.width / 2 : 0;
-  return { rows: [...p.querySelectorAll('dt')].map((x) => x.textContent + ': ' + x.nextElementSibling.textContent), copy: cp?.textContent ?? '', copyH: Math.round(cp?.getBoundingClientRect().height ?? 0),
-    inside: b.left >= 0 && b.right <= innerWidth + 0.5 && b.top >= 0 && b.bottom <= innerHeight + 0.5, wide: document.documentElement.scrollWidth > innerWidth,
-    cut: [...p.querySelectorAll('.lcval')].some((v) => v.getBoundingClientRect().right > b.right + 0.5),
-    atChip: !c || (b.top >= c.bottom && b.top <= c.bottom + 12 && mid >= b.left && mid <= b.right) };
-})()`;
+// V0.folder-chip, V0.quiet-header: the folder is in the thread's details on both fronts (the header's quiet line opens
+// them): the path short with ~ and whole on hover, Copy path, the branch, and for a worktree Fyr made its repo and the
+// thread's own folder; a scratch folder without git has no branch. Inside the window, no horizontal page scroll.
 const FOLDER_WT = "/home/owner/src/acme/web/.claude/worktrees/fix-map-snapshot";
-for (const [w, ht] of [[1280, 800], [1259, 676], [1024, 700]]) section(`V0.folder-chip desktop ${w}`, async ({ send, evaluate, navigate, waitFor, key, shot }) => {
-  const ctx = `V0.folder-chip desktop ${w}x${ht}`;
+const FOLDER_ROWS = (root) => `(() => {
+  const k = document.querySelector('${root} .tdk, ${root} .m-kvs'); if (!k) return null;
+  const b = k.getBoundingClientRect(), cp = k.querySelector('.fldcopy');
+  return { rows: Object.fromEntries([...k.children].map((r) => [r.querySelector('.k')?.textContent ?? '', r.querySelector('.v')?.textContent ?? ''])), path: k.querySelector('.tdfold .tdmono')?.title ?? '',
+    copy: cp?.textContent ?? '', copyH: Math.round(cp?.getBoundingClientRect().height ?? 0), inside: b.left >= 0 && b.right <= innerWidth + 0.5, wide: document.documentElement.scrollWidth > innerWidth };
+})()`;
+for (const front of ["desktop", "phone"]) section(`V0.folder-chip ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor, tapCenter, key, shot }) => {
+  const ctx = `V0.folder-chip ${front}`;
+  const phone = front === "phone";
+  const details = phone ? ".m-chipsd" : ".thh .tdc";
+  const root = phone ? ".m-sheet" : ".lcpop";
+  const open = async (url) => {
+    if (phone) await openScreen({ url, ready: `!!document.querySelector('${details}')` }, 390, 844);
+    else {
+      await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, `!!document.querySelector('${details}')`);
+    }
+    if (phone) await tapCenter(details, `!!document.querySelector('${root} .tdfold')`);
+    else {
+      await evaluate(`document.querySelector('${details}').click()`);
+      await waitFor(`!!document.querySelector('${root} .tdfold')`, { what: "the details" });
+    }
+  };
   try {
-    await send("Emulation.setDeviceMetricsOverride", { width: w, height: ht, deviceScaleFactor: 1, mobile: false });
-    await navigate(`${origin}/?mock=rail&open=t_snap`, "!!document.querySelector('.thh .chips .fldc')");
-    const c = await evaluate(FOLDER_CHIP(".thh .chips .fldc"));
-    check(c.name === "web" && c.branch === "fix-map-snapshot" && c.h === 24 && c.inHeader && !c.brn && !c.wide, `${ctx}: the worktree's chip is not "web · fix-map-snapshot" whole in the header, or a branch chip is left (${JSON.stringify(c)})`);
-    await evaluate(`document.querySelector('.thh .chips .fldc').click()`);
-    await waitFor(`!!document.querySelector('.lcpop .fldpop')`, { what: "the folder card" });
-    const p = await evaluate(FOLDER_POP);
-    check(p.rows[0] === `Path: ${FOLDER_WT}` && p.rows[1] === "Branch: fix-map-snapshot" && p.rows.some((r) => r.startsWith("Worktree: github.com/acme/web")) && p.rows.some((r) => r.startsWith("Thread: /home/owner/src/acme/web")) && p.rows.some((r) => r.startsWith("Host: ")) && p.copy === "Copy path" && p.inside && !p.cut && !p.wide && p.atChip, `${ctx}: the folder card is wrong, outside the window or away from its chip (${JSON.stringify(p)})`);
-    // V0.popover-place: the card follows its chip when the window changes size (it stayed where it opened)
-    await send("Emulation.setDeviceMetricsOverride", { width: w - 180, height: ht, deviceScaleFactor: 1, mobile: false });
-    await waitFor(`(${FOLDER_POP})?.atChip === true && (${FOLDER_POP})?.inside === true`, { what: "the folder card to follow its chip after a resize" });
-    await send("Emulation.setDeviceMetricsOverride", { width: w, height: ht, deviceScaleFactor: 1, mobile: false });
-    await waitFor(`(${FOLDER_POP})?.atChip === true`, { what: "the folder card back at its chip" });
-    await evaluate(`document.querySelector('.fldpop .fldcopy').click()`);
-    await waitFor(`document.querySelector('.fldpop .fldcopy')?.textContent === 'Copied' || !!document.querySelector('.fldpop .fldfail')`, { what: "Copy path answers" });
-    if (w === 1280) await shot("folder-chip-desktop.png");
-    await key("Escape");
-    await waitFor(`!document.querySelector('.lcpop .fldpop')`, { what: "Escape closes the folder card" });
-    // a scratch folder without git: its name alone
-    await navigate(`${origin}/?mock=rail&open=t_dish`, "!!document.querySelector('.thh .chips .fldc')");
-    const s = await evaluate(FOLDER_CHIP(".thh .chips .fldc"));
-    check(s.name === "2026-11-14-dishwasher" && s.branch === null && s.inHeader && !s.wide, `${ctx}: the scratch folder's chip is not its name alone (${JSON.stringify(s)})`);
-  } catch (e) {
-    failures.push(`${ctx}: ${e.message}`);
-  }
-});
-for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.folder-chip phone ${w}`, async ({ evaluate, openScreen, tapCenter, shot }) => {
-  const ctx = `V0.folder-chip phone ${w}x${ht}`;
-  try {
-    await openScreen({ url: "?mock=rail&open=t_snap", ready: "!!document.querySelector('.m-chips .m-fldbtn .fldc')" }, w, ht);
-    await evaluate(`document.querySelector('.m-fldbtn').scrollIntoView({ inline: 'center', block: 'nearest' })`);
-    const c = await evaluate(FOLDER_CHIP(".m-chips .m-fldbtn .fldc"));
-    const bh = await evaluate(`Math.round(document.querySelector('.m-fldbtn').getBoundingClientRect().height)`);
-    check(c.name === "web" && c.branch === "fix-map-snapshot" && c.h === 28 && bh >= 44 && !c.cut && c.inHeader && !c.brn && !c.wide, `${ctx}: the worktree's chip is not "web · fix-map-snapshot" whole in the chip row, its tap target is under 44 px, or a branch chip is left (${JSON.stringify({ ...c, bh })})`);
-    // V0.popover-place: the phone's card is a bottom sheet, the whole width, above the bottom inset
-    await tapCenter(".m-fldbtn", "!!document.querySelector('.m-sheet.fldsheet .fldpop')");
-    const p = await evaluate(FOLDER_POP);
-    check(p.rows[0] === `Path: ${FOLDER_WT}` && p.rows[1] === "Branch: fix-map-snapshot" && p.copy === "Copy path" && p.copyH >= 44 && p.inside && !p.cut && !p.wide, `${ctx}: the folder card is wrong, outside the screen or its Copy path under 44 px (${JSON.stringify(p)})`);
-    if (w === 390) await shot("folder-chip-phone.png");
-    // a tap on the dim page closes it; the sheet ignores taps there for its first 500 ms (BottomSheet), so this waits them out
-    await sleep(550);
-    await tapCenter(".m-tt", "!document.querySelector('.m-sheet .fldpop')"); // the dim page covers the header
-    // V0.popover-place: a tap never opens a hover card (it had no way to close on a touch screen and stuck over the page)
-    await openScreen({ url: "?mock=rail&settings=providers", ready: "!!document.querySelector('.m-settings .qline')" }, w, ht);
-    await tapCenter(".m-settings .qline", "true");
-    const stuck = await evaluate(`new Promise((r) => setTimeout(() => r(!!document.querySelector('.lcpop')), 400))`);
-    check(!stuck, `${ctx}: a tap on a quota line opened a hover card`);
-    await openScreen({ url: "?mock=rail&open=t_dish", ready: "!!document.querySelector('.m-chips .m-fldbtn .fldc')" }, w, ht);
-    const s = await evaluate(FOLDER_CHIP(".m-chips .m-fldbtn .fldc"));
-    check(s.name === "2026-11-14-dishwasher" && s.branch === null && !s.wide, `${ctx}: the scratch folder's chip is not its name alone (${JSON.stringify(s)})`);
+    await open("?mock=rail&open=t_snap");
+    const p = await evaluate(FOLDER_ROWS(root));
+    check(p.path === FOLDER_WT && p.rows.Folder?.startsWith("~/src/acme/web/.claude/worktrees/fix-map-snapshot") && p.rows.Branch === "fix-map-snapshot" && /github\.com\/acme\/web/.test(p.rows.Worktree ?? "") && /acme\/web/.test(p.rows["Started in"] ?? "") && p.copy === "Copy path" && p.inside && !p.wide && (!phone || p.copyH >= 44), `${ctx}: the worktree's folder rows (${JSON.stringify(p)})`);
+    await evaluate(`document.querySelector('${root} .fldcopy').click()`);
+    await waitFor(`document.querySelector('${root} .fldcopy')?.textContent === 'Copied' || !!document.querySelector('${root} .fldfail')`, { what: "Copy path answers" });
+    await shot(`folder-details-${front}.png`);
+    if (!phone) {
+      await key("Escape");
+      await waitFor(`!document.querySelector('.lcpop .tdk')`, { what: "Escape closes the details" });
+    }
+    // a scratch folder without git: no branch
+    await open("?mock=rail&open=t_dish");
+    const s = await evaluate(FOLDER_ROWS(root));
+    check(/2026-11-14-dishwasher$/.test(s.rows.Folder?.replace(/Copy path$/, "") ?? "") && !("Branch" in s.rows) && !s.wide, `${ctx}: the scratch folder's rows (${JSON.stringify(s)})`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }

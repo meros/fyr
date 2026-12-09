@@ -98,8 +98,7 @@ button.ptag{padding:0}
 .plfoot{align-self:flex-start;margin-top:8px;padding:6px 0;font:var(--t-label);color:var(--harbour);cursor:pointer}
 .plfoot:hover{text-decoration:underline}
 .chip.pj{cursor:pointer}
-.chip.nopj{background:transparent;border:1px solid var(--line-strong);color:var(--ink-muted)}
-.chip.nopj:hover,.chip.proj:hover{filter:brightness(.97);background:var(--sunken)}
+.chip.proj:hover{filter:brightness(.97);background:var(--sunken)}
 .srcb{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
 .srct{display:flex;gap:8px;align-items:baseline;min-width:0}
 .srcl{font:var(--t-meta);color:var(--ink-muted)}

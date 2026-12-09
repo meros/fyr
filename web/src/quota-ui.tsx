@@ -3,13 +3,13 @@
 
 import { profilesOf, type HostProfiles } from "./hosts.ts";
 import { quotasForHost } from "./host-tabs.ts";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Profile, WakeUp } from "./types.ts";
 import type { Api } from "./api.ts";
 import { useApi } from "./api-context.ts";
-import { hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, busiestFigure, type Quota } from "./quota.ts";
+import { hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, type Quota } from "./quota.ts";
 import type { Card } from "./card.ts";
-import { CardView, HoverCard, useHover, usePopoverDismiss, type AnchorAt } from "./card-ui.tsx";
+import { CardView, HoverCard, useHover, type AnchorAt } from "./card-ui.tsx";
 
 const POLL_MS = 60_000;
 
@@ -179,92 +179,6 @@ export function QuotaWakeActions(p: {
         ),
       )}
     </div>
-  );
-}
-
-/** V0.quota-in-thread, V0.quota-reset-wake: the quota of the provider a thread runs on, as a chip in the desktop
- *  thread's header, after the model and the effort: every window, the reset times on hover, and click to arm or cancel
- *  a wake when a window resets. Nothing without a reading or an error. */
-export function ThreadQuotaChip(p: {
-  profile: string;
-  host?: string;
-  name: string;
-  wakes?: WakeUp[];
-  wakeDisabled?: string;
-  onWake?(window: string): void;
-  onCancelWake?(rule: string): void;
-}) {
-  const q = quotaFor(useQuotas(), p.profile, p.host);
-  const hv = useHover();
-  const [open, setOpen] = useState(false);
-  const chipRef = useRef<HTMLSpanElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-  usePopoverDismiss(open, [chipRef, popRef], () => setOpen(false));
-  if (!q || !(hasData(q) || q.error)) return null;
-  const parts = quotaParts(q);
-  const canOpen = !!p.onWake && !!q.windows?.length;
-  const toggle = () => {
-    if (!canOpen || !chipRef.current) return;
-    hv.close();
-    setOpen((o) => !o);
-  };
-  return (
-    <span
-      ref={chipRef}
-      class={`chip m qchip${q.stale ? " stale" : ""}${canOpen ? " click" : ""}`}
-      role={canOpen ? "button" : undefined}
-      aria-expanded={canOpen ? open : undefined}
-      tabIndex={0}
-      aria-label={`Quota: ${quotaSummary(q, p.name)}`}
-      {...hv.bind}
-      onClick={canOpen ? toggle : undefined}
-      onKeyDown={canOpen ? (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle()) : undefined}
-    >
-      {open ? (
-        <HoverCard at={() => chipRef.current?.getBoundingClientRect() ?? null} place="below" interactive popRef={popRef} onGone={() => setOpen(false)}>
-          <CardView c={quotaCard(q, p.name, Date.now())} />
-          <QuotaWakeActions
-            q={q}
-            wakes={p.wakes}
-            wakeDisabled={p.wakeDisabled}
-            onWake={(w) => (p.onWake!(w), setOpen(false))}
-            onCancelWake={(r) => (p.onCancelWake?.(r), setOpen(false))}
-          />
-        </HoverCard>
-      ) : (
-        hv.at && <QuotaHover c={quotaCard(q, p.name, Date.now())} at={hv.at} />
-      )}
-      {parts.length ? (
-        <span class="qtxt">
-          {parts.map((x, i) => (
-            <>
-              {i > 0 && <span class="qsep"> · </span>}
-              <span class={x.hot ? "hot" : undefined}>{x.text}</span>
-            </>
-          ))}
-        </span>
-      ) : (
-        <span>No quota reading</span>
-      )}
-    </span>
-  );
-}
-
-/** V0.quota-in-thread: the same quota on the phone, in the thread's title bar before the ⋯ button: one figure, the
- *  busiest window's share ("61 %"), 44 px high for the finger; a tap opens the thread's Details, which lists every
- *  window (`useThreadQuotaLines`). Not a chip with every window as on the desktop: the phone's chip row is one line of
- *  at most 360 px that the project, the state, the host, the branch, the provider and the PR already fill, and a phone
- *  has no hover. Nothing without data. */
-export function ThreadQuotaFigure(p: { profile: string; host?: string; name: string; onOpen(): void }) {
-  const q = quotaFor(useQuotas(), p.profile, p.host);
-  const f = q && busiestFigure(q);
-  if (!q || !f) return null;
-  return (
-    <button type="button" class={`qfig${f.hot ? " hot" : ""}${q.stale ? " stale" : ""}`} aria-label={`Quota: ${quotaSummary(q, p.name)}. Details`} onClick={p.onOpen}>
-      {/* V0.tight-cards: the window the figure counts ("7 d"), so a bare "61 %" in the header is not read as something else */}
-      {f.window && <small>{f.window}</small>}
-      {f.text}
-    </button>
   );
 }
 
