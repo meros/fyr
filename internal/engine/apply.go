@@ -359,6 +359,9 @@ func (e *Engine) publish(p *applied) {
 	if p.runEnded {
 		e.slotRunEnded(p.threadID)
 	}
+	if p.slept {
+		e.clearRerunWait(p.threadID)
+	}
 	if (p.runEnded || p.slept) && e.LeftoverSweep != nil {
 		go e.LeftoverSweep() // V0.176: it may wait seconds for a process to end
 	}

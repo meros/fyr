@@ -2,9 +2,12 @@ package engine
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/api"
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/quota"
@@ -145,5 +148,108 @@ func TestSlotOverToldSurvivesRestart(t *testing.T) {
 	e2.heavierThanPredicted(resource.Snapshot{Held: []resource.Holder{{Owner: "t_a", Since: since.Add(time.Minute)}}})
 	if told != 2 {
 		t.Fatalf("a new hold was not told (%d)", told)
+	}
+}
+
+// V0.persist-rerun-state: a killed job's rerun wait survives a fyrd restart
+// (including UseSlots after Load), keeps the rerun on the full admission path
+// instead of bypassing as a learned soft class, and is cleared from KV once
+// the rerun is admitted, cancelled, or its thread settles.
+func TestRerunWaitSurvivesRestart(t *testing.T) {
+	t.Parallel()
+	e, st, dir := openEngine(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	e.Now = func() time.Time { return now }
+	p := slots.Open(3, st)
+	e.UseSlots(p)
+	th := runningThreads(t, e, 3)
+	a, b, c := th[0], th[1], th[2]
+	free := 0.5
+	cgroupSignals(e, &free)
+	e.SlotGrowth = func(string) uint64 { return 0 }
+	e.SlotFreeze = func(string) bool { return true }
+	e.SlotThaw = func(string) {}
+	r := useRerun(t, e, "make test")
+	r.wall = 3 * time.Minute
+	if got := e.HeavyGate(HeavyCall{Thread: a, Class: "go test ./...", ToolUse: "a1"}); got != "" {
+		t.Fatal(got)
+	}
+	now = now.Add(time.Minute)
+	if got := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b1"}); got != "" {
+		t.Fatal(got)
+	}
+	now = now.Add(time.Minute)
+	if got := e.HeavyGate(HeavyCall{Thread: c, Class: "make test", ToolUse: "c1"}); got != "" {
+		t.Fatal(got)
+	}
+	free = 0.04
+	e.Tick() // kills c (newest)
+	now = now.Add(time.Second)
+	e.Tick() // kills b (next newest)
+	if !e.RerunWaiting(b) || !e.RerunWaiting(c) {
+		t.Fatalf("setup: waiting b=%t c=%t", e.RerunWaiting(b), e.RerunWaiting(c))
+	}
+
+	// Cancel c before restart: its rerun wait must not return after restart.
+	if err := e.HeavyCancel(c); err != nil {
+		t.Fatalf("cancel c: %v", err)
+	}
+
+	// Restart fyrd: Load then UseSlots, as fyrd wires it.
+	e2, st2 := restartEngine(t, dir, st)
+	if !e2.RerunWaiting(b) {
+		t.Fatal("b lost its rerunWait across Load")
+	}
+	if e2.RerunWaiting(c) {
+		t.Fatal("cancelled rerunWait c came back after restart")
+	}
+	p2 := slots.Open(3, st2)
+	e2.UseSlots(p2)
+	if !e2.RerunWaiting(b) {
+		t.Fatal("UseSlots wiped b's rerunWait after Load")
+	}
+
+	// With memory short after restart, b's rerun is still queued even when its
+	// class is learned/soft (never bypasses admission).
+	short := true
+	p2.Admit = func(resource.Holder, []resource.Holder) (bool, string, string) {
+		if short {
+			return false, "memory short", resource.ResMem
+		}
+		return true, "", ""
+	}
+	e2.HeavySoft = func(string) bool { return true }
+	if got := e2.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b2"}); !strings.Contains(got, "queued") {
+		t.Fatalf("b's rerun bypassed admission after restart: %q", got)
+	}
+
+	// Once memory recovers and b's rerun is admitted, rerunWait is consumed
+	// and removed from KV so another restart does not revive it.
+	short = false
+	p2.Fill()
+	if got := e2.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b3"}); got != "" || e2.RerunWaiting(b) {
+		t.Fatalf("admitted rerun: got=%q waiting=%t", got, e2.RerunWaiting(b))
+	}
+	e3, st3 := restartEngine(t, dir, st2)
+	e3.UseSlots(slots.Open(3, st3))
+	if e3.RerunWaiting(b) {
+		t.Fatal("consumed rerunWait b came back after restart")
+	}
+
+	// Settling a thread clears its persisted rerunWait so it does not linger.
+	e3.applyGuard(guard.Decision{Kind: guard.RerunWait, Thread: a, Entry: "make test"}, now)
+	if !e3.RerunWaiting(a) {
+		t.Fatal("a not marked rerun waiting")
+	}
+	if rep := e3.Command(api.Cmd{CommandID: "settle-a", Action: "thread.settle", ThreadID: a, Args: core.Args{"now": true}}); !rep.OK {
+		t.Fatalf("settle a: %+v", rep)
+	}
+	if e3.RerunWaiting(a) {
+		t.Fatal("settled thread a still has rerunWait in memory")
+	}
+	e4, st4 := restartEngine(t, dir, st3)
+	e4.UseSlots(slots.Open(3, st4))
+	if e4.RerunWaiting(a) {
+		t.Fatal("settled thread a's rerunWait came back after restart")
 	}
 }
