@@ -567,7 +567,7 @@ button.chip.wake,button.m-chip.wake{border:0;cursor:pointer}
 button.chip.wake:hover{color:var(--ink)}
 .pr.wake{display:inline-flex;align-items:center;gap:4px;max-width:240px;font-family:var(--ui)}
 .pr.wake span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.one .cl .pr.wake{max-width:168px} /* the row's own line keeps its room; the full text is the title */
+.one .cl .pr.wake{max-width:25cqi} /* V0.rows-quiet: on the one line the title keeps its room; the full text is the title */
 
 /* V0.open-row-glides: a select draws its own chevron, the same in every engine. WebKitGTK (the Linux app) puts its own
    padding inside a native menulist and cut the text of a 34 px field; with no native look the field's own padding and

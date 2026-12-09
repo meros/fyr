@@ -11,9 +11,11 @@ import { ThreadJob, ThreadUseChip, ThreadService, ThreadSlot, useRowLoad } from 
 import { ThreadHeavy } from "./heavy-queue-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "./undeclared-ui.tsx";
 import { RowProject, RowProjectName, StartedBy } from "./project-ui.tsx";
-import { ProfilesContext, useHosts } from "./host-pick-ui.tsx";
+import { ProfilesContext, UsualContext, useHosts } from "./host-pick-ui.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
-import { multiHost, rowProvider } from "./hosts.ts";
+import { rowProvider } from "./hosts.ts";
+import { rowHost, usualProvider } from "./usual.ts";
+import { useDirectory } from "./project-ui.tsx";
 import { StateIcon, stateClass } from "./icons.tsx";
 import { rowDetail, rowState, stateNamesPr } from "./rows.ts";
 import { relTime, whenLabel } from "./format.ts";
@@ -165,10 +167,11 @@ function PrBadge({ t, short }: { t: Thread; short?: boolean }) {
   );
 }
 
-/** A row has one shape in every section (V0.91, V0.135): the project icon and the title, which wraps to two lines before
- * it is cut and always keeps two lines of room (no jump while a title streams in), with the age at the end; then what
- * the thread does, after the project's name (only without an image icon or a filter) and a quiet ↳ for a thread
- * another started; its chips (PR or change, subagents) after that, only when it has one. */
+/** The rows' shapes (V0.91, V0.135, V0.rows-quiet). A row that needs you: the project icon and the title, which wraps
+ * to two lines before it is cut, with the age at the end; then its reason line, after the project's name (only
+ * without an image icon or a filter) and a quiet ↳ for a thread another started; its chips after that. Every other
+ * row is one line (SPEC U16): the state slot, the project icon, the title cut at one line, what the thread does and
+ * its chips, the age. A provider or a host shows only when it is not the usual one (usual.ts). */
 /** V0.104: the pin mark (Lucide "pin", ISC). */
 export const PIN_ICON = (
   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -178,19 +181,11 @@ export const PIN_ICON = (
 );
 
 function RowHead({ t, look }: { t: Thread; look: RowLook }) {
-  // V0.170: with more than one host, the host's mark comes first, then the project's icon (circles are hosts, squares
-  // are projects); --rh moves the icon, the pin and the title's indent past it.
-  const { hosts } = useHosts();
-  const host = multiHost(hosts) ? t.host : undefined; // slice 2b: the host whose state the thread is in
+  // V0.rows-quiet: one leading icon, the project's; the host's mark, when the row names one, sits by the age (RowHostMark).
   return (
-    // The icons and the pin sit over the title's first-line indent (app.css): inside the clamped box an element would
+    // The icon and the pin sit over the title's first-line indent (app.css): inside the clamped box an element would
     // become a block of its own (-webkit-box), and Safari clamps only plain text.
-    <span class={`hd${t.pinnedAt ? " pinned" : ""}${t.title ? "" : " untitled"}`} style={{ "--ri": `${look.icon}px`, ...(host ? { "--rh": `${look.icon + 4}px` } : {}) }}>
-      {host && (
-        <span class="rhm">
-          <HostMark name={host} size={look.icon} label />
-        </span>
-      )}
+    <span class={`hd${t.pinnedAt ? " pinned" : ""}${t.title ? "" : " untitled"}`} style={{ "--ri": `${look.icon}px` }}>
       <RowProject t={t} size={look.icon} />
       {t.pinnedAt && (
         <span class="pin" title="Pinned" aria-label="Pinned" role="img">
@@ -204,23 +199,49 @@ function RowHead({ t, look }: { t: Thread; look: RowLook }) {
   );
 }
 
-/** V0.135: the start of a row's second line: the project's name when the icon does not say it, the provider when there
- *  is more than one (V0.206), and ↳ for a thread another thread started. */
-function RowFrom({ t, look, more }: { t: Thread; look: RowLook; more: boolean }) {
-  const provider = rowProvider(t, useContext(ProfilesContext));
+/** V0.170, V0.rows-quiet: the host's mark, only on a row of another host than the default one, or of an offline host
+ *  (usual.ts rowHost); it sits before the age, so a row never starts with two icons. */
+function RowHostMark({ t, look }: { t: Thread; look: RowLook }) {
+  const { hosts } = useHosts();
+  const host = rowHost(t, hosts);
+  if (!host) return null;
+  return (
+    <span class="rhm">
+      <HostMark name={host} size={look.icon - 2} label />
+    </span>
+  );
+}
+
+/** The row's age, with the host's mark before it when the row names its host. */
+function RowAge({ t, look, when }: { t: Thread; look: RowLook; when: string }) {
+  return (
+    <span class="age">
+      <RowHostMark t={t} look={look} />
+      {when}
+    </span>
+  );
+}
+
+/** V0.135: the start of a row's second line: the project's name when the icon does not say it (`name`: a row that
+ *  needs you; V0.rows-quiet: a one-line row leaves it to the icon), the provider when it is not the one the project
+ *  usually runs on (V0.206, V0.rows-quiet), and ↳ for a thread another thread started. */
+function RowFrom({ t, look, more, name }: { t: Thread; look: RowLook; more: boolean; /** a row that needs you: the project's name, and ↳ here (a one-line row puts ↳ before its cut text) */ name: boolean }) {
+  const byHost = useContext(ProfilesContext);
+  const usual = usualProvider(t, useDirectory().projects, byHost, useContext(UsualContext));
+  const provider = rowProvider(t, byHost, usual);
   return (
     <>
-      <RowProjectName t={t} sep={!!provider || !!t.parent || more} />
+      {name && <RowProjectName t={t} sep={!!provider || !!t.parent || more} />}
       {provider && (
         <>
           <span class="rpv" title={provider.title}>
             <span class="pdot" style={provider.color ? { background: provider.color } : undefined} aria-hidden="true" />
             {provider.name}
           </span>
-          {t.parent || more ? " · " : ""}
+          {(name && t.parent) || more ? " · " : ""}
         </>
       )}
-      {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
+      {name && t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
     </>
   );
 }
@@ -246,7 +267,7 @@ export function NeedsRowBody({ t, now, look, extra = "", lead, pre, attrs, guest
         </span>
       )}
       <RowHead t={t} look={look} />
-      <span class="age">{relTime(t.activityAt ?? t.updatedAt, now)}</span>
+      <RowAge t={t} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
       <span class="m ell">
         {guest && <GuestTag why={guest} />}
         {!said && (
@@ -255,7 +276,7 @@ export function NeedsRowBody({ t, now, look, extra = "", lead, pre, attrs, guest
           </>
         )}
         {pre}
-        <RowFrom t={t} look={look} more />
+        <RowFrom t={t} look={look} more name />
         {rowDetail(t, { keys: look.keys })}
       </span>
       {(chip || wake) && (
@@ -344,6 +365,8 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   const { use, job, service, heavy } = useRowLoad(t.id);
   // V0.164: heavy work Fyr did not admit starts the line, in the beam ink, and says the use itself (same on both fronts).
   const und = useRowUndeclared(t.id, now);
+  // V0.rows-quiet: heavy work the owner should see (undeclared, a paused job, a job the queue holds) is never cut
+  const alert = !!und || (!!heavy && heavy.state !== "running") || (!heavy && !!job && job.includes(" · paused: "));
   // V0.thread-load-chip: every row whose CLI runs shows its use: CPU and memory while it works, memory while it rests.
   const load = !und && !!use;
   // V0.wakeups-via-watch: a thread that waits on the agent's wake-up says so, apart from a finished one. On the row the chip
@@ -354,16 +377,23 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
     <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${extra}`}>
       {lead ?? <StateIcon state={st} />}
       <RowHead t={t} look={look} />
-      <span class="age">{when}</span>
+      {/* V0.rows-quiet (SPEC U16): one line: the title, then what the thread does and its chips, then the age */}
       <span class="m">
+        {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
+        {/* V0.heavy-queue, decision 0029 S5, V0.164: heavy work that is not simply running (undeclared, paused, queued) is
+            news: it leads the line in a part of its own and is never cut (V0.rows-quiet: such a row takes a second line) */}
+        {alert && (
+          <span class="ell lead">
+            {und ? <RowUndeclared id={t.id} now={now} /> : heavy ? <ThreadHeavy e={heavy} at={now} /> : <ThreadJob text={job!} />}
+          </span>
+        )}
         <i class="ell">
           {guest && <GuestTag why={guest} />}
           {pre}
-          <RowFrom t={t} look={look} more={!!detail || !!job || und} />
-          {/* V0.heavy-queue: the job's state in the host's one queue ("Queued 2nd · make test · ~3 min"); a host without
-              the queue keeps its pool's words */}
-          {und ? <RowUndeclared id={t.id} now={now} /> : heavy ? <ThreadHeavy e={heavy} at={now} /> : job && <ThreadJob text={job} />}
-          {(und || job || heavy) && detail ? " · " : ""}
+          <RowFrom t={t} look={look} more={!!detail || (!alert && (!!job || !!heavy))} name={false} />
+          {/* a job that runs leads the text and is cut with it, as before; the host's one queue names its state */}
+          {!alert && (heavy ? <ThreadHeavy e={heavy} at={now} /> : job && <ThreadJob text={job} />)}
+          {!alert && (heavy || job) && detail ? " · " : ""}
           {detail}
           {!job && !und && !heavy && <ThreadSlot id={t.id} />}
           <ThreadService text={service} />
@@ -377,6 +407,7 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
           </span>
         )}
       </span>
+      <RowAge t={t} look={look} when={when} />
     </div>
   );
 }

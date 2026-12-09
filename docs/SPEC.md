@@ -1435,7 +1435,7 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
   - A Decision that blocks two or more entities (a merge, 5.6) is shown as one Decision row with "blocks N threads". Its entities are shown under it, not as rows of their own.
   - Threads in state `failed`, `blocked` or `done` are rows.
   - Coordinators in state `asking` or `failed` are rows. Coordinators never appear in other sections.
-- **Row shape.** Rows in the section `attention` have two lines (title; reason and summary). Rows in other sections have one line of 32 px (13.1 U16).
+- **Row shape.** Rows in the section `attention` have two lines (title; reason and summary). Rows in other sections have one line of 32 px (13.1 U16), and no row repeats what is normal for it (13.1 U17).
 - **Stability.** A row that leaves the section `attention` stays in place, dimmed, until the keyboard focus or pointer leaves the section (U4).
 - **Notifications.** Sinks receive the derived notifications (4.1) and every device's presence (3.11). The `push` Sink:
   - sends one notification when an entity enters `asking` or `failed`, to each device that is not `active`;
@@ -2042,8 +2042,8 @@ type HoursBody = {
 - **U13. Away strip.** When the user returns after 15 min or more, a one-line strip shows what happened since: "Since 14:02: 3 done · 2 PRs merged · 1 failed · 4 settled". Clicking it filters the inbox to those rows. "Dismiss" clears the strip; it does not visit rows.
 - **U14. Switching is instant.** `⌘1`–`⌘9` are stable slots; `⌘[` goes back; the palette finds any thread. The design budget is 1,900 visits a day (0.2).
 - **U15. Composer.** Enter steers the current run (or starts one). `⌘Enter` queues. There is no third send mode. While a question is open, the composer becomes the answer field for the focused question's "Other" option, so there is one Enter target. A question that arrives while the composer holds a message does not take it (U26): the message stays and Enter sends it, and the field becomes the answer field once it is empty or when the owner chooses "Other…" (V0.no-interrupt (1)).
-- **U16. Density.** Rows in the section `attention` have two lines. Other rows have one line of 32 px: icon, title, last activity (for working: "vitest · 38 s", "waiting on monitor: deploy · 12 min", "3 subagents"), PR badge, time. Settled lists the last 24 h.
-- **U17. Words.** The UI uses the user's words, never internal names: no "run 7", "parks", "eseq", "digest", "thread.send". Token counts appear only on hover. A default appears only when there is one; a deadline appears only within 2 h of it.
+- **U16. Density.** Rows in the section `attention` have two lines: the title (it wraps to two), then the reason line. Other rows have one line of 32 px (48 px on the phone, for touch): state icon, project icon, title (cut at one line), last activity (for working: "vitest · 38 s", "waiting on monitor: deploy · 12 min", "3 subagents"), PR badge, time. The title takes up to 60 % of the row before the activity gets room, and the activity's text is cut before its chips (V0.rows-quiet); heavy work (undeclared, a paused or queued job) is never cut, so a row that has it puts its activity on a second line. Settled lists the last 24 h.
+- **U17. Words.** The UI uses the user's words, never internal names: no "run 7", "parks", "eseq", "digest", "thread.send". Token counts appear only on hover. A default appears only when there is one; a deadline appears only within 2 h of it. Normal is not news: a row names its provider only when it is not the one its project usually runs on (the project's default, else the one most of its threads run on), and its host only when that is not the default host (the first in the owner's order) or is offline. A row starts with one icon, the project's; the host's mark sits by the age (V0.rows-quiet).
 - **U18. Icons.** Each state icon must pass a test at 14 px and 1× pixel density, in grayscale and with a deuteranopia simulation, against every other state icon. The shapes are:
 
   | State | Shape | Colour (light / dark) |
@@ -2054,7 +2054,7 @@ type HoursBody = {
   | done | small filled dot | `ink` |
   | working | three-quarter ring | `ink-muted` |
   | waiting | hourglass | `ink-muted` |
-  | seen | no icon | – |
+  | seen | no icon: the slot is empty; the square shows only on hover, on the marked row and while picking, never on the phone (V0.rows-quiet) | `ink-muted` |
   | snoozed | crescent | `ink-muted` |
   | settled | check | `calm` |
 

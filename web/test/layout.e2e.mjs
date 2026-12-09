@@ -3187,7 +3187,8 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
     })()`);
     check(r.t.map((x) => x.id).sort().join() === "t_babysit,t_mapperf" && r.t.every((x) => x.color === r.ink && x.iconW > 8 && x.inside), `${ctx}: the rows' marks are missing, not in the beam ink or cut (${JSON.stringify(r)})`);
     check(r.t.find((x) => x.id === "t_mapperf").text === "undeclared · 2.8 GB · 2.1 cores" && r.t.find((x) => x.id === "t_babysit").text === "undeclared · 1.6 GB · 1.2 cores", `${ctx}: the rows' words are wrong (${JSON.stringify(r.t)})`);
-    check(r.h === base, `${ctx}: the flagged row is ${r.h} px, the plain one ${base} px`);
+    // V0.rows-quiet: a plain row is one line; the flagged one puts its uncut mark on one more line, no more
+    check(r.h >= base && r.h <= base + 20, `${ctx}: the flagged row is ${r.h} px, the plain one ${base} px`);
     check(r.why, `${ctx}: the wait reason does not name the undeclared use`);
     // The meter and the rail's button; the host's card (V0.load-card) names the undeclared share and the threads.
     await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
@@ -3828,7 +3829,8 @@ try {
   const rows = await evaluate(`[...document.querySelectorAll('.m-mv')].map(r => ({ label: r.getAttribute('aria-label'), off: r.querySelector('.m-off')?.textContent ?? '', host: r.querySelector('.rhm .hmark')?.dataset.host ?? '', right: r.getBoundingClientRect().right }))`);
   const off = rows.filter((r) => r.off);
   check(off.length >= 1 && off.every((r) => r.off === "host-b offline"), `V0.54 rows: offline host not named (${JSON.stringify(off)})`);
-  check(rows.some((r) => r.host === "desk"), `V0.54 rows: no row names its host (${JSON.stringify(rows.slice(0, 3))})`);
+  // V0.rows-quiet: only a row off the default host (desk) or of an offline host carries its host's mark
+  check(rows.some((r) => r.host === "host-b") && rows.every((r) => r.host !== "desk"), `V0.54 rows: the host marks (${JSON.stringify(rows.slice(0, 3))})`);
   check(rows.every((r) => r.right <= 390), "V0.54 rows: a row runs past the edge");
   await openScreen({ url: "?mock=rail&hosts=2&open=t_triage" }, 390, 844);
   const b = await evaluate(`(() => { const e = document.querySelector('.m-offl'); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, text: e.textContent, vh: innerHeight }; })()`);
@@ -5910,7 +5912,8 @@ try {
 });
 
 // SPEC 0.5 V0.91: every inbox row starts with its project tag, then the title, on one line; every chip (PR, change,
-// subagents) sits below the title, inside the row; no row says "0 sub".
+// subagents) sits inside the row: below the title on a row that needs you, after it on a one-line row (V0.rows-quiet,
+// SPEC U16); no row says "0 sub".
 section('V0.91', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
@@ -5929,7 +5932,8 @@ try {
       if (Math.abs(a.top - b.top) > 4) bad.push(id + ': project and title not on one line');
       for (const c of row.querySelectorAll('.pr:not(.none), .sb')) {
         const cr = c.getBoundingClientRect();
-        if (cr.top < b.bottom - 0.5) bad.push(id + ': chip ' + c.textContent + ' beside the title');
+        if (row.matches('.rw') && cr.top < b.bottom - 0.5) bad.push(id + ': chip ' + c.textContent + ' beside the title');
+        if (row.matches('.one') && (cr.left < b.right - 0.5 || cr.bottom < b.top || cr.top > b.bottom)) bad.push(id + ': chip ' + c.textContent + ' not after the title on its line');
         if (cr.bottom > box.bottom + 0.5 || cr.right > box.right + 0.5) bad.push(id + ': chip ' + c.textContent + ' outside the row');
         if (c.textContent.trim() === '0 sub') bad.push(id + ': shows 0 sub');
       }
@@ -5942,10 +5946,12 @@ try {
 }
 });
 
-// SPEC 0.5 V0.135: the title gets the room. At the desktop list and at 390 px on the phone, every inbox row's title
-// box is at least 60 % of the row and always two lines high (clamped at two, so a title that streams in does not
-// move the row); the project is its icon before the title (the name only on the second line, muted, and only without
-// an image icon); a thread started by another shows a quiet ↳ (UI font, not link blue), never "from <parent title>".
+// SPEC 0.5 V0.135: the title gets the room. At the desktop list and at 390 px on the phone, a row that needs you has a
+// title box of at least 60 % of the row, clamped at two lines; the project is its icon before the title (the name
+// only on the second line, muted, and only without an image icon); a thread started by another shows a quiet ↳ (UI
+// font, not link blue), never "from <parent title>". V0.rows-quiet (SPEC U16): every other row is one line: its title
+// is clamped at one line and, when it is cut, still has at least 40 % of the row and more room than the line beside
+// it; it never names its project in words (the icon does).
 for (const [front, w, h, list] of [["desktop", 1280, 900, ".list"], ["phone", 390, 844, ".m-list"]]) section(`V0.135 ${front}`, async ({ send, evaluate, navigate, openScreen }) => {
 try {
   if (front === "desktop") {
@@ -5955,22 +5961,40 @@ try {
   } else await openScreen({ url: "?mock=rail", ready: "!!document.querySelector('.m-list .hd .t')" }, w, h);
   const r = await evaluate(`(() => {
     const bad = [], rows = [...document.querySelectorAll('${list} .rw, ${list} .one')];
-    let marks = 0, named = 0, clamped = 0;
+    let marks = 0, named = 0, clamped = 0, seenRows = 0;
     for (const row of rows) {
       const id = row.dataset.id || row.textContent.slice(0, 24), box = row.getBoundingClientRect();
       const t = row.querySelector('.hd .t'), icon = row.querySelector('.hd .rpi');
       if (!t || !icon) { bad.push(id + ': no title or project icon'); continue; }
       const tb = t.getBoundingClientRect(), ib = icon.getBoundingClientRect(), cs = getComputedStyle(t), lh = parseFloat(cs.lineHeight);
-      if (tb.width < box.width * 0.6) bad.push(id + ': title ' + Math.round(tb.width) + ' of ' + Math.round(box.width) + ' px');
-      // V0.row-calm: the title takes the lines it needs, one or two; only an untitled row keeps two.
-      const tl = Math.round(tb.height / lh);
-      if ((tl !== 1 && tl !== 2) || Math.abs(tb.height - tl * lh) > 1) bad.push(id + ': title box ' + tb.height + ' px, not 1 or 2 lines of ' + lh);
-      if (t.closest('.hd.untitled') && tl !== 2) bad.push(id + ': an untitled row without two lines of room');
-      if (cs.webkitLineClamp !== '2') bad.push(id + ': title not clamped at 2 lines (' + cs.webkitLineClamp + ')');
+      const one = row.matches('.one'), tl = Math.round(tb.height / lh);
+      if (one) {
+        const mb = row.querySelector(':scope > .m')?.getBoundingClientRect();
+        const cut = t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1;
+        if (cut && (tb.width < box.width * 0.4 || (mb && mb.width > tb.width))) bad.push(id + ': a cut title has ' + Math.round(tb.width) + ' of ' + Math.round(box.width) + ' px');
+        if (tl !== 1) bad.push(id + ': a one-line row with a title of ' + tl + ' lines');
+        if (cs.webkitLineClamp !== '1') bad.push(id + ': a one-line title not clamped at 1 line (' + cs.webkitLineClamp + ')');
+        if (row.querySelector('.rpn')) bad.push(id + ': a one-line row names its project in words');
+        // V0.rows-quiet: only a row with heavy work (.lead: undeclared, a paused or queued job) puts its line under the title
+        const lead = !!row.querySelector(':scope > .m > .lead');
+        if (!lead && mb && mb.width && (mb.top >= tb.bottom || mb.bottom <= tb.top)) bad.push(id + ': the line beside the title is not on its line');
+        if (!lead && box.height > ${front === "desktop" ? 32.5 : 48.5}) bad.push(id + ': a one-line row of ' + box.height + ' px');
+        // SPEC U18: seen has no icon; its square shows only on hover, on the marked row and while picking
+        const seen = row.querySelector(':scope > .ic.s-seen');
+        if (seen) { seenRows++; if (!row.matches('.sel, .picked, :hover') && getComputedStyle(seen).opacity !== '0') bad.push(id + ': a seen row shows its square'); }
+      } else {
+        if (tb.width < box.width * 0.6) bad.push(id + ': title ' + Math.round(tb.width) + ' of ' + Math.round(box.width) + ' px');
+        // V0.row-calm: the title takes the lines it needs, one or two; only an untitled row keeps two.
+        if ((tl !== 1 && tl !== 2) || Math.abs(tb.height - tl * lh) > 1) bad.push(id + ': title box ' + tb.height + ' px, not 1 or 2 lines of ' + lh);
+        if (t.closest('.hd.untitled') && tl !== 2) bad.push(id + ': an untitled row without two lines of room');
+        if (cs.webkitLineClamp !== '2') bad.push(id + ': title not clamped at 2 lines (' + cs.webkitLineClamp + ')');
+      }
       if (ib.left > tb.left + 2 || Math.abs(ib.top - tb.top) > 6) bad.push(id + ': project icon not at the title start');
       if (row.querySelector('.hd .ptn')) bad.push(id + ': project name on the title line');
       if (t.scrollHeight > t.clientHeight + 1) clamped++;
       if (row.querySelector('.m .rpn')) named++;
+      // V0.rows-quiet: one leading icon; a host's mark sits by the age
+      if (row.querySelector('.hd .rhm')) bad.push(id + ': a host mark before the title');
       if (/from /.test(row.querySelector('.m')?.textContent ?? '')) bad.push(id + ': repeats "from <parent>"');
       for (const f of row.querySelectorAll('.from')) {
         marks++;
@@ -5980,9 +6004,11 @@ try {
         if (fs.color === getComputedStyle(document.documentElement).getPropertyValue('--harbour').trim() || fs.textDecorationLine === 'underline') bad.push(id + ': parent mark looks like a link');
       }
     }
-    return { n: rows.length, marks, named, clamped, bad: bad.slice(0, 12) };
+    return { n: rows.length, marks, named, clamped, seenRows, bad: bad.slice(0, 12) };
   })()`);
-  check(r.n >= 8 && r.marks >= 1 && r.named >= 1 && r.bad.length === 0, `V0.135 ${front}: inbox rows (${JSON.stringify(r)})`);
+  // V0.rows-quiet: the mock's rows that need you all have image icons, so no row names its project in words here;
+  // rows.test.ts covers when a row that needs you does.
+  check(r.n >= 8 && r.marks >= 1 && r.seenRows >= 1 && r.bad.length === 0, `V0.135 ${front}: inbox rows (${JSON.stringify(r)})`);
   if (process.env.FYR_SHOTS) writeFileSync(join(process.env.FYR_SHOTS, `rows-${front}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
 } catch (e) {
   failures.push(`V0.135 ${front}: ${e.message}`);
@@ -6725,7 +6751,8 @@ try {
       order: (() => { const a = box(document.querySelector('${root}.hfrow')), b = box(document.querySelector('${root}.pfb')); return a && b ? b.bottom <= a.top + 0.5 : null; })(),
       fits: [...document.querySelectorAll('${root}.hfrow, ${root}.pfb')].every((e) => box(e).right <= innerWidth + 0.5),
       // The phone rows carry their host's mark (V0.170); the desktop rows too, but there the ids say it.
-      rowHosts: [...new Set(rows.map((r) => (${JSON.stringify(phone)} ? r.querySelector('.rhm .hmark')?.dataset.host : r.dataset.id) ?? ''))],
+      // V0.rows-quiet: a row without a mark is the default host's (desk, the first).
+      rowHosts: [...new Set(rows.map((r) => (${JSON.stringify(phone)} ? r.querySelector('.rhm .hmark')?.dataset.host ?? 'desk' : r.dataset.id) ?? ''))],
       rows: rows.filter((r) => !r.matches('.guest') && !r.querySelector('.guest')).length, // V0.192: the open thread's row is not the filter's
       empty: document.querySelector(${JSON.stringify(phone ? ".m-fempty" : ".fempty")})?.innerText ?? null,
       stored: localStorage.getItem('fyr.hostsOff'),
@@ -6877,10 +6904,12 @@ try {
     await settle();
   };
   const listReady = phone ? "!!document.querySelector('.m-list .hd')" : "!!document.querySelector('.ib .list .hd')";
+  // V0.rows-quiet: a row carries its host's mark only off the default host (desk) or when its host is offline, by its
+  // age, never as a second icon before the title.
   const ROWS = `[...document.querySelectorAll(${JSON.stringify(phone ? ".m-list .hd" : ".ib .list .hd")})].map((hd) => {
-    const m = hd.querySelector('.rhm .hmark'), p = hd.querySelector('.rpi'), t = hd.querySelector('.t');
-    const mb = m?.getBoundingClientRect(), pb = p?.getBoundingClientRect(), lh = parseFloat(getComputedStyle(t).lineHeight);
-    return { host: m?.dataset.host ?? null, title: m?.getAttribute('title') ?? null, label: m?.getAttribute('aria-label') ?? null, apart: !!mb && !!pb && mb.right <= pb.left + 0.5, lines: Math.round(t.getBoundingClientRect().height / lh), words: !!hd.closest('.m-mv')?.querySelector('.m-hostn') };
+    const row = hd.parentElement, m = row.querySelector('.rhm .hmark'), t = hd.querySelector('.t'), age = row.querySelector(':scope > .age');
+    const mb = m?.getBoundingClientRect(), tb = t.getBoundingClientRect(), lh = parseFloat(getComputedStyle(t).lineHeight);
+    return { host: m?.dataset.host ?? null, title: m?.getAttribute('title') ?? null, label: m?.getAttribute('aria-label') ?? null, lead: !!hd.querySelector('.rhm'), byAge: !!m && !!age?.contains(m) && mb.left >= tb.right - 0.5, icons: hd.querySelectorAll('.rpi, .rhm').length, lines: Math.round(tb.height / lh), words: !!hd.closest('.m-mv')?.querySelector('.m-hostn') };
   })`;
   // 1. One host: no marks on rows.
   await go("?mock=rail", listReady);
@@ -6889,8 +6918,10 @@ try {
   // 2. Two hosts.
   await go("?mock=rail&hosts=2", listReady);
   const rows = await evaluate(ROWS);
-  check(rows.length > 3 && rows.every((r) => r.host && r.title?.startsWith(r.host) && r.label?.startsWith("Host ") && r.apart && (r.lines === 1 || r.lines === 2)), `${ctx}: a row without its host's mark, or with the mark over the project icon, or a title not one or two lines (${JSON.stringify(rows.filter((r) => !(r.host && r.apart && (r.lines === 1 || r.lines === 2))).slice(0, 3))})`);
-  check(rows.some((r) => r.host === "host-b" && r.title === "host-b · offline") && rows.some((r) => r.host === "desk"), `${ctx}: the rows' hosts (${JSON.stringify([...new Set(rows.map((r) => r.title))])})`);
+  const marked = rows.filter((r) => r.host);
+  check(rows.length > 3 && rows.every((r) => !r.lead && r.icons === 1 && (r.lines === 1 || r.lines === 2)), `${ctx}: a row with two icons before its title, or a title not one or two lines (${JSON.stringify(rows.filter((r) => !(!r.lead && r.icons === 1 && (r.lines === 1 || r.lines === 2))).slice(0, 3))})`);
+  check(marked.length >= 1 && marked.every((r) => r.title?.startsWith(r.host) && r.label?.startsWith("Host ") && r.byAge), `${ctx}: a host's mark not by the age (${JSON.stringify(marked.filter((r) => !r.byAge).slice(0, 3))})`);
+  check(marked.some((r) => r.host === "host-b" && r.title === "host-b · offline") && rows.every((r) => r.host !== "desk") && rows.some((r) => !r.host), `${ctx}: the rows' hosts: only host-b marked, desk (the default) not (${JSON.stringify([...new Set(rows.map((r) => r.title))])})`);
   if (phone) {
     check(rows.every((r) => !r.words), `${ctx}: a phone row still names its host in words`);
     check(await evaluate(`[...document.querySelectorAll('.m-list .m-off')].some((e) => e.textContent === 'host-b offline')`), `${ctx}: an offline host's row no longer says so`);
@@ -7254,7 +7285,8 @@ try {
   const rows = (await evaluate(ROWS)).sort();
   check(JSON.stringify(rows) === JSON.stringify([`${DESK}/t_lasso`, `${B}/t_lasso`].sort()), `${ctx}: the two threads with one id (${JSON.stringify(rows)})`);
   const marks = [await evaluate(MARK(`${DESK}/t_lasso`)), await evaluate(MARK(`${B}/t_lasso`))];
-  check(marks[0] === "desk" && marks[1] === "host-b", `${ctx}: each row's host (${JSON.stringify(marks)})`);
+  // V0.rows-quiet: desk is the default host, so its row carries no mark; host-b's row does.
+  check(marks[0] === null && marks[1] === "host-b", `${ctx}: each row's host (${JSON.stringify(marks)})`);
   const TITLE = phone ? "document.querySelector('.m-thread .m-tt')?.textContent ?? ''" : "document.querySelector('.th .tt')?.textContent ?? ''";
   for (const [id, title] of [[`${DESK}/t_lasso`, "Same id on desk"], [`${B}/t_lasso`, "Fix map lasso"]]) {
     await go(`?mock=rail&hosts=2&sameid=1&open=${id}`, `(${TITLE}).length > 0`);

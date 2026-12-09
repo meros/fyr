@@ -14,6 +14,9 @@ export const useHosts = () => useContext(HostsContext);
 
 /** Each host's providers by install id (slice 2b: no merged list): a thread's provider is its own host's (V0.206). */
 export const ProfilesContext = createContext<HostProfiles>({});
+/** V0.rows-quiet: the provider each project's threads usually run on (usual.ts usualProviders), by project key. Its
+ *  value keeps its identity while the names stay the same, so a thread's update re-renders no other row. */
+export const UsualContext = createContext<Record<string, string>>({});
 
 /** The Host field, where the host is a choice (New project, New thread, Hand over: host first, V0.139; tabbed
  *  with each host's mark in V0.host-tabs): nothing with one host; an offline host's note says why nothing can be made there. */
