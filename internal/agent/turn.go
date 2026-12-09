@@ -22,6 +22,7 @@ func (m *Manager) read(s *session) {
 		handled(s, b.Seq) // V0.90: a later fyrd does not get it again
 		m.heard(s)        // V0.143
 	}
+	m.flushPendingTaskEnds(s) // V0.task-end-once
 	<-s.c.Done()
 	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call
 	defer close(s.gone)
@@ -192,7 +193,7 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 	}
 }
 
-// taskChanged reads a task's event (SPEC 0.5 V0.16).
+// taskChanged reads a task's event (SPEC 0.5 V0.16, V0.task-end-once).
 func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 	k, ev, ok := taskFrom(e)
 	if !ok {
@@ -210,7 +211,22 @@ func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 	if ev != "" {
 		evs = append(evs, core.Event{Type: "task", Data: map[string]any{"kind": ev, "id": k.ID, "description": k.Description, "status": k.Status, "summary": k.Summary}})
 	}
-	m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, Log: evs, ByStop: byStop})
+	switch {
+	case e.Phase == cli.TaskStarted:
+		m.clearTaskEnd(s, k.ID)
+		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, Log: evs, ByStop: byStop})
+	case e.Phase == cli.TaskUpdated && ev == "ended":
+		// V0.task-end-once: update Thread.Tasks and ByStop immediately, but
+		// wait briefly for task_notification's real summary before writing a
+		// summary-less "ended" line to the timeline.
+		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, ByStop: byStop})
+		m.deferTaskEnd(s, k.ID, evs[0])
+	case e.Phase == cli.TaskEnded:
+		m.markTaskEndLogged(s, k.ID)
+		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, Log: evs, ByStop: byStop})
+	default:
+		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, Log: evs, ByStop: byStop})
+	}
 	if ev == "ended" {
 		// V0.bg-count-follows-ended: the CLI may send no
 		// background_tasks_changed after the last one ends.
@@ -230,6 +246,97 @@ func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 		if changed {
 			m.backgroundChanged(s, ids)
 		}
+	}
+}
+
+// clearTaskEnd resets pending/logged end state when a task starts (or resumes
+// under the same id; V0.task-end-once).
+func (m *Manager) clearTaskEnd(s *session, id string) {
+	m.mu.Lock()
+	if p := s.pendingTaskEnd[id]; p != nil {
+		p.timer.Stop()
+		delete(s.pendingTaskEnd, id)
+	}
+	delete(s.taskEndLogged, id)
+	m.mu.Unlock()
+}
+
+// markTaskEndLogged cancels any deferred task_updated line for id and marks its
+// ended event as emitted by task_notification (V0.task-end-once).
+func (m *Manager) markTaskEndLogged(s *session, id string) {
+	m.mu.Lock()
+	if p := s.pendingTaskEnd[id]; p != nil {
+		p.timer.Stop()
+		delete(s.pendingTaskEnd, id)
+	}
+	if s.taskEndLogged == nil {
+		s.taskEndLogged = map[string]bool{}
+	}
+	s.taskEndLogged[id] = true
+	m.mu.Unlock()
+}
+
+// deferTaskEnd schedules a task_updated ended timeline event to flush after
+// TaskEndGrace unless task_notification arrives first (V0.task-end-once).
+func (m *Manager) deferTaskEnd(s *session, id string, ev core.Event) {
+	m.mu.Lock()
+	if s.taskEndLogged[id] {
+		m.mu.Unlock()
+		return
+	}
+	if prev := s.pendingTaskEnd[id]; prev != nil {
+		prev.timer.Stop()
+	}
+	if s.pendingTaskEnd == nil {
+		s.pendingTaskEnd = map[string]*pendingTaskEnd{}
+	}
+	p := &pendingTaskEnd{ev: ev}
+	p.timer = time.AfterFunc(m.cfg.TaskEndGrace, func() { m.flushPendingTaskEnd(s, id, p) })
+	s.pendingTaskEnd[id] = p
+	m.mu.Unlock()
+}
+
+func (m *Manager) flushPendingTaskEnd(s *session, id string, p *pendingTaskEnd) {
+	select {
+	case <-m.quit:
+		return
+	default:
+	}
+	m.mu.Lock()
+	if s.pendingTaskEnd[id] != p {
+		m.mu.Unlock()
+		return
+	}
+	delete(s.pendingTaskEnd, id)
+	if s.taskEndLogged == nil {
+		s.taskEndLogged = map[string]bool{}
+	}
+	s.taskEndLogged[id] = true
+	m.mu.Unlock()
+	m.observe(s.thread, core.KindTask, core.TaskArgs{Task: core.Task{ID: id}, Log: []core.Event{p.ev}})
+}
+
+// flushPendingTaskEnds emits any deferred task_updated ended events when the
+// process stream ends so a task_updated-only end is never lost (V0.task-end-once).
+func (m *Manager) flushPendingTaskEnds(s *session) {
+	type item struct {
+		id string
+		ev core.Event
+	}
+	m.mu.Lock()
+	var items []item
+	for id, p := range s.pendingTaskEnd {
+		p.timer.Stop()
+		if s.taskEndLogged == nil {
+			s.taskEndLogged = map[string]bool{}
+		}
+		s.taskEndLogged[id] = true
+		items = append(items, item{id: id, ev: p.ev})
+	}
+	s.pendingTaskEnd = nil
+	m.mu.Unlock()
+	for _, it := range items {
+		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: core.Task{ID: it.id}, Log: []core.Event{it.ev}})
 	}
 }
 

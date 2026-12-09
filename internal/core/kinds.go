@@ -510,6 +510,9 @@ func init() {
 				if foregroundCommand(k) { // V0.foreground-command-quiet
 					continue
 				}
+				if cur := findTask(r.T, k.ID); cur != nil {
+					cur.EndLogged = true // V0.task-end-once
+				}
 				evs = append(evs, Event{"task", map[string]any{"kind": "ended", "id": k.ID, "type": k.Type, "description": k.Description, "status": TaskStopped, "summary": "ended with the agent process"}})
 			}
 			if r.T.Failure != nil && r.T.Failure != wasFail {
@@ -590,9 +593,13 @@ func init() {
 			if err != nil {
 				return Result{}, err
 			}
+			prevSummary := ""
+			if prev := findTask(r.T, a.Task.ID); prev != nil {
+				prevSummary = prev.Summary
+			}
 			TaskObserved(r.T, a.Task, now)
 			reportObserved(r.T, a, now) // V0.stall-on-row (2)
-			return Result{Events: taskLog(r.T, a.Task.ID, a.Log)}, nil
+			return Result{Events: taskLog(r.T, a.Task.ID, prevSummary, a.Log)}, nil
 		}},
 		{Name: KindTaskQuiet, From: observed, Untouched: true, Reduce: reduceTaskQuiet},
 		{Name: KindSession, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
