@@ -3,6 +3,8 @@ package agycli
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/meros/fyr/internal/cli"
 )
@@ -12,11 +14,18 @@ import (
 // effort, and permission mode, and returns Fyr's initialize answer with
 // discovered commands and models.
 func (c *acpSession) Initialize(ctx context.Context, _ cli.Checkpoints) (cli.Msg, error) {
-	if _, err := c.request(ctx, "initialize", cli.Msg{
+	init, err := c.request(ctx, "initialize", cli.Msg{
 		"protocolVersion":    1,
 		"clientCapabilities": cli.Msg{},
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
+	}
+	if info, _ := init["agentInfo"].(map[string]any); info != nil {
+		v, _ := info["version"].(string)
+		c.mu.Lock()
+		c.steers = SteersWithPrompt(v)
+		c.mu.Unlock()
 	}
 	mcpServers := c.spec.MCPServers
 	if mcpServers == nil {
@@ -223,4 +232,33 @@ func (c *acpSession) SetModel(ctx context.Context, model string) error {
 	eff := c.currentEffort
 	c.mu.Unlock()
 	return c.applyModelAndEffort(ctx, model, eff)
+}
+
+// steerSince is the first agy release that reads a session/prompt sent
+// during a turn as a steer; 1.4 queues it (V0.agy-prompt-steer; measured on
+// 1.5.26, and T3 Code gates on the same release).
+var steerSince = [3]int{1, 5, 0}
+
+// SteersWithPrompt: the agent's version (initialize's agentInfo.version)
+// steers a running turn with the next prompt. An unknown version does not.
+func SteersWithPrompt(version string) bool {
+	parts := strings.SplitN(strings.TrimPrefix(strings.TrimSpace(version), "v"), ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	var v [3]int
+	for i, p := range parts {
+		p, _, _ = strings.Cut(p, "-")
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return false
+		}
+		v[i] = n
+	}
+	for i := range v {
+		if v[i] != steerSince[i] {
+			return v[i] > steerSince[i]
+		}
+	}
+	return true
 }

@@ -134,7 +134,7 @@ A front serves two prefixes and nothing else under `/api/`: there is no default 
 | type | data |
 |---|---|
 | `user` | `{"id": "…", "text": "…", "images": 1, "from": "t_…" \| "view"?}` what the user sent; with a thread id in `from`, another thread's agent sent it (V0.22); `from: "view"` is a press in the live view (V0.37). `id` is the message id (V0.33); older events have none |
-| `message.state` | `{"id": "…", "state": "queued" \| "read" \| "cancelled" \| "lost"}` the delivery of a message changed (V0.33). A `user` event with an `id` starts as `sent` |
+| `message.state` | `{"id": "…", "state": "queued" \| "accepted" \| "read" \| "cancelled" \| "lost"}` the delivery of a message changed (V0.33; `accepted`: the agent has it, reads it at its next step and cannot give it back, decision 0048). A `user` event with an `id` starts as `sent` |
 | `msg` | a raw `claude` stream message: `{"type": "assistant" \| "user", "parent_tool_use_id": null \| "…", "message": {"content": [blocks]}}`. Blocks: `text`, `thinking`, `tool_use {id, name, input}`, `tool_result {tool_use_id, content, is_error}`, `image`. A non-null `parent_tool_use_id` is a subagent message: fold it under that tool use. |
 | `run.started` | `{}` |
 | `run.ended` | `{"failure": Failure \| null, "interrupted": false, "durationMs": 1200}` |

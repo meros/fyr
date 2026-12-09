@@ -1,0 +1,177 @@
+package agycli
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/meros/fyr/internal/cli"
+)
+
+// steerRun starts a session on the fake agy of version, runs "steerable",
+// sends "skip the build" once the turn started, and returns every event
+// until the turn's result.
+func steerRun(t *testing.T, version string) []cli.Event {
+	t.Helper()
+	l := fakeLaunch(t)
+	l.Env = append(l.Env, "FYR_FAKE_AGY_VERSION="+version)
+	sess, err := Adapter{}.Start(l, cli.Handlers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sess.Kill(); <-sess.Done() })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "steerable"}}, "m1"); err != nil {
+		t.Fatal(err)
+	}
+	var evs []cli.Event
+	sent := false
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case b, ok := <-sess.Events():
+			if !ok {
+				t.Fatalf("events closed before the result: %#v", evs)
+			}
+			for _, ev := range b.Events {
+				evs = append(evs, ev)
+				if d, ok := ev.(cli.Delivery); ok && d.MessageID == "m1" && d.State == cli.Started && !sent {
+					sent = true
+					if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "skip the build"}}, "m2"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if _, ok := ev.(cli.TurnEnded); ok {
+					return evs
+				}
+			}
+		case <-deadline:
+			t.Fatalf("no result; events so far: %#v", evs)
+		}
+	}
+}
+
+func states(evs []cli.Event, id string) []cli.DeliveryState {
+	var out []cli.DeliveryState
+	for _, ev := range evs {
+		if d, ok := ev.(cli.Delivery); ok && d.MessageID == id {
+			out = append(out, d.State)
+		}
+	}
+	return out
+}
+
+func texts(evs []cli.Event) []string {
+	var out []string
+	for _, ev := range evs {
+		if m, ok := ev.(cli.Message); ok && m.Role == cli.Assistant {
+			if s := m.PlainText(); s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// V0.agy-prompt-steer: on agy 1.5+, a message sent during a turn goes to the
+// agent at once as another prompt and steers the turn. The open prompt's
+// end_turn does not end the turn; the steer is accepted, read when the step
+// the agent was on ends, and the turn ends once, with the steer's answer.
+func TestACPSteerReadsAtTheNextStep(t *testing.T) {
+	t.Parallel()
+	evs := steerRun(t, "1.5.13")
+	var ended []cli.TurnEnded
+	var reads cli.Reads
+	for _, ev := range evs {
+		switch e := ev.(type) {
+		case cli.TurnEnded:
+			ended = append(ended, e)
+		case cli.SessionStarted:
+			reads = e.Reads
+		}
+	}
+	if reads != cli.ReadsAtStep {
+		t.Fatalf("the session says it reads at %q, want step", reads)
+	}
+	if len(ended) != 1 || ended[0].Reason != "success" || ended[0].IsError {
+		t.Fatalf("turn ends %+v, want one success (no cancel, no early end)", ended)
+	}
+	if ended[0].Usage == nil {
+		t.Fatal("the result lost the steer's usage")
+	}
+	if got, want := states(evs, "m2"), []cli.DeliveryState{cli.Accepted, cli.Started, cli.Completed}; !slices.Equal(got, want) {
+		t.Fatalf("m2 states %v, want %v", got, want)
+	}
+	if got := states(evs, "m1"); !slices.Equal(got, []cli.DeliveryState{cli.Started, cli.Completed}) {
+		t.Fatalf("m1 states %v", got)
+	}
+	if got, want := texts(evs), []string{"before", "steered:skip the build"}; !slices.Equal(got, want) {
+		t.Fatalf("assistant messages %q, want the reply before the steer apart from the one after it %q", got, want)
+	}
+}
+
+// V0.agy-prompt-steer: an agy before 1.5 queues a prompt sent during a turn,
+// so the adapter keeps it until the turn ends and says the session reads at
+// the turn's end.
+func TestACPOldAgyQueuesInsteadOfSteering(t *testing.T) {
+	t.Parallel()
+	l := fakeLaunch(t)
+	l.Env = append(l.Env, "FYR_FAKE_AGY_VERSION=1.4.2")
+	sess, err := Adapter{}.Start(l, cli.Handlers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sess.Kill(); <-sess.Done() })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "slow"}}, "m1"); err != nil {
+		t.Fatal(err)
+	}
+	var reads cli.Reads
+	for b := range sess.Events() {
+		for _, ev := range b.Events {
+			if s, ok := ev.(cli.SessionStarted); ok {
+				reads = s.Reads
+			}
+		}
+		if reads != "" {
+			break
+		}
+	}
+	if reads != cli.ReadsAtTurnEnd {
+		t.Fatalf("an old agy says it reads at %q, want turn", reads)
+	}
+	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "later"}}, "m2"); err != nil {
+		t.Fatal(err)
+	}
+	for b := range sess.Events() {
+		for _, ev := range b.Events {
+			if d, ok := ev.(cli.Delivery); ok && d.MessageID == "m2" {
+				if d.State != cli.Queued {
+					t.Fatalf("m2 %s, want queued", d.State)
+				}
+				return
+			}
+		}
+	}
+}
+
+func TestSteersWithPrompt(t *testing.T) {
+	t.Parallel()
+	for v, want := range map[string]bool{
+		"1.5.26": true, "1.5.0": true, "v1.6.1": true, "2.0.0": true, "1.5.0-rc1": true,
+		"1.4.9": false, "1.4": false, "": false, "dev": false, "0.9.0": false,
+	} {
+		if got := SteersWithPrompt(v); got != want {
+			t.Errorf("SteersWithPrompt(%q) = %v, want %v", v, got, want)
+		}
+	}
+}

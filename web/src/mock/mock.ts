@@ -121,7 +121,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
     const pid = projectIdFor(t);
     const q = withQuiet(projects.find((p) => p.id === pid) ?? { name: "" }).quietUntil;
     // V0.33: the outbox is what the mock agent has not read yet, as the host sends it.
-    const outbox = [...unread].filter(([, tid]) => tid === t.id).map(([id]) => ({ id, state: "queued" }));
+    const outbox = [...unread].filter(([, tid]) => tid === t.id).map(([id]) => ({ id, state: unreadState.get(id) ?? "queued" }));
     return mockHostOf({ ...t, projectId: pid, newProject: draftFor(t), quietUntil: q, outbox: outbox.length ? outbox : undefined }, clock());
   };
   let nextId = 1;
@@ -154,10 +154,12 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   const readState = (t: ThreadDTO): "done" | "seen" =>
     unreadAtArchive.has(t.id) || (!!t.view?.seenAt && !!t.activityAt && t.activityAt > t.view.seenAt) ? "done" : "seen";
   // V0.33: messages the mock agent has not read; a running thread reads them after a step.
+  const unreadState = new Map<string, string>(); // decision 0048: queued or accepted, as the fixtures say
   const unread = new Map<string, string>(Object.entries(events).flatMap(([tid, list]) => {
     const st = new Map<string, string>();
     for (const e of list) if (e.type === "message.state") st.set(String((e.data as { id?: string })?.id), String((e.data as { state?: string })?.state));
-    return [...st].filter(([, v]) => v === "queued" || v === "sent").map(([mid]) => [mid, tid] as [string, string]);
+    for (const [mid, v] of st) unreadState.set(mid, v);
+    return [...st].filter(([, v]) => v === "queued" || v === "sent" || v === "accepted").map(([mid]) => [mid, tid] as [string, string]);
   }));
   const deliver = (tid: string, text: string, args: Record<string, unknown>, running: boolean) => {
     const id = `m_new${nextId++}`;

@@ -261,6 +261,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 			Running:     t.Running,
 			Unsolicited: t.Running && t.RunUnsolicited,
 			Queued:      queued,
+			Reads:       cli.Reads(t.Conduct.Reads),
 		}
 		if m.cfg.Profile != nil {
 			state.ConfigDir = m.cfg.Profile(prof).Auth.ConfigDir
