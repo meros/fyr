@@ -8,8 +8,8 @@ import (
 const approvalContextEvents = 200
 
 // ApprovalContext reads the project, thread metadata, and recent owner-authored
-// messages for the tool approval judge (V0.tool-approval-judge). It releases
-// e.mu before reading the event log (V0.147).
+// and parent-thread messages for the tool approval judge (V0.tool-approval-judge,
+// V0.approval-judge-context). It releases e.mu before reading the event log (V0.147).
 func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	e.mu.Lock()
 	t := e.threads[threadID]
@@ -43,15 +43,15 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 		return ac
 	}
 	turns := readTurns(evs)
-	parentIncluded := false
 	for _, tr := range turns {
 		if tr.Kind != turnUser {
 			continue
 		}
 		if tr.From == "" {
 			ac.Messages = append(ac.Messages, approval.Message{Text: tr.Text})
-		} else if parent != "" && !parentIncluded && tr.From == "thread:"+parent {
-			parentIncluded = true
+		} else if parent != "" && tr.From == "thread:"+parent {
+			// V0.approval-judge-context: include follow-up parent messages (not only
+			// the initial brief) so later greenlights/instructions reach the judge.
 			ac.Messages = append(ac.Messages, approval.Message{Text: tr.Text, FromParent: true})
 		}
 	}

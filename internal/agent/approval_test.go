@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/meros/fyr/internal/cli/adapters"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -345,5 +346,44 @@ func TestResolveApprovalJudgeModes(t *testing.T) {
 	})
 	if a, err := m.ResolveApprovalJudge("claude", "claude-opus-5-5"); err != nil || a.Profile.ID != "agy" || a.Model != "gemini-3.8-flash" {
 		t.Fatalf("explicit override: %+v %v", a, err)
+	}
+}
+
+func TestApprovalJudgeOmitsBypassSandboxFromPromptButKeepsOnCard(t *testing.T) {
+	t.Parallel()
+	var seenPrompt string
+	ad := &fakePrinterAdapter{
+		id:     agycli.ID,
+		models: agycli.Models,
+		fn: func(_ context.Context, _ cli.Launch, _ string, prompt string) (string, error) {
+			seenPrompt = prompt
+			return `{"decision":"ask","reason":"Deletes files"}`, nil
+		},
+	}
+	ac := approval.Context{AutoJudge: true, ProjectName: "acme", ThreadProfile: agycli.ID}
+	m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
+
+	var opened core.Decision
+	h.onOpen = func(d core.Decision) {
+		opened = d
+		go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, DecisionID: d.ID, Allow: false})
+	}
+
+	in := map[string]any{
+		"command":           "rm -rf /tmp/x",
+		"CommandLine":       "rm -rf /tmp/x",
+		"BypassSandbox":     true,
+		"WaitMsBeforeAsync": 5000,
+	}
+	ans := m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": in})
+	if ans["behavior"] != "deny" {
+		t.Fatalf("expected deny, got %+v", ans)
+	}
+	if strings.Contains(seenPrompt, "BypassSandbox") || strings.Contains(seenPrompt, "WaitMsBeforeAsync") {
+		t.Fatalf("judge prompt should omit agy-internal metadata:\n%s", seenPrompt)
+	}
+	gotIn, _ := opened.Input.(map[string]any)
+	if gotIn["BypassSandbox"] != true {
+		t.Fatalf("escalated approval card must retain BypassSandbox for Outside sandbox badge: %+v", opened.Input)
 	}
 }
