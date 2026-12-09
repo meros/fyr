@@ -110,6 +110,9 @@ type hold struct {
 type Jobs struct {
 	KV      kvstore.Table
 	Project func(thread string) string
+	// OnLearn hears the unqualified class names whose learned costs just
+	// updated, outside j.mu (V0.instant-gate-hold). Optional.
+	OnLearn func(classes []string)
 	// Now is the clock of Saw; default time.Now.
 	Now func() time.Time
 
@@ -235,7 +238,9 @@ func (j *Jobs) saveSeen(now time.Time) {
 
 // Saw tells the tracker that thread ran a heavy command of class (the gate
 // hook's match); it names the thread's hold, if it has one now or gets one
-// within the run.
+// within the run. V0.instant-gate-hold: when thread's project is not cached
+// yet, it asks Project outside j.mu so Qualify and ClassOf resolve
+// "Project: class" before the next tick.
 func (j *Jobs) Saw(thread, class string) {
 	if j == nil || class == "" {
 		return
@@ -248,8 +253,18 @@ func (j *Jobs) Saw(thread, class string) {
 		h.active = now
 	}
 	j.seen[thread], j.seenAt[thread] = class, now
+	_, known := j.projects[thread]
 	j.publishLocked()
 	j.mu.Unlock()
+	if !known && j.Project != nil {
+		p := j.Project(thread)
+		j.mu.Lock()
+		if j.projects == nil {
+			j.projects = map[string]string{}
+		}
+		j.projects[thread] = p
+		j.mu.Unlock()
+	}
 	j.saveSeen(now)
 }
 
@@ -511,6 +526,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 		if !live[th] && now.Sub(at) >= seenFor {
 			delete(j.seen, th)
 			delete(j.seenAt, th)
+			delete(j.projects, th)
 			seenDirty = true
 		}
 	}
@@ -587,6 +603,21 @@ func (j *Jobs) finish(done []ended) {
 	j.publishLocked()
 	j.mu.Unlock()
 	j.costs.Learn(runs...) // decision 0029 S3: the class's measures, no I/O under j.mu
+	if j.OnLearn != nil {
+		var classes []string
+		for _, r := range recs {
+			c := r.Class
+			if r.Project != "" {
+				c = strings.TrimPrefix(c, r.Project+": ")
+			}
+			if c != "" && !slices.Contains(classes, c) {
+				classes = append(classes, c)
+			}
+		}
+		if len(classes) > 0 {
+			j.OnLearn(classes)
+		}
+	}
 	if raw != nil {
 		j.saveMu.Lock()
 		defer j.saveMu.Unlock()

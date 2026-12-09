@@ -151,17 +151,50 @@ func HeavierThanPredicted(held []resource.Holder, told map[string]time.Time, mea
 	return out
 }
 
-// GateHolds says whether the gate holds a newly matched heavy command while
-// memory is short (V0.guard-wake, decision 0036 E1): a command that has not
-// started has no timer running, so holding it costs less than freezing a job
-// that runs. The pool already queues a thread that holds no admission (memory
-// short holds every job); the gate holds the rest: a thread that holds a
-// non-priority admission, and a learned (soft) command, which never queues.
-func GateHolds(short, holds, priority, soft bool) bool {
-	if !short {
+// InstantBlocked says the host's memory is short enough to hold even an
+// instant or tiny-memory command (V0.admission-blips (5), V0.instant-gate-hold):
+// a critical stall, near oomd's limit, or headroom under the reserve with a
+// full swap.
+func InstantBlocked(s resource.Signals, p resource.Policy) bool {
+	if s.Provider == "" {
 		return false
 	}
-	return !((holds && priority) || (!holds && !soft))
+	if crit, _ := s.Critical(); crit || s.NearOomd() {
+		return true
+	}
+	return s.SwapFull && s.Headroom != nil && *s.Headroom < s.Reserve(p)
+}
+
+// GateIn is what GateHolds reads for one heavy command at the gate.
+type GateIn struct {
+	Short    bool // memory is short now
+	Draining bool // memory recovered; held heavy commands still drain one at a time
+	Holds    bool // thread holds a slot admission
+	Priority bool // that admission is priority (self-deploy)
+	Soft     bool // command's class is a learned soft class
+	Tiny     bool // command's class proves tiny memory (Learned.TinyMemory)
+	Extreme  bool // under Short, memory pressure is extreme (InstantBlocked)
+}
+
+// GateHolds says whether the gate holds a newly matched heavy command while
+// memory is short or draining after recovery (V0.guard-wake, decision 0036 E1,
+// V0.gate-release-paced): a command that has not started has no timer running,
+// so holding it costs less than freezing a job that runs. The pool already
+// queues a thread that holds no admission (memory short holds every job); the
+// gate holds the rest: a thread that holds a non-priority admission, and a
+// learned (soft) command, which never queues.
+//
+// V0.instant-gate-hold: a tiny-memory / instant command (Tiny) is never held
+// during recovery draining (!Short), and during Short is held only under
+// extreme pressure (Extreme, V0.admission-blips (5)).
+func GateHolds(in GateIn) bool {
+	if !in.Short && !in.Draining {
+		return false
+	}
+	if in.Tiny && (!in.Short || !in.Extreme) {
+		return false
+	}
+	return !((in.Holds && in.Priority) || (!in.Holds && !in.Soft))
 }
 
 // BudgetMove is the budget controller's decision on a tick: Set says the

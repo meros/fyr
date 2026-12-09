@@ -79,7 +79,6 @@ func (w *wiring) wireHeavy() {
 	// V0.164, V0.209: the learned and added patterns; the detector of
 	// work that nobody asked for, its settings and the record of its episodes.
 	book := &heavy.Book{KV: h.st, Matcher: heavyCmds, Base: cfg.HeavyAdded}
-	book.Load()
 	usettings := &learn.UndeclaredSettings{KV: h.st, Base: learn.UndeclaredConfig{
 		Off: cfg.Undeclared == "off", CPU: cfg.UndeclaredCPU, Memory: cfg.UndeclaredMemory, After: time.Duration(cfg.UndeclaredAfter) * time.Second}}
 	usettings.Load()
@@ -116,7 +115,7 @@ func (w *wiring) wireHeavy() {
 				class, text = r, r
 			}
 		}
-		calls.Note(c.Thread, c.Command, now)
+		bg := c.Background || heavy.Detached(c.Command)
 		if class == "" && eng.RerunWaiting(c.Thread) {
 			class = rerun.Match("", c.Command) // a killed undeclared job's rerun is admitted too
 			if text == "" {
@@ -127,13 +126,20 @@ func (w *wiring) wireHeavy() {
 		groups.Seen(c.Thread, text)
 		stops.Seen(c.Thread, text)
 		if cfg.HeavyGate == "off" {
+			calls.NoteCall(c.Thread, c.ToolUse, c.Command, bg, now)
 			return agent.BashAnswer{}
 		}
 		// V0.heavy-hold-in-call: a command that must wait waits here, in its
 		// tool call, until it is admitted.
-		a := eng.HeavyAdmit(c.Ctx, engine.HeavyCall{Thread: c.Thread, Class: class, ToolUse: c.ToolUse, Background: c.Background || heavy.Detached(c.Command), Subagent: c.Subagent, Agent: c.Agent, AgentType: c.AgentType})
+		a := eng.HeavyAdmit(c.Ctx, engine.HeavyCall{Thread: c.Thread, Class: class, ToolUse: c.ToolUse, Background: bg, Subagent: c.Subagent, Agent: c.Agent, AgentType: c.AgentType})
+		if a.Deny == "" {
+			calls.NoteCall(c.Thread, c.ToolUse, c.Command, bg, time.Now())
+		}
 		return agent.BashAnswer{Deny: a.Deny, Note: a.Note}
-	}, func(thread, toolUse string) { go eng.HeavyDone(thread, toolUse) }) // never on the stream's goroutine: it may grant
+	}, func(thread, toolUse string) {
+		calls.Done(thread, toolUse, time.Now())
+		go eng.HeavyDone(thread, toolUse)
+	}) // never on the stream's goroutine: it may grant
 	// V0.subagent-admission: a subagent's admission reaches it, not its parent.
 	eng.SubagentLive = mgr.SubagentLive
 	mgr.SetSubagentHooks(eng.SubagentNote, eng.SubagentEnded)
@@ -144,6 +150,11 @@ func (w *wiring) wireHeavy() {
 	if stops != nil {
 		sampler.Control = stops
 	}
+	// V0.instant-gate-hold: wire TinyMemory before Load so unwarranted Hard
+	// flags drop at start, and re-check each class whose measured runs update.
+	book.TinyMemory = func(class string) bool { return jobs.TinyMemory(class, sampler.Signals()) }
+	book.Load()
+	jobs.OnLearn = func(classes []string) { book.DemoteTiny(classes...) }
 	// V0.late-admission: the class of flagged work, so the engine can admit it
 	// late when the pool has room (wireGuard hands the admission on).
 	sampler.ClassOf = func(thread string, start time.Time, command string) (string, string) {

@@ -147,6 +147,10 @@ type SlotDeps struct {
 	// command for the difference); SlotBaseline takes thread's job baseline at
 	// the gate's grant (its memory and CPU so far, and memory.peak reset).
 	SlotClassNeed func(thread, class string) resource.Need
+	// V0.instant-gate-hold: SlotClassTiny says thread's heavy command of class
+	// proves tiny memory (Learned.TinyMemory), so the memory gate skips
+	// recovery draining and mild memory short for it.
+	SlotClassTiny func(thread, class string) bool
 	SlotBaseline  func(thread string)
 	// Decision 0029 S5: freeze and thaw a holder's job (its own cgroup, not
 	// its CLI).

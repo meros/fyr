@@ -47,10 +47,15 @@ func (e *Engine) heavyGateTry(c HeavyCall, again int) (string, string) {
 	if rerun {
 		soft = false
 	}
-	if r, why := e.gateHold(c, soft); r != "" {
+	if r, why := e.gateHold(c, soft, rerun); r != "" {
 		return r, why
 	}
-	e.setGateHold(c.Thread, "") // V0.gate-hold-visible: not held now
+	e.mu.Lock()
+	_, stillGateHeld := e.load.gateHeld[c.Thread]
+	e.mu.Unlock()
+	if !stillGateHeld {
+		e.setGateHold(c.Thread, "") // V0.gate-hold-visible: not held now
+	}
 	kind := heavy.KindOf(c.Class)
 	// The admission is taken outside heavyMu (a grant calls into the engine)
 	// and then checked under it: the thread's last call may just have ended.
@@ -254,10 +259,11 @@ func (e *Engine) noteGrant(c HeavyCall) {
 // threads one at a time. Until the gate's hold is empty a new command of such
 // a thread waits its turn behind them, and a released thread's next command
 // runs (it is marked as run, which paces the next release).
-func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
+func (e *Engine) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
 	entry := e.rerunEntry(c.Class) // V0.killed-wake-held-call: outside e.mu
 	e.mu.Lock()
 	short := e.load.gs.Short
+	trig := e.load.guardTrig
 	since, released := e.load.gateReleased[c.Thread]
 	_, waiting := e.load.gateHeld[c.Thread]
 	draining := len(e.load.gateHeld) > 0 && !released
@@ -272,7 +278,12 @@ func (e *Engine) gateHold(c HeavyCall, soft bool) (string, string) {
 		return "", ""
 	}
 	h, holds := e.Slots.Holding(c.Thread)
-	if !guard.GateHolds(true, holds, h.Priority, soft) {
+	tiny := !rerun && e.SlotClassTiny != nil && e.SlotClassTiny(c.Thread, c.Class)
+	extreme := false
+	if short && tiny && e.SlotSignals != nil {
+		extreme = guard.InstantBlocked(e.SlotSignals().Fresh(trig, e.Now()), e.SlotPolicy)
+	}
+	if !guard.GateHolds(guard.GateIn{Short: short, Draining: draining, Holds: holds, Priority: h.Priority, Soft: soft, Tiny: tiny, Extreme: extreme}) {
 		// V0.killed-job-wake: the rerun of a killed job goes on to the pool,
 		// which queues it and says when it is admitted, or runs it; the
 		// gate's hold no longer owes it a wake-up.

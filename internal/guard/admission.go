@@ -174,6 +174,13 @@ func (a *Admission) ClassNeed(thread, class string) resource.Need {
 	return resource.NeedOfLearned(l, sig, a.N)
 }
 
+// ClassTinyMemory says thread's heavy command of class proves tiny memory
+// (resource.Learned.TinyMemory, V0.instant-gate-hold).
+func (a *Admission) ClassTinyMemory(thread, class string) bool {
+	l, ok := a.Jobs.Learned(a.Jobs.Qualify(thread, class))
+	return ok && l.TinyMemory(a.Host.Signals())
+}
+
 // idle: no heavy command or busy reading for IdleAfter, and no heavy
 // call open. V0.admission-tidy: a quiet call (a test waiting on a server) kept
 // its hold for up to HeavyCallStale but counted as idle after 3 min.

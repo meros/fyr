@@ -9,6 +9,7 @@ package learn
 import (
 	"encoding/json"
 	"log"
+	"strings"
 	"sync"
 
 	"github.com/meros/fyr/internal/guard/resource"
@@ -163,6 +164,35 @@ func (c *Costs) Learned(class string) (resource.Learned, bool) {
 	c.loadLocked()
 	l, ok := c.table[class]
 	return l, ok
+}
+
+// TinyMemory says class has at least one learned entry (unqualified or under
+// any "Project: class" prefix) and every such entry proves tiny memory on sig
+// (V0.instant-gate-hold).
+func (c *Costs) TinyMemory(class string, sig resource.Signals) bool {
+	if class == "" || sig.Memory == 0 {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.loadLocked()
+	found := false
+	for k, l := range c.table {
+		if k == class {
+			found = true
+			if !l.TinyMemory(sig) {
+				return false
+			}
+			continue
+		}
+		if _, rest, ok := strings.Cut(k, ": "); ok && rest == class {
+			found = true
+			if !l.TinyMemory(sig) {
+				return false
+			}
+		}
+	}
+	return found
 }
 
 // Put sets class's measures as if learned (a test's starting table).
