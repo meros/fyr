@@ -22,6 +22,11 @@ type digest struct {
 	// openBash are the Bash calls still running, a subagent's too
 	// (V0.no-progress: a long command is progress).
 	openBash map[string]bool
+	// adopted is a top-level call that was open when a fyrd restart adopted
+	// the process (V0.adopted-open-tool): its id is gone with the old
+	// digest, so it counts as open until a top-level result Fyr cannot
+	// match, or the model speaking again, shows it ended.
+	adopted bool
 }
 
 func newDigest() *digest {
@@ -31,6 +36,16 @@ func newDigest() *digest {
 func (d *digest) resetOpen() {
 	d.openTools = map[string]bool{}
 	d.openBash = map[string]bool{}
+	d.adopted = false
+}
+
+// open is the count of open top-level tool calls.
+func (d *digest) open() int {
+	n := len(d.openTools)
+	if d.adopted {
+		n++
+	}
+	return n
 }
 
 // digestOut is what one message changes. Empty fields change nothing.
@@ -54,6 +69,11 @@ func (d *digest) feed(m cli.Message) digestOut {
 	top := !m.FromSubagent()
 	closedAny := false
 	sawThinking := false
+	if top && m.Role == cli.Assistant && d.adopted {
+		// The model answers only once its open call returned.
+		d.adopted = false
+		closedAny = true
+	}
 	for _, b := range m.Blocks {
 		switch b := b.(type) {
 		case cli.ToolCall:
@@ -95,6 +115,9 @@ func (d *digest) feed(m cli.Message) digestOut {
 				if d.openTools[id] {
 					delete(d.openTools, id)
 					closedAny = true
+				} else if d.adopted {
+					d.adopted = false
+					closedAny = true
 				}
 			}
 			ti := d.tools[id]
@@ -116,7 +139,7 @@ func (d *digest) feed(m cli.Message) digestOut {
 			}
 		}
 	}
-	if top && o.Activity == "" && len(d.openTools) == 0 && (closedAny || sawThinking) {
+	if top && o.Activity == "" && d.open() == 0 && (closedAny || sawThinking) {
 		o.Activity = "Thinking"
 		o.ActivityKind = core.ActThinking
 	}
@@ -313,6 +336,16 @@ func activityLabel(name string, in map[string]any) string {
 
 // activityKind is the code of a top-level tool call's activity
 // (V0.state-glyphs): the clients draw one icon per code.
+// toolActivity says whether an ActivityKind names an open tool call, not
+// thinking or a start.
+func toolActivity(kind string) bool {
+	switch kind {
+	case core.ActCommand, core.ActEdit, core.ActRead, core.ActSearch, core.ActWeb, core.ActAgent, core.ActTool, core.ActApproval:
+		return true
+	}
+	return false
+}
+
 func activityKind(name string) string {
 	switch name {
 	case "Bash", "BashOutput", "KillShell":
