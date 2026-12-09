@@ -339,7 +339,7 @@ function App() {
           )}
         </Pop>
       )}
-      {dialog === "new" && <NewThreadDialog onAddProject={projectActions.add} profiles={byHost} hosts={store.hostList} projects={store.projects} projectFilter={filterId} clockOffset={store.clockOffset} onClose={() => setDialog(null)} onCreate={create} onNewProject={(name, folder, host) => projectActions.create(name, folder, [], host)} />}
+      {dialog === "new" && <NewThreadDialog onAddProject={projectActions.add} profiles={byHost} hosts={store.hostList} projects={store.projects} threads={Object.values(store.threads)} projectFilter={filterId} clockOffset={store.clockOffset} onClose={() => setDialog(null)} onCreate={create} onNewProject={(name, folder, host) => projectActions.create(name, folder, [], host)} />}
       {dialog === "picker" && (
         <Modal title={pickIds.length > 1 ? `Project for ${pickIds.length} threads` : "Project"} onClose={() => setDialog(null)} wide>
           {pickIds.length === 1 && store.threads[pickIds[0]]?.title && <div class="dsub ell">{store.threads[pickIds[0]].title}</div>}

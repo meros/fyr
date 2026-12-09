@@ -7,6 +7,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/quota"
 )
 
 // V0.quota-account-out: a quota stop with a reset marks the account out on
@@ -76,7 +77,7 @@ func (e *Engine) knownOut(profile string, now time.Time) *core.QuotaOut {
 	var best *core.QuotaOut
 	e.mu.Lock()
 	for _, th := range e.threads {
-		if q := th.QuotaOut; q != nil && q.Account == acct && q.Until.After(now) && (best == nil || q.Until.After(best.Until)) {
+		if q := th.QuotaOut; q != nil && (q.Account == acct || (q.Account == "" && q.Profile == profile)) && q.Until.After(now) && (best == nil || q.Until.After(best.Until)) {
 			c := *q
 			best = &c
 		}
@@ -86,6 +87,71 @@ func (e *Engine) knownOut(profile string, now time.Time) *core.QuotaOut {
 		best.Profile = profile
 	}
 	return best
+}
+
+// EnrichQuota stamps Account (when missing) and the latest active OutUntil
+// (> now) observed on this host onto a copy of sts (decision 0046).
+// Call without e.mu.
+func (e *Engine) EnrichQuota(sts []quota.Status) []quota.Status {
+	if len(sts) == 0 {
+		return sts
+	}
+	now := e.Now()
+	outByAccount := map[string]time.Time{}
+	outByProfile := map[string]time.Time{}
+	e.mu.Lock()
+	for _, th := range e.threads {
+		if q := th.QuotaOut; q != nil && q.Until.After(now) {
+			if q.Account != "" && q.Until.After(outByAccount[q.Account]) {
+				outByAccount[q.Account] = q.Until
+			}
+			if q.Profile != "" && q.Until.After(outByProfile[q.Profile]) {
+				outByProfile[q.Profile] = q.Until
+			}
+		}
+		if core.QuotaStopped(th) {
+			if r := core.QuotaReset(th.Failure); r != nil && r.After(now) {
+				if th.Profile != "" && r.After(outByProfile[th.Profile]) {
+					outByProfile[th.Profile] = *r
+				}
+			}
+		}
+	}
+	e.mu.Unlock()
+	for prof, until := range outByProfile {
+		if acct := e.accountOf(prof); acct != "" && until.After(outByAccount[acct]) {
+			outByAccount[acct] = until
+		}
+	}
+	out := make([]quota.Status, len(sts))
+	for i, st := range sts {
+		st.Windows = append([]quota.Window(nil), st.Windows...)
+		if st.Account == "" && e.AccountOf != nil {
+			st.Account = e.AccountOf(st.Profile)
+		}
+		acct := st.Account
+		if acct == "" {
+			acct = e.accountOf(st.Profile)
+		}
+		var until time.Time
+		if u := outByAccount[acct]; u.After(until) {
+			until = u
+		}
+		if u := outByProfile[st.Profile]; u.After(until) {
+			until = u
+		}
+		if st.OutUntil != nil && st.OutUntil.After(until) {
+			until = *st.OutUntil
+		}
+		if until.After(now) {
+			u := until.UTC()
+			st.OutUntil = &u
+		} else {
+			st.OutUntil = nil
+		}
+		out[i] = st
+	}
+	return out
 }
 
 // ThreadMove is one thread of HandoverThreads: its id, and the model and

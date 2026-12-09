@@ -703,3 +703,31 @@ func observeInfo(s *Service, profile string, info map[string]any) {
 		s.Observe(profile, r)
 	}
 }
+
+// Decision 0046: Snapshot exposes an opaque SHA-256 prefix hash in Account
+// matching AccountID(identity) and never leaks config paths or key names.
+func TestStatusAccountHash(t *testing.T) {
+	c, log := newClock(), &bytes.Buffer{}
+	s := svc(c, log,
+		Profile{ID: "claude-a", Spec: &Spec{Kind: KindAnthropic, ConfigDir: "/home/acme/.claude-secret"}},
+		Profile{ID: "claude-b", Spec: &Spec{Kind: KindAnthropic, ConfigDir: "/home/acme/.claude-secret"}},
+		Profile{ID: "ds", Spec: &Spec{Kind: KindDeepSeek, KeyFile: "/run/secrets/ds-key"}},
+	)
+	sts := s.Snapshot()
+	if len(sts) != 3 {
+		t.Fatalf("len = %d, want 3", len(sts))
+	}
+	wantClaude := AccountID("login:/home/acme/.claude-secret")
+	if sts[0].Account != wantClaude || sts[1].Account != wantClaude {
+		t.Fatalf("shared login accounts = (%q, %q), want %q", sts[0].Account, sts[1].Account, wantClaude)
+	}
+	if !strings.HasPrefix(sts[2].Account, "a_") || len(sts[2].Account) != 14 {
+		t.Fatalf("unexpected account hash shape: %q", sts[2].Account)
+	}
+	b, _ := json.Marshal(sts)
+	for _, secret := range []string{"claude-secret", "ds-key", "/home/acme", "/run/secrets"} {
+		if strings.Contains(string(b), secret) {
+			t.Fatalf("quota status leaked %q: %s", secret, b)
+		}
+	}
+}

@@ -9,8 +9,11 @@ import { multiHost, pickerStart, type HostInfo, type HostProfiles } from "./host
 import { asObject, parseJson } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import { effectiveProviders, findProject, localProject, memberOn, newThreadFolder, projectDefaults, projectRecords, recordOf, startProject } from "./projects.ts";
+import { pickProvider } from "./provider-pick.ts";
 import { strictEmptyError } from "./provider-policy.ts";
-import type { Profile, Project } from "./types.ts";
+import { effortsFor } from "./providers.ts";
+import type { Quota } from "./quota.ts";
+import type { Profile, Project, Thread } from "./types.ts";
 import { sendArgs, type Chip } from "./attach.ts";
 import { baseName } from "./paths.ts";
 
@@ -102,6 +105,12 @@ export interface FormCtx {
   profiles: HostProfiles;
   /** V0.54: with several hosts a thread starts on its project's host, with that host's profiles */
   hosts?: HostInfo[];
+  /** Decision 0046, V0.provider-pick: streamed quota statuses for synchronous PickProvider */
+  quotas?: Quota[];
+  /** Decision 0046, V0.provider-pick: host threads for live loadByAccount */
+  threads?: Thread[];
+  /** Decision 0046, V0.provider-pick: host-aligned clock ms (defaults to Date.now()) */
+  now?: number;
 }
 
 export interface NewThreadForm {
@@ -147,6 +156,21 @@ export function initialForm(): NewThreadForm {
 /** The profiles of one host; none for a host not known. */
 function profilesOn(ctx: FormCtx, host: HostId | undefined): Profile[] {
   return (host && ctx.profiles[host]) || [];
+}
+
+/** The quotas of one host (decision 0046, V0.provider-pick). */
+function quotasOn(ctx: FormCtx, host: HostId | undefined): Quota[] {
+  if (!ctx.quotas?.length) return [];
+  if (!host || !multiHost(ctx.hosts)) return ctx.quotas;
+  const hostName = ctx.hosts?.find((h) => h.id === host)?.name;
+  return ctx.quotas.filter((q) => (q.hostId ? q.hostId === host : !q.host || !hostName || q.host === hostName));
+}
+
+/** The threads of one host (decision 0046, V0.provider-pick). */
+function threadsOn(ctx: FormCtx, host: HostId | undefined): Thread[] {
+  if (!ctx.threads?.length) return [];
+  if (!host || !multiHost(ctx.hosts)) return ctx.threads;
+  return ctx.threads.filter((t) => !t.hostId || t.hostId === host);
 }
 
 /** V0.139: a host's projects (every project with one host). */
@@ -213,7 +237,7 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
   const curPr = currentProject(next, ctx);
   const there = forProject(hostPs, curPr);
   if (!there.length) return emptyProfileState(next, curPr, hostPs.length > 0);
-  return { ...next, ...profileFor(curPr, there, f, last) };
+  return { ...next, ...profileFor(curPr, hostPs, there, f, last, ctx, host) };
 }
 
 /** V0.dialogs-review (12): what the move from `f` to `next` (another host) dropped of the owner's own picks, in one
@@ -269,12 +293,47 @@ const defaultModel = (p: Profile | undefined) => p?.defaultModel ?? p?.models[0]
 type ProfilePick = { profile: string; model: string; effortPick: string; note: string };
 
 /**
- * The profile, model and effort on `there` (the profiles of the thread's host): the project's defaults (V0.23,
- * V0.model-choice: with its effort); else the current pick when that host has it; else the device's last (V0.30); else
- * the first that can run (V0.50). A project default that cannot run says so in `note` (V0.model-choice).
+ * The profile, model and effort on `there` (the profiles of the thread's host): the project's provider policy via
+ * PickProvider (decision 0046, V0.provider-pick; V0.23, V0.model-choice: with its effort); else the current pick when
+ * that host has it; else the device's last (V0.30); else the first that can run (V0.50). A project default that cannot
+ * run or was balanced/skipped says so in `note`.
  */
-function profileFor(pr: Project | undefined, there: Profile[], current: { profile: string; model: string; effortPick?: string }, last: Remembered): ProfilePick {
+function profileFor(
+  pr: Project | undefined,
+  hostPs: Profile[],
+  there: Profile[],
+  current: { profile: string; model: string; effortPick?: string },
+  last: Remembered,
+  ctx: FormCtx,
+  host: HostId | undefined,
+): ProfilePick {
   const runs = (id: string | undefined) => !!id && there.some((x) => x.id === id && !x.unavailable);
+  const pol = pr ? effectiveProviders(pr) : undefined;
+  if (pr && pol && (pol.primary.length > 0 || pol.fallback.length > 0)) {
+    const picked = pickProvider({
+      policy: pol,
+      project: pr,
+      profiles: hostPs,
+      quotas: quotasOn(ctx, host),
+      threads: threadsOn(ctx, host),
+      now: ctx.now ?? Date.now(),
+    });
+    if (picked.found) {
+      const prof = there.find((x) => x.id === picked.entry.profile);
+      const model = picked.resolvedModel || defaultModel(prof);
+      const effortPick = model && picked.entry.effort && prof && effortsFor(prof, model).includes(picked.entry.effort) ? picked.entry.effort : "";
+      return { profile: picked.entry.profile, model, effortPick, note: picked.reason };
+    }
+    // Primary/Fallback entries exist, but none were eligible: if Primary #1 is present and ready
+    // (only out of quota / exhausted), keep it with the exhaustion reason so the owner sees why
+    // instead of silently jumping to an unconfigured provider.
+    if (!defaultNote(pr, there)) {
+      const d = projectDefaults(pr, there);
+      if (d.profile && runs(d.profile)) {
+        return { profile: d.profile, model: d.model ?? defaultModel(there.find((x) => x.id === d.profile)), effortPick: d.effort ?? "", note: picked.reason };
+      }
+    }
+  }
   const d = pr ? projectDefaults(pr, there) : {};
   if (d.profile && runs(d.profile)) return { profile: d.profile, model: d.model ?? defaultModel(there.find((x) => x.id === d.profile)), effortPick: d.effort ?? "", note: "" };
   const note = pr ? defaultNote(pr, there) : "";
@@ -314,12 +373,23 @@ export function settleForm(f: NewThreadForm, ctx: FormCtx, filterId: string | nu
     const pr = list.find((x) => x.id === id);
     out = pr ? chooseProject(out, pr, ctx, last) : { ...out, projectId: undefined };
   }
+  const host = formHost(out, ctx);
+  const curPr = currentProject(out, ctx);
+  const hostPs = profilesOn(ctx, host);
+  const there = forProject(hostPs, curPr);
   if (!out.profile) {
-    const curPr = currentProject(out, ctx);
-    const hostPs = profilesOn(ctx, formHost(out, ctx));
-    const there = forProject(hostPs, curPr);
-    if (there.length) out = { ...out, ...profileFor(curPr, there, out, last) };
+    if (there.length) out = { ...out, ...profileFor(curPr, hostPs, there, out, last, ctx, host) };
     else out = emptyProfileState(out, curPr, hostPs.length > 0);
+  } else if (!out.hand?.agent && curPr && there.length) {
+    // Decision 0046, V0.provider-pick (Never interrupt): when quotas arrive or refresh before the
+    // owner picks a provider by hand, re-evaluate PickProvider without touching focus or text.
+    const pol = effectiveProviders(curPr);
+    if (pol.primary.length > 0 || pol.fallback.length > 0) {
+      const next = profileFor(curPr, hostPs, there, out, last, ctx, host);
+      if (next.profile !== out.profile || next.model !== out.model || next.effortPick !== out.effortPick || next.note !== out.note) {
+        out = { ...out, ...next };
+      }
+    }
   }
   return out;
 }
@@ -328,11 +398,22 @@ export function settleForm(f: NewThreadForm, ctx: FormCtx, filterId: string | nu
 export function chooseProject(f: NewThreadForm, pr: Project | null, ctx: FormCtx, last: Remembered = {}): NewThreadForm {
   // V0.139: a project of another host (a filter, a deep link) moves the thread's host to it.
   const host = pr?.hostId ?? f.host;
-  const next: NewThreadForm = { ...f, picking: false, creating: null, projectId: pr?.id, picked: "", reset: "", ...(host ? { host } : {}) };
+  const pol = pr ? effectiveProviders(pr) : undefined;
+  const clearAgent = !!(f.hand?.agent && pr?.id !== f.projectId && pol && (pol.primary.length > 0 || pol.fallback.length > 0));
+  const next: NewThreadForm = {
+    ...f,
+    picking: false,
+    creating: null,
+    projectId: pr?.id,
+    picked: "",
+    reset: "",
+    ...(host ? { host } : {}),
+    ...(clearAgent ? { hand: { ...f.hand, agent: false } } : {}),
+  };
   const hostPs = profilesOn(ctx, host);
   const there = forProject(hostPs, pr ?? undefined);
   if (!there.length) return emptyProfileState(next, pr ?? undefined, hostPs.length > 0);
-  return { ...next, ...profileFor(pr ?? undefined, there, f, last) };
+  return { ...next, ...profileFor(pr ?? undefined, hostPs, there, f, last, ctx, host) };
 }
 
 /** A new profile starts on its default model. */

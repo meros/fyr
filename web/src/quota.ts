@@ -29,6 +29,10 @@ export interface Quota {
   retryAt?: string;
   /** V0.122: "session" when the windows come only from the last session's rate_limit_event (a token account). */
   source?: "session";
+  /** Decision 0046: opaque SHA-256 prefix hash of the provider's quota identity (same hash as QuotaAccountOf). */
+  account?: string;
+  /** Decision 0046: latest active QuotaOut.Until (> now) observed on this host for that account. */
+  outUntil?: string;
 }
 
 /** A window at or above this share is coloured; nothing else is. */

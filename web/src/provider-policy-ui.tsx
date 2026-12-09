@@ -20,7 +20,7 @@ import {
 } from "./provider-policy.ts";
 import { effortsFor, offLabel, projectModelOff } from "./providers.ts";
 import { modelName } from "./model-choice.ts";
-import { Row, Switch, useSet } from "./settings/settings-rows.tsx";
+import { Row, Seg, Switch, useSet } from "./settings/settings-rows.tsx";
 import { Grip, MoveControls, ReorderButton, useReorder, type Reorder } from "./reorder-ui.tsx";
 
 export interface ProjectProvidersEditorProps {
@@ -205,6 +205,27 @@ export function ProjectProvidersEditor({ project, profiles, error, onSave }: Pro
         onMove={(i) => void moveEntry("fallback", i, "primary")}
         onRemove={(i) => void removeEntry("fallback", i)}
       />
+      {policy.primary.length >= 2 && (
+        <Row
+          title="New threads"
+          desc={
+            policy.pickMode === "balance"
+              ? "Spread new threads across Primary providers by quota pressure and active load."
+              : "Start new threads on the first healthy Primary provider in order."
+          }
+          end={
+            <Seg<"order" | "balance">
+              value={policy.pickMode === "balance" ? "balance" : "order"}
+              label="New threads"
+              options={[
+                { value: "order", label: "In order" },
+                { value: "balance", label: "Balance" },
+              ]}
+              onChange={(v) => void savePolicy({ ...policy, pickMode: v === "balance" ? "balance" : "" })}
+            />
+          }
+        />
+      )}
       <Row
         label
         title="Only allow listed providers"

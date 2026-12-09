@@ -48,6 +48,7 @@ import {
 import { projectChip, findProject, memberOn } from "./projects.ts";
 import { strictEmptyError } from "./provider-policy.ts";
 import { effortsFor, startEffort } from "./providers.ts";
+import { pollQuotasNow, useQuotas } from "./quota-ui.tsx";
 import { createProjects, isQuiet } from "./quiet.ts";
 import type { Project } from "./types.ts";
 
@@ -84,10 +85,20 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   // the projects and providers they name have arrived (`waiting`).
   const stored = useMemo(() => loadDraft(browserStorage()), []);
   const waiting = useRef(stored);
+  const liveQuotas = useQuotas();
+  const quotas = o.quotas ?? liveQuotas;
+  const onlineHosts = o.hosts?.filter((h) => h.online).length ?? 0;
+  const polledHosts = useRef(0);
+  useEffect(() => {
+    if (onlineHosts > polledHosts.current && !o.quotas && liveQuotas.length === 0) {
+      polledHosts.current = onlineHosts;
+      pollQuotasNow();
+    }
+  }, [onlineHosts, o.quotas, liveQuotas.length]);
   // A quiet project the draft was written for is offered while its picks wait, as the picked one is.
   const offered = createProjects(o.projects, now, keep.current, waiting.current?.project || undefined);
   const quietCount = o.projects.filter((x) => isQuiet(x, now)).length;
-  const ctx: FormCtx = { projects: offered, profiles: o.profiles, hosts: o.hosts };
+  const ctx: FormCtx = { projects: offered, profiles: o.profiles, hosts: o.hosts, quotas, threads: o.threads, now };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
   /** the line above the prompt: the form opened with a draft, or the owner just discarded what was in it */
@@ -101,7 +112,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   });
   // The projects and profiles may arrive after the form opens (phone deep link, reconnect).
   const profileCount = Object.values(o.profiles).reduce((n, ps) => n + ps.length, 0);
-  /* eslint-disable react-hooks/exhaustive-deps -- settles the form when the offered choices change in number; the project filter and the last choice are read at that moment */
+  /* eslint-disable react-hooks/exhaustive-deps -- settles the form when the offered choices or live quotas arrive; respects f.hand?.agent so manual picks are never overwritten */
   useEffect(() => {
     const d = waiting.current && draftReady(waiting.current, ctxRef.current) ? waiting.current : null;
     if (d) waiting.current = null;
@@ -109,7 +120,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
       const settled = settleForm(x, ctxRef.current, o.projectFilter, last);
       return d ? restoreDraft(settled, d, ctxRef.current, last, "picks", !!o.projectFilter) : settled;
     });
-  }, [offered.length, profileCount, o.hosts?.length]);
+  }, [offered.length, profileCount, o.hosts?.length, quotas]);
   /* eslint-enable react-hooks/exhaustive-deps */
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

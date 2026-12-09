@@ -143,12 +143,13 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 }
 
 // childArgs completes the args of a thread that another thread starts
-// (V0.71, decision 0046, V0.provider-policy): unless they name them, it
-// follows the parent's provider, model and effort, and names the parent. When
-// the parent's profile is disallowed on the resolved target project, it falls
-// back to the first allowed ready provider in the target project's Primary ->
-// Fallback tiers (or returns an error if none is allowed/ready) instead of
-// leaking the parent's profile across projects.
+// (V0.71, decision 0046, V0.provider-policy, V0.provider-pick): unless they
+// name a profile, it resolves the target project (projectId or MatchFolder on
+// cwd). When the target project differs from the parent's (with a configured
+// policy), or the parent's profile is disallowed on the target, or the
+// parent's account is QuotaOut, or the target uses PickMode == "balance", the
+// host runs PickProvider for the target project instead of copying
+// parent.Profile.
 func childArgs(e *Engine, parent string, args core.Args) (core.Args, error) {
 	p, ok := e.Thread(parent)
 	if !ok {
@@ -157,12 +158,27 @@ func childArgs(e *Engine, parent string, args core.Args) (core.Args, error) {
 	args["parent"] = parent
 	if _, set := args["profile"]; !set {
 		targetPr, _ := e.resolveProjectCopy(args.Str("projectId"), args.Str("cwd"))
+		parentPr := e.projectForThread(parent)
 		parentProf := p.Profile
 		if parentProf == "" {
 			parentProf = "claude"
 		}
-		if e.checkProviderAllowed(parentProf, targetPr) != "" {
-			profID, model, effort, err := e.pickFallbackForChild(targetPr, args.Str("model"))
+		now := e.Now()
+		targetID, parentID := "", ""
+		if targetPr != nil {
+			targetID = targetPr.ID
+		}
+		if parentPr != nil {
+			parentID = parentPr.ID
+		}
+		policy, _ := e.resolveProjectPolicy(targetPr)
+		hasPolicy := len(policy.Primary) > 0 || len(policy.Fallback) > 0 || policy.Strict
+		targetDiffers := targetID != parentID && hasPolicy
+		parentDisallowed := e.checkProviderAllowed(parentProf, targetPr) != ""
+		parentOut := e.knownOut(parentProf, now) != nil || core.AccountOut(&p, now)
+		targetBalances := policy.PickMode == core.PickModeBalance
+		if targetDiffers || parentDisallowed || parentOut || targetBalances {
+			profID, model, effort, err := e.pickForChild(targetPr, args.Str("model"))
 			if err != nil {
 				return nil, err
 			}

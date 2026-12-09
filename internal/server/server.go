@@ -1090,7 +1090,11 @@ func (s *Server) quota(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	api.WriteJSON(w, 200, s.Quota(ctx))
+	sts := s.Quota(ctx)
+	if s.Engine != nil {
+		sts = s.Engine.EnrichQuota(sts)
+	}
+	api.WriteJSON(w, 200, sts)
 }
 
 // usage answers GET /api/usage (V0.usage-page): this host's token sums by

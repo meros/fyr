@@ -7,6 +7,8 @@ package quota
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"github.com/meros/fyr/internal/cli"
@@ -71,6 +73,14 @@ type Profile struct {
 	// Key reads the API key from Fyr's secret store (V0.50); it wins over
 	// keyFile and keyEnv. Optional.
 	Key func() (string, error)
+}
+
+// AccountID returns the opaque SHA-256 prefix hash of a quota identity
+// (same hash used by usage.AccountID and QuotaAccountOf; decision 0046).
+// Never carries file paths or keys.
+func AccountID(identity string) string {
+	sum := sha256.Sum256([]byte(identity))
+	return "a_" + hex.EncodeToString(sum[:6])
 }
 
 // Identity is the default quota identity of a resolved spec: the login
@@ -181,6 +191,13 @@ type Status struct {
 	// rate_limit_event (a token account, V0.122); UpdatedAt is then the
 	// last event's time.
 	Source string `json:"source,omitempty"`
+	// Account is the opaque SHA-256 prefix hash of the provider's quota
+	// identity (same hash as QuotaAccountOf; decision 0046). Never carries
+	// file paths or keys.
+	Account string `json:"account,omitempty"`
+	// OutUntil is the latest active QuotaOut.Until (> now) observed on this
+	// host for that account (decision 0046).
+	OutUntil *time.Time `json:"outUntil,omitempty"`
 }
 
 // SourceSession: the windows come from the last session, never from a read.
@@ -363,8 +380,10 @@ func (s *Service) Snapshot() []Status {
 	defer s.mu.Unlock()
 	out := make([]Status, 0, len(s.order))
 	for _, pid := range s.order {
-		st := s.ent[s.ident[pid]].st
+		id := s.ident[pid]
+		st := s.ent[id].st
 		st.Profile = pid
+		st.Account = AccountID(id)
 		st.Windows = append([]Window(nil), st.Windows...)
 		out = append(out, st)
 	}
