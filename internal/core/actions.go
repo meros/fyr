@@ -81,6 +81,12 @@ type Effect struct {
 	// TitleAuto marks an EffectTitle Fyr asked for by itself, and when:
 	// TitleAutoStart or TitleAutoGoal (V0.auto-title).
 	TitleAuto string `json:"titleAuto,omitempty"`
+	// Settle and Then snapshot the change's V0.merge-settle / V0.merge-then-stage
+	// intent when a merge effect starts (V0.merge-settle-land-race), so a
+	// concurrent PR poll observing the merge before effect.result lands cannot
+	// erase the intent before reduceEffectResult checks it.
+	Settle bool   `json:"settle,omitempty"`
+	Then   string `json:"then,omitempty"`
 }
 
 // Script is an exact command: argv in dir, within a time limit.

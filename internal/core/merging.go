@@ -39,18 +39,28 @@ func (c *Change) InMerge() bool {
 }
 
 // markMerging sets the marker on the change of every merge effect this reduce
-// starts. One place for the four ways a merge starts (the Merge button, the
-// owner's yes to a merge ask, the owner's merge command, auto-merge): each
-// ends as an EffectRun of FyrMerge with the PR in its args.
+// starts, and snapshots the change's settle / then intent on the effect
+// (V0.merge-settle-land-race). One place for the four ways a merge starts (the
+// Merge button, the owner's yes to a merge ask, the owner's merge command,
+// auto-merge): each ends as an EffectRun of FyrMerge with the PR in its args.
 func markMerging(t *Thread, effects []Effect, now time.Time) {
-	for _, e := range effects {
+	for i := range effects {
+		e := &effects[i]
 		if e.Kind != EffectRun || e.Request == nil || e.Request.Action != FyrMerge {
 			continue
 		}
 		url, _ := e.Request.Args["pr"].(string)
-		if c := changeByPR(t, url); c != nil && c.OpenPR() {
-			head, _ := e.Request.Args["head"].(string)
-			c.Merging = &Merging{Head: head, At: now}
+		if c := changeByPR(t, url); c != nil {
+			if c.OpenPR() {
+				head, _ := e.Request.Args["head"].(string)
+				c.Merging = &Merging{Head: head, At: now}
+			}
+			if c.SettleOnLand != nil {
+				e.Settle = true
+			}
+			if c.ThenOnLand != nil {
+				e.Then = c.ThenOnLand.Stage
+			}
 		}
 	}
 }
