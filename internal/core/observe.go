@@ -218,5 +218,5 @@ const (
 	ActWeb      = "web"
 	ActAgent    = "agent"
 	ActTool     = "tool"
-	ActApproval = "approval"
+	ActApproval = string(DecisionApproval) // a tool call the judge checks
 )

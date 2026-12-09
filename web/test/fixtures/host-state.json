@@ -241,6 +241,7 @@
       "activityAt": "2026-01-01T00:00:00Z",
       "attention": {
         "group": "approve",
+        "kind": "run-request",
         "reason": "Run: Mount the SD card",
         "section": "needs",
         "state": "blocked",
