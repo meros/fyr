@@ -83,7 +83,7 @@ func (w *wiring) wireHeavy() {
 	usettings := &learn.UndeclaredSettings{KV: h.st, Base: learn.UndeclaredConfig{
 		Off: cfg.Undeclared == "off", CPU: cfg.UndeclaredCPU, Memory: cfg.UndeclaredMemory, After: time.Duration(cfg.UndeclaredAfter) * time.Second}}
 	usettings.Load()
-	detector := &learn.Detector{}
+	detector := &learn.Detector{KV: h.st}
 	episodes := &learn.Episodes{KV: h.st}
 	// V0.services-not-jobs: the service patterns, and the threads' running services.
 	svcBook := &heavy.Services{KV: h.st, Base: cfg.ServicePatterns}
