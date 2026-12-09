@@ -342,3 +342,98 @@ func TestOpenDropsEndedTrainAtVersionTwo(t *testing.T) {
 		t.Fatalf("second Open changed the store:\n%s\nvs\n%s", before, after)
 	}
 }
+
+// SPEC 8.4, V0.train-late-observed: a store already at version 3 (past
+// migration 3) holding landed, live, or ended changes or host records that
+// received a late observed train condition drops it on Open, once, while
+// leaving in-flight changes, agent/owner-set train conditions, and deploy
+// conditions intact.
+func TestOpenDropsEndedTrainAtVersionThree(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fyr.db")
+	conds := `"conditions":[{"type":"train","status":"fail","reason":"breaks merge train","source":"observed","at":"2026-12-08T10:10:00Z"},
+		{"type":"deploy:prod","status":"ok","source":"observed","at":"2026-12-08T10:20:00Z"}]`
+	change := func(id, phase string) string {
+		return `{"id":"` + id + `","key":"agent:` + id + `","kind":"code","title":"` + id + `","phase":"` + phase + `","phaseBy":"observed",
+			"updatedAt":"2026-12-08T10:20:00Z","touchedAt":"2026-12-08T10:20:00Z","landedAt":"2026-12-08T10:05:00Z",` + conds + `}`
+	}
+	inFlight := func(id, phase string) string {
+		return `{"id":"` + id + `","key":"agent:` + id + `","kind":"code","title":"` + id + `","phase":"` + phase + `","phaseBy":"observed",
+			"updatedAt":"2026-12-08T10:20:00Z","touchedAt":"2026-12-08T10:20:00Z",` + conds + `}`
+	}
+	bySource := func(id, phase, src string) string {
+		return `{"id":"` + id + `","key":"agent:` + id + `","kind":"code","title":"` + id + `","phase":"` + phase + `","phaseBy":"observed",
+			"updatedAt":"2026-12-08T10:20:00Z","touchedAt":"2026-12-08T10:20:00Z","landedAt":"2026-12-08T10:05:00Z",
+			"conditions":[{"type":"train","status":"fail","source":"` + src + `","at":"2026-12-08T10:10:00Z"}]}`
+	}
+	writeRaw(t, path, map[string][][2]string{
+		"threads": {{"t_late", `{"id":"t_late","title":"Late","cwd":"/w/app","createdAt":"2026-12-08T10:00:00Z","updatedAt":"2026-12-08T10:20:00Z",
+			"changes":[` + change("live", "live") + `,` + change("landed", "landed") + `,` + change("gone", "abandoned") + `,` + change("rev", "reverted") + `,` + inFlight("open", "review") + `,` + bySource("agent_set", "landed", "agent") + `,` + bySource("owner_set", "live", "owner") + `]}`}},
+		"changes": {
+			{"r_landed", change("r_landed", "landed")},
+			{"r_live", change("r_live", "live")},
+			{"r_open", inFlight("r_open", "working")},
+			{"r_agent", bySource("r_agent", "landed", "agent")},
+		},
+	}, map[string]string{SchemaKey: "3"})
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := version(t, s); v != SchemaVersion() || v < 4 {
+		t.Fatalf("schema version %d, want %d (>= 4)", v, SchemaVersion())
+	}
+	types := func(c *core.Change) []string {
+		var out []string
+		for _, k := range c.Conditions {
+			out = append(out, string(k.Type))
+		}
+		return out
+	}
+	want := map[string][]string{
+		"live":      {"deploy:prod"},
+		"landed":    {"deploy:prod"},
+		"gone":      {"deploy:prod"},
+		"rev":       {"deploy:prod"},
+		"open":      {"train", "deploy:prod"},
+		"agent_set": {"train"},
+		"owner_set": {"train"},
+		"r_landed":  {"deploy:prod"},
+		"r_live":    {"deploy:prod"},
+		"r_open":    {"train", "deploy:prod"},
+		"r_agent":   {"train"},
+	}
+	got := map[string][]string{}
+	ts, err := s.Threads()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range ts[0].Changes {
+		c := &ts[0].Changes[i]
+		got[c.ID] = types(c)
+		if (c.ID == "live" || c.ID == "landed") && c.Blocking() != "" {
+			t.Errorf("%s still blocks with %q", c.ID, c.Blocking())
+		}
+	}
+	rs, err := s.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range rs {
+		got[c.ID] = types(c)
+	}
+	for id, w := range want {
+		if !slices.Equal(got[id], w) {
+			t.Errorf("%s: conditions %v, want %v", id, got[id], w)
+		}
+	}
+	before := dump(t, s)
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if after := dump(t, s); after != before {
+		t.Fatalf("second Open changed the store:\n%s\nvs\n%s", before, after)
+	}
+}
