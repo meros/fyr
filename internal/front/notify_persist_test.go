@@ -1,6 +1,7 @@
 package front
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func TestDelayedDonePushSurvivesRestart(t *testing.T) {
 	a := fullHost(t, "a", "pa")
 	kv := &memKV{}
 	cacheDir := t.TempDir()
-	const wait = 450 * time.Millisecond
+	const wait = 1500 * time.Millisecond
 	host := HostConfig{Name: "a", URL: a.hs.URL}
 
 	p1 := &fakePush{}
@@ -67,13 +68,13 @@ func TestDelayedDonePushSurvivesRestart(t *testing.T) {
 	p2 := &fakePush{}
 	f2 := startFront(t, Options{Push: p2, Store: kv, CacheDir: cacheDir, NotifyDelay: wait}, host)
 	online(t, f2.URL, 1)
-	if time.Since(started) < wait-80*time.Millisecond {
+	if time.Since(started) < wait-200*time.Millisecond {
 		if n := countPushes(p2, id, "done"); n != 0 {
 			t.Fatalf("f2 pushed before remaining NotifyDelay elapsed: %d", n)
 		}
 	}
 	eventually(t, "done push from f2 after restart", func() bool { return countPushes(p2, id, "done") == 1 })
-	time.Sleep(wait + 100*time.Millisecond)
+	time.Sleep(300 * time.Millisecond)
 	if n := countPushes(p1, id, "done"); n != 0 {
 		t.Fatalf("stopped f1 still pushed: %d", n)
 	}
@@ -150,7 +151,7 @@ func TestDelayedDonePushCancelledWhenSeenOrRepliedAcrossRestart(t *testing.T) {
 	a := fullHost(t, "a", "pa")
 	kv := &memKV{}
 	cacheDir := t.TempDir()
-	const wait = 450 * time.Millisecond
+	const wait = 1500 * time.Millisecond
 	host := HostConfig{Name: "a", URL: a.hs.URL}
 
 	p1 := &fakePush{}
@@ -164,7 +165,6 @@ func TestDelayedDonePushCancelledWhenSeenOrRepliedAcrossRestart(t *testing.T) {
 		ask(a, id, "Ready?")
 		eventually(t, "asking on f1", func() bool { return f1.frontAttention(id) == "asking" })
 	}
-	started := time.Now()
 	for _, id := range []string{idSeenDuring, idRepliedDuring, idSeenAfter} {
 		coretest.Patch(a.eng, id, func(th *core.Thread, now time.Time) []core.Event {
 			th.Decisions, th.Running, th.Starting, th.ActivityAt = nil, false, nil, now
@@ -173,10 +173,6 @@ func TestDelayedDonePushCancelledWhenSeenOrRepliedAcrossRestart(t *testing.T) {
 		eventually(t, "done on f1", func() bool { return f1.frontAttention(id) == "done" })
 	}
 	f1.stop()
-
-	if time.Since(started) > wait/2 {
-		t.Skip("machine too slow for restart within NotifyDelay")
-	}
 
 	// While the front is down: owner sees one thread and replies to another.
 	if _, err := a.eng.Apply(core.Input{Source: core.FromOwner, Kind: "thread.markSeen", Thread: idSeenDuring}); err != nil {
@@ -191,12 +187,18 @@ func TestDelayedDonePushCancelledWhenSeenOrRepliedAcrossRestart(t *testing.T) {
 	f2 := startFront(t, Options{Push: p2, Store: kv, CacheDir: cacheDir, NotifyDelay: wait}, host)
 	online(t, f2.URL, 1)
 	// After restart, before the deadline: owner sees the third thread.
+	if raw, _ := kv.GetKV(pendingPushesKey); raw == "" {
+		t.Skip("machine too slow: pending push already fired before markSeen")
+	}
 	if _, err := a.eng.Apply(core.Input{Source: core.FromOwner, Kind: "thread.markSeen", Thread: idSeenAfter}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "seen-after synced on f2", func() bool { return f2.frontAttention(idSeenAfter) == "seen" })
-
-	time.Sleep(wait + 150*time.Millisecond)
+	eventually(t, "pending pushes KV cleared", func() bool {
+		raw, _ := kv.GetKV(pendingPushesKey)
+		return raw == ""
+	})
+	time.Sleep(200 * time.Millisecond)
 	for _, id := range []string{idSeenDuring, idRepliedDuring, idSeenAfter} {
 		if n := countPushes(p1, id, "done") + countPushes(p2, id, "done"); n != 0 {
 			t.Fatalf("pushed done for thread %s that was already seen/replied: %d", id, n)
@@ -279,5 +281,101 @@ func TestQuotaResetPushSurvivesRestart(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	if n := countPushes(p3, idWait, "quota"); n != 0 {
 		t.Fatalf("double-pushed quota reset after restart: %d", n)
+	}
+}
+
+// V0.persist-delayed-pushes, V0.persist-runtime-state: pending pushes older
+// than pendingPushKeep are dropped on load and never fire on reconnect, while
+// unexpired entries in the same store still fire.
+func TestExpiredPendingPushDroppedOnLoad(t *testing.T) {
+	t.Parallel()
+	a := fullHost(t, "a", "pa")
+	kv := &memKV{}
+	host := HostConfig{Name: "a", URL: a.hs.URL}
+
+	// Create two done threads on the host first.
+	p0 := &fakePush{}
+	f0 := startFront(t, Options{Push: p0, NotifyDelay: time.Hour}, host)
+	online(t, f0.URL, 1)
+	idOld := create(t, f0.URL, "a", "expired-thread")
+	idFresh := create(t, f0.URL, "a", "fresh-thread")
+	for _, id := range []string{idOld, idFresh} {
+		coretest.Patch(a.eng, id, func(th *core.Thread, now time.Time) []core.Event {
+			th.Running, th.Starting, th.ActivityAt = false, nil, now
+			return nil
+		})
+	}
+	eventually(t, "threads done", func() bool {
+		return f0.frontAttention(idOld) == "done" && f0.frontAttention(idFresh) == "done"
+	})
+	f0.stop()
+
+	now := time.Now()
+	seed, err := json.Marshal([]pendingPush{
+		{Kind: pendingAttention, Host: "a", Thread: idOld, State: "done", Due: now.Add(-pendingPushKeep - time.Minute)},
+		{Kind: pendingAttention, Host: "a", Thread: idFresh, State: "done", Due: now.Add(-time.Second)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := kv.SetKV(pendingPushesKey, string(seed)); err != nil {
+		t.Fatal(err)
+	}
+
+	p1 := &fakePush{}
+	f1 := startFront(t, Options{Push: p1, Store: kv, NotifyDelay: 50 * time.Millisecond}, host)
+	online(t, f1.URL, 1)
+	eventually(t, "fresh pending push fires", func() bool { return countPushes(p1, idFresh, "done") == 1 })
+	time.Sleep(150 * time.Millisecond)
+	if n := countPushes(p1, idOld, "done"); n != 0 {
+		t.Fatalf("expired pending push fired: %d", n)
+	}
+	raw, _ := kv.GetKV(pendingPushesKey)
+	if raw != "" {
+		t.Fatalf("expected pending pushes KV empty after delivery, got %q", raw)
+	}
+}
+
+// V0.persist-delayed-pushes: a re-armed done push is suppressed if a device
+// beats presence for that thread after the restart and before the deadline.
+func TestDelayedDonePushSuppressedWhenWatchedAfterRestart(t *testing.T) {
+	t.Parallel()
+	a := fullHost(t, "a", "pa")
+	kv := &memKV{}
+	cacheDir := t.TempDir()
+	const wait = 1500 * time.Millisecond
+	host := HostConfig{Name: "a", URL: a.hs.URL}
+
+	p1 := &fakePush{}
+	f1 := startFront(t, Options{Push: p1, Store: kv, CacheDir: cacheDir, NotifyDelay: wait}, host)
+	online(t, f1.URL, 1)
+	id := create(t, f1.URL, "a", "watched-after-restart")
+	ask(a, id, "Check?")
+	eventually(t, "asking on f1", func() bool { return f1.frontAttention(id) == "asking" })
+
+	coretest.Patch(a.eng, id, func(th *core.Thread, now time.Time) []core.Event {
+		th.Decisions, th.Running, th.Starting, th.ActivityAt = nil, false, nil, now
+		return nil
+	})
+	eventually(t, "done on f1", func() bool { return f1.frontAttention(id) == "done" })
+	f1.stop()
+
+	p2 := &fakePush{}
+	f2 := startFront(t, Options{Push: p2, Store: kv, CacheDir: cacheDir, NotifyDelay: wait}, host)
+	online(t, f2.URL, 1)
+	code, _ := post(t, f2.URL+"/api/front/presence", `{"host":"`+testID("a")+`","threadId":"`+id+`","device":"phone"}`)
+	if code != 204 {
+		t.Fatalf("presence beat status %d", code)
+	}
+	if raw, _ := kv.GetKV(pendingPushesKey); raw == "" {
+		t.Skip("machine too slow: pending push already fired before presence beat")
+	}
+	eventually(t, "pending push consumed after deadline", func() bool {
+		raw, _ := kv.GetKV(pendingPushesKey)
+		return raw == ""
+	})
+	time.Sleep(150 * time.Millisecond)
+	if n := countPushes(p1, id, "done") + countPushes(p2, id, "done"); n != 0 {
+		t.Fatalf("pushed done for thread watched after restart: %d", n)
 	}
 }
