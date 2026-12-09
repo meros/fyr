@@ -251,7 +251,10 @@ func (e *Engine) HeavyCancel(thread string) error {
 	}
 	delete(e.load.gateHeld, thread)
 	delete(e.load.gateReleased, thread)
-	delete(e.load.rerunWait, thread)
+	if _, ok := e.load.rerunWait[thread]; ok {
+		delete(e.load.rerunWait, thread)
+		e.saveRerunWaitLocked()
+	}
 	delete(e.load.heavyFront, thread)
 	e.mu.Unlock()
 	if pool {

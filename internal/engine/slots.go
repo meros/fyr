@@ -34,10 +34,13 @@ func (e *Engine) UseSlots(p *slots.Pool) {
 	e.load.slotIdle = map[string]time.Time{}
 	e.load.gs.UndFroze = map[string]guard.UndFreeze{}
 	e.load.guardLast = map[string]guardLine{}
-	e.load.rerunWait = map[string]string{}
-	// V0.survive-update: Load read the rerun kills from the store before
-	// fyrd wires the pool, so they are kept here, not made anew (a new map
-	// wiped them on every start); the holds already told come back too.
+	// V0.survive-update, V0.persist-rerun-state: Load read the rerun kills and
+	// waits from the store before fyrd wires the pool, so they are kept here,
+	// not made anew (a new map wiped them on every start); the holds already
+	// told come back too.
+	if e.load.rerunWait == nil {
+		e.load.rerunWait = map[string]string{}
+	}
 	if e.load.gs.RerunKills == nil {
 		e.load.gs.RerunKills = map[string][]time.Time{}
 	}

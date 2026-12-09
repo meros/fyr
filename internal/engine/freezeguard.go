@@ -125,6 +125,7 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 			e.load.rerunWait = map[string]string{}
 		}
 		e.load.rerunWait[d.Thread] = d.Entry
+		e.saveRerunWaitLocked()
 		e.mu.Unlock()
 	case guard.KeepKills:
 		e.keepRerunKills(d.Kills)

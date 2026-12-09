@@ -18,6 +18,10 @@ import (
 // CostsKey is where the table is kept in the store's KV table.
 const CostsKey = "slot-costs"
 
+// CostsRaiseKey is where pending peak raises (waiting for a class's first peak)
+// are kept in the store's KV table (V0.persist-rerun-state).
+const CostsRaiseKey = "slot-costs-raise"
+
 // Learning rates: demand and the memory peak follow a run's high and decay by
 // peakDecay a run (V0.load-tuning: the average under-predicted the runs that
 // matter). A starved run (its demand factor above starvedAt) says little about
@@ -49,7 +53,8 @@ type Costs struct {
 	loaded bool
 	table  map[string]resource.Learned
 	// raise: per class, a peak raise (RaisePeak) that waits for its first
-	// peak (V0.admission-memory); in memory only.
+	// peak (V0.admission-memory, persisted at CostsRaiseKey since
+	// V0.persist-rerun-state).
 	raise map[string]float64
 }
 
@@ -74,6 +79,23 @@ func (c *Costs) loadLocked() {
 			delete(c.table, k)
 		}
 	}
+	// V0.persist-rerun-state: restore pending peak raises waiting for a class's
+	// first peak, ignoring any entry whose class already has a learned peak.
+	if raw, _ := c.KV.GetKV(CostsRaiseKey); raw != "" {
+		var m map[string]float64
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			log.Printf("jobs: stored peak raises unreadable, starting empty: %v", err)
+		} else {
+			for k, f := range m {
+				if f > 1 && c.table[k].Peak == 0 {
+					if c.raise == nil {
+						c.raise = map[string]float64{}
+					}
+					c.raise[k] = f
+				}
+			}
+		}
+	}
 }
 
 // Learn adds each run to its class and stores the table, the I/O after the
@@ -81,12 +103,18 @@ func (c *Costs) loadLocked() {
 func (c *Costs) Learn(runs ...Run) {
 	c.mu.Lock()
 	c.loadLocked()
+	before := len(c.raise)
 	for _, r := range runs {
 		c.learnLocked(r)
 	}
 	raw := c.rawLocked()
+	var raiseRaw string
+	var saveRaise bool
+	if len(c.raise) != before {
+		raiseRaw, saveRaise = c.raiseRawLocked()
+	}
 	c.mu.Unlock()
-	c.store(raw)
+	c.save(raw, raiseRaw, saveRaise)
 }
 
 // learnLocked adds r to its class. A run that measured nothing teaches
@@ -144,15 +172,37 @@ func (c *Costs) rawLocked() []byte {
 	return b
 }
 
-// store writes raw (from rawLocked) without c.mu, ordered by saveMu.
-func (c *Costs) store(raw []byte) {
-	if raw == nil {
+// raiseRawLocked is the pending raises to store ("" deletes the KV key when
+// empty); false without a KV.
+func (c *Costs) raiseRawLocked() (string, bool) {
+	if c.KV == nil {
+		return "", false
+	}
+	if len(c.raise) == 0 {
+		return "", true
+	}
+	b, _ := json.Marshal(c.raise)
+	return string(b), true
+}
+
+// save writes tableRaw (CostsKey) and/or raiseRaw (CostsRaiseKey) without c.mu,
+// ordered by saveMu. CostsKey is written before CostsRaiseKey so a crash
+// between the two never applies a consumed raise twice.
+func (c *Costs) save(tableRaw []byte, raiseRaw string, saveRaise bool) {
+	if tableRaw == nil && !saveRaise {
 		return
 	}
 	c.saveMu.Lock()
 	defer c.saveMu.Unlock()
-	if err := c.KV.SetKV(CostsKey, string(raw)); err != nil {
-		log.Printf("jobs: store costs: %v", err)
+	if tableRaw != nil {
+		if err := c.KV.SetKV(CostsKey, string(tableRaw)); err != nil {
+			log.Printf("jobs: store costs: %v", err)
+		}
+	}
+	if saveRaise {
+		if err := c.KV.SetKV(CostsRaiseKey, raiseRaw); err != nil {
+			log.Printf("jobs: store peak raises: %v", err)
+		}
 	}
 }
 
@@ -188,14 +238,22 @@ func (c *Costs) RaisePeak(class string, f float64) bool {
 			c.raise = map[string]float64{}
 		}
 		c.raise[class] = max(1, c.raise[class]) * f
+		raiseRaw, saveRaise := c.raiseRawLocked()
 		c.mu.Unlock()
+		c.save(nil, raiseRaw, saveRaise)
 		return false
 	}
 	l.Peak = uint64(float64(l.Peak) * f)
 	c.table[class] = l
+	var raiseRaw string
+	var saveRaise bool
+	if _, had := c.raise[class]; had {
+		delete(c.raise, class)
+		raiseRaw, saveRaise = c.raiseRawLocked()
+	}
 	raw := c.rawLocked()
 	c.mu.Unlock()
-	c.store(raw)
+	c.save(raw, raiseRaw, saveRaise)
 	return true
 }
 
@@ -203,15 +261,26 @@ func (c *Costs) RaisePeak(class string, f float64) bool {
 func (c *Costs) Reset(class string) bool {
 	c.mu.Lock()
 	c.loadLocked()
-	if _, ok := c.table[class]; !ok {
+	_, ok := c.table[class]
+	_, hadRaise := c.raise[class]
+	if !ok && !hadRaise {
 		c.mu.Unlock()
 		return false
 	}
 	delete(c.table, class)
-	raw := c.rawLocked()
+	delete(c.raise, class)
+	var raw []byte
+	if ok {
+		raw = c.rawLocked()
+	}
+	var raiseRaw string
+	var saveRaise bool
+	if hadRaise {
+		raiseRaw, saveRaise = c.raiseRawLocked()
+	}
 	c.mu.Unlock()
-	c.store(raw)
-	return true
+	c.save(raw, raiseRaw, saveRaise)
+	return ok
 }
 
 func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
