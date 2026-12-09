@@ -2491,7 +2491,8 @@ const COMMANDS = (action) => `(window.__fyrCommands ?? []).filter((c) => c.actio
 // entry whose label starts with `start`. LENS_PROJECTS is the project menu without its "All projects" entry.
 const LENS_WAIT = `async (gone) => { for (let i = 0; i < 100 && !!document.querySelector('.ctxm.lensm') === gone; i++) await new Promise((r) => setTimeout(r, 20)); }`;
 const LENS_ITEMS = (btn) => `(async () => { const w = ${LENS_WAIT}; const b = document.querySelector(${JSON.stringify(btn)}); if (!b) return []; b.click(); await w(false); const m = document.querySelector('.ctxm.lensm'); if (!m) return [];
-  const out = [...m.querySelectorAll('[role=menuitem]')].map((e) => ({ name: e.querySelector('.ctxm-t .ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(e.title) ?? [])[1] ?? -1), h: Math.round(e.getBoundingClientRect().height), on: e.getAttribute('aria-current') === 'true', count: e.querySelector('.lc')?.textContent ?? '' }));
+  const out = [...m.querySelectorAll('[role=menuitem]')].map((e) => ({ name: e.querySelector('.ctxm-t .ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(e.title) ?? [])[1] ?? -1), h: Math.round(e.getBoundingClientRect().height), on: e.getAttribute('aria-current') === 'true', count: e.querySelector('.lc')?.textContent ?? '',
+    /* V0.menu-portal: nothing draws over the entry, at its far end either (the menu reaches past the inbox) */ top: (() => { const r = e.getBoundingClientRect(), y = r.top + r.height / 2; return [r.left + 8, r.right - 8].every((x) => e.contains(document.elementFromPoint(x, y))); })() }));
   m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(true); return out; })()`;
 const LENS_PROJECTS = (root = "") => `${LENS_ITEMS(root + ".pfb")}.then((xs) => xs.slice(1))`;
 const LENS_PICK = (btn, start) => `(async () => { const w = ${LENS_WAIT}; document.querySelector(${JSON.stringify(btn)})?.click(); await w(false);
@@ -6745,6 +6746,19 @@ for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
+});
+
+// V0.menu-portal: the desktop project menu reaches past the inbox's edge, over the open thread's header; the header
+// (its own stacking context) must not draw over the menu's entries.
+section("V0.menu-portal desktop", async (h) => {
+  const { send, evaluate, navigate, settle } = h;
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await navigate(`${origin}/?mock=rail&open=t_mapperf`, "!!document.querySelector('.th .thh') && !!document.querySelector('.ib .pfb')");
+  await settle();
+  const m = await evaluate(`(async () => { const xs = await ${LENS_ITEMS(".ib .pfb")}; const b = document.querySelector('.ib .pfb').getBoundingClientRect(), ib = document.querySelector('.ib').getBoundingClientRect(); return { xs, reach: b.left + 200 > ib.right }; })()`);
+  check(m.xs.length > 1 && m.reach, `V0.menu-portal: the menu does not reach past the inbox, so the check proves nothing (${JSON.stringify(m)})`);
+  check(m.xs.every((x) => x.top), `V0.menu-portal: something draws over the project menu (${JSON.stringify(m.xs)})`);
 });
 
 // SPEC 0.5 V0.134, V0.169: the filter rows, the same on the desktop and the phone. 1 one host: no host row; every project

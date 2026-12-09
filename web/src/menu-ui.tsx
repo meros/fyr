@@ -2,6 +2,7 @@
 // window, works from the keyboard, closes on a click outside, a scroll that moves what it was
 // opened on, or Escape.
 import type { RefObject } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { anchorMoved, entryForKey, type MenuEntry, type MenuItem } from "./menu.ts";
 import { useEnterExit } from "./motion-ui.tsx";
@@ -99,10 +100,13 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
       if (it) (e.preventDefault(), onPick(it));
     }
   };
-  return (
+  // V0.menu-portal: the menu is drawn in <body>, not where it was opened. The inbox and the thread header are each a
+  // stacking context (z-index 1), so a menu drawn inside the inbox went under the thread pane's header.
+  return createPortal(
     <div class={`ctxm${cls ? " " + cls : ""}`} ref={ref} role="menu" aria-label={label} style={{ left: `${pos.left}px`, top: `${pos.top}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       <MenuRows items={items} onPick={onPick} />
-    </div>
+    </div>,
+    document.body,
   );
 }
 
