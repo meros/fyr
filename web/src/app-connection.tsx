@@ -35,7 +35,8 @@ import { FILTER_KEY, projectRecords } from "./projects.ts";
 import { pushHiddenOf, type PushHidden } from "./hidden.ts";
 import { HOSTS_OFF_KEY } from "./filters.ts";
 import { deviceId, presenceTarget, shouldBeat, type BeatState } from "./presence.ts";
-import { cache, mergeEventLists } from "./cache.ts";
+import { cache, cacheSaveDelay, mergeEventLists } from "./cache.ts";
+import { AWAY_FLUSH_MS, isAway } from "./away.ts";
 import { PHONE_QUERY } from "./motion-ui.tsx";
 import { recordOpen } from "./desk-history.ts";
 import { workCount } from "./markdown.ts";
@@ -71,8 +72,9 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       if (document.visibilityState === "visible") void syncPushStatus(api).then(setPushSt);
     };
     document.addEventListener("visibilitychange", onVisible);
-    // V0.38: stream messages are applied together, once per frame (a short timer while the page is
-    // hidden), so a burst of updates is one render, not one per message.
+    // V0.38: stream messages are applied together, once per frame, so a burst of updates is one render, not one per
+    // message. V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), once a second:
+    // each update redraws lists over every thread, and a busy host sends several a second to a window nobody reads.
     let queue: ((s: Store) => Store)[] = [];
     let scheduled = false;
     const flush = () => {
@@ -86,9 +88,14 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       queue.push(fn);
       if (scheduled) return;
       scheduled = true;
-      if (document.hidden || typeof requestAnimationFrame !== "function") setTimeout(flush, 250);
+      if (isAway(document) || typeof requestAnimationFrame !== "function") setTimeout(flush, AWAY_FLUSH_MS);
       else requestAnimationFrame(flush);
     };
+    // the owner comes back: what waited for the away timer is drawn now
+    const onFocus = () => {
+      if (queue.length) flush();
+    };
+    window.addEventListener("focus", onFocus);
     // V0.38: draw the device's copy at once (offline too); the network state replaces it. V0.api-http-only: read here,
     // beside where it is saved, not in api.ts; every state the Api hands over comes from the network.
     let fromNetwork = false;
@@ -130,6 +137,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     return () => {
       clearInterval(iv);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
       api.stop();
     };
   }, [api, setCanInstall, setPendingOpen, setPushSt, setStore, setTick]);
@@ -294,18 +302,42 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     const t = setTimeout(() => idle(() => void cache.saveEvents(id, openEvents.slice(-PAGE))), 2000);
     return () => clearTimeout(t);
   }, [api.cache, openId, openEvents]);
-  /* eslint-disable react-hooks/exhaustive-deps -- saves the cache 2 s after the hosts or the load change, not after every event; rawStore is read then, and api.cache is fixed for the app's life */
+  // V0.idle-cpu: the state copy is the whole state of every host (thousands of threads, megabytes), and writing it
+  // costs the page about a second each time. So it is written 2 s after the load, then at most every few minutes
+  // while the page shows (cacheSaveDelay), and at once when the page is hidden. A pending write is not pushed back by
+  // a new change: on a busy host the changes never paused for 2 s, and when they did the whole copy was written again.
+  const rawRef = useRef(rawStore);
+  rawRef.current = rawStore;
+  const save = useRef({ last: 0, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
+  const saveState = () => {
+    const sv = save.current;
+    clearTimeout(sv.timer);
+    sv.timer = undefined;
+    if (!sv.dirty) return;
+    sv.dirty = false;
+    sv.last = Date.now();
+    void cache.saveState(stateForCache(rawRef.current, new Date().toISOString()));
+  };
+  /* eslint-disable react-hooks/exhaustive-deps -- marks the copy stale when the hosts or the load change, not after every event; api.cache is fixed for the app's life */
   useEffect(() => {
     if (!store.loaded || !api.cache) return;
-    const t = setTimeout(
-      () =>
-        idle(() =>
-          void cache.saveState(stateForCache(rawStore, new Date().toISOString())),
-        ),
-      2000,
-    );
-    return () => clearTimeout(t);
+    const sv = save.current;
+    sv.dirty = true;
+    if (sv.timer === undefined) sv.timer = setTimeout(() => idle(saveState), cacheSaveDelay(sv.last, Date.now()));
   }, [rawStore.hosts, rawStore.hostList, rawStore.loaded]);
+  useEffect(() => {
+    if (!api.cache) return;
+    const hide = () => {
+      if (document.visibilityState === "hidden") saveState();
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", saveState);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", saveState);
+      clearTimeout(save.current.timer);
+    };
+  }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // V0.207: the front leaves this device out of the pushes of what it hides. Sent again when push turns on and on a

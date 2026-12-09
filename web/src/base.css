@@ -99,6 +99,9 @@
 
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--surface)}
+/* V0.idle-cpu: hidden or without the focus, the page's looping motion holds its frame (away.ts) and goes on from there.
+   Only the loops: an entrance (a new arrival, a menu) still plays, so what arrives while the owner is away shows. */
+html[data-away] .gl *,html[data-away] .spin,html[data-away] .dbn-spin,html[data-away] .ui-spin,html[data-away] .ui-dot.pulse{animation-play-state:paused!important}
 /* SPEC 0.5 V0.165: the app is static: no page zoom by pinch or double tap and no overscroll bounce. Only previews
    zoom, inside their viewer (.pv-stage) or by the zoom steps of a full-screen page. Ctrl +/- on a desktop still zooms
    the whole app (the browser's own zoom), and the system's text size still applies where the browser honours it. */

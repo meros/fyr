@@ -1,21 +1,26 @@
 /* V0.state-glyphs: the motion of a working thread's glyph (icons.tsx glyphShape). Only working glyphs move: the agent
-   does something now. Each motion is small, slow and loops without a jump, so a list of them reads as calm activity in
-   the corner of the eye, not as alarms. Waiting glyphs, `.still` and reduced motion hold still. */
+   does something now. Each motion is small and slow, so a list of them reads as calm activity in the corner of the
+   eye, not as alarms. Waiting glyphs, `.still` and reduced motion hold still.
+   V0.idle-cpu: a glyph moves for a few rounds (--gl-n) when it appears or changes, then holds still in its shape, which
+   still says what the run does. A motion on the parts of an SVG is not composited: Chrome paints it on the main thread
+   every frame, so ten working rows that loop for ever kept an idle window at about 40 % of a core. Never an endless loop
+   here (test/idle-cpu.test.ts). */
+.gl{--gl-n:3}
 .gl .g-a,.gl .g-b{transform-box:fill-box;transform-origin:center}
-.gl-thinking .g-a{animation:gl-breathe 1.8s ease-in-out infinite}
-.gl-thinking .g-b{animation:gl-twinkle 1.8s ease-in-out infinite .45s}
-.gl-command .g-a{animation:gl-blink 1.05s steps(1,end) infinite}
-.gl-edit .g-a{animation:gl-write 1.4s ease-in-out infinite}
-.gl-edit .g-b{transform-origin:left center;animation:gl-line 1.4s ease-in-out infinite}
-.gl-read .g-a{transform-box:view-box;transform-origin:0 0;animation:gl-scan 2.2s ease-in-out infinite}
-.gl-search .g-a{transform-box:view-box;animation:gl-orbit 2.4s linear infinite}
-.gl-web .g-a{animation:gl-turn 2.6s linear infinite}
-.gl-agent .g-a{animation:gl-pulse 1.4s ease-in-out infinite}
-.gl-agent .g-b{animation:gl-pulse 1.4s ease-in-out infinite .7s}
-.gl-tool .g-a{animation:gl-pulse 1.6s ease-in-out infinite}
-.gl-approval .g-a{animation:gl-pulse 1.4s ease-in-out infinite}
-.gl-working .g-a{animation:spin 1.2s linear infinite}
-.gl-starting .g-a{animation:spin .8s linear infinite}
+.gl-thinking .g-a{animation:gl-breathe 1.8s ease-in-out var(--gl-n)}
+.gl-thinking .g-b{animation:gl-twinkle 1.8s ease-in-out var(--gl-n) .45s}
+.gl-command .g-a{animation:gl-blink 1.05s steps(1,end) var(--gl-n)}
+.gl-edit .g-a{animation:gl-write 1.4s ease-in-out var(--gl-n)}
+.gl-edit .g-b{transform-origin:left center;animation:gl-line 1.4s ease-in-out var(--gl-n)}
+.gl-read .g-a{transform-box:view-box;transform-origin:0 0;animation:gl-scan 2.2s ease-in-out var(--gl-n)}
+.gl-search .g-a{transform-box:view-box;animation:gl-orbit 2.4s linear var(--gl-n)}
+.gl-web .g-a{animation:gl-turn 2.6s linear var(--gl-n)}
+.gl-agent .g-a{animation:gl-pulse 1.4s ease-in-out var(--gl-n)}
+.gl-agent .g-b{animation:gl-pulse 1.4s ease-in-out var(--gl-n) .7s}
+.gl-tool .g-a{animation:gl-pulse 1.6s ease-in-out var(--gl-n)}
+.gl-approval .g-a{animation:gl-pulse 1.4s ease-in-out var(--gl-n)}
+.gl-working .g-a{animation:spin 1.2s linear var(--gl-n)}
+.gl-starting .g-a{animation:spin .8s linear var(--gl-n)}
 @keyframes gl-breathe{0%,100%{transform:scale(.82);opacity:.75}50%{transform:scale(1);opacity:1}}
 @keyframes gl-twinkle{0%,100%{transform:scale(.4);opacity:.2}50%{transform:scale(1);opacity:1}}
 @keyframes gl-blink{0%{opacity:1}50%{opacity:0}}
