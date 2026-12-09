@@ -456,16 +456,22 @@ export function Filmstrip({ cards, threadRef, phone }: { cards: PreviewCard[]; t
   );
 }
 
+/** V0.filmstrip-fold, V0.quiet-header: how many previews the owner hid with the filmstrip; 0 while it shows. */
+export function useHiddenPreviews(threadRef: string, host: HostId | undefined, events: FyrEvent[] | undefined): number {
+  const api = useApi();
+  const { hidden } = useFilmstrip(threadRef);
+  const count = useMemo(() => (hidden ? previewsOf(events ?? [], host, api).length : 0), [api, hidden, events, host]);
+  return showsPreviewsChip(count, hidden) ? count : 0;
+}
+
 /**
  * V0.filmstrip-fold: the header chip that brings a hidden filmstrip back, with the thread's preview count; absent while
  * the strip shows. A press shows the strip open in the conversation (`onShow` moves there). The phone's chip sits in a
  * 44 px button, as the folder chip beside it; the desktop's is the 24 px chip.
  */
 export function PreviewsChip({ threadRef, host, events, phone, onShow }: { threadRef: string; host?: HostId; events: FyrEvent[] | undefined; phone?: boolean; onShow(): void }) {
-  const api = useApi();
-  const { hidden } = useFilmstrip(threadRef);
-  const count = useMemo(() => (hidden ? previewsOf(events ?? [], host, api).length : 0), [api, hidden, events, host]);
-  if (!showsPreviewsChip(count, hidden)) return null;
+  const count = useHiddenPreviews(threadRef, host, events);
+  if (!count) return null;
   const label = previewsLabel(count);
   const press = () => {
     bringBackFilmstrip(threadRef);

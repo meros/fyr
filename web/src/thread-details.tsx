@@ -1,0 +1,254 @@
+// V0.quiet-header: the thread's details, one component for the desktop's popover and the phone's Details sheet. The
+// header shows the title, the state, at most one chip that needs the owner, and one quiet line ("Opus 5.5 · acme/api ›")
+// that opens these details. They hold what is normally true and rarely news: the project, who started it, the host, the
+// folder and its branch, the agent (provider, model, effort, picked in place), the tokens, the quota with its wake-ups,
+// the wake-up and the settle line, every PR, the issues, the change without a PR, and the hidden previews.
+//
+// What differs between the fronts, each for a reason: the phone's rows are 44 px tall and its agent pill is a field
+// (touch size); the desktop opens the details as a popover under the line, the phone as a bottom sheet (a card under a
+// chip in a row on a 390 px screen had no place to stay, as V0.popover-place says of the folder card).
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import type { FyrEvent, Project, Thread } from "./types.ts";
+import { AgentPill, threadAgent } from "./agent-ui.tsx";
+import { CardView, HoverCard, usePopoverDismiss } from "./card-ui.tsx";
+import { copyToClipboard } from "./copy.ts";
+import { detailsSummary } from "./header-attention.ts";
+import { HostMark } from "./host-mark-ui.tsx";
+import { offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
+import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "./issues.ts";
+import { modelName } from "./model-choice.ts";
+import { changeChip, settleLine, threadPrs, wakeChip } from "./offers.ts";
+import { tildePath } from "./paths.ts";
+import { hasMultipleRepos, prChip, shortRepo } from "./pr.ts";
+import { PreviewsChip, useHiddenPreviews } from "./preview-ui.tsx";
+import { ProjectTag, StartedBy } from "./project-ui.tsx";
+import { projectOf } from "./projects.ts";
+import { QuotaWakeActions, useThreadQuota, useThreadQuotaCard } from "./quota-ui.tsx";
+import { busiestFigure } from "./quota.ts";
+import { stateLine } from "./rows.ts";
+import { threadFolder } from "./folder.ts";
+import { unavailableReason } from "./store.ts";
+import { usageLabel, usageTitle } from "./usage.ts";
+
+export interface ThreadDetailsProps {
+  t: Thread;
+  /** the phone's sheet: 44 px rows and the agent pill as a field (touch size) */
+  phone?: boolean;
+  profiles: HostProfiles;
+  projects: Project[];
+  /** the host shows when the front has more than one (V0.54), or when it is offline */
+  multiHost: boolean;
+  events: FyrEvent[] | undefined;
+  now: number;
+  run(action: string, args?: Record<string, unknown>): void;
+  /** Project… : the picker */
+  onProject(): void;
+  /** a PR's row: the PR tab on that PR */
+  onOpenPr(url: string): void;
+  /** the change's row: the Changes tab */
+  onChanges(): void;
+  /** the hidden previews' row: the conversation, where the strip shows again */
+  onShowPreviews(): void;
+}
+
+/** The thread's details as label and value rows. */
+export function ThreadDetails(p: ThreadDetailsProps) {
+  const { t, phone } = p;
+  const rowCls = phone ? "m-kvrow" : "tdrow";
+  const row = (k: string, v: ComponentChildren, cls = "") => (
+    <div class={`${rowCls}${cls ? ` ${cls}` : ""}`}>
+      <span class="k">{k}</span>
+      <span class="v prose">{v}</span>
+    </div>
+  );
+  const reason = (a: string) => unavailableReason(t, a) ?? undefined;
+  const prof = profilesOf(t, p.profiles).find((x) => x.id === t.profile); // V0.139: its host's
+  const provider = threadProvider(t, p.profiles);
+  const project = projectOf(t, p.projects);
+  const folder = threadFolder(t);
+  const tokens = usageLabel(t.usage);
+  const wake = wakeChip(t, p.now);
+  const settle = settleLine(t);
+  const change = changeChip(t);
+  const prs = threadPrs(t);
+  const multiRepo = hasMultipleRepos(prs);
+  const issues = threadIssues(t);
+  const need = issuesNeedRepo(issues, prs);
+  const previews = useHiddenPreviews(t.id, t.hostId, p.events);
+  return (
+    <div class={phone ? "m-kvs" : "tdk"}>
+      {row("State", stateLine(t))}
+      {row(
+        "Project",
+        <span class="tdpj">
+          <button type="button" class={phone ? "m-plink" : "tdlink"} onClick={p.onProject} aria-label={`Project: ${project?.name ?? "No project"}. Change`}>
+            {project ? <ProjectTag project={project} name={project.name} /> : <span>No project</span>}
+            <span class={phone ? "m-plc" : "tdact"}>Change</span>
+          </button>
+        </span>,
+      )}
+      {t.parent && row("Started by", <StartedBy parentId={t.parent} />)}
+      {(p.multiHost || t.hostOffline) &&
+        t.host &&
+        row(
+          "Host",
+          <span class="tdhost">
+            <HostMark name={t.host} />
+            <span>{t.hostOffline ? offlineLine(t) : t.host}</span>
+          </span>,
+        )}
+      {/* V0.dialogs-review (29): the folder short ("~/…"), as every other surface; the full path on hover and in Copy path */}
+      {row("Folder", <FolderValue path={folder.path} phone={phone} />)}
+      {folder.branch && row("Branch", <span class="tdmono">{folder.branch}</span>)}
+      {/* V0.folder-chip: a worktree Fyr made names its repo and the change it is for; the thread's own folder when it differs */}
+      {folder.worktree && row("Worktree", <span title={`Fyr made it for “${folder.worktree.change}”`}>{folder.worktree.repo}</span>)}
+      {folder.started && row("Started in", <span class="tdmono" title={folder.started}>{tildePath(folder.started)}</span>)}
+      {/* V0.agent-pill: provider, model and effort; the model and the effort pick in place. Full width in the phone's
+          rows so they never squeeze. */}
+      <div class={`${rowCls} ${phone ? "m-agrow" : "tdag"}`}>
+        <span class="k">Agent</span>
+        <AgentPill size={phone ? "field" : "chip"} phone={phone} segs={threadAgent(t, prof, provider, reason("thread.setModel"), (a) => p.run("thread.setModel", a))} />
+      </div>
+      {/* V0.usage-ledger, SPEC U17: the tokens only where the owner asks for them, here or on hover */}
+      {tokens && row("Tokens", <span title={usageTitle(t.usage)}>{tokens}</span>)}
+      <QuotaRow t={t} phone={phone} name={provider.name} run={p.run} wakeDisabled={reason("thread.wakeOnQuota")} />
+      {wake &&
+        row(
+          "Wakes",
+          <span class="tdwake">
+            <span title={wake.title}>{wake.text.replace(/^wakes /, "")}</span>
+            <button type="button" class={phone ? "m-plc tdcancel" : "btn sm tdcancel"} onClick={() => p.run("thread.cancelWake", { rule: wake.rule })}>
+              Cancel
+            </button>
+          </span>,
+        )}
+      {settle && row("Settles", settle.replace(/^settles /, ""))}
+      {change &&
+        row(
+          "Change",
+          <button type="button" class={phone ? "m-plink" : "tdlink"} title={change.title} onClick={p.onChanges}>
+            <span class={change.cls ? `tdst ${change.cls}` : undefined}>{change.text}</span>
+          </button>,
+        )}
+      {prs.length > 0 &&
+        row(
+          prs.length > 1 ? "PRs" : "PR",
+          <span class="tdlist">
+            {prs.map((pr) => {
+              const c = prChip(pr);
+              const label = multiRepo && pr.repo ? `${shortRepo(pr.repo)} ${c.text}` : c.text;
+              return (
+                <button key={pr.url} type="button" class={phone ? "m-plink tdpr" : "tdlink tdpr"} title={c.title} onClick={() => p.onOpenPr(pr.url)}>
+                  <span class={c.cls ? `tdst ${c.cls}` : undefined}>{label}</span>
+                </button>
+              );
+            })}
+          </span>,
+        )}
+      {issues.length > 0 &&
+        row(
+          issues.length > 1 ? "Issues" : "Issue",
+          <span class="tdlist">
+            {issues.map((i) => {
+              const l = issueChip(i, issuePrefix(i, need));
+              return (
+                <a key={i.url} href={i.url} target="_blank" rel="noopener noreferrer" title={l.title} class={l.cls ? `tdst ${l.cls}` : undefined}>
+                  {l.text}
+                </a>
+              );
+            })}
+          </span>,
+        )}
+      {previews > 0 && row("Previews", <PreviewsChip phone={phone} threadRef={t.id} host={t.hostId} events={p.events} onShow={p.onShowPreviews} />)}
+    </div>
+  );
+}
+
+function FolderValue({ path, phone }: { path: string; phone?: boolean }) {
+  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
+  return (
+    <span class="tdfold">
+      <span class="tdmono" title={path}>
+        {tildePath(path)}
+      </span>
+      <button type="button" class={phone ? "m-plc fldcopy" : "btn sm fldcopy"} onClick={async () => setCopied((await copyToClipboard(path)) ? "ok" : "fail")}>
+        {copied === "ok" ? "Copied" : "Copy path"}
+      </button>
+      {copied === "fail" && <span class="fldfail">The browser did not copy it: select the path above.</span>}
+    </span>
+  );
+}
+
+/** V0.quota-in-thread, V0.quota-reset-wake: the quota of the thread's provider, every window as text, with its wake-on-reset buttons. */
+function QuotaRow(p: { t: Thread; phone?: boolean; name: string; wakeDisabled?: string; run: ThreadDetailsProps["run"] }) {
+  const c = useThreadQuotaCard(p.t.profile, p.t.host, p.name);
+  const q = useThreadQuota(p.t.profile, p.t.host);
+  if (!c) return null;
+  return (
+    <div class={p.phone ? "m-kvrow m-qrow" : "tdrow tdq"}>
+      <span class="k">Quota</span>
+      <span class="v">
+        <CardView c={c} head={false} />
+        {q && <QuotaWakeActions q={q} wakes={p.t.wakes} wakeDisabled={p.wakeDisabled} onWake={(window) => p.run("thread.wakeOnQuota", { window })} onCancelWake={(rule) => p.run("thread.cancelWake", { rule })} />}
+      </span>
+    </div>
+  );
+}
+
+/** The quiet line's words: the model (else the provider), the project (else the folder) and the host with several. */
+export function useDetailsLine(t: Thread, profiles: HostProfiles, projects: Project[], multiHost: boolean): { text: string; hot: string } {
+  const prof = profilesOf(t, profiles).find((x) => x.id === t.profile);
+  const provider = threadProvider(t, profiles);
+  const q = useThreadQuota(t.profile, t.host);
+  const f = q && busiestFigure(q);
+  const text = detailsSummary({ model: t.model ? modelName(prof, t.model) : provider.name, where: projectOf(t, projects)?.name ?? threadFolder(t).name, host: multiHost ? t.host : undefined });
+  // A quota window that is nearly spent is news: it shows on the line, in ink and strong (V0.calm-chrome), until it resets.
+  return { text, hot: f?.hot ? [f.window, f.text].filter(Boolean).join(" ") : "" };
+}
+
+/** The quiet line itself, the same words on both fronts; the phone's stands in a 44 px button (touch size). */
+export function DetailsLine({ line, phone }: { line: { text: string; hot: string }; phone?: boolean }) {
+  const body = (
+    <>
+      <span class="tdtxt">{line.text}</span>
+      {line.hot && <span class="tdhot">{line.hot}</span>}
+      <span class="tdchev" aria-hidden="true">
+        ›
+      </span>
+    </>
+  );
+  return phone ? <span class="m-chip tdc">{body}</span> : body;
+}
+
+/** The desktop's details: the quiet line in the chip row, and a press opens the details as a popover under it. A
+ *  click outside or Escape closes it; so does a press that leaves the thread (Project…, a PR, the Changes tab). */
+export function DeskDetails(p: Omit<ThreadDetailsProps, "phone">) {
+  const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  usePopoverDismiss(open, [btnRef, popRef], () => setOpen(false));
+  useEffect(() => setOpen(false), [p.t.id]);
+  const line = useDetailsLine(p.t, p.profiles, p.projects, p.multiHost);
+  const close = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => (setOpen(false), f(...a));
+  return (
+    <>
+      <button ref={btnRef} type="button" class="chip m tdc" aria-expanded={open} aria-label={`Details: ${line.text}${line.hot ? `, quota ${line.hot}` : ""}`} title="Details: project, folder, agent, tokens, quota, PRs" onClick={() => setOpen((o) => !o)}>
+        <DetailsLine line={line} />
+      </button>
+      {open && (
+        <HoverCard at={() => btnRef.current?.getBoundingClientRect() ?? null} place="below" interactive popRef={popRef} onGone={() => setOpen(false)}>
+          <div class="tdpop">
+            <ThreadDetails {...p} onProject={close(p.onProject)} onOpenPr={close(p.onOpenPr)} onChanges={close(p.onChanges)} onShowPreviews={close(p.onShowPreviews)} />
+          </div>
+        </HoverCard>
+      )}
+    </>
+  );
+}

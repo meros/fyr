@@ -11,8 +11,6 @@ import type { Decision, FyrEvent, PullRequest, Thread } from "./types.ts";
 import { previewsOf } from "./conversation.ts";
 import { currentDecision } from "./decode.ts";
 import { StateChip } from "./state-chip.tsx";
-import { AgentPill, threadAgent } from "./agent-ui.tsx";
-import { UsageChip } from "./usage-ui.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { HandoverLinkBar } from "./handover-ui.tsx";
 import { type CardState } from "./question.ts";
@@ -20,13 +18,10 @@ import { isAvailable, unavailableReason } from "./store.ts";
 import { deskThreadMenu, type ThreadAction } from "./actions.ts";
 import { entryForKey, menuEntries } from "./menu.ts";
 import { MenuRows, useKeepMenuFocus } from "./menu-ui.tsx";
-import { hostChip, offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
-import { ThreadQuotaChip } from "./quota-ui.tsx";
+import { type HostProfiles } from "./hosts.ts";
 import { useHosts } from "./host-pick-ui.tsx";
-import { HostMark } from "./host-mark-ui.tsx";
-import { ProjectIcon, StartedBy, useDirectory } from "./project-ui.tsx";
-import { colorVar, projectName, projectOf } from "./projects.ts";
-import { Filmstrip, PreviewsChip } from "./preview-ui.tsx";
+import { useDirectory } from "./project-ui.tsx";
+import { Filmstrip } from "./preview-ui.tsx";
 import { LiveViewPanel, useOpenedWithView } from "./view-ui.tsx";
 import { rememberTab } from "./desk-history.ts";
 import { tabLabel, composerAnswers, defaultTab, showsDecision, threadTabs } from "./view.ts";
@@ -36,8 +31,8 @@ import { ChangeList, useViewAction } from "./offers-ui.tsx";
 import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun, waitingRuns } from "./runcard.ts";
 import { prForEffect, threadPrs } from "./offers.ts";
-import { DESKTOP_CHIPS, ThreadChips } from "./thread-chips.tsx";
-import { FolderChip } from "./folder-ui.tsx";
+import { AttentionChip, DESKTOP_CHIPS } from "./thread-chips.tsx";
+import { DeskDetails } from "./thread-details.tsx";
 import { WaitsStrip } from "./waits-ui.tsx";
 import { pickPr } from "./pr.ts";
 import { PrView } from "./pr-ui.tsx";
@@ -114,10 +109,7 @@ export function ThreadPane(p: ThreadPaneProps) {
     setTab("pr");
   };
   const hs = useHosts();
-  // V0.139: the thread's provider is its host's (the same id on another host is another provider).
-  const profile = profilesOf(t, p.profiles).find((x) => x.id === t.profile);
-  const provider = threadProvider(t, p.profiles);
-  const hc = hostChip(t.hostId, hs.hosts, hs.now);
+  const dir = useDirectory();
   const decision = currentDecision(t);
   const dock = dockRun(t);
   const st = t.attention.state;
@@ -172,55 +164,23 @@ export function ThreadPane(p: ThreadPaneProps) {
               <span>Peek · ⏎ opens</span>
             </span>
           )}
-          <HeaderProjectChip t={t} profileName={profile?.name} />
-          {t.parent && (
-            <span class="chip fromc">
-              <StartedBy parentId={t.parent} />
-            </span>
-          )}
-          {t.hostOffline ? (
-            <span class="chip m hostc" title="The host is offline. This is the last copy Fyr saw; what you send waits until it is back.">
-              {hc && <HostMark name={hc.name} />}
-              <span>{offlineLine(t)}</span>
-            </span>
-          ) : (
-            // V0.139: the host it runs on, as the phone's header shows it; V0.170: with its mark.
-            hc && (
-              <span class="chip m hostc" title={`Runs on ${hc.name}`}>
-                <HostMark name={hc.name} />
-                <span>{hc.name}</span>
-              </span>
-            )
-          )}
-          {/* V0.folder-chip: the folder and its branch in one chip (it replaced the branch chip); a click shows the full
-              path, the branch, the host and Copy path */}
-          <FolderChip t={t} />
-          {/* V0.filmstrip-fold: a hidden filmstrip comes back from here, beside the folder chip */}
-          <PreviewsChip threadRef={t.id} host={t.hostId} events={p.events} onShow={() => setTab("conv")} />
-          {/* V0.agent-pill: provider, model and effort in one pill; the model and the effort pick in place */}
-          <AgentPill size="chip" segs={threadAgent(t, profile, provider, unavailableReason(t, "thread.setModel"), (a) => p.onRun("thread.setModel", a))} />
-          {/* V0.usage-ledger: the thread's tokens so far; the phone header shows the same chip */}
-          <UsageChip u={t.usage} />
-          {/* V0.quota-in-thread, V0.quota-reset-wake: what is left on the account this thread uses, where the owner works; click to arm a wake when a window resets */}
-          <ThreadQuotaChip
-            profile={t.profile}
-            host={t.host}
-            name={provider.name}
-            wakes={t.wakes}
-            wakeDisabled={unavailableReason(t, "thread.wakeOnQuota") ?? undefined}
-            onWake={(window) => p.onRun("thread.wakeOnQuota", { window })}
-            onCancelWake={(rule) => p.onRun("thread.cancelWake", { rule })}
-          />
-          {/* V0.thread-chips: the PRs, issues, change, settle line and wake-up, the same component as the phone's */}
-          <ThreadChips
+          {/* V0.quiet-header: the one chip that needs the owner (a PR that is ready or failing, a change that needs them,
+              the host offline), or none; the same component as the phone's */}
+          <AttentionChip t={t} look={DESKTOP_CHIPS} activePr={tab === "pr" ? activePr?.url : undefined} onOpenPr={openPr} onChanges={() => setTab("changes")} />
+          {/* V0.quiet-header: the model and the project in one quiet line; a press opens the details (project, folder,
+              agent, tokens, quota, every PR, issues, wake-up) as a popover, the phone's Details sheet as one component */}
+          <DeskDetails
             t={t}
-            look={DESKTOP_CHIPS}
+            profiles={p.profiles}
+            projects={dir.projects}
+            multiHost={hs.hosts.length > 1}
+            events={p.events}
             now={p.now}
-            activePr={tab === "pr" ? activePr?.url : undefined}
+            run={p.onRun}
+            onProject={() => dir.pickProject(t.id)}
             onOpenPr={openPr}
             onChanges={() => setTab("changes")}
-            onDismissPr={isAvailable(t, "thread.dismissPR") ? (pr) => p.onRun("thread.dismissPR", { pr }) : undefined}
-            onCancelWake={(rule) => p.onRun("thread.cancelWake", { rule })}
+            onShowPreviews={() => setTab("conv")}
           />
         </div>
         <div class="tabs" role="tablist">
@@ -386,19 +346,6 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
         </div>
       )}
     </div>
-  );
-}
-
-/** The project chip (V0.30): icon and name in the project colour, or "No project"; a click opens the picker. */
-function HeaderProjectChip({ t, profileName }: { t: Thread; profileName?: string }) {
-  const dir = useDirectory();
-  const p = projectOf(t, dir.projects);
-  const where = `${t.cwd}${profileName ? ` · ${profileName}` : ""}`;
-  return (
-    <button class={`chip pj${p ? " proj" : " nopj"}`} style={p ? { "--pc": colorVar(p.color, p.name) } : undefined} title={`${where} · Project… (p)`} aria-label={`Project: ${projectName(t, dir.projects)}. Change`} onClick={() => dir.pickProject(t.id)}>
-      {p && <ProjectIcon project={p} name={p.name} size={16} />}
-      <span>{projectName(t, dir.projects)}</span>
-    </button>
   );
 }
 

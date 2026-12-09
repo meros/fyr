@@ -29,8 +29,6 @@ import { BrandMark, StateIcon } from "./icons.tsx";
 import { stateChip } from "./rows.ts";
 import { StateChip } from "./state-chip.tsx";
 import { snoozedHint, type SnoozeCmd } from "./snooze.ts";
-import { AgentPill, showOnly, threadAgent } from "./agent-ui.tsx";
-import { UsageChip } from "./usage-ui.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
@@ -38,7 +36,8 @@ import { LeftoverStrip } from "./leftovers-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { threadPrs } from "./offers.ts";
-import { PHONE_CHIPS, ThreadChips } from "./thread-chips.tsx";
+import { AttentionChip, PHONE_CHIPS } from "./thread-chips.tsx";
+import { DetailsLine, useDetailsLine } from "./thread-details.tsx";
 import { WaitsStrip } from "./waits-ui.tsx";
 import { pickPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
@@ -48,8 +47,8 @@ import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun } from "./runcard.ts";
 import { HandoverLinkBar } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
-import { ProjectIcon, StartedBy } from "./project-ui.tsx";
-import { colorVar, findProject, projectName, projectOf, recordOf } from "./projects.ts";
+import { StartedBy } from "./project-ui.tsx";
+import { findProject, recordOf } from "./projects.ts";
 import { type NewThreadArgs } from "./new-thread.ts";
 import { type CardState } from "./question.ts";
 import { activeSection, stripCount } from "./mobile.ts";
@@ -65,12 +64,9 @@ import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
 import { drawnRows, type Guest } from "./selection.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import type { PushStatus } from "./push.ts";
-import { QuotaWakeActions, ThreadQuotaFigure, useThreadQuota, useThreadQuotaCard } from "./quota-ui.tsx";
-import { CardView } from "./card-ui.tsx";
 import { ArrivedBar } from "./arrived-bar.tsx";
 import { type AnswerMove, arrive } from "./arrived.ts";
-import { HostMark } from "./host-mark-ui.tsx";
-import { hostTag, offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
+import { offlineLine, profilesOf, type HostProfiles } from "./hosts.ts";
 import { type ProjectPatch, ProjectEditor, archiveFor } from "./project-editor.tsx";
 import { shownHereFor } from "./settings/settings-ui.tsx";
 import type { Hidden } from "./hidden.ts";
@@ -83,8 +79,6 @@ import { PhoneComposer, sendFrom } from "./composer.tsx";
 import { writingIn } from "./drafts.ts";
 import { workingHint, MRow, mrowProps } from "./phone-row.tsx";
 import { useLive } from "./latest.ts";
-import { FolderChip } from "./folder-ui.tsx";
-import { PreviewsChip } from "./preview-ui.tsx";
 import { useOpenedWithView } from "./view-ui.tsx";
 
 
@@ -235,7 +229,7 @@ export function PhoneApp(p: PhoneProps) {
       {p.status}
       {s.name === "inbox" && <MInbox {...p} />}
       {s.name === "search" && <MSearch {...p} />}
-      {s.name === "thread" && p.open.thread && <MThread {...p} t={p.open.thread} tab={defaultTab(p.open.thread, s.tab, openedWithView)} />}
+      {s.name === "thread" && p.open.thread && <MThread {...p} t={p.open.thread} tab={defaultTab(p.open.thread, s.tab, openedWithView)} pr={s.pr} />}
       {s.name === "thread" && !p.open.thread && p.open.gated && (
         <div class="m-screen">
           <MHeader onBack={p.nav.back} title="Quiet hours" />
@@ -626,7 +620,7 @@ function MSearch(p: PhoneProps) {
 
 // ---- thread ----
 
-function MThread(p: PhoneProps & { t: Thread; tab: string }) {
+function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
   const t = p.t;
   const decision = currentDecision(t);
   const dock = dockRun(t);
@@ -644,11 +638,16 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
   const collapsed = cur.collapsed;
   const setCollapsed = (v: boolean) => setFold({ ...cur, collapsed: v });
   const [selectedPr, setSelectedPr] = useState<{ id: string; url: string } | null>(null);
+  // V0.quiet-header: a PR picked in Details is the one the PR tab shows, over one picked before from the header
+  useEffect(() => {
+    if (p.pr) setSelectedPr({ id: t.id, url: p.pr });
+  }, [p.pr, t.id]);
   useEffect(() => setSelectedPr(null), [t.id]);
   const cardOpen = !!decision && !collapsed;
+  const line = useDetailsLine(t, p.profiles, p.store.projects, (p.store.hostList?.length ?? 0) > 1);
   const setTab = (tab: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
   const allPrs = threadPrs(t);
-  const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : undefined, t.pr?.url);
+  const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : p.pr, t.pr?.url);
   const openPr = (url: string) => {
     setSelectedPr({ id: t.id, url });
     setTab("pr");
@@ -684,54 +683,21 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
           {/* V0.thread-load-header: the desktop header's meters, without their labels and with shorter sparklines (the
               title needs the 390 px row); a tap opens the processes as a sheet */}
           <ThreadMeters t={t} phone />
-          {/* V0.quota-in-thread: what is left on this thread's provider; one figure here, every window in Details */}
-          <ThreadQuotaFigure profile={t.profile} host={t.host} name={threadProvider(t, p.profiles).name} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "details", ids: [t.id] } })} />
           <button class="b44" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "thread-menu", ids: [t.id] } })} aria-label="Thread actions">
             {I.more}
           </button>
         </div>
         <div class="m-chips">
-          <MProjectChip t={t} projects={p.store.projects} onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "project", ids: [t.id] } })} />
-          {/* V0.heavy-queue: the desktop header's heavy-job chip. On the chip row, not beside the meters: the title needs the
-              390 px first row. Outside the Details button, since a tap on it opens its own sheet (Run now, Cancel) */}
-          <ThreadHeavyChip t={t} phone />
-          <button class="m-chipsd" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "details", ids: [t.id] } })} aria-label="Thread details">
+          {/* V0.quiet-header: the desktop header's row: the state, at most one chip that needs the owner, and the quiet
+              details line that opens Details. The same components; the host offline is the line under the row here. */}
           <StateChip t={t} phone />
-          {hostTag(t, p.store.hostList) && !t.hostOffline && (
-            <span class="m-chip m m-hostc">
-              <HostMark name={t.host!} />
-              <span>{t.host}</span>
-            </span>
-          )}
-          {(() => {
-            const pv = threadProvider(t, p.profiles); // V0.206: as the desktop header shows it
-            // V0.agent-pill: the desktop header's pill. It only shows here: the chip row is one button that opens Details,
-            // where the same pill picks (a select inside a button would take the tap from it).
-            if (!pv.name) return null;
-            const pf = profilesOf(t, p.profiles).find((x) => x.id === t.profile);
-            return <AgentPill size="chip" phone segs={threadAgent(t, pf, pv, "", () => {}).map(showOnly)} />;
-          })()}
-          {/* V0.usage-ledger: the desktop header's token chip */}
-          <UsageChip u={t.usage} phone />
+          <AttentionChip t={t} look={PHONE_CHIPS} activePr={p.tab === "pr" ? activePr?.url : undefined} onOpenPr={openPr} onChanges={() => setTab("changes")} />
+          {/* V0.heavy-queue: the desktop header's heavy-job chip. On the chip row, not beside the meters: the title needs the
+              390 px first row. A tap opens its own sheet (Run now, Cancel) */}
+          <ThreadHeavyChip t={t} phone />
+          <button class="m-chipsd" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "details", ids: [t.id] } })} aria-label={`Thread details: ${line.text}${line.hot ? `, quota ${line.hot}` : ""}`}>
+            <DetailsLine line={line} phone />
           </button>
-          {/* V0.folder-chip: the desktop header's folder chip (it replaced the branch chip on both fronts). It stands after
-              the Details button, not beside the host as on the desktop: that button takes every tap on the chips inside it,
-              and this one's tap opens its own card with the path and Copy path. */}
-          <FolderChip t={t} phone />
-          {/* V0.filmstrip-fold: the desktop header's previews chip, beside the folder chip and outside the Details button */}
-          <PreviewsChip phone threadRef={t.id} host={t.hostId} events={p.open.events} onShow={() => setTab("conv")} />
-          {/* V0.thread-chips: the desktop header's PRs, issues, change, settle line and wake-up, the same component. They
-              stand after the Details button, not in it: that button takes every tap on the chips inside it, and these
-              take their own (a PR or the change opens its tab, an issue opens GitHub, the wake-up cancels). */}
-          <ThreadChips
-            t={t}
-            look={PHONE_CHIPS}
-            now={p.now}
-            activePr={p.tab === "pr" ? activePr?.url : undefined}
-            onOpenPr={openPr}
-            onChanges={() => setTab("changes")}
-            onCancelWake={(rule) => p.commands.run("thread.cancelWake", [t.id], { rule })}
-          />
         </div>
         {t.hostOffline && (
           <div class="m-offl" role="status" title="The host is offline. This is the last copy Fyr saw; what you send waits until it is back.">
@@ -827,19 +793,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string }) {
 
 // ---- projects (V0.23) ----
 
-/** The thread header's project chip (V0.30): a tap opens the picker. */
-function MProjectChip({ t, projects, onClick }: { t: Thread; projects: Project[]; onClick(): void }) {
-  const pr = projectOf(t, projects);
-  return (
-    <button class="m-pjb" onClick={onClick} aria-label={`Project: ${projectName(t, projects)}. Change`}>
-      <span class={`m-chip pj${pr ? " proj" : " nopj"}`} style={pr ? { "--pc": colorVar(pr.color, pr.name) } : undefined}>
-        {pr && <ProjectIcon project={pr} name={pr.name} size={16} />}
-        <span>{projectName(t, projects)}</span>
-      </span>
-    </button>
-  );
-}
-
 /** The project screen (V0.55; V0.119: the same page as Settings → Projects → a project, titled with its name; Saved at
  *  the right of the header, because the phone's header carries the title). */
 function MProject(p: PhoneProps & { id: string }) {
@@ -878,30 +831,5 @@ function MProject(p: PhoneProps & { id: string }) {
       </div>
     </div>
     </SetContext.Provider>
-  );
-}
-
-/** V0.quota-in-thread, V0.quota-reset-wake: the thread's provider quota in its Details sheet: what the desktop chip's
- *  hover says, as text, with the same wake-on-reset buttons. */
-export function ThreadQuotaRow(p: {
-  profile: string;
-  host?: string;
-  name: string;
-  wakes?: Thread["wakes"];
-  wakeDisabled?: string;
-  onWake(window: string): void;
-  onCancelWake(rule: string): void;
-}) {
-  const c = useThreadQuotaCard(p.profile, p.host, p.name);
-  const q = useThreadQuota(p.profile, p.host);
-  if (!c) return null;
-  return (
-    <div class="m-kvrow m-qrow">
-      <span class="k">Quota</span>
-      <span class="v">
-        <CardView c={c} head={false} />
-        {q && <QuotaWakeActions q={q} wakes={p.wakes} wakeDisabled={p.wakeDisabled} onWake={p.onWake} onCancelWake={p.onCancelWake} />}
-      </span>
-    </div>
   );
 }

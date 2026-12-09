@@ -164,10 +164,6 @@
 .m-kvrow .k{color:var(--ink-muted);font-size:var(--fs-13)}
 .m-kvrow a{color:var(--harbour)}
 /* V0.quota-in-thread: the provider quota's one figure in the thread's title bar: quiet, never shortened, 44 px high */
-.m-tr1 .qfig{flex:none;height:44px;padding:0 4px;font:var(--tm-caption);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
-.m-tr1 .qfig.stale{opacity:.7}
-.m-tr1 .qfig{display:inline-flex;align-items:center;max-width:96px}
-.m-tr1 .qfig small{flex:0 1 auto;min-width:0;max-width:44px;margin-right:4px;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-11);color:var(--ink-faint);font-weight:400}
 /* the quota lines in Details, one under the other */
 .m-qrow{align-items:start;padding:12px 0}
 .m-qrow .m-ql{display:block}
@@ -191,17 +187,12 @@
 .m-chip.m{font-family:var(--ui);font-weight:400;font-size:var(--fs-12);font-variant-numeric:tabular-nums}
 .m-pjb{flex:none;max-width:180px;min-width:0;height:44px;display:flex;align-items:center;padding:0}
 .m-pjb .m-chip{max-width:100%}
-.m-chip.nopj{background:transparent;border:1px dashed var(--line-strong);color:var(--ink-muted)}
-.m-chipsd{flex:none;display:flex;gap:6px;align-items:center;height:44px;padding:0}
+.m-chipsd{flex:0 1 auto;min-width:72px;display:flex;gap:6px;align-items:center;height:44px;padding:0}
 .m-chipsd>.m-chip,.m-chipsd>.agp{flex:none}
-.m-fldbtn{max-width:none}
-.m-chip.fldc{flex:none;max-width:max-content} /* V0.folder-chip: keeps its width; the row scrolls (V0.phone-chips-scroll) */
-.m-fldbtn[aria-expanded="true"] .m-chip{box-shadow:inset 0 0 0 1px var(--line-strong)}
 .m-chip.pvc{flex:none;max-width:max-content} /* V0.filmstrip-fold: the hidden filmstrip's chip, beside the folder chip */
 .m-chip.prc{flex:none;min-width:0;overflow:hidden;text-overflow:ellipsis;font:var(--tm-badge);font-variant-numeric:tabular-nums} /* #84: a long change chip ends in … inside the row */
 .m-chip.prc.ok{color:var(--calm)}.m-chip.prc.fail{color:var(--signal-ink)}.m-chip.prc.on{box-shadow:inset 0 0 0 1px var(--line-strong)}
 .m-prb{max-width:none}
-.m-kvprs{display:flex;flex-direction:column;gap:6px}
 .m-app .prv-sw{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .m-app .prv-sw::-webkit-scrollbar{display:none}
 .m-app .prv-swb{min-height:44px;padding:0 14px;border-radius:var(--ui-radius-m);font-size:var(--fs-13);flex:none}
@@ -577,8 +568,6 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .invc-list.m .invc{font-size:var(--fs-13);line-height:18px}
 .invc-list.m .btn{height:44px;padding:0 14px;border-radius:var(--ui-btn-radius);font-size:var(--fs-14)}
 /* V0.wakeups-via-watch: the wake chip stands right of the details chips in its own 44 px tap target (as .m-pjb) */
-.m-wakeb{flex:none;max-width:180px}
-.m-wakeb .m-chip.wake{max-width:100%}
 
 /* V0.ask-cancel: Back and Skip under the options: 44 px targets, like every control on the card */
 .m-asknav{display:flex;gap:8px;margin-top:2px}
@@ -611,3 +600,19 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-app .runc-fold>summary{min-height:44px;align-items:center}
 /* the choices stay in view at the card's bottom while a long approval scrolls above them, as the bar they replace did */
 .m-ask.dcard .dec{position:sticky;bottom:0;z-index:1;margin:0 -16px;padding:8px 16px;background:var(--raised)}
+
+/* V0.quiet-header: the desktop's quiet details line, in its 44 px button (touch size): text, no fill and no ring */
+.m-chip.tdc{min-width:100%;background:transparent;box-shadow:none;gap:4px;padding:0 6px;color:var(--ink-muted);max-width:100%}
+.m-chip.tdc .tdtxt{flex:0 1 auto}
+.m-chip.tdc .tdhot{flex:none;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.m-chip.tdc .tdhot::before{content:"· ";color:var(--ink-faint)}
+.m-chip.tdc .tdchev{flex:none;color:var(--ink-faint);font-size:var(--fs-16)} /* glyph */
+.m-kvrow .tdfold,.m-kvrow .tdwake{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.m-kvrow .tdlist{display:flex;flex-direction:column;align-items:flex-start}
+.m-kvrow .tdlist>*{min-height:44px;display:flex;align-items:center}
+.m-kvrow .tdmono{font:var(--t-mono)}
+.m-kvrow .tdhost{display:inline-flex;align-items:center;gap:6px}
+.m-kvrow .m-plc.fldcopy,.m-kvrow .m-plc.tdcancel{min-height:44px;padding:0}
+.m-kvrow .tdst.ok,.m-kvrow .tdst.merged{color:var(--calm)}
+.m-kvrow .tdst.fail{color:var(--signal-ink)}
+.m-kvrow:has(.tdlist) .k{align-self:start;line-height:44px}
