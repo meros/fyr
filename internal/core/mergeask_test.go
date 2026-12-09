@@ -382,3 +382,205 @@ func TestMergeRefusedForPendingCIIsHeldAgain(t *testing.T) {
 		}
 	}
 }
+
+// V0.missing-checks-grace (SPEC 5.10, V0.136): a merge ask blocked only by
+// required checks that have not reported yet waits MissingChecksGrace before
+// closing, so slower workflows have time to queue after a fast check passes.
+func TestMissingChecksGraceWaitsThenCloses(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
+	missing := func(p *PR) {
+		p.Checks, p.MergeState, p.ChecksDone, p.ChecksTotal, p.Base = ChecksPass, "BLOCKED", 1, 1, "main"
+		p.Rules = []string{"required_status_checks", "required_linear_history"}
+		p.MissingChecks = []string{"lint", "test", "security"}
+	}
+
+	// Fast check passes 63 s after push while required workflows have not queued yet.
+	th, _ := heldAsk(t, now)
+	early := now.Add(63 * time.Second)
+	th, _, res, err := Reduce(th, &View{}, askPR(early, missing), early)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(th.HeldAsks) != 1 || len(th.Decisions) != 0 || hasEvent(res, "decision.closed") != nil {
+		t.Fatalf("closed before grace expired: held=%+v decisions=%+v events=%+v", th.HeldAsks, th.Decisions, res.Events)
+	}
+	if n := ChangeNeed(th, &th.Changes[0]); n == nil || n.Cause != CauseWaiting || !n.Muted || n.Text != "Waiting for CI: required checks have not reported yet" {
+		t.Fatalf("card need during grace: %+v", n)
+	}
+	if a := Compute(th, &View{}, early); a.State != Waiting || a.Reason != "Waiting for CI on #846: required checks have not reported yet" {
+		t.Fatalf("attention during grace: %+v", a)
+	}
+	if vs := CheckThread(th, &View{}, early, nil); len(vs) != 0 {
+		t.Fatalf("invariants during grace: %+v", vs)
+	}
+	if vs := CheckSerialization(th, &View{}, early, nil); len(vs) != 0 {
+		t.Fatalf("serialization during grace: %+v", vs)
+	}
+
+	// Still within grace (just before 3 min): still waiting.
+	almost := now.Add(MissingChecksGrace - time.Second)
+	th, _, res, err = Reduce(th, &View{}, askPR(almost, missing), almost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(th.HeldAsks) != 1 || len(th.Decisions) != 0 || hasEvent(res, "decision.closed") != nil {
+		t.Fatalf("closed 1s before grace expired: held=%+v events=%+v", th.HeldAsks, res.Events)
+	}
+
+	// Branch 1: slow workflows register before grace expires, then pass -> ask opens.
+	thRun := CloneThread(th)
+	queued := now.Add(MissingChecksGrace)
+	thRun, _, _, err = Reduce(thRun, &View{}, askPR(queued, func(p *PR) {
+		p.Checks, p.MergeState, p.ChecksDone, p.ChecksTotal, p.Base = ChecksPending, "BLOCKED", 1, 4, "main"
+	}), queued)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thRun.HeldAsks) != 1 || ChangeNeed(thRun, &thRun.Changes[0]).Text != "Waiting for CI: 1 of 4 checks done" {
+		t.Fatalf("queued checks did not resume normal CI wait: held=%+v need=%+v", thRun.HeldAsks, ChangeNeed(thRun, &thRun.Changes[0]))
+	}
+	green := now.Add(6 * time.Minute)
+	thRun, _, res, err = Reduce(thRun, &View{}, askPR(green, func(p *PR) {
+		p.Checks, p.MergeState, p.ChecksDone, p.ChecksTotal, p.Base = ChecksPass, "CLEAN", 4, 4, "main"
+	}), green)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thRun.HeldAsks) != 0 || len(thRun.Decisions) != 1 || hasEvent(res, "decision.opened") == nil {
+		t.Fatalf("green after grace wait did not open ask: held=%+v decisions=%+v", thRun.HeldAsks, thRun.Decisions)
+	}
+
+	// Branch 2: a stale snapshot from within grace does not close on a later clock reduce.
+	thClosed := CloneThread(th)
+	after := now.Add(MissingChecksGrace)
+	thClosed, _, res, err = Reduce(thClosed, &View{}, Input{Source: Observer(ObsClock), Kind: KindClock, Thread: "t1"}, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thClosed.HeldAsks) != 1 || hasEvent(res, "decision.closed") != nil {
+		t.Fatalf("stale snapshot closed ask before a fresh poll after grace: held=%+v events=%+v", thClosed.HeldAsks, res.Events)
+	}
+
+	// Fresh read at or after MissingChecksGrace with MissingChecks still present -> closes.
+	thClosed, _, res, err = Reduce(thClosed, &View{}, askPR(after, missing), after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thClosed.HeldAsks) != 0 || len(thClosed.Decisions) != 0 {
+		t.Fatalf("ask stayed after grace expired: held=%+v decisions=%+v", thClosed.HeldAsks, thClosed.Decisions)
+	}
+	d := hasEvent(res, "decision.closed")
+	if d == nil || d["gate"] != true || !strings.Contains(str(d["reason"]), "a required check has not reported on 7333251: lint, test, security") {
+		t.Fatalf("expected missing-checks close, got %+v", d)
+	}
+	if vs := CheckThread(thClosed, &View{}, after, nil); len(vs) != 0 {
+		t.Fatalf("invariants after grace close: %+v", vs)
+	}
+
+	// Newly opened ask when fast check already passed before change_request: held, then closes after grace.
+	thNew, _, _, err := Reduce(&Thread{ID: "t1"}, &View{}, askPR(now, missing), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	askedAt := now.Add(10 * time.Second)
+	thNew, _, res, err = Reduce(thNew, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+		Args: ChangeRequest{ID: "d_merge", Change: thNew.Changes[0].ID, Ask: AskMerge}}, askedAt)
+	if err != nil {
+		t.Fatalf("new ask on fresh MissingChecks should be held, got err: %v", err)
+	}
+	if len(thNew.HeldAsks) != 1 || len(thNew.Decisions) != 0 || hasEvent(res, "decision.held") == nil {
+		t.Fatalf("new ask not held: held=%+v decisions=%+v events=%+v", thNew.HeldAsks, thNew.Decisions, res.Events)
+	}
+	expired := askedAt.Add(MissingChecksGrace)
+	thNew, _, res, err = Reduce(thNew, &View{}, askPR(expired, missing), expired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thNew.HeldAsks) != 0 || hasEvent(res, "decision.closed") == nil {
+		t.Fatalf("new ask did not close after grace: held=%+v events=%+v", thNew.HeldAsks, res.Events)
+	}
+}
+
+// V0.missing-checks-grace: real blockers close immediately even during the
+// grace window and even when MissingChecks is also populated.
+func TestMissingChecksGraceDoesNotDelayOtherBlockers(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
+	early := now.Add(30 * time.Second)
+	cases := []struct {
+		name string
+		pr   func(*PR)
+		want string
+	}{
+		{"failed check", func(p *PR) { p.Checks, p.FailedChecks = ChecksFail, []string{"unit"} }, "CI failed on 7333251: unit"},
+		{"conflict", func(p *PR) { p.Conflict, p.MergeState = true, "DIRTY" }, "it conflicts with main"},
+		{"changes requested", func(p *PR) { p.Review = "CHANGES_REQUESTED" }, "a review asks for changes"},
+		{"review required", func(p *PR) { p.Review = "REVIEW_REQUIRED" }, "a review is required by the rules of main"},
+		{"missing approval", func(p *PR) { p.Approvals = 1 }, "a review is required by the rules of main"},
+		{"unresolved threads", func(p *PR) { p.ThreadResolution, p.UnresolvedThreads = true, 2 }, "2 review threads are unresolved"},
+		{"draft", func(p *PR) { p.Draft = true }, "the PR is a draft"},
+		{"behind", func(p *PR) { p.MergeState = "BEHIND" }, "it is behind main"},
+		{"stacked base open", func(p *PR) { p.BaseOpen = 42 }, "its base main is still open as #42"},
+		{"head moved", func(p *PR) { p.Head = "9999999aaaabbbb" }, "the head moved to 9999999"},
+	}
+	for _, c := range cases {
+		th, _ := heldAsk(t, now)
+		th, _, res, err := Reduce(th, &View{}, askPR(early, func(p *PR) {
+			p.Checks, p.MergeState, p.ChecksDone, p.ChecksTotal, p.Base = ChecksPass, "BLOCKED", 1, 1, "main"
+			p.Rules = []string{"required_status_checks"}
+			p.MissingChecks = []string{"lint"}
+			c.pr(p)
+		}), early)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(th.HeldAsks) != 0 || len(th.Decisions) != 0 {
+			t.Errorf("%s: delayed by MissingChecks grace: held=%+v decisions=%+v", c.name, th.HeldAsks, th.Decisions)
+			continue
+		}
+		d := hasEvent(res, "decision.closed")
+		if d == nil || !strings.Contains(str(d["reason"]), c.want) {
+			t.Errorf("%s: decision.closed=%+v want %q", c.name, d, c.want)
+		}
+	}
+}
+
+// V0.missing-checks-grace: a merge ask never opens while MissingChecks is non-empty,
+// and an already-open ask is pulled back or closed if MissingChecks appears.
+func TestMissingChecksNeverOpens(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
+
+	for _, ms := range []string{"BLOCKED", "CLEAN", ""} {
+		th, _ := heldAsk(t, now)
+		early := now.Add(30 * time.Second)
+		th, _, _, err := Reduce(th, &View{}, askPR(early, func(p *PR) {
+			p.Checks, p.MergeState, p.MissingChecks = ChecksPass, ms, []string{"build"}
+		}), early)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(th.Decisions) != 0 {
+			t.Fatalf("mergeState=%q: opened merge ask while MissingChecks non-empty: %+v", ms, th.Decisions)
+		}
+	}
+
+	// An open ask whose PR later shows MissingChecks within grace goes back to held, never stays open.
+	th, _ := heldAsk(t, now)
+	green := now.Add(time.Minute)
+	th, _, _, err := Reduce(th, &View{}, askPR(green, func(p *PR) { p.Checks, p.MergeState = ChecksPass, "CLEAN" }), green)
+	if err != nil || len(th.Decisions) != 1 {
+		t.Fatalf("setup open ask: %v %+v", err, th.Decisions)
+	}
+	at := green.Add(30 * time.Second)
+	th, _, res, err := Reduce(th, &View{}, askPR(at, func(p *PR) {
+		p.Checks, p.MergeState, p.MissingChecks = ChecksPass, "BLOCKED", []string{"build"}
+	}), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(th.Decisions) != 0 || len(th.HeldAsks) != 1 || hasEvent(res, "decision.held") == nil {
+		t.Fatalf("open ask did not move back to held: decisions=%+v held=%+v events=%+v", th.Decisions, th.HeldAsks, res.Events)
+	}
+}

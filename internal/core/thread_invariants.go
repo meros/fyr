@@ -608,7 +608,7 @@ func checkDecisionsInvalid(t *Thread) string {
 			probs = append(probs, fmt.Sprintf("void decision %s still open (%s)", d.ID, why))
 		}
 		if isMergeAsk(d) {
-			if g, why, _ := mergeGate(t, d.Effect); g != gateOpen {
+			if g, why, _ := mergeGate(t, d); g != gateOpen {
 				probs = append(probs, fmt.Sprintf("open merge ask %s gate=%d (%s)", d.ID, g, why))
 			}
 		}
@@ -627,7 +627,7 @@ func checkDecisionsInvalid(t *Thread) string {
 		if why := askVoid(t, d); why != "" {
 			probs = append(probs, fmt.Sprintf("void held ask %s still held (%s)", d.ID, why))
 		}
-		if g, why, _ := mergeGate(t, d.Effect); g != gateWait {
+		if g, why, _ := mergeGate(t, d); g != gateWait {
 			probs = append(probs, fmt.Sprintf("held merge ask %s gate=%d (%s)", d.ID, g, why))
 		}
 	}
