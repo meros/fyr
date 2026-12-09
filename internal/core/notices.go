@@ -149,6 +149,10 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`): the agents' memory stalled past systemd-oomd's limit, and oomd would have ended this whole thread, you with it, within seconds. Its failure or exit 137 came from that, not from your change. Fyr tells you in a [Fyr] message when memory has recovered and it fits; run it again then if you need it. Do other work meanwhile or end your turn.", what, cmd)})
 			continue
 		}
+		if why, ok := d["restarted"].(string); ok && d["retry"] == true { // V0.gate-hold-restart
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: RestartHeldText(why)})
+			continue
+		}
 		if d["retry"] == true { // V0.guard-wake (decision 0036 E1)
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: HeldRetryText(str(d["agent"]), str(d["agentType"]), str(d["rerun"]))})
 			continue
@@ -212,6 +216,17 @@ func HeldRetryText(agent, agentType, killed string) string {
 		return "Memory has recovered on this host: run the heavy command Fyr held again."
 	}
 	return "Memory has recovered on this host, so the heavy command Fyr held for your subagent " + SubagentName(agent, agentType) + " can run now, but that subagent has ended without running it: run it again yourself if you still need its result."
+}
+
+// RestartHeldText wakes an agent whose heavy command the gate held (why)
+// when Fyr restarted (V0.gate-hold-restart): the hold and the wake it
+// promised ended with the last host, so no other message comes.
+func RestartHeldText(why string) string {
+	what := "Fyr restarted while it held your heavy command back"
+	if why != "" {
+		what += " (" + why + ")"
+	}
+	return what + ". The hold ended with the restart, so no other message comes for it: run the command again now if you still need it. If memory is still short, Fyr holds it again and tells you when it is its turn."
 }
 
 // SubagentName names a subagent as the agent knows it: its type and its id.
