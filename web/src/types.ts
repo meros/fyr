@@ -223,7 +223,11 @@ export interface ThreadDTO {
   createdAt: string;
   updatedAt: string;
   running: boolean;
+  /** Decision 0046, V0.starting-moves: set while Fyr starts the agent for a message and the run has not begun yet */
+  starting?: string | null;
   runStartedAt?: string | null;
+  /** Decision 0046, V0.101: when the last run ended */
+  runEndedAt?: string | null;
   activity?: string;
   /** V0.state-glyphs: what the run does now, as a code (thinking, command, edit, read, search, web, agent, tool, approval, starting) */
   activityKind?: string;

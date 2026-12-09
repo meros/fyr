@@ -32,6 +32,11 @@ function onVisible(): void {
   if (document.visibilityState === "visible" && Date.now() - lastAt > POLL_MS) void poll();
 }
 
+/** Trigger an immediate quota poll (e.g. once hosts arrive after a deep link mounted before /api/front/state). */
+export function pollQuotasNow(): void {
+  if (source && subs.size > 0) void poll();
+}
+
 export function useQuotas(): Quota[] {
   const api = useApi();
   const [q, setQ] = useState(current);

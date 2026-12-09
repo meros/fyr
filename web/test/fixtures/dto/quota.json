@@ -19,7 +19,9 @@
       "stale": true,
       "error": "x",
       "retryAt": "2026-01-01T00:00:00Z",
-      "source": "x"
+      "source": "x",
+      "account": "x",
+      "outUntil": "2026-01-01T00:00:00Z"
     }
   ],
   "nullable": [],
@@ -33,7 +35,9 @@
     "[].stale",
     "[].error",
     "[].retryAt",
-    "[].source"
+    "[].source",
+    "[].account",
+    "[].outUntil"
   ],
   "zero": null
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/quota"
 )
 
 // AllowedProvider reports whether profile p may run for project under policy
@@ -179,61 +180,124 @@ func (e *Engine) checkProviderAllowed(profileID string, project *core.Project) s
 	return providerDeniedReason(profileID, prof, project, group, policy)
 }
 
-// pickFallbackForChild selects the first allowed ready provider in project's
-// Primary -> Fallback tiers (or first allowed ready host provider when non-strict
-// and no policy entries are configured). Call without e.mu.
-func (e *Engine) pickFallbackForChild(project *core.Project, reqModel string) (profileID, model, effort string, err error) {
+// threadPickSnapshots copies the minimal thread state PickProvider needs for
+// loadByAccount. Call without e.mu.
+func (e *Engine) threadPickSnapshots() []PickThread {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make([]PickThread, 0, len(e.threads))
+	for _, th := range e.threads {
+		out = append(out, PickThread{
+			ID:         th.ID,
+			Profile:    th.Profile,
+			Running:    th.Running,
+			Starting:   th.Starting,
+			Handover:   th.Handover != nil,
+			RunEndedAt: th.RunEndedAt,
+			ArchivedAt: th.ArchivedAt,
+		})
+	}
+	return out
+}
+
+// pickForChild runs host PickProvider for project (decision 0046 §3, §4.3;
+// decision 0047 group policy resolution) when starting an agent child thread.
+// Call without e.mu.
+func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID, model, effort string, err error) {
 	policy, group := e.resolveProjectPolicy(project)
 	if policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 {
 		return "", "", "", errors.New(providerDeniedReason("", nil, project, group, policy))
 	}
+	now := e.Now()
 	ps, hasProfiles := e.lookupProfiles()
-	byID := map[string]provider.Profile{}
+	if !hasProfiles {
+		seen := map[string]bool{}
+		for _, list := range [][]core.ProviderEntry{policy.Primary, policy.Fallback} {
+			for _, entry := range list {
+				if entry.Profile == "" || seen[entry.Profile] {
+					continue
+				}
+				seen[entry.Profile] = true
+				if e.ProfileExists != nil && !e.ProfileExists(entry.Profile) {
+					continue
+				}
+				ps = append(ps, provider.Profile{ID: entry.Profile})
+			}
+		}
+	}
+	byID := make(map[string]provider.Profile, len(ps))
 	for _, p := range ps {
 		byID[p.ID] = p
 	}
-	readyAllowed := func(id string) (provider.Profile, bool) {
-		if hasProfiles {
-			p, ok := byID[id]
-			if !ok || p.Unavailable != "" {
-				return provider.Profile{}, false
-			}
-			if !AllowedProvider(p, project, policy) {
-				return provider.Profile{}, false
-			}
-			return p, true
-		}
-		if e.ProfileExists != nil && !e.ProfileExists(id) {
-			return provider.Profile{}, false
-		}
-		p := provider.Profile{ID: id}
-		if !AllowedProvider(p, project, policy) {
-			return provider.Profile{}, false
-		}
-		return p, true
+	var snap []quota.Status
+	if e.QuotaSnapshot != nil {
+		snap = e.QuotaSnapshot()
 	}
+	quotas := e.EnrichQuota(snap)
+	inQuotas := make(map[string]bool, len(quotas))
+	for _, q := range quotas {
+		inQuotas[q.Profile] = true
+	}
+	for _, p := range ps {
+		if inQuotas[p.ID] {
+			continue
+		}
+		if out := e.knownOut(p.ID, now); out != nil {
+			u := out.Until.UTC()
+			quotas = append(quotas, quota.Status{
+				Profile:  p.ID,
+				Account:  e.accountOf(p.ID),
+				OutUntil: &u,
+			})
+		}
+	}
+	threads := e.threadPickSnapshots()
+	accounts := make(map[string]string, len(ps)+len(threads))
+	for _, p := range ps {
+		accounts[p.ID] = e.accountOf(p.ID)
+	}
+	for _, th := range threads {
+		if th.Profile != "" {
+			if _, ok := accounts[th.Profile]; !ok {
+				accounts[th.Profile] = e.accountOf(th.Profile)
+			}
+		}
+	}
+	effPolicy := policy
+	if !policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 && len(ps) > 0 {
+		prim := make([]core.ProviderEntry, 0, len(ps))
+		for _, p := range ps {
+			prim = append(prim, core.ProviderEntry{Profile: p.ID})
+		}
+		effPolicy.Primary = prim
+	}
+	res := PickProvider(PickInput{
+		Policy:   effPolicy,
+		Project:  project,
+		Profiles: ps,
+		Quotas:   quotas,
+		Threads:  threads,
+		Now:      now,
+		Accounts: accounts,
+	})
 	pickModel := func(p provider.Profile, entryModel string) string {
 		if reqModel != "" && (len(p.Models) == 0 || slices.Contains(p.Models, reqModel)) {
 			return reqModel
 		}
 		return entryModel
 	}
-	for _, list := range [][]core.ProviderEntry{policy.Primary, policy.Fallback} {
-		for _, entry := range list {
-			if p, ok := readyAllowed(entry.Profile); ok {
-				return entry.Profile, pickModel(p, entry.Model), entry.Effort, nil
-			}
-		}
-	}
-	if !policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 && hasProfiles {
-		for _, p := range ps {
-			if p.Unavailable == "" && AllowedProvider(p, project, policy) {
-				return p.ID, pickModel(p, ""), "", nil
-			}
-		}
+	if res.Found {
+		p := byID[res.Entry.Profile]
+		return res.Entry.Profile, pickModel(p, res.Entry.Model), res.Entry.Effort, nil
 	}
 	if project != nil && project.Name != "" {
+		if res.Reason != "" {
+			return "", "", "", fmt.Errorf("no allowed ready provider for %s on this host (%s)", project.Name, res.Reason)
+		}
 		return "", "", "", fmt.Errorf("no allowed ready provider for %s on this host", project.Name)
+	}
+	if res.Reason != "" {
+		return "", "", "", fmt.Errorf("no allowed ready provider on this host (%s)", res.Reason)
 	}
 	return "", "", "", errors.New("no allowed ready provider on this host")
 }

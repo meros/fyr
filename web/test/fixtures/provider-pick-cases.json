@@ -1,0 +1,479 @@
+{
+  "now": "2026-12-09T16:00:00Z",
+  "cases": [
+    {
+      "name": "primary-1-healthy-order",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5", "claude-sonnet-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5", "claude-sonnet-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 30, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 10, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-main" }, "resolvedModel": "claude-opus-5-5", "reason": "" }
+    },
+    {
+      "name": "primary-1-wins-balance-no-reason",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 70, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-main" }, "resolvedModel": "claude-opus-5-5", "reason": "" }
+    },
+    {
+      "name": "order-skips-hot-85",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 85, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 40, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Skipped Claude (main) (85% used)" }
+    },
+    {
+      "name": "order-all-hot-keeps-primary-1",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 90, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 88, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-main" }, "resolvedModel": "claude-opus-5-5", "reason": "" }
+    },
+    {
+      "name": "no-near-reset-discount",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 90, "resetsAt": "2026-12-09T16:15:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 40, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Skipped Claude (main) (90% used)" }
+    },
+    {
+      "name": "balance-pressure-beats-order",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 74, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 22, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Balanced to Claude (alt) · 22% vs 74% on Claude (main)" }
+    },
+    {
+      "name": "balance-hot-penalty-25",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 85, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 60, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [
+        { "id": "t1", "profile": "claude-alt", "running": true },
+        { "id": "t2", "profile": "claude-alt", "running": true },
+        { "id": "t3", "profile": "claude-alt", "running": true }
+      ],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Balanced to Claude (alt) · 60% vs 85% on Claude (main)" }
+    },
+    {
+      "name": "balance-load-beats-pressure",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 30, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 50, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [
+        { "id": "t1", "profile": "claude-main", "running": true },
+        { "id": "t2", "profile": "claude-main", "running": true }
+      ],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Balanced to Claude (alt) · idle vs 2 active on Claude (main)" }
+    },
+    {
+      "name": "balance-load-counts-starting-handover-recent-ended-and-shared-account",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-main-copy", "name": "Claude (main copy)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_shared111111", "updatedAt": "2026-12-09T15:55:00Z", "windows": [{ "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-main-copy", "kind": "anthropic-oauth", "account": "a_shared111111", "updatedAt": "2026-12-09T15:55:00Z", "windows": [{ "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:55:00Z", "windows": [{ "name": "5 h", "usedPct": 60, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [
+        { "id": "t_starting", "profile": "claude-main", "starting": "2026-12-09T15:59:30Z" },
+        { "id": "t_handover", "profile": "claude-main-copy", "handover": true },
+        { "id": "t_recent_ended", "profile": "claude-main", "runEndedAt": "2026-12-09T15:57:00Z" },
+        { "id": "t_archived_ignored", "profile": "claude-main", "running": true, "archivedAt": "2026-12-09T15:59:00Z" },
+        { "id": "t_before_reading_ignored", "profile": "claude-alt", "runEndedAt": "2026-12-09T15:54:00Z" },
+        { "id": "t_old_ended_ignored", "profile": "claude-alt", "runEndedAt": "2026-12-09T15:49:00Z" }
+      ],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Balanced to Claude (alt) · idle vs 3 active on Claude (main)" }
+    },
+    {
+      "name": "balance-tie-breaks-by-list-order",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 40, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 40, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-main" }, "resolvedModel": "claude-opus-5-5", "reason": "" }
+    },
+    {
+      "name": "balance-unknown-pressure-neutral-50",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-alt" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 30, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Balanced to Claude (alt) · 30% vs unknown on Claude (main)" }
+    },
+    {
+      "name": "primary-subscription-outranks-api-key",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "openrouter" }, { "profile": "claude-main" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "openrouter", "name": "OpenRouter", "models": ["gpt-5"], "defaultModel": "gpt-5", "authKind": "api-key" },
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "openrouter", "kind": "openrouter", "account": "a_or1111111111", "balance": { "amount": 50, "currency": "USD" } },
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 80, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-main" }, "resolvedModel": "claude-opus-5-5", "reason": "Preferred subscription Claude (main) over pay-per-token OpenRouter" }
+    },
+    {
+      "name": "api-key-zero-balance-ineligible",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "openrouter" }],
+        "fallback": [{ "profile": "deepseek" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "openrouter", "name": "OpenRouter", "models": ["gpt-5"], "defaultModel": "gpt-5", "authKind": "api-key" },
+        { "id": "deepseek", "name": "DeepSeek", "models": ["deepseek-chat"], "defaultModel": "deepseek-chat", "authKind": "api-key" }
+      ],
+      "quotas": [
+        { "profile": "openrouter", "kind": "openrouter", "account": "a_or1111111111", "balance": { "amount": 0, "currency": "USD" } },
+        { "profile": "deepseek", "kind": "deepseek", "account": "a_ds1111111111", "balance": { "amount": 12.5, "currency": "USD" } }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "deepseek" }, "resolvedModel": "deepseek-chat", "reason": "Skipped OpenRouter (no balance left)" }
+    },
+    {
+      "name": "expired-session-window-dropped-no-deadlock",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-token" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-token", "name": "Claude (token)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-token", "kind": "anthropic-oauth", "source": "session", "account": "a_tok111111111", "updatedAt": "2026-12-09T14:00:00Z", "windows": [{ "name": "5 h", "usedPct": 100, "resetsAt": "2026-12-09T16:00:00Z" }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-token" }, "resolvedModel": "claude-opus-5-5", "reason": "" }
+    },
+    {
+      "name": "session-nil-resetsat-dropped-after-6h",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-token" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-token", "name": "Claude (token)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-token", "kind": "anthropic-oauth", "source": "session", "account": "a_tok111111111", "updatedAt": "2026-12-09T09:30:00Z", "windows": [{ "name": "5 h", "usedPct": 100 }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-token" }, "resolvedModel": "claude-opus-5-5", "reason": "" }
+    },
+    {
+      "name": "session-nil-resetsat-kept-within-6h",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-token" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-token", "name": "Claude (token)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-token", "kind": "anthropic-oauth", "source": "session", "account": "a_tok111111111", "updatedAt": "2026-12-09T14:00:00Z", "windows": [{ "name": "5 h", "usedPct": 100 }] },
+        { "profile": "claude-alt", "kind": "anthropic-oauth", "account": "a_alt222222222", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" }] }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Skipped Claude (token) (at 100%)" }
+    },
+    {
+      "name": "agy-model-scoped-windows-gemini-unaffected-by-claude-gpt",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [
+          { "profile": "agy", "model": "claude-opus-5-5" },
+          { "profile": "agy", "model": "gemini-4-neon" }
+        ],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "agy", "name": "Antigravity", "models": ["gemini-4-neon", "claude-opus-5-5"], "defaultModel": "gemini-4-neon", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        {
+          "profile": "agy",
+          "kind": "agy",
+          "account": "a_agy111111111",
+          "updatedAt": "2026-12-09T15:58:00Z",
+          "windows": [
+            { "name": "5 h Gemini", "usedPct": 15, "resetsAt": "2026-12-09T19:00:00Z" },
+            { "name": "7 d Gemini", "usedPct": 25, "resetsAt": "2026-12-14T19:00:00Z" },
+            { "name": "5 h Claude & GPT", "usedPct": 100, "resetsAt": "2026-12-09T18:41:00Z" }
+          ]
+        }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "agy", "model": "gemini-4-neon" }, "resolvedModel": "gemini-4-neon", "reason": "Skipped Antigravity (claude-opus-5-5) (out of quota until 18:41)" }
+    },
+    {
+      "name": "claude-model-scoped-windows-sonnet-unaffected-by-opus-100",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [
+          { "profile": "claude-main", "model": "claude-opus-5-5" },
+          { "profile": "claude-main", "model": "claude-sonnet-5-5" }
+        ],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5", "claude-sonnet-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        {
+          "profile": "claude-main",
+          "kind": "anthropic-oauth",
+          "account": "a_main11111111",
+          "updatedAt": "2026-12-09T15:58:00Z",
+          "windows": [
+            { "name": "5 h", "usedPct": 20, "resetsAt": "2026-12-09T19:00:00Z" },
+            { "name": "7 d", "usedPct": 40, "resetsAt": "2026-12-14T19:00:00Z" },
+            { "name": "7 d Opus", "usedPct": 100, "resetsAt": "2026-12-09T18:41:00Z" },
+            { "name": "7 d Sonnet", "usedPct": 10, "resetsAt": "2026-12-14T19:00:00Z" }
+          ]
+        }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-main", "model": "claude-sonnet-5-5" }, "resolvedModel": "claude-sonnet-5-5", "reason": "Skipped Claude (main) (claude-opus-5-5) (out of quota until 18:41)" }
+    },
+    {
+      "name": "model-bucket-aware-out-until-allows-cool-gemini-bucket",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "agy", "model": "gemini-4-neon" }],
+        "fallback": [{ "profile": "openrouter" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "agy", "name": "Antigravity", "models": ["gemini-4-neon", "claude-opus-5-5"], "defaultModel": "gemini-4-neon", "authKind": "cli-login" },
+        { "id": "openrouter", "name": "OpenRouter", "models": ["gpt-5"], "defaultModel": "gpt-5", "authKind": "api-key" }
+      ],
+      "quotas": [
+        {
+          "profile": "agy",
+          "kind": "agy",
+          "account": "a_agy111111111",
+          "updatedAt": "2026-12-09T15:58:00Z",
+          "outUntil": "2026-12-09T18:41:00Z",
+          "windows": [
+            { "name": "5 h Gemini", "usedPct": 30, "resetsAt": "2026-12-09T19:00:00Z" },
+            { "name": "5 h Claude & GPT", "usedPct": 100, "resetsAt": "2026-12-09T18:41:00Z" }
+          ]
+        }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "agy", "model": "gemini-4-neon" }, "resolvedModel": "gemini-4-neon", "reason": "" }
+    },
+    {
+      "name": "model-bucket-aware-out-until-disqualifies-when-applicable-ge-95",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "agy", "model": "gemini-4-neon" }],
+        "fallback": [{ "profile": "openrouter" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "agy", "name": "Antigravity", "models": ["gemini-4-neon", "claude-opus-5-5"], "defaultModel": "gemini-4-neon", "authKind": "cli-login" },
+        { "id": "openrouter", "name": "OpenRouter", "models": ["gpt-5"], "defaultModel": "gpt-5", "authKind": "api-key" }
+      ],
+      "quotas": [
+        {
+          "profile": "agy",
+          "kind": "agy",
+          "account": "a_agy111111111",
+          "updatedAt": "2026-12-09T15:58:00Z",
+          "outUntil": "2026-12-09T18:41:00Z",
+          "windows": [
+            { "name": "5 h Gemini", "usedPct": 95, "resetsAt": "2026-12-09T19:00:00Z" },
+            { "name": "5 h Claude & GPT", "usedPct": 100, "resetsAt": "2026-12-09T18:41:00Z" }
+          ]
+        }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "openrouter" }, "resolvedModel": "gpt-5", "reason": "Skipped Antigravity (out of quota until 18:41)" }
+    },
+    {
+      "name": "fallback-strict-stored-order-when-no-primary-eligible",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }, { "profile": "claude-down" }],
+        "fallback": [{ "profile": "agy", "effort": "medium" }, { "profile": "openrouter" }],
+        "pickMode": "balance"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-down", "name": "Claude (down)", "models": ["claude-opus-5-5"], "unavailable": "needs login", "authKind": "cli-login" },
+        { "id": "agy", "name": "Antigravity", "models": ["gemini-4-neon"], "defaultModel": "gemini-4-neon", "authKind": "cli-login" },
+        { "id": "openrouter", "name": "OpenRouter", "models": ["gpt-5"], "defaultModel": "gpt-5", "authKind": "api-key" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "outUntil": "2026-12-09T18:41:00Z", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h", "usedPct": 40, "resetsAt": "2026-12-09T18:41:00Z" }] },
+        { "profile": "agy", "kind": "agy", "account": "a_agy111111111", "updatedAt": "2026-12-09T15:58:00Z", "windows": [{ "name": "5 h Gemini", "usedPct": 90, "resetsAt": "2026-12-09T19:00:00Z" }] },
+        { "profile": "openrouter", "kind": "openrouter", "account": "a_or1111111111", "balance": { "amount": 50, "currency": "USD" } }
+      ],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "agy", "effort": "medium" }, "resolvedModel": "gemini-4-neon", "reason": "Skipped Claude (main) (out of quota until 18:41)" }
+    },
+    {
+      "name": "projects-restriction-skips-disallowed-primary",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "other-only" }, { "profile": "claude-alt" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "other-only", "name": "Other Only", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login", "projects": ["p_other"] },
+        { "id": "claude-alt", "name": "Claude (alt)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" }
+      ],
+      "quotas": [],
+      "threads": [],
+      "want": { "found": true, "entry": { "profile": "claude-alt" }, "resolvedModel": "claude-opus-5-5", "reason": "Skipped Other Only (not allowed for this project)" }
+    },
+    {
+      "name": "all-ineligible-returns-not-found",
+      "project": { "id": "p_acme", "name": "acme" },
+      "policy": {
+        "primary": [{ "profile": "claude-main" }],
+        "fallback": [{ "profile": "claude-down" }],
+        "pickMode": "order"
+      },
+      "profiles": [
+        { "id": "claude-main", "name": "Claude (main)", "models": ["claude-opus-5-5"], "defaultModel": "claude-opus-5-5", "authKind": "cli-login" },
+        { "id": "claude-down", "name": "Claude (down)", "models": ["claude-opus-5-5"], "unavailable": "needs login", "authKind": "cli-login" }
+      ],
+      "quotas": [
+        { "profile": "claude-main", "kind": "anthropic-oauth", "account": "a_main11111111", "outUntil": "2026-12-09T18:41:00Z" }
+      ],
+      "threads": [],
+      "want": { "found": false, "entry": { "profile": "" }, "resolvedModel": "", "reason": "Claude (main) is out of quota until 18:41" }
+    }
+  ]
+}
