@@ -8,7 +8,8 @@ import type { PickOptions } from "./folder-picker.tsx";
 import { multiHost, pickerStart, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { asObject, parseJson } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
-import { findProject, localProject, memberOn, newThreadFolder, projectDefaults, projectRecords, recordOf, startProject } from "./projects.ts";
+import { effectiveProviders, findProject, localProject, memberOn, newThreadFolder, projectDefaults, projectRecords, recordOf, startProject } from "./projects.ts";
+import { strictEmptyError } from "./provider-policy.ts";
 import type { Profile, Project } from "./types.ts";
 import { sendArgs, type Chip } from "./attach.ts";
 import { baseName } from "./paths.ts";
@@ -208,9 +209,11 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
   } else own = !!f.hand?.project; // No project stays No project
   // A project the change of host assigned is not the owner's pick: the way back must not blame them for it.
   next = { ...next, hand: { ...f.hand, project: own }, reset: mine ? "" : hostResetNote(f, next, ctx) };
-  const there = forProject(profilesOn(ctx, host), currentProject(next, ctx));
-  if (!there.length) return next;
-  return { ...next, ...profileFor(currentProject(next, ctx), there, f, last) };
+  const hostPs = profilesOn(ctx, host);
+  const curPr = currentProject(next, ctx);
+  const there = forProject(hostPs, curPr);
+  if (!there.length) return emptyProfileState(next, curPr, hostPs.length > 0);
+  return { ...next, ...profileFor(curPr, there, f, last) };
 }
 
 /** V0.dialogs-review (12): what the move from `f` to `next` (another host) dropped of the owner's own picks, in one
@@ -230,11 +233,29 @@ export function formProfiles(f: NewThreadForm, ctx: FormCtx): Profile[] {
   return forProject(profilesOn(ctx, formHost(f, ctx)), currentProject(f, ctx));
 }
 
-/** The providers offered to a project: those with no project limit and those that name it. No project (scratch) is
- *  offered only the unlimited. */
-export function forProject(ps: Profile[], pr: Pick<Project, "id" | "rid"> | undefined): Profile[] {
+/** The providers offered to a project: those with no project limit and those that name it, intersected with the
+ *  project's Strict policy when enabled (decision 0046, V0.provider-policy). Fail-closed when Strict is true and both
+ *  lists are empty. No project (scratch) is offered only the unlimited. */
+export function forProject(ps: Profile[], pr: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort"> | undefined): Profile[] {
   const id = pr?.rid ?? pr?.id; // the host's own id of the project
-  return ps.filter((p) => !p.projects?.length || (!!id && p.projects.includes(id)));
+  const pol = pr ? effectiveProviders(pr) : undefined;
+  const allowedIds = pol?.strict ? new Set([...pol.primary, ...pol.fallback].map((e) => e.profile)) : null;
+  return ps.filter((p) => {
+    if (p.projects?.length && (!id || !p.projects.includes(id))) return false;
+    if (allowedIds && !allowedIds.has(p.id)) return false;
+    return true;
+  });
+}
+
+/** Fail-closed profile reset when no providers are offered to `pr` (decision 0046, V0.provider-policy).
+ *  Leaves loading state alone when the host has sent no profiles yet and strict-empty does not apply. */
+function emptyProfileState(f: NewThreadForm, pr: Project | undefined, hostHasProfiles: boolean): NewThreadForm {
+  const strictErr = strictEmptyError(pr);
+  if (strictErr) return { ...f, profile: "", model: "", effortPick: "", note: `${strictErr}.` };
+  if (hostHasProfiles) {
+    return { ...f, profile: "", model: "", effortPick: "", note: pr ? `No allowed providers for ${pr.name} on this host.` : "No allowed providers on this host." };
+  }
+  return f;
 }
 
 /** V0.42, V0.63: where the thread starts. */
@@ -265,11 +286,12 @@ function profileFor(pr: Project | undefined, there: Profile[], current: { profil
   return fell({ profile: first?.id ?? "", model: defaultModel(first) });
 }
 
-/** V0.model-choice (#23): why a project's default provider is not used: it cannot run, or this host has no such
- *  provider; "" when the project has no default. */
+/** V0.model-choice (#23), decision 0046: why a project's default provider is not used: it cannot run, or this host has
+ *  no such provider; "" when the project has no default. */
 function defaultNote(pr: Project, there: Profile[]): string {
-  if (!pr.profile) return "";
-  const p = there.find((x) => x.id === pr.profile);
+  const first = effectiveProviders(pr).primary[0]?.profile ?? pr.profile;
+  if (!first) return "";
+  const p = there.find((x) => x.id === first);
   if (!p) return `${pr.name}'s default provider is not on this host`;
   return p.unavailable ? `${pr.name}'s default, ${p.name}, cannot run (${p.unavailable.replace(/\.$/, "")})` : "";
 }
@@ -293,8 +315,11 @@ export function settleForm(f: NewThreadForm, ctx: FormCtx, filterId: string | nu
     out = pr ? chooseProject(out, pr, ctx, last) : { ...out, projectId: undefined };
   }
   if (!out.profile) {
-    const there = formProfiles(out, ctx);
-    if (there.length) out = { ...out, ...profileFor(currentProject(out, ctx), there, out, last) };
+    const curPr = currentProject(out, ctx);
+    const hostPs = profilesOn(ctx, formHost(out, ctx));
+    const there = forProject(hostPs, curPr);
+    if (there.length) out = { ...out, ...profileFor(curPr, there, out, last) };
+    else out = emptyProfileState(out, curPr, hostPs.length > 0);
   }
   return out;
 }
@@ -304,8 +329,9 @@ export function chooseProject(f: NewThreadForm, pr: Project | null, ctx: FormCtx
   // V0.139: a project of another host (a filter, a deep link) moves the thread's host to it.
   const host = pr?.hostId ?? f.host;
   const next: NewThreadForm = { ...f, picking: false, creating: null, projectId: pr?.id, picked: "", reset: "", ...(host ? { host } : {}) };
-  const there = forProject(profilesOn(ctx, host), pr ?? undefined);
-  if (!there.length) return next;
+  const hostPs = profilesOn(ctx, host);
+  const there = forProject(hostPs, pr ?? undefined);
+  if (!there.length) return emptyProfileState(next, pr ?? undefined, hostPs.length > 0);
   return { ...next, ...profileFor(pr ?? undefined, there, f, last) };
 }
 

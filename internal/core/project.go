@@ -23,8 +23,12 @@ type Project struct {
 	Model   string `json:"model,omitempty"`
 	// Effort is the default effort of a new thread here, when its model takes
 	// one (V0.model-choice); "" leaves it to the provider.
-	Effort string     `json:"effort,omitempty"`
-	Quiet  QuietHours `json:"quiet,omitempty"` // quiet hours (V0.46): a list of windows
+	Effort string `json:"effort,omitempty"`
+	// Providers is the project's host-local provider policy (decision 0046,
+	// V0.provider-policy): ordered Primary and Fallback tiers and fail-closed
+	// Strict isolation. nil falls back to legacy Profile/Model/Effort.
+	Providers *ProviderPolicy `json:"providers,omitempty"`
+	Quiet     QuietHours      `json:"quiet,omitempty"` // quiet hours (V0.46): a list of windows
 	// QuietNow is the end of a quiet stretch the owner started by hand
 	// (V0.quiet-now): the project is quiet from then until this time, joined
 	// with the windows of Quiet that hold or follow on. A time passed is off.
@@ -86,6 +90,133 @@ const (
 	PriorityHigh = "high"
 	PriorityLow  = "low"
 )
+
+// ProviderEntry is one provider (with optional model and effort overrides) in
+// a project's provider policy (decision 0046, V0.provider-policy).
+type ProviderEntry struct {
+	Profile string `json:"profile"`
+	Model   string `json:"model,omitempty"`  // "" = provider's default
+	Effort  string `json:"effort,omitempty"` // "" = provider's default
+}
+
+// ProviderPolicy configures ordered Primary and Fallback tiers, selection mode,
+// automatic quota fallback, and fail-closed Strict isolation on this host
+// (decision 0046, V0.provider-policy).
+type ProviderPolicy struct {
+	// Primary: ordered preferred providers for new threads (and tried first on fallback).
+	Primary []ProviderEntry `json:"primary,omitempty"`
+	// Fallback: ordered secondary providers used only when no Primary entry is eligible.
+	Fallback []ProviderEntry `json:"fallback,omitempty"`
+	// PickMode for new threads across Primary: "" ("order") or "balance".
+	PickMode string `json:"pickMode,omitempty"`
+	// QuotaFallback for running/waiting threads on quota stop: "" ("off") or "auto".
+	QuotaFallback string `json:"quotaFallback,omitempty"`
+	// AllowPaidFallback: explicit opt-in required for QuotaFallback="auto" to move onto an APIKey provider.
+	AllowPaidFallback bool `json:"allowPaidFallback,omitempty"`
+	// Strict: fail-closed restriction — only providers listed in Primary or Fallback are allowed.
+	Strict bool `json:"strict,omitempty"`
+}
+
+// ProviderPolicy modes (decision 0046, V0.provider-policy).
+const (
+	PickModeOrder   = "order"
+	PickModeBalance = "balance"
+
+	QuotaFallbackOff  = "off"
+	QuotaFallbackAuto = "auto"
+)
+
+// EffectiveProviders returns the project's effective provider policy (decision
+// 0046, V0.provider-policy). When Providers is nil and legacy Profile is set,
+// it resolves as a single Primary entry so existing projects behave unchanged.
+func (p *Project) EffectiveProviders() ProviderPolicy {
+	if p == nil {
+		return ProviderPolicy{}
+	}
+	if p.Providers != nil {
+		return *p.Providers
+	}
+	if p.Profile != "" {
+		return ProviderPolicy{
+			Primary: []ProviderEntry{{Profile: p.Profile, Model: p.Model, Effort: p.Effort}},
+		}
+	}
+	return ProviderPolicy{}
+}
+
+// ContainsProfile reports whether profileID appears in Primary or Fallback.
+func (pol ProviderPolicy) ContainsProfile(profileID string) bool {
+	if profileID == "" {
+		return false
+	}
+	for _, e := range pol.Primary {
+		if e.Profile == profileID {
+			return true
+		}
+	}
+	for _, e := range pol.Fallback {
+		if e.Profile == profileID {
+			return true
+		}
+	}
+	return false
+}
+
+// IsEmpty reports whether no entries or flags are configured on pol.
+func (pol ProviderPolicy) IsEmpty() bool {
+	return len(pol.Primary) == 0 && len(pol.Fallback) == 0 &&
+		pol.PickMode == "" && pol.QuotaFallback == "" &&
+		!pol.AllowPaidFallback && !pol.Strict
+}
+
+// Validate checks and normalizes pol (decision 0046, V0.provider-policy):
+// rejects empty Profile entries, duplicate (Profile, Model, Effort) tuples
+// across Primary and Fallback, and unknown PickMode or QuotaFallback values.
+func (pol *ProviderPolicy) Validate() error {
+	switch pol.PickMode {
+	case "", PickModeOrder:
+		pol.PickMode = ""
+	case PickModeBalance:
+	default:
+		return reject(RejectBadArgs, "pickMode must be order or balance")
+	}
+	switch pol.QuotaFallback {
+	case "", QuotaFallbackOff:
+		pol.QuotaFallback = ""
+	case QuotaFallbackAuto:
+	default:
+		return reject(RejectBadArgs, "quotaFallback must be off or auto")
+	}
+	seen := map[ProviderEntry]bool{}
+	clean := func(list []ProviderEntry) ([]ProviderEntry, error) {
+		if len(list) == 0 {
+			return nil, nil
+		}
+		out := make([]ProviderEntry, 0, len(list))
+		for _, e := range list {
+			e.Profile = strings.TrimSpace(e.Profile)
+			e.Model = strings.TrimSpace(e.Model)
+			e.Effort = strings.TrimSpace(e.Effort)
+			if e.Profile == "" {
+				return nil, reject(RejectBadArgs, "each provider entry needs a profile")
+			}
+			if seen[e] {
+				return nil, reject(RejectBadArgs, "duplicate provider entry %q", e.Profile)
+			}
+			seen[e] = true
+			out = append(out, e)
+		}
+		return out, nil
+	}
+	var err error
+	if pol.Primary, err = clean(pol.Primary); err != nil {
+		return err
+	}
+	if pol.Fallback, err = clean(pol.Fallback); err != nil {
+		return err
+	}
+	return nil
+}
 
 // ValidPriority reports whether s is a project priority: high, low, or ""
 // (normal; "normal" is accepted and stored as "").
@@ -422,14 +553,72 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		}
 		p.Icon = ic
 	}
+	_, hasProviders := a["providers"]
+	if hasProviders { // decision 0046, V0.provider-policy: host-local provider policy
+		raw := a["providers"]
+		if raw == nil {
+			p.Providers = nil
+			p.Profile, p.Model, p.Effort = "", "", ""
+		} else {
+			var pol ProviderPolicy
+			b, err := json.Marshal(raw)
+			if err != nil {
+				return Result{}, reject(RejectBadArgs, "providers must be an object")
+			}
+			if err := json.Unmarshal(b, &pol); err != nil {
+				return Result{}, reject(RejectBadArgs, "providers must be {primary?, fallback?, pickMode?, quotaFallback?, allowPaidFallback?, strict?}")
+			}
+			if err := pol.Validate(); err != nil {
+				return Result{}, err
+			}
+			if pol.IsEmpty() {
+				p.Providers = nil
+				p.Profile, p.Model, p.Effort = "", "", ""
+			} else {
+				p.Providers = &pol
+				if len(pol.Primary) > 0 {
+					p.Profile, p.Model, p.Effort = pol.Primary[0].Profile, pol.Primary[0].Model, pol.Primary[0].Effort
+				} else {
+					p.Profile, p.Model, p.Effort = "", "", ""
+				}
+			}
+		}
+	}
+	legacyChanged := false
 	if v, ok := a["profile"].(string); ok {
 		p.Profile = v
+		legacyChanged = true
 	}
 	if v, ok := a["model"].(string); ok {
 		p.Model = v
+		legacyChanged = true
 	}
 	if v, ok := a["effort"].(string); ok {
 		p.Effort = v
+		legacyChanged = true
+	}
+	if legacyChanged && !hasProviders && p.Providers != nil {
+		// Keep Providers in sync with legacy single-entry edits.
+		pol := *p.Providers
+		if p.Profile == "" {
+			if len(pol.Primary) > 1 {
+				pol.Primary = pol.Primary[1:]
+			} else {
+				pol.Primary = nil
+			}
+		} else if len(pol.Primary) > 0 {
+			pol.Primary[0] = ProviderEntry{Profile: p.Profile, Model: p.Model, Effort: p.Effort}
+		} else {
+			pol.Primary = []ProviderEntry{{Profile: p.Profile, Model: p.Model, Effort: p.Effort}}
+		}
+		if err := pol.Validate(); err != nil {
+			return Result{}, err
+		}
+		if pol.IsEmpty() {
+			p.Providers = nil
+		} else {
+			p.Providers = &pol
+		}
 	}
 	if raw, ok := a["quiet"]; ok {
 		var qs QuietHours

@@ -249,6 +249,12 @@ func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Ti
 	p.Quiet = slices.Clone(cur.Quiet)
 	p.By = maps.Clone(cur.By)
 	p.Playbook = slices.Clone(cur.Playbook)
+	if cur.Providers != nil {
+		cp := *cur.Providers
+		cp.Primary = slices.Clone(cur.Providers.Primary)
+		cp.Fallback = slices.Clone(cur.Providers.Fallback)
+		p.Providers = &cp
+	}
 	res, err = k.Reduce(Rec{P: &p}, in, now)
 	if err != nil {
 		return nil, nil, Result{}, asRejection(err)

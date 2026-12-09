@@ -18,6 +18,7 @@
       },
       "configDir": "x",
       "cli": "x",
+      "authKind": "x",
       "unavailable": "x",
       "modelCaps": [
         {
@@ -43,6 +44,7 @@
     "[].quota",
     "[].configDir",
     "[].cli",
+    "[].authKind",
     "[].unavailable",
     "[].modelCaps",
     "[].modelCaps[].name",

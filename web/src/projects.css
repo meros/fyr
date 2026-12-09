@@ -158,6 +158,20 @@ button.ptag{padding:0}
 .pbstate.ok::before{background:var(--calm)}
 .pbstate.ask::before{background:var(--beam-icon,var(--harbour))}
 .pbstate.bad::before{background:var(--signal-ink)}
+
+/* Decision 0046, V0.provider-policy: Primary/Fallback provider policy subsections in ProjectEditor */
+.ppol-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ppol-more{font:inherit}
+.ppol-entry{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.ppol-selects{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;min-width:0}
+.ppol-selects select{width:100%;min-width:0}
+.ppol-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.ppol-meta .tag{margin-left:0}
+.ppol-acts{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.ppol-addbar{padding:8px 14px;border-bottom:1px solid var(--line)}
+.set.phone .ppol-selects{grid-template-columns:minmax(0,1fr)}
+.set.phone .ppol-addbar{padding:10px 14px}
+.set.phone .ppol-addbar .lnk{min-height:44px;display:inline-flex;align-items:center}
 .pbnote{display:block;margin-top:4px;padding:4px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink);font:var(--t-mono);overflow-wrap:anywhere;white-space:pre-wrap}
 .pbe .sbar .btn.pbrm{border-color:transparent;background:none;box-shadow:none;color:var(--ink-muted)}
 @media (hover:hover){.pbe .sbar .btn.pbrm:hover{color:var(--signal-ink);background:var(--sunken)}}

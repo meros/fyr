@@ -3,7 +3,7 @@
 import { hostUrl } from "./urls.ts";
 import { tildePath } from "./paths.ts";
 import { bare } from "./hostfeed.ts";
-import type { NewProjectDraft, Profile, Project, ProjectIconSpec, QuietHours, SetupField, Thread } from "./types.ts";
+import type { NewProjectDraft, Profile, Project, ProjectIconSpec, ProviderEntry, ProviderPolicy, QuietHours, SetupField, Thread } from "./types.ts";
 import { effortsFor } from "./providers.ts";
 import { cleanWindow } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
@@ -253,13 +253,39 @@ export function matchProjects(projects: Project[], query: string): Project[] {
 /** The remembered inbox filter (per device). */
 export const FILTER_KEY = "fyr.projectFilter";
 
-/** Picking a project fills the folder with its folder here and its default profile and model (V0.23). */
+/** Decision 0046, V0.provider-policy: resolve a project's effective provider policy.
+ *  When `providers` is absent and legacy `profile` is set, resolves as a single Primary entry. */
+export function effectiveProviders(pr: Pick<Project, "providers" | "profile" | "model" | "effort"> | undefined): ProviderPolicy & { primary: ProviderEntry[]; fallback: ProviderEntry[] } {
+  if (!pr) return { primary: [], fallback: [] };
+  if (pr.providers) {
+    return { ...pr.providers, primary: pr.providers.primary ?? [], fallback: pr.providers.fallback ?? [] };
+  }
+  if (pr.profile) {
+    return {
+      primary: [{ profile: pr.profile, ...(pr.model ? { model: pr.model } : {}), ...(pr.effort ? { effort: pr.effort } : {}) }],
+      fallback: [],
+    };
+  }
+  return { primary: [], fallback: [] };
+}
+
+/** Picking a project fills the folder with its folder here and its default profile and model (V0.23, decision 0046). */
 export function projectDefaults(pr: Project, profiles: Profile[]): { cwd?: string; profile?: string; model?: string; effort?: string } {
-  const prof = profiles.find((x) => x.id === pr.profile);
-  const model = prof ? (pr.model && prof.models.includes(pr.model) ? pr.model : (prof.defaultModel ?? prof.models[0])) : undefined;
-  // V0.model-choice: the project's effort, when its model takes it
-  const effort = prof && model && pr.effort && effortsFor(prof, model).includes(pr.effort) ? pr.effort : undefined;
-  return { cwd: pr.folder || undefined, profile: prof?.id, model, ...(effort ? { effort } : {}) };
+  const pol = effectiveProviders(pr);
+  const all = [...pol.primary, ...pol.fallback];
+  const pick = (requireReady: boolean) => {
+    for (const entry of all) {
+      const prof = profiles.find((x) => x.id === entry.profile);
+      if (!prof) continue;
+      if (requireReady && prof.unavailable) continue;
+      const model = entry.model && prof.models.includes(entry.model) ? entry.model : (prof.defaultModel ?? prof.models[0]);
+      // V0.model-choice: the project's effort, when its model takes it
+      const effort = model && entry.effort && effortsFor(prof, model).includes(entry.effort) ? entry.effort : undefined;
+      return { cwd: pr.folder || undefined, profile: prof.id, model, ...(effort ? { effort } : {}) };
+    }
+    return null;
+  };
+  return pick(true) ?? pick(false) ?? { cwd: pr.folder || undefined, profile: undefined, model: undefined };
 }
 
 // ---- V0.30: one picker, one create step ----
@@ -403,6 +429,8 @@ interface ProjectFields {
   model: string;
   /** V0.model-choice */
   effort: string;
+  /** Decision 0046, V0.provider-policy */
+  providers: ProviderPolicy | null;
   quiet: QuietHours[];
   /** V0.quiet-now: the end of the quiet stretch started by hand, or null to end it */
   quietNow: string | null;
@@ -412,7 +440,7 @@ interface ProjectFields {
   agentSettle: AgentSettle;
   toolApproval: ToolApproval;
 }
-type ProjectFieldPatch = { toolApproval?: "auto" | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null };
+type ProjectFieldPatch = { toolApproval?: "auto" | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null };
 
 /** V0.project-priority: a project's priority as the page shows it; normal is stored as none. */
 export type ProjectPriority = "high" | "normal" | "low";
@@ -454,6 +482,8 @@ export function patchFor<K extends keyof ProjectFields>(field: K, value: Project
       return { name: (value as string).trim() };
     case "profile":
       return { profile: value as string, model: "", effort: "" };
+    case "providers":
+      return { providers: (value as ProviderPolicy | null) ?? null };
     case "quiet": {
       const q = value as QuietHours[];
       return { quiet: q.length ? q.map(cleanWindow) : null };

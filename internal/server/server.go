@@ -538,6 +538,9 @@ func (s *Server) profiles() []provider.Profile {
 	out := make([]provider.Profile, 0, len(src))
 	for _, p := range src {
 		p.Env = nil
+		if p.AuthKind == "" && p.Auth.Kind != "" {
+			p.AuthKind = string(p.Auth.Kind)
+		}
 		out = append(out, p)
 	}
 	return out

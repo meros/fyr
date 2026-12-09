@@ -2,11 +2,11 @@
 import { type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { HostInfo } from "./hosts.ts";
-import type { Profile, Project, QuietHours, Thread } from "./types.ts";
+import type { Profile, Project, ProviderPolicy, QuietHours, Thread } from "./types.ts";
 import type { ArchiveInfo } from "./archived.ts";
 import { quietList, quietNote, quietSaver } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
-import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, priorityOf, type ProjectPriority, agentSettleLine, agentSettleOf, type AgentSettle, toolApprovalLine, toolApprovalOf, type ToolApproval, setByAgent, setupLine, colorName, colorVar, monogram, projectDefaults, resolveIcon } from "./projects.ts";
+import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, priorityOf, type ProjectPriority, agentSettleLine, agentSettleOf, type AgentSettle, toolApprovalLine, toolApprovalOf, type ToolApproval, setByAgent, setupLine, colorName, colorVar, monogram, resolveIcon } from "./projects.ts";
 import { tildePath } from "./paths.ts";
 import { Group, Row, SaveField, Seg, SetContext, Switch, useSet } from "./settings/settings-rows.tsx";
 import { useFolderPick } from "./folder-picker.tsx";
@@ -16,12 +16,11 @@ import { HostTabs } from "./host-tabs-ui.tsx";
 import { hostChip } from "./hosts.ts";
 import { deleteProjectAsk } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
-import { effortsFor, offLabel, projectModelOff } from "./providers.ts";
-import { modelName } from "./model-choice.ts";
 import { useApi } from "./api-context.ts";
 import { LinkRows, type ProjectLinking } from "./project-linking.tsx";
 import { SetBy, ProjectIcon } from "./project-ui.tsx";
 import { QuietGroup } from "./quiet-ui.tsx";
+import { ProjectProvidersEditor } from "./provider-policy-ui.tsx";
 import { PlaybookGroup } from "./playbook-ui.tsx";
 
 const ICON_GRID = Object.keys(LINE_ICONS);
@@ -32,6 +31,9 @@ export interface ProjectPatch {
   icon?: { kind: string; value: string };
   profile?: string;
   model?: string;
+  effort?: string;
+  /** Decision 0046, V0.provider-policy: host-local provider policy; null clears it */
+  providers?: ProviderPolicy | null;
   /** V0.46: quiet hours, a list of windows (decision 0014 addendum); null turns them off */
   quiet?: QuietHours[] | null;
   /** V0.quiet-now: the end of a quiet stretch started by hand (RFC 3339); null ends it */
@@ -181,8 +183,6 @@ function ProjectEditorBody({ project, profiles, now, onSave, onSetFolder, onDele
   useEffect(() => () => saver.current.flush(), []);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const prof = profiles.find((p) => p.id === (project.profile ?? ""));
-  const defEfforts = prof ? effortsFor(prof, projectDefaults(project, profiles).model ?? "") : [];
   const preview: Project = { ...project, color: shownColor };
 
   const upload = async (f: File | undefined) => {
@@ -373,39 +373,7 @@ function ProjectEditorBody({ project, profiles, now, onSave, onSetFolder, onDele
             </button>
           }
         />
-        <Row
-          title="Default provider, model and effort"
-          desc="What a new thread here starts with."
-          error={errs.defaults ?? projectModelOff(project, profiles)}
-          stack
-          class="two"
-          end={
-            <>
-              <select aria-label="Default provider" value={project.profile ?? ""} disabled={env.readOnly} onChange={(e) => void save("defaults", patchFor("profile", (e.target as HTMLSelectElement).value))}>
-                <option value="">None</option>
-                {profiles.map((p) => (
-                  <option value={p.id}>{p.name}</option>
-                ))}
-              </select>
-              <select aria-label="Default model" value={project.model ?? ""} disabled={!prof || env.readOnly} onChange={(e) => void save("defaults", patchFor("model", (e.target as HTMLSelectElement).value))}>
-                <option value="">{prof ? "The provider's default" : "None"}</option>
-                {prof && project.model && !prof.models.includes(project.model) && <option value={project.model}>{offLabel(project.model)}</option>}
-                {(prof?.models ?? []).map((m) => (
-                  <option value={m}>{modelName(prof, m)}</option>
-                ))}
-              </select>
-              {/* V0.model-choice (#23): the default effort, only for a model that takes one */}
-              {defEfforts.length > 0 && (
-                <select aria-label="Default effort" value={project.effort ?? ""} disabled={env.readOnly} onChange={(e) => void save("defaults", patchFor("effort", (e.target as HTMLSelectElement).value))}>
-                  <option value="">The provider's default</option>
-                  {defEfforts.map((x) => (
-                    <option value={x}>{x}</option>
-                  ))}
-                </select>
-              )}
-            </>
-          }
-        />
+        <ProjectProvidersEditor project={project} profiles={profiles} error={errs.defaults} onSave={(patch) => save("defaults", patch)} />
       </Group>
       {/* V0.settings-ia: the two things Fyr does here without asking, named as Settings → Automation names them */}
       <Group title="Without asking" label="Without asking">

@@ -1,0 +1,443 @@
+// Decision 0046, V0.provider-policy: progressive-disclosure ProviderPolicy editor
+// shared by desktop Settings and the phone project screen (inside New threads).
+import { useEffect, useState } from "preact/hooks";
+import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types.ts";
+import type { ProjectPatch } from "./project-editor.tsx";
+import { effectiveProviders, patchFor, projectDefaults } from "./projects.ts";
+import {
+  addPolicyEntry,
+  entryKey,
+  hasDuplicateEntry,
+  isPayPerToken,
+  isPolicyExpanded,
+  movePolicyEntry,
+  policyPatch,
+  removePolicyEntry,
+  reorderPolicyTierByKeys,
+  suggestNextProfile,
+  updatePolicyEntry,
+  type ProviderTier,
+} from "./provider-policy.ts";
+import { effortsFor, offLabel, projectModelOff } from "./providers.ts";
+import { modelName } from "./model-choice.ts";
+import { Row, Switch, useSet } from "./settings/settings-rows.tsx";
+import { Grip, MoveControls, ReorderButton, useReorder, type Reorder } from "./reorder-ui.tsx";
+
+export interface ProjectProvidersEditorProps {
+  project: Project;
+  profiles: Profile[];
+  error?: string | null;
+  onSave(patch: ProjectPatch): Promise<string | null>;
+}
+
+interface AddDraft {
+  tier: ProviderTier;
+  profile: string;
+  model: string;
+  effort: string;
+}
+
+export function ProjectProvidersEditor({ project, profiles, error, onSave }: ProjectProvidersEditorProps) {
+  const env = useSet();
+  const policy = effectiveProviders(project);
+  const hasExpanded = isPolicyExpanded(policy);
+  const [expanded, setExpanded] = useState(false);
+  const [adding, setAdding] = useState<AddDraft | null>(null);
+  const [reoPrimary, setReoPrimary] = useState(false);
+  const [reoFallback, setReoFallback] = useState(false);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExpanded(false);
+    setAdding(null);
+    setReoPrimary(false);
+    setReoFallback(false);
+    setLocalErr(null);
+  }, [project.id]);
+
+  const savePolicy = async (next: ProviderPolicy): Promise<string | null> => {
+    setLocalErr(null);
+    return onSave(patchFor("providers", policyPatch(next)));
+  };
+
+  const primaryKeys = policy.primary.map(entryKey);
+  const fallbackKeys = policy.fallback.map(entryKey);
+  const roPrimary = useReorder(primaryKeys, (next) => savePolicy(reorderPolicyTierByKeys(policy, "primary", next)));
+  const roFallback = useReorder(fallbackKeys, (next) => savePolicy(reorderPolicyTierByKeys(policy, "fallback", next)));
+
+  const showExpanded = hasExpanded || expanded;
+
+  if (!showExpanded) {
+    const first = policy.primary[0];
+    const selectedProfile = first?.profile ?? project.profile ?? "";
+    const selectedModel = first?.model ?? project.model ?? "";
+    const selectedEffort = first?.effort ?? project.effort ?? "";
+    const prof = profiles.find((p) => p.id === selectedProfile);
+    const defEfforts = prof ? effortsFor(prof, projectDefaults(project, profiles).model ?? "") : [];
+    const modelErr = error ?? projectModelOff(project, profiles);
+    return (
+      <Row
+        title={
+          <>
+            Default provider, model and effort
+            {isPayPerToken(prof) && <span class="tag">Pay per token</span>}
+          </>
+        }
+        desc={
+          <>
+            What a new thread here starts with.
+            {!env.readOnly && (
+              <>
+                {" "}
+                <button type="button" class="lnk ppol-more" onClick={() => setExpanded(true)}>
+                  Add another provider…
+                </button>
+              </>
+            )}
+          </>
+        }
+        error={modelErr}
+        stack
+        class="two"
+        end={
+          <>
+            <select aria-label="Default provider" value={selectedProfile} disabled={env.readOnly} onChange={(e) => void onSave(patchFor("profile", (e.target as HTMLSelectElement).value))}>
+              <option value="">None</option>
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Default model" value={selectedModel} disabled={!prof || env.readOnly} onChange={(e) => void onSave(patchFor("model", (e.target as HTMLSelectElement).value))}>
+              <option value="">{prof ? "The provider's default" : "None"}</option>
+              {prof && selectedModel && !prof.models.includes(selectedModel) && <option value={selectedModel}>{offLabel(selectedModel)}</option>}
+              {(prof?.models ?? []).map((m) => (
+                <option key={m} value={m}>
+                  {modelName(prof, m)}
+                </option>
+              ))}
+            </select>
+            {/* V0.model-choice (#23): the default effort, only for a model that takes one */}
+            {defEfforts.length > 0 && (
+              <select aria-label="Default effort" value={selectedEffort} disabled={env.readOnly} onChange={(e) => void onSave(patchFor("effort", (e.target as HTMLSelectElement).value))}>
+                <option value="">The provider's default</option>
+                {defEfforts.map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </select>
+            )}
+          </>
+        }
+      />
+    );
+  }
+
+  const startAdd = (tier: ProviderTier) => {
+    setLocalErr(null);
+    setAdding({ tier, profile: suggestNextProfile(policy, profiles), model: "", effort: "" });
+  };
+
+  const commitAdd = async () => {
+    if (!adding) return;
+    const res = addPolicyEntry(policy, adding.tier, { profile: adding.profile, model: adding.model, effort: adding.effort });
+    if ("error" in res) return setLocalErr(res.error);
+    const e = await savePolicy(res.policy);
+    if (!e) setAdding(null);
+  };
+
+  const editEntry = async (tier: ProviderTier, index: number, nextEntry: ProviderEntry) => {
+    const res = updatePolicyEntry(policy, tier, index, nextEntry);
+    if ("error" in res) return setLocalErr(res.error);
+    await savePolicy(res.policy);
+  };
+
+  const removeEntry = async (tier: ProviderTier, index: number) => {
+    await savePolicy(removePolicyEntry(policy, tier, index));
+  };
+
+  const moveEntry = async (fromTier: ProviderTier, index: number, toTier: ProviderTier) => {
+    await savePolicy(movePolicyEntry(policy, fromTier, index, toTier));
+  };
+
+  const strictEmpty = !!policy.strict && !policy.primary.length && !policy.fallback.length;
+  const strictDesc = strictEmpty
+    ? "No providers are listed: new threads and handovers on this host are blocked until you add at least one provider."
+    : policy.strict
+      ? "New threads, handovers and agent-started threads on this host can only use the providers listed above."
+      : "Restrict new threads, handovers and agent-started threads on this host to only the providers listed above.";
+
+  return (
+    <>
+      <TierSection
+        tier="primary"
+        title="Primary"
+        entries={policy.primary}
+        profiles={profiles}
+        policy={policy}
+        ro={roPrimary}
+        reoMode={reoPrimary}
+        setReoMode={setReoPrimary}
+        adding={adding?.tier === "primary" ? adding : null}
+        setAdding={setAdding}
+        onStartAdd={() => startAdd("primary")}
+        onCommitAdd={() => void commitAdd()}
+        onEdit={(i, next) => void editEntry("primary", i, next)}
+        onMove={(i) => void moveEntry("primary", i, "fallback")}
+        onRemove={(i) => void removeEntry("primary", i)}
+      />
+      <TierSection
+        tier="fallback"
+        title="Fallback"
+        entries={policy.fallback}
+        profiles={profiles}
+        policy={policy}
+        ro={roFallback}
+        reoMode={reoFallback}
+        setReoMode={setReoFallback}
+        adding={adding?.tier === "fallback" ? adding : null}
+        setAdding={setAdding}
+        onStartAdd={() => startAdd("fallback")}
+        onCommitAdd={() => void commitAdd()}
+        onEdit={(i, next) => void editEntry("fallback", i, next)}
+        onMove={(i) => void moveEntry("fallback", i, "primary")}
+        onRemove={(i) => void removeEntry("fallback", i)}
+      />
+      <Row
+        label
+        title="Only allow listed providers"
+        desc={strictDesc}
+        error={localErr ?? error ?? roPrimary.err ?? roFallback.err}
+        end={<Switch on={!!policy.strict} label="Only allow listed providers" onChange={(on) => void savePolicy({ ...policy, strict: on })} />}
+      />
+    </>
+  );
+}
+
+interface TierSectionProps {
+  tier: ProviderTier;
+  title: string;
+  entries: ProviderEntry[];
+  profiles: Profile[];
+  policy: ProviderPolicy;
+  ro: Reorder;
+  reoMode: boolean;
+  setReoMode(on: boolean): void;
+  adding: AddDraft | null;
+  setAdding(d: AddDraft | null): void;
+  onStartAdd(): void;
+  onCommitAdd(): void;
+  onEdit(index: number, next: ProviderEntry): void;
+  onMove(index: number): void;
+  onRemove(index: number): void;
+}
+
+function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setReoMode, adding, setAdding, onStartAdd, onCommitAdd, onEdit, onMove, onRemove }: TierSectionProps) {
+  const env = useSet();
+  const canReorder = entries.length > 1 && !env.readOnly;
+  const reo = env.phone && reoMode && canReorder;
+  const sorted = ro.sort(entries, entryKey);
+  const moveLabel = tier === "primary" ? "Fallback" : "Primary";
+  const moveTarget = tier === "primary" ? "fallback" : "primary";
+
+  const addProf = adding ? profiles.find((p) => p.id === adding.profile) : undefined;
+  const addModel = adding ? (adding.model || addProf?.defaultModel || addProf?.models[0] || "") : "";
+  const addEfforts = addProf ? effortsFor(addProf, addModel) : [];
+  const addDup = adding ? hasDuplicateEntry(policy, { profile: adding.profile, model: adding.model, effort: adding.effort }) : false;
+
+  return (
+    <>
+      <div class="sg-sub ppol-sub">
+        <span>{title}</span>
+        {env.phone && canReorder && <ReorderButton on={reoMode} set={setReoMode} />}
+      </div>
+      {sorted.map((entry) => {
+        const key = entryKey(entry);
+        const i = ro.ids.indexOf(key);
+        const origIdx = entries.findIndex((x) => entryKey(x) === key);
+        const r = ro.row(i);
+        const prof = profiles.find((p) => p.id === entry.profile);
+        const label = prof?.name ?? entry.profile;
+        const resolvedModel = entry.model || prof?.defaultModel || prof?.models[0] || "";
+        const efforts = prof ? effortsFor(prof, resolvedModel) : [];
+        const modelOff = prof && entry.model && !prof.models.includes(entry.model);
+
+        if (reo) {
+          return (
+            <Row
+              key={key}
+              class={`ppol-row ${r.class}`}
+              rowRef={r.ref}
+              title={
+                <>
+                  {label}
+                  {isPayPerToken(prof) && <span class="tag">Pay per token</span>}
+                </>
+              }
+              desc={[entry.model ? modelName(prof, entry.model) : "Provider default", entry.effort].filter(Boolean).join(" · ")}
+            >
+              <MoveControls ro={ro} i={i} name={label} />
+            </Row>
+          );
+        }
+
+        return (
+          <Row
+            key={key}
+            class={`ppol-row ${r.class}`}
+            rowRef={r.ref}
+            lead={canReorder ? <Grip {...ro.grip(i, label)} /> : undefined}
+          >
+            <div class="ppol-entry">
+              <div class="ppol-selects">
+                <select
+                  aria-label={`${title} provider ${i + 1}`}
+                  value={entry.profile}
+                  disabled={env.readOnly}
+                  onChange={(e) => onEdit(origIdx, { profile: (e.target as HTMLSelectElement).value, model: "", effort: "" })}
+                >
+                  {!prof && <option value={entry.profile}>{entry.profile} (not on this host)</option>}
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={`${title} model ${i + 1}`}
+                  value={entry.model ?? ""}
+                  disabled={!prof || env.readOnly}
+                  onChange={(e) => onEdit(origIdx, { profile: entry.profile, model: (e.target as HTMLSelectElement).value, effort: "" })}
+                >
+                  <option value="">{prof ? "The provider's default" : "None"}</option>
+                  {modelOff && <option value={entry.model}>{offLabel(entry.model!)}</option>}
+                  {(prof?.models ?? []).map((m) => (
+                    <option key={m} value={m}>
+                      {modelName(prof, m)}
+                    </option>
+                  ))}
+                </select>
+                {efforts.length > 0 && (
+                  <select
+                    aria-label={`${title} effort ${i + 1}`}
+                    value={entry.effort ?? ""}
+                    disabled={env.readOnly}
+                    onChange={(e) => onEdit(origIdx, { profile: entry.profile, model: entry.model ?? "", effort: (e.target as HTMLSelectElement).value })}
+                  >
+                    <option value="">The provider's default</option>
+                    {efforts.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <div class="ppol-meta">
+                {isPayPerToken(prof) && <span class="tag">Pay per token</span>}
+                {modelOff && <span class="sr-d err">Model turned off on {label}.</span>}
+                <span class="ppol-acts">
+                  <button
+                    type="button"
+                    class="btn sm"
+                    aria-label={`Move ${label} to ${moveTarget}`}
+                    title={`Move to ${moveTarget}`}
+                    disabled={env.readOnly}
+                    onClick={() => onMove(origIdx)}
+                  >
+                    {tier === "primary" ? `↓ ${moveLabel}` : `↑ ${moveLabel}`}
+                  </button>
+                  <button type="button" class="xb" aria-label={`Remove ${label}`} title="Remove" disabled={env.readOnly} onClick={() => onRemove(origIdx)}>
+                    ×
+                  </button>
+                </span>
+              </div>
+            </div>
+          </Row>
+        );
+      })}
+      {!entries.length && !adding && (
+        <Row
+          class="ppol-empty"
+          desc={tier === "primary" ? "No primary providers listed." : "No fallback providers listed."}
+          end={
+            !env.readOnly && profiles.length > 0 ? (
+              <button type="button" class="btn sm" onClick={onStartAdd}>
+                Add…
+              </button>
+            ) : undefined
+          }
+        />
+      )}
+      {adding && (
+        <Row class="ppol-add">
+          <div class="ppol-entry">
+            <div class="ppol-selects">
+              <select
+                aria-label={`Add ${tier} provider`}
+                value={adding.profile}
+                disabled={env.readOnly}
+                onChange={(e) => setAdding({ ...adding, profile: (e.target as HTMLSelectElement).value, model: "", effort: "" })}
+              >
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={`Add ${tier} model`}
+                value={adding.model}
+                disabled={!addProf || env.readOnly}
+                onChange={(e) => setAdding({ ...adding, model: (e.target as HTMLSelectElement).value, effort: "" })}
+              >
+                <option value="">{addProf ? "The provider's default" : "None"}</option>
+                {(addProf?.models ?? []).map((m) => (
+                  <option key={m} value={m}>
+                    {modelName(addProf, m)}
+                  </option>
+                ))}
+              </select>
+              {addEfforts.length > 0 && (
+                <select
+                  aria-label={`Add ${tier} effort`}
+                  value={adding.effort}
+                  disabled={env.readOnly}
+                  onChange={(e) => setAdding({ ...adding, effort: (e.target as HTMLSelectElement).value })}
+                >
+                  <option value="">The provider's default</option>
+                  {addEfforts.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div class="ppol-meta">
+              {isPayPerToken(addProf) && <span class="tag">Pay per token</span>}
+              {addDup && <span class="sr-d err">Already listed.</span>}
+              <span class="ppol-acts">
+                <button type="button" class="btn p sm" disabled={env.readOnly || !adding.profile || addDup} onClick={onCommitAdd}>
+                  Add
+                </button>
+                <button type="button" class="btn sm" onClick={() => setAdding(null)}>
+                  Cancel
+                </button>
+              </span>
+            </div>
+          </div>
+        </Row>
+      )}
+      {entries.length > 0 && !adding && !reo && !env.readOnly && profiles.length > 0 && (
+        <div class="ppol-addbar">
+          <button type="button" class="lnk" onClick={onStartAdd}>
+            + Add {tier} provider
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

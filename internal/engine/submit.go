@@ -93,8 +93,16 @@ func (e *Engine) submit(in core.Input) api.Reply {
 			return api.Reply{Error: "no project " + a.Str("projectId"), Status: 400}
 		}
 	}
-	if in.Kind == "thread.handover" && e.ProfileExists != nil && a.Str("profile") != "" && !e.ProfileExists(a.Str("profile")) {
-		return api.Reply{Error: "no profile " + a.Str("profile"), Status: 400}
+	if in.Kind == "thread.handover" {
+		profileID := a.Str("profile")
+		if e.ProfileExists != nil && profileID != "" && !e.ProfileExists(profileID) {
+			return api.Reply{Error: "no profile " + profileID, Status: 400}
+		}
+		if profileID != "" { // decision 0046, V0.provider-policy: server-side isolation
+			if errMsg := e.checkProviderAllowed(profileID, e.projectForThread(in.Thread)); errMsg != "" {
+				return api.Reply{Error: errMsg, Status: 403}
+			}
+		}
 	}
 	if in.Kind == core.KindWakeOnQuota {
 		prov, win, at, err := e.resolveQuotaReset(context.Background(), in.Thread, a.Str("provider"), a.Str("window"))
@@ -128,26 +136,29 @@ func (e *Engine) submit(in core.Input) api.Reply {
 			return r
 		}
 		now := e.Now()
-		fresh = &core.Thread{ID: NewID("t_"), Owner: core.Owner, Visibility: "private", CreatedAt: now}
-		fresh.Profile = a.Str("profile")
-		if fresh.Profile == "" {
-			fresh.Profile = "claude"
-		}
-		fresh.QuotaOut = e.knownOut(fresh.Profile, now) // V0.quota-account-out: a new thread on an out account waits too
 		// V0.42: thread.create files into projectId; without a cwd it starts
 		// in the project's folder (V0.55), else in a fresh scratch folder.
+		// Decision 0046, V0.provider-policy: resolve target project (explicit
+		// projectId, else MatchFolder on cwd) BEFORE checking provider isolation.
 		args := maps.Clone(a)
-		if pid := args.Str("projectId"); pid != "" {
-			e.mu.Lock()
-			pr := e.projects[pid]
-			e.mu.Unlock()
-			if pr == nil {
-				return api.Reply{Error: "no project " + pid, Status: 400}
-			}
-			if strings.TrimSpace(args.Str("cwd")) == "" && pr.Folder != "" {
-				args["cwd"] = pr.Folder
-			}
+		pid := args.Str("projectId")
+		pr, ok := e.resolveProjectCopy(pid, args.Str("cwd"))
+		if !ok {
+			return api.Reply{Error: "no project " + pid, Status: 400}
 		}
+		if pid != "" && strings.TrimSpace(args.Str("cwd")) == "" && pr.Folder != "" {
+			args["cwd"] = pr.Folder
+		}
+		profileID := args.Str("profile")
+		if profileID == "" {
+			profileID = "claude"
+		}
+		if errMsg := e.checkProviderAllowed(profileID, pr); errMsg != "" {
+			return api.Reply{Error: errMsg, Status: 403}
+		}
+		fresh = &core.Thread{ID: NewID("t_"), Owner: core.Owner, Visibility: "private", CreatedAt: now}
+		fresh.Profile = profileID
+		fresh.QuotaOut = e.knownOut(fresh.Profile, now) // V0.quota-account-out: a new thread on an out account waits too
 		if strings.TrimSpace(args.Str("cwd")) == "" {
 			dir, err := e.makeScratch(args.Str("text"), now)
 			if err != nil {
