@@ -22,7 +22,7 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 		p = e.projects[t.ProjectID]
 	}
 	ac := approval.Context{
-		AutoJudge:     p.AutoJudgesApprovals(),
+		AutoJudge:     e.resolveProjectLocked(p).AutoJudgesApprovals(),
 		ThreadTitle:   t.Title,
 		ThreadBranch:  t.Branch,
 		ThreadProfile: t.Profile,

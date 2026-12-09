@@ -371,6 +371,100 @@ func (f *Front) syncLinksLocked() {
 	}
 	f.syncImagesLocked()
 	f.syncPlaybooksLocked()
+	f.syncGroupsLocked()
+}
+
+// writeSharedGroup stores groupId and own on one linked member stamped by GroupAt.
+func (f *Front) writeSharedGroup(ctx context.Context, l *link, id, link, groupID string, own map[string]any, at time.Time, commandID string) error {
+	args := map[string]any{"id": id, "link": link, "at": at.UTC().Format(time.RFC3339Nano), "groupId": groupID}
+	if len(own) > 0 {
+		args["own"] = own
+	}
+	_, err := f.hostCommand(ctx, l, core.KindProjectSharedGroup, commandID, args)
+	return err
+}
+
+// noteSharedGroup updates this front's cached project copy with the just-written
+// groupId, own, and groupAt so immediate follow-up edits see the newest stamp.
+func (f *Front) noteSharedGroup(l *link, id, groupID string, own map[string]any, at time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, p := range l.projects {
+		if pid, _ := p["id"].(string); pid != id {
+			continue
+		}
+		if groupAtOf(p).After(at) {
+			return
+		}
+		cp := make(map[string]any, len(p)+2)
+		for k, v := range p {
+			cp[k] = v
+		}
+		if groupID == "" {
+			delete(cp, "groupId")
+			delete(cp, "own")
+		} else {
+			cp["groupId"] = groupID
+			if len(own) > 0 {
+				cp["own"] = own
+			} else {
+				delete(cp, "own")
+			}
+		}
+		cp["groupAt"] = at.UTC().Format(time.RFC3339Nano)
+		l.projects[i] = cp
+		return
+	}
+}
+
+// syncGroupsLocked propagates the newest groupId and own overrides (stamped by
+// GroupAt) across online members of each link via project.sharedGroup (decision
+// 0047 §3). Never piggybacked on SharedAt so older hosts during rolling upgrades
+// cannot clobber group membership. The caller holds f.mu.
+func (f *Front) syncGroupsLocked() {
+	mergedGroups := f.mergedGroupsLocked(time.Now())
+	for link, ms := range f.linksLocked() {
+		best := ms[0]
+		for _, m := range ms[1:] {
+			if groupAtOf(m.p).After(groupAtOf(best.p)) {
+				best = m
+			}
+		}
+		at := groupAtOf(best.p)
+		if at.IsZero() {
+			continue
+		}
+		bestGroupID, _ := best.p["groupId"].(string)
+		bestOwn := ownOf(best.p)
+		for _, m := range ms {
+			key := "group:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
+			if !m.l.online || !at.After(groupAtOf(m.p)) || f.linkSync[key] {
+				continue
+			}
+			// If m is still in a group that has been deleted, let catchUpGroupsLocked
+			// deliver the tombstone via host.projectGroupsSet so the host atomically
+			// materializes both the project and Provider.Groups without racing.
+			if curGID, _ := m.p["groupId"].(string); curGID != "" && bestGroupID == "" {
+				if g, ok := mergedGroups[curGID]; ok && g.DeletedAt != nil {
+					continue
+				}
+			}
+			if f.linkSync == nil || len(f.linkSync) > 1000 {
+				f.linkSync = map[string]bool{}
+			}
+			f.linkSync[key] = true
+			go func(m linkMember, gid string, own map[string]any) {
+				if err := f.writeSharedGroup(context.Background(), m.l, m.id, link, gid, own, at, key); err != nil {
+					f.opt.Logf("front: project group to %s: %v", m.l.name(), err)
+					if !strings.Contains(err.Error(), "needs an update of Fyr") {
+						f.mu.Lock()
+						delete(f.linkSync, key) // the next frame tries again
+						f.mu.Unlock()
+					}
+				}
+			}(m, bestGroupID, bestOwn)
+		}
+	}
 }
 
 // syncPlaybooksLocked gives each online member of a link the playbook that
@@ -509,15 +603,42 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 		}
 		best := newestMember(ms)
 		vals := sharedOf(best.p)
+		bestGroup := ms[0]
+		for _, m := range ms[1:] {
+			if groupAtOf(m.p).After(groupAtOf(bestGroup.p)) {
+				bestGroup = m
+			}
+		}
+		bestGroupID, _ := bestGroup.p["groupId"].(string)
+		bestGroupAt := groupAtOf(bestGroup.p)
+		bestOwn := ownOf(bestGroup.p)
 		f.mu.Unlock()
 		for _, k := range sharedKeys {
 			if v, ok := args[k]; ok {
 				vals[k] = v
 			}
 		}
+		// Decision 0047: if the linked project is grouped and the owner explicitly
+		// edited an inheritable field via front.projectShared, mark own.<field>=true
+		// via project.sharedGroup stamped by GroupAt (separate from SharedAt).
+		needOwnSync := false
+		if bestGroupID != "" {
+			for _, k := range groupInheritableKeys {
+				if _, edited := args[k]; edited {
+					if bestOwn[k] != true {
+						bestOwn[k] = true
+						needOwnSync = true
+					}
+				}
+			}
+		}
 		at := time.Now().UTC()
 		if !at.After(best.at) {
 			at = best.at.Add(time.Millisecond)
+		}
+		groupAt := at
+		if !groupAt.After(bestGroupAt) {
+			groupAt = bestGroupAt.Add(time.Millisecond)
 		}
 		stored, failed := []string{}, []linkFail{}
 		var last error
@@ -533,6 +654,13 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 				continue
 			}
 			f.noteShared(m.l, m.id, vals, at)
+			if needOwnSync {
+				if err := f.writeSharedGroup(context.Background(), m.l, m.id, link, bestGroupID, bestOwn, groupAt, commandID+":group:"+host); err != nil {
+					f.opt.Logf("front: project group override on %s: %v", m.l.name(), err)
+				} else {
+					f.noteSharedGroup(m.l, m.id, bestGroupID, bestOwn, groupAt)
+				}
+			}
 			stored = append(stored, host)
 		}
 		if len(stored) == 0 {
@@ -585,6 +713,8 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 			}
 		}
 		link, vals, at := from.linked, sharedOf(first), time.Now().UTC()
+		groupID, _ := first["groupId"].(string)
+		groupOwn, groupAt := ownOf(first), groupAtOf(first)
 		if ms := f.linksLocked()[link]; link != "" {
 			for _, m := range ms {
 				if m.l == to {
@@ -595,6 +725,12 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 			}
 			if best := newestMember(ms); !best.at.IsZero() {
 				vals, at = sharedOf(best.p), best.at
+			}
+			for _, m := range ms {
+				if ga := groupAtOf(m.p); ga.After(groupAt) {
+					groupID, _ = m.p["groupId"].(string)
+					groupOwn, groupAt = ownOf(m.p), ga
+				}
 			}
 		}
 		f.mu.Unlock()
@@ -631,6 +767,13 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 		// members once the add is answered, so a second add right after
 		// finds b already a member (409) instead of making a new link.
 		f.noteMember(to, id, link, folder, vals, at)
+		if !groupAt.IsZero() {
+			if err := f.writeSharedGroup(ctx, to, id, link, groupID, groupOwn, groupAt, commandID+":group"); err != nil {
+				f.opt.Logf("front: project group on %s: %v", to.name(), err)
+			} else {
+				f.noteSharedGroup(to, id, groupID, groupOwn, groupAt)
+			}
+		}
 		return 200, api.Reply{OK: true, Status: 200, Result: map[string]any{"link": link, "id": host + "/" + id}}
 	})
 }

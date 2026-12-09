@@ -99,7 +99,7 @@ func (e *Engine) SettlesOnRequest(th string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	t := e.threads[th]
-	return t != nil && e.projects[t.ProjectID].SettlesOnRequest()
+	return t != nil && e.resolveProjectByIDLocked(t.ProjectID).SettlesOnRequest()
 }
 
 // Clock is the engine's now, for tools.Host (Now is the field that sets it).

@@ -37,6 +37,9 @@
       "projects": [
         "x"
       ],
+      "groups": [
+        "x"
+      ],
       "threads": 1,
       "canLogin": true,
       "login": {
@@ -120,6 +123,7 @@
     "[].imported",
     "[].tokenLogin",
     "[].projects",
+    "[].groups",
     "[].canLogin",
     "[].login",
     "[].login.server",

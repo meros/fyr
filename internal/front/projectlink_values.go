@@ -74,6 +74,27 @@ func imageAtOf(p map[string]any) time.Time {
 	return at
 }
 
+func groupAtOf(p map[string]any) time.Time {
+	s, _ := p["groupAt"].(string)
+	at, _ := time.Parse(time.RFC3339Nano, s)
+	return at
+}
+
+// groupInheritableKeys are the cross-host inheritable fields controlled by Project.Own.
+var groupInheritableKeys = []string{"quiet", "priority", "agentSettle", "toolApproval"}
+
+func ownOf(p map[string]any) map[string]any {
+	out := map[string]any{}
+	if m, ok := p["own"].(map[string]any); ok {
+		for _, k := range groupInheritableKeys {
+			if b, ok := m[k].(bool); ok && b {
+				out[k] = true
+			}
+		}
+	}
+	return out
+}
+
 // checkShared refuses a value no host would take, before any host is written.
 func checkShared(args map[string]any) error {
 	if v, ok := args["name"]; ok {

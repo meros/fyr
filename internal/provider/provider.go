@@ -75,8 +75,11 @@ type Provider struct {
 	// not start without the token.
 	TokenLogin bool `json:"tokenLogin,omitempty"`
 	// Projects limits the provider to these project ids on this host; empty
-	// offers it to every project.
+	// (with empty Groups) offers it to every project.
 	Projects []string `json:"projects,omitempty"`
+	// Groups limits the provider to projects in these group ids (decision 0047);
+	// combined with Projects (union), empty with empty Projects offers it to all.
+	Groups []string `json:"groups,omitempty"`
 	// QuotaKind: "" picks by auth and endpoint (V0.44 kinds).
 	QuotaKind string `json:"quotaKind,omitempty"`
 	// Imported: where an imported provider came from ("" when made here).
@@ -242,7 +245,7 @@ func (p Provider) Profile(key func() (string, error), permissionMode string) Pro
 	return Profile{ID: p.ID, Name: p.Name, Binary: p.binary(), Color: p.Color, Models: ids, DefaultModel: def,
 		PermissionMode: permissionMode, Quota: p.quotaSpec(), ConfigDir: p.Auth.ConfigDir,
 		CLI: p.CLI, AuthKind: string(p.Auth.Kind), Auth: p.Auth, Endpoint: p.Endpoint, Key: key, KeyRequired: p.Auth.Kind == cli.APIKey || p.TokenLogin,
-		ModelCaps: p.Models, DefaultEffort: p.DefaultEffort, Projects: p.Projects}
+		ModelCaps: p.Models, DefaultEffort: p.DefaultEffort, Projects: p.Projects, Groups: p.Groups}
 }
 
 // modelsFor gives each id its name and effort levels: the catalog's

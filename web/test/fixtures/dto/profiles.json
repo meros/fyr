@@ -32,6 +32,9 @@
       "defaultEffort": "x",
       "projects": [
         "x"
+      ],
+      "groups": [
+        "x"
       ]
     }
   ],
@@ -50,7 +53,8 @@
     "[].modelCaps[].name",
     "[].modelCaps[].efforts",
     "[].defaultEffort",
-    "[].projects"
+    "[].projects",
+    "[].groups"
   ],
   "zero": null
 }

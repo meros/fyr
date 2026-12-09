@@ -191,7 +191,7 @@ func (f *Front) load(l *link, st map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	env := map[string]any{}
-	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze"} {
+	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders"} {
 		if v, ok := st[k]; ok {
 			env[k] = v
 		}
@@ -233,9 +233,11 @@ func (f *Front) load(l *link, st map[string]any) {
 		f.opt.Logf("front: host %s online (%d threads)", l.name(), len(raw))
 	}
 	l.online, l.since, l.err = true, time.Now(), ""
-	f.catchUpLocked(l)      // V0.132
-	f.catchUpMarksLocked(l) // V0.171
-	f.syncLinksLocked()     // decision 0034
+	f.catchUpLocked(l)       // V0.132
+	f.catchUpMarksLocked(l)  // V0.171
+	f.catchUpGroupsLocked(l) // decision 0047: before syncLinksLocked so deleted groups materialize cleanly
+	f.syncLinksLocked()      // decision 0034
+	f.publishGroupsLocked()
 	f.publishHostsLocked()
 }
 
@@ -350,6 +352,24 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.mu.Lock()
 			l.env["hostOrder"] = d
 			l.dirty = true
+			f.publishHostsLocked()
+			f.mu.Unlock()
+		}
+	case stream.FrameProjectGroups: // decision 0047: replicated project groups updated on a host
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			l.env["projectGroups"] = d["groups"]
+			l.dirty = true
+			f.catchUpGroupsLocked(l)
+			f.publishGroupsLocked()
+			f.mu.Unlock()
+		}
+	case stream.FrameGroupProviders: // decision 0047: host-local group provider policies updated
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			l.env["groupProviders"] = d["groupProviders"]
+			l.dirty = true
+			f.publishFrameLocked(l, ev, data)
 			f.publishHostsLocked()
 			f.mu.Unlock()
 		}

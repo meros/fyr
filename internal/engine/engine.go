@@ -65,6 +65,10 @@ type Engine struct {
 	revs     map[string]int64         // per-thread rev (SPEC 0.5 V0.2)
 	usage    map[string]*api.Usage    // V0.usage-ledger: each thread's token total, as the meter last said
 	projects map[string]*core.Project // V0.23
+	// groups are the replicated project groups including tombstones (decision 0047).
+	groups map[string]*core.ProjectGroup
+	// groupProviders are this host's host-local provider policies by group id (decision 0047).
+	groupProviders map[string]*core.ProviderPolicy
 	// records are the host change records (#35): observed branches.
 	records map[string]*core.Change
 	// autoMerge is the repos whose merge asks Fyr approves (V0.102), by
@@ -211,7 +215,7 @@ type Engine struct {
 
 func New(st *store.Store) *Engine {
 	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{},
-		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
+		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
 		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(), Now: time.Now,
 		shotLimit: window{max: 10, span: time.Minute},
 		newLimit:  window{max: 12, span: time.Hour, st: st, key: "engine.newLimit"},
@@ -262,6 +266,12 @@ func (e *Engine) Load() error {
 	for _, p := range ps {
 		e.projects[p.ID] = p
 	}
+	if err := e.loadProjectGroups(); err != nil { // decision 0047
+		return err
+	}
+	if err := e.loadGroupProviders(); err != nil { // decision 0047
+		return err
+	}
 	e.loadAutoMerge()
 	e.loadAutoDeploy()   // V0.111
 	e.loadFreezeAll()    // V0.freeze-all
@@ -309,6 +319,9 @@ func (e *Engine) Load() error {
 		att := core.ComputeWith(t, e.view(id), now, e.autoMergeOn)
 		e.last[id], e.lastWhy[id] = att.State, attentionWhy(att)
 	}
+	for pid := range e.projects {
+		e.quietSent[pid] = quietKey(e.quietUntil(pid, now))
+	}
 	e.publishRanksLocked()
 	e.mu.Unlock()
 	e.checkThreadLoad() // V0.thread-invariants: verify post-restart state
@@ -332,7 +345,7 @@ func (e *Engine) ProjectRank(thread string) int {
 func (e *Engine) publishRanksLocked() {
 	m := map[string]int{}
 	for id, t := range e.threads {
-		if r := e.projects[t.ProjectID].Rank(); r != 0 {
+		if r := e.resolveProjectByIDLocked(t.ProjectID).Rank(); r != 0 {
 			m[id] = r
 		}
 	}

@@ -111,6 +111,9 @@ func (f *Front) hostLocked(l *link) api.Host {
 	if z := l.env["freeze"]; z != nil { // V0.freeze-all
 		h.Freeze = z
 	}
+	if gp := groupProvidersOf(l.env["groupProviders"]); len(gp) > 0 { // decision 0047
+		h.GroupProviders = gp
+	}
 	// V0.170: what it runs on, for its mark.
 	h.Machine, _ = l.env["machine"].(string)
 	h.OS, _ = l.env["os"].(string)

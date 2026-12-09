@@ -48,8 +48,10 @@ type Profile struct {
 	// is used when the thread names none and the model takes it.
 	ModelCaps     []cli.Model `json:"modelCaps,omitempty"`
 	DefaultEffort string      `json:"defaultEffort,omitempty"`
-	// Projects: the provider is offered only to these project ids; empty is all.
+	// Projects: the provider is offered only to these project ids (or Groups); empty is all.
 	Projects []string `json:"projects,omitempty"`
+	// Groups: the provider is offered to projects in these group ids (decision 0047).
+	Groups []string `json:"groups,omitempty"`
 }
 
 // ConfigDirPath is where the profile's CLI keeps its sessions: the

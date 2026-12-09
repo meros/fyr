@@ -83,6 +83,19 @@ type Project struct {
 	// PlaybookAt stamps the playbook: a linked project's members take the
 	// newest (decision 0034).
 	PlaybookAt time.Time `json:"playbookAt,omitzero"`
+	// GroupID is the project group this project inherits policies from
+	// (decision 0047); "" means standalone (ungrouped).
+	GroupID string `json:"groupId,omitempty"`
+	// Own marks which cross-host inheritable fields this project explicitly
+	// overrides rather than inheriting from its group (decision 0047).
+	Own ProjectOverrides `json:"own,omitzero"`
+	// GroupAt stamps GroupID and Own for linked projects (decision 0034,
+	// decision 0047): kept separate from SharedAt so an older host during a
+	// rolling upgrade cannot strip groupId/own and wipe them across hosts.
+	GroupAt time.Time `json:"groupAt,omitzero"`
+	// OwnProviders marks that this project overrides its group's host-local
+	// provider policy on this host (decision 0047). Never synced cross-host.
+	OwnProviders bool `json:"ownProviders,omitempty"`
 }
 
 // A project's priority (V0.project-priority); "" is normal.
@@ -230,9 +243,15 @@ const (
 	AgentSettleAuto = "auto"
 )
 
+// EffectiveProviderPolicy resolves p's effective host-local provider policy
+// through ResolveProject (decision 0047).
+func (p *Project) EffectiveProviderPolicy(g *ProjectGroup, gp *ProviderPolicy) ProviderPolicy {
+	return ResolveProject(p, g, gp).EffectiveProviderPolicy()
+}
+
 // SettlesOnRequest reports that the project settles a thread when its agent
 // asks (V0.settle-request): a nil project asks the owner.
-func (p *Project) SettlesOnRequest() bool { return p != nil && p.AgentSettle == AgentSettleAuto }
+func (p *Project) SettlesOnRequest() bool { return ResolveProject(p, nil, nil).SettlesOnRequest() }
 
 // How agent tool approval prompts are handled (V0.tool-approval-judge); "" is ask.
 const (
@@ -242,21 +261,12 @@ const (
 
 // AutoJudgesApprovals reports that the project runs the approval judge before
 // asking the owner on tool approvals (V0.tool-approval-judge): a nil project asks.
-func (p *Project) AutoJudgesApprovals() bool { return p != nil && p.ToolApproval == ToolApprovalAuto }
+func (p *Project) AutoJudgesApprovals() bool {
+	return ResolveProject(p, nil, nil).AutoJudgesApprovals()
+}
 
 // Rank is the priority as a number: 1 high, 0 normal, -1 low.
-func (p *Project) Rank() int {
-	if p == nil {
-		return 0
-	}
-	switch p.Priority {
-	case PriorityHigh:
-		return 1
-	case PriorityLow:
-		return -1
-	}
-	return 0
-}
+func (p *Project) Rank() int { return ResolveProject(p, nil, nil).Rank() }
 
 // ProjectSetup is a project setup run (V0.116): the thread it runs in, when
 // it started, or why it could not start.
@@ -472,6 +482,7 @@ func init() {
 		{Name: KindProjectLink, On: RecProject, From: ownerOnly, Reduce: reduceProjectLink},
 		{Name: KindProjectShared, On: RecProject, From: ownerOnly, Reduce: reduceProjectShared},
 		{Name: KindProjectSharedImage, On: RecProject, From: ownerOnly, Reduce: reduceProjectSharedImage},
+		{Name: KindProjectSharedGroup, On: RecProject, From: ownerOnly, Reduce: reduceProjectSharedGroup},
 		{Name: KindProjectMatched, From: observed, Untouched: true, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
 			a, err := argsOf[ProjectMatch](in)
 			if err == nil {
@@ -509,6 +520,19 @@ func reduceProjectCreate(r Rec, in Input, now time.Time) (Result, error) {
 			p.By[f] = ByOwner
 		}
 	}
+	if gid := strings.TrimSpace(a.Str("groupId")); gid != "" { // decision 0047: optional initial group
+		if !ValidGroupID(gid) {
+			return Result{}, reject(RejectBadArgs, "groupId must start with g_ and use lowercase letters, digits, - or _")
+		}
+		if r.ProjectEnv.Groups != nil {
+			g := r.ProjectEnv.Groups[gid]
+			if g == nil || g.DeletedAt != nil {
+				return Result{}, reject(RejectNotFound, "no project group %s", gid)
+			}
+		}
+		p.GroupID = gid
+		p.GroupAt = now.UTC()
+	}
 	res := Result{Events: []Event{{"command", map[string]any{"action": in.Kind, "commandId": in.CmdID}}}, Reply: map[string]any{"id": p.ID}}
 	if tid := a.Str("threadId"); tid != "" {
 		res.Follow = []Input{{Source: in.Source, Kind: "thread.setProject", Thread: tid, Args: Args{"projectId": p.ID}}}
@@ -516,12 +540,19 @@ func reduceProjectCreate(r Rec, in Input, now time.Time) (Result, error) {
 	return res, nil
 }
 
-// reduceProjectUpdate changes the fields args name; quiet hours are a list
-// of windows (decision 0014 addendum), and null or an empty list clears
-// them (V0.46).
-func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
-	a := mapArgs(in)
-	p := r.P
+type touchedFields struct {
+	quiet        bool
+	priority     bool
+	agentSettle  bool
+	toolApproval bool
+	providers    bool
+}
+
+// applyProjectFields updates the standard project fields named in a without
+// modifying GroupID, Own, OwnProviders, or GroupAt. Shared by project.update
+// and project.shared so project.shared never clobbers group state (decision 0047).
+func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error) {
+	var touched touchedFields
 	p.fillBy() // V0.116: before the name changes
 	if _, ok := a["folder"]; ok {
 		p.Folder = a.Str("folder")
@@ -533,7 +564,7 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	if col := a.Str("color"); col != "" {
 		if !ValidColor(col) {
-			return Result{}, reject(RejectBadArgs, "color must be one of %v", Palette)
+			return touched, reject(RejectBadArgs, "color must be one of %v", Palette)
 		}
 		if col != p.Color {
 			p.Color, p.By[SetupColor] = col, ByOwner
@@ -549,12 +580,13 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		b, _ := json.Marshal(raw)
 		json.Unmarshal(b, &ic)
 		if ic.Kind != "monogram" && ic.Kind != "emoji" && ic.Kind != "line" {
-			return Result{}, reject(RejectBadArgs, "icon kind must be monogram, emoji or line")
+			return touched, reject(RejectBadArgs, "icon kind must be monogram, emoji or line")
 		}
 		p.Icon = ic
 	}
 	_, hasProviders := a["providers"]
 	if hasProviders { // decision 0046, V0.provider-policy: host-local provider policy
+		touched.providers = true
 		raw := a["providers"]
 		if raw == nil {
 			p.Providers = nil
@@ -563,13 +595,13 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 			var pol ProviderPolicy
 			b, err := json.Marshal(raw)
 			if err != nil {
-				return Result{}, reject(RejectBadArgs, "providers must be an object")
+				return touched, reject(RejectBadArgs, "providers must be an object")
 			}
 			if err := json.Unmarshal(b, &pol); err != nil {
-				return Result{}, reject(RejectBadArgs, "providers must be {primary?, fallback?, pickMode?, quotaFallback?, allowPaidFallback?, strict?}")
+				return touched, reject(RejectBadArgs, "providers must be {primary?, fallback?, pickMode?, quotaFallback?, allowPaidFallback?, strict?}")
 			}
 			if err := pol.Validate(); err != nil {
-				return Result{}, err
+				return touched, err
 			}
 			if pol.IsEmpty() {
 				p.Providers = nil
@@ -597,6 +629,9 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		p.Effort = v
 		legacyChanged = true
 	}
+	if legacyChanged {
+		touched.providers = true
+	}
 	if legacyChanged && !hasProviders && p.Providers != nil {
 		// Keep Providers in sync with legacy single-entry edits.
 		pol := *p.Providers
@@ -612,7 +647,7 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 			pol.Primary = []ProviderEntry{{Profile: p.Profile, Model: p.Model, Effort: p.Effort}}
 		}
 		if err := pol.Validate(); err != nil {
-			return Result{}, err
+			return touched, err
 		}
 		if pol.IsEmpty() {
 			p.Providers = nil
@@ -621,14 +656,15 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		}
 	}
 	if raw, ok := a["quiet"]; ok {
+		touched.quiet = true
 		var qs QuietHours
 		if raw != nil {
 			b, _ := json.Marshal(raw)
 			if err := json.Unmarshal(b, &qs); err != nil {
-				return Result{}, reject(RejectBadArgs, "quiet must be a list of {from, to, days?}")
+				return touched, reject(RejectBadArgs, "quiet must be a list of {from, to, days?}")
 			}
 			if err := qs.Validate(); err != nil {
-				return Result{}, reject(RejectBadArgs, "%s", err.Error())
+				return touched, reject(RejectBadArgs, "%s", err.Error())
 			}
 		}
 		if len(qs) == 0 {
@@ -639,7 +675,7 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 	if raw, ok := a["quietNow"]; ok { // V0.quiet-now; null ends it
 		t, err := ParseQuietNow(raw, now)
 		if err != nil {
-			return Result{}, reject(RejectBadArgs, "%s", err.Error())
+			return touched, reject(RejectBadArgs, "%s", err.Error())
 		}
 		p.QuietNow = t
 		if _, lift := a["quietLift"]; t != nil && !lift {
@@ -649,14 +685,15 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 	if raw, ok := a["quietLift"]; ok { // V0.quiet-lift; null ends it
 		t, err := ParseQuietLift(raw, now)
 		if err != nil {
-			return Result{}, reject(RejectBadArgs, "%s", err.Error())
+			return touched, reject(RejectBadArgs, "%s", err.Error())
 		}
 		p.QuietLift = t
 	}
 	if raw, ok := a["priority"]; ok { // V0.project-priority; null is normal
+		touched.priority = true
 		v, _ := raw.(string)
 		if raw != nil && !ValidPriority(v) {
-			return Result{}, reject(RejectBadArgs, "priority must be high, normal or low")
+			return touched, reject(RejectBadArgs, "priority must be high, normal or low")
 		}
 		if v == "normal" {
 			v = ""
@@ -664,9 +701,10 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		p.Priority = v
 	}
 	if raw, ok := a["agentSettle"]; ok { // V0.settle-request; null is ask
+		touched.agentSettle = true
 		v, _ := raw.(string)
 		if raw != nil && v != AgentSettleAsk && v != AgentSettleAuto {
-			return Result{}, reject(RejectBadArgs, "agentSettle must be ask or auto")
+			return touched, reject(RejectBadArgs, "agentSettle must be ask or auto")
 		}
 		if v == AgentSettleAsk {
 			v = ""
@@ -674,9 +712,10 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		p.AgentSettle = v
 	}
 	if raw, ok := a["toolApproval"]; ok { // V0.tool-approval-judge; null is ask
+		touched.toolApproval = true
 		v, _ := raw.(string)
 		if raw != nil && v != ToolApprovalAsk && v != ToolApprovalAuto {
-			return Result{}, reject(RejectBadArgs, "toolApproval must be ask or auto")
+			return touched, reject(RejectBadArgs, "toolApproval must be ask or auto")
 		}
 		if v == ToolApprovalAsk {
 			v = ""
@@ -684,6 +723,213 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 		p.ToolApproval = v
 	}
 	p.Edited = true
+	return touched, nil
+}
+
+// reduceProjectUpdate changes the fields args name; quiet hours are a list
+// of windows (decision 0014 addendum), and null or an empty list clears
+// them (V0.46). Group membership and overrides are stamped by GroupAt
+// (decision 0047).
+func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
+	a := mapArgs(in)
+	p := r.P
+	prevGroupID := p.GroupID
+	prevOwn := p.Own
+	groupChanged := false
+
+	// 1. Group membership change (join, switch, or ungroup with materialization).
+	if raw, ok := a["groupId"]; ok {
+		gid := ""
+		if raw != nil {
+			s, ok := raw.(string)
+			if !ok {
+				return Result{}, reject(RejectBadArgs, "groupId must be a string or null")
+			}
+			gid = strings.TrimSpace(s)
+		}
+		if gid != "" {
+			if !ValidGroupID(gid) {
+				return Result{}, reject(RejectBadArgs, "groupId must start with g_ and use lowercase letters, digits, - or _")
+			}
+			if r.ProjectEnv.Groups != nil {
+				g := r.ProjectEnv.Groups[gid]
+				if g == nil || g.DeletedAt != nil {
+					return Result{}, reject(RejectNotFound, "no project group %s", gid)
+				}
+			}
+		}
+		if gid != p.GroupID {
+			groupChanged = true
+			switch {
+			case gid == "":
+				// Ungrouping: atomically materialize effective fields and host-local group policy.
+				MaterializeProject(p, r.ProjectEnv.Groups[p.GroupID], r.ProjectEnv.GroupProviders[p.GroupID])
+			default:
+				if p.GroupID != "" {
+					// Switching groups: materialize effective values from old group first.
+					MaterializeProject(p, r.ProjectEnv.Groups[p.GroupID], r.ProjectEnv.GroupProviders[p.GroupID])
+				}
+				p.GroupID = gid
+				assignGroupOverrides(p, r.ProjectEnv.Groups[gid], r.ProjectEnv.GroupProviders[gid])
+			}
+		}
+	}
+
+	// 2. Apply standard project fields.
+	touched, err := applyProjectFields(p, a, now)
+	if err != nil {
+		return Result{}, err
+	}
+	if p.GroupID != "" {
+		if touched.quiet {
+			p.Own.Quiet = true
+		}
+		if touched.priority {
+			p.Own.Priority = true
+		}
+		if touched.agentSettle {
+			p.Own.AgentSettle = true
+		}
+		if touched.toolApproval {
+			p.Own.ToolApproval = true
+		}
+		if touched.providers {
+			p.OwnProviders = true
+		}
+	}
+
+	// 3. Explicit own override map ({quiet?, priority?, agentSettle?, toolApproval?}).
+	if raw, ok := a["own"]; ok {
+		if raw == nil {
+			if p.GroupID != "" {
+				p.Own = ProjectOverrides{}
+				p.Quiet, p.Priority, p.AgentSettle, p.ToolApproval = nil, "", "", ""
+			}
+		} else {
+			m, ok := raw.(map[string]any)
+			if !ok {
+				return Result{}, reject(RejectBadArgs, "own must be an object of booleans")
+			}
+			for k, v := range m {
+				b, ok := v.(bool)
+				if !ok {
+					return Result{}, reject(RejectBadArgs, "own.%s must be a boolean", k)
+				}
+				switch k {
+				case "quiet":
+					if p.GroupID != "" {
+						p.Own.Quiet = b
+						if !b {
+							p.Quiet = nil
+						}
+					}
+				case "priority":
+					if p.GroupID != "" {
+						p.Own.Priority = b
+						if !b {
+							p.Priority = ""
+						}
+					}
+				case "agentSettle":
+					if p.GroupID != "" {
+						p.Own.AgentSettle = b
+						if !b {
+							p.AgentSettle = ""
+						}
+					}
+				case "toolApproval":
+					if p.GroupID != "" {
+						p.Own.ToolApproval = b
+						if !b {
+							p.ToolApproval = ""
+						}
+					}
+				default:
+					return Result{}, reject(RejectBadArgs, "unknown own field %q", k)
+				}
+			}
+		}
+	}
+
+	// 4. Explicit host-local ownProviders flag.
+	if raw, ok := a["ownProviders"]; ok {
+		b, ok := raw.(bool)
+		if !ok {
+			return Result{}, reject(RejectBadArgs, "ownProviders must be a boolean")
+		}
+		if p.GroupID != "" {
+			p.OwnProviders = b
+			if !b {
+				p.Providers = nil
+				p.Profile, p.Model, p.Effort = "", "", ""
+			}
+		}
+	}
+
+	// 5. Reset one, several, or all overrides back to inheriting from the group.
+	if raw, ok := a["reset"]; ok && raw != nil {
+		var fields []string
+		switch v := raw.(type) {
+		case string:
+			fields = []string{v}
+		case []any:
+			for _, x := range v {
+				s, ok := x.(string)
+				if !ok {
+					return Result{}, reject(RejectBadArgs, "reset entries must be field names")
+				}
+				fields = append(fields, s)
+			}
+		case []string:
+			fields = v
+		default:
+			return Result{}, reject(RejectBadArgs, "reset must be a list of field names or \"all\"")
+		}
+		for _, f := range fields {
+			switch f {
+			case "all":
+				if p.GroupID != "" {
+					p.Own = ProjectOverrides{}
+					p.Quiet, p.Priority, p.AgentSettle, p.ToolApproval = nil, "", "", ""
+					p.OwnProviders = false
+					p.Providers = nil
+					p.Profile, p.Model, p.Effort = "", "", ""
+				}
+			case "quiet":
+				if p.GroupID != "" {
+					p.Own.Quiet = false
+					p.Quiet = nil
+				}
+			case "priority":
+				if p.GroupID != "" {
+					p.Own.Priority = false
+					p.Priority = ""
+				}
+			case "agentSettle":
+				if p.GroupID != "" {
+					p.Own.AgentSettle = false
+					p.AgentSettle = ""
+				}
+			case "toolApproval":
+				if p.GroupID != "" {
+					p.Own.ToolApproval = false
+					p.ToolApproval = ""
+				}
+			case "providers":
+				if p.GroupID != "" {
+					p.OwnProviders = false
+					p.Providers = nil
+					p.Profile, p.Model, p.Effort = "", "", ""
+				}
+			default:
+				return Result{}, reject(RejectBadArgs, "unknown reset field %q", f)
+			}
+		}
+	}
+
+	if groupChanged || p.GroupID != prevGroupID || p.Own != prevOwn {
+		p.GroupAt = bumpStamp(p.GroupAt, now.UTC())
+	}
 	return Result{Events: []Event{{"command", map[string]any{"action": in.Kind, "commandId": in.CmdID}}}, Reply: map[string]any{"id": p.ID}}, nil
 }
 
@@ -727,13 +973,11 @@ func reduceProjectShared(r Rec, in Input, now time.Time) (Result, error) {
 			shared[k] = v
 		}
 	}
-	in.Args = shared
-	res, err := reduceProjectUpdate(r, in, now)
-	if err != nil {
+	if _, err := applyProjectFields(p, shared, now); err != nil {
 		return Result{}, err
 	}
 	p.SharedAt = at
-	return res, nil
+	return Result{Events: []Event{{"command", map[string]any{"action": in.Kind, "commandId": in.CmdID}}}, Reply: map[string]any{"id": p.ID}}, nil
 }
 
 // reduceProjectSharedImage takes another member's image when it was set later

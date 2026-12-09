@@ -110,6 +110,29 @@ func (r *Registry) Load() error {
 // Empty reports whether no provider exists.
 func (r *Registry) Empty() bool { r.mu.Lock(); defer r.mu.Unlock(); return len(r.list) == 0 }
 
+// Reload refreshes the in-memory provider list from SQLite and notifies
+// listeners (used after an atomic SQLite transaction updates Provider.Groups
+// during group deletion, decision 0047).
+func (r *Registry) Reload() error {
+	rows, err := r.DB.Providers()
+	if err != nil {
+		return err
+	}
+	list := make([]Provider, 0, len(rows))
+	for _, b := range rows {
+		var p Provider
+		if err := json.Unmarshal(b, &p); err != nil {
+			return err
+		}
+		list = append(list, p)
+	}
+	r.mu.Lock()
+	r.list = list
+	r.mu.Unlock()
+	r.changed()
+	return nil
+}
+
 // Cutover runs once on the first start with providers (V0.50): with no
 // providers, it imports each find whose id is one of today's profiles,
 // marked imported. Keys stay where they are (KeyRef): nothing is copied
@@ -355,6 +378,7 @@ type DTO struct {
 	Imported      string            `json:"imported,omitempty"`
 	TokenLogin    bool              `json:"tokenLogin,omitempty"`
 	Projects      []string          `json:"projects,omitempty"`
+	Groups        []string          `json:"groups,omitempty"`
 	Threads       int               `json:"threads"`
 	// V0.53: the account can log in through Fyr; Login is its current or
 	// recent login (the link and state only).
@@ -385,7 +409,7 @@ func (r *Registry) List() []DTO {
 		}
 		d := DTO{ID: p.ID, Name: p.Name, Kind: p.Kind(), CLI: p.CLI, Color: p.Color, Auth: string(p.Auth.Kind), ConfigDir: p.Auth.ConfigDir,
 			BaseURL: p.Endpoint.BaseURL, ModelEnv: p.Endpoint.ModelEnv, Models: p.Models, DefaultModel: p.DefaultModel,
-			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec(r.Home).Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects}
+			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec(r.Home).Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects, Groups: p.Groups}
 		// The login first: a status read after it sees what a finished login left.
 		d.Login = r.login(p.ID)
 		d.Status, d.Need = r.status(p)
@@ -700,8 +724,18 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 	if raw, ok := a["projects"].([]any); ok {
 		p.Projects = nil
 		for _, x := range raw {
-			if s, _ := x.(string); strings.TrimSpace(s) != "" && !contains(p.Projects, s) {
+			if s, _ := x.(string); strings.TrimSpace(s) != "" && !contains(p.Projects, strings.TrimSpace(s)) {
 				p.Projects = append(p.Projects, strings.TrimSpace(s))
+			}
+		}
+	}
+	if raw, exists := a["groups"]; exists {
+		p.Groups = nil
+		if xs, ok := raw.([]any); ok {
+			for _, x := range xs {
+				if s, _ := x.(string); strings.TrimSpace(s) != "" && !contains(p.Groups, strings.TrimSpace(s)) {
+					p.Groups = append(p.Groups, strings.TrimSpace(s))
+				}
 			}
 		}
 	}

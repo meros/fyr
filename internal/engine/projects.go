@@ -18,13 +18,9 @@ import (
 )
 
 // quietUntil is the end of the quiet hours project id is in at now, in the
-// host's time zone, or nil (SPEC 0.5 V0.46). Call with e.mu held.
+// host's time zone, or nil (SPEC 0.5 V0.46, decision 0047). Call with e.mu held.
 func (e *Engine) quietUntil(id string, now time.Time) *time.Time {
-	p := e.projects[id]
-	if p == nil || (len(p.Quiet) == 0 && p.QuietNow == nil) {
-		return nil
-	}
-	if u, ok := core.QuietUntilLifted(p.Quiet, p.QuietNow, p.QuietLift, now.In(time.Local)); ok { // V0.quiet-lift
+	if u, ok := e.resolveProjectByIDLocked(id).QuietAt(now.In(time.Local)); ok { // V0.quiet-lift, decision 0047
 		return &u
 	}
 	return nil
@@ -192,7 +188,12 @@ func (e *Engine) Projects() []api.Project {
 	now := e.Now()
 	rev := e.nextRev()
 	for _, p := range e.projects {
-		out = append(out, api.Project{Project: *p, Rev: rev, Threads: counts[p.ID], LastUsed: last[p.ID], QuietUntil: e.quietUntil(p.ID, now), Repo: e.projectRepo(p.Folder, now)})
+		var eff *core.ResolvedProject
+		if p.GroupID != "" {
+			r := e.resolveProjectLocked(p)
+			eff = &r
+		}
+		out = append(out, api.Project{Project: *p, Rev: rev, Threads: counts[p.ID], LastUsed: last[p.ID], QuietUntil: e.quietUntil(p.ID, now), Repo: e.projectRepo(p.Folder, now), Effective: eff})
 	}
 	return out
 }
@@ -283,7 +284,7 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		return r
 	}
 	now := e.Now()
-	before, after, res, err := core.ReduceProject(e.projects, &core.Project{ID: NewID("p_")}, in, now)
+	before, after, res, err := core.ReduceProjectIn(e.projects, e.projectEnvLocked(), &core.Project{ID: NewID("p_")}, in, now)
 	if err != nil {
 		e.mu.Unlock()
 		return rejected(err)
@@ -376,7 +377,9 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		delete(e.quietSent, id.ID)
 	}
 	var shows []api.Thread
-	if after != nil && (before == nil || before.Name != after.Name || !sameJSON(before.Quiet, after.Quiet) || !sameJSON(before.QuietNow, after.QuietNow) || !sameJSON(before.QuietLift, after.QuietLift)) {
+	beforeQuiet := e.resolveProjectLocked(before).Quiet
+	afterQuiet := e.resolveProjectLocked(after).Quiet
+	if after != nil && (before == nil || before.Name != after.Name || !sameJSON(beforeQuiet, afterQuiet) || !sameJSON(before.QuietNow, after.QuietNow) || !sameJSON(before.QuietLift, after.QuietLift)) {
 		for tid, t := range e.threads {
 			if t.ProjectID == after.ID && !staged[tid] {
 				e.bump(tid)
