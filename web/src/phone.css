@@ -93,7 +93,6 @@
 .m-list .one .t{font:var(--tm-label)}
 .m-list .one .hd{--tlh:20px}
 .m-list .one .age{line-height:20px}
-.m-list .one .ic{margin-top:2px}
 .m-list .one .m i{font-size:var(--fs-13);line-height:18px}
 .m-list .one .cl,.m-list .one .cl .tcpu,.m-list .one .cl .tuse{font-size:var(--fs-13);line-height:18px} /* the line's size, as on the desktop; .m-app .cl is the message text */
 .m-list .pr{height:20px;font-size:var(--fs-12);line-height:18px;border-radius:var(--ui-radius-pill)}

@@ -70,14 +70,16 @@
 /* V0.135: the title wraps to two lines before it is cut, and its box is always two lines high, so a row does not jump
    while a title streams in; the project is its icon at the title's start, inline, so the second line starts under it. */
 .rw .hd,.one .hd{position:relative;grid-column:2;grid-row:1;min-width:0}
-.rw .hd .t,.one .hd .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--ink);text-indent:calc(var(--rh,0px) + var(--ri) + 6px)}
+.rw .hd .t,.one .hd .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--ink);text-indent:calc(var(--ri) + 6px)}
+/* V0.rows-quiet (SPEC U16): a row that does not need you is one line, so its title is cut at one */
+.one .hd .t{-webkit-line-clamp:1;line-clamp:1}
 /* V0.row-calm: a title takes the lines it needs; only a row whose title has not come yet keeps two lines of room */
-.rw .hd.untitled .t,.one .hd.untitled .t{height:2lh}
-.hd.pinned .t{text-indent:calc(var(--rh,0px) + var(--ri) + 22px)}
-.hd .rpi{position:absolute;left:var(--rh,0px);top:calc((var(--tlh) - var(--ri)) / 2);display:flex;z-index:1}
-/* V0.170: the host's mark before the project's icon, with more than one host. */
-.hd .rhm{position:absolute;left:0;top:calc((var(--tlh) - var(--ri)) / 2);display:flex;z-index:1}
-.rw .hd .pin,.one .hd .pin{position:absolute;left:calc(var(--rh,0px) + var(--ri) + 5px);top:calc((var(--tlh) - 12px) / 2);display:grid;place-items:center;color:var(--harbour)}
+.rw .hd.untitled .t{height:2lh}
+.hd.pinned .t{text-indent:calc(var(--ri) + 22px)}
+.hd .rpi{position:absolute;left:0;top:calc((var(--tlh) - var(--ri)) / 2);display:flex;z-index:1}
+/* V0.170, V0.rows-quiet: the host's mark, only off the default host or offline, sits before the age: a row starts with one icon */
+.age .rhm{display:inline-flex;flex:none}
+.rw .hd .pin,.one .hd .pin{position:absolute;left:calc(var(--ri) + 5px);top:calc((var(--tlh) - 12px) / 2);display:grid;place-items:center;color:var(--harbour)}
 .rpn{color:var(--ink-muted)}
 /* A long project or provider name ends in … and leaves the row's line room for what follows it. */
 .m .rpn{white-space:nowrap} /* V0.row-calm: cut in the text (rowProjectName), so no gap before the "·" */
@@ -98,33 +100,49 @@
 .rw .t{font:var(--t-label);line-height:20px} /* V0.type-scale: a title that wraps to two lines takes copy leading */
 .rw .hd{--tlh:20px}
 .rw.dn .t{font-weight:600}
-.rw .age{grid-column:3;grid-row:1;justify-self:end;align-self:start;min-width:0;font:var(--t-note);font-variant-numeric:tabular-nums;color:var(--ink-muted);text-align:right;white-space:nowrap}
+.rw .age{grid-column:3;grid-row:1;justify-self:end;align-self:start;display:inline-flex;align-items:center;gap:4px;min-width:0;font:var(--t-note);font-variant-numeric:tabular-nums;color:var(--ink-muted);text-align:right;white-space:nowrap}
 .rw .m{grid-column:2/4;grid-row:2;font:var(--t-note);color:var(--ink-muted)}
 .pr{display:inline-block;height:18px;padding:0 8px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
 .pr.ok{color:var(--calm)}.pr.fail{color:var(--signal-ink);border-color:var(--signal-ink)}.pr.merged{background:var(--sunken)}
 .pr.none{display:none}
-.one{display:grid;grid-template-columns:28px minmax(0,1fr) 64px;column-gap:10px;align-items:start;min-height:32px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer}
+/* V0.rows-quiet (SPEC U16): one line of 32 px: the state slot, the title, what the thread does with its chips, the age.
+   The title comes first: it takes up to 60 % of the row (all of it when nothing follows), and the line after it gets
+   the rest, its text cut before its chips. The row is the container these sizes and the use chip's bar ask about. */
+.one{display:grid;grid-template-columns:28px minmax(0,max-content) 1fr max-content;column-gap:10px;align-items:center;min-height:32px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer;container-type:inline-size}
 .one.sel{background:var(--select);--knock:var(--select)}
-.one .ic{justify-self:center;grid-row:1;margin-top:1px}
+.one .ic{justify-self:center;grid-row:1}
+/* V0.rows-quiet (SPEC U18): seen has no icon. Its square shows only where it helps: on hover, on the marked row (the
+   keys' row), on a picked row and while picking (x); the label stays for a screen reader. The phone has no hover and
+   picks with its own box (m-ck), so there the slot stays empty. */
+.one>.ic.s-seen{opacity:0}
+.one.sel>.ic.s-seen,.one.picked>.ic.s-seen,.list.picking .one>.ic.s-seen,.one:focus-visible>.ic.s-seen{opacity:1}
+@media (hover:hover){.one:hover>.ic.s-seen{opacity:1}}
 .one .t{font:var(--t-label)}
-.one .hd{--tlh:18px}
-.one .m{grid-column:2/4;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
-.one .m:not(:has(.cl)):has(> i:empty){display:none}
-.one .m i{flex:1 1 180px;min-width:0;font:var(--t-meta);font-style:normal}
-/* V0.tight-cards: a wide chip (a wake time) no longer cuts the line to "acme/ops · Clau…": under 180 px of text the chips wrap to their own line, right-aligned */
+.one .hd{--tlh:18px;max-width:60cqi}
+.one:not(:has(> .m .cl, > .m > i:not(:empty), > .m > .from, > .m > .lead)) .hd{max-width:none}
+.one .m{grid-column:3;grid-row:1;display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.one .m>.from.mark{flex:none;margin-right:0}
+.one .m>.lead{flex:none;overflow:visible}
+/* Heavy work is news and never cut, and one line has no room for it beside a title: such a row puts its line under the title */
+.one:has(> .m > .lead){align-items:start}
+.one:has(> .m > .lead) .m{grid-column:2/5;grid-row:2;flex-wrap:wrap;row-gap:2px}
+.one:has(> .m > .lead) .hd{max-width:none}
+.one:has(> .m > .lead) .ic{margin-top:1px}
+.one .m:not(:has(.cl, > .from, > .lead)):has(> i:empty){display:none}
+/* the text gives way first (it adds nothing to the row's least width), then a PR or wake chip, which ends in "…" */
+.one .m i{flex:1 1 0;min-width:0;contain:inline-size;font:var(--t-meta);font-style:normal}
 .one .m i:empty{display:none}
-.one .cl{display:flex;gap:4px;flex:none;margin-left:auto;align-items:center;font:var(--t-meta)}
+.one .cl{display:flex;gap:4px;flex:0 1 auto;margin-left:auto;align-items:center;font:var(--t-meta)}
+.one .cl>*{flex:none}.one .cl>.pr{flex:0 1 auto;min-width:0;max-width:25cqi} /* a chip takes at most a quarter of the row; its tooltip has the rest */
 .one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}/* V0.row-calm, V0.calm-chrome: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted at every level */
 /* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
 .one .cl .tuse{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .one .cl .tuse.rest{color:var(--ink-faint)}
 .one .cl .tuse .tub{display:inline-block;flex:none;width:18px;height:4px;border-radius:2px;background:var(--line-strong);position:relative;overflow:hidden;--lv:var(--ink-muted)} /* V0.calm-chrome: its length is the reading, at every level */
 .one .cl .tuse .tub::after{content:"";position:absolute;inset:0 auto 0 0;width:max(2px,var(--v));background:var(--lv)}
-/* V0.thread-load-chip: the line keeps its 180 px of text (V0.tight-cards); the bar shows only on a row of 460 px or more */
-.one .m{container-type:inline-size}
-@container (max-width:459px){.one .cl .tuse .tub{display:none}}
-.one .m i:empty+.cl{margin-left:0}
-.one .age{grid-column:3;grid-row:1;font:var(--t-note);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
+/* V0.thread-load-chip: the bar shows only on a row of 520 px or more */
+@container (max-width:519px){.one .cl .tuse .tub{display:none}}
+.one .age{grid-column:4;grid-row:1;display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-width:40px;font:var(--t-note);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
 .sb{font:var(--t-tiny);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rw.picked,.one.picked{box-shadow:inset 0 0 0 1px var(--harbour)}
 

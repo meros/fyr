@@ -376,10 +376,11 @@ export function threadProvider(t: { hostId?: HostId; profile: string }, byHost: 
 }
 
 /** V0.206: the provider for an inbox row: null while every provider has the one name, as a row shows no host with one
- *  host. Names count, not ids: "Claude" on two hosts tells the rows nothing. */
-export function rowProvider(t: { hostId?: HostId; profile: string }, byHost: HostProfiles): ReturnType<typeof threadProvider> | null {
+ *  host. Names count, not ids: "Claude" on two hosts tells the rows nothing. V0.rows-quiet: null too when it is the
+ *  provider the thread's project usually runs on (`usual`, usual.ts). */
+export function rowProvider(t: { hostId?: HostId; profile: string }, byHost: HostProfiles, usual = ""): ReturnType<typeof threadProvider> | null {
   const me = threadProvider(t, byHost);
-  if (!me.name) return null;
+  if (!me.name || me.name === usual) return null; // V0.rows-quiet: the project's usual provider is not news
   const names = new Set([me.name, ...Object.values(byHost).flatMap((ps) => ps.map((x) => x.name))]);
   return names.size > 1 ? me : null;
 }

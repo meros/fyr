@@ -241,7 +241,7 @@ export function Inbox(p: InboxProps) {
       </div>
       <FilterRow f={p.filter} now={p.now} openProject={p.openProject} />
       {p.quietHits > 0 && <QuietGate now={p.now} what="search" />}
-      <div class="list" role="listbox" aria-label="Threads" onClick={(e) => e.target === e.currentTarget && p.onBackground?.()}>
+      <div class={`list${p.picked.size ? " picking" : ""}`} role="listbox" aria-label="Threads" onClick={(e) => e.target === e.currentTarget && p.onBackground?.()}>
         {p.setup}
         <AiSearchPanel ai={ai} onOpen={p.onClick} />
         {!p.query.trim() && <FilterEmpty f={p.filter} cls="fempty" />}

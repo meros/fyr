@@ -3,7 +3,7 @@
 
 import { type Zone } from "./app-util.tsx";
 import { render, type ComponentChildren, type ComponentProps } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import { useAppState } from "./app-state.tsx";
 import { useNavHistory } from "./app-history.tsx";
 import { useConnection } from "./app-connection.tsx";
@@ -48,7 +48,8 @@ import { MergeProvider } from "./merge-ui.tsx";
 import { DirectoryContext, ThreadsContext } from "./project-ui.tsx";
 import { recordOf } from "./projects.ts";
 import { FolderPickContext } from "./folder-picker.tsx";
-import { HostsContext, ProfilesContext } from "./host-pick-ui.tsx";
+import { HostsContext, ProfilesContext, UsualContext } from "./host-pick-ui.tsx";
+import { usualProviders } from "./usual.ts";
 import { HostMarksContext } from "./host-mark-ui.tsx";
 import { DeployBanner, DeployMark } from "./deploy-ui.tsx";
 import { StallBanner } from "./stall-ui.tsx";
@@ -391,6 +392,15 @@ function App() {
   );
 }
 
+/** V0.rows-quiet: each project's usual provider; the same object while the names stay the same, so a thread's update
+ *  re-renders no row through it (V0.app-state-renders). */
+function useUsual(threads: AppProvidersProps["threads"], projects: AppProvidersProps["directory"]["projects"], byHost: AppProvidersProps["profiles"]) {
+  const now = useMemo(() => usualProviders(Object.values(threads), projects, byHost), [threads, projects, byHost]);
+  const kept = useRef(now);
+  if (JSON.stringify(kept.current) !== JSON.stringify(now)) kept.current = now;
+  return kept.current;
+}
+
 type AppProvidersProps = {
   directory: ComponentProps<typeof DirectoryContext.Provider>["value"];
   threads: ComponentProps<typeof ThreadsContext.Provider>["value"];
@@ -407,6 +417,7 @@ type AppProvidersProps = {
 /** The contexts every screen of both fronts reads: projects, the threads by id, the folder picker, undeclared work's navigation, the
  *  hosts and their marks, the confirm dialog and each host's profiles. One nesting, so the fronts cannot differ. */
 function AppProviders(p: AppProvidersProps) {
+  const usual = useUsual(p.threads, p.directory.projects, p.profiles);
   return (
     <DirectoryContext.Provider value={p.directory}>
       <ThreadsContext.Provider value={p.threads}>
@@ -416,7 +427,9 @@ function AppProviders(p: AppProvidersProps) {
             <HostMarksContext.Provider value={p.hostMarks}>
               <ConfirmProvider value={p.confirm}>
                 <MergeProvider value={p.merge}>
-                  <ProfilesContext.Provider value={p.profiles}>{p.children}</ProfilesContext.Provider>
+                  <ProfilesContext.Provider value={p.profiles}>
+                    <UsualContext.Provider value={usual}>{p.children}</UsualContext.Provider>
+                  </ProfilesContext.Provider>
                 </MergeProvider>
               </ConfirmProvider>
             </HostMarksContext.Provider>
