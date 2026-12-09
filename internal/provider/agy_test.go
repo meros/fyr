@@ -32,11 +32,11 @@ func TestDetectAndImportAgy(t *testing.T) {
 	fs := Detect(h)
 	m := byID(fs)
 	a := m["agy"]
-	if a.Kind != "agy-account" || a.CLI != agycli.ID || a.Status != Ready || !a.LoggedIn || a.ConfigDir != "" || a.QuotaKind != quota.KindNone {
+	if a.Kind != "agy-account" || a.CLI != agycli.ID || a.Status != Ready || !a.LoggedIn || a.ConfigDir != "" || a.QuotaKind != quota.KindAgy {
 		t.Fatalf("main agy: %+v", a)
 	}
 	w := m["agy-work"]
-	if w.Kind != "agy-account" || w.CLI != agycli.ID || w.ConfigDir != "~/.gemini-work" || !w.LoggedIn {
+	if w.Kind != "agy-account" || w.CLI != agycli.ID || w.ConfigDir != "~/.gemini-work" || !w.LoggedIn || w.QuotaKind != quota.KindNone {
 		t.Fatalf("work agy: %+v", w)
 	}
 	if _, ok := m["agy-empty"]; ok {
@@ -74,10 +74,10 @@ func TestDetectAndImportAgy(t *testing.T) {
 	for _, d := range r.List() {
 		dtos[d.ID] = d
 	}
-	if d := dtos["agy"]; d.CLI != agycli.ID || d.Kind != "agy-account" || d.Status != Ready || !d.CanLogin || !slices.Equal(d.Efforts, agycli.Efforts) || d.Quota != quota.KindNone {
+	if d := dtos["agy"]; d.CLI != agycli.ID || d.Kind != "agy-account" || d.Status != Ready || !d.CanLogin || !slices.Equal(d.Efforts, agycli.Efforts) || d.Quota != quota.KindAgy {
 		t.Fatalf("agy dto: %+v", d)
 	}
-	if d := dtos["antigravity-lab"]; d.CLI != agycli.ID || d.Status != NeedsLogin || !strings.Contains(d.Need, "agy acp --login") || d.DefaultEffort != "xhigh" {
+	if d := dtos["antigravity-lab"]; d.CLI != agycli.ID || d.Status != NeedsLogin || !strings.Contains(d.Need, "agy acp --login") || d.DefaultEffort != "xhigh" || d.Quota != quota.KindNone {
 		t.Fatalf("lab dto: %+v", d)
 	}
 	if d := dtos["gemini-key"]; d.CLI != agycli.ID || d.Kind != KindEndpoint || d.Status != Ready || !d.KeySet || d.KeyLast4 != "9999" {
@@ -164,5 +164,58 @@ func TestAgyIdentityDistinctFromClaude(t *testing.T) {
 	epAgy := Provider{ID: "ep2", CLI: agycli.ID, Auth: cli.Auth{Kind: cli.APIKey, Secret: "ep1.key"}}
 	if epClaude.identity(home) == epAgy.identity(home) {
 		t.Fatalf("agy endpoint shares claude endpoint identity: %q", epAgy.identity(home))
+	}
+}
+
+func TestAgyQuotaMigrationOnLoad(t *testing.T) {
+	home := t.TempDir()
+	st, err := store.Open(filepath.Join(t.TempDir(), "fyr.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+
+	// Seed an imported agy provider with quotaKind "none" (as saved before V0.agy-quota)
+	// and a secondary-folder agy provider whose quotaKind stays "none".
+	r1 := &Registry{DB: st, Secrets: secrets.Files(filepath.Join(t.TempDir(), "secrets")), Home: home}
+	if err := r1.add(Provider{
+		ID: "agy", Name: "Antigravity", CLI: agycli.ID, Auth: cli.Auth{Kind: cli.CLILogin},
+		QuotaKind: quota.KindNone, Imported: "~/.gemini", Models: []cli.Model{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r1.add(Provider{
+		ID: "agy-acme", Name: "Antigravity (acme)", CLI: agycli.ID, Auth: cli.Auth{Kind: cli.CLILogin, ConfigDir: "~/.gemini-acme"},
+		QuotaKind: quota.KindNone, Imported: "~/.gemini-acme", Models: []cli.Model{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := &Registry{DB: st, Secrets: r1.Secrets, Home: home}
+	if err := r2.Load(); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]DTO{}
+	for _, d := range r2.List() {
+		byID[d.ID] = d
+	}
+	if byID["agy"].Quota != quota.KindAgy {
+		t.Fatalf("imported default agy was not migrated to KindAgy: %+v", byID["agy"])
+	}
+	if byID["agy-acme"].Quota != quota.KindNone {
+		t.Fatalf("secondary-folder agy must keep KindNone: %+v", byID["agy-acme"])
+	}
+	// After migration ran once, an explicit quotaKind "none" update is respected on reload.
+	if rep := r2.Run(cmd("provider.update", map[string]any{"id": "agy", "quotaKind": quota.KindNone})); !rep.OK {
+		t.Fatal(rep.Error)
+	}
+	r3 := &Registry{DB: st, Secrets: r1.Secrets, Home: home}
+	if err := r3.Load(); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range r3.List() {
+		if d.ID == "agy" && d.Quota != quota.KindNone {
+			t.Fatalf("explicit quotaKind none was overwritten on reload: %+v", d)
+		}
 	}
 }

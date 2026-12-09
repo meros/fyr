@@ -131,7 +131,12 @@ func detectLogins(h Host, ad cli.Adapter, usedDirs map[string]bool) []Found {
 		if !f.LoggedIn {
 			continue // a folder without a login is nothing to import
 		}
-		f.Status, f.QuotaKind = Ready, quotaKind(caps.LoginQuota)
+		qk := quotaKind(caps.LoginQuota)
+		if qk == quota.KindAgy && f.ConfigDir != "" {
+			// `agy -p /usage` reads the default ~/.gemini login only; secondary folders have no quota reader.
+			qk = quota.KindNone
+		}
+		f.Status, f.QuotaKind = Ready, qk
 		if len(f.Models) > 0 {
 			f.Default = f.Models[0].ID
 		}

@@ -20,7 +20,10 @@ import (
 )
 
 // cutoverKey marks that the first start with providers ran (kv table).
-const cutoverKey = "providers.cutover"
+const (
+	cutoverKey          = "providers.cutover"
+	agyQuotaMigratedKey = "providers.agyQuotaMigrated"
+)
 
 // Registry is the host's providers, kept in Fyr's database.
 type Registry struct {
@@ -84,6 +87,22 @@ func (r *Registry) Load() error {
 			return err
 		}
 		r.list = append(r.list, p)
+	}
+	// V0.agy-quota: earlier imports of Antigravity stored quotaKind "none"
+	// before the adapter supported quota reads. Clear that once so existing
+	// default-dir logins start reporting quota automatically.
+	if v, _ := r.DB.GetKV(agyQuotaMigratedKey); v == "" {
+		for i, p := range r.list {
+			if p.Imported != "" && p.Auth.Kind == cli.CLILogin && p.QuotaKind == quota.KindNone &&
+				loginQuota(p.CLI) == quota.KindAgy && isDefaultConfigDir(p.CLI, p.Auth.ConfigDir, r.Home) {
+				p.QuotaKind = ""
+				if err := r.put(p, i); err != nil {
+					return err
+				}
+				r.list[i] = p
+			}
+		}
+		_ = r.DB.SetKV(agyQuotaMigratedKey, time.Now().UTC().Format(time.RFC3339))
 	}
 	return nil
 }
@@ -232,6 +251,7 @@ func (r *Registry) Profiles() []Profile {
 	out := []Profile{}
 	for _, p := range r.Providers() {
 		pr := p.Profile(r.keyFn(p.ID), r.PermissionMode)
+		pr.Quota = p.quotaSpec(r.Home)
 		if st, need := r.status(p); st != Ready {
 			pr.Unavailable = need
 		}
@@ -245,7 +265,7 @@ func (r *Registry) Profiles() []Profile {
 func (r *Registry) QuotaProfiles() []quota.Profile {
 	out := []quota.Profile{}
 	for _, p := range r.Providers() {
-		out = append(out, quota.Profile{ID: p.ID, Binary: p.binary(), Spec: p.quotaSpec(), Identity: p.identity(r.Home), Key: r.keyFn(p.ID)})
+		out = append(out, quota.Profile{ID: p.ID, Binary: p.binary(), Spec: p.quotaSpec(r.Home), Identity: p.identity(r.Home), Key: r.keyFn(p.ID)})
 	}
 	return out
 }
@@ -365,7 +385,7 @@ func (r *Registry) List() []DTO {
 		}
 		d := DTO{ID: p.ID, Name: p.Name, Kind: p.Kind(), CLI: p.CLI, Color: p.Color, Auth: string(p.Auth.Kind), ConfigDir: p.Auth.ConfigDir,
 			BaseURL: p.Endpoint.BaseURL, ModelEnv: p.Endpoint.ModelEnv, Models: p.Models, DefaultModel: p.DefaultModel,
-			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec().Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects}
+			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec(r.Home).Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects}
 		// The login first: a status read after it sees what a finished login left.
 		d.Login = r.login(p.ID)
 		d.Status, d.Need = r.status(p)

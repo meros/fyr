@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/tokens"
 	"log"
@@ -39,6 +40,7 @@ func (w *wiring) wireQuota() {
 	quotas.Client = &http.Client{Timeout: quotaHTTPTimeout}
 	quotas.Logf = log.Printf
 	quotas.Credentials = claudecli.Credentials // the file, or macOS's Keychain
+	quotas.ReadAgyUsage = agycli.ReadUsage     // `agy -p /usage --output-format json`
 	// V0.122: the data and the rate-limit wait survive a restart, so frequent deploys never mean frequent reads.
 	quotas.StatePath = filepath.Join(data, "quota-state.json")
 	quotas.OnUpdate = eng.SyncQuotaResets
