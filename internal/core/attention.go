@@ -168,7 +168,7 @@ func ciWait(t *Thread) string {
 		if d.Effect == nil {
 			continue
 		}
-		if _, why, _ := mergeGate(t, d.Effect); why != "" {
+		if _, why, _ := mergeGate(t, d); why != "" {
 			return why
 		}
 		return "Waiting for CI"
