@@ -159,6 +159,14 @@ async function pruneEvents(hostId: string, keep: Set<string>): Promise<void> {
   });
 }
 
+/** V0.idle-cpu: how often the device's copy of the whole state is written while the page shows. */
+export const CACHE_SAVE_MS = 5 * 60_000;
+/** V0.idle-cpu: how long until the state copy is written, from the last write (0: none yet): 2 s after the load, then no
+ *  sooner than CACHE_SAVE_MS after the last one. Hiding the page writes it at once (app-connection.tsx). */
+export function cacheSaveDelay(last: number, now: number): number {
+  return last ? Math.max(2000, last + CACHE_SAVE_MS - now) : 2000;
+}
+
 export const cache = {
   moveHost,
   pruneEvents,

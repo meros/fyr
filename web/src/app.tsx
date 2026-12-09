@@ -64,6 +64,7 @@ import { HomeScreen } from "./home-ui.tsx";
 import { ProjectPicker } from "./project-picker.tsx";
 import { QuietGate } from "./quiet-ui.tsx";
 import { markListFilter } from "./still-list-ui.ts";
+import { installAway } from "./away.ts";
 
 /** V0.status-home: the keys the status screen names at its foot. */
 const HOME_KEYS: [string, string][] = [
@@ -448,6 +449,7 @@ function tgtThread(s: View, zone: Zone, view: { id: string } | null, sel: string
 
 installPress();
 installTooltips();
+installAway();
 render(
   <ApiContext.Provider value={hostApi}>
     <App />

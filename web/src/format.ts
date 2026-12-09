@@ -48,7 +48,7 @@ export function whenLabel(iso: string | null | undefined, now: number): string {
   const hm = clockTime(iso);
   const diff = daysBetween(d, new Date(now));
   if (diff === 0) return hm;
-  if (diff > 0 && diff < 7) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hm}`;
+  if (diff > 0 && diff < 7) return `${fmt("weekday").format(d)} ${hm}`;
   return dayMonth(d);
 }
 
@@ -59,13 +59,29 @@ export function dayTime(iso: string | null | undefined, now: number): string {
   const d = new Date(Date.parse(iso!));
   const diff = daysBetween(d, new Date(now));
   if (diff === 0) return hm;
-  if (diff > 0 && diff < 7) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hm}`;
+  if (diff > 0 && diff < 7) return `${fmt("weekday").format(d)} ${hm}`;
   return `${dayMonth(d)} ${hm}`;
+}
+
+/** V0.idle-cpu: one Intl formatter per kind, made once an hour. A toLocale*String call with options builds a new
+ *  formatter each time, and the lists format a clock time for each of hundreds of threads on every update. A formatter
+ *  keeps the time zone it was made in, so they are made again each hour: a device that moves zones follows within one. */
+const FORMATS = {
+  clock: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  weekday: { weekday: "short" },
+  dayMonth: { day: "numeric", month: "short" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+let formatters: Partial<Record<keyof typeof FORMATS, Intl.DateTimeFormat>> = {};
+let formattersHour = -1;
+function fmt(kind: keyof typeof FORMATS): Intl.DateTimeFormat {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (hour !== formattersHour) (formatters = {}), (formattersHour = hour);
+  return (formatters[kind] ??= new Intl.DateTimeFormat(undefined, FORMATS[kind]));
 }
 
 /** "14:20": the clock time of an instant in epoch ms, 24-hour with two digits, whatever the locale. */
 export function clockAt(ms: number): string {
-  return new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return fmt("clock").format(ms);
 }
 
 /** "14:20" for an ISO time; "" for none or one that does not parse. */
@@ -77,13 +93,13 @@ export function clockTime(iso: string | null | undefined): string {
 
 /** "12 Nov": the day and month of a date. */
 export function dayMonth(d: Date): string {
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return fmt("dayMonth").format(d);
 }
 
 /** "Fri": the short weekday of an ISO time; "" for none or one that does not parse. */
 export function shortWeekday(iso: string | null | undefined): string {
   const t = iso ? Date.parse(iso) : NaN;
-  return Number.isNaN(t) ? "" : new Date(t).toLocaleDateString(undefined, { weekday: "short" });
+  return Number.isNaN(t) ? "" : fmt("weekday").format(t);
 }
 
 /** The grapheme clusters of a string (an emoji with its modifiers is one); code points where Intl.Segmenter is missing. */
@@ -102,7 +118,7 @@ export function untilLabel(iso: string | null | undefined, now: number): string 
   const diff = daysBetween(new Date(now), d);
   if (diff === 0) return hm;
   if (diff === 1) return `tomorrow ${hm}`;
-  if (diff < 7) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${hm}`;
+  if (diff < 7) return `${fmt("weekday").format(d)} ${hm}`;
   return `${dayMonth(d)} ${hm}`;
 }
 

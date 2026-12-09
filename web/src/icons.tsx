@@ -98,7 +98,8 @@ export function BrandMark({ size, alt = "Fyr", lit = false }: { size: number; al
 
 /* V0.state-glyphs: one glyph per thing a moving thread does or waits for, on the state icon's 16 px grid and in its ink.
  * A working glyph moves (glyphs.css), because the agent does something now; a waiting glyph stands still, because
- * nothing happens until what it waits for does. Motion stops under prefers-reduced-motion. */
+ * nothing happens until what it waits for does, and it moves only for a few rounds when it changes (V0.idle-cpu).
+ * Motion stops under prefers-reduced-motion. */
 const S = { fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
 
 function glyphShape(g: Glyph) {
@@ -257,7 +258,8 @@ export function ThreadIcon({ t, size = 16, still = false, as }: { t: Thread; siz
   const g = glyphOf(t, as);
   const st = as ?? t.attention.state;
   if (!g) return <StateIcon state={st} size={size} />;
-  return <GlyphIcon glyph={g} state={st} size={size} still={still} />;
+  // V0.idle-cpu: keyed by the glyph, so a new activity mounts a fresh icon and its few rounds of motion play again.
+  return <GlyphIcon key={g} glyph={g} state={st} size={size} still={still} />;
 }
 
 export function GlyphIcon({ glyph, state, size = 16, still = false }: { glyph: Glyph; state: AttentionState; size?: number; still?: boolean }) {

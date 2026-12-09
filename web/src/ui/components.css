@@ -183,7 +183,8 @@
 .ui-dot.ok { background: var(--ui-ok); }
 .ui-dot.err { background: var(--ui-err); }
 .ui-dot.info { background: var(--ui-info); }
-.ui-dot.pulse { animation: ui-pulse 1.5s ease-in-out infinite; }
+/* V0.idle-cpu: a few rounds, then a steady dot; a pulse that waits for hours on the owner kept frames coming. */
+.ui-dot.pulse { animation: ui-pulse 1.5s ease-in-out 3; }
 @keyframes ui-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(0.82); }

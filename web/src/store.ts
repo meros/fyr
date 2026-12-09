@@ -196,10 +196,19 @@ export function hostOfThread(s: Pick<Store, "hosts">, id: string): HostId | unde
   return undefined;
 }
 
+/** V0.idle-cpu: the sorts compare by these times, so each update parsed the same few thousand ISO strings tens of
+ *  thousands of times. They are kept parsed; the map starts over when it grows past what the threads hold. */
+const parsed = new Map<string, number>();
 function ts(s: string | null | undefined): number {
   if (!s) return 0;
-  const n = Date.parse(s);
-  return Number.isNaN(n) ? 0 : n;
+  let n = parsed.get(s);
+  if (n === undefined) {
+    if (parsed.size > 20_000) parsed.clear();
+    n = Date.parse(s);
+    if (Number.isNaN(n)) n = 0;
+    parsed.set(s, n);
+  }
+  return n;
 }
 
 /** Keep the newer of two versions of a thread: by rev when both carry one, else by updatedAt (equal replaces). */
