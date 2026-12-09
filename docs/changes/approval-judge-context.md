@@ -1,0 +1,8 @@
+# V0.approval-judge-context: include parent follow-up messages and strip agy metadata in approval judge prompts
+
+→ amends V0.tool-approval-judge.
+
+Two issues caused routine Antigravity (`agy`) tool calls in child threads to escalate unnecessarily to the owner:
+
+1. **Parent follow-up messages (`internal/engine/approval.go`):** `ApprovalContext` previously stopped after the first message from `"thread:"+parent`. When a parent thread started a child thread with a read-only audit brief and later sent a follow-up greenlight to act, the judge saw only the initial read-only message and stale title. `ApprovalContext` now includes all recent messages from the parent thread (still excluding peer threads and assistant output, bounded by `FormatPrompt`'s message count and character budget), and `JudgeSystem` states that later owner or parent-thread messages supersede earlier instructions and the thread title.
+2. **Sanitized `Bash` input for the judge (`internal/core/approval/approval.go`):** `FormatPrompt` and `CanonicalKey` now strip `agy`-internal `run_command` execution flags (`BypassSandbox`, `WaitMsBeforeAsync`, `NotificationTimeoutSeconds`, redundant `IsDaemon`) and exact-duplicate aliases (`CommandLine`, `toolSummary`, `Description`) from `Bash` inputs without mutating the original map. The judge evaluates the actual command directly (as it already does for Claude) instead of escalating on `BypassSandbox: true`, while escalated approval cards still keep `BypassSandbox` for the `Outside sandbox` badge (`web/src/approval.ts`). `JudgeSystem` also recognizes routine `--body-file` paths under `/tmp` or an agent scratch directory (`~/.gemini/antigravity-cli/brain/*/scratch/`) for `gh pr` / `gh issue` commands.

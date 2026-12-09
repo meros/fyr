@@ -61,7 +61,8 @@ func TestEngineApprovalContext(t *testing.T) {
 		t.Fatalf("expected only owner messages, got: %+v", ac.Messages)
 	}
 
-	// Child thread includes its parent's initial brief tagged FromParent.
+	// Child thread includes both its parent's initial brief and follow-up
+	// parent messages tagged FromParent, while still excluding peer chatter.
 	h.e.mu.Lock()
 	h.e.threads[tid].Parent = "t_parent"
 	h.e.mu.Unlock()
@@ -70,12 +71,16 @@ func TestEngineApprovalContext(t *testing.T) {
 		Kind:   core.KindRecord,
 		Thread: tid,
 		Args: []core.Event{
-			{Type: "user", Data: map[string]any{"text": "Implement the widget", "from": "thread:t_parent"}},
+			{Type: "user", Data: map[string]any{"text": "Audit the repo; stay strictly READ-ONLY", "from": "thread:t_parent"}},
+			{Type: "user", Data: map[string]any{"text": "More peer chatter", "from": "thread:peer2"}},
+			{Type: "user", Data: map[string]any{"text": "Greenlight from owner: go ahead and create the GitHub issues", "from": "thread:t_parent"}},
 		},
 	})
 	ac2 := h.e.ApprovalContext(tid)
-	if len(ac2.Messages) != 3 || !ac2.Messages[2].FromParent || ac2.Messages[2].Text != "Implement the widget" {
-		t.Fatalf("expected parent brief included, got: %+v", ac2.Messages)
+	if len(ac2.Messages) != 4 ||
+		!ac2.Messages[2].FromParent || ac2.Messages[2].Text != "Audit the repo; stay strictly READ-ONLY" ||
+		!ac2.Messages[3].FromParent || ac2.Messages[3].Text != "Greenlight from owner: go ahead and create the GitHub issues" {
+		t.Fatalf("expected initial and follow-up parent messages included, got: %+v", ac2.Messages)
 	}
 }
 
