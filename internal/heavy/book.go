@@ -338,10 +338,18 @@ func (b *Book) Remove(pattern string) bool {
 }
 
 // trivial commands are never what made an episode heavy; git, gh and the like
-// are usually just the last thing the thread ran. V0.freeze-fast-class-name:
+// are usually just the last thing the thread ran. V0.admission-blips: nor is an
+// instant or read-only command (`chmod +x`, `docker ps`, `docker stats`,
+// `kubectl get`); on 9 Dec learned classes of both held agents at the gate
+// for the 10-minute cap while the host had room. V0.freeze-fast-class-name:
 // nor is a filter at the end of a pipeline (`| tail -8`, `| cut -c1-100`) or a
 // wrapper left bare; on 20 Nov a learned "cut" held a diagnostic grep as a job.
-var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|find|xargs|kill|pkill|killall|ps|pgrep|stat|du|df|free|uptime|which|time|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
+var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|find|xargs|kill|pkill|killall|ps|pgrep|stat|du|df|free|uptime|which|time|chmod|chown|chgrp|touch|ln|cp|mv|pwd|date|printf|test|\[|readlink|realpath|basename|dirname|file|id|whoami|hostname|nproc|lsof|ss|diff|cmp|md5sum|sha1sum|sha256sum|base64|journalctl|(?:docker|podman)(?:\s+compose)?\s+(?:ps|stats|images|logs|inspect|version|info|port|top|events|volume\s+ls|network\s+ls)|kubectl\s+(?:get|describe|logs|config|version)|systemctl\s+(?:--user\s+)?(?:status|show|is-active|list-units)|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
+
+// assignOnly is a segment that only sets a variable (`f=`, from `f=$(ls)`
+// split at its `$(`): V0.admission-blips, a learned "f=" held such a line at
+// the gate.
+var assignOnly = regexp.MustCompile(`^[A-Za-z_]\w*=\S*$`)
 
 // bareWrapper is a wrapper left without the command it runs.
 var bareWrapper = regexp.MustCompile(`^(?:nix\s+develop|nix-shell)(?:\s+-\S*)*\s*$`)
@@ -370,7 +378,7 @@ var redirect = regexp.MustCompile(`^\d*[<>]`)
 // program (`$T --noEmit`): its value differs from one line to the next.
 func Trivial(pattern string) bool {
 	p := strings.TrimSpace(strings.ReplaceAll(pattern, `\`, ""))
-	if trivial.MatchString(p) || redirect.MatchString(p) || strings.HasPrefix(p, "$") || strings.ContainsAny(p, `"'`) || bareWrapper.MatchString(p) {
+	if trivial.MatchString(p) || assignOnly.MatchString(p) || redirect.MatchString(p) || strings.HasPrefix(p, "$") || strings.ContainsAny(p, `"'`) || bareWrapper.MatchString(p) {
 		return true
 	}
 	f := strings.Fields(p)
@@ -392,7 +400,7 @@ func Suggest(cmd string) (pattern, kind string) {
 	segs := segments(message.ReplaceAllString(cmd, " ''"))
 	var pick string
 	for _, s := range segs {
-		if !trivial.MatchString(s) {
+		if !trivial.MatchString(s) && !assignOnly.MatchString(s) {
 			pick = s
 		}
 	}

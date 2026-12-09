@@ -90,12 +90,28 @@ func (c *Costs) Learn(runs ...Run) {
 }
 
 // learnLocked adds r to its class. A run that measured nothing teaches
-// nothing: it would make the class cost almost nothing.
+// nothing: it would make the class cost almost nothing. V0.admission-blips:
+// unless it was instant (at most resource.InstantWall): then it ended before
+// the sampler read it and teaches resource.InstantDemand; a long run that
+// measured nothing still adds its wall to a learned class, so the class is
+// not Instant any more.
 func (c *Costs) learnLocked(r Run) {
-	if r.Demand == 0 && r.Peak == 0 {
-		return
-	}
 	l := c.table[r.Class]
+	if r.Demand == 0 && r.Peak == 0 {
+		switch {
+		case r.Wall > 0 && r.Wall <= resource.InstantWall:
+			r.Demand = resource.InstantDemand
+		case l.Runs > 0 && r.Wall > resource.InstantWall:
+			l.Walls = append(l.Walls, r.Wall)
+			if len(l.Walls) > keepWalls {
+				l.Walls = l.Walls[len(l.Walls)-keepWalls:]
+			}
+			c.table[r.Class] = l
+			return
+		default:
+			return
+		}
+	}
 	if f, ok := c.raise[r.Class]; ok && r.Peak > 0 {
 		r.Peak = uint64(float64(r.Peak) * f) // V0.admission-memory: a raise that waited for this peak
 		delete(c.raise, r.Class)

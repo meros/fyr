@@ -259,7 +259,7 @@ func (s *Sampler) Get() Load {
 			host := resource.Signals{Provider: l.Provider, CPU: l.Capacity.CPU, Memory: l.Capacity.Memory}
 			for i, c := range l.Jobs {
 				if lr, ok := s.Jobs.Learned(c.Class); ok {
-					need := resource.NeedOf(lr.Demand, lr.Peak, lr.Runs, host, s.Slots.N())
+					need := resource.NeedOfLearned(lr, host, s.Slots.N())
 					cpu, mem := need.Shares(host)
 					l.Jobs[i].CPUPct, l.Jobs[i].MemPct = resource.Pct(cpu), resource.Pct(mem)
 					l.Jobs[i].Cost = float64(int(max(cpu, mem)*float64(s.Slots.N())*100+0.5)) / 100
