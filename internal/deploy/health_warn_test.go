@@ -11,6 +11,7 @@ import (
 // SPEC V0.180: a Warning is said on /healthz and keeps it green; a real failure
 // after it still turns it red.
 func TestHealthWarningStaysGreen(t *testing.T) {
+	t.Parallel()
 	get := func(checks ...Check) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		Health(http.NotFoundHandler(), checks...).ServeHTTP(rec, httptest.NewRequest("GET", HealthPath, nil))

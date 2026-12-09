@@ -45,6 +45,7 @@ func onIDs(p Provider) []string {
 // model the first check does not list was typed by hand (the old text area)
 // and is Manual, not Gone.
 func TestCatalogMerge(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
 	p := Provider{ID: "ds", Models: []cli.Model{{ID: "b"}, {ID: "typed"}}, DefaultModel: "b"}
 	before := slices.Clone(p.Models)
@@ -100,6 +101,7 @@ func TestCatalogMerge(t *testing.T) {
 
 // V0.120 (1): a failed check keeps the last list and stores the reason.
 func TestFailedCheckChangesNothing(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
@@ -136,6 +138,7 @@ func TestFailedCheckChangesNothing(t *testing.T) {
 // catalog as Manual and forget drops it once it is off; the default cannot
 // be turned off; switching a New model clears New.
 func TestUpdateOnListAndManual(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
@@ -179,6 +182,7 @@ func TestUpdateOnListAndManual(t *testing.T) {
 // V0.120 (1): a provider that needs a login or a key is not checked, by
 // the owner's Refresh or by the daily check; the daily check runs once a day.
 func TestCheckSkipsUnready(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "nokey", "name": "No key", "kind": "endpoint", "baseURL": "https://e.example", "models": []any{"m1"}}))
@@ -208,6 +212,7 @@ func TestCheckSkipsUnready(t *testing.T) {
 // with its aliases only and Fyr took that quietly. A check that only has
 // Fyr's known list says so (checkNote), on the DTO, and the check is logged.
 func TestCheckSaysWhenTheCLIListsOnlyAliases(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	const live = `{"id":"claudeAlt","name":"Claude","cli":"claude","auth":{"kind":"cli-login"},"endpoint":{},` +
@@ -248,6 +253,7 @@ func TestCheckSaysWhenTheCLIListsOnlyAliases(t *testing.T) {
 // try in the store, so a restart does not check every provider again, and a
 // failed check is not retried each hour either.
 func TestDailyCheckSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
@@ -278,6 +284,7 @@ func TestDailyCheckSurvivesRestart(t *testing.T) {
 
 // V0.provider-projects: update sets and clears the project limit.
 func TestUpdateProjects(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789"}))

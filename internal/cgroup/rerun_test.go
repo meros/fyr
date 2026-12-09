@@ -11,6 +11,7 @@ import (
 )
 
 func TestKillJobWritesCgroupKill(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	tr.Thread("t_a") // the CLI's cli/ leaf (V0.job-limits); the job sits beside it
@@ -32,6 +33,7 @@ func TestKillJobWritesCgroupKill(t *testing.T) {
 }
 
 func TestKillJobWithoutCgroupsKillsWhatWasStopped(t *testing.T) {
+	t.Parallel()
 	var sent []int
 	g := &ProcStops{Trees: &TreeReader{}, CLIs: func() map[string]int { return nil }, KV: &memKV{},
 		Kill: func(pid int, sig syscall.Signal) error {
@@ -50,6 +52,7 @@ func TestKillJobWithoutCgroupsKillsWhatWasStopped(t *testing.T) {
 }
 
 func TestRaisePeakAfterAKill(t *testing.T) {
+	t.Parallel()
 	j := &Jobs{KV: kv{}}
 	if j.RaisePeak("fyr: make test", 1.2) {
 		t.Fatal("raised an unknown class")

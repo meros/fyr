@@ -8,7 +8,7 @@ unexport FYR_LAYOUT_TIMING
 OUT ?= bin
 BUILD_ID ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null)$(shell git diff --quiet 2>/dev/null || echo -dirty-$$(date +%s))
 
-.PHONY: build web web-deps node-lts go test test-ci test-go test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-auth
+.PHONY: build web web-deps node-lts go test test-ci test-go test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-layout-timing web-auth
 
 build: web go
 
@@ -17,13 +17,12 @@ build: web go
 node-lts:
 	@node -e 'process.release.lts || (console.error("Node " + process.version + " is not an LTS release: run `fnm use` or `nvm use` (.nvmrc)"), process.exit(1))'
 
-web: node-lts
-	cd web && npm ci --no-audit --no-fund --silent && npm run build
+web: web-deps
+	cd web && npm run build
 
 go:
 	mkdir -p $(OUT)
-	go build -ldflags "-X main.buildID=$(BUILD_ID)" -o $(OUT)/fyrd ./cmd/fyrd
-	go build -o $(OUT)/fyr ./cmd/fyr
+	go build -ldflags "-X main.buildID=$(BUILD_ID)" -o $(OUT)/ ./cmd/fyrd ./cmd/fyr
 
 # The phases run side by side (-j): the build of web/dist first, because the Go packages embed it and the layout test
 # serves it; then go vet, gofmt, go test, the typecheck, the hooks lint, the web unit tests and the layout test at once.
@@ -40,13 +39,13 @@ test: web-deps
 	$(MAKE) -j7 $(SYNC) go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout CACHED=1 LAYOUT_SIZES=390x844 LAYOUT_TABS=4
 	$(MAKE) web-auth CACHED=1 # alone: beside the layout test its Chrome and Go build break the long-task budget and raise the memory peak
 
-# The CI gate (pr.yml, test.yml, scripts/ci-local.sh): make test's parts with the layout timing budgets on. The budgets
-# measure wall time, so the Go side runs first and the web side after it, never beside it.
+# The CI gate (pr.yml, test.yml, scripts/ci-local.sh): run all Go checks, web checks and web-auth in parallel first,
+# then the full layout test (with its V0.32 timing budget alone at the end) on an otherwise idle machine so neither
+# saturates the other's cores or memory.
 test-ci: web-deps
 	cd web && npm run build
-	$(MAKE) -j3 $(SYNC) go-vet go-fmt go-test
-	$(MAKE) -j4 $(SYNC) web-typecheck web-lint web-unit web-layout FYR_LAYOUT_TIMING=1
-	$(MAKE) web-auth
+	$(MAKE) -j7 $(SYNC) go-vet go-fmt go-test web-typecheck web-lint web-unit web-auth
+	$(MAKE) web-layout FYR_LAYOUT_TIMING=1
 
 test-go: go-vet go-fmt go-test
 
@@ -67,9 +66,11 @@ WEB_INPUTS := web 'cmd:node --version'
 LAYOUT_SIZES ?=
 LAYOUT_TABS ?=
 
-# A fresh checkout (CI) has no web/node_modules; install them from the lock file once.
+# A fresh checkout (CI) has no web/node_modules; install them when missing or when package-lock.json changed.
 web-deps: node-lts
-	cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund --silent; }
+	@cd web && if [ ! -d node_modules ] || [ ! -f node_modules/.fyr-lock ] || ! cmp -s package-lock.json node_modules/.fyr-lock; then \
+		npm ci --no-audit --no-fund --silent && cp package-lock.json node_modules/.fyr-lock; \
+	fi
 
 # The layout test's timing budgets (V0.38, V0.32) measure wall time and fail on a busy machine (#50), so the deploy
 # gate skips them by default. CI runs them (`make test-ci`); `make test-timing` runs them on their own.
@@ -91,6 +92,10 @@ web-unit: web-deps
 # Runs against the web/dist already built (make test builds it first).
 web-layout: web-deps
 	$(call cached,web-layout,web/dist web/test/layout.e2e.mjs web/test/fixtures $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) FYR_LAYOUT_SIZES=$(LAYOUT_SIZES) FYR_LAYOUT_TABS=$(LAYOUT_TABS) npm run test:layout'
+
+# Only the wall-time-budgeted layout section (V0.32), run alone after the parallel gate finishes.
+web-layout-timing: web-deps
+	cd web && FYR_LAYOUT_TIMING=only npm run test:layout
 
 # Decision 0030 (4.5): sign-in in a real browser, against scratch fyrds and a fake tailscaled (internal/testkit/authtest).
 # Needs web/dist built (the fyrd it builds embeds it) and Go on the PATH.

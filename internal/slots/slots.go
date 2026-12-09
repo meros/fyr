@@ -103,6 +103,10 @@ func New(n int) *Pool {
 	return &Pool{n: n}
 }
 
+// SetUnwatched disables lockwatch holder tracking on the pool's mutex, for
+// tight single-goroutine test simulations.
+func (p *Pool) SetUnwatched() { p.mu.Unwatched = true }
+
 // Open is New with the holders and the queue loaded from kv and written
 // back on every change. A priority wait is never kept: it ends with its
 // daemon.

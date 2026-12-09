@@ -89,6 +89,7 @@ func TestDeployBusy(t *testing.T) {
 // SPEC V0.111 (2): the gate passes a clean checkout whose HEAD is on
 // origin's default branch, and says why it refuses anything else.
 func TestGate(t *testing.T) {
+	t.Parallel()
 	const head, main = "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"
 	cases := []struct {
 		name, status, remote string

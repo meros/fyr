@@ -18,6 +18,7 @@ import (
 )
 
 func TestRealAgentsUnit(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("FYR_REAL_SCOPES") == "" {
 		t.Skip("set FYR_REAL_SCOPES=1 on a systemd host with a user manager")
 	}

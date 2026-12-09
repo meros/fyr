@@ -27,6 +27,7 @@ type loginSeen struct {
 // web/test/fixtures/provider-login.json; mock-contract.test.ts holds the
 // mock's provider.login to it.
 func TestProviderLoginFixture(t *testing.T) {
+	t.Parallel()
 	lf := newLoginFix(t, "folder")
 	gate := filepath.Join(t.TempDir(), "print")
 	lf.r.LoginEnv = append(lf.r.LoginEnv, "FYR_FAKE_LOGIN_GATE="+gate)

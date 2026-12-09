@@ -44,7 +44,7 @@ func (n *lanNode) port() int {
 // lanInstall starts an install with no tailscaled, a peer port and the bus as its mDNS.
 func lanInstall(t *testing.T, name, bus string, extra map[string]any) *lanNode {
 	t.Helper()
-	x := map[string]any{"peerListen": "127.0.0.1:0", "peerEverySeconds": 1, "lanBusFile": bus, "linkBackoffMillis": 100, "linkDialMillis": 700}
+	x := map[string]any{"peerListen": "127.0.0.1:0", "peerEveryMillis": 150, "lanBusFile": bus, "linkBackoffMillis": 50, "linkDialMillis": 400}
 	for k, v := range extra {
 		x[k] = v
 	}
@@ -106,6 +106,7 @@ func hostList(n *lanNode) string { out, _ := n.Fyr("host", "list"); return out }
 // paired" with the address it was heard at, and b pairs with a's invite with no -addr,
 // because the code names the id and the bus supplies the address.
 func TestTwoInstallsOnALANFindEachOtherAndPairByInvite(t *testing.T) {
+	t.Parallel()
 	var lan authtest.LAN
 	bus := filepath.Join(t.TempDir(), "lan.json")
 	lan.File(bus)
@@ -142,6 +143,7 @@ func waitOthersLAN(t *testing.T, n *lanNode, want string) {
 // else), the unknown one is shown "not paired" and never dialed, and nothing changes in
 // the roster; when the real install is back at its own address the link is up again.
 func TestASpoofedAnswerIsNeverFollowed(t *testing.T) {
+	t.Parallel()
 	var lan authtest.LAN
 	bus := filepath.Join(t.TempDir(), "lan.json")
 	lan.File(bus)
@@ -220,6 +222,7 @@ func TestASpoofedAnswerIsNeverFollowed(t *testing.T) {
 // other's address any more, and the bus alone brings the link back (the roster is
 // unchanged: the same two ids).
 func TestAPairedIdIsFollowedAtANewAddress(t *testing.T) {
+	t.Parallel()
 	var lan authtest.LAN
 	bus := filepath.Join(t.TempDir(), "lan.json")
 	lan.File(bus)
@@ -263,6 +266,7 @@ func TestAPairedIdIsFollowedAtANewAddress(t *testing.T) {
 
 // 3.5: nothing is served over plain HTTP off loopback.
 func TestNoPlainHTTPOffLoopback(t *testing.T) {
+	t.Parallel()
 	_, err := authtest.Start(authtest.Options{Name: "x", Extra: map[string]any{"listen": "0.0.0.0:0"}})
 	if err == nil {
 		t.Fatal("fyrd started and listens on every interface over plain HTTP")
@@ -276,6 +280,7 @@ var tlsLine = regexp.MustCompile(`tls: serving the front at https://([^ ]+)`)
 // mode, not loopback-ness, not a Tailscale header); the QR/link from `fyr device add` is
 // on that HTTPS address and signs the device in.
 func TestAPhoneWithTheOwnersCertificateSignsInByQR(t *testing.T) {
+	t.Parallel()
 	ca, err := authtest.NewCA()
 	if err != nil {
 		t.Fatal(err)

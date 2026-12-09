@@ -1,5 +1,5 @@
 // V0.message-links-files: which text of a message is a file path, what the host is asked, and the markup.
-import { test, beforeEach } from "node:test";
+import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { MISSING_TTL_MS, STAT_BATCH, fileLines, knownFile, learnFiles, pathRef, resetFileLinks, type FileStat } from "../src/filelinks.ts";
 import { renderMarkdown } from "../src/markdown.ts";
@@ -7,6 +7,7 @@ import { hid } from "./helpers.ts";
 
 const H = hid("F7QK-2M9X");
 
+describe("filelinks", () => {
 beforeEach(() => resetFileLinks());
 
 test("V0.message-links-files: what reads as a path, with its line", () => {
@@ -126,4 +127,5 @@ test("V0.forwarded-ports: a URL of a server on the agent's machine, and its mark
   assert.ok(!renderMarkdown("see http://localhost:5173/ now").includes("md-local"), "outside a thread there is no host to forward to");
   assert.ok(!renderMarkdown("see https://example.com/ now", H).includes("md-local"));
   assert.equal(forwardOpenPath(H, "t_1", 5173, "/a?b=1#c"), `/forward/open?host=${H}&thread=t_1&port=5173&path=%2Fa%3Fb%3D1%23c`);
+});
 });

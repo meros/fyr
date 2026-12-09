@@ -54,7 +54,17 @@ func dsn(path string) string {
 }
 
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", dsn(path))
+	return openDSN(dsn(path))
+}
+
+// OpenMemory opens an in-memory SQLite store with the same schema as Open, for
+// fast isolated tests that do not test disk persistence.
+func OpenMemory() (*Store, error) {
+	return openDSN("file::memory:?_pragma=foreign_keys(1)")
+}
+
+func openDSN(uri string) (*Store, error) {
+	db, err := sql.Open("sqlite", uri)
 	if err != nil {
 		return nil, err
 	}

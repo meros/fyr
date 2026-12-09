@@ -46,6 +46,7 @@ func (k *memKV) SetKV(key, v string) error {
 }
 
 func TestV207PsTableSkipsZombiesAndKeepsTheCommand(t *testing.T) {
+	t.Parallel()
 	now := boot.Add(time.Hour)
 	out := " 10 1 2048 01-00:00:10 1:02.50 Ss claude --print\n 11 10 0 00:05 0:00.00 Z+ (sh)\n"
 	tb := parseTreePS(out, now)
@@ -59,6 +60,7 @@ func TestV207PsTableSkipsZombiesAndKeepsTheCommand(t *testing.T) {
 }
 
 func TestV207ACPUCountGoesOnWhenAChildEnds(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 1000, 600, 1, "claude") + psRow(20, 10, 4000, 60, 50, "cc a.c")
 	r := &TreeReader{PS: fixedPS(&out)}
 	clis := map[string]int{"t_a": 10}
@@ -89,6 +91,7 @@ func TestV207ACPUCountGoesOnWhenAChildEnds(t *testing.T) {
 // The numbers of a Mac: a held job is measured from the tree under the CLI,
 // reads as running, and its class learns what it used.
 func TestV207AHeldJobIsMeasuredFromTheProcessTree(t *testing.T) {
+	t.Parallel()
 	now := time.Now() // the pool stamps a grant with the clock
 	out := psRow(10, 1, 100000, 600, 1, "claude")
 	p := slots.New(2)
@@ -131,6 +134,7 @@ func TestV207AHeldJobIsMeasuredFromTheProcessTree(t *testing.T) {
 }
 
 func TestV207AHoldThatMeasuredNothingTeachesNothing(t *testing.T) {
+	t.Parallel()
 	kv := &memKV{}
 	kv.SetKV(learn.CostsKey, `{"fyr: make test":{"demand":0,"peak":0,"walls":[60],"runs":9},"fyr: yarn build":{"demand":2,"peak":5,"walls":[60],"runs":3}}`)
 	j := &Jobs{KV: kv}
@@ -156,6 +160,7 @@ func TestV207AHoldThatMeasuredNothingTeachesNothing(t *testing.T) {
 }
 
 func TestV207BUndeclaredWorkIsNamedFromTheProcessTree(t *testing.T) {
+	t.Parallel()
 	now := boot.Add(time.Hour)
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n")
@@ -200,6 +205,7 @@ func stopGroups(out *string, kv *memKV, sent *[]sentSignal) *ProcStops {
 }
 
 func TestV207CAPauseStopsTheJobNeverTheCLIAndResumesIt(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 1, 600, 1, "claude --print make test") + psRow(11, 10, 1, 500, 1, "node mcp.js") +
 		psRow(20, 10, 1, 9, 1, `/bin/zsh -c eval 'cd web && make  test'`) + psRow(21, 20, 1, 8, 1, "go tool compile") +
 		psRow(30, 1, 1, 9, 1, "make test")
@@ -227,6 +233,7 @@ func TestV207CAPauseStopsTheJobNeverTheCLIAndResumesIt(t *testing.T) {
 }
 
 func TestV207CUndeclaredWorkStopsItsRootsAndEndsWhenTheyAreGone(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 1, 600, 1, "claude") + psRow(20, 10, 1, 9, 1, "sh job.sh") + psRow(21, 20, 1, 8, 1, "node x.js") + psRow(40, 1, 1, 9, 1, "elsewhere")
 	var sent []sentSignal
 	g := stopGroups(&out, &memKV{}, &sent)
@@ -269,6 +276,7 @@ func waitState(t *testing.T, pid int, want func(string) bool, what string) {
 
 // Real processes: a stop holds them, and a new fyrd resumes what the last left.
 func TestV207CAStopSurvivesARestartAndTheNextStartResumes(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("ps"); err != nil {
 		t.Skip("no ps")
 	}
@@ -324,6 +332,7 @@ func TestV207CAStopSurvivesARestartAndTheNextStartResumes(t *testing.T) {
 // Real processes: RotateUndeclared takes turns between two real child processes
 // via SIGSTOP/SIGCONT without stopping the CLI, and KillJob ends both parts.
 func TestProcStopsRealTurnsAndKill(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("ps"); err != nil {
 		t.Skip("no ps")
 	}

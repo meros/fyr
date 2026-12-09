@@ -17,13 +17,13 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -127,11 +127,16 @@ func (r *simRun) viol(kind, format string, a ...any) {
 // (cmd/fyrd/main.go), with the host model behind every dependency.
 func (r *simRun) newEngine() {
 	e := New(r.st)
+	e.mu.Unwatched = true
+	e.Logf = func(format string, args ...any) {
+		fmt.Fprintf(r.logs, format+"\n", args...)
+	}
 	if err := e.Load(); err != nil {
 		r.t.Fatal(err)
 	}
 	e.Now = func() time.Time { return *r.now }
 	pool := slots.Open(2, r.st)
+	pool.SetUnwatched()
 	pool.Now = e.Now
 	adm := guard.NewAdmission(pool, 2, simSampler{r}, simJobs{r}, 0, 0)
 	adm.Now = e.Now
@@ -1220,8 +1225,19 @@ func runScenario(t *testing.T, sc scenario) simResult {
 			h.threads[fmt.Sprintf("idle%d", i)] = true
 		}
 		if fyr {
-			e, st, now := bare(t)
-			_ = e
+			st, err := store.OpenMemory()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { st.Close() })
+			e := New(st)
+			e.mu.Unwatched = true
+			if err := e.Load(); err != nil {
+				t.Fatal(err)
+			}
+			nowVal := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
+			now := &nowVal
+			e.Now = func() time.Time { return *now }
 			r.st, r.now, r.t0 = st, now, *now
 			var names []string
 			for _, u := range h.units {
@@ -1241,9 +1257,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 		return r
 	}
 	with := mk(true)
-	log.SetOutput(with.logs)
 	with.run(true, horizon)
-	log.SetOutput(os.Stderr)
 	with.finish(true)
 	without := mk(false)
 	without.run(false, horizon)
@@ -1270,36 +1284,51 @@ func dur(d time.Duration) string {
 // with -v prints that scenario's guard log; FYR_SIM_ONLY=<name> runs that
 // scenario alone.
 func TestSimLoad(t *testing.T) {
-	var rows []string
-	failed := false
-	for _, sc := range scenarios() {
-		if only := os.Getenv("FYR_SIM_ONLY"); only != "" && only != sc.name {
+	t.Parallel()
+	all := scenarios()
+	only := os.Getenv("FYR_SIM_ONLY")
+	var scs []scenario
+	for _, sc := range all {
+		if only != "" && only != sc.name {
 			continue
 		}
-		res := runScenario(t, sc)
-		var vs []string
-		for k := range res.viol {
-			vs = append(vs, k)
-		}
-		sort.Strings(vs)
-		rows = append(rows, fmt.Sprintf("%-20s %3d/%-3d %4d %3d %5s %6s %6s %5d %5d %5s %6d %6d %6.1f  %s",
-			res.name, res.done, res.jobs, res.killed, res.ended, dur(res.makespan), dur(res.noFyr)+fmt.Sprintf("/%d", res.noFyrKills), dur(res.serial),
-			res.freezes, res.maxCycles, dur(res.maxWait), res.critSecs, res.noFyrCrit, res.peakSwap/gb, strings.Join(vs, ",")))
-		for _, k := range vs {
-			lines := strings.Join(res.viol[k], "\n    ")
-			if why, ok := sc.expect[k]; ok {
-				t.Logf("%s: expected %s (%s):\n    %s", sc.name, k, why, lines)
-				continue
-			}
-			failed = true
-			t.Errorf("%s: %s:\n    %s", sc.name, k, lines)
-		}
-		for k := range sc.expect {
-			if _, ok := res.viol[k]; !ok {
-				t.Logf("%s: the expected %s did not happen: remove it from expect", sc.name, k)
-			}
-		}
+		scs = append(scs, sc)
 	}
+	rows := make([]string, len(scs))
+	var mu sync.Mutex
+	failed := false
+	t.Run("scenarios", func(t *testing.T) {
+		for i, sc := range scs {
+			t.Run(sc.name, func(t *testing.T) {
+				t.Parallel()
+				res := runScenario(t, sc)
+				var vs []string
+				for k := range res.viol {
+					vs = append(vs, k)
+				}
+				sort.Strings(vs)
+				rows[i] = fmt.Sprintf("%-20s %3d/%-3d %4d %3d %5s %6s %6s %5d %5d %5s %6d %6d %6.1f  %s",
+					res.name, res.done, res.jobs, res.killed, res.ended, dur(res.makespan), dur(res.noFyr)+fmt.Sprintf("/%d", res.noFyrKills), dur(res.serial),
+					res.freezes, res.maxCycles, dur(res.maxWait), res.critSecs, res.noFyrCrit, res.peakSwap/gb, strings.Join(vs, ","))
+				for _, k := range vs {
+					lines := strings.Join(res.viol[k], "\n    ")
+					if why, ok := sc.expect[k]; ok {
+						t.Logf("%s: expected %s (%s):\n    %s", sc.name, k, why, lines)
+						continue
+					}
+					mu.Lock()
+					failed = true
+					mu.Unlock()
+					t.Errorf("%s: %s:\n    %s", sc.name, k, lines)
+				}
+				for k := range sc.expect {
+					if _, ok := res.viol[k]; !ok {
+						t.Logf("%s: the expected %s did not happen: remove it from expect", sc.name, k)
+					}
+				}
+			})
+		}
+	})
 	head := fmt.Sprintf("%-20s %7s %4s %3s %5s %8s %6s %5s %5s %5s %6s %6s %6s  %s", "scenario", "done", "oomd", "end", "fyr", "nofyr/k", "serial", "frz", "cyc", "wait", "crit", "crit0", "swapGB", "violations")
 	t.Logf("\n%s\n%s", head, strings.Join(rows, "\n"))
 	if failed {

@@ -16,6 +16,7 @@ import (
 // both kinds of login, in throwaway folders under a throwaway HOME. No code
 // is used: a made-up code must come back as an error; both logins are cancelled. Run: go test -tags live -run LoginLive ./internal/provider/
 func TestLoginLiveShowsLink(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"token", "folder"} {
 		t.Run(mode, func(t *testing.T) {
 			lf := newLoginFix(t, "")

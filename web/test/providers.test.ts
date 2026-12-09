@@ -275,25 +275,26 @@ test("MCP: Add server's arguments", () => {
     assert.ok("error" in mcpAddArgs("p", { ...EMPTY_MCP_FORM, ...bad }), JSON.stringify(bad));
 });
 
-test("MCP: the mock lists, adds, signs in and removes like the host", async () => {
+test("MCP: the mock lists, adds, signs in and removes like the host", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const m = createMockProviders();
   const claude = () => m.list().find((p) => p.id === "claude")!;
   assert.deepEqual(claude().mcp!.sharedWith, ["DeepSeek"], "the default folder's config is DeepSeek's too");
   assert.equal(m.list().find((p) => p.id === "work")!.mcp!.checkedAt, undefined, "not listed: the page asks");
   assert.ok(m.command("provider.mcpAdd", { id: "claude", name: "acme", transport: "http", url: "https://acme.example.com/mcp" }).ok);
   assert.ok(claude().mcp!.listing);
-  await new Promise((r) => setTimeout(r, 1300));
+  t.mock.timers.tick(1300);
   assert.equal(claude().mcp!.servers.find((s) => s.name === "acme")?.status, "needs-auth");
   assert.ok(!m.command("provider.mcpRemove", { id: "claude", name: "plugin:acme:tools" }).ok, "a plugin's server is not removed");
   assert.ok(m.command("provider.mcpLogin", { id: "claude", name: "acme" }).ok);
   assert.equal(claude().mcp!.login!.state, "starting");
-  await new Promise((r) => setTimeout(r, 900));
+  t.mock.timers.tick(900);
   assert.equal(claude().mcp!.login!.state, "waiting");
   assert.ok(!m.command("provider.mcpLoginCode", { id: "claude", code: "nope" }).ok);
   assert.ok(m.command("provider.mcpLoginCode", { id: "claude", code: "http://localhost:4123/callback?code=c&state=s" }).ok);
-  await new Promise((r) => setTimeout(r, 400));
+  t.mock.timers.tick(400);
   assert.equal(claude().mcp!.servers.find((s) => s.name === "acme")?.status, "connected");
   assert.ok(m.command("provider.mcpRemove", { id: "claude", name: "acme" }).ok);
-  await new Promise((r) => setTimeout(r, 1300));
+  t.mock.timers.tick(1300);
   assert.equal(claude().mcp!.servers.some((s) => s.name === "acme"), false);
 });

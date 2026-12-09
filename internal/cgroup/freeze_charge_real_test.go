@@ -35,6 +35,7 @@ var freezeChargeHeld []byte
 
 // TestRealFreezeChargeChild is the child the real test starts: "work" or "cli".
 func TestRealFreezeChargeChild(t *testing.T) {
+	t.Parallel()
 	role := os.Getenv("FYR_FREEZE_CHARGE_CHILD")
 	if role == "" {
 		t.Skip("only as the real test's child")
@@ -75,6 +76,7 @@ func procStatus(pid int, key string) uint64 {
 }
 
 func TestRealFreezeChargeReclaimsCLIsCharge(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("FYR_REAL_CGROUP") == "" {
 		t.Skip("FYR_REAL_CGROUP is not set")
 	}

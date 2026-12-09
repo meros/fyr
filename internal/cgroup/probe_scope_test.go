@@ -17,6 +17,7 @@ import (
 )
 
 func TestProbeScopeStartsThroughTheScopePrefix(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, false)
 	tr := Setup(o)
 	if tr == nil || tr.Layout() != LayoutScope {
@@ -65,6 +66,7 @@ func TestProbeScopeStartsThroughTheScopePrefix(t *testing.T) {
 }
 
 func TestProbeScopeIsNoThread(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, false)
 	tr := Setup(o)
 	if tr == nil || tr.Layout() != LayoutScope {
@@ -88,6 +90,7 @@ func TestProbeScopeIsNoThread(t *testing.T) {
 }
 
 func TestProbeStartFailureFallsBackToTheBurst(t *testing.T) {
+	t.Parallel()
 	if !CanBurst() {
 		t.Skip("no CPU clock per thread")
 	}

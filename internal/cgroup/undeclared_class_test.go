@@ -34,6 +34,7 @@ func flagged(t *testing.T, at time.Time, threads ...string) *learn.Detector {
 // V0.late-admission: each flagged episode's class is asked once on the tick
 // (it may read a package.json) and carried on the flag the engine reads.
 func TestSamplerNamesTheClassOfEachEpisodeOnce(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
 	asked := map[string]int{}
 	classOf := func(th string, start time.Time, _ string) (string, string) {

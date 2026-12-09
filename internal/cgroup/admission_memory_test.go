@@ -11,6 +11,7 @@ import (
 )
 
 func TestAdmissionMemorySizeOfSaysTheRuns(t *testing.T) {
+	t.Parallel()
 	const gb = 1 << 30
 	// guard.SizeFor sizes a class under three runs with the prior
 	// (guard/joblimit_test.go); the job tracker says the runs.
@@ -26,6 +27,7 @@ func TestAdmissionMemorySizeOfSaysTheRuns(t *testing.T) {
 }
 
 func TestAdmissionMemoryAFirstRunsOverrunIsKept(t *testing.T) {
+	t.Parallel()
 	j := &Jobs{}
 	j.RaiseOverrun("fyr: make test") // its first run hit its memory.high
 	j.costTable().Learn(learn.Run{Class: "fyr: make test", Demand: 1, Peak: 1000})

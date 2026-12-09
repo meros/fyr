@@ -11,6 +11,7 @@ import (
 )
 
 func TestV086LoadShowsSlots(t *testing.T) {
+	t.Parallel()
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "loadavg"), "1.00 2.00 3.00 1/10 1\n")
 	p := slots.New(1)

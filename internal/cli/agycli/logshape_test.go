@@ -13,6 +13,7 @@ import (
 // emitted before (the JSON below is what the old trimMsg wrote for those
 // maps), so a log reads the same across an upgrade and a rollback.
 func TestAgyMessagesLogAsBefore(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("z", 20005)
 	cases := []struct {
 		m    cli.Message

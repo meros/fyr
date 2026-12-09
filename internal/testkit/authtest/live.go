@@ -267,7 +267,7 @@ func (l *Live) EnablePeers() (*Mac, error) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"serveSocketUsers": []int{os.Getuid()}, "ownerLogin": l.OwnerLogin, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), "peerEverySeconds": 1, "resolveFile": resolve, "rootCAs": pemFile, "linkBackoffMillis": 100, "linkDialMillis": 700}, nil
+		return map[string]any{"serveSocketUsers": []int{os.Getuid()}, "ownerLogin": l.OwnerLogin, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), "peerEveryMillis": 150, "resolveFile": resolve, "rootCAs": pemFile, "linkBackoffMillis": 50, "linkDialMillis": 400}, nil
 	}
 	// The release restarts the laptop with a peer port; its data stays.
 	l.Laptop.Stop()
@@ -335,7 +335,7 @@ func (l *Live) AddTaggedInstall(mac *Mac) (*Mac, error) {
 	if err != nil {
 		return nil, err
 	}
-	box, err := Start(Options{Name: "box", Data: data, Tailscale: boxTS, Extra: map[string]any{"serveSocketUsers": []int{os.Getuid()}, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), "peerEverySeconds": 1, "resolveFile": rf, "rootCAs": l.caFile, "linkBackoffMillis": 100, "linkDialMillis": 700}})
+	box, err := Start(Options{Name: "box", Data: data, Tailscale: boxTS, Extra: map[string]any{"serveSocketUsers": []int{os.Getuid()}, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), "peerEveryMillis": 150, "resolveFile": rf, "rootCAs": l.caFile, "linkBackoffMillis": 50, "linkDialMillis": 400}})
 	if err != nil {
 		return nil, err
 	}

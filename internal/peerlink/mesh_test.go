@@ -144,6 +144,7 @@ func call(t *testing.T, from, to *node, path string) string {
 // A cannot be reached by B (B has no address for A), but A can reach B: the one
 // link A opens carries B's requests to A as well.
 func TestEitherSideOpensTheLink(t *testing.T) {
+	t.Parallel()
 	a, b := newNode(t), newNode(t)
 	a.setMembers(a.peerOf(b, true))  // a knows where b is
 	b.setMembers(b.peerOf(a, false)) // b knows a only by key
@@ -168,6 +169,7 @@ func TestEitherSideOpensTheLink(t *testing.T) {
 // dial while a link is up. When both come up, the smaller id's wins
 // (TestTheSmallerDialerWins).
 func TestSimultaneousDialsLeaveOneLink(t *testing.T) {
+	t.Parallel()
 	for i := 0; i < 5; i++ {
 		a, b := newNode(t), newNode(t)
 		a.setMembers(a.peerOf(b, true))
@@ -189,6 +191,7 @@ func TestSimultaneousDialsLeaveOneLink(t *testing.T) {
 // Two links up for one peer: the one opened by the install with the smaller id
 // stays, in either order, and the other drains and closes.
 func TestTheSmallerDialerWins(t *testing.T) {
+	t.Parallel()
 	self, peer := key(t), key(t)
 	fake := func(dialer string) *Link {
 		c, _ := net.Pipe()
@@ -218,6 +221,7 @@ func TestTheSmallerDialerWins(t *testing.T) {
 
 // A flap from either end: one link again, the connector redials.
 func TestAFlapLeavesOneLink(t *testing.T) {
+	t.Parallel()
 	a, b := newNode(t), newNode(t)
 	a.setMembers(a.peerOf(b, true))
 	b.setMembers(b.peerOf(a, true))
@@ -235,6 +239,7 @@ func TestAFlapLeavesOneLink(t *testing.T) {
 
 // A removed member's link closes at once, an open stream with it, in both directions.
 func TestRemovalClosesTheLinkAndItsStreams(t *testing.T) {
+	t.Parallel()
 	a, b := newNode(t), newNode(t)
 	a.setMembers(a.peerOf(b, true))
 	b.setMembers(b.peerOf(a, true))
@@ -269,6 +274,7 @@ func TestRemovalClosesTheLinkAndItsStreams(t *testing.T) {
 // B does not hold A as a member yet: A is told so, not "rejected", and the link comes
 // up once B does.
 func TestNotAMemberThereYet(t *testing.T) {
+	t.Parallel()
 	a, b := newNode(t), newNode(t)
 	a.setMembers(a.peerOf(b, true))
 	waitFor(t, "a to learn why", func() bool {
@@ -285,6 +291,7 @@ func TestNotAMemberThereYet(t *testing.T) {
 // The fake ACL: a's dials to b go nowhere (a silent drop). It shows as a timeout, and
 // b's dial to a still works, so the pair has a link.
 func TestAnACLThatBlocksOneDirection(t *testing.T) {
+	t.Parallel()
 	a, b := newNode(t), newNode(t)
 	// a blackhole: accepts, never answers
 	bh, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -338,6 +345,7 @@ func TestAnACLThatBlocksOneDirection(t *testing.T) {
 
 // A peer that speaks only fyr-peer/1 is shown as older, with no link.
 func TestAnOlderPeerHasNoLink(t *testing.T) {
+	t.Parallel()
 	a := newNode(t)
 	k := key(t)
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -364,6 +372,7 @@ func TestAnOlderPeerHasNoLink(t *testing.T) {
 // or starts before it switches, is answered. The order is set by hand: who
 // registers when, and a handler that holds a request open.
 func TestAReplacedLinkDrainsBothWays(t *testing.T) {
+	t.Parallel()
 	small, big := key(t), key(t)
 	if big.ID() < small.ID() {
 		small, big = big, small
@@ -459,6 +468,7 @@ func TestAReplacedLinkDrainsBothWays(t *testing.T) {
 // it either way, the peer's held one too, and long before the 5 s limit (the
 // tunnel is not a request).
 func TestAReplacedLinkToAnOlderPeer(t *testing.T) {
+	t.Parallel()
 	self, peer := key(t), key(t)
 	entered, release := make(chan struct{}, 1), make(chan struct{})
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

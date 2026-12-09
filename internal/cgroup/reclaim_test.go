@@ -11,6 +11,7 @@ import (
 )
 
 func TestGuardSwapFullAtNinetyPercentOfTheCap(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	for _, c := range []struct {
 		max, cur string
@@ -31,6 +32,7 @@ func TestGuardSwapFullAtNinetyPercentOfTheCap(t *testing.T) {
 }
 
 func TestGuardSwapFullDoublesTheReserve(t *testing.T) {
+	t.Parallel()
 	p := resource.Policy{MemoryReserve: 0.10}
 	h := 0.12
 	s := resource.Signals{Provider: "cgroups", Headroom: &h, CPU: 6, Memory: 12 << 30}
@@ -45,6 +47,7 @@ func TestGuardSwapFullDoublesTheReserve(t *testing.T) {
 }
 
 func TestGuardSwapReclaimMovesFrozenWorkWithinTheSwapRoom(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -81,6 +84,7 @@ func TestGuardSwapReclaimMovesFrozenWorkWithinTheSwapRoom(t *testing.T) {
 }
 
 func TestGuardSwapReclaimNeedsTheKernelsFile(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")

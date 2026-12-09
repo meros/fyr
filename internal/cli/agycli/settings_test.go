@@ -15,6 +15,7 @@ func geminiLaunch(dir string) cli.Launch {
 
 // The user's settings file is never overwritten when it cannot be read as JSON.
 func TestPrepareGeminiDirKeepsAnUnreadableSettingsFile(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	app := filepath.Join(dir, "antigravity-cli")
 	os.MkdirAll(app, 0o700)
@@ -30,6 +31,7 @@ func TestPrepareGeminiDirKeepsAnUnreadableSettingsFile(t *testing.T) {
 }
 
 func TestPrepareGeminiDirMergesIntoSettings(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	app := filepath.Join(dir, "antigravity-cli")
 	os.MkdirAll(app, 0o700)

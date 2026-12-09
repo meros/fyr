@@ -164,6 +164,7 @@ func listed(m *MCPDTO, name string, status cli.MCPStatus) bool {
 // pasted redirect address, signed out of and removed; a plugin's server is
 // not removed; an Antigravity provider has no section.
 func TestProviderMCP(t *testing.T) {
+	t.Parallel()
 	lf := newLoginFix(t, "mcp")
 	r := lf.r
 	r.MCPDir = t.TempDir()
@@ -336,6 +337,7 @@ func TestProviderMCP(t *testing.T) {
 // A list that hangs ends at its timeout with the reason, and the page can
 // ask again.
 func TestProviderMCPListTimeout(t *testing.T) {
+	t.Parallel()
 	lf := newLoginFix(t, "mcp")
 	r := lf.r
 	r.MCPDir = t.TempDir()

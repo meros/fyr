@@ -9,6 +9,7 @@ import (
 )
 
 func TestBudgetShareResolvesAgainstTheMachine(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	o.Proc = t.TempDir()
 	write(t, filepath.Join(o.Proc, "meminfo"), "MemTotal:       31457280 kB\nMemAvailable:   1 kB\nSwapTotal:      35651584 kB\n")
@@ -36,6 +37,7 @@ func TestBudgetShareResolvesAgainstTheMachine(t *testing.T) {
 }
 
 func TestBudgetShareWithoutMeminfoLeavesTheFileAndSaysWhy(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	o.Proc = t.TempDir() // no meminfo
 	o.AgentsMemoryHigh = "55%"
@@ -51,6 +53,7 @@ func TestBudgetShareWithoutMeminfoLeavesTheFileAndSaysWhy(t *testing.T) {
 }
 
 func TestResolveShareKeepsBytesAndRejectsNonsense(t *testing.T) {
+	t.Parallel()
 	if v, err := resolveShare("13G", 1<<30); v != "13G" || err != nil {
 		t.Errorf("13G = %q, %v", v, err)
 	}

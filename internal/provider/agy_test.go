@@ -16,6 +16,7 @@ import (
 )
 
 func TestDetectAndImportAgy(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".gemini", "antigravity-cli", "cache"), 0o700)
 	os.WriteFile(filepath.Join(home, ".gemini", "antigravity-cli", "cache", "onboarding.json"), []byte(`{"onboardingComplete":true}`), 0o600)
@@ -93,6 +94,7 @@ func TestDetectAndImportAgy(t *testing.T) {
 }
 
 func TestAgyLoginFlow(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	bin := filepath.Join(t.TempDir(), "agy")
 	script := `#!/bin/sh
@@ -150,6 +152,7 @@ exit 1
 }
 
 func TestAgyIdentityDistinctFromClaude(t *testing.T) {
+	t.Parallel()
 	home := "/tmp/h"
 	c := Provider{ID: "claude", CLI: "claude", Auth: cli.Auth{Kind: cli.CLILogin}}
 	a := Provider{ID: "agy", CLI: agycli.ID, Auth: cli.Auth{Kind: cli.CLILogin}}
@@ -168,6 +171,7 @@ func TestAgyIdentityDistinctFromClaude(t *testing.T) {
 }
 
 func TestAgyQuotaMigrationOnLoad(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	st, err := store.Open(filepath.Join(t.TempDir(), "fyr.db"))
 	if err != nil {

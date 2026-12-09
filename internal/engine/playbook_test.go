@@ -293,6 +293,7 @@ func TestProbeMissCountsAndClears(t *testing.T) {
 // when the answer changes; a probe stopped at the limit or one that cannot
 // run is broken, and one stuck probe does not hold the others back.
 func TestProbeAnswersAreKeptAndRunTogether(t *testing.T) {
+	t.Parallel()
 	h, pid, th := playbookProject(t)
 	for _, a := range []core.Args{
 		{"slot": "stage", "name": "dev", "probe": "dev {sha} {repo}"}, {"slot": "stage", "name": "dev", "allow": true},
@@ -309,9 +310,7 @@ func TestProbeAnswersAreKeptAndRunTogether(t *testing.T) {
 		core.PRObserved(x, core.PR{URL: url, Repo: "acme/app", Number: 9, State: "MERGED", Checks: "pass", MergeSHA: probeSHA, MergedAt: &now}, now)
 		return nil
 	})
-	old := probeTimeout
-	probeTimeout = 2 * time.Second
-	t.Cleanup(func() { probeTimeout = old })
+	h.e.ProbeTimeout = 150 * time.Millisecond
 	off := time.Duration(0)
 	step := func() { off += 2 * time.Minute; d := off; h.e.Now = func() time.Time { return time.Now().Add(d) } }
 	last := func(name string) *core.ProbeResult {

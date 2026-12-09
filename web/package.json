@@ -8,7 +8,7 @@
     "build:workbench": "node scripts/build-workbench.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings src test",
-    "test": "node --import ./test/text-loader.mjs --test \"test/**/*.test.ts\"",
+    "test": "node --import ./test/text-loader.mjs --test --test-isolation=none \"test/**/*.test.ts\"",
     "test:layout": "node test/layout.e2e.mjs",
     "test:auth": "node test/auth.e2e.mjs"
   },

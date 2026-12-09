@@ -23,6 +23,7 @@ func waitCache(t *testing.T, tr *Tree) {
 }
 
 func TestCacheReclaimLeavesTheAgentsUnderNinetyPercentAlone(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	write(t, filepath.Join(d, "memory.high"), "12288M")
 	write(t, filepath.Join(d, "memory.current"), "11000M") // 89.5 %
@@ -45,6 +46,7 @@ func TestCacheReclaimLeavesTheAgentsUnderNinetyPercentAlone(t *testing.T) {
 // 20 Nov 14:52: the agents at 11 976 of 12 288 MiB; a reclaim to 80 % asks
 // for 1 646 MiB of cache, and swappiness=0 keeps it off the anonymous memory.
 func TestCacheReclaimAsksTheAgentsForCacheDownToEightyPercent(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	write(t, filepath.Join(d, "memory.high"), "12288M")
 	write(t, filepath.Join(d, "memory.current"), "11976M")
@@ -67,6 +69,7 @@ func TestCacheReclaimAsksTheAgentsForCacheDownToEightyPercent(t *testing.T) {
 // write), each thread's scope is fyrd's; the cache is asked of the scopes in
 // proportion to their inactive cache, and a scope with little is skipped.
 func TestCacheReclaimSplitsOverTheScopesByTheirInactiveCache(t *testing.T) {
+	t.Parallel()
 	d := t.TempDir()
 	write(t, filepath.Join(d, "memory.high"), "10240M")
 	write(t, filepath.Join(d, "memory.current"), "10240M") // want: 2048M

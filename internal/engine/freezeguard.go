@@ -62,7 +62,7 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 		if d.Key != "" {
 			e.guardOnce(now, d.Key, d.Msg)
 		} else {
-			log.Print(d.Msg)
+			e.logf("%s", d.Msg)
 		}
 	case guard.Record:
 		e.guardRecord(d.Event, d.Signals)

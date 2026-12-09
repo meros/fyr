@@ -11,6 +11,7 @@ import (
 )
 
 func TestV085FocusFollowsTheBeat(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	if tr == nil {
@@ -64,6 +65,7 @@ func TestV085FocusFollowsTheBeat(t *testing.T) {
 }
 
 func TestV085FocusWithoutCgroups(t *testing.T) {
+	t.Parallel()
 	var tr *Tree
 	tr.Focus("phone", "t_a", time.Now())
 	tr.Unfocus("phone", "t_a", time.Now())
@@ -73,6 +75,7 @@ func TestV085FocusWithoutCgroups(t *testing.T) {
 // V0.project-priority: a thread's weight follows its project's priority (200
 // high, 100 normal, 50 low); a focused thread has 300 whatever its project.
 func TestVProjectPriorityWeight(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	if tr == nil {

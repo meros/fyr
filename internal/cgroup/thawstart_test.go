@@ -13,6 +13,7 @@ import (
 )
 
 func TestThawAtStartThawsWhatTheLastFyrdLeftFrozen(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -46,6 +47,7 @@ func TestThawAtStartThawsWhatTheLastFyrdLeftFrozen(t *testing.T) {
 // The scope layout: a thread's scope and a thread an older fyrd started in
 // the legacy agents/ both get thawed.
 func TestThawAtStartScopeAndLegacy(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, true)
 	o.ScopeProbe = func(prefix []string) (string, string, error) {
 		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "1", nil
@@ -73,6 +75,7 @@ func TestThawAtStartScopeAndLegacy(t *testing.T) {
 }
 
 func TestReleaseRemovesUndeclared(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")

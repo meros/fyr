@@ -5,7 +5,7 @@
 // showed until that work ended. This test seeds the mock with that same thread and asserts the mock sends the same.
 // TestProviderLoginFixture writes test/fixtures/provider-login.json, which the last test holds the mock's
 // provider.login to.
-import { afterEach, beforeEach, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createMockServer } from "../src/mock/mock.ts";
@@ -21,6 +21,7 @@ const effects: Effect[] = fixture("command-effects.json").effects;
 /** What a row shows of the attention: the fields the fixture records. */
 const att = (a: Att): Att => ({ state: a.state, section: a.section, ...(a.group ? { group: a.group } : {}), ...(a.word ? { word: a.word } : {}) });
 
+describe("mock contract", () => {
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-01-01T00:00:00Z") }));
 afterEach(() => mock.timers.reset());
 
@@ -65,4 +66,5 @@ test("provider.login: the host's states in order, the link only once it waits", 
   assert.deepEqual(login(), host.after, "right after the reply");
   mock.timers.tick(5_000);
   assert.deepEqual(login(), host.link, "once the CLI printed its link");
+});
 });

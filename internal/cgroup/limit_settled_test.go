@@ -10,6 +10,7 @@ import (
 // runs is as settled as the learned one; the raise follows a learned limit,
 // so it is no sizing below the prior (limit-under-prior).
 func TestLimitSettled(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		why  string
 		runs int

@@ -30,8 +30,16 @@ func (e *Engine) guardOnce(now time.Time, key, msg string) {
 	}
 	e.mu.Unlock()
 	if !repeat {
-		log.Printf("guard: %s", msg)
+		e.logf("guard: %s", msg)
 	}
+}
+
+func (e *Engine) logf(format string, args ...any) {
+	if e.Logf != nil {
+		e.Logf(format, args...)
+		return
+	}
+	log.Printf(format, args...)
 }
 
 // guardRecord adds a decision to the history the front shows (decision 0032).

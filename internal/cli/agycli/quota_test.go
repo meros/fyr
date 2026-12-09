@@ -38,6 +38,7 @@ printf '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[]}}}\n'
 }
 
 func TestReadUsageReturnsStderrOnError(t *testing.T) {
+	t.Parallel()
 	bin := filepath.Join(t.TempDir(), "agy")
 	script := `#!/bin/sh
 echo "authentication required" >&2

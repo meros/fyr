@@ -43,6 +43,7 @@ func svcThread(t *testing.T) (*Tree, string, string) {
 }
 
 func TestSvc1AThreadsServicesAndTheirContainers(t *testing.T) {
+	t.Parallel()
 	tr, _, proc := svcThread(t)
 	fs := t.TempDir()
 	write(t, filepath.Join(fs, "system.slice", "docker-aaa.scope", "memory.current"), "1073741824\n")
@@ -89,6 +90,7 @@ func TestSvc1AThreadsServicesAndTheirContainers(t *testing.T) {
 }
 
 func TestSvc2TheGuardNeverTakesAServiceAsARootOrAnElder(t *testing.T) {
+	t.Parallel()
 	tr, _, proc := svcThread(t)
 	s := &Services{Match: (&heavy.Services{}).Match}
 	all := ReadRootsWith(tr, proc, "t_a", boot.Add(900*time.Second), Elders{CLI: 10, Min: 1})
@@ -105,6 +107,7 @@ func TestSvc2TheGuardNeverTakesAServiceAsARootOrAnElder(t *testing.T) {
 }
 
 func TestSvc3ComposeUpDetachedCountsUntilItsContainersAreGone(t *testing.T) {
+	t.Parallel()
 	fs := t.TempDir()
 	write(t, filepath.Join(fs, "docker", "aaa", "memory.current"), "3G")
 	now := boot
@@ -146,6 +149,7 @@ func TestSvc3ComposeUpDetachedCountsUntilItsContainersAreGone(t *testing.T) {
 }
 
 func TestSvc4ThePeaksOutliveARestart(t *testing.T) {
+	t.Parallel()
 	kv := svcKV{}
 	now := boot
 	s := &Services{KV: kv, Now: func() time.Time { return now }}
@@ -168,6 +172,7 @@ func TestSvc4ThePeaksOutliveARestart(t *testing.T) {
 }
 
 func TestSvc5TheWaitReasonNamesAService(t *testing.T) {
+	t.Parallel()
 	sig := resource.Signals{Provider: "cgroups", CPU: 8, Memory: 10 << 30}
 	ok, why, _ := guard.DecideWith(resource.DefaultPolicy, sig, resource.Factors{CPU: 1, Mem: 1}, 4, []resource.Need{{CPU: 1, Mem: 1 << 30}},
 		[]resource.Extra{{Owner: "t_b", Name: "Shop", Need: resource.Need{Mem: 8 << 30}, Service: true}}, "t_a", resource.Need{CPU: 1, Mem: 2 << 30})
@@ -179,6 +184,7 @@ func TestSvc5TheWaitReasonNamesAService(t *testing.T) {
 // V0.mac-load-parity: when container cgroups are absent (macOS Docker VM),
 // Docker.Memory falls back to docker stats and caches it for dockerEvery.
 func TestSvc6DockerStatsFallbackWithoutHostCgroups(t *testing.T) {
+	t.Parallel()
 	now := boot
 	statsCalls := 0
 	d := &Docker{

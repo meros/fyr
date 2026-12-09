@@ -105,9 +105,10 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   const tree = mockTree([...fx.threads.map((t) => t.cwd), ...projects.map((p) => p.folder ?? "")].filter((p) => p.startsWith(MOCK_HOME)));
   const expand = (p: string) => (p.trim() === "~" || p.trim() === "" ? MOCK_HOME : p.trim().startsWith("~/") ? MOCK_HOME + p.trim().slice(1) : p.trim()).replace(/\/+$/, "") || "/";
   const dirOf = (p: string): FsDir => ({ name: baseName(p), path: p, repo: tree.repos.has(p) || undefined });
+  const fast = (ms: number, f = 0) => ((globalThis as { __fyrFastMock?: boolean }).__fyrFastMock ? f : ms);
   const putProject = (p: Project) => {
     projects = projects.some((x) => x.id === p.id) ? projects.map((x) => (x.id === p.id ? p : x)) : [...projects, p];
-    setTimeout(() => sub?.project?.(withQuiet(p)), 30);
+    setTimeout(() => sub?.project?.(withQuiet(p)), fast(30));
     return p;
   };
   const projectIdFor = (t: ThreadDTO) => t.projectId ?? projects.find((p) => p.name === t.project)?.id;
@@ -132,14 +133,14 @@ export function createMockServer(scenario: string, real0: number): MockServer {
     // V0.project-archive: new work (a run, a question) brings a shelved thread back; the project stays archived.
     if (n.shelvedAt && (n.running || n.decisions?.length)) n.shelvedAt = null;
     threads.set(n.id, n);
-    setTimeout(() => sub?.thread(dtoOf(n)), 30);
+    setTimeout(() => sub?.thread(dtoOf(n)), fast(30));
     return n;
   };
   const emit = (id: string, type: string, data: unknown) => {
     const list = (events[id] ??= []);
     const e = ev((list.at(-1)?.seq ?? 0) + 1, clock(), id, type, data);
     list.push(e);
-    setTimeout(() => sub?.event(e), 20);
+    setTimeout(() => sub?.event(e), fast(20));
   };
   // V0.app-state-renders: the render count (scripts/render-count.mjs) sends one live update of a thread, as the host's
   // stream does, and measures what it re-renders.
@@ -292,7 +293,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       if (args.quietNow && !("quietLift" in args)) patch.quietLift = undefined; // V0.quiet-lift: quiet by hand ends a lift
       const np = putProject({ ...p, ...patch });
       // V0.46: the threads carry the project's quietUntil, so they change with it.
-      if ("quiet" in args || "quietNow" in args || "quietLift" in args) for (const t of threads.values()) if (projectIdFor(t) === np.id) setTimeout(() => sub?.thread(dtoOf(t)), 40);
+      if ("quiet" in args || "quietNow" in args || "quietLift" in args) for (const t of threads.values()) if (projectIdFor(t) === np.id) setTimeout(() => sub?.thread(dtoOf(t)), fast(40));
       return { ok: true };
     }
     if (action === "action.run") {
@@ -372,7 +373,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       const p = projects.find((x) => x.id === args.id);
       if (!p) return { ok: false, error: `no project ${args.id}` };
       projects = projects.filter((x) => x.id !== p.id);
-      setTimeout(() => sub?.project?.({ id: p.id, deleted: true } as Project), 30);
+      setTimeout(() => sub?.project?.({ id: p.id, deleted: true } as Project), fast(30));
       for (const t of threads.values()) if (projectIdFor(t) === p.id) put(t, { projectId: undefined, project: "" });
       return { ok: true, result: { id: p.id } };
     }
@@ -391,7 +392,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       // V0.83: the drain stops and the mock host switches; a real one restarts here.
       const d = mockDeploy();
       if (d?.phase !== "drain") return { ok: false, error: "No update is waiting for running threads" };
-      setTimeout(() => sub?.deploy?.({ ...d, phase: "switch", blocking: undefined, at: new Date().toISOString() }), 30);
+      setTimeout(() => sub?.deploy?.({ ...d, phase: "switch", blocking: undefined, at: new Date().toISOString() }), fast(30));
       return { ok: true };
     }
     if (!t) return { ok: false, error: "No such thread" };
@@ -606,7 +607,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
           const merged = { ...pr, state: "MERGED" };
           const changes = (t.changes ?? []).map((c) => (c.pr?.url === pr.url ? { ...c, pr: merged, phase: "landed" as const } : c));
           put(t, { ...(t.pr?.url === pr.url ? { pr: merged } : {}), changes });
-        }, 600);
+        }, fast(600, 15));
         break;
       }
       case "pr.rerunFailed": {
@@ -615,7 +616,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         const pr = ch?.pr ?? t.pr;
         if (!pr || (pr.state ?? "OPEN") !== "OPEN") return { ok: false, error: "The PR is not open" };
         const n = pr.number;
-        setTimeout(() => emit(t.id, "effect.result", { action: "pr.rerunFailed", by: "owner", ok: true, text: `You re-ran the failed checks of #${n}.\n\nRe-ran 1 failed workflow run of 9c1e0b7: CI.` }), 400);
+        setTimeout(() => emit(t.id, "effect.result", { action: "pr.rerunFailed", by: "owner", ok: true, text: `You re-ran the failed checks of #${n}.\n\nRe-ran 1 failed workflow run of 9c1e0b7: CI.` }), fast(400, 15));
         break;
       }
       case "thread.handover": {

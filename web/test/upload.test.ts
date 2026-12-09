@@ -1,5 +1,5 @@
 // V0.api-contract: an upload gives up when it stalls, and its cancel listener goes when it ends.
-import { test, afterEach, mock } from "node:test";
+import { describe, test, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { upload } from "../src/http.ts";
 
@@ -44,6 +44,7 @@ function countedSignal() {
   return { ctl, listeners: () => n };
 }
 
+describe("upload", () => {
 const realXhr = (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest;
 afterEach(() => {
   mock.timers.reset();
@@ -104,4 +105,5 @@ test("a network error resolves with no status, and never rejects", async () => {
   const p = upload("/a", file, {}, () => {});
   FakeXhr.last!.onerror!();
   assert.deepEqual(await p, { status: null, json: null });
+});
 });

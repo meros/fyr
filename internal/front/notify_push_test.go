@@ -15,7 +15,7 @@ func TestFrontPushesOnceForATurnThatEndsTwice(t *testing.T) {
 	t.Parallel()
 	a := fullHost(t, "a", "pa")
 	p := &fakePush{}
-	const wait = 1500 * time.Millisecond
+	const wait = 400 * time.Millisecond
 	fs := startFront(t, Options{Push: p, NotifyDelay: wait}, HostConfig{Name: "a", URL: a.hs.URL})
 	online(t, fs.URL, 1)
 	id := create(t, fs.URL, "a", "twice")

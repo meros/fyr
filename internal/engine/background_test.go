@@ -52,7 +52,7 @@ func backgroundHarness(t *testing.T, env ...string) *harness {
 func TestMessageMovesLongCommandToBackground(t *testing.T) {
 	t.Parallel()
 	h := backgroundHarness(t)
-	id := h.create("long 3000")
+	id := h.create("long 1000")
 	h.wait(id, "the command runs", func(core.Thread, core.Attention) bool { return eventAt(h.events(id), "msg", "tu_long") >= 0 })
 	steer := messageID(t, h.cmd("thread.send", id, core.Args{"text": "steer A"}))
 	h.waitEvent(id, steer, "read")
@@ -65,7 +65,7 @@ func TestMessageMovesLongCommandToBackground(t *testing.T) {
 	if read < 0 || ended < 0 || read > ended {
 		t.Fatalf("the message was read at event %d, the command ended at %d", read, ended)
 	}
-	if eventAt(evs, "msg", "took in: [Fyr] So that this message reaches you now", "`sleep 3`", "steer A") < 0 {
+	if eventAt(evs, "msg", "took in: [Fyr] So that this message reaches you now", "`sleep 1`", "steer A") < 0 {
 		t.Fatal("the agent did not get the line and the message at the moved call's boundary")
 	}
 	if eventAt(evs, "user", "[Fyr]") >= 0 {
@@ -79,7 +79,7 @@ func TestMessageMovesLongCommandToBackground(t *testing.T) {
 func TestMessageWaitsWhenCLICannotBackground(t *testing.T) {
 	t.Parallel()
 	h := backgroundHarness(t, "FYR_FAKE_OLD_CLI=1")
-	id := h.create("long 1500")
+	id := h.create("long 400")
 	h.wait(id, "the command runs", func(core.Thread, core.Attention) bool { return eventAt(h.events(id), "msg", "tu_long") >= 0 })
 	steer := messageID(t, h.cmd("thread.send", id, core.Args{"text": "steer A"}))
 	h.waitEvent(id, steer, "read")

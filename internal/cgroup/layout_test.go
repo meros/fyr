@@ -49,6 +49,7 @@ func scopeFS(t *testing.T, delegated bool) (Options, *logs, *[]string) {
 }
 
 func TestAgentsUnitScopeLayoutWhenTheSliceWorks(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, false)
 	tr := Setup(o)
 	if tr == nil || tr.Layout() != LayoutScope {
@@ -87,6 +88,7 @@ func TestAgentsUnitScopeLayoutWhenTheSliceWorks(t *testing.T) {
 }
 
 func TestAgentsUnitFallsBackToTheUnitLayout(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(o *Options){
 		"no slice configured": func(o *Options) { o.AgentsSlice = "" },
 		"polkit says no": func(o *Options) {
@@ -123,6 +125,7 @@ func TestAgentsUnitFallsBackToTheUnitLayout(t *testing.T) {
 }
 
 func TestAgentsUnitScopeNames(t *testing.T) {
+	t.Parallel()
 	for base, want := range map[string]string{
 		"fyr-agent-t_a.scope":     "t_a 0",
 		"fyr-agent-t_a.2.scope":   "t_a 2",
@@ -159,6 +162,7 @@ func TestAgentsUnitScopeNames(t *testing.T) {
 // A second process of a thread while the first still runs (a handover) gets
 // a scope of its own; the thread's cgroup is the newest.
 func TestAgentsUnitSecondProcessGetsTheNextScope(t *testing.T) {
+	t.Parallel()
 	o, _, _ := scopeFS(t, false)
 	tr := Setup(o)
 	unitOfWrap := func(w []string) string {
@@ -192,6 +196,7 @@ func TestAgentsUnitSecondProcessGetsTheNextScope(t *testing.T) {
 // The switch: the unit was split by the fyrd before, its threads run on in
 // agents/<thread> (the runner keeps them, decision 0023), new ones get scopes.
 func TestAgentsUnitSwitchKeepsRunningThreads(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, true)
 	o.ScopeProbe = func(prefix []string) (string, string, error) {
 		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "1", nil
@@ -231,6 +236,7 @@ func TestAgentsUnitSwitchKeepsRunningThreads(t *testing.T) {
 // Writes on a scope's own files (cpu.weight, memory.high) go through the
 // system manager: the files are root's.
 func TestAgentsUnitScopeWeightsGoThroughSystemctl(t *testing.T) {
+	t.Parallel()
 	o, _, calls := scopeFS(t, false)
 	tr := Setup(o)
 	tr.Launch("t_a")
@@ -262,6 +268,7 @@ func TestAgentsUnitScopeWeightsGoThroughSystemctl(t *testing.T) {
 }
 
 func TestAgentsUnitLoadShowsTheLayoutAndReadsTheSlice(t *testing.T) {
+	t.Parallel()
 	o, _, _ := scopeFS(t, false)
 	tr := Setup(o)
 	tr.Launch("t_a")

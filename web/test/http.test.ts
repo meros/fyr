@@ -1,6 +1,6 @@
 // The one fetch of the client (src/http.ts) and the reads of api.ts that go through it: a call times out, a body that
 // is not what the screen reads decodes to its empty value instead of throwing, and a failed read never escapes unhandled.
-import { test, afterEach } from "node:test";
+import { describe, test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { request, replyError } from "../src/http.ts";
 import { createApi } from "../src/api.ts";
 import { hid } from "./helpers.ts";
 
+describe("http", () => {
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -214,4 +215,5 @@ test("the reads a screen fires and forgets (thread, fullEvent, profiles) never r
   assert.equal(await api.thread(H, "t1"), null);
   assert.equal(await api.fullEvent(H, "t1", 1), null);
   assert.deepEqual(await api.profiles(H), []);
+});
 });

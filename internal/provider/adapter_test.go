@@ -10,6 +10,7 @@ import (
 // V0.adapter-registry (2): a provider whose CLI this Fyr does not know is
 // not run as claude; the list says why and offers it to no thread.
 func TestUnknownCLIIsNotClaude(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.put(Provider{ID: "acme", Name: "Acme", CLI: "acme", Auth: cli.Auth{Kind: cli.CLILogin, ConfigDir: "~/.claude"}}, -1)
@@ -41,6 +42,7 @@ func TestUnknownCLIIsNotClaude(t *testing.T) {
 
 // V0.cli-caps: the kinds the web knows come from the adapters, unchanged.
 func TestLoginKindsStay(t *testing.T) {
+	t.Parallel()
 	if got := strings.Join(loginKinds(), ","); got != "claude-account,agy-account" {
 		t.Fatalf("login kinds %q", got)
 	}

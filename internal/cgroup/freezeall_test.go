@@ -13,6 +13,7 @@ import (
 )
 
 func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	a := threadOf(tr, "t_a")
@@ -72,6 +73,7 @@ func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
 // No process moves between a thread's leaves while the freeze holds: a
 // process moved into a leaf that is not frozen would run.
 func TestFreezeAllHoldsTheGuardsMoves(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	a := threadOf(tr, "t_a")
@@ -91,6 +93,7 @@ func TestFreezeAllHoldsTheGuardsMoves(t *testing.T) {
 }
 
 func TestProcStopsFreezeAllStopsTheCLIAndKeepsTheGuardsStops(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 1, 600, 1, "claude") + psRow(20, 10, 1, 9, 1, "make test") + psRow(21, 20, 1, 8, 1, "go test")
 	var sent []sentSignal
 	p := stopGroups(&out, &memKV{}, &sent)
@@ -124,6 +127,7 @@ func TestProcStopsFreezeAllStopsTheCLIAndKeepsTheGuardsStops(t *testing.T) {
 
 // A guard thaw during the owner's freeze resumes nothing.
 func TestProcStopsGuardThawDuringFreezeAll(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 1, 600, 1, "claude") + psRow(20, 10, 1, 9, 1, "make test")
 	var sent []sentSignal
 	p := stopGroups(&out, &memKV{}, &sent)

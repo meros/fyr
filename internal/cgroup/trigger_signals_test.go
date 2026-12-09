@@ -11,6 +11,7 @@ import (
 )
 
 func TestTriggerMakesTheAgentsStallCriticalForTriggerFresh(t *testing.T) {
+	t.Parallel()
 	if PressureTrigger != "full 200000 2000000" {
 		t.Fatalf("the trigger %q is not the critical level (10 %% of 2 s)", PressureTrigger)
 	}

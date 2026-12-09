@@ -13,6 +13,7 @@ import (
 // verbatim `systemctl show --value -p ManagedOOMMemoryPressure -p ManagedOOMMemoryPressureLimit fyr-agents.slice` on
 // the host (85 %), the second that of fyr.service there.
 func TestOomdLimitParsesSystemctl(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]float64{
 		"kill\n3650722201\n": 85,
 		"auto\n0\n":          0,
@@ -32,6 +33,7 @@ func TestOomdLimitParsesSystemctl(t *testing.T) {
 }
 
 func TestOomdGuardReadsTheUnitAndWarnsNearTheLimit(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	var asked string
 	o.OomdLimit = func(u string) float64 { asked = u; return 70 }
@@ -79,6 +81,7 @@ func TestOomdGuardReadsTheUnitAndWarnsNearTheLimit(t *testing.T) {
 }
 
 func TestOomdGuardWithoutARule(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o) // OomdLimit nil: tests never ask systemctl
 	root := filepath.Join(o.FS, unit)
@@ -104,6 +107,7 @@ func countNear(lines []string) int {
 // In the scope layout (V0.agents-unit) fyrd's unit is root-owned with ManagedOOMPreference=omit and oomd's rule is on
 // the agents' slice: the guard reads that slice's limit and stall, and does not mark server/.
 func TestOomdGuardReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, false)
 	var asked string
 	o.OomdLimit = func(u string) float64 { asked = u; return 80 }

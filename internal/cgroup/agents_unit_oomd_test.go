@@ -63,6 +63,7 @@ func killed(c string) []int {
 }
 
 func TestAgentsUnitOomdKillOfTheSliceNeverTakesFyrd(t *testing.T) {
+	t.Parallel()
 	o, _, _ := scopeFS(t, false)
 	fyrd := os.Getpid()
 	tr := Setup(o)
@@ -105,6 +106,7 @@ func TestAgentsUnitOomdKillOfTheSliceNeverTakesFyrd(t *testing.T) {
 // The V0.80 layout, for contrast: oomd on fyr.service has server/ (fyrd) as
 // a candidate, which is what it took on 18 Nov at 15:30:18.
 func TestAgentsUnitUnitLayoutLetsOomdTakeServer(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	write(t, filepath.Join(tr.Thread("t_a"), "cgroup.procs"), "1001\n")

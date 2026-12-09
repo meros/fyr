@@ -28,6 +28,7 @@ func within(t *testing.T, d time.Duration, what string, f func()) {
 // engine's tick asks Active under that lock. A Project that asks the
 // tracker back stands for that cycle: it must not wait on the tracker.
 func TestV147RecordAsksProjectWithoutTheLock(t *testing.T) {
+	t.Parallel()
 	j := &Jobs{}
 	j.Project = func(th string) string {
 		j.Active(th)
@@ -52,6 +53,7 @@ func TestV147RecordAsksProjectWithoutTheLock(t *testing.T) {
 }
 
 func TestV147LoadAnswersWhileThePoolAndTheTrackerAreBusy(t *testing.T) {
+	t.Parallel()
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "loadavg"), "1.00 2.00 3.00 1/10 1\n")
 	p := slots.New(1)
@@ -88,6 +90,7 @@ func TestV147LoadAnswersWhileThePoolAndTheTrackerAreBusy(t *testing.T) {
 // the tracker: ClassOf, Learned, LiveUse, Active) answer while the engine is stuck, since none calls Project, and
 // learning stores without j.mu.
 func TestS3PoolCallbacksNeverReachTheEngine(t *testing.T) {
+	t.Parallel()
 	stuck := make(chan struct{})
 	j := &Jobs{KV: kv{}, Project: func(string) string { <-stuck; return "fyr" }} // the engine, stuck
 	p := slots.New(1)

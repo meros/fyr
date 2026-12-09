@@ -62,6 +62,7 @@ func (s *sim) flag(thread string) *learn.Flag {
 }
 
 func TestD7PageCacheIsNotTheWorkingSet(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")
@@ -84,6 +85,7 @@ func TestD7PageCacheIsNotTheWorkingSet(t *testing.T) {
 }
 
 func TestD16TheProbeAndTheDeployAreNeverRead(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")

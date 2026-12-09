@@ -17,6 +17,7 @@ import (
 )
 
 func TestJL1TheCLIStartsInALeafAndTheThreadEnablesControllers(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := filepath.Join(o.FS, unit, "agents", "t_a")
@@ -39,6 +40,7 @@ func TestJL1TheCLIStartsInALeafAndTheThreadEnablesControllers(t *testing.T) {
 }
 
 func TestJL3AMovedJobGetsItsLimitsTheValveLiftsThemAndAHitRaisesItsClass(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -102,6 +104,7 @@ func TestJL3AMovedJobGetsItsLimitsTheValveLiftsThemAndAHitRaisesItsClass(t *test
 // V0.freeze-charge: see TestFreezeChargeUndeclaredWorkOfAnUnknownClassGetsNoLimit.
 
 func TestJL5RaisePeakAndSizeOf(t *testing.T) {
+	t.Parallel()
 	j := &Jobs{}
 	j.costTable().Put("fyr: make test-go", resource.Learned{Demand: 2.9, Peak: 1000, Runs: 3})
 	j.RaiseOverrun("fyr: make test-go")
@@ -131,6 +134,7 @@ func (l *logs) has(prefix string) bool {
 }
 
 func TestJL6TheCLIEnvironmentIsSharesOfTheHost(t *testing.T) {
+	t.Parallel()
 	env := JobEnv(resource.Capacity{CPU: 6, Memory: 12 << 30})
 	if strings.Join(env, " ") != "GOMEMLIMIT=6144MiB PYTEST_XDIST_AUTO_NUM_WORKERS=3" {
 		t.Fatalf("%v", env)
@@ -143,6 +147,7 @@ func TestJL6TheCLIEnvironmentIsSharesOfTheHost(t *testing.T) {
 // In the scope layout the CLI starts in its scope's own cgroup (systemd-run --scope); the next tick moves it into
 // the scope's cli/ leaf and enables cpu and memory for the scope's children, so its job gets limits there too.
 func TestJL7AScopesCLIMovesToItsLeaf(t *testing.T) {
+	t.Parallel()
 	o, _, _ := scopeFS(t, false)
 	tr := Setup(o)
 	if tr == nil || tr.Layout() != LayoutScope {
@@ -173,6 +178,7 @@ func TestJL7AScopesCLIMovesToItsLeaf(t *testing.T) {
 // V0.joblimit-slice: in the scope layout the agents are fyr-agents.slice, not fyr.service/agents/: the swap valve
 // reads the slice's swap, so the limits lift when it is nearly full.
 func TestJL8TheValveReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
+	t.Parallel()
 	o, l, _ := scopeFS(t, false)
 	tr := Setup(o)
 	tr.Launch("t_a")
@@ -208,6 +214,7 @@ func TestJL8TheValveReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
 // V0.joblimit-slice: an unknown class's memory.high is sized once, when the job is moved. Recomputed each tick from
 // the agents' use, which counts the job itself, it shrank as the job grew and throttled it the harder the more it held.
 func TestJL9AnUnknownJobKeepsItsFirstLimitAsItGrows(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")

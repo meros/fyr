@@ -66,6 +66,7 @@ func fakeFS(t *testing.T, self string) (Options, *logs) {
 }
 
 func TestV080SplitsTheUnit(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	if tr == nil {
@@ -98,6 +99,7 @@ func TestV080SplitsTheUnit(t *testing.T) {
 }
 
 func TestV080SetupMovesEveryProcessOfTheUnit(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	var moved []string
 	o.move = func(file, pid string) error {
@@ -113,6 +115,7 @@ func TestV080SetupMovesEveryProcessOfTheUnit(t *testing.T) {
 }
 
 func TestV080RestartUnderServerFindsTheUnit(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"/server\n")
 	tr := Setup(o)
 	if tr == nil || tr.Root() != filepath.Join(o.FS, unit) {
@@ -121,6 +124,7 @@ func TestV080RestartUnderServerFindsTheUnit(t *testing.T) {
 }
 
 func TestV080OffRunsAsBeforeAndSaysWhyOnce(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(o *Options){
 		"not configured":        func(o *Options) { o.Enable = false },
 		"no cgroup v2":          func(o *Options) { write(t, o.Self, "1:name=systemd:/x\n") },
@@ -154,6 +158,7 @@ func TestV080OffRunsAsBeforeAndSaysWhyOnce(t *testing.T) {
 }
 
 func TestV080ThreadCgroupLivesWhileItsProcessesDo(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	d := threadOf(tr, "t_abc")
@@ -187,6 +192,7 @@ func TestV080ThreadCgroupLivesWhileItsProcessesDo(t *testing.T) {
 }
 
 func TestV080LoadSample(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	proc := t.TempDir()
@@ -233,6 +239,7 @@ func TestV080LoadSample(t *testing.T) {
 }
 
 func TestV080LoadWithoutCgroups(t *testing.T) {
+	t.Parallel()
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "loadavg"), "1.00 2.00 3.00 1/10 1\n")
 	s := &Sampler{Proc: proc, Cores: 4}

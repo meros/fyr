@@ -58,12 +58,26 @@ func Binary(name string) (string, error) {
 		}
 		buildDir = d
 	}
-	out := filepath.Join(buildDir, name)
-	var err error
-	cmd := exec.Command("go", "build", "-o", out, "./cmd/"+name)
-	if cmd.Dir, err = moduleRoot(); err != nil {
+	// Build fyrd and fyr in one go build call when either is first requested,
+	// so the Go compiler/linker startup runs once per test process.
+	root, err := moduleRoot()
+	if err != nil {
 		return "", err
 	}
+	if name == "fyrd" || name == "fyr" {
+		cmd := exec.Command("go", "build", "-o", buildDir+string(filepath.Separator), "./cmd/fyrd", "./cmd/fyr")
+		cmd.Dir = root
+		cmd.Env = append(cleanEnv(os.Environ()), "CGO_ENABLED=0")
+		if b, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("go build ./cmd/fyrd ./cmd/fyr: %v\n%s", err, b)
+		}
+		built["fyrd"] = filepath.Join(buildDir, "fyrd")
+		built["fyr"] = filepath.Join(buildDir, "fyr")
+		return built[name], nil
+	}
+	out := filepath.Join(buildDir, name)
+	cmd := exec.Command("go", "build", "-o", out, "./cmd/"+name)
+	cmd.Dir = root
 	cmd.Env = append(cleanEnv(os.Environ()), "CGO_ENABLED=0")
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("go build ./cmd/%s: %v\n%s", name, err, b)

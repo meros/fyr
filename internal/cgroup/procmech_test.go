@@ -53,6 +53,7 @@ func flaggedSampler(t *testing.T, out *string, stops *ProcStops) *Sampler {
 }
 
 func TestProcMechanismFreezesThawsAndKillsUndeclaredWorkWithoutCgroups(t *testing.T) {
+	t.Parallel()
 	var out string
 	var sent []sentSignal
 	stops := stopGroups(&out, &memKV{}, &sent)
@@ -99,6 +100,7 @@ func TestProcMechanismFreezesThawsAndKillsUndeclaredWorkWithoutCgroups(t *testin
 // A job the guard stopped resumes when its hold ends, as JobGroups ends a
 // job cgroup: the sampler ticks the host's job control with the holders.
 func TestProcStopsResumeAJobWhenItsHoldEnds(t *testing.T) {
+	t.Parallel()
 	out := psRow(10, 1, 1, 600, 1, "claude") + psRow(20, 10, 1, 9, 1, "make test") + psRow(21, 20, 1, 8, 1, "go test")
 	var sent []sentSignal
 	p := stopGroups(&out, &memKV{}, &sent)
@@ -127,6 +129,7 @@ func TestProcStopsResumeAJobWhenItsHoldEnds(t *testing.T) {
 
 // A nil ProcStops (a host with the cgroup tree) stops nothing.
 func TestProcStopsNilDoesNothing(t *testing.T) {
+	t.Parallel()
 	var p *ProcStops
 	p.Seen("t_a", "make")
 	p.Tick([]string{"t_a"})
@@ -142,6 +145,7 @@ func TestProcStopsNilDoesNothing(t *testing.T) {
 // The agents' shares for the tools that ignore cgroups (V0.job-limits), as
 // fyrd's wiring computed them in a closure before V0.guard-finish.
 func TestJobHintsFromTheAgentsCapacity(t *testing.T) {
+	t.Parallel()
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n")
 	s := &Sampler{Proc: proc, Cores: 8}
@@ -161,6 +165,7 @@ func TestJobHintsFromTheAgentsCapacity(t *testing.T) {
 // turns via SIGSTOP/SIGCONT (decision 0032 slice 2), stopping the inactive parts
 // before resuming the active one, and Kill kills every part including the active.
 func TestProcMechanismTakesTurnsWithoutCgroups(t *testing.T) {
+	t.Parallel()
 	now := boot.Add(time.Hour)
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n")
@@ -217,6 +222,7 @@ func TestProcMechanismTakesTurnsWithoutCgroups(t *testing.T) {
 // process tree, ProcStops.Holds protects a job holding a service, and
 // Sampler.Roots excludes services so FreezeUndeclared never SIGSTOPs one.
 func TestProcServicesAreProtectedWithoutCgroups(t *testing.T) {
+	t.Parallel()
 	now := boot.Add(time.Hour)
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n")
@@ -276,6 +282,7 @@ func TestProcServicesAreProtectedWithoutCgroups(t *testing.T) {
 // V0.mac-load-parity: without cgroups, a critical memory stall fires OnCritical
 // on entry and at most once per TriggerFresh while it stays critical.
 func TestSamplerOnCriticalWakesGuardWithoutCgroups(t *testing.T) {
+	t.Parallel()
 	now := boot
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n")

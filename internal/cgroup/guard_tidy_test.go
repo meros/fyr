@@ -18,6 +18,7 @@ import (
 // Decision 0036 "Not chosen": a reclaim raises pgscan, so oomd would pick the
 // work fyrd just reclaimed. Near oomd's limit the guard does not reclaim.
 func TestGuardTidyNoReclaimNearOomdsLimit(t *testing.T) {
+	t.Parallel()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	o.OomdLimit = func(string) float64 { return 60 }
 	tr := Setup(o)
@@ -58,6 +59,7 @@ func TestGuardTidyNoReclaimNearOomdsLimit(t *testing.T) {
 // A CLI restarted during the episode (a handover) is new, but never a root:
 // frozen, it would take its MCP servers with it. A Bash shell it starts is.
 func TestGuardTidyARestartedCLIIsNoRoot(t *testing.T) {
+	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
@@ -80,6 +82,7 @@ func TestGuardTidyARestartedCLIIsNoRoot(t *testing.T) {
 // undeclared/ holds the frozen parts too: while they take turns its limit is
 // lifted, and put back when the turns end.
 func TestGuardTidyTurnsLiftUndeclaredsLimit(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	g.Cores = 8
 	g.Limit = guard.JobLimit
@@ -112,6 +115,7 @@ func TestGuardTidyTurnsLiftUndeclaredsLimit(t *testing.T) {
 // EndUndeclared (the sampler) and RotateUndeclared (the engine's tick) race:
 // a rotation once the episode ended must not make and freeze u*/ again.
 func TestGuardTidyNoRotationAfterTheEpisodeEnded(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	live := true
 	g.Live = func(string) bool { return live }
@@ -138,6 +142,7 @@ func TestGuardTidyNoRotationAfterTheEpisodeEnded(t *testing.T) {
 // The same race for a freeze: the engine read the flags, the episode ended
 // and EndUndeclared ran, then the freeze would move and freeze the work again.
 func TestGuardTidyNoFreezeAfterTheEpisodeEnded(t *testing.T) {
+	t.Parallel()
 	g, td := turboTree(t)
 	live := false // the detector ended the episode
 	g.Live = func(string) bool { return live }

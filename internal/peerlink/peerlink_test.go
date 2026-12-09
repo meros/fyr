@@ -35,6 +35,7 @@ func serve(t *testing.T, k *identity.Key, h http.Handler) string {
 // SPEC V0.158: the dialer requires the exact id; the listener learns the
 // dialer's key from the handshake.
 func TestLinkPinsTheServerAndLearnsTheClient(t *testing.T) {
+	t.Parallel()
 	srv, cli := key(t), key(t)
 	var seen string
 	addr := serve(t, srv, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +58,7 @@ func TestLinkPinsTheServerAndLearnsTheClient(t *testing.T) {
 
 // A wrong key fails the handshake, before any request.
 func TestWrongKeyFailsTheHandshake(t *testing.T) {
+	t.Parallel()
 	srv, cli, other := key(t), key(t), key(t)
 	addr := serve(t, srv, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("x")) }))
 	d := &Dialer{Key: cli}
@@ -67,6 +69,7 @@ func TestWrongKeyFailsTheHandshake(t *testing.T) {
 
 // The peer port speaks only TLS 1.3: plain HTTP and TLS 1.2 get nothing.
 func TestOnlyTLS13(t *testing.T) {
+	t.Parallel()
 	srv := key(t)
 	addr := serve(t, srv, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("x")) }))
 	if resp, err := http.Get("http://" + addr + "/"); err == nil && resp.StatusCode == 200 {
@@ -80,6 +83,7 @@ func TestOnlyTLS13(t *testing.T) {
 }
 
 func TestResolveMapsTheAddress(t *testing.T) {
+	t.Parallel()
 	srv, cli := key(t), key(t)
 	addr := serve(t, srv, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) }))
 	d := &Dialer{Key: cli, Resolve: func(hp string) string {

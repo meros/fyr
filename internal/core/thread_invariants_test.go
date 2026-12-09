@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"runtime"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 )
@@ -508,225 +510,253 @@ func TestThreadInvariantUncoveredFixes(t *testing.T) {
 // invariant after every single step.
 func TestThreadInvariantsUnderRandomStateMachine(t *testing.T) {
 	t.Parallel()
-	rng := rand.New(rand.NewSource(42))
-	for run := range 400 {
-		now := t0
-		th, v, _, err := Reduce(&Thread{ID: fmt.Sprintf("t_%d", run), Owner: Owner, Visibility: "private", CreatedAt: now}, nil,
-			Input{Source: FromOwner, Kind: "thread.create", Args: Args{"cwd": "/repo", "text": "start work"}}, now)
-		if err != nil {
-			t.Fatalf("run %d create: %v", run, err)
-		}
-		if vs := CheckThread(th, v, now, nil); len(vs) != 0 {
-			t.Fatalf("run %d create violations: %+v", run, vs)
-		}
-		msgSeq := 0
-		decSeq := 0
-		ruleSeq := 0
-		for step := range 80 {
-			now = now.Add(time.Duration(1+rng.Intn(30)) * time.Minute)
-			var in Input
-			switch rng.Intn(30) {
-			case 0: // run.started (only when active and not running)
-				if th.ArchivedAt != nil || th.Settle.At != nil || th.Running {
-					continue
+	const totalRuns = 400
+	workers := runtime.GOMAXPROCS(0)
+	if workers < 1 {
+		workers = 1
+	}
+	errs := make(chan string, workers)
+	var wg sync.WaitGroup
+	for w := range workers {
+		start := w * totalRuns / workers
+		end := (w + 1) * totalRuns / workers
+		wg.Add(1)
+		go func(start, end int) {
+			defer wg.Done()
+			for run := start; run < end; run++ {
+				if msg := runRandomStateMachine(run); msg != "" {
+					errs <- msg
+					return
 				}
-				in = Input{Source: Observer(ObsProcess), Kind: KindRunStarted}
-			case 1: // run.ended (ok, api fail, or quota fail)
-				if !th.Running {
-					continue
-				}
-				var f *Failure
-				switch rng.Intn(4) {
-				case 0:
-					f = &Failure{Class: "api", Message: "API 500", At: now}
-				case 1:
-					f = &Failure{Class: ClassQuota, Message: "Individual quota reached. Resets in 45m", At: now}
-				}
-				in = Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Args: RunEndedArgs{Failure: f, Data: map[string]any{}}}
-			case 2: // process.lost
-				if th.ArchivedAt != nil {
-					continue
-				}
-				in = Input{Source: Observer(ObsProcess), Kind: KindProcessLost, Args: "exit 1"}
-			case 3: // message.sent + message.state
-				if th.ArchivedAt != nil || th.Settle.At != nil {
-					continue
-				}
-				if len(th.Outbox) > 0 && rng.Intn(2) == 0 {
-					states := []string{"queued", "accepted", "read", "cancelled", "lost"}
-					in = Input{Source: Observer(ObsProcess), Kind: KindMessageState, Args: MessageStateArgs{ID: th.Outbox[0].ID, State: states[rng.Intn(len(states))]}}
-				} else {
-					msgSeq++
-					in = Input{Source: Observer(ObsProcess), Kind: KindMessageSent, Args: MessageSentArgs{ID: fmt.Sprintf("m%d", msgSeq), First: !th.Running && rng.Intn(2) == 0, Text: "hi"}}
-				}
-			case 4: // task observed
-				if th.ArchivedAt != nil {
-					continue
-				}
-				st := TaskRunning
-				if rng.Intn(2) == 0 {
-					st = TaskCompleted
-				}
-				in = Input{Source: Observer(ObsProcess), Kind: KindTask, Args: TaskArgs{Task: Task{ID: "task1", Description: "sub", Status: st}}}
-			case 5: // process-bound decision opened (only while running)
-				if !th.Running {
-					continue
-				}
-				decSeq++
-				in = Input{Source: Observer(ObsProcess), Kind: KindDecisionOpened, Args: Decision{ID: fmt.Sprintf("d%d", decSeq), Kind: DecisionAsk, Assignee: Owner, Questions: []Question{{Question: "Q?"}}}}
-			case 6: // async ask via tool
-				if th.ArchivedAt != nil {
-					continue
-				}
-				decSeq++
-				in = Input{Source: FromAgent, Kind: KindAsk, Args: AskArgs{ID: fmt.Sprintf("da%d", decSeq), Questions: []Question{{Question: fmt.Sprintf("Q%d?", decSeq)}}}}
-			case 7: // decision withdrawn
-				if len(th.Decisions) == 0 {
-					continue
-				}
-				in = Input{Source: Observer(ObsProcess), Kind: KindDecisionGone, Args: th.Decisions[0].ID}
-			case 8: // PR observed
-				states := []PRState{PROpen, PROpen, PRMerged, PRClosed}
-				checks := []Checks{ChecksPass, ChecksFail, ChecksPending}
-				heads := []string{"1111111aaaa", "2222222bbbb"}
-				mstates := []string{"CLEAN", "BLOCKED", "UNKNOWN"}
-				p := pr(PR{
-					State:      states[rng.Intn(len(states))],
-					Checks:     checks[rng.Intn(len(checks))],
-					Head:       heads[rng.Intn(len(heads))],
-					MergeState: mstates[rng.Intn(len(mstates))],
-					CheckedAt:  ptr(now),
-				})
-				in = Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: p}
-			case 9: // agent merge request
-				if th.ArchivedAt != nil {
-					continue
-				}
-				decSeq++
-				in = Input{Source: FromAgent, Kind: KindChangeRequest, Args: ChangeRequest{ID: fmt.Sprintf("dm%d", decSeq), Change: testPR, Ask: AskMerge, Reason: "ship"}}
-			case 10: // agent settle_request
-				if th.ArchivedAt != nil {
-					continue
-				}
-				in = Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done", "auto": rng.Intn(2) == 0}}
-			case 11: // agent watch arm
-				if th.ArchivedAt != nil {
-					continue
-				}
-				ruleSeq++
-				atTime := now.Add(time.Duration(5+rng.Intn(60)) * time.Minute)
-				then := "notify"
-				if rng.Intn(3) == 0 {
-					then = "settle"
-				}
-				in = Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: fmt.Sprintf("w_%d", ruleSeq), When: When{Kind: WhenAt, At: &atTime}, Then: then, Note: "check"}}
-			case 12: // agent run_request
-				if th.ArchivedAt != nil {
-					continue
-				}
-				in = Input{Source: FromAgent, Kind: KindRunRequest, Args: RunRequestArgs{Command: "echo hi", Why: "check", Optional: rng.Intn(2) == 0}}
-			case 13: // agent rename
-				in = Input{Source: FromAgent, Kind: KindThreadRename, Args: map[string]any{"title": fmt.Sprintf("Agent title %d", step)}}
-			case 14: // unresponsive / responsive / restarted
-				switch rng.Intn(3) {
-				case 0:
-					in = Input{Source: Observer(ObsProcess), Kind: KindUnresponsive, Args: UnresponsiveArgs{Since: now.Add(-time.Minute), Reason: "silent"}}
-				case 1:
-					in = Input{Source: Observer(ObsProcess), Kind: KindResponsive}
-				default:
-					in = Input{Source: Observer(ObsProcess), Kind: KindRestarted, Args: RestartedArgs{Why: "watchdog"}}
-				}
-			case 15: // machine wait on/off
-				why := ""
-				if rng.Intn(2) == 0 {
-					why = "memory critical"
-				}
-				in = Input{Source: Observer(ObsProcess), Kind: KindMachineWait, Args: MachineWaitArgs{Why: why}}
-			case 16: // handover done / failed
-				if th.Handover == nil {
-					continue
-				}
-				if rng.Intn(2) == 0 {
-					first := ""
-					if rng.Intn(2) == 0 {
-						first = "[Fyr] Handover"
-					}
-					in = Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Args: HandoverDoneArgs{Profile: th.Handover.To, Model: "m2", SessionID: "s2", FirstText: first}}
-				} else {
-					in = Input{Source: Observer(ObsProcess), Kind: KindHandoverFailed, Args: "boom"}
-				}
-			case 17: // clock tick
-				in = Input{Source: Observer(ObsClock), Kind: KindClock}
-			case 18: // host.restarted
-				in = Input{Source: Observer(ObsHost), Kind: KindHostRestarted, Args: RestartArgs{Kept: rng.Intn(3) == 0}}
-			case 19: // agent thread.send (another thread)
-				in = Input{Source: FromAgent, From: "t_other", Kind: "thread.send", Args: Args{"text": "ping from peer"}}
-			default: // owner commands from Registry
-				cmds := []string{
-					"thread.send", "thread.answer", "thread.cancelAsk", "thread.interrupt",
-					"thread.retry", "thread.dismiss", "thread.dismissPR", "thread.settle",
-					"thread.settleWhenDone", "thread.settleWhenMerged", "thread.unsettle",
-					"thread.snooze", "thread.snoozeWhenDone", "thread.unsnooze",
-					"thread.pin", "thread.unpin", "thread.archive", "thread.unarchive",
-					"thread.markSeen", "thread.markUnseen", "thread.rename",
-					"thread.setView", "thread.handover", "thread.setModel",
-					KindChangeEnd, KindChangeDone, KindChangePark, KindChangeUnpark,
-					KindWakeOnQuota, KindCancelWake, KindCancelWait,
-				}
-				name := cmds[rng.Intn(len(cmds))]
-				args := Args{
-					"text":     "hello",
-					"title":    fmt.Sprintf("Owner title %d", step),
-					"model":    "sonnet",
-					"profile":  "other",
-					"on":       rng.Intn(2) == 0,
-					"until":    now.Add(time.Hour).Format(time.RFC3339),
-					"at":       now.Add(time.Hour).Format(time.RFC3339),
-					"provider": "claude",
-					"window":   "5 h",
-					"allow":    rng.Intn(2) == 0,
-				}
-				if len(th.Decisions) > 0 {
-					d := th.Decisions[0]
-					args["decisionId"] = d.ID
-					ans := map[string]any{}
-					for _, q := range d.Questions {
-						ans[q.Question] = "yes"
-					}
-					args["answers"] = ans
-				}
-				if len(th.Changes) > 0 {
-					args["change"] = th.Changes[0].ID
-				}
-				in = Input{Source: FromOwner, Kind: name, Args: args}
 			}
+		}(start, end)
+	}
+	wg.Wait()
+	close(errs)
+	for msg := range errs {
+		t.Fatal(msg)
+	}
+}
 
-			beforeT, beforeV := CloneThread(th), cloneView(v)
-			nextT, nextV, res, err := Reduce(th, v, in, now)
-			if err != nil {
-				// Pure Reduce must never mutate caller inputs on error.
-				if th.Running != beforeT.Running || (th.ArchivedAt == nil) != (beforeT.ArchivedAt == nil) || !v.SeenAt.Equal(beforeV.SeenAt) {
-					t.Fatalf("run %d step %d (%s): failed Reduce mutated input", run, step, in.Kind)
-				}
+func runRandomStateMachine(run int) string {
+	rng := rand.New(rand.NewSource(42 + int64(run)))
+	now := t0
+	th, v, _, err := Reduce(&Thread{ID: fmt.Sprintf("t_%d", run), Owner: Owner, Visibility: "private", CreatedAt: now}, nil,
+		Input{Source: FromOwner, Kind: "thread.create", Args: Args{"cwd": "/repo", "text": "start work"}}, now)
+	if err != nil {
+		return fmt.Sprintf("run %d create: %v", run, err)
+	}
+	if vs := CheckThread(th, v, now, nil); len(vs) != 0 {
+		return fmt.Sprintf("run %d create violations: %+v", run, vs)
+	}
+	msgSeq := 0
+	decSeq := 0
+	ruleSeq := 0
+	for step := range 80 {
+		now = now.Add(time.Duration(1+rng.Intn(30)) * time.Minute)
+		var in Input
+		switch rng.Intn(30) {
+		case 0: // run.started (only when active and not running)
+			if th.ArchivedAt != nil || th.Settle.At != nil || th.Running {
 				continue
 			}
-			if vs := CheckTransition(beforeT, beforeV, nextT, nextV, in, res, now, nil); len(vs) != 0 {
-				t.Fatalf("run %d step %d (%s/%s): transition violations: %+v", run, step, in.Kind, in.Source, vs)
+			in = Input{Source: Observer(ObsProcess), Kind: KindRunStarted}
+		case 1: // run.ended (ok, api fail, or quota fail)
+			if !th.Running {
+				continue
 			}
-			if vs := CheckThread(nextT, nextV, now, nil); len(vs) != 0 {
-				t.Fatalf("run %d step %d (%s/%s): state violations: %+v", run, step, in.Kind, in.Source, vs)
+			var f *Failure
+			switch rng.Intn(4) {
+			case 0:
+				f = &Failure{Class: "api", Message: "API 500", At: now}
+			case 1:
+				f = &Failure{Class: ClassQuota, Message: "Individual quota reached. Resets in 45m", At: now}
 			}
-			if vs := CheckSerialization(nextT, nextV, now, nil); len(vs) != 0 {
-				t.Fatalf("run %d step %d (%s/%s): serialization violations: %+v", run, step, in.Kind, in.Source, vs)
+			in = Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Args: RunEndedArgs{Failure: f, Data: map[string]any{}}}
+		case 2: // process.lost
+			if th.ArchivedAt != nil {
+				continue
 			}
-			if in.Kind == KindClock {
-				if ov := OverdueRule(nextT, nextV, now); ov != "" {
-					t.Fatalf("run %d step %d: overdue rule remained after clock: %s", run, step, ov)
+			in = Input{Source: Observer(ObsProcess), Kind: KindProcessLost, Args: "exit 1"}
+		case 3: // message.sent + message.state
+			if th.ArchivedAt != nil || th.Settle.At != nil {
+				continue
+			}
+			if len(th.Outbox) > 0 && rng.Intn(2) == 0 {
+				states := []string{"queued", "accepted", "read", "cancelled", "lost"}
+				in = Input{Source: Observer(ObsProcess), Kind: KindMessageState, Args: MessageStateArgs{ID: th.Outbox[0].ID, State: states[rng.Intn(len(states))]}}
+			} else {
+				msgSeq++
+				in = Input{Source: Observer(ObsProcess), Kind: KindMessageSent, Args: MessageSentArgs{ID: fmt.Sprintf("m%d", msgSeq), First: !th.Running && rng.Intn(2) == 0, Text: "hi"}}
+			}
+		case 4: // task observed
+			if th.ArchivedAt != nil {
+				continue
+			}
+			st := TaskRunning
+			if rng.Intn(2) == 0 {
+				st = TaskCompleted
+			}
+			in = Input{Source: Observer(ObsProcess), Kind: KindTask, Args: TaskArgs{Task: Task{ID: "task1", Description: "sub", Status: st}}}
+		case 5: // process-bound decision opened (only while running)
+			if !th.Running {
+				continue
+			}
+			decSeq++
+			in = Input{Source: Observer(ObsProcess), Kind: KindDecisionOpened, Args: Decision{ID: fmt.Sprintf("d%d", decSeq), Kind: DecisionAsk, Assignee: Owner, Questions: []Question{{Question: "Q?"}}}}
+		case 6: // async ask via tool
+			if th.ArchivedAt != nil {
+				continue
+			}
+			decSeq++
+			in = Input{Source: FromAgent, Kind: KindAsk, Args: AskArgs{ID: fmt.Sprintf("da%d", decSeq), Questions: []Question{{Question: fmt.Sprintf("Q%d?", decSeq)}}}}
+		case 7: // decision withdrawn
+			if len(th.Decisions) == 0 {
+				continue
+			}
+			in = Input{Source: Observer(ObsProcess), Kind: KindDecisionGone, Args: th.Decisions[0].ID}
+		case 8: // PR observed
+			states := []PRState{PROpen, PROpen, PRMerged, PRClosed}
+			checks := []Checks{ChecksPass, ChecksFail, ChecksPending}
+			heads := []string{"1111111aaaa", "2222222bbbb"}
+			mstates := []string{"CLEAN", "BLOCKED", "UNKNOWN"}
+			p := pr(PR{
+				State:      states[rng.Intn(len(states))],
+				Checks:     checks[rng.Intn(len(checks))],
+				Head:       heads[rng.Intn(len(heads))],
+				MergeState: mstates[rng.Intn(len(mstates))],
+				CheckedAt:  ptr(now),
+			})
+			in = Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Args: p}
+		case 9: // agent merge request
+			if th.ArchivedAt != nil {
+				continue
+			}
+			decSeq++
+			in = Input{Source: FromAgent, Kind: KindChangeRequest, Args: ChangeRequest{ID: fmt.Sprintf("dm%d", decSeq), Change: testPR, Ask: AskMerge, Reason: "ship"}}
+		case 10: // agent settle_request
+			if th.ArchivedAt != nil {
+				continue
+			}
+			in = Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done", "auto": rng.Intn(2) == 0}}
+		case 11: // agent watch arm
+			if th.ArchivedAt != nil {
+				continue
+			}
+			ruleSeq++
+			atTime := now.Add(time.Duration(5+rng.Intn(60)) * time.Minute)
+			then := "notify"
+			if rng.Intn(3) == 0 {
+				then = "settle"
+			}
+			in = Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: fmt.Sprintf("w_%d", ruleSeq), When: When{Kind: WhenAt, At: &atTime}, Then: then, Note: "check"}}
+		case 12: // agent run_request
+			if th.ArchivedAt != nil {
+				continue
+			}
+			in = Input{Source: FromAgent, Kind: KindRunRequest, Args: RunRequestArgs{Command: "echo hi", Why: "check", Optional: rng.Intn(2) == 0}}
+		case 13: // agent rename
+			in = Input{Source: FromAgent, Kind: KindThreadRename, Args: map[string]any{"title": fmt.Sprintf("Agent title %d", step)}}
+		case 14: // unresponsive / responsive / restarted
+			switch rng.Intn(3) {
+			case 0:
+				in = Input{Source: Observer(ObsProcess), Kind: KindUnresponsive, Args: UnresponsiveArgs{Since: now.Add(-time.Minute), Reason: "silent"}}
+			case 1:
+				in = Input{Source: Observer(ObsProcess), Kind: KindResponsive}
+			default:
+				in = Input{Source: Observer(ObsProcess), Kind: KindRestarted, Args: RestartedArgs{Why: "watchdog"}}
+			}
+		case 15: // machine wait on/off
+			why := ""
+			if rng.Intn(2) == 0 {
+				why = "memory critical"
+			}
+			in = Input{Source: Observer(ObsProcess), Kind: KindMachineWait, Args: MachineWaitArgs{Why: why}}
+		case 16: // handover done / failed
+			if th.Handover == nil {
+				continue
+			}
+			if rng.Intn(2) == 0 {
+				first := ""
+				if rng.Intn(2) == 0 {
+					first = "[Fyr] Handover"
 				}
+				in = Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Args: HandoverDoneArgs{Profile: th.Handover.To, Model: "m2", SessionID: "s2", FirstText: first}}
+			} else {
+				in = Input{Source: Observer(ObsProcess), Kind: KindHandoverFailed, Args: "boom"}
 			}
-			th, v = nextT, nextV
+		case 17: // clock tick
+			in = Input{Source: Observer(ObsClock), Kind: KindClock}
+		case 18: // host.restarted
+			in = Input{Source: Observer(ObsHost), Kind: KindHostRestarted, Args: RestartArgs{Kept: rng.Intn(3) == 0}}
+		case 19: // agent thread.send (another thread)
+			in = Input{Source: FromAgent, From: "t_other", Kind: "thread.send", Args: Args{"text": "ping from peer"}}
+		default: // owner commands from Registry
+			cmds := []string{
+				"thread.send", "thread.answer", "thread.cancelAsk", "thread.interrupt",
+				"thread.retry", "thread.dismiss", "thread.dismissPR", "thread.settle",
+				"thread.settleWhenDone", "thread.settleWhenMerged", "thread.unsettle",
+				"thread.snooze", "thread.snoozeWhenDone", "thread.unsnooze",
+				"thread.pin", "thread.unpin", "thread.archive", "thread.unarchive",
+				"thread.markSeen", "thread.markUnseen", "thread.rename",
+				"thread.setView", "thread.handover", "thread.setModel",
+				KindChangeEnd, KindChangeDone, KindChangePark, KindChangeUnpark,
+				KindWakeOnQuota, KindCancelWake, KindCancelWait,
+			}
+			name := cmds[rng.Intn(len(cmds))]
+			args := Args{
+				"text":     "hello",
+				"title":    fmt.Sprintf("Owner title %d", step),
+				"model":    "sonnet",
+				"profile":  "other",
+				"on":       rng.Intn(2) == 0,
+				"until":    now.Add(time.Hour).Format(time.RFC3339),
+				"at":       now.Add(time.Hour).Format(time.RFC3339),
+				"provider": "claude",
+				"window":   "5 h",
+				"allow":    rng.Intn(2) == 0,
+			}
+			if len(th.Decisions) > 0 {
+				d := th.Decisions[0]
+				args["decisionId"] = d.ID
+				ans := map[string]any{}
+				for _, q := range d.Questions {
+					ans[q.Question] = "yes"
+				}
+				args["answers"] = ans
+			}
+			if len(th.Changes) > 0 {
+				args["change"] = th.Changes[0].ID
+			}
+			in = Input{Source: FromOwner, Kind: name, Args: args}
 		}
+
+		beforeT, beforeV := CloneThread(th), cloneView(v)
+		nextT, nextV, res, err := Reduce(th, v, in, now)
+		if err != nil {
+			// Pure Reduce must never mutate caller inputs on error.
+			if th.Running != beforeT.Running || (th.ArchivedAt == nil) != (beforeT.ArchivedAt == nil) || !v.SeenAt.Equal(beforeV.SeenAt) {
+				return fmt.Sprintf("run %d step %d (%s): failed Reduce mutated input", run, step, in.Kind)
+			}
+			continue
+		}
+		if vs := CheckTransition(beforeT, beforeV, nextT, nextV, in, res, now, nil); len(vs) != 0 {
+			return fmt.Sprintf("run %d step %d (%s/%s): transition violations: %+v", run, step, in.Kind, in.Source, vs)
+		}
+		if vs := CheckThread(nextT, nextV, now, nil); len(vs) != 0 {
+			return fmt.Sprintf("run %d step %d (%s/%s): state violations: %+v", run, step, in.Kind, in.Source, vs)
+		}
+		if vs := CheckSerialization(nextT, nextV, now, nil); len(vs) != 0 {
+			return fmt.Sprintf("run %d step %d (%s/%s): serialization violations: %+v", run, step, in.Kind, in.Source, vs)
+		}
+		if in.Kind == KindClock {
+			if ov := OverdueRule(nextT, nextV, now); ov != "" {
+				return fmt.Sprintf("run %d step %d: overdue rule remained after clock: %s", run, step, ov)
+			}
+		}
+		th, v = nextT, nextV
 	}
+	return ""
 }
 
 // A merge result that arrives after the PR was observed merged must not
