@@ -11,7 +11,8 @@ import { decodeProject, decodeState, decodeThread } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "./hostfeed.ts";
 
-import type { ActionInfo, AttentionState, FyrEvent, Profile, Project, StateDTO, Thread, ThreadDTO } from "./types.ts";
+import type { ActionInfo, AttentionState, FyrEvent, Profile, Project, ProjectGroup, ProviderPolicy, StateDTO, Thread, ThreadDTO } from "./types.ts";
+import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 
 export type SectionKey = "needs" | "working" | "slots" | "unread" | "seen" | "snoozed" | "settled";
 
@@ -56,10 +57,12 @@ interface HostState {
   stall: StallInfo | null;
   /** V0.merge-train: the host's merge trains */
   trains: TrainInfo[];
+  /** Decision 0047: host-local group provider policies keyed by group id */
+  groupProviders: Record<string, ProviderPolicy>;
 }
 
 export function emptyHost(): HostState {
-  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [] };
+  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], groupProviders: {} };
 }
 
 export interface Store {
@@ -79,6 +82,8 @@ export interface Store {
   hosts: Record<HostId, HostState>;
   /** V0.121: the owner's project order; null until set (by name then) */
   projectOrder: string[] | null;
+  /** Decision 0047: replicated project groups, sorted by name */
+  projectGroups: ProjectGroup[];
   /** timeline events per thread ref, oldest first; only for the threads opened last (`openTimeline`), in the order
    *  they were opened */
   events: Record<string, FyrEvent[]>;
@@ -96,6 +101,8 @@ export interface View extends Store {
   stalls: StallInfo[];
   /** V0.merge-train: every host's trains */
   trains: TrainInfo[];
+  /** Decision 0047: host-local group provider policies by host id -> group id */
+  groupProvidersByHost: Record<string, Record<string, ProviderPolicy>>;
 }
 
 export function initialStore(): Store {
@@ -109,6 +116,7 @@ export function initialStore(): Store {
     hostList: [],
     hosts: {},
     projectOrder: null,
+    projectGroups: [],
     events: {},
     resumeFrom: {},
   };
@@ -154,13 +162,16 @@ export function viewOf(s: Store): View {
   // V0.app-state-renders: what the projects, stalls and trains are made of. A thread's update gives the hosts a new object but
   // keeps each host's projects, stall and trains, so the lists (and every row that reads a project) keep their identity.
   const parts: unknown[] = [s.hostList, s.projectOrder];
-  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains);
+  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains, st.groupProviders);
   const sameLists = !!prev && !!lastParts && lastParts.length === parts.length && lastParts.every((x, i) => x === parts[i]);
   lastParts = parts;
   const projects = sameLists ? prev!.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
   const stalls = sameLists ? prev!.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
   const trains = sameLists ? prev!.trains : hostStates(s).flatMap(([, st]) => st.trains ?? []);
-  const v: View = { ...s, threads, projects, stalls, trains };
+  const groupProvidersByHost = sameLists
+    ? prev!.groupProvidersByHost
+    : Object.fromEntries(hostStates(s).map(([id, st]) => [id, st.groupProviders]));
+  const v: View = { ...s, threads, projects, stalls, trains, groupProvidersByHost };
   lastView = { s, v };
   return v;
 }
@@ -240,7 +251,16 @@ function hostFromSnapshot(prev: HostState | undefined, raw: StateDTO, info: Host
     return cur && !newerProject(cur, q) ? cur : q;
   });
   const profiles = dto.profiles?.length ? dto.profiles : (info.profiles ?? []);
-  return { threads, projects, profiles, actions: dto.actions ?? [], deploy: dto.deploy ?? null, stall: decodeStall(raw.stall, info.name), trains: decodeTrains(raw.trains, info.name) };
+  return {
+    threads,
+    projects,
+    profiles,
+    actions: dto.actions ?? [],
+    deploy: dto.deploy ?? null,
+    stall: decodeStall(raw.stall, info.name),
+    trains: decodeTrains(raw.trains, info.name),
+    groupProviders: decodeGroupProviders(raw.groupProviders),
+  };
 }
 
 export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Store {
@@ -250,6 +270,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
     const raw = snap.states[h.id];
     hosts[h.id] = raw ? hostFromSnapshot(s.hosts[h.id], raw, h, h.id) : (s.hosts[h.id] ?? emptyHost());
   }
+  const hostGroups = snap.projectGroups ?? Object.values(snap.states).flatMap((st) => st.projectGroups ?? []);
   return {
     ...s,
     loaded: true,
@@ -260,6 +281,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
     hostList: snap.hosts ?? [],
     hosts,
     projectOrder: snap.projectOrder ?? null,
+    projectGroups: decodeProjectGroups(hostGroups),
   };
 }
 
@@ -267,9 +289,29 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
 export function stateForCache(s: Store, now: string): Snapshot {
   const states: Record<string, StateDTO> = {};
   for (const [id, st] of Object.entries(s.hosts) as [HostId, HostState][]) {
-    states[id] = { now, user: s.user, threads: Object.values(st.threads), projects: st.projects, profiles: st.profiles, actions: st.actions, deploy: st.deploy, ...(st.stall ? { stall: st.stall } : {}), ...(st.trains?.length ? { trains: st.trains } : {}) };
+    states[id] = {
+      now,
+      user: s.user,
+      threads: Object.values(st.threads),
+      projects: st.projects,
+      profiles: st.profiles,
+      actions: st.actions,
+      deploy: st.deploy,
+      ...(st.stall ? { stall: st.stall } : {}),
+      ...(st.trains?.length ? { trains: st.trains } : {}),
+      ...(Object.keys(st.groupProviders).length ? { groupProviders: st.groupProviders } : {}),
+    };
   }
-  return { now, user: s.user, front: s.front, hosts: s.hostList, ...(Object.keys(s.hostMarks).length ? { hostMarks: s.hostMarks } : {}), ...(s.projectOrder ? { projectOrder: s.projectOrder } : {}), states };
+  return {
+    now,
+    user: s.user,
+    front: s.front,
+    hosts: s.hostList,
+    ...(Object.keys(s.hostMarks).length ? { hostMarks: s.hostMarks } : {}),
+    ...(s.projectOrder ? { projectOrder: s.projectOrder } : {}),
+    ...(s.projectGroups.length ? { projectGroups: s.projectGroups } : {}),
+    states,
+  };
 }
 
 /** One host's state changed. */
@@ -697,6 +739,16 @@ export function upsertProject(s: Store, raw: Project): Store {
 /** V0.121: the owner's project order changed (the front's `projectOrder` event, or this device's own move). */
 export function setProjectOrder(s: Store, ids: string[]): Store {
   return { ...s, projectOrder: ids };
+}
+
+/** Decision 0047: replicated project groups changed (the front's `projectGroups` event). */
+export function setProjectGroups(s: Store, groups: ProjectGroup[]): Store {
+  return { ...s, projectGroups: decodeProjectGroups(groups) };
+}
+
+/** Decision 0047: a host's host-local group provider policies changed (`groupProviders` event). */
+export function setGroupProviders(s: Store, host: HostId, gp: Record<string, ProviderPolicy>): Store {
+  return withHost(s, host, (h) => ({ ...h, groupProviders: decodeGroupProviders(gp) }));
 }
 
 /** The front's list of hosts changed: a linked project shows its first online member (decision 0034, `viewOf`). */

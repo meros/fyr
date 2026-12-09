@@ -44,7 +44,7 @@ export function urlFor(n: Nav, currentSearch = ""): string {
   else if (s.name === "settings") p.set("settings", s.page ? pageUrl({ page: s.page, sub: s.sub, host: s.host, focus: s.focus }) : "");
   else if (s.name === "changes") p.set("changes", ""); // V0.64
   else if (s.name === "status") p.set("status", ""); // V0.status-home
-  const q = p.toString().replace(/=(&|$)/g, "$1").replace(/(settings=[^&]*)%2F/, "$1/");
+  const q = p.toString().replace(/=(&|$)/g, "$1").replace(/(settings=[^&]*)/, (m) => m.replace(/%2F/g, "/"));
   return q ? `/?${q}` : "/";
 }
 

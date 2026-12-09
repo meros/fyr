@@ -24,7 +24,7 @@ import { useBackLayer } from "./back-layer.ts";
  *  error beside it. Each difference from the desktop has its reason at the code that makes it. #41: the state is
  *  useNewThreadForm's, shared with the desktop dialog. */
 export function MNew(p: PhoneProps) {
-  const n = useNewThreadForm({ onAddProject: p.projectActions.add, projects: p.store.projects, profiles: p.profiles, hosts: p.store.hostList, threads: Object.values(p.store.threads), projectFilter: p.filter.id, clockOffset: p.store.clockOffset, onCreate: p.actions.create, onNewProject: (name, folder, host) => p.projectActions.create(name, folder, [], host) });
+  const n = useNewThreadForm({ onAddProject: p.projectActions.add, projects: p.store.projects, projectGroups: p.store.projectGroups, groupProviders: p.store.groupProvidersByHost, profiles: p.profiles, hosts: p.store.hostList, threads: Object.values(p.store.threads), projectFilter: p.filter.id, clockOffset: p.store.clockOffset, onCreate: p.actions.create, onNewProject: (name, folder, host, groupId) => p.projectActions.create(name, folder, [], host, groupId) });
   const { form: f, cur, chip, folder, profiles, att } = n;
   const ta = useRef<HTMLTextAreaElement>(null);
   // V0.79: `/` at the start lists the commands seen for this provider and folder.
@@ -120,6 +120,8 @@ export function MNew(p: PhoneProps) {
               <NewProjectStep
                 initialName={f.creating}
                 initialFolder={f.draft?.folder ?? ""}
+                initialGroupId={f.draft?.groupId ?? ""}
+                groups={p.store.projectGroups}
                 fromThread={false}
                 host={n.host}
                 plain

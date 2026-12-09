@@ -3,7 +3,7 @@
 import { hostUrl } from "./urls.ts";
 import { tildePath } from "./paths.ts";
 import { bare } from "./hostfeed.ts";
-import type { NewProjectDraft, Profile, Project, ProjectIconSpec, ProviderEntry, ProviderPolicy, QuietHours, SetupField, Thread } from "./types.ts";
+import type { NewProjectDraft, Profile, Project, ProjectGroup, ProjectIconSpec, ProjectOverrides, ProviderEntry, ProviderPolicy, QuietHours, SetupField, Thread } from "./types.ts";
 import { effortsFor } from "./providers.ts";
 import { cleanWindow } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
@@ -134,6 +134,8 @@ export function linkProjects(records: readonly Project[], hosts: readonly HostIn
       const lastUsed = members.map((m) => m.lastUsed ?? "").sort().at(-1);
       // The shared values are the newest member's, whichever host is shown.
       const newest = members.reduce((a, b) => (Date.parse(b.sharedAt ?? "") > Date.parse(a.sharedAt ?? "") || (!a.sharedAt && b.sharedAt) ? b : a));
+      // Decision 0047: groupId and own are stamped by groupAt (separate from sharedAt).
+      const newestGroup = members.reduce((a, b) => (Date.parse(b.groupAt ?? "") > Date.parse(a.groupAt ?? "") || (!a.groupAt && b.groupAt) ? b : a));
       const pic = linkedImage(members, down);
       out.push({
         ...members[0],
@@ -146,6 +148,9 @@ export function linkProjects(records: readonly Project[], hosts: readonly HostIn
         priority: newest.priority,
         agentSettle: newest.agentSettle, // V0.linked-agent-settle
         toolApproval: newest.toolApproval, // V0.tool-approval-judge
+        ...(newestGroup.groupId ? { groupId: newestGroup.groupId } : { groupId: undefined }),
+        ...(newestGroup.own ? { own: newestGroup.own } : { own: undefined }),
+        ...(newestGroup.groupAt ? { groupAt: newestGroup.groupAt } : { groupAt: undefined }),
         ...newestPlaybook(members), // V0.project-playbook
         image: pic?.image,
         ...(pic ? { imageFrom: { id: pic.id!, hostId: pic.hostId! } } : {}),
@@ -253,10 +258,38 @@ export function matchProjects(projects: Project[], query: string): Project[] {
 /** The remembered inbox filter (per device). */
 export const FILTER_KEY = "fyr.projectFilter";
 
-/** Decision 0046, V0.provider-policy: resolve a project's effective provider policy.
- *  When `providers` is absent and legacy `profile` is set, resolves as a single Primary entry. */
-export function effectiveProviders(pr: Pick<Project, "providers" | "profile" | "model" | "effort"> | undefined): ProviderPolicy & { primary: ProviderEntry[]; fallback: ProviderEntry[] } {
+/** Decision 0046, V0.provider-policy; Decision 0047, V0.project-groups: resolve a project's effective provider policy.
+ *  When grouped and not overriding (`!ownProviders`), uses the host-local group policy + cross-host `StrictProviders`
+ *  (or `pr.effective` from the host). When `providers` is absent and legacy `profile` is set, resolves as one Primary entry. */
+export function effectiveProviders(
+  pr: Pick<Project, "providers" | "profile" | "model" | "effort" | "groupId" | "ownProviders" | "effective"> | undefined,
+  group?: ProjectGroup,
+  groupProvider?: ProviderPolicy,
+): ProviderPolicy & { primary: ProviderEntry[]; fallback: ProviderEntry[] } {
   if (!pr) return { primary: [], fallback: [] };
+  if (pr.groupId && !pr.ownProviders) {
+    const activeGroup = group && group.id === pr.groupId && !group.deletedAt ? group : undefined;
+    if (activeGroup || groupProvider) {
+      const base = groupProvider ?? {};
+      const strict = Boolean(base.strict || activeGroup?.strictProviders);
+      return {
+        ...base,
+        primary: base.primary ?? [],
+        fallback: base.fallback ?? [],
+        ...(strict ? { strict: true } : {}),
+      };
+    }
+    if (pr.effective) {
+      const base = pr.effective.providers ?? {};
+      const strict = Boolean(base.strict || pr.effective.strictProviders);
+      return {
+        ...base,
+        primary: base.primary ?? [],
+        fallback: base.fallback ?? [],
+        ...(strict ? { strict: true } : {}),
+      };
+    }
+  }
   if (pr.providers) {
     return { ...pr.providers, primary: pr.providers.primary ?? [], fallback: pr.providers.fallback ?? [] };
   }
@@ -269,9 +302,9 @@ export function effectiveProviders(pr: Pick<Project, "providers" | "profile" | "
   return { primary: [], fallback: [] };
 }
 
-/** Picking a project fills the folder with its folder here and its default profile and model (V0.23, decision 0046). */
-export function projectDefaults(pr: Project, profiles: Profile[]): { cwd?: string; profile?: string; model?: string; effort?: string } {
-  const pol = effectiveProviders(pr);
+/** Picking a project fills the folder with its folder here and its default profile and model (V0.23, decision 0046, 0047). */
+export function projectDefaults(pr: Project, profiles: Profile[], group?: ProjectGroup, groupProvider?: ProviderPolicy): { cwd?: string; profile?: string; model?: string; effort?: string } {
+  const pol = effectiveProviders(pr, group, groupProvider);
   const all = [...pol.primary, ...pol.fallback];
   const pick = (requireReady: boolean) => {
     for (const entry of all) {
@@ -375,8 +408,8 @@ export function projectChip(cur: Project | undefined, draft: { name: string; fol
   return cur ? { name: cur.name, sub: projectSubtitle(cur), isNew: false } : { name: "No project", sub: "Not filed", isNew: false };
 }
 
-export function localProject(id: string, name: string, folder: string): Project {
-  return { id, name, folder: folder || undefined, threads: 0, lastUsed: new Date().toISOString() };
+export function localProject(id: string, name: string, folder: string, groupId?: string): Project {
+  return { id, name, folder: folder || undefined, ...(groupId ? { groupId } : {}), threads: 0, lastUsed: new Date().toISOString() };
 }
 
 /** The toast after filing `n` threads in `where` (null: No project), or the host's error (review 2026-11-15). */
@@ -439,8 +472,12 @@ interface ProjectFields {
   priority: ProjectPriority;
   agentSettle: AgentSettle;
   toolApproval: ToolApproval;
+  groupId: string | null;
+  own: Partial<ProjectOverrides> | null;
+  ownProviders: boolean;
+  reset: string | string[];
 }
-type ProjectFieldPatch = { toolApproval?: "auto" | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null };
+type ProjectFieldPatch = { toolApproval?: "auto" | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null; groupId?: string | null; own?: Partial<ProjectOverrides> | null; ownProviders?: boolean; reset?: string | string[] };
 
 /** V0.project-priority: a project's priority as the page shows it; normal is stored as none. */
 export type ProjectPriority = "high" | "normal" | "low";

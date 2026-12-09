@@ -77,19 +77,24 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
       clockKnown={store.loaded}
       device={settingsDevice}
       projects={fullStore.projects}
+      projectGroups={fullStore.projectGroups}
+      groupProvidersByHost={fullStore.groupProvidersByHost}
       profilesByHost={byHost}
       now={now}
       projectActions={{
         update: projectActions.update,
         setFolder: projectActions.setFolder,
         delete: projectActions.delete,
-        create: async (name, folder, host) => (await projectActions.create(name, folder, [], host)).error,
+        create: async (name, folder, host, groupId) => (await projectActions.create(name, folder, [], host, groupId)).error,
         order: projectActions.order,
         link: projectActions.link,
         unlink: projectActions.unlink,
         add: async (id, host, folder) => (await projectActions.add(id, host, folder)).error,
         archive: projectActions.archive,
         archiveInfo: projectActions.archiveInfo,
+        saveGroup: projectActions.saveGroup,
+        deleteGroup: projectActions.deleteGroup,
+        setGroupProviders: projectActions.setGroupProviders,
       }}
       onOpenThread={(id) => {
         if (phoneHeader) navGo({ screen: { name: "thread", id }, sheet: null });

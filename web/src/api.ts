@@ -18,7 +18,8 @@ import type { DeployProgress } from "./deploy.ts";
 import { syncHosts, type Batch, type SyncReads } from "./sync.ts";
 import type { IndexEntry } from "./hostsync.ts";
 import type { Conn, ThreadPatch } from "./store.ts";
-import type { CommandReply, FsDir, FsListing, FyrEvent, Profile, Project, StateDTO, ThreadDTO } from "./types.ts";
+import type { CommandReply, FsDir, FsListing, FyrEvent, Profile, Project, ProjectGroup, ProviderPolicy, StateDTO, ThreadDTO } from "./types.ts";
+import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 import { attachmentUrl, type UploadReply } from "./attach.ts";
 import { previewUrl } from "./previews.ts";
 import type { FileStat } from "./filelinks.ts";
@@ -63,6 +64,10 @@ interface ApiHandlers {
   project?(p: Project): void;
   /** V0.121: the owner's project order changed (the front's own event) */
   projectOrder?(ids: string[]): void;
+  /** Decision 0047: replicated project groups changed (the front's own event) */
+  projectGroups?(gs: ProjectGroup[]): void;
+  /** Decision 0047: a host's host-local group provider policies changed */
+  groupProviders?(host: HostId, gp: Record<string, ProviderPolicy>): void;
   /** V0.124: the front's hosts changed (state, id); the front's own event */
   hosts?(hs: HostInfo[]): void;
   /** V0.171: the owner's host marks changed (by install id) */
@@ -356,6 +361,15 @@ function createHttpApi(): Api {
     es.addEventListener("projectOrder", (m) => {
       const ids = frame<{ ids?: unknown }>(m)?.ids;
       if (Array.isArray(ids)) h.projectOrder?.(ids.filter((x): x is string => typeof x === "string"));
+    });
+    es.addEventListener("projectGroups", (m) => {
+      const groups = frame<{ groups?: unknown }>(m)?.groups;
+      if (Array.isArray(groups)) h.projectGroups?.(decodeProjectGroups(groups));
+    });
+    es.addEventListener("groupProviders", (m) => {
+      const raw = frame<{ host?: string; groupProviders?: unknown }>(m);
+      const host = raw && hostOfFrame(hostsNow(), raw);
+      if (raw && host) h.groupProviders?.(host.id, decodeGroupProviders(raw.groupProviders));
     });
     es.addEventListener("hosts", (m) => {
       const hs = decodeHosts(frame<{ hosts?: unknown }>(m)?.hosts);

@@ -127,7 +127,7 @@ test("an edit splits into what the link shares and what stays this host's", () =
 
 test("hiding: any member's id hides the linked project, and a hidden host takes only its own record", () => {
   const projects = linkProjects([fyrA, fyrB, other], [A, B]);
-  const s: View = { ...initialStore(), hostList: [A, B], projects, threads: {}, stalls: [], trains: [] };
+  const s: View = { ...initialStore(), hostList: [A, B], projects, threads: {}, stalls: [], trains: [], groupProvidersByHost: {} };
   const hidden = { hosts: [], projects: [fyrB.id!] };
   assert.ok(projectIsHidden(projects[0], hidden));
   assert.deepEqual(applyHidden(s, hidden).projects.map((p) => p.name), ["Stacks"]);

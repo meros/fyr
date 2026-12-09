@@ -16,7 +16,7 @@ import { decodeHosts } from "../hosts.ts";
 import type { AuthState } from "../devices.ts";
 import type { PeerState } from "../peers.ts";
 import type { HostLoad } from "../host-load.ts";
-import type { ThreadDTO, Project, CommandReply, StateDTO } from "../types.ts";
+import type { ThreadDTO, Project, ProjectGroup, ProviderPolicy, CommandReply, StateDTO } from "../types.ts";
 import type { HostInfo } from "../hosts.ts";
 import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, unrefDeep, type Snapshot } from "../hostfeed.ts";
 import { asHostId, type HostId } from "../hostid.ts";
@@ -182,9 +182,10 @@ export function createMockApi(scenario: string): Api {
         deploy: h.id === deskId && st.deploy ? (startHosts.length ? stampDeploy(st.deploy, h.id) : { ...st.deploy, host: h.id }) : null,
         ...(h.id === deskId && st.stall ? { stall: { ...(st.stall as object), host: h.name } } : {}),
         ...(h.id === deskId && mockTrains.length ? { trains: mockTrains } : {}),
+        ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
     }
-    return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), states };
+    return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), ...(mockGroups.length ? { projectGroups: mockGroups } : {}), states };
   };
   let watch = initialBuildWatch();
   // V0.121: the owner's project order, the front's own (&order=p_fyr,p_web sets one; none: by name).
@@ -200,6 +201,43 @@ export function createMockApi(scenario: string): Api {
     }
   })();
   let onMarks: ((m: Record<string, { icon?: string; color?: string }>) => void) | undefined;
+  // Decision 0047: &groups=1 seeds Personal and Acme groups for layout tests and visual inspection.
+  const seedGroups = q.get("groups") === "1";
+  let mockGroups: ProjectGroup[] = seedGroups
+    ? [
+        {
+          id: "g_0000000000000001",
+          name: "Personal",
+          priority: "high",
+          agentSettle: "auto",
+          toolApproval: "auto",
+          quiet: [{ from: "18:00", to: "08:00", days: ["mon", "tue", "wed", "thu", "fri", "sun"] }],
+          updatedAt: "2026-12-09T10:00:00Z",
+        },
+        {
+          id: "g_0000000000000002",
+          name: "Acme",
+          strictProviders: true,
+          updatedAt: "2026-12-09T10:00:00Z",
+        },
+      ]
+    : [];
+  const mockGroupProviders: Record<string, Record<string, ProviderPolicy>> = seedGroups
+    ? {
+        [deskId]: {
+          g_0000000000000001: { primary: [{ profile: "claude" }, { profile: "claudeDeepseek" }], pickMode: "balance" },
+          g_0000000000000002: { primary: [{ profile: "work" }], fallback: [{ profile: "claudeDeepseek" }] },
+        },
+      }
+    : {};
+  if (seedGroups) {
+    server.command(newCommandId(), "project.update", undefined, { id: "p_fyr", groupId: "g_0000000000000001", reset: "all" });
+    server.command(newCommandId(), "project.update", undefined, { id: "p_web", groupId: "g_0000000000000002", reset: "all" });
+    server.command(newCommandId(), "project.update", undefined, { id: "p_web", priority: "high" });
+  }
+  let onGroups: ((gs: ProjectGroup[]) => void) | undefined;
+  let onGroupProviders: ((host: HostId, gp: Record<string, ProviderPolicy>) => void) | undefined;
+  let nextGroupId = seedGroups ? 3 : 1;
   const mockCommand = async (host: string, action: string, threadId: string | undefined, args: Record<string, unknown> | undefined): Promise<CommandReply> => {
       log.push({ host, action, threadId, args: JSON.parse(JSON.stringify(args ?? {})) });
       if (offline) return { ok: false, error: "no connection to the host" };
@@ -322,6 +360,43 @@ export function createMockApi(scenario: string): Api {
         if (!h) return { ok: false, error: `this front follows no host ${hn}` };
         return mockInvariantCommand(h, args ?? {});
       }
+      if (action === "front.projectGroupSave") {
+        const id = typeof args?.id === "string" && args.id.trim() ? args.id.trim() : `g_${String(nextGroupId++).padStart(16, "0")}`;
+        const cur = mockGroups.find((g) => g.id === id) ?? { id, name: "" };
+        const next: ProjectGroup = { ...cur, id, updatedAt: new Date().toISOString() };
+        if ("name" in (args ?? {})) next.name = String(args?.name ?? "").trim();
+        if (!next.name) return { ok: false, error: "a project group needs a name" };
+        if ("quiet" in (args ?? {})) next.quiet = (args?.quiet as ProjectGroup["quiet"]) ?? undefined;
+        if ("priority" in (args ?? {})) next.priority = args?.priority === "high" || args?.priority === "low" ? args.priority : undefined;
+        if ("agentSettle" in (args ?? {})) next.agentSettle = args?.agentSettle === "auto" ? "auto" : undefined;
+        if ("toolApproval" in (args ?? {})) next.toolApproval = args?.toolApproval === "auto" ? "auto" : undefined;
+        if ("strictProviders" in (args ?? {})) next.strictProviders = Boolean(args?.strictProviders) || undefined;
+        mockGroups = [...mockGroups.filter((g) => g.id !== id), next];
+        const snapshotGroups = [...mockGroups];
+        setTimeout(() => onGroups?.(snapshotGroups), 0);
+        return { ok: true, result: { id, group: next } };
+      }
+      if (action === "front.projectGroupDelete") {
+        const id = String(args?.id ?? "").trim();
+        if (!mockGroups.some((g) => g.id === id)) return { ok: false, error: `no project group ${id}` };
+        mockGroups = mockGroups.filter((g) => g.id !== id);
+        for (const p of server.state().projects) {
+          if (p.groupId === id) server.command(newCommandId(), "project.update", undefined, { id: p.id, groupId: null });
+        }
+        const snapshotGroups = [...mockGroups];
+        setTimeout(() => onGroups?.(snapshotGroups), 0);
+        return { ok: true, result: { id } };
+      }
+      if (action === "projectGroup.setProviders") {
+        const gid = String(args?.groupId ?? "").trim();
+        const hid = (host || deskId) as HostId;
+        const cur = { ...(mockGroupProviders[hid] ?? {}) };
+        if (args?.policy && typeof args.policy === "object") cur[gid] = args.policy as ProviderPolicy;
+        else delete cur[gid];
+        mockGroupProviders[hid] = cur;
+        setTimeout(() => onGroupProviders?.(hid, cur), 0);
+        return { ok: true, result: { groupId: gid } };
+      }
       if (action === "front.projectOrder") {
         order = Array.isArray(args?.ids) ? (args.ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
         const ids = order;
@@ -381,6 +456,8 @@ export function createMockApi(scenario: string): Api {
       onOrder = h.projectOrder;
       onHosts = h.hosts;
       onMarks = h.hostMarks;
+      onGroups = h.projectGroups;
+      onGroupProviders = h.groupProviders;
       setTimeout(() => {
         h.state({ ...snapshot(server.state()), ...(order ? { projectOrder: order } : {}), ...(Object.keys(marks).length ? { hostMarks: marks } : {}) });
         h.conn(offline ? "offline" : "live");

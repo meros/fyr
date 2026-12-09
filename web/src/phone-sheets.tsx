@@ -141,8 +141,8 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
               const e = await p.projectActions.move(ids, pr?.id ?? null);
               if (!e) close();
             }}
-            onCreate={async (name, folder) => {
-              const r = await p.projectActions.create(name, folder, ids);
+            onCreate={async (name, folder, groupId) => {
+              const r = await p.projectActions.create(name, folder, ids, undefined, groupId);
               if (!r.error) close();
               return r.error;
             }}

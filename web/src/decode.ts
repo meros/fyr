@@ -2,6 +2,7 @@
 // omits empty fields (Go omitempty), so every field a screen reads without a
 // check gets its empty value here, and nothing past this point needs `?? ""`.
 import { decodeHosts } from "./hosts.ts";
+import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 import type { HostId } from "./hostid.ts";
 import type { Attention, Change, ChangePhase, Decision, FsDir, FsListing, Issue, NewProjectDraft, Offer, OfferRun, Project, StateDTO, Thread } from "./types.ts";
 import type { FileStat } from "./filelinks.ts";
@@ -143,6 +144,8 @@ export function decodeState(raw: unknown, host: HostId): DecodedState {
     profiles: arr(s.profiles),
     hosts: decodeHosts(s.hosts),
     projectOrder: Array.isArray(s.projectOrder) ? s.projectOrder.filter((x): x is string => typeof x === "string") : undefined,
+    projectGroups: Array.isArray(s.projectGroups) ? decodeProjectGroups(s.projectGroups) : undefined,
+    groupProviders: s.groupProviders && typeof s.groupProviders === "object" ? decodeGroupProviders(s.groupProviders) : undefined,
     deploy: s.deploy && typeof s.deploy === "object" && typeof (s.deploy as { phase?: unknown }).phase === "string" ? s.deploy : null,
   };
 }

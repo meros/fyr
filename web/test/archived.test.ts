@@ -21,7 +21,7 @@ const threads = Object.fromEntries(
 );
 
 test("an archived project leaves the store's projects, so the filter and every picker lose it; the threads stay", () => {
-  const s: View = { ...initialStore(), projects, threads, stalls: [], trains: [] };
+  const s: View = { ...initialStore(), projects, threads, stalls: [], trains: [], groupProvidersByHost: {} };
   const out = applyArchived(s);
   assert.deepEqual(out.projects.map((p) => p.name), ["fyr"]);
   assert.equal(out.threads, threads);
@@ -66,7 +66,7 @@ test("decision 0034: a linked project is archived when every member is, and Arch
   assert.deepEqual(archiveTargets(half, false).map((m) => m.id), ["D/p9"]);
   const [all] = linkProjects([m1, { ...m2, archivedAt: AT }], hosts);
   assert.equal(isArchived(all), true);
-  assert.deepEqual(applyArchived({ ...initialStore(), projects: [all, live], threads: {}, stalls: [], trains: [] }).projects.map((p) => p.name), ["fyr"]);
+  assert.deepEqual(applyArchived({ ...initialStore(), projects: [all, live], threads: {}, stalls: [], trains: [], groupProvidersByHost: {} }).projects.map((p) => p.name), ["fyr"]);
   // A thread on the archived member is put away; one on a member still active is not.
   const ts = [T("D/x", "D/p9", { shelvedAt: AT }), T("L/y", "L/p9", { shelvedAt: AT })];
   assert.deepEqual(ts.map((t) => isShelved(t, [half])), [true, false]);

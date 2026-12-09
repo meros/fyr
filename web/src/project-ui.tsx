@@ -3,7 +3,7 @@
 
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Project, Thread } from "./types.ts";
+import type { Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
 import { LINE_ICONS } from "./lucide.ts";
 import { projectIconUrl, enterAction, exactProject, colorVar, matchProjects, newRowLabel, projectName, projectOf, projectSubtitle, resolveIcon } from "./projects.ts";
 import { rowProjectName } from "./rows.ts";
@@ -17,6 +17,10 @@ export interface Directory {
   pickProject(threadId: string): void;
   /** the project filter on the inbox (V0.135: then a row does not name its project) */
   projectFilter?: string | null;
+  /** Decision 0047: replicated project groups */
+  projectGroups?: ProjectGroup[];
+  /** Decision 0047: host-local group provider policies by host id -> group id */
+  groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
 }
 export const DirectoryContext = createContext<Directory>({ projects: [], openThread: () => {}, openProject: () => {}, pickProject: () => {} });
 export const useDirectory = () => useContext(DirectoryContext);

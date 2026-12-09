@@ -108,6 +108,10 @@ export function parsePage(s: string | null | undefined): PageRef {
     if (sub && WAS_ON_AUTOMATION.has(dec(sub))) return { page: "hosts", focus: dec(sub) };
   }
   if (page === "providers" && two) return { page, host: dec(sub.slice(0, j)), sub: dec(sub.slice(j + 1)) };
+  if (page === "projects" && two && dec(sub.slice(0, j)) === "group") {
+    const gid = dec(sub.slice(j + 1));
+    if (gid) return { page, sub: `group/${gid}` };
+  }
   if (page === "hosts" && two) {
     const host = dec(sub.slice(0, j));
     const focus = dec(sub.slice(j + 1));
@@ -120,6 +124,7 @@ export function parsePage(s: string | null | undefined): PageRef {
 
 export function pageUrl(r: PageRef): string {
   if (!r.sub) return r.host && TABBED[r.page] ? `${r.page}/${encodeURIComponent(r.host)}` : r.page;
+  if (r.page === "projects" && r.sub.startsWith("group/")) return `projects/group/${encodeURIComponent(r.sub.slice("group/".length))}`;
   if (r.page === "hosts" && r.focus) return `${r.page}/${encodeURIComponent(r.sub)}/${encodeURIComponent(r.focus)}`;
   return r.host ? `${r.page}/${encodeURIComponent(r.host)}/${encodeURIComponent(r.sub)}` : `${r.page}/${encodeURIComponent(r.sub)}`;
 }

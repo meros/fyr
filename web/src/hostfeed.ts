@@ -7,7 +7,8 @@ import { decodeHosts } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
 import type { DeployProgress } from "./deploy.ts";
 import type { HostLoad, Slots } from "./host-load.ts";
-import type { FyrEvent, Project, StateDTO, ThreadDTO } from "./types.ts";
+import type { FyrEvent, Project, ProjectGroup, StateDTO, ThreadDTO } from "./types.ts";
+import { decodeProjectGroups } from "./project-groups.ts";
 
 /** /api/front/state: what belongs to no host. */
 export interface FrontState {
@@ -18,11 +19,14 @@ export interface FrontState {
   hosts: HostInfo[];
   projectOrder?: string[];
   hostMarks?: StateDTO["hostMarks"];
+  /** Decision 0047: replicated project groups */
+  projectGroups?: ProjectGroup[];
 }
 
 export function decodeFront(raw: unknown): FrontState {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const f = (r.front && typeof r.front === "object" ? r.front : {}) as Record<string, unknown>;
+  const projectGroups = Array.isArray(r.projectGroups) ? decodeProjectGroups(r.projectGroups) : undefined;
   return {
     now: typeof r.now === "string" ? r.now : "",
     user: typeof r.user === "string" ? r.user : "",
@@ -31,6 +35,7 @@ export function decodeFront(raw: unknown): FrontState {
     hosts: decodeHosts(r.hosts),
     ...(Array.isArray(r.projectOrder) ? { projectOrder: r.projectOrder.filter((x): x is string => typeof x === "string") } : {}),
     ...(r.hostMarks && typeof r.hostMarks === "object" ? { hostMarks: r.hostMarks as StateDTO["hostMarks"] } : {}),
+    ...(projectGroups ? { projectGroups } : {}),
   };
 }
 
@@ -146,6 +151,8 @@ export interface Snapshot {
   hosts: HostInfo[];
   projectOrder?: string[];
   hostMarks?: StateDTO["hostMarks"];
+  /** Decision 0047: replicated project groups */
+  projectGroups?: ProjectGroup[];
   /** each addressable host's own state, by install id */
   states: Record<string, StateDTO>;
 }
@@ -173,6 +180,7 @@ export function snapshotOf(front: FrontState, results: HostResult[]): Snapshot {
     hosts: front.hosts,
     ...(front.hostMarks ? { hostMarks: front.hostMarks } : {}),
     ...(front.projectOrder ? { projectOrder: front.projectOrder } : {}),
+    ...(front.projectGroups ? { projectGroups: front.projectGroups } : {}),
     states,
   };
 }

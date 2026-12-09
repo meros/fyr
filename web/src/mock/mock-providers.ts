@@ -165,6 +165,8 @@ export function createMockProviders(mode = "", hostNow: () => number = Date.now)
           if (typeof a.defaultModel === "string") p.defaultModel = a.defaultModel;
           if (!p.models.some((m) => m.id === p.defaultModel)) p.defaultModel = p.models[0]?.id;
           if (typeof a.defaultEffort === "string") p.defaultEffort = a.defaultEffort || undefined;
+          if (Array.isArray(a.projects)) p.projects = (a.projects as unknown[]).filter((x): x is string => typeof x === "string" && !!x);
+          if (Array.isArray(a.groups)) p.groups = (a.groups as unknown[]).filter((x): x is string => typeof x === "string" && !!x);
           return { ok: true };
         }
         // V0.120: ask the provider now. Instant in mock mode; &providers=checkfail keeps failing for DeepSeek.

@@ -2,7 +2,7 @@
 // editing (Primary/Fallback tiers, deduplication, reordering, fail-closed messaging).
 import { move } from "./reorder.ts";
 import { effectiveProviders } from "./projects.ts";
-import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderEntry, ProviderPolicy } from "./types.ts";
 
 export type ProviderTier = "primary" | "fallback";
 
@@ -124,12 +124,18 @@ export function suggestNextProfile(pol: ProviderPolicy, profiles: readonly Profi
   return profiles.find((p) => !used.has(p.id))?.id ?? profiles[0]?.id ?? "";
 }
 
-/** Fail-closed error when a project has Strict enabled and zero configured providers; "" otherwise. */
-export function strictEmptyError(pr: Pick<Project, "name" | "providers" | "profile" | "model" | "effort"> | undefined): string {
+/** Fail-closed error when a project (or its group) has Strict enabled and zero configured providers; "" otherwise. */
+export function strictEmptyError(
+  pr: Pick<Project, "name" | "providers" | "profile" | "model" | "effort" | "groupId" | "ownProviders" | "effective"> | undefined,
+  group?: ProjectGroup,
+  groupProvider?: ProviderPolicy,
+): string {
   if (!pr) return "";
-  const pol = effectiveProviders(pr);
+  const pol = effectiveProviders(pr, group, groupProvider);
   if (pol.strict && !pol.primary.length && !pol.fallback.length) {
-    return `No providers configured for ${pr.name} on this host`;
+    const activeGroup = !pr.ownProviders && group && group.id === pr.groupId && !group.deletedAt && group.name ? group : undefined;
+    const strictName = activeGroup ? activeGroup.name : pr.name;
+    return `No providers configured for ${strictName} on this host`;
   }
   return "";
 }

@@ -13,7 +13,7 @@ import { pickProvider } from "./provider-pick.ts";
 import { strictEmptyError } from "./provider-policy.ts";
 import { effortsFor } from "./providers.ts";
 import type { Quota } from "./quota.ts";
-import type { Profile, Project, Thread } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
 import { sendArgs, type Chip } from "./attach.ts";
 import { baseName } from "./paths.ts";
 
@@ -111,6 +111,10 @@ export interface FormCtx {
   threads?: Thread[];
   /** Decision 0046, V0.provider-pick: host-aligned clock ms (defaults to Date.now()) */
   now?: number;
+  /** Decision 0047: replicated project groups, for group-inherited provider policies and StrictProviders */
+  projectGroups?: ProjectGroup[];
+  /** Decision 0047: host-local group provider policies by host id -> group id */
+  groupProviders?: Record<string, Record<string, ProviderPolicy>>;
 }
 
 export interface NewThreadForm {
@@ -124,7 +128,7 @@ export interface NewThreadForm {
   creating: string | null;
   /** V0.63: the project being made, as it is typed. V0.dialogs-review (12): kept when the step closes (Back, the
    *  project button, another project picked), so opening it again shows what was typed; gone once it is made. */
-  draft: { name: string; folder: string } | null;
+  draft: { name: string; folder: string; groupId?: string } | null;
   /** V0.42: a folder picked for this thread; "" follows the project */
   picked: string;
   profile: string;
@@ -153,6 +157,13 @@ export function initialForm(): NewThreadForm {
   return { projectId: null, made: null, picking: false, creating: null, draft: null, picked: "", profile: "", model: "", effortPick: "", note: "", text: "", title: "", liveView: false };
 }
 
+function groupFor(ctx: FormCtx, pr: Project | undefined, host: HostId | undefined): { group?: ProjectGroup; gp?: ProviderPolicy } {
+  if (!pr?.groupId) return {};
+  const group = ctx.projectGroups?.find((g) => g.id === pr.groupId && !g.deletedAt);
+  const h = host ?? pr.hostId;
+  const gp = h ? ctx.groupProviders?.[h]?.[pr.groupId] : undefined;
+  return { group, gp };
+}
 /** The profiles of one host; none for a host not known. */
 function profilesOn(ctx: FormCtx, host: HostId | undefined): Profile[] {
   return (host && ctx.profiles[host]) || [];
@@ -192,7 +203,7 @@ export function currentProject(f: NewThreadForm, ctx: FormCtx): Project | undefi
 }
 
 /** V0.63: the project being made while the New project step is open. */
-export function makingProject(f: NewThreadForm): { name: string; folder: string } | null {
+export function makingProject(f: NewThreadForm): { name: string; folder: string; groupId?: string } | null {
   return f.creating !== null ? (f.draft ?? { name: f.creating, folder: "" }) : null;
 }
 
@@ -221,7 +232,7 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
   const back = mine?.project && (mine.project.id === undefined || list.some((x) => x.id === mine.project!.id)) ? mine.project : undefined;
   // V0.dialogs-review (12): the New project step stays open with its name; only its folder, a path on the other
   // host, goes. `reset` says what went.
-  let next: NewThreadForm = { ...f, host, byHost, picked: mine?.picked ?? "", draft: f.draft ? { name: f.draft.name, folder: "" } : null, picking: false };
+  let next: NewThreadForm = { ...f, host, byHost, picked: mine?.picked ?? "", draft: f.draft ? { name: f.draft.name, folder: "", ...(f.draft.groupId ? { groupId: f.draft.groupId } : {}) } : null, picking: false };
   let own = !!back;
   if (back) next = { ...next, projectId: back.id };
   else if (f.projectId !== undefined) {
@@ -235,9 +246,10 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
   next = { ...next, hand: { ...f.hand, project: own }, reset: mine ? "" : hostResetNote(f, next, ctx) };
   const hostPs = profilesOn(ctx, host);
   const curPr = currentProject(next, ctx);
-  const there = forProject(hostPs, curPr);
-  if (!there.length) return emptyProfileState(next, curPr, hostPs.length > 0);
-  return { ...next, ...profileFor(curPr, hostPs, there, f, last, ctx, host) };
+  const { group, gp } = groupFor(ctx, curPr, host);
+  const there = forProject(hostPs, curPr, group, gp);
+  if (!there.length) return emptyProfileState(next, curPr, hostPs.length > 0, group, gp);
+  return { ...next, ...profileFor(curPr, hostPs, there, f, last, ctx, host, group, gp) };
 }
 
 /** V0.dialogs-review (12): what the move from `f` to `next` (another host) dropped of the owner's own picks, in one
@@ -254,27 +266,41 @@ export function hostResetNote(f: NewThreadForm, next: NewThreadForm, ctx: FormCt
 
 /** The profiles of that host that are offered to the form's project (a provider limited to other projects is not). */
 export function formProfiles(f: NewThreadForm, ctx: FormCtx): Profile[] {
-  return forProject(profilesOn(ctx, formHost(f, ctx)), currentProject(f, ctx));
+  const host = formHost(f, ctx);
+  const curPr = currentProject(f, ctx);
+  const { group, gp } = groupFor(ctx, curPr, host);
+  return forProject(profilesOn(ctx, host), curPr, group, gp);
 }
 
-/** The providers offered to a project: those with no project limit and those that name it, intersected with the
- *  project's Strict policy when enabled (decision 0046, V0.provider-policy). Fail-closed when Strict is true and both
- *  lists are empty. No project (scratch) is offered only the unlimited. */
-export function forProject(ps: Profile[], pr: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort"> | undefined): Profile[] {
+/** The providers offered to a project: those with no project/group limit and those that name the project or its group
+ *  (decision 0047), intersected with the effective Strict policy when enabled (decision 0046, 0047). Fail-closed when
+ *  Strict is true and both lists are empty. No project (scratch) is offered only the unlimited. */
+export function forProject(
+  ps: Profile[],
+  pr: Pick<Project, "id" | "rid" | "providers" | "profile" | "model" | "effort" | "groupId" | "ownProviders" | "effective"> | undefined,
+  group?: ProjectGroup,
+  groupProvider?: ProviderPolicy,
+): Profile[] {
   const id = pr?.rid ?? pr?.id; // the host's own id of the project
-  const pol = pr ? effectiveProviders(pr) : undefined;
+  const gid = pr?.groupId;
+  const pol = pr ? effectiveProviders(pr, group, groupProvider) : undefined;
   const allowedIds = pol?.strict ? new Set([...pol.primary, ...pol.fallback].map((e) => e.profile)) : null;
   return ps.filter((p) => {
-    if (p.projects?.length && (!id || !p.projects.includes(id))) return false;
+    if (p.projects?.length || p.groups?.length) {
+      if (!pr) return false;
+      const inProject = !!id && !!p.projects?.includes(id);
+      const inGroup = !!gid && !!p.groups?.includes(gid);
+      if (!inProject && !inGroup) return false;
+    }
     if (allowedIds && !allowedIds.has(p.id)) return false;
     return true;
   });
 }
 
-/** Fail-closed profile reset when no providers are offered to `pr` (decision 0046, V0.provider-policy).
+/** Fail-closed profile reset when no providers are offered to `pr` (decision 0046, 0047).
  *  Leaves loading state alone when the host has sent no profiles yet and strict-empty does not apply. */
-function emptyProfileState(f: NewThreadForm, pr: Project | undefined, hostHasProfiles: boolean): NewThreadForm {
-  const strictErr = strictEmptyError(pr);
+function emptyProfileState(f: NewThreadForm, pr: Project | undefined, hostHasProfiles: boolean, group?: ProjectGroup, gp?: ProviderPolicy): NewThreadForm {
+  const strictErr = strictEmptyError(pr, group, gp);
   if (strictErr) return { ...f, profile: "", model: "", effortPick: "", note: `${strictErr}.` };
   if (hostHasProfiles) {
     return { ...f, profile: "", model: "", effortPick: "", note: pr ? `No allowed providers for ${pr.name} on this host.` : "No allowed providers on this host." };
@@ -306,9 +332,11 @@ function profileFor(
   last: Remembered,
   ctx: FormCtx,
   host: HostId | undefined,
+  group?: ProjectGroup,
+  gp?: ProviderPolicy,
 ): ProfilePick {
   const runs = (id: string | undefined) => !!id && there.some((x) => x.id === id && !x.unavailable);
-  const pol = pr ? effectiveProviders(pr) : undefined;
+  const pol = pr ? effectiveProviders(pr, group, gp) : undefined;
   if (pr && pol && (pol.primary.length > 0 || pol.fallback.length > 0)) {
     const picked = pickProvider({
       policy: pol,
@@ -327,16 +355,16 @@ function profileFor(
     // Primary/Fallback entries exist, but none were eligible: if Primary #1 is present and ready
     // (only out of quota / exhausted), keep it with the exhaustion reason so the owner sees why
     // instead of silently jumping to an unconfigured provider.
-    if (!defaultNote(pr, there)) {
-      const d = projectDefaults(pr, there);
+    if (!defaultNote(pr, there, group, gp)) {
+      const d = projectDefaults(pr, there, group, gp);
       if (d.profile && runs(d.profile)) {
         return { profile: d.profile, model: d.model ?? defaultModel(there.find((x) => x.id === d.profile)), effortPick: d.effort ?? "", note: picked.reason };
       }
     }
   }
-  const d = pr ? projectDefaults(pr, there) : {};
+  const d = pr ? projectDefaults(pr, there, group, gp) : {};
   if (d.profile && runs(d.profile)) return { profile: d.profile, model: d.model ?? defaultModel(there.find((x) => x.id === d.profile)), effortPick: d.effort ?? "", note: "" };
-  const note = pr ? defaultNote(pr, there) : "";
+  const note = pr ? defaultNote(pr, there, group, gp) : "";
   const fell = (p: { profile: string; model: string; effortPick?: string }): ProfilePick => ({ effortPick: current.effortPick ?? "", ...p, note: note && p.profile ? `${note}; it starts on ${there.find((x) => x.id === p.profile)?.name ?? p.profile}.` : "" });
   if (current.profile && there.some((x) => x.id === current.profile)) return fell({ profile: current.profile, model: current.model });
   const lp = runs(last.profile) ? there.find((x) => x.id === last.profile) : undefined;
@@ -347,8 +375,8 @@ function profileFor(
 
 /** V0.model-choice (#23), decision 0046: why a project's default provider is not used: it cannot run, or this host has
  *  no such provider; "" when the project has no default. */
-function defaultNote(pr: Project, there: Profile[]): string {
-  const first = effectiveProviders(pr).primary[0]?.profile ?? pr.profile;
+function defaultNote(pr: Project, there: Profile[], group?: ProjectGroup, gp?: ProviderPolicy): string {
+  const first = effectiveProviders(pr, group, gp).primary[0]?.profile ?? pr.profile;
   if (!first) return "";
   const p = there.find((x) => x.id === first);
   if (!p) return `${pr.name}'s default provider is not on this host`;
@@ -376,16 +404,17 @@ export function settleForm(f: NewThreadForm, ctx: FormCtx, filterId: string | nu
   const host = formHost(out, ctx);
   const curPr = currentProject(out, ctx);
   const hostPs = profilesOn(ctx, host);
-  const there = forProject(hostPs, curPr);
+  const { group, gp } = groupFor(ctx, curPr, host);
+  const there = forProject(hostPs, curPr, group, gp);
   if (!out.profile) {
-    if (there.length) out = { ...out, ...profileFor(curPr, hostPs, there, out, last, ctx, host) };
-    else out = emptyProfileState(out, curPr, hostPs.length > 0);
+    if (there.length) out = { ...out, ...profileFor(curPr, hostPs, there, out, last, ctx, host, group, gp) };
+    else out = emptyProfileState(out, curPr, hostPs.length > 0, group, gp);
   } else if (!out.hand?.agent && curPr && there.length) {
     // Decision 0046, V0.provider-pick (Never interrupt): when quotas arrive or refresh before the
     // owner picks a provider by hand, re-evaluate PickProvider without touching focus or text.
-    const pol = effectiveProviders(curPr);
+    const pol = effectiveProviders(curPr, group, gp);
     if (pol.primary.length > 0 || pol.fallback.length > 0) {
-      const next = profileFor(curPr, hostPs, there, out, last, ctx, host);
+      const next = profileFor(curPr, hostPs, there, out, last, ctx, host, group, gp);
       if (next.profile !== out.profile || next.model !== out.model || next.effortPick !== out.effortPick || next.note !== out.note) {
         out = { ...out, ...next };
       }
@@ -398,7 +427,8 @@ export function settleForm(f: NewThreadForm, ctx: FormCtx, filterId: string | nu
 export function chooseProject(f: NewThreadForm, pr: Project | null, ctx: FormCtx, last: Remembered = {}): NewThreadForm {
   // V0.139: a project of another host (a filter, a deep link) moves the thread's host to it.
   const host = pr?.hostId ?? f.host;
-  const pol = pr ? effectiveProviders(pr) : undefined;
+  const { group, gp } = groupFor(ctx, pr ?? undefined, host);
+  const pol = pr ? effectiveProviders(pr, group, gp) : undefined;
   const clearAgent = !!(f.hand?.agent && pr?.id !== f.projectId && pol && (pol.primary.length > 0 || pol.fallback.length > 0));
   const next: NewThreadForm = {
     ...f,
@@ -411,9 +441,9 @@ export function chooseProject(f: NewThreadForm, pr: Project | null, ctx: FormCtx
     ...(clearAgent ? { hand: { ...f.hand, agent: false } } : {}),
   };
   const hostPs = profilesOn(ctx, host);
-  const there = forProject(hostPs, pr ?? undefined);
-  if (!there.length) return emptyProfileState(next, pr ?? undefined, hostPs.length > 0);
-  return { ...next, ...profileFor(pr ?? undefined, hostPs, there, f, last, ctx, host) };
+  const there = forProject(hostPs, pr ?? undefined, group, gp);
+  if (!there.length) return emptyProfileState(next, pr ?? undefined, hostPs.length > 0, group, gp);
+  return { ...next, ...profileFor(pr ?? undefined, hostPs, there, f, last, ctx, host, group, gp) };
 }
 
 /** A new profile starts on its default model. */
@@ -429,9 +459,9 @@ export function pickModel(f: NewThreadForm, profile: string, model: string): New
 /** V0.63: a project made in the form is picked at once. V0.dialogs-review: it is the owner's pick by hand, whichever
  *  button made it (the step's own, or Start with the step open), so the draft keeps it (`draftOf`): a thread that
  *  then fails to start is not filed in the default project the next time. */
-export function madeProject(f: NewThreadForm, id: string, name: string, folder: string, ctx: FormCtx): NewThreadForm {
+export function madeProject(f: NewThreadForm, id: string, name: string, folder: string, ctx: FormCtx, groupId?: string): NewThreadForm {
   const on = formHost(f, ctx);
-  const np: Project = { ...localProject(id, name, folder), ...(on ? { hostId: on, host: ctx.hosts?.find((h) => h.id === on)?.name } : {}) }; // V0.132: made on the form's host
+  const np: Project = { ...localProject(id, name, folder, groupId), ...(on ? { hostId: on, host: ctx.hosts?.find((h) => h.id === on)?.name } : {}) }; // V0.132: made on the form's host
   const next = chooseProject({ ...f, made: np, draft: null }, np, { ...ctx, projects: [...ctx.projects.filter((x) => x.id !== id), np] });
   return { ...next, hand: { ...next.hand, project: true } };
 }

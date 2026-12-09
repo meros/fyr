@@ -21,13 +21,32 @@ import {
 import { effortsFor, offLabel, projectModelOff } from "./providers.ts";
 import { modelName } from "./model-choice.ts";
 import { Row, Seg, Switch, useSet } from "./settings/settings-rows.tsx";
+import type { NormalizedPolicy } from "./provider-policy.ts";
 import { Grip, MoveControls, ReorderButton, useReorder, type Reorder } from "./reorder-ui.tsx";
 
 export interface ProjectProvidersEditorProps {
   project: Project;
   profiles: Profile[];
+  /** Optional pre-resolved policy (e.g. when beginning an override on a grouped project). */
+  initialPolicy?: NormalizedPolicy;
   error?: string | null;
   onSave(patch: ProjectPatch): Promise<string | null>;
+}
+
+export interface ProviderPolicyEditorProps {
+  policy: NormalizedPolicy;
+  profiles: Profile[];
+  error?: string | null;
+  resetKey: string;
+  onSave(next: ProviderPolicy): Promise<string | null>;
+  /** Cross-host strict switch for Group pages (writes ProjectGroup.strictProviders instead of host-local policy.strict). */
+  strictControl?: {
+    on: boolean;
+    crossHost?: boolean;
+    disabled?: boolean;
+    error?: string | null;
+    onChange(on: boolean): void;
+  };
 }
 
 interface AddDraft {
@@ -37,33 +56,17 @@ interface AddDraft {
   effort: string;
 }
 
-export function ProjectProvidersEditor({ project, profiles, error, onSave }: ProjectProvidersEditorProps) {
+export function ProjectProvidersEditor({ project, profiles, initialPolicy, error, onSave }: ProjectProvidersEditorProps) {
   const env = useSet();
-  const policy = effectiveProviders(project);
+  const policy = initialPolicy ?? effectiveProviders(project);
   const hasExpanded = isPolicyExpanded(policy);
   const [expanded, setExpanded] = useState(false);
-  const [adding, setAdding] = useState<AddDraft | null>(null);
-  const [reoPrimary, setReoPrimary] = useState(false);
-  const [reoFallback, setReoFallback] = useState(false);
-  const [localErr, setLocalErr] = useState<string | null>(null);
 
   useEffect(() => {
     setExpanded(false);
-    setAdding(null);
-    setReoPrimary(false);
-    setReoFallback(false);
-    setLocalErr(null);
   }, [project.id]);
 
-  const savePolicy = async (next: ProviderPolicy): Promise<string | null> => {
-    setLocalErr(null);
-    return onSave(patchFor("providers", policyPatch(next)));
-  };
-
-  const primaryKeys = policy.primary.map(entryKey);
-  const fallbackKeys = policy.fallback.map(entryKey);
-  const roPrimary = useReorder(primaryKeys, (next) => savePolicy(reorderPolicyTierByKeys(policy, "primary", next)));
-  const roFallback = useReorder(fallbackKeys, (next) => savePolicy(reorderPolicyTierByKeys(policy, "fallback", next)));
+  const savePolicy = async (next: ProviderPolicy): Promise<string | null> => onSave(patchFor("providers", policyPatch(next)));
 
   const showExpanded = hasExpanded || expanded;
 
@@ -135,6 +138,34 @@ export function ProjectProvidersEditor({ project, profiles, error, onSave }: Pro
     );
   }
 
+  return <ProviderPolicyEditor policy={policy} profiles={profiles} error={error} resetKey={project.id ?? ""} onSave={savePolicy} />;
+}
+
+/** Reusable Primary/Fallback ProviderPolicy editor shared by ProjectEditor (expanded) and GroupPage (Decision 0046, 0047). */
+export function ProviderPolicyEditor({ policy, profiles, error, resetKey, onSave, strictControl }: ProviderPolicyEditorProps) {
+  const env = useSet();
+  const [adding, setAdding] = useState<AddDraft | null>(null);
+  const [reoPrimary, setReoPrimary] = useState(false);
+  const [reoFallback, setReoFallback] = useState(false);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAdding(null);
+    setReoPrimary(false);
+    setReoFallback(false);
+    setLocalErr(null);
+  }, [resetKey]);
+
+  const savePolicy = async (next: ProviderPolicy): Promise<string | null> => {
+    setLocalErr(null);
+    return onSave(next);
+  };
+
+  const primaryKeys = policy.primary.map(entryKey);
+  const fallbackKeys = policy.fallback.map(entryKey);
+  const roPrimary = useReorder(primaryKeys, (next) => savePolicy(reorderPolicyTierByKeys(policy, "primary", next)));
+  const roFallback = useReorder(fallbackKeys, (next) => savePolicy(reorderPolicyTierByKeys(policy, "fallback", next)));
+
   const startAdd = (tier: ProviderTier) => {
     setLocalErr(null);
     setAdding({ tier, profile: suggestNextProfile(policy, profiles), model: "", effort: "" });
@@ -162,12 +193,31 @@ export function ProjectProvidersEditor({ project, profiles, error, onSave }: Pro
     await savePolicy(movePolicyEntry(policy, fromTier, index, toTier));
   };
 
-  const strictEmpty = !!policy.strict && !policy.primary.length && !policy.fallback.length;
+  const allEntries = [...policy.primary, ...policy.fallback];
+  const showPickMode = policy.primary.length >= 2 || policy.pickMode === "balance";
+  const pickMode = policy.pickMode === "balance" ? "balance" : "order";
+  const showQuotaFallback = allEntries.length >= 2 || policy.quotaFallback === "auto";
+  const quotaFallback = policy.quotaFallback === "auto" ? "auto" : "off";
+  const clis = new Set(
+    allEntries
+      .map((e) => profiles.find((p) => p.id === e.profile)?.cli)
+      .filter((c): c is string => !!c),
+  );
+  const mixesClis = quotaFallback === "auto" && clis.size > 1;
+  const hasPaidEntry = allEntries.some((e) => isPayPerToken(profiles.find((p) => p.id === e.profile)));
+  const showPaidGate = hasPaidEntry && (quotaFallback === "auto" || !!policy.allowPaidFallback);
+
+  const strictOn = strictControl ? strictControl.on : !!policy.strict;
+  const strictEmpty = strictOn && !policy.primary.length && !policy.fallback.length;
   const strictDesc = strictEmpty
-    ? "No providers are listed: new threads and handovers on this host are blocked until you add at least one provider."
-    : policy.strict
-      ? "New threads, handovers and agent-started threads on this host can only use the providers listed above."
-      : "Restrict new threads, handovers and agent-started threads on this host to only the providers listed above.";
+    ? "No providers are listed on this host: new threads and handovers here are blocked until you add at least one provider."
+    : strictControl?.crossHost
+      ? strictOn
+        ? "Applies on every host: new threads, handovers and agent-started threads can only use the providers listed for each host."
+        : "Restrict new threads, handovers and agent-started threads on every host to only the providers listed for that host."
+      : strictOn
+        ? "New threads, handovers and agent-started threads on this host can only use the providers listed above."
+        : "Restrict new threads, handovers and agent-started threads on this host to only the providers listed above.";
 
   return (
     <>
@@ -205,18 +255,20 @@ export function ProjectProvidersEditor({ project, profiles, error, onSave }: Pro
         onMove={(i) => void moveEntry("fallback", i, "primary")}
         onRemove={(i) => void removeEntry("fallback", i)}
       />
-      {policy.primary.length >= 2 && (
+      {showPickMode && (
         <Row
           title="New threads"
           desc={
-            policy.pickMode === "balance"
+            pickMode === "balance"
               ? "Spread new threads across Primary providers by quota pressure and active load."
               : "Start new threads on the first healthy Primary provider in order."
           }
+          stack
           end={
             <Seg<"order" | "balance">
-              value={policy.pickMode === "balance" ? "balance" : "order"}
               label="New threads"
+              value={pickMode}
+              disabled={env.readOnly}
               options={[
                 { value: "order", label: "In order" },
                 { value: "balance", label: "Balance" },
@@ -226,12 +278,52 @@ export function ProjectProvidersEditor({ project, profiles, error, onSave }: Pro
           }
         />
       )}
+      {showQuotaFallback && (
+        <Row
+          title="When out of quota"
+          desc={
+            mixesClis
+              ? "Moves blocked threads to the next eligible provider automatically. Tries the same CLI first; moves to another CLI when none remain."
+              : quotaFallback === "auto"
+                ? "Moves blocked threads to the next eligible provider automatically when reset is more than 10 minutes away."
+                : "Waits for the current provider's quota window to reset."
+          }
+          stack
+          end={
+            <Seg
+              label="When out of quota"
+              value={quotaFallback}
+              disabled={env.readOnly}
+              options={[
+                { value: "off", label: "Wait" },
+                { value: "auto", label: "Move to next" },
+              ]}
+              onChange={(v) => void savePolicy({ ...policy, quotaFallback: v === "auto" ? "auto" : undefined })}
+            />
+          }
+        />
+      )}
+      {showPaidGate && (
+        <Row
+          label
+          title="Allow pay-per-token fallback"
+          desc="Let automatic quota fallback move threads onto an API key provider when subscriptions run out."
+          end={<Switch on={!!policy.allowPaidFallback} label="Allow pay-per-token fallback" onChange={(on) => void savePolicy({ ...policy, allowPaidFallback: on || undefined })} />}
+        />
+      )}
       <Row
         label
         title="Only allow listed providers"
         desc={strictDesc}
-        error={localErr ?? error ?? roPrimary.err ?? roFallback.err}
-        end={<Switch on={!!policy.strict} label="Only allow listed providers" onChange={(on) => void savePolicy({ ...policy, strict: on })} />}
+        error={strictControl?.error ?? localErr ?? error ?? roPrimary.err ?? roFallback.err}
+        end={
+          <Switch
+            on={strictOn}
+            label="Only allow listed providers"
+            disabled={strictControl ? strictControl.disabled : env.readOnly}
+            onChange={(on) => (strictControl ? strictControl.onChange(on) : void savePolicy({ ...policy, strict: on }))}
+          />
+        }
       />
     </>
   );

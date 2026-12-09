@@ -5,7 +5,8 @@ import { Fragment } from "preact";
 import { colorVar, projectSearchLine, projectSubtitle, searchProjects, settingsProjects } from "../projects.ts";
 import { quietNote } from "../quiet.ts";
 import { ProjectIcon } from "../project-ui.tsx";
-import { Empty, useSet } from "./settings-rows.tsx";
+import { Empty, Group, Row, useSet } from "./settings-rows.tsx";
+import { findGroup, groupMembers, groupMembersWord, groupPolicySummary } from "../project-groups.ts";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
 import { archivedProjects, isArchived } from "../archived.ts";
 
@@ -46,6 +47,8 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
   const env = useSet();
   const all = activeProjects(p.projects);
   const archived = archivedProjects(p.projects);
+  const allSaved = settingsProjects(p.projects);
+  const groups = p.projectGroups ?? [];
   const list = searchProjects(all, q);
   const ro = useReorder(
     all.map((x) => x.id!),
@@ -59,8 +62,58 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
   const ids = ro.ids;
   const mode = env.phone && ui.reordering && ids.length > 1;
   const grips = !env.phone && !q.trim() && ids.length > 1 && !env.readOnly; // while the search has text, reorder is off
+  const subtitleWithGroup = (x: SettingsProps["projects"][number]) => {
+    const grp = findGroup(groups, x.groupId);
+    const sub = projectSubtitle(x);
+    return grp ? `${grp.name} · ${sub}` : sub;
+  };
   return (
     <>
+      {!mode && (
+        <Group
+          title="Groups"
+          label="Groups"
+          class="pgcard"
+          end={
+            <button
+              type="button"
+              class="btn sm"
+              disabled={env.readOnly}
+              data-sub="group/new"
+              onClick={() => p.go({ page: "projects", sub: "group/new" })}
+            >
+              + New group
+            </button>
+          }
+        >
+          {groups.length === 0 ? (
+            <Row desc="Share quiet hours, priority, approvals and providers across projects." />
+          ) : (
+            groups.map((g) => {
+              const count = groupMembers(g.id, allSaved).length;
+              return (
+                <Row
+                  key={g.id}
+                  class="pgrow"
+                  onClick={() => p.go({ page: "projects", sub: `group/${g.id}` })}
+                  data={{ sub: `group/${g.id}` }}
+                  title={g.name}
+                  ell
+                  desc={groupPolicySummary(g)}
+                  end={
+                    <>
+                      <span class="pgcnt">{groupMembersWord(count)}</span>
+                      <span class="chev" aria-hidden="true">
+                        ›
+                      </span>
+                    </>
+                  }
+                />
+              );
+            })
+          )}
+        </Group>
+      )}
       {
         <section class="sg" aria-label="Projects">
           {all.length >= 9 && !mode && <input class="pq" type="search" placeholder={`Search ${all.length} projects`} aria-label="Search projects" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />}
@@ -85,7 +138,7 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
                       <span class="ell pln">{x.name}</span>
                       <span class="ell pls2">
                         {quiet ? `${quiet} · ` : ""}
-                        {projectSubtitle(x)}
+                        {subtitleWithGroup(x)}
                       </span>
                     </span>
                   </>
@@ -124,7 +177,7 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
           {q.trim() ? <div class="sg-f">{projectSearchLine(list.length, all.length)}</div> : all.length > 1 && <div class="sg-f">This order is used in New thread, the project chips and every list of projects, on all your devices.</div>}
         </section>
       }
-      {!mode && archived.length > 0 && <ArchivedList p={p} list={archived} />}
+      {!mode && archived.length > 0 && <ArchivedList p={p} list={archived} subtitleOf={subtitleWithGroup} />}
     </>
   );
 }
@@ -132,7 +185,7 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
 
 /** V0.project-archive: the archived projects, the same on both fronts; a row opens the project's page, which has
  *  Unarchive and the project's threads. */
-function ArchivedList({ p, list }: { p: SettingsProps; list: SettingsProps["projects"] }) {
+function ArchivedList({ p, list, subtitleOf }: { p: SettingsProps; list: SettingsProps["projects"]; subtitleOf(x: SettingsProps["projects"][number]): string }) {
   return (
     <section class="sg parchl" aria-label="Archived projects">
       <div class="sg-h">
@@ -144,7 +197,7 @@ function ArchivedList({ p, list }: { p: SettingsProps; list: SettingsProps["proj
             <ProjectIcon project={x} name={x.name} size={28} />
             <span class="plt">
               <span class="ell pln">{x.name}</span>
-              <span class="ell pls2">{projectSubtitle(x)}</span>
+              <span class="ell pls2">{subtitleOf(x)}</span>
             </span>
             <span class="plc" title={`${x.threads ?? 0} threads`}>
               {threadsWord(x.threads)}

@@ -1,13 +1,13 @@
 // The one project picker (V0.30) and the one-step New project (V0.30, V0.55, V0.132).
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Project, Thread } from "./types.ts";
+import type { Project, ProjectGroup, Thread } from "./types.ts";
 import { FOLDER_LINE, NO_FOLDER_LINE, newProjectDraft, projectOf } from "./projects.ts";
 import { tildePath } from "./paths.ts";
 import { useFolderPick } from "./folder-picker.tsx";
 import { HostField, useHosts } from "./host-pick-ui.tsx";
 import { hostOfflineNote, multiHost, pickerStart } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
-import { ProjectList } from "./project-ui.tsx";
+import { ProjectList, useDirectory } from "./project-ui.tsx";
 import { useBackLayer } from "./back-layer.ts";
 
 /** A project's one folder (V0.55): the short path and what it does with "Change…" through the host folder picker, or
@@ -52,8 +52,10 @@ function FolderField({ folder, title, host, onPick, onClear, none }: { folder: s
  *  by the caller (`host`: the New thread form's host, or the threads' host when it is made from them); the folder is
  *  that host's, and a new host drops a folder picked on another. `plain` (V0.dialogs-review (11)): the form around it
  *  has the primary button (New thread's "Create project and start"), so this step's own is a plain one. */
-export function NewProjectStep({ initialName, initialFolder, fromThread, many, host: fixed, onCreate, onCancel, cancelLabel, onDraft, plain, note, onError, onEnter }: { initialName: string; initialFolder: string; fromThread: boolean; /** several threads are filed in it */ many?: boolean; host?: HostId; onCreate(name: string, folder: string, host: HostId): Promise<string | null>; onCancel(): void; /** V0.settings-ia: "Cancel" where the step is a page of its own (Settings); "Back" where it is a step of the picker */ cancelLabel?: string; /** V0.63: the name and folder as they are typed */ onDraft?(name: string, folder: string): void; plain?: boolean; /** a line above the buttons (New thread: where the thread starts) */ note?: string; /** the form around it shows the step's errors (New thread's foot, always in view); else they show here */ onError?(e: string | null): void; /** what Enter in Name does instead of this step's own button (New thread: its one primary button) */ onEnter?(): void }) {
+export function NewProjectStep({ initialName, initialFolder, initialGroupId = "", groups: explicitGroups, fromThread, many, host: fixed, onCreate, onCancel, cancelLabel, onDraft, plain, note, onError, onEnter }: { initialName: string; initialFolder: string; /** Decision 0047: optional initial group (defaults to "" = None) */ initialGroupId?: string; groups?: ProjectGroup[]; fromThread: boolean; /** several threads are filed in it */ many?: boolean; host?: HostId; onCreate(name: string, folder: string, host: HostId, groupId?: string): Promise<string | null>; onCancel(): void; /** V0.settings-ia: "Cancel" where the step is a page of its own (Settings); "Back" where it is a step of the picker */ cancelLabel?: string; /** V0.63: the name, folder and group as they are typed */ onDraft?(name: string, folder: string, groupId?: string): void; plain?: boolean; /** a line above the buttons (New thread: where the thread starts) */ note?: string; /** the form around it shows the step's errors (New thread's foot, always in view); else they show here */ onError?(e: string | null): void; /** what Enter in Name does instead of this step's own button (New thread: its one primary button) */ onEnter?(): void }) {
   const hs = useHosts();
+  const dir = useDirectory();
+  const groups = explicitGroups ?? dir.projectGroups ?? [];
   // Slice 2b: the picker starts on the first host in the owner's order (shown in it), the only one with one host.
   // Until one is picked it follows the list: a link can open the form before the host list has arrived.
   const [picked, setOwn] = useState<HostId | undefined>(undefined);
@@ -62,8 +64,9 @@ export function NewProjectStep({ initialName, initialFolder, fromThread, many, h
   const down = hostOfflineNote(host, hs.hosts, hs.now);
   const [name, setName] = useState(initialName);
   const [folder, setFolder] = useState(initialFolder);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reports the draft when the name or folder changes; onDraft is the parent's callback, new on each of its renders
-  useEffect(() => onDraft?.(name, folder), [name, folder]);
+  const [groupId, setGroupId] = useState(initialGroupId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reports the draft when the name, folder or group changes; onDraft is the parent's callback, new on each of its renders
+  useEffect(() => onDraft?.(name, folder, groupId || undefined), [name, folder, groupId]);
   // V0.dialogs-review (12): the caller's host changed under the open step (New thread's Host field): the name stays,
   // the folder is a path on the other host and goes (the form says so under Host).
   const was = useRef(fixed);
@@ -95,7 +98,7 @@ export function NewProjectStep({ initialName, initialFolder, fromThread, many, h
     if (down || !host) return setErr(down); // V0.132: never on another host instead
     setBusy(true);
     setErr(null);
-    const e = await onCreate(name.trim(), folder, host);
+    const e = await onCreate(name.trim(), folder, host, groupId || undefined);
     setBusy(false);
     if (e) setErr(e);
   };
@@ -128,6 +131,19 @@ export function NewProjectStep({ initialName, initialFolder, fromThread, many, h
         multiHost(hs.hosts) && fixed && <p class="lede">On {hs.hosts.find((h) => h.id === fixed)?.name ?? "a host this Fyr does not follow"}.</p>
       )}
       <FolderField folder={folder} title="Project folder" host={host} onPick={setFolder} onClear={() => setFolder("")} none={plain ? "No folder: threads are filed in it by hand, as this one will be." : undefined} />
+      {groups.length > 0 && (
+        <label class="fld">
+          <span>Group</span>
+          <select aria-label="Group" value={groupId} onChange={(e) => setGroupId((e.target as HTMLSelectElement).value)}>
+            <option value="">None</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <p class="lede">Icon, colour and defaults are on the project screen, later.</p>
       {err && (
         <div class="err prose" role="alert">
@@ -149,13 +165,13 @@ export function NewProjectStep({ initialName, initialFolder, fromThread, many, h
 
 /** The one project picker (V0.30): file a thread, unfile it, or make a project from it in one step. `phone`: the
  *  front it is on (the sheet of the phone, the dialog of the desktop). */
-export function ProjectPicker({ projects, threads, onPick, onCreate, onEdit, phone }: { projects: Project[]; threads: Thread[]; onPick(p: Project | null): void; onCreate(name: string, folder: string): Promise<string | null>; onEdit?(p: Project): void; phone?: boolean }) {
+export function ProjectPicker({ projects, threads, onPick, onCreate, onEdit, phone }: { projects: Project[]; threads: Thread[]; onPick(p: Project | null): void; onCreate(name: string, folder: string, groupId?: string): Promise<string | null>; onEdit?(p: Project): void; phone?: boolean }) {
   const one = threads.length === 1 ? threads[0] : undefined;
   const base = one ? newProjectDraft(one) : { name: "", folder: "" };
   // V0.dialogs-review (12): what was typed in the New project step stays while the picker is open: Back shows the
   // list again with the name in its search, and the step opens again as it was left.
   const [open, setOpen] = useState(false);
-  const [kept, setKept] = useState<{ name: string; folder: string } | null>(null);
+  const [kept, setKept] = useState<{ name: string; folder: string; groupId?: string } | null>(null);
   const [first, setFirst] = useState("");
   const cur = one ? projectOf(one, projects) : undefined;
   const back = () => setOpen(false);
@@ -173,7 +189,7 @@ export function ProjectPicker({ projects, threads, onPick, onCreate, onEdit, pho
   if (open)
     return (
       <div class="ppstep" onKeyDown={onKey}>
-        <NewProjectStep initialName={first || kept?.name || base.name} initialFolder={kept ? kept.folder : base.folder} fromThread={threads.length > 0} many={threads.length > 1} host={threads[0]?.hostId} onCreate={onCreate} onCancel={back} onDraft={(name, folder) => setKept({ name, folder })} />
+        <NewProjectStep initialName={first || kept?.name || base.name} initialFolder={kept ? kept.folder : base.folder} initialGroupId={kept?.groupId ?? ""} fromThread={threads.length > 0} many={threads.length > 1} host={threads[0]?.hostId} onCreate={(name, folder, _host, groupId) => onCreate(name, folder, groupId)} onCancel={back} onDraft={(name, folder, groupId) => setKept({ name, folder, groupId })} />
       </div>
     );
   const sub = base.folder ? `${base.name} · threads in ${tildePath(base.folder)} land there` : "Just a name; file threads here by hand";

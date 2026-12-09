@@ -1,5 +1,6 @@
 // Quiet projects in the UI (V0.74, V0.114, V0.46, V0.quiet-lift): the gate, the New thread line, and the quiet-hours
 // group of the project page, where the quiet is started by hand and lifted with a 30 s hold.
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Project, QuietHours } from "./types.ts";
 import { DEFAULT_QUIET, QUIET_HOLD_MS, QUIET_PRESETS, WEEK, endWords, hasWindow, isAllDay, liftUntil, manualUntil, nextClock, quietLiftChoices, quietLine, quietNote, quietNowChoices, quietNowLine, setAllDay, toggleDay } from "./quiet.ts";
@@ -127,7 +128,7 @@ function TimePick({ value, label, onChange }: { value: string; label: string; on
  *  Not quiet: Quiet now, a list of times like snooze's (1 hour, 3 hours, until 08:00, until a picked time), one tap
  *  each. Quiet: Lift the quiet, a list of times, each held for 30 s; End now ends a stretch started by hand. Lifted:
  *  the lift's end and Quiet again. now is the host's clock; quietEnd the project's quietUntil, or 0. */
-function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: { manual?: string; lift?: string; quietEnd: number; now: number; onManual(end: string | null): void; onLift?(end: string | null): void }) {
+export function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: { manual?: string; lift?: string; quietEnd: number; now: number; onManual(end: string | null): void; onLift?(end: string | null): void }) {
   const env = useSet();
   const [at, setAt] = useState("22:00");
   const byHand = manualUntil({ quietNow: manual }, now) > 0;
@@ -208,12 +209,21 @@ function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: { manual
 /** V0.46, the decision 0014 addendum, V0.119: the project page's Quiet hours group. One row per window: from–to in
  *  24-hour time, an All day switch, ×, and the seven day chips under them; the last row adds a window or a preset
  *  that is not there yet; the foot says what all the rows do. No rows is off. */
-export function QuietGroup({ value, onChange, note, now, manual, onManual, lift, quietEnd, onLift }: { value: QuietHours[]; onChange(q: QuietHours[]): void; note?: string | null; /** V0.quiet-now: the host's clock, the stretch started by hand, and how to start or end it */ now?: number; manual?: string; onManual?(end: string | null): void; /** V0.quiet-lift: the lift's end, the project's quietUntil (ms, 0 when not quiet), and how to start or end a lift */ lift?: string; quietEnd?: number; onLift?(end: string | null): void }) {
+export function QuietGroup({ value, onChange, note, headerEnd, now, manual, onManual, lift, quietEnd, onLift }: { value: QuietHours[]; onChange(q: QuietHours[]): void; note?: string | null; headerEnd?: ComponentChildren; /** V0.quiet-now: the host's clock, the stretch started by hand, and how to start or end it */ now?: number; manual?: string; onManual?(end: string | null): void; /** V0.quiet-lift: the lift's end, the project's quietUntil (ms, 0 when not quiet), and how to start or end a lift */ lift?: string; quietEnd?: number; onLift?(end: string | null): void }) {
   const env = useSet();
   const set = (i: number, w: QuietHours) => onChange(value.map((x, k) => (k === i ? w : x)));
   const presets = QUIET_PRESETS.filter((p) => !hasWindow(value, p.window));
+  const end =
+    note && headerEnd ? (
+      <span class="pgrp-qend">
+        <span>{note}</span>
+        {headerEnd}
+      </span>
+    ) : (
+      headerEnd ?? (note ?? undefined)
+    );
   return (
-    <Group title="Quiet hours" end={note ?? undefined} class="qfld" label="Quiet hours" foot={quietLine(value)}>
+    <Group title="Quiet hours" end={end} class="qfld" label="Quiet hours" foot={quietLine(value)}>
       {onManual && now !== undefined && <QuietNowRow manual={manual} lift={lift} quietEnd={quietEnd ?? 0} now={now} onManual={onManual} onLift={onLift} />}
       {value.map((w, i) => {
         const days = new Set(w.days?.length ? w.days : WEEK.map((d) => d.key));

@@ -16,6 +16,7 @@ import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, 
 import { type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SetContext, Skeleton, Switch, useSet } from "./settings-rows.tsx";
 import { importable, kindLabel, listLine, withCurrent, removeLine, STATUS_TEXT, usageLine, type ProviderDTO } from "../providers.ts";
+import { groupMembersWord } from "../project-groups.ts";
 import { type Run, type Data, type AllSettings } from "./settings-load.ts";
 import { KeyRow, LoginGroup } from "./settings-provider-login.tsx";
 import { ModelsGroup } from "./settings-provider-models.tsx";
@@ -268,7 +269,7 @@ function SystemAgents({ d }: { d: Data }) {
 }
 
 /** A provider's page: what blocks it first (a login, a key), its models, its usage, Remove last. */
-export function ProviderPage({ p, host, projects, run, refresh, now, clockKnown, onRemoved }: { p: ProviderDTO; host: string; projects: { id: string; name: string }[]; run: Run; refresh(): Promise<string | null>; now: number; clockKnown: boolean; onRemoved(): void }) {
+export function ProviderPage({ p, host, groups = [], projects, run, refresh, now, clockKnown, onRemoved }: { p: ProviderDTO; host: string; groups?: { id: string; name: string; count: number }[]; projects: { id: string; name: string }[]; run: Run; refresh(): Promise<string | null>; now: number; clockKnown: boolean; onRemoved(): void }) {
   const quota = quotaFor(useQuotas(), p.id, host || undefined);
   const ask = useAsk();
   const env = useSet();
@@ -283,7 +284,7 @@ export function ProviderPage({ p, host, projects, run, refresh, now, clockKnown,
         <LoginGroup p={p} run={run} />
       )}
       <ModelsGroup p={p} run={run} refresh={refresh} now={now} clockKnown={clockKnown} />
-      <ProjectsGroup p={p} projects={projects} run={run} />
+      <ProjectsGroup p={p} groups={groups} projects={projects} run={run} />
       <McpGroup p={p} run={run} now={now} />
       <Group title="Quota" class="usage">
         <Row title={quota ? <QuotaLine q={quota} name={p.name} bare /> : "No reading yet"} desc={usageLine(p)} />
@@ -314,20 +315,70 @@ export function ProviderPage({ p, host, projects, run, refresh, now, clockKnown,
   );
 }
 
-// V0.provider-projects: an optional limit of the provider to some projects on its host. None picked is every project.
-function ProjectsGroup({ p, projects, run }: { p: ProviderDTO; projects: { id: string; name: string }[]; run: Run }) {
+// V0.provider-projects, Decision 0047: an optional limit of the provider to groups and/or projects on its host.
+// None picked is every project.
+function ProjectsGroup({ p, groups, projects, run }: { p: ProviderDTO; groups: { id: string; name: string; count: number }[]; projects: { id: string; name: string }[]; run: Run }) {
   const env = useSet();
   const [err, setErr] = useState<string | null>(null);
-  const on = p.projects ?? [];
-  const set = async (next: string[]) => setErr(await run("provider.update", { id: p.id, projects: next }));
-  // a project that is gone stays listed (by id) so the owner can take it off
-  const gone = on.filter((id) => !projects.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (not on this host)` }));
+  const onGroups = p.groups ?? [];
+  const onProjects = p.projects ?? [];
+  const save = async (nextGroups: string[], nextProjects: string[]) =>
+    setErr(await run("provider.update", { id: p.id, groups: nextGroups, projects: nextProjects }));
+  // A deleted group or project that is gone stays listed (by id) so the owner can take it off.
+  const goneGroups = onGroups.filter((id) => !groups.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (removed)`, count: 0 }));
+  const goneProjects = onProjects.filter((id) => !projects.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (not on this host)` }));
+  const allGroups = [...groups, ...goneGroups];
+  const allProjects = [...projects, ...goneProjects];
+  const limited = onGroups.length > 0 || onProjects.length > 0;
   return (
-    <Group title="Projects" foot={on.length ? "Offered only to the projects switched on." : "Offered to every project; switch some on to limit it to them."}>
-      {[...projects, ...gone].map((x) => (
-        <Row key={x.id} title={x.name} error={err} end={<Switch on={on.includes(x.id)} label={`Offer to ${x.name}`} disabled={env.readOnly} onChange={(v) => void set(v ? [...on, x.id] : on.filter((y) => y !== x.id))} />} />
-      ))}
-      {!projects.length && !gone.length && <Row desc="No projects on this host." />}
+    <Group
+      title="Groups and projects"
+      foot={limited ? "Offered only to the groups and projects switched on." : "Offered to every project; switch groups or projects on to limit it to them."}
+    >
+      {allGroups.length > 0 && (
+        <>
+          <div class="sg-sub">Groups</div>
+          {allGroups.map((g) => (
+            <Row
+              key={g.id}
+              label
+              title={g.name}
+              desc={g.count ? groupMembersWord(g.count) : undefined}
+              error={err}
+              end={
+                <Switch
+                  on={onGroups.includes(g.id)}
+                  label={`Offer to group ${g.name}`}
+                  disabled={env.readOnly}
+                  onChange={(v) => void save(v ? [...onGroups, g.id] : onGroups.filter((y) => y !== g.id), onProjects)}
+                />
+              }
+            />
+          ))}
+        </>
+      )}
+      {allProjects.length > 0 && (
+        <>
+          {allGroups.length > 0 && <div class="sg-sub">Projects</div>}
+          {allProjects.map((x) => (
+            <Row
+              key={x.id}
+              label
+              title={x.name}
+              error={err}
+              end={
+                <Switch
+                  on={onProjects.includes(x.id)}
+                  label={`Offer to ${x.name}`}
+                  disabled={env.readOnly}
+                  onChange={(v) => void save(onGroups, v ? [...onProjects, x.id] : onProjects.filter((y) => y !== x.id))}
+                />
+              }
+            />
+          ))}
+        </>
+      )}
+      {!allGroups.length && !allProjects.length && <Row desc="No groups or projects on this host." />}
     </Group>
   );
 }
