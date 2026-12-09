@@ -45,6 +45,20 @@ func (l Learned) Instant(s Signals) bool {
 	return l.Demand <= MinShare*s.CPU && float64(l.Peak) <= MinShare*float64(s.Memory)
 }
 
+// TinyMemory says the class's measured runs prove it uses at most MinShare of
+// the host's memory (V0.instant-gate-hold): either every kept run is Instant
+// (short and tiny, from the first run), or at least LearnRuns runs kept its
+// peak at or under MinShare of the host.
+func (l Learned) TinyMemory(s Signals) bool {
+	if s.Memory == 0 {
+		return false
+	}
+	if l.Instant(s) {
+		return true
+	}
+	return l.Runs >= LearnRuns && float64(l.Peak) <= MinShare*float64(s.Memory)
+}
+
 // NeedOfLearned is NeedOf for l: an Instant class counts as learned however
 // few its runs (V0.admission-blips).
 func NeedOfLearned(l Learned, s Signals, n int) Need {

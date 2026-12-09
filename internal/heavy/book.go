@@ -82,6 +82,11 @@ type Book struct {
 	// Base are the patterns of the host's config (`heavyAdded`), read with the
 	// owner's added ones.
 	Base []Pattern
+	// TinyMemory reports whether a class's measured runs prove tiny memory
+	// (V0.instant-gate-hold): called outside b.mu. Optional; when set, tiny
+	// learned classes are not hardened on a single undeclared spike and
+	// unwarranted Hard flags are demoted on load and DemoteTiny.
+	TinyMemory func(class string) bool
 
 	mu      sync.Mutex
 	pub     atomic.Pointer[bookView] // for readers that must not wait (GET /api/load)
@@ -95,7 +100,6 @@ type Book struct {
 // matcher; call it at start.
 func (b *Book) Load() {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.loadLocked()
 	// V0.freeze-fast-class-name: a filter learned before names no work.
 	var kept []resource.Added
@@ -126,6 +130,59 @@ func (b *Book) Load() {
 	}
 	b.applyLocked()
 	b.publishLocked()
+	b.mu.Unlock()
+	b.DemoteTiny() // V0.instant-gate-hold: drop unwarranted Hard on tiny classes
+}
+
+// DemoteTiny clears Hard on learned classes whose measured runs prove tiny
+// memory (V0.instant-gate-hold). When classes is empty, every hardened learned
+// class is checked (Load); otherwise only the named classes are checked
+// (after a finished run updates slot-costs). Calls TinyMemory outside b.mu.
+func (b *Book) DemoteTiny(classes ...string) int {
+	if b.TinyMemory == nil {
+		return 0
+	}
+	b.mu.Lock()
+	b.loadLocked()
+	var check []string
+	for _, a := range b.added {
+		if !a.Learned || !a.Hard {
+			continue
+		}
+		if len(classes) > 0 && !slices.Contains(classes, a.Name) {
+			continue
+		}
+		check = append(check, a.Name)
+	}
+	b.mu.Unlock()
+	if len(check) == 0 {
+		return 0
+	}
+	demote := map[string]bool{}
+	for _, name := range check {
+		if b.TinyMemory(name) {
+			demote[name] = true
+		}
+	}
+	if len(demote) == 0 {
+		return 0
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	changed := 0
+	for i := range b.added {
+		if b.added[i].Learned && b.added[i].Hard && demote[b.added[i].Name] {
+			b.added[i].Hard = false
+			changed++
+			log.Printf("heavy: demoted the learned class %q to soft: its measured runs use tiny memory", b.added[i].Name)
+		}
+	}
+	if changed > 0 {
+		b.applyLocked()
+		b.save(addedKey, b.added)
+		b.publishLocked()
+	}
+	return changed
 }
 
 func (b *Book) loadLocked() {
@@ -193,7 +250,7 @@ func (b *Book) Saw(s Seen) (matched bool) {
 	big := s.Memory >= HardMemory
 	if b.Matcher != nil {
 		if c := b.Matcher.Class(s.Command); c != "" {
-			if big && b.Matcher.Soft(c) {
+			if big && b.Matcher.Soft(c) && (b.TinyMemory == nil || !b.TinyMemory(c)) {
 				b.harden(c, s)
 			}
 			return true
@@ -203,6 +260,7 @@ func (b *Book) Saw(s Seen) (matched bool) {
 	if pat == "" {
 		return false
 	}
+	hard := big && (b.TinyMemory == nil || !b.TinyMemory(learnedName(pat, kind)))
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.loadLocked()
@@ -225,7 +283,7 @@ func (b *Book) Saw(s Seen) (matched bool) {
 	x.Threads = len(x.ThreadIDs)
 	x.LastThread, x.LastAt = s.Thread, s.At
 	x.Memory, x.CPU, x.Seconds = max(x.Memory, s.Memory), max(x.CPU, s.CPU), max(x.Seconds, s.Seconds)
-	if (x.Seen >= LearnAfter || big || s.Over) && b.learnLocked(x, big) {
+	if (x.Seen >= LearnAfter || big || s.Over) && b.learnLocked(x, hard) {
 		b.save(suggestionsKey, b.sugg)
 		b.publishLocked()
 		return false
@@ -239,6 +297,14 @@ func (b *Book) Saw(s Seen) (matched bool) {
 	return false
 }
 
+func learnedName(pattern, kind string) string {
+	name := strings.TrimSpace(strings.ReplaceAll(pattern, `\`, ""))
+	if KindOf(name) != kind {
+		name += " (" + kind + ")"
+	}
+	return name
+}
+
 // learnLocked makes x's pattern a learned heavy command; false when it was
 // not taken (removed by the owner before, known already, or it does not
 // compile). The caller drops x from the suggestions.
@@ -246,10 +312,7 @@ func (b *Book) learnLocked(x Suggestion, hard bool) bool {
 	if slices.Contains(b.ignored, x.Pattern) || slices.ContainsFunc(b.added, func(a resource.Added) bool { return a.Pattern == x.Pattern }) {
 		return false
 	}
-	name := strings.TrimSpace(strings.ReplaceAll(x.Pattern, `\`, ""))
-	if KindOf(name) != x.Kind {
-		name += " (" + x.Kind + ")"
-	}
+	name := learnedName(x.Pattern, x.Kind)
 	b.added = append(b.added, resource.Added{Pattern: x.Pattern, Kind: x.Kind, Name: name, At: x.LastAt, Learned: true, Hard: hard})
 	if err := b.applyLocked(); err != nil {
 		b.added = b.added[:len(b.added)-1]
