@@ -55,9 +55,9 @@ func (s *Sampler) detect(l Load) {
 	}
 	s.classify()
 	if s.Project != nil { // V0.services-not-jobs: a service's wait reason names its thread too
-		for _, t := range l.Threads {
-			if _, ok := names[t.ID]; !ok && len(s.Services.Of(t.ID)) > 0 {
-				names[t.ID] = s.Project(t.ID)
+		for _, id := range s.Services.Threads() {
+			if _, ok := names[id]; !ok {
+				names[id] = s.Project(id)
 			}
 		}
 	}

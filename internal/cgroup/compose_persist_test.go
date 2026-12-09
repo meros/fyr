@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
 )
 
 // V0.compose-persist: detached compose projects keep their thread ownership,
@@ -40,6 +41,12 @@ func TestComposeProjectsSurviveRestart(t *testing.T) {
 	ex := s2.Extras(func(string) string { return "Shop" })
 	if len(ex) != 1 || ex[0].Owner != "t_a" || ex[0].Need.Mem < 3<<30 || !ex[0].Service {
 		t.Fatalf("extras after restart: %+v", ex)
+	}
+	// An idle thread with no live cgroup still gets its project name in wait reasons.
+	sampler := &Sampler{Proc: t.TempDir(), Cores: 4, Detect: &learn.Detector{}, Services: s2, Project: func(string) string { return "Shop" }, Now: func() time.Time { return now }}
+	sampler.Tick()
+	if sex := sampler.ServiceExtras(); len(sex) != 1 || sex[0].Name != "Shop" {
+		t.Fatalf("sampler service extras: %+v", sex)
 	}
 	if n := s2.Notice("t_a", c); n != "" {
 		t.Fatalf("notice repeated before serviceNoticeEvery: %q", n)
@@ -84,5 +91,85 @@ func TestComposeBashBeforeTickPreservesPersisted(t *testing.T) {
 	}
 	if len(s2.Of("t_b")) != 1 || s2.Of("t_b")[0].Project != "beta-dev" {
 		t.Fatalf("t_b missing: %+v", s2.Of("t_b"))
+	}
+}
+
+// V0.compose-persist: persisted compose projects are pruned from memory and KV
+// once their containers stop past composeGrace or their thread settles.
+func TestComposeProjectsPrunedWhenStoppedOrSettled(t *testing.T) {
+	fs := t.TempDir()
+	write(t, filepath.Join(fs, "docker", "bbb", "memory.current"), "2G")
+	now := boot
+	db := kv{}
+	ps := "bbb\tbeta-dev\n" // acme-dev has no running container
+	psCalls := 0
+	docker := func() *Docker {
+		return &Docker{FS: fs, Now: func() time.Time { return now }, PS: func() (string, error) {
+			psCalls++
+			return ps, nil
+		}}
+	}
+	alive := map[string]bool{"t_a": true, "t_b": true}
+	isAlive := func(th string) bool { return alive[th] }
+
+	s := &Services{Docker: docker(), KV: db, Now: func() time.Time { return now }, Alive: isAlive}
+	s.Bash("t_a", "docker compose -p acme-dev up -d")
+	s.Bash("t_b", "docker compose -p beta-dev up -d")
+
+	// After restart within composeGrace: acme-dev is still within grace.
+	now = now.Add(time.Minute)
+	s2 := &Services{Docker: docker(), KV: db, Now: func() time.Time { return now }, Alive: isAlive}
+	s2.Tick(nil, nil)
+	if !strings.Contains(db[serviceComposeKey], "acme-dev") || !strings.Contains(db[serviceComposeKey], "beta-dev") {
+		t.Fatalf("within grace: kv %q", db[serviceComposeKey])
+	}
+
+	// Past composeGrace: acme-dev is pruned and removed from KV; beta-dev stays.
+	now = now.Add(composeGrace)
+	s2.Tick(nil, nil)
+	if strings.Contains(db[serviceComposeKey], "acme-dev") || !strings.Contains(db[serviceComposeKey], "beta-dev") {
+		t.Fatalf("after grace: kv %q", db[serviceComposeKey])
+	}
+	if len(s2.Of("t_a")) != 0 || len(s2.Of("t_b")) != 1 {
+		t.Fatalf("after grace: t_a=%+v t_b=%+v", s2.Of("t_a"), s2.Of("t_b"))
+	}
+
+	// Settling t_b prunes it even though its containers still run, and skips docker.
+	alive["t_b"] = false
+	before := psCalls
+	now = now.Add(time.Minute)
+	s2.Tick(nil, nil)
+	if psCalls != before {
+		t.Fatalf("queried docker for settled thread: %d -> %d", before, psCalls)
+	}
+	if len(s2.Of("t_b")) != 0 || len(s2.Extras(func(string) string { return "Shop" })) != 0 {
+		t.Fatalf("settled thread still has services: %+v", s2.Of("t_b"))
+	}
+	if db[serviceComposeKey] != "" {
+		t.Fatalf("kv not cleared after pruning all projects: %q", db[serviceComposeKey])
+	}
+}
+
+// V0.compose-persist: expired service-noticed entries are dropped on load.
+func TestServiceNoticeDropsExpiredOnLoad(t *testing.T) {
+	now := boot
+	db := kv{}
+	c := resource.Capacity{Memory: 10 << 30}
+	open := func() *Services {
+		s := &Services{KV: db, Now: func() time.Time { return now }}
+		s.pub.Store(&map[string][]Service{"t_a": {{Name: "compose acme", Project: "acme", Containers: 4 << 30}}})
+		return s
+	}
+	if open().Notice("t_a", c) == "" {
+		t.Fatal("no initial notice")
+	}
+	now = now.Add(serviceNoticeEvery)
+	s := open()
+	s.mu.Lock()
+	s.loadLocked()
+	_, kept := s.noticed["t_a"]
+	s.mu.Unlock()
+	if kept {
+		t.Fatal("expired notice kept at load")
 	}
 }
