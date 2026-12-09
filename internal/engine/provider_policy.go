@@ -187,9 +187,15 @@ func (e *Engine) threadPickSnapshots() []PickThread {
 	defer e.mu.Unlock()
 	out := make([]PickThread, 0, len(e.threads))
 	for _, th := range e.threads {
+		prof := th.Profile
+		if th.Handover != nil && th.Handover.To != "" {
+			// Decision 0046 §5: credit in-flight handovers to their target
+			// account so simultaneous fallbacks spread cleanly across peers.
+			prof = th.Handover.To
+		}
 		out = append(out, PickThread{
 			ID:         th.ID,
-			Profile:    th.Profile,
+			Profile:    prof,
 			Running:    th.Running,
 			Starting:   th.Starting,
 			Handover:   th.Handover != nil,

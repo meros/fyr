@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/meros/fyr/internal/gitwt"
-	"log"
 	"path/filepath"
 	"strings"
 
@@ -199,26 +198,28 @@ func (m *Manager) HandoverIn(threadID string, req core.HandoverInReq) (core.Hand
 		if req.Git != nil {
 			data["git"] = req.Git
 		}
+		cur, ok := m.host.Thread(threadID)
+		if !ok || cur.Asleep() {
+			first = ""
+		}
+		hasHeld := ok && !cur.Asleep() && len(cur.Held) > 0
 		m.observe(threadID, core.KindHandoverDone, core.HandoverDoneArgs{
-			Profile:      req.Profile,
-			Model:        model,
-			SessionID:    sid,
-			Effort:       req.Effort,
-			Data:         data,
-			HostNotice:   hostNotice,
-			FirstMessage: first != "",
+			Profile:    req.Profile,
+			Model:      model,
+			SessionID:  sid,
+			Effort:     req.Effort,
+			Data:       data,
+			HostNotice: hostNotice,
+			FirstText:  first,
 		})
-		m.mu.Lock()
-		s := m.sessions[threadID]
-		m.mu.Unlock()
-		if first == "" {
-			if s != nil {
+		if first == "" && !hasHeld {
+			m.mu.Lock()
+			s := m.sessions[threadID]
+			live := s != nil && s.live
+			m.mu.Unlock()
+			if s != nil && !live {
 				m.armIdle(s)
 			}
-			return core.HandoverInResult{Rung: rung, Path: path, Note: note}
-		}
-		if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: first, From: core.FromHandover}, nil); err != nil {
-			log.Printf("thread %s: cross-host handover first message: %v", threadID, err)
 		}
 		return core.HandoverInResult{Rung: rung, Path: path, Note: note}
 	}

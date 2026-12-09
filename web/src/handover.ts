@@ -201,10 +201,25 @@ function profileName(id: string, profiles: Profile[]): string {
   return profiles.find((p) => p.id === id)?.name ?? id;
 }
 
-/** The divider in the conversation: "Handed over from Claude to Claude (acme) · 17:20", or with host names across hosts. */
-export function dividerLine(d: { from?: string; to?: string; fromHost?: string; toHost?: string }, profiles: Profile[], clock: string): string {
+/** The divider in the conversation: "Handed over from Claude to Claude (acme) · 17:20", with host names across hosts,
+ *  or "Moved to <to> automatically · <from> is out of quota until HH:MM" for automatic quota fallback (decision 0046 §5). */
+export function dividerLine(
+  d: { from?: string; to?: string; fromHost?: string; toHost?: string; auto?: boolean; reason?: string; until?: string },
+  profiles: Profile[],
+  clock: string,
+  untilClock?: string,
+): string {
   const from = profileName(d.from ?? "", profiles);
   const to = profileName(d.to ?? "", profiles);
+  if (d.auto) {
+    if (untilClock) {
+      return `Moved to ${to} automatically · ${from} is out of quota until ${untilClock}`;
+    }
+    if (d.reason) {
+      return `Moved to ${to} automatically · ${d.reason}`;
+    }
+    return `Moved to ${to} automatically · ${from} is out of quota`;
+  }
   const suffix = clock ? ` · ${clock}` : "";
   if (d.fromHost && d.toHost && d.fromHost !== d.toHost) {
     return `Handed over from ${from} on ${d.fromHost} to ${to} on ${d.toHost}${suffix}`;

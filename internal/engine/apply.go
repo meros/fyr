@@ -38,16 +38,18 @@ func (e *Engine) Apply(in core.Input) (any, error) {
 
 // applied is one Input that went down the path, ready to publish.
 type applied struct {
-	reply    api.Reply
-	res      core.Result
-	threadID string
-	dto      *api.Thread
-	prev     core.State // the attention clients had before
-	evs      []store.Event
-	newPR    bool
-	replayed bool
-	runEnded bool // V0.86: the thread's run ended in this reduce
-	slept    bool // V0.176: the thread settled or was archived in this reduce
+	reply        api.Reply
+	res          core.Result
+	threadID     string
+	dto          *api.Thread
+	prev         core.State // the attention clients had before
+	evs          []store.Event
+	newPR        bool
+	replayed     bool
+	runEnded     bool // V0.86: the thread's run ended in this reduce
+	slept        bool // V0.176: the thread settled or was archived in this reduce
+	quotaStopped bool // decision 0046 §5: KindRunEnded left the thread QuotaStopped
+	heldAdded    bool // decision 0046 §5: holdSend kept a message on an out-of-quota account
 }
 
 // apply is the one path (decision 0020): replay the receipt, load, reduce,
@@ -224,6 +226,8 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 	}
 	s.runEnded = cur.Running && !t.Running
 	s.slept = !cur.Asleep() && t.Asleep()
+	s.quotaStopped = in.Kind == core.KindRunEnded && core.QuotaStopped(t)
+	s.heldAdded = len(t.Held) > len(cur.Held)
 	s.doneFx, s.fromEffect = strings.CutPrefix(string(in.Source), "effect:")
 	return s, nil
 }
@@ -353,6 +357,9 @@ func (e *Engine) publish(p *applied) {
 	}
 	e.publishQuotaResets(p)
 	e.markAccountOut(p) // V0.quota-account-out
+	if p.quotaStopped || p.heldAdded {
+		e.enqueueAutoFallback(p.threadID) // decision 0046 §5 (V0.auto-quota-fallback)
+	}
 	if p.newPR && e.OnPR != nil {
 		e.OnPR(p.threadID)
 	}

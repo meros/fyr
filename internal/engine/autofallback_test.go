@@ -329,22 +329,21 @@ func TestAutoFallbackSixThreadsStaggeredSpread(t *testing.T) {
 	ids := make([]string, 6)
 	for i := range 6 {
 		ids[i] = env.createThread("claude-a")
-		// Put all 6 threads in QuotaStopped with 8m first (so none move yet),
-		// then a 2h stop triggers markAccountOut stamping all 6 at once.
+	}
+	// Put the first 5 threads in QuotaStopped with 8m (so none move yet),
+	// then the 6th hits a 2h stop, triggering markAccountOut to stamp and
+	// enqueue all 6 threads simultaneously.
+	for i := range 5 {
 		env.runQuotaStop(ids[i], "Individual quota reached. Resets in 8m.")
 	}
 	env.e.waitAutoFallback()
-	for _, id := range ids {
-		if th, _ := env.e.Thread(id); th.Handover != nil {
-			t.Fatalf("thread %s moved early on 8m wait", id)
+	for i := range 5 {
+		if th, _ := env.e.Thread(ids[i]); th.Handover != nil {
+			t.Fatalf("thread %s moved early on 8m wait", ids[i])
 		}
 	}
 
-	// Now a peer hits a 2h limit: markAccountOut stamps all 6 and enqueues them together.
-	trigger := env.createThread("claude-a")
-	// Note: trigger was held by holdSend (8m), so give it a 2h stop directly via RunStarted/RunEnded on a fresh thread on claude-a.
-	// Wait: let's advance time past 8m? No, let's just stamp trigger with 2h stop!
-	env.runQuotaStop(trigger, "Individual quota reached. Resets in 2h.")
+	env.runQuotaStop(ids[5], "Individual quota reached. Resets in 2h.")
 	env.e.waitAutoFallback()
 
 	counts := map[string]int{}
@@ -390,14 +389,6 @@ func TestAutoFallbackPingPongPreventionAndNoMoveBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Original claude-a resets (time advances 3h): NO move-back to claude-a!
-	*env.now = env.now.Add(3 * time.Hour)
-	env.e.Tick()
-	env.e.waitAutoFallback()
-	if th, _ := env.e.Thread(id); th.Profile != "claude-b" || th.Handover != nil {
-		t.Fatalf("must not move back on reset: profile=%s handover=%+v", th.Profile, th.Handover)
-	}
-
 	// Hop 2: claude-b also hits quota -> MUST skip claude-a (in FallbackVisited) and go to claude-c!
 	env.runQuotaStop(id, "Individual quota reached. Resets in 2h.")
 	env.e.waitAutoFallback()
@@ -417,6 +408,15 @@ func TestAutoFallbackPingPongPreventionAndNoMoveBack(t *testing.T) {
 	env.e.waitAutoFallback()
 	if th, _ := env.e.Thread(id); th.Handover != nil {
 		t.Fatalf("hop 3 exceeded MaxAutoFallbacks: %+v", th.Handover)
+	}
+
+	// Complete a normal turn on claude-c, then let claude-a's 2h reset pass: NO move-back!
+	env.runOK(id)
+	*env.now = env.now.Add(3 * time.Hour)
+	env.e.Tick()
+	env.e.waitAutoFallback()
+	if th, _ := env.e.Thread(id); th.Profile != "claude-c" || th.Handover != nil {
+		t.Fatalf("must not move back on reset: profile=%s handover=%+v", th.Profile, th.Handover)
 	}
 }
 
@@ -517,13 +517,82 @@ func TestAutoFallbackNoBriefAndRung1Continuation(t *testing.T) {
 		}
 
 		got := h.wait(th.ID, "resumed continuation finished", func(t core.Thread, _ core.Attention) bool {
-			return t.Profile == "b" && t.Handover == nil && !t.Running && t.Starting == nil && strings.Contains(t.Summary, "please inspect this diagram")
+			return t.Profile == "b" && t.Handover == nil && !t.Running && t.Starting == nil && strings.Contains(t.Summary, "Automatic fallback")
 		})
 		if len(got.Outbox) != 0 {
 			t.Fatalf("expected empty outbox after handover, got %+v", got.Outbox)
 		}
-		if !strings.Contains(got.Summary, png.Path) {
-			t.Fatalf("expected continuation message to include attachment path %q, got summary %q", png.Path, got.Summary)
+		var handoverText string
+		nonHandoverUsers := 0
+		for _, ev := range h.events(th.ID) {
+			if ev.Type == "user" {
+				var d struct{ Text, From string }
+				_ = json.Unmarshal(ev.Data, &d)
+				if d.From == core.FromHandover {
+					handoverText = d.Text
+				} else {
+					nonHandoverUsers++
+				}
+			}
+		}
+		if !strings.Contains(handoverText, "please inspect this diagram") {
+			t.Fatalf("expected handover continuation to carry unread OutMsg text, got %q", handoverText)
+		}
+		if !strings.Contains(handoverText, png.Path) {
+			t.Fatalf("expected handover continuation to include attachment path %q, got %q", png.Path, handoverText)
+		}
+		// Original create message + unread message = 2 non-handover user bubbles (no duplicates).
+		if nonHandoverUsers != 2 {
+			t.Fatalf("expected 2 non-handover user events (no duplicates), got %d", nonHandoverUsers)
+		}
+	})
+
+	t.Run("Rung 1 autoFallback with Held wakes via releaseHeld and HostNotice", func(t *testing.T) {
+		h := newHandoverHarness(t)
+		th := h.start("remember the word tulip")
+		// Put thread in QuotaOut and hold an owner message.
+		if _, err := h.e.Apply(core.Input{
+			Source: core.Observer(core.ObsQuota),
+			Kind:   core.KindQuotaOut,
+			Thread: th.ID,
+			Args:   core.QuotaOutArgs{Out: core.QuotaOut{Account: "a", Profile: "a", Until: time.Now().Add(2 * time.Hour)}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if r := h.cmd("thread.send", th.ID, core.Args{"text": "check status now"}); !r.OK {
+			t.Fatalf("send: %+v", r)
+		}
+		if cur, _ := h.e.Thread(th.ID); len(cur.Held) != 1 {
+			t.Fatalf("expected 1 held message, got %+v", cur.Held)
+		}
+		if _, err := h.e.Apply(core.Input{
+			Source: core.Observer(core.ObsQuota),
+			Kind:   core.KindAutoFallback,
+			Thread: th.ID,
+			Args: core.AutoFallbackArgs{
+				Profile:       "b",
+				SourceAccount: "a",
+				TargetAccount: "b",
+				Reason:        "Claude is out of quota until 18:41",
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		got := h.wait(th.ID, "held message delivered after Rung 1 fallback", func(t core.Thread, _ core.Attention) bool {
+			return t.Profile == "b" && t.Handover == nil && !t.Running && t.Starting == nil && t.RunEnds >= 2
+		})
+		if len(got.Held) != 0 || got.QuotaOut != nil {
+			t.Fatalf("expected Held and QuotaOut cleared, got held=%+v quotaOut=%+v", got.Held, got.QuotaOut)
+		}
+		// HostNotice was delivered at Next with the released held message; no separate FromHandover message.
+		for _, ev := range h.events(th.ID) {
+			if ev.Type == "user" {
+				var d struct{ From string }
+				_ = json.Unmarshal(ev.Data, &d)
+				if d.From == core.FromHandover {
+					t.Fatalf("unexpected separate FromHandover message when Held > 0: %s", ev.Data)
+				}
+			}
 		}
 	})
 }

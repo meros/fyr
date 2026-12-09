@@ -11,6 +11,8 @@ import {
   isPayPerToken,
   isPolicyExpanded,
   movePolicyEntry,
+  policyHasPaidEntry,
+  policyMixesCLIs,
   policyPatch,
   removePolicyEntry,
   reorderPolicyTierByKeys,
@@ -198,14 +200,8 @@ export function ProviderPolicyEditor({ policy, profiles, error, resetKey, onSave
   const pickMode = policy.pickMode === "balance" ? "balance" : "order";
   const showQuotaFallback = allEntries.length >= 2 || policy.quotaFallback === "auto";
   const quotaFallback = policy.quotaFallback === "auto" ? "auto" : "off";
-  const clis = new Set(
-    allEntries
-      .map((e) => profiles.find((p) => p.id === e.profile)?.cli)
-      .filter((c): c is string => !!c),
-  );
-  const mixesClis = quotaFallback === "auto" && clis.size > 1;
-  const hasPaidEntry = allEntries.some((e) => isPayPerToken(profiles.find((p) => p.id === e.profile)));
-  const showPaidGate = hasPaidEntry && (quotaFallback === "auto" || !!policy.allowPaidFallback);
+  const mixesCLIs = quotaFallback === "auto" && policyMixesCLIs(policy, profiles);
+  const hasPaid = policyHasPaidEntry(policy, profiles);
 
   const strictOn = strictControl ? strictControl.on : !!policy.strict;
   const strictEmpty = strictOn && !policy.primary.length && !policy.fallback.length;
@@ -282,15 +278,20 @@ export function ProviderPolicyEditor({ policy, profiles, error, resetKey, onSave
         <Row
           title="When out of quota"
           desc={
-            mixesClis
-              ? "Moves blocked threads to the next eligible provider automatically. Tries the same CLI first; moves to another CLI when none remain."
-              : quotaFallback === "auto"
-                ? "Moves blocked threads to the next eligible provider automatically when reset is more than 10 minutes away."
-                : "Waits for the current provider's quota window to reset."
+            <>
+              {quotaFallback === "auto"
+                ? "Move waiting threads to the next eligible provider automatically when the reset is more than 10 minutes away."
+                : "Wait for the quota window to reset instead of moving threads automatically."}
+              {mixesCLIs && (
+                <span class="ppol-note">
+                  Same-CLI providers are tried first to keep full session history; crossing to another CLI exports the conversation and drops CLI-specific MCP tools.
+                </span>
+              )}
+            </>
           }
           stack
           end={
-            <Seg
+            <Seg<"off" | "auto">
               label="When out of quota"
               value={quotaFallback}
               disabled={env.readOnly}
@@ -298,17 +299,23 @@ export function ProviderPolicyEditor({ policy, profiles, error, resetKey, onSave
                 { value: "off", label: "Wait" },
                 { value: "auto", label: "Move to next" },
               ]}
-              onChange={(v) => void savePolicy({ ...policy, quotaFallback: v === "auto" ? "auto" : undefined })}
+              onChange={(v) => void savePolicy({ ...policy, quotaFallback: v === "auto" ? "auto" : "" })}
             />
           }
         />
       )}
-      {showPaidGate && (
+      {hasPaid && (
         <Row
           label
           title="Allow pay-per-token fallback"
-          desc="Let automatic quota fallback move threads onto an API key provider when subscriptions run out."
-          end={<Switch on={!!policy.allowPaidFallback} label="Allow pay-per-token fallback" onChange={(on) => void savePolicy({ ...policy, allowPaidFallback: on || undefined })} />}
+          desc="Let automatic quota fallback move threads onto pay-per-token API key providers listed above."
+          end={
+            <Switch
+              on={!!policy.allowPaidFallback}
+              label="Allow pay-per-token fallback"
+              onChange={(on) => void savePolicy({ ...policy, allowPaidFallback: on || undefined })}
+            />
+          }
         />
       )}
       <Row

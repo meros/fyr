@@ -144,3 +144,25 @@ export function strictEmptyError(
 export function isPayPerToken(p: Pick<Profile, "authKind"> | undefined): boolean {
   return p?.authKind === "api-key";
 }
+
+/** True when at least one listed Primary or Fallback entry uses a pay-per-token API key (Decision 0046 §6). */
+export function policyHasPaidEntry(pol: ProviderPolicy, profiles: readonly Profile[]): boolean {
+  const byId = new Map(profiles.map((p) => [p.id, p]));
+  for (const e of [...(pol.primary ?? []), ...(pol.fallback ?? [])]) {
+    if (isPayPerToken(byId.get(e.profile))) return true;
+  }
+  return false;
+}
+
+/** True when listed Primary and Fallback entries span more than one CLI family (Decision 0046 §6). */
+export function policyMixesCLIs(pol: ProviderPolicy, profiles: readonly Profile[]): boolean {
+  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const clis = new Set<string>();
+  for (const e of [...(pol.primary ?? []), ...(pol.fallback ?? [])]) {
+    const p = byId.get(e.profile);
+    if (!p) continue;
+    clis.add(p.cli || "claude");
+    if (clis.size > 1) return true;
+  }
+  return false;
+}

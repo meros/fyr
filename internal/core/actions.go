@@ -58,6 +58,13 @@ type Effect struct {
 	Effort *string `json:"effort,omitempty"`
 	// Profile is the target of a handover (V0.45).
 	Profile string `json:"profile,omitempty"`
+	// AutoFallback marks an automatic mid-thread quota fallback handover (decision 0046 §5).
+	AutoFallback bool `json:"autoFallback,omitempty"`
+	// NoBrief skips rung 3 (brief) during handover: never ask an out-of-quota provider for a brief (decision 0046 §5).
+	NoBrief bool `json:"noBrief,omitempty"`
+	// FallbackReason and FallbackUntil carry the calm reason and reset time for an automatic quota fallback divider (decision 0046 §5).
+	FallbackReason string     `json:"fallbackReason,omitempty"`
+	FallbackUntil  *time.Time `json:"fallbackUntil,omitempty"`
 	// Request is the approved effect for Kind EffectRun.
 	Request *EffectReq `json:"request,omitempty"`
 	// ByOwner marks an effect the owner started (V0.43): its result is
@@ -175,6 +182,7 @@ func OpenMain(t *Thread) *Change {
 func revive(t *Thread, v *View, now time.Time) {
 	t.Failure = nil
 	resetAutoResumes(t)
+	t.FallbackVisited = nil
 	t.Settle.At = nil
 	dropSettleDone(t)   // a new run: "when done" was for the last one
 	t.SettleAsk = nil   // V0.settle-request: so was the agent's word
@@ -619,6 +627,7 @@ func init() {
 		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			t.Failure = nil
 			resetAutoResumes(t)
+			t.FallbackVisited = nil
 			v.SeenAt = now
 			return Result{}, nil
 		}})
@@ -657,6 +666,7 @@ func init() {
 			settleNow(t, now)
 			t.Failure = nil
 			resetAutoResumes(t)
+			t.FallbackVisited = nil
 			v.SeenAt = now
 			Unsnooze(v)
 			return Result{Effects: fx}, nil
@@ -948,6 +958,7 @@ func init() {
 			// handover does not lose the failure).
 			t.Settle.At = nil
 			t.SettleAsk = nil
+			t.FallbackVisited = nil
 			Unsnooze(v)
 			t.Handover = &Handover{To: p, Model: a.Str("model"), At: now}
 			v.SeenAt = now

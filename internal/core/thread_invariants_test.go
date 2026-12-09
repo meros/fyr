@@ -647,7 +647,11 @@ func TestThreadInvariantsUnderRandomStateMachine(t *testing.T) {
 					continue
 				}
 				if rng.Intn(2) == 0 {
-					in = Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Args: HandoverDoneArgs{Profile: th.Handover.To, Model: "m2", SessionID: "s2", FirstMessage: rng.Intn(2) == 0}}
+					first := ""
+					if rng.Intn(2) == 0 {
+						first = "[Fyr] Handover"
+					}
+					in = Input{Source: Observer(ObsProcess), Kind: KindHandoverDone, Args: HandoverDoneArgs{Profile: th.Handover.To, Model: "m2", SessionID: "s2", FirstText: first}}
 				} else {
 					in = Input{Source: Observer(ObsProcess), Kind: KindHandoverFailed, Args: "boom"}
 				}

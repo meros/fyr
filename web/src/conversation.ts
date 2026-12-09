@@ -115,6 +115,10 @@ export type Item = (
       toHost?: string;
       toHostId?: string;
       toThread?: string;
+      /** Decision 0046 §5: automatic mid-thread quota fallback metadata */
+      auto?: boolean;
+      reason?: string;
+      until?: string;
     }
 ) &
   ItemMeta;
@@ -448,6 +452,9 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
             ...(str(e.data?.toHost) ? { toHost: str(e.data?.toHost) } : {}),
             ...(str(e.data?.toHostId) ? { toHostId: str(e.data?.toHostId) } : {}),
             ...(str(e.data?.toThread) ? { toThread: str(e.data?.toThread) } : {}),
+            ...(e.data?.auto === true ? { auto: true } : {}),
+            ...(str(e.data?.reason) ? { reason: str(e.data?.reason) } : {}),
+            ...(str(e.data?.until) ? { until: str(e.data?.until) } : {}),
           });
           break;
         case "effect.error": {

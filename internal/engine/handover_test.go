@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/agent"
+	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/mcp"
@@ -38,7 +39,8 @@ func newHandoverHarness(t *testing.T) *handoverHarness {
 	}
 	work := filepath.Join(dir, "work.dir")
 	os.MkdirAll(work, 0o700)
-	hh := &handoverHarness{harness: &harness{t: t, e: e, r: &runner{}, dir: work}, dirA: filepath.Join(dir, "cfgA"), dirB: filepath.Join(dir, "cfgB"), out: filepath.Join(dir, "handover")}
+	att := &attach.Store{Dir: filepath.Join(dir, "attachments")}
+	hh := &handoverHarness{harness: &harness{t: t, e: e, r: &runner{}, dir: work, att: att}, dirA: filepath.Join(dir, "cfgA"), dirB: filepath.Join(dir, "cfgB"), out: filepath.Join(dir, "handover")}
 	fake := []string{"FYR_FAKE_CLAUDE=1"}
 	profiles := map[string]provider.Profile{
 		"a":    {ID: "a", Name: "Claude", Binary: os.Args[0], Env: fake, ConfigDir: hh.dirA, DefaultModel: "model-a"},
@@ -56,6 +58,7 @@ func newHandoverHarness(t *testing.T) *handoverHarness {
 		IdleStop:    time.Minute,
 		MCPURL:      hs.URL + "/mcp",
 		HandoverDir: hh.out,
+		Attachments: att.Get,
 	})
 	e.Agents, e.Effects, hh.m = m, hh.r, m
 	e.ProfileExists = func(id string) bool { _, ok := profiles[id]; return ok }

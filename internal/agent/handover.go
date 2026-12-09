@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/fsutil"
@@ -158,7 +159,7 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 		log.Printf("thread %s: handover to %s: %v", threadID, e.Profile, err)
 		m.observe(threadID, core.KindHandoverFailed, err.Error())
 	}
-	done := func(rung, sid, path string, first string) {
+	done := func(rung, sid, path, first, hostNotice string) {
 		data := map[string]any{"from": t.Profile, "to": e.Profile, "model": model, "rung": rung}
 		if effort != "" {
 			data["effort"] = effort
@@ -169,25 +170,42 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 		if len(notes) > 0 {
 			data["note"] = strings.Join(notes, "; ")
 		}
-		if cur, ok := m.host.Thread(threadID); !ok || cur.Asleep() {
-			first = ""
+		if e.AutoFallback {
+			data["auto"] = true
+			if e.FallbackReason != "" {
+				data["reason"] = e.FallbackReason
+			}
+			if e.FallbackUntil != nil {
+				data["until"] = e.FallbackUntil.UTC().Format(time.RFC3339)
+			}
 		}
-		m.observe(threadID, core.KindHandoverDone, core.HandoverDoneArgs{Profile: e.Profile, Model: model, SessionID: sid, Effort: e.Effort, Data: data, FirstMessage: first != ""})
-		m.mu.Lock()
-		s := m.sessions[threadID]
-		m.mu.Unlock()
-		if first == "" {
-			if s != nil {
+		cur, ok := m.host.Thread(threadID)
+		if !ok || cur.Asleep() {
+			first = ""
+		} else if first != "" {
+			// SPEC V0.96 (4): the new session learns the open changes' ids.
+			if lines := core.OpenChangesText(&cur); lines != "" {
+				first += "\n\n" + lines
+			}
+		}
+		hasHeld := ok && !cur.Asleep() && len(cur.Held) > 0
+		m.observe(threadID, core.KindHandoverDone, core.HandoverDoneArgs{
+			Profile:    e.Profile,
+			Model:      model,
+			SessionID:  sid,
+			Effort:     e.Effort,
+			Data:       data,
+			HostNotice: hostNotice,
+			FirstText:  first,
+		})
+		if first == "" && !hasHeld {
+			m.mu.Lock()
+			s := m.sessions[threadID]
+			live := s != nil && s.live
+			m.mu.Unlock()
+			if s != nil && !live {
 				m.armIdle(s)
 			}
-			return
-		}
-		// SPEC V0.96 (4): the new session learns the open changes' ids.
-		if lines := core.OpenChangesText(&t); lines != "" {
-			first += "\n\n" + lines
-		}
-		if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: first, From: core.FromHandover}, nil); err != nil {
-			log.Printf("thread %s: handover first message: %v", threadID, err)
 		}
 	}
 
@@ -211,7 +229,23 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 				effort: effort}); err != nil {
 				notes = append(notes, "Resume failed: "+core.TruncHead(firstLine(err.Error()), 300))
 			} else {
-				done(RungResume, t.SessionID, "", "")
+				var first, hostNotice string
+				if e.AutoFallback {
+					cur, ok := m.host.Thread(threadID)
+					if !ok {
+						cur = t
+					}
+					reason := fallbackReasonText(e.FallbackReason, from)
+					if len(cur.Held) > 0 {
+						hostNotice = fmt.Sprintf("Automatic fallback: %s. Fyr moved this thread from %s to %s (resuming the same session). Continue the work from where it stopped.", reason, name(from), name(to))
+					} else {
+						first = fmt.Sprintf("[Fyr] Automatic fallback: %s. Fyr moved this thread from %s to %s (resuming the same session). Continue the work from where it stopped.", reason, name(from), name(to))
+						if unread := formatUnreadOutbox(cur.Outbox, m.cfg.Attachments); unread != "" {
+							first += "\n\nThe following message had not been read before the quota stop:\n\n" + unread
+						}
+					}
+				}
+				done(RungResume, t.SessionID, "", first, hostNotice)
 				return
 			}
 		}
@@ -238,12 +272,23 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 			fail(fmt.Errorf("%s could not start: %v", name(to), err))
 			return
 		}
-		done(RungAdopt, sid, path, fmt.Sprintf("[Fyr] Handover: the owner handed this thread over to you from %s. Your session is new: the conversation so far is in %s (Fyr wrote it from the thread's log). Read it, then continue the work from where it stopped. Start your reply with a short summary of where things stand.", name(from), path))
+		var first string
+		if e.AutoFallback {
+			first = fmt.Sprintf("[Fyr] Automatic fallback: %s. Fyr moved this thread from %s to %s. Your session is new: the conversation so far is in %s (Fyr wrote it from the thread's log). Read it, then continue the work from where it stopped. Start your reply with a short summary of where things stand.", fallbackReasonText(e.FallbackReason, from), name(from), name(to), path)
+		} else {
+			first = fmt.Sprintf("[Fyr] Handover: the owner handed this thread over to you from %s. Your session is new: the conversation so far is in %s (Fyr wrote it from the thread's log). Read it, then continue the work from where it stopped. Start your reply with a short summary of where things stand.", name(from), path)
+		}
+		done(RungAdopt, sid, path, first, "")
 		return
 	}
 	notes = append(notes, "Could not write the conversation: "+err.Error())
 
 	// Rung 3: one turn on the source writes a handover.
+	// Decision 0046 §5: never ask an out-of-quota provider to write a brief.
+	if e.NoBrief {
+		fail(fmt.Errorf("could not hand over without asking the source agent (%s)", strings.Join(notes, "; ")))
+		return
+	}
 	brief, err := m.brief(threadID, to)
 	if err != nil {
 		fail(fmt.Errorf("the current agent could not write a handover: %v", err))
@@ -261,7 +306,41 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 		fail(fmt.Errorf("%s could not start: %v", name(to), err))
 		return
 	}
-	done(RungBrief, sid, path, fmt.Sprintf("[Fyr] Handover: the owner handed this thread over to you from %s. Your session is new; the previous agent wrote this handover%s:\n\n%s\n\nContinue the work from there. Start your reply with a short summary of where things stand.", name(from), saved, brief))
+	done(RungBrief, sid, path, fmt.Sprintf("[Fyr] Handover: the owner handed this thread over to you from %s. Your session is new; the previous agent wrote this handover%s:\n\n%s\n\nContinue the work from there. Start your reply with a short summary of where things stand.", name(from), saved, brief), "")
+}
+
+func fallbackReasonText(reason string, from provider.Profile) string {
+	if strings.TrimSpace(reason) != "" {
+		return strings.TrimSpace(reason)
+	}
+	return fmt.Sprintf("%s is out of quota", name(from))
+}
+
+func formatUnreadOutbox(outbox []core.OutMsg, lookup func(string) (attach.Meta, error)) string {
+	var parts []string
+	for _, o := range outbox {
+		var lines []string
+		txt := strings.TrimSpace(o.Text)
+		if txt != "" {
+			lines = append(lines, txt)
+		}
+		if len(o.Attachments) > 0 && lookup != nil {
+			for _, id := range o.Attachments {
+				a, err := lookup(id)
+				if err != nil || a.Path == "" {
+					continue
+				}
+				if strings.Contains(txt, a.Path) {
+					continue
+				}
+				lines = append(lines, fmt.Sprintf("Attached: %s (%s, %s) at %s", a.Name, a.MediaType, humanSize(a.Size), a.Path))
+			}
+		}
+		if len(lines) > 0 {
+			parts = append(parts, strings.Join(lines, "\n"))
+		}
+	}
+	return strings.Join(parts, "\n\n---\n\n")
 }
 
 func name(p provider.Profile) string {

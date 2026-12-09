@@ -156,6 +156,12 @@ type Conversation struct {
 	// messages kept for that time instead of starting a run it refuses.
 	QuotaOut *QuotaOut `json:"quotaOut,omitempty"`
 	Held     []HeldMsg `json:"held,omitempty"`
+	// FallbackVisited records source account keys already left by automatic
+	// mid-thread quota fallback (decision 0046 §5) so a thread cannot
+	// ping-pong back to an account it already left. Cleared only on non-quota
+	// RunEnded, revive(), owner thread.handover, and thread.dismiss /
+	// thread.settle (never in resetAutoResumes or KindHandoverDone).
+	FallbackVisited []string `json:"fallbackVisited,omitempty"`
 	// OverloadRetries counts consecutive automatic retries after a passing
 	// provider failure (V0.overload-retry); it picks the next wait of the
 	// schedule and bounds it.
@@ -220,6 +226,8 @@ type Handover struct {
 	// Effort is the effort picked for the target (V0.model-choice); nil keeps the thread's.
 	Effort *string   `json:"effort,omitempty"`
 	At     time.Time `json:"at"`
+	// Auto is true when Fyr started this handover via automatic quota fallback (decision 0046 §5).
+	Auto bool `json:"auto,omitempty"`
 }
 
 // OutMsg is a message sent to the agent and not read yet (SPEC 0.5 V0.33).
@@ -232,6 +240,8 @@ type OutMsg struct {
 	// Text is what Fyr wrote to the CLI (V0.143): a restart delivers it
 	// again to the next process.
 	Text string `json:"text,omitempty"`
+	// Attachments are ids of stored files attached to this unread message (decision 0046 §5).
+	Attachments []string `json:"attachments,omitempty"`
 }
 
 // Conduct is how a thread's session takes the owner's actions (decision
@@ -608,6 +618,18 @@ func SetOutboxText(t *Thread, id, text string) {
 	for i := range t.Outbox {
 		if t.Outbox[i].ID == id {
 			t.Outbox[i].Text = text
+		}
+	}
+}
+
+// SetOutboxAttachments keeps the attachment ids of an unread message (decision 0046 §5).
+func SetOutboxAttachments(t *Thread, id string, atts []string) {
+	if len(atts) == 0 {
+		return
+	}
+	for i := range t.Outbox {
+		if t.Outbox[i].ID == id {
+			t.Outbox[i].Attachments = append([]string(nil), atts...)
 		}
 	}
 }

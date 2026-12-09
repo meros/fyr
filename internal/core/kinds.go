@@ -171,6 +171,8 @@ type (
 		Log   []Event
 		// Text is what went to the CLI (V0.143), kept in the outbox.
 		Text string
+		// Attachments are stored file ids attached to the message (decision 0046 §5).
+		Attachments []string
 	}
 	// UnresponsiveArgs: since the process's last output, and why (V0.143).
 	UnresponsiveArgs struct {
@@ -253,11 +255,13 @@ type (
 		// so a resumed session learns about a cross-host move on its next
 		// turn (decision 0039, V0.trans-host-handover).
 		HostNotice string
-		// FirstMessage: Fyr sends the new session its first message right
-		// after this (V0.handover-first-message-starting). The thread is
-		// Starting from here, so a settle Rule that waits for the work to be
-		// done does not settle it before that message starts the run.
-		FirstMessage bool
+		// FirstText, when non-empty, is Fyr's first message to the new session
+		// (decision 0046 §5, V0.auto-quota-fallback; replaces FirstMessage bool).
+		// KindHandoverDone emits ONE ordered [FirstText, ...releaseHeld] Effects
+		// slice and marks the thread Starting before afterSteps runs, eliminating
+		// races between FirstText and releaseHeld while preserving SnoozeWhenDone
+		// and SettleWhenDone.
+		FirstText string
 	}
 )
 
@@ -428,6 +432,9 @@ func init() {
 			SetOutbox(r.T, a.ID, "sent")
 			if a.Text != "" {
 				SetOutboxText(r.T, a.ID, a.Text)
+			}
+			if len(a.Attachments) > 0 {
+				SetOutboxAttachments(r.T, a.ID, a.Attachments)
 			}
 			return Result{Events: a.Log}, nil
 		}},
@@ -689,16 +696,33 @@ func init() {
 			}
 			t.Failure = nil
 			resetAutoResumes(t)
-			if a.FirstMessage {
-				markStarting(t, now)
+			var evs []Event
+			// Decision 0046 §5: clear old unread outbox entries cleanly so the
+			// new session has no orphaned ClaimDelivering / WorkGoingAt state
+			// and no duplicate user timeline bubbles.
+			for _, m := range t.Outbox {
+				evs = append(evs, Event{"message.state", map[string]any{"id": m.ID, "state": "read"}})
 			}
+			t.Outbox = nil
 			if a.HostNotice != "" {
 				t.Feed.Enqueue(Notice{About: "thread", Key: "handover.host", Urgency: Next, What: a.HostNotice, At: now})
 			}
-			// V0.quota-account-out: the thread left the out account; what the
-			// owner wrote meanwhile goes to the new agent.
-			fx := releaseHeld(t, now)
-			return Result{Events: []Event{{"handover", a.Data}}, Effects: fx}, nil
+			var fx []Effect
+			if !t.Asleep() {
+				if a.FirstText != "" {
+					fx = append(fx, Effect{Kind: EffectSend, Text: a.FirstText, From: FromHandover})
+				}
+				// V0.quota-account-out: the thread left the out account; what the
+				// owner wrote meanwhile goes to the new agent, strictly after FirstText.
+				fx = append(fx, releaseHeld(t, now)...)
+				if len(fx) > 0 {
+					markStarting(t, now)
+				}
+			} else {
+				t.Held, t.QuotaOut = nil, nil
+			}
+			evs = append(evs, Event{"handover", a.Data})
+			return Result{Events: evs, Effects: fx}, nil
 		}},
 		{Name: KindThreadHandedOver, From: ownerOnly, Touch: true, Reduce: reduceThreadHandedOver},
 		{Name: KindThreadRename, From: agentOnly, Reduce: reduceRename},
