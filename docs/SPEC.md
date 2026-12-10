@@ -507,7 +507,7 @@ type FailureClass = "api" | "auth" | "mcp" | "process" | "restart" | "error";
 
 - **Tasks.** A thread with no live run and at least one running task is `waiting` (6.1). When the process ends or the host restarts, running tasks become `stopped`.
 - **Outbox.** A message is `sent`, `queued` or `accepted` while unread (`accepted`: the agent has it and reads it at its next step, and it can no longer be cancelled; decision 0048). `read`, `cancelled` and `lost` remove it from the outbox; the `message.state` event records them.
-- **Restart (V0.6).** The Input `host.restarted` marks every message in the outbox `lost`, ends a handover with an error, and makes a live run or an open question `failed` with class `restart`. Effect Decisions stay open, because they do not need the process (5.10).
+- **Restart (V0.6).** The Input `host.restarted` marks every message in the outbox `lost`, except one no process had yet (`pending`: recorded, still waiting for its process to start), which it delivers again (V0.first-message-restart), ends a handover with an error, and makes a live run or an open question `failed` with class `restart`. Effect Decisions stay open, because they do not need the process (5.10).
 - **Handover (V0.45).** While `handover` is set, `thread.send` is unavailable ("Wait for the handover to finish").
 
 **Post-v1** (sessions and runs as lists, usage and budgets, waits from admission and Rules, held inputs). The design:

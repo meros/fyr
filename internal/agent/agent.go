@@ -618,6 +618,9 @@ func newUUID() string {
 func (m *Manager) Do(threadID string, e core.Effect) error {
 	switch e.Kind {
 	case core.EffectSend:
+		if e.Resend {
+			return m.resend(threadID, e)
+		}
 		return m.send(threadID, e, nil)
 	case core.EffectFeed:
 		return m.feed(threadID)

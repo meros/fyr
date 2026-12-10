@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/meros/fyr/internal/cli"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -169,7 +170,9 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 	if len(tasks) > 0 {
 		note += " Its background tasks ended with it: " + strings.Join(tasks, ", ") + ". Start again only what you still need, detached with a bounded lifetime."
 	}
-	pending := append([]core.OutMsg(nil), t.Outbox...)
+	// A message still pending is in its own deliver, which writes it to the
+	// new process (V0.first-message-restart).
+	pending := slices.DeleteFunc(append([]core.OutMsg(nil), t.Outbox...), func(o core.OutMsg) bool { return o.Pending })
 	s, err := m.ensure(threadID)
 	if err != nil {
 		for _, o := range pending {
