@@ -930,7 +930,7 @@ A provider is an agent CLI adapter, an auth, an endpoint and the models it offer
 
 ```ts
 type Provider = { id: string; name: string; color?: string;
-  cli: "claude" | "agy";           // the adapter behind internal/cli (claudecli, agycli)
+  cli: "claude" | "agy" | "pi";    // the adapter behind internal/cli (claudecli, agycli, picli; V0.pi-adapter)
   auth: { kind: "cli-login" | "api-key" | "none"; configDir?: string; secret?: string };
   endpoint: { baseURL?: string; modelEnv?: object };
   keyRef?: string;                 // "env:NAME" or "file:/path": an imported key, until the owner stores one

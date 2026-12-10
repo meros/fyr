@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A calm control room for coding agents.</strong><br>
-  Run a dozen Claude Code or Antigravity agents on your own machines. Fyr tells you only when one needs you.
+  Run a dozen Claude Code, Antigravity or pi agents on your own machines. Fyr tells you only when one needs you.
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 Running many coding agents at once is easy. Keeping track of them is not: terminal tabs, a question that waited 40 minutes for an answer, a red CI run nobody looked at, a merge you have to remember to press.
 
-Fyr turns that around. It runs Claude Code and Antigravity (`agy`) sessions on your machines and keeps **one list**. Threads that need you (a question, a failure, red CI, a merge to approve) rise to **Your move**. Everything else stays in **Moving without you**, one live line each, until it is done. Start a thread at your desk and answer its question from your phone. (*Fyr* is Swedish for lighthouse: it watches everything and lights up only when you have to act.)
+Fyr turns that around. It runs Claude Code, Antigravity (`agy`) and pi sessions on your machines and keeps **one list**. Threads that need you (a question, a failure, red CI, a merge to approve) rise to **Your move**. Everything else stays in **Moving without you**, one live line each, until it is done. Start a thread at your desk and answer its question from your phone. (*Fyr* is Swedish for lighthouse: it watches everything and lights up only when you have to act.)
 
 ## What you get
 
@@ -51,7 +51,7 @@ Fyr turns that around. It runs Claude Code and Antigravity (`agy`) sessions on y
 - **Six themes, light and dark.** Pick a style under **Settings → This device → Appearance**: Warm Paper (the default), Ceramic Studio, Botanical Glass, Nordic Aurora, Solstice Prism or Velvet Meadow. Each comes in light and dark and themes the whole app, desktop and phone alike.
   <p align="center"><img alt="The same thread in Fyr's six themes: Warm Paper, Ceramic Studio and Botanical Glass in light mode, Nordic Aurora, Solstice Prism and Velvet Meadow in dark mode" src="docs/images/themes.png" width="820"></p>
 - **Several machines, one list.** Installs find each other on a LAN (mDNS) or over an optional tailnet and pair with an invite code. Every host's threads show in one inbox, a new thread picks which machine runs it, and you can hand a thread over to another provider or another host.
-- **Your own agent subscriptions.** Fyr drives the `claude` CLI (Claude logins or Anthropic-compatible endpoints) and the Antigravity CLI (`agy`, Google accounts or Gemini endpoints). Several logins can sit side by side, each limited to some projects if you like, and **Settings → Providers** lists, adds and signs in to a provider's MCP servers. Each thread shows every usage window its plan reports. When an account runs out, all its threads wait for the one reset and keep your messages for it, and one *Hand over* moves them all to another provider.
+- **Your own agent subscriptions.** Fyr drives the `claude` CLI (Claude logins or Anthropic-compatible endpoints) the Antigravity CLI (`agy`, Google accounts or Gemini endpoints) and the pi coding agent (`pi`, any of its model providers: its own logins, or a key Fyr keeps). Several logins can sit side by side, each limited to some projects if you like, and **Settings → Providers** lists, adds and signs in to a provider's MCP servers. Each thread shows every usage window its plan reports. When an account runs out, all its threads wait for the one reset and keep your messages for it, and one *Hand over* moves them all to another provider.
 - **Updates that roll back.** Fyr installs only signed CI releases (on the `stable` channel of version tags or `main`'s green builds). It tests each one on a copy of its database first and goes back to the previous build if the new one is not healthy.
 
 ## Status
@@ -61,7 +61,7 @@ Fyr is v0. Its author uses it every day, and it changes daily. Expect breaking c
 ## Requirements
 
 - **Linux or macOS.** NixOS has a module (and optional `fyr-desktop` native app); macOS has `Fyr.app` in a DMG (macOS 13+); other Linux (Debian, Ubuntu) has an install script.
-- **[Claude Code](https://docs.claude.com/en/docs/claude-code)** (`claude`, with a Claude account or an Anthropic-compatible endpoint) and/or **Antigravity CLI** (`agy`, via ACP, with a Google login or Gemini endpoint). Both sit behind Fyr's CLI adapter seam ([decision 0035](docs/decisions/0035-claude-code-and-github.md)).
+- **[Claude Code](https://docs.claude.com/en/docs/claude-code)** (`claude`, with a Claude account or an Anthropic-compatible endpoint) and/or **Antigravity CLI** (`agy`, via ACP, with a Google login or Gemini endpoint) and/or the **pi coding agent** (`pi`, via its RPC mode, with its own logins or an API key). All sit behind Fyr's CLI adapter seam ([decision 0035](docs/decisions/0035-claude-code-and-github.md)).
 - **GitHub through [`gh`](https://cli.github.com/)**, logged in, for the agents' pull requests and change tracking. Projects on other forges still run threads, without it. Installing and updating Fyr need no `gh`.
 - **Optional: [Tailscale](https://tailscale.com/)**, as one route to open Fyr from your phone away from home and to connect machines. Fyr also runs on a single machine or a plain LAN without it.
 
@@ -126,7 +126,7 @@ bin/fyr           # starts Fyr on http://127.0.0.1:7777
 
 ## First steps
 
-1. Open http://127.0.0.1:7777 (or `Fyr.app` / `fyr-desktop`). **Settings → Setup** checks your machine and Fyr finds your existing `claude` and `agy` logins (**Settings → Providers**).
+1. Open http://127.0.0.1:7777 (or `Fyr.app` / `fyr-desktop`). **Settings → Setup** checks your machine and Fyr finds your existing `claude`, `agy` and `pi` logins (**Settings → Providers**).
 2. Press **New** (or `c`), pick a folder, and write what the agent should do. The folder becomes a project.
 3. Go and do something else. When the agent asks, fails or finishes, its thread moves to **Your move**, and your desktop or phone is notified if you allowed it.
 4. Answer, steer, or press the card's button. **Settle** a thread when you are done with it.
@@ -148,7 +148,7 @@ Once Fyr enforces sign-in (see observe mode below), a device that is not signed 
 
 **Installs trust keys, not networks.** Each install has its own Ed25519 key. Installs talk over mutual TLS pinned to those keys, and accept only the members of a signed roster. An install joins the roster by your invite code (`fyr pair`), by a member that vouches for it, or, as one optional shortcut, by being an untagged node of the same Tailscale login. Being on the same LAN, an mDNS answer or a name never counts. `fyr host remove` takes one out. ([0026](docs/decisions/0026-keys-not-networks.md), [0030](docs/decisions/0030-every-hop-names-who-acts.md) 3.6)
 
-**Agents run as you.** An agent is the `claude` or `agy` CLI running as your user, with your files, your SSH keys, your `gh` login and your other credentials. Fyr asks it to request merges, root commands and Fyr deploys (`change_request`, `run_request`), and these run only when you press on the card; a merge ask reaches you only once CI is green, and a Fyr deploy is taken only from a thread on Fyr's own repository. Fyr also blocks `gh pr merge` and `sudo` in the agent's shell. These gates guard against an agent's mistakes. They are not a sandbox.
+**Agents run as you.** An agent is the `claude`, `agy` or `pi` CLI running as your user, with your files, your SSH keys, your `gh` login and your other credentials. Fyr asks it to request merges, root commands and Fyr deploys (`change_request`, `run_request`), and these run only when you press on the card; a merge ask reaches you only once CI is green, and a Fyr deploy is taken only from a thread on Fyr's own repository. Fyr also blocks `gh pr merge` and `sudo` in the agent's shell. These gates guard against an agent's mistakes. They are not a sandbox.
 
 **Updates are signed.** The updater installs only releases signed with the release key, the built-in one or the one you set in `updateKey`, and tests each on a copy of the database first. The first download by the install scripts is checked against its sums over HTTPS. ([Updates](docs/INSTALL.md#updates))
 
@@ -160,7 +160,7 @@ Once Fyr enforces sign-in (see observe mode below), a device that is not signed 
 
 ## How it is built
 
-`fyrd` is a Go daemon. It drives the `claude` CLI (control protocol) and the `agy` CLI (ACP) behind one adapter interface, keeps every thread as an event log in SQLite, reads git and GitHub, and serves a TypeScript web app with live updates. The browser, the desktop shells (`Fyr.app`, `fyr-desktop`) and the phone PWA share that app. A small launcher, `fyr`, keeps `fyrd` and the agents running across updates and rollbacks.
+`fyrd` is a Go daemon. It drives the `claude` CLI (control protocol), the `agy` CLI (ACP) and `pi` (RPC mode) behind one adapter interface, keeps every thread as an event log in SQLite, reads git and GitHub, and serves a TypeScript web app with live updates. The browser, the desktop shells (`Fyr.app`, `fyr-desktop`) and the phone PWA share that app. A small launcher, `fyr`, keeps `fyrd` and the agents running across updates and rollbacks.
 
 Each install is a *host* (it runs agents), a *front* (it serves the app and merges the threads of every host it knows), or both. Both is the default.
 

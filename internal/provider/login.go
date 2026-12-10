@@ -194,6 +194,9 @@ func (r *Registry) runLogin(p Provider, l *loginRun) error {
 		base = launchenv.AgentEnv(l.adapter.Caps().CredentialVars) // #167, V0.review-hangs (1)
 	}
 	spec := l.loginer.LoginSpec(base, dir, l.kind == "token")
+	if el, ok := l.adapter.(cli.EndpointLoginer); ok {
+		spec = el.LoginSpecFor(base, dir, l.kind == "token", p.Endpoint) // V0.pi-adapter
+	}
 	bin := r.LoginBinary
 	if bin == "" {
 		bin = spec.Binary

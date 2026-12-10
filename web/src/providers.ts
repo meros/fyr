@@ -9,7 +9,7 @@ interface ProviderModel {
   efforts?: string[];
 }
 
-type ProviderKind = "claude-account" | "agy-account" | "endpoint";
+type ProviderKind = "claude-account" | "agy-account" | "pi-account" | "endpoint";
 
 export interface ProviderDTO {
   id: string;
@@ -131,15 +131,18 @@ export const STATUS_TEXT: Record<ProviderDTO["status"], string> = {
 };
 
 export function kindLabel(kind: string, cli?: string): string {
-  if (kind === "endpoint") return cli === "agy" ? "Antigravity (API key)" : "Claude (custom endpoint)";
+  if (kind === "endpoint") return cli === "agy" ? "Antigravity (API key)" : cli === "pi" ? "Pi (API key)" : "Claude (custom endpoint)";
   if (kind === "agy-account") return "Antigravity account";
+  if (kind === "pi-account") return "Pi account";
   return "Claude account";
 }
 
-/** "~/.claude" or "~/.gemini" for the main account, the folder otherwise, or the endpoint's host. */
-export function whereText(p: { kind: string; cli?: string; configDir?: string; baseURL?: string; tokenLogin?: boolean }): string {
+/** "~/.claude" or "~/.gemini" for the main account, the folder otherwise, or the endpoint's host (a pi key without
+ *  one: the pi provider it is for). */
+export function whereText(p: { kind: string; cli?: string; configDir?: string; baseURL?: string; tokenLogin?: boolean; modelEnv?: Record<string, string> }): string {
   if (p.kind === "endpoint") {
     if (!p.baseURL && p.cli === "agy") return "Gemini API";
+    if (!p.baseURL && p.cli === "pi") return p.modelEnv?.PI_PROVIDER || "pi";
     try {
       return p.baseURL ? new URL(p.baseURL).host : "no endpoint";
     } catch {
@@ -147,6 +150,7 @@ export function whereText(p: { kind: string; cli?: string; configDir?: string; b
     }
   }
   if (p.kind === "agy-account") return p.configDir || "~/.gemini";
+  if (p.kind === "pi-account") return p.configDir || "~/.pi/agent";
   if (p.tokenLogin) return "token login"; // V0.50: the token is the account, not the folder
   return p.configDir || "~/.claude";
 }
@@ -162,7 +166,7 @@ export function keySetLine(p: Pick<ProviderDTO, "keySet" | "keyLast4" | "keyFrom
 /** V0.settings-ia: the Kind choice of Add provider says what the owner has in hand (an endpoint and a key), where the
  *  list's kindLabel says what it runs on. */
 export function kindChoiceLabel(kind: string, cli?: string): string {
-  if (kind === "endpoint") return cli === "agy" ? "Gemini API with a key (Antigravity)" : "API endpoint with a key (Anthropic-compatible)";
+  if (kind === "endpoint") return cli === "agy" ? "Gemini API with a key (Antigravity)" : cli === "pi" ? "A model provider's key (pi)" : "API endpoint with a key (Anthropic-compatible)";
   return kindLabel(kind, cli);
 }
 
@@ -199,8 +203,10 @@ export function startEffort(p: Profile | undefined, model: string, asked = ""): 
 
 export interface ProviderForm {
   kind: ProviderKind;
-  cli?: "claude" | "agy";
+  cli?: "claude" | "agy" | "pi";
   name: string;
+  /** V0.pi-adapter: the pi model provider (pi's id: "anthropic", "openrouter") a pi key is for, or a pi account signs in to */
+  piProvider?: string;
   configDir: string;
   baseURL: string;
   key: string;
@@ -217,12 +223,19 @@ export function createArgs(f: ProviderForm): { args: Record<string, unknown> } |
   if (f.kind === "endpoint" && f.cli) args.cli = f.cli;
   const models = parseModelIds(f.models);
   if (models.length) args.models = models;
-  if (f.kind === "claude-account" || f.kind === "agy-account") {
+  const piProvider = (f.piProvider ?? "").trim();
+  if (piProvider && !/^[a-z0-9][a-z0-9._-]*$/.test(piProvider)) return { error: "The pi provider is an id like anthropic or openrouter" };
+  if (f.kind === "claude-account" || f.kind === "agy-account" || f.kind === "pi-account") {
     if (f.configDir.trim()) args.configDir = f.configDir.trim();
+    if (f.kind === "pi-account" && piProvider) args.modelEnv = { PI_PROVIDER: piProvider };
     return { args };
   }
   const url = f.baseURL.trim();
-  if (f.cli === "agy") {
+  if (f.cli === "pi") {
+    if (!piProvider) return { error: "Name the pi provider the key is for" };
+    args.modelEnv = { PI_PROVIDER: piProvider };
+  }
+  if (f.cli === "agy" || f.cli === "pi") {
     if (url && !/^https?:\/\/\S+$/.test(url)) return { error: "The base URL starts with https://" };
     if (url) args.baseURL = url;
   } else {
@@ -257,7 +270,7 @@ export function loginLine(l: LoginDTO, cli?: string): string {
   const isAgy = cli === "agy";
   switch (l.state) {
     case "starting":
-      return isAgy ? "Starting agy…" : "Starting claude…";
+      return isAgy ? "Starting agy…" : cli === "pi" ? "Starting pi…" : "Starting claude…";
     case "waiting":
       return "Open the sign-in page, sign in, then paste the code it shows here.";
     case "checking":
@@ -267,7 +280,9 @@ export function loginLine(l: LoginDTO, cli?: string): string {
         ? "Logged in. Fyr keeps the token on this host."
         : isAgy
           ? "Logged in. Antigravity keeps the login in this account's folder."
-          : "Logged in. Claude keeps the login in this account's folder.";
+          : cli === "pi"
+            ? "Logged in. Pi keeps the login in this account's folder."
+            : "Logged in. Claude keeps the login in this account's folder.";
     case "cancelled":
       return "Login cancelled.";
     case "timeout":
@@ -281,7 +296,7 @@ export function loginLine(l: LoginDTO, cli?: string): string {
 
 /** The list row's line: "Claude account · ~/.claude · 3 models". V0.settings-ia: a provider that needs a login does not
  *  say how it logs in ("token login" beside "Needs a login" contradicted the page, which offers the browser sign-in). */
-export function listLine(p: { kind: string; cli?: string; configDir?: string; baseURL?: string; tokenLogin?: boolean; models: unknown[]; catalog?: CatalogModel[]; status?: string }): string {
+export function listLine(p: { kind: string; cli?: string; configDir?: string; baseURL?: string; tokenLogin?: boolean; modelEnv?: Record<string, string>; models: unknown[]; catalog?: CatalogModel[]; status?: string }): string {
   const n = p.models.length;
   const fresh = newCount(p);
   // V0.120: once checked, how many of what the provider reports are on (found live 16 Nov: "3 models" hid it).

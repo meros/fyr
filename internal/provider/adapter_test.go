@@ -43,10 +43,10 @@ func TestUnknownCLIIsNotClaude(t *testing.T) {
 // V0.cli-caps: the kinds the web knows come from the adapters, unchanged.
 func TestLoginKindsStay(t *testing.T) {
 	t.Parallel()
-	if got := strings.Join(loginKinds(), ","); got != "claude-account,agy-account" {
+	if got := strings.Join(loginKinds(), ","); got != "claude-account,agy-account,pi-account" {
 		t.Fatalf("login kinds %q", got)
 	}
-	for cliID, want := range map[string]string{"": "claude-account", "claude": "claude-account", "agy": "agy-account"} {
+	for cliID, want := range map[string]string{"": "claude-account", "claude": "claude-account", "agy": "agy-account", "pi": "pi-account"} {
 		if got := (Provider{CLI: cliID, Auth: cli.Auth{Kind: cli.CLILogin}}).Kind(); got != want {
 			t.Errorf("Kind(%q) = %q, want %q", cliID, got, want)
 		}

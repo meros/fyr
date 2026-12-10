@@ -3,7 +3,7 @@ package adapters
 import "testing"
 
 func TestLookup(t *testing.T) {
-	for _, id := range []string{"", "claude", "agy"} {
+	for _, id := range []string{"", "claude", "agy", "pi"} {
 		a, ok := Lookup(id)
 		if !ok || a.ID() != ID(id) {
 			t.Fatalf("Lookup(%q) = %v, %v", id, a, ok)
@@ -18,7 +18,10 @@ func TestLookup(t *testing.T) {
 	if _, ok := ByLoginKind(""); ok {
 		t.Fatal("ByLoginKind(\"\") found an adapter")
 	}
-	if got := IDs(); len(got) != 2 || got[0] != "claude" || got[1] != "agy" {
+	if a, ok := ByLoginKind("pi-account"); !ok || a.ID() != "pi" {
+		t.Fatalf("ByLoginKind(pi-account) = %v, %v", a, ok)
+	}
+	if got := IDs(); len(got) != 3 || got[0] != "claude" || got[1] != "agy" || got[2] != "pi" {
 		t.Fatalf("IDs() = %v", got)
 	}
 }

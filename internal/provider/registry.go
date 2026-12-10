@@ -309,6 +309,9 @@ func (r *Registry) status(p Provider) (string, string) {
 		if kerr == nil || (!p.TokenLogin && ad.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: r.dirFor(p.CLI, p.Auth.ConfigDir)})) {
 			return Ready, ""
 		}
+		if el, ok := ad.(cli.EndpointLoginer); ok {
+			return NeedsLogin, el.LoginNeedFor(p.Auth.ConfigDir, p.TokenLogin, p.Endpoint)
+		}
 		if ln, ok := ad.(cli.Loginer); ok {
 			return NeedsLogin, ln.LoginNeed(p.Auth.ConfigDir, p.TokenLogin)
 		}

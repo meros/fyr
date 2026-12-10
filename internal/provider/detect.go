@@ -119,7 +119,12 @@ func detectLogins(h Host, ad cli.Adapter, usedDirs map[string]bool) []Found {
 		if st, err := os.Stat(d); err != nil || !st.IsDir() || usedDirs[d] {
 			continue
 		}
-		base := filepath.Base(d)
+		// The folder under the home: ".claude", or ".pi/agent" (V0.pi-adapter).
+		base, err := filepath.Rel(h.Home, d)
+		if err != nil {
+			base = filepath.Base(d)
+		}
+		base = filepath.ToSlash(base)
 		f := Found{Kind: caps.LoginKind, CLI: ad.ID(), Source: "~/" + base, Models: modelsFor(ad.ID(), ids(caps.Models), false)}
 		if base == lf.Folder {
 			f.ID, f.Name = lf.ID, lf.Name

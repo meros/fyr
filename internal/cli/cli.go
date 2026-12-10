@@ -1,7 +1,7 @@
 // Package cli is what Fyr needs from an agent CLI (SPEC 0.5 V0.50, decision
 // 0015): an Adapter launches a session process with a provider's auth and
 // endpoint, speaks its protocol, says where its sessions live (handover
-// rung 1) and what it can do. Adapters (claudecli, agycli) sit behind this
+// rung 1) and what it can do. Adapters (claudecli, agycli, picli) sit behind this
 // package boundary as independent siblings, not special cases.
 //
 // Fyr observes a session through its own events (events.go, decision 0045);
@@ -289,6 +289,15 @@ type Loginer interface {
 	ParseLogin(buf []byte, done bool) LoginOut
 	RedactLogin(s string) string
 	LoginNeed(configDir string, token bool) string
+}
+
+// EndpointLoginer is a Loginer whose login depends on the provider's
+// endpoint settings: pi signs in to one of its many model providers, named in
+// the provider's modelEnv (V0.pi-adapter). Fyr calls these instead of
+// LoginSpec and LoginNeed when an adapter has them.
+type EndpointLoginer interface {
+	LoginSpecFor(base []string, configDir string, token bool, e Endpoint) LoginSpec
+	LoginNeedFor(configDir string, token bool, e Endpoint) string
 }
 
 // Defaults lets an adapter declare its binary name, default config folder

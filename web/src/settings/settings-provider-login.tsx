@@ -39,7 +39,7 @@ export function LoginGroup({ p, run }: { p: ProviderDTO; run: Run }) {
           )}
         />
       )}
-      {p.auth !== "none" && p.kind !== "agy-account" && <KeyRow p={p} run={run} />}
+      {p.auth !== "none" && p.kind !== "agy-account" && p.kind !== "pi-account" && <KeyRow p={p} run={run} />}
     </Group>
   );
 }
