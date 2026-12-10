@@ -15,6 +15,10 @@ test("where a provider is", () => {
   assert.equal(whereText({ kind: "agy-account" }), "~/.gemini");
   assert.equal(whereText({ kind: "agy-account", configDir: "~/.gemini-work" }), "~/.gemini-work");
   assert.equal(whereText({ kind: "endpoint", cli: "agy" }), "Gemini API");
+  // V0.pi-adapter
+  assert.equal(whereText({ kind: "pi-account" }), "~/.pi/agent");
+  assert.equal(whereText({ kind: "endpoint", cli: "pi", modelEnv: { PI_PROVIDER: "openrouter" } }), "openrouter");
+  assert.equal(whereText({ kind: "endpoint", cli: "pi", baseURL: "https://proxy.example.com/v1" }), "proxy.example.com");
   assert.equal(whereText({ kind: "endpoint", baseURL: "https://openrouter.ai/api" }), "openrouter.ai");
 });
 
@@ -36,6 +40,12 @@ test("the Add provider form", () => {
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "agy", name: "Gemini API", key: " gk " }), { args: { kind: "endpoint", cli: "agy", name: "Gemini API", key: "gk" } });
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "agy", name: "Gemini Proxy", baseURL: "not-a-url" }), { error: "The base URL starts with https://" });
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "agy", name: "Gemini Proxy", baseURL: "https://proxy.example" }), { args: { kind: "endpoint", cli: "agy", name: "Gemini Proxy", baseURL: "https://proxy.example" } });
+  // V0.pi-adapter: a pi account (its sign-in provider optional) and a pi key (its provider required).
+  assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "pi-account", name: "Pi" }), { args: { kind: "pi-account", name: "Pi" } });
+  assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "pi-account", name: "Pi", configDir: "~/.pi/agent-work", piProvider: "openai-codex" }), { args: { kind: "pi-account", name: "Pi", configDir: "~/.pi/agent-work", modelEnv: { PI_PROVIDER: "openai-codex" } } });
+  assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "pi", name: "OR", key: "k" }), { error: "Name the pi provider the key is for" });
+  assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "pi", name: "OR", key: " k ", piProvider: "openrouter" }), { args: { kind: "endpoint", cli: "pi", name: "OR", modelEnv: { PI_PROVIDER: "openrouter" }, key: "k" } });
+  assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "pi", name: "OR", piProvider: "Open Router" }), { error: "The pi provider is an id like anthropic or openrouter" });
   const ep = { ...EMPTY_FORM, kind: "endpoint" as const, name: "Router" };
   assert.deepEqual(createArgs(ep), { error: "The base URL starts with https://" });
   assert.deepEqual(createArgs({ ...ep, baseURL: "https://openrouter.ai/api" }), { args: { kind: "endpoint", name: "Router", baseURL: "https://openrouter.ai/api" } }, "V0.120: model ids are optional; Fyr asks the endpoint");
@@ -79,6 +89,8 @@ test("the list row's line: kind, where, model count", () => {
   assert.equal(listLine({ kind: "claude-account", tokenLogin: true, models: m(1) }), "Claude account · token login · 1 model");
   assert.equal(listLine({ kind: "agy-account", models: m(2) }), "Antigravity account · ~/.gemini · 2 models");
   assert.equal(listLine({ kind: "endpoint", cli: "agy", models: m(2) }), "Antigravity (API key) · Gemini API · 2 models");
+  assert.equal(listLine({ kind: "pi-account", models: m(2) }), "Pi account · ~/.pi/agent · 2 models");
+  assert.equal(listLine({ kind: "endpoint", cli: "pi", modelEnv: { PI_PROVIDER: "openrouter" }, models: m(1) }), "Pi (API key) · openrouter · 1 model");
   assert.equal(listLine({ kind: "endpoint", baseURL: "https://api.deepseek.com/anthropic", models: m(2) }), "Claude (custom endpoint) · api.deepseek.com · 2 models");
   assert.equal(listLine({ kind: "endpoint", baseURL: "https://x.io", models: [] }), "Claude (custom endpoint) · x.io · no models");
 });

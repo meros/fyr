@@ -8,13 +8,14 @@ import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
+	"github.com/meros/fyr/internal/cli/picli"
 )
 
 // Default is the CLI a profile with no CLI id runs on.
 const Default = claudecli.ID
 
 // order is the built-in adapters, Default first: detection lists in it.
-var order = []cli.Adapter{claudecli.Adapter{}, agycli.Adapter{}}
+var order = []cli.Adapter{claudecli.Adapter{}, agycli.Adapter{}, picli.Adapter{}}
 
 var builtin = func() map[string]cli.Adapter {
 	m := map[string]cli.Adapter{}
