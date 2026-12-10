@@ -47,7 +47,9 @@ func (g *JobGroups) agentsNow() (budget, used uint64, cores float64, lifted bool
 	if n <= 0 {
 		n = runtime.NumCPU()
 	}
-	c := capacity(g.Tree, g.proc(), n, 0)
+	// V0.no-budget-bounds: without a memory limit on the agents, MemoryShare
+	// of the RAM, as the guard and the thread share count it.
+	c := capacity(g.Tree, g.proc(), n, MemoryShare)
 	return c.Memory, readBytes(filepath.Join(agents, "memory.current")), c.CPU, swapFull(agents)
 }
 
