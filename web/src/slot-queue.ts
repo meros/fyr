@@ -1,5 +1,5 @@
-// SPEC V0.137: the threads that wait for a slot for a heavy job (V0.86) have their own section in the thread list,
-// numbered by their real place in their host's queue, and the owner reorders it. Pure.
+// SPEC V0.137, V0.queue-in-moving: the threads that wait for a slot for a heavy job (V0.86) are in Moving without you;
+// the queue is numbered by their real place in their host's queue, and the owner reorders it from there. Pure.
 
 import type { HostLoad } from "./host-load.ts";
 import { move } from "./reorder.ts";
@@ -82,4 +82,21 @@ export function reorderOwners(all: readonly string[], shown: readonly string[], 
 /** The words of a priority wait's row. */
 export function priorityLabel(e: QueueEntry): string {
   return e.owner === "self-deploy" ? `Fyr's own update · ${e.kind}` : `${e.owner} · ${e.kind}`;
+}
+
+/** The queued threads among `rows` (Moving's rows as drawn), in the queue's order. */
+export function queuedRows(queue: readonly QueueEntry[], rows: readonly Thread[]): Thread[] {
+  const by = new Map(rows.map((t) => [t.id, t]));
+  const out: Thread[] = [];
+  for (const e of queue) {
+    const t = !e.priority && !e.grow ? by.get(e.owner) : undefined;
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
+/** Whether "Reorder queue" shows: a host's queue holds two threads the list shows, so there is an order to change. */
+export function canReorder(queue: readonly QueueEntry[], rows: readonly Thread[]): boolean {
+  const shown = new Set(queuedRows(queue, rows).map((t) => t.id));
+  return queueParts(queue.filter((e) => shown.has(e.owner))).some((p) => p.entries.length > 1);
 }

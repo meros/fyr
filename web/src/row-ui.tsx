@@ -7,7 +7,7 @@ import type { Change, ChangeNeed, Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
 import { DecisionPrimary } from "./decision-ui.tsx";
-import { ThreadJob, ThreadUseChip, ThreadService, ThreadSlot, useRowLoad } from "./load-ui.tsx";
+import { ThreadJob, ThreadUseChip, ThreadService, ThreadSlotText, useRowLoad } from "./load-ui.tsx";
 import { ThreadHeavy } from "./heavy-queue-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "./undeclared-ui.tsx";
 import { RowProject, RowProjectName, StartedBy } from "./project-ui.tsx";
@@ -362,11 +362,13 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
   // One load subscription per row: its CPU and memory (V0.thread-load-chip), its job (decision 0029 S1: first on the line, which is cut at its
   // end) and its services (V0.services-not-jobs).
-  const { use, job, service, heavy } = useRowLoad(t.id);
+  const { use, job, service, heavy, slot } = useRowLoad(t.id);
   // V0.164: heavy work Fyr did not admit starts the line, in the beam ink, and says the use itself (same on both fronts).
   const und = useRowUndeclared(t.id, now);
   // V0.rows-quiet: heavy work the owner should see (undeclared, a paused job, a job the queue holds) is never cut
   const alert = !!und || (!!heavy && heavy.state !== "running") || (!heavy && !!job && job.includes(" · paused: "));
+  // V0.queue-in-moving: a thread that waits for a slot is a row in Moving; its line ends with why it waits
+  const queued = !und && !heavy && !job && !!slot?.startsWith("waiting");
   // V0.thread-load-chip: every row whose CLI runs shows its use: CPU and memory while it works, memory while it rests.
   const load = !und && !!use;
   // V0.wakeups-via-watch: a thread that waits on the agent's wake-up says so, apart from a finished one. On the row the chip
@@ -376,7 +378,8 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   return (
     <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${extra}`}>
       {/* V0.state-glyphs: what the thread does or waits for (thinking, a command, a timer, CI), same on both fronts */}
-      {lead ?? <ThreadIcon t={t} />}
+      {/* V0.queue-in-moving: a queued row is in Moving, so it shows the waiting state also when its turn ended on the wait */}
+      {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
       <RowHead t={t} look={look} />
       {/* V0.rows-quiet (SPEC U16): one line: the title, then what the thread does and its chips, then the age */}
       <span class="m">
@@ -396,7 +399,12 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
           {!alert && (heavy ? <ThreadHeavy e={heavy} at={now} /> : job && <ThreadJob text={job} />)}
           {!alert && (heavy || job) && detail ? " · " : ""}
           {detail}
-          {!job && !und && !heavy && <ThreadSlot id={t.id} />}
+          {!job && !und && !heavy && slot && (
+            <>
+              {" · "}
+              <ThreadSlotText text={slot} />
+            </>
+          )}
           <ThreadService text={service} />
         </i>
         {chips && (

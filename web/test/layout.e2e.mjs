@@ -3184,8 +3184,10 @@ try {
   check(r.text === "130%" && r.hot && /10 now/.test(r.tip) && /CPU waits\s+46 % of the time/.test(r.tip), `V0.80 desktop: the rail's load is wrong (${JSON.stringify(r)})`);
   // Decision 0029 S2, V0.152: a host that admits by a budget shows it as a bar (full, hot, "1 waits" under it) in place of
   // the pips.
-  const why = await evaluate(`(() => { const w = document.querySelector('#sec-slots .sqwhy'), s = document.querySelector('.list')?.getBoundingClientRect(), b = w?.getBoundingClientRect(); return { text: w?.textContent ?? '', inside: !!b && !!s && b.left >= s.left - 0.5 && b.right <= s.right + 0.5 }; })()`);
-  check(why.text === "The next waits: needs ≈ 30 % CPU, 5 % free" && why.inside, `S2 desktop: the queue does not say why the next job waits (${JSON.stringify(why)})`);
+  // V0.queue-in-moving: the queue's head is a row in Moving without you, and its line says why it waits (cut at the
+  // line's end like the rest of it; the reorder view shows the whole reason).
+  const why = await evaluate(`(() => { const w = document.querySelector('#sec-working .one[data-id=t_search] .tslot'); return { text: w?.textContent ?? '', inside: !!w && !!w.closest('#sec-working') }; })()`);
+  check(why.text === "waiting: needs ≈ 30 % CPU, 5 % free" && why.inside, `S2 desktop: the queue does not say why the next job waits (${JSON.stringify(why)})`);
   check(r.pips === 0 && r.bar === "95%+1" && r.barHot && r.barFill === 95 && r.barIn, `V0.163 desktop: the rail's heavy-job bar is not a percentage (${JSON.stringify(r)})`);
   check(r.inside && r.hit === 0 && r.aboveQuota, `V0.80 desktop: the load line is outside the rail, covers an item or sits below the quota (${JSON.stringify(r)})`);
   check(r.cpu === "2.6c" && r.cpuHot && r.inRow, `V0.80, V0.thread-load-chip desktop: the hot thread's CPU is missing or outside its row (${JSON.stringify(r)})`);
@@ -3215,8 +3217,8 @@ section('V0.142', async (h) => {
     })()`);
     check(r.text === "yarn build ≈ 45 %" && r.inside, `V0.142 phone: the holder's job is missing or outside its row (${JSON.stringify(r)})`);
     // Decision 0029 S2: the phone's queue says why the next job waits too, inside the screen.
-    const w = await evaluate(`(() => { const e = document.querySelector('#m-sec-slots .sqwhy'), b = e?.getBoundingClientRect(); return { text: e?.textContent ?? '', inside: !!b && b.left >= 0 && b.right <= innerWidth + 0.5 }; })()`);
-    check(w.text === "The next waits: needs ≈ 30 % CPU, 5 % free" && w.inside, `S2 phone: the queue does not say why the next job waits (${JSON.stringify(w)})`);
+    const w = await evaluate(`(() => { const e = document.querySelector('#m-sec-working [data-id=t_search] .tslot'); return { text: e?.textContent ?? '', inside: !!e }; })()`);
+    check(w.text === "waiting: needs ≈ 30 % CPU, 5 % free" && w.inside, `S2 phone: the queue does not say why the next job waits (${JSON.stringify(w)})`);
   } catch (e) {
     failures.push(`V0.142 phone: ${e.message}`);
   }
@@ -6382,70 +6384,73 @@ try {
 }
 });
 
-// SPEC V0.137: Waiting for a slot. Desktop: the section sits after Working with the deploy's tests pinned as #1 and the
-// queued threads as #2… in the queue's order (they leave their own section); the rail counts them; Alt+↑ on a place
-// sends host.slotOrder with the host's whole order and the rows renumber; a thread that gets its slot or leaves the
-// queue leaves the section and the others renumber; without a queue there is no section and no rail item; with two
-// hosts each has its part under its name. Phone: the strip stays one line, Reorder shows ↑ and ↓ of 44 px, ↓ sends
-// the order, and nothing is wider than the screen.
+// SPEC V0.137, V0.queue-in-moving: a thread that waits for a slot is a row in Moving without you, at its own place (no
+// queue section, no rail item). "Reorder queue" on Moving's header draws the queue in its order, numbered by the real
+// place (Fyr's own tests first, not movable), Alt+↑ on a place moves it and sends the order, "Done" puts every row back
+// where it was. One part per host. The phone has the same button, ↑ and ↓ of 44 px, and nothing wider than the screen.
 section('V0.137', async (h) => {
   const { send, evaluate, waitFor, navigate, tapCenter, key, openScreen } = h;
   const rows = (root) => `[...document.querySelectorAll('${root} .sqh > .sqp, ${root} .sqh > [data-id]')].map(r => (r.dataset.owner ?? r.dataset.id) + ' ' + (r.querySelector('.sqn')?.textContent ?? ''))`;
+  const moving = (root) => `[...document.querySelectorAll('${root} [data-id]')].map(r => r.dataset.id).filter((x, i, a) => a.indexOf(x) === i)`;
   const shot = async (name) => {
     if (process.env.FYR_SHOTS) writeFileSync(join(process.env.FYR_SHOTS, name), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
   };
 try {
-  await navigate(`${origin}/?mock=rail&slots=queue`, "!!document.querySelector('#sec-slots .one')");
+  await navigate(`${origin}/?mock=rail&slots=queue`, "!!document.querySelector('#sec-working [data-mk=reorder-queue]')");
   const d = await evaluate(`({
-    order: [...document.querySelectorAll('.list > div[id^=sec-]')].map(e => e.id),
-    rows: ${rows(".list")},
-    inWorking: !!document.querySelector('#sec-working [data-id=t_search]'),
-    rail: document.querySelector('.rail [data-sec=slots] .n')?.textContent ?? null,
-    head: document.querySelector('#sec-slots .sec')?.textContent ?? '' })`);
-  const wo = d.order.indexOf("sec-working"), so = d.order.indexOf("sec-slots"), un = d.order.indexOf("sec-unread"), se = d.order.indexOf("sec-seen");
-  check(un >= 0 && se === un + 1 && wo === se + 1 && so === wo + 1, `V0.137 desktop: the section sits after Working (${JSON.stringify(d.order)})`);
-  check(JSON.stringify(d.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && !d.inWorking && d.rail === "3" && d.head.startsWith("Waiting to run3"),
-    `V0.137 desktop: the rows, their places and the rail (${JSON.stringify(d)})`);
-  check(!(await evaluate(`!!document.querySelector('#sec-slots .sqp .grip')`)), "V0.137 desktop: the deploy's place is movable");
-  await evaluate(`document.querySelector('#sec-slots .one[data-id=t_nix] .sqn.grip').focus()`);
+    slots: !!document.querySelector('#sec-slots, .rail [data-sec=slots]'),
+    moving: ${moving("#sec-working")},
+    order: !!document.querySelector('#sec-working .sq') })`);
+  check(!d.slots && ["t_search", "t_pw", "t_nix"].every((x) => d.moving.includes(x)) && !d.order, `V0.queue-in-moving desktop: the queued threads are rows in Moving (${JSON.stringify(d)})`);
+  await shot("slots-desktop-moving.png");
+  await evaluate(`document.querySelector('#sec-working [data-mk=reorder-queue]').click()`);
+  await waitFor("!!document.querySelector('#sec-working .sq .one')");
+  check(JSON.stringify(await evaluate(rows("#sec-working"))) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]), `V0.137 desktop: the queue's rows and places (${JSON.stringify(await evaluate(rows("#sec-working")))})`);
+  check(!(await evaluate(`!!document.querySelector('#sec-working .sqp .grip')`)), "V0.137 desktop: the deploy's place is movable");
+  await evaluate(`document.querySelector('#sec-working .sq .one[data-id=t_nix] .sqn.grip').focus()`);
   await key("ArrowUp", "ArrowUp", 1);
   await waitFor(`${COMMANDS("host.slotOrder")}.length === 1`, { soft: true });
-  await evaluate(`document.querySelector('#sec-slots .one[data-id=t_nix] .sqn.grip').focus()`);
+  await evaluate(`document.querySelector('#sec-working .sq .one[data-id=t_nix] .sqn.grip').focus()`);
   await key("ArrowUp", "ArrowUp", 1);
   await waitFor(`${COMMANDS("host.slotOrder")}.length === 2`, { soft: true });
-  const mv = await evaluate(`({ sent: ${COMMANDS("host.slotOrder")}.map(c => c.args), rows: ${rows(".list")} })`);
+  const mv = await evaluate(`({ sent: ${COMMANDS("host.slotOrder")}.map(c => c.args), rows: ${rows("#sec-working")} })`);
   check(JSON.stringify(mv.sent.at(-1)) === JSON.stringify({ owners: ["t_nix", "t_search", "t_pw"] }) && JSON.stringify(mv.rows) === JSON.stringify(["self-deploy #1", "t_nix #2", "t_search #3", "t_pw #4"]),
     `V0.137 desktop: Alt+↑ twice on t_nix's place (${JSON.stringify(mv)})`);
   await shot("slots-desktop.png");
-  // Live: t_nix gets its slot, t_pw's run ends; both leave and t_search is #2.
+  await evaluate(`document.querySelector('#sec-working [data-mk=reorder-queue]').click()`);
+  await waitFor("!document.querySelector('#sec-working .sq')");
+  const back = await evaluate(moving("#sec-working"));
+  check(JSON.stringify(back) === JSON.stringify(d.moving), `V0.queue-in-moving desktop: a new queue order moves no row in Moving (${JSON.stringify({ before: d.moving, after: back })})`);
+  // Live: t_nix gets its slot, t_pw's run ends; t_pw goes back to Seen, and one queued thread has no order to change.
   await evaluate(`(window.__fyrSlot('t_nix', true), window.__fyrSlot('t_pw', false))`);
-  const live = await waitFor(`JSON.stringify(${rows(".list")}) === JSON.stringify(["self-deploy #1", "t_search #2"])`, { soft: true, timeout: 12_000 });
-  check(live !== false, `V0.137 desktop: a granted or released thread leaves the section (${JSON.stringify(await evaluate(rows(".list")))})`);
-  check(await evaluate(`!!document.querySelector('#sec-seen [data-id=t_pw]') && document.querySelector('.rail [data-sec=slots] .n')?.textContent === '1'`), "V0.137 desktop: t_pw is back in Seen and the rail counts 1");
-  // No queue: no section, no rail item.
+  const live = await waitFor(`!!document.querySelector('#sec-seen [data-id=t_pw]') && !document.querySelector('#sec-working [data-mk=reorder-queue]')`, { soft: true, timeout: 12_000 });
+  check(live !== false, `V0.137 desktop: a released thread leaves Moving, and Reorder queue goes with the order (${JSON.stringify(await evaluate(moving("#sec-working")))})`);
+  // No queue: no button.
   await navigate(`${origin}/?mock=rail&slots=none`, "!!document.querySelector('.list .one')");
-  check(await evaluate(`!document.querySelector('#sec-slots') && !document.querySelector('.rail [data-sec=slots]') && !!document.querySelector('#sec-working [data-id=t_search]')`), "V0.137 desktop: a section or a rail item without a queue");
+  check(await evaluate(`!document.querySelector('#sec-slots') && !document.querySelector('[data-mk=reorder-queue]') && !!document.querySelector('#sec-working [data-id=t_search]')`), "V0.137 desktop: a reorder button without a queue");
   // Two hosts with a queue: one part each, under its name.
-  await navigate(`${origin}/?mock=rail&slots=two`, "!!document.querySelector('#sec-slots .sqhn')");
-  const two = await evaluate(`[...document.querySelectorAll('#sec-slots .sqh')].map(p => [p.querySelector('.sqhn')?.textContent, [...p.querySelectorAll('.sqp, .one')].map(r => r.dataset.id ?? r.dataset.owner)])`);
+  await navigate(`${origin}/?mock=rail&slots=two`, "!!document.querySelector('#sec-working [data-mk=reorder-queue]')");
+  await evaluate(`document.querySelector('#sec-working [data-mk=reorder-queue]').click()`);
+  await waitFor("!!document.querySelector('#sec-working .sqhn')");
+  const two = await evaluate(`[...document.querySelectorAll('#sec-working .sqh')].map(p => [p.querySelector('.sqhn')?.textContent, [...p.querySelectorAll('.sqp, .one')].map(r => r.dataset.id ?? r.dataset.owner)])`);
   check(JSON.stringify(two) === JSON.stringify([["laptop", ["self-deploy", "t_search", "t_pw", "t_nix"]], ["lab", ["t_poly"]]]), `V0.137 desktop: one part per host (${JSON.stringify(two)})`);
 
   // Phone.
-  await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-slots .one')" }, 390, 844);
-  // V0.lens-quiet: the section lens lists Waiting while threads wait (seven sections), on one row.
+  await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-working [data-mk=reorder-queue]')" }, 390, 844);
+  // V0.lens-quiet, V0.queue-in-moving: the section lens lists the six sections, on one row.
   const p = await evaluate(`(async () => ({
     lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name),
     row: Math.round(document.querySelector('.m-lens').getBoundingClientRect().height),
-    rows: ${rows(".m-list")},
+    moving: ${moving("#m-sec-working")},
     wide: document.documentElement.scrollWidth > innerWidth }))()`);
-  check(p.row <= 48 && p.lens.length === 7 && p.lens.includes("Waiting to run") && JSON.stringify(p.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && !p.wide, `V0.137 phone: the strip and the rows (${JSON.stringify(p)})`);
-  await evaluate(`document.getElementById('m-sec-slots').scrollIntoView()`);
-  await tapCenter("#m-sec-slots .m-sbtn", "!!document.querySelector('#m-sec-slots .sqmv .mv')");
-  const r = await evaluate(`({ mv: [...document.querySelectorAll('#m-sec-slots .sqmv .mv .xb')].map(b => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), wide: [...document.querySelectorAll('#m-sec-slots .sqmv, #m-sec-slots .sqmv .xb, #m-sec-slots .m-sec, #m-sec-slots .m-sbtn')].some(e => e.getBoundingClientRect().right > innerWidth + 0.5) })`);
-  check(r.mv.length === 6 && r.mv.every((x) => x >= 44) && !r.wide, `V0.137 phone: the Reorder mode (${JSON.stringify(r)})`);
+  check(p.row <= 48 && p.lens.length === 6 && !p.lens.includes("Waiting to run") && ["t_search", "t_pw", "t_nix"].every((x) => p.moving.includes(x)) && !p.wide, `V0.queue-in-moving phone: the strip and the rows (${JSON.stringify(p)})`);
+  await evaluate(`document.getElementById('m-sec-working').scrollIntoView()`);
+  await tapCenter("#m-sec-working [data-mk=reorder-queue]", "!!document.querySelector('#m-sec-working .sqmv .mv')");
+  const r = await evaluate(`({ rows: ${rows("#m-sec-working")}, mv: [...document.querySelectorAll('#m-sec-working .sqmv .mv .xb')].map(b => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), wide: [...document.querySelectorAll('#m-sec-working .sqmv, #m-sec-working .sqmv .xb, #m-sec-working .m-sec, #m-sec-working .m-sbtn')].some(e => e.getBoundingClientRect().right > innerWidth + 0.5) })`);
+  check(JSON.stringify(r.rows) === JSON.stringify(["self-deploy #1", "t_search #2", "t_pw #3", "t_nix #4"]) && r.mv.length === 6 && r.mv.every((x) => x >= 44) && !r.wide, `V0.137 phone: the Reorder mode (${JSON.stringify(r)})`);
   await shot("slots-phone.png");
-  await tapCenter(`#m-sec-slots .sqmv[data-id=t_search] .mv .xb[aria-label$="down"]`, `${COMMANDS("host.slotOrder")}.length === 1`);
-  const ps = await evaluate(`({ sent: ${COMMANDS("host.slotOrder")}.map(c => c.args), rows: ${rows(".m-list")} })`);
+  await tapCenter(`#m-sec-working .sqmv[data-id=t_search] .mv .xb[aria-label$="down"]`, `${COMMANDS("host.slotOrder")}.length === 1`);
+  const ps = await evaluate(`({ sent: ${COMMANDS("host.slotOrder")}.map(c => c.args), rows: ${rows("#m-sec-working")} })`);
   check(JSON.stringify(ps.sent[0]) === JSON.stringify({ owners: ["t_pw", "t_search", "t_nix"] }) && JSON.stringify(ps.rows) === JSON.stringify(["self-deploy #1", "t_pw #2", "t_search #3", "t_nix #4"]), `V0.137 phone: ↓ on t_search (${JSON.stringify(ps)})`);
 } catch (e) {
   failures.push(`V0.137: ${e.message}`);

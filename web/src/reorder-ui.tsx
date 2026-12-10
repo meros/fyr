@@ -1,5 +1,5 @@
 // SPEC V0.119 (4), V0.reorder-one: the one reorder control, for every list the owner orders (a provider's models, the
-// projects, the hosts, the queue of Waiting to run). One hook does the moving; the lists only draw their rows.
+// projects, the hosts, the heavy-job queue from Moving without you). One hook does the moving; the lists only draw their rows.
 //
 // Desktop: a grip on each row. Drag it: the row follows the pointer, the others slide out of its way, the list scrolls
 // by itself near its edges, Esc puts it back. Alt+↑/↓ on the focused grip moves one place.

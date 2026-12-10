@@ -1,10 +1,11 @@
-// SPEC V0.137: the threads that wait for a slot have their own section, numbered by their real place in the host's
-// queue, and the owner reorders it.
+// SPEC V0.137, V0.queue-in-moving: the threads that wait for a slot are in Moving without you at their own place; the
+// queue is numbered by the real place in the host's queue, and the owner reorders it from there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HostLoad } from "../src/host-load.ts";
-import { flatOrder, sections, SECTIONS } from "../src/store.ts";
-import { queueParts, reorderOwners, slotQueue, withQueue } from "../src/slot-queue.ts";
+import { flatOrder, sections, SECTIONS, type Arrival } from "../src/store.ts";
+import { trackArrivals } from "../src/still-list.ts";
+import { canReorder, queuedRows, queueParts, reorderOwners, slotQueue, withQueue } from "../src/slot-queue.ts";
 import { thread } from "./helpers.ts";
 
 const host = (name: string, waiting: { owner: string; kind: string; priority?: boolean }[], held = 2): HostLoad => ({
@@ -39,48 +40,73 @@ test("V0.137: the queue is numbered per host by the real place, priority waiters
   assert.deepEqual(slotQueue([{ ...host("desk", []), slots: undefined }]), []);
 });
 
-test("V0.137: a queued thread moves to Waiting for a slot from its section; Needs you keeps its own", () => {
+test("V0.queue-in-moving: a queued thread is in Moving without you from any section; Your move keeps its own", () => {
   const threads = {
     t_a: thread("t_a", "done", "seen"),
     t_b: thread("t_b", "working", "working"),
     t_n: thread("t_n", "asking", "needs"),
     t_x: thread("t_x", "done", "seen"),
+    t_w: thread("t_w", "working", "working"),
   };
   const q = slotQueue([host("desk", [{ owner: "t_b", kind: "test" }, { owner: "t_n", kind: "test" }, { owner: "t_a", kind: "build" }])]);
-  const sec = sections(threads, q);
+  const arrivals: Record<string, Arrival> = { t_w: { key: "working", at: 1 }, t_a: { key: "working", at: 2 }, t_b: { key: "working", at: 3 } };
+  const sec = sections(threads, q, arrivals);
   assert.deepEqual(
-    sec.slots.map((t) => t.id),
-    ["t_b", "t_a"],
-    "in the queue's order",
+    sec.working.map((t) => t.id),
+    ["t_w", "t_a", "t_b"],
+    "by arrival, as every Moving row, not by the queue",
   );
   assert.deepEqual(
     sec.unread.map((t) => t.id),
     ["t_x"],
   );
-  assert.deepEqual(sec.working, []);
   assert.deepEqual(
     sec.needs.map((t) => t.id),
     ["t_n"],
   );
-  // the section sits right after Working, and j/k walk it there
   assert.deepEqual(
     SECTIONS.map((s) => s.key),
-    ["needs", "unread", "seen", "working", "slots", "snoozed", "settled"],
+    ["needs", "unread", "seen", "working", "snoozed", "settled"],
+    "no queue section",
   );
-  assert.deepEqual(flatOrder(sec), ["t_n", "t_x", "t_b", "t_a"]);
-  // without a queue nothing moves
-  assert.deepEqual(sections(threads).slots, []);
+  assert.deepEqual(flatOrder(sec), ["t_n", "t_x", "t_w", "t_a", "t_b"]);
+  // the reorder block draws the queue's order; Your move is not in it
+  assert.deepEqual(
+    queuedRows(q, sec.working).map((t) => t.id),
+    ["t_b", "t_a"],
+  );
+  assert.ok(canReorder(q, sec.working));
+  assert.ok(!canReorder(q, sec.working.filter((t) => t.id !== "t_a")), "one queued thread shown: nothing to order");
 });
 
-test("V0.137: a pinned queued thread stays in the queue's section, not in the pinned block", () => {
+test("V0.queue-in-moving: a thread keeps its place in Moving while it goes from running to queued and back", () => {
+  const t0 = 1_000_000;
+  const a = thread("t_a", "working", "working");
+  const b = thread("t_b", "working", "working");
+  let arr = trackArrivals({}, { t_a: a, t_b: b }, t0);
+  const order = (queued: Set<string>, ta = a) => {
+    arr = trackArrivals(arr, { t_a: ta, t_b: b }, t0 + 60_000, queued);
+    const q = slotQueue([host("desk", [...queued].map((owner) => ({ owner, kind: "test" })))]);
+    return sections({ t_a: ta, t_b: b }, q, arr).working.map((t) => t.id);
+  };
+  const before = order(new Set());
+  assert.deepEqual(order(new Set(["t_a"])), before, "queued: the same place");
+  assert.deepEqual(order(new Set(["t_a"]), thread("t_a", "done", "seen")), before, "its turn ended on the wait: still the same place");
+  assert.deepEqual(order(new Set()), before, "running again: the same place");
+});
+
+test("V0.queue-in-moving: a pinned queued thread is in the pinned block like any other, and still in the queue's order", () => {
   const threads = { t_a: thread("t_a", "done", "seen", { pinnedAt: "2026-11-17T09:00:00Z" }) };
-  const sec = sections(threads, slotQueue([host("desk", [{ owner: "t_a", kind: "test" }])]));
+  const q = slotQueue([host("desk", [{ owner: "t_a", kind: "test" }])]);
+  const sec = sections(threads, q);
   assert.deepEqual(
-    sec.slots.map((t) => t.id),
+    sec.pinned.map((t) => t.id),
     ["t_a"],
   );
-  assert.deepEqual(sec.pinned, []);
-  assert.deepEqual(flatOrder(sec), ["t_a"]);
+  assert.deepEqual(
+    queuedRows(q, sec.working).map((t) => t.id),
+    ["t_a"],
+  );
 });
 
 test("V0.137: the section's parts are one per host with a queue; the host shows only when more than one has one", () => {

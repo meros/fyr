@@ -6,7 +6,7 @@ import { afterSettle, cutSection, drawnRows, foldedRow, guestOf, hiddenWhy, deco
 import { parseJson } from "../src/decode.ts";
 import { thread } from "./helpers.ts";
 
-const OPEN: Record<SectionKey, number> = { needs: 500, working: 500, slots: 500, unread: 2, seen: 2, snoozed: 0, settled: 0 };
+const OPEN: Record<SectionKey, number> = { needs: 500, working: 500, unread: 2, seen: 2, snoozed: 0, settled: 0 };
 
 function sec() {
   const at = (m: number) => new Date(Date.UTC(2026, 10, 16, 9, m)).toISOString();
@@ -150,13 +150,6 @@ test("the row after the ones that leave, else the one before", () => {
   assert.equal(rowAfter(order, "w", ["w", "s1"]), "s2");
   assert.equal(rowAfter(order, "a", ["a", "w", "s1", "s2"]), null);
   assert.equal(rowAfter(order, "a", ["w"]), null, "the open row stays: nothing to move");
-});
-
-test("V0.waiting-folds: a folded Waiting to run holds its thread like any folded section", () => {
-  const q = { ...sec(), slots: [thread("q", "working", "working")] };
-  assert.equal(foldedRow(q, "q", {}), null, "open by default");
-  assert.equal(foldedRow(q, "q", { slots: false })?.section, "slots");
-  assert.deepEqual(guestOf(q, "q", null, { slots: false }), { id: "q", why: "folded" });
 });
 
 test("V0.settle-leaves: settling the marked thread opens the next row, else the status screen", () => {

@@ -1,17 +1,17 @@
-// SPEC V0.137, V0.163: the section "Waiting to run" (was "Waiting for a slot"), one component for the desktop list and the phone inbox. Each front
-// draws its own row (it passes `row`); this draws the header, one part per host with a queue, the priority waits
-// pinned on top, the place of each thread ("#2") and the reorder control of V0.119 (4).
+// SPEC V0.queue-in-moving (amends V0.137, V0.163, V0.waiting-folds): a thread that waits for room for a heavy job is in
+// Moving without you, at its own place there (its line says "Queued 2nd"); there is no queue section. The owner still
+// sets the order: the section's "Reorder queue" (both fronts) draws the queue in place of its rows, one part per host,
+// Fyr's own waits pinned on top, each thread's place ("#2") and the reorder control of V0.119 (4). "Done" puts the rows
+// back in their places. One component for the desktop list and the phone inbox; each front draws its own row (`row`).
 
 import type { ComponentChildren, VNode } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { slotsOf } from "./host-load.ts";
 import { patchSlots, refreshLoad, useLoad } from "./load-ui.tsx";
-import { MoveControls, ReorderButton, useReorder } from "./reorder-ui.tsx";
+import { MoveControls, useReorder } from "./reorder-ui.tsx";
 import { priorityLabel, queueParts, reorderOwners, slotQueue, withQueue, type QueueEntry, type QueuePart } from "./slot-queue.ts";
-import { count } from "./format.ts";
-import { StateIcon } from "./icons.tsx";
-import { SectionTitle, sectionHead } from "./row-ui.tsx";
+export { canReorder, queuedRows } from "./slot-queue.ts";
 import type { Thread } from "./types.ts";
 
 /** Every host's queue, from the one load poll (5 s; at once after a reorder). */
@@ -20,7 +20,7 @@ export function useSlotQueue(): QueueEntry[] {
   return useMemo(() => slotQueue(load), [load]);
 }
 
-interface SlotRowArgs {
+export interface SlotRowArgs {
   /** "#2": the grip on the desktop, a plain label on the phone */
   lead: VNode;
   /** the reorder control's ref and its lift and drop class, for the row's root */
@@ -31,62 +31,29 @@ interface Props {
   phone: boolean;
   /** the whole queue (useSlotQueue) */
   queue: QueueEntry[];
-  /** the queued threads the list shows (sections().slots); the queue's other threads are hidden by a filter or search */
+  /** the queued threads the list shows (queuedRows); the queue's other threads are hidden by a filter or search */
   threads: Thread[];
-  /** the header's count: V0.192 leaves out a current thread the filters hide, which `threads` draws */
-  n: number;
   row(t: Thread, a: SlotRowArgs): ComponentChildren;
-  /** V0.waiting-folds: the section is unfolded (isOpen "slots"; open by default) */
-  open: boolean;
-  onToggle(): void;
-  /** V0.192: the current thread, drawn alone in a folded section */
-  guest: string | null;
 }
 
-const HINT = "Heavy jobs wait here until the host has room. The first in line starts next.";
-
-export function SlotQueueSection(p: Props) {
-  // The section shows only while a queue has anyone in it (V0.137 (1)). V0.waiting-folds: its header folds it, like the
-  // other sections; folded, it draws only the current thread's row (V0.192), without the why line and Fyr's own tests.
-  const [reordering, setReordering] = useState(false);
+/** Moving without you while the owner orders the queue: the queue, host by host, with the reorder control on each row.
+ *  Nothing appears here by itself: only the owner's press on "Reorder queue" opens it, and a poll changes the numbers in
+ *  place, never the focus (the grip keeps it across a move: reorder-ui.tsx). */
+export function QueueOrder(p: Props) {
   const shown = Object.fromEntries(p.threads.map((t) => [t.id, t]));
-  // Nothing to draw when every queued thread is hidden (a filter, a search, Needs you) and no priority wait is queued.
   if (!withQueue(p.queue, shown).length) return null;
-  const parts = queueParts(p.queue);
-  const n = p.n;
-  const open = p.open || !n; // nothing to fold without a thread in it
-  const movable = open && p.threads.length > 1;
-  const drawn = open ? shown : p.guest && shown[p.guest] ? { [p.guest]: shown[p.guest] } : {};
-  const body = parts.map((part) => <Part key={part.host} part={part} shown={drawn} phone={p.phone} reordering={reordering && movable} folded={!open} row={p.row} />);
-  const head = sectionHead({ n, open, toggle: p.onToggle });
-  if (p.phone)
-    return (
-      <section id="m-sec-slots" class="sq">
-        <div class={`m-sec${movable ? " hasbtn" : ""}`} data-mk="sec:slots" {...head}>
-          <SectionTitle label="Waiting to run" icon={<StateIcon state="waiting" size={16} />} n={n} shown={count(n)} open={open} mk="slots" />
-          {movable && (
-            // Phone: a row here swipes, so the order changes in the one Reorder mode (reorder-ui.tsx), as in Settings.
-            // The class is the inbox header's small button, not Settings' 44 px .btn: this header is 44 px itself.
-            <ReorderButton on={reordering} set={setReordering} class={`m-sbtn${reordering ? " on" : ""}`} />
-          )}
-        </div>
-        {body}
-      </section>
-    );
   return (
-    <div id="sec-slots" class="sq">
-      <div class={`sec${n ? " tog" : ""}`} data-mk="sec:slots" title={HINT} {...head}>
-        <SectionTitle label="Waiting to run" icon={<StateIcon state="waiting" size={14} />} n={n} shown={count(n)} open={open} mk="slots" />
-        {movable && <span class="h ell">drag to reorder</span>}
-      </div>
-      {body}
+    <div class="sq" data-mk="queue-order">
+      {queueParts(p.queue).map((part) => (
+        <Part key={part.host} part={part} shown={shown} phone={p.phone} row={p.row} />
+      ))}
     </div>
   );
 }
 
-function Part({ part, shown, phone, reordering, folded, row }: { part: QueuePart; shown: Record<string, Thread>; phone: boolean; reordering: boolean; folded: boolean; row: Props["row"] }) {
+function Part({ part, shown, phone, row }: { part: QueuePart; shown: Record<string, Thread>; phone: boolean; row: Props["row"] }) {
   const api = useApi();
-  const rows = withQueue(part.entries, shown).filter((r) => !folded || r.thread);
+  const rows = withQueue(part.entries, shown);
   const threads = rows.filter((r) => r.thread);
   const ids = threads.map((r) => r.entry.owner);
   const all = part.entries.filter((e) => !e.priority).map((e) => e.owner);
@@ -107,13 +74,13 @@ function Part({ part, shown, phone, reordering, folded, row }: { part: QueuePart
   };
   const ro = useReorder(ids, send);
   // Decision 0029 S2: why the next job of this host waits, on both fronts (a row's line is cut at its end).
-  const why = useLoad().find((h) => h.host === part.host)?.slots?.why; // V0.163: in percent of the host
+  const why = load.find((h) => h.host === part.host)?.slots?.why; // V0.163: in percent of the host
   let i = 0;
-  if (folded && !rows.length) return null;
+  if (!rows.length) return null;
   return (
     <div class="sqh" data-host={part.host}>
       {part.label && <div class={phone ? "sqhn m" : "sqhn"}>{part.label}</div>}
-      {why && !folded && <div class={phone ? "sqwhy m" : "sqwhy"}>The next waits: {why}</div>}
+      {why && <div class={phone ? "sqwhy m" : "sqwhy"}>The next waits: {why}</div>}
       {ro.err && (
         <div class="sqerr" role="alert">
           {ro.err}
@@ -132,26 +99,27 @@ function Part({ part, shown, phone, reordering, folded, row }: { part: QueuePart
         const k = i++;
         const t = r.thread;
         const name = t.title || "Untitled";
-        const label = `#${r.entry.pos}`;
+        const place = `#${r.entry.pos}`;
         const g = ro.grip(k, name);
         const lead =
           phone || ids.length < 2 ? (
             <span class="sqn" aria-label={`Place ${r.entry.pos} in the queue`}>
-              {label}
+              {place}
             </span>
           ) : (
             // Desktop: the place is the grip (drag, or Alt+↑/↓); a press on it does not open the thread.
             <span {...g} class="sqn grip" onClick={(e: MouseEvent) => e.stopPropagation()}>
-              {label}
+              {place}
             </span>
           );
         const ra = ro.row(k);
-        // In the phone's mode the row and its controls move as one, so the wrapper is what the drag measures.
-        if (phone && reordering)
+        // Phone: a row here swipes, so the order changes with ↑, ↓ and the handle beside it (reorder-ui.tsx); the row
+        // and its controls move as one, so the wrapper is what the drag measures.
+        if (phone)
           return (
             <div key={t.id} class={`sqmv ${ra.class}`} ref={ra.ref} data-id={t.id}>
               <div class="sqrow">{row(t, { lead, attrs: { ref: () => {}, class: "" } })}</div>
-              <MoveControls ro={ro} i={k} name={name} />
+              {ids.length > 1 && <MoveControls ro={ro} i={k} name={name} />}
             </div>
           );
         return row(t, { lead, attrs: ra });

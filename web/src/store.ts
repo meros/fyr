@@ -14,19 +14,18 @@ import type { Snapshot } from "./hostfeed.ts";
 import type { ActionInfo, AttentionState, FyrEvent, Profile, Project, ProjectGroup, ProviderPolicy, StateDTO, Thread, ThreadDTO } from "./types.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 
-export type SectionKey = "needs" | "working" | "slots" | "unread" | "seen" | "snoozed" | "settled";
+export type SectionKey = "needs" | "working" | "unread" | "seen" | "snoozed" | "settled";
 
 /** V0.your-move: the labels say whose move it is; the keys, the g keys and V0.199's order stay.
- *  `g`: the section's key after g on the desktop (g1–g6). V0.137: Waiting for a slot has none, so the others keep their
- *  keys; it shows only while a host's queue is not empty (`transient`). V0.189: Unread is new and takes g6, so g3 stays
+ *  `g`: the section's key after g on the desktop (g1–g6). V0.189: Unread is new and takes g6, so g3 stays
  *  Seen, g4 Snoozed and g5 Settled although it sits above them. V0.199: what is for the owner to read comes before what
- *  is still running; the g keys follow the section, not its place. */
-export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState; g?: number; transient?: boolean }[] = [
+ *  is still running; the g keys follow the section, not its place. V0.queue-in-moving: a thread that waits to run is in
+ *  Moving without you, so there is no queue section. */
+export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState; g?: number }[] = [
   { key: "needs", label: "Your move", short: "Yours", state: "asking", g: 1 },
   { key: "unread", label: "Finished, unread", short: "Unread", state: "done", g: 6 },
   { key: "seen", label: "Finished, seen", short: "Seen", state: "seen", g: 3 },
   { key: "working", label: "Moving without you", short: "Moving", state: "working", g: 2 },
-  { key: "slots", label: "Waiting to run", short: "Waiting", state: "waiting", transient: true },
   { key: "snoozed", label: "Snoozed", short: "Snoozed", state: "snoozed", g: 4 },
   { key: "settled", label: "Settled", short: "Settled", state: "settled", g: 5 },
 ];
@@ -500,8 +499,7 @@ export function mergedToSettle(seen: readonly Thread[]): { ids: string[]; any: b
 }
 
 /** A section's rows under the pinned block: the section without its pinned threads. */
-export function unpinned(list: Thread[], key?: SectionKey): Thread[] {
-  if (key === "slots") return list; // V0.137: the queue keeps its pinned threads, in its order
+export function unpinned(list: Thread[]): Thread[] {
   return list.filter((t) => !isPinned(t));
 }
 
@@ -521,28 +519,24 @@ export function sectionOf(t: Thread): SectionKey | null {
   }
 }
 
-/** V0.137: `queue` (slotQueue of the load) moves every queued thread to Waiting for a slot, in the queue's order (host by
- *  host, then its place), except a thread in Needs you, which stays there: the owner acts on it first. A pinned queued
- *  thread is in the queue's section and not in the pinned block, so the queue reads in its real order.
+/** The threads the hosts' heavy-job queues hold (waiting for room or to grow their slot), by id. */
+export function queuedIds(queue: readonly QueueEntry[]): Set<string> {
+  return new Set(queue.filter((e) => !e.priority).map((e) => e.owner));
+}
+
+/** V0.queue-in-moving (replaces V0.137's own section): a thread the queue holds moves without the owner, so it is in
+ *  Moving without you, wherever its attention would put it (a turn that ended on the wait is not finished:
+ *  V0.grow-waits-moving), except in Your move, where the owner acts on it first. It keeps its place there by arrival like
+ *  any other row; its place in the queue is on its line, and the owner reorders the queue from the section's header.
  *  V0.stable-groups: `arrivals` (still-list.ts) is when each thread came into its group: Your move (inside each group),
  *  Working and Unread are oldest first by that time, so a new row goes last and later activity does not move a row. */
 export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}): Sections {
-  const out: Sections = { needs: [], working: [], slots: [], unread: [], seen: [], snoozed: [], settled: [], pinned: [] };
-  // V0.admission-tidy: a thread waiting to grow its slot runs; it stays in its group. V0.grow-waits-moving: but an agent
-  // that ended its turn on that wait (Fyr holds its command until memory suffices) is not finished: it moves without
-  // the owner, so it is in Moving without you, not in Finished.
-  const growing = new Set(queue.filter((e) => e.grow).map((e) => e.owner));
-  queue = queue.filter((e) => !e.grow);
-  const queued = new Set(queue.map((e) => e.owner));
+  const out: Sections = { needs: [], working: [], unread: [], seen: [], snoozed: [], settled: [], pinned: [] };
+  const queued = queuedIds(queue);
   for (const t of Object.values(threads)) {
     const k = sectionOf(t);
-    if (k && k !== "needs" && queued.has(t.id)) continue;
-    if ((k === "unread" || k === "seen") && growing.has(t.id)) out.working.push(t);
+    if (k && k !== "needs" && queued.has(t.id)) out.working.push(t);
     else if (k) out[k].push(t);
-  }
-  for (const e of queue) {
-    const t = threads[e.owner];
-    if (t && !e.priority && sectionOf(t) && sectionOf(t) !== "needs" && !out.slots.includes(t)) out.slots.push(t);
   }
   const byArrival = compareArrival(arrivals);
   out.needs.sort(compareNeeds(arrivals));
@@ -551,7 +545,7 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
   out.seen.sort(compareSeen);
   out.snoozed.sort(compareWake);
   out.settled.sort(compareActivityDesc);
-  out.pinned = SECTIONS.filter((s) => s.key !== "slots").flatMap((s) => out[s.key].filter(isPinned));
+  out.pinned = SECTIONS.flatMap((s) => out[s.key].filter(isPinned));
   return out;
 }
 
@@ -559,7 +553,7 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
 export function flatOrder(sec: Sections, limits?: Partial<Record<SectionKey, number>>): string[] {
   const ids: string[] = sec.pinned.map((t) => t.id);
   for (const { key } of SECTIONS) {
-    const list = unpinned(sec[key], key);
+    const list = unpinned(sec[key]);
     const n = limits?.[key] ?? list.length;
     for (let i = 0; i < Math.min(n, list.length); i++) ids.push(list[i].id);
   }

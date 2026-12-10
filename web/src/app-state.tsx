@@ -16,6 +16,7 @@ import {
   initialStore,
   matchesQuery,
   sections,
+  queuedIds,
   UNDO_MS,
   type Arrival,
   type SectionKey,
@@ -237,11 +238,14 @@ export function useAppState() {
   }, [searchable, filterOn, query, quietClock, store.clockOffset]);
   /* eslint-enable react-hooks/exhaustive-deps */
   const queue = useSlotQueue(); // V0.137
+  // V0.queue-in-moving: the queued threads are in Moving; a new Set only when who is queued changes, not on each poll
+  const queuedKey = [...queuedIds(queue)].sort().join(" ");
+  const queued = useMemo(() => new Set(queuedKey ? queuedKey.split(" ") : []), [queuedKey]);
   // V0.207: `sec` is the truth, for every count; the list draws `rows`, j/k walks `walkRows` (V0.open-row-glides).
   // V0.stable-groups: when each thread came into its group; a new row goes last and nothing else moves one.
   const arrivalsRef = useRef<Record<string, Arrival>>({});
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads change (trackArrivals keeps its state in arrivalsRef); the clock offset is read at that moment
-  const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, listThreads, Date.now() + store.clockOffset)), [listThreads]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads or the queued ones change (trackArrivals keeps its state in arrivalsRef); the clock offset is read at that moment
+  const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, listThreads, Date.now() + store.clockOffset, queued)), [listThreads, queued]);
   const sec = useMemo(() => sections(shown, queue, arrivals), [shown, queue, arrivals]);
   // V0.134, V0.169: the two rows (only values with threads in view; a selected one stays) and the empty state, on both
   // fronts.

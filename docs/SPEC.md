@@ -1996,7 +1996,7 @@ type HoursBody = {
 ## 13. UX (R12)
 
 ### 13.1 Principles (testable)
-- **U1. Inbox.** The default view is the inbox. It is one list with the sections in fixed order: attention ("Needs you"), unread, seen, working, waiting to run, snoozed, settled (V0.199). Working is expanded and collapses by itself only above 8 rows.
+- **U1. Inbox.** The default view is the inbox. It is one list with the sections in fixed order: attention ("Needs you"), unread, seen, working, snoozed, settled (V0.199). Working is expanded and collapses by itself only above 8 rows. A thread that waits for room for a heavy job is a row in working at its own place, and the owner orders the queue from working's header (V0.queue-in-moving).
 - **U2. One vocabulary.** Each state has one label and one icon (6.1). `StatusBadge` has no label override. Decision kinds ("Question", "Approval") are plain text beside the badge. Coordinators use the same states. Plan steps use their own small step marks, never state icons.
 - **U3. One Action, one name.** Each Action has one label, one icon and one shortcut, and the same position everywhere. An unavailable Action is shown disabled, with the reason.
 - **U4. Nothing moves under the user.** Reorders wait until the pointer and the keyboard focus leave the section, then animate for 150 ms. A row that leaves `attention` stays in place, dimmed, until then. Streamed text never moves content above the reading position.
