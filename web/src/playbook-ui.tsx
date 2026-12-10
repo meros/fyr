@@ -10,13 +10,19 @@ import { useAsk } from "./confirm-ui.tsx";
 import { whenLabel } from "./format.ts";
 
 /** A text that may run over several lines (a sentence or two, a command) and is read whole on a phone: as tall as its
- *  text. Save shows while it differs; Ctrl or ⌘ Enter saves, Esc puts the text back. A one-line field cut these off. */
-function SaveArea({ value, label, name, placeholder, mono, onSave }: { value: string; label: string; /** V0.playbook-probe-health: the field's name over it, so a filled field still says what it is */ name?: string; placeholder?: string; mono?: boolean; onSave(v: string): Promise<string | null> }) {
+ *  text. Save shows while it differs; Ctrl or ⌘ Enter saves, Esc puts the text back. A one-line field cut these off.
+ *  A new value from the host replaces the text only while the owner has no unsaved edit in it (V0.no-interrupt). */
+export function SaveArea({ value, label, name, placeholder, mono, onSave }: { value: string; label: string; /** V0.playbook-probe-health: the field's name over it, so a filled field still says what it is */ name?: string; placeholder?: string; mono?: boolean; onSave(v: string): Promise<string | null> }) {
   const env = useSet();
   const [text, setText] = useState(value);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => setText(value), [value]);
+  const last = useRef(value);
+  useEffect(() => {
+    const prev = last.current;
+    last.current = value;
+    setText((t) => (t.trim() === prev.trim() ? value : t));
+  }, [value]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

@@ -46,6 +46,8 @@ func (m *Manager) judgeApproval(ctx context.Context, s *session, tool string, in
 		ProjectFolder: ac.ProjectFolder,
 		ThreadTitle:   ac.ThreadTitle,
 		ThreadBranch:  ac.ThreadBranch,
+		Rules:         ac.Rules,
+		Changes:       ac.Changes,
 		Tool:          tool,
 		Input:         input,
 		Subagent:      agentID != "",

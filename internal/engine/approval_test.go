@@ -82,6 +82,34 @@ func TestEngineApprovalContext(t *testing.T) {
 		!ac2.Messages[3].FromParent || ac2.Messages[3].Text != "Greenlight from owner: go ahead and create the GitHub issues" {
 		t.Fatalf("expected initial and follow-up parent messages included, got: %+v", ac2.Messages)
 	}
+
+	// V0.approval-rules: the owner's rules and the thread's code changes
+	// (repo, branch, worktree) reach the judge; an abandoned change does not.
+	if r := h.cmd(core.KindProjectUpdate, "", core.Args{"id": pid, "approvalRules": "allow scripts/status.sh"}); !r.OK {
+		t.Fatalf("project.update rules: %+v", r)
+	}
+	for _, o := range []core.ChangeOpen{
+		{Key: "api", Kind: core.KindCode, Title: "API", Branch: "fix-retry", Targets: []string{"repo:github.com/acme/api"}, Workspace: &core.Workspace{Repo: "acme/api", Path: "/src/ws/api/wt", Branch: "fix-retry"}},
+		{Key: "old", Kind: core.KindCode, Title: "Old", Branch: "old-try"},
+	} {
+		if _, err := h.e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeOpen, Thread: tid, Args: core.ChangeOpenArgs{Open: o}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.e.mu.Lock()
+	for i := range h.e.threads[tid].Changes {
+		if c := &h.e.threads[tid].Changes[i]; c.Key == "old" {
+			c.Phase = core.PhaseAbandoned
+		}
+	}
+	h.e.mu.Unlock()
+	ac3 := h.e.ApprovalContext(tid)
+	if ac3.Rules != "allow scripts/status.sh" {
+		t.Fatalf("rules: %q", ac3.Rules)
+	}
+	if len(ac3.Changes) != 1 || ac3.Changes[0].Repo != "acme/api" || ac3.Changes[0].Branch != "fix-retry" || ac3.Changes[0].Worktree != "/src/ws/api/wt" {
+		t.Fatalf("changes: %+v", ac3.Changes)
+	}
 }
 
 func TestEngineSystemAgentsApprovalDefaultAndOverride(t *testing.T) {

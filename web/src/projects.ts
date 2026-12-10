@@ -148,6 +148,7 @@ export function linkProjects(records: readonly Project[], hosts: readonly HostIn
         priority: newest.priority,
         agentSettle: newest.agentSettle, // V0.linked-agent-settle
         toolApproval: newest.toolApproval, // V0.tool-approval-judge
+        approvalRules: newest.approvalRules, // V0.approval-rules
         ...(newestGroup.groupId ? { groupId: newestGroup.groupId } : { groupId: undefined }),
         ...(newestGroup.own ? { own: newestGroup.own } : { own: undefined }),
         ...(newestGroup.groupAt ? { groupAt: newestGroup.groupAt } : { groupAt: undefined }),
@@ -197,7 +198,7 @@ export function memberOn(p: Project | undefined, hostId: string | undefined): Pr
 export function splitSharedPatch<T extends Record<string, unknown>>(patch: T): { shared: Partial<T>; own: Partial<T> } {
   const shared: Partial<T> = {};
   const own: Partial<T> = {};
-  for (const k of Object.keys(patch) as (keyof T)[]) (["name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"].includes(String(k)) ? shared : own)[k] = patch[k];
+  for (const k of Object.keys(patch) as (keyof T)[]) (["name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"].includes(String(k)) ? shared : own)[k] = patch[k];
   return { shared, own };
 }
 
@@ -472,12 +473,14 @@ interface ProjectFields {
   priority: ProjectPriority;
   agentSettle: AgentSettle;
   toolApproval: ToolApproval;
+  /** V0.approval-rules: "" clears them */
+  approvalRules: string;
   groupId: string | null;
   own: Partial<ProjectOverrides> | null;
   ownProviders: boolean;
   reset: string | string[];
 }
-type ProjectFieldPatch = { toolApproval?: "auto" | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null; groupId?: string | null; own?: Partial<ProjectOverrides> | null; ownProviders?: boolean; reset?: string | string[] };
+type ProjectFieldPatch = { toolApproval?: "auto" | null; approvalRules?: string | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null; groupId?: string | null; own?: Partial<ProjectOverrides> | null; ownProviders?: boolean; reset?: string | string[] };
 
 /** V0.project-priority: a project's priority as the page shows it; normal is stored as none. */
 export type ProjectPriority = "high" | "normal" | "low";
@@ -511,6 +514,15 @@ export function toolApprovalLine(v: ToolApproval): string {
     : "Every agent tool permission prompt asks you directly.";
 }
 
+/** V0.approval-rules: the most the owner's approval rules may hold (core.MaxApprovalRules). */
+export const MAX_APPROVAL_RULES = 4000;
+/** V0.approval-rules: what the "Approval rules" row says. */
+export const APPROVAL_RULES_LINE = "The judge allows what these rules clearly cover, such as a project script you trust, and still asks about anything beyond them. Only you can change them.";
+/** V0.approval-rules: the rules field's refusal, shown on its row. */
+export function approvalRulesError(v: string): string | null {
+  return [...v.trim()].length > MAX_APPROVAL_RULES ? `At most ${MAX_APPROVAL_RULES} characters.` : null;
+}
+
 /** project.update's args for one field, and only that field, so an untouched field never becomes the owner's
  *  (V0.116 (2)). A new provider clears the model; no quiet windows turns quiet hours off. */
 export function patchFor<K extends keyof ProjectFields>(field: K, value: ProjectFields[K]): ProjectFieldPatch {
@@ -535,6 +547,8 @@ export function patchFor<K extends keyof ProjectFields>(field: K, value: Project
       return { agentSettle: value === "auto" ? "auto" : null };
     case "toolApproval":
       return { toolApproval: value === "auto" ? "auto" : null };
+    case "approvalRules":
+      return { approvalRules: (value as string).trim() || null };
   }
   return { [field]: value } as ProjectFieldPatch;
 }

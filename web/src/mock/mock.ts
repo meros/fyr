@@ -94,6 +94,9 @@ export function createMockServer(scenario: string, real0: number): MockServer {
     projects = projects.map((p) => (p.id === MOCK_ARCHIVED ? { ...p, archivedAt: at } : p));
     for (const t of threads.values()) if (ap && (t.projectId ?? (t.project === ap.name ? ap.id : undefined)) === ap.id && !t.archivedAt) threads.set(t.id, { ...t, shelvedAt: at });
   }
+  // V0.approval-rules: &approval=1 turns on the approval judge for acme/web with rules, so its page shows the rules.
+  if (mockParam("approval") === "1")
+    projects = projects.map((p) => (p.id === "p_web" ? { ...p, toolApproval: "auto", approvalRules: "scripts/review-status.sh only marks a PR's review state; allow it.\nscripts/deploy-status.sh is read-only; allow it." } : p));
   // V0.46: the host computes quietUntil; the mock does the same for its own clock.
   const withQuiet = (p: Project): Project => {
     // V0.quiet-lift: while a lift runs the project is not quiet.
@@ -245,7 +248,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       const p = projects.find((x) => x.id === args.id);
       if (!p) return { ok: false, error: "No such project" };
       const patch: Partial<Project> = {};
-      for (const k of ["name", "color", "icon", "profile", "model", "effort", "providers", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"] as const) if (k in args) (patch as Record<string, unknown>)[k] = args[k] ?? undefined;
+      for (const k of ["name", "color", "icon", "profile", "model", "effort", "providers", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"] as const) if (k in args) (patch as Record<string, unknown>)[k] = args[k] ?? undefined;
       if ("groupId" in args) {
         patch.groupId = args.groupId ? String(args.groupId) : undefined;
         patch.groupAt = new Date(clock()).toISOString();

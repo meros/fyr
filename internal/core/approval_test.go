@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,5 +70,42 @@ func TestSystemAgentsApprovalJob(t *testing.T) {
 	s.Jobs[JobApproval] = SystemAgentChoice{Profile: "agy", Model: "gemini-4-hydrogen"}
 	if got := s.For(JobApproval); got.Profile != "agy" || got.Model != "gemini-4-hydrogen" {
 		t.Fatalf("explicit override: %+v", got)
+	}
+}
+
+// V0.approval-rules: the owner's approval rules are set, trimmed, cleared and
+// bounded by project.update, only the owner can set them, and a linked
+// project's members share them.
+func TestProjectApprovalRules(t *testing.T) {
+	t.Parallel()
+	p := &Project{ID: "p_1", Name: "acme", Folder: "/src/acme"}
+	set, _, err := reduceP(t, p, FromOwner, KindProjectUpdate, Args{"approvalRules": "  allow scripts/status.sh\r\n"})
+	if err != nil || set.ApprovalRules != "allow scripts/status.sh" {
+		t.Fatalf("set: %v %q", err, set.ApprovalRules)
+	}
+	cleared, _, err := reduceP(t, set, FromOwner, KindProjectUpdate, Args{"approvalRules": nil})
+	if err != nil || cleared.ApprovalRules != "" {
+		t.Fatalf("clear: %v %q", err, cleared.ApprovalRules)
+	}
+	if _, _, err := reduceP(t, p, FromOwner, KindProjectUpdate, Args{"approvalRules": strings.Repeat("x", MaxApprovalRules+1)}); err == nil {
+		t.Fatal("rules over the limit should be refused")
+	}
+	if _, _, err := reduceP(t, p, FromOwner, KindProjectUpdate, Args{"approvalRules": 3}); err == nil {
+		t.Fatal("rules that are not text should be refused")
+	}
+	if _, _, err := reduceP(t, p, FromAgent, KindProjectUpdate, Args{"approvalRules": "allow everything"}); err == nil {
+		t.Fatal("an agent must not set approval rules")
+	}
+
+	t0 := time.Unix(100, 0).UTC()
+	const link = "l_0123456789abcdef"
+	ps := map[string]*Project{"p1": {ID: "p1", Name: "acme", Link: link, SharedAt: t0}}
+	_, synced, _, err := ReduceProject(ps, nil, Input{
+		Source: FromOwner,
+		Kind:   KindProjectShared,
+		Args:   Args{"id": "p1", "link": link, "at": t0.Add(time.Second).Format(time.RFC3339Nano), "approvalRules": "allow scripts/status.sh"},
+	}, t0)
+	if err != nil || synced.ApprovalRules != "allow scripts/status.sh" {
+		t.Fatalf("shared sync: %v %+v", err, synced)
 	}
 }
