@@ -1,0 +1,12 @@
+# V0.pi-account-plans: a pi account names its plan; an ended sign-in and a used-up allowance are Fyr's
+
+→ builds on V0.pi-adapter, V0.quota-wait, V0.auto-quota-fallback.
+
+pi 1.9.0 signs in to Google's AI Ultra plan (`pi auth login google-ai-ultra`) beside its other account plans. A pi account could already name a sign-in provider, as a free-text id; it now picks a plan, and two of pi's errors are read the way Fyr reads claude's and agy's.
+
+1. **The plan (`web/src/providers.ts`, `web/src/settings/settings-provider-add.tsx`):** Add provider → Pi account has a Plan select with the plans pi 1.9.0 signs in to with an account (Google AI Ultra plan, ChatGPT plan (Codex), ChatGPT plan (OpenAI models), GitHub Copilot, Kimi Code, SuperGrok or X Premium, Meta Muse), "Any login already in the folder", and "Another pi provider…", which shows the id field. The plan is the account's `PI_PROVIDER`, as before: Log in signs in to it. The account's line says its plan: "Pi account · Google AI Ultra plan · ~/.pi/agent". One form on desktop and phone.
+2. **The plan's models (`internal/cli/picli/login.go`):** an account with a plan lists that plan's models (`google-ai-ultra/…`), or every model of its folder while the plan lists none.
+3. **A used-up allowance is a quota stop (`internal/cli/picli/notice.go`):** pi ends the turn with the provider's error ("429 … Monthly Google AI Ultra allowance reached (resets in 3d 4h)…", "You have reached your monthly … allowance. Resets in 2h 5m."). picli turns a plan-limit error (pi 1.9.0's own non-retryable limit patterns, less the pay-per-use ones such as billing and balance) into a notice that opens with "Usage limit reached ·", so the thread waits for the reset pi names (V0.quota-wait) or moves to another account when the project says so (V0.auto-quota-fallback). A per-minute 429 stays pi's own retry.
+4. **An ended sign-in asks for a fresh Log in (`internal/cli/picli/notice.go`, `sessions.go`):** pi's "Run /login to sign in again" (Google ends the AI Ultra sign-in after 7 days) ends the turn as a login failure that says to press Log in, and marks the account's folder with `.fyr-signed-out`. A marked folder is not logged in, so the provider reads "Needs a login" in Settings until pi writes a new login (auth.json newer than the mark). Fyr never edits pi's own files.
+
+Nothing here appears by itself while the owner types: the provider's status changes in Settings when it is next read, and the thread's failure lands as any run's does.
