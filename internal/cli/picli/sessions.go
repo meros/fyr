@@ -60,9 +60,14 @@ func CopySession(src, fromDir, toDir, sid string) error {
 }
 
 // LoggedIn reports whether pi's folder holds a login: a credential in its
-// auth.json. It reads the file's keys, never a credential's value.
+// auth.json that pi has not since said has ended. It reads the file's
+// keys, never a credential's value.
 func LoggedIn(a cli.Auth) bool {
-	b, err := os.ReadFile(filepath.Join(AgentDir(a.ConfigDir), "auth.json"))
+	dir := AgentDir(a.ConfigDir)
+	if signedOut(dir) { // V0.pi-account-plans: pi said the sign-in ended
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "auth.json"))
 	if err != nil {
 		return false
 	}

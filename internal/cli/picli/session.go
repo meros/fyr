@@ -40,6 +40,8 @@ type spec struct {
 	PermissionMode string
 	AllowedTools   []string
 	Cleanup        func()
+	// LoginDir is the pi folder of a login account, "" for a key.
+	LoginDir string
 	// Reattach state (V0.90).
 	Running bool
 	Queued  []cli.QueuedMessage
@@ -596,7 +598,11 @@ func (c *session) message(msg cli.Msg, seq int64) bool {
 		}
 		switch str(msg, "stopReason") {
 		case "error":
-			c.errText = cli.ErrText(str(msg, "errorMessage"), "the model request failed")
+			text, out := Notice(cli.ErrText(str(msg, "errorMessage"), "the model request failed"))
+			c.errText = text
+			if out {
+				markSignedOut(c.spec.LoginDir)
+			}
 		default:
 			c.errText = ""
 		}

@@ -304,8 +304,12 @@ func (a Adapter) start(l cli.Launch, h cli.Handlers, print ...string) (cli.Sessi
 		cleanup()
 		return nil, err
 	}
+	login := ""
+	if l.Auth.Kind == cli.CLILogin {
+		login = d.agent // V0.pi-account-plans: the folder an ended sign-in marks
+	}
 	return open(p, spec{Log: l.Log, Model: l.Model, Session: l.Session, PermissionMode: l.PermissionMode,
-		AllowedTools: l.AllowedTools, Cleanup: cleanup}, h, false), nil
+		AllowedTools: l.AllowedTools, Cleanup: cleanup, LoginDir: login}, h, false), nil
 }
 
 // extensionConfig is what Fyr's extension reads at start: Fyr's MCP server

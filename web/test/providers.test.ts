@@ -17,6 +17,9 @@ test("where a provider is", () => {
   assert.equal(whereText({ kind: "endpoint", cli: "agy" }), "Gemini API");
   // V0.pi-adapter
   assert.equal(whereText({ kind: "pi-account" }), "~/.pi/agent");
+  // V0.pi-account-plans: a plan's account says its plan.
+  assert.equal(whereText({ kind: "pi-account", modelEnv: { PI_PROVIDER: "google-ai-ultra" } }), "Google AI Ultra plan · ~/.pi/agent");
+  assert.equal(whereText({ kind: "pi-account", configDir: "~/.pi/b", modelEnv: { PI_PROVIDER: "acme" } }), "acme · ~/.pi/b");
   assert.equal(whereText({ kind: "endpoint", cli: "pi", modelEnv: { PI_PROVIDER: "openrouter" } }), "openrouter");
   assert.equal(whereText({ kind: "endpoint", cli: "pi", baseURL: "https://proxy.example.com/v1" }), "proxy.example.com");
   assert.equal(whereText({ kind: "endpoint", baseURL: "https://openrouter.ai/api" }), "openrouter.ai");
@@ -42,6 +45,7 @@ test("the Add provider form", () => {
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "agy", name: "Gemini Proxy", baseURL: "https://proxy.example" }), { args: { kind: "endpoint", cli: "agy", name: "Gemini Proxy", baseURL: "https://proxy.example" } });
   // V0.pi-adapter: a pi account (its sign-in provider optional) and a pi key (its provider required).
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "pi-account", name: "Pi" }), { args: { kind: "pi-account", name: "Pi" } });
+  assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "pi-account", name: "Ultra", piProvider: "google-ai-ultra" }), { args: { kind: "pi-account", name: "Ultra", modelEnv: { PI_PROVIDER: "google-ai-ultra" } } });
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "pi-account", name: "Pi", configDir: "~/.pi/agent-work", piProvider: "openai-codex" }), { args: { kind: "pi-account", name: "Pi", configDir: "~/.pi/agent-work", modelEnv: { PI_PROVIDER: "openai-codex" } } });
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "pi", name: "OR", key: "k" }), { error: "Name the pi provider the key is for" });
   assert.deepEqual(createArgs({ ...EMPTY_FORM, kind: "endpoint", cli: "pi", name: "OR", key: " k ", piProvider: "openrouter" }), { args: { kind: "endpoint", cli: "pi", name: "OR", modelEnv: { PI_PROVIDER: "openrouter" }, key: "k" } });

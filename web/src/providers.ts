@@ -150,7 +150,10 @@ export function whereText(p: { kind: string; cli?: string; configDir?: string; b
     }
   }
   if (p.kind === "agy-account") return p.configDir || "~/.gemini";
-  if (p.kind === "pi-account") return p.configDir || "~/.pi/agent";
+  if (p.kind === "pi-account") {
+    const plan = p.modelEnv?.PI_PROVIDER;
+    return (plan ? piPlanLabel(plan) + " · " : "") + (p.configDir || "~/.pi/agent");
+  }
   if (p.tokenLogin) return "token login"; // V0.50: the token is the account, not the folder
   return p.configDir || "~/.claude";
 }
@@ -201,12 +204,31 @@ export function startEffort(p: Profile | undefined, model: string, asked = ""): 
   return "";
 }
 
+/** V0.pi-account-plans: the plans pi 1.9.0 signs in to with an account (pi docs/subscriptions.md), as pi's provider id
+ *  and the plan's name. A pi account picks one; Log in signs in to it and its models are the plan's. */
+export const PI_PLANS: { id: string; label: string }[] = [
+  { id: "google-ai-ultra", label: "Google AI Ultra plan" },
+  { id: "openai-codex", label: "ChatGPT plan (Codex)" },
+  { id: "openai", label: "ChatGPT plan (OpenAI models)" },
+  { id: "github-copilot", label: "GitHub Copilot" },
+  { id: "kimi-coding", label: "Kimi Code" },
+  { id: "xai", label: "SuperGrok or X Premium" },
+  { id: "meta", label: "Meta Muse" },
+];
+
+/** The plan's name for a pi provider id, or the id. */
+export function piPlanLabel(id: string): string {
+  return PI_PLANS.find((p) => p.id === id)?.label ?? id;
+}
+
 export interface ProviderForm {
   kind: ProviderKind;
   cli?: "claude" | "agy" | "pi";
   name: string;
   /** V0.pi-adapter: the pi model provider (pi's id: "anthropic", "openrouter") a pi key is for, or a pi account signs in to */
   piProvider?: string;
+  /** V0.pi-account-plans: a pi account's provider is typed (Another pi provider…), not one of PI_PLANS */
+  piOther?: boolean;
   configDir: string;
   baseURL: string;
   key: string;

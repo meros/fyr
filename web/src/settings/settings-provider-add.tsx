@@ -4,7 +4,7 @@ import { useState } from "preact/hooks";
 import type { HostId } from "../hostid.ts";
 import { useFolderPick } from "../folder-picker.tsx";
 import { Group, Row, useSet } from "./settings-rows.tsx";
-import { createArgs, EMPTY_FORM, kindChoiceLabel, type ProviderForm } from "../providers.ts";
+import { createArgs, EMPTY_FORM, kindChoiceLabel, PI_PLANS, type ProviderForm } from "../providers.ts";
 
 /** Add provider (A5): today's fields and validation, as a page. */
 export function AddProvider(p: { /** slice 2b: the host the provider is added on, whose folders the picker reads */ host?: HostId; /** V0.settings-ia: what the form starts with, and each change of it: Settings keeps a form that was left by Esc or Back (in memory, while it is open), so the text is there on coming back */ draft?: ProviderForm; onDraft?(f: ProviderForm): void; onCancel(): void; onCreate(args: Record<string, unknown>): Promise<string | null> }) {
@@ -56,11 +56,28 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
             <input value={f.name} onInput={set("name")} placeholder={kindKey === "agy-endpoint" ? "Gemini API" : kindKey === "pi-endpoint" ? "OpenRouter (pi)" : f.kind === "endpoint" ? "OpenRouter" : f.kind === "agy-account" ? "Antigravity" : f.kind === "pi-account" ? "Pi" : "Claude (work)"} disabled={env.readOnly} />
           </label>
         </Row>
-        {(f.kind === "pi-account" || kindKey === "pi-endpoint") && (
+        {f.kind === "pi-account" && (
           <Row col>
             <label class="fld">
-              <span>{f.kind === "pi-account" ? "Sign-in provider (optional: the pi provider Log in signs in to)" : "Pi provider the key is for"}</span>
-              <input value={f.piProvider ?? ""} onInput={set("piProvider")} placeholder={f.kind === "pi-account" ? "anthropic" : "openrouter"} autocapitalize="off" disabled={env.readOnly} />
+              <span>Plan (what Log in signs in to)</span>
+              <select aria-label="Plan" value={piPlanValue(f)} disabled={env.readOnly} onChange={(e) => setF(pickPlan(f, (e.target as HTMLSelectElement).value))}>
+                <option value="">Any login already in the folder</option>
+                {PI_PLANS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+                <option value={OTHER}>Another pi provider…</option>
+              </select>
+            </label>
+            <span class="sr-d">A plan's account lists that plan's models; when the plan's allowance runs out, its threads wait for the reset or move on, as the project's providers say.</span>
+          </Row>
+        )}
+        {((f.kind === "pi-account" && piPlanValue(f) === OTHER) || kindKey === "pi-endpoint") && (
+          <Row col>
+            <label class="fld">
+              <span>{f.kind === "pi-account" ? "Pi provider Log in signs in to" : "Pi provider the key is for"}</span>
+              <input value={f.piProvider ?? ""} onInput={set("piProvider")} placeholder={f.kind === "pi-account" ? "kimi-coding" : "openrouter"} autocapitalize="off" disabled={env.readOnly} />
             </label>
             <span class="sr-d">Pi's id for it, as in pi's model ids: anthropic, openai-codex, openrouter, github-copilot…</span>
           </Row>
@@ -117,4 +134,17 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
       </div>
     </>
   );
+}
+
+/** V0.pi-account-plans: the Plan select's value for a form: a listed plan, Another (typed), or Any (none). */
+const OTHER = "other";
+function piPlanValue(f: ProviderForm): string {
+  const id = (f.piProvider ?? "").trim();
+  if (f.piOther) return OTHER;
+  if (!id) return "";
+  return PI_PLANS.some((p) => p.id === id) ? id : OTHER;
+}
+function pickPlan(f: ProviderForm, v: string): ProviderForm {
+  if (v === OTHER) return { ...f, piOther: true, piProvider: PI_PLANS.some((p) => p.id === f.piProvider) ? "" : f.piProvider };
+  return { ...f, piOther: false, piProvider: v };
 }
