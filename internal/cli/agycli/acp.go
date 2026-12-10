@@ -2,6 +2,7 @@ package agycli
 
 import (
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +18,7 @@ type acpSpec struct {
 	Args                []string
 	Dir                 string
 	Env                 []string
+	Unset               []string
 	Log                 io.Writer
 	Cgroup              string
 	Wrap                []string
@@ -143,7 +145,8 @@ type acpSession struct {
 }
 
 func startACP(s acpSpec, h cli.Handlers) (*acpSession, error) {
-	env := launchenv.AgentEnv(CredentialVars, s.Env...) // #167, V0.review-hangs (1)
+	drop := slices.Concat(CredentialVars, s.Unset)
+	env := launchenv.AgentEnv(drop, s.Env...) // #167, V0.review-hangs (1), V0.agent-folder-env
 	p, err := runner.Start(s.Runner, runner.Spawn{ID: s.ID, Key: s.Key, Binary: s.Binary, Args: s.Args, Dir: s.Dir,
 		Env: env, Cgroup: s.Cgroup, Meta: s.Meta}, s.Wrap)
 	if err != nil {

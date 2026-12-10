@@ -194,7 +194,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	if bin == "" {
 		bin = "claude"
 	}
-	c, err := streamjson.Start(streamjson.Spec{Binary: bin, Args: Args(l), Dir: l.Dir, Env: env, Log: l.Log, Cgroup: l.Cgroup, Wrap: l.Wrap,
+	c, err := streamjson.Start(streamjson.Spec{Binary: bin, Args: Args(l), Dir: l.Dir, Env: env, Unset: l.Unset, Log: l.Log, Cgroup: l.Cgroup, Wrap: l.Wrap,
 		Runner: l.Runner, ID: l.ProcID, Key: l.RunnerKey, Meta: l.Meta})
 	if err != nil {
 		return nil, err
