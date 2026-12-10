@@ -5258,6 +5258,9 @@ section('V0.162', async (h) => {
     await evaluate(`document.activeElement?.blur()`);
     await key("E", "KeyE", 8);
     await waitFor(`/pinned thread kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { soft: true });
+    // V0.bulk-settle-seen-flake: the toast comes with the host's reply; the settled rows leave Seen later, when the stream brings their updates
+    // (the mock sends them on a timer, as the host does after its reply). Wait for that state, not the toast alone.
+    await waitFor(`document.querySelectorAll('#sec-seen [data-id]').length === 0`, { soft: true });
     const r = await evaluate(`({ toast: document.querySelector('.toast')?.textContent ?? '', pinned: !!document.querySelector('#sec-pinned [data-id=t_poly] .hd .pin'), seen: document.querySelectorAll('#sec-seen [data-id]').length, sent: ${settledPinned} })`);
     check(/^Settled \d+ threads; 1 pinned thread kept/.test(r.toast), `V0.162 desktop: the toast does not name the kept pinned thread ("${r.toast}")`);
     check(r.pinned && !r.sent, `V0.162 desktop: ⇧E settled or unpinned the pinned thread (${JSON.stringify(r)})`);
