@@ -259,3 +259,24 @@ func TestJL9AnUnknownJobKeepsItsFirstLimitAsItGrows(t *testing.T) {
 		t.Fatalf("back to %q, want %q", got, first)
 	}
 }
+
+// V0.no-budget-bounds: a job's budget with the agents' memory limits lifted
+// is MemoryShare of the RAM, as the guard's capacity is, not 0 ("no-budget").
+func TestNoBudgetBoundsJobBudgetFallsBackToTheRAMShare(t *testing.T) {
+	t.Parallel()
+	o, _ := fakeFS(t, "0::/"+unit+"\n")
+	tr := Setup(o)
+	if tr == nil {
+		t.Fatal("no tree")
+	}
+	agents := tr.AgentsDir()
+	write(t, filepath.Join(agents, "memory.high"), "max")
+	write(t, filepath.Join(agents, "memory.max"), "max")
+	proc := t.TempDir()
+	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 10240000 kB\nMemAvailable: 1 kB\n")
+	g := &JobGroups{Tree: tr, Proc: proc, Cores: 4}
+	budget, _, _, _ := g.agentsNow()
+	if want := uint64(float64(10240000<<10) * MemoryShare); budget != want {
+		t.Fatalf("budget %d, want %d", budget, want)
+	}
+}

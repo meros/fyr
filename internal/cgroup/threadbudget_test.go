@@ -324,3 +324,50 @@ func TestThreadShareSetsAScopesLimitThroughSystemd(t *testing.T) {
 		t.Fatalf("max %q", maxes)
 	}
 }
+
+// V0.no-budget-bounds: with the agents' memory.high and memory.max lifted to
+// max (a runtime set-property on the slice), the thread share and the cap
+// while the swap is full still hold, sized from MemoryShare of the RAM as the
+// guard's capacity is: before, a budget of 0 left every thread unlimited, the
+// swap valve lifted every job's limit, and the host reached the global OOM.
+func TestNoBudgetBoundsAThreadIsCappedWithTheSlicesLimitLifted(t *testing.T) {
+	t.Parallel()
+	tr, ds, lines, _ := budgetLog(t, "t_a", "t_b")
+	agents := filepath.Join(tr.root, "agents")
+	write(t, filepath.Join(agents, "memory.high"), "max")
+	write(t, filepath.Join(agents, "memory.max"), "max")
+	proc := t.TempDir()
+	ram := uint64(1250) // MiB: MemoryShare (0.8) of it is testBudget
+	write(t, filepath.Join(proc, "meminfo"), fmt.Sprintf("MemTotal: %d kB\nMemAvailable: 1 kB\n", ram<<10))
+	tr.proc = proc
+	useMem(t, ds[0], 900)
+	useMem(t, ds[1], 100)
+	write(t, filepath.Join(agents, "memory.swap.max"), mib(1000))
+	write(t, filepath.Join(agents, "memory.swap.current"), mib(950))
+	tr.ApplyThreadBudget(nil)
+	budget := uint64(float64(ram<<20) * MemoryShare)
+	capAt := pages(900<<20 + budget*capMarginPercent/100)
+	if got := fileOf(ds[0], "memory.max"); got != capAt {
+		t.Fatalf("t_a over its share with the swap full: memory.max %s, want %s (%q)", got, capAt, *lines)
+	}
+	if got := fileOf(ds[1], "memory.high"); got != pages(budget/2) {
+		t.Fatalf("t_b: memory.high %s, want its share %s", got, pages(budget/2))
+	}
+}
+
+// V0.no-budget-bounds: the start line says that the agents have no memory
+// limit and what fyrd sizes their bounds from instead.
+func TestNoBudgetBoundsTheStartLineNamesTheFallback(t *testing.T) {
+	t.Parallel()
+	dir, proc := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(dir, "memory.high"), "max")
+	write(t, filepath.Join(dir, "memory.max"), "max")
+	write(t, filepath.Join(proc, "meminfo"), "MemTotal: 10485760 kB\nSwapTotal: 0 kB\n")
+	if got := budgetLine(dir, proc); !strings.Contains(got, "no memory limit on the agents: fyrd sizes their bounds from 80% of the RAM (8.0 GiB)") {
+		t.Fatalf("%q", got)
+	}
+	write(t, filepath.Join(dir, "memory.max"), mib(1000))
+	if got := budgetLine(dir, proc); strings.Contains(got, "no memory limit") {
+		t.Fatalf("with a limit: %q", got)
+	}
+}

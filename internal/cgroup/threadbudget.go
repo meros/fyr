@@ -118,10 +118,7 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 	}
 	now := t.budgetClock()
 	agents := t.agentsDir()
-	budget := readBytes(filepath.Join(agents, "memory.high"))
-	if budget == 0 {
-		budget = readBytes(filepath.Join(agents, "memory.max"))
-	}
+	budget := t.memoryBudget()
 	swapUsed, swapLimit := readBytes(filepath.Join(agents, "memory.swap.current")), readBytes(filepath.Join(agents, "memory.swap.max"))
 	swapFull := swapLimit > 0 && float64(swapUsed) >= SwapFullShare*float64(swapLimit)
 	swapClear := swapLimit == 0 || float64(swapUsed) < swapCapClear*float64(swapLimit)
@@ -247,6 +244,19 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		t.logf("guard: budget summary share=%s budget=%s threads=%d active=%d limited=%d over=%d capped=%d agents_mem=%s agents_swap=%s/%s",
 			inMB(share), inMB(budget), len(rs), active, limited, over, capped, inMB(readBytes(filepath.Join(agents, "memory.current"))), inMB(swapUsed), inMB(swapLimit))
 	}
+}
+
+// memoryBudget is the agents' memory budget every bound is sized from:
+// agents/memory.high, else memory.max, else MemoryShare of the RAM, as the
+// guard's capacity counts it (V0.no-budget-bounds). A budget of 0 turned the
+// share, the cap while the swap is full and the job limits off, so a slice
+// whose limits were lifted at runtime ran into the host's global OOM.
+func (t *Tree) memoryBudget() uint64 {
+	proc := t.proc
+	if proc == "" {
+		proc = "/proc"
+	}
+	return capacity(t, proc, 1, MemoryShare).Memory
 }
 
 // readValue is a control file's value, "max" when it is missing.
