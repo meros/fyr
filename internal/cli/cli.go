@@ -135,7 +135,10 @@ type Launch struct {
 	Auth     Auth
 	Key      string
 	Endpoint Endpoint
-	Env      []string // extra KEY=VALUE (legacy profiles)
+	Env      []string // extra KEY=VALUE (legacy profiles, folder direnv, job limits)
+	// Unset are variable names dropped from fyrd's environment before Env is
+	// added (V0.agent-folder-env: variables unset by the folder's .envrc).
+	Unset []string
 
 	Model, Effort  string
 	Session        string

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,6 +25,7 @@ import (
 	"github.com/meros/fyr/internal/cli/adapters"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/approval"
+	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/runner"
 	"github.com/meros/fyr/internal/usage"
@@ -133,6 +135,11 @@ type Config struct {
 	// started (V0.services-not-jobs); "" for none. Optional.
 	JobEnv  func() []string
 	JobHint func(thread, command string) string
+	// FolderEnv reads the thread folder's allowed direnv environment
+	// (V0.agent-folder-env): set is KEY=VALUE entries to add, unset is names
+	// to drop from fyrd's environment before the folder, job and profile
+	// variables are applied. Optional.
+	FolderEnv func(dir string) (set, unset []string)
 	// Runner starts the processes in the launcher's runner, so they outlive
 	// fyrd (V0.90); nil starts them as fyrd's children.
 	Runner *runner.Client
@@ -860,14 +867,25 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		delete(m.tokens, s.token)
 		m.mu.Unlock()
 	}
-	// V0.job-limits: shares of the host for the tools that ignore cgroups; the
-	// profile's own variables come after, so they win.
+	// V0.agent-folder-env, V0.job-limits: precedence from lowest to highest is
+	// fyrd's env (minus launcher, credential and folder-unset vars), then the
+	// folder's allowed direnv (minus launcher and provider credential vars so
+	// Fyr's profile config still wins), then host job limits, then the
+	// profile's own variables (and finally the adapter's auth/endpoint).
+	var env []string
+	if m.cfg.FolderEnv != nil {
+		set, unset := m.cfg.FolderEnv(t.Cwd)
+		drop := slices.Concat(launchenv.Names, ad.Caps().CredentialVars)
+		env = append(env, launchenv.Without(set, drop)...)
+		l.Unset = unset
+	}
 	m.mu.Lock()
 	jobEnv := m.cfg.JobEnv
 	m.mu.Unlock()
 	if jobEnv != nil {
-		l.Env = append(jobEnv(), l.Env...)
+		env = append(env, jobEnv()...)
 	}
+	l.Env = append(env, p.Env...)
 	// V0.80: the CLI and everything it starts run in the thread's cgroup.
 	if m.cfg.Cgroups != nil {
 		l.Cgroup, l.Wrap = m.cfg.Cgroups.Launch(threadID)

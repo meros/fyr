@@ -25,6 +25,7 @@ type Spec struct {
 	Args   []string // extra flags: --model, --resume, --permission-mode
 	Dir    string
 	Env    []string  // added to os.Environ()
+	Unset  []string  // dropped from os.Environ() before Env is added (V0.agent-folder-env)
 	Log    io.Writer // optional raw protocol log
 	// Cgroup: the cgroup directory the process starts in (V0.80); "" is
 	// the daemon's.
@@ -91,8 +92,10 @@ func Start(s Spec) (*Client, error) {
 	// name the live install (its runner and ready file). V0.agent-env: nor a
 	// credential or endpoint variable from whoever started fyrd; the
 	// adapter's (s.Env) are the only ones it gets.
+	drop := slices.Concat(CredentialVars, s.Unset)
+	env := launchenv.AgentEnv(drop, append([]string{"CLAUDE_CODE_ENTRYPOINT=sdk-go"}, s.Env...)...)
 	p, err := runner.Start(s.Runner, runner.Spawn{ID: s.ID, Key: s.Key, Binary: s.Binary, Args: append(base, s.Args...),
-		Dir: s.Dir, Env: Env(s.Env...), Cgroup: s.Cgroup, Meta: s.Meta}, s.Wrap)
+		Dir: s.Dir, Env: env, Cgroup: s.Cgroup, Meta: s.Meta}, s.Wrap)
 	if err != nil {
 		return nil, err
 	}

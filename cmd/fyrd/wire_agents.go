@@ -139,6 +139,7 @@ func (w *wiring) wireAgents() {
 		ApprovalContext: eng.ApprovalContext,
 		ThreadSource:    eng.ThreadSource,  // V0.usage-jobs
 		ProjectPrompt:   eng.ProjectPrompt, // V0.project-playbook
+		FolderEnv:       engine.FolderVars, // V0.agent-folder-env: load the folder's allowed direnv
 		// V0.tool-reload: a process from an older build that has not read
 		// this build's tools ends at its next idle point.
 		Tools: mcpSrv.Hash, ToolsCurrent: mcpSrv.Current, Build: BuildID(),

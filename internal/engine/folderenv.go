@@ -1,19 +1,26 @@
 package engine
 
-// V0.run-folder-env (#355): a Run card runs in its folder's environment, as
-// the agent's Bash there does. When the folder or a folder above it has an
-// .envrc that direnv allows, the script runs through `direnv exec <dir>`, so
-// what the workspace's .envrc and shell.nix give (gcloud on PATH,
-// CLOUDSDK_CONFIG) is there. Without direnv, an .envrc, or the owner's allow,
-// the script runs as before. A root run keeps its own PATH (rootArgv).
+// V0.run-folder-env (#355) & V0.agent-folder-env: a Run card, playbook probe,
+// or agent process runs in its folder's environment when the folder or a
+// folder above it has an .envrc that direnv allows, so what the workspace's
+// .envrc and shell.nix give (gcloud on PATH, CLOUDSDK_CONFIG, git identity)
+// is there. Without direnv, an .envrc, or the owner's allow, commands run as
+// before. A root run keeps its own PATH (rootArgv).
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/launchenv"
 )
 
 // direnvPaths are where direnv lives when fyrd's PATH does not have it (a
@@ -97,11 +104,78 @@ func folderArgv(dir string, argv []string, direnv string, status func(direnv, di
 // FolderArgv is folderArgv with this host's direnv: what fyrd gives the
 // engine as FolderEnv.
 func FolderArgv(dir string, argv []string) []string {
-	return folderArgv(dir, argv, findDirenv(), func(direnv, dir string) ([]byte, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, direnv, "status", "--json")
-		cmd.Dir = dir
-		return cmd.Output()
-	})
+	return folderArgv(dir, argv, findDirenv(), direnvStatusJSON)
+}
+
+// direnvStateVars are direnv's own bookkeeping variables. Stripping them when
+// evaluating `direnv export json` keeps any direnv state inherited by fyrd
+// from interfering with dir's .envrc.
+var direnvStateVars = []string{"DIRENV_DIR", "DIRENV_FILE", "DIRENV_WATCHES", "DIRENV_DIFF"}
+
+func direnvStatusJSON(direnv, dir string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, direnv, "status", "--json")
+	cmd.Dir = dir
+	return cmd.Output()
+}
+
+func direnvExportJSON(direnv, dir string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, direnv, "export", "json")
+	cmd.Dir = dir
+	cmd.Env = launchenv.Without(os.Environ(), slices.Concat(launchenv.Names, direnvStateVars))
+	out, err := cmd.Output()
+	if err != nil {
+		log.Printf("folderenv: direnv export json in %s: %v", dir, err)
+		return nil, err
+	}
+	return out, nil
+}
+
+// parseDirenvJSON decodes the JSON map of `direnv export json` into sorted
+// KEY=VALUE entries to set and sorted variable names to unset (null values).
+func parseDirenvJSON(raw []byte) (set, unset []string) {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var m map[string]*string
+	if json.Unmarshal(raw, &m) != nil {
+		return nil, nil
+	}
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if k == "" || strings.ContainsRune(k, '=') {
+			continue
+		}
+		if v := m[k]; v == nil {
+			unset = append(unset, k)
+		} else {
+			set = append(set, k+"="+*v)
+		}
+	}
+	return set, unset
+}
+
+// folderVars reads the environment exported by an allowed .envrc in or above dir.
+func folderVars(dir, direnv string, status, export func(direnv, dir string) ([]byte, error)) (set, unset []string) {
+	if dir == "" || direnv == "" || !hasEnvrc(dir) {
+		return nil, nil
+	}
+	out, err := status(direnv, dir)
+	if err != nil || !allowedRC(out) {
+		return nil, nil
+	}
+	raw, err := export(direnv, dir)
+	if err != nil {
+		return nil, nil
+	}
+	return parseDirenvJSON(raw)
+}
+
+// FolderVars reads the variables an allowed .envrc in or above dir sets and
+// unsets (V0.agent-folder-env): what fyrd gives agent.Config.FolderEnv.
+func FolderVars(dir string) (set, unset []string) {
+	return folderVars(dir, findDirenv(), direnvStatusJSON, direnvExportJSON)
 }

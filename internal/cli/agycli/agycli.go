@@ -264,6 +264,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 		Args:            Args(l, geminiDir),
 		Dir:             l.Dir,
 		Env:             env,
+		Unset:           l.Unset,
 		Log:             l.Log,
 		Cgroup:          l.Cgroup,
 		Wrap:            l.Wrap,
