@@ -164,6 +164,11 @@ func (f *Feed) Enqueue(n Notice) {
 			continue
 		}
 		switch {
+		case strings.HasPrefix(q.Key, "cond:") && q.Subject != "" && n.Subject == q.Subject:
+			// V0.cond-ok-quiet: a condition's line takes the urgency of its
+			// last state, so "conflicting → resolved" rides along and
+			// "passed → failed" still wakes.
+			q.Urgency, q.Budget = n.Urgency, n.Budget
 		case n.Urgency.rank() > q.Urgency.rank():
 			q.Urgency, q.Budget = n.Urgency, n.Budget
 		case n.Urgency == q.Urgency:
