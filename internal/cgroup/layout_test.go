@@ -35,7 +35,7 @@ func scopeFS(t *testing.T, delegated bool) (Options, *logs, *[]string) {
 	write(t, o.oomAdj, "-500")
 	o.ScopeProbe = func(prefix []string) (string, string, error) {
 		unit := strings.TrimPrefix(prefix[slices.IndexFunc(prefix, func(a string) bool { return strings.HasPrefix(a, "--unit=") })], "--unit=")
-		return "/" + slice + "/" + unit, "1", nil
+		return "/" + slice + "/" + unit, "0", nil
 	}
 	var mu sync.Mutex
 	calls := &[]string{}
@@ -66,7 +66,7 @@ func TestAgentsUnitScopeLayoutWhenTheSliceWorks(t *testing.T) {
 		t.Fatalf("a scope thread starts in no directory, got %q", dir)
 	}
 	want := []string{"/run/sw/bin/systemd-run", "--scope", "--quiet", "--no-ask-password", "--collect", "--unit=fyr-agent-t_a.scope",
-		"--slice=fyr-agents.slice", "--property=Delegate=yes", "--property=OOMPolicy=kill"}
+		"--slice=fyr-agents.slice", "--property=Delegate=yes", "--property=OOMPolicy=continue"}
 	if !slices.Equal(wrap[:len(want)], want) {
 		t.Fatalf("wrap %q", wrap)
 	}
@@ -199,7 +199,7 @@ func TestAgentsUnitSwitchKeepsRunningThreads(t *testing.T) {
 	t.Parallel()
 	o, l, _ := scopeFS(t, true)
 	o.ScopeProbe = func(prefix []string) (string, string, error) {
-		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "1", nil
+		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "0", nil
 	}
 	old := Setup(Options{Budget: o.Budget, FS: o.FS, Self: o.Self, PID: o.PID, Probe: o.Probe, Logf: l.logf}) // the fyrd before
 	// V0.job-limits: the CLI starts in its cli/ leaf.

@@ -50,7 +50,7 @@ func TestThawAtStartScopeAndLegacy(t *testing.T) {
 	t.Parallel()
 	o, l, _ := scopeFS(t, true)
 	o.ScopeProbe = func(prefix []string) (string, string, error) {
-		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "1", nil
+		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "0", nil
 	}
 	old := Setup(Options{Budget: o.Budget, FS: o.FS, Self: o.Self, PID: o.PID, Probe: o.Probe, Logf: l.logf})
 	legacyDir := filepath.Dir(old.Thread("t_old"))

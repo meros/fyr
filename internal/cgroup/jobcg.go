@@ -82,6 +82,14 @@ type JobGroups struct {
 	all        bool
 	allDirs    map[string]bool
 	guardWants map[string]bool
+
+	// V0.oom-group-job: OOMKilled hears each kill for memory in a thread's
+	// job/, undeclared/ or cli/ (oomgroup.go). Optional. oomSeen: each
+	// cgroup's kill counters at the last CheckOOM.
+	OOMKilled  func(OOMKill)
+	oomSeen    map[string]oomCounts
+	oomStarted bool
+	oomdOoms   func(dir string) uint64 // tests; nil reads user.oomd_ooms
 }
 
 // undeclaredDir is the name of a thread's undeclared-work cgroup, beside job/
@@ -188,6 +196,7 @@ func (g *JobGroups) Sync(thread, needle string) {
 		g.Tree.logf("cgroups: job of %s: %v", thread, err)
 		return
 	}
+	g.made(jd)
 	g.sizeJob(thread, jd, false) // V0.job-limits: before the job grows in it
 	for _, p := range move {
 		// A process that ended meanwhile cannot move; the next tick tries the rest.
@@ -401,6 +410,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 		g.Tree.logf("cgroups: undeclared work of %s: %v", thread, err)
 		return false
 	}
+	g.made(ud)
 	g.sizeJob(thread, ud, true) // V0.job-limits
 	for _, p := range move {
 		// A process that ended meanwhile cannot move; the rest does.
@@ -449,6 +459,7 @@ func (g *JobGroups) EndUndeclared(thread string) {
 	if g == nil || g.Tree == nil {
 		return
 	}
+	g.CheckOOM() // V0.oom-group-job: a kill that ended the work is told before its cgroup goes
 	ud := g.udir(thread)
 	for _, d := range unitDirs(ud) {
 		removeEmptyGroup(d)
@@ -463,7 +474,7 @@ func removeEmptyGroup(dir string) {
 	if len(pids(filepath.Join(dir, "cgroup.procs"))) > 0 {
 		return
 	}
-	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max"} {
+	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max", oomGroupFile} {
 		os.Remove(filepath.Join(dir, f))
 	}
 	os.Remove(dir)
@@ -484,7 +495,7 @@ func (g *JobGroups) End(thread string) {
 	g.forgetSize(jd) // V0.job-limits
 	// A plain directory (tests) holds the files fyrd wrote; the kernel's
 	// rmdir needs none of this.
-	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max"} {
+	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max", oomGroupFile} {
 		os.Remove(filepath.Join(jd, f))
 	}
 	os.Remove(jd)
@@ -529,7 +540,8 @@ func (g *JobGroups) Tick(held []string) {
 			g.Sync(h, n)
 		}
 	}
-	g.resize() // V0.job-limits: the swap valve, and the limits jobs hit
+	g.resize()   // V0.job-limits: the swap valve, and the limits jobs hit
+	g.CheckOOM() // V0.oom-group-job: before End removes a cgroup the kernel just emptied
 	for h := range was {
 		if !now[h] {
 			g.End(h)

@@ -412,8 +412,11 @@ func init() {
 			if _, e := d["ended"].(string); e { // V0.oomd-frozen-work
 				k = true
 			}
+			if _, o := d["oom"].(string); o { // V0.oom-group-job
+				k = true
+			}
 			if !p && !k && d["resumed"] != true && d["waits"] != true && d["retry"] != true {
-				return Result{}, errors.New("slot.pause needs paused, resumed, waits, retry, killed or ended")
+				return Result{}, errors.New("slot.pause needs paused, resumed, waits, retry, killed, ended or oom")
 			}
 			if k || d["resumed"] == true {
 				unfreeze(r.T, FreezeKey(d["work"])) // V0.freeze-visible

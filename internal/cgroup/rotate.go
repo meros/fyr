@@ -198,6 +198,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 		g.Tree.logf("cgroups: undeclared work of %s: %v", thread, err)
 		return false
 	}
+	g.made(ud)
 	g.liftForTurns(thread, ud)
 	f := g.family(thread)
 	froze := false

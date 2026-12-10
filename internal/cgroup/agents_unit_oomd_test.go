@@ -70,32 +70,37 @@ func TestAgentsUnitOomdKillOfTheSliceNeverTakesFyrd(t *testing.T) {
 	if tr == nil || tr.Layout() != LayoutScope {
 		t.Fatal("no scope layout")
 	}
-	// What systemd and fyrd make: the CLI in its scope (OOMPolicy=kill sets
-	// memory.oom.group), a job and undeclared work inside it, a deploy.
+	// What systemd and fyrd make (V0.oom-group-job): the scope with
+	// OOMPolicy=continue (memory.oom.group=0), the CLI in its cli/, a job and
+	// undeclared work beside it with memory.oom.group=1, a deploy.
 	sd := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope")
-	write(t, filepath.Join(sd, "cgroup.procs"), "1001\n")
-	write(t, filepath.Join(sd, "memory.oom.group"), "1")
+	write(t, filepath.Join(sd, "memory.oom.group"), "0")
+	write(t, filepath.Join(sd, CLIDir, "cgroup.procs"), "1001\n")
 	write(t, filepath.Join(sd, jobDir, "cgroup.procs"), "1002\n1003\n")
+	write(t, filepath.Join(sd, jobDir, "memory.oom.group"), "1")
+	write(t, filepath.Join(sd, undeclaredDir, "memory.oom.group"), "1")
 	write(t, filepath.Join(sd, undeclaredDir, "u1", "cgroup.procs"), "1004\n")
-	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_b.scope", "cgroup.procs"), "2001\n")
-	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_b.scope", "memory.oom.group"), "1")
+	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_b.scope", CLIDir, "cgroup.procs"), "2001\n")
+	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_b.scope", "memory.oom.group"), "0")
 	write(t, filepath.Join(o.FS, slice, "fyr-deploy-1-1.scope", "cgroup.procs"), "3001\n")
 	write(t, filepath.Join(o.FS, unit, "cgroup.procs"), "111\n"+strconv.Itoa(fyrd)+"\n")
 
 	cands := oomdCandidates(t, filepath.Join(o.FS, slice))
 	var names []string
 	for _, c := range cands {
-		names = append(names, filepath.Base(c))
+		names = append(names, strings.TrimPrefix(c, filepath.Join(o.FS, slice)+"/"))
 		if slices.Contains(killed(c), fyrd) || slices.Contains(killed(c), 111) {
 			t.Fatalf("an oomd kill of %s takes fyrd or the launcher", c)
 		}
 	}
-	// Whole threads, never a job alone (the 3.7 MB leaves of 18 Nov).
-	if got := strings.Join(names, ","); got != "fyr-agent-t_a.scope,fyr-agent-t_b.scope,fyr-deploy-1-1.scope" {
+	// A thread's agent, its job and its undeclared work, each whole; never a
+	// unit u*/ of the undeclared work (the small leaves of 18 Nov). A kill of
+	// cli/ ends the rest of the scope through fyrd (oomgroup_test.go).
+	if got := strings.Join(names, ","); got != "fyr-agent-t_a.scope/cli,fyr-agent-t_a.scope/job,fyr-agent-t_a.scope/undeclared,fyr-agent-t_b.scope/cli,fyr-deploy-1-1.scope" {
 		t.Fatalf("candidates %s", got)
 	}
-	if k := killed(cands[0]); !slices.Equal(k, []int{1001, 1002, 1003, 1004}) {
-		t.Fatalf("a kill of t_a ends %v", k)
+	if k := killed(cands[1]); !slices.Equal(k, []int{1002, 1003}) {
+		t.Fatalf("a kill of t_a's job ends %v", k)
 	}
 	// fyrd's unit is not under the slice at all.
 	if rel, _ := filepath.Rel(filepath.Join(o.FS, slice), filepath.Join(o.FS, unit)); !strings.HasPrefix(rel, "..") {

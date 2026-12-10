@@ -149,6 +149,10 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`): the agents' memory stalled past systemd-oomd's limit, and oomd would have ended this whole thread, you with it, within seconds. Its failure or exit 137 came from that, not from your change. Fyr tells you in a [Fyr] message when memory has recovered and it fits; run it again then if you need it. Do other work meanwhile or end your turn.", what, cmd)})
 			continue
 		}
+		if group, ok := d["oom"].(string); ok { // V0.oom-group-job
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: MemoryKilledText(group, str(d["by"]), str(d["class"]), str(d["peak"]), str(d["reached"]), d["procs"])})
+			continue
+		}
 		if why, ok := d["restarted"].(string); ok && d["retry"] == true { // V0.gate-hold-restart
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: RestartHeldText(why)})
 			continue
@@ -890,4 +894,41 @@ func article(kind string) string {
 		return "an " + kind
 	}
 	return "a " + kind
+}
+
+// MemoryKilledText is the one line an agent gets when a kill for memory hit
+// its thread's cgroup (V0.oom-group-job): group is job, undeclared or cli, by
+// kernel or oomd; class, peak and reached may be empty.
+func MemoryKilledText(group, by, class, peak, reached string, procs any) string {
+	killer := "the kernel's OOM killer"
+	if by == "oomd" {
+		killer = "systemd-oomd"
+	}
+	if group == "cli" && by == "oomd" {
+		n, _ := procs.(float64)
+		return fmt.Sprintf("systemd-oomd ended your previous agent process for memory: the agents' memory stalled past its limit. Fyr then ended the work that process had started (%.0f processes), so nothing ran on without you. Check what your last commands left half done before you go on.", n)
+	}
+	if group == "cli" {
+		return "The kernel's OOM killer killed the largest process beside you for memory, likely a heavy command Fyr had not moved into a job yet. A failure or exit 137 of a command you ran just now came from that, not from your change. Run it again when you need it: Fyr admits it once memory fits."
+	}
+	what := "heavy job"
+	if group == "undeclared" {
+		what = "heavy work"
+	}
+	cmd := ""
+	if class != "" {
+		cmd = " (`" + class + "`)"
+	}
+	var size []string
+	if reached != "" {
+		size = append(size, "it reached "+reached)
+	}
+	if peak != "" {
+		size = append(size, "its class peaks at "+peak)
+	}
+	sz := ""
+	if len(size) > 0 {
+		sz = " (" + strings.Join(size, "; ") + ")"
+	}
+	return fmt.Sprintf("Your command was killed for memory: %s ended your %s%s%s, and only it. You and your other processes were not touched. Its failure or exit 137 came from that, not from your change. Run it again when you need it: Fyr admits it once memory fits.", killer, what, cmd, sz)
 }
