@@ -123,7 +123,7 @@ func (w *wiring) wireHeavy() {
 				text = class
 			}
 		}
-		jobs.Saw(c.Thread, class)
+		jobs.SawCall(c.Thread, c.ToolUse, class, bg) // V0.job-class-own-calls
 		groups.Seen(c.Thread, text)
 		stops.Seen(c.Thread, text)
 		if cfg.HeavyGate == "off" {
@@ -135,10 +135,13 @@ func (w *wiring) wireHeavy() {
 		a := eng.HeavyAdmit(c.Ctx, engine.HeavyCall{Thread: c.Thread, Class: class, ToolUse: c.ToolUse, Background: bg, Subagent: c.Subagent, Agent: c.Agent, AgentType: c.AgentType})
 		if a.Deny == "" {
 			calls.NoteCall(c.Thread, c.ToolUse, c.Command, bg, time.Now())
+		} else {
+			jobs.CallDone(c.Thread, c.ToolUse) // it did not run
 		}
 		return agent.BashAnswer{Deny: a.Deny, Note: a.Note}
 	}, func(thread, toolUse string) {
 		calls.Done(thread, toolUse, time.Now())
+		jobs.CallDone(thread, toolUse) // V0.job-class-own-calls
 		go eng.HeavyDone(thread, toolUse)
 	}) // never on the stream's goroutine: it may grant
 	// V0.subagent-admission: a subagent's admission reaches it, not its parent.
