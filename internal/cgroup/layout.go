@@ -5,9 +5,11 @@ package cgroup
 //	system.slice/fyr.service      fyrd and the launcher; root-owned, not
 //	                              delegated, ManagedOOMPreference=omit
 //	fyr.slice/fyr-agents.slice    the agents' budget and the oomd rule
-//	  fyr-agent-<thread>.scope    one thread: Delegate=yes (fyrd makes job/
-//	    job/ undeclared/          and undeclared/ in it), OOMPolicy=kill,
-//	                              so memory.oom.group=1
+//	  fyr-agent-<thread>.scope    one thread: Delegate=yes (fyrd makes cli/,
+//	    cli/ job/ undeclared/     job/ and undeclared/ in it),
+//	                              OOMPolicy=continue (memory.oom.group=0);
+//	                              job/ and undeclared/ have memory.oom.group=1
+//	                              (V0.oom-group-job, oomgroup.go)
 //	  fyr-deploy-<n>.scope        one command of a self-deploy
 //
 // A process in fyr.service cannot start in, or move into, a cgroup under
@@ -108,7 +110,7 @@ func (s *scopes) prefix(unit, w string) []string {
 		p = append(p, "--user")
 	}
 	p = append(p, "--scope", "--quiet", "--no-ask-password", "--collect", "--unit="+unit, "--slice="+s.slice,
-		"--property=Delegate=yes", "--property=OOMPolicy=kill")
+		"--property=Delegate=yes", "--property=OOMPolicy=continue") // V0.oom-group-job: the kernel ends job/, not the agent
 	if s.user != "" && !s.userBus {
 		p = append(p, "--property=User="+s.user) // the delegated cgroup's owner
 	}
@@ -348,8 +350,8 @@ func setupScopes(o Options, legacy *Tree, self string) (*Tree, error) {
 	if filepath.Base(path) != unit || filepath.Base(slice) != o.AgentsSlice {
 		return nil, fmt.Errorf("the probe ran in %s, not in %s/%s", path, o.AgentsSlice, unit)
 	}
-	if oomGroup != "1" {
-		o.Logf("cgroups: the probe scope has memory.oom.group=%q, not 1: oomd may take part of a thread", oomGroup)
+	if oomGroup != "0" { // V0.oom-group-job
+		o.Logf("cgroups: the probe scope has memory.oom.group=%q, not 0: a job's OOM kill takes its agent too", oomGroup)
 	}
 	t := legacy
 	if t == nil {

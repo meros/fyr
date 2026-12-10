@@ -186,7 +186,7 @@ func Setup(o Options) *Tree {
 	if o.AgentsSlice != "" && selfErr == nil {
 		st, serr := setupScopes(o, t, self)
 		if serr == nil {
-			o.Logf("cgroups: on, layout scope: fyrd in %s, each thread in %s/%s<thread>.scope (memory.oom.group=1), deploys in %s<n>.scope; %s", self, st.agentsDir(), scopePrefix, deployPrefix, budgetLine(st.agentsDir(), o.Proc))
+			o.Logf("cgroups: on, layout scope: fyrd in %s, each thread in %s/%s<thread>.scope (memory.oom.group on job/ and undeclared/, not the scope), deploys in %s<n>.scope; %s", self, st.agentsDir(), scopePrefix, deployPrefix, budgetLine(st.agentsDir(), o.Proc))
 			if st.legacy != "" {
 				o.Logf("cgroups: threads started before the switch run on in %s/<thread>", st.legacy)
 			}

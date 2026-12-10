@@ -529,7 +529,8 @@ in
     };
 
     # V0.agents-unit: the agents' budget and the oomd rule. fyrd starts each
-    # thread in a scope here with systemd-run (Delegate=yes, OOMPolicy=kill,
+    # thread in a scope here with systemd-run (Delegate=yes, OOMPolicy=continue
+    # with memory.oom.group on its job/ and undeclared/ (V0.oom-group-job),
     # PartOf=fyr.service, so stopping the unit stops its agents as before).
     systemd.slices.fyr-agents = lib.mkIf agentsUnit {
       description = "Fyr's agents (V0.agents-unit)";

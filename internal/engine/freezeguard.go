@@ -568,3 +568,29 @@ func (e *Engine) applySlotPause(owner string, d map[string]any) {
 		log.Printf("slot pause %s: %v", owner, err)
 	}
 }
+
+// MemoryKilled tells thread's agent that a kill for memory hit its cgroup
+// (V0.oom-group-job): the kernel or systemd-oomd ended its job/ or
+// undeclared/ (group "job", "undeclared"), killed a process in its cli/, or
+// oomd ended the agent and fyrd ended its work (group "cli", by "oomd",
+// ended the processes fyrd killed). class and peak: the job's class and what
+// it learned (bytes), reached its cgroup's memory.peak; 0 when unknown.
+func (e *Engine) MemoryKilled(thread, group, by, class string, peak, reached uint64, ended int) {
+	if _, ok := e.Thread(thread); !ok {
+		return
+	}
+	d := map[string]any{"oom": group, "by": by, "work": group == "undeclared"}
+	if class != "" {
+		d["class"] = class
+	}
+	if peak > 0 {
+		d["peak"] = resource.GB(float64(peak))
+	}
+	if reached > 0 {
+		d["reached"] = resource.GB(float64(reached))
+	}
+	if ended > 0 {
+		d["procs"] = float64(ended)
+	}
+	e.slotNotice(thread, d)
+}
