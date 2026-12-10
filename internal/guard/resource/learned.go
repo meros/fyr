@@ -8,6 +8,12 @@ type Learned struct {
 	Peak   uint64    `json:"peak"`
 	Walls  []float64 `json:"walls"`
 	Runs   int       `json:"runs"`
+	// Streak is how many of the newest runs in a row were instant (wall at
+	// most InstantWall), and StreakPeak the highest peak among them
+	// (V0.job-class-own-calls): a class mis-learned from another job's hold
+	// proves tiny again by its own runs, without the owner's reset.
+	Streak     int    `json:"streak,omitempty"`
+	StreakPeak uint64 `json:"streakPeak,omitempty"`
 }
 
 // WallP90 is the 90th percentile of the last wall times, 0 without any.
@@ -48,13 +54,17 @@ func (l Learned) Instant(s Signals) bool {
 // TinyMemory says the class's measured runs prove it uses at most MinShare of
 // the host's memory (V0.instant-gate-hold): either every kept run is Instant
 // (short and tiny, from the first run), or at least LearnRuns runs kept its
-// peak at or under MinShare of the host.
+// peak at or under MinShare of the host, or (V0.job-class-own-calls) its
+// newest LearnRuns runs in a row were instant with peaks at or under it.
 func (l Learned) TinyMemory(s Signals) bool {
 	if s.Memory == 0 {
 		return false
 	}
 	if l.Instant(s) {
 		return true
+	}
+	if l.Streak >= LearnRuns && float64(l.StreakPeak) <= MinShare*float64(s.Memory) {
+		return true // V0.job-class-own-calls: its newest runs were all instant and tiny
 	}
 	return l.Runs >= LearnRuns && float64(l.Peak) <= MinShare*float64(s.Memory)
 }

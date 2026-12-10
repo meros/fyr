@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.job-class-own-calls: a short foreground helper run inside a hold that a
+// SPEC V0.job-class-own-calls: a short foreground helper run inside a hold that a
 // background job of the same thread keeps is not the hold's class: the
 // background job's 380 s and 4 GB are learned under its own class, never the
 // helper's.
