@@ -267,12 +267,12 @@ func TestNoticeRules(t *testing.T) {
 			}
 		},
 		// A fact that moves the change forward: next. Coalesced with what is
-		// pending on the same key, keeping the earlier delivery.
+		// pending on the same key; the last state decides (V0.cond-ok-quiet).
 		"fact.moves": func(t *testing.T) {
 			th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksFail}, ct0)
 			th, _ = observePR(t, th, PR{State: "OPEN", Checks: ChecksPass}, ct0.Add(time.Minute))
 			ci := queued(t, th, "cond:"+th.Changes[0].ID+":checks")
-			if ci.What != "CI on PR #7: failed → passed." || ci.Urgency != Wake || len(th.Feed.Queue) != 1 {
+			if ci.What != "CI on PR #7: failed → passed." || ci.Urgency != Next || len(th.Feed.Queue) != 1 {
 				t.Fatalf("coalesced: %+v", th.Feed.Queue)
 			}
 			th, _ = observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPass}, ct0)
