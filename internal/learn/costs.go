@@ -131,6 +131,7 @@ func (c *Costs) learnLocked(r Run) {
 		case r.Wall > 0 && r.Wall <= resource.InstantWall:
 			r.Demand = resource.InstantDemand
 		case l.Runs > 0 && r.Wall > resource.InstantWall:
+			l.Streak, l.StreakPeak = 0, 0
 			l.Walls = append(l.Walls, r.Wall)
 			if len(l.Walls) > keepWalls {
 				l.Walls = l.Walls[len(l.Walls)-keepWalls:]
@@ -155,6 +156,13 @@ func (c *Costs) learnLocked(r Run) {
 			l.Demand = round2(max(r.Demand, peakDecay*l.Demand))
 		}
 		l.Peak = max(r.Peak, uint64(peakDecay*float64(l.Peak)))
+	}
+	// V0.job-class-own-calls: the newest instant runs in a row, and their peak.
+	if r.Wall > 0 && r.Wall <= resource.InstantWall {
+		l.Streak++
+		l.StreakPeak = max(l.StreakPeak, r.Peak)
+	} else {
+		l.Streak, l.StreakPeak = 0, 0
 	}
 	l.Walls = append(l.Walls, r.Wall)
 	if len(l.Walls) > keepWalls {

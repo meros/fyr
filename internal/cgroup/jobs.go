@@ -103,6 +103,49 @@ type hold struct {
 	sSum              float64
 	sN                int
 	hasStall, hasPeak bool
+	// calls: the heavy commands run in the hold (V0.job-class-own-calls),
+	// oldest first; owner() names the hold's class from them.
+	calls []jobCall
+}
+
+// jobCall is one heavy command a thread ran (V0.job-class-own-calls): its
+// class, and when its tool call started and ended. A background or detached
+// command, or one with no tool call (a late admission), never ends here: it
+// may outlive its call.
+type jobCall struct {
+	id, class string
+	at, end   time.Time
+	bg        bool
+}
+
+// keepCalls bounds the commands kept per hold or waiting thread.
+const keepCalls = 16
+
+// live says c may still run: it has no end (background, untracked or open).
+func (c jobCall) live() bool { return c.bg || c.end.IsZero() }
+
+// owner is the class h's measures belong to (V0.job-class-own-calls): the
+// oldest command that may still run (a background job that kept the hold,
+// the command it was granted for), else the longest finished one. A short
+// foreground helper run beside a longer job is never its owner: on host-a a
+// 1 s review helper learned 4.3 GB and 380 s walls of a background job in its
+// thread, because the newest command named the hold.
+func (h *hold) owner() string {
+	if len(h.calls) == 0 {
+		return h.class
+	}
+	for _, c := range h.calls {
+		if c.live() {
+			return c.class
+		}
+	}
+	best := h.calls[0]
+	for _, c := range h.calls[1:] {
+		if c.end.Sub(c.at) >= best.end.Sub(best.at) {
+			best = c
+		}
+	}
+	return best.class
 }
 
 // Jobs tracks the holds of a pool and keeps their records. Project names a
@@ -123,7 +166,10 @@ type Jobs struct {
 	seen   map[string]string    // thread → class of its newest heavy command (in a hold or while waiting)
 	seenAt map[string]time.Time // and when
 	recs   []JobRecord
-	costs  learn.Costs // decision 0029 S3: per class (V0.cgroup-learn)
+	// pending: per thread without a hold, the heavy commands it ran, for the
+	// hold its grant makes (V0.job-class-own-calls).
+	pending map[string][]jobCall
+	costs   learn.Costs // decision 0029 S3: per class (V0.cgroup-learn)
 	// projects: the pool's owners' project names, cached by RefreshProjects
 	projects map[string]string
 	// marks: per thread, the baseline the gate took at its grant
@@ -240,17 +286,31 @@ func (j *Jobs) saveSeen(now time.Time) {
 // hook's match); it names the thread's hold, if it has one now or gets one
 // within the run. V0.instant-gate-hold: when thread's project is not cached
 // yet, it asks Project outside j.mu so Qualify and ClassOf resolve
-// "Project: class" before the next tick.
-func (j *Jobs) Saw(thread, class string) {
+// "Project: class" before the next tick. A command named this way has no
+// tool call, so it is taken as one that may still run (SawCall).
+func (j *Jobs) Saw(thread, class string) { j.SawCall(thread, "", class, true) }
+
+// SawCall is Saw for a Bash tool call toolUse (V0.job-class-own-calls):
+// background says it may outlive its call. CallDone says when a foreground
+// call ended, so a short helper beside a longer job does not take the job's
+// hold as its own.
+func (j *Jobs) SawCall(thread, toolUse, class string, background bool) {
 	if j == nil || class == "" {
 		return
 	}
 	j.mu.Lock()
 	j.load()
 	now := j.now()
+	c := jobCall{id: toolUse, class: class, at: now, bg: background || toolUse == ""}
 	if h := j.holds[thread]; h != nil {
-		h.class = class
+		h.calls = keepLast(append(h.calls, c))
+		h.class = h.owner()
 		h.active = now
+	} else {
+		if j.pending == nil {
+			j.pending = map[string][]jobCall{}
+		}
+		j.pending[thread] = keepLast(append(j.pending[thread], c))
 	}
 	j.seen[thread], j.seenAt[thread] = class, now
 	_, known := j.projects[thread]
@@ -266,6 +326,38 @@ func (j *Jobs) Saw(thread, class string) {
 		j.mu.Unlock()
 	}
 	j.saveSeen(now)
+}
+
+// CallDone says thread's tool call toolUse ended (V0.job-class-own-calls),
+// also one the gate denied.
+func (j *Jobs) CallDone(thread, toolUse string) {
+	if j == nil || toolUse == "" {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	now := j.now()
+	end := func(l []jobCall) {
+		for i := len(l) - 1; i >= 0; i-- {
+			if l[i].id == toolUse && l[i].end.IsZero() {
+				l[i].end = now
+				return
+			}
+		}
+	}
+	if h := j.holds[thread]; h != nil {
+		end(h.calls)
+		h.class = h.owner()
+		j.publishLocked()
+	}
+	end(j.pending[thread])
+}
+
+func keepLast(l []jobCall) []jobCall {
+	if len(l) > keepCalls {
+		l = l[len(l)-keepCalls:]
+	}
+	return l
 }
 
 func (j *Jobs) now() time.Time {
@@ -449,6 +541,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 		h := j.holds[sh.Owner]
 		if h != nil && !h.since.Equal(sh.Since) {
 			delete(j.holds, sh.Owner) // released and taken again between two ticks
+			h.class = h.owner()
 			done = append(done, ended{sh.Owner, h})
 			h = nil
 		}
@@ -459,6 +552,15 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 				cls = s
 			}
 			h = &hold{kind: sh.Kind, since: sh.Since, last: now, active: now, class: cls}
+			// V0.job-class-own-calls: the commands run since the grant (or
+			// still running) are the hold's.
+			for _, c := range j.pending[sh.Owner] {
+				if (c.live() || !c.end.Before(sh.Since)) && now.Sub(c.at) < seenFor {
+					h.calls = append(h.calls, c)
+				}
+			}
+			delete(j.pending, sh.Owner)
+			h.class = h.owner()
 			if r := rates[sh.Owner]; r != nil {
 				h.base = min(*r, baselineMax)
 			}
@@ -512,6 +614,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 	for owner, h := range j.holds {
 		if !live[owner] {
 			delete(j.holds, owner)
+			h.class = h.owner()
 			done = append(done, ended{owner, h})
 		}
 	}
@@ -527,6 +630,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 			delete(j.seen, th)
 			delete(j.seenAt, th)
 			delete(j.projects, th)
+			delete(j.pending, th)
 			seenDirty = true
 		}
 	}
