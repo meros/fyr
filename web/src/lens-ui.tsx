@@ -148,7 +148,7 @@ export function SectionLens({ sec, active, fmt, onJump }: { sec: Sections; activ
   const at = SECTIONS.find((s) => s.key === (active ?? "needs")) ?? SECTIONS[0];
   const yours = sec.needs.length;
   const items = (): MenuEntry[] =>
-    SECTIONS.filter((s) => !s.transient || sec[s.key].length > 0).map((s) => {
+    SECTIONS.map((s) => {
       const n = sec[s.key].length;
       const c = lensCount(s.key, n, fmt);
       return {

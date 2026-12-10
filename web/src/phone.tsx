@@ -13,7 +13,7 @@ import { Pop, SlideMark } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
 import { Fragment, type ComponentChildren } from "preact";
-import { SlotQueueSection, useSlotQueue } from "./slot-queue-ui.tsx";
+import { QueueOrder, canReorder, queuedRows, useSlotQueue } from "./slot-queue-ui.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Decision, FyrEvent, Project, Thread } from "./types.ts";
 import type { HostId } from "./hostid.ts";
@@ -335,6 +335,13 @@ function MBottomBar(p: PhoneProps) {
 function MInbox(p: PhoneProps) {
   const live = useLive(p);
   const queue = useSlotQueue();
+  // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
+  const [ordering, setOrdering] = useState(false);
+  // The mode ends when no queued thread is left to draw, so a later queue never opens it by itself (V0.no-interrupt).
+  const anyQueued = queuedRows(queue, p.inbox.rows.working).length > 0;
+  useEffect(() => {
+    if (!anyQueued) setOrdering(false);
+  }, [anyQueued]);
   const listRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<SectionKey | null>("needs");
   const [iosDismissed, setIosDismissed] = useState(() => storedGet(STORAGE_IOS) === "1");
@@ -479,35 +486,23 @@ function MInbox(p: PhoneProps) {
           </section>
         )}
         {SECTIONS.map((s) => {
-          if (s.key === "slots")
-            return (
-              <SlotQueueSection
-                open={isOpen("slots", p.list.sectionOpen)}
-                onToggle={() => p.list.toggleSection("slots")}
-                guest={p.inbox.guest?.id ?? null}
-                phone
-                queue={queue}
-                threads={p.inbox.rows.slots}
-                n={p.inbox.sec.slots.length}
-                row={(t, a) => (
-                  <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
-                    <MRow t={t} {...mrowProps(p, live, t)} needs={false} lead={a.lead} />
-                  </div>
-                )}
-              />
-            );
           const list = unpinned(p.inbox.sec[s.key]);
           const rows = unpinned(p.inbox.rows[s.key]); // V0.192: `list` counts, `rows` draws
           const open = isOpen(s.key, p.list.sectionOpen) && rows.length > 0;
           const limit = p.list.expanded[s.key] ? rows.length : SECTION_LIMIT[s.key];
-          const shown = drawnRows(rows, open, limit, p.inbox.guest);
+          // V0.queue-in-moving: as on the desktop (inbox.tsx), the queued threads keep their places in Moving; while the
+          // owner orders the queue they are drawn in its order (QueueOrder) above the section's other rows.
+          const inQueue = s.key === "working" ? queuedRows(queue, p.inbox.rows.working) : [];
+          const ord = ordering && open && inQueue.length > 0;
+          const reorder = s.key === "working" && open && !p.list.selecting && (ord || canReorder(queue, p.inbox.rows.working));
+          const shown = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, p.inbox.guest);
           const hint = s.key === "working" ? workingHint(list) : s.key === "snoozed" ? snoozedHint(list, p.now) : s.key === "settled" ? "last 24 h" : "";
           const heads = s.key === "needs" ? needsHeads(shown) : {};
           const hideAt = open ? p.list.hideAt[s.key] : undefined;
           return (
             <section id={`m-sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
               <div
-                class={`m-sec${s.key === "seen" && canSettleMerged && !p.list.selecting ? " hasbtn" : ""}`}
+                class={`m-sec${(s.key === "seen" && canSettleMerged && !p.list.selecting) || reorder ? " hasbtn" : ""}`}
                 data-mk={`sec:${s.key}`}
                 {...sectionHead({ n: list.length, open, toggle: () => p.list.toggleSection(s.key) })}
               >
@@ -524,10 +519,35 @@ function MInbox(p: PhoneProps) {
                   >
                     Settle merged
                   </Button>
+                ) : reorder ? (
+                  <Button
+                    size="sm"
+                    class={`m-sbtn${ord ? " on" : ""}`}
+                    data-mk="reorder-queue"
+                    aria-pressed={ord}
+                    onClick={(e) => {
+                      e.stopPropagation(); // the header toggles its section
+                      setOrdering(!ord);
+                    }}
+                  >
+                    {ord ? "Done" : "Reorder queue"}
+                  </Button>
                 ) : (
                   hint && <span class="h ell">{hint}</span>
                 )}
               </div>
+              {ord && (
+                <QueueOrder
+                  phone
+                  queue={queue}
+                  threads={inQueue}
+                  row={(t, a) => (
+                    <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
+                      <MRow t={t} {...mrowProps(p, live, t)} needs={false} lead={a.lead} />
+                    </div>
+                  )}
+                />
+              )}
               {s.key === "needs" && <InvariantCards phone now={p.now} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />}
               {shown.map((t) => (
                 <Fragment key={t.id}>

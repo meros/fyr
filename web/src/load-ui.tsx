@@ -278,27 +278,22 @@ export function ThreadUseChip({ u, working, bar }: { u: ThreadUse; working: bool
   );
 }
 
-/** V0.86, V0.163: " · waiting (2 ahead) · needs ≈ 30 %" or " · build job ≈ 45 %" on a thread's row; nothing without one. */
-export function ThreadSlot({ id }: { id: string }) {
-  const s = threadSlot(useLoad(), id);
-  if (!s) return null;
+/** The words of a thread's slot (its job, or why it waits), without the separator: a queued row leads with them. */
+export function ThreadSlotText({ text }: { text: string }) {
   return (
-    <>
-      {" · "}
-      <span class="tslot" title="Heavy jobs such as tests and builds wait until the host has room">
-        {s}
-      </span>
-    </>
+    <span class="tslot" title="Heavy jobs such as tests and builds wait until the host has room">
+      {text}
+    </span>
   );
 }
 
 /** A row's load in one subscription: whether the thread has a CPU reading, its job and its services (a hook, so one
  *  per row: each useLoad re-renders its row on every poll). */
-export function useRowLoad(id: string): { use: ThreadUse | null; job: string | null; service: string | null; heavy: HeavyEntry | null } {
+export function useRowLoad(id: string): { use: ThreadUse | null; job: string | null; service: string | null; heavy: HeavyEntry | null; slot: string | null } {
   const l = useLoad();
   // V0.heavy-queue: the thread's entry in its host's one queue; undeclared work keeps its own words (RowUndeclared).
   const e = threadEntry(l, id)?.entry ?? null;
-  return { use: threadUse(l, id), job: threadJob(l, id), service: threadService(l, id), heavy: e && e.state !== "unadmitted" ? e : null };
+  return { use: threadUse(l, id), job: threadJob(l, id), service: threadService(l, id), heavy: e && e.state !== "unadmitted" ? e : null, slot: threadSlot(l, id) };
 }
 
 /** V0.services-not-jobs: the thread's running services ("service · 3.2 GB") after the rest of its line; nothing when it

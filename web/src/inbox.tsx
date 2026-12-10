@@ -3,11 +3,12 @@
 import type { HostProfiles } from "./hosts.ts";
 import { Fragment, type ComponentChildren, type Ref } from "preact";
 import { memo } from "preact/compat";
+import { useEffect, useState } from "preact/hooks";
 import { useLatest } from "./latest.ts";
 import type { Thread } from "./types.ts";
 import type { FilterSel, HostChip, ProjectChip } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
-import { SlotQueueSection, useSlotQueue } from "./slot-queue-ui.tsx";
+import { QueueOrder, canReorder, queuedRows, useSlotQueue } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
@@ -64,7 +65,6 @@ export function Rail(p: RailProps) {
       </div>
       {SECTIONS.map((s) => {
         const n = p.sec[s.key].length;
-        if (s.transient && n === 0) return null; // V0.137: Waiting for a slot only while threads wait
         const g = s.g ? ` (g${s.g})` : "";
         return (
           <button class={`ri${s.key === "needs" && n > 0 ? " att" : ""}${p.active === s.key && n > 0 ? " on" : ""}`} data-sec={s.key} title={n ? `${s.label}: ${n}${g}` : `${s.label}: none`} disabled={n === 0} onClick={() => p.onJump(s.key)}>
@@ -116,7 +116,7 @@ export function Rail(p: RailProps) {
   );
 }
 
-export const SECTION_LIMIT: Record<SectionKey, number> = { needs: 500, working: 500, slots: 500, unread: 200, seen: 200, snoozed: 200, settled: 60 };
+export const SECTION_LIMIT: Record<SectionKey, number> = { needs: 500, working: 500, unread: 200, seen: 200, snoozed: 200, settled: 60 };
 // Moved to store.ts (V0.134: the filters read them too); re-exported for the callers here.
 export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
 
@@ -209,6 +209,13 @@ interface InboxProps {
 
 export function Inbox(p: InboxProps) {
   const queue = useSlotQueue();
+  // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
+  const [ordering, setOrdering] = useState(false);
+  // The mode ends when no queued thread is left to draw, so a later queue never opens it by itself (V0.no-interrupt).
+  const anyQueued = queuedRows(queue, p.rows.working).length > 0;
+  useEffect(() => {
+    if (!anyQueued) setOrdering(false);
+  }, [anyQueued]);
   const ai = useAiSearch(p.query, p.searchable);
   const why = (t: Thread) => (p.guest?.id === t.id ? p.guest.why : undefined);
   const onOpen = useLatest(p.onClick);
@@ -261,26 +268,16 @@ export function Inbox(p: InboxProps) {
           </div>
         )}
         {SECTIONS.map((s) => {
-          if (s.key === "slots")
-            return (
-              <SlotQueueSection
-                open={isOpen("slots", p.open)}
-                onToggle={() => p.onToggle("slots")}
-                guest={p.guest?.id ?? null}
-                phone={false}
-                queue={queue}
-                threads={p.rows.slots}
-                n={p.sec.slots.length}
-                row={(t, a) => (
-                  <OneRowBody key={t.id} t={t} now={p.now} look={DESKTOP_LOOK} lead={a.lead} guest={why(t)} extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`} attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onOpen }), ref: a.attrs.ref }} />
-                )}
-              />
-            );
           const list = unpinned(p.sec[s.key]);
           const rows = unpinned(p.rows[s.key]); // V0.192: `list` counts, `rows` draws
           const open = isOpen(s.key, p.open) && rows.length > 0;
           const limit = p.expanded[s.key] ? rows.length : SECTION_LIMIT[s.key];
-          const shown = drawnRows(rows, open, limit, p.guest);
+          // V0.queue-in-moving: the queued threads keep their places in Moving; while the owner orders the queue they are
+          // drawn in its order (QueueOrder) above the section's other rows.
+          const inQueue = s.key === "working" ? queuedRows(queue, p.rows.working) : [];
+          const ord = ordering && open && inQueue.length > 0;
+          const reorder = s.key === "working" && open && (ord || canReorder(queue, p.rows.working));
+          const shown = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, p.guest);
           const hint = sectionHint(s.key, list, p.now);
           const settleMerged = s.key === "seen" ? mergedToSettle(p.sec.seen) : { ids: [], any: false };
           const heads = s.key === "needs" ? needsHeads(shown) : {};
@@ -290,7 +287,8 @@ export function Inbox(p: InboxProps) {
               <div class={`sec${list.length ? " tog" : ""}`} data-mk={`sec:${s.key}`} {...sectionHead({ n: list.length, open, toggle: () => p.onToggle(s.key) })} title={list.length ? (open ? "Collapse" : "Expand") : undefined}>
                 <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={14} />} n={list.length} shown={lensCount(s.key, list.length, count)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}
-                {hint && <span class="h ell">{hint}</span>}
+                {/* the reorder button takes the hint's room, as on the phone, so the section's name is not cut */}
+                {hint && !reorder && <span class="h ell">{hint}</span>}
                 {s.key === "seen" && settleMerged.any && p.onSettleMerged && (
                   <Button
                     size="xs"
@@ -304,7 +302,32 @@ export function Inbox(p: InboxProps) {
                     Settle merged
                   </Button>
                 )}
+                {reorder && (
+                  <Button
+                    size="xs"
+                    class="sbtn"
+                    data-mk="reorder-queue"
+                    aria-pressed={ord}
+                    title={ord ? "Put the rows back in their places" : "Change which waiting job runs first"}
+                    onClick={(e) => {
+                      e.stopPropagation(); // the header toggles its section
+                      setOrdering(!ord);
+                    }}
+                  >
+                    {ord ? "Done" : "Reorder queue"}
+                  </Button>
+                )}
               </div>
+              {ord && (
+                <QueueOrder
+                  phone={false}
+                  queue={queue}
+                  threads={inQueue}
+                  row={(t, a) => (
+                    <OneRowBody key={t.id} t={t} now={p.now} look={DESKTOP_LOOK} lead={a.lead} guest={why(t)} extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`} attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onOpen }), ref: a.attrs.ref }} />
+                  )}
+                />
+              )}
               {s.key === "needs" && <InvariantCards phone={false} now={p.now} onOpen={p.onClick} />}
               {shown.map((t) =>
                 s.key === "needs" ? (

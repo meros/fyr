@@ -13,7 +13,7 @@ const blocked = (id: string, reason: string, extra: Partial<Thread> = {}) => thr
 const need = (cause: string, muted = false) => ({ need: { cause, muted } }) as unknown as Change;
 
 test("V0.your-move: the sections say whose move it is, in V0.199's order", () => {
-  assert.deepEqual(SECTIONS.map((s) => s.label), ["Your move", "Finished, unread", "Finished, seen", "Moving without you", "Waiting to run", "Snoozed", "Settled"]);
+  assert.deepEqual(SECTIONS.map((s) => s.label), ["Your move", "Finished, unread", "Finished, seen", "Moving without you", "Snoozed", "Settled"]);
 });
 
 test("V0.row-group-code: a row lands in the group the host's code names, whatever its reason says", () => {

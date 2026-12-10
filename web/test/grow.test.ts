@@ -1,6 +1,6 @@
 // V0.admission-tidy: a thread that holds a slot and waits to grow it for a heavier command is in both of its host's
-// lists. It shows once: its row stays in its group and says its job, then "waiting to grow" and why; the Waiting to run
-// section has no row for it, but it keeps its place for a reorder. Shared code, so desktop and phone match.
+// lists. It shows once: its row stays in its group and says its job, then "waiting to grow" and why; the queue's
+// reorder block has no row for it, but it keeps its place for a reorder. Shared code, so desktop and phone match.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { threadJob, threadSlot, type HostLoad } from "../src/host-load.ts";
@@ -36,7 +36,7 @@ test("V0.admission-tidy: a holder that waits to grow says so after its job, once
   assert.equal(threadSlot([host], "t_c"), "waiting (2 ahead) · needs ≈ 30 %");
 });
 
-test("V0.admission-tidy: a grower has no row in Waiting to run and stays in its group, but keeps its place", () => {
+test("V0.admission-tidy: a grower has no row of its own in the queue and stays in its group, but keeps its place", () => {
   const q = slotQueue([host]);
   assert.deepEqual(
     q.map((e) => [e.owner, e.pos, !!e.grow]),
@@ -53,10 +53,10 @@ test("V0.admission-tidy: a grower has no row in Waiting to run and stays in its 
   );
   const sec = sections(threads, q);
   assert.deepEqual(
-    sec.slots.map((t) => t.id),
-    ["t_c"],
+    sec.working.map((t) => t.id).sort(),
+    ["t_a", "t_b", "t_c"],
+    "V0.queue-in-moving: the grower and the queued thread are all in Moving",
   );
-  assert.ok(sec.working.some((t) => t.id === "t_a"), "the grower left its group");
 });
 
 test("V0.grow-waits-moving: a finished thread that waits to grow is in Moving without you, not in Finished", () => {

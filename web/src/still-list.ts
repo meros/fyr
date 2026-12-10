@@ -5,21 +5,23 @@ import { SECTIONS, isPinned, naturalAt, sectionOf, type Arrival, type SectionKey
 import { needsGroupRank } from "./rows.ts";
 import type { Thread } from "./types.ts";
 
-/** The group whose order is arrival, or null (Seen, Snoozed and Settled keep their own order, the queue its own). */
-function arrivalKey(t: Thread): string | null {
+/** The group whose order is arrival, or null (Seen, Snoozed and Settled keep their own order). A thread the heavy-job
+ *  queue holds is in Moving (V0.queue-in-moving), so it keeps its time there while it waits, runs and waits again. */
+function arrivalKey(t: Thread, queued: ReadonlySet<string>): string | null {
   const k = sectionOf(t);
   if (k === "needs") return `needs:${needsGroupRank(t)}`;
+  if (k && queued.has(t.id)) return "working";
   return k === "working" || k === "unread" ? k : null;
 }
 
 /** V0.stable-groups (V0.207 kept the Unread time the same way): when each thread came into its group. A thread that
  *  stays in its group keeps its time, so nothing it does moves it; one that comes in later gets `now`, so it goes last.
  *  On the first sight (an empty map: a reload) the time is the thread's own time. */
-export function trackArrivals(prev: Readonly<Record<string, Arrival>>, threads: Record<string, Thread>, now: number): Record<string, Arrival> {
+export function trackArrivals(prev: Readonly<Record<string, Arrival>>, threads: Record<string, Thread>, now: number, queued: ReadonlySet<string> = new Set()): Record<string, Arrival> {
   const first = Object.keys(prev).length === 0;
   const out: Record<string, Arrival> = {};
   for (const t of Object.values(threads)) {
-    const key = arrivalKey(t);
+    const key = arrivalKey(t, queued);
     if (!key) continue;
     const p = prev[t.id];
     out[t.id] = p && p.key === key ? p : { key, at: first ? naturalAt(t) : Math.max(naturalAt(t), now) };
@@ -36,7 +38,7 @@ export interface RowPlace {
 
 const HELD: SectionKey[] = ["needs", "unread", "seen", "working"];
 
-/** The row's place among the sections, or null. A queued row has no place of its own to keep: the queue orders it. */
+/** The row's place among the sections, or null. */
 export function placeOf(sec: Sections, id: string | null): RowPlace | null {
   if (!id) return null;
   for (const section of HELD) {
@@ -47,13 +49,13 @@ export function placeOf(sec: Sections, id: string | null): RowPlace | null {
 }
 
 function withPinned(out: Sections): Sections {
-  out.pinned = SECTIONS.filter((s) => s.key !== "slots").flatMap((s) => out[s.key].filter(isPinned));
+  out.pinned = SECTIONS.flatMap((s) => out[s.key].filter(isPinned));
   return out;
 }
 
 /**
  * What the list draws. `live` is the truth, and every other row is where `live` has it. `open` puts the open row back
- * in the place it had when it was opened, unless it left for Snoozed, Settled or the queue, or is gone.
+ * in the place it had when it was opened, unless it left for Snoozed or Settled, or is gone.
  */
 export function stillRows(live: Sections, open: RowPlace | null): Sections {
   if (!open) return live;
