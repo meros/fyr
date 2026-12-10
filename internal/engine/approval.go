@@ -31,6 +31,10 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	if p != nil {
 		ac.ProjectName = p.Name
 		ac.ProjectFolder = p.Folder
+		ac.Rules = p.ApprovalRules // V0.approval-rules: the owner's, never an agent's
+	}
+	if ac.AutoJudge {
+		ac.Changes = approvalChanges(t.Changes)
 	}
 	parent := t.Parent
 	e.mu.Unlock()
@@ -56,4 +60,46 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 		}
 	}
 	return ac
+}
+
+// approvalChanges are the thread's code changes as the judge sees them
+// (V0.approval-rules): the repo, branch, worktree and PR of each change that
+// is not ended, done or dismissed. Newest last; FormatPrompt keeps the last few.
+func approvalChanges(cs []core.Change) []approval.Change {
+	var out []approval.Change
+	for i := range cs {
+		c := &cs[i]
+		if c.Kind != core.KindCode || c.Phase.Ended() || c.IsDone() || c.Dismissed {
+			continue
+		}
+		ac := approval.Change{Branch: c.Branch}
+		if w := c.Workspace; w != nil {
+			ac.Repo, ac.Worktree = w.Repo, w.Path
+			if ac.Branch == "" {
+				ac.Branch = w.Branch
+			}
+		}
+		if pr := c.PR; pr != nil {
+			if ac.Repo == "" {
+				ac.Repo = pr.Repo
+			}
+			if ac.Branch == "" {
+				ac.Branch = pr.Branch
+			}
+			ac.PR, ac.PRURL = pr.Number, pr.URL
+			switch {
+			case pr.Open():
+				ac.State = "open"
+			case pr.Merged():
+				ac.State = "merged"
+			case pr.State == core.PRClosed:
+				ac.State = "closed"
+			}
+		}
+		if ac.Repo == "" && ac.Branch == "" && ac.Worktree == "" && ac.PRURL == "" {
+			continue
+		}
+		out = append(out, ac)
+	}
+	return out
 }

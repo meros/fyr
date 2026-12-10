@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/meros/fyr/internal/core"
 )
@@ -17,7 +18,7 @@ import (
 // syncs that write them, under f.mu.
 
 // sharedKeys are the values a link's members share.
-var sharedKeys = []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"} // V0.linked-agent-settle, V0.tool-approval-judge, V0.quiet-now
+var sharedKeys = []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"} // V0.linked-agent-settle, V0.tool-approval-judge, V0.quiet-now, V0.approval-rules
 
 func newLinkID() string {
 	b := make([]byte, 8)
@@ -41,9 +42,10 @@ func sharedAtOf(p map[string]any) time.Time {
 
 // sharedOf is a record's shared values; a cleared quiet list, a normal
 // priority (V0.project-priority), no quiet stretch started by hand
-// (V0.quiet-now), and ask for agentSettle / toolApproval are sent as null.
+// (V0.quiet-now), ask for agentSettle / toolApproval and no approvalRules
+// (V0.approval-rules) are sent as null.
 func sharedOf(p map[string]any) map[string]any {
-	out := map[string]any{"quiet": p["quiet"], "quietNow": p["quietNow"], "quietLift": p["quietLift"], "priority": p["priority"], "agentSettle": p["agentSettle"], "toolApproval": p["toolApproval"]}
+	out := map[string]any{"quiet": p["quiet"], "quietNow": p["quietNow"], "quietLift": p["quietLift"], "priority": p["priority"], "agentSettle": p["agentSettle"], "toolApproval": p["toolApproval"], "approvalRules": p["approvalRules"]}
 	for _, k := range sharedKeys[:3] {
 		if v, ok := p[k]; ok {
 			out[k] = v
@@ -128,6 +130,15 @@ func checkShared(args map[string]any) error {
 	if v, ok := args["toolApproval"]; ok && v != nil {
 		if s, _ := v.(string); s != core.ToolApprovalAsk && s != core.ToolApprovalAuto {
 			return fmt.Errorf("toolApproval must be ask or auto")
+		}
+	}
+	if v, ok := args["approvalRules"]; ok && v != nil { // V0.approval-rules
+		s, isStr := v.(string)
+		if !isStr {
+			return fmt.Errorf("approvalRules must be text")
+		}
+		if utf8.RuneCountInString(strings.TrimSpace(s)) > core.MaxApprovalRules {
+			return fmt.Errorf("approvalRules must be at most %d characters", core.MaxApprovalRules)
 		}
 	}
 	if v, ok := args["quietNow"]; ok {

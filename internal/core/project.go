@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Project is a name, a colour and one folder on its host (SPEC 0.5 V0.55,
@@ -51,8 +52,14 @@ type Project struct {
 	// threads (V0.tool-approval-judge): ToolApprovalAuto lets the approval
 	// judge allow routine calls and escalate uncertain ones; "" (ask) asks
 	// the owner directly.
-	ToolApproval string    `json:"toolApproval,omitempty"`
-	CreatedAt    time.Time `json:"createdAt"`
+	ToolApproval string `json:"toolApproval,omitempty"`
+	// ApprovalRules are the owner's own rules for the approval judge on this
+	// project (V0.approval-rules): plain text such as "scripts/review-status.sh
+	// only marks review state; allow it". Only the owner sets them
+	// (project.update is owner-only), so the judge reads them as trusted,
+	// unlike the tool call it judges. At most MaxApprovalRules runes.
+	ApprovalRules string    `json:"approvalRules,omitempty"`
+	CreatedAt     time.Time `json:"createdAt"`
 	// Image is the version of the project's image icon (V0.116), served at
 	// /api/projects/<id>/icon; "" draws Icon, the glyph, in Color.
 	Image string `json:"image,omitempty"`
@@ -70,7 +77,7 @@ type Project struct {
 	// ordinary project. Each record stays its own host's.
 	Link string `json:"link,omitempty"`
 	// SharedAt stamps the values the members share: name, colour, glyph icon,
-	// quiet hours, priority, agentSettle and toolApproval. The newest stamp in a link wins (decision 0034).
+	// quiet hours, priority, agentSettle, toolApproval and approvalRules. The newest stamp in a link wins (decision 0034).
 	SharedAt time.Time `json:"sharedAt,omitzero"`
 	// ArchivedAt is when the owner archived the finished project
 	// (V0.project-archive, decision 0017): it leaves the pickers and the
@@ -257,6 +264,8 @@ func (p *Project) SettlesOnRequest() bool { return ResolveProject(p, nil, nil).S
 const (
 	ToolApprovalAsk  = string(DecisionAsk)
 	ToolApprovalAuto = "auto"
+	// MaxApprovalRules bounds Project.ApprovalRules (V0.approval-rules).
+	MaxApprovalRules = 4000
 )
 
 // AutoJudgesApprovals reports that the project runs the approval judge before
@@ -722,6 +731,17 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 		p.ToolApproval = v
 	}
+	if raw, ok := a["approvalRules"]; ok { // V0.approval-rules; null clears them
+		v, isStr := raw.(string)
+		if raw != nil && !isStr {
+			return touched, reject(RejectBadArgs, "approvalRules must be text")
+		}
+		v = strings.TrimSpace(strings.ReplaceAll(v, "\r\n", "\n"))
+		if utf8.RuneCountInString(v) > MaxApprovalRules {
+			return touched, reject(RejectBadArgs, "approvalRules must be at most %d characters", MaxApprovalRules)
+		}
+		p.ApprovalRules = v
+	}
 	p.Edited = true
 	return touched, nil
 }
@@ -968,7 +988,7 @@ func reduceProjectShared(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{Reply: map[string]any{"id": p.ID, "kept": true}}, nil
 	}
 	shared := Args{}
-	for _, k := range []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"} { // V0.linked-agent-settle, V0.tool-approval-judge, V0.quiet-now, V0.quiet-lift
+	for _, k := range []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"} { // V0.linked-agent-settle, V0.tool-approval-judge, V0.quiet-now, V0.quiet-lift, V0.approval-rules
 		if v, ok := a[k]; ok {
 			shared[k] = v
 		}

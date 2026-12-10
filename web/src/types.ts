@@ -462,6 +462,8 @@ export interface Project {
   agentSettle?: "auto";
   /** V0.tool-approval-judge: how agent tool approvals run; absent is ask (always ask the owner) */
   toolApproval?: "auto";
+  /** V0.approval-rules: the owner's rules for the approval judge on this project; absent is none. Only the owner sets them */
+  approvalRules?: string;
   /** V0.46: the end of the quiet hours the project is in now (RFC 3339); absent when not quiet */
   quietUntil?: string;
   /** V0.quiet-now: the end of a quiet stretch the owner started by hand (RFC 3339); a time passed is off */

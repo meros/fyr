@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/core"
 )
 
 func TestSharedOfSendsClearedValuesAsNull(t *testing.T) {
@@ -16,7 +18,7 @@ func TestSharedOfSendsClearedValuesAsNull(t *testing.T) {
 	if _, ok := got["icon"]; ok {
 		t.Fatalf("an icon the record lacks is not sent: %v", got)
 	}
-	for _, k := range []string{"quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval"} {
+	for _, k := range []string{"quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"} {
 		if v, ok := got[k]; !ok || v != nil {
 			t.Fatalf("%s: want a null, got %v (present %v)", k, v, ok)
 		}
@@ -77,6 +79,8 @@ func TestCheckShared(t *testing.T) {
 		{"priority": nil, "agentSettle": nil, "toolApproval": nil, "quiet": nil},
 		{"priority": "high", "agentSettle": "auto", "toolApproval": "ask"},
 		{"quietNow": nil, "quietLift": nil},
+		{"approvalRules": nil},
+		{"approvalRules": "allow scripts/status.sh"},
 	}
 	for _, args := range ok {
 		if err := checkShared(args); err != nil {
@@ -91,6 +95,8 @@ func TestCheckShared(t *testing.T) {
 		{"priority": "urgent"},
 		{"agentSettle": "never"},
 		{"toolApproval": "maybe"},
+		{"approvalRules": 3},
+		{"approvalRules": strings.Repeat("x", core.MaxApprovalRules+1)},
 		{"quietNow": "not a time"},
 		{"quietLift": "not a time"},
 		{"quiet": "all day"},

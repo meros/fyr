@@ -6,7 +6,7 @@ import type { Profile, Project, ProjectGroup, ProjectOverrides, ProviderPolicy, 
 import type { ArchiveInfo } from "./archived.ts";
 import { quietNote, quietSaver } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
-import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, type ProjectPriority, agentSettleLine, type AgentSettle, toolApprovalLine, type ToolApproval, setByAgent, setupLine, colorName, colorVar, monogram, resolveIcon } from "./projects.ts";
+import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, type ProjectPriority, agentSettleLine, type AgentSettle, toolApprovalLine, type ToolApproval, APPROVAL_RULES_LINE, approvalRulesError, setByAgent, setupLine, colorName, colorVar, monogram, resolveIcon } from "./projects.ts";
 import { tildePath } from "./paths.ts";
 import { Group, Row, SaveField, Seg, SetContext, Switch, useSet } from "./settings/settings-rows.tsx";
 import { useFolderPick } from "./folder-picker.tsx";
@@ -32,7 +32,7 @@ import {
   type InheritableSection,
 } from "./project-groups.ts";
 import { ProjectProvidersEditor } from "./provider-policy-ui.tsx";
-import { PlaybookGroup } from "./playbook-ui.tsx";
+import { PlaybookGroup, SaveArea } from "./playbook-ui.tsx";
 
 const ICON_GRID = Object.keys(LINE_ICONS);
 
@@ -57,6 +57,7 @@ export interface ProjectPatch {
   agentSettle?: "auto" | null;
   /** V0.tool-approval-judge: null is ask */
   toolApproval?: "auto" | null;
+  approvalRules?: string | null;
   /** Decision 0047: group membership, explicit overrides, and resets */
   groupId?: string | null;
   own?: Partial<ProjectOverrides> | null;
@@ -164,8 +165,8 @@ function imageTarget(members: Project[], own: Project, hosts: readonly HostInfo[
 }
 
 function ProjectEditorBody({ project, profiles, projectGroups = [], groupProviders, onOpenGroup, now, onSave, onSetFolder, onDelete, archive, shownHere, host, hostManage, linked, shown, imageTargets }: EditorProps & { /** V0.139, V0.host-tabs: HostTabs (linked) and the offline note, under the header */ host?: ComponentChildren; /** V0.settings-ia: the folded Other hosts group */ hostManage?: ComponentChildren; /** decision 0034: other hosts have this project too */ linked?: boolean; /** decision 0034: the linked project, whose shared values this page shows */ shown?: Project; /** V0.linked-values-sync: the record an image goes to; the front copies it to the other members */ imageTargets: Project[] }) {
-  // Decision 0034, 0047: name, colour, icon, quiet hours, priority, agentSettle, toolApproval, groupId and own are the link's; the rest of the page is this host's record.
-  if (shown) project = { ...project, name: shown.name, color: shown.color, icon: shown.icon, quiet: shown.quiet, quietNow: shown.quietNow, quietLift: shown.quietLift, priority: shown.priority, agentSettle: shown.agentSettle, toolApproval: shown.toolApproval, groupId: shown.groupId, own: shown.own, groupAt: shown.groupAt, image: shown.image, imageFrom: shown.imageFrom, playbook: shown.playbook, playbookAt: shown.playbookAt };
+  // Decision 0034, 0047: name, colour, icon, quiet hours, priority, agentSettle, toolApproval, approvalRules, groupId and own are the link's; the rest of the page is this host's record.
+  if (shown) project = { ...project, name: shown.name, color: shown.color, icon: shown.icon, quiet: shown.quiet, quietNow: shown.quietNow, quietLift: shown.quietLift, priority: shown.priority, agentSettle: shown.agentSettle, toolApproval: shown.toolApproval, approvalRules: shown.approvalRules, groupId: shown.groupId, own: shown.own, groupAt: shown.groupAt, image: shown.image, imageFrom: shown.imageFrom, playbook: shown.playbook, playbookAt: shown.playbookAt };
   const activeGroup = findGroup(projectGroups, project.groupId);
   const resolved = resolveProjectPolicy(project, activeGroup, groupProviders);
   const diffCount = activeGroup ? overrideCount(project) : 0;
@@ -228,6 +229,26 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
   const [tapp, setTapp] = useState<ToolApproval | null>(null);
   useEffect(() => setTapp(null), [project.toolApproval, project.groupId, project.own?.toolApproval]);
   const shownTapp = tapp ?? resolved.toolApproval;
+  // V0.approval-rules: the owner's rules for the judge; this project's own, never a group's. They show while the judge
+  // is on, and while rules are kept from before so they can still be read and cleared.
+  const rulesRow =
+    shownTapp === "auto" || project.approvalRules ? (
+      <Row title="Approval rules" desc={APPROVAL_RULES_LINE} error={errs.approvalRules} col>
+        <SaveArea
+          value={project.approvalRules ?? ""}
+          label="Approval rules"
+          placeholder={"scripts/review-status.sh only marks review state; allow it.\nAllow gh api graphql calls that read deploy status."}
+          onSave={async (v) => {
+            const bad = approvalRulesError(v);
+            if (bad) {
+              err("approvalRules", bad);
+              return bad;
+            }
+            return save("approvalRules", patchFor("approvalRules", v));
+          }}
+        />
+      </Row>
+    ) : null;
   const saver = useRef(quietSaver<QuietHours[]>((q) => void save("quiet", patchFor("quiet", q))));
   useEffect(() => () => saver.current.flush(), []);
   const [busy, setBusy] = useState(false);
@@ -520,6 +541,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               </button>
             }
           />
+          {rulesRow}
         </Group>
       ) : (
         <Group
@@ -575,6 +597,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               />
             }
           />
+          {rulesRow}
         </Group>
       )}
       {/* V0.project-playbook: what agents learned about the project; a change goes to one record, as an image does */}
