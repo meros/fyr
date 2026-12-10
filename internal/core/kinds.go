@@ -173,6 +173,10 @@ type (
 		Text string
 		// Attachments are stored file ids attached to the message (decision 0046 §5).
 		Attachments []string
+		// Pending: recorded before the process has it (V0.first-message-restart);
+		// From is the sending thread, kept for a resend.
+		Pending bool
+		From    string
 	}
 	// UnresponsiveArgs: since the process's last output, and why (V0.143).
 	UnresponsiveArgs struct {
@@ -436,6 +440,7 @@ func init() {
 			if len(a.Attachments) > 0 {
 				SetOutboxAttachments(r.T, a.ID, a.Attachments)
 			}
+			SetOutboxPending(r.T, a.ID, a.Pending, a.From)
 			return Result{Events: a.Log}, nil
 		}},
 		{Name: KindMessageState, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
@@ -877,12 +882,27 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 		t.MachineWait = nil
 		res.Events = append(res.Events, Event{"agent.machineWait", map[string]any{"done": true}})
 	}
+	// V0.first-message-restart: a message the last host recorded but had not
+	// yet handed to a process (it waited for the start) is delivered again,
+	// to the kept process or a new one; the conversation already shows it.
+	var pending []OutMsg
+	for _, m := range t.Outbox {
+		if m.Pending {
+			pending = append(pending, m)
+			res.Effects = append(res.Effects, Effect{Kind: EffectSend, MessageID: m.ID, Text: m.Text, From: m.From,
+				Attachments: m.Attachments, Resend: true})
+		}
+	}
 	// V0.starting-moves: the start lived in the last host. Without the
 	// process the message it was to deliver is lost, so the thread fails
-	// (ProcessLost below ends the start).
-	starting := t.Starting != nil
+	// (ProcessLost below ends the start). A start whose messages are all
+	// pending is not lost: the resend starts it again.
+	starting := t.Starting != nil && (len(pending) == 0 || len(pending) < len(t.Outbox))
 	if a.Kept {
 		t.Starting = nil
+		if len(pending) > 0 {
+			markStarting(t, now) // the row reads Starting until the resend starts the run
+		}
 		if t.Handover != nil {
 			t.Handover = nil
 			res.Events = append(res.Events, Event{"effect.error", map[string]any{"kind": "handover", "error": "Fyr restarted during the handover"}})
@@ -890,9 +910,15 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 		return res, nil
 	}
 	for _, m := range t.Outbox {
-		res.Events = append(res.Events, Event{"message.state", map[string]any{"id": m.ID, "state": "lost"}})
+		if !m.Pending {
+			res.Events = append(res.Events, Event{"message.state", map[string]any{"id": m.ID, "state": "lost"}})
+		}
 	}
-	t.Outbox = nil
+	t.Outbox = pending
+	if len(pending) > 0 {
+		t.Starting = nil
+		markStarting(t, now)
+	}
 	if t.Handover != nil {
 		t.Handover = nil
 		res.Events = append(res.Events, Event{"effect.error", map[string]any{"kind": "handover", "error": "Fyr restarted during the handover"}})

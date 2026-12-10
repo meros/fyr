@@ -45,6 +45,9 @@ type Effect struct {
 	Images []Image    `json:"images,omitempty"`
 	// From is the thread whose agent sent this message (V0.22).
 	From string `json:"from,omitempty"`
+	// Resend: a send whose message the conversation already shows; only its
+	// delivery is owed (V0.first-message-restart).
+	Resend bool `json:"resend,omitempty"`
 	// Attachments are ids of stored files (SPEC 0.5 V0.18).
 	Attachments []string          `json:"attachments,omitempty"`
 	DecisionID  string            `json:"decisionId,omitempty"`
