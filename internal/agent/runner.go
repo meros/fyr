@@ -215,6 +215,9 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	}
 	var queued []cli.QueuedMessage
 	for _, o := range t.Outbox {
+		if o.Pending {
+			continue // never written to this process: its resend writes it (V0.first-message-restart)
+		}
 		s.out[o.ID] = o.State
 		if o.State == "queued" {
 			queued = append(queued, cli.QueuedMessage{

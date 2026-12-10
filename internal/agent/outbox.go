@@ -94,7 +94,10 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnd
 	if e.From != "" {
 		ud["from"] = e.From
 	}
-	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, Attachments: e.Attachments, Log: []core.Event{{Type: "user", Data: ud}}})
+	// V0.first-message-restart: pending until deliver hands it to a process,
+	// with the sender's words, so a Fyr restart in between delivers it again.
+	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, Attachments: e.Attachments, Log: []core.Event{{Type: "user", Data: ud}},
+		Pending: true, Text: userText, From: e.From})
 	if e.From == "" && isLoop(userText) {
 		m.noteLoop(threadID) // V0.wakeups-via-watch: /loop keeps the CLI's timers
 	}
@@ -104,6 +107,17 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnd
 		return nil
 	}
 	return m.deliver(threadID, e, result, trig)
+}
+
+// resend delivers a message the conversation already shows: one the last
+// Fyr recorded but never handed to a process (V0.first-message-restart).
+func (m *Manager) resend(threadID string, e core.Effect) error {
+	e, _ = m.withAttachments(e)
+	trig := triggerOf(e)
+	if m.holdSend(threadID, heldSend{e: e, trig: trig}) {
+		return nil
+	}
+	return m.deliver(threadID, e, nil, trig)
 }
 
 // deliver starts the thread's process if needed and writes the message

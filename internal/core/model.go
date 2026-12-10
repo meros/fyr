@@ -242,6 +242,12 @@ type OutMsg struct {
 	Text string `json:"text,omitempty"`
 	// Attachments are ids of stored files attached to this unread message (decision 0046 §5).
 	Attachments []string `json:"attachments,omitempty"`
+	// Pending: the message is in the conversation but Fyr has not yet
+	// handed it to a process (its start was still under way); Text is then
+	// the sender's words and From their thread. A Fyr restart delivers it
+	// again instead of losing it (V0.first-message-restart).
+	Pending bool   `json:"pending,omitempty"`
+	From    string `json:"from,omitempty"`
 }
 
 // Conduct is how a thread's session takes the owner's actions (decision
@@ -610,6 +616,16 @@ func SetOutbox(t *Thread, id, state string) {
 	}
 	if Unread(state) {
 		t.Outbox = append(t.Outbox, OutMsg{ID: id, State: state})
+	}
+}
+
+// SetOutboxPending marks an unread message as not yet handed to a process,
+// or as handed (V0.first-message-restart).
+func SetOutboxPending(t *Thread, id string, pending bool, from string) {
+	for i := range t.Outbox {
+		if t.Outbox[i].ID == id {
+			t.Outbox[i].Pending, t.Outbox[i].From = pending, from
+		}
 	}
 }
 
