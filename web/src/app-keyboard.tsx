@@ -1,7 +1,7 @@
 // The desktop keyboard: every key of the list, the thread, the decision card and the dialogs (the phone has touch
 // forms for each). A hook of the App in app.tsx; it takes plain objects.
 
-import { isTextTarget } from "./app-util.tsx";
+import { isTextTarget, takesActivateKey } from "./app-util.tsx";
 import { sessionStore } from "./prefs.ts";
 import { useEffect, useRef } from "preact/hooks";
 import {
@@ -92,8 +92,8 @@ export function useKeyboard(c: Pick<ReturnType<typeof useAppState>, "store" | "s
     if (mod || e.altKey) return;
 
     const el = e.target as HTMLElement | null;
-    // A focused button (the project chip) takes Enter and Space itself.
-    if ((k === "Enter" || k === " ") && el?.tagName === "BUTTON") return;
+    // Focused native controls (buttons, links, summaries, checkboxes, radios, interactive roles) own Enter and Space.
+    if (takesActivateKey(e.target, k)) return;
     if (isTextTarget(e.target)) {
       if (el?.dataset?.other && decision?.kind === "ask" && card && k === "Tab") {
         e.preventDefault();

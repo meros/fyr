@@ -2,8 +2,9 @@
 // is in a text field. Hooks of the App in app.tsx; each takes and returns plain objects.
 
 import { isTextTarget } from "./app-util.tsx";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Decision } from "./types.ts";
+import { createKeyGuard } from "./send-guard.ts";
 import { currentDecision } from "./decode.ts";
 import { markSent, setWindowFocus, shouldMarkSeen } from "./seen.ts";
 import { arrive } from "./arrived.ts";
@@ -85,46 +86,60 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
   const { api, cmds, view, cards, setCards, store, sel, sec, setArrival, mergeHost, threadsRef, decision, card, openThread } = c;
   const viewRef = useRef(view);
   viewRef.current = view;
-  const submit = async (d: Decision): Promise<boolean> => {
-    const cs = cards[d.id];
-    const send = cs ? submitOf(cs, d) : null;
-    if (!send || !view) return false;
-    return (await cmds.run("thread.answer", [view.id], answerArgs(d, send))) > 0;
-  };
-  /** V0.ask-cancel: close the card without answering; the agent hears why it has no answer. */
-  const cancel = async (d: Decision): Promise<boolean> => (view ? (await cmds.run("thread.cancelAsk", [view.id], { decisionId: d.id })) > 0 : false);
-  const allow = async (d: Decision, ok: boolean, changeText?: string): Promise<boolean> => {
-    if (!view) return false;
-    // V0.sensitive-pr: the yes to a sensitive merge asks first, with its reason, in the Merge dialog (V0.dialogs-review:
-    // the one every merge asks in).
-    const id = view.id;
-    const t = threadsRef.current[id];
-    // V0.workflow-scope: Fyr cannot merge it (the host refuses too); the card's yes is a link to GitHub, so 1 does nothing
-    if (ok && decisionGitHubMerge(t, d)) return false;
-    const why = ok ? decisionSensitive(t, d) : "";
-    const plain = async () => (await cmds.run("thread.answer", [id], allowArgs(d, ok, changeText))) > 0;
-    if (!why) return plain();
-    const args = (d.effect?.args ?? {}) as Record<string, unknown>;
-    const pr = t ? threadPrs(t).find((x) => x.url === args.pr) : undefined;
-    // The ask's change, for the PR's title where the thread's PR list does not have it: the dialog says the same
-    // about one merge wherever it starts.
-    const change = t?.changes.find((c) => c.id === args.change || (!!c.pr?.url && c.pr.url === args.pr));
-    const num = Number(/\/pull\/(\d+)/.exec(String(args.pr ?? ""))?.[1] ?? pr?.number ?? 0);
-    return mergeHost.ask({
-      number: num || undefined,
-      title: pr?.title ?? change?.pr?.title ?? change?.title,
-      repo: pr?.repo ?? change?.pr?.repo,
-      method: mergeMethod(args.method),
-      sha: typeof args.head === "string" ? args.head : undefined,
-      sensitive: why,
-      done: decisionDone(d) || undefined,
-      run: async () => {
-        if (!t) return "The thread is gone.";
-        const r = await api.command(t.hostId, "thread.answer", id, allowArgs(d, ok));
-        return r.ok ? null : (r.error ?? "The merge did not start.");
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const guard = useRef(createKeyGuard(setBusyIds)).current;
+  const submit = (d: Decision): Promise<boolean> =>
+    guard.run(
+      d.id,
+      async () => {
+        const cs = cards[d.id];
+        const send = cs ? submitOf(cs, d) : null;
+        if (!send || !view) return false;
+        return (await cmds.run("thread.answer", [view.id], answerArgs(d, send))) > 0;
       },
-    });
-  };
+      false,
+    );
+  /** V0.ask-cancel: close the card without answering; the agent hears why it has no answer. */
+  const cancel = (d: Decision): Promise<boolean> =>
+    guard.run(d.id, async () => (view ? (await cmds.run("thread.cancelAsk", [view.id], { decisionId: d.id })) > 0 : false), false);
+  const allow = (d: Decision, ok: boolean, changeText?: string): Promise<boolean> =>
+    guard.run(
+      d.id,
+      async () => {
+        if (!view) return false;
+        // V0.sensitive-pr: the yes to a sensitive merge asks first, with its reason, in the Merge dialog (V0.dialogs-review:
+        // the one every merge asks in).
+        const id = view.id;
+        const t = threadsRef.current[id];
+        // V0.workflow-scope: Fyr cannot merge it (the host refuses too); the card's yes is a link to GitHub, so 1 does nothing
+        if (ok && decisionGitHubMerge(t, d)) return false;
+        const why = ok ? decisionSensitive(t, d) : "";
+        const plain = async () => (await cmds.run("thread.answer", [id], allowArgs(d, ok, changeText))) > 0;
+        if (!why) return plain();
+        const args = (d.effect?.args ?? {}) as Record<string, unknown>;
+        const pr = t ? threadPrs(t).find((x) => x.url === args.pr) : undefined;
+        // The ask's change, for the PR's title where the thread's PR list does not have it: the dialog says the same
+        // about one merge wherever it starts.
+        const change = t?.changes.find((c) => c.id === args.change || (!!c.pr?.url && c.pr.url === args.pr));
+        const num = Number(/\/pull\/(\d+)/.exec(String(args.pr ?? ""))?.[1] ?? pr?.number ?? 0);
+        return mergeHost.ask({
+          number: num || undefined,
+          title: pr?.title ?? change?.pr?.title ?? change?.title,
+          repo: pr?.repo ?? change?.pr?.repo,
+          method: mergeMethod(args.method),
+          sha: typeof args.head === "string" ? args.head : undefined,
+          sensitive: why,
+          done: decisionDone(d) || undefined,
+          run: async () => {
+            if (!t) return "The thread is gone.";
+            const r = await api.command(t.hostId, "thread.answer", id, allowArgs(d, ok));
+            return r.ok ? null : (r.error ?? "The merge did not start.");
+          },
+        });
+      },
+      false,
+    );
+  const decisionBusy = !!decision && busyIds.has(decision.id);
 
   /** The one way both fronts change the open card: an updater on the card as it is now. */
   const onCard = (fn: (cs: CardState) => CardState) => {
@@ -176,8 +191,9 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
           setText: (text: string) => onCard((cs) => setOther(cs, decision, text)),
           submit: answerEnter,
           chosen: card.otherOpen,
+          busy: decisionBusy,
         }
       : null;
 
-  return { answers: { submit, cancel, allow }, onCard, submitAsk, nextNeeding, answerField };
+  return { answers: { submit, cancel, allow }, decisionBusy, onCard, submitAsk, nextNeeding, answerField };
 }

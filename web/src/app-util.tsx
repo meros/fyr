@@ -85,7 +85,7 @@ export function useViewportVars(on: boolean) {
 /** Events per page of a thread timeline. */
 export const PAGE = 400;
 
-export const params = new URLSearchParams(location.search);
+export const params = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
 
 export type Dialog = "new" | "snooze" | "picker" | "handover" | "settings" | null;
 export type Zone = "list" | "thread";
@@ -101,14 +101,4 @@ export function applyTheme(t: Theme) {
   storedSet("fyr.theme", t === "system" ? null : t);
 }
 
-export function isTextTarget(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  const tag = el.tagName;
-  if (tag === "TEXTAREA" || tag === "SELECT") return true;
-  if (tag === "INPUT") {
-    const type = (el as HTMLInputElement).type;
-    return type !== "checkbox" && type !== "radio" && type !== "button";
-  }
-  return el.isContentEditable;
-}
+export { isTextTarget, takesActivateKey } from "./keys.ts";

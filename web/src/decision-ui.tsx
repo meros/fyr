@@ -5,16 +5,23 @@
 // The phone differs in its stylesheet only (44 px targets, touch size) and in the one line under the buttons that
 // says what the secondary choices do, since it has no hover to show their titles.
 
-import type { ComponentChildren } from "preact";
+import { createContext, type ComponentChildren } from "preact";
+import { useContext, useState } from "preact/hooks";
 import { cardEnter, type ChoiceId, type DecisionChoice } from "./decision.ts";
 import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, type GitHubMerge } from "./workflow-scope.ts";
 import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
 import { Button, Kbd, cx } from "./ui/index.ts";
 
+/** True while an answer or cancel command for the open thread's decision is in flight (shared by desktop and phone). */
+export const DecisionPendingContext = createContext<boolean>(false);
+
 /** The buttons: the default first, then the others; a GitHub-only merge leads with its link and Check now. `open` marks
  *  Change… while its line is open. `phone`: no key hints (no keyboard), and the secondaries' words in one line under
  *  the row. */
-export function DecisionActions({ choices, github, open, phone, onChoose, onRefresh }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; onChoose(id: ChoiceId): void; onRefresh?(change: string): void }) {
+export function DecisionActions({ choices, github, open, phone, busy: busyProp, onChoose, onRefresh }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; busy?: boolean; onChoose(id: ChoiceId): void; onRefresh?(change: string): void }) {
+  const ctxBusy = useContext(DecisionPendingContext);
+  const busy = busyProp ?? ctxBusy;
+  const [picked, setPicked] = useState<ChoiceId | null>(null);
   const { checking, onOpenGitHub, onCheckNow } = useGitHubMergeRefresh(github, onRefresh);
   const canCheck = !!github?.change && !!onRefresh;
   const notes = phone
@@ -23,6 +30,11 @@ export function DecisionActions({ choices, github, open, phone, onChoose, onRefr
         ...choices.filter((c) => !c.primary && c.desc).map((c) => ({ label: c.label, desc: c.desc })),
       ]
     : [];
+  const choose = (id: ChoiceId) => {
+    if (busy) return;
+    if (id !== "change") setPicked(id);
+    onChoose(id);
+  };
   return (
     <div class="dec">
       <div class="runc-b dec-b">
@@ -54,12 +66,14 @@ export function DecisionActions({ choices, github, open, phone, onChoose, onRefr
             key={c.id}
             variant={c.danger ? "danger" : c.primary ? "primary" : "default"}
             size="sm"
+            loading={busy && picked === c.id}
+            disabled={busy}
             class={cx("btn sm dec-op", c.primary && "p", c.danger && "bad", c.id === "change" && "decl-op", open === c.id && "on")}
             data-choice={c.id}
             data-default={c.primary ? "" : undefined}
             aria-expanded={c.id === "change" ? open === "change" : undefined}
             title={c.desc || undefined}
-            onClick={() => onChoose(c.id)}
+            onClick={() => choose(c.id)}
           >
             <span class="a">{c.label}</span>
             {!phone && c.key && <Kbd>{c.primary ? `${c.key} ↵` : c.key}</Kbd>}

@@ -48,3 +48,36 @@ export function createSendDedupe<T>() {
     return p;
   };
 }
+
+/** Synchronous per-key in-flight guard for decision answers and action buttons: rapid double-taps
+ *  or key repeats on the same key are dropped immediately before a re-render disables the button. */
+export interface KeyGuard {
+  busy(key: string): boolean;
+  run<T>(key: string, fn: () => Promise<T>, fallback: T): Promise<T>;
+}
+
+export function createKeyGuard(onChange?: (active: ReadonlySet<string>) => void): KeyGuard {
+  const active = new Set<string>();
+  return {
+    busy: (key) => active.has(key),
+    async run(key, fn, fallback) {
+      if (active.has(key)) return fallback;
+      active.add(key);
+      onChange?.(new Set(active));
+      try {
+        return await fn();
+      } finally {
+        active.delete(key);
+        onChange?.(new Set(active));
+      }
+    },
+  };
+}
+
+/** True while `action` is currently in flight on `id` (or on any thread when `id` is omitted). */
+export function isCommandBusy(keys: ReadonlySet<string>, action: string, id?: string): boolean {
+  if (id !== undefined) return keys.has(`${action}:${id}`);
+  const prefix = `${action}:`;
+  for (const k of keys) if (k.startsWith(prefix)) return true;
+  return false;
+}

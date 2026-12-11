@@ -15,6 +15,8 @@ type NavDir = "fwd" | "back";
 
 type VTDoc = Document & { startViewTransition?: (cb: () => Promise<void> | void) => unknown };
 
+let navSeq = 0;
+
 /** Run a screen change inside a view transition that slides by direction. Without
  *  support, or with reduced motion, the change happens at once. */
 export function navTransition(dir: NavDir, update: () => void): void {
@@ -24,6 +26,7 @@ export function navTransition(dir: NavDir, update: () => void): void {
     update();
     return;
   }
+  const seq = ++navSeq;
   document.documentElement.dataset.nav = dir;
   const vt = doc.startViewTransition(async () => {
     update();
@@ -32,6 +35,11 @@ export function navTransition(dir: NavDir, update: () => void): void {
     // until the browser's 4 s timeout (found live: every phone screen change took 4 s).
     await new Promise<void>((r) => setTimeout(r, 0));
   }) as { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> } | undefined;
+  const clear = () => {
+    if (navSeq === seq) delete document.documentElement.dataset.nav;
+  };
+  if (vt?.finished) vt.finished.then(clear, clear);
+  else clear();
   // A newer screen change skips this transition; the update still ran, so the rejection is expected.
-  for (const p of [vt?.ready, vt?.finished, vt?.updateCallbackDone]) p?.catch(() => {});
+  for (const p of [vt?.ready, vt?.updateCallbackDone]) p?.catch(() => {});
 }

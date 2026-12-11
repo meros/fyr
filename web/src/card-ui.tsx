@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import type { Card } from "./card.ts";
 import { anchorGone, placePopover, type Box, type Side } from "./popover.ts";
+import { ghostOf, reducedMotion } from "./motion-ui.tsx";
 
 /** A card: the head and the verdict in its level's colour, the sentence, the groups of rows, the quiet last line. */
 export function CardView({ c, head = true }: { c: Card; /** false: the place around it already names it */ head?: boolean }) {
@@ -112,6 +113,13 @@ export function HoverCard({ at, place = "right", interactive = false, popRef, on
       window.removeEventListener("resize", later);
       window.visualViewport?.removeEventListener("resize", later);
       window.visualViewport?.removeEventListener("scroll", later);
+      if (!reducedMotion() && el.isConnected && el.style.visibility !== "hidden" && typeof el.animate === "function") {
+        const g = ghostOf(el);
+        g.style.animation = "none";
+        document.body.appendChild(g);
+        const done = () => g.remove();
+        g.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.98 }], { duration: 90, easing: "ease-in", fill: "forwards" }).finished.then(done, done);
+      }
     };
   }, [place, ref]);
   return createPortal(
@@ -174,8 +182,16 @@ export function useHover(edge?: string): { at: (() => DOMRect | null) | null; cl
   };
   const focus = (e: Event) => {
     if (lastPointer === "touch" || lastPointer === "pen") return;
+    const target = e.currentTarget as HTMLElement;
+    let visible = lastPointer === "key";
+    try {
+      visible = target.matches(":focus-visible");
+    } catch {
+      /* fallback to lastPointer === "key" */
+    }
+    if (!visible) return;
     clearTimeout(timer.current);
-    setEl(e.currentTarget as HTMLElement);
+    setEl(target);
   };
   return { at, close, bind: { onMouseEnter: enter, onMouseLeave: close, onFocus: focus, onBlur: close } };
 }
@@ -198,6 +214,8 @@ export function usePopoverDismiss(open: boolean, refs: RefObject<HTMLElement | n
       e.stopPropagation();
       e.preventDefault();
       live.current();
+      const anchor = refs[0]?.current;
+      if (anchor?.isConnected) anchor.focus();
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey, true);

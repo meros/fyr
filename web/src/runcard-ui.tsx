@@ -12,6 +12,7 @@ import { sameAsRunCard } from "./decision.ts";
 import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, Chip, CodeWell, cx } from "./ui/index.ts";
+import { reducedMotion } from "./motion-ui.tsx";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
 
@@ -97,8 +98,18 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
   const ask = useAsk();
   const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState<null | "run" | "stop" | "dismiss">(null);
   const out = all ? { text: l.output.replace(/\n$/, ""), hidden: 0 } : foldOutput(l.output);
-  const onPress = () => void pressRunCard(o, l.state, { host }, ask, onRun);
+  const runBusy = async (kind: "run" | "stop" | "dismiss", fn: () => unknown) => {
+    if (busy !== null) return;
+    setBusy(kind);
+    try {
+      await Promise.resolve(fn());
+    } finally {
+      setBusy(null);
+    }
+  };
+  const onPress = () => void runBusy("run", () => pressRunCard(o, l.state, { host }, ask, onRun));
   const tone = l.state === "ok" ? "ok" : l.state === "failed" ? "err" : l.state === "running" ? "info" : "beam";
   const prog = l.state === "fresh" ? "idle" : l.state;
   // V0.one-decision: while the card waits in the dock, the conversation holds one line that points at it, not a second
@@ -135,8 +146,8 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
       <CardFooter class="runc-b">
           {l.state === "running" ? (
             <>
-              <Button variant="danger" size="sm" class="btn sm bad" onClick={() => onRun("action.stop", stopArgs(o))}>
-                Stop
+              <Button variant="danger" size="sm" loading={busy === "stop"} disabled={busy !== null} class="btn sm bad" onClick={() => void runBusy("stop", () => onRun("action.stop", stopArgs(o)))}>
+                {busy === "stop" ? "Stopping…" : "Stop"}
               </Button>
               <CopyCmd text={copyText(o)} />
             </>
@@ -144,20 +155,20 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
             <>
               {/* V0.run-card-rerun: a succeeded card moves Run again out of the first slot, quiets it and confirms before re-running. */}
               <CopyCmd text={copyText(o)} />
-              <Button size="sm" class="btn sm" onClick={() => onRun("action.dismiss", dismissArgs(o))}>
+              <Button size="sm" loading={busy === "dismiss"} disabled={busy !== null} class="btn sm" onClick={() => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o)))}>
                 {l.close}
               </Button>
-              <Button variant="ghost" size="sm" class="btn sm used" disabled={!!l.runOff} title={l.runOff ?? "Already succeeded; confirms before running again"} onClick={onPress}>
+              <Button variant="ghost" size="sm" loading={busy === "run"} class="btn sm used" disabled={!!l.runOff || busy !== null} title={l.runOff ?? "Already succeeded; confirms before running again"} onClick={onPress}>
                 {l.run}
               </Button>
             </>
           ) : (
             <>
-              <Button variant={l.state === "fresh" ? "primary" : "default"} size="sm" class={cx("btn sm", l.state === "fresh" && "p")} disabled={!!l.runOff} title={l.runOff ?? undefined} onClick={onPress}>
+              <Button variant={l.state === "fresh" ? "primary" : "default"} size="sm" loading={busy === "run"} class={cx("btn sm", l.state === "fresh" && "p")} disabled={!!l.runOff || busy !== null} title={l.runOff ?? undefined} onClick={onPress}>
                 {l.run}
               </Button>
               <CopyCmd text={copyText(o)} />
-              <Button size="sm" class="btn sm" onClick={() => onRun("action.dismiss", dismissArgs(o))}>
+              <Button size="sm" loading={busy === "dismiss"} disabled={busy !== null} class="btn sm" onClick={() => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o)))}>
                 {l.close}
               </Button>
             </>
@@ -174,6 +185,7 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
 export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; more: number; onRun: Run; onShow(id: string): void; chip?: boolean }) {
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
   const ask = useAsk();
+  const [busy, setBusy] = useState<null | "run" | "dismiss">(null);
   return (
     <Card as="section" tone="beam" elevation="float" class={cx("ask dockrun", chip && "chiprun", o.root && "root")} aria-label={`${l.title}: ${l.why}`}>
       <CardHeader raw class="ah">
@@ -194,17 +206,32 @@ export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t
           <Button
             variant="primary"
             size="sm"
+            loading={busy === "run"}
             class="btn sm p"
-            disabled={!!l.runOff}
+            disabled={!!l.runOff || busy !== null}
             title={l.runOff ?? undefined}
             onClick={() => {
-              void pressRunCard(o, l.state, { host }, ask, onRun).then((sent) => sent && onShow(o.id));
+              if (busy !== null) return;
+              setBusy("run");
+              void pressRunCard(o, l.state, { host }, ask, onRun)
+                .then((sent) => sent && onShow(o.id))
+                .finally(() => setBusy(null));
             }}
           >
             {l.run}
           </Button>
           <CopyCmd text={copyText(o)} />
-          <Button size="sm" class="btn sm" onClick={() => onRun("action.dismiss", dismissArgs(o))}>
+          <Button
+            size="sm"
+            loading={busy === "dismiss"}
+            disabled={busy !== null}
+            class="btn sm"
+            onClick={() => {
+              if (busy !== null) return;
+              setBusy("dismiss");
+              void Promise.resolve(onRun("action.dismiss", dismissArgs(o))).finally(() => setBusy(null));
+            }}
+          >
             {l.close}
           </Button>
         </div>
@@ -218,7 +245,7 @@ export function showCard(id: string, tab: string, setTab: (tab: string) => void)
   // The card may not stand yet (a chip's card shows once its run begins): look again for up to 3 s.
   const go = (tries: number) => {
     const el = document.getElementById(cardDomId(id));
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (el) el.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
     else if (tries > 0) setTimeout(() => go(tries - 1), 100);
   };
   if (tab !== "conv") setTab("conv");
@@ -297,11 +324,17 @@ export function NextSteps() {
   const c = useContext(RunCards);
   const ask = useAsk();
   const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   if (!c) return null;
   const { prompts, runs } = chips(c.t);
   const done = settleChip(c.t); // V0.settle-request
   if (!prompts.length && !runs.length && !done) return null;
   const opened = runs.find((o) => o.id === open);
+  const runChip = (key: string, fn: () => unknown) => {
+    if (busy !== null) return;
+    setBusy(key);
+    void Promise.resolve(fn()).finally(() => setBusy(null));
+  };
   return (
     <div class="nsteps" role="group" aria-label="Next steps">
       <div class="ui-offers nsteps-b">
@@ -311,11 +344,13 @@ export function NextSteps() {
             variant="soft"
             tone="accent"
             class="nstep settle"
+            disabled={busy !== null}
+            aria-busy={busy === "settle" || undefined}
             title="The agent says the work is done. Settle takes the thread out of the inbox."
-            onClick={() => void c.onRun("thread.settle")}
+            onClick={() => runChip("settle", () => c.onRun("thread.settle"))}
           >
             <span aria-hidden="true">✓ </span>
-            {done.label}
+            {busy === "settle" ? "Settling…" : done.label}
           </Chip>
         )}
         {prompts.map((o) => (
@@ -324,10 +359,12 @@ export function NextSteps() {
             raw
             variant="outline"
             class="nstep"
+            disabled={busy !== null}
+            aria-busy={busy === o.id || undefined}
             title={o.prompt ?? o.label}
-            onClick={() => void press("thread", o, c.t.cwd, ask, c.onRun as (a: string, args?: Record<string, unknown>) => void)}
+            onClick={() => runChip(o.id, () => press("thread", o, c.t.cwd, ask, c.onRun as (a: string, args?: Record<string, unknown>) => void))}
           >
-            {o.label}
+            {busy === o.id ? "Sending…" : o.label}
           </Chip>
         ))}
         {runs.map((o) => (
@@ -341,7 +378,7 @@ export function NextSteps() {
             title={o.command}
             onClick={() => setOpen(open === o.id ? null : o.id)}
           >
-            <span aria-hidden="true">▸ </span>
+            <span class={`chev${open === o.id ? " open" : ""}`} aria-hidden="true">▸</span>{" "}
             {o.why ?? o.label}
           </Chip>
         ))}

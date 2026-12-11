@@ -89,3 +89,8 @@ export function targetAt(el: Element | null, selection: string, threads: Record<
   if (t) return { kind: "thread", t };
   return { kind: "none" };
 }
+
+/** Whether a dropdown menu wrapper should swallow keydown propagation to global shortcuts. */
+export function shouldStopMenuKey(open: boolean): boolean {
+  return open;
+}

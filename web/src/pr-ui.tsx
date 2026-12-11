@@ -11,6 +11,8 @@ import { relTime } from "./format.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { StateIcon } from "./icons.tsx";
 import { useMerge } from "./merge-ui.tsx";
+import { SlideMark } from "./motion-ui.tsx";
+import { stepTabIndex } from "./host-tabs.ts";
 
 
 interface PrViewProps {
@@ -23,7 +25,7 @@ interface PrViewProps {
   now: number;
   /** sends an owner message to the thread (thread.send); resolves true when it was accepted */
   onSend(text: string): Promise<boolean>;
-  onDismiss(url: string): void;
+  onDismiss(url: string): unknown;
   /** opens the Changes tab */
   onChanges(): void;
   phone?: boolean;
@@ -39,10 +41,23 @@ export function PrView(p: PrViewProps) {
   const multiRepo = hasMultipleRepos(prs);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; fail?: boolean } | null>(null);
   const askMerge = useMerge();
   const gen = useRef(0);
   const later = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swRef = useRef<HTMLDivElement>(null);
+  const onSwKeyDown = (e: KeyboardEvent) => {
+    const idx = prs.findIndex((item) => item.url === pr.url);
+    const next = stepTabIndex(prs.length, idx < 0 ? 0 : idx, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    p.onSelect(prs[next].url);
+    swRef.current?.querySelectorAll<HTMLButtonElement>(".prv-swb")?.[next]?.focus();
+  };
 
   const fetchDetail = (fresh: boolean) => {
     const g = ++gen.current;
@@ -102,9 +117,15 @@ export function PrView(p: PrViewProps) {
     return null;
   };
 
-  const ask = async (text: string, what: string) => {
-    const ok = await p.onSend(text);
-    setNote(ok ? { text: `Sent to the agent: ${what}.` } : { text: "The message was not sent.", fail: true });
+  const ask = async (key: string, text: string, what: string) => {
+    if (asking !== null) return;
+    setAsking(key);
+    try {
+      const ok = await p.onSend(text);
+      setNote(ok ? { text: `Sent to the agent: ${what}.` } : { text: "The message was not sent.", fail: true });
+    } finally {
+      setAsking(null);
+    }
   };
 
   const d = load.kind === "ok" ? load.d : null;
@@ -125,7 +146,8 @@ export function PrView(p: PrViewProps) {
   return (
     <div class={`prv${p.phone ? " ph" : ""}`}>
       {prs.length > 1 && (
-        <div class="prv-sw" role="tablist" aria-label="Pull requests">
+        <div class="prv-sw" role="tablist" aria-label="Pull requests" ref={swRef} onKeyDown={onSwKeyDown}>
+          <SlideMark at={pr.url} />
           {prs.map((item) => {
             const chip = prChip(item);
             const on = item.url === pr.url;
@@ -136,6 +158,7 @@ export function PrView(p: PrViewProps) {
                 type="button"
                 role="tab"
                 aria-selected={on}
+                tabIndex={on ? 0 : -1}
                 class={`prv-swb ${chip.cls}${on ? " on" : ""}`}
                 title={chip.title}
                 onClick={() => p.onSelect(item.url)}
@@ -191,23 +214,49 @@ export function PrView(p: PrViewProps) {
           </button>
         )}
         {open && groups.failed.length > 0 && (
-          <button class="btn" disabled={!isAvailable(t, "pr.rerunFailed")} title={unavailableReason(t, "pr.rerunFailed") ?? "Re-run the failed workflow runs of the head commit"} onClick={() => void run("pr.rerunFailed", { pr: pr.url }, "Re-running the failed checks. The result shows in the conversation.")}>
-            Re-run failed
+          <button
+            class={`btn${rerunning ? " busy" : ""}`}
+            disabled={!isAvailable(t, "pr.rerunFailed") || rerunning}
+            aria-busy={rerunning || undefined}
+            title={rerunning ? "Re-running failed checks…" : (unavailableReason(t, "pr.rerunFailed") ?? "Re-run the failed workflow runs of the head commit")}
+            onClick={() => {
+              if (rerunning) return;
+              setRerunning(true);
+              void run("pr.rerunFailed", { pr: pr.url }, "Re-running the failed checks. The result shows in the conversation.").finally(() => setRerunning(false));
+            }}
+          >
+            {rerunning ? "Re-running…" : "Re-run failed"}
           </button>
         )}
         <a class="btn" href={pr.url} target="_blank" rel="noopener noreferrer">
           Open on GitHub
         </a>
         {done && isAvailable(t, "thread.dismissPR") && (
-          <button class="btn" title="The thread goes on; this PR is no longer shown" onClick={() => p.onDismiss(pr.url)}>
-            Dismiss PR
+          <button
+            class={`btn${dismissing ? " busy" : ""}`}
+            disabled={dismissing}
+            aria-busy={dismissing || undefined}
+            title={dismissing ? "Dismissing PR…" : "The thread goes on; this PR is no longer shown"}
+            onClick={() => {
+              if (dismissing) return;
+              setDismissing(true);
+              void Promise.resolve(p.onDismiss(pr.url)).finally(() => setDismissing(false));
+            }}
+          >
+            {dismissing ? "Dismissing…" : "Dismiss PR"}
           </button>
         )}
       </div>
       {open && mergeReason && mergeReason !== status.text && <div class="prv-why">Merge is off: {mergeReason}.</div>}
       {note && <div class={`prv-note${note.fail ? " fail" : ""}`}>{note.text}</div>}
 
-      {load.kind === "loading" && <div class="prv-empty">Loading the PR from GitHub…</div>}
+      {load.kind === "loading" && (
+        <div class="skel-list" role="status" aria-label="Loading the PR from GitHub">
+          <div class="skel-row"><span class="skel-bar w60" /><span class="skel-bar w20" /></div>
+          <div class="skel-row"><span class="skel-bar w45" /><span class="skel-bar w25" /></div>
+          <div class="skel-row"><span class="skel-bar w70" /><span class="skel-bar w15" /></div>
+        </div>
+      )}
       {load.kind === "error" && (
         <div class="prv-empty fail">
           PR details could not be loaded: {load.error}
@@ -216,7 +265,7 @@ export function PrView(p: PrViewProps) {
       )}
       {d && (
         <>
-          <Checks groups={groups} state={d.state} now={p.now} sendReason={sendReason} onAsk={(c) => void ask(fixCheckMessage(c), `fix ${c.name}`)} />
+          <Checks groups={groups} state={d.state} now={p.now} sendReason={sendReason} asking={asking} onAsk={(c, key) => void ask(key, fixCheckMessage(c), `fix ${c.name}`)} />
           {d.reviews && d.reviews.length > 0 && (
             <section class="prv-sec">
               <h3>Reviews</h3>
@@ -232,7 +281,7 @@ export function PrView(p: PrViewProps) {
               </ul>
             </section>
           )}
-          <Threads threads={d.threads} error={d.threadsError} now={p.now} sendReason={sendReason} onAsk={() => void ask(reviewMessage(d.threads), d.threads.length === 1 ? "address 1 review comment" : `address ${d.threads.length} review comments`)} />
+          <Threads threads={d.threads} error={d.threadsError} now={p.now} sendReason={sendReason} asking={asking} onAsk={() => void ask("reviews", reviewMessage(d.threads), d.threads.length === 1 ? "address 1 review comment" : `address ${d.threads.length} review comments`)} />
           {d.labels && d.labels.length > 0 && (
             <section class="prv-sec">
               <h3>Labels</h3>
@@ -283,7 +332,7 @@ function CheckRow({ c, now, children }: { c: PrCheck; now: number; children?: an
   );
 }
 
-function Checks({ groups, state, now, sendReason, onAsk }: { groups: ReturnType<typeof groupChecks>; state?: string; now: number; sendReason?: string; onAsk(c: PrCheck): void }) {
+function Checks({ groups, state, now, sendReason, asking, onAsk }: { groups: ReturnType<typeof groupChecks>; state?: string; now: number; sendReason?: string; asking: string | null; onAsk(c: PrCheck, key: string): void }) {
   const [showPassed, setShowPassed] = useState(false);
   const rest = [...groups.passed, ...groups.skipped];
   const total = groups.failed.length + groups.running.length + rest.length;
@@ -299,15 +348,18 @@ function Checks({ groups, state, now, sendReason, onAsk }: { groups: ReturnType<
     <section class="prv-sec">
       <h3>{sec.heading}</h3>
       <ul class={`prv-cks${sec.history ? " history" : ""}`}>
-        {groups.failed.map((c) => (
-          <CheckRow key={`f${c.workflow}/${c.name}`} c={c} now={now}>
-            {!sec.history && (
-              <button class="prv-ask" disabled={!!sendReason} title={sendReason ?? "Sends a message to the agent with the check's link"} onClick={() => onAsk(c)}>
-                Ask the agent to fix this check
-              </button>
-            )}
-          </CheckRow>
-        ))}
+        {groups.failed.map((c) => {
+          const key = `f${c.workflow}/${c.name}`;
+          return (
+            <CheckRow key={key} c={c} now={now}>
+              {!sec.history && (
+                <button class="prv-ask" disabled={!!sendReason || asking !== null} aria-busy={asking === key || undefined} title={sendReason ?? "Sends a message to the agent with the check's link"} onClick={() => onAsk(c, key)}>
+                  {asking === key ? "Sending…" : "Ask the agent to fix this check"}
+                </button>
+              )}
+            </CheckRow>
+          );
+        })}
         {groups.running.map((c) => (
           <CheckRow key={`r${c.workflow}/${c.name}`} c={c} now={now} />
         ))}
@@ -318,7 +370,7 @@ function Checks({ groups, state, now, sendReason, onAsk }: { groups: ReturnType<
                 <StateIcon state="settled" size={14} />
               </span>
               <span>
-                {passedLabel(groups)} {showPassed ? "▾" : "▸"}
+                {passedLabel(groups)} <span class={`prv-chev${showPassed ? " open" : ""}`} aria-hidden="true">▸</span>
               </span>
             </button>
           </li>
@@ -329,7 +381,7 @@ function Checks({ groups, state, now, sendReason, onAsk }: { groups: ReturnType<
   );
 }
 
-function Threads({ threads, error, now, sendReason, onAsk }: { threads: PrThread[]; error?: string; now: number; sendReason?: string; onAsk(): void }) {
+function Threads({ threads, error, now, sendReason, asking, onAsk }: { threads: PrThread[]; error?: string; now: number; sendReason?: string; asking: string | null; onAsk(): void }) {
   const api = useApi();
   const files = useMemo(() => threadsByFile(threads), [threads]);
   const [open, setOpen] = useState<Set<string>>(() => new Set(threads.length <= 3 ? files.map((f) => f.path) : []));
@@ -350,8 +402,8 @@ function Threads({ threads, error, now, sendReason, onAsk }: { threads: PrThread
   return (
     <section class="prv-sec">
       <h3>{threads.length === 1 ? "1 unresolved review comment" : `${threads.length} unresolved review comments`}</h3>
-      <button class="btn prv-askall" disabled={!!sendReason} title={sendReason ?? "Sends one message that lists every comment"} onClick={onAsk}>
-        {reviewAskLabel(threads.length)}
+      <button class={`btn prv-askall${asking === "reviews" ? " busy" : ""}`} disabled={!!sendReason || asking !== null} aria-busy={asking === "reviews" || undefined} title={sendReason ?? "Sends one message that lists every comment"} onClick={onAsk}>
+        {asking === "reviews" ? "Sending…" : reviewAskLabel(threads.length)}
       </button>
       <div class="prv-files">
         {files.map((f) => (
@@ -359,7 +411,7 @@ function Threads({ threads, error, now, sendReason, onAsk }: { threads: PrThread
             <button class="prv-fh" aria-expanded={open.has(f.path)} onClick={() => toggle(f.path)} title={f.path}>
               <span class="prv-fp ell">{f.path}</span>
               <span class="prv-fc">{f.threads.length}</span>
-              <span class="prv-chev">{open.has(f.path) ? "▾" : "▸"}</span>
+              <span class={`prv-chev${open.has(f.path) ? " open" : ""}`} aria-hidden="true">▸</span>
             </button>
             {open.has(f.path) &&
               f.threads.map((th, i) => (

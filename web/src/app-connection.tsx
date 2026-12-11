@@ -218,16 +218,24 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
 
   // Threads whose timeline has older events on the host (API v0 paging).
   const [earlier, setEarlier] = useState<Record<string, boolean>>({});
-  const loadEarlier = (id: string) => {
+  const earlierBusy = useRef(new Set<string>());
+  const loadEarlier = (id: string): Promise<void> => {
+    if (earlierBusy.current.has(id)) return Promise.resolve();
     const first = store.events[id]?.[0]?.seq;
     const host = hostOfId(id);
-    if (!first || !host) return;
+    if (!first || !host) return Promise.resolve();
+    earlierBusy.current.add(id);
     // A page that cannot be read leaves the timeline as it is; the button is there to press again.
-    void api.eventsBefore(host, id, first, PAGE).then((r) => {
-      if (!r.ok) return;
-      setEarlier((m) => ({ ...m, [id]: r.data.length >= PAGE }));
-      setStore((s) => mergeEvents(s, id, r.data));
-    });
+    return api
+      .eventsBefore(host, id, first, PAGE)
+      .then((r) => {
+        if (!r.ok) return;
+        setEarlier((m) => ({ ...m, [id]: r.data.length >= PAGE }));
+        setStore((s) => mergeEvents(s, id, r.data));
+      })
+      .finally(() => {
+        earlierBusy.current.delete(id);
+      });
   };
 
   // Load the open thread's events; after a reconnect fetch what was missed.
