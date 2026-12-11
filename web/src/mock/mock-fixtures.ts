@@ -111,7 +111,19 @@ export function fullFixture(now: number): Fixture {
                   "Write an architecture decision record in docs/decisions/ and a spec change note for the per-project approval design we discussed, including lightweight model defaults, timeout handling, fallback rules when a check is uncertain, and how a declined card reads in the inbox once the agent moves on.",
               },
             }
-          : {
+          : approvalKind === "rule"
+            ? {
+                // V0.approval-rule-suggest: an escalated approval of a shape the owner allowed five times in a row
+                id: "d_appr",
+                kind: "approval",
+                createdAt: iso(now - 4 * 60_000),
+                agent: "",
+                tool: "Bash",
+                input: { command: "gh-local-mark review --pr 4170 --result pass", cwd: "/home/owner/src/acme/web" },
+                judgeNote: "self-attested review result that could gate merge",
+                shape: { key: "gh-local-mark review", rule: "Allow `gh-local-mark review` with any further arguments when it runs alone (not chained, piped or redirected), only inside the sandbox." },
+              }
+            : {
               id: "d_appr",
               kind: "approval",
               createdAt: iso(now - 4 * 60_000),

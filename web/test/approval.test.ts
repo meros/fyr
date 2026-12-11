@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatApproval, MAX_CMD_LINES } from "../src/approval.ts";
+import { formatApproval, MAX_CMD_LINES, ruleOffer, RULE_SUGGEST_AFTER } from "../src/approval.ts";
 import { buildConversation, pace } from "../src/conversation.ts";
 
 test("formatApproval omits duplicate CommandLine and lifts BypassSandbox", () => {
@@ -71,4 +71,21 @@ test("decision.autoApproved builds a quiet note that folds with process work", (
   // Under default calm pacing, the note folds together with the tool call.
   const entries = pace(items);
   assert.ok(entries.some((e) => e.kind === "fold" && e.items.some((i) => i.kind === "note")));
+});
+
+// SPEC 0.5 V0.approval-rule-suggest (3): the offer mirrors core.Project.SuggestsRule.
+test("ruleOffer offers the line after five allows in a row, until added, dismissed or already in the rules", () => {
+  const rule = "Allow `gh-local-mark review` with any further arguments when it runs alone (not chained, piped or redirected), only inside the sandbox.";
+  const d = { kind: "approval" as const, shape: { key: "gh-local-mark review", rule } };
+  const p = (allows: number, closed?: "added" | "dismissed", approvalRules?: string) => ({ ruleTally: { "gh-local-mark review": { allows, closed } }, approvalRules });
+  assert.equal(ruleOffer(d, p(RULE_SUGGEST_AFTER - 1)), null);
+  assert.deepEqual(ruleOffer(d, p(RULE_SUGGEST_AFTER)), { key: "gh-local-mark review", words: "gh-local-mark review", outside: false, rule, allows: RULE_SUGGEST_AFTER });
+  assert.equal(ruleOffer(d, p(9, "dismissed")), null);
+  assert.equal(ruleOffer(d, p(9, "added")), null);
+  assert.equal(ruleOffer(d, p(9, undefined, `x\n${rule}`)), null);
+  assert.equal(ruleOffer({ kind: "approval" }, p(9)), null);
+  assert.equal(ruleOffer(d, undefined), null);
+  const out = ruleOffer({ kind: "approval", shape: { key: "gh-local-mark review +outside", rule: "r" } }, { ruleTally: { "gh-local-mark review +outside": { allows: 5 } } });
+  assert.equal(out?.words, "gh-local-mark review");
+  assert.equal(out?.outside, true);
 });

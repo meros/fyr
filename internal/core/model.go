@@ -387,8 +387,11 @@ type Decision struct {
 	Agent     string       `json:"agent,omitempty"` // which subagent asked, when known
 	// JudgeNote is the approval judge's short reason when it escalated a
 	// tool call to the owner (V0.tool-approval-judge).
-	JudgeNote string     `json:"judgeNote,omitempty"`
-	Effect    *EffectReq `json:"effect,omitempty"`
+	JudgeNote string `json:"judgeNote,omitempty"`
+	// Shape is the command shape of an approval the judge escalated
+	// (V0.approval-rule-suggest): the owner's answer counts for it.
+	Shape  *RuleShape `json:"shape,omitempty"`
+	Effect *EffectReq `json:"effect,omitempty"`
 	// Async: the agent asked with Fyr's ask tool (V0.ask-tool) and is not
 	// waiting in a tool call: the question does not need the process, and
 	// the answer reaches the agent as a notice.

@@ -1,5 +1,6 @@
 // The docked decision card (V0.27, V0.readable-approvals): effect and approval bodies, the question card.
 import { approvalView } from "./approval-view.ts";
+import type { RuleOfferText } from "./approval.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
@@ -27,6 +28,9 @@ interface CardProps {
   onRefresh?(change: string): void;
   /** U15: send the answers of an ask card */
   onSubmitAsk?(d: Decision): void;
+  /** V0.approval-rule-suggest: the approval-rule line Fyr offers beside this approval, and the owner's press on it */
+  offer?: RuleOfferText | null;
+  onRule?(key: string, accept: boolean): unknown;
   /** V0.ask-cancel: close the card without an answer */
   onCancelAsk?(d: Decision): void;
   /** the thread's PR, to name it in a merge card */
@@ -144,6 +148,43 @@ export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host
   );
 }
 
+/** V0.approval-rule-suggest: after the owner allowed one command shape five times in a row, the line Fyr would add to
+ *  the project's approval rules, beside the approval on desktop and phone alike. Nothing changes until a press: Add rule
+ *  appends the line, Not this stops the offer for that shape; the approval still waits for Allow or Deny. It appears
+ *  only inside the card the owner already has and never takes the focus (V0.no-interrupt). */
+export function RuleOffer({ offer, onRule, phone }: { offer: RuleOfferText; onRule(key: string, accept: boolean): unknown; phone?: boolean }) {
+  const [busy, setBusy] = useState<{ key: string; accept: boolean } | null>(null);
+  const pending = busy && busy.key === offer.key ? busy : null;
+  const press = async (accept: boolean) => {
+    if (pending) return;
+    setBusy({ key: offer.key, accept });
+    try {
+      await onRule(offer.key, accept);
+    } finally {
+      setBusy(null);
+    }
+  };
+  // Touch size on the phone (no hover, a thumb): its buttons are the phone's 44 px ones.
+  const size = phone ? "md" : "xs";
+  return (
+    <div class={cx("rule-offer", phone && "m-rule-offer")} role="group" aria-label="Suggested approval rule">
+      <div class="ro-head">
+        You allowed <code>{offer.words}</code>
+        {offer.outside ? " outside the sandbox" : ""} {offer.allows} times in a row. Add this line to the project's approval rules?
+      </div>
+      <CodeWell class="ro-line">{offer.rule}</CodeWell>
+      <div class="ro-acts">
+        <Button size={size} variant="default" loading={pending?.accept === true} disabled={!!pending} onClick={() => void press(true)}>
+          Add rule
+        </Button>
+        <Button size={size} variant="ghost" loading={pending?.accept === false} disabled={!!pending} onClick={() => void press(false)}>
+          Not this
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function DecisionCard(p: CardProps) {
   const { d } = p;
   const busy = useContext(DecisionPendingContext);
@@ -180,6 +221,7 @@ export function DecisionCard(p: CardProps) {
           {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
           {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
         </div>
+        {a && p.offer && p.onRule && <RuleOffer offer={p.offer} onRule={p.onRule} />}
         <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} busy={busy} onChoose={choose} onRefresh={p.onRefresh} />
         {change && <ChangeLine value={change.text} busy={busy} onInput={(text) => setChg({ id: d.id, text })} onSend={() => !busy && p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
       </CardBody>

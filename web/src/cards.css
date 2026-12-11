@@ -357,3 +357,11 @@ html.list-resizing iframe{pointer-events:none}
 .m-eff .mb-row{font-size:var(--fs-15)}
 .m-eff .mb-hunk summary{min-height:44px}
 .m-eff .mb-shot img{max-height:300px}
+/* V0.approval-rule-suggest: the approval-rule line Fyr offers beside an approval, desktop and phone */
+.rule-offer{margin:8px 0 10px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--ui-radius-s);display:flex;flex-direction:column;gap:8px}
+.rule-offer .ro-head{font:var(--t-copy);color:var(--ink-muted);overflow-wrap:anywhere}
+.rule-offer .ro-head code{font:var(--t-mono-l);color:var(--ink)}
+.rule-offer pre.ro-line{margin:0;padding:8px 12px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-mono-l);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.rule-offer .ro-acts{display:flex;gap:8px;flex-wrap:wrap}
+.m-rule-offer{margin:4px 0 12px}
+.m-rule-offer .ro-head{font-size:var(--fs-14);line-height:20px}
