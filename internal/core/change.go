@@ -52,6 +52,8 @@ type Change struct {
 	// main is the tree it tested (V0.fresh-ci). The thread DTO adds ciStale
 	// after it (api.ChangeView).
 	TrainFresh *TrainFresh `json:"trainFresh,omitempty"`
+	// TrainTold: the heads Fyr woke the agent on about a train (V0.train-notice-wake).
+	TrainTold TrainTold `json:"trainTold,omitzero"`
 	// PR is the code change's pull request as GitHub last reported it (#32);
 	// its "pr" evidence is the link the Changes board shows.
 	PR *PR `json:"pr,omitempty"`

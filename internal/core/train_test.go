@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -290,4 +291,92 @@ func TestLeavingInFlightDropsObservedTrain(t *testing.T) {
 			}
 		}
 	})
+}
+
+// V0.train-notice-wake (#995): a member that passes a train with no merge
+// ask open is woken once to ask again on that head; one with an ask open is
+// not. A member left out for a conflict wakes its agent at most once per
+// head, and not when an open merge ask or a conflict fact tells it already.
+func TestTrainNoticeWakesOnlyWithSomethingToDo(t *testing.T) {
+	t.Parallel()
+	const head = "aaa1111bbbb2222"
+	pass := func(train string) TrainObservedArgs {
+		return TrainObservedArgs{PR: fprURL, Head: head, Status: CondOK, Reason: "passed in merge train " + train}
+	}
+	left := func(train string) TrainObservedArgs {
+		return TrainObservedArgs{PR: fprURL, Head: head, Status: CondFail, Conflict: true,
+			Reason: "conflicts with main or with an earlier PR of merge train " + train + ", so the train left it out"}
+	}
+	train := func(t *testing.T, th *Thread, a TrainObservedArgs) (*Thread, Result) {
+		t.Helper()
+		th.Feed.Queue = nil
+		return fstep(t, th, Input{Source: Observer(ObsHost), Kind: KindTrainObserved, Args: a}, ct0)
+	}
+	open := func(t *testing.T, checks Checks) *Thread {
+		t.Helper()
+		th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: checks, Head: head, FailedChecks: failed(checks)}, ct0)
+		return th
+	}
+	withAsk := func(th *Thread) *Thread {
+		th.HeldAsks = []Decision{{ID: "d_1", Kind: DecisionEffect, Effect: &EffectReq{Action: FyrMerge,
+			Args: map[string]any{"change": th.Changes[0].ID, "pr": fprURL, "head": head}}}}
+		return th
+	}
+
+	t.Run("pass without an ask wakes once", func(t *testing.T) {
+		th := open(t, ChecksFail)
+		th, res := train(t, th, pass("train-1"))
+		n := queued(t, th, "train:"+th.Changes[0].ID)
+		if n.Urgency != Wake || !wakes(res) || !strings.Contains(n.What, "ask for the merge again") || !strings.Contains(n.What, "gh run rerun") {
+			t.Fatalf("pass without an ask: %+v wakes=%v", n, wakes(res))
+		}
+		th, res = train(t, th, pass("train-2"))
+		if wakes(res) {
+			t.Fatalf("a second pass on the same head woke again: %+v", th.Feed.Queue)
+		}
+	})
+	t.Run("pass with an ask does not wake", func(t *testing.T) {
+		th := withAsk(open(t, ChecksPending))
+		th, res := train(t, th, pass("train-1"))
+		if wakes(res) {
+			t.Fatalf("pass with an open ask woke: %+v", th.Feed.Queue)
+		}
+	})
+	t.Run("left out wakes once per head", func(t *testing.T) {
+		th := open(t, ChecksPending)
+		th, res := train(t, th, left("train-1"))
+		if n := queued(t, th, "train:"+th.Changes[0].ID); n.Urgency != Wake || !wakes(res) {
+			t.Fatalf("first left-out: %+v wakes=%v", n, wakes(res))
+		}
+		th, res = train(t, th, left("train-2"))
+		if n := queued(t, th, "train:"+th.Changes[0].ID); n.Urgency != Next || wakes(res) {
+			t.Fatalf("second left-out on the same head: %+v wakes=%v", n, wakes(res))
+		}
+	})
+	t.Run("left out with an ask open does not wake", func(t *testing.T) {
+		th := withAsk(open(t, ChecksPending))
+		if _, res := train(t, th, left("train-1")); wakes(res) {
+			t.Fatal("left-out woke while a merge ask will tell the conflict")
+		}
+	})
+	t.Run("left out after a conflict fact does not wake", func(t *testing.T) {
+		th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPending, Head: head, Conflict: true}, ct0)
+		if _, res := train(t, th, left("train-1")); wakes(res) {
+			t.Fatal("left-out woke after the conflict fact told the agent")
+		}
+	})
+	t.Run("left out after the agent moved on does not wake", func(t *testing.T) {
+		th := open(t, ChecksPending)
+		th.Changes[0].Revisions = append(th.Changes[0].Revisions, Revision{ID: "ccc3333dddd4444", By: ByAgent, At: ct0})
+		if _, res := train(t, th, left("train-1")); wakes(res) {
+			t.Fatal("left-out woke after the agent had a newer revision")
+		}
+	})
+}
+
+func failed(checks Checks) []string {
+	if checks == ChecksFail {
+		return []string{"test"}
+	}
+	return nil
 }
