@@ -22,7 +22,7 @@
   --surface:#f9f6f1;--raised:#fffefc;--sunken:#f3eee7;--select:#f8f1e7;--line:#ece7df;--line-strong:#d6cdc0;
   --ink:#1e1b18;--ink-muted:#645e57;--ink-faint:#6e6760;--night:#292420;--on-night:#fcfaf7;
   --beam:#ee9512;--beam-mark:#c06a00;--beam-ink:#a05800;--on-beam:#1a1204;--beam-wash:#fff5e6;--beam-icon:#c47100;
-  --signal-ink:#b23a2a;--harbour:#3b6c9e;--harbour-wash:#eaf0f6;--calm:#3b7a58;--knock:var(--raised);color-scheme:light;
+  --signal-ink:#b23a2a;--on-signal:#ffffff;--harbour:#3b6c9e;--on-harbour:#ffffff;--harbour-wash:#eaf0f6;--calm:#3b7a58;--on-calm:#ffffff;--knock:var(--raised);color-scheme:light;accent-color:var(--harbour);scrollbar-color:var(--line-strong) transparent;
   /* project palette (V0.23): ten hues, never amber */
   --p-slate:#56616d;--p-blue:#2f6fb0;--p-sky:#1f7ea8;--p-teal:#1d7a74;--p-green:#2e7d5b;--p-olive:#6b7a1f;--p-violet:#7a4fc0;--p-indigo:#4a55b5;--p-rose:#b8406a;--p-brown:#8a4f3a;
   --scrim:rgba(40,30,20,.3);
@@ -83,7 +83,7 @@
     --surface:#161412;--raised:#211e1b;--sunken:#100f0d;--select:#2d2823;--line:#322e29;--line-strong:#4a443d;
     --ink:#efeae4;--ink-muted:#aaa39a;--ink-faint:#8e877e;--night:#f1ebe3;--on-night:#1f1b16;
     --beam:#f5a524;--beam-mark:#f5a524;--beam-ink:#f5b54a;--on-beam:#1a1204;--beam-wash:#2e251b;--beam-icon:#f5a524;
-    --signal-ink:#ff8f7f;--harbour:#7eaee0;--harbour-wash:#1d2631;--calm:#6cc39a;color-scheme:dark;
+    --signal-ink:#ff8f7f;--on-signal:#1f1210;--harbour:#7eaee0;--on-harbour:#0f1724;--harbour-wash:#1d2631;--calm:#6cc39a;--on-calm:#0c1f16;color-scheme:dark;
     --p-slate:#9aa6b2;--p-blue:#6fa8e8;--p-sky:#5cb8e0;--p-teal:#4cc1b6;--p-green:#5cc49a;--p-olive:#b3c25a;--p-violet:#b195ef;--p-indigo:#8f98ee;--p-rose:#f08bae;--p-brown:#d39a86;
     --scrim:rgba(0,0,0,.55);
   }
@@ -92,7 +92,7 @@
   --surface:#161412;--raised:#211e1b;--sunken:#100f0d;--select:#2d2823;--line:#322e29;--line-strong:#4a443d;
   --ink:#efeae4;--ink-muted:#aaa39a;--ink-faint:#8e877e;--night:#f1ebe3;--on-night:#1f1b16;
   --beam:#f5a524;--beam-mark:#f5a524;--beam-ink:#f5b54a;--on-beam:#1a1204;--beam-wash:#2e251b;--beam-icon:#f5a524;
-  --signal-ink:#ff8f7f;--harbour:#7eaee0;--harbour-wash:#1d2631;--calm:#6cc39a;color-scheme:dark;
+  --signal-ink:#ff8f7f;--on-signal:#1f1210;--harbour:#7eaee0;--on-harbour:#0f1724;--harbour-wash:#1d2631;--calm:#6cc39a;--on-calm:#0c1f16;color-scheme:dark;
     --p-slate:#9aa6b2;--p-blue:#6fa8e8;--p-sky:#5cb8e0;--p-teal:#4cc1b6;--p-green:#5cc49a;--p-olive:#b3c25a;--p-violet:#b195ef;--p-indigo:#8f98ee;--p-rose:#f08bae;--p-brown:#d39a86;
   --scrim:rgba(0,0,0,.55);
 }
@@ -112,7 +112,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 body{color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;font-size:var(--fs-13);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
 button:disabled{cursor:default}
-:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
+:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
 /* V0.settings-calm: a heading the app moves the focus to (tabindex -1: Tab never reaches it) draws no ring, whatever
    moved the focus there; it is focused so a screen reader reads the page's name, not to mark a control. */
 :is(h1,h2,h3)[tabindex="-1"]:focus{outline:none}
@@ -134,7 +134,7 @@ svg.ic{display:block;flex:none}
 .tnum{font-variant-numeric:tabular-nums}
 code{font-family:var(--mono);font-size:.92em}
 b{font-weight:600}
-kbd{font:var(--t-mono-s);font-weight:500;padding:1px 4px;min-width:18px;text-align:center;border-radius:var(--ui-radius-xs);border:1px solid var(--line);background:var(--raised);color:var(--ink-muted);display:inline-block;flex:none}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:var(--ui-radius-xs);border:1px solid var(--line-strong);background:var(--sunken);color:var(--ink-muted);font:var(--t-mono-s);font-weight:500;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 0 var(--line);flex:none}
 
 .app{display:grid;grid-template-columns:76px var(--list-w,372px) minmax(0,1fr);height:100vh;height:100dvh}
 

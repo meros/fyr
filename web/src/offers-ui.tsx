@@ -434,7 +434,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project, phone
           {[c.branch && `branch ${c.branch}`, ...(c.targets ?? []).map((t) => targetLabel(t, project)), c.group && `group ${c.group}`, rev && `rev ${rev.id.slice(0, 12)}${rev.summary ? `: ${rev.summary}` : ""}`].filter(Boolean).join(" · ")}
         </div>
         {(c.evidence?.length ?? 0) > 0 && (
-          <div class="chev">
+          <div class="chevid">
             {c.evidence!.map((e) =>
               e.url ? (
                 <a key={e.url} href={e.url} target="_blank" rel="noreferrer">
