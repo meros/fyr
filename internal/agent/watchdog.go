@@ -239,6 +239,12 @@ func short(d time.Duration) string {
 // with no open top-level tool, background task, ask or approval judge, a
 // silence of SilentAfter marks the process unresponsive, which restarts it
 // after RestartAfter. It re-arms itself until the session is replaced.
+//
+// V0.silent-watchdog-pressure: on a thrashing host (V0.153) a slow CLI is
+// not a deaf one, so the mark waits up to SilentPressureWait more, looking
+// again often, not a whole SilentAfter later. Past that the turn is marked
+// anyway, below the thread-run-silent-stuck invariant's 15 min; the
+// restart the mark arms is still held while the host thrashes.
 func (m *Manager) watchSilence(s *session) {
 	var check func()
 	check = func() {
@@ -249,15 +255,21 @@ func (m *Manager) watchSilence(s *session) {
 		}
 		quiet := s.live && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
 		silent := time.Since(s.lastOut)
-		next := m.cfg.SilentAfter
-		if quiet && silent < m.cfg.SilentAfter {
-			next = m.cfg.SilentAfter - silent
-		}
+		after, wait := m.cfg.SilentAfter, m.cfg.SilentPressureWait
 		m.mu.Unlock()
-		if quiet && silent >= m.cfg.SilentAfter {
-			// V0.153: a thrashing host makes a slow CLI, not a deaf one.
-			if ok, _ := m.pressured(); !ok {
+		next := after
+		switch {
+		case !quiet:
+		case silent < after:
+			next = after - silent
+		default:
+			ok, why := m.pressured()
+			if !ok {
 				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn", short(silent.Round(time.Second))))
+			} else if silent >= after+wait {
+				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn, under %s", short(silent.Round(time.Second)), why))
+			} else {
+				next = min(after+wait-silent, max(after/10, m.poll()))
 			}
 		}
 		time.AfterFunc(next, check)

@@ -202,3 +202,32 @@ func TestMessageShowsWhileStartWaits(t *testing.T) {
 		t.Fatalf("%d user events after the start, want 1", users)
 	}
 }
+
+// V0.silent-watchdog-pressure (t_e1fcff67924ad2fc, 11 Dec): after a host
+// restart a turn went silent while the host thrashed for its whole quarter
+// hour. The watchdog skipped its mark under pressure and looked again only
+// SilentAfter later, so thread-run-silent-stuck fired at 15 min with no
+// Needs-you row. Under pressure the watchdog waits SilentPressureWait more,
+// then marks the turn anyway; the restart itself stays held (above).
+func TestSilentTurnIsMarkedUnderPressureBeforeTheInvariant(t *testing.T) {
+	t.Parallel()
+	p := &pressure{}
+	p.on.Store(true)
+	dir := t.TempDir()
+	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, func(c *agent.Config) {
+		c.Pressure = p.get
+		c.SilentAfter = 200 * time.Millisecond
+		c.SilentPressureWait = 2 * time.Second
+		c.RestartAfter = time.Hour
+	})
+	id := h.create("silent")
+	h.wait(id, "the turn runs", func(th core.Thread, _ core.Attention) bool { return th.Running })
+	start := time.Now()
+	th := h.wait(id, "not responding under pressure", unresponsive)
+	if d := time.Since(start); d < time.Second {
+		t.Fatalf("marked after %s: the pressure wait was not kept", d)
+	}
+	if !th.Running || !strings.Contains(th.Unresponsive.Reason, "said nothing") || !strings.Contains(th.Unresponsive.Reason, "memory pressure") {
+		t.Fatalf("running=%v reason=%q", th.Running, th.Unresponsive.Reason)
+	}
+}

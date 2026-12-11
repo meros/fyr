@@ -168,6 +168,11 @@ type Config struct {
 	// called unresponsive (default 10 min, below the 15 min of the
 	// thread-run-silent-stuck invariant).
 	SilentAfter time.Duration
+	// V0.silent-watchdog-pressure. SilentPressureWait: how much longer the
+	// silence may last while the host thrashes before the turn is marked
+	// anyway (default 4 min, so SilentAfter plus it stays below the
+	// invariant's 15 min). The restart it arms is still held under pressure.
+	SilentPressureWait time.Duration
 	// V0.153, the machine. InitTimeout: the initialize deadline on a calm
 	// host (default 60 s). Pressure says whether the host thrashes (memory
 	// stall critical, or new jobs run far slower) and why; while it does,
@@ -427,6 +432,9 @@ func New(host Host, cfg Config) *Manager {
 	}
 	if cfg.SilentAfter == 0 {
 		cfg.SilentAfter = 10 * time.Minute
+	}
+	if cfg.SilentPressureWait == 0 {
+		cfg.SilentPressureWait = 4 * time.Minute
 	}
 	if cfg.InitTimeout == 0 {
 		cfg.InitTimeout = time.Minute
