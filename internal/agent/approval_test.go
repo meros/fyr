@@ -401,12 +401,14 @@ func TestApprovalEscalationCarriesShape(t *testing.T) {
 		{"escalated", "gh-local-mark review --pr 1", true, "gh-local-mark review"},
 		{"no shape", "rm -rf /tmp/x", true, ""},
 		{"judge off", "gh-local-mark review --pr 1", false, ""},
+		{"cd into the thread's folder", "cd /src/acme/.claude/worktrees/x && gh-local-mark review '{\"pr\":1}'", true, "gh-local-mark review"},
+		{"cd elsewhere", "cd /etc && gh-local-mark review --pr 1", true, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ad := &fakePrinterAdapter{id: claudecli.ID, models: claudecli.Models, fn: func(context.Context, cli.Launch, string, string) (string, error) {
 				return `{"decision":"ask","reason":"unknown custom tool"}`, nil
 			}}
-			ac := approval.Context{AutoJudge: c.judge, ProjectName: "acme", ThreadProfile: claudecli.ID, ThreadModel: "claude-opus-5-5"}
+			ac := approval.Context{AutoJudge: c.judge, ProjectName: "acme", ThreadFolder: "/src/acme", ThreadProfile: claudecli.ID, ThreadModel: "claude-opus-5-5"}
 			m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
 			var opened core.Decision
 			h.onOpen = func(d core.Decision) {
