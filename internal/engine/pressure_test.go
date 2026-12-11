@@ -100,18 +100,31 @@ func TestFailedStartRetriesUnderPressure(t *testing.T) {
 
 // (3): an unresponsive agent is not restarted while the host thrashes;
 // the restart comes once it is calm.
+//
+// V0.pressure-restart-flake: the pressure is on before the turn is marked
+// unresponsive, so the restart timer (armed at the mark) can never find a
+// calm host, however long the test itself is stalled. A tiny
+// PressureMaxWait lets the ack check still mark the turn. The test waits
+// for the held restarts (each one asks the pressure) instead of sleeping.
 func TestNoAutoRestartUnderPressure(t *testing.T) {
 	t.Parallel()
 	p := &pressure{}
+	var asked atomic.Int64
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, ackOpts(200*time.Millisecond, time.Second, 300*time.Millisecond),
-		func(c *agent.Config) { c.Pressure = p.get })
+		func(c *agent.Config) {
+			c.PressureMaxWait = time.Millisecond
+			c.Pressure = func() (bool, string) { asked.Add(1); return p.get() }
+		})
 	id := h.create("deaf 20000")
 	h.wait(id, "first turn", func(th core.Thread, _ core.Attention) bool { return !th.Running && th.Summary == "proxy started" })
+	p.on.Store(true)
 	h.cmd("thread.send", id, core.Args{"text": "status?"})
 	h.wait(id, "not responding", unresponsive)
-	p.on.Store(true)
-	time.Sleep(900 * time.Millisecond)
+	// Once marked, only the held restart asks the pressure (the ack check
+	// is done and the silence watchdog skips an unresponsive process).
+	from := asked.Load()
+	h.wait(id, "two held restarts", func(core.Thread, core.Attention) bool { return asked.Load() >= from+2 })
 	if hasEvent(h.events(id), "agent.restarted", "") {
 		t.Fatal("restarted while the host thrashes")
 	}
