@@ -100,8 +100,8 @@ type acpSession struct {
 	// is the one that ends it, answers brings each prompt's answer to the
 	// worker, turnCommands are the messages the turn took, accepted the
 	// steers the agent has not read yet (it reads one when the step it is
-	// on ends: the output after the next usage_update), and stepEnded says
-	// such a usage_update came.
+	// on ends: the output after the next usage_update, or its next output
+	// when it was between steps), and stepEnded says such a step end came.
 	steers       bool
 	promptGen    uint64
 	newest       uint64
@@ -109,6 +109,10 @@ type acpSession struct {
 	turnCommands []string
 	accepted     []string
 	stepEnded    bool
+	// betweenSteps: the model's last step ended (usage_update) and it has
+	// written nothing since; it waits on its tools. A steer then is read by
+	// its next output (V0.agy-steer-read-idle).
+	betweenSteps bool
 	turnStart    time.Time
 
 	// Subagent tracking and live transcript tailing (V0.agy-subagents).

@@ -3,6 +3,7 @@ package agycli
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,15 @@ import (
 // sends "skip the build" once the turn started, and returns every event
 // until the turn's result.
 func steerRun(t *testing.T, version string) []cli.Event {
+	t.Helper()
+	return steerRunOn(t, version, "steerable", func(cli.Event) bool {
+		return true
+	})
+}
+
+// steerRunOn runs prompt and sends "skip the build" once the turn started and
+// an event came for which ready says so, in either order.
+func steerRunOn(t *testing.T, version, prompt string, ready func(cli.Event) bool) []cli.Event {
 	t.Helper()
 	l := fakeLaunch(t)
 	l.Env = append(l.Env, "FYR_FAKE_AGY_VERSION="+version)
@@ -26,11 +36,11 @@ func steerRun(t *testing.T, version string) []cli.Event {
 	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "steerable"}}, "m1"); err != nil {
+	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": prompt}}, "m1"); err != nil {
 		t.Fatal(err)
 	}
 	var evs []cli.Event
-	sent := false
+	sent, started, isReady := false, false, false
 	deadline := time.After(10 * time.Second)
 	for {
 		select {
@@ -40,7 +50,13 @@ func steerRun(t *testing.T, version string) []cli.Event {
 			}
 			for _, ev := range b.Events {
 				evs = append(evs, ev)
-				if d, ok := ev.(cli.Delivery); ok && d.MessageID == "m1" && d.State == cli.Started && !sent {
+				if d, ok := ev.(cli.Delivery); ok && d.MessageID == "m1" && d.State == cli.Started {
+					started = true
+				}
+				if ready(ev) {
+					isReady = true
+				}
+				if started && isReady && !sent {
 					sent = true
 					if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "skip the build"}}, "m2"); err != nil {
 						t.Fatal(err)
@@ -112,6 +128,52 @@ func TestACPSteerReadsAtTheNextStep(t *testing.T) {
 	}
 	if got, want := texts(evs), []string{"before", "steered:skip the build"}; !slices.Equal(got, want) {
 		t.Fatalf("assistant messages %q, want the reply before the steer apart from the one after it %q", got, want)
+	}
+}
+
+// V0.agy-steer-read-idle: a steer sent while the agent waits on a command it
+// started (its step ended) is read by the agent's next output. The message is
+// read before that answer, so the answer never stands above the question.
+func TestACPSteerWhileWaitingOnAToolIsReadAtOnce(t *testing.T) {
+	t.Parallel()
+	evs := steerRunOn(t, "1.5.26", "steer-while-tool", func(ev cli.Event) bool {
+		m, ok := ev.(cli.Message)
+		if !ok {
+			return false
+		}
+		for _, b := range m.Blocks {
+			if _, ok := b.(cli.ToolCall); ok {
+				return true
+			}
+		}
+		return false
+	})
+	read, answer := -1, -1
+	for i, ev := range evs {
+		if d, ok := ev.(cli.Delivery); ok && d.MessageID == "m2" && d.State == cli.Started && read < 0 {
+			read = i
+		}
+		if m, ok := ev.(cli.Message); ok && m.Role == cli.Assistant && strings.Contains(m.PlainText(), "answer:") && answer < 0 {
+			answer = i
+		}
+	}
+	if read < 0 || answer < 0 {
+		t.Fatalf("read at %d, answer at %d; events %#v", read, answer, evs)
+	}
+	if read > answer {
+		t.Fatalf("m2 read at event %d, after the agent's answer to it at %d: the answer stands above the question", read, answer)
+	}
+	if got, want := states(evs, "m2"), []cli.DeliveryState{cli.Accepted, cli.Started, cli.Completed}; !slices.Equal(got, want) {
+		t.Fatalf("m2 states %v, want %v", got, want)
+	}
+	var ended []cli.TurnEnded
+	for _, ev := range evs {
+		if e, ok := ev.(cli.TurnEnded); ok {
+			ended = append(ended, e)
+		}
+	}
+	if len(ended) != 1 || ended[0].Reason != "success" {
+		t.Fatalf("turn ends %+v, want one success", ended)
 	}
 }
 

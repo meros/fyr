@@ -132,6 +132,18 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		c.releaseAccepted()
 	}
 	switch kind {
+	case "agent_message_chunk", "agent_thought_chunk":
+		// V0.agy-steer-read-idle: the model writes: it is in a step.
+		c.mu.Lock()
+		c.betweenSteps = false
+		c.mu.Unlock()
+	case "usage_update":
+		// The step ended; the tool calls that follow run between steps.
+		c.mu.Lock()
+		c.betweenSteps = true
+		c.mu.Unlock()
+	}
+	switch kind {
 	case "agent_message_chunk":
 		if content, _ := upd["content"].(map[string]any); content != nil {
 			if t, _ := content["text"].(string); t != "" {
