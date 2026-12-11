@@ -58,8 +58,12 @@ type Project struct {
 	// only marks review state; allow it". Only the owner sets them
 	// (project.update is owner-only), so the judge reads them as trusted,
 	// unlike the tool call it judges. At most MaxApprovalRules runes.
-	ApprovalRules string    `json:"approvalRules,omitempty"`
-	CreatedAt     time.Time `json:"createdAt"`
+	ApprovalRules string `json:"approvalRules,omitempty"`
+	// RuleTally is the owner's allows in a row of each command shape of an
+	// escalated approval on this host (V0.approval-rule-suggest); from
+	// RuleSuggestAfter Fyr offers a line for ApprovalRules. Not shared.
+	RuleTally map[string]RuleTally `json:"ruleTally,omitempty"`
+	CreatedAt time.Time            `json:"createdAt"`
 	// Image is the version of the project's image icon (V0.116), served at
 	// /api/projects/<id>/icon; "" draws Icon, the glyph, in Color.
 	Image string `json:"image,omitempty"`
