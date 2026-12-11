@@ -12,7 +12,8 @@ import { approvalView } from "./approval-view.ts";
 import { prForEffect } from "./offers.ts";
 import { answerOf, back, goTo, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
 import { ADVANCE_MS, askCommit, stepLabel } from "./mobile.ts";
-import { EffectBody, ApprovalBody } from "./decision-card.tsx";
+import { EffectBody, ApprovalBody, RuleOffer } from "./decision-card.tsx";
+import type { RuleOfferText } from "./approval.ts";
 import { Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
 import { DecisionActions, DecisionHead, SuggestedMark } from "./decision-ui.tsx";
@@ -216,7 +217,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
   );
 }
 
-export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): Promise<unknown> | void; onRefresh?(change: string): void }) {
+export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh, offer, onRule }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): Promise<unknown> | void; onRefresh?(change: string): void; /** V0.approval-rule-suggest */ offer?: RuleOfferText | null; onRule?(key: string, accept: boolean): unknown }) {
   // V0.decline-reason: the line of Change… on a merge ask
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<{ id: string; choice: ChoiceId } | null>(null);
@@ -259,6 +260,7 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }:
         <div class="m-abody">
           {lead && <div class="m-q">{lead}</div>}
           {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
+          {a && offer && onRule && <RuleOffer phone offer={offer} onRule={onRule} />}
           <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} busy={pending} onChoose={choose} onRefresh={onRefresh} />
           {change && <ChangeLine class="m-chgf" value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => change.text.trim() && void send(false, change.text)} onCancel={() => setChg(null)} />}
         </div>

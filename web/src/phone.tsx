@@ -49,6 +49,7 @@ import { HandoverLinkBar } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
 import { StartedBy } from "./project-ui.tsx";
 import { findProject, recordOf } from "./projects.ts";
+import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import { type NewThreadArgs } from "./new-thread.ts";
 import { type CardState } from "./question.ts";
 import { activeSection, stripCount } from "./mobile.ts";
@@ -779,7 +780,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
         <MAsk d={decision} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} />
       )}
       {decision && decision.kind !== "ask" && (
-        <MAllow d={decision} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void p.commands.run("change.refresh", [t.id], { change })} />
+        <MAllow d={decision} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void p.commands.run("change.refresh", [t.id], { change })} offer={ruleOffer(decision, recordOf(p.store.projects, t.projectId))} onRule={(shape, accept) => p.commands.run(RULE_SUGGEST_ACTION, [t.id], { id: t.projectId, shape, accept })} />
       )}
       {!decision && nextOffer && (
         <div class="m-abar">

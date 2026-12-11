@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"maps"
 	"os"
 	"slices"
@@ -172,6 +173,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		in.Args = args
 	}
+	tally := e.approvalTally(in) // V0.approval-rule-suggest: before the answer closes the decision
 	p, err := e.apply(in, fresh)
 	if scratch != "" && (err != nil || p.replayed) {
 		os.Remove(scratch)
@@ -180,7 +182,38 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		return rejected(err)
 	}
 	e.publish(p)
+	if tally != nil && !p.replayed {
+		if r := e.applyProject(*tally); !r.OK {
+			log.Printf("thread %s: count the approval's shape: %s", in.Thread, r.Error)
+		}
+	}
 	return p.reply
+}
+
+// approvalTally is the count of the owner's answer to an approval the judge
+// escalated with a command shape (V0.approval-rule-suggest (2)), or nil. The
+// owner's allow adds one to the shape's allows in a row on the thread's
+// project; a deny sets it back to 0. Call it before the answer applies.
+func (e *Engine) approvalTally(in core.Input) *core.Input {
+	if in.Kind != "thread.answer" || in.Source.Principal() != core.ByOwner {
+		return nil
+	}
+	a, _ := in.Args.(core.Args)
+	id := a.Str("decisionId")
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	t := e.threads[in.Thread]
+	if t == nil || t.ProjectID == "" || e.projects[t.ProjectID] == nil {
+		return nil
+	}
+	for _, d := range t.Decisions {
+		if d.ID == id && d.Kind == core.DecisionApproval && d.Shape != nil {
+			allow, _ := a["allow"].(bool)
+			return &core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindApprovalAnswered, CmdID: in.CmdID + ":tally",
+				Args: core.Args{"id": t.ProjectID, "shape": d.Shape.Key, "allow": allow}}
+		}
+	}
+	return nil
 }
 
 // await is the path of a kind whose reply waits for its effects

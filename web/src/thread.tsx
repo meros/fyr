@@ -45,6 +45,8 @@ import { AgentsStrip } from "./agents-strip.tsx";
 import { PlanStrip } from "./plan-strip.tsx";
 import { planShows } from "./plan.ts";
 import { DecisionCard } from "./decision-card.tsx";
+import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
+import { recordOf } from "./projects.ts";
 import { Conversation } from "./conversation-ui.tsx";
 
 
@@ -238,7 +240,7 @@ export function ThreadPane(p: ThreadPaneProps) {
       />
       {/* V0.next-step-dock: what waits on the owner stands in one dock; a question or approval first, then a Run card */}
       {showsDecision(tab) && !decision && dock && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={p.onRun} onShow={(id) => showCard(id, tab, setTab)} />}
-      {showsDecision(tab) && decision && <DecisionCard d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.card} onCard={p.onCard} onAllow={p.onAllow} onRefresh={(change) => p.onRun("change.refresh", { change })} onSubmitAsk={p.onSubmitAsk} onCancelAsk={p.onCancelAsk} pr={prForEffect(t, decision)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />}
+      {showsDecision(tab) && decision && <DecisionCard d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.card} onCard={p.onCard} onAllow={p.onAllow} onRefresh={(change) => p.onRun("change.refresh", { change })} onSubmitAsk={p.onSubmitAsk} onCancelAsk={p.onCancelAsk} offer={ruleOffer(decision, recordOf(dir.projects, t.projectId))} onRule={(shape, accept) => p.onRun(RULE_SUGGEST_ACTION, { id: t.projectId, shape, accept })} pr={prForEffect(t, decision)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />}
       <WaitsStrip t={t} onCancel={(rule) => p.onRun("thread.cancelWait", { rule })} onSnooze={(rule) => p.onRun("thread.snoozeUntilWait", { rule })} />
       <Composer key={t.id} t={t} now={p.now} onSend={(a) => sendFrom(tab, a, p.onSend, setTab)} onInterrupt={(via) => p.onRun("thread.interrupt", { via })} onRestart={() => p.onRun("thread.restart")} answer={composerAnswers(tab) ? p.answerField : null} peers={p.quotaPeers} onHandover={p.onHandover} />
     </section>
