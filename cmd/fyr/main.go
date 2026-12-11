@@ -19,55 +19,142 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/meros/fyr/internal/fsutil"
+	"io"
 	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/meros/fyr/internal/deploy"
+	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/runner"
 )
 
+const fyrUsage = `Fyr — control room for coding agents.
+
+Usage:
+  fyr [-data DIR] [-seed PATH] [-- fyrd flags…]   Run the Fyr daemon
+  fyr open [-app] [-data DIR]                     Sign this browser in and open Fyr
+  fyr auth status | observe [way] | enforce [way] | owner [LOGIN]
+  fyr device add [-name N] | approve CODE | revoke ID | list
+  fyr host list | remove ID | drive ID on|off
+  fyr pair [CODE [-addr host:port]]               Open an invite or pair with one
+  fyr rotate-key                                  Rotate this install's key
+  fyr install BUILD_DIR                           Make BUILD_DIR/fyrd the current build
+  fyr version                                     Show launcher and current build versions
+  fyr help                                        Show this help
+`
+
+func die(w io.Writer, code int, err error) int {
+	fmt.Fprintf(w, "fyr: %v\n", err)
+	return code
+}
+
+func runSubcommand(args []string, stdout, stderr io.Writer) (handled bool, code int) {
+	if len(args) == 0 {
+		return false, 0
+	}
+	home, _ := os.UserHomeDir()
+	defaultData := filepath.Join(home, ".local", "share", "fyr")
+	newFS := func(name string) *flag.FlagSet {
+		fl := flag.NewFlagSet(name, flag.ContinueOnError)
+		fl.SetOutput(io.Discard)
+		return fl
+	}
+	switch args[0] {
+	case "--help", "-h", "-help", "help":
+		io.WriteString(stdout, fyrUsage)
+		return true, 0
+	case "--version", "-version", "version":
+		fl := newFS("fyr version")
+		data := fl.String("data", defaultData, "data directory")
+		if err := fl.Parse(args[1:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				io.WriteString(stdout, "usage: fyr version [-data DIR]\n")
+				return true, 0
+			}
+			return true, die(stderr, 2, err)
+		}
+		io.WriteString(stdout, versionLines(*data))
+		return true, 0
+	case "install":
+		fl := newFS("fyr install")
+		data := fl.String("data", defaultData, "data directory")
+		if err := fl.Parse(args[1:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				io.WriteString(stdout, "usage: fyr install [-data DIR] BUILD_DIR\n")
+				return true, 0
+			}
+			return true, die(stderr, 2, err)
+		}
+		if fl.NArg() != 1 {
+			return true, die(stderr, 2, errors.New("usage: fyr install BUILD_DIR"))
+		}
+		if err := install(*data, fl.Arg(0)); err != nil {
+			return true, die(stderr, 1, err)
+		}
+		return true, 0
+	case "auth", "device", "host", "pair", "rotate-key": // V0.157: through the owner socket
+		if err := authCommand(args[0], args[1:]); err != nil {
+			if errors.Is(err, errPrintedHelp) {
+				return true, 0
+			}
+			return true, die(stderr, 1, err)
+		}
+		return true, 0
+	case "open":
+		fl := newFS("fyr open")
+		data := fl.String("data", defaultData, "data directory")
+		app := fl.Bool("app", false, "open Fyr in a Chrome app window")
+		if err := fl.Parse(args[1:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				io.WriteString(stdout, "usage: fyr open [-app] [-data DIR]\n")
+				return true, 0
+			}
+			return true, die(stderr, 2, err)
+		}
+		if fl.NArg() > 0 {
+			return true, die(stderr, 2, errors.New("usage: fyr open [-app] [-data DIR]"))
+		}
+		if err := open(*data, *app); err != nil {
+			return true, die(stderr, 1, err)
+		}
+		return true, 0
+	default:
+		if !strings.HasPrefix(args[0], "-") {
+			return true, die(stderr, 2, fmt.Errorf("unknown command %q (run \"fyr --help\" for usage)", args[0]))
+		}
+		return false, 0
+	}
+}
+
 func main() {
+	if handled, code := runSubcommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		if code != 0 {
+			os.Exit(code)
+		}
+		return
+	}
 	log.SetFlags(log.LstdFlags)
 	home, _ := os.UserHomeDir()
-	fl := flag.NewFlagSet("fyr", flag.ExitOnError)
+	fl := flag.NewFlagSet("fyr", flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
 	data := fl.String("data", filepath.Join(home, ".local", "share", "fyr"), "data directory")
 	seed := fl.String("seed", "", "known-good fyrd to run when there is no current build or when pinned")
 	args := os.Args[1:]
-	if len(args) > 0 && (args[0] == "--version" || args[0] == "-version" || args[0] == "version") {
-		fl.Parse(args[1:])
-		os.Stdout.WriteString(versionLines(*data))
-		return
-	}
-	if len(args) > 0 && args[0] == "install" {
-		fl.Parse(args[1:])
-		if fl.NArg() != 1 {
-			log.Fatal("usage: fyr install BUILD_DIR")
+	if err := fl.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			os.Stdout.WriteString(fyrUsage)
+			return
 		}
-		if err := install(*data, fl.Arg(0)); err != nil {
-			log.Fatal(err)
-		}
-		return
+		os.Exit(die(os.Stderr, 2, err))
 	}
-	if len(args) > 0 && (args[0] == "auth" || args[0] == "device" || args[0] == "host" || args[0] == "pair" || args[0] == "rotate-key") { // V0.157: through the owner socket
-		if err := authCommand(args[0], args[1:]); err != nil {
-			log.Fatal(err)
-		}
-		return
+	if fl.NArg() > 0 && !strings.HasPrefix(fl.Arg(0), "-") {
+		os.Exit(die(os.Stderr, 2, fmt.Errorf("unknown command %q (run \"fyr --help\" for usage)", fl.Arg(0))))
 	}
-	if len(args) > 0 && args[0] == "open" {
-		app := fl.Bool("app", false, "open Fyr in a Chrome app window")
-		fl.Parse(args[1:])
-		if err := open(*data, *app); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-	fl.Parse(args)
 	l := &deploy.Launcher{Data: *data, Seed: *seed, Args: append([]string{"serve", "-data", *data}, fl.Args()...)}
 	// V0.90: the runner holds the agent processes for as long as the
 	// launcher lives, so a new fyrd (a deploy, a crash) takes them over.

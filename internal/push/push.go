@@ -12,11 +12,13 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/meros/fyr/internal/httpguard"
@@ -314,26 +316,35 @@ func (p *Pusher) deliver(s Subscription, pl Payload) int {
 }
 
 // Urgency is how hard the push service tries to reach a sleeping device
-// (RFC 8030 5.3, V0.notification-polish): a finished thread waits for a
-// device in low-battery mode; everything else wakes it.
+// (RFC 8030 5.3, V0.notification-polish): a finished thread or summary waits
+// for a device in low-battery mode; everything else wakes it.
 func Urgency(pl Payload) webpush.Urgency {
-	if pl.State == "done" {
+	if pl.State == "done" || pl.State == "summary" {
 		return webpush.UrgencyNormal
 	}
 	return webpush.UrgencyHigh
 }
 
-// Topic names a thread to the push service (RFC 8030 5.4), so a device that
-// was offline gets the thread's newest push only, not every one sent while
-// it was away. "" for a push about no thread. A topic is at most 32
-// characters of the base64url alphabet, so it is a hash of the id.
+// Topic names a thread (or summary group) to the push service (RFC 8030 5.4),
+// so a device that was offline gets only the newest push instead of stacking
+// stale ones. "" for a push with no thread and no summary group. A topic is at
+// most 32 characters of the base64url alphabet, so it is a hash of the key.
 func Topic(pl Payload) string {
-	if pl.ThreadID == "" {
+	var id string
+	switch {
+	case pl.ThreadID != "":
+		id = pl.ThreadID
+		if pl.Host != "" {
+			id = pl.Host + "/" + id // two hosts' threads with one id are two topics
+		}
+	case pl.State == "summary":
+		title := pl.Title
+		if title == "" {
+			title = "Fyr"
+		}
+		id = "summary:" + title
+	default:
 		return ""
-	}
-	id := pl.ThreadID
-	if pl.Host != "" {
-		id = pl.Host + "/" + id // two hosts' threads with one id are two topics
 	}
 	h := sha256.Sum256([]byte(id))
 	return base64.RawURLEncoding.EncodeToString(h[:])[:32]
@@ -381,10 +392,80 @@ func PayloadFor(threadID, title, state, meta, detail string) Payload {
 	return Payload{Title: title, Body: body, ThreadID: threadID, State: state}
 }
 
-var plainMarks = strings.NewReplacer("**", "", "`", "")
+var (
+	mdFence   = regexp.MustCompile("(?m)^[ \t]*(?:```|~~~)[^\\n]*$")
+	mdPrefix  = regexp.MustCompile(`(?m)^[ \t]*(?:#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+)`)
+	mdLink    = regexp.MustCompile(`!?\[([^\]]+)\]\([^)\s]+\)`)
+	mdStrike  = regexp.MustCompile(`~~([^~\n]+)~~`)
+	plainMark = strings.NewReplacer("**", "", "`", "")
+)
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+// stripDelim removes balanced Markdown emphasis delimiters (like "_", "*",
+// "__") only when they sit on word boundaries, so identifiers such as
+// "__init__.py", "foo_bar" and expressions like "a*b" stay intact.
+func stripDelim(s, delim string) string {
+	rs := []rune(s)
+	dr := []rune(delim)
+	dl := len(dr)
+	if len(rs) < dl*2+1 {
+		return s
+	}
+	matchAt := func(i int) bool {
+		if i+dl > len(rs) {
+			return false
+		}
+		for k := 0; k < dl; k++ {
+			if rs[i+k] != dr[k] {
+				return false
+			}
+		}
+		return true
+	}
+	var out []rune
+	for i := 0; i < len(rs); {
+		if matchAt(i) && (i == 0 || !isWordRune(rs[i-1])) && i+dl < len(rs) && !unicode.IsSpace(rs[i+dl]) {
+			// Look for matching closing delimiter on the same line.
+			closeAt := -1
+			for j := i + dl; j+dl <= len(rs); j++ {
+				if rs[j] == '\n' {
+					break
+				}
+				if matchAt(j) && j > i+dl && !unicode.IsSpace(rs[j-1]) {
+					after := j + dl
+					validEnd := after == len(rs) || (!isWordRune(rs[after]) && !(rs[after] == '.' && after+1 < len(rs) && isWordRune(rs[after+1])))
+					if validEnd {
+						closeAt = j
+						break
+					}
+				}
+			}
+			if closeAt > 0 {
+				out = append(out, rs[i+dl:closeAt]...)
+				i = closeAt + dl
+				continue
+			}
+		}
+		out = append(out, rs[i])
+		i++
+	}
+	return string(out)
+}
 
 // Plain is s as a notification shows it: one line, single spaces, without
-// the marks of bold and code, which a notification would print as they are.
+// Markdown syntax (code fences, links, headings, bullets, bold, italics,
+// strikethrough, inline code) that a notification would print literally.
 func Plain(s string) string {
-	return strings.Join(strings.Fields(plainMarks.Replace(s)), " ")
+	s = mdFence.ReplaceAllString(s, "")
+	s = mdPrefix.ReplaceAllString(s, "")
+	s = mdLink.ReplaceAllString(s, "$1")
+	s = mdStrike.ReplaceAllString(s, "$1")
+	s = plainMark.Replace(s)
+	s = stripDelim(s, "__")
+	s = stripDelim(s, "_")
+	s = stripDelim(s, "*")
+	return strings.Join(strings.Fields(s), " ")
 }

@@ -114,10 +114,10 @@ func TestBatch(t *testing.T) {
 }
 
 func TestCounts(t *testing.T) {
-	if got := Counts([]string{"done", "asking", "done", "done", "seen"}); got != "1 asking, 3 done" {
+	if got := Counts([]string{"done", "asking", "done", "done", "seen"}); got != "1 asking, 3 finished" {
 		t.Fatal(got)
 	}
-	if got := Counts([]string{"done", "blocked", "done", "done"}); got != "1 blocked, 3 done" {
+	if got := Counts([]string{"done", "blocked", "done", "done"}); got != "1 blocked, 3 finished" {
 		t.Fatal(got)
 	}
 	if Counts(nil) != "" || !Summarised("asking", true) || Summarised("asking", false) || Summarised("seen", true) {

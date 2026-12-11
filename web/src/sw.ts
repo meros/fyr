@@ -66,10 +66,16 @@ sw.addEventListener("message", (e: MessageEvent) => {
   if (e.data && e.data.type === "skipWaiting") void sw.skipWaiting();
 });
 
+/** Bound flaky mobile ("lie-fi") shell fetches when a precached copy is ready. */
+const NETWORK_TIMEOUT_MS = 3500;
+
 async function networkFirst(req: Request, fallbackPath?: string): Promise<Response> {
   const cache = await caches.open(CACHE);
+  const hit = (await cache.match(req, { ignoreSearch: !!fallbackPath })) ?? (fallbackPath ? await cache.match(fallbackPath) : undefined);
+  const ac = hit && typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), NETWORK_TIMEOUT_MS) : null;
   try {
-    const res = await fetch(req);
+    const res = await fetch(req, ac ? { signal: ac.signal } : undefined);
     if (res.ok && res.type === "basic") {
       // A navigation refreshes the cached shell page; other requests refresh themselves.
       if (!fallbackPath) void cache.put(req, res.clone());
@@ -77,9 +83,10 @@ async function networkFirst(req: Request, fallbackPath?: string): Promise<Respon
     }
     return res;
   } catch (err) {
-    const hit = (await cache.match(req, { ignoreSearch: !!fallbackPath })) ?? (fallbackPath ? await cache.match(fallbackPath) : undefined);
     if (hit) return hit;
     throw err;
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
 }
 

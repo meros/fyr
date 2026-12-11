@@ -186,11 +186,14 @@ test("command, mutate, push and presence never reject, and a hung host is given 
 });
 
 test("the stream's page listeners go with stop()", async () => {
-  const adds: string[] = [];
-  const removes: string[] = [];
-  const g = globalThis as { window?: unknown; EventSource?: unknown };
-  const saved = [g.window, g.EventSource];
-  g.window = { addEventListener: (k: string) => adds.push(k), removeEventListener: (k: string) => removes.push(k) };
+  const winAdds: string[] = [];
+  const winRemoves: string[] = [];
+  const docAdds: string[] = [];
+  const docRemoves: string[] = [];
+  const g = globalThis as { window?: unknown; document?: unknown; EventSource?: unknown };
+  const saved = [g.window, g.document, g.EventSource];
+  g.window = { addEventListener: (k: string) => winAdds.push(k), removeEventListener: (k: string) => winRemoves.push(k) };
+  g.document = { visibilityState: "visible", addEventListener: (k: string) => docAdds.push(k), removeEventListener: (k: string) => docRemoves.push(k) };
   g.EventSource = class {
     close() {}
     addEventListener() {}
@@ -199,11 +202,78 @@ test("the stream's page listeners go with stop()", async () => {
     stub(() => body("{}"));
     const api = await createApi("");
     api.start({ state() {}, thread() {}, event() {}, conn() {} } as never);
-    assert.deepEqual(adds.sort(), ["pagehide", "pageshow"]);
+    assert.deepEqual(winAdds.sort(), ["online", "pagehide", "pageshow"]);
+    assert.deepEqual(docAdds.sort(), ["visibilitychange"]);
     api.stop();
-    assert.deepEqual(removes.sort(), ["pagehide", "pageshow"]);
+    assert.deepEqual(winRemoves.sort(), ["online", "pagehide", "pageshow"]);
+    assert.deepEqual(docRemoves.sort(), ["visibilitychange"]);
   } finally {
-    [g.window, g.EventSource] = saved;
+    [g.window, g.document, g.EventSource] = saved;
+  }
+});
+
+test("online, visibilitychange and manual reconnect immediately open a fresh stream without offline flicker", async () => {
+  const winHandlers: Record<string, () => void> = {};
+  const docHandlers: Record<string, () => void> = {};
+  const conns: string[] = [];
+  let created = 0;
+  let lastEs: { onerror?: () => void; close(): void } | null = null;
+  const g = globalThis as { window?: unknown; document?: unknown; EventSource?: unknown };
+  const saved = [g.window, g.document, g.EventSource];
+  const fakeDoc = {
+    visibilityState: "hidden",
+    addEventListener: (k: string, fn: () => void) => {
+      docHandlers[k] = fn;
+    },
+    removeEventListener: (k: string) => {
+      delete docHandlers[k];
+    },
+  };
+  g.window = {
+    addEventListener: (k: string, fn: () => void) => {
+      winHandlers[k] = fn;
+    },
+    removeEventListener: (k: string) => {
+      delete winHandlers[k];
+    },
+  };
+  g.document = fakeDoc;
+  g.EventSource = class {
+    onerror?: () => void;
+    constructor() {
+      created++;
+      lastEs = this;
+    }
+    close() {}
+    addEventListener() {}
+  };
+  try {
+    stub(() => body("{}"));
+    const api = await createApi("");
+    api.start({ state() {}, thread() {}, event() {}, conn: (c: string) => conns.push(c) } as never);
+    assert.equal(created, 1);
+
+    // Drop the stream into offline backoff, then fire window "online" → immediate reconnect.
+    lastEs!.onerror?.();
+    assert.equal(conns[conns.length - 1], "offline");
+    winHandlers.online();
+    assert.equal(created, 2);
+    assert.equal(conns[conns.length - 1], "connecting");
+
+    // Drop again, then become visible → immediate reconnect.
+    lastEs!.onerror?.();
+    assert.equal(conns[conns.length - 1], "offline");
+    fakeDoc.visibilityState = "visible";
+    docHandlers.visibilitychange();
+    assert.equal(created, 3);
+
+    // Manual reconnect forces a fresh stream.
+    api.reconnect?.();
+    assert.equal(created, 4);
+
+    api.stop();
+  } finally {
+    [g.window, g.document, g.EventSource] = saved;
   }
 });
 

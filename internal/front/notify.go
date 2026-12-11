@@ -434,7 +434,7 @@ type heldNow struct {
 // in its quiet hours is held for their end. Each device gets what it would
 // have been told: not a project or host it hides, not done when it turned
 // finished pushes off. One thread left is that thread's own push, which opens
-// it; more are "Acme: 3 done, 1 asking", which opens the inbox.
+// it; more are "Acme: 1 asking, 3 finished", which opens the inbox.
 func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 	var items []heldNow
 	for _, h := range hs {

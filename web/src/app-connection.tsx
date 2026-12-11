@@ -4,7 +4,7 @@
 import { browserStorage, sessionStore, storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
 import { applyTheme, params, PAGE, idle } from "./app-util.tsx";
-import { applySkin } from "./ui/theme.ts";
+import { applySkin, syncThemeColor } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   applySnapshot,
@@ -31,7 +31,7 @@ import {
 } from "./store.ts";
 import { moveHostKeys, moveRef, moveRefAll, rotations } from "./host-rotation.ts";
 import { openView } from "./seen.ts";
-import { clearThreadNotification, syncPushHidden, syncPushPrefs, syncPushStatus, registerServiceWorker, watchInstall } from "./pwa.ts";
+import { clearSummaryNotifications, clearThreadNotification, syncPushHidden, syncPushPrefs, syncPushStatus, registerServiceWorker, watchInstall } from "./pwa.ts";
 import { DEFAULT_PUSH_PREFS, PUSH_PREFS_KEY, decodePushPrefs, rememberOpen, takeOpen, type PushPrefs } from "./push.ts";
 import { FILTER_KEY, projectRecords } from "./projects.ts";
 import { pushHiddenOf, type PushHidden } from "./hidden.ts";
@@ -50,6 +50,11 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   // ---- connection ----
   useEffect(() => {
     applyTheme(theme);
+    if (theme !== "system" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onScheme = () => syncThemeColor();
+    mq.addEventListener("change", onScheme);
+    return () => mq.removeEventListener("change", onScheme);
   }, [theme]);
 
   useEffect(() => {
@@ -70,8 +75,12 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     watchInstall((can) => setCanInstall(can));
     // Reconcile with the host at start and whenever the app comes back to the foreground.
     void syncPushStatus(api).then(setPushSt);
+    clearSummaryNotifications();
     const onVisible = () => {
-      if (document.visibilityState === "visible") void syncPushStatus(api).then(setPushSt);
+      if (document.visibilityState === "visible") {
+        void syncPushStatus(api).then(setPushSt);
+        clearSummaryNotifications();
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
     // V0.38: stream messages are applied together, once per frame, so a burst of updates is one render, not one per
