@@ -29,6 +29,9 @@ type Host interface {
 	Shown(id string) (core.Thread, []api.ChangeView, bool)
 	// Snapshot is every thread as the inbox shows it.
 	Snapshot() []api.Thread
+	// SnapshotWhere is Snapshot of the threads keep takes; keep runs under
+	// the engine's lock and only reads (V0.settled-lock-cost).
+	SnapshotWhere(keep func(*core.Thread) bool) []api.Thread
 	// Clock is the engine's now.
 	Clock() time.Time
 	// ReadMessages is the last messages of a thread as plain text for

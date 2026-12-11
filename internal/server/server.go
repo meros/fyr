@@ -640,11 +640,10 @@ func (s *Server) folderCommands(w http.ResponseWriter, r *http.Request) {
 // match a patch's base asks for the whole thread.
 func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	for _, d := range s.Engine.Snapshot() {
-		if d.ID == id {
-			api.WriteJSON(w, 200, d)
-			return
-		}
+	// V0.settled-lock-cost: build this one thread, not every one.
+	if ds := s.Engine.ThreadsByID([]string{id}); len(ds) > 0 {
+		api.WriteJSON(w, 200, ds[0])
+		return
 	}
 	api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 }

@@ -302,7 +302,7 @@ func (e *Engine) rollbackHandIn(id string) {
 		return
 	}
 	e.mu.Lock()
-	delete(e.threads, id)
+	e.dropThread(id)
 	delete(e.views, id)
 	delete(e.last, id)
 	delete(e.lastWhy, id)

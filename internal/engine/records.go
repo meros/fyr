@@ -63,6 +63,7 @@ func (e *Engine) loadRecords() error {
 			dirty = append(dirty, t)
 		}
 	}
+	e.refIdx = nil // the references just dropped, in place: Load's threads are not shared yet
 	if len(dirty) == 0 && len(gone) == 0 {
 		return nil
 	}
@@ -214,16 +215,51 @@ func (e *Engine) shown(t *core.Thread) []api.ChangeView {
 }
 
 // referencing are the live threads that reference the record id, sorted,
-// or nil. Call it with e.mu held.
+// or nil. Call it with e.mu held. It reads refIdx, which it builds once
+// for every record (V0.settled-lock-cost): a scan of every thread for each
+// record a DTO shows made a Snapshot cost threads times records.
 func (e *Engine) referencing(id string) []string {
-	var ids []string
-	for tid, x := range e.threads {
-		if x.ArchivedAt == nil && slices.ContainsFunc(x.Refs, func(r core.Ref) bool { return r.ID == id }) {
-			ids = append(ids, tid)
+	if e.refIdx == nil {
+		idx := map[string][]string{}
+		for tid, x := range e.threads {
+			if x.ArchivedAt != nil {
+				continue
+			}
+			for i, r := range x.Refs {
+				if !slices.ContainsFunc(x.Refs[:i], func(o core.Ref) bool { return o.ID == r.ID }) {
+					idx[r.ID] = append(idx[r.ID], tid)
+				}
+			}
 		}
+		for _, ids := range idx {
+			sort.Strings(ids)
+		}
+		e.refIdx = idx
 	}
-	sort.Strings(ids)
-	return ids
+	return slices.Clone(e.refIdx[id])
+}
+
+// putThread makes t the record of its thread. Call it with e.mu held.
+func (e *Engine) putThread(t *core.Thread) {
+	if old := e.threads[t.ID]; old == nil && len(t.Refs) > 0 || old != nil && refsMoved(old, t) {
+		e.refIdx = nil
+	}
+	e.threads[t.ID] = t
+}
+
+// dropThread removes thread id's record. Call it with e.mu held.
+func (e *Engine) dropThread(id string) {
+	if t := e.threads[id]; t != nil && len(t.Refs) > 0 {
+		e.refIdx = nil
+	}
+	delete(e.threads, id)
+}
+
+// refsMoved reports a change of what referencing reads: the records a
+// thread references, or whether it is archived.
+func refsMoved(a, b *core.Thread) bool {
+	return (a.ArchivedAt == nil) != (b.ArchivedAt == nil) ||
+		!slices.EqualFunc(a.Refs, b.Refs, func(x, y core.Ref) bool { return x.ID == y.ID })
 }
 
 // Shown returns a copy of a thread with the changes it shows: its own and

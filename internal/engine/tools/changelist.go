@@ -62,10 +62,8 @@ func changeListTool(s *mcp.Server, h Host) {
 			var rows []row
 			if SArg(a, "scope") == "project" && t.ProjectID != "" {
 				seen := map[string]bool{}
-				for _, d := range h.Snapshot() {
-					if d.ProjectID != t.ProjectID || d.ArchivedAt != nil {
-						continue
-					}
+				// V0.settled-lock-cost: build the project's threads only.
+				for _, d := range h.SnapshotWhere(func(x *core.Thread) bool { return x.ProjectID == t.ProjectID && x.ArchivedAt == nil }) {
 					for _, c := range d.Changes {
 						if c.Threads != nil { // a host record: once (#35)
 							if seen[c.ID] {

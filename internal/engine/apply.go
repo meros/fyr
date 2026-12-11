@@ -286,16 +286,17 @@ func (e *Engine) commit(s *staged, show bool) {
 	t := s.t
 	defer e.keepStored(s)
 	if s.feedOnly && !s.viewChanged && !show {
-		e.threads[t.ID] = t
+		e.putThread(t)
 		return
 	}
 	if s.cur.ProjectID != t.ProjectID || e.resolveProjectByIDLocked(t.ProjectID).Rank() != e.ProjectRank(t.ID) {
-		e.threads[t.ID] = t
+		e.putThread(t)
 		e.publishRanksLocked() // V0.project-priority: a new thread, or one filed elsewhere
 	}
 	if s.changed || s.viewChanged || show {
 		s.newPR = hasNewPR(s.cur, t)
-		e.threads[t.ID], e.views[t.ID] = t, s.v
+		e.putThread(t)
+		e.views[t.ID] = s.v
 		e.bump(t.ID)
 		d, prev := e.seen(t, s.now)
 		s.dto, s.prev = &d, prev

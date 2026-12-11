@@ -55,9 +55,19 @@ type Engine struct {
 	// press serializes the kinds whose reply waits for their effects
 	// (await), so the receipt check, the work and the receipt are one step.
 	// Everything else is one step under mu in apply.
-	press    sync.Mutex
-	st       *store.Store
-	threads  map[string]*core.Thread
+	press sync.Mutex
+	st    *store.Store
+	// threads are the thread records. A record is never changed in place:
+	// a reduce works on a clone and commit puts the new record in its place
+	// (V0.settled-lock-cost), so a reader may keep a record and read it
+	// without e.mu. Write it only with putThread or dropThread.
+	threads map[string]*core.Thread
+	// refIdx is the live threads that reference each host record, sorted
+	// (V0.settled-lock-cost); nil until referencing builds it, and nil again
+	// when putThread or dropThread changes who references what.
+	refIdx map[string][]string
+	// builds counts the DTOs built (V0.settled-lock-cost: its test).
+	builds   atomic.Int64
 	views    map[string]*core.View
 	stored   map[string]*storedJSON   // V0.structure-cost (4): by thread id
 	last     map[string]core.State    // last broadcast state, for time-driven changes
@@ -260,7 +270,7 @@ func (e *Engine) Load() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, t := range ts {
-		e.threads[t.ID] = t
+		e.putThread(t)
 		e.bump(t.ID)
 	}
 	e.views = vs
@@ -520,7 +530,7 @@ func (e *Engine) Tick() {
 		att := core.ComputeWith(t, e.view(id), now, e.autoMergeOn)
 		if att.State != e.last[id] || attentionWhy(att) != e.lastWhy[id] || quiet[t.ProjectID] || (rootChanged && hasRootOffer(t)) {
 			e.bump(id)
-			d, prev := e.seen(core.CloneThread(t), now)
+			d, prev := e.seen(t, now) // V0.settled-lock-cost: the record, never changed in place
 			changed = append(changed, change{d, prev})
 		}
 	}

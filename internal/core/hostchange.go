@@ -423,7 +423,11 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 // ShownChanges are the changes a thread shows: its own, then each record
 // it references that none of its own follows. rec finds a record; a missing
 // record is skipped. The records are the ones after len(t.Changes); the
-// engine adds the threads that reference each (api.ChangeView).
+// engine adds the threads that reference each (api.ChangeView). Each is a
+// copy of the change's own fields that shares the rest with the thread or
+// the record, as a record too is replaced and never changed in place
+// (V0.settled-lock-cost: a JSON clone of each record for each thread cost
+// a Snapshot most of its hold).
 func ShownChanges(t *Thread, rec func(id string) *Change) []Change {
 	out := slices.Clone(t.Changes)
 	for _, ref := range t.Refs {
@@ -431,7 +435,7 @@ func ShownChanges(t *Thread, rec func(id string) *Change) []Change {
 			continue
 		}
 		if c := rec(ref.ID); c != nil {
-			out = append(out, *cloneChange(c))
+			out = append(out, *c)
 		}
 	}
 	return out
