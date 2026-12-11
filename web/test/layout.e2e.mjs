@@ -1135,6 +1135,7 @@ function harness(t) {
     } else if (s.sheet === "folder") {
       await tapCenter(".m-new .m-fchg", "!!document.querySelector('.fsheet .fsec.browse .fpr')");
     } else if (s.sheet === "merge") {
+      await waitFor("!!document.querySelector('.prv-merge:not(:disabled)')", { what: "enabled Merge button" });
       await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`); // a long title pushes it down
       await tapCenter(".prv-merge", "!!document.querySelector('.dlg .df .btn.p')");
     } else if (s.sheet === "confirm") {
@@ -5335,7 +5336,7 @@ section('V0.dialogs-review round 2', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    await navigate(`${origin}/?mock=1&conn=offline&open=t_effect&tab=pr`, "!!document.querySelector('.prv-merge')");
+    await navigate(`${origin}/?mock=1&conn=offline&open=t_effect&tab=pr`, "!!document.querySelector('.prv-merge:not(:disabled)')");
     await evaluate(`document.querySelector('.prv-merge').click()`);
     await waitFor(`!!document.querySelector('.dlg .df .btn.p')`, { what: "the Merge dialog" });
     await evaluate(`document.querySelector('.dlg .df .btn.p').click()`);
@@ -5379,7 +5380,7 @@ section('V0.dialogs-review round 2', async (h) => {
     failures.push(`round 2 desktop: ${e.message}`);
   }
   try {
-    await openScreen({ url: `?mock=1&conn=offline&open=t_s2&tab=pr` }, 390, 844);
+    await openScreen({ url: `?mock=1&conn=offline&open=t_s2&tab=pr`, ready: "!!document.querySelector('.prv-merge:not(:disabled)')" }, 390, 844);
     await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`);
     await tapCenter(".prv-merge", "!!document.querySelector('.dlg .df .btn.p')");
     await settle();
@@ -5677,7 +5678,7 @@ section('V0.dialogs-review round 3', async (h) => {
   const merges = `(window.__fyrCommands || []).filter((c) => c.action === 'pr.merge').length`;
   const enterDown = (autoRepeat) => send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13, autoRepeat });
   try {
-    await navigate(`${origin}/?mock=1&open=t_effect&tab=pr`, "!!document.querySelector('.prv-merge')");
+    await navigate(`${origin}/?mock=1&open=t_effect&tab=pr`, "!!document.querySelector('.prv-merge:not(:disabled)')");
     await evaluate(`document.querySelector('.prv-merge').focus()`);
     await enterDown(false);
     await waitFor(`!!document.querySelector('.dlg .df .btn.p')`, { what: "the Merge dialog after Enter on Merge…" });

@@ -1,0 +1,10 @@
+# V0.pr-merge-enabled-flake: layout e2e PR-tab checks wait for an enabled Merge button before activating it
+
+→ a test only; amends no rule.
+
+**The flake.** Under heavy parallel CPU load during `make test` (`make -j7` running `go test` beside 4 headless Chrome tabs), `V0.dialogs-review round 3` timed out waiting for the Merge dialog after pressing Enter on `.prv-merge`. On the PR tab (`web/src/pr-ui.tsx`), `.prv-merge` renders disabled ("Fyr has not read the PR's head yet") until `prDetail` resolves with `headSha` (after `fastDelay(120)` in `web/src/mock/mock-api.ts`) whenever the thread fixture's `pr` omits `head` (`t_effect`, `t_s2`). The round 3 desktop check waited only for `!!document.querySelector('.prv-merge')`, which matches immediately on the initial disabled render; when CPU contention pushed the mock `prDetail` timer past `navigate`'s `QUIET_MS` (16 ms), `navigate` returned while `.prv-merge` was still disabled, so `.focus()` was a no-op and Enter never opened the dialog. Auditing every `.prv-merge` activation in `web/test/layout.e2e.mjs` found the same race in `V0.dialogs-review round 2` desktop (`t_effect`) and phone (`t_s2`, which passed no `ready` predicate to `openScreen`), plus `openScreen`'s `sheet: "merge"` helper if called without a PR-loaded predicate.
+
+**How it was confirmed.** Running `FYR_LAYOUT_ONLY="round [23]"` with `prDetail`'s unaccelerated 120 ms mock delay (exceeding `QUIET_MS` = 16 ms) reproduced all three 10 s timeouts (`round 2 desktop`, `round 2 phone`, `round 3 desktop`) 3 of 3 times. With the `:not(:disabled)` waits in place, all 23 checks in both sections passed under the same 120 ms delay, alone, and under parallel CPU load.
+
+1. `V0.dialogs-review round 3` desktop, `V0.dialogs-review round 2` desktop, and `V0.dialogs-review round 2` phone wait for `!!document.querySelector('.prv-merge:not(:disabled)')` before focusing, clicking, or tapping `.prv-merge`.
+2. `openScreen`'s `sheet === "merge"` branch also waits for `!!document.querySelector('.prv-merge:not(:disabled)')` before scrolling to and tapping `.prv-merge`.
