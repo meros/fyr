@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { INBOX, backTarget, initialEntries, navFromHistory, parseUrl, showsBottomBar, urlFor } from "../src/nav.ts";
+import { INBOX, backTarget, initialEntries, navFromHistory, parseUrl, phoneSettingsScreen, showsBottomBar, urlFor } from "../src/nav.ts";
 
 test("each screen has a URL and keeps the mock switch", () => {
   assert.equal(urlFor(INBOX), "/");
@@ -133,4 +133,14 @@ test("listenPopState: the back slide plays only when the screen changed and the 
   w.pop({ screen: { name: "inbox" }, sheet: null }, { hasUAVisualTransition: true });
   w.pop({ screen: { name: "thread", id: "a" }, sheet: { kind: "actions" } });
   assert.deepEqual(log, ["slide", "set inbox", "set inbox", "set thread"]);
+});
+
+test("phone: a project group's Settings pages stay in Settings, a project opens its own screen (V0.phone-group-route)", () => {
+  assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "group/new" }), { name: "settings", page: "projects", sub: "group/new" });
+  assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "group/g_1" }), { name: "settings", page: "projects", sub: "group/g_1" });
+  assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "new" }), { name: "settings", page: "projects", sub: "new" });
+  assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "p_1" }), { name: "project", id: "p_1" });
+  assert.deepEqual(phoneSettingsScreen(null), { name: "settings" });
+  const back = parseUrl(new URL(urlFor({ screen: phoneSettingsScreen({ page: "projects", sub: "group/new" }), sheet: null }), "http://x").search);
+  assert.deepEqual(back.screen, { name: "settings", page: "projects", sub: "group/new" }, "the group page survives a reload");
 });
