@@ -1,0 +1,11 @@
+# V0.flaky-project-groups-sync: project-group front tests wait for the front's own cached copy of newly created projects before linking them
+
+→ V0.project-groups, V0.old-routes-end, V0.flaky-project-link (a flaky test is fixed at its root). Test only; the front does not change.
+
+(1) **The failure.** `TestLinkedProjectSharedGroupSync` failed under parallel `make test` load with `link: 404 map[error:host-a has no project p_... ok:false]`. Reproducing before the fix confirmed it was a real race: 50 runs alone failed 3 times (once on `host-b`, twice on `host-a`), and 50 runs of both `TestLinkedProjectSharedGroupSync` and `TestProjectGroupOfflineDeleteMaterializationOnReconnect` beside 8 busy loops failed once in each test with the same 404 from `front.projectLink`.
+
+(2) **The cause: the test helper, not the front.** Both tests create projects via `/api/h/<hostID>/command` (`project.create`), call `waitProject`, and immediately call `front.projectLink`. The `waitProject` helper only polled `GET /api/h/<hostID>/state`. For an online host, `hostRoute` (`internal/front/hostprefix.go`) forwards `/api/h/<hostID>/state` straight to the host, so the poll saw the host's live answer immediately once `project.create` returned. Meanwhile `front.projectLink` resolves project refs in the front's own cached copy (`l.projects` via `projectAtLocked`), which the host's `project` stream frame populates asynchronously a moment later. If `front.projectLink` ran before that stream frame was applied, `projectAtLocked` returned 404. The product code is unchanged (as in V0.old-routes-end, the UI offers a project only after the front's stream carries it).
+
+(3) **The fix.** `waitProject` (`internal/front/projectgroups_test.go`) now also waits for `frontKnows(base, hostID+"/"+projID)` (the same helper `projectOn` in `projectlink_test.go` uses) so the front's own copy holds the project before `front.projectLink` runs. With the fix, 200 runs of all three tests in `projectgroups_test.go` beside 8 busy loops passed (0 failures).
+
+Tests: `internal/front/projectgroups_test.go` (`TestLinkedProjectSharedGroupSync`, `TestProjectGroupOfflineDeleteMaterializationOnReconnect`, `TestProjectGroupsMultiHostSyncAndHostLocalProviders`).

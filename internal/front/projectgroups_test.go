@@ -15,7 +15,15 @@ import (
 
 func waitProject(t *testing.T, base, hostID, projID string) {
 	t.Helper()
-	eventually(t, fmt.Sprintf("front sees %s/%s", hostID, projID), func() bool {
+	ref := hostID + "/" + projID
+	// For an online host, /api/h/<id>/state is forwarded straight to the host,
+	// whereas front.projectLink resolves refs in the front's own cached copy
+	// (filled asynchronously by the host's project stream frame). Wait for
+	// both (V0.old-routes-end, V0.flaky-project-groups-sync).
+	eventually(t, fmt.Sprintf("front sees %s", ref), func() bool {
+		if !frontKnows(base, ref) {
+			return false
+		}
 		resp, err := http.Get(base + "/api/h/" + hostID + "/state")
 		if err != nil {
 			return false
