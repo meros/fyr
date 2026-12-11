@@ -554,7 +554,7 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
       {entries.length > 0 && !adding && !reo && !env.readOnly && profiles.length > 0 && (
         <div class="ppol-addbar">
           <button type="button" class="lnk" onClick={onStartAdd}>
-            + Add {tier} provider
+            Add {tier} provider
           </button>
         </div>
       )}

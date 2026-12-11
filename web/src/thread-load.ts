@@ -168,7 +168,7 @@ export function procRows(p: ThreadProcs): ProcRow[] {
 export function procsEmpty(p: ThreadProcs | undefined, failed: boolean): string | null {
   if (failed) return "The host did not answer.";
   if (!p) return "Reading the processes…";
-  if (!p.supported) return "This host has no cgroups, so Fyr cannot list a thread's processes here.";
+  if (!p.supported) return "This host cannot track processes per thread.";
   if (p.procs.length === 0) return "No processes run in this thread now.";
   return null;
 }

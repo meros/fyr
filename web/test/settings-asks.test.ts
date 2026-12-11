@@ -7,7 +7,7 @@ import { removeHostAsk, requireSignInAsk } from "../src/settings/settings-asks.t
 test("Remove a host names the host, says what ends, and its button is red and names the act", () => {
   const a = removeHostAsk("host-b");
   assert.equal(a.title, "Remove host-b?");
-  assert.match(a.text!, /pairing ends for ever: the link to host-b closes/);
+  assert.match(a.text!, /pairing ends forever: the link to host-b closes/);
   assert.equal(a.confirm, "Remove host");
   assert.equal(a.danger, true);
 });

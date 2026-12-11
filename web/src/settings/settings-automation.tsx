@@ -2,7 +2,7 @@
 // the per-project switches are. What a host reports and tunes (updates, load, diagnostics) is on that host's page
 // (settings-host-groups.tsx, shown by settings-hosts.tsx). The same page on the desktop and the phone.
 
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { repoKey, sortRepos } from "../automerge.ts";
 import { updateTrouble, type HostInfo } from "../hosts.ts";
 import { updateState } from "../updates.ts";
@@ -81,7 +81,22 @@ export function AutomationPage({ d, row, hasDeploy, go }: { d: Data; row: HostIn
 
 
 function AutoMergeSwitch({ repo, on, run, onError }: { repo: string; on: boolean; run(repo: string, on: boolean): Promise<string | null>; onError(e: string | null): void }) {
-  return <Switch on={on} label={`Auto-merge ${repo}`} onChange={async (v) => onError(await run(repo, v))} />;
+  const [pending, setPending] = useState<boolean | null>(null);
+  useEffect(() => setPending(null), [on]);
+  return (
+    <Switch
+      on={pending ?? on}
+      disabled={pending !== null}
+      label={`Auto-merge ${repo}`}
+      onChange={async (v) => {
+        setPending(v);
+        onError(null);
+        const e = await run(repo, v);
+        setPending(null);
+        onError(e);
+      }}
+    />
+  );
 }
 
 function RepoAdd({ run }: { run(repo: string, on: boolean): Promise<string | null> }) {

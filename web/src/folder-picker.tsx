@@ -57,6 +57,7 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
   const [repos, setRepos] = useState<FsDir[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const want = useRef("");
@@ -158,14 +159,19 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
   };
 
   const makeFolder = async () => {
-    if (!listing || naming === null) return;
+    if (!listing || naming === null || creating) return;
     const bad = folderNameError(naming, listing.dirs.map((d) => d.name));
     if (bad) return setErr(bad);
-    const r = await fs.fsMkdir(listing.path, naming.trim());
-    if (!r.ok) return setErr(r.error);
-    setNaming(null);
-    setErr(null);
-    await go(r.data, pathMode ? tildePath(r.data, home) + "/" : "");
+    setCreating(true);
+    try {
+      const r = await fs.fsMkdir(listing.path, naming.trim());
+      if (!r.ok) return setErr(r.error);
+      setNaming(null);
+      setErr(null);
+      await go(r.data, pathMode ? tildePath(r.data, home) + "/" : "");
+    } finally {
+      setCreating(false);
+    }
   };
 
   const crumbs = listing ? breadcrumbs(listing.path, home) : [];
@@ -198,7 +204,13 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
             ))}
           </section>
         ))}
-        {!pathMode && repos === null && <div class="fsec plempty">Looking for repos…</div>}
+        {!pathMode && repos === null && (
+          <div class="fsec fpload" aria-busy="true">
+            <span class="fpload-t">Looking for repos…</span>
+            <span class="skel" style={{ width: "44%" }} />
+            <span class="skel s" style={{ width: "62%" }} />
+          </div>
+        )}
         <section class="fsec browse" data-sec="browse">
           <h4>Browse</h4>
           <div class="fcrumbs" aria-label="Where you are">
@@ -252,17 +264,21 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
                   if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), setNaming(null));
                 }}
               />
-              <button class="btn sm" onClick={() => setNaming(null)}>
+              <button class="btn sm" disabled={creating} onClick={() => setNaming(null)}>
                 Cancel
               </button>
-              <button class="btn sm p" onClick={() => void makeFolder()}>
-                Make
+              <button class="btn sm p" disabled={creating} onClick={() => void makeFolder()}>
+                {creating ? "Creating…" : "Create"}
               </button>
             </div>
           )}
         </section>
-        {err && <div class="err prose">{err}</div>}
       </div>
+      {err && (
+        <div class="err prose" role="alert">
+          {err}
+        </div>
+      )}
     </div>
   );
 }

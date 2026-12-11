@@ -137,11 +137,11 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
   /** One owner command to a host; ok shows Saved and reloads what it changed. The error is shown on the row that sent it. */
   const command = async (host: string, action: string, args: Record<string, unknown>, reload: () => Promise<void>): Promise<string | null> => {
     const id = hosts.find((h) => h.name === host)?.id;
-    if (!id) return "This host reports no id, so nothing can be sent to it until it updates";
+    if (!id) return "This host reports no ID, so nothing can be sent to it until it updates.";
     const r = await api.command(id, action, undefined, args);
     if (!r.ok) {
       await reload(); // the control goes back to what the host has
-      return r.error ?? "That did not work";
+      return r.error ?? "Could not save the change.";
     }
     saved();
     await reload();
@@ -180,11 +180,11 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
       /** V0.120: ask a provider for its models now. Not a save: no Saved mark. The reply waits for the check. */
       refreshModels: async (id: string): Promise<string | null> => {
         const to = hosts.find((h) => h.name === host)?.id;
-        if (!to) return "This host reports no id, so nothing can be sent to it until it updates";
+        if (!to) return "This host reports no ID, so nothing can be sent to it until it updates.";
         const r = await api.command(to, "provider.refreshModels", undefined, { id });
         await loadProviders(host);
         if (r.ok) p.onChanged?.();
-        return r.ok ? null : (r.error ?? "That did not work");
+        return r.ok ? null : (r.error ?? "Could not check the model list.");
       },
       runDeploy: (on: boolean) => command(host, "host.autoDeploy", { on }, () => loadDeploy(host)),
       /** V0.freeze-all: the state comes back on the host's row (hosts[].freeze), live. */

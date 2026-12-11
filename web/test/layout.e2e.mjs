@@ -7417,7 +7417,7 @@ try {
   if (phone) check(await evaluate(`document.querySelector('.psetup .btn').getBoundingClientRect().height >= 44`), `${ctx}: the setup button under 44 px on the phone`);
   // 4. old-nuc has no install id.
   await go(page("old-nuc"), "!!document.querySelector('.hmprev, .sr .hmark')");
-  const n = await evaluate(`({ grid: !!document.querySelector('.hmicon'), text: [...document.querySelectorAll('.sr-d')].map((e) => e.textContent).find((t) => t.includes('has no id') /* V0.settings-ia: "id", as the page calls it */) ?? '' })`);
+  const n = await evaluate(`({ grid: !!document.querySelector('.hmicon'), text: [...document.querySelectorAll('.sr-d')].map((e) => e.textContent).find((t) => t.includes('has no ID')) ?? '' })`);
   check(!n.grid && /cannot be set until its next update/.test(n.text), `${ctx}: a host without an id (${JSON.stringify(n)})`);
 } catch (e) {
   failures.push(`${ctx}: ${e.message}`);

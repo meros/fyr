@@ -320,3 +320,43 @@ func TestGHLoginFailureSaysWhy(t *testing.T) {
 		t.Fatalf("state %+v", st)
 	}
 }
+
+func TestCheckProvidersAcceptsOtherCLIsAndEndpoints(t *testing.T) {
+	// Ready agy/pi or API endpoint without claude binary is OK.
+	c := &Checker{
+		LookPath: func(file string) (string, error) {
+			if file == "agy" {
+				return "/usr/bin/agy", nil
+			}
+			return "", errors.New("not found")
+		},
+		Providers: func() []ProviderInfo { return []ProviderInfo{{ID: "agy", Name: "Antigravity", Status: "ready"}} },
+	}
+	if s := c.checkClaude(); s.Status != OK {
+		t.Fatalf("ready agy without claude should be OK: %+v", s)
+	}
+
+	// pi installed but needs login should be Fixable, not Missing.
+	c = &Checker{
+		LookPath: func(file string) (string, error) {
+			if file == "pi" {
+				return "/usr/bin/pi", nil
+			}
+			return "", errors.New("not found")
+		},
+		Providers: func() []ProviderInfo { return []ProviderInfo{{ID: "pi", Name: "Pi", Status: "needs-login"}} },
+	}
+	if s := c.checkClaude(); s.Status != Fixable {
+		t.Fatalf("pi needing login should be Fixable: %+v", s)
+	}
+
+	// No CLI and no providers should be Missing and mention all supported CLIs.
+	c = &Checker{
+		LookPath:  func(string) (string, error) { return "", errors.New("not found") },
+		Providers: func() []ProviderInfo { return nil },
+	}
+	s := c.checkClaude()
+	if s.Status != Missing || !strings.Contains(s.Reason, "agy") || !strings.Contains(s.Reason, "pi") {
+		t.Fatalf("no CLI and no providers = %+v", s)
+	}
+}

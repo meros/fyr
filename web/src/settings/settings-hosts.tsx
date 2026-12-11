@@ -218,7 +218,7 @@ function HostMarkGroup({ h, api, part }: { h: HostInfo; api: SettingsProps["api"
   if (!h.id)
     return (
       <Group title="Mark">
-        <Row title={<HostMark name={h.name} size={32} />} desc="Automatic. This host runs a Fyr older than V0.124 and has no id, so its mark cannot be set until its next update." />
+        <Row title={<HostMark name={h.name} size={32} />} desc="Automatic. This host runs an older version of Fyr and has no ID, so its mark cannot be set until its next update." />
       </Group>
     );
   const own = marks[h.id] ?? {};
@@ -233,7 +233,7 @@ function HostMarkGroup({ h, api, part }: { h: HostInfo; api: SettingsProps["api"
     if (r.ok) {
       setErr(null);
       env.saved();
-    } else setErr(r.error || "the mark could not be saved");
+    } else setErr(r.error || "The mark could not be saved.");
   };
   const off = env.readOnly || busy;
   const iconBy = !!own.icon && own.by?.icon === "agent";
@@ -244,7 +244,7 @@ function HostMarkGroup({ h, api, part }: { h: HostInfo; api: SettingsProps["api"
     setBusy(true);
     const r = await api.command(h.id!, "host.setupRun");
     setBusy(false);
-    setSetupErr(r.ok ? null : (r.error ?? "That did not work"));
+    setSetupErr(r.ok ? null : (r.error ?? "Could not start automatic fill-in."));
   };
   const isSet = !!own.icon || !!own.color;
   return (
@@ -391,7 +391,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
     if (r.ok) {
       setErr(null);
       env.saved(); // the hosts stream event makes this page the ordinary one
-    } else setErr(r.error || "the id could not be saved");
+    } else setErr(r.error || "The ID could not be saved.");
   };
   const state = env.readOnly ? "as last read" : hostState({ ...h, deploy: undefined }, now);
   const part = sh.name; // the key of this host's folds: "" for the one part of a front with one host
@@ -507,9 +507,9 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
         {!(h.idWas && h.id) && (
           <Group title="Identity">
             {h.id ? (
-              <IdRow title="Id" id={h.id} desc={isSelf ? `The id of the host this device is connected to. Your other hosts show this id for ${h.name}.` : "Fyr remembers this id and tells you when another host answers under this name."} end={<CopyId id={h.id} />} />
+              <IdRow title="ID" id={h.id} desc={isSelf ? `The ID of the host this device is connected to. Your other hosts show this ID for ${h.name}.` : "Fyr remembers this ID and tells you when another host answers under this name."} end={<CopyId id={h.id} />} />
             ) : (
-              <Row title="Id" desc="None. This host runs a Fyr older than V0.124, which has no key of its own. It shows an id after its next update." />
+              <Row title="ID" desc="None. This host runs an older version of Fyr, which has no key of its own. It shows an ID after its next update." />
             )}
             {!isSelf && <Row title="Trust" desc="Through your tailnet: Fyr follows it because it is a node of your Tailscale login, not because of its key." />}
           </Group>
@@ -547,7 +547,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
           <Row
             class="hremove"
             title="Remove this host"
-            desc="Ends its pairing for ever: its link closes, and what it signed counts for nothing."
+            desc="Ends its pairing forever: its link closes, and what it signed counts for nothing."
             error={rmErr}
             end={
               // for ever, and it reaches another machine: the confirmation dialog, which names the host (settings-asks.ts)

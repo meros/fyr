@@ -3,7 +3,7 @@
  *  weekly quotas, token mix, interactive hourly/daily activity, sortable breakdown, and Fyr's own footprint. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "../api.ts";
-import { Empty, Group, LoadError, Row, Seg, Skeleton } from "./settings-rows.tsx";
+import { Empty, Group, LoadError, Row, Seg, Skeleton, useSet } from "./settings-rows.tsx";
 import { UsageBars } from "../usage-ui.tsx";
 import { relTime, untilLabel } from "../format.ts";
 import { money } from "../quota.ts";
@@ -387,11 +387,12 @@ function UsageItem({
   onPick?(): void;
   action: string;
 }) {
+  const env = useSet();
   const val = mode === "quota" ? r.weighted : r.total;
   const share = rangeTotal > 0 ? Math.round((val / rangeTotal) * 1000) / 10 : 0;
   const primaryEst = primaryQuotaEst(est, range);
   const qtTip = quotaTooltip(est);
-  const endTip = [`${r.total.toLocaleString()} tokens (${share}% of range)`, qtTip, onPick ? `Tap to ${action}` : ""].filter(Boolean).join("\n");
+  const endTip = [`${r.total.toLocaleString()} tokens (${share}% of range)`, qtTip, onPick ? `${env.phone ? "Tap" : "Click"} to ${action}` : ""].filter(Boolean).join("\n");
   const primaryText = mode === "quota" && primaryEst ? formatQuotaTag(primaryEst) : tokens(r.total);
   const secondaryText = mode === "quota" && primaryEst ? tokens(r.total) : primaryEst ? formatQuotaTag(primaryEst) : `${share}%`;
   return (
@@ -807,7 +808,7 @@ function OverheadGroup({
       title="Fyr's overhead in agent turns"
       foot={`Inside the turns' tokens above, not on top of them: ${pct(sum, total)} of tokens${
         totalWeighted > 0 ? ` (est. ${pct(sumW, totalWeighted)} of quota weight${totalQuota && ovQuotaPct > 0 ? `, ${formatQuotaTag({ name: totalQuota.name, pct: ovQuotaPct })}` : ""})` : ""
-      }${uncalibrated ? ` · ${uncalibrated.toLocaleString()} requests wait for fixed-context calibration` : ""}.`}
+      }${uncalibrated ? ` · ${uncalibrated.toLocaleString()} requests still calibrating` : ""}.`}
     >
       {lines.map((l) => {
         const lw = overheadWeighted(l, avgModelWeight);

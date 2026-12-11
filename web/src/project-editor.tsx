@@ -175,12 +175,18 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
   const ask = useAsk();
   const picker = useFolderPick();
   const [errs, setErrs] = useState<Record<string, string | null>>({});
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
   const err = (k: string, e: string | null) => setErrs((x) => ({ ...x, [k]: e }));
   const save = async (k: string, patch: ProjectPatch): Promise<string | null> => {
-    const e = await onSave(patch);
-    err(k, e);
-    if (!e) env.saved();
-    return e;
+    setSaving((x) => ({ ...x, [k]: true }));
+    try {
+      const e = await onSave(patch);
+      err(k, e);
+      if (!e) env.saved();
+      return e;
+    } finally {
+      setSaving((x) => ({ ...x, [k]: false }));
+    }
   };
   // Decision 0047: locally expanded override sections on a grouped project.
   const [openOverride, setOpenOverride] = useState<Partial<Record<InheritableSection, boolean>>>({});
@@ -251,7 +257,10 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
     ) : null;
   const saver = useRef(quietSaver<QuietHours[]>((q) => void save("quiet", patchFor("quiet", q))));
   useEffect(() => () => saver.current.flush(), []);
-  const [busy, setBusy] = useState(false);
+  const [pendingGroup, setPendingGroup] = useState<string | null>(null);
+  useEffect(() => setPendingGroup(null), [project.groupId]);
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState<"upload" | "remove" | "setup" | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const preview: Project = { ...project, color: shownColor };
 
@@ -259,25 +268,36 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
     if (!f || !project.id) return;
     const bad = iconFileError(f);
     if (bad) return err("icon", bad);
-    setBusy(true);
-    const rs = await Promise.all(imageTargets.map((m) => (m.hostId ? api.uploadProjectIcon(m.hostId, m.id!, f) : Promise.resolve({ ok: false, error: "This host reports no id" }))));
-    setBusy(false);
-    const bad2 = rs.find((r) => !r.ok);
-    err("icon", bad2 ? (bad2.error ?? "The upload did not work") : null);
-    if (!bad2) env.saved();
+    setBusy("upload");
+    try {
+      const rs = await Promise.all(imageTargets.map((m) => (m.hostId ? api.uploadProjectIcon(m.hostId, m.id!, f) : Promise.resolve({ ok: false, error: "This host reports no ID." }))));
+      const bad2 = rs.find((r) => !r.ok);
+      err("icon", bad2 ? (bad2.error ?? "The image could not be uploaded.") : null);
+      if (!bad2) env.saved();
+    } finally {
+      setBusy(null);
+    }
   };
   const removeImage = async () => {
-    const rs = await Promise.all(imageTargets.map((m) => (m.hostId ? api.command(m.hostId, "project.update", undefined, { id: m.id, image: "" }) : Promise.resolve({ ok: false, error: "This host reports no id" }))));
-    const bad2 = rs.find((r) => !r.ok);
-    err("icon", bad2 ? (bad2.error ?? "That did not work") : null);
-    if (!bad2) env.saved();
+    setBusy("remove");
+    try {
+      const rs = await Promise.all(imageTargets.map((m) => (m.hostId ? api.command(m.hostId, "project.update", undefined, { id: m.id, image: "" }) : Promise.resolve({ ok: false, error: "This host reports no ID." }))));
+      const bad2 = rs.find((r) => !r.ok);
+      err("icon", bad2 ? (bad2.error ?? "The image could not be removed.") : null);
+      if (!bad2) env.saved();
+    } finally {
+      setBusy(null);
+    }
   };
   const setup = async () => {
-    if (!project.hostId) return err("setup", "This host reports no id");
-    setBusy(true);
-    const r = await api.command(project.hostId, "project.setupRun", undefined, { id: project.id });
-    setBusy(false);
-    err("setup", r.ok ? null : (r.error ?? "That did not work"));
+    if (!project.hostId) return err("setup", "This host reports no ID.");
+    setBusy("setup");
+    try {
+      const r = await api.command(project.hostId, "project.setupRun", undefined, { id: project.id });
+      err("setup", r.ok ? null : (r.error ?? "Could not start automatic fill-in."));
+    } finally {
+      setBusy(null);
+    }
   };
   const setup0 = setupLine(project);
   const n = project.threads ?? 0;
@@ -318,7 +338,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
                   aria-label={c}
                   title={c}
                   style={{ "--pc": `var(--p-${c})` }}
-                  disabled={env.readOnly}
+                  disabled={env.readOnly || !!saving.color}
                   onClick={async () => {
                     if (c === shownColor) return;
                     setColor(c);
@@ -353,12 +373,12 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           {tab === "image" ? (
             <div class="pimg">
               {project.image && <ProjectIcon project={project} name={project.name} size={44} />}
-              <button type="button" class="btn" disabled={busy || !project.id || env.readOnly} onClick={() => file.current?.click()}>
-                {project.image ? "Replace…" : "Upload…"}
+              <button type="button" class="btn" disabled={busy !== null || !project.id || env.readOnly} onClick={() => file.current?.click()}>
+                {busy === "upload" ? "Uploading…" : project.image ? "Replace…" : "Upload…"}
               </button>
               {project.image && (
-                <button type="button" class="btn" disabled={busy || env.readOnly} onClick={() => void removeImage()}>
-                  Remove
+                <button type="button" class="btn" disabled={busy !== null || env.readOnly} onClick={() => void removeImage()}>
+                  {busy === "remove" ? "Removing…" : "Remove"}
                 </button>
               )}
               <span class="sr-d">PNG, JPEG or GIF, at most 2 MB.</span>
@@ -378,7 +398,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               {ICON_GRID.map((nm) => {
                 const on = icon0.kind === "line" && icon0.value === nm;
                 return (
-                  <button type="button" class={`ig${on ? " on" : ""}`} role="radio" aria-checked={on} title={nm} aria-label={nm} disabled={env.readOnly} onClick={() => !on && void save("icon", patchFor("icon", { kind: "line", value: nm }))}>
+                  <button type="button" class={`ig${on ? " on" : ""}`} role="radio" aria-checked={on} title={nm} aria-label={nm} disabled={env.readOnly || !!saving.icon} onClick={() => !on && void save("icon", patchFor("icon", { kind: "line", value: nm }))}>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" dangerouslySetInnerHTML={{ __html: LINE_ICONS[nm] }} />
                   </button>
                 );
@@ -417,11 +437,12 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           end={
             <select
               aria-label="Group"
-              value={project.groupId ?? ""}
-              disabled={env.readOnly || (!projectGroups.length && !project.groupId)}
-              onChange={(e) => {
+              value={pendingGroup ?? project.groupId ?? ""}
+              disabled={env.readOnly || !!saving.groupId || (!projectGroups.length && !project.groupId)}
+              onChange={async (e) => {
                 const v = (e.target as HTMLSelectElement).value;
-                void save("groupId", { groupId: v || null });
+                setPendingGroup(v);
+                if (await save("groupId", { groupId: v || null })) setPendingGroup(null);
               }}
             >
               <option value="">None</option>
@@ -447,8 +468,8 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           }
           error={errs.setup ?? (setup0?.error ? setup0.text : null)}
           end={
-            <button type="button" class="btn" disabled={busy || !project.folder || env.readOnly} onClick={() => void setup()}>
-              {project.setup ? "Run again" : "Run"}
+            <button type="button" class="btn" disabled={busy !== null || !project.folder || env.readOnly} onClick={() => void setup()}>
+              {busy === "setup" ? "Running…" : project.setup ? "Run again" : "Run"}
             </button>
           }
         />
@@ -564,7 +585,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               <Seg
                 label="Agent says done"
                 value={shownAgs}
-                disabled={env.readOnly}
+                disabled={env.readOnly || !!saving.agentSettle}
                 options={[
                   { value: "ask", label: "Ask me" },
                   { value: "auto", label: "Settle" },
@@ -585,7 +606,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               <Seg
                 label="Tool approvals"
                 value={shownTapp}
-                disabled={env.readOnly}
+                disabled={env.readOnly || !!saving.toolApproval}
                 options={[
                   { value: "ask", label: "Ask me" },
                   { value: "auto", label: "Auto-judge" },
@@ -637,7 +658,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               <Seg
                 label="Priority"
                 value={shownPrio}
-                disabled={env.readOnly}
+                disabled={env.readOnly || !!saving.priority}
                 options={[
                   { value: "low", label: "Low" },
                   { value: "normal", label: "Normal" },
@@ -721,13 +742,18 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               <button
                 type="button"
                 class="btn danger"
-                disabled={env.readOnly}
+                disabled={deleting || env.readOnly}
                 onClick={async () => {
                   if (!(await ask(deleteProjectAsk(project)))) return;
-                  err("delete", await onDelete());
+                  setDeleting(true);
+                  try {
+                    err("delete", await onDelete());
+                  } finally {
+                    setDeleting(false);
+                  }
                 }}
               >
-                Delete…
+                {deleting ? "Deleting…" : "Delete…"}
               </button>
             }
           />
@@ -760,7 +786,7 @@ function ArchiveGroup({ a, linked, err, setErr }: { a: ProjectArchive; linked: b
         error={err}
         end={
           <button type="button" class="btn parchb" disabled={busy || env.readOnly || off} title={off ? a.block! : undefined} onClick={() => void run()}>
-            {a.archived ? "Unarchive" : "Archive"}
+            {busy ? (a.archived ? "Unarchiving…" : "Archiving…") : a.archived ? "Unarchive" : "Archive"}
           </button>
         }
       />

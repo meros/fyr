@@ -134,7 +134,9 @@ label.sr{cursor:pointer}
 .sr.col .sr-e{max-width:none}
 .sr.two .sr-e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:1 1 60%;max-width:60%}
 .sr.two .sr-e select{width:100%}
-.sr select,.inl input,.sr .pq{height:32px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 8px;font:var(--t-copy);min-width:0;max-width:100%}
+.sr select,.inl input,.sr .pq{height:32px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 8px;font:var(--t-copy);min-width:0;max-width:100%}
+.sr select:hover:not(:disabled),.inl input:hover:not(:disabled),.sr .pq:hover:not(:disabled),.qtime select:hover:not(:disabled){border-color:var(--line-strong)}
+.sr select:focus,.inl input:focus,.sr .pq:focus,.qtime select:focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 3px var(--harbour-tint)}
 .sr.srch{padding:8px 12px;min-height:0}
 .sg .pq{width:100%}
 .inl{display:flex;gap:8px;min-width:0;flex:1}
@@ -147,9 +149,9 @@ label.sr{cursor:pointer}
 .mono{font-family:var(--mono)}
 /* the switch: every on/off in Settings; ink when on, in both themes (not a link and not "passing") */
 .swt{position:relative;flex:none;width:38px;height:24px;border-radius:var(--ui-radius-pill);background:var(--line-strong);transition:background .2s ease-out;border:0;padding:0;cursor:pointer}
-.swt::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--raised);box-shadow:0 1px 2px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.05);transition:transform var(--spring-ms) var(--spring),width .18s ease-out}
+.swt::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--raised);box-shadow:0 1px 2px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.05);transition:transform var(--spring-ms) var(--spring),width .18s ease-out}
 .swt[aria-checked="true"]{background:var(--ink)}
-.swt[aria-checked="true"]::after{transform:translateX(16px)}
+.swt[aria-checked="true"]::after{transform:translateX(14px)}
 .swt[disabled]{opacity:.45;cursor:default}
 .swt:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.swt,.swt::after{transition:none}}
@@ -160,8 +162,12 @@ label.sr{cursor:pointer}
 .seg button[disabled]{opacity:.5;cursor:default}
 /* Saved, for 2 s after a change landed */
 .savedm{display:inline-flex}
-.saved{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta-strong);color:var(--calm)}
-.saved::before{content:"✓"}
+.saved,.saved-out{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta-strong);color:var(--calm)}
+.saved::before,.saved-out::before{content:"✓"}
+.saved{animation:saved-in .18s ease-out}
+.saved-out{opacity:0;transition:opacity .18s ease-out}
+@keyframes saved-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.saved,.saved-out{animation:none;transition:none}}
 .xb{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--ui-radius-s);font:400 18px/1 var(--ui);color:var(--ink-muted);flex:none}
 .xb:hover:not([disabled]){background:var(--sunken);color:var(--ink)}
 .xb[disabled]{opacity:.35}
@@ -285,7 +291,7 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .qli.qhold{min-height:36px;padding:0 12px;background:var(--raised)}
 .qli.qhold.off{cursor:default;opacity:.5}
 .qli.qnow-at{display:flex;justify-content:flex-start;padding:6px 12px}
-.qtime select{height:32px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 6px;font:var(--t-copy)}
+.qtime select{height:32px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 6px;font:var(--t-copy)}
 .qd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:360px}
 .qd button{height:32px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--ink-muted);text-align:center;padding:0 2px}
 .qd button.on{background:var(--night);border-color:var(--night);color:var(--on-night)}
@@ -303,10 +309,10 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 /* V0.usage-page, V0.usage-quota: Settings → Usage, shared by desktop and phone. Live quota meters with linear pace
    ticks, calibrated tokens-per-quota, range KPIs, token mix, interactive hourly/daily bars, and sortable breakdown. */
 .ug.busy{opacity:.6;transition:opacity .15s}
-.ug-by{flex:none;font:var(--t-meta-strong);height:28px;color:var(--ink-muted);background:none;border:1px solid var(--line);border-radius:var(--ui-radius-pill);padding:0 10px;max-width:100%;cursor:pointer}
+.ug-by{flex:none;font:var(--t-meta-strong);height:28px;color:var(--ink-muted);background:none;border:1px solid var(--line);border-radius:var(--ui-radius-pill);padding:0 28px 0 10px;max-width:100%;cursor:pointer}
 .ug-by:hover{color:var(--ink);background:var(--sunken)}
 .ug-by.on{background:var(--night);border-color:var(--night);color:var(--on-night)}
-.set.phone .ug-by{height:44px;font-size:var(--fs-14);padding:0 12px} /* touch */
+.set.phone .ug-by{height:44px;font-size:var(--fs-14);padding:0 28px 0 12px} /* touch */
 .ug-big{font-size:var(--fs-20);font-weight:600;color:var(--ink)}
 
 /* Compact range + metric + filter toolbar */

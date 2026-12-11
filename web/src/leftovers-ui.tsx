@@ -12,9 +12,9 @@ import { findLeftovers, stripText } from "./leftovers.ts";
 function useLeftoverCommand(): (host: HostId | undefined, action: string, args: Record<string, unknown>) => Promise<string | null> {
   const api = useApi();
   return async (host, action, args) => {
-    if (!host) return "This host reports no install id, so nothing can be sent to it until it updates";
+    if (!host) return "This host reports no install ID, so nothing can be sent to it until it updates.";
     const r = await api.command(host, action, undefined, args);
-    return r.ok ? null : (r.error ?? "That did not work");
+    return r.ok ? null : (r.error ?? "Could not update the leftover process.");
   };
 }
 

@@ -36,7 +36,7 @@ import { NewProjectStep } from "../project-picker.tsx";
 import { hiddenCount, hostIsHidden, lastShownHost, projectIsHidden, setHostShown, setProjectShown, type Hidden } from "../hidden.ts";
 import { PeersPanel, usePeerState } from "../peers-ui.tsx";
 import { devicesNeed, devicesSummary } from "../devices.ts";
-import { COULD_NOT_READ, NAV_GROUPS, PAGES, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef, type SettingsCounts } from "./settings-nav.ts";
+import { COULD_NOT_READ, NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef, type SettingsCounts } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SavedMark, Seg, SetContext, Skeleton, Switch, useSaved, useSet } from "./settings-rows.tsx";
 import { type ProjectPatch, ProjectEditor, archiveFor } from "../project-editor.tsx";
 import type { ArchiveInfo } from "../archived.ts";
@@ -253,6 +253,7 @@ export function Settings(p: SettingsProps) {
     const was = prev.current;
     prev.current = p.at;
     if (!p.at || (was && was.page === p.at.page && was.sub === p.at.sub && was.host === p.at.host)) return;
+    if (pane.current && (was?.page !== p.at.page || was?.host !== p.at.host || p.at.sub)) pane.current.scrollTop = 0;
     if (byKeys.current) return void (byKeys.current = false);
     const el = pane.current ?? document;
     requestAnimationFrame(() => {
@@ -350,14 +351,17 @@ export const subKey = (r: PageRef) => (r.host ? `${r.host}/${r.sub ?? ""}` : (r.
 function SettingsNav({ phone, active, summaries, badges, onPick }: { phone: boolean; active: PageId | null; summaries: Record<PageId, string>; badges: Partial<Record<PageId, number>>; onPick(id: PageId, keys?: boolean): void }) {
   const ref = useRef<HTMLElement>(null);
   const onKey = (e: KeyboardEvent) => {
-    if (phone || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    if (phone || (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End")) return;
     const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>(".stn-i") ?? [])];
     const i = items.indexOf(document.activeElement as HTMLButtonElement);
     if (i < 0) return;
     e.preventDefault();
-    const j = Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
-    items[j].focus();
-    onPick(PAGES[j].id, true);
+    const j = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    const next = items[j];
+    if (!next) return;
+    next.focus();
+    const id = next.dataset.page as PageId | undefined;
+    if (id) onPick(id, true);
   };
   return (
     <nav class="stn" aria-label="Settings" ref={ref} onKeyDown={onKey}>
@@ -532,7 +536,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       if (at.sub === "group/new") {
         const saveGroup = p.projectActions.saveGroup ?? (async (args: Record<string, unknown>) => {
           const r = await p.api.frontCommand("front.projectGroupSave", args);
-          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "That did not work" };
+          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "Could not save the group." };
         });
         return {
           title: "New group",
@@ -557,15 +561,15 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         const grp = findGroup(groups, gid);
         const saveGroup = p.projectActions.saveGroup ?? (async (args: Record<string, unknown>) => {
           const r = await p.api.frontCommand("front.projectGroupSave", args);
-          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "That did not work" };
+          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "Could not save the group." };
         });
         const deleteGroup = p.projectActions.deleteGroup ?? (async (id: string) => {
           const r = await p.api.frontCommand("front.projectGroupDelete", { id });
-          return r.ok ? null : (r.error ?? "That did not work");
+          return r.ok ? null : (r.error ?? "Could not delete the group.");
         });
         const setGroupProviders = p.projectActions.setGroupProviders ?? (async (host: HostId, groupId: string, policy: Record<string, unknown> | null) => {
           const r = await p.api.command(host, "projectGroup.setProviders", undefined, { groupId, policy });
-          return r.ok ? null : (r.error ?? "That did not work");
+          return r.ok ? null : (r.error ?? "Could not update the group's providers.");
         });
         return {
           title: grp?.name ?? "Group",
@@ -590,10 +594,12 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
               onOpenProject={(id) => go({ page: "projects", sub: id })}
               onDeleted={() => go({ page: "projects" })}
             />
-          ) : (
+          ) : groups.length ? (
             <Group>
-              <Empty text={groups.length ? "This group is not here anymore." : "Loading…"} />
+              <Empty text="This group is not here anymore." />
             </Group>
+          ) : (
+            <Skeleton rows={4} label="Loading group" />
           ),
         };
       }
@@ -659,10 +665,12 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 return e;
               }}
             />
-          ) : (
+          ) : p.projects.length ? (
             <Group>
-              <Empty text={p.projects.length ? "This project is not here anymore." : "Loading…"} />
+              <Empty text="This project is not here anymore." />
             </Group>
+          ) : (
+            <Skeleton rows={4} label="Loading project" />
           ),
         };
       }
@@ -721,7 +729,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                     ? async () => {
                         const r = await peerAct("remove", { id: member.id });
                         if (r.ok) peers.reload();
-                        return r.ok ? null : String(r.error ?? "That did not work");
+                        return r.ok ? null : String(r.error ?? "Could not remove the host.");
                       }
                     : undefined
                 }
@@ -735,7 +743,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       }
       const runOrder = async (names: string[]) => {
         const r = await p.api.frontCommand("front.hostOrder", { ids: names.flatMap((n) => rows.find((x) => x.name === n)?.id ?? []) }); // V0.132: the rows as moved, by id
-        return r.ok ? null : (r.error ?? "That did not work");
+        return r.ok ? null : (r.error ?? "Could not save the host order.");
       };
       return {
         title: "Hosts",

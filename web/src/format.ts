@@ -69,6 +69,7 @@ export function dayTime(iso: string | null | undefined, now: number): string {
 const FORMATS = {
   clock: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
   weekday: { weekday: "short" },
+  longWeekday: { weekday: "long" },
   dayMonth: { day: "numeric", month: "short" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 let formatters: Partial<Record<keyof typeof FORMATS, Intl.DateTimeFormat>> = {};
@@ -94,6 +95,11 @@ export function clockTime(iso: string | null | undefined): string {
 /** "12 Nov": the day and month of a date. */
 export function dayMonth(d: Date): string {
   return fmt("dayMonth").format(d);
+}
+
+/** "Friday": the full weekday name of an instant in epoch ms. */
+export function longWeekday(ms: number): string {
+  return fmt("longWeekday").format(ms);
 }
 
 /** "Fri": the short weekday of an ISO time; "" for none or one that does not parse. */

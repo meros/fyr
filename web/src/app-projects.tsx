@@ -85,8 +85,9 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
       if (!p) return "This project is not here anymore";
       const send = async (records: Project[], to: boolean): Promise<string | null> => {
         for (const m of records) {
-          const r = m.hostId ? await api.command(m.hostId, to ? "project.archive" : "project.unarchive", undefined, { id: m.id }) : { ok: false, error: "This host reports no install id" };
-          if (!r.ok) return p.members ? `${m.host ?? "A host"}: ${r.error ?? "That did not work"}` : (r.error ?? "That did not work");
+          const r = m.hostId ? await api.command(m.hostId, to ? "project.archive" : "project.unarchive", undefined, { id: m.id }) : { ok: false, error: "This host reports no install ID." };
+          const fallback = to ? "Could not archive the project." : "Could not unarchive the project.";
+          if (!r.ok) return p.members ? `${m.host ?? "A host"}: ${r.error ?? fallback}` : (r.error ?? fallback);
         }
         return null;
       };
@@ -111,7 +112,7 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
       const r = await api.frontCommand("front.projectOrder", { ids: all });
       if (r.ok) return null;
       setStore((s) => (before ? setProjectOrder(s, before) : { ...s, projectOrder: null }));
-      return r.error ?? "That did not work";
+      return r.error ?? "Could not save the project order.";
     },
     /** File threads into a project; null: No project. Shows the result or the error as a toast. */
     move: async (ids: string[], projectId: string | null): Promise<string | null> => {
@@ -128,39 +129,39 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     /** Decision 0034: make two projects on different hosts one. A host that could not store it is the error. */
     link: async (id: string, other: string): Promise<string | null> => {
       const r = await api.frontCommand("front.projectLink", { refs: [id, other] });
-      if (!r.ok) return r.error ?? "That did not work";
+      if (!r.ok) return r.error ?? "Could not link the projects.";
       const failed = (r.result as { failed?: { error?: string }[] } | undefined)?.failed;
       return failed?.[0]?.error ?? null;
     },
     /** Decision 0034: the project gets a member on another host, in a folder there. */
     add: async (id: string, host: HostId, folder: string): Promise<{ error: string | null; id?: string }> => {
       const r = await api.frontCommand("front.projectAdd", { ref: id, host, folder });
-      if (!r.ok) return { error: r.error ?? "That did not work" };
+      if (!r.ok) return { error: r.error ?? "Could not add the project on that host." };
       return { error: null, id: (r.result as { id?: string } | undefined)?.id };
     },
     /** Decision 0034: this host's record leaves the link, with its values and threads. */
     unlink: async (id: string): Promise<string | null> => {
       const r = await api.frontCommand("front.projectUnlink", { ref: id });
-      return r.ok ? null : (r.error ?? "That did not work");
+      return r.ok ? null : (r.error ?? "Could not unlink the project.");
     },
     /** Decision 0047: create or update a replicated project group via front.projectGroupSave. */
     saveGroup: async (args: Record<string, unknown>): Promise<{ error: string | null; id?: string }> => {
       const r = await api.frontCommand("front.projectGroupSave", args);
-      if (!r.ok) return { error: r.error ?? "That did not work" };
+      if (!r.ok) return { error: r.error ?? "Could not save the group." };
       return { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined };
     },
     /** Decision 0047: delete a replicated project group via front.projectGroupDelete. */
     deleteGroup: async (id: string): Promise<string | null> => {
       const name = fullStore.projectGroups.find((g) => g.id === id)?.name ?? "the group";
       const r = await api.frontCommand("front.projectGroupDelete", { id });
-      if (!r.ok) return r.error ?? "That did not work";
+      if (!r.ok) return r.error ?? "Could not delete the group.";
       cmds.notify(`Deleted ${name}`);
       return null;
     },
     /** Decision 0047: update a group's host-local provider policy via projectGroup.setProviders. */
     setGroupProviders: async (host: HostId, groupId: string, policy: Record<string, unknown> | null): Promise<string | null> => {
       const r = await api.command(host, "projectGroup.setProviders", undefined, { groupId, policy });
-      return r.ok ? null : (r.error ?? "That did not work");
+      return r.ok ? null : (r.error ?? "Could not update the group's providers.");
     },
   };
   // V0.42: the host folder picker, a dialog on the desktop and a sheet on the phone, over whatever asked for it.

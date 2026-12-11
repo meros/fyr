@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { clearLine, homeDay, homeMode, homeMoves, hourTicks, nextWake, offLine, openAt, partlyDown, type HomeDay, type HomeMove, homeNeeds, homeRunning } from "./home.ts";
-import { StateIcon } from "./icons.tsx";
+import { StateIcon, stateClass } from "./icons.tsx";
 import { profilesOf, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { HostMeters, useLoad } from "./load-ui.tsx";
 import { stripHosts } from "./host-load.ts";
@@ -15,7 +15,7 @@ import { QuotaLine, useQuotas } from "./quota-ui.tsx";
 import { UsageBars } from "./usage-ui.tsx";
 import { todayHours, todayRange, tokens, type HostUsage } from "./usage.ts";
 import { SECTIONS, type Conn, type Sections } from "./store.ts";
-import { clockTime, minuteOf } from "./format.ts";
+import { clockTime, longWeekday, minuteOf } from "./format.ts";
 import { hostVersions } from "./updates.ts";
 import type { Project, Thread } from "./types.ts";
 
@@ -49,9 +49,25 @@ export function HomeScreen(p: HomeProps) {
   // Today is folded: its numbers explain the day, they are not what needs the owner. Its chart and its token read wait
   // until the owner opens it, and it stays as they left it while the screen is shown.
   const [todayOpen, setTodayOpen] = useState(false);
-  const day = new Date(p.now).toLocaleDateString(undefined, { weekday: "long" });
+  const day = longWeekday(p.now);
 
-  if (!p.loaded) return null;
+  if (!p.loaded) {
+    return (
+      <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status" aria-busy="true">
+        <div class="st-body">
+          <header class="st-head">
+            <p class="st-day">
+              {day} <span class="tnum">{clockTime(new Date(p.now).toISOString())}</span>
+            </p>
+          </header>
+          <div class="st-loading" role="status" aria-label="Loading status">
+            <span class="skel" style={{ width: "36%" }} />
+            <span class="skel s" style={{ width: "56%" }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
   const mode = homeMode({ conn: p.conn, hosts: p.hosts, needs: needs.length });
   const down = mode === "off" ? [] : partlyDown(p.hosts);
   return (
@@ -108,7 +124,7 @@ function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[
       <article class="st-card" data-id={t.id}>
         <div class="st-cs">
           <StateIcon state={t.attention.state} size={16} />
-          <b>{first.state}</b>
+          <b class={stateClass(t.attention.state)}>{first.state}</b>
           {t.project && <span class="ell">{t.project}</span>}
         </div>
         <h2 class="st-ct">{t.title}</h2>
@@ -123,7 +139,7 @@ function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[
       {rest.map((m) => (
         <button type="button" key={m.thread.id} class="st-nl" data-id={m.thread.id} onClick={() => onOpen(m.thread.id)}>
           <StateIcon state={m.thread.attention.state} size={14} />
-          <b class="st-nls">{m.state}</b>
+          <b class={`st-nls ${stateClass(m.thread.attention.state)}`}>{m.state}</b>
           <span class="st-nlt ell">{m.thread.title}</span>
           <span class="st-nlv">{m.verb}</span>
         </button>
@@ -205,10 +221,24 @@ function TodayTokens({ now, phone }: { now: number; phone?: boolean }) {
       live = false;
     };
   }, [minute]);
-  if (!hosts) return null;
+  if (!api.usage) return null;
+  if (!hosts) {
+    return (
+      <section class="st-blk st-tokens" aria-label="Today's tokens" aria-busy="true">
+        <div class="st-bh">
+          <span>Today · tokens</span>
+        </div>
+        <div class="st-tok-skel">
+          <span class="skel" style={{ width: "28%" }} />
+          <span class="skel s" style={{ width: "44%" }} />
+        </div>
+      </section>
+    );
+  }
   const hours = todayHours(hosts, now);
   const total = hours.reduce((n, h) => n + h.total, 0);
   if (!total) return null;
+  const peak = hours.reduce((a, b) => (b.total > a.total ? b : a));
   const ticks = (phone ? [0, 12] : [0, 6, 12, 18]).filter((h) => h < hours.length);
   return (
     <section class="st-blk st-tokens" aria-label="Today's tokens">
@@ -219,7 +249,11 @@ function TodayTokens({ now, phone }: { now: number; phone?: boolean }) {
         <div class="st-num">
           <b class="tnum">{tokens(total)}</b>
           <span>tokens so far</span>
-          <small>busiest {hours.reduce((a, b) => (b.total > a.total ? b : a)).at}</small>
+        </div>
+        <div class="st-num">
+          <b class="tnum">{peak.at}</b>
+          <span>busiest hour</span>
+          <small>{tokens(peak.total)} tokens</small>
         </div>
       </div>
       <UsageBars bars={hours} label={`Tokens per hour today: ${tokens(total)} so far`} ticks={ticks} cls="st-ug" />

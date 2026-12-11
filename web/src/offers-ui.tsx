@@ -24,6 +24,7 @@ import { useApi } from "./api-context.ts";
 import { Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
 import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
 import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
+import { clockTime } from "./format.ts";
 
 
 type Run = (action: string, args?: Record<string, unknown>) => void;
@@ -125,10 +126,7 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
 
 /** Buttons for the actions of one holder, primary first, with what each runs and the newest result. */
 /** V0.75 (1), #62: the hour:minute of a run, in the owner's own time. */
-const hhmm = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toTimeString().slice(0, 5);
-};
+const hhmm = (iso: string) => clockTime(iso);
 
 function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; offers?: Offer[]; runs?: OfferRun[]; change?: Change; cwd?: string; onRun: Run; send?: Send }) {
   // V0.dialogs-review: a merge the need strip already offers has no second button here; its newest output stays one
@@ -350,7 +348,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c
           </div>
         )}
         {c.ciStale && (
-          <Callout tone="beam" role="note" class="chstale">
+          <Callout tone={c.need ? "beam" : "neutral"} role="note" class="chstale">
             {ciStaleLine(c.ciStale)}
           </Callout>
         )}
