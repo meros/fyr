@@ -62,11 +62,11 @@ type PRWatch struct{ E *Engine }
 func (w PRWatch) Snapshot() []github.PRThread {
 	var out []github.PRThread
 	now := w.E.Now()
-	for _, t := range w.E.Snapshot() {
+	for _, t := range w.E.liveThreads() { // V0.settled-lock-cost: no DTO
 		if t.ArchivedAt != nil {
 			continue
 		}
-		for _, u := range core.PRURLs(t.Thread, now) {
+		for _, u := range core.PRURLs(t, now) {
 			out = append(out, github.PRThread{ID: t.ID, URL: u})
 		}
 	}
@@ -84,11 +84,11 @@ func (w PRWatch) Observe(id string, pr core.PR) {
 // open ones of the threads that are not archived or settled.
 func (w PRWatch) Issues() []github.IssueThread {
 	var out []github.IssueThread
-	for _, t := range w.E.Snapshot() {
+	for _, t := range w.E.liveThreads() {
 		if t.ArchivedAt != nil {
 			continue
 		}
-		for _, is := range core.WatchedIssues(t.Thread) {
+		for _, is := range core.WatchedIssues(t) {
 			out = append(out, github.IssueThread{ID: t.ID, URL: is.URL, Title: is.Title, State: is.State})
 		}
 	}
@@ -103,11 +103,11 @@ func (w PRWatch) ObserveIssue(id string, is core.Issue) {
 func (w PRWatch) Deploys() []github.DeployThread {
 	var out []github.DeployThread
 	now := w.E.Now()
-	for _, t := range w.E.Snapshot() {
+	for _, t := range w.E.liveThreads() {
 		if t.ArchivedAt != nil {
 			continue
 		}
-		for _, d := range core.DeployWatches(t.Thread, now) {
+		for _, d := range core.DeployWatches(t, now) {
 			out = append(out, github.DeployThread{ID: t.ID, Change: d.Change, Repo: d.Repo, SHA: d.SHA, First: d.First, Since: d.Since})
 		}
 	}
@@ -125,9 +125,9 @@ func (w PRWatch) ObserveDeploy(id, change string, d core.DeployObs) {
 // changes it sent.
 func (e *Engine) SelfDeployed(repo, build string, contains func(sha string) bool) int {
 	n := 0
-	for _, t := range e.Snapshot() {
+	for _, t := range e.liveThreads() {
 		var ids []string
-		for _, r := range core.SelfDeployCandidates(t.Thread, repo) {
+		for _, r := range core.SelfDeployCandidates(t, repo) {
 			if contains(r.SHA) {
 				ids = append(ids, r.Change)
 			}

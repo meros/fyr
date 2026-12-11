@@ -31,6 +31,10 @@ type Mutex struct {
 	Name     string
 	// Unwatched disables holder tracking for tight single-goroutine test simulations.
 	Unwatched bool
+	// Held, when set, is told how long each hold lasted and which function
+	// took the lock (V0.settled-lock-cost: a test's budget on hold time).
+	// Set it before the mutex is shared.
+	Held func(where uintptr, d time.Duration)
 }
 
 type heldState struct {
@@ -96,7 +100,9 @@ func (m *Mutex) TryLock() bool {
 // Unlock unlocks m.
 func (m *Mutex) Unlock() {
 	if !m.Unwatched {
-		m.held.Store(nil)
+		if h := m.held.Swap(nil); h != nil && m.Held != nil {
+			m.Held(h.pc, time.Since(h.since))
+		}
 	}
 	m.mu.Unlock()
 }

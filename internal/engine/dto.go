@@ -26,6 +26,7 @@ func (e *Engine) seen(t *core.Thread, now time.Time) (api.Thread, core.State) {
 
 // build makes a DTO without recording it as seen by clients.
 func (e *Engine) build(t *core.Thread, now time.Time) api.Thread {
+	e.builds.Add(1)
 	v := e.view(t.ID)
 	un := map[string]string{}
 	for name, a := range core.Registry {
@@ -105,15 +106,37 @@ func hasRootOffer(t *core.Thread) bool {
 }
 
 // Snapshot returns every thread as DTOs, most recently updated first.
-func (e *Engine) Snapshot() []api.Thread {
+func (e *Engine) Snapshot() []api.Thread { return e.SnapshotWhere(nil) }
+
+// SnapshotWhere is Snapshot of the threads keep takes (nil: every one).
+// keep runs under e.mu on the record: it only reads it. A DTO holds the
+// record itself, as commit's DTO does: a record is never changed in place,
+// so a JSON clone of every thread under the lock bought nothing and cost
+// most of the hold (V0.settled-lock-cost).
+func (e *Engine) SnapshotWhere(keep func(*core.Thread) bool) []api.Thread {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.Now()
 	out := make([]api.Thread, 0, len(e.threads))
 	for _, t := range e.threads {
-		out = append(out, e.build(core.CloneThread(t), now))
+		if keep == nil || keep(t) {
+			out = append(out, e.build(t, now))
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
+	return out
+}
+
+// liveThreads are the thread records as they stand, for a reader that needs
+// no DTO (V0.settled-lock-cost): the lock is held only to copy the pointers.
+// A record is never changed in place; never change one either.
+func (e *Engine) liveThreads() []*core.Thread {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make([]*core.Thread, 0, len(e.threads))
+	for _, t := range e.threads {
+		out = append(out, t)
+	}
 	return out
 }
 
@@ -140,7 +163,7 @@ func (e *Engine) ThreadsByID(ids []string) []api.Thread {
 	out := make([]api.Thread, 0, len(ids))
 	for _, id := range ids {
 		if t := e.threads[id]; t != nil {
-			out = append(out, e.build(core.CloneThread(t), now))
+			out = append(out, e.build(t, now))
 		}
 	}
 	return out
