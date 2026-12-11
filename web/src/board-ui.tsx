@@ -234,7 +234,7 @@ function Card({ i, p, err, onClose }: { i: BoardItem; p: BoardProps; err?: strin
       )}
     </>
   );
-  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
+  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} phone={p.phone} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
   if (!err) return card;
   return (
     <div class="bdmerged">

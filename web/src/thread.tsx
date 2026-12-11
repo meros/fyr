@@ -294,7 +294,7 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
       )}
       {tab === "changes" && (
         <div class="chtab">
-          <ChangeList t={t} onRun={run} />
+          <ChangeList t={t} onRun={run} phone={phone} />
           <CiNotesScope changes={t.changes}>
             <ChangesView host={t.hostId} threadId={t.id} changes={t.changes} phone={phone} onSend={(text) => send({ text })} sendOff={unavailableReason(t, "thread.send")} />
           </CiNotesScope>

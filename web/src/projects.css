@@ -214,4 +214,5 @@ button.pbp{cursor:pointer}
 .pbadd input{height:32px;padding:0 10px}
 .set.phone .pbarea textarea,.set.phone .pbadd input{font-size:var(--fs-16);line-height:22px;padding:10px 12px;min-height:44px}
 .pbarea textarea:focus-visible,.pbadd input:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
-.pbarea textarea.mono,.set.phone .pbarea textarea.mono{font-family:var(--mono);font-size:var(--fs-13)}
+.pbarea textarea.mono{font-family:var(--mono);font-size:var(--fs-13)}
+.set.phone .pbarea textarea.mono{font-family:var(--mono);font-size:var(--fs-16)}

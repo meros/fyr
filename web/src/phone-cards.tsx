@@ -2,6 +2,7 @@
 
 import { ChangeLine } from "./decline-ui.tsx";
 import { I } from "./phone-icons.tsx";
+import { reducedMotion } from "./motion-ui.tsx";
 import { haptic } from "./native.ts";
 import { type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -19,14 +20,14 @@ import { DecisionActions, DecisionHead, SuggestedMark } from "./decision-ui.tsx"
 
 // ---- decisions ----
 
-function CardHead({ children, collapsed, onCollapse, onCancel }: { children: ComponentChildren; collapsed: boolean; onCollapse(): void; onCancel?(): void }) {
+function CardHead({ children, collapsed, onCollapse, onCancel, cancelDisabled }: { children: ComponentChildren; collapsed: boolean; onCollapse(): void; onCancel?(): void; cancelDisabled?: boolean }) {
   return (
     <CardHeader raw class="m-ah" onClick={onCollapse}>
       <StateIcon state="asking" size={14} />
       {children}
       <span class="sp" />
       {onCancel && (
-        <IconButton variant="ghost" label="Cancel the question" class="b44 m-ahx" onClick={(e) => (e.stopPropagation(), onCancel())}>
+        <IconButton variant="ghost" label="Cancel the question" class="b44 m-ahx" disabled={cancelDisabled} onClick={(e) => (e.stopPropagation(), !cancelDisabled && onCancel())}>
           {I.close}
         </IconButton>
       )}
@@ -37,7 +38,7 @@ function CardHead({ children, collapsed, onCollapse, onCancel }: { children: Com
   );
 }
 
-export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }: { d: Decision; card: CardState; onCard(fn: (cs: CardState) => CardState): void; collapsed: boolean; onCollapse(): void; submit(): void; cancel(): void }) {
+export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }: { d: Decision; card: CardState; onCard(fn: (cs: CardState) => CardState): void; collapsed: boolean; onCollapse(): void; submit(): Promise<unknown> | void; cancel(): Promise<unknown> | void }) {
   const qs = questionsOf(d);
   const q = qs[card.index];
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,6 +48,12 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
   const otherRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [below, setBelow] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
+  const busy = busyId === d.id;
   /** Options under the fold get a "↓ N more options" band above the Answer bar (README, Decisions). */
   const measure = () => {
     const body = bodyRef.current;
@@ -83,21 +90,32 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
       timer.current = setTimeout(() => onCard((cs) => (cs.index === idx ? goTo(cs, d, idx + 1) : cs)), ADVANCE_MS);
     }
   };
+  const runPending = async (fn: () => Promise<unknown> | void) => {
+    if (busy) return;
+    setBusyId(d.id);
+    try {
+      await fn();
+    } finally {
+      if (mounted.current) setBusyId((cur) => (cur === d.id ? null : cur));
+    }
+  };
+  const onCancel = () => void runPending(cancel);
   const onCommit = () => {
-    if (commit.act === "submit") submit();
-    else if (commit.act === "cancel") cancel();
+    if (busy) return;
+    if (commit.act === "submit") void runPending(submit);
+    else if (commit.act === "cancel") void runPending(cancel);
     else if (commit.act === "next") onCard((cs) => goTo(cs, d, cs.index + 1));
   };
 
   return (
     <>
       <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")}>
-        <CardHead collapsed={collapsed} onCollapse={onCollapse} onCancel={cancel}>
+        <CardHead collapsed={collapsed} onCollapse={onCollapse} onCancel={onCancel} cancelDisabled={busy}>
           <b>{step.text}</b>
           {step.dots && qs.length > 1 && (
             <span class="m-dots">
               {qs.map((_, i) => (
-                <i class={i === card.index ? "on" : settledOf(card, d, i) ? "done" : ""} />
+                <i key={i} class={i === card.index ? "on" : settledOf(card, d, i) ? "done" : ""} />
               ))}
             </span>
           )}
@@ -107,7 +125,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
           <div class="m-abody" ref={bodyRef} onScroll={measure}>
             {card.index === 0 && <div class="m-asker">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by the thread"}</div>}
             {qs.slice(0, card.index).map((pq, i) => (
-              <div class="m-prev">
+              <div key={i} class="m-prev">
                 <b>{i + 1}</b>
                 <span class="ell">{answerOf(card, d, i) ?? (card.skipped[i] ? "Skipped" : "Not answered")}</span>
                 <button type="button" class="ed" onClick={() => onCard((cs) => goTo(cs, d, i))} aria-label={`Change the answer to: ${pq.question}`}>
@@ -128,7 +146,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
                 const on = picks.includes(o.label);
                 const look = optionLook(o); // V0.one-decision: the suggested option says so, as on the desktop
                 return (
-                  <button type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on", look.suggested && "sugg")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} onClick={() => tap(i)}>
+                  <button key={`${i}:${o.label}`} type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on", look.suggested && "sugg")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} onClick={() => tap(i)}>
                     <i class="mk" />
                     <span class="ot">
                       <span class="a">
@@ -182,23 +200,31 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
           </div>
         )}
         {!collapsed && below > 0 && (
-          <button type="button" class="m-below" onClick={() => bodyRef.current?.scrollBy({ top: bodyRef.current.clientHeight * 0.8, behavior: "smooth" })}>
+          <button type="button" class="m-below" onClick={() => bodyRef.current?.scrollBy({ top: bodyRef.current.clientHeight * 0.8, behavior: reducedMotion() ? "auto" : "smooth" })}>
             ↓ {below} more {below === 1 ? "option" : "options"}
           </button>
         )}
       </Card>
-      <div class="m-abar">
-        <Button variant="primary" class="m-bt p" disabled={!commit.enabled} onClick={onCommit}>
-          {commit.label}
-        </Button>
-      </div>
+      {!collapsed && (
+        <div class="m-abar">
+          <Button variant="primary" class="m-bt p" loading={busy} disabled={busy || !commit.enabled} onClick={onCommit}>
+            {commit.label}
+          </Button>
+        </div>
+      )}
     </>
   );
 }
 
-export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): void; onRefresh?(change: string): void }) {
+export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }: { d: Decision; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): Promise<unknown> | void; onRefresh?(change: string): void }) {
   // V0.decline-reason: the line of Change… on a merge ask
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
+  const [busy, setBusy] = useState<{ id: string; choice: ChoiceId } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
+  const pending = busy && busy.id === d.id ? busy.choice : null;
   const change = chg && chg.id === d.id ? chg : null;
   const pr = prForEffect(t, d);
   const v = approvalView(d, t, pr);
@@ -207,11 +233,23 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }:
   // primary, the others secondary, a sensitive yes red. 44 px targets (phone.css, touch size).
   const choices = decisionChoices(v);
   const lead = decisionLead(v, pr);
-  const send = (ok: boolean, text?: string) => {
+  const send = async (ok: boolean, text?: string) => {
+    if (pending) return;
     haptic("firm");
-    commit(ok, text);
+    const choice: ChoiceId = ok ? "yes" : text !== undefined ? "change" : "no";
+    setBusy({ id: d.id, choice });
+    try {
+      await commit(ok, text);
+    } finally {
+      if (mounted.current) setBusy((cur) => (cur?.id === d.id ? null : cur));
+    }
   };
-  const choose = (id: ChoiceId) => (id === "yes" ? send(true) : id === "no" ? send(false) : setChg(change ? null : { id: d.id, text: "" }));
+  const choose = (id: ChoiceId) => {
+    if (pending) return;
+    if (id === "yes") void send(true);
+    else if (id === "no") void send(false);
+    else setChg(change ? null : { id: d.id, text: "" });
+  };
   return (
     <Card as="div" tone="beam" elevation="float" class={cx("m-ask dcard", collapsed && "collapsed")}>
       <CardHead collapsed={collapsed} onCollapse={onCollapse}>
@@ -221,8 +259,8 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh }:
         <div class="m-abody">
           {lead && <div class="m-q">{lead}</div>}
           {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
-          <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} onRefresh={onRefresh} />
-          {change && <ChangeLine class="m-chgf" value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => change.text.trim() && send(false, change.text)} onCancel={() => setChg(null)} />}
+          <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} busy={pending} onChoose={choose} onRefresh={onRefresh} />
+          {change && <ChangeLine class="m-chgf" value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => change.text.trim() && void send(false, change.text)} onCancel={() => setChg(null)} />}
         </div>
       )}
     </Card>

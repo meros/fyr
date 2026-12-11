@@ -1,0 +1,15 @@
+# V0.phone-ergonomics: phone touch targets, bottom-sheet parity, and sheet/card ergonomics
+
+→ V0.17, V0.32, V0.dialogs-review, V0.lens-quiet, V0.no-interrupt. *Polishes phone touch targets, sheets, decision cards, and desktop–phone parity with zero feature-surface changes.*
+
+(1) **Provider name on phone thread peek.** The collapsed-conversation peek bar above an open phone decision card (`web/src/phone.tsx`) uses `threadProvider(t, p.profiles).name` instead of a hardcoded `"Claude: "` prefix, matching the row peek sheet (`web/src/phone-sheets.tsx`).
+
+(2) **Collapsed `MAsk` action bar, in-flight feedback, reduced motion, and keys.** A collapsed phone `MAsk` card (including one folded while typing under U26) hides its `.m-abar` bar so it never stacks a 68 px button bar over `PhoneComposer` (`web/src/phone-cards.tsx`). Phone decision buttons (`MAsk`, `MAllow` / `DecisionActions`) show loading/disabled feedback while a submission is in flight, preventing duplicate submits. Phone smooth scrolling (`phone.tsx`, `phone-cards.tsx`) checks `reducedMotion()`, phone `<Pop kind="toast">` keys by timestamp so consecutive toasts animate cleanly, and list items in `phone-cards.tsx` and `phone-sheets.tsx` carry explicit Preact `key` props.
+
+(3) **Inline row buttons and swipe-hint timer.** `MRow` (`web/src/phone-row.tsx`) ignores `pointerdown` inside `button, .rneed` so pressing or holding inline `Merge`/`Answer` buttons never triggers row long-press or swipe tracking. The swipe-unavailable hint timeout is stored in a ref, cleared on unmount and before re-arming, and keyed per swipe so repeated swipes do not cut the second hint short.
+
+(4) **Bottom-sheet parity with Back-layer support.** On phone, `SectionLens`, `ProjectFilter` (`web/src/lens-ui.tsx`), `MergeDialog` (`web/src/merge-ui.tsx`), and the `ChangeCard` `⋯` menu (`web/src/offers-ui.tsx`) render inside `<BottomSheet layer>` with drag handle, `.m-shh` header, and `useBackLayer` integration so Back closes them without leaving the screen. On desktop, `lens-ui.tsx` only returns focus to the trigger button on `Escape` or item selection, not when closing by clicking outside onto another control.
+
+(5) **Sheet navigation settle and transitions.** `MSheets` (`web/src/phone-sheets.tsx`) waits on `layers()?.settled(...)` instead of a zero-delay timer before running follow-up actions after `history.go(-1)`, and routes sheet→screen navigations (Status, Changes, Settings, Project, thread open) through the standard forward view transition once the sheet pops.
+
+(6) **44 px touch-target floor and 16 px touch inputs.** Brings sub-44 px phone/touch controls up to the 44 px floor (`web/src/phone.css`: `.m-sclear`, `.m-lensb`, `.m-lens .pfb`, `.m-screen .hft`, `.m-app .dlb`, `.m-from .from.link`, `.m-app .fth`, `.m-app .chg-ref`, `.fsheet .fcrumb`, `.m-app .offb .btn`, `.m-app .rw .rneed .btn`, `.m-app .m-screen .lv .lv-h`, `.m-app .fz-bar .fz-reset`; `web/src/chrome.css`: `.fv .fv-cp`) and raises `.set.phone .pbarea textarea.mono` (`web/src/projects.css`) to `var(--fs-16)` so iOS does not zoom on focus.

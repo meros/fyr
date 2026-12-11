@@ -252,4 +252,4 @@
 .fv-hit{display:inline-block;min-width:100%;background:var(--select);color:inherit;box-shadow:-12px 0 0 var(--select),24px 0 0 var(--select)}
 .fv-note{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:var(--tm-copy);color:var(--ink-muted)}
 /* a finger needs 44 px (touch size) */
-@media (pointer:coarse){.fv .fv-cp{min-height:36px;padding:0 14px;font-size:var(--fs-13)}}
+@media (pointer:coarse){.fv .fv-cp{min-height:44px;padding:0 14px;font-size:var(--fs-13)}}
