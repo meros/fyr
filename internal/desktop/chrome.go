@@ -178,6 +178,7 @@ func (w *Chrome) Quit() {
 	if r == nil {
 		return
 	}
+	w.snapshotBounds(r)
 	_ = r.c.call("", "Browser.close", nil, nil)
 	select {
 	case <-r.c.Done():
@@ -188,21 +189,20 @@ func (w *Chrome) Quit() {
 	}
 }
 
-// bootURL is the --app page: always Fyr's origin, so the window's app id
-// (chrome-<host>__-Default) and its icon stay the same; the page the app
-// wants is loaded once the hooks are in place. w.mu is held.
+// bootURL checks whether the window has a target URL ready and returns the
+// lightweight --app startup URL ("about:blank") so Chromium opens with
+// --class=io.github.meros.Fyr without fetching Fyr's page before setupMain
+// installs the bridge and request hooks (eliminating the startup double-load).
+// Returns "" when neither an origin nor a pending URL is known yet. w.mu is held.
 func (w *Chrome) bootURL() string {
 	o := ""
 	if w.Origin != nil {
 		o = w.Origin()
 	}
-	if o == "" {
-		o = OriginOf(w.want)
+	if o == "" && w.want == "" {
+		return ""
 	}
-	if o == "" {
-		return w.want // a data: page while nothing answers
-	}
-	return o + "/"
+	return "about:blank"
 }
 
 // UserAgent is the window's user agent for a Chromium whose --version
@@ -241,6 +241,9 @@ func ChromeArgs(profile, ua string, g Geometry, boot string) []string {
 	}
 	if g.Width > 0 && g.Height > 0 {
 		a = append(a, fmt.Sprintf("--window-size=%d,%d", g.Width, g.Height))
+	}
+	if g.Left != nil && g.Top != nil {
+		a = append(a, fmt.Sprintf("--window-position=%d,%d", *g.Left, *g.Top))
 	}
 	if g.Maximized {
 		a = append(a, "--start-maximized")
@@ -569,9 +572,17 @@ func (w *Chrome) bindingCalled(r *chromeRun, session string, raw json.RawMessage
 	}()
 }
 
-// watchBounds reports the window's size while it is open.
+// watchBounds reports the window's size and position while it is open.
+// Polls at 2 s right after a move/resize and backs off to 10 s while steady
+// to avoid unnecessary idle CDP traffic.
 func (w *Chrome) watchBounds(r *chromeRun) {
-	t := time.NewTicker(2 * time.Second)
+	const (
+		fastPoll = 2 * time.Second
+		slowPoll = 10 * time.Second
+	)
+	interval := fastPoll
+	steady := 0
+	t := time.NewTimer(interval)
 	defer t.Stop()
 	for {
 		select {
@@ -579,25 +590,56 @@ func (w *Chrome) watchBounds(r *chromeRun) {
 			return
 		case <-t.C:
 		}
-		var b struct {
-			Bounds struct {
-				Width       int    `json:"width"`
-				Height      int    `json:"height"`
-				WindowState string `json:"windowState"`
-			} `json:"bounds"`
+		if w.snapshotBounds(r) {
+			steady = 0
+			interval = fastPoll
+		} else {
+			steady++
+			if steady >= 2 {
+				interval = slowPoll
+			}
 		}
-		if r.c.call("", "Browser.getWindowForTarget", map[string]string{"targetId": r.page}, &b) != nil {
-			continue
-		}
-		g := Geometry{Width: b.Bounds.Width, Height: b.Bounds.Height, Maximized: b.Bounds.WindowState == "maximized"}
-		if b.Bounds.WindowState == "minimized" || b.Bounds.WindowState == "fullscreen" || g == r.bounds || g.Width == 0 {
-			continue
-		}
-		r.bounds = g
-		if w.Bounds != nil {
-			w.Bounds(g)
-		}
+		t.Reset(interval)
 	}
+}
+
+func (w *Chrome) snapshotBounds(r *chromeRun) bool {
+	if r.page == "" {
+		return false
+	}
+	var b struct {
+		Bounds struct {
+			Left        *int   `json:"left"`
+			Top         *int   `json:"top"`
+			Width       int    `json:"width"`
+			Height      int    `json:"height"`
+			WindowState string `json:"windowState"`
+		} `json:"bounds"`
+	}
+	if r.c.call("", "Browser.getWindowForTarget", map[string]string{"targetId": r.page}, &b) != nil {
+		return false
+	}
+	g := Geometry{
+		Left:      b.Bounds.Left,
+		Top:       b.Bounds.Top,
+		Width:     b.Bounds.Width,
+		Height:    b.Bounds.Height,
+		Maximized: b.Bounds.WindowState == "maximized",
+	}
+	if b.Bounds.WindowState == "minimized" || b.Bounds.WindowState == "fullscreen" || g.Width == 0 || g.Equal(r.bounds) {
+		return false
+	}
+	r.bounds = g
+	w.mu.Lock()
+	if g.Maximized {
+		g.Width, g.Height, g.Left, g.Top = w.Size.Width, w.Size.Height, w.Size.Left, w.Size.Top
+	}
+	w.Size = g
+	w.mu.Unlock()
+	if w.Bounds != nil {
+		w.Bounds(g)
+	}
+	return true
 }
 
 func (w *Chrome) bringForward(r *chromeRun) {

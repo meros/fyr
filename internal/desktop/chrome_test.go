@@ -147,11 +147,14 @@ func open(t *testing.T, w *Chrome, f *fakeChromium, u string) {
 // the page the app wants.
 func TestChromeWindowHooksComeBeforeThePage(t *testing.T) {
 	w, f, _ := newTestWindow(t)
+	left, top := 120, 80
+	w.Size.Left, w.Size.Top = &left, &top
 	open(t, w, f, "http://fyr.localhost:7777/?open=t_1")
-	if got := f.args[len(f.args)-1]; got != "--app=http://fyr.localhost:7777/" {
-		t.Fatalf("boot flag = %q", got)
+	if got := f.args[len(f.args)-1]; got != "--app=about:blank" {
+		t.Fatalf("boot flag = %q, want --app=about:blank to avoid double-load", got)
 	}
-	if !strings.Contains(strings.Join(f.args, " "), "--remote-debugging-pipe") || !strings.Contains(strings.Join(f.args, " "), "--window-size=1000,700") {
+	joined := strings.Join(f.args, " ")
+	if !strings.Contains(joined, "--remote-debugging-pipe") || !strings.Contains(joined, "--window-size=1000,700") || !strings.Contains(joined, "--window-position=120,80") || !strings.Contains(joined, "--class=io.github.meros.Fyr") {
 		t.Fatalf("args = %q", f.args)
 	}
 	ua := f.waitFor("Emulation.setUserAgentOverride", nil)

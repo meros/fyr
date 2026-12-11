@@ -19,8 +19,10 @@ export function manifest() {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: THEME.light,
-    theme_color: THEME.light,
+    // Dark surface prevents a bright cream splash flash when launching in dark mode;
+    // index.html's media-qualified + pre-paint theme-color metas match the active theme immediately.
+    background_color: THEME.dark,
+    theme_color: THEME.dark,
     icons: ICONS,
   };
 }

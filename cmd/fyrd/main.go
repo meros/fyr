@@ -56,8 +56,11 @@ func main() {
 		return
 	}
 	if cmd == "version" {
-		// V0.81: the deployer reads a new build's id before a client-only switch.
-		os.Stdout.WriteString(BuildID() + "\n")
+		// V0.81: the deployer on live hosts reads a new build's id over a pipe
+		// with `fyrd version` and checks HasPrefix(out, id); keep bare BuildID
+		// on non-TTY stdout so self-updates stay compatible, while aligning
+		// interactive terminal output with `fyrd --version` and `fyr version`.
+		os.Stdout.WriteString(fyrdVersionOutput(isTerminal(os.Stdout)) + "\n")
 		return
 	}
 	fl := flag.NewFlagSet(cmd, flag.ExitOnError)

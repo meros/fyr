@@ -24,8 +24,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if args.count == 3, args[1] == "--agent" { agentCommand(args[2]) }
     NSApp.mainMenu = mainMenu()
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    item.button?.image = NSImage(named: "MenuIcon") ?? NSImage(systemSymbolName: "light.beacon.max", accessibilityDescription: "Fyr")
-    item.button?.image?.isTemplate = true
+    let icon = NSImage(named: "MenuIcon") ?? NSImage(systemSymbolName: "light.beacon.max", accessibilityDescription: "Fyr")
+    icon?.size = NSSize(width: 18, height: 18)
+    icon?.isTemplate = true
+    item.button?.image = icon
     let m = NSMenu()
     m.delegate = self
     m.addItem(withTitle: "Open Fyr", action: #selector(open), keyEquivalent: "")
@@ -38,7 +40,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     m.addItem(withTitle: "Check for Updates…", action: #selector(checkUpdates), keyEquivalent: "")
     m.addItem(.separator())
     m.addItem(withTitle: "Uninstall…", action: #selector(uninstall), keyEquivalent: "")
-    m.addItem(withTitle: "Quit (Fyr keeps running)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+    m.addItem(withTitle: "Quit Fyr (agents keep running)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     item.menu = m
     if !Agent.paused { report(Agent.start()) }
     // V0.mac-notify: the app starts at login, so notifications arrive with
@@ -88,9 +90,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case .running: stateItem.title = "Fyr is running"
     case .paused: stateItem.title = "Fyr is paused"
     case .needsApproval: stateItem.title = "Fyr waits for approval in Login Items"
-    case .failed(let why): stateItem.title = "Fyr is not running: \(why)"
+    case .failed(let why): stateItem.title = "Fyr is not running: \(Self.shortError(why))"
     }
     pauseItem.title = Agent.paused ? "Resume Fyr" : "Pause Fyr"
+  }
+
+  private static func shortError(_ s: String, limit: Int = 80) -> String {
+    let flat = s.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    if flat.count <= limit { return flat }
+    return String(flat.prefix(max(0, limit - 1))) + "…"
   }
 
   // report tells the owner what only they can fix: the agent needs their
@@ -117,7 +125,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc func openInBrowser() { window.openInBrowser() }
   @objc func settings() { window.show(path: "/?settings") }
   @objc func reload() { window.reload() }
-  @objc func showLog() { NSWorkspace.shared.open(URL(fileURLWithPath: Agent.log)) }
+  @objc func zoomIn() { window.zoomIn() }
+  @objc func zoomOut() { window.zoomOut() }
+  @objc func zoomReset() { window.zoomReset() }
+  @objc func showLog() {
+    guard FileManager.default.fileExists(atPath: Agent.log) else {
+      let a = NSAlert()
+      a.messageText = "No log file yet"
+      a.informativeText = "Fyr has not written a log file at \(Window.logPath) yet."
+      a.runModal()
+      return
+    }
+    NSWorkspace.shared.open(URL(fileURLWithPath: Agent.log))
+  }
 
   @objc func uninstall() {
     let a = NSAlert()
@@ -154,12 +174,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // and Window.
   func mainMenu() -> NSMenu {
     let main = NSMenu()
-    func sub(_ title: String, _ items: [NSMenuItem]) {
+    @discardableResult
+    func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
       let i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
       let m = NSMenu(title: title)
       items.forEach(m.addItem)
       i.submenu = m
       main.addItem(i)
+      return m
     }
     func it(_ t: String, _ a: Selector?, _ k: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
       let i = NSMenuItem(title: t, action: a, keyEquivalent: k)
@@ -185,11 +207,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
       it("Paste", #selector(NSText.paste(_:)), "v"),
       it("Select All", #selector(NSText.selectAll(_:)), "a"),
     ])
-    sub("View", [it("Reload", #selector(reload), "r")])
-    sub("Window", [
+    sub("View", [
+      it("Reload", #selector(reload), "r"),
+      .separator(),
+      it("Actual Size", #selector(zoomReset), "0"),
+      it("Zoom In", #selector(zoomIn), "+"),
+      it("Zoom Out", #selector(zoomOut), "-"),
+      .separator(),
+      it("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+    ])
+    let winMenu = sub("Window", [
       it("Close", #selector(NSWindow.performClose(_:)), "w"),
       it("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+      it("Zoom", #selector(NSWindow.performZoom(_:)), ""),
     ])
+    NSApp.windowsMenu = winMenu
     return main
   }
 }

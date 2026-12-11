@@ -157,6 +157,9 @@ func TestPayloadForIsOnePlainLine(t *testing.T) {
 		{"", "Add login: Merge", "Add login: Merge"},
 		{"Done", "Fixed **both** tests in `rows.ts`.\n\nNext:  the phone.", "Done · Fixed both tests in rows.ts. Next: the phone."},
 		{"Done", "kept __init__.py and a*b", "Done · kept __init__.py and a*b"},
+		{"Done", "See [PR #42](https://example.com/pr/42) and ![icon](https://example.com/a.png)", "Done · See PR #42 and icon"},
+		{"Done", "## Summary\n- _italic_ and *also italic* and ~~old~~\n> quoted\n```go\nfmt.Println(1)\n```", "Done · Summary italic and also italic and old quoted fmt.Println(1)"},
+		{"Done", "keep snake_case_var and __bold__ word", "Done · keep snake_case_var and bold word"},
 		{"", "", ""},
 	} {
 		if got := PayloadFor("t1", "x", "done", c.meta, c.detail).Body; got != c.want {
@@ -209,12 +212,17 @@ func TestFinishedIsAChoicePerDevice(t *testing.T) {
 		t.Fatalf("NotifyOne to an unknown endpoint: %d", n)
 	}
 
-	if Urgency(Payload{State: "done"}) != "normal" || Urgency(Payload{State: "asking"}) != "high" || Urgency(Payload{State: "blocked"}) != "high" {
-		t.Fatal("urgency: only a finished thread may wait")
+	if Urgency(Payload{State: "done"}) != "normal" || Urgency(Payload{State: "summary"}) != "normal" || Urgency(Payload{State: "asking"}) != "high" || Urgency(Payload{State: "blocked"}) != "high" {
+		t.Fatal("urgency: finished and summary may wait, others wake")
 	}
 	a, b := Topic(Payload{ThreadID: "t_1"}), Topic(Payload{ThreadID: "t_2"})
 	if a == b || len(a) != 32 || a != Topic(Payload{ThreadID: "t_1", State: "done"}) || Topic(Payload{}) != "" {
 		t.Fatalf("topic: %q %q", a, b)
+	}
+	// Summary pushes get a stable topic per title so newer batches replace old ones instead of stacking.
+	s1, s2, s3 := Topic(Payload{Title: "Fyr", State: "summary"}), Topic(Payload{Title: "Fyr", State: "summary"}), Topic(Payload{Title: "Acme", State: "summary"})
+	if s1 == "" || len(s1) != 32 || s1 != s2 || s1 == s3 {
+		t.Fatalf("summary topic: %q %q %q", s1, s2, s3)
 	}
 	// V0.client-refs: one id on two hosts is two threads, so two topics.
 	if x, y := Topic(Payload{ThreadID: "t_1", Host: "AAAA"}), Topic(Payload{ThreadID: "t_1", Host: "BBBB"}); x == y || x == a {
