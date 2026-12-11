@@ -285,6 +285,8 @@ if (!SIZES.length) {
 // The PR tab has its detail from GitHub (the mock answers after 120 ms), not only the thread's own PR line.
 // Wait for both the loading skeleton (.skel-list, V0.interaction-keyboard-polish) and any .prv-empty fallback to clear.
 const PR_LOADED = "!!document.querySelector('.prv .prv-st') && !document.querySelector('.prv .prv-empty, .prv .skel-list')";
+// V0.pr-merge-ready-flake: Merge… stays disabled until prDetail brings the PR's head SHA (V0.97).
+const PR_MERGE_READY = `${PR_LOADED} && !!document.querySelector('.prv-merge:not(:disabled)')`;
 const SCREENS = [
   { name: "inbox", url: "?mock=rail" },
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
@@ -329,7 +331,7 @@ const SCREENS = [
   { name: "changes since you looked", url: "?mock=1&open=t_done&tab=changes", openDiff: true },
   // SPEC 0.5 V0.43: the PR tab with a failing check and 2 unresolved review threads, and the Merge dialog.
   { name: "PR tab with a failing check", url: "?mock=1&open=t_block&tab=pr", prTab: true, ready: PR_LOADED },
-  { name: "PR merge dialog", url: "?mock=1&open=t_s2&tab=pr", sheet: "merge", ready: PR_LOADED },
+  { name: "PR merge dialog", url: "?mock=1&open=t_s2&tab=pr", sheet: "merge", ready: PR_MERGE_READY },
   // V0.pr-switcher-height: a thread with a stack of PRs whose detail scrolls the tab. The switcher must keep its height:
   // it was a row of the scrolling column with `overflow-x: auto`, so its minimum size was 0 and it was squeezed to 0.
   { name: "PR switcher with several PRs", url: "?mock=1&open=t_stack&tab=pr", prTab: true, ready: PR_LOADED },
@@ -5338,7 +5340,7 @@ section('V0.dialogs-review round 2', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    await navigate(`${origin}/?mock=1&conn=offline&open=t_effect&tab=pr`, "!!document.querySelector('.prv-merge')");
+    await navigate(`${origin}/?mock=1&conn=offline&open=t_effect&tab=pr`, PR_MERGE_READY);
     await evaluate(`document.querySelector('.prv-merge').click()`);
     await waitFor(`!!document.querySelector('.dlg .df .btn.p')`, { what: "the Merge dialog" });
     await evaluate(`document.querySelector('.dlg .df .btn.p').click()`);
@@ -5382,7 +5384,7 @@ section('V0.dialogs-review round 2', async (h) => {
     failures.push(`round 2 desktop: ${e.message}`);
   }
   try {
-    await openScreen({ url: `?mock=1&conn=offline&open=t_s2&tab=pr` }, 390, 844);
+    await openScreen({ url: `?mock=1&conn=offline&open=t_s2&tab=pr`, ready: PR_MERGE_READY }, 390, 844);
     await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`);
     await tapCenter(".prv-merge", "!!document.querySelector('.m-sheet.m-merge .m-bt.p')");
     await settle();
@@ -5680,7 +5682,7 @@ section('V0.dialogs-review round 3', async (h) => {
   const merges = `(window.__fyrCommands || []).filter((c) => c.action === 'pr.merge').length`;
   const enterDown = (autoRepeat) => send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13, autoRepeat });
   try {
-    await navigate(`${origin}/?mock=1&open=t_effect&tab=pr`, "!!document.querySelector('.prv-merge')");
+    await navigate(`${origin}/?mock=1&open=t_effect&tab=pr`, PR_MERGE_READY);
     await evaluate(`document.querySelector('.prv-merge').focus()`);
     await enterDown(false);
     await waitFor(`!!document.querySelector('.dlg .df .btn.p')`, { what: "the Merge dialog after Enter on Merge…" });
