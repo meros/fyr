@@ -4,7 +4,7 @@
 // needs the owner is counted loudly; the other counts are faint, and Settled shows none (it only grows).
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ContextMenu, MenuRows } from "./menu-ui.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import type { MenuEntry, MenuItem } from "./menu.ts";
@@ -44,7 +44,10 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
   };
   const closeRef = useRef(close);
   closeRef.current = close;
-  useEffect(() => {
+  // V0.lens-esc-commit: the Escape listener is in place in the commit that draws the menu or the sheet. A useEffect runs
+  // after a paint (preact waits for requestAnimationFrame, or 100 ms where a tab gets no frames), so an Escape pressed in
+  // between was lost on the phone, whose sheet has no key handler of its own, and the sheet stayed open.
+  useLayoutEffect(() => {
     if (!at) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;

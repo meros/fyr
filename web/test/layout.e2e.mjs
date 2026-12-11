@@ -2716,7 +2716,8 @@ const LENS_WAIT = `async (gone) => { for (let i = 0; i < 100 && !!document.query
 const LENS_ITEMS = (btn) => `(async () => { const w = ${LENS_WAIT}; const b = document.querySelector(${JSON.stringify(btn)}); if (!b) return []; b.click(); await w(false); const m = document.querySelector(${JSON.stringify(LENS_SEL)}); if (!m) return [];
   const out = [...m.querySelectorAll('[role=menuitem]')].map((e) => ({ name: e.querySelector('.ctxm-t .ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(e.title) ?? [])[1] ?? -1), h: Math.round(e.getBoundingClientRect().height), on: e.getAttribute('aria-current') === 'true', count: e.querySelector('.lc')?.textContent ?? '',
     /* V0.menu-portal: nothing draws over the entry, at its far end either (the menu reaches past the inbox) */ top: (() => { const r = e.getBoundingClientRect(), y = r.top + r.height / 2; return [r.left + 8, r.right - 8].every((x) => e.contains(document.elementFromPoint(x, y))); })() }));
-  m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(true); return out; })()`;
+  m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(true);
+  /* V0.lens-esc-commit: a lens that stayed open would take the next tap on its scrim; say so here, not in a later wait */ if (document.querySelector(${JSON.stringify(LENS_SEL)})) throw new Error('the lens did not close on Escape'); return out; })()`;
 const LENS_PROJECTS = (root = "") => `${LENS_ITEMS(root + ".pfb")}.then((xs) => xs.slice(1))`;
 const LENS_PICK = (btn, start) => `(async () => { const w = ${LENS_WAIT}; document.querySelector(${JSON.stringify(btn)})?.click(); await w(false);
   const it = [...document.querySelectorAll('${LENS_SEL} [role=menuitem]')].find((e) => (e.querySelector('.ctxm-t .ell')?.textContent ?? '').startsWith(${JSON.stringify(start)})); it?.click(); await w(true); return !!it; })()`;
