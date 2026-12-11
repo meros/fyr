@@ -358,7 +358,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 			if m.Main != "" {
 				e.markSeen(m) // V0.fresh-ci: a stale green that conflicts waits for a push or a new main
 			}
-			e.tellTrain([]mergetrain.Member{m}, core.CondFail, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))
+			e.tellTrainConflict(m, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))
 			continue
 		}
 		in = append(in, m)
@@ -524,6 +524,16 @@ func (e *Engine) tellTrain(ms []mergetrain.Member, st core.CondStatus, why strin
 		if _, err := e.Apply(in); err != nil {
 			log.Printf("merge train: tell #%d: %v", m.Number, err)
 		}
+	}
+}
+
+// tellTrainConflict tells m's change that the train left it out for a
+// conflict, which wakes its agent at most once per head (V0.train-notice-wake).
+func (e *Engine) tellTrainConflict(m mergetrain.Member, why string) {
+	in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: m.Thread,
+		Args: core.TrainObservedArgs{PR: m.PR, Head: m.Head, Status: core.CondFail, Reason: why, Conflict: true}}
+	if _, err := e.Apply(in); err != nil {
+		log.Printf("merge train: tell #%d: %v", m.Number, err)
 	}
 }
 
