@@ -15,7 +15,7 @@ import { GroupPage, NewGroupPage } from "./settings-group.tsx";
 import { findGroup, groupMembers } from "../project-groups.ts";
 import { type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
 import { Boundary } from "../boundary.tsx";
 import type { Api } from "../api.ts";
@@ -238,31 +238,35 @@ export function Settings(p: SettingsProps) {
   // Opening a page moves focus to its heading; coming back from a sub-page focuses the row it came from.
   const pane = useRef<HTMLDivElement>(null);
   const prev = useRef<PageRef | null>(p.at);
-  const byKeys = useRef(false);
+  const byKeys = useRef<PageId | null>(null);
   // V0.settings-calm: on open the focus starts on the page's heading, which draws no ring (base.css), so the nav shows
   // one active item: the page's. Without this the dialog's trap focused the first nav item (This device) whatever page
-  // was open. This effect runs before the trap's (a child's effects run first), and the trap leaves a focus that is
-  // already inside the panel. The phone has no heading in the page (the header carries the title).
+  // was open. This effect runs before the trap's (useLayoutEffect runs on commit, before useFocusTrap's useEffect), and
+  // the trap leaves a focus that is already inside the panel. The phone has no heading in the page (the header carries
+  // the title).
   /* eslint-disable react-hooks/exhaustive-deps -- once, when Settings opens; the front does not change while it is open */
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!p.phone) pane.current?.querySelector<HTMLElement>(".stp-h h2")?.focus({ preventScroll: true });
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
+  // V0.settings-focus-sync: focus moves on commit, never from a deferred rAF that can fire after a later ↓/↑ in the nav
+  // and steal the focus onto the new page's heading. `byKeys` names the page picked from the keyboard so a stale flag
+  // cannot apply to another page.
   /* eslint-disable react-hooks/exhaustive-deps -- moves the focus only when the page, sub-page or host changes; p.at and the front are read at that moment */
-  useEffect(() => {
+  useLayoutEffect(() => {
     const was = prev.current;
     prev.current = p.at;
+    const keys = byKeys.current;
+    byKeys.current = null;
     if (!p.at || (was && was.page === p.at.page && was.sub === p.at.sub && was.host === p.at.host)) return;
     if (pane.current && (was?.page !== p.at.page || was?.host !== p.at.host || p.at.sub)) pane.current.scrollTop = 0;
-    if (byKeys.current) return void (byKeys.current = false);
+    if (keys === p.at.page && !p.at.sub) return;
     const el = pane.current ?? document;
-    requestAnimationFrame(() => {
-      if (was?.sub && was.page === p.at!.page && !p.at!.sub) {
-        const row = el.querySelector<HTMLElement>(`[data-sub="${CSS.escape(subKey(was))}"]`);
-        if (row) return row.focus();
-      }
-      if (!p.phone) el.querySelector<HTMLElement>(".stp-h h2")?.focus();
-    });
+    if (was?.sub && was.page === p.at.page && !p.at.sub) {
+      const row = el.querySelector<HTMLElement>(`[data-sub="${CSS.escape(subKey(was))}"]`);
+      if (row) return row.focus();
+    }
+    if (!p.phone) el.querySelector<HTMLElement>(".stp-h h2")?.focus();
   }, [p.at?.page, p.at?.sub, p.at?.host]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
@@ -273,7 +277,7 @@ export function Settings(p: SettingsProps) {
       summaries={summaries}
       badges={badges}
       onPick={(id, keys) => {
-        byKeys.current = !!keys;
+        byKeys.current = keys ? id : null;
         p.go({ page: id });
       }}
     />
