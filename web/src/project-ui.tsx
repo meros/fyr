@@ -242,7 +242,7 @@ export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus,
               <span class="ell pls2">{projectSubtitle(p)}</span>
             </span>
             {/* the count says what it counts (a bare number beside a keyboard-driven list reads as a key) */}
-            {takes(p) ? <kbd class="plk">⏎</kbd> : selectedId && p.id === selectedId ? <span class="plc">✓</span> : p.threads ? <span class="plc" title={`${p.threads} thread${p.threads === 1 ? "" : "s"}`} aria-label={`${p.threads} thread${p.threads === 1 ? "" : "s"}`}>{p.threads}</span> : null}
+            {takes(p) ? <kbd class="plk">⏎</kbd> : selectedId && p.id === selectedId ? <span class="plc">✓</span> : p.threads ? <span class="plc">{p.threads} {p.threads === 1 ? "thread" : "threads"}</span> : null}
           </button>
         ))}
         {typed && newItem}

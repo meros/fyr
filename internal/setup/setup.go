@@ -343,40 +343,46 @@ func (c *Checker) checkMachine(ctx context.Context) Step {
 }
 
 func (c *Checker) checkClaude() Step {
-	_, cliErr := c.lookPath("claude")
-	hasCLI := cliErr == nil
+	var clis []string
+	for _, bin := range []string{"claude", "agy", "pi"} {
+		if _, err := c.lookPath(bin); err == nil {
+			clis = append(clis, bin)
+		}
+	}
+	hasCLI := len(clis) > 0
 	var provs []ProviderInfo
 	if c.Providers != nil {
 		provs = c.Providers()
 	}
 	ready := 0
-	var needsLoginID string
+	var needsAuthID string
 	for _, p := range provs {
 		if p.Status == "ready" {
 			ready++
-		} else if needsLoginID == "" && p.Status == "needs-login" {
-			needsLoginID = p.ID
+		} else if needsAuthID == "" && (p.Status == "needs-login" || p.Status == "needs-key") {
+			needsAuthID = p.ID
 		}
 	}
 	detail := map[string]any{
 		"hasCLI":        hasCLI,
+		"clis":          clis,
 		"providerCount": len(provs),
 		"readyCount":    ready,
 	}
-	if needsLoginID != "" {
-		detail["needsLoginId"] = needsLoginID
+	if needsAuthID != "" {
+		detail["needsLoginId"] = needsAuthID
 	}
 
-	if ready > 0 && hasCLI {
-		return Step{ID: "claude", Title: "Claude", Status: OK, Reason: fmt.Sprintf("Claude Code is ready (%d provider%s)", ready, plural(ready)), Detail: detail}
+	if ready > 0 {
+		return Step{ID: "claude", Title: "Providers", Status: OK, Reason: fmt.Sprintf("%d provider%s ready", ready, plural(ready)), Detail: detail}
 	}
-	if !hasCLI {
-		return Step{ID: "claude", Title: "Claude", Status: Missing, Reason: "Install Claude Code (claude) on this host, then sign in under Providers", Detail: detail}
+	if !hasCLI && len(provs) == 0 {
+		return Step{ID: "claude", Title: "Providers", Status: Missing, Reason: "Install a provider CLI (claude, agy or pi) on this host, or add an API endpoint under Settings → Providers", Detail: detail}
 	}
-	if needsLoginID != "" {
-		return Step{ID: "claude", Title: "Claude", Status: Fixable, Reason: "Claude Code is installed; sign in under Settings → Providers", Detail: detail}
+	if needsAuthID != "" {
+		return Step{ID: "claude", Title: "Providers", Status: Fixable, Reason: "Sign in or add an API key under Settings → Providers", Detail: detail}
 	}
-	return Step{ID: "claude", Title: "Claude", Status: Fixable, Reason: "Claude Code is installed; add or sign in to a provider under Settings → Providers", Detail: detail}
+	return Step{ID: "claude", Title: "Providers", Status: Fixable, Reason: "Add or sign in to a provider under Settings → Providers", Detail: detail}
 }
 
 func (c *Checker) checkGitHub(ctx context.Context) (Step, bool) {
@@ -646,7 +652,7 @@ func (c *Checker) Fix(ctx context.Context, action string, args map[string]any) (
 			if msg == "" {
 				msg = err.Error()
 			}
-			return nil, fmt.Errorf("gh repo list: %s", msg)
+			return nil, fmt.Errorf("Could not list GitHub repositories: %s", msg)
 		}
 		var repos []map[string]any
 		if err := json.Unmarshal([]byte(out), &repos); err != nil {
@@ -722,7 +728,7 @@ func (c *Checker) cloneRepo(ctx context.Context, repo string) (map[string]any, e
 		if msg == "" {
 			msg = err.Error()
 		}
-		return nil, fmt.Errorf("gh repo clone: %s", msg)
+		return nil, fmt.Errorf("Could not clone %s: %s", repo, msg)
 	}
 	return map[string]any{"path": target}, nil
 }

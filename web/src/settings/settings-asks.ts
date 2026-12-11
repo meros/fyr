@@ -7,7 +7,7 @@ import type { Ask } from "../confirm.ts";
 export function removeHostAsk(name: string): Ask {
   return {
     title: `Remove ${name}?`,
-    text: `Its pairing ends for ever: the link to ${name} closes, and what it signed counts for nothing. To follow it again you pair it anew with an invite.`,
+    text: `Its pairing ends forever: the link to ${name} closes, and what it signed counts for nothing. To follow it again you pair it anew with an invite.`,
     confirm: "Remove host",
     danger: true,
   };

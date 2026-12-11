@@ -68,7 +68,7 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
     const r = await api.authAct(action, body);
     setBusy(false);
     if (!r.ok) {
-      setMsg(String(r.error ?? "That did not work"));
+      setMsg(String(r.error ?? "Could not update sign-in settings."));
       return null;
     }
     env.saved();

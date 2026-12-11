@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useAsk } from "../confirm-ui.tsx";
-import { Group, Row, useSet } from "./settings-rows.tsx";
+import { Group, Row, Skeleton, useSet } from "./settings-rows.tsx";
 import { loginActive, loginLine, type MCPForm, EMPTY_MCP_FORM, MCP_STATUS, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine, type ProviderDTO } from "../providers.ts";
 import { type Run } from "./settings-load.ts";
 import { SignInPanel } from "./settings-provider-login.tsx";
@@ -121,7 +121,7 @@ export function McpGroup({ p, run, now }: { p: ProviderDTO; run: Run; now: numbe
         );
       })}
       {m.checkedAt && !m.servers.length && !m.error && <Row desc="No MCP servers yet." />}
-      {!m.checkedAt && !m.error && <Row desc={m.listing ? "Asking claude for its servers and checking each one. This takes up to half a minute." : "Not listed yet. Check now asks claude."} />}
+      {!m.checkedAt && !m.error && (m.listing ? <Skeleton rows={4} bare label="Checking MCP servers" /> : <Row desc="Not listed yet. Press Check now to list this provider's servers." />)}
       {adding ? (
         <Row col>
           <McpAddForm p={p} run={run} onDone={() => setAdding(false)} />

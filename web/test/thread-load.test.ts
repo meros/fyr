@@ -69,7 +69,7 @@ test("the breakdown names each command with its count and where it runs, sorted 
 });
 
 test("without cgroups, before the first read and when the host fails the breakdown says so", () => {
-  assert.match(procsEmpty({ supported: false, procs: [] }, false)!, /no cgroups/);
+  assert.match(procsEmpty({ supported: false, procs: [] }, false)!, /cannot track processes per thread/);
   assert.match(procsEmpty(undefined, false)!, /Reading/);
   assert.match(procsEmpty(undefined, true)!, /did not answer/);
   assert.match(procsEmpty({ supported: true, procs: [] }, false)!, /No processes/);

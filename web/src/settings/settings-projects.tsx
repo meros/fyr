@@ -82,7 +82,7 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
               data-sub="group/new"
               onClick={() => p.go({ page: "projects", sub: "group/new" })}
             >
-              + New group
+              New group
             </button>
           }
         >

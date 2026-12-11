@@ -319,7 +319,8 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-next .st-bh{justify-content:flex-start;gap:6px;margin-bottom:0}
 .st-card{display:flex;flex-direction:column;gap:6px;padding:16px;background:var(--raised);border-radius:var(--r-l);box-shadow:var(--lift-2)}
 .st-cs{display:flex;align-items:center;gap:6px;min-width:0;font:var(--t-meta);color:var(--ink-muted)}
-.st-cs b{font:var(--t-meta-strong);color:var(--beam-ink);flex:none}
+.st-cs b{font:var(--t-meta-strong);flex:none}
+.st-cs b.s-ask,.st-nls.s-ask{color:var(--beam-ink)}
 .st-cs .ell::before{content:"· ";color:var(--ink-faint)}
 .st-ct{margin:0;font:var(--t-heading);color:var(--ink)}
 .st-cr{margin:0;font:var(--t-copy);color:var(--ink-muted);overflow-wrap:anywhere}
@@ -327,7 +328,8 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-go{gap:8px}
 .st-nl{display:flex;align-items:center;gap:6px;width:100%;min-width:0;height:36px;padding:0 12px;border-radius:var(--r-m);color:var(--ink);text-align:left;background:transparent}
 .st-nl:hover{background:var(--sunken)}
-.st-nls{flex:none;font:var(--t-meta-strong);color:var(--beam-ink)}
+.st-nls{flex:none;font:var(--t-meta-strong)}
+.st-loading{display:flex;flex-direction:column;gap:8px;max-width:480px;padding:16px;background:var(--raised);border-radius:var(--r-l);box-shadow:var(--lift-1)}
 .st-nlt{flex:1;min-width:0;font:var(--t-label)}
 .st-nlv{flex:none;font:var(--t-meta);color:var(--ink-muted)}
 .st-next .st-more{align-self:flex-start;padding:0 12px}
@@ -572,10 +574,14 @@ button.chip.wake:hover{color:var(--ink)}
 .pr.wake span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .one .cl .pr.wake{max-width:25cqi} /* V0.rows-quiet: on the one line the title keeps its room; the full text is the title */
 
-/* V0.open-row-glides: a select draws its own chevron, the same in every engine. WebKitGTK (the Linux app) puts its own
+/* V0.open-row-glides: a select draws its own hairline chevron, the same in every engine. WebKitGTK (the Linux app) puts its own
    padding inside a native menulist and cut the text of a 34 px field; with no native look the field's own padding and
-   line height hold. The chevron is two gradients, so it takes the theme's ink without an image. */
-:root select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--ink-muted) 50%),linear-gradient(135deg,var(--ink-muted) 50%,transparent 50%);background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px;background-repeat:no-repeat;text-overflow:ellipsis}
+   line height hold. Light and dark tokens keep the stroke matched to --ink-muted and --on-night (for active .ug-by.on). */
+:root{--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23645e57' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--sel-chev-inv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23fcfaf7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23aaa39a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--sel-chev-inv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%231f1b16' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
+:root[data-theme="dark"]{--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23aaa39a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--sel-chev-inv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%231f1b16' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:28px;background-image:var(--sel-chev);background-position:right 10px center;background-size:10px 6px;background-repeat:no-repeat;text-overflow:ellipsis}
+:root select.ug-by.on{background-image:var(--sel-chev-inv)}
 
 /* V0.ask-cancel: the question card's quiet controls: Cancel in the header, Back and Skip in the footer */
 .ask .ahx{flex:none;color:var(--ink-muted)} /* size and radius from .ui-btn.xs, like the other card-header buttons */
@@ -594,7 +600,7 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-wiz{display:flex;flex-direction:column;gap:10px}
 .setup-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .setup-prog{font:var(--t-strong);color:var(--ink-muted)}
-.setup-step{border:1px solid var(--line);border-radius:var(--ui-radius-s);padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:6px}
+.setup-step{border:1px solid transparent;border-radius:var(--r-m);padding:12px 14px;background:var(--raised);box-shadow:var(--lift-1);display:flex;flex-direction:column;gap:6px}
 .setup-step-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:var(--t-subheading)}
 .setup-step-h strong{flex:1;min-width:0;overflow-wrap:anywhere}
 .setup-pill{flex:none;font:var(--t-badge);padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--ink-muted)}
@@ -614,8 +620,15 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-err{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px}
 
 /* V0.usage-page: today's tokens per hour on the status home, framed like the day chart above it (both fronts). */
-.st-tokens .ug-chart.st-ug{background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);padding:10px 12px 8px}
+.st-tokens .st-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+.st-tokens .ug-chart.st-ug{background:var(--raised);border:1px solid transparent;border-radius:var(--r-m);box-shadow:var(--lift-1);padding:10px 12px 8px}
 .st-tokens .ug-days{height:64px}
+.st-tok-skel{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:140px;padding:16px;background:var(--raised);border-radius:var(--r-m);box-shadow:var(--lift-1)}
+.bdends{gap:12px;flex-wrap:wrap}
+.bdchk{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.board.phone .bdchk{min-height:44px}
+.fpload{display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+.fpload-t{font:var(--t-meta);color:var(--ink-muted)}
 
 /* V0.one-decision: the one row of choices of every decision card, shaped like the Run card's buttons. The head line is
    the card's one title; the default is the night primary (.ui-btn.primary); "suggested" marks the agent's pick. */

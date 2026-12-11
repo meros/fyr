@@ -33,9 +33,24 @@ export function useSaved(): { shown: boolean; mark(): void } {
 /** The live region is always there, so a screen reader hears "Saved" when it appears. Its place differs: beside the
  *  pane's title on the desktop, at the right of the header on the phone (the phone's header carries the title). */
 export function SavedMark({ shown }: { shown: boolean }) {
+  const [rendered, setRendered] = useState(shown);
+  useEffect(() => {
+    if (shown) {
+      setRendered(true);
+      return;
+    }
+    if (!rendered) return;
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setRendered(false);
+      return;
+    }
+    const t = setTimeout(() => setRendered(false), 180);
+    return () => clearTimeout(t);
+  }, [shown, rendered]);
   return (
     <span class="savedm" aria-live="polite">
-      {shown && <span class="saved">Saved</span>}
+      {rendered && <span class={shown ? "saved" : "saved-out"} aria-hidden={!shown}>Saved</span>}
     </span>
   );
 }
@@ -387,7 +402,7 @@ export function SaveField(p: SaveFieldProps) {
       />
       {(differs || p.alwaysButton) && (
         <button type="button" class={`btn${p.primary ? " p" : ""}`} disabled={!differs || busy || env.readOnly} onClick={() => void save()}>
-          {p.button ?? "Save"}
+          {busy ? "Saving…" : (p.button ?? "Save")}
         </button>
       )}
     </span>
@@ -397,19 +412,24 @@ export function SaveField(p: SaveFieldProps) {
 // ---- states (SPEC V0.119 (6)) ----
 
 /** Loading: still rows, no shimmer (nothing moves on its own). */
-export function Skeleton({ rows, label }: { rows: number; label?: string }) {
+export function Skeleton({ rows, label, bare }: { rows: number; label?: string; bare?: boolean }) {
+  const list = Array.from({ length: rows }, (_, i) => (
+    <div key={i} class="sr">
+      <span class="sr-b skelb">
+        <span class="skel" style={{ width: `${[38, 52, 30, 44][i % 4]}%` }} />
+        <span class="skel s" style={{ width: `${[62, 48, 70, 55][i % 4]}%` }} />
+      </span>
+    </div>
+  ));
+  if (bare)
+    return (
+      <div aria-busy="true" aria-label={label ?? "Loading"}>
+        {list}
+      </div>
+    );
   return (
     <div class="sg" aria-busy="true" aria-label={label ?? "Loading"}>
-      <div class="sg-c">
-        {Array.from({ length: rows }, (_, i) => (
-          <div class="sr">
-            <span class="sr-b skelb">
-              <span class="skel" style={{ width: `${[38, 52, 30, 44][i % 4]}%` }} />
-              <span class="skel s" style={{ width: `${[62, 48, 70, 55][i % 4]}%` }} />
-            </span>
-          </div>
-        ))}
-      </div>
+      <div class="sg-c">{list}</div>
     </div>
   );
 }

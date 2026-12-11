@@ -103,7 +103,7 @@ export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; ti
         </div>
       ))}
       {empty && <p class="tlp-e">{empty}</p>}
-      {rows.length > 0 && <p class="tlp-f">CPU in cores over the last seconds · memory is each process's share (PSS)</p>}
+      {rows.length > 0 && <p class="tlp-f">CPU in cores over the last seconds · memory is each process's share of RAM</p>}
     </div>
   );
   return (

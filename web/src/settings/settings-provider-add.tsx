@@ -59,9 +59,9 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
         {f.kind === "pi-account" && (
           <Row col>
             <label class="fld">
-              <span>Plan (what Log in signs in to)</span>
+              <span>Plan</span>
               <select aria-label="Plan" value={piPlanValue(f)} disabled={env.readOnly} onChange={(e) => setF(pickPlan(f, (e.target as HTMLSelectElement).value))}>
-                <option value="">Any login already in the folder</option>
+                <option value="">Any sign-in already in the folder</option>
                 {PI_PLANS.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}
@@ -70,22 +70,22 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
                 <option value={OTHER}>Another pi provider…</option>
               </select>
             </label>
-            <span class="sr-d">A plan's account lists that plan's models; when the plan's allowance runs out, its threads wait for the reset or move on, as the project's providers say.</span>
+            <span class="sr-d">What Sign in connects to. A plan's account lists that plan's models; when its allowance runs out, threads wait for the reset or move on.</span>
           </Row>
         )}
         {((f.kind === "pi-account" && piPlanValue(f) === OTHER) || kindKey === "pi-endpoint") && (
           <Row col>
             <label class="fld">
-              <span>{f.kind === "pi-account" ? "Pi provider Log in signs in to" : "Pi provider the key is for"}</span>
+              <span>Pi provider</span>
               <input value={f.piProvider ?? ""} onInput={set("piProvider")} placeholder={f.kind === "pi-account" ? "kimi-coding" : "openrouter"} autocapitalize="off" disabled={env.readOnly} />
             </label>
-            <span class="sr-d">Pi's id for it, as in pi's model ids: anthropic, openai-codex, openrouter, github-copilot…</span>
+            <span class="sr-d">{f.kind === "pi-account" ? "Provider Sign in connects to. " : "Provider the key is for. "}Pi's ID for it, as in pi's model IDs: anthropic, openai-codex, openrouter, github-copilot…</span>
           </Row>
         )}
         {f.kind === "claude-account" || f.kind === "agy-account" || f.kind === "pi-account" ? (
           <Row col>
             <label class="fld">
-              <span>Config folder (empty: {f.kind === "agy-account" ? "~/.gemini" : f.kind === "pi-account" ? "~/.pi/agent" : "~/.claude"})</span>
+              <span>Config folder</span>
               <div class="setkey">
                 <input value={f.configDir} onInput={set("configDir")} placeholder={f.kind === "agy-account" ? "~/.gemini-work" : f.kind === "pi-account" ? "~/.pi/agent-work" : "~/.claude-work"} disabled={env.readOnly} />
                 <button type="button" class="btn" disabled={env.readOnly} onClick={() => void picker.pick({ title: "Config folder", ...(p.host ? { host: p.host } : {}) }).then((d) => d && setF({ ...f, configDir: d }))}>
@@ -93,15 +93,16 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
                 </button>
               </div>
             </label>
-            <span class="sr-d">Adding it opens its page; press Log in there: Fyr runs {f.kind === "agy-account" ? "agy" : f.kind === "pi-account" ? "pi" : "claude"}'s login in this folder and shows the sign-in link there.</span>
+            <span class="sr-d">Leave empty for {f.kind === "agy-account" ? "~/.gemini" : f.kind === "pi-account" ? "~/.pi/agent" : "~/.claude"}. Adding it opens its page; press Sign in there to run {f.kind === "agy-account" ? "agy" : f.kind === "pi-account" ? "pi" : "claude"}'s sign-in in this folder.</span>
           </Row>
         ) : (
           <>
             <Row col>
               <label class="fld">
-                <span>Base URL{f.cli === "agy" ? " (optional: Gemini API)" : f.cli === "pi" ? " (optional: the provider's own)" : ""}</span>
+                <span>Base URL</span>
                 <input value={f.baseURL} onInput={set("baseURL")} placeholder={f.cli === "agy" ? "https://generativelanguage.googleapis.com" : f.cli === "pi" ? "https://proxy.example.com/v1" : "https://openrouter.ai/api"} inputMode="url" disabled={env.readOnly} />
               </label>
+              <span class="sr-d">{f.cli === "agy" ? "Optional. Leave empty for the Gemini API." : f.cli === "pi" ? "Optional. Leave empty for the provider's own URL." : "API endpoint URL for this provider."}</span>
             </Row>
             <Row col>
               <label class="fld">
@@ -114,9 +115,10 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
         )}
         <Row col>
           <label class="fld">
-            <span>Model ids, one per line{f.kind === "claude-account" ? " (empty: Claude's list)" : f.kind === "agy-account" || f.cli === "agy" ? " (empty: Antigravity's list)" : f.kind === "pi-account" || f.cli === "pi" ? " (empty: pi's list, as provider/model)" : " (optional: Fyr asks the endpoint for its list)"}</span>
+            <span>Model IDs</span>
             <textarea rows={3} class="mono" value={f.models} onInput={set("models")} disabled={env.readOnly} />
           </label>
+          <span class="sr-d">One per line. {f.kind === "claude-account" ? "Leave empty for Claude's list." : f.kind === "agy-account" || f.cli === "agy" ? "Leave empty for Antigravity's list." : f.kind === "pi-account" || f.cli === "pi" ? "Leave empty for pi's list, as provider/model." : "Optional: Fyr asks the endpoint for its list."}</span>
         </Row>
       </Group>
       {err && (

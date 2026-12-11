@@ -4,7 +4,11 @@
    720 px window. Settings keeps its own size and place. */
 .scrim{padding-top:6vh}
 .dlg{max-height:88vh}
-@media (min-width:761px){.scrim:has(>.dlg.settings){padding-top:12vh}}
+.dlg>.db:not(.ho-ph){padding:16px 20px}
+.dlg>.df:not(.ho-ph){padding:12px 20px}
+.dlg.cfm .dh{padding:12px 20px}
+.dlg.cfm .cfm-b{padding:16px 20px}
+@media (min-width:761px){.scrim:has(>.dlg.settings){padding-top:7vh}}
 @media (max-width:760px){.scrim{padding-top:0}}
 
 /* New thread, desktop. The prompt grows with its text (grow-ui.ts) up to 40vh, then scrolls. */
@@ -50,7 +54,7 @@
 
 /* Hand over: the plan line stays in view above the foot while the form scrolls; the phone's buttons centre their
    words like every other sheet's (30). */
-.ho-plan{flex:none;padding:0 16px 12px}
+.ho-plan{flex:none;padding:0 20px 12px}
 .ho-plan.ho-ph{padding:8px 16px 0}
 .ho-dir .ell{flex:1;min-width:0}
 .df.ho-ph .btn{justify-content:center}
@@ -96,7 +100,7 @@
 .ntmore>summary{max-width:100%}
 
 /* A dialog's or a sheet's second line: the thread it is about (Snooze, Project). */
-.dsub{flex:none;padding:8px 16px 2px;font:var(--t-meta);color:var(--ink-muted);min-width:0}
+.dsub{flex:none;padding:8px 20px 2px;font:var(--t-meta);color:var(--ink-muted);min-width:0}
 .m-sheet .dsub{padding:0 20px 6px;font-size:var(--fs-13);line-height:18px}
 
 /* The Merge dialog on both fronts: what is merged, and the host's refusal on a line of its own above the buttons

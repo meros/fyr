@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.50: Settings → Providers, as words and command arguments. Pure.
 import type { Profile, Project } from "./types.ts";
 import { move } from "./reorder.ts";
-import { ago, shortModel } from "./format.ts";
+import { ago, clockTime, dayMonth, daysBetween, shortModel } from "./format.ts";
 
 interface ProviderModel {
   id: string;
@@ -282,8 +282,8 @@ export function loginActive(l?: LoginDTO): boolean {
 /** V0.53: the button that starts a login, or null (an endpoint, or a login runs). */
 export function loginButton(p: Pick<ProviderDTO, "canLogin" | "status" | "tokenLogin" | "login">): string | null {
   if (!p.canLogin || loginActive(p.login)) return null;
-  if (p.status === "needs-login") return "Log in";
-  return p.tokenLogin ? "Get a new token" : "Log in again";
+  if (p.status === "needs-login") return "Sign in";
+  return p.tokenLogin ? "Get a new token" : "Sign in again";
 }
 
 /** V0.53: what the login is doing, in a line. */
@@ -299,18 +299,18 @@ export function loginLine(l: LoginDTO, cli?: string): string {
       return "Checking the code…";
     case "done":
       return l.kind === "token"
-        ? "Logged in. Fyr keeps the token on this host."
+        ? "Signed in. Fyr keeps the token on this host."
         : isAgy
-          ? "Logged in. Antigravity keeps the login in this account's folder."
+          ? "Signed in. Antigravity keeps the sign-in in this account's folder."
           : cli === "pi"
-            ? "Logged in. Pi keeps the login in this account's folder."
-            : "Logged in. Claude keeps the login in this account's folder.";
+            ? "Signed in. Pi keeps the sign-in in this account's folder."
+            : "Signed in. Claude keeps the sign-in in this account's folder.";
     case "cancelled":
-      return "Login cancelled.";
+      return "Sign-in cancelled.";
     case "timeout":
-      return l.message || "The login timed out. Start it again.";
+      return l.message || "Sign-in timed out. Start it again.";
     case "failed":
-      return l.message || "The login did not finish. Start it again.";
+      return l.message || "Sign-in did not finish. Start it again.";
   }
 }
 
@@ -423,17 +423,10 @@ export function modelParts(p: Pick<ProviderDTO, "models" | "defaultModel" | "cat
   return { on: on2, off: off2, total, matched: on2.length + off2.length };
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "today", "yesterday" or "14 Nov" for a time, in this device's time zone. */
+/** "today", "yesterday" or "14 Nov" for a time, via format.ts. */
 function dayWord(t: Date, now: number): string {
-  const d0 = new Date(now);
-  d0.setHours(0, 0, 0, 0);
-  const day = new Date(t);
-  day.setHours(0, 0, 0, 0);
-  const diff = Math.round((d0.getTime() - day.getTime()) / 86_400_000);
-  return diff === 0 ? "today" : diff === 1 ? "yesterday" : `${t.getDate()} ${MONTHS[t.getMonth()]}`;
+  const diff = daysBetween(t, new Date(now));
+  return diff === 0 ? "today" : diff === 1 ? "yesterday" : dayMonth(t);
 }
 
 /** When a check was: "just now", "12 min ago", "today 09:10", "yesterday 14:02", "14 Nov 14:02". */
@@ -442,7 +435,7 @@ function checkedWhen(at: string, now: number): string {
   const ms = now - t.getTime();
   if (ms < 60_000) return "just now";
   if (ms < 3600_000) return `${ago(ms)} ago`;
-  return `${dayWord(t, now)} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  return `${dayWord(t, now)} ${clockTime(at)}`;
 }
 
 /** The Models header's line: checking, when it was checked, or why it is not. */

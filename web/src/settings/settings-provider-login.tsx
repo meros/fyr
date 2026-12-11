@@ -15,21 +15,21 @@ export function LoginGroup({ p, run }: { p: ProviderDTO; run: Run }) {
   const start = async () => setErr(await run("provider.login", { id: p.id }));
   const panel = p.login && (loginActive(p.login) || p.status === "needs-login");
   return (
-    <Group title="Login">
+    <Group title="Sign-in">
       {panel ? (
         <>
           {/* V0.settings-ia: the state shows while the login panel is open too. Not the host's sentence: that one says
-              "Press Log in", and here the login is already open and there is no such button. */}
-          {p.status === "needs-login" && <Row class="need" title="Not logged in" desc="Sign in below: open the sign-in page and paste the code it shows." />}
+              "Press Sign in", and here the sign-in is already open and there is no such button. */}
+          {p.status === "needs-login" && <Row class="need" title="Not signed in" desc="Sign in below: open the sign-in page and paste the code it shows." />}
           <Row col>
             <LoginPanel p={p} l={p.login!} run={run} />
           </Row>
         </>
       ) : p.status === "needs-login" ? (
-        <Row title="Not logged in" desc={p.need} error={err} end={lb && <button type="button" class="btn p" disabled={env.readOnly} onClick={() => void start()}>{lb}</button>} />
+        <Row title="Not signed in" desc={p.need} error={err} end={lb && <button type="button" class="btn p" disabled={env.readOnly} onClick={() => void start()}>{lb}</button>} />
       ) : (
         <Row
-          title="Logged in"
+          title="Signed in"
           desc={<span class="mono">{whereText(p)}</span>}
           error={err}
           end={lb && (
@@ -59,7 +59,7 @@ export function KeyRow({ p, run }: { p: ProviderDTO; run: Run }) {
         <span class="sr-b">
           <span class="sr-t">{what}</span>
           <span class={`sr-d${err || missing ? " err" : ""}`} role={err ? "alert" : undefined}>
-            {err ?? (missing ? "The key is missing. Paste it to use this provider." : p.kind === "endpoint" ? "Paste the new key." : "Paste a token from `claude setup-token`.")}
+            {err ?? (missing ? "The key is missing. Paste it to use this provider." : p.kind === "endpoint" ? "Paste the new key." : <>Paste a token from <code>claude setup-token</code>.</>)}
           </span>
         </span>
         <span class="keyf">

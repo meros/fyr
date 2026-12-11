@@ -10,6 +10,7 @@ import { candidateWarn, candidateWords, configNote, inviteFromUrl, inviteId, mem
 import { Group, LoadError, Row, Skeleton, useSet } from "./settings/settings-rows.tsx";
 import { useAsk } from "./confirm-ui.tsx";
 import { removeHostAsk } from "./settings/settings-asks.ts";
+import { dayMonth } from "./format.ts";
 
 type PeersApi = Pick<Api, "peerState" | "peerAct">;
 
@@ -75,7 +76,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
     setOk(null);
     const r = await api.peerAct("invite", {});
     setBusy(false);
-    if (!r.ok) return setMsg(String(r.error ?? "That did not work"));
+    if (!r.ok) return setMsg(String(r.error ?? "Could not create an invite."));
     env.saved();
     setInvite({ code: String(r.code), until: String(r.until), link: String(r.link), svg: r.svg as string | undefined });
   };
@@ -85,7 +86,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
     setOk(null);
     const r = await api.peerAct("join", { code, addr: addr.trim() });
     setBusy(false);
-    if (!r.ok) return setMsg(String(r.error ?? "That did not work"));
+    if (!r.ok) return setMsg(String(r.error ?? "Could not pair with that host."));
     env.saved();
     setCode("");
     setAddr("");
@@ -101,7 +102,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
     setOk(null);
     const r = await api.peerAct("remove", { id });
     setBusy(false);
-    if (!r.ok) return setMsg(String(r.error ?? "That did not work"));
+    if (!r.ok) return setMsg(String(r.error ?? "Could not remove the host."));
     env.saved();
     reload();
   };
@@ -111,7 +112,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
     setOk(null);
     const r = await api.peerAct("ignore", { id, on });
     setBusy(false);
-    if (!r.ok) return setMsg(String(r.error ?? "That did not work"));
+    if (!r.ok) return setMsg(String(r.error ?? "Could not update ignored hosts."));
     env.saved();
     reload();
   };
@@ -269,7 +270,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
                 mono
                 ell
                 title={g.id}
-                desc={[`Ignored ${new Date(g.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`, g.addr ? `heard at ${g.addr}` : "not heard now"].join(" · ")}
+                desc={[`Ignored ${dayMonth(new Date(g.at))}`, g.addr ? `heard at ${g.addr}` : "not heard now"].join(" · ")}
                 end={
                   <button type="button" class="btn" disabled={ro} onClick={() => void ignore(g.id, false)}>
                     Stop ignoring
@@ -284,7 +285,7 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
         label="Pairing"
         title="Pairing"
         fold={{ id: "hosts:pairing", open: false, summary: rest.length ? `Paired with ${rest.length} ${rest.length === 1 ? "host" : "hosts"}` : "Not paired with another host" }}
-        foot="The hosts that know this one by key; Remove ends a pairing for ever."
+        foot="The hosts that know this one by key; Remove ends a pairing forever."
         how="A paired host is in the list above once it is reachable. When you remove one, its link closes, and what that host signed counts for nothing."
       >
         {s.members.map((m) => (

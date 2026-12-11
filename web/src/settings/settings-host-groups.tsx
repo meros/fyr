@@ -316,10 +316,10 @@ function WorktreeGroup({ h, host, id, api }: { h: HostLoad; host: string; id?: H
 export function useHostCommand(host: HostId | undefined, api: SettingsProps["api"]): (action: string, args: Record<string, unknown>) => Promise<string | null> {
   const env = useSet();
   return async (action, args) => {
-    if (!host) return "This host reports no id, so nothing can be sent to it until it updates";
+    if (!host) return "This host reports no ID, so nothing can be sent to it until it updates.";
     const r = await api.command(host, action, undefined, args);
     if (r.ok) (env.saved(), refreshLoad());
-    return r.ok ? null : (r.error ?? "That did not work");
+    return r.ok ? null : (r.error ?? "Could not apply that change on this host.");
   };
 }
 
@@ -487,9 +487,9 @@ function MeasuredJobs({ h, host, id, api, env }: { h: HostLoad; host: string; id
   const budget = budgetLine(h); // V0.163: the budget as percentages of the host
   // Decision 0029 S3: Forget drops a class's learned cost on this host (owner only); it counts as 1.0 again.
   const reset = async (c: string) => {
-    if (!id) return setErr({ class: c, text: "This host reports no id" });
+    if (!id) return setErr({ class: c, text: "This host reports no ID." });
     const r = await api.command(id, "host.jobReset", undefined, { class: c });
-    setErr(r.ok ? null : { class: c, text: r.error ?? "Not reset" });
+    setErr(r.ok ? null : { class: c, text: r.error ?? "Could not forget this job's measurements." });
     if (r.ok) refreshLoad();
   };
   return (

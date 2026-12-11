@@ -84,7 +84,7 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
   const send = async (key: string, action: string, args: Record<string, unknown>): Promise<string | null> => {
     if (!target?.hostId) return "No host of this project is online";
     const r = await api.command(target.hostId, action, undefined, args);
-    const e = r.ok ? null : (r.error ?? "That did not work");
+    const e = r.ok ? null : (r.error ?? "Could not update the playbook.");
     setErrs((x) => ({ ...x, [key]: e }));
     if (!e) env.saved();
     return e;

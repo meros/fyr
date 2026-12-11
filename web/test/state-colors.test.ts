@@ -71,7 +71,7 @@ const NEEDS_YOU = [
   ".rail .rund", ".undb", ".undb-b b", ".ql.und .qlh", ".st-mvt small b", ".m-bdg", ".m-ah", ".m-ah b", ".m-dots i", ".m-dots i.on", ".m-lsheet .mlsl li.und", ".ri.att .n", ".sti.att,.sti.att .stc",
   ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge", ".ah:not(.ui-card-h),.m-ah:not(.ui-card-h)",
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,
-  ".st-cnt", ".st-cs b", ".st-nls" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */, ".cu-ask .cu-k" /* the catch-up line of what a thread asks */,
+  ".st-cnt", ".st-cs b.s-ask,.st-nls.s-ask" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */, ".cu-ask .cu-k" /* the catch-up line of what a thread asks */,
   '.lamp-halo[data-lit="on"]' /* the logo's lamp while Your move is above zero */,
   // the memory guard froze or held a job: Run now or Cancel is the owner's (guard-ui.tsx, heavy-queue-ui.tsx)
   ".g-hatch-bg", ".g-hatch", ".g-frozen", ".g-n", ".g-dot.live", ".hqc.hq-held,.hqc.hq-killed,.hqc.hq-paused",

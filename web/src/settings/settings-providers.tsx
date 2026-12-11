@@ -4,7 +4,7 @@
 import { subKey } from "./settings-ui.tsx";
 import { activeTabId, type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
 import { groupLine, readOnlyNote } from "../host-settings.ts";
 import { quotaFor } from "../quota.ts";
@@ -91,6 +91,7 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
   const [more, setMore] = useState(false);
   const env = useSet();
   const finds = importable(d.found);
+  const [importing, setImporting] = useState<string | null>(null);
   const [importErr, setImportErr] = useState<{ id: string; text: string } | null>(null);
   const none = d.providers?.length === 0;
   return (
@@ -157,13 +158,19 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
                 <button
                   type="button"
                   class="btn"
-                  disabled={env.readOnly}
+                  disabled={env.readOnly || importing !== null}
                   onClick={async () => {
-                    const e = await d.runProvider("provider.import", { foundId: f.id });
-                    setImportErr(e ? { id: f.id, text: e } : null);
+                    setImporting(f.id);
+                    setImportErr(null);
+                    try {
+                      const e = await d.runProvider("provider.import", { foundId: f.id });
+                      setImportErr(e ? { id: f.id, text: e } : null);
+                    } finally {
+                      setImporting(null);
+                    }
                   }}
                 >
-                  Import
+                  {importing === f.id ? "Importing…" : "Import"}
                 </button>
               }
             />
@@ -188,10 +195,10 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
   );
 }
 
-function Select({ label, value, options, onPick }: { label: string; value: string; options: Option[]; onPick(v: string): void }) {
+function Select({ label, value, options, disabled, onPick }: { label: string; value: string; options: Option[]; disabled?: boolean; onPick(v: string): void }) {
   const env = useSet();
   return (
-    <select value={value} aria-label={label} disabled={env.readOnly} onChange={(e) => onPick((e.target as HTMLSelectElement).value)}>
+    <select value={value} aria-label={label} disabled={disabled || env.readOnly} onChange={(e) => onPick((e.target as HTMLSelectElement).value)}>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -206,15 +213,27 @@ function Select({ label, value, options, onPick }: { label: string; value: strin
  *  row and fails visibly, never on a bigger model. Only the owner changes it; no agent tool can. */
 function SystemAgents({ d }: { d: Data }) {
   const [err, setErr] = useState<{ row: string; text: string } | null>(null);
+  const [pending, setPending] = useState<Record<string, SystemAgentChoice | null>>({});
   const v = d.sa;
   const set = async (row: string, job: string, c: SystemAgentChoice | null) => {
-    const e = await d.runSa(c ? { job, profile: c.profile ?? "", model: c.model ?? "" } : { job, clear: true });
-    setErr(e ? { row, text: e } : null);
+    setPending((x) => ({ ...x, [row]: c }));
+    setErr((cur) => (cur?.row === row ? null : cur));
+    try {
+      const e = await d.runSa(c ? { job, profile: c.profile ?? "", model: c.model ?? "" } : { job, clear: true });
+      setErr(e ? { row, text: e } : null);
+    } finally {
+      setPending((x) => {
+        const next = { ...x };
+        delete next[row];
+        return next;
+      });
+    }
   };
   const rowErr = (row: string) => (err?.row === row ? err.text : null);
   if (!v && d.saErr) return <LoadError text={d.saErr} onRetry={() => void d.loadSa()} />;
   if (!v) return <Skeleton rows={2} label="Loading Fyr's own calls" />;
-  const def = v.default ?? {};
+  const defBusy = "" in pending;
+  const def = (defBusy ? pending[""] : v.default) ?? {};
   const sum = jobsSummary(v);
   return (
     <>
@@ -227,8 +246,8 @@ function SystemAgents({ d }: { d: Data }) {
         class="two"
         end={
           <>
-            <Select label="Provider" value={def.profile ?? ""} options={providerOptions(v)} onPick={(x) => void set("", "", { profile: x })} />
-            <Select label="Model" value={def.model ?? ""} options={withCurrent(modelOptions(v, def.profile ?? ""), def.model)} onPick={(x) => void set("", "", { profile: def.profile, model: x })} />
+            <Select label="Provider" value={def.profile ?? ""} options={providerOptions(v)} disabled={defBusy} onPick={(x) => void set("", "", { profile: x })} />
+            <Select label="Model" value={def.model ?? ""} options={withCurrent(modelOptions(v, def.profile ?? ""), def.model)} disabled={defBusy} onPick={(x) => void set("", "", { profile: def.profile, model: x })} />
           </>
         }
       />
@@ -238,8 +257,12 @@ function SystemAgents({ d }: { d: Data }) {
     <Group class="sajobs" title="Per job" label="Per job" fold={{ id: `${d.host.name}:sajobs`, open: v.jobs.some((j) => j.override), force: sum.bad, bad: sum.bad, summary: sum.text }}>
       {v.jobs.map((j) => {
         const line = jobLine(v, j);
-        const own = j.choice.profile ?? def.profile ?? "";
-        const showModel = jobShowsModel(j);
+        const busy = j.id in pending;
+        const pend = pending[j.id];
+        const effOverride = busy ? pend !== null : j.override;
+        const effChoice = busy ? (pend ?? {}) : j.choice;
+        const own = effChoice.profile ?? def.profile ?? "";
+        const showModel = busy ? pend !== null : jobShowsModel(j);
         return (
           <Row
             key={j.id}
@@ -256,8 +279,8 @@ function SystemAgents({ d }: { d: Data }) {
             class={`sajob${showModel ? " two" : ""}`}
             end={
               <>
-                <Select label={j.name} value={j.override ? (j.choice.profile ?? "") : "="} options={jobProviderOptions(v, j)} onPick={(x) => void set(j.id, j.id, x === "=" ? null : { profile: x })} />
-                {showModel && <Select label="Model" value={j.choice.model ?? ""} options={withCurrent(modelOptions(v, own), j.choice.model)} onPick={(x) => void set(j.id, j.id, { profile: j.choice.profile, model: x })} />}
+                <Select label={j.name} value={effOverride ? (effChoice.profile ?? "") : "="} options={jobProviderOptions(v, j)} disabled={busy} onPick={(x) => void set(j.id, j.id, x === "=" ? null : { profile: x })} />
+                {showModel && <Select label="Model" value={effChoice.model ?? ""} options={withCurrent(modelOptions(v, own), effChoice.model)} disabled={busy} onPick={(x) => void set(j.id, j.id, { profile: effChoice.profile, model: x })} />}
               </>
             }
           />
@@ -274,6 +297,7 @@ export function ProviderPage({ p, host, groups = [], projects, run, refresh, now
   const ask = useAsk();
   const env = useSet();
   const [rmErr, setRmErr] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   return (
     <>
       {p.kind === "endpoint" ? (
@@ -298,15 +322,21 @@ export function ProviderPage({ p, host, groups = [], projects, run, refresh, now
             <button
               type="button"
               class="btn danger"
-              disabled={p.threads > 0 || env.readOnly}
+              disabled={p.threads > 0 || removing || env.readOnly}
               onClick={async () => {
                 if (!(await ask(removeProviderAsk(p)))) return;
-                const e = await run("provider.delete", { id: p.id });
-                setRmErr(e);
-                if (!e) onRemoved();
+                setRemoving(true);
+                setRmErr(null);
+                try {
+                  const e = await run("provider.delete", { id: p.id });
+                  setRmErr(e);
+                  if (!e) onRemoved();
+                } finally {
+                  setRemoving(false);
+                }
               }}
             >
-              Remove…
+              {removing ? "Removing…" : "Remove…"}
             </button>
           }
         />
@@ -320,10 +350,20 @@ export function ProviderPage({ p, host, groups = [], projects, run, refresh, now
 function ProjectsGroup({ p, groups, projects, run }: { p: ProviderDTO; groups: { id: string; name: string; count: number }[]; projects: { id: string; name: string }[]; run: Run }) {
   const env = useSet();
   const [err, setErr] = useState<string | null>(null);
-  const onGroups = p.groups ?? [];
-  const onProjects = p.projects ?? [];
-  const save = async (nextGroups: string[], nextProjects: string[]) =>
-    setErr(await run("provider.update", { id: p.id, groups: nextGroups, projects: nextProjects }));
+  const [pending, setPending] = useState<{ groups: string[]; projects: string[] } | null>(null);
+  useEffect(() => setPending(null), [p.groups, p.projects]);
+  const onGroups = pending?.groups ?? p.groups ?? [];
+  const onProjects = pending?.projects ?? p.projects ?? [];
+  const save = async (nextGroups: string[], nextProjects: string[]) => {
+    setPending({ groups: nextGroups, projects: nextProjects });
+    setErr(null);
+    try {
+      const e = await run("provider.update", { id: p.id, groups: nextGroups, projects: nextProjects });
+      setErr(e);
+    } finally {
+      setPending(null);
+    }
+  };
   // A deleted group or project that is gone stays listed (by id) so the owner can take it off.
   const goneGroups = onGroups.filter((id) => !groups.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (removed)`, count: 0 }));
   const goneProjects = onProjects.filter((id) => !projects.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (not on this host)` }));
@@ -349,7 +389,7 @@ function ProjectsGroup({ p, groups, projects, run }: { p: ProviderDTO; groups: {
                 <Switch
                   on={onGroups.includes(g.id)}
                   label={`Offer to group ${g.name}`}
-                  disabled={env.readOnly}
+                  disabled={env.readOnly || pending !== null}
                   onChange={(v) => void save(v ? [...onGroups, g.id] : onGroups.filter((y) => y !== g.id), onProjects)}
                 />
               }
@@ -370,7 +410,7 @@ function ProjectsGroup({ p, groups, projects, run }: { p: ProviderDTO; groups: {
                 <Switch
                   on={onProjects.includes(x.id)}
                   label={`Offer to ${x.name}`}
-                  disabled={env.readOnly}
+                  disabled={env.readOnly || pending !== null}
                   onChange={(v) => void save(onGroups, v ? [...onProjects, x.id] : onProjects.filter((y) => y !== x.id))}
                 />
               }

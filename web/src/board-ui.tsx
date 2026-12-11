@@ -18,7 +18,7 @@ import { boardSettledPref, setBoardSettledPref } from "./prefs.ts";
 import { baseName } from "./paths.ts";
 import { TrainBlocks } from "./train-ui.tsx";
 import type { TrainInfo } from "./train.ts";
-import { shortWeekday } from "./format.ts";
+import { clockTime, shortWeekday } from "./format.ts";
 
 interface BoardProps {
   threads: Record<string, Thread>;
@@ -36,10 +36,7 @@ interface BoardProps {
 }
 
 /** V0.98 (3): the hour:minute of a done mark, in the owner's own time. */
-const hhmm = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toTimeString().slice(0, 5);
-};
+const hhmm = (iso: string) => clockTime(iso);
 
 export function ChangesBoard(p: BoardProps) {
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -98,19 +95,21 @@ export function ChangesBoard(p: BoardProps) {
               <span>{pr.name}</span>
             </button>
           ))}
-          <label class="bdend">
-            <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded((e.target as HTMLInputElement).checked)} />
-            <span>Show ended</span>
-          </label>
-          <label class="bdend">
-            <input type="checkbox" checked={showSettled} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; setShowSettled(on); setBoardSettledPref(on); }} />
-            <span>Show settled</span>
-          </label>
+          <span class="bdend bdends">
+            <label class="bdchk">
+              <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded((e.target as HTMLInputElement).checked)} />
+              <span>Show ended</span>
+            </label>
+            <label class="bdchk">
+              <input type="checkbox" checked={showSettled} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; setShowSettled(on); setBoardSettledPref(on); }} />
+              <span>Show settled</span>
+            </label>
+          </span>
         </div>
       </div>
       <TrainBlocks trains={p.trains ?? []} threads={p.threads} multiHost={useHosts().hosts.length > 1} onOpenThread={p.onOpenThread} />
       {total === 0 ? (
-        <div class="bdempty">{q || projectId ? "No change matches." : "No changes in flight. Agents record them with change_open; Fyr records git branches and PRs itself."}</div>
+        <div class="bdempty">{q || projectId ? "No change matches." : "No changes in flight. Fyr tracks git branches, pull requests and changes agents open."}</div>
       ) : total === stale.length ? null : (
         <div class="bdcols">
           {cols.filter((c) => c.count > 0).map((col) => {
