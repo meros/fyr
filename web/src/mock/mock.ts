@@ -97,6 +97,12 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   // V0.approval-rules: &approval=1 turns on the approval judge for acme/web with rules, so its page shows the rules.
   if (mockParam("approval") === "1")
     projects = projects.map((p) => (p.id === "p_web" ? { ...p, toolApproval: "auto", approvalRules: "scripts/review-status.sh only marks a PR's review state; allow it.\nscripts/deploy-status.sh is read-only; allow it." } : p));
+  // V0.approval-rule-suggest: &approval=rule files the approval thread in acme/web after five allows of its shape (&allows=N for fewer).
+  if (mockParam("approval") === "rule") {
+    projects = projects.map((p) => (p.id === "p_web" ? { ...p, toolApproval: "auto", ruleTally: { "gh-local-mark review": { allows: Number(mockParam("allows") ?? 5) } } } : p));
+    const t = threads.get("t_approval");
+    if (t) threads.set("t_approval", { ...t, projectId: "p_web", project: "acme/web" });
+  }
   // V0.46: the host computes quietUntil; the mock does the same for its own clock.
   const withQuiet = (p: Project): Project => {
     // V0.quiet-lift: while a lift runs the project is not quiet.
@@ -243,6 +249,17 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       const mid = deliver(id, String(args.text ?? ""), args, false);
       runFor(id, "Started on it. (mock)");
       return { ok: true, threadId: id, result: { messageId: mid } };
+    }
+    if (action === "project.ruleSuggest") {
+      // V0.approval-rule-suggest: Add rule appends the line; Not this closes the offer
+      const p = projects.find((x) => x.id === args.id);
+      const key = String(args.shape ?? "");
+      const tl = p?.ruleTally?.[key];
+      const rule = [...threads.values()].flatMap((t) => t.decisions ?? []).find((d) => d.shape?.key === key)?.shape?.rule;
+      if (!p || !tl || !rule) return { ok: false, error: "Fyr offers no rule for that here" };
+      const closed: "added" | "dismissed" = args.accept ? "added" : "dismissed";
+      putProject({ ...p, ruleTally: { ...p.ruleTally, [key]: { ...tl, closed } }, ...(args.accept ? { approvalRules: p.approvalRules ? `${p.approvalRules}\n${rule}` : rule } : {}) });
+      return { ok: true };
     }
     if (action === "project.update") {
       const p = projects.find((x) => x.id === args.id);

@@ -84,6 +84,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 				return cli.Allow(input)
 			}
 			d.JudgeNote = reason
+			d.Shape = core.ApprovalShape(input) // V0.approval-rule-suggest: the owner's answer counts
 		}
 	}
 

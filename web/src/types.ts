@@ -104,6 +104,8 @@ export interface Decision {
   input?: Record<string, unknown>;
   /** V0.tool-approval-judge: the judge's short reason when it escalated a tool call to the owner. */
   judgeNote?: string;
+  /** V0.approval-rule-suggest: the command shape of an approval the judge escalated, and the approval-rule line for it. */
+  shape?: { key: string; rule: string };
   effect?: Effect;
   /** V0.ask-tool: asked with Fyr's ask tool; the agent is not waiting in a tool call. */
   async?: boolean;
@@ -417,6 +419,8 @@ export interface ProjectIconSpec {
  *  in it by hand. */
 export interface Project {
   id?: string;
+  /** V0.approval-rule-suggest: this host's count of the owner's allows in a row per command shape; closed once added or dismissed */
+  ruleTally?: Record<string, { allows: number; closed?: "added" | "dismissed" }>;
   /** #42: when the host built this copy; the client keeps the higher of a snapshot's and a frame's */
   rev?: number;
   /** V0.51: the host the project lives on (a front stamps it) */

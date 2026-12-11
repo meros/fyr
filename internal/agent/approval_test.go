@@ -387,3 +387,40 @@ func TestApprovalJudgeOmitsBypassSandboxFromPromptButKeepsOnCard(t *testing.T) {
 		t.Fatalf("escalated approval card must retain BypassSandbox for Outside sandbox badge: %+v", opened.Input)
 	}
 }
+
+// SPEC 0.5 V0.approval-rule-suggest (2): an approval the judge escalated
+// carries its command's shape, so the owner's answer counts; one the judge
+// never saw carries none, and a command with no shape (rm) carries none.
+func TestApprovalEscalationCarriesShape(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, cmd string
+		judge     bool
+		want      string
+	}{
+		{"escalated", "gh-local-mark review --pr 1", true, "gh-local-mark review"},
+		{"no shape", "rm -rf /tmp/x", true, ""},
+		{"judge off", "gh-local-mark review --pr 1", false, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ad := &fakePrinterAdapter{id: claudecli.ID, models: claudecli.Models, fn: func(context.Context, cli.Launch, string, string) (string, error) {
+				return `{"decision":"ask","reason":"unknown custom tool"}`, nil
+			}}
+			ac := approval.Context{AutoJudge: c.judge, ProjectName: "acme", ThreadProfile: claudecli.ID, ThreadModel: "claude-opus-5-5"}
+			m, h, s := newApprovalTestManager(t, ad, ac, core.SystemAgents{})
+			var opened core.Decision
+			h.onOpen = func(d core.Decision) {
+				opened = d
+				go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, DecisionID: d.ID, Allow: true})
+			}
+			m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": c.cmd}})
+			got := ""
+			if opened.Shape != nil {
+				got = opened.Shape.Key
+			}
+			if got != c.want {
+				t.Fatalf("shape %q, want %q", got, c.want)
+			}
+		})
+	}
+}
