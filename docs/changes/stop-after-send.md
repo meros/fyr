@@ -9,7 +9,7 @@
 
 **The rule.**
 
-1. For 4 s after a send from the composer is taken, Stop is held on that thread: on the phone, Send stays in its place (off, since the field is empty) and Stop takes it only after the hold; on the desktop, the Stop button is off with the reason "Just sent: Stop comes back in a moment", and Esc does not stop the run (it does what it does when no run goes on). Stop from the thread's menu (V0.31) is not held: that is two deliberate presses.
+1. For 4 s after a send from the composer is taken, Stop is held on that thread: on the phone, Send stays in its place (off, since the field is empty) and Stop takes it only after the hold; on the desktop, the Stop button is off with the reason "Just sent: Stop comes back in a moment", and Esc that would stop the run does nothing. Stop from the thread's menu (V0.31) is not held: that is two deliberate presses.
 2. Each Stop from a control says which one in its args, as `via`: `composer` (the desktop's Stop button), `phone` (the phone's Stop in Send's place), `esc` (Esc in the thread or Esc Esc from the field). The event log keeps the args, so a Stop that comes right after a send can be read back to its control. A Stop without `via` came from the menu or an older client.
 
 **Why 4 s.** The unmeant Stop came 2.6 s after its send; a deliberate Stop after a send that the owner regrets reads the message first. 4 s covers a slow second tap and costs at most 4 s of a run the owner wants stopped.

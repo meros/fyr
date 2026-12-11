@@ -3,12 +3,12 @@
 // thin views over it, and each difference left between them says why next to it.
 import { useDraft } from "./drafts.ts";
 import { AgentStatus } from "./agent-status.tsx";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { ChipStrip, ClipPicker, PhonePickers, useAttachments } from "./attach-ui.tsx";
 import { sendArgs } from "./attach.ts";
-import { createSubmitGuard } from "./send-guard.ts";
+import { STOP_HELD_REASON, createSubmitGuard, phoneShowsStop, stopHold } from "./send-guard.ts";
 import { SlashList, useSlash } from "./slash-ui.tsx";
 import { haptic } from "./native.ts";
 import { I } from "./phone-icons.tsx";
@@ -77,6 +77,16 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
     el.style.height = el.scrollHeight + "px";
   }, [text]);
 
+  // V0.stop-after-send (1): Stop is held on this thread for a moment after a send, so a second tap or Esc Esc after
+  // Enter does not stop the run the message just steered. stopHold keeps the time across a remount (a tab switch).
+  const [stopHeldMs, setStopHeldMs] = useState(() => stopHold.left(t.id, Date.now()));
+  useEffect(() => {
+    if (stopHeldMs <= 0) return;
+    const h = setTimeout(() => setStopHeldMs(stopHold.left(t.id, Date.now())), stopHeldMs);
+    return () => clearTimeout(h);
+  }, [stopHeldMs, t.id]);
+  const stopHeld = stopHeldMs > 0;
+
   const plan = sendArgs(text, att.chips);
   const send = () => {
     if (sendReason || !plan.ok || guard.busy()) return;
@@ -85,6 +95,8 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
     void guard.run(async () => {
       const ok = await onSend(args);
       if (ok) {
+        stopHold.sent(t.id, Date.now());
+        setStopHeldMs(stopHold.left(t.id, Date.now()));
         haptic();
         // V0.no-interrupt (U26): preserve anything the owner typed while the send was in flight.
         setTextRef.current(remainingAfterSend(textRef.current, sentText));
@@ -123,8 +135,10 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
     /** Why Send is off now (sending, unavailable, nothing to send), or null when it can send */
     sendOff: sending ? "Sending…" : (sendReason ?? (plan.ok ? null : plan.reason)),
     /** Stop (thread.interrupt): available, or why not */
-    canStop: isAvailable(t, "thread.interrupt") && !stopping,
-    stopReason: stopping ? "Stopping…" : stopReason,
+    canStop: isAvailable(t, "thread.interrupt") && !stopping && !stopHeld,
+    stopReason: stopping ? "Stopping…" : (stopReason ?? (stopHeld ? STOP_HELD_REASON : null)),
+    /** V0.stop-after-send (1): a send was taken a moment ago, and Stop waits */
+    stopHeld,
     empty: !text.trim() && !att.chips.length,
   };
 }
@@ -134,7 +148,8 @@ interface ComposerProps {
   now: number;
   answer: AnswerField | null;
   onSend(args: SendArgs): Promise<boolean>;
-  onInterrupt(): void;
+  /** V0.stop-after-send (2): the run stops with `via` naming the control */
+  onInterrupt(via: string): void;
   /** V0.143: Restart an agent that does not respond */
   onRestart(): void;
   /** V0.quota-account-out: the other threads waiting on this account, and Hand over (all: with them) */
@@ -176,7 +191,7 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
         {answer && !c.sendReason && <span class="hint">⌘⏎ queue</span>}
         {/* Stop stands beside Send while a run goes on: the desktop has the width, and Esc is its key. */}
         {t.running && (
-          <button class={`btn${c.stopping ? " busy" : ""}`} disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run (Esc)"} onClick={onInterrupt}>
+          <button class={`btn${c.stopping ? " busy" : ""}`} disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run (Esc)"} onClick={() => onInterrupt("composer")}>
             {c.stopping ? "Stopping…" : <>Stop <kbd>Esc</kbd></>}
           </button>
         )}
@@ -200,11 +215,13 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
  * - No answer mode: the phone's question sheet (MAsk) has its own field, and the composer is hidden while it shows,
  *   except under a sheet that came folded over a message the owner was writing (V0.no-interrupt (2)).
  * - Stop takes Send's place while a run goes on and the field is empty: one 44 px button at the thumb, no width for two.
+ *   Right after a send it waits (V0.stop-after-send (1)), so a second tap on Send never lands on Stop; the desktop's
+ *   Stop button is off for the same moment.
  * - The camera and file pickers instead of the paperclip: a phone takes a photo where a desktop picks a file.
  */
 export function PhoneComposer({ t, now, onSend, onStop, onRestart, peers, onHandover }: { t: Thread; now: number; onSend(args: SendArgs): Promise<boolean>; onStop(): void; onRestart(): void; /** V0.quota-account-out */ peers?: number; onHandover?(all: boolean): void }) {
   const c = useComposer(t, onSend);
-  const stop = t.running && c.empty;
+  const stop = phoneShowsStop({ running: t.running, empty: c.empty, held: c.stopHeld });
   return (
     <div class="m-cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
       <AgentStatus phone t={t} now={now} onRestart={onRestart} peers={peers} onHandover={onHandover} />

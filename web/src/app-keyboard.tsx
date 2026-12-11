@@ -23,6 +23,7 @@ import type { useThreadActions } from "./app-actions.tsx";
 import type { useThreadList } from "./app-list.tsx";
 import type { useProjectActions } from "./app-projects.tsx";
 import type { useNavHistory } from "./app-history.tsx";
+import { stopHold } from "./send-guard.ts";
 
 export function useKeyboard(c: Pick<ReturnType<typeof useAppState>, "store" | "setLastOpen" | "view" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "dialog" | "setDialog" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "settingsAt" | "setSettingsAt" | "openPicker" | "order" | "walkRows" | "viewThread"> & Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "closePeek" | "closeThread" | "target" | "settle" | "settleGroup" | "archive" | "openSnooze" | "snoozeList" | "snooze" | "markUnseen"> & Pick<ReturnType<typeof useAnswers>, "submitAsk" | "answers" | "nextNeeding"> & Pick<ReturnType<typeof useThreadList>, "toggleList" | "jump"> & Pick<ReturnType<typeof useProjectActions>, "folderPickRef" | "closeFolderPick"> & Pick<ReturnType<typeof useNavHistory>, "navGo"> & Pick<ReturnType<typeof useAppState>, "board" | "setBoard">) {
   const { store, setLastOpen, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, settingsAt, setSettingsAt, openPicker, order, walkRows, viewThread, decision, card, openThread, closePeek, closeThread, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, folderPickRef, closeFolderPick, navGo, board, setBoard } = c;
@@ -251,7 +252,9 @@ export function useKeyboard(c: Pick<ReturnType<typeof useAppState>, "store" | "s
         const t = viewThread;
         const fromComposer = Date.now() - lastEsc.current < 800;
         if (t?.running && (zone === "thread" || fromComposer) && isAvailable(t, "thread.interrupt")) {
-          void cmds.run("thread.interrupt", [t.id]);
+          // V0.stop-after-send (1): right after a send, Esc Esc (leave the field, then Esc) is a reflex, not a Stop.
+          if (stopHold.held(t.id, Date.now())) return;
+          void cmds.run("thread.interrupt", [t.id], { via: "esc" });
           return;
         }
         // V0.status-home: Esc in the list closes the thread; the first Esc brought the focus here.

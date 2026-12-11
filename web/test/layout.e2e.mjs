@@ -2426,6 +2426,54 @@ try {
 }
 });
 
+// V0.stop-after-send (1): right after a send to a running thread, Stop waits a moment on both fronts. On the phone
+// Send keeps its place, so a second tap on it does not stop the run; on the desktop the Stop button is off and Esc Esc
+// from the field does not stop it. Stop comes back after the hold.
+section("V0.stop-after-send", async ({ send, evaluate, waitFor, navigate, openScreen, shot }) => {
+  // Keys and taps without the harness's settle: the hold is 4 s, and a settle may take longer on a slow runner.
+  const press = async (k) => {
+    const vk = { Enter: 13, Escape: 27 }[k];
+    await send("Input.dispatchKeyEvent", k === "Enter" ? { type: "keyDown", key: k, code: k, text: "\r", windowsVirtualKeyCode: vk } : { type: "rawKeyDown", key: k, code: k, windowsVirtualKeyCode: vk });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: k });
+  };
+  const tap = async (sel) => {
+    const c = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c[0], y: c[1] }] });
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  try {
+    await navigate(`${origin}/?mock=1&open=t_w2`, "!!document.querySelector('#composer')");
+    const stopBtn = `[...document.querySelectorAll('.cmpw .btn')].find((b) => /^Stop/.test(b.textContent))`;
+    await evaluate(`document.querySelector('#composer').focus()`);
+    await send("Input.insertText", { text: "use the cached tiles" });
+    await press("Enter");
+    await waitFor(`document.querySelector('#composer').value === ''`, { what: "the field to empty after the send" });
+    await shot("stop-after-send-desktop.png");
+    const d = await evaluate(`(() => { const b = ${stopBtn}; return { has: !!b, off: !!b?.disabled, title: b?.title ?? '' }; })()`);
+    check(d.has && d.off && /Just sent/.test(d.title), `V0.stop-after-send desktop: Stop is not held right after a send (${JSON.stringify(d)})`);
+    await press("Escape");
+    await press("Escape");
+    await waitFor(`!!(${stopBtn}) && !(${stopBtn}).disabled`, { what: "Stop to come back after the hold", timeout: 8000 });
+  } catch (e) {
+    failures.push(`V0.stop-after-send desktop: ${e.message}`);
+  }
+  try {
+    await openScreen({ url: "?mock=1&open=t_w2" }, 390, 844);
+    await waitFor(`document.querySelector('.m-send')?.getAttribute('aria-label') === 'Stop the run'`, { what: "Stop in Send's place on a running thread" });
+    await evaluate(`document.querySelector('.m-cmp .in').focus()`);
+    await send("Input.insertText", { text: "use the cached tiles" });
+    await tap(".m-send");
+    await waitFor(`document.querySelector('.m-cmp .in').value === ''`, { what: "the field to empty after the send" });
+    await shot("stop-after-send-phone.png");
+    const label = await evaluate(`document.querySelector('.m-send')?.getAttribute('aria-label') ?? ''`);
+    check(label === "Send", `V0.stop-after-send phone: Stop took Send's place right after the send (${label})`);
+    await tap(".m-send"); // the second tap of a double tap: lands on Send, which has nothing to send
+    await waitFor(`document.querySelector('.m-send')?.getAttribute('aria-label') === 'Stop the run'`, { what: "Stop back after the hold on a run that still goes on", timeout: 8000 });
+  } catch (e) {
+    failures.push(`V0.stop-after-send phone: ${e.message}`);
+  }
+});
+
 // SPEC 0.5 V0.79: on the desktop, `/` in the composer opens the list; ArrowDown moves, Enter picks and does not
 // send; Escape closes the list and leaves the text.
 section('V0.79', async (h) => {

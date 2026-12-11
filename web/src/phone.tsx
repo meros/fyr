@@ -804,7 +804,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           t={t}
           now={p.now}
           onSend={(a) => sendFrom(p.tab, a, (x) => p.commands.send(t.id, x), setTab)}
-          onStop={() => void p.commands.run("thread.interrupt", [t.id])}
+          onStop={() => void p.commands.run("thread.interrupt", [t.id], { via: "phone" })}
           onRestart={() => void p.commands.run("thread.restart", [t.id])}
           peers={quotaPeers(t, p.store.threads).length}
           onHandover={(all) => p.nav.go({ ...p.nav.at, sheet: { kind: "handover", ids: [t.id], ...(all ? { all } : {}) } })}
