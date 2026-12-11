@@ -37,7 +37,9 @@ python3 -I .claude/skills/fyr-improve/signals.py --since ${WINDOW:-24h} --json >
 `signals.py` reads `~/.local/share/fyr/fyr.db` read-only (`FYR_DATA` or `--db` for another path). It prints a **scorecard** and the leads:
 
 - notices by template, and those that only woke an agent for a short turn;
-- the owner asking what goes on;
+- the owner asking what goes on, or whether a thread is done ("done?", "settle here?");
+- the owner's attention: their messages per thread, their presses by kind (an approval family the owner always allows is a press without a decision), and threads that asked 3 or more cards within an hour;
+- how long a thread was still before the owner prodded it (a long silence is a hidden wait), and the owner's interrupts soon after a message sent mid-run (a message the agent did not act on);
 - unasked-question nudges;
 - merge refusals and merge asks that were not shown;
 - failed effects;
@@ -170,6 +172,7 @@ Write the report as the thread's last message. If the owner asked for something 
    - holds;
    - PRs merged and their median lead time;
    - median owner wait per decision.
+   - owner messages and presses, and approvals allowed out of those asked.
 3. **Top causes, at most 6:** the goal each hurts, its cost, and its status (dispatched to `t_…`, fixed by #N, waiting for your decision, or dropped and why).
 4. **What changed since the last run:** the fixes that went live and whether their signal fell.
 
