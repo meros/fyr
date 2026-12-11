@@ -2710,6 +2710,17 @@ try {
   await key("ArrowDown");
   const kn = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.page })`);
   check(kn.page === "projects" && kn.focus === "projects", `V0.119 desktop: ↓ in the nav does not move to Projects (${JSON.stringify(kn)})`);
+  // V0.settings-focus-sync: clicking a page and pressing ↓ right away keeps the focus on the next nav item (no
+  // deferred effect or rAF from the click steals it onto the new page's heading).
+  await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').click()`);
+  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers'`, { soft: true });
+  await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').focus()`);
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown" });
+  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'projects'`, { soft: true });
+  await frames();
+  const kr = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.page })`);
+  check(kr.page === "projects" && kr.focus === "projects", `V0.settings-focus-sync desktop: a click followed at once by ↓ in the nav loses the focus (${JSON.stringify(kr)})`);
   // A provider is a sub-page; its models are rows, not a text box; no key is in the page.
   await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').click()`);
   await waitFor(`document.querySelectorAll('.dlg .prow').length === 3`, { soft: true });
