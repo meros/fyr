@@ -201,7 +201,7 @@ export async function enablePush(api: Api): Promise<PushResult> {
     try {
       const r = await n.postMessage({ op: "on" });
       if (r.denied) return { status: "denied" };
-      return r.on ? { status: "on" } : { status: "off", error: r.error ?? "Fyr.app did not turn notifications on" };
+      return r.on ? { status: "on" } : { status: "off", error: r.error ?? "Fyr did not turn notifications on" };
     } catch (e) {
       return { status: "off", error: e instanceof Error ? e.message : String(e) };
     }
@@ -294,5 +294,19 @@ export function clearThreadNotification(threadId: string, state: string): void {
   void navigator.serviceWorker.ready
     .then((r) => r.getNotifications({ tag: threadId }))
     .then((ns) => ns.forEach((n) => notificationIsStale((n.data as { state?: string } | null)?.state, state) && n.close()))
+    .catch(() => undefined);
+}
+
+/** Closes any delivered away/quiet summary notifications when the owner opens Fyr. */
+export function clearSummaryNotifications(): void {
+  const n = nativePush();
+  if (n) {
+    void n.postMessage({ op: "clear", threadId: "", state: "summary" }).catch(() => undefined);
+    return;
+  }
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.ready
+    .then((r) => r.getNotifications())
+    .then((ns) => ns.forEach((nt) => (nt.data as { state?: string } | null)?.state === "summary" && nt.close()))
     .catch(() => undefined);
 }

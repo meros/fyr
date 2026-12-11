@@ -4,6 +4,7 @@
 import { storedGet, storedSet } from "./prefs.ts";
 import { useEffect, useState } from "preact/hooks";
 import { type Theme } from "./inbox.tsx";
+import { syncThemeColor } from "./ui/theme.ts";
 import { VIEWPORT_VV_EVENTS, VIEWPORT_WINDOW_EVENTS, rereadLater, viewportVars } from "./viewport.ts";
 import { PHONE_QUERY } from "./motion-ui.tsx";
 
@@ -99,6 +100,7 @@ export function applyTheme(t: Theme) {
   if (t === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", t);
   storedSet("fyr.theme", t === "system" ? null : t);
+  syncThemeColor();
 }
 
 export { isTextTarget, takesActivateKey } from "./keys.ts";

@@ -39,6 +39,18 @@ func versionLine() string {
 	return "fyrd " + BuildID() + " (main)"
 }
 
+func fyrdVersionOutput(tty bool) string {
+	if tty {
+		return versionLine()
+	}
+	return BuildID()
+}
+
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	return err == nil && (fi.Mode()&os.ModeCharDevice) != 0
+}
+
 func BuildID() string {
 	if buildID != "" {
 		return buildID

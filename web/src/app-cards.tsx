@@ -2,6 +2,7 @@
 // is in a text field. Hooks of the App in app.tsx; each takes and returns plain objects.
 
 import { isTextTarget } from "./app-util.tsx";
+import { syncWindowPresence } from "./badge.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Decision } from "./types.ts";
 import { createKeyGuard } from "./send-guard.ts";
@@ -54,11 +55,10 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
     };
   }, [api, gatedRef, setTracker, threadsRef]);
 
-  // ---- the window title ----
+  // ---- the window title and app badge ----
   useEffect(() => {
-    const n = sec.needs.length;
-    document.title = n ? `(${n}) Fyr` : "Fyr";
-  }, [sec.needs.length]);
+    syncWindowPresence(sec.needs.length, viewThread?.title);
+  }, [sec.needs.length, viewThread?.title]);
 
   // Track whether focus is in a text field (for the key-hint bar).
   useEffect(() => {

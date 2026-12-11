@@ -21,6 +21,7 @@ package main
 extern void goStartup(void);
 extern void goActivate(void);
 extern void goMenu(int item);
+extern void goPauseConfirmed(void);
 extern void goNotified(int token, guint32 id);
 extern void goNotifyAction(guint32 id, char *action);
 extern void goNotifyClosed(guint32 id);
@@ -55,13 +56,17 @@ static GtkWidget *menu_item(GtkWidget *menu, const char *label, int item) {
 }
 
 static void make_tray(void) {
-	char *dir = g_path_get_dirname(icon_path);
-	char *base = g_path_get_basename(icon_path);
-	char *dot = strrchr(base, '.');
-	if (dot) *dot = 0;
-	ind = app_indicator_new_with_path("io.github.meros.Fyr", base, APP_INDICATOR_CATEGORY_APPLICATION_STATUS, dir);
-	g_free(dir);
-	g_free(base);
+	if (icon_path && icon_path[0] != '\0') {
+		char *dir = g_path_get_dirname(icon_path);
+		char *base = g_path_get_basename(icon_path);
+		char *dot = strrchr(base, '.');
+		if (dot) *dot = 0;
+		ind = app_indicator_new_with_path("io.github.meros.Fyr", base, APP_INDICATOR_CATEGORY_APPLICATION_STATUS, dir);
+		g_free(dir);
+		g_free(base);
+	} else {
+		ind = app_indicator_new("io.github.meros.Fyr", "io.github.meros.Fyr", APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
+	}
 	app_indicator_set_title(ind, "Fyr");
 	GtkWidget *m = gtk_menu_new();
 	GtkWidget *open = menu_item(m, "Open Fyr", MENU_OPEN);
@@ -72,7 +77,7 @@ static void make_tray(void) {
 	pause_item = menu_item(m, "Pause", MENU_PAUSE);
 	menu_item(m, "Show Log", MENU_LOG);
 	gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
-	menu_item(m, "Quit", MENU_QUIT);
+	menu_item(m, "Quit Fyr (agents keep running)", MENU_QUIT);
 	gtk_widget_show_all(m);
 	app_indicator_set_menu(ind, GTK_MENU(m));
 	app_indicator_set_secondary_activate_target(ind, open); // a middle click opens the window
@@ -144,7 +149,7 @@ static int shell_run(char *icon, int hidden) {
 
 // ---- calls from Go, run on the main thread ----
 
-enum { OP_STATUS, OP_OPEN_URI, OP_QUIT, OP_NOTIFY, OP_CLOSE_NOTE };
+enum { OP_STATUS, OP_OPEN_URI, OP_QUIT, OP_NOTIFY, OP_CLOSE_NOTE, OP_CONFIRM_PAUSE, OP_ERROR };
 
 typedef struct {
 	int op;
@@ -174,6 +179,31 @@ static void notify_done(GObject *src, GAsyncResult *res, gpointer token) {
 	goNotified(GPOINTER_TO_INT(token), id);
 }
 
+static void on_pause_response(GtkDialog *d, gint resp, gpointer data) {
+	gtk_widget_destroy(GTK_WIDGET(d));
+	if (resp == GTK_RESPONSE_ACCEPT) goPauseConfirmed();
+}
+
+static void show_confirm_pause(void) {
+	GtkWidget *d = gtk_message_dialog_new(NULL, 0, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE, "Pause Fyr?");
+	gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+		"Fyr stops on this machine, with every running agent, until you resume it here.");
+	gtk_dialog_add_button(GTK_DIALOG(d), "Cancel", GTK_RESPONSE_CANCEL);
+	gtk_dialog_add_button(GTK_DIALOG(d), "Pause", GTK_RESPONSE_ACCEPT);
+	gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_CANCEL);
+	g_signal_connect(d, "response", G_CALLBACK(on_pause_response), NULL);
+	gtk_widget_show_all(d);
+}
+
+static void show_error_dialog(const char *title, const char *detail) {
+	GtkWidget *d = gtk_message_dialog_new(NULL, 0, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", title ? title : "Fyr");
+	if (detail && detail[0] != '\0') {
+		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s", detail);
+	}
+	g_signal_connect(d, "response", G_CALLBACK(gtk_widget_destroy), NULL);
+	gtk_widget_show_all(d);
+}
+
 static void notify(shell_op *o) {
 	if (!bus) return;
 	GVariantBuilder actions, hints;
@@ -183,9 +213,10 @@ static void notify(shell_op *o) {
 	g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
 	g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string("io.github.meros.Fyr"));
 	g_variant_builder_add(&hints, "{sv}", "urgency", g_variant_new_byte((guchar)o->j));
+	const char *note_icon = (icon_path && icon_path[0] != '\0') ? icon_path : "io.github.meros.Fyr";
 	g_dbus_connection_call(bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
 		"org.freedesktop.Notifications", "Notify",
-		g_variant_new("(susssasa{sv}i)", "Fyr", o->u, icon_path ? icon_path : "", o->a, o->b, &actions, &hints, -1),
+		g_variant_new("(susssasa{sv}i)", "Fyr", o->u, note_icon, o->a, o->b, &actions, &hints, -1),
 		G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, notify_done, GINT_TO_POINTER(o->i));
 }
 
@@ -201,6 +232,8 @@ static gboolean run_op(gpointer p) {
 	case OP_QUIT: quit_app(); break;
 	case OP_NOTIFY: notify(o); break;
 	case OP_CLOSE_NOTE: close_note(o->u); break;
+	case OP_CONFIRM_PAUSE: show_confirm_pause(); break;
+	case OP_ERROR: show_error_dialog(o->a, o->b); break;
 	}
 	free(o->a);
 	free(o->b);
@@ -250,4 +283,12 @@ func shellNotify(token int, summary, body string, urgency byte, replaces uint32)
 
 func shellCloseNotification(id uint32) {
 	C.shell_op_post(C.OP_CLOSE_NOTE, nil, nil, 0, 0, C.guint32(id))
+}
+
+func shellConfirmPause() {
+	C.shell_op_post(C.OP_CONFIRM_PAUSE, nil, nil, 0, 0, 0)
+}
+
+func shellError(title, detail string) {
+	C.shell_op_post(C.OP_ERROR, cstr(title), cstr(detail), 0, 0, 0)
 }

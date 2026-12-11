@@ -38,7 +38,7 @@ func (o Owner) client(timeout time.Duration) *http.Client {
 func (o Owner) Once() (string, error) {
 	resp, err := o.client(5*time.Second).Post("http://owner/session/once", "application/json", nil)
 	if err != nil {
-		return "", fmt.Errorf("Fyr does not answer on %s (is it running, as this user?): %w", o.Socket, err)
+		return "", fmt.Errorf("Fyr does not answer on %s (is it running, as this user?): %w", o.Socket, unwrapOwnerErr(err))
 	}
 	defer resp.Body.Close()
 	var out struct{ URL, Error string }
@@ -47,6 +47,16 @@ func (o Owner) Once() (string, error) {
 		return "", fmt.Errorf("Fyr refused: %s %s", resp.Status, out.Error)
 	}
 	return out.URL, nil
+}
+
+// unwrapOwnerErr strips the synthetic "http://owner/..." URL wrapper that
+// net/http adds around Unix socket dial errors.
+func unwrapOwnerErr(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) && ue.Err != nil {
+		return ue.Err
+	}
+	return err
 }
 
 // ErrUnknown: fyrd no longer knows the endpoint (the device was removed);

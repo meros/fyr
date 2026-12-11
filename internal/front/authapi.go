@@ -107,38 +107,108 @@ func (f *Front) authStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-const oncePage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Fyr</title><style>body{font:16px system-ui,sans-serif;margin:48px 16px;color:#555}</style>
+const oncePage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f9f6f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
+<title>Fyr</title><style>
+body{font:16px/1.5 system-ui,-apple-system,sans-serif;max-width:30em;margin:15vh auto;padding:0 24px;color:#1f1b16;background:#f9f6f1}
+p{margin:.75em 0;color:#6e665e}
+button{font:500 14px/1 system-ui,-apple-system,sans-serif;margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:#292420;color:#f9f6f1;cursor:pointer}
+button[hidden]{display:none}
+@media(prefers-color-scheme:dark){body{color:#eee8e0;background:#161412}p{color:#a39b92}button{background:#f1ebe3;color:#161412}}
+</style>
 <p id="m">Signing in…</p>
+<button id="r" type="button" hidden>Try again</button>
 <script>
 const t = location.hash.slice(1);
 history.replaceState(null, "", "/auth/once");
-fetch("/auth/once", {method: "POST", headers: {"Content-Type": "application/json", "X-Fyr": "1"}, body: JSON.stringify({token: t})})
-  .then(r => r.json()).then(j => { if (j.ok) location.replace("/"); else document.getElementById("m").textContent = j.error; })
-  .catch(() => { document.getElementById("m").textContent = "Fyr did not answer."; });
+const m = document.getElementById("m");
+const r = document.getElementById("r");
+const go = () => {
+  if (!t) { m.textContent = "This sign-in link has no token."; return; }
+  r.hidden = true;
+  m.textContent = "Signing in…";
+  fetch("/auth/once", {method: "POST", headers: {"Content-Type": "application/json", "X-Fyr": "1"}, body: JSON.stringify({token: t})})
+    .then(res => res.json())
+    .then(j => { if (j.ok) location.replace("/"); else m.textContent = j.error || "Sign-in failed."; })
+    .catch(() => { m.textContent = "Fyr did not answer."; r.hidden = false; });
+};
+r.addEventListener("click", go);
+go();
 </script>`
 
 // signedOutPage is what a browser without a session sees in enforce mode: a
 // code to give the owner, and a wait that ends when it is approved. It is
 // the whole page: the client is not loaded.
-const signedOutPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+const signedOutPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f9f6f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
 <title>Fyr</title>
-<style>body{font:16px system-ui,sans-serif;margin:48px 16px;color:#444;max-width:30em}
-#c{font:700 2em ui-monospace,monospace;letter-spacing:.12em;margin:.6em 0}p{line-height:1.45}</style>
-<h1 style="font-size:1.3em">This device is not signed in</h1>
-<p>Approve it from a device that is signed in: Settings, Devices, Approve, and type this code. Or run <code>fyr device approve</code> on the machine that runs Fyr.</p>
-<div id="c">…</div><p id="m"></p>
+<style>
+body{font:16px/1.5 system-ui,-apple-system,sans-serif;max-width:30em;margin:15vh auto;padding:0 24px;color:#1f1b16;background:#f9f6f1}
+h1{font-size:20px;font-weight:600;margin:0 0 12px}
+p{line-height:1.5;color:#6e665e;margin:.75em 0}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:6px;background:#f3eee7;color:#1f1b16}
+#c{font:600 2em/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;margin:20px 0 12px;color:#1f1b16}
+button{font:500 14px/1 system-ui,-apple-system,sans-serif;margin-top:8px;padding:10px 16px;border:0;border-radius:8px;background:#292420;color:#f9f6f1;cursor:pointer}
+button[hidden]{display:none}
+@media(prefers-color-scheme:dark){body{color:#eee8e0;background:#161412}p{color:#a39b92}code{background:#211e1b;color:#eee8e0}#c{color:#eee8e0}button{background:#f1ebe3;color:#161412}}
+</style>
+<h1>This device is not signed in</h1>
+<p>Approve it from a device that is signed in: Settings → Sign-in, and type this code. Or run <code id="cmd">fyr device approve</code> on the machine that runs Fyr.</p>
+<div id="c">…</div><p id="m"></p><button id="r" type="button" hidden>Get a new code</button>
 <script>
 const post = () => fetch("/auth/code", {method: "POST", headers: {"X-Fyr": "1"}}).then(r => r.json());
 const status = () => fetch("/auth/status").then(r => r.json());
+const codeEl = document.getElementById("c");
+const cmdEl = document.getElementById("cmd");
+const msgEl = document.getElementById("m");
+const btn = document.getElementById("r");
 let until = 0;
-const show = j => { if (j.code) { document.getElementById("c").textContent = j.code.slice(0, 4) + "-" + j.code.slice(4); until = Date.parse(j.until); } };
-post().then(j => { if (j.signedIn) location.replace("/"); else if (j.error) document.getElementById("m").textContent = j.error; else show(j); });
-const t = setInterval(() => status().then(j => {
-  if (j.state === "in") { clearInterval(t); location.replace("/"); }
-  else if (j.state === "waiting") show(j);
-  else if (until && Date.now() > until) { clearInterval(t); document.getElementById("m").textContent = "The code ended. Reload to get a new one."; }
-}).catch(() => {}), 2000);
+let poll = 0;
+const show = j => {
+  if (j.code) {
+    const formatted = j.code.slice(0, 4) + "-" + j.code.slice(4);
+    codeEl.textContent = formatted;
+    cmdEl.textContent = "fyr device approve " + formatted;
+    until = Date.parse(j.until);
+    btn.hidden = true;
+  }
+};
+const startPoll = () => {
+  clearInterval(poll);
+  poll = setInterval(() => status().then(j => {
+    if (j.state === "in") { clearInterval(poll); location.replace("/"); }
+    else if (j.state === "waiting") show(j);
+    else if (until && Date.now() > until) {
+      clearInterval(poll);
+      msgEl.textContent = "The code ended.";
+      btn.textContent = "Get a new code";
+      btn.hidden = false;
+    }
+  }).catch(() => {}), 2000);
+};
+const requestCode = () => {
+  btn.hidden = true;
+  msgEl.textContent = "";
+  codeEl.textContent = "…";
+  cmdEl.textContent = "fyr device approve";
+  until = 0;
+  post().then(j => {
+    if (j.signedIn) location.replace("/");
+    else if (j.error) { codeEl.textContent = "—"; msgEl.textContent = j.error; btn.textContent = "Try again"; btn.hidden = false; }
+    else { show(j); startPoll(); }
+  }).catch(() => {
+    codeEl.textContent = "—";
+    msgEl.textContent = "Fyr did not answer.";
+    btn.textContent = "Try again";
+    btn.hidden = false;
+  });
+};
+btn.addEventListener("click", requestCode);
+requestCode();
 </script>`
 
 // oneTimeLink makes a one-time link for a device added by by ("" for the owner
@@ -349,7 +419,7 @@ func (f *Front) watchAuth(ctx context.Context) {
 			}
 			log.Printf("auth: %s", msg)
 			if f.opt.Push != nil {
-				f.opt.Push.Notify(core.Owner, push.Payload{Title: "Fyr", Body: msg, State: "auth"})
+				f.opt.Push.Notify(core.Owner, push.Payload{Title: "Fyr", Body: push.Plain(msg), State: "auth"})
 			}
 		}
 	}

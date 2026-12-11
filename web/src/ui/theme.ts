@@ -93,6 +93,15 @@ export const SKINS: readonly SkinMeta[] = [
   },
 ];
 
+export const SKIN_SURFACES: Record<SkinId, { light: string; dark: string }> = {
+  warm: { light: "#f9f6f1", dark: "#161412" },
+  ceramic: { light: "#eaecef", dark: "#0e1016" },
+  botanical: { light: "#eef5f0", dark: "#09120e" },
+  aurora: { light: "#eef3f9", dark: "#080c15" },
+  solstice: { light: "#f8f4f7", dark: "#100b16" },
+  meadow: { light: "#ecf1ec", dark: "#08110e" },
+};
+
 const SKIN_SET = new Set<string>(SKIN_IDS);
 
 export function isSkinId(v: string | null | undefined): v is SkinId {
@@ -108,6 +117,64 @@ export function readSkin(): SkinId {
   return isSkinId(v) ? v : DEFAULT_SKIN;
 }
 
+/**
+ * Sync `<meta name="theme-color">`, `apple-mobile-web-app-status-bar-style` and `color-scheme`
+ * to the active theme (`data-theme` or system preference) and skin (`data-skin`). Reads the
+ * computed `--surface` token when available and falls back to `SKIN_SURFACES`.
+ */
+export function syncThemeColor(
+  doc?: Pick<Document, "documentElement" | "head" | "querySelector" | "querySelectorAll" | "createElement"> | null,
+  prefersDark?: boolean,
+): string | null {
+  const d = doc ?? (typeof document !== "undefined" ? document : null);
+  if (!d) return null;
+  const root = d.documentElement;
+  const themeAttr = root?.getAttribute("data-theme");
+  const skinAttr = root?.getAttribute("data-skin");
+  const skin: SkinId = isSkinId(skinAttr) ? skinAttr : DEFAULT_SKIN;
+  const dark =
+    themeAttr === "dark"
+      ? true
+      : themeAttr === "light"
+        ? false
+        : typeof prefersDark === "boolean"
+          ? prefersDark
+          : typeof window !== "undefined" && typeof window.matchMedia === "function"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+            : false;
+
+  let surface = "";
+  if (root && typeof getComputedStyle === "function" && !doc) {
+    try {
+      surface = getComputedStyle(root).getPropertyValue("--surface").trim();
+    } catch {
+      surface = "";
+    }
+  }
+  const color = surface || SKIN_SURFACES[skin][dark ? "dark" : "light"];
+
+  if (root?.style) {
+    root.style.colorScheme = themeAttr === "light" || themeAttr === "dark" ? themeAttr : "light dark";
+  }
+  const head = d.head;
+  if (head) {
+    const metas = Array.from(d.querySelectorAll('meta[name="theme-color"]'));
+    let primary = metas[0];
+    if (!primary) {
+      primary = d.createElement("meta");
+      primary.setAttribute("name", "theme-color");
+      head.appendChild(primary);
+    }
+    primary.removeAttribute("media");
+    primary.setAttribute("content", color);
+    for (let i = 1; i < metas.length; i++) metas[i].remove();
+
+    const statusBar = d.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (statusBar) statusBar.setAttribute("content", dark ? "black-translucent" : "default");
+  }
+  return color;
+}
+
 export function applySkin(id: SkinId, root?: HTMLElement | null): void {
   const target = root ?? (typeof document !== "undefined" ? document.documentElement : null);
   if (target) {
@@ -115,6 +182,7 @@ export function applySkin(id: SkinId, root?: HTMLElement | null): void {
     else target.setAttribute("data-skin", id);
   }
   storedSet(SKIN_KEY, id === DEFAULT_SKIN ? null : id);
+  if (!root) syncThemeColor();
 }
 
 // ---- Bounded custom theme overrides ("within reason") ----
