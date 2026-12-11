@@ -58,7 +58,9 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
   const [under, setUnderState] = useState<{ dir: 1 | -1; armed: boolean } | null>(null);
   const underRef = useRef(under);
   const [moving, setMoving] = useState(false);
-  const [hint, setHint] = useState<string | null>(null);
+  const [hint, setHint] = useState<{ text: string; seq: number } | null>(null);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintSeq = useRef(0);
   const rowRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const samples = useRef<Sample[]>([]);
@@ -86,7 +88,11 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
     if (lp.current.timer) clearTimeout(lp.current.timer);
     lp.current.timer = null;
   };
-  useEffect(() => () => clearLp(), []);
+  const clearHint = () => {
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = null;
+  };
+  useEffect(() => () => (clearLp(), clearHint()), []);
   /** A row that flew off is shown again: its thread changed section while the row stayed mounted (the list's hold,
    *  an undo), or nothing happened to it at all (a refused command). */
   const comeBack = () => {
@@ -102,6 +108,7 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
 
   const onDown = (e: PointerEvent) => {
     if (leaving.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if ((e.target as Element | null)?.closest("button, .rneed")) return;
     rowRef.current?.getAnimations().forEach((a) => a.cancel());
     const p = live.current;
     swRef.current = p.list.selecting ? idle : swipeStart(e.clientX, e.clientY);
@@ -183,8 +190,12 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
     const p = live.current;
     if (r.kind === "snooze") (haptic(), p.nav.go({ ...p.nav.at, sheet: { kind: "snooze", ids: [t.id] } }));
     else if (r.reason) {
-      setHint(r.reason);
-      setTimeout(() => setHint(null), 1400);
+      clearHint();
+      setHint({ text: r.reason, seq: ++hintSeq.current });
+      hintTimer.current = setTimeout(() => {
+        hintTimer.current = null;
+        setHint(null);
+      }, 1400);
     }
   };
   const onCancel = () => {
@@ -223,7 +234,7 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
           {side.ok && under.dir < 0 && <StateIcon state="snoozed" size={16} />}
         </div>
       )}
-      {hint && <div class="m-under l no show">{hint}</div>}
+      {hint && <div key={hint.seq} class="m-under l no show">{hint.text}</div>}
       <div
         ref={rowRef}
         data-id={t.id}

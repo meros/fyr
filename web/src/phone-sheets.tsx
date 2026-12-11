@@ -4,6 +4,7 @@ import { type PhoneProps } from "./phone.tsx";
 import { ThreadDetails } from "./thread-details.tsx";
 import { I } from "./phone-icons.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
+import { layers } from "./back-layer.ts";
 import { type ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
@@ -23,7 +24,7 @@ import { ProjectIcon, ProjectList } from "./project-ui.tsx";
 import { projectName, projectOf } from "./projects.ts";
 import { SnoozeCustom } from "./dialogs.tsx";
 import { setToolDetails, toolDetails } from "./prefs.ts";
-import type { Sheet } from "./nav.ts";
+import type { Nav, Sheet } from "./nav.ts";
 import { useSettingsEntry } from "./settings/settings-entry.tsx";
 import { PIN_ICON } from "./row-ui.tsx";
 import { QuotaList } from "./quota-ui.tsx";
@@ -85,17 +86,28 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
   const close = p.nav.back;
   const { sheet, t } = p;
   const ids = sheet.ids ?? [];
+  // Wait for history.go(-1) / back-layer popstate to settle before running follow-up actions,
+  // avoiding a zero-delay timer race with asynchronous popstate delivery.
   const after = (fn: () => void) => () => {
     close();
-    setTimeout(fn, 0);
+    const ls = layers();
+    if (ls) ls.settled(fn);
+    else fn();
   };
+  // Sheet → screen navigations pop the sheet entry first, drop any leaving sheet ghost, then
+  // push the target screen via nav.go so it gets the same forward view transition as other screens
+  // and Back returns to the underlying screen rather than reopening the sheet.
+  const goScreen = (n: Nav) =>
+    after(() => {
+      document.querySelectorAll(".m-scrim[data-ghost]").forEach((g) => g.remove());
+      p.nav.go(n);
+    });
   if (sheet.kind === "snooze") {
-    return <SnoozeSheet ids={ids} title={ids.length === 1 ? p.store.threads[ids[0]]?.title : undefined} onClose={close} threads={ids.flatMap((id) => p.store.threads[id] ?? [])} onPick={(pick) => {
-      close();
+    return <SnoozeSheet ids={ids} title={ids.length === 1 ? p.store.threads[ids[0]]?.title : undefined} onClose={close} threads={ids.flatMap((id) => p.store.threads[id] ?? [])} onPick={(pick) => after(() => {
       p.actions.snooze(snoozeCommand(pick, ids));
       p.list.setSelecting(false);
       p.list.setPicked(new Set());
-    }} />;
+    })()} />;
   }
   if (sheet.kind === "load") return <MLoadSheet hosts={p.store.hostList} profiles={p.profiles} onClose={close} />;
   if (sheet.kind === "menu") {
@@ -104,10 +116,10 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     return (
       <MSheet onClose={close} label="More">
         <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => p.list.setSelecting(true))} />
-        <Item label="Status" sub="What needs you, what runs, what happened" onClick={() => p.nav.replace({ screen: { name: "status" }, sheet: null })} />
-        <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={needsCount(p.store.threads) ? `${needsCount(p.store.threads)} need you` : undefined} onClick={() => p.nav.replace({ screen: { name: "changes" }, sheet: null })} />
+        <Item label="Status" sub="What needs you, what runs, what happened" onClick={goScreen({ screen: { name: "status" }, sheet: null })} />
+        <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={needsCount(p.store.threads) ? `${needsCount(p.store.threads)} need you` : undefined} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
         <MLoadItem hosts={p.store.hostList} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "load" } })} />
-        <MSettingsItem onClick={() => p.nav.replace({ screen: { name: "settings" }, sheet: null })} />
+        <MSettingsItem onClick={goScreen({ screen: { name: "settings" }, sheet: null })} />
         <Item label="Filter by project…" right={p.filter.id ? p.store.projects.find((x) => x.id === p.filter.id)?.name : "all"} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "filter" } })} />
         <Item label="Show tool details" sub="Every tool group open, every machine line in full" right={toolDetails() ? "on" : "off"} onClick={after(() => setToolDetails(!toolDetails()))} />
       </MSheet>
@@ -146,7 +158,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
               if (!r.error) close();
               return r.error;
             }}
-            onEdit={(pr) => pr.id && p.nav.replace({ screen: { name: "project", id: pr.id }, sheet: null })}
+            onEdit={(pr) => pr.id && goScreen({ screen: { name: "project", id: pr.id }, sheet: null })()}
           />
         </div>
       </MSheet>
@@ -178,7 +190,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     const handlers: ActionHandlers = {
       command: (command, id, args) => void p.commands.run(command, [id], args),
       sheet: (kind, id) => p.nav.replace({ ...p.nav.at, sheet: { kind, ids: [id] } }),
-      navigate: (id) => p.nav.replace({ screen: { name: "thread", id }, sheet: null }),
+      navigate: (id) => goScreen({ screen: { name: "thread", id }, sheet: null })(),
       copy: (text) =>
         void navigator.clipboard?.writeText(text).then(
           () => p.commands.notify("Copied"),
@@ -326,7 +338,7 @@ function SnoozeSheet({ ids, title, threads, onClose, onPick }: { ids: string[]; 
       {ids.length === 1 && title && <div class="dsub ell">{title}</div>}
       {/* no icon per row: seven moons said nothing, and the desktop's rows have none (its keys are the keyboard's) */}
       {presets.map((s) => (
-        <Item label={s.label} sub={s.off} disabled={!!s.off} right={s.off ? undefined : s.when} onClick={() => onPick(s)} />
+        <Item key={s.label} label={s.label} sub={s.off} disabled={!!s.off} right={s.off ? undefined : s.when} onClick={() => onPick(s)} />
       ))}
       {/* V0.dialogs-review (15): the same last choice and the same field as the desktop's snooze dialog (dialogs.tsx).
           No Cancel row: a list sheet closes by its scrim, a drag down or Back, as the Project and Filter sheets do. */}

@@ -9,7 +9,7 @@ import { MSheets } from "./phone-sheets.tsx";
 import { MNew } from "./phone-new.tsx";
 import { MAsk, MAllow } from "./phone-cards.tsx";
 import { I } from "./phone-icons.tsx";
-import { Pop, SlideMark } from "./motion-ui.tsx";
+import { Pop, SlideMark, reducedMotion } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
 import { Fragment, type ComponentChildren } from "preact";
@@ -66,7 +66,7 @@ import { PwaControls } from "./pwa-ui.tsx";
 import type { PushStatus } from "./push.ts";
 import { ArrivedBar } from "./arrived-bar.tsx";
 import { type AnswerMove, arrive } from "./arrived.ts";
-import { offlineLine, profilesOf, type HostProfiles } from "./hosts.ts";
+import { offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
 import { type ProjectPatch, ProjectEditor, archiveFor } from "./project-editor.tsx";
 import { shownHereFor } from "./settings/settings-ui.tsx";
 import type { Hidden } from "./hidden.ts";
@@ -296,7 +296,7 @@ function MToast(p: PhoneProps & { bottomBar: boolean }) {
   }
   return (
     // V0.toast-spot: on a thread screen the toast hangs under the header, as on the desktop, off the chips and composer
-    <Pop kind="toast" class={`m-toast${toast.error ? " err" : ""}${p.bottomBar ? " over-bar" : ""}`} role="status" place={(el) => placeToast(el, true)} placeKey={p.nav.at.screen.name === "thread" ? p.nav.at.screen.id : p.nav.at.screen.name}>
+    <Pop key={`${toast.at}:${toast.text}`} kind="toast" class={`m-toast${toast.error ? " err" : ""}${p.bottomBar ? " over-bar" : ""}`} role="status" place={(el) => placeToast(el, true)} placeKey={p.nav.at.screen.name === "thread" ? p.nav.at.screen.id : p.nav.at.screen.name}>
       <span class="ell">{text}</span>
       {toast.undo && p.commands.canUndo() && (
         <button class="tb" onClick={() => void p.commands.doUndo()}>
@@ -313,7 +313,7 @@ function MBottomBar(p: PhoneProps) {
   const s = p.nav.at.screen.name;
   return (
     <nav class="m-bn" aria-label="Main">
-      <button class={`m-bi${s === "inbox" ? " on" : ""}`} onClick={() => (s === "inbox" ? document.querySelector(".m-list")?.scrollTo({ top: 0 }) : p.nav.replace({ screen: { name: "inbox" }, sheet: null }))}>
+      <button class={`m-bi${s === "inbox" ? " on" : ""}`} onClick={() => (s === "inbox" ? document.querySelector(".m-list")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }) : p.nav.replace({ screen: { name: "inbox" }, sheet: null }))}>
         {I.inbox}
         {n > 0 && <i class="m-bdg">{stripCount(n)}</i>}
         Inbox
@@ -366,7 +366,7 @@ function MInbox(p: PhoneProps) {
     requestAnimationFrame(() => {
       const el = listRef.current;
       const h = document.getElementById(`m-sec-${k}`);
-      if (el && h) el.scrollTo({ top: h.offsetTop - el.offsetTop, behavior: "smooth" });
+      if (el && h) el.scrollTo({ top: h.offsetTop - el.offsetTop, behavior: reducedMotion() ? "auto" : "smooth" });
       setActive(k);
     });
   };
@@ -756,7 +756,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
       {planShows(t.plan, t.running) && !cardOpen && <PlanStrip key={t.id} steps={t.plan} />}
       {t.tasks.length > 0 && !cardOpen && <AgentsStrip key={t.id} tasks={t.tasks} now={p.now} events={p.open.events} cwd={t.cwd} />}
       {cardOpen ? (
-        <div class="m-peekc ell">{t.summary ? `Claude: ${t.summary}` : `${stateChip(t).word} · ${t.project}`}</div>
+        <div class="m-peekc ell">{t.summary ? `${threadProvider(t, p.profiles).name}: ${t.summary}` : `${stateChip(t).word} · ${t.project}`}</div>
       ) : (
         <ThreadTabBody
           phone
@@ -776,7 +776,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
         />
       )}
       {decision && decision.kind === "ask" && p.open.card && p.open.card.decisionId === decision.id && (
-        <MAsk d={decision} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => void p.open.cancelAsk(decision)} />
+        <MAsk d={decision} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} />
       )}
       {decision && decision.kind !== "ask" && (
         <MAllow d={decision} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void p.commands.run("change.refresh", [t.id], { change })} />

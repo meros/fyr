@@ -5,7 +5,7 @@
 // The phone differs in its stylesheet only (44 px targets, touch size) and in the one line under the buttons that
 // says what the secondary choices do, since it has no hover to show their titles.
 
-import { createContext, type ComponentChildren } from "preact";
+import { Fragment, createContext, type ComponentChildren } from "preact";
 import { useContext, useState } from "preact/hooks";
 import { cardEnter, type ChoiceId, type DecisionChoice } from "./decision.ts";
 import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, type GitHubMerge } from "./workflow-scope.ts";
@@ -18,10 +18,11 @@ export const DecisionPendingContext = createContext<boolean>(false);
 /** The buttons: the default first, then the others; a GitHub-only merge leads with its link and Check now. `open` marks
  *  Change… while its line is open. `phone`: no key hints (no keyboard), and the secondaries' words in one line under
  *  the row. */
-export function DecisionActions({ choices, github, open, phone, busy: busyProp, onChoose, onRefresh }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; busy?: boolean; onChoose(id: ChoiceId): void; onRefresh?(change: string): void }) {
+export function DecisionActions({ choices, github, open, phone, busy: busyProp, onChoose, onRefresh }: { choices: readonly DecisionChoice[]; github?: GitHubMerge | null; open?: ChoiceId | null; phone?: boolean; busy?: boolean | ChoiceId | null; onChoose(id: ChoiceId): void; onRefresh?(change: string): void }) {
   const ctxBusy = useContext(DecisionPendingContext);
-  const busy = busyProp ?? ctxBusy;
+  const busy = busyProp !== undefined && busyProp !== null ? !!busyProp : ctxBusy;
   const [picked, setPicked] = useState<ChoiceId | null>(null);
+  const activeChoice = typeof busyProp === "string" ? busyProp : picked;
   const { checking, onOpenGitHub, onCheckNow } = useGitHubMergeRefresh(github, onRefresh);
   const canCheck = !!github?.change && !!onRefresh;
   const notes = phone
@@ -66,7 +67,7 @@ export function DecisionActions({ choices, github, open, phone, busy: busyProp, 
             key={c.id}
             variant={c.danger ? "danger" : c.primary ? "primary" : "default"}
             size="sm"
-            loading={busy && picked === c.id}
+            loading={busy && activeChoice === c.id}
             disabled={busy}
             class={cx("btn sm dec-op", c.primary && "p", c.danger && "bad", c.id === "change" && "decl-op", open === c.id && "on")}
             data-choice={c.id}
@@ -84,10 +85,10 @@ export function DecisionActions({ choices, github, open, phone, busy: busyProp, 
       {notes.length > 0 && (
         <p class="dec-note">
           {notes.map((c, i) => (
-            <>
+            <Fragment key={c.label}>
               {i > 0 && " "}
               <b>{c.label}:</b> {lowerFirst(c.desc)}
-            </>
+            </Fragment>
           ))}
         </p>
       )}
