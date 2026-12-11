@@ -24,6 +24,7 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	ac := approval.Context{
 		AutoJudge:     e.resolveProjectLocked(p).AutoJudgesApprovals(),
 		ThreadTitle:   t.Title,
+		ThreadFolder:  t.Cwd,
 		ThreadBranch:  t.Branch,
 		ThreadProfile: t.Profile,
 		ThreadModel:   t.Model,

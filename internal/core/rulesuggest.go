@@ -67,7 +67,7 @@ var (
 		"eval": true, "exec": true, "source": true, "xargs": true, "nohup": true, "timeout": true, "time": true, "nice": true, "ionice": true,
 		"watch": true, "setsid": true, "nix-shell": true, "ssh": true, "scp": true, "sftp": true, "rsync": true, "curl": true, "wget": true,
 		"nc": true, "ncat": true, "socat": true, "telnet": true, "ftp": true, "python": true, "python3": true, "node": true, "perl": true,
-		"ruby": true, "php": true, "deno": true, "bun": true, "npx": true, "pnpx": true, "uvx": true, "dd": true, "rm": true, "chmod": true, "chown": true,
+		"ruby": true, "php": true, "deno": true, "bun": true, "npx": true, "pnpx": true, "uvx": true, "dd": true, "rm": true, "cd": true, "chmod": true, "chown": true,
 	}
 	// shapeNoSub: program and subcommand pairs whose line would cover pushes
 	// to any branch, merges, reviews, any API call or repository settings.
@@ -80,14 +80,16 @@ var (
 // ApprovalShape is the shape of a tool call's command, or nil when it has
 // none (V0.approval-rule-suggest (1)): one simple command, with no other
 // host and no secret in it, of a program that runs no other code, and the
-// plain words after it, at most three and at least one.
-func ApprovalShape(input map[string]any) *RuleShape {
+// plain words after it, at most three and at least one. One leading
+// `cd <path> &&` (or `cd <path>;`) into roots (the thread's folder and its
+// worktrees) is taken off first; any other cd has no shape.
+func ApprovalShape(input map[string]any, roots ...string) *RuleShape {
 	cmd, _ := input["command"].(string)
 	if cmd == "" {
 		cmd, _ = input["CommandLine"].(string)
 	}
-	cmd = strings.TrimSpace(cmd)
-	if cmd == "" || len(cmd) > 2000 || strings.ContainsAny(cmd, shapeBreaks) || strings.Contains(cmd, "://") || strings.Contains(cmd, "@") {
+	cmd, ok := stripCd(strings.TrimSpace(cmd), roots)
+	if !ok || cmd == "" || len(cmd) > 2000 || strings.ContainsAny(cmd, shapeBreaks) || strings.Contains(cmd, "://") || strings.Contains(cmd, "@") {
 		return nil
 	}
 	low := strings.ToLower(cmd)
@@ -113,6 +115,46 @@ func ApprovalShape(input map[string]any) *RuleShape {
 		return nil
 	}
 	return &RuleShape{Key: key, Rule: rule}
+}
+
+// stripCd takes one leading `cd <path> &&` or `cd <path>;` off cmd when
+// path is a plain path inside one of roots: no quote, `$`, `~`, glob or
+// `..`. ok is false for a cd it cannot take off.
+func stripCd(cmd string, roots []string) (rest string, ok bool) {
+	after, isCd := strings.CutPrefix(cmd, "cd ")
+	if !isCd {
+		return cmd, true
+	}
+	after = strings.TrimLeft(after, " \t")
+	end := strings.IndexAny(after, " \t;&")
+	if end <= 0 {
+		return "", false
+	}
+	p, tail := after[:end], strings.TrimLeft(after[end:], " \t")
+	switch {
+	case strings.HasPrefix(tail, "&&"):
+		tail = tail[2:]
+	case strings.HasPrefix(tail, ";"):
+		tail = tail[1:]
+	default:
+		return "", false
+	}
+	if strings.ContainsAny(p, "$~*?[]{}\"'`\\") || slices.Contains(strings.Split(p, "/"), "..") {
+		return "", false
+	}
+	if !path.IsAbs(p) {
+		if len(roots) == 0 || roots[0] == "" {
+			return "", false
+		}
+		p = path.Join(roots[0], p)
+	}
+	p = path.Clean(p)
+	for _, r := range roots {
+		if r = path.Clean(r); r != "." && r != "/" && (p == r || strings.HasPrefix(p, r+"/")) {
+			return strings.TrimSpace(tail), true
+		}
+	}
+	return "", false
 }
 
 func outside(input map[string]any) bool {
@@ -144,7 +186,7 @@ func ShapeRule(key string) (string, bool) {
 	if out {
 		where = "also outside the sandbox"
 	}
-	return "Allow `" + words + "` with any further arguments when it runs alone (not chained, piped or redirected), " + where + ".", true
+	return "Allow `" + words + "` with any further arguments when it runs alone, optionally after one `cd` into the thread's folder or one of its worktrees (nothing else chained, piped or redirected), " + where + ".", true
 }
 
 // SuggestsRule reports whether the project offers the line of shape key

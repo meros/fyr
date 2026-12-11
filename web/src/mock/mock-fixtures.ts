@@ -119,9 +119,9 @@ export function fullFixture(now: number): Fixture {
                 createdAt: iso(now - 4 * 60_000),
                 agent: "",
                 tool: "Bash",
-                input: { command: "gh-local-mark review --pr 4170 --result pass", cwd: "/home/owner/src/acme/web" },
+                input: { command: "cd /home/owner/src/acme/web/.claude/worktrees/search-v2 && gh-local-mark review '{\"pr\":4170,\"result\":\"pass\"}'", cwd: "/home/owner/src/acme/web" },
                 judgeNote: "self-attested review result that could gate merge",
-                shape: { key: "gh-local-mark review", rule: "Allow `gh-local-mark review` with any further arguments when it runs alone (not chained, piped or redirected), only inside the sandbox." },
+                shape: { key: "gh-local-mark review", rule: "Allow `gh-local-mark review` with any further arguments when it runs alone, optionally after one `cd` into the thread's folder or one of its worktrees (nothing else chained, piped or redirected), only inside the sandbox." },
               }
             : {
               id: "d_appr",
