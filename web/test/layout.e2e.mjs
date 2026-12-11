@@ -283,7 +283,8 @@ if (!SIZES.length) {
 }
 
 // The PR tab has its detail from GitHub (the mock answers after 120 ms), not only the thread's own PR line.
-const PR_LOADED = "!!document.querySelector('.prv .prv-st') && !document.querySelector('.prv .prv-empty')";
+// Wait for both the loading skeleton (.skel-list, V0.interaction-keyboard-polish) and any .prv-empty fallback to clear.
+const PR_LOADED = "!!document.querySelector('.prv .prv-st') && !document.querySelector('.prv .prv-empty, .prv .skel-list')";
 const SCREENS = [
   { name: "inbox", url: "?mock=rail" },
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
@@ -8264,7 +8265,7 @@ async function longDesk(t, url, mode, w, h) {
   const ctx = `long ${mode}: desktop ${url} ${w}x${h}`;
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/${url}&long=${mode}`);
+  await navigate(`${origin}/${url}&long=${mode}`, url.includes("tab=pr") ? PR_LOADED : undefined);
   const res = await evaluate(LONG_DESK_EVAL);
   check(res.outside.length === 0, `${ctx}: text outside its parent (${JSON.stringify(res.outside)})`);
   check(res.fit.length === 0, `${ctx}: does not fit (${JSON.stringify(res.fit)})`);
