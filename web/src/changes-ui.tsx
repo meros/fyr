@@ -375,6 +375,9 @@ function FileRow({ f, open, viewed, state, onToggle, onViewed, cmt }: { f: Chang
             )}
           </span>
           <CiCount path={f.path} />
+          <span class="chg-chev" aria-hidden="true">
+            {open ? "▾" : "▸"}
+          </span>
         </button>
         <label class="chg-vw" title="Viewed">
           <input type="checkbox" checked={viewed} aria-label={`Viewed ${f.path}`} onChange={(e) => onViewed((e.currentTarget as HTMLInputElement).checked)} />
