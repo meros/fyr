@@ -20,8 +20,8 @@ func steerRun(t *testing.T, version string) []cli.Event {
 	})
 }
 
-// steerRunOn runs prompt and sends "skip the build" at the first event after
-// the turn started for which ready says so.
+// steerRunOn runs prompt and sends "skip the build" once the turn started and
+// an event came for which ready says so, in either order.
 func steerRunOn(t *testing.T, version, prompt string, ready func(cli.Event) bool) []cli.Event {
 	t.Helper()
 	l := fakeLaunch(t)
@@ -40,7 +40,7 @@ func steerRunOn(t *testing.T, version, prompt string, ready func(cli.Event) bool
 		t.Fatal(err)
 	}
 	var evs []cli.Event
-	sent, started := false, false
+	sent, started, isReady := false, false, false
 	deadline := time.After(10 * time.Second)
 	for {
 		select {
@@ -53,7 +53,10 @@ func steerRunOn(t *testing.T, version, prompt string, ready func(cli.Event) bool
 				if d, ok := ev.(cli.Delivery); ok && d.MessageID == "m1" && d.State == cli.Started {
 					started = true
 				}
-				if started && !sent && ready(ev) {
+				if ready(ev) {
+					isReady = true
+				}
+				if started && isReady && !sent {
 					sent = true
 					if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "skip the build"}}, "m2"); err != nil {
 						t.Fatal(err)

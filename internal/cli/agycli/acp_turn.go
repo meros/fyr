@@ -107,7 +107,10 @@ func (c *acpSession) beginPromptLocked(uuid string, steer bool) uint64 {
 		c.turnCommands = append(c.turnCommands, uuid)
 		if steer {
 			c.accepted = append(c.accepted, uuid)
-			c.stepEnded = false
+			// V0.agy-steer-read-idle: a model that waits on its tools
+			// reads the steer at once, so its next output is the step
+			// that read it; one writing a reply reads it after that step.
+			c.stepEnded = c.betweenSteps
 		}
 	}
 	return c.promptGen
@@ -401,6 +404,7 @@ func (c *acpSession) promptWorker() {
 			reads = cli.ReadsAtStep
 		}
 		c.turnStart = time.Now()
+		c.betweenSteps = false
 		gen := c.beginPromptLocked(item.uuid, false)
 		c.mu.Unlock()
 		stopTimer()
