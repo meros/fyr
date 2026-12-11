@@ -271,6 +271,50 @@ func runFakeACP() {
 						"usage": map[string]any{"inputTokens": 10, "outputTokens": 5, "totalTokens": 15}}})
 					break
 				}
+			case text == "steer-while-tool":
+				// V0.agy-steer-read-idle, as agy 1.5 did on 11 Dec: the agent
+				// ended its step (usage_update) and waits on a command it
+				// started. A steer then is read at once: the next output is
+				// its answer, with no usage_update before it.
+				update := func(u map[string]any) {
+					write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": sid, "update": u}})
+				}
+				update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "building"}})
+				update(map[string]any{"sessionUpdate": "usage_update", "used": 100, "size": 1000})
+				update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "tw1", "name": "run_command",
+					"args": map[string]any{"CommandLine": "make build"}, "status": "in_progress", "kind": "execute"})
+				for sc.Scan() {
+					var m2 map[string]any
+					if json.Unmarshal(sc.Bytes(), &m2) != nil {
+						continue
+					}
+					if m2["method"] == "session/cancel" {
+						write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "cancelled"}})
+						break
+					}
+					if m2["method"] != "session/prompt" {
+						continue
+					}
+					var steer string
+					p2, _ := m2["params"].(map[string]any)
+					blocks, _ := p2["prompt"].([]any)
+					for _, x := range blocks {
+						if b, _ := x.(map[string]any); b["type"] == "text" {
+							steer += fmt.Sprint(b["text"])
+						}
+					}
+					write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "end_turn"}})
+					update(map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": "the owner asks"}})
+					update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "answer:" + steer}})
+					update(map[string]any{"sessionUpdate": "usage_update", "used": 200, "size": 1000})
+					update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "tw1", "name": "run_command", "status": "completed",
+						"content": []any{map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": "ok"}}}})
+					update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "built"}})
+					update(map[string]any{"sessionUpdate": "usage_update", "used": 300, "size": 1000})
+					write(map[string]any{"jsonrpc": "2.0", "id": m2["id"], "result": map[string]any{"stopReason": "end_turn",
+						"usage": map[string]any{"inputTokens": 10, "outputTokens": 5, "totalTokens": 15}}})
+					break
+				}
 			case text == "slow":
 				// Wait for session/cancel notification.
 				for sc.Scan() {
