@@ -9,6 +9,7 @@ import { MERGE_METHODS, mergeConfirm, mergeMethodLine, mergeTitle, notMerged, re
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
 import { Modal } from "./dialogs.tsx";
+import { BottomSheet } from "./motion-ui.tsx";
 
 type MergeFn = (a: MergeAsk) => Promise<boolean>;
 
@@ -55,7 +56,7 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
       if (e.key === "Escape") {
         e.stopPropagation();
         doneRef.current(false);
-      } else if (e.key === "Enter" && !e.isComposing) {
+      } else if (e.key === "Enter" && !phone && !e.isComposing) {
         // A key held since before the dialog opened is not an answer to it (confirm-ui.tsx has the same guard): the
         // Enter that pressed "Merge…" repeats into the dialog, whose focus is on the button that merges.
         if (e.repeat) return (e.preventDefault(), e.stopPropagation());
@@ -84,47 +85,77 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
     setErr(e);
   };
   goRef.current = () => void go();
+  const body = (
+    <div class="db prv-dlg" onKeyDown={(e) => e.stopPropagation()}>
+      {a.sensitive && (
+        <p class="chsens" role="note">
+          {sensitiveLine(a.sensitive)}
+          {a.done && <span class="chdone">{doneLine(a.done)}</span>}
+        </p>
+      )}
+      {a.title && <p class="prv-what">{a.title}</p>}
+      <p class="lede">
+        {a.head && a.base ? (
+          <>
+            Merges <code>{a.head}</code> into <code>{a.base}</code> on GitHub.
+          </>
+        ) : (
+          "Merges this PR on GitHub."
+        )}{" "}
+        {a.sha && (
+          <>
+            Only commit <code>{shortHead(a.sha)}</code>: if the branch moves first, Fyr refuses.{" "}
+          </>
+        )}
+        The result shows in the conversation.
+      </p>
+      {a.choose ? (
+        <div class="prv-methods" role="radiogroup" aria-label="Merge method">
+          {MERGE_METHODS.map((m) => (
+            <label class={`prv-m${method === m.id ? " on" : ""}`} key={m.id}>
+              <input type="radio" name="merge-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} />
+              <span>
+                <b>{m.label}</b>
+                <span class="prv-mh">{m.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p class="lede">{mergeMethodLine(a)}</p>
+      )}
+    </div>
+  );
+  // V0.one-decision: a merge cannot be undone, so it is confirmed, and the confirm looks unlike an approve (the night
+  // primary): outlined in ink; red when the agent marked it sensitive.
+  if (phone) {
+    return (
+      <BottomSheet onClose={() => onDone(false)} label={mergeTitle(a)} cls="m-merge" scrimCls="cfm-scrim" layer>
+        <div class="m-shh">{mergeTitle(a)}</div>
+        {body}
+        <div class="m-mergef prv-df">
+          {err && (
+            <div class="dfn">
+              <span class="err" role="alert">
+                {notMerged(err)}
+              </span>
+            </div>
+          )}
+          <div class="cfm-f">
+            <button ref={cancel} class="m-bt" onClick={() => onDone(false)}>
+              <span class="ell">Cancel</span>
+            </button>
+            <button ref={btn} class={`m-bt p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
+              <span class="ell">{sending ? "Merging…" : mergeConfirm(a, method)}</span>
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+    );
+  }
   return (
     <Modal title={mergeTitle(a)} onClose={() => onDone(false)}>
-      <div class="db prv-dlg" onKeyDown={(e) => e.stopPropagation()}>
-        {a.sensitive && (
-          <p class="chsens" role="note">
-            {sensitiveLine(a.sensitive)}
-            {a.done && <span class="chdone">{doneLine(a.done)}</span>}
-          </p>
-        )}
-        {a.title && <p class="prv-what">{a.title}</p>}
-        <p class="lede">
-          {a.head && a.base ? (
-            <>
-              Merges <code>{a.head}</code> into <code>{a.base}</code> on GitHub.
-            </>
-          ) : (
-            "Merges this PR on GitHub."
-          )}{" "}
-          {a.sha && (
-            <>
-              Only commit <code>{shortHead(a.sha)}</code>: if the branch moves first, Fyr refuses.{" "}
-            </>
-          )}
-          The result shows in the conversation.
-        </p>
-        {a.choose ? (
-          <div class="prv-methods" role="radiogroup" aria-label="Merge method">
-            {MERGE_METHODS.map((m) => (
-              <label class={`prv-m${method === m.id ? " on" : ""}`} key={m.id}>
-                <input type="radio" name="merge-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} />
-                <span>
-                  <b>{m.label}</b>
-                  <span class="prv-mh">{m.hint}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p class="lede">{mergeMethodLine(a)}</p>
-        )}
-      </div>
+      {body}
       {/* The host's refusal has a line of its own above the buttons on both fronts: beside them it has only the width
           the two buttons leave, which in the desktop's narrow dialog is one letter. */}
       <div class="df prv-df">
@@ -136,14 +167,12 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
           </div>
         )}
         <button ref={cancel} class="btn" onClick={() => onDone(false)}>
-          Cancel{!phone && <kbd>Esc</kbd>}
+          Cancel<kbd>Esc</kbd>
         </button>
-        {/* V0.one-decision: a merge cannot be undone, so it is confirmed, and the confirm looks unlike an approve (the night
-            primary): amber, the colour of a decision; red when the agent marked it sensitive */}
         <button ref={btn} class={`btn p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
           {sending ? "Merging…" : mergeConfirm(a, method)}
           {/* the key hint only where Enter merges: a sensitive merge starts on Cancel, and Enter there cancels */}
-          {!phone && !sending && !a.sensitive && <kbd>⏎</kbd>}
+          {!sending && !a.sensitive && <kbd>⏎</kbd>}
         </button>
       </div>
     </Modal>

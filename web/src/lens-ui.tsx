@@ -3,8 +3,10 @@
 // button in place of the six-segment strip: it names the section in view and opens the sections as a menu. Only what
 // needs the owner is counted loudly; the other counts are faint, and Settled shows none (it only grows).
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
-import { ContextMenu } from "./menu-ui.tsx";
+import { createPortal } from "preact/compat";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { ContextMenu, MenuRows } from "./menu-ui.tsx";
+import { BottomSheet } from "./motion-ui.tsx";
 import type { MenuEntry, MenuItem } from "./menu.ts";
 import { ProjectIcon } from "./project-ui.tsx";
 import { colorVar } from "./projects.ts";
@@ -26,18 +28,41 @@ const FUNNEL = (
   </svg>
 );
 
-/** A button that opens a menu under itself, only on the owner's press (U26). The keys are the menu's (menu-ui.tsx):
- *  the arrows move, Enter picks, Esc closes; the focus comes back to the button when the menu closes. */
+/** A button that opens a menu under itself on desktop, or a bottom sheet with Back-layer support on phone, only on the
+ *  owner's press (U26). On desktop, the keys are the menu's (menu-ui.tsx): arrows move, Enter picks, Esc closes; focus
+ *  returns to the button on Esc or selection, not when clicking outside onto another element. */
 function MenuButton(p: { class: string; title: string; label: string; menu: string; items(): MenuEntry[]; onPick(it: MenuItem): void; phone?: boolean; children: ComponentChildren }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   // A press on the button while its menu is open closes it (the menu's mousedown outside) and must not open it again.
   const closedAt = useRef(0);
-  const close = () => {
+  const escRef = useRef(false);
+  const close = (restoreFocus = false) => {
     closedAt.current = Date.now();
     setAt(null);
-    btn.current?.focus();
+    if (restoreFocus) btn.current?.focus({ preventScroll: true });
   };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!at) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (p.phone) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeRef.current(true);
+      } else {
+        escRef.current = true;
+        queueMicrotask(() => {
+          escRef.current = false;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [at, p.phone]);
+  const portalHost = p.phone ? (btn.current?.closest(".m-app") ?? document.body) : null;
   return (
     <>
       <button
@@ -46,7 +71,7 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
         class={p.class}
         title={p.title}
         aria-label={p.label}
-        aria-haspopup="menu"
+        aria-haspopup={p.phone ? "dialog" : "menu"}
         aria-expanded={!!at}
         onClick={() => {
           if (at || Date.now() - closedAt.current < 300) return;
@@ -56,18 +81,29 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
       >
         {p.children}
       </button>
-      {at && (
-        <ContextMenu
-          x={at.x}
-          y={at.y}
-          items={p.items()}
-          anchor={btn.current}
-          label={p.menu}
-          cls={cx("lensm", p.phone && "phone")}
-          onPick={(it) => (close(), p.onPick(it))}
-          onClose={close}
-        />
-      )}
+      {at &&
+        (p.phone && portalHost ? (
+          createPortal(
+            <BottomSheet onClose={() => close(false)} label={p.menu} cls="lensm phone" layer>
+              <div class="m-shh">{p.menu}</div>
+              <div class="m-lens-list" role="menu" aria-label={p.menu}>
+                <MenuRows items={p.items()} onPick={(it) => (close(false), p.onPick(it))} />
+              </div>
+            </BottomSheet>,
+            portalHost,
+          )
+        ) : (
+          <ContextMenu
+            x={at.x}
+            y={at.y}
+            items={p.items()}
+            anchor={btn.current}
+            label={p.menu}
+            cls={cx("lensm", p.phone && "phone")}
+            onPick={(it) => (close(true), p.onPick(it))}
+            onClose={() => close(escRef.current)}
+          />
+        ))}
     </>
   );
 }

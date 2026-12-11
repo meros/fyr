@@ -1,11 +1,13 @@
 // The change list and the action buttons (SPEC 0.5 V0.59 (8), V0.60 (7)). One button bar for every holder: a
 // change, the thread, the live view (its page runs them through the bridge).
 
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { Fragment, type ComponentChildren } from "preact";
 import type { Change, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
 import { targetLabel } from "./targets.ts";
-import { MoreMenu } from "./menu-ui.tsx";
+import { MenuRows, MoreMenu } from "./menu-ui.tsx";
+import { BottomSheet } from "./motion-ui.tsx";
 import type { MenuItem } from "./menu.ts";
 import { stageText, stageTrail, stagesOf, type StageStep } from "./playbook.ts";
 import { projectOf } from "./projects.ts";
@@ -238,9 +240,44 @@ function StageTrail({ steps, inline }: { steps: StageStep[]; inline?: boolean })
 
 const KIND: Record<string, string> = { code: "⌥", infra: "☁", host: "▣", data: "⛁", doc: "▤", design: "◇", other: "•" };
 
+/** Phone equivalent of MoreMenu on a ChangeCard: opens a BottomSheet integrated with Back layers instead of an inline dropdown. */
+function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: MenuItem[]; busy?: boolean; onPick(id: string): void; label: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
+  const portalHost = btn.current?.closest(".m-app") ?? document.body;
+  return (
+    <div class="tmenu mmenu">
+      <button ref={btn} type="button" class="btn mmenu-b" disabled={busy} aria-busy={busy || undefined} aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label} onClick={() => !busy && setOpen(true)}>
+        ⋯
+      </button>
+      {open &&
+        createPortal(
+          <BottomSheet onClose={() => setOpen(false)} label={label} cls="lensm phone" layer>
+            <div class="m-shh ell">{title}</div>
+            <div class="m-lens-list" role="menu" aria-label={label}>
+              <MenuRows items={items} onPick={(it) => (setOpen(false), onPick(it.id))} />
+            </div>
+          </BottomSheet>,
+          portalHost,
+        )}
+    </div>
+  );
+}
+
 /** The Changes tab's list (V0.59 (8)): the open changes, newest first, above the branch diff; V0.98 (3): then the
  *  done ones, folded under "Done here", each with why it finished. */
-export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
+export function ChangeList({ t, onRun, phone }: { t: Thread; onRun: Run; phone?: boolean }) {
   const { open, done } = openAndDone(t);
   // V0.project-playbook: where a merged change is among the project's stages.
   const project = projectOf(t, useDirectory().projects);
@@ -249,7 +286,7 @@ export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
   return (
     <section class="chl" aria-label="Changes">
       {open.map((c) => (
-        <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} project={project} />
+        <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} project={project} phone={phone} />
       ))}
       {done.length > 0 && (
         <details class="chdone">
@@ -273,7 +310,7 @@ export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
 
 /** One change: rail, conditions, targets, proof and its actions. `from` is a line above the title (the board names
  *  the thread there). */
-export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c: Change; cwd?: string; onRun: Run; from?: ComponentChildren; /** the thread the change is of: its merge then reports the host's refusal in the Merge dialog */ thread?: Pick<Thread, "id" | "hostId">; /** V0.project-playbook: the stages of the change's project */ stages?: PlaybookEntry[]; /** V0.board-view: the change's project, so a repo target reads as its name */ project?: Pick<Project, "name" | "repo"> }) {
+export function ChangeCard({ c, cwd, onRun, from, thread, stages, project, phone }: { c: Change; cwd?: string; onRun: Run; from?: ComponentChildren; /** the thread the change is of: its merge then reports the host's refusal in the Merge dialog */ thread?: Pick<Thread, "id" | "hostId">; /** V0.project-playbook: the stages of the change's project */ stages?: PlaybookEntry[]; /** V0.board-view: the change's project, so a repo target reads as its name */ project?: Pick<Project, "name" | "repo">; phone?: boolean }) {
   const api = useApi();
   const send: Send = async (action, args) => {
     if (!thread) return (onRun(action, args), null);
@@ -325,7 +362,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c
             <Badge tone={phaseTone} class="chp" title={phaseText(c)}>
               {phaseText(c)}
             </Badge>
-            {menu.length > 0 && <MoreMenu items={menu} busy={menuBusy} onPick={pick} label={`Actions for ${c.title}`} />}
+            {menu.length > 0 && (phone ? <ChangeMoreSheet items={menu} busy={menuBusy} onPick={pick} label={`Actions for ${c.title}`} title={c.title} /> : <MoreMenu items={menu} busy={menuBusy} onPick={pick} label={`Actions for ${c.title}`} />)}
           </>
         }
       >

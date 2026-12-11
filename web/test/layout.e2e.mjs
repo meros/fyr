@@ -530,9 +530,9 @@ const MEASURE = `(() => {
       const cs = getComputedStyle(e);
       return cs.overflowY === 'visible' && cs.display !== 'inline' && cs.display !== 'contents';
     }).map((e) => e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' ' + e.clientHeight + '<' + e.scrollHeight),
-    dlg: rect('.dlg'),
-    dlgButton: (() => { const b = document.querySelector('.dlg .df .btn.p'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, text: b.textContent }; })(),
-    dlgRows: [...document.querySelectorAll('.dlg .prv-m')].map(e => e.getBoundingClientRect().height),
+    dlg: rect('.m-scrim:not([data-ghost]) .m-sheet.m-merge, .dlg'),
+    dlgButton: (() => { const b = document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.m-merge .m-bt.p, .dlg .df .btn.p'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, text: b.textContent }; })(),
+    dlgRows: [...document.querySelectorAll('.dlg .prv-m, .m-sheet.m-merge .prv-m')].map(e => e.getBoundingClientRect().height),
     liveView: rect('.m-thread .lv'),
     liveFrame: rect('.m-thread .lv-f'),
     innerHeight: window.innerHeight,
@@ -1136,7 +1136,7 @@ function harness(t) {
       await tapCenter(".m-new .m-fchg", "!!document.querySelector('.fsheet .fsec.browse .fpr')");
     } else if (s.sheet === "merge") {
       await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`); // a long title pushes it down
-      await tapCenter(".prv-merge", "!!document.querySelector('.dlg .df .btn.p')");
+      await tapCenter(".prv-merge", "!!document.querySelector('.m-sheet.m-merge .m-bt.p')");
     } else if (s.sheet === "confirm") {
       // V0.next-step-chips: the thread's actions are chips under the newest message
       await evaluate(`(() => { const b = [...document.querySelectorAll('.nstep')].find((b) => b.textContent.includes('Set the Acme token')); b?.scrollIntoView({ block: 'center' }); b?.click(); })()`);
@@ -2659,14 +2659,16 @@ const COMMANDS = (action) => `(window.__fyrCommands ?? []).filter((c) => c.actio
 // V0.lens-quiet: the project filter (.pfb, both fronts) and the phone's section lens (.m-lensb) are menu buttons.
 // LENS_ITEMS presses one, as the owner would, reads its menu's entries and closes it with Esc; LENS_PICK picks the
 // entry whose label starts with `start`. LENS_PROJECTS is the project menu without its "All projects" entry.
-const LENS_WAIT = `async (gone) => { for (let i = 0; i < 100 && !!document.querySelector('.ctxm.lensm') === gone; i++) await new Promise((r) => setTimeout(r, 20)); }`;
-const LENS_ITEMS = (btn) => `(async () => { const w = ${LENS_WAIT}; const b = document.querySelector(${JSON.stringify(btn)}); if (!b) return []; b.click(); await w(false); const m = document.querySelector('.ctxm.lensm'); if (!m) return [];
+const LENS_SEL = `.ctxm.lensm:not([data-ghost]), .m-scrim:not([data-ghost]) .m-sheet.lensm`;
+const LENS_GONE = `.ctxm.lensm, .m-scrim .m-sheet.lensm`;
+const LENS_WAIT = `async (gone) => { for (let i = 0; i < 100 && !!document.querySelector(gone ? ${JSON.stringify(LENS_GONE)} : ${JSON.stringify(LENS_SEL)}) === gone; i++) await new Promise((r) => setTimeout(r, 20)); }`;
+const LENS_ITEMS = (btn) => `(async () => { const w = ${LENS_WAIT}; const b = document.querySelector(${JSON.stringify(btn)}); if (!b) return []; b.click(); await w(false); const m = document.querySelector(${JSON.stringify(LENS_SEL)}); if (!m) return [];
   const out = [...m.querySelectorAll('[role=menuitem]')].map((e) => ({ name: e.querySelector('.ctxm-t .ell')?.textContent ?? '', n: Number((/: (\\d+) thread/.exec(e.title) ?? [])[1] ?? -1), h: Math.round(e.getBoundingClientRect().height), on: e.getAttribute('aria-current') === 'true', count: e.querySelector('.lc')?.textContent ?? '',
     /* V0.menu-portal: nothing draws over the entry, at its far end either (the menu reaches past the inbox) */ top: (() => { const r = e.getBoundingClientRect(), y = r.top + r.height / 2; return [r.left + 8, r.right - 8].every((x) => e.contains(document.elementFromPoint(x, y))); })() }));
   m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(true); return out; })()`;
 const LENS_PROJECTS = (root = "") => `${LENS_ITEMS(root + ".pfb")}.then((xs) => xs.slice(1))`;
 const LENS_PICK = (btn, start) => `(async () => { const w = ${LENS_WAIT}; document.querySelector(${JSON.stringify(btn)})?.click(); await w(false);
-  const it = [...document.querySelectorAll('.ctxm.lensm [role=menuitem]')].find((e) => (e.querySelector('.ctxm-t .ell')?.textContent ?? '').startsWith(${JSON.stringify(start)})); it?.click(); await w(true); return !!it; })()`;
+  const it = [...document.querySelectorAll('${LENS_SEL} [role=menuitem]')].find((e) => (e.querySelector('.ctxm-t .ell')?.textContent ?? '').startsWith(${JSON.stringify(start)})); it?.click(); await w(true); return !!it; })()`;
 
 section('V0.119 settings', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
@@ -5323,7 +5325,7 @@ section('V0.162', async (h) => {
 // text in view under the field.
 section('V0.dialogs-review round 2', async (h) => {
   const { send, evaluate, waitFor, settle, navigate, tapCenter, openScreen } = h;
-  const errBox = `(() => { const e = document.querySelector('.dlg .df .err'), d = document.querySelector('.dlg'), b = document.querySelector('.dlg .df .btn.p'); if (!e || !d || !b) return null; const r = e.getBoundingClientRect(), dr = d.getBoundingClientRect(), br = b.getBoundingClientRect(); return { text: e.textContent, w: r.width, h: r.height, dw: dr.width, above: r.bottom <= br.top + 0.5, inside: r.left >= dr.left - 0.5 && r.right <= dr.right + 0.5 && r.bottom <= innerHeight + 0.5 }; })()`;
+  const errBox = `(() => { const d = document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.m-merge, .dlg'), e = d?.querySelector('.err'), b = d?.querySelector('.m-bt.p, .df .btn.p'); if (!e || !d || !b) return null; const r = e.getBoundingClientRect(), dr = d.getBoundingClientRect(), br = b.getBoundingClientRect(); return { text: e.textContent, w: r.width, h: r.height, dw: dr.width, above: r.bottom <= br.top + 0.5, inside: r.left >= dr.left - 0.5 && r.right <= dr.right + 0.5 && r.bottom <= innerHeight + 0.5 }; })()`;
   const checkErr = (m, ctx) => {
     check(!!m, `${ctx}: the Merge dialog shows no error after the host refused`);
     if (!m) return;
@@ -5381,9 +5383,9 @@ section('V0.dialogs-review round 2', async (h) => {
   try {
     await openScreen({ url: `?mock=1&conn=offline&open=t_s2&tab=pr` }, 390, 844);
     await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`);
-    await tapCenter(".prv-merge", "!!document.querySelector('.dlg .df .btn.p')");
+    await tapCenter(".prv-merge", "!!document.querySelector('.m-sheet.m-merge .m-bt.p')");
     await settle();
-    await tapCenter(".dlg .df .btn.p", "!!document.querySelector('.dlg .df .err')");
+    await tapCenter(".m-sheet.m-merge .m-bt.p", "!!document.querySelector('.m-sheet.m-merge .err')");
     await settle();
     checkErr(await evaluate(errBox), "round 2 merge error phone");
   } catch (e) {
@@ -8805,6 +8807,81 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
     check(prov.overflow <= 1, `${ctx}: ProviderPage overflows horizontally (${prov.overflow}px)`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// V0.phone-ergonomics: touch-target 44 px floor, collapsed MAsk hides its action bar, phone lens & MergeDialog
+// render as BottomSheets closed by Back, and desktop project filter does not steal focus on outside click.
+section('V0.phone-ergonomics', async (h) => {
+  const { send, evaluate, waitFor, settle, navigate, tapCenter, openScreen } = h;
+  try {
+    // 1. Phone inbox: 44 px touch targets on lens row, host chips, and inline row buttons; lens opens BottomSheet closed by Back.
+    await openScreen({ url: `?mock=rail` }, 390, 844);
+    const inboxTargets = await evaluate(`(() => {
+      const h = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getBoundingClientRect().height > 0).map((e) => Math.round(e.getBoundingClientRect().height));
+      return { lensb: h('.m-lensb'), pfb: h('.m-lens .pfb'), hft: h('.m-screen .hft'), rneed: h('.m-app .rw .rneed .btn') };
+    })()`);
+    check(inboxTargets.lensb.length > 0 && inboxTargets.lensb.every((x) => x >= 44), `V0.phone-ergonomics: .m-lensb < 44px (${JSON.stringify(inboxTargets)})`);
+    check(inboxTargets.pfb.length > 0 && inboxTargets.pfb.every((x) => x >= 44), `V0.phone-ergonomics: .m-lens .pfb < 44px (${JSON.stringify(inboxTargets)})`);
+    check(inboxTargets.hft.every((x) => x >= 44), `V0.phone-ergonomics: .m-screen .hft < 44px (${JSON.stringify(inboxTargets)})`);
+    check(inboxTargets.rneed.every((x) => x >= 44), `V0.phone-ergonomics: .rneed .btn < 44px (${JSON.stringify(inboxTargets)})`);
+
+    // SectionLens opens a BottomSheet with grab handle and closes on Back without leaving inbox.
+    await tapCenter(".m-lensb", "!!document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.lensm')");
+    await settle();
+    const lensSheet = await evaluate(`(() => {
+      const s = document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.lensm');
+      return { grab: !!s?.querySelector('.m-grab'), head: s?.querySelector('.m-shh')?.textContent ?? '', minH: Math.min(...[...(s?.querySelectorAll('[role=menuitem]') ?? [])].map((e) => Math.round(e.getBoundingClientRect().height))) };
+    })()`);
+    check(lensSheet.grab && lensSheet.head === "Sections" && lensSheet.minH >= 44, `V0.phone-ergonomics: SectionLens phone sheet wrong (${JSON.stringify(lensSheet)})`);
+    await evaluate(`history.back()`);
+    await waitFor(`!document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.lensm')`, { what: "SectionLens sheet closes on Back" });
+    check(await evaluate(`!!document.querySelector('.m-lensb')`), "V0.phone-ergonomics: Back from SectionLens left inbox");
+
+    // 2. Phone Search: clear button (.m-sclear) is 44x44.
+    await openScreen({ url: `?mock=1&search` }, 390, 844);
+    await evaluate(`(() => { const i = document.querySelector('.m-sfield input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'a'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await waitFor(`!!document.querySelector('.m-sclear')`, { what: "phone search clear button" });
+    const sclear = await evaluate(`(() => { const r = document.querySelector('.m-sclear').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+    check(sclear.w >= 44 && sclear.h >= 44, `V0.phone-ergonomics: .m-sclear < 44x44 (${JSON.stringify(sclear)})`);
+
+    // 3. Collapsed MAsk hides .m-abar (no stacked 68 px action bar) and shows thread's provider name on peek when expanded.
+    await openScreen({ url: `?mock=1&open=t_ask` }, 390, 844);
+    await waitFor(`!!document.querySelector('.m-ask .m-ah')`, { what: "phone MAsk card" });
+    const beforeFold = await evaluate(`({ abar: !!document.querySelector('.m-abar'), peek: document.querySelector('.m-peekc')?.textContent ?? '' })`);
+    check(beforeFold.abar, `V0.phone-ergonomics: expanded MAsk missing .m-abar (${JSON.stringify(beforeFold)})`);
+    await tapCenter(".m-ask .m-ah", "!!document.querySelector('.m-ask.collapsed')");
+    await settle();
+    const afterFold = await evaluate(`({ collapsed: !!document.querySelector('.m-ask.collapsed'), abar: !!document.querySelector('.m-abar') })`);
+    check(afterFold.collapsed && !afterFold.abar, `V0.phone-ergonomics: collapsed MAsk still rendered .m-abar (${JSON.stringify(afterFold)})`);
+
+    // 4. MergeDialog on phone renders as BottomSheet (.m-sheet.m-merge) with drag handle, equal-width .m-bt buttons, and Back closes it.
+    await openScreen({ url: `?mock=1&open=t_s2&tab=pr` }, 390, 844);
+    await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`);
+    await tapCenter(".prv-merge", "!!document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.m-merge')");
+    await settle();
+    const msheet = await evaluate(`(() => {
+      const s = document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.m-merge');
+      const bs = [...(s?.querySelectorAll('.cfm-f .m-bt') ?? [])].map((b) => ({ w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) }));
+      return { grab: !!s?.querySelector('.m-grab'), head: !!s?.querySelector('.m-shh'), bs };
+    })()`);
+    check(msheet.grab && msheet.head && msheet.bs.length === 2 && Math.abs(msheet.bs[0].w - msheet.bs[1].w) <= 2 && msheet.bs.every((b) => b.h >= 44), `V0.phone-ergonomics: phone MergeDialog sheet wrong (${JSON.stringify(msheet)})`);
+    await evaluate(`history.back()`);
+    await waitFor(`!document.querySelector('.m-scrim:not([data-ghost]) .m-sheet.m-merge')`, { what: "MergeDialog sheet closes on Back" });
+    check(await evaluate(`!!document.querySelector('.prv-merge')`), "V0.phone-ergonomics: Back from MergeDialog left PR tab");
+
+    // 5. Desktop ProjectFilter: clicking outside onto search input does not steal focus back to the filter button.
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.ib .pfb') && !!document.querySelector('.ib .search input')");
+    await evaluate(`document.querySelector('.ib .pfb').click()`);
+    await waitFor(`!!document.querySelector('.ctxm.lensm')`, { what: "desktop ProjectFilter menu" });
+    await evaluate(`(() => { const inp = document.querySelector('.ib .search input'); inp.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); inp.focus(); })()`);
+    await waitFor(`!document.querySelector('.ctxm.lensm')`, { what: "desktop ProjectFilter closes on outside click" });
+    const focused = await evaluate(`document.activeElement === document.querySelector('.ib .search input')`);
+    check(focused, "V0.phone-ergonomics desktop: outside click on ProjectFilter stole focus back from search input");
+  } catch (e) {
+    failures.push(`V0.phone-ergonomics: ${e.message}`);
   }
 });
 
