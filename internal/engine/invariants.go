@@ -139,6 +139,16 @@ type invariants struct {
 	// tick's copies of the threads, by the record they copy.
 	serialSkips int
 	tickCopies  map[string]tickCopy
+	// V0.settled-overdue-cost: per thread, the tick copy whose own rules
+	// were last found not overdue, and until when that answer holds.
+	overdueOK map[string]overdueMemo
+}
+
+// overdueMemo: on the tick copy cp, no rule of the thread's own is overdue
+// before until (core.OverdueThreadRule).
+type overdueMemo struct {
+	cp    *core.Thread
+	until time.Time
 }
 
 // tickCopy is the tick's private copy of a thread record: a record e.threads

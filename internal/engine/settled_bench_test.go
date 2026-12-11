@@ -193,6 +193,64 @@ func mustJSON(t *testing.T, x *core.Thread) []byte {
 	return b
 }
 
+// V0.settled-overdue-cost: the tick check reads a settled thread's own rules
+// again once its record changes or a clock of its rules is reached, and
+// only then: a rule that holds is still reported.
+func TestOverdueCheckFollowsTheRecord(t *testing.T) {
+	e := manyThreads(t, 3, 0)
+	out := invLog(t, e)
+	now := e.Now()
+	e.Tick()
+	e.checkThreadTick(now)
+	var id string
+	e.mu.Lock()
+	for tid, x := range e.threads {
+		if len(x.Changes) > 0 && core.FindRule(x, "builtins:"+x.Changes[0].ID) != nil {
+			id = tid
+		}
+	}
+	if id == "" {
+		e.mu.Unlock()
+		t.Fatal("no settled thread with a builtins rule")
+	}
+	if n := len(e.inv.overdueOK); n != 3 {
+		e.mu.Unlock()
+		t.Fatalf("%d threads remembered clean, want 3", n)
+	}
+	// A new record whose change moved without the rule firing.
+	x := core.CloneThread(e.threads[id])
+	x.Changes[0].Title = "moved"
+	e.putThread(x)
+	e.mu.Unlock()
+	e.checkThreadTick(now)
+	if n := invLines(out, InvThreadRuleOverdue); n != 1 {
+		t.Fatalf("a moved change on a new record: want 1 %s, got %d:\n%s", InvThreadRuleOverdue, n, out)
+	}
+
+	// A clock: clean before it, reported once it is reached.
+	e.mu.Lock()
+	var other string
+	for tid := range e.threads {
+		if tid != id {
+			other = tid
+		}
+	}
+	at := now.Add(time.Hour)
+	y := core.CloneThread(e.threads[other])
+	y.Rules = append(y.Rules, core.Rule{ID: "w_clock", Purpose: core.PurposeWatch, When: core.When{Kind: core.WhenAt, At: &at},
+		Then: core.Then{Kind: core.KindRuleNotify}, After: core.AfterDisarm, Status: core.RuleArmed})
+	e.putThread(y)
+	e.mu.Unlock()
+	e.checkThreadTick(now)
+	if m := e.inv.overdueOK[other]; !m.until.Equal(at) {
+		t.Fatalf("remembered until %v, want the clock %v", m.until, at)
+	}
+	e.checkThreadTick(at)
+	if !strings.Contains(out.String(), "w_clock") {
+		t.Fatalf("the reached clock is not reported:\n%s", out)
+	}
+}
+
 // lockHolds records the mean hold of e.mu per locking function.
 type lockHolds struct {
 	mu  sync.Mutex
@@ -279,5 +337,32 @@ func BenchmarkSettledLockHold(b *testing.B) {
 		if per := (c.many - c.base) / settled; per > c.per {
 			b.Errorf("%s holds the lock %v more per settled thread (%v against %v), budget %v", c.name, per, c.many, c.base, c.per)
 		}
+	}
+}
+
+// BenchmarkSettledTickCheck is the CPU of the thread invariants' tick check
+// on a host with 2,000 settled threads and 30 live ones, against one with
+// the live ones alone (V0.settled-overdue-cost). A settled thread whose
+// record did not change costs no rule evaluation; its budget is 1 µs per
+// settled thread (before the fix: about 6 µs, a JSON digest of each change
+// a builtins rule watches). Wall time is no gate on a loaded runner, so make
+// test does not run it: go test -run X -bench SettledTickCheck ./internal/engine.
+func BenchmarkSettledTickCheck(b *testing.B) {
+	const settled = 2000
+	measure := func(settled int) time.Duration {
+		e := manyThreads(b, settled, 30)
+		e.Tick()
+		e.checkThreadTick(e.Now())
+		start := time.Now()
+		for i := 0; i < b.N; i++ {
+			e.checkThreadTick(e.Now())
+		}
+		return time.Since(start) / time.Duration(b.N)
+	}
+	base := measure(0)
+	many := measure(settled)
+	b.ReportMetric(float64(many.Microseconds()), "check-µs")
+	if per := (many - base) / settled; per > time.Microsecond {
+		b.Errorf("the tick check costs %v more per settled thread (%v against %v), budget 1µs", per, many, base)
 	}
 }

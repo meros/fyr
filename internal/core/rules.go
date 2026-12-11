@@ -319,6 +319,21 @@ func (w When) nextCheck(t *Thread) *time.Time {
 	return out
 }
 
+// readsNow reports a Condition whose value may change with time alone
+// other than at its nextCheck: work over and work done read the clock
+// through the thread's other rules and asks, and a kind eval does not know
+// is taken to read it too (V0.settled-overdue-cost).
+func (w When) readsNow() bool {
+	return w.walk(func(x When) bool {
+		switch x.Kind {
+		case "", WhenRunEnded, WhenAt, WhenQuota, WhenIdleFor, WhenIdle, WhenNoOpenPR, WhenWatchGone,
+			WhenReached, WhenEnded, WhenCondition, WhenMoved, WhenHeadMoved:
+			return false
+		}
+		return true
+	})
+}
+
 // anchored reports a Condition made true by an event after the Rule was
 // armed (7.2), not by the current state.
 func (w When) anchored() bool {

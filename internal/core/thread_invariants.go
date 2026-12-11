@@ -1019,29 +1019,71 @@ func OverdueRule(t *Thread, v *View, now time.Time) string {
 	if t == nil {
 		return ""
 	}
-	check := func(where string, rs []Rule) string {
-		for _, r := range rs {
-			if r.Status != RuleArmed || r.LastValue {
-				continue
-			}
-			if r.RetryAt != nil && now.Before(*r.RetryAt) {
-				continue
-			}
-			if r.When.eval(t, r.Armed, now) == yes {
-				return fmt.Sprintf("%s rule %s (%s) holds at %s without firing", where, r.ID, r.Purpose, now.UTC().Format(time.RFC3339))
-			}
-		}
-		return ""
-	}
-	if s := check("thread", t.Rules); s != "" {
+	if s, _ := OverdueThreadRule(t, now); s != "" {
 		return s
 	}
-	if v != nil {
-		if s := check("view", v.Rules); s != "" {
-			return s
+	return OverdueViewRule(t, v, now)
+}
+
+// Forever is the until of an answer that no time alone can change.
+var Forever = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// OverdueThreadRule is OverdueRule over the thread's own rules, and until:
+// on this same record, the answer "" holds at every time before until
+// (V0.settled-overdue-cost). until is the earliest future RetryAt or clock
+// (nextCheck) of the rules it reads; it is now when one reads the time
+// itself (work over, work done) or a kind it does not know, and Forever when
+// none does: a builtins rule (changeMoved) reads the record alone, and the
+// record of a settled thread rarely changes, so the tick check need not
+// digest its changes again.
+func OverdueThreadRule(t *Thread, now time.Time) (string, time.Time) {
+	until := Forever
+	take := func(x time.Time) {
+		if x.Before(until) {
+			until = x
+		}
+	}
+	for _, r := range t.Rules {
+		if r.Status != RuleArmed || r.LastValue {
+			continue
+		}
+		if r.RetryAt != nil && now.Before(*r.RetryAt) {
+			take(*r.RetryAt)
+			continue
+		}
+		if r.When.eval(t, r.Armed, now) == yes {
+			return overdueText("thread", r, now), now
+		}
+		if r.When.readsNow() {
+			take(now)
+		} else if at := r.When.nextCheck(t); at != nil {
+			take(*at)
+		}
+	}
+	return "", until
+}
+
+// OverdueViewRule is OverdueRule over the owner's view's rules.
+func OverdueViewRule(t *Thread, v *View, now time.Time) string {
+	if t == nil || v == nil {
+		return ""
+	}
+	for _, r := range v.Rules {
+		if r.Status != RuleArmed || r.LastValue {
+			continue
+		}
+		if r.RetryAt != nil && now.Before(*r.RetryAt) {
+			continue
+		}
+		if r.When.eval(t, r.Armed, now) == yes {
+			return overdueText("view", r, now)
 		}
 	}
 	return ""
+}
+
+func overdueText(where string, r Rule, now time.Time) string {
+	return fmt.Sprintf("%s rule %s (%s) holds at %s without firing", where, r.ID, r.Purpose, now.UTC().Format(time.RFC3339))
 }
 
 // OldestWakingNotice returns the earliest At among waking notices within budget

@@ -327,3 +327,59 @@ func TestWatchHeadMovedNeedsAKnownHead(t *testing.T) {
 		t.Fatal("a headMoved watch armed with no head known")
 	}
 }
+
+// V0.settled-overdue-cost: OverdueThreadRule says until when its "" holds on
+// the same record: Forever for a rule that reads the record alone (a
+// builtins changeMoved), the clock or RetryAt of a rule that waits for one,
+// and now for one that reads the time itself.
+func TestOverdueThreadRuleUntil(t *testing.T) {
+	t.Parallel()
+	now := ct0.Add(time.Hour)
+	base := func() *Thread {
+		th := &Thread{ID: "t_1", ActivityAt: now}
+		c := ChangePRObserved(th, PR{URL: "https://github.com/acme/x/pull/1", Repo: "acme/x", Number: 1, State: "MERGED", Branch: "b1"}, now)
+		armBuiltins(th, c, now)
+		th.Rules[0].Armed["change:"+c.ID] = changeDigest(c) // the first sync ran
+		return th
+	}
+	later, retry := now.Add(time.Hour), now.Add(10*time.Minute)
+	for _, tc := range []struct {
+		name string
+		add  []Rule
+		want time.Time
+	}{
+		{"builtins alone", nil, Forever},
+		{"a clock", []Rule{{ID: "w", When: When{Kind: WhenAt, At: &later}}}, later},
+		{"idle for", []Rule{{ID: "w", When: When{Kind: WhenIdleFor, Ms: int64(5 * time.Minute / time.Millisecond)}}}, now.Add(5 * time.Minute)},
+		{"a retry", []Rule{{ID: "w", When: When{Kind: WhenIdle}, RetryAt: &retry}}, retry},
+		{"work done reads the time", []Rule{{ID: "w", When: All(When{Kind: WhenWorkDone}, When{Kind: WhenNoOpenPR}), Status: RuleArmed}}, now},
+		{"a suspended rule is not read", []Rule{{ID: "w", When: When{Kind: WhenWorkDone}, Status: RuleSuspended}}, Forever},
+	} {
+		th := base()
+		for _, r := range tc.add {
+			if r.Status == "" {
+				r.Status = RuleArmed
+			}
+			th.Rules = append(th.Rules, r)
+		}
+		if tc.name == "work done reads the time" {
+			th.Running = true // work goes on: the rule does not hold
+		}
+		s, until := OverdueThreadRule(th, now)
+		if s != "" {
+			t.Fatalf("%s: overdue %s", tc.name, s)
+		}
+		if !until.Equal(tc.want) {
+			t.Fatalf("%s: until %v, want %v", tc.name, until, tc.want)
+		}
+		if got := OverdueRule(th, nil, now); got != "" {
+			t.Fatalf("%s: OverdueRule %s", tc.name, got)
+		}
+	}
+	// The change moves: the record is new and the rule holds.
+	th := base()
+	th.Changes[0].Phase = PhaseLive
+	if s, _ := OverdueThreadRule(th, now); s == "" {
+		t.Fatal("a moved change's builtins rule is not overdue")
+	}
+}

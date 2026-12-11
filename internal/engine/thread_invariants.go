@@ -678,6 +678,7 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 		return d, false
 	}
 
+	overdueOK := make(map[string]overdueMemo, len(items))
 	knownThreads := map[string]bool{}
 	for _, it := range items {
 		t, v := it.t, it.v
@@ -698,7 +699,7 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 		// 2. Overdue armed rule: after Tick's clock pass, no armed rule without
 		// a future RetryAt should evaluate true with LastValue==false.
 		if !t.UpdatedAt.After(tickNow) {
-			if overdue := core.OverdueRule(t, v, tickNow); overdue != "" && first("overdue:"+t.ID+":"+overdue) {
+			if overdue := c.overdueRule(t, v, tickNow, overdueOK); overdue != "" && first("overdue:"+t.ID+":"+overdue) {
 				vs = append(vs, violation{
 					id:       InvThreadRuleOverdue,
 					evidence: fmt.Sprintf("thread=%s %s", t.ID, overdue),
@@ -884,6 +885,7 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 			delete(c.driftSince, k)
 		}
 	}
+	c.overdueOK = overdueOK
 	c.mu.Unlock()
 
 	for _, v := range vs {
@@ -952,6 +954,28 @@ func autoMergeFunc(m map[string]bool) func(string) bool {
 		return nil
 	}
 	return func(repo string) bool { return m[core.RepoKey(repo)] }
+}
+
+// overdueRule is core.OverdueRule, without evaluating again the thread's
+// own rules on a tick copy that was found clean before a time not yet
+// reached (V0.settled-overdue-cost): the copy is the same while its record
+// did not change, and the record is all those rules read. A settled thread
+// keeps its builtins and deploy watches armed, and each changeMoved digests
+// its change. The view's rules are only clocks and are read each tick. It
+// records the answer in next. Call it with c.mu held.
+func (c *invariants) overdueRule(t *core.Thread, v *core.View, now time.Time, next map[string]overdueMemo) string {
+	if m, ok := c.overdueOK[t.ID]; ok && m.cp == t && now.Before(m.until) {
+		next[t.ID] = m
+	} else {
+		s, until := core.OverdueThreadRule(t, now)
+		if s != "" {
+			return s
+		}
+		if now.Before(until) {
+			next[t.ID] = overdueMemo{cp: t, until: until}
+		}
+	}
+	return core.OverdueViewRule(t, v, now)
 }
 
 func cloneViewCopy(v *core.View, threadID string) *core.View {
