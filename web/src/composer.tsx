@@ -12,7 +12,8 @@ import { createSubmitGuard } from "./send-guard.ts";
 import { SlashList, useSlash } from "./slash-ui.tsx";
 import { haptic } from "./native.ts";
 import { I } from "./phone-icons.tsx";
-import { answerTakesComposer, composerKey, composerPlaceholder } from "./compose.ts";
+import { answerTakesComposer, composerKey, composerPlaceholder, remainingAfterSend } from "./compose.ts";
+import { useCommandBusy } from "./commands.ts";
 
 export interface AnswerField {
   index: number;
@@ -23,6 +24,8 @@ export interface AnswerField {
   /** V0.no-interrupt (1): the owner chose to answer in their own words ("Other…", 0), so the field is the answer's
    *  even over a draft */
   chosen: boolean;
+  /** True while the question's answer command is in flight */
+  busy?: boolean;
 }
 
 /** What a send carries (SPEC V0.18): text and uploaded attachment ids; text may be empty. */
@@ -57,6 +60,10 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
   const sendReason = unavailableReason(t, "thread.send");
   const text = answer ? answer.text : draft;
   const setText = answer ? answer.setText : setDraft;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const setTextRef = useRef(setText);
+  setTextRef.current = setText;
   // An open question is answered even when a message could not be sent.
   const disabled = !answer && !!sendReason;
   // V0.79: `/` at the start lists the agent's commands and skills (not in the answer field).
@@ -74,11 +81,13 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
   const send = () => {
     if (sendReason || !plan.ok || guard.busy()) return;
     const args = plan.args;
+    const sentText = text;
     void guard.run(async () => {
       const ok = await onSend(args);
       if (ok) {
         haptic();
-        setText("");
+        // V0.no-interrupt (U26): preserve anything the owner typed while the send was in flight.
+        setTextRef.current(remainingAfterSend(textRef.current, sentText));
         att.clear();
       }
       return ok;
@@ -90,10 +99,12 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
     if (k === "none") return;
     e.preventDefault();
     e.stopPropagation();
-    if (k === "answer") answer!.submit();
-    else send();
+    if (k === "answer") {
+      if (!answer!.busy) answer!.submit();
+    } else send();
   };
   const stopReason = unavailableReason(t, "thread.interrupt");
+  const stopping = useCommandBusy("thread.interrupt", t.id);
   return {
     ta,
     /** The open question's answer field when it holds the composer now (V0.no-interrupt (1)) */
@@ -104,14 +115,16 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
     slash,
     sendReason,
     disabled,
+    sending,
+    stopping,
     send,
     onKeyDown,
     placeholder: composerPlaceholder(t, sendReason, answer),
     /** Why Send is off now (sending, unavailable, nothing to send), or null when it can send */
     sendOff: sending ? "Sending…" : (sendReason ?? (plan.ok ? null : plan.reason)),
     /** Stop (thread.interrupt): available, or why not */
-    canStop: isAvailable(t, "thread.interrupt"),
-    stopReason,
+    canStop: isAvailable(t, "thread.interrupt") && !stopping,
+    stopReason: stopping ? "Stopping…" : stopReason,
     empty: !text.trim() && !att.chips.length,
   };
 }
@@ -163,17 +176,17 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
         {answer && !c.sendReason && <span class="hint">⌘⏎ queue</span>}
         {/* Stop stands beside Send while a run goes on: the desktop has the width, and Esc is its key. */}
         {t.running && (
-          <button class="btn" disabled={!c.canStop} title={c.stopReason ?? "Stop the run (Esc)"} onClick={onInterrupt}>
-            Stop <kbd>Esc</kbd>
+          <button class={`btn${c.stopping ? " busy" : ""}`} disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run (Esc)"} onClick={onInterrupt}>
+            {c.stopping ? "Stopping…" : <>Stop <kbd>Esc</kbd></>}
           </button>
         )}
         {answer ? (
-          <button class="btn p" title="Answer (Enter)" onClick={answer.submit}>
-            Answer <kbd>⏎</kbd>
+          <button class={`btn p${answer.busy ? " busy" : ""}`} disabled={!!answer.busy} aria-busy={answer.busy || undefined} title={answer.busy ? "Sending…" : "Answer (Enter)"} onClick={answer.submit}>
+            {answer.busy ? "Sending…" : <>Answer <kbd>⏎</kbd></>}
           </button>
         ) : (
-          <button class="btn p" disabled={c.sendOff !== null} title={c.sendOff ?? "Send (Enter)"} onClick={c.send}>
-            Send <kbd>⏎</kbd>
+          <button class={`btn p${c.sending ? " busy" : ""}`} disabled={c.sendOff !== null} aria-busy={c.sending || undefined} title={c.sendOff ?? "Send (Enter)"} onClick={c.send}>
+            {c.sending ? "Sending…" : <>Send <kbd>⏎</kbd></>}
           </button>
         )}
       </div>
@@ -211,11 +224,11 @@ export function PhoneComposer({ t, now, onSend, onStop, onRestart, peers, onHand
           onPaste={c.att.onPaste}
         />
         {stop ? (
-          <button class="m-send" aria-label="Stop the run" title={c.stopReason ?? "Stop the run"} disabled={!c.canStop} onClick={onStop}>
+          <button class={`m-send${c.stopping ? " busy" : ""}`} aria-label={c.stopping ? "Stopping" : "Stop the run"} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run"} disabled={!c.canStop} onClick={onStop}>
             {I.stop}
           </button>
         ) : (
-          <button class="m-send" aria-label="Send" title={c.sendOff ?? "Send"} disabled={c.sendOff !== null} onClick={c.send}>
+          <button class={`m-send${c.sending ? " busy" : ""}`} aria-label={c.sending ? "Sending" : "Send"} aria-busy={c.sending || undefined} title={c.sendOff ?? "Send"} disabled={c.sendOff !== null} onClick={c.send}>
             {I.send}
           </button>
         )}

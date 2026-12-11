@@ -6,6 +6,7 @@ import type { PlaybookEntry, Project } from "./types.ts";
 import { addableSlots, broken, doubted, entryKey, entryTitle, isLiveStage, learnArgs, lessonNameError, pendingLesson, playbookEntries, playbookSummary, playbookWaiting, probeLine, removeEntryAsk, slotTitle, stageHealth, stageNameError, stagesOf, suggestionLines } from "./playbook.ts";
 import { Group, Row, Switch, useSet } from "./settings/settings-rows.tsx";
 import { useApi } from "./api-context.ts";
+import { reducedMotion } from "./motion-ui.tsx";
 import { useAsk } from "./confirm-ui.tsx";
 import { whenLabel } from "./format.ts";
 
@@ -100,7 +101,7 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
   const waits = playbookWaiting(project);
   const stages = stagesOf(project);
   const root = useRef<HTMLDivElement>(null);
-  const show = (key: string) => root.current?.closest("section")?.querySelector(`[data-entry="${key}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const show = (key: string) => root.current?.closest("section")?.querySelector(`[data-entry="${key}"]`)?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
   const now = Date.now();
   return (
     <Group

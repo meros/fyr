@@ -4,7 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { CHANGE_PLACEHOLDER } from "./decline.ts";
 import { Button, Input, cx } from "./ui/index.ts";
 
-export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true, class: cls }: { value: string; onInput(v: string): void; onSend(): void; onCancel(): void; sendButton?: boolean; class?: string }) {
+export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true, busy = false, class: cls }: { value: string; onInput(v: string): void; onSend(): void; onCancel(): void; sendButton?: boolean; busy?: boolean; class?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
   const ok = value.trim() !== "";
@@ -14,6 +14,7 @@ export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true
         ref={ref}
         class="decl-in"
         value={value}
+        disabled={busy}
         placeholder={CHANGE_PLACEHOLDER}
         aria-label={CHANGE_PLACEHOLDER}
         enterKeyHint="send"
@@ -22,7 +23,7 @@ export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true
           if (e.key === "Enter" && !e.isComposing) {
             e.preventDefault();
             e.stopPropagation();
-            if (ok) onSend();
+            if (ok && !busy) onSend();
           } else if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -32,8 +33,8 @@ export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true
       />
       {/* sendButton false: a card that sends from a bar of its own */}
       {sendButton && (
-        <Button size="sm" variant="primary" class="btn p sm decl-send" disabled={!ok} onClick={onSend}>
-          Send
+        <Button size="sm" variant="primary" loading={busy} class="btn p sm decl-send" disabled={!ok || busy} onClick={onSend}>
+          {busy ? "Sending…" : "Send"}
         </Button>
       )}
     </div>

@@ -51,3 +51,32 @@ export function keyHints(c: HintContext): Hint[] {
   return h;
 }
 
+export function isTextTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const type = (el as HTMLInputElement).type;
+    return type !== "checkbox" && type !== "radio" && type !== "button";
+  }
+  return el.isContentEditable;
+}
+
+/** True when the focused element handles Enter or Space natively (buttons, links, details summaries,
+ *  checkboxes/radios, or interactive ARIA roles) so global inbox/thread shortcuts must not hijack it. */
+export function takesActivateKey(t: EventTarget | null, key: string): boolean {
+  if (key !== "Enter" && key !== " ") return false;
+  const el = t as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName;
+  if (tag === "BUTTON" || tag === "SUMMARY") return true;
+  if (tag === "A") return el.hasAttribute("href");
+  if (tag === "INPUT") {
+    const type = (el as HTMLInputElement).type;
+    return type === "checkbox" || type === "radio" || type === "button" || type === "submit" || type === "reset";
+  }
+  const role = el.getAttribute?.("role");
+  return !!role && /^(button|tab|menuitem|checkbox|radio|switch|link)$/.test(role);
+}
+

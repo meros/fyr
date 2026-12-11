@@ -223,8 +223,7 @@ img{-webkit-user-drag:none}
 }
 .toast,.m-toast{box-shadow:var(--edge-light),var(--lift-2)}
 .ctxm{transform-origin:top left;box-shadow:var(--edge-light),var(--lift-2)}
-.tmenu-l{transform-origin:top right;box-shadow:var(--edge-light),var(--lift-2);animation:pop-menu .14s cubic-bezier(.22,1,.36,1)}
-@keyframes pop-menu{from{opacity:0;scale:.96}}
+.tmenu-l{transform-origin:top right;box-shadow:var(--edge-light),var(--lift-2)}
 .m-toast .tb{transition:background-color .18s ease-out,scale .3s var(--spring)}
 .m-toast .tb[data-pressed]{background:var(--sunken)}
 
@@ -234,17 +233,39 @@ img{-webkit-user-drag:none}
 .slide.under{background:var(--ink);border-radius:2px 2px 0 0}
 .seg>.slide{background:var(--night)}
 .chg-seg>.slide{background:var(--select)}
-:is(.seg,.chg-seg,.tabs,.m-tabs,.htabs)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
+.prv-sw{position:relative}
+.prv-sw>.slide{background:var(--select);border-radius:var(--ui-radius-pill)}
+.m-app .prv-sw>.slide{border-radius:var(--ui-radius-m)}
+.prv-swb.on{background:transparent}
+:is(.seg,.chg-seg,.tabs,.m-tabs,.htabs,.prv-sw)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
 .tabs button,.m-tabs button,.htabs .htab{border-bottom-color:transparent}
 
+/* Smooth chevron rotation on disclosures and calm loading skeletons (compositor-only, zero under reduced motion). */
+.chev,.prv-chev,.tdchev{display:inline-block;transition:rotate .16s cubic-bezier(.22,1,.36,1)}
+.chev.open,.prv-chev.open,button[aria-expanded="true"] .tdchev{rotate:90deg}
+.skel-list{display:flex;flex-direction:column;gap:8px;padding:8px 0}
+.skel-row{display:flex;align-items:center;justify-content:space-between;gap:12px;height:32px;padding:0 12px;border-radius:var(--ui-radius-s);border:1px solid var(--line);background:var(--raised)}
+.skel-conv{display:flex;flex-direction:column;gap:16px;padding:12px 0}
+.skel-msg{display:flex;flex-direction:column;gap:8px;max-width:72%}
+.skel-msg.own{align-self:flex-end;align-items:flex-end;width:55%}
+.skel-bar{display:block;height:12px;border-radius:var(--ui-radius-pill);background:var(--sunken)}
+.skel-bar.w15{width:15%}.skel-bar.w20{width:20%}.skel-bar.w25{width:25%}.skel-bar.w40{width:40%}.skel-bar.w45{width:45%}.skel-bar.w50{width:100%}.skel-bar.w55{width:55%}.skel-bar.w60{width:60%}.skel-bar.w65{width:65%}.skel-bar.w70{width:70%}.skel-bar.w75{width:75%}.skel-bar.w85{width:85%}
+@media (prefers-reduced-motion:no-preference){
+  .slash{animation:pop-up .14s cubic-bezier(.22,1,.36,1)}
+  .skel-bar{animation:skel-calm 1.6s ease-in-out 6}
+}
+@keyframes pop-up{from{opacity:0;translate:0 6px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
+@keyframes skel-calm{0%,100%{opacity:.5}50%{opacity:1}}
+
 /* Presses: on at once, off softly. Each kind of control answers as its native kind does. `scale` leaves `transform` to
-   the gestures. */
-:where(button,[role=tab],[role=button],summary,a.btn){transition:opacity .2s ease-out,background-color .2s ease-out,border-color .2s ease-out,color .2s ease-out,filter .2s ease-out,scale .32s var(--spring)}
+   the gestures. `.ui-btn` shares the same press physics instead of layering `:active` translate on top of `[data-pressed]`. */
+:where(button,[role=tab],[role=button],summary,a.btn,a.ui-btn){transition:opacity .2s ease-out,background-color .2s ease-out,border-color .2s ease-out,color .2s ease-out,filter .2s ease-out,scale .32s var(--spring)}
 :where(button,[role=tab],summary)[data-pressed]{opacity:.55;transition-duration:.05s}
+.ui-btn:active:not(:disabled),.ui-btn[data-pressed]:not(:disabled){transform:none}
 /* solid buttons sink */
-:is(.btn,.m-bt,.m-send,.m-bnew,.m-sbtn,.m-capb,.m-dchip,.pfb,.m-lensb,.hft,.seg button,.chg-mode,.htabs.compact .htab,.m-chip,.m-pjb,.m-chipsd)[data-pressed]{opacity:1;scale:.965;transition-duration:.06s}
-:is(.btn,.m-bt,.m-sbtn,.m-capb,.m-dchip)[data-pressed]:not(.p){background-color:var(--sunken)}
-:is(.btn.p,.m-bt.p,.m-send,.m-bnew)[data-pressed]{filter:brightness(.86)}
+:is(.ui-btn,.btn,.m-bt,.m-send,.m-bnew,.m-sbtn,.m-capb,.m-dchip,.pfb,.m-lensb,.hft,.seg button,.chg-mode,.htabs.compact .htab,.m-chip,.m-pjb,.m-chipsd)[data-pressed]{opacity:1;scale:.965;transition-duration:.06s}
+:is(.ui-btn:not(.primary):not(.accent):not(.beam):not(.danger),.btn,.m-bt,.m-sbtn,.m-capb,.m-dchip)[data-pressed]:not(.p){background-color:var(--sunken)}
+:is(.ui-btn.primary,.ui-btn.accent,.ui-btn.beam,.ui-btn.danger,.btn.p,.m-bt.p,.m-send,.m-bnew)[data-pressed]{filter:brightness(.86)}
 /* icon buttons get a soft well */
 :is(.b44,.ibtn,.dh .x,.att-b,.att-x,.src-x,.m-load,.m-bi)[data-pressed]{opacity:1;background-color:var(--select);scale:.92;transition-duration:.05s}
 .m-bi{border-radius:var(--ui-radius-m)}
@@ -279,6 +300,8 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .m-cmp:focus-within,.m-ta:focus,.m-custom input:focus,.fld :is(input,select,textarea):focus{border-color:var(--harbour);box-shadow:0 0 0 3px var(--harbour-tint);outline:0}
 .m-send{transition:opacity .2s ease-out,filter .2s ease-out,scale .34s var(--spring-pop)}
 .m-send:disabled{scale:.9}
+.m-send.busy:disabled{scale:1;opacity:.7}
+.btn.busy:disabled,.btn.p.busy:disabled{opacity:.72}
 .m-bt.p,.btn.p,.m-bnew,.m-send{box-shadow:var(--edge-light)}
 .m-bnew{box-shadow:var(--edge-light),var(--lift-1)}
 .m-abody,.m-nbody,.chtab,.convo,.db,.m-lsheet{overscroll-behavior-y:contain}
@@ -294,8 +317,8 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
   /* Colour still answers a press; nothing changes size or slides. (Never a rule on `*`: every element's default is
      "transition all", so a duration there makes each layout change a frame late.) */
   [data-pressed]{scale:none!important}
-  .slide.ready,.m-send,.m-ck,.m-op .mk,.m-under>*{transition:none}
-  .tmenu-l{animation:none}
+  .slide.ready,.m-send,.m-ck,.m-op .mk,.m-under>*,.chev,.prv-chev,.tdchev{transition:none}
+  .slash,.skel-bar{animation:none}
 }
 
 /* V0.status-home: the status screen, in the thread pane with no thread open (desktop) and as the phone's Status screen.
@@ -439,13 +462,20 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lcpop[data-side=right]::before{left:-6px;top:calc(var(--nub,20px) - 6px);border-top:0;border-right:0}
 .lcpop[data-side=left]::before{right:-6px;top:calc(var(--nub,20px) - 6px);border-bottom:0;border-left:0}
 .lcpop.pop-click{pointer-events:auto}
-@media (prefers-reduced-motion:no-preference){.lcpop{animation:lcpop-in .12s ease-out}}
-@keyframes lcpop-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  .lcpop{animation:lcpop-in .14s cubic-bezier(.22,1,.36,1)}
+  .lcpop[data-side=below]{--lcp-dy:-4px}
+  .lcpop[data-side=above]{--lcp-dy:4px}
+  .lcpop[data-side=right]{--lcp-dx:-4px}
+  .lcpop[data-side=left]{--lcp-dx:4px}
+}
+@keyframes lcpop-in{from{opacity:0;translate:var(--lcp-dx,0) var(--lcp-dy,0);scale:.98}to{opacity:1;translate:0 0;scale:1}}
 /* V0.tooltips: the one tooltip (tooltip-ui.ts) for every title: the inverse surface, a nub at the anchor, the key as
    a key cap. In the top layer (popover) where the browser has it, so it is above an open dialog too. */
 .ftip{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--on-night);
   z-index:90;max-width:min(320px,calc(100vw - 16px));pointer-events:none;display:none}
-.ftip.on{display:block} /* never takes a press: a click meant for the button under it still lands there */
+.ftip.on,.ftip.leaving{display:block} /* never takes a press: a click meant for the button under it still lands there */
+.ftip.leaving{animation:none}
 .ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:4px 8px 6px;font:var(--t-meta-strong);letter-spacing:.005em;
   box-shadow:0 4px 14px rgba(20,14,8,.18),0 1px 3px rgba(20,14,8,.14);white-space:pre-line;overflow-wrap:anywhere;
   display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:4px;text-wrap:pretty}

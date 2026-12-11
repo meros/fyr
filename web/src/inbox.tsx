@@ -188,7 +188,7 @@ interface InboxProps {
   onToggle(k: SectionKey): void;
   /** The Seen header's "Settle merged" (the phone has the same button): these ids, merged and settleable. ⇧E settles the
    *  whole section instead, which is the keyboard's sweep; the button is the narrower, pointer-first choice. */
-  onSettleMerged?(ids: string[]): void;
+  onSettleMerged?(ids: string[]): unknown;
   onExpand(k: SectionKey): void;
   onNew(): void;
   onFocusZone(): void;
@@ -211,6 +211,7 @@ export function Inbox(p: InboxProps) {
   const queue = useSlotQueue();
   // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
   const [ordering, setOrdering] = useState(false);
+  const [settlingMerged, setSettlingMerged] = useState(false);
   // The mode ends when no queued thread is left to draw, so a later queue never opens it by itself (V0.no-interrupt).
   const anyQueued = queuedRows(queue, p.rows.working).length > 0;
   useEffect(() => {
@@ -293,13 +294,17 @@ export function Inbox(p: InboxProps) {
                   <Button
                     size="xs"
                     class="sbtn"
+                    loading={settlingMerged}
+                    disabled={settlingMerged}
                     title="Settle the threads whose PR has merged"
                     onClick={(e) => {
                       e.stopPropagation(); // the header toggles its section
-                      p.onSettleMerged?.(settleMerged.ids);
+                      if (settlingMerged) return;
+                      setSettlingMerged(true);
+                      void Promise.resolve(p.onSettleMerged?.(settleMerged.ids)).finally(() => setSettlingMerged(false));
                     }}
                   >
-                    Settle merged
+                    {settlingMerged ? "Settling…" : "Settle merged"}
                   </Button>
                 )}
                 {reorder && (

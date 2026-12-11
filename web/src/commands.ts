@@ -4,10 +4,12 @@
 
 import type { HostId } from "./hostid.ts";
 import type { CommandReply } from "./types.ts";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { createContext } from "preact";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { recordUndo, undoCommands, undoKindOf, undoLive, type UndoEntry } from "./store.ts";
-import { createSendDedupe } from "./send-guard.ts";
+import { createSendDedupe, isCommandBusy } from "./send-guard.ts";
+export { isCommandBusy };
 import type { CrossHostHandoverArgs } from "./handover.ts";
 import { type SendArgs } from "./composer.tsx";
 
@@ -45,6 +47,17 @@ export interface ThreadCommands {
   regenerateTitle(id: string): Promise<void>;
   notify(text: string, error?: boolean): void;
   showError(text: string): void;
+  /** In-flight command keys (`${action}:${threadId}`), for immediate pending/disabled UI feedback. */
+  busyKeys: ReadonlySet<string>;
+  /** True while `action` is currently in flight on `id` (or on any thread when `id` is omitted). */
+  isBusy(action: string, id?: string): boolean;
+}
+
+const EMPTY_BUSY: ReadonlySet<string> = new Set();
+export const BusyCommandsContext = createContext<ReadonlySet<string>>(EMPTY_BUSY);
+
+export function useCommandBusy(action: string, id?: string): boolean {
+  return isCommandBusy(useContext(BusyCommandsContext), action, id);
 }
 
 interface RunOptions {
@@ -68,6 +81,23 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
   const api = useApi();
   const [toast, setToast] = useState<Toast | null>(null);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
+  const busyCounts = useRef(new Map<string, number>());
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(EMPTY_BUSY);
+  const trackBusy = (action: string, ids: string[], delta: 1 | -1) => {
+    const map = busyCounts.current;
+    let changed = false;
+    for (const id of ids) {
+      const k = `${action}:${id}`;
+      const next = (map.get(k) ?? 0) + delta;
+      if (next <= 0) {
+        if (map.delete(k)) changed = true;
+      } else {
+        if (!map.has(k)) changed = true;
+        map.set(k, next);
+      }
+    }
+    if (changed) setBusyKeys(new Set(map.keys()));
+  };
   const opts = useRef(o);
   opts.current = o;
   const undoRef = useRef(undo);
@@ -81,7 +111,10 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     return () => clearTimeout(id);
   }, [toast]);
 
-  const notify = (text: string, error = false) => setToast(error ? { text, undo: false, error: true, at: Date.now() } : { text, undo: false, at: Date.now() });
+  const toastAt = useRef(0);
+  const nextToastAt = () => (toastAt.current = Math.max(Date.now(), toastAt.current + 1));
+
+  const notify = (text: string, error = false) => setToast(error ? { text, undo: false, error: true, at: nextToastAt() } : { text, undo: false, at: nextToastAt() });
   const showError = (text: string) => notify(text, true);
 
   /** A thread's command to its own host; a thread whose host is not known gets none, and says so. */
@@ -93,14 +126,20 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
   const took = async (action: string, ids: string[], args?: Record<string, unknown>, ro?: RunOptions): Promise<string[]> => {
     if (!ids.length) return [];
     opts.current.onRun?.(action, ids);
-    const replies = await Promise.all(ids.map((id) => to(id, action, args).then((r) => ({ id, r }))));
+    trackBusy(action, ids, 1);
+    let replies: { id: string; r: CommandReply }[];
+    try {
+      replies = await Promise.all(ids.map((id) => to(id, action, args).then((r) => ({ id, r }))));
+    } finally {
+      trackBusy(action, ids, -1);
+    }
     const ok = replies.filter((x) => x.r.ok).map((x) => x.id);
     const bad = replies.filter((x) => !x.r.ok);
     const kind = undoKindOf(action);
     if (kind && ok.length) {
       const u = recordUndo(kind, ok, Date.now(), ro?.label?.(ok.length));
       setUndo(u);
-      setToast({ text: u.label, undo: true, at: Date.now() });
+      setToast({ text: u.label, undo: true, at: nextToastAt() });
     }
     if (bad.length) showError(bad.length === 1 ? (bad[0].r.error ?? "Failed") : `${bad.length} failed: ${bad[0].r.error ?? ""}`);
     return ok;
@@ -161,7 +200,7 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
 
   const offerUndo = (label: string, run: () => Promise<string | null>) => {
     setUndo({ kind: "archive", threadIds: [], at: Date.now(), label, run });
-    setToast({ text: label, undo: true, at: Date.now() });
+    setToast({ text: label, undo: true, at: nextToastAt() });
   };
 
   const doUndo = async () => {
@@ -184,5 +223,5 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     opts.current.onUndone?.(entry, !bad);
   };
 
-  return { toast, undo, canUndo: () => undoLive(undo, Date.now()), run, took, send, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError };
+  return { toast, undo, canUndo: () => undoLive(undo, Date.now()), run, took, send, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
 }

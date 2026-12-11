@@ -5,8 +5,10 @@ import { ArrivedBar } from "./arrived-bar.tsx";
 import type { AnswerMove } from "./arrived.ts";
 import { PIN_ICON } from "./row-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SlideMark } from "./motion-ui.tsx";
+import { BusyCommandsContext, isCommandBusy } from "./commands.ts";
+import { stepTabIndex } from "./host-tabs.ts";
 import type { Decision, FyrEvent, PullRequest, Thread } from "./types.ts";
 import { previewsOf } from "./conversation.ts";
 import { currentDecision } from "./decode.ts";
@@ -17,7 +19,7 @@ import { type CardState } from "./question.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { deskThreadMenu, type ThreadAction } from "./actions.ts";
 import { entryForKey, menuEntries } from "./menu.ts";
-import { MenuRows, useKeepMenuFocus } from "./menu-ui.tsx";
+import { MenuDrop, shouldStopMenuKey, useKeepMenuFocus } from "./menu-ui.tsx";
 import { type HostProfiles } from "./hosts.ts";
 import { useHosts } from "./host-pick-ui.tsx";
 import { useDirectory } from "./project-ui.tsx";
@@ -60,13 +62,13 @@ interface ThreadPaneProps {
   answerField: AnswerField | null;
   onCard(fn: (cs: CardState) => CardState): void;
   onAllow(d: Decision, allow: boolean, change?: string): void;
-  onRun(action: string, args?: Record<string, unknown>): void;
+  onRun(action: string, args?: Record<string, unknown>): unknown;
   onSnooze(): void;
   onSend(args: SendArgs): Promise<boolean>;
   onAtEnd(atEnd: boolean): void;
   onFocusZone(): void;
   /** Loads older events; absent when the start of the thread is loaded. */
-  onEarlier?: () => void;
+  onEarlier?: () => unknown;
   /** server-adjusted clock, for elapsed times */
   now: number;
   /** Back to the inbox: the desktop closes the thread pane with it (open or peek). */
@@ -115,8 +117,28 @@ export function ThreadPane(p: ThreadPaneProps) {
   const decision = currentDecision(t);
   const dock = dockRun(t);
   const st = t.attention.state;
+  const busyKeys = useContext(BusyCommandsContext);
+  const retrying = isCommandBusy(busyKeys, "thread.retry", t.id);
+  const pinning = isCommandBusy(busyKeys, "thread.pin", t.id) || isCommandBusy(busyKeys, "thread.unpin", t.id);
+  const snoozing = isCommandBusy(busyKeys, "thread.snooze", t.id) || isCommandBusy(busyKeys, "thread.snoozeUntilWait", t.id);
+  const settling = isCommandBusy(busyKeys, "thread.settle", t.id);
+  const markingUnseen = isCommandBusy(busyKeys, "thread.markUnseen", t.id);
   const settleReason = unavailableReason(t, "thread.settle");
   const snoozeReason = unavailableReason(t, "thread.snooze");
+  const menuItems = deskThreadMenu(t).map((item) =>
+    item.id === "markUnseen" && markingUnseen ? { ...item, disabled: "Marking unseen…" } : item,
+  );
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const tabs = threadTabs(t);
+  const onTabsKeyDown = (e: KeyboardEvent) => {
+    const idx = tabs.indexOf(tab as (typeof tabs)[number]);
+    const next = stepTabIndex(tabs.length, idx < 0 ? 0 : idx, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setTab(tabs[next]);
+    tabsRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")?.[next]?.focus();
+  };
   return (
     <section class="th" onMouseDown={p.onFocusZone}>
       <div class="thh">
@@ -135,8 +157,8 @@ export function ThreadPane(p: ThreadPaneProps) {
           <ThreadHeavyChip t={t} />
           <div class="acts">
             {st === "failed" && (
-              <button class="btn" disabled={!isAvailable(t, "thread.retry")} title={unavailableReason(t, "thread.retry") ?? "Retry (r)"} onClick={() => p.onRun("thread.retry")}>
-                Retry <kbd>r</kbd>
+              <button class={`btn${retrying ? " busy" : ""}`} disabled={!isAvailable(t, "thread.retry") || retrying} aria-busy={retrying || undefined} title={retrying ? "Retrying…" : (unavailableReason(t, "thread.retry") ?? "Retry (r)")} onClick={() => p.onRun("thread.retry")}>
+                {retrying ? "Retrying…" : <>Retry <kbd>r</kbd></>}
               </button>
             )}
             {(() => {
@@ -144,19 +166,19 @@ export function ThreadPane(p: ThreadPaneProps) {
               const act = t.pinnedAt ? "thread.unpin" : "thread.pin";
               const why = unavailableReason(t, act);
               return (
-                <button class={`btn pinb${t.pinnedAt ? " on" : ""}`} aria-pressed={!!t.pinnedAt} aria-label={t.pinnedAt ? "Unpin" : "Pin"} disabled={!!why} title={why ?? (t.pinnedAt ? "Unpin" : "Pin: keep it on top of the list")} onClick={() => p.onRun(act)}>
+                <button class={`btn pinb${t.pinnedAt ? " on" : ""}${pinning ? " busy" : ""}`} aria-pressed={!!t.pinnedAt} aria-busy={pinning || undefined} aria-label={t.pinnedAt ? "Unpin" : "Pin"} disabled={!!why || pinning} title={pinning ? (t.pinnedAt ? "Unpinning…" : "Pinning…") : (why ?? (t.pinnedAt ? "Unpin" : "Pin: keep it on top of the list"))} onClick={() => p.onRun(act)}>
                   {PIN_ICON}
                 </button>
               );
             })()}
-            <button class="btn" disabled={!!snoozeReason} title={snoozeReason ?? "Snooze (s)"} onClick={p.onSnooze}>
-              Snooze <kbd>s</kbd>
+            <button class={`btn${snoozing ? " busy" : ""}`} disabled={!!snoozeReason || snoozing} aria-busy={snoozing || undefined} title={snoozing ? "Snoozing…" : (snoozeReason ?? "Snooze (s)")} onClick={p.onSnooze}>
+              {snoozing ? "Snoozing…" : <>Snooze <kbd>s</kbd></>}
             </button>
-            <button class="btn" disabled={!!settleReason} title={settleReason ?? (t.running ? "Settle now and stop the run (e)" : "Settle now (e)")} onClick={() => p.onRun("thread.settle")}>
-              Settle <kbd>e</kbd>
+            <button class={`btn${settling ? " busy" : ""}`} disabled={!!settleReason || settling} aria-busy={settling || undefined} title={settling ? "Settling…" : (settleReason ?? (t.running ? "Settle now and stop the run (e)" : "Settle now (e)"))} onClick={() => p.onRun("thread.settle")}>
+              {settling ? "Settling…" : <>Settle <kbd>e</kbd></>}
             </button>
             {/* V0.one-action-list: the buttons above are DESK_HEADER_BUTTONS; the ⋯ menu holds the rest of the thread's actions */}
-            {p.onAction && <ThreadMenu items={deskThreadMenu(t)} onPick={p.onAction} />}
+            {p.onAction && <ThreadMenu items={menuItems} onPick={p.onAction} />}
           </div>
         </div>
         <div class="chips">
@@ -185,10 +207,10 @@ export function ThreadPane(p: ThreadPaneProps) {
             onShowPreviews={() => setTab("conv")}
           />
         </div>
-        <div class="tabs" role="tablist">
+        <div class="tabs" role="tablist" ref={tabsRef} onKeyDown={onTabsKeyDown}>
           <SlideMark under at={tab} />
-          {threadTabs(t).map((k) => (
-            <button key={k} class={tab === k ? "on" : ""} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+          {tabs.map((k) => (
+            <button key={k} type="button" class={tab === k ? "on" : ""} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)}>
               {tabLabel(t, k)}
             </button>
           ))}
@@ -236,7 +258,7 @@ interface ThreadTabBodyProps {
   now: number;
   onAtEnd(atEnd: boolean): void;
   /** Loads older events; absent when the start of the thread is loaded. */
-  onEarlier?: () => void;
+  onEarlier?: () => unknown;
   /** a thread command on this thread */
   run(action: string, args?: Record<string, unknown>): unknown;
   send(args: SendArgs): Promise<boolean>;
@@ -304,9 +326,12 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
   const btn = useRef<HTMLButtonElement>(null);
   const entries = menuEntries(items);
   useKeepMenuFocus(ref);
+  // V0.board-menu-focus: move focus to the first enabled item synchronously in the commit that opens the menu.
+  useLayoutEffect(() => {
+    if (open) ref.current?.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
     const away = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -319,9 +344,9 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
     if (a) onPick(a);
   };
   const onKey = (e: KeyboardEvent) => {
-    // The menu owns its keys: the inbox shortcuts must not act while it has focus.
+    if (!shouldStopMenuKey(open)) return;
+    // The open menu owns its keys: the inbox shortcuts must not act while it is open.
     e.stopPropagation();
-    if (!open) return;
     const els = [...(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])") ?? [])];
     const i = els.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
@@ -343,17 +368,13 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
       <button ref={btn} class="btn tmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More actions" onClick={() => setOpen(!open)}>
         ⋯
       </button>
-      {open && (
-        <div class="tmenu-l" role="menu" aria-label="Thread actions">
-          <MenuRows items={entries} onPick={(it) => run(it.id)} />
-        </div>
-      )}
+      {open && <MenuDrop label="Thread actions" items={entries} onPick={(it) => run(it.id)} />}
     </div>
   );
 }
 
 /** The PR tab (V0.43, V0.multi-pr). */
-function PrTab({ t, prs, pr, onSelect, now, onSend, onDismiss, onChanges, phone }: { t: Thread; prs: PullRequest[]; pr: PullRequest | null; onSelect(url: string): void; now: number; onSend(text: string): Promise<boolean>; onDismiss(url: string): void; onChanges(): void; phone?: boolean }) {
+function PrTab({ t, prs, pr, onSelect, now, onSend, onDismiss, onChanges, phone }: { t: Thread; prs: PullRequest[]; pr: PullRequest | null; onSelect(url: string): void; now: number; onSend(text: string): Promise<boolean>; onDismiss(url: string): unknown; onChanges(): void; phone?: boolean }) {
   if (!pr) return <div class="pane-note">No pull request is linked to this thread.</div>;
   return <PrView key={t.id} t={t} prs={prs} pr={pr} onSelect={onSelect} now={now} onSend={onSend} onDismiss={onDismiss} onChanges={onChanges} phone={phone} />;
 }

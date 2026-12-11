@@ -4,7 +4,8 @@
 import type { RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { anchorMoved, entryForKey, type MenuEntry, type MenuItem } from "./menu.ts";
+import { anchorMoved, entryForKey, shouldStopMenuKey, type MenuEntry, type MenuItem } from "./menu.ts";
+export { shouldStopMenuKey };
 import { useEnterExit } from "./motion-ui.tsx";
 
 const ENTRY = "[role=menuitem]:not([aria-disabled=true])";
@@ -42,22 +43,37 @@ export function useKeepMenuFocus(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+function restoreMenuFocus(anchor?: Element | null, prev?: HTMLElement | null) {
+  if (anchor instanceof HTMLElement && anchor.isConnected && (anchor.tabIndex >= 0 || anchor.matches("button,a[href],input,select,textarea,[tabindex]"))) {
+    anchor.focus();
+    return;
+  }
+  if (prev && prev.isConnected && prev !== document.body) prev.focus();
+}
+
 /** anchor: the element the menu was opened on; a scroll closes the menu only when it moves that element. */
 export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; /** V0.lens-quiet: the menu's name for a screen reader */ label?: string; cls?: string; onPick(it: MenuItem): void; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-  useEnterExit(ref, "menu");
+  const prevFocus = useRef<HTMLElement | null>(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
+  const [pos, setPos] = useState({ left: x, top: y, origin: "top left" });
   useKeepMenuFocus(ref);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    const flipX = x + r.width > window.innerWidth - 4;
+    const flipY = y + r.height > window.innerHeight - 4;
     const left = Math.max(4, Math.min(x, window.innerWidth - r.width - 4));
-    const top = y + r.height > window.innerHeight - 4 ? Math.max(4, y - r.height) : y;
-    setPos({ left, top });
+    const top = flipY ? Math.max(4, y - r.height) : y;
+    const origin = `${flipY ? "bottom" : "top"} ${flipX ? "right" : "left"}`;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    el.style.transformOrigin = origin;
+    setPos({ left, top, origin });
     // V0.lens-quiet: a menu with a chosen entry (the lens and project menus) opens on it.
     (el.querySelector<HTMLElement>("[role=menuitem][aria-current=true]") ?? el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"))?.focus();
   }, [x, y]);
+  useEnterExit(ref, "menu");
   /* eslint-disable react-hooks/exhaustive-deps -- the menu's listeners are set once, for the menu's life; the anchor's place when it opened (top0) is what a scroll is measured against */
   useEffect(() => {
     const away = (e: Event) => {
@@ -88,6 +104,7 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
+      restoreMenuFocus(anchor, prevFocus.current);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = list.length;
@@ -103,7 +120,7 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
   // V0.menu-portal: the menu is drawn in <body>, not where it was opened. The inbox and the thread header are each a
   // stacking context (z-index 1), so a menu drawn inside the inbox went under the thread pane's header.
   return createPortal(
-    <div class={`ctxm${cls ? " " + cls : ""}`} ref={ref} role="menu" aria-label={label} style={{ left: `${pos.left}px`, top: `${pos.top}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`ctxm${cls ? " " + cls : ""}`} ref={ref} role="menu" aria-label={label} style={{ left: `${pos.left}px`, top: `${pos.top}px`, transformOrigin: pos.origin }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       <MenuRows items={items} onPick={onPick} />
     </div>,
     document.body,
@@ -134,11 +151,22 @@ export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: Men
   );
 }
 
+/** Animated dropdown panel shared by ThreadMenu and MoreMenu (enter + exit via compositor-only useEnterExit). */
+export function MenuDrop({ label, items, onPick }: { label: string; items: MenuEntry[]; onPick(it: MenuItem): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEnterExit(ref, "menu");
+  return (
+    <div ref={ref} class="tmenu-l" role="menu" aria-label={label}>
+      <MenuRows items={items} onPick={onPick} />
+    </div>
+  );
+}
+
 /** V0.board-view: a ⋯ button that opens a menu of its own entries under it (a change card's Refresh now, Done, End
  *  change…). The thread header's ⋯ (thread.tsx `ThreadMenu`) behaves the same: click or Enter opens it, the arrows move,
  *  Esc closes it and gives the focus back to the button, a click outside closes it. The phone taps the same button; its
  *  touch size is in changes.css. */
-export function MoreMenu({ items, onPick, label }: { items: MenuEntry[]; onPick(id: string): void; label: string }) {
+export function MoreMenu({ items, onPick, label, busy = false }: { items: MenuEntry[]; onPick(id: string): void; label: string; busy?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -162,8 +190,8 @@ export function MoreMenu({ items, onPick, label }: { items: MenuEntry[]; onPick(
     onPick(id);
   };
   const onKey = (e: KeyboardEvent) => {
-    e.stopPropagation(); // the inbox keys must not act while the menu has focus
-    if (!open) return;
+    if (!shouldStopMenuKey(open)) return;
+    e.stopPropagation(); // the inbox keys must not act while the menu is open
     const els = [...(ref.current?.querySelectorAll<HTMLElement>(ENTRY) ?? [])];
     const i = els.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
@@ -178,14 +206,10 @@ export function MoreMenu({ items, onPick, label }: { items: MenuEntry[]; onPick(
   };
   return (
     <div class="tmenu mmenu" ref={ref} onKeyDown={onKey}>
-      <button ref={btn} type="button" class="btn mmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+      <button ref={btn} type="button" class={`btn mmenu-b${busy ? " busy" : ""}`} disabled={busy} aria-busy={busy || undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
         ⋯
       </button>
-      {open && (
-        <div class="tmenu-l" role="menu" aria-label={label}>
-          <MenuRows items={items} onPick={(it) => run(it.id)} />
-        </div>
-      )}
+      {open && <MenuDrop label={label} items={items} onPick={(it) => run(it.id)} />}
     </div>
   );
 }

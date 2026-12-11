@@ -9,6 +9,7 @@
 // under it), and it shows only for the owner's own pointer or focus, never for something that arrives by itself.
 
 import { anchorGone } from "./popover.ts";
+import { reducedMotion } from "./motion-ui.tsx";
 import { CLOSE_GRACE, OPEN_DELAY, isWarm, placeTip, sameWords, splitTip } from "./tooltip.ts";
 
 /** True when the element, or a part of it, is cut off: its text ends in an ellipsis or is clamped to fewer lines. */
@@ -51,6 +52,7 @@ export function installTooltips(doc: Document = document) {
   let shownText = "";
   let openTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
+  let hideAnim: Animation | null = null;
   let lastAt = 0; // when a tooltip was last shown or closed, for the warm start
   let pressedOn: Element | null = null; // a press closes the tooltip until the pointer leaves that element
   let pointer = "mouse";
@@ -143,6 +145,11 @@ export function installTooltips(doc: Document = document) {
     const again = shownFor !== null;
     shownFor = el;
     shownText = "";
+    if (hideAnim) {
+      hideAnim.cancel();
+      hideAnim = null;
+    }
+    tip.classList.remove("leaving");
     tip.dataset.instant = again || isWarm(lastAt, performance.now()) ? "1" : "";
     if (!tip.classList.contains("on")) {
       tip.classList.add("on");
@@ -158,6 +165,16 @@ export function installTooltips(doc: Document = document) {
     place();
     lastAt = performance.now();
   };
+  const closePopover = () => {
+    tip.classList.remove("leaving");
+    if (usePopover) {
+      try {
+        (tip as HTMLElement & { hidePopover(): void }).hidePopover();
+      } catch {
+        /* already closed */
+      }
+    }
+  };
   const hide = () => {
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
@@ -165,12 +182,22 @@ export function installTooltips(doc: Document = document) {
     shownFor = null;
     shownText = "";
     tip.classList.remove("on");
-    if (usePopover) {
-      try {
-        (tip as HTMLElement & { hidePopover(): void }).hidePopover();
-      } catch {
-        /* already closed */
-      }
+    if (hideAnim) {
+      hideAnim.cancel();
+      hideAnim = null;
+    }
+    if (!reducedMotion() && typeof tip.animate === "function") {
+      tip.classList.add("leaving");
+      const a = tip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: "ease-in", fill: "forwards" });
+      hideAnim = a;
+      const done = () => {
+        if (hideAnim !== a) return;
+        hideAnim = null;
+        closePopover();
+      };
+      a.finished.then(done, done);
+    } else {
+      closePopover();
     }
     lastAt = performance.now();
   };

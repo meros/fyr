@@ -9,7 +9,8 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { ghostOf, reducedMotion } from "./motion-ui.tsx";
 import { frameMs, LIST_SPRING, unitPath } from "./motion.ts";
 import { ENTER_MS, EXIT_MS, FILTER_EXIT_MS, planLayout, type Plan, type Snap } from "./list-motion.ts";
-import { anchorRow } from "./still-list.ts";
+import { anchorRow, washVarForSection } from "./still-list.ts";
+export { washVarForSection };
 
 const LIST = ".list, .m-list";
 const EASE = "cubic-bezier(.2,.8,.2,1)";
@@ -107,7 +108,11 @@ function measure(open: string | null): Mark | null {
 // ---- playing the plan ----
 
 const raised = () => getComputedStyle(document.documentElement).getPropertyValue("--raised").trim() || "#fff";
-const wash = () => getComputedStyle(document.documentElement).getPropertyValue("--beam-wash").trim() || "rgba(232,150,15,.15)";
+
+const wash = (section: string | undefined) => {
+  const prop = washVarForSection(section);
+  return getComputedStyle(document.documentElement).getPropertyValue(prop).trim() || (prop === "--beam-wash" ? "rgba(232,150,15,.15)" : "rgba(0,0,0,.06)");
+};
 
 function playMove(el: HTMLElement, dy: number, delay: number): Animation {
   return el.animate(
@@ -123,7 +128,7 @@ function lift(el: HTMLElement, delay: number): void {
   const a = el.animate([{ boxShadow: "0 1px 2px rgba(0,0,0,.06)" }, { boxShadow: "0 8px 22px rgba(0,0,0,.14)", offset: 0.3 }, { boxShadow: "0 0 0 rgba(0,0,0,0)" }], { id: "lm-lift", duration: LIST_MS, delay, easing: "ease-out" });
   const done = () => el.classList.remove("lm-lift");
   a.finished.then(done, done);
-  const w = wash();
+  const w = wash(el.dataset.sec);
   el.animate([{ backgroundColor: base }, { backgroundColor: w, offset: 0.12 }, { backgroundColor: w, offset: 0.3 }, { backgroundColor: base }], { id: "lm-wash", duration: WASH_MS, delay: delay + LIST_MS * 0.45, easing: "linear" });
 }
 
