@@ -121,8 +121,19 @@ func (e *Engine) dropSlot(id string) bool {
 	e.mu.Lock()
 	delete(e.load.slotIdle, id)
 	delete(e.load.jobThawed, id)
+	_, exists := e.threads[id]
 	e.mu.Unlock()
-	return e.Slots.Release(id)
+	if !exists {
+		return e.Slots.Release(id) // gone: its place in the queue goes too
+	}
+	// V0.held-call-keeps-place: only the admission goes. A thread that also
+	// waits in the queue (a held call that waits to grow, or one refused with
+	// its place kept) keeps that place; on 11 Dec the sweep took it with the
+	// admission, and nothing ever woke the thread.
+	gave := e.Slots.Take(id)
+	e.Slots.Fill()
+	e.syncSlotQueue()
+	return gave
 }
 
 // syncSlotQueue brings the threads' records in line with the pool's queue

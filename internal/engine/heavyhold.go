@@ -109,6 +109,20 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 				r = r2
 			default:
 			}
+			if !e.waitsSomewhere(c.Thread) {
+				// V0.held-call-keeps-place: its place went while it was held
+				// (an earlier sweep took it); the refusal says the place is
+				// kept, so the call asks for it again first.
+				r2, _ := e.heavyGate(c)
+				if r2 == "" {
+					e.clearOwed(c.Thread)
+					return HeavyAnswer{Note: e.waitedNote(start, why)}
+				}
+				r = r2
+				if !e.waitsSomewhere(c.Thread) {
+					log.Printf("guard: hold cap thread=%s class=%q after %s: refused, and it waits nowhere", c.Thread, c.Class, limit)
+				}
+			}
 			log.Printf("guard: hold cap thread=%s class=%q after %s: refused, its place kept", c.Thread, c.Class, limit)
 			e.oweWake(c.Thread)
 			e.noteRefused(c)
