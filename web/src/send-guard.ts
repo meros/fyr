@@ -81,3 +81,36 @@ export function isCommandBusy(keys: ReadonlySet<string>, action: string, id?: st
   for (const k of keys) if (k.startsWith(prefix)) return true;
   return false;
 }
+
+/** V0.stop-after-send (1): how long Stop is held on a thread after a send from the composer. The unmeant Stop came
+ *  2.6 s after its send; a regretted send is read before it is stopped. */
+export const STOP_HOLD_MS = 4000;
+
+/** V0.stop-after-send: the time of each thread's last send, so the composer's Stop (both fronts) and Esc (desktop)
+ *  can hold off for a moment after it. One instance per page (`stopHold`); tests make their own. */
+export function createStopHold() {
+  const sentAt = new Map<string, number>();
+  const left = (id: string, now: number) => {
+    const at = sentAt.get(id);
+    return at === undefined ? 0 : Math.max(0, at + STOP_HOLD_MS - now);
+  };
+  return {
+    sent(id: string, now: number) {
+      sentAt.set(id, now);
+    },
+    /** ms until Stop comes back on the thread, 0 when it is free */
+    left,
+    held: (id: string, now: number) => left(id, now) > 0,
+  };
+}
+
+export const stopHold = createStopHold();
+
+/** The reason shown on a held Stop (desktop button's tooltip, phone's Send title) */
+export const STOP_HELD_REASON = "Just sent: Stop comes back in a moment";
+
+/** V0.stop-after-send (1): the phone's one button is Stop only while a run goes on, the field is empty and Stop is
+ *  not held; right after a send Send stays under the thumb. */
+export function phoneShowsStop(s: { running: boolean; empty: boolean; held: boolean }): boolean {
+  return s.running && s.empty && !s.held;
+}
