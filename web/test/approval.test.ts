@@ -75,7 +75,7 @@ test("decision.autoApproved builds a quiet note that folds with process work", (
 
 // SPEC 0.5 V0.approval-rule-suggest (3): the offer mirrors core.Project.SuggestsRule.
 test("ruleOffer offers the line after five allows in a row, until added, dismissed or already in the rules", () => {
-  const rule = "Allow `gh-local-mark review` with any further arguments when it runs alone (not chained, piped or redirected), only inside the sandbox.";
+  const rule = "Allow `gh-local-mark review` with any further arguments when it runs alone, optionally after one `cd` into the thread's folder or one of its worktrees (nothing else chained, piped or redirected), only inside the sandbox.";
   const d = { kind: "approval" as const, shape: { key: "gh-local-mark review", rule } };
   const p = (allows: number, closed?: "added" | "dismissed", approvalRules?: string) => ({ ruleTally: { "gh-local-mark review": { allows, closed } }, approvalRules });
   assert.equal(ruleOffer(d, p(RULE_SUGGEST_AFTER - 1)), null);

@@ -68,6 +68,50 @@ func TestApprovalShape(t *testing.T) {
 	}
 }
 
+// SPEC 0.5 V0.approval-rule-suggest (1): one leading cd into the thread's
+// folder or its worktrees is taken off before shaping; any other cd is not.
+func TestApprovalShapeCd(t *testing.T) {
+	const root, wt = "/src/acme", "/src/acme/.claude/worktrees/feat-x"
+	roots := []string{root, wt}
+	cmd := `cd /src/acme/.claude/worktrees/feat-x && gh-local-mark review '{"pr":12,"result":"pass","notes":"ran the suite"}'`
+	for _, c := range []struct {
+		in   map[string]any
+		want string
+	}{
+		{map[string]any{"command": cmd}, "gh-local-mark review"},
+		{map[string]any{"command": cmd, "BypassSandbox": true}, "gh-local-mark review +outside"},
+		{map[string]any{"command": "cd /src/acme; make test"}, "make test"},
+		{map[string]any{"command": "cd .claude/worktrees/feat-x && make test"}, "make test"},
+		{map[string]any{"command": "cd /src/acme/sub/ && make test"}, "make test"},
+		// Out of the folders, not plain, or more than one command after it.
+		{map[string]any{"command": "cd /etc && make test"}, ""},
+		{map[string]any{"command": "cd /src/acme-other && make test"}, ""},
+		{map[string]any{"command": "cd /src/acme/../other && make test"}, ""},
+		{map[string]any{"command": "cd $HOME && make test"}, ""},
+		{map[string]any{"command": "cd ~/x && make test"}, ""},
+		{map[string]any{"command": "cd /src/acme/* && make test"}, ""},
+		{map[string]any{"command": `cd "/src/acme" && make test`}, ""},
+		{map[string]any{"command": "cd /src/acme && make test && git push"}, ""},
+		{map[string]any{"command": "cd /src/acme && cd /src/acme && make test"}, ""},
+		{map[string]any{"command": "cd /src/acme || make test"}, ""},
+		{map[string]any{"command": "cd /src/acme"}, ""},
+	} {
+		key := ""
+		if s := ApprovalShape(c.in, roots...); s != nil {
+			key = s.Key
+		}
+		if key != c.want {
+			t.Errorf("%v: shape %q, want %q", c.in, key, c.want)
+		}
+	}
+	if ApprovalShape(map[string]any{"command": cmd}) != nil {
+		t.Fatal("with no folders, a cd has no shape")
+	}
+	if rule, _ := ShapeRule("gh-local-mark review"); !strings.Contains(rule, "optionally after one `cd` into the thread's folder or one of its worktrees") {
+		t.Fatalf("the line must say so: %q", rule)
+	}
+}
+
 // SPEC 0.5 V0.approval-rule-suggest (2, 3): five owner allows in a row offer
 // the line; a deny resets; Not this stops it; Add rule appends the line.
 func TestRuleTally(t *testing.T) {

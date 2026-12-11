@@ -69,6 +69,8 @@ type Context struct {
 	AutoJudge     bool
 	ProjectName   string
 	ProjectFolder string
+	// ThreadFolder is the thread's working folder (V0.approval-rule-suggest).
+	ThreadFolder  string
 	ThreadTitle   string
 	ThreadBranch  string
 	ThreadProfile string
@@ -78,6 +80,22 @@ type Context struct {
 	// Changes are the code changes the thread tracks (V0.approval-rules).
 	Changes  []Change
 	Messages []Message
+}
+
+// ShapeRoots are the folders a command may cd into and keep its shape
+// (V0.approval-rule-suggest): the thread's folder first, then the worktrees
+// of its changes.
+func (c Context) ShapeRoots() []string {
+	var out []string
+	if c.ThreadFolder != "" {
+		out = append(out, c.ThreadFolder)
+	}
+	for _, ch := range c.Changes {
+		if ch.Worktree != "" {
+			out = append(out, ch.Worktree)
+		}
+	}
+	return out
 }
 
 // Change is one code change a thread tracks, as the judge sees it
