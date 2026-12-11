@@ -887,6 +887,7 @@ type Project = { id: string; name: string; color: string; icon: Icon;
   agentSettle?: "chip" | "auto";   // how settle_request acts (V0.settle-request)
   toolApproval?: "ask" | "auto";   // per-project approval judge (V0.tool-approval-judge)
   approvalRules?: string;          // the owner's rules for the judge, at most 4000 characters (V0.approval-rules)
+  ruleTally?: Record<string, { allows: number; closed?: "added" | "dismissed" }>;   // the owner's allows in a row per command shape, this host's; from 5 Fyr offers a rule line (V0.approval-rule-suggest)
   quiet?: { from: string; to: string; days?: string[] }[];   // quiet hours (V0.46), at most 14 windows
   imageAt?: Time;                  // when image was set: a linked project shows its newest member's
   sharedAt?: Time;                 // stamps the values a link shares; the newest wins (decision 0034)
