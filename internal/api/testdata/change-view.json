@@ -54,6 +54,10 @@
     "main": "x"
   },
   "ciStale": "x",
+  "trainTold": {
+    "passed": "x",
+    "leftOut": "x"
+  },
   "pr": {
     "url": "x",
     "repo": "x",
