@@ -240,7 +240,7 @@ export function ThreadPane(p: ThreadPaneProps) {
       {showsDecision(tab) && !decision && dock && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={p.onRun} onShow={(id) => showCard(id, tab, setTab)} />}
       {showsDecision(tab) && decision && <DecisionCard d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.card} onCard={p.onCard} onAllow={p.onAllow} onRefresh={(change) => p.onRun("change.refresh", { change })} onSubmitAsk={p.onSubmitAsk} onCancelAsk={p.onCancelAsk} pr={prForEffect(t, decision)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />}
       <WaitsStrip t={t} onCancel={(rule) => p.onRun("thread.cancelWait", { rule })} onSnooze={(rule) => p.onRun("thread.snoozeUntilWait", { rule })} />
-      <Composer key={t.id} t={t} now={p.now} onSend={(a) => sendFrom(tab, a, p.onSend, setTab)} onInterrupt={() => p.onRun("thread.interrupt")} onRestart={() => p.onRun("thread.restart")} answer={composerAnswers(tab) ? p.answerField : null} peers={p.quotaPeers} onHandover={p.onHandover} />
+      <Composer key={t.id} t={t} now={p.now} onSend={(a) => sendFrom(tab, a, p.onSend, setTab)} onInterrupt={(via) => p.onRun("thread.interrupt", { via })} onRestart={() => p.onRun("thread.restart")} answer={composerAnswers(tab) ? p.answerField : null} peers={p.quotaPeers} onHandover={p.onHandover} />
     </section>
   );
 }
