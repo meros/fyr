@@ -87,6 +87,10 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$c/Resources/fyr.icns"
 
+# Menu-bar template icon from the lighthouse silhouette (alpha mask).
+sips -z 18 18 "$root/web/assets/icons/badge-96.png" --out "$c/Resources/MenuIcon.png" >/dev/null
+sips -z 36 36 "$root/web/assets/icons/badge-96.png" --out "$c/Resources/MenuIcon@2x.png" >/dev/null
+
 xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<<"$1"; }
 replaces_xml=""
 for l in $replaces; do replaces_xml="$replaces_xml<string>$(xml "$l")</string>"; done

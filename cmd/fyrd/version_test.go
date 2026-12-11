@@ -15,4 +15,10 @@ func TestVersionLine(t *testing.T) {
 	if got := versionLine(); got != "fyrd v1.0.0-rc.1 (build 0123456789ab)" {
 		t.Errorf("version: %q", got)
 	}
+	if got := fyrdVersionOutput(true); got != "fyrd v1.0.0-rc.1 (build 0123456789ab)" {
+		t.Errorf("tty version: %q", got)
+	}
+	if got := fyrdVersionOutput(false); got != "0123456789ab" {
+		t.Errorf("pipe version: %q", got)
+	}
 }

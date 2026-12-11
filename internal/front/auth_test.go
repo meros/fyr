@@ -173,3 +173,22 @@ func TestV130FyrLocalhostPassesTheGuard(t *testing.T) {
 		t.Fatalf("fyr.localhost: %d", resp.StatusCode)
 	}
 }
+
+func TestSignInPagesHaveDarkModeUpdatedCopyAndRetry(t *testing.T) {
+	t.Parallel()
+	for name, page := range map[string]string{"oncePage": oncePage, "signedOutPage": signedOutPage} {
+		for _, want := range []string{"#f9f6f1", "#161412", "prefers-color-scheme:dark", "color-scheme"} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s missing %q", name, want)
+			}
+		}
+	}
+	if strings.Contains(signedOutPage, "Settings, Devices, Approve") {
+		t.Error("signedOutPage still has stale Settings, Devices, Approve copy")
+	}
+	for _, want := range []string{"Settings → Sign-in", `id="cmd"`, `"fyr device approve " + formatted`, ".catch(", "Get a new code"} {
+		if !strings.Contains(signedOutPage, want) {
+			t.Errorf("signedOutPage missing %q", want)
+		}
+	}
+}

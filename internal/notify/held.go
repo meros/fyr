@@ -198,7 +198,15 @@ func (q *Queue) saveLocked() error {
 // answer first.
 var summaryOrder = []string{"asking", "failed", "blocked", "done"}
 
-// Counts is a summary's text: "3 done, 1 asking" in summaryOrder, "" for
+// summaryLabel maps internal attention state names to user-facing words.
+var summaryLabel = map[string]string{
+	"asking":  "asking",
+	"failed":  "failed",
+	"blocked": "blocked",
+	"done":    "finished",
+}
+
+// Counts is a summary's text: "1 asking, 3 finished" in summaryOrder, "" for
 // none. A state not in summaryOrder is not counted.
 func Counts(states []string) string {
 	n := map[string]int{}
@@ -208,7 +216,11 @@ func Counts(states []string) string {
 	var parts []string
 	for _, s := range summaryOrder {
 		if n[s] > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", n[s], s))
+			label := summaryLabel[s]
+			if label == "" {
+				label = s
+			}
+			parts = append(parts, fmt.Sprintf("%d %s", n[s], label))
 		}
 	}
 	return strings.Join(parts, ", ")

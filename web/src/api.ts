@@ -85,6 +85,8 @@ export interface Api {
   start(h: ApiHandlers): void;
   /** Close the stream and drop the page listeners `start` added (the App's effect cleanup). */
   stop(): void;
+  /** Drop any backoff wait and open a fresh stream immediately. */
+  reconnect?(): void;
   /** A host's command (decision 0031: the host is named in the path, never in `args`). `host` is its install id. */
   command(host: HostId, action: string, threadId?: string, args?: Record<string, unknown>): Promise<CommandReply>;
   /** The front's own commands (front.projectOrder {ids}, front.hostOrder {ids}, front.hostId {host}, front.hostMark). */
@@ -275,6 +277,11 @@ function createHttpApi(): Api {
   let backoff = 500;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
+  let connState: Conn = "connecting";
+  const setConnState = (c: Conn) => {
+    connState = c;
+    handlers?.conn(c);
+  };
   /** The front's hosts as last read or sent (a `hosts` frame): who a frame's host id is, and who is reachable. */
   let front: FrontState | null = null;
   const hostsNow = () => front?.hosts ?? [];
@@ -329,7 +336,7 @@ function createHttpApi(): Api {
     if (!handlers) return;
     const h = handlers;
     const gen = ++generation;
-    h.conn("connecting");
+    setConnState("connecting");
     es = new EventSource(frontPath("/stream"));
     const frame = <T,>(m: Event): T | null => {
       try {
@@ -348,7 +355,7 @@ function createHttpApi(): Api {
         if (checkBuild(dto.buildId)) return;
         backoff = 500;
         h.state(dto);
-        h.conn("live");
+        setConnState("live");
       } catch {
         if (gen === generation) retry();
       }
@@ -423,14 +430,23 @@ function createHttpApi(): Api {
   const retry = () => {
     es?.close();
     es = null;
-    handlers?.conn("offline");
+    setConnState("offline");
     if (timer) clearTimeout(timer);
-    const wait = backoff;
+    // Jitter (±20 %) prevents synchronized retry bursts when multiple tabs wake together.
+    const wait = Math.max(250, Math.round(backoff * (0.8 + Math.random() * 0.4)));
     backoff = Math.min(backoff * 2, 15000);
     timer = setTimeout(() => {
       timer = null;
       connect();
     }, wait);
+  };
+
+  const reconnectNow = (force = false) => {
+    if (!handlers) return;
+    if (!force && connState === "live" && es) return;
+    closeStream();
+    backoff = 500;
+    connect();
   };
 
   const postJson = async (path: string, body: unknown): Promise<PushReply> => {
@@ -455,6 +471,10 @@ function createHttpApi(): Api {
     backoff = 500; // the page was away, not failing: the wait of the failures before it does not apply
     connect();
   };
+  const onOnline = () => reconnectNow(false);
+  const onVisibilityChange = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "visible") reconnectNow(false);
+  };
 
   const post = async (path: string, action: string, threadId: string | undefined, args: Record<string, unknown> | undefined): Promise<CommandReply> => {
     // One commandId for every try: the host applies it once (I7), so a restart during a deploy is ridden out
@@ -474,7 +494,9 @@ function createHttpApi(): Api {
         }
       },
       undefined,
-      () => handlers?.conn("connecting"),
+      () => {
+        if (connState !== "offline") setConnState("connecting");
+      },
     );
     return gaveUp ? { ok: false, error: "Fyr is restarting or not reachable; try again in a moment" } : reply;
   };
@@ -529,6 +551,10 @@ function createHttpApi(): Api {
       if (typeof window !== "undefined") {
         window.addEventListener("pagehide", onPageHide);
         window.addEventListener("pageshow", onPageShow);
+        window.addEventListener("online", onOnline);
+      }
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", onVisibilityChange);
       }
     },
     stop() {
@@ -538,7 +564,14 @@ function createHttpApi(): Api {
       if (typeof window !== "undefined") {
         window.removeEventListener("pagehide", onPageHide);
         window.removeEventListener("pageshow", onPageShow);
+        window.removeEventListener("online", onOnline);
       }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
+    },
+    reconnect() {
+      reconnectNow(true);
     },
     async command(host, action, threadId, args) {
       // The host knows its own ids: the refs of its records go out bare, and the ids in the reply come back as refs.

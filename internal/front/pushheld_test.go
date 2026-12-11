@@ -72,7 +72,7 @@ func TestQuietHoursEndWithOneSummary(t *testing.T) {
 	}
 	f.flushHeld(end)
 	got := p.take()
-	if len(got) != 1 || got[0].Title != "Acme" || got[0].Body != "1 asking, 2 done" || got[0].ThreadID != "" || got[0].State != "summary" {
+	if len(got) != 1 || got[0].Title != "Acme" || got[0].Body != "1 asking, 2 finished" || got[0].ThreadID != "" || got[0].State != "summary" {
 		t.Fatalf("summary: %+v", got)
 	}
 	f.flushHeld(end.Add(time.Minute))
@@ -130,7 +130,7 @@ func TestAwayBatch(t *testing.T) {
 		t.Fatalf("batch early: %+v", got)
 	}
 	f.flushHeld(now.Add(notify.BatchEvery + time.Second))
-	if got := p.take(); len(got) != 1 || got[0].Title != "Fyr" || got[0].Body != "1 blocked, 2 done" || got[0].ThreadID != "" {
+	if got := p.take(); len(got) != 1 || got[0].Title != "Fyr" || got[0].Body != "1 blocked, 2 finished" || got[0].ThreadID != "" || got[0].State != "summary" {
 		t.Fatalf("batch: %+v", got)
 	}
 
