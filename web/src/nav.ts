@@ -2,7 +2,7 @@
 // Each screen has a URL; a sheet adds an entry without changing the URL, so Back closes the sheet,
 // then the thread. A thread opened from a deep link (a push) gets an inbox entry under it.
 
-import { parsePage, pageUrl, type PageId } from "./settings/settings-nav.ts";
+import { parsePage, pageUrl, type PageId, type PageRef } from "./settings/settings-nav.ts";
 
 /** V0.119: Settings is the nav screen (no page), a page, or a page's sub-page (a provider, Add provider, a project). */
 export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "project"; id: string } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia: the section of a host's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" };
@@ -148,4 +148,13 @@ export function listenPopState(
   };
   target.addEventListener("popstate", onPop);
   return () => target.removeEventListener("popstate", onPop);
+}
+
+/** V0.119 phone: a Settings page is a screen; a project is its own screen. New project
+ *  (V0.settings-ia) and a project group's pages (`group/new`, `group/<id>`, V0.phone-group-route)
+ *  are Settings sub-pages, not project ids. */
+export function phoneSettingsScreen(r: PageRef | null): Screen {
+  if (!r) return { name: "settings" };
+  if (r.page === "projects" && r.sub && r.sub !== "new" && !r.sub.startsWith("group/")) return { name: "project", id: r.sub };
+  return { name: "settings", page: r.page, ...(r.sub ? { sub: r.sub } : {}), ...(r.host ? { host: r.host } : {}), ...(r.focus ? { focus: r.focus } : {}) };
 }

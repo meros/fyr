@@ -6,7 +6,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { type PageRef } from "./settings/settings-nav.ts";
 import { type UndNav } from "./undeclared-ctx.tsx";
 import { type PhoneActions } from "./phone.tsx";
-import { backTarget, listenPopState, type Nav } from "./nav.ts";
+import { backTarget, listenPopState, phoneSettingsScreen } from "./nav.ts";
 import { seedPhoneHistory } from "./back-layer.ts";
 import { navTransition } from "./native.ts";
 import { settleRun } from "./actions.ts";
@@ -78,9 +78,6 @@ export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "t
     create,
   };
 
-  /** V0.119 phone: a Settings page is a screen; a project is its own screen; going to the level above goes Back. */
-  const phoneSettingsScreen = (r: PageRef | null): Nav["screen"] =>
-    r?.page === "projects" && r.sub && r.sub !== "new" /* V0.settings-ia: New project is a Settings sub-page */ ? { name: "project", id: r.sub } : r ? { name: "settings", page: r.page, ...(r.sub ? { sub: r.sub } : {}), ...(r.host ? { host: r.host } : {}), ...(r.focus ? { focus: r.focus } : {}) } : { name: "settings" };
   const phoneSettingsGo = (r: PageRef | null) => {
     const screen = phoneSettingsScreen(r);
     if (screen.name === "project") return navGo({ screen, sheet: null });
