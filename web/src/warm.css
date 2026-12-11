@@ -29,7 +29,8 @@
 /* one disabled look: waiting, not a grey slab */
 .btn:not(.ui-btn)[disabled]{color:var(--ink-faint);box-shadow:none;background:transparent}
 .btn:not(.ui-btn)[disabled] kbd{opacity:.7}
-.m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{opacity:1;background:color-mix(in srgb,var(--ink) 6%,var(--raised));border-color:var(--line);color:var(--ink-faint);box-shadow:none}
+/* a disabled primary is a shallow well: it sits in, where a live one stands out */
+.m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{opacity:1;background:var(--sunken);border-color:transparent;color:var(--ink-faint);box-shadow:inset 0 1px 2px rgba(var(--shade),.06)}
 .btn:not(.ui-btn).p[disabled] kbd{color:var(--ink-faint);border-color:var(--line)}
 .fld input,.fld select,.fld textarea{border-color:var(--line);border-radius:var(--ui-radius-s)}
 .fld :is(input,select,textarea):focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 4px var(--harbour-tint)}
@@ -42,8 +43,8 @@
 .dlg{border-color:var(--line);border-radius:var(--ui-radius-l)}
 .dh{height:52px;padding:0 10px 0 20px;font-size:var(--fs-15)}
 .dh .x{border-radius:var(--ui-radius-s)}
-.dh .x:focus-visible{outline:0;box-shadow:0 0 0 3px var(--harbour-tint)}
-.dlg :focus-visible{outline-color:var(--harbour-border);outline-offset:2px}
+.dh .x:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
+.dlg :focus-visible{outline-color:var(--harbour);outline-offset:2px}
 
 /* Thread header: chips are outlines; only the state and the PR keep a fill (desktop and phone alike) */
 .tt{letter-spacing:-.02em}
@@ -54,7 +55,7 @@
 
 /* Conversation: the owner's messages on the right, the agent's replies on the left, one bubble per reply. Its
    process notes, tool lines and run summaries stay plain: they are the agent working, not talking. */
-.you{border-radius:18px 18px 6px 18px;padding:10px 14px;background:var(--beam-wash);border:1px solid var(--beam-tint)}
+.you{border-radius:18px 18px 6px 18px;padding:10px 14px;background:var(--beam-wash);border:1px solid var(--beam-tint);box-shadow:0 1px 2px rgba(var(--shade),.05)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .you{background:color-mix(in srgb,var(--ink) 7%,var(--raised));border-color:var(--line)}}
 :root[data-theme="dark"] .you{background:color-mix(in srgb,var(--ink) 7%,var(--raised));border-color:var(--line)}
 .msgw:not(.proc){width:fit-content;max-width:min(720px,82%);padding:12px 16px;border-radius:18px 18px 18px 6px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--lift-1);--knock:var(--raised)}
@@ -65,8 +66,8 @@
 /* touch: Copy is a quiet foot inside the bubble (outside it, it would paint past the entry's clipped box) */
 @media (hover:none){.msgw:not(.proc)>.msgcp{margin:2px -8px -6px auto;border:0;background:none;color:var(--ink-faint)}}
 .fromthread{border-left-width:1px;border-left-color:var(--line);border-radius:18px 18px 18px 6px;box-shadow:var(--lift-1)}
-/* code wells are a step from the card, never darker than the page */
-.msgw:not(.proc) .md pre,.runc-cmd:not(.ui-code),.runc-out:not(.ui-code),.appr pre.appr-cmd:not(.ui-code){background:color-mix(in srgb,var(--ink) 5%,var(--raised))}
+/* code wells are warm, a step under the card */
+.msgw:not(.proc) .md pre,.runc-cmd:not(.ui-code),.runc-out:not(.ui-code),.appr pre.appr-cmd:not(.ui-code){background:color-mix(in srgb,var(--sunken) 75%,var(--raised))}
 .act{border-radius:var(--r-m)}
 .nstep:not(.ui-badge){border-color:var(--line);box-shadow:var(--lift-1)}
 .nstep.run>span[aria-hidden]{margin-right:4px;color:var(--ink-faint)}
@@ -74,10 +75,9 @@
 /* Cards: the question, the Run card. No coloured left edge: the header and the result line say the state. */
 .ask:not(.ui-card){border-color:var(--line);border-radius:var(--r-l);box-shadow:var(--lift-2)}
 .ah:not(.ui-card-h){padding:10px 16px}
-.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom:1px solid var(--beam-tint)}
+.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom:1px solid var(--beam-tint);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent)}
 .ab:not(.ui-card-b){padding:12px 16px 14px}
 .op:not(.ui-opt){height:auto;min-height:56px;grid-template-rows:auto auto;row-gap:2px;align-content:center;padding:10px 12px;border-radius:var(--r-m);border-color:var(--line);background:var(--raised)}
-.op:not(.ui-opt):hover:not(.on){box-shadow:var(--lift-1)}
 .op .d:empty{display:none}
 .m-ask:not(.ui-card){border-top-color:var(--line)}
 .runc:not(.ui-card),.runc.ok:not(.ui-card),.runc.failed:not(.ui-card),.runc.running:not(.ui-card){max-width:min(720px,82%);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--lift-1)}
@@ -86,14 +86,8 @@
 .dl.pk{box-shadow:none}
 .cmp{border-color:var(--line);border-radius:var(--ui-radius-l);box-shadow:var(--lift-2)}
 
-/* Home: one primary action (the first card's), the rest outlined; tiles and numbers lift instead of framing */
-.st-mv,.st-mv:hover{border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--lift-1)}
-.st-mv:hover{border-color:var(--line-strong)}
-.st-mvt small b{color:var(--beam-ink)}
-.st-mv .btn.p{background:var(--raised);color:var(--ink);border-color:var(--line-strong)}
-.st-bh+.st-mv .btn.p{background:var(--night);color:var(--on-night);border-color:var(--night)}
-.st-tile,.st-num,.st-chart{border-color:transparent;border-radius:var(--r-m);box-shadow:var(--lift-1)}
-.st-tile:hover{border-color:var(--line)}
+/* Home: numbers and charts lift instead of framing */
+.st-num,.st-chart{border-color:transparent;border-radius:var(--r-m);box-shadow:var(--lift-1)}
 .st-num{padding:12px 14px;gap:2px}
 .st-area{opacity:.10}.st-ln{stroke-width:1.5}.st-grid{stroke-dasharray:2 4}
 .st-tip{border-color:var(--line);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2)}
@@ -101,11 +95,12 @@
 /* Settings */
 .sr.two{flex-wrap:wrap;row-gap:8px}
 .sr.two .sr-b{flex:1 1 200px}.sr.two .sr-e{max-width:none;flex:1 1 300px}
-.sg-c{border-radius:var(--r-m)}
+.sg-c{border-radius:var(--r-m);border-color:color-mix(in srgb,var(--ink) 7%,var(--line));box-shadow:0 1px 2px rgba(var(--shade),.04)}
 .sr.bad{box-shadow:none;background:var(--signal-wash)}
 
 /* Phone */
 .m-mv{border-radius:var(--ui-radius-m)}
+.m-sheet{box-shadow:0 140px 0 var(--raised),var(--edge-light),0 -1px 0 color-mix(in srgb,var(--ink) 6%,transparent),0 -12px 40px rgba(var(--shade),.2)}
 
 /* ---- V0.depth-polish: planes and edges. The colours lose their yellow cast in the tokens (base.css); here the
    surfaces get an order (the rail under the list, the list over the page, cards over both) and the controls an
@@ -131,38 +126,24 @@
 /* Buttons stand out: a face that falls off a little towards its foot, a contact shadow, and a primary with a lit top */
 .btn:not(.ui-btn):not(.p):not([disabled]),.m-bt:not(.ui-btn):not(.p):not(:disabled),.m-navb:not(.ui-btn),.m-sec .m-sbtn:not(.ui-btn)::before{background:var(--face);border-color:rgba(var(--shade),.16);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 1px 1px rgba(var(--shade),.06)}
 .btn:not(.ui-btn):not(.p):not([disabled]):hover{border-color:var(--line-strong)}
-:is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(:disabled):not([disabled]),.st-bh+.st-mv .btn.p:not([disabled]){background:linear-gradient(to bottom,color-mix(in srgb,var(--on-night) 12%,var(--night)),var(--night));border-color:var(--night);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--on-night) 18%,transparent),0 1px 2px rgba(var(--shade),.3),0 4px 10px -3px rgba(var(--shade),.28)}
-.st-mv .btn.p:not([disabled]){background:var(--face);border-color:rgba(var(--shade),.16);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 1px 1px rgba(var(--shade),.06)}
-/* a disabled primary is a shallow well: it sits in, where a live one stands out */
-.m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:var(--sunken);border-color:transparent;box-shadow:inset 0 1px 2px rgba(var(--shade),.06)}
-/* a key cap has a foot */
-kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
+:is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(.danger):not(.commit):not(:disabled):not([disabled]){background:linear-gradient(to bottom,color-mix(in srgb,var(--on-night) 12%,var(--night)),var(--night));border-color:var(--night);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--on-night) 18%,transparent),0 1px 2px rgba(var(--shade),.3),0 4px 10px -3px rgba(var(--shade),.28)}
 .btn:not(.ui-btn).p kbd{box-shadow:none;background:color-mix(in srgb,var(--on-night) 10%,transparent);color:color-mix(in srgb,var(--on-night) 80%,transparent)}
 
 /* Cards: the ring of the lift is the frame, so the 1 px border goes where a lift is */
-.st-mv,.st-mv:hover,.st-tile:hover{border-color:transparent}
-.st-mv:hover,.st-tile:hover{box-shadow:var(--lift-2)}
 .msgw:not(.proc),.runc:not(.ui-card),.runc.ok:not(.ui-card),.runc.failed:not(.ui-card),.runc.running:not(.ui-card),.ask:not(.ui-card),.cmp,.fromthread,.nstep:not(.ui-badge){border-color:transparent}
 .cmp:focus-within{box-shadow:0 0 0 1px var(--harbour-border),0 0 0 4px var(--harbour-wash),var(--lift-2)}
 .op:not(.ui-opt):not(.on),.m-op:not(.ui-opt):not(.on){border-color:rgba(var(--shade),.13);background:var(--raised);box-shadow:0 1px 0 rgba(var(--shade),.06)}
 .op:not(.ui-opt):hover:not(.on){border-color:rgba(var(--shade),.2);box-shadow:var(--lift-1)}
-.ah:not(.ui-card-h),.m-ah:not(.ui-card-h){border-bottom-color:var(--beam-tint);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent)}
-/* the owner's bubble: a clean amber tint, not a beige */
-.you{background:var(--beam-wash);border-color:var(--beam-tint);box-shadow:0 1px 2px rgba(var(--shade),.05)}
 :is(.pr,.chip.pr,.m-chip.prc):is(.merged,.ok){background:var(--calm-wash);color:var(--calm);border-color:var(--calm-tint)}
 :is(.pr,.chip.pr,.m-chip.prc).fail{background:var(--signal-wash)}
 
 /* Dialogs float highest: a darker, frosted page behind, a deep shadow under */
 .scrim{backdrop-filter:blur(8px)}
-.sg-c{border-color:color-mix(in srgb,var(--ink) 7%,var(--line));box-shadow:0 1px 2px rgba(var(--shade),.04)}
 
 /* Phone: the same order of planes. The strip is a track and the chosen section a pill on it. */
 .m-cmp{border-color:transparent;box-shadow:var(--lift-2)}
 .m-bn{box-shadow:0 -1px 0 var(--line),0 -10px 24px -14px rgba(var(--shade),.2)}
 .m-bnew{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--on-night) 18%,transparent),0 2px 4px rgba(var(--shade),.25),0 10px 20px -8px rgba(var(--shade),.4)!important}
-
-/* code wells are warm, a step under the card */
-.msgw:not(.proc) .md pre,.runc-cmd:not(.ui-code),.runc-out:not(.ui-code),.appr pre.appr-cmd:not(.ui-code){background:color-mix(in srgb,var(--sunken) 75%,var(--raised))}
 
 /* The dark: no outline on the chosen row (it would read as focus), wells that are shallow rather than holes, and a
    primary that stays one flat cream with a lit top */
@@ -171,10 +152,8 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
   .search:not(.ui-search){background:color-mix(in srgb,var(--surface) 60%,var(--sunken));box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
   .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:color-mix(in srgb,var(--ink) 6%,var(--raised));box-shadow:none}
   .op:not(.ui-opt):not(.on),.m-op:not(.ui-opt):not(.on){border-color:var(--line);background:color-mix(in srgb,#fff 5%,var(--raised));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-  :is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(:disabled):not([disabled]),.st-bh+.st-mv .btn.p:not([disabled]){background:var(--night);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}
-  .st-mv .btn.p:not([disabled]){background:var(--face)}
-  .st-bh+.st-mv .btn.p:not([disabled]){background:var(--night)}
-  .btn:not(.ui-btn):not(.p):not([disabled]),.m-bt:not(.ui-btn):not(.p):not(:disabled),.m-navb:not(.ui-btn),.m-sec .m-sbtn:not(.ui-btn)::before,.st-mv .btn.p:not([disabled]){border-color:var(--line-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4)}
+  :is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(.danger):not(.commit):not(:disabled):not([disabled]){background:var(--night);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}
+  .btn:not(.ui-btn):not(.p):not([disabled]),.m-bt:not(.ui-btn):not(.p):not(:disabled),.m-navb:not(.ui-btn),.m-sec .m-sbtn:not(.ui-btn)::before{border-color:var(--line-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4)}
   .ah:not(.ui-card-h),.m-ah:not(.ui-card-h){box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
   .m-bnew{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.6)!important}
 }}
@@ -183,10 +162,8 @@ kbd:not(.ui-kbd){box-shadow:0 1px 0 var(--line)}
   .search:not(.ui-search){background:color-mix(in srgb,var(--surface) 60%,var(--sunken));box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
   .m-bt:not(.ui-btn).p:disabled,.btn:not(.ui-btn).p[disabled],.m-send:disabled{background:color-mix(in srgb,var(--ink) 6%,var(--raised));box-shadow:none}
   .op:not(.ui-opt):not(.on),.m-op:not(.ui-opt):not(.on){border-color:var(--line);background:color-mix(in srgb,#fff 5%,var(--raised));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-  :is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(:disabled):not([disabled]),.st-bh+.st-mv .btn.p:not([disabled]){background:var(--night);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}
-  .st-mv .btn.p:not([disabled]){background:var(--face)}
-  .st-bh+.st-mv .btn.p:not([disabled]){background:var(--night)}
-  .btn:not(.ui-btn):not(.p):not([disabled]),.m-bt:not(.ui-btn):not(.p):not(:disabled),.m-navb:not(.ui-btn),.m-sec .m-sbtn:not(.ui-btn)::before,.st-mv .btn.p:not([disabled]){border-color:var(--line-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4)}
+  :is(.btn:not(.ui-btn).p,.m-bt:not(.ui-btn).p,.m-send,.m-bnew):not(.danger):not(.commit):not(:disabled):not([disabled]){background:var(--night);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}
+  .btn:not(.ui-btn):not(.p):not([disabled]),.m-bt:not(.ui-btn):not(.p):not(:disabled),.m-navb:not(.ui-btn),.m-sec .m-sbtn:not(.ui-btn)::before{border-color:var(--line-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4)}
   .ah:not(.ui-card-h),.m-ah:not(.ui-card-h){box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
   .m-bnew{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.6)!important}
 }

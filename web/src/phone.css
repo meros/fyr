@@ -76,7 +76,7 @@
 .m-swp.picked .m-mv{background:var(--select);--knock:var(--select)}
 .m-under{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 20px;font:var(--tm-strong);border-radius:var(--ui-radius-m);min-width:0}
 .m-under.l{justify-content:flex-start}.m-under.r{justify-content:flex-end}
-.m-under.set{background:var(--calm);color:#fff}.m-under.set .ic{color:#fff}
+.m-under.set{background:var(--calm);color:var(--on-calm)}.m-under.set .ic{color:var(--on-calm)}
 .m-under.snz{background:var(--night);color:var(--on-night)}.m-under.snz .ic{color:var(--on-night)}
 .m-under.no{background:var(--sunken);color:var(--ink-muted);font:var(--tm-badge);padding:0 12px}
 .m-under.show{z-index:1;justify-content:center;animation:mfade 1.4s ease-out forwards}
@@ -135,7 +135,7 @@
 .m-app:not(.has-bar) .m-toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 /* V0.toast-spot: on a thread screen, script sets its top under the header; the bottom places above win otherwise */
 .m-app .m-toast[data-spot=thread]{bottom:auto}
-.m-toast.err{background:var(--signal-ink);border-color:var(--signal-ink);color:#fff}
+.m-toast.err{background:var(--signal-ink);border-color:var(--signal-ink);color:var(--on-signal)}
 .m-toast>.ell{flex:1}
 .m-toast .tb{margin-left:auto;display:flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:var(--ui-btn-radius);border:1px solid var(--line-strong);font:var(--t-subheading);flex:none}
 
