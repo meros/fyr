@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -45,12 +46,14 @@ func fakeDaemon(mode string) {
 	case "slow":
 		time.Sleep(time.Hour)
 	case "hup":
-		// as fyrd (V0.180): SIGHUP exits 75, so the launcher restarts it; each start is a line.
+		// as fyrd (V0.180): SIGHUP exits 75, so the launcher restarts it; each start is a line,
+		// written once SIGHUP is handled, so a test that saw the line may send it
+		// (V0.launcher-sighup-flake).
+		hup := make(chan os.Signal, 1)
+		signal.Notify(hup, syscall.SIGHUP)
 		f, _ := os.OpenFile(os.Getenv("FYR_STARTS_FILE"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 		f.WriteString(strconv.Itoa(os.Getpid()) + "\n")
 		f.Close()
-		hup := make(chan os.Signal, 1)
-		signal.Notify(hup, syscall.SIGHUP)
 		MarkReady()
 		for i := 0; i < 1000; i++ {
 			select {
@@ -106,8 +109,23 @@ func build(t *testing.T, data, id, mode string) string {
 	dir := filepath.Join(data, "builds", id)
 	os.MkdirAll(dir, 0o755)
 	script := "#!/bin/sh\nFYR_FAKE_DAEMON=" + mode + " exec " + strconv.Quote(os.Args[0]) + " \"$@\"\n"
-	os.WriteFile(filepath.Join(dir, "fyrd"), []byte(script), 0o755)
+	writeExec(t, filepath.Join(dir, "fyrd"), script)
 	return dir
+}
+
+// writeExec writes an executable script at p that the launcher then runs
+// (V0.launcher-sighup-flake, as V0.agent-test-etxtbsy). os.WriteFile would
+// hold a write fd on p in this process; a parallel test that forks then
+// inherits it until its child execs, and the launcher's exec of p in that
+// window fails with "text file busy" (golang/go#22315). A short-lived sh
+// writes the file instead, so this process never opens p for writing.
+func writeExec(t *testing.T, p, script string) {
+	t.Helper()
+	cmd := exec.Command("/bin/sh", "-c", `cat >"$1" && chmod 755 "$1"`, "sh", p)
+	cmd.Stdin = strings.NewReader(script)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("write %s: %v: %s", p, err, out)
+	}
 }
 
 func link(t *testing.T, data, name, id string) {
@@ -385,16 +403,22 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- l.Run() }()
+	// wait fails at once when Run returned, with its error: a start that
+	// failed (a "text file busy" exec) was 10 s of "0 starts" before
+	// (V0.launcher-sighup-flake). The 10 s bound only stops a hang.
 	wait := func(n int) {
 		for i := 0; i < 1000 && lines() < n; i++ {
-			time.Sleep(10 * time.Millisecond)
+			select {
+			case err := <-done:
+				t.Fatalf("Run returned after %d starts, want %d: %v", lines(), n, err)
+			case <-time.After(10 * time.Millisecond):
+			}
 		}
 		if lines() < n {
 			t.Fatalf("%d starts, want %d", lines(), n)
 		}
 	}
-	wait(1)
-	time.Sleep(100 * time.Millisecond) // past signal.Notify in the fake
+	wait(1) // the fake writes its line once it handles SIGHUP
 	l.Reload(syscall.SIGHUP)
 	wait(2)
 	select {
