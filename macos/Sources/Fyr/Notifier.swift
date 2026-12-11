@@ -137,29 +137,53 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
   // show posts one push as the service worker would (push.ts
   // notificationOptions): one notification per thread, which a newer push
-  // replaces; a question stays until handled.
+  // replaces; away/quiet summaries share a stable identifier per title so new
+  // batches replace the prior summary instead of stacking.
   private func show(_ p: [String: Any]) {
     let c = UNMutableNotificationContent()
     c.title = p["title"] as? String ?? "Fyr"
     c.body = p["body"] as? String ?? ""
-    c.sound = .default
     let thread = p["threadId"] as? String ?? ""
     let host = p["host"] as? String ?? ""
     let state = p["state"] as? String ?? ""
+    let quiet = state == "done" || state == "summary"
+    if !quiet { c.sound = .default }
     let ref = thread.isEmpty ? "" : (host.isEmpty ? thread : "\(host)/\(thread)")
     c.userInfo = ["ref": ref, "threadId": thread, "state": state]
     if !ref.isEmpty { c.threadIdentifier = ref }
-    if state == "asking" { c.interruptionLevel = .timeSensitive }
-    let id = ref.isEmpty ? UUID().uuidString : ref
+    c.interruptionLevel = quiet ? .passive : .active
+    let id: String
+    if !ref.isEmpty {
+      id = ref
+    } else if state == "summary" {
+      id = "summary:\(c.title)"
+    } else {
+      id = UUID().uuidString
+    }
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+  }
+
+  // clearSummaries removes delivered summary notifications when the owner opens Fyr.
+  func clearSummaries() {
+    clear(threadId: "", state: "summary")
   }
 
   // clear removes delivered notifications for threadId once the thread left
   // the state they were shown for (pwa.ts clearThreadNotification, push.ts
-  // notificationIsStale).
+  // notificationIsStale), or all delivered summaries when state == "summary".
   func clear(threadId: String, state: String) {
-    guard !threadId.isEmpty else { return }
     let center = UNUserNotificationCenter.current()
+    if threadId.isEmpty && state == "summary" {
+      center.getDeliveredNotifications { list in
+        let ids = list.compactMap { n -> String? in
+          let shown = n.request.content.userInfo["state"] as? String
+          return shown == "summary" ? n.request.identifier : nil
+        }
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+      }
+      return
+    }
+    guard !threadId.isEmpty else { return }
     center.getDeliveredNotifications { list in
       let ids = list.compactMap { n -> String? in
         let info = n.request.content.userInfo
@@ -176,6 +200,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
   static func isStale(shown: String?, current state: String) -> Bool {
     guard let shown, !shown.isEmpty else { return state != "asking" && state != "failed" }
+    if shown == "quota" { return state == "working" || state == "settled" || state == "archived" }
     return shown != state
   }
 
@@ -195,6 +220,6 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     _ c: UNUserNotificationCenter, willPresent n: UNNotification,
     withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    done([.banner, .list, .sound])
+    done(n.request.content.sound != nil ? [.banner, .list, .sound] : [.banner, .list])
   }
 }

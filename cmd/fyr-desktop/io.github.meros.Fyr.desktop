@@ -2,11 +2,11 @@
 Type=Application
 Name=Fyr
 GenericName=Coding agents
-Comment=A calm control room for Claude coding agents
+Comment=A calm control room for coding agents
 Exec=fyr-desktop
 Icon=io.github.meros.Fyr
 Terminal=false
 Categories=Development;
-StartupWMClass=chrome-fyr.localhost__-Default
+StartupWMClass=io.github.meros.Fyr
 StartupNotify=true
 X-GNOME-UsesNotifications=true

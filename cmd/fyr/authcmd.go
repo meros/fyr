@@ -13,13 +13,25 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/meros/fyr/internal/session"
 )
+
+var errPrintedHelp = errors.New("help")
+
+func unwrapOwnerErr(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) && ue.Err != nil {
+		return ue.Err
+	}
+	return err
+}
 
 func ownerCall(data, method, path string, body any) (map[string]any, error) {
 	sock := session.SocketPath(data, session.OwnerSocket)
@@ -33,7 +45,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Fyr does not answer on %s (is it running, as this user?): %w", sock, err)
+		return nil, fmt.Errorf("Fyr does not answer on %s (is it running, as this user?): %w", sock, unwrapOwnerErr(err))
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -49,9 +61,18 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 	return out, nil
 }
 
+var subcommandUsage = map[string]string{
+	"auth":       "status | observe [browser|peer] | enforce [browser|peer] | owner [LOGIN]",
+	"device":     "add [-name N] | approve CODE | revoke ID | list",
+	"host":       "list | remove ID | drive ID on|off",
+	"pair":       "[CODE [-addr host:port]]",
+	"rotate-key": "[-data DIR]",
+}
+
 // authCommand runs `fyr auth …` or `fyr device …`; args come after the word.
 func authCommand(word string, args []string) error {
 	fl := flag.NewFlagSet("fyr "+word, flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
 	home, _ := os.UserHomeDir()
 	data := fl.String("data", filepath.Join(home, ".local", "share", "fyr"), "data directory")
 	name := fl.String("name", "", "device add: what to call the device")
@@ -61,6 +82,10 @@ func authCommand(word string, args []string) error {
 	for len(args) > 0 {
 		if strings.HasPrefix(args[0], "-") {
 			if err := fl.Parse(args); err != nil {
+				if errors.Is(err, flag.ErrHelp) {
+					fmt.Printf("usage: fyr %s %s\n", word, subcommandUsage[word])
+					return errPrintedHelp
+				}
 				return err
 			}
 			args = fl.Args()
@@ -81,7 +106,7 @@ func authCommand(word string, args []string) error {
 		return nil
 	}
 	if len(rest) == 0 && word != "rotate-key" {
-		return fmt.Errorf("usage: fyr %s %s", word, map[string]string{"auth": "status | observe [browser|peer] | enforce [browser|peer] | owner [LOGIN]", "device": "add [-name N] | approve CODE | revoke ID | list", "host": "list | remove ID | drive ID on|off", "pair": "[CODE [-addr host:port]]", "rotate-key": ""}[word])
+		return fmt.Errorf("usage: fyr %s %s", word, subcommandUsage[word])
 	}
 	verb, more := rest[0], rest[1:]
 	switch word + " " + verb {
@@ -188,7 +213,7 @@ func authCommand(word string, args []string) error {
 			fmt.Printf("%d requests went over a whois link although a peer link exists.\n", int(n))
 		}
 		if c, _ := out["configChanged"].(string); c != "" { // V0.180
-			fmt.Printf("%s (systemctl reload fyr keeps the agents).\n", c)
+			fmt.Println(formatConfigChanged(c, runtime.GOOS))
 		}
 	case "host remove":
 		if len(more) != 1 {
@@ -211,40 +236,79 @@ func authCommand(word string, args []string) error {
 		if err != nil {
 			return err
 		}
-		devs, _ := out["devices"].([]any)
-		for _, d := range devs {
-			m, _ := d.(map[string]any)
-			state := ""
-			if p, _ := m["pending"].(bool); p {
-				state = fmt.Sprintf("  WAITING, code %v", m["code"])
-			}
-			fmt.Printf("%-14v %-8v %-40v last used %v%s\n", m["id"], m["how"], m["name"], m["lastSeen"], state)
-		}
+		printDevices(os.Stdout, out)
 	default:
 		return fmt.Errorf("fyr %s: unknown %q", word, verb)
 	}
 	return nil
 }
 
+func formatConfigChanged(note, goos string) string {
+	if goos == "linux" {
+		return fmt.Sprintf("%s (systemctl reload fyr keeps the agents).", note)
+	}
+	return note + "."
+}
+
+func formatTimestamp(v any) string {
+	s, _ := v.(string)
+	if s == "" {
+		return "never"
+	}
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
+		if t, err := time.Parse(layout, s); err == nil {
+			if t.IsZero() {
+				return "never"
+			}
+			return t.Local().Format("2006-01-02 15:04")
+		}
+	}
+	return s
+}
+
+func printDevices(w io.Writer, out map[string]any) {
+	devs, _ := out["devices"].([]any)
+	if len(devs) == 0 {
+		fmt.Fprintln(w, "No signed-in devices.")
+		return
+	}
+	for _, d := range devs {
+		m, _ := d.(map[string]any)
+		state := ""
+		if p, _ := m["pending"].(bool); p {
+			state = fmt.Sprintf("  WAITING, code %v", m["code"])
+		}
+		fmt.Fprintf(w, "%-14v %-8v %-40v last used %s%s\n", m["id"], m["how"], m["name"], formatTimestamp(m["lastSeen"]), state)
+	}
+}
+
 func printStatus(out map[string]any) {
+	writeStatus(os.Stdout, out)
+}
+
+func writeStatus(w io.Writer, out map[string]any) {
 	modes, _ := out["modes"].([]any)
 	for _, x := range modes {
 		m, _ := x.(map[string]any)
-		line := fmt.Sprintf("%-8v %-8v would refuse %v since %v", m["way"], m["mode"], m["refused"], m["since"])
+		verb := "would refuse"
+		if mode, _ := m["mode"].(string); mode == "enforce" {
+			verb = "refused"
+		}
+		line := fmt.Sprintf("%-8v %-8v %s %v since %s", m["way"], m["mode"], verb, m["refused"], formatTimestamp(m["since"]))
 		if ready, _ := m["ready"].(bool); ready {
 			line += "; ready: it enforces itself at the next check"
 		} else if why, _ := m["why"].(string); why != "" && m["mode"] == "observe" {
 			line += "; not ready: " + why
 		}
-		fmt.Println(line)
+		fmt.Fprintln(w, line)
 	}
 	if owner, _ := out["ownerLogin"].(string); owner != "" {
-		fmt.Printf("%-8s %s (%v)\n", "owner", owner, out["ownerSource"])
+		fmt.Fprintf(w, "%-8s %s (%v)\n", "owner", owner, out["ownerSource"])
 	} else {
-		fmt.Printf("%-8s not set (Tailscale Serve sign-in is off; loopback and LAN work without one)\n", "owner")
+		fmt.Fprintf(w, "%-8s not set (Tailscale Serve sign-in is off; loopback and LAN work without one)\n", "owner")
 	}
 	if n, ok := out["legacyFronts"].(float64); ok && n > 0 {
-		fmt.Printf("%d requests from a front without Fyr-Actor were served (an older install).\n", int(n))
+		fmt.Fprintf(w, "%d requests from a front without Fyr-Actor were served (an older install).\n", int(n))
 	}
 }
 
@@ -259,7 +323,8 @@ func pairCommand(data, addr string, args []string) error {
 		if q, _ := out["qr"].(string); q != "" {
 			fmt.Print(q)
 		}
-		fmt.Printf("%v\nThe invite works once, for 10 minutes. On the other install run: fyr pair CODE\n(add -addr host:port when it cannot find this install by itself)\n", out["code"])
+		code := out["code"]
+		fmt.Printf("%v\nThe invite works once, for 10 minutes. On the other install run: fyr pair %v\n(add -addr host:port when it cannot find this install by itself)\n", code, code)
 		return nil
 	}
 	out, err := ownerCall(data, "POST", "/pair/join", map[string]string{"code": args[0], "addr": addr})

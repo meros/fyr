@@ -4,10 +4,12 @@ package main
 // the HTTP status line.
 
 import (
+	"bytes"
 	"encoding/json"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -103,5 +105,127 @@ func TestAuthOwnerCommand(t *testing.T) {
 	}
 	if err := authCommand("auth", []string{"-data", data, "owner", "a", "b"}); err == nil {
 		t.Fatal("extra arg accepted")
+	}
+}
+
+func TestCLIHelpAndUnknownSubcommand(t *testing.T) {
+	for _, flag := range []string{"--help", "-h", "help"} {
+		var out, errBuf bytes.Buffer
+		handled, code := runSubcommand([]string{flag}, &out, &errBuf)
+		if !handled || code != 0 || errBuf.Len() != 0 {
+			t.Fatalf("%s: handled=%v code=%d err=%q", flag, handled, code, errBuf.String())
+		}
+		for _, sub := range []string{"open", "auth", "device", "host", "pair", "rotate-key", "install", "version"} {
+			if !strings.Contains(out.String(), sub) {
+				t.Errorf("%s output missing %q", flag, sub)
+			}
+		}
+	}
+
+	var out, errBuf bytes.Buffer
+	handled, code := runSubcommand([]string{"nonexistent"}, &out, &errBuf)
+	if !handled || code != 2 {
+		t.Fatalf("unknown subcommand: handled=%v code=%d", handled, code)
+	}
+	if !strings.Contains(errBuf.String(), `unknown command "nonexistent"`) || strings.Contains(errBuf.String(), "202") {
+		t.Fatalf("unexpected error output: %q", errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	handled, code = runSubcommand([]string{"open", "-not-a-flag"}, &out, &errBuf)
+	if !handled || code != 2 || !strings.Contains(errBuf.String(), "flag provided but not defined") {
+		t.Fatalf("invalid flag: handled=%v code=%d err=%q", handled, code, errBuf.String())
+	}
+	if strings.Count(errBuf.String(), "flag provided but not defined") != 1 {
+		t.Fatalf("duplicate flag error: %q", errBuf.String())
+	}
+}
+
+func TestOwnerCallStripsSyntheticURL(t *testing.T) {
+	_, err := ownerCall(filepath.Join(t.TempDir(), "missing"), "GET", "/auth/status", nil)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if strings.Contains(err.Error(), "http://owner") {
+		t.Fatalf("synthetic URL leaked: %v", err)
+	}
+	if !strings.Contains(err.Error(), "does not answer") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestStatusDevicesAndPlatformHints(t *testing.T) {
+	var buf bytes.Buffer
+	writeStatus(&buf, map[string]any{
+		"modes": []any{
+			map[string]any{"way": "browser", "mode": "enforce", "refused": 3, "since": "2026-05-01T10:00:00Z"},
+			map[string]any{"way": "peer", "mode": "observe", "refused": 1, "since": "2026-05-01T10:00:00Z", "why": "not ready yet"},
+		},
+		"ownerLogin":  "owner@example.com",
+		"ownerSource": "roster",
+	})
+	got := buf.String()
+	if !strings.Contains(got, "browser  enforce  refused 3") {
+		t.Fatalf("enforce wording wrong: %q", got)
+	}
+	if !strings.Contains(got, "peer     observe  would refuse 1") {
+		t.Fatalf("observe wording wrong: %q", got)
+	}
+
+	buf.Reset()
+	printDevices(&buf, map[string]any{"devices": []any{}})
+	if strings.TrimSpace(buf.String()) != "No signed-in devices." {
+		t.Fatalf("empty devices: %q", buf.String())
+	}
+
+	buf.Reset()
+	printDevices(&buf, map[string]any{"devices": []any{
+		map[string]any{"id": "d_1", "how": "local", "name": "Chrome on Linux", "lastSeen": "2026-05-01T10:15:30.123456Z"},
+	}})
+	if strings.Contains(buf.String(), "T10:15:30.123456Z") || !strings.Contains(buf.String(), "last used 2026-05-01") {
+		t.Fatalf("device timestamp not formatted cleanly: %q", buf.String())
+	}
+
+	if s := formatConfigChanged("config changed; restart fyrd to apply", "linux"); !strings.Contains(s, "systemctl reload fyr") {
+		t.Fatalf("linux hint missing: %q", s)
+	}
+	if s := formatConfigChanged("config changed; restart fyrd to apply", "darwin"); strings.Contains(s, "systemctl") {
+		t.Fatalf("darwin leaked systemctl hint: %q", s)
+	}
+}
+
+func TestPairInviteSubstitutesCode(t *testing.T) {
+	data, err := os.MkdirTemp("", "fyrpair")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(data)
+	ln, err := net.Listen("unix", session.SocketPath(data, session.OwnerSocket))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"code": "ABCD-EFGH"})
+	})}
+	go srv.Serve(ln)
+	defer srv.Close()
+
+	old := os.Stdout
+	rd, wr, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = wr
+	callErr := pairCommand(data, "", nil)
+	wr.Close()
+	os.Stdout = old
+	if callErr != nil {
+		t.Fatalf("pairCommand: %v", callErr)
+	}
+	var out bytes.Buffer
+	out.ReadFrom(rd)
+	if !strings.Contains(out.String(), "fyr pair ABCD-EFGH") || strings.Contains(out.String(), "fyr pair CODE") {
+		t.Fatalf("pair output did not substitute code: %q", out.String())
 	}
 }

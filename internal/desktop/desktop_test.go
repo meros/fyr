@@ -67,10 +67,11 @@ func TestPrefsKeepTheWindowSize(t *testing.T) {
 	if p := LoadPrefs(path); p.Window != DefaultGeometry {
 		t.Fatalf("no file: %+v", p)
 	}
-	if err := (Prefs{Window: Geometry{Width: 900, Height: 700, Maximized: true}, Origin: "http://fyr.localhost:7777"}).Save(path); err != nil {
+	left, top := 40, 60
+	if err := (Prefs{Window: Geometry{Left: &left, Top: &top, Width: 900, Height: 700, Maximized: true}, Origin: "http://fyr.localhost:7777"}).Save(path); err != nil {
 		t.Fatal(err)
 	}
-	if p := LoadPrefs(path); p.Window.Width != 900 || !p.Window.Maximized || p.Origin != "http://fyr.localhost:7777" {
+	if p := LoadPrefs(path); p.Window.Width != 900 || !p.Window.Maximized || p.Origin != "http://fyr.localhost:7777" || p.Window.Left == nil || *p.Window.Left != 40 || p.Window.Top == nil || *p.Window.Top != 60 {
 		t.Fatalf("read back %+v", p)
 	}
 	(Prefs{Window: Geometry{Width: 10, Height: 10}}).Save(path)
@@ -114,6 +115,19 @@ func TestNotificationsReplacePerThreadAndMapClicks(t *testing.T) {
 	ns.Closed(7)
 	if c := ns.Plan(Notice{Title: "x", Ref: "H/a"}); c.Replaces != 0 {
 		t.Fatal("a closed notification is not replaced")
+	}
+	// Summary notifications share a stable replacement key per title, use low urgency, and clear on open.
+	s1 := ns.Plan(Notice{Title: "Fyr", Body: "2 finished", State: "summary"})
+	if s1.Urgency != 0 || s1.Key != "summary:Fyr" || s1.Ref != "" || s1.Replaces != 0 {
+		t.Fatalf("summary 1: %+v", s1)
+	}
+	ns.PostedKey(s1.Key, s1.Ref, "summary", 21)
+	s2 := ns.Plan(Notice{Title: "Fyr", Body: "3 finished", State: "summary"})
+	if s2.Replaces != 21 {
+		t.Fatalf("summary 2 did not replace prior summary: %+v", s2)
+	}
+	if st := ns.Stale("", "summary"); len(st) != 1 || st[0] != 21 {
+		t.Fatalf("stale summaries: %v", st)
 	}
 }
 
@@ -234,7 +248,7 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	if u, err := o.Once(); err != nil || u != "http://fyr.localhost:7777/auth/once#tok" {
 		t.Fatalf("once %q %v", u, err)
 	}
-	if _, err := (Owner{Socket: filepath.Join(t.TempDir(), "none.sock")}).Once(); err == nil || !strings.Contains(err.Error(), "does not answer") {
+	if _, err := (Owner{Socket: filepath.Join(t.TempDir(), "none.sock")}).Once(); err == nil || !strings.Contains(err.Error(), "does not answer") || strings.Contains(err.Error(), "http://owner") {
 		t.Fatalf("no fyrd: %v", err)
 	}
 }
