@@ -352,11 +352,15 @@ export function Pop({ kind, children, place, placeKey, ...rest }: { kind: keyof 
   const placeRef = useRef(place);
   placeRef.current = place;
   useLayoutEffect(() => {
-    if (placeRef.current) placeRef.current(ref.current!);
+    if (ref.current) placeRef.current?.(ref.current);
   }, [placeKey]);
   useEffect(() => {
     if (!placeRef.current) return;
-    const on = () => placeRef.current?.(ref.current!);
+    // V0.pop-resize-unmount: Preact clears ref.current synchronously on unmount while deferring
+    // passive useEffect cleanup until after paint; a resize in that gap must not call place(null).
+    const on = () => {
+      if (ref.current) placeRef.current?.(ref.current);
+    };
     addEventListener("resize", on);
     return () => removeEventListener("resize", on);
   }, []);
