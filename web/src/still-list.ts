@@ -112,3 +112,9 @@ export function steadyThreads(
   }
   return { threads: out ?? threads, holds, next };
 }
+
+/** V0.calm-chrome ("One hue, one meaning"): amber `--beam-wash` marks only a row landing in Needs you;
+ *  moves into neutral sections (Working → Finished, Unread → Seen, etc.) use `--select`. */
+export function washVarForSection(section: string | undefined): "--beam-wash" | "--select" {
+  return section === "needs" ? "--beam-wash" : "--select";
+}

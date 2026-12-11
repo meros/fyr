@@ -9,6 +9,7 @@ import { accountOutUntil } from "./handover.ts";
 import { clockAt } from "./format.ts";
 import { failureDetails, isProviderWait } from "./failure-words.ts";
 import { DetailsText, DetailsToggle } from "./tool-calls-ui.tsx";
+import { useCommandBusy } from "./commands.ts";
 import { useState } from "preact/hooks";
 
 /** V0.quota-account-out, V0.quota-handover-buttons: Hand over beside a quota wait, and Hand over all when other threads
@@ -32,6 +33,7 @@ function QuotaHandover({ t, peers, onHandover }: { t: Thread; peers: number; onH
 
 export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }: { t: Thread; now: number; phone?: boolean; onRestart(): void; /** V0.quota-account-out: other threads waiting on this account */ peers?: number; onHandover?(all: boolean): void }) {
   const [details, setDetails] = useState(false); // V0.error-voice: opens only on the owner's press
+  const restarting = useCommandBusy("thread.restart", t.id);
   const stuck = t.unresponsive;
   const cls = phone ? "sys m-status" : "sys live";
   if (!t.running && !stuck && !t.machineWait) {
@@ -102,8 +104,8 @@ export function AgentStatus({ t, now, phone, onRestart, peers = 0, onHandover }:
       <span class="ell" title={stuck.reason}>
         {liveLine(t, now)}
       </span>
-      <button class={phone ? "m-bt" : "btn"} disabled={!isAvailable(t, "thread.restart")} title={why ?? "Restart the agent. It picks up where it left off and gets your unread messages again."} onClick={onRestart}>
-        Restart agent
+      <button class={phone ? "m-bt" : "btn"} disabled={!isAvailable(t, "thread.restart") || restarting} aria-busy={restarting || undefined} title={restarting ? "Restarting…" : (why ?? "Restart the agent. It picks up where it left off and gets your unread messages again.")} onClick={onRestart}>
+        {restarting ? "Restarting…" : "Restart agent"}
       </button>
     </div>
   );

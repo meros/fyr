@@ -28,6 +28,10 @@ export function toastSpot(root: ParentNode, box: DOMRect | null): { top: number;
 
 /** Places `el` at the spot, or back at its CSS place. It reads the layout once, when the toast appears or the open
  *  thread changes, never on an ordinary render. */
+export function toastPlaceKey(view: { id: string; mode: string } | null | undefined, listOn: boolean): string {
+  return `${view ? `${view.id}:${view.mode}` : ""}|${listOn}`;
+}
+
 export function placeToast(el: HTMLElement, phone: boolean): void {
   const box = phone ? (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? null : null;
   const s = toastSpot(document, box);

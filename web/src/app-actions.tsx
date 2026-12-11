@@ -74,13 +74,15 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
 
   /** V0.203: settles now; on a running thread the host stops the run, and the toast says so. */
   const settle = (id: string) => {
-    void leaveAfterHost(cmds.took("thread.settle", [id], undefined, settleRun(store.threads[id])), leaveGone);
+    if (cmds.isBusy("thread.settle", id)) return Promise.resolve();
+    return leaveAfterHost(cmds.took("thread.settle", [id], undefined, settleRun(store.threads[id])), leaveGone);
   };
 
   /** V0.203: the explicit wait, or its cancel when it is armed. The thread stays where it is. */
   const settleWhenDone = (id: string) => {
-    if (store.threads[id]?.settleWhenDone) void cmds.run("thread.unsettle", [id]);
-    else void cmds.run("thread.settleWhenDone", [id], undefined, { label: () => SETTLE_DONE_TOAST });
+    const act = store.threads[id]?.settleWhenDone ? "thread.unsettle" : "thread.settleWhenDone";
+    if (cmds.isBusy(act, id)) return Promise.resolve(0);
+    return store.threads[id]?.settleWhenDone ? cmds.run("thread.unsettle", [id]) : cmds.run("thread.settleWhenDone", [id], undefined, { label: () => SETTLE_DONE_TOAST });
   };
 
   /** V0.162: every bulk settle, desktop and phone, goes through here: pinned threads are left out and counted. */
@@ -104,15 +106,15 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
       if (k) ids = sec[k].map((t) => t.id);
     }
     setPicked(new Set());
-    void leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);
+    return leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);
   };
 
   /** The Seen header's "Settle merged" (the phone's button too): only the threads whose PR merged. */
-  const settleMerged = (ids: string[]) => void leaveAfterHost(settleBulk(ids), leaveGone);
+  const settleMerged = (ids: string[]) => leaveAfterHost(settleBulk(ids), leaveGone);
 
   const archive = (ids: string[]) => {
     setPicked(new Set());
-    void leaveAfterHost(cmds.took("thread.archive", ids), leaveGone);
+    return leaveAfterHost(cmds.took("thread.archive", ids), leaveGone);
   };
 
   const openSnooze = (ids: string[]) => {
@@ -126,17 +128,18 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
     const c = snoozeCommand(p, snoozeTargets);
     setDialog(null);
     setPicked(new Set());
-    void leaveAfterHost(cmds.took(c.action, c.ids, c.args), leaveGone);
+    return leaveAfterHost(cmds.took(c.action, c.ids, c.args), leaveGone);
   };
 
   /** V0.snooze-until-wake, V0.snooze-every-wait: a snooze until one of the thread's waits ends, with no dialog. */
   const snoozeUntilWait = (ids: string[], rule: string) => {
-    void leaveAfterHost(cmds.took("thread.snoozeUntilWait", ids, { rule }), leaveGone);
+    return leaveAfterHost(cmds.took("thread.snoozeUntilWait", ids, { rule }), leaveGone);
   };
 
   const markUnseen = (id: string) => {
+    if (cmds.isBusy("thread.markUnseen", id)) return Promise.resolve(0);
     if (view?.id === id) setTracker((tr) => markedUnseen(tr));
-    void cmds.run("thread.markUnseen", [id]);
+    return cmds.run("thread.markUnseen", [id]);
   };
 
 

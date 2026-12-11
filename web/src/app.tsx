@@ -57,7 +57,9 @@ import { FreezeBanner } from "./freeze-ui.tsx";
 import type { HostId } from "./hostid.ts";
 import { liveTrain, trainMark } from "./train.ts";
 import { installPress, Pop } from "./motion-ui.tsx";
-import { placeToast } from "./toast-spot.ts";
+import { BusyCommandsContext } from "./commands.ts";
+import { DecisionPendingContext } from "./decision-ui.tsx";
+import { placeToast, toastPlaceKey } from "./toast-spot.ts";
 import { installTooltips } from "./tooltip-ui.ts";
 import { Boundary } from "./boundary.tsx";
 import { HomeScreen } from "./home-ui.tsx";
@@ -89,7 +91,7 @@ function App() {
   useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G });
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
-  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
+  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, decisionBusy, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
 
   /** V0.freeze-all: the banner's Unfreeze, the owner's press. */
   const thawHost = async (id: HostId): Promise<string | null> => {
@@ -108,7 +110,7 @@ function App() {
     setBoard(true);
   };
 
-  const providers: Omit<AppProvidersProps, "children"> = { directory, threads: store.threads, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost };
+  const providers: Omit<AppProvidersProps, "children"> = { directory, threads: store.threads, folderPicker, undNav, hostsCtx, hostMarks: store.hostMarks, confirm: confirmHost.ask, merge: mergeHost.ask, profiles: byHost, busyCommands: cmds.busyKeys, decisionBusy };
 
   if (phone) {
     return (
@@ -259,7 +261,7 @@ function App() {
               if (a === "thread.settle") return settle(view.id);
               if (a === "thread.archive") return archive([view.id]);
               if (a === "thread.snoozeUntilWait") return snoozeUntilWait([view.id], String(args?.rule)); // V0.snooze-every-wait: leaves as the dialog's snooze
-              void cmds.run(a, [view.id], args);
+              return cmds.run(a, [view.id], args);
             }}
             onSnooze={() => openSnooze([view.id])}
             onAction={(a) => runDeskAction(a, view.id)}
@@ -330,7 +332,7 @@ function App() {
       )}
       {toast && (
         // V0.toast-spot: with a thread open the toast hangs under its header, off the chips and the composer
-        <Pop kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status" place={(el) => placeToast(el, false)} placeKey={`${view ?? ""}|${listOn}`}>
+        <Pop key={toast.at} kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status" place={(el) => placeToast(el, false)} placeKey={toastPlaceKey(view, listOn)}>
           <span class="ell">{toast.text}</span>
           {toast.undo && cmds.canUndo() && (
             <button class="btn sm" onClick={() => void cmds.doUndo()}>
@@ -412,6 +414,8 @@ type AppProvidersProps = {
   confirm: ComponentProps<typeof ConfirmProvider>["value"];
   merge: ComponentProps<typeof MergeProvider>["value"];
   profiles: ComponentProps<typeof ProfilesContext.Provider>["value"];
+  busyCommands: ComponentProps<typeof BusyCommandsContext.Provider>["value"];
+  decisionBusy: boolean;
   children: ComponentChildren;
 };
 
@@ -429,7 +433,11 @@ function AppProviders(p: AppProvidersProps) {
               <ConfirmProvider value={p.confirm}>
                 <MergeProvider value={p.merge}>
                   <ProfilesContext.Provider value={p.profiles}>
-                    <UsualContext.Provider value={usual}>{p.children}</UsualContext.Provider>
+                    <BusyCommandsContext.Provider value={p.busyCommands}>
+                      <DecisionPendingContext.Provider value={p.decisionBusy}>
+                        <UsualContext.Provider value={usual}>{p.children}</UsualContext.Provider>
+                      </DecisionPendingContext.Provider>
+                    </BusyCommandsContext.Provider>
                   </ProfilesContext.Provider>
                 </MergeProvider>
               </ConfirmProvider>

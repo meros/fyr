@@ -4,7 +4,7 @@ import { Boundary, CrashProbe, crashProbe } from "./boundary.tsx";
 import { useApi } from "./api-context.ts";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createContext } from "preact";
-import { reducedMotion } from "./motion-ui.tsx";
+import { reducedMotion, useEnterExit } from "./motion-ui.tsx";
 import type { FyrEvent, Reads, Thread } from "./types.ts";
 import { conversationCache, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
 import { renderMarkdown } from "./markdown.ts";
@@ -46,7 +46,7 @@ const DeliveryCtx = createContext<DeliveryActions | null>(null);
 const LEFT_AT = new Map<string, number>();
 
 
-export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards, now }: { events: FyrEvent[] | undefined; outbox?: string[]; /** the server-adjusted clock, for "38 min ago" */ now?: number; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => void; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
+export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards, now }: { events: FyrEvent[] | undefined; outbox?: string[]; /** the server-adjusted clock, for "38 min ago" */ now?: number; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => unknown; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
   const details = useToolDetails();
   const api = useApi();
   const outKey = outbox ? outbox.join(",") : null;
@@ -72,6 +72,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   const stick = useRef(true);
   // V0.scroll-to-bottom: away from the end, an arrow takes you back there (desktop and phone).
   const [away, setAway] = useState(false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   // V0.conversation-jumps: the stops (the owner's messages, the Run cards that wait for him), where the owner left the
   // end (for "3 new" on the arrow), the stop a jump just marked, and which jumps have somewhere to go.
   const waitKey = cards ? waitingRequests(cards.t).map((o) => o.id).join("\n") : "";
@@ -204,6 +205,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     setMark(null);
     setHit(null);
     setGone(null);
+    setLoadingEarlier(false);
     wasAway.current = false;
     landed.current = null;
     // V0.catch-up: leaving with the end in view is a look at everything there was.
@@ -265,11 +267,26 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
       <div class="convo-in">
         {/* V0.75 (2), #64: the filmstrip scrolls with the conversation, so a thread without previews has no empty band */}
         {strip && <div class="cv-strip">{strip}</div>}
-        {events === undefined && <div class="sys">Loading…</div>}
+        {events === undefined && (
+          <div class="skel-conv" role="status" aria-label="Loading messages">
+            <div class="skel-msg"><span class="skel-bar w75" /><span class="skel-bar w55" /></div>
+            <div class="skel-msg own"><span class="skel-bar w50" /></div>
+            <div class="skel-msg"><span class="skel-bar w85" /><span class="skel-bar w65" /><span class="skel-bar w40" /></div>
+          </div>
+        )}
         {events !== undefined && items.length === 0 && pending.length === 0 && <div class="sys">No messages yet.</div>}
         {onEarlier && events && events.length > 0 && (
-          <button class="btn ghost earlier" onClick={onEarlier}>
-            Show earlier messages
+          <button
+            class={`btn ghost earlier${loadingEarlier ? " busy" : ""}`}
+            disabled={loadingEarlier}
+            aria-busy={loadingEarlier || undefined}
+            onClick={() => {
+              if (loadingEarlier) return;
+              setLoadingEarlier(true);
+              void Promise.resolve(onEarlier()).finally(() => setLoadingEarlier(false));
+            }}
+          >
+            {loadingEarlier ? "Loading earlier messages…" : "Show earlier messages"}
           </button>
         )}
         {crashProbe() && (
@@ -311,29 +328,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
       </div>
       {away && (
         <div class="cv-end">
-          <div class="cv-jb">
-            {/* V0.conversation-jumps: the next card that waits for the owner, the owner's previous and next message, then
-                the end with what arrived since he left it. One bar on desktop and phone; the phone's targets are 44 px (phone.css, touch size). */}
-            {can.needs > 0 && (
-              <button type="button" class="cv-jn" aria-label={`The next card that waits for you (${can.needs})`} title="The next card that waits for you (w)" onClick={() => jump({ kind: "needs", dir: 1 })}>
-                Needs you{can.needs > 1 ? ` · ${can.needs}` : ""}
-              </button>
-            )}
-            {can.own && (
-              <div class="cv-jp" role="group" aria-label="Your messages">
-                <button type="button" class="cv-jo" disabled={!can.prev} aria-label="Your previous message" title="Your previous message ([)" onClick={() => jump({ kind: "own", dir: -1 })}>
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
-                </button>
-                <button type="button" class="cv-jo" disabled={!can.next} aria-label="Your next message" title="Your next message (])" onClick={() => jump({ kind: "own", dir: 1 })}>
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                </button>
-              </div>
-            )}
-            <button type="button" class={`cv-endb${fresh ? " new" : ""}`} aria-label={fresh ? `Scroll to the newest message, ${fresh} new` : "Scroll to the newest message"} title="Scroll to the newest message" onClick={toEnd}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg>
-              {fresh > 0 && <span class="cv-new">{fresh} new</span>}
-            </button>
-          </div>
+          <JumpBar can={can} fresh={fresh} onJump={jump} onEnd={toEnd} />
         </div>
       )}
     </div>
@@ -346,24 +341,28 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
 /** V0.33: the quiet delivery word under a message, with Cancel while it waits and Send again once it is gone. */
 function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
   const acts = useContext(DeliveryCtx);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<null | "cancel" | "resend">(null);
   const word = deliveryLabel(it, acts?.reads);
   if (!word) return null;
   const gone = it.delivery === "cancelled" || it.delivery === "lost";
   return (
     <div class={`dl${it.from ? " from" : ""}`}>
-      <span title={it.delivery === "accepted" ? "The agent has this message and reads it when its current step ends; it can no longer be taken back" : undefined}>{busy ? "Cancelling…" : word}</span>
+      <span title={it.delivery === "accepted" ? "The agent has this message and reads it when its current step ends; it can no longer be taken back" : undefined}>
+        {busy === "cancel" ? "Cancelling…" : busy === "resend" ? "Sending…" : word}
+      </span>
       {it.delivery === "queued" && it.id && acts && (
         <button
           class="dlb"
-          disabled={busy}
+          disabled={busy !== null}
+          aria-busy={busy === "cancel" || undefined}
           title="Take this message back before the agent reads it"
           onClick={async () => {
-            setBusy(true);
+            if (busy !== null) return;
+            setBusy("cancel");
             try {
               await acts.cancel(it.id!);
             } finally {
-              setBusy(false);
+              setBusy(null);
             }
           }}
         >
@@ -371,8 +370,21 @@ function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
         </button>
       )}
       {gone && !it.from && acts && (
-        <button class="dlb" onClick={() => void acts.resend(it.attachments.length ? { text: it.text, attachments: it.attachments.map((a) => a.id) } : { text: it.text })}>
-          Send again
+        <button
+          class="dlb"
+          disabled={busy !== null}
+          aria-busy={busy === "resend" || undefined}
+          onClick={async () => {
+            if (busy !== null) return;
+            setBusy("resend");
+            try {
+              await acts.resend(it.attachments.length ? { text: it.text, attachments: it.attachments.map((a) => a.id) } : { text: it.text });
+            } finally {
+              setBusy(null);
+            }
+          }}
+        >
+          {busy === "resend" ? "Sending…" : "Send again"}
         </button>
       )}
     </div>
@@ -380,14 +392,46 @@ function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
 }
 
 
+function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; next: boolean; own: boolean; needs: number }; fresh: number; onJump(a: JumpAsk): void; onEnd(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEnterExit(ref, "bar");
+  return (
+    <div ref={ref} class="cv-jb">
+      {/* V0.conversation-jumps: the next card that waits for the owner, the owner's previous and next message, then
+          the end with what arrived since he left it. One bar on desktop and phone; the phone's targets are 44 px (phone.css, touch size). */}
+      {can.needs > 0 && (
+        <button type="button" class="cv-jn" aria-label={`The next card that waits for you (${can.needs})`} title="The next card that waits for you (w)" onClick={() => onJump({ kind: "needs", dir: 1 })}>
+          Needs you{can.needs > 1 ? ` · ${can.needs}` : ""}
+        </button>
+      )}
+      {can.own && (
+        <div class="cv-jp" role="group" aria-label="Your messages">
+          <button type="button" class="cv-jo" disabled={!can.prev} aria-label="Your previous message" title="Your previous message ([)" onClick={() => onJump({ kind: "own", dir: -1 })}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+          </button>
+          <button type="button" class="cv-jo" disabled={!can.next} aria-label="Your next message" title="Your next message (])" onClick={() => onJump({ kind: "own", dir: 1 })}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        </div>
+      )}
+      <button type="button" class={`cv-endb${fresh ? " new" : ""}`} aria-label={fresh ? `Scroll to the newest message, ${fresh} new` : "Scroll to the newest message"} title="Scroll to the newest message" onClick={onEnd}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg>
+        {fresh > 0 && <span class="cv-new">{fresh} new</span>}
+      </button>
+    </div>
+  );
+}
+
 /**
  * V0.catch-up: what changed since the owner last looked, at the top of the conversation: what the thread asks of them
  * (pointing at the card, never repeating it), the agent's last step, the news, and the jump to where they left off.
  * The same block on the desktop and the phone; the phone's controls are 44 px (phone.css, touch size).
  */
 function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onCard(): void; onClose(): void }) {
+  const ref = useRef<HTMLElement>(null);
+  useEnterExit(ref, "drop");
   return (
-    <section class="cu" aria-label="Since you last looked">
+    <section ref={ref} class="cu" aria-label="Since you last looked">
       <div class="cu-h">
         <span class="cu-t">Since you looked</span>
         <span class="cu-at">{lookedLabel(since, now)}</span>
@@ -463,7 +507,7 @@ function Fold({ en, previews }: { en: Extract<Entry, { kind: "fold" }>; previews
           <span class="fst">
             {en.steps} steps{time ? " · " : ""}
           </span>
-          {time} {open ? "▾" : "▸"}
+          {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true">▸</span>
         </span>
       </div>
       {open && (

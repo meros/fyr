@@ -27,7 +27,7 @@ import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
 import { clockTime } from "./format.ts";
 
 
-type Run = (action: string, args?: Record<string, unknown>) => void;
+type Run = (action: string, args?: Record<string, unknown>) => unknown;
 /** A command whose refusal the Merge dialog shows: resolves to the host's error, or null when the host took it. */
 type Send = (action: string, args?: Record<string, unknown>) => Promise<string | null>;
 
@@ -52,18 +52,24 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
   const look = needLook(n);
   const merge = stripMerge(c);
   const askMerge = useMerge();
-  let yes: { label: string; title?: string; cls?: string; busy?: boolean; off?: string; run: () => void } | null = null;
+  const [busy, setBusy] = useState<null | "yes" | "decline" | "change" | "park">(null);
+  const runBusy = (kind: "yes" | "decline" | "change" | "park", fn: () => unknown) => {
+    if (busy !== null) return;
+    setBusy(kind);
+    void Promise.resolve(fn()).finally(() => setBusy(null));
+  };
+  let yes: { label: string; title?: string; cls?: string; busy?: boolean; off?: string; run: () => unknown } | null = null;
   if (n.cause === "ask") {
     const args = allowArgs(n);
     // V0.sensitive-pr: a sensitive merge asks first, with its reason.
-    const run = n.action === "pr.merge" ? () => void mergeAfterAsk(changeMerge(c, n.head, () => send("thread.answer", args)), askMerge, () => (onRun("thread.answer", args), true)) : () => onRun("thread.answer", args);
+    const run = n.action === "pr.merge" ? () => mergeAfterAsk(changeMerge(c, n.head, () => send("thread.answer", args)), askMerge, () => (onRun("thread.answer", args), true)) : () => onRun("thread.answer", args);
     yes = { ...askYes(n), run };
   } else if (n.cause === "ready" && merge && n.head) {
     const args = pressArgs(c.id, merge, n.head);
     const st = offerLook(merge, c.runs, hhmm);
     const off = unavailable(merge, c.runs, c) ?? undefined;
     // the mark says what the time after the label is: the merge ran then (✓), or failed (✕)
-    yes = { label: `${st.mark}${look.button}${st.word}`, cls: st.cls, busy: st.state === "running", off, run: () => void mergeAfterAsk(changeMerge(c, n.head, () => send("action.run", args)), askMerge, () => (onRun("action.run", args), true)) };
+    yes = { label: `${st.mark}${look.button}${st.word}`, cls: st.cls, busy: st.state === "running", off, run: () => mergeAfterAsk(changeMerge(c, n.head, () => send("action.run", args)), askMerge, () => (onRun("action.run", args), true)) };
   }
   // V0.decline-reason: a merge ask's no is Not yet, or Change… with one line
   const [chg, setChg] = useState<string | null>(null);
@@ -79,7 +85,7 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
       {look.beam && <StatusDot tone="beam" pulse={!n.muted} class="beamdot" />}
       <span class="chnq">{look.line}</span>
       {yes && (
-        <Button variant={yesVariant} size="sm" loading={yes.busy} class={cx("btn p sm", yes.cls && yes.cls !== " p" && yes.cls.trim())} title={yes.off ?? yes.title} disabled={!!yes.off} onClick={yes.run}>
+        <Button variant={yesVariant} size="sm" loading={yes.busy || busy === "yes"} class={cx("btn p sm", yes.cls && yes.cls !== " p" && yes.cls.trim())} title={yes.off ?? yes.title} disabled={!!yes.off || busy !== null} onClick={() => runBusy("yes", yes!.run)}>
           {yes.label}
         </Button>
       )}
@@ -105,18 +111,18 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
       )}
       {gh && <span class="chnq ghwhy">{gh.why}</span>}
       {n.cause === "ask" && (
-        <Button size="sm" class="btn sm chdecl" title={withReason ? NOT_YET_DESC : "Decline the ask"} onClick={() => onRun("thread.answer", declineArgs(n))}>
+        <Button size="sm" loading={busy === "decline"} disabled={busy !== null} class="btn sm chdecl" title={withReason ? NOT_YET_DESC : "Decline the ask"} onClick={() => runBusy("decline", () => onRun("thread.answer", declineArgs(n)))}>
           {withReason ? NOT_YET : "Not now"}
         </Button>
       )}
       {withReason && (
-        <Button size="sm" class={cx("btn sm chdecl chchg", chg !== null && "on")} title={CHANGE_DESC} aria-expanded={chg !== null} onClick={() => setChg(chg === null ? "" : null)}>
+        <Button size="sm" disabled={busy !== null} class={cx("btn sm chdecl chchg", chg !== null && "on")} title={CHANGE_DESC} aria-expanded={chg !== null} onClick={() => setChg(chg === null ? "" : null)}>
           {CHANGE}
         </Button>
       )}
-      {withReason && chg !== null && <ChangeLine class="chchgf" value={chg} onInput={setChg} onSend={() => onRun("thread.answer", declineArgs(n, chg))} onCancel={() => setChg(null)} />}
+      {withReason && chg !== null && <ChangeLine class="chchgf" value={chg} busy={busy === "change"} onInput={setChg} onSend={() => runBusy("change", () => onRun("thread.answer", declineArgs(n, chg)))} onCancel={() => setChg(null)} />}
       {canPark(c) && (
-        <Button size="sm" class="btn sm chpark" title="Out of Needs you until the head changes" onClick={() => onRun("change.park", parkArgs(c))}>
+        <Button size="sm" loading={busy === "park"} disabled={busy !== null} class="btn sm chpark" title="Out of Needs you until the head changes" onClick={() => runBusy("park", () => onRun("change.park", parkArgs(c)))}>
           Not now
         </Button>
       )}
@@ -133,6 +139,7 @@ function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; 
   // press away (the ▤ reads every shown offer's runs).
   const list = barOffers(change, offers);
   const [open, setOpen] = useState<string | null>(null);
+  const [starting, setStarting] = useState<string | null>(null);
   const ask = useAsk();
   const askMerge = useMerge();
   const withOut = [...shownOffers(offers, change)].reverse().find((o) => lastRun(runs, o.id)?.output);
@@ -140,10 +147,13 @@ function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; 
   // V0.97: Merge names and sends the head this card shows.
   const headOf = (o: Offer) => (o.run === "fyr" && o.effect === "pr.merge" ? change?.pr?.head : undefined);
   const onPress = (o: Offer) => {
-    if (o.run !== "fyr" || o.effect !== "pr.merge") return press(on, o, cwd, ask, onRun, headOf(o));
-    const args = pressArgs(on, o, headOf(o));
-    // A merge asks in the Merge dialog, like every merge that asks.
-    return askMerge(changeMerge(change, headOf(o), send ? () => send("action.run", args) : async () => (onRun("action.run", args), null)));
+    if (starting !== null) return;
+    setStarting(o.id);
+    const p =
+      o.run !== "fyr" || o.effect !== "pr.merge"
+        ? press(on, o, cwd, ask, onRun, headOf(o))
+        : askMerge(changeMerge(change, headOf(o), send ? () => send("action.run", pressArgs(on, o, headOf(o))) : async () => (onRun("action.run", pressArgs(on, o, headOf(o))), null)));
+    void Promise.resolve(p).finally(() => setStarting((s) => (s === o.id ? null : s)));
   };
   return (
     <div class="offers">
@@ -154,7 +164,7 @@ function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; 
           const { state: st, last, cls, mark, word } = offerLook(o, runs, hhmm);
           const title = st === "fresh" ? (why ?? offerDetail(o, cwd)) : `${offerDetail(o, cwd)} · the last run ${last?.running ? "is running" : last?.ok ? "succeeded" : "failed"}`;
           return (
-            <Button key={o.id} variant={offerVariant(cls)} size="sm" loading={st === "running"} class={cx("btn sm", cls.trim())} disabled={!!why} title={title} onClick={() => void onPress(o)}>
+            <Button key={o.id} variant={offerVariant(cls)} size="sm" loading={st === "running" || starting === o.id} class={cx("btn sm", cls.trim())} disabled={!!why || starting !== null} title={title} onClick={() => onPress(o)}>
               {mark}
               {headLabel(o.label, headOf(o))}
               {word}
@@ -276,10 +286,12 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c
   const rev = c.revisions?.at(-1);
   const ask = useAsk();
   const parked = parkedLine(c, hhmm);
+  const [menuBusy, setMenuBusy] = useState(false);
+  const [unparking, setUnparking] = useState(false);
   // V0.72: the owner ends any change that has not ended, through Fyr's own confirmation.
   const end = async () => {
     const a = endChangeAsk(c);
-    if (await ask(a)) onRun("change.end", endArgs(c, a));
+    if (await ask(a)) await Promise.resolve(onRun("change.end", endArgs(c, a)));
   };
   // V0.board-view: the owner's corrections are one step away, behind the card's ⋯, not a footer on every card.
   const menu: MenuItem[] = [
@@ -288,9 +300,17 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c
     ...(canEnd(c) ? [{ id: "end", label: "End change…" }] : []),
   ];
   const pick = (id: string) => {
-    if (id === "refresh") onRun("change.refresh", { change: c.id }); // V0.101: reads GitHub and git now
-    else if (id === "done") onRun("change.done", doneArgs(c)); // V0.98 (4): the host sends it to a host record when the card is one
-    else if (id === "end") void end();
+    if (menuBusy) return;
+    setMenuBusy(true);
+    const p =
+      id === "refresh"
+        ? onRun("change.refresh", { change: c.id }) // V0.101: reads GitHub and git now
+        : id === "done"
+          ? onRun("change.done", doneArgs(c)) // V0.98 (4): the host sends it to a host record when the card is one
+          : id === "end"
+            ? end()
+            : undefined;
+    void Promise.resolve(p).finally(() => setMenuBusy(false));
   };
   const cardTone = hasFail ? "err" : c.need && !c.need.muted ? "beam" : c.done ? "ok" : "neutral";
   const phaseTone = hasFail ? "err" : c.done ? "ok" : c.need && !c.need.muted ? "beam" : "neutral";
@@ -305,7 +325,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c
             <Badge tone={phaseTone} class="chp" title={phaseText(c)}>
               {phaseText(c)}
             </Badge>
-            {menu.length > 0 && <MoreMenu items={menu} onPick={pick} label={`Actions for ${c.title}`} />}
+            {menu.length > 0 && <MoreMenu items={menu} busy={menuBusy} onPick={pick} label={`Actions for ${c.title}`} />}
           </>
         }
       >
@@ -357,7 +377,18 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project }: { c
         {parked && (
           <div class="chparked setd" title="It comes back to Needs you when something on it changes">
             {parked}
-            <Button variant="ghost" size="xs" class="chundo" onClick={() => onRun("change.unpark", parkArgs(c))}>
+            <Button
+              variant="ghost"
+              size="xs"
+              loading={unparking}
+              disabled={unparking}
+              class="chundo"
+              onClick={() => {
+                if (unparking) return;
+                setUnparking(true);
+                void Promise.resolve(onRun("change.unpark", parkArgs(c))).finally(() => setUnparking(false));
+              }}
+            >
               Undo
             </Button>
           </div>

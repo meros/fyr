@@ -43,6 +43,8 @@ interface Slash {
   available: boolean;
   /** the Skills button opened the list */
   browsing: boolean;
+  /** the Skills button opened the list and its cold fetch is in flight */
+  loading: boolean;
   /** the list was asked for and the provider has none yet */
   empty: boolean;
   items: SlashCommand[];
@@ -110,6 +112,7 @@ export function useSlash(source: CommandSource | null, text: string, setText: (t
     open,
     available: source !== null,
     browsing: browsing && source !== null,
+    loading: browsing && source !== null && !loaded && list.length === 0,
     empty: browsing && source !== null && loaded && list.length === 0,
     browse: () => setBrowsing((b) => !b),
     items: open ? items : [],
@@ -142,9 +145,14 @@ export function useSlash(source: CommandSource | null, text: string, setText: (t
 
 /** The list above the field, or the picked command's argument hint. `phone` makes 44 px rows. */
 export function SlashList({ s, phone }: { s: Slash; phone?: boolean }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!s.open) return;
+    listRef.current?.querySelector<HTMLElement>(".slash-i.on")?.scrollIntoView({ block: "nearest" });
+  }, [s.open, s.index]);
   if (s.open) {
     return (
-      <div class={`slash${phone ? " m" : ""}`} role="listbox" aria-label="Commands and skills" onMouseDown={(e) => e.preventDefault()}>
+      <div ref={listRef} class={`slash${phone ? " m" : ""}`} role="listbox" aria-label="Commands and skills" onMouseDown={(e) => e.preventDefault()}>
         {s.items.map((c, i) => (
           <button type="button" role="option" aria-selected={i === s.index} class={`slash-i${i === s.index ? " on" : ""}`} onMouseEnter={() => s.hover(i)} onClick={() => s.pick(c)}>
             <span class="slash-n">/{c.name}</span>
@@ -152,6 +160,13 @@ export function SlashList({ s, phone }: { s: Slash; phone?: boolean }) {
             {c.description && <span class="slash-d">{c.description}</span>}
           </button>
         ))}
+      </div>
+    );
+  }
+  if (s.loading) {
+    return (
+      <div class={`slash-hint${phone ? " m" : ""}`} role="status">
+        Loading skills…
       </div>
     );
   }
@@ -181,6 +196,7 @@ export function SkillsButton({ s, big, after }: { s: Slash; big?: boolean; after
       type="button"
       class={big ? "m-capb skills" : "btn sm skills"}
       aria-expanded={s.browsing}
+      aria-busy={s.loading || undefined}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
         s.browse();

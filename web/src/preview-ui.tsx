@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
+import { reducedMotion } from "./motion-ui.tsx";
 import { previewsOf } from "./conversation.ts";
 import { bringBackFilmstrip, filmstripView, previewsLabel, setFilmstripHidden, setFilmstripOpen, showsPreviewsChip, takeReveal, useFilmstrip } from "./filmstrip.ts";
 import type { HostId } from "./hostid.ts";
@@ -431,7 +432,7 @@ export function Filmstrip({ cards, threadRef, phone }: { cards: PreviewCard[]; t
       <div class="fs-line">
         <button class="fs-sum" onClick={() => setFilmstripOpen(threadRef, !open)} aria-expanded={open}>
           <span class="ell">{previewsLabel(list.length)}</span>
-          <span class="chev">{open ? "▾" : "▸"}</span>
+          <span class={`chev${open ? " open" : ""}`} aria-hidden="true">▸</span>
         </button>
         <button class="fs-x" aria-label="Hide previews" title="Hide previews in this thread (the previews chip in the header brings them back)" onClick={() => setFilmstripHidden(threadRef, true)}>
           ×
@@ -444,7 +445,7 @@ export function Filmstrip({ cards, threadRef, phone }: { cards: PreviewCard[]; t
               key={c.seq}
               class={`fs-item ${c.kind}`}
               title={c.title}
-              onClick={() => document.getElementById(previewDomId(c.seq))?.scrollIntoView({ block: "center", behavior: "smooth" })}
+              onClick={() => document.getElementById(previewDomId(c.seq))?.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" })}
             >
               {c.kind === "image" ? <img src={c.src} alt="" loading="lazy" /> : <span class="fs-html">HTML</span>}
               <span class="fs-t">{c.title || (c.kind === "html" ? "Preview" : "Screenshot")}</span>

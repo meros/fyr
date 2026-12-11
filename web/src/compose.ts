@@ -27,3 +27,13 @@ export function composerPlaceholder(t: { running: boolean }, sendReason: string 
   if (sendReason) return sendReason;
   return t.running ? "Steer the run…" : "Message…";
 }
+
+/** V0.no-interrupt (U26): what remains in the composer after a send succeeds. If the owner typed more
+ *  text while the send was in flight, only the sent prefix is removed (or, if they replaced the text,
+ *  their new text is preserved untouched). */
+export function remainingAfterSend(current: string, sent: string): string {
+  if (current === sent) return "";
+  if (sent === "") return current;
+  if (current.startsWith(sent)) return current.slice(sent.length);
+  return current;
+}

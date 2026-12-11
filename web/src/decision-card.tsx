@@ -4,14 +4,14 @@ import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { ChangeLine } from "./decline-ui.tsx";
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
 import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
-import { cardKeys, DecisionActions, DecisionHead, SuggestedMark } from "./decision-ui.tsx";
+import { cardKeys, DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
 import { MergeBrief } from "./merge-brief-ui.tsx";
 
 
@@ -146,6 +146,7 @@ export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host
 
 export function DecisionCard(p: CardProps) {
   const { d } = p;
+  const busy = useContext(DecisionPendingContext);
   // V0.decline-reason: Change… opens one line under the choices; a new decision starts closed.
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
   const change = chg && chg.id === d.id ? chg : null;
@@ -156,7 +157,12 @@ export function DecisionCard(p: CardProps) {
   // default the night primary; Enter takes it only while the owner has put the focus on the card.
   const choices = decisionChoices(v);
   const lead = decisionLead(v, p.pr);
-  const choose = (id: ChoiceId) => (id === "yes" ? p.onAllow(d, true) : id === "no" ? p.onAllow(d, false) : setChg(change ? null : { id: d.id, text: "" }));
+  const choose = (id: ChoiceId) => {
+    if (busy) return;
+    if (id === "yes") p.onAllow(d, true);
+    else if (id === "no") p.onAllow(d, false);
+    else setChg(change ? null : { id: d.id, text: "" });
+  };
   return (
     <Card as="div" tone="beam" elevation="float" class="ask dcard" aria-label={decisionHead(v, p.pr)} {...cardKeys(choices, choose)}>
       <CardHeader raw class="ah">
@@ -174,8 +180,8 @@ export function DecisionCard(p: CardProps) {
           {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
           {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
         </div>
-        <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} onChoose={choose} onRefresh={p.onRefresh} />
-        {change && <ChangeLine value={change.text} onInput={(text) => setChg({ id: d.id, text })} onSend={() => p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
+        <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} busy={busy} onChoose={choose} onRefresh={p.onRefresh} />
+        {change && <ChangeLine value={change.text} busy={busy} onInput={(text) => setChg({ id: d.id, text })} onSend={() => !busy && p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
       </CardBody>
     </Card>
   );
@@ -183,6 +189,8 @@ export function DecisionCard(p: CardProps) {
 
 function AskCard(p: CardProps & { card: CardState }) {
   const { d, card } = p;
+  const busy = useContext(DecisionPendingContext);
+  const [actBusy, setActBusy] = useState<"submit" | "cancel" | null>(null);
   const qs = questionsOf(d);
   const q = qs[card.index];
   if (!q) return null;
@@ -192,14 +200,28 @@ function AskCard(p: CardProps & { card: CardState }) {
   // U15: always a visible way to finish (Enter still works). V0.ask-cancel: Back (⇧Tab, ←), Skip (⇧S)
   // and Cancel (⇧Esc) sit beside it, and the button sends, moves on, or cancels what the card holds.
   const st = submitState(card, d);
-  const primary = () => (st.act === "submit" ? p.onSubmitAsk?.(d) : st.act === "cancel" ? p.onCancelAsk?.(d) : st.act === "next" && p.onCard((cs) => goTo(cs, d, nextOpen(cs, d))));
+  const primary = () => {
+    if (busy) return;
+    if (st.act === "submit") {
+      setActBusy("submit");
+      p.onSubmitAsk?.(d);
+    } else if (st.act === "cancel") {
+      setActBusy("cancel");
+      p.onCancelAsk?.(d);
+    } else if (st.act === "next") p.onCard((cs) => goTo(cs, d, nextOpen(cs, d)));
+  };
+  const cancel = () => {
+    if (busy) return;
+    setActBusy("cancel");
+    p.onCancelAsk?.(d);
+  };
   const primaryAct = st.act === "submit" || st.act === "cancel";
   return (
     <Card as="div" tone="beam" elevation="float" class="ask">
       <CardHeader raw class="ah">
         <StateIcon state="asking" size={14} />
         {qs.length > 1 ? (
-          <button type="button" class="qn" onClick={() => p.onCard((cs) => goTo(cs, d, (cs.index + 1) % qs.length))} title="Next question (Tab)">
+          <button type="button" class="qn" disabled={busy} onClick={() => p.onCard((cs) => goTo(cs, d, (cs.index + 1) % qs.length))} title="Next question (Tab)">
             Question {card.index + 1} of {qs.length}
           </button>
         ) : (
@@ -208,12 +230,18 @@ function AskCard(p: CardProps & { card: CardState }) {
           </b>
         )}
         <span class="ell">{asker(d)}</span>
-        <span class="ml">
-          {p.more > 0 && `+${p.more} more · `}
-          <Kbd>Tab</Kbd> next question
-        </span>
-        <Button variant="ghost" size="xs" class="ahx" title="Cancel the question without answering it (⇧Esc)" onClick={() => p.onCancelAsk?.(d)}>
-          Cancel
+        {(p.more > 0 || qs.length > 1) && (
+          <span class="ml">
+            {p.more > 0 && `+${p.more} more${qs.length > 1 ? " · " : ""}`}
+            {qs.length > 1 && (
+              <>
+                <Kbd>Tab</Kbd> next question
+              </>
+            )}
+          </span>
+        )}
+        <Button variant="ghost" size="xs" class="ahx" loading={busy && actBusy === "cancel"} disabled={busy} title="Cancel the question without answering it (⇧Esc)" onClick={cancel}>
+          {busy && actBusy === "cancel" ? "Cancelling…" : "Cancel"}
         </Button>
       </CardHeader>
       <CardBody class="ab">
@@ -229,6 +257,7 @@ function AskCard(p: CardProps & { card: CardState }) {
                 class={cx("ui-opt op", picks.includes(o.label) && "on", look.suggested && "sugg")}
                 role={q.multiSelect ? "checkbox" : "radio"}
                 aria-checked={picks.includes(o.label)}
+                disabled={busy}
                 title={`${look.label}${look.suggested ? " (suggested)" : ""}${o.description ? `\n${o.description}` : ""}`}
                 onClick={() => p.onCard((cs) => pick(cs, d, i))}
               >
@@ -246,6 +275,7 @@ function AskCard(p: CardProps & { card: CardState }) {
             class={cx("ui-opt op", !!other && "on")}
             role={q.multiSelect ? "checkbox" : "radio"}
             aria-checked={!!other}
+            disabled={busy}
             onClick={() => (p.onCard(openOther), setTimeout(() => document.getElementById("composer")?.focus(), 0))}
             title="Answer in your own words in the field below (0)"
           >
@@ -258,15 +288,15 @@ function AskCard(p: CardProps & { card: CardState }) {
       <CardFooter class="askf">
         <span class="askp">{progressText(st)}</span>
         {card.index > 0 && (
-          <Button variant="ghost" size="sm" class="askb" title="Previous question (⇧Tab or ←)" onClick={() => p.onCard((cs) => back(cs, d))}>
+          <Button variant="ghost" size="sm" class="askb" disabled={busy} title="Previous question (⇧Tab or ←)" onClick={() => p.onCard((cs) => back(cs, d))}>
             ‹ Back
           </Button>
         )}
-        <Button variant="ghost" size="sm" pressed={passed} class={cx("askb", passed && "on")} title={passed ? "Take the skip back (⇧S)" : "Leave this question without an answer (⇧S)"} onClick={() => p.onCard((cs) => skip(cs, d))}>
+        <Button variant="ghost" size="sm" pressed={passed} class={cx("askb", passed && "on")} disabled={busy} title={passed ? "Take the skip back (⇧S)" : "Leave this question without an answer (⇧S)"} onClick={() => p.onCard((cs) => skip(cs, d))}>
           {passed ? "Unskip" : "Skip"}
         </Button>
-        <Button variant={primaryAct ? "primary" : "default"} size="sm" kbd={st.act === "submit" ? "↵" : undefined} class={cx("btn", primaryAct && "p")} disabled={st.act === "none"} onClick={primary}>
-          {st.label}
+        <Button variant={primaryAct ? "primary" : "default"} size="sm" loading={busy && primaryAct} kbd={!busy && st.act === "submit" ? "↵" : undefined} class={cx("btn", primaryAct && "p")} disabled={st.act === "none" || busy} onClick={primary}>
+          {busy && st.act === "submit" ? "Sending…" : busy && st.act === "cancel" ? "Cancelling…" : st.label}
         </Button>
       </CardFooter>
     </Card>

@@ -238,13 +238,15 @@ function useSheetMotion(root: ElRef, back: ElRef, panel: ElRef, kind: SheetKind,
 }
 
 /** The phone's bottom sheet: every sheet of the app. `dismiss` is the scrim's tap and the drag; a long press opens a sheet
- *  under the finger, so the scrim ignores taps for the first 500 ms. */
-export function BottomSheet({ onClose, label, cls, scrimCls, role = "dialog", panelRef, layer, children }: { onClose(): void; label: string; cls?: string; scrimCls?: string; role?: "dialog" | "alertdialog"; panelRef?: ElRef<HTMLDivElement>; /** V0.dialogs-review (4): the sheet is not a navigation entry (the folder picker, a confirmation): it gets a history entry of its own while it is up, so Back closes it and not the screen under it */ layer?: boolean; children: ComponentChildren }) {
+ *  under the finger, so the scrim ignores taps for the first 500 ms only when opened from a long press (pointer still down
+ *  or `longPress` set). */
+export function BottomSheet({ onClose, label, cls, scrimCls, role = "dialog", panelRef, layer, longPress, children }: { onClose(): void; label: string; cls?: string; scrimCls?: string; role?: "dialog" | "alertdialog"; panelRef?: ElRef<HTMLDivElement>; /** V0.dialogs-review (4): the sheet is not a navigation entry (the folder picker, a confirmation): it gets a history entry of its own while it is up, so Back closes it and not the screen under it */ layer?: boolean; /** True when opened by a long press under the finger; defaults to whether a pointer is currently down. */ longPress?: boolean; children: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
   const own = useRef<HTMLDivElement>(null);
   const panel = panelRef ?? own;
   const opened = useRef(Date.now());
+  const guardScrim = useRef(longPress ?? downPointers.size > 0).current;
   useSheetMotion(root, back, panel, "sheet", onClose);
   useBackLayer(!!layer, onClose);
   // V0.composer-focus-reach (2): the sheet itself takes the focus, not its first control: a field focused on open would raise the
@@ -252,7 +254,7 @@ export function BottomSheet({ onClose, label, cls, scrimCls, role = "dialog", pa
   useFocusTrap(panel, "panel");
   return (
     <div class={`m-scrim${scrimCls ? ` ${scrimCls}` : ""}`} ref={root}>
-      <div class="sheet-back" ref={back} onClick={() => Date.now() - opened.current > 500 && onClose()} />
+      <div class="sheet-back" ref={back} onClick={() => (!guardScrim || Date.now() - opened.current > 500) && onClose()} />
       <div class={`m-sheet${cls ? ` ${cls}` : ""}`} ref={panel} role={role} aria-modal="true" aria-label={label}>
         <div class="m-grab" />
         {children}
@@ -269,6 +271,7 @@ export function DialogScrim({ onClose, onBack, label, cls, scrimCls, role = "dia
   const own = useRef<HTMLDivElement>(null);
   const panel = panelRef ?? own;
   const asSheet = useRef(matches(PHONE_QUERY)).current;
+  const backDown = useRef(false);
   useSheetMotion(root, back, panel, asSheet ? "sheet" : "dialog", onClose);
   // V0.dialogs-review (4): a dialog shown as a sheet on the phone (the Merge dialog) is no navigation entry, so it is a
   // Back layer: Back closes it and the thread under it stays. Not on the desktop: there Esc closes it.
@@ -278,7 +281,18 @@ export function DialogScrim({ onClose, onBack, label, cls, scrimCls, role = "dia
   useFocusTrap(panel, asSheet ? "panel" : "first");
   return (
     <div class={`scrim${scrimCls ? ` ${scrimCls}` : ""}`} ref={root}>
-      <div class="sheet-back" ref={back} onMouseDown={onBack} />
+      <div
+        class="sheet-back"
+        ref={back}
+        onPointerDown={(e) => {
+          backDown.current = e.target === e.currentTarget && (e.pointerType !== "mouse" || e.button === 0);
+        }}
+        onClick={(e) => {
+          const ok = backDown.current && e.target === e.currentTarget;
+          backDown.current = false;
+          if (ok) onBack?.();
+        }}
+      />
       <div class={`dlg${cls ? ` ${cls}` : ""}`} ref={panel} role={role} aria-modal="true" aria-label={label} onKeyDown={onKeyDown}>
         {children}
       </div>
@@ -293,18 +307,36 @@ const POPS = {
   // V0.toast-spot: a toast that hangs under an open thread's header drops down from it instead of rising
   toastDrop: { from: { opacity: 0, translate: "0 -12px", scale: 0.96 }, to: { opacity: 1, translate: "0 0", scale: 1 }, inMs: 320, outMs: 160 },
   menu: { from: { opacity: 0, scale: 0.96 }, to: { opacity: 1, scale: 1 }, inMs: 140, outMs: 90 },
+  bar: { from: { opacity: 0, translate: "0 10px", scale: 0.96 }, to: { opacity: 1, translate: "0 0", scale: 1 }, inMs: 180, outMs: 120 },
+  drop: { from: { opacity: 0, translate: "0 -8px", scale: 0.98 }, to: { opacity: 1, translate: "0 0", scale: 1 }, inMs: 180, outMs: 120 },
+  popover: { from: { opacity: 0, scale: 0.98 }, to: { opacity: 1, scale: 1 }, inMs: 140, outMs: 90 },
 };
 
 export function useEnterExit(ref: ElRef, kind: keyof typeof POPS) {
   /* eslint-disable react-hooks/exhaustive-deps -- the enter animation runs once, on mount, and the exit on unmount; kind is fixed for the element's life and ref is a ref */
   useLayoutEffect(() => {
-    const el = ref.current!;
+    const el = ref.current;
+    if (!el) return;
     const p = kind === "toast" && el.dataset.spot === "thread" ? POPS.toastDrop : POPS[kind];
     if (reducedMotion() || !el.animate) return;
     el.animate([p.from, p.to], { duration: p.inMs, easing: EASE_OUT });
     return () => {
       if (!el.isConnected) return;
+      const cs = getComputedStyle(el);
+      const rect = cs.position !== "fixed" ? el.getBoundingClientRect() : null;
       const g = ghostOf(el);
+      if (rect) {
+        Object.assign(g.style, {
+          position: "fixed",
+          left: `${rect.left}px`,
+          top: `${rect.top}px`,
+          width: `${rect.width}px`,
+          height: `${rect.height}px`,
+          margin: "0",
+          transform: "none",
+          zIndex: cs.zIndex !== "auto" ? cs.zIndex : "40",
+        });
+      }
       ghostHome(el).appendChild(g);
       const done = () => g.remove();
       g.animate([p.to, p.from], { duration: p.outMs, easing: "ease-in", fill: "forwards" }).finished.then(done, done);
@@ -380,22 +412,37 @@ export function SlideMark({ at, under }: { at: string; under?: boolean }) {
 
 // ---- presses ----
 
-const PRESSABLE = "button,a.btn,[role=button],[role=tab],[role=menuitem],summary,label.m-dchip,.rw,.one,.fpr,.pli,.cand,.tl,.al.click,.sec.tog,.m-ah";
-const SCROLLS = ".m-list,.list,.m-sheet,.m-nbody,.m-abody,.convo,.chtab,.db";
+const PRESSABLE = "button,a.btn,a.ui-btn,[role=button],[role=tab],[role=menuitem],summary,label.m-dchip,.rw,.one,.fpr,.pli,.cand,.tl,.al.click,.sec.tog,.m-ah";
+const SCROLLS = ".m-list,.list,.m-sheet,.m-nbody,.m-abody,.convo,.chtab,.db,.stp,.prv,.chg,.st-body,.bdpb,.m-lsheet,.fps,.pls";
 const SCROLL_DELAY_MS = 70;
 const MIN_SHOWN_MS = 90;
 const SLOP_PX = 10;
+
+/** Active pointer IDs currently held down: used by BottomSheet to scope the 500 ms scrim lockout to long-press sheets only. */
+const downPointers = new Set<number>();
 
 /** One listener for the whole app. Unlike :active it shows a quick tap too, and a finger that starts a scroll lights
  *  nothing: inside a scroller the press waits a moment to see which it is, as native lists do. */
 export function installPress(root: Document = document) {
   let cur: { el: Element; x: number; y: number; timer: ReturnType<typeof setTimeout> | null; shownAt: number } | null = null;
+  const clearTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
+  const cancelClear = (el: Element) => {
+    const id = clearTimers.get(el);
+    if (id !== undefined) {
+      clearTimeout(id);
+      clearTimers.delete(el);
+    }
+  };
   const show = (c: NonNullable<typeof cur>) => {
     c.timer = null;
     c.shownAt = performance.now();
+    cancelClear(c.el);
     c.el.setAttribute("data-pressed", "");
   };
-  const clear = (el: Element) => el.removeAttribute("data-pressed");
+  const clear = (el: Element) => {
+    cancelClear(el);
+    el.removeAttribute("data-pressed");
+  };
   const cancel = () => {
     if (!cur) return;
     if (cur.timer) clearTimeout(cur.timer);
@@ -405,10 +452,12 @@ export function installPress(root: Document = document) {
   root.addEventListener("pointerdown", (e) => {
     cancel();
     const pe = e as PointerEvent;
+    downPointers.add(pe.pointerId);
     if (pe.pointerType === "mouse" && pe.button !== 0) return;
     const t = e.target as Element | null;
     const hit = t?.closest?.(PRESSABLE);
-    const el = hit?.closest(".m-mv") ?? hit;
+    // Only promote row bodies (.rw/.one) up to their phone swipe wrapper (.m-mv); leave interactive child buttons intact.
+    const el = hit?.matches(".rw,.one") ? (hit.closest(".m-mv") ?? hit) : hit;
     if (!el || el.matches(":disabled,[aria-disabled=true]")) return;
     const c: NonNullable<typeof cur> = { el, x: pe.clientX, y: pe.clientY, timer: null, shownAt: 0 };
     cur = c;
@@ -419,7 +468,8 @@ export function installPress(root: Document = document) {
     const pe = e as PointerEvent;
     if (cur && Math.hypot(pe.clientX - cur.x, pe.clientY - cur.y) > SLOP_PX) cancel();
   }, { capture: true, passive: true });
-  root.addEventListener("pointerup", () => {
+  root.addEventListener("pointerup", (e) => {
+    downPointers.delete((e as PointerEvent).pointerId);
     if (!cur) return;
     const c = cur;
     cur = null;
@@ -427,8 +477,23 @@ export function installPress(root: Document = document) {
       clearTimeout(c.timer);
       show(c);
     }
-    setTimeout(() => clear(c.el), Math.max(0, MIN_SHOWN_MS - (performance.now() - c.shownAt)));
+    cancelClear(c.el);
+    const delay = Math.max(0, MIN_SHOWN_MS - (performance.now() - c.shownAt));
+    clearTimers.set(
+      c.el,
+      setTimeout(() => {
+        clearTimers.delete(c.el);
+        c.el.removeAttribute("data-pressed");
+      }, delay),
+    );
   }, { capture: true, passive: true });
-  root.addEventListener("pointercancel", cancel, { capture: true, passive: true });
+  root.addEventListener("pointercancel", (e) => {
+    downPointers.delete((e as PointerEvent).pointerId);
+    cancel();
+  }, { capture: true, passive: true });
   root.addEventListener("scroll", cancel, { capture: true, passive: true });
+  root.defaultView?.addEventListener("blur", () => {
+    downPointers.clear();
+    cancel();
+  });
 }
