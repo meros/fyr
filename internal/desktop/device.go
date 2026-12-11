@@ -143,7 +143,7 @@ func (d *Device) Bridge(msg []byte, close func(threadID, state string)) (Reply, 
 		d.mu.Unlock()
 		return Reply{On: false, Endpoint: ep}, nil
 	case "clear":
-		if m.ThreadID != "" && close != nil {
+		if (m.ThreadID != "" || m.State == "summary") && close != nil {
 			close(m.ThreadID, m.State)
 		}
 		return Reply{On: !off && ep != ""}, nil

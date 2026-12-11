@@ -41,19 +41,20 @@ type app struct {
 	prefs  desktop.Prefs
 	origin atomic.Value // string: the origin the window signed in to
 
-	signin   desktop.Signin
-	notes    desktop.Notifications
-	offline  atomic.Bool // the window's last load failed: load again when fyrd answers
-	feedOK   atomic.Bool // fyrd's feed answers now
-	running  atomic.Bool // fyrd's unit runs, as the tray last read it
-	refresh  chan struct{}
-	tokenMu  sync.Mutex
-	tokens   map[int][2]string // a notification sent (ref, state), by token, until the server gives its id
-	device   *desktop.Device
-	nextTok  int
-	started  sync.Once
-	stopFeed context.CancelFunc
-	win      *desktop.Chrome
+	signin    desktop.Signin
+	notes     desktop.Notifications
+	offline   atomic.Bool // the window's last load failed: load again when fyrd answers
+	feedOK    atomic.Bool // fyrd's feed answers now
+	running   atomic.Bool // fyrd's unit runs, as the tray last read it
+	installed atomic.Bool // fyrd's systemd unit is installed
+	refresh   chan struct{}
+	tokenMu   sync.Mutex
+	tokens    map[int][3]string // a notification sent (key, ref, state), by token, until the server gives its id
+	device    *desktop.Device
+	nextTok   int
+	started   sync.Once
+	stopFeed  context.CancelFunc
+	win       *desktop.Chrome
 }
 
 // chromium is the Chromium the package bundles (flake.nix sets it with -X);
@@ -88,7 +89,7 @@ func main() {
 		logFile:   filepath.Join(*data, "daemon.log"),
 		prefsPath: filepath.Join(cfg, "fyr", "desktop.json"),
 		refresh:   make(chan struct{}, 1),
-		tokens:    map[int][2]string{},
+		tokens:    map[int][3]string{},
 	}
 	the.prefs = desktop.LoadPrefs(the.prefsPath)
 	the.origin.Store(the.prefs.Origin)
@@ -177,7 +178,7 @@ func (a *app) signIn() {
 	if err != nil {
 		log.Printf("fyr-desktop: sign in: %v", err)
 		a.offline.Store(true)
-		a.win.Load(offlinePage("Nothing answers on " + a.owner.Socket + "."))
+		a.win.Load(offlinePage("Nothing answers on "+a.owner.Socket+".", a.installed.Load()))
 		return
 	}
 	if o := desktop.OriginOf(u); o != "" && o != a.originNow() {
@@ -211,9 +212,15 @@ func (a *app) show(n desktop.Notice) {
 	a.tokenMu.Lock()
 	a.nextTok++
 	tok := a.nextTok
-	a.tokens[tok] = [2]string{p.Ref, n.State}
+	a.tokens[tok] = [3]string{p.Key, p.Ref, n.State}
 	a.tokenMu.Unlock()
 	shellNotify(tok, p.Summary, p.Body, p.Urgency, p.Replaces)
+}
+
+func (a *app) clearSummaries() {
+	for _, id := range a.notes.Stale("", "summary") {
+		shellCloseNotification(id)
+	}
 }
 
 func (a *app) poke() {
@@ -234,6 +241,7 @@ func (a *app) watchService(ctx context.Context) {
 	for {
 		st := a.svc.State()
 		a.running.Store(st.Running())
+		a.installed.Store(st.Installed)
 		label := "Resume"
 		if st.Running() {
 			label = "Pause"
@@ -259,30 +267,39 @@ const (
 func (a *app) menu(item int) {
 	switch item {
 	case menuOpen:
+		a.clearSummaries()
 		a.win.Show("")
 	case menuBrowser:
 		go func() {
 			u, err := a.owner.Once()
 			if err != nil {
+				if o := a.originNow(); o != "" {
+					shellOpenURI(o + "/")
+					return
+				}
 				log.Printf("fyr-desktop: open in browser: %v", err)
+				shellError("Fyr does not answer", err.Error())
 				return
 			}
 			shellOpenURI(u)
 		}()
 	case menuPause:
+		if a.running.Load() {
+			shellConfirmPause()
+			return
+		}
 		go func() {
-			var err error
-			if a.running.Load() {
-				err = a.svc.Pause()
-			} else {
-				err = a.svc.Resume()
-			}
-			if err != nil {
+			if err := a.svc.Resume(); err != nil {
 				log.Printf("fyr-desktop: %v", err)
+				shellError("Could not resume Fyr", err.Error())
 			}
 			a.poke()
 		}()
 	case menuLog:
+		if _, err := os.Stat(a.logFile); err != nil {
+			shellError("No log file yet", "Fyr has not written a log file at "+a.logFile+" yet.")
+			return
+		}
 		shellOpenURI("file://" + a.logFile)
 	case menuQuit:
 		if a.stopFeed != nil {
@@ -295,11 +312,25 @@ func (a *app) menu(item int) {
 	}
 }
 
+//export goPauseConfirmed
+func goPauseConfirmed() {
+	go func() {
+		if err := the.svc.Pause(); err != nil {
+			log.Printf("fyr-desktop: %v", err)
+			shellError("Could not pause Fyr", err.Error())
+		}
+		the.poke()
+	}()
+}
+
 //export goStartup
 func goStartup() { the.started.Do(the.start) }
 
 //export goActivate
-func goActivate() { go the.win.Show("") }
+func goActivate() {
+	the.clearSummaries()
+	go the.win.Show("")
+}
 
 //export goActivationToken
 func goActivationToken(token *C.char) { the.win.ActivationToken(C.GoString(token)) }
@@ -323,13 +354,13 @@ func (a *app) loadFailed() {
 		go a.signIn()
 		return
 	}
-	a.win.Load(offlinePage("Nothing answers at " + a.originNow() + "."))
+	a.win.Load(offlinePage("Nothing answers at "+a.originNow()+".", a.installed.Load()))
 }
 
 func (a *app) windowSize(g desktop.Geometry) {
 	a.mu.Lock()
-	if g.Maximized { // keep the size to come back to
-		g.Width, g.Height = a.prefs.Window.Width, a.prefs.Window.Height
+	if g.Maximized { // keep the size and position to come back to
+		g.Width, g.Height, g.Left, g.Top = a.prefs.Window.Width, a.prefs.Window.Height, a.prefs.Window.Left, a.prefs.Window.Top
 	}
 	a.prefs.Window = g
 	a.mu.Unlock()
@@ -346,7 +377,7 @@ func goNotified(token C.int, id C.guint32) {
 	delete(the.tokens, int(token))
 	the.tokenMu.Unlock()
 	if ok {
-		the.notes.Posted(rs[0], rs[1], uint32(id))
+		the.notes.PostedKey(rs[0], rs[1], rs[2], uint32(id))
 	}
 }
 

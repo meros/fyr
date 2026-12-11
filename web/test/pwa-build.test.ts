@@ -63,6 +63,9 @@ test("the build writes every icon under ICON_DIR at its size; index.html, the ma
   const html = readFileSync(join(out, "index.html"), "utf8");
   assert.match(html, new RegExp(`rel="icon"[^>]*sizes="32x32" href="${iconUrl("favicon32")}"`));
   assert.match(html, new RegExp(`rel="apple-touch-icon"[^>]*href="${iconUrl("apple180")}"`));
+  assert.match(html, /name="color-scheme" content="light dark"/);
+  assert.match(html, /apple-mobile-web-app-status-bar-style/);
+  assert.match(html, /meta\[name="theme-color"\]/);
   const m = JSON.parse(readFileSync(join(out, "manifest.webmanifest"), "utf8"));
   for (const i of m.icons) assert.ok(i.src.startsWith(`${ICON_DIR}/`), i.src);
   const sw = readFileSync(join(out, "sw.js"), "utf8");

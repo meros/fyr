@@ -65,7 +65,20 @@ test("notification options per state", () => {
   assert.deepEqual(onB.data, { threadId: "BBBB-2222-BBBB-2222/t1", state: "asking" });
   const failed = notificationOptions({ title: "x", body: "Failed · API", threadId: "t2", state: "failed" }, 1);
   assert.equal(failed.requireInteraction, false);
+  assert.equal(failed.silent, false);
+  assert.deepEqual(failed.vibrate, [60, 40, 60]);
   assert.deepEqual(failed.actions, [{ action: "open", title: "Open" }]);
+  // Low-priority done and summary notices stay quiet and summaries carry a stable replacement tag.
+  const done = notificationOptions({ title: "x", body: "Finished", threadId: "t3", state: "done" }, 1);
+  assert.equal(done.silent, true);
+  assert.equal(done.vibrate, undefined);
+  assert.equal(done.renotify, false);
+  const summary = notificationOptions({ title: "Acme", body: "2 finished", state: "summary" }, 1);
+  assert.equal(summary.tag, "summary:Acme");
+  assert.equal(summary.silent, true);
+  assert.equal(summary.vibrate, undefined);
+  assert.equal(summary.renotify, false);
+  assert.deepEqual(summary.actions, [{ action: "open", title: "Open" }]);
   const test = notificationOptions({ title: "Fyr", body: "works", state: "test" }, 1);
   assert.equal(test.tag, undefined);
   assert.deepEqual(test.actions, []);
@@ -119,7 +132,7 @@ test("the Notifications row per state", () => {
   assert.equal(pushRow("on", null, true).desc, "Sent to this device. It should arrive in a few seconds.");
   assert.deepEqual(pushRow("denied", null, false), { desc: "Blocked for this site. Allow them in the browser's site settings, then reload Fyr.", error: true, disabled: true, on: false, test: false });
   const ios = pushRow("unsupported", unsupportedReason({ secure: true, serviceWorker: true, pushManager: true, notification: true, ios: true, standalone: false }), false);
-  assert.deepEqual(ios, { desc: "On an iPhone, add Fyr to the Home Screen first: Share, then Add to Home Screen.", error: false, disabled: true, on: false, test: false });
+  assert.deepEqual(ios, { desc: "On iPhone or iPad, add Fyr to the Home Screen first: Share, then Add to Home Screen.", error: false, disabled: true, on: false, test: false });
   assert.equal(pushRow("unsupported", null, false).desc, "Notifications are not available on this device.");
 });
 
@@ -137,6 +150,24 @@ test("V0.mac-notify: Fyr.app's window has no Web Push and still turns notificati
   const wk: PushEnv = { secure: true, serviceWorker: false, pushManager: false, notification: false, ios: false, standalone: false };
   assert.match(unsupportedReason(wk) ?? "", /does not support/);
   assert.equal(unsupportedReason({ ...wk, native: true }), null);
-  assert.match(pushRow("denied", null, false, true).desc, /System Settings/);
+  assert.match(pushRow("denied", null, false, true, "Mozilla/5.0 FyrDesktop/mac").desc, /System Settings/);
+  assert.match(pushRow("denied", null, false, true, "Mozilla/5.0 Chrome/140.0 FyrDesktop/linux").desc, /desktop's notification settings/);
+  assert.doesNotMatch(pushRow("denied", null, false, true, "Mozilla/5.0 Chrome/140.0 FyrDesktop/linux").desc, /System Settings/);
   assert.match(pushRow("denied", null, false, false).desc, /browser's site settings/);
+});
+
+import { formatWindowTitle, syncAppBadge } from "../src/badge.ts";
+test("window title keeps (N) prefix with open thread context and syncs app badge", () => {
+  assert.equal(formatWindowTitle(0), "Fyr");
+  assert.equal(formatWindowTitle(3), "(3) Fyr");
+  assert.equal(formatWindowTitle(0, "Fix login"), "Fix login · Fyr");
+  assert.equal(formatWindowTitle(2, "Fix login"), "(2) Fix login · Fyr");
+  const calls: string[] = [];
+  const nav = {
+    setAppBadge: async (n?: number) => void calls.push(`set:${n}`),
+    clearAppBadge: async () => void calls.push("clear"),
+  };
+  syncAppBadge(4, nav);
+  syncAppBadge(0, nav);
+  assert.deepEqual(calls, ["set:4", "clear"]);
 });

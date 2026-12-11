@@ -7,12 +7,14 @@ import {
   RADIUS_PRESETS,
   SKIN_IDS,
   SKIN_KEY,
+  SKIN_SURFACES,
   SKINS,
   applySkin,
   customTokensToStyle,
   isSkinId,
   readSkin,
   skinById,
+  syncThemeColor,
 } from "../src/ui/theme.ts";
 import { cx } from "../src/ui/cx.ts";
 import { memoryStorage, withStorage } from "./helpers.ts";
@@ -134,5 +136,70 @@ test("migrated cards and inbox controls use web/src/ui/ primitives on desktop an
   const compCss = readFileSync(join(web, "src/ui/components.css"), "utf8");
   for (const sel of [".ui-card.runc", ".ui-card.ask", ".ui-card.m-ask", ".ui-card.chc", ".ui-badge.nstep", ".ui-badge.hft", ".pfb", ".ui-search.search", ".ui-search.m-sfield"]) {
     assert.ok(compCss.includes(sel), `components.css styles ${sel}`);
+  }
+});
+
+test("syncThemeColor updates theme-color, removes media duplicates, and syncs iOS status bar across all skins and themes", () => {
+  type FakeMeta = {
+    attrs: Map<string, string>;
+    removed: boolean;
+    getAttribute(k: string): string | null;
+    setAttribute(k: string, v: string): void;
+    removeAttribute(k: string): void;
+    remove(): void;
+  };
+  const makeMeta = (init: Record<string, string>): FakeMeta => {
+    const attrs = new Map(Object.entries(init));
+    return {
+      attrs,
+      removed: false,
+      getAttribute: (k) => attrs.get(k) ?? null,
+      setAttribute: (k, v) => void attrs.set(k, v),
+      removeAttribute: (k) => void attrs.delete(k),
+      remove() {
+        this.removed = true;
+      },
+    };
+  };
+
+  const rootAttrs = new Map<string, string>();
+  const rootStyle: Record<string, string> = {};
+  const metas: FakeMeta[] = [
+    makeMeta({ name: "theme-color", content: "#f9f6f1", media: "(prefers-color-scheme: light)" }),
+    makeMeta({ name: "theme-color", content: "#161412", media: "(prefers-color-scheme: dark)" }),
+    makeMeta({ name: "apple-mobile-web-app-status-bar-style", content: "default" }),
+  ];
+  const fakeDoc = {
+    documentElement: {
+      getAttribute: (k: string) => rootAttrs.get(k) ?? null,
+      style: rootStyle,
+    },
+    head: {
+      appendChild: (m: FakeMeta) => metas.push(m),
+    },
+    querySelectorAll: (sel: string) => (sel.includes("theme-color") ? metas.filter((m) => !m.removed && m.getAttribute("name") === "theme-color") : []),
+    querySelector: (sel: string) => (sel.includes("apple-mobile-web-app-status-bar-style") ? metas.find((m) => !m.removed && m.getAttribute("name") === "apple-mobile-web-app-status-bar-style") ?? null : null),
+    createElement: () => makeMeta({}),
+  } as unknown as Document;
+
+  // Explicit dark override on warm skin collapses duplicates to one non-media meta and switches iOS status bar.
+  rootAttrs.set("data-theme", "dark");
+  assert.equal(syncThemeColor(fakeDoc, false), SKIN_SURFACES.warm.dark);
+  const active = metas.filter((m) => !m.removed && m.getAttribute("name") === "theme-color");
+  assert.equal(active.length, 1);
+  assert.equal(active[0].getAttribute("media"), null);
+  assert.equal(active[0].getAttribute("content"), "#161412");
+  assert.equal(metas[2].getAttribute("content"), "black-translucent");
+  assert.equal(rootStyle.colorScheme, "dark");
+
+  // Every skin in light and dark system modes resolves to its exact --surface token.
+  rootAttrs.delete("data-theme");
+  for (const id of SKIN_IDS) {
+    if (id === DEFAULT_SKIN) rootAttrs.delete("data-skin");
+    else rootAttrs.set("data-skin", id);
+    assert.equal(syncThemeColor(fakeDoc, false), SKIN_SURFACES[id].light, `${id} light`);
+    assert.equal(metas[2].getAttribute("content"), "default");
+    assert.equal(syncThemeColor(fakeDoc, true), SKIN_SURFACES[id].dark, `${id} dark`);
+    assert.equal(metas[2].getAttribute("content"), "black-translucent");
   }
 });

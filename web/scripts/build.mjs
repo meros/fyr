@@ -6,6 +6,7 @@ import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promi
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ICON_DIR, ICON_FILES, iconUrl } from "../src/icon-paths.ts";
+import { SKIN_SURFACES } from "../src/ui/theme.ts";
 import { THEME, manifest } from "./manifest.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,6 +70,7 @@ for (const n of Object.values(ICON_FILES)) await copyFile(join(root, "assets/ico
 
 await writeFile(join(dist, "manifest.webmanifest"), JSON.stringify(manifest(), null, 2) + "\n");
 
+const surfaceMapJson = JSON.stringify(SKIN_SURFACES);
 await writeFile(
   join(dist, "index.html"),
   `<!doctype html>
@@ -76,6 +78,7 @@ await writeFile(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
 <title>Fyr</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="${THEME.light}" media="(prefers-color-scheme: light)">
@@ -87,9 +90,10 @@ await writeFile(
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fyr">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>html{background:${THEME.light}}@media(prefers-color-scheme:dark){html{background:${THEME.dark}}}html[data-theme="light"]{background:${THEME.light}}html[data-theme="dark"]{background:${THEME.dark}}</style>
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
-<script>try{var t=localStorage.getItem("fyr.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var s=localStorage.getItem("fyr.skin");if(s&&/^(ceramic|botanical|aurora|solstice|meadow)$/.test(s))document.documentElement.setAttribute("data-skin",s)}catch(e){}</script>
+<script>try{var d=document.documentElement,t=localStorage.getItem("fyr.theme"),s=localStorage.getItem("fyr.skin"),S=${surfaceMapJson};if(t==="light"||t==="dark"){d.setAttribute("data-theme",t);d.style.colorScheme=t}if(s&&S[s]&&s!=="warm")d.setAttribute("data-skin",s);else s="warm";var dark=t==="dark"||(t!=="light"&&typeof matchMedia==="function"&&matchMedia("(prefers-color-scheme: dark)").matches),c=S[s][dark?"dark":"light"];d.style.background=c;var ms=document.querySelectorAll('meta[name="theme-color"]');if(ms.length){ms[0].removeAttribute("media");ms[0].setAttribute("content",c);for(var i=1;i<ms.length;i++)ms[i].remove()}var sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb)sb.setAttribute("content",dark?"black-translucent":"default")}catch(e){}</script>
 </head>
 <body>
 <div id="app"></div>

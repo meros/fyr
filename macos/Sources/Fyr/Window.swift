@@ -10,6 +10,9 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   private var window: NSWindow?
   private var web: WKWebView!
   private var signingIn = false
+  private var signInGen = 0
+  private var signInCancel: DispatchSemaphore?
+  private var pendingPath: String?
   private var paints: [NSKeyValueObservation] = []
   private var line: NSView?
 
@@ -19,17 +22,68 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     set { UserDefaults.standard.set(newValue, forKey: "origin") }
   }
 
+  private var cachedSurfaceHex: String? {
+    get { UserDefaults.standard.string(forKey: "surfaceHex") }
+    set { UserDefaults.standard.set(newValue, forKey: "surfaceHex") }
+  }
+
+  private var cachedThemeMode: String? {
+    get { UserDefaults.standard.string(forKey: "themeMode") }
+    set { UserDefaults.standard.set(newValue, forKey: "themeMode") }
+  }
+
+  private var storedZoom: CGFloat {
+    get {
+      let z = UserDefaults.standard.double(forKey: "pageZoom")
+      return (z >= 0.5 && z <= 2.5) ? CGFloat(z) : 1.0
+    }
+    set {
+      let clamped = min(max(newValue, 0.5), 2.5)
+      UserDefaults.standard.set(Double(clamped), forKey: "pageZoom")
+    }
+  }
+
   func show(path: String? = nil) {
-    if window == nil { make() }
+    notifier?.clearSummaries()
+    if window == nil {
+      make(initialPath: path)
+    } else if let path {
+      if signingIn || origin == nil {
+        pendingPath = path
+      } else if let o = origin, let u = Self.resolveURL(path: path, origin: o) {
+        web.load(URLRequest(url: u))
+      }
+    } else if origin == nil && !signingIn {
+      signIn()
+    }
     NSApp.setActivationPolicy(.regular)
     window?.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
-    if let path, let o = origin { web.load(URLRequest(url: URL(string: path, relativeTo: o)!)) }
   }
 
   var isVisible: Bool { window?.isVisible ?? false }
 
   func reload() { web?.reload() }
+
+  func zoomIn() { setZoom(storedZoom + 0.1) }
+  func zoomOut() { setZoom(storedZoom - 0.1) }
+  func zoomReset() { setZoom(1.0) }
+
+  private func setZoom(_ z: CGFloat) {
+    let clamped = min(max((z * 10).rounded() / 10, 0.5), 2.5)
+    storedZoom = clamped
+    web?.pageZoom = clamped
+  }
+
+  static func resolveURL(path: String, origin: URL) -> URL? {
+    URL(string: path, relativeTo: origin)?.absoluteURL
+  }
+
+  private static func pathAndQuery(of url: URL) -> String {
+    var p = url.path.isEmpty ? "/" : url.path
+    if let q = url.query, !q.isEmpty { p += "?\(q)" }
+    return p
+  }
 
   // openInBrowser signs the default browser in with its own one-time link,
   // else opens the origin it signed in on before. With neither, fyrd's
@@ -54,7 +108,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   // The agent's log file, as the owner reads it (~ for the home folder).
   static var logPath: String { (Agent.log as NSString).abbreviatingWithTildeInPath }
 
-  private func make() {
+  private func make(initialPath: String? = nil) {
     let cfg = WKWebViewConfiguration()
     cfg.websiteDataStore = .default() // the session cookie and the page's own storage persist
     // Settings → Devices names this session "The Fyr app on macOS" (internal/front/auth.go BrowserName).
@@ -64,6 +118,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     web.navigationDelegate = self
     web.uiDelegate = self
     web.allowsBackForwardNavigationGestures = true
+    web.pageZoom = storedZoom
     let w = NSWindow(
       contentRect: web.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
@@ -72,6 +127,11 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     // (--surface), which follows the page's own theme as well as the system's.
     w.titlebarAppearsTransparent = true
     w.titleVisibility = .hidden
+    w.appearance = Self.appearance(for: cachedThemeMode)
+    let surface = Self.initialSurface(appearance: w.appearance, cachedHex: cachedSurfaceHex)
+    w.backgroundColor = surface
+    web.underPageBackgroundColor = surface
+    web.isHidden = true
     paints = [
       web.observe(\.underPageBackgroundColor) { [weak self] _, _ in self?.paint() },
       web.observe(\.title) { [weak self] w, _ in self?.updateBadge(w.title) },
@@ -80,6 +140,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     // shows through the one point above the page.
     let box = NSView(frame: web.frame)
     box.wantsLayer = true
+    box.layer?.backgroundColor = surface.cgColor
     web.frame = NSRect(x: 0, y: 0, width: box.bounds.width, height: box.bounds.height - 1)
     web.autoresizingMask = [.width, .height]
     box.addSubview(web)
@@ -90,16 +151,70 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     w.setFrameAutosaveName("Fyr") // the size and place are restored
     if !w.setFrameUsingName("Fyr") { w.center() }
     window = w
-    paint()
-    if let o = origin { web.load(URLRequest(url: o)) } else { signIn() }
+    // Fallback reveal so the view is never stuck hidden if a load hangs.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.revealWeb() }
+    if let o = origin {
+      let target = initialPath.flatMap { Self.resolveURL(path: $0, origin: o) } ?? o
+      web.load(URLRequest(url: target))
+    } else {
+      pendingPath = initialPath
+      signIn()
+    }
+  }
+
+  private func revealWeb() {
+    if web?.isHidden == true { web.isHidden = false }
+  }
+
+  private static func appearance(for theme: String?) -> NSAppearance? {
+    switch theme {
+    case "dark": return NSAppearance(named: .darkAqua)
+    case "light": return NSAppearance(named: .aqua)
+    default: return nil
+    }
+  }
+
+  private static func initialSurface(appearance: NSAppearance?, cachedHex: String?) -> NSColor {
+    if let cachedHex, let c = hexColor(cachedHex) { return c }
+    let eff = appearance ?? NSApp.effectiveAppearance
+    let dark = eff.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    return hexColor(dark ? "#161412" : "#f9f6f1") ?? (dark ? .black : .white)
   }
 
   private func paint() {
     window?.backgroundColor = web.underPageBackgroundColor
     line?.layer?.backgroundColor = NSColor.separatorColor.cgColor
-    web.evaluateJavaScript("getComputedStyle(document.documentElement).getPropertyValue('--line').trim()") { [weak self] v, _ in
-      if let c = (v as? String).flatMap(Self.hex) { self?.line?.layer?.backgroundColor = c }
+    let js = """
+      (() => {
+        const d = document.documentElement;
+        const s = getComputedStyle(d);
+        return {
+          theme: d.getAttribute('data-theme') || '',
+          surface: s.getPropertyValue('--surface').trim(),
+          line: s.getPropertyValue('--line').trim()
+        };
+      })()
+      """
+    web.evaluateJavaScript(js) { [weak self] v, _ in
+      guard let self, let dict = v as? [String: Any] else { return }
+      let theme = dict["theme"] as? String ?? ""
+      let surface = dict["surface"] as? String ?? ""
+      let lineHex = dict["line"] as? String ?? ""
+      self.cachedThemeMode = theme.isEmpty ? nil : theme
+      self.window?.appearance = Self.appearance(for: theme.isEmpty ? nil : theme)
+      if let sc = Self.hexColor(surface) {
+        self.cachedSurfaceHex = surface
+        self.window?.backgroundColor = sc
+      }
+      if let lc = Self.hex(lineHex) {
+        self.line?.layer?.backgroundColor = lc
+      }
     }
+  }
+
+  static func hexColor(_ s: String) -> NSColor? {
+    guard let cg = hex(s) else { return nil }
+    return NSColor(cgColor: cg)
   }
 
   // hex reads "#rrggbb", the form the page's colour tokens take.
@@ -123,29 +238,47 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     return "\(n)"
   }
 
+  private func cancelSignIn() {
+    signInGen += 1
+    signInCancel?.signal()
+    signInCancel = nil
+    signingIn = false
+  }
+
   // signIn waits up to 30 s for fyrd (it may be starting) and loads a
   // one-time link from the owner socket.
-  private func signIn() {
-    guard !signingIn else { return }
+  private func signIn(force: Bool = false) {
+    if signingIn && !force { return }
+    cancelSignIn()
     signingIn = true
-    web.loadHTMLString(page("Starting Fyr…", ""), baseURL: nil)
+    let gen = signInGen
+    let cancel = DispatchSemaphore(value: 0)
+    signInCancel = cancel
+    web.loadHTMLString(
+      page("Starting Fyr…", "<p class=\"row\"><span class=\"spin\" aria-hidden=\"true\"></span>Waiting for Fyr to answer…</p>"),
+      baseURL: nil)
+    revealWeb()
     let data = Agent.data
-    DispatchQueue.global().async {
+    DispatchQueue.global().async { [weak self] in
       var last: Error?
       for _ in 0..<30 {
         do {
           let u = try Owner.onceURL(data: data)
-          DispatchQueue.main.async {
+          DispatchQueue.main.async { [weak self] in
+            guard let self, self.signInGen == gen else { return }
             self.signingIn = false
+            self.signInCancel = nil
             self.origin = URL(string: "/", relativeTo: u)?.absoluteURL
             self.web.load(URLRequest(url: u))
           }
           return
         } catch { last = error }
-        sleep(1)
+        if cancel.wait(timeout: .now() + 1) == .success { return }
       }
-      DispatchQueue.main.async {
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.signInGen == gen else { return }
         self.signingIn = false
+        self.signInCancel = nil
         let why = Self.html(last.map { "\($0)" } ?? "")
         self.web.loadHTMLString(
           self.page("Fyr does not answer", "<p>\(why)</p><p>The log is in \(Self.html(Self.logPath)).</p><p><a href=\"fyr-shell:retry\">Try again</a></p>"),
@@ -160,8 +293,17 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
 
   private func page(_ title: String, _ body: String) -> String {
     """
-    <!doctype html><meta charset="utf-8"><style>body{font:15px -apple-system,sans-serif;margin:20vh auto;max-width:34em;padding:0 16px;color:#222;background:#fff}
-    @media (prefers-color-scheme:dark){body{color:#ddd;background:#1c1c1e}a{color:#6cf}}</style><h2>\(title)</h2>\(body)
+    <!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>
+    body{font:15px/1.5 -apple-system,sans-serif;margin:20vh auto;max-width:34em;padding:0 24px;color:#1f1b16;background:#f9f6f1}
+    h2{font-size:18px;font-weight:600;margin:0 0 10px}
+    p{color:#6e665e;margin:.6em 0}
+    a{color:#2f63a8}
+    .row{display:flex;align-items:center;gap:10px}
+    .spin{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:s .9s linear infinite}
+    @keyframes s{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion:reduce){.spin{animation:none;border-top-color:currentColor;opacity:.5}}
+    @media (prefers-color-scheme:dark){body{color:#eee8e0;background:#161412}p{color:#a39b92}a{color:#8eb8f5}}
+    </style><h2>\(title)</h2>\(body)
     """
   }
 
@@ -183,7 +325,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     guard let u = a.request.url else { return decisionHandler(.cancel) }
     if u.scheme == "fyr-shell" {
       decisionHandler(.cancel)
-      if u.absoluteString == "fyr-shell:retry" { signIn() }
+      if u.absoluteString == "fyr-shell:retry" { signIn(force: true) }
       return
     }
     if ["about", "data", "blob"].contains(u.scheme ?? "") || isFyr(u) || a.targetFrame?.isMainFrame == false {
@@ -197,6 +339,10 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     _ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
   ) {
     if r.isForMainFrame, (r.response as? HTTPURLResponse)?.statusCode == 401 {
+      if pendingPath == nil, let u = r.response.url, isFyr(u), !u.path.hasPrefix("/auth/") {
+        let p = Self.pathAndQuery(of: u)
+        if p != "/" { pendingPath = p }
+      }
       decisionHandler(.cancel)
       signIn()
       return
@@ -206,10 +352,20 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
 
   func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
     if (e as NSError).code == NSURLErrorCancelled { return }
+    revealWeb()
     signIn() // fyrd is down or moved to another port: the owner socket knows
   }
 
-  func webView(_ w: WKWebView, didFinish n: WKNavigation!) { paint() }
+  func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+    revealWeb()
+    paint()
+    if let next = pendingPath, let o = origin, let cur = w.url, isFyr(cur), !cur.path.hasPrefix("/auth/") {
+      pendingPath = nil
+      if let target = Self.resolveURL(path: next, origin: o), target.absoluteString != cur.absoluteString {
+        w.load(URLRequest(url: target))
+      }
+    }
+  }
 
   func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
 
@@ -300,5 +456,8 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   // MARK: NSWindowDelegate
 
   // Closing the window keeps the app in the menu bar, without a Dock icon.
-  func windowWillClose(_ n: Notification) { NSApp.setActivationPolicy(.accessory) }
+  func windowWillClose(_ n: Notification) {
+    cancelSignIn()
+    NSApp.setActivationPolicy(.accessory)
+  }
 }

@@ -11,11 +11,25 @@ import (
 	"time"
 )
 
-// Geometry is the window's size, restored at the next start.
+// Geometry is the window's size and position, restored at the next start.
 type Geometry struct {
+	Left      *int `json:"left,omitempty"`
+	Top       *int `json:"top,omitempty"`
 	Width     int  `json:"width"`
 	Height    int  `json:"height"`
 	Maximized bool `json:"maximized,omitempty"`
+}
+
+// Equal reports whether g and o hold the same window geometry values.
+func (g Geometry) Equal(o Geometry) bool {
+	eqPtr := func(a, b *int) bool {
+		if a == nil || b == nil {
+			return a == b
+		}
+		return *a == *b
+	}
+	return g.Width == o.Width && g.Height == o.Height && g.Maximized == o.Maximized &&
+		eqPtr(g.Left, o.Left) && eqPtr(g.Top, o.Top)
 }
 
 // DefaultGeometry is the first window's size.

@@ -30,7 +30,7 @@ export interface PushEnv {
 /** Why push cannot be turned on here, or null when it can. */
 export function unsupportedReason(env: PushEnv): string | null {
   if (env.native) return null;
-  if (env.ios && !env.standalone) return "On an iPhone, add Fyr to the Home Screen first: Share, then Add to Home Screen.";
+  if (env.ios && !env.standalone) return "On iPhone or iPad, add Fyr to the Home Screen first: Share, then Add to Home Screen.";
   if (!env.secure) return "Notifications need a secure address: the tailnet https:// address or localhost.";
   if (!env.serviceWorker || !env.pushManager || !env.notification) return "This device does not support Web Push.";
   return null;
@@ -116,6 +116,7 @@ function decodePayload(v: unknown): PushPayload | undefined {
 /** The options for showNotification (SPEC 0.5 V0.15, design/mobile rule 12). A question stays on screen until handled. */
 export function notificationOptions(p: PushPayload, now: number): Record<string, unknown> {
   const id = payloadRef(p);
+  const quiet = p.state === "done" || p.state === "summary";
   const opts: Record<string, unknown> = {
     body: p.body ?? "",
     icon: iconUrl("any192"),
@@ -124,15 +125,21 @@ export function notificationOptions(p: PushPayload, now: number): Record<string,
     // V0.client-refs: the ref, so the tap opens this host's thread and the app closes it by the id it keeps.
     data: { threadId: id, state: p.state },
     timestamp: now,
-    vibrate: [60, 40, 60],
+    silent: quiet,
+    ...(quiet ? {} : { vibrate: [60, 40, 60] }),
     requireInteraction: p.state === "asking",
     actions: [] as { action: string; title: string }[],
   };
   if (id) {
-    // One notification per thread: a newer push replaces the older one and alerts again.
+    // One notification per thread: a newer push replaces the older one and alerts again (unless quiet).
     opts.tag = id;
-    opts.renotify = true;
+    opts.renotify = !quiet;
     opts.actions = [{ action: "open", title: p.state === "asking" ? "Answer" : "Open" }];
+  } else if (p.state === "summary") {
+    // Stable tag per summary title so new away/quiet batches replace the prior summary instead of stacking.
+    opts.tag = `summary:${p.title || "Fyr"}`;
+    opts.renotify = false;
+    opts.actions = [{ action: "open", title: "Open" }];
   }
   return opts;
 }
@@ -186,7 +193,13 @@ export function openTargets<W extends { url: string }>(wins: W[], origin: string
 }
 
 /** V0.119: Settings → This device → Notifications: the row's line under its label, and its switch. */
-export function pushRow(status: PushStatus, reason: string | null, tested: boolean, native = false): { desc: string; error: boolean; disabled: boolean; on: boolean; test: boolean } {
+export function pushRow(
+  status: PushStatus,
+  reason: string | null,
+  tested: boolean,
+  native = false,
+  ua = typeof navigator !== "undefined" ? navigator.userAgent : "",
+): { desc: string; error: boolean; disabled: boolean; on: boolean; test: boolean } {
   // V0.notification-polish: the line says what arrives; FINISHED_DESC, shown while they are on, says what never does.
   const plain = "When a thread needs you: a question, an approval, a failure.";
   switch (status) {
@@ -194,16 +207,20 @@ export function pushRow(status: PushStatus, reason: string | null, tested: boole
       return { desc: tested ? "Sent to this device. It should arrive in a few seconds." : plain, error: false, disabled: false, on: true, test: true };
     case "off":
       return { desc: plain, error: false, disabled: false, on: false, test: false };
-    case "denied":
+    case "denied": {
+      const linuxNative = native && /\bFyrDesktop\/linux\b/i.test(ua);
       return {
-        desc: native
-          ? "Blocked in System Settings. Allow notifications for Fyr in System Settings → Notifications, then reload Fyr."
-          : "Blocked for this site. Allow them in the browser's site settings, then reload Fyr.",
+        desc: linuxNative
+          ? "Blocked by the desktop. Allow notifications for Fyr in your desktop's notification settings, then reload Fyr."
+          : native
+            ? "Blocked in System Settings. Allow notifications for Fyr in System Settings → Notifications, then reload Fyr."
+            : "Blocked for this site. Allow them in the browser's site settings, then reload Fyr.",
         error: true,
         disabled: true,
         on: false,
         test: false,
       };
+    }
     case "unsupported":
       return { desc: reason ?? "Notifications are not available on this device.", error: false, disabled: true, on: false, test: false };
   }
