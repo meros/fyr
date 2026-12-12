@@ -8,7 +8,7 @@ import { quietKey, quietNote, quietSaver } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
 import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, type ProjectPriority, agentSettleLine, type AgentSettle, toolApprovalLine, type ToolApproval, APPROVAL_RULES_LINE, approvalRulesError, setByAgent, setupLine, colorName, colorVar, monogram, resolveIcon } from "./projects.ts";
 import { tildePath } from "./paths.ts";
-import { Group, Row, SaveField, Seg, SetContext, Switch, useSet } from "./settings/settings-rows.tsx";
+import { Group, Row, SaveField, Seg, SetContext, Switch, useSet, type Fold } from "./settings/settings-rows.tsx";
 import { useFolderPick } from "./folder-picker.tsx";
 import { HostChip, useHosts } from "./host-pick-ui.tsx";
 import { orderedMembers, type HostTabItem } from "./host-tabs.ts";
@@ -20,7 +20,7 @@ import { useApi } from "./api-context.ts";
 import { LinkRows, type ProjectLinking } from "./project-linking.tsx";
 import { SetBy, ProjectIcon } from "./project-ui.tsx";
 import { QuietGroup } from "./quiet-ui.tsx";
-import { differWords, findGroup, inheritedProvidersSummary, overrideCount, resetTargets, resolveProjectPolicy, type SettingKey } from "./project-groups.ts";
+import { differWords, findGroup, inheritedProvidersSummary, overrideCount, quietWords, resetTargets, resolveProjectPolicy, SETTING_KEYS, type SettingKey } from "./project-groups.ts";
 import { ProjectProvidersEditor } from "./provider-policy-ui.tsx";
 import { PlaybookGroup, SaveArea } from "./playbook-ui.tsx";
 
@@ -278,6 +278,26 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
     ) : (
       <span class="psrc">From {activeGroup.name}.</span>
     );
+  // V0.project-settings-summary: shut, each section is one row of the settings at a glance: what applies, and where it
+  // comes from. The device remembers which sections the owner keeps open, for every project alike.
+  const fold = (id: string, value: ComponentChildren, src?: string | null, more: { open?: boolean; bad?: boolean } = {}): Fold => ({ id: `project-section:${id}`, open: !!more.open, bad: more.bad, row: { value, ...(src ? { source: src } : {}) } });
+  const srcWords = (k: SettingKey) => (!activeGroup ? null : own(k) ? "Set here" : `From ${activeGroup.name}`);
+  const sameSrc = (ks: SettingKey[]) => {
+    const w = ks.map(srcWords);
+    if (!activeGroup) return null;
+    if (w.every((x) => x === w[0])) return w[0];
+    return ks.filter(own).map((k) => SETTING_KEYS.find((x) => x.key === k)!.label).join(", ") + ` set here, the rest from ${activeGroup.name}`;
+  };
+  const provNames = (() => {
+    const names: string[] = [];
+    for (const e of [...resolved.providers.primary, ...resolved.providers.fallback]) {
+      const n = profiles.find((x) => x.id === e.profile)?.name ?? e.profile;
+      if (n && !names.includes(n)) names.push(n);
+    }
+    return names.length ? names.join(", ") : "the host's default";
+  })();
+  const rulesN = (project.approvalRules ?? "").split("\n").filter((l) => l.trim()).length;
+  const qNote = quietNote(project, now);
   // What the owner just picked shows at once; the host's answer replaces it (a refusal puts it back).
   const [color, setColor] = useState<string | null>(null);
   useEffect(() => setColor(null), [project.color]);
@@ -373,7 +393,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         </div>
       </div>
       {host}
-      <Group title="Identity" label="Identity">
+      <Group title="Identity" label="Identity" fold={fold("identity", `${project.name} · ${shownColor} · ${project.image ? "image" : { monogram: "letters", emoji: "emoji", line: "symbol" }[icon0.kind as string] ?? "letters"}`, setup0?.error ? setup0.text : null, { bad: !!setup0?.error })}>
         <Row
           title={<>Name{setByAgent(project, "name") && <SetBy />}</>}
           error={errs.name}
@@ -496,6 +516,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         title={linkRows ? "Group and hosts" : "Group"}
         label="Group and hosts"
         class="pscope"
+        fold={fold("scope", [activeGroup?.name ?? "No group", ...(linked ? [`on ${entry.members?.length ?? 2} hosts`] : [])].join(" · "), activeGroup ? (diffCount ? `${differWords(diffCount)} from ${activeGroup.name}` : `Follows ${activeGroup.name}`) : projectGroups.length ? "Its own settings" : null)}
         foot={linked ? "Folder and providers are each host's. Everything else is the same on every host." : undefined}
       >
         <Row
@@ -565,7 +586,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         />
         {linkRows}
       </Group>
-      <Group title="New threads" label="New threads">
+      <Group title="New threads" label="New threads" fold={fold("new", project.folder ? tildePath(project.folder) : "No folder", `Providers: ${provNames}${activeGroup ? (providersHere ? " (set here)" : ` (from ${activeGroup.name})`) : ""}`)}>
         <Row
           title="Folder"
           error={errs.folder}
@@ -625,7 +646,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         )}
       </Group>
       {/* V0.settings-ia: the two things Fyr does here without asking, named as Settings → Automation names them */}
-      <Group title="Without asking" label="Without asking">
+      <Group title="Without asking" label="Without asking" fold={fold("auto", `Agent says done: ${shownAgs === "auto" ? "Settle" : "Ask me"} · Tool approvals: ${shownTapp === "auto" ? "Auto-judge" : "Ask me"}${rulesN ? ` · ${rulesN === 1 ? "1 approval rule" : `${rulesN} approval rules`}` : ""}`, sameSrc(["agentSettle", "toolApproval"]))}>
         <Row
           title="Agent says done"
           desc={
@@ -680,7 +701,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
       </Group>
       {/* V0.project-playbook: what agents learned about the project; a change goes to one record, as an image does */}
       <PlaybookGroup project={project} target={imageTargets[0]} />
-      <Group title="Priority" label="Priority">
+      <Group title="Priority" label="Priority" fold={fold("priority", shownPrio[0].toUpperCase() + shownPrio.slice(1), srcWords("priority"))}>
         <Row
           title="When hosts are busy"
           desc={
@@ -709,6 +730,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         />
       </Group>
       <QuietGroup
+        fold={fold("quiet", qNote ? `${quietWords(shownQuiet)} · ${qNote}` : quietWords(shownQuiet), srcWords("quiet"))}
         value={shownQuiet}
         note={quietNote(project, now)}
         headerEnd={source("quiet") ?? undefined}
@@ -731,7 +753,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
       {shownHere && (
         // V0.207, V0.settings-ia: kept in this browser, so it works with no connection and on an offline host's project
         <SetContext.Provider value={{ ...env, readOnly: false }}>
-          <Group title="Show on this device" label="Show on this device" foot="A project you turn off is hidden on this device only, and keeps running." how="It leaves this device's inbox, filters, Changes, pickers and notifications; your other devices still show it.">
+          <Group title="Show on this device" label="Show on this device" fold={fold("device", shownHere.on ? "Shown" : "Hidden on this device")} foot="A project you turn off is hidden on this device only, and keeps running." how="It leaves this device's inbox, filters, Changes, pickers and notifications; your other devices still show it.">
             <Row label title={`Show ${project.name}`} end={<Switch on={shownHere.on} label={`Show project ${project.name}`} onChange={shownHere.set} />} />
           </Group>
         </SetContext.Provider>
@@ -784,7 +806,7 @@ function ArchiveGroup({ a, linked, err, setErr }: { a: ProjectArchive; linked: b
     ? `Its threads are out of the inbox, the filter and the pickers${where}. A new message or question brings that thread back; the project stays archived.`
     : (a.block ?? `When its work is done: the project and its threads leave the inbox, the filter and the pickers${where}. Nothing is deleted, and a new message brings a thread back.`);
   return (
-    <Group title="Archive" label="Archive" class="parch">
+    <Group title="Archive" label="Archive" class="parch" fold={{ id: "project-section:archive", open: a.archived, row: { value: a.archived ? "Archived" : "Active" } }}>
       <Row
         title={a.archived ? "Archived" : "Archive project"}
         desc={desc}

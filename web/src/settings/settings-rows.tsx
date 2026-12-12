@@ -66,6 +66,10 @@ export interface Fold {
   force?: boolean;
   /** the summary reports something wrong: it shows in the error colour */
   bad?: boolean;
+  /** V0.project-settings-summary: shut, the header is a row of one card with the shut groups beside it: the title, the
+   *  value that applies and where it comes from, so a page of them reads as the settings at a glance. The content stays
+   *  mounted (hidden) while shut, so a draft typed into it survives a fold. */
+  row?: { value: ComponentChildren; source?: ComponentChildren };
 }
 
 /** A label, a card of rows, a foot line. Nothing sits above a group; the foot says what the whole group does.
@@ -76,14 +80,20 @@ export function Group(p: { title?: ComponentChildren; end?: ComponentChildren; f
   const fold = useFolds(p.fold);
   const { open, toggle } = fold;
   return (
-    <section class={`sg${p.danger ? " danger-z" : ""}${gf ? " fold" : ""}${open ? "" : " shut"}${p.class ? ` ${p.class}` : ""}`} aria-label={p.label}>
+    <section class={`sg${p.danger ? " danger-z" : ""}${gf ? " fold" : ""}${gf?.row ? " row" : ""}${open ? "" : " shut"}${p.class ? ` ${p.class}` : ""}`} aria-label={p.label}>
       {(p.title || p.end) && (
         <div class="sg-h">
           {gf ? (
-            <button type="button" class="sg-fb" aria-expanded={open} onClick={toggle}>
+            <button type="button" class={`sg-fb${gf.row ? " sg-row" : ""}`} aria-expanded={open} onClick={toggle}>
               <span class="sg-chev" aria-hidden="true">{open ? "▾" : "▸"}</span>
               {p.title && <span class="sg-t">{p.title}</span>}
-              {!open && gf.summary && <span class={`sg-sum${gf.bad ? " bad" : ""}`}>{gf.summary}</span>}
+              {!open && gf.row && (
+                <span class="sg-rv">
+                  <span class={`sg-rval${gf.bad ? " bad" : ""}`}>{gf.row.value}</span>
+                  {gf.row.source && <span class="sg-rsrc">{gf.row.source}</span>}
+                </span>
+              )}
+              {!open && !gf.row && gf.summary && <span class={`sg-sum${gf.bad ? " bad" : ""}`}>{gf.summary}</span>}
             </button>
           ) : (
             p.title && <span class="sg-t">{p.title}</span>
@@ -91,7 +101,13 @@ export function Group(p: { title?: ComponentChildren; end?: ComponentChildren; f
           {open && p.end && <span class="end">{p.end}</span>}
         </div>
       )}
-      {open && <div class="sg-c">{p.children}</div>}
+      {gf?.row ? (
+        <div class="sg-c" hidden={!open}>
+          {p.children}
+        </div>
+      ) : (
+        open && <div class="sg-c">{p.children}</div>
+      )}
       {open && (p.foot || p.how) && (
         <div class={`sg-f${p.footErr ? " err" : ""}`}>
           {p.foot}

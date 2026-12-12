@@ -365,3 +365,21 @@ test("V0.multi-project-scope: quietKey is the same however a frame ordered a win
   assert.equal(quietKey(forwarded), quietKey(sent));
   assert.notEqual(JSON.stringify(forwarded), JSON.stringify(sent));
 });
+
+test("V0.project-settings-summary: the By views cover every project setting", async () => {
+  const { viewValueOf, bySetting } = await import("../src/project-groups.ts");
+  const groups = [personal, acme];
+  const ctx = { profilesByHost: { [hostA]: profiles }, groupProvidersByHost: { [hostA]: { [personal.id]: { primary: [{ profile: "claude" }] } } } };
+  const blog: Project = { id: "p1", name: "Blog", groupId: personal.id, hostId: hostA, approvalRules: "\nAllow make test.\nMore." };
+  const lone: Project = { id: "p3", name: "Lone", hostId: hostA, playbook: [{ slot: "verify", how: "Run the smoke test.", by: "agent" } as NonNullable<Project["playbook"]>[number]] };
+  assert.deepEqual(viewValueOf(blog, groups, "group"), { value: personal.id, label: "Personal", source: "alone", note: "Follows the group" });
+  assert.equal(viewValueOf(lone, groups, "group").label, "No group");
+  assert.deepEqual(viewValueOf(blog, groups, "providers", ctx), { value: "Claude A", label: "Claude A", source: "group", group: personal });
+  assert.equal(viewValueOf(lone, groups, "providers", ctx).label, "The host's default");
+  assert.equal(viewValueOf(blog, groups, "approvalRules").note, "Allow make test.");
+  assert.equal(viewValueOf(lone, groups, "approvalRules").label, "No rules");
+  assert.equal(viewValueOf(lone, groups, "playbook").label, "Learned");
+  assert.equal(viewValueOf(blog, groups, "playbook").label, "Nothing learned yet");
+  // Group view: the groups by name, No group last.
+  assert.deepEqual(bySetting([lone, blog], groups, "group").map((b) => b.label), ["Personal", "No group"]);
+});

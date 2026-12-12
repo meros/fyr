@@ -101,14 +101,22 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
   const waits = playbookWaiting(project);
   const stages = stagesOf(project);
   const root = useRef<HTMLDivElement>(null);
-  const show = (key: string) => root.current?.closest("section")?.querySelector(`[data-entry="${key}"]`)?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+  // V0.project-settings-summary: each entry is one line (what it says, and what waits for the owner) until pressed.
+  const [openE, setOpenE] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleE = (key: string, on?: boolean) => setOpenE((x) => { const n = new Set(x); if (on ?? !n.has(key)) n.add(key); else n.delete(key); return n; });
+  const show = (key: string) => {
+    toggleE(key, true); // the pipeline's stage opens the entry it goes to
+    requestAnimationFrame(() => root.current?.closest("section")?.querySelector(`[data-entry="${key}"]`)?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }));
+  };
   const now = Date.now();
   return (
     <Group
       title="Playbook"
       label="Playbook"
       class="pbook"
-      fold={{ id: `project:${project.id}:playbook`, open: false, summary: playbookSummary(project), force: waits > 0, bad: waits > 0 }}
+      // V0.project-settings-summary: shut to one row like every section of the page. A probe that waits for the owner's
+      // yes shows in the row in the error colour; it no longer opens the whole playbook by itself.
+      fold={{ id: "project-section:playbook", open: false, row: { value: playbookSummary(project) }, bad: waits > 0 }}
       foot="What agents here are told about the project, and what Fyr does itself after a merge."
       how="Agents write an entry when you tell them how the project works or when they had to work it out. An entry you change is yours: an agent's later finding shows beside it as a suggestion. A stage's probe is a shell command Fyr runs in the project's folder after each merge, with {sha} as the merge commit and {repo} as the pull request's repository: when it exits 0 the change is on that stage. It answers at once and does not wait for the deploy: Fyr runs it again each minute and stops it after 30 seconds. Fyr runs a probe only after you allowed it, and a changed probe waits again. A stage you check gets a question card when a change reaches it. A stage with a deploy command gets a Run card when the stage before it holds the change, after your Looks good if you check that one; Fyr never runs it itself."
     >
@@ -139,10 +147,13 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
         const key = entryKey(e);
         const stage = e.slot === "stage";
         const title = entryTitle(e);
+        const open = openE.has(key);
+        const flag = entryFlag(e);
         return (
-          <div key={key} class={`sr col pbe${errs[key] ? " bad" : ""}`} data-entry={key}>
-            <div class="sbar">
-              <span class="sr-t">
+          <div key={key} class={`sr col pbe${errs[key] ? " bad" : ""}${open ? " open" : ""}`} data-entry={key}>
+            <button type="button" class="pbe-sum" aria-expanded={open} onClick={() => toggleE(key)}>
+              <span class="sg-chev" aria-hidden="true">{open ? "▾" : "▸"}</span>
+              <span class="pbe-t">
                 {title}
                 {e.by === "agent" && (
                   <em class="setby" title="Written by an agent. Change it and it is yours.">
@@ -150,6 +161,11 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
                   </em>
                 )}
               </span>
+              <span class="pbe-v">{entryLine(e)}</span>
+              {flag && <span class="pbe-f">{flag}</span>}
+            </button>
+            <div class="pbe-body" hidden={!open}>
+            <div class="sbar">
               <span class="end">
                 {/* V0.playbook-probe-health: a quiet control that asks first: one press no longer drops an entry's text and commands */}
                 <button type="button" class="btn sm pbrm" disabled={off} aria-label={`Remove ${title}`} onClick={async () => void ((await ask(removeEntryAsk(e))) && send(key, "project.learn", { ...ref(e), remove: true }))}>
@@ -206,6 +222,7 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
                 </span>
               </div>
             )}
+            </div>
             {errs[key] && (
               <span class="sr-d err" role="alert">
                 {errs[key]}
@@ -277,4 +294,23 @@ function AddEntry({ project, off, error, onAdd }: { project: Project; off: boole
       )}
     </div>
   );
+}
+
+/** V0.project-settings-summary: an entry's line while shut: what it says (a stage: how a change gets there and how Fyr
+ *  follows it), one line. */
+function entryLine(e: PlaybookEntry): string {
+  const how = (pendingLesson(e) ? suggestionLines(e)[0] : e.how) ?? "";
+  const first = how.split("\n").find((l) => l.trim()) ?? "";
+  if (e.slot !== "stage") return first || "Nothing written yet";
+  return [first, stageHealth(e).word].filter(Boolean).join(" · ");
+}
+
+/** What in an entry waits for the owner: a suggestion to take or dismiss, a probe to allow, one that fails. */
+function entryFlag(e: PlaybookEntry): string | null {
+  if (e.suggest) return "suggestion waits";
+  if (e.slot === "stage") {
+    const h = stageHealth(e);
+    if (h.state === "ask" || h.state === "bad") return h.word;
+  }
+  return null;
 }

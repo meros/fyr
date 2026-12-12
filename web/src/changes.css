@@ -12,6 +12,9 @@
 .set.phone .stp-lede{margin:0}
 .set.phone .sr{min-height:56px}
 .set.phone .sg-fb{min-height:44px;font-size:var(--fs-13);line-height:18px} /* touch: the fold header is a 44 px target */
+/* the phone is narrow: a row fold's value and source go under its title, left-aligned, and wrap rather than being cut */
+.set.phone .sg.fold.row.shut .sg-row{flex-wrap:wrap;row-gap:2px}
+.set.phone .sg-rv{flex-basis:100%;align-items:flex-start;text-align:left;padding-left:16px}
 .set.phone .sr-t{font-size:var(--fs-15);line-height:20px}
 .set.phone .sr-d{font-size:var(--fs-13);line-height:18px}
 .set.phone .btn{height:auto;min-height:44px;padding:0 14px;font-size:var(--fs-14)}
