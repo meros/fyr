@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { formatSize } from "./attach.ts";
+import { requestBytes } from "./http.ts";
 import { MAX_STL_BYTES, parseStl, type Mesh } from "./stl.ts";
 
 const VS = `attribute vec3 p;attribute vec3 n;uniform mat4 mvp;uniform mat3 nm;varying vec3 vn;
@@ -31,10 +32,10 @@ export function StlView({ src, size }: { src: string; size?: number }) {
     if (size !== undefined && size > MAX_STL_BYTES) return setBody({ state: "note", note: `This model is ${formatSize(size)}, too large to show here. Download it to open it.` });
     setBody({ state: "loading" });
     const stop = new AbortController();
-    fetch(src, { signal: stop.signal, credentials: "same-origin" })
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    requestBytes(src, stop.signal)
       .then((buf) => {
         if (stop.signal.aborted) return;
+        if (!buf) throw new Error("refused");
         if (buf.byteLength > MAX_STL_BYTES) return setBody({ state: "note", note: `This model is ${formatSize(buf.byteLength)}, too large to show here. Download it to open it.` });
         const mesh = parseStl(buf);
         setBody(mesh ? { state: "mesh", mesh } : { state: "note", note: "This file holds no triangles the viewer can read. Download it to open it." });
