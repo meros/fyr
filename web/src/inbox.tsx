@@ -32,6 +32,8 @@ interface RailProps {
   sec: Sections;
   active: SectionKey | null;
   conn: Conn;
+  /** V0.stream-liveness: try the connection now, skipping the backoff wait (the foot is a button while offline) */
+  onRetry?(): void;
   /** the bell and Install controls (desktop) */
   extra?: ComponentChildren;
   onJump(k: SectionKey): void;
@@ -108,10 +110,19 @@ export function Rail(p: RailProps) {
       )}
       {p.onSettings && <SettingsGear onClick={p.onSettings} /> /* V0.settings-ia: with the one count, as Changes has */}
       {p.update && <div class="rupd">{p.update}</div>}
-      <div class={`foot ${p.conn}`} title={title}>
-        <i />
-        <span class="hn">{connLabel(p.conn)}</span>
-      </div>
+      {p.conn === "offline" && p.onRetry ? (
+        // V0.stream-liveness: offline, the foot is the Retry now of the phone's Reconnecting strip
+        <button type="button" class={`foot ${p.conn}`} title={`${title}. Press to try now.`} onClick={p.onRetry}>
+          <i />
+          <span class="hn">{connLabel(p.conn)}</span>
+          <span class="hn rtry">Retry now</span>
+        </button>
+      ) : (
+        <div class={`foot ${p.conn}`} title={title}>
+          <i />
+          <span class="hn">{connLabel(p.conn)}</span>
+        </div>
+      )}
     </nav>
   );
 }

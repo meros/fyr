@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { request, replyError } from "../src/http.ts";
-import { createApi } from "../src/api.ts";
+import { createApi, STREAM_STALE_MS } from "../src/api.ts";
 import { hid } from "./helpers.ts";
 
 describe("http", () => {
@@ -202,11 +202,11 @@ test("the stream's page listeners go with stop()", async () => {
     stub(() => body("{}"));
     const api = await createApi("");
     api.start({ state() {}, thread() {}, event() {}, conn() {} } as never);
-    assert.deepEqual(winAdds.sort(), ["online", "pagehide", "pageshow"]);
-    assert.deepEqual(docAdds.sort(), ["visibilitychange"]);
+    assert.deepEqual(winAdds.sort(), ["offline", "online", "pagehide", "pageshow"]);
+    assert.deepEqual(docAdds.sort(), ["resume", "visibilitychange"]);
     api.stop();
-    assert.deepEqual(winRemoves.sort(), ["online", "pagehide", "pageshow"]);
-    assert.deepEqual(docRemoves.sort(), ["visibilitychange"]);
+    assert.deepEqual(winRemoves.sort(), ["offline", "online", "pagehide", "pageshow"]);
+    assert.deepEqual(docRemoves.sort(), ["resume", "visibilitychange"]);
   } finally {
     [g.window, g.document, g.EventSource] = saved;
   }
@@ -274,6 +274,86 @@ test("online, visibilitychange and manual reconnect immediately open a fresh str
     api.stop();
   } finally {
     [g.window, g.document, g.EventSource] = saved;
+  }
+});
+
+/** A page with a fake stream: its listeners, the streams opened, the conn states, and the stream's own listeners. */
+function fakePage() {
+  const win: Record<string, () => void> = {};
+  const doc: Record<string, () => void> = {};
+  const conns: string[] = [];
+  const streams: { listeners: Record<string, (m: unknown) => void>; onerror?: () => void; closed: boolean }[] = [];
+  const g = globalThis as { window?: unknown; document?: unknown; EventSource?: unknown };
+  const saved = [g.window, g.document, g.EventSource];
+  const fakeDoc = { visibilityState: "visible", addEventListener: (k: string, fn: () => void) => (doc[k] = fn), removeEventListener: (k: string) => delete doc[k] };
+  g.window = { addEventListener: (k: string, fn: () => void) => (win[k] = fn), removeEventListener: (k: string) => delete win[k] };
+  g.document = fakeDoc;
+  g.EventSource = class {
+    listeners: Record<string, (m: unknown) => void> = {};
+    onerror?: () => void;
+    closed = false;
+    constructor() {
+      streams.push(this);
+    }
+    close() {
+      this.closed = true;
+    }
+    addEventListener(k: string, fn: (m: unknown) => void) {
+      this.listeners[k] = fn;
+    }
+  };
+  return { win, doc, conns, streams, fakeDoc, restore: () => ([g.window, g.document, g.EventSource] = saved) };
+}
+
+test("V0.stream-liveness: a stream silent past STREAM_STALE_MS is replaced; pings keep a quiet one; a hidden page waits until it shows", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setInterval", "setTimeout"], now: 1_000_000 });
+  const pg = fakePage();
+  try {
+    stub(() => body("{}"));
+    const api = await createApi("");
+    api.start({ state() {}, thread() {}, event() {}, conn: (c: string) => pg.conns.push(c) } as never);
+    assert.equal(pg.streams.length, 1);
+    // pings every 15 s keep it
+    for (let i = 0; i < 6; i++) {
+      t.mock.timers.tick(15_000);
+      pg.streams[0].listeners.ping?.({});
+    }
+    assert.equal(pg.streams.length, 1);
+    // silence past the limit: a new stream, the old one closed
+    t.mock.timers.tick(STREAM_STALE_MS + 5_000);
+    assert.equal(pg.streams.length, 2);
+    assert.ok(pg.streams[0].closed);
+    assert.equal(pg.conns[pg.conns.length - 1], "connecting");
+    // hidden: the watchdog waits; showing the page again checks at once
+    pg.fakeDoc.visibilityState = "hidden";
+    t.mock.timers.tick(STREAM_STALE_MS + 10_000);
+    assert.equal(pg.streams.length, 2);
+    pg.fakeDoc.visibilityState = "visible";
+    pg.doc.visibilitychange();
+    assert.equal(pg.streams.length, 3);
+    api.stop();
+    t.mock.timers.tick(STREAM_STALE_MS * 3);
+    assert.equal(pg.streams.length, 3);
+  } finally {
+    pg.restore();
+  }
+});
+
+test("V0.stream-liveness: the browser's offline event shows offline at once and closes the stream; online opens a new one", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setInterval", "setTimeout"], now: 1_000_000 });
+  const pg = fakePage();
+  try {
+    stub(() => body("{}"));
+    const api = await createApi("");
+    api.start({ state() {}, thread() {}, event() {}, conn: (c: string) => pg.conns.push(c) } as never);
+    pg.win.offline();
+    assert.equal(pg.conns[pg.conns.length - 1], "offline");
+    assert.ok(pg.streams[0].closed);
+    pg.win.online();
+    assert.equal(pg.streams.length, 2);
+    api.stop();
+  } finally {
+    pg.restore();
   }
 });
 

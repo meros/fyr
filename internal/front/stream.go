@@ -82,7 +82,8 @@ const (
 	tailnetLookupTimeout = 3 * time.Second
 )
 
-// idle is how long a stream may stay silent (the host pings every 25 s)
+// idle is how long a stream may stay silent (the host pings every
+// stream.PingEvery; an older host every 25 s)
 // before the front counts the host as gone.
 const idle = 60 * time.Second
 
@@ -415,6 +416,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.quotaResetLocked(l, d)
 			f.mu.Unlock()
 		}
+	case "ping": // V0.stream-liveness: the host's keepalive; the front's own stream pings its browsers
 	default: // event and anything newer: the client ignores what it does not know
 		f.publishFrame(l, ev, data)
 	}

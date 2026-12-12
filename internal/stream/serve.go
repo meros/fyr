@@ -8,6 +8,12 @@ import (
 	"time"
 )
 
+// PingEvery is how often a stream sends a ping (V0.stream-liveness). It is a
+// named event, not an SSE comment, so a browser's EventSource sees it: the web
+// client counts a stream silent for three pings as dead (a laptop that slept,
+// a network switch, a NAT that forgot it) and opens a new one.
+const PingEvery = 15 * time.Second
+
 // Serve writes a hub subscription as the SSE stream of the API (V0.2,
 // V0.38): hello, then the frames, threads as merge patches against what this
 // connection already has. The host and the front (V0.51) both use it.
@@ -22,7 +28,7 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 	hello, _ := json.Marshal(map[string]any{"now": time.Now().UTC(), "buildId": buildID})
 	fmt.Fprintf(w, "event: hello\ndata: %s\n\n", hello)
 	fl.Flush()
-	ping := time.NewTicker(25 * time.Second)
+	ping := time.NewTicker(PingEvery)
 	defer ping.Stop()
 	// V0.38: after the first whole thread, this connection gets merge patches
 	// against what it already has; a thread goes out at most every 100 ms,
@@ -95,7 +101,7 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 			}
 			fl.Flush()
 		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
+			fmt.Fprint(w, "event: ping\ndata: {}\n\n")
 			fl.Flush()
 		case <-r.Context().Done():
 			return

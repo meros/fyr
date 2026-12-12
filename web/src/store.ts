@@ -66,7 +66,12 @@ export function emptyHost(): HostState {
 
 export interface Store {
   loaded: boolean;
+  /** The stream's state as it is: what refetches and syncs follow (a drop leaves live at once, see resumeFrom). */
   conn: Conn;
+  /** V0.stream-liveness: the connection as the screens show it. It follows conn, but keeps "live" through a drop
+   *  shorter than CONN_GRACE_MS (a host restart for an update, a tab switch, a network handover), so a blip does not
+   *  flash Offline, put up the Reconnecting strip or turn Settings read-only under the owner. */
+  connShown: Conn;
   /** server clock minus client clock, ms */
   clockOffset: number;
   user: string;
@@ -108,6 +113,7 @@ export function initialStore(): Store {
   return {
     loaded: false,
     conn: "connecting",
+    connShown: "connecting",
     clockOffset: 0,
     user: "",
     front: { id: "", name: "" },
@@ -328,6 +334,14 @@ export function upsertThread(s: Store, raw: ThreadDTO): Store {
   const t = decodeThread(raw, host);
   if (!t.id) return s;
   return withHost(s, host, (h) => (newer(h.threads[t.id], t) ? { ...h, threads: { ...h.threads, [t.id]: t } } : h));
+}
+
+/** V0.stream-liveness: how long a drop from live stays out of sight (Store.connShown). */
+export const CONN_GRACE_MS = 2_500;
+
+/** The connection the screens show becomes conn (Store.connShown); the grace timer that calls it is app-connection.tsx's. */
+export function showConn(s: Store): Store {
+  return s.connShown === s.conn ? s : { ...s, connShown: s.conn };
 }
 
 export function setConn(s: Store, conn: Conn): Store {

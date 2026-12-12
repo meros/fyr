@@ -212,6 +212,8 @@ export interface PhoneProps {
   settings?(at: PageRef | null, header: (title: ComponentChildren, end?: ComponentChildren) => ComponentChildren): ComponentChildren;
   /** V0.42: the folder picker sheet, over everything */
   overlay?: ComponentChildren;
+  /** V0.stream-liveness: try the connection now, skipping the backoff wait (Retry now on the Reconnecting strip) */
+  onRetry?(): void;
   /** V0.118: the update status, the first line of the screen below the safe area, in the layout (never over a control) */
   status?: ComponentChildren;
 }
@@ -260,7 +262,7 @@ export function PhoneApp(p: PhoneProps) {
         <div class="m-screen m-status">
           <MHeader onBack={p.nav.back} title="Status" />
           <div class="m-nbody">
-            <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.conn} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
+            <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
           </div>
         </div>
       )}
@@ -413,10 +415,10 @@ function MInbox(p: PhoneProps) {
               Host load row opens the same sheet meanwhile. The desktop rail keeps both: they sit in its own slot and take
               no room from anything else. Either one appearing by itself only shifts the header's own items; it never
               takes the focus or moves the field the owner types in. */}
-          {p.store.conn !== "live" && (
-            <span class={`m-conn ${p.store.conn}${loadShown && strip.length > 1 ? " dot" : ""}`} title={connWords(p.store.conn)}>
+          {p.store.connShown !== "live" && (
+            <span class={`m-conn ${p.store.connShown}${loadShown && strip.length > 1 ? " dot" : ""}`} title={connWords(p.store.connShown)}>
               <i />
-              <span class="ell">{connLabel(p.store.conn)}</span>
+              <span class="ell">{connLabel(p.store.connShown)}</span>
             </span>
           )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
@@ -449,9 +451,15 @@ function MInbox(p: PhoneProps) {
         </div>
       )}
       {!p.list.selecting && <FilterRow f={p.filters} now={p.now} openProject={p.inbox.openProject} />}
-      {p.store.conn === "offline" && (
-        <div class="m-cstrip">
+      {p.store.connShown === "offline" && (
+        <div class="m-cstrip" role="status">
           <span class="ell">Reconnecting…</span>
+          {/* V0.stream-liveness: the desktop rail's foot is the same button while offline */}
+          {p.onRetry && (
+            <button class="m-tbtn" onClick={p.onRetry}>
+              Retry now
+            </button>
+          )}
         </div>
       )}
       {showIos && !p.list.selecting && (
@@ -826,7 +834,7 @@ function MProject(p: PhoneProps & { id: string }) {
   const effGroupId = group?.groupId ?? pr?.groupId;
   const hostGroupProv = pr?.hostId && effGroupId ? p.store.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
   const sv = useSaved();
-  const offline = p.store.conn === "offline";
+  const offline = p.store.connShown === "offline";
   return (
     <SetContext.Provider value={{ readOnly: offline, phone: true, saved: sv.mark }}>
     <div class="m-screen m-project">

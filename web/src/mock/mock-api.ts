@@ -433,6 +433,7 @@ export function createMockApi(scenario: string): Api {
     };
 
   const long = q.get("long");
+  let mockConn: ((c: "connecting" | "live" | "offline") => void) | undefined;
   const api: Api = {
     mock: true,
     cache: false,
@@ -440,7 +441,13 @@ export function createMockApi(scenario: string): Api {
     stop() {
       /* fixtures keep no stream or page listener */
     },
+    // V0.stream-liveness: Retry now, as the stream's: a try, and the same answer (&conn=offline stays offline)
+    reconnect() {
+      mockConn?.("connecting");
+      setTimeout(() => mockConn?.(offline ? "offline" : "live"), 300);
+    },
     start(h) {
+      mockConn = h.conn;
       h.conn("connecting");
       watch = observeBuildId(watch, server.buildId).watch;
       server.subscribe({
