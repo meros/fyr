@@ -112,7 +112,8 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 	if id == "" {
 		t.Fatalf("no id in %s", up.Body)
 	}
-	got, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/attachments/" + id, Cookie: token})
+	// V0.viewer-zoom: shown inline an HTML page carries the viewer's zoom script; a download is the file's own bytes.
+	got, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/attachments/" + id + "?download=1", Cookie: token})
 	if err != nil || got.Status != 200 || string(got.Body) != page {
 		t.Fatalf("read back through Serve: %v %d %q", err, got.Status, got.Body)
 	}
