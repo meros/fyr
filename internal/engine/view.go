@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/meros/fyr/internal/core"
@@ -28,21 +27,12 @@ import (
 // which the client's mock serves too (V0.single-sources).
 var viewBridge = viewbridge.HTML
 
-var headTag = regexp.MustCompile(`(?i)<head[^>]*>`)
-var htmlTag = regexp.MustCompile(`(?i)<html[^>]*>`)
-
 // viewPage wraps a fragment in the Fyr theme and puts the bridge first.
 func viewPage(html string) string {
 	if !strings.Contains(strings.ToLower(html), "<html") {
 		html = themePage("Live view", html)
 	}
-	if loc := headTag.FindStringIndex(html); loc != nil {
-		return html[:loc[1]] + viewBridge + html[loc[1]:]
-	}
-	if loc := htmlTag.FindStringIndex(html); loc != nil {
-		return html[:loc[1]] + "<head>" + viewBridge + "</head>" + html[loc[1]:]
-	}
-	return viewBridge + html
+	return viewbridge.Prepend(html, viewBridge)
 }
 
 // viewOff refuses a view tool while the thread's live view is off. Every

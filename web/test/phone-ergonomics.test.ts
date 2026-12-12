@@ -71,7 +71,7 @@ test("touch target rules in phone.css, chrome.css, and projects.css meet the 44 
   assert.match(phoneCss, /\.m-app \.offb \.btn\{[^}]*min-height:44px/);
   assert.match(phoneCss, /\.m-app \.rw \.rneed \.btn\{min-height:44px\}/);
   assert.match(phoneCss, /\.m-app \.m-screen \.lv \.lv-h\{min-height:44px\}/);
-  assert.match(phoneCss, /\.m-app \.fz-bar \.fz-reset\{height:44px;min-height:44px/);
+  assert.match(phoneCss, /\.m-app \.vw-zoom \.fz-reset\{height:44px;min-height:44px/);
   assert.match(chromeCss, /@media \(pointer:coarse\)\{\.fv \.fv-cp\{min-height:44px/);
   assert.match(projectsCss, /\.set\.phone \.pbarea textarea\.mono\{font-family:var\(--mono\);font-size:var\(--fs-16\)\}/);
 });

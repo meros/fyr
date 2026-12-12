@@ -1,0 +1,41 @@
+<script>(function(){
+/* V0.viewer-zoom: the page's gestures, for the viewer around it. A sandboxed page gets its own touches, so the viewer
+   cannot see a pinch on it; this tells the viewer (the parent) instead, and the viewer scales the frame the way a
+   browser zooms a page: the layout stays, the picture grows. Only while the viewer says it zooms (full screen); a
+   page that handles a gesture itself (touch-action: none, a wheel it cancels) keeps it. */
+if(window.__fyrZoom)return;window.__fyrZoom=1;
+var on=false,zoomed=false,mode=0,sx=0,sy=0,lx=0,ly=0,moved=false,last=null;
+function post(m){m.fyrZoom=1;try{parent.postMessage(m,"*")}catch(e){}}
+function pts(t){var a=[];for(var i=0;i<t.length&&i<2;i++)a.push([t[i].clientX,t[i].clientY,t[i].screenX,t[i].screenY]);return a}
+function own(el){for(;el&&el.nodeType===1;el=el.parentElement){if(getComputedStyle(el).touchAction==="none")return true}return false}
+function live(el){return !!(el&&el.closest&&el.closest("a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[data-send],[data-action]"))}
+addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.fyrZoom!==1)return;
+if(d.t==="state"){on=!!d.on;zoomed=!!d.zoomed;return}
+if(d.t==="scroll"){var el=document.elementFromPoint(+d.x||0,+d.y||0),dx=+d.dx||0,dy=+d.dy||0;
+for(;el&&el.nodeType===1;el=el.parentElement){var s=getComputedStyle(el);if((/(auto|scroll)/.test(s.overflowY)&&el.scrollHeight>el.clientHeight&&dy)||(/(auto|scroll)/.test(s.overflowX)&&el.scrollWidth>el.clientWidth&&dx)){el.scrollBy(dx,dy);return}}
+(document.scrollingElement||document.documentElement).scrollBy(dx,dy)}});
+addEventListener("touchstart",function(e){if(!on)return;var n=e.touches.length;
+if(n===1){mode=own(e.target)?0:1;moved=false;sx=lx=e.touches[0].screenX;sy=ly=e.touches[0].screenY;return}
+if(mode&&n>=2){mode=2;moved=true;post({t:"pinch",start:1,p:pts(e.touches)});e.preventDefault()}},{passive:false,capture:true});
+addEventListener("touchmove",function(e){if(!on||!mode)return;
+if(e.touches.length>=2){post({t:"pinch",start:mode!==2?1:0,p:pts(e.touches)});mode=2;e.preventDefault();return}
+/* the screen's coordinates: the page's own move under the finger as the viewer pans the page */
+var t0=e.touches[0],x=t0.screenX,y=t0.screenY;if(!moved&&Math.abs(x-sx)+Math.abs(y-sy)>8)moved=true;
+if(zoomed&&moved){post({t:"pan",dx:x-lx,dy:y-ly,x:t0.clientX,y:t0.clientY});if(e.cancelable)e.preventDefault()}lx=x;ly=y},{passive:false,capture:true});
+function end(e){if(!on||!mode)return;var n=e.touches.length;
+if(mode===2){if(n<2)post({t:"end"});if(n===1){mode=1;lx=e.touches[0].screenX;ly=e.touches[0].screenY}else if(!n)mode=0;return}
+if(n||e.type!=="touchend"){mode=n?mode:0;return}mode=0;if(moved||live(e.target)){last=null;return}
+var c=e.changedTouches[0],tap={t:e.timeStamp,x:c.clientX,y:c.clientY};
+if(last&&tap.t-last.t<300&&Math.abs(tap.x-last.x)+Math.abs(tap.y-last.y)<30){last=null;post({t:"dbl",x:tap.x,y:tap.y});e.preventDefault()}else last=tap}
+addEventListener("touchend",end,{passive:false,capture:true});addEventListener("touchcancel",end,{capture:true});
+/* bubble phase: a page that zooms or scrolls with the wheel itself has cancelled it by now */
+addEventListener("wheel",function(e){if(!on||e.defaultPrevented)return;
+if(e.ctrlKey||e.metaKey){post({t:"wheel",dy:e.deltaY,m:e.deltaMode,x:e.clientX,y:e.clientY});e.preventDefault();return}
+if(zoomed){var k=e.deltaMode===1?16:e.deltaMode===2?400:1;post({t:"pan",dx:-e.deltaX*k,dy:-e.deltaY*k,x:e.clientX,y:e.clientY});e.preventDefault()}},{passive:false});
+addEventListener("keydown",function(e){if(!on||e.defaultPrevented)return;var k="";
+if(e.key==="Escape")k="esc";else if(e.ctrlKey||e.metaKey){if(e.key==="+"||e.key==="=")k="in";else if(e.key==="-")k="out";else if(e.key==="0")k="reset"}
+if(k){post({t:"key",k:k});e.preventDefault()}},true);
+/* iOS zooms the whole app from a pinch in a frame (it ignores user-scalable=no); the viewer zooms instead */
+["gesturestart","gesturechange"].forEach(function(t){addEventListener(t,function(e){e.preventDefault()},{passive:false})});
+post({t:"ready"});
+})();</script>

@@ -1,12 +1,13 @@
-// Zoom and pan of an image in the preview viewer, and the zoom steps of an HTML page in full screen (SPEC 0.5 V0.165).
-// Pure. The image is drawn fitted and centred in its stage; a view moves it by (x, y) and scales it about its centre.
+// Zoom and pan in the viewers (SPEC 0.5 V0.165, V0.viewer-zoom): an image, an HTML page scaled the way a browser zooms
+// one, and a text file's size.
+// Pure. The image (or page) is drawn fitted and centred in its stage; a view moves it by (x, y) and scales it about its centre.
 
 export interface View {
   scale: number;
   x: number;
   y: number;
 }
-interface Size {
+export interface Size {
   width: number;
   height: number;
 }
@@ -63,9 +64,29 @@ export function wheelFactor(deltaY: number, deltaMode: number, ctrl: boolean): n
   return Math.exp(-px * (ctrl ? 0.01 : 0.002));
 }
 
-/** An HTML page's zoom levels in full screen (the page lays out at width / zoom and is scaled up). */
-export const FRAME_ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3];
-export function stepFrameZoom(z: number, dir: 1 | -1): number {
-  if (dir > 0) return FRAME_ZOOMS.find((l) => l > z + 1e-6) ?? FRAME_ZOOMS[FRAME_ZOOMS.length - 1];
-  return [...FRAME_ZOOMS].reverse().find((l) => l < z - 1e-6) ?? FRAME_ZOOMS[0];
+/** V0.viewer-zoom: the zoom buttons' levels of an image or a page (1 is fit) and of a text file (1 is its normal size).
+ *  A page is scaled as a browser zooms one: its layout stays, so there is nothing to see below fit. */
+export const ZOOM_STEPS = [1, 1.25, 1.5, 2, 3, 4, 6, 8];
+export const TEXT_ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+/** The next level up or down from `z`; between levels, the next one in that direction. */
+export function stepZoom(z: number, dir: 1 | -1, steps: readonly number[] = ZOOM_STEPS): number {
+  if (dir > 0) return steps.find((l) => l > z + 1e-6) ?? steps[steps.length - 1];
+  return [...steps].reverse().find((l) => l < z - 1e-6) ?? steps[0];
+}
+
+/** A text file's zoom from a pinch: `z0` times the fingers' spread, kept within TEXT_ZOOMS. */
+export function textZoom(z0: number, ratio: number): number {
+  return Math.min(TEXT_ZOOMS[TEXT_ZOOMS.length - 1], Math.max(TEXT_ZOOMS[0], z0 * ratio));
+}
+
+/** Where a box scrolls to so the content point under `pt` (in the box) stays under it when the content grows by `ratio`. */
+export function anchorScroll(scroll: Point, pt: Point, ratio: number): Point {
+  return { x: Math.max(0, (scroll.x + pt.x) * ratio - pt.x), y: Math.max(0, (scroll.y + pt.y) * ratio - pt.y) };
+}
+
+/** A point of a frame scaled by `v` about the stage's centre (frame and stage the same size), in stage coordinates. */
+export function frameToStage(p: Point, v: View, stage: Size): Point {
+  const cx = stage.width / 2;
+  const cy = stage.height / 2;
+  return { x: cx + v.x + v.scale * (p.x - cx), y: cy + v.y + v.scale * (p.y - cy) };
 }

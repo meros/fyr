@@ -39,6 +39,12 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const site = join(fixtures, "preview-site");
 const [cspTemplate, cdns] = readFileSync(join(fixtures, "preview-csp.txt"), "utf8").trim().split("\n");
+const zoomScript = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "viewbridge", "zoom.html"), "utf8").trim();
+/** viewbridge.Prepend's order: after <head>, else after the doctype, else first. */
+const withZoom = (page) => {
+  const head = /<head(\s[^>]*)?>/i.exec(page) ?? /^\s*<!doctype[^>]*>/i.exec(page);
+  return head ? page.slice(0, head.index + head[0].length) + zoomScript + page.slice(head.index + head[0].length) : zoomScript + page;
+};
 const distCache = new Map();
 const readCached = (file) => {
   let buf = distCache.get(file);
@@ -55,7 +61,9 @@ const server = createServer((req, res) => {
     }
     const csp = cspTemplate.replaceAll("{base}", `http://${req.headers.host}/api/previews/pv_site/`).replaceAll("{cdn}", cdns);
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Security-Policy": csp, "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
-    res.end(readCached(file));
+    // V0.viewer-zoom: as the host does, a page gets the viewer's zoom script first in its head (viewbridge.Prepend).
+    if (extname(file) === ".html") res.end(withZoom(String(readCached(file))));
+    else res.end(readCached(file));
     return;
   }
   // V0.116: project image icons, as the host serves them: a fixture per project id (FYR_PROJECT_ICONS first, so
@@ -2305,7 +2313,7 @@ try {
     const body = document.querySelector('.fv .fv-body');
     return { name: name?.textContent ?? '', nameIn: !!n && n.left >= 0 && n.right <= innerWidth, hit: document.querySelector('.fv .fv-hit')?.textContent ?? '', hitIn: !!hit && hit.top >= 52 && hit.bottom <= innerHeight,
       nums: document.querySelector('.fv .fv-nums')?.textContent.split('\\n').length ?? 0, left: body?.scrollLeft ?? -1, wide: document.documentElement.scrollWidth > innerWidth,
-      small: [...document.querySelectorAll('.fv .pv-fh button, .fv .pv-fh a')].filter((b) => b.getBoundingClientRect().height < ${front === "phone" ? 36 : 20}).length };
+      small: [...document.querySelectorAll('.fv .pv-fh button, .fv .pv-fh a')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < ${front === "phone" ? 36 : 20}).length };
   })()`);
   check(v.name === "lasso.test.ts:9" && v.nameIn, `V0.message-links-files ${front}: the header does not show the file's name and line (${JSON.stringify(v)})`);
   check(v.hit === "  beforeEach(() => {" && v.hitIn && v.nums === 26, `V0.message-links-files ${front}: the named line is not marked in view (${JSON.stringify(v)})`);
@@ -7842,10 +7850,12 @@ try {
     const inn = await evaluate(`({ covers: ${COVERS(".pv.isfs")}, frame: Math.round(document.querySelector('.pv.isfs iframe')?.getBoundingClientRect().height ?? 0), ...${STATE} })`);
     check(inn.covers && inn.frame > hh * 0.6, `${ctx}: the HTML preview does not fill the screen (${JSON.stringify(inn)}) (events ${await LOG()})`);
     if (how === "Escape") {
-      await press(".pv.isfs .fz-in");
+      if (phone) await evaluate(`document.querySelector('.pv.isfs .fz-in')?.click()`); // V0.viewer-zoom: the phone's bar has no −/+ (the fingers pinch)
+      else await press(".pv.isfs .fz-in");
       await waitFor(`/scale\\(1\\.25\\)/.test(document.querySelector('.pv.isfs iframe')?.style.transform ?? '')`, { soft: true });
-      const z = { ...(await evaluate(`({ t: document.querySelector('.pv.isfs iframe')?.style.transform ?? '', label: document.querySelector('.pv.isfs .fz-reset')?.textContent ?? '' })`)), vv: await pageScale(send) };
-      check(/scale\(1\.25\)/.test(z.t) && /125/.test(z.label) && z.vv === 1, `${ctx}: zoom in does not scale the HTML page alone (${JSON.stringify(z)})`);
+      // V0.viewer-zoom: the page keeps its layout: the frame stays the stage's width and is scaled.
+      const z = { ...(await evaluate(`({ t: document.querySelector('.pv.isfs iframe')?.style.transform ?? '', label: document.querySelector('.pv.isfs .fz-reset')?.textContent ?? '', fw: document.querySelector('.pv.isfs iframe')?.offsetWidth ?? 0, sw: document.querySelector('.pv.isfs .fzw')?.clientWidth ?? -1 })`)), vv: await pageScale(send) };
+      check(/scale\(1\.25\)/.test(z.t) && /125/.test(z.label) && z.vv === 1 && z.fw === z.sw, `${ctx}: zoom in does not scale the HTML page alone, with its layout as it is (${JSON.stringify(z)})`);
       await shot(`v0165-html-full-${front}.png`);
     }
     await leave(how, ".pv.isfs .fz-x");
@@ -7964,6 +7974,93 @@ try {
   check(pdf.some((p) => /spec\.pdf/.test(p.n) && p.href && p.t === "_blank"), `${ctx}: a sent PDF has no Open link (${JSON.stringify(pdf)})`);
   const fdl = await evaluate(`[...document.querySelectorAll('.att-fw')].map((f) => { const a = f.querySelector('a.att-dl'); const r = a?.getBoundingClientRect(); return { dl: !!a, attr: a?.getAttribute('download') ?? '', w: Math.round(r?.width ?? 0), h: Math.round(r?.height ?? 0) }; })`);
   check(fdl.length > 0 && fdl.every((f) => f.dl && f.w >= 44 && f.h >= 44) && fdl.some((f) => f.attr === "spec.pdf"), `${ctx}: a sent file has no Download beside it (${JSON.stringify(fdl)})`);
+} catch (e) {
+  failures.push(`${ctx}: ${e.message}`);
+}
+});
+
+// V0.viewer-zoom: a full-screen HTML page zooms the way a browser zooms a page: a pinch (phone) or ctrl+wheel and the
+// zoom keys (desktop) on the page scale its frame, which keeps the stage's width (the layout stays), while the app's own
+// scale stays 1; the bar's zoom button goes back to fit. The phone's bar has no −/+ and shows the zoom only while
+// zoomed. A text file zooms by pinch, ctrl+wheel and the bar's buttons.
+for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.viewer-zoom ${front}`, async ({ send, evaluate, waitFor, settle, navigate, openScreen, key, shot }) => {
+  const ctx = `V0.viewer-zoom ${front}`;
+  const phone = front === "phone";
+  const FSCALE = `(() => { const m = /scale\\(([\\d.]+)\\)/.exec(document.querySelector('.pv.isfs iframe')?.style.transform ?? ''); return m ? Number(m[1]) : 0; })()`;
+  const SHOWN = (sel) => `(() => { const el = document.querySelector(${JSON.stringify(sel)}); return !!el && el.getClientRects().length > 0; })()`;
+  const go = async (url, ready) => {
+    if (phone) await openScreen({ url, ready }, w, hh);
+    else {
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
+      await navigate(`${origin}/${url}`, ready);
+    }
+  };
+try {
+  await go("?mock=1&open=t_w3", phone ? "!!document.querySelector('.m-app .pv.html iframe')" : "!!document.querySelector('.th .pv.html iframe')");
+  await evaluate(`document.querySelector('.pv.html .pv-fs')?.click()`);
+  await waitFor(`${FSCALE} === 1`, { what: "the HTML preview full screen" });
+  // the page (a lazy frame) has loaded and its zoom script has run: before that there is nothing to pinch
+  await waitFor(`document.querySelector('.pv.isfs iframe')?.dataset.zoom === 'ready'`, { what: "the page's zoom script" });
+  await settle();
+  const bar = await evaluate(`({ plus: ${SHOWN(".pv.isfs .fz-in")}, minus: ${SHOWN(".pv.isfs .fz-out")}, reset: ${SHOWN(".pv.isfs .fz-reset")}, close: ${SHOWN(".pv.isfs .fz-x")} })`);
+  check(bar.close && (phone ? !bar.plus && !bar.minus && !bar.reset : bar.plus && bar.minus && bar.reset), `${ctx}: the bar's zoom at fit (${JSON.stringify(bar)})`);
+  const [cx, cy] = await evaluate(`(() => { const r = document.querySelector('.pv.isfs .fzw').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })()`);
+  const LAYOUT = `({ fw: document.querySelector('.pv.isfs iframe')?.offsetWidth ?? 0, sw: document.querySelector('.pv.isfs .fzw')?.clientWidth ?? -1 })`;
+  if (phone) {
+    // The pinch lands in the sandboxed page; its zoom script tells the viewer.
+    // the page's messages, so a failure says how far the pinch got
+    await evaluate(`(window.__zm = [], addEventListener('message', (e) => e.data?.fyrZoom && __zm.push(e.data.t + (e.data.start ? '!' : ''))), true)`);
+    await send("Input.synthesizePinchGesture", { x: cx, y: cy, scaleFactor: 2.2, relativeSpeed: 600, gestureSourceType: "touch" });
+    await waitFor(`${FSCALE} > 1.3`, { soft: true });
+    const r = { scale: await evaluate(FSCALE), page: await pageScale(send), ...(await evaluate(LAYOUT)), reset: await evaluate(SHOWN(".pv.isfs .fz-reset")), zm: await evaluate(`__zm.slice(0, 12).join(',') + ' n=' + __zm.length`) };
+    check(r.scale > 1.3 && r.page === 1 && r.fw === r.sw && r.reset, `${ctx}: a pinch on the HTML page did not zoom its frame alone, with its layout, and show the way back (${JSON.stringify(r)})`);
+    await shot(`viewer-zoom-html-${front}.png`);
+    await evaluate(`document.querySelector('.pv.isfs .fz-reset')?.click()`);
+  } else {
+    await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cx, y: cy, deltaX: 0, deltaY: -200, modifiers: 2 });
+    await waitFor(`${FSCALE} > 1`, { soft: true });
+    const r = { scale: await evaluate(FSCALE), page: await pageScale(send), ...(await evaluate(LAYOUT)) };
+    check(r.scale > 1 && r.page === 1 && r.fw === r.sw, `${ctx}: ctrl+wheel (a trackpad pinch) on the HTML page did not zoom its frame alone, with its layout (${JSON.stringify(r)})`);
+    await shot(`viewer-zoom-html-${front}.png`);
+    await key("0", "Digit0");
+    await waitFor(`${FSCALE} === 1`, { soft: true });
+    check((await evaluate(FSCALE)) === 1, `${ctx}: 0 did not go back to fit`);
+    await key("=", "Equal");
+    await waitFor(`${FSCALE} === 1.25`, { soft: true });
+    check((await evaluate(FSCALE)) === 1.25, `${ctx}: + did not zoom in a step (${await evaluate(FSCALE)})`);
+    await evaluate(`document.querySelector('.pv.isfs .fz-reset')?.click()`);
+  }
+  await waitFor(`${FSCALE} === 1`, { soft: true });
+  check((await evaluate(FSCALE)) === 1, `${ctx}: the bar's zoom button did not go back to fit`);
+  await key("Escape");
+  await waitFor(`!document.querySelector('.pv.isfs')`, { soft: true });
+
+  // A text file.
+  await go("?mock=rail&open=t_mapperf&files", "!!document.querySelector('.md-path')");
+  await waitFor(`!!document.querySelector('.md-path.on[data-line]')`, { soft: true });
+  await evaluate(`document.querySelector('.md-path.on[data-line]').click()`);
+  await waitFor(`!!document.querySelector('.fv .fv-hit')`, { soft: true });
+  const TZ = `Number(document.querySelector('.fv .fv-text')?.style.zoom || 1)`;
+  const [tx, ty] = await evaluate(`(() => { const r = document.querySelector('.fv .fv-body').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })()`);
+  if (phone) {
+    await send("Input.synthesizePinchGesture", { x: tx, y: ty, scaleFactor: 2, relativeSpeed: 600, gestureSourceType: "touch" });
+    await waitFor(`${TZ} > 1.3`, { soft: true });
+    const r = { zoom: await evaluate(TZ), page: await pageScale(send), reset: await evaluate(SHOWN(".fv .fz-reset")) };
+    check(r.zoom > 1.3 && r.page === 1 && r.reset, `${ctx}: a pinch on the text did not zoom it alone (${JSON.stringify(r)})`);
+  } else {
+    await evaluate(`document.querySelector('.fv .fz-in')?.click()`);
+    await waitFor(`${TZ} === 1.1`, { soft: true });
+    check((await evaluate(TZ)) === 1.1, `${ctx}: the text's zoom in did not step (${await evaluate(TZ)})`);
+    await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: tx, y: ty, deltaX: 0, deltaY: -200, modifiers: 2 });
+    await waitFor(`${TZ} > 1.3`, { soft: true });
+    check((await evaluate(TZ)) > 1.3 && (await pageScale(send)) === 1, `${ctx}: ctrl+wheel on the text did not zoom it alone (${await evaluate(TZ)})`);
+  }
+  await shot(`viewer-zoom-text-${front}.png`);
+  await evaluate(`document.querySelector('.fv .fz-reset')?.click()`);
+  await waitFor(`${TZ} === 1`, { soft: true });
+  check((await evaluate(TZ)) === 1, `${ctx}: the text's zoom button did not go back to its normal size`);
+  await evaluate(`history.back()`);
+  await waitFor(`!document.querySelector('.fv')`, { soft: true });
 } catch (e) {
   failures.push(`${ctx}: ${e.message}`);
 }

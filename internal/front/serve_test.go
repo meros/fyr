@@ -74,7 +74,8 @@ func TestV130ServeSocketProxiesWithThePublicHost(t *testing.T) {
 	if r.StatusCode != 200 || up.ID == "" {
 		t.Fatalf("upload through Serve: %d %+v", r.StatusCode, up)
 	}
-	r = viaServe("GET", P+"/attachments/"+up.ID, "", "", "")
+	// V0.viewer-zoom: shown inline an HTML page carries the viewer's zoom script; a download is the file's own bytes.
+	r = viaServe("GET", P+"/attachments/"+up.ID+"?download=1", "", "", "")
 	if b, _ := io.ReadAll(r.Body); r.StatusCode != 200 || string(b) != "<p>hi</p>" {
 		t.Fatalf("the upload read back through Serve: %d %q", r.StatusCode, b)
 	}

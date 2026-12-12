@@ -5,6 +5,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"github.com/meros/fyr/internal/machine"
@@ -44,6 +45,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/stream"
 	"github.com/meros/fyr/internal/usage"
+	"github.com/meros/fyr/web/viewbridge"
 )
 
 type Server struct {
@@ -883,6 +885,17 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	case "application/pdf":
 	case "text/html":
 		w.Header().Set("Content-Security-Policy", "sandbox allow-scripts allow-popups allow-forms")
+		if disposition == "inline" {
+			// V0.viewer-zoom: shown in the viewer, the page zooms from the gestures this script tells it about.
+			if b, err := io.ReadAll(io.LimitReader(f, maxZoomPage+1)); err == nil && len(b) <= maxZoomPage {
+				http.ServeContent(w, r, m.Name, time.Time{}, bytes.NewReader(viewbridge.WithZoom(b)))
+				return
+			}
+			if _, err := f.Seek(0, io.SeekStart); err != nil {
+				http.NotFound(w, r)
+				return
+			}
+		}
 	default:
 		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
@@ -992,7 +1005,8 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	previewHeaders(w, r, id, "text/html; charset=utf-8")
-	w.Write(b)
+	// V0.viewer-zoom: the viewer zooms the page from the gestures this script tells it about.
+	w.Write(viewbridge.WithZoom(b))
 }
 
 // previewFile serves one file of a folder preview (V0.47).
@@ -1022,8 +1036,23 @@ func (s *Server) previewFile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	previewHeaders(w, r, id, mt)
+	if strings.HasPrefix(mt, "text/html") {
+		// V0.viewer-zoom: every page of a folder preview zooms in the viewer, as a one-file preview does.
+		b, err := io.ReadAll(io.LimitReader(f, maxZoomPage+1))
+		if err == nil && len(b) <= maxZoomPage {
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(viewbridge.WithZoom(b)))
+			return
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+	}
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
+
+// maxZoomPage: a larger HTML page is served as it is, without the viewer's zoom script (V0.viewer-zoom).
+const maxZoomPage = 8 << 20
 
 // fsRoutes are the host folder picker's calls (SPEC 0.5 V0.42): read-only
 // except mkdir, confined to the owner's home folder; a refused path is 400.

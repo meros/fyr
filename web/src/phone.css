@@ -620,8 +620,8 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 /* V0.phone-ergonomics: 44 px touch-target overrides for shared components (kept in phone.css to avoid changes.css/cards.css churn) */
 .m-app .rw .rneed .btn{min-height:44px}
 .m-app .m-screen .lv .lv-h{min-height:44px}
-.m-app .fz-bar .fz-reset{height:44px;min-height:44px;line-height:42px}
-@media (pointer:coarse){body .fz-bar .fz-reset{height:44px;min-height:44px;line-height:42px}}
+.m-app .vw-zoom .fz-reset{height:44px;min-height:44px;line-height:42px}
+@media (pointer:coarse){body .vw-zoom .fz-reset{height:44px;min-height:44px;line-height:42px}}
 
 /* V0.phone-ergonomics: lens, project-filter and change-card menus rendered inside a BottomSheet on phone */
 .m-sheet.lensm .m-lens-list{display:flex;flex-direction:column;padding:4px 8px 0}

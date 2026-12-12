@@ -50,7 +50,8 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
   actionRef.current = { onAction, offers: t.live?.offers };
   const stateRef = useRef(v?.state ?? {});
   // V0.165: full screen in place, the same frame (its bridge and state stay).
-  const fs = useFrameFullscreen(box);
+  const stage = useRef<HTMLDivElement>(null);
+  const fs = useFrameFullscreen(box, frame, stage);
   stateRef.current = v?.state ?? {};
 
   useEffect(() => {
@@ -151,7 +152,7 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
       )}
       {!collapsed && (
         // keyed: the header's swap with the bar must never take this wrapper, or the frame reloads and loses its state
-        <div key="frame" class="fzw">
+        <div key="frame" class="fzw" ref={stage}>
           <iframe
             ref={frame}
             class="lv-f"
@@ -161,7 +162,11 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
             allowFullScreen
             title={v.headline || "Live view"}
             style={fs.frameStyle(full ? undefined : { height: `${viewHeight(reported, pane)}px` })}
-            onLoad={sendState}
+            data-zoom={fs.zoomReady}
+            onLoad={() => {
+              sendState();
+              fs.onFrameLoad();
+            }}
           />
         </div>
       )}
