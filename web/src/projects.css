@@ -178,7 +178,6 @@ button.ptag{padding:0}
 .pgrp-cnt{font:var(--t-mono);color:var(--ink-muted)}
 .pgrp-edit,.pgrp-rst{font:inherit}
 .pgrp-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pgrp-ban{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-meta-strong);color:var(--ink)}
 .pgrp-htabs{padding:10px 14px 4px;border-bottom:1px solid var(--line)}
 .pgrp-off{margin:10px 14px 0}
 .pgrp-plink{font:var(--t-subheading);font-weight:500;color:var(--pc,var(--ink));padding:0;text-align:left}
@@ -186,8 +185,23 @@ button.ptag{padding:0}
 .pgrp-qend{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pgrp-add .inl{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .pgrp-add select{min-width:0;flex:1}
-.set.phone .pgrp-rst,.set.phone .pgrp-edit{min-height:44px;display:inline-flex;align-items:center}
-.set.phone .pgrp-ban{padding:10px 12px}
+/* V0.multi-project-scope: where a setting comes from, at the end of its row's text; the projects page's view, its value
+   headers, and the Groups card's two lines */
+.pgrp-rstall,.pgrp-mrst{font:inherit}
+.pgrp-diff{color:var(--ink)}
+.psrc{color:var(--ink-muted)}
+.psrc.here{color:var(--ink)}
+.pgsum,.pgmem{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgmem{color:var(--ink-muted)}
+.pview{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:var(--t-label);color:var(--ink-muted)}
+.pview select{height:32px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 8px;font:var(--t-copy);min-width:0;max-width:100%}
+.pbh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 12px 4px;font:var(--t-label);color:var(--ink)}
+.pbh+.pli{border-top:none}
+.pbh-n{font:var(--t-mono);color:var(--ink-muted)}
+.pls2.psrc-here{color:var(--ink)}
+/* the phone has no pointer precision: its text links in these rows are touch targets */
+.set.phone .pgrp-rst,.set.phone .pgrp-edit,.set.phone .pgrp-rstall,.set.phone .pgrp-mrst{min-height:44px;display:inline-flex;align-items:center}
+.set.phone .pview select{height:44px;font-size:var(--fs-16);flex:1} /* touch size; 16 px keeps iOS from zooming */
 .set.phone .pgrp-htabs{padding:10px 12px 6px}
 .pbnote{display:block;margin-top:4px;padding:4px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink);font:var(--t-mono);overflow-wrap:anywhere;white-space:pre-wrap}
 .pbe .sbar .btn.pbrm{border-color:transparent;background:none;box-shadow:none;color:var(--ink-muted)}

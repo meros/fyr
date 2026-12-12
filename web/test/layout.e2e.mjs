@@ -740,7 +740,7 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
     else check(!u, `${ctx}: Automation has an Updates group of its own (${JSON.stringify(u)})`);
   }
   if (ctx.startsWith("settings device")) check(!!m.settings && m.settings.device.push && m.settings.device.theme === 3, `${ctx}: This device is wrong ${JSON.stringify(m.settings?.device)}`);
-  if (ctx.startsWith("project screen")) check(!m.saveButton && m.projectGroups.join("|") === "Identity|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia */, `${ctx}: the project page has a Save button (${m.saveButton}) or its groups are ${JSON.stringify(m.projectGroups)}`);
+  if (ctx.startsWith("project screen")) check(!m.saveButton && m.projectGroups.join("|") === "Identity|Group|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia, V0.multi-project-scope */, `${ctx}: the project page has a Save button (${m.saveButton}) or its groups are ${JSON.stringify(m.projectGroups)}`);
   if (ctx.startsWith("project picker")) check(m.pickerRows[0] === "New project from this thread" && m.pickerRows[1] === "No project", `${ctx}: the picker's first rows are ${JSON.stringify(m.pickerRows)}`);
   if (ctx.startsWith("new project step")) check(m.stepName === "lasso-app" && m.stepSources === 1 && m.stepFolder === "~/src/lasso-app", `${ctx}: the step is not prefilled from the thread (name ${m.stepName}, ${m.stepSources} folders, folder "${m.stepFolder}")`);
   if (ctx.startsWith("new thread, project without")) check(m.newProject === "Garden" && m.folderLine === "A fresh scratch folder", `${ctx}: expected Garden in a fresh scratch folder (${m.newProject}, ${m.folderLine})`);
@@ -2905,7 +2905,7 @@ try {
   await navigate(`${origin}/?mock=rail&dialog=settings&page=projects/p_web`, "!!document.querySelector('.dlg .pedit .sw')");
   await settle();
   const pg = await evaluate(`({ save: [...document.querySelectorAll('.dlg .pedit button')].some(b => b.textContent.trim() === 'Save'), groups: [...document.querySelectorAll('.dlg .pedit > .sg > .sg-h .sg-t')].map(e => e.textContent), title: document.querySelector('.dlg .stp-h h2')?.textContent })`);
-  check(!pg.save && pg.groups.join("|") === "Identity|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia: the same groups as the phone's project screen; no Other hosts on a front with one host (nothing to link to) */ && pg.title === "acme/web", `V0.119 desktop: the project page (${JSON.stringify(pg)})`);
+  check(!pg.save && pg.groups.join("|") === "Identity|Group|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia, V0.multi-project-scope: the same groups as the phone's project screen; the Group row always, no host rows on a front with one host (nothing to link to) */ && pg.title === "acme/web", `V0.119 desktop: the project page (${JSON.stringify(pg)})`);
   await shot("settings-project-desktop.png");
   await evaluate(`document.querySelector('.dlg .pedit .sw:not(.on)').click()`);
   await waitFor(`${COMMANDS("project.update")}.length >= 1 && !!document.querySelector('.dlg .stp-h .saved')`, { soft: true });
@@ -8773,7 +8773,7 @@ for (const dark of [false, true]) section(`V0.diff-line-comments phone${dark ? "
 // Decision 0047 (PR 5), V0.project-groups-ui: Settings → Projects Groups card, Group sub-page,
 // compact inheritance UX on ProjectEditor, New Project group selector, and ProviderPage Groups & projects
 // switches on both desktop and phone.
-for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["phone", 360, 640]]) section(`V0.project-groups-ui ${front} ${w}`, async ({ send, evaluate, navigate, openScreen, waitFor, shot }) => {
+for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["phone", 360, 640]]) section(`V0.project-groups-ui ${front} ${w}`, async ({ send, evaluate, navigate, openScreen, waitFor, settle, shot }) => {
   const ctx = `V0.project-groups-ui ${front} ${w}x${ht}`;
   const phone = front === "phone";
   const root = phone ? ".m-settings" : ".dlg";
@@ -8793,7 +8793,8 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
       const r = document.querySelector(${JSON.stringify(root)});
       const groups = [...r.querySelectorAll('.pgcard .pgrow')].map((x) => ({
         name: x.querySelector('.sr-t')?.textContent?.trim(),
-        summary: x.querySelector('.sr-d')?.textContent?.trim(),
+        summary: x.querySelector('.pgsum')?.textContent?.trim(),
+        members: x.querySelector('.pgmem')?.textContent?.trim(),
         count: x.querySelector('.pgcnt')?.textContent?.trim(),
       }));
       const subs = [...r.querySelectorAll('.pli .pls2')].map((x) => x.textContent?.trim());
@@ -8802,11 +8803,32 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
       return { groups, subs, newBtn, overflow };
     })()`);
     check(list.newBtn && list.groups.length === 2, `${ctx}: Groups card missing rows or + New group (${JSON.stringify(list)})`);
-    check(list.groups.some((g) => g.name === "Personal" && g.summary === "Settle · Auto-judge · High · Quiet hours" && g.count === "1 project"), `${ctx}: Personal group row mismatch (${JSON.stringify(list.groups)})`);
-    check(list.groups.some((g) => g.name === "Acme" && g.summary === "Strict" && g.count === "1 project"), `${ctx}: Acme group row mismatch (${JSON.stringify(list.groups)})`);
+    check(list.groups.some((g) => g.name === "Personal" && g.summary === "Settle · Auto-judge · High · Quiet hours" && g.members === "Fyr" && g.count === "1 project"), `${ctx}: Personal group row mismatch (${JSON.stringify(list.groups)})`);
+    check(list.groups.some((g) => g.name === "Acme" && g.summary === "Listed providers only" && g.members === "acme/web" && g.count === "1 project"), `${ctx}: Acme group row mismatch (${JSON.stringify(list.groups)})`);
     check(list.subs.some((s) => s?.startsWith("Personal · ")) && list.subs.some((s) => s?.startsWith("Acme · ")), `${ctx}: project subtitles missing group prefix (${JSON.stringify(list.subs)})`);
     check(list.overflow <= 1, `${ctx}: Settings → Projects overflows horizontally (${list.overflow}px)`);
     if (w !== 360) await shot(`project-groups-list-${front}.png`);
+
+    // V0.multi-project-scope: Show → By tool approvals lists the projects under each value, with where it comes from,
+    // and no grips or Reorder (that view has no order). The choice is kept per device, so it is put back after.
+    if (!phone) check(await evaluate(`document.querySelectorAll(${JSON.stringify(root)} + ' .pls .grip').length > 0`), `${ctx}: the order view has no grips to compare with`);
+    try {
+      await evaluate(`(() => { const s = document.querySelector(${JSON.stringify(root)} + ' select[aria-label="Show projects"]'); s.value = "toolApproval"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      await waitFor(`!!document.querySelector(${JSON.stringify(root)} + ' .pbys .pbh')`, { what: "By setting view" });
+      const bys = await evaluate(`(() => {
+        const r = document.querySelector(${JSON.stringify(root)});
+        const heads = [...r.querySelectorAll('.pbys .pbh-t')].map((x) => x.textContent.trim());
+        const rows = Object.fromEntries([...r.querySelectorAll('.pbys .pli')].map((x) => [x.querySelector('.pln').textContent.trim(), x.querySelector('.pls2').textContent.trim()]));
+        const grips = r.querySelectorAll('.pls .grip, .pls [aria-roledescription]').length;
+        const reorder = [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === "Reorder") || [...document.querySelectorAll('.m-settings button, .dlg button')].some((b) => b.textContent.trim() === "Reorder");
+        return { heads, fyr: rows["Fyr"], web: rows["acme/web"], grips, reorder, overflow: document.documentElement.scrollWidth - innerWidth };
+      })()`);
+      check(bys.heads.join("|") === "Ask me|Auto-judge" && bys.fyr === "From Personal" && bys.web === "From Acme" && !bys.grips && !bys.reorder, `${ctx}: By setting view (${JSON.stringify(bys)})`);
+      check(bys.overflow <= 1, `${ctx}: By setting view overflows horizontally (${bys.overflow}px)`);
+      if (w !== 360) await shot(`project-groups-bysetting-${front}.png`);
+    } finally {
+      await evaluate(`(() => { try { localStorage.removeItem("fyr.projectsView"); } catch {} return true; })()`);
+    }
 
     // 2. Group sub-page (`projects/group/<id>`): Name, Members, Providers, Without asking, Priority, standing Quiet hours (no QuietNow), Delete.
     await openPage("projects/group/g_0000000000000001", `!!document.querySelector('${root} .pedit input[aria-label="Group name"]')`);
@@ -8825,29 +8847,52 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
     check(grp.overflow <= 1, `${ctx}: Group page overflows horizontally (${grp.overflow}px)`);
     if (w !== 360) await shot(`project-groups-page-${front}.png`);
 
-    // 3. ProjectEditor compact inheritance UX (`p_web` in `Acme` with 1 override: Priority).
-    await openPage("projects/p_web", `!!document.querySelector('${root} .pgrp-ban')`);
+    // V0.multi-project-scope: a member that sets something itself says so on its group's page, with the way back.
+    await openPage("projects/group/g_0000000000000002", `!!document.querySelector('${root} .pgrp-mdiff')`);
+    const mem = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      const d = r.querySelector('.pgrp-mdiff');
+      return { text: d?.textContent?.trim(), link: d?.querySelector('.pgrp-mrst')?.textContent?.trim(), overflow: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    check(mem.text?.startsWith("· Differs: Priority (High).") && mem.link === "Use Acme's", `${ctx}: group member differences (${JSON.stringify(mem)})`);
+    check(mem.overflow <= 1, `${ctx}: Group page members overflow horizontally (${mem.overflow}px)`);
+
+    // 3. ProjectEditor, one way to inherit (V0.multi-project-scope): `p_web` in `Acme` sets Priority itself. Each
+    // setting shows its value with its control and says where it comes from; no Override step.
+    await openPage("projects/p_web", `!!document.querySelector('${root} .pgrp-diff')`);
     const ed = await evaluate(`(() => {
       const r = document.querySelector(${JSON.stringify(root)});
-      const banner = r.querySelector('.pgrp-ban span')?.textContent?.trim();
-      const inh = [...r.querySelectorAll('.pgrp-inh')].map((x) => x.querySelector('.sr-t')?.textContent?.trim() + ': ' + x.querySelector('.sr-d')?.textContent?.trim());
+      const diff = r.querySelector('.pgrp-diff')?.textContent?.trim();
+      const from = [...r.querySelectorAll('.psrc:not(.here)')].map((x) => x.textContent.trim());
+      const here = [...r.querySelectorAll('.psrc.here')].map((x) => x.textContent.trim());
+      const prov = r.querySelector('.pgrp-inh .sr-d')?.textContent?.trim();
+      const setBtn = r.querySelector('.pgrp-set')?.textContent?.trim();
+      const override = [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === "Override");
       const editLink = r.querySelector('.pgrp-edit')?.textContent?.trim();
       const hasQuietNow = !!r.querySelector('.qnow');
       const overflow = document.documentElement.scrollWidth - innerWidth;
-      return { banner, inh, editLink, hasQuietNow, overflow };
+      return { diff, from, here, prov, setBtn, override, editLink, hasQuietNow, overflow };
     })()`);
-    check(ed.banner === "1 setting differs from Acme", `${ctx}: differing-settings banner mismatch (${JSON.stringify(ed)})`);
+    check(ed.diff === "1 setting differs from Acme.", `${ctx}: differing-settings line mismatch (${JSON.stringify(ed)})`);
     check(ed.editLink === "Edit Acme ›", `${ctx}: Edit group link mismatch (${JSON.stringify(ed)})`);
-    check(ed.inh.length === 3 && ed.inh.every((s) => s.includes("From Acme:")), `${ctx}: expected 3 compact inherited rows (${JSON.stringify(ed.inh)})`);
-    check(ed.hasQuietNow, `${ctx}: per-project QuietNow must stay accessible below inherited Quiet hours`);
+    check(ed.from.length === 3 && ed.from.every((s) => s === "From Acme.") && ed.here.length === 1 && ed.here[0] === "Set here. Use Acme's", `${ctx}: each setting says where it comes from (${JSON.stringify(ed)})`);
+    check(ed.prov?.startsWith("From Acme:") && ed.setBtn === "Set for this project" && !ed.override, `${ctx}: Providers summary, Set for this project, no Override (${JSON.stringify(ed)})`);
+    check(ed.hasQuietNow, `${ctx}: per-project QuietNow must stay accessible with inherited Quiet hours`);
     check(ed.overflow <= 1, `${ctx}: ProjectEditor overflows horizontally (${ed.overflow}px)`);
     if (w !== 360) await shot(`project-groups-editor-${front}.png`);
 
-    // Clicking "Use group settings" sends project.update with reset: "all".
-    await evaluate(`document.querySelector(${JSON.stringify(root)} + ' .pgrp-ban button').click()`);
-    await waitFor(`!document.querySelector(${JSON.stringify(root)} + ' .pgrp-ban')`, { what: "banner cleared after reset all" });
+    // A press on the option already on sends nothing: it would fork the setting from its group with no visible change.
+    const before = await evaluate(`(window.__fyrCommands ?? []).length`);
+    await evaluate(`document.querySelector(${JSON.stringify(root)} + ' [role=radiogroup][aria-label="Tool approvals"] [aria-checked=true]').click()`);
+    await settle();
+    const sent = await evaluate(`(window.__fyrCommands ?? []).slice(${before}).filter((c) => c.action === "project.update" || c.action === "front.projectShared")`);
+    check(sent.length === 0, `${ctx}: a press on the option already on sent ${JSON.stringify(sent)}`);
+
+    // "Use all of Acme's" sends project.update with reset: "all".
+    await evaluate(`document.querySelector(${JSON.stringify(root)} + ' .pgrp-rstall').click()`);
+    await waitFor(`!document.querySelector(${JSON.stringify(root)} + ' .pgrp-diff')`, { what: "differs line cleared after reset all" });
     const resetCmd = await evaluate(`(window.__fyrCommands ?? []).find((c) => c.action === 'project.update' && c.args?.reset === 'all')`);
-    check(!!resetCmd, `${ctx}: Use group settings did not send reset: "all"`);
+    check(!!resetCmd, `${ctx}: Use all of Acme's did not send reset: "all"`);
 
     // 4. New Project step shows optional Group selector defaulting to None.
     await openPage("projects/new", `!!document.querySelector('${root} .pform select[aria-label="Group"]')`);

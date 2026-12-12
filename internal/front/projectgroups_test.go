@@ -306,3 +306,111 @@ func TestLinkedProjectSharedGroupSync(t *testing.T) {
 			p2.Providers != nil && len(p2.Providers.Primary) == 1 && p2.Providers.Primary[0].Profile == "claude-b"
 	})
 }
+
+// groupedLink is a project linked on host-a and host-b and grouped in g_acme
+// on both, with its link.
+func groupedLink(t *testing.T) (a, b *settingsHost, front, link string) {
+	t.Helper()
+	a, b = newSettingsHost(t, "host-a"), newSettingsHost(t, "host-b")
+	a.eng.InstallID, a.srv.ID = "HOST-AAAA", "HOST-AAAA"
+	b.eng.InstallID, b.srv.ID = "HOST-BBBB", "HOST-BBBB"
+	f := newFront(t, HostConfig{Name: "host-a", URL: a.hs.URL}, HostConfig{Name: "host-b", URL: b.hs.URL})
+	online(t, f.URL, 2)
+	if code, rep := post(t, f.URL+"/api/front/command", `{"commandId":"g1","action":"front.projectGroupSave","args":{"id":"g_acme","name":"Acme","priority":"high"}}`); code != 200 || rep["ok"] != true {
+		t.Fatalf("save g_acme: %d %v", code, rep)
+	}
+	eventually(t, "g_acme on both hosts", func() bool {
+		return len(a.eng.ProjectGroups()) == 1 && len(b.eng.ProjectGroups()) == 1
+	})
+	post(t, f.URL+"/api/h/HOST-AAAA/command", `{"commandId":"pa","action":"project.create","args":{"name":"Acme Core"}}`)
+	post(t, f.URL+"/api/h/HOST-BBBB/command", `{"commandId":"pb","action":"project.create","args":{"name":"Acme Core"}}`)
+	pa, _ := projectByName(a.eng, "Acme Core")
+	pb, _ := projectByName(b.eng, "Acme Core")
+	waitProject(t, f.URL, "HOST-AAAA", pa.ID)
+	waitProject(t, f.URL, "HOST-BBBB", pb.ID)
+	code, rep := post(t, f.URL+"/api/front/command", fmt.Sprintf(`{"commandId":"lnk","action":"front.projectLink","args":{"refs":["HOST-AAAA/%s","HOST-BBBB/%s"]}}`, pa.ID, pb.ID))
+	if code != 200 || rep["ok"] != true {
+		t.Fatalf("link: %d %v", code, rep)
+	}
+	link = rep["result"].(map[string]any)["link"].(string)
+	if code, rep := post(t, f.URL+"/api/h/HOST-AAAA/command", fmt.Sprintf(`{"commandId":"join","action":"project.update","args":{"id":%q,"groupId":"g_acme"}}`, pa.ID)); code != 200 || rep["ok"] != true {
+		t.Fatalf("join group on a: %d %v", code, rep)
+	}
+	eventually(t, "both grouped, in the front's copy too", func() bool {
+		p, ok := projectByName(b.eng, "Acme Core")
+		if !ok || p.GroupID != "g_acme" {
+			return false
+		}
+		fw := testFront(t, f.URL)
+		fw.mu.Lock()
+		defer fw.mu.Unlock()
+		ms := fw.linksLocked()[link]
+		for _, m := range ms {
+			if gid, _ := m.p["groupId"].(string); gid != "g_acme" {
+				return false
+			}
+		}
+		return len(ms) == 2
+	})
+	return a, b, f.URL, link
+}
+
+// sharedPriority runs front.projectShared {priority: low} and returns its failed.
+func sharedPriority(t *testing.T, front, link string) []any {
+	t.Helper()
+	code, rep := post(t, front+"/api/front/command", fmt.Sprintf(`{"commandId":%q,"action":"front.projectShared","args":{"link":%q,"priority":"low"}}`, probe(), link))
+	if code != 200 || rep["ok"] != true {
+		t.Fatalf("front.projectShared priority: %d %v", code, rep)
+	}
+	failed, _ := rep["result"].(map[string]any)["failed"].([]any)
+	return failed
+}
+
+// An edit of a grouped linked project whose own mark no member stored is
+// reported: nothing would heal it, and the value would snap back to the group's.
+func TestProjectSharedOwnMarkFailsEverywhere(t *testing.T) {
+	t.Parallel()
+	a, b, front, link := groupedLink(t)
+	for _, h := range []*settingsHost{a, b} {
+		h.refuse.Store(&hostRefusal{core.KindProjectSharedGroup, 500, "disk full"})
+	}
+	failed := sharedPriority(t, front, link)
+	hosts := map[any]string{}
+	for _, e := range failed {
+		m := e.(map[string]any)
+		hosts[m["host"]], _ = m["error"].(string)
+	}
+	if len(failed) != 2 || hosts["HOST-AAAA"] != "host-a: disk full" || hosts["HOST-BBBB"] != "host-b: disk full" {
+		t.Fatalf("failed: %v", failed)
+	}
+}
+
+// One member that stored the own mark is enough: syncGroupsLocked copies it
+// to the other, so a partial miss is not the owner's error.
+func TestProjectSharedOwnMarkFailsOnOne(t *testing.T) {
+	t.Parallel()
+	a, b, front, link := groupedLink(t)
+	b.refuse.Store(&hostRefusal{core.KindProjectSharedGroup, 500, "disk full"})
+	if failed := sharedPriority(t, front, link); len(failed) != 0 {
+		t.Fatalf("a partial miss reported: %v", failed)
+	}
+	if p, _ := projectByName(a.eng, "Acme Core"); !p.Own.Priority || p.Effective == nil || p.Effective.Priority != core.PriorityLow {
+		t.Fatalf("host-a: own %v effective %v", p.Own, p.Effective)
+	}
+}
+
+// A host too old for project.sharedGroup never takes the own mark, however
+// often it is copied: it is reported though the other member has the mark.
+func TestProjectSharedOwnMarkOldHost(t *testing.T) {
+	t.Parallel()
+	_, b, front, link := groupedLink(t)
+	b.refuse.Store(&hostRefusal{core.KindProjectSharedGroup, 400, "unknown action " + core.KindProjectSharedGroup})
+	failed := sharedPriority(t, front, link)
+	if len(failed) != 1 {
+		t.Fatalf("failed: %v", failed)
+	}
+	m := failed[0].(map[string]any)
+	if m["host"] != "HOST-BBBB" || m["error"] != "host-b needs an update of Fyr to link projects" {
+		t.Fatalf("failed: %v", failed)
+	}
+}

@@ -34,6 +34,15 @@ type settingsHost struct {
 	home string
 	// noLink: the host answers project.link as one from before decision 0034.
 	noLink atomic.Bool
+	// refuse: the host answers every command of this action with this error,
+	// one that fails it or ("unknown action ...") one too old to know it.
+	refuse atomic.Pointer[hostRefusal]
+}
+
+type hostRefusal struct {
+	action string
+	code   int
+	err    string
 }
 
 func newSettingsHost(t *testing.T, name string) *settingsHost {
@@ -90,6 +99,16 @@ func newSettingsHostID(t *testing.T, name, id string) *settingsHost {
 			if bytes.Contains(b, []byte(`"project.link"`)) {
 				w.WriteHeader(400)
 				io.WriteString(w, `{"error":"unknown action project.link"}`)
+				return
+			}
+		}
+		if rf := sh.refuse.Load(); rf != nil && r.URL.Path == "/api/command" {
+			b, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewReader(b))
+			var c struct{ Action string }
+			if json.Unmarshal(b, &c) == nil && c.Action == rf.action {
+				w.WriteHeader(rf.code)
+				json.NewEncoder(w).Encode(map[string]string{"error": rf.err})
 				return
 			}
 		}

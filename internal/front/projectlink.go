@@ -642,6 +642,8 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 		}
 		stored, failed := []string{}, []linkFail{}
 		var last error
+		// ownFails are the members that stored the values but not the own mark.
+		ownFails, ownStored := []linkFail{}, 0
 		for _, m := range ms {
 			f.mu.Lock()
 			host, on := f.idOfLocked(m.l), m.l.online
@@ -657,8 +659,14 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 			if needOwnSync {
 				if err := f.writeSharedGroup(context.Background(), m.l, m.id, link, bestGroupID, bestOwn, groupAt, commandID+":group:"+host); err != nil {
 					f.opt.Logf("front: project group override on %s: %v", m.l.name(), err)
+					msg := err.Error()
+					if n := m.l.name(); !strings.HasPrefix(msg, n+":") && !strings.HasPrefix(msg, n+" ") {
+						msg = n + ": " + msg // the client shows the text alone
+					}
+					ownFails = append(ownFails, linkFail{host, msg})
 				} else {
 					f.noteSharedGroup(m.l, m.id, bestGroupID, bestOwn, groupAt)
+					ownStored++
 				}
 			}
 			stored = append(stored, host)
@@ -668,6 +676,16 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 				last = fmt.Errorf("every host of this project is offline")
 			}
 			return refusal(502, last)
+		}
+		// A missed own mark is the owner's to see only when nothing heals it:
+		// every member that stored the values missed it (no member holds the
+		// newer groupAt for syncGroupsLocked to copy), or the host is too old
+		// for project.sharedGroup and never takes it. One member that has the
+		// mark is enough: syncGroupsLocked copies it to the others and retries.
+		for _, e := range ownFails {
+			if ownStored == 0 || strings.Contains(e.Error, "needs an update of Fyr") {
+				failed = append(failed, e)
+			}
 		}
 		return 200, api.Reply{OK: true, Status: 200, Result: map[string]any{"link": link, "stored": stored, "failed": failed}}
 	})

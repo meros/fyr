@@ -30,6 +30,12 @@ export function quietList(q: unknown): QuietHours[] {
 }
 
 /** A window in the shape the host stores: days left out when every day. */
+/** V0.multi-project-scope: a schedule as one string, the same however its windows arrived. A frame the front forwards is
+ *  decoded and encoded again, which orders an object's keys by name, so a plain JSON.stringify of the same windows differs. */
+export function quietKey(list: readonly QuietHours[]): string {
+  return JSON.stringify(list.map(cleanWindow));
+}
+
 export function cleanWindow(w: QuietHours): QuietHours {
   return { from: w.from, to: w.to, ...(w.days?.length && w.days.length < 7 ? { days: WEEK.map((d) => d.key).filter((k) => w.days!.includes(k)) } : {}) };
 }
@@ -179,8 +185,9 @@ export function reachable(threads: Record<string, Thread>, now: number): Record<
 
 export const QUIET_SAVE_MS = 600;
 
-/** A saver that sends only the last value pushed, `ms` after the last push; flush sends a waiting value at once. */
-export function quietSaver<T>(send: (v: T) => void, ms = QUIET_SAVE_MS): { push(v: T): void; flush(): void } {
+/** A saver that sends only the last value pushed, `ms` after the last push; flush sends a waiting value at once, cancel
+ *  drops it (V0.multi-project-scope: before a reset or a change of group, so a late save does not undo the owner's press). */
+export function quietSaver<T>(send: (v: T) => void, ms = QUIET_SAVE_MS): { push(v: T): void; flush(): void; cancel(): void; pending(): boolean } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let waiting: { v: T } | null = null;
   const flush = () => {
@@ -197,6 +204,12 @@ export function quietSaver<T>(send: (v: T) => void, ms = QUIET_SAVE_MS): { push(
       timer = setTimeout(flush, ms);
     },
     flush,
+    cancel() {
+      clearTimeout(timer);
+      timer = undefined;
+      waiting = null;
+    },
+    pending: () => waiting !== null,
   };
 }
 

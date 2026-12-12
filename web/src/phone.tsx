@@ -836,10 +836,13 @@ function MProject(p: PhoneProps & { id: string }) {
         <div class={`set phone${offline ? " ro" : ""}`}>
         {pr ? (
           <ProjectEditor
+            key={pr.id} // as the desktop has it: a switch to another host's record starts a fresh page, so no save of the last one lands here
             project={pr}
             projectGroups={p.store.projectGroups}
             groupProviders={hostGroupProv}
             onOpenGroup={(gid) => p.nav.go({ screen: { name: "settings", page: "projects", sub: `group/${gid}` }, sheet: null })}
+            onNewGroup={() => p.nav.go({ screen: { name: "settings", page: "projects", sub: "group/new" }, sheet: null })}
+            onSaveRecord={(id, patch) => p.projectActions.update(id, patch)}
             linking={group && linkingFor(group, p.allProjects, { ...p.projectActions, add: async (id, host, folder) => (await p.projectActions.add(id, host, folder)).error }, (id) => p.nav.replace({ screen: { name: "project", id }, sheet: null }))}
             profiles={profilesOf(pr, p.profiles)}
             now={p.now}

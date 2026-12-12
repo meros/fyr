@@ -6,11 +6,25 @@ import { colorVar, projectSearchLine, projectSubtitle, searchProjects, settingsP
 import { quietNote } from "../quiet.ts";
 import { ProjectIcon } from "../project-ui.tsx";
 import { Empty, Group, Row, useSet } from "./settings-rows.tsx";
-import { findGroup, groupMembers, groupMembersWord, groupPolicySummary } from "../project-groups.ts";
+import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, SETTING_KEYS, sourceWords, type SettingKey } from "../project-groups.ts";
+import { storedGet, storedSet } from "../prefs.ts";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
 import { archivedProjects, isArchived } from "../archived.ts";
 
 // ---- Projects ----
+
+/** V0.multi-project-scope: the Projects page shows the owner's order (and reorders), or the projects under each value of
+ *  one setting with where it comes from ("Auto-judge: Fyr from Personal, acme/web set here"), the way to see across
+ *  projects what applies to each without opening them one by one. Kept per device. */
+export type ProjectsView = "order" | SettingKey;
+const VIEW_KEY = "fyr.projectsView";
+export function readProjectsView(): ProjectsView {
+  const v = storedGet(VIEW_KEY);
+  return v && SETTING_KEYS.some((k) => k.key === v) ? (v as SettingKey) : "order";
+}
+export function storeProjectsView(v: ProjectsView) {
+  storedSet(VIEW_KEY, v === "order" ? null : v);
+}
 
 /** V0.settings-ia: the number at the right of a project's row has its noun ("12 threads"); a bare number said nothing. */
 const threadsWord = (n: number | undefined) => `${n ?? 0} ${n === 1 ? "thread" : "threads"}`;
@@ -32,9 +46,10 @@ function NewProjectButton({ ui, n, onNew }: { ui: PageUi; n: number; onNew(): vo
   const env = useSet();
   // The phone reorders in a mode (reorder-ui.tsx says why). The desktop drags the grip, so it has no button.
   if (env.phone && ui.reordering) return <ReorderButton on set={ui.setReordering} />;
+  const ordered = ui.projView === "order";
   return (
     <>
-      {env.phone && n > 1 && !ui.q.trim() && !env.readOnly && <ReorderButton on={false} set={ui.setReordering} />}
+      {env.phone && ordered && n > 1 && !ui.q.trim() && !env.readOnly && <ReorderButton on={false} set={ui.setReordering} />}
       <button type="button" class={`btn addp${ui.empty ? " p" : ""}`} disabled={env.readOnly} data-sub="new" onClick={onNew}>
         New project
       </button>
@@ -60,13 +75,13 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
     },
   );
   const ids = ro.ids;
-  const mode = env.phone && ui.reordering && ids.length > 1;
-  const grips = !env.phone && !q.trim() && ids.length > 1 && !env.readOnly; // while the search has text, reorder is off
-  const subtitleWithGroup = (x: SettingsProps["projects"][number]) => {
-    const grp = findGroup(groups, x.groupId);
-    const sub = projectSubtitle(x);
-    return grp ? `${grp.name} · ${sub}` : sub;
-  };
+  const view = ui.projView;
+  const mode = env.phone && ui.reordering && ids.length > 1 && view === "order";
+  const grips = !env.phone && !q.trim() && ids.length > 1 && !env.readOnly && view === "order"; // while the search has text, reorder is off
+  const multiHost = (p.hosts?.length ?? 0) > 1;
+  // V0.multi-project-scope: what applies to the project comes first (its group, its host or hosts, how many settings
+  // differ from its group), so a narrow row cuts the folder, not those. A linked project has a folder per host.
+  const subtitleWithGroup = (x: SettingsProps["projects"][number]) => [...scopeParts(x, groups, multiHost), ...(x.members ? [] : [projectSubtitle(x)])].join(" · ");
   return (
     <>
       {!mode && (
@@ -99,7 +114,12 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
                   data={{ sub: `group/${g.id}` }}
                   title={g.name}
                   ell
-                  desc={groupPolicySummary(g)}
+                  desc={
+                    <>
+                      <span class="pgsum">{groupPolicySummary(g)}</span>
+                      <span class="pgmem">{membersLine(groupMembers(g.id, all))}</span>
+                    </>
+                  }
                   end={
                     <>
                       <span class="pgcnt">{groupMembersWord(count)}</span>
@@ -116,6 +136,19 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
       )}
       {
         <section class="sg" aria-label="Projects">
+          {(all.length > 1 || view !== "order") && !mode && (
+            <label class="pview">
+              <span>Show</span>
+              <select aria-label="Show projects" value={view} onChange={(e) => ui.setProjView((e.target as HTMLSelectElement).value as ProjectsView)}>
+                <option value="order">In your order</option>
+                {SETTING_KEYS.map((k) => (
+                  <option key={k.key} value={k.key}>
+                    By {k.label.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {all.length >= 9 && !mode && <input class="pq" type="search" placeholder={`Search ${all.length} projects`} aria-label="Search projects" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />}
           {ro.err && (
             <div class="seterr" role="alert">
@@ -126,6 +159,8 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
             <div class="sg-c">
               <Empty title="No projects yet" text="A project gathers the threads of one folder. Fyr makes one when you start a thread in a new folder." />
             </div>
+          ) : view !== "order" ? (
+            <BySettingList p={p} list={list} groups={groups} view={view} q={q} />
           ) : (
             <div class="pls setpl">
               {ro.sort(list, (x) => x.id!).map((x) => {
@@ -174,7 +209,7 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
               {!list.length && <div class="plempty">No project matches “{q}”.</div>}
             </div>
           )}
-          {q.trim() ? <div class="sg-f">{projectSearchLine(list.length, all.length)}</div> : all.length > 1 && <div class="sg-f">This order is used in New thread, the project chips and every list of projects, on all your devices.</div>}
+          {q.trim() ? <div class="sg-f">{projectSearchLine(list.length, all.length)}</div> : all.length > 1 && view === "order" && <div class="sg-f">This order is used in New thread, the project chips and every list of projects, on all your devices.</div>}
         </section>
       }
       {!mode && archived.length > 0 && <ArchivedList p={p} list={archived} subtitleOf={subtitleWithGroup} />}
@@ -182,6 +217,36 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
   );
 }
 
+
+/** V0.multi-project-scope: the By setting view. The projects under each value of the setting, in the order of the
+ *  control on a project's page; each row says where its value comes from. The value headers and the rows are siblings
+ *  in one keyed list, so a value pushed by a host moves a row's node to its new place rather than making a new one:
+ *  a row the owner has focused keeps the focus (never interrupt). No grips: this view has no order to change. */
+function BySettingList({ p, list, groups, view, q }: { p: SettingsProps; list: SettingsProps["projects"]; groups: NonNullable<SettingsProps["projectGroups"]>; view: SettingKey; q: string }) {
+  const buckets = bySetting(list, groups, view);
+  return (
+    <div class="pls setpl pbys" data-view={view}>
+      {buckets.flatMap((b) => [
+        <div key={`h:${b.value}`} class="pbh" role="heading" aria-level={3}>
+          <span class="pbh-t">{b.label}</span>
+          <span class="pbh-n">{groupMembersWord(b.rows.length)}</span>
+        </div>,
+        ...b.rows.map(({ project: x, v }) => (
+          <button key={x.id} type="button" data-sub={x.id} class="pli" style={{ "--pc": colorVar(x.color, x.name) }} onClick={() => p.go({ page: "projects", sub: x.id! })}>
+            <ProjectIcon project={x} name={x.name} size={28} />
+            <span class="plt">
+              <span class="ell pln">{x.name}</span>
+              <span class={`ell pls2 psrc-${v.source}`}>{v.source === "alone" ? "No group" : capWord(sourceWords(v))}</span>
+            </span>
+          </button>
+        )),
+      ])}
+      {!list.length && <div class="plempty">No project matches “{q}”.</div>}
+    </div>
+  );
+}
+
+const capWord = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** V0.project-archive: the archived projects, the same on both fronts; a row opens the project's page, which has
  *  Unarchive and the project's threads. */
