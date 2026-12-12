@@ -500,7 +500,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-lsheet .mlsn{display:flex;flex-direction:column;min-width:0}
 .m-lsheet .mlsn b{font:var(--t-subheading);font-family:var(--mono);color:var(--ink)}
 .m-lsheet .mlsn small{font:var(--tm-meta);color:var(--ink-muted)}
-.m-lsheet .mls.off .mlsn small{color:var(--ink-faint)}
+.m-lsheet .mls.off .mlsn small{color:var(--ink-muted)}
 .m-lsheet .mlsl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font:var(--tm-meta);color:var(--ink-muted);overflow-wrap:anywhere}
 .m-lsheet .mlsl li.und{color:var(--beam-ink)}
 /* V0.176: the leftover strip's buttons under the text (touch: 44 px), as the undeclared strip's */
@@ -532,7 +532,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-load .hm:has(.hmw)>.hmr{grid-column:1}
 .m-load .hmw{grid-column:2;grid-row:1/span 2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:left;min-width:0}
 .m-load:has(.mlh+.mlh) .hmw{display:none}
-.m-lsheet .mlsk{margin:0;font:var(--tm-caption);color:var(--ink-faint)}
+.m-lsheet .mlsk{margin:0;font:var(--tm-caption);color:var(--ink-muted)}
 .m-lsheet .mlsh .hm{width:150px;gap:4px}
 .m-lsheet .mlsh .hmr{grid-template-columns:24px minmax(20px,1fr) auto;font-size:var(--fs-12);line-height:16px;column-gap:6px}
 .m-lsheet .mlsh .hmb{height:6px;border-radius:3px}

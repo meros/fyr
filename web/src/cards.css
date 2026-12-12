@@ -45,10 +45,10 @@
 .m-appr .eff-det summary{min-height:44px;font-size:var(--fs-15)}
 
 /* SPEC 0.5 V0.21: the end of a run in words; the live line while working */
-.runmark .rm{display:inline-flex;align-items:center;gap:6px;padding:2px 0;border:0;background:none;color:var(--ink-faint);font:var(--t-meta);cursor:default}
+.runmark .rm{display:inline-flex;align-items:center;gap:6px;padding:2px 0;border:0;background:none;color:var(--ink-muted);font:var(--t-meta);cursor:default}
 .runmark .rm[aria-expanded]{cursor:pointer}
 .runmark.fail .rm{color:var(--signal-ink)}
-.runmark .rmx{color:var(--ink-faint)}
+.runmark .rmx{color:var(--ink-muted)}
 .cmpw .live{display:flex;align-items:center;gap:8px;min-width:0;margin:0 0 6px;color:var(--ink-muted);font:var(--t-copy)}
 /* A narrow thread pane: the field keeps room to type; key hints go first, labels never wrap. */
 .cmpw{container-type:inline-size}
@@ -61,10 +61,10 @@
 .ctxm{position:fixed;z-index:60;min-width:200px;max-width:320px;display:flex;flex-direction:column;padding:4px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);font:var(--t-copy);color:var(--ink)}
 .ctxm-i{display:flex;align-items:center;gap:12px;min-height:32px;padding:0 10px;border:0;border-radius:var(--ui-radius-xs);background:none;color:inherit;font:inherit;text-align:left;cursor:default;min-width:0}
 .ctxm-i .ell{flex:1;min-width:0}
-.ctxm-i kbd{flex:none;color:var(--ink-faint);font:var(--t-mono-s);background:none;border:0;padding:0;box-shadow:none}
+.ctxm-i kbd{flex:none;color:var(--ink-muted);font:var(--t-mono-s);background:none;border:0;padding:0;box-shadow:none}
 .ctxm-i:hover:not([aria-disabled=true]){background:var(--select)}
 .ctxm-i:focus-visible{background:var(--select);outline:2px solid var(--harbour);outline-offset:-2px}
-.ctxm-i[aria-disabled=true]{color:var(--ink-faint)}
+.ctxm-i[aria-disabled=true]{color:var(--ink-muted)}
 .ctxm-sep{height:1px;margin:4px 6px;background:var(--line)}
 
 /* The rail: an empty section cannot be selected; the host name stays on one line. */
@@ -79,7 +79,7 @@
 .msgw{position:relative;min-width:0}
 .msgw>.msgcp{position:absolute;right:0;bottom:-22px}
 /* The message's Copy is quiet text in the type of the run line beside it (no pill); the box appears on hover. */
-.cpy.msgcp{font:var(--t-meta);height:20px;padding:0 4px;border-color:transparent;background:none;color:var(--ink-faint)}
+.cpy.msgcp{font:var(--t-meta);height:20px;padding:0 4px;border-color:transparent;background:none;color:var(--ink-muted)}
 .cpy.msgcp:hover{background:var(--sunken);color:var(--ink)}
 /* V0.187: an entry clips what leaves its box (content-visibility below), so the strip Copy hangs in is the entry's own
    padding, given back as a negative margin: the space between entries stays. Above the next entry while hovered. */
@@ -95,9 +95,9 @@
 /* SPEC 0.5 V0.37: the pinned live view above the conversation */
 .lv{flex:none;display:flex;flex-direction:column;background:var(--raised);border-bottom:1px solid var(--line);min-width:0;--knock:var(--raised)}
 .lv-h{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 24px;text-align:left;font:var(--t-meta-strong);color:var(--ink-muted);min-width:0}
-.lv-k{flex:none;text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-11);color:var(--ink-faint)}
+.lv-k{flex:none;text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-11);color:var(--ink-muted)}
 .lv-hl{flex:1;min-width:0;color:var(--ink);font-weight:500;font-size:var(--fs-13)}
-.lv-s{margin-left:auto;flex:none;font-weight:400;color:var(--ink-faint)}
+.lv-s{margin-left:auto;flex:none;font-weight:400;color:var(--ink-muted)}
 .lv-h .chev{flex:none;color:var(--ink-faint)}
 .lv-f{display:block;width:100%;border:0;background:var(--raised);transition:opacity .2s;touch-action:pan-x pan-y}
 .lv.dim .lv-f{opacity:.55}
@@ -225,10 +225,10 @@ html.list-resizing iframe{pointer-events:none}
 .foldw{display:flex;flex-direction:column;max-width:680px;min-width:0}
 .tl.fold{padding:0 4px 0 0;height:24px;font-size:var(--fs-13)}
 .act .tl,.tl.fold{grid-template-columns:16px minmax(0,max-content) auto;justify-content:start}
-.tl.fold .d{color:var(--ink-faint);font-size:var(--fs-11)}
+.tl.fold .d{color:var(--ink-muted);font-size:var(--fs-11)}
 .foldb{display:flex;flex-direction:column;margin:2px 0 4px 6px;padding:2px 0 2px 14px;border-left:1px solid var(--line)}
 .foldb>.cv:first-child{margin-top:0}
-.qlh{color:var(--ink-faint)}
+.qlh{color:var(--ink-muted)}
 
 /* SPEC 0.5 V0.42: the host folder picker; V0.55: the project's one folder */
 .fpick{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -269,7 +269,7 @@ html.list-resizing iframe{pointer-events:none}
 .rail .rld{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px;font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted)}
 .rail .rld+.railx,.rail .rld+.foot{margin-top:8px}
 :is(.rail,.m-load,.m-lsheet) .rldr{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default;max-width:100%}
-.rail .rldr small{font:var(--t-readout);color:var(--ink-faint)}
+.rail .rldr small{font:var(--t-readout);color:var(--ink-muted)}
 /* V0.99: the load as a ring (share of the cores, coloured by level) with the figure inside. */
 .rail .rldr small.rlds{white-space:nowrap}
 /* Decision 0029 S2: the slot budget in use as a bar under the ring. */
@@ -280,7 +280,7 @@ html.list-resizing iframe{pointer-events:none}
 .ho-from b{color:var(--ink);font-weight:600}
 .ho-rung{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-label);color:var(--ink)}
 .ho-rung small{font-weight:400;color:var(--ink-muted)}
-.ho-wait{color:var(--ink-faint);font-weight:400}
+.ho-wait{color:var(--ink-muted);font-weight:400}
 .db.ho-ph{overflow:visible;padding:4px 16px 8px;flex:none} /* the sheet scrolls; the form keeps its height */
 .df.ho-ph{border-top:0;padding:8px 16px 0}
 .df.ho-ph .btn{min-height:44px;flex:1}
@@ -300,7 +300,7 @@ html.list-resizing iframe{pointer-events:none}
 .hodiv{display:flex;align-items:center;gap:10px;margin:14px 0 6px;color:var(--ink-muted);font:var(--t-meta-strong)}
 .hodiv::before,.hodiv::after{content:"";flex:1;height:1px;background:var(--line)}
 .hodiv .hot{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:80%;min-width:0}
-.hodiv small{font-weight:400;color:var(--ink-faint)}
+.hodiv small{font-weight:400;color:var(--ink-muted)}
 
 /* SPEC U15: the question card's footer: progress and one button that says what it does */
 .ask .askf{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px}

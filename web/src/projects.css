@@ -46,8 +46,8 @@ button.ptag{padding:0}
 .lensm .ctxm-e{flex:none;display:inline-flex;align-items:center;gap:6px}
 .lensm .ctxm-i.on{font-weight:600}
 .lensm .ctxm-i.on::after{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--ink)}
-.lensm .lq{font:var(--t-meta);color:var(--ink-faint)}
-.lc{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-faint)}
+.lensm .lq{font:var(--t-meta);color:var(--ink-muted)}
+.lc{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted)}
 .lc.att{padding:0 4px;border-radius:var(--ui-radius-s);background:var(--beam);color:var(--on-beam);font-weight:600}
 .lensm.phone{min-width:240px}
 .lensm.phone .ctxm-i{min-height:44px} /* touch size */
@@ -55,7 +55,7 @@ button.ptag{padding:0}
 .hfrow:last-child{margin-bottom:6px}
 .hft{flex:none;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:var(--raised);font:var(--t-meta-strong);font-variant-numeric:tabular-nums;color:var(--ink)}
 .hft .hmark{pointer-events:none} /* the button's tooltip says what a click does; the mark's would cover it */
-.hft.off{background:none;color:var(--ink-faint)}
+.hft.off{background:none;color:var(--ink-muted)}
 .hft.off .hmark{filter:grayscale(1);opacity:.55}
 .hft.off .hn{text-decoration:line-through}
 /* V0.134: the list when the filter leaves nothing in view. */

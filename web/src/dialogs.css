@@ -114,7 +114,7 @@
 
 /* The two desktop menus share their rows (menu-ui.tsx `MenuRows`). */
 .ctxm-i .ctxm-t{flex:1;min-width:0;display:flex;flex-direction:column}
-.ctxm-i .ctxm-t small{font:var(--t-tiny);color:var(--ink-faint)}
+.ctxm-i .ctxm-t small{font:var(--t-tiny);color:var(--ink-muted)}
 .ctxm-i:has(small){padding-block:4px}
 .tmenu-l{min-width:240px;max-width:320px}
 
