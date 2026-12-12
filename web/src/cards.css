@@ -234,7 +234,7 @@ html.list-resizing iframe{pointer-events:none}
 .fpick{display:flex;flex-direction:column;gap:8px;min-width:0}
 .fps{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow-y:auto;min-width:0;scrollbar-width:thin}
 .fsec{flex:none;display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden}
-.fsec h4{margin:0;padding:6px 10px;font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);background:var(--sunken);border-bottom:1px solid var(--line)}
+.fsec h4{margin:0;padding:6px 10px;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted);background:var(--sunken);border-bottom:1px solid var(--line)}
 .fsec.plempty{border:0}
 .fpr{flex:none;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:40px;padding:4px 10px;border-bottom:1px solid var(--line);text-align:left;min-width:0;width:100%}
 .fpr:last-child{border-bottom:0}
