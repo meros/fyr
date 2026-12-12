@@ -337,7 +337,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .payload{overflow:auto;min-height:0;flex:0 1 auto;margin-bottom:10px}
 .payload pre{margin:0 0 6px;padding:8px 10px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .payload pre:last-child{margin-bottom:0}
-.ap-badge{flex:none;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);font:var(--t-badge);color:var(--beam-ink);white-space:nowrap}
+.ap-badge{flex:none;padding:1px 8px;border-radius:var(--ui-radius-pill);border:1px solid var(--line-strong);background:var(--raised);font:var(--t-badge);color:var(--beam-ink);white-space:nowrap}
 .ap-note{font:var(--t-copy);color:var(--ink-muted);margin:-4px 0 8px;flex:none;overflow-wrap:anywhere}
 
 /* composer */
@@ -416,7 +416,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlm:hover,.tlm[aria-expanded="true"]{background:var(--select)}
 .tlm-m{display:flex;flex-direction:column;gap:1px;min-width:96px;--spark:var(--ink-muted)} /* V0.calm-chrome: a thread's CPU is ink-muted at every level */
 .tlm-m.mem{--spark:var(--harbour)}
-.tlm-m small{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.tlm-m small{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:var(--ls-caps);white-space:nowrap}
 .tlm-v{display:inline-flex;align-items:center;gap:6px;font:var(--t-mono-l);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tlm-spark{flex:none;overflow:visible}
 .tlm-spark polyline{fill:none;stroke:var(--spark);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
@@ -438,7 +438,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlp-r{display:grid;grid-template-columns:minmax(0,1fr) 52px 72px;gap:8px;padding:4px 0;font:var(--t-mono);font-variant-numeric:tabular-nums}
 .tlp-r span:nth-child(n+2){text-align:right}
 .tlp-r .hot{color:var(--ink);font-weight:600}
-.tlp-h{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:2px}
+.tlp-h{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:var(--ls-caps);border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:2px}
 .tlp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlp-n small{font:var(--t-meta);color:var(--ink-muted)}
 .tlp-e,.tlp-f{margin:6px 0 0;font:var(--t-meta);color:var(--ink-muted)}
@@ -448,7 +448,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlsh{display:flex;flex-direction:column;gap:2px;padding:4px 16px 8px;font:var(--t-copy);color:var(--ink-muted)}
 .tlsh b{font:var(--tm-strong);color:var(--ink)}
 /* V0.heavy-queue: the thread header's heavy-job chip and its card; the host's queue list in the load card and sheet */
-.hqc{display:inline-flex;align-items:center;max-width:260px;min-width:0;flex:0 1 auto;height:28px;padding:0 10px;margin-top:-1px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--ink-muted);font:var(--t-meta-strong);cursor:pointer;white-space:nowrap}
+.hqc{display:inline-flex;align-items:center;max-width:260px;min-width:0;flex:0 1 auto;height:28px;padding:0 10px;margin-top:-1px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:var(--raised);color:var(--ink-muted);font:var(--t-meta-strong);cursor:pointer;white-space:nowrap}
 .hqc:hover,.hqc[aria-expanded="true"]{background:var(--select)}
 .hqc.hq-held,.hqc.hq-killed,.hqc.hq-paused{color:var(--beam-ink);border-color:var(--beam-mark)}
 .hqc.phone{height:28px;max-width:100%;font-size:var(--fs-13)}
@@ -461,7 +461,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .hq-err{flex-basis:100%;color:var(--signal-ink);font-size:var(--fs-12)}
 .hqpop.phone .hq-acts .btn{min-height:44px;padding:0 16px}
 .hq{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-.hq-h{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.hq-h{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:var(--ls-caps);margin-bottom:4px}
 .hq-l{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .hq-r{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:start;font:var(--t-meta)}
 .hq-n{color:var(--ink-muted);font-variant-numeric:tabular-nums}

@@ -1,0 +1,94 @@
+/* V0.refresh-2026: one layer over every component, after warm.css and before the skins (ui/themes.css), so a skin
+   still has the last word on its own surfaces. Layout is unchanged: the same grid, the same rows, the same controls.
+
+   1. Panels. The rail's well is the backdrop of the whole window; the list and the main pane lie on it as panels, the
+      list `raised`, the main pane `surface`, each with lift-1 and radius-lg, 8 px from each other and from the window's
+      edges (space-8). No hairline between the columns: the step from the well to a panel separates them
+      (design/system/README.md, Separation: space first). The banners (stall, deploy, freeze) lie on the same backdrop
+      as rounded strips, 8 px in.
+   2. Glass where something scrolls under. The phone's bottom bar floats over the list as a pill of `raised` at 80 %
+      with a blur; the list scrolls on under it (its foot keeps room for the bar, so the last row is never covered). The
+      desktop's menus, popovers and toasts are the same glass over the page. A skin with its own glass (--ui-blur)
+      keeps it.
+   3. The rail. The active section is a soft pill of `raised` with lift-1, the hover the sunken overlay
+      (Interaction is an overlay); the line icons are 1.75 px and fill a little where the item is on.
+   4. The foot strip (SystemStrip). Quotas and host versions are chips on one wrapping line; a quota chip leads with a
+      bar of its busiest window, ink-muted at every level, as the host meters (V0.calm-chrome: the length is the
+      reading; near its end the figure beside it turns ink and strong, the bar does not). Phone: a row per quota at touch height, not chips (no hover there, a press opens the quota's card).
+   5. The thread pane fades in when the owner opens a thread from the list (View Transitions, pane-transition.ts):
+      opacity and a 4 px rise, 200 ms. Only the owner's own press starts it; nothing that arrives does, and none plays
+      under reduced motion. */
+
+/* 1. Panels (desktop) ------------------------------------------------------------------------------------------- */
+.shell{background:var(--ui-rail-bg)}
+.shell>.dbn:not(.m){margin:8px 8px 0;border-bottom:0;border-radius:var(--ui-radius-m)}
+.app>.rail{background:transparent;border-right:0}
+.app>.ib{margin:8px 0;border-right:0;border-radius:var(--r-l);box-shadow:var(--lift-1)} /* no overflow clip: the edge handle lies outside, in the gap */
+.app>.rail~:not(.ib){margin:8px;border-radius:var(--r-l);box-shadow:var(--lift-1);overflow:hidden;view-transition-name:fyr-pane}
+/* the list's edge handle sits in the 8 px between the two panels, its line in the middle of the gap */
+.app>.ib>.lrz{right:-8px;width:8px}
+.app>.ib>.lrz::after{left:3px}
+@media (pointer:coarse){.app>.ib>.lrz{right:-16px;width:24px}.app>.ib>.lrz::after{left:11px}}
+/* the list's head: the search well and the filter sit on the panel, no rule under them (space separates) */
+.ib .search{box-shadow:var(--ui-shadow-well);border-color:transparent}
+
+/* 2. Glass ------------------------------------------------------------------------------------------------------ */
+:root{--glass-bg:color-mix(in srgb,var(--raised) 80%,transparent);--glass-blur:blur(20px) saturate(1.6)}
+:is(.ctxm,.tmenu-l,.lcpop,.toast){background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+/* phone: the bottom bar floats over the list (inbox and search, the screens that have it) */
+.m-app>.m-bn{position:absolute;z-index:4;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));height:60px;padding:0 4px;border-top:0;border-radius:var(--ui-radius-pill);background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:var(--edge-light),var(--lift-2)}
+/* room for the bar at the foot of what scrolls under it: 60 + 8 below + 12 above */
+.m-app:has(>.m-bn) .m-screen :is(.m-list,.m-nbody){padding-bottom:calc(80px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.m-app:has(>.m-bn) .m-toast.over-bar{bottom:calc(80px + env(safe-area-inset-bottom))}
+.m-bi{height:56px;border-radius:var(--ui-radius-pill)}
+
+/* 3. The rail --------------------------------------------------------------------------------------------------- */
+.rail .ri{border-radius:var(--r-m);transition:background-color .15s ease-out,color .15s ease-out}
+.rail .ri.on{background:var(--raised);box-shadow:var(--lift-1);color:var(--ink)}
+@media (hover:hover){.rail .ri:not(.on):not(:disabled):hover{background:var(--sunken);color:var(--ink)}}
+.rail .ri>svg[stroke]{stroke-width:1.75}
+.rail .ri.on>svg[stroke]{stroke-width:2}
+.rail .ri.on>svg[stroke] :is(rect,path:first-child){fill:color-mix(in srgb,currentColor 14%,transparent)}
+.m-bi>svg[stroke]{stroke-width:1.75}
+.m-bi.on>svg[stroke]{stroke-width:2}
+@media (prefers-reduced-motion:reduce){.rail .ri{transition:none}}
+
+/* 4. The foot strip: chips on one wrapping line ---------------------------------------------------------------- */
+.st-sys{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-top:0;box-shadow:inset 0 1px 0 var(--line)}
+.st-sysr{display:contents}
+.st-q,.st-ver{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:320px;min-width:0;padding:0 10px;border-radius:var(--ui-radius-pill);background:var(--sunken);font:var(--t-meta);color:var(--ink-muted)}
+.st-q .qline,.st-q .qsum{display:flex;align-items:center;gap:6px;min-width:0;height:24px}
+/* a pressed chip opens its card below, as the line did: the chip becomes a box on a row of its own while it is open */
+.st-q:has(.qdet){flex-basis:100%;max-width:none;height:auto;padding:4px 10px 8px;border-radius:var(--ui-radius-m)}
+.st-q:has(.qdet) .qline{flex-direction:column;align-items:stretch;height:auto}
+.qmb{flex:none;width:32px}
+.qline .qsum .qmb i{height:100%;border-radius:0;background:var(--ink-muted)} /* not the colour dot of .qsum i */
+.st-ver{font:var(--t-mono-s)}
+.st-host{display:inline-flex;align-items:center;margin-right:10px} /* the meters keep their own two lines (HostMeters), beside the chips */
+.st-keys{margin-left:auto;display:inline-flex;align-items:center;gap:12px;color:var(--ink-muted);font:var(--t-tiny)} /* text: ink-muted, never ink-faint (SPEC U9) */
+/* phone (touch size, no hover): a row per quota at 44 px, the bar first; the hosts and versions wrap as on the desktop */
+.home.phone .st-sys{gap:4px 6px;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+.home.phone .st-q{display:flex;flex-basis:100%;max-width:none;height:auto;padding:0;background:transparent}
+.home.phone .st-q .qline,.home.phone .st-q .qsum{width:100%;min-height:44px;height:auto}
+.home.phone .st-q .qline{flex-direction:column;align-items:stretch}
+.home.phone .st-q,.home.phone .st-ver{font:var(--tm-meta)}
+
+/* 5. The thread pane opening ------------------------------------------------------------------------------------ */
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-old(fyr-pane){animation:90ms ease-out both pane-out}
+::view-transition-new(fyr-pane){animation:200ms ease-out both pane-in}
+::view-transition-group(fyr-pane){animation:none}
+@keyframes pane-out{to{opacity:0}}
+@keyframes pane-in{from{opacity:0;translate:0 4px}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+
+/* Type: a heading that wraps balances its lines, so no word sits alone on the last one */
+:is(h1,h2,h3,.st-ct,.thh .tt){text-wrap:balance}
+
+/* The beam on a wide-gamut screen: the same hue and lightness (oklch 74 % / 78 %, h 67 / 72), more chroma than sRGB
+   holds. Only the solid tier changes; the text tiers (beam-ink, beam-icon) keep their tested contrast. */
+@media (color-gamut:p3){
+  :root{--beam:oklch(74.4% .19 64)}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--beam:oklch(78.2% .18 70)}}
+  :root[data-theme="dark"]{--beam:oklch(78.2% .18 70)}
+}

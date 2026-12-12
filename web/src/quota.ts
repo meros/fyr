@@ -86,6 +86,14 @@ export function busiestFigure(q: Quota): (QuotaPart & { window?: string }) | nul
   return { text: pctText(w.usedPct), hot: w.usedPct >= HOT, window: w.name };
 }
 
+/** V0.refresh-2026: the length of a quota chip's bar, the busiest window's share from 0 to 100. null without a window:
+ *  a balance has no bar. The bar is ink-muted at every level; near its end the figure beside it says so (V0.calm-chrome). */
+export function busiestShare(q: Quota): number | null {
+  const ws = q.windows ?? [];
+  if (!ws.length) return null;
+  return Math.min(100, Math.max(0, Math.round(Math.max(...ws.map((w) => w.usedPct)))));
+}
+
 /** "5 h" → "5 hours", "7 d" → "7 days", "7 d Opus" → "7 days, Opus" (a window that counts one model, V0.quota-all-windows);
  *  any other window name as the provider gives it. */
 export function windowName(n: string): string {

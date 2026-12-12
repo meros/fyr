@@ -15,7 +15,7 @@
 .rw{border-radius:var(--r-m);padding:8px 10px}
 .tile{border-radius:var(--ui-radius-s);background:color-mix(in srgb,var(--ink) 6%,var(--raised))} /* a soft wash: --sunken is a black hole in the dark */
 .rw.sel .tile{background:color-mix(in srgb,var(--ink) 6%,var(--select))}
-.pr{border-radius:999px}
+.pr{border-radius:var(--ui-radius-pill)}
 /* Section heads (V0.section-bands): the band is gone on both fronts; the title and its count carry the section */
 .sec{background:transparent;padding:0 10px}
 .sec:has(>.sti.none){background:transparent}
@@ -47,8 +47,8 @@
 .dlg :focus-visible{outline-color:var(--harbour);outline-offset:2px}
 
 /* Thread header: chips are outlines; only the state and the PR keep a fill (desktop and phone alike) */
-.tt{letter-spacing:-.02em}
-.chip{border-radius:999px}
+.tt{letter-spacing:var(--ls-title)}
+.chip{border-radius:var(--ui-radius-pill)}
 .chip.st,.m-chip.st{border-color:var(--line)}
 .thh .chip:not(.st):not(.pr):not(.peek):not(.tdc),.m-chip:not(.st):not(.prc):not(.tdc){background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 .agp.ph.chip{background:transparent;box-shadow:inset 0 0 0 1px var(--line);--knock:var(--raised)}

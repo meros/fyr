@@ -67,6 +67,7 @@ import { ProjectPicker } from "./project-picker.tsx";
 import { QuietGate } from "./quiet-ui.tsx";
 import { markListFilter } from "./still-list-ui.ts";
 import { installAway } from "./away.ts";
+import { paneTransition } from "./pane-transition.ts";
 
 /** V0.status-home: the keys the status screen names at its foot. */
 const HOME_KEYS: [string, string][] = [
@@ -221,7 +222,8 @@ function App() {
           onSettleMerged={settleMerged}
           autoHideAt={hideShown}
           onSectionActivity={sectionUsed}
-          onClick={(id) => openThread(id, "open")}
+          // V0.refresh-2026: the pane fades to the thread the owner picked; the one already open does not fade again
+          onClick={(id) => (id === view?.id ? openThread(id, "open") : paneTransition(() => openThread(id, "open")))}
           onBackground={closeThread}
           onExpand={(k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })))}
           onNew={() => setDialog("new")}

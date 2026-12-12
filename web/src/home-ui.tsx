@@ -392,7 +392,7 @@ function SystemStrip({ hosts, profiles, keys }: { hosts: HostInfo[]; profiles: H
         <div class="st-sysr st-qs">
           {quotas.map((q) => (
             <span class="st-q">
-              <QuotaLine q={q} name={profilesOf(q, profiles).find((x) => x.id === q.profile)?.name ?? q.profile} bare={false} />
+              <QuotaLine q={q} name={profilesOf(q, profiles).find((x) => x.id === q.profile)?.name ?? q.profile} bare={false} meter />
             </span>
           ))}
         </div>

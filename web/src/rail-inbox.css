@@ -8,7 +8,7 @@
 .ri .n{font:var(--t-label);font-variant-numeric:tabular-nums;color:var(--ink);max-width:100%;overflow:hidden}
 .rail .ri:not(.att) .n{color:var(--ink-muted);font-weight:500} /* V0.lens-quiet: only Your move's count is loud */
 .ri.att .n{background:var(--beam);color:var(--on-beam);border-radius:var(--ui-radius-s);padding:0 6px}
-.ri .l{font:var(--t-micro);letter-spacing:.02em}
+.ri .l{font:var(--t-micro)}
 .ri .k{font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted)}
 .rail .foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:4px;font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted);max-width:100%;overflow:hidden}
 .rail .foot i{width:8px;height:8px;border-radius:50%;background:var(--calm)}
