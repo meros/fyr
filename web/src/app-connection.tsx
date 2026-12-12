@@ -14,6 +14,8 @@ import {
   resumeSeq,
   resumed,
   setConn,
+  showConn,
+  CONN_GRACE_MS,
   stateForCache,
   upsertThread,
   upsertProject,
@@ -110,6 +112,9 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     // V0.38: draw the device's copy at once (offline too); the network state replaces it. V0.api-http-only: read here,
     // beside where it is saved, not in api.ts; every state the Api hands over comes from the network.
     let fromNetwork = false;
+    // V0.stream-liveness: whether the screens show live, and the timer that ends a drop's grace
+    let shownLive = false;
+    let grace: ReturnType<typeof setTimeout> | undefined;
     if (api.cache)
       void cache.state().then((stored) => {
         if (stored && !fromNetwork) (flush(), setStore((s) => applySnapshot(s, { ...stored, now: new Date().toISOString() }, Date.now())));
@@ -144,11 +149,29 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       trains: (host, raw) => batch((s) => setTrains(s, host, raw)),
       hosts: (hs) => batch((s) => setHosts(s, hs)),
       hostMarks: (m) => batch((s) => ({ ...s, hostMarks: m })), // V0.171
-      conn: (c) => batch((s) => setConn(s, c)),
+      conn: (c) => {
+        batch((s) => setConn(s, c));
+        // V0.stream-liveness: the screens show a drop from live only once it lasts CONN_GRACE_MS (Store.connShown); back
+        // to live, or a connection that was never live, shows at once.
+        if (c === "live") {
+          clearTimeout(grace);
+          grace = undefined;
+          shownLive = true;
+          batch(showConn);
+        } else if (!shownLive) batch(showConn);
+        else if (grace === undefined)
+          grace = setTimeout(() => {
+            grace = undefined;
+            shownLive = false;
+            flush();
+            setStore(showConn);
+          }, CONN_GRACE_MS);
+      },
     });
     const iv = setInterval(() => setTick(Date.now()), 15_000);
     return () => {
       clearInterval(iv);
+      clearTimeout(grace);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);
       api.stop();

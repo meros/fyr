@@ -268,6 +268,16 @@ const COMMAND_TIMEOUT_MS = 60_000;
 /** The AI search reads threads with a model before it answers. */
 const SEARCH_TIMEOUT_MS = 120_000;
 
+/** V0.stream-liveness: the stream pings every 15 s (stream.PingEvery); one silent this long is dead though the socket
+ *  never said so (a laptop that slept, a phone that changed networks, a NAT that forgot the connection). */
+export const STREAM_STALE_MS = 45_000;
+/** How often the watchdog looks, while the page shows. */
+const STALE_CHECK_MS = 5_000;
+/** The longest wait between tries (also while the browser says it has no network: its `online` ends the wait). */
+const BACKOFF_MAX_MS = 15_000;
+const browserOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+const pageVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
+
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 function createHttpApi(): Api {
@@ -278,6 +288,9 @@ function createHttpApi(): Api {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
   let connState: Conn = "connecting";
+  /** When the stream last said anything (a frame or a ping), or opened; the watchdog reads it. */
+  let lastHeard = 0;
+  let watchdog: ReturnType<typeof setInterval> | null = null;
   const setConnState = (c: Conn) => {
     connState = c;
     handlers?.conn(c);
@@ -338,7 +351,12 @@ function createHttpApi(): Api {
     const gen = ++generation;
     setConnState("connecting");
     es = new EventSource(frontPath("/stream"));
+    lastHeard = Date.now();
+    es.addEventListener("ping", () => {
+      if (gen === generation) lastHeard = Date.now();
+    });
     const frame = <T,>(m: Event): T | null => {
+      if (gen === generation) lastHeard = Date.now();
       try {
         return JSON.parse((m as MessageEvent).data) as T;
       } catch {
@@ -432,9 +450,10 @@ function createHttpApi(): Api {
     es = null;
     setConnState("offline");
     if (timer) clearTimeout(timer);
-    // Jitter (±20 %) prevents synchronized retry bursts when multiple tabs wake together.
-    const wait = Math.max(250, Math.round(backoff * (0.8 + Math.random() * 0.4)));
-    backoff = Math.min(backoff * 2, 15000);
+    // Jitter (±20 %) prevents synchronized retry bursts when multiple tabs wake together. A browser that says it has no
+    // network waits the longest; its `online` event tries at once.
+    const wait = browserOffline() ? BACKOFF_MAX_MS : Math.max(250, Math.round(backoff * (0.8 + Math.random() * 0.4)));
+    backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
     timer = setTimeout(() => {
       timer = null;
       connect();
@@ -471,9 +490,23 @@ function createHttpApi(): Api {
     backoff = 500; // the page was away, not failing: the wait of the failures before it does not apply
     connect();
   };
+  /** V0.stream-liveness: a stream that has said nothing for STREAM_STALE_MS is dead though no error came; a new one
+   *  opens at once. Only while the page shows: a hidden page's timers are throttled and its frames may wait in a queue,
+   *  and it is looked at again when it shows. */
+  const checkStale = () => {
+    if (!handlers || !es || !pageVisible()) return;
+    if (Date.now() - lastHeard > STREAM_STALE_MS) reconnectNow(true);
+  };
   const onOnline = () => reconnectNow(false);
+  // The browser lost its network: say so now rather than after a socket times out, and wait for `online`.
+  const onOffline = () => {
+    if (handlers) retry();
+  };
+  // Back to the foreground (or out of a freeze): a stream that is down tries at once, one that looks up is checked.
   const onVisibilityChange = () => {
-    if (typeof document !== "undefined" && document.visibilityState === "visible") reconnectNow(false);
+    if (!pageVisible()) return;
+    if (connState === "live" && es) checkStale();
+    else reconnectNow(false);
   };
 
   const post = async (path: string, action: string, threadId: string | undefined, args: Record<string, unknown> | undefined): Promise<CommandReply> => {
@@ -552,10 +585,13 @@ function createHttpApi(): Api {
         window.addEventListener("pagehide", onPageHide);
         window.addEventListener("pageshow", onPageShow);
         window.addEventListener("online", onOnline);
+        window.addEventListener("offline", onOffline);
       }
       if (typeof document !== "undefined") {
         document.addEventListener("visibilitychange", onVisibilityChange);
+        document.addEventListener("resume", onVisibilityChange); // Page Lifecycle: a frozen tab thawed
       }
+      watchdog = setInterval(checkStale, STALE_CHECK_MS);
     },
     stop() {
       handlers = null;
@@ -565,10 +601,14 @@ function createHttpApi(): Api {
         window.removeEventListener("pagehide", onPageHide);
         window.removeEventListener("pageshow", onPageShow);
         window.removeEventListener("online", onOnline);
+        window.removeEventListener("offline", onOffline);
       }
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onVisibilityChange);
+        document.removeEventListener("resume", onVisibilityChange);
       }
+      if (watchdog) clearInterval(watchdog);
+      watchdog = null;
     },
     reconnect() {
       reconnectNow(true);

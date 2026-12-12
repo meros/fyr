@@ -72,7 +72,7 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
       go={go}
       replace={replace}
       header={phoneHeader}
-      offline={store.conn === "offline"}
+      offline={store.connShown === "offline"}
       onChanged={reloadProfiles}
       clockKnown={store.loaded}
       device={settingsDevice}

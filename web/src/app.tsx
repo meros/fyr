@@ -122,6 +122,7 @@ function App() {
           nav={{ at: nav, go: navGo, replace: navReplace, back: navBack }}
           store={store}
           profiles={byHost}
+          onRetry={api.reconnect ? () => api.reconnect!() : undefined}
           allProjects={fullStore.projects}
           shownHere={{ hidden: A.deviceHidden, set: A.setHidden }}
           inbox={{ sec, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
@@ -201,7 +202,7 @@ function App() {
       <FileViewer />
       <AppProviders {...providers}>
       <div class={`${view ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
-        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.conn} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={openBoard} changesOn={board && !view} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />} />
+        <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.connShown} onRetry={api.reconnect ? () => api.reconnect!() : undefined} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={openBoard} changesOn={board && !view} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />} />
         <Boundary name="The inbox">
         <Inbox
           sec={sec}
@@ -302,12 +303,12 @@ function App() {
           // V0.status-home: no thread open: the status screen.
           <section class="th">
             <Boundary name="Status">
-              <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.conn} onOpen={(id) => openThread(id, "open")} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} />
+              <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} onOpen={(id) => openThread(id, "open")} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} />
             </Boundary>
           </section>
         ) : (
           <section class="th empty-th">
-            <div class="sys">{store.conn === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
+            <div class="sys">{store.connShown === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
           </section>
         )}
       </div>
