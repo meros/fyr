@@ -25,6 +25,7 @@ import (
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/store"
+	"github.com/meros/fyr/web/viewbridge"
 )
 
 func newServer(t *testing.T) (*httptest.Server, *engine.Engine) {
@@ -264,6 +265,53 @@ func TestPreviewSandbox(t *testing.T) {
 	}
 }
 
+// V0.viewer-zoom: every HTML page served in a sandbox carries the viewer's zoom script first: a preview, a folder
+// preview's pages, and an HTML attachment shown inline. Its bytes are the page's otherwise; a download and any other
+// file are served as they are.
+func TestSandboxedPagesZoom(t *testing.T) {
+	t.Parallel()
+	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
+	defer st.Close()
+	att := &attach.Store{Dir: t.TempDir()}
+	s := &Server{Engine: engine.New(st), BuildID: "b1", Attach: att}
+	hs := httptest.NewServer(s.Handler())
+	defer hs.Close()
+	page := "<!doctype html><html><head><title>t</title></head><body><p>hi</p></body></html>"
+	want := "<!doctype html><html><head>" + viewbridge.Zoom + "<title>t</title></head><body><p>hi</p></body></html>"
+	get := func(u string) string {
+		r := do(t, "GET", u, "", nil, "")
+		b, _ := io.ReadAll(r.Body)
+		if r.StatusCode != 200 {
+			t.Fatalf("%s: %d", u, r.StatusCode)
+		}
+		return string(b)
+	}
+	m, _ := att.Save("p.html", "text/html", strings.NewReader(page))
+	if got := get(hs.URL + "/api/previews/" + m.ID); got != want {
+		t.Fatalf("preview:\n%s", got)
+	}
+	if got := get(hs.URL + "/api/attachments/" + m.ID); got != want {
+		t.Fatalf("an HTML attachment shown inline:\n%s", got)
+	}
+	if got := get(hs.URL + "/api/attachments/" + m.ID + "?download=1"); got != page {
+		t.Fatalf("a download is not the file itself:\n%s", got)
+	}
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "index.html"), []byte(page), 0o644)
+	os.WriteFile(filepath.Join(root, "a.js"), []byte("<head>"), 0o644)
+	list, _, _ := attach.ScanTree(root)
+	f, err := att.SaveTree("site", "index.html", list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := get(hs.URL + "/api/previews/" + f.ID + "/index.html"); got != want {
+		t.Fatalf("a folder's page:\n%s", got)
+	}
+	if got := get(hs.URL + "/api/previews/" + f.ID + "/a.js"); got != "<head>" {
+		t.Fatalf("a script got the zoom: %s", got)
+	}
+}
+
 // SPEC 0.5 V0.47: the CSP allows the preview's own folder (an absolute
 // prefix: 'self' matches nothing without an origin) and the CDN list. The
 // layout test serves its folder preview with the same policy from
@@ -328,7 +376,11 @@ func TestPreviewFolder(t *testing.T) {
 	for p, ct := range types {
 		r := do(t, "GET", hs.URL+"/api/previews/"+m.ID+"/"+p, "", nil, "")
 		body, _ := io.ReadAll(r.Body)
-		if r.StatusCode != 200 || r.Header.Get("Content-Type") != ct || string(body) != files[p] {
+		want := files[p]
+		if p == "index.html" {
+			want = string(viewbridge.WithZoom([]byte(want))) // V0.viewer-zoom
+		}
+		if r.StatusCode != 200 || r.Header.Get("Content-Type") != ct || string(body) != want {
 			t.Fatalf("%s: %d %q %q", p, r.StatusCode, r.Header.Get("Content-Type"), body)
 		}
 		if r.Header.Get("Access-Control-Allow-Origin") != "*" || r.Header.Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(r.Header.Get("Content-Security-Policy"), "sandbox allow-scripts;") {

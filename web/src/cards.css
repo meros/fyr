@@ -122,17 +122,12 @@
 .lv-up{flex:none;margin-right:8px;padding:0 10px;min-height:24px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);font:var(--t-meta-strong);line-height:22px;color:var(--ink)}
 
 /* SPEC 0.5 V0.165: an HTML preview or the live view full screen, in place. The browser's full screen puts the element
-   in the top layer; without it (iPhone) the class alone covers the screen. The page zooms by steps inside .fzw. */
+   in the top layer; without it (iPhone) the class alone covers the screen. V0.viewer-zoom: the frame keeps .fzw's size
+   and is scaled inside it, so the page zooms with its layout as it is. */
 .fzw{min-width:0}
 .isfs{position:fixed;inset:0;z-index:45;margin:0;max-width:none;width:100%;height:100%;border:0;border-radius:0;display:flex;flex-direction:column;background:var(--raised);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:contain}
 .isfs>.fzw{position:relative;flex:1;min-height:0;overflow:hidden}
 .isfs>.fzw>iframe{position:absolute;left:0;top:0;border:0;max-width:none}
-.fz-bar{flex:none;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 4px 0 16px;border-bottom:1px solid var(--line);min-width:0;color:var(--ink)}
-.fz-bar .pv-ft{flex:1;min-width:0;font:var(--tm-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fz-bar .fz-in,.fz-bar .fz-out{flex:none;width:44px;height:44px;border-radius:var(--ui-radius-pill);font-size:var(--fs-20);line-height:44px;text-align:center}
-.fz-bar .fz-reset{flex:none;min-width:60px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-mono);font-weight:500;line-height:30px;text-align:center;font-variant-numeric:tabular-nums}
-.fz-bar .pv-x{color:var(--ink)}
-.fz-bar button:disabled{opacity:.35}
 
 /* SPEC 0.5 V0.38: messages outside the screen skip layout and paint; the browser keeps
    each one's real height once it has been drawn, so scrolling stays exact. */

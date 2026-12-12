@@ -11,7 +11,8 @@ import { downloadUrl } from "./attach.ts";
 import { FRAME_ALLOW, filmstrip, frameHeight, type PreviewCard } from "./previews.ts";
 import { bridgeMessage } from "./view.ts";
 import { requestFullscreen, useLayer } from "./fullscreen.ts";
-import { FIT, FRAME_ZOOMS, clampView, doubleTap, stepFrameZoom, toggleView, wheelFactor, zoomAt, type Point, type Tap, type View } from "./zoom.ts";
+import { doubleTap, type Point, type Tap } from "./zoom.ts";
+import { ViewerBar, useFrameZoom, usePanZoom, useZoomKeys } from "./viewer-ui.tsx";
 
 /** An image the viewer shows: a preview card's, or an attachment the owner sent (V0.165). */
 export interface ViewerImage {
@@ -86,44 +87,27 @@ export function FsButton({ onPress }: { onPress(): void }) {
 
 /**
  * V0.165: an HTML page (a preview or the live view) full screen in place: the same frame, so it does not reload and
- * the live view's bridge keeps working. The page zooms by steps (it lays out at width / zoom and is scaled up),
- * which keeps the sandbox as it is; a page may also handle its own pinch.
+ * the live view's bridge keeps working. V0.viewer-zoom: it zooms as a browser zooms a page (pinch, ctrl+wheel, double
+ * tap, the keys and the bar's buttons), keeping its layout; `stage` is the frame's wrapper (.fzw).
  */
-export function useFrameFullscreen(box: { current: HTMLElement | null }) {
+export function useFrameFullscreen(box: { current: HTMLElement | null }, frame: { current: HTMLIFrameElement | null }, stage: { current: HTMLElement | null }) {
   const [on, setOn] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const leave = useLayer(on, () => {
-    setOn(false);
-    setZoom(1);
-  });
+  const leave = useLayer(on, () => setOn(false));
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  const z = useFrameZoom(frame, stage, on, () => leaveRef.current());
+  useZoomKeys(on, z.control);
   const enter = () => {
     requestFullscreen(box.current);
     setOn(true);
   };
-  const frameStyle = (inline?: Record<string, string>) =>
-    on ? { width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})`, transformOrigin: "0 0" } : inline;
-  return { on, enter, leave, zoom, setZoom, frameStyle };
+  const frameStyle = (inline?: Record<string, string>) => (on ? z.style : inline);
+  return { on, enter, leave, zoom: z.control, frameStyle, onFrameLoad: z.onLoad };
 }
 
-/** The bar over a full-screen page: its title, the zoom steps and Close. */
+/** The bar over a full-screen page: the viewers' one bar (V0.viewer-zoom). */
 export function FsBar({ title, fs }: { title: string; fs: ReturnType<typeof useFrameFullscreen> }) {
-  return (
-    <div class="fz-bar">
-      <span class="pv-ft">{title}</span>
-      <button class="fz-out" aria-label="Zoom out" title="Zoom out" disabled={fs.zoom <= FRAME_ZOOMS[0]} onClick={() => fs.setZoom(stepFrameZoom(fs.zoom, -1))}>
-        −
-      </button>
-      <button class="fz-reset" title="Actual size" onClick={() => fs.setZoom(1)}>
-        {Math.round(fs.zoom * 100)} %
-      </button>
-      <button class="fz-in" aria-label="Zoom in" title="Zoom in" disabled={fs.zoom >= FRAME_ZOOMS[FRAME_ZOOMS.length - 1]} onClick={() => fs.setZoom(stepFrameZoom(fs.zoom, 1))}>
-        +
-      </button>
-      <button class="fz-x pv-x" aria-label="Close" title="Close" onClick={fs.leave}>
-        ×
-      </button>
-    </div>
-  );
+  return <ViewerBar title={title} zoom={fs.zoom} onClose={fs.leave} />;
 }
 
 export function PreviewCardView({ card, all }: { card: PreviewCard; all: PreviewCard[] }) {
@@ -132,8 +116,9 @@ export function PreviewCardView({ card, all }: { card: PreviewCard; all: Preview
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const html = card.kind === "html";
-  const fs = useFrameFullscreen(box);
+  const fs = useFrameFullscreen(box, frame, stage);
 
   // V0.47: 16:10 of the card's width until the page reports its own height (ui/notifications/size-changed).
   useLayoutEffect(() => {
@@ -180,7 +165,7 @@ export function PreviewCardView({ card, all }: { card: PreviewCard; all: Preview
       ) : (
         <>
           {/* keyed: the header's swap with the bar must never take this wrapper, or the frame reloads */}
-          <div key="frame" class="fzw">
+          <div key="frame" class="fzw" ref={stage}>
             <iframe
               ref={frame}
               class="pv-frame"
@@ -191,6 +176,7 @@ export function PreviewCardView({ card, all }: { card: PreviewCard; all: Preview
               loading="lazy"
               title={title}
               style={fs.frameStyle({ height: `${h}px` })}
+              onLoad={fs.onFrameLoad}
             />
           </div>
           {!fs.on && frameHeight(card.height, true, reported, width) > frameHeight(card.height, false, reported, width) && (
@@ -217,20 +203,29 @@ export function PreviewCardView({ card, all }: { card: PreviewCard; all: Preview
 /**
  * Mounted once by the app: the image viewer (V0.19, V0.165). Fitted by default, never cut off; pinch, wheel or a
  * trackpad pinch zoom about the fingers or the pointer, a drag pans, a double tap or double click toggles fit and
- * 100 %; swipe or the arrow keys move between the images. Esc, Close and Back leave.
+ * 100 %; swipe or the arrow keys move between the images. Esc, Close and Back leave. V0.viewer-zoom: the bar is the
+ * viewers' one bar, with the zoom buttons and keys; an HTML document zooms as a full-screen page does, a PDF in the
+ * browser's own reader.
  */
 export function PreviewViewer() {
   const [open, setOpen] = useState<Open>(null);
-  const [view, setView] = useState<View>(FIT);
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const stage = useRef<HTMLDivElement>(null);
+  const doc = useRef<HTMLIFrameElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const gesture = useRef<{ d0: number; m0: Point; v0: View; p0: Point; moved: boolean } | null>(null);
+  const gesture = useRef<{ p0: Point; last: Point; pinched: boolean; moved: boolean; scale0: number } | null>(null);
   const lastTap = useRef<Tap | null>(null);
   const lastPointer = useRef("mouse");
+  const fitted = (st: { width: number; height: number }) => {
+    if (!(natural.width > 0 && natural.height > 0)) return st;
+    const f = Math.min(1, st.width / natural.width, st.height / natural.height);
+    return { width: natural.width * f, height: natural.height * f };
+  };
+  const pz = usePanZoom(stage, fitted);
+  const view = pz.view;
 
   const reset = () => {
-    setView(FIT);
+    pz.reset();
     setNatural({ width: 0, height: 0 });
   };
   useEffect(() => {
@@ -241,9 +236,15 @@ export function PreviewViewer() {
     return () => {
       setOpenGlobal = null;
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = useLayer(!!open, () => setOpen(null));
+  const c = open?.items[open.at];
+  const docZoom = useFrameZoom(doc, stage, c?.frame === "html", close, c?.key);
+  const fit = pz.geom().fit;
+  const imageZoom = pz.control(`${Math.round((natural.width > 0 ? (view.scale * fit.width) / natural.width : view.scale) * 100)} %`);
+  const zoom = !c ? null : c.frame === "html" ? docZoom.control : c.frame ? null : imageZoom;
+  useZoomKeys(!!open, zoom);
   const go = (dir: 1 | -1) => {
     if (!open || !open.items[open.at + dir]) return;
     reset();
@@ -264,23 +265,20 @@ export function PreviewViewer() {
   }, [open]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
-  if (!open) return null;
-  const c = open.items[open.at];
+  if (!open || !c) return null;
 
-  const geom = () => {
-    const r = stage.current?.getBoundingClientRect();
-    const st = { width: r?.width ?? 1, height: r?.height ?? 1 };
-    const f = natural.width > 0 && natural.height > 0 ? Math.min(1, st.width / natural.width, st.height / natural.height) : 1;
-    const fitted = natural.width > 0 ? { width: natural.width * f, height: natural.height * f } : st;
-    return { st, fitted, left: r?.left ?? 0, top: r?.top ?? 0 };
+  const local = (e: { clientX: number; clientY: number }): Point => {
+    const g = pz.geom();
+    return { x: e.clientX - g.left, y: e.clientY - g.top };
   };
-  const local = (e: { clientX: number; clientY: number }, g = geom()): Point => ({ x: e.clientX - g.left, y: e.clientY - g.top });
-
   const start = () => {
     const ps = [...pointers.current.values()];
-    const g = geom();
-    const m = ps.length === 2 ? { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 } : ps[0];
-    gesture.current = { d0: ps.length === 2 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0, m0: { x: m.x - g.left, y: m.y - g.top }, v0: view, p0: ps[0], moved: gesture.current?.moved ?? false };
+    const was = gesture.current;
+    if (ps.length >= 2) {
+      const g = pz.geom();
+      pz.pinchStart({ x: (ps[0].x + ps[1].x) / 2 - g.left, y: (ps[0].y + ps[1].y) / 2 - g.top }, ps[0], ps[1]);
+    } else pz.pinchEnd();
+    gesture.current = { p0: ps[0], last: ps[0], pinched: (was?.pinched ?? false) || ps.length >= 2, moved: was?.moved ?? false, scale0: was?.scale0 ?? pz.ref.current.scale };
   };
   const down = (e: PointerEvent) => {
     lastPointer.current = e.pointerType;
@@ -296,18 +294,13 @@ export function PreviewViewer() {
     const gs = gesture.current;
     if (!gs) return;
     const ps = [...pointers.current.values()];
-    const g = geom();
-    if (ps.length === 2 && gs.d0 > 0) {
+    if (ps.length >= 2) {
       gs.moved = true;
-      const d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
-      const m = { x: (ps[0].x + ps[1].x) / 2 - g.left, y: (ps[0].y + ps[1].y) / 2 - g.top };
-      const z = zoomAt(gs.v0, d / gs.d0, gs.m0, g.st, g.fitted);
-      setView(clampView({ ...z, x: z.x + m.x - gs.m0.x, y: z.y + m.y - gs.m0.y }, g.st, g.fitted));
+      pz.pinchMove(ps[0], ps[1]);
     } else if (ps.length === 1) {
-      const dx = e.clientX - gs.p0.x;
-      const dy = e.clientY - gs.p0.y;
-      if (Math.hypot(dx, dy) > 8) gs.moved = true;
-      if (gs.v0.scale > 1) setView(clampView({ ...gs.v0, x: gs.v0.x + dx, y: gs.v0.y + dy }, g.st, g.fitted));
+      if (Math.hypot(e.clientX - gs.p0.x, e.clientY - gs.p0.y) > 8) gs.moved = true;
+      if (pz.ref.current.scale > 1) pz.pan(e.clientX - gs.last.x, e.clientY - gs.last.y);
+      gs.last = { x: e.clientX, y: e.clientY };
     }
   };
   const up = (e: PointerEvent) => {
@@ -319,10 +312,11 @@ export function PreviewViewer() {
       return;
     }
     gesture.current = null;
+    pz.pinchEnd();
     if (!gs) return;
     const dx = e.clientX - gs.p0.x;
     const dy = e.clientY - gs.p0.y;
-    if (gs.d0 === 0 && gs.v0.scale <= 1.01 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (!gs.pinched && gs.scale0 <= 1.01 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       lastTap.current = null;
       go(dx < 0 ? 1 : -1);
       return;
@@ -332,41 +326,29 @@ export function PreviewViewer() {
       const tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
       if (doubleTap(lastTap.current, tap)) {
         lastTap.current = null;
-        const g = geom();
-        setView(toggleView(view, local(e, g), g.st, g.fitted, natural.width));
+        pz.toggle(local(e), natural.width);
       } else lastTap.current = tap;
     }
   };
   const dbl = (e: MouseEvent) => {
     if (lastPointer.current !== "mouse") return;
-    const g = geom();
-    setView(toggleView(view, local(e, g), g.st, g.fitted, natural.width));
+    pz.toggle(local(e), natural.width);
   };
   const wheel = (e: WheelEvent) => {
     e.preventDefault();
-    const g = geom();
-    setView(zoomAt(view, wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey), local(e, g), g.st, g.fitted));
+    pz.wheel(e.deltaY, e.deltaMode, e.ctrlKey, local(e));
   };
 
   return (
     <div class="pv-full" role="dialog" aria-label={c.title || "Preview"}>
-      <div class="pv-fh">
-        <span class="pv-ft">{c.title}</span>
-        {open.items.length > 1 && (
-          <span class="pv-fn">
-            {open.at + 1} / {open.items.length}
-          </span>
-        )}
+      <ViewerBar title={c.title} count={open.items.length > 1 ? `${open.at + 1} / ${open.items.length}` : undefined} zoom={zoom} onClose={close}>
         <DownloadLink cls="pv-dl pv-x" src={c.src} name={c.name ?? c.title} />
-        <button class="pv-x" aria-label="Close" onClick={close}>
-          ×
-        </button>
-      </div>
+      </ViewerBar>
       <div
         class={`pv-stage${view.scale > 1 ? " zoomed" : ""}${c.frame ? " doc" : ""}`}
         ref={stage}
-        data-scale={String(Math.round(view.scale * 1000) / 1000)}
-        // a document frame scrolls and zooms by itself: no pan, pinch or double-tap on it
+        data-scale={String(Math.round((c.frame === "html" ? docZoom.view.scale : view.scale) * 1000) / 1000)}
+        // a document frame takes its own touches: its page's zoom script tells the viewer (V0.viewer-zoom)
         onPointerDown={c.frame ? undefined : down}
         onPointerMove={c.frame ? undefined : move}
         onPointerUp={c.frame ? undefined : up}
@@ -377,12 +359,15 @@ export function PreviewViewer() {
         {c.frame ? (
           <iframe
             key={c.key}
+            ref={doc}
             class="pv-doc"
             src={c.src}
             title={c.title}
             // HTML runs without Fyr's origin (the response is sandboxed too); the PDF reader needs none of it
             sandbox={c.frame === "html" ? "allow-scripts allow-popups allow-forms" : undefined}
             allow={c.frame === "html" ? FRAME_ALLOW : undefined}
+            style={c.frame === "html" ? docZoom.style : undefined}
+            onLoad={c.frame === "html" ? docZoom.onLoad : undefined}
           />
         ) : (
           <img

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FRAME_ZOOMS, MAX_SCALE, clampView, doubleTap, stepFrameZoom, toggleView, wheelFactor, zoomAt, type View } from "../src/zoom.ts";
+import { MAX_SCALE, TEXT_ZOOMS, ZOOM_STEPS, anchorScroll, clampView, doubleTap, frameToStage, stepZoom, textZoom, toggleView, wheelFactor, zoomAt, type View } from "../src/zoom.ts";
 
 const stage = { width: 400, height: 800 };
 // an image fitted to 400 × 300 in the stage's centre
@@ -54,10 +54,31 @@ test("V0.165 wheel: up zooms in, down out, a trackpad pinch (ctrl) is finer; lin
   assert.equal(wheelFactor(-3, 1, false), wheelFactor(-48, 0, false));
 });
 
-test("V0.165 an HTML page's zoom in fullscreen steps through fixed levels", () => {
-  assert.equal(stepFrameZoom(1, 1), 1.25);
-  assert.equal(stepFrameZoom(1, -1), 0.8);
-  assert.equal(stepFrameZoom(FRAME_ZOOMS[FRAME_ZOOMS.length - 1], 1), FRAME_ZOOMS[FRAME_ZOOMS.length - 1]);
-  assert.equal(stepFrameZoom(FRAME_ZOOMS[0], -1), FRAME_ZOOMS[0]);
-  assert.equal(stepFrameZoom(1.1, 1), 1.25, "between levels: the next one up");
+test("V0.viewer-zoom the zoom buttons step through fixed levels; a page never goes below fit", () => {
+  assert.equal(stepZoom(1, 1), 1.25);
+  assert.equal(stepZoom(1, -1), 1, "fit is the floor of an image or a page");
+  assert.equal(stepZoom(ZOOM_STEPS[ZOOM_STEPS.length - 1], 1), ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+  assert.equal(stepZoom(1.1, 1), 1.25, "between levels: the next one up");
+  assert.equal(stepZoom(1.1, -1), 1, "between levels: the next one down");
+  assert.equal(stepZoom(1, -1, TEXT_ZOOMS), 0.9, "a text file can get smaller than its normal size");
+  assert.equal(stepZoom(TEXT_ZOOMS[0], -1, TEXT_ZOOMS), TEXT_ZOOMS[0]);
+});
+
+test("V0.viewer-zoom a text pinch scales by the spread, within the text levels", () => {
+  assert.equal(textZoom(1, 2), 2);
+  assert.equal(textZoom(2, 10), TEXT_ZOOMS[TEXT_ZOOMS.length - 1]);
+  assert.equal(textZoom(1, 0.01), TEXT_ZOOMS[0]);
+});
+
+test("V0.viewer-zoom growing text keeps the point under the fingers in place", () => {
+  // Content point (100 + 50, 200 + 40) = (150, 240) under pt (50, 40); at 2x it is at (300, 480), so scroll (250, 440).
+  assert.deepEqual(anchorScroll({ x: 100, y: 200 }, { x: 50, y: 40 }, 2), { x: 250, y: 440 });
+  assert.deepEqual(anchorScroll({ x: 0, y: 0 }, { x: 50, y: 40 }, 0.5), { x: 0, y: 0 }, "never a negative scroll");
+});
+
+test("V0.viewer-zoom a frame point maps to the stage through the frame's scale about the centre", () => {
+  const stage = { width: 400, height: 300 };
+  assert.deepEqual(frameToStage({ x: 10, y: 20 }, { scale: 1, x: 0, y: 0 }, stage), { x: 10, y: 20 }, "at fit the frame is the stage");
+  assert.deepEqual(frameToStage({ x: 200, y: 150 }, { scale: 3, x: 0, y: 0 }, stage), { x: 200, y: 150 }, "the centre stays");
+  assert.deepEqual(frameToStage({ x: 100, y: 150 }, { scale: 2, x: 30, y: -10 }, stage), { x: 30, y: 140 });
 });

@@ -2,6 +2,7 @@
 // page, all without network. Loaded with the mock Api only.
 
 import viewBridge from "../../viewbridge/bridge.html";
+import zoomScript from "../../viewbridge/zoom.html";
 
 
 function svgShot(w: number, h: number, label: string, dark = false): string {
@@ -70,10 +71,22 @@ export const MOCK_SHOTS: Record<string, string> = {
   pv_desk: svgShot(1280, 800, "Map, desktop 1280 × 800"),
   pv_tall: svgShot(390, 2600, "Listing page, full", true),
 };
+// V0.viewer-zoom: the host serves every sandboxed page with the viewer's zoom script first in its head
+// (viewbridge.Prepend); the mock's pages carry it the same way.
+const ZOOM = zoomScript.trim();
+function withZoom(page: string): string {
+  const head = /<head(\s[^>]*)?>/i.exec(page);
+  if (head) return page.slice(0, head.index + head[0].length) + ZOOM + page.slice(head.index + head[0].length);
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(page);
+  if (doctype) return page.slice(0, doctype[0].length) + ZOOM + page.slice(doctype[0].length);
+  return ZOOM + page;
+}
+const page = (html: string) => "data:text/html;charset=utf-8," + encodeURIComponent(withZoom(html));
+
 export const MOCK_PREVIEWS: Record<string, string> = {
-  pv_chart: "data:text/html;charset=utf-8," + encodeURIComponent(CHART_HTML),
-  pv_view: "data:text/html;charset=utf-8," + encodeURIComponent(VIEW_HTML),
-  pv_gl: "data:text/html;charset=utf-8," + encodeURIComponent(GL_HTML),
+  pv_chart: page(CHART_HTML),
+  pv_view: page(VIEW_HTML),
+  pv_gl: page(GL_HTML),
   // V0.47: a folder preview; the layout test serves web/test/fixtures/preview-site here (with the host's CSP).
   pv_site: "/api/previews/pv_site/index.html",
 };

@@ -178,19 +178,29 @@
 .fs.phone.open{padding-bottom:8px}
 .fs.phone .fs-sum{height:44px;font-size:var(--fs-13);line-height:18px}
 .fs.phone .fs-x{width:44px;height:44px;font-size:18px /* glyph */}
-.pv-full{position:fixed;inset:0;z-index:45;overscroll-behavior:contain;display:flex;flex-direction:column;background:#05080b;color:#f6f7f8;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.pv-fh{flex:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 4px 0 16px;min-width:0}
-.pv-ft{flex:1;min-width:0;font:var(--tm-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pv-fn{flex:none;font:var(--t-mono);opacity:.8}
-.pv-x{flex:none;width:44px;height:44px;border-radius:var(--ui-radius-pill);font-size:24px /* glyph */;line-height:44px;text-align:center;color:#f6f7f8}
-.pv-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:zoom-in}
+/* V0.viewer-zoom: every full-screen viewer (an image, a document, a text file, an HTML page, the live view) has this one
+   bar, in the theme: title, count, zoom (− 100 % +), its own buttons, Close. Pictures sit on a dark stage under it. */
+.pv-full{position:fixed;inset:0;z-index:45;overscroll-behavior:contain;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.vw-bar{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:0 4px 0 16px;min-width:0;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line)}
+.vw-bar .pv-ft{flex:1;min-width:0;font:var(--tm-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vw-bar .pv-fn{flex:none;margin:0 6px;font:var(--t-mono);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.vw-zoom{flex:none;display:flex;align-items:center}
+.vw-zoom .fz-in,.vw-zoom .fz-out{flex:none;width:40px;height:44px;border-radius:var(--ui-radius-pill);font-size:var(--fs-20);line-height:44px;text-align:center}
+.vw-zoom .fz-reset{flex:none;min-width:60px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-mono);font-weight:500;line-height:30px;text-align:center;font-variant-numeric:tabular-nums}
+.vw-bar button:disabled{opacity:.35}
+.pv-x{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:var(--ui-radius-pill);font-size:24px /* glyph */;line-height:44px;text-align:center;color:var(--ink)}
+@media (hover:hover){.vw-bar button:not(:disabled):hover,.vw-bar a.pv-x:hover{background:var(--sunken)}}
+/* a finger pinches, so −/+ stay off the phone's bar and its room goes to the title; the zoom shows only while zoomed, as
+   the way back to fit (touch: no hover, a narrow bar) */
+@media (pointer:coarse){.vw-zoom .fz-in,.vw-zoom .fz-out{display:none}.vw-zoom:not(.zoomed){display:none}.vw-zoom .fz-reset{margin:0 4px}}
+.pv-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:zoom-in;background:#05080b}
 .pv-stage.zoomed{cursor:grab}
 .pv-stage.doc{touch-action:auto;cursor:default}
 .pv-doc{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .pv-stage img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none}
 .pv-nav{position:absolute;top:50%;width:44px;height:64px;margin-top:-32px;border-radius:var(--ui-radius-s);background:rgba(255,255,255,.12);color:#fff;font-size:28px /* glyph */}
 .pv-nav.l{left:8px}.pv-nav.r{right:8px}
-.pv-fc{flex:none;padding:10px 16px 14px;font:var(--t-body);opacity:.9}
+.pv-fc{flex:none;padding:10px 16px 14px;font:var(--t-body);color:var(--ink-muted)}
 
 /* Calm tool output (SPEC V0.21): folded groups, rows with details on demand, quiet machine lines. */
 .tl{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;align-items:center;height:28px;padding:0 12px;font:var(--t-copy);color:var(--ink-muted);cursor:pointer;min-width:0}
@@ -233,15 +243,13 @@
 
 
 /* V0.message-links-files: a file path the thread's host has is a link; the file viewer shows text in the theme
-   (the image viewer's layer, which is dark for pictures). */
+   (V0.viewer-zoom: the viewers' one bar over it). */
 .md .md-path.on{color:var(--harbour);cursor:pointer;text-decoration:underline;text-decoration-color:var(--harbour-border);text-underline-offset:2px}
 .md .md-path.on:hover{text-decoration-color:currentColor}
 .md .md-path.on:focus-visible{outline:2px solid var(--harbour);outline-offset:1px;border-radius:3px}
-.pv-full.fv{background:var(--surface);color:var(--ink)}
-.fv .pv-x{color:var(--ink)}
-.fv .pv-fh{border-bottom:1px solid var(--line)}
 /* the folder shortens from its start, the name and line never */
-.fv-path{display:flex;font-family:var(--mono);font-size:var(--fs-13)}
+.fv .pv-ft{display:flex}
+.fv-path{display:flex;min-width:0;max-width:100%;font-family:var(--mono);font-size:var(--fs-13)}
 .fv-dir{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;unicode-bidi:plaintext;color:var(--ink-muted)}
 .fv-name{flex:none}
 .fv .fv-cp{flex:none;opacity:1;font-size:var(--fs-12);line-height:20px;padding:4px 10px}
