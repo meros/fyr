@@ -223,10 +223,20 @@ func (f *Front) load(l *link, st map[string]any) {
 	l.raw = raw
 	f.rearmPendingLocked(l, time.Now())
 	l.dirty = true
+	// V0.front-project-rev: as for threads, a newer copy of a project taken
+	// from the live stream meanwhile is kept over the snapshot's.
+	olds := make(map[any]map[string]any, len(l.projects))
+	for _, p := range l.projects {
+		olds[p["id"]] = p
+	}
 	l.projects = nil
 	ps, _ := st["projects"].([]any)
 	for _, x := range ps {
 		if p, ok := x.(map[string]any); ok {
+			if old := olds[p["id"]]; old != nil && revOf(old) > revOf(p) {
+				l.projects = append(l.projects, old)
+				continue
+			}
 			l.projects = append(l.projects, f.stampProject(l, p))
 		}
 	}
@@ -298,11 +308,25 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			return
 		}
 		sp := f.stampProject(l, p)
-		replaced := false
+		replaced, stale := false, false
 		for i, x := range l.projects {
 			if x["id"] == sp["id"] {
-				l.projects[i], replaced = sp, true
+				// V0.front-project-rev: the host builds a project's frame
+				// after its write lets go of the engine, so two writes at
+				// once can send their copies in the wrong order. Each copy
+				// carries the rev it was read at; the higher one is kept, as
+				// the client does (#42) and take does for threads.
+				if revOf(x) > revOf(sp) {
+					stale = true
+				} else {
+					l.projects[i] = sp
+				}
+				replaced = true
 			}
+		}
+		if stale {
+			f.mu.Unlock()
+			return
 		}
 		if !replaced {
 			l.projects = append([]map[string]any{sp}, l.projects...)
