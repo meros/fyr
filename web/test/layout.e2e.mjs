@@ -7793,6 +7793,7 @@ for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) sect
     }
   };
   const COVERS = (sel) => `(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; const r = el.getBoundingClientRect(); return r.left <= 0.5 && r.top <= 0.5 && Math.abs(r.width - innerWidth) <= 1 && Math.abs(r.height - innerHeight) <= 1; })()`;
+  const LOG = async () => JSON.stringify(await evaluate(`window.__fsLog ?? null`));
   const STATE = `({ url: location.search, fs: !!document.fullscreenElement, viewer: !!document.querySelector('.pv-full'), card: !!document.querySelector('.pv.isfs'), lv: !!document.querySelector('.lv.isfs') })`;
   const leave = async (how, closeSel) => {
     if (how === "Escape") await key("Escape");
@@ -7808,6 +7809,9 @@ try {
     await navigate(`${origin}/${url}`, ready);
   }
   await shot(`v0165-thread-${front}.png`);
+  // V0.fs-flake-log: the section's events, in order, for a failure that could not be made again (fullscreenchange,
+  // popstate, pushState, keys, presses and their targets). A failed check below quotes them.
+  await evaluate(`(() => { const L = window.__fsLog = []; const t0 = performance.now(); const log = (s) => L.push(Math.round(performance.now() - t0) + ' ' + s); document.addEventListener('fullscreenchange', () => log('fsc ' + (document.fullscreenElement?.className ?? 'null')), true); document.addEventListener('fullscreenerror', () => log('fserr'), true); addEventListener('popstate', () => log('pop ' + JSON.stringify(history.state?.fs ?? null)), true); addEventListener('keydown', (e) => log('key ' + e.key), true); addEventListener('click', (e) => log('click ' + (e.target.className ?? '')), true); addEventListener('mousedown', (e) => log('down ' + e.clientX + ',' + e.clientY + ' ' + (e.target.className ?? '')), true); const ps = history.pushState; history.pushState = function (st, ...a) { log('push ' + JSON.stringify(st?.fs ?? null)); return ps.call(this, st, ...a); }; addEventListener('resize', () => log('resize ' + innerWidth + 'x' + innerHeight), true); return true; })()`);
   const cards = await evaluate(`[...document.querySelectorAll('.pv')].map((c) => ({ kind: c.classList.contains('html') ? 'html' : 'image', fs: !!c.querySelector('.pv-fs') }))`);
   check(cards.length > 0 && cards.every((c) => c.fs), `${ctx}: a preview card has no Full screen button (${JSON.stringify(cards)})`);
   // V0.download-assets: an image's card has Download beside Full screen, the same size; an HTML page has none.
@@ -7818,7 +7822,7 @@ try {
     await press(".pv.image .pv-fs");
     await waitFor(COVERS(".pv-full"), { soft: true });
     const inn = await evaluate(`({ covers: ${COVERS(".pv-full")}, ...${STATE} })`);
-    check(inn.covers, `${ctx}: the image viewer does not cover the screen (${JSON.stringify(inn)})`);
+    check(inn.covers, `${ctx}: the image viewer does not cover the screen (${JSON.stringify(inn)}) (events ${await LOG()})`);
     if (!phone) check(inn.fs, `${ctx}: the image viewer did not use the Fullscreen API on the desktop (${JSON.stringify(inn)})`);
     if (how === "Escape") {
       await shot(`v0165-image-full-${front}.png`);
@@ -7829,14 +7833,14 @@ try {
     await waitFor(`!document.querySelector('.pv-full') && !document.fullscreenElement`, { soft: true });
     await settle();
     const out = await evaluate(STATE);
-    check(!out.viewer && !out.fs && /open=t_w3/.test(out.url), `${ctx}: ${how} did not leave the image viewer for the thread (${JSON.stringify(out)})`);
+    check(!out.viewer && !out.fs && /open=t_w3/.test(out.url), `${ctx}: ${how} did not leave the image viewer for the thread (${JSON.stringify(out)}) (events ${await LOG()})`);
   }
   // 2. An HTML preview fills the screen in place, with zoom steps that scale its page, and leaves by each way.
   for (const how of ["Escape", "Close", "Back"]) {
     await press(".pv.html .pv-fs");
     await waitFor(COVERS(".pv.isfs"), { soft: true });
     const inn = await evaluate(`({ covers: ${COVERS(".pv.isfs")}, frame: Math.round(document.querySelector('.pv.isfs iframe')?.getBoundingClientRect().height ?? 0), ...${STATE} })`);
-    check(inn.covers && inn.frame > hh * 0.6, `${ctx}: the HTML preview does not fill the screen (${JSON.stringify(inn)})`);
+    check(inn.covers && inn.frame > hh * 0.6, `${ctx}: the HTML preview does not fill the screen (${JSON.stringify(inn)}) (events ${await LOG()})`);
     if (how === "Escape") {
       await press(".pv.isfs .fz-in");
       await waitFor(`/scale\\(1\\.25\\)/.test(document.querySelector('.pv.isfs iframe')?.style.transform ?? '')`, { soft: true });
@@ -7848,14 +7852,14 @@ try {
     await waitFor(`!document.querySelector('.pv.isfs') && !document.fullscreenElement`, { soft: true });
     await settle();
     const out = await evaluate(STATE);
-    check(!out.card && !out.fs && /open=t_w3/.test(out.url), `${ctx}: ${how} did not leave the HTML preview's full screen (${JSON.stringify(out)})`);
+    check(!out.card && !out.fs && /open=t_w3/.test(out.url), `${ctx}: ${how} did not leave the HTML preview's full screen (${JSON.stringify(out)}) (events ${await LOG()})`);
   }
   // 3. Without the Fullscreen API (iPhone Safari, the iOS PWA): the in-app layer still covers the screen.
   await evaluate(`Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get: () => false }); true`);
   await press(".pv.html .pv-fs");
   await waitFor(COVERS(".pv.isfs"), { soft: true });
   const noApi = await evaluate(`({ covers: ${COVERS(".pv.isfs")}, ...${STATE} })`);
-  check(noApi.covers && !noApi.fs, `${ctx}: without the Fullscreen API the HTML preview does not cover the screen (${JSON.stringify(noApi)})`);
+  check(noApi.covers && !noApi.fs, `${ctx}: without the Fullscreen API the HTML preview does not cover the screen (${JSON.stringify(noApi)}) (events ${await LOG()})`);
   await evaluate(`history.back()`);
   await waitFor(`!document.querySelector('.pv.isfs')`, { soft: true });
   // As after every other leave above: the card returns to its place in the thread and the layout moves for a few
