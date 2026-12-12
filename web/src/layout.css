@@ -35,8 +35,8 @@
 .sqn.pin{background:transparent;border:1px solid var(--line)}
 .sqp{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:10px;align-items:center;min-height:32px;padding:4px 8px;font:var(--t-meta);color:var(--ink-muted)}
 .sqp.m{min-height:44px;padding:4px 16px}
-.sqp .sqk{font:var(--t-mono-s);color:var(--ink-faint)}
-.sqhn{padding:6px 8px 2px;font:var(--t-mono-s);font-weight:500;color:var(--ink-faint)}
+.sqp .sqk{font:var(--t-mono-s);color:var(--ink-muted)}
+.sqhn{padding:6px 8px 2px;font:var(--t-mono-s);font-weight:500;color:var(--ink-muted)}
 .sqhn.m{padding:8px 16px 2px}
 .sqwhy{padding:2px 8px 4px;font-size:var(--fs-12);line-height:16px;color:var(--ink-muted)}
 .sqwhy.m{padding:2px 16px 6px;font-size:var(--fs-13)}
@@ -69,7 +69,7 @@
 .runc-cmd{margin:0;padding:8px 10px;border-radius:var(--ui-radius-xs);background:var(--sunken);font:var(--t-mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;overflow:hidden}
 .runc-cmd.cut{cursor:pointer}
 .runc-cmd.cut:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
-.runc-dir{font:var(--t-mono);color:var(--ink-faint);overflow-wrap:anywhere}
+.runc-dir{font:var(--t-mono);color:var(--ink-muted);overflow-wrap:anywhere}
 .runc-root{font:var(--t-meta);color:var(--ink-muted)}
 .runc-root.no{color:var(--beam-ink);background:var(--beam-wash);padding:6px 8px;border-radius:var(--ui-radius-xs)}
 .runc-o{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -100,7 +100,7 @@
 .g-hatch{fill:var(--beam)}
 .g-frozen{stroke:var(--beam-mark);stroke-width:.75}
 .g-n{font:var(--t-mono);font-weight:600;fill:var(--on-beam);paint-order:stroke;stroke:var(--beam);stroke-width:2px}
-.g-tick{font:var(--t-micro);font-weight:400;fill:var(--ink-faint)}
+.g-tick{font:var(--t-micro);font-weight:400;fill:var(--ink-muted)}
 .g-names{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:var(--fs-12);color:var(--ink-muted)}
 .g-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--harbour);margin-right:2px}
 .g-dot.live{background:var(--beam)}
@@ -172,7 +172,7 @@
 .hmw{font:var(--t-readout);color:var(--ink);overflow-wrap:anywhere}
 .hmn{display:flex;align-items:center;gap:4px;min-width:0;font:var(--t-micro);font-family:var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hostc .hmark{margin-left:-4px}
-.hmr{display:grid;grid-template-columns:17px minmax(8px,1fr) auto;align-items:center;column-gap:4px;font:var(--t-readout);color:var(--ink-faint);cursor:default;font-variant-numeric:tabular-nums}
+.hmr{display:grid;grid-template-columns:17px minmax(8px,1fr) auto;align-items:center;column-gap:4px;font:var(--t-readout);color:var(--ink-muted);cursor:default;font-variant-numeric:tabular-nums}
 .hmb{display:flex;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .hmb i{display:block;flex:none;height:100%}
 .hmr.ld .hmb i{background:var(--lv)}
@@ -180,13 +180,13 @@
 .hmr.job .hmb i.und{background:repeating-linear-gradient(135deg,var(--lv) 0 2px,var(--line-strong) 2px 4px)}
 .hmv{color:var(--ink-muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hmv em{font-style:normal}
-.hmo{font:var(--t-readout);color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.hmo{font:var(--t-readout);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .rail .rmid{padding:0 4px;gap:10px}
 .rail .rmid::-webkit-scrollbar{display:none}
 .rail .rmid>.rld{flex-direction:column;align-items:center;gap:8px}
 .rail .rmid .rldw{align-items:center}
 .rail .rmid .rldr{align-items:center;gap:0;min-width:0}
-.hmr .hmk{color:var(--ink-faint);font-weight:400}
+.hmr .hmk{color:var(--ink-muted);font-weight:400}
 
 /* Amendment 1 of decision 0030: a host's link line under its state line. */
 .set .hlink { display: block; opacity: .75; }
@@ -329,7 +329,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-day{margin:0;font:var(--t-title);color:var(--ink)}
 .st-day .tnum{color:var(--ink-muted);font-weight:500}
 .st-blk{margin-bottom:24px}
-.st-bh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font:var(--t-badge);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}
+.st-bh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font:var(--t-badge);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-muted)}
 .st-more{font:var(--t-meta-strong);letter-spacing:0;text-transform:none;color:var(--harbour)}
 .st-more:hover{text-decoration:underline}
 .st-k{font-weight:500}
@@ -385,11 +385,11 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-num{display:flex;flex-direction:column;min-width:0;padding:8px 12px;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s)}
 .st-num b{font:var(--t-title);color:var(--ink)}
 .st-num span{color:var(--ink-muted);font-size:var(--fs-12)}
-.st-num small{color:var(--ink-faint);font-size:var(--fs-11)}
+.st-num small{color:var(--ink-muted);font-size:var(--fs-11)}
 .st-chart{position:relative;padding:0;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden;touch-action:pan-y}
 .st-chart svg{display:block}
 .st-grid{stroke:var(--line);stroke-width:1}
-.st-ax{font:var(--t-micro);font-weight:400;fill:var(--ink-faint);font-variant-numeric:tabular-nums}
+.st-ax{font:var(--t-micro);font-weight:400;fill:var(--ink-muted);font-variant-numeric:tabular-nums}
 .st-area{fill:var(--harbour);opacity:.14}
 .st-ln{fill:none;stroke:var(--harbour);stroke-width:2;stroke-linejoin:round}
 .st-now{fill:var(--harbour);stroke:var(--raised);stroke-width:2}
@@ -401,11 +401,11 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-sys{flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 36px;border-top:1px solid var(--line);background:var(--surface);color:var(--ink-muted);font-size:var(--fs-12)}
 .st-sysr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;min-width:0}
 .st-sysr.st-hosts{align-items:flex-start;gap:8px 24px}
-.st-sysr.st-meta2{color:var(--ink-faint);font-size:var(--fs-11)}
+.st-sysr.st-meta2{color:var(--ink-muted);font-size:var(--fs-11)}
 .st-host .hm{width:132px}
 .st-q{min-width:0}
 .st-ver{min-width:0;font-variant-numeric:tabular-nums}
-.st-keys{display:flex;gap:10px;margin-left:auto;color:var(--ink-faint);font-size:var(--fs-11)}
+.st-keys{display:flex;gap:10px;margin-left:auto;color:var(--ink-muted);font-size:var(--fs-11)}
 .home.phone .st-body{padding:16px;max-width:none}
 .home.phone .st-day{font-size:var(--fs-20);line-height:28px}
 .home.phone .st-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -446,14 +446,14 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lclist li{display:flex;flex-wrap:wrap;column-gap:8px;min-width:0;font:var(--t-meta)}
 .lclist li .lcval{min-width:0;overflow-wrap:anywhere}
 .lclist li.hot .lcval,.lcsec dd.hot .lcval{color:var(--ink);font-weight:600}
-.lcsec h4{margin:0;font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
+.lcsec h4{margin:0;font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
 .lcsec dl{margin:0;display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);column-gap:12px;row-gap:4px}
 /* a label wraps only past 45 % of the card (a provider's long window name); a short one stays on one line */
 .lcsec dt{font:var(--t-meta);color:var(--ink-muted);min-width:0;overflow-wrap:anywhere}
 .lcsec dd{margin:0;display:flex;flex-wrap:wrap;column-gap:8px;min-width:0;font:var(--t-meta)}
 .lcval{color:var(--ink);font-variant-numeric:tabular-nums}
-.lcn{color:var(--ink-faint);font-variant-numeric:tabular-nums}
-.lcsrc{margin:0;font:var(--t-tiny);color:var(--ink-faint)}
+.lcn{color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.lcsrc{margin:0;font:var(--t-tiny);color:var(--ink-muted)}
 /* V0.popover-place: the popover. The outer box is placed (card-ui.tsx HoverCard) and carries the nub; the inner one
    scrolls when the room on its side is short. The nub is a square turned 45°, half outside the edge that faces the anchor. */
 .lcpop{position:fixed;z-index:60;width:340px;max-width:calc(100vw - 16px);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);pointer-events:none}
@@ -497,7 +497,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 @keyframes ftip-in{from{opacity:0;translate:var(--ftip-dx,0) var(--ftip-dy,0)}to{opacity:1;translate:0 0}}
 .ftip[data-side=right]{--ftip-dx:-3px}
 @media (forced-colors:active){.ftip-in{border:1px solid CanvasText}}
-.lcpop .lcf{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line);font:var(--t-tiny);color:var(--ink-faint)}
+.lcpop .lcf{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line);font:var(--t-tiny);color:var(--ink-muted)}
 .rail .rldr:focus-visible{outline:2px solid var(--harbour);outline-offset:2px;border-radius:var(--ui-radius-xs)}
 /* V0.next-step-dock: a Run card in the dock above the composer, short; the full card points to it while it waits */
 .dockrun .ab{gap:8px}

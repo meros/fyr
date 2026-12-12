@@ -2038,7 +2038,7 @@ type HoursBody = {
   - Red (`signal`) means something failed and needs the owner; it is never a level of a readout. Load, CPU and quota are neutral at every level: a bar's length is the reading, and when the load changes an outcome, words say what ("busy · jobs about 3× slower", "1 job waits"). A count on the rail other than Yours (Settings, Changes) is neutral, and counts only what needs the owner. The phone's header shows the connection only while it is not live and the load only while it is news (V0.calm-chrome).
   - Light and dark themes.
   - No module styles.
-  - Text never uses `ink-faint`.
+  - Text never uses `ink-faint`: it is for icons and dividers only, and text takes `ink-muted` or `ink` (V0.ink-faint-text; `web/test/ink-faint.test.ts` holds every stylesheet to it, with a list of the marks that may use it).
 - **U10. Speed.** An inbox Action shows its result within 100 ms, as an optimistic update. A thread with 10,000 events opens within 300 ms.
 - **U11. Clearing work.** The section `seen` starts with a group "PR merged". `Shift+E` settles a group or the selection with one toast and one undo. "Settle when done" is its own action (V0.203).
 - **U12. Explainable order.** Every row's position can be explained from its reason.

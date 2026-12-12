@@ -11,14 +11,14 @@
 /* V0.settings-ia: the nav's two groups, each under a small caption */
 .stn-g{display:flex;flex-direction:column;gap:2px;min-width:0}
 .stn-g+.stn-g{margin-top:10px}
-.stn-cap{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint);padding:2px 10px}
+.stn-cap{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);padding:2px 10px}
 .stn-i{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:6px 10px;border-radius:var(--ui-radius-s);min-height:40px;text-align:left;min-width:0}
 .stn-i:hover{background:var(--sunken)}
 .stn-i.on{background:var(--raised);box-shadow:0 0 0 1px var(--line)}
 .stn-i:focus-visible{outline:2px solid var(--harbour);outline-offset:-2px}
 .stn-t{font:var(--t-label);color:var(--ink)}
 .stn-s{grid-column:1;font:var(--t-meta);color:var(--ink-muted);min-height:16px;overflow-wrap:anywhere} /* empty until its data is there; the row keeps its height */
-.stn-a{grid-row:1/span 2;grid-column:2;display:flex;align-items:center;gap:6px;color:var(--ink-faint)}
+.stn-a{grid-row:1/span 2;grid-column:2;display:flex;align-items:center;gap:6px;color:var(--ink-muted)}
 .chev{font:400 18px/1 var(--ui);color:var(--ink-faint)}
 /* V0.settings-calm: a page's groups are sections, 24 apart (Space and shape: 16 inside a card, 24 between sections);
    the lede sits 8 under the heading, a sub-heading 24 under what is above it and 12 over its group. */
@@ -65,7 +65,6 @@ a.lnk:hover{text-decoration:underline}
 .hpart{display:flex;flex-direction:column;gap:16px;min-width:0}
 .hpart-h{margin:-6px 0 -4px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;font:var(--t-heading);min-width:0;overflow-wrap:anywhere}
 .hpart-s{font:var(--t-copy);color:var(--ink-muted)}
-.hpart.off .hpart-s{color:var(--ink-faint)}
 /* V0.host-tabs: one shared tabbed host switcher for Settings, linked projects, load sheet, and HostField pickers.
    flex:none: the strip scrolls sideways (overflow-x:auto), which makes a flex item's automatic minimum height 0, so
    inside the scrolling .stp column it shrank to its 1px border and the switcher was invisible (V0.host-tabs-visible). */
@@ -74,11 +73,12 @@ a.lnk:hover{text-decoration:underline}
 .htab{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:0;background:none;color:var(--ink-muted);font:var(--t-label);white-space:nowrap;cursor:pointer}
 .htab:hover{color:var(--ink)}
 .htab.on{color:var(--ink)}
-.htab.off{color:var(--ink-faint)}
+/* offline: the host's mark greys out (the label stays ink-muted, SPEC U9), and a selected one stays muted */
+.htab.off .hmark{filter:grayscale(1);opacity:.55}
 .htab.off.on{color:var(--ink-muted)}
 .htab:focus-visible{outline:2px solid var(--harbour);outline-offset:-2px;border-radius:var(--ui-radius-xs)}
 .htab-n{font-size:var(--fs-13)}
-.htab-m{font-size:var(--fs-11);color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.htab-m{font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .htab-b{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:var(--ui-radius-pill);background:var(--sunken);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong);font:var(--t-caps);font-variant-numeric:tabular-nums}
 .stx .stp>.htabs{margin:-8px -20px 0;padding:0 16px}
 .stx .stp .pedit>.htabs{margin:-8px 0 0}
@@ -116,7 +116,7 @@ a.lnk:hover{text-decoration:underline}
 .sg.fold.row.shut:has(+.sg.fold.row.shut) .sg-row{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .sg.fold.row.shut+.sg.fold.row.shut .sg-row{border-top-left-radius:0;border-top-right-radius:0}
 @media (hover:hover){.sg.fold.row.shut .sg-row:hover{background:var(--sunken)}}
-.sg-sum{font-weight:400;color:var(--ink-faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-sum{font-weight:400;color:var(--ink-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg.shut{gap:0}
 .danger-z .sg-c{border-color:var(--signal-border)}
 /* a row: title and help text, the control at the end */
@@ -234,17 +234,17 @@ label.sr{cursor:pointer}
 .star{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:var(--ui-radius-s);color:var(--ink-faint);font-size:var(--fs-16)}
 .star[aria-pressed="true"]{color:var(--ink)}
 /* V0.120: the model chooser. On and Off are parts of one card; an off model reads fainter; New, Gone and Added by hand are marks */
-.sg-sub{padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--line);font:var(--t-badge);letter-spacing:.03em;text-transform:uppercase;color:var(--ink-faint)}
-.sr.off .sr-t,.sr.off .sr-d{color:var(--ink-faint)}
+.sg-sub{padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--line);font:var(--t-badge);letter-spacing:.03em;text-transform:uppercase;color:var(--ink-muted)}
+.sr.off .sr-t{color:var(--ink-muted)}
 .tag{font:var(--t-badge);padding:1px 6px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink-muted);margin-left:6px;white-space:nowrap;vertical-align:1px}
 .tag.new{background:var(--harbour-wash);color:var(--harbour)}
 .tag.gone{background:none;box-shadow:inset 0 0 0 1px var(--line-strong)}
 .models .mid{display:block;overflow-wrap:anywhere} /* long ids wrap; nothing is cut */
 .models .sr-t{overflow-wrap:anywhere}
-.sg-h .mchk{color:var(--ink-faint);white-space:nowrap}
+.sg-h .mchk{color:var(--ink-muted);white-space:nowrap}
 .models .sg-h{flex-wrap:wrap;row-gap:0}
 .models .sg-h .end{flex-wrap:wrap;justify-content:flex-end}
-.sg-h .lnk:disabled{color:var(--ink-faint)}
+.sg-h .lnk:disabled{color:var(--ink-muted)}
 /* V0.121: the Projects page in the owner's order: a grip before each row on the desktop, ↑ and ↓ in the phone's mode */
 .pli.g{grid-template-columns:20px minmax(0,1fr);gap:4px;padding:0 10px 0 4px}
 .pli.g .plb{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:6px 0;text-align:left;min-width:0}
@@ -346,9 +346,9 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .set.phone .ug-qab{min-height:44px} /* touch */
 .ug-qab:hover .sr-t{color:var(--harbour);text-decoration:underline;text-underline-offset:2px}
 .ug-qab:focus-visible{outline:2px solid var(--harbour);outline-offset:2px;border-radius:var(--ui-radius-xs)}
-.ug-qam{display:inline-flex;align-items:center;gap:8px;font:var(--t-meta);color:var(--ink-faint);flex-wrap:wrap;min-width:0;max-width:100%}
+.ug-qam{display:inline-flex;align-items:center;gap:8px;font:var(--t-meta);color:var(--ink-muted);flex-wrap:wrap;min-width:0;max-width:100%}
 .ug-qbal{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.ug-qage{color:var(--ink-faint)}
+.ug-qage{color:var(--ink-muted)}
 .ug-qws{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ug-qw{display:flex;flex-direction:column;gap:4px;min-width:0}
 /* 3-column grid keeps the % pinned at top-right even when pace text wraps on narrow phones */
@@ -371,7 +371,7 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .ug-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border-bottom:1px solid var(--line);min-width:0}
 .ug-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-right:1px solid var(--line);min-width:0}
 .ug-kpi:last-child{border-right:0}
-.ug-kl{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
+.ug-kl{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
 .ug-kv{font-size:var(--fs-17);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ug-ks{font:var(--t-tiny);color:var(--ink-muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .set.phone .ug-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -382,7 +382,7 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 /* Token mix stacked bar + compact legend */
 .ug-mix{display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);min-width:0}
 .ug-mixh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.ug-mixt{font:var(--t-tiny);color:var(--ink-faint)}
+.ug-mixt{font:var(--t-tiny);color:var(--ink-muted)}
 .ug-mixb{display:flex;gap:2px;height:6px;border-radius:var(--ui-radius-pill);overflow:hidden;background:var(--sunken)}
 .ug-mixb i{display:block;height:100%}
 .ug-mixl{display:flex;flex-wrap:wrap;gap:4px 14px;font:var(--t-tiny);color:var(--ink-muted)}
@@ -409,7 +409,7 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .ug-chart .ug-days{padding:0}
 .ug-day.now i{opacity:.55}
 .ug-day.now:hover i,.ug-day.now.act i{opacity:1}
-.ug-ticks{position:relative;height:16px;margin-top:4px;font-size:var(--fs-11);color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.ug-ticks{position:relative;height:16px;margin-top:4px;font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .ug-ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .ug-ticks span.first{transform:none}
 .ug-ticks span.last{transform:translateX(-100%)}
@@ -425,7 +425,7 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 /* Breakdown & overhead rows */
 .ug-rt{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .ug-rt .bdhost{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.ug-sh{font-size:var(--fs-11);color:var(--ink-faint);font-variant-numeric:tabular-nums;flex:none}
+.ug-sh{font-size:var(--fs-11);color:var(--ink-muted);font-variant-numeric:tabular-nums;flex:none}
 .ug-r .sr-d{display:block}
 .ug-r .sr-e{flex:0 1 auto;max-width:45%;min-width:0}
 .ug-rd{display:block;font-variant-numeric:tabular-nums}
@@ -453,7 +453,7 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .set.phone .hjump{margin:-4px 0 -4px}
 .set.phone .hj{height:44px;padding:0 10px;font-size:var(--fs-14)} /* touch */
 /* a caption inside a section, over the groups that belong together ("Running now", "Rules") */
-.ssec-cap{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint);padding:0 2px;margin-bottom:-8px}
+.ssec-cap{font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);padding:0 2px;margin-bottom:-8px}
 .set.phone .ssec-cap{font-size:var(--fs-12)}
 /* a folded header whose line reports something wrong now */
 .sg-sum.bad{color:var(--signal-ink)}

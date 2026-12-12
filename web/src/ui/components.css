@@ -78,7 +78,7 @@
 .ui-btn.primary:disabled {
   opacity: 0.72;
   background: var(--ui-sunken);
-  color: var(--ui-ink-faint);
+  color: var(--ui-ink-muted);
   border-color: var(--ui-line);
   box-shadow: var(--ui-shadow-well);
 }
@@ -417,7 +417,7 @@
 .ui-select { height: 32px; }
 .ui-textarea { min-height: 84px; resize: vertical; }
 .ui-input::placeholder,
-.ui-textarea::placeholder { color: var(--ui-ink-faint); opacity: 1; }
+.ui-textarea::placeholder { color: var(--ui-ink-muted); opacity: 1; }
 .ui-input:focus,
 .ui-select:focus,
 .ui-textarea:focus {
@@ -590,7 +590,7 @@
   font: var(--t-caps);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ui-ink-faint);
+  color: var(--ui-ink-muted);
 }
 .ui-sec.attention { color: var(--ui-beam-ink); }
 .ui-sec-btn {
@@ -633,7 +633,7 @@
 .ui-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ui-row-title { font: var(--t-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-row-sub { font: var(--t-meta); color: var(--ui-ink-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ui-row-end { flex: none; display: flex; align-items: center; gap: 6px; font: var(--t-mono-s); font-weight: 500; color: var(--ui-ink-faint); }
+.ui-row-end { flex: none; display: flex; align-items: center; gap: 6px; font: var(--t-mono-s); font-weight: 500; color: var(--ui-ink-muted); }
 
 .ui-meter {
   display: flex;
@@ -720,7 +720,7 @@
   border: var(--ui-border-w) solid var(--ui-line);
   font: var(--t-mono-s); font-weight: 600;
 }
-.ui-stage { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-ink-faint); }
+.ui-stage { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-ink-muted); }
 .ui-stage.done { color: var(--ui-ok); }
 .ui-stage.now { color: var(--ui-beam-ink); }
 .ui-stage.fail { color: var(--ui-err); }
@@ -1080,7 +1080,7 @@
   transition: transform 0.14s var(--ui-spring), box-shadow 0.14s ease, background-color 0.14s ease;
 }
 .ui-badge.hft:hover { border-color: var(--ui-line-strong); filter: none; }
-.ui-badge.hft.off { background: var(--ui-sunken); border-color: var(--ui-line); color: var(--ui-ink-faint); box-shadow: var(--ui-shadow-well); }
+.ui-badge.hft.off { background: var(--ui-sunken); border-color: var(--ui-line); color: var(--ui-ink-muted); box-shadow: var(--ui-shadow-well); }
 .m-screen .ui-badge.hft { height: 36px; min-height: 36px; padding: 0 12px 0 8px; font-size: var(--fs-13); }
 /* V0.lens-quiet: the project filter's one button, in the themed control's look */
 .pfb {
