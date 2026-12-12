@@ -102,7 +102,7 @@ export function useFrameFullscreen(box: { current: HTMLElement | null }, frame: 
     setOn(true);
   };
   const frameStyle = (inline?: Record<string, string>) => (on ? z.style : inline);
-  return { on, enter, leave, zoom: z.control, frameStyle, onFrameLoad: z.onLoad };
+  return { on, enter, leave, zoom: z.control, frameStyle, onFrameLoad: z.onLoad, zoomReady: z.ready };
 }
 
 /** The bar over a full-screen page: the viewers' one bar (V0.viewer-zoom). */
@@ -176,6 +176,7 @@ export function PreviewCardView({ card, all }: { card: PreviewCard; all: Preview
               loading="lazy"
               title={title}
               style={fs.frameStyle({ height: `${h}px` })}
+              data-zoom={fs.zoomReady}
               onLoad={fs.onFrameLoad}
             />
           </div>
@@ -368,6 +369,7 @@ export function PreviewViewer() {
             allow={c.frame === "html" ? FRAME_ALLOW : undefined}
             style={c.frame === "html" ? docZoom.style : undefined}
             onLoad={c.frame === "html" ? docZoom.onLoad : undefined}
+            data-zoom={c.frame === "html" ? docZoom.ready : undefined}
           />
         ) : (
           <img

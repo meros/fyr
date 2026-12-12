@@ -7995,6 +7995,8 @@ try {
   await go("?mock=1&open=t_w3", phone ? "!!document.querySelector('.m-app .pv.html iframe')" : "!!document.querySelector('.th .pv.html iframe')");
   await evaluate(`document.querySelector('.pv.html .pv-fs')?.click()`);
   await waitFor(`${FSCALE} === 1`, { what: "the HTML preview full screen" });
+  // the page (a lazy frame) has loaded and its zoom script has run: before that there is nothing to pinch
+  await waitFor(`document.querySelector('.pv.isfs iframe')?.dataset.zoom === 'ready'`, { what: "the page's zoom script" });
   await settle();
   const bar = await evaluate(`({ plus: ${SHOWN(".pv.isfs .fz-in")}, minus: ${SHOWN(".pv.isfs .fz-out")}, reset: ${SHOWN(".pv.isfs .fz-reset")}, close: ${SHOWN(".pv.isfs .fz-x")} })`);
   check(bar.close && (phone ? !bar.plus && !bar.minus && !bar.reset : bar.plus && bar.minus && bar.reset), `${ctx}: the bar's zoom at fit (${JSON.stringify(bar)})`);
@@ -8002,9 +8004,11 @@ try {
   const LAYOUT = `({ fw: document.querySelector('.pv.isfs iframe')?.offsetWidth ?? 0, sw: document.querySelector('.pv.isfs .fzw')?.clientWidth ?? -1 })`;
   if (phone) {
     // The pinch lands in the sandboxed page; its zoom script tells the viewer.
+    // the page's messages, so a failure says how far the pinch got
+    await evaluate(`(window.__zm = [], addEventListener('message', (e) => e.data?.fyrZoom && __zm.push(e.data.t + (e.data.start ? '!' : ''))), true)`);
     await send("Input.synthesizePinchGesture", { x: cx, y: cy, scaleFactor: 2.2, relativeSpeed: 600, gestureSourceType: "touch" });
     await waitFor(`${FSCALE} > 1.3`, { soft: true });
-    const r = { scale: await evaluate(FSCALE), page: await pageScale(send), ...(await evaluate(LAYOUT)), reset: await evaluate(SHOWN(".pv.isfs .fz-reset")) };
+    const r = { scale: await evaluate(FSCALE), page: await pageScale(send), ...(await evaluate(LAYOUT)), reset: await evaluate(SHOWN(".pv.isfs .fz-reset")), zm: await evaluate(`__zm.slice(0, 12).join(',') + ' n=' + __zm.length`) };
     check(r.scale > 1.3 && r.page === 1 && r.fw === r.sw && r.reset, `${ctx}: a pinch on the HTML page did not zoom its frame alone, with its layout, and show the way back (${JSON.stringify(r)})`);
     await shot(`viewer-zoom-html-${front}.png`);
     await evaluate(`document.querySelector('.pv.isfs .fz-reset')?.click()`);

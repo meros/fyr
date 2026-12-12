@@ -162,6 +162,7 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
             allowFullScreen
             title={v.headline || "Live view"}
             style={fs.frameStyle(full ? undefined : { height: `${viewHeight(reported, pane)}px` })}
+            data-zoom={fs.zoomReady}
             onLoad={() => {
               sendState();
               fs.onFrameLoad();

@@ -209,18 +209,25 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
   // another page in the same viewer (the next document) starts at fit
   useEffect(() => pzRef.current.reset(), [page]);
 
+  // The page's script says it is there once it runs (before or after full screen); every other message counts only
+  // while on.
+  const [ready, setReady] = useState(false);
+  const onRef = useRef(on);
+  onRef.current = on;
   useEffect(() => {
-    if (!on) return;
     const onMsg = (e: MessageEvent) => {
       const m = zoomMessage(e.source, frame.current?.contentWindow, e.data);
       if (!m) return;
+      if (m.t === "ready") {
+        setReady(true);
+        tellRef.current();
+        return;
+      }
+      if (!onRef.current) return;
       const z = pzRef.current;
       const g = z.geom();
       const at = (x: number, y: number) => frameToStage({ x, y }, z.ref.current, g.st);
       switch (m.t) {
-        case "ready":
-          tellRef.current();
-          break;
         case "pinch":
           // The anchor from where the fingers are on the page; the spread and the move from the screen, which does
           // not move with the page (the page's own coordinates do, under the fingers, as it zooms).
@@ -254,7 +261,7 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const v = pz.view;
   return {
@@ -262,6 +269,8 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
     control: pz.control(`${Math.round(v.scale * 100)} %`),
     /** the frame's style while on: the stage's size, scaled about its centre */
     style: { width: "100%", height: "100%", transform: `translate(${v.x}px, ${v.y}px) scale(${v.scale})`, transformOrigin: "50% 50%" } as Record<string, string>,
+    /** "ready" once the page's zoom script has run: a pinch on it zooms (the frame's data-zoom) */
+    ready: ready ? "ready" : undefined,
     /** tell a page that (re)loaded whether it zooms */
     onLoad: () => tellRef.current(),
   };
