@@ -8,13 +8,15 @@ import {
   decodeProjectGroups,
   deleteGroupAsk,
   groupPolicySummary,
-  inheritedPrioritySummary,
+  bySetting,
+  differences,
   inheritedProvidersSummary,
-  inheritedQuietSummary,
-  inheritedWithoutAskingSummary,
+  membersLine,
   overrideCount,
+  resetTargets,
   resolveProjectPolicy,
-  sectionOverridden,
+  scopeParts,
+  settingOf,
 } from "../src/project-groups.ts";
 import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
 import { handoverTargets, handoverTargetsForHost } from "../src/handover.ts";
@@ -65,8 +67,8 @@ test("Decision 0047: decodeProjectGroups drops tombstones, sorts by name, and su
     ["Acme", "Personal"],
   );
   assert.equal(groupPolicySummary(personal), "Settle · Auto-judge · High · Quiet hours");
-  assert.equal(groupPolicySummary(acme), "Strict");
-  assert.equal(groupPolicySummary({ id: "g_plain", name: "Plain" }), "Default settings");
+  assert.equal(groupPolicySummary(acme), "Listed providers only");
+  assert.equal(groupPolicySummary({ id: "g_plain", name: "Plain" }), "Nothing set");
 
   const gp = decodeGroupProviders({
     [acme.id]: { primary: [{ profile: "acme-work" }], strict: true },
@@ -166,10 +168,6 @@ test("Decision 0047: compact inheritance summaries, overrideCount, and Delete gr
   const gpPersonal: ProviderPolicy = { primary: [{ profile: "claude" }, { profile: "agy" }] };
   const pClean: Project = { id: "p1", name: "Blog", groupId: personal.id };
   assert.equal(overrideCount(pClean), 0);
-  assert.equal(sectionOverridden(pClean, "providers"), false);
-  assert.equal(sectionOverridden(pClean, "withoutAsking"), false);
-  assert.equal(sectionOverridden(pClean, "priority"), false);
-  assert.equal(sectionOverridden(pClean, "quiet"), false);
 
   const res = resolveProjectPolicy(pClean, personal, gpPersonal);
   assert.equal(res.priority, "high");
@@ -178,11 +176,7 @@ test("Decision 0047: compact inheritance summaries, overrideCount, and Delete gr
   assert.equal(res.providers.primary.length, 2);
 
   assert.equal(inheritedProvidersSummary(personal, res.providers, profiles), "From Personal: Claude A, Antigravity");
-  assert.equal(inheritedWithoutAskingSummary(personal), "From Personal: Settle, Auto-judge");
-  assert.equal(inheritedPrioritySummary(personal), "From Personal: High");
-  assert.equal(inheritedQuietSummary(personal), "From Personal: Weeknights 18:00–08:00");
-  assert.equal(inheritedQuietSummary(acme), "From Acme: Off");
-  assert.equal(inheritedProvidersSummary(acme, { primary: [], fallback: [], strict: true }, profiles), "From Acme: None on this host · Strict");
+  assert.equal(inheritedProvidersSummary(acme, { primary: [], fallback: [], strict: true }, profiles), "From Acme: None on this host · listed providers only");
 
   const pMixed: Project = {
     id: "p2",
@@ -194,10 +188,6 @@ test("Decision 0047: compact inheritance summaries, overrideCount, and Delete gr
     providers: { primary: [{ profile: "claude" }] },
   };
   assert.equal(overrideCount(pMixed), 3);
-  assert.equal(sectionOverridden(pMixed, "providers"), true);
-  assert.equal(sectionOverridden(pMixed, "withoutAsking"), true);
-  assert.equal(sectionOverridden(pMixed, "priority"), true);
-  assert.equal(sectionOverridden(pMixed, "quiet"), false);
 
   const ask = deleteGroupAsk(personal, 4);
   assert.equal(ask.danger, true);
@@ -315,4 +305,63 @@ test("Decision 0046 + 0047: chooseProject uses PickProvider with group-inherited
   const picked = chooseProject(initialForm(), acmeProj, ctx);
   assert.equal(picked.profile, "grp-b");
   assert.match(picked.note, /Group B/);
+});
+
+test("V0.multi-project-scope: where each setting comes from, By setting buckets, differences and the list's scope line", () => {
+  const blog: Project = { id: "p1", name: "Blog", groupId: personal.id, folder: "/home/u/blog", host: "host-a", hostId: hostA };
+  const docs: Project = { id: "p2", name: "Docs", groupId: personal.id, own: { toolApproval: true, quiet: true }, toolApproval: undefined, quiet: [], host: "host-a", hostId: hostA };
+  const lone: Project = { id: "p3", name: "Lone", toolApproval: "auto", host: "host-b", hostId: hostB };
+  const groups = [personal, acme];
+
+  assert.deepEqual(settingOf(blog, groups, "toolApproval"), { value: "auto", label: "Auto-judge", source: "group", group: personal });
+  assert.equal(settingOf(docs, groups, "toolApproval").source, "here");
+  assert.equal(settingOf(docs, groups, "toolApproval").label, "Ask me");
+  assert.equal(settingOf(lone, groups, "toolApproval").source, "alone");
+  assert.equal(settingOf(blog, groups, "quiet").label, "Weeknights 18:00–08:00");
+  assert.equal(settingOf(docs, groups, "quiet").label, "Off");
+
+  // Buckets follow the control's order (Ask me before Auto-judge), rows keep the given order.
+  const b = bySetting([lone, blog, docs], groups, "toolApproval");
+  assert.deepEqual(b.map((x) => [x.label, x.rows.map((r) => r.project.name)]), [["Ask me", ["Docs"]], ["Auto-judge", ["Lone", "Blog"]]]);
+  const q = bySetting([lone, blog, docs], groups, "quiet");
+  assert.equal(q[0].label, "Off");
+
+  assert.deepEqual(differences(docs, groups), ["Tool approvals (Ask me)", "Quiet hours (Off)"]);
+  assert.deepEqual(differences(blog, groups), []);
+  assert.deepEqual(differences(lone, groups), []);
+
+  // A linked project: Providers differ when any member sets its own, named by host.
+  const m1: Project = { id: "r1", name: "Site", groupId: personal.id, host: "host-a", hostId: hostA, groupAt: "2026-12-09T10:00:00Z" };
+  const m2: Project = { id: "r2", name: "Site", groupId: personal.id, host: "host-b", hostId: hostB, ownProviders: true, groupAt: "2026-12-10T10:00:00Z" };
+  const site: Project = { ...m1, members: [m1, m2] };
+  assert.deepEqual(differences(site, groups), ["Providers on host-b"]);
+  assert.equal(overrideCount(site), 1);
+  assert.deepEqual(scopeParts(site, groups, true), ["Personal", "2 hosts", "1 setting differs"]);
+  assert.deepEqual(scopeParts(blog, groups, true), ["Personal", "host-a"]);
+  assert.deepEqual(scopeParts(blog, groups, false), ["Personal"]);
+  assert.deepEqual(scopeParts(lone, groups, false), []);
+
+  // Use Personal's: shared settings reset on the member with the newest groupAt only; providers on each that sets them.
+  const all = () => true;
+  assert.deepEqual(resetTargets(site, all, "all"), [{ id: "r2", reset: "all" }]);
+  const m1p = { ...m1, ownProviders: true };
+  assert.deepEqual(resetTargets({ ...m1p, members: [m1p, m2] }, all, "all"), [{ id: "r2", reset: "all" }, { id: "r1", reset: "providers" }]);
+  assert.deepEqual(resetTargets({ ...m1p, members: [m1p, m2] }, all, ["priority"]), [{ id: "r2", reset: ["priority"] }]);
+  // The lead (newest groupAt) offline: nothing, since a reset elsewhere would change marks that do not apply.
+  assert.deepEqual(resetTargets(site, (m) => m.hostId !== hostB, "all"), []);
+  // Another member offline: left as it is.
+  assert.deepEqual(resetTargets({ ...m1p, members: [m1p, m2] }, (m) => m.hostId !== hostA, "all"), [{ id: "r2", reset: "all" }]);
+  assert.deepEqual(resetTargets(site, () => false, "all"), []);
+
+  assert.equal(membersLine([]), "No projects yet");
+  assert.equal(membersLine([{ name: "A" }, { name: "B" }]), "A, B");
+  assert.equal(membersLine([{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }]), "A, B and 2 more");
+});
+
+test("V0.multi-project-scope: quietKey is the same however a frame ordered a window's keys", async () => {
+  const { quietKey } = await import("../src/quiet.ts");
+  const sent = [{ from: "18:00", to: "08:00", days: ["mon", "tue"] }];
+  const forwarded = JSON.parse('[{"days":["mon","tue"],"from":"18:00","to":"08:00"}]');
+  assert.equal(quietKey(forwarded), quietKey(sent));
+  assert.notEqual(JSON.stringify(forwarded), JSON.stringify(sent));
 });

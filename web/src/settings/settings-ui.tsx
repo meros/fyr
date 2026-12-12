@@ -29,6 +29,7 @@ import { findProject, projectRecords, recordOf, settingsProjects } from "../proj
 import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow, type PushPrefs, type PushStatus } from "../push.ts";
 import { isNativePush, openNativeNotificationSettings } from "../pwa.ts";
 import { onToolDetails, setToolDetails, toolDetails } from "../prefs.ts";
+import { readProjectsView, storeProjectsView, type ProjectsView } from "./settings-projects.tsx";
 import { DevicesPage, useAuthState } from "../devices-ui.tsx";
 import { SetupPage } from "../setup-ui.tsx";
 import { setupSummaryHosts, type SetupReport } from "../setup.ts";
@@ -221,6 +222,12 @@ export function Settings(p: SettingsProps) {
   const badges: Partial<Record<PageId, number>> = counts.pages;
   const [q, setQ] = useState("");
   const [reordering, setReordering] = useState(false);
+  const [projView, setProjViewState] = useState<ProjectsView>(readProjectsView);
+  const setProjView = (v: ProjectsView) => {
+    setProjViewState(v);
+    storeProjectsView(v);
+    if (v !== "order") setReordering(false); // V0.multi-project-scope: the By setting view has no order to change
+  };
   useEffect(() => (setReordering(false), setQ("")), [p.at?.page]);
   // V0.host-tabs: remember the picked host across Providers, Automation, Setup and Hosts so switching Settings pages
   // keeps working on the same host, and returning from a provider sub-page stays on its host tab.
@@ -229,7 +236,7 @@ export function Settings(p: SettingsProps) {
     if (p.at?.host) setHostPick(p.at.host);
     else if (p.at?.page === "hosts" && p.at.sub) setHostPick(p.at.sub);
   }, [p.at?.page, p.at?.host, p.at?.sub]);
-  const ui: PageUi = { empty: settingsProjects(p.projects).length === 0, q, setQ, reordering, setReordering, hostPick, setHostPick, counts, setupReps, drafts: drafts.current };
+  const ui: PageUi = { empty: settingsProjects(p.projects).length === 0, q, setQ, reordering, setReordering, projView, setProjView, hostPick, setHostPick, counts, setupReps, drafts: drafts.current };
   const view = p.at ? pageView(p.at, p, data, ui, auth, peers) : null;
   // No connection: nothing a host holds can be changed. This device's own page is kept in the browser, so it stays
   // usable and shows no banner (V0.settings-ia).
@@ -410,6 +417,9 @@ export interface PageUi {
   setQ(q: string): void;
   reordering: boolean;
   setReordering(b: boolean): void;
+  /** V0.multi-project-scope: the Projects page's view, Order or one setting; kept here because the header's Reorder hides with it */
+  projView: ProjectsView;
+  setProjView(v: ProjectsView): void;
   /** V0.host-tabs: active host tab shared across multi-host Settings pages */
   hostPick: string | null;
   setHostPick(h: string): void;
@@ -594,6 +604,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 deleteGroup,
                 setGroupProviders,
                 setProjectGroup: (projectId, groupId) => p.projectActions.update(projectId, { groupId }),
+                resetProject: (id, reset) => p.projectActions.update(id, { reset }),
               }}
               onOpenProject={(id) => go({ page: "projects", sub: id })}
               onDeleted={() => go({ page: "projects" })}
@@ -656,6 +667,8 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
               projectGroups={p.projectGroups ?? []}
               groupProviders={hostGroupProv}
               onOpenGroup={(gid) => go({ page: "projects", sub: `group/${gid}` })}
+              onNewGroup={() => go({ page: "projects", sub: "group/new" })}
+              onSaveRecord={(id, patch) => p.projectActions.update(id, patch)}
               linking={group && linkingFor(group, p.projects, p.projectActions, (id) => go({ page: "projects", sub: id }))}
               profiles={profilesOf(pr, p.profilesByHost) /* V0.127: its host's providers */}
               now={p.now}

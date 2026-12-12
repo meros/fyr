@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { HostInfo } from "./hosts.ts";
 import type { Profile, Project, ProjectGroup, ProjectOverrides, ProviderPolicy, QuietHours, Thread } from "./types.ts";
 import type { ArchiveInfo } from "./archived.ts";
-import { quietNote, quietSaver } from "./quiet.ts";
+import { quietKey, quietNote, quietSaver } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";
 import { FOLDER_LINE, NO_FOLDER_LINE, PALETTE_NAMES, iconFileError, nameError, patchFor, priorityLine, type ProjectPriority, agentSettleLine, type AgentSettle, toolApprovalLine, type ToolApproval, APPROVAL_RULES_LINE, approvalRulesError, setByAgent, setupLine, colorName, colorVar, monogram, resolveIcon } from "./projects.ts";
 import { tildePath } from "./paths.ts";
@@ -19,18 +19,8 @@ import { useAsk } from "./confirm-ui.tsx";
 import { useApi } from "./api-context.ts";
 import { LinkRows, type ProjectLinking } from "./project-linking.tsx";
 import { SetBy, ProjectIcon } from "./project-ui.tsx";
-import { QuietGroup, QuietNowRow } from "./quiet-ui.tsx";
-import {
-  findGroup,
-  inheritedPrioritySummary,
-  inheritedProvidersSummary,
-  inheritedQuietSummary,
-  inheritedWithoutAskingSummary,
-  overrideCount,
-  resolveProjectPolicy,
-  sectionOverridden,
-  type InheritableSection,
-} from "./project-groups.ts";
+import { QuietGroup } from "./quiet-ui.tsx";
+import { differWords, findGroup, inheritedProvidersSummary, overrideCount, resetTargets, resolveProjectPolicy, type SettingKey } from "./project-groups.ts";
 import { ProjectProvidersEditor } from "./provider-policy-ui.tsx";
 import { PlaybookGroup, SaveArea } from "./playbook-ui.tsx";
 
@@ -68,11 +58,26 @@ export interface ProjectPatch {
 type IconTab = "image" | "monogram" | "emoji" | "line";
 
 /** A project's page (V0.55, V0.58, V0.116; V0.119 amends the Save button away). V0.settings-ia: in this order, from what
- *  is changed often to what is set once: the header; Identity; New threads (Folder, defaults); Without asking (Agent
- *  says done, Tool approvals); Priority; Quiet hours; Show on this device; Other hosts (folded); Archive; Delete.
+ *  is changed often to what is set once: the header; Identity; Group and hosts (V0.multi-project-scope: where its
+ *  settings come from); New threads (Folder, defaults); Without asking (Agent says done, Tool approvals); Playbook;
+ *  Priority; Quiet hours; Show on this device; Archive; Delete.
  *  Each change saves at once with only its own field (V0.116 (2)); quiet hours 600 ms after the last change and at
  *  once when the page closes. The same page in the desktop Settings and on the phone's project screen. */
-type EditorProps = { project: Project; profiles: Profile[]; /** Decision 0047: replicated groups and this host's local group provider policy */ projectGroups?: ProjectGroup[]; groupProviders?: ProviderPolicy; onOpenGroup?(groupId: string): void; /** the host's clock (V0.46) */ now: number; onSave(patch: ProjectPatch): Promise<string | null>; onSetFolder(path: string): Promise<string | null>; /** V0.58: after the one question; the error, or null */ onDelete?(): Promise<string | null>; /** V0.project-archive */ archive?: ProjectArchive; /** V0.207, V0.settings-ia: whether this device shows the project: the same setting as its row in Settings → This device */ shownHere?: { on: boolean; set(on: boolean): void } };
+type EditorProps = {
+  project: Project;
+  profiles: Profile[];
+  /** Decision 0047: replicated groups and this host's local group provider policy */ projectGroups?: ProjectGroup[];
+  groupProviders?: ProviderPolicy;
+  onOpenGroup?(groupId: string): void;
+  /** V0.multi-project-scope: New group, from the Group row when there is none yet (the owner's press opens it) */ onNewGroup?(): void;
+  /** V0.multi-project-scope: a change to one record of a linked project (a reset goes to the member that leads) */ onSaveRecord?(id: string, patch: ProjectPatch): Promise<string | null>;
+  /** the host's clock (V0.46) */ now: number;
+  onSave(patch: ProjectPatch): Promise<string | null>;
+  onSetFolder(path: string): Promise<string | null>;
+  /** V0.58: after the one question; the error, or null */ onDelete?(): Promise<string | null>;
+  /** V0.project-archive */ archive?: ProjectArchive;
+  /** V0.207, V0.settings-ia: whether this device shows the project: the same setting as its row in Settings → This device */ shownHere?: { on: boolean; set(on: boolean): void };
+};
 
 /** V0.project-archive: the project's Archive group, the same on the desktop (Settings → Projects → a project) and the
  *  phone (the project screen). */
@@ -143,14 +148,13 @@ export function ProjectEditor(p: EditorProps & { linking?: ProjectLinking }) {
             )}
           </>
         }
-        hostManage={
-          chip || (linked && p.linking) ? (
-            <Group title="Other hosts" label="Other hosts" fold={{ id: `project:${p.linking?.group.id ?? p.project.id}:hosts`, open: false, summary: linked ? `Linked on ${members.length} hosts` : chip ? `Only on ${chip.name}` : undefined }}>
-              {chip && !linked && <Row title={`Lives on ${chip.name}`} desc="Its folder, its threads and its providers are this host's. A project does not move to another host." />}
-              {p.linking && <LinkRows project={p.project} linking={p.linking} tabbed={linked} />}
-            </Group>
-          ) : undefined
+        // V0.multi-project-scope: the host rows sit in Group and hosts, unfolded: with several hosts, which hosts have the
+        // project decides as much as its group does what applies where. A front with one host has none (hostChip is null).
+        linkRows={
+          p.linking && (chip || linked) ? <LinkRows project={p.project} linking={p.linking} tabbed={linked} /> : undefined
         }
+        entry={p.linking?.group ?? p.project}
+        online={(m) => hs.hosts?.find((h) => h.id === m.hostId)?.online !== false}
       />
     </SetContext.Provider>
   );
@@ -164,12 +168,13 @@ function imageTarget(members: Project[], own: Project, hosts: readonly HostInfo[
   return t ? [t] : [];
 }
 
-function ProjectEditorBody({ project, profiles, projectGroups = [], groupProviders, onOpenGroup, now, onSave, onSetFolder, onDelete, archive, shownHere, host, hostManage, linked, shown, imageTargets }: EditorProps & { /** V0.139, V0.host-tabs: HostTabs (linked) and the offline note, under the header */ host?: ComponentChildren; /** V0.settings-ia: the folded Other hosts group */ hostManage?: ComponentChildren; /** decision 0034: other hosts have this project too */ linked?: boolean; /** decision 0034: the linked project, whose shared values this page shows */ shown?: Project; /** V0.linked-values-sync: the record an image goes to; the front copies it to the other members */ imageTargets: Project[] }) {
+function ProjectEditorBody({ project, profiles, projectGroups = [], groupProviders, onOpenGroup, onNewGroup, onSaveRecord, now, onSave, onSetFolder, onDelete, archive, shownHere, host, linkRows, entry, online, linked, shown, imageTargets }: EditorProps & { /** V0.139, V0.host-tabs: HostTabs (linked) and the offline note, under the header */ host?: ComponentChildren; /** V0.multi-project-scope: the host and link rows of Group and hosts */ linkRows?: ComponentChildren; /** the project as the lists show it (all members of a linked one) */ entry: Project; online(m: Project): boolean; /** decision 0034: other hosts have this project too */ linked?: boolean; /** decision 0034: the linked project, whose shared values this page shows */ shown?: Project; /** V0.linked-values-sync: the record an image goes to; the front copies it to the other members */ imageTargets: Project[] }) {
   // Decision 0034, 0047: name, colour, icon, quiet hours, priority, agentSettle, toolApproval, approvalRules, groupId and own are the link's; the rest of the page is this host's record.
   if (shown) project = { ...project, name: shown.name, color: shown.color, icon: shown.icon, quiet: shown.quiet, quietNow: shown.quietNow, quietLift: shown.quietLift, priority: shown.priority, agentSettle: shown.agentSettle, toolApproval: shown.toolApproval, approvalRules: shown.approvalRules, groupId: shown.groupId, own: shown.own, groupAt: shown.groupAt, image: shown.image, imageFrom: shown.imageFrom, playbook: shown.playbook, playbookAt: shown.playbookAt };
   const activeGroup = findGroup(projectGroups, project.groupId);
   const resolved = resolveProjectPolicy(project, activeGroup, groupProviders);
-  const diffCount = activeGroup ? overrideCount(project) : 0;
+  // V0.multi-project-scope: a linked project counts Providers as differing when any host sets its own.
+  const diffCount = activeGroup ? overrideCount({ ...project, members: entry.members }) : 0;
   const env = useSet();
   const api = useApi();
   const ask = useAsk();
@@ -188,41 +193,97 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
       setSaving((x) => ({ ...x, [k]: false }));
     }
   };
-  // Decision 0047: locally expanded override sections on a grouped project.
-  const [openOverride, setOpenOverride] = useState<Partial<Record<InheritableSection, boolean>>>({});
+  // V0.multi-project-scope: one way to inherit. A setting of a grouped project shows its value with the control, and
+  // its row says where the value comes from: "From Personal." or "Set here. Use Personal's". Changing it makes it the
+  // project's (the host marks a field own when a patch touches it); there is no Override step. Providers alone keep a
+  // summary row while inherited, because their editor is a whole tiered list.
+  const [provOpen, setProvOpen] = useState(false);
+  useEffect(() => setProvOpen(false), [project.id, project.groupId]);
+  const providersHere = !activeGroup || !!project.ownProviders || provOpen;
+  const own = (k: SettingKey) => !activeGroup || !!project.own?.[k];
+  // Quiet hours: while the owner has not edited them, the editor draws the value the host sends (the group's, while
+  // inherited), so a change made elsewhere shows at once. From the first edit it draws the owner's windows, and keeps
+  // them while the host marks the field own and answers: the own flag flipping must not put back what the owner is
+  // changing (never interrupt). The owner's windows give way to the host's when the host sends what was saved last,
+  // with no edit waiting, or on the owner's own press (Use Personal's, Use all, another group).
+  const [quietEdit, setQuietEdit] = useState<QuietHours[] | null>(null);
+  const hostQuiet = quietKey(resolved.quiet);
+  const hostQuietRef = useRef(hostQuiet);
+  hostQuietRef.current = hostQuiet;
+  const sentQuiet = useRef<string | null>(null);
+  const inflight = useRef<Promise<unknown> | null>(null); // a quiet save on its way: a reset or a group change waits for it
+  const saveRef = useRef(save);
+  saveRef.current = save; // the saver below is made once: it calls the newest save, not the first render's
+  const saver = useRef(
+    quietSaver<QuietHours[]>((q) => {
+      const key = quietKey(q);
+      // Back to what the host has (a day turned on and off again): nothing to send, and on a grouped project nothing
+      // to fork from its group.
+      if (key === hostQuietRef.current) return setQuietEdit(null);
+      sentQuiet.current = key;
+      const pr = saveRef.current("quiet", patchFor("quiet", q)).finally(() => {
+        if (inflight.current !== pr) return;
+        inflight.current = null;
+        if (hostQuietRef.current === sentQuiet.current && !saver.current.pending()) setQuietEdit(null);
+      });
+      inflight.current = pr;
+    }),
+  );
+  useEffect(() => () => saver.current.flush(), []);
   useEffect(() => {
-    setOpenOverride({});
-  }, [project.id, project.groupId]);
-  const isOverridden = (s: InheritableSection) => !activeGroup || sectionOverridden(project, s) || !!openOverride[s];
-  const startOverride = (s: InheritableSection) => {
-    if (s === "quiet") setQuiet(resolved.quiet);
-    setOpenOverride((o) => ({ ...o, [s]: true }));
+    // The host sent a schedule while no save of the owner's waits or travels: theirs (the echo of the last save, or a
+    // change from elsewhere) is what applies now, so the editor draws it again.
+    if (quietEdit && !saver.current.pending() && !inflight.current) setQuietEdit(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only an answer from the host clears the edit
+  }, [hostQuiet]);
+  const shownQuiet = quietEdit ?? resolved.quiet;
+  /** Before a reset or a change of group: drop a quiet edit that waits, and let one already sent land first, so it
+   *  cannot mark the schedule the project's again after the owner's press. */
+  const settleQuiet = async () => {
+    saver.current.cancel();
+    await inflight.current?.catch(() => undefined);
+    sentQuiet.current = null;
+    setQuietEdit(null);
   };
-  const resetSection = async (s: InheritableSection, fields: string | string[]) => {
-    setOpenOverride((o) => ({ ...o, [s]: false }));
-    if (sectionOverridden(project, s)) {
-      await save(s, { reset: fields });
+  /** Use <group>'s: a reset of shared settings goes to one record (resetTargets says which, for a linked project). */
+  const reset = async (k: string, what: "all" | SettingKey[]) => {
+    const ts = resetTargets(entry, online, what);
+    if (!ts.length) return err(k, "The host that holds this project's group settings is offline. Try again when it is back.");
+    if (what === "all" || what.includes("quiet")) await settleQuiet();
+    if (what === "all") setProvOpen(false);
+    setSaving((x) => ({ ...x, [k]: true }));
+    try {
+      const es = await Promise.all(ts.map((t) => (onSaveRecord && t.id !== project.id ? onSaveRecord(t.id, { reset: t.reset }) : onSave({ reset: t.reset }))));
+      const e = es.find((x) => x) ?? null;
+      err(k, e);
+      if (!e) env.saved();
+    } finally {
+      setSaving((x) => ({ ...x, [k]: false }));
     }
   };
-  const resetAll = async () => {
-    setOpenOverride({});
-    await save("reset", { reset: "all" });
+  /** Providers are this host's: their Use <group>'s resets this record only. */
+  const resetProviders = async () => {
+    setProvOpen(false);
+    if (project.ownProviders) await save("defaults", { reset: "providers" });
   };
+  /** The end of a grouped setting's row: where its value comes from, and the way back to the group's. */
+  const source = (k: SettingKey) =>
+    !activeGroup ? null : own(k) ? (
+      <span class="psrc here">
+        Set here.{" "}
+        <button type="button" class="lnk pgrp-rst" disabled={env.readOnly || !!saving[`reset:${k}`]} onClick={() => void reset(`reset:${k}`, [k])}>
+          Use {activeGroup.name}'s
+        </button>
+      </span>
+    ) : (
+      <span class="psrc">From {activeGroup.name}.</span>
+    );
   // What the owner just picked shows at once; the host's answer replaces it (a refusal puts it back).
   const [color, setColor] = useState<string | null>(null);
   useEffect(() => setColor(null), [project.color]);
   const shownColor = color ?? colorName(project.color, project.name);
   const icon0 = resolveIcon(project.icon, project.name);
   const [tab, setTab] = useState<IconTab>(project.image ? "image" : icon0.kind);
-  const [quiet, setQuiet] = useState<QuietHours[]>(() => resolved.quiet);
-  const quietKeyRef = useRef(`${project.id ?? ""}:${project.groupId ?? ""}:${project.own?.quiet ? 1 : 0}`);
-  const curQuietKey = `${project.id ?? ""}:${project.groupId ?? ""}:${project.own?.quiet ? 1 : 0}`;
-  useEffect(() => {
-    if (quietKeyRef.current !== curQuietKey) {
-      quietKeyRef.current = curQuietKey;
-      setQuiet(resolved.quiet);
-    }
-  }, [curQuietKey, resolved.quiet]);
   // V0.project-priority: the pick shows at once; the host's answer replaces it.
   const [prio, setPrio] = useState<ProjectPriority | null>(null);
   useEffect(() => setPrio(null), [project.priority, project.groupId, project.own?.priority]);
@@ -255,8 +316,6 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         />
       </Row>
     ) : null;
-  const saver = useRef(quietSaver<QuietHours[]>((q) => void save("quiet", patchFor("quiet", q))));
-  useEffect(() => () => saver.current.flush(), []);
   const [pendingGroup, setPendingGroup] = useState<string | null>(null);
   useEffect(() => setPendingGroup(null), [project.groupId]);
   const [deleting, setDeleting] = useState(false);
@@ -365,7 +424,8 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
                 onChange={(t) => {
                   setTab(t);
                   // Letters has nothing more to pick: the tab is the pick.
-                  if (t === "monogram" && (project.icon?.kind ?? "monogram") !== "monogram") void save("icon", patchFor("icon", { kind: "monogram", value: "" }));
+                  // A refusal puts the tab back, so a second press retries (the Seg sends nothing for the tab already on).
+                  if (t === "monogram" && (project.icon?.kind ?? "monogram") !== "monogram") void save("icon", patchFor("icon", { kind: "monogram", value: "" })).then((e) => e && setTab(tab));
                 }}
               />
             </span>
@@ -412,50 +472,6 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           )}
         </div>
         <Row
-          title="Group"
-          error={errs.groupId}
-          stack
-          desc={
-            activeGroup ? (
-              <>
-                Inherits shared settings from {activeGroup.name}.
-                {onOpenGroup && (
-                  <>
-                    {" "}
-                    <button type="button" class="lnk pgrp-edit" onClick={() => onOpenGroup(activeGroup.id)}>
-                      Edit {activeGroup.name} ›
-                    </button>
-                  </>
-                )}
-              </>
-            ) : projectGroups.length ? (
-              "Ungrouped: uses its own settings."
-            ) : (
-              "No groups yet. Create one in Settings → Projects."
-            )
-          }
-          end={
-            <select
-              aria-label="Group"
-              value={pendingGroup ?? project.groupId ?? ""}
-              disabled={env.readOnly || !!saving.groupId || (!projectGroups.length && !project.groupId)}
-              onChange={async (e) => {
-                const v = (e.target as HTMLSelectElement).value;
-                setPendingGroup(v);
-                if (await save("groupId", { groupId: v || null })) setPendingGroup(null);
-              }}
-            >
-              <option value="">None</option>
-              {project.groupId && !activeGroup && <option value={project.groupId}>{project.groupId}</option>}
-              {projectGroups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          }
-        />
-        <Row
           title="Fill in automatically"
           class="psetup"
           desc={
@@ -474,21 +490,81 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           }
         />
       </Group>
-      {activeGroup && diffCount > 0 && (
-        <div class="pgrp-ban" role="status">
-          <span>
-            {diffCount === 1 ? `1 setting differs from ${activeGroup.name}` : `${diffCount} settings differ from ${activeGroup.name}`}
-          </span>
-          <button type="button" class="btn sm" disabled={env.readOnly} onClick={() => void resetAll()}>
-            Use group settings
-          </button>
-        </div>
-      )}
-      {errs.reset && (
-        <div class="seterr" role="alert">
-          {errs.reset}
-        </div>
-      )}
+      {/* V0.multi-project-scope: where this project's settings come from, next to what it is: its group, and the hosts
+          that have it. The Group row is always here, so a project joins a group from its own page on both fronts. */}
+      <Group
+        title={linkRows ? "Group and hosts" : "Group"}
+        label="Group and hosts"
+        class="pscope"
+        foot={linked ? "Folder and providers are each host's. Everything else is the same on every host." : undefined}
+      >
+        <Row
+          title="Group"
+          class="pgrp-row"
+          error={errs.groupId ?? errs.reset}
+          stack
+          desc={
+            activeGroup ? (
+              <>
+                {diffCount > 0 ? (
+                  <>
+                    <span class="pgrp-diff">
+                      {differWords(diffCount)} from {activeGroup.name}.
+                    </span>{" "}
+                    <button type="button" class="lnk pgrp-rstall" disabled={env.readOnly || !!saving.reset} onClick={() => void reset("reset", "all")}>
+                      Use all of {activeGroup.name}'s
+                    </button>
+                  </>
+                ) : (
+                  `Its settings below follow ${activeGroup.name} unless you change them here.`
+                )}
+                {onOpenGroup && (
+                  <>
+                    {" "}
+                    <button type="button" class="lnk pgrp-edit" onClick={() => onOpenGroup(activeGroup.id)}>
+                      Edit {activeGroup.name} ›
+                    </button>
+                  </>
+                )}
+              </>
+            ) : projectGroups.length ? (
+              "None: the settings below are this project's alone."
+            ) : (
+              "A group shares quiet hours, priority, approvals and providers across projects."
+            )
+          }
+          end={
+            !projectGroups.length && !project.groupId ? (
+              onNewGroup && (
+                <button type="button" class="btn pgrp-new" disabled={env.readOnly} onClick={onNewGroup}>
+                  New group…
+                </button>
+              )
+            ) : (
+              <select
+                aria-label="Group"
+                value={pendingGroup ?? project.groupId ?? ""}
+                disabled={env.readOnly || !!saving.groupId}
+                onChange={async (e) => {
+                  const v = (e.target as HTMLSelectElement).value;
+                  setPendingGroup(v);
+                  await settleQuiet(); // the owner's press: a quiet edit still waiting or travelling must not land in the new group
+                  if (await save("groupId", { groupId: v || null })) setPendingGroup(null);
+                }}
+              >
+                <option value="">None</option>
+                {project.groupId && !activeGroup && <option value={project.groupId}>{project.groupId}</option>}
+                {projectGroups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            )
+          }
+        />
+        {linkRows}
+      </Group>
       <Group title="New threads" label="New threads">
         <Row
           title="Folder"
@@ -522,15 +598,15 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
             </button>
           }
         />
-        {activeGroup && !isOverridden("providers") ? (
+        {!providersHere && activeGroup ? (
           <Row
             class="pgrp-inh"
             title="Providers"
             desc={inheritedProvidersSummary(activeGroup, resolved.providers, profiles)}
             error={errs.defaults}
             end={
-              <button type="button" class="btn sm" disabled={env.readOnly} onClick={() => startOverride("providers")}>
-                Override
+              <button type="button" class="btn sm pgrp-set" disabled={env.readOnly} onClick={() => setProvOpen(true)}>
+                Set for this project
               </button>
             }
           />
@@ -538,8 +614,8 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           <>
             {activeGroup && (
               <div class="sg-sub pgrp-sub">
-                <span>Providers (overrides {activeGroup.name})</span>
-                <button type="button" class="lnk pgrp-rst" disabled={env.readOnly} onClick={() => void resetSection("providers", "providers")}>
+                <span>Providers · set here</span>
+                <button type="button" class="lnk pgrp-rst" disabled={env.readOnly} onClick={() => void resetProviders()}>
                   Use {activeGroup.name}'s
                 </button>
               </div>
@@ -549,177 +625,107 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
         )}
       </Group>
       {/* V0.settings-ia: the two things Fyr does here without asking, named as Settings → Automation names them */}
-      {activeGroup && !isOverridden("withoutAsking") ? (
-        <Group label="Without asking">
-          <Row
-            class="pgrp-inh"
-            title="Without asking"
-            desc={inheritedWithoutAskingSummary(activeGroup)}
-            error={errs.withoutAsking}
-            end={
-              <button type="button" class="btn sm" disabled={env.readOnly} onClick={() => startOverride("withoutAsking")}>
-                Override
-              </button>
-            }
-          />
-          {rulesRow}
-        </Group>
-      ) : (
-        <Group
-          title="Without asking"
-          label="Without asking"
-          end={
-            activeGroup ? (
-              <button type="button" class="lnk pgrp-rst" disabled={env.readOnly} onClick={() => void resetSection("withoutAsking", ["agentSettle", "toolApproval"])}>
-                Use {activeGroup.name}'s
-              </button>
-            ) : undefined
+      <Group title="Without asking" label="Without asking">
+        <Row
+          title="Agent says done"
+          desc={
+            <>
+              {agentSettleLine(shownAgs)} {source("agentSettle")}
+            </>
           }
-        >
-          <Row
-            title="Agent says done"
-            desc={agentSettleLine(shownAgs)}
-            error={errs.agentSettle}
-            stack
-            end={
-              <Seg
-                label="Agent says done"
-                value={shownAgs}
-                disabled={env.readOnly || !!saving.agentSettle}
-                options={[
-                  { value: "ask", label: "Ask me" },
-                  { value: "auto", label: "Settle" },
-                ]}
-                onChange={async (v) => {
-                  setAgs(v);
-                  if (await save("agentSettle", patchFor("agentSettle", v))) setAgs(null);
-                }}
-              />
-            }
-          />
-          <Row
-            title="Tool approvals"
-            desc={toolApprovalLine(shownTapp)}
-            error={errs.toolApproval}
-            stack
-            end={
-              <Seg
-                label="Tool approvals"
-                value={shownTapp}
-                disabled={env.readOnly || !!saving.toolApproval}
-                options={[
-                  { value: "ask", label: "Ask me" },
-                  { value: "auto", label: "Auto-judge" },
-                ]}
-                onChange={async (v) => {
-                  setTapp(v);
-                  if (await save("toolApproval", patchFor("toolApproval", v))) setTapp(null);
-                }}
-              />
-            }
-          />
-          {rulesRow}
-        </Group>
-      )}
+          error={errs.agentSettle ?? errs["reset:agentSettle"]}
+          stack
+          end={
+            <Seg
+              label="Agent says done"
+              value={shownAgs}
+              disabled={env.readOnly || !!saving.agentSettle}
+              options={[
+                { value: "ask", label: "Ask me" },
+                { value: "auto", label: "Settle" },
+              ]}
+              onChange={async (v) => {
+                setAgs(v);
+                if (await save("agentSettle", patchFor("agentSettle", v))) setAgs(null);
+              }}
+            />
+          }
+        />
+        <Row
+          title="Tool approvals"
+          desc={
+            <>
+              {toolApprovalLine(shownTapp)} {source("toolApproval")}
+            </>
+          }
+          error={errs.toolApproval ?? errs["reset:toolApproval"]}
+          stack
+          end={
+            <Seg
+              label="Tool approvals"
+              value={shownTapp}
+              disabled={env.readOnly || !!saving.toolApproval}
+              options={[
+                { value: "ask", label: "Ask me" },
+                { value: "auto", label: "Auto-judge" },
+              ]}
+              onChange={async (v) => {
+                setTapp(v);
+                if (await save("toolApproval", patchFor("toolApproval", v))) setTapp(null);
+              }}
+            />
+          }
+        />
+        {rulesRow}
+      </Group>
       {/* V0.project-playbook: what agents learned about the project; a change goes to one record, as an image does */}
       <PlaybookGroup project={project} target={imageTargets[0]} />
-      {activeGroup && !isOverridden("priority") ? (
-        <Group label="Priority">
-          <Row
-            class="pgrp-inh"
-            title="Priority"
-            desc={inheritedPrioritySummary(activeGroup)}
-            error={errs.priority}
-            end={
-              <button type="button" class="btn sm" disabled={env.readOnly} onClick={() => startOverride("priority")}>
-                Override
-              </button>
-            }
-          />
-        </Group>
-      ) : (
-        <Group
-          title="Priority"
-          label="Priority"
+      <Group title="Priority" label="Priority">
+        <Row
+          title="When hosts are busy"
+          desc={
+            <>
+              {priorityLine(shownPrio)} {source("priority")}
+            </>
+          }
+          error={errs.priority ?? errs["reset:priority"]}
+          stack
           end={
-            activeGroup ? (
-              <button type="button" class="lnk pgrp-rst" disabled={env.readOnly} onClick={() => void resetSection("priority", "priority")}>
-                Use {activeGroup.name}'s
-              </button>
-            ) : undefined
+            <Seg
+              label="Priority"
+              value={shownPrio}
+              disabled={env.readOnly || !!saving.priority}
+              options={[
+                { value: "low", label: "Low" },
+                { value: "normal", label: "Normal" },
+                { value: "high", label: "High" },
+              ]}
+              onChange={async (v) => {
+                setPrio(v);
+                if (await save("priority", patchFor("priority", v))) setPrio(null);
+              }}
+            />
           }
-        >
-          <Row
-            title="When hosts are busy"
-            desc={priorityLine(shownPrio)}
-            error={errs.priority}
-            stack
-            end={
-              <Seg
-                label="Priority"
-                value={shownPrio}
-                disabled={env.readOnly || !!saving.priority}
-                options={[
-                  { value: "low", label: "Low" },
-                  { value: "normal", label: "Normal" },
-                  { value: "high", label: "High" },
-                ]}
-                onChange={async (v) => {
-                  setPrio(v);
-                  if (await save("priority", patchFor("priority", v))) setPrio(null);
-                }}
-              />
-            }
-          />
-        </Group>
-      )}
-      {activeGroup && !isOverridden("quiet") ? (
-        <Group title="Quiet hours" end={quietNote(project, now) ?? undefined} class="qfld" label="Quiet hours">
-          <Row
-            class="pgrp-inh"
-            title="Schedule"
-            desc={inheritedQuietSummary(activeGroup)}
-            end={
-              <button type="button" class="btn sm" disabled={env.readOnly} onClick={() => startOverride("quiet")}>
-                Override
-              </button>
-            }
-          />
-          <QuietNowRow
-            manual={project.quietNow}
-            lift={project.quietLift}
-            quietEnd={project.quietUntil ? Date.parse(project.quietUntil) || 0 : 0}
-            now={now}
-            onManual={(end) => void save("quiet", patchFor("quietNow", end))}
-            onLift={(end) => void save("quiet", patchFor("quietLift", end))}
-          />
-        </Group>
-      ) : (
-        <QuietGroup
-          value={quiet}
-          note={quietNote(project, now)}
-          headerEnd={
-            activeGroup ? (
-              <button type="button" class="lnk pgrp-rst" disabled={env.readOnly} onClick={() => void resetSection("quiet", "quiet")}>
-                Use {activeGroup.name}'s
-              </button>
-            ) : undefined
-          }
-          now={now}
-          manual={project.quietNow}
-          onManual={(end) => void save("quiet", patchFor("quietNow", end))}
-          lift={project.quietLift}
-          quietEnd={project.quietUntil ? Date.parse(project.quietUntil) || 0 : 0}
-          onLift={(end) => void save("quiet", patchFor("quietLift", end))}
-          onChange={(q) => {
-            setQuiet(q);
-            saver.current.push(q);
-          }}
         />
-      )}
-      {errs.quiet && (
+      </Group>
+      <QuietGroup
+        value={shownQuiet}
+        note={quietNote(project, now)}
+        headerEnd={source("quiet") ?? undefined}
+        now={now}
+        manual={project.quietNow}
+        onManual={(end) => void save("quietNow", patchFor("quietNow", end))}
+        lift={project.quietLift}
+        quietEnd={project.quietUntil ? Date.parse(project.quietUntil) || 0 : 0}
+        onLift={(end) => void save("quietNow", patchFor("quietLift", end))}
+        onChange={(q) => {
+          setQuietEdit(q);
+          saver.current.push(q);
+        }}
+      />
+      {(errs.quiet || errs.quietNow || errs["reset:quiet"]) && (
         <div class="seterr" role="alert">
-          {errs.quiet}
+          {errs.quiet ?? errs.quietNow ?? errs["reset:quiet"]}
         </div>
       )}
       {shownHere && (
@@ -730,7 +736,6 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           </Group>
         </SetContext.Provider>
       )}
-      {hostManage}
       {archive && <ArchiveGroup a={archive} linked={!!linked} err={errs.archive} setErr={(e) => err("archive", e)} />}
       {onDelete && (
         <Group danger class="pdel" title="Delete">

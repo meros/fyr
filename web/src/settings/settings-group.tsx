@@ -20,11 +20,11 @@ import {
   type ProjectPriority,
   type ToolApproval,
 } from "../projects.ts";
-import { deleteGroupAsk, findGroup, groupMembers, groupMembersWord, groupNameError } from "../project-groups.ts";
+import { deleteGroupAsk, differences, findGroup, groupMembers, groupMembersWord, groupNameError, resetTargets } from "../project-groups.ts";
 import { policyPatch, type NormalizedPolicy } from "../provider-policy.ts";
 import { ProviderPolicyEditor } from "../provider-policy-ui.tsx";
 import { ProjectIcon } from "../project-ui.tsx";
-import { cleanWindow, quietList, quietSaver } from "../quiet.ts";
+import { cleanWindow, quietKey, quietList, quietSaver } from "../quiet.ts";
 import { QuietGroup } from "../quiet-ui.tsx";
 import { useAsk } from "../confirm-ui.tsx";
 import { Empty, Group, Row, SaveField, Seg, SetContext, useSet } from "./settings-rows.tsx";
@@ -35,6 +35,8 @@ export interface GroupActions {
   deleteGroup(id: string): Promise<string | null>;
   setGroupProviders(host: HostId, groupId: string, policy: Record<string, unknown> | null): Promise<string | null>;
   setProjectGroup(projectId: string, groupId: string | null): Promise<string | null>;
+  /** V0.multi-project-scope: a member's Use <group>'s: a reset on one of its records */
+  resetProject?(recordId: string, reset: "all" | "providers" | string[]): Promise<string | null>;
 }
 
 /** `projects/group/new`: create a new project group and land on its page. */
@@ -160,20 +162,36 @@ export function GroupPage(p: GroupPageProps) {
   useEffect(() => setStrict(null), [group.strictProviders]);
   const shownStrict = strict ?? !!group.strictProviders;
 
-  const [quiet, setQuiet] = useState<QuietHours[]>(() => quietList(group.quiet));
-  const quietRef = useRef(group.id);
-  useEffect(() => {
-    if (quietRef.current !== group.id) {
-      quietRef.current = group.id;
-      setQuiet(quietList(group.quiet));
-    }
-  }, [group.id, group.quiet]);
+  // V0.multi-project-scope: the schedule shows the group as the host sends it, so a change made on another device shows
+  // at once; from the owner's first edit it shows theirs until the host sends back what was saved last (as on a
+  // project's page). It was read once per group, so an edit elsewhere left stale windows here to be saved back.
+  const [quietEdit, setQuietEdit] = useState<QuietHours[] | null>(null);
+  const hostQuiet = quietKey(quietList(group.quiet));
+  const hostQuietRef = useRef(hostQuiet);
+  hostQuietRef.current = hostQuiet;
+  const sentQuiet = useRef<string | null>(null);
+  const inflight = useRef<Promise<unknown> | null>(null);
+  const saveRef = useRef(save);
+  saveRef.current = save;
   const saver = useRef(
     quietSaver<QuietHours[]>((q) => {
-      void save("quiet", { quiet: q.length ? q.map(cleanWindow) : null });
+      const key = quietKey(q);
+      if (key === hostQuietRef.current) return setQuietEdit(null); // back to what the group has: nothing to send
+      sentQuiet.current = key;
+      const pr = saveRef.current("quiet", { quiet: q.length ? q.map(cleanWindow) : null }).finally(() => {
+        if (inflight.current !== pr) return;
+        inflight.current = null;
+        if (hostQuietRef.current === sentQuiet.current && !saver.current.pending()) setQuietEdit(null);
+      });
+      inflight.current = pr;
     }),
   );
   useEffect(() => () => saver.current.flush(), []);
+  useEffect(() => {
+    if (quietEdit && !saver.current.pending() && !inflight.current) setQuietEdit(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only an answer from the host clears the edit
+  }, [hostQuiet]);
+  const quiet = quietEdit ?? quietList(group.quiet);
 
   // Members and quick-add candidates (active projects across hosts; archived members still count for delete).
   const allSaved = settingsProjects(projects);
@@ -191,6 +209,21 @@ export function GroupPage(p: GroupPageProps) {
       env.saved();
       if (nextGroupId) setAddPick("");
     }
+  };
+
+  // V0.multi-project-scope: what a member sets itself, and its way back to the group's (resetTargets says which records
+  // of a linked member get which reset). A member on an offline host waits for it.
+  const onlineRec = (m: Project) => hosts.find((h) => h.id === m.hostId)?.online !== false;
+  const resetMember = async (m: Project) => {
+    if (!actions.resetProject) return;
+    const ts = resetTargets(m, onlineRec, "all");
+    if (!ts.length) return err("members", `The host that holds ${m.name}'s group settings is offline. Try again when it is back.`);
+    setMemberBusy(m.id!);
+    const es = await Promise.all(ts.map((t) => actions.resetProject!(t.id, t.reset)));
+    setMemberBusy(null);
+    const e = es.find((x) => x) ?? null;
+    err("members", e);
+    if (!e) env.saved();
   };
 
   // Host tabs for host-local group provider policies (Decision 0047 §1, §4).
@@ -265,7 +298,7 @@ export function GroupPage(p: GroupPageProps) {
                   {m.name}
                 </button>
               }
-              desc={memberSubtitle(m)}
+              desc={<MemberDesc m={m} sub={memberSubtitle(m)} diffs={differences(m, allGroups, multiHostList)} group={group.name} offline={!resetTargets(m, onlineRec, "all").length} busy={memberBusy === m.id} onReset={actions.resetProject ? () => void resetMember(m) : undefined} />}
               end={
                 <button
                   type="button"
@@ -421,7 +454,7 @@ export function GroupPage(p: GroupPageProps) {
       <QuietGroup
         value={quiet}
         onChange={(q) => {
-          setQuiet(q);
+          setQuietEdit(q);
           saver.current.push(q);
         }}
       />
@@ -458,5 +491,29 @@ export function GroupPage(p: GroupPageProps) {
         />
       </Group>
     </div>
+  );
+}
+
+/** A member row's text (V0.multi-project-scope): where it lives, then what it sets itself with the way back to the
+ *  group's, as a link at the end of the line: the row's end already holds Remove, and two buttons do not fit 360 px. */
+function MemberDesc({ m, sub, diffs, group, offline, busy, onReset }: { m: Project; sub: string; diffs: string[]; group: string; offline: boolean; busy: boolean; onReset?(): void }) {
+  const env = useSet();
+  if (!diffs.length) return <>{sub}</>;
+  return (
+    <>
+      {sub}
+      <span class="pgrp-mdiff" data-project={m.id}>
+        {" "}
+        · Differs: {diffs.join(", ")}.
+        {onReset && (
+          <>
+            {" "}
+            <button type="button" class="lnk pgrp-mrst" disabled={env.readOnly || busy || offline} title={offline ? "The host that holds its group settings is offline." : undefined} onClick={onReset}>
+              Use {group}'s
+            </button>
+          </>
+        )}
+      </span>
+    </>
   );
 }

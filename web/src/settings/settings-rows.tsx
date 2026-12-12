@@ -301,14 +301,16 @@ export function Switch({ on, label, disabled, onChange }: { on: boolean; label: 
   );
 }
 
-/** The one segmented control: pick one of two to four. */
+/** The one segmented control: pick one of two to four. A press on the option already on changes nothing and sends
+ *  nothing: on a grouped project a sent value makes the setting the project's own, so a press that shows no change must not
+ *  fork it from its group (V0.multi-project-scope). */
 export function Seg<T extends string>({ value, options, label, onChange, disabled }: { value: T; options: { value: T; label: ComponentChildren }[]; label: string; onChange(v: T): void; disabled?: boolean }) {
   const env = useSet();
   return (
     <span class="seg" role="radiogroup" aria-label={label}>
       <SlideMark at={value} />
       {options.map((o) => (
-        <button type="button" role="radio" aria-checked={o.value === value} class={o.value === value ? "on" : ""} disabled={disabled || env.readOnly} onClick={() => onChange(o.value)}>
+        <button type="button" role="radio" aria-checked={o.value === value} class={o.value === value ? "on" : ""} disabled={disabled || env.readOnly} onClick={() => o.value !== value && onChange(o.value)}>
           {o.label}
         </button>
       ))}
