@@ -118,12 +118,37 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
     } else void go(d.path, "");
   };
   const rows = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+  // A Tab or Enter pressed while the typed folder's listing still loads (a fast typist, a slow host) waits for that
+  // listing instead of being lost; an ignored Tab would also move the focus out of the field. Typing on drops it.
+  const held = useRef<"Tab" | "Enter" | null>(null);
+  const tab = () => {
+    const c = complete(q, listing!.dirs);
+    if (c !== q) setQ(c);
+  };
+  const enterTyped = () => {
+    if (typed!.prefix) {
+      const m = completions(listing!.dirs, typed!.prefix);
+      const exact = m.find((d) => d.name === typed!.prefix) ?? (m.length === 1 ? m[0] : undefined);
+      if (exact) enter(exact);
+    } else onPick(listing!.path);
+  };
+  /* eslint-disable react-hooks/exhaustive-deps -- runs the held key once the listing it waited for arrives; tab and enterTyped are new functions each render */
+  useEffect(() => {
+    if (!held.current || !pathMode || !listingMatches) return;
+    const k = held.current;
+    held.current = null;
+    if (k === "Tab") tab();
+    else enterTyped();
+  }, [listingMatches, pathMode]);
+  /* eslint-enable react-hooks/exhaustive-deps */
   const onFieldKey = (e: KeyboardEvent) => {
-    if (e.key === "Tab" && pathMode && !e.shiftKey && listingMatches) {
-      const c = complete(q, listing!.dirs);
-      if (c !== q) {
+    if (e.key === "Tab" && pathMode && !e.shiftKey) {
+      if (!listingMatches) {
         e.preventDefault();
-        setQ(c);
+        held.current = "Tab";
+      } else if (complete(q, listing!.dirs) !== q) {
+        e.preventDefault();
+        tab();
       }
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -131,12 +156,8 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
     } else if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
       if (pathMode) {
-        if (!listingMatches) return;
-        if (typed!.prefix) {
-          const m = completions(listing!.dirs, typed!.prefix);
-          const exact = m.find((d) => d.name === typed!.prefix) ?? (m.length === 1 ? m[0] : undefined);
-          if (exact) enter(exact);
-        } else onPick(listing!.path);
+        if (!listingMatches) held.current = "Enter";
+        else enterTyped();
       } else {
         const firstRow = rows()[0];
         firstRow?.click();
@@ -186,7 +207,10 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
         aria-label="Search folders or type a path"
         spellcheck={false}
         autocapitalize="off"
-        onInput={(e) => setQ((e.target as HTMLInputElement).value)}
+        onInput={(e) => {
+          held.current = null;
+          setQ((e.target as HTMLInputElement).value);
+        }}
         onKeyDown={onFieldKey}
       />
       <div class="fps" ref={box} onKeyDown={onListKey}>
