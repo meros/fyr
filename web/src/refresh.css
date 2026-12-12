@@ -23,7 +23,7 @@
 .shell{background:var(--ui-rail-bg)}
 .shell>.dbn:not(.m){margin:8px 8px 0;border-bottom:0;border-radius:var(--ui-radius-m)}
 .app>.rail{background:transparent;border-right:0}
-.app>.ib{margin:8px 0;border-right:0;border-radius:var(--r-l);box-shadow:var(--lift-1);overflow:hidden}
+.app>.ib{margin:8px 0;border-right:0;border-radius:var(--r-l);box-shadow:var(--lift-1)} /* no overflow clip: the edge handle lies outside, in the gap */
 .app>.rail~:not(.ib){margin:8px;border-radius:var(--r-l);box-shadow:var(--lift-1);overflow:hidden;view-transition-name:fyr-pane}
 /* the list's edge handle sits in the 8 px between the two panels, its line in the middle of the gap */
 .app>.ib>.lrz{right:-8px;width:8px}

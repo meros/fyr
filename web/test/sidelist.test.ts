@@ -25,12 +25,12 @@ test("the list shows by the owner's choice, else by the window width", () => {
 // SPEC V0.184: the owner sets the list's width; the window limits what is applied, never what is remembered.
 test("the list's width stays between its minimum and what leaves the conversation its room", () => {
   assert.equal(listWidthMax(1920), LIST_WIDTH_MAX, "a wide window: the list's own maximum");
-  assert.equal(listWidthMax(1000), 1000 - 76 - CONVERSATION_MIN_WIDTH, "a narrower one: the conversation keeps its minimum");
+  assert.equal(listWidthMax(1000), 1000 - 76 - 16 - CONVERSATION_MIN_WIDTH, "a narrower one: the conversation keeps its minimum (16: the main pane's panel margins, V0.refresh-2026)");
   assert.equal(listWidthMax(800), LIST_WIDTH_MIN, "too narrow for both: the list keeps its minimum");
   assert.equal(clampListWidth(500, 1920), 500);
   assert.equal(clampListWidth(10, 1920), LIST_WIDTH_MIN);
   assert.equal(clampListWidth(5000, 1920), LIST_WIDTH_MAX);
-  assert.equal(clampListWidth(600, 1000), 444, "a stored width is clamped to the window");
+  assert.equal(clampListWidth(600, 1000), 428, "a stored width is clamped to the window");
   assert.equal(clampListWidth(LIST_WIDTH_DEFAULT, 800), LIST_WIDTH_MIN, "so is the default");
   assert.equal(clampListWidth(400.6, 1920), 401, "whole pixels");
 });
@@ -48,8 +48,8 @@ test("the handle's keys", () => {
   assert.equal(at("ArrowLeft", true), 336);
   assert.equal(at("Home"), LIST_WIDTH_MIN);
   assert.equal(at("End"), LIST_WIDTH_MAX);
-  assert.equal(at("End", false, 400, 1000), 444);
-  assert.equal(at("ArrowRight", false, 440, 1000), 444, "arrows stop at the limit");
+  assert.equal(at("End", false, 400, 1000), 428);
+  assert.equal(at("ArrowRight", false, 420, 1000), 428, "arrows stop at the limit");
   assert.equal(at("j"), null, "other keys stay the app's");
   assert.equal(at("ArrowUp"), null, "the handle moves sideways only");
 });

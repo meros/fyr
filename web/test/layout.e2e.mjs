@@ -8042,6 +8042,8 @@ try {
 // SPEC V0.184: the thread list's width. The handle on its edge drags (mouse and touch), takes the keyboard, resets on
 // a double press; the width is this browser's, and the window limits what is applied.
 const LRZ = ".ib .lrz";
+// V0.refresh-2026: the main pane is a panel 8 px in from the list and from the window's right edge.
+const PANE_MARGINS = 16;
 const lrzState = `(() => { const h = document.querySelector(${JSON.stringify(LRZ)}), ib = document.querySelector('.ib').getBoundingClientRect(), th = document.querySelector('.th').getBoundingClientRect();
   return { w: Math.round(ib.width), th: Math.round(th.width), now: Number(h?.getAttribute('aria-valuenow')), min: Number(h?.getAttribute('aria-valuemin')), max: Number(h?.getAttribute('aria-valuemax')), stored: localStorage.getItem('fyr.listWidth') }; })()`;
 const lrzCenter = (evaluate, y) => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(LRZ)}).getBoundingClientRect(); return [r.left + r.width / 2, ${y ?? "r.top + r.height / 2"}]; })()`);
@@ -8102,7 +8104,7 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
     await release(hx + 100, hy);
     await settle();
     const s1 = await evaluate(lrzState);
-    check(s1.w === 472 && s1.stored === "472" && s1.th === 1280 - 76 - 472, `${ctx}: the released width is not kept (${JSON.stringify(s1)})`);
+    check(s1.w === 472 && s1.stored === "472" && s1.th === 1280 - 76 - 472 - PANE_MARGINS, `${ctx}: the released width is not kept (${JSON.stringify(s1)})`);
     const after = await evaluate(`({ pe: getComputedStyle(document.querySelector('.th .pv.html iframe')).pointerEvents, select: getComputedStyle(document.body).userSelect, cls: document.documentElement.classList.contains('list-resizing') })`);
     check(after.pe !== "none" && after.select !== "none" && !after.cls, `${ctx}: the page stays in drag mode after the release (${JSON.stringify(after)})`);
 
@@ -8117,13 +8119,13 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
     check((await evaluate(lrzState)).w === 600, `${ctx}: the stored 600 is not applied`);
     await size(1000);
     const s2 = await evaluate(lrzState);
-    check(s2.w === 444 && s2.now === 444 && s2.max === 444 && s2.th === 480 && s2.stored === "600", `${ctx}: a 1000 px window does not clamp the width (${JSON.stringify(s2)})`);
+    check(s2.w === 428 && s2.now === 428 && s2.max === 428 && s2.th === 480 && s2.stored === "600", `${ctx}: a 1000 px window does not clamp the width (${JSON.stringify(s2)})`);
     await click(); // a press that does not move stores nothing
     await settle();
     check((await evaluate(lrzState)).stored === "600", `${ctx}: a press without a drag changed the stored width`);
     await size(800);
     const s3 = await evaluate(lrzState);
-    check(s3.w === 280 && s3.max === 280 && s3.th === 800 - 76 - 280, `${ctx}: at 800 px the list is not at its minimum (${JSON.stringify(s3)})`);
+    check(s3.w === 280 && s3.max === 280 && s3.th === 800 - 76 - 280 - PANE_MARGINS, `${ctx}: at 800 px the list is not at its minimum (${JSON.stringify(s3)})`);
     await size(1280);
     check(await widthIs(600), `${ctx}: a wider window does not bring the stored width back`);
     await evaluate(`localStorage.setItem('fyr.listWidth', 'wide')`);
@@ -8177,7 +8179,7 @@ section("V0.184 desktop", async ({ send, evaluate, waitFor, settle, navigate, ke
       // The left-menu glitch of V0.141: the rail ran past the window and the whole page scrolled.
       check(m.pageX <= 0 && m.pageY <= 0 && m.sx === 0 && m.sy === 0 && m.appX <= 0 && m.appY <= 0, `${at}: the page overflows (${JSON.stringify(m)})`);
       check(m.railW === 76 && m.railTop === 0 && m.railBottom === h && m.railX <= 0, `${at}: the rail does not fit (${JSON.stringify(m)})`);
-      check(m.th === 1280 - 76 - want, `${at}: the conversation is ${m.th} px`);
+      check(m.th === 1280 - 76 - want - PANE_MARGINS, `${at}: the conversation is ${m.th} px`);
       const out = await evaluate(OUTSIDE);
       check(out.length === 0, `${at}: text outside its box ${JSON.stringify(out)}`);
       if (want === 280 && h === 800) await shot("list-resize-min.png");

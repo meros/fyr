@@ -99,6 +99,8 @@ export const LIST_WIDTH_MAX = 640;
 /** What the list leaves the conversation, when the window has room for both. */
 export const CONVERSATION_MIN_WIDTH = 480;
 const RAIL_WIDTH = 76;
+/** V0.refresh-2026: the main pane is a panel with 8 px on each side (refresh.css), which the conversation does not get. */
+const PANEL_MARGINS = 16;
 const LIST_WIDTH_STEP = 16;
 const LIST_WIDTH_BIG_STEP = 64;
 // A width names no thread, project or host, so this key is the browser's alone (decision 0031 slice 3 is about keys
@@ -107,7 +109,7 @@ const LIST_WIDTH_KEY = "fyr.listWidth";
 
 /** The widest the list may be in this window. Never under its minimum: where both do not fit, the conversation gives way. */
 export function listWidthMax(win: number): number {
-  return Math.max(LIST_WIDTH_MIN, Math.min(LIST_WIDTH_MAX, win - RAIL_WIDTH - CONVERSATION_MIN_WIDTH));
+  return Math.max(LIST_WIDTH_MIN, Math.min(LIST_WIDTH_MAX, win - RAIL_WIDTH - PANEL_MARGINS - CONVERSATION_MIN_WIDTH));
 }
 
 export function clampListWidth(w: number, win: number): number {
