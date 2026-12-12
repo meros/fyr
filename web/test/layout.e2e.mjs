@@ -2526,24 +2526,22 @@ try {
   check(o.picker && o.focus, `V0.42 desktop: Change does not open the folder picker with its field focused (${JSON.stringify(o)})`);
   check(o.first === "Recent", `V0.55 desktop: the picker offers a project folder that is already picked ("${o.first}")`);
   // acme and acme-platform-… share "acme": Tab completes to the common start; Enter opens the exact name.
+  // V0.picker-held-key: each key follows the typing at once, as a fast typist's does, before the typed folder's
+  // listing has loaded (it loads in an effect after paint); the picker holds the key until it has.
   await send("Input.insertText", { text: "~/src/ac" });
-  await settle();
   await key("Tab");
   await waitFor(`document.querySelector('.fpick .pq')?.value === '~/src/acme'`, { soft: true });
   const v = await evaluate(`document.querySelector('.fpick .pq')?.value ?? ''`);
   check(v === "~/src/acme", `V0.42 desktop: Tab does not complete the common start ("${v}")`);
   await key("Enter");
   await waitFor(`document.querySelector('.fpick .pq')?.value === '~/src/acme/'`, { soft: true });
-  await settle();
   const v2 = await evaluate(`document.querySelector('.fpick .pq')?.value ?? ''`);
   check(v2 === "~/src/acme/", `V0.42 desktop: Enter does not open the exact folder ("${v2}")`);
   await send("Input.insertText", { text: "o" });
-  await settle();
   await key("Tab");
   await waitFor(`document.querySelector('.fpick .pq')?.value === '~/src/acme/ops/'`, { soft: true });
   const v3 = await evaluate(`document.querySelector('.fpick .pq')?.value ?? ''`);
   check(v3 === "~/src/acme/ops/", `V0.42 desktop: Tab does not complete the one match ("${v3}")`);
-  await settle();
   await key("Enter");
   await waitFor(`!document.querySelector('.fpick')`, { soft: true });
   const r = await evaluate(`({ picker: !!document.querySelector('.fpick'), dlg: !!document.querySelector('.dlg'), folder: document.querySelector('.dlg .fline .ell')?.textContent ?? '' })`);
