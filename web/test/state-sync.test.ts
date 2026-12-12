@@ -43,11 +43,14 @@ async function run(host: (q: URLSearchParams) => unknown): Promise<{ asked: stri
   api.start({ state: (s: Snapshot) => void drawn.push(s), conn: () => {}, thread: () => {}, event: () => {} } as unknown as Parameters<Api["start"]>[0]);
   await new Promise((r) => setTimeout(r, 0));
   ES.last.on.get("hello")!({ data: "{}" });
+  // Stops the stream once the sync is drawn: a started Api keeps its watchdog (V0.stream-liveness), which would open a
+  // stream after this test's fake EventSource is gone.
   const done = async () => {
     for (let i = 0; i < 200; i++) {
       await new Promise((r) => setTimeout(r, 10));
-      if (drawn.length && Object.values(drawn[drawn.length - 1].states)[0]?.threads.length === 100) return;
+      if (drawn.length && Object.values(drawn[drawn.length - 1].states)[0]?.threads.length === 100) break;
     }
+    api.stop();
   };
   return { asked, drawn, done };
 }
