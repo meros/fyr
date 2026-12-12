@@ -100,6 +100,22 @@ a.lnk:hover{text-decoration:underline}
 .sg-chev{font-size:var(--fs-12);line-height:16px;width:10px;flex:none;color:var(--ink-faint)}
 .sg-fb .sg-t{white-space:nowrap;flex:none}
 .sg-fb:hover .sg-t{color:var(--ink)}
+/* V0.project-settings-summary: a shut row fold is a row of one card; shut neighbours join into that card. The row
+   shows the title, the value in ink and where it comes from below it. */
+.sg-c[hidden]{display:none} /* a shut row fold keeps its content mounted */
+.sg.fold.row.shut>.sg-h{padding:0;min-height:0}
+.sg.fold.row.shut .sg-row{padding:10px 14px;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);gap:10px;align-items:flex-start}
+.sg.fold.row.shut .sg-row .sg-chev{line-height:20px}
+.sg.fold.row.shut .sg-row .sg-t{font:var(--t-label);color:var(--ink);line-height:20px;min-width:9em}
+.sg-rv{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0;max-width:100%;flex:1;text-align:right;font-weight:400}
+.sg-rval{font:var(--t-copy);color:var(--ink);overflow-wrap:anywhere}
+.sg-rval.bad{color:var(--signal-ink)}
+.sg-rsrc{font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere;min-width:0}
+.sg.fold.row.shut+.sg.fold.row.shut{margin-top:-16px} /* no column gap: one card */
+.sg.fold.row.shut+.sg.fold.row.shut .sg-row{border-top:0}
+.sg.fold.row.shut:has(+.sg.fold.row.shut) .sg-row{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.sg.fold.row.shut+.sg.fold.row.shut .sg-row{border-top-left-radius:0;border-top-right-radius:0}
+@media (hover:hover){.sg.fold.row.shut .sg-row:hover{background:var(--sunken)}}
 .sg-sum{font-weight:400;color:var(--ink-faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg.shut{gap:0}
 .danger-z .sg-c{border-color:var(--signal-border)}

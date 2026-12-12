@@ -2,6 +2,7 @@
 // two-level policy resolution, compact ProjectEditor inheritance summaries, and confirmations.
 import type { Ask } from "./confirm.ts";
 import { effectiveProviders, priorityOf, agentSettleOf, toolApprovalOf } from "./projects.ts";
+import { playbookSummary } from "./playbook.ts";
 import type { NormalizedPolicy } from "./provider-policy.ts";
 import { quietList, windowWords } from "./quiet.ts";
 import type { Profile, Project, ProjectGroup, ProviderPolicy, QuietHours } from "./types.ts";
@@ -169,6 +170,8 @@ export const SETTING_KEYS: readonly { key: SettingKey; label: string }[] = [
 export type SettingSource = "group" | "here" | "alone";
 
 export interface SettingValue {
+  /** a line for the row instead of the source words (Group: what differs; Approval rules: the first rule; Playbook) */
+  note?: string;
   /** the bucket: one value of the setting */
   value: string;
   /** the value in the words of the project page's controls */
@@ -202,13 +205,71 @@ export function settingOf(p: Project, groups: readonly ProjectGroup[] | undefine
   }
 }
 
+/** V0.project-settings-summary: every setting of a project the By views can show, in the project page's order. The
+ *  ones a group shares are SettingKey; the rest are the project's alone or each host's (Providers). */
+export type ViewKey = "group" | "providers" | "agentSettle" | "toolApproval" | "approvalRules" | "playbook" | "priority" | "quiet";
+export const VIEW_KEYS: readonly { key: ViewKey; label: string }[] = [
+  { key: "group", label: "Group" },
+  { key: "providers", label: "Providers" },
+  { key: "agentSettle", label: "Agent says done" },
+  { key: "toolApproval", label: "Tool approvals" },
+  { key: "approvalRules", label: "Approval rules" },
+  { key: "playbook", label: "Playbook" },
+  { key: "priority", label: "Priority" },
+  { key: "quiet", label: "Quiet hours" },
+];
+
+/** What a By view needs beyond the projects and groups: each host's providers and group provider policies. */
+export interface ViewCtx {
+  profilesByHost?: Record<string, readonly Profile[]>;
+  groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
+}
+
+/** The providers a project's new threads use on its host (the first member's, for a linked project), in words. */
+export function providersWords(p: Project, group: ProjectGroup | undefined, ctx: ViewCtx): string {
+  const pol = effectiveProviders(p, group, group && p.hostId ? ctx.groupProvidersByHost?.[p.hostId]?.[group.id] : undefined);
+  const profiles = (p.hostId && ctx.profilesByHost?.[p.hostId]) || [];
+  const names: string[] = [];
+  for (const e of [...pol.primary, ...pol.fallback]) {
+    const n = profiles.find((x) => x.id === e.profile)?.name ?? e.profile;
+    if (n && !names.includes(n)) names.push(n);
+  }
+  return names.length ? names.join(", ") : "The host's default";
+}
+
+/** The value of any setting a By view shows, with where it comes from. */
+export function viewValueOf(p: Project, groups: readonly ProjectGroup[] | undefined, key: ViewKey, ctx: ViewCtx = {}): SettingValue {
+  const group = findGroup(groups, p.groupId);
+  switch (key) {
+    case "group": {
+      const n = group ? overrideCount(p) : 0;
+      return { value: group?.id ?? "", label: group?.name ?? "No group", source: "alone", note: group ? (n ? differWords(n) : "Follows the group") : "Its own settings" };
+    }
+    case "providers": {
+      const own = !group || providersSetHere(p).length > 0 || (!p.members && !!p.ownProviders);
+      const w = providersWords(p, group, ctx);
+      return { value: w, label: w, source: !group ? "alone" : own ? "here" : "group", ...(group ? { group } : {}) };
+    }
+    case "approvalRules": {
+      const first = (p.approvalRules ?? "").split("\n").map((l) => l.trim()).find(Boolean);
+      return { value: first ? "set" : "none", label: first ? "Rules set" : "No rules", source: "alone", note: first ?? "The judge decides alone" };
+    }
+    case "playbook": {
+      const n = p.playbook?.length ?? 0;
+      return { value: n ? "learned" : "none", label: n ? "Learned" : "Nothing learned yet", source: "alone", note: playbookSummary(p) };
+    }
+    default:
+      return settingOf(p, groups, key);
+  }
+}
+
 /** Where a value comes from, in a few words: "from Personal", "set here", or nothing for a project with no group. */
 export function sourceWords(v: Pick<SettingValue, "source" | "group">): string {
   return v.source === "group" ? `from ${v.group!.name}` : v.source === "here" ? "set here" : "";
 }
 
 /** The fixed order of a setting's values: the order of its control on the project page, then quiet schedules by name. */
-const VALUE_ORDER: Record<SettingKey, readonly string[]> = { agentSettle: ["ask", "auto"], toolApproval: ["ask", "auto"], priority: ["low", "normal", "high"], quiet: ["Off"] };
+const VALUE_ORDER: Record<ViewKey, readonly string[]> = { agentSettle: ["ask", "auto"], toolApproval: ["ask", "auto"], priority: ["low", "normal", "high"], quiet: ["Off"], group: [], providers: [], approvalRules: ["none", "set"], playbook: ["none", "learned"] };
 
 export interface SettingBucket {
   value: string;
@@ -218,10 +279,10 @@ export interface SettingBucket {
 
 /** The By setting view of Settings → Projects: the projects under each value of one setting, in the control's order;
  *  inside a value, in the order given (the owner's project order). */
-export function bySetting(projects: readonly Project[], groups: readonly ProjectGroup[] | undefined, key: SettingKey): SettingBucket[] {
+export function bySetting(projects: readonly Project[], groups: readonly ProjectGroup[] | undefined, key: ViewKey, ctx: ViewCtx = {}): SettingBucket[] {
   const byValue = new Map<string, SettingBucket>();
   for (const project of projects) {
-    const v = settingOf(project, groups, key);
+    const v = viewValueOf(project, groups, key, ctx);
     const b = byValue.get(v.value) ?? { value: v.value, label: v.label, rows: [] };
     b.rows.push({ project, v });
     byValue.set(v.value, b);
@@ -231,7 +292,8 @@ export function bySetting(projects: readonly Project[], groups: readonly Project
     const i = order.indexOf(b.value);
     return i < 0 ? order.length : i;
   };
-  return [...byValue.values()].sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+  const last = (b: SettingBucket) => (key === "group" && !b.value ? 1 : 0); // No group after the groups
+  return [...byValue.values()].sort((a, b) => last(a) - last(b) || rank(a) - rank(b) || a.label.localeCompare(b.label));
 }
 
 /** What a grouped project sets itself, in words for its group's member row: "Priority (High)", "Quiet hours (Off)",

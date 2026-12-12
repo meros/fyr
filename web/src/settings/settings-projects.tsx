@@ -6,7 +6,7 @@ import { colorVar, projectSearchLine, projectSubtitle, searchProjects, settingsP
 import { quietNote } from "../quiet.ts";
 import { ProjectIcon } from "../project-ui.tsx";
 import { Empty, Group, Row, useSet } from "./settings-rows.tsx";
-import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, SETTING_KEYS, sourceWords, type SettingKey } from "../project-groups.ts";
+import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, sourceWords, VIEW_KEYS, type ViewKey } from "../project-groups.ts";
 import { storedGet, storedSet } from "../prefs.ts";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
 import { archivedProjects, isArchived } from "../archived.ts";
@@ -14,13 +14,13 @@ import { archivedProjects, isArchived } from "../archived.ts";
 // ---- Projects ----
 
 /** V0.multi-project-scope: the Projects page shows the owner's order (and reorders), or the projects under each value of
- *  one setting with where it comes from ("Auto-judge: Fyr from Personal, acme/web set here"), the way to see across
+ *  one setting (V0.project-settings-summary: any of them) with where it comes from ("Auto-judge: Fyr from Personal, acme/web set here"), the way to see across
  *  projects what applies to each without opening them one by one. Kept per device. */
-export type ProjectsView = "order" | SettingKey;
+export type ProjectsView = "order" | ViewKey;
 const VIEW_KEY = "fyr.projectsView";
 export function readProjectsView(): ProjectsView {
   const v = storedGet(VIEW_KEY);
-  return v && SETTING_KEYS.some((k) => k.key === v) ? (v as SettingKey) : "order";
+  return v && VIEW_KEYS.some((k) => k.key === v) ? (v as ViewKey) : "order";
 }
 export function storeProjectsView(v: ProjectsView) {
   storedSet(VIEW_KEY, v === "order" ? null : v);
@@ -141,7 +141,7 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
               <span>Show</span>
               <select aria-label="Show projects" value={view} onChange={(e) => ui.setProjView((e.target as HTMLSelectElement).value as ProjectsView)}>
                 <option value="order">In your order</option>
-                {SETTING_KEYS.map((k) => (
+                {VIEW_KEYS.map((k) => (
                   <option key={k.key} value={k.key}>
                     By {k.label.toLowerCase()}
                   </option>
@@ -222,8 +222,8 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
  *  control on a project's page; each row says where its value comes from. The value headers and the rows are siblings
  *  in one keyed list, so a value pushed by a host moves a row's node to its new place rather than making a new one:
  *  a row the owner has focused keeps the focus (never interrupt). No grips: this view has no order to change. */
-function BySettingList({ p, list, groups, view, q }: { p: SettingsProps; list: SettingsProps["projects"]; groups: NonNullable<SettingsProps["projectGroups"]>; view: SettingKey; q: string }) {
-  const buckets = bySetting(list, groups, view);
+function BySettingList({ p, list, groups, view, q }: { p: SettingsProps; list: SettingsProps["projects"]; groups: NonNullable<SettingsProps["projectGroups"]>; view: ViewKey; q: string }) {
+  const buckets = bySetting(list, groups, view, { profilesByHost: p.profilesByHost, groupProvidersByHost: p.groupProvidersByHost });
   return (
     <div class="pls setpl pbys" data-view={view}>
       {buckets.flatMap((b) => [
@@ -236,7 +236,7 @@ function BySettingList({ p, list, groups, view, q }: { p: SettingsProps; list: S
             <ProjectIcon project={x} name={x.name} size={28} />
             <span class="plt">
               <span class="ell pln">{x.name}</span>
-              <span class={`ell pls2 psrc-${v.source}`}>{v.source === "alone" ? "No group" : capWord(sourceWords(v))}</span>
+              <span class={`ell pls2 psrc-${v.source}`}>{v.note ?? (v.source === "alone" ? "No group" : capWord(sourceWords(v)))}</span>
             </span>
           </button>
         )),

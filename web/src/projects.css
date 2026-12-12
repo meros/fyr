@@ -204,6 +204,16 @@ button.ptag{padding:0}
 .set.phone .pview select{height:44px;font-size:var(--fs-16);flex:1} /* touch size; 16 px keeps iOS from zooming */
 .set.phone .pgrp-htabs{padding:10px 12px 6px}
 .pbnote{display:block;margin-top:4px;padding:4px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink);font:var(--t-mono);overflow-wrap:anywhere;white-space:pre-wrap}
+/* V0.project-settings-summary: a playbook entry is one line until pressed */
+.pbe-sum{display:flex;align-items:baseline;gap:8px;width:100%;min-width:0;padding:0;margin:0;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pbe-t{display:inline-flex;align-items:center;gap:6px;flex:none;font:var(--t-label);color:var(--ink)}
+.pbe-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--t-meta);color:var(--ink-muted)}
+.pbe-f{flex:none;font:var(--t-meta);color:var(--beam-ink)}
+.pbe.open .pbe-sum{margin-bottom:6px}
+.pbe-body{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pbe-body[hidden]{display:none}
+.set.phone .pbe-sum{min-height:44px;flex-wrap:wrap;align-items:center;row-gap:0} /* touch: the line is a 44 px target; narrow, so the text wraps under the title */
+.set.phone .pbe-v{flex-basis:100%;padding-left:16px;white-space:normal}
 .pbe .sbar .btn.pbrm{border-color:transparent;background:none;box-shadow:none;color:var(--ink-muted)}
 @media (hover:hover){.pbe .sbar .btn.pbrm:hover{color:var(--signal-ink);background:var(--sunken)}}
 /* the pipeline: Merge, then each stage in the order a change reaches it, with how Fyr follows it */

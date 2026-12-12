@@ -20,14 +20,14 @@ import {
   type ProjectPriority,
   type ToolApproval,
 } from "../projects.ts";
-import { deleteGroupAsk, differences, findGroup, groupMembers, groupMembersWord, groupNameError, resetTargets } from "../project-groups.ts";
+import { deleteGroupAsk, differences, findGroup, groupMembers, groupMembersWord, groupNameError, quietWords, resetTargets } from "../project-groups.ts";
 import { policyPatch, type NormalizedPolicy } from "../provider-policy.ts";
 import { ProviderPolicyEditor } from "../provider-policy-ui.tsx";
 import { ProjectIcon } from "../project-ui.tsx";
 import { cleanWindow, quietKey, quietList, quietSaver } from "../quiet.ts";
 import { QuietGroup } from "../quiet-ui.tsx";
 import { useAsk } from "../confirm-ui.tsx";
-import { Empty, Group, Row, SaveField, Seg, SetContext, useSet } from "./settings-rows.tsx";
+import { Empty, Group, Row, SaveField, Seg, SetContext, useSet, type Fold } from "./settings-rows.tsx";
 import { isArchived } from "../archived.ts";
 
 export interface GroupActions {
@@ -266,6 +266,23 @@ export function GroupPage(p: GroupPageProps) {
     return multiHostList && !x.members && x.host ? `${x.host} · ${sub}` : sub;
   };
 
+  // V0.project-settings-summary: each shared setting shuts to one row: what the group sets, and which members set their
+  // own instead. The device remembers which the owner keeps open, for every group alike (not the project page's).
+  const setOwn = (has: (m: Project) => boolean) => {
+    const own = members.filter(has).map((m) => m.name);
+    if (!own.length) return members.length ? "Every member follows it" : null;
+    return own.length === 1 ? `${own[0]} sets its own` : `${own.length} members set their own`;
+  };
+  const gfold = (id: string, value: string, src: string | null): Fold => ({ id: `group-section:${id}`, open: false, row: { value, ...(src ? { source: src } : {}) } });
+  const provWords = (() => {
+    const names: string[] = [];
+    for (const e of [...normalizedPolicy.primary, ...normalizedPolicy.fallback]) {
+      const n = activeProfiles.find((x) => x.id === e.profile)?.name ?? e.profile;
+      if (n && !names.includes(n)) names.push(n);
+    }
+    return `${names.length ? names.join(", ") : "None listed"}${multi && activeHost ? ` on ${activeHost.name}` : ""}${shownStrict ? " · listed providers only" : ""}`;
+  })();
+
   return (
     <div class="pedit">
       <Group title="Group" label="Group">
@@ -279,7 +296,7 @@ export function GroupPage(p: GroupPageProps) {
         />
       </Group>
 
-      <Group title="Members" label="Members" end={<span class="pgrp-cnt">{groupMembersWord(members.length)}</span>} foot="Projects in this group inherit the settings below unless they override a section.">
+      <Group title="Members" label="Members" end={<span class="pgrp-cnt">{groupMembersWord(members.length)}</span>} foot="Projects in this group follow the settings below, except where a project sets its own.">
         {errs.members && (
           <div class="seterr" role="alert">
             {errs.members}
@@ -346,6 +363,7 @@ export function GroupPage(p: GroupPageProps) {
       <Group
         title="Providers"
         label="Providers"
+        fold={gfold("providers", provWords, setOwn((m) => (m.members ?? [m]).some((r) => r.ownProviders)))}
         foot={
           multi
             ? "Primary and Fallback providers are stored per host. Only allow listed providers applies on every host."
@@ -380,7 +398,7 @@ export function GroupPage(p: GroupPageProps) {
         </SetContext.Provider>
       </Group>
 
-      <Group title="Without asking" label="Without asking">
+      <Group title="Without asking" label="Without asking" fold={gfold("auto", `Agent says done: ${shownAgs === "auto" ? "Settle" : "Ask me"} · Tool approvals: ${shownTapp === "auto" ? "Auto-judge" : "Ask me"}`, setOwn((m) => !!m.own?.agentSettle || !!m.own?.toolApproval))}>
         <Row
           title="Agent says done"
           desc={agentSettleLine(shownAgs)}
@@ -425,7 +443,7 @@ export function GroupPage(p: GroupPageProps) {
         />
       </Group>
 
-      <Group title="Priority" label="Priority">
+      <Group title="Priority" label="Priority" fold={gfold("priority", shownPrio[0].toUpperCase() + shownPrio.slice(1), setOwn((m) => !!m.own?.priority))}>
         <Row
           title="When hosts are busy"
           desc={priorityLine(shownPrio)}
@@ -452,6 +470,7 @@ export function GroupPage(p: GroupPageProps) {
 
       {/* Standing schedule windows ONLY on groups (no QuietNow/QuietLift: Decision 0047 §1, §4) */}
       <QuietGroup
+        fold={gfold("quiet", quietWords(quiet), setOwn((m) => !!m.own?.quiet))}
         value={quiet}
         onChange={(q) => {
           setQuietEdit(q);

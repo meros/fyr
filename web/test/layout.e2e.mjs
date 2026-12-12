@@ -320,7 +320,7 @@ const SCREENS = [
   // sheet. SPEC 0.5 V0.55: the project screen shows its one folder with Change….
   { name: "new thread, project without a folder", url: "?mock=rail&new", storage: { "fyr.lastProject": "p_home", "fyr.projectFilter": "" }, field: ".m-ta" },
   { name: "folder picker sheet", url: "?mock=rail&new", storage: { "fyr.lastProject": "p_web", "fyr.projectFilter": "" }, sheet: "folder", field: ".fsheet .pq" },
-  { name: "project screen with its folder", url: "?mock=rail&project=p_web" },
+  { name: "project screen with its folder", url: "?mock=rail&project=p_web", storage: { "fyr.settingsFold":"{\"project-section:new\":true}" } }, // V0.project-settings-summary: New threads open
   // SPEC 0.5 V0.37: a thread with a pinned live view; the composer stays inside the safe areas.
   { name: "thread with a live view", url: "?mock=1&open=t_view", field: ".m-cmp .in" },
   // SPEC 0.5 V0.25: the Changes tab with one file's diff open.
@@ -343,8 +343,8 @@ const SCREENS = [
   { name: "quiet project through the filter", url: "?mock=rail&quiet=p_home", storage: { "fyr.projectFilter": "p_home" } },
   { name: "quiet project lifted through the filter", url: "?mock=rail&quiet=p_home&lift=1", storage: { "fyr.projectFilter": "p_home" } },
   { name: "link to a quiet thread", url: "?mock=rail&quiet=p_home&open=t_dish", storage: { "fyr.projectFilter": "" } },
-  { name: "project screen with quiet hours", url: "?mock=rail&project=p_home&quiet=p_home", storage: { "fyr.projectFilter": "" } },
-  { name: "project screen with its quiet lifted", url: "?mock=rail&project=p_home&quiet=p_home&lift=1", storage: { "fyr.projectFilter": "" } },
+  { name: "project screen with quiet hours", url: "?mock=rail&project=p_home&quiet=p_home", storage: { "fyr.projectFilter": "", "fyr.settingsFold":"{\"project-section:quiet\":true}" } },
+  { name: "project screen with its quiet lifted", url: "?mock=rail&project=p_home&quiet=p_home&lift=1", storage: { "fyr.projectFilter": "", "fyr.settingsFold":"{\"project-section:quiet\":true}" } },
   // SPEC 0.5 V0.45: the handover sheet from the thread's ⋯; its buttons stay above the bottom inset.
   { name: "handover sheet", url: "?mock=rail&open=t_triage", sheet: "handover" },
   // SPEC V0.119 (amends V0.50): Settings is the nav and four pages, with a provider, Add provider and a project as
@@ -377,7 +377,7 @@ const SCREENS = [
   { name: "settings host changed (V0.125)", url: "?mock=rail&hosts=2&settings=hosts/lab", ready: "!!document.querySelector('.m-settings .note.bad')" },
   { name: "board of changes", url: "?mock=1&changes" },
   // V0.116: a project with an image icon the setup agent set: Set by agent, the image buttons 44 px.
-  { name: "project screen with an image icon (V0.116)", url: "?mock=rail&project=p_fyr", field: ".pedit .pname .inl input" },
+  { name: "project screen with an image icon (V0.116)", url: "?mock=rail&project=p_fyr", storage: { "fyr.settingsFold":"{\"project-section:identity\":true}" }, field: ".pedit .pname .inl input" },
   // V0.101: the inbox row of a thread in Needs you carries the beam and its button; the Changes tab shows the ask
   // inline with its answer and Not now, Ready with Merge bound to the head, and Refresh now.
   { name: "inbox with a ready change (V0.101)", url: "?mock=1" },
@@ -6652,6 +6652,7 @@ try {
 
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await navigate(`${origin}/?mock=rail&project=p_fyr`, "!!document.querySelector('.pedit .phead .pi.img img') && document.querySelector('.pedit .phead .pi.img img').complete");
+  await evaluate(unfold("Identity")); // V0.project-settings-summary: the section opens on a press
   await settle();
   const m = await evaluate(`(() => {
     const img = document.querySelector('.pedit .phead .pi.img img'), b = img.getBoundingClientRect();
@@ -8859,7 +8860,23 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
 
     // 3. ProjectEditor, one way to inherit (V0.multi-project-scope): `p_web` in `Acme` sets Priority itself. Each
     // setting shows its value with its control and says where it comes from; no Override step.
+    await evaluate(`(() => { try { localStorage.removeItem("fyr.settingsFold"); } catch {} return true; })()`);
     await openPage("projects/p_web", `!!document.querySelector('${root} .pgrp-diff')`);
+    // V0.project-settings-summary: shut, every section of the page is one row of one card, with what applies and where
+    // it comes from; nothing but Delete shows a control until a row is pressed.
+    const rows = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      const shut = [...r.querySelectorAll('.pedit > .sg.fold.row')].map((s) => ({ t: s.querySelector('.sg-t')?.textContent.trim(), shut: s.classList.contains("shut"), v: s.querySelector('.sg-rval')?.textContent.trim(), src: s.querySelector('.sg-rsrc')?.textContent.trim() ?? "" }));
+      const seg = [...r.querySelectorAll('.pedit [role=radiogroup]')].filter((x) => x.getBoundingClientRect().height > 0).length;
+      return { shut, seg, overflow: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    const row = (t) => rows.shut.find((x) => x.t === t);
+    check(rows.shut.length >= 8 && rows.shut.every((x) => x.shut) && !rows.seg, `${ctx}: the project page opens with its sections shut to rows (${JSON.stringify(rows)})`);
+    check(row("Priority")?.v === "High" && row("Priority")?.src === "Set here" && row("Quiet hours")?.src === "From Acme" && row("Group")?.v === "Acme" && row("Group")?.src === "1 setting differs from Acme" /* one host: the section is titled Group */, `${ctx}: a shut row says what applies and where it comes from (${JSON.stringify(rows.shut)})`);
+    check(rows.overflow <= 1, `${ctx}: the shut project page overflows (${rows.overflow}px)`);
+    if (w !== 360) await shot(`project-summary-${front}.png`);
+    await evaluate(unfold("Group and hosts", "New threads", "Without asking", "Priority", "Quiet hours"));
+    await settle();
     const ed = await evaluate(`(() => {
       const r = document.querySelector(${JSON.stringify(root)});
       const diff = r.querySelector('.pgrp-diff')?.textContent?.trim();
@@ -8893,6 +8910,7 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
     await waitFor(`!document.querySelector(${JSON.stringify(root)} + ' .pgrp-diff')`, { what: "differs line cleared after reset all" });
     const resetCmd = await evaluate(`(window.__fyrCommands ?? []).find((c) => c.action === 'project.update' && c.args?.reset === 'all')`);
     check(!!resetCmd, `${ctx}: Use all of Acme's did not send reset: "all"`);
+    await evaluate(`(() => { try { localStorage.removeItem("fyr.settingsFold"); } catch {} return true; })()`);
 
     // 4. New Project step shows optional Group selector defaulting to None.
     await openPage("projects/new", `!!document.querySelector('${root} .pform select[aria-label="Group"]')`);
