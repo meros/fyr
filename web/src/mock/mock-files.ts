@@ -42,6 +42,26 @@ const IMAGE: Record<string, string> = {
 };
 const OTHER: Record<string, number> = { "dist/tiles.bin": 48_213 };
 
+/** V0.stl-preview: a ring with a flat base as an ASCII STL, made here so the mock carries no binary file. */
+function ringStl(): string {
+  const R = 20, r = 6, U = 32, V = 16;
+  const at = (i: number, j: number) => {
+    const u = (i / U) * 2 * Math.PI, v = (j / V) * 2 * Math.PI;
+    const z = Math.max(-r * 0.6, r * Math.sin(v)); // cut flat below, as a printed part sits
+    return [(R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u), z + r * 0.6].map((x) => x.toFixed(3)).join(" ");
+  };
+  const out = ["solid ring"];
+  const tri = (a: string, b: string, c: string) => out.push(`facet normal 0 0 0\nouter loop\nvertex ${a}\nvertex ${b}\nvertex ${c}\nendloop\nendfacet`);
+  for (let i = 0; i < U; i++)
+    for (let j = 0; j < V; j++) {
+      tri(at(i, j), at(i + 1, j), at(i + 1, j + 1));
+      tri(at(i, j), at(i + 1, j + 1), at(i, j + 1));
+    }
+  out.push("endsolid ring");
+  return out.join("\n");
+}
+const MODEL: Record<string, () => string> = { "cad/ring.stl": ringStl };
+
 /** The path below the mock thread's folder: as written, or under its absolute or ~ form. */
 function rel(path: string): string {
   for (const prefix of [ROOT + "/", "~/src/acme/web/", "./"]) if (path.startsWith(prefix)) return path.slice(prefix.length);
@@ -55,6 +75,7 @@ export function mockFileStat(paths: string[]): FileStat[] {
     const abs = `${ROOT}/${r}`;
     if (r in TEXT) out.push({ path, abs, size: TEXT[r].length, kind: "text" });
     else if (r in IMAGE) out.push({ path, abs, size: 1204, kind: "image" });
+    else if (r in MODEL) out.push({ path, abs, size: MODEL[r]().length, kind: "model" });
     else if (r in OTHER) out.push({ path, abs, size: OTHER[r], kind: "other" });
   }
   return out;
@@ -66,5 +87,6 @@ export function mockFileText(path: string): string {
 
 export function mockFileUrl(path: string): string {
   const r = rel(path);
+  if (r in MODEL) return "data:model/stl," + encodeURIComponent(MODEL[r]());
   return IMAGE[r] ?? "data:text/plain;charset=utf-8," + encodeURIComponent(TEXT[r] ?? "");
 }

@@ -16,7 +16,8 @@ export interface FileStat {
   /** the file's real path on its host */
   abs: string;
   size: number;
-  kind: "text" | "image" | "other";
+  /** "model": a 3D mesh the viewer draws (V0.stl-preview) */
+  kind: "text" | "image" | "model" | "other";
 }
 
 // ":12", ":12:5", ":12-20" or "#L12" after the path.

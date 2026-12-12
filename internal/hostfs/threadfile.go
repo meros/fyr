@@ -22,7 +22,8 @@ type File struct {
 	// Abs is the file's real path (symlinks followed).
 	Abs  string
 	Size int64
-	// Kind is "text", "image" or "other" (a binary file: saved, not shown).
+	// Kind is "text", "image", "model" (a 3D mesh the client draws:
+	// V0.stl-preview) or "other" (a binary file: saved, not shown).
 	Kind string
 	// MediaType is what the file is served as.
 	MediaType string
@@ -76,6 +77,10 @@ var imageTypes = map[string]string{
 	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
 	".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml",
 }
+
+// modelTypes are the 3D files the client draws itself (V0.stl-preview). An
+// ASCII STL is valid text, so the extension decides before the sniff.
+var modelTypes = map[string]string{".stl": "model/stl"}
 
 // sniff reads the start of the file: text when it is valid UTF-8 without a
 // NUL byte.
@@ -155,6 +160,8 @@ func ThreadFile(home string, dirs, extra []string, p string) (File, error) {
 		f := File{Abs: real, Size: st.Size()}
 		if mt := imageTypes[strings.ToLower(filepath.Ext(real))]; mt != "" {
 			f.Kind, f.MediaType = "image", mt
+		} else if mt := modelTypes[strings.ToLower(filepath.Ext(real))]; mt != "" {
+			f.Kind, f.MediaType = "model", mt
 		} else if sniff(real) == "text" {
 			f.Kind, f.MediaType = "text", "text/plain; charset=utf-8"
 		} else {
