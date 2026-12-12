@@ -1,5 +1,6 @@
 // V0.message-links-files: a file path in a message is a link when the thread's host has the file, and a press opens
-// it: text in the file viewer (at its line), an image in the image viewer. One viewer for desktop and phone, with the
+// it: text in the file viewer (at its line), an image in the image viewer, an STL model drawn in the image viewer
+// (V0.stl-preview). One viewer for desktop and phone, with the
 // bar and zoom every viewer shares (V0.viewer-zoom).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -97,6 +98,7 @@ export function openFileLink(e: Event, host: HostId | undefined, threadId: strin
   const src = fileUrl(host, threadId, path);
   const name = baseName(stat.abs);
   if (stat.kind === "image") openImages([{ key: src, src, title: name, name }], 0);
+  else if (stat.kind === "model") openImages([{ key: src, src, title: name, name, frame: "stl", size: stat.size }], 0); // V0.stl-preview
   else setOpenGlobal?.({ host, threadId, path, stat, src, line: Number(el.dataset.line) || undefined });
 }
 

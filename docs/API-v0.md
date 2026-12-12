@@ -341,11 +341,11 @@ The patch is cut at 400 KB at a line end (`truncated: true`). A path without cha
 {"files": [{"path": "web/src/map.ts", "abs": "/home/owner/src/acme/web/src/map.ts", "size": 2314, "kind": "text"}]}
 ```
 
-- `path` is the path as it was asked, `abs` the file's real path on the host, `kind` one of `text` (valid UTF-8 without a NUL byte in its first 8 kB), `image` (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.svg`) and `other`.
+- `path` is the path as it was asked, `abs` the file's real path on the host, `kind` one of `text` (valid UTF-8 without a NUL byte in its first 8 kB), `image` (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.svg`), `model` (`.stl`, binary or ASCII; the client draws it, V0.stl-preview) and `other`.
 - A path is absolute, under `~`, or relative to the thread's folder or to the worktree of one of its changes (tried in that order). A path that is not served is left out, whatever the reason.
 - **What is served.** A regular file whose real path (symlinks followed) lies inside the thread's folder, the worktree of one of its changes, or the temp folder. The home folder and the folders above it are never such a folder, so a thread that runs in the home folder serves only its worktrees and the temp folder. Never served: a file below a folder named `.git`, `.ssh`, `.gnupg` or `.aws`, and a file named `.env`, `.env.<anything but example, sample, template, dist>`, `.netrc`, `.npmrc` or `.pgpass`.
 
-`GET /api/threads/{id}/files?path=<path>` returns that file: text as `text/plain; charset=utf-8` (an HTML file too), an image with its type, anything else as `application/octet-stream` with `Content-Disposition: attachment`. `&download=1` answers every kind as an attachment. Every reply has `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. A path that is not served, and an unknown thread, is `404`.
+`GET /api/threads/{id}/files?path=<path>` returns that file: text as `text/plain; charset=utf-8` (an HTML file too), an image with its type, a model as `model/stl`, anything else as `application/octet-stream` with `Content-Disposition: attachment`. `&download=1` answers every kind as an attachment. Every reply has `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. A path that is not served, and an unknown thread, is `404`.
 
 ## A thread's local servers (V0.forwarded-ports)
 

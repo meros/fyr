@@ -2298,9 +2298,9 @@ try {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/?mock=rail&open=t_mapperf&files`, `!!document.querySelector('.md-path')`);
   } else await openScreen({ url: "?mock=rail&open=t_mapperf&files", ready: `!!document.querySelector('.md-path')` }, w, hh);
-  await waitFor(`document.querySelectorAll('.md-path.on').length >= 4`, { soft: true });
+  await waitFor(`document.querySelectorAll('.md-path.on').length >= 5`, { soft: true });
   const links = await evaluate(`JSON.stringify([...document.querySelectorAll('.md-path')].map((e) => [e.dataset.path, e.dataset.line ?? '', e.classList.contains('on'), e.tabIndex]))`);
-  check(links === JSON.stringify([["src/map/lasso.test.ts", "9", true, 0], ["vitest.config.ts", "", true, 0], ["public/marker.png", "", true, 0], ["dist/tiles.bin", "", true, 0], ["src/map/old.ts", "", false, -1]]), `V0.message-links-files ${front}: the paths ${links}`);
+  check(links === JSON.stringify([["src/map/lasso.test.ts", "9", true, 0], ["vitest.config.ts", "", true, 0], ["public/marker.png", "", true, 0], ["dist/tiles.bin", "", true, 0], ["cad/ring.stl", "", true, 0], ["src/map/old.ts", "", false, -1]]), `V0.message-links-files ${front}: the paths ${links}`);
   // V0.forwarded-ports: the link to a server on the thread's host reads as written and opens through the front.
   const local = await evaluate(`(() => { const a = document.querySelector('.md a.md-local[data-port="51204"]'); return { text: a?.querySelector('code')?.textContent ?? '', href: a?.getAttribute('href') ?? '', blank: a?.target ?? '' }; })()`);
   check(local.text === "http://localhost:51204/__vitest__/" && /^https:\/\/forward\.invalid\/[^/]+\/51204\/__vitest__\/$/.test(local.href) && local.blank === "_blank", `V0.forwarded-ports ${front}: the link to the thread's server ${JSON.stringify(local)}`);
@@ -2330,6 +2330,13 @@ try {
   await waitFor(`!!document.querySelector('.fv .fv-note')`, { soft: true });
   const note = await evaluate(`document.querySelector('.fv .fv-note')?.textContent ?? ''`);
   check(/not text/.test(note), `V0.message-links-files ${front}: a binary file's note ("${note}")`);
+  // V0.stl-preview: an STL opens in the image viewer, drawn (or, in a browser without WebGL, the note that says so)
+  await evaluate(`history.back()`);
+  await waitFor(`!document.querySelector('.fv')`, { soft: true });
+  await evaluate(`[...document.querySelectorAll('.md-path.on')].find((e) => e.dataset.path.endsWith('.stl')).click()`);
+  await waitFor(`!!document.querySelector('.pv-full .stl-cv, .pv-full .stl-note:not(:empty)') && !/Loading/.test(document.querySelector('.pv-full .stl-note')?.textContent ?? '')`, { soft: true });
+  const stl = await evaluate(`(() => { const c = document.querySelector('.pv-full .stl-cv'); const b = c?.getBoundingClientRect(); return { tris: Number(c?.dataset.triangles ?? 0), fills: !!b && b.width > 200 && b.height > 200 && b.right <= innerWidth, touch: c ? getComputedStyle(c).touchAction : '', note: document.querySelector('.pv-full .stl-note')?.textContent ?? '' }; })()`);
+  check((stl.tris === 1024 && stl.fills && stl.touch === "none") || /WebGL/.test(stl.note), `V0.stl-preview ${front}: the model is not drawn in the viewer (${JSON.stringify(stl)})`);
 } catch (e) {
   failures.push(`V0.message-links-files ${front}: ${e.message}`);
 }

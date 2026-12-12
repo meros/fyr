@@ -158,7 +158,7 @@ export function previewEvents(subject: string, start: number, now: number, stres
 // has not, and a URL written as code. Behind a flag, so the many checks that open this thread see it as it was.
 const FILE_LINKS =
   typeof location !== "undefined" && new URLSearchParams(location.search).has("files")
-    ? " The slow setup is at `src/map/lasso.test.ts:9`, the config is [vitest.config.ts](vitest.config.ts), the marker is `public/marker.png`, the tile data is `dist/tiles.bin` (there is no `src/map/old.ts`), and the report is at `http://localhost:51204/__vitest__/`."
+    ? " The slow setup is at `src/map/lasso.test.ts:9`, the config is [vitest.config.ts](vitest.config.ts), the marker is `public/marker.png`, the tile data is `dist/tiles.bin`, the printed part is `cad/ring.stl` (there is no `src/map/old.ts`), and the report is at `http://localhost:51204/__vitest__/`."
     : "";
 
 export function calmTurn(subject: string, now: number): FyrEvent[] {

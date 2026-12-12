@@ -4,6 +4,7 @@ import type { HostId } from "./hostid.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { addChips, chipDone, chipError, chipProgress, fileLabel, formatSize, isImage, pasteMarkers, pastedName, removeChip, type Chip } from "./attach.ts";
 import { useApi } from "./api-context.ts";
+import { isStl } from "./stl.ts";
 import { DownloadLink, openImages, type ViewerImage } from "./preview-ui.tsx";
 
 let keySeq = 0;
@@ -224,17 +225,18 @@ interface SentAttachment {
  *  images) and file chips (open in a new tab: the phone hands a PDF to its own viewer), each chip with Download
  *  beside it (V0.download-assets; an image has it in the viewer). */
 /** How the viewer frames a sent file, or undefined when it cannot (V0.attachment-doc-preview). */
-function docFrame(a: SentAttachment): "pdf" | "html" | undefined {
+function docFrame(a: SentAttachment): "pdf" | "html" | "stl" | undefined {
   if (a.mediaType === "application/pdf") return "pdf";
   if (a.mediaType === "text/html") return "html";
+  if (isStl(a.mediaType, a.name)) return "stl"; // V0.stl-preview
   return undefined;
 }
 
 export function SentAttachments({ items, host }: { items: SentAttachment[]; host?: HostId }) {
   const { attachmentUrl } = useApi();
   if (!items.length) return null;
-  // V0.attachment-doc-preview: images, PDFs and HTML pages open in the viewer, in the order sent
-  const images: ViewerImage[] = items.filter((a) => isImage(a.mediaType) || docFrame(a)).map((a) => ({ key: a.id, src: attachmentUrl(host, a.id), title: a.name, name: a.name, frame: docFrame(a) }));
+  // V0.attachment-doc-preview: images, PDFs and HTML pages open in the viewer, in the order sent; V0.stl-preview: STL too
+  const images: ViewerImage[] = items.filter((a) => isImage(a.mediaType) || docFrame(a)).map((a) => ({ key: a.id, src: attachmentUrl(host, a.id), title: a.name, name: a.name, frame: docFrame(a), size: a.size }));
   return (
     <div class="att-sent">
       {items.map((a) =>

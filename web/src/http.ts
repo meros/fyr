@@ -51,6 +51,14 @@ export async function requestText(url: string, signal?: AbortSignal): Promise<st
   return r.ok ? await r.text() : null;
 }
 
+/** A GET whose reply is bytes (a 3D model, V0.stl-preview): the bytes, or null when the host refused. A model can be
+ *  tens of MB, so it has longer than a call's timeout. Rejects like request. */
+export async function requestBytes(url: string, signal?: AbortSignal, timeoutMs = 4 * REQUEST_TIMEOUT_MS): Promise<ArrayBuffer | null> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const r = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  return r.ok ? await r.arrayBuffer() : null;
+}
+
 /** The message a failed reply carries: the host's `error`, else the status. */
 export function replyError(r: Pick<Reply, "status" | "json">): string {
   const e = r.json && typeof r.json === "object" ? (r.json as { error?: unknown }).error : undefined;

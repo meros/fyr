@@ -12,6 +12,7 @@ import { FRAME_ALLOW, filmstrip, frameHeight, type PreviewCard } from "./preview
 import { bridgeMessage } from "./view.ts";
 import { requestFullscreen, useLayer } from "./fullscreen.ts";
 import { doubleTap, type Point, type Tap } from "./zoom.ts";
+import { StlView } from "./stl-view.tsx";
 import { ViewerBar, useFrameZoom, usePanZoom, useZoomKeys } from "./viewer-ui.tsx";
 
 /** An image the viewer shows: a preview card's, or an attachment the owner sent (V0.165). */
@@ -22,8 +23,11 @@ export interface ViewerImage {
   caption?: string;
   /** the file's name, for a source that carries none (V0.download-assets) */
   name?: string;
-  /** V0.attachment-doc-preview: a document the viewer shows in a frame (the browser's own PDF reader; HTML sandboxed) */
-  frame?: "pdf" | "html";
+  /** V0.attachment-doc-preview: a document the viewer shows in a frame (the browser's own PDF reader; HTML sandboxed);
+   *  V0.stl-preview: "stl", a 3D model it draws itself */
+  frame?: "pdf" | "html" | "stl";
+  /** the file's size when known (V0.stl-preview: a model too large to read is offered as a download) */
+  size?: number;
 }
 /** One open viewer at a time: the images it can swipe between and the one on screen. */
 type Open = { items: ViewerImage[]; at: number } | null;
@@ -357,7 +361,9 @@ export function PreviewViewer() {
         onDblClick={c.frame ? undefined : dbl}
         onWheel={c.frame ? undefined : wheel}
       >
-        {c.frame ? (
+        {c.frame === "stl" ? (
+          <StlView key={c.key} src={c.src} size={c.size} />
+        ) : c.frame ? (
           <iframe
             key={c.key}
             ref={doc}
