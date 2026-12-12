@@ -396,13 +396,19 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 	l := launcher(data)
 	starts := filepath.Join(data, "starts")
 	l.Env = append(l.Env, "FYR_STARTS_FILE="+starts)
-	l.maxStarts = 3
+	// No cap on starts (V0.launcher-sighup-restarts): with maxStarts 3, two
+	// restarts that died before their line (a fake killed on a host short
+	// of memory) ended Run with nil after one line, which read as a launcher
+	// that stopped on exit 75. Uncapped, the launcher starts the build again
+	// after such a death as it does in production, and only the stop file
+	// (or its crash-loop bound, an error) ends Run.
 	lines := func() int {
 		b, _ := os.ReadFile(starts)
 		return strings.Count(string(b), "\n")
 	}
 	done := make(chan error, 1)
 	go func() { done <- l.Run() }()
+	t.Cleanup(func() { l.Signal(syscall.SIGTERM) }) // a failed test leaves no launcher restarting
 	// wait fails at once when Run returned, with its error: a start that
 	// failed (a "text file busy" exec) was 10 s of "0 starts" before
 	// (V0.launcher-sighup-flake). The 10 s bound only stops a hang.
@@ -410,7 +416,8 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 		for i := 0; i < 1000 && lines() < n; i++ {
 			select {
 			case err := <-done:
-				t.Fatalf("Run returned after %d starts, want %d: %v", lines(), n, err)
+				dl, _ := os.ReadFile(filepath.Join(data, "daemon.log"))
+				t.Fatalf("Run returned after %d starts, want %d: %v\ndaemon.log:\n%s", lines(), n, err, dl)
 			case <-time.After(10 * time.Millisecond):
 			}
 		}
