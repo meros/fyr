@@ -207,7 +207,7 @@ html.list-resizing iframe{pointer-events:none}
 .cv.out+.cv.out{margin-top:14px}
 .cv.out+.cv.proc{margin-top:12px}
 .cv.end{margin-top:6px}
-.cv.end+.cv{margin-top:30px}
+.cv.end+.cv{margin-top:32px}
 .cv.own .dl{font-size:var(--fs-11)}
 .youw .you .att-img{border-color:var(--line)}
 .youw .you .att-file,.youw .you .att-dl{background:var(--raised)}

@@ -324,12 +324,12 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 /* V0.status-home: the status screen, in the thread pane with no thread open (desktop) and as the phone's Status screen.
    .phone: the phone's sizes (44 px targets, one column of tiles, a step larger type: touch on a 360 px screen). */
 .home{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.st-body{flex:1;min-height:0;overflow-y:auto;padding:28px 36px 16px;width:100%;max-width:880px;margin:0 auto;box-sizing:border-box}
+.st-body{flex:1;min-height:0;overflow-y:auto;padding:24px 24px 16px;width:100%;max-width:880px;margin:0 auto;box-sizing:border-box}
 .st-head{margin-bottom:24px}
 .st-day{margin:0;font:var(--t-title);color:var(--ink)}
 .st-day .tnum{color:var(--ink-muted);font-weight:500}
 .st-blk{margin-bottom:24px}
-.st-bh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font:var(--t-badge);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-muted)}
+.st-bh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted)}
 .st-more{font:var(--t-meta-strong);letter-spacing:0;text-transform:none;color:var(--harbour)}
 .st-more:hover{text-decoration:underline}
 .st-k{font-weight:500}
@@ -337,7 +337,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-k.failed{color:var(--signal-ink)}
 /* V0.home-next-decision: the screen leads with one of three states. Your move is a card (the first decision) and up to
    two lines; all clear is a harbour at rest with a still strip; host unreachable is the same harbour dark, in signal ink. */
-.st-cnt{font:var(--t-badge);letter-spacing:0;color:var(--on-beam);background:var(--beam);border-radius:999px;padding:0 6px}
+.st-cnt{font:var(--t-badge);letter-spacing:0;color:var(--on-beam);background:var(--beam);border-radius:var(--ui-radius-pill);padding:0 6px}
 .st-next{display:flex;flex-direction:column;gap:8px;margin-bottom:24px;max-width:640px}
 .st-next .st-bh{justify-content:flex-start;gap:6px;margin-bottom:0}
 .st-card{display:flex;flex-direction:column;gap:6px;padding:16px;background:var(--raised);border-radius:var(--r-l);box-shadow:var(--lift-2)}
@@ -398,7 +398,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-tip{position:absolute;top:6px;transform:translateX(-50%);max-width:240px;padding:4px 8px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-xs);font-size:var(--fs-12);color:var(--ink-muted);pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .st-tip b{color:var(--ink)}
 .st-tip .ell{max-width:224px}
-.st-sys{flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 36px;border-top:1px solid var(--line);background:var(--surface);color:var(--ink-muted);font-size:var(--fs-12)}
+.st-sys{flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 24px;border-top:1px solid var(--line);background:var(--surface);color:var(--ink-muted);font-size:var(--fs-12)}
 .st-sysr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;min-width:0}
 .st-sysr.st-hosts{align-items:flex-start;gap:8px 24px}
 .st-sysr.st-meta2{color:var(--ink-muted);font-size:var(--fs-11)}
@@ -426,7 +426,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .home.phone .st-host .hm{width:auto}
 .home.phone .st-qs{gap:2px 14px}
 .home.phone .st-meta2{gap:2px 14px}
-.m-status .m-nbody{padding:0;gap:0}
+.m-statusp .m-nbody{padding:0;gap:0} /* the status screen (m-statusp, not .m-status: that is the agent status line, padded 0 8px) */
 
 /* ---- V0.load-card: a host's load as a card (LoadCardView, web/src/load-ui.tsx): the rail's hover card on desktop,
    the same card in the phone's load sheet. A verdict and its sentence, then label · value · quiet note rows. ---- */
@@ -446,7 +446,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lclist li{display:flex;flex-wrap:wrap;column-gap:8px;min-width:0;font:var(--t-meta)}
 .lclist li .lcval{min-width:0;overflow-wrap:anywhere}
 .lclist li.hot .lcval,.lcsec dd.hot .lcval{color:var(--ink);font-weight:600}
-.lcsec h4{margin:0;font:var(--t-caps);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
+.lcsec h4{margin:0;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted)}
 .lcsec dl{margin:0;display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);column-gap:12px;row-gap:4px}
 /* a label wraps only past 45 % of the card (a provider's long window name); a short one stays on one line */
 .lcsec dt{font:var(--t-meta);color:var(--ink-muted);min-width:0;overflow-wrap:anywhere}
@@ -478,7 +478,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
   z-index:90;max-width:min(320px,calc(100vw - 16px));pointer-events:none;display:none}
 .ftip.on,.ftip.leaving{display:block} /* never takes a press: a click meant for the button under it still lands there */
 .ftip.leaving{animation:none}
-.ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:4px 8px 6px;font:var(--t-meta-strong);letter-spacing:.005em;
+.ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:4px 8px 6px;font:var(--t-meta-strong);
   box-shadow:0 4px 14px rgba(20,14,8,.18),0 1px 3px rgba(20,14,8,.14);white-space:pre-line;overflow-wrap:anywhere;
   display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:4px;text-wrap:pretty}
 .ftip-t{min-width:0}
@@ -508,7 +508,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 /* V0.next-step-chips: the optional next steps, chips under the agent's newest message */
 .nsteps{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;max-width:680px}
 .nsteps-b{display:flex;flex-wrap:wrap;gap:6px}
-.nstep{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);font:var(--t-label);color:var(--ink);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.nstep{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padding:4px 12px;border-radius:var(--ui-radius-pill);border:1px solid var(--line-strong);background:var(--raised);font:var(--t-label);color:var(--ink);text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .nstep:hover{border-color:var(--harbour);color:var(--harbour)}
 .nstep.run{font-family:var(--ui)}
 .nstep.settle{border-color:var(--harbour);color:var(--harbour)}
@@ -633,7 +633,7 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-step{border:1px solid transparent;border-radius:var(--r-m);padding:12px 14px;background:var(--raised);box-shadow:var(--lift-1);display:flex;flex-direction:column;gap:6px}
 .setup-step-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:var(--t-subheading)}
 .setup-step-h strong{flex:1;min-width:0;overflow-wrap:anywhere}
-.setup-pill{flex:none;font:var(--t-badge);padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--ink-muted)}
+.setup-pill{flex:none;font:var(--t-badge);padding:2px 8px;border-radius:var(--ui-radius-pill);background:var(--sunken);color:var(--ink-muted)}
 .setup-pill.ok{color:var(--calm)}
 .setup-pill.fix{color:var(--harbour)}
 .setup-pill.miss{color:var(--ink-muted)} /* V0.state-colors: an optional step not yet done is not-started: neutral, never an off-palette amber */

@@ -259,7 +259,7 @@ export function PhoneApp(p: PhoneProps) {
       )}
       {s.name === "status" && (
         // V0.status-home: the status screen, the same component the desktop shows with no thread open.
-        <div class="m-screen m-status">
+        <div class="m-screen m-statusp">
           <MHeader onBack={p.nav.back} title="Status" />
           <div class="m-nbody">
             <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />

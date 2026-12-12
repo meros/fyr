@@ -173,7 +173,7 @@
 /* thread */
 .m-tth{flex:none;background:var(--raised);border-bottom:1px solid var(--line);--knock:var(--raised)}
 .m-tr1{display:flex;align-items:center;min-height:52px;padding:0 4px}
-.m-tt{flex:1;min-width:0;font:var(--tm-title);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding:4px 0}
+.m-tt{flex:1;min-width:0;font:var(--tm-title);letter-spacing:var(--ls-title);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding:4px 0}
 .m-chips{display:flex;gap:6px;align-items:center;height:44px;width:100%;padding:0 0 4px 16px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .m-chips::-webkit-scrollbar{display:none}
 .m-chips::after{content:"";flex:0 0 10px}
