@@ -2,7 +2,7 @@
 // headline, Your move with the one action each row offers, what moves now, and what happened since the owner last
 // looked. home-ui.tsx draws it on both fronts.
 
-import { allChanges, finishedSince } from "./board.ts";
+import { allChanges, COLD_MS, finishedSince } from "./board.ts";
 import { clockTime } from "./format.ts";
 import type { HostInfo } from "./hosts.ts";
 import { wakeChip } from "./offers.ts";
@@ -17,7 +17,7 @@ export const HOME_LOG = 8;
 /** Without a last look (a first visit, cleared storage), Since you looked covers this long. */
 export const HOME_LOOK_DEFAULT_MS = 24 * 3600_000;
 /** A last look older than this is cut to it, so a week away is not a wall of entries. */
-export const HOME_LOOK_MAX_MS = 7 * 24 * 3600_000;
+export const HOME_LOOK_MAX_MS = COLD_MS;
 
 export interface HomeMove {
   thread: Thread;
@@ -81,10 +81,12 @@ const WORD: Record<LogKind, string> = { merged: "Merged", done: "Done", settled:
 
 /** Since you looked: changes finished (merged or done), threads settled and threads that failed after `since`, newest
  *  first. A thread archived since is left out, as on the board. */
-export function homeLog(threads: Record<string, Thread>, projects: Project[], since: number): LogEntry[] {
+export function homeLog(threads: Record<string, Thread>, projects: Project[], since: number, now: number = Date.now()): LogEntry[] {
+  // V0.cold-threads-client: never more than COLD_MS back, as the board; an older thread is cold, its row only.
+  since = Math.max(since, now - COLD_MS);
   const after = (iso: string | null | undefined) => !!iso && Date.parse(iso) > since;
   const out: LogEntry[] = [];
-  for (const i of finishedSince(threads, projects, new Date(since).toISOString())) {
+  for (const i of finishedSince(threads, projects, new Date(since).toISOString(), {}, now)) {
     const kind: LogKind = i.change.done!.reason === "merged" ? "merged" : "done";
     const pr = i.change.pr?.number ? `#${i.change.pr.number} ` : "";
     out.push({ at: i.change.done!.at, kind, word: WORD[kind], text: `${pr}${i.change.title}`, thread: i.thread.id });

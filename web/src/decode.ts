@@ -113,6 +113,8 @@ export function decodeThread(raw: unknown, host: HostId): Thread {
     conduct: { reads: t.conduct?.reads === "step" || t.conduct?.reads === "turn" ? t.conduct.reads : undefined },
     unavailable: obj(t.unavailable) as Record<string, string>,
     attention: typeof a.section === "string" && typeof a.state === "string" ? ({ ...NO_ATTENTION, ...a } as Attention) : NO_ATTENTION,
+    // V0.cold-threads-client: a cold thread is its row only; the lists above default to empty for it as for any other
+    ...("cold" in t ? { cold: t.cold === true } : {}),
   };
 }
 

@@ -57,6 +57,9 @@ function collect(threads: Record<string, Thread>, projects: Project[], f: BoardF
   const out: BoardItem[] = [];
   for (const t of Object.values(threads)) {
     if (t.archivedAt) continue;
+    // V0.cold-threads-client: a cold thread (settled more than COLD_MS ago) is history past the 7-day window the
+    // settled filter covers; its changes come trimmed and none needs the owner.
+    if (t.cold && f.settled) continue;
     const project = projectOf(t, projects);
     if (f.projectId && project?.id !== (findProject(projects, f.projectId)?.id ?? f.projectId)) continue;
     const away = !f.settled && putAway(t);
@@ -133,10 +136,16 @@ export function untouchedItems(items: BoardItem[], now: number): BoardItem[] {
   return items.filter((i) => untouched(i.change, now)).sort((a, b) => Date.parse(at(a)) - Date.parse(at(b)));
 }
 
-/** V0.98 (3): Finished since your last visit: the changes done after seenAt (every done one before a first visit),
- *  newest first, with the board's project and text filter. */
-export function finishedSince(threads: Record<string, Thread>, projects: Project[], seenAt: string | null, f: BoardFilter = {}): BoardItem[] {
-  const items = collect(threads, projects, { ...f, settled: true }, (c) => isDone(c) && (!seenAt || Date.parse(c.done!.at) > Date.parse(seenAt)));
+/** V0.cold-threads-client: how far back the board's Finished and the home log reach. A thread settled longer ago is
+ *  cold: the host sends it as its row only, so nothing older could be listed whole. */
+export const COLD_MS = 7 * 24 * 3600_000;
+
+/** V0.98 (3): Finished since your last visit: the changes done after seenAt, newest first, with the board's project
+ *  and text filter. V0.cold-threads-client: never more than COLD_MS back; a first visit (seenAt null) covers COLD_MS. */
+export function finishedSince(threads: Record<string, Thread>, projects: Project[], seenAt: string | null, f: BoardFilter = {}, now: number = Date.now()): BoardItem[] {
+  const seen = seenAt ? Date.parse(seenAt) : NaN;
+  const from = Math.max(Number.isNaN(seen) ? -Infinity : seen, now - COLD_MS);
+  const items = collect(threads, projects, { ...f, settled: true }, (c) => isDone(c) && Date.parse(c.done!.at) > from);
   return items.sort((a, b) => Date.parse(b.change.done!.at) - Date.parse(a.change.done!.at));
 }
 

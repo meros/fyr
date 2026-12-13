@@ -31,13 +31,15 @@ test("SPEC V0.98 (2): a done change is not on the board's columns", () => {
 });
 
 test("SPEC V0.98 (3): Finished since your last visit lists what was done after boardSeenAt, newest first, with its reason", () => {
-  const f = finishedSince(threads(), projects, at(1));
+  const now = Date.parse(at(5)); // V0.cold-threads-client: the window ends now and reaches 7 days back at most
+  const f = finishedSince(threads(), projects, at(1), {}, now);
   assert.deepEqual(f.map((i) => i.change.id), ["gone", "merged"]);
   assert.equal(doneText(f[1].change, clock), "merged 10:42");
   assert.equal(doneText(f[0].change, clock), "abandoned by you");
   assert.equal(doneText(ch({ done: { at: at(0), by: "owner", reason: "done" } }), clock), "marked done by you");
-  assert.equal(finishedSince(threads(), projects, at(5)).length, 0);
-  assert.equal(finishedSince(threads(), projects, null).length, 3, "no visit yet: every done change");
+  assert.equal(finishedSince(threads(), projects, at(5), {}, now).length, 0);
+  assert.equal(finishedSince(threads(), projects, null, {}, now).length, 3, "no visit yet: every done change of the last 7 days");
+  assert.equal(finishedSince(threads(), projects, null, {}, Date.parse(at(-30)) + 7 * 86400_000 + 1).length, 2, "one done more than 7 days ago is left out");
 });
 
 test("SPEC V0.98 (4): Untouched for 3 days holds open changes with no touch for 3 days; one that needs the owner stays in Needs you", () => {
