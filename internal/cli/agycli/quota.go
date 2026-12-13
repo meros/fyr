@@ -5,10 +5,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/proc"
 )
 
 // ReadUsage runs `agy -p /usage --output-format json` non-interactively
@@ -18,7 +18,10 @@ func ReadUsage(ctx context.Context, binary, _ string) ([]byte, error) {
 	if binary == "" {
 		binary = "agy"
 	}
-	cmd := exec.CommandContext(ctx, binary, "-p", "/usage", "--output-format", "json")
+	// proc.Command: its own process group, killed whole on timeout, as agy
+	// starts the MCP servers of the user's config for every run; and placed
+	// where ctx says (quota.Service.Place, V0.agy-quota-background).
+	cmd := proc.Command(ctx, binary, "-p", "/usage", "--output-format", "json")
 	cmd.Dir = os.TempDir()
 	cmd.Env = launchenv.AgentEnv(CredentialVars)
 	var stdout, stderr bytes.Buffer

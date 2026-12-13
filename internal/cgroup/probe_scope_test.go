@@ -118,3 +118,46 @@ func TestProbeStartFailureFallsBackToTheBurst(t *testing.T) {
 		})
 	}
 }
+
+// V0.agy-quota-background: fyrd's background reads (the Antigravity quota
+// CLI and the MCP servers it starts) run in a scope of their own under the
+// agents' slice at background weight, a probe scope and no thread.
+func TestBackgroundWrapStartsAProbeScopeAtBackgroundWeight(t *testing.T) {
+	t.Parallel()
+	o, l, _ := scopeFS(t, false)
+	tr := Setup(o)
+	if tr == nil || tr.Layout() != LayoutScope {
+		t.Fatalf("layout %v: %v", tr, l.lines)
+	}
+	wrap := tr.BackgroundWrap("quota")
+	if wrap == nil {
+		t.Fatal("no wrap in the scope layout")
+	}
+	p := wrap()
+	if len(p) == 0 || p[0] != o.SystemdRun || p[len(p)-1] == "" {
+		t.Fatalf("prefix %q", p)
+	}
+	i := slices.IndexFunc(p, func(a string) bool { return strings.HasPrefix(a, "--unit=") })
+	if i < 0 {
+		t.Fatalf("no unit: %q", p)
+	}
+	unit := strings.TrimPrefix(p[i], "--unit=")
+	if !strings.HasPrefix(unit, "fyr-agent-probe-quota-") || !strings.HasSuffix(unit, ".scope") {
+		t.Fatalf("unit %q is not a probe scope the polkit rule allows", unit)
+	}
+	if _, _, ok := scopeThread(unit); ok {
+		t.Fatalf("unit %q reads as a thread", unit)
+	}
+	for _, want := range []string{"--slice=fyr-agents.slice", "--property=CPUWeight=" + backgroundWeight} {
+		if !slices.Contains(p, want) {
+			t.Errorf("prefix lacks %s: %q", want, p)
+		}
+	}
+	if q := wrap(); slices.Equal(q, p) {
+		t.Fatalf("the next read reuses unit %q, which may still be collected", unit)
+	}
+	var nilTree *Tree
+	if nilTree.BackgroundWrap("quota") != nil {
+		t.Fatal("a nil tree gives a wrap")
+	}
+}

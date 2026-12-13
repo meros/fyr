@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/proc"
 )
 
 type agyUsageReply struct {
@@ -82,7 +84,7 @@ func (s *Service) fetchAgy(ctx context.Context, t target) result {
 			return result{err: &fail{class: errOther, msg: "Antigravity CLI (agy) not found"}}
 		}
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-			return result{err: &fail{class: errTransient, msg: "Antigravity did not report its usage in time"}}
+			return result{err: &fail{class: errSlow, msg: "Antigravity did not report its usage in time"}}
 		}
 		return result{err: classifyAgyError(err.Error())}
 	}
@@ -90,7 +92,9 @@ func (s *Service) fetchAgy(ctx context.Context, t target) result {
 }
 
 func defaultReadAgyUsage(ctx context.Context, binary, _ string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, binary, "-p", "/usage", "--output-format", "json")
+	// proc.Command: agy starts the MCP servers of the user's config for
+	// every run; on timeout the whole group goes, not only agy (V0.agy-quota-background).
+	cmd := proc.Command(ctx, binary, "-p", "/usage", "--output-format", "json")
 	cmd.Dir = os.TempDir()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

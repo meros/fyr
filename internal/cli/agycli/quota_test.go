@@ -2,10 +2,15 @@ package agycli
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestReadUsageRunsSlashUsageAndScrubsEnv(t *testing.T) {
@@ -51,4 +56,42 @@ exit 1
 	if err == nil || !strings.Contains(err.Error(), "authentication required") {
 		t.Fatalf("expected stderr in error, got %v", err)
 	}
+}
+
+// V0.agy-quota-background: when the read's time is up, what agy started (its
+// MCP servers) goes with it, not only agy.
+func TestReadUsageTimeoutEndsWhatAgyStarted(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("reads /proc")
+	}
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "child.pid")
+	bin := filepath.Join(dir, "agy")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nsleep 300 &\necho $! > "+pidFile+"\nwait\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	if _, err := ReadUsage(ctx, bin, ""); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err %v, want the deadline", err)
+	}
+	b, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	if pid <= 0 {
+		t.Fatalf("pid %q", b)
+	}
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		st, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+		if err != nil {
+			return // gone
+		}
+		if f := strings.Fields(string(st)); len(f) > 2 && f[2] == "Z" {
+			return // ended, not yet reaped
+		}
+	}
+	syscall.Kill(pid, syscall.SIGKILL)
+	t.Fatalf("agy's child %d outlived the read's time limit", pid)
 }
