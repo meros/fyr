@@ -497,7 +497,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		if len(ids) > api.MaxStateIDs {
 			ids = ids[:api.MaxStateIDs]
 		}
-		threads = s.Engine.ThreadsByID(ids)
+		threads = s.Engine.ThreadsByID(ids, false) // V0.cold-threads-engine: a cold thread as its row
 	default:
 		threads = s.Engine.Snapshot()
 		// V0.38: ?since=REV lists only threads changed after REV (revs grow
@@ -643,7 +643,7 @@ func (s *Server) folderCommands(w http.ResponseWriter, r *http.Request) {
 func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	// V0.settled-lock-cost: build this one thread, not every one.
-	if ds := s.Engine.ThreadsByID([]string{id}); len(ds) > 0 {
+	if ds := s.Engine.ThreadsByID([]string{id}, true); len(ds) > 0 { // V0.cold-threads-engine: whole
 		api.WriteJSON(w, 200, ds[0])
 		return
 	}

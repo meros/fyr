@@ -8,13 +8,46 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
 	_ "modernc.org/sqlite"
 )
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db *sql.DB
+	// slim are the threads the engine keeps as their row only
+	// (V0.cold-threads-engine): a write of one is refused, so a row can
+	// never be stored over its full record. Under slimMu, a leaf lock.
+	slimMu sync.Mutex
+	slim   map[string]bool
+}
+
+// ErrSlim refuses a write of a cold thread's row (V0.cold-threads-engine).
+var ErrSlim = errors.New("store: refused to write a cold thread's row over its record")
+
+// MarkSlim records that the engine keeps thread id as its row only, or (on
+// false) its full record again. While marked, PutThread and PutThreadJSON
+// refuse id.
+func (s *Store) MarkSlim(id string, on bool) {
+	s.slimMu.Lock()
+	defer s.slimMu.Unlock()
+	if !on {
+		delete(s.slim, id)
+		return
+	}
+	if s.slim == nil {
+		s.slim = map[string]bool{}
+	}
+	s.slim[id] = true
+}
+
+func (s *Store) isSlim(id string) bool {
+	s.slimMu.Lock()
+	defer s.slimMu.Unlock()
+	return s.slim[id]
+}
 
 // Event is one line of the log. Subject is the entity id.
 type Event struct {
@@ -73,7 +106,7 @@ func openDSN(uri string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	s := &Store{db}
+	s := &Store{db: db}
 	if err := s.migrate(time.Now()); err != nil { // V0.versioned-store
 		db.Close()
 		return nil, err
@@ -86,6 +119,7 @@ func (s *Store) Close() error { return s.db.Close() }
 // Tx is one atomic write: thread and view projections, events and a receipt.
 type Tx struct {
 	tx     *sql.Tx
+	s      *Store
 	Events []Event
 }
 
@@ -94,7 +128,7 @@ func (s *Store) Write(fn func(*Tx) error) ([]Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	tx := &Tx{tx: sqlTx}
+	tx := &Tx{tx: sqlTx, s: s}
 	if err := fn(tx); err != nil {
 		sqlTx.Rollback()
 		return nil, err
@@ -106,12 +140,19 @@ func (s *Store) Write(fn func(*Tx) error) ([]Event, error) {
 }
 
 func (tx *Tx) PutThread(t *core.Thread) error {
+	if t.Slim() {
+		return fmt.Errorf("thread %s: %w", t.ID, ErrSlim)
+	}
 	b, _ := json.Marshal(t)
 	return tx.PutThreadJSON(t.ID, b)
 }
 
-// PutThreadJSON stores a thread the caller already marshalled.
+// PutThreadJSON stores a thread the caller already marshalled. It refuses
+// a thread the engine keeps as its row only (MarkSlim).
 func (tx *Tx) PutThreadJSON(id string, b []byte) error {
+	if tx.s != nil && tx.s.isSlim(id) {
+		return fmt.Errorf("thread %s: %w", id, ErrSlim)
+	}
 	_, err := tx.tx.Exec(`INSERT INTO threads(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, id, string(b))
 	return err
 }
@@ -291,6 +332,40 @@ func (s *Store) Threads() ([]*core.Thread, error) {
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// Thread reads one thread as Threads does, or nil when the store has none
+// (V0.cold-threads-engine: a cold thread's full record).
+func (s *Store) Thread(id string) (*core.Thread, error) {
+	var d string
+	switch err := s.db.QueryRow(`SELECT data FROM threads WHERE id=?`, id).Scan(&d); {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	t := &core.Thread{}
+	if err := json.Unmarshal([]byte(d), t); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// View reads one user's view of an entity as Views does, or nil when the
+// store has none.
+func (s *Store) View(user, entity string) (*core.View, error) {
+	var d string
+	switch err := s.db.QueryRow(`SELECT data FROM views WHERE user=? AND entity=?`, user, entity).Scan(&d); {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	v := &core.View{}
+	if err := json.Unmarshal([]byte(d), v); err != nil {
+		return nil, err
+	}
+	return v, nil
 }
 
 func (s *Store) Views(user string) (map[string]*core.View, error) {

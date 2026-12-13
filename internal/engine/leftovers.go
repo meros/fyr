@@ -22,6 +22,9 @@ func (e *Engine) LeftoverThread(id string) (known, asleep, running bool) {
 	defer e.mu.Unlock()
 	t := e.threads[id]
 	if t == nil {
+		if e.cold[id] != nil { // V0.cold-threads-engine: asleep, never running
+			return true, true, false
+		}
 		return false, false, false
 	}
 	return true, t.Asleep(), t.Running
@@ -46,7 +49,14 @@ func (e *Engine) TempThreads() []TempThread {
 	defer e.mu.Unlock()
 	cut := e.Now().Add(-14 * 24 * time.Hour)
 	var out []TempThread
+	all := make([]*core.Thread, 0, len(e.threads)+len(e.cold))
 	for _, t := range e.threads {
+		all = append(all, t)
+	}
+	for _, r := range e.cold { // V0.cold-threads-engine: a row keeps its changes' worktrees and branches
+		all = append(all, r.t)
+	}
+	for _, t := range all {
 		asleep := t.Asleep()
 		if asleep && t.UpdatedAt.Before(cut) {
 			continue

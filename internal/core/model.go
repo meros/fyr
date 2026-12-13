@@ -109,6 +109,10 @@ type Thread struct {
 	// handover (decision 0039, V0.trans-host-handover).
 	HandedOverFrom *HandoverLink `json:"handedOverFrom,omitempty"`
 	HandedOverTo   *HandoverLink `json:"handedOverTo,omitempty"`
+
+	// slim marks a cold thread's row (SlimThread, V0.cold-threads-engine):
+	// never stored, never reduced. JSON drops it.
+	slim bool
 }
 
 // HandoverLink points to the counterpart thread on another host after a

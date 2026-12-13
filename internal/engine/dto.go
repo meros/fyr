@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"log"
 	"sort"
 	"time"
 
@@ -26,8 +27,17 @@ func (e *Engine) seen(t *core.Thread, now time.Time) (api.Thread, core.State) {
 
 // build makes a DTO without recording it as seen by clients.
 func (e *Engine) build(t *core.Thread, now time.Time) api.Thread {
+	return e.buildWith(t, e.view(t.ID), now)
+}
+
+// buildWith is build with the thread's view, nil for none; it keeps
+// nothing, so a cold thread read from the store builds without being kept
+// (V0.cold-threads-engine). Call it with e.mu held.
+func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thread {
 	e.builds.Add(1)
-	v := e.view(t.ID)
+	if v == nil {
+		v = &core.View{User: core.Owner, Entity: t.ID}
+	}
 	un := map[string]string{}
 	for name, a := range core.Registry {
 		if name == "thread.create" {
@@ -117,10 +127,15 @@ func (e *Engine) SnapshotWhere(keep func(*core.Thread) bool) []api.Thread {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.Now()
-	out := make([]api.Thread, 0, len(e.threads))
+	out := make([]api.Thread, 0, len(e.threads)+len(e.cold))
 	for _, t := range e.threads {
 		if keep == nil || keep(t) {
 			out = append(out, e.build(t, now))
+		}
+	}
+	for id, r := range e.cold { // V0.cold-threads-engine: their rows
+		if keep == nil || keep(r.t) {
+			out = append(out, e.coldDTO(id, r, now))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
@@ -146,17 +161,48 @@ func (e *Engine) Index() []api.IndexEntry {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.Now()
-	out := make([]api.IndexEntry, 0, len(e.threads))
+	out := make([]api.IndexEntry, 0, len(e.threads)+len(e.cold))
 	for _, t := range e.threads {
 		att := core.ComputeWith(t, e.view(t.ID), now, e.autoMergeOn)
 		out = append(out, api.IndexEntry{ID: t.ID, Rev: e.revs[t.ID], State: string(att.State)})
+	}
+	for id, r := range e.cold { // V0.cold-threads-engine: the attention it went cold with
+		out = append(out, api.IndexEntry{ID: id, Rev: e.revs[id], State: string(r.att.State)})
 	}
 	return out
 }
 
 // ThreadsByID builds the named threads only, in the order asked; one the host
-// does not have is left out (V0.state-index).
-func (e *Engine) ThreadsByID(ids []string) []api.Thread {
+// does not have is left out (V0.state-index). A cold thread is its row; with
+// full it is read whole from the store and built, and not kept
+// (V0.cold-threads-engine).
+func (e *Engine) ThreadsByID(ids []string, full bool) []api.Thread {
+	type rec struct {
+		t *core.Thread
+		v *core.View
+	}
+	var whole map[string]rec
+	if full {
+		e.mu.Lock()
+		rows := map[string]*coldRow{}
+		for _, id := range ids {
+			if r := e.cold[id]; r != nil && e.threads[id] == nil {
+				rows[id] = r
+			}
+		}
+		e.mu.Unlock()
+		for id, r := range rows {
+			t, v, err := e.readStored(id, r)
+			if err != nil {
+				log.Printf("thread %s: read cold: %v", id, err)
+				continue
+			}
+			if whole == nil {
+				whole = map[string]rec{}
+			}
+			whole[id] = rec{t, v}
+		}
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.Now()
@@ -164,6 +210,12 @@ func (e *Engine) ThreadsByID(ids []string) []api.Thread {
 	for _, id := range ids {
 		if t := e.threads[id]; t != nil {
 			out = append(out, e.build(t, now))
+		} else if r := e.cold[id]; r != nil {
+			if w, ok := whole[id]; ok {
+				out = append(out, e.buildWith(w.t, w.v, now))
+			} else {
+				out = append(out, e.coldDTO(id, r, now))
+			}
 		}
 	}
 	return out
@@ -192,6 +244,8 @@ func (e *Engine) ThreadTitles(ids []string) map[string]string {
 	for _, id := range ids {
 		if t := e.threads[id]; t != nil {
 			out[id] = t.Title
+		} else if r := e.cold[id]; r != nil {
+			out[id] = r.t.Title
 		}
 	}
 	return out

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"maps"
 	"slices"
@@ -26,6 +27,11 @@ func (e *Engine) Apply(in core.Input) (any, error) {
 		for _, p := range ps {
 			e.publish(p)
 		}
+		return nil, err
+	}
+	// V0.cold-threads-engine: a cold thread comes back whole first, its
+	// store read outside e.mu (apply thaws under it when this lost a race).
+	if err := e.warm(in.Thread); err != nil {
 		return nil, err
 	}
 	p, err := e.apply(in, nil)
@@ -71,6 +77,10 @@ func (e *Engine) apply(in core.Input, fresh *core.Thread) (*applied, error) {
 	}
 	cur := fresh
 	if cur == nil {
+		if _, err := e.warmLocked(in.Thread); err != nil { // V0.cold-threads-engine
+			e.mu.Unlock()
+			return nil, err
+		}
 		if cur = e.threads[in.Thread]; cur == nil {
 			// A kind that makes its thread (trans-host handover) names the new id.
 			if k := core.Kinds[in.Kind]; k == nil || !k.Makes || in.Thread == "" {
@@ -188,6 +198,12 @@ func (c *storedJSON) sansOf() jsonSum {
 // stage reduces one Input of a thread and works out what to store. Call it
 // with e.mu held.
 func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh bool) (*staged, error) {
+	// V0.cold-threads-engine: a cold thread's row is never reduced, so it is
+	// never stored over the record. Every caller takes cur from e.threads,
+	// where no row is; this is the second line.
+	if cur.Slim() || e.cold[cur.ID] != nil {
+		return nil, fmt.Errorf("thread %s is cold: thaw it before a reduce", cur.ID)
+	}
 	in.Thread = cur.ID
 	prevView := cloneViewCopy(e.views[cur.ID], cur.ID)
 	t, v, res, err := core.ReduceIn(core.Env{Projects: e.projects}, cur, e.views[cur.ID], in, now)

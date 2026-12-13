@@ -103,6 +103,9 @@ func (e *Engine) searchEntries(ids []string) []searchEntry {
 	var out []searchEntry
 	for _, id := range ids {
 		t := e.threads[id]
+		if r := e.cold[id]; t == nil && r != nil { // V0.cold-threads-engine: the row keeps these
+			t = r.t
+		}
 		if t == nil || seen[id] {
 			continue
 		}

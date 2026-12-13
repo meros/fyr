@@ -295,7 +295,7 @@ func (e *Engine) gateTakesGrant(thread, kind string) bool {
 // once, as for a command the gate held. A thread already held keeps its place.
 func (e *Engine) holdKilled(thread, job string) {
 	e.mu.Lock()
-	if _, ok := e.threads[thread]; !ok {
+	if !e.known(thread) {
 		e.mu.Unlock()
 		return
 	}
@@ -323,7 +323,7 @@ func (e *Engine) holdKilled(thread, job string) {
 func (e *Engine) nextGateLocked() string {
 	next := ""
 	for th := range e.load.gateHeld {
-		if _, ok := e.threads[th]; !ok { // deleted: no agent to run it again
+		if !e.known(th) { // deleted: no agent to run it again
 			delete(e.load.gateHeld, th)
 			continue
 		}
@@ -518,7 +518,7 @@ func (v *guardView) Exists(th string) bool {
 	return once(v, "exists:"+th, func() bool {
 		v.e.mu.Lock()
 		defer v.e.mu.Unlock()
-		return v.e.threads[th] != nil
+		return v.e.known(th)
 	})
 }
 

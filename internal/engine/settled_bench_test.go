@@ -121,12 +121,12 @@ func TestSnapshotHoldsTheRecord(t *testing.T) {
 		}
 	}
 	id := e.Snapshot()[0].ID
-	before := e.ThreadsByID([]string{id})[0].Thread
+	before := e.ThreadsByID([]string{id}, false)[0].Thread
 	snap := core.CloneThread(before)
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindDigest, Thread: id, Args: core.DigestArgs{Summary: "next"}}); err != nil {
 		t.Fatal(err)
 	}
-	if after := e.ThreadsByID([]string{id})[0].Thread; after == before || after.Summary != "next" {
+	if after := e.ThreadsByID([]string{id}, false)[0].Thread; after == before || after.Summary != "next" {
 		t.Fatalf("the apply did not put a new record in place")
 	}
 	if !slices.Equal(mustJSON(t, before), mustJSON(t, snap)) {

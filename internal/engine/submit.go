@@ -53,6 +53,11 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		a = core.Args{}
 	}
 	in.Args = a
+	// V0.cold-threads-engine: the checks below and the reduce read the whole
+	// thread.
+	if err := e.warm(in.Thread); err != nil {
+		return api.Reply{Error: err.Error(), Status: 500}
+	}
 	if kind, ok := recordKinds[in.Kind]; ok {
 		// V0.98 (4) Done and V0.101 Abandon on a host record.
 		if r, ok := e.recordOwner(in, a, kind); ok {
