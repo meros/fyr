@@ -22,7 +22,8 @@ func TestCacheWritesOnlyOnChangeAndAtMostEverySaveGap(t *testing.T) {
 	}
 	change := func(rev string) {
 		f.mu.Lock()
-		l.raw = map[string]map[string]any{"t_1": {"id": "t_1", "rev": rev}}
+		_, d := threadDocOf(map[string]any{"id": "t_1", "rev": rev})
+		l.raw = map[string]*threadDoc{"t_1": d}
 		l.dirty = true
 		f.mu.Unlock()
 	}

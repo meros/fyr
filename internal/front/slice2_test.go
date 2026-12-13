@@ -123,7 +123,7 @@ func (r *runningFront) frontAttention(id string) string {
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()
 	for _, l := range r.f.all() {
-		if m := l.raw[id]; m != nil {
+		if m := l.raw[id].m(); m != nil {
 			return attentionOf(m)
 		}
 	}

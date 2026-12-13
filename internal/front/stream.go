@@ -133,8 +133,8 @@ func (f *Front) session(ctx context.Context, l *link) error {
 	if ev != "hello" {
 		return fmt.Errorf("stream began with %q, not hello", ev)
 	}
-	var st map[string]any
-	if err := f.get(ctx, l, "/api/state", &st); err != nil {
+	st, err := f.getState(ctx, l)
+	if err != nil {
 		return err
 	}
 	f.load(l, st)
@@ -164,6 +164,22 @@ func (f *Front) get(ctx context.Context, l *link, path string, v any) error {
 	dec := json.NewDecoder(resp.Body)
 	dec.UseNumber() // revs are nanosecond counts above 2^53
 	return dec.Decode(v)
+}
+
+// getState reads the host's whole state, its threads kept as JSON.
+func (f *Front) getState(ctx context.Context, l *link) (map[string]any, error) {
+	ctx, cancel := context.WithTimeout(ctx, hostReadTimeout)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", l.base.String()+"/api/state", nil)
+	resp, err := l.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("/api/state: %s", resp.Status)
+	}
+	return decodeState(resp.Body)
 }
 
 func decode(b []byte) (map[string]any, error) {
@@ -199,25 +215,20 @@ func (f *Front) load(l *link, st map[string]any) {
 	}
 	l.setEnv(env)
 	f.pinLocked(l)
-	raw := map[string]map[string]any{}
-	ts, _ := st["threads"].([]any)
-	for _, x := range ts {
-		if d, ok := x.(map[string]any); ok {
-			if id, _ := d["id"].(string); id != "" {
-				raw[id] = d
-				// V0.181: a stalled host's state is loaded beside its live
-				// stream; a newer frame taken meanwhile is kept.
-				if old := l.raw[id]; old != nil && revOf(old) > revOf(d) {
-					raw[id] = old
-				}
-			}
-		}
-	}
-	// V0.54: a thread whose attention changed while the front was not
-	// following the host (an outage, a front restart) still notifies.
-	for id, m := range raw {
-		if old := l.raw[id]; old != nil && revOf(m) > revOf(old) {
-			f.noticeLocked(l, old, m)
+	raw := threadDocs(st)
+	for id, d := range raw {
+		old := l.raw[id]
+		switch {
+		case old == nil:
+		case old.rev > d.rev:
+			// V0.181: a stalled host's state is loaded beside its live
+			// stream; a newer frame taken meanwhile is kept.
+			raw[id] = old
+		case d.rev > old.rev && f.opt.Push != nil:
+			// V0.54: a thread whose attention changed while the front was
+			// not following the host (an outage, a front restart) still
+			// notifies.
+			f.noticeLocked(l, old.m(), d.m())
 		}
 	}
 	l.raw = raw
@@ -455,14 +466,18 @@ func (f *Front) take(l *link, m map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	old := l.raw[id]
-	if old != nil && revOf(m) < revOf(old) {
+	if old != nil && revOf(m) < old.rev {
 		return
 	}
-	f.noticeLocked(l, old, m)
-	l.raw[id] = m
-	if b, err := json.Marshal(m); err == nil { // the host's own thread, whole
-		f.publishFrameLocked(l, "thread", b)
+	if f.opt.Push != nil {
+		f.noticeLocked(l, old.m(), m)
 	}
+	_, d := threadDocOf(m)
+	if d == nil {
+		return
+	}
+	l.raw[id] = d
+	f.publishFrameLocked(l, "thread", d.b) // the host's own thread, whole
 }
 
 // setOffline marks a host unreachable: its threads stay, marked read-only.

@@ -248,7 +248,7 @@ func (f *Front) rearmPendingLocked(l *link, now time.Time) {
 			changed = true
 			continue
 		}
-		cur := l.raw[e.push.Thread]
+		cur := l.raw[e.push.Thread].m()
 		if !pendingStillApplies(e.push, cur) {
 			delete(f.pending, k)
 			changed = true
@@ -292,7 +292,7 @@ func (f *Front) firePending(k string, entry *pendingEntry) {
 	var hostID string
 	for _, l := range f.all() {
 		if l.name() == entry.push.Host {
-			cur = l.raw[entry.push.Thread]
+			cur = l.raw[entry.push.Thread].m()
 			hostID = f.idOfLocked(l)
 			break
 		}
@@ -502,7 +502,7 @@ func (f *Front) threadNamed(host, id string) (*link, string, map[string]any) {
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		return l, f.idOfLocked(l), l.raw[id]
+		return l, f.idOfLocked(l), l.raw[id].m()
 	}
 	return nil, "", nil
 }

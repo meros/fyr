@@ -233,21 +233,19 @@ func (f *Front) cachedState(w http.ResponseWriter, r *http.Request, l *link) {
 	case asIndex:
 		index := make([]map[string]any, 0, len(l.raw))
 		for id, d := range l.raw {
-			att, _ := d["attention"].(map[string]any)
-			state, _ := att["state"].(string)
-			index = append(index, map[string]any{"id": id, "rev": revOf(d), "state": state})
+			index = append(index, map[string]any{"id": id, "rev": d.rev, "state": d.state})
 		}
 		st["index"] = index
 	case wantIDs != nil:
 		for id := range wantIDs {
 			if d := l.raw[id]; d != nil && len(threads) < api.MaxStateIDs {
-				threads = append(threads, d)
+				threads = append(threads, d.b)
 			}
 		}
 	default:
 		for _, d := range l.raw {
-			if since <= 0 || revOf(d) > since {
-				threads = append(threads, d)
+			if since <= 0 || d.rev > since {
+				threads = append(threads, d.b)
 			}
 		}
 	}
@@ -274,11 +272,10 @@ func (f *Front) cachedState(w http.ResponseWriter, r *http.Request, l *link) {
 
 func (f *Front) cachedThread(w http.ResponseWriter, l *link, id string) {
 	f.mu.Lock()
-	d := l.raw[id]
 	var b []byte
-	if d != nil {
+	if d := l.raw[id]; d != nil {
 		readAt(w, l)
-		b, _ = json.Marshal(d)
+		b = d.b
 	}
 	f.mu.Unlock()
 	if b == nil {

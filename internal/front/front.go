@@ -189,7 +189,7 @@ type link struct {
 	ctx     context.Context
 	probing atomic.Bool
 
-	raw      map[string]map[string]any // the host's thread DTOs, host revs
+	raw      map[string]*threadDoc // the host's thread DTOs, host revs (V0.front-raw-threads)
 	projects []map[string]any
 	env      map[string]any // the rest of the host's state: actions, profiles, deploy, user, host
 	// reported is the name the host reports (env["host"]), kept apart so
@@ -325,7 +325,7 @@ func (f *Front) newLink(h HostConfig) *link {
 	}
 	selfClient := *client
 	selfClient.Transport = actorTransport{rt: lt, self: self}
-	l := &link{cfg: h, base: u, lt: lt, client: &selfClient, raw: map[string]map[string]any{},
+	l := &link{cfg: h, base: u, lt: lt, client: &selfClient, raw: map[string]*threadDoc{},
 		settings: map[string]settingsRead{}}
 	l.proxy = &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
