@@ -70,10 +70,10 @@ type Temps struct {
 	OnRemoved func(thread, line string)
 	KV        kvstore.Table
 
-	mu            sync.Mutex // the scratch and profile sweep
+	mu            sync.Mutex      // the scratch and profile sweep
 	scratchDone   map[string]bool // sessions whose scratch folder this sweep already handled while asleep
-	wmu           sync.Mutex // the worktree sweep (fetched, sizes, pub)
-	rmu           sync.Mutex // a removal or a restore, and the removed records
+	wmu           sync.Mutex      // the worktree sweep (fetched, sizes, pub)
+	rmu           sync.Mutex      // a removal or a restore, and the removed records
 	pub           atomic.Pointer[[]Temp]
 	fetchedLoaded bool
 	fetched       map[string]time.Time

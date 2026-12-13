@@ -75,3 +75,25 @@ func BenchmarkServicesMatchLongCmdlineUncached(b *testing.B) {
 		}
 	}
 }
+
+// V0.fyrd-idle-cpu: Match remembers its answers, and an edit starts over.
+func TestServicesMatchMemoFollowsAnEdit(t *testing.T) {
+	s := &Services{}
+	cmd := "acme-serve --port 1"
+	if s.Match(cmd) || s.Match(cmd) {
+		t.Fatal("matched before the pattern is added")
+	}
+	if err := s.Edit(`acme-serve`, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Match(cmd) || !s.Match(cmd) {
+		t.Fatal("an added pattern is not matched: the memo outlived the edit")
+	}
+	set := s.set()
+	for i := 0; i < matchMemoMax+10; i++ {
+		set.match("acme " + strings.Repeat("x", i%7) + string(rune(i)))
+	}
+	if len(set.seen) > matchMemoMax {
+		t.Fatalf("memo holds %d", len(set.seen))
+	}
+}

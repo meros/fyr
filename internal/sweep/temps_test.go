@@ -149,3 +149,33 @@ func TestV176CWorktreesOfSettledThreadsAreListedOnlyAPushedCleanOneCanGo(t *test
 		t.Fatal("still listed")
 	}
 }
+
+// V0.fyrd-idle-cpu: the temp folder is listed only for a session that fell
+// asleep since the last pass; one that wakes and sleeps again is looked at again.
+func TestScratchSweepListsTheTempFolderOncePerSleep(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	a := filepath.Join(tmp, "claude-1000", "-home-x-proj", "sess-a")
+	asleep := false
+	tp := &Temps{Dir: tmp, Now: time.Now, Threads: func() []TempThread {
+		return []TempThread{{ID: "t_a", SessionID: "sess-a", Asleep: asleep}}
+	}}
+	write(t, filepath.Join(a, "scratchpad", "f"), "x")
+	asleep = true
+	tp.Sweep(false)
+	if _, err := os.Stat(a); !os.IsNotExist(err) {
+		t.Fatal("an asleep thread's scratchpad stays")
+	}
+	write(t, filepath.Join(a, "scratchpad", "f"), "x")
+	tp.Sweep(false) // still the same sleep: not listed again
+	if _, err := os.Stat(a); err != nil {
+		t.Fatal("the same sleep was swept twice")
+	}
+	asleep = false
+	tp.Sweep(false)
+	asleep = true
+	tp.Sweep(false)
+	if _, err := os.Stat(a); !os.IsNotExist(err) {
+		t.Fatal("a new sleep's scratchpad stays")
+	}
+}
