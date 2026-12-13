@@ -121,8 +121,8 @@ func TestStoredJSONIsWhatIsStored(t *testing.T) {
 		if string(got) != string(want) {
 			t.Fatalf("stored thread differs from memory:\n%s\n%s", got, want)
 		}
-		if c := e.stored[id]; c != nil && c.t == e.threads[id] && string(c.thread) != string(want) {
-			t.Fatalf("kept bytes differ from the thread:\n%s\n%s", c.thread, want)
+		if c := e.stored[id]; c != nil && c.t == e.threads[id] && c.thread != sumOf(want) {
+			t.Fatalf("kept sum differs from the thread:\n%s", want)
 		}
 	}
 	gv, _ := json.Marshal(vs[id])
