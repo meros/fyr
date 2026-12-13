@@ -43,6 +43,7 @@ import { HOSTS_OFF_KEY, activeFilters, applyFilters, clickHost, filterEmpty, hos
 import { admitThread, hideQuiet, isQuiet, nextQuietEnd, reachable } from "./quiet.ts";
 import { initialEntries, type Nav } from "./nav.ts";
 import { PHONE_UNDO_MS } from "./mobile.ts";
+import { threadOpened } from "./flush-pace.ts";
 import { useToolDetails } from "./tool-calls-ui.tsx";
 import { useConfirmHost } from "./confirm-ui.tsx";
 import { useMergeHost } from "./merge-ui.tsx";
@@ -273,6 +274,13 @@ export function useAppState() {
   // a board card, ?open=, a push tap). The thread already open when its window starts stays open (V0.46 (6)).
   const admittedRef = useRef<string | null>(null);
   const wantId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : (view?.id ?? null);
+  // V0.fast-thread-switch: the thread that opens draws before the stream's waiting updates; marked in this render, so
+  // the frame that paints it does not run a flush first.
+  const openedRef = useRef<string | null>(null);
+  if (openedRef.current !== wantId) {
+    openedRef.current = wantId;
+    if (wantId) threadOpened();
+  }
   const gate = admitThread(admittedRef.current, wantId, wantId ? store.threads[wantId] : undefined, Date.now() + store.clockOffset);
   const gatedRef = useRef(false);
   gatedRef.current = gate.gated;

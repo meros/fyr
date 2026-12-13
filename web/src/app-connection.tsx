@@ -41,7 +41,7 @@ import { HOSTS_OFF_KEY } from "./filters.ts";
 import { deviceId, presenceTarget, shouldBeat, type BeatState } from "./presence.ts";
 import { cache, cacheSaveDelay, mergeEventLists } from "./cache.ts";
 import { AWAY_FLUSH_MS, isAway } from "./away.ts";
-import { flushDelay, pressKey, type PaceState } from "./flush-pace.ts";
+import { flushDelay } from "./flush-pace.ts";
 import { PHONE_QUERY } from "./motion-ui.tsx";
 import { recordOpen } from "./desk-history.ts";
 import { workCount } from "./markdown.ts";
@@ -89,39 +89,29 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     // V0.38: stream messages are applied together, once per frame, so a burst of updates is one render, not one per
     // message. V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), every AWAY_FLUSH_MS (V0.idle-cpu-away: 5 s):
     // each update redraws lists over every thread, and a busy host sends several a second to a window nobody reads.
-    // V0.fast-thread-switch: while the owner is here, the flushes are paced (flush-pace.ts): the owner's press renders
-    // first, and a busy stream renders at most ten times a second.
+    // V0.fast-thread-switch: a thread that just opened draws first (flush-pace.ts).
     let queue: ((s: Store) => Store)[] = [];
     let scheduled = false;
-    const pace: PaceState = { lastFlush: 0, ownerAt: 0, queuedAt: 0 };
     const flush = () => {
       scheduled = false;
       const fns = queue;
       queue = [];
-      pace.queuedAt = 0;
-      pace.lastFlush = Date.now();
       if (fns.length) workCount("flushes");
       if (fns.length) setStore((s) => fns.reduce((acc, f) => f(acc), s));
-    };
-    /** The planned time came: flush at the next frame, unless the owner pressed since it was planned, which goes first. */
-    const onFrame = () => {
-      scheduled = false;
-      if (queue.length) plan();
-    };
-    const frame = () => {
-      if (flushDelay(pace, Date.now()) > 0) return void ((scheduled = false), plan());
-      flush();
     };
     const plan = () => {
       if (scheduled) return;
       scheduled = true;
       if (isAway(document) || typeof requestAnimationFrame !== "function") return void setTimeout(flush, AWAY_FLUSH_MS);
-      const d = flushDelay(pace, Date.now());
-      if (d > 0) setTimeout(onFrame, d);
-      else requestAnimationFrame(frame);
+      requestAnimationFrame(frame);
+    };
+    /** A frame's flush, unless a thread opened since it was planned: then it waits for the opening's paint. */
+    const frame = () => {
+      const d = flushDelay(Date.now());
+      if (d > 0) return void setTimeout(() => ((scheduled = false), plan()), d);
+      flush();
     };
     const batch = (fn: (s: Store) => Store) => {
-      if (!queue.length) pace.queuedAt = Date.now();
       queue.push(fn);
       plan();
     };
@@ -130,12 +120,6 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       if (queue.length) flush();
     };
     window.addEventListener("focus", onFocus);
-    const onPress = (e: Event) => {
-      if (e.type === "keydown" && !pressKey(e.target)) return;
-      pace.ownerAt = Date.now();
-    };
-    window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("keydown", onPress, true);
     // V0.38: draw the device's copy at once (offline too); the network state replaces it. V0.api-http-only: read here,
     // beside where it is saved, not in api.ts; every state the Api hands over comes from the network.
     let fromNetwork = false;
@@ -201,8 +185,6 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       clearTimeout(grace);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("keydown", onPress, true);
       api.stop();
     };
   }, [api, setCanInstall, setPendingOpen, setPushSt, setStore, setTick]);
