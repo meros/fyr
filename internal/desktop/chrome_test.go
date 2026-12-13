@@ -150,8 +150,8 @@ func TestChromeWindowHooksComeBeforeThePage(t *testing.T) {
 	left, top := 120, 80
 	w.Size.Left, w.Size.Top = &left, &top
 	open(t, w, f, "http://fyr.localhost:7777/?open=t_1")
-	if got := f.args[len(f.args)-1]; got != "--app=about:blank" {
-		t.Fatalf("boot flag = %q, want --app=about:blank to avoid double-load", got)
+	if got := f.args[len(f.args)-1]; got != "--app=http://fyr.localhost:7777/" {
+		t.Fatalf("boot flag = %q", got)
 	}
 	joined := strings.Join(f.args, " ")
 	if !strings.Contains(joined, "--remote-debugging-pipe") || !strings.Contains(joined, "--window-size=1000,700") || !strings.Contains(joined, "--window-position=120,80") || !strings.Contains(joined, "--class=io.github.meros.Fyr") {
@@ -283,5 +283,30 @@ func TestChromeWindowReloadsACrashedPage(t *testing.T) {
 	f.event("S", "Inspector.targetCrashed", `{}`)
 	if nav := f.waitFor("Page.navigate", nil); param(nav, "url") != "http://fyr.localhost:7777/?open=t_9" {
 		t.Fatalf("navigate = %s", nav.Params)
+	}
+}
+
+// V0.desktop-app-boot-origin: Chromium opens a bare app window only for an
+// --app page on a web-safe scheme; about:blank gave a tabbed browser window.
+// Every boot page is http(s), or data: while no origin is known.
+func TestChromeBootPageIsWebSafe(t *testing.T) {
+	for _, c := range []struct {
+		origin, want, boot string
+	}{
+		{"http://fyr.localhost:7777", "", "http://fyr.localhost:7777/"},
+		{"http://fyr.localhost:7777", "http://fyr.localhost:7777/?open=t_1", "http://fyr.localhost:7777/"},
+		{"", "https://host-a.example.com/auth/once?t=x", "https://host-a.example.com/"},
+		{"", "data:text/html,offline", "data:text/html,offline"},
+		{"", "", ""},
+	} {
+		o := c.origin
+		w := &Chrome{Origin: func() string { return o }, want: c.want}
+		got := w.bootURL()
+		if got != c.boot {
+			t.Errorf("origin %q want %q: boot = %q, want %q", c.origin, c.want, got, c.boot)
+		}
+		if got != "" && !strings.HasPrefix(got, "http://") && !strings.HasPrefix(got, "https://") && !strings.HasPrefix(got, "data:") {
+			t.Errorf("boot %q is not a scheme Chromium honours for --app", got)
+		}
 	}
 }
