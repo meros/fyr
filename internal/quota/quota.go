@@ -225,6 +225,7 @@ type entry struct {
 	st       Status
 	next     time.Time // no provider read before this
 	limited  int       // consecutive rate limits
+	slow     int       // consecutive CLI reads that ran out of time (V0.agy-quota-background)
 	fetching bool
 }
 
@@ -248,6 +249,11 @@ type Service struct {
 	// ReadAgyUsage reads an Antigravity account's quota JSON via `agy`
 	// (fyrd wires agycli.ReadUsage); nil runs `agy -p /usage --output-format json`.
 	ReadAgyUsage func(ctx context.Context, binary, configDir string) ([]byte, error)
+	// Place decides where a CLI quota read runs (V0.agy-quota-background):
+	// fyrd gives a context whose proc.Commands start in a scope of their own
+	// under the agents' slice at background weight, not in fyrd's cgroup.
+	// nil runs it where fyrd runs.
+	Place func(context.Context) context.Context
 
 	loaded  bool
 	home    string
@@ -349,6 +355,9 @@ func (s *Service) Get(ctx context.Context) []Status {
 			}
 			fctx, cancel := context.WithTimeout(context.Background(), lim)
 			defer cancel()
+			if t.spec.Kind == KindAgy && s.Place != nil {
+				fctx = s.Place(fctx)
+			}
 			r := s.fetch(fctx, t)
 			s.apply(t, r)
 		}(t)
@@ -396,6 +405,10 @@ const (
 	errOther errClass = iota
 	errTransient
 	errLimited
+	// errSlow: a CLI read ran out of its time (V0.agy-quota-background). A
+	// host so loaded that `agy` cannot answer in cliFetchLimit gets no more
+	// of them a minute later: the wait grows as Backoff, from TTL.
+	errSlow
 )
 
 // fail is an error for the owner's eyes; its text never holds a secret.
@@ -425,7 +438,7 @@ func (s *Service) apply(t target, r result) {
 	}
 	e.fetching = false
 	if r.err == nil {
-		e.limited = 0
+		e.limited, e.slow = 0, 0
 		e.next = now.Add(TTL)
 		e.st = Status{Kind: t.spec.Kind, Windows: r.windows, Balance: r.balance, UpdatedAt: &now}
 		s.save()
@@ -452,6 +465,10 @@ func (s *Service) apply(t target, r result) {
 		e.next = now.Add(d)
 		at := e.next
 		e.st.RetryAt = &at
+	case errSlow:
+		d := Backoff[min(e.slow, len(Backoff)-1)]
+		e.slow++
+		e.next = now.Add(d)
 	case errTransient:
 		e.next = now.Add(retryShort)
 	default:

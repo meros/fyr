@@ -299,6 +299,28 @@ func (t *Tree) DeployWrap() func() []string {
 	}
 }
 
+// backgroundWeight is the cpu.weight of fyrd's own background reads: a tenth
+// of a thread's, so they take what the agents leave (V0.agy-quota-background).
+const backgroundWeight = "10"
+
+// BackgroundWrap is the command line that starts one of fyrd's background
+// reads (a provider's quota CLI, which also starts that CLI's MCP servers)
+// in a scope of its own under the agents' slice at backgroundWeight, out of
+// fyrd's interactive unit; nil outside the scope layout. The unit,
+// fyr-agent-probe-<name>-<pid>-<n>.scope, is one the polkit rule allows and
+// no thread (scopeThread); a new one each start, as the last may still be
+// collected.
+func (t *Tree) BackgroundWrap(name string) func() []string {
+	if t == nil || t.layout != LayoutScope {
+		return nil
+	}
+	name = unsafe.ReplaceAllString(name, "_")
+	return func() []string {
+		unit := fmt.Sprintf("%s%s%s-%d-%d%s", scopePrefix, probePrefix, name, os.Getpid(), t.probeSeq.Add(1), scopeSuffix)
+		return t.sc.prefix(unit, backgroundWeight)
+	}
+}
+
 // ScopeProbe starts one process through the scopes and reports the cgroup it
 // ran in, relative to the cgroup2 mount, and its memory.oom.group.
 type ScopeProbe func(prefix []string) (path, oomGroup string, err error)

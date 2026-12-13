@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/tokens"
@@ -13,6 +14,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/mcp"
+	"github.com/meros/fyr/internal/proc"
 	"github.com/meros/fyr/internal/projicon"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
@@ -41,6 +43,10 @@ func (w *wiring) wireQuota() {
 	quotas.Logf = log.Printf
 	quotas.Credentials = claudecli.Credentials // the file, or macOS's Keychain
 	quotas.ReadAgyUsage = agycli.ReadUsage     // `agy -p /usage --output-format json`
+	// V0.agy-quota-background: the read runs at background weight in the agents' slice.
+	if wrap := w.tree.BackgroundWrap("quota"); wrap != nil {
+		quotas.Place = func(ctx context.Context) context.Context { return proc.WithWrap(ctx, wrap) }
+	}
 	// V0.122: the data and the rate-limit wait survive a restart, so frequent deploys never mean frequent reads.
 	quotas.StatePath = filepath.Join(data, "quota-state.json")
 	quotas.OnUpdate = eng.SyncQuotaResets
