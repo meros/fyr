@@ -68,9 +68,8 @@ func (f *Front) suspect(l *link, why string) {
 func (f *Front) probeStalled(ctx context.Context, l *link, why string, release func()) {
 	marked := false
 	for {
-		var st map[string]any
 		gctx, cancel := context.WithTimeout(ctx, stallProbeTimeout)
-		err := f.get(gctx, l, "/api/state", &st)
+		st, err := f.getState(gctx, l)
 		cancel()
 		if ctx.Err() != nil {
 			return

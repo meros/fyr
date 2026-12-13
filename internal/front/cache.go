@@ -3,11 +3,13 @@ package front
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"github.com/meros/fyr/internal/fsutil"
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 )
 
@@ -26,13 +28,13 @@ const (
 )
 
 type cacheFile struct {
-	Name     string                    `json:"name"`
-	SavedAt  time.Time                 `json:"savedAt"`
-	Online   bool                      `json:"online"`
-	Since    time.Time                 `json:"since"` // the last time the front had the host online
-	Raw      map[string]map[string]any `json:"raw"`
-	Projects []map[string]any          `json:"projects"`
-	Env      map[string]any            `json:"env"`
+	Name     string                     `json:"name"`
+	SavedAt  time.Time                  `json:"savedAt"`
+	Online   bool                       `json:"online"`
+	Since    time.Time                  `json:"since"` // the last time the front had the host online
+	Raw      map[string]json.RawMessage `json:"raw"`   // V0.front-raw-threads: kept as the host sent them
+	Projects []map[string]any           `json:"projects"`
+	Env      map[string]any             `json:"env"`
 	// Settings: the host's last settings reads (V0.127), by path.
 	Settings map[string]settingsRead `json:"settings,omitempty"`
 }
@@ -84,7 +86,12 @@ func (f *Front) restore(l *link) {
 		return
 	}
 	if c.Raw != nil {
-		l.raw = c.Raw
+		l.raw = make(map[string]*threadDoc, len(c.Raw))
+		for _, b := range c.Raw {
+			if id, d := newThreadDoc(b); d != nil {
+				l.raw[id] = d
+			}
+		}
 	}
 	l.projects = c.Projects
 	if c.Settings != nil {
@@ -122,20 +129,28 @@ func (f *Front) save(now time.Time, force bool) {
 			continue
 		}
 		c := cacheFile{Name: l.name(), Online: l.online, Since: l.since,
-			Raw: l.raw, Projects: l.projects, Env: l.env, Settings: l.settings}
-		b, err := json.Marshal(c)
+			Projects: l.projects, Env: l.env, Settings: l.settings}
+		// V0.front-raw-threads: the sum covers the small parts as JSON and
+		// each thread's bytes as the host sent them, so an unchanged host
+		// costs a hash, not an encoding of its threads.
+		head, err := json.Marshal(c)
 		if err != nil {
 			f.opt.Logf("front: cache %s: %v", l.key(), err)
 			l.dirty = false
 			continue
 		}
 		l.dirty = false
-		sum := sha256.Sum256(b)
+		sum := cacheSum(head, l.raw)
 		if sum == l.savedSum && !(l.online && now.Sub(l.savedAt) >= saveIdle) {
 			continue // nothing the file holds changed
 		}
 		c.SavedAt = now
-		if b, err = json.Marshal(c); err != nil {
+		c.Raw = make(map[string]json.RawMessage, len(l.raw))
+		for id, d := range l.raw {
+			c.Raw[id] = d.b
+		}
+		b, err := json.Marshal(c)
+		if err != nil {
 			continue
 		}
 		l.savedSum, l.savedAt = sum, now
@@ -169,4 +184,28 @@ func (f *Front) save(now time.Time, force bool) {
 			os.Remove(j.legacy)
 		}
 	}
+}
+
+// cacheSum is what a host's cache file holds, without encoding its threads.
+func cacheSum(head []byte, raw map[string]*threadDoc) [sha256.Size]byte {
+	ids := make([]string, 0, len(raw))
+	for id := range raw {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	h := sha256.New()
+	h.Write(head)
+	var n [8]byte
+	for _, id := range ids {
+		b := raw[id].b
+		binary.BigEndian.PutUint64(n[:], uint64(len(id)))
+		h.Write(n[:])
+		h.Write([]byte(id))
+		binary.BigEndian.PutUint64(n[:], uint64(len(b)))
+		h.Write(n[:])
+		h.Write(b)
+	}
+	var out [sha256.Size]byte
+	h.Sum(out[:0])
+	return out
 }

@@ -18,7 +18,7 @@ func (m heldKV) SetKV(k, v string) error        { m[k] = v; return nil }
 func heldFront(t *testing.T, kv heldKV, p *fakePush) *Front {
 	t.Helper()
 	f := New(Options{Push: p, Store: kv, Logf: t.Logf}, []HostConfig{{Name: "a", URL: "http://127.0.0.1:1"}})
-	f.all()[0].raw = map[string]map[string]any{}
+	f.all()[0].raw = map[string]*threadDoc{}
 	return f
 }
 
@@ -30,7 +30,7 @@ func setThread(f *Front, id, state string, until time.Time) {
 		m["quietUntil"] = until.UTC().Format(time.RFC3339Nano)
 	}
 	f.mu.Lock()
-	f.all()[0].raw[id] = m
+	_, f.all()[0].raw[id] = threadDocOf(m)
 	f.mu.Unlock()
 }
 
@@ -53,7 +53,7 @@ func TestQuietHoursEndWithOneSummary(t *testing.T) {
 	end := now.Add(time.Hour)
 	for id, st := range map[string]string{"t1": "done", "t2": "done", "t3": "asking", "t4": "done"} {
 		setThread(f, id, st, end)
-		f.send("a", "", f.all()[0].raw[id])
+		f.send("a", "", f.all()[0].raw[id].m())
 	}
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("pushed during quiet hours: %+v", got)
@@ -90,7 +90,7 @@ func TestQuietHoursEndQuietWhenAllSeen(t *testing.T) {
 	end := time.Now().Add(time.Hour)
 	for _, id := range []string{"t1", "t2"} {
 		setThread(f, id, "done", end)
-		f.send("a", "", f.all()[0].raw[id])
+		f.send("a", "", f.all()[0].raw[id].m())
 	}
 	setThread(f, "t1", "seen", time.Time{})
 	setThread(f, "t2", "settled", time.Time{})
@@ -100,7 +100,7 @@ func TestQuietHoursEndQuietWhenAllSeen(t *testing.T) {
 	}
 
 	setThread(f, "t3", "asking", end)
-	f.send("a", "", f.all()[0].raw["t3"])
+	f.send("a", "", f.all()[0].raw["t3"].m())
 	setThread(f, "t3", "asking", time.Time{})
 	f.flushHeld(end)
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t3" || got[0].State != "asking" {
@@ -120,7 +120,7 @@ func TestAwayBatch(t *testing.T) {
 	f.presence.Seen(now.Add(-notify.AwayAfter))
 	for id, st := range map[string]string{"t1": "done", "t2": "done", "t3": "blocked", "t4": "asking"} {
 		setThread(f, id, st, time.Time{})
-		f.send("a", "", f.all()[0].raw[id])
+		f.send("a", "", f.all()[0].raw[id].m())
 	}
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t4" {
 		t.Fatalf("asking while away is not at once: %+v", got)
@@ -134,7 +134,7 @@ func TestAwayBatch(t *testing.T) {
 		t.Fatalf("batch: %+v", got)
 	}
 
-	f.send("a", "", f.all()[0].raw["t1"])
+	f.send("a", "", f.all()[0].raw["t1"].m())
 	f.presence.Beat("phone", "", time.Now()) // the owner is back
 	f.flushHeld(time.Now().Add(notify.BatchEvery + time.Second))
 	if got := p.take(); len(got) != 0 {
@@ -143,7 +143,7 @@ func TestAwayBatch(t *testing.T) {
 	if !f.presence.Away(time.Now().Add(notify.AwayAfter)) {
 		t.Fatal("not away AwayAfter after the beat")
 	}
-	f.send("a", "", f.all()[0].raw["t2"])
+	f.send("a", "", f.all()[0].raw["t2"].m())
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t2" {
 		t.Fatalf("done while present is not at once: %+v", got)
 	}
