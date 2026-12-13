@@ -149,6 +149,7 @@ export function usePanZoom(stage: { current: HTMLElement | null }, fitted: (st: 
 /** A message from the zoom script in a page (web/viewbridge/zoom.html), or null. Only the frame's own window counts. */
 type ZoomIn =
   | { t: "ready" }
+  | { t: "state"; on: boolean }
   | { t: "pinch"; start: boolean; client: [Point, Point]; screen: [Point, Point] }
   | { t: "end" }
   | { t: "pan"; dx: number; dy: number; x: number; y: number }
@@ -166,6 +167,8 @@ export function zoomMessage(source: unknown, frame: unknown, data: unknown): Zoo
     case "ready":
     case "end":
       return { t: d.t };
+    case "state":
+      return { t: "state", on: d.on === true };
     case "pinch": {
       const p = Array.isArray(d.p) ? (d.p as unknown[]) : [];
       if (p.length !== 2) return null;
@@ -212,6 +215,8 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
   // The page's script says it is there once it runs (before or after full screen); every other message counts only
   // while on.
   const [ready, setReady] = useState(false);
+  // what the page last said it has from the viewer: on, once it got the viewer's word that it zooms
+  const [pageOn, setPageOn] = useState(false);
   const onRef = useRef(on);
   onRef.current = on;
   useEffect(() => {
@@ -221,6 +226,10 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
       if (m.t === "ready") {
         setReady(true);
         tellRef.current();
+        return;
+      }
+      if (m.t === "state") {
+        setPageOn(m.on);
         return;
       }
       if (!onRef.current) return;
@@ -269,8 +278,10 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
     control: pz.control(`${Math.round(v.scale * 100)} %`),
     /** the frame's style while on: the stage's size, scaled about its centre */
     style: { width: "100%", height: "100%", transform: `translate(${v.x}px, ${v.y}px) scale(${v.scale})`, transformOrigin: "50% 50%" } as Record<string, string>,
-    /** "ready" once the page's zoom script has run: a pinch on it zooms (the frame's data-zoom) */
-    ready: ready ? "ready" : undefined,
+    /** the frame's data-zoom: "ready" once the page's zoom script has run, "on" once the page has the viewer's word
+     *  that it zooms (full screen), so a pinch or ctrl+wheel on it zooms from then on. Only a sign for the tests and
+     *  the inspector: nothing waits on it. */
+    ready: on && pageOn ? "on" : ready ? "ready" : undefined,
     /** tell a page that (re)loaded whether it zooms */
     onLoad: () => tellRef.current(),
   };

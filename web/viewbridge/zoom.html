@@ -10,7 +10,8 @@ function pts(t){var a=[];for(var i=0;i<t.length&&i<2;i++)a.push([t[i].clientX,t[
 function own(el){for(;el&&el.nodeType===1;el=el.parentElement){if(getComputedStyle(el).touchAction==="none")return true}return false}
 function live(el){return !!(el&&el.closest&&el.closest("a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[data-send],[data-action]"))}
 addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.fyrZoom!==1)return;
-if(d.t==="state"){on=!!d.on;zoomed=!!d.zoomed;return}
+/* the echo: the viewer knows the page has it (input can overtake a queued message in a busy page) */
+if(d.t==="state"){on=!!d.on;zoomed=!!d.zoomed;post({t:"state",on:on});return}
 if(d.t==="scroll"){var el=document.elementFromPoint(+d.x||0,+d.y||0),dx=+d.dx||0,dy=+d.dy||0;
 for(;el&&el.nodeType===1;el=el.parentElement){var s=getComputedStyle(el);if((/(auto|scroll)/.test(s.overflowY)&&el.scrollHeight>el.clientHeight&&dy)||(/(auto|scroll)/.test(s.overflowX)&&el.scrollWidth>el.clientWidth&&dx)){el.scrollBy(dx,dy);return}}
 (document.scrollingElement||document.documentElement).scrollBy(dx,dy)}});
