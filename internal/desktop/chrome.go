@@ -189,20 +189,26 @@ func (w *Chrome) Quit() {
 	}
 }
 
-// bootURL checks whether the window has a target URL ready and returns the
-// lightweight --app startup URL ("about:blank") so Chromium opens with
-// --class=io.github.meros.Fyr without fetching Fyr's page before setupMain
-// installs the bridge and request hooks (eliminating the startup double-load).
-// Returns "" when neither an origin nor a pending URL is known yet. w.mu is held.
+// bootURL is the --app page: always Fyr's origin, so the window's app id
+// (chrome-<host>__-Default) and its icon stay the same; the page the app
+// wants is loaded once the hooks are in place. w.mu is held.
+//
+// It must be an http(s) page (or data: while nothing answers): Chromium
+// honours --app only for a web-safe scheme and opens an ordinary browser
+// window, with tabs and an address bar, for anything else. about:blank did
+// that (V0.desktop-app-boot-origin).
 func (w *Chrome) bootURL() string {
 	o := ""
 	if w.Origin != nil {
 		o = w.Origin()
 	}
-	if o == "" && w.want == "" {
-		return ""
+	if o == "" {
+		o = OriginOf(w.want)
 	}
-	return "about:blank"
+	if o == "" {
+		return w.want // a data: page while nothing answers
+	}
+	return o + "/"
 }
 
 // UserAgent is the window's user agent for a Chromium whose --version
