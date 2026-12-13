@@ -125,7 +125,9 @@ func (w PRWatch) ObserveDeploy(id, change string, d core.DeployObs) {
 // changes it sent.
 func (e *Engine) SelfDeployed(repo, build string, contains func(sha string) bool) int {
 	n := 0
-	for _, t := range e.liveThreads() {
+	// V0.cold-threads-engine: a cold row keeps what SelfDeployCandidates
+	// reads; Apply brings a matched one back whole.
+	for _, t := range append(e.liveThreads(), e.coldRows()...) {
 		var ids []string
 		for _, r := range core.SelfDeployCandidates(t, repo) {
 			if contains(r.SHA) {
@@ -153,6 +155,11 @@ func (e *Engine) ThreadsOn(profile string) int {
 	n := 0
 	for _, t := range e.threads {
 		if t.Profile == profile && t.ArchivedAt == nil {
+			n++
+		}
+	}
+	for _, r := range e.cold { // V0.cold-threads-engine
+		if r.t.Profile == profile && r.t.ArchivedAt == nil {
 			n++
 		}
 	}

@@ -87,6 +87,9 @@ func handoverError(kind error, why string) error { return &handoverErr{kind: kin
 // the thread when available, or ErrHandoverNoThread / ErrHandoverUnavailable
 // with the reason.
 func (e *Engine) CanHandover(id string) (core.Thread, error) {
+	if err := e.warm(id); err != nil { // V0.cold-threads-engine
+		return core.Thread{}, err
+	}
 	e.mu.Lock()
 	t := e.threads[id]
 	v := e.views[id]
@@ -303,6 +306,11 @@ func (e *Engine) rollbackHandIn(id string) {
 	}
 	e.mu.Lock()
 	e.dropThread(id)
+	if e.cold[id] != nil { // V0.cold-threads-engine
+		delete(e.cold, id)
+		e.st.MarkSlim(id, false)
+	}
+	delete(e.thawedAt, id)
 	delete(e.views, id)
 	delete(e.last, id)
 	delete(e.lastWhy, id)

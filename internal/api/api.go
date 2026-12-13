@@ -85,6 +85,10 @@ type Thread struct {
 	// Usage is the thread's tokens so far, from the host's usage ledger
 	// (V0.usage-ledger); absent before its first counted result.
 	Usage *Usage `json:"usage,omitempty"`
+	// Cold: the host keeps the thread as its row only
+	// (V0.cold-threads-engine); the fields of a row are set and the rest
+	// are left out. GET /api/threads/{id} gives the whole thread.
+	Cold bool `json:"cold,omitempty"`
 }
 
 // Usage is a sum of tokens by kind (V0.usage-ledger, decision 0041).

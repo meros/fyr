@@ -121,7 +121,7 @@ func (e *Engine) dropSlot(id string) bool {
 	e.mu.Lock()
 	delete(e.load.slotIdle, id)
 	delete(e.load.jobThawed, id)
-	_, exists := e.threads[id]
+	exists := e.known(id) // V0.cold-threads-engine: a cold thread is not gone
 	e.mu.Unlock()
 	if !exists {
 		return e.Slots.Release(id) // gone: its place in the queue goes too

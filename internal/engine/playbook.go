@@ -250,35 +250,44 @@ type probes struct {
 	watched map[string]probeJob
 }
 
+// probeJobsOf are the probes of thread t, due or not: every stage Fyr may
+// probe that a landed change of t has not reached. A thread with one never
+// goes cold (V0.cold-threads-engine). Call it with e.mu held.
+func (e *Engine) probeJobsOf(t *core.Thread, now time.Time) []probeJob {
+	if t.ArchivedAt != nil || t.ProjectID == "" {
+		return nil
+	}
+	p := e.projects[t.ProjectID]
+	stages := p.ProbeStages()
+	if len(stages) == 0 {
+		return nil
+	}
+	dir := p.Folder
+	if dir == "" {
+		dir = t.Cwd
+	}
+	var jobs []probeJob
+	for _, d := range core.ProbeWatches(t, now) {
+		c := core.FindChange(t, d.Change)
+		if c == nil || !core.ValidSHA(d.SHA) {
+			continue
+		}
+		for _, st := range stages {
+			if !core.StageReached(c, st) {
+				jobs = append(jobs, probeJob{project: p.ID, thread: t.ID, change: c.ID, sha: d.SHA, repo: d.Repo, dir: dir, since: d.Since, stage: st})
+			}
+		}
+	}
+	return jobs
+}
+
 // dueProbes are the probes to run now: every stage Fyr may probe that a
 // landed change of a thread has not reached, by the watch's age.
 func (e *Engine) dueProbes(now time.Time) []probeJob {
 	e.mu.Lock()
 	var jobs []probeJob
 	for _, t := range e.threads {
-		if t.ArchivedAt != nil || t.ProjectID == "" {
-			continue
-		}
-		p := e.projects[t.ProjectID]
-		stages := p.ProbeStages()
-		if len(stages) == 0 {
-			continue
-		}
-		dir := p.Folder
-		if dir == "" {
-			dir = t.Cwd
-		}
-		for _, d := range core.ProbeWatches(t, now) {
-			c := core.FindChange(t, d.Change)
-			if c == nil || !core.ValidSHA(d.SHA) {
-				continue
-			}
-			for _, st := range stages {
-				if !core.StageReached(c, st) {
-					jobs = append(jobs, probeJob{project: p.ID, thread: t.ID, change: c.ID, sha: d.SHA, repo: d.Repo, dir: dir, since: d.Since, stage: st})
-				}
-			}
-		}
+		jobs = append(jobs, e.probeJobsOf(t, now)...)
 	}
 	e.mu.Unlock()
 	sort.Slice(jobs, func(i, j int) bool {

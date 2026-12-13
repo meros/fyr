@@ -54,7 +54,7 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	// The gate's hold, in its release order (gateBefore).
 	held := make([]string, 0, len(e.load.gateHeld))
 	for th := range e.load.gateHeld {
-		if _, ok := e.threads[th]; ok {
+		if e.known(th) {
 			held = append(held, th)
 		}
 	}
@@ -108,7 +108,7 @@ func (e *Engine) HeavyQueue() []resource.QueueEntry {
 	// it), until its rerun is admitted.
 	var reruns []resource.QueueEntry
 	for th, job := range e.load.rerunWait {
-		if seen[th] || e.threads[th] == nil {
+		if seen[th] || !e.known(th) {
 			continue
 		}
 		q := entry(th, resource.QueueKilled)

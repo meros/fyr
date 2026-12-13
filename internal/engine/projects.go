@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -109,10 +110,15 @@ func (e *Engine) makeScratch(text string, now time.Time) (string, error) {
 // RecentFolders are the thread folders on this host, newest first (V0.42).
 func (e *Engine) RecentFolders() []string {
 	e.mu.Lock()
-	ts := make([]*core.Thread, 0, len(e.threads))
+	ts := make([]*core.Thread, 0, len(e.threads)+len(e.cold))
 	for _, t := range e.threads {
 		if t.Cwd != "" {
 			ts = append(ts, t)
+		}
+	}
+	for _, r := range e.cold { // V0.cold-threads-engine
+		if r.t.Cwd != "" {
+			ts = append(ts, r.t)
 		}
 	}
 	sort.Slice(ts, func(i, j int) bool { return ts[i].UpdatedAt.After(ts[j].UpdatedAt) })
@@ -176,13 +182,19 @@ func (e *Engine) Projects() []api.Project {
 	defer e.mu.Unlock()
 	counts := map[string]int{}
 	last := map[string]time.Time{}
-	for _, t := range e.threads {
+	count := func(t *core.Thread) {
 		if t.ArchivedAt == nil {
 			counts[t.ProjectID]++
 		}
 		if t.UpdatedAt.After(last[t.ProjectID]) {
 			last[t.ProjectID] = t.UpdatedAt
 		}
+	}
+	for _, t := range e.threads {
+		count(t)
+	}
+	for _, r := range e.cold { // V0.cold-threads-engine
+		count(r.t)
 	}
 	out := make([]api.Project, 0, len(e.projects))
 	now := e.Now()
@@ -291,7 +303,13 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 	}
 	// V0.project-archive: the project's threads are shelved or brought back
 	// in the same write; one that cannot be shelved rejects the archive.
-	res.Follow = append(res.Follow, core.ArchiveFollows(in.Source, before, after, e.threads)...)
+	// V0.cold-threads-engine: a cold row keeps what ArchiveFollows reads;
+	// stage brings a followed one back whole.
+	all := maps.Clone(e.threads)
+	for id, r := range e.cold {
+		all[id] = r.t
+	}
+	res.Follow = append(res.Follow, core.ArchiveFollows(in.Source, before, after, all)...)
 	id := before
 	if id == nil {
 		id = after
@@ -305,6 +323,9 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 	}
 	var ss []*staged
 	stage := func(in core.Input) error {
+		if _, err := e.warmLocked(in.Thread); err != nil { // V0.cold-threads-engine
+			return err
+		}
 		t := e.threads[in.Thread]
 		if t == nil {
 			return &core.Rejection{Code: core.RejectNotFound, Reason: "no thread " + in.Thread}
@@ -323,13 +344,24 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		}
 		followed[f.Thread] = true
 	}
+	// V0.cold-threads-engine: a cold row is filed by its slim record, and
+	// comes back whole (in stage) only when its project changes.
+	refile := map[string]string{}
 	for tid, t := range e.threads {
+		if pid, _ := core.Filed(t, e.projects); pid != t.ProjectID && !followed[tid] {
+			refile[tid] = pid
+		}
+	}
+	for tid, r := range e.cold {
+		if pid, _ := core.Filed(r.t, e.projects); pid != r.t.ProjectID && !followed[tid] {
+			refile[tid] = pid
+		}
+	}
+	for _, tid := range slices.Sorted(maps.Keys(refile)) {
 		if err != nil {
 			break
 		}
-		if pid, _ := core.Filed(t, e.projects); pid != t.ProjectID && !followed[tid] {
-			err = stage(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindProjectMatched, Thread: tid, Args: core.ProjectMatch{ID: pid}})
-		}
+		err = stage(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindProjectMatched, Thread: tid, Args: core.ProjectMatch{ID: refile[tid]}})
 	}
 	if err != nil {
 		e.projects = old
@@ -384,6 +416,12 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 			if t.ProjectID == after.ID && !staged[tid] {
 				e.bump(tid)
 				shows = append(shows, e.dto(t, now))
+			}
+		}
+		for tid, r := range e.cold { // V0.cold-threads-engine: the row shows the name
+			if r.t.ProjectID == after.ID {
+				e.bump(tid)
+				shows = append(shows, e.coldDTO(tid, r, now))
 			}
 		}
 	}

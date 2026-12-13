@@ -67,14 +67,23 @@ type Engine struct {
 	// when putThread or dropThread changes who references what.
 	refIdx map[string][]string
 	// builds counts the DTOs built (V0.settled-lock-cost: its test).
-	builds   atomic.Int64
-	views    map[string]*core.View
-	stored   map[string]*storedJSON   // V0.structure-cost (4): by thread id
-	last     map[string]core.State    // last broadcast state, for time-driven changes
-	lastWhy  map[string]string        // the words sent with it (attentionWhy)
-	revs     map[string]int64         // per-thread rev (SPEC 0.5 V0.2)
-	usage    map[string]*api.Usage    // V0.usage-ledger: each thread's token total, as the meter last said
-	projects map[string]*core.Project // V0.23
+	builds atomic.Int64
+	// cold are the threads kept as their row only (V0.cold-threads-engine,
+	// cold.go), by id: never in threads, views or stored, never staged.
+	// thawedAt is when each cold thread last came back; coldPassAt is the
+	// last cold pass. ColdAfter is how long a thread sleeps before it goes
+	// cold; 0 keeps every thread whole.
+	cold       map[string]*coldRow
+	thawedAt   map[string]time.Time
+	coldPassAt time.Time
+	ColdAfter  time.Duration
+	views      map[string]*core.View
+	stored     map[string]*storedJSON   // V0.structure-cost (4): by thread id
+	last       map[string]core.State    // last broadcast state, for time-driven changes
+	lastWhy    map[string]string        // the words sent with it (attentionWhy)
+	revs       map[string]int64         // per-thread rev (SPEC 0.5 V0.2)
+	usage      map[string]*api.Usage    // V0.usage-ledger: each thread's token total, as the meter last said
+	projects   map[string]*core.Project // V0.23
 	// groups are the replicated project groups including tombstones (decision 0047).
 	groups map[string]*core.ProjectGroup
 	// groupProviders are this host's host-local provider policies by group id (decision 0047).
@@ -252,7 +261,7 @@ func (e *Engine) SetNow(f func() time.Time) {
 }
 
 func New(st *store.Store) *Engine {
-	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{},
+	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{}, cold: map[string]*coldRow{}, thawedAt: map[string]time.Time{},
 		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
 		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(),
 		shotLimit: window{max: 10, span: time.Minute},
@@ -363,6 +372,7 @@ func (e *Engine) Load() error {
 	e.publishRanksLocked()
 	e.mu.Unlock()
 	e.checkThreadLoad() // V0.thread-invariants: verify post-restart state
+	e.coldPass()        // V0.cold-threads-engine: the long-settled threads as their rows
 	e.mu.Lock()
 	return nil
 }
@@ -417,9 +427,12 @@ func (e *Engine) view(id string) *core.View {
 // ChangesLook returns a copy of the owner's last look at the thread's
 // Changes tab and the Viewed marks (V0.65), or nil.
 func (e *Engine) ChangesLook(id string) *core.ChangesLook {
+	_, v, _, _ := e.whole(id) // V0.cold-threads-engine: a cold thread's from the store
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	v := e.views[id]
+	if lv, ok := e.views[id]; ok {
+		v = lv
+	}
 	if v == nil || v.ChangesLook == nil {
 		return nil
 	}
@@ -429,15 +442,17 @@ func (e *Engine) ChangesLook(id string) *core.ChangesLook {
 	return &l
 }
 
-// Thread returns a copy of one thread.
+// Thread returns a copy of one thread; a cold one is read whole from the
+// store and not kept (V0.cold-threads-engine).
 func (e *Engine) Thread(id string) (core.Thread, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	t := e.threads[id]
-	if t == nil {
+	t, _, live, ok := e.whole(id)
+	if !ok {
 		return core.Thread{}, false
 	}
-	return *core.CloneThread(t), true
+	if live {
+		return *core.CloneThread(t), true
+	}
+	return *t, true // read from the store for this call alone
 }
 
 // ThreadProject is the name of thread id's project, or "" (decision 0029:
@@ -447,6 +462,9 @@ func (e *Engine) ThreadProject(id string) string {
 	defer e.mu.Unlock()
 	if t := e.threads[id]; t != nil {
 		return e.projectName(t)
+	}
+	if r := e.cold[id]; r != nil {
+		return e.projectName(r.t)
 	}
 	return ""
 }
@@ -554,6 +572,14 @@ func (e *Engine) Tick() {
 			changed = append(changed, change{d, prev})
 		}
 	}
+	if len(quiet) > 0 {
+		for id, r := range e.cold { // V0.cold-threads-engine: the row shows its project's quiet hours
+			if quiet[r.t.ProjectID] {
+				e.bump(id)
+				changed = append(changed, change{e.coldDTO(id, r, now), r.att.State})
+			}
+		}
+	}
 	qresets := e.dueQuotaResetsLocked(now)
 	e.mu.Unlock()
 	if len(quiet) > 0 {
@@ -577,6 +603,7 @@ func (e *Engine) Tick() {
 	if e.Slots != nil {
 		e.publishGuard(e.Now())
 	}
+	e.maybeColdPass() // V0.cold-threads-engine
 }
 
 // EventsBefore pages back: the newest limit events older than before.

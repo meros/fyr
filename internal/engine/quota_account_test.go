@@ -64,7 +64,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	}
 	dto := func(id string) api.Thread {
 		t.Helper()
-		ds := e.ThreadsByID([]string{id})
+		ds := e.ThreadsByID([]string{id}, false)
 		if len(ds) != 1 {
 			t.Fatalf("no dto for %s", id)
 		}

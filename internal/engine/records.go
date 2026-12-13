@@ -125,6 +125,10 @@ func (e *Engine) applyRecordLocked(in core.Input) (ps []*applied, reply api.Repl
 			src = core.Observer(core.ObsHost)
 		}
 		for _, id := range e.showing(after, in.Thread) {
+			if _, err := e.warmLocked(id); err != nil { // V0.cold-threads-engine: it references the record
+				log.Printf("thread %s: %s: %v", id, core.KindChangeObserved, err)
+				continue
+			}
 			s, err := e.stage(e.threads[id], core.Input{Source: src, Kind: core.KindChangeObserved, Thread: id, Args: core.ChangeObservedArgs{Before: before, After: *after}}, now, false)
 			if err != nil {
 				log.Printf("thread %s: %s: %v", id, core.KindChangeObserved, err)
@@ -177,7 +181,9 @@ func (e *Engine) applyRecordLocked(in core.Input) (ps []*applied, reply api.Repl
 
 // showing are the threads that show a record: those that reference it,
 // and, while it is in flight, the thread that observed it and every thread
-// not archived in its folder. Call it with e.mu held.
+// not archived in its folder. A cold thread shows it only when it references
+// it (V0.cold-threads-engine): a new branch in its folder does not wake a
+// thread that slept that long. Call it with e.mu held.
 func (e *Engine) showing(rec *core.Change, observer string) []string {
 	root := ""
 	if rec.Workspace != nil {
@@ -188,6 +194,11 @@ func (e *Engine) showing(rec *core.Change, observer string) []string {
 		ref := slices.ContainsFunc(t.Refs, func(r core.Ref) bool { return r.ID == rec.ID })
 		here := rec.Phase.InFlight() && t.ArchivedAt == nil && (id == observer || inFolder(t.Cwd, root))
 		if ref || here {
+			ids = append(ids, id)
+		}
+	}
+	for id, r := range e.cold {
+		if slices.ContainsFunc(r.t.Refs, func(x core.Ref) bool { return x.ID == rec.ID }) {
 			ids = append(ids, id)
 		}
 	}
@@ -221,15 +232,21 @@ func (e *Engine) shown(t *core.Thread) []api.ChangeView {
 func (e *Engine) referencing(id string) []string {
 	if e.refIdx == nil {
 		idx := map[string][]string{}
-		for tid, x := range e.threads {
+		add := func(tid string, x *core.Thread) {
 			if x.ArchivedAt != nil {
-				continue
+				return
 			}
 			for i, r := range x.Refs {
 				if !slices.ContainsFunc(x.Refs[:i], func(o core.Ref) bool { return o.ID == r.ID }) {
 					idx[r.ID] = append(idx[r.ID], tid)
 				}
 			}
+		}
+		for tid, x := range e.threads {
+			add(tid, x)
+		}
+		for tid, r := range e.cold { // V0.cold-threads-engine: a row keeps its refs
+			add(tid, r.t)
 		}
 		for _, ids := range idx {
 			sort.Strings(ids)
@@ -265,12 +282,22 @@ func refsMoved(a, b *core.Thread) bool {
 // Shown returns a copy of a thread with the changes it shows: its own and
 // the host records it references (change_list, fyr_state), and those
 // changes as views, in the same order.
+//
+// A cold thread is read whole from the store and not kept
+// (V0.cold-threads-engine).
 func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
+	st, _, live, ok := e.whole(id)
+	if !ok {
+		return core.Thread{}, nil, false
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	t := e.threads[id]
 	if t == nil {
-		return core.Thread{}, nil, false
+		if live { // gone since
+			return core.Thread{}, nil, false
+		}
+		t = st
 	}
 	c := core.CloneThread(t)
 	views := e.shown(t)
@@ -353,7 +380,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 // outside the base. Call it with e.mu held.
 func (e *Engine) prMerged(rec *core.Change) bool {
 	repo := core.RecordRepo(rec)
-	for _, t := range e.threads {
+	covers := func(t *core.Thread) bool {
 		for _, c := range t.Changes {
 			if !core.MergedPRCovers(c.PR, rec) {
 				continue
@@ -361,6 +388,17 @@ func (e *Engine) prMerged(rec *core.Change) bool {
 			if c.Observed == rec.ID || (c.Branch != "" && c.Branch == rec.Branch && repo == "github.com/"+c.PR.Repo) {
 				return true
 			}
+		}
+		return false
+	}
+	for _, t := range e.threads {
+		if covers(t) {
+			return true
+		}
+	}
+	for _, r := range e.cold { // V0.cold-threads-engine: a row keeps its changes' PRs
+		if covers(r.t) {
+			return true
 		}
 	}
 	return false

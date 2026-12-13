@@ -101,6 +101,14 @@ func (e *Engine) AutoMergeRepos() []AutoMergeRepo {
 			add(&t.Changes[i])
 		}
 	}
+	for _, r := range e.cold { // V0.cold-threads-engine: a row keeps its changes' PRs
+		if r.t.ArchivedAt != nil {
+			continue
+		}
+		for i := range r.t.Changes {
+			add(&r.t.Changes[i])
+		}
+	}
 	for _, c := range e.records {
 		add(c)
 	}
