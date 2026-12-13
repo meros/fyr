@@ -22,7 +22,10 @@ import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProjec
 import { asHostId, type HostId } from "../hostid.ts";
 import { baseName } from "../paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
-import { MOCK_HOSTS } from "./mock-util.ts";
+import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
+
+/** V0.fast-thread-switch: &lag=<ms> answers a timeline read that late, as a busy host does. */
+const MOCK_LAG = Math.min(Number(mockParam("lag")) || 0, 10_000);
 
 const MOCK_IMAGE =
   "data:image/svg+xml," +
@@ -450,12 +453,18 @@ export function createMockApi(scenario: string): Api {
       mockConn = h.conn;
       h.conn("connecting");
       watch = observeBuildId(watch, server.buildId).watch;
+      // server.state() builds every thread: a busy stream (&load) read it on each event. A thread's host stays.
+      const hostOfThread = new Map<string, string | undefined>();
       server.subscribe({
         thread: (t) => {
+          hostOfThread.set(t.id, t.host);
           const x = stampT(t);
           if (x) h.thread(x);
         },
-        event: (e) => h.event(evOf(e, idOfName(server.state().threads.find((t) => t.id === e.subject)?.host))),
+        event: (e) => {
+          if (!hostOfThread.has(e.subject)) hostOfThread.set(e.subject, server.state().threads.find((t) => t.id === e.subject)?.host);
+          h.event(evOf(e, idOfName(hostOfThread.get(e.subject))));
+        },
         project: (p) => {
           const x = stampP(p);
           if (x) h.project?.(x);
@@ -664,6 +673,7 @@ export function createMockApi(scenario: string): Api {
       return h?.profiles ?? server.state().profiles;
     },
     async events(host, threadId, after = 0, limit = 400) {
+      if (MOCK_LAG) await new Promise((r) => setTimeout(r, MOCK_LAG));
       return answer(() => server.events(bare(refHost(host), threadId), after, limit).map((e) => evOf(e, host)));
     },
     async thread() {

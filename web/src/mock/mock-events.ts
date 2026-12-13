@@ -232,3 +232,28 @@ export function calmTurn(subject: string, now: number): FyrEvent[] {
   e(t, "message.state", { id: "m_map3", state: "queued" });
   return out;
 }
+
+/** V0.fast-thread-switch: &tall=<n> gives each padded thread a long timeline of real-looking turns (the owner's message,
+ *  markdown with a list and code, tool calls with long outputs, an end), so the switch time is measured on a thread as
+ *  long as a working day's, not on a six-event fixture. */
+export function tallEvents(id: string, now: number, n: number): FyrEvent[] {
+  const out: FyrEvent[] = [];
+  let seq = 0;
+  let t = now - n * 20_000;
+  const e = (type: string, data: unknown) => out.push(ev(++seq, (t += 20_000), id, type, data));
+  for (let turn = 0; out.length < n; turn++) {
+    e("user", { id: `${id}-u${turn}`, text: `Step ${turn}: fix the flaky map test and explain what you changed in \`src/map/lasso.ts\`.`, images: 0 });
+    e("run.started", {});
+    e("msg", assistantText(`Looking at **step ${turn}**. The sheet closes on \`pointerdown\`, and:\n\n- the lasso starts on the same event\n- the backdrop has no guard\n- the test waits with a sleep\n\n\`\`\`ts\nsheet.on("pointerdown", close)\nlasso.on("pointerdown", start)\n\`\`\``));
+    for (let k = 0; k < 6; k++) {
+      const tid = `${id}-t${turn}-${k}`;
+      const name = ["Read", "Grep", "Bash", "Edit", "Bash", "Read"][k];
+      const input = name === "Bash" ? { command: `yarn vitest src/map --reporter=verbose # ${turn}.${k}`, description: "Run the map tests" } : name === "Grep" ? { pattern: "pointerdown", path: "src/map" } : name === "Edit" ? { file_path: "src/map/lasso.ts", old_string: "a\nb", new_string: "c\nd\ne" } : { file_path: `src/map/file-${k}.ts` };
+      e("msg", toolUse(tid, name, input));
+      e("msg", toolResult(tid, false, null, Array.from({ length: name === "Bash" ? 60 : 12 }, (_, i) => `  ✓ src/map/case-${i}.test.ts > renders tile ${i} (${(i % 9) + 1} ms)`).join("\n")));
+    }
+    e("msg", assistantText(`Done with step ${turn}. The test now waits for the sheet's \`closed\` event instead of a sleep, and the lasso stops the backdrop's \`pointerdown\`.\n\n1. Ran the suite 50 times: green.\n2. Ran it under load: green.`));
+    e("run.ended", { failure: null, interrupted: false, durationMs: 240_000 });
+  }
+  return out.slice(0, n);
+}

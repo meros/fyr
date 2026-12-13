@@ -10,14 +10,20 @@ export function paneTransitionOn(doc: { startViewTransition?: unknown } | undefi
   return !!doc && typeof doc.startViewTransition === "function" && !reduced;
 }
 
+/** V0.fast-thread-switch: when the new picture is ready. Preact renders a state change in a microtask, so a task
+ *  queued after it runs once the pane is drawn in the DOM. Not a frame: the browser draws no frame while a transition's
+ *  update runs, so a wait for requestAnimationFrame held every switch until Chrome gave up on it, 4 s later. */
+export function afterRender(): Promise<void> {
+  return new Promise<void>((done) => setTimeout(done, 0));
+}
+
 /** Run `update` (a state change that swaps what the main pane shows) inside a View Transition when one can play.
- *  Preact renders after the state change, on its own schedule: the transition takes its new picture two frames later. */
-export function paneTransition(update: () => void): void {
-  const doc = typeof document === "undefined" ? undefined : (document as Document & { startViewTransition?: Starter });
+ *  The transition takes its new picture once Preact has rendered the change (`afterRender`). */
+export function paneTransition(update: () => void, doc: (Document & { startViewTransition?: Starter }) | undefined = typeof document === "undefined" ? undefined : document): void {
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!paneTransitionOn(doc, reduced)) return update();
   doc!.startViewTransition!(() => {
     update();
-    return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return afterRender();
   });
 }

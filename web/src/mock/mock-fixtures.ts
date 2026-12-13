@@ -3,7 +3,7 @@
 
 import type { Change, FyrEvent, TaskDTO, ThreadDTO } from "../types.ts";
 import { LONG_PROJECT, mockParam } from "./mock-util.ts";
-import { LONG_BRANCH, LONG_TITLE, LONG_URL, askDecision, askEvents, assistantText, ev, iso, previewEvents, simpleEvents } from "./mock-events.ts";
+import { LONG_BRANCH, LONG_TITLE, LONG_URL, askDecision, askEvents, assistantText, ev, iso, previewEvents, simpleEvents, tallEvents } from "./mock-events.ts";
 
 export interface Fixture {
   threads: ThreadDTO[];
@@ -507,7 +507,7 @@ export function sparseFixture(now: number): Fixture {
 }
 
 
-export function withMany(fx: Fixture, n: number): Fixture {
+export function withMany(fx: Fixture, n: number, tall = 0, now = Date.now()): Fixture {
   const open = (t: ThreadDTO) => !t.settledAt && !t.archivedAt && !t.shelvedAt && !t.view?.snoozeUntil;
   const base = fx.threads.filter((t) => open(t) && !t.decisions?.length);
   if (!n || !base.length) return fx;
@@ -516,5 +516,9 @@ export function withMany(fx: Fixture, n: number): Fixture {
     const t = base[i % base.length];
     more.push({ ...t, id: `${t.id}_m${i}`, title: `${t.title ?? "Thread"} (${i})` });
   }
-  return { ...fx, threads: [...fx.threads, ...more] };
+  if (!tall) return { ...fx, threads: [...fx.threads, ...more] };
+  // V0.fast-thread-switch: &tall gives the padded threads long timelines.
+  const events = { ...fx.events };
+  for (const t of more) events[t.id] = tallEvents(t.id, now, tall);
+  return { ...fx, threads: [...fx.threads, ...more], events };
 }
