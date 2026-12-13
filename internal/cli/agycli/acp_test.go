@@ -758,6 +758,12 @@ func TestSessionsLoggedInAndCopy(t *testing.T) {
 	}
 	d1 := SessionsDir(a1)
 	d2 := SessionsDir(a2)
+	os.MkdirAll(d2, 0o700)
+	os.WriteFile(filepath.Join(d2, "antigravity-oauth-token"), []byte("x"), 0o600)
+	if !LoggedIn(a2) {
+		t.Fatal("antigravity-oauth-token should report logged in")
+	}
+	os.Remove(filepath.Join(d2, "antigravity-oauth-token"))
 	os.MkdirAll(filepath.Join(d1, "cache"), 0o700)
 	os.WriteFile(filepath.Join(d1, "cache", "onboarding.json"), []byte(`{"onboardingComplete":true}`), 0o600)
 	if !LoggedIn(a1) {
