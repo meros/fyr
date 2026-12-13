@@ -42,6 +42,9 @@ const (
 type Frame struct {
 	Event string
 	Data  []byte
+	// Thread is a thread frame's decoded form, shared by the streams; Serve
+	// makes one when a frame has none.
+	Thread *Thread
 }
 
 // Hub fans out frames to stream subscribers. A subscriber that falls 512
@@ -92,11 +95,25 @@ func (h *Hub) Send(event string, v any) {
 
 // Publish sends an encoded frame (a front relays its hosts' frames, V0.51).
 func (h *Hub) Publish(event string, b []byte) {
+	var t *Thread
+	if event == FrameThread {
+		t = newThread(b, nil)
+	}
+	h.publish(Frame{event, b, t})
+}
+
+// PublishThread sends a thread frame whose decoded form the caller has:
+// streams use m instead of decoding b. Neither may change after.
+func (h *Hub) PublishThread(b []byte, m map[string]any) {
+	h.publish(Frame{FrameThread, b, newThread(b, m)})
+}
+
+func (h *Hub) publish(f Frame) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for ch := range h.subs {
 		select {
-		case ch <- Frame{event, b}:
+		case ch <- f:
 		default:
 			delete(h.subs, ch)
 			close(ch)

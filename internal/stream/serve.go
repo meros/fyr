@@ -1,7 +1,6 @@
 package stream
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -33,39 +32,27 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 	// V0.38: after the first whole thread, this connection gets merge patches
 	// against what it already has; a thread goes out at most every 100 ms,
 	// the newest version winning.
-	sent := map[string]map[string]any{}
+	sent := map[string]*Thread{}
 	lastAt := map[string]time.Time{}
-	pending := map[string][]byte{}
+	pending := map[string]*Thread{}
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
-	sendThread := func(data []byte) {
-		var m map[string]any
-		dec := json.NewDecoder(bytes.NewReader(data))
-		dec.UseNumber() // revs are nanosecond counts above 2^53
-		if dec.Decode(&m) != nil {
-			fmt.Fprintf(w, "event: thread\ndata: %s\n\n", data)
+	sendThread := func(t *Thread) {
+		if t.decoded() == nil {
+			fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
 			return
 		}
-		id, _ := m["id"].(string)
-		// A front's stream names the host on each frame (decision 0031 2.4): the
-		// same thread id on two hosts is two threads.
-		host, _ := m["host"].(string)
-		key := host + "/" + id
+		key := t.key()
 		lastAt[key] = time.Now()
 		if prev, ok := sent[key]; ok {
-			frame := map[string]any{"id": id, "rev": m["rev"], "base": prev["rev"], "patch": MergePatchDiff(prev, m)}
-			if host != "" {
-				frame["host"] = host
-			}
-			out, err := json.Marshal(frame)
-			if err == nil && len(out) < len(data) {
-				sent[key] = m
+			if out := t.patchFrom(prev); out != nil {
+				sent[key] = t
 				fmt.Fprintf(w, "event: thread.patch\ndata: %s\n\n", out)
 				return
 			}
 		}
-		sent[key] = m
-		fmt.Fprintf(w, "event: thread\ndata: %s\n\n", data)
+		sent[key] = t
+		fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
 	}
 	for {
 		select {
@@ -73,19 +60,18 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 			if !ok {
 				return // dropped as slow; the client reconnects
 			}
-			if f.Event == "thread" {
-				var head struct {
-					ID   string `json:"id"`
-					Host string `json:"host"`
+			if f.Event == FrameThread {
+				t := f.Thread
+				if t == nil {
+					t = newThread(f.Data, nil)
 				}
-				json.Unmarshal(f.Data, &head)
-				key := head.Host + "/" + head.ID
+				key := t.key()
 				if time.Since(lastAt[key]) < 100*time.Millisecond {
-					pending[key] = f.Data
+					pending[key] = t
 					continue
 				}
 				delete(pending, key)
-				sendThread(f.Data)
+				sendThread(t)
 				fl.Flush()
 				continue
 			}
@@ -95,9 +81,9 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 			if len(pending) == 0 {
 				continue
 			}
-			for id, d := range pending {
+			for id, t := range pending {
 				delete(pending, id)
-				sendThread(d)
+				sendThread(t)
 			}
 			fl.Flush()
 		case <-ping.C:

@@ -9,6 +9,7 @@ package heavy
 import (
 	"encoding/json"
 	"errors"
+	"hash/maphash"
 	"regexp"
 	"slices"
 	"strings"
@@ -48,7 +49,21 @@ type Services struct {
 type serviceSet struct {
 	list []resource.ServicePattern
 	res  []*regexp.Regexp
+
+	// seen memoizes Match by a hash of the command (V0.fyrd-idle-cpu). The
+	// sampler matches every process of every thread every tick, and command
+	// lines barely change between ticks, while running the patterns over an
+	// agent's 50 kB command line was a tenth of fyrd's idle CPU. A new set
+	// (an edit) starts with an empty memo. Keyed by hash, not the text, so a
+	// long command line is not kept.
+	mu   sync.Mutex
+	seen map[uint64]bool
 }
+
+// matchMemoMax bounds the memo; past it the memo starts over.
+const matchMemoMax = 4096
+
+var matchSeed = maphash.MakeSeed()
 
 type servicesStored struct {
 	Added   []string `json:"added,omitempty"`
@@ -112,12 +127,30 @@ func (s *Services) Match(command string) bool {
 	if s == nil {
 		return false
 	}
-	for _, re := range s.set().res {
+	return s.set().match(command)
+}
+
+func (set *serviceSet) match(command string) bool {
+	h := maphash.String(matchSeed, command)
+	set.mu.Lock()
+	m, ok := set.seen[h]
+	set.mu.Unlock()
+	if ok {
+		return m
+	}
+	for _, re := range set.res {
 		if re.MatchString(command) {
-			return true
+			m = true
+			break
 		}
 	}
-	return false
+	set.mu.Lock()
+	if set.seen == nil || len(set.seen) >= matchMemoMax {
+		set.seen = map[uint64]bool{}
+	}
+	set.seen[h] = m
+	set.mu.Unlock()
+	return m
 }
 
 // List is the patterns in force.

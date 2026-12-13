@@ -71,6 +71,7 @@ type Temps struct {
 	KV        kvstore.Table
 
 	mu            sync.Mutex // the scratch and profile sweep
+	scratchDone   map[string]bool // sessions whose scratch folder this sweep already handled while asleep
 	wmu           sync.Mutex // the worktree sweep (fetched, sizes, pub)
 	rmu           sync.Mutex // a removal or a restore, and the removed records
 	pub           atomic.Pointer[[]Temp]
@@ -144,16 +145,40 @@ func (tp *Temps) sweepFiles() {
 		}
 	}
 	// Scratch folders of asleep threads.
+	// The temp folder holds a project folder per worktree ever used (thousands),
+	// so it is listed only when a thread fell asleep since the last pass: each
+	// asleep session is handled once, again only after it woke (V0.fyrd-idle-cpu).
+	if tp.scratchDone == nil {
+		tp.scratchDone = map[string]bool{}
+	}
 	sessions := map[string]TempThread{}
+	fresh := false
 	for _, th := range threads {
-		if th.SessionID != "" {
-			sessions[th.SessionID] = th
+		if th.SessionID == "" {
+			continue
 		}
+		if !th.Asleep || th.LiveCLI {
+			delete(tp.scratchDone, th.SessionID)
+			continue
+		}
+		sessions[th.SessionID] = th
+		fresh = fresh || !tp.scratchDone[th.SessionID]
+	}
+	for sid := range tp.scratchDone {
+		if _, ok := sessions[sid]; !ok {
+			delete(tp.scratchDone, sid) // no longer listed: forget it
+		}
+	}
+	if !fresh {
+		return
+	}
+	for sid := range sessions {
+		tp.scratchDone[sid] = true
 	}
 	if dirs, _ := filepath.Glob(filepath.Join(tp.dir(), "claude-*", "*", "*")); len(dirs) > 0 {
 		for _, d := range dirs {
 			th, ok := sessions[filepath.Base(d)]
-			if !ok || !th.Asleep || th.LiveCLI {
+			if !ok {
 				continue
 			}
 			n := size(d)
