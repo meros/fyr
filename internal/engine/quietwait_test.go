@@ -22,7 +22,7 @@ type quietRig struct {
 func newQuietRig(t *testing.T, prompt string) *quietRig {
 	t.Helper()
 	r := &quietRig{h: newHarness(t, time.Hour)}
-	r.h.e.Now = func() time.Time { return time.Now().Add(time.Duration(r.skew.Load())) }
+	r.h.e.SetNow(func() time.Time { return time.Now().Add(time.Duration(r.skew.Load())) })
 	r.h.e.ThreadCPUTime = func(string) (time.Duration, bool) { return time.Duration(r.cpu.Load()), true }
 	r.h.e.ThreadFrozen = func(string) bool { return r.frozen.Load() }
 	guardDeps(t, r.h.e) // V0.182: QuietDeps run without e.mu

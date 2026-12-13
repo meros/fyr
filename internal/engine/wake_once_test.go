@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"log"
 	"os"
 	"strings"
@@ -17,7 +16,7 @@ import (
 // "not waking … agents=12.8 GB + its 11.6 GB >= cap=12.8 GB" while the other
 // agents held 1.2 GB.
 func TestWakeOnceCountsTheFrozenJobOnce(t *testing.T) {
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	e, u, now, z, th := fzEngine(t)

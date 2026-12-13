@@ -8,7 +8,7 @@ unexport FYR_LAYOUT_TIMING
 OUT ?= bin
 BUILD_ID ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null)$(shell git diff --quiet 2>/dev/null || echo -dirty-$$(date +%s))
 
-.PHONY: build web web-deps node-lts go test test-ci test-go test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-layout-timing web-auth
+.PHONY: build web web-deps node-lts go test test-ci test-go test-race test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-layout-timing web-auth
 
 build: web go
 
@@ -58,6 +58,11 @@ go-fmt:
 
 go-test:
 	go test ./...
+
+# V0.engine-tests-race-free: the engine's tests under the race detector. Not in the gate (about 3 min and 2 GB on
+# the runner); run it after a change to the engine's goroutines or its test helpers. -race needs cgo.
+test-race:
+	CGO_ENABLED=1 go test -race ./internal/engine/
 
 # CACHED=1 (make test) runs a target through scripts/testcache.sh with the inputs named; otherwise the command runs as is.
 cached = $(if $(CACHED),scripts/testcache.sh $(1) $(2) --,)

@@ -62,12 +62,12 @@ func TestV086SlotToolsAndRunEnd(t *testing.T) {
 		t.Fatalf("b was not told: %+v", th.Feed.Queue)
 	}
 	// b's grant woke no run: after 2 minutes the tick takes the slot back.
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	e.Tick()
 	if len(e.Slots.Snapshot().Held) != 1 {
 		t.Fatal("released too early")
 	}
-	*now = now.Add(61 * time.Second)
+	setClock(now, now.Add(61*time.Second))
 	e.Tick()
 	if s := e.Slots.Snapshot(); len(s.Held) != 0 {
 		t.Fatalf("an idle grant kept its slot: %+v", s)
@@ -113,7 +113,7 @@ func TestV086SlotsAfterRestart(t *testing.T) {
 
 	e.UseSlots(slots.Open(1, st)) // the restarted daemon; neither thread runs
 	e.Tick()
-	*now = now.Add(2*time.Minute + time.Second)
+	setClock(now, now.Add(2*time.Minute+time.Second))
 	e.Tick()
 	if s := e.Slots.Snapshot(); len(s.Held) != 1 || s.Held[0].Owner != b {
 		t.Fatalf("after the idle holder: %+v", s)
@@ -196,9 +196,9 @@ func TestV201AdmissionOutlivesTheRunWhileTheJobRuns(t *testing.T) {
 			if !c.keep {
 				return
 			}
-			*now = now.Add(10 * time.Minute)
+			setClock(now, now.Add(10*time.Minute))
 			e.Tick()
-			*now = now.Add(10 * time.Minute)
+			setClock(now, now.Add(10*time.Minute))
 			e.Tick()
 			if !held() {
 				t.Fatal("the slot went back while the task ran")
@@ -208,7 +208,7 @@ func TestV201AdmissionOutlivesTheRunWhileTheJobRuns(t *testing.T) {
 				return nil
 			})
 			e.Tick()
-			*now = now.Add(guard.SlotIdle + time.Second)
+			setClock(now, now.Add(guard.SlotIdle+time.Second))
 			e.Tick()
 			if held() {
 				t.Fatal("the slot stayed after the task ended")

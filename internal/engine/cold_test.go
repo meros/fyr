@@ -65,7 +65,7 @@ func newColdRig(t *testing.T, now time.Time, after time.Duration, ps []*core.Pro
 	}
 	r := &coldRig{t: t, st: st, db: db, now: &now}
 	r.e = New(st)
-	r.e.Now = func() time.Time { return *r.now }
+	r.e.SetNow(func() time.Time { return readClock(r.now) })
 	r.e.ColdAfter = after
 	if err := r.e.Load(); err != nil {
 		t.Fatal(err)
@@ -465,7 +465,7 @@ func coldSim(t *testing.T, cwd string, seed int64, after time.Duration) ([3]stri
 	ops := []string{"tick", "tick", "tick", "thread.settle", "thread.unsettle", "thread.send", "thread.archive", "thread.unarchive",
 		"thread.pin", "thread.unpin", "thread.markSeen", "thread.rename", "read", "readfull", "snapshot"}
 	for step := range 300 {
-		*r.now = r.now.Add(time.Duration(1+rng.Intn(90)) * time.Second)
+		setClock(r.now, readClock(r.now).Add(time.Duration(1+rng.Intn(90))*time.Second))
 		id := fmt.Sprintf("t_%d", rng.Intn(len(ts)))
 		wasCold := r.isCold(id)
 		switch op := ops[rng.Intn(len(ops))]; op {

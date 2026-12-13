@@ -14,7 +14,7 @@ import (
 
 // idle moves the harness clock past the 5-minute rule (V0.101).
 func idle(h *harness) {
-	h.e.Now = func() time.Time { return time.Now().Add(10 * time.Minute) }
+	h.e.SetNow(func() time.Time { return time.Now().Add(10 * time.Minute) })
 }
 
 func observePRIn(t *testing.T, e *Engine, id string, p core.PR) {
@@ -37,7 +37,7 @@ func TestDTOCarriesNeed(t *testing.T) {
 	if len(cs) != 1 || cs[0].Need == nil || cs[0].Need.Cause != core.CauseReady || cs[0].Need.Head != "a1b2c3d4e5f6" {
 		t.Fatalf("need: %+v", cs)
 	}
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	observePRIn(t, e, id, core.PR{URL: needPR, Repo: "o/r", Number: 7, State: "OPEN", Checks: core.ChecksPending, MergeState: "CLEAN", Head: "a1b2c3d4e5f6"})
 	if cs := shownIn(e, id); cs[0].Need != nil {
 		t.Fatalf("need with checks pending: %+v", cs[0].Need)

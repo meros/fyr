@@ -63,7 +63,7 @@ func TestLateAdmissionTakesAFreeShareAndTheQueueSaysSo(t *testing.T) {
 	}
 	// A later hold of the thread, at the gate, is not late.
 	e.dropSlot(a)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	u.flags = nil
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"}); r != "" {
 		t.Fatal(r)

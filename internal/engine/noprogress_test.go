@@ -33,7 +33,7 @@ func noProgressNotice(t core.Thread) bool {
 func TestNoProgressBlocksSilentRun(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	clk := &fakeClock{now: time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)}
-	h.e.Now = clk.Now
+	h.e.SetNow(clk.Now)
 	id := h.create("stall")
 	h.wait(id, "the hanging tool", func(t core.Thread, _ core.Attention) bool {
 		return t.Running && hasEvent(h.events(id), "msg", "WebFetch")
@@ -83,7 +83,7 @@ func TestNoProgressBlocksSilentRun(t *testing.T) {
 func TestNoProgressLongBashIsWork(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	clk := &fakeClock{now: time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)}
-	h.e.Now = clk.Now
+	h.e.SetNow(clk.Now)
 	id := h.create("hang")
 	h.wait(id, "the long command", func(t core.Thread, _ core.Attention) bool { return t.Running && t.OpenBash == 1 })
 	for range 3 {

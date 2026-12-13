@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"bytes"
 	"log"
 	"os"
 	"strings"
@@ -27,9 +26,9 @@ func TestS5MemoryGuardFreezesTheNewestJob(t *testing.T) {
 	}
 	start := *now
 	p.Acquire(a, resource.Test)
-	*now = start.Add(time.Minute)
+	setClock(now, start.Add(time.Minute))
 	p.Acquire(b, resource.Test)
-	*now = start.Add(2 * time.Minute)
+	setClock(now, start.Add(2*time.Minute))
 	p.Acquire(c, resource.E2E)
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
@@ -53,12 +52,12 @@ func TestS5MemoryGuardFreezesTheNewestJob(t *testing.T) {
 	}
 	// Memory recovers: not before 30 s of it.
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if !frozen[c] {
 		t.Fatal("thawed before 30 s of recovered memory")
 	}
-	*now = now.Add(31 * time.Second)
+	setClock(now, now.Add(31*time.Second))
 	e.Tick()
 	if frozen[c] || !told(e, c, "Your heavy job runs again") {
 		t.Fatalf("not thawed after 30 s %v", frozen)
@@ -89,7 +88,7 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 	if len(frozen) != 0 {
 		t.Fatal("the only running job was frozen")
 	}
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	p.Acquire(b, resource.Test) // memory is short, but one job always runs; b was admitted before (here: by hand)
 	e.Tick()
 	if !frozen[b] {
@@ -101,7 +100,7 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 	e.SlotSignals = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, AgentsStall: stall}
 	}
-	*now = now.Add(10*time.Minute + time.Second)
+	setClock(now, now.Add(10*time.Minute+time.Second))
 	e.Tick()
 	if !frozen[b] || !told(e, b, "Your heavy job stays frozen past 10 min") {
 		t.Fatal("thawed at 10 min into a critical stall")
@@ -126,9 +125,9 @@ func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
 		running(e, id)
 	}
 	p.Acquire(big, resource.Test)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	p.Acquire(mid, resource.Test)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	p.Acquire(idle, resource.Test)
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
@@ -168,9 +167,9 @@ func TestGuardNeverFreezesAService(t *testing.T) {
 		running(e, id)
 	}
 	p.Acquire(a, resource.Test)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	p.Acquire(c, resource.Test)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	p.Acquire(svc, resource.E2E) // the newest: it would be frozen first
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
@@ -199,10 +198,10 @@ func TestAdmissionAfterAQueueLogsTheWait(t *testing.T) {
 	p.Acquire(a, resource.Test)
 	p.Acquire(b, resource.E2E)
 	e.syncSlotQueue()
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	defer log.SetOutput(os.Stderr)
-	*now = now.Add(90 * time.Second)
+	setClock(now, now.Add(90*time.Second))
 	p.Release(a)
 	e.syncSlotQueue()
 	if want := "slots: admitted thread=" + b + " kind=e2e waited=1m30s"; !strings.Contains(out.String(), want) {

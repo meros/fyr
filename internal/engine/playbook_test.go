@@ -110,7 +110,7 @@ func TestProbesMoveAMergedChange(t *testing.T) {
 	var ran []string
 	holds := map[string]bool{}
 	off := time.Duration(0)
-	step := func() { off += 2 * time.Minute; d := off; h.e.Now = func() time.Time { return time.Now().Add(d) } }
+	step := func() { off += 2 * time.Minute; d := off; h.e.SetNow(func() time.Time { return time.Now().Add(d) }) }
 	var mu sync.Mutex // probes run several at a time
 	h.e.RunProbe = func(_ context.Context, dir, script string) (string, int, error) {
 		mu.Lock()
@@ -273,7 +273,7 @@ func TestProbeMissCountsAndClears(t *testing.T) {
 	if missed() != 0 {
 		t.Fatal("a probe that has not succeeded yet is a miss")
 	}
-	h.e.Now = func() time.Time { return time.Now().Add(25 * time.Hour) }
+	h.e.SetNow(func() time.Time { return time.Now().Add(25 * time.Hour) })
 	h.e.ProbeOnce(context.Background())
 	for i := 0; i < 200 && missed() != 1; i++ {
 		time.Sleep(10 * time.Millisecond)
@@ -312,7 +312,7 @@ func TestProbeAnswersAreKeptAndRunTogether(t *testing.T) {
 	})
 	h.e.ProbeTimeout = 150 * time.Millisecond
 	off := time.Duration(0)
-	step := func() { off += 2 * time.Minute; d := off; h.e.Now = func() time.Time { return time.Now().Add(d) } }
+	step := func() { off += 2 * time.Minute; d := off; h.e.SetNow(func() time.Time { return time.Now().Add(d) }) }
 	last := func(name string) *core.ProbeResult {
 		p := projectByID(h, pid)
 		for _, e := range p.Stages() {

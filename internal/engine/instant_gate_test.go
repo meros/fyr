@@ -98,7 +98,7 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 	// 3. Recovery draining (!short && len(gateHeld) > 0):
 	// a is released first; b stays held behind recovery pacing; tiny command on c runs immediately!
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if r := e.HeavyGate(HeavyCall{Thread: b, Class: "gradle assemble", ToolUse: "tu7"}); !strings.Contains(r, "one at a time") {
 		t.Fatalf("heavy learned command bypassed recovery draining: %q", r)
