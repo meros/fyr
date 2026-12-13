@@ -179,10 +179,19 @@ type comparison struct {
 	} `json:"commits"`
 }
 
+// slimComparison keeps of a compare's answer only what comparison reads.
+func slimComparison(b []byte) ([]byte, error) {
+	var c comparison
+	if err := json.Unmarshal(b, &c); err != nil {
+		return nil, err
+	}
+	return json.Marshal(c)
+}
+
 // compare is one GitHub compare of base...head.
 func (r *Releases) compare(ctx context.Context, base, head string) (comparison, error) {
 	var c comparison
-	b, err := r.api(ctx, "repos/"+r.repo()+"/compare/"+url.PathEscape(base)+"..."+url.PathEscape(head))
+	b, err := r.apiSlim(ctx, "repos/"+r.repo()+"/compare/"+url.PathEscape(base)+"..."+url.PathEscape(head), slimComparison)
 	if err != nil {
 		return c, err
 	}
