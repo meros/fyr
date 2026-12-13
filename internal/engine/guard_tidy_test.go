@@ -6,7 +6,6 @@
 package engine
 
 import (
-	"bytes"
 	"log"
 	"os"
 	"strings"
@@ -29,7 +28,7 @@ func jobGuard(t *testing.T) (*Engine, *time.Time, string, string, *float64, *res
 	running(e, a)
 	running(e, b)
 	p.Acquire(a, resource.Test)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	p.Acquire(b, resource.Test)
 	free, agents := 0.02, resource.StallElevated // V0.sim-fixes (3): the headroom alone freezes nothing while memory does not stall
 	e.SlotPolicy = resource.DefaultPolicy
@@ -50,7 +49,7 @@ func TestGuardTidyAnEmptyJobFreezeIsReleased(t *testing.T) {
 	empty := map[string]bool{}
 	e.SlotEmpty = func(o string) bool { return empty[o] }
 	guardDeps(t, e)
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	e.Tick()
@@ -58,7 +57,7 @@ func TestGuardTidyAnEmptyJobFreezeIsReleased(t *testing.T) {
 		t.Fatal("setup: not frozen")
 	}
 	empty[b] = true // the job ended while frozen
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if frozen[b] || e.first().Owner != "" {
 		t.Fatalf("an empty job freeze was kept: %v", frozen)
@@ -78,7 +77,7 @@ func TestGuardTidyWorkThatHoldsLittleIsNotFrozen(t *testing.T) {
 	var roots uint64
 	e.UndeclaredRootsMem = func(string) (uint64, bool) { return roots, true }
 	guardDeps(t, e)
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	z.free = 0.04
@@ -90,7 +89,7 @@ func TestGuardTidyWorkThatHoldsLittleIsNotFrozen(t *testing.T) {
 		t.Fatalf("no skip line:\n%s", out.String())
 	}
 	roots = 2e9
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if !z.frozen[a] {
 		t.Fatal("work holding most of the memory was not frozen")
@@ -109,7 +108,7 @@ func TestGuardTidyPastTheLimitTheAgentsStallHoldsUntilTheCeiling(t *testing.T) {
 		z.free = 0.04
 		e.Tick()
 		z.stall = resource.StallCritical
-		*now = now.Add(guard.FreezeMax + time.Second)
+		setClock(now, now.Add(guard.FreezeMax+time.Second))
 		e.Tick()
 		if z.frozen[a] {
 			t.Fatal("kept past the limit on the host's stall alone")
@@ -121,12 +120,12 @@ func TestGuardTidyPastTheLimitTheAgentsStallHoldsUntilTheCeiling(t *testing.T) {
 		e.Slots.Acquire(b, resource.Test)
 		u.flags = []resource.Undeclared{flagFor(a, *now)}
 		z.free = 0.04
-		var out bytes.Buffer
+		var out logBuf
 		log.SetOutput(&out)
 		t.Cleanup(func() { log.SetOutput(os.Stderr) })
 		e.Tick()
 		z.agents = resource.StallCritical
-		*now = now.Add(guard.FreezeMax + time.Second)
+		setClock(now, now.Add(guard.FreezeMax+time.Second))
 		e.Tick()
 		if !z.frozen[a] {
 			t.Fatal("thawed past the limit into the agents' critical stall")
@@ -137,12 +136,12 @@ func TestGuardTidyPastTheLimitTheAgentsStallHoldsUntilTheCeiling(t *testing.T) {
 				kept++
 			}
 		}
-		*now = now.Add(5 * time.Minute)
+		setClock(now, now.Add(5*time.Minute))
 		e.Tick()
 		if kept != 1 {
 			t.Fatalf("%d kept events, want 1", kept)
 		}
-		*now = now.Add(guard.FreezeCeiling - guard.FreezeMax - 5*time.Minute)
+		setClock(now, now.Add(guard.FreezeCeiling-guard.FreezeMax-5*time.Minute))
 		e.Tick()
 		if z.frozen[a] {
 			t.Fatal("still frozen at the ceiling")
@@ -165,7 +164,7 @@ func TestGuardTidyPastTheLimitTheAgentsStallHoldsUntilTheCeiling(t *testing.T) {
 func TestGuardTidyFrozeJobLogsLikeUndeclaredWork(t *testing.T) {
 	e, _, _, b, _, _, frozen := jobGuard(t)
 	guardDeps(t, e)
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	e.Tick()

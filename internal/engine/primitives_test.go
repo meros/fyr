@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"encoding/json"
 	"path/filepath"
 	"strings"
@@ -29,8 +30,75 @@ func bare(t *testing.T) (*Engine, *store.Store, *time.Time) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
-	e.Now = func() time.Time { return now }
+	e.SetNow(func() time.Time { return readClock(&now) })
 	return e, st, &now
+}
+
+// clockMu guards the fake clocks the tests move: the test writes its clock
+// with setClock while the engine's effects read it on their own goroutines
+// (V0.engine-tests-race-free). The test goroutine may read its clock bare,
+// as it is the only writer.
+var clockMu sync.Mutex
+
+// setClock moves a fake clock.
+func setClock(now *time.Time, at time.Time) {
+	clockMu.Lock()
+	*now = at
+	clockMu.Unlock()
+}
+
+// readClock reads a fake clock from any goroutine.
+func readClock(now *time.Time) time.Time {
+	clockMu.Lock()
+	defer clockMu.Unlock()
+	return *now
+}
+
+// testLogf is t.Logf for a runner or a pool whose goroutines may outlive
+// the test: a line written after the test ended is dropped, where t.Logf
+// would race with the test's end (V0.engine-tests-race-free).
+func testLogf(t *testing.T) func(string, ...any) {
+	var mu sync.Mutex
+	done := false
+	t.Cleanup(func() { mu.Lock(); done = true; mu.Unlock() })
+	return func(f string, a ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !done {
+			t.Logf(f, a...)
+		}
+	}
+}
+
+// logBuf is a log capture that the engine's background effects may write
+// while the test reads it (V0.engine-tests-race-free).
+type logBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *logBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *logBuf) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+func (l *logBuf) Bytes() []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return bytes.Clone(l.b.Bytes())
+}
+
+func (l *logBuf) Reset() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.b.Reset()
 }
 
 // unversioned opens a store that put filled as a build before
@@ -86,7 +154,7 @@ func TestObserveEventOnlyKeepsUpdatedAt(t *testing.T) {
 	e, _, now := bare(t)
 	id := bareThread(t, e)
 	before, _ := e.Thread(id)
-	*now = now.Add(time.Hour)
+	setClock(now, now.Add(time.Hour))
 	ch := e.Hub.Subscribe()
 	coretest.Patch(e, id, func(*core.Thread, time.Time) []core.Event {
 		return []core.Event{{Type: "effect.result", Data: map[string]any{"ok": true}}}

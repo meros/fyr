@@ -11,12 +11,12 @@ import (
 func TestDeployStateAndRevsFollowTheEngineClock(t *testing.T) {
 	t.Parallel()
 	e, _, now := bare(t)
-	*now = time.Date(2020, 1, 1, 10, 0, 0, 0, time.UTC) // far from the wall clock
+	setClock(now, time.Date(2020, 1, 1, 10, 0, 0, 0, time.UTC)) // far from the wall clock
 	e.SetDeploy("v", "done")
 	if e.DeployState(*now) == nil {
 		t.Fatal("a deploy that just ended is not shown")
 	}
-	*now = now.Add(3 * time.Minute)
+	setClock(now, now.Add(3*time.Minute))
 	if d := e.DeployState(*now); d != nil {
 		t.Fatalf("a deploy that ended 3 minutes ago is still shown: %v", d)
 	}

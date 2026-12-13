@@ -344,7 +344,7 @@ func TestRestartRecovery(t *testing.T) {
 func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
 	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
-	srv := &rnr.Server{Logf: t.Logf}
+	srv := &rnr.Server{Logf: testLogf(t)}
 	if err := srv.Listen(sock); err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +399,7 @@ func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
 func TestRunnerNeverStartsASecondProcess(t *testing.T) {
 	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
-	srv := &rnr.Server{Logf: t.Logf}
+	srv := &rnr.Server{Logf: testLogf(t)}
 	if err := srv.Listen(sock); err != nil {
 		t.Fatal(err)
 	}
@@ -923,7 +923,7 @@ func TestDTODerivesSettleViewAndProject(t *testing.T) {
 func TestAdoptLeavesAnotherInstallsProcesses(t *testing.T) {
 	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
-	srv := &rnr.Server{Logf: t.Logf}
+	srv := &rnr.Server{Logf: testLogf(t)}
 	if err := srv.Listen(sock); err != nil {
 		t.Fatal(err)
 	}

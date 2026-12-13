@@ -81,7 +81,7 @@ func TestScratchThread(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	h.e.ScratchDir = filepath.Join(h.dir, "fyr-scratch")
 	h.e.ScratchRoots = []string{}
-	h.e.Now = func() time.Time { return time.Date(2026, 11, 14, 9, 30, 5, 0, time.Local) }
+	h.e.SetNow(func() time.Time { return time.Date(2026, 11, 14, 9, 30, 5, 0, time.Local) })
 	r := h.cmd("thread.create", "", core.Args{"text": "Fixa köket: mät skåpen! och mer text som är lång nog att kapas här"})
 	th, _ := h.e.Thread(r.ThreadID)
 	if !r.OK || filepath.Dir(th.Cwd) != h.e.ScratchDir || !strings.HasPrefix(filepath.Base(th.Cwd), "20261114-093005-fixa-k-ket") || len(filepath.Base(th.Cwd)) > 16+40 {

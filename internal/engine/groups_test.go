@@ -86,7 +86,7 @@ func TestEngineStrictGroupFailClosedOnUnconfiguredHost(t *testing.T) {
 		}
 	}
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	h.e.Now = func() time.Time { return now }
+	h.e.SetNow(func() time.Time { return now })
 
 	// Replicate strict group g_acme without configuring local group_providers.
 	if r := h.e.Command(api.Cmd{
@@ -149,7 +149,7 @@ func TestEngineGroupRuntimeConsumersAndInvalidation(t *testing.T) {
 	h := newHarness(t, 0)
 	// Fixed local time: Wednesday 2026-12-09 22:00 local.
 	now := time.Date(2026, 12, 9, 22, 0, 0, 0, time.Local)
-	h.e.Now = func() time.Time { return now }
+	h.e.SetNow(func() time.Time { return now })
 
 	if r := h.e.Command(api.Cmd{
 		CommandID: "g1",
@@ -280,7 +280,7 @@ func TestEngineGroupDeleteAtomicMaterialization(t *testing.T) {
 
 	e := New(st)
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	e.Now = func() time.Time { return now }
+	e.SetNow(func() time.Time { return now })
 	e.Providers = reg
 	e.ProfileList = reg.Profiles
 	if err := e.Load(); err != nil {
@@ -385,7 +385,7 @@ func TestEngineGroupDeleteAtomicMaterialization(t *testing.T) {
 
 	// Reload engine from SQLite and verify persistence of tombstone and materialized state.
 	e2 := New(st)
-	e2.Now = func() time.Time { return delAt }
+	e2.SetNow(func() time.Time { return delAt })
 	if err := e2.Load(); err != nil {
 		t.Fatal(err)
 	}

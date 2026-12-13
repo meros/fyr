@@ -3,7 +3,6 @@
 package engine
 
 import (
-	"bytes"
 	"encoding/json"
 	"log"
 	"os"
@@ -145,7 +144,7 @@ func TestF5CPUOnlyIsNotFrozenTheJobsRuleApplies(t *testing.T) {
 	c := bareThread(t, e)
 	running(e, c)
 	e.Slots.Acquire(b, resource.Test)
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	e.Slots.Acquire(c, resource.Test)
 	f := flagFor(a, *now)
 	f.OverMem, f.MemOver = false, false
@@ -192,12 +191,12 @@ func TestF7F8ThawByTheRuleAndNotFrozenAgainInTheEpisode(t *testing.T) {
 	z.free = 0.04
 	e.Tick()
 	z.free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if !z.frozen[a] {
 		t.Fatal("thawed before 30 s")
 	}
-	*now = now.Add(31 * time.Second)
+	setClock(now, now.Add(31*time.Second))
 	e.Tick()
 	if z.frozen[a] || !told(e, a, "Your heavy work runs again: Fyr thawed it.") {
 		t.Fatalf("not thawed %v", z.frozen)
@@ -209,7 +208,7 @@ func TestF7F8ThawByTheRuleAndNotFrozenAgainInTheEpisode(t *testing.T) {
 	if len(z.frozen) != 0 {
 		t.Fatal("frozen again before the slice ran")
 	}
-	*now = now.Add(guard.RefreezeAfter + time.Second)
+	setClock(now, now.Add(guard.RefreezeAfter+time.Second))
 	e.Tick()
 	if !z.frozen[a] {
 		t.Fatal("not frozen again in the long episode")
@@ -221,7 +220,7 @@ func TestF7F8ThawByTheRuleAndNotFrozenAgainInTheEpisode(t *testing.T) {
 // thaws within the hour, so the hourly cap of guard.MaxThawsPerHour is the
 // one that ends it.
 func TestF14AnEpisodeIsFrozenAtMostMaxFreezesTimes(t *testing.T) {
-	var buf bytes.Buffer
+	var buf logBuf
 	log.SetOutput(&buf)
 	defer log.SetOutput(os.Stderr)
 	e, u, now, z, th := fzEngine(t)
@@ -236,11 +235,11 @@ func TestF14AnEpisodeIsFrozenAtMostMaxFreezesTimes(t *testing.T) {
 			froze++
 		}
 		z.free = 0.5
-		*now = now.Add(time.Second)
+		setClock(now, now.Add(time.Second))
 		e.Tick() // memory is fine: the 30 s start
-		*now = now.Add(31 * time.Second)
+		setClock(now, now.Add(31*time.Second))
 		e.Tick() // fine for 30 s: thawed
-		*now = now.Add(guard.RefreezeAfter + time.Second)
+		setClock(now, now.Add(guard.RefreezeAfter+time.Second))
 	}
 	if want := min(guard.MaxFreezes, guard.MaxThawsPerHour); froze != want {
 		t.Fatalf("froze %d times, want %d", froze, want)
@@ -264,7 +263,7 @@ func TestF13AFreezeThatHoldsNothingIsReleased(t *testing.T) {
 		t.Fatal("not frozen")
 	}
 	z.empty[a] = true // what was frozen ended
-	*now = now.Add(5 * time.Second)
+	setClock(now, now.Add(5*time.Second))
 	e.Tick()
 	if z.frozen[a] {
 		t.Fatal("an empty freeze was kept")
@@ -274,7 +273,7 @@ func TestF13AFreezeThatHoldsNothingIsReleased(t *testing.T) {
 		t.Fatalf("still blocks other freezes: %q", held)
 	}
 	z.empty[a] = false
-	*now = now.Add(guard.RefreezeAfter + time.Second)
+	setClock(now, now.Add(guard.RefreezeAfter+time.Second))
 	e.Tick() // memory is still short and new work runs: frozen again
 	if !z.frozen[a] {
 		t.Fatal("not frozen again")
@@ -284,7 +283,7 @@ func TestF13AFreezeThatHoldsNothingIsReleased(t *testing.T) {
 // Decision 0032 slice 1: each decision of the guard leaves one line with the
 // signals it acted on, so the thresholds can be tuned from the log.
 func TestF15TheGuardLogsWhatItDidAndWhy(t *testing.T) {
-	var buf bytes.Buffer
+	var buf logBuf
 	log.SetOutput(&buf)
 	defer log.SetOutput(os.Stderr)
 	e, u, now, z, th := fzEngine(t)
@@ -298,9 +297,9 @@ func TestF15TheGuardLogsWhatItDidAndWhy(t *testing.T) {
 	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): heavy work beside it
 	e.Tick()
 	z.free, z.stall = 0.5, resource.StallOK
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick() // recovered: the 30 s start
-	*now = now.Add(31 * time.Second)
+	setClock(now, now.Add(31*time.Second))
 	e.Tick() // thawed
 	out := buf.String()
 	for _, want := range []string{
@@ -330,7 +329,7 @@ func TestF8TenMinutesAtMost(t *testing.T) {
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free = 0.04
 	e.Tick()
-	*now = now.Add(10*time.Minute + time.Second)
+	setClock(now, now.Add(10*time.Minute+time.Second))
 	e.Tick()
 	if z.frozen[a] {
 		t.Fatal("frozen after 10 min")
@@ -352,7 +351,7 @@ func TestF8NoTimedThawIntoACriticalStall(t *testing.T) {
 			e.Slots.Acquire(b, resource.Test)
 			u.flags = []resource.Undeclared{flagFor(a, *now)}
 			z.free = 0.04
-			var out bytes.Buffer
+			var out logBuf
 			log.SetOutput(&out)
 			t.Cleanup(func() { log.SetOutput(os.Stderr) })
 			e.Tick()
@@ -364,12 +363,12 @@ func TestF8NoTimedThawIntoACriticalStall(t *testing.T) {
 			} else {
 				z.agents = resource.StallCritical
 			}
-			*now = now.Add(10*time.Minute + time.Second)
+			setClock(now, now.Add(10*time.Minute+time.Second))
 			e.Tick()
 			if !z.frozen[a] {
 				t.Fatal("thawed at the 10 min limit into a critical stall")
 			}
-			*now = now.Add(5 * time.Minute)
+			setClock(now, now.Add(5*time.Minute))
 			e.Tick()
 			if !z.frozen[a] {
 				t.Fatal("thawed while the stall stays critical")
@@ -504,9 +503,9 @@ func TestF16TheGuardViewShowsTheHistoryAndEachThreadsFreezes(t *testing.T) {
 	}
 	// Memory is fine for 30 s: thawed, and the next freeze waits for the slice.
 	z.free = 0.5
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
-	*now = now.Add(31 * time.Second)
+	setClock(now, now.Add(31*time.Second))
 	e.Tick()
 	g = e.GuardView()
 	last := g.Events[len(g.Events)-1]

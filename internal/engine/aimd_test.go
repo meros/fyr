@@ -38,7 +38,7 @@ func TestS4TheTickRaisesTheBudgetOnACalmHost(t *testing.T) {
 	p.Acquire(b, resource.Test)
 	e.Tick()
 	for i := 0; i < 8; i++ {
-		*now = now.Add(30 * time.Second)
+		setClock(now, now.Add(30*time.Second))
 		e.Tick()
 	}
 	if p.Budget().CPU < 1.5 || p.Budget().Mem != 1 {

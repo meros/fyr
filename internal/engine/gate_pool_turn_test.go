@@ -59,7 +59,7 @@ func TestGatePoolOneTurnAGrantAfterRecoveryIsTheGatesRelease(t *testing.T) {
 		}
 	}
 	*free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()             // recovered: c is released first, d still waits its turn
 	e.HeavyDone(a, "a1") // a's share goes to b
 	if !holds(e, b) || !told(e, b, "admitted now") {
@@ -141,7 +141,7 @@ func TestGatePoolOneTurnAReleaseIntoAFullPoolQueuesInsteadOfWaking(t *testing.T)
 		t.Fatalf("c: %q", r)
 	}
 	*free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick() // recovered: the gate releases a, and the pool is full
 	tickFor(e, now, 3*time.Minute)
 	if told(e, a, "Memory has recovered") {

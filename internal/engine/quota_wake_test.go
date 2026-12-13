@@ -81,7 +81,7 @@ func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
 	// Subscribe to stream frames and advance time to the reset.
 	sub := e.Hub.Subscribe()
 	defer e.Hub.Unsubscribe(sub)
-	*now = moved
+	setClock(now, moved)
 	e.Tick()
 
 	th, _ = e.Thread(a)
@@ -135,7 +135,7 @@ func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
 		Windows: []quota.Window{{Name: "5 h", UsedPct: 100, ResetsAt: &expReset}},
 	}}
 	e.Tick()
-	*now = expReset
+	setClock(now, expReset)
 	e.Tick()
 	gotC := false
 	for len(sub) > 0 {
@@ -185,7 +185,7 @@ func TestQuotaAutoContinueViaEngineTick(t *testing.T) {
 	states = nil
 
 	// At exact reset (inside buffer): still Waiting, no Failed notification.
-	*now = resetAt
+	setClock(now, resetAt)
 	e.Tick()
 	th, _ := e.Thread(id)
 	if th.Failure == nil {
@@ -193,7 +193,7 @@ func TestQuotaAutoContinueViaEngineTick(t *testing.T) {
 	}
 
 	// Past reset + buffer: Tick auto-continues via KindClock -> EffectFeed, never hits Failed.
-	*now = resetAt.Add(time.Minute)
+	setClock(now, resetAt.Add(time.Minute))
 	e.Tick()
 
 	select {
@@ -344,12 +344,12 @@ func TestQuotaFirstLimitArmsWaitAndContinues(t *testing.T) {
 			if !core.QuotaCanAutoContinue(&th) {
 				t.Fatalf("no auto-continue armed: outbox=%+v", th.Outbox)
 			}
-			*now = c.reset.Add(core.QuotaResumeBuffer - time.Second)
+			setClock(now, c.reset.Add(core.QuotaResumeBuffer-time.Second))
 			e.Tick()
 			if th, _ = e.Thread(id); th.Failure == nil {
 				t.Fatal("continued before the reset and buffer")
 			}
-			*now = c.reset.Add(core.QuotaResumeBuffer + time.Second)
+			setClock(now, c.reset.Add(core.QuotaResumeBuffer+time.Second))
 			e.Tick()
 			select {
 			case <-fed:

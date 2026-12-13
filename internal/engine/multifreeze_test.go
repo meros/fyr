@@ -5,7 +5,6 @@
 package engine
 
 import (
-	"bytes"
 	"log"
 	"os"
 	"strings"
@@ -19,7 +18,7 @@ import (
 // tickFor ticks every 10 s for d.
 func tickFor(e *Engine, now *time.Time, d time.Duration) {
 	for end := now.Add(d); now.Before(end); {
-		*now = now.Add(10 * time.Second)
+		setClock(now, now.Add(10*time.Second))
 		e.Tick()
 	}
 }
@@ -109,12 +108,12 @@ func TestMultiWakeOldestFirstOnePerWakeEvery(t *testing.T) {
 	if z.frozen[b] || !z.frozen[a] {
 		t.Fatalf("the oldest freeze (b) wakes first, alone: %v", z.frozen)
 	}
-	*now = now.Add(guard.WakeEvery - time.Second)
+	setClock(now, now.Add(guard.WakeEvery-time.Second))
 	e.Tick()
 	if !z.frozen[a] {
 		t.Fatal("the second wake came before WakeEvery")
 	}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
 	if len(z.frozen) != 0 {
 		t.Fatalf("still frozen: %v", z.frozen)
@@ -125,7 +124,7 @@ func TestMultiWakeOldestFirstOnePerWakeEvery(t *testing.T) {
 // frozen job wakes only when the agents' memory plus its own at the freeze is under it, and the stall has been below
 // elevated for 30 s.
 func TestWakeRuleTheCapFromTheFirstCriticalStall(t *testing.T) {
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	e, u, now, z, th := fzEngine(t)
@@ -184,10 +183,10 @@ func TestThawSaysHowLongItWasFrozen(t *testing.T) {
 		z.free = 0.04
 		e.Tick()
 		usec += uint64((2*time.Minute + 3*time.Second) / time.Microsecond)
-		*now = now.Add(2 * time.Minute)
+		setClock(now, now.Add(2*time.Minute))
 		z.free = 0.5
 		e.Tick() // fine: the 30 s start
-		*now = now.Add(30 * time.Second)
+		setClock(now, now.Add(30*time.Second))
 		e.Tick() // woken
 		want := "It was frozen for 2 min 3 s"
 		if !kernel {
@@ -210,7 +209,7 @@ func TestMultiTurnsSkipSmallParts(t *testing.T) {
 	if r.last() != 30 {
 		t.Fatalf("first turn %v", r.active)
 	}
-	*now = now.Add(guard.TurnMin)
+	setClock(now, now.Add(guard.TurnMin))
 	e.Tick()
 	if r.last() != 32 {
 		t.Fatalf("the turn went to a 1 MB part: %v", r.active)

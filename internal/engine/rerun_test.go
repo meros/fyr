@@ -5,7 +5,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"log"
 	"os"
@@ -43,7 +42,7 @@ func useRerun(t *testing.T, e *Engine, entries ...string) *rerunRec {
 }
 
 func TestRerunAFrozenRerunnableWorkIsKilledAfterTwoMinutes(t *testing.T) {
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	e, u, now, z, th := fzEngine(t)
@@ -56,12 +55,12 @@ func TestRerunAFrozenRerunnableWorkIsKilledAfterTwoMinutes(t *testing.T) {
 	if !z.frozen[a] {
 		t.Fatal("not frozen first: its wall time is not known")
 	}
-	*now = now.Add(guard.RerunAfter - 10*time.Second)
+	setClock(now, now.Add(guard.RerunAfter-10*time.Second))
 	e.Tick()
 	if len(r.killed) != 0 {
 		t.Fatal("killed before 2 min")
 	}
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if len(r.killed) != 1 || r.killed[0] != a || e.first().Owner == a {
 		t.Fatalf("killed %v, still held %q", r.killed, e.first().Owner)
@@ -124,7 +123,7 @@ func slotEngine(t *testing.T) (*Engine, *time.Time, string, string, map[string]b
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "go test ./...", ToolUse: "a1"}); r != "" {
 		t.Fatal(r)
 	}
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	if r := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b1"}); r != "" {
 		t.Fatal(r)
 	}
@@ -157,7 +156,7 @@ func TestRerunAShortJobIsKilledInsteadOfFrozenAndItsRerunIsAdmittedAgain(t *test
 		t.Fatalf("the rerun ran while memory is short: %q", got)
 	}
 	*free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if !holds(e, b) || !told(e, b, "admitted now: run the command again") {
 		t.Fatal("the rerun was not admitted once memory was fine")
@@ -186,7 +185,7 @@ func TestRerunALongJobIsFrozenFirst(t *testing.T) {
 }
 
 func TestRerunAClassKilledThreeTimesInAnHourIsFrozenInstead(t *testing.T) {
-	var out bytes.Buffer
+	var out logBuf
 	log.SetOutput(&out)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	e, now, _, b, frozen, free := slotEngine(t)
@@ -199,7 +198,7 @@ func TestRerunAClassKilledThreeTimesInAnHourIsFrozenInstead(t *testing.T) {
 			t.Fatalf("kill %d: killed %v", i+1, r.killed)
 		}
 		*free = 0.5
-		*now = now.Add(time.Minute)
+		setClock(now, now.Add(time.Minute))
 		e.Tick() // recovered: the rerun is admitted
 		if got := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "r" + string(rune('a'+i))}); got != "" {
 			t.Fatalf("rerun %d: %q", i+1, got)
@@ -222,7 +221,7 @@ func TestRerunAClassKilledThreeTimesInAnHourIsFrozenInstead(t *testing.T) {
 		t.Fatalf("the owner is not told: %+v\n%s", g.Events, out.String())
 	}
 	// An hour after the first kill it may be killed again.
-	*now = now.Add(time.Hour)
+	setClock(now, now.Add(time.Hour))
 	if len(guard.Recent(e.load.gs.RerunKills["make test"], *now)) >= guard.RerunCap {
 		t.Fatal("still capped after the hour")
 	}

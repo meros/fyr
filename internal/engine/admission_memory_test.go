@@ -37,7 +37,7 @@ func memoryWait(t *testing.T, headroom float64, held, head uint64) (*slots.Pool,
 	p.Acquire(b, resource.Test)
 	e.Tick()
 	for i := 0; i < 8; i++ {
-		*now = now.Add(30 * time.Second)
+		setClock(now, now.Add(30*time.Second))
 		e.Tick()
 	}
 	return p, p.Snapshot()

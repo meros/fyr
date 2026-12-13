@@ -53,7 +53,7 @@ func TestBoardVisit(t *testing.T) {
 		t.Fatalf("first visit: %v", prev)
 	}
 	first := *now
-	*now = now.Add(time.Hour)
+	setClock(now, now.Add(time.Hour))
 	if prev := e.BoardVisit(); !prev.Equal(first) {
 		t.Fatalf("second visit: %v, want %v", prev, first)
 	}
