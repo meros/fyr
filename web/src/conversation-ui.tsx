@@ -258,7 +258,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     <ThreadIdContext.Provider value={threadId}>
     <HostContext.Provider value={host}>
     <RunCards.Provider value={cards ?? null}>
-    <div class="convo" ref={ref} onScroll={check} onClick={onCodeCopy}>
+    <div class="convo" data-thread={threadId} ref={ref} onScroll={check} onClick={onCodeCopy}>
       {cu && (
         <div class="cv-cu">
           <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onCard={() => jump({ kind: "needs", dir: 1 })} onClose={() => setGone("closed")} />

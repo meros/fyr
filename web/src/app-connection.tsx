@@ -41,6 +41,7 @@ import { HOSTS_OFF_KEY } from "./filters.ts";
 import { deviceId, presenceTarget, shouldBeat, type BeatState } from "./presence.ts";
 import { cache, cacheSaveDelay, mergeEventLists } from "./cache.ts";
 import { AWAY_FLUSH_MS, isAway } from "./away.ts";
+import { takeOpened } from "./flush-pace.ts";
 import { PHONE_QUERY } from "./motion-ui.tsx";
 import { recordOpen } from "./desk-history.ts";
 import { workCount } from "./markdown.ts";
@@ -88,6 +89,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     // V0.38: stream messages are applied together, once per frame, so a burst of updates is one render, not one per
     // message. V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), every AWAY_FLUSH_MS (V0.idle-cpu-away: 5 s):
     // each update redraws lists over every thread, and a busy host sends several a second to a window nobody reads.
+    // V0.fast-thread-switch: a thread that just opened paints first (flush-pace.ts).
     let queue: ((s: Store) => Store)[] = [];
     let scheduled = false;
     const flush = () => {
@@ -97,12 +99,20 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       if (fns.length) workCount("flushes");
       if (fns.length) setStore((s) => fns.reduce((acc, f) => f(acc), s));
     };
-    const batch = (fn: (s: Store) => Store) => {
-      queue.push(fn);
+    const plan = () => {
       if (scheduled) return;
       scheduled = true;
-      if (isAway(document) || typeof requestAnimationFrame !== "function") setTimeout(flush, AWAY_FLUSH_MS);
-      else requestAnimationFrame(flush);
+      if (isAway(document) || typeof requestAnimationFrame !== "function") return void setTimeout(flush, AWAY_FLUSH_MS);
+      requestAnimationFrame(frame);
+    };
+    /** A frame's flush, unless a thread opened since the last frame: this frame paints it, the next one flushes. */
+    const frame = () => {
+      if (takeOpened()) return void requestAnimationFrame(frame);
+      flush();
+    };
+    const batch = (fn: (s: Store) => Store) => {
+      queue.push(fn);
+      plan();
     };
     // the owner comes back: what waited for the away timer is drawn now
     const onFocus = () => {
