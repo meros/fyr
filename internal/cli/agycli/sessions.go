@@ -71,21 +71,34 @@ func CopySession(src, fromDir, toDir, sid string) error {
 // LoggedIn reports whether Antigravity CLI has a stored login for auth `a`
 // without running a subprocess or reading any secret value:
 //   - `<appDataDir>/cache/onboarding.json` has `onboardingComplete: true`, OR
+//   - `<appDataDir>/antigravity-oauth-token` exists as a regular file (where
+//     agy 1.5 keeps a personal Google login; its onboarding flags may all
+//     stay false), OR
 //   - `<geminiDir>/oauth_creds.json` exists as a regular file, OR
 //   - `AGY_ADC_AUTH=true` when using the default config dir.
+//
+// V0.agy-oauth-token: the token file counts.
 func LoggedIn(a cli.Auth) bool {
 	appDir := AppDataDir(a.ConfigDir)
 	if hasOnboardingComplete(filepath.Join(appDir, "cache", "onboarding.json")) {
 		return true
 	}
+	if isFile(filepath.Join(appDir, "antigravity-oauth-token")) {
+		return true
+	}
 	gdir := GeminiDir(a.ConfigDir)
-	if st, err := os.Stat(filepath.Join(gdir, "oauth_creds.json")); err == nil && st.Mode().IsRegular() {
+	if isFile(filepath.Join(gdir, "oauth_creds.json")) {
 		return true
 	}
 	if a.ConfigDir == "" && strings.EqualFold(os.Getenv("AGY_ADC_AUTH"), "true") {
 		return true
 	}
 	return false
+}
+
+func isFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }
 
 func hasOnboardingComplete(path string) bool {
