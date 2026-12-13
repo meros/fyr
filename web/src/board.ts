@@ -152,11 +152,18 @@ export function stackOrder(items: BoardItem[]): BoardItem[] {
   return done;
 }
 
-/** The rail and menu badge: how many changes need the owner. */
+const needsCounted = new WeakMap<Record<string, Thread>, number>();
+
+/** The rail and menu badge: how many changes need the owner. V0.fast-thread-switch: counted once per threads object;
+ *  the shell renders it on every render (a switch, a key), which counted every thread's changes again each time. */
 export function needsCount(threads: Record<string, Thread>): number {
+  const had = needsCounted.get(threads);
+  if (had !== undefined) return had;
   const items: { change: Change; thread: Thread }[] = [];
   for (const t of Object.values(threads)) if (!t.archivedAt) for (const c of needsOf(t)) items.push({ change: c, thread: t });
-  return once(items).length;
+  const n = once(items).length;
+  needsCounted.set(threads, n);
+  return n;
 }
 
 /** V0.idle-cpu-away: a thread's changes that need the owner, kept per thread object. The rail draws the count on every

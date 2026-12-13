@@ -54,7 +54,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   // ?mock=rail runs on the design's clock (14:32 today), so times read as in the frame.
   const now0 = scenario === "rail" ? railNow(real0) : real0;
   const clock = () => now0 + (Date.now() - real0);
-  const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY);
+  const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY, MOCK_TALL, now0);
   // V0.home-next-decision: &calm=1 leaves out every thread that needs the owner, so the status screen is all clear.
   const threads = new Map(
     fx.threads
@@ -154,6 +154,18 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   // V0.app-state-renders: the render count (scripts/render-count.mjs) sends one live update of a thread, as the host's
   // stream does, and measures what it re-renders.
   if (MOCK_MANY && typeof window !== "undefined") (window as unknown as { __fyrMockTouch?: (id: string) => void }).__fyrMockTouch = (id) => { const t = threads.get(id); if (t) put(t, { activityAt: new Date(clock()).toISOString() }); };
+  if (MOCK_MANY && MOCK_LOAD && typeof window !== "undefined") {
+    const padded = [...threads.keys()].filter((id) => /_m\d+$/.test(id));
+    let i = 0;
+    setInterval(() => {
+      const id = padded[(i * 7919) % padded.length];
+      i++;
+      const t = threads.get(id);
+      if (t) put(t, { activityAt: new Date(clock()).toISOString() });
+      // Every other update is a message on one of the first padded threads, so an open one gets live events too.
+      if (i % 2) emit(padded[i % Math.min(padded.length, 12)], "msg", assistantText(`Live line ${i}: still working on it.`));
+    }, 1000 / MOCK_LOAD);
+  }
   // V0.conversation-jumps: the layout test makes the agent say something while the owner reads further up.
   if (MOCK_JUMPS && typeof window !== "undefined") (window as unknown as { __fyrMockSay?: (id: string, text: string) => void }).__fyrMockSay = (id, text) => emit(id, "msg", assistantText(text));
   const quiet = { ...NOT_RUNNING };
@@ -775,6 +787,10 @@ const MOCK_SCOPE = mockParam("scope");
 /** V0.app-state-renders: &many=200 pads the inbox to that many open threads (not settled, snoozed or archived) with
  *  copies of the fixture's, for the render count. */
 const MOCK_MANY = Math.min(Number(mockParam("many")) || 0, 2000);
+/** V0.fast-thread-switch: &tall=<n> gives the padded threads timelines of n events; &load=<per s> sends that many live
+ *  updates a second as a busy host's stream does (a thread's activity, and an agent's message on a padded thread). */
+const MOCK_TALL = Math.min(Number(mockParam("tall")) || 0, 5000);
+const MOCK_LOAD = Math.min(Number(mockParam("load")) || 0, 500);
 
 /** SPEC 0.5 V0.79: the agent's commands and skills, as a host serves them for any thread or folder. */
 export const MOCK_COMMANDS: SlashCommand[] = [
