@@ -126,6 +126,9 @@ func (w *wiring) wireListeners() {
 		}()
 	}
 	srvs := &servers{}
+	if l := listenPprof(data); l != nil { // V0.fyrd-pprof
+		srvs.serve(l, pprofHandler())
+	}
 	var fe *runningFront
 	// V0.54: "tailnet:PORT" is this machine's tailnet address.
 	if port, ok := strings.CutPrefix(cfg.HostListen, "tailnet:"); ok {
