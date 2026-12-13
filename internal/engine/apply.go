@@ -1,7 +1,7 @@
 package engine
 
 import (
-	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"log"
@@ -135,20 +135,31 @@ type staged struct {
 	changed, viewChanged, feedOnly bool
 	fromEffect                     bool
 	doneFx                         string
-	stored                         storedJSON // t and v as persist writes them
+	stored                         storedJSON // t and v as persist writes them, as sums
+	threadJSON, viewJSON           []byte     // the bytes persist writes
 }
 
 // storedJSON is a thread and its view as stored (V0.structure-cost (4)): stage
-// compares a reduce's result with the stored bytes and persist writes the
+// compares a reduce's result with what is stored and persist writes the
 // bytes it compared, so an apply marshals the thread once (twice when it
-// moves UpdatedAt). t and v are the records the bytes are of: the bytes
-// hold only while e.threads and e.views still point at them.
+// moves UpdatedAt). t and v are the records the sums are of: they hold only
+// while e.threads and e.views still point at them.
+//
+// V0.engine-fewer-copies: the engine keeps the SHA-256 of the bytes, not the
+// bytes: one per thread for the life of the host, where the bytes were a
+// second copy of every thread. A staged apply carries its new bytes to
+// persist beside them.
 type storedJSON struct {
-	t          *core.Thread
-	v          *core.View
-	thread     []byte
-	sans, view []byte // sans: the thread without its feed, nil until asked
+	t            *core.Thread
+	v            *core.View
+	thread, view jsonSum
+	sans         *jsonSum // the thread without its feed, nil until asked
 }
+
+// jsonSum is the SHA-256 of a record's JSON.
+type jsonSum [sha256.Size]byte
+
+func sumOf(b []byte) jsonSum { return sha256.Sum256(b) }
 
 // storedOf is the stored JSON of thread id as e.threads and e.views hold
 // it now. Call it with e.mu held.
@@ -158,18 +169,20 @@ func (e *Engine) storedOf(id string) *storedJSON {
 		return c
 	}
 	c := &storedJSON{t: t, v: v}
-	c.thread, _ = json.Marshal(t)
-	c.view, _ = json.Marshal(v)
+	tb, _ := json.Marshal(t)
+	vb, _ := json.Marshal(v)
+	c.thread, c.view = sumOf(tb), sumOf(vb)
 	e.stored[id] = c
 	return c
 }
 
-// sansOf is the stored thread without its feed.
-func (c *storedJSON) sansOf() []byte {
+// sansOf is the sum of the stored thread without its feed.
+func (c *storedJSON) sansOf() jsonSum {
 	if c.sans == nil {
-		c.sans = sansFeed(c.t)
+		s := sumOf(sansFeed(c.t))
+		c.sans = &s
 	}
-	return c.sans
+	return *c.sans
 }
 
 // stage reduces one Input of a thread and works out what to store. Call it
@@ -188,29 +201,34 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 		was = e.storedOf(cur.ID)
 	} else { // a fresh thread, not stored yet
 		was = &storedJSON{t: cur}
-		was.thread, _ = json.Marshal(cur)
-		was.view, _ = json.Marshal(e.views[cur.ID])
+		tb, _ := json.Marshal(cur)
+		vb, _ := json.Marshal(e.views[cur.ID])
+		was.thread, was.view = sumOf(tb), sumOf(vb)
 	}
 	is, _ := json.Marshal(t)
-	s.changed = fresh || !bytes.Equal(was.thread, is)
+	isSum := sumOf(is)
+	s.changed = fresh || was.thread != isSum
 	// The agent's notice queue is not news for the owner (#47): a change of
 	// it alone is stored, never broadcast, and keeps UpdatedAt.
-	var sans []byte
+	var sans *jsonSum
 	if s.changed && !fresh {
-		sans = sansFeed(t)
-		s.feedOnly = bytes.Equal(was.sansOf(), sans)
+		sum := sumOf(sansFeed(t))
+		sans = &sum
+		s.feedOnly = was.sansOf() == sum
 	}
 	vis, _ := json.Marshal(v)
-	s.viewChanged = !bytes.Equal(was.view, vis)
+	s.viewChanged = was.view != sumOf(vis)
 	if k.Touch || (s.changed && !s.feedOnly && !k.Untouched) {
 		if !t.UpdatedAt.Equal(now) {
 			t.UpdatedAt = now
-			is, sans = nil, nil
+			sans = nil
 			is, _ = json.Marshal(t)
+			isSum = sumOf(is)
 		}
 		s.changed, s.feedOnly = true, false
 	}
-	s.stored = storedJSON{t: t, v: v, thread: is, sans: sans, view: vis}
+	s.threadJSON, s.viewJSON = is, vis
+	s.stored = storedJSON{t: t, v: v, thread: isSum, sans: sans, view: sumOf(vis)}
 	s.applied = &applied{res: res, threadID: t.ID, reply: api.Reply{OK: true, ThreadID: t.ID, Status: 200, Result: res.Reply}}
 	for i := range s.res.Effects {
 		ef := &s.res.Effects[i]
@@ -242,12 +260,12 @@ func (s *staged) idle() bool {
 func (s *staged) persist(tx *store.Tx) error {
 	t, from := s.t, len(tx.Events)
 	if s.changed {
-		if err := tx.PutThreadJSON(t.ID, s.stored.thread); err != nil {
+		if err := tx.PutThreadJSON(t.ID, s.threadJSON); err != nil {
 			return err
 		}
 	}
 	if s.viewChanged {
-		if err := tx.PutViewJSON(s.v.User, s.v.Entity, s.stored.view); err != nil {
+		if err := tx.PutViewJSON(s.v.User, s.v.Entity, s.viewJSON); err != nil {
 			return err
 		}
 	}

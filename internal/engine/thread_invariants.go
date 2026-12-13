@@ -472,22 +472,15 @@ func (e *Engine) serialCheckDue() bool {
 	return true
 }
 
-// tickCopies are private copies of the threads for the tick, made only for
-// records that changed since the last tick. Call it with e.mu held.
-func (e *Engine) tickCopies() map[string]*core.Thread {
-	c := &e.inv
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	next := make(map[string]tickCopy, len(e.threads))
+// tickRecords are the thread records the tick checks read without e.mu. A
+// record is never changed in place (e.threads), so the tick reads the
+// records themselves: V0.engine-fewer-copies dropped the deep copy of every
+// thread it kept, a second copy of the host's threads. Call it with e.mu held.
+func (e *Engine) tickRecords() map[string]*core.Thread {
 	out := make(map[string]*core.Thread, len(e.threads))
 	for id, t := range e.threads {
-		k, ok := c.tickCopies[id]
-		if !ok || k.src != t {
-			k = tickCopy{src: t, cp: core.CloneThread(t)}
-		}
-		next[id], out[id] = k, k.cp
+		out[id] = t
 	}
-	c.tickCopies = next
 	for id := range e.stored {
 		if e.threads[id] == nil {
 			delete(e.stored, id)
@@ -626,7 +619,7 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 		hasL bool
 	}
 	items := make([]snap, 0, len(e.threads))
-	copies := e.tickCopies()
+	copies := e.tickRecords()
 	for id := range e.threads {
 		l, ok := e.last[id]
 		items = append(items, snap{
