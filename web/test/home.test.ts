@@ -53,7 +53,7 @@ test("V0.status-home: Since you looked: merged changes, settles and failures aft
   });
   const f = thread("f", "failed", "needs", { title: "Build", failure: { class: "x", message: "exit 1", at: at(25) } });
   const arch = thread("z", "archived", "archived", { archivedAt: at(40), settledAt: at(40) });
-  const log = homeLog({ t, f, z: arch }, [], since);
+  const log = homeLog({ t, f, z: arch }, [], since, Date.parse(at(40)));
   assert.deepEqual(
     log.map((e) => [e.word, e.text]),
     [

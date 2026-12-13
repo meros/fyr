@@ -304,6 +304,9 @@ export interface ThreadDTO {
   /** V0.snooze-every-wait: snoozeWait: the snooze lasts until this wait (its words) ends; snoozeUntil is then its maximum time */
   view?: { seenAt?: string | null; snoozeUntil?: string | null; snoozeWhenDone?: boolean; snoozeWait?: string } | null;
   unavailable?: Record<string, string> | null;
+  /** V0.cold-threads-client: settled more than 7 days ago, sent as its row only (title, project, attention, pr, settle,
+   *  trimmed changes); its lists may be missing. The opened thread reads it whole (cold.ts); never stored whole. */
+  cold?: boolean;
 }
 
 /**

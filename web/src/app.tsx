@@ -33,6 +33,7 @@ import { needsCount } from "./board.ts";
 import { Inbox, Rail } from "./inbox.tsx";
 import { UndContext } from "./undeclared-ctx.tsx";
 import { ThreadPane } from "./thread.tsx";
+import { useWholeThread } from "./cold.ts";
 import { HandoverDialog } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
 import { setToolDetails } from "./prefs.ts";
@@ -94,6 +95,10 @@ function App() {
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
   const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, decisionBusy, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
 
+  // V0.cold-threads-client: the thread the owner opened, read whole when its host sent it cold (its row only). The phone
+  // opens it from its nav, the desktop from its view; one hook, so both fronts draw the same whole thread.
+  const opened = useWholeThread(api, phone ? (nav.screen.name === "thread" && !gate.gated ? store.threads[nav.screen.id] : undefined) : viewThread);
+
   /** V0.freeze-all: the banner's Unfreeze, the owner's press. */
   const thawHost = async (id: HostId): Promise<string | null> => {
     const r = await api.command(id, "host.freezeAll", undefined, { on: false });
@@ -130,7 +135,7 @@ function App() {
           now={now}
           commands={cmds}
           open={{
-            thread: nav.screen.name === "thread" && !gate.gated ? store.threads[nav.screen.id] : undefined,
+            thread: opened,
             gated: gatedThread,
             events: nav.screen.name === "thread" ? store.events[nav.screen.id] : undefined,
             onEarlier: view && earlier[view.id] ? () => loadEarlier(view.id) : undefined,
@@ -243,10 +248,10 @@ function App() {
           resizer={<ListResizer win={winW} />}
         />
         </Boundary>
-        {viewThread && view ? (
+        {opened && view ? (
           <Boundary name="This thread" resetKey={view.id}>
           <ThreadPane
-            thread={viewThread}
+            thread={opened}
             mode={view.mode}
             events={store.events[view.id]}
             now={now}
@@ -268,7 +273,7 @@ function App() {
             }}
             onSnooze={() => openSnooze([view.id])}
             onAction={(a) => runDeskAction(a, view.id)}
-            quotaPeers={quotaPeers(viewThread, store.threads).length}
+            quotaPeers={quotaPeers(opened, store.threads).length}
             onHandover={(all) => openHandover(view.id, all)}
             onSend={send}
             onAtEnd={(b) => setTracker((tr) => setAtEnd(tr, b))}
