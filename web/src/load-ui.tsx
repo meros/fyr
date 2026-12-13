@@ -1,5 +1,6 @@
 // SPEC 0.5 V0.80: the machine load in the desktop rail and a working thread's CPU in its row. One poll for the
-// whole client, every 5 s while the page is visible; the host reads at most every 2 s.
+// whole client, every 5 s while the page is visible; the host reads at most every 2 s. V0.idle-cpu-away: every 30 s
+// while the owner is away (the window has no focus), at once when the focus comes back.
 
 import { HostMark } from "./host-mark-ui.tsx";
 import { activeTabId, type HostTabItem } from "./host-tabs.ts";
@@ -11,6 +12,7 @@ import type { Api } from "./api.ts";
 import { createLoadFeed } from "./load-feed.ts";
 import { useApi } from "./api-context.ts";
 import { clockTime } from "./format.ts";
+import { AWAY_POLL_MS, isAway } from "./away.ts";
 import { ContextMenu } from "./menu-ui.tsx";
 import { UndIcon, useUnd } from "./undeclared-ctx.tsx";
 import { railUndeclared } from "./undeclared.ts";
@@ -56,6 +58,12 @@ function onVisible(): void {
   if (document.visibilityState === "visible" && Date.now() - lastAt > POLL_MS) void poll();
 }
 
+/** The timer's poll: while the owner is away, only once the last read is AWAY_POLL_MS old. */
+function tick(): void {
+  if (isAway() && Date.now() - lastAt < AWAY_POLL_MS - POLL_MS / 2) return;
+  void poll();
+}
+
 /** V0.137: the pool of one host as a reorder's receipt or the page's own move gives it, shown at once (the next poll
  *  confirms it); `refresh` reads the load now. */
 export function patchSlots(host: string, slots: Slots | ((s: Slots) => Slots)): void {
@@ -73,14 +81,16 @@ export function useLoad(): HostLoad[] {
     if (feed.size() === 1) {
       source = api;
       if (Date.now() - lastAt > POLL_MS / 2) void poll();
-      timer = setInterval(() => void poll(), POLL_MS);
+      timer = setInterval(tick, POLL_MS);
       document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("focus", onVisible);
     }
     return () => {
       off();
       if (feed.size() === 0) {
         clearInterval(timer);
         document.removeEventListener("visibilitychange", onVisible);
+        window.removeEventListener("focus", onVisible);
       }
     };
   }, [api]);

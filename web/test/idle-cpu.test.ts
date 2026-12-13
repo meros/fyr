@@ -77,3 +77,16 @@ test("the away mark follows the focus and the page's visibility", async () => {
   stop();
   assert.deepEqual(Object.keys(on), []);
 });
+
+// V0.idle-cpu-away: a window the owner is not in rebuilds its lists at most every few seconds and reads the load rarely.
+test("while away, updates wait a few seconds and the load is read rarely", async () => {
+  const { AWAY_FLUSH_MS, AWAY_POLL_MS } = await import("../src/away.ts");
+  assert.ok(AWAY_FLUSH_MS >= 5000);
+  assert.ok(AWAY_POLL_MS >= 30_000);
+  const load = strip(readFileSync(src + "load-ui.tsx", "utf8"));
+  assert.match(load, /isAway\(\)/, "load-ui skips polls while away");
+  assert.match(load, /addEventListener\("focus", onVisible\)/, "the focus coming back reads the load");
+  const list = strip(readFileSync(src + "still-list-ui.ts", "utf8"));
+  assert.match(list, /if \(m\.still \|\| isAway\(\)\) return;/, "the list plays no motion while away");
+});
+

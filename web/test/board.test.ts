@@ -107,3 +107,13 @@ test("SPEC 0.5 V0.87 (3), #69: a host record and the change that follows it are 
   };
   assert.deepEqual(boardItems(ts, projects).map((i) => `${i.thread.id}/${i.change.id}`), ["t1/c1"], "the follower's card, under its thread");
 });
+
+test("V0.idle-cpu-away: the needs count follows a thread that is replaced, and the same thread counts the same", () => {
+  const ts = threads();
+  assert.equal(needsCount(ts), 1);
+  assert.equal(needsCount(ts), 1, "a second read of the same objects");
+  const t1 = ts.t1;
+  const fixed = { ...t1, changes: t1.changes.map((c) => (c.id === "c1" ? { ...c, need: undefined, conditions: [] } : c)) };
+  assert.equal(needsCount({ ...ts, t1: fixed }), 0, "a stream update replaces the thread object");
+  assert.equal(needsCount(ts), 1, "the old object still counts as before");
+});
