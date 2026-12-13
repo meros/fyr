@@ -61,14 +61,14 @@ func TestQuietHours(t *testing.T) {
 
 	// Friday 2026-11-13, local time of the host.
 	fri := func(hh int) time.Time { return time.Date(2026, 11, 13, hh, 0, 0, 0, time.Local) }
-	h.e.Now = func() time.Time { return fri(12) }
+	h.e.SetNow(func() time.Time { return fri(12) })
 	h.e.Tick()
 	if d := dtoOf(h.e, id); d.QuietUntil != nil {
 		t.Fatalf("quiet at noon: %v", d.QuietUntil)
 	}
 	drain(ch, "thread")
 
-	h.e.Now = func() time.Time { return fri(18) }
+	h.e.SetNow(func() time.Time { return fri(18) })
 	h.e.Tick()
 	want := time.Date(2026, 11, 14, 6, 0, 0, 0, time.Local)
 	if d := dtoOf(h.e, id); d.QuietUntil == nil || !d.QuietUntil.Equal(want) {
@@ -88,7 +88,7 @@ func TestQuietHours(t *testing.T) {
 	}
 
 	// Saturday 06:00: the window ends; the thread comes back without a push.
-	h.e.Now = func() time.Time { return want }
+	h.e.SetNow(func() time.Time { return want })
 	h.e.Tick()
 	if fs := drain(ch, "thread"); len(fs) != 1 || fs[0]["quietUntil"] != nil {
 		t.Fatalf("the window end sent %v", fs)
@@ -100,7 +100,7 @@ func TestQuietHours(t *testing.T) {
 	mu.Unlock()
 
 	// Clearing it sends the thread without quietUntil at once.
-	h.e.Now = func() time.Time { return fri(18) }
+	h.e.SetNow(func() time.Time { return fri(18) })
 	h.e.Tick()
 	drain(ch, "thread")
 	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": nil}); !r.OK {

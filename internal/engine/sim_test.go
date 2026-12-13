@@ -16,7 +16,6 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -102,7 +101,7 @@ type simRun struct {
 	t0      time.Time
 	ids     map[string]string // sim thread → engine thread
 	sim     map[string]string // engine thread → sim thread
-	logs    *bytes.Buffer
+	logs    *logBuf
 	dir     string
 	res     simResult
 	allStop time.Duration // since when all live heavy work is frozen, -1 when not
@@ -134,7 +133,7 @@ func (r *simRun) newEngine() {
 	if err := e.Load(); err != nil {
 		r.t.Fatal(err)
 	}
-	e.Now = func() time.Time { return *r.now }
+	e.SetNow(func() time.Time { return readClock(r.now) })
 	pool := slots.Open(2, r.st)
 	pool.SetUnwatched()
 	pool.Now = e.Now
@@ -556,7 +555,7 @@ func (r *simRun) run(fyr bool, horizon time.Duration) {
 		}
 		h.step()
 		if fyr {
-			*r.now = r.t0.Add(h.t)
+			setClock(r.now, r.t0.Add(h.t))
 		}
 		if os.Getenv("FYR_SIM_TRACE") == r.sc.name && fyr && h.t%(30*time.Second) == 0 {
 			run, gated, frz := map[string]int{}, 0, 0
@@ -1220,7 +1219,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 			h.learned[k] = v
 		}
 		r := &simRun{t: t, sc: sc, h: h, ids: map[string]string{}, sim: map[string]string{}, ended: map[string]bool{}, allStop: -1,
-			res: simResult{name: sc.name, viol: map[string][]string{}}, dir: t.TempDir(), logs: &bytes.Buffer{}, lastLet: -1}
+			res: simResult{name: sc.name, viol: map[string][]string{}}, dir: t.TempDir(), logs: &logBuf{}, lastLet: -1}
 		for i := range sc.idle {
 			h.threads[fmt.Sprintf("idle%d", i)] = true
 		}
@@ -1237,7 +1236,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 			}
 			nowVal := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 			now := &nowVal
-			e.Now = func() time.Time { return *now }
+			e.SetNow(func() time.Time { return readClock(now) })
 			r.st, r.now, r.t0 = st, now, *now
 			var names []string
 			for _, u := range h.units {
@@ -1268,7 +1267,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 		res.viol[invWorse] = append(res.viol[invWorse], fmt.Sprintf("%d s of the agents' critical stall with Fyr, %d s with none", res.critSecs, res.noFyrCrit))
 	}
 	if testing.Verbose() && os.Getenv("FYR_SIM_LOG") == sc.name {
-		io.Copy(os.Stderr, with.logs)
+		os.Stderr.Write(with.logs.Bytes())
 	}
 	return res
 }

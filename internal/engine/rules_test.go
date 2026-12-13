@@ -43,7 +43,7 @@ func TestWatchToolFiresOnce(t *testing.T) {
 	if count() != 0 {
 		t.Fatal("fired early")
 	}
-	h.e.Now = func() time.Time { return at.Add(time.Minute) }
+	h.e.SetNow(func() time.Time { return at.Add(time.Minute) })
 	h.e.Tick()
 	h.e.Tick()
 	if th, _ := h.e.Thread(id); count() != 1 || len(th.Rules) != 0 {
@@ -69,7 +69,7 @@ func TestSnoozeWireAndEnd(t *testing.T) {
 	if d.View.SnoozeUntil == nil || !d.View.SnoozeUntil.Equal(until) || d.View.SnoozedAt == nil || d.Attention.State != core.Snoozed {
 		t.Fatalf("view: %+v %+v", d.View, d.Attention)
 	}
-	h.e.Now = func() time.Time { return until.Add(time.Second) }
+	h.e.SetNow(func() time.Time { return until.Add(time.Second) })
 	h.e.Tick()
 	if d := dtoOf(h.e, id); d.View.SnoozeUntil != nil || len(d.View.Rules) != 0 {
 		t.Fatalf("the snooze did not end: %+v", d.View)

@@ -29,7 +29,7 @@ func benchThread(b *testing.B) (*Engine, string) {
 		b.Fatal(err)
 	}
 	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
-	e.Now = func() time.Time { return now }
+	e.SetNow(func() time.Time { return now })
 	r := e.Command(api.Cmd{CommandID: "c0", Action: "thread.create", Args: core.Args{"cwd": b.TempDir(), "text": "hi"}})
 	if !r.OK {
 		b.Fatalf("create: %+v", r)

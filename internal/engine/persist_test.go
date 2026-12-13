@@ -159,7 +159,7 @@ func TestRerunWaitSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	e, st, dir := openEngine(t)
 	now := time.Now().UTC().Truncate(time.Second)
-	e.Now = func() time.Time { return now }
+	e.SetNow(func() time.Time { return now })
 	p := slots.Open(3, st)
 	e.UseSlots(p)
 	th := runningThreads(t, e, 3)

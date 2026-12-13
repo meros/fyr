@@ -147,6 +147,11 @@ func TestAutoDeployOneAtATime(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	g := &gate{}
 	h.e.DeployGate = g.check
+	// The busy hook is set before any effect runs: a deploy effect reads the
+	// hooks on its own goroutine (V0.engine-tests-race-free).
+	busy := false
+	var mu sync.Mutex
+	h.e.DeployBusy = func() bool { mu.Lock(); defer mu.Unlock(); return busy }
 	guardDeps(t, h.e)
 	h.r.deploy = make(chan error)
 	a := h.create("a")
@@ -173,10 +178,9 @@ func TestAutoDeployOneAtATime(t *testing.T) {
 		t.Fatalf("the wait line shows %d times", n)
 	}
 	// A busy deployer (a build in its probation) holds it too.
-	busy := true
-	var mu sync.Mutex
-	h.e.DeployBusy = func() bool { mu.Lock(); defer mu.Unlock(); return busy }
-	guardDeps(t, h.e)
+	mu.Lock()
+	busy = true
+	mu.Unlock()
 	h.r.deploy <- errors.New("tests failed, nothing was switched")
 	eventually(t, "the first result landed", func() bool { return hasEvent(h.events(a), "effect.result", "tests failed") })
 	time.Sleep(100 * time.Millisecond)

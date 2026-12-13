@@ -37,7 +37,7 @@ func TestFreezeFastTheTriggerWithACriticalStallFreezesAtOnce(t *testing.T) {
 	growing(t, e, u, a, now)
 	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
 	z.free, z.agents = 0.30, resource.StallCritical
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.GuardNow()
 	if !z.frozen[a] {
 		t.Fatalf("the trigger fired and the agents stall critically: the growing work is frozen at once, got %v", z.frozen)
@@ -120,7 +120,7 @@ func TestFreezeFastNeverTheOnlyHeavyWork(t *testing.T) {
 	a := th[0]
 	asked := growing(t, e, u, a, now)
 	z.free, z.agents = 0.30, resource.StallCritical
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.GuardNow()
 	if *asked == 0 {
 		t.Fatal("the trigger did not flag the growing work")

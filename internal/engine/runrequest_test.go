@@ -382,7 +382,7 @@ func TestRunRequestPressOncePerCommandID(t *testing.T) {
 		th, _ := h.e.Thread(id)
 		return len(th.Runs) == 1 && !th.Runs[0].Running
 	})
-	h.e.Now = func() time.Time { return time.Now().Add(time.Minute) }
+	h.e.SetNow(func() time.Time { return time.Now().Add(time.Minute) })
 	for range 3 {
 		if r := h.cmdID("press-1", "action.run", id, args); !r.OK {
 			t.Fatalf("the repeat did not answer the first reply: %+v", r)
