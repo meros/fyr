@@ -1,7 +1,7 @@
 # V0.fast-thread-switch: switching threads on the desktop no longer waits 4 seconds, and on a busy host the press renders before the stream
 
 → V0.refresh-2026 (5), V0.38 (stream batching), V0.idle-cpu, V0.idle-cpu-away. *Amends V0.38: the stream's updates still go once a frame, but
-wait 300 ms after a thread opens. Amends
+the frame that paints a thread that opens leaves them to the next. Amends
 V0.refresh-2026 (5): the pane transition takes its new picture once Preact has rendered, not two frames later.*
 
 A press on another thread in the desktop's list took about 4 seconds to show it, and longer on a busy host. Measured
@@ -15,17 +15,17 @@ renders a state change in a microtask, so the update now ends at the next task (
 
 (2) **A busy stream went before the thread the owner opened.** The stream's updates are applied once a frame, and each
 flush re-renders the lists over every thread. On a busy host that filled the main thread, and the frame after a press on
-a row ran a flush before it drew the thread the owner asked for. Now (`flush-pace.ts`) the render in which the open
-thread changes, on the desktop and the phone, holds the flushes back 300 ms, so the thread renders and paints first; then
-they go on once a frame. Nothing else holds them back: a press elsewhere, a key or typing changes nothing, and while the
-owner is away the flushes stay on the away timer (V0.idle-cpu, V0.idle-cpu-away).
+a row ran a flush before it drew the thread the owner asked for. Now (`flush-pace.ts`) the render in which the open thread
+changes, on the desktop and the phone, marks the opening, and the frame that paints it leaves the flush to the next
+frame. The stream is one frame later, only then; a press elsewhere, a key or typing changes nothing, and while the owner
+is away the flushes stay on the away timer (V0.idle-cpu, V0.idle-cpu-away).
 
 (3) **The Changes badge was counted again on every render.** `needsCount` (the rail's and the phone menu's badge) keeps
 its count per threads object, on top of V0.idle-cpu-away's per-thread list: a render that leaves the threads as they
 were (a switch, a key) does not walk them again.
 
-Nothing here takes the focus, moves a field or changes what a key does (U26): the stream's updates still arrive, at
-most 300 ms later right after a thread opens.
+Nothing here takes the focus, moves a field or changes what a key does (U26): the stream's updates still arrive, one
+frame later right after a thread opens.
 
 **The harness.** `web/scripts/switch-time.mjs` serves `web/dist` in mock mode in headless Chrome, with the window's
 focus emulated, and times a switch from the press to the frame that shows the new thread's conversation, at desktop and
@@ -43,8 +43,8 @@ back to back:
 
 | load | open | before | after |
 |---|---|---|---|
-| none, CPU as is | first / revisit | 5062 / 5000 | 587 / 783 |
-| 200 threads × 400 events, 20 updates/s, CPU 4× slower | first / revisit | 5571 / 5412 | 574 / 612 |
+| none, CPU as is | first / revisit | 4060 / 4106 | 173 / 277 |
+| 200 threads × 400 events, 20 updates/s, CPU 4× slower | first / revisit | 5317 / 5327 | 881 / 764 |
 
 The phone had no 4 s wait and does not change beyond the noise. What a loaded desktop switch still spends is mostly the
 browser's style and layout of the new pane and its 400 events; drawing a long timeline in parts is a follow-up.

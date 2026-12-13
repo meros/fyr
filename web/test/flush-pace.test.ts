@@ -1,14 +1,15 @@
-// V0.fast-thread-switch: a thread that opens draws before the stream's waiting updates.
+// V0.fast-thread-switch: the frame that paints an opening leaves the stream's flush to the next frame, once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OPEN_FIRST_MS, flushDelay } from "../src/flush-pace.ts";
+import { takeOpened, threadOpened } from "../src/flush-pace.ts";
 
-test("with no opening the stream's updates are applied at the next frame", () => {
-  assert.equal(flushDelay(10_000, 0), 0);
-  assert.equal(flushDelay(10_000, 10_000 - OPEN_FIRST_MS), 0);
+test("with no opening the frame flushes", () => {
+  takeOpened();
+  assert.equal(takeOpened(), false);
 });
 
-test("a thread that just opened holds the stream back OPEN_FIRST_MS, no longer", () => {
-  assert.equal(flushDelay(10_010, 10_000), OPEN_FIRST_MS - 10);
-  assert.equal(flushDelay(10_000 + OPEN_FIRST_MS + 1, 10_000), 0);
+test("an opening holds back one frame's flush, not more", () => {
+  threadOpened();
+  assert.equal(takeOpened(), true);
+  assert.equal(takeOpened(), false);
 });
