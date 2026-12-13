@@ -129,6 +129,15 @@ func (r *Releases) webBase() string {
 // 304 returns it. A 403 or 429 that says the limit is spent holds every
 // call until GitHub's reset (or its Retry-After), without a request.
 func (r *Releases) api(ctx context.Context, path string) ([]byte, error) {
+	return r.apiSlim(ctx, path, nil)
+}
+
+// apiSlim is api with slim applied to a 200's body before it is kept and
+// returned, so the cache holds only what the caller reads
+// (V0.deploy-compare-slim): a compare's answer lists every file with its
+// patch, megabytes the updater never reads. A 304 returns the slimmed body,
+// so a path must always be asked for with the same slim.
+func (r *Releases) apiSlim(ctx context.Context, path string, slim func([]byte) ([]byte, error)) ([]byte, error) {
 	u := r.apiBase() + "/" + strings.TrimLeft(path, "/")
 	st := &r.state
 	st.mu.Lock()
@@ -169,6 +178,11 @@ func (r *Releases) api(ctx context.Context, path string) ([]byte, error) {
 	case resp.StatusCode == http.StatusNotModified && have:
 		return cached.body, nil
 	case resp.StatusCode == http.StatusOK:
+		if slim != nil {
+			if body, err = slim(body); err != nil {
+				return nil, fmt.Errorf("GET %s: %w", path, err)
+			}
+		}
 		if tag := resp.Header.Get("ETag"); tag != "" {
 			r.keep(u, etagged{tag, body})
 		}
