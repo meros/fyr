@@ -35,12 +35,17 @@ func newThreadDoc(b []byte) (string, *threadDoc) {
 }
 
 // threadDocOf keeps a decoded thread (a test's, or one taken from a frame).
+// It reads the header from m, not by decoding what it encoded (V0.fyrd-idle-cpu).
 func threadDocOf(m map[string]any) (string, *threadDoc) {
+	id, _ := m["id"].(string)
+	if id == "" {
+		return "", nil
+	}
 	b, err := json.Marshal(m)
 	if err != nil {
 		return "", nil
 	}
-	return newThreadDoc(b)
+	return id, &threadDoc{b: b, rev: revOf(m), state: attentionOf(m)}
 }
 
 // m decodes the thread; nil for a nil doc.

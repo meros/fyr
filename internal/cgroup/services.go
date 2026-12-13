@@ -519,13 +519,21 @@ func (s *Services) findServices(thread string, table map[int]procEntry, cwdOf fu
 		}
 		return n
 	}
+	isSvc := map[int]bool{} // per pid: each ancestor is checked once, not once per descendant
+	svc := func(p int) bool {
+		v, ok := isSvc[p]
+		if !ok {
+			v = s.IsService(table[p].cmd)
+			isSvc[p] = v
+		}
+		return v
+	}
 	underSvc := func(p int) bool { // an ancestor in the thread is a service
 		for q, n := table[p].ppid, 0; n < 64; q, n = table[q].ppid, n+1 {
-			e, ok := table[q]
-			if !ok {
+			if _, ok := table[q]; !ok {
 				return false
 			}
-			if s.IsService(e.cmd) {
+			if svc(q) {
 				return true
 			}
 		}
@@ -533,7 +541,7 @@ func (s *Services) findServices(thread string, table map[int]procEntry, cwdOf fu
 	}
 	var out []Service
 	for p, e := range table {
-		if !s.IsService(e.cmd) || underSvc(p) {
+		if !svc(p) || underSvc(p) {
 			continue
 		}
 		v := Service{Thread: thread, Name: e.cmd, PID: p, Memory: sum(p, 0)}

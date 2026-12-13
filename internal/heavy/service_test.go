@@ -1,6 +1,9 @@
 package heavy
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // V0.services-not-jobs: the service patterns and the compose project a command names.
 func TestServicesMatch(t *testing.T) {
@@ -50,5 +53,47 @@ func TestServicesEdit(t *testing.T) {
 	}
 	if err := t2.Edit(DefaultServices[3], ""); err != nil || !t2.Match("npm run dev") {
 		t.Fatal("a removed built-in pattern was not put back")
+	}
+}
+
+// BenchmarkServicesMatchLongCmdline is one tick's match of an agent's command line.
+func BenchmarkServicesMatchLongCmdline(b *testing.B) {
+	s := &Services{}
+	cmd := "claude --output-format stream-json" + strings.Repeat(" --append text and more text", 2000)
+	for b.Loop() {
+		s.Match(cmd)
+	}
+}
+
+// BenchmarkServicesMatchLongCmdlineUncached is the same match without the memo.
+func BenchmarkServicesMatchLongCmdlineUncached(b *testing.B) {
+	s := &Services{}
+	cmd := "claude --output-format stream-json" + strings.Repeat(" --append text and more text", 2000)
+	for b.Loop() {
+		for _, re := range s.set().res {
+			re.MatchString(cmd)
+		}
+	}
+}
+
+// V0.fyrd-idle-cpu: Match remembers its answers, and an edit starts over.
+func TestServicesMatchMemoFollowsAnEdit(t *testing.T) {
+	s := &Services{}
+	cmd := "acme-serve --port 1"
+	if s.Match(cmd) || s.Match(cmd) {
+		t.Fatal("matched before the pattern is added")
+	}
+	if err := s.Edit(`acme-serve`, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Match(cmd) || !s.Match(cmd) {
+		t.Fatal("an added pattern is not matched: the memo outlived the edit")
+	}
+	set := s.set()
+	for i := 0; i < matchMemoMax+10; i++ {
+		set.match("acme " + strings.Repeat("x", i%7) + string(rune(i)))
+	}
+	if len(set.seen) > matchMemoMax {
+		t.Fatalf("memo holds %d", len(set.seen))
 	}
 }

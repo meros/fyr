@@ -469,7 +469,9 @@ func (f *Front) take(l *link, m map[string]any) {
 	if old != nil && revOf(m) < old.rev {
 		return
 	}
-	if f.opt.Push != nil {
+	// A push compares only the attention state, which the doc keeps: decode the
+	// old thread only when that changed (V0.fyrd-idle-cpu).
+	if f.opt.Push != nil && old != nil && old.state != attentionOf(m) {
 		f.noticeLocked(l, old.m(), m)
 	}
 	_, d := threadDocOf(m)
@@ -477,7 +479,17 @@ func (f *Front) take(l *link, m map[string]any) {
 		return
 	}
 	l.raw[id] = d
-	f.publishFrameLocked(l, "thread", d.b) // the host's own thread, whole
+	// The host's own thread, whole, named by its host. Encoded from m and
+	// handed to the streams decoded, rather than decoding d.b again. A copy of
+	// the top level: m stays the connection's base for the next patch.
+	out := make(map[string]any, len(m)+1)
+	for k, v := range m {
+		out[k] = v
+	}
+	out["host"] = f.idOfLocked(l)
+	if b, err := json.Marshal(out); err == nil {
+		f.hub.PublishThread(b, out)
+	}
 }
 
 // setOffline marks a host unreachable: its threads stay, marked read-only.

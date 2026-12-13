@@ -576,6 +576,11 @@ func (r *Roster) Merge(list []Statement) bool {
 		default:
 			continue
 		}
+		// one already held would add nothing: skip its signature check, which was
+		// most of a sync's CPU, as every sync sends the whole roster (V0.fyrd-idle-cpu)
+		if _, held := r.stmts[s.ID()]; held {
+			continue
+		}
 		// the signature must hold under a key this roster can name
 		k := keyOf(s.By)
 		if k == nil || !verifyWith(k, s) {

@@ -78,11 +78,30 @@ type Elders struct {
 
 // agentShell reports the CLI's wrapper around one Bash command: Claude's shell
 // snapshot wrapper, or a direct shell `-c`/`-lc` invocation (e.g. agy).
+// firstFields is strings.Fields(s)[:n] without splitting the rest of s.
+func firstFields(s string, n int) []string {
+	var out []string
+	for len(out) < n {
+		s = strings.TrimLeftFunc(s, unicode.IsSpace)
+		if s == "" {
+			break
+		}
+		i := strings.IndexFunc(s, unicode.IsSpace)
+		if i < 0 {
+			out = append(out, s)
+			break
+		}
+		out = append(out, s[:i])
+		s = s[i:]
+	}
+	return out
+}
+
 func agentShell(cmdline string) bool {
 	if strings.Contains(cmdline, "/shell-snapshots/snapshot-") {
 		return true
 	}
-	f := strings.Fields(cmdline)
+	f := firstFields(cmdline, 3) // not strings.Fields: an agent's command line is 50 kB
 	if len(f) < 3 {
 		return false
 	}
