@@ -12,16 +12,28 @@ import { PHONE_QUERY } from "./motion-ui.tsx";
 export const idle = (fn: () => void) => ((globalThis as { requestIdleCallback?: (f: () => void, o?: object) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 0)))(fn, { timeout: 3000 });
 
 
-/** True at phone width (design/mobile, V0.14 breakpoint). */
+/**
+ * True at phone width (design/mobile, V0.14 breakpoint). V0.fullscreen-holds-layout: the front stays as it is while
+ * the browser is full screen. Full screen gives the page the whole screen, so a narrow window (or a phone turned on
+ * its side) crosses the breakpoint the moment a preview goes full screen; switching fronts then would rebuild the app
+ * and drop the element that is full screen, which left the whole Fyr window full screen instead of the preview. The
+ * front follows the width again once full screen ends.
+ */
 export function usePhone(): boolean {
   const mq = typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY) : null;
   const [phone, setPhone] = useState(!!mq?.matches);
   /* eslint-disable react-hooks/exhaustive-deps -- mq is a new MediaQueryList for the same query on each render; the first one is listened to for the hook's life */
   useEffect(() => {
     if (!mq) return;
-    const f = () => setPhone(mq.matches);
+    const f = () => {
+      if (!document.fullscreenElement) setPhone(mq.matches);
+    };
     mq.addEventListener("change", f);
-    return () => mq.removeEventListener("change", f);
+    document.addEventListener("fullscreenchange", f);
+    return () => {
+      mq.removeEventListener("change", f);
+      document.removeEventListener("fullscreenchange", f);
+    };
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
   return phone;
