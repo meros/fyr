@@ -34,4 +34,17 @@ with long outputs), `&load=<per s>` (live thread updates and agent messages a se
 `&lag=<ms>` (a slow timeline read). `SWITCH_PROFILE=<n>` prints a CPU profile of one switch, `SWITCH_TRACE=1` the main
 thread's work by kind. A measurement, not a test: nothing fails on a number.
 
-RESULTS
+(The mock's stream no longer builds every thread to stamp each live event with its host, which made the mock, not the
+client, the busy one under `&load`.)
+
+Measured on a shared machine whose load moved between runs, so the times move too. Medians in ms from the press to the
+painted conversation, desktop 1280×800, the same build with and without these changes; each row's before and after ran
+back to back:
+
+| load | open | before | after |
+|---|---|---|---|
+| none, CPU as is | first / revisit | 5062 / 5000 | 587 / 783 |
+| 200 threads × 400 events, 20 updates/s, CPU 4× slower | first / revisit | 5571 / 5412 | 574 / 612 |
+
+The phone had no 4 s wait and does not change beyond the noise. What a loaded desktop switch still spends is mostly the
+browser's style and layout of the new pane and its 400 events; drawing a long timeline in parts is a follow-up.
