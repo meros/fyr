@@ -155,8 +155,20 @@ export function stackOrder(items: BoardItem[]): BoardItem[] {
 /** The rail and menu badge: how many changes need the owner. */
 export function needsCount(threads: Record<string, Thread>): number {
   const items: { change: Change; thread: Thread }[] = [];
-  for (const t of Object.values(threads)) if (!t.archivedAt) for (const c of changeList(t)) if (columnOf(c) === "needs") items.push({ change: c, thread: t });
+  for (const t of Object.values(threads)) if (!t.archivedAt) for (const c of needsOf(t)) items.push({ change: c, thread: t });
   return once(items).length;
+}
+
+/** V0.idle-cpu-away: a thread's changes that need the owner, kept per thread object. The rail draws the count on every
+ *  update, and a stream update replaces only the threads it changed, so the rest are not sorted again. */
+const needsMemo = new WeakMap<Thread, Change[]>();
+function needsOf(t: Thread): Change[] {
+  let n = needsMemo.get(t);
+  if (!n) {
+    n = t.changes.length ? changeList(t).filter((c) => columnOf(c) === "needs") : [];
+    needsMemo.set(t, n);
+  }
+  return n;
 }
 
 /** The projects that have changes, for the filter chips, in the owner's order (V0.121). */

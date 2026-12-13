@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
+import { isAway } from "./away.ts";
 import { useApi } from "./api-context.ts";
 import { HoverCard, usePopoverDismiss } from "./card-ui.tsx";
 import type { HostId } from "./hostid.ts";
@@ -29,7 +30,9 @@ function Spark({ m, w, h }: { m: Meter; w: number; h: number }) {
   );
 }
 
-const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+// V0.idle-cpu-away: the history is not read while the owner is away (the window has no focus); the next tick after the
+// focus comes back reads it.
+const visible = () => typeof document === "undefined" || (document.visibilityState !== "hidden" && !isAway());
 
 export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; title?: string }; phone?: boolean }) {
   const api = useApi();

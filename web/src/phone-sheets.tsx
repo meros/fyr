@@ -117,7 +117,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
       <MSheet onClose={close} label="More">
         <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => p.list.setSelecting(true))} />
         <Item label="Status" sub="What needs you, what runs, what happened" onClick={goScreen({ screen: { name: "status" }, sheet: null })} />
-        <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={needsCount(p.store.threads) ? `${needsCount(p.store.threads)} need you` : undefined} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
+        <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={((n) => (n ? `${n} need you` : undefined))(needsCount(p.store.threads))} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
         <MLoadItem hosts={p.store.hostList} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "load" } })} />
         <MSettingsItem onClick={goScreen({ screen: { name: "settings" }, sheet: null })} />
         <Item label="Filter by project…" right={p.filter.id ? p.store.projects.find((x) => x.id === p.filter.id)?.name : "all"} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "filter" } })} />

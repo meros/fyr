@@ -10,6 +10,7 @@ import { ghostOf, reducedMotion } from "./motion-ui.tsx";
 import { frameMs, LIST_SPRING, unitPath } from "./motion.ts";
 import { ENTER_MS, EXIT_MS, FILTER_EXIT_MS, planLayout, type Plan, type Snap } from "./list-motion.ts";
 import { anchorRow, washVarForSection } from "./still-list.ts";
+import { isAway } from "./away.ts";
 export { washVarForSection };
 
 const LIST = ".list, .m-list";
@@ -46,6 +47,8 @@ interface Mark {
   snaps: Map<string, Snap>;
   boxes: Map<string, Box>;
   filter: boolean;
+  /** measured while the owner was away: only the anchor row (V0.idle-cpu-away) */
+  still?: boolean;
 }
 
 const keyed = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>("[data-mk]")];
@@ -102,7 +105,10 @@ function measure(open: string | null): Mark | null {
   const filter = Date.now() - filterAt < FILTER_WINDOW_MS;
   if (filter) filterAt = 0;
   // Positions as the owner sees them, a move in flight included, so a change during a move goes on from there.
-  return { id: el ? id : null, top: el ? el.getBoundingClientRect().top : 0, list, ...snapAll(list, true), filter };
+  // V0.idle-cpu-away: while the owner is away nothing moves, so nothing is measured beyond the anchor row.
+  const still = isAway();
+  const snaps = still ? { snaps: new Map<string, Snap>(), boxes: new Map<string, Box>() } : snapAll(list, true);
+  return { id: el ? id : null, top: el ? el.getBoundingClientRect().top : 0, list, ...snaps, filter, still };
 }
 
 // ---- playing the plan ----
@@ -258,6 +264,9 @@ export function useListAnchor(sig: string, open: string | null, sectionOf?: (id:
     for (const el of keyed(m.list)) for (const a of el.getAnimations()) if (a.id === MOVE) a.cancel();
     const el = m.id ? rowsOf(m.list).find((r) => r.dataset.id === m.id) : undefined;
     if (el) m.list.scrollTop += el.getBoundingClientRect().top - m.top;
+    // V0.idle-cpu-away: a window the owner is not in keeps its anchor row and plays no motion: the list lands in its new
+    // order at once. Measuring every row and playing a move on each cost a layout and frames per update nobody saw.
+    if (m.still || isAway()) return;
     const { snaps: after, boxes: els } = snapAll(m.list, false);
     if (reducedMotion()) return playStill(m.snaps, after, els);
     const L = m.list.getBoundingClientRect();

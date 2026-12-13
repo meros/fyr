@@ -86,7 +86,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     };
     document.addEventListener("visibilitychange", onVisible);
     // V0.38: stream messages are applied together, once per frame, so a burst of updates is one render, not one per
-    // message. V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), once a second:
+    // message. V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), every AWAY_FLUSH_MS (V0.idle-cpu-away: 5 s):
     // each update redraws lists over every thread, and a busy host sends several a second to a window nobody reads.
     let queue: ((s: Store) => Store)[] = [];
     let scheduled = false;
