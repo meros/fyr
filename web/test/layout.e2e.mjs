@@ -8025,8 +8025,10 @@ try {
   await go("?mock=1&open=t_w3", phone ? "!!document.querySelector('.m-app .pv.html iframe')" : "!!document.querySelector('.th .pv.html iframe')");
   await evaluate(`document.querySelector('.pv.html .pv-fs')?.click()`);
   await waitFor(`${FSCALE} === 1`, { what: "the HTML preview full screen" });
-  // the page (a lazy frame) has loaded and its zoom script has run: before that there is nothing to pinch
-  await waitFor(`document.querySelector('.pv.isfs iframe')?.dataset.zoom === 'ready'`, { what: "the page's zoom script" });
+  // the page (a lazy frame) has loaded, its zoom script has run and has the viewer's word that it zooms: before that
+  // a pinch or ctrl+wheel is the page's own. Not 'ready' (the script ran): the frame is its own process, and a busy
+  // one handles the wheel (input goes first) before the queued word, so the wheel was dropped (V0.viewer-zoom-ack).
+  await waitFor(`document.querySelector('.pv.isfs iframe')?.dataset.zoom === 'on'`, { what: "the page's zoom script, on" });
   await settle();
   const bar = await evaluate(`({ plus: ${SHOWN(".pv.isfs .fz-in")}, minus: ${SHOWN(".pv.isfs .fz-out")}, reset: ${SHOWN(".pv.isfs .fz-reset")}, close: ${SHOWN(".pv.isfs .fz-x")} })`);
   check(bar.close && (phone ? !bar.plus && !bar.minus && !bar.reset : bar.plus && bar.minus && bar.reset), `${ctx}: the bar's zoom at fit (${JSON.stringify(bar)})`);
