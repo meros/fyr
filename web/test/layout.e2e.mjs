@@ -7871,6 +7871,25 @@ try {
     const out = await evaluate(STATE);
     check(!out.card && !out.fs && /open=t_w3/.test(out.url), `${ctx}: ${how} did not leave the HTML preview's full screen (${JSON.stringify(out)}) (events ${await LOG()})`);
   }
+  // V0.fullscreen-holds-layout: full screen widens a narrow window past the phone breakpoint (or a phone turned on its
+  // side). The front must hold while full screen: a switch rebuilt the app, dropped the full-screen card, and left the
+  // whole Fyr window full screen. The viewport is widened by hand here, as full screen widens it.
+  if (phone) {
+    await press(".pv.html .pv-fs");
+    await waitFor(`!!document.querySelector('.pv.isfs') && !!document.fullscreenElement`, { soft: true });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: true });
+    await waitFor(`innerWidth === 1280`, { soft: true });
+    await settle();
+    const held = await evaluate(`({ app: !!document.querySelector('.m-app'), el: document.fullscreenElement?.matches('.pv.html.isfs') ?? false, ...${STATE} })`);
+    check(held.app && held.el && held.card, `${ctx}: widening the viewport while full screen switched the front or dropped the card's full screen (${JSON.stringify(held)})`);
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: true });
+    await waitFor(`innerWidth === ${w}`, { soft: true });
+    await leave("Close", ".pv.isfs .fz-x");
+    await waitFor(`!document.querySelector('.pv.isfs') && !document.fullscreenElement`, { soft: true });
+    await settle();
+    const after = await evaluate(`({ app: !!document.querySelector('.m-app'), ...${STATE} })`);
+    check(after.app && !after.card && !after.fs, `${ctx}: leaving full screen did not return to the phone's thread (${JSON.stringify(after)})`);
+  }
   // 3. Without the Fullscreen API (iPhone Safari, the iOS PWA): the in-app layer still covers the screen.
   await evaluate(`Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get: () => false }); true`);
   await press(".pv.html .pv-fs");
