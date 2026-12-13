@@ -70,7 +70,7 @@ func TestHeavyHoldAQueuedCallRunsOnItsGrantWithoutADenyOrAWake(t *testing.T) {
 	if holds(e, b) || e.HeavyOpenCalls(b) != 0 {
 		t.Fatal("admitted before its grant")
 	}
-	*now = now.Add(3 * time.Minute)
+	setClock(now, now.Add(3*time.Minute))
 	e.HeavyDone(a, "tu1")
 	got := answer(t, ch)
 	if got.Deny != "" {
@@ -191,7 +191,7 @@ func TestHeavyHoldTheGatesReleaseRunsTheHeldCall(t *testing.T) {
 		t.Fatal("the held call's thread does not show as held at the gate")
 	}
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	got := answer(t, ch)
 	if got.Deny != "" || !strings.Contains(got.Note, "(memory was short)") {

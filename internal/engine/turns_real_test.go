@@ -113,7 +113,7 @@ func TestRealGuardTakesTurns(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	td := tr.Thread(a)
-	*now = time.Now()
+	setClock(now, time.Now())
 	start = time.Now()
 	cmd, done := proofRunner(t, td)
 	roots := []cgroup.Root{{PID: cmd.Process.Pid}}
@@ -143,7 +143,7 @@ func TestRealGuardTakesTurns(t *testing.T) {
 	time.Sleep(3 * time.Second) // the children have memory to split by
 	tick := time.NewTicker(10 * time.Second)
 	defer tick.Stop()
-	*now = time.Now()
+	setClock(now, time.Now())
 	e.Tick()
 	guarded, maxRunning := time.Duration(0), 0
 	timeout := time.After(limit)
@@ -156,7 +156,7 @@ loop:
 		case <-timeout:
 			t.Fatalf("with the guard: not done in %s", limit)
 		case <-tick.C:
-			*now = time.Now()
+			setClock(now, time.Now())
 			e.Tick()
 			time.Sleep(300 * time.Millisecond) // a freeze takes effect
 			if n := runningUnits(td); n > maxRunning {

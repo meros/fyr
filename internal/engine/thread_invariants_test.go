@@ -23,7 +23,7 @@ func TestThreadInvariantApplyCapturesStateViolationAndTransitionLines(t *testing
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunStarted, Thread: id}); err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	// Inject a contradictory state via test.patch (running=true without runStartedAt).
 	coretest.Patch(e, id, func(th *core.Thread, _ time.Time) []core.Event {
 		th.RunStartedAt = nil
@@ -51,7 +51,7 @@ func TestThreadInvariantRestartLeftLiveWork(t *testing.T) {
 	}
 	// Normal restart recovery cleans up live work -> zero violations.
 	e2 := New(st)
-	e2.Now = func() time.Time { return *now }
+	e2.SetNow(func() time.Time { return readClock(now) })
 	out := invLog(t, e2)
 	if err := e2.Load(); err != nil {
 		t.Fatal(err)
@@ -77,14 +77,14 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 		e.Agents = &sends{}
 		out := invLog(t, e)
 		id := bareThread(t, e) // sets Starting = *now
-		*now = now.Add(InvStartingStuck)
+		setClock(now, now.Add(InvStartingStuck))
 		e.Tick()
 		if invLines(out, InvThreadStartingStuck) != 0 {
 			t.Fatal("fired at exact threshold")
 		}
-		*now = now.Add(time.Second)
+		setClock(now, now.Add(time.Second))
 		e.Tick()
-		*now = now.Add(time.Minute)
+		setClock(now, now.Add(time.Minute))
 		e.Tick()
 		if n := invLines(out, InvThreadStartingStuck); n != 1 || len(invCards(e, InvThreadStartingStuck)) != 1 {
 			t.Fatalf("want 1 line + 1 card for one stuck Starting episode, got %d:\n%s", n, out)
@@ -101,7 +101,7 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 		e.threads[id].Starting = nil
 		e.threads[id].Handover = &core.Handover{To: "agy", At: *now}
 		e.mu.Unlock()
-		*now = now.Add(InvHandoverStuck + time.Second)
+		setClock(now, now.Add(InvHandoverStuck+time.Second))
 		e.Tick()
 		if n := invLines(out, InvThreadHandoverStuck); n != 1 {
 			t.Fatalf("want 1 %s, got %d:\n%s", InvThreadHandoverStuck, n, out)
@@ -115,7 +115,7 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindMachineWait, Thread: id, Args: core.MachineWaitArgs{Why: "memory critical"}}); err != nil {
 			t.Fatal(err)
 		}
-		*now = now.Add(InvMachineWaitStuck + time.Second)
+		setClock(now, now.Add(InvMachineWaitStuck+time.Second))
 		e.Tick()
 		if n := invLines(out, InvThreadMachineWaitStuck); n != 1 {
 			t.Fatalf("want 1 %s, got %d:\n%s", InvThreadMachineWaitStuck, n, out)
@@ -134,12 +134,12 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 			t.Fatalf("settle: %+v", r)
 		}
 		// Within grace: no violation.
-		*now = now.Add(InvSettledRunningGrace)
+		setClock(now, now.Add(InvSettledRunningGrace))
 		e.Tick()
 		if invLines(out, InvThreadSettledStillRuns) != 0 {
 			t.Fatal("fired within grace")
 		}
-		*now = now.Add(time.Second)
+		setClock(now, now.Add(time.Second))
 		e.Tick()
 		if n := invLines(out, InvThreadSettledStillRuns); n != 1 {
 			t.Fatalf("want 1 %s, got %d:\n%s", InvThreadSettledStillRuns, n, out)
@@ -156,12 +156,12 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 		e.threads[id].Outbox = []core.OutMsg{{ID: "m1", State: "sent"}}
 		e.mu.Unlock()
 		e.Tick()
-		*now = now.Add(InvOutboxStuck)
+		setClock(now, now.Add(InvOutboxStuck))
 		e.Tick()
 		if invLines(out, InvThreadOutboxStuck) != 0 {
 			t.Fatal("fired at exact grace")
 		}
-		*now = now.Add(time.Second)
+		setClock(now, now.Add(time.Second))
 		e.Tick()
 		if n := invLines(out, InvThreadOutboxStuck); n != 1 {
 			t.Fatalf("want 1 %s, got %d:\n%s", InvThreadOutboxStuck, n, out)
@@ -177,7 +177,7 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 		e.threads[id].Starting = nil
 		e.threads[id].Feed.Queue = []core.Notice{{About: "thread", Key: "k1", What: "wake up", Urgency: core.Wake, At: *now}}
 		e.mu.Unlock()
-		*now = now.Add(InvFeedStuck + time.Second)
+		setClock(now, now.Add(InvFeedStuck+time.Second))
 		e.Tick()
 		if n := invLines(out, InvThreadWakingFeedStalled); n != 1 {
 			t.Fatalf("want 1 %s, got %d:\n%s", InvThreadWakingFeedStalled, n, out)
@@ -192,7 +192,7 @@ func TestThreadInvariantTemporalStuckStates(t *testing.T) {
 		e.threads[id].Starting = nil
 		e.threads[id].Runs = []core.ActionRun{{On: core.OnThread, Action: "run-1", Label: "Run", By: core.ByOwner, At: *now, Running: true}}
 		e.mu.Unlock()
-		*now = now.Add(InvActionRunStuck + time.Second)
+		setClock(now, now.Add(InvActionRunStuck+time.Second))
 		e.Tick()
 		if n := invLines(out, InvThreadActionRunStuck); n != 1 {
 			t.Fatalf("want 1 %s, got %d:\n%s", InvThreadActionRunStuck, n, out)
@@ -293,7 +293,7 @@ func TestThreadInvariantProcessConsistency(t *testing.T) {
 
 	// First tick starts grace clocks; no violations yet.
 	e.Tick()
-	*now = now.Add(InvProcessDriftGrace)
+	setClock(now, now.Add(InvProcessDriftGrace))
 	e.Tick()
 	for _, id := range []string{InvThreadPhantomRunning, InvThreadGhostRunning, InvThreadPhantomTasks, InvThreadPhantomDecision, InvThreadPhantomOutbox} {
 		if invLines(out, id) != 0 {
@@ -302,9 +302,9 @@ func TestThreadInvariantProcessConsistency(t *testing.T) {
 	}
 
 	// Past grace: each fires exactly once.
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	for _, id := range []string{InvThreadPhantomRunning, InvThreadGhostRunning, InvThreadPhantomTasks, InvThreadPhantomDecision, InvThreadPhantomOutbox} {
 		if n := invLines(out, id); n != 1 {
@@ -314,12 +314,12 @@ func TestThreadInvariantProcessConsistency(t *testing.T) {
 
 	// Resolving and re-breaking starts a fresh episode.
 	snap[tGhostRun] = AgentState{Live: true, TurnLive: false}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
 	snap[tGhostRun] = AgentState{Live: true, TurnLive: true}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
-	*now = now.Add(InvProcessDriftGrace + time.Second)
+	setClock(now, now.Add(InvProcessDriftGrace+time.Second))
 	e.Tick()
 	if n := invLines(out, InvThreadGhostRunning); n != 2 {
 		t.Fatalf("second episode of %s: want 2 lines, got %d:\n%s", InvThreadGhostRunning, n, out)
@@ -386,11 +386,11 @@ func TestThreadInvariantSelfWakeChurn(t *testing.T) {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunStarted, Thread: id}); err != nil {
 			t.Fatal(err)
 		}
-		*now = now.Add(2 * time.Second)
+		setClock(now, now.Add(2*time.Second))
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunEnded, Thread: id, Args: core.RunEndedArgs{Data: map[string]any{"interrupted": false}}}); err != nil {
 			t.Fatal(err)
 		}
-		*now = now.Add(30 * time.Second)
+		setClock(now, now.Add(30*time.Second))
 	}
 
 	// Two inside the window are not yet a loop.
@@ -417,7 +417,7 @@ func TestThreadInvariantSelfWakeChurn(t *testing.T) {
 		if _, err := e2.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunEnded, Thread: id2, Args: core.RunEndedArgs{Data: map[string]any{"interrupted": false}}}); err != nil {
 			t.Fatal(err)
 		}
-		*now2 = now2.Add(30 * time.Second)
+		setClock(now2, now2.Add(30*time.Second))
 	}
 	if n := invLines(out2, InvThreadSelfWakeChurn); n != 0 {
 		t.Fatalf("fires without a self-start:\n%s", out2)
@@ -433,7 +433,7 @@ func TestThreadInvariantSelfWakeChurn(t *testing.T) {
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		*now2 = now2.Add(30 * time.Second)
+		setClock(now2, now2.Add(30*time.Second))
 	}
 	if n := invLines(out2, InvThreadSelfWakeChurn); n != 1 {
 		t.Fatalf("quota-refused self-starts did not count:\n%s", out2)
@@ -456,19 +456,19 @@ func TestThreadInvariantDuplicateSend(t *testing.T) {
 
 	send("c1", "Status?", "device:d1")
 	// Different text immediately is fine.
-	*now = now.Add(500 * time.Millisecond)
+	setClock(now, now.Add(500*time.Millisecond))
 	send("c2", "Any news?", "device:d1")
 	if n := invLines(out, InvThreadDuplicateSend); n != 0 {
 		t.Fatalf("fired on distinct text:\n%s", out)
 	}
 	// Identical text with a new commandId within InvDuplicateSendWindow fires.
-	*now = now.Add(2 * time.Millisecond)
+	setClock(now, now.Add(2*time.Millisecond))
 	send("c3", "Any news?", "device:d1")
 	if n := invLines(out, InvThreadDuplicateSend); n != 1 {
 		t.Fatalf("want 1 %s, got %d:\n%s", InvThreadDuplicateSend, n, out)
 	}
 	// Past window does not fire.
-	*now = now.Add(InvDuplicateSendWindow + time.Second)
+	setClock(now, now.Add(InvDuplicateSendWindow+time.Second))
 	send("c4", "Any news?", "device:d1")
 	if n := invLines(out, InvThreadDuplicateSend); n != 1 {
 		t.Fatalf("fired past window:\n%s", out)
@@ -486,14 +486,14 @@ func TestThreadInvariantFailureChurn(t *testing.T) {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunStarted, Thread: id}); err != nil {
 			t.Fatal(err)
 		}
-		*now = now.Add(2 * time.Second)
+		setClock(now, now.Add(2*time.Second))
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunEnded, Thread: id, Args: core.RunEndedArgs{
 			Failure: &core.Failure{Class: class, Message: msg},
 			Data:    map[string]any{"interrupted": false, "durationMs": float64(500)},
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		*now = now.Add(20 * time.Second)
+		setClock(now, now.Add(20*time.Second))
 	}
 
 	// Owner manual retry between failures resets the streak and never fires.
@@ -523,13 +523,13 @@ func TestThreadInvariantCleanEndQuotaNotice(t *testing.T) {
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunStarted, Thread: id}); err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindDigest, Thread: id, Args: core.DigestArgs{
 		Summary: "⚠ Individual quota reached. Please upgrade your subscription. Resets in 1h.",
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunEnded, Thread: id, Args: core.RunEndedArgs{
 		Data: map[string]any{"interrupted": false, "durationMs": float64(2000)},
 	}}); err != nil {
@@ -573,7 +573,7 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 	e.mu.Unlock()
 
 	e.Tick()
-	*now = now.Add(InvProcessDriftGrace + time.Second)
+	setClock(now, now.Add(InvProcessDriftGrace+time.Second))
 	e.Tick()
 	for _, id := range []string{InvThreadGhostDecision, InvThreadPhantomOutbox, InvThreadPhantomTasks} {
 		if n := invLines(out, id); n != 1 {
@@ -586,7 +586,7 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 
 	// Open tool suppresses silent-run invariant even past threshold.
 	snap[tSilent] = AgentState{Live: true, TurnLive: true, LastOut: start, OpenTools: 1}
-	*now = start.Add(InvRunSilentStuck + time.Minute)
+	setClock(now, start.Add(InvRunSilentStuck+time.Minute))
 	e.Tick()
 	if invLines(out, InvThreadRunSilentStuck) != 0 {
 		t.Fatalf("%s fired while a tool was open:\n%s", InvThreadRunSilentStuck, out)
@@ -595,7 +595,7 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 	// With no open tools and silence past InvRunSilentStuck, it fires once.
 	snap[tSilent] = AgentState{Live: true, TurnLive: true, LastOut: start, OpenTools: 0}
 	e.Tick()
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	e.Tick()
 	if n := invLines(out, InvThreadRunSilentStuck); n != 1 {
 		t.Fatalf("want 1 %s, got %d:\n%s", InvThreadRunSilentStuck, n, out)

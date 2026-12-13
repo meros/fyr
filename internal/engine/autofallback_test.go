@@ -412,7 +412,7 @@ func TestAutoFallbackPingPongPreventionAndNoMoveBack(t *testing.T) {
 
 	// Complete a normal turn on claude-c, then let claude-a's 2h reset pass: NO move-back!
 	env.runOK(id)
-	*env.now = env.now.Add(3 * time.Hour)
+	setClock(env.now, env.now.Add(3*time.Hour))
 	env.e.Tick()
 	env.e.waitAutoFallback()
 	if th, _ := env.e.Thread(id); th.Profile != "claude-c" || th.Handover != nil {

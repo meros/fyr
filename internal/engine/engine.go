@@ -176,7 +176,9 @@ type Engine struct {
 	// a thread's DTO shows: build runs under e.mu and reads only this.
 	rootShown atomic.Pointer[string]
 	Hub       *stream.Hub
-	Now       func() time.Time
+	// clock is what Now reads; SetNow swaps it. Effects read the clock on
+	// their own goroutines, so a swap is atomic (V0.engine-tests-race-free).
+	clock atomic.Pointer[func() time.Time]
 	// Logf overrides log.Printf for guard log lines when set (so tests can capture
 	// logs per engine without mutating the global logger).
 	Logf func(format string, args ...any)
@@ -231,10 +233,28 @@ type Engine struct {
 	fallback fallbackQueue
 }
 
+// Now is the engine's clock: the wall clock unless SetNow gave another.
+func (e *Engine) Now() time.Time {
+	if f := e.clock.Load(); f != nil {
+		return (*f)()
+	}
+	return time.Now()
+}
+
+// SetNow replaces the clock (a sim's or a test's fake clock); nil puts the
+// wall clock back. Safe while effects read the clock on other goroutines.
+func (e *Engine) SetNow(f func() time.Time) {
+	if f == nil {
+		e.clock.Store(nil)
+		return
+	}
+	e.clock.Store(&f)
+}
+
 func New(st *store.Store) *Engine {
 	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{},
 		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
-		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(), Now: time.Now,
+		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(),
 		shotLimit: window{max: 10, span: time.Minute},
 		newLimit:  window{max: 12, span: time.Hour, st: st, key: "engine.newLimit"},
 		sendLimit: window{max: 30, span: time.Hour, st: st, key: "engine.sendLimit"}}
