@@ -5,9 +5,12 @@
 
 let opened = false;
 
-/** The open thread changed (app-state.tsx, in the render that shows it). */
-export function threadOpened(): void {
+/** The open thread changed (app-state.tsx, in the render that shows it). The mark lasts until the frame that paints it
+ *  has run: a flush planned later is not held back (a stale mark held the first update after any opening). */
+export function threadOpened(frame: ((f: () => void) => unknown) | undefined = typeof requestAnimationFrame === "function" ? requestAnimationFrame : undefined): void {
+  if (opened || !frame) return;
   opened = true;
+  frame(() => (opened = false));
 }
 
 /** At a frame's flush: whether a thread opened since the last frame, so this frame paints it first. Asking clears it. */

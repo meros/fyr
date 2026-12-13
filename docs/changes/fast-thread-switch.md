@@ -16,8 +16,8 @@ renders a state change in a microtask, so the update now ends at the next task (
 (2) **A busy stream went before the thread the owner opened.** The stream's updates are applied once a frame, and each
 flush re-renders the lists over every thread. On a busy host that filled the main thread, and the frame after a press on
 a row ran a flush before it drew the thread the owner asked for. Now (`flush-pace.ts`) the render in which the open thread
-changes, on the desktop and the phone, marks the opening, and the frame that paints it leaves the flush to the next
-frame. The stream is one frame later, only then; a press elsewhere, a key or typing changes nothing, and while the owner
+changes, on the desktop and the phone, marks the opening until its frame has run, and a flush waiting in that frame
+goes to the next one. The stream is one frame later, only then; a press elsewhere, a key or typing changes nothing, and while the owner
 is away the flushes stay on the away timer (V0.idle-cpu, V0.idle-cpu-away).
 
 (3) **The Changes badge was counted again on every render.** `needsCount` (the rail's and the phone menu's badge) keeps
