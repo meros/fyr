@@ -17,7 +17,7 @@ import (
 func TestPendingMessageSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	sock := rnr.SocketPath(t.TempDir())
-	srv := &rnr.Server{Logf: t.Logf}
+	srv := &rnr.Server{Logf: testLogf(t)}
 	if err := srv.Listen(sock); err != nil {
 		t.Fatal(err)
 	}

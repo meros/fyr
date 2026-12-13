@@ -19,7 +19,7 @@ func TestIdleProcessKilledEndsItsBackgroundTasks(t *testing.T) {
 	t.Run("direct", func(t *testing.T) { idleKill(t, newHarness(t, time.Hour)) })
 	t.Run("runner", func(t *testing.T) {
 		sock := rnr.SocketPath(t.TempDir())
-		srv := &rnr.Server{Logf: t.Logf}
+		srv := &rnr.Server{Logf: testLogf(t)}
 		if err := srv.Listen(sock); err != nil {
 			t.Fatal(err)
 		}

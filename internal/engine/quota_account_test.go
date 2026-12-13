@@ -84,7 +84,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	// (1) The first stop names 28 minutes; a later one on the same account
 	// names 12. Both threads read the account's reset, the later one.
 	stop(a, "⚠ Individual quota reached. Resets in 28m.")
-	*now = start.Add(time.Minute)
+	setClock(now, start.Add(time.Minute))
 	stop(d, "⚠ Individual quota reached. Resets in 12m.")
 	ra, rd := dto(a).Attention, dto(d).Attention
 	if ra.State != core.Waiting || !strings.HasPrefix(ra.Reason, "Out of quota until ") {
@@ -103,7 +103,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 
 	// (2) The owner's message to b, idle on the out account, starts no run:
 	// it is kept, the row says why, and Hand over stays offered.
-	*now = start.Add(15 * time.Minute)
+	setClock(now, start.Add(15*time.Minute))
 	if r := e.Command(api.Cmd{CommandID: NewID("c"), Action: "thread.send", ThreadID: b, Args: core.Args{"text": "please go on with the fix"}}); !r.OK {
 		t.Fatalf("send: %+v", r)
 	}
@@ -152,7 +152,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	}
 
 	// (4) Past the reset, the kept message goes to the agent as written.
-	*now = reset.Add(time.Minute)
+	setClock(now, reset.Add(time.Minute))
 	e.Tick()
 	select {
 	case ef := <-sent:
@@ -194,7 +194,7 @@ func TestHandoverReleasesTheKeptMessage(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the create sent nothing")
 	}
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	if r := e.Command(api.Cmd{CommandID: NewID("c"), Action: "thread.send", ThreadID: id, Args: core.Args{"text": "keep this"}}); !r.OK {
 		t.Fatalf("send: %+v", r)
 	}

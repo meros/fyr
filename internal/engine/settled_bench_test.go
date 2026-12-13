@@ -34,7 +34,7 @@ func manyThreads(tb testing.TB, settled, live int) *Engine {
 		tb.Fatal(err)
 	}
 	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
-	e.Now = func() time.Time { return now }
+	e.SetNow(func() time.Time { return now })
 	cwd := tb.TempDir()
 	n := 0
 	mk := func(settle bool) {

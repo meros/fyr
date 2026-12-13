@@ -34,9 +34,9 @@ func TestHeavyQueueRunningAndQueuedInOneOrder(t *testing.T) {
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"}); r != "" {
 		t.Fatal(r)
 	}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: c, Class: "make check", ToolUse: "c1"})
 	q := queueOf(e)
 	if q[a].State != resource.QueueRunning || q[a].Class != "make test" || q[a].Place != 0 {
@@ -73,7 +73,7 @@ func TestHeavyQueueHeldPausedAndKilled(t *testing.T) {
 	c := bareThread(t, e)
 	running(e, c)
 	e.HeavySoft = func(string) bool { return true }
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	if got := e.HeavyGate(HeavyCall{Thread: c, Class: "go vet", ToolUse: "c1"}); !strings.Contains(got, "memory is short") {
 		t.Fatalf("not held: %q", got)
 	}
@@ -99,9 +99,9 @@ func TestHeavyQueueRunNowGoesFirstButWaitsForRoom(t *testing.T) {
 	c := bareThread(t, e)
 	running(e, c)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b1"})
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: c, Class: "make test", ToolUse: "c1"})
 	if r := heavyCmd(e, "f1", c, core.HeavyFront); !r.OK {
 		t.Fatalf("run now: %+v", r)
@@ -138,9 +138,9 @@ func TestHeavyQueueRunNowNeverBypassesTheMemoryHold(t *testing.T) {
 	c, d := bareThread(t, e), bareThread(t, e)
 	running(e, c)
 	running(e, d)
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: c, Class: "go vet", ToolUse: "c1"})
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: d, Class: "go vet", ToolUse: "d1"})
 	if err := e.HeavyFront(d); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestHeavyQueueCancelDropsTheWaitAndTellsTheAgentOnce(t *testing.T) {
 	t.Parallel()
 	e, now, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.HeavyGate(HeavyCall{Thread: b, Class: "go test ./...", ToolUse: "b1"})
 	if r := heavyCmd(e, "x1", b, core.HeavyCancel); !r.OK {
 		t.Fatalf("cancel: %+v", r)
@@ -200,7 +200,7 @@ func TestHeavyQueueCancelEndsAGateHold(t *testing.T) {
 	if th, _ := e.Thread(b); th.GateHold == nil {
 		t.Fatal("the killed job is not held")
 	}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	if err := e.HeavyCancel(b); err != nil {
 		t.Fatal(err)
 	}

@@ -43,7 +43,7 @@ func TestHeldCallKeepsItsPlaceWhenTheSweepGivesBackItsAdmission(t *testing.T) {
 	e, now, a, room, ch := heldGrowEngine(t)
 	start := *now
 	e.SlotActive = func(o string) (time.Time, bool) { return start, o == a }
-	*now = now.Add(guard.HeavyCallStale + time.Minute)
+	setClock(now, now.Add(guard.HeavyCallStale+time.Minute))
 	e.sweepSlots()
 	if holds(e, a) {
 		t.Fatal("the idle admission was not given back")

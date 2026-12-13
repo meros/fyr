@@ -23,7 +23,7 @@ func snoozedRun(t *testing.T, kept bool) (*Engine, string) {
 		t.Fatalf("view %+v attention %+v", d.View, d.Attention)
 	}
 	e2 := New(st)
-	e2.Now = func() time.Time { return e.Now().Add(time.Minute) }
+	e2.SetNow(func() time.Time { return e.Now().Add(time.Minute) })
 	e2.Kept = map[string]bool{id: kept}
 	if err := e2.Load(); err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestSnoozeDoneWakeNotifies(t *testing.T) {
 	if _, err := e.Apply(core.Input{Source: core.FromOwner, Kind: "thread.snoozeWhenDone", Thread: id}); err != nil {
 		t.Fatal(err)
 	}
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	var prev, next core.State
 	e.OnAttention = func(d api.Thread, p core.State) {
 		if d.ID == id {

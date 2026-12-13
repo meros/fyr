@@ -56,13 +56,13 @@ func TestT2TheTurnMovesWhenItIsOverAndWrapsAround(t *testing.T) {
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
 	e.Tick()
-	*now = now.Add(guard.TurnMin - time.Second)
+	setClock(now, now.Add(guard.TurnMin-time.Second))
 	e.Tick()
 	if r.last() != 30 {
 		t.Fatalf("moved early: %v", r.active)
 	}
 	for _, want := range []int{31, 32, 30} {
-		*now = now.Add(guard.TurnMin)
+		setClock(now, now.Add(guard.TurnMin))
 		e.Tick()
 		if r.last() != want {
 			t.Fatalf("turns %v, want %d next", r.active, want)
@@ -77,7 +77,7 @@ func TestT3APartThatEndedGivesUpItsTurnAtOnce(t *testing.T) {
 	z.free = 0.04
 	e.Tick()
 	r.units = threeUnits[1:]
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
 	if r.last() != 31 {
 		t.Fatalf("%v", r.active)
@@ -91,7 +91,7 @@ func TestT4ATurnPaysForTheSwapIn(t *testing.T) {
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
 	e.Tick()
-	*now = now.Add(guard.TurnMin)
+	setClock(now, now.Add(guard.TurnMin))
 	r.faults = 1 << 30 // 1 GB read back in one turn of 30 s: the next 1 GB part gets three times that
 	e.Tick()
 	if d := e.first().Turn - 90*time.Second; d < -time.Millisecond || d > time.Millisecond {
@@ -133,7 +133,7 @@ func TestT7TheThawEndsTheTurns(t *testing.T) {
 	e.Tick()
 	z.free = 0.30
 	e.Tick()
-	*now = now.Add(guard.ThawAfterOK)
+	setClock(now, now.Add(guard.ThawAfterOK))
 	calls := len(r.active)
 	e.Tick()
 	if thawed != 1 || e.first().Owner != "" || len(r.active) != calls {

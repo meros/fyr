@@ -116,7 +116,7 @@ func TestSubagentAdmissionTheTickHandsAGoneSubagentsWaitToTheParent(t *testing.T
 	e, now, a, b, live := subEngine(t)
 	e.HeavyDone(a, "tu1")
 	live["a1"] = false // its process ended; no SubagentStop came
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.Tick()
 	if !told(e, b, "your subagent worker (a1) was queued for is admitted now") {
 		t.Fatalf("the thread's agent was not told: %+v", admissionNotices(e, b))
@@ -161,7 +161,7 @@ func TestSubagentAdmissionMemoryRecoveryReachesTheSubagent(t *testing.T) {
 		t.Fatalf("held: %q", r)
 	}
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if ns := admissionNotices(e, a); len(ns) != 0 {
 		t.Fatalf("the thread's agent was told: %+v", ns)
@@ -171,12 +171,12 @@ func TestSubagentAdmissionMemoryRecoveryReachesTheSubagent(t *testing.T) {
 	}
 	// One that has ended by then: the thread's agent is told, naming it.
 	free = 0.04
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make e2e", ToolUse: "tu3", Subagent: true, Agent: "a2", AgentType: "worker"})
 	live["a2"] = false
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if !told(e, a, "the heavy command Fyr held for your subagent worker (a2) can run now, but that subagent has ended") {
 		t.Fatalf("the thread's agent was not told: %+v", admissionNotices(e, a))

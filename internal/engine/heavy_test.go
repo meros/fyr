@@ -133,12 +133,12 @@ func TestV209ABackgroundJobIsReleasedWhenItGoesQuiet(t *testing.T) {
 		t.Fatal("released when the call returned")
 	}
 	active = start.Add(10 * time.Minute) // still using CPU
-	*now = start.Add(11 * time.Minute)
+	setClock(now, start.Add(11*time.Minute))
 	e.Tick()
 	if !holds(e, a) {
 		t.Fatal("released a busy job")
 	}
-	*now = active.Add(guard.SlotIdle + time.Second)
+	setClock(now, active.Add(guard.SlotIdle+time.Second))
 	e.Tick()
 	if holds(e, a) {
 		t.Fatal("a quiet admission stayed")
@@ -155,12 +155,12 @@ func TestV209ARunningCommandKeepsItsAdmissionWhileQuiet(t *testing.T) {
 	e.SlotActive = func(owner string) (time.Time, bool) { return start, owner == a }
 	guardDeps(t, e)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
-	*now = start.Add(guard.HeavyCallStale - time.Minute)
+	setClock(now, start.Add(guard.HeavyCallStale-time.Minute))
 	e.Tick()
 	if !holds(e, a) {
 		t.Fatal("released under a running command")
 	}
-	*now = start.Add(guard.HeavyCallStale + time.Minute) // its result never came
+	setClock(now, start.Add(guard.HeavyCallStale+time.Minute)) // its result never came
 	e.Tick()
 	if holds(e, a) {
 		t.Fatal("a lost result holds the share for ever")
@@ -227,7 +227,7 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 		t.Fatalf("a learned command ran: %q", r)
 	}
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick() // recovered
 	// V0.gate-release-paced (#736): one thread at a time, the one held
 	// first; the other's command waits its turn.
@@ -257,12 +257,12 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make e2e", ToolUse: "tu5"}); r != "" {
 		t.Fatalf("held after memory recovered: %q", r)
 	}
-	*now = now.Add(30 * time.Second)
+	setClock(now, now.Add(30*time.Second))
 	e.Tick()
 	if told(e, b, recovered) {
 		t.Fatal("b released before a's command settled")
 	}
-	*now = now.Add(time.Minute) // guard.GateSettle after a ran
+	setClock(now, now.Add(time.Minute)) // guard.GateSettle after a ran
 	e.Tick()
 	if !told(e, b, recovered) {
 		th, _ := e.Thread(b)
@@ -308,7 +308,7 @@ func TestGateReleaseBreaksTiedTimestampsByArrivalOrder(t *testing.T) {
 	}
 
 	free = 0.5
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick() // releases first
 	recovered := "Memory has recovered on this host: run the heavy command Fyr held again."
 	if !told(e, first, recovered) || told(e, second, recovered) {
@@ -331,13 +331,13 @@ func TestGateReleaseBreaksTiedTimestampsByArrivalOrder(t *testing.T) {
 	// If memory goes short again before first runs, first is held again and
 	// keeps its original place ahead of second despite the equal timestamp.
 	free = 0.04
-	*now = now.Add(5 * time.Second)
+	setClock(now, now.Add(5*time.Second))
 	e.Tick()
 	if r := e.HeavyGate(HeavyCall{Thread: first, Class: "gradle assemble", ToolUse: "tu5"}); !strings.Contains(r, "holds new heavy commands") {
 		t.Fatalf("first not re-held: %q", r)
 	}
 	free = 0.5
-	*now = now.Add(guard.GateRerunWait)
+	setClock(now, now.Add(guard.GateRerunWait))
 	e.Tick()
 	if told(e, second, recovered) {
 		t.Fatal("re-held first lost its place to second")

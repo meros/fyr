@@ -61,7 +61,7 @@ func newSimFixGuard(t *testing.T, how string) *simFixGuard {
 	e.SlotMem = func(o string) uint64 { return g.threadMem[o] }
 	guardDeps(t, e)
 	e.HeavyGate(HeavyCall{Thread: g.a, Class: "pytest", ToolUse: "tu-a"})
-	*now = now.Add(time.Minute)
+	setClock(now, now.Add(time.Minute))
 	switch how {
 	case "call":
 		e.HeavyGate(HeavyCall{Thread: g.b, Class: "pytest", ToolUse: "tu-b"})

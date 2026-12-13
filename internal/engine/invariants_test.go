@@ -5,7 +5,6 @@
 package engine
 
 import (
-	"bytes"
 	"io"
 	"log"
 	"os"
@@ -21,15 +20,15 @@ import (
 )
 
 // invLog captures the log, teed into the engine's ring as fyrd does.
-func invLog(t *testing.T, e *Engine) *bytes.Buffer {
-	var out bytes.Buffer
+func invLog(t *testing.T, e *Engine) *logBuf {
+	var out logBuf
 	log.SetOutput(io.MultiWriter(&out, e.LogTap()))
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	return &out
 }
 
 // invLines counts the `invariant: id` lines.
-func invLines(out *bytes.Buffer, id string) int {
+func invLines(out *logBuf, id string) int {
 	return strings.Count(out.String(), "invariant: "+id+" ")
 }
 
@@ -68,7 +67,7 @@ func TestInvariantThawIntoCritical(t *testing.T) {
 	// critically keeps its work frozen, so the guard itself gives no violation.
 	u.flags = nil
 	z.agents = resource.StallCritical
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.Tick()
 	if !z.frozen[a] || invLines(out, InvThawIntoCritical) != 0 {
 		t.Fatalf("thawed into the critical stall: frozen=%v\n%s", z.frozen, out)
@@ -123,9 +122,9 @@ func TestInvariantFreezeHeldLong(t *testing.T) {
 	if invLines(out, InvFreezeHeldLong) != 0 {
 		t.Fatal("a violation at exactly 30 min")
 	}
-	*now = now.Add(time.Second)
+	setClock(now, now.Add(time.Second))
 	e.checkInvariants()
-	*now = now.Add(10 * time.Second)
+	setClock(now, now.Add(10*time.Second))
 	e.checkInvariants()
 	if n := invLines(out, InvFreezeHeldLong); n != 1 || len(invCards(e, InvFreezeHeldLong)) != 1 {
 		t.Fatalf("%d lines, want one line and one card for one freeze:\n%s", n, out)
@@ -244,14 +243,14 @@ func TestInvariantPSITriggerMissing(t *testing.T) {
 			e.PSITrigger(true, true) // set on a later try
 		}
 		e.checkInvariants()
-		*now = now.Add(InvPSIWithin - time.Minute)
+		setClock(now, now.Add(InvPSIWithin-time.Minute))
 		e.checkInvariants()
 		if invLines(out, InvPSITriggerMissing) != 0 {
 			t.Fatal("a violation before the hour")
 		}
-		*now = now.Add(2 * time.Minute)
+		setClock(now, now.Add(2*time.Minute))
 		e.checkInvariants()
-		*now = now.Add(time.Minute)
+		setClock(now, now.Add(time.Minute))
 		e.checkInvariants()
 		if want := map[bool]int{false: 1, true: 0}[armed]; invLines(out, InvPSITriggerMissing) != want {
 			t.Fatalf("armed=%t: want %d lines:\n%s", armed, want, out)
@@ -314,7 +313,7 @@ func TestInvariantCardOncePerDayAndDismiss(t *testing.T) {
 	out := invLog(t, e)
 	v := violation{id: InvLimitUnderPrior, evidence: "thread=t1"}
 	e.violate(v, *now)
-	*now = now.Add(time.Hour)
+	setClock(now, now.Add(time.Hour))
 	e.violate(v, *now)
 	if len(invCards(e, InvLimitUnderPrior)) != 1 || invCount(e, InvLimitUnderPrior) != 2 || invLines(out, InvLimitUnderPrior) != 2 {
 		t.Fatalf("cards %d count %d:\n%s", len(invCards(e, InvLimitUnderPrior)), invCount(e, InvLimitUnderPrior), out)
@@ -325,12 +324,12 @@ func TestInvariantCardOncePerDayAndDismiss(t *testing.T) {
 	if len(invCards(e, InvLimitUnderPrior)) != 0 {
 		t.Fatal("dismissed card still open")
 	}
-	*now = now.Add(23 * time.Hour)
+	setClock(now, now.Add(23*time.Hour))
 	e.violate(v, *now)
 	if len(invCards(e, InvLimitUnderPrior)) != 0 {
 		t.Fatal("a card within a day of Dismiss")
 	}
-	*now = now.Add(2 * time.Hour)
+	setClock(now, now.Add(2*time.Hour))
 	e.violate(v, *now)
 	if len(invCards(e, InvLimitUnderPrior)) != 1 {
 		t.Fatal("no card a day after Dismiss")

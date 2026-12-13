@@ -142,7 +142,7 @@ func TestChangeActions(t *testing.T) {
 		c := core.FindChange(&th, c.ID)
 		return !th.Running && c != nil && c.Blocking() != "" && ranAfter(h.events(id), "Roll back")
 	})
-	h.e.Now = func() time.Time { return time.Now().Add(30 * time.Minute) }
+	h.e.SetNow(func() time.Time { return time.Now().Add(30 * time.Minute) })
 	var d api.Thread
 	eventually(t, "stopped on the failure", func() bool {
 		h.e.Tick()
