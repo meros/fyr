@@ -76,6 +76,7 @@ func CopySession(src, fromDir, toDir, sid string) error {
 //     stay false), OR
 //   - `<geminiDir>/oauth_creds.json` exists as a regular file, OR
 //   - `AGY_ADC_AUTH=true` when using the default config dir.
+//
 // V0.agy-oauth-token: the token file counts.
 func LoggedIn(a cli.Auth) bool {
 	appDir := AppDataDir(a.ConfigDir)
