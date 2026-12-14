@@ -188,6 +188,11 @@ func TestV207BUndeclaredWorkIsNamedFromTheProcessTree(t *testing.T) {
 	if u := s.Undeclared(); len(u) != 1 || u[0].Name != "Fyr" {
 		t.Fatalf("%+v", u)
 	}
+	// When no project or title is known, nameOf returns a human-readable fallback rather than the raw thread id.
+	s.names.Store(nil)
+	if got := s.nameOf("t_82fb1ecbe4ce10e2"); got != "another thread" {
+		t.Fatalf("nameOf without name = %q, want %q", got, "another thread")
+	}
 	if r := s.Roots(fl[0]); len(r) != 1 || r[0].PID != 20 || r[0].RSS != (4000+3<<20)*1024 {
 		t.Fatalf("roots %+v", r)
 	}

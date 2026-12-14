@@ -469,6 +469,26 @@ func (e *Engine) ThreadProject(id string) string {
 	return ""
 }
 
+// ThreadLabel is a human-readable name for thread id in load wait reasons:
+// its project name if it belongs to one, else its title, else "".
+func (e *Engine) ThreadLabel(id string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var t *core.Thread
+	if live := e.threads[id]; live != nil {
+		t = live
+	} else if r := e.cold[id]; r != nil {
+		t = r.t
+	}
+	if t == nil {
+		return ""
+	}
+	if p := e.projectName(t); p != "" {
+		return p
+	}
+	return t.Title
+}
+
 // notify reports an attention change; call it without e.mu held.
 func (e *Engine) notify(d api.Thread, prev core.State) {
 	if e.OnAttention != nil && d.Attention.State != prev {

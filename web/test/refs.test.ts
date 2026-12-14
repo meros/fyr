@@ -1,7 +1,9 @@
 // Decision 0031 slice 2b: a record is named by (host id, record id); the same id on two hosts is two records.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bare, snapshotOf, decodeFront, ref, stampEvent, stampLoad, unrefDeep } from "../src/hostfeed.ts";
+import { bare, snapshotOf, decodeFront, ref, stampEvent, stampLoad, stampTrains, unrefDeep } from "../src/hostfeed.ts";
+import { threadEntry } from "../src/heavy-queue.ts";
+import { lookupThread } from "../src/host-load.ts";
 import { allRecords, allThreads, applySnapshot, initialStore, resolveRef, upsertThread, viewOf } from "../src/store.ts";
 import type { HostId } from "../src/hostid.ts";
 import { orderProjects } from "../src/projects.ts";
@@ -42,13 +44,65 @@ test("a ref goes to its host bare; only that host's refs are taken off", () => {
   assert.deepEqual(unrefDeep("AAAA-1", { id: "AAAA-1/p_1", text: "hello", list: ["AAAA-1/t_1", "x"] }), { id: "p_1", text: "hello", list: ["t_1", "x"] });
 });
 
-test("events, load and slots name threads by ref", () => {
+test("events, load, queue, guard and trains name threads by ref", () => {
   assert.equal(stampEvent({ seq: 1, at: "", subject: "t_1", type: "msg", data: {} }, hid("AAAA-1")).subject, "AAAA-1/t_1");
-  const l = stampLoad({ host: "desk", cores: 1, load: [0, 0, 0], cgroups: true, threads: [{ id: "t_1" }, { id: "self-deploy" }], slots: { held: [{ owner: "t_2", kind: "test" }], waiting: [{ owner: "self-deploy", kind: "" }], undeclared: [{ thread: "t_3" }] } } as never, hid("AAAA-1"));
+  const l = stampLoad(
+    {
+      host: "desk",
+      cores: 1,
+      load: [0, 0, 0],
+      cgroups: true,
+      threads: [{ id: "t_1" }, { id: "self-deploy" }],
+      slots: {
+        held: [{ owner: "t_2", kind: "test" }],
+        waiting: [{ owner: "self-deploy", kind: "" }],
+        undeclared: [{ thread: "t_3" }],
+        guard: {
+          short: true,
+          max: 8,
+          refreezeSec: 60,
+          events: [
+            { at: "2026-12-01T10:00:00Z", kind: "short" },
+            { at: "2026-12-01T10:00:05Z", kind: "freeze", work: "job", thread: "t_4", n: 1 },
+          ],
+          threads: [{ thread: "t_4", n: 1, frozen: true }],
+        },
+      },
+      queue: [
+        { thread: "t_5", state: "queued", class: "yarn check", place: 1, since: "2026-12-01T10:00:00Z" },
+        { thread: "self-deploy", state: "running", class: "make test", priority: true, since: "2026-12-01T10:00:00Z" },
+      ],
+      leftovers: [{ id: "1@1", thread: "t_6", pid: 1, name: "vite", command: "vite", procs: 1, rss: 1, started: "", seen: "", kept: { thread: "t_6", until: "", by: "agent" } }],
+    } as never,
+    hid("AAAA-1"),
+  );
   assert.deepEqual(l.threads.map((t) => t.id), ["AAAA-1/t_1", "self-deploy"]);
   assert.equal(l.slots!.held[0].owner, "AAAA-1/t_2");
   assert.equal(l.slots!.waiting[0].owner, "self-deploy");
   assert.equal(l.slots!.undeclared![0].thread, "AAAA-1/t_3");
+  assert.equal(l.slots!.guard!.events![0].thread, undefined);
+  assert.equal(l.slots!.guard!.events![1].thread, "AAAA-1/t_4");
+  assert.equal(l.slots!.guard!.threads![0].thread, "AAAA-1/t_4");
+  assert.equal(l.queue![0].thread, "AAAA-1/t_5");
+  assert.equal(l.queue![1].thread, "self-deploy");
+  assert.equal(threadEntry([l], "AAAA-1/t_5")?.entry.class, "yarn check");
+  assert.equal(l.leftovers![0].thread, "AAAA-1/t_6");
+  assert.equal(l.leftovers![0].kept!.thread, "AAAA-1/t_6");
+
+  const trArr = stampTrains([{ name: "train-1", members: [{ number: 1, pr: "u", thread: "t_7" }] }], hid("AAAA-1")) as { members: { thread: string }[] }[];
+  assert.equal(trArr[0].members[0].thread, "AAAA-1/t_7");
+  const trWrap = stampTrains({ host: "AAAA-1", trains: [{ name: "train-1", members: [{ number: 1, pr: "u", thread: "t_8" }] }] }, hid("AAAA-1")) as { trains: { members: { thread: string }[] }[] };
+  assert.equal(trWrap.trains[0].members[0].thread, "AAAA-1/t_8");
+});
+
+test("lookupThread always returns a human-readable name, never a raw thread id", () => {
+  const visible = { "AAAA-1/t_1": { title: "Fix login timeout", project: "CAD" }, "AAAA-1/t_blank": { title: "", project: "CAD" } };
+  const all = { ...visible, "BBBB-2/t_hidden": { title: "Hidden host job", project: "Ops" } };
+  assert.deepEqual(lookupThread("AAAA-1/t_1", visible, all), { title: "Fix login timeout", project: "CAD" });
+  assert.deepEqual(lookupThread("AAAA-1/t_blank", visible, all), { title: "Untitled thread", project: "CAD" });
+  assert.deepEqual(lookupThread("BBBB-2/t_hidden", visible, all), { title: "Hidden host job", project: "Ops", gone: true });
+  assert.deepEqual(lookupThread("AAAA-1/t_missing", visible, all), { title: "Unknown thread", gone: true });
+  assert.deepEqual(lookupThread("self-deploy", visible, all), { title: "Fyr's own tests" });
 });
 
 test("a link names the host's own id: it finds the one record that has it, and none when two do", () => {

@@ -200,19 +200,23 @@ interface TempRow {
 
 /** Settings' rows of the worktrees nobody works in: what holds one, or "pushed and clean" and when Fyr removes it. */
 export function tempRows(h: HostLoad, lookup: Lookup, now: number): TempRow[] {
-  return (h.temps ?? []).map((t) => ({
-    path: t.path,
-    title: t.path,
-    desc: [
-      t.thread ? lookup(t.thread).title : "",
-      sizeText(t.bytes),
-      t.safe ? "pushed and clean" : `kept: ${t.why ?? "not safe to remove"}`,
-      t.safe && t.why ? t.why : "",
-      t.safe && t.removeAt ? `Fyr removes it in ${inText(t.removeAt, now)}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    thread: t.thread ?? null,
-    canRemove: t.safe,
-  }));
+  return (h.temps ?? []).map((t) => {
+    const info = t.thread ? lookup(t.thread) : null;
+    const gone = !!info?.gone;
+    return {
+      path: t.path,
+      title: t.path,
+      desc: [
+        info ? (gone ? "of a thread that is gone" : info.title) : "",
+        sizeText(t.bytes),
+        t.safe ? "pushed and clean" : `kept: ${t.why ?? "not safe to remove"}`,
+        t.safe && t.why ? t.why : "",
+        t.safe && t.removeAt ? `Fyr removes it in ${inText(t.removeAt, now)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      thread: info && !gone ? (t.thread ?? null) : null,
+      canRemove: t.safe,
+    };
+  });
 }

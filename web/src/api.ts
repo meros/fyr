@@ -25,7 +25,7 @@ import { previewUrl } from "./previews.ts";
 import type { FileStat } from "./filelinks.ts";
 import { decodeHosts, type HostInfo } from "./hosts.ts";
 import { forwardOpenPath, frontPath, hostPath, hostUrl } from "./urls.ts";
-import { addressable, bare, decodeFront, hostOfFrame, reachabilityChanged, ref, stampDeploy, stampEvent, stampLoad, stampPatch, stampProject, stampSlots, stampThread, unrefDeep, type FrontState, type Snapshot } from "./hostfeed.ts";
+import { addressable, bare, decodeFront, hostOfFrame, reachabilityChanged, ref, stampDeploy, stampEvent, stampLoad, stampPatch, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type FrontState, type Snapshot } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
 import { initialBuildWatch, observeBuildId } from "./buildid.ts";
 import type { Quota } from "./quota.ts";
@@ -414,7 +414,7 @@ function createHttpApi(): Api {
     es.addEventListener("trains", (m) => {
       const t = frame<{ host?: string }>(m);
       const host = t && hostOfFrame(hostsNow(), t);
-      if (t && host) h.trains?.(host.id, t);
+      if (t && host) h.trains?.(host.id, stampTrains(t, host.id));
     });
     es.addEventListener("deploy", (m) => {
       // Each host's update goes to that host's state; the banner reads the one of the host the front runs in (store.ts).

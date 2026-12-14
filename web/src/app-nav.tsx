@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from "preact/hooks";
 import { type PageRef } from "./settings/settings-nav.ts";
+import { lookupThread } from "./host-load.ts";
 import { type UndNav } from "./undeclared-ctx.tsx";
 import { type PhoneActions } from "./phone.tsx";
 import { backTarget, listenPopState, phoneSettingsScreen } from "./nav.ts";
@@ -17,8 +18,8 @@ import type { useThreadActions } from "./app-actions.tsx";
 import type { useProjectActions } from "./app-projects.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
-export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "threadsRef" | "view" | "setDialog" | "phone" | "phoneRef" | "cmds" | "nav" | "setNav" | "openSettings"> & Pick<ReturnType<typeof useThreadActions>, "deskAtRef" | "openThread" | "closePeek" | "settleWhenDone" | "settleBulk" | "markUnseen"> & Pick<ReturnType<typeof useProjectActions>, "directory" | "create"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navRef" | "leaveOpenThread" | "navReplace" | "navBack">) {
-  const { store, threadsRef, view, setDialog, phone, phoneRef, cmds, nav, setNav, openSettings, deskAtRef, openThread, closePeek, settleWhenDone, settleBulk, markUnseen, directory, create, navGo, navRef, leaveOpenThread, navReplace, navBack } = c;
+export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "fullStore" | "threadsRef" | "view" | "setDialog" | "phone" | "phoneRef" | "cmds" | "nav" | "setNav" | "openSettings"> & Pick<ReturnType<typeof useThreadActions>, "deskAtRef" | "openThread" | "closePeek" | "settleWhenDone" | "settleBulk" | "markUnseen"> & Pick<ReturnType<typeof useProjectActions>, "directory" | "create"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navRef" | "leaveOpenThread" | "navReplace" | "navBack">) {
+  const { store, fullStore, threadsRef, view, setDialog, phone, phoneRef, cmds, nav, setNav, openSettings, deskAtRef, openThread, closePeek, settleWhenDone, settleBulk, markUnseen, directory, create, navGo, navRef, leaveOpenThread, navReplace, navBack } = c;
   // Build the history once (navInit; a layer that is up in the first render has built it already, back-layer.ts
   // `seedPhoneHistory`); the listener is added whenever the phone layout is on, and removed when it goes (a window
   // resized to the desktop and back must have it again).
@@ -89,7 +90,7 @@ export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "t
 
   // V0.164: undeclared work's components find a thread's title and go to a thread or to Settings through this, on both fronts.
   const undNav: UndNav = {
-    lookup: (id) => ({ title: store.threads[id]?.title || id, project: store.threads[id]?.project, ...(store.threads[id] ? {} : { gone: true }) }),
+    lookup: (id) => lookupThread(id, store.threads, fullStore.threads),
     now: () => Date.now() + store.clockOffset,
     openThread: (id) => {
       if (!phoneRef.current) setDialog(null); // the desktop's Settings is a dialog over the list

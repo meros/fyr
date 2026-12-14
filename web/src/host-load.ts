@@ -177,7 +177,18 @@ export interface Slots {
 // ---- V0.164: undeclared heavy work, the words the rail's tooltip and undeclared.ts share ----
 
 /** The title and project of a thread, by id; "" project when it has none. */
-export type Lookup = (id: string) => { title: string; project?: string; /** V0.settings-ia: this device knows no such thread (deleted, or on a host it does not show): the title is then its id */ gone?: boolean };
+export type Lookup = (id: string) => { title: string; project?: string; /** V0.settings-ia: this device knows no such thread (deleted, or on a host it does not show): the title is then a human-readable fallback */ gone?: boolean };
+
+type ThreadName = { title?: string; project?: string };
+
+/** Resolve a thread id to a human-readable title and project, never a raw id. Checks the visible threads first, then
+ *  the full store (archived projects, hidden hosts); marks `gone` when the thread cannot be opened on this device. */
+export function lookupThread(id: string, visible: Readonly<Record<string, ThreadName>>, all?: Readonly<Record<string, ThreadName>>): ReturnType<Lookup> {
+  if (id === "self-deploy") return { title: "Fyr's own tests" };
+  const t = visible[id] ?? all?.[id];
+  if (t) return { title: t.title || "Untitled thread", project: t.project, ...(visible[id] ? {} : { gone: true }) };
+  return { title: "Unknown thread", gone: true };
+}
 
 /** "2.8 GB": bytes with one decimal, GB = 1e9. */
 export const gbText = (b: number) => `${(b / 1e9).toFixed(1)} GB`;
