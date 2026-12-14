@@ -828,9 +828,9 @@ function withBrief(t: ThreadDTO, level: string): ThreadDTO {
           ],
           evidence: [
             { attachment: "pv_desk", label: "before", pair: "desktop", source: "agent" },
-            { attachment: "pv_desk", label: "after", pair: "desktop", source: "agent" },
+            { attachment: "pv_desk_after", label: "after", pair: "desktop", source: "agent" },
             { attachment: "pv_phone", label: "before", pair: "phone", source: "agent" },
-            { attachment: "pv_phone", label: "after", pair: "phone", source: "agent" },
+            { attachment: "pv_phone_after", label: "after", pair: "phone", source: "agent" },
           ],
         }
       : { what: "Search field labels are in Swedish on the changes page", risk: "low", riskWhy: "strings only", verified: ["make test"] };

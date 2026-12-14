@@ -5,12 +5,14 @@ import viewBridge from "../../viewbridge/bridge.html";
 import zoomScript from "../../viewbridge/zoom.html";
 
 
-function svgShot(w: number, h: number, label: string, dark = false): string {
+/** `changed`: V0.merge-brief-compare's "after" of a shot: one row longer, the circle moved and a new button, so the
+ *  compare viewer's diff has areas to find. */
+function svgShot(w: number, h: number, label: string, dark = false, changed = false): string {
   const bg = dark ? "#0f1419" : "#f6f7f8";
   const bar = dark ? "#2a3a4a" : "#14212d";
   const line = dark ? "#26303a" : "#dde1e6";
-  const rows = Array.from({ length: Math.min(40, Math.floor((h - 160) / 56)) }, (_, i) => `<rect x="${w * 0.06}" y="${150 + i * 56}" width="${w * (0.5 + ((i * 37) % 40) / 100)}" height="14" rx="4" fill="${line}"/>`).join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${bg}"/><rect width="${w}" height="${Math.min(110, h * 0.12)}" fill="${bar}"/><text x="${w * 0.06}" y="70" font-family="sans-serif" font-size="${Math.max(18, w / 40)}" fill="#f6f7f8">${label}</text>${rows}<circle cx="${w * 0.7}" cy="${h * 0.55}" r="${Math.min(w, h) * 0.12}" fill="#e8960f" opacity=".55"/></svg>`;
+  const rows = Array.from({ length: Math.min(40, Math.floor((h - 160) / 56)) }, (_, i) => `<rect x="${w * 0.06}" y="${150 + i * 56}" width="${w * (0.5 + ((i * 37) % 40) / 100) + (changed && i === 2 ? w * 0.12 : 0)}" height="14" rx="4" fill="${line}"/>`).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${bg}"/><rect width="${w}" height="${Math.min(110, h * 0.12)}" fill="${bar}"/><text x="${w * 0.06}" y="70" font-family="sans-serif" font-size="${Math.max(18, w / 40)}" fill="#f6f7f8">${label}</text>${rows}<circle cx="${w * (changed ? 0.74 : 0.7)}" cy="${h * 0.55}" r="${Math.min(w, h) * 0.12}" fill="#e8960f" opacity=".55"/>${changed ? `<rect x="${w * 0.06}" y="${h - 90}" width="${Math.max(120, w * 0.2)}" height="44" rx="8" fill="#3b6c9e"/>` : ""}</svg>`;
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
 
@@ -69,6 +71,8 @@ const VIEW_HTML = `<!doctype html><html><head>${VIEW_BRIDGE}<meta charset="utf-8
 export const MOCK_SHOTS: Record<string, string> = {
   pv_phone: svgShot(390, 844, "Filter sheet, iPhone mini"),
   pv_desk: svgShot(1280, 800, "Map, desktop 1280 × 800"),
+  pv_phone_after: svgShot(390, 844, "Filter sheet, iPhone mini", false, true),
+  pv_desk_after: svgShot(1280, 800, "Map, desktop 1280 × 800", false, true),
   pv_tall: svgShot(390, 2600, "Listing page, full", true),
 };
 // V0.viewer-zoom: the host serves every sandboxed page with the viewer's zoom script first in its head
