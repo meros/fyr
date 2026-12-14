@@ -5647,6 +5647,42 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
     await evaluate(`document.querySelector('${card} .mb-shot').click()`);
     await waitFor(`!!document.querySelector('.pv-full')`, { what: "the full-screen viewer after a press on a picture", soft: true });
     check(await evaluate(`!!document.querySelector('.pv-full')`), `V0.merge-brief ${front}: a press on a picture did not open it full screen`);
+    // V0.merge-brief-compare: a picture of a whole pair opens the compare viewer: five modes, the pairs' tabs, a swipe
+    // line by default, a blink that shows the other picture on a press, and a diff that finds the mock's two areas.
+    const cmp = await evaluate(`(() => {
+      const f = document.querySelector('.cmp-full');
+      const modes = [...(f?.querySelectorAll('.cmp-mode') ?? [])];
+      return {
+        open: !!f, mode: f?.dataset.mode, modes: modes.map((b) => b.textContent).join('|'),
+        minH: Math.min(...modes.map((b) => b.getBoundingClientRect().height), ...[...(f?.querySelectorAll('.cmp-pair') ?? [])].map((b) => b.getBoundingClientRect().height)),
+        pairs: [...(f?.querySelectorAll('.cmp-pair') ?? [])].map((b) => b.textContent).join('|'),
+        handle: !!f?.querySelector('.cmp-handle'),
+        wide: document.documentElement.scrollWidth > innerWidth || [...(f?.querySelectorAll('.cmp-tools > *, .vw-bar > *') ?? [])].some((e) => e.getBoundingClientRect().right > innerWidth + 0.5),
+      };
+    })()`);
+    check(cmp.open && cmp.modes === "Side|Swipe|Fade|Blink|Diff" && cmp.pairs === "desktop|phone", `V0.merge-brief-compare ${front}: the compare viewer did not open with its modes and pairs ${JSON.stringify(cmp)}`);
+    check(cmp.mode === "swipe" && cmp.handle, `V0.merge-brief-compare ${front}: not the swipe line by default ${JSON.stringify(cmp)}`);
+    check(!cmp.wide, `V0.merge-brief-compare ${front}: the viewer's tools leave the screen ${JSON.stringify(cmp)}`);
+    if (phone) check(cmp.minH >= 43.5, `V0.merge-brief-compare phone: a mode or pair button is ${cmp.minH} px, under 44`);
+    await evaluate(`document.querySelectorAll('.cmp-mode')[3].click()`);
+    await settle();
+    await evaluate(`document.querySelector('.cmp-auto[aria-pressed=true]')?.click()`);
+    await settle();
+    const tag0 = await evaluate(`document.querySelector('.cmp-tag.c')?.textContent`);
+    await evaluate(`document.querySelector('.cmp-which').click()`);
+    await settle();
+    const tag1 = await evaluate(`document.querySelector('.cmp-tag.c')?.textContent`);
+    check(tag0 && tag1 && tag0 !== tag1, `V0.merge-brief-compare ${front}: a press on the blink did not show the other picture (${tag0} → ${tag1})`);
+    await evaluate(`document.querySelectorAll('.cmp-mode')[4].click()`);
+    await waitFor(`/changed · 2 areas/.test(document.querySelector('.cmp-sum')?.textContent ?? '')`, { what: "the diff's summary", soft: true });
+    const sum = await evaluate(`document.querySelector('.cmp-sum')?.textContent`);
+    check(/changed · 2 areas/.test(sum ?? ""), `V0.merge-brief-compare ${front}: the diff did not find the two changed areas: ${sum}`);
+    await evaluate(`document.querySelector('[aria-label="Next change"]').click()`);
+    await settle();
+    const z = await evaluate(`({ scale: Number(document.querySelector('.cmp-stage').dataset.scale), at: document.querySelector('.cmp-at')?.textContent })`);
+    check(z.scale > 1 && z.at === "1 / 2", `V0.merge-brief-compare ${front}: Next change did not zoom to the first area ${JSON.stringify(z)}`);
+    await evaluate(`document.querySelectorAll('.cmp-mode')[1].click()`); // leave the owner's stored mode as the default
+    await settle();
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await settle();

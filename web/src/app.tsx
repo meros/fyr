@@ -39,6 +39,7 @@ import { quotaPeers } from "./handover.ts";
 import { setToolDetails } from "./prefs.ts";
 import { ListResizer } from "./list-resize-ui.tsx";
 import { PreviewViewer } from "./preview-ui.tsx";
+import { CompareViewer } from "./compare-ui.tsx";
 import { FileViewer } from "./file-view-ui.tsx";
 import { Modal, NewThreadDialog, SnoozeMenu } from "./dialogs.tsx";
 import { snoozeKeyCount } from "./snooze.ts";
@@ -123,6 +124,7 @@ function App() {
       <AppProviders {...providers}>
         <Boundary name="Fyr">
         <PreviewViewer />
+        <CompareViewer />
         <FileViewer />
         <PhoneApp
           nav={{ at: nav, go: navGo, replace: navReplace, back: navBack }}
@@ -205,6 +207,7 @@ function App() {
       <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
       {ctxMenu}
       <PreviewViewer />
+      <CompareViewer />
       <FileViewer />
       <AppProviders {...providers}>
       <div class={`${view ? "app open" : "app"}${listOn ? "" : " nolist"}`}>

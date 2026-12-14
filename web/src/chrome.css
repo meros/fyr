@@ -205,6 +205,47 @@
 .pv-nav{position:absolute;top:50%;width:44px;height:64px;margin-top:-32px;border-radius:var(--ui-radius-s);background:rgba(255,255,255,.12);color:#fff;font-size:28px /* glyph */}
 .pv-nav.l{left:8px}.pv-nav.r{right:8px}
 .pv-fc{flex:none;padding:10px 16px 14px;font:var(--t-body);color:var(--ink-muted)}
+/* V0.merge-brief-compare: the compare viewer of a before/after pair. The tools are one row on a desktop and wrap on a
+   phone; the stage is the image viewer's, with both pictures in one frame that zooms and pans as one. */
+.cmp-tools{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);min-width:0}
+.cmp-modes,.cmp-pairs{flex:none;display:inline-flex;padding:2px;gap:2px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--sunken)}
+.cmp-mode,.cmp-pair{min-width:52px;height:32px;padding:0 10px;border-radius:var(--ui-radius-xs);font:var(--t-meta-strong);color:var(--ink-muted)}
+.cmp-mode.on,.cmp-pair.on{background:var(--raised);color:var(--ink);box-shadow:0 0 0 1px var(--line-strong)}
+.cmp-pair{text-transform:capitalize}
+.vw-bar .cmp-pairs{margin:0 4px}
+.cmp-opt{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0;min-height:36px;font:var(--t-copy);color:var(--ink-muted)}
+.cmp-hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-btn{flex:none;min-width:36px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--ink);background:var(--raised);font-variant-numeric:tabular-nums}
+.cmp-which{min-width:72px}
+.cmp-which.before{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.cmp-fade{display:flex;align-items:center;gap:8px;flex:1;max-width:360px;min-width:0}
+.cmp-fade input{flex:1;min-width:60px}
+.cmp-sum{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-steps{flex:none;display:inline-flex;align-items:center;gap:4px}
+.cmp-at{min-width:44px;text-align:center;font:var(--t-mono);font-variant-numeric:tabular-nums}
+@media (hover:hover){.cmp-mode:not(.on):hover,.cmp-pair:not(.on):hover{color:var(--ink)}.cmp-btn:hover{background:var(--sunken)}}
+.cmp-stage{cursor:zoom-in}
+.cmp-stage.swipe{cursor:ew-resize}
+.cmp-stage.swipe.zoomed,.cmp-stage.zoomed{cursor:grab}
+.cmp-stage.blink{cursor:pointer}
+.cmp-stage.split{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#20262c}
+.cmp-half{position:relative;overflow:hidden;background:#05080b;min-width:0}
+.cmp-stage:not(.split) .cmp-half{position:absolute;inset:0}
+.cmp-frame{position:absolute;transform-origin:center;will-change:transform}
+.pv-stage .cmp-img{position:absolute;inset:0 auto auto 0;margin:0;max-width:none;max-height:none;object-fit:fill;transform:none}
+.cmp-full[data-mode=diff] .cmp-after{opacity:.28;filter:grayscale(1)}
+.cmp-mask{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.cmp-mask.px{image-rendering:pixelated}
+/* the frame is scaled; --inv keeps an area's outline the same width on the screen at any zoom */
+.cmp-region{position:absolute;box-sizing:border-box;outline:calc(1px * var(--inv,1)) dashed rgba(255,255,255,.55);outline-offset:calc(3px * var(--inv,1));pointer-events:none}
+.cmp-region.on{outline:calc(2px * var(--inv,1)) solid #fff;outline-offset:calc(4px * var(--inv,1))}
+.cmp-tag{position:absolute;top:10px;padding:2px 8px;border-radius:var(--ui-radius-xs);background:rgba(0,0,0,.62);color:#fff;font:var(--t-badge);text-transform:uppercase;letter-spacing:.04em;pointer-events:none}
+.cmp-tag.l{left:10px}.cmp-tag.r{right:10px}
+.cmp-tag.c{left:50%;transform:translateX(-50%);font:var(--t-meta-strong);padding:4px 12px}
+.cmp-line{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none}
+.cmp-handle{position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;background:#fff;color:#05080b;font:600 15px/1 system-ui,sans-serif /* glyph */;box-shadow:0 1px 6px rgba(0,0,0,.5);pointer-events:auto;cursor:ew-resize;touch-action:none}
+/* a finger needs 44 px; the modes and tools wrap under each other on a narrow screen (touch, no hover) */
+@media (pointer:coarse){.cmp-mode,.cmp-pair,.cmp-btn{height:44px}.cmp-mode{min-width:0;flex:1}.cmp-modes{flex:1 1 100%}.cmp-hint{display:none}.cmp-pair{min-width:0;padding:0 8px}.cmp-full[data-mode=swipe] .cmp-opt,.cmp-full[data-mode=side] .cmp-opt{display:none}}
 
 /* Calm tool output (SPEC V0.21): folded groups, rows with details on demand, quiet machine lines. */
 .tl{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;align-items:center;height:28px;padding:0 12px;font:var(--t-copy);color:var(--ink-muted);cursor:pointer;min-width:0}

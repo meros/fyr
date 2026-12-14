@@ -3,12 +3,15 @@
 // apart from what the agent says (what, risk, what it ran, its shots, the places to look at). Its depth follows the
 // risk: low is one line; pictures come as before/after pairs, a press opens them full screen; a high risk shows the
 // named hunks open. Nothing here takes the focus or opens by itself (U26): the viewer opens on the owner's press only.
-// The phone differs in its stylesheet only (cards.css .m-eff: 44 px hunk rows for touch, taller pictures); a before
-// and its after stay side by side on both, since the pair is the point.
+// V0.merge-brief-compare: a press on a picture of a whole pair, or its Compare button, opens the compare viewer
+// (compare-ui.tsx: side by side, swipe, fade, blink, diff); a picture without its partner opens the image viewer.
+// The phone differs in its stylesheet only (cards.css .m-eff: 44 px hunk rows and Compare button for touch, taller
+// pictures); a before and its after stay side by side on both, since the pair is the point.
 
 import { useApi } from "./api-context.ts";
 import { briefView, lookAtRef, riskLine, type BriefView, type ShotPair } from "./decision.ts";
 import type { HostId } from "./hostid.ts";
+import { openCompare, type ComparePair } from "./compare-ui.tsx";
 import { openImages, type ViewerImage } from "./preview-ui.tsx";
 import type { BriefShot, Decision } from "./types.ts";
 import { cx } from "./ui/index.ts";
@@ -31,6 +34,18 @@ function viewerItems(pairs: readonly ShotPair[], src: (id: string) => string): {
   return { items, at };
 }
 
+/** The pairs with both a before and an after, for the compare viewer, and where each brief pair is among them. */
+function comparePairs(pairs: readonly ShotPair[], src: (id: string) => string): { list: ComparePair[]; at: Map<ShotPair, number> } {
+  const list: ComparePair[] = [];
+  const at = new Map<ShotPair, number>();
+  for (const p of pairs) {
+    if (!p.before?.attachment || !p.after?.attachment) continue;
+    at.set(p, list.length);
+    list.push({ name: p.name, before: { src: src(p.before.attachment), title: shotTitle(p.before, p.name) }, after: { src: src(p.after.attachment), title: shotTitle(p.after, p.name) } });
+  }
+  return { list, at };
+}
+
 export function MergeBrief({ d, hostId }: { d: Pick<Decision, "effect">; /** the thread's host, whose store holds the pictures */ hostId?: HostId }) {
   const v = briefView(d);
   if (!v || (!v.says && !v.known)) return null;
@@ -43,7 +58,12 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
   const risk = s ? riskLine(s.risk, s.riskWhy) : "";
   const src = (id: string) => attachmentUrl(hostId, id);
   const { items, at } = viewerItems(s?.pairs ?? [], src);
-  const open = (shot: BriefShot) => openImages(items, at.get(shot) ?? 0);
+  const cmp = comparePairs(s?.pairs ?? [], src);
+  const open = (shot: BriefShot, p: ShotPair) => {
+    const i = cmp.at.get(p);
+    if (i !== undefined && (shot === p.before || shot === p.after)) openCompare(cmp.list, i);
+    else openImages(items, at.get(shot) ?? 0);
+  };
   return (
     <div class={cx("mb", `mb-${v.depth}`)} data-depth={v.depth} data-risk={s?.risk || undefined}>
       {v.known && (
@@ -82,12 +102,21 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
         <div class="mb-pairs">
           {s.pairs.map((p) => (
             <div class="mb-pair" key={p.name || "-"}>
-              {p.name && <div class="mb-pn">{p.name}</div>}
+              {(p.name || cmp.at.has(p)) && (
+                <div class="mb-ph">
+                  {p.name && <span class="mb-pn">{p.name}</span>}
+                  {cmp.at.has(p) && (
+                    <button type="button" class="mb-cmp" title="Compare before and after: side by side, swipe, fade, blink, diff" onClick={() => openCompare(cmp.list, cmp.at.get(p) ?? 0)}>
+                      Compare
+                    </button>
+                  )}
+                </div>
+              )}
               <div class={cx("mb-shots", (p.before ? 1 : 0) + (p.after ? 1 : 0) + p.other.length > 1 && "two")}>
                 {[p.before, p.after, ...p.other].map(
                   (x, i) =>
                     x?.attachment && (
-                      <button type="button" class="mb-shot" key={i} title={`${shotTitle(x, p.name)}: open full screen`} onClick={() => open(x)}>
+                      <button type="button" class="mb-shot" key={i} title={`${shotTitle(x, p.name)}: ${cmp.at.has(p) && (x === p.before || x === p.after) ? "compare" : "open"} full screen`} onClick={() => open(x, p)}>
                         <img src={src(x.attachment)} alt={shotTitle(x, p.name)} loading="lazy" decoding="async" />
                         <span class="mb-lab">{x.label || x.title || ""}</span>
                       </button>
