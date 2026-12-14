@@ -136,6 +136,24 @@ func (e *Engine) dropSlot(id string) bool {
 	return gave
 }
 
+// unqueueEnded takes a settled, archived or cold thread's job out of every
+// place it waits in (V0.settled-leaves-queue). Its run was ended with the
+// settle, so nobody is told; unsettled, the thread asks for the job again.
+func (e *Engine) unqueueEnded(id string) {
+	e.mu.Lock()
+	delete(e.load.gateHeld, id)
+	delete(e.load.gateReleased, id)
+	if _, ok := e.load.rerunWait[id]; ok {
+		delete(e.load.rerunWait, id)
+		e.saveRerunWaitLocked()
+	}
+	delete(e.load.heavyFront, id)
+	e.mu.Unlock()
+	if e.Slots.Unqueue(id) {
+		e.logf("slots: unqueued thread=%s: it is settled", id)
+	}
+}
+
 // syncSlotQueue brings the threads' records in line with the pool's queue
 // (V0.185): a Condition reads the record, and a thread leaves the queue by
 // several paths. The tick calls it; so do the slot tools, for at once.
@@ -221,13 +239,22 @@ func (e *Engine) sweepSlots() {
 	in := guard.SweepIn{Now: e.Now(), Held: s.Held, Waiting: s.Waiting, Threads: map[string]guard.SweepThread{},
 		Active: active, Calls: calls, Background: background, Frozen: e.load.gs.Frozen, Thawed: e.load.jobThawed, Idle: e.load.slotIdle}
 	for id, t := range e.threads {
-		in.Threads[id] = guard.SweepThread{Running: t.Running, Admitted: t.RunsAdmittedWork()}
+		in.Threads[id] = guard.SweepThread{Running: t.Running, Admitted: t.RunsAdmittedWork(), Ended: t.Settle.At != nil || t.ArchivedAt != nil}
+	}
+	for id := range e.cold { // V0.cold-threads-engine: settled long ago, not gone
+		if _, ok := in.Threads[id]; !ok {
+			in.Threads[id] = guard.SweepThread{Ended: true}
+		}
 	}
 	drop, idle := guard.Sweep(in)
+	ended := guard.EndedWaiters(in)
 	e.load.slotIdle = idle
 	e.mu.Unlock()
 	for _, id := range drop {
 		e.dropSlot(id)
+	}
+	for _, id := range ended {
+		e.unqueueEnded(id)
 	}
 	e.sweepSubWakes() // V0.subagent-admission
 	e.syncSlotQueue()

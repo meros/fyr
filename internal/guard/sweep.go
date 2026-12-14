@@ -21,6 +21,9 @@ type SweepThread struct {
 	// Admitted: it runs admitted work that outlives the run (a background
 	// task with the job, V0.201).
 	Admitted bool
+	// Ended: the thread is settled, archived or cold (V0.settled-leaves-queue):
+	// nothing will run the job it waits for.
+	Ended bool
 }
 
 // SweepIn is the idle sweep's inputs, taken at Now.
@@ -114,6 +117,21 @@ func Sweep(in SweepIn) (drop []string, idle map[string]time.Time) {
 		}
 	}
 	return drop, idle
+}
+
+// EndedWaiters are the threads that wait in the queue but are settled,
+// archived or cold (V0.settled-leaves-queue): their place goes, so the threads
+// behind them move up and the inbox no longer shows them as moving. A slot such
+// a thread holds is Sweep's (it goes back once idle). Fyr's own tests are not
+// threads and stay.
+func EndedWaiters(in SweepIn) []string {
+	var out []string
+	for _, h := range in.Waiting {
+		if t, ok := in.Threads[h.Owner]; ok && !h.Priority && t.Ended {
+			out = append(out, h.Owner)
+		}
+	}
+	return out
 }
 
 // Over is a holder's job against its prediction, as admission measures it

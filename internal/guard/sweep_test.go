@@ -89,6 +89,19 @@ func TestSweep(t *testing.T) {
 	}
 }
 
+func TestEndedWaiters(t *testing.T) {
+	in := SweepIn{
+		Waiting: []resource.Holder{{Owner: "live"}, {Owner: "settled"}, {Owner: "p", Priority: true}, {Owner: "gone"}},
+		Threads: map[string]SweepThread{"live": {}, "settled": {Ended: true}, "p": {Ended: true}},
+	}
+	if got := EndedWaiters(in); !slices.Equal(got, []string{"settled"}) {
+		t.Fatalf("ended waiters %v, want [settled]", got)
+	}
+	if drop, _ := Sweep(in); !slices.Equal(drop, []string{"gone"}) {
+		t.Fatalf("Sweep dropped %v: an ended thread's place is EndedWaiters', a gone one's Sweep's", drop)
+	}
+}
+
 func TestHeavierThanPredicted(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	held := []resource.Holder{{Owner: "told", Since: t0}, {Owner: "new", Since: t0}, {Owner: "again", Since: t0.Add(time.Minute)},
