@@ -50,7 +50,7 @@ test("the row states: four hues, the rest neutral", () => {
 const FAILED = [
   ".s-fail", ".crash", ".runmark.fail .rm", ".dbn.fail", ".dbn.fail .dbn-dot", ".dbn-b.dbn-now", ".chc.fail", ".chcond li.fail",
   ".chsens", ".offrun.fail", ".bderr", ".chst.failed", ".bdtrain.fail", ".bdtrain.fail .bdtst", ".bdtdot.fail", ".bdtms.fail",
-  ".err", ".tk.failed .tkl", ".att-chip.error", ".att-chip.error .att-m", ".tlt.err,.tlerr", ".tlout.err", ".ql.fail .qlh",
+  ".err", ".tk.failed .tkl", ".att-chip.error", ".att-chip.error .att-m", ".tlt.err,.tlerr", ".tlout.err", ".ql.fail .qlh", ".mst.fail .msth",
   ".snzy", ".pform input[aria-invalid=true]", ".sqerr", ".sys.stuck", ".runc.failed", ".runc-res.failed", ".g-short", ".lftb-b .err",
   ".st-k.failed", ".invc", ".invc-n .err", ".m-toast.err", ".m-chip.prc.fail", ".chip.prc.fail", ".tdst.fail", ".m-kvrow .tdst.fail", ".pbrun .warn", ".pbstate.bad::before",
   ".pbp.bad .pbp-n::before", ".pbp.bad", ".pbp.bad .pbp-w,.pbp.ask .pbp-w", ".rail .foot.offline i", ".pr.fail", ".hostf .srcl.hbad",

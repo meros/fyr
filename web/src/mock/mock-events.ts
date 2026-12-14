@@ -257,3 +257,36 @@ export function tallEvents(id: string, now: number, n: number): FyrEvent[] {
   }
   return out.slice(0, n);
 }
+
+/** V0.thread-milestones: a PR's way from the merge ask to dev, as the host logs it: the ask held back, a question
+ *  answered, the ask shown, merged with its next step, the host's facts (CI, merged, the stage reached). */
+export function mergeFlowEvents(id: string, now: number): FyrEvent[] {
+  let s = 0;
+  let t = now - 50 * 60_000;
+  const e = (type: string, data: unknown) => ev(++s, (t += 60_000), id, type, data);
+  const pr = "https://github.com/acme/web/pull/1201";
+  const args = { change: "c_s1", head: "9b2c14f", method: "squash", pr, title: "Simplify the lasso polygon before hit-testing" };
+  const ask = { decision: { id: "d_s1", kind: "effect", effect: { action: "pr.merge", args }, brief: { what: "The lasso stays smooth with 2,000 points." } } };
+  return [
+    e("user", { text: "The lasso lags with long polygons. Fix it.", images: 0 }),
+    e("run.started", {}),
+    e("msg", toolUse(`${id}-b1`, "Bash", { command: "go test ./lasso/..." })),
+    e("msg", toolResult(`${id}-b1`)),
+    e("msg", assistantText("Should the simplification keep every corner sharper than 30°, or only the polygon's outline?")),
+    e("run.ended", { failure: null, interrupted: false, durationMs: 240_000 }),
+    e("decision.closed", { id: "d_q1", asked: true, answer: "Should the simplification keep sharp corners? → Keep corners over 30°" }),
+    e("run.started", {}),
+    e("msg", assistantText("Done: the polygon is simplified before hit-testing, keeping corners over 30°. PR #1201 is open; I asked you to merge it.")),
+    e("run.ended", { failure: null, interrupted: false, durationMs: 420_000 }),
+    e("milestone", { change: "c_s1", text: "CI on PR #1201: failed", ok: false }),
+    e("decision.closed", { id: "d_s0", answer: "Not asked: CI failed on 9b2c14f", gate: true, reason: "CI failed on 9b2c14f", action: "pr.merge", args }),
+    e("milestone", { change: "c_s1", text: "CI on PR #1201: passed", ok: true }),
+    e("decision.opened", ask),
+    e("effect.result", { action: "pr.merge", args, ok: true, text: "", then: "dev" }),
+    e("milestone", { change: "c_s1", text: "PR #1201: merged", ok: true, phase: "merged" }),
+    e("milestone", { change: "c_s1", text: "Deploy to dev on PR #1201: succeeded", ok: true }),
+    e("run.started", {}),
+    e("msg", assistantText("Checked on dev: a 2,000-point lasso selects in 4 ms.")),
+    e("run.ended", { failure: null, interrupted: false, durationMs: 60_000 }),
+  ];
+}

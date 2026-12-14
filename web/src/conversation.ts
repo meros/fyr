@@ -7,6 +7,7 @@ import type { HostId } from "./hostid.ts";
 import { actionEventLine, changeEventLine } from "./offers.ts";
 import type { Failure, FyrEvent, Reads } from "./types.ts";
 import { taskEventText } from "./tasks.ts";
+import { changeOf, choices, fact, mergeAsked, mergeResult, type Milestone } from "./milestones.ts";
 import { toldLine } from "./undeclared.ts";
 import { previewCard, type PreviewCard } from "./previews.ts";
 import type { ContentUrls } from "./attach.ts";
@@ -98,6 +99,8 @@ export type Item = (
   /** V0.164 (N9): what Fyr told the agent about heavy work it did not ask for; `text` is the whole notice */
   | { kind: "undeclared"; key: string; text: string; line: string }
   | { kind: "answer"; key: string; text: string; cancelled?: boolean }
+  /** V0.thread-milestones: what happened to the work (merged, a merge asked, the owner's choice, a stage reached); always in sight */
+  | ({ kind: "milestone"; key: string } & Milestone)
   | { kind: "preview"; key: string; card: PreviewCard }
   | { kind: "task"; key: string; text: string; status: string; started: boolean }
   /** V0.45, V0.trans-host-handover: the thread moved to another profile or host */
@@ -244,6 +247,11 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
   const meta = (): ItemMeta => (inRun ? { at: now, run } : { at: now });
   // V0.ask-closes-answer: the agent's newest text of this run since the owner's last message; a question closes it.
   let said = -1;
+  // V0.thread-milestones: merge asks already shown (an ask opens again after CI reruns), the heads Fyr approved
+  // itself (auto-merge), and the changes whose merge has its line (the host's "merged" fact would repeat it).
+  const askedMerge = new Set<string>();
+  const autoHeads = new Set<string>();
+  const mergedChanges = new Set<string>();
 
   const pushItem = (it: Item) => {
     group = null;
@@ -395,8 +403,15 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           break;
         }
         case "effect.result": {
+          if (e.data?.action === "pr.merge") {
+            const args = (e.data?.args ?? {}) as Record<string, unknown>;
+            const m = mergeResult(e.data, autoHeads.has(str(args.head)));
+            if (e.data?.ok && changeOf(args)) mergedChanges.add(changeOf(args));
+            pushItem({ kind: "milestone", key, ...m });
+            break;
+          }
           const text = str(e.data?.text);
-          pushItem({ kind: "effect", key, action: str(e.data?.action), ok: !!e.data?.ok, text, line: firstLine(text, 100) || (e.data?.ok ? "Done" : "Failed") });
+          pushItem({ kind: "effect", key, action: str(e.data?.action), ok: !!e.data?.ok, text, line: firstLine(text, 100) || `${str(e.data?.action) || "Action"}: ${e.data?.ok ? "done" : "failed"}` });
           break;
         }
         case "tool.refused": {
@@ -473,11 +488,42 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           // V0.176: Fyr ended the thread's leftover processes.
           if (str(e.data?.leftovers)) pushItem({ kind: "note", key, text: str(e.data?.leftovers), line: str(e.data?.leftovers).replace(/^Fyr /, "") }); // shown as "Fyr: ended …"
           break;
-        case "decision.closed":
-          // V0.ask-cancel: a card the owner closed without an answer is its own line, not an answer.
-          if (e.data?.cancelled === true) pushItem({ kind: "answer", key, text: str(e.data?.answer), cancelled: true });
-          else if (str(e.data?.answer)) pushItem({ kind: "answer", key, text: str(e.data?.answer) });
+        case "decision.opened": {
+          // V0.thread-milestones: a merge ask the owner sees, once per ask.
+          const id = str((e.data?.decision as Record<string, unknown> | undefined)?.id);
+          const m = mergeAsked(e.data);
+          if (m && !askedMerge.has(id)) {
+            askedMerge.add(id);
+            pushItem({ kind: "milestone", key, ...m });
+          }
           break;
+        }
+        case "milestone": {
+          // V0.thread-milestones: a fact Fyr told the agent; a merge that has its own line is not said twice.
+          if (e.data?.phase === "merged" && mergedChanges.has(str(e.data?.change))) break;
+          if (str(e.data?.text)) pushItem({ kind: "milestone", key, ...fact(e.data) });
+          break;
+        }
+        case "decision.closed": {
+          const d = e.data ?? {};
+          const answer = str(d.answer);
+          // V0.ask-cancel: a card the owner closed without an answer is its own line, not an answer.
+          if (d.cancelled === true) pushItem({ kind: "answer", key, text: answer, cancelled: true });
+          // V0.thread-milestones: the owner's choice on a question card.
+          else if (d.asked === true) pushItem({ kind: "milestone", key, ...choices(answer) });
+          else if (d.auto === true) {
+            const head = str((d.args as Record<string, unknown> | undefined)?.head);
+            if (head) autoHeads.add(head);
+            pushItem({ kind: "milestone", key, line: firstLine(answer, 100), tone: "ok" });
+          }
+          // Fyr's own closes are not answers: a merge ask held back (V0.136), one that no longer applies.
+          else if (d.gate === true) pushItem({ kind: "note", key, text: answer, line: `merge ask not shown yet: ${firstLine(str(d.reason), 90)}` });
+          else if (d.void === true) {
+            if (d.done !== true) pushItem({ kind: "note", key, text: answer, line: `dropped an ask: ${firstLine(str(d.reason), 90)}` });
+          } else if (d.replaced || answer === "withdrawn") break;
+          else if (answer) pushItem({ kind: "answer", key, text: answer });
+          break;
+        }
         case "decision.autoApproved": {
           // V0.tool-approval-judge: quiet audit record folded with process work (V0.41).
           const tool = str(e.data?.tool);
@@ -491,7 +537,7 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           break;
         }
         default:
-          break; // decision.opened and unknown types are not shown in the log
+          break; // unknown types are not shown in the log
       }
     }
   };
@@ -949,6 +995,7 @@ export function roles(items: Item[]): Role[] {
       case "preview":
       case "handover":
       case "runcard": // never folded away: it holds buttons and a result
+      case "milestone": // V0.thread-milestones: what happened is never folded into the work
         return "outcome";
       case "assistant":
         return !it.quiet && (lastText.get(turns[i]) === i || answered.has(i) || it.asks) ? "outcome" : "process";

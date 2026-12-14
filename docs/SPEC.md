@@ -985,7 +985,7 @@ The tokens each agent and each of Fyr's own calls use, kept per host in an appen
 |---|---|
 | Entity | `entity.created`, `entity.leaving`, `entity.resided`, `entity.left`, `entity.stayed`, `entity.moveAborted` |
 | Thread | `thread.titled`, `thread.summarized`, `thread.pinned`, `thread.unpinned`, `thread.visited`, `thread.markedUnseen`, `thread.failureAck`, `thread.lifecycle`, `thread.mode` |
-| Conversation | `session.started`, `session.ended`, `session.process`, `session.context`, `run.queued`, `run.admitted`, `run.started`, `run.message`, `run.progress`, `run.ended`, `run.withdrawn`, `input.held`, `input.released`, `effect.result`, `effect.delivered`, `wait.added`, `wait.removed`, `usage` |
+| Conversation | `session.started`, `session.ended`, `session.process`, `session.context`, `run.queued`, `run.admitted`, `run.started`, `run.message`, `run.progress`, `run.ended`, `run.withdrawn`, `input.held`, `input.released`, `effect.result`, `effect.delivered`, `milestone` (V0.thread-milestones), `wait.added`, `wait.removed`, `usage` |
 | Decision | `decision.opened`, `decision.merged`, `decision.blockerParked`, `decision.answered`, `decision.defaulted`, `decision.expired`, `decision.cancelled`, `decision.outcome` |
 | Coordinator | `coordinator.digest`, `coordinator.status`, `coordinator.acknowledged` |
 | Link, Ref | `link.added`, `link.removed`, `ref.state` |

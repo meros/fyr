@@ -3,7 +3,7 @@
 
 import type { Change, FyrEvent, TaskDTO, ThreadDTO } from "../types.ts";
 import { LONG_PROJECT, mockParam } from "./mock-util.ts";
-import { LONG_BRANCH, LONG_TITLE, LONG_URL, askDecision, askEvents, assistantText, ev, iso, previewEvents, simpleEvents, tallEvents } from "./mock-events.ts";
+import { LONG_BRANCH, LONG_TITLE, LONG_URL, askDecision, askEvents, assistantText, ev, iso, mergeFlowEvents, previewEvents, simpleEvents, tallEvents } from "./mock-events.ts";
 
 export interface Fixture {
   threads: ThreadDTO[];
@@ -329,6 +329,7 @@ export function fullFixture(now: number): Fixture {
       pr: { url: "https://github.com/acme/web/pull/1201", repo: "acme/web", number: 1201, state: "MERGED", checks: "pass", conflict: false },
       unavailable: NOT_RUNNING,
     }),
+    mergeFlowEvents("t_s1", now),
   );
   // V0.43: an open PR that is ready to merge (the PR tab's Merge dialog).
   add(
