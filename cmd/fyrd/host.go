@@ -32,6 +32,7 @@ func openHost(cfg config, data string, kept map[string]bool) *host {
 	eng := engine.New(st)
 	log.SetOutput(io.MultiWriter(log.Writer(), eng.LogTap())) // V0.load-invariants: a card shows the guard's last lines
 	eng.Kept = kept                                           // V0.90
+	eng.ColdAfter = coldAfter                                 // V0.cold-threads: before Load, whose end makes the first pass
 	for _, r := range cfg.ScratchRoots {
 		eng.ScratchRoots = append(eng.ScratchRoots, hostfs.ExpandHome(r, home()))
 	}
