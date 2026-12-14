@@ -78,7 +78,9 @@ var afterSteps = []afterStep{
 		func(p *afterPass) { p.events(splitAfter(p.before, p.t)...) }},
 	{"notices", "after every event above: the notice rules project this reduce into the agent feed (#47)",
 		func(p *afterPass) {
-			p.effects(project(Reduced{Before: p.before, After: p.t, In: p.in, Events: p.res.Events, Now: p.now})...)
+			fx, evs := project(Reduced{Before: p.before, After: p.t, In: p.in, Events: p.res.Events, Now: p.now})
+			p.effects(fx...)
+			p.events(evs...)
 		}},
 	{"wake.done", "after notices: the snooze until work is done reads all of the above (V0.185)",
 		func(p *afterPass) { p.result(wakeWhenDone(p.rec(), p.in, p.now)) }},

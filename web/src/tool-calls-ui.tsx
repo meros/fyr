@@ -139,7 +139,7 @@ export function CopyButton({ text, label = "Copy", cls = "" }: { text: string; l
 }
 
 /** A preformatted block with Copy; `copy` is the full text when the shown one is cut. */
-function CopyPre({ cls, text, copy }: { cls: string; text: string; copy?: string }) {
+export function CopyPre({ cls, text, copy }: { cls: string; text: string; copy?: string }) {
   return (
     <div class="codeb">
       <CopyButton text={copySource({ kind: "block", text: copy ?? text })} label="Copy" />

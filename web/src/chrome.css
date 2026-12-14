@@ -230,6 +230,13 @@
 .qlh.click{cursor:pointer}
 .qlh.click:hover span{text-decoration:underline}
 .ql.fail .qlh{color:var(--signal-ink)}
+/* V0.thread-milestones: what happened to the work (merged, asked, chosen, reached a stage): in ink, a pill on the sunken tone, so it reads apart from the muted work lines */
+.mst{display:flex;flex-direction:column;gap:4px;max-width:680px;min-width:0;flex:none}
+.msth{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;min-height:24px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--sunken);font:var(--t-meta);font-weight:600;color:var(--ink);min-width:0;max-width:100%}
+.msth .ic{flex:none}
+.msth.click{cursor:pointer}
+.msth.click:hover span{text-decoration:underline}
+.mst.fail .msth{color:var(--signal-ink)}
 .qlx{margin:0 0 0 20px;padding:8px 10px;border-radius:var(--ui-radius-s);background:var(--sunken);font:var(--t-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .runmark{display:flex;align-items:center;gap:8px;min-height:20px;flex:none;min-width:0}
 /* V0.runmark-wrap-height: min-height instead of fixed height so multi-line run/quota messages grow instead of clipping under content-visibility */

@@ -27,7 +27,7 @@ import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests 
 import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchUpGone } from "./catch-up.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "./jumps.ts";
 import { type SendArgs } from "./composer.tsx";
-import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, CopyButton, QuietLine, keyActivate, ThreadIdContext } from "./tool-calls-ui.tsx";
+import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, CopyButton, QuietLine, CopyPre, keyActivate, ThreadIdContext } from "./tool-calls-ui.tsx";
 import { TASK_ICON } from "./agents-strip.tsx";
 import { SentComments } from "./diff-comments-ui.tsx";
 
@@ -597,7 +597,24 @@ function ItemView({ it, previews, process }: { it: Item; previews: PreviewCard[]
       return it.cancelled ? <QuietLine icon="seen" line="Question cancelled" full={it.text} /> : <QuietLine icon="settled" line={`Answered: ${it.text}`} />;
     case "handover":
       return <HandoverDivider it={it} />;
+    case "milestone":
+      return <MilestoneLine it={it} />;
   }
+}
+
+/** V0.thread-milestones: one line for what happened to the work, in ink (not the muted work lines), with its whole text one press away. */
+function MilestoneLine({ it }: { it: Extract<Item, { kind: "milestone" }> }) {
+  const [open, setOpen] = useState(false);
+  const more = !!it.full && it.full.trim() !== it.line.trim();
+  return (
+    <div class={`mst ${it.tone}`}>
+      <div class={`msth${more ? " click" : ""}`} role={more ? "button" : undefined} tabIndex={more ? 0 : undefined} aria-expanded={more ? open : undefined} onClick={more ? () => setOpen(!open) : undefined} onKeyDown={more ? keyActivate(() => setOpen(!open)) : undefined}>
+        <StateIcon state={it.tone === "fail" ? "failed" : it.tone === "ok" ? "settled" : "seen"} size={14} />
+        <span class="ell">{it.line}</span>
+      </div>
+      {open && it.full && <CopyPre cls="qlx" text={it.full} />}
+    </div>
+  );
 }
 
 /** V0.45, V0.trans-host-handover: "Handed over from Claude to Claude (acme) · 17:20", and cross-host link when moved between hosts. */

@@ -244,14 +244,17 @@ func SubagentName(agent, agentType string) string {
 // project runs the reduce rules on one reduce and queues their notices. It
 // returns the effect that wakes the agent when a notice may start a turn:
 // a new one, a pending one on a thread that was just revived, or one the
-// wake budget held back, at the clock (V0.95 (3)).
-func project(r Reduced) []Effect {
+// wake budget held back, at the clock (V0.95 (3)). It also returns a
+// milestone event for each fact it tells (V0.thread-milestones): the thread's
+// log shows the owner what the agent heard (merged, reached dev, CI failed).
+func project(r Reduced) ([]Effect, []Event) {
 	t, now := r.After, r.Now
 	if r.In.Source == FromOwner && r.In.Kind == "thread.send" {
 		t.Feed.Woke = nil // V0.95 (3): the owner's message resets the budget
 	}
 	budget := r.In.Source != FromOwner && r.In.Source != FromAgent
 	added := false
+	var evs []Event
 	for _, rule := range NoticeRules {
 		if rule.OnReduce == nil {
 			continue
@@ -269,6 +272,9 @@ func project(r Reduced) []Effect {
 			if t.Feed.said(n, now) {
 				continue // V0.95 (2): said on this head already
 			}
+			if ev, ok := milestone(rule.Name, n); ok {
+				evs = append(evs, ev)
+			}
 			t.Feed.Enqueue(n)
 			added = added || t.Feed.waking(n, now)
 		}
@@ -276,9 +282,29 @@ func project(r Reduced) []Effect {
 	revived := !r.Before.wakeableAt(now) && t.wakeableAt(now)
 	freed := r.In.Kind == KindClock
 	if !t.wakeableAt(now) || !t.Feed.wakes(now) || !(added || revived || freed) {
-		return nil
+		return nil, evs
 	}
-	return []Effect{{Kind: EffectFeed}}
+	return []Effect{{Kind: EffectFeed}}, evs
+}
+
+// milestone is the log's line of a fact notice (V0.thread-milestones): a
+// change merged, reached a stage, or its CI, review or deploy moved. Only
+// the fact rules make one; the rest of the feed is the agent's business.
+func milestone(rule string, n Notice) (Event, bool) {
+	if (rule != "fact.blocks" && rule != "fact.moves" && rule != "record") || n.Subject == "" {
+		return Event{}, false
+	}
+	data := map[string]any{
+		"text": n.Subject + ": " + strings.Join(n.States, " → "),
+		"ok":   rule != "fact.blocks",
+	}
+	if id, ok := strings.CutPrefix(n.About, "change:"); ok {
+		data["change"] = id
+	}
+	if k, ok := strings.CutPrefix(n.Key, "phase:"); ok && k != "" {
+		data["phase"] = strings.Join(n.States, "")
+	}
+	return Event{"milestone", data}, true
 }
 
 // result.long: a pressed run request still runs after LongRunAfter. It

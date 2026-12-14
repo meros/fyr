@@ -670,3 +670,35 @@ func TestConflictUnknownKeepsLastKnown(t *testing.T) {
 		t.Fatalf("unknown after resolved: %v %+v", whats(th.Feed.Queue), th.Changes[0].PR)
 	}
 }
+
+// V0.thread-milestones: each fact told to the agent is also a milestone
+// event in the thread's log, once: the owner sees what the agent heard.
+func TestFactMilestones(t *testing.T) {
+	t.Parallel()
+	milestones := func(res Result) []map[string]any {
+		var out []map[string]any
+		for _, ev := range res.Events {
+			if ev.Type == "milestone" {
+				out = append(out, ev.Data.(map[string]any))
+			}
+		}
+		return out
+	}
+	th, res := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksFail}, ct0)
+	id := th.Changes[0].ID
+	if ms := milestones(res); len(ms) != 1 || ms[0]["text"] != "CI on PR #7: failed" || ms[0]["ok"] != false || ms[0]["change"] != id {
+		t.Fatalf("CI failed: %+v", ms)
+	}
+	th, res = observePR(t, th, PR{State: "OPEN", Checks: ChecksFail}, ct0.Add(time.Minute))
+	if ms := milestones(res); len(ms) != 0 {
+		t.Fatalf("said again with nothing new: %+v", ms)
+	}
+	th, res = observePR(t, th, PR{State: "OPEN", Checks: ChecksPass}, ct0.Add(2*time.Minute))
+	if ms := milestones(res); len(ms) != 1 || ms[0]["text"] != "CI on PR #7: passed" || ms[0]["ok"] != true {
+		t.Fatalf("CI passed: %+v", ms)
+	}
+	_, res = observePR(t, th, PR{State: "MERGED", Checks: ChecksPass, MergeSHA: "m1"}, ct0.Add(3*time.Minute))
+	if ms := milestones(res); len(ms) != 1 || ms[0]["text"] != "PR #7: merged" || ms[0]["phase"] != "merged" {
+		t.Fatalf("merged: %+v", ms)
+	}
+}

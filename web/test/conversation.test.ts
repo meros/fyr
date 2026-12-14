@@ -19,7 +19,7 @@ test("tool calls group, subagent messages fold under their Task, errors and run 
     msg("assistant", [{ type: "text", text: "found it" }], "t2"),
     msg("user", [{ type: "tool_result", tool_use_id: "t2" }]),
     ev("run.ended", { failure: { class: "api", message: "overloaded" }, interrupted: false }),
-    ev("effect.result", { action: "pr.merge", ok: true, text: "Merged" }),
+    ev("effect.result", { action: "cache.clear", ok: true, text: "Cleared" }),
     ev("something.new", {}),
   ]);
   assert.deepEqual(items.map((i) => i.kind), ["user", "assistant", "tools", "run", "effect"]);
