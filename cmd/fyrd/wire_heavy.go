@@ -151,7 +151,7 @@ func (w *wiring) wireHeavy() {
 	eng.SubagentLive = mgr.SubagentLive
 	mgr.SetSubagentHooks(eng.SubagentNote, eng.SubagentEnded)
 	sampler := &cgroup.Sampler{Tree: tree, Slots: pool, Probe: &cgroup.Slowdown{}, Jobs: jobs, Groups: groups, // V0.80, V0.86
-		Detect: detector, DetectConfig: usettings.Get, Settings: usettings, Book: book, Project: eng.ThreadProject, // V0.164
+		Detect: detector, DetectConfig: usettings.Get, Settings: usettings, Book: book, Project: eng.ThreadLabel, // V0.164
 		Services: services, ServiceBook: svcBook, // V0.services-not-jobs
 		Rerun: rerun} // V0.rerun-classes
 	if stops != nil {

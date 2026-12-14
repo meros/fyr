@@ -150,12 +150,13 @@ func (s *Sampler) ServiceExtras() []resource.Extra {
 	return s.Services.Extras(s.nameOf)
 }
 
-// nameOf is what a thread is called in a wait reason: its project, else its id.
+// nameOf is what a thread is called in a wait reason: its project or title,
+// else "another thread" (never a raw thread id).
 func (s *Sampler) nameOf(thread string) string {
 	if p := s.names.Load(); p != nil && (*p)[thread] != "" {
 		return (*p)[thread]
 	}
-	return thread
+	return "another thread"
 }
 
 // paused reports thread's work paused by its job control.

@@ -111,13 +111,15 @@ test("the mock host ends and keeps a leftover and removes a safe worktree", () =
 });
 
 // V0.settings-ia: a leftover of a thread this device cannot look up showed the thread's raw id, with an Open that led nowhere.
-test("V0.settings-ia: a leftover whose thread is gone says so and offers no Open", () => {
-  const gone = (id: string) => (id === "t_map" ? { title: "Map perf", project: "fyr" } : { title: id, gone: true });
+test("V0.settings-ia: a leftover or worktree whose thread is gone says so and offers no Open", () => {
+  const gone = (id: string) => (id === "t_map" ? { title: "Map perf", project: "fyr" } : { title: "Unknown thread", gone: true });
   const rows = leftoverRows(host([chrome, fwd]), gone, NOW);
   assert.deepEqual(rows.map((r) => [r.desc, r.thread]), [
     ["Map perf · fyr · ends in 25 min", "t_map"],
     ["of a thread that is gone · its timeout ends it in 10 h", null],
   ]);
+  const trows = tempRows(host([], { temps: [{ path: "/r/wt", kind: "worktree", thread: "t_nix", bytes: 3e6, safe: true }] }), gone, NOW);
+  assert.deepEqual(trows.map((r) => [r.desc, r.thread]), [["of a thread that is gone · 3 MB · pushed and clean", null]]);
 });
 
 test("V0.leftovers-strip-cap: repeated names group with ×N and long lists cap with +M more on the strip and load card", () => {

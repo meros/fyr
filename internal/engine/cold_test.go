@@ -386,6 +386,16 @@ func TestColdPRMergedAndCounts(t *testing.T) {
 	if r.e.ThreadProject("t_a") != "app" {
 		t.Fatal("ThreadProject")
 	}
+	if r.e.ThreadLabel("t_a") != "app" {
+		t.Fatalf("ThreadLabel with project = %q, want app", r.e.ThreadLabel("t_a"))
+	}
+	r.e.threads["t_noproj"] = &core.Thread{ID: "t_noproj", Title: "Fix login timeout"}
+	if got := r.e.ThreadLabel("t_noproj"); got != "Fix login timeout" {
+		t.Fatalf("ThreadLabel without project = %q, want Fix login timeout", got)
+	}
+	if got := r.e.ThreadLabel("t_missing"); got != "" {
+		t.Fatalf("ThreadLabel missing = %q, want empty", got)
+	}
 }
 
 // A new project whose folder covers a cold thread files it: the thread

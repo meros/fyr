@@ -54,6 +54,8 @@ test("archiving is off while a thread works or asks, with the reason the host gi
   assert.equal(archiveBlock(live, asking), "“Deploy” has an open question: answer it first");
   const archivedOne = { ...threads, "D/e": T("D/e", "D/p2", { running: true, archivedAt: AT }) };
   assert.equal(archiveBlock(live, archivedOne), null, "an archived thread has no say");
+  const untitled = { ...threads, "D/e": T("D/e", "D/p2", { title: "", running: true }) };
+  assert.equal(archiveBlock(live, untitled), "“Untitled thread” is working: stop its run or wait for it first");
 });
 
 test("decision 0034: a linked project is archived when every member is, and Archive goes to the members not yet archived", () => {

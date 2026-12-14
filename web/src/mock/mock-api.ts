@@ -18,7 +18,7 @@ import type { PeerState } from "../peers.ts";
 import type { HostLoad } from "../host-load.ts";
 import type { ThreadDTO, Project, ProjectGroup, ProviderPolicy, CommandReply, StateDTO } from "../types.ts";
 import type { HostInfo } from "../hosts.ts";
-import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, unrefDeep, type Snapshot } from "../hostfeed.ts";
+import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type Snapshot } from "../hostfeed.ts";
 import { asHostId, type HostId } from "../hostid.ts";
 import { baseName } from "../paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
@@ -185,7 +185,7 @@ export function createMockApi(scenario: string): Api {
         // V0.39: the update in the fixture is desk's, the host the front runs in
         deploy: h.id === deskId && st.deploy ? (startHosts.length ? stampDeploy(st.deploy, h.id) : { ...st.deploy, host: h.id }) : null,
         ...(h.id === deskId && st.stall ? { stall: { ...(st.stall as object), host: h.name } } : {}),
-        ...(h.id === deskId && mockTrains.length ? { trains: mockTrains } : {}),
+        ...(h.id === deskId && mockTrains.length ? { trains: startHosts.length ? stampTrains(mockTrains, h.id) : mockTrains } : {}),
         ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
     }
@@ -769,7 +769,7 @@ export function createMockApi(scenario: string): Api {
       // V0.140: with &hosts=2 the rail has a ring per host (desk's, and a calm lab).
       const l = ageUndeclared(JSON.parse(JSON.stringify(load)) as HostLoad[], Date.now() - loadAt);
       if (!mockHostList().length || !l.length) return l.map((x) => loadOf(x, idOfName(x.host)));
-      return [{ ...l[0], host: "desk" }, { ...l[0], host: "lab", cores: 16, load: [1.4, 1.1, 0.9], threads: [], slots: undefined }].map((x) => stampLoad(x as HostLoad, idOfName(x.host)));
+      return [{ ...l[0], host: "desk" }, { ...l[0], host: "lab", cores: 16, load: [1.4, 1.1, 0.9], threads: [], slots: undefined, queue: undefined }].map((x) => stampLoad(x as HostLoad, idOfName(x.host)));
     },
     async boardVisit() {
       // V0.98 (3): the mock's last visit was a day ago, so its done changes show under Finished.

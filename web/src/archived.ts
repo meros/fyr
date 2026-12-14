@@ -62,7 +62,7 @@ export function projectThreads(p: Project, threads: Record<string, Thread>): Thr
 export function archiveBlock(p: Project, threads: Record<string, Thread>): string | null {
   for (const t of projectThreads(p, threads)) {
     if (t.archivedAt || t.shelvedAt) continue;
-    const name = t.title || t.rid || t.id;
+    const name = t.title || "Untitled thread";
     if (t.running || t.outbox.length) return `“${name}” is working: stop its run or wait for it first`;
     if (t.decisions.length) return `“${name}” has an open question: answer it first`;
   }

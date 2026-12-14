@@ -107,11 +107,19 @@ export function stampPatch(p: { id: string; rev: number; base: number; patch: Re
 /** The ids a load or deploy names (a thread of that host; "self-deploy" is not one) as refs. */
 export function stampSlots(x: Slots, host: HostId): Slots {
   const r = (id: string) => (id === "self-deploy" ? id : ref(host, id));
+  const guard = x.guard
+    ? {
+        ...x.guard,
+        events: x.guard.events ? x.guard.events.map((e) => (e.thread ? { ...e, thread: r(e.thread) } : e)) : x.guard.events,
+        ...(x.guard.threads ? { threads: x.guard.threads.map((t) => ({ ...t, thread: r(t.thread) })) } : {}),
+      }
+    : undefined;
   return {
     ...x,
     held: (x.held ?? []).map((h) => ({ ...h, owner: r(h.owner) })),
     waiting: (x.waiting ?? []).map((h) => ({ ...h, owner: r(h.owner) })),
     ...(x.undeclared ? { undeclared: x.undeclared.map((u) => ({ ...u, thread: r(u.thread) })) } : {}),
+    ...(guard ? { guard } : {}),
   };
 }
 
@@ -125,9 +133,35 @@ export function stampLoad(l: HostLoad, host: HostId): HostLoad {
     threads: (l.threads ?? []).map((t) => ({ ...t, id: r(t.id) })),
     ...(l.slots ? { slots: slots(l.slots) } : {}),
     ...(heavy ? ({ heavy: slots(heavy) } as object) : {}),
-    ...(l.leftovers ? { leftovers: l.leftovers.map((x) => ({ ...x, thread: r(x.thread) })) } : {}),
+    ...(l.queue ? { queue: l.queue.map((e) => (e.priority ? e : { ...e, thread: r(e.thread) })) } : {}),
+    ...(l.leftovers ? { leftovers: l.leftovers.map((x) => ({ ...x, thread: r(x.thread), ...(x.kept ? { kept: { ...x.kept, thread: r(x.kept.thread) } } : {}) })) } : {}),
     ...(l.temps ? { temps: l.temps.map((x) => (x.thread ? { ...x, thread: r(x.thread) } : x)) } : {}),
   };
+}
+
+/** Merge train members name threads of their host: stamp each member's thread id as a ref. Handles both the state's
+ *  array and the stream's `{ trains }` wrapper. */
+export function stampTrains(raw: unknown, host: HostId): unknown {
+  const stampList = (list: unknown[]) =>
+    list.map((x) => {
+      if (!x || typeof x !== "object") return x;
+      const r = x as Record<string, unknown>;
+      if (!Array.isArray(r.members)) return x;
+      return {
+        ...r,
+        members: r.members.map((m) => {
+          if (!m || typeof m !== "object") return m;
+          const mr = m as Record<string, unknown>;
+          return typeof mr.thread === "string" && mr.thread ? { ...mr, thread: ref(host, mr.thread) } : m;
+        }),
+      };
+    });
+  if (Array.isArray(raw)) return stampList(raw);
+  if (raw && typeof raw === "object" && Array.isArray((raw as { trains?: unknown }).trains)) {
+    const o = raw as Record<string, unknown>;
+    return { ...o, trains: stampList(o.trains as unknown[]) };
+  }
+  return raw;
 }
 
 export function stampDeploy(d: DeployProgress, host: HostId): DeployProgress {
@@ -165,6 +199,7 @@ function stampState(state: StateDTO, h: HostInfo & { id: HostId }): StateDTO {
     projects: (state.projects ?? []).map((p) => stampProject(p, h)),
     deploy: state.deploy ? stampDeploy(state.deploy, h.id) : null,
     ...(state.stall && typeof state.stall === "object" ? { stall: { ...(state.stall as object), host: h.name } } : {}),
+    ...(state.trains ? { trains: stampTrains(state.trains, h.id) } : {}),
   };
 }
 

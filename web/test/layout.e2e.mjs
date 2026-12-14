@@ -3725,8 +3725,15 @@ section("V0.heavy-queue desktop", async ({ evaluate, waitFor, settle, navigate }
     check(/^Queued 1st · fyr: make test · <1 min$/.test(rows.search) && /^Held: memory short · go test/.test(rows.babysit) && !rows.pop, `${ctx}: the rows' words (${JSON.stringify(rows)})`);
     await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
     await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the queue in the host's card" });
-    const card = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(); return { order: [...p.querySelectorAll('.hq-r')].map((r) => r.dataset.thread + ' ' + r.querySelector('.hq-n').textContent), buttons: p.querySelectorAll('.hq button').length, inside: b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 }; })()`);
-    check(JSON.stringify(card.order) === JSON.stringify(["t_search #1", "t_babysit #2", "t_w3 #3", "t_w2 ·", "t_mapperf ·"]) && card.buttons === 0 && card.inside, `${ctx}: the rail card's queue (${JSON.stringify(card)})`);
+    const card = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(); return { order: [...p.querySelectorAll('.hq-r')].map((r) => r.dataset.thread + ' ' + r.querySelector('.hq-n').textContent), titles: [...p.querySelectorAll('.hq-r .hq-t')].map((el) => el.textContent.trim()), buttons: p.querySelectorAll('.hq button').length, inside: b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 }; })()`);
+    check(JSON.stringify(card.order) === JSON.stringify(["t_search #1", "t_babysit #2", "t_w3 #3", "t_w2 ·", "t_mapperf ·"]) && card.titles.every((t) => t && !/\bt_[a-z0-9]+/i.test(t)) && card.buttons === 0 && card.inside, `${ctx}: the rail card's queue (${JSON.stringify(card)})`);
+    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
+    // Multi-host stamped refs (?hosts=2): heavy-job queue still renders human-readable thread titles, never raw t_ ids.
+    await navigate(`${origin}/?mock=rail&hosts=2&queue=1`, "!!document.querySelector('.rail .rldr')");
+    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
+    await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the stamped queue in the host's card" });
+    const stampedTitles = await evaluate(`[...document.querySelectorAll('.lcpop .hq-r .hq-t')].map((el) => el.textContent.trim())`);
+    check(JSON.stringify(stampedTitles) === JSON.stringify(["Search index", "Babysit PR #4170", "Unknown thread", "Unknown thread", "Map perf"]), `${ctx}: multi-host heavy queue names (${JSON.stringify(stampedTitles)})`);
     await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
     await navigate(`${origin}/?mock=rail&queue=1&open=t_search`, "!!document.querySelector('.th .hqc')");
     const chip = await evaluate(`({ text: document.querySelector('.th .hqc').textContent, open: !!document.querySelector('.hqpop') })`);

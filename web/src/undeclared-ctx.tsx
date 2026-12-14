@@ -14,7 +14,7 @@ export interface UndNav {
   openThread(id: string): void;
   openSettings(at: PageRef): void;
 }
-export const UndContext = createContext<UndNav>({ lookup: (id) => ({ title: id }), now: () => Date.now(), openThread: () => {}, openSettings: () => {} });
+export const UndContext = createContext<UndNav>({ lookup: () => ({ title: "Unknown thread", gone: true }), now: () => Date.now(), openThread: () => {}, openSettings: () => {} });
 export const useUnd = () => useContext(UndContext);
 
 /** The warning mark (a triangle). */
