@@ -28,8 +28,8 @@ func Counts(name string) bool {
 func (d Detail) gating() []Check { return Gating(d.Checks) }
 
 // Gating is the checks of one head that gate a merge: every check but an
-// advisory one (Counts), a cancelled run that a newer run of the same check
-// replaced (V0.ci-superseded-checks), and one of a fallback pair that the
+// advisory one (Counts), a run that a newer run of the same check replaced
+// (V0.ci-superseded-checks, V0.ci-superseded-failures), and one of a fallback pair that the
 // other settled (localFallback). Every place that decides whether CI passed
 // reads the checks through it: the poll and the merge ask (fromView), the
 // detail's summary and the host's last look before it merges (MergeBlock).
@@ -43,26 +43,28 @@ func Gating(cs []Check) []Check {
 	return out
 }
 
-// superseded reports whether cs[i] is a cancelled run that a newer run of
-// the same check (same name, same workflow) on the head replaced: marking a
-// PR ready, a re-run or a second event starts the workflow again, and its
-// concurrency group cancels the older run, which GitHub keeps in the
-// rollup. A run with no start time is replaced by any run that was not
+// superseded reports whether cs[i] is a run that a newer run of the same
+// check (same name, same workflow) on the head replaced: marking a PR ready,
+// editing it, a re-run or a second event starts the workflow again, and
+// GitHub keeps the older run in the rollup beside the new one. The newest
+// run says what the check is: a failure that a newer run replaced no longer
+// fails CI, and while the newer run runs CI waits (V0.ci-superseded-failures).
+// A newer run that was skipped replaces only a cancelled run: a workflow that
+// does its work on one event and skips on the others keeps its real result.
+// A cancelled run with no start time is replaced by any run that was not
 // cancelled.
 func superseded(cs []Check, i int) bool {
 	c := cs[i]
-	if !strings.EqualFold(c.Conclusion, "CANCELLED") {
-		return false
-	}
+	cancelled := strings.EqualFold(c.Conclusion, "CANCELLED")
 	for j, o := range cs {
 		if j == i || o.Name != c.Name || o.Workflow != c.Workflow {
 			continue
 		}
 		if c.StartedAt != nil && o.StartedAt != nil {
-			if o.StartedAt.After(*c.StartedAt) {
+			if o.StartedAt.After(*c.StartedAt) && (cancelled || !strings.EqualFold(o.Conclusion, "SKIPPED")) {
 				return true
 			}
-		} else if !strings.EqualFold(o.Conclusion, "CANCELLED") {
+		} else if cancelled && !strings.EqualFold(o.Conclusion, "CANCELLED") {
 			return true
 		}
 	}
