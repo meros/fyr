@@ -344,10 +344,7 @@ func TestInvariantCardsAreKept(t *testing.T) {
 	t.Parallel()
 	e, st, now := bare(t)
 	e.violate(violation{id: InvProbeSilent, evidence: "x"}, *now)
-	e2 := New(st)
-	if err := e2.Load(); err != nil {
-		t.Fatal(err)
-	}
+	e2 := reload(t, st, e)
 	if len(invCards(e2, InvProbeSilent)) != 1 || invCount(e2, InvProbeSilent) != 1 {
 		t.Fatal("the card did not outlive the restart")
 	}

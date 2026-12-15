@@ -124,10 +124,7 @@ func TestObservedBranchIsOneHostRecord(t *testing.T) {
 	}
 
 	// The records and references survive a restart.
-	e2 := New(st)
-	if err := e2.Load(); err != nil {
-		t.Fatal(err)
-	}
+	e2 := reload(t, st, e)
 	if cs := shownIn(e2, b); len(cs) != 2 || cs[0].ID != id {
 		t.Fatalf("after a restart: %+v", cs)
 	}
