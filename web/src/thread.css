@@ -434,6 +434,17 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
   .tlm-spark{width:28px;height:12px}
 }
 @container thh (max-width:560px){.tlm-spark{display:none}}
+/* V0.header-title-row: in a narrow desktop pane (a half-screen window) the meters and Pin, Snooze, Settle and ⋯ took
+   all but about 200 px, so most titles were cut to a word or two. There a title that does not fit beside them on one
+   line gets the first line to itself (still two lines at most), and the meters and buttons move to a line under it,
+   the buttons at its right end; a short title keeps the one line. The phone's header has icon buttons only and keeps
+   its own layout. */
+@container thh (max-width:760px){
+  .tr{flex-wrap:wrap;row-gap:10px}
+  .tt{flex:1 1 max-content;max-width:100%}
+  .tr .acts{margin-left:auto}
+  .tr .tlm{align-self:center}
+}
 .tlpop{min-width:300px;max-width:440px;font-size:var(--fs-13)}
 .tlp-r{display:grid;grid-template-columns:minmax(0,1fr) 52px 72px;gap:8px;padding:4px 0;font:var(--t-mono);font-variant-numeric:tabular-nums}
 .tlp-r span:nth-child(n+2){text-align:right}

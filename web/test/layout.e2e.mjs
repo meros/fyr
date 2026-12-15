@@ -2024,13 +2024,37 @@ section("V0.header-meters-narrow", async ({ send, evaluate, navigate, waitFor, f
       const r = await evaluate(`(() => {
         const hd = document.querySelector('.thh').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.querySelector('.thh')).paddingRight);
         const out = [...document.querySelectorAll('.thh .tr > *, .thh .acts > *')].filter((e) => e.getBoundingClientRect().right > hd.right - pad + 0.5).map((e) => e.className || e.tagName);
-        return { thh: Math.round(hd.width), tt: Math.round(document.querySelector('.thh .tt').getBoundingClientRect().width), out, labels: [...document.querySelectorAll('.thh .tlm small')].filter((e) => e.offsetWidth > 0).length, vw: innerWidth };
+        return { thh: Math.round(hd.width), tt: Math.round(document.querySelector('.thh .tt').getBoundingClientRect().width), out, labels: [...document.querySelectorAll('.thh .tlm small')].filter((e) => e.offsetWidth > 0).length, vw: innerWidth,
+          sameLine: document.querySelector('.thh .tt').getBoundingClientRect().top === document.querySelector('.thh .acts').getBoundingClientRect().top };
       })()`);
       check(!r.out.length, `V0.header-meters-narrow ${w}: leaves the header: ${JSON.stringify(r.out)}`);
       check(r.tt >= 160, `V0.header-meters-narrow ${w}: the meters squeeze the title to ${r.tt} px (header ${r.thh} px)`);
       if (w === 1280) check(r.labels === 2, `V0.header-meters-narrow ${w}: the meters lost their labels (${r.labels})`);
+      // V0.header-title-row: a short title keeps its line beside the buttons in a narrow header too.
+      check(r.sameLine, `V0.header-title-row ${w}: the short title left the buttons' line (header ${r.thh} px)`);
     } catch (e) {
       failures.push(`V0.header-meters-narrow ${w}: ${e.message}`);
+    }
+  }
+  // V0.header-title-row: a long title in a narrow header (a half-screen window) gets its own line, the whole width,
+  // and the buttons go under it; in a wide header it stays beside them. t_w3 has a long title.
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await navigate(`${origin}/?mock=1&open=t_w3`, "!!document.querySelector('.thh .tmenu-b') && /Migrate/.test(document.querySelector('.thh .tt')?.textContent ?? '')");
+  for (const w of [1280, 900, 780]) {
+    try {
+      if (w !== 1280) {
+        await send("Emulation.setDeviceMetricsOverride", { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
+        await waitFor(`innerWidth === ${w}`, { what: `window width ${w}` });
+        await frames();
+      }
+      const r = await evaluate(`(() => {
+        const h = document.querySelector('.thh'), cs = getComputedStyle(h), tt = h.querySelector('.tt').getBoundingClientRect(), acts = h.querySelector('.acts').getBoundingClientRect();
+        return { thh: Math.round(h.getBoundingClientRect().width), inner: Math.round(h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), tt: Math.round(tt.width), below: acts.top >= tt.bottom - 0.5 };
+      })()`);
+      if (r.inner <= 760) check(r.below && r.tt >= r.inner - 1, `V0.header-title-row ${w}: the long title does not have its own line ${JSON.stringify(r)}`);
+      else check(!r.below, `V0.header-title-row ${w}: a wide header moved the buttons under the title ${JSON.stringify(r)}`);
+    } catch (e) {
+      failures.push(`V0.header-title-row ${w}: ${e.message}`);
     }
   }
 });
