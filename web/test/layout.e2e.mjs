@@ -2036,11 +2036,11 @@ section("V0.header-meters-narrow", async ({ send, evaluate, navigate, waitFor, f
       failures.push(`V0.header-meters-narrow ${w}: ${e.message}`);
     }
   }
-  // V0.header-title-row: a long title in a narrow header (a half-screen window) gets its own line, the whole width,
+  // V0.header-title-row: a long title in a header of 640 px or less (a half-screen window) gets its own line, the whole width,
   // and the buttons go under it; in a wide header it stays beside them. t_w3 has a long title.
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/?mock=1&open=t_w3`, "!!document.querySelector('.thh .tmenu-b') && /Migrate/.test(document.querySelector('.thh .tt')?.textContent ?? '')");
-  for (const w of [1280, 900, 780]) {
+  for (const w of [1280, 1000, 780]) {
     try {
       if (w !== 1280) {
         await send("Emulation.setDeviceMetricsOverride", { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -2051,7 +2051,8 @@ section("V0.header-meters-narrow", async ({ send, evaluate, navigate, waitFor, f
         const h = document.querySelector('.thh'), cs = getComputedStyle(h), tt = h.querySelector('.tt').getBoundingClientRect(), acts = h.querySelector('.acts').getBoundingClientRect();
         return { thh: Math.round(h.getBoundingClientRect().width), inner: Math.round(h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), tt: Math.round(tt.width), below: acts.top >= tt.bottom - 0.5 };
       })()`);
-      if (r.inner <= 760) check(r.below && r.tt >= r.inner - 1, `V0.header-title-row ${w}: the long title does not have its own line ${JSON.stringify(r)}`);
+      if (w === 780) check(r.inner <= 640, `V0.header-title-row 780: the header is ${r.inner} px inside, so this run tests no narrow header`);
+      if (r.inner <= 640) check(r.below && r.tt >= r.inner - 1, `V0.header-title-row ${w}: the long title does not have its own line ${JSON.stringify(r)}`);
       else check(!r.below, `V0.header-title-row ${w}: a wide header moved the buttons under the title ${JSON.stringify(r)}`);
     } catch (e) {
       failures.push(`V0.header-title-row ${w}: ${e.message}`);

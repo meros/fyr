@@ -439,7 +439,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
    line gets the first line to itself (still two lines at most), and the meters and buttons move to a line under it,
    the buttons at its right end; a short title keeps the one line. The phone's header has icon buttons only and keeps
    its own layout. */
-@container thh (max-width:760px){
+@container thh (max-width:640px){
   .tr{flex-wrap:wrap;row-gap:10px}
   .tt{flex:1 1 max-content;max-width:100%}
   .tr .acts{margin-left:auto}
