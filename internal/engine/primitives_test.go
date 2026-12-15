@@ -25,13 +25,27 @@ func bare(t *testing.T) (*Engine, *store.Store, *time.Time) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
+	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 	e := New(st)
+	e.SetNow(func() time.Time { return readClock(&now) })
 	if err := e.Load(); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
-	e.SetNow(func() time.Time { return readClock(&now) })
 	return e, st, &now
+}
+
+// reload is a restart in a test: a new engine on the same store and on the
+// old engine's clock. A reload on the wall clock meets the fixed date of
+// bare's clock as if that much time had passed, and Load then drops what
+// has aged out by today's date (V0.test-reload-clock).
+func reload(t *testing.T, st *store.Store, old *Engine) *Engine {
+	t.Helper()
+	e := New(st)
+	e.SetNow(old.Now)
+	if err := e.Load(); err != nil {
+		t.Fatal(err)
+	}
+	return e
 }
 
 // clockMu guards the fake clocks the tests move: the test writes its clock
