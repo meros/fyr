@@ -9,10 +9,33 @@ function canFullscreen(): boolean {
   return typeof document !== "undefined" && !!document.fullscreenEnabled;
 }
 
+/**
+ * V0.fullscreen-pending-holds-layout: a full-screen request still on its way. The browser may widen the window (and
+ * report the media query change) before it sets document.fullscreenElement, so a hold that looked at that alone let
+ * the front switch under a viewer that had just opened.
+ */
+let pending = 0;
+/** Sent on document when a request settled without full screen. */
+export const FS_SETTLED = "fyr:fullscreen-settled";
+
+/** True while the browser is full screen, or a request for it has not settled yet. */
+export function fullscreenHeld(): boolean {
+  return pending > 0 || (typeof document !== "undefined" && !!document.fullscreenElement);
+}
+
 /** Ask for the browser's full screen on `el`; must run inside the press that asked for it. */
 export function requestFullscreen(el: Element | null | undefined): void {
   if (!el || !canFullscreen() || document.fullscreenElement) return;
-  el.requestFullscreen?.({ navigationUI: "hide" })?.catch?.(() => {});
+  const p = el.requestFullscreen?.({ navigationUI: "hide" });
+  if (!p || typeof p.then !== "function") return;
+  pending++;
+  const done = () => {
+    pending--;
+    // A refused request changed nothing on screen, but the width may have moved meanwhile: let the front read it. Its
+    // own event, not a fullscreenchange, which would close an open layer (useLayer).
+    if (!document.fullscreenElement) document.dispatchEvent(new Event(FS_SETTLED));
+  };
+  p.then(done, done);
 }
 
 function exitFullscreen(): void {
