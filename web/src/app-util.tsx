@@ -7,6 +7,7 @@ import { type Theme } from "./inbox.tsx";
 import { syncThemeColor } from "./ui/theme.ts";
 import { VIEWPORT_VV_EVENTS, VIEWPORT_WINDOW_EVENTS, rereadLater, viewportVars } from "./viewport.ts";
 import { PHONE_QUERY } from "./motion-ui.tsx";
+import { FS_SETTLED, fullscreenHeld } from "./fullscreen.ts";
 
 /** Run when the browser is idle (V0.38: storing never competes with input). */
 export const idle = (fn: () => void) => ((globalThis as { requestIdleCallback?: (f: () => void, o?: object) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 0)))(fn, { timeout: 3000 });
@@ -14,7 +15,7 @@ export const idle = (fn: () => void) => ((globalThis as { requestIdleCallback?: 
 
 /**
  * True at phone width (design/mobile, V0.14 breakpoint). V0.fullscreen-holds-layout: the front stays as it is while
- * the browser is full screen. Full screen gives the page the whole screen, so a narrow window (or a phone turned on
+ * the browser is full screen (V0.fullscreen-pending-holds-layout: or a request for it is on its way). Full screen gives the page the whole screen, so a narrow window (or a phone turned on
  * its side) crosses the breakpoint the moment a preview goes full screen; switching fronts then would rebuild the app
  * and drop the element that is full screen, which left the whole Fyr window full screen instead of the preview. The
  * front follows the width again once full screen ends.
@@ -26,13 +27,15 @@ export function usePhone(): boolean {
   useEffect(() => {
     if (!mq) return;
     const f = () => {
-      if (!document.fullscreenElement) setPhone(mq.matches);
+      if (!fullscreenHeld()) setPhone(mq.matches);
     };
     mq.addEventListener("change", f);
     document.addEventListener("fullscreenchange", f);
+    document.addEventListener(FS_SETTLED, f);
     return () => {
       mq.removeEventListener("change", f);
       document.removeEventListener("fullscreenchange", f);
+      document.removeEventListener(FS_SETTLED, f);
     };
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */

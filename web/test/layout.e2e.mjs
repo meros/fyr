@@ -7957,6 +7957,23 @@ try {
     await settle();
     const after = await evaluate(`({ app: !!document.querySelector('.m-app'), ...${STATE} })`);
     check(after.app && !after.card && !after.fs, `${ctx}: leaving full screen did not return to the phone's thread (${JSON.stringify(after)})`);
+    // V0.fullscreen-pending-holds-layout: the browser may widen the window before it sets the full-screen element. A
+    // request held back here stands for that order: the viewport widens while the request is on its way, and the
+    // viewer that opened on the press (Compare, an image) must still be there once full screen comes.
+    await evaluate(`(() => { const orig = Element.prototype.requestFullscreen; window.__fsOrig = orig; Element.prototype.requestFullscreen = function (o) { const el = this; return new Promise((ok, no) => setTimeout(() => orig.call(el, o).then(ok, no), 400)); }; return true; })()`);
+    await press(".pv.image .pv-fs");
+    await waitFor(`!!document.querySelector('.pv-full')`, { soft: true });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: true });
+    await waitFor(`innerWidth === 1280 && !!document.fullscreenElement`, { soft: true });
+    await settle();
+    const pend = await evaluate(`({ app: !!document.querySelector('.m-app'), ...${STATE} })`);
+    check(pend.app && pend.viewer && pend.fs, `${ctx}: the window widened before full screen was set, and the front switched under the viewer (${JSON.stringify(pend)}) (events ${await LOG()})`);
+    await evaluate(`(Element.prototype.requestFullscreen = window.__fsOrig, true)`);
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: true });
+    await waitFor(`innerWidth === ${w}`, { soft: true });
+    await leave("Close", ".pv-full button.pv-x");
+    await waitFor(`!document.querySelector('.pv-full') && !document.fullscreenElement`, { soft: true });
+    await settle();
   }
   // 3. Without the Fullscreen API (iPhone Safari, the iOS PWA): the in-app layer still covers the screen.
   await evaluate(`Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get: () => false }); true`);
