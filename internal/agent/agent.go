@@ -326,7 +326,13 @@ type session struct {
 	// call in the current turn (V0.quota-wait-midturn), so a mid-turn provider
 	// quota notice is recognized even when the CLI's result concatenates
 	// earlier prose from the same turn.
-	lastText   string
+	lastText string
+	// answered: the main agent's last output in this turn is its reply
+	// text, after its last tool call and after the owner's last message
+	// (V0.agy-steer-reply-stored). The silence watchdog does not read the
+	// quiet that follows as a deaf process: agy holds a prompt open after
+	// it answered while a command it started runs.
+	answered   bool
 	inForced   bool
 	forcedWork bool
 	// refresh: end the process after this run, so the next one starts
@@ -572,6 +578,9 @@ type SessionState struct {
 	LastOut   time.Time
 	OpenTools int
 	Judging   int
+	// Answered: the turn's last output is the agent's reply
+	// (V0.agy-steer-reply-stored).
+	Answered bool
 }
 
 // Inspect returns a lock-free-to-use snapshot of every thread with a live
@@ -590,6 +599,7 @@ func (m *Manager) Inspect() map[string]SessionState {
 		st.BG = s.bg
 		st.LastOut = s.lastOut
 		st.OpenTools = s.openTools
+		st.Answered = s.answered
 		st.Judging = len(s.judging)
 		if len(s.asks) > 0 {
 			st.Asks = make([]string, 0, len(s.asks))

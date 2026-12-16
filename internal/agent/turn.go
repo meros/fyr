@@ -134,9 +134,15 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		case cli.Queued:
 			m.delivered(s, e.MessageID, "queued")
 		case cli.Accepted:
+			// V0.agy-steer-reply-stored: a reply before this message is not
+			// its answer; silence after it counts again.
+			m.mu.Lock()
+			s.answered = false
+			m.mu.Unlock()
 			m.delivered(s, e.MessageID, "accepted") // decision 0048
 		case cli.Started:
 			m.mu.Lock()
+			s.answered = false            // V0.agy-steer-reply-stored
 			queuedStarted(s, e.MessageID) // V0.usage-ledger
 			m.mu.Unlock()
 			// V0.agy-reattach-queue: a queued message that begins a new turn
@@ -407,6 +413,7 @@ func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
 	interrupted := s.interrupt
 	lastText := s.lastText
 	s.live, s.interrupt, s.lastText, s.openTools = false, false, "", 0
+	s.answered = false
 	s.trigger = ""
 	s.calls = nil
 	m.mu.Unlock()
@@ -554,6 +561,7 @@ func (m *Manager) noteLastText(s *session, msg cli.Message) {
 			if _, ok := b.(cli.ToolResult); ok {
 				m.mu.Lock()
 				s.lastText = ""
+				s.answered = false
 				m.mu.Unlock()
 				return
 			}
@@ -579,6 +587,7 @@ func (m *Manager) noteLastText(s *session, msg cli.Message) {
 	if seg.Len() > 0 || sawTool {
 		m.mu.Lock()
 		s.lastText = seg.String()
+		s.answered = seg.Len() > 0
 		m.mu.Unlock()
 	}
 }
@@ -593,6 +602,7 @@ func (m *Manager) turnStarted(s *session, prompted bool) {
 	}
 	s.live = true
 	s.lastText = ""
+	s.answered = false
 	if s.trigger == "" {
 		s.trigger = usage.TriggerBackground // V0.usage-ledger: the CLI went on by itself
 	}

@@ -730,6 +730,11 @@ func turn(text string) (took []queued) {
 		// A turn the CLI took (acknowledged) and never answers: no output,
 		// no result, no open tool (V0.silent-turn-watchdog).
 		select {}
+	case "replied-silent":
+		// A turn that answered and then holds itself open, as agy does
+		// while a command Fyr never saw start runs (V0.agy-steer-reply-stored).
+		assistant(msg{"type": "text", "text": "the gate still runs"})
+		select {}
 	case "refused":
 		assistant(msg{"type": "tool_use", "id": "tu_ref", "name": "Bash", "input": msg{"command": "cat build.output"}})
 		refuse("tu_ref")

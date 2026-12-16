@@ -315,6 +315,35 @@ func runFakeACP() {
 						"usage": map[string]any{"inputTokens": 10, "outputTokens": 5, "totalTokens": 15}}})
 					break
 				}
+			case text == "steer-quiet":
+				// V0.agy-steer-reply-stored, as agy 1.5 did on 16 Dec: a
+				// command runs that Fyr never saw start (it began before a
+				// fyrd restart adopted the process), the owner steers, the
+				// open prompt answers end_turn, and the agent checks the
+				// command, streams its answer and goes quiet: it holds the
+				// steer's prompt open while the command runs.
+				update := func(u map[string]any) {
+					write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": sid, "update": u}})
+				}
+				for sc.Scan() {
+					var m2 map[string]any
+					if json.Unmarshal(sc.Bytes(), &m2) != nil {
+						continue
+					}
+					if m2["method"] != "session/prompt" {
+						continue
+					}
+					write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "end_turn"}})
+					update(map[string]any{"sessionUpdate": "usage_update", "used": 150, "size": 1000})
+					update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "st1", "name": "manage_task",
+						"args": map[string]any{"Action": "status"}, "status": "in_progress", "kind": "other"})
+					update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "st1", "name": "manage_task", "status": "completed"})
+					update(map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": "the owner asks"}})
+					update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "status: the gate "}})
+					update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "still runs"}})
+					update(map[string]any{"sessionUpdate": "usage_update", "used": 200, "size": 1000})
+					break
+				}
 			case text == "slow":
 				// Wait for session/cancel notification.
 				for sc.Scan() {

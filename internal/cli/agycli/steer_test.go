@@ -237,3 +237,57 @@ func TestSteersWithPrompt(t *testing.T) {
 		}
 	}
 }
+
+// V0.agy-steer-reply-stored: the agent answers a steer while a command it
+// started runs in the background, then holds the steer's prompt open and
+// says nothing more. The answer it streamed is shown when its step ends,
+// not kept until a stopReason that may never come.
+func TestACPSteerReplyShownWithoutItsStopReason(t *testing.T) {
+	t.Parallel()
+	l := fakeLaunch(t)
+	l.Env = append(l.Env, "FYR_FAKE_AGY_VERSION=1.5.26")
+	sess, err := Adapter{}.Start(l, cli.Handlers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sess.Kill(); <-sess.Done() })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "steer-quiet"}}, "m1"); err != nil {
+		t.Fatal(err)
+	}
+	var evs []cli.Event
+	sent := false
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case b, ok := <-sess.Events():
+			if !ok {
+				t.Fatalf("events closed: %#v", evs)
+			}
+			for _, ev := range b.Events {
+				evs = append(evs, ev)
+				if _, ok := ev.(cli.TurnEnded); ok {
+					t.Fatalf("the turn ended though the agent still holds the steer's prompt: %#v", evs)
+				}
+			}
+			if !sent && slices.Contains(states(evs, "m1"), cli.Started) {
+				sent = true
+				if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "status?"}}, "m2"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if slices.Contains(texts(evs), "status: the gate still runs") {
+				if got := states(evs, "m2"); !slices.Equal(got, []cli.DeliveryState{cli.Accepted, cli.Started}) {
+					t.Fatalf("m2 states %v, want accepted then read", got)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatalf("the reply to the steer was never shown; assistant messages %q", texts(evs))
+		}
+	}
+}

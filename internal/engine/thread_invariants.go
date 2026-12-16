@@ -853,7 +853,7 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 					}
 				}
 			}
-			if t.Running && st.Live && st.TurnLive && st.OpenTools == 0 && st.Judging == 0 && len(t.Decisions) == 0 && t.RunningTasks() == 0 && t.MachineWait == nil && t.Unresponsive == nil {
+			if t.Running && st.Live && st.TurnLive && st.OpenTools == 0 && !st.Answered && st.Judging == 0 && len(t.Decisions) == 0 && t.RunningTasks() == 0 && t.MachineWait == nil && t.Unresponsive == nil {
 				since := st.LastOut
 				if t.RunStartedAt != nil && t.RunStartedAt.After(since) {
 					since = *t.RunStartedAt

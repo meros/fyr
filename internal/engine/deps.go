@@ -40,6 +40,9 @@ type AgentState struct {
 	LastOut   time.Time
 	OpenTools int
 	Judging   int
+	// Answered: the turn's last output is the agent's reply
+	// (V0.agy-steer-reply-stored); its silence is not a stuck run.
+	Answered bool
 }
 
 // AgentDeps are the agents and what the owner's thread commands check.
