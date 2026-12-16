@@ -345,7 +345,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     return () => {
       cancelled = true;
     };
-  }, [openId, store.loaded, store.conn === "live"]);
+  }, [openId, store.loaded, store.conn === "live", store.resync]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // V0.38: keep the open thread's events and the state on the device, when the browser is idle.

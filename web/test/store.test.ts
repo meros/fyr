@@ -9,6 +9,7 @@ import {
   resumed,
   resumeSeq,
   setConn,
+  setHosts,
   liveEvent,
   matchesQuery,
   mergeEvents,
@@ -265,6 +266,35 @@ test("a reconnect refetches each loaded timeline from where it was when the stre
   s = mergeEvents(s, "b", [ev(9, "b")]);
   s = setConn(s, "offline");
   assert.equal(resumeSeq(s, "b"), 7);
+});
+
+// The front's link to a host's stream dropped and was made again while this browser's stream stayed live: the host's
+// events in between never reached us, so its loaded timelines refetch from where they stood (a report went missing).
+test("a host the front relinked to refetches that host's loaded timelines", () => {
+  const ev = (seq: number, subject: string) => ({ seq, subject, type: "agent", at: at(0) }) as unknown as import("../src/types.ts").FyrEvent;
+  const other = "ZZZZ-ZZZZ-ZZZZ-ZZZZ";
+  const a = `${TH}/a`;
+  const b = `${other}/b`;
+  let s = setConn(initialStore(), "live");
+  s = setHosts(s, [{ name: "h", online: true, id: TH, since: at(0) } as never, { name: "o", online: true, id: other, since: at(0) } as never]);
+  s = mergeEvents(s, a, [ev(1, a), ev(2, a)], true);
+  s = mergeEvents(s, b, [ev(3, b)], true);
+  const before = s.resync;
+  // The same list again (any hosts frame): nothing to refetch.
+  s = setHosts(s, s.hostList);
+  assert.equal(s.resync, before);
+  assert.deepEqual(s.resumeFrom, {});
+  s = setHosts(s, [{ name: "h", online: true, id: TH, since: at(1) } as never, { name: "o", online: true, id: other, since: at(0) } as never]);
+  assert.equal(s.resync, before + 1, "the open timeline is fetched again");
+  assert.equal(resumeSeq(s, a), 2);
+  assert.ok(!(b in s.resumeFrom), "another host's timeline is not touched");
+  // Events after the relink arrive live; the refetch still starts before the gap.
+  s = liveEvent(s, ev(9, a));
+  assert.equal(resumeSeq(s, a), 2);
+  // A host that comes back from offline is the snapshot reload's (api.ts reachabilityChanged), not this.
+  s = setHosts(s, [{ name: "h", online: false, id: TH, since: at(2) } as never, { name: "o", online: true, id: other, since: at(0) } as never]);
+  s = setHosts(s, [{ name: "h", online: true, id: TH, since: at(3) } as never, { name: "o", online: true, id: other, since: at(0) } as never]);
+  assert.equal(s.resync, before + 1);
 });
 
 // review 2026-11-15: the device's copy of the state keeps the host list and the deploy, so an offline start has them.

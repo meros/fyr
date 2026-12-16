@@ -94,6 +94,10 @@ export interface Store {
   /** The last seq of each loaded timeline when the stream left live: a refetch starts there, not after the
    * events the new stream already appended (review 2026-11-15). Cleared per thread once refetched. */
   resumeFrom: Record<string, number>;
+  /** Counts the times the front's own link to a host's stream was made again while this browser's stream stayed live
+   *  (`setHosts`): the events the host sent in between never reached the front, so the open timeline is refetched
+   *  from its resume point when this changes. */
+  resync: number;
 }
 
 /** What the screens read: the store with the lists over every host (decision 0031 2.5: the inbox, the board, the
@@ -124,6 +128,7 @@ export function initialStore(): Store {
     projectGroups: [],
     events: {},
     resumeFrom: {},
+    resync: 0,
   };
 }
 
@@ -767,7 +772,21 @@ export function setGroupProviders(s: Store, host: HostId, gp: Record<string, Pro
 
 /** The front's list of hosts changed: a linked project shows its first online member (decision 0034, `viewOf`). */
 export function setHosts(s: Store, hosts: HostInfo[]): Store {
-  return { ...s, hostList: hosts };
+  const relinked = relinkedHosts(s.hostList, hosts);
+  if (!relinked.length || s.conn !== "live") return { ...s, hostList: hosts };
+  // The front follows each host's stream and relays its events. When that link drops and is made again at once (the
+  // host dropped the front as a slow subscriber, a network blip), the front reloads the host's state but the events
+  // sent in between are gone, and this browser's own stream never left live. The front marks the new link with a new
+  // `since`: each loaded timeline of that host is refetched from where it stands now, as after a drop of our own.
+  const resumeFrom = { ...s.resumeFrom };
+  for (const id of Object.keys(s.events)) if (!(id in resumeFrom) && relinked.some((h) => id.startsWith(`${h}/`))) resumeFrom[id] = lastSeq(s, id);
+  return { ...s, hostList: hosts, resumeFrom, resync: s.resync + 1 };
+}
+
+/** The hosts that were online and are online again with a new `since`: the front's link to them was made again. */
+export function relinkedHosts(before: readonly HostInfo[], after: readonly HostInfo[]): HostId[] {
+  const was = new Map(before.filter((h) => h.id && h.online && h.since).map((h) => [h.id, h.since]));
+  return after.filter((h) => h.id && h.online && h.since && was.has(h.id) && was.get(h.id) !== h.since).map((h) => h.id as HostId);
 }
 
 /** V0.50: a host's profiles read again (after a provider changed). */
