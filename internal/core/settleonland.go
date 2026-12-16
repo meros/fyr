@@ -80,7 +80,9 @@ func settleOnLand(t *Thread, now time.Time) []Event {
 }
 
 // dropSettleOnLand drops every change's settle intent: the owner's message
-// means more work, as it clears the agent's settle_request.
+// means more work, as it clears the agent's settle_request (V0.merge-settle
+// (4), V0.merge-settle-send). Only called for owner messages (from == ""),
+// never for another thread's thread_send.
 func dropSettleOnLand(t *Thread) {
 	for i := range t.Changes {
 		t.Changes[i].SettleOnLand = nil

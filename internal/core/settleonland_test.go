@@ -357,6 +357,15 @@ func TestThreadSendKeepsSettleOnLand(t *testing.T) {
 		if n := settleClearedNotice(th, cid); n != nil {
 			t.Fatalf("unexpected cleared notice on thread_send: %+v", n)
 		}
+		// The sibling FYI turn starts and finishes before CI turns green.
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}, at.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, at.Add(10*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
 		// CI goes green and auto-merge runs; merge success stays Next and landing settles.
 		greenAt := at.Add(time.Minute)
 		th, _, _, err = Reduce(th, &View{}, greenPR(landURL, landHead, greenAt), greenAt)
@@ -393,6 +402,10 @@ func TestThreadSendKeepsSettleOnLand(t *testing.T) {
 		if n := settleClearedNotice(th, cid); n != nil {
 			t.Fatalf("unexpected cleared notice on thread_send: %+v", n)
 		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}, at.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
 		resAt := at.Add(time.Minute)
 		th, _, _, err = Reduce(th, &View{}, Input{Source: FromEffect("fx1"), Kind: KindEffectResult, Thread: "t1",
 			Args: EffectResult{Effect: ef, OK: true, Text: "merged"}}, resAt)
@@ -407,8 +420,16 @@ func TestThreadSendKeepsSettleOnLand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if !SettlesWhenDone(th) {
+			t.Fatal("landing did not arm settle-when-done while sibling turn ran")
+		}
+		// Once the sibling turn ends, the thread settles.
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, landAt.Add(10*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if th.Settle.At == nil {
-			t.Fatalf("thread did not settle on landing after sibling thread_send")
+			t.Fatalf("thread did not settle once sibling turn ended after landing")
 		}
 	})
 
@@ -474,6 +495,15 @@ func TestOwnerMessageDropsSettleOnLandWithNextNotice(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("cleared notice not delivered at AtTurn: %+v", ns)
+		}
+		// Finish the owner-message turn so the thread is idle when the PR lands.
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}, at.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, at.Add(10*time.Second))
+		if err != nil {
+			t.Fatal(err)
 		}
 		return th
 	}

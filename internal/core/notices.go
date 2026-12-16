@@ -752,7 +752,8 @@ func ownerNotices(r Reduced) []Notice {
 	}
 	for i := range a.Changes {
 		c := &a.Changes[i]
-		if was := FindChange(b, c.ID); c.PhaseBy == ByOwner && c.Phase.Ended() && (was == nil || !was.Phase.Ended()) {
+		was := FindChange(b, c.ID)
+		if c.PhaseBy == ByOwner && c.Phase.Ended() && (was == nil || !was.Phase.Ended()) {
 			what := fmt.Sprintf("The owner ended %s as %s", changeName(c), c.Phase)
 			if c.Label != "" {
 				what += ": " + c.Label
@@ -760,12 +761,20 @@ func ownerNotices(r Reduced) []Notice {
 			add("end:"+c.ID, what+". Fyr no longer watches it; open a new change with another key if the work goes on.")
 		}
 		// V0.84: Not now and its Undo.
-		was := FindChange(b, c.ID)
 		switch {
 		case c.Parked != nil && (was == nil || was.Parked == nil):
 			add("park:"+c.ID, fmt.Sprintf("The owner set %s to Not now: it is not in Needs you now. It comes back by itself when its head changes or a new failure appears; do not ask about it again until then.", changeName(c)))
 		case c.Parked == nil && was != nil && was.Parked != nil && r.In.Kind == KindChangeUnpark:
 			add("park:"+c.ID, fmt.Sprintf("The owner took back Not now on %s; it needs the owner again.", changeName(c)))
+		}
+		// V0.merge-settle-send: tell the agent when the owner's message cleared
+		// settle: true on a merge ask that is still alive or in flight.
+		if r.In.Kind == "thread.send" && was != nil && was.SettleOnLand != nil && c.SettleOnLand == nil && (mergeAskAlive(a, c) || c.InMerge()) {
+			out = append(out, Notice{
+				About: "change:" + c.ID,
+				Key:   "owner:settle-on-land:" + c.ID,
+				What:  fmt.Sprintf("The owner's message cleared settle: true on %s; call settle_request when your work is done.", changeName(c)),
+			})
 		}
 	}
 	if r.In.Kind == KindCancelWake { // V0.wakeups-via-watch; a firing in the same reduce is not a cancel
