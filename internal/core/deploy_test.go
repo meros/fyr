@@ -189,3 +189,22 @@ func TestDeployWatchEndsWithItsChange(t *testing.T) {
 	}
 
 }
+
+// V0.deploy-cancelled-not-failed: a deployment whose run was cancelled is
+// pending, not failed: no failure, the watch goes on, and a failure read
+// before it is taken back.
+func TestCancelledDeployIsPending(t *testing.T) {
+	t.Parallel()
+	th, c := mergedThread(t)
+	at := ct0.Add(10 * time.Minute)
+	ChangeDeployObserved(th, c.ID, DeployObs{Deployments: []Deployment{{Env: "prod-eu", Production: true, State: "error"}}}, false, at)
+	ChangeDeployObserved(th, c.ID, DeployObs{Deployments: []Deployment{{Env: "prod-eu", Production: true, State: "cancelled", LogURL: "https://github.com/o/r/actions/runs/9"}}}, false, at.Add(time.Minute))
+	rules(th, at.Add(time.Minute))
+	k := condition(c, "deploy")
+	if k == nil || k.Status != CondPending || k.Reason != "deploy to prod-eu cancelled for a newer one" || c.Phase != PhaseLanded {
+		t.Fatalf("deploy: %+v phase %s", k, c.Phase)
+	}
+	if len(DeployWatches(th, at.Add(time.Minute))) != 1 {
+		t.Fatal("a cancelled deploy ended the watch")
+	}
+}
