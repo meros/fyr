@@ -93,7 +93,8 @@ def main():
     per = collections.defaultdict(lambda: collections.Counter())
     notices = collections.Counter()
     notice_example = {}
-    wake_notice = collections.Counter()  # notice template -> short runs it started
+    wake_notice = collections.Counter()  # notice template -> short runs it started alone
+    wake_batch = collections.Counter()  # several templates delivered together -> short runs
     prods, asks, merges, effects, holds, failures = [], [], [], [], [], []
     # V0.foreground-command-quiet: every red task line the owner saw, so a red line for something
     # that did not fail (a command's exit code, a stopped wait) stands out by its type and summary.
@@ -166,8 +167,14 @@ def main():
                 failures.append((at, subj, f.get("class", ""), (f.get("message") or "")[:120]))
             if st and st[2] and st[2][0] and (d.get("durationMs") or 10**9) < SHORT_WAKE_MS and (t - st[2][1]).total_seconds() < 120:
                 wasted += 1
-                for tp in st[2][0]:
-                    wake_notice[tp] += 1
+                # A turn starts on one waking notice; Next lines (CI passed, a deploy ok) only ride
+                # along with it and never start a turn by themselves (V0.cond-ok-quiet). Blame a
+                # template only when it came alone; a batch is counted as one, by its templates.
+                tps = sorted(set(st[2][0]))
+                if len(tps) == 1:
+                    wake_notice[tps[0]] += 1
+                else:
+                    wake_batch[" + ".join(tps)] += 1
         elif typ == "decision.opened":
             dd = d.get("decision") or {}
             opened[dd.get("id")] = (t, (dd.get("effect") or {}).get("action") or dd.get("kind", ""))
@@ -280,6 +287,7 @@ def main():
         "threads_active": len(active),
         "notices_top": [(n, tp, notice_example[tp][0]) for tp, n in notices.most_common(25)],
         "notices_that_only_woke": [(n, tp) for tp, n in wake_notice.most_common(15)],
+        "short_wakes_on_a_batch": [(n, tp) for tp, n in wake_batch.most_common(8)],
         "owner_prods": prods,
         "unasked_question_nudges": asks,
         "merge_refusals": merges,
@@ -312,9 +320,12 @@ def main():
     p("## Notices by template (count · template · example thread)")
     for n, tp, tid in out["notices_top"]:
         p(f"- {n} · {tp} · {tid}")
-    p("\n## Notices that only woke the agent for a short turn (likely noise)")
+    p("\n## Notices that alone woke the agent for a short turn (likely noise)")
     for n, tp in out["notices_that_only_woke"]:
         p(f"- {n} · {tp}")
+    p("\n## Short turns on a batch of notices (which one woke it: the one that is not Next)")
+    for n, tp in out["short_wakes_on_a_batch"]:
+        p(f"- {n} · {tp[:240]}")
     p(f"\n## The owner asked what goes on ({len(prods)})")
     for at, tid, text, quiet in prods:
         p(f"- {at[:16]} {tid} [{title(tid)}]: {text} (still for {quiet} min before)")
