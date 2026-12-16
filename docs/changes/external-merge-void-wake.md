@@ -1,0 +1,13 @@
+# V0.external-merge-void-wake: an external merge that voids a merge ask without settle or then wakes the agent
+
+→ V0.quiet-void-notyet (1), V0.95 (1), V0.merge-settle, V0.merge-then-stage, V0.void-held-ask-and-prompts, decision 0024 §5. *Amends V0.quiet-void-notyet (1).* Closes #1051.
+
+Why: when a PR with an open or held `pr.merge` ask merges outside Fyr (on GitHub, via CLI, or by another actor), `voidAsks` / `gateMergeAsks` closed the ask as `void` with `done: true`. Under `V0.quiet-void-notyet (1)` every `done: true` void was queued as `Next`, and `V0.95 (1)` also queues `PR #N: merged` as `Next`. Unlike a Fyr-executed `pr.merge` (whose `effect.result` wakes unless `settle` or `then` was given), an external merge with neither `settle: true` nor `then: "<stage>"` left the thread sitting silently in Seen until the owner intervened.
+
+(1) **Landed merge ask without settle/then wakes.** When a `pr.merge` ask — open in `Decisions` or held in `HeldAsks` — voids because its change landed (`c.landed() && !c.Phase.Ended()`), the `decision.closed` event still carries `done: true` (so the thread log does not add a redundant "dropped an ask" line beside the merge milestone) and adds `landed: true`, plus `settles: true` or `then: "<stage>"` when `c.SettleOnLand` or `c.ThenOnLand` is set. Because `void.ended` and `merge.gate` both run before `settle.land` and `then.land`, those intents are still present when the ask closes; checking landing before `c.IsDone()` ensures a held ask voided after `markDone` is classified the same as an open ask. When neither `settles` nor `then` is set, `resultNotices` keeps `Urgency: Wake` with a clear notice telling the agent the PR merged outside Fyr and to continue post-merge work or call `settle_request` if nothing is left.
+
+(2) **Unchanged.** A void on a landed `pr.merge` ask with `SettleOnLand` or `ThenOnLand` stays `Urgency: Next` (`settleOnLand` and `armThenOnLand` handle the landing). A void because a change was marked `done`, `abandoned`, or `reverted` (or a non-merge PR effect on a landed change) stays `Urgency: Next`. A void for any other reason (such as an archived thread) still wakes.
+
+**While the owner is typing:** nothing changes there. The notice goes to the agent feed only; owner cards, rows, composer, and the thread log are untouched.
+
+(3) **Tests.** `internal/core/quietresult_test.go`: external merge voiding an open or held `pr.merge` ask without `settle`/`then` wakes the agent (with `EffectFeed` and clear notice text); external merge voiding an open or held `pr.merge` ask with `settle` or `then` stays `Next` and does not wake; void on `done`, `abandoned`, or `reverted` stays `Next`.

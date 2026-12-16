@@ -381,12 +381,16 @@ func resultNotices(r Reduced) []Notice {
 		case ev.Type == "decision.closed" && d["void"] == true: // 0024 §5
 			action := str(d["action"])
 			args, _ := d["args"].(map[string]any)
-			n := Notice{About: "thread", Key: "result:" + action + ":" + target(args),
-				What: fmt.Sprintf("Your request %s on %s is void: %s. Do not ask again.", action, target(args), str(d["reason"]))}
+			landedWake := d["landed"] == true && d["settles"] != true && str(d["then"]) == ""
+			what := fmt.Sprintf("Your request %s on %s is void: %s. Do not ask again.", action, target(args), str(d["reason"]))
+			if landedWake { // V0.external-merge-void-wake: match Fyr-executed pr.merge
+				what = fmt.Sprintf("Your request %s on %s is void: %s (merged outside Fyr). Do not ask again; continue any post-merge work or call settle_request if nothing is left.", action, target(args), str(d["reason"]))
+			}
+			n := Notice{About: "thread", Key: "result:" + action + ":" + target(args), What: what}
 			if c, _ := args["change"].(string); c != "" {
 				n.About = "change:" + c
 			}
-			if d["done"] == true { // V0.quiet-void-notyet (1): the change's own notice says the end
+			if d["done"] == true && !landedWake { // V0.quiet-void-notyet (1), V0.external-merge-void-wake
 				n.Urgency = Next
 			}
 			out = append(out, n)
