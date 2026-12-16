@@ -94,7 +94,7 @@ function App() {
   useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G });
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
-  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, decisionBusy, onCard, openThread, closePeek, closeThread, settle, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
+  const { api, rawStore, fullStore, store, byHost, view, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, handoverId, handoverAll, openHandover, openSettings, setTracker, sectionOpen, query, setQuery, help, searchRef, expanded, setExpanded, theme, inText, toolDetailsOn, phone, cmds, toast, nav, selecting, setSelecting, pushSt, canInstall, setCanInstall, env, pushReason, now, setProjectFilter, settingsAt, setSettingsAt, pickIds, filterId, searchList, quietHits, sec, filterView, gate, gatedThread, setArrival, arrivedHere, rows, guest, viewThread, navGo, navReplace, navBack, earlier, loadEarlier, decision, card, answers, decisionBusy, onCard, openThread, closePeek, closeThread, settle, settleAll, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, answerField, winW, listOn, toggleList, toggleSection, nameSection, sectionUsed, hideShown, jump, send, projectActions, folderPicker, confirmHost, mergeHost, hostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme, pwaControls, settingsFor, phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
 
   // V0.cold-threads-client: the thread the owner opened, read whole when its host sent it cold (its row only). The phone
   // opens it from its nav, the desktop from its view; one hook, so both fronts draw the same whole thread.
@@ -227,7 +227,7 @@ function App() {
           searchable={searchList}
           onQuery={setQuery}
           onToggle={toggleSection}
-          onSettleMerged={settleMerged}
+          onSettleAll={settleAll}
           autoHideAt={hideShown}
           onSectionActivity={sectionUsed}
           // V0.refresh-2026: the pane fades to the thread the owner picked; the one already open does not fade again

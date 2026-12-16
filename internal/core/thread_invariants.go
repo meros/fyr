@@ -771,8 +771,8 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 		probs = append(probs, fmt.Sprintf("state=%q in section=%q (want %q)", a.State, a.Section, want))
 	}
 
-	// 2. Group validity (V0.row-group-code).
-	validGroup := a.Group == GroupAnswer || a.Group == GroupApprove || a.Group == GroupUnblock
+	// 2. Group validity (V0.row-group-code, V0.settle-subgroup).
+	validGroup := a.Group == GroupAnswer || a.Group == GroupApprove || a.Group == GroupUnblock || a.Group == GroupSettle
 	if a.Section == NeedsYou && !validGroup {
 		probs = append(probs, fmt.Sprintf("NeedsYou state=%s has invalid group=%q", a.State, a.Group))
 	}

@@ -71,7 +71,7 @@ export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "f
   // V0.app-shell-tidy: settle, archive and snooze leave the open thread once the host took them, as on the desktop.
   const phoneActions: PhoneActions = {
     settle: (ids, bulk, unreadKept) =>
-      void leaveAfterHost(bulk ? settleBulk(ids, { unreadKept }) : cmds.took("thread.settle", ids, undefined, ids.length === 1 ? settleRun(store.threads[ids[0]]) : undefined), leaveOpenThread),
+      leaveAfterHost(bulk ? settleBulk(ids, { unreadKept }) : cmds.took("thread.settle", ids, undefined, ids.length === 1 ? settleRun(store.threads[ids[0]]) : undefined), leaveOpenThread),
     settleWhenDone,
     archive: (ids) => void leaveAfterHost(cmds.took("thread.archive", ids), leaveOpenThread),
     snooze: (c) => void leaveAfterHost(cmds.took(c.action, c.ids, c.args), leaveOpenThread),

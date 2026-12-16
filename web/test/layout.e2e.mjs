@@ -9271,6 +9271,72 @@ section('V0.phone-ergonomics', async (h) => {
   }
 });
 
+// V0.settle-subgroup: Seen has no "Settle merged" button; Your move orders Answer -> Approve -> Unblock -> Settle;
+// the Settle sub-group header shows "Settle all" on desktop and phone (>= 44 px touch target), settles only the Settle
+// sub-group via settleBulk (V0.162: keeps pinned threads, toast names count, Undo works), and leaves other groups alone.
+section('V0.settle-subgroup', async (h) => {
+  const { send, evaluate, waitFor, settle, navigate, tapCenter, openScreen } = h;
+  try {
+    // Desktop
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&settle=pin`, "!!document.querySelector('#sec-needs [data-mk=\"gh:Settle\"] [data-action=settle-all]')");
+    await settle();
+    const desk = await evaluate(`(() => {
+      const seenHasMergedBtn = [...document.querySelectorAll('#sec-seen .sec button')].some((b) => /Settle merged/i.test(b.textContent ?? ''));
+      const heads = [...document.querySelectorAll('#sec-needs .ngh')].map((el) => el.dataset.mk?.replace(/^gh:/, ''));
+      const btn = document.querySelector('#sec-needs [data-mk="gh:Settle"] [data-action=settle-all]');
+      const otherBtns = [...document.querySelectorAll('#sec-needs .ngh:not([data-mk="gh:Settle"]) button')].length;
+      return { seenHasMergedBtn, heads, btnText: btn?.textContent?.trim() ?? '', otherBtns };
+    })()`);
+    check(!desk.seenHasMergedBtn, `V0.settle-subgroup desktop: Seen still shows Settle merged (${JSON.stringify(desk)})`);
+    check(JSON.stringify(desk.heads) === JSON.stringify(["Answer", "Approve", "Unblock", "Settle"]), `V0.settle-subgroup desktop: wrong group order (${JSON.stringify(desk.heads)})`);
+    check(desk.btnText === "Settle all" && desk.otherBtns === 0, `V0.settle-subgroup desktop: Settle all button mismatch (${JSON.stringify(desk)})`);
+    await evaluate(`document.querySelector('#sec-needs [data-mk="gh:Settle"] [data-action=settle-all]').click()`);
+    await waitFor(`/Settled 2 threads; 1 pinned thread kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { what: "desktop Settle all toast" });
+    await waitFor(`!document.querySelector('#sec-needs [data-mk="gh:Settle"]')`, { what: "desktop Settle sub-group empties" });
+    const afterDesk = await evaluate(`({
+      answer: !!document.querySelector('#sec-needs [data-id=t_lasso]'),
+      approve: !!document.querySelector('#sec-needs [data-id=t_run_app]'),
+      unblock: !!document.querySelector('#sec-needs [data-id=t_e2e]'),
+      pinnedKept: !!document.querySelector('#sec-pinned [data-id=t_settle_pin]'),
+      seenKept: !!document.querySelector('#sec-seen [data-id=t_poly]'),
+      hasUndo: [...document.querySelectorAll('.toast button')].some((b) => /Undo/i.test(b.textContent ?? '')),
+    })`);
+    check(afterDesk.answer && afterDesk.approve && afterDesk.unblock && afterDesk.pinnedKept && afterDesk.seenKept && afterDesk.hasUndo, `V0.settle-subgroup desktop: Settle all affected wrong threads or lacked Undo (${JSON.stringify(afterDesk)})`);
+    await evaluate(`[...document.querySelectorAll('.toast button')].find((b) => /Undo/i.test(b.textContent ?? '')).click()`);
+    await waitFor(`(window.__fyrCommands ?? []).filter((c) => c.action === 'thread.unsettle').length === 2`, { what: "desktop Settle all Undo sends unsettle" });
+
+    // Phone
+    await openScreen({ url: `?mock=rail&settle=pin`, ready: `!!document.querySelector('#m-sec-needs [data-mk="gh:Settle"] [data-action=settle-all]')` }, 390, 844);
+    await settle();
+    const ph = await evaluate(`(() => {
+      const seenHasMergedBtn = [...document.querySelectorAll('#m-sec-seen .m-sec button')].some((b) => /Settle merged/i.test(b.textContent ?? ''));
+      const heads = [...document.querySelectorAll('#m-sec-needs .ngh')].map((el) => el.dataset.mk?.replace(/^gh:/, ''));
+      const btn = document.querySelector('#m-sec-needs [data-mk="gh:Settle"] [data-action=settle-all]');
+      const rect = btn?.getBoundingClientRect();
+      return { seenHasMergedBtn, heads, btnText: btn?.textContent?.trim() ?? '', h: rect ? Math.round(rect.height) : 0 };
+    })()`);
+    check(!ph.seenHasMergedBtn, `V0.settle-subgroup phone: Seen still shows Settle merged (${JSON.stringify(ph)})`);
+    check(JSON.stringify(ph.heads) === JSON.stringify(["Answer", "Approve", "Unblock", "Settle"]), `V0.settle-subgroup phone: wrong group order (${JSON.stringify(ph.heads)})`);
+    check(ph.btnText === "Settle all" && ph.h >= 44, `V0.settle-subgroup phone: Settle all button missing or < 44px (${JSON.stringify(ph)})`);
+    await evaluate(`document.querySelector('#m-sec-needs [data-mk="gh:Settle"] [data-action=settle-all]').scrollIntoView({ block: 'center' })`);
+    await settle();
+    await tapCenter('#m-sec-needs [data-mk="gh:Settle"] [data-action=settle-all]', `/Settled 2 threads; 1 pinned thread kept/.test(document.querySelector('.m-toast')?.textContent ?? '')`);
+    await waitFor(`!document.querySelector('#m-sec-needs [data-mk="gh:Settle"]')`, { what: "phone Settle sub-group empties" });
+    const afterPh = await evaluate(`({
+      answer: !!document.querySelector('#m-sec-needs [data-id=t_lasso]'),
+      approve: !!document.querySelector('#m-sec-needs [data-id=t_run_app]'),
+      unblock: !!document.querySelector('#m-sec-needs [data-id=t_e2e]'),
+      pinnedKept: !!document.querySelector('#m-sec-pinned [data-id=t_settle_pin]'),
+      seenKept: !!document.querySelector('#m-sec-seen [data-id=t_poly]'),
+    })`);
+    check(afterPh.answer && afterPh.approve && afterPh.unblock && afterPh.pinnedKept && afterPh.seenKept, `V0.settle-subgroup phone: Settle all affected wrong threads (${JSON.stringify(afterPh)})`);
+  } catch (e) {
+    failures.push(`V0.settle-subgroup: ${e.message}`);
+  }
+});
+
 // Start the longest jobs first (LPT): V0.196 waits 10 real seconds for the auto-close clock, so starting it at t=0
 // hides it behind the rest of the pool instead of stretching the tail.
 const slowFirst = /^(V0\.196 auto-close|V0\.118 .* done|V0\.127 |V0\.189|V0\.184 |V0\.31 |V0\.169 |V0\.dialogs-review|V0\.137|V0\.reorder-one)/;

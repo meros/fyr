@@ -190,8 +190,8 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		moving(ClaimMerging, Waiting, s)
 	}
 	if t.SettleAsk != nil {
-		// V0.settle-offer-your-move: the agent offers to settle.
-		yours(ClaimSettleOffer, Blocked, GroupApprove, SettleOfferText(t.SettleAsk), "Settle", settleWhy(t.SettleAsk))
+		// V0.settle-offer-your-move, V0.settle-subgroup: the agent offers to settle.
+		yours(ClaimSettleOffer, Blocked, GroupSettle, SettleOfferText(t.SettleAsk), "Settle", settleWhy(t.SettleAsk))
 	}
 	if r := ciWait(t); r != "" {
 		// V0.ci-wait-moves: CI the thread waits on.
