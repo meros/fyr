@@ -1,5 +1,5 @@
 // Pure state store: reducer functions over the API DTOs. No I/O, no clock reads (time is passed in).
-import { needsGroupRank } from "./rows.ts";
+import { needsGroup, needsGroupRank } from "./rows.ts";
 import { linkProjects, orderProjects } from "./projects.ts";
 import type { QueueEntry } from "./slot-queue.ts";
 import type { HostInfo } from "./hosts.ts";
@@ -505,11 +505,17 @@ export function isPinned(t: Thread): boolean {
   return !!t.pinnedAt;
 }
 
-/** V0.162: the Seen threads whose PR has merged and that can settle (a pinned one is listed so the bulk settle counts
- *  it, and left out of the settle). `any` says whether the "Settle merged" button shows. One rule for both fronts. */
-export function mergedToSettle(seen: readonly Thread[]): { ids: string[]; any: boolean } {
-  const merged = seen.filter((t) => t.pr?.state === "MERGED" && (isPinned(t) || isAvailable(t, "thread.settle")));
-  return { ids: merged.map((t) => t.id), any: merged.some((t) => !isPinned(t)) };
+/** V0.settle-subgroup, V0.162: the Your move -> Settle threads that can settle (a pinned one is listed so the bulk
+ *  settle counts it, and left out of the settle). `any` says whether the "Settle all" button shows on the Settle
+ *  sub-group header. One rule for both fronts. */
+export function settleGroupToSettle(needs: readonly Thread[]): { ids: string[]; any: boolean } {
+  const group = needs.filter(
+    (t) =>
+      t.attention.section === "needs" &&
+      needsGroup(t) === "settle" &&
+      (isPinned(t) || (!t.running && isAvailable(t, "thread.settle"))),
+  );
+  return { ids: group.map((t) => t.id), any: group.some((t) => !isPinned(t)) };
 }
 
 /** A section's rows under the pinned block: the section without its pinned threads. */
@@ -629,10 +635,10 @@ export function recordUndo(kind: UndoKind, threadIds: string[], now: number, lab
   return { kind, threadIds, at: now, label: label ?? (n === 1 ? verb : `${verb} ${n} threads`) };
 }
 
-/** V0.162: a bulk settle (⇧E, Settle merged, the phone's Settle N) takes the threads that can settle and leaves the
- * pinned ones out: no settle, no unpin. `kept` counts the pinned threads it left. V0.189: a `sweep` (⇧E on a section) also
- * leaves Unread out, what the owner has not read is not swept away (`unread` counts them); threads the owner picked one
- * by one are their explicit choice and settle even when unread. */
+/** V0.162, V0.settle-subgroup: a bulk settle (⇧E, Settle all, the phone's Settle N) takes the threads that can settle
+ *  and leaves the pinned ones out: no settle, no unpin. `kept` counts the pinned threads it left. V0.189: a `sweep` (⇧E
+ *  on a section) also leaves Unread out, what the owner has not read is not swept away (`unread` counts them); threads
+ *  the owner picked one by one are their explicit choice and settle even when unread. */
 export function bulkSettle(threads: Thread[], sweep = false): { ids: string[]; kept: number; unread: number; running: number } {
   const ids: string[] = [];
   let kept = 0;

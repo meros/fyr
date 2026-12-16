@@ -13,11 +13,11 @@ import { InvariantCards } from "./invariants-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
-import { DESKTOP_LOOK, HideClock, NeedsGroupHead, NeedsRowBody, OneRowBody, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
+import { DESKTOP_LOOK, HideClock, NeedsGroupHead, NeedsRowBody, OneRowBody, PIN_ICON, SectionTitle, SettleAllButton, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { drawnRows, type Guest, type GuestWhy } from "./selection.ts";
-import { SECTIONS, connLabel, connWords, isOpen, mergedToSettle, unpinned, type Conn, type SectionKey, type Sections } from "./store.ts";
+import { SECTIONS, connLabel, connWords, isOpen, settleGroupToSettle, unpinned, type Conn, type SectionKey, type Sections } from "./store.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
 import { snoozedHint } from "./snooze.ts";
@@ -197,9 +197,9 @@ interface InboxProps {
   onQuery(q: string): void;
   onClick(id: string): void;
   onToggle(k: SectionKey): void;
-  /** The Seen header's "Settle merged" (the phone has the same button): these ids, merged and settleable. ⇧E settles the
-   *  whole section instead, which is the keyboard's sweep; the button is the narrower, pointer-first choice. */
-  onSettleMerged?(ids: string[]): unknown;
+  /** V0.settle-subgroup: the Your move -> Settle sub-group header's "Settle all" (the phone has the same button):
+   *  these ids, the threads in that Settle sub-group. ⇧E still settles the marked row's whole section. */
+  onSettleAll?(ids: string[]): unknown;
   onExpand(k: SectionKey): void;
   onNew(): void;
   onFocusZone(): void;
@@ -222,7 +222,6 @@ export function Inbox(p: InboxProps) {
   const queue = useSlotQueue();
   // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
   const [ordering, setOrdering] = useState(false);
-  const [settlingMerged, setSettlingMerged] = useState(false);
   // The mode ends when no queued thread is left to draw, so a later queue never opens it by itself (V0.no-interrupt).
   const anyQueued = queuedRows(queue, p.rows.working).length > 0;
   useEffect(() => {
@@ -291,7 +290,7 @@ export function Inbox(p: InboxProps) {
           const reorder = s.key === "working" && open && (ord || canReorder(queue, p.rows.working));
           const shown = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, p.guest);
           const hint = sectionHint(s.key, list, p.now);
-          const settleMerged = s.key === "seen" ? mergedToSettle(p.sec.seen) : { ids: [], any: false };
+          const settleOffers = s.key === "needs" ? settleGroupToSettle(p.sec.needs) : { ids: [], any: false };
           const heads = s.key === "needs" ? needsHeads(shown) : {};
           const hideAt = open ? p.autoHideAt?.[s.key] : undefined;
           return (
@@ -301,23 +300,6 @@ export function Inbox(p: InboxProps) {
                 {hideAt !== undefined && <HideClock at={hideAt} />}
                 {/* the reorder button takes the hint's room, as on the phone, so the section's name is not cut */}
                 {hint && !reorder && <span class="h ell">{hint}</span>}
-                {s.key === "seen" && settleMerged.any && p.onSettleMerged && (
-                  <Button
-                    size="xs"
-                    class="sbtn"
-                    loading={settlingMerged}
-                    disabled={settlingMerged}
-                    title="Settle the threads whose PR has merged"
-                    onClick={(e) => {
-                      e.stopPropagation(); // the header toggles its section
-                      if (settlingMerged) return;
-                      setSettlingMerged(true);
-                      void Promise.resolve(p.onSettleMerged?.(settleMerged.ids)).finally(() => setSettlingMerged(false));
-                    }}
-                  >
-                    {settlingMerged ? "Settling…" : "Settle merged"}
-                  </Button>
-                )}
                 {reorder && (
                   <Button
                     size="xs"
@@ -348,7 +330,16 @@ export function Inbox(p: InboxProps) {
               {shown.map((t) =>
                 s.key === "needs" ? (
                   <Fragment key={t.id}>
-                    {heads[t.id] && <NeedsGroupHead label={heads[t.id]} />}
+                    {heads[t.id] && (
+                      <NeedsGroupHead
+                        label={heads[t.id]}
+                        action={
+                          heads[t.id] === "Settle" && settleOffers.any && p.onSettleAll ? (
+                            <SettleAllButton onSettle={() => p.onSettleAll?.(settleOffers.ids)} />
+                          ) : undefined
+                        }
+                      />
+                    )}
                     <NeedsRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
                   </Fragment>
                 ) : (

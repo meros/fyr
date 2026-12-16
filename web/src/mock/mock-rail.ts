@@ -19,6 +19,8 @@ export const MOCK_JUMPS = mockParam("jumps") === "1";
 // agent said three things, CI turned red on one PR and another merged.
 const MOCK_SINCE = mockParam("since") === "1";
 const MOCK_ROOTPROMPT = mockParam("rootprompt") === "no";
+// V0.settle-subgroup: ?settle=1 adds an Approve run request and two Settle offers (?settle=pin adds a pinned Settle offer too).
+const MOCK_SETTLE = mockParam("settle");
 
 // V0.35: a table that squeezed on the phone (a commit column, long change text).
 const TRIAGE_TABLE =
@@ -115,6 +117,39 @@ export function railFixture(now: number): Fixture {
       unavailable: { "thread.retry": "The last run did not fail", "thread.markUnseen": "A run is going" },
     }),
   );
+  // V0.settle-subgroup: ?settle=1 / ?settle=pin puts Approve and Settle sub-groups in Your move alongside Answer and Unblock.
+  if (MOCK_SETTLE === "1" || MOCK_SETTLE === "pin") {
+    threads.push(
+      base("t_run_app", "Deploy staging build", now, 12, {
+        project: "acme/ops",
+        attention: { state: "blocked", section: "needs", reason: "Run: Deploy staging", group: "approve", word: "Run", subject: "Deploy staging" },
+        unavailable: quiet,
+      }),
+      base("t_settle1", "Clean up feature flags", now, 4, {
+        project: "acme/web",
+        attention: { state: "blocked", section: "needs", reason: "Settle: PR #1204 merged", group: "settle", word: "Settle", subject: "PR #1204 merged" },
+        settleAsk: { at: min(4), why: "PR #1204 merged" },
+        unavailable: quiet,
+      }),
+      base("t_settle2", "Update cache TTL docs", now, 6, {
+        project: "acme/api",
+        attention: { state: "blocked", section: "needs", reason: "Settle: PR #1205 merged", group: "settle", word: "Settle", subject: "PR #1205 merged" },
+        settleAsk: { at: min(6), why: "PR #1205 merged" },
+        unavailable: quiet,
+      }),
+    );
+    if (MOCK_SETTLE === "pin") {
+      threads.push(
+        base("t_settle_pin", "Keep release checklist", now, 8, {
+          project: "acme/ops",
+          pinnedAt: min(10),
+          attention: { state: "blocked", section: "needs", reason: "Settle: the agent is done", group: "settle", word: "Settle", subject: "the agent is done" },
+          settleAsk: { at: min(8) },
+          unavailable: quiet,
+        }),
+      );
+    }
+  }
   // V0.header-one-block: a thread with a long title (the header test opens it).
   if (MOCK_LONGTITLE)
     threads.push(

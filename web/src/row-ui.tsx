@@ -2,7 +2,8 @@
 // Each front adds only its wrapper (selection, swipes); the phone sets its own sizes in phone.css.
 
 import type { ComponentChildren } from "preact";
-import { useContext, useMemo } from "preact/hooks";
+import { useContext, useMemo, useState } from "preact/hooks";
+import { Button } from "./ui/index.ts";
 import type { Change, ChangeNeed, Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
@@ -105,12 +106,37 @@ export function SectionTitle(p: { label: string; icon: ComponentChildren; n: num
 }
 
 /** V0.186: a section header's toggle on both fronts, the only thing that folds a section from its header. */
-/** V0.your-move: the label over a group of Your move, on both fronts. */
-export function NeedsGroupHead({ label }: { label: string }) {
+/** V0.your-move, V0.settle-subgroup: the label over a group of Your move, on both fronts. */
+export function NeedsGroupHead({ label, action }: { label: string; action?: ComponentChildren }) {
   return (
-    <div class="ngh" data-mk={`gh:${label}`}>
-      {label}
+    <div class={`ngh${action ? " hasbtn" : ""}`} data-mk={`gh:${label}`}>
+      {action ? <span>{label}</span> : label}
+      {action}
     </div>
+  );
+}
+
+/** V0.settle-subgroup: one-click "Settle all" on the Settle sub-group header in Your move, shared by desktop and
+ *  phone. Difference: the phone uses size="sm" and m-sbtn for a 44 px touch target vs desktop's compact 24 px sbtn. */
+export function SettleAllButton({ phone, onSettle }: { phone?: boolean; onSettle(): unknown }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      size={phone ? "sm" : "xs"}
+      class={phone ? "m-sbtn" : "sbtn"}
+      data-action="settle-all"
+      loading={busy}
+      disabled={busy}
+      title="Settle every thread in this Settle group"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (busy) return;
+        setBusy(true);
+        void Promise.resolve(onSettle()).finally(() => setBusy(false));
+      }}
+    >
+      {busy ? "Settling…" : "Settle all"}
+    </Button>
   );
 }
 
