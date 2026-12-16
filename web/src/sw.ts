@@ -6,6 +6,7 @@
 // - Shows pushes and opens the thread on a tap.
 
 import { parsePayload, notificationOptions, openTargets } from "./push.ts";
+import { networkFirst } from "./sw-fetch.ts";
 
 declare const __BUILD_ID__: string;
 declare const __PRECACHE__: string[];
@@ -66,28 +67,13 @@ sw.addEventListener("message", (e: MessageEvent) => {
   if (e.data && e.data.type === "skipWaiting") void sw.skipWaiting();
 });
 
-/** Bound flaky mobile ("lie-fi") shell fetches when a precached copy is ready. */
-const NETWORK_TIMEOUT_MS = 3500;
+// V0.sw-navigate-fetch: pass req straight to fetch(req) with no RequestInit so navigate requests
+// keep Sec-Fetch-Mode: navigate and Sec-Fetch-Dest: document.
+const fetchUnmodified = (req: Request) => fetch(req);
 
-async function networkFirst(req: Request, fallbackPath?: string): Promise<Response> {
+async function fromNetworkFirst(req: Request, fallbackPath?: string): Promise<Response> {
   const cache = await caches.open(CACHE);
-  const hit = (await cache.match(req, { ignoreSearch: !!fallbackPath })) ?? (fallbackPath ? await cache.match(fallbackPath) : undefined);
-  const ac = hit && typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = ac ? setTimeout(() => ac.abort(), NETWORK_TIMEOUT_MS) : null;
-  try {
-    const res = await fetch(req, ac ? { signal: ac.signal } : undefined);
-    if (res.ok && res.type === "basic") {
-      // A navigation refreshes the cached shell page; other requests refresh themselves.
-      if (!fallbackPath) void cache.put(req, res.clone());
-      else if (/^\/(index\.html)?$/.test(new URL(req.url).pathname)) void cache.put(fallbackPath, res.clone());
-    }
-    return res;
-  } catch (err) {
-    if (hit) return hit;
-    throw err;
-  } finally {
-    if (timer !== null) clearTimeout(timer);
-  }
+  return networkFirst(req, cache, fetchUnmodified, fallbackPath);
 }
 
 async function cacheFirst(req: Request): Promise<Response> {
@@ -105,10 +91,10 @@ sw.addEventListener("fetch", (e: FetchEvt) => {
   const url = new URL(req.url);
   if (url.origin !== sw.location.origin || isPrivate(url.pathname)) return; // straight to the network
   if (req.mode === "navigate") {
-    e.respondWith(networkFirst(req, "/index.html"));
+    e.respondWith(fromNetworkFirst(req, "/index.html"));
     return;
   }
-  e.respondWith(isImmutable(url.pathname) ? cacheFirst(req) : networkFirst(req));
+  e.respondWith(isImmutable(url.pathname) ? cacheFirst(req) : fromNetworkFirst(req));
 });
 
 sw.addEventListener("push", (e: PushEvt) => {
