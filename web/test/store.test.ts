@@ -318,14 +318,20 @@ test("a bulk settle leaves pinned threads out and counts them", () => {
 });
 
 
-test("mergedToSettle: the one rule of both fronts' Settle merged button", async () => {
-  const { mergedToSettle } = await import("../src/store.ts");
-  const { thread } = await import("./helpers.ts");
-  const pr = (state: string) => ({ url: "u", number: 1, state }) as never;
-  const merged = thread("m", "seen", "seen", { pr: pr("MERGED") });
-  const open = thread("o", "seen", "seen", { pr: pr("OPEN") });
-  const pinned = thread("p", "seen", "seen", { pr: pr("MERGED"), pinnedAt: "2026-01-01T00:00:00Z" });
-  assert.deepEqual(mergedToSettle([open, merged, pinned]), { ids: ["m", "p"], any: true });
-  assert.deepEqual(mergedToSettle([open, pinned]), { ids: ["p"], any: false }); // a pinned one alone offers no button
-  assert.deepEqual(mergedToSettle([open]), { ids: [], any: false });
+test("V0.settle-subgroup: settleGroupToSettle selects only the Settle sub-group and mergedToSettle is gone", async () => {
+  const store = (await import("../src/store.ts")) as Record<string, unknown>;
+  assert.equal("mergedToSettle" in store, false, "mergedToSettle must be removed");
+  const settleGroupToSettle = store.settleGroupToSettle as (needs: readonly import("../src/types.ts").Thread[]) => { ids: string[]; any: boolean };
+  const { needsThread, thread } = await import("./helpers.ts");
+  const offer = needsThread("s1", "blocked", "settle");
+  const offer2 = needsThread("s2", "blocked", "settle");
+  const pinned = needsThread("sp", "blocked", "settle", { pinnedAt: "2026-01-01T00:00:00Z" });
+  const offline = needsThread("so", "blocked", "settle", { unavailable: { "thread.settle": "host offline" } });
+  const answer = needsThread("a1", "asking", "answer");
+  const approve = needsThread("p1", "blocked", "approve");
+  const unblock = needsThread("u1", "failed", "unblock");
+  const seenMerged = thread("m1", "seen", "seen", { pr: { url: "u", number: 1, state: "MERGED" } as never });
+  assert.deepEqual(settleGroupToSettle([answer, approve, unblock, seenMerged, offer, offer2, pinned, offline]), { ids: ["s1", "s2", "sp"], any: true });
+  assert.deepEqual(settleGroupToSettle([answer, approve, unblock, pinned, offline]), { ids: ["sp"], any: false }); // a pinned or unavailable one alone offers no button
+  assert.deepEqual(settleGroupToSettle([answer, approve, unblock, seenMerged]), { ids: [], any: false });
 });

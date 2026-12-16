@@ -109,8 +109,8 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
     return leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);
   };
 
-  /** The Seen header's "Settle merged" (the phone's button too): only the threads whose PR merged. */
-  const settleMerged = (ids: string[]) => leaveAfterHost(settleBulk(ids), leaveGone);
+  /** V0.settle-subgroup: the Your move -> Settle sub-group header's "Settle all" (the phone's button too). */
+  const settleAll = (ids: string[]) => leaveAfterHost(settleBulk(ids), leaveGone);
 
   const archive = (ids: string[]) => {
     setPicked(new Set());
@@ -143,5 +143,5 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
   };
 
 
-  return { deskAtRef, openThread, closePeek, closeThread, target, settle, settleWhenDone, settleBulk, settleGroup, settleMerged, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, markUnseen };
+  return { deskAtRef, openThread, closePeek, closeThread, target, settle, settleWhenDone, settleBulk, settleGroup, settleAll, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, markUnseen };
 }

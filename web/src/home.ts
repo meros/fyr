@@ -29,7 +29,7 @@ export interface HomeMove {
   verb: string;
 }
 
-/** The threads whose move it is, in Your move's order: the group (Answer, Approve, Unblock), then
+/** The threads whose move it is, in Your move's order: the group (Answer, Approve, Unblock, Settle), then
  *  the newest activity. Pinned ones included: a pin does not make a question go away. */
 export function homeNeeds(threads: Thread[]): Thread[] {
   const seen = new Set<string>();

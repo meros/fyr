@@ -24,6 +24,7 @@ test("V0.row-group-code: a row lands in the group the host's code names, whateve
   assert.equal(needsGroup(coded("f", "approve", "Execute: rebuild")), "approve", "a reworded run request stays in Approve");
   assert.equal(needsGroup(coded("g", "unblock", "Run: looks like a run request")), "unblock", "the words never move a row");
   assert.equal(needsGroup(thread("h", "failed", "needs", { attention: { state: "failed", section: "needs", reason: "boom", group: "unblock" } })), "unblock");
+  assert.equal(needsGroup(coded("s", "settle", "Settle: PR #12 merged")), "settle", "V0.settle-subgroup: settle offers land in Settle");
   assert.equal(needsGroup(coded("i", "later" as NeedsCode, "x")), "unblock", "a code this front does not know is Unblock");
 });
 
@@ -33,16 +34,17 @@ test("V0.old-routes-end: a row without a group code (a host older than V0.row-gr
   assert.equal(needsGroup(blocked("e", "PR: Ready", { changes: [need("ready")] })), "unblock");
 });
 
-test("V0.your-move: rows sort by group and each group is labelled once", () => {
+test("V0.your-move, V0.settle-subgroup: rows sort Answer -> Approve -> Unblock -> Settle and each group is labelled once", () => {
   const ts = [
+    thread("offer", "blocked", "needs", { attention: { state: "blocked", section: "needs", reason: "Settle: done", group: "settle", word: "Settle", subject: "done" } }),
     thread("fail", "failed", "needs", { attention: { state: "failed", section: "needs", group: "unblock" } }),
     thread("merge", "asking", "needs", { attention: { state: "asking", section: "needs", group: "approve" }, decisions: [merge] }),
     thread("q1", "asking", "needs", { attention: { state: "asking", section: "needs", group: "answer" }, decisions: [ask], activityAt: "2026-11-18T10:00:00Z" }),
     thread("q2", "asking", "needs", { attention: { state: "asking", section: "needs", group: "answer" }, decisions: [ask], activityAt: "2026-11-18T09:00:00Z" }),
   ];
   const rows = sections(Object.fromEntries(ts.map((t) => [t.id, t]))).needs;
-  assert.deepEqual(rows.map((t) => t.id), ["q2", "q1", "merge", "fail"]);
-  assert.deepEqual(needsHeads(rows), { q2: "Answer", merge: "Approve", fail: "Unblock" });
+  assert.deepEqual(rows.map((t) => t.id), ["q2", "q1", "merge", "fail", "offer"]);
+  assert.deepEqual(needsHeads(rows), { q2: "Answer", merge: "Approve", fail: "Unblock", offer: "Settle" });
 });
 
 test("V0.your-move: a row that left Your move and keeps its place starts no group", () => {

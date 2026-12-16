@@ -39,9 +39,10 @@ type Attention struct {
 	State   State   `json:"state"`
 	Section Section `json:"section"`
 	Reason  string  `json:"reason,omitempty"`
-	// Group is the owner's move in Needs you (V0.row-group-code, #454):
-	// GroupAnswer, GroupApprove or GroupUnblock, set only in that section.
-	// Clients group by it and never by the words of Reason.
+	// Group is the owner's move in Needs you (V0.row-group-code, #454,
+	// V0.settle-subgroup): GroupAnswer, GroupApprove, GroupUnblock or
+	// GroupSettle, set only in that section. Clients group by it and never by
+	// the words of Reason.
 	Group Group `json:"group,omitempty"`
 	// Word and Subject are the two parts of a Reason "<a>: <b>" that a row
 	// splits: Word goes in the state's place ("Run", "Settle", "Merge"),
@@ -62,11 +63,13 @@ const (
 	// GroupAnswer: a question to answer.
 	GroupAnswer Group = "answer"
 	// GroupApprove: something to say yes to: a tool approval, an effect, a
-	// command to run, a settle offer, a ready PR.
+	// command to run, a ready PR.
 	GroupApprove Group = "approve"
 	// GroupUnblock: something broken: a failure, an agent not responding,
 	// a change stopped on a failure.
 	GroupUnblock Group = "unblock"
+	// GroupSettle: an agent's offer to settle a finished thread (V0.settle-subgroup).
+	GroupSettle Group = "settle"
 )
 
 // ComputeWith returns the attention of t for the user who owns v at time now.

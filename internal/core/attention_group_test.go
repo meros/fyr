@@ -49,7 +49,8 @@ func TestAttentionGroupCodes(t *testing.T) {
 
 	settle := &Thread{ID: "t", SettleAsk: &SettleAsk{At: at(1)}}
 	a = Compute(settle, v, at(10))
-	check("a settle offer", a, want{Blocked, GroupApprove, "Settle", "the agent is done"})
+	// V0.settle-subgroup: explicit settle offers get their own Settle group.
+	check("a settle offer", a, want{Blocked, GroupSettle, "Settle", "the agent is done"})
 	if a.Reason != "Settle: the agent is done" {
 		t.Fatalf("settle reason %q", a.Reason)
 	}
