@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -79,11 +80,18 @@ func armThenOnLand(t *Thread, now time.Time) []Event {
 			}
 			bound := now.Add(ThenBound)
 			name := changeName(c)
+			whens := []When{
+				When{Kind: WhenCondition, Change: c.ID, Type: w.Type, Status: CondOK},
+				When{Kind: WhenCondition, Change: c.ID, Type: w.Type, Status: CondFail},
+				When{Kind: WhenAt, At: &bound}}
+			if w.Type != CondDeploy {
+				// V0.then-stage-live: live has passed every stage, so a
+				// repo that never reports this one does not hold the
+				// agent for the hour.
+				whens = append(whens, When{Kind: WhenReached, Change: c.ID, Phase: PhaseLive})
+			}
 			r := Rule{ID: thenRuleID(c.ID), About: c.ID, Purpose: PurposeWatch, CreatedBy: ByAgent, After: AfterDisarm,
-				When: Any(
-					When{Kind: WhenCondition, Change: c.ID, Type: w.Type, Status: CondOK},
-					When{Kind: WhenCondition, Change: c.ID, Type: w.Type, Status: CondFail},
-					When{Kind: WhenAt, At: &bound}),
+				When: Any(whens...),
 				Then: Then{Kind: KindRuleNotify, Args: map[string]any{"note": fmt.Sprintf(
 					"%s reached %s, failed there, or did not within %s of its merge; read its %s condition with change_list and do your check on %s",
 					name, w.Stage, durText(ThenBound), w.Type, w.Stage)}}}
@@ -94,4 +102,45 @@ func armThenOnLand(t *Thread, now time.Time) []Event {
 		}
 	}
 	return out
+}
+
+// thenLiveUnseen rewrites the note of a then watch whose change went live
+// while its stage was never reported (V0.then-stage-live), before the rules
+// fire on it in the same reduce: the agent learns Fyr did not see the stage.
+func thenLiveUnseen(t *Thread) {
+	for i := range t.Changes {
+		c := &t.Changes[i]
+		if c.Phase != PhaseLive {
+			continue
+		}
+		r := FindRule(t, thenRuleID(c.ID))
+		if r == nil || r.Status != RuleArmed || r.Then.Kind != KindRuleNotify {
+			continue
+		}
+		typ, stage := thenWatchStage(r)
+		if typ == "" || typ == CondDeploy {
+			continue
+		}
+		if k := condition(c, typ); k != nil && (k.Status == CondOK || k.Status == CondFail) {
+			continue
+		}
+		note := fmt.Sprintf("%s went live, and its repo never reported %s, so Fyr did not see that stage; read its conditions with change_list and do your check on live, or on %s if you can reach it", changeName(c), stage, stage)
+		args := map[string]any{}
+		for k, v := range r.Then.Args {
+			args[k] = v
+		}
+		args["note"] = note
+		r.Then.Args = args
+	}
+}
+
+// thenWatchStage is the stage condition a then watch waits for, and the
+// stage's name.
+func thenWatchStage(r *Rule) (CondType, string) {
+	for _, w := range r.When.Any {
+		if w.Kind == WhenCondition && w.Status == CondOK {
+			return w.Type, strings.TrimPrefix(string(w.Type), condDeployPrefix)
+		}
+	}
+	return "", ""
 }

@@ -46,6 +46,8 @@ var afterSteps = []afterStep{
 		func(p *afterPass) { p.events(voidAsks(p.t)...) }},
 	{"unpark", "before the rules: a change that moved since Not now is back before they read its need (V0.84 (3))",
 		func(p *afterPass) { unparkStale(p.t) }},
+	{"then.live", "before the rules: a then watch whose change went live without its stage says so when it fires (V0.then-stage-live)",
+		func(p *afterPass) { thenLiveUnseen(p.t) }},
 	{"rules", "after the facts above: the Rules this Input made true fire now, in the same transaction (#46)",
 		func(p *afterPass) { p.result(EvalRules(p.rec(), p.now)) }},
 	{"quota.continue", "after the rules: a quota wait at its reset + buffer clears the failure and wakes the agent (V0.quota-auto-continue)",
