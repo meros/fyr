@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -297,7 +299,163 @@ var finalStatus sync.Map
 
 type statusRead struct {
 	State, EnvURL, LogURL string
-	at                    time.Time
+	// Checked: a failure or error's run was read for a cancel
+	// (V0.deploy-cancelled-not-failed).
+	Checked bool
+	at      time.Time
+}
+
+// stateCancelled is a failure or error whose Actions run GitHub cancelled,
+// most often because a newer run took the environment's concurrency group
+// (V0.deploy-cancelled-not-failed). Core keeps the change pending.
+const stateCancelled = "cancelled"
+
+// deploymentStatus is the newest status of a deployment, read once it is
+// final. A failure or error is told apart from a cancelled run by one read
+// of the run its log URL names, cached with the status.
+func deploymentStatus(ctx context.Context, gh ghclient.Runner, repo string, id int64) (statusRead, error) {
+	key := fmt.Sprintf("%s#%d", core.RepoKey(repo), id)
+	var st statusRead
+	if v, ok := finalStatus.Load(key); ok && v.(statusRead).valid(nowCache()) {
+		st = v.(statusRead)
+		if st.Checked || (st.State != "failure" && st.State != "error") {
+			return st, nil
+		}
+	} else {
+		out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments/%d/statuses?per_page=1", repo, id))
+		if err != nil {
+			return statusRead{}, err
+		}
+		var sts []struct {
+			State  string `json:"state"`
+			EnvURL string `json:"environment_url"`
+			LogURL string `json:"log_url"`
+			Target string `json:"target_url"`
+		}
+		if err := json.Unmarshal(out, &sts); err != nil {
+			return statusRead{}, fmt.Errorf("deployment statuses: %w", err)
+		}
+		if len(sts) == 0 {
+			return statusRead{}, nil
+		}
+		st = statusRead{State: sts[0].State, EnvURL: sts[0].EnvURL, LogURL: sts[0].LogURL}
+		if st.LogURL == "" {
+			st.LogURL = sts[0].Target
+		}
+		if !finalStates[st.State] {
+			return st, nil
+		}
+	}
+	if st.State == "failure" || st.State == "error" {
+		cancelled, err := runCancelled(ctx, gh, repo, st.LogURL)
+		if err != nil {
+			return statusRead{}, err
+		}
+		if cancelled {
+			st.State = stateCancelled
+		}
+	}
+	st.Checked, st.at = true, nowCache()
+	finalStatus.Store(key, st)
+	saveFinalStatus()
+	return st, nil
+}
+
+var (
+	runURL = regexp.MustCompile(`/actions/runs/(\d+)`)
+	jobURL = regexp.MustCompile(`/(?:runs|job|jobs)/(\d+)`)
+)
+
+// runCancelled reports that the Actions run a deployment's log URL names
+// concluded cancelled: one read when the URL names the run, two when it
+// names only the job. A log elsewhere is not an Actions run: false.
+func runCancelled(ctx context.Context, gh ghclient.Runner, repo, logURL string) (bool, error) {
+	if !strings.Contains(logURL, "github.com/") {
+		return false, nil
+	}
+	run := ""
+	if m := runURL.FindStringSubmatch(logURL); m != nil {
+		run = m[1]
+	} else if m := jobURL.FindStringSubmatch(logURL); m != nil {
+		out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/actions/jobs/%s", repo, m[1]))
+		if err != nil {
+			return false, err
+		}
+		var j struct {
+			RunID int64 `json:"run_id"`
+		}
+		if json.Unmarshal(out, &j) != nil || j.RunID == 0 {
+			return false, nil
+		}
+		run = fmt.Sprint(j.RunID)
+	} else {
+		return false, nil
+	}
+	out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/actions/runs/%s", repo, run))
+	if err != nil {
+		return false, err
+	}
+	var r struct {
+		Conclusion string `json:"conclusion"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		return false, fmt.Errorf("run: %w", err)
+	}
+	return r.Conclusion == "cancelled", nil
+}
+
+// contains caches whether a deployed commit contains a merge commit, by
+// repo, merge and deployed commit: a fact that never changes.
+var contains sync.Map
+
+// laterDeploy decides a cancelled deployment of sha by the newest deployment
+// to its environment: when that one is later, ended and contains sha, its
+// status is the change's, cached as the cancelled one's so nothing more is
+// read for it. Otherwise the change stays cancelled (pending).
+func laterDeploy(ctx context.Context, gh ghclient.Runner, repo, env string, id int64, sha string, st statusRead) (statusRead, error) {
+	out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments?environment=%s&per_page=1", repo, url.QueryEscape(env)))
+	if err != nil {
+		return st, err
+	}
+	var ds []struct {
+		ID  int64  `json:"id"`
+		SHA string `json:"sha"`
+	}
+	if err := json.Unmarshal(out, &ds); err != nil {
+		return st, fmt.Errorf("deployments: %w", err)
+	}
+	if len(ds) == 0 || ds[0].ID <= id {
+		return st, nil
+	}
+	later, err := deploymentStatus(ctx, gh, repo, ds[0].ID)
+	if err != nil || !finalStates[later.State] {
+		return st, err
+	}
+	if ds[0].SHA != sha {
+		ck := core.RepoKey(repo) + "@" + sha + "..." + ds[0].SHA
+		has, ok := contains.Load(ck)
+		if !ok {
+			out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/compare/%s...%s?per_page=1", repo, sha, ds[0].SHA))
+			if err != nil {
+				return st, err
+			}
+			var c struct {
+				Status string `json:"status"`
+			}
+			if err := json.Unmarshal(out, &c); err != nil {
+				return st, fmt.Errorf("compare: %w", err)
+			}
+			has = c.Status == "ahead" || c.Status == "identical"
+			contains.Store(ck, has)
+		}
+		if !has.(bool) {
+			return st, nil
+		}
+	}
+	later.at = nowCache()
+	finalStatus.Store(fmt.Sprintf("%s#%d", core.RepoKey(repo), id), later)
+	saveFinalStatus()
+	return later, nil
 }
 
 // FetchDeployments reads the deployments of a merge commit: the newest per
@@ -345,36 +503,17 @@ func FetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string,
 		}
 		seen[strings.ToLower(d.Env)] = true
 		x := core.Deployment{Env: d.Env, Production: core.IsProduction(d.Env, d.Production), State: "pending"}
-		key := fmt.Sprintf("%s#%d", core.RepoKey(repo), d.ID)
-		if v, ok := finalStatus.Load(key); ok {
-			if st := v.(statusRead); st.valid(nowCache()) {
-				x.State, x.URL, x.LogURL = st.State, st.EnvURL, st.LogURL
-				obs.Deployments = append(obs.Deployments, x)
-				continue
-			}
-		}
-		out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments/%d/statuses?per_page=1", repo, d.ID))
+		st, err := deploymentStatus(ctx, gh, repo, d.ID)
 		if err != nil {
 			return core.DeployObs{}, err
 		}
-		var st []struct {
-			State  string `json:"state"`
-			EnvURL string `json:"environment_url"`
-			LogURL string `json:"log_url"`
-			Target string `json:"target_url"`
-		}
-		if err := json.Unmarshal(out, &st); err != nil {
-			return core.DeployObs{}, fmt.Errorf("deployment statuses: %w", err)
-		}
-		if len(st) > 0 {
-			x.State, x.URL, x.LogURL = st[0].State, st[0].EnvURL, st[0].LogURL
-			if x.LogURL == "" {
-				x.LogURL = st[0].Target
+		if st.State == stateCancelled {
+			if st, err = laterDeploy(ctx, gh, repo, d.Env, d.ID, sha, st); err != nil {
+				return core.DeployObs{}, err
 			}
-			if finalStates[x.State] {
-				finalStatus.Store(key, statusRead{State: x.State, EnvURL: x.URL, LogURL: x.LogURL, at: nowCache()})
-				saveFinalStatus()
-			}
+		}
+		if st.State != "" {
+			x.State, x.URL, x.LogURL = st.State, st.EnvURL, st.LogURL
 		}
 		obs.Deployments = append(obs.Deployments, x)
 	}

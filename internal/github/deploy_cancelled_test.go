@@ -11,9 +11,9 @@ import (
 func TestCancelledRunIsNotAFailure(t *testing.T) {
 	resetDeployCaches()
 	b := &byArgs{out: map[string]string{
-		"repos/o/r/deployments?sha=m1":                   `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
-		"deployments/5/statuses":                         `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
-		"repos/o/r/actions/runs/55":                      `{"id": 55, "status": "completed", "conclusion": "cancelled"}`,
+		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
+		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
+		"repos/o/r/actions/runs/55":                        `{"id": 55, "status": "completed", "conclusion": "cancelled"}`,
 		"repos/o/r/deployments?environment=dev&per_page=1": `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 	}}
 	for i := 0; i < 3; i++ {
@@ -33,12 +33,12 @@ func TestCancelledRunIsNotAFailure(t *testing.T) {
 func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
 	resetDeployCaches()
 	b := &byArgs{out: map[string]string{
-		"repos/o/r/deployments?sha=m1":                   `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
-		"deployments/5/statuses":                         `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
-		"repos/o/r/actions/runs/55":                      `{"conclusion": "cancelled"}`,
+		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
+		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
+		"repos/o/r/actions/runs/55":                        `{"conclusion": "cancelled"}`,
 		"repos/o/r/deployments?environment=dev&per_page=1": `[{"id": 9, "sha": "m2", "environment": "dev"}]`,
-		"deployments/9/statuses":                         `[{"state": "success", "environment_url": "https://dev.example", "log_url": "https://github.com/o/r/actions/runs/77/job/78"}]`,
-		"repos/o/r/compare/m1...m2":                      `{"status": "ahead"}`,
+		"deployments/9/statuses":                           `[{"state": "success", "environment_url": "https://dev.example", "log_url": "https://github.com/o/r/actions/runs/77/job/78"}]`,
+		"repos/o/r/compare/m1...m2":                        `{"status": "ahead"}`,
 	}}
 	for i := 0; i < 3; i++ {
 		d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
@@ -56,12 +56,12 @@ func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
 func TestCancelledLaterDeployWithoutTheChange(t *testing.T) {
 	resetDeployCaches()
 	b := &byArgs{out: map[string]string{
-		"repos/o/r/deployments?sha=m1":                   `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
-		"deployments/5/statuses":                         `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55"}]`,
-		"repos/o/r/actions/runs/55":                      `{"conclusion": "cancelled"}`,
+		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
+		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55"}]`,
+		"repos/o/r/actions/runs/55":                        `{"conclusion": "cancelled"}`,
 		"repos/o/r/deployments?environment=dev&per_page=1": `[{"id": 9, "sha": "r0", "environment": "dev"}]`,
-		"deployments/9/statuses":                         `[{"state": "success"}]`,
-		"repos/o/r/compare/m1...r0":                      `{"status": "behind"}`,
+		"deployments/9/statuses":                           `[{"state": "success"}]`,
+		"repos/o/r/compare/m1...r0":                        `{"status": "behind"}`,
 	}}
 	for i := 0; i < 2; i++ {
 		d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
@@ -100,10 +100,10 @@ func TestFailedRunStaysAFailure(t *testing.T) {
 func TestCancelledRunThroughTheJob(t *testing.T) {
 	resetDeployCaches()
 	b := &byArgs{out: map[string]string{
-		"repos/o/r/deployments?sha=m1":                   `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
-		"deployments/5/statuses":                         `[{"state": "error", "log_url": "https://github.com/o/r/runs/66"}]`,
-		"repos/o/r/actions/jobs/66":                      `{"id": 66, "run_id": 55}`,
-		"repos/o/r/actions/runs/55":                      `{"conclusion": "cancelled"}`,
+		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
+		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/runs/66"}]`,
+		"repos/o/r/actions/jobs/66":                        `{"id": 66, "run_id": 55}`,
+		"repos/o/r/actions/runs/55":                        `{"conclusion": "cancelled"}`,
 		"repos/o/r/deployments?environment=dev&per_page=1": `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 	}}
 	d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)

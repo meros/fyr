@@ -284,5 +284,6 @@ func TestDeployWatchBacksOff(t *testing.T) {
 func resetDeployCaches() {
 	repoDeploys.Range(func(k, _ any) bool { repoDeploys.Delete(k); return true })
 	finalStatus.Range(func(k, _ any) bool { finalStatus.Delete(k); return true })
+	contains.Clear()
 	ghclient.ResetETags()
 }

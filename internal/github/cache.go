@@ -76,6 +76,7 @@ func UseCache(kv kvstore.Table) {
 	defaultBranches.Clear()
 	repoDeploys.Clear()
 	finalStatus.Clear()
+	contains.Clear()
 	if kv == nil {
 		return
 	}
@@ -327,10 +328,12 @@ func saveRepoDeploys() {
 }
 
 type savedStatusRead struct {
-	State  string    `json:"state"`
-	EnvURL string    `json:"envURL,omitempty"`
-	LogURL string    `json:"logURL,omitempty"`
-	At     time.Time `json:"at"`
+	State  string `json:"state"`
+	EnvURL string `json:"envURL,omitempty"`
+	LogURL string `json:"logURL,omitempty"`
+	// Checked: a failure's run was read (V0.deploy-cancelled-not-failed).
+	Checked bool      `json:"checked,omitempty"`
+	At      time.Time `json:"at"`
 }
 
 func (s statusRead) valid(now time.Time) bool {
@@ -347,7 +350,7 @@ func loadFinalStatusLocked(kv kvstore.Table, now time.Time) {
 		return
 	}
 	for k, v := range m {
-		s := statusRead{State: v.State, EnvURL: v.EnvURL, LogURL: v.LogURL, at: v.At}
+		s := statusRead{State: v.State, EnvURL: v.EnvURL, LogURL: v.LogURL, Checked: v.Checked, at: v.At}
 		if s.valid(now) {
 			finalStatus.Store(k, s)
 		}
@@ -372,7 +375,7 @@ func saveFinalStatus() {
 	finalStatus.Range(func(k, v any) bool {
 		s := v.(statusRead)
 		if s.valid(now) {
-			items = append(items, item{k: k.(string), v: savedStatusRead{State: s.State, EnvURL: s.EnvURL, LogURL: s.LogURL, At: s.at}})
+			items = append(items, item{k: k.(string), v: savedStatusRead{State: s.State, EnvURL: s.EnvURL, LogURL: s.LogURL, Checked: s.Checked, At: s.at}})
 		} else {
 			finalStatus.Delete(k)
 		}

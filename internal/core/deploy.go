@@ -22,7 +22,9 @@ type Annotation struct {
 }
 
 // Deployment is the newest deployment of one environment and its newest
-// status: success, inactive, failure, error, or a pending state.
+// status: success, inactive, failure, error, cancelled (its run was
+// cancelled and no later deploy holding the change has ended:
+// V0.deploy-cancelled-not-failed), or a pending state.
 type Deployment struct {
 	Env        string
 	Production bool
@@ -187,6 +189,10 @@ func ChangeDeployObserved(t *Thread, changeID string, d DeployObs, probes bool, 
 				}
 			}
 			setCondition(c, typ, CondFail, "deploy to "+x.Env+" failed", ByObserved, now)
+		case "cancelled":
+			// V0.deploy-cancelled-not-failed: GitHub cancelled the run for
+			// a newer one; the next deploy that holds the change decides.
+			setCondition(c, typ, CondPending, "deploy to "+x.Env+" cancelled for a newer one", ByObserved, now)
 		default:
 			setCondition(c, typ, CondPending, "deploying to "+x.Env, ByObserved, now)
 		}
