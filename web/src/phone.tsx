@@ -20,7 +20,7 @@ import type { HostId } from "./hostid.ts";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
-import { SECTIONS, bannerDeploy, connLabel, connWords, mergedToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
+import { SECTIONS, bannerDeploy, connLabel, connWords, settleGroupToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
 import { MOCK_OK_HOLD } from "./api.ts";
 import type { ThreadCommands } from "./commands.ts";
@@ -59,7 +59,7 @@ import { SetupInboxCard } from "./setup-ui.tsx";
 import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
 import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen, type FilterView } from "./inbox.tsx";
 import { ProjectFilter, SectionLens, lensCount } from "./lens-ui.tsx";
-import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, hideUse, sectionHead } from "./row-ui.tsx";
+import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
 import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
 import { drawnRows, type Guest } from "./selection.ts";
@@ -157,7 +157,7 @@ interface PhoneDevice {
  *  other command is `commands.run`. */
 export interface PhoneActions {
   /** `unreadKept`: the unread threads a Select all left out, for the toast (V0.189) */
-  settle(ids: string[], bulk?: boolean, unreadKept?: number): void;
+  settle(ids: string[], bulk?: boolean, unreadKept?: number): unknown;
   /** V0.203: arms "settle when done", or cancels it when armed */
   settleWhenDone(id: string): void;
   archive(ids: string[]): void;
@@ -384,8 +384,8 @@ function MInbox(p: PhoneProps) {
   const strip = stripHosts(useLoad(), p.store.hostList);
   const loadShown = stripNews(strip);
   const train = liveTrain(p.store.trains); // V0.train-home
-  // V0.162: the button shows while a merged thread can settle; the bulk settle leaves pinned ones out and counts them.
-  const { ids: mergedIds, any: canSettleMerged } = mergedToSettle(p.inbox.sec.seen);
+  // V0.settle-subgroup, V0.162: "Settle all" on the Your move -> Settle header shows while a thread there can settle.
+  const settleOffers = settleGroupToSettle(p.inbox.sec.needs);
 
   return (
     <div class="m-screen">
@@ -511,24 +511,13 @@ function MInbox(p: PhoneProps) {
           return (
             <section id={`m-sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
               <div
-                class={`m-sec${(s.key === "seen" && canSettleMerged && !p.list.selecting) || reorder ? " hasbtn" : ""}`}
+                class={`m-sec${reorder ? " hasbtn" : ""}`}
                 data-mk={`sec:${s.key}`}
                 {...sectionHead({ n: list.length, open, toggle: () => p.list.toggleSection(s.key) })}
               >
                 <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={lensCount(s.key, list.length, stripCount)} open={open} attention={s.key === "needs"} mk={s.key} />
                 {hideAt !== undefined && <HideClock at={hideAt} />}
-                {s.key === "seen" && canSettleMerged && !p.list.selecting ? (
-                  <Button
-                    size="sm"
-                    class="m-sbtn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      p.actions.settle(mergedIds, true);
-                    }}
-                  >
-                    Settle merged
-                  </Button>
-                ) : reorder ? (
+                {reorder ? (
                   <Button
                     size="sm"
                     class={`m-sbtn${ord ? " on" : ""}`}
@@ -560,7 +549,16 @@ function MInbox(p: PhoneProps) {
               {s.key === "needs" && <InvariantCards phone now={p.now} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />}
               {shown.map((t) => (
                 <Fragment key={t.id}>
-                  {heads[t.id] && <NeedsGroupHead label={heads[t.id]} />}
+                  {heads[t.id] && (
+                    <NeedsGroupHead
+                      label={heads[t.id]}
+                      action={
+                        heads[t.id] === "Settle" && settleOffers.any && !p.list.selecting ? (
+                          <SettleAllButton phone onSettle={() => p.actions.settle(settleOffers.ids, true)} />
+                        ) : undefined
+                      }
+                    />
+                  )}
                   <MRow t={t} {...mrowProps(p, live, t)} needs={s.key === "needs"} />
                 </Fragment>
               ))}

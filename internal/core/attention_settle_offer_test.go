@@ -17,7 +17,8 @@ func TestSettleOfferIsYourMove(t *testing.T) {
 		t.Fatalf("running: %+v", a)
 	}
 	th.Running = false
-	if a := Compute(th, v, at(10)); a.State != Blocked || a.Section != NeedsYou || a.Reason != "Settle: PR #12 merged" {
+	// V0.settle-subgroup: a settle offer carries GroupSettle in Your move.
+	if a := Compute(th, v, at(10)); a.State != Blocked || a.Section != NeedsYou || a.Group != GroupSettle || a.Reason != "Settle: PR #12 merged" {
 		t.Fatalf("offer: %+v", a)
 	}
 	// A failure is the owner's move first.

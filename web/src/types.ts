@@ -16,8 +16,8 @@ export type AttentionState =
 
 export type Section = "needs" | "working" | "seen" | "snoozed" | "settled" | "archived";
 
-/** V0.row-group-code: the owner's move in Needs you, the host's code; the groups of Your move. */
-export type NeedsCode = "answer" | "approve" | "unblock";
+/** V0.row-group-code, V0.settle-subgroup: the owner's move in Needs you, the host's code; the groups of Your move. */
+export type NeedsCode = "answer" | "approve" | "unblock" | "settle";
 
 export interface Attention {
   state: AttentionState;

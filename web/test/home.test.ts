@@ -10,12 +10,13 @@ const at = (m: number) => new Date(Date.UTC(2026, 10, 19, 9, m)).toISOString();
 const merge: Offer = { id: "fyr.merge", label: "Merge", run: "fyr", effect: "pr.merge", by: "observed", digest: "d1" } as Offer;
 const ch = (p: Partial<Change>): Change => ({ id: "c", key: "k", kind: "code", title: "x", phase: "review", phaseBy: "agent", createdAt: at(0), updatedAt: at(0), ...p });
 
-test("V0.status-home: Your move keeps the inbox's groups, Answer before Approve before Unblock, then the newest", () => {
+test("V0.status-home, V0.settle-subgroup: Your move keeps the inbox's groups, Answer before Approve before Unblock before Settle, then the newest", () => {
   const ask = needsThread("ask", "asking", "answer", { decisions: [{ id: "d", kind: "ask", questions: [{ question: "Which?", options: [] }] }], activityAt: at(1) });
   const fail = needsThread("fail", "failed", "unblock", { failure: { class: "x", message: "boom" }, activityAt: at(9) });
   const old = needsThread("fail-old", "failed", "unblock", { failure: { class: "x", message: "boom" }, activityAt: at(2) });
+  const settle = needsThread("settle", "blocked", "settle", { settleAsk: { at: at(10), why: "PR merged" }, activityAt: at(10) });
   const work = thread("work", "working", "working");
-  assert.deepEqual(homeNeeds([fail, work, old, ask, ask]).map((t) => t.id), ["ask", "fail", "fail-old"]);
+  assert.deepEqual(homeNeeds([settle, fail, work, old, ask, ask]).map((t) => t.id), ["ask", "fail", "fail-old", "settle"]);
 });
 
 test("V0.home-next-decision: each move names its state, its reason without the echo, and the thread's verb", () => {

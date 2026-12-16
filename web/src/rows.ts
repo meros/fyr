@@ -39,17 +39,19 @@ export function stateLabel(s: AttentionState): string {
   return LABEL[s] ?? s;
 }
 
-/** V0.your-move: what the owner has to do, the groups of Your move in their order. (V0.text-ask-nudge: a question Fyr
- *  only read in the agent's text is no longer a group; Fyr tells the agent, which asks on a card.) */
+/** V0.your-move, V0.settle-subgroup: what the owner has to do, the groups of Your move in their order. (V0.text-ask-nudge:
+ *  a question Fyr only read in the agent's text is no longer a group; Fyr tells the agent, which asks on a card.) */
 const NEEDS_GROUPS = [
   { key: "answer", label: "Answer" },
   { key: "approve", label: "Approve" },
   { key: "unblock", label: "Unblock" },
+  { key: "settle", label: "Settle" },
 ] as const;
 type NeedsGroup = (typeof NEEDS_GROUPS)[number]["key"];
 
-/** V0.your-move: a question to answer, something to say yes to (an approval, a merge, a ready PR, a command to run), or
- *  something broken. V0.row-group-code: the host sends the group as a code; the row never reads the reason's words. */
+/** V0.your-move, V0.settle-subgroup: a question to answer, something to say yes to (an approval, a merge, a ready PR, a
+ *  command to run), something broken, or an explicit settle offer. V0.row-group-code: the host sends the group as a code;
+ *  the row never reads the reason's words. */
 export function needsGroup(t: Thread): NeedsGroup {
   const g = t.attention.group;
   return g && NEEDS_GROUPS.some((x) => x.key === g) ? g : "unblock";
