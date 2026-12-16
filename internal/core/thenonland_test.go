@@ -203,3 +203,62 @@ func TestMergeAskWithThenObservedMergedBeforeEffectResultDoesNotWake(t *testing.
 		t.Fatalf("merge success wakes agent after PR already landed: %+v", th.Feed.Queue)
 	}
 }
+
+// V0.then-stage-live: a change that goes live without ever reporting its
+// then stage wakes the agent then, not at the hour, and the note says the
+// stage was not seen.
+func TestMergeThenWakesWhenLiveWithoutTheStage(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	th, at := thenLanded(t, now)
+	th.Feed.Queue = nil
+	dep := at.Add(8 * time.Minute)
+	th, _, _, err := Reduce(th, &View{}, Input{Source: Observer(ObsGitHub), Kind: KindDeployObserved, Thread: "t1",
+		Args: DeployObservedArgs{Change: th.Changes[0].ID, Obs: DeployObs{Deployments: []Deployment{
+			{Env: "development", State: "success"}, {Env: "production", Production: true, State: "success"}}}}}, dep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsClock), Kind: KindClock}, dep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Changes[0].Phase != PhaseLive {
+		t.Fatalf("setup: the change is not live: %s", th.Changes[0].Phase)
+	}
+	if FindRule(th, thenRuleID(th.Changes[0].ID)) != nil {
+		t.Fatalf("live did not fire the then watch: %+v", th.Rules)
+	}
+	if !th.Feed.wakes(dep) {
+		t.Fatalf("live does not wake the agent: %+v", th.Feed.Queue)
+	}
+	var what string
+	for _, n := range th.Feed.Queue {
+		if strings.HasPrefix(n.About, "rule:then_") {
+			what = n.What
+		}
+	}
+	if !strings.Contains(what, "went live") || !strings.Contains(what, "never reported dev") {
+		t.Fatalf("the note does not say dev was not seen: %q", what)
+	}
+}
+
+// V0.then-stage-live: the stage's own ok keeps the ordinary note.
+func TestMergeThenStageSeenKeepsItsNote(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	th, at := thenLanded(t, now)
+	th.Feed.Queue = nil
+	dep := at.Add(8 * time.Minute)
+	th, _, _, err := Reduce(th, &View{}, Input{Source: Observer(ObsGitHub), Kind: KindDeployObserved, Thread: "t1",
+		Args: DeployObservedArgs{Change: th.Changes[0].ID, Obs: DeployObs{Deployments: []Deployment{
+			{Env: "dev", State: "success"}, {Env: "production", Production: true, State: "success"}}}}}, dep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range th.Feed.Queue {
+		if strings.HasPrefix(n.About, "rule:then_") && strings.Contains(n.What, "never reported") {
+			t.Fatalf("a seen stage is called unseen: %q", n.What)
+		}
+	}
+}
