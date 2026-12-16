@@ -302,3 +302,282 @@ func TestMergeAskWithSettleObservedMergedBeforeEffectResultDoesNotWake(t *testin
 		t.Fatalf("failed merge must still wake: %+v", th.Feed.Queue)
 	}
 }
+
+// heldSettleAsk is #88 with pending CI and a held merge ask; settle and auto
+// are the ask's settle and the project's "Agent says done" = Settle.
+func heldSettleAsk(t *testing.T, settle, auto bool, now time.Time) *Thread {
+	t.Helper()
+	th := prThread(t, landURL, now)
+	th, _, _, err := Reduce(th, &View{}, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: "t1",
+		Args: PR{URL: landURL, Repo: "acme/app", Number: 88, State: "OPEN", Checks: ChecksPending, Head: landHead, CheckedAt: &now}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": landHead},
+			Settle: settle, SettleAuto: auto}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(th.Decisions) != 0 || len(th.HeldAsks) != 1 {
+		t.Fatalf("setup: expected held ask, got decisions=%d held=%d", len(th.Decisions), len(th.HeldAsks))
+	}
+	return th
+}
+
+func settleClearedNotice(th *Thread, cid string) *Notice {
+	key := "owner:settle-on-land:" + cid
+	for i, n := range th.Feed.Queue {
+		if n.Key == key {
+			return &th.Feed.Queue[i]
+		}
+	}
+	return nil
+}
+
+// V0.merge-settle (4), V0.merge-settle-send, SPEC 7.6: another thread's
+// thread_send (from != "") must keep SettleOnLand intact on a held merge ask
+// or an in-flight merge, while still clearing t.SettleAsk on a new run.
+func TestThreadSendKeepsSettleOnLand(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+
+	t.Run("held_ask", func(t *testing.T) {
+		th := heldSettleAsk(t, true, true, now)
+		cid := th.Changes[0].ID
+		at := now.Add(time.Minute)
+		th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, From: "t_sibling", Kind: "thread.send", Thread: "t1",
+			Args: Args{"text": "FYI: sibling update"}}, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Changes[0].SettleOnLand == nil {
+			t.Fatal("thread_send dropped SettleOnLand on a held merge ask")
+		}
+		if n := settleClearedNotice(th, cid); n != nil {
+			t.Fatalf("unexpected cleared notice on thread_send: %+v", n)
+		}
+		// The sibling FYI turn starts and finishes before CI turns green.
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}, at.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, at.Add(10*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// CI goes green and auto-merge runs; merge success stays Next and landing settles.
+		greenAt := at.Add(time.Minute)
+		th, _, _, err = Reduce(th, &View{}, greenPR(landURL, landHead, greenAt), greenAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _ = landMerge(t, th, true, greenAt.Add(time.Minute))
+		if n := mergeResultNotice(th); n == nil || n.Urgency == Wake {
+			t.Fatalf("merge success woke agent after sibling thread_send: %+v", th.Feed.Queue)
+		}
+		landAt := greenAt.Add(2 * time.Minute)
+		th, _, _, err = Reduce(th, &View{}, mergedPR(landAt), landAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Settle.At == nil {
+			t.Fatalf("thread did not settle on landing after sibling thread_send")
+		}
+	})
+
+	t.Run("in_flight_merge", func(t *testing.T) {
+		th := settleAsk(t, true, true, now)
+		th, ef := startMerge(t, th, now.Add(time.Minute))
+		cid := th.Changes[0].ID
+		at := now.Add(2 * time.Minute)
+		th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, From: "t_sibling", Kind: "thread.send", Thread: "t1",
+			Args: Args{"text": "FYI: sibling update"}}, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Changes[0].SettleOnLand == nil {
+			t.Fatal("thread_send dropped SettleOnLand on an in-flight merge")
+		}
+		if n := settleClearedNotice(th, cid); n != nil {
+			t.Fatalf("unexpected cleared notice on thread_send: %+v", n)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}, at.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resAt := at.Add(time.Minute)
+		th, _, _, err = Reduce(th, &View{}, Input{Source: FromEffect("fx1"), Kind: KindEffectResult, Thread: "t1",
+			Args: EffectResult{Effect: ef, OK: true, Text: "merged"}}, resAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := mergeResultNotice(th); n == nil || n.Urgency == Wake {
+			t.Fatalf("merge success woke agent after sibling thread_send: %+v", th.Feed.Queue)
+		}
+		landAt := resAt.Add(time.Minute)
+		th, _, _, err = Reduce(th, &View{}, mergedPR(landAt), landAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !SettlesWhenDone(th) {
+			t.Fatal("landing did not arm settle-when-done while sibling turn ran")
+		}
+		// Once the sibling turn ends, the thread settles.
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, landAt.Add(10*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Settle.At == nil {
+			t.Fatalf("thread did not settle once sibling turn ended after landing")
+		}
+	})
+
+	t.Run("settle_ask_still_cleared_on_new_run", func(t *testing.T) {
+		th := settleAsk(t, true, false, now)
+		th, _ = landMerge(t, th, true, now.Add(time.Minute))
+		th, _, _, err := Reduce(th, &View{}, mergedPR(now.Add(2*time.Minute)), now.Add(2*time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.SettleAsk == nil {
+			t.Fatal("setup: expected SettleAsk chip")
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, From: "t_sibling", Kind: "thread.send", Thread: "t1",
+			Args: Args{"text": "FYI"}}, now.Add(3*time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.SettleAsk != nil {
+			t.Fatalf("expected t.SettleAsk to be cleared on new run: %+v", th.SettleAsk)
+		}
+	})
+}
+
+// V0.merge-settle (4), V0.merge-settle-send, SPEC 7.6: an owner message
+// (from == "") drops SettleOnLand and enqueues a Next notice (delivered with
+// that turn) when the change's merge ask is still alive or in flight.
+func TestOwnerMessageDropsSettleOnLandWithNextNotice(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+
+	check := func(t *testing.T, th *Thread, at time.Time) *Thread {
+		t.Helper()
+		cid := th.Changes[0].ID
+		th, _, res, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: "thread.send", Thread: "t1",
+			Args: Args{"text": "also update the docs"}}, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Changes[0].SettleOnLand != nil {
+			t.Fatal("owner message did not drop SettleOnLand")
+		}
+		n := settleClearedNotice(th, cid)
+		if n == nil {
+			t.Fatalf("expected Next notice when owner message dropped SettleOnLand; queue=%+v", th.Feed.Queue)
+		}
+		if n.Urgency != Next || n.About != "change:"+cid {
+			t.Fatalf("unexpected notice metadata: %+v", n)
+		}
+		if !strings.Contains(n.What, "PR #88") || !strings.Contains(n.What, "settle: true") || !strings.Contains(n.What, "settle_request") {
+			t.Fatalf("unexpected notice text: %q", n.What)
+		}
+		if wakes(res) {
+			t.Fatalf("Next notice must not emit EffectFeed: %+v", res.Effects)
+		}
+		// Delivered with the owner-message turn (AtTurn).
+		th, ns := take(t, th, FeedTake{At: AtTurn}, at)
+		found := false
+		for _, got := range ns {
+			if got.Key == "owner:settle-on-land:"+cid {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("cleared notice not delivered at AtTurn: %+v", ns)
+		}
+		// Finish the owner-message turn so the thread is idle when the PR lands.
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunStarted, Thread: "t1"}, at.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, at.Add(10*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return th
+	}
+
+	t.Run("held_ask", func(t *testing.T) {
+		th := heldSettleAsk(t, true, true, now)
+		at := now.Add(time.Minute)
+		th = check(t, th, at)
+		// When the PR later lands, it must not auto-settle.
+		greenAt := at.Add(time.Minute)
+		th, _, _, err := Reduce(th, &View{}, greenPR(landURL, landHead, greenAt), greenAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _ = landMerge(t, th, true, greenAt.Add(time.Minute))
+		landAt := greenAt.Add(2 * time.Minute)
+		th, _, _, err = Reduce(th, &View{}, mergedPR(landAt), landAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Settle.At != nil || th.SettleAsk != nil {
+			t.Fatalf("landing settled after owner message cleared SettleOnLand: settle=%+v ask=%+v", th.Settle, th.SettleAsk)
+		}
+	})
+
+	t.Run("in_flight_merge", func(t *testing.T) {
+		th := settleAsk(t, true, true, now)
+		th, _ = startMerge(t, th, now.Add(time.Minute))
+		at := now.Add(2 * time.Minute)
+		th = check(t, th, at)
+		landAt := at.Add(time.Minute)
+		th, _, _, err := Reduce(th, &View{}, mergedPR(landAt), landAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Settle.At != nil || th.SettleAsk != nil {
+			t.Fatalf("landing settled after owner message cleared SettleOnLand: settle=%+v ask=%+v", th.Settle, th.SettleAsk)
+		}
+	})
+}
+
+// V0.merge-settle-send, SPEC 7.6: an owner message enqueues no cleared notice
+// when SettleOnLand was nil or when no merge ask is alive or in flight.
+func TestOwnerMessageWithoutAliveMergeAskNoNotice(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+
+	t.Run("no_settle_on_land", func(t *testing.T) {
+		th := heldSettleAsk(t, false, true, now)
+		cid := th.Changes[0].ID
+		th, _, _, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: "thread.send", Thread: "t1",
+			Args: Args{"text": "one more thing"}}, now.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := settleClearedNotice(th, cid); n != nil {
+			t.Fatalf("unexpected notice when SettleOnLand was nil: %+v", n)
+		}
+	})
+
+	t.Run("no_alive_ask_or_inflight_merge", func(t *testing.T) {
+		th := prThread(t, landURL, now)
+		cid := th.Changes[0].ID
+		th.Changes[0].SettleOnLand = &SettleOnLand{At: now, Why: "PR #88 merged", Auto: true}
+		th, _, _, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: "thread.send", Thread: "t1",
+			Args: Args{"text": "one more thing"}}, now.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Changes[0].SettleOnLand != nil {
+			t.Fatal("owner message did not drop stale SettleOnLand")
+		}
+		if n := settleClearedNotice(th, cid); n != nil {
+			t.Fatalf("unexpected notice without alive ask or in-flight merge: %+v", n)
+		}
+	})
+}

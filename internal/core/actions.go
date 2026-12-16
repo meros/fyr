@@ -187,9 +187,8 @@ func revive(t *Thread, v *View, now time.Time) {
 	resetAutoResumes(t)
 	t.FallbackVisited = nil
 	t.Settle.At = nil
-	dropSettleDone(t)   // a new run: "when done" was for the last one
-	t.SettleAsk = nil   // V0.settle-request: so was the agent's word
-	dropSettleOnLand(t) // V0.merge-settle: and the one on its merge ask
+	dropSettleDone(t) // a new run: "when done" was for the last one
+	t.SettleAsk = nil // V0.settle-request: so was the agent's word
 	Unsnooze(v)
 	v.SeenAt = now
 }
@@ -284,7 +283,8 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 		}
 		settled := t.Settle.At != nil
 		if a.Str("from") == "" {
-			dropNotYet(t) // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
+			dropNotYet(t)       // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
+			dropSettleOnLand(t) // V0.merge-settle (4), V0.merge-settle-send: only the owner's message drops settle: true; another thread's does not
 			if t.Profile == "" {
 				t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
 			}
