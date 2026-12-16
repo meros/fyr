@@ -70,10 +70,15 @@ func TestDeployNowStopsTheDrain(t *testing.T) {
 // SPEC 0.5 V0.83: a drain that ends by itself cuts nothing.
 func TestDrainedDeployCutsNothing(t *testing.T) {
 	d, h, _ := newDeployer(t, "")
-	h.running = []string{"busy"}
-	go func() { time.Sleep(40 * time.Millisecond); h.mu.Lock(); h.running = nil; h.mu.Unlock() }()
+	h.runningSteps = [][]string{{"busy"}, nil}
 	if _, err := d.Deploy(context.Background(), "t1", req, "/src/fyr"); !errors.Is(err, core.ErrReportLater) {
 		t.Fatalf("err %v", err)
+	}
+	h.mu.Lock()
+	polls := h.runningCalls
+	h.mu.Unlock()
+	if polls != 2 {
+		t.Fatalf("expected drain before switch (polls=%d)", polls)
 	}
 	if p, _ := d.DB.GetKV("pending_deploy"); strings.Contains(p, `"cut"`) {
 		t.Fatalf("pending %q", p)
