@@ -218,6 +218,14 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			c.stepEnded = true
 			flush = true
 		}
+		if c.turnRunning && hasText {
+			// V0.agy-steer-reply-stored: a step's text is shown when the step
+			// ends, not kept for the prompt's stopReason. agy holds a prompt
+			// open while a command it started runs, one Fyr may not know of
+			// (started before a fyrd restart adopted the process), and the
+			// reply it wrote meanwhile was never stored.
+			flush = true
+		}
 		c.mu.Unlock()
 		if flush {
 			c.flushAssistantText(0)

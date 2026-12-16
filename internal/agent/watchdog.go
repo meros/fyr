@@ -253,7 +253,9 @@ func (m *Manager) watchSilence(s *session) {
 			m.mu.Unlock()
 			return
 		}
-		quiet := s.live && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
+		// V0.agy-steer-reply-stored: a turn whose last output is the agent's
+		// answer waits on something Fyr cannot see; it is not deaf.
+		quiet := s.live && !s.answered && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
 		silent := time.Since(s.lastOut)
 		after, wait := m.cfg.SilentAfter, m.cfg.SilentPressureWait
 		m.mu.Unlock()

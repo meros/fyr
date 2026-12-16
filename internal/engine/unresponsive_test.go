@@ -201,3 +201,28 @@ func TestSilentTurnIsMarkedUnresponsive(t *testing.T) {
 		t.Fatalf("running=%v reason=%q", th.Running, th.Unresponsive.Reason)
 	}
 }
+
+// V0.agy-steer-reply-stored: a turn whose last word is the agent's answer to
+// the owner is not a deaf one. It waits on something Fyr cannot see (agy
+// holds the prompt open while a command it started runs), so the silence
+// watchdog neither marks it nor restarts it by itself.
+func TestAnsweredTurnIsNotMarkedSilent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, func(c *agent.Config) {
+		c.SilentAfter = 300 * time.Millisecond
+		c.RestartAfter = time.Hour
+	})
+	id := h.create("replied-silent")
+	h.wait(id, "the answer shown", func(th core.Thread, _ core.Attention) bool {
+		return th.Running && th.Summary == "the gate still runs"
+	})
+	time.Sleep(1500 * time.Millisecond) // five SilentAfter windows: a check that does not fire has nothing to wait on
+	th, _ := h.e.Thread(id)
+	if th.Unresponsive != nil {
+		t.Fatalf("an answered turn was marked: %q", th.Unresponsive.Reason)
+	}
+	if !th.Running {
+		t.Fatal("the turn ended")
+	}
+}
