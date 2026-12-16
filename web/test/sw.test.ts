@@ -120,3 +120,8 @@ test("sw.ts never passes a RequestInit to fetch()", () => {
     assert.ok(!args.includes(","), `sw.ts must not pass RequestInit to fetch(${args})`);
   }
 });
+
+test("sw.ts bypasses /auth routes so sign-in links never fall back to cached index.html", () => {
+  const src = readFileSync(join(import.meta.dirname, "..", "src", "sw.ts"), "utf8");
+  assert.match(src, /path\.startsWith\("\/auth\/"\)/);
+});
