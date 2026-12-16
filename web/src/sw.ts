@@ -2,7 +2,7 @@
 // - Precaches the app shell in a cache named after the build.
 // - Navigations and the shell: network first, the cached copy when offline.
 // - Fonts and icons: cache first (they do not change within a build).
-// - Never touches /api or /mcp.
+// - Never touches /api, /auth, /mcp or /forward.
 // - Shows pushes and opens the thread on a tap.
 
 import { parsePayload, notificationOptions, openTargets } from "./push.ts";
@@ -47,8 +47,15 @@ const CACHE = `fyr-shell-${__BUILD_ID__}`;
 const SHELL = __PRECACHE__;
 
 const isImmutable = (path: string) => path.startsWith("/fonts/") || path.startsWith("/icons/");
-// /forward/ (V0.forwarded-ports) is the front's own redirect to a thread's server: never the cached shell.
-const isPrivate = (path: string) => path === "/api" || path.startsWith("/api/") || path === "/mcp" || path.startsWith("/mcp/") || path.startsWith("/forward/");
+// /auth (sign-in links and codes) and /forward/ (V0.forwarded-ports) always go straight to the network, never the cached shell.
+const isPrivate = (path: string) =>
+  path === "/api" ||
+  path.startsWith("/api/") ||
+  path === "/auth" ||
+  path.startsWith("/auth/") ||
+  path === "/mcp" ||
+  path.startsWith("/mcp/") ||
+  path.startsWith("/forward/");
 
 sw.addEventListener("install", (e: ExtEvent) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

@@ -12,7 +12,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/session"
+	"github.com/meros/fyr/internal/stream"
 )
 
 type kv map[string]string
@@ -284,5 +286,23 @@ func TestSignedOutHTMLVsJSON(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// V0.revoke-stream-toctou: if a device is revoked between withAuth's Lookup and
+// serveStream's streams.add, serveStream refuses it instead of leaving an open
+// stream behind.
+func TestServeStreamRefusesRevokedAfterAuth(t *testing.T) {
+	t.Parallel()
+	f, st := authFront(t)
+	_, d := st.Mint(session.HowLink, "Chrome on Linux")
+	st.Revoke(d.ID, "owner.sock")
+
+	r := httptest.NewRequest("GET", "http://fyr.localhost:7777/api/front/stream", nil)
+	r = r.WithContext(principal.With(r.Context(), principal.Principal{Kind: principal.KindDevice, ID: d.ID, How: principal.How(d.How)}))
+	w := httptest.NewRecorder()
+	f.serveStream(stream.NewHub())(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked stream after auth: got %d, want 401", w.Code)
 	}
 }

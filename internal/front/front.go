@@ -455,6 +455,12 @@ func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
 			ctx, cancel := context.WithCancel(r.Context())
 			defer cancel()
 			defer f.streams.add(p.ID, cancel)()
+			// V0.revoke-stream-toctou: close the window where a revoke ran between
+			// withAuth's Lookup and streams.add, so streams.close missed this stream.
+			if f.opt.Auth != nil && !f.opt.Auth.Has(p.ID) {
+				f.signedOut(w, r, false, nil)
+				return
+			}
 			r = r.WithContext(ctx)
 		}
 		ch := hub.Subscribe()
