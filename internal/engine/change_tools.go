@@ -676,7 +676,12 @@ func thenNote(then *core.ThenOnLand) string {
 	if then == nil {
 		return ""
 	}
-	return fmt.Sprintf(" When it lands Fyr arms your watch on %s, and the merge's success does not wake you: Fyr wakes you when it reaches %s, fails there, or after 1 h; a failed, declined or closed merge still wakes you. Do not arm a watch for it.", then.Stage, then.Stage)
+	live := ""
+	if then.Type != core.CondDeploy {
+		// V0.then-stage-live: a repo that never reports the stage.
+		live = ", when it goes live (if its repo never reports " + then.Stage + ", that is the wake, and it says so)"
+	}
+	return fmt.Sprintf(" When it lands Fyr arms your watch on %s, and the merge's success does not wake you: Fyr wakes you when it reaches %s, fails there%s, or after 1 h; a failed, declined or closed merge still wakes you. Do not arm a watch for it.", then.Stage, then.Stage, live)
 }
 
 // afterNote tells the agent what its after on a merge ask does

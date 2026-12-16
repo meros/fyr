@@ -17,7 +17,7 @@ import (
 func TestAfterStepsOrder(t *testing.T) {
 	t.Parallel()
 	want := []string{
-		"merge.stale", "merge.mark", "file", "void.ended", "unpark",
+		"merge.stale", "merge.mark", "file", "void.ended", "unpark", "then.live",
 		"rules", "quota.continue", "overload.retry", "held.release",
 		"done", "void.done", "merge.gate", "settle.land", "then.land", "after.land", "stopped",
 		"noprogress", "report.lost", "split", "notices",
