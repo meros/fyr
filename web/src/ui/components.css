@@ -681,6 +681,18 @@
   transition: all 0.18s var(--ui-spring);
 }
 .ui-opt:hover { border-color: var(--ui-accent-border); transform: translateY(var(--ui-hover-y)); }
+/* V0.ask-option-hover: the lift moves the option off the pointer at its bottom edge, which ended the hover, dropped it
+   back under the pointer and began it again: the option shook and its hover card never opened. A strip as tall as the
+   lift fills the gap it leaves, so the hover area stays where it was. */
+.ui-opt { position: relative; }
+.ui-opt:hover::after {
+  content: "";
+  position: absolute;
+  left: calc(0px - var(--ui-border-w));
+  right: calc(0px - var(--ui-border-w));
+  bottom: calc(var(--ui-hover-y) - var(--ui-border-w));
+  height: calc(0px - var(--ui-hover-y));
+}
 .ui-opt[aria-checked="true"],
 .ui-opt[aria-pressed="true"] {
   border-color: var(--ui-accent);

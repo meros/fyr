@@ -6199,6 +6199,60 @@ try {
 }
 });
 
+// V0.ask-option-hover: an option of the desktop's question card keeps its hover with the mouse on its bottom edge in a
+// skin that lifts it, and resting on an option whose text is cut shows the whole text as a card; a whole one shows none.
+section('V0.ask-option-hover', async (h) => {
+  const { send, evaluate, waitFor, settle, navigate, shot } = h;
+try {
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await navigate(`${origin}/?mock=1&open=t_ask`, "!!document.querySelector('.th .ask .grid4 .op')");
+  // the harness reduces motion, which takes the lift away; this section needs it
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  await evaluate(`document.documentElement.setAttribute('data-skin', 'ceramic')`);
+  const box = (i) => evaluate(`(() => { const r = document.querySelectorAll('.th .ask .grid4 .op')[${i}].getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom }; })()`);
+  const lift = await evaluate(`getComputedStyle(document.querySelector('.th .ask .op')).getPropertyValue('--ui-hover-y').trim()`);
+  check(lift === "-1.5px", `V0.ask-option-hover: the test skin does not lift the options (${lift})`);
+  // the mouse on the last half pixel of the first option, under where the lifted option ends
+  const b0 = await box(0);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b0.x, y: b0.bottom - 0.5 });
+  await settle();
+  const seen = [];
+  // a hand never rests still: the mouse moves along the edge, and each move makes the browser test the hover again
+  for (let k = 0; k < 8; k++) {
+    await new Promise((r) => setTimeout(r, 60)); // samples across the lift's 180 ms transition, on purpose
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b0.x + k + 1, y: b0.bottom - 0.5 });
+    seen.push(await evaluate(`document.querySelectorAll('.th .ask .grid4 .op')[0].matches(':hover')`));
+  }
+  check(seen.every(Boolean), `V0.ask-option-hover: the option lost its hover at its bottom edge (${JSON.stringify(seen)})`);
+  // the long option (the mock's third) is cut: its card shows the whole label and description
+  const cut = await evaluate(`[...document.querySelectorAll('.th .ask .grid4 .op')].findIndex((b) => /^Keep both gestures/.test(b.querySelector('.a').textContent))`);
+  const b2 = await box(cut);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b2.x, y: (b2.top + b2.bottom) / 2 });
+  await waitFor(`!!document.querySelector('.lcpop')`, { what: "the option's hover card" });
+  const card = await evaluate(`document.querySelector('.lcpop').innerText`);
+  await shot("ask-option-hover-desktop.png");
+  check(/small phones/.test(card) && /width breakpoint to keep in sync with the CSS/.test(card), `V0.ask-option-hover: the card does not hold the whole option (${JSON.stringify(card)})`);
+  check(await evaluate(`!document.querySelector('.lcpop').contains(document.activeElement)`), "V0.ask-option-hover: the card took the focus (U26)");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+  await waitFor(`!document.querySelector('.lcpop')`, { what: "the option's card to close" });
+  // a whole option: no card
+  const whole = await evaluate(`[...document.querySelectorAll('.th .ask .grid4 .op')].findIndex((b) => { const d = b.querySelector('.d'), a = b.querySelector('.a'); return d.scrollHeight <= d.clientHeight + 1 && a.scrollWidth <= a.clientWidth + 1; })`);
+  if (whole >= 0) {
+    const bw = await box(whole);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: bw.x, y: (bw.top + bw.bottom) / 2 });
+    await new Promise((r) => setTimeout(r, 400)); // past the 180 ms hover delay, on purpose: nothing may open
+    check(await evaluate(`!document.querySelector('.lcpop')`), "V0.ask-option-hover: a whole option opened a card");
+  }
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+} catch (e) {
+  failures.push(`V0.ask-option-hover: ${e.message}`);
+} finally {
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await evaluate(`document.documentElement.removeAttribute('data-skin')`);
+}
+});
+
 // V0.ask-cancel: the question card steps back to a question, skips one, and closes without an answer, on both
 // fronts. The mock's t_ask card has two questions.
 for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.ask-cancel ${front}`, async (h) => {

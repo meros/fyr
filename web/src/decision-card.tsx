@@ -5,7 +5,8 @@ import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { ChangeLine } from "./decline-ui.tsx";
-import { useContext, useState } from "preact/hooks";
+import { useContext, useRef, useState } from "preact/hooks";
+import { CardView, HoverCard, useHover } from "./card-ui.tsx";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
@@ -229,6 +230,45 @@ export function DecisionCard(p: CardProps) {
   );
 }
 
+/** V0.ask-option-hover: one option of a question. Its label is one line and its description two; when either is cut,
+ *  resting the mouse on it (or focusing it with the keyboard) shows the whole text in a hover card under it, in place
+ *  of the browser's title, which waited a second and a half and lost its timer whenever the card moved or re-rendered.
+ *  Desktop only: the phone's option shows its whole description and has no hover. The card is a tooltip: it takes no
+ *  focus and closes when the pointer leaves, so it never changes what the owner's next key does (V0.no-interrupt). */
+function OptionButton(p: { i: number; label: string; suggested: boolean; description?: string; on: boolean; multi: boolean; busy: boolean; onPick(): void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const hv = useHover();
+  const cut = () => {
+    const b = ref.current;
+    if (!b) return false;
+    return [...b.querySelectorAll<HTMLElement>(".a, .d")].some((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1);
+  };
+  return (
+    <button
+      ref={ref}
+      type="button"
+      class={cx("ui-opt op", p.on && "on", p.suggested && "sugg")}
+      role={p.multi ? "checkbox" : "radio"}
+      aria-checked={p.on}
+      disabled={p.busy}
+      onClick={p.onPick}
+      {...hv.bind}
+    >
+      <span class="a ell">
+        {p.label}
+        {p.suggested && <SuggestedMark />}
+      </span>
+      <Kbd>{p.i + 1}</Kbd>
+      <span class="d">{p.description ?? ""}</span>
+      {hv.at && cut() && (
+        <HoverCard at={hv.at} place="below">
+          <CardView c={{ head: p.label, headWrap: true, verdict: p.suggested ? "Suggested" : undefined, summary: p.description, sections: [] }} />
+        </HoverCard>
+      )}
+    </button>
+  );
+}
+
 function AskCard(p: CardProps & { card: CardState }) {
   const { d, card } = p;
   const busy = useContext(DecisionPendingContext);
@@ -293,24 +333,7 @@ function AskCard(p: CardProps & { card: CardState }) {
           {q.options.map((o, i) => {
             // V0.one-decision: the option the agent suggests says so, in a small mark beside its label
             const look = optionLook(o);
-            return (
-              <button
-                type="button"
-                class={cx("ui-opt op", picks.includes(o.label) && "on", look.suggested && "sugg")}
-                role={q.multiSelect ? "checkbox" : "radio"}
-                aria-checked={picks.includes(o.label)}
-                disabled={busy}
-                title={`${look.label}${look.suggested ? " (suggested)" : ""}${o.description ? `\n${o.description}` : ""}`}
-                onClick={() => p.onCard((cs) => pick(cs, d, i))}
-              >
-                <span class="a ell">
-                  {look.label}
-                  {look.suggested && <SuggestedMark />}
-                </span>
-                <Kbd>{i + 1}</Kbd>
-                <span class="d">{o.description ?? ""}</span>
-              </button>
-            );
+            return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => p.onCard((cs) => pick(cs, d, i))} />;
           })}
           <button
             type="button"

@@ -8,6 +8,7 @@ import { createPortal } from "preact/compat";
 import type { Card } from "./card.ts";
 import { anchorGone, placePopover, type Box, type Side } from "./popover.ts";
 import { ghostOf, reducedMotion } from "./motion-ui.tsx";
+import { cx } from "./ui/index.ts";
 
 /** A card: the head and the verdict in its level's colour, the sentence, the groups of rows, the quiet last line. */
 export function CardView({ c, head = true }: { c: Card; /** false: the place around it already names it */ head?: boolean }) {
@@ -16,7 +17,7 @@ export function CardView({ c, head = true }: { c: Card; /** false: the place aro
     <div class={`lcard ${c.level ?? "calm"}`}>
       {(h || c.verdict) && (
         <div class="lcv">
-          {h && <b class={c.headMono ? "mono ell" : "ell"}>{c.head}</b>}
+          {h && <b class={cx(c.headMono && "mono", !c.headWrap && "ell")}>{c.head}</b>}
           {c.verdict && <span class="lcl">{c.verdict}</span>}
         </div>
       )}

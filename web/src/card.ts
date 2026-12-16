@@ -23,6 +23,8 @@ export interface Card {
   head?: string;
   /** the head is a name to read letter by letter (a host) */
   headMono?: boolean;
+  /** the head wraps instead of being cut to one line (V0.ask-option-hover: the card is there to show it whole) */
+  headWrap?: boolean;
   level?: CardLevel;
   /** one or two words in the level's colour: "Calm", "Running low" */
   verdict?: string;
