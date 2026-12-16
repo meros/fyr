@@ -88,9 +88,17 @@ func readyPid(path string) (int, bool) {
 // probeHealth asks http://addr/healthz until it answers 200 or ctx ends; it
 // returns the last reason it was not healthy.
 func probeHealth(ctx context.Context, addr string) error {
+	return probeHealthN(ctx, addr, 0)
+}
+
+// probeHealthN is probeHealth capped at maxAnswers non-200 HTTP answers when
+// maxAnswers > 0 (tests only, V0.launcher-unhealthy-flake): transport errors
+// before any answer do not count, so a test can keep a generous ctx timeout
+// without racing a short wall-time deadline against process scheduling.
+func probeHealthN(ctx context.Context, addr string, maxAnswers int) error {
 	c := &http.Client{Timeout: 3 * time.Second}
 	last := fmt.Errorf("no answer from %s%s", addr, HealthPath)
-	answered := false // an answer names the cause; a later connection error does not replace it
+	answers := 0 // an answer names the cause; a later connection error does not replace it
 	for {
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+HealthPath, nil)
 		if resp, err := c.Do(req); err == nil {
@@ -100,8 +108,12 @@ func probeHealth(ctx context.Context, addr string) error {
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}
-			last, answered = fmt.Errorf("%s answered %d: %s", HealthPath, resp.StatusCode, strings.TrimSpace(string(b[:n]))), true
-		} else if !answered {
+			answers++
+			last = fmt.Errorf("%s answered %d: %s", HealthPath, resp.StatusCode, strings.TrimSpace(string(b[:n])))
+			if maxAnswers > 0 && answers >= maxAnswers {
+				return last
+			}
+		} else if answers == 0 {
 			last = fmt.Errorf("%s: %v", HealthPath, err)
 		}
 		select {
