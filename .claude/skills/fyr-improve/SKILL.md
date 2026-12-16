@@ -182,6 +182,7 @@ If the argument was `daily`, arm the next run with `mcp__fyr__watch {when: {kind
 
 - The `[Fyr]` notices an agent receives are Fyr's own output: a noisy one is a finding even if every agent handled it right.
 - "CI passed", "merged" and "merge succeeded" notices to an agent that has nothing left to do are the largest source of short wakes. Before treating a short wake as noise, check what the agent did in that turn.
+- A turn often delivers several `[Fyr]` lines at once. Next lines (CI passed, a deploy that succeeded) never start a turn by themselves; they ride along with the line that woke the agent. `signals.py` blames a template only when it came alone and lists batches apart: read a batch for the one line that is not Next.
 - The owner's "status?" in a thread is the plainest sign that clarity failed: find out what the row showed at that moment.
 - A long first message becomes a truncated title. A title alone is not a cause: check whether the thread's focus also drifted.
 - Holds and freezes are what an overloaded host looks like. Count them, but the cause is usually concurrency (too many heavy jobs) or a leak, not the gate.
