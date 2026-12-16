@@ -50,12 +50,11 @@ const ProbationOK = "probation-ok"
 // Launcher runs <Data>/current/fyrd and switches builds. It holds the
 // links current, previous and next, each pointing into <Data>/builds.
 type Launcher struct {
-	Data          string
-	Args          []string // passed to fyrd
-	Env           []string // added to the environment
-	ReadyTimeout  time.Duration
-	HealthTimeout time.Duration // optional cap on /healthz retries after ready; 0 uses ReadyTimeout (min 2s)
-	Probation     time.Duration
+	Data         string
+	Args         []string // passed to fyrd
+	Env          []string // added to the environment
+	ReadyTimeout time.Duration
+	Probation    time.Duration
 	// Watch: a promoted build that crashes this long after its switch is
 	// rolled back too, instead of crash-looping (#148). Default 10 min.
 	Watch time.Duration
@@ -64,11 +63,12 @@ type Launcher struct {
 	// when the file <Data>/pin exists, and after a rollback with no previous.
 	Seed string
 
-	mu        sync.Mutex
-	child     *os.Process
-	stopping  bool
-	maxStarts int    // tests only
-	lastExe   string // tests only
+	mu               sync.Mutex
+	child            *os.Process
+	stopping         bool
+	maxStarts        int    // tests only
+	maxHealthAnswers int    // tests only: stop probing after this many non-200 HTTP answers
+	lastExe          string // tests only
 }
 
 func (l *Launcher) path(name string) string { return filepath.Join(l.Data, name) }
@@ -213,15 +213,12 @@ func (l *Launcher) Run() error {
 			// #148: a build that wrote its address must also answer
 			// /healthz within what is left of the ready timeout.
 			if addr := readyAddr(ready, cmd.Process.Pid); !exited && addr != "" {
-				left := l.HealthTimeout
-				if left <= 0 {
-					left = l.ReadyTimeout - time.Since(started)
-					if left < 2*time.Second {
-						left = 2 * time.Second
-					}
+				left := l.ReadyTimeout - time.Since(started)
+				if left < 2*time.Second {
+					left = 2 * time.Second
 				}
 				hctx, cancel := context.WithTimeout(context.Background(), left)
-				herr := probeHealth(hctx, addr)
+				herr := probeHealthN(hctx, addr, l.maxHealthAnswers)
 				cancel()
 				if herr != nil {
 					cmd.Process.Kill()
