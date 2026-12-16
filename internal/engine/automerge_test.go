@@ -26,7 +26,7 @@ func TestAutoMergeByRepoSetting(t *testing.T) {
 	}
 	observe(core.ChecksPending)
 	c := changeOf(h, id, "pr:acme/app#9")
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "green soon"}); isErr {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "green soon", "after": "follow up"}); isErr {
 		t.Fatalf("change_request: %s", out)
 	}
 	if got := h.e.AutoMergeRepos(); len(got) != 1 || got[0].Repo != "acme/app" || got[0].On {
@@ -72,7 +72,7 @@ func TestAutoMergeByRepoSetting(t *testing.T) {
 	}
 	// A second ask in an opted-in repo merges when its checks pass.
 	observe(core.ChecksPending)
-	callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "again"})
+	callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "again", "after": "follow up"})
 	time.Sleep(100 * time.Millisecond)
 	if h.r.n() != 1 {
 		t.Fatalf("merged with pending checks: %d", h.r.n())
@@ -113,7 +113,7 @@ func TestSelfMergingAskReadsWorking(t *testing.T) {
 	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": "acme/app", "on": true}); !r.OK {
 		t.Fatalf("set: %+v", r)
 	}
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "green"}); isErr {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "green", "after": "follow up"}); isErr {
 		t.Fatalf("change_request: %s", out)
 	}
 	attention := func() core.State {

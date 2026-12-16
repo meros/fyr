@@ -115,6 +115,11 @@ type Change struct {
 	// next step is a check on a stage (V0.merge-then-stage): the merge's
 	// success does not wake it, and the landing arms a watch on the stage.
 	ThenOnLand *ThenOnLand `json:"thenOnLand,omitempty"`
+	// AfterOnLand is the agent's short note, given with its merge ask, of
+	// what it will do right after the PR lands (V0.merge-post-intent): the
+	// merge's success wakes the agent as before, and Fyr and the owner can
+	// see why the thread stays open.
+	AfterOnLand string `json:"afterOnLand,omitempty"`
 }
 
 // Park is when the owner pressed Not now on a change, and a fingerprint of

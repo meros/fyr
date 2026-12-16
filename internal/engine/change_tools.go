@@ -44,8 +44,8 @@ const changeRef = "The change: its id (c_…), its key, its PR URL, owner/repo#N
 const (
 	ChangeOpenDesc    = "Start a code change in its own git worktree (workspace: true, branch, repo?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask."
 	ChangeUpdateDesc  = "Tell Fyr what only you know about a code change. Send only what changed; send nothing when nothing moved. Fyr reads PR state, checks, reviews, conflicts and the pushed head itself; if you send one of these, Fyr replies with the value it reads. abandoned takes the card off the board."
-	ChangeRequestDesc = "Ask the owner for an effect Fyr runs: the one way to ask for a merge or a Fyr deploy. It returns at once; the answer comes later as a [Fyr] line. The same open ask made again returns the one already open. ask \"merge\" {change: the change, or the PR URL, args?: {method: squash|merge|rebase, head?: <commit SHA, default the head Fyr reads now>, sensitive?: <why, in a few words>, done?: <what you did for its precondition, with proof>}}: ask right after you push; Fyr shows the ask to the owner when CI is green on that head, closes it and tells you when CI fails or GitHub cannot merge, and merges the head the owner saw; never run gh pr merge. Give sensitive (for example \"promotes to production\") when the merge needs the owner's deliberate press, such as a production promotion, a migration or a release: Fyr then never merges it by the repo's auto-merge setting and shows the reason in red; a PR with the GitHub label \"sensitive\" counts the same. A merge you mark sensitive also needs done: do its precondition first (a backup, a migration check; run_request when the owner must run it), then ask with done saying what you did and its proof, for example \"DB backup taken: Run card <id> exited 0\"; without done Fyr refuses the ask and shows nothing. With a merge ask give brief, so the owner can decide from the card alone: what (one line in the owner's terms, not the code's), risk (low, medium or high) and riskWhy (one line), lookAt (1-3 places in the diff worth reading: file, lines, why; Fyr folds those hunks into the card), verified (what you actually ran: the tests, the app locally, dev) and evidence (attachments from show, for a UI change before/after shots: label \"before\" or \"after\", pair \"desktop\" or \"phone\"). Fyr adds what it reads itself (CI, review, diff size, kinds of files, sensitive paths): do not repeat those. A low risk brief makes a one-line card; asking again with a newer brief updates the open card. Give settle: true with a merge ask when the PR is your last work and nothing is left once it lands: Fyr then does what settle_request would when it lands, and does not wake you for the merge's success; a merge that fails, is declined or closes on red CI or a review still wakes you and drops it. Give then: \"<stage>\" (a stage of the project's playbook, not with settle) when your next step after the merge is a check on that stage: the merge's success does not wake you, and Fyr wakes you once when the change reaches the stage, fails there, or after 1 h; a merge that does not happen drops it and wakes you as before. A declined merge says why: Not yet (wait for the owner or a new head) or a change the owner wants (make it, then ask again on the new head); never post a card or ask after a decline to ask why. ask \"fyr.deploy\" {args: {} or {dir: <Fyr checkout>, tests?: true}}, only from a thread on Fyr's own repo, no change needed: Fyr updates itself when CI publishes a green commit on main, so do not ask after a merge; args {} installs the newest CI release now; dir builds that checkout and switches to it to try it, which waits for the owner's press."
-	PRCreateDesc      = "Open a GitHub pull request for a pushed branch in this thread's repo or one of its change worktrees, and link it to the change card immediately. Preferred over shelling out to gh pr create (never blocked by CLI permission classifiers and needs no temp files). Call change_request {change, ask: \"merge\"} right after when the PR is ready to merge."
+	ChangeRequestDesc = "Ask the owner for an effect Fyr runs: the one way to ask for a merge or a Fyr deploy. It returns at once; the answer comes later as a [Fyr] line. The same open ask made again returns the one already open. ask \"merge\" {change: the change, or the PR URL, args?: {method: squash|merge|rebase, head?: <commit SHA, default the head Fyr reads now>, sensitive?: <why, in a few words>, done?: <what you did for its precondition, with proof>}}: ask right after you push; Fyr shows the ask to the owner when CI is green on that head, closes it and tells you when CI fails or GitHub cannot merge, and merges the head the owner saw; never run gh pr merge. Give sensitive (for example \"promotes to production\") when the merge needs the owner's deliberate press, such as a production promotion, a migration or a release: Fyr then never merges it by the repo's auto-merge setting and shows the reason in red; a PR with the GitHub label \"sensitive\" counts the same. A merge you mark sensitive also needs done: do its precondition first (a backup, a migration check; run_request when the owner must run it), then ask with done saying what you did and its proof, for example \"DB backup taken: Run card <id> exited 0\"; without done Fyr refuses the ask and shows nothing. With a merge ask give brief, so the owner can decide from the card alone: what (one line in the owner's terms, not the code's), risk (low, medium or high) and riskWhy (one line), lookAt (1-3 places in the diff worth reading: file, lines, why; Fyr folds those hunks into the card), verified (what you actually ran: the tests, the app locally, dev) and evidence (attachments from show, for a UI change before/after shots: label \"before\" or \"after\", pair \"desktop\" or \"phone\"). Fyr adds what it reads itself (CI, review, diff size, kinds of files, sensitive paths): do not repeat those. A low risk brief makes a one-line card; asking again with a newer brief updates the open card. Every merge ask requires exactly one post-merge intent: settle: true when the PR is your last work and nothing is left once it lands (Fyr then does what settle_request would when it lands, and does not wake you for the merge's success; a merge that fails, is declined or closes on red CI or a review still wakes you and drops it); then: \"<stage>\" (a stage of the project's playbook) when your next step after the merge is a check on that stage (the merge's success does not wake you, and Fyr wakes you once when the change reaches the stage, fails there, or after 1 h; a merge that does not happen drops it and wakes you as before); or after: \"<short next step>\" when you have concrete follow-up work right after the PR lands (for example \"cut release tag and verify next build\" or \"open cleanup PR\"; Fyr wakes you on merge and shows why the thread stays open). A declined merge says why: Not yet (wait for the owner or a new head) or a change the owner wants (make it, then ask again on the new head); never post a card or ask after a decline to ask why. ask \"fyr.deploy\" {args: {} or {dir: <Fyr checkout>, tests?: true}}, only from a thread on Fyr's own repo, no change needed: Fyr updates itself when CI publishes a green commit on main, so do not ask after a merge; args {} installs the newest CI release now; dir builds that checkout and switches to it to try it, which waits for the owner's press."
+	PRCreateDesc      = "Open a GitHub pull request for a pushed branch in this thread's repo or one of its change worktrees, and link it to the change card immediately. Preferred over shelling out to gh pr create (never blocked by CLI permission classifiers and needs no temp files). Call change_request {change, ask: \"merge\", settle: true} (or then / after) right after when the PR is ready to merge."
 )
 
 func (e *Engine) changeTools(s *mcp.Server) {
@@ -134,8 +134,9 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			"ask":    map[string]any{"type": "string", "enum": core.Names(core.ChangeAsks())},
 			"args":   map[string]any{"type": "object"},
 			"reason": str("One sentence for the owner: why now."),
-			"settle": map[string]any{"type": "boolean", "description": "Only with ask \"merge\": true when nothing is left for you once the PR lands; Fyr then acts as if you called settle_request at the landing, and the merge's success does not wake you."},
-			"then":   str("Only with ask \"merge\", not with settle: the playbook stage (for example \"dev\") whose check is your next step once the PR lands. The merge's success then does not wake you; Fyr wakes you once, when the change reaches that stage, fails there, or after 1 h."),
+			"settle": map[string]any{"type": "boolean", "description": "Only with ask \"merge\" (pass exactly one of settle, then, or after): true when nothing is left for you once the PR lands; Fyr then acts as if you called settle_request at the landing, and the merge's success does not wake you."},
+			"then":   str("Only with ask \"merge\" (pass exactly one of settle, then, or after): the playbook stage (for example \"dev\") whose check is your next step once the PR lands. The merge's success then does not wake you; Fyr wakes you once, when the change reaches that stage, fails there, or after 1 h."),
+			"after":  str("Only with ask \"merge\" (pass exactly one of settle, then, or after): a short description of what you will do right after the PR lands, for example \"cut release tag and verify next build\" or \"open cleanup PR\". Fyr wakes you on merge and shows why the thread stays open."),
 			"brief":  briefSchema(),
 		}, "ask"),
 		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
@@ -155,6 +156,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			if err != nil {
 				return "", err
 			}
+			after := sArg(a, "after")
 			brief := briefArg(a["brief"])
 			var facts *core.MergeFacts
 			if ask == core.AskMerge {
@@ -162,14 +164,18 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			}
 			out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeRequest, Thread: th,
 				Args: core.ChangeRequest{ID: NewID("d_"), Change: sArg(a, "change"), Ask: ask, Args: args, Reason: sArg(a, "reason"),
-					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th), Then: then,
+					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th), Then: then, After: after,
 					Elsewhere: e.otherMergeAsks(th, ask), Brief: brief, Facts: facts}})
 			if err != nil {
 				return "", err
 			}
 			r := out.(core.ChangeRequestReply)
+			afterText := ""
+			if r.Change != nil {
+				afterText = r.Change.AfterOnLand
+			}
 			if s := e.heldReply(th, r.ID); s != "" {
-				return s + settleNote(settle) + thenNote(then), nil
+				return s + settleNote(settle) + thenNote(then) + afterNote(afterText), nil
 			}
 			what := "deploy Fyr"
 			if r.Change != nil {
@@ -181,11 +187,11 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			nudge := briefNudge(facts, brief)
 			if r.Again {
 				if r.Rebriefed {
-					return fmt.Sprintf("Already asked: the owner has your ask to %s, and its card now shows your newer brief. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + nudge, nil
+					return fmt.Sprintf("Already asked: the owner has your ask to %s, and its card now shows your newer brief. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
 				}
-				return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + nudge, nil
+				return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
 			}
-			return fmt.Sprintf("Asked the owner to %s. The answer arrives in a later message starting with [Fyr]. Continue with other work or end your turn; do not do it another way meanwhile.", what) + settleNote(settle) + thenNote(then) + nudge, nil
+			return fmt.Sprintf("Asked the owner to %s. The answer arrives in a later message starting with [Fyr]. Continue with other work or end your turn; do not do it another way meanwhile.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
 		}})
 
 	s.Add(mcp.Tool{Name: "pr_create",
@@ -671,6 +677,15 @@ func thenNote(then *core.ThenOnLand) string {
 		return ""
 	}
 	return fmt.Sprintf(" When it lands Fyr arms your watch on %s, and the merge's success does not wake you: Fyr wakes you when it reaches %s, fails there, or after 1 h; a failed, declined or closed merge still wakes you. Do not arm a watch for it.", then.Stage, then.Stage)
+}
+
+// afterNote tells the agent what its after on a merge ask does
+// (V0.merge-post-intent).
+func afterNote(after string) string {
+	if after == "" {
+		return ""
+	}
+	return fmt.Sprintf(" When it lands Fyr wakes you to continue (%s).", after)
 }
 
 // otherMergeAsks are the open and held merge asks of the host's other

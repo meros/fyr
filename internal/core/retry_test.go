@@ -13,7 +13,7 @@ func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_again", Change: th.Changes[0].ID, Ask: AskMerge, Reason: "retry"}}, now)
+		Args: ChangeRequest{ID: "d_again", Change: th.Changes[0].ID, Ask: AskMerge, Reason: "retry", After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,7 @@ func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
 	}
 	// Another method replaces the ask (V0.merge-ask-one-per-pr): one per PR.
 	th, _, res, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_rebase", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"method": "rebase"}}}, now)
+		Args: ChangeRequest{ID: "d_rebase", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"method": "rebase"}, After: "follow up"}}, now)
 	if r, _ := res.Reply.(ChangeRequestReply); err != nil || r.Again || len(th.HeldAsks) != 1 || th.HeldAsks[0].ID != "d_rebase" {
 		t.Fatalf("a different ask was taken for a retry: %v %+v", err, r)
 	}
@@ -35,7 +35,7 @@ func TestChangeRequestOnAnUntrackedPR(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	th, _, res, err := Reduce(&Thread{ID: "t1"}, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d1", Change: "https://github.com/o/r/pull/9", Ask: AskMerge, Args: map[string]any{"head": "abc1234def"}}}, now)
+		Args: ChangeRequest{ID: "d1", Change: "https://github.com/o/r/pull/9", Ask: AskMerge, Args: map[string]any{"head": "abc1234def"}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -311,7 +311,7 @@ func TestNotYetIsNextAndHoldsTheHead(t *testing.T) {
 		t.Errorf("Not yet: urgency %q, want next", n.Urgency)
 	}
 	_, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge2", Change: th.Changes[0].ID, Ask: AskMerge}}, at.Add(time.Minute))
+		Args: ChangeRequest{ID: "d_merge2", Change: th.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, at.Add(time.Minute))
 	if err == nil || !strings.Contains(err.Error(), "not yet") || !strings.Contains(err.Error(), askHead[:7]) {
 		t.Fatalf("a new ask on the declined head: err %v, want a refusal naming not yet and the head", err)
 	}
@@ -323,7 +323,7 @@ func TestNotYetIsNextAndHoldsTheHead(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge3", Change: th.Changes[0].ID, Ask: AskMerge}}, later); err != nil {
+		Args: ChangeRequest{ID: "d_merge3", Change: th.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, later); err != nil {
 		t.Fatalf("an ask on a new head: %v", err)
 	}
 }
@@ -352,7 +352,7 @@ func TestNotYetLiftsOnTheOwnersMessage(t *testing.T) {
 	th, _, at := declined(t, Args{"reason": DeclineNotYet})
 	ask := func(th *Thread, id string) error {
 		_, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-			Args: ChangeRequest{ID: id, Change: th.Changes[0].ID, Ask: AskMerge}}, at.Add(2*time.Minute))
+			Args: ChangeRequest{ID: id, Change: th.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, at.Add(2*time.Minute))
 		return err
 	}
 	th2, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: "thread.send", Thread: "t1",

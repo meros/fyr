@@ -324,7 +324,7 @@ func TestPRLinkStoresCanonicalURL(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": "https://github.com/o/r/pull/5/files?w=1", "ask": "merge", "args": map[string]any{"head": "abc1234def"}}); isErr {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": "https://github.com/o/r/pull/5/files?w=1", "ask": "merge", "args": map[string]any{"head": "abc1234def"}, "after": "follow up"}); isErr {
 		t.Fatal(out)
 	}
 	if out, isErr := callAs(t, h.e, id, "change_open", map[string]any{"key": "k", "title": "K", "pr": "https://github.com/o/r/pull/6#top"}); isErr {
@@ -365,10 +365,10 @@ func TestMergeOneGuard(t *testing.T) {
 	if r := h.cmdID("p1", "action.run", id, core.Args{"on": c.ID, "action": "fyr.merge", "digest": m.Digest}); r.OK || r.Status != 409 || !strings.Contains(r.Error, why) {
 		t.Fatalf("press: %+v", r)
 	}
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": url, "ask": "merge"}); !isErr || !strings.Contains(out, why) {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": url, "ask": "merge", "after": "follow up"}); !isErr || !strings.Contains(out, why) {
 		t.Fatalf("change_request by URL: %s", out)
 	}
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge"}); !isErr || !strings.Contains(out, why) {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "after": "follow up"}); !isErr || !strings.Contains(out, why) {
 		t.Fatalf("change_request: %s", out)
 	}
 	if h.r.n() != 0 {

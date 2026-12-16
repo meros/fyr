@@ -18,7 +18,7 @@ func sensitiveAsk(t *testing.T, url string, now time.Time, args map[string]any) 
 	}
 	args["head"] = "abc1234def5678"
 	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: args}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: args, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestSensitiveChangeStaysSensitiveOnALaterAsk(t *testing.T) {
 	th := sensitiveAsk(t, url, now, map[string]any{"sensitive": "promotes to production", "done": "nothing to do first"})
 	th.Decisions = nil // the ask closed; the agent asks again without the mark
 	th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678", "done": "nothing to do first"}}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678", "done": "nothing to do first"}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestSensitiveArgMustSayWhy(t *testing.T) {
 	th, _, _, _ = Reduce(th, &View{}, greenPR(url, "abc1234def5678", now), now)
 	for _, v := range []any{"", "   ", true} {
 		_, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-			Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678", "sensitive": v}}}, now)
+			Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678", "sensitive": v}, After: "follow up"}}, now)
 		if err == nil || !strings.Contains(err.Error(), "sensitive") {
 			t.Fatalf("sensitive %#v: %v", v, err)
 		}
@@ -129,7 +129,7 @@ func TestSensitiveAskNeedsDone(t *testing.T) {
 	ask := func(th *Thread, args map[string]any) (*Thread, error) {
 		args["head"] = "abc1234def5678"
 		th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-			Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: args}}, now)
+			Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: args, After: "follow up"}}, now)
 		return th, err
 	}
 	for _, done := range []any{nil, "", "  ", true} {
@@ -178,7 +178,7 @@ func TestSensitiveLabelOrPlainAskNeedsNoDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678"}}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678"}, After: "follow up"}}, now)
 	if err != nil || len(th.Decisions) != 1 {
 		t.Fatalf("a labelled PR's ask: %v %+v", err, th.Decisions)
 	}

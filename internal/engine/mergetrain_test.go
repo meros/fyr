@@ -37,7 +37,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 		h.wait(ids[n], "done", state(core.Done))
 		observe(n, core.PROpen, core.ChecksPending)
 		c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
-		if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr {
+		if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge", "after": "follow up"}); isErr {
 			t.Fatalf("change_request #%d: %s", n, out)
 		}
 		time.Sleep(5 * time.Millisecond) // the asks are made in order
@@ -193,7 +193,7 @@ func TestAutoMergeNeedsFreshCI(t *testing.T) {
 		h.wait(ids[n], "done", state(core.Done))
 		observe(n, func(p *core.PR) { p.Checks = core.ChecksPending })
 		c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
-		if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr {
+		if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge", "after": "follow up"}); isErr {
 			t.Fatalf("change_request #%d: %s", n, out)
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -292,7 +292,7 @@ func TestMergeTrainGateRedOnMainBlamesNoPR(t *testing.T) {
 					return nil
 				})
 				c := changeOf(h, ids[n], fmt.Sprintf("pr:%s#%d", repo, n))
-				if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr {
+				if out, isErr := callAs(t, h.e, ids[n], "change_request", map[string]any{"change": c.ID, "ask": "merge", "after": "follow up"}); isErr {
 					t.Fatalf("change_request #%d: %s", n, out)
 				}
 				time.Sleep(5 * time.Millisecond)

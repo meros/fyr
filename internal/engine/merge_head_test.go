@@ -37,7 +37,7 @@ func TestMergeAskReadsThePRFirst(t *testing.T) {
 				}
 			}
 			guardDeps(t, h.e) // V0.182: the read runs outside the engine's lock
-			args := map[string]any{"change": c.ID, "ask": "merge", "reason": "pushed the fix"}
+			args := map[string]any{"change": c.ID, "ask": "merge", "reason": "pushed the fix", "after": "follow up"}
 			if tool == "pr" {
 				args["change"] = url
 			}
@@ -71,7 +71,7 @@ func TestMergeBoundToHead(t *testing.T) {
 	}
 	set(headA)
 	c := changeOf(h, id, "pr:acme/app#9")
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "green"}); isErr {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "green", "after": "follow up"}); isErr {
 		t.Fatalf("change_request: %s", out)
 	}
 	th, _ := h.e.Thread(id)
@@ -91,7 +91,7 @@ func TestMergeBoundToHead(t *testing.T) {
 	}
 	// V0.136: an ask made before the head moved closes when Fyr reads the
 	// new head; the owner has nothing stale to approve.
-	callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "again"})
+	callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "again", "after": "follow up"})
 	th, _ = h.e.Thread(id)
 	d = th.Decisions[len(th.Decisions)-1]
 	if d.Effect.Args["head"] != headA {

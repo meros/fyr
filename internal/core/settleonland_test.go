@@ -23,9 +23,12 @@ func settleAsk(t *testing.T, settle, auto bool, now time.Time) *Thread {
 	if err != nil {
 		t.Fatal(err)
 	}
-	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": landHead},
-			Settle: settle, SettleAuto: auto}}, now)
+	req := ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": landHead},
+		Settle: settle, SettleAuto: auto}
+	if !settle {
+		req.After = "follow up"
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1", Args: req}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,9 +316,12 @@ func heldSettleAsk(t *testing.T, settle, auto bool, now time.Time) *Thread {
 	if err != nil {
 		t.Fatal(err)
 	}
-	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": landHead},
-			Settle: settle, SettleAuto: auto}}, now)
+	req := ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": landHead},
+		Settle: settle, SettleAuto: auto}
+	if !settle {
+		req.After = "follow up"
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1", Args: req}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
