@@ -335,10 +335,10 @@ func gateMergeAsks(t *Thread, now time.Time) []Event {
 	}
 	var held []Decision
 	for _, d := range t.HeldAsks {
-		if why, done := askVoidWhy(t, d); why != "" {
+		if r := askVoidInfo(t, d); r.why != "" {
 			// Decision 0024 §5, V0.void-held-ask-and-prompts: a void held ask
 			// closes as void (not as a retryable gate close).
-			evs = append(evs, voidClosed(d, why, done))
+			evs = append(evs, voidClosed(d, r))
 			continue
 		}
 		switch g, why, next := mergeGate(t, d); g {
