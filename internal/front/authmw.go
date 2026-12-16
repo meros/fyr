@@ -94,9 +94,17 @@ func isDocument(r *http.Request) bool {
 		return true
 	}
 	if d := r.Header.Get("Sec-Fetch-Dest"); d != "" {
-		return d == "document" || d == "iframe"
+		if d == "document" || d == "iframe" {
+			return true
+		}
+		// V0.sw-navigate-fetch: an older service worker that refetched a navigation
+		// with a RequestInit resets Sec-Fetch-Dest to "empty" while keeping
+		// Accept: text/html; non-API GETs still get the sign-in page instead of JSON.
+		if d != "empty" {
+			return false
+		}
 	}
-	return r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html")
+	return r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") && strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
 // refuseTailscale: in enforce, a Tailscale-* header on any listener but

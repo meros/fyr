@@ -192,3 +192,97 @@ func TestSignInPagesHaveDarkModeUpdatedCopyAndRetry(t *testing.T) {
 		}
 	}
 }
+
+// V0.sw-navigate-fetch: enforce returns the HTML signed-out page for navigations
+// and for older service workers that stripped Sec-Fetch-Dest to "empty" while
+// keeping Accept: text/html on a non-API GET, and JSON 401 for API or non-HTML fetches.
+func TestSignedOutHTMLVsJSON(t *testing.T) {
+	t.Parallel()
+	f, st := authFront(t)
+	if err := st.SetMode(session.WayBrowser, session.ModeEnforce, "test"); err != nil {
+		t.Fatal(err)
+	}
+	h := f.Handler()
+	cases := []struct {
+		name     string
+		method   string
+		path     string
+		headers  map[string]string
+		wantHTML bool
+	}{
+		{
+			name:     "browser navigation",
+			method:   "GET",
+			path:     "/",
+			headers:  map[string]string{"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Accept": "text/html,application/xhtml+xml"},
+			wantHTML: true,
+		},
+		{
+			name:     "older SW navigation refetch with empty dest and html accept",
+			method:   "GET",
+			path:     "/",
+			headers:  map[string]string{"Sec-Fetch-Mode": "same-origin", "Sec-Fetch-Dest": "empty", "Accept": "text/html,application/xhtml+xml"},
+			wantHTML: true,
+		},
+		{
+			name:     "API fetch with json accept",
+			method:   "GET",
+			path:     "/api/front/state",
+			headers:  map[string]string{"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Accept": "application/json"},
+			wantHTML: false,
+		},
+		{
+			name:     "API fetch even with html accept",
+			method:   "GET",
+			path:     "/api/front/state",
+			headers:  map[string]string{"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Accept": "text/html"},
+			wantHTML: false,
+		},
+		{
+			name:     "non-API fetch without html accept",
+			method:   "GET",
+			path:     "/",
+			headers:  map[string]string{"Sec-Fetch-Mode": "same-origin", "Sec-Fetch-Dest": "empty", "Accept": "*/*"},
+			wantHTML: false,
+		},
+		{
+			name:     "subresource dest with html accept",
+			method:   "GET",
+			path:     "/",
+			headers:  map[string]string{"Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "script", "Accept": "text/html"},
+			wantHTML: false,
+		},
+		{
+			name:     "POST with empty dest and html accept",
+			method:   "POST",
+			path:     "/",
+			headers:  map[string]string{"Origin": "http://fyr.localhost:7777", "X-Fyr": "1", "Sec-Fetch-Dest": "empty", "Accept": "text/html"},
+			wantHTML: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(tc.method, "http://fyr.localhost:7777"+tc.path, nil)
+			for k, v := range tc.headers {
+				r.Header.Set(k, v)
+			}
+			resp := serveOne(h, r)
+			if resp.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want 401", resp.StatusCode)
+			}
+			ct := resp.Header.Get("Content-Type")
+			var buf bytes.Buffer
+			buf.ReadFrom(resp.Body)
+			body := buf.String()
+			if tc.wantHTML {
+				if !strings.Contains(ct, "text/html") || !strings.Contains(body, "This device is not signed in") {
+					t.Fatalf("got Content-Type=%q body=%.120q, want HTML sign-in page", ct, body)
+				}
+			} else {
+				if !strings.Contains(ct, "application/json") || !strings.Contains(body, `"signedOut":true`) {
+					t.Fatalf("got Content-Type=%q body=%.120q, want JSON signedOut", ct, body)
+				}
+			}
+		})
+	}
+}

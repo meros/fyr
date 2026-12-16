@@ -288,14 +288,19 @@ try {
     await s2.close();
 
     // Revoke: the device lands on the signed-out page, its stream closes, and its cookie is dead.
+    // V0.sw-navigate-fetch: wait until /sw.js controls the tab and has precached /index.html so
+    // the revoke reload deterministically goes through the service worker's navigate fetch handler.
     const rv = await newTab(size);
     const link2 = await owner("POST", "/device/add", { name: `${size.name} to revoke` });
     await rv.navigate(link2.body.url);
     await rv.waitFor(app, `${size.name}: the device to be revoked signs in`);
+    await rv.waitFor(`!!navigator.serviceWorker?.controller`, `${size.name}: the service worker to control the tab before revoke`);
+    check((await rv.evaluate(`caches.match('/index.html').then((r) => !!r)`)) === true, `${size.name}: /index.html is precached before revoke`);
     const list = await owner("GET", "/device/list");
     const victim = list.body.devices.find((d) => d.name?.includes(`${size.name} to revoke`));
     await owner("POST", "/device/revoke", { id: victim.id });
-    await rv.waitFor(`/This device is not signed in/.test(document.body.innerText)`, `${size.name}: a revoked device to land on the signed-out page`, 30_000);
+    await rv.waitFor(`/This device is not signed in/.test(document.body.innerText) && !!document.querySelector('h1')`, `${size.name}: a revoked device to land on the signed-out page`, 30_000);
+    check((await rv.evaluate(`document.contentType`)) === "text/html", `${size.name}: the revoked service-worker-controlled navigation renders HTML, not JSON`);
     await rv.close();
   }));
   await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
