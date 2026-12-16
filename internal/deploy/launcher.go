@@ -69,6 +69,7 @@ type Launcher struct {
 	maxStarts        int    // tests only
 	maxHealthAnswers int    // tests only: stop probing after this many non-200 HTTP answers
 	lastExe          string // tests only
+	afterStart       func() // tests only: runs between cmd.Start and publishing child
 }
 
 func (l *Launcher) path(name string) string { return filepath.Join(l.Data, name) }
@@ -164,22 +165,45 @@ func (l *Launcher) Run() error {
 		cmd.Env = append(append(launchenv.Scrub(os.Environ()), launchenv.Launcher+"=1", launchenv.ReadyFile+"="+ready,
 			launchenv.LauncherPid+"="+strconv.Itoa(os.Getpid())), l.Env...)
 		cmd.Stdout, cmd.Stderr = logf, logf
-		if err := cmd.Start(); err != nil {
+		// V0.launcher-child-race: hold mu across Start and publishing child so
+		// Reload, Signal and ChildPid never see nil or the previous child once
+		// the new process is running, and Signal before Start returns without
+		// spawning another child.
+		l.mu.Lock()
+		if l.stopping {
+			l.mu.Unlock()
+			logf.Close()
+			return nil
+		}
+		startErr := cmd.Start()
+		if startErr == nil {
+			if l.afterStart != nil {
+				l.afterStart()
+			}
+			l.child = cmd.Process
+		}
+		l.mu.Unlock()
+		if startErr != nil {
 			logf.Close()
 			if promoted {
-				l.rollback(build, "could not start: "+err.Error(), logPath)
+				l.rollback(build, "could not start: "+startErr.Error(), logPath)
 				promoted = false
 				continue
 			}
-			return err
+			return startErr
 		}
 		starts++
-		l.mu.Lock()
-		l.child = cmd.Process
-		l.mu.Unlock()
 		started := time.Now()
 		done := make(chan error, 1)
-		go func() { done <- cmd.Wait() }()
+		go func() {
+			werr := cmd.Wait()
+			l.mu.Lock()
+			if l.child == cmd.Process {
+				l.child = nil
+			}
+			l.mu.Unlock()
+			done <- werr
+		}()
 		stopped := make(chan struct{}) // closed once this start's process exited
 
 		var err error

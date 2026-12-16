@@ -440,3 +440,87 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 		t.Errorf("current=%s", target(data, "current"))
 	}
 }
+
+// V0.launcher-child-race: Reload, Signal and ChildPid must never see a nil or
+// stale child after cmd.Start has already spawned the process.
+func TestLauncherReloadWaitsForStartPublish(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	build(t, data, "a", "hup")
+	link(t, data, "current", "a")
+	l := launcher(data)
+	starts := filepath.Join(data, "starts")
+	l.Env = append(l.Env, "FYR_STARTS_FILE="+starts)
+	lines := func() int {
+		b, _ := os.ReadFile(starts)
+		return strings.Count(string(b), "\n")
+	}
+	// Hold Run between cmd.Start and setting l.child until the child has
+	// written its start line and the test is calling l.Reload(SIGHUP).
+	// On a busy host, OS/Go scheduling preemption can open the same window.
+	reloading := make(chan struct{})
+	held := false
+	l.afterStart = func() {
+		if held {
+			return
+		}
+		held = true
+		<-reloading
+		time.Sleep(20 * time.Millisecond)
+	}
+	done := make(chan error, 1)
+	go func() { done <- l.Run() }()
+	t.Cleanup(func() { l.Signal(syscall.SIGTERM) })
+	wait := func(n int) {
+		for i := 0; i < 1000 && lines() < n; i++ {
+			select {
+			case err := <-done:
+				dl, _ := os.ReadFile(filepath.Join(data, "daemon.log"))
+				t.Fatalf("Run returned after %d starts, want %d: %v\ndaemon.log:\n%s", lines(), n, err, dl)
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		if lines() < n {
+			t.Fatalf("%d starts, want %d", lines(), n)
+		}
+	}
+	wait(1)
+	close(reloading)
+	l.Reload(syscall.SIGHUP)
+	wait(2)
+	os.WriteFile(filepath.Join(data, "stop"), nil, 0o644)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// V0.launcher-child-race: Signal arriving while Start is still publishing the
+// child must still deliver the signal to that child instead of dropping it.
+func TestLauncherSignalWaitsForStartPublish(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	build(t, data, "a", "slow")
+	link(t, data, "current", "a")
+	l := launcher(data)
+	started := make(chan struct{})
+	signalling := make(chan struct{})
+	l.afterStart = func() {
+		close(started)
+		<-signalling
+		time.Sleep(20 * time.Millisecond)
+	}
+	done := make(chan error, 1)
+	go func() { done <- l.Run() }()
+	t.Cleanup(func() { l.Signal(syscall.SIGTERM) })
+	<-started
+	close(signalling)
+	l.Signal(syscall.SIGTERM)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not exit after Signal during Start")
+	}
+}
