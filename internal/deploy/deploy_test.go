@@ -41,10 +41,12 @@ func (k *kv) SetKV(key, v string) error {
 func (k *kv) Snapshot(path string) error { return os.WriteFile(path, []byte("db"), 0o600) }
 
 type host struct {
-	mu        sync.Mutex
-	running   []string
-	reports   []string
-	continued []string // V0.83: thread and command id of each "continue"
+	mu           sync.Mutex
+	running      []string
+	runningSteps [][]string // V0.deploy-drain-test-race: when non-empty, Running pops the next snapshot on each call
+	runningCalls int
+	reports      []string
+	continued    []string // V0.83: thread and command id of each "continue"
 }
 
 func (h *host) Continue(th, cmdID string) bool {
@@ -57,6 +59,13 @@ func (h *host) Continue(th, cmdID string) bool {
 func (h *host) Running() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.runningCalls++
+	if len(h.runningSteps) > 0 {
+		cur := h.runningSteps[0]
+		h.runningSteps = h.runningSteps[1:]
+		h.running = cur
+		return slices.Clone(cur)
+	}
 	return append([]string{}, h.running...)
 }
 func (h *host) Report(th string, req core.EffectReq, allowed, ok bool, text string) {
@@ -116,17 +125,19 @@ func TestDeployStopsOnRedTests(t *testing.T) {
 // SPEC 0.5 V0.13: build, test, snapshot, drain, link next, exit 75.
 func TestDeploySwitches(t *testing.T) {
 	d, h, steps := newDeployer(t, "")
-	h.running = []string{"t1", "other"}
-	go func() { time.Sleep(60 * time.Millisecond); h.mu.Lock(); h.running = []string{"t1"}; h.mu.Unlock() }()
-	// The requester's own turn must end too before the switch.
-	go func() { time.Sleep(120 * time.Millisecond); h.mu.Lock(); h.running = nil; h.mu.Unlock() }()
-	start := time.Now()
+	// V0.deploy-drain-test-race: advance running state on each Running poll
+	// rather than racing sleeping goroutines; the requester's own turn must
+	// end too before the switch.
+	h.runningSteps = [][]string{{"t1", "other"}, {"t1"}, nil}
 	_, err := d.Deploy(context.Background(), "t1", req, "/src/fyr")
 	if !errors.Is(err, core.ErrReportLater) {
 		t.Fatalf("err %v", err)
 	}
-	if time.Since(start) < 110*time.Millisecond {
-		t.Fatal("did not wait for every running thread, the requester included")
+	h.mu.Lock()
+	polls, left := h.runningCalls, len(h.runningSteps)
+	h.mu.Unlock()
+	if polls != 3 || left != 0 {
+		t.Fatalf("did not wait for every running thread, the requester included (polls=%d, left=%d)", polls, left)
 	}
 	var made []string // V0.82: git reads HEAD and the remote first
 	for _, s := range *steps {
@@ -275,12 +286,25 @@ func TestDeployRefusesOlderCommit(t *testing.T) {
 func TestNewerDeployCancelsPending(t *testing.T) {
 	d, h, _ := newDeployer(t, "")
 	h.running = []string{"busy"}
+	draining := make(chan struct{}, 1)
+	d.OnProgress = func(p Progress) {
+		if p.Phase == "drain" {
+			select {
+			case draining <- struct{}{}:
+			default:
+			}
+		}
+	}
 	first := make(chan error, 1)
 	go func() {
 		_, err := d.Deploy(context.Background(), "t1", req, "/src/fyr")
 		first <- err
 	}()
-	time.Sleep(50 * time.Millisecond) // the first one now drains
+	select {
+	case <-draining:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first deploy never drained")
+	}
 	second := make(chan error, 1)
 	go func() {
 		_, err := d.Deploy(context.Background(), "t2", req, "/src/fyr")
@@ -291,7 +315,7 @@ func TestNewerDeployCancelsPending(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "newer deploy") {
 			t.Fatalf("first: %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("the first deploy was not cancelled")
 	}
 	h.mu.Lock()
@@ -322,9 +346,9 @@ func TestDeployReportsProgress(t *testing.T) {
 			waited = append(waited, strings.Join(p.Blocking, ","))
 		}
 	}
-	h.running = []string{"t1", "other"}
-	go func() { time.Sleep(60 * time.Millisecond); h.mu.Lock(); h.running = []string{"t1"}; h.mu.Unlock() }()
-	go func() { time.Sleep(120 * time.Millisecond); h.mu.Lock(); h.running = nil; h.mu.Unlock() }()
+	// V0.deploy-drain-test-race: step through drain states on each Running
+	// poll so both blocking snapshots are always observed in order.
+	h.runningSteps = [][]string{{"t1", "other"}, {"t1"}, nil}
 	if _, err := d.Deploy(context.Background(), "t1", req, "/src/fyr"); !errors.Is(err, core.ErrReportLater) {
 		t.Fatalf("err %v", err)
 	}
@@ -335,7 +359,7 @@ func TestDeployReportsProgress(t *testing.T) {
 	if got != "build test drain switch" {
 		t.Fatalf("phases %q", got)
 	}
-	if !strings.Contains(w, "t1,other") || !strings.Contains(w, "t1") {
+	if w != "t1,other | t1" {
 		t.Fatalf("blocking threads not reported: %q", w)
 	}
 
