@@ -8164,9 +8164,9 @@ try {
   await go("?mock=1&open=t_w3", phone ? "!!document.querySelector('.m-app .pv.html iframe')" : "!!document.querySelector('.th .pv.html iframe')");
   await evaluate(`document.querySelector('.pv.html .pv-fs')?.click()`);
   await waitFor(`${FSCALE} === 1`, { what: "the HTML preview full screen" });
-  // the page (a lazy frame) has loaded, its zoom script has run and has the viewer's word that it zooms: before that
-  // a pinch or ctrl+wheel is the page's own. Not 'ready' (the script ran): the frame is its own process, and while it
-  // was busy a wheel sent before it had the word was lost (V0.viewer-zoom-ack).
+  // the page (a lazy frame) has loaded, its zoom script has the viewer's word that it zooms, and it has painted and
+  // committed a frame at its full-screen size (V0.viewer-zoom-ack, V0.viewer-zoom-commit): before that, input can
+  // hit the parent <iframe> or be dropped against the old inline surface.
   await waitFor(`document.querySelector('.pv.isfs iframe')?.dataset.zoom === 'on'`, { what: "the page's zoom script, on" });
   await settle();
   const bar = await evaluate(`({ plus: ${SHOWN(".pv.isfs .fz-in")}, minus: ${SHOWN(".pv.isfs .fz-out")}, reset: ${SHOWN(".pv.isfs .fz-reset")}, close: ${SHOWN(".pv.isfs .fz-x")} })`);
@@ -8184,9 +8184,11 @@ try {
     await shot(`viewer-zoom-html-${front}.png`);
     await evaluate(`document.querySelector('.pv.isfs .fz-reset')?.click()`);
   } else {
+    // record the page's messages and any wheel that fell back to the parent so a failure says where the wheel went
+    await evaluate(`(window.__zm = [], window.__pw = 0, addEventListener('message', (e) => e.data?.fyrZoom && __zm.push(e.data.t)), addEventListener('wheel', () => __pw++, true), true)`);
     await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cx, y: cy, deltaX: 0, deltaY: -200, modifiers: 2 });
     await waitFor(`${FSCALE} > 1`, { soft: true });
-    const r = { scale: await evaluate(FSCALE), page: await pageScale(send), ...(await evaluate(LAYOUT)) };
+    const r = { scale: await evaluate(FSCALE), page: await pageScale(send), ...(await evaluate(LAYOUT)), zm: await evaluate(`__zm.slice(0, 12).join(',') + ' n=' + __zm.length`), pw: await evaluate(`__pw`) };
     check(r.scale > 1 && r.page === 1 && r.fw === r.sw, `${ctx}: ctrl+wheel (a trackpad pinch) on the HTML page did not zoom its frame alone, with its layout (${JSON.stringify(r)})`);
     await shot(`viewer-zoom-html-${front}.png`);
     await key("0", "Digit0");

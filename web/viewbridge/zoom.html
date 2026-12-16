@@ -4,14 +4,18 @@
    browser zooms a page: the layout stays, the picture grows. Only while the viewer says it zooms (full screen); a
    page that handles a gesture itself (touch-action: none, a wheel it cancels) keeps it. */
 if(window.__fyrZoom)return;window.__fyrZoom=1;
-var on=false,zoomed=false,mode=0,sx=0,sy=0,lx=0,ly=0,moved=false,last=null;
+var on=false,zoomed=false,mode=0,sx=0,sy=0,lx=0,ly=0,moved=false,last=null,ackId=0;
 function post(m){m.fyrZoom=1;try{parent.postMessage(m,"*")}catch(e){}}
+/* V0.viewer-zoom-commit: echo on after two frames at the page's size so the out-of-process frame has painted and
+   committed its hit-test surface to the browser before tests send input; off echoes at once. */
+function ack(){var id=++ackId;if(!on){post({t:"state",on:false});return}
+requestAnimationFrame(function(){requestAnimationFrame(function(){if(id===ackId)post({t:"state",on:on,w:innerWidth,h:innerHeight})})})}
 function pts(t){var a=[];for(var i=0;i<t.length&&i<2;i++)a.push([t[i].clientX,t[i].clientY,t[i].screenX,t[i].screenY]);return a}
 function own(el){for(;el&&el.nodeType===1;el=el.parentElement){if(getComputedStyle(el).touchAction==="none")return true}return false}
 function live(el){return !!(el&&el.closest&&el.closest("a,button,input,select,textarea,label,summary,[role=button],[contenteditable],[data-send],[data-action]"))}
 addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.fyrZoom!==1)return;
-/* the echo: the viewer knows the page has it (input can overtake a queued message in a busy page) */
-if(d.t==="state"){on=!!d.on;zoomed=!!d.zoomed;post({t:"state",on:on});return}
+/* the echo: the viewer knows the page has it and has committed a frame at its current size */
+if(d.t==="state"){on=!!d.on;zoomed=!!d.zoomed;ack();return}
 if(d.t==="scroll"){var el=document.elementFromPoint(+d.x||0,+d.y||0),dx=+d.dx||0,dy=+d.dy||0;
 for(;el&&el.nodeType===1;el=el.parentElement){var s=getComputedStyle(el);if((/(auto|scroll)/.test(s.overflowY)&&el.scrollHeight>el.clientHeight&&dy)||(/(auto|scroll)/.test(s.overflowX)&&el.scrollWidth>el.clientWidth&&dx)){el.scrollBy(dx,dy);return}}
 (document.scrollingElement||document.documentElement).scrollBy(dx,dy)}});
@@ -38,5 +42,6 @@ if(e.key==="Escape")k="esc";else if(e.ctrlKey||e.metaKey){if(e.key==="+"||e.key=
 if(k){post({t:"key",k:k});e.preventDefault()}},true);
 /* iOS zooms the whole app from a pinch in a frame (it ignores user-scalable=no); the viewer zooms instead */
 ["gesturestart","gesturechange"].forEach(function(t){addEventListener(t,function(e){e.preventDefault()},{passive:false})});
+addEventListener("resize",function(){if(on)ack()});
 post({t:"ready"});
 })();</script>
