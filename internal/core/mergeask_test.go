@@ -33,7 +33,7 @@ func heldAsk(t *testing.T, now time.Time) (*Thread, Result) {
 		t.Fatal(err)
 	}
 	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Reason: "Tonight's nightly needs it"}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Reason: "Tonight's nightly needs it", After: "follow up"}}, now)
 	if err != nil {
 		t.Fatalf("the agent may ask while CI runs: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestMergeAskOnRedOrGreenHead(t *testing.T) {
 			t.Fatal(err)
 		}
 		th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-			Args: ChangeRequest{ID: "d_merge", Change: askURL, Ask: AskMerge, Args: map[string]any{"method": "squash"}}}, now)
+			Args: ChangeRequest{ID: "d_merge", Change: askURL, Ask: AskMerge, Args: map[string]any{"method": "squash"}, After: "follow up"}}, now)
 		return th, err
 	}
 	if _, err := ask(func(p *PR) { p.Checks, p.FailedChecks = ChecksFail, []string{"test"} }); err == nil || !strings.Contains(err.Error(), "CI failed on 7333251: test") {
@@ -485,7 +485,7 @@ func TestMissingChecksGraceWaitsThenCloses(t *testing.T) {
 	}
 	askedAt := now.Add(10 * time.Second)
 	thNew, _, res, err = Reduce(thNew, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: thNew.Changes[0].ID, Ask: AskMerge}}, askedAt)
+		Args: ChangeRequest{ID: "d_merge", Change: thNew.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, askedAt)
 	if err != nil {
 		t.Fatalf("new ask on fresh MissingChecks should be held, got err: %v", err)
 	}

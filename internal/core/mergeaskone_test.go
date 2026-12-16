@@ -25,7 +25,7 @@ func TestMergeAskShortHeadReturnsTheOpenAsk(t *testing.T) {
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_short", Change: askURL, Ask: AskMerge, Args: map[string]any{"head": askHead[:7]}}}, now)
+		Args: ChangeRequest{ID: "d_short", Change: askURL, Ask: AskMerge, Args: map[string]any{"head": askHead[:7]}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestMergeAskOnTheSamePRReplacesTheOlder(t *testing.T) {
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
 	th, _ := heldAsk(t, now)
 	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_rebase", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"method": "rebase"}}}, now)
+		Args: ChangeRequest{ID: "d_rebase", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"method": "rebase"}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestMergeAskByURLBindsToTheTrackingChange(t *testing.T) {
 	}
 	id := c.ID
 	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d1", Change: "https://github.com/acme/web/pull/12", Ask: AskMerge, Args: map[string]any{"head": "2b1353b0ab"}}}, now)
+		Args: ChangeRequest{ID: "d1", Change: "https://github.com/acme/web/pull/12", Ask: AskMerge, Args: map[string]any{"head": "2b1353b0ab"}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestFoldMovesTheMergeAsk(t *testing.T) {
 	}
 	url := "https://github.com/acme/web/pull/12"
 	th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d1", Change: url, Ask: AskMerge, Args: map[string]any{"head": "2b1353b0ab"}}}, now)
+		Args: ChangeRequest{ID: "d1", Change: url, Ask: AskMerge, Args: map[string]any{"head": "2b1353b0ab"}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestMergeAskOfAnotherThreadIsNotRepeated(t *testing.T) {
 	}
 	other := []OtherAsk{{Thread: "t2", ID: "d_other", PR: askURL, Head: askHead[:7]}}
 	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_mine", Change: th.Changes[0].ID, Ask: AskMerge, Elsewhere: other}}, now)
+		Args: ChangeRequest{ID: "d_mine", Change: th.Changes[0].ID, Ask: AskMerge, Elsewhere: other, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestMergeAskOfAnotherThreadIsNotRepeated(t *testing.T) {
 	// Another head is another ask: the other thread's ask is about an older commit.
 	other[0].Head = "0123456789"
 	_, _, res, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_mine", Change: th.Changes[0].ID, Ask: AskMerge, Elsewhere: other}}, now)
+		Args: ChangeRequest{ID: "d_mine", Change: th.Changes[0].ID, Ask: AskMerge, Elsewhere: other, After: "follow up"}}, now)
 	if r, _ := res.Reply.(ChangeRequestReply); err != nil || r.Elsewhere != nil || r.ID != "d_mine" {
 		t.Fatalf("an ask on another head was taken for the other thread's: %v %+v", err, r)
 	}

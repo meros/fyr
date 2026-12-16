@@ -21,7 +21,7 @@ func askMerge(t *testing.T, url string, now time.Time) *Thread {
 		t.Fatal(err)
 	}
 	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678"}}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"head": "abc1234def5678"}, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}

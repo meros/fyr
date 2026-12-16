@@ -590,7 +590,7 @@ func turn(text string) (took []queued) {
 		result(false, "success", "merge")
 	case "merge":
 		url := strings.TrimSpace(strings.TrimPrefix(text, "merge"))
-		in := msg{"change": url, "ask": "merge", "args": msg{"method": "squash", "head": "abc1234def"}, "reason": "asked"}
+		in := msg{"change": url, "ask": "merge", "args": msg{"method": "squash", "head": "abc1234def"}, "reason": "asked", "after": "verify follow-up"}
 		assistant(msg{"type": "tool_use", "id": "tu_m", "name": "mcp__fyr__change_request", "input": in})
 		out := callMCP("change_request", in)
 		assistant(msg{"type": "text", "text": "tool said: " + out})

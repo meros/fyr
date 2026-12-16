@@ -57,7 +57,7 @@ func TestOwnerMergeOnNoCI(t *testing.T) {
 		t.Fatal(err)
 	}
 	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, now)
 	if err != nil || len(th.Decisions) != 1 {
 		t.Fatalf("ask: %v %+v", err, th.Decisions)
 	}

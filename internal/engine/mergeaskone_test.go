@@ -25,10 +25,10 @@ func TestMergeAskOfAnotherThreadIsOneCard(t *testing.T) {
 		})
 		ids = append(ids, id)
 	}
-	if out, isErr := callAs(t, h.e, ids[0], "change_request", map[string]any{"change": url, "ask": "merge"}); isErr {
+	if out, isErr := callAs(t, h.e, ids[0], "change_request", map[string]any{"change": url, "ask": "merge", "after": "follow up"}); isErr {
 		t.Fatalf("first ask: %s", out)
 	}
-	out, isErr := callAs(t, h.e, ids[1], "change_request", map[string]any{"change": "acme/app#9", "ask": "merge", "args": map[string]any{"head": head[:7]}})
+	out, isErr := callAs(t, h.e, ids[1], "change_request", map[string]any{"change": "acme/app#9", "ask": "merge", "args": map[string]any{"head": head[:7]}, "after": "follow up"})
 	if isErr || !strings.Contains(out, "Not asked again") || !strings.Contains(out, ids[0]) {
 		t.Fatalf("second ask: %s", out)
 	}

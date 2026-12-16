@@ -277,16 +277,28 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if a.Then != nil && (action != FyrMerge || c == nil) {
 		return Result{}, errors.New("then goes only with ask \"merge\" on a change")
 	}
-	if a.Then != nil && a.Settle {
-		return Result{}, errors.New("then and settle exclude each other: settle says nothing is left, then that a check on a stage is")
+	if a.After != "" && (action != FyrMerge || c == nil) {
+		return Result{}, errors.New("after goes only with ask \"merge\" on a change")
 	}
-	if a.Then != nil { // V0.merge-then-stage
-		w := *a.Then
-		w.At = now
-		c.ThenOnLand = &w
-	}
-	if a.Settle && c != nil { // V0.merge-settle
-		c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
+	var after string
+	if action == FyrMerge { // V0.merge-post-intent: require exactly one of settle, then, or after
+		after = cleanAfterOnLand(a.After)
+		n := 0
+		if a.Settle {
+			n++
+		}
+		if a.Then != nil {
+			n++
+		}
+		if after != "" {
+			n++
+		}
+		if n == 0 {
+			return Result{}, errors.New(`ask "merge" requires exactly one of settle: true (nothing is left once it lands), then: "<stage>" (next step is a check on a playbook stage), or after: "<short next step>" (what you will do right after it lands)`)
+		}
+		if n > 1 {
+			return Result{}, errors.New(`settle, then and after exclude each other: pass exactly one of settle: true, then: "<stage>", or after: "<short next step>"`)
+		}
 	}
 	if a.Brief != nil || a.Facts != nil {
 		if action != FyrMerge {
@@ -296,9 +308,28 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 			return Result{}, err
 		}
 	}
+	setPostMergeIntent := func() {
+		if action != FyrMerge || c == nil {
+			return
+		}
+		c.SettleOnLand, c.ThenOnLand, c.AfterOnLand = nil, nil, ""
+		switch {
+		case a.Settle: // V0.merge-settle
+			c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
+		case a.Then != nil: // V0.merge-then-stage
+			w := *a.Then
+			w.At = now
+			c.ThenOnLand = &w
+		default: // V0.merge-post-intent
+			c.AfterOnLand = after
+		}
+		cp := *c
+		reply.Change = &cp
+	}
 	req := EffectReq{Action: action, Args: a.Args, Reason: a.Reason, Brief: a.Brief, Facts: a.Facts}
 	id, older := openAskLike(r.T, req)
 	if id != "" { // a retry: the ask is open already
+		setPostMergeIntent()
 		reply.ID, reply.Again = id, true
 		reply.Rebriefed = rebrief(r.T, id, a.Brief, a.Facts) // V0.merge-brief: the same ask with a newer brief
 		return Result{Events: linked, Reply: reply}, nil
@@ -311,6 +342,7 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	setPostMergeIntent()
 	res.Events = append(append(linked, res.Events...), replaceAsks(r.T, older, a.ID)...)
 	res.Reply = reply
 	return res, nil
