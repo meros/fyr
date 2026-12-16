@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_SCALE, TEXT_ZOOMS, ZOOM_STEPS, anchorScroll, clampView, doubleTap, frameToStage, stepZoom, textZoom, toggleView, wheelFactor, zoomAt, type View } from "../src/zoom.ts";
+import { MAX_SCALE, TEXT_ZOOMS, ZOOM_STEPS, anchorScroll, clampView, doubleTap, frameSizeMatches, frameToStage, stepZoom, textZoom, toggleView, wheelFactor, zoomAt, type View } from "../src/zoom.ts";
 
 const stage = { width: 400, height: 800 };
 // an image fitted to 400 × 300 in the stage's centre
@@ -81,4 +81,13 @@ test("V0.viewer-zoom a frame point maps to the stage through the frame's scale a
   assert.deepEqual(frameToStage({ x: 10, y: 20 }, { scale: 1, x: 0, y: 0 }, stage), { x: 10, y: 20 }, "at fit the frame is the stage");
   assert.deepEqual(frameToStage({ x: 200, y: 150 }, { scale: 3, x: 0, y: 0 }, stage), { x: 200, y: 150 }, "the centre stays");
   assert.deepEqual(frameToStage({ x: 100, y: 150 }, { scale: 2, x: 30, y: -10 }, stage), { x: 30, y: 140 });
+});
+
+test("V0.viewer-zoom-commit a full-screen ack matches only once the page is at the frame's size", () => {
+  const full = { width: 1280, height: 748 };
+  assert.equal(frameSizeMatches({ width: 678, height: 299 }, full), false, "still at the inline card's size");
+  assert.equal(frameSizeMatches({ width: 1280, height: 748 }, full), true, "exact full-screen size");
+  assert.equal(frameSizeMatches({ width: 1281, height: 747 }, full), true, "within 2 px subpixel rounding");
+  assert.equal(frameSizeMatches(undefined, full), true, "older zoom script omits the size");
+  assert.equal(frameSizeMatches({ width: 678, height: 299 }, { width: 0, height: 0 }), true, "unlaid-out frame");
 });

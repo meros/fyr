@@ -90,3 +90,10 @@ export function frameToStage(p: Point, v: View, stage: Size): Point {
   const cy = stage.height / 2;
   return { x: cx + v.x + v.scale * (p.x - cx), y: cy + v.y + v.scale * (p.y - cy) };
 }
+
+/** V0.viewer-zoom-commit: whether a full-screen page's committed viewport matches the iframe's layout box (within 2 px
+ *  for subpixel rounding). Older scripts omit the size and count as matching. */
+export function frameSizeMatches(reported: Size | null | undefined, frame: Size): boolean {
+  if (!reported || !frame.width || !frame.height) return true;
+  return Math.abs(reported.width - frame.width) <= 2 && Math.abs(reported.height - frame.height) <= 2;
+}

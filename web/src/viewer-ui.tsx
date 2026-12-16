@@ -4,7 +4,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { FIT, ZOOM_STEPS, clampView, frameToStage, stepZoom, toggleView, wheelFactor, zoomAt, type Point, type Size, type View } from "./zoom.ts";
+import { FIT, ZOOM_STEPS, clampView, frameSizeMatches, frameToStage, stepZoom, toggleView, wheelFactor, zoomAt, type Point, type Size, type View } from "./zoom.ts";
 
 /** The zoom part of a viewer's bar. */
 export interface ZoomControl {
@@ -149,7 +149,7 @@ export function usePanZoom(stage: { current: HTMLElement | null }, fitted: (st: 
 /** A message from the zoom script in a page (web/viewbridge/zoom.html), or null. Only the frame's own window counts. */
 type ZoomIn =
   | { t: "ready" }
-  | { t: "state"; on: boolean }
+  | { t: "state"; on: boolean; size?: Size }
   | { t: "pinch"; start: boolean; client: [Point, Point]; screen: [Point, Point] }
   | { t: "end" }
   | { t: "pan"; dx: number; dy: number; x: number; y: number }
@@ -167,8 +167,10 @@ export function zoomMessage(source: unknown, frame: unknown, data: unknown): Zoo
     case "ready":
     case "end":
       return { t: d.t };
-    case "state":
-      return { t: "state", on: d.on === true };
+    case "state": {
+      const sized = typeof d.w === "number" && Number.isFinite(d.w) && typeof d.h === "number" && Number.isFinite(d.h);
+      return sized ? { t: "state", on: d.on === true, size: { width: d.w as number, height: d.h as number } } : { t: "state", on: d.on === true };
+    }
     case "pinch": {
       const p = Array.isArray(d.p) ? (d.p as unknown[]) : [];
       if (p.length !== 2) return null;
@@ -206,7 +208,10 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
   tellRef.current = tell;
 
   useEffect(() => {
-    if (!on) pzRef.current.reset();
+    if (!on) {
+      pzRef.current.reset();
+      setPageOn(false);
+    }
     tell();
   }, [on, zoomed]); // eslint-disable-line react-hooks/exhaustive-deps
   // another page in the same viewer (the next document) starts at fit
@@ -225,11 +230,14 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
       if (!m) return;
       if (m.t === "ready") {
         setReady(true);
+        setPageOn(false);
         tellRef.current();
         return;
       }
       if (m.t === "state") {
-        setPageOn(m.on);
+        const fr = frame.current;
+        const sized = !m.on || !fr || frameSizeMatches(m.size, { width: fr.clientWidth, height: fr.clientHeight });
+        setPageOn(m.on && sized);
         return;
       }
       if (!onRef.current) return;
@@ -279,8 +287,9 @@ export function useFrameZoom(frame: { current: HTMLIFrameElement | null }, stage
     /** the frame's style while on: the stage's size, scaled about its centre */
     style: { width: "100%", height: "100%", transform: `translate(${v.x}px, ${v.y}px) scale(${v.scale})`, transformOrigin: "50% 50%" } as Record<string, string>,
     /** the frame's data-zoom: "ready" once the page's zoom script has run, "on" once the page has the viewer's word
-     *  that it zooms (full screen), so a pinch or ctrl+wheel on it zooms from then on. Only a sign for the tests and
-     *  the inspector: nothing waits on it. */
+     *  that it zooms (full screen) and has committed a frame at the full-screen size (V0.viewer-zoom-commit), so a
+     *  pinch or ctrl+wheel routes to the page and zooms from then on. Only a sign for the tests and the inspector:
+     *  nothing waits on it. */
     ready: on && pageOn ? "on" : ready ? "ready" : undefined,
     /** tell a page that (re)loaded whether it zooms */
     onLoad: () => tellRef.current(),
