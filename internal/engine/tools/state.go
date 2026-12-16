@@ -74,15 +74,15 @@ func watchTool(h Host) mcp.Tool {
 		}}
 }
 
-// SettleRequestDesc is settle_request's description (V0.settle-request).
-const SettleRequestDesc = "Tell Fyr this thread's work is done, so it can leave the owner's inbox. Call it at the end of a turn when the task is clearly finished and nothing is left behind: every ask answered, no run_request or merge waiting, no PR open that still needs you, nothing the owner said they want next. Work left to another thread or person does not keep the thread open: name who has it in one line and call it. Do not call it while you wait on CI, a review, the owner, or a job of your own, and not when you just asked the owner something. The project decides what happens: either Fyr settles the thread itself once the run ends and nothing waits, or the owner sees a Settle chip with your why. A new message or run clears it, so call it again when a later turn finishes the work."
+// SettleRequestDesc is settle_request's description (V0.settle-request, V0.merge-post-intent).
+const SettleRequestDesc = "Tell Fyr this thread's work is done, so it can leave the owner's inbox. Call it at the end of a turn when the task is clearly finished and nothing is left behind: every ask answered, no run_request or merge waiting, no PR open that still needs you, nothing the owner said they want next. Call it after answering standalone Q&A or research turns too (unless actively waiting on an answer or a check) and when the owner cancels or pauses a task: settle offers sit cleanly in their own Settle group where the owner can still reply or sweep them in one click. Work left to another thread or person does not keep the thread open: name who has it in one line and call it. Do not call it while you wait on CI, a review, the owner, or a job of your own, and not when you just asked the owner something. The project decides what happens: either Fyr settles the thread itself once the run ends and nothing waits, or the owner sees a Settle chip with your why. A new message or run clears it, so call it again when a later turn finishes the work."
 
 // settleRequestTool is settle_request (V0.settle-request): the project's
 // AgentSettle decides whether Fyr settles or the owner does.
 func settleRequestTool(h Host) mcp.Tool {
 	return mcp.Tool{Name: "settle_request",
 		Description: SettleRequestDesc,
-		Schema:      Obj(map[string]any{"why": Str("A few words on why the work is done, not what the thread was about (the owner already sees its title): \"PR #12 merged\", \"question answered\", \"pushed to main\". The chip reads \"Settle: <why>\".")}, "why"),
+		Schema:      Obj(map[string]any{"why": Str("A few words on why the work is done, not what the thread was about (the owner already sees its title): \"PR #12 merged\", \"question answered\", \"cancelled\", \"pushed to main\". The chip reads \"Settle: <why>\".")}, "why"),
 		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
 			out, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindSettleRequest, Thread: th,
 				Args: core.Args{"why": SArg(a, "why"), "auto": h.SettlesOnRequest(th)}})

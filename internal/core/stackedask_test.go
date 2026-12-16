@@ -20,7 +20,7 @@ func TestMergeAskOnStackedPRIsNotAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, now)
 	if err == nil || !strings.Contains(err.Error(), "its base parent-branch is still open as #798") || !strings.Contains(err.Error(), "ask to merge #798 first") {
 		t.Fatalf("a stacked PR's merge ask was not refused: %v", err)
 	}

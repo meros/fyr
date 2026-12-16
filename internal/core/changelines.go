@@ -58,6 +58,9 @@ func ChangeLine(c *Change) string {
 	if c.Parked != nil {
 		facts = append(facts, "parked")
 	}
+	if c.AfterOnLand != "" { // V0.merge-post-intent
+		facts = append(facts, "after merge: "+TruncHead(c.AfterOnLand, 80))
+	}
 	if len(facts) > 0 {
 		b.WriteString(" · " + strings.Join(facts, ", "))
 	}

@@ -36,6 +36,8 @@ func TestChangeRequestSettleReadsTheProject(t *testing.T) {
 		args := map[string]any{"change": c.ID, "ask": "merge"}
 		if settle {
 			args["settle"] = true
+		} else {
+			args["after"] = "follow up"
 		}
 		out, isErr := callAs(t, h.e, id, "change_request", args)
 		if isErr || settle != strings.Contains(out, "acts as if you called settle_request") {

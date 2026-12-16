@@ -17,7 +17,7 @@ const (
 	// EffectMergeText asks the engine to read the texts of run Effect.Run.
 	EffectMergeText EffectKind = "mergeText"
 	// MergeTextText is the agent's notice.
-	MergeTextText = `Your message starts with "merge", but a word in text asks Fyr for nothing: no merge ask is open on this thread's PR. To ask, call mcp__fyr__change_request {change, ask: "merge"}.`
+	MergeTextText = `Your message starts with "merge", but a word in text asks Fyr for nothing: no merge ask is open on this thread's PR. To ask, call mcp__fyr__change_request {change, ask: "merge", settle: true} (or then: "<stage>", or after: "<short next step>").`
 )
 
 // MergeTextArgs is the reading of one run.

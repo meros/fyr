@@ -633,7 +633,14 @@ func runRandomStateMachine(run int) string {
 				continue
 			}
 			decSeq++
-			in = Input{Source: FromAgent, Kind: KindChangeRequest, Args: ChangeRequest{ID: fmt.Sprintf("dm%d", decSeq), Change: testPR, Ask: AskMerge, Reason: "ship"}}
+			req := ChangeRequest{ID: fmt.Sprintf("dm%d", decSeq), Change: testPR, Ask: AskMerge, Reason: "ship"}
+			if rng.Intn(2) == 0 {
+				req.Settle = true
+				req.SettleAuto = rng.Intn(2) == 0
+			} else {
+				req.After = "follow up"
+			}
+			in = Input{Source: FromAgent, Kind: KindChangeRequest, Args: req}
 		case 10: // agent settle_request
 			if th.ArchivedAt != nil {
 				continue

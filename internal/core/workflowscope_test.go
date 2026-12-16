@@ -24,7 +24,7 @@ func TestNoWorkflowScopeNeverRunsFyrsMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 	th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
-		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge}}, now)
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, After: "follow up"}}, now)
 	if err != nil {
 		t.Fatalf("the ask must reach the owner, whose decision it is: %v", err)
 	}

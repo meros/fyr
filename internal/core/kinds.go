@@ -85,6 +85,9 @@ type (
 		// Then: the agent waits for this playbook stage after the merge
 		// lands (V0.merge-then-stage), resolved by the engine.
 		Then *ThenOnLand
+		// After: the agent's short description of what it will do right
+		// after the merge lands (V0.merge-post-intent).
+		After string
 		// Elsewhere are the open and held merge asks of the host's other
 		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
 		Elsewhere []OtherAsk

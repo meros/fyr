@@ -55,7 +55,7 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 	brief := map[string]any{"what": "The card says more", "risk": "LOW", "riskWhy": "one component",
 		"lookAt":   []any{map[string]any{"file": "web/src/card.tsx", "lines": "11", "why": "the new line"}},
 		"verified": []any{"make test"}}
-	out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "brief": brief})
+	out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "brief": brief, "after": "follow up"})
 	if isErr {
 		t.Fatalf("change_request: %s", out)
 	}
@@ -76,7 +76,7 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 
 	// The same ask with shots: one card, the newer brief, no hint.
 	brief["evidence"] = []any{map[string]any{"attachment": "att1", "label": "before", "pair": "desktop"}, map[string]any{"attachment": "att2", "label": "after", "pair": "desktop"}}
-	out, isErr = callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "brief": brief})
+	out, isErr = callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "brief": brief, "after": "follow up"})
 	if isErr || !strings.Contains(out, "newer brief") || strings.Contains(out, "touches UI files") {
 		t.Fatalf("re-ask: %v %s", isErr, out)
 	}
@@ -94,10 +94,10 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 func TestMergeBriefOptional(t *testing.T) {
 	t.Parallel()
 	h, id, c := briefHarness(t)
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "brief": map[string]any{"risk": "spicy"}}); !isErr || !strings.Contains(out, "low, medium or high") {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "brief": map[string]any{"risk": "spicy"}, "after": "follow up"}); !isErr || !strings.Contains(out, "low, medium or high") {
 		t.Fatalf("a bad risk was not refused: %s", out)
 	}
-	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge"}); isErr || strings.Contains(out, "Tip") {
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "after": "follow up"}); isErr || strings.Contains(out, "Tip") {
 		t.Fatalf("plain ask: %v %s", isErr, out)
 	}
 	th, _ := h.e.Thread(id)

@@ -17,7 +17,7 @@ import (
 // setup the agent starts in.
 func TestPromptFitsSetup(t *testing.T) {
 	t.Parallel()
-	merge := `mcp__fyr__change_request {change, ask: "merge"}`
+	merge := `mcp__fyr__change_request {change, ask: "merge", `
 	limit := "GitHub's API limit"
 	openPR := "When you open a PR some other way than gh pr create"
 	pkexec := "(Fyr runs it through pkexec)"

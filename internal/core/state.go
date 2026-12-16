@@ -119,6 +119,9 @@ func stateChanges(b *strings.Builder, cs []Change, now time.Time) {
 		if p := ParkedText(&c); p != "" {
 			fmt.Fprintf(b, "  %s\n", p)
 		}
+		if c.AfterOnLand != "" { // V0.merge-post-intent
+			fmt.Fprintf(b, "  after merge: %s\n", c.AfterOnLand)
+		}
 		if p := c.PR; p != nil {
 			fmt.Fprintf(b, "  PR #%d %s · checks %s", p.Number, p.State, p.Checks)
 			if p.Review != "" {
