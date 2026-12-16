@@ -59,3 +59,37 @@ func TestProbeHealthReportsTheLastAnswer(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// V0.launcher-unhealthy-flake: probeHealthN stops as soon as it receives maxAnswers non-200 HTTP answers (without
+// waiting for ctx), while transport errors before any answer do not count against maxAnswers.
+func TestProbeHealthStopsAfterMaxAnswers(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+				conn.Close()
+			}
+			return
+		}
+		http.Error(w, "the database does not answer", http.StatusServiceUnavailable)
+	})}
+	go srv.Serve(ln)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	err = probeHealthN(ctx, ln.Addr().String(), 1)
+	if ctx.Err() != nil {
+		t.Fatalf("probe waited for ctx: %v", ctx.Err())
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("calls=%d, want 2 (1 dropped + 1 answered)", calls.Load())
+	}
+	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "database") {
+		t.Fatalf("%v", err)
+	}
+}

@@ -286,10 +286,9 @@ func TestLauncherRollsBackUnhealthy(t *testing.T) {
 	link(t, data, "current", "a")
 	link(t, data, "next", "b")
 	l := launcher(data)
-	// ReadyTimeout stays generous so slow process startup under load never misses the 503; HealthTimeout caps how
-	// long /healthz retries 503 once the daemon has already written its ready address.
-	l.ReadyTimeout = 10 * time.Second
-	l.HealthTimeout = 300 * time.Millisecond
+	// V0.launcher-unhealthy-flake: keep launcher()'s generous ReadyTimeout so heavy load never times out the first
+	// /healthz request, and stop probing on the first non-200 HTTP answer instead of racing a 300 ms wall-time budget.
+	l.maxHealthAnswers = 1
 	l.maxStarts = 2
 	l.Run()
 	if target(data, "current") != "a" {
