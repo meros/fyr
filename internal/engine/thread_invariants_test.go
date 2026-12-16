@@ -592,6 +592,14 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 		t.Fatalf("%s fired while a tool was open:\n%s", InvThreadRunSilentStuck, out)
 	}
 
+	// V0.agy-steer-reply-stored: a turn whose last output is the agent's
+	// answer is not stuck, past the threshold too.
+	snap[tSilent] = AgentState{Live: true, TurnLive: true, LastOut: start, Answered: true}
+	e.Tick()
+	if invLines(out, InvThreadRunSilentStuck) != 0 {
+		t.Fatalf("%s fired on an answered turn:\n%s", InvThreadRunSilentStuck, out)
+	}
+
 	// With no open tools and silence past InvRunSilentStuck, it fires once.
 	snap[tSilent] = AgentState{Live: true, TurnLive: true, LastOut: start, OpenTools: 0}
 	e.Tick()
