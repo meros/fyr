@@ -19,12 +19,43 @@ import { addedRows, parseThreshold, thresholdError, thresholdRows, thresholdSumm
 import { useApi } from "../api-context.ts";
 import { refreshLoad, useLoad } from "../load-ui.tsx";
 import { changeLines, changesLabel, githubPause, githubRows, githubState, releaseSource, updateRow, updateState } from "../updates.ts";
-import { type PageRef } from "./settings-nav.ts";
+import { FREEZE_HOW, freezeLine } from "../freeze.ts";
 import { ConfirmButton, Empty, Group, Row, SaveField, Section, Skeleton, SubCaption, Switch, useSet } from "./settings-rows.tsx";
 import { type Data } from "./settings-load.ts";
 
-/** V0.111: the Auto-update switch. It exists once, on Automation (what Fyr does without a press); a host's Updates
- *  section shows its state as a line that leads there (AutoUpdateLine). */
+/** V0.freeze-all, Decision 0049 (Pillar 5.1): the owner's freeze of all work on this host, now inside the host's
+ *  Updates & Automation tab. Freeze asks once in place (ConfirmButton, no dialog); Unfreeze is one press. */
+export function FreezeGroup({ d, row }: { d: Data; row: HostInfo | undefined }) {
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const f = row?.freeze;
+  const run = async (on: boolean) => {
+    setBusy(true);
+    setErr(await d.runFreeze(on));
+    setBusy(false);
+  };
+  return (
+    <Group title="Freeze all work" label="Freeze all work" how={FREEZE_HOW}>
+      <Row
+        class="freezeall"
+        title={f ? "All work is frozen" : "Freeze all work"}
+        desc={f ? freezeLine(d.host.label, f, false, Date.now()) : `Pause everything on ${d.host.label || "this host"} now, when you need the machine.`}
+        error={err}
+        end={
+          f ? (
+            <button type="button" class="btn" disabled={busy} onClick={() => void run(false)}>
+              {busy ? "Unfreezing…" : "Unfreeze"}
+            </button>
+          ) : (
+            <ConfirmButton label="Freeze" confirm="Freeze all work" disabled={busy} onConfirm={() => void run(true)} />
+          )
+        }
+      />
+    </Group>
+  );
+}
+
+/** V0.111, Decision 0049 (Pillar 5.1): the Auto-update switch, directly inside the host's Updates & Automation tab. */
 export function AutoUpdateRow({ d }: { d: Data }) {
   const [err, setErr] = useState<string | null>(null);
   if (d.deploy === null)
@@ -54,19 +85,9 @@ export function AutoUpdateRow({ d }: { d: Data }) {
   );
 }
 
-/** The state of the Auto-update switch on a host's page: one line that opens Automation on this host's tab, where the
- *  switch is. Not a second switch: two controls for one setting had two descriptions to keep true. */
-function AutoUpdateLine({ d, go }: { d: Data; go(r: PageRef): void }) {
-  const state = d.deploy === null ? (d.deployErr ? "Could not read the setting." : "Reading the setting…") : d.deploy ? "On: Fyr installs each signed release by itself." : "Off: a release waits for your press here.";
-  return <Row class="autoline" onClick={() => go({ page: "automation", ...(d.host.name ? { host: d.host.name } : {}) })} title="Auto-update" desc={`${state} The switch is on Automation.`} end={<span class="chev">›</span>} />;
-}
-
-/** V0.settings-ia: the Updates section of a host's page. First the one row that asks for a press, with why and the
- *  button (hosts.ts updateAction: something to install, to try again or to go back to; a counted one carries the amber
- *  chip); then what runs, the newest release and the last update; then the Auto-update line. The history follows in
- *  its own folded group, open while a release is held back. An offline host shows the same rows without the chip and
- *  the button: nothing can be pressed there, and it is not counted. */
-export function HostUpdates({ h, d, hasDeploy, api, now, focus, go }: { h: HostInfo; d: Data | undefined; hasDeploy: boolean; api: SettingsProps["api"]; now: number; focus?: string; go(r: PageRef): void }) {
+/** V0.settings-ia, Decision 0049 (Pillar 5.1): the Updates section of a host's Updates & Automation tab. Holds the
+ *  Auto-update switch directly alongside Update now / Try again, release state, and Update history. */
+export function HostUpdates({ h, d, hasDeploy, api, now, focus }: { h: HostInfo; d: Data | undefined; hasDeploy: boolean; api: SettingsProps["api"]; now: number; focus?: string }) {
   const env = useSet();
   const hostRun = useHostCommand(h.id, api);
   const [err, setErr] = useState<string | null>(null);
@@ -83,7 +104,11 @@ export function HostUpdates({ h, d, hasDeploy, api, now, focus, go }: { h: HostI
   const state = v ? updateState(v) : "";
   return (
     <Section title="Updates" id="updates">
-      <Group label="Updates" class="updg">
+      <Group
+        label="Updates"
+        class="updg"
+        how={hasDeploy && d ? "A release is installed once it has been the newest for 10 minutes. A local build always waits for your press." : undefined}
+      >
         {act && (
           <Row
             class={`updnow${act.chip ? " bad" : ""}`}
@@ -104,7 +129,7 @@ export function HostUpdates({ h, d, hasDeploy, api, now, focus, go }: { h: HostI
           />
         )}
         {u ? updateRows(u, now).map((r) => <Row key={r.title} title={r.title} desc={r.desc} class={r.bad ? "bad" : undefined} />) : state && <Row title={state} />}
-        {hasDeploy && d && <AutoUpdateLine d={d} go={go} />}
+        {hasDeploy && d && <AutoUpdateRow d={d} />}
       </Group>
       {d && v && <UpdateHistory d={d} force={focus === "updates"} held={!!act?.chip} />}
     </Section>

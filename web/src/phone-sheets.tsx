@@ -144,7 +144,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
               if (!r.error) close();
               return r.error;
             }}
-            onEdit={(pr) => pr.id && goScreen({ screen: { name: "project", id: pr.id }, sheet: null })()}
+            onEdit={(pr) => pr.id && goScreen({ screen: { name: "settings", page: "projects", sub: pr.id }, sheet: null })()}
           />
         </div>
       </MSheet>

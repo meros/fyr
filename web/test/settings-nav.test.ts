@@ -1,29 +1,54 @@
-// V0.119, V0.125, V0.settings-ia: the Settings nav: eight pages in two groups, one line of state each, the one count,
-// the page ids.
+// V0.119, V0.125, V0.settings-ia, Decision 0049 (Pillar 5): the Settings nav: six pages in two groups, one line of
+// state each, unified attention counts (Hosts absorbs Setup), 4-tab Host & Project mappings, and backward-compatible URL redirects.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOST_SECTIONS, NAV_GROUPS, PAGES, SETTINGS_HOLDS, escapeTarget, deviceSummary, hostJumps, hostNeeds, hostsSummary, needLine, needWords, pageUrl, parsePage, projectsSummary, providersNeed, providersSummary, settingsCounts, type HostNeeds } from "../src/settings/settings-nav.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  HOST_TABS,
+  NAV_GROUPS,
+  PAGES,
+  PROJECT_TABS,
+  SETTINGS_HOLDS,
+  deviceSummary,
+  escapeTarget,
+  hostNeeds,
+  hostTabForFocus,
+  hostsSummary,
+  needLine,
+  needWords,
+  pageUrl,
+  parsePage,
+  projectTabForFocus,
+  projectsSummary,
+  providersNeed,
+  providersSummary,
+  settingsCounts,
+  type HostNeeds,
+} from "../src/settings/settings-nav.ts";
+import { moreSummary } from "../src/new-thread.ts";
+
+const srcDir = new URL("../src/", import.meta.url).pathname;
+const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
 
 const ready = { status: "ready" as const };
 const login = { status: "needs-login" as const };
 const key = { status: "needs-key" as const };
 
-// The captions sort the pages by where a setting is kept, so each is true of every page under it: Sign-in is the
-// devices signed in to a host, so it is not under the caption of this device (it was under "Yours").
-test("V0.settings-ia: the pages in their two groups: Only on this device (This device), On your hosts (Sign-in … Setup last)", () => {
+test("Decision 0049 (Pillar 5.1): six Settings pages in two scopes: Only on this device (This device), On your hosts (Sign-in, Hosts, Providers, Projects, Usage)", () => {
   assert.deepEqual(
     NAV_GROUPS.map((g) => [g.caption, g.pages.map((p) => p.title)]),
     [
       ["Only on this device", ["This device"]],
-      ["On your hosts", ["Sign-in", "Providers", "Projects", "Automation", "Hosts", "Usage", "Setup"]],
+      ["On your hosts", ["Sign-in", "Hosts", "Providers", "Projects", "Usage"]],
     ],
   );
   assert.deepEqual(
     PAGES.map((p) => p.id),
-    ["device", "devices", "providers", "projects", "automation", "hosts", "usage", "setup"],
+    ["device", "devices", "hosts", "providers", "projects", "usage"],
     "the id of Sign-in stays devices, so its links keep working",
   );
-  assert.equal(SETTINGS_HOLDS, "This device, sign-in, providers, projects, automation, hosts, usage, setup");
+  assert.equal(SETTINGS_HOLDS, "This device, sign-in, hosts, providers, projects, usage");
 });
 
 test("Providers: the count, and what needs the owner", () => {
@@ -41,7 +66,7 @@ test("Providers: the count, and what needs the owner", () => {
   assert.equal(providersNeed([ready], 0), "");
 });
 
-test("Projects: the projects only (V0.125: the hosts have their own page)", () => {
+test("Projects: the projects only", () => {
   assert.equal(projectsSummary(10), "10 projects");
   assert.equal(projectsSummary(1), "1 project");
   assert.equal(projectsSummary(0), "No projects");
@@ -60,14 +85,12 @@ test("V0.125: Hosts: the count, what is offline, what needs the owner", () => {
   assert.equal(hostsSummary([on, on, changed], 1), "3 hosts · 1 needs you");
   assert.equal(hostsSummary([on, off, changed], 1), "3 hosts · 1 needs you", "needs you wins over offline");
   assert.equal(hostsSummary([changed, off, changed], 2), "3 hosts · 2 need you");
-  assert.equal(hostsSummary([on, off, on], 2), "3 hosts · 2 need you", "V0.settings-ia: the line says the Hosts badge (a release held back counts)");
+  assert.equal(hostsSummary([on, off, on], 2), "3 hosts · 2 need you", "V0.settings-ia: the line says the Hosts badge");
 });
 
-// V0.settings-ia: one count. The gear, the More row, the nav and the host tabs disagreed: the More row left out the
-// devices and setup, the Hosts badge left out a failed update its own tabs counted.
 const host = (key: string, p: Partial<HostNeeds> = {}): HostNeeds => ({ key, online: true, providers: [], blocked: 0, idChanged: false, update: false, setup: 0, ...p });
 
-test("V0.settings-ia: the one count: the nav's badges are the sums of the host tabs', and the total is their sum", () => {
+test("Decision 0049 (Pillar 5.1): Hosts absorbs Setup's attention badge; nav badges sum to total", () => {
   const c = settingsCounts(
     [
       host("desk", { providers: [ready, login], blocked: 1 }),
@@ -76,12 +99,12 @@ test("V0.settings-ia: the one count: the nav's badges are the sums of the host t
     ],
     1,
   );
-  assert.deepEqual(c.tabs.providers, { desk: 2, "host-b": 1, lab: 0 }, "a provider that is not ready, and one of Fyr's own calls that cannot run; an unread host counts nothing");
-  assert.deepEqual(c.tabs.hosts, { desk: 0, "host-b": 1, lab: 2 }, "a changed id and a release held back");
+  assert.deepEqual(c.tabs.providers, { desk: 2, "host-b": 1, lab: 0 });
   assert.deepEqual(c.tabs.setup, { desk: 0, "host-b": 2, lab: 0 });
-  assert.deepEqual(c.pages, { providers: 3, hosts: 3, setup: 2, devices: 1 });
+  assert.deepEqual(c.tabs.hosts, { desk: 0, "host-b": 3, lab: 2 }, "Hosts tab badge includes changed id, update trouble, and required setup checks");
+  assert.deepEqual(c.pages, { providers: 3, hosts: 5, devices: 1 });
   assert.equal(c.total, 9);
-  assert.equal(needLine(c), "Sign-in 1 · Providers 3 · Hosts 3 · Setup 2", "the pages by their nav titles, in the nav's order");
+  assert.equal(needLine(c), "Sign-in 1 · Hosts 5 · Providers 3", "the pages by their nav titles, in the nav's order");
 });
 
 test("V0.settings-ia: nothing waits: no count, no line; one host keys its part \"\"", () => {
@@ -107,61 +130,70 @@ test("a page id to and from its URL form", () => {
   assert.deepEqual(parsePage("providers/new"), { page: "providers", sub: "new" });
   assert.deepEqual(parsePage("device"), { page: "device" });
   assert.deepEqual(parsePage("projects/p_fyr"), { page: "projects", sub: "p_fyr" });
+  assert.deepEqual(parsePage("projects/p_fyr/agents"), { page: "projects", sub: "p_fyr", focus: "agents" });
   assert.deepEqual(parsePage("hosts"), { page: "hosts" });
+  assert.deepEqual(parsePage("hosts/add"), { page: "hosts", sub: "add" });
   assert.deepEqual(parsePage("hosts/lab"), { page: "hosts", sub: "lab" });
   assert.deepEqual(parsePage("nonsense/x"), { page: "providers" }, "an unknown page falls back to providers");
   assert.deepEqual(parsePage(""), { page: "providers" });
   assert.deepEqual(parsePage(null), { page: "providers" });
-  assert.deepEqual(parsePage("projects/new"), { page: "projects", sub: "new" }, "V0.settings-ia: New project is a sub-page");
-  assert.deepEqual(parsePage("hosts/lab/leftovers"), { page: "hosts", sub: "lab", focus: "leftovers" }, "V0.settings-ia: a section of a host's page");
+  assert.deepEqual(parsePage("projects/new"), { page: "projects", sub: "new" });
+  assert.deepEqual(parsePage("hosts/lab/leftovers"), { page: "hosts", sub: "lab", focus: "leftovers" });
   assert.deepEqual(parsePage("hosts/my%20host/diagnostics"), { page: "hosts", sub: "my host", focus: "diagnostics" });
   assert.equal(pageUrl({ page: "hosts", sub: "my host", focus: "updates" }), "hosts/my%20host/updates");
   assert.equal(pageUrl({ page: "hosts", focus: "updates" }), "hosts", "a focus without its host is not a link");
   assert.deepEqual(parsePage("device/x"), { page: "device" }, "a page without sub-pages drops the sub");
-  for (const s of ["providers", "providers/abc", "providers/lab/abc", "projects/p_x", "projects/new", "device", "automation", "hosts", "hosts/lab", "hosts/lab/leftovers"]) assert.equal(pageUrl(parsePage(s)), s);
+  for (const s of ["providers", "providers/abc", "providers/lab/abc", "projects/p_x", "projects/p_x/playbook", "projects/new", "device", "hosts", "hosts/add", "hosts/lab", "hosts/lab/leftovers"]) {
+    assert.equal(pageUrl(parsePage(s)), s);
+  }
 });
 
-test("V0.settings-ia: a link into Automation from before the host's page held its own still lands", () => {
-  assert.deepEqual(parsePage("automation/lab/leftovers"), { page: "hosts", sub: "lab", focus: "leftovers" }, "the rail's count, with several hosts");
-  assert.deepEqual(parsePage("automation/leftovers"), { page: "hosts", focus: "leftovers" }, "one host: its name was not in the link; the shell opens the first host");
-  assert.deepEqual(parsePage("automation"), { page: "automation" }, "the page itself is still there");
+test("Decision 0049 (Pillar 5.1): legacy Setup and Automation URLs transparently redirect to tabbed Host destinations", () => {
+  assert.deepEqual(parsePage("setup"), { page: "hosts", focus: "overview" });
+  assert.deepEqual(parsePage("setup/lab"), { page: "hosts", sub: "lab", focus: "overview" });
+  assert.deepEqual(parsePage("hosts/lab/setup"), { page: "hosts", sub: "lab", focus: "overview" });
+  assert.deepEqual(parsePage("automation"), { page: "hosts", focus: "updates" });
+  assert.deepEqual(parsePage("automation/lab"), { page: "hosts", sub: "lab", focus: "updates" });
+  assert.deepEqual(parsePage("automation/lab/leftovers"), { page: "hosts", sub: "lab", focus: "leftovers" });
+  assert.deepEqual(parsePage("automation/leftovers"), { page: "hosts", focus: "leftovers" });
+  assert.deepEqual(parsePage("automation/updates"), { page: "hosts", focus: "updates" });
+  assert.equal(pageUrl(parsePage("setup/lab")), "hosts/lab/overview");
+  assert.equal(pageUrl(parsePage("automation/lab")), "hosts/lab/updates");
   assert.equal(pageUrl(parsePage("automation/lab/leftovers")), "hosts/lab/leftovers");
 });
 
-// V0.119 (amends the V0.58 Project dialog): Esc on a sub-page goes to its list; on a page it closes Settings.
 test("Esc goes one level up, then closes", () => {
   assert.deepEqual(escapeTarget({ page: "projects", sub: "p_fyr" }), { page: "projects" });
+  assert.deepEqual(escapeTarget({ page: "projects", sub: "p_fyr", focus: "playbook" }), { page: "projects" });
   assert.deepEqual(escapeTarget({ page: "providers", sub: "new" }), { page: "providers" });
   assert.deepEqual(escapeTarget({ page: "hosts", sub: "lab" }), { page: "hosts" });
-  assert.deepEqual(escapeTarget({ page: "projects", sub: "new" }), { page: "projects" }, "V0.settings-ia: Esc in New project goes back to the list, not out of Settings");
-  assert.deepEqual(escapeTarget({ page: "hosts", sub: "lab", focus: "leftovers" }), { page: "hosts" }, "a focus is a place on the host's page, not a level");
-  assert.equal(escapeTarget({ page: "automation" }), null);
+  assert.deepEqual(escapeTarget({ page: "hosts", sub: "add" }), { page: "hosts" });
+  assert.deepEqual(escapeTarget({ page: "projects", sub: "new" }), { page: "projects" });
+  assert.deepEqual(escapeTarget({ page: "hosts", sub: "lab", focus: "leftovers" }), { page: "hosts" });
   assert.equal(escapeTarget({ page: "hosts" }), null);
   assert.equal(escapeTarget({ page: "device" }), null);
 });
 
-// V0.settings-ia: the rule of the count. A badge on an offline host could not be cleared by any press, and the gear
-// counted it; a chip sat on a host that was not counted.
 test("V0.settings-ia: only what the owner can act on now counts: nothing a host holds while it is offline, but its changed id", () => {
   const c = settingsCounts([host("desk", { providers: [login], update: true, setup: 1, blocked: 1 }), host("host-b", { online: false, providers: [login, key], blocked: 2, update: true, setup: 3, idChanged: true })], 0);
-  assert.deepEqual(c.tabs.providers, { desk: 2, "host-b": 0 }, "no login can be done on a host that is not reachable");
-  assert.deepEqual(c.tabs.hosts, { desk: 1, "host-b": 1 }, "host-b's held-back release does not count; its changed id does (Trust goes to the front)");
+  assert.deepEqual(c.tabs.providers, { desk: 2, "host-b": 0 });
+  assert.deepEqual(c.tabs.hosts, { desk: 2, "host-b": 1 }, "desk update+setup=2; host-b changed id=1 (offline update & setup ignored)");
   assert.deepEqual(c.tabs.setup, { desk: 1, "host-b": 0 });
   assert.equal(c.total, 5);
   const off = settingsCounts([host("desk", { providers: [login], update: true, setup: 1, blocked: 1, idChanged: true })], 2, true);
-  assert.deepEqual([off.total, off.tabs.providers, off.tabs.hosts, off.tabs.setup, off.pages.devices], [0, { desk: 0 }, { desk: 0 }, { desk: 0 }, 0], "with no connection no press reaches anything: nothing counts");
+  assert.deepEqual([off.total, off.tabs.providers, off.tabs.hosts, off.tabs.setup, off.pages.devices], [0, { desk: 0 }, { desk: 0 }, { desk: 0 }, 0]);
 });
 
 test("V0.settings-ia: a host's needs from what was read of it; the row and the settings read are one reading", () => {
   const bad = { commit: "9b3e1d2c4a5f", why: "was not healthy" };
   const none = { providers: null, blocked: 0, setup: null };
   assert.deepEqual(hostNeeds({ name: "desk", online: true }, { update: { behind: 1, bad } }, { ...none, providers: [login], blocked: 1 }), { key: "desk", online: true, providers: [login], blocked: 1, idChanged: false, update: true, setup: 0 });
-  assert.equal(hostNeeds({ name: "", online: true }, undefined, { ...none, view: { bad } }).update, true, "a front with one host has no row: the settings read says it");
-  assert.equal(hostNeeds({ name: "desk", online: true }, { update: { behind: 0 } }, { ...none, view: { bad } }).update, false, "the host's own summary wins");
+  assert.equal(hostNeeds({ name: "", online: true }, undefined, { ...none, view: { bad } }).update, true);
+  assert.equal(hostNeeds({ name: "desk", online: true }, { update: { behind: 0 } }, { ...none, view: { bad } }).update, false);
   assert.equal(hostNeeds({ name: "lab", online: true }, { idWas: "AX2C-0000-0000-0000" as never }, none).idChanged, true);
-  assert.equal(hostNeeds({ name: "old", online: true, noId: true }, {}, none).online, false, "a host too old to be read cannot be pressed on: it counts as offline");
+  assert.equal(hostNeeds({ name: "old", online: true, noId: true }, {}, none).online, false);
   const half = { os: "", host: "", done: 4, total: 6, ready: false, steps: [{ id: "gh", title: "GitHub", status: "missing" as const, reason: "" }, { id: "p", title: "Phone", status: "missing" as const, optional: true, reason: "" }] };
-  assert.equal(hostNeeds({ name: "desk", online: true }, {}, { ...none, setup: half }).setup, 1, "required steps that are not ready");
+  assert.equal(hostNeeds({ name: "desk", online: true }, {}, { ...none, setup: half }).setup, 1);
 });
 
 test("V0.settings-ia: one host that needs the owner says so in the nav's line", () => {
@@ -169,31 +201,61 @@ test("V0.settings-ia: one host that needs the owner says so in the nav's line", 
   assert.equal(hostsSummary([{ online: true }], 0), "One host");
 });
 
-test("V0.settings-ia: the sections of a host's page and its jump links", () => {
-  assert.deepEqual(HOST_SECTIONS.map((s) => s.title), ["Updates", "Load", "Providers and setup", "Diagnostics", "Look", "About"]);
-  assert.deepEqual(hostJumps({ updates: true, load: false, more: true, diagnostics: true, look: true, about: true }, { updates: "held back", diagnostics: "" }), [
-    { id: "updates", title: "Updates", word: "held back" },
-    { id: "more", title: "Providers and setup" },
-    { id: "diagnostics", title: "Diagnostics" },
-    { id: "look", title: "Look" },
-    { id: "about", title: "About" },
-  ], "a section that is not on the page has no link; a word only when it is not fine");
-  const j = hostJumps({ updates: true, load: true, more: true }, { updates: "held back", load: "memory short", more: "1 on Providers" }, { updates: true, more: false, look: true });
-  assert.deepEqual(j, [
-    { id: "updates", title: "Updates", word: "held back", counted: true },
-    { id: "load", title: "Load", word: "memory short" },
-    { id: "more", title: "Providers and setup", word: "1 on Providers" },
-  ], "only a word this host's tab counts has the count's colour; state is grey, and a section without a word is never counted");
+test("Decision 0049 (Pillar 5.1): 4-tab Host and Project view mappings", () => {
+  assert.deepEqual(HOST_TABS.map((t) => t.title), ["Overview & Setup", "Updates & Automation", "Load & Diagnostics", "About"]);
+  assert.equal(hostTabForFocus(undefined), "overview");
+  assert.equal(hostTabForFocus("setup"), "overview");
+  assert.equal(hostTabForFocus("updates"), "updates");
+  assert.equal(hostTabForFocus("automation"), "updates");
+  assert.equal(hostTabForFocus("leftovers"), "load");
+  assert.equal(hostTabForFocus("diagnostics"), "load");
+  assert.equal(hostTabForFocus("look"), "about");
+  assert.equal(hostTabForFocus("about"), "about");
+
+  assert.deepEqual(PROJECT_TABS.map((t) => t.title), ["General", "Agents & Policy", "Playbook", "Schedule & Lifecycle"]);
+  assert.equal(projectTabForFocus(undefined), "general");
+  assert.equal(projectTabForFocus("agents"), "agents");
+  assert.equal(projectTabForFocus("providers"), "agents");
+  assert.equal(projectTabForFocus("playbook"), "playbook");
+  assert.equal(projectTabForFocus("quiet"), "lifecycle");
+  assert.equal(projectTabForFocus("lifecycle"), "lifecycle");
 });
 
-test("V0.settings-ia: a link to a host's tab of Setup or Automation; the setup checks are on the Setup page only", () => {
-  assert.deepEqual(parsePage("setup/lab"), { page: "setup", host: "lab" });
-  assert.deepEqual(parsePage("automation/lab"), { page: "automation", host: "lab" });
-  assert.deepEqual(parsePage("hosts/lab/setup"), { page: "setup", host: "lab" }, "the section that held the checks is the Setup page's tab");
-  assert.deepEqual(parsePage("automation/updates"), { page: "hosts", focus: "updates" }, "a section's name is an old link, not a host");
-  assert.equal(pageUrl({ page: "setup", host: "my host" }), "setup/my%20host");
-  assert.equal(pageUrl({ page: "automation", host: "lab" }), "automation/lab");
-  assert.equal(pageUrl({ page: "providers", host: "lab" }), "providers", "providers/<x> is a provider's page; its tab is not in the link");
-  for (const s of ["setup", "setup/lab", "automation/lab", "hosts/lab/about", "hosts/lab/more"]) assert.equal(pageUrl(parsePage(s)), s);
-  assert.equal(escapeTarget({ page: "setup", host: "lab" }), null, "a tab is not a level");
+test("Decision 0049 (Pillar 5.2): moreSummary reflects tucked Folder override when a project is chosen", () => {
+  assert.equal(moreSummary({ title: "", liveView: false }, ["all quotas"], true), "More: folder, title, live view, all quotas");
+  assert.equal(moreSummary({ title: "", liveView: false, picked: "/custom" }, ["all quotas"], true), "More: custom folder");
+  assert.equal(moreSummary({ title: "Fix", liveView: true, picked: "/custom" }, ["all quotas"], true), "More: custom folder, a title, Live view on");
+  assert.equal(moreSummary({ title: "", liveView: false }, ["all quotas"], false), "More: title, live view, all quotas");
+});
+
+test("Decision 0049 (Pillar 5) architectural invariants: no MProject, shared AddDeviceQR, shared NewThreadFormView, 4-tab Host & Project views", () => {
+  const phone = read("phone.tsx");
+  const dialogs = read("dialogs.tsx");
+  const phoneNew = read("phone-new.tsx");
+  const devices = read("devices-ui.tsx");
+  const setup = read("setup-ui.tsx");
+  const hosts = read("settings/settings-hosts.tsx");
+  const proj = read("project-editor.tsx");
+  const prov = read("settings/settings-providers.tsx");
+  const ntView = read("new-thread-view.tsx");
+
+  // Phone MProject eliminated.
+  assert.doesNotMatch(phone, /\bfunction MProject\b/);
+
+  // Shared AddDeviceQR used by both Sign-in and Setup checks.
+  assert.match(devices, /<AddDeviceQR\b/);
+  assert.match(setup, /<AddDeviceQR\b/);
+
+  // Shared NewThreadFormView used by both desktop and phone, with AnchoredOverlay project picker.
+  assert.match(dialogs, /<NewThreadFormView\b/);
+  assert.match(phoneNew, /<NewThreadFormView\b/);
+  assert.match(ntView, /<AnchoredOverlay\b/);
+  assert.match(ntView, /data-fyr-busy=""/);
+  assert.match(ntView, /folderInMore/);
+
+  // 4-tab Host & Project editors using ui/Tabs; read-only provider policy summary on ProviderPage.
+  assert.match(hosts, /<Tabs\b/);
+  assert.match(proj, /<Tabs\b/);
+  assert.doesNotMatch(prov, /Offer to group/);
+  assert.match(prov, /Manage provider policies in Projects/);
 });

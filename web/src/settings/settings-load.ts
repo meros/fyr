@@ -40,18 +40,18 @@ const EMPTY_SLICE: HostSlice = { providers: null, provErr: null, found: [], depl
  *  (decision 0031); one host is one part without a heading. */
 type SliceKind = "providers" | "deploy" | "updates" | "repos" | "sa";
 
-/** Which host slices the active Settings page actually reads; tabs like "This device" or "Usage" need none. */
+/** Which host slices the active Settings page actually reads; tabs like "This device", "Sign-in", or "Usage" need none. */
 export function neededSlices(page: PageId | undefined): readonly SliceKind[] {
   switch (page) {
     case undefined:
-      // Phone Settings nav screen: shows all 8 page summaries and badges.
+      // Phone Settings nav screen: shows all 6 page summaries and badges.
       return ["providers", "deploy", "updates", "repos", "sa"];
     case "providers":
       return ["providers", "sa"];
-    case "automation":
-      return ["deploy", "repos", "updates"];
     case "hosts":
       return ["updates", "deploy", "providers", "sa"];
+    case "projects":
+      return ["repos"];
     default:
       return [];
   }

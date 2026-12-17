@@ -149,21 +149,21 @@ test("desktop and phone share InboxSections, ProjectPageEditor, boundaries, prov
   const settings = read("settings/settings-ui.tsx");
   const app = read("app.tsx");
 
-  // Shared extractions used by both fronts.
+  // Shared extractions used by both fronts (Phone routes projects/<id> inside Settings, Decision 0049 Pillar 5.1).
   assert.match(inbox, /<InboxSections\b/);
   assert.match(phone, /<InboxSections\b/);
   assert.match(settings, /<ProjectPageEditor\b/);
-  assert.match(phone, /<ProjectPageEditor\b/);
+  assert.doesNotMatch(phone, /\bfunction MProject\b/);
 
   // Phone SetupInboxCard uses unfiltered fullStore counts.
   assert.match(app, /allHosts=\{fullStore\.hostList\}/);
   assert.match(phone, /hosts=\{p\.allHosts \?\? p\.store\.hostList\}/);
   assert.match(phone, /projectCount=\{p\.allProjects\.length\}/);
 
-  // Phone per-screen boundaries with resetKey on thread and project.
+  // Phone per-screen boundaries with resetKey on thread (projects use Settings' Boundary with pageKey).
   assert.match(phone, /<Boundary name="The inbox">/);
   assert.match(phone, /<Boundary name="This thread" resetKey=\{s\.id\}>/);
-  assert.match(phone, /<Boundary name="This project" resetKey=\{s\.id\}>/);
+  assert.match(settings, /<Boundary name="This page" resetKey=\{pageKey\(p\.at!\)\}>/);
 
   // Phone ThreadTabBody routes archive and snoozeUntilWait through p.actions.
   assert.match(phone, /if \(a === "thread\.archive"\) return p\.actions\.archive\(\[t\.id\]\);/);

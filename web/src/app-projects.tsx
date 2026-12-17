@@ -183,9 +183,9 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
   const hostsCtx = useMemo(() => ({ hosts: store.hostList, all: fullStore.hostList, now, offline: store.connShown === "offline" }), [store.hostList, fullStore.hostList, Math.floor(now / 60_000), store.connShown === "offline"]);
   const allHostsCtx = useMemo(() => ({ ...hostsCtx, hosts: fullStore.hostList }), [hostsCtx, fullStore.hostList]); // V0.207: Settings
 
-  /** V0.119: a project's page. Desktop: main-pane Settings at projects/<id>; phone: the project screen. */
+  /** V0.119, Decision 0049 (Pillar 5.1): a project's page inside Settings on both desktop and phone. */
   const openProjectScreen = (id: string) => {
-    if (phoneRef.current) navGo({ screen: { name: "project", id }, sheet: null });
+    if (phoneRef.current) navGo({ screen: { name: "settings", page: "projects", sub: id }, sheet: null });
     else {
       modalStack.closeKind("picker");
       openSettings({ page: "projects", sub: id });

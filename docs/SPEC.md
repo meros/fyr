@@ -2131,6 +2131,11 @@ Under the lead, **Today** is folded: the day's numbers and chart (V0.day-chart) 
 - **Needs you leads.** Needs you comes first with its full cards and, as a secondary button on its head, Merge all green (V0.97). Every other stage is a quiet list of rows (title, thread, phase), each opening to its full card in place.
 - **The card.** Its head has the title, the phase as a word and a ⋯ menu with the owner's corrections: Refresh now, Done and End change… (0024 section 6). A `repo:` target reads as its project's name or `owner/name`. A sensitive merge's reason is one ink line with a lock; red marks only a failure.
 
+### 13.8 Settings & New thread (V0.ux-settings-ia-and-new-thread, decision 0049 Pillar 5)
+- **Six Settings pages in two scopes.** Both desktop (main pane) and phone (Settings screens) present the same six pages in two groups: *Only on this device* (`This device`: notifications, theme/style, `Show tool details`, hidden hosts/projects, front connection info) and *On your hosts* (`Sign-in`, `Hosts`, `Providers`, `Projects`, `Usage`). Legacy deep links (`?settings=setup/<host>`, `?settings=automation/<host>`, `?settings=hosts/<host>/leftovers`, `?project=<id>`) transparently route to their new tabbed destination.
+- **4-tab Host & Project views.** Each host opens to four tabs (`Overview & Setup`, `Updates & Automation`, `Load & Diagnostics`, `About`), and host pairing lives at `hosts/add`. Each project opens to four tabs (`General`, `Agents & Policy`, `Playbook`, `Schedule & Lifecycle`) inside `<Settings>` on both desktop and phone; provider-to-project/group policy has its single authoritative editor under `Projects` / `Groups`, while `Providers` shows a read-only summary with links.
+- **Shared flat `NewThreadFormView`.** Desktop and phone share one `NewThreadFormView` (`DialogScrim` vs `m-screen` and touch attachment pickers are the only front differences), open project selection and `New project` through `AnchoredOverlay`, tuck the `Folder` override into `More` when a project is chosen, and keep consistent quota visibility on both fronts.
+
 ## 14. Workflow module (probe for R16, post-v1)
 
 - **Kinds.** The module registers the entity kind `workflow` (replicated, movable) and the Document schema `workflow.definition`.

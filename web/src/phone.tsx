@@ -12,7 +12,7 @@ import { I } from "./phone-icons.tsx";
 import { Pop, SlideMark, reducedMotion } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { Boundary } from "./boundary.tsx";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
@@ -42,12 +42,11 @@ import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun, waitingRuns } from "./runcard.ts";
 import { quotaPeers } from "./handover.ts";
 import { StartedBy } from "./project-ui.tsx";
-import { findProject, recordOf } from "./projects.ts";
+import { recordOf } from "./projects.ts";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import { activeSection, stripCount } from "./mobile.ts";
 import { showsBottomBar } from "./nav.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
-import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
 import { useSettingsEntry } from "./settings/settings-entry.tsx";
 import { FilterEmpty, ScopeFilterBar } from "./scope-filter-ui.tsx";
 import { InboxSections } from "./inbox-sections.tsx";
@@ -56,7 +55,6 @@ import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { arrive } from "./arrived.ts";
 import { offlineLine } from "./hosts.ts";
-import { ProjectPageEditor } from "./project-editor.tsx";
 import { Badge, Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { ActivityBar } from "./activity-bar-ui.tsx";
@@ -113,11 +111,6 @@ export function PhoneApp(p: PhoneProps) {
       {s.name === "new" && (
         <Boundary name="New thread">
           <MNew {...p} />
-        </Boundary>
-      )}
-      {s.name === "project" && (
-        <Boundary name="This project" resetKey={s.id}>
-          <MProject {...p} id={s.id} />
         </Boundary>
       )}
       {s.name === "changes" && (
@@ -348,7 +341,7 @@ function MInbox(p: PhoneProps) {
             hosts={p.allHosts ?? p.store.hostList}
             projectCount={p.allProjects.length}
             phone
-            onOpen={() => p.nav.go({ screen: { name: "settings", page: "setup" }, sheet: null })}
+            onOpen={() => p.nav.go({ screen: { name: "settings", page: "hosts", focus: "overview" }, sheet: null })}
           />
         )}
         {!p.list.selecting && <FilterEmpty f={p.filters} cls="m-fempty" />}
@@ -653,50 +646,5 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
         />
       )}
     </div>
-  );
-}
-
-// ---- projects (V0.23) ----
-
-/** The project screen (V0.55; V0.119: the same page as Settings → Projects → a project, titled with its name; Saved at
- *  the right of the header, because the phone's header carries the title). */
-function MProject(p: PhoneProps & { id: string }) {
-  // V0.207: Settings lists a project this device hides, so its page opens too.
-  const pr = recordOf(p.allProjects, p.id);
-  const group = findProject(p.allProjects, p.id);
-  const sv = useSaved();
-  const offline = p.store.connShown === "offline";
-  const setEnv = useMemo(() => ({ readOnly: offline, phone: true, saved: sv.mark }), [offline, sv.mark]);
-  return (
-    <SetContext.Provider value={setEnv}>
-    <div class="m-screen m-project" data-fyr-busy="">
-      <MHeader onBack={p.nav.back} title={pr?.name ?? "Project"} right={<SavedMark shown={sv.shown} />} />
-      {offline && <div class="m-ban">No connection to Fyr. Settings show what was last read and cannot be changed until it is back.</div>}
-      <div class="m-nbody">
-        <div class={`set phone${offline ? " ro" : ""}`}>
-        {pr ? (
-          <ProjectPageEditor
-            project={pr}
-            group={group}
-            allProjects={p.allProjects}
-            projectGroups={p.store.projectGroups}
-            groupProvidersByHost={p.store.groupProvidersByHost}
-            profilesByHost={p.profiles}
-            now={p.now}
-            actions={p.projectActions}
-            shownHere={p.shownHere}
-            onOpenGroup={(gid) => p.nav.go({ screen: { name: "settings", page: "projects", sub: `group/${gid}` }, sheet: null })}
-            onNewGroup={() => p.nav.go({ screen: { name: "settings", page: "projects", sub: "group/new" }, sheet: null })}
-            onOpenProject={(id) => p.nav.replace({ screen: { name: "project", id }, sheet: null })}
-            onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })}
-            onDeleted={p.nav.back}
-          />
-        ) : (
-          <div class="m-empty">{p.allProjects.length ? "This project is not here anymore." : "Loading…"}</div>
-        )}
-        </div>
-      </div>
-    </div>
-    </SetContext.Provider>
   );
 }
