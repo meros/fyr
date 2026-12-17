@@ -14,11 +14,6 @@ import { NeedsRowBody, OneRowBody, PHONE_LOOK } from "./row-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { type PhoneProps } from "./phone-header.tsx";
 
-export function workingHint(list: Thread[]): string {
-  const waiting = list.filter((t) => t.attention.state === "waiting").length;
-  return waiting ? `${waiting} waiting` : "";
-}
-
 /** V0.54, V0.170: an offline host says so on a row, in words (it is state). Which host a row is on is its mark at the
  *  title's start (row-ui.tsx), as on the desktop, so the words for an online host are gone. */
 function MHost({ t }: { t: Thread }) {

@@ -20,7 +20,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { Boundary } from "../boundary.tsx";
 import { subKey, type Drafts, type PageUi, type PageView, type ProjectsView, type SettingsDevice, type SettingsProps } from "./settings-types.ts";
 export { subKey, type PageUi, type PageView, type ProjectsView, type SettingsDevice, type SettingsProps };
-import { howIn, profilesOf, type HostInfo } from "../hosts.ts";
+import { howIn, type HostInfo } from "../hosts.ts";
 import type { HostId } from "../hostid.ts";
 import { resolveRef } from "../store.ts";
 import { automationSummaryHosts, readOnlyNote } from "../host-settings.ts";
@@ -34,13 +34,13 @@ import { DevicesPage, useAuthState } from "../devices-ui.tsx";
 import { SetupPage } from "../setup-ui.tsx";
 import { setupSummaryHosts } from "../setup.ts";
 import { NewProjectStep } from "../project-picker.tsx";
-import { hiddenCount, hostIsHidden, lastShownHost, projectIsHidden, setHostShown, setProjectShown, type Hidden } from "../hidden.ts";
+import { hiddenCount, hostIsHidden, lastShownHost, projectIsHidden, setHostShown, setProjectShown } from "../hidden.ts";
 import { PeersPanel, usePeerState } from "../peers-ui.tsx";
 import { devicesNeed, devicesSummary } from "../devices.ts";
 import { COULD_NOT_READ, NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SavedMark, Seg, SetContext, Skeleton, Switch, useSaved, useSet } from "./settings-rows.tsx";
-import { ProjectEditor, archiveFor } from "../project-editor.tsx";
-import { linkingFor } from "../project-linking.tsx";
+import { ProjectPageEditor, shownHereFor } from "../project-editor.tsx";
+export { shownHereFor };
 import { type AllSettings, useSettingsData } from "./settings-load.ts";
 import { countsFrom, noteSetup, publishCounts, settingsOpened, setupAge, useKnown } from "./settings-count.ts";
 import { EMPTY_FORM } from "../providers.ts";
@@ -539,32 +539,25 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         const rid = resolveRef(projectRecords(p.projects), at.sub!); // a link names the host's own id (C12)
         const pr = recordOf(p.projects, rid); // decision 0034: a member of a linked project has its own page
         const group = findProject(p.projects, rid);
-        const effGroupId = group?.groupId ?? pr?.groupId;
-        const hostGroupProv = pr?.hostId && effGroupId ? p.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
         return {
           title: pr?.name ?? "Project",
           parent: "Projects",
           body: pr ? (
-            <ProjectEditor
-              key={pr.id}
+            <ProjectPageEditor
               project={pr}
-              projectGroups={p.projectGroups ?? []}
-              groupProviders={hostGroupProv}
+              group={group}
+              allProjects={p.projects}
+              projectGroups={p.projectGroups}
+              groupProvidersByHost={p.groupProvidersByHost}
+              profilesByHost={p.profilesByHost}
+              now={p.now}
+              actions={p.projectActions}
+              shownHere={{ hidden: p.device.hidden, set: p.device.setHidden }}
               onOpenGroup={(gid) => go({ page: "projects", sub: `group/${gid}` })}
               onNewGroup={() => go({ page: "projects", sub: "group/new" })}
-              onSaveRecord={(id, patch) => p.projectActions.update(id, patch)}
-              linking={group && linkingFor(group, p.projects, p.projectActions, (id) => go({ page: "projects", sub: id }))}
-              profiles={profilesOf(pr, p.profilesByHost) /* V0.127: its host's providers */}
-              now={p.now}
-              onSave={(patch) => p.projectActions.update(pr.id!, patch)}
-              onSetFolder={(v) => p.projectActions.setFolder(pr.id!, v)}
-              archive={archiveFor(pr.id!, p.projectActions, (id) => p.onOpenThread?.(id))}
-              shownHere={shownHereFor(group ?? pr, p.device.hidden, p.device.setHidden)}
-              onDelete={async () => {
-                const e = await p.projectActions.delete(pr.id!);
-                if (!e) go({ page: "projects" });
-                return e;
-              }}
+              onOpenProject={(id) => go({ page: "projects", sub: id })}
+              onOpenThread={(id) => p.onOpenThread?.(id)}
+              onDeleted={() => go({ page: "projects" })}
             />
           ) : p.projects.length ? (
             <Group>
@@ -716,10 +709,6 @@ function useToolDetailsPref(): boolean {
 
 /** V0.settings-ia: the per-device switch of one project, for its page: the same setting as its row in This device's
  *  list. */
-export function shownHereFor(project: Project, hidden: Hidden, setHidden: (h: Hidden) => void): { on: boolean; set(on: boolean): void } {
-  return { on: !projectIsHidden(project, hidden), set: (on) => setHidden(setProjectShown(hidden, project, on)) };
-}
-
 /** V0.125, decision 0031 2.6 (1): how this device reaches this Fyr and through which host: the last group of Sign-in
  *  (V0.settings-ia: state about the sign-in, not a preference of this device; last, because what waits for the owner
  *  and what can be pressed come before a status block). */

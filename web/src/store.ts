@@ -702,8 +702,8 @@ export function bulkSettleText(settled: number, kept: number, unread = 0, runnin
   return parts.filter(Boolean).join("; ");
 }
 
-export function undoLive(u: UndoEntry | null, now: number): boolean {
-  return !!u && now - u.at < UNDO_MS;
+export function undoLive(u: UndoEntry | null, now: number, windowMs = UNDO_MS): boolean {
+  return !!u && now - u.at < windowMs;
 }
 
 interface PlannedCommand {
@@ -713,8 +713,8 @@ interface PlannedCommand {
 }
 
 /** The commands that undo the entry, or null when there is nothing to undo or the window has passed. */
-export function undoCommands(u: UndoEntry | null, now: number): PlannedCommand[] | null {
-  if (!u || !undoLive(u, now)) return null;
+export function undoCommands(u: UndoEntry | null, now: number, windowMs = UNDO_MS): PlannedCommand[] | null {
+  if (!u || !undoLive(u, now, windowMs)) return null;
   return u.threadIds.map((id) => ({ action: INVERSE[u.kind], threadId: id }));
 }
 

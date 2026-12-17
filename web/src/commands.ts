@@ -206,14 +206,14 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
   const doUndo = async () => {
     const entry = undoRef.current;
     if (entry?.run) {
-      if (!undoLive(entry, Date.now())) return;
+      if (!undoLive(entry, Date.now(), opts.current.undoMs)) return;
       setUndo(null);
       const e = await entry.run();
       if (e) showError(`Undo failed: ${e}`);
       else notify("Undone");
       return;
     }
-    const cmds = undoCommands(entry, Date.now());
+    const cmds = undoCommands(entry, Date.now(), opts.current.undoMs);
     if (!entry || !cmds) return;
     setUndo(null);
     const res = await Promise.all(cmds.map((c) => to(c.threadId, c.action, c.args)));
@@ -223,5 +223,5 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     opts.current.onUndone?.(entry, !bad);
   };
 
-  return { toast, undo, canUndo: () => undoLive(undo, Date.now()), run, took, send, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
+  return { toast, undo, canUndo: () => undoLive(undo, Date.now(), opts.current.undoMs), run, took, send, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
 }

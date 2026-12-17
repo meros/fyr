@@ -30,8 +30,8 @@ export type DialogAction =
   | { type: "settings"; at: PageRef }
   | { type: "settingsAt"; at: PageRef };
 
-export function initialDialogs(page: string | null): DialogState {
-  return { dialog: null, snoozeTargets: [], handoverId: null, handoverAll: false, pickIds: [], settingsAt: parsePage(page) };
+export function initialDialogs(page: string | null, deep: PageRef | null = null): DialogState {
+  return { dialog: deep ? "settings" : null, snoozeTargets: [], handoverId: null, handoverAll: false, pickIds: [], settingsAt: deep ?? parsePage(page) };
 }
 
 export function dialogReducer(s: DialogState, a: DialogAction): DialogState {
@@ -55,8 +55,8 @@ export function dialogReducer(s: DialogState, a: DialogAction): DialogState {
 }
 
 /** The dialogs' state and the steps that open and close them; the steps keep their identity across renders. */
-export function useDialogs(page: string | null) {
-  const [state, dispatch] = useReducer(dialogReducer, page, initialDialogs);
+export function useDialogs(page: string | null, deep: PageRef | null = null) {
+  const [state, dispatch] = useReducer(dialogReducer, { page, deep }, (init) => initialDialogs(init.page, init.deep));
   const steps = useMemo(
     () => ({
       /** Opens New thread, Settings (on the page it showed last) or Changes, or closes the open dialog. */

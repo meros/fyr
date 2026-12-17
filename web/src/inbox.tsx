@@ -1,26 +1,22 @@
 // Rail and inbox list, as the rail direction (decision 0006) draws them.
 
 import type { HostProfiles } from "./hosts.ts";
-import { Fragment, type ComponentChildren, type Ref } from "preact";
+import { type ComponentChildren, type Ref } from "preact";
 import { memo } from "preact/compat";
-import { useEffect, useState } from "preact/hooks";
 import { useLatest } from "./latest.ts";
 import type { Thread } from "./types.ts";
 import type { FilterSel, HostChip, ProjectChip } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
-import { QueueOrder, canReorder, queuedRows, useSlotQueue } from "./slot-queue-ui.tsx";
-import { InvariantCards } from "./invariants-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
-import { DESKTOP_LOOK, HideClock, NeedsGroupHead, NeedsRowBody, OneRowBody, PIN_ICON, SectionTitle, SettleAllButton, hideUse, sectionHead } from "./row-ui.tsx";
-import { needsHeads } from "./rows.ts";
+import { DESKTOP_LOOK, NeedsRowBody, OneRowBody } from "./row-ui.tsx";
+import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
-import { drawnRows, type Guest, type GuestWhy } from "./selection.ts";
-import { SECTIONS, connLabel, connWords, isOpen, settleGroupToSettle, unpinned, type Conn, type SectionKey, type Sections } from "./store.ts";
+import { type Guest, type GuestWhy } from "./selection.ts";
+import { SECTIONS, connLabel, connWords, type Conn, type SectionKey, type Sections } from "./store.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
-import { snoozedHint } from "./snooze.ts";
 import { isQuiet } from "./quiet.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { ProjectFilter, lensCount } from "./lens-ui.tsx";
@@ -128,7 +124,7 @@ export function Rail(p: RailProps) {
   );
 }
 
-export const SECTION_LIMIT: Record<SectionKey, number> = { needs: 500, working: 500, unread: 200, seen: 200, snoozed: 200, settled: 60 };
+export { SECTION_LIMIT } from "./inbox-sections.ts";
 // Moved to store.ts (V0.134: the filters read them too); re-exported for the callers here.
 export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
 
@@ -158,17 +154,6 @@ const NeedsRow = memo(function NeedsRow(p: RowProps) {
 const OneRow = memo(function OneRow(p: RowProps) {
   return <OneRowBody t={p.t} now={p.now} look={DESKTOP_LOOK} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
 });
-
-function sectionHint(k: SectionKey, list: Thread[], now: number): string {
-  if (k === "working") {
-    const waiting = list.filter((t) => t.attention.state === "waiting").length;
-    return waiting ? `${waiting} waiting` : "";
-  }
-  if (k === "seen") return list.length ? "⇧E settle" : "";
-  if (k === "snoozed") return snoozedHint(list, now);
-  if (k === "settled") return "last 24 h";
-  return "";
-}
 
 const PLUS = (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -220,14 +205,6 @@ interface InboxProps {
 }
 
 export function Inbox(p: InboxProps) {
-  const queue = useSlotQueue();
-  // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
-  const [ordering, setOrdering] = useState(false);
-  // The mode ends when no queued thread is left to draw, so a later queue never opens it by itself (V0.no-interrupt).
-  const anyQueued = queuedRows(queue, p.rows.working).length > 0;
-  useEffect(() => {
-    if (!anyQueued) setOrdering(false);
-  }, [anyQueued]);
   const ai = useAiSearch(p.query, p.searchable);
   const why = (t: Thread) => (p.guest?.id === t.id ? p.guest.why : undefined);
   const onOpen = useLatest(p.onClick);
@@ -264,97 +241,38 @@ export function Inbox(p: InboxProps) {
         {p.setup}
         <AiSearchPanel ai={ai} onOpen={p.onClick} />
         {!p.query.trim() && <FilterEmpty f={p.filter} cls="fempty" />}
-        {p.rows.pinned.length > 0 && (
-          // V0.104: the pinned threads, above every section and always open; each keeps its section's row shape.
-          <div id="sec-pinned">
-            <div class="sec" data-mk="sec:pinned">
-              <SectionTitle label="Pinned" icon={PIN_ICON} n={p.sec.pinned.length} shown={count(p.sec.pinned.length)} mk="pinned" />
-            </div>
-            {p.rows.pinned.map((t) =>
-              t.attention.section === "needs" ? (
-                <NeedsRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
-              ) : (
-                <OneRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
-              ),
-            )}
-          </div>
-        )}
-        {SECTIONS.map((s) => {
-          const list = unpinned(p.sec[s.key]);
-          const rows = unpinned(p.rows[s.key]); // V0.192: `list` counts, `rows` draws
-          const open = isOpen(s.key, p.open) && rows.length > 0;
-          const limit = p.expanded[s.key] ? rows.length : SECTION_LIMIT[s.key];
-          // V0.queue-in-moving: the queued threads keep their places in Moving; while the owner orders the queue they are
-          // drawn in its order (QueueOrder) above the section's other rows.
-          const inQueue = s.key === "working" ? queuedRows(queue, p.rows.working) : [];
-          const ord = ordering && open && inQueue.length > 0;
-          const reorder = s.key === "working" && open && (ord || canReorder(queue, p.rows.working));
-          const shown = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, p.guest);
-          const hint = sectionHint(s.key, list, p.now);
-          const settleOffers = s.key === "needs" ? settleGroupToSettle(p.sec.needs) : { ids: [], any: false };
-          const heads = s.key === "needs" ? needsHeads(shown) : {};
-          const hideAt = open ? p.autoHideAt?.[s.key] : undefined;
-          return (
-            <div id={`sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.onSectionActivity?.(s.key))}>
-              <div class={`sec${list.length ? " tog" : ""}`} data-mk={`sec:${s.key}`} {...sectionHead({ n: list.length, open, toggle: () => p.onToggle(s.key) })} title={list.length ? (open ? "Collapse" : "Expand") : undefined}>
-                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={14} />} n={list.length} shown={lensCount(s.key, list.length, count)} open={open} attention={s.key === "needs"} mk={s.key} />
-                {hideAt !== undefined && <HideClock at={hideAt} />}
-                {/* the reorder button takes the hint's room, as on the phone, so the section's name is not cut */}
-                {hint && !reorder && <span class="h ell">{hint}</span>}
-                {reorder && (
-                  <Button
-                    size="xs"
-                    class="sbtn"
-                    data-mk="reorder-queue"
-                    aria-pressed={ord}
-                    title={ord ? "Put the rows back in their places" : "Change which waiting job runs first"}
-                    onClick={(e) => {
-                      e.stopPropagation(); // the header toggles its section
-                      setOrdering(!ord);
-                    }}
-                  >
-                    {ord ? "Done" : "Reorder queue"}
-                  </Button>
-                )}
-              </div>
-              {ord && (
-                <QueueOrder
-                  phone={false}
-                  queue={queue}
-                  threads={inQueue}
-                  row={(t, a) => (
-                    <OneRowBody key={t.id} t={t} now={p.now} look={DESKTOP_LOOK} lead={a.lead} guest={why(t)} extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`} attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onOpen }), ref: a.attrs.ref }} />
-                  )}
-                />
-              )}
-              {s.key === "needs" && <InvariantCards phone={false} now={p.now} onOpen={p.onClick} />}
-              {shown.map((t) =>
-                s.key === "needs" ? (
-                  <Fragment key={t.id}>
-                    {heads[t.id] && (
-                      <NeedsGroupHead
-                        label={heads[t.id]}
-                        action={
-                          heads[t.id] === "Settle" && settleOffers.any && p.onSettleAll ? (
-                            <SettleAllButton onSettle={() => p.onSettleAll?.(settleOffers.ids)} />
-                          ) : undefined
-                        }
-                      />
-                    )}
-                    <NeedsRow t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
-                  </Fragment>
-                ) : (
-                  <OneRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
-                ),
-              )}
-              {open && rows.length > shown.length && (
-                <Button variant="ghost" size="sm" class="more" data-mk={`more:${s.key}`} onClick={() => p.onExpand(s.key)}>
-                  Show all {rows.length.toLocaleString()}
-                </Button>
-              )}
-            </div>
-          );
-        })}
+        <InboxSections
+          sec={p.sec}
+          rows={p.rows}
+          guest={p.guest}
+          now={p.now}
+          open={p.open}
+          expanded={p.expanded}
+          autoHideAt={p.autoHideAt}
+          onToggle={p.onToggle}
+          onExpand={p.onExpand}
+          onSectionActivity={p.onSectionActivity}
+          onSettleAll={p.onSettleAll}
+          onOpenThread={p.onClick}
+          renderRow={(t, { needs, queue: a }) =>
+            a ? (
+              <OneRowBody
+                key={t.id}
+                t={t}
+                now={p.now}
+                look={DESKTOP_LOOK}
+                lead={a.lead}
+                guest={why(t)}
+                extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`}
+                attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onOpen }), ref: a.attrs.ref }}
+              />
+            ) : needs ? (
+              <NeedsRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
+            ) : (
+              <OneRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
+            )
+          }
+        />
       </div>
     </aside>
   );
