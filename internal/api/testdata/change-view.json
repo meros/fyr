@@ -119,6 +119,8 @@
       "timeoutSec": 1,
       "prompt": "x",
       "in": "x",
+      "settle": true,
+      "settleAuto": true,
       "when": [
         "x"
       ],
