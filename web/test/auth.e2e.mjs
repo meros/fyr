@@ -229,7 +229,7 @@ try {
   await owner("POST", "/auth/mode", { way: "browser", mode: "enforce" });
   await Promise.all(sizes.map(async (size, si) => {
     const settingsUrl = (base) => (size.mobile ? `${base}/?settings=devices` : `${base}/?dialog=settings&page=devices`);
-    const hostsUrl = (base) => (size.mobile ? `${base}/?settings=hosts` : `${base}/?dialog=settings&page=hosts`);
+    const hostsUrl = (base) => (size.mobile ? `${base}/?settings=hosts/add` : `${base}/?dialog=settings&page=hosts/add`);
 
     // Enforce: a browser with no session sees a code; the owner approves it from the shell; the page goes in.
     const c = await newTab(size);
@@ -271,9 +271,8 @@ try {
     await s2.evaluate(`${addBtn}.click()`);
     await s2.waitFor(`document.querySelector('.qrimg') && document.querySelector('input[aria-label="Sign-in link"]').value.includes('/auth/once#')`, `${size.name}: Add a device to show a link and a QR code`);
 
-    // Settings → Hosts: the pairing panel. V0.settings-ia: Add a host first, then Found, not paired and Pairing, both
-    // folded with their count: the test opens them. Tailnet nodes that are not paired show with why; Create invite
-    // (was Pair) opens an invite.
+    // Settings → Hosts → Add a host (Decision 0049 Pillar 5.1): the dedicated hosts/add pairing sub-page.
+    // Tailnet nodes that are not paired show with why; Create invite opens an invite.
     await s2.navigate(hostsUrl(stackInfo.loopback));
     await s2.waitFor(`!!document.querySelector('.peers section[aria-label="Pairing"] .sg-fb') && !!document.querySelector('.peers section[aria-label="Found, not paired"] .sg-fb')`, `${size.name}: Hosts to show its pairing groups`);
     await s2.evaluate(`(() => { for (const b of document.querySelectorAll('.peers .sg-fb[aria-expanded="false"]')) b.click(); return true; })()`);

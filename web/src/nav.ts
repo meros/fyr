@@ -5,8 +5,9 @@
 import { parsePage, pageUrl, type PageId, type PageRef } from "./settings/settings-nav.ts";
 import { HOME_ROUTE, type AppRoute } from "./route.ts";
 
-/** V0.119: Settings is the nav screen (no page), a page, or a page's sub-page (a provider, Add provider, a project). */
-export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "project"; id: string } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia: the section of a host's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" };
+/** V0.119, Decision 0049 (Pillar 5.1): Settings is the nav screen (no page), a page, or a page's sub-page
+ *  (a provider, Add provider, a project `projects/<id>`, a project group, a host, or `hosts/add`). */
+export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" };
 
 export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "handover" | "load";
 
@@ -41,7 +42,6 @@ export function urlFor(n: Nav, currentSearch = ""): string {
     if (s.tab) p.set("tab", s.tab);
   } else if (s.name === "new") p.set("new", "");
   else if (s.name === "search") p.set("search", "");
-  else if (s.name === "project") p.set("project", s.id);
   else if (s.name === "settings") p.set("settings", s.page ? pageUrl({ page: s.page, sub: s.sub, host: s.host, focus: s.focus }) : "");
   else if (s.name === "changes") p.set("changes", ""); // V0.64
   else if (s.name === "status") p.set("status", ""); // V0.status-home
@@ -54,7 +54,7 @@ export function parseUrl(search: string): Nav {
   const open = p.get("open");
   if (open) return { screen: { name: "thread", id: open, tab: p.get("tab") ?? undefined }, sheet: null };
   const project = p.get("project");
-  if (project) return { screen: { name: "project", id: project }, sheet: null };
+  if (project) return { screen: { name: "settings", page: "projects", sub: project }, sheet: null };
   if (p.has("new")) return { screen: { name: "new" }, sheet: null };
   if (p.has("search")) return { screen: { name: "search" }, sheet: null };
   if (p.has("settings")) {
@@ -151,12 +151,10 @@ export function listenPopState(
   return () => target.removeEventListener("popstate", onPop);
 }
 
-/** V0.119 phone: a Settings page is a screen; a project is its own screen. New project
- *  (V0.settings-ia) and a project group's pages (`group/new`, `group/<id>`, V0.phone-group-route)
- *  are Settings sub-pages, not project ids. */
+/** Decision 0049 (Pillar 5.1): every Settings page and sub-page (including `projects/<id>`) routes inside Settings
+ *  on Phone, eliminating the duplicated MProject wrapper and fixing missing allHostsCtx. */
 export function phoneSettingsScreen(r: PageRef | null): Screen {
   if (!r) return { name: "settings" };
-  if (r.page === "projects" && r.sub && r.sub !== "new" && !r.sub.startsWith("group/")) return { name: "project", id: r.sub };
   return { name: "settings", page: r.page, ...(r.sub ? { sub: r.sub } : {}), ...(r.host ? { host: r.host } : {}), ...(r.focus ? { focus: r.focus } : {}) };
 }
 
@@ -164,7 +162,6 @@ export function phoneSettingsScreen(r: PageRef | null): Screen {
  *  open in desktop main-pane Settings, or `null` when the URL does not target Settings or a project. */
 export function desktopDeepLink(search: string): PageRef | null {
   const s = parseUrl(search).screen;
-  if (s.name === "project") return { page: "projects", sub: s.id };
   if (s.name === "settings") {
     if (!s.page) return { page: "providers" };
     return { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) };
@@ -176,7 +173,6 @@ export function desktopDeepLink(search: string): PageRef | null {
 export function routeOfPhoneScreen(s: Screen): AppRoute {
   if (s.name === "thread") return s.tab ? { kind: "thread", id: s.id, tab: s.tab } : { kind: "thread", id: s.id };
   if (s.name === "changes") return { kind: "changes" };
-  if (s.name === "project") return { kind: "settings", at: { page: "projects", sub: s.id } };
   if (s.name === "settings") {
     const at: PageRef = s.page
       ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) }

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { useApi } from "./api-context.ts";
+import { AddDeviceQR } from "./add-device-qr.tsx";
 import { CopyButton } from "./ui/index.ts";
 import type { HostId } from "./hostid.ts";
 import type { HostInfo } from "./hosts.ts";
@@ -78,7 +79,6 @@ export function SetupPage({
   const [note, setNote] = useState<string | null>(null);
   const [ghAuth, setGhAuth] = useState<GHAuthState | null>(null);
   const [ghRepos, setGhRepos] = useState<GHRepoItem[] | null>(null);
-  const [qr, setQr] = useState<{ url: string; svg: string } | null>(null);
 
   const load = async (manual = false) => {
     if (!host || !api.setup) return;
@@ -102,7 +102,6 @@ export function SetupPage({
     setNote(null);
     setGhAuth(null);
     setGhRepos(null);
-    setQr(null);
     void load();
   }, [host]);
   /* eslint-enable react-hooks/exhaustive-deps */
@@ -168,22 +167,6 @@ export function SetupPage({
     if (path) await startFirstThread(path);
   };
 
-  const showPhoneQR = async () => {
-    if (!api.authAct) return;
-    setBusy("qr");
-    setNote(null);
-    try {
-      const r = await api.authAct("add", {});
-      if (!r.ok) {
-        setNote(r.error ?? "Could not create a pairing link");
-        return;
-      }
-      setQr({ url: String(r.url ?? ""), svg: String(r.svg ?? "") });
-    } finally {
-      setBusy(null);
-    }
-  };
-
   if (!host || !api.setup) {
     return (
       <Group>
@@ -235,14 +218,12 @@ export function SetupPage({
           busy={busy}
           ghAuth={s.id === "github" ? ghAuth : null}
           ghRepos={s.id === "project" ? ghRepos : null}
-          qr={s.id === "phone" ? qr : null}
-          canQR={!!api.authAct}
+          authApi={api.authAct ? { authAct: api.authAct } : undefined}
           onFix={runFix}
           onGo={(r) => go(r.page === "providers" && hostName ? { ...r, host: hostName } : r)}
           onStartThread={startFirstThread}
           onCloneAndStart={cloneAndStart}
-          onShowQR={showPhoneQR}
-          onDismissQR={() => setQr(null)}
+          onError={setNote}
         />
       ))}
     </div>
@@ -254,27 +235,23 @@ function StepCard({
   busy,
   ghAuth,
   ghRepos,
-  qr,
-  canQR,
+  authApi,
   onFix,
   onGo,
   onStartThread,
   onCloneAndStart,
-  onShowQR,
-  onDismissQR,
+  onError,
 }: {
   step: SetupStep;
   busy: string | null;
   ghAuth: GHAuthState | null;
   ghRepos: GHRepoItem[] | null;
-  qr: { url: string; svg: string } | null;
-  canQR: boolean;
+  authApi?: Pick<Api, "authAct">;
   onFix(action: string, extra?: Record<string, unknown>, busyKey?: string): Promise<unknown>;
   onGo(r: PageRef): void;
   onStartThread(cwd: string): Promise<void>;
   onCloneAndStart(repo: string): Promise<void>;
-  onShowQR(): Promise<void>;
-  onDismissQR(): void;
+  onError(msg: string | null): void;
 }) {
   const pill = stepPill(step);
   const detail = step.detail ?? {};
@@ -311,17 +288,16 @@ function StepCard({
             {busy === "gh.repos" ? "Loading…" : "Clone from GitHub"}
           </button>
         )}
-        {step.id === "phone" && step.status === "ok" && canQR && !qr && (
-          <button type="button" class="btn sm" disabled={!!busy} onClick={() => void onShowQR()}>
-            {busy === "qr" ? "Creating…" : "Show phone QR"}
-          </button>
-        )}
         {step.id === "peers" && (
-          <button type="button" class="btn sm" onClick={() => onGo({ page: "hosts" })}>
-            Open Hosts
+          <button type="button" class="btn sm" onClick={() => onGo({ page: "hosts", sub: "add" })}>
+            Add a host
           </button>
         )}
       </div>
+
+      {step.id === "phone" && step.status === "ok" && authApi && (
+        <AddDeviceQR api={authApi} compact disabled={!!busy} onError={onError} onOpenSignIn={() => onGo({ page: "devices" })} />
+      )}
 
       {ghAuth && ghAuth.running && (
         <div class="setup-box">
@@ -391,24 +367,6 @@ function StepCard({
         </div>
       )}
 
-      {qr && (
-        <div class="setup-box setup-qr">
-          {qr.svg && <div class="setup-qr-svg" dangerouslySetInnerHTML={{ __html: qr.svg }} />}
-          <span class="mono setup-qr-url">{qr.url}</span>
-          <p class="setup-why">Valid once, for 10 minutes.</p>
-          <div class="setup-acts">
-            {qr.url && (
-              <CopyButton text={qr.url} label="Copy link" size="sm" class="btn sm" />
-            )}
-            <button type="button" class="btn sm" disabled={!!busy} onClick={() => void onShowQR()}>
-              {busy === "qr" ? "Creating…" : "New QR"}
-            </button>
-            <button type="button" class="btn sm" onClick={onDismissQR}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

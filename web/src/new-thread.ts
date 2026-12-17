@@ -745,9 +745,10 @@ export function folderValue(cur: Project | undefined, folder: { cwd?: string; la
 }
 
 /** The summary of the More fold, on both fronts: what is inside while nothing in it is set, else what is set, so a
- *  closed fold never hides a value. `extra` names what one front holds there besides (the phone: every provider's
- *  quota). */
-export function moreSummary(f: Pick<NewThreadForm, "title" | "liveView">, extra: string[] = []): string {
-  const set = [f.title.trim() ? "a title" : "", f.liveView ? "Live view on" : ""].filter(Boolean);
-  return `More: ${set.length ? set.join(", ") : ["title", "live view", ...extra].join(", ")}`;
+ *  closed fold never hides a value. `extra` names what is held there besides (e.g. all quotas); `folderInMore` notes
+ *  when the Folder override is tucked inside More (when a project is already chosen, Decision 0049 Pillar 5.2). */
+export function moreSummary(f: Pick<NewThreadForm, "title" | "liveView"> & { picked?: string }, extra: string[] = [], folderInMore = false): string {
+  const set = [folderInMore && f.picked ? "custom folder" : "", f.title.trim() ? "a title" : "", f.liveView ? "Live view on" : ""].filter(Boolean);
+  const defaults = [folderInMore ? "folder" : "", "title", "live view", ...extra].filter(Boolean);
+  return `More: ${set.length ? set.join(", ") : defaults.join(", ")}`;
 }

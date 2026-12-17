@@ -98,6 +98,8 @@
 .pform input[aria-invalid=true]{border-color:var(--signal-ink)}
 /* the More fold's summary names what is inside; it can be long on a phone */
 .ntmore>summary{max-width:100%}
+.lcpop:has(.nt-pop){width:360px}
+.nt-pop{display:flex;flex-direction:column;gap:6px;min-width:0}
 
 /* A dialog's or a sheet's second line: the thread it is about (Snooze, Project). */
 .dsub{flex:none;padding:8px 20px 2px;font:var(--t-meta);color:var(--ink-muted);min-width:0}

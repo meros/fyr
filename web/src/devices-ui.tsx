@@ -3,8 +3,9 @@
 // device (a link and a QR code, valid once for 10 minutes); Allow by code; whether signing in is required; and last,
 // how this device gets in. The width is the only difference.
 import { type ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
+import { AddDeviceQR } from "./add-device-qr.tsx";
 import { useAsk } from "./confirm-ui.tsx";
 import { autoNotice, codeShow, deviceLine, devicesNeed, modeLine, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
 import { requireSignInAsk } from "./settings/settings-asks.ts";
@@ -31,22 +32,13 @@ export function useAuthState(api: Partial<DevicesApi>, live: boolean): { s: Auth
   return { s, err, reload: load };
 }
 
-interface Added {
-  url: string;
-  svg?: string;
-  name: string;
-}
-
-export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: number; st: { s: AuthState | null; err: string | null; reload(): void }; /** the page's last group (how this device gets in), which shows whatever the list's read does */ bottom?: ComponentChildren }) {
+export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: number; st: { s: AuthState | null; err: string | null; reload(): void }; /** optional extra group at the bottom */ bottom?: ComponentChildren }) {
   const env = useSet();
   const ask = useAsk();
   const { s, err, reload } = st;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [code, setCode] = useState("");
-  const [added, setAdded] = useState<Added | null>(null);
-  const [name, setName] = useState("");
-  const input = useRef<HTMLInputElement>(null);
   if (err && !s)
     return (
       <>
@@ -83,10 +75,6 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
 
   const approve = async () => {
     if (await act("approve", { code })) setCode("");
-  };
-  const add = async () => {
-    const r = await act("add", { name: name.trim() || "a new device" });
-    if (r) setAdded({ url: String(r.url), svg: r.svg as string | undefined, name: name.trim() || "a new device" });
   };
 
   const turnOn = async (on: boolean) => {
@@ -140,35 +128,14 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} />
         ))}
       </Group>
-      <Group label="Add a device" title="Add a device" foot="Open the link or scan the code on the other device; it works once, for 10 minutes." how="A device you add is signed out when this one is.">
-        <Row
-          stack
-          title="Name"
-          end={
-            <span class="inl">
-              <input ref={input} type="text" aria-label="Name of the new device" placeholder="Kitchen tablet" value={name} disabled={ro || !you} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
-            </span>
-          }
-        />
-        {/* V0.settings-ia: the group is "Add a device"; the row names what the press makes, and the button the press. */}
-        <Row
-          title="Sign-in link"
-          desc="For the device named above."
-          end={
-            <button type="button" class="btn" disabled={ro || !you} onClick={() => void add()}>
-              Create link
-            </button>
-          }
-        />
-        {added && (
-          <Row col class="addout" title={`Link for ${added.name}`}>
-            {added.svg && <img class="qrimg" alt="QR code of the sign-in link" width="192" height="192" src={`data:image/svg+xml;utf8,${encodeURIComponent(added.svg)}`} />}
-            <span class="inl linkout">
-              <input class="mono" readOnly aria-label="Sign-in link" value={added.url} onFocus={(e) => (e.target as HTMLInputElement).select()} />
-            </span>
-          </Row>
-        )}
-      </Group>
+      <AddDeviceQR
+        api={api}
+        disabled={ro || !you}
+        onCreated={() => {
+          env.saved();
+          reload();
+        }}
+      />
       {/* One word for the act: a waiting device is allowed by its row's Allow, or by typing its code here. */}
       <Group label="Allow by code" title="Allow by code" foot="Type the code a device that is not signed in shows, or run fyr device approve on the host.">
         <Row

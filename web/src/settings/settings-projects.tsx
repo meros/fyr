@@ -11,6 +11,9 @@ import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersL
 import { storedGet, storedSet } from "../prefs.ts";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
 import { archivedProjects, isArchived } from "../archived.ts";
+import { type AllSettings } from "./settings-load.ts";
+import { HostParts } from "./settings-providers.tsx";
+import { AutoMergeGroup } from "./settings-automerge.tsx";
 
 // ---- Projects ----
 
@@ -31,10 +34,10 @@ function activeProjects(projects: SettingsProps["projects"]) {
   return settingsProjects(projects).filter((x) => !isArchived(x));
 }
 
-export function projectsPage(p: SettingsProps, ui: PageUi): Omit<PageView, "title"> {
+export function projectsPage(p: SettingsProps, ui: PageUi, s?: AllSettings): Omit<PageView, "title"> {
   return {
     end: <NewProjectButton ui={ui} n={activeProjects(p.projects).length} onNew={() => p.go({ page: "projects", sub: "new" })} />,
-    body: <ProjectsPage p={p} ui={ui} />,
+    body: <ProjectsPage p={p} ui={ui} s={s} />,
   };
 }
 
@@ -54,7 +57,7 @@ function NewProjectButton({ ui, n, onNew }: { ui: PageUi; n: number; onNew(): vo
   );
 }
 
-function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
+function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSettings }) {
   const { q, setQ } = ui;
   const env = useSet();
   const all = activeProjects(p.projects);
@@ -210,6 +213,24 @@ function ProjectsPage({ p, ui }: { p: SettingsProps; ui: PageUi }) {
         </section>
       }
       {!mode && archived.length > 0 && <ArchivedList p={p} list={archived} subtitleOf={subtitleWithGroup} />}
+      {!mode && s && s.all.length > 0 && p.api.autoMerge && (
+        <HostParts
+          s={s}
+          now={p.now}
+          picked={ui.hostPick}
+          onPick={ui.setHostPick}
+          part={(d) => (
+            <AutoMergeGroup
+              hostName={d.host.name}
+              label={d.host.label}
+              repos={d.repos}
+              reposErr={d.reposErr}
+              loadRepos={d.loadRepos}
+              runRepo={d.runRepo}
+            />
+          )}
+        />
+      )}
     </>
   );
 }

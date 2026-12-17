@@ -1,54 +1,91 @@
-// SPEC V0.119, V0.125, V0.157, V0.settings-ia: Settings is eight pages behind one nav, in two captioned groups. The
-// pages, their one line of state, the one count of what needs the owner, and the page ids (`providers/<id>`,
-// `hosts/<name>`, `hosts/<name>/<section>`). Pure.
+// SPEC V0.119, V0.125, V0.157, V0.settings-ia, Decision 0049 (Pillar 5): Settings is six pages behind one nav,
+// in two captioned groups (Only on this device / On your hosts). Pure: pages, summaries, unified attention counts,
+// 4-tab Host and Project view mappings, and backward-compatible URL parsing/serialization.
 import type { PushStatus } from "../push.ts";
 import { updateTrouble, type HostInfo } from "../hosts.ts";
 import { setupBadge, type SetupReport } from "../setup.ts";
 
-export type PageId = "providers" | "automation" | "projects" | "hosts" | "usage" | "devices" | "device" | "setup";
+export type PageId = "device" | "devices" | "hosts" | "providers" | "projects" | "usage";
 export interface PageRef {
   page: PageId;
-  /** a sub-page: a provider's id or "new" (providers), a project's id or "new" (projects), a host's name (hosts) */
+  /** a sub-page: a provider's id or "new" (providers), a project's id, "new", or "group/<id>" (projects), a host's name or "add" (hosts) */
   sub?: string;
   /** V0.127: the host of a provider's page (or Add provider) when the front has several; missing with one.
-   *  V0.settings-ia: on Providers, Automation and Setup without a sub-page, the host tab the page opens on. */
+   *  On Providers without a sub-page, the host tab the page opens on. */
   host?: string;
-  /** V0.settings-ia: the section of a host's page a link lands on (HOST_SECTIONS, or "leftovers", the group inside
-   *  Load): it opens and scrolls into view. Not a page: Esc and Back treat the host's page as the page. */
+  /** The tab or section of a host's or project's page a link lands on (HOST_TABS, PROJECT_TABS, or legacy focus ids
+   *  such as "leftovers" / "diagnostics"): opens that tab and scrolls into view where applicable. Not a nav level:
+   *  Esc and Back treat the host's or project's page as the level. */
   focus?: string;
 }
 
-/** V0.settings-ia: the sections of a host's page, in the page's order: the ids of its links (`hosts/<host>/<id>`) and
- *  the words of its jump links. */
-export const HOST_SECTIONS = [
-  { id: "updates", title: "Updates" },
-  { id: "load", title: "Load" },
-  { id: "more", title: "Providers and setup" },
-  { id: "diagnostics", title: "Diagnostics" },
-  { id: "look", title: "Look" },
+/** Decision 0049 (Pillar 5.1): the four tabs of a host's detail page. */
+export const HOST_TABS = [
+  { id: "overview", title: "Overview & Setup" },
+  { id: "updates", title: "Updates & Automation" },
+  { id: "load", title: "Load & Diagnostics" },
   { id: "about", title: "About" },
 ] as const;
-export type HostSection = (typeof HOST_SECTIONS)[number]["id"];
+export type HostTab = (typeof HOST_TABS)[number]["id"];
 
-/** A jump link at the top of a host's page: a section that is there, with a word only when it is not fine. `counted`:
- *  the word is something this host's tab counts, and shows in the count's colour; any other word is grey state. */
-export interface HostJump {
-  id: HostSection;
-  title: string;
-  word?: string;
-  counted?: true;
+/** Maps a host focus/section/legacy link target to one of the four host detail tabs. */
+export function hostTabForFocus(focus?: string): HostTab {
+  switch (focus) {
+    case "updates":
+    case "automation":
+    case "freeze":
+      return "updates";
+    case "load":
+    case "diagnostics":
+    case "leftovers":
+    case "guard":
+    case "invariants":
+    case "undeclared":
+      return "load";
+    case "about":
+    case "look":
+      return "about";
+    case "overview":
+    case "setup":
+    case "more":
+    default:
+      return "overview";
+  }
 }
 
-/** The jump links of a host's page: the sections it shows, in order, each with its word ("Updates · held back").
- *  `counted` names the sections whose word, when there is one, is counted for this host. */
-export function hostJumps(shown: Partial<Record<HostSection, boolean>>, words: Partial<Record<HostSection, string>>, counted: Partial<Record<HostSection, boolean>> = {}): HostJump[] {
-  return HOST_SECTIONS.filter((x) => shown[x.id]).map((x) => ({ id: x.id, title: x.title, ...(words[x.id] ? { word: words[x.id], ...(counted[x.id] ? { counted: true as const } : {}) } : {}) }));
+/** Decision 0049 (Pillar 5.1): the four tabs of ProjectEditor (flattened from nine folded sections). */
+export const PROJECT_TABS = [
+  { id: "general", title: "General" },
+  { id: "agents", title: "Agents & Policy" },
+  { id: "playbook", title: "Playbook" },
+  { id: "lifecycle", title: "Schedule & Lifecycle" },
+] as const;
+export type ProjectTab = (typeof PROJECT_TABS)[number]["id"];
+
+/** Maps a project focus/tab id to one of the four ProjectEditor tabs. */
+export function projectTabForFocus(focus?: string): ProjectTab {
+  switch (focus) {
+    case "agents":
+    case "policy":
+    case "providers":
+    case "auto":
+    case "automerge":
+      return "agents";
+    case "playbook":
+      return "playbook";
+    case "lifecycle":
+    case "schedule":
+    case "quiet":
+    case "archive":
+      return "lifecycle";
+    case "general":
+    default:
+      return "general";
+  }
 }
 
-/** V0.settings-ia: the nav's two groups, the same on the desktop and the phone, sorted by where a setting is kept, so
- *  each caption is true of every page under it. "Only on this device": kept in this browser, each device has its own.
- *  "On your hosts": kept by a host, the same from every device. Sign-in is the second kind (the devices signed in to
- *  the host this device is connected to), so it is first there. The page id `devices` is kept for its links. */
+/** Decision 0049 (Pillar 5.1): six Settings pages in two scopes ("Only on this device" and "On your hosts"), the same
+ *  on desktop and phone. The page id `devices` is kept for Sign-in deep-links. */
 export const NAV_GROUPS: { caption: string; pages: { id: PageId; title: string }[] }[] = [
   {
     caption: "Only on this device",
@@ -58,12 +95,10 @@ export const NAV_GROUPS: { caption: string; pages: { id: PageId; title: string }
     caption: "On your hosts",
     pages: [
       { id: "devices", title: "Sign-in" }, // V0.157
+      { id: "hosts", title: "Hosts" },
       { id: "providers", title: "Providers" },
       { id: "projects", title: "Projects" },
-      { id: "automation", title: "Automation" },
-      { id: "hosts", title: "Hosts" },
       { id: "usage", title: "Usage" }, // V0.usage-page
-      { id: "setup", title: "Setup" },
     ],
   },
 ];
@@ -71,7 +106,7 @@ export const NAV_GROUPS: { caption: string; pages: { id: PageId; title: string }
 export const PAGES: { id: PageId; title: string }[] = NAV_GROUPS.flatMap((g) => g.pages);
 
 /** The pages with sub-pages. */
-const SUBS: Record<PageId, boolean> = { providers: true, automation: false, projects: true, hosts: true, usage: false, devices: false, device: false, setup: false };
+const SUBS: Record<PageId, boolean> = { device: false, devices: false, hosts: true, providers: true, projects: true, usage: false };
 
 function isPage(s: string | null | undefined): s is PageId {
   return !!s && PAGES.some((p) => p.id === s);
@@ -85,47 +120,60 @@ const dec = (s: string) => {
   }
 };
 
-/** The pages whose host tab a link may name without a sub-page: "setup/lab", "automation/lab". */
-const TABBED: Partial<Record<PageId, boolean>> = { automation: true, setup: true };
-/** What a link from before V0.settings-ia named after "automation/": a section that is on the host's page now. */
+/** Legacy section names after "automation/" before V0.settings-ia and Decision 0049. */
 const WAS_ON_AUTOMATION = new Set(["leftovers", "updates", "load", "diagnostics"]);
 
-/** "providers/abc" → {page, sub}; "providers/lab/abc" → {page, host, sub} (V0.127); "hosts/lab/leftovers" → {page, sub,
- *  focus}, "setup/lab" and "automation/lab" → {page, host} (V0.settings-ia); an unknown page is providers. Older links
- *  still land: "automation/lab/leftovers" is hosts/lab/leftovers; "automation/leftovers" (a front with one host,
- *  which had no name in the link) is the Hosts page with the focus, which the shell opens on its first host; and
- *  "hosts/lab/setup" is Setup on lab's tab (the checks are on the Setup page only). */
+/** Parses a Settings page string into a canonical `PageRef`, transparently redirecting legacy URLs:
+ *  - `setup` / `setup/<host>` / `hosts/<host>/setup` -> Hosts `overview` (Overview & Setup tab)
+ *  - `automation` / `automation/<host>` -> Hosts `updates` (Updates & Automation tab)
+ *  - `automation/<host>/<sec>` / `automation/<sec>` -> Hosts `<sec>` (e.g. `leftovers` -> Load & Diagnostics tab)
+ *  - `hosts/add` -> Add a host sub-page
+ *  - `hosts/<host>/<focus>` -> Host detail view focused on tab/section (`leftovers`, `updates`, `load`, `about`, etc.)
+ *  - `projects/group/<id>` -> Project group sub-page
+ *  - `projects/<id>/<tab>` -> Project editor opened to a tab
+ *  - Unknown page falls back to `providers`. */
 export function parsePage(s: string | null | undefined): PageRef {
   const raw = (s ?? "").trim();
   const i = raw.indexOf("/");
   const page = i < 0 ? raw : raw.slice(0, i);
   const sub = i < 0 ? "" : raw.slice(i + 1);
-  if (!isPage(page)) return { page: "providers" };
   const j = sub.indexOf("/");
   const two = j > 0 && j < sub.length - 1;
+
+  // Backward-compatible redirects for retired top-level Setup and Automation pages.
+  if (page === "setup") {
+    const host = dec(two ? sub.slice(0, j) : sub);
+    return host ? { page: "hosts", sub: host, focus: "overview" } : { page: "hosts", focus: "overview" };
+  }
   if (page === "automation") {
     if (two) return { page: "hosts", sub: dec(sub.slice(0, j)), focus: dec(sub.slice(j + 1)) };
-    if (sub && WAS_ON_AUTOMATION.has(dec(sub))) return { page: "hosts", focus: dec(sub) };
+    const one = dec(sub);
+    if (!one) return { page: "hosts", focus: "updates" };
+    if (WAS_ON_AUTOMATION.has(one)) return { page: "hosts", focus: one };
+    return { page: "hosts", sub: one, focus: "updates" };
   }
+
+  if (!isPage(page)) return { page: "providers" };
   if (page === "providers" && two) return { page, host: dec(sub.slice(0, j)), sub: dec(sub.slice(j + 1)) };
-  if (page === "projects" && two && dec(sub.slice(0, j)) === "group") {
-    const gid = dec(sub.slice(j + 1));
-    if (gid) return { page, sub: `group/${gid}` };
+  if (page === "projects" && two) {
+    const first = dec(sub.slice(0, j));
+    const second = dec(sub.slice(j + 1));
+    if (first === "group" && second) return { page, sub: `group/${second}` };
+    if (first && first !== "new" && second) return { page, sub: first, focus: second };
   }
   if (page === "hosts" && two) {
     const host = dec(sub.slice(0, j));
     const focus = dec(sub.slice(j + 1));
-    return focus === "setup" ? { page: "setup", host } : { page, sub: host, focus };
+    return { page, sub: host, focus: focus === "setup" ? "overview" : focus };
   }
   const one = dec(sub);
-  if (one && TABBED[page]) return { page, host: one };
   return one && SUBS[page] ? { page, sub: one } : { page };
 }
 
 export function pageUrl(r: PageRef): string {
-  if (!r.sub) return r.host && TABBED[r.page] ? `${r.page}/${encodeURIComponent(r.host)}` : r.page;
+  if (!r.sub) return r.page;
   if (r.page === "projects" && r.sub.startsWith("group/")) return `projects/group/${encodeURIComponent(r.sub.slice("group/".length))}`;
-  if (r.page === "hosts" && r.focus) return `${r.page}/${encodeURIComponent(r.sub)}/${encodeURIComponent(r.focus)}`;
+  if ((r.page === "hosts" || r.page === "projects") && r.focus) return `${r.page}/${encodeURIComponent(r.sub)}/${encodeURIComponent(r.focus)}`;
   return r.host ? `${r.page}/${encodeURIComponent(r.host)}/${encodeURIComponent(r.sub)}` : `${r.page}/${encodeURIComponent(r.sub)}`;
 }
 
@@ -168,8 +216,8 @@ export function projectsSummary(projects: number): string {
 }
 
 /** V0.125: "3 hosts", "3 hosts · 1 offline", "3 hosts · 1 needs you"; one host is "One host" (decision 0031 2.6: the same
- *  through every front), "One host · 1 needs you" when it holds a release back. `need` is the Hosts badge
- *  (settingsCounts). */
+ *  through every front), "One host · 1 needs you" when it holds a release back or has required setup checks. `need` is
+ *  the Hosts badge (settingsCounts). */
 export function hostsSummary(hosts: Pick<HostInfo, "online">[] | undefined, need: number): string {
   const hs = hosts ?? [];
   if (hs.length <= 1) return need ? `One host · ${needWords(need)}` : "One host";
@@ -178,7 +226,7 @@ export function hostsSummary(hosts: Pick<HostInfo, "online">[] | undefined, need
   return `${plural(hs.length, "host", "hosts")}${tail}`;
 }
 
-// ---- V0.settings-ia: the one count of what needs the owner ----
+// ---- V0.settings-ia & Decision 0049: the one count of what needs the owner ----
 
 /** What one host holds that waits for the owner. `key` is the host's name ("" for the one part of a front with one
  *  host, as the per-host pages key their parts). */
@@ -210,39 +258,34 @@ export function hostNeeds(
   return { key: part.name, online: part.online && !part.noId, providers: a.providers, blocked: a.blocked, idChanged: !!row?.idWas, update: !!updateTrouble(row, a.view), setup: setupBadge(a.setup) };
 }
 
-type Counted = "providers" | "hosts" | "setup" | "devices";
+type Counted = "providers" | "hosts" | "devices";
 export interface SettingsCounts {
-  /** the nav's badges */
+  /** the nav's badges (Hosts absorbs Setup's required checks) */
   pages: Record<Counted, number>;
-  /** the host tabs' badges on Providers, a host's page and Setup, by HostNeeds.key */
+  /** the host tabs' badges on Providers and Hosts, plus per-host setup count for the Overview & Setup detail tab */
   tabs: Record<"providers" | "hosts" | "setup", Record<string, number>>;
   /** the gear's and the More row's count: the sum of the nav's badges */
   total: number;
 }
 
-/** The one count (V0.settings-ia): the desktop gear, the phone's More row, the nav's badges and the host tabs all read
- *  this, so a number on the way in equals the numbers on the way through.
- *  THE RULE: a thing counts only if the owner can act on it now, and every counted thing has an amber chip (`.pst
- *  .needs-login`) on the row where it is fixed; nothing has that chip without being counted. Counted: a provider
- *  without its login or key, one of Fyr's own calls that cannot run, a host whose id changed, a release a host holds
- *  back or an update that failed, a device waiting to be allowed, a required setup step. Not counted: anything on a
- *  host that is offline (no press reaches it; its rows show grey state), a host too old to be read (its update is a
- *  command on that host), what Fyr handles by itself (leftover processes, undeclared work, a low GitHub limit), which
- *  is state on the host's page, and everything while this device has no connection (`offline`: no press reaches
- *  anything; the chips are grey, settings.css `.set.ro`). */
+/** The one count (V0.settings-ia, Decision 0049 Pillar 5.1): the desktop gear, the phone's More row, the nav's badges
+ *  and the host tabs all read this, so a number on the way in equals the numbers on the way through.
+ *  Hosts absorbs Setup's required setup checks so `pages.hosts` = changed id + update trouble + required setup steps
+ *  on online hosts. */
 export function settingsCounts(hosts: HostNeeds[], devicesWaiting: number, offline = false): SettingsCounts {
   const tabs: SettingsCounts["tabs"] = { providers: {}, hosts: {}, setup: {} };
   for (const h of hosts) {
     tabs.providers[h.key] = h.online && !offline ? (h.providers?.filter((p) => p.status !== "ready").length ?? 0) + h.blocked : 0;
-    tabs.hosts[h.key] = offline ? 0 : (h.idChanged ? 1 : 0) + (h.online && h.update ? 1 : 0);
-    tabs.setup[h.key] = h.online && !offline ? h.setup : 0;
+    const setup = h.online && !offline ? h.setup : 0;
+    tabs.setup[h.key] = setup;
+    tabs.hosts[h.key] = offline ? 0 : (h.idChanged ? 1 : 0) + (h.online && h.update ? 1 : 0) + setup;
   }
   const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
-  const pages = { providers: sum(tabs.providers), hosts: sum(tabs.hosts), setup: sum(tabs.setup), devices: offline ? 0 : Math.max(0, devicesWaiting) };
-  return { pages, tabs, total: pages.providers + pages.hosts + pages.setup + pages.devices };
+  const pages = { providers: sum(tabs.providers), hosts: sum(tabs.hosts), devices: offline ? 0 : Math.max(0, devicesWaiting) };
+  return { pages, tabs, total: pages.providers + pages.hosts + pages.devices };
 }
 
-/** The pages that hold what is counted, by their nav titles and in the nav's order: "Sign-in 1 · Providers 2"; "" for
+/** The pages that hold what is counted, by their nav titles and in the nav's order: "Sign-in 1 · Hosts 2 · Providers 1"; "" for
  *  none. The gear's tooltip and the More row's line show it, so the owner knows where to go before opening Settings. */
 export function needLine(c: SettingsCounts): string {
   return PAGES.flatMap((p) => {
@@ -261,8 +304,8 @@ export function deviceSummary(push: PushStatus, theme: "system" | "light" | "dar
   return `${PUSH_WORD[push]} · theme ${theme === "system" ? "auto" : theme}${hidden ? ` · ${hidden} hidden` : ""}`;
 }
 
-/** Esc in the desktop dialog (outside a changed text field): a sub-page goes to its list (New project and Add provider
- *  too: V0.settings-ia); a page closes Settings (null). */
+/** Esc in the desktop Settings pane (outside a changed text field): a sub-page goes to its list (`projects/new`,
+ *  `providers/new`, `hosts/add`, `hosts/<name>`, `projects/<id>`, etc.); a top-level page closes Settings (null). */
 export function escapeTarget(r: PageRef): PageRef | null {
   return r.sub ? { page: r.page } : null;
 }

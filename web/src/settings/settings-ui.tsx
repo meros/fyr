@@ -1,12 +1,9 @@
-// SPEC V0.119 (amends V0.50), V0.125, V0.settings-ia: Settings is eight pages behind one nav, in two groups. Only on
-// this device: This device (Notifications, Appearance, what it shows). On your hosts: Sign-in (who is signed in to the
-// host this device is connected to), Providers (with Fyr's own calls), Projects, Automation (Auto-update, Auto-merge:
-// only what Fyr does without a press), Hosts (a host's page holds its own: updates, load, diagnostics, look, about),
-// Usage and Setup (each host's checks). A provider, Add provider, a project, New project and a host are sub-pages. Every change saves at once. The same pages
-// on the desktop (a dialog: the nav is its left column, the page its right pane) and the phone (the nav is the
-// Settings screen, a page is the next screen); the reason for the difference is width.
+// SPEC V0.119 (amends V0.50), V0.125, V0.settings-ia, Decision 0049 (Pillar 5): Settings is six pages behind one nav,
+// in two groups. Only on this device: This device (Notifications, Appearance, Show tool details, hidden hosts/projects,
+// front connection info). On your hosts: Sign-in, Hosts (list + hosts/add + 4-tab host detail view), Providers (with
+// unified Fyr's own calls), Projects (groups, projects, repo Auto-merge, 4-tab ProjectEditor), Usage. Every change
+// saves at once. The same pages on desktop (main pane) and phone (screens).
 
-import { AutomationPage } from "./settings-automation.tsx";
 import { HostEnv, ProviderBadge, ProviderPage, HostParts, ProvidersPage } from "./settings-providers.tsx";
 import { AddProvider } from "./settings-provider-add.tsx";
 import { AddHostButton, HostPill, HostPage, HostsPage, HostsReorderButton } from "./settings-hosts.tsx";
@@ -23,21 +20,20 @@ export { subKey, type PageUi, type PageView, type ProjectsView, type SettingsDev
 import { howIn, type HostInfo } from "../hosts.ts";
 import type { HostId } from "../hostid.ts";
 import { resolveRef } from "../store.ts";
-import { automationSummaryHosts, readOnlyNote } from "../host-settings.ts";
-import type { Project } from "../types.ts";
+import { readOnlyNote } from "../host-settings.ts";
+import type { Project, ProviderPolicy } from "../types.ts";
 import { findProject, projectRecords, recordOf, settingsProjects } from "../projects.ts";
 import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow } from "../push.ts";
 import { isNativePush, openNativeNotificationSettings } from "../pwa.ts";
 import { onToolDetails, setToolDetails, toolDetails } from "../prefs.ts";
 import { readProjectsView, storeProjectsView } from "./settings-projects.tsx";
 import { DevicesPage, useAuthState } from "../devices-ui.tsx";
-import { SetupPage } from "../setup-ui.tsx";
-import { setupSummaryHosts } from "../setup.ts";
 import { NewProjectStep } from "../project-picker.tsx";
 import { hiddenCount, hostIsHidden, lastShownHost, projectIsHidden, setHostShown, setProjectShown } from "../hidden.ts";
 import { PeersPanel, usePeerState } from "../peers-ui.tsx";
+import { configNote } from "../peers.ts";
 import { devicesNeed, devicesSummary } from "../devices.ts";
-import { COULD_NOT_READ, NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef } from "./settings-nav.ts";
+import { NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SavedMark, Seg, SetContext, Skeleton, Switch, useSaved, useSet } from "./settings-rows.tsx";
 import { ProjectPageEditor, shownHereFor } from "../project-editor.tsx";
 export { shownHereFor };
@@ -68,7 +64,7 @@ export function Settings(p: SettingsProps) {
   const known = useKnown(p.api);
   const setupReps = known.setup;
   const setupIds = (p.hosts ?? []).flatMap((h) => (h.online && h.id ? [h.id] : []));
-  const needsSetup = !p.at || p.at.page === "setup";
+  const needsSetup = !p.at || p.at.page === "hosts";
   /* eslint-disable react-hooks/exhaustive-deps -- reads when the Setup/nav page is open and the set of online hosts changes (its joined ids) */
   useEffect(() => {
     if (!needsSetup) return;
@@ -131,19 +127,13 @@ export function Settings(p: SettingsProps) {
     if (p.at?.page === "hosts" && !p.at.sub && p.at.focus && shownFirst) (p.replace ?? p.go)({ page: "hosts", sub: shownFirst.name, focus: p.at.focus });
   }, [p.at?.page, p.at?.sub, p.at?.focus, shownFirst?.name]);
   /* eslint-enable react-hooks/exhaustive-deps */
-  const autoErr = data.all.some((d) => (d.deploy === null && d.deployErr) || (d.repos === null && d.reposErr));
   const summaries: Record<PageId, string> = {
-    providers: providersSummary(provs, blocked, read.some((d) => d.providers === null && !!d.provErr)),
-    automation: automationSummaryHosts(data.all.map((d) => ({ deploy: p.api.autoDeploy ? d.deploy : false, repos: d.repos, skip: (!d.host.online && d.repos === null) || !!d.host.noId }))) || (autoErr ? COULD_NOT_READ : ""),
-    projects: projectsSummary(settingsProjects(p.projects).length),
-    hosts: hostsSummary(p.hosts, counts.pages.hosts),
-    usage: "Quotas, tokens and pace", // V0.usage-page, V0.usage-quota: read only when the page opens
-    devices: devicesSummary(auth.s),
     device: deviceSummary(p.device.push, p.device.theme, hiddenCount(p.device.hidden)),
-    setup: setupSummaryHosts(
-      setupIds.map((id) => setupReps[id] ?? null),
-      (p.hosts ?? []).filter((h) => !h.online || !h.id).length, // offline, or too old to be read: said, not left out
-    ),
+    devices: devicesSummary(auth.s),
+    hosts: hostsSummary(p.hosts, counts.pages.hosts),
+    providers: providersSummary(provs, blocked, read.some((d) => d.providers === null && !!d.provErr)),
+    projects: projectsSummary(settingsProjects(p.projects).length),
+    usage: "Quotas, tokens and pace", // V0.usage-page, V0.usage-quota: read only when the page opens
   };
   const badges: Partial<Record<PageId, number>> = counts.pages;
   const [q, setQ] = useState("");
@@ -326,6 +316,8 @@ function SettingsNav({ phone, active, summaries, badges, onPick }: { phone: bool
 
 function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, auth: ReturnType<typeof useAuthState>, peers: ReturnType<typeof usePeerState>): PageView {
   const go = p.go;
+  const policyUses = (pol: ProviderPolicy | undefined, id: string) =>
+    !!pol && [...(pol.primary ?? []), ...(pol.fallback ?? [])].some((e) => e.profile === id);
   switch (at.page) {
     case "providers": {
       // V0.127: a host's provider and Add provider name the host; with several hosts the page says which one.
@@ -379,12 +371,24 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                   key={`${d.host.name}/${x.id}`}
                   p={x}
                   host={d.host.name}
-                  groups={(p.projectGroups ?? []).map((g) => ({ id: g.id, name: g.name, count: groupMembers(g.id, settingsProjects(p.projects)).length }))}
-                  projects={projectRecords(p.projects).filter((r) => r.hostId === d.host.id && (r.rid || r.id)).map((r) => ({ id: r.rid ?? r.id!, name: r.name }))}
+                  groups={(p.projectGroups ?? []).map((g) => ({
+                    id: g.id,
+                    name: g.name,
+                    count: groupMembers(g.id, settingsProjects(p.projects)).length,
+                    usesProvider: policyUses(d.host.id ? p.groupProvidersByHost?.[d.host.id]?.[g.id] : undefined, x.id),
+                  }))}
+                  projects={projectRecords(p.projects)
+                    .filter((r) => r.hostId === d.host.id && (r.rid || r.id))
+                    .map((r) => ({
+                      id: r.id ?? r.rid!,
+                      name: r.name,
+                      usesProvider: r.profile === x.id || policyUses(r.providers, x.id),
+                    }))}
                   run={d.runProvider}
                   refresh={() => d.refreshModels(x.id)}
                   now={p.now}
                   clockKnown={p.clockKnown ?? true}
+                  go={go}
                   onRemoved={() => go({ page: "providers" })}
                 />
               ) : d.providers === null && !d.provErr ? (
@@ -424,12 +428,6 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         ),
       };
     }
-    case "automation":
-      return {
-        title: "Automation",
-        lede: "What Fyr does without your press, which only you change and an agent cannot.",
-        body: <HostParts s={s} now={p.now} picked={ui.hostPick} onPick={ui.setHostPick} part={(d) => <AutomationPage d={d} row={s.grouped ? (p.hosts ?? []).find((h) => h.name === d.host.name) : p.hosts?.[0]} hasDeploy={!!p.api.autoDeploy} go={go} />} />,
-      };
     case "projects": {
       // Decision 0047: project group sub-pages (`projects/group/new` and `projects/group/<id>`).
       if (at.sub === "group/new") {
@@ -540,6 +538,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         const rid = resolveRef(projectRecords(p.projects), at.sub!); // a link names the host's own id (C12)
         const pr = recordOf(p.projects, rid); // decision 0034: a member of a linked project has its own page
         const group = findProject(p.projects, rid);
+        const hostSlice = pr ? (s.grouped ? s.all.find((x) => x.host.id === pr.hostId) : s.all[0]) : undefined;
         return {
           title: pr?.name ?? "Project",
           parent: "Projects",
@@ -554,9 +553,23 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
               now={p.now}
               actions={p.projectActions}
               shownHere={{ hidden: p.device.hidden, set: p.device.setHidden }}
+              focus={at.focus}
+              onTabChange={(tab) => (p.replace ?? go)({ page: "projects", sub: at.sub!, focus: tab })}
+              autoMerge={
+                hostSlice && p.api.autoMerge
+                  ? {
+                      hostName: hostSlice.host.name,
+                      label: hostSlice.host.label,
+                      repos: hostSlice.repos,
+                      reposErr: hostSlice.reposErr,
+                      loadRepos: hostSlice.loadRepos,
+                      runRepo: hostSlice.runRepo,
+                    }
+                  : undefined
+              }
               onOpenGroup={(gid) => go({ page: "projects", sub: `group/${gid}` })}
               onNewGroup={() => go({ page: "projects", sub: "group/new" })}
-              onOpenProject={(id) => go({ page: "projects", sub: id })}
+              onOpenProject={(id) => (p.replace ?? go)({ page: "projects", sub: id, ...(at.focus ? { focus: at.focus } : {}) })}
               onOpenThread={(id) => p.onOpenThread?.(id)}
               onDeleted={() => go({ page: "projects" })}
             />
@@ -569,20 +582,33 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
           ),
         };
       }
-      return { title: "Projects", lede: "A project is a folder on a host, with the defaults its threads start with.", ...projectsPage(p, ui) };
+      return { title: "Projects", lede: "A project is a folder on a host, with the defaults, policies and repo rules its threads use.", ...projectsPage(p, ui, s) };
     }
     case "hosts": {
+      if (at.sub === "add") {
+        return {
+          title: "Add a host",
+          parent: "Hosts",
+          lede: "Pair another host running Fyr with an invite or join from a host on your LAN.",
+          body: p.api.peerState && p.api.peerAct ? (
+            <PeersPanel api={{ peerState: p.api.peerState, peerAct: p.api.peerAct }} st={peers} />
+          ) : (
+            <Group>
+              <Empty text="Host pairing is not available on this host." />
+            </Group>
+          ),
+        };
+      }
       const rows = p.hosts ?? [];
-      // An unknown name shows the Hosts page. A link to a section that names no host ("automation/leftovers", from
-      // before V0.settings-ia, a front with one host) opens the first host; one that names a host this front does not
-      // list opens the only host there is (a front with one host: the rail's load may name it differently).
+      // An unknown name shows the Hosts page. A link to a section/tab that names no host (e.g. legacy `setup`,
+      // `automation`, `automation/leftovers`) opens the first host; one that names a host this front does not
+      // list opens the only host there is.
       const h = (at.sub ? rows.find((x) => x.name === at.sub) : undefined) ?? (at.focus && (!at.sub || rows.length === 1) ? rows[0] : undefined);
       if (h) {
         const d = s.grouped ? s.at(h.name) : s.all[0];
         // V0.host-ids: nothing is read from a host with no install id, nor from an offline one Fyr never read.
         const readable = !!d && !d.host.noId && (d.host.online || !!d.readAt || d.providers !== null || d.deploy !== null || d.repos !== null);
         const key = d?.host.name ?? h.name;
-        // Remove is for a host that is paired with the one this device is connected to (never that one itself).
         const member = peers.s?.members.find((m) => m.id === h.id && !m.self);
         const peerAct = p.api.peerAct;
         const hostTabs: HostTabItem[] = rows.map((x) => ({
@@ -604,7 +630,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 label="Hosts"
                 onPick={(name) => {
                   ui.setHostPick(name);
-                  (p.replace ?? go)({ page: "hosts", sub: name });
+                  (p.replace ?? go)({ page: "hosts", sub: name, ...(at.focus ? { focus: at.focus } : {}) });
                 }}
               />
               <HostPage
@@ -631,28 +657,42 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 setup={(h.id && ui.setupReps[h.id]) || null}
                 setupNeeds={ui.counts.tabs.setup[key] ?? 0}
                 shown={rows.length > 1 ? { on: !hostIsHidden(h, p.device.hidden), locked: lastShownHost(h, rows, p.device.hidden), set: (on) => p.device.setHidden(setHostShown(p.device.hidden, h, on)) } : undefined}
+                onOpenThread={p.onOpenThread}
               />
             </>
           ),
         };
       }
       const runOrder = async (names: string[]) => {
-        const r = await p.api.frontCommand("front.hostOrder", { ids: names.flatMap((n) => rows.find((x) => x.name === n)?.id ?? []) }); // V0.132: the rows as moved, by id
+        const r = await p.api.frontCommand("front.hostOrder", { ids: names.flatMap((n) => rows.find((x) => x.name === n)?.id ?? []) });
         return r.ok ? null : (r.error ?? "Could not save the host order.");
       };
+      const cfg = peers.s ? configNote(peers.s) : null;
       return {
         title: "Hosts",
         lede: "A host is a machine that runs Fyr and its threads.",
         end: (
           <>
             <HostsReorderButton ui={ui} n={rows.length} />
-            {p.api.peerState && p.api.peerAct && !ui.reordering && <AddHostButton />}
+            {p.api.peerState && p.api.peerAct && !ui.reordering && <AddHostButton onAdd={() => go({ page: "hosts", sub: "add" })} />}
           </>
         ),
         body: (
           <>
-            <HostsPage rows={rows} now={p.now} go={go} ui={ui} run={runOrder} viewOf={(h) => (s.grouped ? s.at(h.name) : s.all[0])?.updates ?? null} />
-            {p.api.peerState && p.api.peerAct && <PeersPanel api={{ peerState: p.api.peerState, peerAct: p.api.peerAct }} st={peers} />}
+            {cfg && (
+              <div class="note bad cfgchanged" role="status">
+                <b>{cfg.title}.</b> {cfg.how}
+              </div>
+            )}
+            <HostsPage
+              rows={rows}
+              now={p.now}
+              go={go}
+              ui={ui}
+              run={runOrder}
+              viewOf={(h) => (s.grouped ? s.at(h.name) : s.all[0])?.updates ?? null}
+              setupNeedsOf={(h) => ui.counts.tabs.setup[s.grouped ? h.name : ""] ?? 0}
+            />
           </>
         ),
       };
@@ -660,42 +700,24 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
     case "usage":
       return { title: "Usage", lede: "Live quotas, estimated tokens per quota, and where every host's tokens went.", body: <UsagePage api={p.api} now={p.now} onOpenThread={p.onOpenThread} /> };
     case "devices": {
-      // V0.settings-ia: Sign-in also says how this device gets in and through which host.
-      const here = <HowIn user={p.user ?? ""} front={p.front} />;
-      // The page is the host's this device is connected to, and says which: it is not a page about the person.
       const lede = `The devices signed in to ${p.front || "the host this device is connected to"}, and how a new one gets in.`;
       if (!p.api.authState || !p.api.authAct)
         return {
           title: "Sign-in",
           lede,
           body: (
-            <>
-              <Group title="Signed in">
-                <Empty text="This host cannot list devices." />
-              </Group>
-              {here}
-            </>
+            <Group title="Signed in">
+              <Empty text="This host cannot list devices." />
+            </Group>
           ),
         };
-      return { title: "Sign-in", lede, body: <DevicesPage api={{ authState: p.api.authState, authAct: p.api.authAct }} now={p.now} st={auth} bottom={here} /> };
+      return { title: "Sign-in", lede, body: <DevicesPage api={{ authState: p.api.authState, authAct: p.api.authAct }} now={p.now} st={auth} /> };
     }
     case "device":
-      return { title: "This device", lede: "Kept on this device only, so each device has its own.", body: <DevicePage d={p.device} hosts={p.hosts ?? []} projects={p.projects} /> };
-    case "setup":
       return {
-        title: "Setup",
-        lede: "What a host needs before it can run threads, checked on the host each time this page opens.",
-        body: (
-          <HostParts
-            s={s}
-            now={p.now}
-            picked={ui.hostPick}
-            onPick={ui.setHostPick}
-            onlineOnly
-            badge={(d) => ui.counts.tabs.setup[d.host.name] ?? 0}
-            part={(d) => <SetupPage key={d.host.id ?? d.host.name} api={p.api} host={d.host.id} hostName={s.grouped ? d.host.name : undefined} go={go} onOpenThread={p.onOpenThread} />}
-          />
-        ),
+        title: "This device",
+        lede: "Kept on this device only, so each device has its own.",
+        body: <DevicePage d={p.device} hosts={p.hosts ?? []} projects={p.projects} user={p.user ?? ""} front={p.front} />,
       };
   }
 }
@@ -747,7 +769,7 @@ function ShownHere({ d, hosts, projects }: { d: SettingsDevice; hosts: HostInfo[
 
 /** Notifications (V0.15), Appearance (Theme, Show tool details, Install) and what this device shows: kept in this
  *  browser. Never read-only: none of it goes to the host except the push subscription, which says so when it fails. */
-function DevicePage({ d, hosts, projects }: { d: SettingsDevice; hosts: HostInfo[]; projects: Project[] }) {
+function DevicePage({ d, hosts, projects, user, front }: { d: SettingsDevice; hosts: HostInfo[]; projects: Project[]; user: string; front: string }) {
   const [tested, setTested] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -838,6 +860,7 @@ function DevicePage({ d, hosts, projects }: { d: SettingsDevice; hosts: HostInfo
         )}
       </Group>
       <ShownHere d={d} hosts={hosts} projects={projects} />
+      <HowIn user={user} front={front} />
     </SetContext.Provider>
   );
 }

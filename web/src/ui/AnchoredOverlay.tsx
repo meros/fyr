@@ -97,7 +97,7 @@ export function AnchoredOverlay({
     );
     const shouldPortal = portal ?? !!anchor;
     if (!shouldPortal || typeof document === "undefined") return sheet;
-    const host = anchor?.current?.closest(".m-app") ?? document.body;
+    const host = anchor?.current?.closest(".m-app") ?? document.querySelector(".m-app") ?? document.body;
     return createPortal(sheet, host);
   }
 

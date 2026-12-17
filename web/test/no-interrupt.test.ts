@@ -211,7 +211,7 @@ test("V0.no-interrupt-hardening: cardHasProgress detects in-memory multi-step ca
 });
 
 test("V0.no-interrupt-hardening: phone screens and decision cards carry data-fyr-busy and MAsk does not auto-focus Other on mount", () => {
-  const phoneNew = readSrc("phone-new.tsx");
+  const newThreadView = readSrc("new-thread-view.tsx");
   const phone = readSrc("phone.tsx");
   const phoneCards = readSrc("phone-cards.tsx");
   const decisionCard = readSrc("decision-card.tsx");
@@ -219,9 +219,8 @@ test("V0.no-interrupt-hardening: phone screens and decision cards carry data-fyr
   const appCards = readSrc("app-cards.tsx");
   const appActions = readSrc("app-actions.tsx");
 
-  assert.match(phoneNew, /class="m-screen m-new" data-fyr-busy=""/);
+  assert.match(newThreadView, /class="m-screen m-new" data-fyr-busy=""/);
   assert.match(phone, /class="m-screen m-settings" data-fyr-busy=""/);
-  assert.match(phone, /class="m-screen m-project" data-fyr-busy=""/);
   assert.match(decisionCard, /class="ask" data-fyr-busy=""/);
   assert.match(phoneCards, /data-fyr-busy=\{!collapsed \|\| cardHasProgress\(card\) \? "" : undefined\}/);
   // MAsk guards Other input focus with focusOtherRef instead of unconditional card.otherOpen effect

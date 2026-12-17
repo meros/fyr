@@ -357,7 +357,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     /** V0.dialogs-review (5, 23): why Start is off ("" when it is not), and the button's words: the one primary button
      *  of the form says that it makes the project too while the New project step is open (11) */
     block,
-    startLabel: making ? (plan.ok && plan.empty ? "Create project and start empty" : "Create project and start") : plan.ok && plan.empty ? "Start empty" : "Start",
+    startLabel: plan.ok && plan.empty ? "Start empty" : "Start",
     /** V0.dialogs-review (3): the line above the prompt. `draft`: the form opened with a draft, and the line says what
      *  it is (new-thread.ts `draftLine`) until the owner changes the form or hides the line. `discarded`: the owner
      *  emptied the form, and can take that back until the next change. */
@@ -420,6 +420,8 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     },
     /** Back in the New project step: to the project list, the name back in its search */
     cancelCreating: () => (setListQuery(f.draft?.name.trim() ?? ""), show({ picking: true, creating: null })),
+    /** Close the project picker / new project overlay without dropping the new project's draft */
+    closePicker: () => show({ picking: false, creating: null }),
     listQuery,
     setDraft: (name: string, folder: string, groupId?: string) => {
       const was = formRef.current.draft;

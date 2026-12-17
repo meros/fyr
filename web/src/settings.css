@@ -472,3 +472,20 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
    cut with no sign). Phone only: on the desktop the strip fits or shows its neighbours whole. */
 .set.phone .htabs:not(.compact),.set.phone .hjump{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:24px}
 .ug{display:flex;flex-direction:column;gap:16px;min-width:0} /* V0.settings-ia: its groups keep the pane's gap (their labels touched the box above) */
+
+/* Decision 0049 (Pillar 5.1): 4-tab Host and Project detail views, unified Fyr's own calls disclosure, embedded Setup checks */
+.set-tabs{flex:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs .ui-tab{flex:none;white-space:nowrap}
+.set.phone .set-tabs .ui-tab{min-height:44px} /* touch */
+.set-tabpanel{display:flex;flex-direction:column;gap:16px;min-width:0}
+.stx .stp .set-tabpanel{gap:24px}
+.setup-host-wrap{padding:12px 14px}
+.set.phone .setup-host-wrap{padding:12px 16px}
+.add-qr-compact{display:flex;flex-direction:column;gap:8px}
+.sajobs-wrap{padding:0}
+.sajobs-wrap .ui-disc{width:100%;min-width:0}
+.sajobs-wrap .ui-disc-btn{padding:10px 14px;width:100%}
+.set.phone .sajobs-wrap .ui-disc-btn{min-height:52px;padding:10px 16px}
+.sajobs-sum{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.sajobs-list{display:flex;flex-direction:column;border-top:1px solid var(--line)}

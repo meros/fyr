@@ -73,7 +73,7 @@ export function SaveArea({ value, label, name, placeholder, mono, onSave }: { va
 
 /** `project` is the page's (a linked project shows the playbook written last); `target` is the one record a change
  *  goes to: this host's, else the first online member. The front copies it to the other members. */
-export function PlaybookGroup({ project, target }: { project: Project; target?: Project }) {
+export function PlaybookGroup({ project, target, unfolded }: { project: Project; target?: Project; /** Decision 0049 (Pillar 5.1): unfolded directly inside ProjectEditor's Playbook tab */ unfolded?: boolean }) {
   const env = useSet();
   const api = useApi();
   const ask = useAsk();
@@ -114,9 +114,8 @@ export function PlaybookGroup({ project, target }: { project: Project; target?: 
       title="Playbook"
       label="Playbook"
       class="pbook"
-      // V0.project-settings-summary: shut to one row like every section of the page. A probe that waits for the owner's
-      // yes shows in the row in the error colour; it no longer opens the whole playbook by itself.
-      fold={{ id: "project-section:playbook", open: false, row: { value: playbookSummary(project) }, bad: waits > 0 }}
+      // V0.project-settings-summary: shut to one row when stacked; unfolded directly when inside ProjectEditor's Playbook tab.
+      fold={unfolded ? undefined : { id: "project-section:playbook", open: false, row: { value: playbookSummary(project) }, bad: waits > 0 }}
       foot="What agents here are told about the project, and what Fyr does itself after a merge."
       how="Agents write an entry when you tell them how the project works or when they had to work it out. An entry you change is yours: an agent's later finding shows beside it as a suggestion. A stage's probe is a shell command Fyr runs in the project's folder after each merge, with {sha} as the merge commit and {repo} as the pull request's repository: when it exits 0 the change is on that stage. It answers at once and does not wait for the deploy: Fyr runs it again each minute and stops it after 30 seconds. Fyr runs a probe only after you allowed it, and a changed probe waits again. A stage you check gets a question card when a change reaches it. A stage with a deploy command gets a Run card when the stage before it holds the change, after your Looks good if you check that one; Fyr never runs it itself."
     >

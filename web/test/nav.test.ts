@@ -71,8 +71,8 @@ test("settings pages to and from the URL", () => {
   assert.deepEqual(parseUrl("?settings=providers/work"), one);
   assert.deepEqual(parseUrl("?settings=providers%2Fwork"), one);
   assert.deepEqual(parseUrl("?mock=rail&settings=nonsense"), prov, "an unknown page falls back to providers");
-  assert.deepEqual(parseUrl("?project=p_fyr"), { screen: { name: "project", id: "p_fyr" }, sheet: null }, "?project= is unchanged");
-  assert.equal(urlFor({ screen: { name: "project", id: "p_fyr" }, sheet: null }), "/?project=p_fyr");
+  assert.deepEqual(parseUrl("?project=p_fyr"), { screen: { name: "settings", page: "projects", sub: "p_fyr" }, sheet: null }, "Decision 0049: ?project= routes inside Settings on phone");
+  assert.equal(urlFor({ screen: { name: "settings", page: "projects", sub: "p_fyr" }, sheet: null }), "/?settings=projects/p_fyr");
 });
 
 test("a deep link into settings builds every level under it, so Back goes one level up", () => {
@@ -135,11 +135,11 @@ test("listenPopState: the back slide plays only when the screen changed and the 
   assert.deepEqual(log, ["slide", "set inbox", "set inbox", "set thread"]);
 });
 
-test("phone: a project group's Settings pages stay in Settings, a project opens its own screen (V0.phone-group-route)", () => {
+test("phone: every Projects sub-page (groups, new, and projects/<id>) stays inside Settings (Decision 0049 Pillar 5.1)", () => {
   assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "group/new" }), { name: "settings", page: "projects", sub: "group/new" });
   assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "group/g_1" }), { name: "settings", page: "projects", sub: "group/g_1" });
   assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "new" }), { name: "settings", page: "projects", sub: "new" });
-  assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "p_1" }), { name: "project", id: "p_1" });
+  assert.deepEqual(phoneSettingsScreen({ page: "projects", sub: "p_1" }), { name: "settings", page: "projects", sub: "p_1" });
   assert.deepEqual(phoneSettingsScreen(null), { name: "settings" });
   const back = parseUrl(new URL(urlFor({ screen: phoneSettingsScreen({ page: "projects", sub: "group/new" }), sheet: null }), "http://x").search);
   assert.deepEqual(back.screen, { name: "settings", page: "projects", sub: "group/new" }, "the group page survives a reload");

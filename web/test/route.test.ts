@@ -57,7 +57,7 @@ test("desktop history tracks all four AppRoute variants and remains phone-compat
 
   // Widening phone to desktop translates phone Screen to AppRoute.
   assert.deepEqual(routeOfPhoneScreen({ name: "changes" }), { kind: "changes" });
-  assert.deepEqual(routeOfPhoneScreen({ name: "project", id: "p_web" }), { kind: "settings", at: { page: "projects", sub: "p_web" } });
+  assert.deepEqual(routeOfPhoneScreen({ name: "settings", page: "projects", sub: "p_web" }), { kind: "settings", at: { page: "projects", sub: "p_web" } });
   assert.deepEqual(routeOfPhoneScreen({ name: "status" }), HOME_ROUTE);
   assert.ok(routesEqual({ kind: "settings", at: { page: "device" } }, { kind: "settings", at: { page: "device" } }));
 });
