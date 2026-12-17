@@ -102,8 +102,8 @@ export function useKeyboard(
       return;
     }
 
-    // g1–g6
-    if (gPending.current && Date.now() - gPending.current < 1500 && /^[1-6]$/.test(k)) {
+    // g1–g5
+    if (gPending.current && Date.now() - gPending.current < 1500 && /^[1-5]$/.test(k)) {
       gPending.current = 0;
       e.preventDefault();
       const g = SECTIONS.find((s) => s.g === Number(k));

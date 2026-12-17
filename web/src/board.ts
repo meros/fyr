@@ -11,7 +11,7 @@ import { shortID, type HostInfo } from "./hosts.ts";
 type Column = "needs" | "working" | "review" | "landed" | "live" | "ended";
 
 const COLUMNS: { key: Column; label: string }[] = [
-  { key: "needs", label: "Needs you" },
+  { key: "needs", label: "Your move" },
   { key: "working", label: "Working" },
   { key: "review", label: "Review" },
   { key: "landed", label: "Landed" },

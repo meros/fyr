@@ -6,7 +6,7 @@ import { afterSettle, cutSection, drawnRows, foldedRow, guestOf, hiddenWhy, deco
 import { parseJson } from "../src/decode.ts";
 import { thread } from "./helpers.ts";
 
-const OPEN: Record<SectionKey, number> = { needs: 500, working: 500, unread: 2, seen: 2, snoozed: 0, settled: 0 };
+const OPEN: Record<SectionKey, number> = { needs: 500, seen: 2, working: 500, snoozed: 0, settled: 0 };
 
 function sec() {
   const at = (m: number) => new Date(Date.UTC(2026, 10, 16, 9, m)).toISOString();
@@ -134,10 +134,10 @@ test("V0.186: settling a thread in a folded section steps to a drawn row near it
   assert.equal(rowAfter(shown, "z", ["z"], all), "w", "nothing drawn after Settled: the row before its header");
 });
 
-test("V0.186: the folds survive a reload; an open Snoozed or Settled does not, its 10 s are gone (V0.196)", () => {
-  assert.deepEqual(parseJson('{"working":false,"snoozed":true,"settled":true,"seen":false}', decodeSectionOpen, {}), { working: false, seen: false });
+test("V0.186, V0.ux-inbox-vocabulary-queue: every section's fold state survives a reload consistently (no 10 s auto-hide)", () => {
+  assert.deepEqual(parseJson('{"working":false,"snoozed":true,"settled":true,"seen":false}', decodeSectionOpen, {}), { working: false, snoozed: true, settled: true, seen: false });
   assert.deepEqual(parseJson('{"snoozed":false,"settled":false}', decodeSectionOpen, {}), { snoozed: false, settled: false });
-  assert.deepEqual(parseJson('{"nope":true,"needs":"x"}', decodeSectionOpen, {}), {}, "only known sections, only booleans");
+  assert.deepEqual(parseJson('{"nope":true,"unread":false,"needs":"x"}', decodeSectionOpen, {}), {}, "only known sections, only booleans");
   assert.deepEqual(parseJson("not json", decodeSectionOpen, {}), {});
   assert.deepEqual(parseJson("[1]", decodeSectionOpen, {}), {});
   assert.deepEqual(parseJson(null, decodeSectionOpen, {}), {});

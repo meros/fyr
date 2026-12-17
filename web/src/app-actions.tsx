@@ -146,8 +146,8 @@ export function useThreadActions(
     return leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);
   };
 
-  /** V0.settle-subgroup: the Your move -> Settle sub-group header's "Settle all" (the phone's button too). */
-  const settleAll = (ids: string[]) => leaveAfterHost(settleBulk(ids), leaveGone);
+  /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle (sweep=false) and Finished (sweep=true). */
+  const settleAll = (ids: string[], sweep = false) => leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);
 
   const archive = (ids: string[]) => {
     setPicked(new Set());

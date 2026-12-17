@@ -134,7 +134,7 @@ export function catchUp(i: CatchUpInput): CatchUp | null {
   if (!msgs.n && !news.length) return null;
   const needs = i.attention.section === "needs";
   return {
-    asks: needs ? i.attention.reason || "Needs you" : null,
+    asks: needs ? i.attention.reason || "Your move" : null,
     where: !needs ? null : i.docked ? "dock" : i.waitingCard ? "conversation" : null,
     last: lastStep(i.items),
     changed: [...(msgs.n ? [plural(msgs.n, "new message", "new messages")] : []), ...news],

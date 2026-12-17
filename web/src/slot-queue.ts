@@ -2,6 +2,7 @@
 // the queue is numbered by their real place in their host's queue, and the owner reorders it from there. Pure.
 
 import type { HostLoad } from "./host-load.ts";
+import { waits } from "./heavy-queue.ts";
 import { move } from "./reorder.ts";
 import type { Thread } from "./types.ts";
 
@@ -26,10 +27,17 @@ export interface QueueEntry {
 export function slotQueue(load: HostLoad[]): QueueEntry[] {
   const out: QueueEntry[] = [];
   for (const h of load) {
-    const held = new Set((h.slots?.held ?? []).map((x) => x.owner));
-    (h.slots?.waiting ?? []).forEach((w, i) =>
-      out.push({ host: h.host, owner: w.owner, kind: w.kind, pos: i + 1, priority: !!w.priority, ...(held.has(w.owner) ? { grow: true } : {}) }),
-    );
+    if (h.slots) {
+      const held = new Set((h.slots.held ?? []).map((x) => x.owner));
+      (h.slots.waiting ?? []).forEach((w, i) =>
+        out.push({ host: h.host, owner: w.owner, kind: w.kind, pos: i + 1, priority: !!w.priority, ...(held.has(w.owner) ? { grow: true } : {}) }),
+      );
+    } else if (h.queue?.length) {
+      const waiting = h.queue.filter(waits).sort((a, b) => (a.place ?? 0) - (b.place ?? 0));
+      waiting.forEach((e, i) =>
+        out.push({ host: h.host, owner: e.thread, kind: e.class ?? "heavy", pos: e.place ?? i + 1, priority: !!e.priority }),
+      );
+    }
   }
   return out;
 }

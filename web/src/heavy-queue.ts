@@ -77,8 +77,10 @@ export function entryText(e: HeavyEntry, now: number): string {
     case "killed":
       return `Killed · reruns when memory recovers · ${what}`;
     case "running": {
-      const ran = clockText((now - Date.parse(e.since)) / 1000);
-      return `Running${e.late ? ", admitted late" : ""} · ${what} · ${ran}${e.mem ? ` · ${gbText(e.mem)}` : ""}`;
+      const start = Date.parse(e.since);
+      const ran = Number.isFinite(start) ? ` · ${clockText((now - start) / 1000)}` : "";
+      const grow = e.why?.startsWith("waiting to grow") ? ` · ${e.why}` : "";
+      return `Running${e.late ? ", admitted late" : ""} · ${what}${ran}${e.mem ? ` · ${gbText(e.mem)}` : ""}${grow}`;
     }
     case "paused":
       return `Paused: memory · ${what}`;

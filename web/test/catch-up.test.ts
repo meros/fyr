@@ -91,7 +91,7 @@ test("V0.catch-up: the block says what it asks and where, the last step, the new
   });
   const inConv = catchUp(input({ items, attention: asking, waitingCard: true }));
   assert.equal(inConv?.where, "conversation");
-  assert.equal(catchUp(input({ items, attention: { ...asking, reason: "" } }))?.asks, "Needs you");
+  assert.equal(catchUp(input({ items, attention: { ...asking, reason: "" } }))?.asks, "Your move");
   const quiet = catchUp(input({ items }));
   assert.equal(quiet?.asks, null);
   assert.equal(quiet?.where, null);

@@ -148,8 +148,6 @@ export function ThreadPane(p: ThreadPaneProps) {
           </div>
           {/* V0.thread-load-header: CPU and memory with their last ten minutes; a press lists the processes */}
           <ThreadMeters t={t} />
-          {/* V0.heavy-queue: its heavy job's state; a press shows why and, while it waits, Run now and Cancel */}
-          <ThreadHeavyChip t={t} />
           <div class="acts">
             {st === "failed" && (
               <button class={`btn${retrying ? " busy" : ""}`} disabled={!isAvailable(t, "thread.retry") || retrying} aria-busy={retrying || undefined} title={retrying ? "Retrying…" : (unavailableReason(t, "thread.retry") ?? "Retry (r)")} onClick={() => p.onRun("thread.retry")}>
@@ -178,6 +176,8 @@ export function ThreadPane(p: ThreadPaneProps) {
         </div>
         <div class="chips">
           <StateChip t={t} />
+          {/* V0.heavy-queue: its heavy job's state in the chip strip (matching phone .m-chips and V0.quiet-header), keeping the title row uncluttered */}
+          <ThreadHeavyChip t={t} />
           {/* V0.quiet-header: the one chip that needs the owner (a PR that is ready or failing, a change that needs them,
               the host offline), or none; the same component as the phone's */}
           <AttentionChip t={t} look={DESKTOP_CHIPS} activePr={tab === "pr" ? activePr?.url : undefined} onOpenPr={openPr} onChanges={() => setTab("changes")} />

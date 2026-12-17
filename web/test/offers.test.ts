@@ -130,5 +130,5 @@ test("SPEC V0.101: Not now on a Ready or failure cause of the host; an ask is de
   assert.equal(parkedLine(change({}), () => "09:00"), null);
   assert.equal(parkedLine(change({ parked: { at, seen: "f" } }), () => "10:00"), "Not now · 10:00 · back when the head changes");
   const chip = changeChip({ changes: [change({ parked: { at, seen: "f" } })] });
-  assert.ok(chip && !chip.text.includes("needs you"), "the inbox chip does not say it needs you");
+  assert.ok(chip && !chip.text.includes("your move") && !chip.text.includes("needs you"), "the inbox chip does not say it needs you");
 });

@@ -832,9 +832,9 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
     // V0.72, V0.board-view: End this change is in each card's ⋯ menu; the ⋯ is a 44 px target inside the screen.
     check(m.chmenu.length >= 1, `${ctx}: no ⋯ on the board's cards`);
     check(m.chmenu.every((b) => b.h >= 43.5 && b.w >= 43.5 && b.right <= window_innerWidth(m) + 0.5), `${ctx}: a card's ⋯ is under 44 px or past the edge ${JSON.stringify(m.chmenu)}`);
-    // V0.board-view, V0.ux-action-card-and-merge: no footer on cards, no raw repo id, Needs you leads, Merge all green is secondary, Sensitive uses unified Callout tone="err".
+    // V0.board-view, V0.ux-action-card-and-merge, V0.ux-inbox-vocabulary-queue: no footer on cards, no raw repo id, Your move leads, Merge all green is secondary, Sensitive uses unified Callout tone="err".
     const b = m.board;
-    check(!!b && b.foot === 0 && !b.repo && b.cols[0] === "Needs you" && !b.greenPrimary && b.sensCallout, `${ctx}: the calm board ${JSON.stringify(b)}`);
+    check(!!b && b.foot === 0 && !b.repo && b.cols[0] === "Your move" && !b.greenPrimary && b.sensCallout, `${ctx}: the calm board ${JSON.stringify(b)}`);
   }
   if (ctx.startsWith("PR tab")) {
     check(!!m.pr, `${ctx}: no PR tab`);
@@ -1826,7 +1826,7 @@ for (const [name, w, h, mobile, tabs] of [
     })()`);
     check(r.inside && !r.wide && r.top < 24, `V0.catch-up ${name}: the block is not at the conversation's top, or something is wider than the screen ${JSON.stringify(r)}`);
     check(r.atEnd && !r.focus, `V0.catch-up ${name}: the block moved the conversation off its end or took the focus ${JSON.stringify(r)}`);
-    check(/in the card below/.test(r.rows["Needs you"] ?? "") && /^Pushed the fix to #851/.test(r.rows["Last step"] ?? ""), `V0.catch-up ${name}: what it asks or the last step ${JSON.stringify(r.rows)}`);
+    check(/in the card below/.test(r.rows["Your move"] ?? "") && /^Pushed the fix to #851/.test(r.rows["Last step"] ?? ""), `V0.catch-up ${name}: what it asks or the last step ${JSON.stringify(r.rows)}`);
     check(r.rows.Changed === "3 new messages · PR #848 merged · New PR #851, CI failing", `V0.catch-up ${name}: what changed ${JSON.stringify(r.rows)}`);
     check(r.sizes.length === 2 && r.sizes.every(([bw, bh]) => bw >= (mobile ? 44 : 28) && bh >= (mobile ? 44 : 28)), `V0.catch-up ${name}: a control is too small ${JSON.stringify(r.sizes)}`);
     await shot(`catch-up-${name}.png`);
@@ -3258,14 +3258,14 @@ section('V0.80', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rld .rldr') && !!document.querySelector('.one .tcpu')");
-  // V0.load-card: the host's card opens on hover, beside the rail, inside the window
-  await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
-  await waitFor(`!!document.querySelector('.lcpop')`, { what: "the host's load card" });
+  // V0.load-card, V0.ux-inbox-vocabulary-queue: the host's interactive popover opens on click (never hover), beside the rail, inside the window
+  await evaluate(`document.querySelector('.rail .rldr').click()`);
+  await waitFor(`!!document.querySelector('.lcpop .hpop')`, { what: "the host's load popover" });
   const card = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(), rail = document.querySelector('.rail').getBoundingClientRect();
     return { text: p.innerText, inside: b.left >= rail.right && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, verdict: p.querySelector('.lcl').textContent }; })()`);
   await shot("load-card-desktop.png");
-  await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
-  await waitFor(`!document.querySelector('.lcpop')`, { what: "the load card to close" });
+  await evaluate(`document.querySelector('.rail .rldr').click()`);
+  await waitFor(`!document.querySelector('.lcpop')`, { what: "the load popover to close" });
   check(card.inside && card.verdict === "Overloaded", `V0.load-card desktop: the card leaves the window or has no verdict (${JSON.stringify(card)})`);
   const r = await evaluate(`(() => {
     const rail = document.querySelector('.rail').getBoundingClientRect();
@@ -3288,18 +3288,15 @@ try {
       job: js?.textContent ?? '', jobIn: !!jb && jb.top >= jrr.top - 0.5 && jb.bottom <= jrr.bottom + 0.5 && jb.right <= Math.min(jrr.right, js.closest('.ell').getBoundingClientRect().right) + 0.5 };
   })()`);
   check(r.text === "130%" && r.hot && /10 now/.test(r.tip) && /CPU waits\s+46 % of the time/.test(r.tip), `V0.80 desktop: the rail's load is wrong (${JSON.stringify(r)})`);
-  // Decision 0029 S2, V0.152: a host that admits by a budget shows it as a bar (full, hot, "1 waits" under it) in place of
-  // the pips.
-  // V0.queue-in-moving: the queue's head is a row in Moving without you, and its line says why it waits (cut at the
-  // line's end like the rest of it; the reorder view shows the whole reason).
-  const why = await evaluate(`(() => { const w = document.querySelector('#sec-working .one[data-id=t_search] .tslot'); return { text: w?.textContent ?? '', inside: !!w && !!w.closest('#sec-working') }; })()`);
-  check(why.text === "waiting: needs ≈ 30 % CPU, 5 % free" && why.inside, `S2 desktop: the queue does not say why the next job waits (${JSON.stringify(why)})`);
+  // V0.queue-in-moving, V0.ux-inbox-vocabulary-queue: legacy slots normalize into the unified queue model at decode.
+  const why = await evaluate(`(() => { const w = document.querySelector('#sec-working .one[data-id=t_search] .tslot'); return { text: w?.textContent ?? '', title: w?.getAttribute('title') ?? '', inside: !!w && !!w.closest('#sec-working') }; })()`);
+  check(why.text === "Queued 1st · test job" && why.title.includes("needs ≈ 30 % CPU, 5 % free") && why.inside, `S2 desktop: the unified queue does not render the waiting job (${JSON.stringify(why)})`);
   check(r.pips === 0 && r.bar === "95%+1" && r.barHot && r.barFill === 95 && r.barIn, `V0.163 desktop: the rail's heavy-job bar is not a percentage (${JSON.stringify(r)})`);
   check(r.inside && r.hit === 0 && r.aboveQuota, `V0.80 desktop: the load line is outside the rail, covers an item or sits below the quota (${JSON.stringify(r)})`);
   check(r.cpu === "2.6c" && r.cpuHot && r.inRow, `V0.80, V0.thread-load-chip desktop: the hot thread's CPU is missing or outside its row (${JSON.stringify(r)})`);
-  // Decision 0029 S1 (V0.142): the ring is hot from the 3.4× slowdown; the tooltip names it; a holder's row names its job, first on its line and not cut.
-  check(/New jobs run 3\.4× slower/.test(r.tip) && /Measured by cgroups/.test(r.tip), `V0.142 desktop: the tooltip lacks the slowdown or the provider (${JSON.stringify(r)})`);
-  check(r.job === "yarn build ≈ 45 %" && r.jobIn, `V0.142 desktop: the holder's job is missing or outside its row (${JSON.stringify(r)})`);
+  // Decision 0029 S1 (V0.142): the ring is hot from the 3.4× slowdown; the popover names it; a holder's row names its job via unified HeavyEntry.
+  check(/New jobs run 3\.4× slower/.test(r.tip) && /Measured by cgroups/.test(r.tip), `V0.142 desktop: the popover lacks the slowdown or the provider (${JSON.stringify(r)})`);
+  check(/^Running · yarn build/.test(r.job) && r.jobIn, `V0.142 desktop: the holder's job is missing or outside its row (${JSON.stringify(r)})`);
 } catch (e) {
   failures.push(`V0.80 desktop: ${e.message}`);
 }
@@ -3314,36 +3311,31 @@ section('V0.142', async (h) => {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-lensb')");
     await evaluate(LENS_PICK(".m-lensb", "Moving"));
-    await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.startsWith('yarn build'))", { what: "the Working section's holder with a job" });
+    await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.includes('yarn build'))", { what: "the Working section's holder with a job" });
     await settle();
     const r = await evaluate(`(() => {
-      const s = [...document.querySelectorAll('.tslot')].find((x) => x.textContent.startsWith('yarn build')), row = s.closest('.one');
+      const s = [...document.querySelectorAll('.tslot')].find((x) => x.textContent.includes('yarn build')), row = s.closest('.one');
       const a = row.getBoundingClientRect(), b = s.getBoundingClientRect();
       return { text: s.textContent, inside: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 && b.right <= Math.min(a.right, s.closest('.ell').getBoundingClientRect().right) + 0.5, vw: innerWidth };
     })()`);
-    check(r.text === "yarn build ≈ 45 %" && r.inside, `V0.142 phone: the holder's job is missing or outside its row (${JSON.stringify(r)})`);
+    check(/^Running · yarn build/.test(r.text) && r.inside, `V0.142 phone: the holder's job is missing or outside its row (${JSON.stringify(r)})`);
     // Decision 0029 S2: the phone's queue says why the next job waits too, inside the screen.
-    const w = await evaluate(`(() => { const e = document.querySelector('#m-sec-working [data-id=t_search] .tslot'); return { text: e?.textContent ?? '', inside: !!e }; })()`);
-    check(w.text === "waiting: needs ≈ 30 % CPU, 5 % free" && w.inside, `S2 phone: the queue does not say why the next job waits (${JSON.stringify(w)})`);
+    const w = await evaluate(`(() => { const e = document.querySelector('#m-sec-working [data-id=t_search] .tslot'); return { text: e?.textContent ?? '', title: e?.getAttribute('title') ?? '', inside: !!e }; })()`);
+    check(w.text === "Queued 1st · test job" && w.title.includes("needs ≈ 30 % CPU, 5 % free") && w.inside, `S2 phone: the queue does not show the waiting job (${JSON.stringify(w)})`);
   } catch (e) {
     failures.push(`V0.142 phone: ${e.message}`);
   }
 });
 
-// SPEC V0.141: the rail fits the window at any height. With two hosts (two load rings) and four providers (four quota
-// lines), at 1280 × 700 and 1280 × 900: the rail's first item (the brand) and last (the host line) are inside the
-// window, and so are every section (V0.137's Slots too, while threads wait), List, the bell, Changes and Settings; the document does not scroll; the rail is
-// the window's height; the middle (the rings and the quota) is the only part that may scroll, and at 900 it shows
-// everything; at 700 the rail is compact (no key hints) and the two rings sit side by side.
-// Decision 0029 S5: a frozen job's row says "paused: memory" first on its line, not cut, on the desktop and the
+// Decision 0029 S5: a frozen job's row says "Paused: memory" first on its line, not cut, on the desktop and the
 // phone (the phone's Working section).
 section('S5 paused', async (h) => {
   const { send, evaluate, navigate, waitFor, settle } = h;
-  const read = `(() => { const s = [...document.querySelectorAll('.tslot')].find((x) => x.textContent.includes('paused')); if (!s) return null; const a = s.closest('.one').getBoundingClientRect(), b = s.getBoundingClientRect(), e = s.closest('.ell').getBoundingClientRect(); return { text: s.textContent, inside: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 && b.right <= Math.min(a.right, e.right) + 0.5 }; })()`;
+  const read = `(() => { const s = [...document.querySelectorAll('.tslot')].find((x) => /paused: memory/i.test(x.textContent)); if (!s) return null; const a = s.closest('.one').getBoundingClientRect(), b = s.getBoundingClientRect(), e = s.closest('.ell').getBoundingClientRect(); return { text: s.textContent, inside: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 && b.right <= Math.min(a.right, e.right) + 0.5 }; })()`;
   try {
-    await navigate(`${origin}/?mock=rail&paused=1`, "[...document.querySelectorAll('.tslot')].some((x) => x.textContent.includes('paused'))");
+    await navigate(`${origin}/?mock=rail&paused=1`, "[...document.querySelectorAll('.tslot')].some((x) => /paused: memory/i.test(x.textContent))");
     const r = await evaluate(read);
-    check(r && r.text === "yarn build · paused: memory" && r.inside, `S5 desktop: the paused job's row is wrong (${JSON.stringify(r)})`);
+    check(r && r.text === "Paused: memory · yarn build" && r.inside, `S5 desktop: the paused job's row is wrong (${JSON.stringify(r)})`);
   } catch (e) {
     failures.push(`S5 desktop: ${e.message}`);
   }
@@ -3352,10 +3344,10 @@ section('S5 paused', async (h) => {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('.m-lensb')");
     await evaluate(LENS_PICK(".m-lensb", "Moving"));
-    await waitFor("[...document.querySelectorAll('.tslot')].some((x) => x.textContent.includes('paused'))", { what: "the paused row on the phone" });
+    await waitFor("[...document.querySelectorAll('.tslot')].some((x) => /paused: memory/i.test(x.textContent))", { what: "the paused row on the phone" });
     await settle();
     const r = await evaluate(read);
-    check(r && r.text === "yarn build · paused: memory" && r.inside, `S5 phone: the paused job's row is wrong (${JSON.stringify(r)})`);
+    check(r && r.text === "Paused: memory · yarn build" && r.inside, `S5 phone: the paused job's row is wrong (${JSON.stringify(r)})`);
   } catch (e) {
     failures.push(`S5 phone: ${e.message}`);
   }
@@ -3491,46 +3483,34 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
       const ink = ${UND_INK};
       const t = [...document.querySelectorAll('.one .tund')].map((e) => ({ id: e.closest('.one').dataset.id, text: e.textContent, color: getComputedStyle(e).color, iconW: e.querySelector('.und-ic').getBoundingClientRect().width,
         inside: e.getBoundingClientRect().right <= e.closest('.ell').getBoundingClientRect().right + 0.5 }));
-      return { ink, t, h: ${rowH}, why: document.body.innerText.includes('(Map perf uses 52 % undeclared +1)') };
+      const qTitle = document.querySelector('.one[data-id="t_search"] .tslot')?.getAttribute('title') ?? '';
+      return { ink, t, h: ${rowH}, why: qTitle.includes('(Map perf uses 52 % undeclared +1)') };
     })()`);
     check(r.t.map((x) => x.id).sort().join() === "t_babysit,t_mapperf" && r.t.every((x) => x.color === r.ink && x.iconW > 8 && x.inside), `${ctx}: the rows' marks are missing, not in the beam ink or cut (${JSON.stringify(r)})`);
     check(r.t.find((x) => x.id === "t_mapperf").text === "undeclared · 2.8 GB · 2.1 cores" && r.t.find((x) => x.id === "t_babysit").text === "undeclared · 1.6 GB · 1.2 cores", `${ctx}: the rows' words are wrong (${JSON.stringify(r.t)})`);
     // V0.rows-quiet: a plain row is one line; the flagged one puts its uncut mark on one more line, no more
     check(r.h >= base && r.h <= base + 20, `${ctx}: the flagged row is ${r.h} px, the plain one ${base} px`);
     check(r.why, `${ctx}: the wait reason does not name the undeclared use`);
-    // The meter and the rail's button; the host's card (V0.load-card) names the undeclared share and the threads.
-    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop')`, { what: "the host's load card" });
-    const tip = await evaluate(`document.querySelector('.lcpop').innerText`);
-    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
-    await waitFor(`!document.querySelector('.lcpop')`, { what: "the load card to close" });
+    // V0.ux-inbox-vocabulary-queue: subtle state dot on the rail host meter; clicking opens the unified interactive popover with undeclared threads.
     const m = await evaluate(`(() => {
       const bar = document.querySelector('.rail .hmr.job'), parts = [...bar.querySelectorAll('.hmb i')], und = bar.querySelector('.hmb i.und');
       const trk = bar.querySelector('.hmb').getBoundingClientRect();
-      const b = document.querySelector('.rail .rund'), br = b?.getBoundingClientRect(), rail = document.querySelector('.rail').getBoundingClientRect();
+      const b = document.querySelector('.rail .rldr'), dot = b?.querySelector('.rld-dot.und'), rail = document.querySelector('.rail').getBoundingClientRect();
+      const br = b?.getBoundingClientRect();
       return { parts: parts.length, hatch: und ? getComputedStyle(und).backgroundImage.startsWith('repeating-linear-gradient') : false, fits: parts.every((p) => p.getBoundingClientRect().right <= trk.right + 0.5),
-        btn: b?.textContent ?? '', aria: b?.getAttribute('aria-label') ?? '', bright: br ? br.right <= rail.right + 0.5 && br.left >= rail.left - 0.5 : false,
-        color: b ? getComputedStyle(b).color : '', ink: ${UND_INK}, outside: !!b && !!b.closest('[role=img]') };
+        dot: !!dot, noMicro: !document.querySelector('.rail .rund'), aria: b?.getAttribute('aria-label') ?? '', bright: br ? br.right <= rail.right + 0.5 && br.left >= rail.left - 0.5 : false };
     })()`);
     check(m.parts === 2 && m.hatch && m.fits, `${ctx}: the meter has no hatched undeclared part (${JSON.stringify(m)})`);
-    check(/82 % undeclared/.test(tip) && /Undeclared\s+Map perf \(acme\/web\)\s*2\.8 GB · 2\.1 cores for \d+ min/.test(tip) && /Babysit PR #4170 \(acme\/web\)\s*1\.6 GB · 1\.2 cores for \d+ s/.test(tip), `${ctx}: the host's card does not name the undeclared work (${JSON.stringify(tip)})`);
-    check(m.btn === "2" && m.aria === "2 threads run undeclared heavy work" && m.bright && m.color === m.ink && !m.outside, `${ctx}: the rail's button is wrong (${JSON.stringify(m)})`);
+    check(m.dot && m.noMicro && /2 undeclared/.test(m.aria) && m.bright, `${ctx}: the rail's host meter undeclared dot is wrong (${JSON.stringify(m)})`);
     await shot(`undeclared-row-${tag}-desktop.png`);
-    // V0.hover-cards: the button's hover card names each thread, its project, its use and for how long
-    await evaluate(`document.querySelector('.rail .rund').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop')`, { what: "the undeclared card" });
-    const uc = await evaluate(`({ text: document.querySelector('.lcpop').innerText, rows: [...document.querySelectorAll('.lcpop .lclist li')].map((x) => x.textContent) })`);
-    check(/^Heavy work Fyr didn't schedule/.test(uc.text) && /^Map perf\s*acme\/web · 2\.8 GB · 2\.1 cores · for \d+ min$/.test(uc.rows[0]) && /^Babysit PR #4170\s*acme\/web · 1\.6 GB · 1\.2 cores · for \d+ s$/.test(uc.rows[1]) && /Click for the list\./.test(uc.text), `${ctx}: the undeclared card is wrong (${JSON.stringify(uc)})`);
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .hpop .hpund-b')`, { what: "the host popover with undeclared threads" });
+    const tip = await evaluate(`document.querySelector('.lcpop').innerText`);
+    check(/82 % undeclared/.test(tip) && /Undeclared\s+Map perf \(acme\/web\)\s*2\.8 GB · 2\.1 cores for \d+ min/.test(tip) && /Babysit PR #4170 \(acme\/web\)\s*1\.6 GB · 1\.2 cores for \d+ s/.test(tip), `${ctx}: the host popover does not name the undeclared work (${JSON.stringify(tip)})`);
+    const items = await evaluate(`[...document.querySelectorAll('.lcpop .hpund-b')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`);
+    check(items.join("|") === "Map perf · 2.8 GB · 2.1 cores|Babysit PR #4170 · 1.6 GB · 1.2 cores", `${ctx}: the popover's undeclared list is ${JSON.stringify(items)}`);
     await shot(`undeclared-rail-card-${tag}-desktop.png`);
-    await evaluate(`document.querySelector('.rail .rund').dispatchEvent(new MouseEvent('mouseleave'))`);
-    await waitFor(`!document.querySelector('.lcpop')`, { what: "the undeclared card to close" });
-    // The button's menu, then the thread.
-    await evaluate(`document.querySelector('.rail .rund').click()`);
-    await waitFor(`document.querySelectorAll('.ctxm [role=menuitem]').length === 2`, { what: "the menu of two threads" });
-    const items = await evaluate(`[...document.querySelectorAll('.ctxm [role=menuitem]')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`);
-    check(items.join("|") === "Map perf · 2.8 GB · 2.1 cores|Babysit PR #4170 · 1.6 GB · 1.2 cores", `${ctx}: the rail's menu is ${JSON.stringify(items)}`);
-    await shot(`undeclared-rail-menu-${tag}-desktop.png`);
-    await evaluate(`document.querySelector('.ctxm [role=menuitem]').click()`);
+    await evaluate(`document.querySelector('.lcpop .hpund-b').click()`);
     await waitFor(`!!document.querySelector('.th .ql.und')`, { what: "the opened thread" });
     await settle();
     // V0.209: running work has no strip; an older host's notice stays one machine line.
@@ -3539,12 +3519,12 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
     check(s.ql === "Fyr told the agent: heavy work it did not ask for (2.8 GB, 2.1 cores); ask before a heavy job", `${ctx}: the conversation's machine line is "${s.ql}"`);
     await evaluate(`document.querySelector('.ql.und').scrollIntoView({ block: 'center' })`);
     await shot(`undeclared-machine-line-${tag}-desktop.png`);
-    // The rail does not scroll at 1000 px with two hosts and the button.
+    // The rail does not scroll at 1000 px with two hosts and state dots.
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
-    await navigate(`${origin}/?mock=rail&hosts=2&undeclared=2`, "!!document.querySelector('.rail .rund') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
-    const rs = await evaluate(`(() => { const rail = document.querySelector('.rail'), mid = rail.querySelector('.rmid'); const b = document.querySelector('.rail .rund').getBoundingClientRect();
+    await navigate(`${origin}/?mock=rail&hosts=2&undeclared=2`, "!!document.querySelector('.rail .rld-dot.und') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
+    const rs = await evaluate(`(() => { const rail = document.querySelector('.rail'), mid = rail.querySelector('.rmid'); const b = document.querySelector('.rail .rldr').getBoundingClientRect();
       return { railScroll: rail.scrollHeight - rail.clientHeight, midScroll: mid.scrollHeight - mid.clientHeight, doc: document.documentElement.scrollHeight - document.documentElement.clientHeight, btn: b.height > 0 && b.bottom <= innerHeight }; })()`);
-    check(rs.railScroll <= 0 && rs.midScroll <= 0 && rs.doc <= 0 && rs.btn, `${ctx}: the rail scrolls at 1000 px with the button (${JSON.stringify(rs)})`);
+    check(rs.railScroll <= 0 && rs.midScroll <= 0 && rs.doc <= 0 && rs.btn, `${ctx}: the rail scrolls at 1000 px with two hosts (${JSON.stringify(rs)})`);
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     // Paused: the harbour strip without buttons, the row's words.
     await navigate(`${origin}/?mock=rail&undeclared=paused&open=t_mapperf`, "!!document.querySelector('.th .undb.paused')");
@@ -3751,18 +3731,18 @@ section("V0.heavy-queue desktop", async ({ evaluate, waitFor, settle, navigate }
     await navigate(`${origin}/?mock=rail&queue=1`, "!!document.querySelector('.one[data-id=t_search] .hq-queued')");
     const rows = await evaluate(`({ search: document.querySelector('.one[data-id=t_search] .hq-queued')?.textContent ?? '', babysit: document.querySelector('.one[data-id=t_babysit] .tslot')?.textContent ?? '', pop: !!document.querySelector('.hqpop') })`);
     check(/^Queued 1st · fyr: make test · <1 min$/.test(rows.search) && /^Held: memory short · go test/.test(rows.babysit) && !rows.pop, `${ctx}: the rows' words (${JSON.stringify(rows)})`);
-    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the queue in the host's card" });
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the queue in the host's popover" });
     const card = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(); return { order: [...p.querySelectorAll('.hq-r')].map((r) => r.dataset.thread + ' ' + r.querySelector('.hq-n').textContent), titles: [...p.querySelectorAll('.hq-r .hq-t')].map((el) => el.textContent.trim()), buttons: p.querySelectorAll('.hq button').length, inside: b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5 }; })()`);
-    check(JSON.stringify(card.order) === JSON.stringify(["t_search #1", "t_babysit #2", "t_w3 #3", "t_w2 ·", "t_mapperf ·"]) && card.titles.every((t) => t && !/\bt_[a-z0-9]+/i.test(t)) && card.buttons === 0 && card.inside, `${ctx}: the rail card's queue (${JSON.stringify(card)})`);
-    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
+    check(JSON.stringify(card.order) === JSON.stringify(["t_search #1", "t_babysit #2", "t_w3 #3", "t_w2 ·", "t_mapperf ·"]) && card.titles.every((t) => t && !/\bt_[a-z0-9]+/i.test(t)) && card.buttons >= 6 && card.inside, `${ctx}: the rail popover's interactive queue (${JSON.stringify(card)})`);
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
     // Multi-host stamped refs (?hosts=2): heavy-job queue still renders human-readable thread titles, never raw t_ ids.
     await navigate(`${origin}/?mock=rail&hosts=2&queue=1`, "!!document.querySelector('.rail .rldr')");
-    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the stamped queue in the host's card" });
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .hq-r')`, { what: "the stamped queue in the host's popover" });
     const stampedTitles = await evaluate(`[...document.querySelectorAll('.lcpop .hq-r .hq-t')].map((el) => el.textContent.trim())`);
     check(JSON.stringify(stampedTitles) === JSON.stringify(["Search index", "Babysit PR #4170", "Unknown thread", "Unknown thread", "Map perf"]), `${ctx}: multi-host heavy queue names (${JSON.stringify(stampedTitles)})`);
-    await evaluate(`document.querySelector('.rail .rldr').dispatchEvent(new MouseEvent('mouseleave'))`);
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
     await navigate(`${origin}/?mock=rail&queue=1&open=t_search`, "!!document.querySelector('.th .hqc')");
     const chip = await evaluate(`({ text: document.querySelector('.th .hqc').textContent, open: !!document.querySelector('.hqpop') })`);
     check(chip.text.startsWith("Queued 1st · fyr: make test") && !chip.open, `${ctx}: the header chip (${JSON.stringify(chip)})`);
@@ -3800,7 +3780,7 @@ section("V0.heavy-queue phone", async ({ evaluate, waitFor, settle, openScreen, 
       return { order: [...sh.querySelectorAll('.hq-r')].map((r) => r.dataset.thread), small: btns.filter((b) => b.getBoundingClientRect().height < 44).length, n: btns.length,
         wide: [...sh.querySelectorAll('.hq, .hq-r, .hq button')].some((e) => e.getBoundingClientRect().right > innerWidth + 0.5) || document.documentElement.scrollWidth > innerWidth }; })()`;
     const s = await evaluate(SHEET);
-    check(JSON.stringify(s.order) === JSON.stringify(["t_search", "t_babysit", "t_w3", "t_w2", "t_mapperf"]) && s.n === 6 && s.small === 0 && !s.wide, `${ctx}: the sheet's queue (${JSON.stringify(s)})`);
+    check(JSON.stringify(s.order) === JSON.stringify(["t_search", "t_babysit", "t_w3", "t_w2", "t_mapperf"]) && s.n >= 6 && s.small === 0 && !s.wide, `${ctx}: the sheet's queue (${JSON.stringify(s)})`);
     await evaluate(`[...document.querySelectorAll('.hq-r[data-thread=t_babysit] .hq-acts button')].find((b) => b.textContent === 'Run now').scrollIntoView({ block: 'center' })`);
     await evaluate(`[...document.querySelectorAll('.hq-r[data-thread=t_babysit] .hq-acts button')].find((b) => b.textContent === 'Run now').click()`);
     await waitFor(`${COMMANDS("host.heavyQueue")}.length === 1`, { what: "Run now" });
@@ -3832,20 +3812,19 @@ for (const dark of [false, true]) section(`V0.176 desktop${dark ? " dark" : ""}`
   const tag = dark ? "dark" : "light";
   try {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
-    await navigate(`${origin}/?mock=rail&leftovers=1`, "!!document.querySelector('.rail .rlft')");
-    const r = await evaluate(`(() => { const b = document.querySelector('.rail .rlft'), br = b.getBoundingClientRect(), rail = document.querySelector('.rail').getBoundingClientRect();
-      return { text: b.textContent, aria: b.getAttribute('aria-label'), title: b.title, inside: br.right <= rail.right + 0.5 && br.left >= rail.left - 0.5 && br.height > 0 }; })()`);
-    check(r.text === "5 left" && r.aria === "laptop: 5 leftover processes · 2.2 GB. Show them" && r.title === "" && r.inside, `${ctx}: the rail's count is wrong (${JSON.stringify(r)})`);
-    // V0.hover-cards: hover shows the processes as a card beside the rail, the heaviest first, inside the window
-    await evaluate(`document.querySelector('.rail .rlft').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop')`, { what: "the leftovers card" });
+    await navigate(`${origin}/?mock=rail&leftovers=1`, "!!document.querySelector('.rail .rld-dot.lft')");
+    const r = await evaluate(`(() => { const b = document.querySelector('.rail .rldr'), dot = b?.querySelector('.rld-dot.lft'), br = b.getBoundingClientRect(), rail = document.querySelector('.rail').getBoundingClientRect();
+      return { dot: !!dot, noMicro: !document.querySelector('.rail .rlft'), aria: b.getAttribute('aria-label') ?? '', inside: br.right <= rail.right + 0.5 && br.left >= rail.left - 0.5 && br.height > 0 }; })()`);
+    check(r.dot && r.noMicro && /5 leftover/.test(r.aria) && r.inside, `${ctx}: the rail's host meter leftover dot is wrong (${JSON.stringify(r)})`);
+    // V0.ux-inbox-vocabulary-queue: clicking the rail host meter opens the interactive AnchoredOverlay popover with Keep/End leftover actions.
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .hpop .hplft-r')`, { what: "the leftovers in the host popover" });
     const lc = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect(), rail = document.querySelector('.rail').getBoundingClientRect();
-      return { text: p.innerText, rows: [...p.querySelectorAll('.lclist li')].map((x) => x.textContent), beside: b.left >= rail.right, inside: b.bottom <= innerHeight && b.top >= 0 }; })()`);
-    check(/^Still running after their thread/.test(lc.text) && /5 processes that threads started and left behind, 2\.2 GB in all\./.test(lc.text) && /^chromium/.test(lc.rows[0]) && lc.rows[0].includes("1.9 GB") && lc.rows.length === 5 && /End or keep them in Settings → Hosts( → [^.]+)?\./.test(lc.text) && lc.beside && lc.inside, `${ctx}: the leftovers card is wrong (${JSON.stringify(lc)})`);
+      return { text: p.innerText, rows: [...p.querySelectorAll('.hplft-r .hplft-t')].map((x) => x.textContent), keepEnd: p.querySelectorAll('.hplft-a button').length, beside: b.left >= rail.right, inside: b.bottom <= innerHeight && b.top >= 0 }; })()`);
+    check(/Leftover processes/i.test(lc.text) && /^chromium/.test(lc.rows[0]) && lc.rows[0].includes("1.9 GB") && lc.rows.length === 5 && lc.keepEnd >= 5 && lc.beside && lc.inside, `${ctx}: the host popover's leftovers are wrong (${JSON.stringify(lc)})`);
     await shot(`leftovers-rail-${tag}-desktop.png`);
-    await evaluate(`document.querySelector('.rail .rlft').dispatchEvent(new MouseEvent('mouseleave'))`);
-    await evaluate(`document.querySelector('.rail .rlft').click()`);
-    await waitFor(`!!document.querySelector('.setpane section[aria-label="Leftover processes"]')`, { what: "Settings at the leftovers" });
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
+    await navigate(`${origin}/?mock=rail&leftovers=1&settings=hosts/laptop/leftovers`, `!!document.querySelector('.setpane section[aria-label="Leftover processes"]')`);
     await evaluate(unfold("Unused worktrees"));
     await settle();
     const st = await evaluate(`(() => { const d = document.querySelector('.setpane'), sec = d.querySelector('section[aria-label="Leftover processes"]'), wt = d.querySelector('section[aria-label="Unused worktrees"]');
@@ -3871,24 +3850,24 @@ for (const dark of [false, true]) section(`V0.176 desktop${dark ? " dark" : ""}`
     await waitFor(`!document.querySelector('.th .lftb')`, { what: "End to end the thread's leftovers" });
     const sent = await evaluate(LFT_COMMANDS("host.leftoverEnd"));
     check(sent.map((x) => x.id).join() === "41022@100,41090@101", `${ctx}: End sent ${JSON.stringify(sent)}`);
-    // The rail does not scroll at 1000 px with two hosts, the undeclared button and the count.
+    // The rail does not scroll at 1000 px with two hosts and state dots.
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
-    await navigate(`${origin}/?mock=rail&hosts=2&undeclared=2&leftovers=1`, "!!document.querySelector('.rail .rlft') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
-    const rs = await evaluate(`(() => { const rail = document.querySelector('.rail'), mid = rail.querySelector('.rmid'), b = document.querySelector('.rail .rlft').getBoundingClientRect();
+    await navigate(`${origin}/?mock=rail&hosts=2&undeclared=2&leftovers=1`, "!!document.querySelector('.rail .rld-dot.lft') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
+    const rs = await evaluate(`(() => { const rail = document.querySelector('.rail'), mid = rail.querySelector('.rmid'), b = document.querySelector('.rail .rldr').getBoundingClientRect();
       return { railScroll: rail.scrollHeight - rail.clientHeight, midScroll: mid.scrollHeight - mid.clientHeight, btn: b.height > 0 && b.bottom <= innerHeight }; })()`);
-    check(rs.railScroll <= 0 && rs.midScroll <= 0 && rs.btn, `${ctx}: the rail scrolls at 1000 px with the count (${JSON.stringify(rs)})`);
+    check(rs.railScroll <= 0 && rs.midScroll <= 0 && rs.btn, `${ctx}: the rail scrolls at 1000 px with two hosts (${JSON.stringify(rs)})`);
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    // V0.leftovers-strip-cap: 211 leftovers group by name and cap, so the strip stays compact and the hover card fits inside the window.
+    // V0.leftovers-strip-cap: 211 leftovers group by name and cap, so the strip stays compact and the popover fits inside the window.
     await navigate(`${origin}/?mock=rail&leftovers=many&open=t_mapperf`, "!!document.querySelector('.th .lftb')");
     await settle();
     const sm = await evaluate(`(() => { const e = document.querySelector('.th .lftb'), conv = document.querySelector('.convo'), b = e.getBoundingClientRect(), c = conv.getBoundingClientRect();
       return { text: e.querySelector('.lftb-b').innerText, h: Math.round(b.height), convH: Math.round(c.height), wide: document.documentElement.scrollWidth > innerWidth }; })()`);
     check(/^211 leftover processes: chromium \(1\.9 GB\), dbus-daemon ×190 \(380 MB\), http\.server, \+19 more · Fyr ends them in \d+ min$/.test(sm.text) && sm.h <= 64 && sm.convH > 150 && !sm.wide, `${ctx}: many-leftovers strip is wrong (${JSON.stringify(sm)})`);
-    await evaluate(`document.querySelector('.rail .rlft').dispatchEvent(new MouseEvent('mouseenter'))`);
-    await waitFor(`!!document.querySelector('.lcpop')`, { what: "the many-leftovers card" });
+    await evaluate(`document.querySelector('.rail .rldr').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .hplft-more')`, { what: "the many-leftovers host popover" });
     const lcm = await evaluate(`(() => { const p = document.querySelector('.lcpop'), b = p.getBoundingClientRect();
-      return { rows: [...p.querySelectorAll('.lclist li')].map((x) => x.textContent), inside: b.bottom <= innerHeight && b.top >= 0 }; })()`);
-    check(lcm.rows.length === 7 && lcm.rows[1].startsWith("dbus-daemon ×190") && lcm.rows[6].startsWith("+2 more") && lcm.inside, `${ctx}: many-leftovers hover card is wrong (${JSON.stringify(lcm)})`);
+      return { rows: [...p.querySelectorAll('.hplft-r')].length, more: p.querySelector('.hplft-more')?.textContent ?? '', inside: b.bottom <= innerHeight && b.top >= 0 }; })()`);
+    check(lcm.rows === 6 && /^\+\d+ more in Settings$/.test(lcm.more) && lcm.inside, `${ctx}: many-leftovers host popover is wrong (${JSON.stringify(lcm)})`);
     await shot(`leftovers-many-${tag}-desktop.png`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
@@ -3908,14 +3887,13 @@ for (const dark of [false, true]) section(`V0.176 phone${dark ? " dark" : ""}`, 
         inside: [e, ...e.querySelectorAll('*')].every((x) => { const b = x.getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.left >= -0.5; }), wide: document.documentElement.scrollWidth > innerWidth }; })()`);
     check(/^2 leftover processes: chromium \(1\.9 GB\), http\.server · Fyr ends them in \d+ min$/.test(s.text) && s.labels.join("|") === "Keep|End" && s.minH >= 44 && s.under && s.inside && !s.wide, `${ctx}: the phone's strip is wrong (${JSON.stringify(s)})`);
     await shot(`leftovers-thread-strip-${tag}-phone.png`);
-    // The load sheet says it in a line.
+    // The load sheet shows interactive leftovers with Keep / End buttons (>= 44 px touch targets).
     await openScreen({ url: "?mock=rail&leftovers=1", ready: "!!document.querySelector('.m-load .mlh')" }, W, 844);
     await settle();
     await evaluate(`document.querySelector('.m-load').click()`);
-    await waitFor(`!!document.querySelector('.m-sheet[aria-label="Host load"] .m-lsheet li.lft')`, { what: "the sheet's leftovers line" });
-    const l = await evaluate(`(() => { const li = document.querySelector('.m-lsheet li.lft'), b = li.getBoundingClientRect(); return { text: li.innerText, rows: [...li.querySelectorAll('.lclist li')].map((x) => x.textContent), inside: b.right <= innerWidth + 0.5 }; })()`);
-    // V0.hover-cards: the rail's hover card, as text (no hover on a phone)
-    check(/^Still running after their thread/.test(l.text) && /5 processes that threads started and left behind, 2\.2 GB in all\./.test(l.text) && /^chromium/.test(l.rows[0]) && l.rows.length === 5 && l.inside, `${ctx}: the sheet's leftovers are wrong (${JSON.stringify(l)})`);
+    await waitFor(`!!document.querySelector('.m-sheet[aria-label="Host load"] .m-lsheet .hplft-r')`, { what: "the sheet's interactive leftovers" });
+    const l = await evaluate(`(() => { const sec = document.querySelector('.m-lsheet section[aria-label="Leftover processes"]'), b = sec.getBoundingClientRect(); const btns = [...sec.querySelectorAll('.hplft-a button')]; return { text: sec.innerText, rows: [...sec.querySelectorAll('.hplft-r .hplft-t')].map((x) => x.textContent), minH: Math.min(...btns.map((x) => x.getBoundingClientRect().height)), inside: b.right <= innerWidth + 0.5 }; })()`);
+    check(/Leftover processes/i.test(l.text) && /^chromium/.test(l.rows[0]) && l.rows.length === 5 && l.minH >= 44 && l.inside, `${ctx}: the sheet's leftovers are wrong (${JSON.stringify(l)})`);
     await shot(`leftovers-load-sheet-${tag}-phone.png`);
     await evaluate(`history.back()`);
     await waitFor(`!document.querySelector('.m-sheet[aria-label="Host load"]')`);
@@ -4897,7 +4875,7 @@ section("V0.board-view", async ({ evaluate, waitFor, navigate }) => {
     await evaluate(`document.querySelector('.rail .rchg').click()`);
     await waitFor(`!!document.querySelector('.th.bdpane .board .bdcol')`, { soft: true });
     const v = await evaluate(`({ pane: !!document.querySelector('.th.bdpane .board'), dlg: !!document.querySelector('.dlg .board'), on: document.querySelector('.rail .rchg').getAttribute('aria-current'), url: location.search, first: document.querySelector('.bdcols > .bdcol')?.getAttribute('aria-label'), quiet: document.querySelectorAll('.bdq').length })`);
-    check(v.pane && !v.dlg && v.on === "page" && /(^|[?&])changes(&|$)/.test(v.url.slice(1)) && v.first === "Needs you" && v.quiet > 0, `${ctx}: the board in the main pane ${JSON.stringify(v)}`);
+    check(v.pane && !v.dlg && v.on === "page" && /(^|[?&])changes(&|$)/.test(v.url.slice(1)) && v.first === "Your move" && v.quiet > 0, `${ctx}: the board in the main pane ${JSON.stringify(v)}`);
     // The ⋯ of the first card: Refresh now, Done and End change…; portaled to body unclipped, Esc closes it back to ⋯.
     await evaluate(`document.querySelector('.bdpane .chc .mmenu-b').click()`);
     await waitFor(`!!document.querySelector('.tmenu-l')`, { soft: true });
@@ -4988,7 +4966,7 @@ try {
 // and the click opened the row instead. Desktop: the right-click menu; phone: the long-press sheet.
 const SETTLE_ROWS = [
   // [id, title, section it starts in, what Settle does]
-  ["t_triage", "Triage sprint issues", "unread", "leaves"], // done, not looked at (V0.189)
+  ["t_triage", "Triage sprint issues", "seen", "leaves"], // done, unread inside Finished (V0.ux-inbox-vocabulary-queue)
   ["t_e2e", "Speed up e2e suite", "needs", "leaves"], // failed
   ["t_nix", "Nix flake update", "seen", "leaves"], // idle
   ["t_babysit", "Babysit PR #4170", "working", "leaves"], // running: Settle stops the run and settles (V0.203)
@@ -5250,35 +5228,36 @@ section('V0.185', async (h) => {
   }
 });
 
-// V0.189: a finished thread the owner has not looked at is in Unread, directly above Seen; Mark seen and Mark unseen move
-// it, ⇧E leaves it, and both fronts show the same. The row menus are the shared seenToggle.
+// V0.189, V0.ux-inbox-vocabulary-queue: five linear sections (g1–g5) where Finished merges unread + seen (unread
+// sorted first with bold title + unread dot), Mark seen / Mark unseen toggle unread state, and Finished Settle all / ⇧E
+// sweeps seen threads while keeping unread rows untouched.
 section('V0.189', async (h) => {
   const { send, evaluate, waitFor, navigate, tapCenter, key, openScreen, settle, shot } = h;
-  // The phone's rows carry no data-id: they are found by title.
   const TITLE = { t_triage: "Triage sprint issues" };
   const phoneRow = (sec, id) => `[...document.querySelectorAll('#m-sec-${sec} .m-swp')].find(r => r.textContent.includes(${JSON.stringify(TITLE[id])}))`;
   const inSec = (front, sec, id) => (front ? `!!${phoneRow(sec, id)}` : `!!document.querySelector('#sec-${sec} [data-id=${id}]')`);
+  const isUnreadRow = (front, id) => (front ? `!!${phoneRow("seen", id)}?.querySelector('.one.dn .s-done')` : `!!document.querySelector('#sec-seen .one.dn[data-id=${id}] .s-done')`);
   const pressRow = async (sec, id, until) => {
     await evaluate(`(() => { document.querySelectorAll('[data-e2e-row]').forEach(e => e.removeAttribute('data-e2e-row')); const r = ${phoneRow(sec, id)}; r.scrollIntoView({ block: 'center' }); r.querySelector('.m-mv').setAttribute('data-e2e-row', ''); })()`);
     await settle();
     await tapCenter("[data-e2e-row]", until, { long: true });
   };
   const order = (front) => `[...document.querySelectorAll('[id^=${front}sec-]')].map(e => e.id.replace('${front}sec-', '')).filter(k => k !== 'pinned' && k !== 'slots')`;
-  const WANT = '["needs","unread","seen","working","snoozed","settled"]';
+  const WANT = '["needs","seen","working","snoozed","settled"]';
   try {
-    await navigate(`${origin}/?mock=rail`, inSec("", "unread", "t_triage"));
-    const d = await evaluate(`({ order: ${order("")}, inSeen: ${inSec("", "seen", "t_triage")}, inNeeds: ${inSec("", "needs", "t_triage")}, rail: document.querySelector('.rail [data-sec=unread]')?.textContent ?? '', railSeen: document.querySelector('.rail [data-sec=seen] .k')?.textContent })`);
-    check(JSON.stringify(d.order) === WANT, `V0.189 desktop: the section order (${JSON.stringify(d.order)})`);
-    check(!d.inSeen && !d.inNeeds, `V0.189 desktop: an unread thread is only in Unread (${JSON.stringify(d)})`);
-    check(/Unread/.test(d.rail) && /g6/.test(d.rail) && d.railSeen === "g3", `V0.189 desktop: the rail's Unread and its keys (${JSON.stringify(d)})`);
+    await navigate(`${origin}/?mock=rail`, isUnreadRow("", "t_triage"));
+    const d = await evaluate(`({ order: ${order("")}, inNeeds: ${inSec("", "needs", "t_triage")}, firstFinished: document.querySelector('#sec-seen [data-id]')?.dataset.id, keys: [...document.querySelectorAll('.rail .ri[data-sec]')].map(b => [b.dataset.sec, b.querySelector('.k')?.textContent]), noG6: !document.querySelector('.rail [data-sec=unread]') })`);
+    check(JSON.stringify(d.order) === WANT, `V0.189 desktop: the 5-section order (${JSON.stringify(d.order)})`);
+    check(d.firstFinished === "t_triage" && !d.inNeeds && d.noG6, `V0.189 desktop: unread row sits first in Finished (${JSON.stringify(d)})`);
+    check(JSON.stringify(d.keys) === JSON.stringify([["needs", "g1"], ["seen", "g2"], ["working", "g3"], ["snoozed", "g4"], ["settled", "g5"]]), `V0.189 desktop: rail g1–g5 keys (${JSON.stringify(d.keys)})`);
     // The chip of an open change on a stopped thread says so, not "working".
-    await navigate(`${origin}/?mock=1`, inSec("", "unread", "t_ended"));
-    await evaluate(`document.querySelector('#sec-unread').scrollIntoView({ block: 'start' })`);
+    await navigate(`${origin}/?mock=1`, inSec("", "seen", "t_ended"));
+    await evaluate(`document.querySelector('#sec-seen').scrollIntoView({ block: 'start' })`);
     await settle();
-    const chip = await evaluate(`document.querySelector('#sec-unread [data-id=t_ended] .chgchip')?.textContent ?? ''`);
+    const chip = await evaluate(`document.querySelector('#sec-seen [data-id=t_ended] .chgchip')?.textContent ?? ''`);
     check(chip === "change open", `V0.189 desktop: the chip of a stopped thread's open change ("${chip}")`);
     await shot("unread-desktop.png");
-    await navigate(`${origin}/?mock=rail`, inSec("", "unread", "t_triage"));
+    await navigate(`${origin}/?mock=rail`, isUnreadRow("", "t_triage"));
     const menu = async (id, label) => {
       const r = await evaluate(`(() => { const e = document.querySelector('.list [data-id=${id}]'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2 }; })()`);
       await send("Input.dispatchMouseEvent", { type: "mousePressed", x: r.x, y: r.y, button: "right", clickCount: 1 });
@@ -5287,37 +5266,33 @@ section('V0.189', async (h) => {
       await evaluate(`[...document.querySelectorAll('.ctxm-i')].find(x => x.querySelector('.ell')?.textContent === ${JSON.stringify(label)}).click()`);
     };
     await menu("t_triage", "Mark seen");
-    await waitFor(inSec("", "seen", "t_triage"), { what: "Mark seen to move the row to Seen" });
+    await waitFor(`!${isUnreadRow("", "t_triage")} && ${inSec("", "seen", "t_triage")}`, { what: "Mark seen to clear unread state inside Finished" });
     await menu("t_triage", "Mark unseen");
-    await waitFor(inSec("", "unread", "t_triage"), { what: "Mark unseen to move the row back to Unread" });
-    // Folding is the section's own. V0.fold-stored-at-press: the press stores the fold before it returns, so a reload
-    // right after it keeps it (stored after the paint, the next page here came back with Unread folded).
-    const foldPress = `(() => { document.querySelector('#sec-unread .sec').click(); try { return JSON.parse(localStorage.getItem('fyr.sectionOpen') ?? '{}').unread; } catch { return 'unreadable'; } })()`;
+    await waitFor(isUnreadRow("", "t_triage"), { what: "Mark unseen to restore unread state inside Finished" });
+    // Folding Finished persists in localStorage at press time.
+    const foldPress = `(() => { document.querySelector('#sec-seen .sec').click(); try { return JSON.parse(localStorage.getItem('fyr.sectionOpen') ?? '{}').seen; } catch { return 'unreadable'; } })()`;
     const folded = await evaluate(foldPress);
-    check(folded === false, `V0.189 desktop: the fold of Unread was not stored in the press (${JSON.stringify(folded)})`);
-    await waitFor(`!${inSec("", "unread", "t_triage")}`, { what: "Unread to fold" });
-    check(await evaluate(`document.querySelectorAll('#sec-seen [data-id]').length > 0`), "V0.189 desktop: folding Unread folded Seen too");
+    check(folded === false, `V0.189 desktop: the fold of Finished was not stored in the press (${JSON.stringify(folded)})`);
+    await waitFor(`!${inSec("", "seen", "t_triage")}`, { what: "Finished to fold" });
     const unfolded = await evaluate(foldPress);
-    check(unfolded === true, `V0.189 desktop: the unfold of Unread was not stored in the press (${JSON.stringify(unfolded)})`);
-    await waitFor(inSec("", "unread", "t_triage"), { what: "Unread to unfold" });
-    // ⇧E from a Seen thread settles Seen and sends nothing for Unread.
+    check(unfolded === true, `V0.189 desktop: the unfold of Finished was not stored in the press (${JSON.stringify(unfolded)})`);
+    await waitFor(inSec("", "seen", "t_triage"), { what: "Finished to unfold" });
+    // Finished's Settle all button settles seen rows and leaves unread rows untouched (V0.189 safety).
     await navigate(`${origin}/?mock=rail&open=t_nix`, inSec("", "seen", "t_nix"));
-    const before = await evaluate(`[...document.querySelectorAll('#sec-unread [data-id]')].map(e => e.dataset.id)`);
-    check(before.length > 0, "V0.189 desktop: the fixture has an unread thread");
-    await evaluate(`document.activeElement?.blur()`);
-    await key("E", "KeyE", 8);
-    await waitFor(`document.querySelectorAll('#sec-seen [data-id]').length === 0`, { what: "⇧E to settle Seen" });
-    const r = await evaluate(`({ left: [...document.querySelectorAll('#sec-unread [data-id]')].map(e => e.dataset.id), sent: (window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle').map(c => c.threadId) })`);
-    check(JSON.stringify(r.left) === JSON.stringify(before) && !before.some((id) => r.sent.includes(id)), `V0.189 desktop: ⇧E touched Unread (${JSON.stringify(r)})`);
-    // From a row in Unread, ⇧E sweeps nothing and says so; the same row picked with x is the owner's choice and settles.
-    // Mark unseen first: it keeps the open thread unread while the checks run.
-    await navigate(`${origin}/?mock=rail&open=t_triage`, inSec("", "unread", "t_triage"));
+    const beforeUnread = await evaluate(`[...document.querySelectorAll('#sec-seen .one.dn[data-id]')].map(e => e.dataset.id)`);
+    check(beforeUnread.length > 0, "V0.189 desktop: the fixture has an unread thread in Finished");
+    await evaluate(`document.querySelector('#sec-seen .sec [data-action=settle-all]').click()`);
+    await waitFor(`document.querySelectorAll('#sec-seen [data-id]:not(.dn)').length === 0`, { what: "Finished Settle all to settle seen rows" });
+    const r = await evaluate(`({ left: [...document.querySelectorAll('#sec-seen .one.dn[data-id]')].map(e => e.dataset.id), sent: (window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle').map(c => c.threadId) })`);
+    check(JSON.stringify(r.left) === JSON.stringify(beforeUnread) && !beforeUnread.some((id) => r.sent.includes(id)), `V0.189 desktop: Finished Settle all touched unread rows (${JSON.stringify(r)})`);
+    // From an unread row in Finished (after seen rows are swept), ⇧E sweeps nothing and says so; picking with x settles it.
+    await navigate(`${origin}/?mock=rail&open=t_triage`, isUnreadRow("", "t_triage"));
     const sentFor = `(window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle' && c.threadId === 't_triage').length`;
     await evaluate(`document.activeElement?.blur()`);
     await key("u", "KeyU");
     await key("E", "KeyE", 8);
-    await waitFor(`/^Nothing settled; 1 unread thread kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { what: "the toast of a sweep that kept an unread thread" });
-    check((await evaluate(sentFor)) === 0 && (await evaluate(inSec("", "unread", "t_triage"))), "V0.189 desktop: ⇧E from Unread settled the unread thread");
+    await waitFor(`/unread thread kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { what: "the toast of a sweep that kept an unread thread" });
+    check((await evaluate(sentFor)) === 0 && (await evaluate(isUnreadRow("", "t_triage"))), "V0.189 desktop: ⇧E settled the unread thread");
     await key("x", "KeyX");
     await key("E", "KeyE", 8);
     await waitFor(`${sentFor} === 1`, { what: "the picked unread thread to settle" });
@@ -5326,39 +5301,39 @@ section('V0.189', async (h) => {
   }
   try {
     await openScreen({ url: "?mock=rail" }, 390, 844);
-    await waitFor(inSec("m-", "unread", "t_triage"), { what: "the phone's Unread" });
-    const m = await evaluate(`(async () => ({ order: ${order("m-")}, lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name), inSeen: ${inSec("m-", "seen", "t_triage")} }))()`);
-    check(JSON.stringify(m.order) === WANT, `V0.189 phone: the section order (${JSON.stringify(m.order)})`);
-    check(m.lens.includes("Finished, unread") && !m.inSeen, `V0.189 phone: the section lens and the row (${JSON.stringify(m)})`);
+    await waitFor(isUnreadRow("m-", "t_triage"), { what: "the phone's unread row in Finished" });
+    const m = await evaluate(`(async () => ({ order: ${order("m-")}, lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name), hasSettleAll: !!document.querySelector('#m-sec-seen .m-sec [data-action=settle-all]') }))()`);
+    check(JSON.stringify(m.order) === WANT, `V0.189 phone: the 5-section order (${JSON.stringify(m.order)})`);
+    check(m.lens.includes("Finished") && !m.lens.includes("Finished, unread") && m.hasSettleAll, `V0.189 phone: the section lens and Finished Settle all (${JSON.stringify(m)})`);
     await openScreen({ url: "?mock=1" }, 390, 844);
-    await waitFor(`[...document.querySelectorAll('#m-sec-unread .m-swp')].some(r => r.textContent.includes('Fyr: review'))`, { what: "the phone's unread row with a change" });
-    await evaluate(`document.querySelector('#m-sec-unread').scrollIntoView({ block: 'start' })`);
+    await waitFor(`[...document.querySelectorAll('#m-sec-seen .m-swp')].some(r => r.textContent.includes('Fyr: review'))`, { what: "the phone's unread row with a change" });
+    await evaluate(`document.querySelector('#m-sec-seen').scrollIntoView({ block: 'start' })`);
     await settle();
-    const mchip = await evaluate(`[...document.querySelectorAll('#m-sec-unread .m-swp')].find(r => r.textContent.includes('Fyr: review')).querySelector('.chgchip')?.textContent ?? ''`);
+    const mchip = await evaluate(`[...document.querySelectorAll('#m-sec-seen .m-swp')].find(r => r.textContent.includes('Fyr: review')).querySelector('.chgchip')?.textContent ?? ''`);
     check(mchip === "change open", `V0.189 phone: the chip of a stopped thread's open change ("${mchip}")`);
     await shot("unread-phone.png");
     await openScreen({ url: "?mock=rail" }, 390, 844);
-    await waitFor(inSec("m-", "unread", "t_triage"), { what: "the phone's Unread again" });
+    await waitFor(isUnreadRow("m-", "t_triage"), { what: "the phone's unread row again" });
     const item = (label) => `[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.querySelector('.ell')?.firstChild?.textContent === ${JSON.stringify(label)})`;
-    await pressRow("unread", "t_triage", `!!${item("Mark seen")}`);
+    await pressRow("seen", "t_triage", `!!${item("Mark seen")}`);
     await evaluate(`${item("Mark seen")}.click()`);
-    await waitFor(inSec("m-", "seen", "t_triage"), { what: "the phone's Mark seen to move the row" });
+    await waitFor(`!${isUnreadRow("m-", "t_triage")} && ${inSec("m-", "seen", "t_triage")}`, { what: "the phone's Mark seen to clear unread state" });
     await waitFor(`!document.querySelector('.m-sheet')`, { what: "the sheet to close" });
     await pressRow("seen", "t_triage", `!!${item("Mark unseen")}`);
     await evaluate(`${item("Mark unseen")}.click()`);
-    await waitFor(inSec("m-", "unread", "t_triage"), { what: "the phone's Mark unseen to move the row back" });
+    await waitFor(isUnreadRow("m-", "t_triage"), { what: "the phone's Mark unseen to restore unread state" });
     // Select all leaves the unread row out and the toast says so; the row picked by hand settles.
     const menuItem = (label) => `${item(label)}.click()`;
     const sentFor = `(window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle' && c.threadId === 't_triage').length`;
-    await pressRow("unread", "t_triage", `!!${item("Select")}`);
+    await pressRow("seen", "t_triage", `!!${item("Select")}`);
     await evaluate(menuItem("Select"));
     await waitFor(`!!document.querySelector('.m-selbar') && !document.querySelector('.m-sheet')`, { what: "the selection" });
     await evaluate(`[...document.querySelectorAll('.m-tbtn')].find(b => b.textContent === 'Select all').click()`);
-    await waitFor(`!${phoneRow("unread", "t_triage")}.classList.contains('picked') && document.querySelectorAll('.m-swp.picked').length > 0`, { what: "Select all to leave the unread row out" });
+    await waitFor(`!${phoneRow("seen", "t_triage")}.classList.contains('picked') && document.querySelectorAll('.m-swp.picked').length > 0`, { what: "Select all to leave the unread row out" });
     await evaluate(`document.querySelector('.m-selbar .m-bt.p').click()`);
     await waitFor(`/1 unread thread kept/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { what: "the toast of Select all" });
-    check((await evaluate(sentFor)) === 0 && (await evaluate(inSec("m-", "unread", "t_triage"))), "V0.189 phone: Select all settled the unread thread");
-    await pressRow("unread", "t_triage", `!!${item("Select")}`);
+    check((await evaluate(sentFor)) === 0 && (await evaluate(isUnreadRow("m-", "t_triage"))), "V0.189 phone: Select all settled the unread thread");
+    await pressRow("seen", "t_triage", `!!${item("Select")}`);
     await evaluate(menuItem("Select"));
     await waitFor(`!!document.querySelector('.m-selbar') && !document.querySelector('.m-sheet')`, { what: "the selection of one row" });
     await evaluate(`document.querySelector('.m-selbar .m-bt.p').click()`);
@@ -5385,14 +5360,13 @@ section('V0.162', async (h) => {
     await waitFor(`!!document.querySelector('#sec-pinned [data-id=t_poly]')`, { soft: true });
     await evaluate(`document.activeElement?.blur()`);
     await key("E", "KeyE", 8);
-    await waitFor(`/pinned thread kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { soft: true });
-    // V0.bulk-settle-seen-flake: the toast comes with the host's reply; the settled rows leave Seen later, when the stream brings their updates
-    // (the mock sends them on a timer, as the host does after its reply). Wait for that state, not the toast alone.
-    await waitFor(`document.querySelectorAll('#sec-seen [data-id]').length === 0`, { soft: true });
-    const r = await evaluate(`({ toast: document.querySelector('.toast')?.textContent ?? '', pinned: !!document.querySelector('#sec-pinned [data-id=t_poly] .hd .pin'), seen: document.querySelectorAll('#sec-seen [data-id]').length, sent: ${settledPinned} })`);
-    check(/^Settled \d+ threads; 1 pinned thread kept/.test(r.toast), `V0.162 desktop: the toast does not name the kept pinned thread ("${r.toast}")`);
+    await waitFor(`/1 pinned/.test(document.querySelector('.toast')?.textContent ?? '')`, { soft: true });
+    // V0.bulk-settle-seen-flake, V0.ux-inbox-vocabulary-queue: seen unpinned rows leave Finished while unread rows stay.
+    await waitFor(`document.querySelectorAll('#sec-seen [data-id]:not(.dn)').length === 0`, { soft: true });
+    const r = await evaluate(`({ toast: document.querySelector('.toast')?.textContent ?? '', pinned: !!document.querySelector('#sec-pinned [data-id=t_poly] .hd .pin'), seen: document.querySelectorAll('#sec-seen [data-id]:not(.dn)').length, sent: ${settledPinned} })`);
+    check(/^Settled \d+ threads; 1 pinned (thread|and \d+ unread threads?) kept/.test(r.toast), `V0.162 desktop: the toast does not name the kept pinned thread ("${r.toast}")`);
     check(r.pinned && !r.sent, `V0.162 desktop: ⇧E settled or unpinned the pinned thread (${JSON.stringify(r)})`);
-    check(r.seen === 0, `V0.162 desktop: ⇧E left ${r.seen} unpinned Seen rows`);
+    check(r.seen === 0, `V0.162 desktop: ⇧E left ${r.seen} unpinned seen rows`);
     // The owner's own Settle on the pinned thread (the header button, as `e` and the row menu) still settles it and
     // removes the pin: it sends no `now`, so the host's bulk refusal does not apply.
     await evaluate(`document.querySelector('#sec-pinned [data-id=t_poly]')?.click()`);
@@ -6321,23 +6295,23 @@ try {
 }
 });
 
-// V0.48: Settled opened from its header shows a clock; the rail's g5 keeps it open without one. The section
-// "V0.196 auto-close" below waits out the 10 s.
+// V0.48, V0.ux-inbox-vocabulary-queue: opening Settled from its header or jumping from the Rail behaves identically
+// (no 10 s auto-hide timer or clock).
 section('V0.48', async (h) => {
-  const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
+  const { send, evaluate, waitFor, navigate } = h;
 try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/?mock=rail`, "[...document.querySelectorAll('.sec.tog')].some((x) => /Settled/.test(x.textContent))");
   const SETTLED = `({ clock: !!document.querySelector('#sec-settled .ahc'), rows: document.querySelectorAll('#sec-settled [data-id]').length })`;
   await evaluate(`[...document.querySelectorAll('.sec.tog')].find((x) => /Settled/.test(x.textContent))?.click()`);
-  await waitFor(`${SETTLED}.clock && ${SETTLED}.rows > 0`, { soft: true });
+  await waitFor(`${SETTLED}.rows > 0`, { soft: true });
   const a = await evaluate(SETTLED);
-  check(a.clock && a.rows > 0, `V0.48 settled: opened from its header without a clock (${JSON.stringify(a)})`);
+  check(!a.clock && a.rows > 0, `V0.48 settled: opened from its header should have no auto-hide clock (${JSON.stringify(a)})`);
   await evaluate(`[...document.querySelectorAll('.rail .ri')].find((x) => /Settled/.test(x.textContent))?.click()`);
-  await waitFor(`!${SETTLED}.clock && ${SETTLED}.rows > 0`, { soft: true });
+  await waitFor(`${SETTLED}.rows > 0`, { soft: true });
   const b = await evaluate(SETTLED);
-  check(!b.clock && b.rows > 0, `V0.48 settled: chosen in the rail it still runs down (${JSON.stringify(b)})`);
+  check(!b.clock && b.rows > 0, `V0.48 settled: chosen in the rail stays open without a clock (${JSON.stringify(b)})`);
 } catch (e) {
   failures.push(`V0.48 settled: ${e.message}`);
 }
@@ -6405,10 +6379,10 @@ try {
 }
 });
 
-// V0.196: Snoozed and Settled opened from their header show the clock and fold again after 10 s, on both fronts.
+// V0.ux-inbox-vocabulary-queue: Snoozed and Settled open and close consistently on both fronts without a 10 s auto-hide clock.
 for (const phone of [false, true]) section(`V0.196 auto-close ${phone ? "phone" : "desktop"}`, async (h) => {
   const { send, evaluate, waitFor, navigate, openScreen } = h;
-  const ctx = `V0.196 auto-close ${phone ? "phone" : "desktop"}`;
+  const ctx = `V0.196 fold-consistency ${phone ? "phone" : "desktop"}`;
 try {
   const head = (k) => (phone ? `#m-sec-${k} .m-sec` : `#sec-${k} .sec`);
   if (phone) await openScreen({ url: "?mock=rail" }, 390, 844);
@@ -6418,42 +6392,18 @@ try {
     await navigate(`${origin}/?mock=rail`, `!!document.querySelector(${JSON.stringify(head("settled"))})`);
   }
   const STATE = (k) => `({ expanded: document.querySelector(${JSON.stringify(head(k))})?.getAttribute('aria-expanded'), clock: !!document.querySelector(${JSON.stringify(`${head(k)} .ahc`)}) })`;
-  // The harness reduces motion, which stops the clock; it runs here for the length of the clock's check below, from the
-  // press on, so each clock starts when its section opens.
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
-  // The page's clock at the press: the sections close 10 s after it.
-  const t0 = await evaluate(`(() => { for (const s of ${JSON.stringify([head("snoozed"), head("settled")])}) document.querySelector(s).click(); return Date.now(); })()`);
+  await evaluate(`(() => { for (const s of ${JSON.stringify([head("snoozed"), head("settled")])}) document.querySelector(s).click(); })()`);
   for (const k of ["snoozed", "settled"]) {
-    await waitFor(`${STATE(k)}.clock`, { soft: true });
+    await waitFor(`${STATE(k)}.expanded === 'true'`, { soft: true });
     const a = await evaluate(STATE(k));
-    check(a.expanded === "true" && a.clock, `${ctx}: ${k} opened without its clock (${JSON.stringify(a)})`);
+    check(a.expanded === "true" && !a.clock, `${ctx}: ${k} opened with a stale auto-hide clock (${JSON.stringify(a)})`);
   }
-  // V0.autoclose-clock: the clock shows the time left: a re-render that does not restart it (another section folds and opens again)
-  // leaves the pie where the deadline puts it, not drained by the time already gone. Each clock's end is read on the
-  // page's own clock (its start on the animation timeline plus its length, as wall time), not against the harness's
-  // wall time, which a loaded machine stretches.
-  const CLOCK = (k) => `(() => {
-    const a = document.querySelector(${JSON.stringify(`${head(k)} .ahc`)})?.getAnimations()[0];
-    return a && a.startTime !== null ? { ran: a.currentTime, ends: Math.round(performance.timeOrigin + a.startTime + a.effect.getComputedTiming().endTime) } : null;
-  })()`;
-  // Let both clocks run 3 s by their own animations, so that one restarted or rescaled by the re-render below would end
-  // seconds after the deadline.
-  await waitFor(`(${CLOCK("snoozed")})?.ran >= 3000 && (${CLOCK("settled")})?.ran >= 3000`, { soft: true });
-  await evaluate(`(async () => {
-    const h = document.querySelector(${JSON.stringify(head("seen"))});
-    h?.click(); await new Promise((r) => requestAnimationFrame(r)); h?.click(); await new Promise((r) => requestAnimationFrame(r));
-  })()`);
+  await evaluate(`(() => { for (const s of ${JSON.stringify([head("snoozed"), head("settled")])}) document.querySelector(s).click(); })()`);
   for (const k of ["snoozed", "settled"]) {
-    const c = await evaluate(CLOCK(k));
-    check(c && c.ran >= 3000 && Math.abs(c.ends - (t0 + 10_000)) < 800, `${ctx}: ${k}'s clock ends ${c ? c.ends - (t0 + 10_000) : "?"} ms after the section closes (${JSON.stringify(c)})`);
+    await waitFor(`${STATE(k)}.expanded === 'false'`, { soft: true });
+    const a = await evaluate(STATE(k));
+    check(a.expanded === "false" && !a.clock, `${ctx}: ${k} did not fold back on toggle (${JSON.stringify(a)})`);
   }
-  await send("Emulation.setEmulatedMedia", { features: [] });
-  for (const k of ["snoozed", "settled"]) {
-    await waitFor(`${STATE(k)}.expanded === 'false'`, { timeout: 14_000, what: `${k} to close by itself` });
-    check(!(await evaluate(STATE(k))).clock, `${ctx}: ${k} folded with its clock`);
-  }
-  const took = Date.now() - t0;
-  check(took >= 9_500, `${ctx}: closed after ${took} ms, not 10 s`);
 } catch (e) {
   failures.push(`${ctx}: ${e.message}`);
 }
@@ -6653,13 +6603,13 @@ try {
 
   // Phone.
   await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-working [data-mk=reorder-queue]')" }, 390, 844);
-  // V0.lens-quiet, V0.queue-in-moving: the section lens lists the six sections, on one row.
+  // V0.lens-quiet, V0.queue-in-moving, V0.ux-inbox-vocabulary-queue: the section lens lists the five sections, on one row.
   const p = await evaluate(`(async () => ({
     lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name),
     row: Math.round(document.querySelector('.m-lens').getBoundingClientRect().height),
     moving: ${moving("#m-sec-working")},
     wide: document.documentElement.scrollWidth > innerWidth }))()`);
-  check(p.row <= 48 && p.lens.length === 6 && !p.lens.includes("Waiting to run") && ["t_search", "t_pw", "t_nix"].every((x) => p.moving.includes(x)) && !p.wide, `V0.queue-in-moving phone: the strip and the rows (${JSON.stringify(p)})`);
+  check(p.row <= 48 && p.lens.length === 5 && !p.lens.includes("Waiting to run") && ["t_search", "t_pw", "t_nix"].every((x) => p.moving.includes(x)) && !p.wide, `V0.queue-in-moving phone: the strip and the rows (${JSON.stringify(p)})`);
   await evaluate(`document.getElementById('m-sec-working').scrollIntoView()`);
   await tapCenter("#m-sec-working [data-mk=reorder-queue]", "!!document.querySelector('#m-sec-working .sqmv .mv')");
   const r = await evaluate(`({ rows: ${rows("#m-sec-working")}, mv: [...document.querySelectorAll('#m-sec-working .sqmv .mv .xb')].map(b => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), wide: [...document.querySelectorAll('#m-sec-working .sqmv, #m-sec-working .sqmv .xb, #m-sec-working .m-sec, #m-sec-working .m-sbtn')].some(e => e.getBoundingClientRect().right > innerWidth + 0.5) })`);
@@ -7268,23 +7218,34 @@ for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0
     };
   })()`;
   try {
-    // Your move: the card is the list's first needs row.
+    // Your move: on phone, leads with the NextDecision card; on desktop with inbox list open, HomeScreen de-duplicates
+    // redundant NextDecision and HostMeters/Quotas (showing calm status), and reveals NextDecision when the list is hidden (\).
     await go("");
     const n = await evaluate(STATE);
-    const first = await evaluate(phone ? `document.querySelector('.home .st-card')?.dataset.id` : `document.querySelector('#sec-needs [data-id]')?.dataset.id`);
-    check(n.mode === "next" && n.card && n.card === first, `${ctx}: Your move does not lead with the first needs row as a card (${JSON.stringify({ n, first })})`);
-    check(n.lines.length <= 2, `${ctx}: more than two lines under the card (${n.lines.length})`);
-    check(!n.foldOpen && !n.nums, `${ctx}: Today is not folded (${JSON.stringify(n)})`);
-    check(n.focus, `${ctx}: the status screen took the focus`);
-    check(!n.overflow, `${ctx}: the status screen scrolls sideways`);
     if (phone) {
+      const first = await evaluate(`document.querySelector('.home .st-card')?.dataset.id`);
+      check(n.mode === "next" && n.card && n.card === first, `${ctx}: Your move does not lead with the first needs row as a card (${JSON.stringify({ n, first })})`);
+      check(n.lines.length <= 2, `${ctx}: more than two lines under the card (${n.lines.length})`);
+      check(!n.foldOpen && !n.nums, `${ctx}: Today is not folded (${JSON.stringify(n)})`);
+      check(n.focus && !n.overflow, `${ctx}: the status screen took focus or scrolls sideways`);
       check(n.goH >= 44 && n.lines.every((x) => x >= 44), `${ctx}: a target is under 44 px (${JSON.stringify(n)})`);
       check(!/Enter/.test(n.goText), `${ctx}: the phone names a key (${n.goText})`);
     } else {
-      check(/Enter/.test(n.goText), `${ctx}: the card's button names no key (${n.goText})`);
+      const dedup = await evaluate(`({ hosts: !!document.querySelector('.home .st-hosts'), qs: !!document.querySelector('.home .st-qs'), keys: !!document.querySelector('.home .st-keys') })`);
+      check(n.mode === "next" && !n.card && /\d+ in Your move/.test(n.clear ?? "") && !dedup.hosts && !dedup.qs && dedup.keys, `${ctx}: Desktop HomeScreen with inbox open should de-duplicate NextDecision and meters (${JSON.stringify({ n, dedup })})`);
+      check(!n.foldOpen && !n.nums && n.focus && !n.overflow, `${ctx}: calm desktop HomeScreen layout (${JSON.stringify(n)})`);
+      // Hide the inbox list (\): NextDecision and HostMeters/Quotas appear, and Enter opens the card's thread.
+      const first = await evaluate(`document.querySelector('#sec-needs [data-id]')?.dataset.id`);
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "\\", code: "Backslash", text: "\\" });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "\\", code: "Backslash" });
+      await waitFor(`!!document.querySelector('.home .st-card')`, { what: "NextDecision when inbox list is hidden" });
+      const nh = await evaluate(STATE);
+      check(nh.mode === "next" && nh.card === first && /Enter/.test(nh.goText) && nh.lines.length <= 2, `${ctx}: hiding inbox list does not show NextDecision (${JSON.stringify({ nh, first })})`);
       await key("Enter");
-      await waitFor(`new URLSearchParams(location.search).get('open') === ${JSON.stringify(n.card)}`, { soft: true });
-      check((await evaluate(`new URLSearchParams(location.search).get('open')`)) === n.card, `${ctx}: Enter does not open the card's thread`);
+      await waitFor(`new URLSearchParams(location.search).get('open') === ${JSON.stringify(nh.card)}`, { soft: true });
+      check((await evaluate(`new URLSearchParams(location.search).get('open')`)) === nh.card, `${ctx}: Enter does not open the card's thread`);
+      // Restore list preference so subsequent desktop sections see the list open.
+      await evaluate(`localStorage.removeItem('fyr.list')`);
     }
     // All clear.
     await go("&calm=1");
@@ -7403,10 +7364,10 @@ try {
   await click(seg("desk"), `!localStorage.getItem('fyr.hostsOff')`);
   const ended = await evaluate(STATE);
   check(ended.stored === null && ended.hosts.every((c) => c.on) && ended.rows === two.rows, `${ctx}: the only host on did not end the host filter (${JSON.stringify({ stored: ended.stored, hosts: ended.hosts, rows: ended.rows })})`);
-  // 4. desk off, then fold Needs and Unread (host-b's threads are there, V0.189): desk stays off; the empty state; Clear filter.
+  // 4. desk off, then fold Needs and Finished (host-b's threads are there): desk stays off; the empty state; Clear filter.
   await click(seg("desk"), `localStorage.getItem('fyr.hostsOff') === '["F7QK-2M9X-AB34-CD56"]'`);
   await click(secHead("needs"), "true");
-  await click(secHead("unread"), `!!document.querySelector(${JSON.stringify(phone ? ".m-fempty" : ".fempty")})`);
+  await click(secHead("seen"), `!!document.querySelector(${JSON.stringify(phone ? ".m-fempty" : ".fempty")})`);
   const folded = await evaluate(STATE);
   check(folded.hosts.some((c) => c.name === "desk" && !c.on), `${ctx}: the host turned off after the other host's threads were folded away (${JSON.stringify(folded.hosts)})`);
   check(/^No threads in view with desk hidden\.\s*\d+ more in folded sections?\.\s*Clear filter$/.test(folded.empty ?? ""), `${ctx}: the empty state "${folded.empty}"`);

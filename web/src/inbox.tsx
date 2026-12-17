@@ -9,7 +9,7 @@ import type { FilterView } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
-import { DESKTOP_LOOK, NeedsRowBody, OneRowBody } from "./row-ui.tsx";
+import { DESKTOP_LOOK, ThreadRow, type RowDensity } from "./row-ui.tsx";
 import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { type Guest, type GuestWhy } from "./selection.ts";
@@ -93,7 +93,7 @@ export function Rail(p: RailProps) {
       {/* V0.141: the load is the rail's middle, its own scroll area; the sections above and controls below keep their size. */}
       {p.profiles && (
         <div class="rmid">
-          <LoadRail />
+          <LoadRail profiles={p.profiles} />
         </div>
       )}
       {p.extra && <div class="railx">{p.extra}</div>}
@@ -134,22 +134,19 @@ export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
 interface RowProps {
   t: Thread;
   now: number;
+  density: RowDensity;
   sel: boolean;
   picked: boolean;
   guest?: GuestWhy;
   onOpen(id: string): void;
 }
 
-function rowAttrs({ t, sel, onOpen }: RowProps) {
+function rowAttrs({ t, sel, onOpen }: Pick<RowProps, "t" | "sel" | "onOpen">) {
   return { "data-id": t.id, "data-mk": `row:${t.id}`, "data-sec": t.attention.section, onClick: () => onOpen(t.id), role: "option", "aria-selected": sel };
 }
 
-const NeedsRow = memo(function NeedsRow(p: RowProps) {
-  return <NeedsRowBody t={p.t} now={p.now} look={DESKTOP_LOOK} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
-});
-
-const OneRow = memo(function OneRow(p: RowProps) {
-  return <OneRowBody t={p.t} now={p.now} look={DESKTOP_LOOK} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
+const DeskRow = memo(function DeskRow(p: RowProps) {
+  return <ThreadRow t={p.t} now={p.now} look={DESKTOP_LOOK} density={p.density} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
 });
 
 const PLUS = (
@@ -161,9 +158,6 @@ const PLUS = (
 interface InboxProps {
   /** V0.184: the handle on the list's edge (the desktop's; see app.tsx) */
   resizer?: ComponentChildren;
-  /** V0.48, V0.196: sections that close by themselves, with their deadline (ms) */
-  autoHideAt?: Partial<Record<SectionKey, number>>;
-  onSectionActivity?(k: SectionKey): void;
   /** what the filters let through: the counts */
   sec: Sections;
   /** V0.192: the rows: `sec`, with the current thread in its place when the filters hide it */
@@ -180,8 +174,8 @@ interface InboxProps {
   onQuery(q: string): void;
   onClick(id: string): void;
   onToggle(k: SectionKey): void;
-  /** V0.settle-subgroup: the Your move -> Settle sub-group header's "Settle all" */
-  onSettleAll?(ids: string[]): unknown;
+  /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle and Finished */
+  onSettleAll?(ids: string[], sweep?: boolean): unknown;
   onExpand(k: SectionKey): void;
   onNew(): void;
   onFocusZone(): void;
@@ -246,28 +240,25 @@ export function Inbox(p: InboxProps) {
           now={p.now}
           open={p.open}
           expanded={p.expanded}
-          autoHideAt={p.autoHideAt}
           onToggle={p.onToggle}
           onExpand={p.onExpand}
-          onSectionActivity={p.onSectionActivity}
           onSettleAll={p.onSettleAll}
           onOpenThread={p.onClick}
-          renderRow={(t, { needs, queue: a }) =>
+          renderRow={(t, { density, queue: a }) =>
             a ? (
-              <OneRowBody
+              <ThreadRow
                 key={t.id}
                 t={t}
                 now={p.now}
                 look={DESKTOP_LOOK}
+                density="compact"
                 lead={a.lead}
                 guest={why(t)}
                 extra={`${p.selected === t.id ? " sel" : ""}${p.picked.has(t.id) ? " picked" : ""}${a.attrs.class ? " " + a.attrs.class : ""}`}
-                attrs={{ ...rowAttrs({ t, now: p.now, sel: p.selected === t.id, picked: p.picked.has(t.id), onOpen }), ref: a.attrs.ref }}
+                attrs={{ ...rowAttrs({ t, sel: p.selected === t.id, onOpen }), ref: a.attrs.ref }}
               />
-            ) : needs ? (
-              <NeedsRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
             ) : (
-              <OneRow key={t.id} t={t} now={p.now} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
+              <DeskRow key={t.id} t={t} now={p.now} density={density} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
             )
           }
         />

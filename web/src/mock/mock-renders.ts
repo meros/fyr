@@ -5,8 +5,8 @@ import { options } from "preact";
 
 type Counts = { total: number; rows: number; byName: Record<string, number> };
 
-// Matched by displayName set on NeedsRowBody / OneRowBody in row-ui.tsx (survives minification without a runtime import cycle).
-const ROW_NAMES = new Set(["NeedsRowBody", "OneRowBody"]);
+// Matched by displayName set on ThreadRow in row-ui.tsx (survives minification without a runtime import cycle).
+const ROW_NAMES = new Set(["ThreadRow"]);
 
 export function installRenderCount(): void {
   let c: Counts = { total: 0, rows: 0, byName: {} };

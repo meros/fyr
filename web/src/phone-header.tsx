@@ -12,7 +12,6 @@ import type { CardState } from "./question.ts";
 import type { Nav } from "./nav.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
 import type { FilterView } from "./filters.ts";
-import type { HideAt } from "./inbox-autohide.ts";
 import type { Guest } from "./selection.ts";
 import type { PushStatus } from "./push.ts";
 import type { AnswerMove } from "./arrived.ts";
@@ -65,9 +64,6 @@ export interface PhoneList {
   toggleSection(k: SectionKey): void;
   /** V0.186: the section named in the strip: it opens and stays open. */
   nameSection(k: SectionKey): void;
-  /** V0.196: the sections that close by themselves, with their deadline (ms) */
-  hideAt: HideAt;
-  sectionUsed(k: SectionKey): void;
   expanded: Partial<Record<SectionKey, boolean>>;
   onExpand(k: SectionKey): void;
   picked: Set<string>;
@@ -90,8 +86,8 @@ export interface PhoneDevice {
  *  or snooze the host took (V0.app-shell-tidy), Mark unseen restarts the seen timer, and New starts a thread. Every
  *  other command is `commands.run`. */
 export interface PhoneActions {
-  /** `unreadKept`: the unread threads a Select all left out, for the toast (V0.189) */
-  settle(ids: string[], bulk?: boolean, unreadKept?: number): unknown;
+  /** `unreadKept`: the unread threads a Select all left out, for the toast (V0.189); `sweep`: exclude unread rows (Finished Settle all) */
+  settle(ids: string[], bulk?: boolean, unreadKept?: number, sweep?: boolean): unknown;
   /** V0.203: arms "settle when done", or cancels it when armed */
   settleWhenDone(id: string): void;
   archive(ids: string[]): void;

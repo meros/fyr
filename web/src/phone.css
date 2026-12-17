@@ -58,6 +58,7 @@
 .m-sec .n{font:var(--tm-meta);font-variant-numeric:tabular-nums;flex:none}
 .m-sec .h{margin-left:auto;font-size:var(--fs-12);max-width:62%}
 .m-sec.hasbtn{height:56px}
+.m-sec .m-sbtn,.ngh .m-sbtn{margin-left:auto}
 .m-sbtn:not(.ui-btn){margin-left:auto;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--ui-btn-radius);display:grid;place-items:center;font:var(--tm-meta-strong);color:var(--ink)}
 /* V0.row-calm: in a section header the button keeps its 44 px touch height but draws 30 px, so it fits inside the header's band */
 .m-sec .m-sbtn:not(.ui-btn){position:relative;isolation:isolate;border:0;background:none;padding:0 14px;margin-right:4px}
@@ -517,7 +518,6 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-lsheet .mlsn small{font:var(--tm-meta);color:var(--ink-muted)}
 .m-lsheet .mls.off .mlsn small{color:var(--ink-muted)}
 .m-lsheet .mlsl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font:var(--tm-meta);color:var(--ink-muted);overflow-wrap:anywhere}
-.m-lsheet .mlsl li.und{color:var(--beam-ink)}
 /* V0.176: the leftover strip's buttons under the text (touch: 44 px), as the undeclared strip's */
 .m-thread .lftb{padding:8px 16px;flex-wrap:wrap;font-size:var(--fs-13);line-height:18px}
 .m-thread .lftb-a{flex:1 1 100%}
@@ -634,6 +634,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 
 /* V0.phone-ergonomics: 44 px touch-target overrides for shared components (kept in phone.css to avoid changes.css/cards.css churn) */
 .m-app .rw .rneed .btn{min-height:44px}
+.m-app .one .rneed .btn{min-height:44px}
 .m-app .m-screen .lv .lv-h{min-height:44px}
 .m-app .vw-zoom .fz-reset{height:44px;min-height:44px;line-height:42px}
 @media (pointer:coarse){body .vw-zoom .fz-reset{height:44px;min-height:44px;line-height:42px}}

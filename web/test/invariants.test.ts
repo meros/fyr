@@ -42,7 +42,7 @@ test("Fix it starts a thread in the Fyr checkout; without one the card says so a
 test("Settings lists each invariant with its last violation and count", () => {
   const rows = invariantRows(host("desk", { cards: [card], stats }), NOW);
   assert.deepEqual(rows.map((r) => [r.id, r.open]), [["thaw-into-critical", true], ["probe-silent", false]]);
-  assert.match(rows[0].desc, /^2 times · last .+, 12 min ago · in Needs you$/);
+  assert.match(rows[0].desc, /^2 times · last .+, 12 min ago · in Your move$/);
   assert.equal(rows[1].desc, "never broken");
   assert.deepEqual(invariantRows(host("old"), NOW), []);
 });

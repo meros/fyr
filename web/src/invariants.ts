@@ -68,6 +68,6 @@ export function invariantRows(h: HostLoad, now: number, kind?: "load" | "thread"
       kind: kindOf(s),
       text: s.text,
       open: open.has(s.id),
-      desc: s.count && s.last ? `${s.count === 1 ? "once" : `${s.count} times`} · last ${whenLabel(s.last, now)}, ${relTime(s.last, now)} ago${open.has(s.id) ? " · in Needs you" : ""}` : "never broken",
+      desc: s.count && s.last ? `${s.count === 1 ? "once" : `${s.count} times`} · last ${whenLabel(s.last, now)}, ${relTime(s.last, now)} ago${open.has(s.id) ? " · in Your move" : ""}` : "never broken",
     }));
 }

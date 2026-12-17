@@ -466,7 +466,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlsh{display:flex;flex-direction:column;gap:2px;padding:4px 16px 8px;font:var(--t-copy);color:var(--ink-muted)}
 .tlsh b{font:var(--tm-strong);color:var(--ink)}
 /* V0.heavy-queue: the thread header's heavy-job chip and its card; the host's queue list in the load card and sheet */
-.hqc{display:inline-flex;align-items:center;max-width:260px;min-width:0;flex:0 1 auto;height:28px;padding:0 10px;margin-top:-1px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:var(--raised);color:var(--ink-muted);font:var(--t-meta-strong);cursor:pointer;white-space:nowrap}
+.hqc{display:inline-flex;align-items:center;max-width:260px;min-width:0;flex:0 1 auto;height:24px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-pill);background:var(--raised);color:var(--ink-muted);font:var(--t-meta-strong);cursor:pointer;white-space:nowrap}
 .hqc:hover,.hqc[aria-expanded="true"]{background:var(--select)}
 .hqc.hq-held,.hqc.hq-killed,.hqc.hq-paused{color:var(--beam-ink);border-color:var(--beam-mark)}
 .hqc.phone{height:28px;max-width:100%;font-size:var(--fs-13)}
@@ -481,17 +481,41 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .hq{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .hq-h{font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:var(--ls-caps);margin-bottom:4px}
 .hq-l{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
-.hq-r{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:start;font:var(--t-meta)}
+.hq-r{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 8px;align-items:start;font:var(--t-meta)}
 .hq-n{color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .hq-b{display:flex;flex-direction:column;min-width:0}
 .hq-t{color:var(--ink);font-weight:600}
 .hq-f{font-weight:400;color:var(--beam-ink)}
 .hq-s{color:var(--ink-muted)}
 .hq-w{color:var(--ink-muted)}
+.hq-ctrls{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
+.hq-ord{display:inline-flex;gap:4px;align-items:center}
+.hq-mv{min-width:24px;padding:0 6px}
 .hq-r.hq-held .hq-s,.hq-r.hq-killed .hq-s,.hq-r.hq-paused .hq-s{color:var(--beam-ink)}
+/* V0.ux-inbox-vocabulary-queue: unified interactive host popover (desktop) & sheet (phone) */
+.lcpop:has(.hpop){width:380px}
+.hpop{display:flex;flex-direction:column;gap:8px;min-width:0}
+.hpop .mls{display:flex;flex-direction:column;gap:6px}
+.hpsec{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.hpsec-h{display:flex;align-items:center;gap:6px;font:var(--t-caps);color:var(--ink-muted);text-transform:uppercase;letter-spacing:var(--ls-caps)}
+.hpsec-c{margin-left:auto}
+.hpund-l,.hplft-l{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.hpund-b{display:flex;align-items:center;width:100%;min-height:28px;padding:4px 8px;border-radius:var(--ui-radius-xs);font:var(--t-meta);color:var(--ink);text-align:left;cursor:pointer}
+.hpund-b:hover{background:var(--select)}
+.hplft-r{display:flex;align-items:center;gap:8px;min-width:0}
+.hplft-b{flex:1;min-width:0;display:flex;flex-direction:column}
+.hplft-t{font:var(--t-meta-strong);color:var(--ink);text-align:left}
+button.hplft-t{cursor:pointer}
+button.hplft-t:hover{text-decoration:underline}
+.hplft-d{font:var(--t-note);color:var(--ink-muted)}
+.hplft-a{display:flex;gap:4px;flex:none;align-items:center}
+.hplft-more{align-self:flex-start}
 .m-lsheet .hq-r{grid-template-columns:28px minmax(0,1fr);font-size:var(--fs-14);line-height:19px}
-.m-lsheet .hq-r .hq-acts{grid-column:2}
-.m-lsheet .hq-acts .btn{min-height:44px;padding:0 16px}
+.m-lsheet .hq-r .hq-acts,.m-lsheet .hq-r .hq-ctrls{grid-column:2}
+.m-lsheet .hq-acts .btn,.m-lsheet .hq-ord .btn{min-height:44px;padding:0 16px}
+.m-lsheet .hpund-b{min-height:44px;font-size:var(--fs-14);line-height:20px}
+.m-lsheet .hplft-a .btn,.m-lsheet .hplft-more{min-height:44px;padding:0 14px}
+.m-lsheet .lcf{margin:4px 0 0;font:var(--tm-caption);color:var(--ink-muted)}
 /* V0.decline-reason: a merge card's Merge, Not yet and Change…; Change… opens one line under them */
 .ui-opt-grid.grid4.chg3{grid-template-columns:1fr 1fr 1fr}
 .decl-chg{display:flex;gap:8px;align-items:center;margin-top:8px;min-width:0}

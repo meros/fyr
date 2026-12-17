@@ -57,7 +57,7 @@ test("V0.queue-in-moving: a queued thread is in Moving without you from any sect
     "by arrival, as every Moving row, not by the queue",
   );
   assert.deepEqual(
-    sec.unread.map((t) => t.id),
+    sec.seen.map((t) => t.id),
     ["t_x"],
   );
   assert.deepEqual(
@@ -66,7 +66,7 @@ test("V0.queue-in-moving: a queued thread is in Moving without you from any sect
   );
   assert.deepEqual(
     SECTIONS.map((s) => s.key),
-    ["needs", "unread", "seen", "working", "snoozed", "settled"],
+    ["needs", "seen", "working", "snoozed", "settled"],
     "no queue section",
   );
   assert.deepEqual(flatOrder(sec), ["t_n", "t_x", "t_w", "t_a", "t_b"]);

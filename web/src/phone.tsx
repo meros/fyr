@@ -52,7 +52,6 @@ import { useSettingsEntry } from "./settings/settings-entry.tsx";
 import { FilterEmpty, ScopeFilterBar } from "./scope-filter-ui.tsx";
 import { InboxSections } from "./inbox-sections.tsx";
 import { SectionLens } from "./lens-ui.tsx";
-import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { arrive } from "./arrived.ts";
 import { offlineLine } from "./hosts.ts";
@@ -213,13 +212,6 @@ function MInbox(p: PhoneProps) {
     if (!el) return;
     const tops = SECTIONS.filter((s) => document.getElementById(`m-sec-${s.key}`)).map((s) => ({ key: s.key, top: document.getElementById(`m-sec-${s.key}`)!.offsetTop - el.offsetTop }));
     setActive(activeSection(tops, el.scrollTop));
-    // V0.196: a touch screen has no pointing, and a drag turns into a scroll: scrolling a closing section is using it.
-    const box = el.getBoundingClientRect();
-    for (const k of AUTO_HIDE_SECTIONS) {
-      if (p.list.hideAt[k] === undefined) continue;
-      const r = document.getElementById(`m-sec-${k}`)?.getBoundingClientRect();
-      if (r && r.top < box.bottom && r.bottom > box.top) p.list.sectionUsed(k);
-    }
   };
 
   const jump = (k: SectionKey) => {
@@ -360,20 +352,18 @@ function MInbox(p: PhoneProps) {
           now={p.now}
           open={p.list.sectionOpen}
           expanded={p.list.expanded}
-          autoHideAt={p.list.hideAt}
           selecting={p.list.selecting}
           onToggle={p.list.toggleSection}
           onExpand={p.list.onExpand}
-          onSectionActivity={p.list.sectionUsed}
-          onSettleAll={(ids) => p.actions.settle(ids, true)}
+          onSettleAll={(ids, sweep) => p.actions.settle(ids, true, undefined, sweep)}
           onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })}
-          renderRow={(t, { needs, queue: a }) =>
+          renderRow={(t, { density, queue: a }) =>
             a ? (
               <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
-                <MRow t={t} {...mrowProps(p, live, t)} needs={false} lead={a.lead} />
+                <MRow t={t} {...mrowProps(p, live, t)} density="compact" lead={a.lead} />
               </div>
             ) : (
-              <MRow key={t.id} t={t} {...mrowProps(p, live, t)} needs={needs} />
+              <MRow key={t.id} t={t} {...mrowProps(p, live, t)} density={density} />
             )
           }
         />
@@ -447,7 +437,7 @@ function MSearch(p: PhoneProps) {
         {needle && hits.length === 0 && !quietHits && <div class="m-empty">No title or project has “{q.trim()}”.</div>}
         {!needle && <div class="m-empty">Find a thread by its title, project or PR number, or describe it and ask AI.</div>}
         {hits.map((t) => (
-          <MRow key={t.id} t={t} {...mrowProps(p, live, t)} needs={false} />
+          <MRow key={t.id} t={t} {...mrowProps(p, live, t)} density="compact" />
         ))}
       </div>
     </div>

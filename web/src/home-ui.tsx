@@ -32,6 +32,9 @@ interface HomeProps {
   /** the browser's link to Fyr: offline turns the screen to Host unreachable */
   conn: Conn;
   phone?: boolean;
+  /** Decision 0049 (Pillar 3.2): on Desktop while the inbox list is open (`listOn === true`), drop the redundant
+   *  NextDecision top-3 list and SystemStrip HostMeters/Quotas (already visible in the adjacent Inbox and Rail). */
+  listOn?: boolean;
   onOpen(id: string): void;
   /** go to Your move in the list */
   onAllNeeds(): void;
@@ -70,6 +73,7 @@ export function HomeScreen(p: HomeProps) {
   }
   const mode = homeMode({ conn: p.conn, hosts: p.hosts, needs: needs.length });
   const down = mode === "off" ? [] : partlyDown(p.hosts);
+  const dedup = !p.phone && !!p.listOn;
   return (
     <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status" data-mode={mode}>
       <div class="st-body">
@@ -79,8 +83,15 @@ export function HomeScreen(p: HomeProps) {
           </p>
         </header>
         {mode === "off" && <Unreachable text={offLine({ conn: p.conn, hosts: p.hosts })} />}
-        {mode === "next" && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} phone={p.phone} onOpen={p.onOpen} onAll={p.onAllNeeds} />}
-        {mode === "clear" && <AllClear line={clearLine(running.length, wake?.text ?? null)} moving={running} onOpen={p.onOpen} />}
+        {mode === "next" && !dedup && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} phone={p.phone} onOpen={p.onOpen} onAll={p.onAllNeeds} />}
+        {(mode === "clear" || (mode === "next" && dedup)) && (
+          <AllClear
+            heading={needs.length ? `${needs.length} in Your move` : "Nothing needs you"}
+            line={clearLine(running.length, wake?.text ?? null)}
+            moving={running}
+            onOpen={p.onOpen}
+          />
+        )}
         {down.length > 0 && (
           <p class="st-down" role="status">
             <StateIcon state="failed" size={14} />
@@ -92,7 +103,7 @@ export function HomeScreen(p: HomeProps) {
           {todayOpen && <TodayBlocks byId={byId} projects={p.projects} now={p.now} phone={p.phone} onOpen={p.onOpen} />}
         </details>
       </div>
-      <SystemStrip hosts={p.hosts} profiles={p.profiles} keys={p.keys} />
+      <SystemStrip hosts={p.hosts} profiles={p.profiles} keys={p.keys} hideMeters={dedup} />
     </div>
   );
 }
@@ -153,14 +164,14 @@ function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[
   );
 }
 
-/** V0.home-next-decision: nothing needs the owner, and that is the screen's news: a harbour at rest, the line that says
- *  what still moves and when the next one wakes, and a still strip with a segment per moving thread (ink-muted, no
- *  motion: it is a count, not a progress bar). */
-function AllClear({ line, moving, onOpen }: { line: string; moving: Thread[]; onOpen(id: string): void }) {
+/** V0.home-next-decision, V0.ux-inbox-vocabulary-queue: calm harbour status: "Nothing needs you" when clear (or
+ *  "N in Your move" on Desktop when the inbox list is open beside it), one line for moving threads and next wake, and
+ *  a still strip with a segment per moving thread. */
+function AllClear({ heading = "Nothing needs you", line, moving, onOpen }: { heading?: string; line: string; moving: Thread[]; onOpen(id: string): void }) {
   return (
-    <section class="st-clear" aria-label="All clear">
+    <section class="st-clear" aria-label={heading === "Nothing needs you" ? "All clear" : "Status summary"}>
       <Harbour />
-      <h2 class="st-ch">Nothing needs you</h2>
+      <h2 class="st-ch">{heading}</h2>
       <p class="st-cl">{line}</p>
       {moving.length > 0 && (
         <div class="st-strip" aria-label={`${moving.length} moving`}>
@@ -367,11 +378,39 @@ function Num({ n, label, sub }: { n: number; label: string; sub?: string }) {
 
 
 /** The machines and the quotas, at the foot: each host's two meters (as on the rail and the phone's strip) and every
- *  provider's quota line; the desktop adds its keys. */
-function SystemStrip({ hosts, profiles, keys }: { hosts: HostInfo[]; profiles: HostProfiles; keys?: [string, string][] }) {
+ *  provider's quota line; the desktop adds its keys. When `hideMeters` is true (Desktop with inbox list + rail open),
+ *  redundant host meters and quotas are omitted, leaving only quiet version & key hints. */
+function SystemStrip({ hosts, profiles, keys, hideMeters }: { hosts: HostInfo[]; profiles: HostProfiles; keys?: [string, string][]; hideMeters?: boolean }) {
+  const versions = hostVersions(hosts); // V0.versioned-releases
+  if (hideMeters) {
+    if (!versions.length && !keys?.length) return null;
+    return (
+      <footer class="st-sys" aria-label="Host info and keys">
+        <div class="st-sysr st-meta2">
+          {versions.map((v) => (
+            <span class="st-ver" key={v}>
+              {v}
+            </span>
+          ))}
+          {keys && keys.length > 0 && (
+            <span class="st-keys">
+              {keys.map(([k, l]) => (
+                <span>
+                  <kbd>{k}</kbd> {l}
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      </footer>
+    );
+  }
+  return <SystemStripFull hosts={hosts} profiles={profiles} keys={keys} versions={versions} />;
+}
+
+function SystemStripFull({ hosts, profiles, keys, versions }: { hosts: HostInfo[]; profiles: HostProfiles; keys?: [string, string][]; versions: string[] }) {
   const strip = stripHosts(useLoad(), hosts);
   const quotas = useQuotas();
-  const versions = hostVersions(hosts); // V0.versioned-releases
   if (!strip.length && !quotas.length && !keys?.length && !versions.length) return null;
   // One host is not named, as on the rail (V0.140).
   const several = strip.length > 1;

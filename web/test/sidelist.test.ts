@@ -19,7 +19,8 @@ test("the list shows by the owner's choice, else by the window width", () => {
   assert.equal(listShown(null, LIST_MIN_WIDTH - 1, true), false, "narrow: hidden by default");
   assert.equal(listShown(true, 800, true), true, "the owner's choice wins");
   assert.equal(listShown(false, 1800, true), false);
-  assert.equal(listShown(false, 1800, false), true, "no thread open: the list is all there is");
+  assert.equal(listShown(null, 800, false), true, "no thread open, no choice yet: the list starts open");
+  assert.equal(listShown(false, 1800, false), false, "owner's explicit hide works on Home too");
 });
 
 // SPEC V0.184: the owner sets the list's width; the window limits what is applied, never what is remembered.

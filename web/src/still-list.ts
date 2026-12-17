@@ -1,17 +1,18 @@
 // V0.207, V0.open-row-glides: the list keeps its place. A stable order (`trackArrivals` and the order in store.ts) keeps
 // a row from moving under the owner; a row that changes state moves at once, the open one too, and glides there; j/k
 // walks from where the open row was (`stillRows`). One implementation for both fronts.
-import { SECTIONS, isPinned, naturalAt, sectionOf, type Arrival, type SectionKey, type Sections } from "./store.ts";
+import { SECTIONS, isPinned, isUnread, naturalAt, sectionOf, type Arrival, type SectionKey, type Sections } from "./store.ts";
 import { needsGroupRank } from "./rows.ts";
 import type { Thread } from "./types.ts";
 
-/** The group whose order is arrival, or null (Seen, Snoozed and Settled keep their own order). A thread the heavy-job
- *  queue holds is in Moving (V0.queue-in-moving), so it keeps its time there while it waits, runs and waits again. */
+/** The group whose order is arrival, or null (seen rows in Finished, Snoozed and Settled keep their own order). A thread
+ *  the heavy-job queue holds is in Moving (V0.queue-in-moving), so it keeps its time there while it waits, runs and waits again. */
 function arrivalKey(t: Thread, queued: ReadonlySet<string>): string | null {
   const k = sectionOf(t);
   if (k === "needs") return `needs:${needsGroupRank(t)}`;
   if (k && queued.has(t.id)) return "working";
-  return k === "working" || k === "unread" ? k : null;
+  if (k === "working") return "working";
+  return isUnread(t) ? "unread" : null;
 }
 
 /** V0.stable-groups (V0.207 kept the Unread time the same way): when each thread came into its group. A thread that
@@ -36,7 +37,7 @@ export interface RowPlace {
   index: number;
 }
 
-const HELD: SectionKey[] = ["needs", "unread", "seen", "working"];
+const HELD: SectionKey[] = ["needs", "seen", "working"];
 
 /** The row's place among the sections, or null. */
 export function placeOf(sec: Sections, id: string | null): RowPlace | null {

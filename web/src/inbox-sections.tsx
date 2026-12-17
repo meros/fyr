@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { QueueOrder, queuedRows, useSlotQueue, type SlotRowArgs } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
-import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, hideUse, sectionHead } from "./row-ui.tsx";
+import { NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, sectionHead, type RowDensity } from "./row-ui.tsx";
 import { SECTIONS, type SectionKey, type Sections } from "./store.ts";
 import { StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
@@ -27,18 +27,15 @@ export interface InboxSectionsProps {
   now: number;
   open: Partial<Record<SectionKey, boolean>>;
   expanded: Partial<Record<SectionKey, boolean>>;
-  /** V0.48, V0.196: sections that close by themselves, with their deadline (ms) */
-  autoHideAt?: Partial<Record<SectionKey, number>>;
   /** phone multi-select mode hides Reorder queue and Settle all */
   selecting?: boolean;
   onToggle(k: SectionKey): void;
   onExpand(k: SectionKey): void;
-  onSectionActivity?(k: SectionKey): void;
-  /** V0.settle-subgroup: Your move -> Settle sub-group header's "Settle all" */
-  onSettleAll?(ids: string[]): unknown;
+  /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle (sweep=false) and Finished (sweep=true) */
+  onSettleAll?(ids: string[], sweep?: boolean): unknown;
   onOpenThread(id: string): void;
   /** Renders one row; `queue` is set while reordering the queue in Moving. */
-  renderRow(t: Thread, ctx: { needs: boolean; queue?: SlotRowArgs }): ComponentChildren;
+  renderRow(t: Thread, ctx: { density: RowDensity; queue?: SlotRowArgs }): ComponentChildren;
 }
 
 export function InboxSections(p: InboxSectionsProps) {
@@ -59,12 +56,13 @@ export function InboxSections(p: InboxSectionsProps) {
   return (
     <>
       {p.rows.pinned.length > 0 && (
-        // V0.104: the pinned threads, above every section and always open; each keeps its section's row shape.
+        // V0.104, V0.ux-inbox-vocabulary-queue: pinned threads sit above every section with uniform compact density;
+        // any Your move action still renders inline via ThreadRow's action slot.
         <Wrap id={`${idPrefix}pinned`}>
           <div class={phone ? "m-sec" : "sec"} data-mk="sec:pinned">
             <SectionTitle label="Pinned" icon={PIN_ICON} n={p.sec.pinned.length} shown={fmt(p.sec.pinned.length)} mk="pinned" />
           </div>
-          {p.rows.pinned.map((t) => p.renderRow(t, { needs: t.attention.section === "needs" }))}
+          {p.rows.pinned.map((t) => p.renderRow(t, { density: "compact" }))}
         </Wrap>
       )}
       {SECTIONS.map((s) => {
@@ -78,22 +76,22 @@ export function InboxSections(p: InboxSectionsProps) {
           queue,
           ordering,
           selecting: p.selecting,
-          autoHideAt: p.autoHideAt,
           now: p.now,
           phone,
         });
+        const showFinishedSettle = s.key === "seen" && v.open && !p.selecting && v.finishedSettle.any && !!p.onSettleAll;
+        const hasBtn = v.reorder || showFinishedSettle;
         return (
-          <Wrap key={s.key} id={`${idPrefix}${s.key}`} {...hideUse(v.hideAt !== undefined, () => p.onSectionActivity?.(s.key))}>
+          <Wrap key={s.key} id={`${idPrefix}${s.key}`}>
             <div
-              class={phone ? `m-sec${v.reorder ? " hasbtn" : ""}` : `sec${v.list.length ? " tog" : ""}`}
+              class={phone ? `m-sec${hasBtn ? " hasbtn" : ""}` : `sec${v.list.length ? " tog" : ""}`}
               data-mk={`sec:${s.key}`}
               {...sectionHead({ n: v.list.length, open: v.open, toggle: () => p.onToggle(s.key) })}
               title={!phone && v.list.length ? (v.open ? "Collapse" : "Expand") : undefined}
             >
               {/* Touch readability: 16 px icon on phone vs 14 px on desktop. */}
               <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={phone ? 16 : 14} />} n={v.list.length} shown={lensCount(s.key, v.list.length, fmt)} open={v.open} attention={s.key === "needs"} mk={s.key} />
-              {v.hideAt !== undefined && <HideClock at={v.hideAt} />}
-              {/* The reorder button takes the hint's room on both fronts so the section's name is not cut. */}
+              {/* Header action button (Reorder queue on Moving, Settle all on Finished) takes the hint slot on both fronts. */}
               {v.reorder ? (
                 <Button
                   size={phone ? "sm" : "xs"}
@@ -108,11 +106,17 @@ export function InboxSections(p: InboxSectionsProps) {
                 >
                   {v.ord ? "Done" : "Reorder queue"}
                 </Button>
+              ) : showFinishedSettle ? (
+                <SettleAllButton
+                  phone={phone}
+                  title={phone ? "Settle seen threads in Finished (keeps unread and pinned)" : "Settle seen threads in Finished (⇧E; keeps unread and pinned)"}
+                  onSettle={() => p.onSettleAll?.(v.finishedSettle.ids, true)}
+                />
               ) : (
                 v.hint && <span class="h ell">{v.hint}</span>
               )}
             </div>
-            {v.ord && <QueueOrder phone={phone} queue={queue} threads={v.inQueue} row={(t, a) => p.renderRow(t, { needs: false, queue: a })} />}
+            {v.ord && <QueueOrder phone={phone} queue={queue} threads={v.inQueue} row={(t, a) => p.renderRow(t, { density: "compact", queue: a })} />}
             {s.key === "needs" && <InvariantCards phone={phone} now={p.now} onOpen={p.onOpenThread} />}
             {v.shown.map((t) =>
               s.key === "needs" ? (
@@ -122,15 +126,15 @@ export function InboxSections(p: InboxSectionsProps) {
                       label={v.heads[t.id]}
                       action={
                         v.heads[t.id] === "Settle" && v.settleOffers.any && p.onSettleAll && !p.selecting ? (
-                          <SettleAllButton phone={phone} onSettle={() => p.onSettleAll?.(v.settleOffers.ids)} />
+                          <SettleAllButton phone={phone} onSettle={() => p.onSettleAll?.(v.settleOffers.ids, false)} />
                         ) : undefined
                       }
                     />
                   )}
-                  {p.renderRow(t, { needs: true })}
+                  {p.renderRow(t, { density: "needs" })}
                 </Fragment>
               ) : (
-                p.renderRow(t, { needs: false })
+                p.renderRow(t, { density: "compact" })
               ),
             )}
             {v.hasMore && (
