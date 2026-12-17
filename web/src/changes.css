@@ -127,13 +127,18 @@
 
 .offrl{padding:0;text-align:left;color:inherit}
 .offout{margin:4px 0 0;max-height:200px;overflow:auto;padding:6px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);font:var(--t-mono-s);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
-/* V0.64: the Changes board */
+/* V0.64, Decision 0049 (Pillar 2.3): the Changes board shares ScopeFilterBar with Inbox. */
 .board{display:flex;flex-direction:column;gap:10px;min-width:0}
 .bdf{display:flex;flex-direction:column;gap:8px}
-.bdchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.bdchips .chip{cursor:pointer}
-.bdchips .chip.on{border-color:var(--pc,var(--harbour));color:var(--pc,var(--harbour))}
-.bdend{display:inline-flex;gap:6px;align-items:center;font:var(--t-meta);color:var(--ink-muted);margin-left:auto}
+.bdf-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.bdf-row .search{flex:1 1 200px;min-width:0}
+.board .frows{border-bottom:0}
+.board .hfrow{margin:0}
+.board.phone .bdf-row .search{flex:1 1 100%;height:44px;min-height:44px}
+.board.phone .bdf-row .pfb{height:44px;min-height:44px;font-size:var(--fs-13)}
+.board.phone .bdchk{min-height:44px} /* touch */
+.bdchk{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.bdend{display:inline-flex;gap:12px;align-items:center;font:var(--t-meta);color:var(--ink-muted);margin-left:auto;flex-wrap:wrap}
 /* V0.board-view: one column on both fronts, Needs you first with its cards, every other stage quiet rows */
 .bdcols{display:flex;flex-direction:column;gap:20px;min-width:0}
 .bdcol{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -165,7 +170,7 @@
 .bdgh{font:var(--t-meta);color:var(--ink-muted)}
 .bdfrom{display:flex;align-items:center;gap:6px;padding:0;min-width:0;font:var(--t-meta);color:var(--ink-muted);text-align:left}
 .bdfrom:hover{color:var(--ink)}
-.bdempty{padding:24px 0;font:var(--t-copy);color:var(--ink-muted)}
+.bdempty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:24px 0;font:var(--t-copy);color:var(--ink-muted)}
 /* V0.98: Untouched for 3 days and Finished since your last visit fold under the columns; Done here under a thread's changes. */
 .bdfold,.chdone{border-top:1px solid var(--line);padding-top:8px;margin-top:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .bdfold summary,.chdone summary{cursor:pointer;font:var(--t-strong);display:flex;gap:6px;align-items:center;list-style:none}

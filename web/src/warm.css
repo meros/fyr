@@ -52,7 +52,7 @@
 .tt{letter-spacing:var(--ls-title)}
 .chip{border-radius:var(--ui-radius-pill)}
 .chip.st,.m-chip.st{border-color:var(--line)}
-.thh .chip:not(.st):not(.pr):not(.peek):not(.tdc),.m-chip:not(.st):not(.prc):not(.tdc){background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.thh .chip:not(.st):not(.pr):not(.tdc),.m-chip:not(.st):not(.prc):not(.tdc){background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 .agp.ph.chip{background:transparent;box-shadow:inset 0 0 0 1px var(--line);--knock:var(--raised)}
 
 /* Conversation: the owner's messages on the right, the agent's replies on the left, one bubble per reply. Its

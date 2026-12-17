@@ -45,7 +45,7 @@ test("keyboard target exemption: Enter and Space yield to native interactive con
   assert.equal(takesActivateKey(bareAnchor, "Enter"), false);
   assert.equal(takesActivateKey(textInput, "Enter"), false);
   assert.equal(takesActivateKey(rowOption, "Enter"), false, "inbox rows keep Enter to open");
-  assert.equal(takesActivateKey(rowOption, " "), false, "inbox rows keep Space to peek");
+  assert.equal(takesActivateKey(rowOption, " "), false);
   assert.equal(takesActivateKey(plainDiv, "Enter"), false);
   assert.equal(takesActivateKey(null, "Enter"), false);
 
@@ -60,18 +60,20 @@ test("ThreadMenu and MoreMenu only swallow keydown propagation while open", () =
   assert.equal(shouldStopMenuKey(true), true, "open menu owns its keys and stops propagation");
 });
 
-test("toast placeKey serializes view id and mode instead of [object Object]", () => {
+test("toast placeKey serializes AppRoute and list visibility instead of [object Object]", () => {
   assert.equal(toastPlaceKey(null, true), "|true");
   assert.equal(toastPlaceKey(null, false), "|false");
-  const a = toastPlaceKey({ id: "t_1", mode: "open" }, true);
-  const b = toastPlaceKey({ id: "t_2", mode: "open" }, true);
-  const c = toastPlaceKey({ id: "t_1", mode: "peek" }, true);
-  const d = toastPlaceKey({ id: "t_1", mode: "open" }, false);
-  assert.equal(a, "t_1:open|true");
+  const a = toastPlaceKey({ kind: "thread", id: "t_1" }, true);
+  const b = toastPlaceKey({ kind: "thread", id: "t_2" }, true);
+  const c = toastPlaceKey({ kind: "changes" }, true);
+  const d = toastPlaceKey({ kind: "thread", id: "t_1" }, false);
+  const e = toastPlaceKey({ kind: "settings", at: { page: "providers" } }, true);
+  assert.equal(a, "thread:t_1|true");
   assert.doesNotMatch(a, /object Object/);
   assert.notEqual(a, b, "switching threads changes placeKey");
-  assert.notEqual(a, c, "changing open/peek changes placeKey");
+  assert.notEqual(a, c, "switching to changes changes placeKey");
   assert.notEqual(a, d, "toggling the list changes placeKey");
+  assert.notEqual(c, e, "switching to settings changes placeKey");
 });
 
 test("still-list-ui wash uses --beam-wash strictly for Needs you and --select for neutral sections", () => {

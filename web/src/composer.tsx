@@ -204,10 +204,10 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
           onKeyDown={(e) => c.onKeyDown(e, true)}
         />
         {answer && !c.sendReason && <span class="hint">{mod("⏎")} queue</span>}
-        {/* Stop stands beside Send while a run goes on: the desktop has the width, and Esc is its key. */}
+        {/* Stop stands beside Send while a run goes on: focused, Esc also stops the run. */}
         {t.running && (
-          <button class={`btn${c.stopping ? " busy" : ""}`} disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run (Esc)"} onClick={() => onInterrupt("composer")}>
-            {c.stopping ? "Stopping…" : <>Stop <kbd>Esc</kbd></>}
+          <button class={`btn${c.stopping ? " busy" : ""}`} data-stop="" disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run"} onClick={() => onInterrupt("composer")}>
+            {c.stopping ? "Stopping…" : "Stop"}
           </button>
         )}
         {answer ? (

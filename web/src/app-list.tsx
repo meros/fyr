@@ -18,8 +18,8 @@ import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import { type SendArgs } from "./composer.tsx";
 
-export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | "setLastOpen" | "view" | "sel" | "setZone" | "sectionOpen" | "setSectionOpen" | "setExpanded" | "phone" | "cmds" | "limits" | "listed" | "rows" | "sec" | "guest" | "order"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
-  const { store, setLastOpen, view, sel, setZone, sectionOpen, setSectionOpen, setExpanded, phone, cmds, limits, listed, rows, sec, guest, order, openThread } = c;
+export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | "route" | "setLastOpen" | "sel" | "setZone" | "sectionOpen" | "setSectionOpen" | "setExpanded" | "phone" | "cmds" | "limits" | "listed" | "rows" | "sec" | "guest" | "order"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
+  const { store, route, setLastOpen, sel, setZone, sectionOpen, setSectionOpen, setExpanded, phone, cmds, limits, listed, rows, sec, guest, order, openThread } = c;
   // ---- the thread list (V0.40): hideable, hidden by default in a narrow window ----
   const [listPrefState, setListPrefState] = useState<boolean | null>(() => listPref());
   const [winW, setWinW] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1440));
@@ -28,7 +28,7 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
-  const listOn = listShown(listPrefState, winW, !!view);
+  const listOn = listShown(listPrefState, winW, route.kind !== "home");
   const toggleList = () => {
     setListPrefState(!listOn);
     setListPref(!listOn);
@@ -89,21 +89,20 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     document.getElementById(`sec-${k}`)?.scrollIntoView({ block: "start" });
     if (first) {
       // V0.109: the row g1–g5 marks is the open thread.
-      if (view) openThread(first.id, view.mode);
+      if (route.kind === "thread") openThread(first.id);
       else setLastOpen(first.id);
       setZone("list");
     }
   };
 
-  // V0.109, V0.186: the open thread's row is drawn when its section is open: a cut section shows all, also when the row
-  // moves there. A folded section stays folded, whatever opened the thread, and draws that row alone (V0.192). A row
-  // that search hides stays hidden, and no row is marked; one the filters hide is added to `rows` (V0.192).
-  const openSection = view && store.threads[view.id] ? sectionOf(store.threads[view.id]) : null;
+  // V0.109, V0.186: the open thread's row is drawn when its section is open.
+  const openId = route.kind === "thread" ? route.id : null;
+  const openSection = openId && store.threads[openId] ? sectionOf(store.threads[openId]) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- expands the open thread's section only when the open thread, the open section or whether it is listed changes; on every rows update it would re-expand a section the owner folded */
   useEffect(() => {
-    const k = cutSection(rows, view?.id ?? null, limits);
+    const k = cutSection(rows, openId, limits);
     if (k) (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })));
-  }, [view?.id, openSection, !!(view && listed[view.id]), limits]);
+  }, [openId, openSection, !!(openId && listed[openId]), limits]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // Keep the mark visible: when it changes, moves to another section or the pinned block, or is drawn again.
@@ -114,7 +113,7 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     document.querySelector(`.list [data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
   }, [sel, selPlace, listOn]);
 
-  const send = async (args: SendArgs): Promise<boolean> => (view ? cmds.send(view.id, args) : false);
+  const send = async (args: SendArgs): Promise<boolean> => (openId ? cmds.send(openId, args) : false);
 
 
   return { winW, listOn, toggleList, hideAt, toggleSection, nameSection, sectionUsed, hideShown, jump, send };

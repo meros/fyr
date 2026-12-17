@@ -11,7 +11,7 @@ import type { NewThreadArgs } from "./new-thread.ts";
 import type { CardState } from "./question.ts";
 import type { Nav } from "./nav.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
-import type { FilterView } from "./inbox.tsx";
+import type { FilterView } from "./filters.ts";
 import type { HideAt } from "./inbox-autohide.ts";
 import type { Guest } from "./selection.ts";
 import type { PushStatus } from "./push.ts";
@@ -122,9 +122,7 @@ export interface PhoneProps {
   allHosts?: HostInfo[];
   /** V0.207, V0.settings-ia: what this device hides, for the project screen's Show on this device (as the desktop's) */
   shownHere?: { hidden: Hidden; set(h: Hidden): void };
-  /** the project filter (V0.23), for the menu's Filter by project sheet */
-  filter: { id: string | null; set(id: string | null): void };
-  /** V0.134: the host and project chips and the empty state, as the desktop shows them */
+  /** V0.134, Decision 0049 (Pillar 2.3): the shared host & project filter view (Inbox, ChangesBoard, New thread) */
   filters: FilterView;
   projectActions: {
     update(id: string, patch: ProjectPatch): Promise<string | null>;

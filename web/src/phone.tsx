@@ -36,6 +36,7 @@ import { AttentionChip, PHONE_CHIPS } from "./thread-chips.tsx";
 import { DeskDetails } from "./thread-details.tsx";
 import { pickPr, resolveSelectedPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
+import { needsCount } from "./board.ts";
 import { liveTrain, trainMark } from "./train.ts";
 import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
@@ -48,15 +49,16 @@ import { activeSection, stripCount } from "./mobile.ts";
 import { showsBottomBar } from "./nav.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
 import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
-import { FilterEmpty, FilterRow } from "./inbox.tsx";
+import { useSettingsEntry } from "./settings/settings-entry.tsx";
+import { FilterEmpty, ScopeFilterBar } from "./scope-filter-ui.tsx";
 import { InboxSections } from "./inbox-sections.tsx";
-import { ProjectFilter, SectionLens } from "./lens-ui.tsx";
+import { SectionLens } from "./lens-ui.tsx";
 import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { arrive } from "./arrived.ts";
 import { offlineLine, threadProvider } from "./hosts.ts";
 import { ProjectPageEditor } from "./project-editor.tsx";
-import { Button } from "./ui/index.ts";
+import { Badge, Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { ActivityBar } from "./activity-bar-ui.tsx";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
@@ -124,7 +126,7 @@ export function PhoneApp(p: PhoneProps) {
           <MHeader onBack={p.nav.back} title="Changes" />
           <Boundary name="Changes">
             <div class="m-nbody">
-              <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
+              <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} filter={p.filters} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
             </div>
           </Boundary>
         </div>
@@ -241,6 +243,11 @@ function MInbox(p: PhoneProps) {
   const strip = stripHosts(useLoad(), p.store.hostList);
   const loadShown = stripNews(strip);
   const train = liveTrain(p.store.trains); // V0.train-home
+  // Decision 0049 (Pillar 2.3): surface combined attention badge (changesNeeds + settingsCount) on Phone's More trigger.
+  const changesNeeds = needsCount(p.store.threads);
+  const settingsNeeds = useSettingsEntry().count;
+  const moreNeeds = changesNeeds + settingsNeeds;
+  const moreLabel = [moreNeeds ? `More, ${moreNeeds} need you` : "More", train ? trainMark(train, p.store.hostList.length > 1) : ""].filter(Boolean).join(". ");
 
   return (
     <div class="m-screen">
@@ -290,22 +297,30 @@ function MInbox(p: PhoneProps) {
             onBell={() => p.nav.go({ screen: { name: "settings", page: "device" }, sheet: null })}
             onInstall={p.device.onInstall}
           />
-          {/* V0.train-home: the phone has no rail, so the rail's train mark on Changes sits on More, which holds Changes. */}
-          <button class="b44 mmore" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "menu" } })} aria-label={train ? `More. ${trainMark(train, p.store.hostList.length > 1)}` : "More"}>
+          {/* V0.train-home, Decision 0049 (Pillar 2.3): the phone has no rail, so the rail's Changes + Settings attention
+              counts and merge-train spinner surface on More. */}
+          <button class="b44 mmore" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "menu" } })} aria-label={moreLabel}>
             {I.more}
             {train && <span class="dbn-spin rtrain" aria-hidden="true" />}
+            {moreNeeds > 0 && (
+              <Badge tone="neutral" class="m-mbdg">
+                {stripCount(moreNeeds)}
+              </Badge>
+            )}
           </button>
         </div>
       )}
       {!p.list.selecting && (
-        // V0.lens-quiet: one compact row in place of the six-segment strip and the project chips, so the queue starts
-        // high: the section lens (the section in view; its menu jumps) and the project filter (the one picked).
-        <div class="m-lens">
-          <SectionLens sec={p.inbox.sec} active={active} fmt={stripCount} onJump={jump} />
-          <ProjectFilter f={p.filters} now={p.now} phone />
-        </div>
+        // V0.lens-quiet, Decision 0049 (Pillar 2.3): shared ScopeFilterBar (SectionLens + ProjectFilter + Host toggles).
+        <ScopeFilterBar
+          filter={p.filters}
+          now={p.now}
+          phone
+          rowClass="m-lens"
+          openProject={p.inbox.openProject}
+          leading={<SectionLens sec={p.inbox.sec} active={active} fmt={stripCount} onJump={jump} />}
+        />
       )}
-      {!p.list.selecting && <FilterRow f={p.filters} now={p.now} openProject={p.inbox.openProject} />}
       {p.store.connShown === "offline" && (
         <div class="m-cstrip" role="status">
           <span class="ell">Reconnecting…</span>

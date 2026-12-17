@@ -42,5 +42,5 @@ test("the pane transition starts only from the list's click, the owner's own pre
   const app = readFileSync(new URL("../src/app.tsx", import.meta.url), "utf8");
   const calls = [...app.matchAll(/paneTransition\(/g)].length;
   assert.equal(calls, 1, "one call site");
-  assert.match(app, /onClick=\{\(id\) => \(id === view\?\.id \? openThread\(id, "open"\) : paneTransition\(/);
+  assert.match(app, /onClick=\{\(id\) => \(route\.kind === "thread" && id === route\.id \? openThread\(id\) : paneTransition\(/);
 });

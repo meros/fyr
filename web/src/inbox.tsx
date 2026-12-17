@@ -1,15 +1,14 @@
-// Rail and inbox list, as the rail direction (decision 0006) draws them.
+// Rail and inbox list, as the rail direction (decision 0006) and orthogonal shell (decision 0049) draw them.
 
 import type { HostProfiles } from "./hosts.ts";
 import { type ComponentChildren, type Ref } from "preact";
 import { memo } from "preact/compat";
 import { useLatest } from "./latest.ts";
 import type { Thread } from "./types.ts";
-import type { FilterSel, HostChip, ProjectChip } from "./filters.ts";
+import type { FilterView } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
-import { HostMark } from "./host-mark-ui.tsx";
 import { DESKTOP_LOOK, NeedsRowBody, OneRowBody } from "./row-ui.tsx";
 import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
@@ -17,18 +16,23 @@ import { type Guest, type GuestWhy } from "./selection.ts";
 import { SECTIONS, connLabel, connWords, type Conn, type SectionKey, type Sections } from "./store.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
-import { isQuiet } from "./quiet.ts";
 import { QuietGate } from "./quiet-ui.tsx";
-import { ProjectFilter, lensCount } from "./lens-ui.tsx";
-import { Badge, Button, Chip, IconButton, SearchInput, cx } from "./ui/index.ts";
+import { lensCount } from "./lens-ui.tsx";
+import { FilterEmpty, FilterRow, ScopeFilterBar } from "./scope-filter-ui.tsx";
+import { Badge, Button, IconButton } from "./ui/index.ts";
 import { mod } from "./modkey.ts";
 
+export { FilterEmpty, FilterRow };
+export type { FilterView };
 export type Theme = "system" | "light" | "dark";
 
 interface RailProps {
   sec: Sections;
   active: SectionKey | null;
   conn: Conn;
+  /** Decision 0049 (Pillar 2.1): lighthouse BrandMark navigates to home (matching Phone's Status tap). */
+  onHome?(): void;
+  homeOn?: boolean;
   /** V0.stream-liveness: try the connection now, skipping the backoff wait (the foot is a button while offline) */
   onRetry?(): void;
   /** the bell and Install controls (desktop) */
@@ -39,8 +43,9 @@ interface RailProps {
   onToggleList?(): void;
   /** V0.44: each host's profiles (slice 2b); the rail's middle shows while they are given */
   profiles?: HostProfiles;
-  /** V0.50: the gear opens Settings */
+  /** V0.50, Decision 0049: the gear opens Settings in the main pane */
   onSettings?(): void;
+  settingsOn?: boolean;
   /** V0.64: open the Changes board; needs is how many changes need the owner */
   onChanges?(): void;
   changesNeeds?: number;
@@ -58,10 +63,10 @@ export function Rail(p: RailProps) {
   const title = connWords(p.conn);
   return (
     <nav class="rail" aria-label="Sections">
-      {/* V0.93: the rendered isometric lighthouse (128 px, shown at 32) in place of the name */}
-      <div class="brand" title="Fyr">
+      {/* V0.93, Decision 0049 (Pillar 2.1): the isometric lighthouse navigates to home/status on both fronts */}
+      <button type="button" class={`brand${p.homeOn ? " on" : ""}`} aria-current={p.homeOn ? "page" : undefined} title="Fyr · Status" aria-label="Status" onClick={p.onHome}>
         <BrandMark size={32} lit={p.sec.needs.length > 0} />
-      </div>
+      </button>
       {SECTIONS.map((s) => {
         const n = p.sec[s.key].length;
         const g = s.g ? ` (g${s.g})` : "";
@@ -85,8 +90,7 @@ export function Rail(p: RailProps) {
           <span class="k">\</span>
         </button>
       )}
-      {/* V0.141: the load is the rail's middle, its own scroll area (V0.quota-in-thread: the quota moved to the thread's header); the sections above and the bell,
-          Changes and Settings below keep their size, so the rail never runs past the window. */}
+      {/* V0.141: the load is the rail's middle, its own scroll area; the sections above and controls below keep their size. */}
       {p.profiles && (
         <div class="rmid">
           <LoadRail />
@@ -105,7 +109,7 @@ export function Rail(p: RailProps) {
           )}
         </button>
       )}
-      {p.onSettings && <SettingsGear onClick={p.onSettings} /> /* V0.settings-ia: with the one count, as Changes has */}
+      {p.onSettings && <SettingsGear onClick={p.onSettings} on={p.settingsOn} />}
       {p.update && <div class="rupd">{p.update}</div>}
       {p.conn === "offline" && p.onRetry ? (
         // V0.stream-liveness: offline, the foot is the Retry now of the phone's Reconnecting strip
@@ -125,7 +129,6 @@ export function Rail(p: RailProps) {
 }
 
 export { SECTION_LIMIT } from "./inbox-sections.ts";
-// Moved to store.ts (V0.134: the filters read them too); re-exported for the callers here.
 export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
 
 interface RowProps {
@@ -134,19 +137,13 @@ interface RowProps {
   sel: boolean;
   picked: boolean;
   guest?: GuestWhy;
-  /** opens the row's thread; the same function on every render (useLatest), so a row's props are equal when nothing it
-   *  draws changed */
   onOpen(id: string): void;
 }
 
 function rowAttrs({ t, sel, onOpen }: RowProps) {
-  // V0.list-motion: the row's key and the section it is drawn in, for the list's motion (still-list-ui.ts)
   return { "data-id": t.id, "data-mk": `row:${t.id}`, "data-sec": t.attention.section, onClick: () => onOpen(t.id), role: "option", "aria-selected": sel };
 }
 
-// V0.app-state-renders: a row renders only when its thread (the store keeps a thread's object until it changes), the
-// clock, its mark, its pick or its guest note changes; an update of another thread, a key in the search or a dialog
-// re-renders no row.
 const NeedsRow = memo(function NeedsRow(p: RowProps) {
   return <NeedsRowBody t={p.t} now={p.now} look={DESKTOP_LOOK} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
 });
@@ -183,16 +180,19 @@ interface InboxProps {
   onQuery(q: string): void;
   onClick(id: string): void;
   onToggle(k: SectionKey): void;
-  /** V0.settle-subgroup: the Your move -> Settle sub-group header's "Settle all" (the phone has the same button):
-   *  these ids, the threads in that Settle sub-group. ⇧E still settles the marked row's whole section. */
+  /** V0.settle-subgroup: the Your move -> Settle sub-group header's "Settle all" */
   onSettleAll?(ids: string[]): unknown;
   onExpand(k: SectionKey): void;
   onNew(): void;
   onFocusZone(): void;
   /** V0.status-home: a click on the list's empty space (no row, no header) closes the open thread */
   onBackground?(): void;
-  /** the bell and Install controls (phone layout, where the rail is hidden) */
-  extra?: ComponentChildren;
+  /** Decision 0049 (Pillar 2.3): desktop bulk-selection bar actions when picked.size > 0 */
+  onBulkSettle?(): void;
+  onBulkSnooze?(): void;
+  onBulkProject?(): void;
+  onBulkArchive?(): void;
+  onBulkClear?(): void;
   /** the host and project filters (V0.23, V0.134) */
   filter: FilterView;
   /** V0.quiet-lift: a project's page, where its quiet is lifted; V0.114: how many search hits the quiet hides */
@@ -211,31 +211,29 @@ export function Inbox(p: InboxProps) {
   return (
     <aside class="ib" onMouseDown={p.onFocusZone}>
       {p.resizer}
-      <div class="top">
-        <SearchInput
-          as="label"
-          class="search"
-          inputRef={p.searchRef}
-          type="text"
-          value={p.query}
-          placeholder="Search threads"
-          label="Search threads"
-          spellcheck={false}
-          icon={null}
-          kbd={mod("K")}
-          kbdAlways
-          onInput={p.onQuery}
-          onKeyDown={(e) => {
+      <ScopeFilterBar
+        filter={p.filter}
+        now={p.now}
+        rowClass="top"
+        openProject={p.openProject}
+        search={{
+          value: p.query,
+          onInput: p.onQuery,
+          placeholder: "Search threads",
+          label: "Search threads",
+          inputRef: p.searchRef,
+          kbd: mod("K"),
+          kbdAlways: true,
+          onKeyDown: (e) => {
             if (e.key === "Enter") ai.run(); // V0.ai-search
-          }}
-        />
-        <ProjectFilter f={p.filter} now={p.now} />
-        {p.extra && <span class="phone-only">{p.extra}</span>}
-        <IconButton variant="ghost" class="ibtn" onClick={p.onNew} title="New thread (c)" label="New thread">
-          {PLUS}
-        </IconButton>
-      </div>
-      <FilterRow f={p.filter} now={p.now} openProject={p.openProject} />
+          },
+        }}
+        trailing={
+          <IconButton variant="ghost" class="ibtn" onClick={p.onNew} title="New thread (c)" label="New thread">
+            {PLUS}
+          </IconButton>
+        }
+      />
       {p.quietHits > 0 && <QuietGate now={p.now} what="search" />}
       <div class={`list${p.picked.size ? " picking" : ""}`} role="listbox" aria-label="Threads" onClick={(e) => e.target === e.currentTarget && p.onBackground?.()}>
         {p.setup}
@@ -274,86 +272,40 @@ export function Inbox(p: InboxProps) {
           }
         />
       </div>
+      {p.picked.size > 0 && (
+        <div class="selbar" role="region" aria-label="Bulk actions">
+          <div class="selbar-h">
+            <span class="selbar-n tnum">{p.picked.size} selected</span>
+            {p.onBulkClear && (
+              <button type="button" class="selbar-x" onClick={p.onBulkClear} title="Clear selection (Esc)">
+                Clear
+              </button>
+            )}
+          </div>
+          <div class="selbar-acts">
+            {p.onBulkSettle && (
+              <Button variant="primary" size="sm" onClick={p.onBulkSettle} title="Settle selected (⇧E)">
+                Settle
+              </Button>
+            )}
+            {p.onBulkSnooze && (
+              <Button size="sm" onClick={p.onBulkSnooze} title="Snooze selected (s)">
+                Snooze…
+              </Button>
+            )}
+            {p.onBulkProject && (
+              <Button size="sm" onClick={p.onBulkProject} title="Move selected to project (p)">
+                Project…
+              </Button>
+            )}
+            {p.onBulkArchive && (
+              <Button size="sm" onClick={p.onBulkArchive} title="Archive selected (#)">
+                Archive
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </aside>
-  );
-}
-
-/** The filters as the app computed them (V0.134, V0.169), shared by the desktop and the phone. */
-export interface FilterView {
-  hosts: HostChip[];
-  projects: ProjectChip[];
-  sel: FilterSel;
-  /** V0.169: turn a host off, or back on; V0.204: on the only host on, turn every host back on */
-  /** V0.client-refs: by the chip's key (the host's install id) */
-  toggleHost(key: string): void;
-  setProject(id: string | null): void;
-  /** every host on and no project picked */
-  clear(): void;
-  /** filterEmpty: null, or the second line of the empty state */
-  empty: string | null;
-}
-
-/** Desktop and phone (V0.100, V0.134, V0.169, V0.204): the host row under the search field, a small pill per host
- *  (its mark, as on every thread row, and its threads in view; the name is in the tooltip and the label); a click turns
- *  the host off (mark grey, count struck through) or back on, and a click on the only host on shows every host again.
- *  It shows only with a choice. V0.lens-quiet: the projects are one menu button (lens-ui.tsx ProjectFilter), beside the
- *  search field on the desktop and in the lens row on the phone. V0.114: picking a quiet project shows the gate here,
- *  not its threads, until the 30 s hold. */
-export function FilterRow({ f, now, openProject }: { f: FilterView; now: number; openProject(id: string): void }) {
-  const picked = f.projects.find((c) => c.selected)?.project;
-  const gate = picked && isQuiet(picked, now);
-  if (!f.hosts.length && !gate) return null;
-  const n = (x: number) => `${x.toLocaleString()} thread${x === 1 ? "" : "s"} in view`;
-  return (
-    <>
-    {f.hosts.length > 0 && (
-    <div class="frows">
-      <div class="hfrow" role="group" aria-label="Hosts">
-        {f.hosts.map((h) => {
-          // V0.170: the host's mark, as everywhere (an offline host's has a ring at its corner).
-          // V0.hover-cards: one sentence per fact, not a chain of "·"
-          const state = !h.info ? "is not in the host list" : h.info.idWas ? "has a new id" : h.info.online ? "is online" : "is offline";
-          const tip = `${h.name} ${state}, ${n(h.n)}. ${h.on ? (h.last ? "It is the only host shown; click to show every host." : "Click to hide its threads.") : "Hidden; click to show its threads."}`;
-          return (
-            <Chip
-              key={h.key}
-              raw
-              variant={h.on ? "outline" : "soft"}
-              class={cx("hft", !h.on && "off")}
-              aria-pressed={h.on}
-              title={tip}
-              aria-label={`${h.name}, ${h.on ? "shown" : "hidden"}, ${n(h.n)}`}
-              onClick={() => f.toggleHost(h.key)}
-            >
-              <HostMark name={h.name} size={16} />
-              <span class="hn">{h.n.toLocaleString()}</span>
-            </Chip>
-          );
-        })}
-      </div>
-    </div>
-    )}
-    {gate && <QuietGate project={picked} now={now} what="threads" onProject={openProject} />}
-    </>
-  );
-}
-
-/** V0.134, V0.169: the list when a filter is on and none of its threads is in view (its last one left, or is in a
- *  folded section): what is picked or hidden, how many wait in folded sections, and Clear filter (every host on, no
- *  project). */
-export function FilterEmpty({ f, cls }: { f: FilterView; cls: string }) {
-  if (f.empty === null) return null;
-  // V0.169: "for fyr", "with server hidden", "for fyr with server hidden".
-  const project = f.projects.find((c) => c.selected)?.project.name;
-  const off = f.hosts.filter((h) => !h.on).map((h) => h.short);
-  const what = [project ? `for ${project}` : "", off.length ? `with ${off.join(", ")} hidden` : ""].filter(Boolean).join(" ");
-  return (
-    <div class={cls} role="status" data-mk="empty">
-      <span class="fe1">No threads in view {what || "for this filter"}.</span>
-      {f.empty && <span class="fe2">{f.empty}</span>}
-      <Button size="sm" class="btn fe3" onClick={f.clear}>
-        Clear filter
-      </Button>
-    </div>
   );
 }

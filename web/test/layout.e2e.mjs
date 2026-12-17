@@ -2773,69 +2773,69 @@ try {
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rgear')");
   const g = await evaluate(`(() => { const b = document.querySelector('.rail .rgear'); if (!b) return null; const r = b.getBoundingClientRect(), f = document.querySelector('.rail .foot').getBoundingClientRect(); b.click(); return { below: r.top > window.innerHeight / 2, aboveFoot: r.bottom <= f.top + 0.5 }; })()`);
   check(!!g && g.below && g.aboveFoot, `V0.50 desktop: no gear at the bottom of the rail (${JSON.stringify(g)})`);
-  await waitFor(`document.querySelectorAll('.dlg .prow').length === 3`, { soft: true });
+  await waitFor(`document.querySelectorAll('.setpane .prow').length === 3`, { soft: true });
   await settle();
-  const RECT = `(() => { const r = document.querySelector('.dlg.settings')?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)].join('x') : ''; })()`;
-  const d = await evaluate(`({ title: document.querySelector('.dlg .dh b')?.textContent ?? '', nav: [...document.querySelectorAll('.dlg .stn-i .stn-t')].map(e => e.textContent), caps: [...document.querySelectorAll('.dlg .stn-cap')].map(e => e.textContent).join('|'), on: document.querySelector('.dlg .stn-i[aria-current=page]')?.dataset.page ?? '', rows: document.querySelectorAll('.dlg .prow').length, size: ${RECT} })`);
-  check(d.title === "Settings" && d.nav.join("|") === "This device|Sign-in|Providers|Projects|Automation|Hosts|Usage|Setup" && d.on === "providers" && d.rows === 3 && d.caps === "Only on this device|On your hosts" /* V0.settings-ia: by where a setting is kept; Sign-in is a host's */, `V0.119 desktop: Settings is wrong (${JSON.stringify(d)})`);
+  const RECT = `(() => { const r = document.querySelector('.setpane')?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)].join('x') : ''; })()`;
+  const d = await evaluate(`({ title: document.querySelector('.setpane .setph h1')?.textContent ?? '', nav: [...document.querySelectorAll('.setpane .stn-i .stn-t')].map(e => e.textContent), caps: [...document.querySelectorAll('.setpane .stn-cap')].map(e => e.textContent).join('|'), on: document.querySelector('.setpane .stn-i[aria-current=page]')?.dataset.page ?? '', rows: document.querySelectorAll('.setpane .prow').length, size: ${RECT}, dlg: !!document.querySelector('.dlg') })`);
+  check(!d.dlg && d.title === "Settings" && d.nav.join("|") === "This device|Sign-in|Providers|Projects|Automation|Hosts|Usage|Setup" && d.on === "providers" && d.rows === 3 && d.caps === "Only on this device|On your hosts" /* V0.settings-ia: by where a setting is kept; Sign-in is a host's */, `V0.119 desktop: Settings is wrong (${JSON.stringify(d)})`);
   // SPEC V0.115: System agents: a provider and a model for all jobs, a choice per job ("Same as default"), and what each job runs on.
-  await waitFor(`!!document.querySelector('.dlg section.sajobs')`, { soft: true });
+  await waitFor(`!!document.querySelector('.setpane section.sajobs')`, { soft: true });
   await evaluate(unfold("Per job")); // V0.settings-ia: the jobs follow the default, so their rows are folded ("3 jobs · all on the default")
-  await waitFor(`document.querySelectorAll('.dlg section.sacalls select, .dlg section.sajobs select').length >= 4`, { soft: true });
-  const sa = await evaluate(`(() => { const el = document.querySelector('.dlg .stp'); if (!el?.querySelector('section.sacalls')) return null;
+  await waitFor(`document.querySelectorAll('.setpane section.sacalls select, .setpane section.sajobs select').length >= 4`, { soft: true });
+  const sa = await evaluate(`(() => { const el = document.querySelector('.setpane .stp'); if (!el?.querySelector('section.sacalls')) return null;
     return { selects: [...el.querySelectorAll('section.sacalls select, section.sajobs select')].map(s => s.getAttribute('aria-label')), lines: [...el.querySelectorAll('.sajob .sr-d')].map(e => e.textContent),
       model: el.querySelector('select[aria-label="Model"]')?.selectedOptions[0]?.textContent ?? '', same: el.querySelector('select[aria-label="Thread titles"]')?.selectedOptions[0]?.textContent ?? '' }; })()`);
   check(!!sa && sa.selects.join("|") === "Provider|Model|Thread titles|Project setup" && sa.model === "Haiku (claude-haiku-5-5)" && sa.same === "Same as default" && sa.lines.length === 2 && sa.lines.every((l) => l === "Runs on Claude · claude-haiku-5-5"),
     `V0.115 desktop: the System agents section is wrong (${JSON.stringify(sa)})`);
   await shot("settings-providers-desktop.png");
-  // The same size on all four pages; each page shows its heading.
+  // The same size on all pages; each page shows its heading.
   const sizes = {};
   for (const page of ["automation", "projects", "hosts", "devices", "device", "setup", "providers"]) {
-    await evaluate(`document.querySelector('.dlg .stn-i[data-page=${page}]').click()`);
-    await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === '${page}'`, { soft: true });
+    await evaluate(`document.querySelector('.setpane .stn-i[data-page=${page}]').click()`);
+    await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === '${page}'`, { soft: true });
     await settle();
     sizes[page] = await evaluate(RECT);
     if (page !== "providers") await shot(`settings-${page}-desktop.png`);
   }
-  check(new Set(Object.values(sizes)).size === 1 && sizes.providers === d.size, `V0.119 desktop: the dialog changes size between pages (${JSON.stringify({ first: d.size, ...sizes })})`);
+  check(new Set(Object.values(sizes)).size === 1 && sizes.providers === d.size, `V0.119 desktop: Settings pane changes size between pages (${JSON.stringify({ first: d.size, ...sizes })})`);
   // ↓ in the nav moves to the next page; the page follows the focus.
-  await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').focus()`);
+  await evaluate(`document.querySelector('.setpane .stn-i[data-page=providers]').focus()`);
   await key("ArrowDown");
-  const kn = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.page })`);
+  const kn = await evaluate(`({ page: document.querySelector('.setpane .stp')?.dataset.page, focus: document.activeElement?.dataset?.page })`);
   check(kn.page === "projects" && kn.focus === "projects", `V0.119 desktop: ↓ in the nav does not move to Projects (${JSON.stringify(kn)})`);
   // V0.settings-focus-sync: clicking a page and pressing ↓ right away keeps the focus on the next nav item (no
   // deferred effect or rAF from the click steals it onto the new page's heading).
-  await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').click()`);
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers'`, { soft: true });
-  await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').focus()`);
+  await evaluate(`document.querySelector('.setpane .stn-i[data-page=providers]').click()`);
+  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'providers'`, { soft: true });
+  await evaluate(`document.querySelector('.setpane .stn-i[data-page=providers]').focus()`);
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown" });
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'projects'`, { soft: true });
+  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'projects'`, { soft: true });
   await frames();
-  const kr = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.page })`);
+  const kr = await evaluate(`({ page: document.querySelector('.setpane .stp')?.dataset.page, focus: document.activeElement?.dataset?.page })`);
   check(kr.page === "projects" && kr.focus === "projects", `V0.settings-focus-sync desktop: a click followed at once by ↓ in the nav loses the focus (${JSON.stringify(kr)})`);
   // A provider is a sub-page; its models are rows, not a text box; no key is in the page.
-  await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers]').click()`);
-  await waitFor(`document.querySelectorAll('.dlg .prow').length === 3`, { soft: true });
-  await evaluate(`document.querySelector('.dlg .prow[data-sub=claude]').click()`);
-  await waitFor(`document.querySelectorAll('.dlg .model').length === 3`, { soft: true });
+  await evaluate(`document.querySelector('.setpane .stn-i[data-page=providers]').click()`);
+  await waitFor(`document.querySelectorAll('.setpane .prow').length === 3`, { soft: true });
+  await evaluate(`document.querySelector('.setpane .prow[data-sub=claude]').click()`);
+  await waitFor(`document.querySelectorAll('.setpane .model').length === 3`, { soft: true });
   await settle();
-  const o = await evaluate(`({ ta: !!document.querySelector('.dlg .stp textarea'), keys: [...document.querySelectorAll('.dlg input[type=password]')].map(i => i.value), crumb: document.querySelector('.dlg .crumb')?.textContent ?? '', title: document.querySelector('.dlg .stp-h h2')?.textContent ?? '', models: [...document.querySelectorAll('.dlg .model .sr-t')].map(e => e.textContent), star: document.querySelector('.dlg .model .star[aria-pressed=true]')?.closest('.model')?.querySelector('.sr-t')?.textContent ?? '' })`);
+  const o = await evaluate(`({ ta: !!document.querySelector('.setpane .stp textarea'), keys: [...document.querySelectorAll('.setpane input[type=password]')].map(i => i.value), crumb: document.querySelector('.setpane .crumb')?.textContent ?? '', title: document.querySelector('.setpane .stp-h h2')?.textContent ?? '', models: [...document.querySelectorAll('.setpane .model .sr-t')].map(e => e.textContent), star: document.querySelector('.setpane .model .star[aria-pressed=true]')?.closest('.model')?.querySelector('.sr-t')?.textContent ?? '' })`);
   check(!o.ta && o.keys.every((k) => k === "") && /Providers/.test(o.crumb) && o.title === "Claude" && o.models.join("|") === "Opus 5.5|Sonnet 5.5|Haiku 5.5" && o.star === "Opus 5.5", `V0.119 desktop: the provider page is wrong (${JSON.stringify(o)})`);
   await shot("settings-provider-desktop.png");
   // Reorder from the keyboard: the second model's grip, Alt+↑, one provider.update with the two ids swapped; the focus stays on the moved row's grip.
-  await evaluate(`document.querySelectorAll('.dlg .model .grip')[1].focus()`);
+  await evaluate(`document.querySelectorAll('.setpane .model .grip')[1].focus()`);
   await key("ArrowUp", "ArrowUp", 1);
-  await waitFor(`${COMMANDS("provider.update")}.length === 1 && document.querySelector('.dlg .model .sr-t')?.textContent === 'Sonnet 5.5'`, { soft: true });
+  await waitFor(`${COMMANDS("provider.update")}.length === 1 && document.querySelector('.setpane .model .sr-t')?.textContent === 'Sonnet 5.5'`, { soft: true });
   const ro = await evaluate(`({ cmds: ${COMMANDS("provider.update")}.map(c => c.args), focus: document.activeElement?.getAttribute('aria-label') ?? '' })`);
   check(ro.cmds.length === 1 && JSON.stringify(ro.cmds[0].models) === JSON.stringify(["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"]) && ro.focus === "Move Sonnet 5.5, 1 of 3", `V0.119 desktop: Alt+↑ on a grip does not move the model (${JSON.stringify(ro)})`);
   // Esc on a sub-page goes to its list and focuses the row it came from; Esc again closes Settings.
   await key("Escape");
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers' && document.activeElement?.dataset?.sub === 'claude'`, { soft: true });
-  const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.sub ?? '' })`);
+  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'providers' && document.activeElement?.dataset?.sub === 'claude'`, { soft: true });
+  const esc = await evaluate(`({ page: document.querySelector('.setpane .stp')?.dataset.page, focus: document.activeElement?.dataset?.sub ?? '' })`);
   check(esc.page === "providers" && esc.focus === "claude", `V0.119 desktop: Esc on a provider does not go back to its row (${JSON.stringify(esc)})`);
   await key("Escape");
-  check(await evaluate(`!document.querySelector('.dlg.settings')`), "V0.119 desktop: Esc on a page does not close Settings");
+  check(await evaluate(`!document.querySelector('.setpane')`), "V0.119 desktop: Esc on a page does not close Settings");
 } catch (e) {
   failures.push(`V0.119 desktop: ${e.message}`);
 }
@@ -2900,12 +2900,12 @@ try {
   async function closes() {
   const open = async (how) => {
     await evaluate("document.querySelector('.rail .rgear').click()");
-    await waitFor("!!document.querySelector('.dlg.settings .stn-i[data-page=automation]')", { soft: true });
-    await evaluate("document.querySelector('.dlg.settings .stn-i[data-page=automation]')?.click()");
-    await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'automation' && ${UPD}`, { soft: true });
+    await waitFor("!!document.querySelector('.setpane .stn-i[data-page=automation]')", { soft: true });
+    await evaluate("document.querySelector('.setpane .stn-i[data-page=automation]')?.click()");
+    await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'automation' && ${UPD}`, { soft: true });
     check(await stripShown(), `V0.host-tabs-visible desktop ${hh}: Automation's host tab strip is not shown (${JSON.stringify(await stripOf())})`);
     await settle();
-    const s = await evaluate(`({ open: !!document.querySelector('.dlg.settings'), page: document.querySelector('.dlg .stp')?.dataset.page ?? null, updates: ${UPD}, runs: document.querySelector('.dlg .stp')?.textContent.match(/Fyr runs \\S+/g) ?? [], crash: [...document.querySelectorAll('.crash')].map((e) => e.textContent) })`);
+    const s = await evaluate(`({ open: !!document.querySelector('.setpane'), page: document.querySelector('.setpane .stp')?.dataset.page ?? null, updates: ${UPD}, runs: document.querySelector('.setpane .stp')?.textContent.match(/Fyr runs \\S+/g) ?? [], crash: [...document.querySelectorAll('.crash')].map((e) => e.textContent) })`);
     check(s.open && s.page === "automation" && s.updates && !s.crash.length, `${ctx}: Settings at Automation before closing by ${how} (${JSON.stringify(s)})`);
   };
   const mouse = async (x, y) => {
@@ -2914,24 +2914,22 @@ try {
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
   };
   const gone = async (how) => {
-    await waitFor("!document.querySelector('.dlg.settings')", { soft: true });
-    check(await evaluate("!document.querySelector('.dlg.settings')"), `${ctx}: ${how} does not close Settings`);
+    await waitFor("!document.querySelector('.setpane')", { soft: true });
+    check(await evaluate("!document.querySelector('.setpane')"), `${ctx}: ${how} does not close Settings`);
   };
   // The ×: in the window, and the element at its centre is the × (nothing covers it).
   await open("the ×");
-  const x = await evaluate(`(() => { const b = document.querySelector('.dlg.settings .dh .x'); if (!b) return null; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, top = document.elementFromPoint(cx, cy); return { c: [cx, cy], inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, hit: !!top && (top === b || b.contains(top)), top: top?.className ?? null }; })()`);
+  const x = await evaluate(`(() => { const b = document.querySelector('.setpane .setph .x'); if (!b) return null; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, top = document.elementFromPoint(cx, cy); return { c: [cx, cy], inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, hit: !!top && (top === b || b.contains(top)), top: top?.className ?? null }; })()`);
   check(!!x && x.inView && x.hit, `${ctx}: the × is out of view or covered (${JSON.stringify(x)})`);
   if (x) await mouse(x.c[0], x.c[1]);
   await gone("the ×");
   await open("Esc");
   await h.key("Escape");
   await gone("Esc");
-  // The backdrop: a press beside the dialog, in the scrim.
-  await open("the backdrop");
-  const bd = await evaluate(`(() => { const r = document.querySelector('.dlg.settings').getBoundingClientRect(); const p = [Math.max(8, r.left / 2), innerHeight - 8]; return { p, scrim: !!document.elementFromPoint(p[0], p[1])?.closest('.scrim') }; })()`);
-  check(bd.scrim, `${ctx}: the point beside the dialog is not the backdrop (${JSON.stringify(bd)})`);
-  await mouse(bd.p[0], bd.p[1]);
-  await gone("a press on the backdrop");
+  // The lighthouse mark in the rail navigates to Status (home) and closes Settings.
+  await open("the lighthouse mark");
+  await evaluate("document.querySelector('.rail .brand').click()");
+  await gone("the lighthouse mark");
   // And it opens again.
   await open("reopening");
   }
@@ -2945,17 +2943,17 @@ try {
 section('V0.119 (3)', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
-  await navigate(`${origin}/?mock=rail&dialog=settings&page=projects/p_web`, "!!document.querySelector('.dlg .pedit .sw')");
+  await navigate(`${origin}/?mock=rail&dialog=settings&page=projects/p_web`, "!!document.querySelector('.setpane .pedit .sw')");
   await settle();
-  const pg = await evaluate(`({ save: [...document.querySelectorAll('.dlg .pedit button')].some(b => b.textContent.trim() === 'Save'), groups: [...document.querySelectorAll('.dlg .pedit > .sg > .sg-h .sg-t')].map(e => e.textContent), title: document.querySelector('.dlg .stp-h h2')?.textContent })`);
+  const pg = await evaluate(`({ save: [...document.querySelectorAll('.setpane .pedit button')].some(b => b.textContent.trim() === 'Save'), groups: [...document.querySelectorAll('.setpane .pedit > .sg > .sg-h .sg-t')].map(e => e.textContent), title: document.querySelector('.setpane .stp-h h2')?.textContent })`);
   check(!pg.save && pg.groups.join("|") === "Identity|Group|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia, V0.multi-project-scope: the same groups as the phone's project screen; the Group row always, no host rows on a front with one host (nothing to link to) */ && pg.title === "acme/web", `V0.119 desktop: the project page (${JSON.stringify(pg)})`);
   await shot("settings-project-desktop.png");
-  await evaluate(`document.querySelector('.dlg .pedit .sw:not(.on)').click()`);
-  await waitFor(`${COMMANDS("project.update")}.length >= 1 && !!document.querySelector('.dlg .stp-h .saved')`, { soft: true });
-  const c = await evaluate(`({ cmds: ${COMMANDS("project.update")}.map(c => Object.keys(c.args).sort().join(',')), saved: !!document.querySelector('.dlg .stp-h .saved') })`);
+  await evaluate(`document.querySelector('.setpane .pedit .sw:not(.on)').click()`);
+  await waitFor(`${COMMANDS("project.update")}.length >= 1 && !!document.querySelector('.setpane .stp-h .saved')`, { soft: true });
+  const c = await evaluate(`({ cmds: ${COMMANDS("project.update")}.map(c => Object.keys(c.args).sort().join(',')), saved: !!document.querySelector('.setpane .stp-h .saved') })`);
   check(c.cmds.length === 1 && c.cmds[0] === "color,id" && c.saved, `V0.119 desktop: a swatch does not save its colour alone at once (${JSON.stringify(c)})`);
   // It goes again; that it shows for 2 s is test/saved.test.ts's, on a fake clock.
-  check(await waitFor(`!document.querySelector('.dlg .stp-h .saved')`, { soft: true }), "V0.119 desktop: Saved never goes");
+  check(await waitFor(`!document.querySelector('.setpane .stp-h .saved')`, { soft: true }), "V0.119 desktop: Saved never goes");
 } catch (e) {
   failures.push(`V0.119 desktop save at once: ${e.message}`);
 }
@@ -2968,8 +2966,8 @@ try {
   // The bell shows once the push check resolves (it starts as unsupported, hidden), so wait for it, not the rail.
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .bell')");
   const bell = await evaluate(`(() => { const b = document.querySelector('.rail .bell'); b?.click(); return !!b; })()`);
-  await waitFor(`!!document.querySelector('.dlg.settings')`, { soft: true });
-  const b = await evaluate(`document.querySelector('.dlg .stn-i[aria-current=page]')?.dataset.page ?? ''`);
+  await waitFor(`!!document.querySelector('.setpane')`, { soft: true });
+  const b = await evaluate(`document.querySelector('.setpane .stn-i[aria-current=page]')?.dataset.page ?? ''`);
   check(bell && b === "device", `V0.119 desktop: the bell does not open Settings on This device (bell ${bell}, page "${b}")`);
 } catch (e) {
   failures.push(`V0.119 desktop bell: ${e.message}`);
@@ -2982,7 +2980,7 @@ section('V0.119', async (h) => {
 try {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
   for (const page of ["providers", "providers/claude", "providers/new", "automation", "projects", "projects/p_fyr", "hosts", "devices", "device", "setup"]) {
-    await navigate(`${origin}/?mock=rail&dialog=settings&page=${page}`, "!!document.querySelector('.dlg.settings .stp-h h2')");
+    await navigate(`${origin}/?mock=rail&dialog=settings&page=${page}`, "!!document.querySelector('.setpane .stp-h h2')");
     await settle();
     await shot(`settings-${page.replace("/", "-")}-dark-desktop.png`);
   }
@@ -3014,11 +3012,11 @@ try {
   // V0.120: an On row ends in its switch (× is only on a hand-typed model that is off).
   check(await evaluate(`document.querySelectorAll('.m-settings .model [role=switch]').length === 3`), "V0.119 phone: Done does not bring the rows back");
 
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-ih [aria-label=More]')");
-  await tapCenter(".m-ih [aria-label=More]", "!!document.querySelector('.m-sheet .m-mi')");
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.m-ih .mmore')");
+  await tapCenter(".m-ih .mmore", "!!document.querySelector('.m-sheet .m-mi')");
   await waitFor(`/need you/.test([...document.querySelectorAll('.m-sheet .m-mi')].find((b) => b.textContent.startsWith('Settings'))?.textContent ?? '')`, { soft: true });
   const more = await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].map((b) => ({ label: b.querySelector('.ell')?.firstChild?.textContent ?? '', right: b.querySelector('.w')?.textContent ?? '', sub: b.querySelector('small')?.textContent ?? '' }))`);
-  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Host load|Settings|Filter by project…|Show tool details" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia: the one count (a device that waits, a provider that needs a login) and the pages that hold it */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
+  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Host load|Settings" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia, V0.ux-shell-routing-scope: Filter by project lives in ScopeFilterBar and tool details lives in Settings → This device */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
 } catch (e) {
   failures.push(`V0.119 phone: ${e.message}`);
 } finally {
@@ -3035,38 +3033,38 @@ section('V0.120', async (h) => {
 try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/claude`, "document.querySelectorAll('.dlg .model').length === 3 && document.querySelectorAll('.dlg .omodel').length === 3");
-  const m = await evaluate(`({ subs: [...document.querySelectorAll('.dlg .models .sg-sub')].map(e => e.textContent), on: [...document.querySelectorAll('.dlg .model .sr-t')].map(e => e.textContent), off: [...document.querySelectorAll('.dlg .omodel .sr-t')].map(e => e.textContent),
-    newTag: !!document.querySelector('.dlg .omodel[data-model="claude-fable-5-2"] .tag.new'), sw: document.querySelectorAll('.dlg .model [role=switch][aria-checked=true]').length, line: document.querySelector('.dlg .models .mchk')?.textContent ?? '' })`);
+  await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/claude`, "document.querySelectorAll('.setpane .model').length === 3 && document.querySelectorAll('.setpane .omodel').length === 3");
+  const m = await evaluate(`({ subs: [...document.querySelectorAll('.setpane .models .sg-sub')].map(e => e.textContent), on: [...document.querySelectorAll('.setpane .model .sr-t')].map(e => e.textContent), off: [...document.querySelectorAll('.setpane .omodel .sr-t')].map(e => e.textContent),
+    newTag: !!document.querySelector('.setpane .omodel[data-model="claude-fable-5-2"] .tag.new'), sw: document.querySelectorAll('.setpane .model [role=switch][aria-checked=true]').length, line: document.querySelector('.setpane .models .mchk')?.textContent ?? '' })`);
   check(m.subs.join("|") === "On · offered in every model picker, in this order|Off · 3" && m.on.join("|") === "Opus 5.5|Sonnet 5.5|Haiku 5.5" && m.off.join("|") === "Fable 5.2New|Haiku 5.4|Sonnet 5.4" && m.newTag && m.sw === 3 && /^Checked \d+ min ago$/.test(m.line),
     `V0.120 desktop: the Models group (${JSON.stringify(m)})`);
   await shot("models-desktop.png");
   // The default's switch is locked: pressing it says why on its row and sends nothing.
-  await evaluate(`document.querySelector('.dlg .model[data-model="claude-opus-5-5"] [role=switch]').click()`);
-  await waitFor(`/Star another model first/.test(document.querySelector('.dlg .model[data-model="claude-opus-5-5"]')?.textContent ?? '')`, { soft: true });
-  const lk = await evaluate(`({ err: document.querySelector('.dlg .model[data-model="claude-opus-5-5"] .sr-d.err')?.textContent ?? '', cmds: ${COMMANDS("provider.update")}.length })`);
+  await evaluate(`document.querySelector('.setpane .model[data-model="claude-opus-5-5"] [role=switch]').click()`);
+  await waitFor(`/Star another model first/.test(document.querySelector('.setpane .model[data-model="claude-opus-5-5"]')?.textContent ?? '')`, { soft: true });
+  const lk = await evaluate(`({ err: document.querySelector('.setpane .model[data-model="claude-opus-5-5"] .sr-d.err')?.textContent ?? '', cmds: ${COMMANDS("provider.update")}.length })`);
   check(lk.err === "Star another model first." && lk.cmds === 0, `V0.120 desktop: the default's switch is not locked (${JSON.stringify(lk)})`);
   // Turning Fable on puts it at the end of On.
-  await evaluate(`document.querySelector('.dlg .omodel[data-model="claude-fable-5-2"] [role=switch]').click()`);
-  await waitFor(`document.querySelectorAll('.dlg .model').length === 4`, { soft: true });
-  const on = await evaluate(`({ cmds: ${COMMANDS("provider.update")}.map(c => c.args.models), last: [...document.querySelectorAll('.dlg .model')].pop()?.dataset.model })`);
+  await evaluate(`document.querySelector('.setpane .omodel[data-model="claude-fable-5-2"] [role=switch]').click()`);
+  await waitFor(`document.querySelectorAll('.setpane .model').length === 4`, { soft: true });
+  const on = await evaluate(`({ cmds: ${COMMANDS("provider.update")}.map(c => c.args.models), last: [...document.querySelectorAll('.setpane .model')].pop()?.dataset.model })`);
   check(on.cmds.length === 1 && JSON.stringify(on.cmds[0]) === JSON.stringify(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]) && on.last === "claude-fable-5-2", `V0.120 desktop: a switch does not turn the model on at the end (${JSON.stringify(on)})`);
-  await evaluate(`[...document.querySelectorAll('.dlg .models .sg-h .lnk')].find(b => b.textContent === 'Check now')?.click()`);
+  await evaluate(`[...document.querySelectorAll('.setpane .models .sg-h .lnk')].find(b => b.textContent === 'Check now')?.click()`);
   await waitFor(`${COMMANDS("provider.refreshModels")}.length === 1`, { soft: true });
-  const rf = await evaluate(`({ cmds: ${COMMANDS("provider.refreshModels")}.map(c => c.args.id), line: document.querySelector('.dlg .models .mchk')?.textContent ?? '' })`);
+  const rf = await evaluate(`({ cmds: ${COMMANDS("provider.refreshModels")}.map(c => c.args.id), line: document.querySelector('.setpane .models .mchk')?.textContent ?? '' })`);
   check(rf.cmds.join() === "claude" && rf.line === "Checked just now", `V0.120 desktop: Refresh (${JSON.stringify(rf)})`);
   // DeepSeek: Gone on an on model, × only on the hand-typed model that is off.
-  await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/claudeDeepseek&providers=checkfail`, "document.querySelectorAll('.dlg .model').length === 3");
-  const ds = await evaluate(`({ gone: !!document.querySelector('.dlg .model[data-model="deepseek-coder"] .tag.gone'), hand: !!document.querySelector('.dlg .omodel[data-model="my-finetune-v3"] .tag'), x: [...document.querySelectorAll('.dlg .models [aria-label^="Remove"]')].map(b => b.getAttribute('aria-label')), foot: (() => { const f = document.querySelector('.dlg .models .sg-f.err'); return f ? f.textContent.slice(0, f.textContent.length - (f.querySelector('.sg-how')?.textContent.length ?? 0)) : ''; })() /* V0.settings-calm: without the How it works after it */, line: document.querySelector('.dlg .models .mchk')?.textContent ?? '' })`);
+  await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/claudeDeepseek&providers=checkfail`, "document.querySelectorAll('.setpane .model').length === 3");
+  const ds = await evaluate(`({ gone: !!document.querySelector('.setpane .model[data-model="deepseek-coder"] .tag.gone'), hand: !!document.querySelector('.setpane .omodel[data-model="my-finetune-v3"] .tag'), x: [...document.querySelectorAll('.setpane .models [aria-label^="Remove"]')].map(b => b.getAttribute('aria-label')), foot: (() => { const f = document.querySelector('.setpane .models .sg-f.err'); return f ? f.textContent.slice(0, f.textContent.length - (f.querySelector('.sg-how')?.textContent.length ?? 0)) : ''; })() /* V0.settings-calm: without the How it works after it */, line: document.querySelector('.setpane .models .mchk')?.textContent ?? '' })`);
   check(ds.gone && ds.hand && ds.x.join() === "Remove my-finetune-v3" && /^Could not list the models: .*401\. The list below is the one from yesterday; it still works\.$/.test(ds.foot) && ds.line === "Last checked yesterday 14:02",
     `V0.120 desktop: DeepSeek's marks and failed check (${JSON.stringify(ds)})`);
   await shot("models-failed-desktop.png");
   // 40 models: search filters both parts; the header counts the matches; reorder is off while it has text.
-  await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/router&providers=many`, "!!document.querySelector('.dlg .models input[type=search]')");
-  await evaluate(`document.querySelector('.dlg .models input[type=search]').focus()`);
+  await navigate(`${origin}/?mock=rail&dialog=settings&page=providers/router&providers=many`, "!!document.querySelector('.setpane .models input[type=search]')");
+  await evaluate(`document.querySelector('.setpane .models input[type=search]').focus()`);
   await send("Input.insertText", { text: "sonnet" });
   await settle();
-  const sr = await evaluate(`({ line: document.querySelector('.dlg .models .mchk')?.textContent ?? '', rows: [...document.querySelectorAll('.dlg .models :is(.model,.omodel)')].map(r => r.dataset.model), more: document.querySelector('.dlg .models .more')?.textContent ?? '', grips: document.querySelectorAll('.dlg .models .grip').length })`);
+  const sr = await evaluate(`({ line: document.querySelector('.setpane .models .mchk')?.textContent ?? '', rows: [...document.querySelectorAll('.setpane .models :is(.model,.omodel)')].map(r => r.dataset.model), more: document.querySelector('.setpane .models .more')?.textContent ?? '', grips: document.querySelectorAll('.setpane .models .grip').length })`);
   // While searching, Off shows three matches and "Show N more".
   const hidden = Number(sr.line.split(" ")[0]) - sr.rows.length;
   check(/^\d+ of 40 match$/.test(sr.line) && sr.rows.length > 0 && sr.rows.every((x) => x.includes("sonnet")) && (hidden === 0 ? sr.more === "" : sr.more === `Show ${hidden} more`) && sr.grips === 0, `V0.120 desktop: the search over 40 models (${JSON.stringify(sr)})`);
@@ -3094,7 +3092,7 @@ try {
 // how many of the reported models are on; a Claude login whose check only had Fyr's known list says so in the foot;
 // OpenRouter's 380 models render with search, "Show N more" and Refresh, on the desktop and the phone.
 for (const [w, h, phone] of [[1280, 800, false], [390, 844, true]]) section(`live providers ${w}`, async ({ send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, shot }) => {
-  const at = phone ? ".m-settings" : ".dlg";
+  const at = phone ? ".m-settings" : ".setpane";
   const url = (page) => (phone ? `${origin}/?mock=rail&providers=live&settings=${page}` : `${origin}/?mock=rail&providers=live&dialog=settings&page=${page}`);
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: phone, maxTouchPoints: phone ? 5 : 0 });
@@ -3125,7 +3123,7 @@ for (const [w, h, phone] of [[1280, 800, false], [390, 844, true]]) section(`liv
 // whose fields follow the transport; Sign in shows the link and the field for the redirect address. All at 44 px on
 // the phone (the screens pass measures that).
 for (const [w, h, phone] of [[1280, 800, false], [390, 844, true]]) section(`provider mcp ${w}`, async ({ send, evaluate, waitFor, settle, navigate, shot }) => {
-  const at = phone ? ".m-settings" : ".dlg";
+  const at = phone ? ".m-settings" : ".setpane";
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: phone, maxTouchPoints: phone ? 5 : 0 });
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: phone });
@@ -3172,26 +3170,26 @@ try {
   const chipsOf = `${LENS_PROJECTS(".ib ")}.then((xs) => xs.map((x) => x.name))`;
   const before = await evaluate(chipsOf);
   await shot("chips-before-desktop.png");
-  await navigate(`${origin}/?mock=rail&dialog=settings&page=projects`, "document.querySelectorAll('.dlg .pli.g .grip').length > 3");
-  const rows = await evaluate(`[...document.querySelectorAll('.dlg .pli.g .plb')].map(b => b.dataset.sub)`);
-  const names = await evaluate(`[...document.querySelectorAll('.dlg .pli.g .pln')].map(e => e.textContent)`);
+  await navigate(`${origin}/?mock=rail&dialog=settings&page=projects`, "document.querySelectorAll('.setpane .pli.g .grip').length > 3");
+  const rows = await evaluate(`[...document.querySelectorAll('.setpane .pli.g .plb')].map(b => b.dataset.sub)`);
+  const names = await evaluate(`[...document.querySelectorAll('.setpane .pli.g .pln')].map(e => e.textContent)`);
   check(JSON.stringify(names) === JSON.stringify([...names].sort((a, b) => a.localeCompare(b))), `V0.121 desktop: with no order set, Settings → Projects is by name (${JSON.stringify(names)})`);
   await shot("projects-desktop.png");
   // Move the second chip's project above the first one's, from the keyboard (Alt+↑ until it passes it).
   const j = names.indexOf(before[1]);
   const k = names.indexOf(before[0]);
   check(j > k && k >= 0, `V0.121 desktop: the chips are not in the Settings order before a reorder (${JSON.stringify({ before, names })})`);
-  await evaluate(`document.querySelectorAll('.dlg .pli.g .grip')[${j}].focus()`);
+  await evaluate(`document.querySelectorAll('.setpane .pli.g .grip')[${j}].focus()`);
   for (let n = 0; n < j - k; n++) await key("ArrowUp", "ArrowUp", 1);
   await waitFor(`${COMMANDS("front.projectOrder")}.length === ${j - k}`, { soft: true });
   const want = [...rows];
   want.splice(k, 0, ...want.splice(j, 1));
-  const po = await evaluate(`({ cmds: ${COMMANDS("front.projectOrder")}.map(c => c.args.ids), rows: [...document.querySelectorAll('.dlg .pli.g .plb')].map(b => b.dataset.sub), focus: document.activeElement?.getAttribute('aria-label') ?? '' })`);
+  const po = await evaluate(`({ cmds: ${COMMANDS("front.projectOrder")}.map(c => c.args.ids), rows: [...document.querySelectorAll('.setpane .pli.g .plb')].map(b => b.dataset.sub), focus: document.activeElement?.getAttribute('aria-label') ?? '' })`);
   check(po.cmds.length === j - k && JSON.stringify(po.cmds.at(-1)) === JSON.stringify(want) && JSON.stringify(po.rows) === JSON.stringify(want) && po.focus.startsWith(`Move ${before[1]}, ${k + 1} of `),
     `V0.121 desktop: Alt+↑ on a project's grip (${JSON.stringify({ ...po, want })})`);
   await shot("projects-after-desktop.png");
   await key("Escape");
-  await waitFor(`!document.querySelector('.dlg.settings')`, { soft: true });
+  await waitFor(`!document.querySelector('.setpane')`, { soft: true });
   await settle();
   // The names in the new order; the chips and New thread's list show a part of it (projects with threads; no quiet
   // ones), in that order.
@@ -3431,10 +3429,10 @@ section('V0.188 guard', async (h) => {
     // V0.settings-ia: the rail's gear, then Hosts, then the host: the guard is in its Diagnostics section.
     await navigate(`${origin}/?mock=rail&guard=1&undeclared=paused`, "!!document.querySelector('.rail .rgear')");
     await evaluate(`document.querySelector('.rail .rgear').click()`);
-    await waitFor("!!document.querySelector('.dlg .stn-i[data-page=hosts]')", { what: "Settings' pages" });
-    await evaluate(`document.querySelector('.dlg .stn-i[data-page=hosts]').click()`);
-    await waitFor("!!document.querySelector('.dlg .sr.host')", { what: "the Hosts page" });
-    await evaluate(`document.querySelector('.dlg .sr.host').click()`);
+    await waitFor("!!document.querySelector('.setpane .stn-i[data-page=hosts]')", { what: "Settings' pages" });
+    await evaluate(`document.querySelector('.setpane .stn-i[data-page=hosts]').click()`);
+    await waitFor("!!document.querySelector('.setpane .sr.host')", { what: "the Hosts page" });
+    await evaluate(`document.querySelector('.setpane .sr.host').click()`);
     await waitFor(`!!document.querySelector('section[aria-label="Diagnostics"]')`, { what: "the Diagnostics section" });
     // V0.automation-folds, V0.settings-ia: Diagnostics is folded to one line while all is well, and open by itself, its
     // groups whole, while it reports something wrong: here memory is short and a thread is frozen.
@@ -3555,10 +3553,10 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
     check(p.text === "Paused by Fyr: memory is short on laptop (6 % free). Frozen, not killed; it resumes when memory has recovered for 30 s, or after 10 min unless memory stalls. node test/layout.e2e.mjs · 2.8 GB · undeclared" && p.btns === 0 && p.head === p.harbour && p.row === "undeclared · paused: memory" && p.h <= 72, `${ctx}: the paused strip or row is wrong (${JSON.stringify(p)})`);
     await shot(`undeclared-thread-strip-paused-${tag}-desktop.png`);
     // Settings → Hosts → the host → Load: what runs, what Fyr learned, the thresholds; nothing asks for a decision.
-    await navigate(`${origin}/?mock=rail&undeclared=1&dialog=settings&page=hosts/desk/load`, `!!document.querySelector('.dlg section[aria-label="Heavy work Fyr did not expect"]')`);
+    await navigate(`${origin}/?mock=rail&undeclared=1&dialog=settings&page=hosts/desk/load`, `!!document.querySelector('.setpane section[aria-label="Heavy work Fyr did not expect"]')`);
     await evaluate(unfold("Heavy work Fyr did not expect", "Learned commands", "What counts as heavy"));
     await settle();
-    const st = await evaluate(`(() => { const d = document.querySelector('.dlg'); const sec = (l) => d.querySelector('section[aria-label="' + l + '"]');
+    const st = await evaluate(`(() => { const d = document.querySelector('.setpane'); const sec = (l) => d.querySelector('section[aria-label="' + l + '"]');
       const rows = (l) => [...(sec(l)?.querySelectorAll('.sr') ?? [])];
       return { page: d.querySelector('.stp').dataset.page, groups: [...d.querySelectorAll('section.sg')].map((s) => s.getAttribute('aria-label')).filter(Boolean),
         now: rows('What counts as heavy').map((e) => e.querySelector('.sr-d').textContent), vals: rows('What counts as heavy').map((e) => e.querySelector('input').value),
@@ -3569,22 +3567,22 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
     check(st.und.length === 1 && /^Map perf acme\/web · node test\/layout\.e2e\.mjs · 2\.8 GB \(20 %\) · 2\.1 cores \(52 %\) · \d+ min ?Open$/.test(st.und[0]), `${ctx}: Undeclared now is ${JSON.stringify(st.und)}`);
     check(st.added.length === 1 && /build · learned /.test(st.added[0]) && st.noSlot, `${ctx}: the learned commands are ${JSON.stringify([st.added, st.noSlot])}`);
     await shot(`undeclared-settings-${tag}-desktop.png`);
-    await evaluate(`document.querySelector('.dlg section[aria-label="Heavy work Fyr did not expect"]').scrollIntoView({ block: 'start' })`);
+    await evaluate(`document.querySelector('.setpane section[aria-label="Heavy work Fyr did not expect"]').scrollIntoView({ block: 'start' })`);
     await shot(`undeclared-settings-now-${tag}-desktop.png`);
-    await evaluate(`document.querySelector('.dlg section[aria-label="What counts as heavy"]').scrollIntoView({ block: 'start' })`);
+    await evaluate(`document.querySelector('.setpane section[aria-label="What counts as heavy"]').scrollIntoView({ block: 'start' })`);
     await shot(`undeclared-settings-thresholds-${tag}-desktop.png`);
     // A threshold saves; Remove.
-    await evaluate(`(() => { const i = document.querySelector('.dlg section[aria-label="What counts as heavy"] input'); i.focus(); i.value = '30'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await evaluate(`(() => { const i = document.querySelector('.setpane section[aria-label="What counts as heavy"] input'); i.focus(); i.value = '30'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await key("Enter");
     await waitFor(`${UND_COMMANDS("host.undeclaredSettings")}.length === 1`, { what: "the threshold to be sent" });
     const set = await evaluate(UND_COMMANDS("host.undeclaredSettings"));
     check(set[0].cpu === 0.3 && !("memory" in set[0]), `${ctx}: the threshold sent ${JSON.stringify(set)}`);
     // V0.settings-ia: nothing adds a learned command back, so Remove… asks in place: the second press sends it.
-    await evaluate(`[...document.querySelectorAll('.dlg section[aria-label="Learned commands"] .btn')].find((b) => b.textContent === 'Remove…').click()`);
-    await waitFor(`!!document.querySelector('.dlg section[aria-label="Learned commands"] .cfmb .btn.danger')`, { what: "Remove… to ask in place" });
+    await evaluate(`[...document.querySelectorAll('.setpane section[aria-label="Learned commands"] .btn')].find((b) => b.textContent === 'Remove…').click()`);
+    await waitFor(`!!document.querySelector('.setpane section[aria-label="Learned commands"] .cfmb .btn.danger')`, { what: "Remove… to ask in place" });
     check((await evaluate(`${UND_COMMANDS("host.heavyRemove")}.length`)) === 0, `${ctx}: the first press of Remove… sent the command`);
-    await evaluate(`document.querySelector('.dlg section[aria-label="Learned commands"] .cfmb .btn.danger').click()`);
-    await waitFor(`!document.querySelector('.dlg section[aria-label="Learned commands"]')`, { what: "Remove to take a pattern out" });
+    await evaluate(`document.querySelector('.setpane section[aria-label="Learned commands"] .cfmb .btn.danger').click()`);
+    await waitFor(`!document.querySelector('.setpane section[aria-label="Learned commands"]')`, { what: "Remove to take a pattern out" });
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }
@@ -3667,7 +3665,7 @@ section('V0.141', async (h) => {
           sideBySide: rings.length === 2 && Math.abs(rings[0].top - rings[1].top) < 1,
           hints: [...rail.querySelectorAll('.ri .k')].filter((k) => k.getBoundingClientRect().height > 0).length, keys: rail.querySelectorAll('.ri .k').length };
       })()`);
-      check(r.first.c === "brand" && r.first.top >= 0 && r.last.c.startsWith("foot") && r.last.bottom <= r.vh, `${ctx}: the rail's first or last item is outside the window (${JSON.stringify(r)})`);
+      check(r.first.c.split(" ").includes("brand") && r.first.top >= 0 && r.last.c.startsWith("foot") && r.last.bottom <= r.vh, `${ctx}: the rail's first or last item is outside the window (${JSON.stringify(r)})`);
       check(r.out.length === 0 && r.sections >= 5 && r.buttons === 3, `${ctx}: a section or a bottom item is outside the window (${JSON.stringify(r)})`);
       check(r.docScroll <= 0 && r.bodyScroll <= 0 && r.scrollY === 0, `${ctx}: the document scrolls (${JSON.stringify(r)})`);
       check(r.railTop >= 0 && r.railBottom <= r.vh && r.railScroll <= 0, `${ctx}: the rail is not the window's height or scrolls as a whole (${JSON.stringify(r)})`);
@@ -3847,10 +3845,10 @@ for (const dark of [false, true]) section(`V0.176 desktop${dark ? " dark" : ""}`
     await shot(`leftovers-rail-${tag}-desktop.png`);
     await evaluate(`document.querySelector('.rail .rlft').dispatchEvent(new MouseEvent('mouseleave'))`);
     await evaluate(`document.querySelector('.rail .rlft').click()`);
-    await waitFor(`!!document.querySelector('.dlg section[aria-label="Leftover processes"]')`, { what: "Settings at the leftovers" });
+    await waitFor(`!!document.querySelector('.setpane section[aria-label="Leftover processes"]')`, { what: "Settings at the leftovers" });
     await evaluate(unfold("Unused worktrees"));
     await settle();
-    const st = await evaluate(`(() => { const d = document.querySelector('.dlg'), sec = d.querySelector('section[aria-label="Leftover processes"]'), wt = d.querySelector('section[aria-label="Unused worktrees"]');
+    const st = await evaluate(`(() => { const d = document.querySelector('.setpane'), sec = d.querySelector('section[aria-label="Leftover processes"]'), wt = d.querySelector('section[aria-label="Unused worktrees"]');
       const r = sec.getBoundingClientRect(), dr = d.querySelector('.stp').getBoundingClientRect();
       return { rows: [...sec.querySelectorAll('.sr')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()), visible: r.top >= dr.top - 1 && r.top <= dr.bottom,
         wt: [...wt.querySelectorAll('.sr')].map((e) => [e.querySelector('.sr-d').textContent, e.querySelectorAll('button').length]) }; })()`);
@@ -3858,8 +3856,8 @@ for (const dark of [false, true]) section(`V0.176 desktop${dark ? " dark" : ""}`
     check(st.rows.some((x) => /^vite · 3 processes · 180 MB .* kept for \d+ h by the agent: the dev server the owner asked for ?Open ?End…$/.test(x)) && st.rows.some((x) => /^engine\.test · 8 MB of no thread · ends in 1 min ?Keep ?End…$/.test(x)), `${ctx}: a kept or an orphan row is wrong (${JSON.stringify(st.rows)})`);
     check(st.wt.length === 2 && st.wt[0][1] === 1 && st.wt[1][1] === 0 && /pushed and clean · Fyr removes it in \d+ h$/.test(st.wt[0][0]) && /kept: 2 commits not pushed$/.test(st.wt[1][0]), `${ctx}: the worktrees are wrong (${JSON.stringify(st.wt)})`);
     await shot(`leftovers-settings-${tag}-desktop.png`);
-    await evaluate(`[...document.querySelectorAll('.dlg section[aria-label="Unused worktrees"] .btn')].find((b) => b.textContent === 'Remove').click()`);
-    await waitFor(`document.querySelectorAll('.dlg section[aria-label="Unused worktrees"] .sr').length === 1`, { what: "Remove to take the worktree out" });
+    await evaluate(`[...document.querySelectorAll('.setpane section[aria-label="Unused worktrees"] .btn')].find((b) => b.textContent === 'Remove').click()`);
+    await waitFor(`document.querySelectorAll('.setpane section[aria-label="Unused worktrees"] .sr').length === 1`, { what: "Remove to take the worktree out" });
     // The thread's strip.
     await navigate(`${origin}/?mock=rail&leftovers=1&open=t_mapperf`, "!!document.querySelector('.th .lftb')");
     await settle();
@@ -4176,8 +4174,8 @@ section("V0.settings-calm desktop", async (hn) => {
   const ctx = "V0.settings-calm desktop";
   // What looks active in the nav: the page's item (.on), and any item that draws a ring (an outline, from the focus).
   const LOOK = `(() => { const ring = (e) => { const s = getComputedStyle(e); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0; };
-    const h = document.querySelector('.dlg .stp-h h2'); const a = document.activeElement;
-    return { page: document.querySelector('.dlg .stp')?.dataset.page ?? null, looks: [...document.querySelectorAll('.dlg .stn-i')].filter((b) => b.classList.contains('on') || ring(b)).map((b) => b.dataset.page),
+    const h = document.querySelector('.setpane .stp-h h2'); const a = document.activeElement;
+    return { page: document.querySelector('.setpane .stp')?.dataset.page ?? null, looks: [...document.querySelectorAll('.setpane .stn-i')].filter((b) => b.classList.contains('on') || ring(b)).map((b) => b.dataset.page),
       focus: a === h ? 'h2' : (a?.dataset?.page ?? a?.tagName ?? null), h2Ring: !!h && ring(h) }; })()`;
   const mouse = async (sel) => {
     const c = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(sel)})?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
@@ -4190,7 +4188,7 @@ section("V0.settings-calm desktop", async (hn) => {
   for (const page of ["device", "devices", "providers", "projects", "automation", "hosts", "usage", "setup", "hosts/desk", "projects/p_fyr"]) {
     const top = page.split("/")[0];
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
-    await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=${page}`, `document.querySelector('.dlg .stp')?.dataset.page === ${JSON.stringify(page)}`);
+    await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=${page}`, `document.querySelector('.setpane .stp')?.dataset.page === ${JSON.stringify(page)}`);
     for (const dark of [false, true]) {
       if (dark) {
         await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
@@ -4204,16 +4202,16 @@ section("V0.settings-calm desktop", async (hn) => {
   }
   await send("Emulation.setEmulatedMedia", { features: [] });
   // A press with the mouse on another page: the heading takes the focus without a ring, and one item looks active.
-  await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=device`, `document.querySelector('.dlg .stp')?.dataset.page === 'device'`);
-  await mouse(`.dlg .stn-i[data-page="hosts"]`);
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts' && document.activeElement === document.querySelector('.dlg .stp-h h2')`, { soft: true });
+  await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=device`, `document.querySelector('.setpane .stp')?.dataset.page === 'device'`);
+  await mouse(`.setpane .stn-i[data-page="hosts"]`);
+  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'hosts' && document.activeElement === document.querySelector('.setpane .stp-h h2')`, { soft: true });
   const c = await evaluate(LOOK);
   check(c.page === "hosts" && c.focus === "h2" && !c.h2Ring && c.looks.join() === "hosts", `${ctx}: after a click on Hosts ${JSON.stringify(c)}`);
   // The keyboard keeps its ring: Tab into the nav, then ↓ moves the focus and the page together, still one item.
-  await evaluate(`document.querySelector('.dlg .stn-i[data-page="hosts"]').focus()`);
+  await evaluate(`document.querySelector('.setpane .stn-i[data-page="hosts"]').focus()`);
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
-  await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'usage'`, { soft: true });
+  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'usage'`, { soft: true });
   const k = await evaluate(LOOK);
   check(k.page === "usage" && k.focus === "usage" && k.looks.join() === "usage", `${ctx}: ↓ in the nav ${JSON.stringify(k)}`);
 });
@@ -4228,7 +4226,7 @@ for (const [label, w, ht] of [
   const { send, evaluate, waitFor, settle, navigate, openScreen, shot, key, tapCenter } = hn;
   const ctx = `V0.125 ${label}`;
   const phone = label === "phone";
-  const root = phone ? ".m-settings" : ".dlg";
+  const root = phone ? ".m-settings" : ".setpane";
   const url = (page) => (phone ? `?mock=rail&hosts=2&settings=${page}` : `?mock=rail&hosts=2&dialog=settings&page=${page}`);
   const open = async (page, ready) => {
     if (phone) await openScreen({ url: url(page), ready }, w, ht);
@@ -4244,7 +4242,7 @@ for (const [label, w, ht] of [
   const NAV = `[...document.querySelectorAll('${root} .stn-i')].map(b => ({ t: b.querySelector('.stn-t')?.textContent, s: b.querySelector('.stn-s')?.textContent, badge: b.querySelector('.stn-n')?.textContent ?? '' }))`;
   // 1. The nav.
   await step("nav", async () => {
-    const ready = phone ? `document.querySelectorAll('.m-settings .stn-i').length === 8` : `document.querySelectorAll('.dlg .stn-i').length === 8`;
+    const ready = phone ? `document.querySelectorAll('.m-settings .stn-i').length === 8` : `document.querySelectorAll('.setpane .stn-i').length === 8`;
     await open(phone ? "" : "projects", ready);
     const n = await evaluate(NAV);
     const hosts = n.find((x) => x.t === "Hosts"), projects = n.find((x) => x.t === "Projects");
@@ -4254,7 +4252,7 @@ for (const [label, w, ht] of [
     check(hosts?.s === "4 hosts · 1 needs you" && hosts?.badge === "1", `${ctx}: the Hosts nav row ${JSON.stringify(hosts)}`);
     check(/^\d+ projects$/.test(projects?.s ?? ""), `${ctx}: the Projects summary still counts hosts ${JSON.stringify(projects)}`);
     if (!phone) {
-      const pj = await evaluate(`({ host: document.querySelectorAll('.dlg .sr.host').length, sub: [...document.querySelectorAll('.dlg .stp-sub')].map(e => e.textContent) })`);
+      const pj = await evaluate(`({ host: document.querySelectorAll('.setpane .sr.host').length, sub: [...document.querySelectorAll('.setpane .stp-sub')].map(e => e.textContent) })`);
       check(pj.host === 0 && !pj.sub.includes("Hosts"), `${ctx}: Projects still has a Hosts group ${JSON.stringify(pj)}`);
     } else {
       await open("projects", "document.querySelectorAll('.m-settings .pli').length > 3");
@@ -4355,15 +4353,15 @@ for (const [label, w, ht] of [
       await send("Emulation.setEmulatedMedia", { features: [] });
       // Esc goes to the list, the focus on the row it came from.
       await key("Escape");
-      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts' && document.activeElement?.dataset?.host === 'host-b'`, { soft: true });
-      const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, focus: document.activeElement?.dataset?.host ?? '' })`);
+      await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'hosts' && document.activeElement?.dataset?.host === 'host-b'`, { soft: true });
+      const esc = await evaluate(`({ page: document.querySelector('.setpane .stp')?.dataset.page, focus: document.activeElement?.dataset?.host ?? '' })`);
       check(esc.page === "hosts" && esc.focus === "host-b", `${ctx}: Esc ${JSON.stringify(esc)}`);
       // The crumb too.
-      await evaluate(`document.querySelector('.dlg .sr.host[data-host=lab]').click()`);
-      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts/lab'`, { soft: true });
-      await evaluate(`document.querySelector('.dlg .crumb')?.click()`);
-      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts'`, { soft: true });
-      check(await evaluate(`document.querySelector('.dlg .stp')?.dataset.page === 'hosts'`), `${ctx}: the crumb does not go back to Hosts`);
+      await evaluate(`document.querySelector('.setpane .sr.host[data-host=lab]').click()`);
+      await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'hosts/lab'`, { soft: true });
+      await evaluate(`document.querySelector('.setpane .crumb')?.click()`);
+      await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'hosts'`, { soft: true });
+      check(await evaluate(`document.querySelector('.setpane .stp')?.dataset.page === 'hosts'`), `${ctx}: the crumb does not go back to Hosts`);
     } else {
       await open("hosts", `document.querySelectorAll('.m-settings .sr.host').length === 4`);
       await tapCenter(".m-settings .sr.host[data-host=host-b]", `document.querySelector('.m-settings .stp')?.dataset.page === 'hosts/host-b'`);
@@ -4400,7 +4398,7 @@ for (const [label, w, ht] of [
   const { send, evaluate, waitFor, settle, navigate, openScreen, shot, key } = hn;
   const ctx = `V0.127 ${label}`;
   const phone = label === "phone";
-  const root = phone ? ".m-settings" : ".dlg";
+  const root = phone ? ".m-settings" : ".setpane";
   const url = (page) => (phone ? `?mock=rail&hosts=2&settings=${page}` : `?mock=rail&hosts=2&dialog=settings&page=${page}`);
   const open = async (page, ready) => {
     if (phone) await openScreen({ url: url(page), ready }, w, ht);
@@ -4449,7 +4447,7 @@ for (const [label, w, ht] of [
     const sa = await evaluate(`document.querySelectorAll('${root} section.sacalls').length`);
     check(sa <= 1 && !(await evaluate(`!!document.querySelector('${root} select[aria-label="Host"]')`)), `${ctx}: System agents in the panel (${sa})`);
     if (!phone) {
-      const nav = await evaluate(`document.querySelector('.dlg .stn-i[data-page=providers] .stn-s')?.textContent`);
+      const nav = await evaluate(`document.querySelector('.setpane .stn-i[data-page=providers] .stn-s')?.textContent`);
       check(nav === "6 providers · 1 needs a login", `${ctx}: the Providers line counts every host "${nav}"`);
     }
     if (phone) {
@@ -4481,8 +4479,8 @@ for (const [label, w, ht] of [
     if (!phone) {
       await key("Escape");
       // V0.host-tabs: coming back from a provider's page stays on that provider's host tab.
-      await waitFor(`document.querySelector('.dlg .stp')?.dataset.page === 'providers' && !!document.querySelector('.dlg .hpart[data-host="lab"]') && document.activeElement?.dataset?.sub === 'lab/claude'`, { soft: true });
-      const esc = await evaluate(`({ page: document.querySelector('.dlg .stp')?.dataset.page, host: document.querySelector('.dlg .hpart')?.dataset.host ?? '', on: document.querySelector('.dlg .htabs .htab[aria-selected=true]')?.dataset.host ?? '', focus: document.activeElement?.dataset?.sub ?? '' })`);
+      await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'providers' && !!document.querySelector('.setpane .hpart[data-host="lab"]') && document.activeElement?.dataset?.sub === 'lab/claude'`, { soft: true });
+      const esc = await evaluate(`({ page: document.querySelector('.setpane .stp')?.dataset.page, host: document.querySelector('.setpane .hpart')?.dataset.host ?? '', on: document.querySelector('.setpane .htabs .htab[aria-selected=true]')?.dataset.host ?? '', focus: document.activeElement?.dataset?.sub ?? '' })`);
       check(esc.page === "providers" && esc.host === "lab" && esc.on === "lab" && esc.focus === "lab/claude", `${ctx}: Esc ${JSON.stringify(esc)}`);
     }
   });
@@ -4504,7 +4502,7 @@ for (const [label, w, ht] of [
       await evaluate(`document.querySelector('.m-settings .m-nh .b44[aria-label=Back]')?.click()`);
       await waitFor(`!!document.querySelector('.m-settings .stn-i[data-page=automation]')`);
     }
-    const toPage = (id) => (phone ? `document.querySelector('.m-settings .stn-i[data-page=${id}]')?.click()` : `document.querySelector('.dlg .stn-i[data-page=${id}]')?.click()`);
+    const toPage = (id) => (phone ? `document.querySelector('.m-settings .stn-i[data-page=${id}]')?.click()` : `document.querySelector('.setpane .stn-i[data-page=${id}]')?.click()`);
     await evaluate(toPage("automation"));
     await waitFor(`document.querySelector('${root} .stp')?.dataset.page === 'automation' && document.querySelectorAll('${root} .htabs .htab').length === 4`);
     // Switching Settings pages keeps the host the owner picked (lab).
@@ -4539,7 +4537,8 @@ for (const [label, w, ht] of [
   const { evaluate, waitFor, settle, navigate, openScreen, shot } = hn;
   const ctx = `V0.132 ${label}`;
   const phone = label === "phone";
-  const root = phone ? ".m-app" : ".dlg";
+  const root = phone ? ".m-app" : ".setpane";
+  const dlgRoot = phone ? ".m-app" : ".dlg";
   const open = async (url, ready) => {
     if (phone) await openScreen({ url, ready }, w, ht);
     else await navigate(`${origin}/${url}`, ready);
@@ -4555,9 +4554,9 @@ for (const [label, w, ht] of [
   };
   // V0.host-tabs: a host is picked on the Host field's tab strip, each tab naming its host; old-nuc reports no install
   // id, so no call can name it and it has no tab.
-  const setHost = (h) => evaluate(`(() => { const b = [...document.querySelectorAll('${root} .hostf .htab')].find((x) => x.dataset.host === ${JSON.stringify(h)}); b?.click(); return !!b; })()`);
+  const setHost = (h, at = root) => evaluate(`(() => { const b = [...document.querySelectorAll('${at} .hostf .htab')].find((x) => x.dataset.host === ${JSON.stringify(h)}); b?.click(); return !!b; })()`);
   const HOSTS = `[...document.querySelectorAll('${root} .hostf .htab')].map((b) => b.dataset.host)`;
-  const pickedHost = `document.querySelector('${root} .hostf .htab[aria-selected=true]')?.dataset.host ?? ''`;
+  const pickedHost = (at = root) => `document.querySelector('${at} .hostf .htab[aria-selected=true]')?.dataset.host ?? ''`;
   const click = (sel, text) => evaluate(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.trim().startsWith(${JSON.stringify(text)})); b?.click(); return !!b; })()`);
   const PICKER = `({ title: (document.querySelector('.fsheet .m-shh') ?? document.querySelector('.fmodal .dh b'))?.textContent ?? '', rows: [...document.querySelectorAll('.fpick .fsec.browse .fpr')].map(b => b.textContent.trim()), note: document.querySelector('.fnote')?.textContent ?? '' })`;
   const closePicker = () => evaluate(`(document.querySelector('.fsheet .m-fchg') ?? document.querySelector('.fmodal .dh button'))?.click()`);
@@ -4574,7 +4573,7 @@ for (const [label, w, ht] of [
       check(h >= 44, `${ctx}: the Host field's tabs are ${h} px high`);
     }
     await setHost("lab");
-    await waitFor(`${pickedHost} === 'lab'`);
+    await waitFor(`${pickedHost()} === 'lab'`);
     await click(`${root} button`, "Choose folder");
     await waitFor(`document.querySelectorAll('.fpick .fsec.browse .fpr').length > 0`);
     await settle();
@@ -4597,7 +4596,7 @@ for (const [label, w, ht] of [
     await click(`${root} button`, "New project");
     await waitFor(`!!document.querySelector('${root} .hostf .htabs')`);
     await setHost("host-b");
-    await waitFor(`${pickedHost} === 'host-b'`);
+    await waitFor(`${pickedHost()} === 'host-b'`);
     await settle();
     const note = await evaluate(`document.querySelector('${root} .hostf .hbad')?.textContent ?? ''`);
     check(/^host-b is offline since \d\d:\d\d\. Its folders cannot be read/.test(note), `${ctx}: the offline note "${note}"`);
@@ -4616,31 +4615,31 @@ for (const [label, w, ht] of [
   });
   // 3. New thread: the host follows the project; with no project the owner picks it.
   await step("new thread", async () => {
-    await open(phone ? "?mock=rail&hosts=2&new" : "?mock=rail&hosts=2&dialog=new", `!!document.querySelector('${root} .hostf .htabs')`);
-    const locked = await evaluate(`({ n: document.querySelectorAll('${root} .hostf .htab').length, line: document.querySelector('${root} .hostf > span')?.title ?? '' })`);
+    await open(phone ? "?mock=rail&hosts=2&new" : "?mock=rail&hosts=2&dialog=new", `!!document.querySelector('${dlgRoot} .hostf .htabs')`);
+    const locked = await evaluate(`({ n: document.querySelectorAll('${dlgRoot} .hostf .htab').length, line: document.querySelector('${dlgRoot} .hostf > span')?.title ?? '' })`);
     // V0.139: host first; the Host field is always the owner's pick (it no longer follows the project). V0.dialogs-review: its
     // help is the label's tooltip in New thread, not a standing line.
     check(locked.n === 3 && /^The thread runs there\./.test(locked.line), `${ctx}: the Host field is the owner's pick ${JSON.stringify(locked)}`);
     // V0.new-thread-where-first: Host, then Project, then the prompt, on both fronts.
-    const order = await evaluate(`(() => { const q = (s) => document.querySelector('${root} ' + s); const [h, pr, t] = [q('.hostf'), q('.ppick, .m-ppick'), q('textarea[aria-label=Prompt]')]; const after = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); return after(h, pr) && after(pr, t); })()`);
+    const order = await evaluate(`(() => { const q = (s) => document.querySelector('${dlgRoot} ' + s); const [h, pr, t] = [q('.hostf'), q('.ppick, .m-ppick'), q('textarea[aria-label=Prompt]')]; const after = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); return after(h, pr) && after(pr, t); })()`);
     check(order, `${ctx}: New thread's order is not Host, Project, prompt`);
-    await evaluate(`document.querySelector('${root} .ppick, ${root} .m-ppick')?.click()`);
+    await evaluate(`document.querySelector('${dlgRoot} .ppick, ${dlgRoot} .m-ppick')?.click()`);
     await settle();
-    await click(`${root} button, ${root} [role=option]`, "No project");
+    await click(`${dlgRoot} button, ${dlgRoot} [role=option]`, "No project");
     await settle();
-    await setHost("lab");
-    await waitFor(`${pickedHost} === 'lab'`);
+    await setHost("lab", dlgRoot);
+    await waitFor(`${pickedHost(dlgRoot)} === 'lab'`);
     await settle();
-    await evaluate(`(document.querySelector('${root} .m-fchg') ?? [...document.querySelectorAll('${root} .fline .btn')][0])?.click()`);
+    await evaluate(`(document.querySelector('${dlgRoot} .m-fchg') ?? [...document.querySelectorAll('${dlgRoot} .fline .btn')][0])?.click()`);
     await waitFor(`document.querySelectorAll('.fpick .fsec.browse .fpr').length > 0`);
     const pk = await evaluate(PICKER);
     check(/ on lab$/.test(pk.title) && pk.rows.some((r) => r.includes("experiments")), `${ctx}: New thread's picker ${JSON.stringify(pk)}`);
     await evaluate(`[...document.querySelectorAll('.fpick .fpr[data-row]:not([data-enter])')].find(b => b.textContent.includes('experiments'))?.click()`);
     await waitFor(`!document.querySelector('.fpick')`);
-    await evaluate(`(() => { const t = document.querySelector('${root} textarea'); t.value = 'Map the arm'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await evaluate(`(() => { const t = document.querySelector('${dlgRoot} textarea'); t.value = 'Map the arm'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await settle();
     await shot(`hostfolders-newthread-${label}.png`);
-    await evaluate(`[...document.querySelectorAll('${root} button')].find(b => /^Start/.test(b.textContent.trim()))?.click()`);
+    await evaluate(`[...document.querySelectorAll('${dlgRoot} button')].find(b => /^Start/.test(b.textContent.trim()))?.click()`);
     await waitFor(`${COMMANDS("thread.create")}.length === 1`, { soft: true });
     const c = await evaluate(`${COMMANDS("thread.create")}.map(c => ({ ...c.args, host: c.host }))`);
     check(c.length === 1 && c[0].host === "B7LA-4QZE-9KDF-3HXW" && c[0].cwd === "/home/owner/experiments" && !c[0].projectId, `${ctx}: thread.create ${JSON.stringify(c)}`);
@@ -4655,7 +4654,7 @@ for (const [label, w, ht] of [
       await waitFor(`!!document.querySelector('${root} .hreo.mvrow')`);
       await evaluate(`document.querySelector('${root} [aria-label="Move lab up"]').click()`);
     } else {
-      await evaluate(`document.querySelectorAll('.dlg .hreo .grip')[2].focus()`);
+      await evaluate(`document.querySelectorAll('.setpane .hreo .grip')[2].focus()`);
       await hn.key("ArrowUp", "ArrowUp", 1);
     }
     await waitFor(`${COMMANDS("front.hostOrder")}.length === 1`, { soft: true });
@@ -4689,7 +4688,7 @@ for (const [label, w, ht] of [
   const { evaluate, waitFor, settle, navigate, openScreen, shot } = hn;
   const ctx = `V0.project-archive ${label}`;
   const phone = label === "phone";
-  const root = phone ? ".m-app" : ".dlg";
+  const root = phone ? ".m-app" : ".setpane";
   const open = async (url, ready) => {
     if (phone) await openScreen({ url, ready }, w, ht);
     else {
@@ -4818,7 +4817,7 @@ for (const [label, w, ht] of [
   });
   // 2. A project's screen: its host, its providers, its folders.
   await step("project editor", async () => {
-    const ed = phone ? ".m-app" : ".dlg";
+    const ed = phone ? ".m-app" : ".setpane";
     await open(phone ? "?mock=rail&hosts=2&project=p_arm" : "?mock=rail&hosts=2&dialog=settings&page=projects/p_arm", `!!document.querySelector('${ed} .hostrow')`);
     const s = await evaluate(`(() => { const r = document.querySelector('${ed} .hostrow'); const head = document.querySelector('${ed} .phead');
       return { name: r.querySelector('.hchip .mono')?.textContent, after: !!head && !!(head.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -4833,7 +4832,7 @@ for (const [label, w, ht] of [
   });
   // 3. A project on an offline host.
   await step("offline project", async () => {
-    const ed = phone ? ".m-app" : ".dlg";
+    const ed = phone ? ".m-app" : ".setpane";
     await open(phone ? "?mock=rail&hosts=2&project=p_srv" : "?mock=rail&hosts=2&dialog=settings&page=projects/p_srv", `!!document.querySelector('${ed} .hostrow')`);
     const s = await evaluate(`({ line: [...document.querySelectorAll('${ed} .hostrow')].map((e) => e.textContent).join(' '), name: document.querySelector('${ed} .pname input')?.disabled ?? document.querySelector('${ed} .pname input')?.readOnly, change: [...document.querySelectorAll('${ed} .pedit button')].find(b => b.textContent.trim().startsWith('Change'))?.disabled })`);
     check(/host-b.*offline since \d\d:\d\d/.test(s.line) && /cannot be changed until it is back/.test(s.line) && s.name === true && s.change === true, `${ctx}: an offline host's project ${JSON.stringify(s)}`);
@@ -6683,9 +6682,9 @@ section('V0.reorder-one', async (h) => {
   const { send, evaluate, waitFor, navigate, settle, key } = h;
   const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", ...extra });
   const LISTS = [
-    { name: "projects", url: "?mock=rail&dialog=settings&page=projects", row: ".dlg .pli.g", id: "b => b.querySelector('.plb').dataset.sub", cmd: "front.projectOrder", sent: "c => c.args.ids", page: "projects" },
-    { name: "hosts", url: "?mock=rail&hosts=2&dialog=settings&page=hosts", row: ".dlg .hreo.g", id: "b => b.querySelector('.sr.host').dataset.host", cmd: "front.hostOrder", sent: null, page: "hosts" },
-    { name: "models", url: "?mock=rail&dialog=settings&page=providers/claude", row: ".dlg .model", id: "b => b.dataset.model", cmd: "provider.update", sent: "c => c.args.models", page: "providers/claude" },
+    { name: "projects", url: "?mock=rail&dialog=settings&page=projects", row: ".setpane .pli.g", id: "b => b.querySelector('.plb').dataset.sub", cmd: "front.projectOrder", sent: "c => c.args.ids", page: "projects" },
+    { name: "hosts", url: "?mock=rail&hosts=2&dialog=settings&page=hosts", row: ".setpane .hreo.g", id: "b => b.querySelector('.sr.host').dataset.host", cmd: "front.hostOrder", sent: null, page: "hosts" },
+    { name: "models", url: "?mock=rail&dialog=settings&page=providers/claude", row: ".setpane .model", id: "b => b.dataset.model", cmd: "provider.update", sent: "c => c.args.models", page: "providers/claude" },
   ];
   for (const L of LISTS) {
   try {
@@ -6703,7 +6702,7 @@ section('V0.reorder-one', async (h) => {
     await mouse("mouseReleased", at.x, at.to, { buttons: 0, clickCount: 1 });
     await waitFor(`!document.querySelector('.ro-lift, .ro-shift, .ro-settle')`, { soft: true });
     await settle();
-    const esc = await evaluate(`({ n: ${COMMANDS(L.cmd)}.length, ids: [...document.querySelectorAll('${L.row}')].map(${L.id}), page: document.querySelector('.dlg .stp')?.dataset.page ?? '', dlg: !!document.querySelector('.dlg.settings'), left: document.querySelectorAll('.ro-lift, .ro-shift').length })`);
+    const esc = await evaluate(`({ n: ${COMMANDS(L.cmd)}.length, ids: [...document.querySelectorAll('${L.row}')].map(${L.id}), page: document.querySelector('.setpane .stp')?.dataset.page ?? '', dlg: !!document.querySelector('.setpane'), left: document.querySelectorAll('.ro-lift, .ro-shift').length })`);
     check(esc.n === 0 && JSON.stringify(esc.ids) === JSON.stringify(ids) && esc.dlg && esc.left === 0, `V0.reorder-one ${L.name}: Esc during a drag (${JSON.stringify({ ...esc, ids })})`);
     // The drag: below the third row's middle, let go. One command with the new order, drawn; still on the list.
     await mouse("mouseMoved", at.x, at.y);
@@ -6713,7 +6712,7 @@ section('V0.reorder-one', async (h) => {
     const want = [ids[1], ids[2], ids[0], ...ids.slice(3)];
     await waitFor(`${COMMANDS(L.cmd)}.length === 1 && JSON.stringify([...document.querySelectorAll('${L.row}')].map(${L.id})) === ${JSON.stringify(JSON.stringify(want))}`, { soft: true });
     await settle();
-    const d = await evaluate(`({ n: ${COMMANDS(L.cmd)}.length, sent: ${L.sent ? `${COMMANDS(L.cmd)}.map(${L.sent})[0]` : "null"}, ids: [...document.querySelectorAll('${L.row}')].map(${L.id}), page: document.querySelector('.dlg .stp')?.dataset.page ?? '', sub: !!document.querySelector('.dlg .crumb'), left: document.querySelectorAll('.ro-lift, .ro-shift, .ro-settle').length, moved: [...document.querySelectorAll('${L.row}')].filter(r => r.style.transform).length })`);
+    const d = await evaluate(`({ n: ${COMMANDS(L.cmd)}.length, sent: ${L.sent ? `${COMMANDS(L.cmd)}.map(${L.sent})[0]` : "null"}, ids: [...document.querySelectorAll('${L.row}')].map(${L.id}), page: document.querySelector('.setpane .stp')?.dataset.page ?? '', sub: !!document.querySelector('.setpane .crumb'), left: document.querySelectorAll('.ro-lift, .ro-shift, .ro-settle').length, moved: [...document.querySelectorAll('${L.row}')].filter(r => r.style.transform).length })`);
     check(d.n === 1 && JSON.stringify(d.ids) === JSON.stringify(want) && (!L.sent || JSON.stringify(d.sent) === JSON.stringify(want)) && d.page === L.page && d.left === 0 && d.moved === 0,
       `V0.reorder-one ${L.name}: a mouse drag of the first row below the third (${JSON.stringify({ ...d, want })})`);
     if (L.name !== "models") check(!d.sub, `V0.reorder-one ${L.name}: the press that ended the drag opened a row`);
@@ -6775,28 +6774,28 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rgear')");
   await evaluate(`document.querySelector('.rail .rgear').click()`);
-  await waitFor(`!!document.querySelector('.dlg .stn-i[data-page=projects]')`);
-  await evaluate(`document.querySelector('.dlg .stn-i[data-page=projects]').click()`); // V0.119: Projects is its own page
-  await waitFor(`[...document.querySelectorAll('.dlg .pli')].some((b) => b.textContent.includes('Fyr') && b.querySelector('.pi.img img')?.complete)`);
+  await waitFor(`!!document.querySelector('.setpane .stn-i[data-page=projects]')`);
+  await evaluate(`document.querySelector('.setpane .stn-i[data-page=projects]').click()`); // V0.119: Projects is its own page
+  await waitFor(`[...document.querySelectorAll('.setpane .pli')].some((b) => b.textContent.includes('Fyr') && b.querySelector('.pi.img img')?.complete)`);
   // V0.project-icons-flake: every icon has settled: one that loaded stays an image, one that failed is replaced by its glyph. An image that is
   // still loading, or one that failed and whose error event has not run yet (complete with naturalWidth 0 comes a task
   // before it), is not settled, so the count below never reads one mid-way; a failed image that never turns into its
   // glyph keeps this from passing and is counted as broken.
-  await waitFor(`[...document.querySelectorAll('.dlg .pli .pi.img img')].every((i) => i.complete && i.naturalWidth > 0)`, { soft: true });
+  await waitFor(`[...document.querySelectorAll('.setpane .pli .pi.img img')].every((i) => i.complete && i.naturalWidth > 0)`, { soft: true });
   const r = await evaluate(`(() => {
-    const rows = [...document.querySelectorAll('.dlg .pli')];
+    const rows = [...document.querySelectorAll('.setpane .pli')];
     const fyr = rows.find((b) => b.textContent.includes('Fyr')), img = fyr.querySelector('.pi.img img'), b = img.getBoundingClientRect();
-    const broken = [...document.querySelectorAll('.dlg .pli .pi.img img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length;
+    const broken = [...document.querySelectorAll('.setpane .pli .pi.img img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length;
     const glyphs = rows.filter((x) => x.querySelector('.pi:not(.img)')).length;
     return { w: b.width, h: b.height, loaded: img.naturalWidth > 0, broken, glyphs };
   })()`);
   check(r.loaded && r.w === 28 && r.h === 28 && r.broken === 0 && r.glyphs > 0, `V0.116 desktop: the project image icons in Settings (${JSON.stringify(r)})`);
   if (process.env.FYR_SHOTS) {
-    await evaluate(`document.querySelector('.dlg section[aria-label="Projects"]')?.scrollIntoView({ block: 'start' })`);
+    await evaluate(`document.querySelector('.setpane section[aria-label="Projects"]')?.scrollIntoView({ block: 'start' })`);
     await settle();
     writeFileSync(join(process.env.FYR_SHOTS, "project-icons-settings-desktop.png"), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
   }
-  await evaluate(`[...document.querySelectorAll('.dlg .pli')].find((b) => b.textContent.includes('Fyr')).click()`);
+  await evaluate(`[...document.querySelectorAll('.setpane .pli')].find((b) => b.textContent.includes('Fyr')).click()`);
   await waitFor(`!!document.querySelector('.pedit .pimg')`);
   await settle();
   const e = await evaluate(`(() => {
@@ -7547,7 +7546,7 @@ try {
   const lm = await evaluate(`[...document.querySelectorAll('.hmn')].map((n) => n.querySelector('.hmark')?.dataset.host ?? null)`);
   check(lm.length >= 2 && lm.every(Boolean), `${ctx}: a load meter's host without its mark (${JSON.stringify(lm)})`);
   // The Host field (New project): the picked host's mark beside the list.
-  const root = phone ? ".m-app" : ".dlg";
+  const root = phone ? ".m-app" : ".setpane";
   await go(phone ? "?mock=rail&hosts=2&settings=projects" : "?mock=rail&hosts=2&dialog=settings&page=projects", `document.querySelectorAll('${root} .pli').length > 3`);
   await evaluate(`[...document.querySelectorAll('${root} button')].find((x) => x.textContent.trim().startsWith('New project'))?.click()`);
   // V0.host-tabs: each tab carries its host's mark, and the picked one is desk's.
@@ -9070,7 +9069,7 @@ for (const dark of [false, true]) section(`V0.diff-line-comments phone${dark ? "
 for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["phone", 360, 640]]) section(`V0.project-groups-ui ${front} ${w}`, async ({ send, evaluate, navigate, openScreen, waitFor, settle, shot }) => {
   const ctx = `V0.project-groups-ui ${front} ${w}x${ht}`;
   const phone = front === "phone";
-  const root = phone ? ".m-settings" : ".dlg";
+  const root = phone ? ".m-settings" : ".setpane";
   const openPage = async (page, ready) => {
     const url = phone ? `?mock=rail&groups=1&settings=${page}` : `?mock=rail&groups=1&dialog=settings&page=${page}`;
     if (phone) await openScreen({ url, ready }, w, ht);
@@ -9114,7 +9113,7 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
         const heads = [...r.querySelectorAll('.pbys .pbh-t')].map((x) => x.textContent.trim());
         const rows = Object.fromEntries([...r.querySelectorAll('.pbys .pli')].map((x) => [x.querySelector('.pln').textContent.trim(), x.querySelector('.pls2').textContent.trim()]));
         const grips = r.querySelectorAll('.pls .grip, .pls [aria-roledescription]').length;
-        const reorder = [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === "Reorder") || [...document.querySelectorAll('.m-settings button, .dlg button')].some((b) => b.textContent.trim() === "Reorder");
+        const reorder = [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === "Reorder") || [...document.querySelectorAll('.m-settings button, .setpane button')].some((b) => b.textContent.trim() === "Reorder");
         return { heads, fyr: rows["Fyr"], web: rows["acme/web"], grips, reorder, overflow: document.documentElement.scrollWidth - innerWidth };
       })()`);
       check(bys.heads.join("|") === "Ask me|Auto-judge" && bys.fyr === "From Personal" && bys.web === "From Acme" && !bys.grips && !bys.reorder, `${ctx}: By setting view (${JSON.stringify(bys)})`);
@@ -9430,10 +9429,10 @@ section('V0.layout-responsive-ergonomics', async (h) => {
 
     // Settings sidebar scrolls at 768x600 and ThemePicker roving tabIndex + arrow keys work
     await evaluate(`document.querySelector('.rail .rgear').click()`);
-    await waitFor(`!!document.querySelector('.dlg.settings .stn')`);
+    await waitFor(`!!document.querySelector('.setpane .stn')`);
     await settle();
     const setNav = await evaluate(`(() => {
-      const stn = document.querySelector('.dlg.settings .stn');
+      const stn = document.querySelector('.setpane .stn');
       const items = [...stn.querySelectorAll('.stn-i')];
       const last = items[items.length - 1];
       last.scrollIntoView({ block: 'end' });
@@ -9443,19 +9442,19 @@ section('V0.layout-responsive-ergonomics', async (h) => {
     check(setNav.overflowY === "auto" && setNav.lastVisible, `short desktop Settings: sidebar does not scroll to last nav row (${JSON.stringify(setNav)})`);
 
     // Check Usage KPIs grid dividers and Device ThemePicker ARIA roving tabIndex
-    await evaluate(`[...document.querySelectorAll('.dlg.settings .stn-i')].find((b) => /Usage/.test(b.textContent)).click()`);
-    await waitFor(`document.querySelectorAll('.dlg.settings .ug-kpi').length >= 3`);
+    await evaluate(`[...document.querySelectorAll('.setpane .stn-i')].find((b) => /Usage/.test(b.textContent)).click()`);
+    await waitFor(`document.querySelectorAll('.setpane .ug-kpi').length >= 3`);
     const kpi = await evaluate(`(() => {
-      const el = document.querySelector('.dlg.settings .ug-kpis');
+      const el = document.querySelector('.setpane .ug-kpis');
       const borders = [...el.querySelectorAll('.ug-kpi')].map((k) => parseFloat(getComputedStyle(k).borderRightWidth));
       return { maxRightBorder: Math.max(...borders), overflow: el.scrollWidth - el.clientWidth };
     })()`);
     check(kpi.maxRightBorder === 0 && kpi.overflow <= 1, `narrow desktop Settings Usage: stray KPI border-right or overflow (${JSON.stringify(kpi)})`);
 
-    await evaluate(`[...document.querySelectorAll('.dlg.settings .stn-i')].find((b) => /This device/.test(b.textContent)).click()`);
-    await waitFor(`document.querySelectorAll('.dlg.settings .ui-tpick [role=radio]').length >= 2`);
+    await evaluate(`[...document.querySelectorAll('.setpane .stn-i')].find((b) => /This device/.test(b.textContent)).click()`);
+    await waitFor(`document.querySelectorAll('.setpane .ui-tpick [role=radio]').length >= 2`);
     const tpBefore = await evaluate(`(() => {
-      const radios = [...document.querySelectorAll('.dlg.settings .ui-tpick [role=radio]')];
+      const radios = [...document.querySelectorAll('.setpane .ui-tpick [role=radio]')];
       radios.find((r) => r.getAttribute('aria-checked') === 'true')?.focus();
       return { tabIndices: radios.map((r) => r.tabIndex), checked: radios.findIndex((r) => r.getAttribute('aria-checked') === 'true') };
     })()`);
@@ -9463,7 +9462,7 @@ section('V0.layout-responsive-ergonomics', async (h) => {
     await key("ArrowRight");
     await settle();
     const tpAfter = await evaluate(`(() => {
-      const radios = [...document.querySelectorAll('.dlg.settings .ui-tpick [role=radio]')];
+      const radios = [...document.querySelectorAll('.setpane .ui-tpick [role=radio]')];
       return { checked: radios.findIndex((r) => r.getAttribute('aria-checked') === 'true'), focused: radios.indexOf(document.activeElement) };
     })()`);
     check(tpAfter.checked === (tpBefore.checked + 1) % tpBefore.tabIndices.length && tpAfter.focused === tpAfter.checked, `ThemePicker: ArrowRight did not move selection and focus (${JSON.stringify({ tpBefore, tpAfter })})`);
@@ -9516,6 +9515,103 @@ section('V0.layout-responsive-ergonomics', async (h) => {
     check(phPr.padB >= 32 && (!phPr.scrollable || phPr.fade), `phone PR tab: missing bottom padding or horizontal scroll fade (${JSON.stringify(phPr)})`);
   } catch (e) {
     failures.push(`V0.layout-responsive-ergonomics: ${e.message}`);
+  }
+});
+
+// Decision 0049 Pillar 2 (V0.ux-shell-routing-scope): unified AppRoute across desktop & phone, main-pane Settings,
+// lighthouse BrandMark -> home, shared ScopeFilterBar on Inbox and ChangesBoard, desktop bulk selection bar,
+// removed ? keybar theme/details toggles, and phone combined More attention badge.
+section("V0.ux-shell-routing-scope", async ({ send, evaluate, waitFor, settle, navigate, openScreen, key }) => {
+  try {
+    // 1. Desktop: main-pane Settings, URL sync (?settings=...), BrandMark -> home, shared ScopeFilterBar on Changes.
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&hosts=2`, "!!document.querySelector('.rail .rgear')");
+    await evaluate(`document.querySelector('.rail .rgear').click()`);
+    await waitFor(`!!document.querySelector('.th.setpane .stp')`, { soft: true });
+    const s = await evaluate(`({
+      pane: !!document.querySelector('.th.setpane'),
+      dlg: !!document.querySelector('.dlg'),
+      gearOn: document.querySelector('.rail .rgear')?.getAttribute('aria-current'),
+      url: location.search,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    })`);
+    check(s.pane && !s.dlg && s.gearOn === "page" && /[?&]settings=/.test(s.url) && s.overflow <= 1, `V0.ux-shell-routing-scope desktop Settings: ${JSON.stringify(s)}`);
+
+    // Lighthouse BrandMark returns to Home (Status).
+    await evaluate(`document.querySelector('.rail .brand').click()`);
+    await waitFor(`!document.querySelector('.th.setpane') && !!document.querySelector('.home')`, { soft: true });
+    const home = await evaluate(`({ home: !!document.querySelector('.home'), set: !!document.querySelector('.th.setpane'), url: location.search })`);
+    check(home.home && !home.set && !/[?&]settings=/.test(home.url), `V0.ux-shell-routing-scope desktop BrandMark -> home: ${JSON.stringify(home)}`);
+
+    // Shared ScopeFilterBar on ChangesBoard (search + ProjectFilter + host toggles) synced with Inbox.
+    await evaluate(`document.querySelector('.rail .rchg').click()`);
+    await waitFor(`!!document.querySelector('.th.bdpane .bdf .sfb-row')`, { soft: true });
+    const bd = await evaluate(`({
+      sfb: !!document.querySelector('.th.bdpane .bdf .sfb-row'),
+      search: !!document.querySelector('.th.bdpane .bdf input[type=search]'),
+      lens: !!document.querySelector('.th.bdpane .bdf .pfb'),
+      hosts: document.querySelectorAll('.th.bdpane .bdf .hfrow .hft').length,
+      toggles: [...document.querySelectorAll('.th.bdpane .bdf .bdchk')].map((l) => l.textContent.trim()),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    })`);
+    check(bd.sfb && bd.search && bd.lens && bd.hosts >= 2 && bd.toggles.includes("Show ended") && bd.toggles.includes("Show settled") && bd.overflow <= 1, `V0.ux-shell-routing-scope desktop Changes ScopeFilterBar: ${JSON.stringify(bd)}`);
+
+    // Toggling a host pill inside ChangesBoard syncs the Inbox host filter too.
+    await evaluate(`document.querySelector('.th.bdpane .bdf .hfrow .hft')?.click()`);
+    await settle();
+    const sync = await evaluate(`({
+      bdPressed: document.querySelector('.th.bdpane .bdf .hfrow .hft')?.getAttribute('aria-pressed'),
+      ibPressed: document.querySelector('.ib .hfrow .hft')?.getAttribute('aria-pressed'),
+    })`);
+    check(sync.bdPressed === "false" && sync.ibPressed === "false", `V0.ux-shell-routing-scope host filter sync: ${JSON.stringify(sync)}`);
+    await evaluate(`document.querySelector('.th.bdpane .bdf .hfrow .hft')?.click()`);
+    await settle();
+
+    // Desktop bulk selection bar when picked.size > 0, and ? keybar without theme/tool details toggles.
+    await evaluate(`document.activeElement?.blur()`);
+    await key("j");
+    await key("x");
+    await waitFor(`!!document.querySelector('.ib .selbar')`, { soft: true });
+    const sel = await evaluate(`({
+      bar: !!document.querySelector('.ib .selbar'),
+      count: document.querySelector('.ib .selbar .selbar-n')?.textContent ?? '',
+      btns: [...document.querySelectorAll('.ib .selbar button')].map((b) => b.textContent.trim()),
+    })`);
+    check(sel.bar && /1 selected/.test(sel.count) && sel.btns.join("|") === "Clear|Settle|Snooze…|Project…|Archive", `V0.ux-shell-routing-scope desktop selection bar: ${JSON.stringify(sel)}`);
+    await evaluate(`[...document.querySelectorAll('.ib .selbar button')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
+    await waitFor(`!document.querySelector('.ib .selbar')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.ib .selbar')`), `V0.ux-shell-routing-scope Clear does not dismiss selection bar`);
+
+    await key("?");
+    await waitFor(`!!document.querySelector('.kbar')`, { soft: true });
+    const kb = await evaluate(`({ theme: !!document.querySelector('.kbar .kh.theme'), details: !!document.querySelector('.kbar .kh.details') })`);
+    check(!kb.theme && !kb.details, `V0.ux-shell-routing-scope ? keybar still has theme or details toggle (${JSON.stringify(kb)})`);
+    await key("Escape");
+
+    // 2. Phone: combined attention badge on top-level More button and shared ScopeFilterBar on ChangesBoard.
+    await openScreen({ url: "?mock=rail&hosts=2", ready: "!!document.querySelector('.m-ih .mmore .m-mbdg')" }, 390, 844);
+    await settle();
+    const ph = await evaluate(`({
+      badge: document.querySelector('.m-ih .mmore .m-mbdg')?.textContent?.trim() ?? '',
+      aria: document.querySelector('.m-ih .mmore')?.getAttribute('aria-label') ?? '',
+      lens: !!document.querySelector('.m-screen .m-lens .pfb'),
+      hosts: document.querySelectorAll('.m-screen .hfrow .hft').length,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    })`);
+    check(Number(ph.badge) > 0 && /need you/.test(ph.aria) && ph.lens && ph.hosts >= 2 && ph.overflow <= 1, `V0.ux-shell-routing-scope phone Inbox & More badge: ${JSON.stringify(ph)}`);
+
+    await openScreen({ url: "?mock=rail&hosts=2&changes", ready: "!!document.querySelector('.board.phone .bdf .sfb-row')" }, 390, 844);
+    await settle();
+    const phBd = await evaluate(`({
+      sfb: !!document.querySelector('.board.phone .bdf .sfb-row'),
+      hosts: document.querySelectorAll('.board.phone .bdf .hfrow .hft').length,
+      lens: !!document.querySelector('.board.phone .bdf .pfb'),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    })`);
+    check(phBd.sfb && phBd.hosts >= 2 && phBd.lens && phBd.overflow <= 1, `V0.ux-shell-routing-scope phone Changes ScopeFilterBar: ${JSON.stringify(phBd)}`);
+  } catch (e) {
+    failures.push(`V0.ux-shell-routing-scope: ${e.message}`);
   }
 });
 

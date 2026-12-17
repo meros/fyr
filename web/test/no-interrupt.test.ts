@@ -232,6 +232,6 @@ test("V0.no-interrupt-hardening: phone screens and decision cards carry data-fyr
   // submitAsk and leaveGone read live refs after await
   assert.match(appCards, /secRef\.current\.needs/);
   assert.match(appActions, /afterSettle\(orderRef\.current, selRef\.current, ids, walkRowsRef\.current\)/);
-  assert.match(appActions, /const v = viewRef\.current/);
+  assert.match(appActions, /const cur = routeRef\.current/);
   assert.match(appActions, /const z = zoneRef\.current/);
 });

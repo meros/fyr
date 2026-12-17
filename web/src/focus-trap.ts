@@ -32,9 +32,6 @@ export function dropTrap(t: Trap): void {
   if (i >= 0) stack.splice(i, 1);
 }
 export const isTopTrap = (t: Trap): boolean => stack.findLast(live) === t;
-/** V0.dialogs-review (1): how many modal panels are open. The desktop's key handler reads it: while a panel is open
- *  that the app's `dialog` state does not know (the Merge dialog, a confirmation), no app key acts under it. */
-export const openTraps = (): number => stack.filter(live).length;
 
 /** V0.dialogs-review (10): where the focus starts in a panel: its first control that is not the header's × (marked
  *  `data-close`), so Enter or Space right after opening takes the first choice instead of closing; the × only when

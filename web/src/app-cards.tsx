@@ -102,9 +102,9 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
  *  `answers` is what the phone calls: it stays on the thread it answered, which its own screen leaves. `submitAsk`,
  *  `nextNeeding` and `answerField` are the desktop's: it walks on once the host took the answer and says so in an
  *  arrival bar, and its composer is the answer field of an open question (the phone's card has its own field). */
-export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds" | "view" | "cards" | "setCards" | "store" | "sel" | "sec" | "setArrival" | "mergeHost" | "threadsRef"> & Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
-  const { api, cmds, view, cards, setCards, store, sel, sec, setArrival, mergeHost, threadsRef, decision, card, openThread } = c;
-  const viewRef = useLive(view);
+export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds" | "openThreadId" | "cards" | "setCards" | "store" | "sel" | "sec" | "setArrival" | "modalStack" | "threadsRef"> & Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
+  const { api, cmds, openThreadId, cards, setCards, store, sel, sec, setArrival, modalStack, threadsRef, decision, card, openThread } = c;
+  const openIdRef = useLive(openThreadId);
   const secRef = useLive(sec);
   const selRef = useLive(sel);
   const openThreadRef = useLive(openThread);
@@ -123,22 +123,22 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
       async () => {
         const cs = cards[d.id];
         const send = cs ? submitOf(cs, d) : null;
-        if (!send || !view) return false;
-        return (await cmds.run("thread.answer", [view.id], answerArgs(d, send))) > 0;
+        if (!send || !openThreadId) return false;
+        return (await cmds.run("thread.answer", [openThreadId], answerArgs(d, send))) > 0;
       },
       false,
     );
   /** V0.ask-cancel: close the card without answering; the agent hears why it has no answer. */
   const cancel = (d: Decision): Promise<boolean> =>
-    guard.run(d.id, async () => (view ? (await cmds.run("thread.cancelAsk", [view.id], { decisionId: d.id })) > 0 : false), false);
+    guard.run(d.id, async () => (openThreadId ? (await cmds.run("thread.cancelAsk", [openThreadId], { decisionId: d.id })) > 0 : false), false);
   const allow = (d: Decision, ok: boolean, changeText?: string): Promise<boolean> =>
     guard.run(
       d.id,
       async () => {
-        if (!view) return false;
+        if (!openThreadId) return false;
         // V0.sensitive-pr: the yes to a sensitive merge asks first, with its reason, in the Merge dialog (V0.dialogs-review:
         // the one every merge asks in).
-        const id = view.id;
+        const id = openThreadId;
         const t = threadsRef.current[id];
         // V0.workflow-scope: Fyr cannot merge it (the host refuses too); the card's yes is a link to GitHub, so 1 does nothing
         if (ok && decisionGitHubMerge(t, d)) return false;
@@ -151,7 +151,7 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
         // about one merge wherever it starts.
         const change = t?.changes.find((c) => c.id === args.change || (!!c.pr?.url && c.pr.url === args.pr));
         const num = Number(/\/pull\/(\d+)/.exec(String(args.pr ?? ""))?.[1] ?? pr?.number ?? 0);
-        return mergeHost.ask({
+        return modalStack.askMerge({
           number: num || undefined,
           title: pr?.title ?? change?.pr?.title ?? change?.title,
           repo: pr?.repo ?? change?.pr?.repo,
@@ -182,14 +182,14 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
     const cur = from ?? selRef.current;
     const i = cur ? list.indexOf(cur) : -1;
     const j = i < 0 ? (dir === 1 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
-    openThreadRef.current(list[j], "open");
+    openThreadRef.current(list[j]);
     return list[j];
   };
 
   /** The desktop's submit: once the host took the answer, the next thread that needs the owner opens, with an arrival bar. */
   const submitAsk = (d: Decision) => {
-    if (!view) return;
-    const id = view.id;
+    if (!openThreadId) return;
+    const id = openThreadId;
     const from = { id, title: store.threads[id]?.title ?? "" };
     const at = Date.now();
     void answerThenNext(
@@ -198,7 +198,7 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
         if (!mountedRef.current) return;
         // V0.no-interrupt-rest (3): the host's yes can come late. An owner who has opened another thread or interacted
         // since is left where they are. Read live refs after await.
-        if (!moveOnAfterAnswer({ stillOpen: viewRef.current?.id === id, keyAfter: lastKeyAt() > at })) return;
+        if (!moveOnAfterAnswer({ stillOpen: openIdRef.current === id, keyAfter: lastKeyAt() > at })) return;
         const to = nextNeeding(1, id);
         if (to) setArrival(arrive(from, to, secRef.current.needs.map((t) => t.id)));
       },
@@ -214,7 +214,7 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
     if (r.cancel) void cancel(decision);
   };
   const answerField =
-    decision?.kind === "ask" && card && view?.mode === "open"
+    decision?.kind === "ask" && card && openThreadId
       ? {
           index: card.index,
           text: card.other[card.index] ?? "",

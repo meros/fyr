@@ -3,12 +3,11 @@
 /* (22) A dialog starts 6vh from the top and is 88vh tall at most, so New thread shows its prompt and its foot on a
    720 px window. Settings keeps its own size and place. */
 .scrim{padding-top:6dvh}
-.dlg:not(.settings){max-height:88dvh}
+.dlg{max-height:88dvh}
 .dlg>.db:not(.ho-ph){padding:16px 20px}
 .dlg>.df:not(.ho-ph){padding:12px 20px}
 .dlg.cfm .dh{padding:12px 20px}
 .dlg.cfm .cfm-b{padding:16px 20px}
-@media (min-width:761px){.scrim:has(>.dlg.settings){padding-top:7dvh}}
 @media (max-width:760px){.scrim{padding-top:0}}
 
 /* New thread, desktop. The prompt grows with its text (grow-ui.ts) up to 40vh, then scrolls. */

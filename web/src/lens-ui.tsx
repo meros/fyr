@@ -1,7 +1,7 @@
-// V0.lens-quiet: the inbox's lenses as menus, on both fronts. The project filter is one button beside the search
-// field (desktop) or in the phone's lens row; it names the project when one is picked. The phone's section lens is one
-// button in place of the six-segment strip: it names the section in view and opens the sections as a menu. Only what
-// needs the owner is counted loudly; the other counts are faint, and Settled shows none (it only grows).
+// V0.lens-quiet, V0.ux-shell-routing-scope: the inbox & ChangesBoard lenses as menus, on both fronts. The project
+// filter is one button beside the search field (desktop) or in the lens row (phone); it names the project when one is
+// picked and includes inline search when 9 or more projects are offered. The phone's section lens is one button that
+// names the section in view and opens the sections as a menu.
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -9,12 +9,14 @@ import { ContextMenu, MenuRows } from "./menu-ui.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import type { MenuEntry, MenuItem } from "./menu.ts";
 import { ProjectIcon } from "./project-ui.tsx";
-import { colorVar } from "./projects.ts";
+import { colorVar, enterAction } from "./projects.ts";
 import { quietNote } from "./quiet.ts";
 import { StateIcon } from "./icons.tsx";
 import { SECTIONS, type SectionKey, type Sections } from "./store.ts";
-import type { FilterView } from "./inbox.tsx";
+import { filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "./filters.ts";
 import { cx } from "./ui/index.ts";
+
+export { filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD };
 
 const CHEVRON = (
   <svg class="lchev" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -31,7 +33,19 @@ const FUNNEL = (
 /** A button that opens a menu under itself on desktop, or a bottom sheet with Back-layer support on phone, only on the
  *  owner's press (U26). On desktop, the keys are the menu's (menu-ui.tsx): arrows move, Enter picks, Esc closes; focus
  *  returns to the button on Esc or selection, not when clicking outside onto another element. */
-function MenuButton(p: { class: string; title: string; label: string; menu: string; items(): MenuEntry[]; onPick(it: MenuItem): void; phone?: boolean; children: ComponentChildren }) {
+function MenuButton(p: {
+  class: string;
+  title: string;
+  label: string;
+  menu: string;
+  items(): MenuEntry[];
+  header?(close: (restoreFocus?: boolean) => void): ComponentChildren;
+  empty?: ComponentChildren;
+  onOpenChange?(open: boolean): void;
+  onPick(it: MenuItem): void;
+  phone?: boolean;
+  children: ComponentChildren;
+}) {
   const btn = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   // A press on the button while its menu is open closes it (the menu's mousedown outside) and must not open it again.
@@ -40,18 +54,18 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
   const close = (restoreFocus = false) => {
     closedAt.current = Date.now();
     setAt(null);
+    p.onOpenChange?.(false);
     if (restoreFocus) btn.current?.focus({ preventScroll: true });
   };
   const closeRef = useRef(close);
   closeRef.current = close;
-  // V0.lens-esc-commit: the Escape listener is in place in the commit that draws the menu or the sheet. A useEffect runs
-  // after a paint (preact waits for requestAnimationFrame, or 100 ms where a tab gets no frames), so an Escape pressed in
-  // between was lost on the phone, whose sheet has no key handler of its own, and the sheet stayed open.
+  // V0.lens-esc-commit: the Escape listener is in place in the commit that draws the menu or the sheet.
   useLayoutEffect(() => {
     if (!at) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (p.phone) {
+        if (e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
         closeRef.current(true);
@@ -66,6 +80,8 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
     return () => window.removeEventListener("keydown", onKey, true);
   }, [at, p.phone]);
   const portalHost = p.phone ? (btn.current?.closest(".m-app") ?? document.body) : null;
+  const list = at ? p.items() : [];
+  const hdr = at && p.header ? p.header(close) : undefined;
   return (
     <>
       <button
@@ -79,6 +95,7 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
         onClick={() => {
           if (at || Date.now() - closedAt.current < 300) return;
           const r = btn.current!.getBoundingClientRect();
+          p.onOpenChange?.(true);
           setAt({ x: r.left, y: r.bottom + 4 });
         }}
       >
@@ -89,8 +106,9 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
           createPortal(
             <BottomSheet onClose={() => close(false)} label={p.menu} cls="lensm phone" layer>
               <div class="m-shh">{p.menu}</div>
+              {hdr}
               <div class="m-lens-list" role="menu" aria-label={p.menu}>
-                <MenuRows items={p.items()} onPick={(it) => (close(false), p.onPick(it))} />
+                {list.length ? <MenuRows items={list} onPick={(it) => (close(false), p.onPick(it))} /> : p.empty}
               </div>
             </BottomSheet>,
             portalHost,
@@ -99,10 +117,12 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
           <ContextMenu
             x={at.x}
             y={at.y}
-            items={p.items()}
+            items={list}
             anchor={btn.current}
             label={p.menu}
             cls={cx("lensm", p.phone && "phone")}
+            header={hdr}
+            empty={p.empty}
             onPick={(it) => (close(true), p.onPick(it))}
             onClose={() => close(escRef.current)}
           />
@@ -113,18 +133,20 @@ function MenuButton(p: { class: string; title: string; label: string; menu: stri
 
 const ALL = "__all";
 
-/** The project filter, one control on both fronts (U19, U24): a funnel while no project is picked, the project's icon
- *  and name while one is. Its menu has every project, the one picked marked, a dot on a project with a thread that
- *  waits for the owner, and a quiet project's note; the counts are in the tooltips only. */
-export function ProjectFilter({ f, now, phone }: { f: FilterView; now: number; phone?: boolean }) {
+/** The project filter, one control on both fronts (U19, U24, Decision 0049 Pillar 2.3): a funnel while no project is
+ *  picked, the project's icon and name while one is. Shows inline search when 9 or more projects are offered. */
+export function ProjectFilter({ f, now, phone, unit = "thread" }: { f: FilterView; now: number; phone?: boolean; unit?: "thread" | "change" }) {
+  const [pq, setPq] = useState("");
   if (!f.projects.length) return null;
+  const searchable = f.projects.length >= PROJECT_FILTER_SEARCH_THRESHOLD;
   const picked = f.projects.find((c) => c.selected);
   const waits = f.projects.some((c) => c.waits && !c.selected);
-  const n = (x: number) => `${x.toLocaleString()} thread${x === 1 ? "" : "s"} in view`;
+  const n = (x: number) => `${x.toLocaleString()} ${unit}${x === 1 ? "" : "s"} in view`;
+  const shown = searchable ? filterProjectChips(f.projects, pq) : f.projects;
+  const hasQuery = searchable && pq.trim().length > 0;
   const items = (): MenuEntry[] => [
-    { id: ALL, label: "All projects", on: !picked },
-    { sep: true },
-    ...f.projects.map(({ project: p, n: k, selected, waits: w }): MenuItem => {
+    ...(!hasQuery ? ([{ id: ALL, label: "All projects", on: !picked }, { sep: true }] as MenuEntry[]) : []),
+    ...shown.map(({ project: p, n: k, selected, waits: w }): MenuItem => {
       const note = quietNote(p, now);
       return {
         id: p.id ?? p.name,
@@ -141,6 +163,40 @@ export function ProjectFilter({ f, now, phone }: { f: FilterView; now: number; p
       };
     }),
   ];
+  const header = searchable
+    ? (close: (restoreFocus?: boolean) => void) => (
+        <div class="lens-srch">
+          <input
+            type="search"
+            class="pq"
+            value={pq}
+            placeholder="Filter projects…"
+            aria-label="Filter projects"
+            onInput={(e) => setPq((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Escape") {
+                e.preventDefault();
+                if (pq) setPq("");
+                else close(true);
+              } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const container = (e.currentTarget as HTMLElement).closest("[role=menu], .m-sheet");
+                const rows = [...(container?.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])") ?? [])];
+                if (rows.length) (e.key === "ArrowDown" ? rows[0] : rows[rows.length - 1]).focus();
+              } else if (e.key === "Enter") {
+                const act = enterAction(shown.map((c) => c.project), pq, false);
+                if (act && "pick" in act) {
+                  e.preventDefault();
+                  f.setProject(act.pick.id ?? null);
+                  close(!phone);
+                }
+              }
+            }}
+          />
+        </div>
+      )
+    : undefined;
   const name = picked?.project.name;
   // V0.46: a picked project in its quiet hours says so on the button.
   const quiet = picked ? quietNote(picked.project, now) : "";
@@ -152,6 +208,11 @@ export function ProjectFilter({ f, now, phone }: { f: FilterView; now: number; p
       menu="Projects"
       phone={phone}
       items={items}
+      header={header}
+      empty={<div class="lens-empty">No project matches.</div>}
+      onOpenChange={(open) => {
+        if (!open) setPq("");
+      }}
       onPick={(it) => {
         const c = f.projects.find((x) => (x.project.id ?? x.project.name) === it.id);
         f.setProject(it.id === ALL || !c ? null : (c.project.id ?? null));

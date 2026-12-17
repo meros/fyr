@@ -22,10 +22,10 @@ export function useSettingsEntry(): { count: number; need: string; line: string 
 
 /** The rail's gear (desktop). The phone has no rail: its entry is the More sheet's Settings row (phone-sheets.tsx),
  *  which shows the same count and line. */
-export function SettingsGear({ onClick }: { onClick(): void }) {
+export function SettingsGear({ onClick, on }: { onClick(): void; on?: boolean }) {
   const e = useSettingsEntry();
   return (
-    <button class="ri rgear" title={e.count ? `Settings · ${e.need}: ${e.line}` : `Settings: ${e.line}`} aria-label={e.count ? `Settings, ${e.need}: ${e.line}` : "Settings"} onClick={onClick}>
+    <button type="button" class={`ri rgear${on ? " on" : ""}`} aria-current={on ? "page" : undefined} title={e.count ? `Settings · ${e.need}: ${e.line}` : `Settings: ${e.line}`} aria-label={e.count ? `Settings, ${e.need}: ${e.line}` : "Settings"} onClick={onClick}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS.settings }} />
       <span class="l">Settings</span>
       {e.count > 0 && (

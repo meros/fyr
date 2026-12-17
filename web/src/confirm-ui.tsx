@@ -1,36 +1,21 @@
 // SPEC 0.5 V0.68: Fyr's own confirmation, never the browser's confirm(). One call, `await ask({...})`, from any
 // component under the app; a bottom sheet on the phone, a dialog on the desktop. The words come from confirm.ts.
 
-import { createContext, type VNode } from "preact";
+import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { confirmFocus, type Ask } from "./confirm.ts";
 import { copyToClipboard } from "./copy.ts";
 import { BottomSheet, DialogScrim } from "./motion-ui.tsx";
 
-type AskFn = (a: Ask) => Promise<boolean>;
+export type AskFn = (a: Ask) => Promise<boolean>;
 
 const ConfirmContext = createContext<AskFn>(async () => false);
 export const ConfirmProvider = ConfirmContext.Provider;
 /** The confirmation: resolves true when the owner pressed the primary button. */
 export const useAsk = () => useContext(ConfirmContext);
 
-/** The app's one confirmation: `ask` for the context, `view` to render over everything. A second ask cancels the first. */
-export function useConfirmHost(phone: boolean): { ask: AskFn; view: VNode | null } {
-  const [open, setOpen] = useState<{ a: Ask; done(ok: boolean): void } | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
-  const ask = useRef<AskFn>(
-    (a) =>
-      new Promise((resolve) => {
-        openRef.current?.done(false);
-        const entry = { a, done: (ok: boolean) => (resolve(ok), setOpen((cur) => (cur === entry ? null : cur))) };
-        setOpen(entry);
-      }),
-  ).current;
-  return { ask, view: open ? <ConfirmView key={open.a.title} a={open.a} phone={phone} onDone={open.done} /> : null };
-}
-
-function ConfirmView({ a, phone, onDone }: { a: Ask; phone: boolean; onDone(ok: boolean): void }) {
+/** Rendered by the single modal stack (dialog-state.ts) when a confirmation entry is active. */
+export function ConfirmDialog({ a, phone, isTop = true, onDone }: { a: Ask; phone: boolean; isTop?: boolean; onDone(ok: boolean): void }) {
   const box = useRef<HTMLDivElement>(null);
   const ok = useRef<HTMLButtonElement>(null);
   const no = useRef<HTMLButtonElement>(null);
@@ -40,12 +25,15 @@ function ConfirmView({ a, phone, onDone }: { a: Ask; phone: boolean; onDone(ok: 
   const [why, setWhy] = useState(a.reason?.value ?? "");
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  const topRef = useRef(isTop);
+  topRef.current = isTop;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the key handler is set once, when the confirmation opens; doneRef holds the newest callback, and the front it opened on (phone) decides what Enter does */
+  /* eslint-disable react-hooks/exhaustive-deps -- the key handler is set once, when the confirmation opens; refs hold the newest callbacks and top state */
   useEffect(() => {
     // A red confirmation starts on Cancel (confirm.ts `confirmFocus`): Enter then cancels, as on any focused Cancel.
     (confirmFocus(a) === "cancel" ? no : ok).current?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (!topRef.current) return;
       // The inbox keys must not act under the confirmation. Tab goes on to the panel, whose focus trap takes it and
       // stops it there (focus-trap.ts).
       if (e.key !== "Tab") e.stopPropagation();

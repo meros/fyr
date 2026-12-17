@@ -9,7 +9,7 @@
 // count (V0.quiet-lift: a project whose quiet is lifted is not quiet).
 import { shortID, type HostInfo } from "./hosts.ts";
 import { shortHostNames } from "./host-load.ts";
-import { findProject, projectOf } from "./projects.ts";
+import { findProject, matchProjects, projectOf } from "./projects.ts";
 import { hideQuiet, isQuiet, reachable } from "./quiet.ts";
 import { isOpen, sectionOf, type SectionKey } from "./store.ts";
 import type { Project, Thread } from "./types.ts";
@@ -47,6 +47,21 @@ export interface ProjectChip {
   selected: boolean;
   /** V0.keeper-now: a thread of it waits for the owner (the chip's dot, on both fronts) */
   waits?: boolean;
+}
+
+/** The filters as the app computed them (V0.134, V0.169), shared by Inbox and ChangesBoard on desktop and phone. */
+export interface FilterView {
+  hosts: HostChip[];
+  projects: ProjectChip[];
+  sel: FilterSel;
+  /** V0.169: turn a host off, or back on; V0.204: on the only host on, turn every host back on */
+  /** V0.client-refs: by the chip's key (the host's install id) */
+  toggleHost(key: string): void;
+  setProject(id: string | null): void;
+  /** every host on and no project picked */
+  clear(): void;
+  /** filterEmpty: null, or the second line of the empty state */
+  empty: string | null;
 }
 
 /** V0.169: a host's toggle: off when it is on, on when it is off. */
@@ -174,4 +189,15 @@ export function filterEmpty(threads: Record<string, Thread>, sel: FilterSel, ope
     if (sectionOf(t)) folded++;
   }
   return folded ? `${folded.toLocaleString()} more in folded section${folded === 1 ? "" : "s"}.` : "";
+}
+
+/** Decision 0049 (Pillar 2.3): ProjectFilter shows inline search when this many or more projects are offered. */
+export const PROJECT_FILTER_SEARCH_THRESHOLD = 9;
+
+/** Pure helper: filter project chips using `matchProjects`, preserving chip metadata. */
+export function filterProjectChips(chips: readonly ProjectChip[], query: string): ProjectChip[] {
+  const q = query.trim();
+  if (!q) return [...chips];
+  const matched = new Set(matchProjects(chips.map((c) => c.project), q));
+  return chips.filter((c) => matched.has(c.project));
 }

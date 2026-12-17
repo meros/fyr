@@ -20,10 +20,9 @@ import { rowPrChip } from "./pr.ts";
 import { needsCount } from "./board.ts";
 import { HandoverForm } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
-import { ProjectIcon, ProjectList } from "./project-ui.tsx";
+import { ProjectIcon } from "./project-ui.tsx";
 import { projectName, projectOf } from "./projects.ts";
 import { SnoozeCustom } from "./dialogs.tsx";
-import { setToolDetails, toolDetails } from "./prefs.ts";
 import type { Nav, Sheet } from "./nav.ts";
 import { useSettingsEntry } from "./settings/settings-entry.tsx";
 import { PIN_ICON } from "./row-ui.tsx";
@@ -113,8 +112,8 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
   }
   if (sheet.kind === "load") return <MLoadSheet hosts={p.store.hostList} profiles={p.profiles} onClose={close} />;
   if (sheet.kind === "menu") {
-    // V0.119: Notifications and Theme live in Settings → This device now (the owner's choice); Settings says what
-    // needs the owner, as the Providers badge does.
+    // V0.119, Decision 0049 (Pillar 2.3): Theme and Show tool details live exclusively in Settings → This device;
+    // Project filtering lives exclusively in ScopeFilterBar's ProjectFilter (with inline search at 9+ projects).
     return (
       <MSheet onClose={close} label="More">
         <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => p.list.setSelecting(true))} />
@@ -122,21 +121,6 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={((n) => (n ? `${n} need you` : undefined))(needsCount(p.store.threads))} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
         <MLoadItem hosts={p.store.hostList} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "load" } })} />
         <MSettingsItem onClick={goScreen({ screen: { name: "settings" }, sheet: null })} />
-        <Item label="Filter by project…" right={p.filter.id ? p.store.projects.find((x) => x.id === p.filter.id)?.name : "all"} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "filter" } })} />
-        <Item label="Show tool details" sub="Every tool group open, every machine line in full" right={toolDetails() ? "on" : "off"} onClick={after(() => setToolDetails(!toolDetails()))} />
-      </MSheet>
-    );
-  }
-  if (sheet.kind === "filter") {
-    return (
-      <MSheet onClose={close} label="Filter by project">
-        <div class="m-shh">Show one project</div>
-        <ProjectList
-          projects={p.store.projects.filter((x) => (x.threads ?? 0) > 0 || x.id === p.filter.id)}
-          selectedId={p.filter.id}
-          allLabel="All projects"
-          onPick={(pr) => (p.filter.set(pr?.id ?? null), close())}
-        />
       </MSheet>
     );
   }

@@ -43,7 +43,6 @@
 .rail .ibtn{width:32px;height:32px}
 .ibtn.bell.on{color:var(--ink)}
 .ibtn.bell.denied,.ibtn.bell.unsupported{color:var(--ink-faint)}
-.phone-only{display:none}
 
 @media (max-width:760px){
   /* Dialogs reused on the phone open as bottom sheets. */
@@ -287,7 +286,6 @@
 .rm:hover{background:var(--sunken)}
 .runmark.fail .rm{color:var(--signal-ink)}
 .rmx{flex:none;white-space:nowrap;font:var(--t-meta);color:var(--ink-muted);font-variant-numeric:tabular-nums}
-.kh.details{font:var(--t-mono)}
 /* V0.error-voice: a failure's line wraps its Details under it; the provider's text is selectable, in the mono role */
 .fwrap{flex-wrap:wrap}
 .fdt{flex:none;display:inline-flex;align-items:center;min-height:20px;padding:0 4px;border:0;border-radius:var(--ui-radius-xs);background:none;color:var(--ink-muted);font:var(--t-meta);cursor:pointer}

@@ -1,6 +1,8 @@
 /* rail */
 .rail{display:flex;flex-direction:column;align-items:stretch;background:var(--sunken);border-right:1px solid var(--line);padding:10px 6px;gap:4px;min-height:0;--knock:var(--sunken)}
-.rail .brand{display:flex;justify-content:center;margin-bottom:10px}
+.rail .brand{display:flex;justify-content:center;align-items:center;width:100%;padding:4px 0;margin-bottom:6px;border-radius:var(--ui-radius-s);cursor:pointer}
+.rail .brand:hover{background:var(--select);--knock:var(--select)}
+.rail .brand:focus-visible{outline:2px solid var(--harbour);outline-offset:-2px}
 .rail .brand img{display:block;width:32px;height:32px}
 .ri{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;border-radius:var(--ui-radius-s);color:var(--ink-muted);text-align:center}
 .ri:hover:not(.on){background:var(--select);--knock:var(--select)}
@@ -151,6 +153,14 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .one .age{grid-column:4;grid-row:1;display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-width:40px;font:var(--t-note);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
 .sb{font:var(--t-tiny);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rw.picked,.one.picked{box-shadow:inset 0 0 0 1px var(--harbour)}
+
+/* Decision 0049 (Pillar 2.3): compact desktop bulk-selection bar when picked.size > 0, matching Phone's selection bar. */
+.selbar{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-top:1px solid var(--line);background:var(--surface)}
+.selbar-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.selbar-n{font:var(--t-meta-strong);color:var(--ink)}
+.selbar-x{font:var(--t-meta-strong);color:var(--harbour);padding:2px 6px;border-radius:var(--ui-radius-xs)}
+.selbar-x:hover{background:var(--sunken)}
+.selbar-acts{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 
 /* V0.list-motion, both fronts: the list is the layer its leaving copies sit in (still-list-ui.ts); a count rolls inside
    its pill (the number and the old one share one cell, clipped); a row that changes section travels above the bands

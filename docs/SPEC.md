@@ -61,7 +61,7 @@ The spec was grounded in eleven days of real use of another agent workbench by o
 | Settle | Merge does not settle by default (7.6); bulk settle (U11) |
 | Snooze | These are the default presets |
 | Pin, plan mode, worktree mode, scheduled tasks, peers | Kept cheap or left to modules |
-| Thread visits | Visits need dwell; peek does not count (6.4); switching is instant (U14) |
+| Thread visits | Visits need dwell (6.4); switching is instant (U14) |
 | Agent use of the browser preview | In v1 agents keep their own browser MCP servers; image results show in the run's filmstrip (13.5). A `preview` module follows after v1 (12.4) |
 | Background waits and monitors | Awaited background work keeps a thread `waiting` (3.3) |
 | Failures | Explicit failure classes with a retry (3.3, 6.2) |
@@ -1452,7 +1452,6 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 - **Visiting.** The client sends `thread.visit(eseq)` only when one of these is true:
   - the thread view has been focused for 1.5 s and the user has scrolled to the end of the last turn;
   - the user took an Action on the thread.
-- **Peek.** Space opens a peek of the selected row. A peek never sends a visit.
 - **Mark unseen.** `thread.markUnseen` is unavailable without a completed run. After it, the client stops sending visits for that thread until the user leaves the view and opens it again.
 
 ### 6.5 Sort order
@@ -2012,7 +2011,6 @@ type HoursBody = {
   |---|---|
   | `j` / `k` | move |
   | `Enter` | open |
-  | `Space` | peek (no visit, 6.4) |
   | `n` / `N` | next / previous row that needs you, with its Decision focused |
   | `x` | select a row |
   | `e` | settle now; on a running thread this stops the run (V0.203) |

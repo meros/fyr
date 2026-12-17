@@ -7,7 +7,7 @@ import { recordUndo, sections, undoCommands, undoLive, UNDO_MS } from "../src/st
 import { PHONE_UNDO_MS } from "../src/mobile.ts";
 import { resolveSelectedPr } from "../src/pr.ts";
 import { desktopDeepLink } from "../src/nav.ts";
-import { initialDialogs } from "../src/dialog-state.ts";
+import { parseRoute } from "../src/route.ts";
 import { deskUrl, homeUrl } from "../src/desk-history.ts";
 import { inboxSectionHint, inboxSectionView } from "../src/inbox-sections.ts";
 import type { QueueEntry } from "../src/slot-queue.ts";
@@ -73,13 +73,11 @@ test("desktop URL deep-links resolve ?settings=... and ?project=... into Setting
   assert.equal(desktopDeepLink("?changes"), null);
   assert.equal(desktopDeepLink("?dialog=settings&page=hosts"), null);
 
-  const settingsInit = initialDialogs(null, desktopDeepLink("?mock=1&settings=providers"));
-  assert.equal(settingsInit.dialog, "settings");
-  assert.deepEqual(settingsInit.settingsAt, { page: "providers" });
+  const settingsInit = parseRoute("?mock=1&settings=providers");
+  assert.deepEqual(settingsInit, { kind: "settings", at: { page: "providers" } });
 
-  const projectInit = initialDialogs(null, desktopDeepLink("?mock=1&project=p_web"));
-  assert.equal(projectInit.dialog, "settings");
-  assert.deepEqual(projectInit.settingsAt, { page: "projects", sub: "p_web" });
+  const projectInit = parseRoute("?mock=1&project=p_web");
+  assert.deepEqual(projectInit, { kind: "settings", at: { page: "projects", sub: "p_web" } });
 
   assert.equal(deskUrl("?mock=1&settings=providers", "t_a"), "/?mock=1&open=t_a");
   assert.equal(deskUrl("?mock=1&project=p_web", "t_a"), "/?mock=1&open=t_a");

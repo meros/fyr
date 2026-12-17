@@ -26,10 +26,13 @@ export function toastSpot(root: ParentNode, box: DOMRect | null): { top: number;
   return { top, centre: r.left + r.width / 2 - (box?.left ?? 0) };
 }
 
+import type { AppRoute } from "./route.ts";
+
 /** Places `el` at the spot, or back at its CSS place. It reads the layout once, when the toast appears or the open
- *  thread changes, never on an ordinary render. */
-export function toastPlaceKey(view: { id: string; mode: string } | null | undefined, listOn: boolean): string {
-  return `${view ? `${view.id}:${view.mode}` : ""}|${listOn}`;
+ *  route changes, never on an ordinary render. */
+export function toastPlaceKey(route: AppRoute | null | undefined, listOn: boolean): string {
+  const r = !route ? "" : route.kind === "thread" ? `thread:${route.id}` : route.kind;
+  return `${r}|${listOn}`;
 }
 
 export function placeToast(el: HTMLElement, phone: boolean): void {

@@ -1,43 +1,61 @@
-// V0.app-state-renders: the desktop's dialogs and their targets are one reducer; each open names its targets in the
-// same step.
+// V0.ux-shell-routing-scope (amends V0.app-state-renders): unit tests for the single modal stack
+// (`new`, `snooze`, `picker`, `handover`, `folderPicker`, `confirm`, `merge`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dialogReducer, initialDialogs } from "../src/dialog-state.ts";
+import { initialModalStack, modalStackReducer, topModal } from "../src/dialog-state.ts";
 
-test("a link's page is where Settings opens; New thread, Changes and Settings open with no targets", () => {
-  const s = initialDialogs("providers");
-  assert.equal(s.dialog, null);
-  assert.deepEqual(s.settingsAt, { page: "providers" });
-  assert.equal(dialogReducer(s, { type: "open", dialog: "settings" }).settingsAt, s.settingsAt, "Settings opens where it was");
-  assert.equal(dialogReducer(s, { type: "open", dialog: "new" }).dialog, "new");
+test("base modals (new, snooze, picker, handover) replace each other with their targets in one step", () => {
+  let s = initialModalStack();
+  assert.equal(topModal(s), null);
+
+  s = modalStackReducer(s, { type: "push", entry: { kind: "new" } });
+  assert.equal(topModal(s)?.kind, "new");
+
+  s = modalStackReducer(s, { type: "push", entry: { kind: "snooze", ids: ["t1", "t2"] } });
+  assert.equal(s.stack.length, 1);
+  assert.deepEqual(topModal(s), { kind: "snooze", id: 2, ids: ["t1", "t2"] });
+
+  s = modalStackReducer(s, { type: "push", entry: { kind: "picker", ids: ["t3"] } });
+  assert.equal(s.stack.length, 1);
+  assert.deepEqual(topModal(s), { kind: "picker", id: 3, ids: ["t3"] });
+
+  s = modalStackReducer(s, { type: "push", entry: { kind: "handover", threadId: "t4", all: true } });
+  assert.equal(s.stack.length, 1);
+  assert.deepEqual(topModal(s), { kind: "handover", id: 4, threadId: "t4", all: true });
 });
 
-test("Snooze, the picker and the handover open with their targets in one step", () => {
-  let s = initialDialogs(null);
-  s = dialogReducer(s, { type: "snooze", ids: ["t1", "t2"] });
-  assert.equal(s.dialog, "snooze");
-  assert.deepEqual(s.snoozeTargets, ["t1", "t2"]);
-  s = dialogReducer(s, { type: "picker", ids: ["t3"] });
-  assert.equal(s.dialog, "picker");
-  assert.deepEqual(s.pickIds, ["t3"]);
-  s = dialogReducer(s, { type: "handover", id: "t4", all: true });
-  assert.deepEqual([s.dialog, s.handoverId, s.handoverAll], ["handover", "t4", true]);
+test("folderPicker, confirm, and merge stack over base modals and pop in LIFO order", () => {
+  let s = initialModalStack();
+  s = modalStackReducer(s, { type: "push", entry: { kind: "new" } });
+  s = modalStackReducer(s, { type: "push", entry: { kind: "folderPicker", options: { title: "Pick" }, resolve: () => {} } });
+  s = modalStackReducer(s, { type: "push", entry: { kind: "confirm", ask: { title: "Sure?", confirm: "Yes" }, resolve: () => {} } });
+  assert.deepEqual(s.stack.map((m) => m.kind), ["new", "folderPicker", "confirm"]);
+  assert.equal(topModal(s)?.kind, "confirm");
+
+  s = modalStackReducer(s, { type: "pop" });
+  assert.deepEqual(s.stack.map((m) => m.kind), ["new", "folderPicker"]);
+  assert.equal(topModal(s)?.kind, "folderPicker");
+
+  s = modalStackReducer(s, { type: "pop" });
+  assert.deepEqual(s.stack.map((m) => m.kind), ["new"]);
+  assert.equal(topModal(s)?.kind, "new");
+
+  s = modalStackReducer(s, { type: "pop" });
+  assert.equal(topModal(s), null);
 });
 
-test("closing keeps the targets (Snooze's pick still reads them) but not Hand over all", () => {
-  let s = dialogReducer(initialDialogs(null), { type: "snooze", ids: ["t1"] });
-  s = dialogReducer(s, { type: "close" });
-  assert.equal(s.dialog, null);
-  assert.deepEqual(s.snoozeTargets, ["t1"]);
-  s = dialogReducer(dialogReducer(s, { type: "handover", id: "t2", all: true }), { type: "close" });
-  assert.equal(s.handoverAll, false);
-  s = dialogReducer(s, { type: "handover", id: "t2", all: false });
-  assert.equal(s.handoverAll, false, "a handover from the menu is never the last one's Hand over all");
-});
+test("pushing a second overlay of the same kind replaces only that kind; remove by id and removeKind work", () => {
+  let s = initialModalStack();
+  s = modalStackReducer(s, { type: "push", entry: { kind: "new" } });
+  s = modalStackReducer(s, { type: "push", entry: { kind: "merge", ask: { number: 1, run: async () => null }, resolve: () => {} } });
+  s = modalStackReducer(s, { type: "push", entry: { kind: "merge", ask: { number: 2, run: async () => null }, resolve: () => {} } });
+  assert.deepEqual(s.stack.map((m) => m.kind), ["new", "merge"]);
+  const top = topModal(s);
+  assert.ok(top && top.kind === "merge" && top.ask.number === 2);
 
-test("Settings opens on a page; moving within it keeps it open", () => {
-  let s = dialogReducer(initialDialogs(null), { type: "settings", at: { page: "projects", sub: "p1" } });
-  assert.equal(s.dialog, "settings");
-  s = dialogReducer(s, { type: "settingsAt", at: { page: "projects" } });
-  assert.deepEqual([s.dialog, s.settingsAt], ["settings", { page: "projects" }]);
+  s = modalStackReducer(s, { type: "remove", id: top.id });
+  assert.deepEqual(s.stack.map((m) => m.kind), ["new"]);
+
+  s = modalStackReducer(s, { type: "removeKind", kind: "new" });
+  assert.equal(s.stack.length, 0);
 });

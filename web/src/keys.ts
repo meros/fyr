@@ -9,7 +9,7 @@ interface HintContext {
   zone: "list" | "thread";
   hasSelection: boolean;
   picked: number;
-  view: "open" | "peek" | null;
+  view: "open" | null;
   card: "ask" | "approval" | "effect" | null;
   cardMulti: boolean;
   running: boolean;
@@ -26,9 +26,7 @@ export function keyHints(c: HintContext): Hint[] {
   if (c.dialog) return [["Esc", "close"]];
   if (c.inText && c.card === "ask" && c.view === "open") return [["⏎", "answer"], [mod("⏎"), "queue as message"], ["Tab", "next question"], ["Esc", "leave field"]];
   if (c.inText) {
-    const h: Hint[] = [["⏎", "send"], ["⇧⏎", "new line"], ["Esc", "leave field"]];
-    if (c.running) h.push(["Esc Esc", "interrupt"]);
-    return h;
+    return [["⏎", "send"], ["⇧⏎", "new line"], ["Esc", "leave field"]];
   }
   const h: Hint[] = [];
   if (c.zone === "thread" && c.view === "open" && c.card === "ask") {
@@ -38,7 +36,7 @@ export function keyHints(c: HintContext): Hint[] {
     h.push(["1", c.card === "approval" ? "allow" : "approve"], ["2", c.card === "approval" ? "deny" : "decline"]);
   }
   h.push(["j/k", "move"]);
-  if (c.hasSelection) h.push(["⏎", c.zone === "thread" && c.view === "open" && !c.card ? "write" : "open"], ["Space", "peek"]);
+  if (c.hasSelection) h.push(["⏎", c.zone === "thread" && c.view === "open" && !c.card ? "write" : "open"]);
   h.push(["n", "next needing you"]);
   if (c.hasSelection || c.view) h.push(["e", "settle"], ["s", "snooze"], ["#", "archive"], ["u", "unseen"], ["x", "select"]);
   if (c.picked > 0) h.push(["⇧E", `settle ${c.picked}`]);
@@ -48,8 +46,8 @@ export function keyHints(c: HintContext): Hint[] {
   if (c.view) h.push(["[/]", "your messages"], ["w", "card waiting"]);
   h.push(["c", "new"], ["g1–6", "section"]);
   if (c.undo) h.push([mod("Z"), "undo"]);
-  if (c.view === "peek") h.push(["Esc", "close peek"]);
-  else if (c.running && c.zone === "thread") h.push(["Esc", "interrupt"]);
+  if (c.view === "open" && c.zone === "thread") h.push(["Esc", "back to list"]);
+  else if (c.view === "open") h.push(["Esc", "close"]);
   return h;
 }
 
