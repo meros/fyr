@@ -301,10 +301,7 @@ func TestPiDenyAndSteer(t *testing.T) {
 	// Release the model once pi has answered both: the steer is in its queue.
 	ps := s.(*session)
 	for deadline := time.Now().Add(30 * time.Second); ; {
-		ps.pmu.Lock()
-		n := len(ps.pending)
-		ps.pmu.Unlock()
-		if n == 0 {
+		if ps.pending.Len() == 0 {
 			break
 		}
 		if time.Now().After(deadline) {

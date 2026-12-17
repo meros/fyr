@@ -305,7 +305,10 @@ func newSession(c *streamjson.Client) session {
 
 // V0.background-on-message: the client moves a foreground call to the
 // background (background_tasks).
-var _ cli.Backgrounder = session{}
+var (
+	_ cli.Backgrounder  = session{}
+	_ cli.LinkedSession = session{}
+)
 
 // Events translates the client's stream-json (decision 0045); it is made
 // once per session, when the reader asks.

@@ -38,6 +38,8 @@ func (m *Manager) read(s *session) {
 	}
 	m.releaseCgroup(s) // V0.80
 	m.mu.Lock()
+	unresponsive := s.unresponsive
+	m.closeSessionLocked(s)
 	if m.sessions[s.thread] == s {
 		delete(m.sessions, s.thread)
 	}
@@ -56,19 +58,11 @@ func (m *Manager) read(s *session) {
 		cancel()
 		delete(s.judging, id)
 	}
-	if s.idle != nil {
-		s.idle.Stop()
-	}
+	restarting, closedIn := s.restarting, s.inputClosed
 	m.mu.Unlock()
 	if s.log != nil {
 		s.log.Close()
 	}
-	m.mu.Lock()
-	restarting, closedIn := s.restarting, s.inputClosed
-	if s.restartAt != nil {
-		s.restartAt.Stop()
-	}
-	m.mu.Unlock()
 	if restarting != "" {
 		return // V0.143: restart observes it and delivers the unread messages
 	}
@@ -103,7 +97,7 @@ func (m *Manager) read(s *session) {
 	for _, id := range m.unread(s) {
 		m.delivered(s, id, "lost")
 	}
-	if !live && s.unresponsive {
+	if !live && unresponsive {
 		m.observe(s.thread, core.KindResponsive, nil)
 	}
 	if live || bg {
@@ -627,14 +621,12 @@ func (m *Manager) turnStarted(s *session, prompted bool) {
 func (m *Manager) armIdle(s *session) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if s.idle != nil {
-		s.idle.Stop()
-	}
-	s.idle = time.AfterFunc(m.cfg.IdleStop, func() {
+	m.stopSessionTimerLocked(s, s.idle)
+	s.idle = m.afterSessionLocked(s, m.cfg.IdleStop, func() {
 		m.mu.Lock()
 		// V0.133: not while the CLI has background work; the idle stop
 		// is armed again when it ends (backgroundChanged).
-		quiet := !s.live && len(s.asks) == 0 && s.bg == 0
+		quiet := !s.closed && !s.live && len(s.asks) == 0 && s.bg == 0
 		m.mu.Unlock()
 		if quiet {
 			m.closeInput(s) // V0.7: the next message resumes the session
@@ -707,11 +699,12 @@ func (m *Manager) backgroundChanged(s *session, ids map[string]bool) {
 	s.bgIDs, s.bg = ids, len(ids)
 	settle := len(ids) == 0 && !s.live && !s.inputClosed
 	refresh := settle && s.refresh && len(s.out) == 0 && len(s.asks) == 0
+	if refresh {
+		m.stopSessionTimerLocked(s, s.refreshTimer)
+		s.refreshTimer = m.afterSessionLocked(s, RefreshGrace, func() { m.refreshAfterBackground(s) })
+	}
 	m.mu.Unlock()
-	switch {
-	case refresh:
-		time.AfterFunc(RefreshGrace, func() { m.refreshAfterBackground(s) })
-	case settle:
+	if !refresh && settle {
 		m.armIdle(s)
 	}
 }

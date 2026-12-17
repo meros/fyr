@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -193,6 +194,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	if prof == "" && m.cfg.Profile != nil {
 		prof = m.cfg.Profile("").ID
 	}
+	sctx, scancel := context.WithCancel(context.Background())
 	s := &session{thread: t.ID, proc: p.ID, profile: prof, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
 		digest: newDigest(), out: map[string]string{}, cancelling: map[string]bool{}, effort: meta.Effort, toolsHash: meta.Tools, timers: meta.Timers,
 		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, lifecycle: true,
@@ -201,7 +203,8 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		bg: len(bgIDs), bgIDs: bgIDs,
 		// V0.143: a process whose input an earlier fyrd closed reads
 		// nothing Fyr writes; the runner knows.
-		inputClosed: p.InputClosed, lastOut: t.ActivityAt, sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{})}
+		inputClosed: p.InputClosed, lastOut: t.ActivityAt, sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{}),
+		ctx: sctx, cancel: scancel}
 	if s.lastOut.IsZero() {
 		s.lastOut = time.Now()
 	}
@@ -307,7 +310,12 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 // unhold gives back what attach took for a session that never ran.
 func (m *Manager) unhold(s *session) {
 	m.mu.Lock()
+	m.closeSessionLocked(s)
 	delete(m.tokens, s.token)
+	for id, ch := range s.asks {
+		close(ch)
+		delete(s.asks, id)
+	}
 	m.mu.Unlock()
 	m.releaseCgroup(s)
 	if s.log != nil {
@@ -330,19 +338,19 @@ func pipeOf(s *session) *runner.Conn {
 	if s == nil || s.c == nil {
 		return nil
 	}
-	pp, ok := s.c.(interface{ Pipe() runner.Pipe })
+	ls, ok := s.c.(cli.LinkedSession)
 	if !ok {
 		return nil
 	}
-	c, _ := pp.Pipe().(*runner.Conn)
+	c, _ := ls.Pipe().(*runner.Conn)
 	return c
 }
 
 // handled acks a batch the manager is done with by its line's number
 // (V0.90 (2)).
 func handled(s *session, seq int64) {
-	if h, ok := s.c.(interface{ HandledSeq(int64) }); ok {
-		h.HandledSeq(seq)
+	if ls, ok := s.c.(cli.LinkedSession); ok {
+		ls.HandledSeq(seq)
 	}
 }
 
@@ -378,7 +386,7 @@ func (m *Manager) dropAdopted(s *session) {
 // once ToolsGrace has passed (V0.tool-reload).
 func (m *Manager) watchTools(s *session) {
 	if m.cfg.Tools != nil && s.token != "" && s.toolsHash != m.cfg.Tools() {
-		time.AfterFunc(m.cfg.ToolsGrace, func() { m.reloadTools(s) })
+		m.afterSession(s, m.cfg.ToolsGrace, func() { m.reloadTools(s) })
 	}
 }
 

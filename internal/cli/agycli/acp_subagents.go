@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 )
 
 // defaultSubagentPoll is how often an agy session with at least one running
@@ -233,12 +234,7 @@ func (c *acpSession) emitSubagent(evs ...cli.Event) bool {
 	if len(evs) == 0 {
 		return true
 	}
-	select {
-	case c.out <- cli.Batch{Events: evs}:
-		return true
-	case <-c.readDone:
-		return false
-	}
+	return c.out.Send(cli.Batch{Events: evs})
 }
 
 func (c *acpSession) subagentWatcher() {
@@ -253,7 +249,7 @@ func (c *acpSession) subagentWatcher() {
 			}
 		}
 		c.pollSubagents()
-		if isClosed(c.readDone) {
+		if clikit.IsClosed(c.readDone) {
 			return
 		}
 		timer := time.NewTimer(c.subPollInterval)
@@ -457,7 +453,7 @@ func (c *acpSession) handleSendMessage(args map[string]any) {
 func (c *acpSession) pollSubagents() {
 	c.emitMu.Lock()
 	defer c.emitMu.Unlock()
-	if isClosed(c.readDone) {
+	if clikit.IsClosed(c.readDone) {
 		return
 	}
 	c.pollSubagentsLocked(true)

@@ -6,14 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/runner"
 	"github.com/meros/fyr/internal/tokens"
 )
@@ -47,11 +46,6 @@ type spec struct {
 	Queued  []cli.QueuedMessage
 }
 
-type queued struct {
-	id      string
-	content []cli.Msg
-}
-
 type answer struct {
 	data cli.Msg
 	err  error
@@ -62,9 +56,7 @@ type session struct {
 	h    cli.Handlers
 	spec spec
 
-	pmu     sync.Mutex
-	pending map[string]chan answer
-	n       atomic.Int64
+	pending clikit.Pending[answer]
 
 	// emitMu keeps the events of one step together. Lock order: emitMu -> mu.
 	emitMu sync.Mutex
@@ -79,10 +71,11 @@ type session struct {
 	// user message.
 	running    bool
 	echo       bool
-	queue      []queued
+	queue      clikit.TurnQueue
 	turnIDs    []string // the messages the turn took
 	accepted   []string // steers the agent has not read yet
 	closed     bool     // input closed: end after the turn
+	exited     bool     // process output ended
 	killed     bool
 	openAsks   map[string]bool
 	turnStart  time.Time
@@ -92,8 +85,9 @@ type session struct {
 	usage      map[string]tokens.Count
 	turnClosed bool
 
+	bg       sync.WaitGroup // prompt/steer/next goroutines tracked for clean shutdown
 	readDone chan struct{}
-	out      chan cli.Batch
+	out      *clikit.Emitter[cli.Batch]
 	done     chan struct{}
 	err      error
 }
@@ -103,41 +97,44 @@ func open(p runner.Pipe, s spec, h cli.Handlers, reattached bool) *session {
 		Link:     runner.NewLink(p, s.Log),
 		h:        h,
 		spec:     s,
-		pending:  map[string]chan answer{},
 		sid:      s.Session,
 		model:    s.Model,
 		told:     reattached && s.Session != "",
 		openAsks: map[string]bool{},
 		readDone: make(chan struct{}),
-		out:      make(chan cli.Batch, 256),
+		out:      clikit.NewEmitter[cli.Batch](256),
 		done:     make(chan struct{}),
 	}
 	if reattached {
-		c.n.Store(1_000_000)
+		c.pending.SetCounter(1_000_000)
 		c.running = s.Running
-		for _, q := range s.Queued {
-			c.queue = append(c.queue, queued{id: q.ID, content: q.Content})
-		}
+		c.queue.Load(s.Queued)
 		if c.running {
 			c.turnStart = time.Now()
 		}
 	}
-	go c.read()
-	if reattached && !c.running && len(c.queue) > 0 {
-		go c.next()
+	if reattached && !c.running && c.queue.Len() > 0 {
+		c.bg.Add(1)
+		go func() {
+			defer c.bg.Done()
+			c.next()
+		}()
 	}
+	go c.read()
 	return c
 }
 
-func (c *session) Events() <-chan cli.Batch { return c.out }
+func (c *session) Events() <-chan cli.Batch { return c.out.Chan() }
 func (c *session) Done() <-chan struct{}    { return c.done }
 func (c *session) Err() error               { return c.err }
+
+var _ cli.LinkedSession = (*session)(nil)
 
 func (c *session) emit(seq int64, evs ...cli.Event) {
 	if seq > 0 {
 		c.Note(seq, true)
 	}
-	c.out <- cli.Batch{Events: evs, Seq: seq}
+	c.out.Send(cli.Batch{Events: evs, Seq: seq})
 }
 
 // command writes one RPC command and waits for its response's data.
@@ -151,15 +148,11 @@ func (c *session) command(ctx context.Context, msg cli.Msg) (cli.Msg, error) {
 
 // send writes a command and returns the wait for its response.
 func (c *session) send(msg cli.Msg) (func(context.Context) (cli.Msg, error), error) {
-	id := "fyr-" + strconv.FormatInt(c.n.Add(1), 10)
-	ch := make(chan answer, 1)
-	c.pmu.Lock()
-	c.pending[id] = ch
-	c.pmu.Unlock()
-	drop := func() {
-		c.pmu.Lock()
-		delete(c.pending, id)
-		c.pmu.Unlock()
+	id := "fyr-" + strconv.FormatInt(c.pending.Next(), 10)
+	typ, _ := msg["type"].(string)
+	ch, drop, ok := c.pending.Register(id)
+	if !ok {
+		return nil, fmt.Errorf("process exited before %s was answered", typ)
 	}
 	m := cli.Msg{"id": id}
 	for k, v := range msg {
@@ -169,11 +162,13 @@ func (c *session) send(msg cli.Msg) (func(context.Context) (cli.Msg, error), err
 		drop()
 		return nil, err
 	}
-	typ, _ := msg["type"].(string)
 	return func(ctx context.Context) (cli.Msg, error) {
 		defer drop()
 		select {
-		case a := <-ch:
+		case a, open := <-ch:
+			if !open {
+				return nil, fmt.Errorf("process exited before %s was answered", typ)
+			}
 			return a.data, a.err
 		case <-c.readDone:
 			return nil, fmt.Errorf("process exited before %s was answered", typ)
@@ -238,11 +233,11 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 	c.emitMu.Lock()
 	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	if c.closed {
+	if c.closed || c.exited || clikit.IsClosed(c.readDone) {
 		c.mu.Unlock()
 		return errors.New("session input is closed")
 	}
-	if c.running && len(c.queue) == 0 && !slash(content) {
+	if c.running && c.queue.Len() == 0 && !clikit.IsSlashCommand(content) {
 		if uuid != "" {
 			c.turnIDs = append(c.turnIDs, uuid)
 			c.accepted = append(c.accepted, uuid)
@@ -252,19 +247,32 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 		msg["streamingBehavior"] = "steer"
 		wait, err := c.send(msg)
 		if err != nil {
+			if uuid != "" {
+				c.mu.Lock()
+				c.turnIDs = remove(c.turnIDs, uuid)
+				c.accepted = remove(c.accepted, uuid)
+				c.mu.Unlock()
+			}
 			return err
 		}
 		if uuid != "" {
 			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Accepted})
 		}
+		c.bg.Add(1)
 		go func() {
-			if _, err := wait(context.Background()); err != nil && uuid != "" {
+			defer c.bg.Done()
+			if _, err := wait(context.Background()); err != nil && uuid != "" && !clikit.IsClosed(c.readDone) {
 				// pi refused it (the run ended meanwhile): it goes again as a prompt.
 				c.emitMu.Lock()
 				c.mu.Lock()
+				if c.exited || clikit.IsClosed(c.readDone) {
+					c.mu.Unlock()
+					c.emitMu.Unlock()
+					return
+				}
 				c.accepted = remove(c.accepted, uuid)
 				c.turnIDs = remove(c.turnIDs, uuid)
-				c.queue = append([]queued{{id: uuid, content: content}}, c.queue...)
+				c.queue.PushFront(cli.QueuedMessage{ID: uuid, Content: content})
 				c.mu.Unlock()
 				c.emitMu.Unlock()
 				c.next()
@@ -272,8 +280,8 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 		}()
 		return nil
 	}
-	if c.running || len(c.queue) > 0 {
-		c.queue = append(c.queue, queued{id: uuid, content: content})
+	if c.running || c.queue.Len() > 0 {
+		c.queue.Push(cli.QueuedMessage{ID: uuid, Content: content})
 		c.mu.Unlock()
 		if uuid != "" {
 			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Queued})
@@ -281,42 +289,50 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 		return nil
 	}
 	c.mu.Unlock()
-	return c.startLocked(queued{id: uuid, content: content})
+	return c.startLocked(cli.QueuedMessage{ID: uuid, Content: content})
 }
 
 // startLocked starts a run with q's message; emitMu is held.
-func (c *session) startLocked(q queued) error {
+func (c *session) startLocked(q cli.QueuedMessage) error {
 	c.mu.Lock()
+	if c.exited || clikit.IsClosed(c.readDone) {
+		c.mu.Unlock()
+		return errors.New("session input is closed")
+	}
 	c.running, c.echo, c.turnClosed = true, true, false
 	c.turnIDs = nil
-	if q.id != "" {
-		c.turnIDs = []string{q.id}
+	if q.ID != "" {
+		c.turnIDs = []string{q.ID}
 	}
 	c.resetTurnLocked()
 	first := !c.told
 	c.told = true
 	sid, model := c.sid, c.model
 	c.mu.Unlock()
-	wait, err := c.send(prompt(q.content))
+	wait, err := c.send(prompt(q.Content))
 	if err != nil {
 		c.mu.Lock()
 		c.running = false
+		c.echo = false
+		c.turnIDs = nil
 		c.mu.Unlock()
 		return err
 	}
 	evs := []cli.Event{cli.TurnStarted{}}
-	if q.id != "" {
-		evs = append([]cli.Event{cli.Delivery{MessageID: q.id, State: cli.Started}}, evs...)
+	if q.ID != "" {
+		evs = append([]cli.Event{cli.Delivery{MessageID: q.ID, State: cli.Started}}, evs...)
 	}
 	if first && sid != "" {
 		evs = append(evs, cli.SessionStarted{SessionID: sid, Model: model, Reads: cli.ReadsAtStep})
 	}
 	c.emit(0, evs...)
+	c.bg.Add(1)
 	go func() {
+		defer c.bg.Done()
 		res, err := wait(context.Background())
 		d, _ := res["disposition"].(string)
 		switch {
-		case err != nil && isClosed(c.readDone):
+		case err != nil && clikit.IsClosed(c.readDone):
 		case err != nil:
 			c.endTurn(0, false, err.Error())
 		case d == "handled":
@@ -337,19 +353,18 @@ func (c *session) next() {
 	c.emitMu.Lock()
 	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	if c.running || len(c.queue) == 0 || isClosed(c.readDone) {
-		closeNow := !c.running && len(c.queue) == 0 && c.closed
+	if c.running || c.queue.Len() == 0 || c.exited || clikit.IsClosed(c.readDone) {
+		closeNow := !c.running && c.queue.Len() == 0 && c.closed
 		c.mu.Unlock()
 		if closeNow {
 			c.Pipe().CloseInput()
 		}
 		return
 	}
-	q := c.queue[0]
-	c.queue = c.queue[1:]
+	q, _ := c.queue.Pop()
 	c.mu.Unlock()
-	if err := c.startLocked(q); err != nil && q.id != "" {
-		c.emit(0, cli.Delivery{MessageID: q.id, State: cli.Cancelled})
+	if err := c.startLocked(q); err != nil && q.ID != "" {
+		c.emit(0, cli.Delivery{MessageID: q.ID, State: cli.Cancelled})
 	}
 }
 
@@ -395,14 +410,13 @@ func (c *session) endTurn(seq int64, aborted bool, fail string) {
 
 // CancelMessage takes back a message still in Fyr's queue.
 func (c *session) CancelMessage(_ context.Context, uuid string) (bool, error) {
+	c.emitMu.Lock()
+	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	for i, q := range c.queue {
-		if q.id == uuid {
-			c.queue = append(c.queue[:i], c.queue[i+1:]...)
-			c.mu.Unlock()
-			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
-			return true, nil
-		}
+	if c.queue.Cancel(uuid) {
+		c.mu.Unlock()
+		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
+		return true, nil
 	}
 	c.mu.Unlock()
 	return false, nil
@@ -434,7 +448,7 @@ func (c *session) SetModel(ctx context.Context, model string) error {
 func (c *session) Close() error {
 	c.mu.Lock()
 	c.closed = true
-	now := !c.running && len(c.queue) == 0
+	now := !c.running && c.queue.Len() == 0
 	c.mu.Unlock()
 	if now {
 		return c.Pipe().CloseInput()
@@ -469,31 +483,26 @@ func (c *session) read() {
 	}
 	c.err = c.Pipe().Wait()
 	close(c.readDone)
-	c.pmu.Lock()
-	for id, ch := range c.pending {
-		close(ch)
-		delete(c.pending, id)
-	}
-	c.pmu.Unlock()
+	c.pending.Close()
+	c.out.Cancel()
+	c.emitMu.Lock()
 	c.mu.Lock()
 	c.closed = true
+	c.exited = true
 	asks := c.openAsks
 	c.openAsks = map[string]bool{}
-	var lost []string
-	for _, q := range c.queue {
-		if q.id != "" {
-			lost = append(lost, q.id)
-		}
-	}
-	c.queue = nil
+	_ = c.queue.Drain() // the engine reads unread messages as lost when the process ends (V0.33)
 	c.mu.Unlock()
+	c.emitMu.Unlock()
 	if c.h.Cancel != nil {
 		for id := range asks {
 			c.h.Cancel(id)
 		}
 	}
-	_ = lost // the engine reads unread messages as lost when the process ends (V0.33)
-	close(c.out)
+	c.bg.Wait()
+	c.emitMu.Lock()
+	c.out.Close()
+	c.emitMu.Unlock()
 	if c.spec.Cleanup != nil {
 		c.spec.Cleanup()
 	}
@@ -507,20 +516,14 @@ func (c *session) handle(m cli.Msg, seq int64) bool {
 	switch typ {
 	case "response":
 		id, _ := m["id"].(string)
-		c.pmu.Lock()
-		ch, ok := c.pending[id]
-		delete(c.pending, id)
-		c.pmu.Unlock()
-		if ok {
-			a := answer{}
-			if s, _ := m["success"].(bool); !s {
-				e, _ := m["error"].(string)
-				a.err = errors.New(cli.ErrText(e, "pi refused "+fmt.Sprint(m["command"])))
-			} else {
-				a.data, _ = m["data"].(map[string]any)
-			}
-			ch <- a
+		a := answer{}
+		if s, _ := m["success"].(bool); !s {
+			e, _ := m["error"].(string)
+			a.err = errors.New(cli.ErrText(e, "pi refused "+fmt.Sprint(m["command"])))
+		} else {
+			a.data, _ = m["data"].(map[string]any)
 		}
+		c.pending.Resolve(id, a)
 		return false
 	case "extension_ui_request":
 		c.uiRequest(m, seq)
@@ -553,8 +556,10 @@ func (c *session) handle(m cli.Msg, seq int64) bool {
 		c.endTurn(seq, aborted, "")
 		return true
 	case "auto_retry_start":
+		c.emitMu.Lock()
 		c.emit(seq, cli.Retry{Attempt: int(tokens.Num(m, "attempt")), Delay: time.Duration(tokens.Num(m, "delayMs")) * time.Millisecond,
 			Error: str(m, "errorMessage")})
+		c.emitMu.Unlock()
 		return true
 	case "message_end":
 		msg, _ := m["message"].(map[string]any)
@@ -617,7 +622,9 @@ func (c *session) message(msg cli.Msg, seq int64) bool {
 		if !cnt.Zero() {
 			out.Request = &cnt
 		}
+		c.emitMu.Lock()
 		c.emit(seq, cli.TurnStarted{}, out)
+		c.emitMu.Unlock()
 		return true
 	case "toolResult":
 		text := ""
@@ -629,7 +636,9 @@ func (c *session) message(msg cli.Msg, seq int64) bool {
 			}
 		}
 		isErr, _ := msg["isError"].(bool)
+		c.emitMu.Lock()
 		c.emit(seq, cli.Message{Role: cli.User, Blocks: []cli.Block{cli.ToolResult{ToolUseID: str(msg, "toolCallId"), IsError: isErr, Text: text}}})
+		c.emitMu.Unlock()
 		return true
 	case "user":
 		c.emitMu.Lock()
@@ -719,6 +728,10 @@ func (c *session) answer(id string, req map[string]any) cli.Msg {
 		}
 		if c.asks(tool) && c.h.Permission != nil {
 			c.mu.Lock()
+			if c.exited || clikit.IsClosed(c.readDone) {
+				c.mu.Unlock()
+				return cli.Msg{"allow": false, "reason": "The agent process ended."}
+			}
 			c.openAsks[id] = true
 			c.mu.Unlock()
 			r := c.h.Permission(cli.PermissionRequest{ID: id, Tool: tool, Input: input, ToolUseID: callID})
@@ -761,31 +774,13 @@ func (c *session) answer(id string, req map[string]any) cli.Msg {
 	return cli.Msg{"allow": true}
 }
 
-// readOnly are the tools that only look.
-var readOnly = map[string]bool{"Read": true, "Grep": true, "Glob": true, "LS": true,
-	"list_mcp_resources": true, "list_mcp_resource_templates": true, "read_mcp_resource": true, "tool_search": true}
-
 // asks says whether a tool call waits for the owner's approval. Pi has no
 // permission modes of its own; Fyr's read as with claude: auto (the default)
 // and the bypass modes ask nothing, acceptEdits asks before a command or an
 // MCP tool, default and plan before anything that changes something. Fyr's
 // own tools never ask (AllowedTools); its gates run before, in every mode.
 func (c *session) asks(tool string) bool {
-	for _, p := range c.spec.AllowedTools {
-		if ok, _ := path.Match(p, tool); ok || p == tool {
-			return false
-		}
-	}
-	if readOnly[tool] {
-		return false
-	}
-	switch strings.TrimSpace(c.spec.PermissionMode) {
-	case "default", "plan":
-		return true
-	case "acceptEdits":
-		return tool != "Edit" && tool != "Write"
-	}
-	return false
+	return clikit.NeedsPermission(c.spec.PermissionMode, tool, c.spec.AllowedTools)
 }
 
 // ToolCall is a pi tool call as Fyr names it, so its gates, approvals and
@@ -865,17 +860,6 @@ func prompt(content []cli.Msg) cli.Msg {
 	return m
 }
 
-// slash: the message is a /command, which pi runs as a turn of its own.
-func slash(content []cli.Msg) bool {
-	for _, b := range content {
-		if b["type"] == "text" {
-			t, _ := b["text"].(string)
-			return strings.HasPrefix(strings.TrimSpace(t), "/")
-		}
-	}
-	return false
-}
-
 func str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
 
 func contains(xs []string, x string) bool {
@@ -895,13 +879,4 @@ func remove(xs []string, x string) []string {
 		}
 	}
 	return out
-}
-
-func isClosed(ch <-chan struct{}) bool {
-	select {
-	case <-ch:
-		return true
-	default:
-		return false
-	}
 }

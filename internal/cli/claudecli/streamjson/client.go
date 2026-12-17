@@ -10,9 +10,9 @@ import (
 	"io"
 	"slices"
 	"strconv"
-	"sync"
 	"sync/atomic"
 
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/runner"
 )
@@ -57,9 +57,7 @@ func Env(extra ...string) []string {
 type Client struct {
 	// Link writes and logs lines and keeps the runner's ack state (V0.90).
 	*runner.Link
-	pmu     sync.Mutex
-	pending map[string]chan Msg
-	seq     atomic.Int64
+	pending clikit.Pending[Msg]
 
 	// Out carries every message that is not a control message. It closes
 	// when the process stdout closes.
@@ -107,7 +105,7 @@ func Start(s Spec) (*Client, error) {
 // first line is read: a kept process may have a permission request waiting,
 // and without OnCanUseTool the client would allow it.
 func Open(p runner.Pipe, log io.Writer, setup func(*Client)) *Client {
-	c := &Client{Link: runner.NewLink(p, log), pending: map[string]chan Msg{}, Out: make(chan Msg, 256), done: make(chan struct{})}
+	c := &Client{Link: runner.NewLink(p, log), Out: make(chan Msg, 256), done: make(chan struct{})}
 	if setup != nil {
 		setup(c)
 	}
@@ -138,13 +136,7 @@ func (c *Client) read() {
 		case "control_response":
 			resp, _ := m["response"].(Msg)
 			id, _ := resp["request_id"].(string)
-			c.pmu.Lock()
-			ch := c.pending[id]
-			delete(c.pending, id)
-			c.pmu.Unlock()
-			if ch != nil {
-				ch <- resp
-			}
+			c.pending.Resolve(id, resp)
 		case "control_request":
 			id, _ := m["request_id"].(string)
 			c.Opened(id, seq) // kept for the next fyrd until answered
@@ -174,12 +166,7 @@ func (c *Client) read() {
 		c.Ack()
 	}
 	c.err = c.Pipe().Wait()
-	c.pmu.Lock()
-	for id, ch := range c.pending {
-		close(ch)
-		delete(c.pending, id)
-	}
-	c.pmu.Unlock()
+	c.pending.Close()
 	close(c.Out)
 	close(c.done)
 }
@@ -221,19 +208,15 @@ func (c *Client) handle(m Msg) {
 
 // Request sends a control_request and waits for its control_response.
 func (c *Client) Request(ctx context.Context, req Msg) (Msg, error) {
-	id := "fyr_" + strconv.FormatInt(c.seq.Add(1), 10)
-	ch := make(chan Msg, 1)
-	c.pmu.Lock()
-	c.pending[id] = ch
-	c.pmu.Unlock()
+	id := "fyr_" + strconv.FormatInt(c.pending.Next(), 10)
+	ch, drop, ok := c.pending.Register(id)
 	// A request that times out or fails to write is forgotten; an answer
 	// or the process exit has already removed it otherwise (review
 	// 2026-11-15).
-	defer func() {
-		c.pmu.Lock()
-		delete(c.pending, id)
-		c.pmu.Unlock()
-	}()
+	defer drop()
+	if !ok {
+		return nil, fmt.Errorf("process exited before %v was answered", req["subtype"])
+	}
 	if err := c.Write(Msg{"type": "control_request", "request_id": id, "request": req}); err != nil {
 		return nil, err
 	}

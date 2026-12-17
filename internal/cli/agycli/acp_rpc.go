@@ -27,16 +27,11 @@ type rpcResp struct {
 	seq    int64
 }
 
-type pendingReq struct {
-	ch      chan rpcResp
-	holdSeq bool
-}
-
 func (c *acpSession) emit(seq int64, evs ...cli.Event) {
 	if seq > 0 {
 		c.Note(seq, true)
 	}
-	c.out <- cli.Batch{Events: evs, Seq: seq}
+	c.out.Send(cli.Batch{Events: evs, Seq: seq})
 }
 
 // emitHeld emits a message whose runner seq was already recorded in c.unacked
@@ -47,7 +42,7 @@ func (c *acpSession) emitAssistant(seq int64, blocks ...cli.Block) {
 }
 
 func (c *acpSession) emitHeld(seq int64, evs ...cli.Event) {
-	c.out <- cli.Batch{Events: evs, Seq: seq}
+	c.out.Send(cli.Batch{Events: evs, Seq: seq})
 }
 
 func (c *acpSession) request(ctx context.Context, method string, params cli.Msg) (cli.Msg, error) {
@@ -75,16 +70,11 @@ func (c *acpSession) requestOn(ctx context.Context, method string, params cli.Ms
 // writeRequest writes a request and returns the wait for its answer, so a
 // caller can order writes under its own lock (V0.agy-prompt-steer).
 func (c *acpSession) writeRequest(method string, params cli.Msg, holdSeq bool) (func(context.Context) (cli.Msg, int64, error), error) {
-	idNum := c.seq.Add(1)
+	idNum := c.pending.Next()
 	idKey := strconv.FormatInt(idNum, 10)
-	ch := make(chan rpcResp, 1)
-	c.pmu.Lock()
-	c.pending[idKey] = pendingReq{ch: ch, holdSeq: holdSeq}
-	c.pmu.Unlock()
-	drop := func() {
-		c.pmu.Lock()
-		delete(c.pending, idKey)
-		c.pmu.Unlock()
+	ch, drop, ok := c.pending.RegisterWith(idKey, holdSeq)
+	if !ok {
+		return nil, fmt.Errorf("process exited before %s was answered", method)
 	}
 	req := cli.Msg{"jsonrpc": "2.0", "id": idNum, "method": method}
 	if params != nil {
@@ -148,17 +138,15 @@ func (c *acpSession) read() {
 			} else if res, ok := m["result"].(map[string]any); ok {
 				resp.result = res
 			}
-			c.pmu.Lock()
-			pr, ok := c.pending[idKey]
-			delete(c.pending, idKey)
-			c.pmu.Unlock()
+			ch, meta, ok := c.pending.Take(idKey)
 			if ok {
-				if pr.holdSeq && seq > 0 {
+				holdSeq, _ := meta.(bool)
+				if holdSeq && seq > 0 {
 					c.Note(seq, true)
 					resp.seq = seq
 				}
-				pr.ch <- resp
-				if !pr.holdSeq {
+				ch <- resp
+				if !holdSeq {
 					c.Note(seq, false)
 					c.Ack()
 				}
@@ -192,15 +180,11 @@ func (c *acpSession) read() {
 	}
 	c.err = c.Pipe().Wait()
 	close(c.readDone)
-	c.pmu.Lock()
-	for id, pr := range c.pending {
-		close(pr.ch)
-		delete(c.pending, id)
-	}
-	c.pmu.Unlock()
+	c.pending.Close()
 	// Cancel any open permission requests when the process exits.
 	c.mu.Lock()
 	c.inputClosed = true
+	c.exited = true
 	openIDs := make([]string, 0, len(c.openPerms))
 	for id := range c.openPerms {
 		openIDs = append(openIDs, id)
@@ -223,7 +207,12 @@ func (c *acpSession) read() {
 	if subDone != nil {
 		<-subDone
 	}
-	close(c.out)
+	c.out.Cancel()
+	c.promptMu.Lock()
+	c.emitMu.Lock()
+	c.out.Close()
+	c.emitMu.Unlock()
+	c.promptMu.Unlock()
 	if c.cleanup != nil {
 		c.cleanup()
 	}

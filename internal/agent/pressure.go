@@ -71,6 +71,9 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 		select {
 		case <-done:
 			return
+		case <-m.quit:
+			cancel()
+			return
 		case <-t.C:
 		}
 		for {
@@ -86,6 +89,9 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 			m.observe(threadID, core.KindMachineWait, core.MachineWaitArgs{Why: why})
 			select {
 			case <-done:
+				return
+			case <-m.quit:
+				cancel()
 				return
 			case <-time.After(m.poll()):
 			}
@@ -111,6 +117,11 @@ func (m *Manager) startOrWait(threadID string, o *as) (*session, error) {
 	s, err := m.start(threadID, o)
 	if err == nil || o != nil {
 		return s, err
+	}
+	select {
+	case <-m.quit:
+		return nil, err
+	default:
 	}
 	if m.sessionGone(threadID, err) {
 		return m.startFresh(threadID, err)

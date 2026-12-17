@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/runner"
 )
@@ -58,16 +58,14 @@ type acpSession struct {
 	h       cli.Handlers
 	cleanup func()
 
-	pmu     sync.Mutex
-	pending map[string]pendingReq
-	seq     atomic.Int64
+	pending clikit.Pending[rpcResp]
 
 	// Session + turn + prompt queue state.
-	// Lock order: emitMu -> mu (never mu -> emitMu).
+	// Global lock order: promptMu -> emitMu -> mu.
 	emitMu sync.Mutex
 	mu     sync.Mutex
 	// promptMu orders the writes of session/prompt with their numbers
-	// (V0.agy-prompt-steer). Lock order: promptMu -> mu.
+	// (V0.agy-prompt-steer).
 	promptMu        sync.Mutex
 	sessionID       string
 	currentModel    string
@@ -79,8 +77,9 @@ type acpSession struct {
 	mcpNames        []string
 	initEmitted     bool
 	turnRunning     bool
-	queue           []queuedPrompt
+	queue           clikit.TurnQueue
 	inputClosed     bool
+	exited          bool
 	killed          bool
 	textBuf         strings.Builder
 	turnText        strings.Builder
@@ -143,7 +142,7 @@ type acpSession struct {
 	qCh        chan struct{}
 	readDone   chan struct{}
 	workerDone chan struct{}
-	out        chan cli.Batch
+	out        *clikit.Emitter[cli.Batch]
 	done       chan struct{}
 	err        error
 }
@@ -166,10 +165,6 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 			mcpNames = append(mcpNames, n)
 		}
 	}
-	var queue []queuedPrompt
-	for _, q := range s.ReattachQueued {
-		queue = append(queue, queuedPrompt{uuid: q.ID, content: q.Content})
-	}
 	settleDelay := s.SettleDelay
 	if settleDelay <= 0 {
 		settleDelay = defaultUnsolicitedSettle
@@ -183,13 +178,11 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 		spec:              s,
 		h:                 h,
 		cleanup:           s.Cleanup,
-		pending:           map[string]pendingReq{},
 		sessionID:         s.SessionID,
 		currentModel:      s.Model,
 		currentEffort:     s.Effort,
 		mcpNames:          mcpNames,
 		initEmitted:       reattached && s.SessionID != "",
-		queue:             queue,
 		emittedTools:      map[string]bool{},
 		finishedTools:     map[string]bool{},
 		rawNames:          map[string]string{},
@@ -214,12 +207,13 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 		answers:           make(chan promptAnswer, 16),
 		readDone:          make(chan struct{}),
 		workerDone:        make(chan struct{}),
-		out:               make(chan cli.Batch, 256),
+		out:               clikit.NewEmitter[cli.Batch](256),
 		done:              make(chan struct{}),
 	}
+	c.queue.Load(s.ReattachQueued)
 	if reattached {
 		// Avoid colliding with any in-flight pre-restart JSON-RPC request IDs.
-		c.seq.Store(1_000_000)
+		c.pending.SetCounter(1_000_000)
 		c.restoreReattachedSubagents(s.ReattachTasks)
 	}
 	go c.promptWorker()
@@ -227,15 +221,8 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 	return c
 }
 
-func (c *acpSession) Events() <-chan cli.Batch { return c.out }
+func (c *acpSession) Events() <-chan cli.Batch { return c.out.Chan() }
 func (c *acpSession) Done() <-chan struct{}    { return c.done }
 func (c *acpSession) Err() error               { return c.err }
 
-func isClosed(ch <-chan struct{}) bool {
-	select {
-	case <-ch:
-		return true
-	default:
-		return false
-	}
-}
+var _ cli.LinkedSession = (*acpSession)(nil)
