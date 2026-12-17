@@ -34,6 +34,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: swift test
+        run: swift test --package-path macos
       # The architectures mac.yml's macos/build.sh builds for the release.
       - name: swift build
         run: swift build -c release --arch arm64 --arch x86_64 --package-path macos

@@ -7,6 +7,8 @@ let package = Package(
   name: "Fyr",
   platforms: [.macOS(.v13)],
   targets: [
-    .executableTarget(name: "Fyr", path: "Sources/Fyr")
+    .target(name: "FyrCore", path: "Sources/FyrCore"),
+    .executableTarget(name: "Fyr", dependencies: ["FyrCore"], path: "Sources/Fyr"),
+    .testTarget(name: "FyrTests", dependencies: ["FyrCore"], path: "Tests/FyrTests"),
   ]
 )

@@ -4,27 +4,27 @@ import ServiceManagement
 // Agent is fyrd's launchd agent, registered with SMAppService (decision
 // 0037): a per-user agent from the plist inside the bundle, no admin rights,
 // listed under Login Items. Its first process is Contents/MacOS/fyr-host.
-enum Agent {
+public enum Agent {
   static let info = Bundle.main.infoDictionary ?? [:]
   static let plistName = info["FyrAgentPlist"] as? String ?? "fyr.agent.plist"
   static let label = (plistName as NSString).deletingPathExtension
   static var service: SMAppService { .agent(plistName: plistName) }
   // The data folder and log file, as the agent's plist gives them to fyr-host.
-  static let data = ((info["FyrData"] as? String) ?? "~/.local/share/fyr" as String).expandingTilde
-  static let log = ((info["FyrLog"] as? String) ?? "~/Library/Logs/fyr.log" as String).expandingTilde
+  public static let data = ((info["FyrData"] as? String) ?? "~/.local/share/fyr" as String).expandingTilde
+  public static let log = ((info["FyrLog"] as? String) ?? "~/Library/Logs/fyr.log" as String).expandingTilde
   // The script install's launchd labels (scripts/install-macos.sh) that this
   // app takes over: the same data folder, so only one may run.
   static let replaces = info["FyrReplaces"] as? [String] ?? []
 
   // The owner paused Fyr from the menu; a new start of the app keeps it so.
-  static var paused: Bool {
+  public static var paused: Bool {
     get { UserDefaults.standard.bool(forKey: "paused") }
     set { UserDefaults.standard.set(newValue, forKey: "paused") }
   }
 
-  enum State { case running, paused, needsApproval, failed(String) }
+  public enum State { case running, paused, needsApproval, failed(String) }
 
-  static var state: State {
+  public static var state: State {
     switch service.status {
     case .enabled: return .running
     case .requiresApproval: return .needsApproval
@@ -34,7 +34,7 @@ enum Agent {
 
   // start takes over a script install, then registers the agent (which
   // starts it). It is safe to call when it already runs.
-  static func start() -> State {
+  public static func start() -> State {
     paused = false
     replaceScriptInstall()
     if service.status == .enabled {
@@ -52,7 +52,7 @@ enum Agent {
 
   // pause unregisters the agent: launchd stops fyr-host, the launcher and
   // the agents under it.
-  static func pause() throws {
+  public static func pause() throws {
     paused = true
     try service.unregister()
   }
@@ -60,7 +60,7 @@ enum Agent {
   // uninstall unregisters both the background agent and Login Items, turns
   // off Fyr's Tailscale Serve if configured, cleans up any leftover script
   // install, and optionally removes Fyr's data and log (decision 0037).
-  static func uninstall(removeData: Bool) {
+  public static func uninstall(removeData: Bool) {
     try? service.unregister()
     try? SMAppService.mainApp.unregister()
     replaceScriptInstall()
@@ -77,7 +77,7 @@ enum Agent {
   }
 
   // trashSelf moves the running .app bundle to the Trash during uninstall.
-  static func trashSelf() {
+  public static func trashSelf() {
     let url = Bundle.main.bundleURL
     guard url.pathExtension == "app" else { return }
     try? FileManager.default.trashItem(at: url, resultingItemURL: nil)

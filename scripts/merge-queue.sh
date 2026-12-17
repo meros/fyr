@@ -34,6 +34,7 @@ train=mq/train-$1
 # Absolute: from a main checkout the common dir is a relative .git, which no longer holds after cd "$wt".
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 wt="$common/mq-worktree"
+wt_lock="$common/mq-worktree.lock"
 heads="$common/mq-${1}.heads"
 
 # A PR whose base is not main (a stacked PR) would merge into its parent's branch, not main, so the train's status
@@ -55,6 +56,13 @@ done
 [ ${#keep[@]} -gt 0 ] || { echo "merge-queue: no PR to test" >&2; exit 1; }
 set -- "${keep[@]}"
 fi
+
+# Serialize all mutations of the shared $common/mq-worktree before resetting or checking out.
+# fyrd's service PATH may have no flock (util-linux) until its module is deployed (V0.train-main-baseline).
+flock=flock
+command -v flock >/dev/null || flock="nix shell --inputs-from . nixpkgs#util-linux -c flock"
+exec 8>>"$wt_lock"
+$flock 8
 
 git fetch -q origin main
 [ "$mainonly" -eq 1 ] || for n in "$@"; do git fetch -q origin "+pull/$n/head:refs/mq/pr-$n"; done
@@ -88,7 +96,7 @@ else
 fi
 
 nix develop --command bash -c 'go build ./... && go vet ./... && test -z "$(gofmt -l $(git ls-files "*.go"))" &&
-	cd web && npm ci --no-audit --no-fund --silent && npm run -s typecheck'
+	cd web && npm ci --no-audit --no-fund --silent && npm run -s typecheck' 8>&-
 echo "merge-queue: quick checks passed"
 [ "$dry" -eq 0 ] || exit 0
 
@@ -100,21 +108,18 @@ gate='set -e; command -v google-chrome >/dev/null || PATH="$(systemctl show "git
 	grep -o "/nix/store/[^:]*google-chrome/bin" | head -1):$PATH"; command -v google-chrome >/dev/null ||
 	{ echo "merge-queue: no google-chrome on this host" >&2; exit 2; }
 	git fetch -q origin main '"$train"' && git checkout -q --detach '"$sha"' &&
-	nix develop --command make test-ci && nix build .#fyr .#fyr-desktop --no-link &&
+	nix develop --command make test-ci && nix build .#fyr-nocheck .#fyr-desktop --no-link &&
 	nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact --log-opts=origin/main..'"$sha"' .'
 log=$(mktemp -t fyr-merge-queue.XXXXXX.log)
 started=$(date +%s)
 set +e
 if [ -n "${FYR_MQ_HOST:-}" ]; then
-	ssh -o BatchMode=yes "$FYR_MQ_HOST" 'd=$HOME/.cache/fyr-mq; mkdir -p $d; cd $d; [ -d fyr ] || git clone -q '"https://github.com/$repo"' fyr; cd fyr; '"$gate" 2>&1 | tee "$log"
+	ssh -o BatchMode=yes "$FYR_MQ_HOST" 'd=$HOME/.cache/fyr-mq; mkdir -p $d; cd $d; [ -d fyr ] || git clone -q '"https://github.com/$repo"' fyr; cd fyr; '"$gate" 8>&- 2>&1 | tee "$log"
 	rc=${PIPESTATUS[0]}
 else
 	# One gate at a time on this host, the lock scripts/ci-local.sh holds (V0.fix-flakes).
 	lock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fyr-ci-local.lock"
-	# fyrd's service PATH may have no flock (util-linux) until its module is deployed (V0.train-main-baseline).
-	flock=flock
-	command -v flock >/dev/null || flock="nix shell --inputs-from . nixpkgs#util-linux -c flock"
-	(exec 9>>"$lock"; $flock 9; bash -c "$gate" 9>&-) 2>&1 | tee "$log"
+	(exec 9>>"$lock"; $flock 9; bash -c "$gate" 8>&- 9>&-) 2>&1 | tee "$log"
 	rc=${PIPESTATUS[0]}
 fi
 set -e

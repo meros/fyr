@@ -9,21 +9,24 @@ import AppKit
 // starts it. fyrd and its agents go on running: a running program keeps its
 // old files, and launchd starts the new fyr-host at the agent's next start.
 // An ad hoc build pins no certificate and never updates.
-final class Updater {
+public final class Updater {
   static let info = Bundle.main.infoDictionary ?? [:]
+  static let maxZipBytes: Int64 = 256 * 1024 * 1024
   let repo = info["FyrRepo"] as? String ?? "meros/fyr"
   let signer = info["FyrSigner"] as? String ?? ""
   let version = info["CFBundleVersion"] as? String ?? ""
   let bundleID = Bundle.main.bundleIdentifier ?? ""
 
   // relaunch hands over to the new build: the app quits and opens it.
-  var relaunch: (URL) -> Void = { _ in }
+  public var relaunch: (URL) -> Void = { _ in }
   private var timer: Timer?
   private var busy = false
 
+  public init() {}
+
   var enabled: Bool { signer.count == 40 && !version.isEmpty }
 
-  func start() {
+  public func start() {
     guard enabled else { return NSLog("Fyr: self-update off (this build pins no certificate)") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 60) { self.check() }
     timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in self.check() }
@@ -31,7 +34,7 @@ final class Updater {
 
   // check runs one update round in the background; a failure waits for the
   // next round.
-  func check(_ done: ((String) -> Void)? = nil) {
+  public func check(_ done: ((String) -> Void)? = nil) {
     guard enabled, !busy else { done?(enabled ? "An update is already running." : "This build does not update itself."); return }
     busy = true
     DispatchQueue.global().async {
@@ -68,14 +71,14 @@ final class Updater {
     let work = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: here, create: true)
     defer { try? fm.removeItem(at: work) }
     let file = work.appendingPathComponent("Fyr.app.zip")
-    try Data(contentsOf: picked.zipURL).write(to: file)
-    try run("/usr/bin/ditto", ["-x", "-k", file.path, work.path])
+    try download(picked.zipURL, to: file)
+    try Self.run("/usr/bin/ditto", ["-x", "-k", file.path, work.path])
     let new = work.appendingPathComponent("Fyr.app")
 
     // The one check that matters: macOS verifies the whole bundle against
     // this build's certificate and bundle id.
     let req = "=identifier \"\(bundleID)\" and certificate root = H\"\(signer)\""
-    try run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "-R", req, new.path])
+    try Self.run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "-R", req, new.path])
     guard Bundle(url: new)?.infoDictionary?["CFBundleVersion"] as? String == picked.version else {
       throw Failure(description: "\(picked.tag)'s app says another version")
     }
@@ -91,7 +94,8 @@ final class Updater {
       guard let tag = rel["tag_name"] as? String,
         let assets = rel["assets"] as? [[String: Any]],
         let zip = assets.first(where: { $0["name"] as? String == "Fyr.app.zip" })?["browser_download_url"] as? String,
-        let zipURL = URL(string: zip)
+        let zipURL = URL(string: zip),
+        zipURL.scheme?.lowercased() == "https"
       else { continue }
       let v = tag.hasPrefix("app-") ? String(tag.dropFirst(4)) : tag
       guard !v.isEmpty else { continue }
@@ -116,7 +120,48 @@ final class Updater {
     return j
   }
 
-  private func run(_ tool: String, _ args: [String]) throws {
+  private func download(_ u: URL, to dst: URL) throws {
+    let cfg = URLSessionConfiguration.ephemeral
+    cfg.timeoutIntervalForRequest = 30
+    cfg.timeoutIntervalForResource = 300
+    let session = URLSession(configuration: cfg)
+    defer { session.finishTasksAndInvalidate() }
+    let r = URLRequest(url: u, timeoutInterval: 30)
+    var out: Result<Void, Error> = .failure(Failure(description: "no answer from \(u.host ?? "")"))
+    let sem = DispatchSemaphore(value: 0)
+    session.downloadTask(with: r) { tmp, resp, e in
+      defer { sem.signal() }
+      if let e {
+        out = .failure(e)
+        return
+      }
+      let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+      guard code == 200 else {
+        out = .failure(Failure(description: "\(u.path): HTTP \(code)"))
+        return
+      }
+      guard let tmp else {
+        out = .failure(Failure(description: "empty download from \(u.host ?? "")"))
+        return
+      }
+      do {
+        let attrs = try FileManager.default.attributesOfItem(atPath: tmp.path)
+        let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+        guard size > 0, size <= Self.maxZipBytes else {
+          out = .failure(Failure(description: "unexpected archive size (\(size) bytes)"))
+          return
+        }
+        try FileManager.default.moveItem(at: tmp, to: dst)
+        out = .success(())
+      } catch {
+        out = .failure(error)
+      }
+    }.resume()
+    sem.wait()
+    try out.get()
+  }
+
+  static func run(_ tool: String, _ args: [String]) throws {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: tool)
     p.arguments = args
@@ -124,9 +169,11 @@ final class Updater {
     p.standardError = err
     p.standardOutput = FileHandle.nullDevice
     try p.run()
+    // Drain stderr before waiting so a child emitting >64 KB cannot deadlock on a full pipe.
+    let errData = err.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
     guard p.terminationStatus == 0 else {
-      let why = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+      let why = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
       throw Failure(description: "\((tool as NSString).lastPathComponent): \(why)")
     }
   }

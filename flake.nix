@@ -66,6 +66,12 @@
           meta.mainProgram = "fyr";
         };
 
+        # Build-only variant of fyr for PR CI (pr.yml, scripts/ci-local.sh, scripts/merge-queue.sh),
+        # where `make test-ci` already ran `go test ./...` right before `nix build`. It still verifies
+        # the Nix sandbox build, fyr-web (npmDepsHash), and goModules (vendorHash). `fyr` keeps
+        # `doCheck = true` for main's test.yml and NixOS builds.
+        fyr-nocheck = fyr.overrideAttrs (_: { doCheck = false; });
+
         # The Linux app (decision 0038): Fyr's window, tray item and
         # notifications. cgo with GTK and Ayatana AppIndicator for the tray;
         # the window is the bundled Chromium (V0.desktop-chromium). It talks
