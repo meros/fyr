@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -978,10 +979,16 @@ func (m *Manager) Stop(threadID string) {
 
 // StopAll ends every process, for shutdown. With a runner it ends none
 // (V0.90): it lets go of each, and the next fyrd adopts them.
+//
+// V0.stopall-drains: it returns once the reader of each process it ended
+// is done too, so every observation of that process (the run's end, a lost
+// message) has landed and been sent to the clients. Stop waits only for the
+// process: its reader may still be applying what the process said last.
 func (m *Manager) StopAll() {
 	m.quitOnce.Do(func() { close(m.quit) })
 	m.mu.Lock()
 	ids := make([]string, 0, len(m.sessions))
+	var gone []chan struct{}
 	var held []*runner.Conn
 	for id, s := range m.sessions {
 		if p := pipeOf(s); p != nil {
@@ -989,6 +996,7 @@ func (m *Manager) StopAll() {
 			continue
 		}
 		ids = append(ids, id)
+		gone = append(gone, s.gone)
 	}
 	m.mu.Unlock()
 	for _, p := range held {
@@ -996,6 +1004,15 @@ func (m *Manager) StopAll() {
 	}
 	for _, id := range ids {
 		m.Stop(id)
+	}
+	deadline := time.After(5 * time.Second) // never wait without a bound (#39)
+	for i, g := range gone {
+		select {
+		case <-g:
+		case <-deadline:
+			log.Printf("thread %s: the reader of its stopped process did not end", ids[i])
+			return
+		}
 	}
 }
 
