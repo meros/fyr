@@ -76,7 +76,9 @@
 .m-under{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 20px;font:var(--tm-strong);border-radius:var(--ui-radius-m);min-width:0}
 .m-under.l{justify-content:flex-start}.m-under.r{justify-content:flex-end}
 .m-under.set{background:var(--calm);color:var(--on-calm)}.m-under.set .ic{color:var(--on-calm)}
+.m-under.set:not(.armed){background:var(--calm-border)}
 .m-under.snz{background:var(--night);color:var(--on-night)}.m-under.snz .ic{color:var(--on-night)}
+.m-under.snz:not(.armed){background:color-mix(in srgb,var(--night) 62%,var(--sunken))}
 .m-under.no{background:var(--sunken);color:var(--ink-muted);font:var(--tm-badge);padding:0 12px}
 .m-under.show{z-index:1;justify-content:center;animation:mfade 1.4s ease-out forwards}
 @keyframes mfade{0%,70%{opacity:1}100%{opacity:0}}
@@ -125,8 +127,9 @@
 .m-bnew{justify-self:center;display:flex;align-items:center;gap:6px;height:44px;padding:0 20px 0 14px;border-radius:var(--ui-radius-pill);background:var(--night);color:var(--on-night);font:var(--tm-strong)}
 .m-selbar,.m-abar{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--raised);border-top:1px solid var(--line)}
 .m-selbar .m-bt.p,.m-abar .m-bt.p{flex:1}
-.m-bt:not(.ui-btn){height:52px;border-radius:var(--ui-radius-m);display:grid;place-items:center;padding:0 20px;border:1px solid var(--line-strong);font:var(--tm-heading);color:var(--ink);background:var(--raised);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.m-bt:not(.ui-btn).p{background:var(--night);border-color:var(--night);color:var(--on-night)}
+.m-bt:not(.ui-btn){height:52px;border-radius:var(--ui-radius-m);display:grid;place-items:center;padding:0 20px;border-width:1px;border-style:solid;font:var(--tm-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.m-bt:not(.ui-btn):not(.danger){border-color:var(--line-strong);color:var(--ink);background:var(--raised)}
+.m-bt:not(.ui-btn).p:not(.danger){background:var(--night);border-color:var(--night);color:var(--on-night)}
 .m-bt:not(.ui-btn):disabled{opacity:.5}
 .m-bt .ell{max-width:100%}
 .m-toast{position:absolute;z-index:var(--z-toast);left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 4px 4px 16px;border-radius:var(--ui-radius-m);border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);font:var(--t-subheading);font-weight:500;box-shadow:var(--edge-light),var(--lift-2)}
@@ -241,7 +244,8 @@
 .m-cmp .in{flex:1;min-width:0;padding:12px 4px;border:0;outline:0;resize:none;background:transparent;color:var(--ink);font:var(--tm-input);max-height:132px} /* V0.composer-focus-reach (1): grows to 5 lines; the keyboard takes half the screen, the thread keeps the rest */
 .m-cmp .in::placeholder{color:var(--ink-muted);opacity:1}
 .m-send{width:44px;height:44px;border-radius:var(--ui-radius-pill);background:var(--night);color:var(--on-night);display:grid;place-items:center;flex:none}
-.m-send:disabled{opacity:.45}
+.m-send:disabled:not(.busy){opacity:.45}
+.m-send.busy:disabled{scale:1;opacity:.7}
 .m-app .thumbs{padding:0 8px}
 
 /* decision card */
@@ -290,6 +294,7 @@
 .m-thumb .tx svg{width:24px;height:24px;padding:4px;border-radius:var(--ui-radius-pill);background:var(--night);color:var(--on-night)}
 .m-ta{flex:none;min-height:96px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);color:var(--ink);font:var(--tm-input);resize:none;outline:0;overflow-wrap:anywhere}
 .m-ta::placeholder{color:var(--ink-muted);opacity:1}
+.m-cmp:focus-within,.m-ta:focus{border-color:var(--harbour);box-shadow:0 0 0 3px var(--harbour-tint);outline:0}
 .m-defs{display:flex;flex-direction:column;gap:8px;flex:none;min-width:0}
 .m-dl{font:var(--tm-meta-strong);color:var(--ink-muted)}
 .m-dl span{font-weight:400;margin-left:6px}
@@ -450,6 +455,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-new .qlist .qsum{min-height:44px;font-size:var(--fs-13)}
 /* SPEC 0.5 V0.50: Settings screen; the last row clears the home indicator */
 .m-settings .m-nbody,.m-project .m-nbody{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.m-statusp .m-nbody{padding:0;gap:0}
 /* V0.54: an offline host's thread says so under the header chips; rows name the host with more than one */
 .m-offl{margin:0 16px 8px;padding:8px 12px;border-radius:var(--ui-radius-s);background:var(--sunken);color:var(--ink-muted);font:var(--tm-meta-strong);overflow-wrap:anywhere}
 .m-off{color:var(--ink-muted);font-weight:600}

@@ -55,7 +55,7 @@
 
 /* 4. The foot strip: chips on one wrapping line ---------------------------------------------------------------- */
 .st-sys{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-top:0;box-shadow:inset 0 1px 0 var(--line)}
-.st-sysr{display:contents}
+.st-sysr:not(.st-hosts),.home:not(.phone) .st-sysr.st-hosts{display:contents}
 .st-q,.st-ver{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:320px;min-width:0;padding:0 10px;border-radius:var(--ui-radius-pill);background:var(--sunken);font:var(--t-meta);color:var(--ink-muted)}
 .st-q .qline,.st-q .qsum{display:flex;align-items:center;gap:6px;min-width:0;height:24px}
 /* a pressed chip opens its card below, as the line did: the chip becomes a box on a row of its own while it is open */
@@ -64,7 +64,8 @@
 .qmb{flex:none;width:32px}
 .qline .qsum .qmb i{height:100%;border-radius:0;background:var(--ink-muted)} /* not the colour dot of .qsum i */
 .st-ver{font:var(--t-mono-s)}
-.st-host{display:inline-flex;align-items:center;margin-right:10px} /* the meters keep their own two lines (HostMeters), beside the chips */
+.st-host{display:inline-flex} /* the meters keep their own two lines (HostMeters), beside the chips */
+.home:not(.phone) .st-host{align-items:center;margin-right:10px}
 .st-keys{margin-left:auto;display:inline-flex;align-items:center;gap:12px;color:var(--ink-muted);font:var(--t-tiny)} /* text: ink-muted, never ink-faint (SPEC U9) */
 /* phone (touch size, no hover): a row per quota at 44 px, the bar first; the hosts and versions wrap as on the desktop */
 .home.phone .st-sys{gap:4px 6px;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
