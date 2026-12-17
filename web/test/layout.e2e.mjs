@@ -328,7 +328,7 @@ const SCREENS = [
   // sheet. SPEC 0.5 V0.55: the project screen shows its one folder with Change….
   { name: "new thread, project without a folder", url: "?mock=rail&new", storage: { "fyr.lastProject": "p_home", "fyr.projectFilter": "" }, field: ".m-ta" },
   { name: "folder picker sheet", url: "?mock=rail&new", storage: { "fyr.lastProject": "p_web", "fyr.projectFilter": "" }, sheet: "folder", field: ".fsheet .pq" },
-  { name: "project screen with its folder", url: "?mock=rail&project=p_web", storage: { "fyr.settingsFold":"{\"project-section:new\":true}" } }, // V0.project-settings-summary: New threads open
+  { name: "project screen with its folder", url: "?mock=rail&project=p_web" }, // Decision 0049: General tab opens unfolded with Identity, Folder, Group, Show on this device
   // SPEC 0.5 V0.37: a thread with a pinned live view; the composer stays inside the safe areas.
   { name: "thread with a live view", url: "?mock=1&open=t_view", field: ".m-cmp .in" },
   // SPEC 0.5 V0.25: the Changes tab with one file's diff open.
@@ -351,41 +351,41 @@ const SCREENS = [
   { name: "quiet project through the filter", url: "?mock=rail&quiet=p_home", storage: { "fyr.projectFilter": "p_home" } },
   { name: "quiet project lifted through the filter", url: "?mock=rail&quiet=p_home&lift=1", storage: { "fyr.projectFilter": "p_home" } },
   { name: "link to a quiet thread", url: "?mock=rail&quiet=p_home&open=t_dish", storage: { "fyr.projectFilter": "" } },
-  { name: "project screen with quiet hours", url: "?mock=rail&project=p_home&quiet=p_home", storage: { "fyr.projectFilter": "", "fyr.settingsFold":"{\"project-section:quiet\":true}" } },
-  { name: "project screen with its quiet lifted", url: "?mock=rail&project=p_home&quiet=p_home&lift=1", storage: { "fyr.projectFilter": "", "fyr.settingsFold":"{\"project-section:quiet\":true}" } },
+  { name: "project screen with quiet hours", url: "?mock=rail&settings=projects/p_home/lifecycle&quiet=p_home", storage: { "fyr.projectFilter": "" } },
+  { name: "project screen with its quiet lifted", url: "?mock=rail&settings=projects/p_home/lifecycle&quiet=p_home&lift=1", storage: { "fyr.projectFilter": "" } },
   // SPEC 0.5 V0.45: the handover sheet from the thread's ⋯; its buttons stay above the bottom inset.
   { name: "handover sheet", url: "?mock=rail&open=t_triage", sheet: "handover" },
   // SPEC V0.119 (amends V0.50): Settings is the nav and four pages, with a provider, Add provider and a project as
   // sub-pages. On every one: no control under 44 px, nothing past the right edge, the last control above the bottom
   // inset; with the keyboard up a focused field and its button stay in view.
-  { name: "settings nav (V0.119)", url: "?mock=rail&settings", ready: "document.querySelectorAll('.m-settings .stn-s').length === 8 && [...document.querySelectorAll('.m-settings .stn-s')].every((e) => e.textContent)" },
-  // V0.settings-ia: the per-job rows are a folded group (Per job); the screen opens it, as the owner's device would remember.
-  { name: "settings providers", url: "?mock=rail&settings=providers", storage: { "fyr.settingsFold": '{":sajobs":true,":found":true}' }, ready: "document.querySelectorAll('.m-settings .prow').length === 3 && document.querySelectorAll('section.sacalls select, section.sajobs select').length === 4" },
+  { name: "settings nav (V0.119)", url: "?mock=rail&settings", ready: "document.querySelectorAll('.m-settings .stn-s').length === 6 && [...document.querySelectorAll('.m-settings .stn-s')].every((e) => e.textContent)" },
+  // Decision 0049 (Pillar 5.1): Fyr's own calls is one unified group with a collapsible Per job disclosure.
+  { name: "settings providers", url: "?mock=rail&settings=providers", storage: { "fyr.settingsFold": '{":found":true}' }, expandPerJob: true, ready: "document.querySelectorAll('.m-settings .prow').length === 3 && document.querySelectorAll('section.sacalls select').length >= 2" },
   { name: "settings provider login (V0.119)", url: "?mock=rail&settings=providers/work", ready: "!!document.querySelector('.m-settings .login a.loginlink')" },
   { name: "settings provider (V0.119)", url: "?mock=rail&settings=providers/claude", ready: "document.querySelectorAll('.m-settings .model').length === 3", field: ".m-settings .fieldrow .inl input" },
   { name: "settings provider MCP (V0.provider-mcp)", url: "?mock=rail&settings=providers/claude", ready: "document.querySelectorAll('.m-settings .mcps').length === 6" },
   { name: "settings provider without a key (V0.119)", url: "?mock=rail&providers=nokey&settings=providers/claudeDeepseek", ready: "!!document.querySelector('.m-settings .keyrow input')", field: ".m-settings .keyrow .inl input" },
   { name: "settings add provider (V0.119)", url: "?mock=rail&settings=providers/new", ready: "!!document.querySelector('.m-settings select[aria-label=Kind]')" },
-  { name: "settings automation (V0.119)", url: "?mock=rail&settings=automation", ready: "!!document.querySelector('section[aria-label=\"Auto-update\"] [aria-label=\"Auto-update Fyr\"]') && !!document.querySelector('section[aria-label=\"Auto-merge\"] [role=switch]') && !!document.querySelector('section[aria-label=\"Per project\"]')", field: ".m-settings .fieldrow .inl input" },
-  // V0.settings-ia: a host's page holds its own: Updates (the row that asks for a press, and a line that leads to the
-  // Auto-update switch on Automation), Load, Diagnostics. Its field for the keyboard pass is the Mark's emoji field
-  // (the page had named a field that is on Automation).
-  { name: "settings host page (V0.settings-ia)", url: "?mock=rail&settings=hosts/desk/updates", storage: { "fyr.settingsFold": '{":updates":true,":jobs":true}' }, ready: "!!document.querySelector('section[aria-label=\"Updates\"] .autoline') && !document.querySelector('section[aria-label=\"Updates\"] [role=switch]') && document.querySelectorAll('section[aria-label=\"Updates\"] .sr').length >= 3 && document.querySelectorAll('section[aria-label=\"Measured jobs\"] .sr').length === 4 && document.querySelectorAll('section[aria-label=\"Measured jobs\"] .sg-c button').length === 3 && !!document.querySelector('.m-settings .pemoji .inl input')", field: ".m-settings .pemoji .inl input" },
+  // Decision 0049 (Pillar 5.1): legacy ?settings=automation redirects to the host's Updates & Automation tab (with Auto-update switch, Update now, and Freeze).
+  { name: "settings host updates (V0.ux-settings-ia-and-new-thread)", url: "?mock=rail&settings=automation", ready: "!!document.querySelector('section[aria-label=\"Updates\"] [aria-label=\"Auto-update Fyr\"]') && !!document.querySelector('section[aria-label=\"Freeze all work\"]')" },
+  // Decision 0049 (Pillar 5.1): Load & Diagnostics tab and About tab (Mark emoji field for keyboard pass).
+  { name: "settings host load (V0.ux-settings-ia-and-new-thread)", url: "?mock=rail&settings=hosts/desk/load", storage: { "fyr.settingsFold": '{":jobs":true}' }, ready: "document.querySelectorAll('section[aria-label=\"Measured jobs\"] .sr').length === 4 && document.querySelectorAll('section[aria-label=\"Measured jobs\"] .sg-c button').length === 3" },
+  { name: "settings host about (V0.ux-settings-ia-and-new-thread)", url: "?mock=rail&settings=hosts/desk/about", ready: "!!document.querySelector('.m-settings .pemoji .inl input')", field: ".m-settings .pemoji .inl input" },
   { name: "settings projects (V0.119)", url: "?mock=rail&settings=projects", ready: "document.querySelectorAll('.m-settings .pli').length > 3" },
   { name: "settings device (V0.119)", url: "?mock=rail&settings=device", ready: "!!document.querySelector('.m-settings [role=switch][aria-label=Notifications]')" },
-  // V0.setup-wizard: the Setup page, the wizard's steps on the phone.
+  // Decision 0049 (Pillar 5.1): legacy ?settings=setup redirects to the host's Overview & Setup tab.
   { name: "settings setup (V0.setup-wizard)", url: "?mock=rail&settings=setup", ready: "document.querySelectorAll('.m-settings .setup-step').length === 6" },
-  // V0.125: the Hosts page and a host's page with a changed id, at every phone size.
+  // V0.125: the Hosts page, hosts/add pairing sub-page, and a host's page with a changed id, at every phone size.
   { name: "settings signed-in devices (V0.157)", url: "?mock=rail&settings=devices", ready: "document.querySelectorAll('.m-settings .dev').length === 4 && !!document.querySelector('.m-settings input[aria-label=\"Code of the device to allow\"]')" },
   { name: "settings hosts (V0.125)", url: "?mock=rail&hosts=2&settings=hosts", ready: "document.querySelectorAll('.m-settings .sr.host').length === 4" },
   // V0.usage-page, V0.usage-quota: two hosts' live quotas, calibrated token budgets, KPI strip, week's day bars and breakdowns
   { name: "settings usage (V0.usage-page)", url: "?mock=rail&hosts=2&settings=usage", ready: "document.querySelectorAll('.m-settings .ug-qw').length >= 4 && document.querySelectorAll('.m-settings .ug-kpi').length >= 4 && document.querySelectorAll('.m-settings .ug-day').length === 7 && document.querySelectorAll('.m-settings .ug-r').length >= 4" },
-  { name: "settings paired installs (V0.159)", url: "?mock=rail&hosts=2&settings=hosts", storage: { "fyr.settingsFold": '{"hosts:pairing":true,"hosts:found":true}' } /* V0.settings-ia: Pairing and Found, not paired are folded; the screens measure them open */, ready: "document.querySelectorAll('.m-settings .peers .peerrow').length >= 3 && !!document.querySelector('.m-settings .peers input[aria-label=\"Invite from another host\"]')" },
-  { name: "settings found installs (#259)", url: "?mock=rail&hosts=2&settings=hosts", storage: { "fyr.settingsFold": '{"hosts:pairing":true,"hosts:found":true}' }, ready: "document.querySelectorAll('.m-settings .peers .peercand.lan').length === 3 && !!document.querySelector('.m-settings .peers .peercand.lan.bad .cwarn')" },
+  { name: "settings paired installs (V0.159)", url: "?mock=rail&hosts=2&settings=hosts/add", storage: { "fyr.settingsFold": '{"hosts:pairing":true,"hosts:found":true}' }, ready: "document.querySelectorAll('.m-settings .peers .peerrow').length >= 3 && !!document.querySelector('.m-settings .peers input[aria-label=\"Invite from another host\"]')" },
+  { name: "settings found installs (#259)", url: "?mock=rail&hosts=2&settings=hosts/add", storage: { "fyr.settingsFold": '{"hosts:pairing":true,"hosts:found":true}' }, ready: "document.querySelectorAll('.m-settings .peers .peercand.lan').length === 3 && !!document.querySelector('.m-settings .peers .peercand.lan.bad .cwarn')" },
   { name: "settings host changed (V0.125)", url: "?mock=rail&hosts=2&settings=hosts/lab", ready: "!!document.querySelector('.m-settings .note.bad')" },
   { name: "board of changes", url: "?mock=1&changes" },
   // V0.116: a project with an image icon the setup agent set: Set by agent, the image buttons 44 px.
-  { name: "project screen with an image icon (V0.116)", url: "?mock=rail&project=p_fyr", storage: { "fyr.settingsFold":"{\"project-section:identity\":true}" }, field: ".pedit .pname .inl input" },
+  { name: "project screen with an image icon (V0.116)", url: "?mock=rail&project=p_fyr", field: ".pedit .pname .inl input" },
   // V0.101: the inbox row of a thread in Needs you carries the beam and its button; the Changes tab shows the ask
   // inline with its answer and Not now, Ready with Merge bound to the head, and Refresh now.
   { name: "inbox with a ready change (V0.101)", url: "?mock=1" },
@@ -394,7 +394,7 @@ const SCREENS = [
   { name: "ended changes over an empty diff", url: "?mock=1&open=t_ended&tab=changes", ready: "!!document.querySelector('.chtab .chg-empty')" },
   // SPEC 0.5 V0.68: Fyr's own confirmation sheets: a script in a scratch folder, and Delete project (red).
   { name: "confirm sheet for a script", url: "?mock=1&open=t_done", sheet: "confirm" },
-  { name: "confirm sheet for Delete project", url: "?mock=rail&project=p_web", sheet: "confirm-delete" },
+  { name: "confirm sheet for Delete project", url: "?mock=rail&settings=projects/p_web/lifecycle", sheet: "confirm-delete" },
   { name: "archived project screen (V0.project-archive)", url: "?mock=rail&archived=p_dot&project=p_dot", ready: "!!document.querySelector('.pedit .parth')" },
   { name: "settings projects with an archived one (V0.project-archive)", url: "?mock=rail&archived=p_dot&settings=projects", ready: "!!document.querySelector('.m-settings section[aria-label=\"Archived projects\"] .pli')" },
   // V0.54: a front with two hosts, one offline: rows name the host; the offline thread says so under its chips.
@@ -454,7 +454,8 @@ const MEASURE = `(() => {
     filterLine: !!document.querySelector('.m-screen .pfb.on'),
     otherProjectRows: [...document.querySelectorAll('.m-list .rpi')].filter(e => e.getAttribute('title') !== 'acme/web').length, // V0.135: the row's project is its icon
     saveButton: [...document.querySelectorAll('.pedit button')].some((b) => b.textContent.trim() === 'Save' && b.getBoundingClientRect().height > 0),
-    projectGroups: [...document.querySelectorAll('.pedit > .sg > .sg-h .sg-t')].map((e) => e.textContent),
+    projectTabs: [...document.querySelectorAll('.pedit .set-tabs [role=tab]')].map((e) => e.textContent.replace(/\\d+$/, '').trim()),
+    projectGroups: [...document.querySelectorAll('.pedit .set-tabpanel > .sg > .sg-h .sg-t, .pedit > .sg > .sg-h .sg-t')].map((e) => e.textContent),
     // V0.119: the button beside a focused text field (Save, Add, Save key) stays in view with the keyboard up.
     fieldButton: (() => { const b = document.activeElement?.closest?.('.inl')?.querySelector('.btn'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; })(),
     toolOutput: (() => { const o = document.querySelector('.tlout'); if (!o) return null; const r = o.getBoundingClientRect(); return { right: r.right, lines: o.textContent.split(String.fromCharCode(10)).length }; })(),
@@ -502,8 +503,8 @@ const MEASURE = `(() => {
             on: s.querySelector('.prv-swb.on')?.textContent ?? '', top: b.top, bottom: b.bottom }; })() };
     })(),
     settings: (() => {
-      // V0.119: every Settings page and sub-page, and the project screen (the same page).
-      const el = document.querySelector('.m-settings .set, .m-project .set'); if (!el) return null;
+      // V0.119, Decision 0049: every Settings page and sub-page (including Phone projects/<id> routed inside Settings).
+      const el = document.querySelector('.m-settings .set'); if (!el) return null;
       const vis = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.width > 0; };
       const targets = [...el.querySelectorAll('button, select, input:not([type=file]), a.btn')].filter(vis);
       // A switch's target is its row (a label, 56 px): the whole row toggles it.
@@ -520,7 +521,7 @@ const MEASURE = `(() => {
       const upb = el.querySelector('section[aria-label="Updates"] .sr .btn');
       const autoDeploy = adb ? { role: adb.getAttribute('role'), checked: adb.getAttribute('aria-checked'), label: adb.getAttribute('aria-label'), rowH: adb.closest('.sr').getBoundingClientRect().height } : null;
       const sas = el.querySelector('section.sacalls');
-      const systemAgents = sas ? { selects: [...el.querySelectorAll('section.sacalls select, section.sajobs select')].map((x) => x.getAttribute('aria-label')), lines: [...el.querySelectorAll('.sajob .sr-d')].map(e => e.textContent), same: [...el.querySelectorAll('select[aria-label="Thread titles"] option')].map((o) => o.textContent)[0] ?? '' } : null;
+      const systemAgents = sas ? { selects: [...el.querySelectorAll('section.sacalls select')].map((x) => x.getAttribute('aria-label')), lines: [...el.querySelectorAll('.sajob .sr-d')].map(e => e.textContent), same: [...el.querySelectorAll('select[aria-label="Thread titles"] option')].map((o) => o.textContent)[0] ?? '' } : null;
       const nav = [...el.querySelectorAll('.stn-i')].map((b) => ({ t: b.querySelector('.stn-t').textContent, s: b.querySelector('.stn-s').textContent, h: b.getBoundingClientRect().height }));
       const device = { push: !!el.querySelector('[role=switch][aria-label="Notifications"]'), theme: el.querySelectorAll('[role=radiogroup][aria-label="Theme"] [role=radio]').length };
       const last = targets[targets.length - 1];
@@ -663,7 +664,7 @@ const LONG_FIT = `(() => {
       const b = rectOf(a);
       // The project chips, the header's chips (V0.phone-chips-scroll), the PR switcher (V0.multi-pr), the host tab strip
       // (V0.host-tabs: many hosts scroll sideways on one line) and a message's table are sideways scrollers by design.
-      if (cs.textOverflow !== 'ellipsis' && !a.matches('.m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
+      if (cs.textOverflow !== 'ellipsis' && !a.matches('.m-chips, .m-chipsd, .prv-sw, .htabs, .hjump, .set-tabs, table') && (r.right > b.right + 1 || r.left < b.left - 1)) out.push(name(e) + ' runs past ' + name(a) + ': ' + t);
       break;
     }
   }
@@ -726,7 +727,7 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
   }
   if (ctx.startsWith("settings nav")) {
     const n = m.settings?.nav ?? [];
-    check(n.map((x) => x.t).join("|") === "This device|Sign-in|Providers|Projects|Automation|Hosts|Usage|Setup" && n.every((x) => x.h >= 55.5 && x.s), `${ctx}: the nav is wrong ${JSON.stringify(n)}`);
+    check(n.map((x) => x.t).join("|") === "This device|Sign-in|Hosts|Providers|Projects|Usage" && n.every((x) => x.h >= 55.5 && x.s), `${ctx}: the nav is wrong ${JSON.stringify(n)}`);
   }
   if (ctx.startsWith("settings providers")) {
     const st = m.settings;
@@ -736,19 +737,18 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
   }
   // SPEC 0.5 V0.53, V0.119: a running login shows on the provider's page: the sign-in link, the code field and Cancel, all 44 px.
   if (ctx.startsWith("settings provider login")) check(!!m.settings?.login && /^https:\/\/claude\.com\//.test(m.settings.login.link) && m.settings.login.code && m.settings.login.cancel, `${ctx}: the login panel is wrong ${JSON.stringify(m.settings?.login)}`);
-  // SPEC V0.111, V0.119, V0.126: the Auto-update switch, on by default, its row 44 px or more; Update now a 44 px target.
-  // V0.settings-ia: the switch exists once, on Automation; the host's Updates has no switch (a line leads to
-  // Automation) and holds the one press (Update now, or Try again for a held-back release).
-  if (ctx.startsWith("settings automation") || ctx.startsWith("settings host page")) {
+  // SPEC V0.111, V0.119, V0.126, Decision 0049 (Pillar 5.1): Auto-update switch and Update now / Try again live together on the host's Updates & Automation tab.
+  if (ctx.startsWith("settings host updates")) {
     const a = m.settings?.autoDeploy;
-    if (ctx.startsWith("settings automation")) check(!!a && a.role === "switch" && a.checked === "true" && a.label === "Auto-update Fyr" && a.rowH >= 43.5, `${ctx}: no Auto-update switch ${JSON.stringify(a)}`);
-    else check(!a, `${ctx}: the host's page has a second Auto-update switch ${JSON.stringify(a)}`);
+    check(!!a && a.role === "switch" && a.checked === "true" && a.label === "Auto-update Fyr" && a.rowH >= 43.5, `${ctx}: no Auto-update switch ${JSON.stringify(a)}`);
     const u = m.settings?.updateNow;
-    if (ctx.startsWith("settings host page")) check(!!u && /^(Update now|Try again)$/.test(u.text) /* V0.host-updates: a held-back release is retried */ && u.h >= 43.5, `${ctx}: no 44 px Update now button ${JSON.stringify(u)}`);
-    else check(!u, `${ctx}: Automation has an Updates group of its own (${JSON.stringify(u)})`);
+    check(!!u && /^(Update now|Try again)$/.test(u.text) && u.h >= 43.5, `${ctx}: no 44 px Update now button ${JSON.stringify(u)}`);
   }
   if (ctx.startsWith("settings device")) check(!!m.settings && m.settings.device.push && m.settings.device.theme === 3, `${ctx}: This device is wrong ${JSON.stringify(m.settings?.device)}`);
-  if (ctx.startsWith("project screen")) check(!m.saveButton && m.projectGroups.join("|") === "Identity|Group|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia, V0.multi-project-scope */, `${ctx}: the project page has a Save button (${m.saveButton}) or its groups are ${JSON.stringify(m.projectGroups)}`);
+  if (ctx.startsWith("project screen")) {
+    const okTab = m.projectGroups.join("|") === "Identity|Folder|Group|Show on this device" || m.projectGroups.join("|") === "Quiet hours|Archive|Delete";
+    check(!m.saveButton && m.projectTabs.join("|") === "General|Agents & Policy|Playbook|Schedule & Lifecycle" && okTab, `${ctx}: the project page has a Save button (${m.saveButton}), tabs ${JSON.stringify(m.projectTabs)} or groups ${JSON.stringify(m.projectGroups)}`);
+  }
   if (ctx.startsWith("project picker")) check(m.pickerRows[0] === "New project from this thread" && m.pickerRows[1] === "No project", `${ctx}: the picker's first rows are ${JSON.stringify(m.pickerRows)}`);
   if (ctx.startsWith("new project step")) check(m.stepName === "lasso-app" && m.stepSources === 1 && m.stepFolder === "~/src/lasso-app", `${ctx}: the step is not prefilled from the thread (name ${m.stepName}, ${m.stepSources} folders, folder "${m.stepFolder}")`);
   if (ctx.startsWith("new thread, project without")) check(m.newProject === "Garden" && m.folderLine === "A fresh scratch folder", `${ctx}: expected Garden in a fresh scratch folder (${m.newProject}, ${m.folderLine})`);
@@ -1129,6 +1129,11 @@ function harness(t) {
       await waitFor(`document.querySelectorAll('.chg-diff .dl').length >= 5`, { soft: true });
       await settle();
     }
+    if (s.expandPerJob) {
+      await evaluate(`document.querySelector('.m-settings .sajobs-wrap button[aria-expanded]')?.click()`);
+      await waitFor(`document.querySelectorAll('section.sacalls select').length >= 4`, { soft: true });
+      needSettle = true;
+    }
     const sheetItem = (word) => `[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('${word}'))`;
     if (s.sheet === "snooze" || s.sheet === "handover") {
       const word = s.sheet === "snooze" ? "Snooze" : "Hand over";
@@ -1144,6 +1149,11 @@ function harness(t) {
       await tapCenter(".m-sheet .m-plink", "!!document.querySelector('.m-sheet .pli.new')");
       if (s.sheet === "newproject") await tapCenter(".m-sheet .pli.new", "!!document.querySelector('.m-sheet .pform input')");
     } else if (s.sheet === "folder") {
+      // Decision 0049 (Pillar 5.2): when a project is chosen, Folder override is tucked inside More.
+      await evaluate(`(() => { const d = document.querySelector('.m-new .ntmore'); if (d && !d.open) d.querySelector('summary')?.click(); })()`);
+      await waitFor(`!!document.querySelector('.m-new .m-fchg') && document.querySelector('.m-new .m-fchg').getBoundingClientRect().height > 0`, { soft: true });
+      await evaluate(`document.querySelector('.m-new .m-fchg')?.scrollIntoView({ block: 'center' })`);
+      await settle();
       await tapCenter(".m-new .m-fchg", "!!document.querySelector('.fsheet .fsec.browse .fpr')");
     } else if (s.sheet === "merge") {
       await evaluate(`document.querySelector('.prv-merge')?.scrollIntoView({ block: 'center' })`); // a long title pushes it down
@@ -2559,7 +2569,12 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/?mock=rail`);
   await evaluate(`localStorage.setItem("fyr.lastProject", "p_web"); localStorage.setItem("fyr.projectFilter", ""); true`);
-  await navigate(`${origin}/?mock=rail&dialog=new`, "!!document.querySelector('.dlg .fline .ell')");
+  await navigate(`${origin}/?mock=rail&dialog=new`, "!!document.querySelector('.dlg .ntmore summary')");
+  // Decision 0049 (Pillar 5.2): when a project is chosen, Folder override is tucked inside More.
+  const moreClosed = await evaluate(`!document.querySelector('.dlg .ntmore')?.open`);
+  check(moreClosed, "V0.42 desktop: Folder should start tucked inside More when a project is chosen");
+  await evaluate(`document.querySelector('.dlg .ntmore summary')?.click()`);
+  await waitFor(`!!document.querySelector('.dlg .fline .ell') && document.querySelector('.dlg .fline .ell').getBoundingClientRect().height > 0`, { soft: true });
   // V0.dialogs-review round 2 (17): the row says "The project's folder" (the Project row above shows the path); the
   // path itself is the row's tooltip and what the thread starts in.
   const before = await evaluate(`(() => { const e = document.querySelector('.dlg .fline .ell'); return e ? e.textContent + ' | ' + e.title : ''; })()`);
@@ -2777,20 +2792,20 @@ try {
   await settle();
   const RECT = `(() => { const r = document.querySelector('.setpane')?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)].join('x') : ''; })()`;
   const d = await evaluate(`({ title: document.querySelector('.setpane .setph h1')?.textContent ?? '', nav: [...document.querySelectorAll('.setpane .stn-i .stn-t')].map(e => e.textContent), caps: [...document.querySelectorAll('.setpane .stn-cap')].map(e => e.textContent).join('|'), on: document.querySelector('.setpane .stn-i[aria-current=page]')?.dataset.page ?? '', rows: document.querySelectorAll('.setpane .prow').length, size: ${RECT}, dlg: !!document.querySelector('.dlg') })`);
-  check(!d.dlg && d.title === "Settings" && d.nav.join("|") === "This device|Sign-in|Providers|Projects|Automation|Hosts|Usage|Setup" && d.on === "providers" && d.rows === 3 && d.caps === "Only on this device|On your hosts" /* V0.settings-ia: by where a setting is kept; Sign-in is a host's */, `V0.119 desktop: Settings is wrong (${JSON.stringify(d)})`);
-  // SPEC V0.115: System agents: a provider and a model for all jobs, a choice per job ("Same as default"), and what each job runs on.
-  await waitFor(`!!document.querySelector('.setpane section.sajobs')`, { soft: true });
-  await evaluate(unfold("Per job")); // V0.settings-ia: the jobs follow the default, so their rows are folded ("3 jobs · all on the default")
-  await waitFor(`document.querySelectorAll('.setpane section.sacalls select, .setpane section.sajobs select').length >= 4`, { soft: true });
+  check(!d.dlg && d.title === "Settings" && d.nav.join("|") === "This device|Sign-in|Hosts|Providers|Projects|Usage" && d.on === "providers" && d.rows === 3 && d.caps === "Only on this device|On your hosts" /* Decision 0049 (Pillar 5.1): 6 Settings pages in two scopes */, `V0.119 desktop: Settings is wrong (${JSON.stringify(d)})`);
+  // SPEC V0.115, Decision 0049 (Pillar 5.1): Fyr's own calls is one unified group with a collapsible Per job disclosure.
+  await waitFor(`!!document.querySelector('.setpane section.sacalls .sajobs-wrap button[aria-expanded]')`, { soft: true });
+  await evaluate(`document.querySelector('.setpane section.sacalls .sajobs-wrap button[aria-expanded]')?.click()`);
+  await waitFor(`document.querySelectorAll('.setpane section.sacalls select').length >= 4`, { soft: true });
   const sa = await evaluate(`(() => { const el = document.querySelector('.setpane .stp'); if (!el?.querySelector('section.sacalls')) return null;
-    return { selects: [...el.querySelectorAll('section.sacalls select, section.sajobs select')].map(s => s.getAttribute('aria-label')), lines: [...el.querySelectorAll('.sajob .sr-d')].map(e => e.textContent),
+    return { selects: [...el.querySelectorAll('section.sacalls select')].map(s => s.getAttribute('aria-label')), lines: [...el.querySelectorAll('.sajob .sr-d')].map(e => e.textContent),
       model: el.querySelector('select[aria-label="Model"]')?.selectedOptions[0]?.textContent ?? '', same: el.querySelector('select[aria-label="Thread titles"]')?.selectedOptions[0]?.textContent ?? '' }; })()`);
   check(!!sa && sa.selects.join("|") === "Provider|Model|Thread titles|Project setup" && sa.model === "Haiku (claude-haiku-5-5)" && sa.same === "Same as default" && sa.lines.length === 2 && sa.lines.every((l) => l === "Runs on Claude · claude-haiku-5-5"),
     `V0.115 desktop: the System agents section is wrong (${JSON.stringify(sa)})`);
   await shot("settings-providers-desktop.png");
   // The same size on all pages; each page shows its heading.
   const sizes = {};
-  for (const page of ["automation", "projects", "hosts", "devices", "device", "setup", "providers"]) {
+  for (const page of ["projects", "hosts", "devices", "device", "usage", "providers"]) {
     await evaluate(`document.querySelector('.setpane .stn-i[data-page=${page}]').click()`);
     await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === '${page}'`, { soft: true });
     await settle();
@@ -2853,17 +2868,16 @@ for (const [w, hh, phone] of [[1280, 700, false], [1280, 900, false], [390, 844,
   const { send, evaluate, waitFor, settle, navigate, tapCenter } = h;
   const ctx = `V0.119 settings closes ${phone ? "phone" : `desktop ${w}x${hh}`}`;
 try {
-  // V0.host-tabs: each host's Updates sits behind its own Automation tab (desk's list, and the null host's line that it
-  // runs nix-d8b9560), and opening each is no crash card.
-  const UPD = `(() => { const h = document.querySelector('.stp .hpart')?.dataset.host; const t = document.querySelector('.stp').textContent; return (h === 'desk' ? /Fyr runs v1\\.0\\.0 \\(build c705ef536566\\) · stable channel/.test(t) : false) && !document.querySelector('.crash'); })()`;
+  // Decision 0049 (Pillar 5.1): each host's Updates & Automation tab sits behind its host tab on Hosts (and legacy
+  // ?settings=automation redirects there), showing desk's updates and lab's null-updates host without a crash card.
+  const UPD = `(() => { const h = document.querySelector('.stp .htabs .htab[aria-selected=true]')?.dataset.host; const t = document.querySelector('.stp')?.textContent ?? ''; return (h === 'desk' ? /v1\\.0\\.0/.test(t) && !!document.querySelector('section[aria-label="Updates"]') : false) && !document.querySelector('.crash'); })()`;
   const UPD_OF = (name) => `(() => { const b = [...document.querySelectorAll('.stp .htabs .htab')].find((x) => x.dataset.host === '${name}'); b?.click(); return true; })()`;
   // V0.host-tabs-visible: the switcher itself is on screen at its own height, not collapsed to its border. Clicking a tab
   // through the DOM works even when the strip is invisible, so the strip is measured, not just its tabs.
   const stripOf = () => evaluate(`(() => { const b = document.querySelector('.stp .htabs, .m-settings .htabs'); if (!b) return null; const r = b.getBoundingClientRect(), on = b.querySelector('.htab.on') ?? b.querySelector('.htab'); const o = on?.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, onH: o ? Math.round(o.height) : 0 }; })()`);
   const stripShown = async () => { const s = await stripOf(); return !!s && s.h >= 30 && s.onH >= 30 && s.bottom > s.top && s.bottom <= s.vh && s.w > 0; };
   // V0.settings-ia: the list that threw on "updates": null (the code is `v.updates.slice`) is Update history on the
-  // host's page now; Automation shows only one line of state. So this test opens that group, on the host whose list is
-  // null (lab) and on the one that has a list (desk): the link lands on it and opens it, and there is no crash card.
+  // host's Updates & Automation tab: opening it on lab (null) and desk (rows) renders without a crash card.
   const history = async () => {
     for (const [host, want] of [["lab", "empty"], ["desk", "rows"]]) {
       await navigate(`${origin}/?mock=rail&hosts=2&${phone ? "settings" : "dialog=settings&page"}=hosts/${host}/updates`, `!!document.querySelector('section[aria-label="Update history"] .sg-c') || !!document.querySelector('.crash')`);
@@ -2877,16 +2891,16 @@ try {
     await history();
     await navigate(`${origin}/?mock=rail&hosts=2&settings=automation`, "!!document.querySelector('.m-settings .stp')");
     await waitFor(UPD, { soft: true });
-    check(await evaluate(UPD), `${ctx}: Automation does not show desk's Updates without a crash (${await evaluate("[...document.querySelectorAll('.crash')].map((e) => e.textContent).join(' | ')")})`);
-    check(await stripShown(), `${ctx}: Automation's host tab strip is not shown (${JSON.stringify(await stripOf())})`);
+    check(await evaluate(UPD), `${ctx}: legacy ?settings=automation does not show desk's Updates without a crash (${await evaluate("[...document.querySelectorAll('.crash')].map((e) => e.textContent).join(' | ')")})`);
+    check(await stripShown(), `${ctx}: Hosts Updates tab strip is not shown (${JSON.stringify(await stripOf())})`);
     // The null-updates host has its own tab: opening it is no crash either.
     await evaluate(UPD_OF("lab"));
-    await waitFor(`document.querySelector('.stp .hpart')?.dataset.host === 'lab'`, { soft: true });
-    const labUpd = await evaluate(`({ crash: [...document.querySelectorAll('.crash')].map((e) => e.textContent), line: /Fyr runs nix-d8b9560/.test(document.body.textContent) })`);
-    check(!labUpd.crash.length && labUpd.line, `${ctx}: lab's Automation tab does not show its version without a crash (${JSON.stringify(labUpd)})`);
+    await waitFor(`document.querySelector('.stp .htabs .htab[aria-selected=true]')?.dataset.host === 'lab'`, { soft: true });
+    const labUpd = await evaluate(`({ crash: [...document.querySelectorAll('.crash')].map((e) => e.textContent), line: /nix-d8b9560/.test(document.body.textContent) })`);
+    check(!labUpd.crash.length && labUpd.line, `${ctx}: lab's Updates tab does not show its version without a crash (${JSON.stringify(labUpd)})`);
     await tapCenter(".m-settings .m-nh .b44[aria-label=Back]", "!document.querySelector('.m-settings .stp')");
     await waitFor("!!document.querySelector('.m-settings .stn') && !document.querySelector('.m-settings .stp')", { soft: true });
-    check(await evaluate("!!document.querySelector('.m-settings .stn') && !document.querySelector('.m-settings .stp')"), `${ctx}: Back on Automation does not go to the Settings list`);
+    check(await evaluate("!!document.querySelector('.m-settings .stn') && !document.querySelector('.m-settings .stp')"), `${ctx}: Back on Hosts does not go to the Settings list`);
     await evaluate("history.back()");
     await waitFor("!document.querySelector('.m-settings') && !!document.querySelector('.m-app')", { soft: true });
     check(await evaluate("!document.querySelector('.m-settings')"), `${ctx}: back from the Settings list does not leave Settings`);
@@ -2900,13 +2914,13 @@ try {
   async function closes() {
   const open = async (how) => {
     await evaluate("document.querySelector('.rail .rgear').click()");
-    await waitFor("!!document.querySelector('.setpane .stn-i[data-page=automation]')", { soft: true });
-    await evaluate("document.querySelector('.setpane .stn-i[data-page=automation]')?.click()");
-    await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'automation' && ${UPD}`, { soft: true });
-    check(await stripShown(), `V0.host-tabs-visible desktop ${hh}: Automation's host tab strip is not shown (${JSON.stringify(await stripOf())})`);
+    await waitFor("!!document.querySelector('.setpane .stn-i[data-page=providers]')", { soft: true });
+    await evaluate("document.querySelector('.setpane .stn-i[data-page=providers]')?.click()");
+    await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'providers' && !!document.querySelector('.setpane .htabs')`, { soft: true });
+    check(await stripShown(), `V0.host-tabs-visible desktop ${hh}: Providers' host tab strip is not shown (${JSON.stringify(await stripOf())})`);
     await settle();
-    const s = await evaluate(`({ open: !!document.querySelector('.setpane'), page: document.querySelector('.setpane .stp')?.dataset.page ?? null, updates: ${UPD}, runs: document.querySelector('.setpane .stp')?.textContent.match(/Fyr runs \\S+/g) ?? [], crash: [...document.querySelectorAll('.crash')].map((e) => e.textContent) })`);
-    check(s.open && s.page === "automation" && s.updates && !s.crash.length, `${ctx}: Settings at Automation before closing by ${how} (${JSON.stringify(s)})`);
+    const s = await evaluate(`({ open: !!document.querySelector('.setpane'), page: document.querySelector('.setpane .stp')?.dataset.page ?? null, crash: [...document.querySelectorAll('.crash')].map((e) => e.textContent) })`);
+    check(s.open && s.page === "providers" && !s.crash.length, `${ctx}: Settings at Providers before closing by ${how} (${JSON.stringify(s)})`);
   };
   const mouse = async (x, y) => {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
@@ -2945,8 +2959,8 @@ section('V0.119 (3)', async (h) => {
 try {
   await navigate(`${origin}/?mock=rail&dialog=settings&page=projects/p_web`, "!!document.querySelector('.setpane .pedit .sw')");
   await settle();
-  const pg = await evaluate(`({ save: [...document.querySelectorAll('.setpane .pedit button')].some(b => b.textContent.trim() === 'Save'), groups: [...document.querySelectorAll('.setpane .pedit > .sg > .sg-h .sg-t')].map(e => e.textContent), title: document.querySelector('.setpane .stp-h h2')?.textContent })`);
-  check(!pg.save && pg.groups.join("|") === "Identity|Group|New threads|Without asking|Playbook|Priority|Quiet hours|Show on this device|Archive|Delete" /* V0.project-archive, V0.settings-ia, V0.multi-project-scope: the same groups as the phone's project screen; the Group row always, no host rows on a front with one host (nothing to link to) */ && pg.title === "acme/web", `V0.119 desktop: the project page (${JSON.stringify(pg)})`);
+  const pg = await evaluate(`({ save: [...document.querySelectorAll('.setpane .pedit button')].some(b => b.textContent.trim() === 'Save'), tabs: [...document.querySelectorAll('.setpane .pedit .set-tabs [role=tab]')].map(e => e.textContent.replace(/\\d+$/, '').trim()), groups: [...document.querySelectorAll('.setpane .pedit .set-tabpanel > .sg > .sg-h .sg-t')].map(e => e.textContent), title: document.querySelector('.setpane .stp-h h2')?.textContent })`);
+  check(!pg.save && pg.tabs.join("|") === "General|Agents & Policy|Playbook|Schedule & Lifecycle" && pg.groups.join("|") === "Identity|Folder|Group|Show on this device" && pg.title === "acme/web", `V0.119 desktop: the project page (${JSON.stringify(pg)})`);
   await shot("settings-project-desktop.png");
   await evaluate(`document.querySelector('.setpane .pedit .sw:not(.on)').click()`);
   await waitFor(`${COMMANDS("project.update")}.length >= 1 && !!document.querySelector('.setpane .stp-h .saved')`, { soft: true });
@@ -2979,7 +2993,7 @@ section('V0.119', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
-  for (const page of ["providers", "providers/claude", "providers/new", "automation", "projects", "projects/p_fyr", "hosts", "devices", "device", "setup"]) {
+  for (const page of ["providers", "providers/claude", "providers/new", "projects", "projects/p_fyr", "hosts", "hosts/add", "hosts/desk", "devices", "device", "usage"]) {
     await navigate(`${origin}/?mock=rail&dialog=settings&page=${page}`, "!!document.querySelector('.setpane .stp-h h2')");
     await settle();
     await shot(`settings-${page.replace("/", "-")}-dark-desktop.png`);
@@ -3202,8 +3216,8 @@ try {
   await key("c");
   await waitFor(`!!document.querySelector('.dlg .ppick')`, { soft: true });
   await evaluate(`document.querySelector('.dlg .ppick').click()`);
-  await waitFor(`document.querySelectorAll('.dlg .plist .pli:not(.new):not(.none)').length > 1`, { soft: true });
-  const nt = await evaluate(`[...document.querySelectorAll('.dlg .plist .pli:not(.new):not(.none) .pln')].map(e => e.textContent)`);
+  await waitFor(`document.querySelectorAll('.lcpop .nt-pop .plist .pli:not(.new):not(.none)').length > 1`, { soft: true });
+  const nt = await evaluate(`[...document.querySelectorAll('.lcpop .nt-pop .plist .pli:not(.new):not(.none) .pln')].map(e => e.textContent)`);
   check(nt.length > 1 && nt.every((n) => wantNames.includes(n)) && inOrder(nt), `V0.121 desktop: New thread's projects do not follow the new order (${JSON.stringify({ nt, wantNames })})`);
   await shot("new-thread-after-desktop.png");
 } catch (e) {
@@ -3413,18 +3427,19 @@ section('V0.188 guard', async (h) => {
     check(r && r.alt.startsWith("Memory was short 2 times") && r.h > 40, `V0.188 ${who}: the chart's text alternative or height is wrong (${JSON.stringify(r)})`);
   };
   try {
-    // While all is well (no guard history in the mock) Diagnostics is folded, and its header says the state in one line.
-    await navigate(`${origin}/?mock=rail&dialog=settings&page=hosts/desk`, `!!document.querySelector('section[aria-label="Diagnostics"]')`);
+    // While all is well (no guard history in the mock) Diagnostics on Load & Diagnostics is folded, and its header says the state in one line.
+    await navigate(`${origin}/?mock=rail&dialog=settings&page=hosts/desk/load`, `!!document.querySelector('section[aria-label="Diagnostics"]')`);
     const q = await evaluate(`(() => { const s = document.querySelector('section[aria-label="Diagnostics"]'); return { shut: !s.querySelector('section'), sum: s.querySelector('.sg-sum')?.textContent ?? '', bad: !!s.querySelector('.sg-sum.bad') }; })()`);
     check(q.shut && q.sum.length > 0 && !q.bad, `V0.automation-folds desktop: a quiet host's Diagnostics is not folded with a summary (${JSON.stringify(q)})`);
-    // The desktop opens Settings as a dialog: the rail's button, then the Automation page.
-    // V0.settings-ia: the rail's gear, then Hosts, then the host: the guard is in its Diagnostics section.
+    // Decision 0049 (Pillar 5.1): rail gear -> Hosts -> host -> Load & Diagnostics tab.
     await navigate(`${origin}/?mock=rail&guard=1&undeclared=paused`, "!!document.querySelector('.rail .rgear')");
     await evaluate(`document.querySelector('.rail .rgear').click()`);
     await waitFor("!!document.querySelector('.setpane .stn-i[data-page=hosts]')", { what: "Settings' pages" });
     await evaluate(`document.querySelector('.setpane .stn-i[data-page=hosts]').click()`);
     await waitFor("!!document.querySelector('.setpane .sr.host')", { what: "the Hosts page" });
     await evaluate(`document.querySelector('.setpane .sr.host').click()`);
+    await waitFor(`!!document.querySelector('.setpane .set-tabs [role=tab]')`, { what: "the host tabs" });
+    await evaluate(`[...document.querySelectorAll('.setpane .set-tabs [role=tab]')].find((b) => /Load & Diagnostics/.test(b.textContent))?.click()`);
     await waitFor(`!!document.querySelector('section[aria-label="Diagnostics"]')`, { what: "the Diagnostics section" });
     // V0.automation-folds, V0.settings-ia: Diagnostics is folded to one line while all is well, and open by itself, its
     // groups whole, while it reports something wrong: here memory is short and a thread is frozen.
@@ -4163,7 +4178,7 @@ section("V0.settings-calm desktop", async (hn) => {
     await send("Input.dispatchMouseEvent", { type: "mousePressed", x: c[0], y: c[1], button: "left", buttons: 1, clickCount: 1 });
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: c[0], y: c[1], button: "left", buttons: 0, clickCount: 1 });
   };
-  for (const page of ["device", "devices", "providers", "projects", "automation", "hosts", "usage", "setup", "hosts/desk", "projects/p_fyr"]) {
+  for (const page of ["device", "devices", "hosts", "providers", "projects", "usage", "hosts/add", "hosts/desk", "projects/p_fyr"]) {
     const top = page.split("/")[0];
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
     await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=${page}`, `document.querySelector('.setpane .stp')?.dataset.page === ${JSON.stringify(page)}`);
@@ -4189,9 +4204,9 @@ section("V0.settings-calm desktop", async (hn) => {
   await evaluate(`document.querySelector('.setpane .stn-i[data-page="hosts"]').focus()`);
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
-  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'usage'`, { soft: true });
+  await waitFor(`document.querySelector('.setpane .stp')?.dataset.page === 'providers'`, { soft: true });
   const k = await evaluate(LOOK);
-  check(k.page === "usage" && k.focus === "usage" && k.looks.join() === "usage", `${ctx}: ↓ in the nav ${JSON.stringify(k)}`);
+  check(k.page === "providers" && k.focus === "providers" && k.looks.join() === "providers", `${ctx}: ↓ in the nav ${JSON.stringify(k)}`);
 });
 
 // SPEC 0.5 V0.125 (decision 0026, amends V0.124 (5) and V0.119): Settings → Hosts is its own page, the same on the
@@ -4220,11 +4235,11 @@ for (const [label, w, ht] of [
   const NAV = `[...document.querySelectorAll('${root} .stn-i')].map(b => ({ t: b.querySelector('.stn-t')?.textContent, s: b.querySelector('.stn-s')?.textContent, badge: b.querySelector('.stn-n')?.textContent ?? '' }))`;
   // 1. The nav.
   await step("nav", async () => {
-    const ready = phone ? `document.querySelectorAll('.m-settings .stn-i').length === 8` : `document.querySelectorAll('.setpane .stn-i').length === 8`;
+    const ready = phone ? `document.querySelectorAll('.m-settings .stn-i').length === 6` : `document.querySelectorAll('.setpane .stn-i').length === 6`;
     await open(phone ? "" : "projects", ready);
     const n = await evaluate(NAV);
     const hosts = n.find((x) => x.t === "Hosts"), projects = n.find((x) => x.t === "Projects");
-    check(n.map((x) => x.t).join("|") === "This device|Sign-in|Providers|Projects|Automation|Hosts|Usage|Setup", `${ctx}: the nav ${JSON.stringify(n)}`);
+    check(n.map((x) => x.t).join("|") === "This device|Sign-in|Hosts|Providers|Projects|Usage", `${ctx}: the nav ${JSON.stringify(n)}`);
     // V0.settings-ia: the one count: lab's changed id. The release host-b holds back is not counted while host-b is
     // offline (no press reaches it); its row says so in a grey chip.
     check(hosts?.s === "4 hosts · 1 needs you" && hosts?.badge === "1", `${ctx}: the Hosts nav row ${JSON.stringify(hosts)}`);
@@ -4254,10 +4269,13 @@ for (const [label, w, ht] of [
     const how = await evaluate(`[...document.querySelectorAll('${root} section[aria-label="Hosts"] .sg-f > .sg-how')].map(e => e.textContent).join(' ')`);
     // V0.132 adds the order's sentence; V0.settings-calm keeps it behind How it works.
     check(foot === "The first host is the default for New project, New thread and the folder picker." && how === "How it worksThe order is kept on your hosts, so every device shows it.", `${ctx}: the foot "${foot}" and its how "${how}"`);
-    // V0.settings-ia: the one visible way to add a host, and under the list one Add a host group with both ways, then
-    // the two status groups, folded.
-    const add = await evaluate(`({ btn: [...document.querySelectorAll('${root} .btn.addh')].map((b) => b.textContent.trim()).join('|'), groups: [...document.querySelectorAll('${root} .peers section.sg')].map((g) => g.getAttribute('aria-label')).join('|'), acts: [...document.querySelectorAll('${root} .peers .pinvite .btn, ${root} .peers .pjoin .btn')].map((b) => b.textContent.trim()).join('|') })`);
-    check(add.btn === "Add a host" && add.groups === "Add a host|Found, not paired|Pairing" && add.acts === "Create invite|Join", `${ctx}: adding a host ${JSON.stringify(add)}`);
+    // Decision 0049 (Pillar 5.1): Add a host navigates to the dedicated hosts/add sub-page holding PeersPanel.
+    const addBtn = await evaluate(`[...document.querySelectorAll('${root} .btn.addh')].map((b) => b.textContent.trim()).join('|')`);
+    check(addBtn === "Add a host", `${ctx}: Add a host button ${JSON.stringify(addBtn)}`);
+    await open("hosts/add", `!!document.querySelector('${root} .peers .pinvite')`);
+    const add = await evaluate(`({ groups: [...document.querySelectorAll('${root} .peers section.sg')].map((g) => g.getAttribute('aria-label')).join('|'), acts: [...document.querySelectorAll('${root} .peers .pinvite .btn, ${root} .peers .pjoin .btn')].map((b) => b.textContent.trim()).join('|') })`);
+    check(add.groups === "Add a host|Found, not paired|Pairing" && add.acts === "Create invite|Join", `${ctx}: adding a host ${JSON.stringify(add)}`);
+    await open("hosts", `document.querySelectorAll('${root} .sr.host').length === 4`);
     await shot(`hosts-${label}.png`);
     if (!phone) {
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
@@ -4266,10 +4284,10 @@ for (const [label, w, ht] of [
       await send("Emulation.setEmulatedMedia", { features: [] });
     }
   });
-  // V0.180 (#264): a config that changed under fyrd is said at the top of the installs panel, on both fronts.
+  // V0.180 (#264): a config that changed under fyrd is said at the top of Hosts (and hosts/add), on both fronts.
   await step("config changed", async () => {
-    await open("hosts&config=changed", `!!document.querySelector('${root} .peers .cfgchanged')`);
-    const c = await evaluate(`(() => { const e = document.querySelector('${root} .peers .cfgchanged'); const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, vw: innerWidth }; })()`);
+    await open("hosts&config=changed", `!!document.querySelector('${root} .cfgchanged')`);
+    const c = await evaluate(`(() => { const e = document.querySelector('${root} .cfgchanged'); const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, vw: innerWidth }; })()`);
     check(/^Config changed; restart fyrd to apply\. .*systemctl reload fyr/.test(c.t) && c.l >= 0 && c.r <= c.vw, `${ctx}: the config note ${JSON.stringify(c)}`);
     await shot(`hosts-config-changed-${label}.png`);
   });
@@ -4296,7 +4314,8 @@ for (const [label, w, ht] of [
     check(asked.sent === 0 && asked.btns === "Trust B7LA|Cancel" && asked.focus === "Cancel", `${ctx}: Trust… does not ask in place ${JSON.stringify(asked)}`);
     await evaluate(`document.querySelector('${root} .trust .cfmb .btn.danger')?.click()`);
     await waitFor(`!document.querySelector('${root} .note.bad')`, { soft: true });
-    await evaluate(unfold("About")); // V0.settings-ia: the ordinary id is in About, folded
+    // Decision 0049 (Pillar 5.1): the ordinary id is on the About tab of the host detail view.
+    await evaluate(`[...document.querySelectorAll('${root} .set-tabs [role=tab]')].find((b) => /About/.test(b.textContent))?.click()`);
     await waitFor(`!!document.querySelector('${root} .idf')`, { soft: true });
     const after = await evaluate(`({ note: !!document.querySelector('${root} .note.bad'), id: [...document.querySelectorAll('${root} .idf')].map(e => e.getAttribute('aria-label')), cmds: ${COMMANDS("front.hostId")}.map(c => c.args.host) })`);
     check(!after.note && after.id.join() === "id B7LA-4QZE-9KDF-3HXW" && after.cmds.join() === "B7LA-4QZE-9KDF-3HXW" /* the host's id, not its name */, `${ctx}: after Trust ${JSON.stringify(after)}`);
@@ -4307,7 +4326,7 @@ for (const [label, w, ht] of [
       const lab = await evaluate(`document.querySelector('.m-settings .sr.host[data-host=lab]')?.classList.contains('bad')`);
       check(lab === false, `${ctx}: lab's row is still red after Trust`);
       await evaluate(`history.back()`);
-      await waitFor(`document.querySelectorAll('.m-settings .stn-i').length === 8`, { soft: true });
+      await waitFor(`document.querySelectorAll('.m-settings .stn-i').length === 6`, { soft: true });
     }
     const n = await evaluate(NAV);
     const hosts = n.find((x) => x.t === "Hosts");
@@ -4348,12 +4367,14 @@ for (const [label, w, ht] of [
       check(await evaluate(`document.querySelectorAll('.m-settings .sr.host').length === 4`), `${ctx}: Back does not return to the Hosts page`);
     }
   });
-  // 5. Sign-in says how this device gets in (V0.settings-ia), as its last group: what waits for the owner is first.
+  // 5. This device holds How this device gets in (Decision 0049 Pillar 5.1); Sign-in holds pairing & auth policy.
   await step("device", async () => {
-    await open("devices", `!!document.querySelector('${root} .sr.howin')`);
-    await waitFor(`!!document.querySelector('${root} section[aria-label="Devices"]')`, { soft: true });
-    const d = await evaluate(`({ t: document.querySelector('${root} .sr.howin .sr-t')?.textContent, d: document.querySelector('${root} .sr.howin .sr-d')?.textContent, groups: [...document.querySelectorAll('${root} .stp section.sg')].map((g) => g.getAttribute('aria-label')).join('|') })`);
-    check(d.t === undefined /* the group's title says it; "This device" is the nav page of what is kept here */ && /^This device is the host itself \(localhost\)|^At .+, as owner\./.test(d.d ?? "") && d.groups === "Waiting|Devices|Add a device|Allow by code|Require sign-in|How this device gets in", `${ctx}: Sign-in ${JSON.stringify(d)}`);
+    await open("device", `!!document.querySelector('${root} .sr.howin')`);
+    const dev = await evaluate(`({ t: document.querySelector('${root} .sr.howin .sr-t')?.textContent, d: document.querySelector('${root} .sr.howin .sr-d')?.textContent })`);
+    check(dev.t === undefined && /^This device is the host itself \(localhost\)|^At .+, as owner\./.test(dev.d ?? ""), `${ctx}: This device howin ${JSON.stringify(dev)}`);
+    await open("devices", `!!document.querySelector('${root} section[aria-label="Devices"]')`);
+    const d = await evaluate(`({ groups: [...document.querySelectorAll('${root} .stp section.sg')].map((g) => g.getAttribute('aria-label')).join('|') })`);
+    check(d.groups === "Waiting|Devices|Add a device|Allow by code|Require sign-in", `${ctx}: Sign-in ${JSON.stringify(d)}`);
     await shot(`device-${label}.png`);
     if (!phone) {
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
@@ -4462,41 +4483,40 @@ for (const [label, w, ht] of [
       check(esc.page === "providers" && esc.host === "lab" && esc.on === "lab" && esc.focus === "lab/claude", `${ctx}: Esc ${JSON.stringify(esc)}`);
     }
   });
-  // 3. Every change names its host; Settings pages switch without leaving them, so the picked host stays.
+  // 3. Every change names its host; host Updates & Automation tab sends host.autoDeploy naming the chosen host.
   await step("commands", async () => {
     await open("providers", `document.querySelectorAll('${root} .htabs .htab').length === 4 && !!document.querySelector('${root} .hpart')`);
     await pickHost("lab");
-    await waitHost("lab", `!!document.querySelector('${root} .hpart[data-host="lab"] section.sajobs')`);
-    await evaluate(unfold("Per job")); // V0.settings-ia: the per-job rows are folded while every job follows the default
+    await waitHost("lab", `!!document.querySelector('${root} .hpart[data-host="lab"] .sajobs-wrap button[aria-expanded]')`);
+    await evaluate(`document.querySelector('${root} .hpart[data-host="lab"] .sajobs-wrap button[aria-expanded]')?.click()`);
     await waitFor(`!!document.querySelector('${root} .hpart[data-host="lab"] select[aria-label="Thread titles"]')`);
     await settle();
     await evaluate(`(() => { const s = document.querySelector('${root} .hpart[data-host="lab"] select[aria-label="Thread titles"]'); s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await waitFor(`${COMMANDS("host.systemAgents")}.length === 1`, { soft: true });
     const sa = await evaluate(`${COMMANDS("host.systemAgents")}.map(c => ({ ...c.args, host: c.host }))`);
     check(sa.length === 1 && sa[0].host === "B7LA-4QZE-9KDF-3HXW" && sa[0].job === "title", `${ctx}: System agents on lab ${JSON.stringify(sa)}`);
-    // Change the page inside Settings (a reload would reset the picked host, as it should). On the phone the nav is
-    // the level above a page, so Back returns to it first.
+    // Switching Settings pages to Projects keeps the host the owner picked (lab) for repo Auto-merge rules.
     if (phone) {
       await evaluate(`document.querySelector('.m-settings .m-nh .b44[aria-label=Back]')?.click()`);
-      await waitFor(`!!document.querySelector('.m-settings .stn-i[data-page=automation]')`);
+      await waitFor(`!!document.querySelector('.m-settings .stn-i[data-page=projects]')`);
     }
     const toPage = (id) => (phone ? `document.querySelector('.m-settings .stn-i[data-page=${id}]')?.click()` : `document.querySelector('.setpane .stn-i[data-page=${id}]')?.click()`);
-    await evaluate(toPage("automation"));
-    await waitFor(`document.querySelector('${root} .stp')?.dataset.page === 'automation' && document.querySelectorAll('${root} .htabs .htab').length === 4`);
-    // Switching Settings pages keeps the host the owner picked (lab).
+    await evaluate(toPage("projects"));
+    await waitFor(`document.querySelector('${root} .stp')?.dataset.page === 'projects' && document.querySelectorAll('${root} .htabs .htab').length === 4`);
     const kept = await evaluate(`({ tab: document.querySelector('${root} .htabs .htab[aria-selected=true]')?.dataset.host ?? '', panel: document.querySelector('${root} .hpart')?.dataset.host ?? '' })`);
     check(kept.tab === "lab" && kept.panel === "lab", `${ctx}: the picked host is not kept across pages (${JSON.stringify(kept)})`);
-    const switches = (h) => evaluate(`[...document.querySelectorAll('${root} .hpart[data-host="' + ${JSON.stringify(h)} + '"] [role=switch]')].map(x => x.disabled)`);
-    const lab = await switches("lab");
+    // Host Updates & Automation tab: offline host-b has disabled switches; online lab toggles Auto-update naming lab's id.
+    await open("hosts/lab/updates", `!!document.querySelector('${root} section[aria-label="Updates"] [role=switch]')`);
+    const labSw = await evaluate(`[...document.querySelectorAll('${root} .stp [role=switch]')].map(x => x.disabled)`);
     await pickHost("host-b");
-    await waitHost("host-b", "true");
+    await waitFor(`document.querySelector('${root} .stp')?.dataset.page === 'hosts/host-b'`, { soft: true });
     await settle();
-    const off = await switches("host-b");
-    check(lab.length >= 2 && lab.every((d) => !d) && off.length > 0 && off.every(Boolean), `${ctx}: Automation per host (${JSON.stringify({ lab, off })})`);
+    const offSw = await evaluate(`[...document.querySelectorAll('${root} .stp [role=switch]')].map(x => x.disabled)`);
+    check(labSw.length >= 1 && labSw.every((d) => !d) && offSw.length >= 1 && offSw.every(Boolean), `${ctx}: Updates & Automation per host (${JSON.stringify({ labSw, offSw })})`);
     await pickHost("lab");
-    await waitHost("lab", "true");
+    await waitFor(`document.querySelector('${root} .stp')?.dataset.page === 'hosts/lab'`, { soft: true });
     await settle();
-    await evaluate(`document.querySelector('${root} .hpart[data-host="lab"] [role=switch]').click()`);
+    await evaluate(`document.querySelector('${root} section[aria-label="Updates"] [role=switch]').click()`);
     await waitFor(`${COMMANDS("host.autoDeploy")}.length === 1`, { soft: true });
     const dep = await evaluate(`${COMMANDS("host.autoDeploy")}.map(c => ({ ...c.args, host: c.host }))`);
     check(dep.length === 1 && dep[0].host === "B7LA-4QZE-9KDF-3HXW" && dep[0].on === false, `${ctx}: auto-deploy on lab ${JSON.stringify(dep)}`);
@@ -4602,8 +4622,9 @@ for (const [label, w, ht] of [
     const order = await evaluate(`(() => { const q = (s) => document.querySelector('${dlgRoot} ' + s); const [h, pr, t] = [q('.hostf'), q('.ppick, .m-ppick'), q('textarea[aria-label=Prompt]')]; const after = (a, b) => !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); return after(h, pr) && after(pr, t); })()`);
     check(order, `${ctx}: New thread's order is not Host, Project, prompt`);
     await evaluate(`document.querySelector('${dlgRoot} .ppick, ${dlgRoot} .m-ppick')?.click()`);
+    await waitFor(`!!document.querySelector('.lcpop .nt-pop .plist, .m-psheet .plist')`, { soft: true });
     await settle();
-    await click(`${dlgRoot} button, ${dlgRoot} [role=option]`, "No project");
+    await click(`.lcpop .nt-pop button, .m-psheet button`, "No project");
     await settle();
     await setHost("lab", dlgRoot);
     await waitFor(`${pickedHost(dlgRoot)} === 'lab'`);
@@ -4676,7 +4697,7 @@ for (const [label, w, ht] of [
     await waitFor(ready);
     await settle();
   };
-  const page = (id, extra = "") => (phone ? `?mock=rail${extra}&project=${id}` : `?mock=rail${extra}&dialog=settings&page=projects/${id}`);
+  const page = (id, extra = "") => (phone ? `?mock=rail${extra}&settings=projects/${id}/lifecycle` : `?mock=rail${extra}&dialog=settings&page=projects/${id}/lifecycle`);
   const GROUP = `document.querySelector('${root} section[aria-label="Archive"]')`;
   const ARCH = `(() => { const g = ${GROUP}; const b = g?.querySelector('.parchb'); return { text: b?.textContent ?? '', disabled: !!b?.disabled, title: b?.title ?? '', desc: g?.querySelector('.sr-d')?.textContent ?? '', h: b ? Math.round(b.getBoundingClientRect().height) : 0, threads: [...(g?.querySelectorAll('.parth') ?? [])].map((r) => r.dataset.thread) }; })()`;
   const TOAST = phone ? ".m-toast" : ".toast";
@@ -4781,11 +4802,18 @@ for (const [label, w, ht] of [
     // V0.model-choice: the choice is provider and model; its providers are the part before the NUL (both fronts: one pill)
     check([...new Set((s.provs ?? []).map((v) => v.split("\u0000")[0]))].join() === "claude,zai", `${ctx}: lab's providers ${JSON.stringify(s.provs)}`);
     await evaluate(`document.querySelector('${root} .ppick, ${root} .m-ppick').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .nt-pop .plist, .m-psheet .plist')`, { soft: true });
     await settle();
-    const list = await evaluate(`[...document.querySelectorAll('${root} .plist .pln, ${root} .m-pickpanel .pln')].map(e => e.textContent)`);
+    const list = await evaluate(`[...document.querySelectorAll('.lcpop .nt-pop .plist .pln, .m-psheet .plist .pln')].map(e => e.textContent)`);
     check(list.includes("Robot arm") && !list.includes("Server ops") && !list.some((n) => /Garden|dotfiles/.test(n)), `${ctx}: lab's projects only ${JSON.stringify(list)}`);
     await shot(`hostaware-newthread-${label}.png`);
-    await evaluate(`document.querySelector('${root} .ppick, ${root} .m-ppick').click()`);
+    if (phone) {
+      await evaluate(`history.back()`);
+      await waitFor(`!document.querySelector('.m-psheet')`, { soft: true });
+    } else {
+      await evaluate(`document.querySelector('${root} .ppick').click()`);
+      await waitFor(`!document.querySelector('.lcpop .nt-pop')`, { soft: true });
+    }
     await setHost("desk");
     await waitFor(`${pickedHost} === 'desk'`);
     await settle();
@@ -4798,15 +4826,19 @@ for (const [label, w, ht] of [
     const ed = phone ? ".m-app" : ".setpane";
     await open(phone ? "?mock=rail&hosts=2&project=p_arm" : "?mock=rail&hosts=2&dialog=settings&page=projects/p_arm", `!!document.querySelector('${ed} .hostrow')`);
     const s = await evaluate(`(() => { const r = document.querySelector('${ed} .hostrow'); const head = document.querySelector('${ed} .phead');
-      return { name: r.querySelector('.hchip .mono')?.textContent, after: !!head && !!(head.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),
-        provs: [...document.querySelectorAll('${ed} .pedit select')].map(x => [...x.options].map(o => o.textContent).join('|')) }; })()`);
+      return { name: r.querySelector('.hchip .mono')?.textContent, after: !!head && !!(head.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`);
     check(s.name === "lab" && s.after, `${ctx}: the project's host under its header ${JSON.stringify(s)}`);
-    check(s.provs.some((o) => o.includes("Z.ai")), `${ctx}: lab's providers in the defaults ${JSON.stringify(s.provs)}`);
     await shot(`hostaware-project-${label}.png`);
     await evaluate(`[...document.querySelectorAll('${ed} .pedit button')].find(b => b.textContent.trim().startsWith('Change'))?.click()`);
     await waitFor(`document.querySelectorAll('.fpick .fsec.browse .fpr').length > 0`);
     const t = await evaluate(`(document.querySelector('.fsheet .m-shh') ?? document.querySelector('.fmodal .dh b'))?.textContent ?? ''`);
     check(/ on lab$/.test(t), `${ctx}: Change folder browses lab ("${t}")`);
+    await evaluate(`(document.querySelector('.fsheet .m-fchg') ?? document.querySelector('.fmodal .dh button'))?.click()`);
+    await waitFor(`!document.querySelector('.fpick')`, { soft: true });
+    await evaluate(`[...document.querySelectorAll('${ed} .pedit .set-tabs [role=tab]')].find((b) => /Agents & Policy/.test(b.textContent))?.click()`);
+    await waitFor(`document.querySelectorAll('${ed} .pedit select').length > 0`, { soft: true });
+    const provs = await evaluate(`[...document.querySelectorAll('${ed} .pedit select')].map(x => [...x.options].map(o => o.textContent).join('|'))`);
+    check(provs.some((o) => o.includes("Z.ai")), `${ctx}: lab's providers in the defaults ${JSON.stringify(provs)}`);
   });
   // 3. A project on an offline host.
   await step("offline project", async () => {
@@ -5833,13 +5865,13 @@ section('V0.dialogs-review round 3', async (h) => {
     failures.push(`round 3 desktop: ${e.message}`);
   }
   try {
-    // New thread with its project list open is on the list's history entry; a reload there must leave one Back to
-    // the inbox, not one that changes nothing first.
+    // New thread with its project picker BottomSheet open is on the sheet's history entry; a reload there must leave
+    // one Back to the inbox, not one that changes nothing first.
     await openScreen({ url: `?mock=1&new`, ready: "!!document.querySelector('.m-new .m-ppick')" }, 390, 844);
-    await tapCenter(".m-new .m-ppick", "!!document.querySelector('.m-new .m-pickpanel') && history.state?.backLayer === 1");
+    await tapCenter(".m-new .m-ppick", "!!document.querySelector('.m-psheet .plist') && history.state?.backLayer === 1");
     await evaluate(`window.__beforeReload = true`);
     await send("Page.reload", {});
-    await waitFor(`!window.__beforeReload && document.readyState === 'complete' && !!document.querySelector('.m-new .m-ppick') && !document.querySelector('.m-new .m-pickpanel')`, { what: "New thread after the reload, its list closed" });
+    await waitFor(`!window.__beforeReload && document.readyState === 'complete' && !!document.querySelector('.m-new .m-ppick') && !document.querySelector('.m-psheet')`, { what: "New thread after the reload, its list closed" });
     await waitFor(`!history.state?.backLayer`, { what: "the reloaded page off the layer's entry" });
     await settle();
     await evaluate(`history.back()`);
@@ -5847,13 +5879,13 @@ section('V0.dialogs-review round 3', async (h) => {
     const after = await evaluate(`({ newThread: !!document.querySelector('.m-new'), search: location.search })`);
     check(!after.newThread && !/[?&]new\b/.test(after.search), `round 3 reload over a layer: the first Back did not leave New thread ${JSON.stringify(after)}`);
 
-    // The New project step: its Back and Create project are in view, above the bottom bar.
+    // Decision 0049 (Pillar 5.2): New project step opens inside the BottomSheet with Back and Create project (no competing submit button).
     await openScreen({ url: `?mock=1&hosts=2&new`, ready: "!!document.querySelector('.m-new .m-ppick')" }, 390, 844);
-    await tapCenter(".m-new .m-ppick", "!!document.querySelector('.m-new .pli.new')");
-    await tapCenter(".m-new .pli.new", "!!document.querySelector('.m-new .pform input')");
+    await tapCenter(".m-new .m-ppick", "!!document.querySelector('.m-psheet .pli.new')");
+    await tapCenter(".m-psheet .pli.new", "!!document.querySelector('.m-psheet .pform input')");
     await settle();
-    const step = await evaluate(`(() => { const bar = document.querySelector('.m-new .m-abar').getBoundingClientRect(), body = document.querySelector('.m-nbody').getBoundingClientRect(); return [...document.querySelectorAll('.m-new .pform button')].filter((b) => /^(Back|Create project)$/.test(b.textContent.trim())).map((b) => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(bar.top), seen: r.top >= body.top - 0.5 && r.bottom <= Math.min(bar.top, body.bottom) + 0.5 }; }); })()`);
-    check(step.length === 2 && step.every((b) => b.seen), `round 3 New project step phone: its own buttons are not whole above the bottom bar ${JSON.stringify(step)}`);
+    const step = await evaluate(`(() => { const sh = document.querySelector('.m-psheet').getBoundingClientRect(); return [...document.querySelectorAll('.m-psheet .pform button')].filter((b) => /^(Back|Create project)$/.test(b.textContent.trim())).map((b) => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), top: Math.round(r.top), bottom: Math.round(r.bottom), seen: r.top >= sh.top - 0.5 && r.bottom <= Math.min(innerHeight, sh.bottom) + 0.5 }; }); })()`);
+    check(step.length === 2 && step.every((b) => b.seen), `round 3 New project step phone: its own buttons are not whole in the sheet ${JSON.stringify(step)}`);
 
     // Hand over to an offline host: the reason once (under Host), and the buttons as wide as the sheet.
     await openScreen({ url: `?mock=1&hosts=2&open=t_effect`, sheet: "handover" }, 390, 844);
@@ -7539,8 +7571,8 @@ try {
   const page = (sub) => (phone ? `?mock=rail&hosts=2&settings=hosts/${sub}` : `?mock=rail&hosts=2&dialog=settings&page=hosts/${sub}`);
   const PREV = `(() => { const m = document.querySelector('.hmprev .hmark'); return m ? { glyph: m.dataset.glyph, text: m.textContent, color: getComputedStyle(m).color, desc: m.closest('.sr')?.querySelector('.sr-d')?.textContent ?? '' } : null; })()`;
   const sent = () => evaluate(`${COMMANDS("front.hostMark")}.map((c) => c.args)`);
-  // 1. Automatic.
-  await go(page("host-b"), "!!document.querySelector('.hmprev .hmark')");
+  // 1. Automatic (Decision 0049 Pillar 5.1: Mark lives on the host's About tab).
+  await go(page("host-b/about"), "!!document.querySelector('.hmprev .hmark')");
   const a = await evaluate(PREV);
   check(a?.glyph === "server" && /^Automatic: a server/.test(a.desc) && (await evaluate(`document.querySelector('.hmicon .ig.auto')?.getAttribute('aria-checked')`)) === "true", `${ctx}: the automatic mark (${JSON.stringify(a)})`);
   if (phone) check(await evaluate(`[...document.querySelectorAll('.hmicon .ig, .swatches .sw')].every((b) => b.getBoundingClientRect().height >= 44)`), `${ctx}: a mark control under 44 px on the phone`);
@@ -7576,7 +7608,7 @@ try {
   // V0.208: what an agent set shows "Set by agent" on that field until the owner changes it; a run starts from the page.
   const byAgent = encodeURIComponent(JSON.stringify({ [ID]: { icon: "cloud", color: "rose", by: { icon: "agent", color: "agent" } } }));
   // V0.settings-ia: a mark that is set folds its group; the header shows the mark and who set it, and the owner opens it.
-  await go(`${page("host-b")}&hostMarks=${byAgent}`, `!!document.querySelector('section[aria-label="Mark"] .sg-fb')`);
+  await go(`${page("host-b/about")}&hostMarks=${byAgent}`, `!!document.querySelector('section[aria-label="Mark"] .sg-fb')`);
   const folded = await evaluate(`({ shut: document.querySelector('section[aria-label="Mark"] .sg-fb')?.getAttribute('aria-expanded'), sum: document.querySelector('section[aria-label="Mark"] .sg-sum')?.textContent.trim() ?? '', mark: !!document.querySelector('section[aria-label="Mark"] .sg-sum .hmark') })`);
   check(folded.shut === "false" && folded.sum === "Set by an agent" && folded.mark, `${ctx}: a set mark's group is not folded with the mark and who set it (${JSON.stringify(folded)})`);
   await evaluate(unfold("Mark"));
@@ -7591,14 +7623,14 @@ try {
   const offRow = await evaluate(`({ off: document.querySelector('.psetup .btn')?.disabled, row: document.querySelector('.psetup')?.textContent })`);
   check(offRow.off === true && offRow.row.includes("Needs the host online."), `${ctx}: no run on an offline host (${JSON.stringify(offRow)})`);
   await shot(`host-mark-agent-${phone ? "phone" : "desktop"}.png`);
-  await go(page("lab"), "!!document.querySelector('.psetup .btn')");
+  await go(page("lab/about"), "!!document.querySelector('.psetup .btn')");
   await evaluate(`document.querySelector('.psetup .btn').click()`);
   await waitFor(`document.querySelector('.psetup .btn')?.textContent === 'Run again'`, { soft: true });
   const run = await evaluate(`({ sent: ${COMMANDS("host.setupRun")}.length, button: document.querySelector('.psetup .btn')?.textContent, row: document.querySelector('.psetup')?.textContent })`);
   check(run.sent === 1 && run.button === "Run again" && run.row.includes("an agent filled in what you had not set"), `${ctx}: Set up automatically (${JSON.stringify(run)})`);
   if (phone) check(await evaluate(`document.querySelector('.psetup .btn').getBoundingClientRect().height >= 44`), `${ctx}: the setup button under 44 px on the phone`);
   // 4. old-nuc has no install id.
-  await go(page("old-nuc"), "!!document.querySelector('.hmprev, .sr .hmark')");
+  await go(page("old-nuc/about"), "!!document.querySelector('.hmprev, .sr .hmark')");
   const n = await evaluate(`({ grid: !!document.querySelector('.hmicon'), text: [...document.querySelectorAll('.sr-d')].map((e) => e.textContent).find((t) => t.includes('has no ID')) ?? '' })`);
   check(!n.grid && /cannot be set until its next update/.test(n.text), `${ctx}: a host without an id (${JSON.stringify(n)})`);
 } catch (e) {
@@ -7873,9 +7905,9 @@ try {
   const one = await evaluate(`({ conn: document.querySelector(${JSON.stringify(phone ? ".m-conn .ell" : ".rail .foot .hn")})?.textContent ?? null, marks: document.querySelectorAll('${L} [data-id] .hmark').length })`);
   // V0.calm-chrome: the phone's header says the connection only while it is not live (normal is not news)
   check(one.conn === (phone ? null : "Connected") && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
-  await go(phone ? "?mock=rail&settings=devices" : "?mock=rail&dialog=settings&page=devices", "!!document.querySelector('.sr.front')"); // V0.settings-ia: on Sign-in
+  await go(phone ? "?mock=rail&settings=device" : "?mock=rail&dialog=settings&page=device", "!!document.querySelector('.sr.front')"); // Decision 0049 (Pillar 5.1): on This device
   const front = await evaluate(`document.querySelector('.sr.front')?.textContent ?? ''`);
-  check(/Connected through\s*desk/.test(front), `${ctx}: Sign-in (${JSON.stringify(front)})`);
+  check(/Connected through\s*desk/.test(front), `${ctx}: This device (${JSON.stringify(front)})`);
 } catch (e) {
   failures.push(`${ctx}: ${e.message}`);
 }
@@ -9111,44 +9143,38 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
     check(mem.text?.startsWith("· Differs: Priority (High).") && mem.link === "Use Acme's", `${ctx}: group member differences (${JSON.stringify(mem)})`);
     check(mem.overflow <= 1, `${ctx}: Group page members overflow horizontally (${mem.overflow}px)`);
 
-    // 3. ProjectEditor, one way to inherit (V0.multi-project-scope): `p_web` in `Acme` sets Priority itself. Each
-    // setting shows its value with its control and says where it comes from; no Override step.
-    await evaluate(`(() => { try { localStorage.removeItem("fyr.settingsFold"); } catch {} return true; })()`);
+    // 3. ProjectEditor (Decision 0049 Pillar 5.1): 4 flat tabs (General, Agents & Policy, Playbook, Schedule & Lifecycle).
+    // `p_web` in `Acme` sets Priority itself; each tab shows its unfolded groups directly with inheritance sources and no Override step.
     await openPage("projects/p_web", `!!document.querySelector('${root} .pgrp-diff')`);
-    // V0.project-settings-summary: shut, every section of the page is one row of one card, with what applies and where
-    // it comes from; nothing but Delete shows a control until a row is pressed.
-    const rows = await evaluate(`(() => {
+    const gen = await evaluate(`(() => {
       const r = document.querySelector(${JSON.stringify(root)});
-      const shut = [...r.querySelectorAll('.pedit > .sg.fold.row')].map((s) => ({ t: s.querySelector('.sg-t')?.textContent.trim(), shut: s.classList.contains("shut"), v: s.querySelector('.sg-rval')?.textContent.trim(), src: s.querySelector('.sg-rsrc')?.textContent.trim() ?? "" }));
-      const seg = [...r.querySelectorAll('.pedit [role=radiogroup]')].filter((x) => x.getBoundingClientRect().height > 0).length;
-      return { shut, seg, overflow: document.documentElement.scrollWidth - innerWidth };
-    })()`);
-    const row = (t) => rows.shut.find((x) => x.t === t);
-    check(rows.shut.length >= 8 && rows.shut.every((x) => x.shut) && !rows.seg, `${ctx}: the project page opens with its sections shut to rows (${JSON.stringify(rows)})`);
-    check(row("Priority")?.v === "High" && row("Priority")?.src === "Set here" && row("Quiet hours")?.src === "From Acme" && row("Group")?.v === "Acme" && row("Group")?.src === "1 setting differs from Acme" /* one host: the section is titled Group */, `${ctx}: a shut row says what applies and where it comes from (${JSON.stringify(rows.shut)})`);
-    check(rows.overflow <= 1, `${ctx}: the shut project page overflows (${rows.overflow}px)`);
-    if (w !== 360) await shot(`project-summary-${front}.png`);
-    await evaluate(unfold("Group and hosts", "New threads", "Without asking", "Priority", "Quiet hours"));
-    await settle();
-    const ed = await evaluate(`(() => {
-      const r = document.querySelector(${JSON.stringify(root)});
+      const tabs = [...r.querySelectorAll('.pedit .set-tabs [role=tab]')].map((x) => x.textContent.replace(/\\d+$/, '').trim());
+      const groups = [...r.querySelectorAll('.pedit .set-tabpanel > .sg > .sg-h .sg-t')].map((x) => x.textContent.trim());
       const diff = r.querySelector('.pgrp-diff')?.textContent?.trim();
+      const editLink = r.querySelector('.pgrp-edit')?.textContent?.trim();
+      return { tabs, groups, diff, editLink, overflow: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    check(gen.tabs.join("|") === "General|Agents & Policy|Playbook|Schedule & Lifecycle" && gen.groups.join("|") === "Identity|Folder|Group|Show on this device", `${ctx}: General tab (${JSON.stringify(gen)})`);
+    check(gen.diff === "1 setting differs from Acme." && gen.editLink === "Edit Acme ›", `${ctx}: differing-settings line or Edit group link (${JSON.stringify(gen)})`);
+    check(gen.overflow <= 1, `${ctx}: General tab overflows (${gen.overflow}px)`);
+    if (w !== 360) await shot(`project-summary-${front}.png`);
+
+    // Agents & Policy tab: Providers summary, Priority (Set here), Without asking (From Acme), Auto-merge.
+    await evaluate(`[...document.querySelectorAll(${JSON.stringify(root)} + ' .pedit .set-tabs [role=tab]')].find((b) => /Agents & Policy/.test(b.textContent))?.click()`);
+    await waitFor(`!!document.querySelector(${JSON.stringify(root)} + ' .pgrp-inh')`, { what: "Agents & Policy tab" });
+    await settle();
+    const ag = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
       const from = [...r.querySelectorAll('.psrc:not(.here)')].map((x) => x.textContent.trim());
       const here = [...r.querySelectorAll('.psrc.here')].map((x) => x.textContent.trim());
       const prov = r.querySelector('.pgrp-inh .sr-d')?.textContent?.trim();
       const setBtn = r.querySelector('.pgrp-set')?.textContent?.trim();
       const override = [...r.querySelectorAll('button')].some((b) => b.textContent.trim() === "Override");
-      const editLink = r.querySelector('.pgrp-edit')?.textContent?.trim();
-      const hasQuietNow = !!r.querySelector('.qnow');
-      const overflow = document.documentElement.scrollWidth - innerWidth;
-      return { diff, from, here, prov, setBtn, override, editLink, hasQuietNow, overflow };
+      return { from, here, prov, setBtn, override, overflow: document.documentElement.scrollWidth - innerWidth };
     })()`);
-    check(ed.diff === "1 setting differs from Acme.", `${ctx}: differing-settings line mismatch (${JSON.stringify(ed)})`);
-    check(ed.editLink === "Edit Acme ›", `${ctx}: Edit group link mismatch (${JSON.stringify(ed)})`);
-    check(ed.from.length === 3 && ed.from.every((s) => s === "From Acme.") && ed.here.length === 1 && ed.here[0] === "Set here. Use Acme's", `${ctx}: each setting says where it comes from (${JSON.stringify(ed)})`);
-    check(ed.prov?.startsWith("From Acme:") && ed.setBtn === "Set for this project" && !ed.override, `${ctx}: Providers summary, Set for this project, no Override (${JSON.stringify(ed)})`);
-    check(ed.hasQuietNow, `${ctx}: per-project QuietNow must stay accessible with inherited Quiet hours`);
-    check(ed.overflow <= 1, `${ctx}: ProjectEditor overflows horizontally (${ed.overflow}px)`);
+    check(ag.from.length === 2 && ag.from.every((s) => s === "From Acme.") && ag.here.length === 1 && ag.here[0] === "Set here. Use Acme's", `${ctx}: Agents & Policy sources (${JSON.stringify(ag)})`);
+    check(ag.prov?.startsWith("From Acme:") && ag.setBtn === "Set for this project" && !ag.override, `${ctx}: Providers summary, Set for this project, no Override (${JSON.stringify(ag)})`);
+    check(ag.overflow <= 1, `${ctx}: Agents & Policy overflows (${ag.overflow}px)`);
     if (w !== 360) await shot(`project-groups-editor-${front}.png`);
 
     // A press on the option already on sends nothing: it would fork the setting from its group with no visible change.
@@ -9158,12 +9184,22 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
     const sent = await evaluate(`(window.__fyrCommands ?? []).slice(${before}).filter((c) => c.action === "project.update" || c.action === "front.projectShared")`);
     check(sent.length === 0, `${ctx}: a press on the option already on sent ${JSON.stringify(sent)}`);
 
-    // "Use all of Acme's" sends project.update with reset: "all".
+    // Schedule & Lifecycle tab: Quiet hours (From Acme) with QuietNow still accessible.
+    await evaluate(`[...document.querySelectorAll(${JSON.stringify(root)} + ' .pedit .set-tabs [role=tab]')].find((b) => /Schedule & Lifecycle/.test(b.textContent))?.click()`);
+    await waitFor(`!!document.querySelector(${JSON.stringify(root)} + ' .qnow')`, { what: "Schedule & Lifecycle tab" });
+    const lc = await evaluate(`(() => {
+      const r = document.querySelector(${JSON.stringify(root)});
+      return { from: [...r.querySelectorAll('.psrc:not(.here)')].map((x) => x.textContent.trim()), hasQuietNow: !!r.querySelector('.qnow'), overflow: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    check(lc.hasQuietNow && lc.from.includes("From Acme.") && lc.overflow <= 1, `${ctx}: Schedule & Lifecycle tab (${JSON.stringify(lc)})`);
+
+    // "Use all of Acme's" on General tab sends project.update with reset: "all".
+    await evaluate(`[...document.querySelectorAll(${JSON.stringify(root)} + ' .pedit .set-tabs [role=tab]')].find((b) => /General/.test(b.textContent))?.click()`);
+    await waitFor(`!!document.querySelector(${JSON.stringify(root)} + ' .pgrp-rstall')`, { what: "General tab reset all" });
     await evaluate(`document.querySelector(${JSON.stringify(root)} + ' .pgrp-rstall').click()`);
     await waitFor(`!document.querySelector(${JSON.stringify(root)} + ' .pgrp-diff')`, { what: "differs line cleared after reset all" });
     const resetCmd = await evaluate(`(window.__fyrCommands ?? []).find((c) => c.action === 'project.update' && c.args?.reset === 'all')`);
     check(!!resetCmd, `${ctx}: Use all of Acme's did not send reset: "all"`);
-    await evaluate(`(() => { try { localStorage.removeItem("fyr.settingsFold"); } catch {} return true; })()`);
 
     // 4. New Project step shows optional Group selector defaulting to None.
     await openPage("projects/new", `!!document.querySelector('${root} .pform select[aria-label="Group"]')`);
@@ -9173,16 +9209,17 @@ for (const [front, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844], ["pho
     })()`);
     check(newProj.value === "" && newProj.opts.includes("None") && newProj.opts.includes("Personal") && newProj.opts.includes("Acme"), `${ctx}: New Project group selector mismatch (${JSON.stringify(newProj)})`);
 
-    // 5. ProviderPage shows "Groups and projects" with group switches above individual project switches.
-    await openPage("providers/claude", `!!document.querySelector('${root} button[aria-label="Offer to group Personal"]')`);
+    // 5. Decision 0049 (Pillar 5.1): ProviderPage shows read-only "Projects & Groups" summary with links (no mutable switch matrix).
+    await openPage("providers/claude", `!!document.querySelector('${root} section[aria-label="Projects & Groups"]')`);
     const prov = await evaluate(`(() => {
       const r = document.querySelector(${JSON.stringify(root)});
-      const hasTitle = [...r.querySelectorAll('.sg-t')].some((x) => x.textContent?.trim() === "Groups and projects");
-      const subs = [...r.querySelectorAll('.sg-sub')].map((x) => x.textContent?.trim());
+      const sec = r.querySelector('section[aria-label="Projects & Groups"]');
+      const switches = sec ? sec.querySelectorAll('[role=switch]').length : -1;
+      const links = sec ? [...sec.querySelectorAll('button')].map((b) => b.textContent?.trim()) : [];
       const overflow = document.documentElement.scrollWidth - innerWidth;
-      return { hasTitle, subs, overflow };
+      return { hasSec: !!sec, switches, links, overflow };
     })()`);
-    check(prov.hasTitle && prov.subs.includes("Groups") && prov.subs.includes("Projects"), `${ctx}: ProviderPage missing Groups and projects section (${JSON.stringify(prov)})`);
+    check(prov.hasSec && prov.switches === 0 && prov.links.some((l) => /Personal/.test(l)) && prov.links.some((l) => /Projects/.test(l)), `${ctx}: ProviderPage read-only Projects & Groups summary (${JSON.stringify(prov)})`);
     check(prov.overflow <= 1, `${ctx}: ProviderPage overflows horizontally (${prov.overflow}px)`);
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
@@ -9585,6 +9622,71 @@ section("V0.ux-shell-routing-scope", async ({ send, evaluate, waitFor, settle, n
     check(phBd.sfb && phBd.hosts >= 2 && phBd.lens && phBd.overflow <= 1, `V0.ux-shell-routing-scope phone Changes ScopeFilterBar: ${JSON.stringify(phBd)}`);
   } catch (e) {
     failures.push(`V0.ux-shell-routing-scope: ${e.message}`);
+  }
+});
+
+// Decision 0049 (Wave B, Pillar 5): Consolidated 6-page Settings IA, 4-tab Host & Project views,
+// legacy deep-link redirects, Phone projects/<id> routed inside Settings (no MProject), and flat NewThreadFormView.
+section("V0.ux-settings-ia-and-new-thread", async (h) => {
+  const { send, evaluate, waitFor, settle, navigate, openScreen } = h;
+  try {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+
+    // 1. Legacy URL redirects map transparently to their 4-tab Host destinations.
+    for (const [legacy, wantTab, wantSel] of [
+      ["setup/desk", "Overview & Setup", ".setup-step"],
+      ["automation/desk", "Updates & Automation", 'section[aria-label="Updates"] [role=switch]'],
+      ["hosts/desk/leftovers", "Load & Diagnostics", 'section[aria-label="Load"]'],
+    ]) {
+      await navigate(`${origin}/?mock=rail&hosts=2&leftovers=1&dialog=settings&page=${legacy}`, `!!document.querySelector('.setpane ${wantSel}')`);
+      const got = await evaluate(`({ tab: document.querySelector('.setpane .set-tabs [role=tab][aria-selected=true]')?.textContent?.trim(), has: !!document.querySelector('.setpane ${wantSel}') })`);
+      check(got.tab === wantTab && got.has, `V0.ux-settings-ia-and-new-thread legacy ${legacy}: ${JSON.stringify(got)}`);
+    }
+
+    // 2. Host 4-tab view covers Overview & Setup, Updates & Automation, Load & Diagnostics, About.
+    await navigate(`${origin}/?mock=rail&hosts=2&dialog=settings&page=hosts/desk`, "!!document.querySelector('.setpane .set-tabs [role=tab]')");
+    const hostTabs = await evaluate(`[...document.querySelectorAll('.setpane .set-tabs [role=tab]')].map((b) => b.textContent.trim())`);
+    check(hostTabs.join("|") === "Overview & Setup|Updates & Automation|Load & Diagnostics|About", `V0.ux-settings-ia-and-new-thread host tabs: ${JSON.stringify(hostTabs)}`);
+
+    // 3. Flat NewThreadFormView: Folder tucked in More with project chosen, promoted when No project chosen, no competing submit button.
+    await navigate(`${origin}/?mock=rail&hosts=2&dialog=new`, "!!document.querySelector('.dlg .ppick')");
+    const ntInit = await evaluate(`({
+      busy: !!document.querySelector('.dlg[data-fyr-busy], .dlg [data-fyr-busy]'),
+      moreClosed: !document.querySelector('.dlg .ntmore')?.open,
+      folderInMore: !!document.querySelector('.dlg .ntmore .fline'),
+      quota: !!document.querySelector('.dlg .qp, .dlg .qlist'),
+    })`);
+    check(ntInit.busy && ntInit.moreClosed && ntInit.folderInMore && ntInit.quota, `V0.ux-settings-ia-and-new-thread desktop NewThreadFormView init: ${JSON.stringify(ntInit)}`);
+    await evaluate(`document.querySelector('.dlg .ppick').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .nt-pop .pli.new')`);
+    await evaluate(`document.querySelector('.lcpop .nt-pop .pli.new').click()`);
+    await waitFor(`!!document.querySelector('.pform input')`);
+    const npBtns = await evaluate(`[...document.querySelectorAll('.pform button')].map((b) => b.textContent.trim())`);
+    check(npBtns.includes("Create project") && !npBtns.some((t) => /Create project and start/.test(t)), `V0.ux-settings-ia-and-new-thread desktop NewProjectStep buttons: ${JSON.stringify(npBtns)}`);
+
+    // 4. Phone: ?project=p_fyr routes inside .m-settings (no .m-project) with multi-host context, and flat NewThreadFormView has quota + Folder in More.
+    await openScreen({ url: "?mock=rail&hosts=2&project=p_fyr", ready: "!!document.querySelector('.m-settings .pedit .set-tabs')" }, 390, 844);
+    const phProj = await evaluate(`({
+      inSettings: !!document.querySelector('.m-settings .pedit'),
+      noMProject: !document.querySelector('.m-project'),
+      tabs: [...document.querySelectorAll('.m-settings .pedit .set-tabs [role=tab]')].map((b) => b.textContent.trim()),
+      hostRow: document.querySelector('.m-settings .pedit .hostrow .hchip .mono')?.textContent ?? '',
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    })`);
+    check(phProj.inSettings && phProj.noMProject && phProj.tabs.join("|") === "General|Agents & Policy|Playbook|Schedule & Lifecycle" && phProj.hostRow === "desk" && phProj.overflow <= 1, `V0.ux-settings-ia-and-new-thread phone project in Settings: ${JSON.stringify(phProj)}`);
+
+    await openScreen({ url: "?mock=rail&hosts=2&new", ready: "!!document.querySelector('.m-new .m-ppick')" }, 390, 844);
+    const phNew = await evaluate(`({
+      busy: !!document.querySelector('.m-new[data-fyr-busy]'),
+      moreClosed: !document.querySelector('.m-new .ntmore')?.open,
+      folderInMore: !!document.querySelector('.m-new .ntmore .m-fline'),
+      quota: !!document.querySelector('.m-new .qp, .m-new .qlist'),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    })`);
+    check(phNew.busy && phNew.moreClosed && phNew.folderInMore && phNew.quota && phNew.overflow <= 1, `V0.ux-settings-ia-and-new-thread phone NewThreadFormView: ${JSON.stringify(phNew)}`);
+  } catch (e) {
+    failures.push(`V0.ux-settings-ia-and-new-thread: ${e.message}`);
   }
 });
 

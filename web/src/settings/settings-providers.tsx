@@ -4,8 +4,9 @@
 import { subKey } from "./settings-types.ts";
 import { activeTabId, type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
+import { Disclosure } from "../ui/index.ts";
 import { groupLine, readOnlyNote } from "../host-settings.ts";
 import { quotaFor } from "../quota.ts";
 import { QuotaLine, useQuotas } from "../quota-ui.tsx";
@@ -14,7 +15,7 @@ import { removeProviderAsk } from "../confirm.ts";
 import { useAsk } from "../confirm-ui.tsx";
 import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions, type Option, type SystemAgentChoice } from "../system-agents.ts";
 import { type PageRef } from "./settings-nav.ts";
-import { Empty, Group, LoadError, Row, SetContext, Skeleton, Switch, useSet } from "./settings-rows.tsx";
+import { Empty, Group, LoadError, Row, SetContext, Skeleton, useSet } from "./settings-rows.tsx";
 import { importable, kindLabel, listLine, withCurrent, removeLine, STATUS_TEXT, usageLine, type ProviderDTO } from "../providers.ts";
 import { groupMembersWord } from "../project-groups.ts";
 import { type Run, type Data, type AllSettings } from "./settings-load.ts";
@@ -214,6 +215,7 @@ function Select({ label, value, options, disabled, onPick }: { label: string; va
 function SystemAgents({ d }: { d: Data }) {
   const [err, setErr] = useState<{ row: string; text: string } | null>(null);
   const [pending, setPending] = useState<Record<string, SystemAgentChoice | null>>({});
+  const [jobsOpen, setJobsOpen] = useState<boolean | null>(null);
   const v = d.sa;
   const set = async (row: string, job: string, c: SystemAgentChoice | null) => {
     setPending((x) => ({ ...x, [row]: c }));
@@ -235,8 +237,8 @@ function SystemAgents({ d }: { d: Data }) {
   const defBusy = "" in pending;
   const def = (defBusy ? pending[""] : v.default) ?? {};
   const sum = jobsSummary(v);
+  const perJobOpen = (jobsOpen ?? v.jobs.some((j) => j.override)) || sum.bad;
   return (
-    <>
     <Group class="sacalls" title="Fyr's own calls" label="Fyr's own calls" foot="The model calls Fyr makes itself: thread titles, project setup and the like." how="A job that cannot run fails and says why; it never moves to a bigger model.">
       <Row
         title="Every job"
@@ -251,48 +253,81 @@ function SystemAgents({ d }: { d: Data }) {
           </>
         }
       />
+      <div class="sr col sajobs-wrap">
+        <Disclosure
+          variant="row"
+          open={perJobOpen}
+          onToggle={setJobsOpen}
+          summary={
+            <span class="sajobs-sum">
+              <span>Per job</span>
+              <span class={`sg-sum${sum.bad ? " bad" : ""}`}>{sum.text}</span>
+            </span>
+          }
+        >
+          <div class="sajobs-list">
+            {v.jobs.map((j) => {
+              const line = jobLine(v, j);
+              const busy = j.id in pending;
+              const pend = pending[j.id];
+              const effOverride = busy ? pend !== null : j.override;
+              const effChoice = busy ? (pend ?? {}) : j.choice;
+              const own = effChoice.profile ?? def.profile ?? "";
+              const showModel = busy ? pend !== null : jobShowsModel(j);
+              return (
+                <Row
+                  key={j.id}
+                  title={
+                    <>
+                      {j.name}
+                      {/* the amber chip of a counted row (settings-nav.ts settingsCounts); an offline host's is not counted */}
+                      {line.error && d.host.online && <span class="pst needs-login inl-p">Cannot run</span>}
+                    </>
+                  }
+                  desc={line.error ? undefined : line.text}
+                  error={rowErr(j.id) ?? (line.error ? line.text : null)}
+                  stack
+                  class={`sajob${showModel ? " two" : ""}`}
+                  end={
+                    <>
+                      <Select label={j.name} value={effOverride ? (effChoice.profile ?? "") : "="} options={jobProviderOptions(v, j)} disabled={busy} onPick={(x) => void set(j.id, j.id, x === "=" ? null : { profile: x })} />
+                      {showModel && <Select label="Model" value={effChoice.model ?? ""} options={withCurrent(modelOptions(v, own), effChoice.model)} disabled={busy} onPick={(x) => void set(j.id, j.id, { profile: effChoice.profile, model: x })} />}
+                    </>
+                  }
+                />
+              );
+            })}
+          </div>
+        </Disclosure>
+      </div>
     </Group>
-    {/* The jobs follow the default unless one is given its own, so they are folded with that in the header; a job
-        with its own, and one that cannot run (it is counted, and fixed on its row), open the group. */}
-    <Group class="sajobs" title="Per job" label="Per job" fold={{ id: `${d.host.name}:sajobs`, open: v.jobs.some((j) => j.override), force: sum.bad, bad: sum.bad, summary: sum.text }}>
-      {v.jobs.map((j) => {
-        const line = jobLine(v, j);
-        const busy = j.id in pending;
-        const pend = pending[j.id];
-        const effOverride = busy ? pend !== null : j.override;
-        const effChoice = busy ? (pend ?? {}) : j.choice;
-        const own = effChoice.profile ?? def.profile ?? "";
-        const showModel = busy ? pend !== null : jobShowsModel(j);
-        return (
-          <Row
-            key={j.id}
-            title={
-              <>
-                {j.name}
-                {/* the amber chip of a counted row (settings-nav.ts settingsCounts); an offline host's is not counted */}
-                {line.error && d.host.online && <span class="pst needs-login inl-p">Cannot run</span>}
-              </>
-            }
-            desc={line.error ? undefined : line.text}
-            error={rowErr(j.id) ?? (line.error ? line.text : null)}
-            stack
-            class={`sajob${showModel ? " two" : ""}`}
-            end={
-              <>
-                <Select label={j.name} value={effOverride ? (effChoice.profile ?? "") : "="} options={jobProviderOptions(v, j)} disabled={busy} onPick={(x) => void set(j.id, j.id, x === "=" ? null : { profile: x })} />
-                {showModel && <Select label="Model" value={effChoice.model ?? ""} options={withCurrent(modelOptions(v, own), effChoice.model)} disabled={busy} onPick={(x) => void set(j.id, j.id, { profile: effChoice.profile, model: x })} />}
-              </>
-            }
-          />
-        );
-      })}
-    </Group>
-    </>
   );
 }
 
-/** A provider's page: what blocks it first (a login, a key), its models, its usage, Remove last. */
-export function ProviderPage({ p, host, groups = [], projects, run, refresh, now, clockKnown, onRemoved }: { p: ProviderDTO; host: string; groups?: { id: string; name: string; count: number }[]; projects: { id: string; name: string }[]; run: Run; refresh(): Promise<string | null>; now: number; clockKnown: boolean; onRemoved(): void }) {
+/** A provider's page: what blocks it first (a login, a key), its models, read-only policy summary, MCP, quota, Remove last. */
+export function ProviderPage({
+  p,
+  host,
+  groups = [],
+  projects,
+  run,
+  refresh,
+  now,
+  clockKnown,
+  go,
+  onRemoved,
+}: {
+  p: ProviderDTO;
+  host: string;
+  groups?: { id: string; name: string; count: number; usesProvider?: boolean }[];
+  projects: { id: string; name: string; usesProvider?: boolean }[];
+  run: Run;
+  refresh(): Promise<string | null>;
+  now: number;
+  clockKnown: boolean;
+  go(r: PageRef): void;
+  onRemoved(): void;
+}) {
   const quota = quotaFor(useQuotas(), p.id, host || undefined);
   const ask = useAsk();
   const env = useSet();
@@ -308,7 +343,7 @@ export function ProviderPage({ p, host, groups = [], projects, run, refresh, now
         <LoginGroup p={p} run={run} />
       )}
       <ModelsGroup p={p} run={run} refresh={refresh} now={now} clockKnown={clockKnown} />
-      <ProjectsGroup p={p} groups={groups} projects={projects} run={run} />
+      <ProjectsSummaryGroup p={p} groups={groups} projects={projects} run={run} go={go} />
       <McpGroup p={p} run={run} now={now} />
       <Group title="Quota" class="usage">
         <Row title={quota ? <QuotaLine q={quota} name={p.name} bare /> : "No reading yet"} desc={usageLine(p)} />
@@ -345,80 +380,87 @@ export function ProviderPage({ p, host, groups = [], projects, run, refresh, now
   );
 }
 
-// V0.provider-projects, Decision 0047: an optional limit of the provider to groups and/or projects on its host.
-// None picked is every project.
-function ProjectsGroup({ p, groups, projects, run }: { p: ProviderDTO; groups: { id: string; name: string; count: number }[]; projects: { id: string; name: string }[]; run: Run }) {
+// Decision 0049 (Pillar 5.1): single authoritative home for provider-to-project/group policy is Projects & Groups.
+// ProviderPage shows a read-only summary + links to Projects/Groups rather than duplicating mutable switch matrices.
+function ProjectsSummaryGroup({
+  p,
+  groups,
+  projects,
+  run,
+  go,
+}: {
+  p: ProviderDTO;
+  groups: { id: string; name: string; count: number; usesProvider?: boolean }[];
+  projects: { id: string; name: string; usesProvider?: boolean }[];
+  run: Run;
+  go(r: PageRef): void;
+}) {
   const env = useSet();
+  const [clearing, setClearing] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ groups: string[]; projects: string[] } | null>(null);
-  useEffect(() => setPending(null), [p.groups, p.projects]);
-  const onGroups = pending?.groups ?? p.groups ?? [];
-  const onProjects = pending?.projects ?? p.projects ?? [];
-  const save = async (nextGroups: string[], nextProjects: string[]) => {
-    setPending({ groups: nextGroups, projects: nextProjects });
+  const limitGroups = p.groups ?? [];
+  const limitProjects = p.projects ?? [];
+  const limited = limitGroups.length > 0 || limitProjects.length > 0;
+  const linkedGroups = groups.filter((g) => g.usesProvider || limitGroups.includes(g.id));
+  const linkedProjects = projects.filter((x) => x.usesProvider || limitProjects.includes(x.id));
+  const goneGroups = limitGroups.filter((id) => !groups.some((x) => x.id === id));
+  const goneProjects = limitProjects.filter((id) => !projects.some((x) => x.id === id));
+  const scopeText = limited
+    ? `Limited on this provider to ${[...linkedGroups.map((g) => g.name), ...goneGroups, ...linkedProjects.map((x) => x.name), ...goneProjects].join(", ")}.`
+    : "Available to all projects and groups on this host unless restricted in their policy.";
+
+  const clearLimit = async () => {
+    setClearing(true);
     setErr(null);
     try {
-      const e = await run("provider.update", { id: p.id, groups: nextGroups, projects: nextProjects });
-      setErr(e);
+      setErr(await run("provider.update", { id: p.id, groups: [], projects: [] }));
     } finally {
-      setPending(null);
+      setClearing(false);
     }
   };
-  // A deleted group or project that is gone stays listed (by id) so the owner can take it off.
-  const goneGroups = onGroups.filter((id) => !groups.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (removed)`, count: 0 }));
-  const goneProjects = onProjects.filter((id) => !projects.some((x) => x.id === id)).map((id) => ({ id, name: `${id} (not on this host)` }));
-  const allGroups = [...groups, ...goneGroups];
-  const allProjects = [...projects, ...goneProjects];
-  const limited = onGroups.length > 0 || onProjects.length > 0;
+
   return (
     <Group
-      title="Groups and projects"
-      foot={limited ? "Offered only to the groups and projects switched on." : "Offered to every project; switch groups or projects on to limit it to them."}
+      title="Projects & Groups"
+      label="Projects & Groups"
+      foot="Provider policies (primary, fallback, and strict rules) are managed per group or project under Projects."
     >
-      {allGroups.length > 0 && (
-        <>
-          <div class="sg-sub">Groups</div>
-          {allGroups.map((g) => (
-            <Row
-              key={g.id}
-              label
-              title={g.name}
-              desc={g.count ? groupMembersWord(g.count) : undefined}
-              error={err}
-              end={
-                <Switch
-                  on={onGroups.includes(g.id)}
-                  label={`Offer to group ${g.name}`}
-                  disabled={env.readOnly || pending !== null}
-                  onChange={(v) => void save(v ? [...onGroups, g.id] : onGroups.filter((y) => y !== g.id), onProjects)}
-                />
-              }
-            />
-          ))}
-        </>
-      )}
-      {allProjects.length > 0 && (
-        <>
-          {allGroups.length > 0 && <div class="sg-sub">Projects</div>}
-          {allProjects.map((x) => (
-            <Row
-              key={x.id}
-              label
-              title={x.name}
-              error={err}
-              end={
-                <Switch
-                  on={onProjects.includes(x.id)}
-                  label={`Offer to ${x.name}`}
-                  disabled={env.readOnly || pending !== null}
-                  onChange={(v) => void save(onGroups, v ? [...onProjects, x.id] : onProjects.filter((y) => y !== x.id))}
-                />
-              }
-            />
-          ))}
-        </>
-      )}
-      {!allGroups.length && !allProjects.length && <Row desc="No groups or projects on this host." />}
+      <Row
+        title="Availability"
+        desc={scopeText}
+        error={err}
+        end={
+          limited ? (
+            <button type="button" class="btn sm" disabled={env.readOnly || clearing} onClick={() => void clearLimit()}>
+              {clearing ? "Clearing…" : "Allow all"}
+            </button>
+          ) : undefined
+        }
+      />
+      {linkedGroups.map((g) => (
+        <Row
+          key={`g:${g.id}`}
+          onClick={() => go({ page: "projects", sub: `group/${g.id}` })}
+          title={g.name}
+          desc={[g.count ? groupMembersWord(g.count) : "Group", limitGroups.includes(g.id) ? "provider limit" : "in group policy"].join(" · ")}
+          end={<span class="chev">›</span>}
+        />
+      ))}
+      {linkedProjects.map((x) => (
+        <Row
+          key={`p:${x.id}`}
+          onClick={() => go({ page: "projects", sub: x.id, focus: "agents" })}
+          title={x.name}
+          desc={limitProjects.includes(x.id) ? "Project · provider limit" : "Project · in provider policy"}
+          end={<span class="chev">›</span>}
+        />
+      ))}
+      <Row
+        onClick={() => go({ page: "projects" })}
+        title="Manage provider policies in Projects"
+        desc="Edit primary, fallback, and strict provider rules on each project's Agents & Policy tab or on a group."
+        end={<span class="chev">›</span>}
+      />
     </Group>
   );
 }

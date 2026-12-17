@@ -588,7 +588,7 @@ function App() {
               filter={filterView}
               openProject={openProjectScreen}
               quietHits={quietHits}
-              setup={<SetupInboxCard hosts={fullStore.hostList} projectCount={fullStore.projects.length} onOpen={() => openSettings({ page: "setup" })} />}
+              setup={<SetupInboxCard hosts={fullStore.hostList} projectCount={fullStore.projects.length} onOpen={() => openSettings({ page: "hosts", focus: "overview" })} />}
               onFocusZone={() => setZone("list")}
               // V0.184: desktop only. The phone shows the list full screen with no pane beside it, so it has no edge to drag.
               resizer={<ListResizer win={winW} />}

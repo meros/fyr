@@ -94,7 +94,6 @@ export function usePhoneNav(
 
   const phoneSettingsGo = (r: PageRef | null) => {
     const screen = phoneSettingsScreen(r);
-    if (screen.name === "project") return navGo({ screen, sheet: null });
     const up = backTarget(navRef.current);
     if (up && JSON.stringify(up.screen) === JSON.stringify(screen)) navBack();
     else navGo({ screen, sheet: null });

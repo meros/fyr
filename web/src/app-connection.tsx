@@ -233,11 +233,11 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     if (s.name === "thread") {
       const r = resolveRef(Object.values(store.threads), s.id);
       if (r !== s.id) navReplace({ ...nav, screen: { ...s, id: r } });
-    } else if (s.name === "project") {
-      const r = resolveRef(projectRecords(store.projects), s.id);
-      if (r !== s.id) navReplace({ ...nav, screen: { ...s, id: r } });
+    } else if (s.name === "settings" && s.page === "projects" && s.sub && s.sub !== "new" && !s.sub.startsWith("group/")) {
+      const r = resolveRef(projectRecords(store.projects), s.sub);
+      if (r !== s.sub) navReplace({ ...nav, screen: { ...s, sub: r } });
     }
-  }, [store.loaded, nav.screen.name, "id" in nav.screen ? nav.screen.id : ""]);
+  }, [store.loaded, nav.screen.name, "id" in nav.screen ? nav.screen.id : nav.screen.name === "settings" ? (nav.screen.sub ?? "") : ""]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // The filters read again what a host's rotation moved.
@@ -261,9 +261,12 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     }
     // One replace for all the rotations: each one against the same stale `nav` would overwrite the one before.
     const sc = nav.screen;
-    if (sc.name === "thread" || sc.name === "project") {
+    if (sc.name === "thread") {
       const id = moveRefAll(sc.id, moves);
       if (id !== sc.id) navReplace({ ...nav, screen: { ...sc, id } });
+    } else if (sc.name === "settings" && sc.page === "projects" && sc.sub && sc.sub !== "new" && !sc.sub.startsWith("group/")) {
+      const sub = moveRefAll(sc.sub, moves);
+      if (sub !== sc.sub) navReplace({ ...nav, screen: { ...sc, sub } });
     }
   }, [rotationKey]);
   /* eslint-enable react-hooks/exhaustive-deps */

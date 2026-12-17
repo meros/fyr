@@ -84,7 +84,7 @@ test("V0.settings-ia: the door's count is the nav's, before Settings was ever op
       const door = await readDoor(fakeApi(mode).api, hosts, {}, mode === "offline");
       assert.deepEqual(door, await navCounts(hosts, mode, {}), name);
       assert.equal(door.total, want[name], `${name}: ${JSON.stringify(door.pages)}`);
-      assert.equal(door.total, door.pages.providers + door.pages.hosts + door.pages.setup + door.pages.devices, name);
+      assert.equal(door.total, door.pages.providers + door.pages.hosts + door.pages.devices, name);
     }
 });
 
@@ -92,7 +92,7 @@ test("V0.settings-ia: one host whose row carries no update summary: the door rea
   const hosts = hostList(false, "held");
   const { api, asked } = fakeApi("held");
   const door = await readDoor(api, hosts, {}, false);
-  assert.deepEqual(door.pages, { providers: 1, hosts: 1, setup: 0, devices: 1 }, "the held-back release counts at the door");
+  assert.deepEqual(door.pages, { providers: 1, hosts: 1, devices: 1 }, "the held-back release counts at the door");
   assert.ok(asked.includes(`updates ${DESK}`));
 });
 
@@ -111,18 +111,17 @@ test("V0.settings-ia: a required setup step counts at the door once Settings has
   const half = { os: "", host: "", done: 4, total: 6, ready: false, steps: [{ id: "gh", title: "GitHub", status: "missing" as const, reason: "" }] } as SetupReport;
   const hosts = hostList(true, "def");
   const door = await readDoor(fakeApi("def").api, hosts, { [DESK]: half, [HOST_B]: half }, false);
-  assert.equal(door.pages.setup, 1, "desk's step; host-b is offline");
+  assert.equal(door.tabs.setup.desk, 1, "desk's required setup step; host-b is offline");
+  assert.equal(door.pages.hosts, 2, "Hosts absorbs Setup's required check (desk setup 1 + lab changed id 1)");
   assert.deepEqual(door, await navCounts(hosts, "def", { [DESK]: half, [HOST_B]: half }));
 });
 
 test("settings-load only fetches host slices needed by the active Settings tab", () => {
   assert.deepEqual(neededSlices("device"), []);
   assert.deepEqual(neededSlices("usage"), []);
-  assert.deepEqual(neededSlices("projects"), []);
+  assert.deepEqual(neededSlices("projects"), ["repos"]);
   assert.deepEqual(neededSlices("devices"), []);
-  assert.deepEqual(neededSlices("setup"), []);
   assert.deepEqual(neededSlices("providers"), ["providers", "sa"]);
-  assert.deepEqual(neededSlices("automation"), ["deploy", "repos", "updates"]);
   assert.deepEqual(neededSlices("hosts"), ["updates", "deploy", "providers", "sa"]);
   assert.deepEqual(neededSlices(undefined), ["providers", "deploy", "updates", "repos", "sa"]);
 });
