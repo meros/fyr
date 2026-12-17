@@ -16,7 +16,6 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
@@ -311,11 +310,6 @@ func cookieOf(r *http.Request) string {
 	return ""
 }
 
-var refused struct {
-	sync.Mutex
-	last map[string]time.Time
-}
-
 // wouldRefuse logs, at most once per way in every 10 minutes, a request the
 // enforce mode will refuse for want of a session.
 func (f *Front) wouldRefuse(r *http.Request) {
@@ -326,15 +320,15 @@ func (f *Front) wouldRefuse(r *http.Request) {
 	case r.Header.Get("Tailscale-User-Login") != "":
 		way = "a tailnet header over TCP"
 	}
-	refused.Lock()
-	defer refused.Unlock()
-	if refused.last == nil {
-		refused.last = map[string]time.Time{}
+	f.refusedMu.Lock()
+	defer f.refusedMu.Unlock()
+	if f.refusedLast == nil {
+		f.refusedLast = map[string]time.Time{}
 	}
-	if time.Since(refused.last[way]) < 10*time.Minute {
+	if time.Since(f.refusedLast[way]) < 10*time.Minute {
 		return
 	}
-	refused.last[way] = time.Now()
+	f.refusedLast[way] = time.Now()
 	log.Printf("auth (observe): %s %s from %s has no session; browser enforce will refuse it (run fyr open, or sign in through the tailnet)", r.Method, r.URL.Path, way)
 }
 

@@ -85,7 +85,33 @@ const (
 // idle is how long a stream may stay silent (the host pings every
 // stream.PingEvery; an older host every 25 s)
 // before the front counts the host as gone.
-const idle = 60 * time.Second
+const (
+	idle          = 60 * time.Second
+	maxStreamLine = 32 << 20
+)
+
+// readLine reads a single '\n'-terminated line from rd, returning an error if
+// the line exceeds limit bytes.
+func readLine(rd *bufio.Reader, limit int) ([]byte, error) {
+	var out []byte
+	for {
+		frag, err := rd.ReadSlice('\n')
+		if len(out)+len(frag) > limit {
+			return nil, fmt.Errorf("stream line exceeds %d bytes", limit)
+		}
+		if err == nil {
+			if out == nil {
+				return frag, nil
+			}
+			return append(out, frag...), nil
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			out = append(out, frag...)
+			continue
+		}
+		return nil, err
+	}
+}
 
 // session subscribes to the host's stream, loads its state and follows it
 // until the stream ends (subscribe first, then the snapshot, as the client
@@ -110,7 +136,7 @@ func (f *Front) session(ctx context.Context, l *link) error {
 		var ev string
 		var data []byte
 		for {
-			line, err := rd.ReadBytes('\n')
+			line, err := readLine(rd, maxStreamLine)
 			if err != nil {
 				return "", nil, err
 			}
@@ -479,6 +505,7 @@ func (f *Front) take(l *link, m map[string]any) {
 		return
 	}
 	l.raw[id] = d
+	l.dirty = true
 	// The host's own thread, whole, named by its host. Encoded from m and
 	// handed to the streams decoded, rather than decoding d.b again. A copy of
 	// the top level: m stays the connection's base for the next patch.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
+	"github.com/meros/fyr/internal/principal"
 )
 
 // SPEC V0.132: the owner's host order. It is the owner's, not this front's:
@@ -106,7 +107,7 @@ func (f *Front) orderedLocked() []*link {
 }
 
 // pushOrder writes the order to one host.
-func (f *Front) pushOrder(ctx context.Context, l *link, o hostOrder, commandID string) error {
+func (f *Front) pushOrder(ctx context.Context, l *link, actor principal.Principal, origin string, o hostOrder, commandID string) error {
 	names := make([]any, len(o.Names))
 	for i, n := range o.Names {
 		names[i] = n
@@ -118,10 +119,12 @@ func (f *Front) pushOrder(ctx context.Context, l *link, o hostOrder, commandID s
 	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": "host.hostOrder", "args": args})
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Fyr", "1")
-	resp, err := l.client.Do(req)
+	resp, err := f.doHost(l, req, actor, origin)
 	if err != nil {
 		return err
 	}
@@ -139,19 +142,22 @@ func (f *Front) catchUpLocked(l *link) {
 	if len(o.Names) == 0 || !o.At.After(hostOrderOf(l.env["hostOrder"]).At) {
 		return
 	}
-	go func() {
-		if err := f.pushOrder(context.Background(), l, o, "hostOrder:"+o.At.UTC().Format(time.RFC3339Nano)+":"+l.name()); err != nil {
+	o.Names = slices.Clone(o.Names)
+	o.IDs = slices.Clone(o.IDs)
+	f.goSync(func(ctx context.Context) {
+		if err := f.pushOrder(ctx, l, principal.Principal{}, "", o, "hostOrder:"+o.At.UTC().Format(time.RFC3339Nano)+":"+l.name()); err != nil {
 			f.opt.Logf("front: host order to %s: %v", l.name(), err)
 		}
-	}()
+	})
 }
 
 // hostOrderCommand runs front.hostOrder: the owner's order, stamped now,
 // written to every online host and kept here. On /api/front/command it is
 // {ids} (decision 0031); the old route sends {names}. Either way the order
 // keeps both: a host's id where the front knows it, and its name.
-func (f *Front) hostOrderCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) hostOrderCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		key, what := "names", "host names"
 		if _, ok := args["ids"]; ok {
 			key, what = "ids", "host ids"
@@ -211,7 +217,7 @@ func (f *Front) hostOrderCommand(w http.ResponseWriter, commandID string, args m
 		}
 		stored := []string{}
 		for _, l := range on {
-			if err := f.pushOrder(context.Background(), l, o, commandID+":"+l.name()); err != nil {
+			if err := f.pushOrder(context.Background(), l, actor, origin, o, commandID+":"+l.name()); err != nil {
 				f.opt.Logf("front: host order to %s: %v", l.name(), err)
 				continue
 			}
