@@ -22,6 +22,8 @@ func offerTool(s *mcp.Server, h Host) {
 			"run":        map[string]any{"type": "string", "enum": core.Names([]core.RunKind{core.RunAgent, core.RunScript}), "description": "agent (default): the press sends prompt. script: only on \"view\"; on the thread a command is run_request {optional: true}."},
 			"prompt":     Str("agent: what the agent does when the owner presses it."),
 			"in":         map[string]any{"type": "string", "enum": []string{"this", "new"}, "description": "agent: this thread's agent (default) or a new thread in the same folder."},
+			"settle":     map[string]any{"type": "boolean", "description": "Only with in: \"new\" on the thread: true when the chip is your last step. When the owner's press starts the thread, Fyr acts as if you called settle_request and does not wake you; a failed start still does."},
+			"settle":     map[string]any{"type": "boolean", "description": "agent, with in: \"new\" on the thread only: true when the chip is your last step. When the owner's press starts the thread, Fyr acts as if you called settle_request and does not wake you; a failed start still does."},
 			"argv":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "script, on the view only: the program and its arguments."},
 			"cwd":        Str("script, on the view only: the folder to run in."),
 			"timeoutSec": map[string]any{"type": "integer", "description": "script, on the view only: the time limit, default 600, at most 3600."},
@@ -34,6 +36,9 @@ func offerTool(s *mcp.Server, h Host) {
 			}
 			o := core.ActionSpec{ID: SArg(a, "id"), Label: SArg(a, "label"), Run: core.RunKind(SArg(a, "run")), Argv: ListArg(a, "argv"), Cwd: SArg(a, "cwd"),
 				Prompt: SArg(a, "prompt"), In: SArg(a, "in")}
+			if settle, _ := a["settle"].(bool); settle { // V0.offer-new-settle: the project's setting, read now as for a merge ask
+				o.Settle, o.SettleAuto = true, h.SettlesOnRequest(th)
+			}
 			if o.Run == "" {
 				o.Run = core.RunAgent
 			}
@@ -56,7 +61,7 @@ func offerTool(s *mcp.Server, h Host) {
 }
 
 // OfferActionDesc is offer_action's description (V0.next-step-chips).
-const OfferActionDesc = "Offer the owner an optional next step: a chip under your newest message that sends a prompt when pressed, to you (in: \"this\") or to a new thread in the same folder (in: \"new\"). Use it for an obvious next move the owner may want (fix the failing test, write the release notes); it never puts the thread in the owner's Your move, and it goes when the next turn starts. For a command use run_request (with optional: true when nothing waits on it); when you are blocked on the owner use ask or run_request. on: \"view\" declares an action your live view runs (data-action=\"<id>\" or fyr.run(\"<id>\")), a prompt or a script. The same id again replaces it; remove: true removes it. Fyr adds Merge, Re-run failed checks, Fix CI, Address review and Rebase to PRs itself."
+const OfferActionDesc = "Offer the owner an optional next step: a chip under your newest message that sends a prompt when pressed, to you (in: \"this\") or to a new thread in the same folder (in: \"new\"; add settle: true when handing the work to that thread is your last step, and its start settles this thread as settle_request would). Use it for an obvious next move the owner may want (fix the failing test, write the release notes); it never puts the thread in the owner's Your move, and it goes when the next turn starts. For a command use run_request (with optional: true when nothing waits on it); when you are blocked on the owner use ask or run_request. on: \"view\" declares an action your live view runs (data-action=\"<id>\" or fyr.run(\"<id>\")), a prompt or a script. The same id again replaces it; remove: true removes it. Fyr adds Merge, Re-run failed checks, Fix CI, Address review and Rebase to PRs itself."
 
 // offerAllowed refuses what offer_action no longer takes (V0.next-step-chips
 // (5)), each with the line that names the way now.

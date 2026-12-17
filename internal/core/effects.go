@@ -52,6 +52,10 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 		return res, nil
 	}
 	settles, then := settlesOnLand(r.T, ef), thenOnLand(r.T, ef)
+	if x.OK && ef.Kind == EffectThread && ef.Press != nil && ef.Press.Action.Settle { // V0.offer-new-settle
+		settles = true
+		res.Events = append(res.Events, settleOnStart(r.T, ef.Press.Action, now)...)
+	}
 	quiet := x.OK && (settles || then != "") // V0.merge-then-stage: nor one that waits for a stage
 	switch {
 	case ef.Press != nil:

@@ -104,3 +104,21 @@ func settlesOnLand(t *Thread, ef Effect) bool {
 	}
 	return c.SettleOnLand != nil || (ef.Settle && c.landed() && !c.Phase.Ended())
 }
+
+// settleOnStart is an in: "new" chip's settle: true (V0.offer-new-settle):
+// the thread it started has the work, so the offering thread does what its
+// agent's settle_request would have done, by the project's setting read at
+// the offer.
+func settleOnStart(t *Thread, a ActionSpec, now time.Time) []Event {
+	if t.ArchivedAt != nil || t.Settle.At != nil {
+		return nil
+	}
+	why := TruncHead("handed off: "+a.Label, 200)
+	if a.SettleAuto {
+		t.SettleAsk = nil
+		SettleWhenDone(t, ByAgent, now)
+	} else {
+		t.SettleAsk = &SettleAsk{At: now, Why: why}
+	}
+	return []Event{{"settle.onStart", map[string]any{"action": a.ID, "auto": a.SettleAuto, "why": why}}}
+}
