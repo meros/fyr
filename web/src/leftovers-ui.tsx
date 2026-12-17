@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { refreshLoad, useLoad } from "./load-ui.tsx";
 import { findLeftovers, stripText } from "./leftovers.ts";
-import { NoticeBar } from "./ui/index.ts";
+import { Button, NoticeBar } from "./ui/index.ts";
 
 /** A host command on a leftover (End, Keep, Remove); the error text or null. Caller calls refreshLoad() once done. */
 function useLeftoverCommand(): (host: HostId | undefined, action: string, args: Record<string, unknown>) => Promise<string | null> {
@@ -56,13 +56,13 @@ export function LeftoverStrip({ id, now }: { id: string; now: number }) {
       actions={
         <>
           {keepable && (
-            <button type="button" class="btn" disabled={busy} onClick={() => void all("host.leftoverKeep", { hours: 24 })} title="Keep them for a day, through a settle too">
+            <Button size="sm" class="btn" disabled={busy} onClick={() => void all("host.leftoverKeep", { hours: 24 })} title="Keep them for a day, through a settle too">
               Keep
-            </button>
+            </Button>
           )}
-          <button type="button" class="btn" disabled={busy} onClick={() => void all("host.leftoverEnd")} title="End them now (SIGTERM, then SIGKILL after 5 s)">
+          <Button size="sm" class="btn" disabled={busy} onClick={() => void all("host.leftoverEnd")} title="End them now (SIGTERM, then SIGKILL after 5 s)">
             End
-          </button>
+          </Button>
         </>
       }
     />

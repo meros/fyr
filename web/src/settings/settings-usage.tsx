@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "../api.ts";
 import { Empty, Group, LoadError, Row, Seg, Skeleton, useSet } from "./settings-rows.tsx";
 import { UsageBars } from "../usage-ui.tsx";
+import { Button } from "../ui/index.ts";
 import { relTime, untilLabel } from "../format.ts";
 import { money } from "../quota.ts";
 import {
@@ -517,9 +518,9 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
           <span>
             Filtered: <b>{byLabel(filter.key)}</b> · {filter.label}
           </span>
-          <button type="button" class="btn sm" onClick={() => setFilter(null)}>
+          <Button size="sm" class="btn sm" onClick={() => setFilter(null)}>
             Show all
-          </button>
+          </Button>
         </div>
       )}
     </div>

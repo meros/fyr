@@ -431,9 +431,9 @@ function NeedButton({ t, change, need }: { t: Thread; change: Change; need: Chan
         />
       ) : (
         // Answer: the row's own click opens the thread
-        <button class="btn sm" title={look.line}>
+        <Button size="sm" class="btn sm" title={look.line}>
           {look.button}
-        </button>
+        </Button>
       )}
     </span>
   );

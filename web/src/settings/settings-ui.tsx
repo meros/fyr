@@ -42,6 +42,7 @@ import { countsFrom, noteSetup, publishCounts, settingsOpened, setupAge, useKnow
 import { EMPTY_FORM } from "../providers.ts";
 import { UsagePage } from "./settings-usage.tsx";
 import { ThemePicker } from "../ui/ThemePicker.tsx";
+import { Button, cx } from "../ui/index.ts";
 
 
 const OFFLINE = () => `No connection to Fyr. Settings show what was last read and cannot be changed until it is back.`;
@@ -411,9 +412,9 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       return {
         title: "Providers",
         end: (
-          <button type="button" class={`btn addp${tab.providers?.length === 0 ? " p" : ""}`} disabled={!!p.offline || !tab.host.online || !!tab.host.noId} data-sub={subKey(tab.ref("new"))} onClick={() => go(tab.ref("new"))}>
+          <Button variant={tab.providers?.length === 0 ? "primary" : "default"} class={cx("btn addp", tab.providers?.length === 0 && "p")} disabled={!!p.offline || !tab.host.online || !!tab.host.noId} data-sub={subKey(tab.ref("new"))} onClick={() => go(tab.ref("new"))}>
             Add provider
-          </button>
+          </Button>
         ),
         lede: s.grouped ? "The logins and API endpoints threads run on, each host with its own." : "The logins and API endpoints threads run on.",
         body: (
@@ -805,14 +806,14 @@ function DevicePage({ d, hosts, projects, user, front }: { d: SettingsDevice; ho
           end={
             <>
               {row.test && (
-                <button type="button" class="btn" disabled={busy} onClick={(e) => (e.preventDefault(), void test())}>
+                <Button class="btn" disabled={busy} onClick={(e) => (e.preventDefault(), void test())}>
                   Send test
-                </button>
+                </Button>
               )}
               {d.push === "denied" && native && (
-                <button type="button" class="btn" onClick={(e) => (e.preventDefault(), openNativeNotificationSettings())}>
+                <Button class="btn" onClick={(e) => (e.preventDefault(), openNativeNotificationSettings())}>
                   Open System Settings
-                </button>
+                </Button>
               )}
               <Switch on={row.on} label="Notifications" disabled={row.disabled || busy} onChange={(on) => void toggle(on)} />
             </>
@@ -852,9 +853,9 @@ function DevicePage({ d, hosts, projects, user, front }: { d: SettingsDevice; ho
             title="Install as app"
             desc="Fyr in its own window on this device."
             end={
-              <button type="button" class="btn" onClick={d.onInstall}>
+              <Button class="btn" onClick={d.onInstall}>
                 Install
-              </button>
+              </Button>
             }
           />
         )}

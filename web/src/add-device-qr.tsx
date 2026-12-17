@@ -3,7 +3,7 @@
 
 import { useRef, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
-import { CopyButton } from "./ui/index.ts";
+import { Button, CopyButton } from "./ui/index.ts";
 import { Group, Row, useSet } from "./settings/settings-rows.tsx";
 
 export interface AddDeviceQROutput {
@@ -61,13 +61,13 @@ export function AddDeviceQR({ api, disabled, compact, onCreated, onError, onOpen
       <div class="add-qr-compact">
         {!added ? (
           <div class="setup-acts">
-            <button type="button" class="btn sm" disabled={ro} onClick={() => void create()}>
+            <Button size="sm" class="btn sm" disabled={ro} onClick={() => void create()}>
               {busy ? "Creating…" : "Show phone QR"}
-            </button>
+            </Button>
             {onOpenSignIn && (
-              <button type="button" class="btn sm" onClick={onOpenSignIn}>
+              <Button size="sm" class="btn sm" onClick={onOpenSignIn}>
                 Open Sign-in
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -77,16 +77,16 @@ export function AddDeviceQR({ api, disabled, compact, onCreated, onError, onOpen
             <p class="setup-why">Valid once, for 10 minutes.</p>
             <div class="setup-acts">
               {added.url && <CopyButton text={added.url} label="Copy link" size="sm" class="btn sm" />}
-              <button type="button" class="btn sm" disabled={ro} onClick={() => void create()}>
+              <Button size="sm" class="btn sm" disabled={ro} onClick={() => void create()}>
                 {busy ? "Creating…" : "New QR"}
-              </button>
-              <button type="button" class="btn sm" onClick={() => setAdded(null)}>
+              </Button>
+              <Button size="sm" class="btn sm" onClick={() => setAdded(null)}>
                 Dismiss
-              </button>
+              </Button>
               {onOpenSignIn && (
-                <button type="button" class="btn sm" onClick={onOpenSignIn}>
+                <Button size="sm" class="btn sm" onClick={onOpenSignIn}>
                   Open Sign-in
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -116,9 +116,9 @@ export function AddDeviceQR({ api, disabled, compact, onCreated, onError, onOpen
         title="Sign-in link"
         desc="For the device named above."
         end={
-          <button type="button" class="btn" disabled={ro} onClick={() => void create()}>
+          <Button class="btn" disabled={ro} onClick={() => void create()}>
             {busy ? "Creating…" : "Create link"}
-          </button>
+          </Button>
         }
       />
       {added && (

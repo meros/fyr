@@ -167,9 +167,9 @@ export function ChangesBoard(p: BoardProps) {
                   </h3>
                   {/* V0.board-view: a secondary button beside the cards it merges, not a primary one above them */}
                   {needs && greens.length > 0 && (
-                    <button class="btn sm bdgreen" disabled={merging} onClick={() => void mergeAll()}>
+                    <Button size="sm" class="btn sm bdgreen" disabled={merging} onClick={() => void mergeAll()}>
                       {merging ? "Merging…" : `Merge all green (${greens.length})`}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {col.entries.map((e) =>
@@ -204,9 +204,9 @@ export function ChangesBoard(p: BoardProps) {
                 <BoardHost i={i} />
               </button>
               <span class="setd">since {shortWeekday(i.change.touchedAt ?? i.change.updatedAt)}</span>
-              <button class="btn sm" title="Mark this change done: it leaves the board" onClick={() => p.onRun(i.thread.id, "change.done", doneArgs(i.change))}>
+              <Button size="sm" class="btn sm" title="Mark this change done: it leaves the board" onClick={() => p.onRun(i.thread.id, "change.done", doneArgs(i.change))}>
                 Done
-              </button>
+              </Button>
             </div>
           ))}
         </details>

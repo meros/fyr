@@ -274,26 +274,11 @@ img{-webkit-user-drag:none}
 @keyframes pop-up{from{opacity:0;translate:0 6px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
 @keyframes skel-calm{0%,100%{opacity:.5}50%{opacity:1}}
 
-/* Presses: on at once, off softly. Each kind of control answers as its native kind does. `scale` leaves `transform` to
-   the gestures. `.ui-btn` shares the same press physics instead of layering `:active` translate on top of `[data-pressed]`. */
+/* Presses: on at once, off softly. Active [data-pressed] rules live in app.css @layer utilities so they answer uniformly over components, phone, polish and skins. */
 :where(button,[role=tab],[role=button],summary,a.btn,a.ui-btn){transition:opacity .2s ease-out,background-color .2s ease-out,border-color .2s ease-out,color .2s ease-out,filter .2s ease-out,scale .32s var(--spring)}
-:where(button,[role=tab],summary)[data-pressed]{opacity:.55;transition-duration:.05s}
-.ui-btn:active:not(:disabled),.ui-btn[data-pressed]:not(:disabled){transform:none}
-/* solid buttons sink */
-:is(.ui-btn,.btn,.m-bt,.m-send,.m-bnew,.m-sbtn,.m-capb,.m-dchip,.pfb,.m-lensb,.hft,.seg button,.chg-mode,.htabs.compact .htab,.m-chip,.m-pjb,.m-chipsd)[data-pressed]{opacity:1;scale:.965;transition-duration:.06s}
-:is(.ui-btn:not(.primary):not(.accent):not(.beam):not(.danger),.btn,.m-bt,.m-sbtn,.m-capb,.m-dchip)[data-pressed]:not(.p){background-color:var(--sunken)}
-:is(.ui-btn.primary,.ui-btn.accent,.ui-btn.beam,.ui-btn.danger,.btn.p,.m-bt.p,.m-send,.m-bnew)[data-pressed]{filter:brightness(.86)}
-/* icon buttons get a soft well */
-:is(.b44,.ibtn,.dh .x,.att-b,.att-x,.src-x,.m-load,.m-bi)[data-pressed]{opacity:1;background-color:var(--select);scale:.92;transition-duration:.05s}
 .m-bi{border-radius:var(--ui-radius-m)}
-/* rows and menu items light up in place */
-:is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.cand,.slash-i,.tl,.al.click,.rw,.one,.m-mv){transition:background-color .24s ease-out,scale .34s var(--spring)}
-:is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.cand,.slash-i,.tl,.al.click,.rw,.one)[data-pressed]{opacity:1;background-color:var(--select);transition-duration:.04s}
-/* a thread row sinks slowly: that is the long press beginning */
-.m-mv[data-pressed]{background-color:var(--select);--knock:var(--select);scale:.982;transition:background-color .04s,scale .4s ease-out}
+:is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.slash-i,.tl,.al.click,.rw,.one,.m-mv){transition:background-color .24s ease-out,scale .34s var(--spring)}
 .m-op{transition:background-color .18s ease-out,border-color .18s ease-out,box-shadow .18s ease-out,scale .32s var(--spring)}
-.m-op[data-pressed]{opacity:1;scale:.98;transition-duration:.06s}
-.m-tbtn[data-pressed],.m-fchg[data-pressed],.m-tabs button[data-pressed],.m-rd[data-pressed]{opacity:.5}
 .m-swp.moving .m-mv{will-change:transform}
 button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 
@@ -318,14 +303,13 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .m-send{transition:opacity .2s ease-out,filter .2s ease-out,scale .34s var(--spring-pop)}
 .m-send:disabled{scale:.9}
 .m-send.busy:disabled{scale:1;opacity:.7}
-.btn.busy:disabled,.btn.p.busy:disabled{opacity:.72}
-.m-bt.p,.btn.p,.m-bnew,.m-send{box-shadow:var(--edge-light)}
+.m-bnew,.m-send{box-shadow:var(--edge-light)}
 .m-bnew{box-shadow:var(--edge-light),var(--lift-1)}
 .m-abody,.m-nbody,.chtab,.convo,.db,.m-lsheet{overscroll-behavior-y:contain}
 
 /* A desktop app: the arrow on controls (links keep the hand), and its chrome is not text to select. */
 @media (hover:hover) and (pointer:fine){
-  :where(button,summary,[role=button],[role=tab],.rw,.one,.tl,.al.click,.sec.tog,.cand,.m-ah,.ags.pick,.ags.pick select,.chip.pj,.chip.proj){cursor:default!important}
+  :where(button,summary,[role=button],[role=tab],.rw,.one,.tl,.al.click,.sec.tog,.m-ah,.ags.pick,.ags.pick select,.chip.pj,.chip.proj){cursor:default!important}
   :where(button,[role=tab],.rw,.one,.sec,.dh,.tabs,.rail,.top,.kh,.ctxm){user-select:none;-webkit-user-select:none}
   :where(input,textarea){user-select:text;-webkit-user-select:text}
   :is(.ibtn,.btn,.mi,.more,.rw,.one,.dh .x):hover{transition-duration:.08s}
@@ -530,7 +514,6 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .dockrun .ab>.q{margin-bottom:0}
 .dockrun .runc-cmd{max-height:calc(2lh + 16px);flex:none} /* V0.dock-run-spacing: two whole lines plus padding */
 .dockrun .runc-root,.dockrun .runc-b{flex:none}
-.dockrun-show{margin-left:auto}
 /* V0.next-step-chips: the optional next steps, chips under the agent's newest message */
 .nsteps{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;max-width:680px}
 .nsteps-b{display:flex;flex-wrap:wrap;gap:6px}
@@ -672,7 +655,6 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-qr{align-items:center;text-align:center}
 .setup-qr-svg svg{width:180px;height:180px;background:#fff;padding:8px;border-radius:var(--ui-radius-s)}
 .setup-qr-url{font-size:var(--fs-11);word-break:break-all;color:var(--ink-muted)}
-.setup-err{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px}
 
 /* V0.usage-page: today's tokens per hour on the status home, framed like the day chart above it (both fronts). */
 .st-tokens .st-nums{grid-template-columns:repeat(2,minmax(0,1fr))}

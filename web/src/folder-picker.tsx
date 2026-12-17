@@ -8,6 +8,7 @@ import type { FsDir, FsListing } from "./types.ts";
 import type { Result } from "./api/contract.ts";
 import { breadcrumbs, complete, completions, filterSections, folderNameError, isPathQuery, joinPath, splitPath, visibleDirs, type PickerSection } from "./folders.ts";
 import { tildePath } from "./paths.ts";
+import { Button } from "./ui/index.ts";
 
 /** The host calls the picker needs (api.ts implements them; none rejects). */
 export interface FsApi {
@@ -265,12 +266,12 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
           {listing && !browseRows.length && <div class="plempty">{q.trim() && !pathMode ? `Nothing here matches “${q.trim()}”.` : typed?.prefix ? `No folder starts with “${typed.prefix}”.` : "No folders inside."}</div>}
           {naming === null ? (
             <div class="fbar">
-              <button class="btn sm" onClick={() => setNaming("")} disabled={!listing}>
+              <Button size="sm" class="btn sm" onClick={() => setNaming("")} disabled={!listing}>
                 New folder
-              </button>
-              <button class="btn sm p" data-use onClick={() => listing && onPick(listing.path)} disabled={!listing}>
+              </Button>
+              <Button variant="primary" size="sm" class="btn sm p" data-use onClick={() => listing && onPick(listing.path)} disabled={!listing}>
                 Use {here}
-              </button>
+              </Button>
             </div>
           ) : (
             <div class="fbar">
@@ -288,12 +289,12 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
                   if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), setNaming(null));
                 }}
               />
-              <button class="btn sm" disabled={creating} onClick={() => setNaming(null)}>
+              <Button size="sm" class="btn sm" disabled={creating} onClick={() => setNaming(null)}>
                 Cancel
-              </button>
-              <button class="btn sm p" disabled={creating} onClick={() => void makeFolder()}>
+              </Button>
+              <Button variant="primary" size="sm" class="btn sm p" disabled={creating} onClick={() => void makeFolder()}>
                 {creating ? "Creating…" : "Create"}
-              </button>
+              </Button>
             </div>
           )}
         </section>

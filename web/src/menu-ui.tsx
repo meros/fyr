@@ -8,6 +8,8 @@ import { anchorMoved, entryForKey, shouldStopMenuKey, type MenuEntry, type MenuI
 export { shouldStopMenuKey };
 import { isTextTarget } from "./keys.ts";
 import { useEnterExit } from "./motion-ui.tsx";
+import { Button } from "./ui/Button.tsx";
+import { cx } from "./ui/cx.ts";
 
 const ENTRY = "[role=menuitem]:not([aria-disabled=true])";
 
@@ -267,9 +269,9 @@ export function MoreMenu({ items, onPick, label, busy = false }: { items: MenuEn
   };
   return (
     <div class="tmenu mmenu" onKeyDown={onKey}>
-      <button ref={btn} type="button" class={`btn mmenu-b${busy ? " busy" : ""}`} disabled={busy} aria-busy={busy || undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+      <Button ref={btn} class={cx("btn mmenu-b", busy && "busy")} disabled={busy} aria-busy={busy || undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
         ⋯
-      </button>
+      </Button>
       {open && <MenuDrop label={label} items={items} anchor={btn} menuRef={menuRef} onPick={(it) => run(it.id)} onClose={() => setOpen(false)} onKeyDown={onKey} />}
     </div>
   );

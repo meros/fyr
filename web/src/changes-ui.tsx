@@ -7,6 +7,7 @@ import type { HostId } from "./hostid.ts";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
+import { Button } from "./ui/index.ts";
 import { CiCount, placeNotes, useCiNotes } from "./ci-notes-ui.tsx"; // V0.66
 import {
   codeNotes,
@@ -226,9 +227,9 @@ export function ChangesView({ host, threadId, changes, phone = false, onSend, se
       <span class="chg-sum ell" title={text}>
         {text}
       </span>
-      <button class="btn chg-ref" disabled={loading} onClick={() => load()}>
+      <Button class="btn chg-ref" disabled={loading} onClick={() => load()}>
         {loading ? "Loading…" : "Refresh"}
-      </button>
+      </Button>
     </div>
   );
 
@@ -509,9 +510,9 @@ function FileDiff({ f, state, cmt }: { f: ChangedFile; state: PatchState | undef
         </div>
       </div>
       {!all && lines.length > FIRST_LINES && (
-        <button class="btn chg-more" onClick={() => setAll(true)}>
+        <Button class="btn chg-more" onClick={() => setAll(true)}>
           Show all {lines.length.toLocaleString("en-US")} lines
-        </button>
+        </Button>
       )}
       {state.p.truncated && <div class="chg-note">The diff is cut at 400 KB.</div>}
     </>

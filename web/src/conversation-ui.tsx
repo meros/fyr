@@ -28,7 +28,7 @@ import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchU
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "./jumps.ts";
 import { type SendArgs } from "./composer.tsx";
 import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, QuietLine, CopyPre, ThreadIdContext } from "./tool-calls-ui.tsx";
-import { CopyButton, Disclosure } from "./ui/index.ts";
+import { Button, CopyButton, cx, Disclosure } from "./ui/index.ts";
 import { TASK_ICON } from "./activity-bar-ui.tsx";
 import { SentComments } from "./diff-comments-ui.tsx";
 
@@ -297,8 +297,9 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
         )}
         {events !== undefined && items.length === 0 && pending.length === 0 && <div class="sys">No messages yet.</div>}
         {onEarlier && events && events.length > 0 && (
-          <button
-            class={`btn ghost earlier${loadingEarlier ? " busy" : ""}`}
+          <Button
+            variant="ghost"
+            class={cx("btn ghost earlier", loadingEarlier && "busy")}
             disabled={loadingEarlier}
             aria-busy={loadingEarlier || undefined}
             onClick={() => {
@@ -308,7 +309,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
             }}
           >
             {loadingEarlier ? "Loading earlier messages…" : "Show earlier messages"}
-          </button>
+          </Button>
         )}
         {crashProbe() && (
           <Boundary name="This message">

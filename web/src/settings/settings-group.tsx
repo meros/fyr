@@ -23,6 +23,7 @@ import {
 import { deleteGroupAsk, differences, findGroup, groupMembers, groupMembersWord, groupNameError, quietWords, resetTargets } from "../project-groups.ts";
 import { policyPatch, type NormalizedPolicy } from "../provider-policy.ts";
 import { ProviderPolicyEditor } from "../provider-policy-ui.tsx";
+import { Button } from "../ui/index.ts";
 import { ProjectIcon } from "../project-ui.tsx";
 import { cleanWindow, quietKey, quietList, quietSaver } from "../quiet.ts";
 import { QuietGroup } from "../quiet-ui.tsx";
@@ -103,12 +104,12 @@ export function NewGroupPage({
             </div>
           )}
           <div class="pformb">
-            <button type="button" class="btn" onClick={onCancel}>
+            <Button class="btn" onClick={onCancel}>
               Cancel
-            </button>
-            <button type="button" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
+            </Button>
+            <Button variant="primary" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
               Create group
-            </button>
+            </Button>
           </div>
         </div>
       </Row>
@@ -317,14 +318,14 @@ export function GroupPage(p: GroupPageProps) {
               }
               desc={<MemberDesc m={m} sub={memberSubtitle(m)} diffs={differences(m, allGroups, multiHostList)} group={group.name} offline={!resetTargets(m, onlineRec, "all").length} busy={memberBusy === m.id} onReset={actions.resetProject ? () => void resetMember(m) : undefined} />}
               end={
-                <button
-                  type="button"
+                <Button
+                  size="sm"
                   class="btn sm"
                   disabled={env.readOnly || memberBusy === m.id}
                   onClick={() => void assignProject(m.id!, null)}
                 >
                   Remove
-                </button>
+                </Button>
               }
             />
           ))
@@ -351,9 +352,9 @@ export function GroupPage(p: GroupPageProps) {
                     );
                   })}
                 </select>
-                <button type="button" class="btn sm" disabled={!addPick || !!memberBusy} onClick={() => addPick && void assignProject(addPick, group.id)}>
+                <Button size="sm" class="btn sm" disabled={!addPick || !!memberBusy} onClick={() => addPick && void assignProject(addPick, group.id)}>
                   Add
-                </button>
+                </Button>
               </span>
             }
           />
@@ -493,8 +494,8 @@ export function GroupPage(p: GroupPageProps) {
           }
           error={errs.delete}
           end={
-            <button
-              type="button"
+            <Button
+              variant="danger"
               class="btn danger"
               disabled={env.readOnly}
               onClick={async () => {
@@ -505,7 +506,7 @@ export function GroupPage(p: GroupPageProps) {
               }}
             >
               Delete…
-            </button>
+            </Button>
           }
         />
       </Group>

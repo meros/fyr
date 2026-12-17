@@ -6,6 +6,7 @@ import { useBackLayer } from "./back-layer.ts";
 import { DialogScrim } from "./motion-ui.tsx";
 import { isTextTarget } from "./app-util.tsx";
 import { NewThreadFormView, type NewThreadFormViewProps } from "./new-thread-view.tsx";
+import { Button } from "./ui/index.ts";
 
 export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { title: string; onClose(): void; children: any; wide?: boolean; /** V0.119: "settings" keeps one size on every page */ cls?: string; /** the panel's own keys, before the app's */ onKeyDown?: (e: KeyboardEvent) => void }) {
   return (
@@ -60,9 +61,9 @@ export function SnoozeCustom({ phone, onPick, onFold }: { phone?: boolean; onPic
           aria-label="Snooze until"
           aria-invalid={!until}
         />
-        <button class={phone ? "m-bt p" : "btn p"} disabled={!until} onClick={go}>
+        <Button variant="primary" class={phone ? "m-bt p" : "btn p"} disabled={!until} onClick={go}>
           Snooze
-        </button>
+        </Button>
       </div>
       {why && (
         <p class="snzy" role="alert">

@@ -53,7 +53,6 @@
 /* A narrow thread pane: the field keeps room to type; key hints go first, labels never wrap. */
 .cmpw{container-type:inline-size}
 .cmp .in{min-width:7em}
-.cmp .btn{flex:none;white-space:nowrap}
 @container (max-width:560px){.cmp kbd,.cmp .hint{display:none}}
 @container (max-width:380px){.cmp{flex-wrap:wrap}.cmp .in{flex-basis:100%}}
 
@@ -96,7 +95,6 @@
 .lv{flex:none;display:flex;flex-direction:column;background:var(--raised);border-bottom:1px solid var(--line);min-width:0;--knock:var(--raised)}
 .lv-h{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 24px;text-align:left;font:var(--t-meta-strong);color:var(--ink-muted);min-width:0}
 .lv-k{flex:none;text-transform:uppercase;letter-spacing:.06em;font-size:var(--fs-11);color:var(--ink-muted)}
-.lv-hl{flex:1;min-width:0;color:var(--ink);font-weight:500;font-size:var(--fs-13)}
 .lv-s{margin-left:auto;flex:none;font-weight:400;color:var(--ink-muted)}
 .lv-h .chev{flex:none;color:var(--ink-faint)}
 .lv-f{display:block;width:100%;border:0;background:var(--raised);transition:opacity .2s;touch-action:pan-x pan-y}
@@ -257,16 +255,13 @@ html.list-resizing iframe{pointer-events:none}
 .qline .hot{color:var(--ink);font-weight:600} /* V0.calm-chrome: a quota near its end is ink and strong, not red: nothing failed */
 /* V0.quota-in-thread: the quota of the thread's provider, a chip in the desktop thread's header: quiet, tabular
    figures, red only from 80 % (V0.44). It shrinks after the chips with names do. */
-/* V0.quota-reset-wake: wake-on-reset buttons under a quota card (desktop popover and phone Details) */
+/* V0.quota-reset-wake: wake-on-reset buttons under a quota card (desktop popover and phone Details; button wrap in ui/components.css) */
 .qwake{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);min-width:0;max-width:100%}
-.qwake .btn{max-width:100%;min-width:0;height:auto;min-height:28px;padding:4px 10px;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:17px}
 /* SPEC 0.5 V0.80: the machine load in the rail, and a working thread's CPU in its row; colour only when hot. */
 .rail .rld{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px;font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted)}
 .rail .rld+.railx,.rail .rld+.foot{margin-top:8px}
 :is(.rail,.m-load,.m-lsheet) .rldr{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:100%}
 .rail .rldr small{font:var(--t-readout);color:var(--ink-muted)}
-/* V0.99: the load as a ring (share of the cores, coloured by level) with the figure inside. */
-.rail .rldr small.rlds{white-space:nowrap}
 /* Decision 0029 S2: the slot budget in use as a bar under the ring. */
 /* The bar keeps the pips' 11 px (V0.141: the rail's middle fits at 900 px with two hosts). */
 .qlist{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -278,7 +273,6 @@ html.list-resizing iframe{pointer-events:none}
 .ho-wait{color:var(--ink-muted);font-weight:400}
 .db.ho-ph{overflow:visible;padding:4px 16px 8px;flex:none} /* the sheet scrolls; the form keeps its height */
 .df.ho-ph{border-top:0;padding:8px 16px 0}
-.df.ho-ph .btn{min-height:44px;flex:1}
 .db.ho-ph .fld select{height:44px;font-size:var(--fs-16)} /* touch size; 16 px keeps iOS from zooming */
 .ho-map{margin:-2px 0 4px;overflow-wrap:anywhere}
 .ho-dir{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--surface);font-size:var(--fs-13);min-width:0}

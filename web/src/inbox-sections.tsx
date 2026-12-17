@@ -94,6 +94,7 @@ export function InboxSections(p: InboxSectionsProps) {
               {/* Header action button (Reorder queue on Moving, Settle all on Finished) takes the hint slot on both fronts. */}
               {v.reorder ? (
                 <Button
+                  variant={v.ord ? "primary" : "default"}
                   size={phone ? "sm" : "xs"}
                   class={phone ? `m-sbtn${v.ord ? " on" : ""}` : "sbtn"}
                   data-mk="reorder-queue"

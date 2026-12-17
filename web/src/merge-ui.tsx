@@ -9,7 +9,7 @@ import { MERGE_METHODS, mergeConfirm, mergeMethodLine, mergeTitle, notMerged, re
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
 import { MergeBrief } from "./merge-brief-ui.tsx";
-import { AnchoredOverlay, Callout, cx } from "./ui/index.ts";
+import { AnchoredOverlay, Button, Callout, cx } from "./ui/index.ts";
 
 /** Decision 0049 Pillar 4: one sensitive-PR warning Callout shared across ActionCard, ChangeCard, PrView, and MergeDialog. */
 export function SensitiveCallout({ sensitive, done, class: cls }: { sensitive?: string; done?: string; class?: string }) {
@@ -150,12 +150,12 @@ export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; p
             </div>
           )}
           <div class="cfm-f">
-            <button ref={cancel} class="m-bt" onClick={() => onDone(false)}>
+            <Button ref={cancel} class="m-bt" onClick={() => onDone(false)}>
               <span class="ell">Cancel</span>
-            </button>
-            <button ref={btn} class={`m-bt p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
+            </Button>
+            <Button ref={btn} variant="primary" class={cx("m-bt p commit", a.sensitive && "danger")} disabled={sending} onClick={() => void go()}>
               <span class="ell">{sending ? "Merging…" : mergeConfirm(a, method)}</span>
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -167,14 +167,12 @@ export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; p
               </span>
             </div>
           )}
-          <button ref={cancel} class="btn" onClick={() => onDone(false)}>
-            Cancel<kbd>Esc</kbd>
-          </button>
-          <button ref={btn} class={`btn p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
+          <Button ref={cancel} class="btn" kbd="Esc" onClick={() => onDone(false)}>
+            Cancel
+          </Button>
+          <Button ref={btn} variant="primary" class={cx("btn p commit", a.sensitive && "danger")} kbd={!sending && !a.sensitive ? "⏎" : undefined} disabled={sending} onClick={() => void go()}>
             {sending ? "Merging…" : mergeConfirm(a, method)}
-            {/* the key hint only where Enter merges: a sensitive merge starts on Cancel, and Enter there cancels */}
-            {!sending && !a.sensitive && <kbd>⏎</kbd>}
-          </button>
+          </Button>
         </div>
       )}
     </AnchoredOverlay>

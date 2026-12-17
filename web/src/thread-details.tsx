@@ -32,7 +32,7 @@ import { stateLine } from "./rows.ts";
 import { threadFolder } from "./folder.ts";
 import { unavailableReason } from "./store.ts";
 import { usageLabel, usageTitle } from "./usage.ts";
-import { AnchoredOverlay, CopyButton } from "./ui/index.ts";
+import { AnchoredOverlay, Button, CopyButton } from "./ui/index.ts";
 
 export interface ThreadDetailsProps {
   t: Thread;
@@ -122,9 +122,9 @@ export function ThreadDetails(p: ThreadDetailsProps) {
           "Wakes",
           <span class="tdwake">
             <span title={wake.title}>{wake.text.replace(/^wakes /, "")}</span>
-            <button type="button" class={phone ? "m-plc tdcancel" : "btn sm tdcancel"} onClick={() => p.run("thread.cancelWake", { rule: wake.rule })}>
+            <Button size="xs" variant={phone ? "ghost" : "default"} class={phone ? "m-plc tdcancel" : "btn sm tdcancel"} onClick={() => p.run("thread.cancelWake", { rule: wake.rule })}>
               Cancel
-            </button>
+            </Button>
           </span>,
         )}
       {settle &&
@@ -133,8 +133,9 @@ export function ThreadDetails(p: ThreadDetailsProps) {
           t.settleWhenDone ? (
             <span class="tdwake">
               <span>{settle.replace(/^settles /, "")}</span>
-              <button
-                type="button"
+              <Button
+                size="xs"
+                variant={phone ? "ghost" : "default"}
                 class={phone ? "m-plc tdcancel" : "btn sm tdcancel"}
                 disabled={!!cancelSettleReason}
                 title={cancelSettleReason ?? "Cancel settle when done"}
@@ -142,7 +143,7 @@ export function ThreadDetails(p: ThreadDetailsProps) {
                 onClick={() => p.run("thread.unsettle")}
               >
                 Cancel
-              </button>
+              </Button>
             </span>
           ) : (
             settle.replace(/^settles /, "")

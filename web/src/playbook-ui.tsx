@@ -9,6 +9,7 @@ import { useApi } from "./api-context.ts";
 import { reducedMotion } from "./motion-ui.tsx";
 import { useAsk } from "./confirm-ui.tsx";
 import { whenLabel } from "./format.ts";
+import { Button } from "./ui/index.ts";
 
 /** A text that may run over several lines (a sentence or two, a command) and is read whole on a phone: as tall as its
  *  text. Save shows while it differs; Ctrl or ⌘ Enter saves, Esc puts the text back. A one-line field cut these off.
@@ -55,9 +56,9 @@ export function SaveArea({ value, label, name, placeholder, mono, onSave }: { va
         }}
       />
       {differs && (
-        <button type="button" class="btn sm p" disabled={busy} onClick={() => void save()}>
+        <Button variant="primary" size="sm" class="btn sm p" disabled={busy} onClick={() => void save()}>
           Save
-        </button>
+        </Button>
       )}
     </span>
   );
@@ -167,9 +168,9 @@ export function PlaybookGroup({ project, target, unfolded }: { project: Project;
             <div class="sbar">
               <span class="end">
                 {/* V0.playbook-probe-health: a quiet control that asks first: one press no longer drops an entry's text and commands */}
-                <button type="button" class="btn sm pbrm" disabled={off} aria-label={`Remove ${title}`} onClick={async () => void ((await ask(removeEntryAsk(e))) && send(key, "project.learn", { ...ref(e), remove: true }))}>
+                <Button variant="ghost" size="sm" class="btn sm pbrm" disabled={off} aria-label={`Remove ${title}`} onClick={async () => void ((await ask(removeEntryAsk(e))) && send(key, "project.learn", { ...ref(e), remove: true }))}>
                   Remove
-                </button>
+                </Button>
               </span>
             </div>
             {/* V0.playbook-lessons: a lesson an agent only suggested has no text of its own yet: its suggestion below is all there is */}
@@ -212,12 +213,12 @@ export function PlaybookGroup({ project, target, unfolded }: { project: Project;
                 ))}
                 {e.suggest.evidence && <span class="sr-d">From: {e.suggest.evidence}</span>}
                 <span class="pbsugb">
-                  <button type="button" class="btn sm p" disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), take: true })}>
+                  <Button variant="primary" size="sm" class="btn sm p" disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), take: true })}>
                     Take it
-                  </button>
-                  <button type="button" class="btn sm" disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), dismiss: true })}>
+                  </Button>
+                  <Button size="sm" class="btn sm" disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), dismiss: true })}>
                     Dismiss
-                  </button>
+                  </Button>
                 </span>
               </div>
             )}
@@ -237,9 +238,9 @@ export function PlaybookGroup({ project, target, unfolded }: { project: Project;
         desc={run ?? (entries.length ? "An agent reads the workflows and deploy scripts again and records what it can back with evidence. Your entries are kept." : "Nothing learned yet. An agent reads the workflows and deploy scripts and records what it can back with evidence.")}
         error={errs.run}
         end={
-          <button type="button" class="btn" disabled={busy || off || !project.folder} title={project.folder ? undefined : "Needs a folder"} onClick={() => void start()}>
+          <Button class="btn" disabled={busy || off || !project.folder} title={project.folder ? undefined : "Needs a folder"} onClick={() => void start()}>
             Run
-          </button>
+          </Button>
         }
       />
     </Group>
@@ -280,9 +281,9 @@ function AddEntry({ project, off, error, onAdd }: { project: Project; off: boole
           {slot === "lesson" && <input type="text" value={name} placeholder="A short name: e2e-before-done" aria-label="Lesson name" autocapitalize="off" onInput={(e) => setName((e.target as HTMLInputElement).value)} />}
           <span class="pbarea">
             <textarea rows={2} value={how} placeholder={slot === "stage" ? "How a merged change gets here" : slot === "lesson" ? "What agents here should do, in a sentence" : "In a sentence or two"} aria-label="How" onInput={(e) => setHow((e.target as HTMLTextAreaElement).value)} />
-            <button type="button" class="btn sm p" disabled={off} onClick={() => void add()}>
+            <Button variant="primary" size="sm" class="btn sm p" disabled={off} onClick={() => void add()}>
               Add
-            </button>
+            </Button>
           </span>
         </>
       )}

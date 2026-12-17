@@ -42,6 +42,7 @@ import { DecisionCard } from "./decision-card.tsx";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import { recordOf } from "./projects.ts";
 import { Conversation } from "./conversation-ui.tsx";
+import { Button, cx } from "./ui/index.ts";
 
 
 interface ThreadPaneProps {
@@ -139,9 +140,9 @@ export function ThreadPane(p: ThreadPaneProps) {
       <div class="thh">
         <div class="tr">
           {p.onBack && (
-            <button class="btn back" onClick={p.onBack} aria-label="Back to the inbox">
+            <Button class="btn back" onClick={p.onBack} aria-label="Back to the inbox">
               ‹
-            </button>
+            </Button>
           )}
           <div class="tt" title={t.title}>
             {t.title || "Untitled"}
@@ -150,26 +151,26 @@ export function ThreadPane(p: ThreadPaneProps) {
           <ThreadMeters t={t} />
           <div class="acts">
             {st === "failed" && (
-              <button class={`btn${retrying ? " busy" : ""}`} disabled={!isAvailable(t, "thread.retry") || retrying} aria-busy={retrying || undefined} title={retrying ? "Retrying…" : (unavailableReason(t, "thread.retry") ?? "Retry (r)")} onClick={() => p.onRun("thread.retry")}>
-                {retrying ? "Retrying…" : <>Retry <kbd>r</kbd></>}
-              </button>
+              <Button class={cx("btn", retrying && "busy")} kbd={!retrying ? "r" : undefined} disabled={!isAvailable(t, "thread.retry") || retrying} aria-busy={retrying || undefined} title={retrying ? "Retrying…" : (unavailableReason(t, "thread.retry") ?? "Retry (r)")} onClick={() => p.onRun("thread.retry")}>
+                {retrying ? "Retrying…" : "Retry"}
+              </Button>
             )}
             {(() => {
               // V0.104: the owner's pin; the phone has it in the thread's ⋯ sheet.
               const act = t.pinnedAt ? "thread.unpin" : "thread.pin";
               const why = unavailableReason(t, act);
               return (
-                <button class={`btn pinb${t.pinnedAt ? " on" : ""}${pinning ? " busy" : ""}`} aria-pressed={!!t.pinnedAt} aria-busy={pinning || undefined} aria-label={t.pinnedAt ? "Unpin" : "Pin"} disabled={!!why || pinning} title={pinning ? (t.pinnedAt ? "Unpinning…" : "Pinning…") : (why ?? (t.pinnedAt ? "Unpin" : "Pin: keep it on top of the list"))} onClick={() => p.onRun(act)}>
+                <Button class={cx("btn pinb", t.pinnedAt && "on", pinning && "busy")} pressed={!!t.pinnedAt} aria-busy={pinning || undefined} aria-label={t.pinnedAt ? "Unpin" : "Pin"} disabled={!!why || pinning} title={pinning ? (t.pinnedAt ? "Unpinning…" : "Pinning…") : (why ?? (t.pinnedAt ? "Unpin" : "Pin: keep it on top of the list"))} onClick={() => p.onRun(act)}>
                   {PIN_ICON}
-                </button>
+                </Button>
               );
             })()}
-            <button class={`btn${snoozing ? " busy" : ""}`} disabled={!!snoozeReason || snoozing} aria-busy={snoozing || undefined} title={snoozing ? "Snoozing…" : (snoozeReason ?? "Snooze (s)")} onClick={p.onSnooze}>
-              {snoozing ? "Snoozing…" : <>Snooze <kbd>s</kbd></>}
-            </button>
-            <button class={`btn${settling ? " busy" : ""}`} disabled={!!settleReason || settling} aria-busy={settling || undefined} title={settling ? "Settling…" : (settleReason ?? (t.running ? "Settle now and stop the run (e)" : "Settle now (e)"))} onClick={() => p.onRun("thread.settle")}>
-              {settling ? "Settling…" : <>Settle <kbd>e</kbd></>}
-            </button>
+            <Button class={cx("btn", snoozing && "busy")} kbd={!snoozing ? "s" : undefined} disabled={!!snoozeReason || snoozing} aria-busy={snoozing || undefined} title={snoozing ? "Snoozing…" : (snoozeReason ?? "Snooze (s)")} onClick={p.onSnooze}>
+              {snoozing ? "Snoozing…" : "Snooze"}
+            </Button>
+            <Button class={cx("btn", settling && "busy")} kbd={!settling ? "e" : undefined} disabled={!!settleReason || settling} aria-busy={settling || undefined} title={settling ? "Settling…" : (settleReason ?? (t.running ? "Settle now and stop the run (e)" : "Settle now (e)"))} onClick={() => p.onRun("thread.settle")}>
+              {settling ? "Settling…" : "Settle"}
+            </Button>
             {/* V0.one-action-list: the buttons above are DESK_HEADER_BUTTONS; the ⋯ menu holds the rest of the thread's actions */}
             {p.onAction && <ThreadMenu items={menuItems} onPick={p.onAction} />}
           </div>
@@ -351,9 +352,9 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
   };
   return (
     <div class="tmenu" onKeyDown={onKey}>
-      <button ref={btn} class="btn tmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More actions" onClick={() => setOpen(!open)}>
+      <Button ref={btn} class="btn tmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More actions" onClick={() => setOpen(!open)}>
         ⋯
-      </button>
+      </Button>
       {open && <MenuDrop label="Thread actions" items={entries} anchor={btn} menuRef={menuRef} onPick={(it) => run(it.id)} onClose={() => setOpen(false)} onKeyDown={onKey} />}
     </div>
   );

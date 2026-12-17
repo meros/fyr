@@ -427,21 +427,29 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
   assert.deepEqual(failures, []);
 });
 
-test("primary button cascade rules exclude .danger and .commit in warm.css and themes.css", () => {
+test("primary buttons converge on .ui-btn with no :not(.ui-*) patch layers and intact .danger/.commit overrides", () => {
   const warm = stripComments(readFileSync(join(web, "src/warm.css"), "utf8"));
+  const refresh = stripComments(readFileSync(join(web, "src/refresh.css"), "utf8"));
+  const phone = stripComments(readFileSync(join(web, "src/phone.css"), "utf8"));
   const themes = stripComments(readFileSync(join(web, "src/ui/themes.css"), "utf8"));
-  const warmPrimary = [...warm.matchAll(/:is\(\.btn:not\(\.ui-btn\)\.p[^)]*\)[^{]*\{/g)];
-  assert.equal(warmPrimary.length, 3, "warm.css has light + 2 dark primary button rules");
-  for (const m of warmPrimary) {
-    assert.ok(m[0].includes(":not(.danger)"), `warm.css primary rule excludes .danger: ${m[0]}`);
-    assert.ok(m[0].includes(":not(.commit)"), `warm.css primary rule excludes .commit: ${m[0]}`);
+  const comp = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
+  const dialogs = stripComments(readFileSync(join(web, "src/dialogs.css"), "utf8"));
+
+  // Pillar 6: zero :not(.ui-*) exclusion patch layers remain in polish, phone, or skin stylesheets.
+  for (const [name, text] of [
+    ["warm.css", warm],
+    ["refresh.css", refresh],
+    ["phone.css", phone],
+    ["ui/themes.css", themes],
+  ] as const) {
+    assert.doesNotMatch(text, /:not\(\.ui-/, `${name} must not contain :not(.ui-*) patch exclusions`);
   }
-  const themePrimary = [...themes.matchAll(/:is\(\.btn:not\(\.ui-btn\)\.p[^)]*\)[^{]*\{/g)];
-  assert.ok(themePrimary.length >= 2, "themes.css has primary button rules");
-  for (const m of themePrimary) {
-    assert.ok(m[0].includes(":not(.danger)"), `themes.css primary rule excludes .danger: ${m[0]}`);
-    assert.ok(m[0].includes(":not(.commit)"), `themes.css primary rule excludes .commit: ${m[0]}`);
-  }
+
+  // Destructive primary buttons use --ui-err across all skins in components.css.
+  assert.match(comp, /\.ui-btn\.primary\.danger\s*\{[^}]*background:\s*var\(--ui-err\)/, "components.css styles .ui-btn.primary.danger");
+  // Outlined merge commit buttons sit in phone/polish layers after components and exclude .danger.
+  assert.match(dialogs, /\.prv-df\s+\.btn\.p\.commit:not\(\.danger\)\s*\{/, "dialogs.css keeps outlined .commit:not(.danger)");
+  assert.match(phone, /\.m-sheet\.m-merge\s+\.m-mergef\s+\.m-bt\.p\.commit:not\(\.danger\):not\(:disabled\)\s*\{/, "phone.css keeps outlined .commit:not(.danger)");
 });
 
 test("Warm Paper is still on hover and prefers-reduced-motion disables motion in themes.css and components.css", () => {

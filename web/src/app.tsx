@@ -58,6 +58,7 @@ import { placeToast, toastPlaceKey } from "./toast-spot.ts";
 import { installTooltips } from "./tooltip-ui.ts";
 import { Boundary } from "./boundary.tsx";
 import { HomeScreen } from "./home-ui.tsx";
+import { Button } from "./ui/index.ts";
 import { ProjectPicker } from "./project-picker.tsx";
 import { QuietGate } from "./quiet-ui.tsx";
 import { markListFilter } from "./still-list-ui.ts";
@@ -614,9 +615,9 @@ function App() {
           <Pop key={toast.at} kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status" place={(el) => placeToast(el, false)} placeKey={toastPlaceKey(route, listOn)}>
             <span class="ell">{toast.text}</span>
             {toast.undo && cmds.canUndo() && (
-              <button class="btn sm" onClick={() => void cmds.doUndo()}>
-                Undo <kbd>{mod("Z")}</kbd>
-              </button>
+              <Button size="sm" class="btn sm" kbd={mod("Z")} onClick={() => void cmds.doUndo()}>
+                Undo
+              </Button>
             )}
           </Pop>
         )}

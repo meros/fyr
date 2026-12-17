@@ -11,6 +11,7 @@ import { Group, LoadError, Row, Skeleton, useSet } from "./settings/settings-row
 import { useAsk } from "./confirm-ui.tsx";
 import { removeHostAsk } from "./settings/settings-asks.ts";
 import { dayMonth } from "./format.ts";
+import { Button } from "./ui/index.ts";
 
 type PeersApi = Pick<Api, "peerState" | "peerAct">;
 
@@ -153,9 +154,9 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
           title="Invite from here"
           desc="For the other host to type."
           end={
-            <button type="button" class="btn" disabled={ro} onClick={() => void pair()}>
+            <Button class="btn" disabled={ro} onClick={() => void pair()}>
               Create invite
-            </button>
+            </Button>
           }
         />
         {invite && (
@@ -173,9 +174,9 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
             title={`Pairing with ${target.name}`}
             desc={`Create an invite on that host (Settings → Hosts → Add a host, or fyr pair there) and type it here. Only an invite from ${target.id} is taken.`}
             end={
-              <button type="button" class="btn" onClick={() => (setTarget(null), setAddr(""))}>
+              <Button class="btn" onClick={() => (setTarget(null), setAddr(""))}>
                 Cancel
-              </button>
+              </Button>
             }
           />
         )}
@@ -198,9 +199,9 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
           end={
             <span class="inl">
               <input class="mono" type="text" aria-label="Address of the other host" autocomplete="off" spellcheck={false} placeholder="host:port (optional)" value={addr} disabled={ro} onInput={(e) => setAddr((e.target as HTMLInputElement).value)} />
-              <button type="button" class="btn" disabled={ro || !code.startsWith("FYR1-") || wrongCode} onClick={() => void add()}>
+              <Button class="btn" disabled={ro || !code.startsWith("FYR1-") || wrongCode} onClick={() => void add()}>
                 Join
-              </button>
+              </Button>
             </span>
           }
         />
@@ -231,21 +232,21 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
                 end={
                   confirm === `pair:${id}` ? (
                     <>
-                      <button type="button" class="btn" disabled={ro} onClick={() => pairWith(t)}>
+                      <Button class="btn" disabled={ro} onClick={() => pairWith(t)}>
                         Join anyway
-                      </button>
-                      <button type="button" class="btn" onClick={() => setConfirm(null)}>
+                      </Button>
+                      <Button class="btn" onClick={() => setConfirm(null)}>
                         Cancel
-                      </button>
+                      </Button>
                     </>
                   ) : (
                     <>
-                      <button type="button" class="btn" disabled={ro} onClick={() => void ignore(id, true)}>
+                      <Button class="btn" disabled={ro} onClick={() => void ignore(id, true)}>
                         Ignore
-                      </button>
-                      <button type="button" class="btn" disabled={ro} onClick={() => (pairAsks(c) ? setConfirm(`pair:${id}`) : pairWith(t))}>
+                      </Button>
+                      <Button class="btn" disabled={ro} onClick={() => (pairAsks(c) ? setConfirm(`pair:${id}`) : pairWith(t))}>
                         Join…
-                      </button>
+                      </Button>
                     </>
                   )
                 }
@@ -272,9 +273,9 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
                 title={g.id}
                 desc={[`Ignored ${dayMonth(new Date(g.at))}`, g.addr ? `heard at ${g.addr}` : "not heard now"].join(" · ")}
                 end={
-                  <button type="button" class="btn" disabled={ro} onClick={() => void ignore(g.id, false)}>
+                  <Button class="btn" disabled={ro} onClick={() => void ignore(g.id, false)}>
                     Stop ignoring
-                  </button>
+                  </Button>
                 }
               />
             ))}
@@ -299,9 +300,9 @@ export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | nu
             end={
               m.self ? undefined : (
                 // for ever, and it reaches another machine: the confirmation dialog, which names the host (settings-asks.ts)
-                <button type="button" class="btn" disabled={ro} onClick={async () => (await ask(removeHostAsk(m.name))) && void remove(m.id)}>
+                <Button class="btn" disabled={ro} onClick={async () => (await ask(removeHostAsk(m.name))) && void remove(m.id)}>
                   Remove…
-                </button>
+                </Button>
               )
             }
           />

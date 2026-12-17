@@ -21,6 +21,7 @@ import { HeavyQueueList } from "./heavy-queue-ui.tsx";
 import { QuotaList } from "./quota-ui.tsx";
 import type { HostProfiles } from "./hosts.ts";
 import { AnchoredOverlay } from "./ui/AnchoredOverlay.tsx";
+import { Button } from "./ui/Button.tsx";
 import { loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, slotsOf, STRIP_MAX, type LoadCard, type StripHost, threadUse, type ThreadUse, threadService, type HostLoad, type Slots } from "./host-load.ts";
 
 const POLL_MS = 5_000;
@@ -279,21 +280,21 @@ function HostLeftoversSection({ h, onOpenThread, onManage }: { h: HostLoad; onOp
             </div>
             <span class="hplft-a">
               {r.canKeep && (
-                <button type="button" class="btn sm" disabled={busyId !== null} title="Keep for 24 h, through a settle too" onClick={() => void run(r.id, "host.leftoverKeep")}>
+                <Button size="sm" class="btn sm" disabled={busyId !== null} title="Keep for 24 h, through a settle too" onClick={() => void run(r.id, "host.leftoverKeep")}>
                   Keep
-                </button>
+                </Button>
               )}
-              <button type="button" class="btn sm" disabled={busyId !== null} title="End now (SIGTERM, then SIGKILL after 5 s)" onClick={() => void run(r.id, "host.leftoverEnd")}>
+              <Button size="sm" class="btn sm" disabled={busyId !== null} title="End now (SIGTERM, then SIGKILL after 5 s)" onClick={() => void run(r.id, "host.leftoverEnd")}>
                 End
-              </button>
+              </Button>
             </span>
           </li>
         ))}
       </ul>
       {extra > 0 && (
-        <button type="button" class="btn sm hplft-more" onClick={onManage}>
+        <Button size="sm" class="btn sm hplft-more" onClick={onManage}>
           +{extra} more in Settings
-        </button>
+        </Button>
       )}
     </section>
   );

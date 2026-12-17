@@ -25,6 +25,7 @@ import { modelName } from "./model-choice.ts";
 import { Row, Seg, Switch, useSet } from "./settings/settings-rows.tsx";
 import type { NormalizedPolicy } from "./provider-policy.ts";
 import { Grip, MoveControls, ReorderButton, useReorder, type Reorder } from "./reorder-ui.tsx";
+import { Button } from "./ui/index.ts";
 
 export interface ProjectProvidersEditorProps {
   project: Project;
@@ -459,8 +460,8 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
                 {isPayPerToken(prof) && <span class="tag">Pay per token</span>}
                 {modelOff && <span class="sr-d err">Model turned off on {label}.</span>}
                 <span class="ppol-acts">
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     class="btn sm"
                     aria-label={`Move ${label} to ${moveTarget}`}
                     title={`Move to ${moveTarget}`}
@@ -468,7 +469,7 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
                     onClick={() => onMove(origIdx)}
                   >
                     {tier === "primary" ? `↓ ${moveLabel}` : `↑ ${moveLabel}`}
-                  </button>
+                  </Button>
                   <button type="button" class="xb" aria-label={`Remove ${label}`} title="Remove" disabled={env.readOnly} onClick={() => onRemove(origIdx)}>
                     ×
                   </button>
@@ -484,9 +485,9 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
           desc={tier === "primary" ? "No primary providers listed." : "No fallback providers listed."}
           end={
             !env.readOnly && profiles.length > 0 ? (
-              <button type="button" class="btn sm" onClick={onStartAdd}>
+              <Button size="sm" class="btn sm" onClick={onStartAdd}>
                 Add…
-              </button>
+              </Button>
             ) : undefined
           }
         />
@@ -540,12 +541,12 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
               {isPayPerToken(addProf) && <span class="tag">Pay per token</span>}
               {addDup && <span class="sr-d err">Already listed.</span>}
               <span class="ppol-acts">
-                <button type="button" class="btn p sm" disabled={env.readOnly || !adding.profile || addDup} onClick={onCommitAdd}>
+                <Button variant="primary" size="sm" class="btn p sm" disabled={env.readOnly || !adding.profile || addDup} onClick={onCommitAdd}>
                   Add
-                </button>
-                <button type="button" class="btn sm" onClick={() => setAdding(null)}>
+                </Button>
+                <Button size="sm" class="btn sm" onClick={() => setAdding(null)}>
                   Cancel
-                </button>
+                </Button>
               </span>
             </div>
           </div>

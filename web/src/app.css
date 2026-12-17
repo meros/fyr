@@ -27,7 +27,7 @@
   :is(.ui-btn:not(.primary):not(.accent):not(.beam):not(.danger),.btn,.m-bt,.m-sbtn,.m-capb,.m-dchip)[data-pressed]:not(.p){background-color:var(--sunken)}
   :is(.ui-btn.primary,.ui-btn.accent,.ui-btn.beam,.ui-btn.danger,.btn.p,.m-bt.p,.m-send,.m-bnew)[data-pressed]{filter:brightness(.86)}
   :is(.b44,.ibtn,.dh .x,.att-b,.att-x,.src-x,.m-load,.m-bi)[data-pressed]{opacity:1;background-color:var(--select);scale:.92;transition-duration:.05s}
-  :is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.cand,.slash-i,.tl,.al.click,.rw,.one)[data-pressed]{opacity:1;background-color:var(--select);transition-duration:.04s}
+  :is(.m-mi,.mi,.ctxm-i,.m-more,.more,.fpr,.pli,.slash-i,.tl,.al.click,.rw,.one)[data-pressed]{opacity:1;background-color:var(--select);transition-duration:.04s}
   .m-mv[data-pressed]{background-color:var(--select);--knock:var(--select);scale:.982;transition:background-color .04s,scale .4s ease-out}
   .m-op[data-pressed]{opacity:1;scale:.98;transition-duration:.06s}
   .m-tbtn[data-pressed],.m-fchg[data-pressed],.m-tabs button[data-pressed],.m-rd[data-pressed]{opacity:.5}

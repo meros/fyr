@@ -11,6 +11,7 @@ import { entryText, hostQueue, waits, type HeavyEntry } from "./heavy-queue.ts";
 import type { HostLoad } from "./host-load.ts";
 import { move } from "./reorder.ts";
 import { useUnd } from "./undeclared-ctx.tsx";
+import { Button, cx } from "./ui/index.ts";
 
 /** The row's line for a thread's heavy job (desktop and phone share the row). */
 export function ThreadHeavy({ e, at }: { e: HeavyEntry; at: number }) {
@@ -50,12 +51,12 @@ export function Actions({ h, e, small, refresh }: { h: HostLoad; e: HeavyEntry; 
   const cls = small ? "btn sm" : "btn";
   return (
     <span class="hq-acts">
-      <button type="button" class={cls} disabled={busy || (e.place === 1 && !!e.front)} title="Move it first. It still waits until the host has room and memory is safe." onClick={() => void act("front")}>
+      <Button size={small ? "sm" : undefined} class={cls} disabled={busy || (e.place === 1 && !!e.front)} title="Move it first. It still waits until the host has room and memory is safe." onClick={() => void act("front")}>
         Run now
-      </button>
-      <button type="button" class={`${cls}${confirm ? " danger" : ""}`} disabled={busy} title="Drop it from the queue; the agent is told it did not run" onClick={() => (confirm ? void act("cancel") : setConfirm(true))}>
+      </Button>
+      <Button variant={confirm ? "danger" : "default"} size={small ? "sm" : undefined} class={cx(cls, confirm && "danger")} disabled={busy} title="Drop it from the queue; the agent is told it did not run" onClick={() => (confirm ? void act("cancel") : setConfirm(true))}>
         {confirm ? "Cancel job?" : "Cancel"}
-      </button>
+      </Button>
       {err && (
         <span class="hq-err" role="alert">
           {err}
@@ -123,12 +124,12 @@ export function HeavyQueueList({
                 <span class="hq-ctrls">
                   {canMove && (
                     <span class="hq-ord" role="group" aria-label={`Reorder ${l.title}`}>
-                      <button type="button" class="btn sm hq-mv" disabled={reordering || mi === 0} aria-label={`Move ${l.title} earlier`} title="Move earlier in queue" onClick={() => void moveBy(mi, mi - 1)}>
+                      <Button size="sm" class="btn sm hq-mv" disabled={reordering || mi === 0} aria-label={`Move ${l.title} earlier`} title="Move earlier in queue" onClick={() => void moveBy(mi, mi - 1)}>
                         ↑
-                      </button>
-                      <button type="button" class="btn sm hq-mv" disabled={reordering || mi === movable.length - 1} aria-label={`Move ${l.title} later`} title="Move later in queue" onClick={() => void moveBy(mi, mi + 1)}>
+                      </Button>
+                      <Button size="sm" class="btn sm hq-mv" disabled={reordering || mi === movable.length - 1} aria-label={`Move ${l.title} later`} title="Move later in queue" onClick={() => void moveBy(mi, mi + 1)}>
                         ↓
-                      </button>
+                      </Button>
                     </span>
                   )}
                   <Actions h={h} e={e} small refresh={refresh} />

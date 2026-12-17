@@ -22,6 +22,7 @@ import { changeLines, changesLabel, githubPause, githubRows, githubState, releas
 import { FREEZE_HOW, freezeLine } from "../freeze.ts";
 import { ConfirmButton, Empty, Group, Row, SaveField, Section, Skeleton, SubCaption, Switch, useSet } from "./settings-rows.tsx";
 import { type Data } from "./settings-load.ts";
+import { Button } from "../ui/index.ts";
 
 /** V0.freeze-all, Decision 0049 (Pillar 5.1): the owner's freeze of all work on this host, now inside the host's
  *  Updates & Automation tab. Freeze asks once in place (ConfirmButton, no dialog); Unfreeze is one press. */
@@ -43,9 +44,9 @@ export function FreezeGroup({ d, row }: { d: Data; row: HostInfo | undefined }) 
         error={err}
         end={
           f ? (
-            <button type="button" class="btn" disabled={busy} onClick={() => void run(false)}>
+            <Button class="btn" disabled={busy} onClick={() => void run(false)}>
               {busy ? "Unfreezing…" : "Unfreeze"}
-            </button>
+            </Button>
           ) : (
             <ConfirmButton label="Freeze" confirm="Freeze all work" disabled={busy} onConfirm={() => void run(true)} />
           )
@@ -66,9 +67,9 @@ export function AutoUpdateRow({ d }: { d: Data }) {
         error={d.deployErr}
         end={
           d.deployErr ? (
-            <button type="button" class="btn" onClick={() => void d.loadDeploy()}>
+            <Button class="btn" onClick={() => void d.loadDeploy()}>
               Try again
-            </button>
+            </Button>
           ) : undefined
         }
       />
@@ -120,9 +121,9 @@ export function HostUpdates({ h, d, hasDeploy, api, now, focus }: { h: HostInfo;
               h.online ? (
                 <>
                   {act.chip && <span class="pst needs-login">{act.chip}</span>}
-                  <button type="button" class="btn" disabled={env.readOnly || busy || updating(h)} onClick={() => void press()}>
+                  <Button class="btn" disabled={env.readOnly || busy || updating(h)} onClick={() => void press()}>
                     {act.button}
-                  </button>
+                  </Button>
                 </>
               ) : undefined
             }
@@ -280,14 +281,14 @@ function LeftoverGroups({ h, host, id, api, focus }: { h: HostLoad; host: string
           end={
             <>
               {r.thread && (
-                <button type="button" class="btn" onClick={() => und.openThread(r.thread!)}>
+                <Button class="btn" onClick={() => und.openThread(r.thread!)}>
                   Open
-                </button>
+                </Button>
               )}
               {r.canKeep && (
-                <button type="button" class="btn" disabled={env.readOnly} onClick={() => void act(`l:${r.id}`, "host.leftoverKeep", { id: r.id, hours: 24 })}>
+                <Button class="btn" disabled={env.readOnly} onClick={() => void act(`l:${r.id}`, "host.leftoverKeep", { id: r.id, hours: 24 })}>
                   Keep
-                </button>
+                </Button>
               )}
               {/* ends running work, which nothing brings back: it asks in place (settings-rows.tsx ConfirmButton) */}
               <ConfirmButton label="End" disabled={env.readOnly} onConfirm={() => void act(`l:${r.id}`, "host.leftoverEnd", { id: r.id })} />
@@ -319,8 +320,7 @@ function WorktreeGroup({ h, host, id, api }: { h: HostLoad; host: string; id?: H
           error={err?.key === t.path ? err.text : null}
           end={
             t.canRemove ? (
-              <button
-                type="button"
+              <Button
                 class="btn"
                 disabled={env.readOnly}
                 onClick={async () => {
@@ -329,7 +329,7 @@ function WorktreeGroup({ h, host, id, api }: { h: HostLoad; host: string; id?: H
                 }}
               >
                 Remove
-              </button>
+              </Button>
             ) : undefined
           }
         />
@@ -375,9 +375,9 @@ function UnexpectedGroup({ h, host }: { h: HostLoad; host: string }) {
             </>
           }
           end={
-            <button type="button" class="btn" onClick={() => und.openThread(r.thread)}>
+            <Button class="btn" onClick={() => und.openThread(r.thread)}>
               Open
-            </button>
+            </Button>
           }
         />
       ))}
@@ -446,9 +446,9 @@ function RuleGroups({ h, host, id, api }: { h: HostLoad; host: string; id?: Host
                 desc={r.line}
                 error={err?.key === `r:${r.class}` ? err.text : null}
                 end={
-                  <button type="button" class="btn" disabled={env.readOnly} onClick={() => void act(`r:${r.class}`, "host.rerunClasses", { remove: r.class })}>
+                  <Button class="btn" disabled={env.readOnly} onClick={() => void act(`r:${r.class}`, "host.rerunClasses", { remove: r.class })}>
                     Remove
-                  </button>
+                  </Button>
                 }
               />
             ))}
@@ -534,9 +534,9 @@ function MeasuredJobs({ h, host, id, api, env }: { h: HostLoad; host: string; id
           error={err?.class === l.class ? err.text : null}
           end={
             l.learned && (
-              <button type="button" class="btn" disabled={env.readOnly} aria-label={`Forget ${l.class}`} onClick={() => void reset(l.class)}>
+              <Button class="btn" disabled={env.readOnly} aria-label={`Forget ${l.class}`} onClick={() => void reset(l.class)}>
                 Forget
-              </button>
+              </Button>
             )
           }
         />
@@ -610,7 +610,7 @@ function UpdateHistory({ d, force, held }: { d: Data; force?: boolean; /** a rel
         );
       })}
       {v.updates.length > 8 && (
-        <Row end={<button type="button" class="btn" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${v.updates.length}`}</button>} />
+        <Row end={<Button class="btn" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${v.updates.length}`}</Button>} />
       )}
     </Group>
   );
@@ -657,9 +657,9 @@ function ServiceGroup({ h, host, run, readOnly }: { h: HostLoad; host: string; r
               // a built-in pattern does not come back as built in: it asks in place. One you added goes at once: the field below adds it again.
               <ConfirmButton label="Remove" disabled={readOnly} onConfirm={() => void act(`s:${p.pattern}`, { remove: p.pattern })} />
             ) : (
-              <button type="button" class="btn" disabled={readOnly} onClick={() => void act(`s:${p.pattern}`, { remove: p.pattern })}>
+              <Button class="btn" disabled={readOnly} onClick={() => void act(`s:${p.pattern}`, { remove: p.pattern })}>
                 Remove
-              </button>
+              </Button>
             )
           }
         />

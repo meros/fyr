@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { useApi } from "./api-context.ts";
 import { AddDeviceQR } from "./add-device-qr.tsx";
-import { CopyButton } from "./ui/index.ts";
+import { Button, CopyButton } from "./ui/index.ts";
 import type { HostId } from "./hostid.ts";
 import type { HostInfo } from "./hosts.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
@@ -188,9 +188,9 @@ export function SetupPage({
         <span class="setup-prog">
           {report.done} of {report.total} ready
         </span>
-        <button type="button" class="btn sm" disabled={!!busy || checking} onClick={() => void load(true)}>
+        <Button size="sm" class="btn sm" disabled={!!busy || checking} onClick={() => void load(true)}>
           {checking ? "Checking…" : "Check now"}
-        </button>
+        </Button>
       </div>
       {note && (
         <div class="note bad" role="alert">
@@ -270,28 +270,28 @@ function StepCard({
       <p class="setup-why">{step.reason}</p>
       <div class="setup-acts">
         {(step.fixes ?? []).map((f) => (
-          <button key={f.id} type="button" class="btn sm p" disabled={!!busy} onClick={() => void onFix(f.id)}>
+          <Button key={f.id} variant="primary" size="sm" class="btn sm p" disabled={!!busy} onClick={() => void onFix(f.id)}>
             {busy === f.id ? "Working…" : f.label}
-          </button>
+          </Button>
         ))}
         {step.id === "claude" && step.status !== "ok" && (
-          <button
-            type="button"
+          <Button
+            size="sm"
             class="btn sm"
             onClick={() => onGo(needsLoginId ? { page: "providers", sub: needsLoginId } : { page: "providers" })}
           >
             Open Providers
-          </button>
+          </Button>
         )}
         {step.id === "project" && step.status !== "ok" && canClone && !ghRepos && (
-          <button type="button" class="btn sm" disabled={!!busy} onClick={() => void onFix("gh.repos")}>
+          <Button size="sm" class="btn sm" disabled={!!busy} onClick={() => void onFix("gh.repos")}>
             {busy === "gh.repos" ? "Loading…" : "Clone from GitHub"}
-          </button>
+          </Button>
         )}
         {step.id === "peers" && (
-          <button type="button" class="btn sm" onClick={() => onGo({ page: "hosts", sub: "add" })}>
+          <Button size="sm" class="btn sm" onClick={() => onGo({ page: "hosts", sub: "add" })}>
             Add a host
-          </button>
+          </Button>
         )}
       </div>
 
@@ -307,16 +307,16 @@ function StepCard({
           </div>
           <div class="setup-acts">
             {ghAuth.url && (
-              <a class="btn sm p" href={ghAuth.url} target="_blank" rel="noreferrer">
+              <a class="ui-btn primary sm btn sm p" href={ghAuth.url} target="_blank" rel="noreferrer">
                 Open github.com/login/device
               </a>
             )}
             {ghAuth.code && (
               <CopyButton text={ghAuth.code} label="Copy code" size="sm" class="btn sm" />
             )}
-            <button type="button" class="btn sm" onClick={() => void onFix("gh.loginCancel")}>
+            <Button size="sm" class="btn sm" onClick={() => void onFix("gh.loginCancel")}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -330,9 +330,9 @@ function StepCard({
                 <strong>{r.name}</strong>
                 <span class="mono">{r.path}</span>
               </div>
-              <button type="button" class="btn sm p" disabled={!!busy} onClick={() => void onStartThread(r.path)}>
+              <Button variant="primary" size="sm" class="btn sm p" disabled={!!busy} onClick={() => void onStartThread(r.path)}>
                 {busy === "thread:" + r.path ? "Starting…" : "Start first thread"}
-              </button>
+              </Button>
             </div>
           ))}
           {repos.length > 8 && <p class="setup-why">and {repos.length - 8} more</p>}
@@ -343,9 +343,9 @@ function StepCard({
         <div class="setup-box">
           <p class="setup-why">No GitHub repositories found for this account.</p>
           <div class="setup-acts">
-            <button type="button" class="btn sm" disabled={!!busy} onClick={() => void onFix("gh.repos")}>
+            <Button size="sm" class="btn sm" disabled={!!busy} onClick={() => void onFix("gh.repos")}>
               {busy === "gh.repos" ? "Loading…" : "Refresh list"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -358,9 +358,9 @@ function StepCard({
                 <strong>{r.nameWithOwner}</strong>
                 {r.description && <span>{r.description}</span>}
               </div>
-              <button type="button" class="btn sm" disabled={!!busy} onClick={() => void onCloneAndStart(r.nameWithOwner)}>
+              <Button size="sm" class="btn sm" disabled={!!busy} onClick={() => void onCloneAndStart(r.nameWithOwner)}>
                 {busy === "clone:" + r.nameWithOwner ? "Cloning…" : "Clone & start"}
-              </button>
+              </Button>
             </div>
           ))}
           {ghRepos.length > 8 && <p class="setup-why">and {ghRepos.length - 8} more</p>}

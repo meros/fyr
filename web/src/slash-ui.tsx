@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import type { Api, CommandSource } from "./api/contract.ts";
 import { argHint, browseCommands, matchCommands, pickInto, slashKey, slashOpen, slashQuery, type SlashCommand } from "./slash.ts";
+import { Button } from "./ui/index.ts";
 
 /** A list stays fresh this long; a session start can change it, so an older one is asked for again. */
 const FRESH_MS = 30_000;
@@ -192,10 +193,30 @@ export function SlashList({ s, phone }: { s: Slash; phone?: boolean }) {
  *  44 px icon button inside PhoneComposer. Absent when the form/thread has no command source. */
 export function SkillsButton({ s, big, compact, after }: { s: Slash; big?: boolean; compact?: boolean; after?(): void }) {
   if (!s.available) return null;
+  if (!compact && !big) {
+    return (
+      <Button
+        size="sm"
+        class="btn sm skills"
+        aria-expanded={s.browsing}
+        aria-busy={s.loading || undefined}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          s.browse();
+          after?.();
+        }}
+      >
+        <span class="skg" aria-hidden="true">
+          /
+        </span>
+        Skills
+      </Button>
+    );
+  }
   return (
     <button
       type="button"
-      class={compact ? "b44 att-b skills" : big ? "m-capb skills" : "btn sm skills"}
+      class={compact ? "b44 att-b skills" : "m-capb skills"}
       aria-label={compact ? "Skills" : undefined}
       title={compact ? "Commands and skills" : undefined}
       aria-expanded={s.browsing}

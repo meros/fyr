@@ -57,7 +57,7 @@
 .ho-plan{flex:none;padding:0 20px 12px}
 .ho-plan.ho-ph{padding:8px 16px 0}
 .ho-dir .ell{flex:1;min-width:0}
-.df.ho-ph .btn{justify-content:center}
+.df.ho-ph .btn{justify-content:center;min-height:44px;height:auto;flex:1}
 .ho-b .ho-settle{color:var(--ink);font-weight:500}
 
 /* New thread, phone. One row of four small attach buttons under the prompt; the bottom bar holds the note above the

@@ -15,6 +15,7 @@ import { MergeBrief } from "./merge-brief-ui.tsx";
 import { decisionDone } from "./sensitive.ts";
 import { SlideMark } from "./motion-ui.tsx";
 import { stepTabIndex } from "./host-tabs.ts";
+import { Button, cx } from "./ui/index.ts";
 
 
 interface PrViewProps {
@@ -224,9 +225,9 @@ export function PrView(p: PrViewProps) {
         </span>
         <b class="prv-st">{status.text}</b>
         <span class="prv-upd">{busy ? "Updating…" : d ? updatedLabel(d.fetchedAt, p.now) : ""}</span>
-        <button class="btn prv-ref" disabled={busy} onClick={() => fetchDetail(true)}>
+        <Button class="btn prv-ref" disabled={busy} onClick={() => fetchDetail(true)}>
           Refresh
-        </button>
+        </Button>
       </div>
 
       {open && <SensitiveCallout sensitive={sensitive} done={mergeDone} />}
@@ -234,7 +235,8 @@ export function PrView(p: PrViewProps) {
 
       <div class="prv-acts">
         {open && (
-          <button
+          <Button
+            variant="primary"
             class="btn p prv-merge"
             disabled={!!mergeReason}
             title={mergeReason ?? "Choose how to merge"}
@@ -256,11 +258,11 @@ export function PrView(p: PrViewProps) {
             }
           >
             Merge…
-          </button>
+          </Button>
         )}
         {open && groups.failed.length > 0 && (
-          <button
-            class={`btn${rerunning ? " busy" : ""}`}
+          <Button
+            class={cx("btn", rerunning && "busy")}
             disabled={!isAvailable(t, "pr.rerunFailed") || rerunning}
             aria-busy={rerunning || undefined}
             title={rerunning ? "Re-running failed checks…" : (unavailableReason(t, "pr.rerunFailed") ?? "Re-run the failed workflow runs of the head commit")}
@@ -271,14 +273,14 @@ export function PrView(p: PrViewProps) {
             }}
           >
             {rerunning ? "Re-running…" : "Re-run failed"}
-          </button>
+          </Button>
         )}
-        <a class="btn" href={pr.url} target="_blank" rel="noopener noreferrer">
+        <a class="ui-btn btn" href={pr.url} target="_blank" rel="noopener noreferrer">
           Open on GitHub
         </a>
         {done && isAvailable(t, "thread.dismissPR") && (
-          <button
-            class={`btn${dismissing ? " busy" : ""}`}
+          <Button
+            class={cx("btn", dismissing && "busy")}
             disabled={dismissing}
             aria-busy={dismissing || undefined}
             title={dismissing ? "Dismissing PR…" : "The thread goes on; this PR is no longer shown"}
@@ -289,7 +291,7 @@ export function PrView(p: PrViewProps) {
             }}
           >
             {dismissing ? "Dismissing…" : "Dismiss PR"}
-          </button>
+          </Button>
         )}
       </div>
       {open && mergeReason && mergeReason !== status.text && <div class="prv-why">Merge is off: {mergeReason}.</div>}
@@ -447,9 +449,9 @@ function Threads({ threads, error, now, sendReason, asking, onAsk }: { threads: 
   return (
     <section class="prv-sec">
       <h3>{threads.length === 1 ? "1 unresolved review comment" : `${threads.length} unresolved review comments`}</h3>
-      <button class={`btn prv-askall${asking === "reviews" ? " busy" : ""}`} disabled={!!sendReason || asking !== null} aria-busy={asking === "reviews" || undefined} title={sendReason ?? "Sends one message that lists every comment"} onClick={onAsk}>
+      <Button class={cx("btn prv-askall", asking === "reviews" && "busy")} disabled={!!sendReason || asking !== null} aria-busy={asking === "reviews" || undefined} title={sendReason ?? "Sends one message that lists every comment"} onClick={onAsk}>
         {asking === "reviews" ? "Sending…" : reviewAskLabel(threads.length)}
-      </button>
+      </Button>
       <div class="prv-files">
         {files.map((f) => (
           <div class={`prv-file${open.has(f.path) ? " open" : ""}`} key={f.path}>

@@ -13,7 +13,7 @@ import { tildePath } from "./paths.ts";
 import { Group, Row, SaveField, Seg, SetContext, Switch, useSet } from "./settings/settings-rows.tsx";
 import { PROJECT_TABS, projectTabForFocus, type ProjectTab } from "./settings/settings-nav.ts";
 import { AutoMergeGroup, type AutoMergeProps } from "./settings/settings-automerge.tsx";
-import { Tabs } from "./ui/index.ts";
+import { Button, Tabs } from "./ui/index.ts";
 import { playbookWaiting } from "./playbook.ts";
 import { useFolderPick } from "./folder-picker.tsx";
 import { HostChip, useHosts } from "./host-pick-ui.tsx";
@@ -542,13 +542,13 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           {tab === "image" ? (
             <div class="pimg">
               {project.image && <ProjectIcon project={project} name={project.name} size={44} />}
-              <button type="button" class="btn" disabled={busy !== null || !project.id || env.readOnly} onClick={() => file.current?.click()}>
+              <Button class="btn" disabled={busy !== null || !project.id || env.readOnly} onClick={() => file.current?.click()}>
                 {busy === "upload" ? "Uploading…" : project.image ? "Replace…" : "Upload…"}
-              </button>
+              </Button>
               {project.image && (
-                <button type="button" class="btn" disabled={busy !== null || env.readOnly} onClick={() => void removeImage()}>
+                <Button class="btn" disabled={busy !== null || env.readOnly} onClick={() => void removeImage()}>
                   {busy === "remove" ? "Removing…" : "Remove"}
-                </button>
+                </Button>
               )}
               <span class="sr-d">PNG, JPEG or GIF, at most 2 MB.</span>
               <input ref={file} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => (void upload((e.target as HTMLInputElement).files?.[0]), ((e.target as HTMLInputElement).value = ""))} />
@@ -593,9 +593,9 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           }
           error={errs.setup ?? (setup0?.error ? setup0.text : null)}
           end={
-            <button type="button" class="btn" disabled={busy !== null || !project.folder || env.readOnly} onClick={() => void setup()}>
+            <Button class="btn" disabled={busy !== null || !project.folder || env.readOnly} onClick={() => void setup()}>
               {busy === "setup" ? "Running…" : project.setup ? "Run again" : "Run"}
-            </button>
+            </Button>
           }
         />
       </Group>
@@ -616,8 +616,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
             )
           }
           end={
-            <button
-              type="button"
+            <Button
               class="btn pfchg"
               disabled={env.readOnly}
               onClick={async () => {
@@ -629,7 +628,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
               }}
             >
               {project.folder ? "Change…" : "Choose…"}
-            </button>
+            </Button>
           }
         />
       </Group>
@@ -677,9 +676,9 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
           end={
             !projectGroups.length && !project.groupId ? (
               onNewGroup && (
-                <button type="button" class="btn pgrp-new" disabled={env.readOnly} onClick={onNewGroup}>
+                <Button class="btn pgrp-new" disabled={env.readOnly} onClick={onNewGroup}>
                   New group…
-                </button>
+                </Button>
               )
             ) : (
               <select
@@ -726,9 +725,9 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
             desc={inheritedProvidersSummary(activeGroup, resolved.providers, profiles)}
             error={errs.defaults}
             end={
-              <button type="button" class="btn sm pgrp-set" disabled={env.readOnly} onClick={() => setProvOpen(true)}>
+              <Button size="sm" class="btn sm pgrp-set" disabled={env.readOnly} onClick={() => setProvOpen(true)}>
                 Set for this project
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -864,8 +863,8 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
                 desc={`${n ? `Its ${n === 1 ? "thread stays" : `${n} threads stay`}, without a project.` : "It has no threads."}${linked ? " The other hosts keep theirs." : ""}`}
                 error={errs.delete}
                 end={
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
                     class="btn danger"
                     disabled={deleting || env.readOnly}
                     onClick={async () => {
@@ -879,7 +878,7 @@ function ProjectEditorBody({ project, profiles, projectGroups = [], groupProvide
                     }}
                   >
                     {deleting ? "Deleting…" : "Delete…"}
-                  </button>
+                  </Button>
                 }
               />
             </Group>
@@ -912,9 +911,9 @@ function ArchiveGroup({ a, linked, err, setErr }: { a: ProjectArchive; linked: b
         desc={desc}
         error={err}
         end={
-          <button type="button" class="btn parchb" disabled={busy || env.readOnly || off} title={off ? a.block! : undefined} onClick={() => void run()}>
+          <Button class="btn parchb" disabled={busy || env.readOnly || off} title={off ? a.block! : undefined} onClick={() => void run()}>
             {busy ? (a.archived ? "Unarchiving…" : "Archiving…") : a.archived ? "Unarchive" : "Archive"}
-          </button>
+          </Button>
         }
       />
       {a.archived &&

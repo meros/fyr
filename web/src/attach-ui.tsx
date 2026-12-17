@@ -6,6 +6,7 @@ import { addChips, chipDone, chipError, chipProgress, fileLabel, formatSize, isI
 import { useApi } from "./api-context.ts";
 import { isStl } from "./stl.ts";
 import { DownloadLink, openImages, type ViewerImage } from "./preview-ui.tsx";
+import { IconButton } from "./ui/index.ts";
 
 let keySeq = 0;
 
@@ -171,14 +172,20 @@ const ICON = {
 };
 
 /** A hidden file input behind a button. */
-function Picker({ cls, label, accept, capture, multiple, icon, text, disabled, onFiles }: { cls: string; label: string; accept?: string; capture?: string; multiple?: boolean; icon: preact.ComponentChildren; text?: string; disabled?: boolean; onFiles(f: FileList): void }) {
+function Picker({ cls, label, accept, capture, multiple, icon, text, disabled, ui, onFiles }: { cls: string; label: string; accept?: string; capture?: string; multiple?: boolean; icon: preact.ComponentChildren; text?: string; disabled?: boolean; ui?: boolean; onFiles(f: FileList): void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button class={cls} aria-label={label} title={label} disabled={disabled} onClick={() => ref.current?.click()}>
-        {icon}
-        {text}
-      </button>
+      {ui ? (
+        <IconButton variant="ghost" class={cls} label={label} title={label} disabled={disabled} onClick={() => ref.current?.click()}>
+          {icon}
+        </IconButton>
+      ) : (
+        <button type="button" class={cls} aria-label={label} title={label} disabled={disabled} onClick={() => ref.current?.click()}>
+          {icon}
+          {text}
+        </button>
+      )}
       <input
         ref={ref}
         type="file"
@@ -211,7 +218,7 @@ export function PhonePickers({ onFiles, disabled, big }: { onFiles(f: FileList):
 
 /** Desktop: a paperclip for any file type. */
 export function ClipPicker({ onFiles, disabled }: { onFiles(f: FileList): void; disabled?: boolean }) {
-  return <Picker cls="btn clip" label="Attach files" multiple icon={ICON.clip} disabled={disabled} onFiles={onFiles} />;
+  return <Picker cls="btn clip" label="Attach files" multiple icon={ICON.clip} disabled={disabled} ui onFiles={onFiles} />;
 }
 
 interface SentAttachment {

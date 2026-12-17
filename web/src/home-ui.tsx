@@ -18,6 +18,7 @@ import { SECTIONS, type Conn, type Sections } from "./store.ts";
 import { clockTime, longWeekday, minuteOf } from "./format.ts";
 import { hostVersions } from "./updates.ts";
 import type { Project, Thread } from "./types.ts";
+import { Button } from "./ui/index.ts";
 
 interface HomeProps {
   /** what the inbox shows (its filters and quiet hours hold here too) */
@@ -141,10 +142,9 @@ function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[
         <h2 class="st-ct">{t.title}</h2>
         {first.meta && <p class="st-cr">{first.meta}</p>}
         <div class="st-ca">
-          <button type="button" class="btn p st-go" onClick={() => onOpen(t.id)}>
+          <Button variant="primary" class="btn p st-go" kbd={!phone ? "Enter" : undefined} onClick={() => onOpen(t.id)}>
             {first.verb}
-            {!phone && <kbd>Enter</kbd>}
-          </button>
+          </Button>
         </div>
       </article>
       {rest.map((m) => (

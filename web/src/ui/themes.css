@@ -783,24 +783,11 @@
 :root[data-skin]:not([data-skin="warm"]) .m-app .convo {
   background-image: var(--ui-ambient);
 }
-/* V0.disabled-btn-shape: the skin's shape holds whether a button is on or off; only its fill and lift wait for enabled. */
-:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn), .m-bt:not(.ui-btn), .m-send, .m-bnew) {
+/* Phone circular primary controls (all .btn/.m-bt controls read --ui-btn-* directly via .ui-btn in ui/components.css). */
+:root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew) {
   border-radius: var(--ui-btn-radius);
 }
-:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn):not(.p):not([disabled]), .m-bt:not(.ui-btn):not(.p):not(:disabled)) {
-  background: var(--ui-btn-bg);
-  border-radius: var(--ui-btn-radius);
-  box-shadow: var(--ui-shadow-control);
-  transition: transform 0.16s var(--ui-spring), box-shadow 0.16s ease;
-}
-:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn):not(.p):not([disabled]), .m-bt:not(.ui-btn):not(.p):not(:disabled)):hover {
-  transform: translateY(var(--ui-hover-y));
-}
-:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn):not(.p):not([disabled]), .m-bt:not(.ui-btn):not(.p):not(:disabled)):active {
-  transform: translate(var(--ui-press-x), var(--ui-press-y));
-  box-shadow: var(--ui-shadow-active);
-}
-:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn).p, .m-bt:not(.ui-btn).p, .m-send, .m-bnew):not(.danger):not(.commit):not(:disabled):not([disabled]) {
+:root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew):not(:disabled) {
   background: var(--ui-btn-primary-bg);
   color: var(--ui-btn-primary-ink);
   border-color: var(--ui-btn-primary-border);
@@ -808,7 +795,7 @@
   box-shadow: var(--ui-btn-primary-shadow);
   transition: transform 0.16s var(--ui-spring), box-shadow 0.16s ease, filter 0.16s ease;
 }
-:root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn).p, .m-bt:not(.ui-btn).p, .m-send, .m-bnew):not(.danger):not(.commit):not(:disabled):not([disabled]):active {
+:root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew):not(:disabled):active {
   transform: translate(var(--ui-press-x), var(--ui-press-y));
 }
 :root[data-skin]:not([data-skin="warm"]) .you {
@@ -850,11 +837,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin]:not([data-skin="warm"]) .rail .ri,
-  :root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn), .m-bt:not(.ui-btn), .m-send, .m-bnew) {
+  :root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew) {
     transition: none;
   }
-  :root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn), .m-bt:not(.ui-btn), .m-send, .m-bnew):hover,
-  :root[data-skin]:not([data-skin="warm"]) :is(.btn:not(.ui-btn), .m-bt:not(.ui-btn), .m-send, .m-bnew):active {
+  :root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew):hover,
+  :root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew):active {
     transform: none;
   }
 }

@@ -9,6 +9,7 @@ import { hostOfflineNote, multiHost, pickerStart } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
 import { ProjectList, useDirectory } from "./project-ui.tsx";
 import { useBackLayer } from "./back-layer.ts";
+import { Button } from "./ui/index.ts";
 
 /** A project's one folder (V0.55): the short path and what it does with "Change…" through the host folder picker, or
  *  that threads are filed by hand with "Choose folder…". × leaves the folder out where onClear is given.
@@ -40,9 +41,9 @@ function FolderField({ folder, title, host, onPick, onClear, none }: { folder: s
       ) : (
         <p class="lede">{none ?? `${NO_FOLDER_LINE}.`}</p>
       )}
-      <button class="btn sm pfchg" onClick={() => void pick()}>
+      <Button size="sm" class="btn sm pfchg" onClick={() => void pick()}>
         {folder ? "Change…" : "Choose folder…"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -152,12 +153,12 @@ export function NewProjectStep({ initialName, initialFolder, initialGroupId = ""
       )}
       {note && <p class="lede pnote">{note}</p>}
       <div class="pformb">
-        <button class="btn" onClick={onCancel}>
+        <Button class="btn" onClick={onCancel}>
           {cancelLabel ?? "Back"}
-        </button>
-        <button class={plain ? "btn" : "btn p"} disabled={busy} onClick={() => void submit()}>
+        </Button>
+        <Button variant={plain ? "default" : "primary"} class={plain ? "btn" : "btn p"} disabled={busy} onClick={() => void submit()}>
           {fromThread ? (many ? "Create and file these threads" : "Create and file this thread") : "Create project"}
-        </button>
+        </Button>
       </div>
     </div>
   );

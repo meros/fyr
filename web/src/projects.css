@@ -13,8 +13,6 @@ button.ptag{padding:0}
 .from{color:var(--ink-muted);white-space:nowrap}
 .from.link{padding:0;color:var(--harbour);font:inherit;cursor:pointer}
 .from.link:hover{text-decoration:underline}
-.chip.fromc{background:transparent;padding:0 4px;max-width:30%}
-.chip.fromc .from{overflow:hidden;text-overflow:ellipsis}
 .chip.proj{color:var(--pc);background:color-mix(in srgb,var(--pc) 10%,var(--sunken));cursor:pointer}
 .chip.proj span{color:var(--pc)}
 /* V0.28: Make project “<repo>” next to "No project" */
@@ -105,7 +103,6 @@ button.ptag{padding:0}
 .chip.pj{cursor:pointer}
 .chip.proj:hover{filter:brightness(.97);background:var(--sunken)}
 .srcb{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
-.srct{display:flex;gap:8px;align-items:baseline;min-width:0}
 .srcl{font:var(--t-meta);color:var(--ink-muted)}
 .srcl.mnote{color:var(--ink)} /* V0.model-choice: the project default that cannot run, said once under Model */
 .fline{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-mono-l);color:var(--ink);min-width:0}
@@ -139,8 +136,6 @@ button.ptag{padding:0}
 .src-x{flex:none;width:28px;height:28px;margin-left:auto;border:0;border-radius:var(--ui-radius-xs);background:none;color:var(--ink-muted);font:400 18px/1 var(--ui);cursor:pointer}
 .src-x:hover{background:var(--sunken);color:var(--ink)}
 .src.none{font-family:var(--ui);color:var(--ink-muted)}
-.addsrc{display:flex;gap:8px;min-width:0}
-.addsrc input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-mono-l)}
 
 
 /* V0.project-playbook: a playbook entry: its title and Remove, then its fields one under the other */
@@ -203,7 +198,6 @@ button.ptag{padding:0}
 .pbh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 12px 4px;font:var(--t-label);color:var(--ink)}
 .pbh+.pli{border-top:none}
 .pbh-n{font:var(--t-mono);color:var(--ink-muted)}
-.pls2.psrc-here{color:var(--ink)}
 /* the phone has no pointer precision: its text links in these rows are touch targets */
 .set.phone .pgrp-rst,.set.phone .pgrp-edit,.set.phone .pgrp-rstall,.set.phone .pgrp-mrst{min-height:44px;display:inline-flex;align-items:center}
 .set.phone .pview select{height:44px;font-size:var(--fs-16);flex:1} /* touch size; 16 px keeps iOS from zooming */
@@ -219,8 +213,6 @@ button.ptag{padding:0}
 .pbe-body[hidden]{display:none}
 .set.phone .pbe-sum{min-height:44px;flex-wrap:wrap;align-items:center;row-gap:0} /* touch: the line is a 44 px target; narrow, so the text wraps under the title */
 .set.phone .pbe-v{flex-basis:100%;padding-left:16px;white-space:normal}
-.pbe .sbar .btn.pbrm{border-color:transparent;background:none;box-shadow:none;color:var(--ink-muted)}
-@media (hover:hover){.pbe .sbar .btn.pbrm:hover{color:var(--signal-ink);background:var(--sunken)}}
 /* the pipeline: Merge, then each stage in the order a change reaches it, with how Fyr follows it */
 .pbpipe ol{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px 0;margin:0;padding:0;list-style:none}
 .pbpipe li{display:flex;align-items:center;min-width:0;max-width:100%}
