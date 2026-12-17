@@ -44,6 +44,12 @@ type ActionSpec struct {
 	TimeoutSec int    `json:"timeoutSec,omitempty"`
 	Prompt     string `json:"prompt,omitempty"` // agent
 	In         string `json:"in,omitempty"`     // agent: "this" or "new"
+	// Settle is the agent's word on an in: "new" chip of the thread that the
+	// chip is its last step (V0.offer-new-settle): a successful start does
+	// what settle_request would, and SettleAuto is the project's setting for
+	// that, read at the offer as for a merge ask's settle: true.
+	Settle     bool `json:"settle,omitempty"`
+	SettleAuto bool `json:"settleAuto,omitempty"`
 	// When, Revision and OnOK exist only on a change: the phases it shows
 	// in, the revision a script is bound to (like a saved plan), the phase a
 	// successful script moves the change to.
@@ -156,7 +162,7 @@ func (h Holder) declare(a ActionSpec, request bool) error {
 		if a.TimeoutSec < 0 || a.TimeoutSec > maxScriptSec {
 			return fmt.Errorf("timeoutSec must be 0 to %d", maxScriptSec)
 		}
-		a.Prompt, a.In = "", ""
+		a.Prompt, a.In, a.Settle, a.SettleAuto = "", "", false, false
 	case RunAgent:
 		if strings.TrimSpace(a.Prompt) == "" {
 			return errors.New("an agent action needs a prompt")
@@ -166,6 +172,12 @@ func (h Holder) declare(a ActionSpec, request bool) error {
 		}
 		if a.In != "this" && a.In != "new" {
 			return errors.New(`in must be "this" or "new"`)
+		}
+		if a.Settle && (a.In != "new" || h.On != OnThread) { // V0.offer-new-settle
+			return errors.New(`settle is only for a chip on: "thread" with in: "new"`)
+		}
+		if !a.Settle {
+			a.SettleAuto = false
 		}
 		a.Argv, a.Cwd, a.TimeoutSec, a.OnOK = nil, "", 0, ""
 	default:
