@@ -165,13 +165,6 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 	if !ok {
 		return fmt.Errorf("no thread %s", threadID)
 	}
-	note := "[Fyr] Your previous process could not read messages (its input was closed). This process resumes the same session; the messages below waited for you."
-	if why != "" {
-		note = "[Fyr] Fyr restarted your process (" + why + ") because it stopped taking messages. This process resumes the same session."
-	}
-	if len(tasks) > 0 {
-		note += " Its background tasks ended with it: " + strings.Join(tasks, ", ") + ". Start again only what you still need, detached with a bounded lifetime."
-	}
 	// A message still pending is in its own deliver, which writes it to the
 	// new process (V0.first-message-restart).
 	pending := slices.DeleteFunc(append([]core.OutMsg(nil), t.Outbox...), func(o core.OutMsg) bool { return o.Pending })
@@ -181,6 +174,23 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: o.ID, State: "lost"})
 		}
 		return err
+	}
+	fresh := false
+	if after, ok := m.host.Thread(threadID); ok && t.SessionID != "" && after.SessionID != t.SessionID {
+		fresh = true
+	}
+	note := "[Fyr] Your previous process could not read messages (its input was closed). This process resumes the same session; the messages below waited for you."
+	if fresh {
+		note = "[Fyr] Your previous process could not read messages (its input was closed). The messages below waited for you."
+	}
+	if why != "" {
+		note = "[Fyr] Fyr restarted your process (" + why + ") because it stopped taking messages. This process resumes the same session."
+		if fresh {
+			note = "[Fyr] Fyr restarted your process (" + why + ") because it stopped taking messages."
+		}
+	}
+	if len(tasks) > 0 {
+		note += " Its background tasks ended with it: " + strings.Join(tasks, ", ") + ". Start again only what you still need, detached with a bounded lifetime."
 	}
 	if len(pending) == 0 {
 		pending = []core.OutMsg{{ID: newUUID()}}
@@ -193,26 +203,46 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: o.ID, State: "lost"})
 			continue
 		}
-		m.mu.Lock()
-		first := !s.live
-		s.live = true
-		s.out[o.ID] = "sent"
-		m.mu.Unlock()
-		var evs []core.Event
-		if first {
-			evs = []core.Event{{Type: "run.started", Data: map[string]any{}}}
-		}
-		m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: o.ID, First: first, Log: evs, Text: o.Text})
-		if err := m.write(s, o.ID, []cli.Msg{{"type": "text", "text": text}}); err != nil {
-			m.mu.Lock()
-			delete(s.out, o.ID)
-			delete(s.sentAt, o.ID)
-			if first && len(s.out) == 0 {
-				s.live = false
-			}
-			m.mu.Unlock()
+		if err := m.writeRedelivered(s, threadID, o, text); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// writeRedelivered writes one redelivered message under s.sendMu, taking any
+// pending AtTurn notices on the turn's first message (V0.session-gone-test-flake:
+// e.g. the session.gone notice enqueued when ensure started a fresh session).
+func (m *Manager) writeRedelivered(s *session, threadID string, o core.OutMsg, text string) error {
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	m.mu.Lock()
+	first := !s.live
+	s.live = true
+	m.stopSessionTimerLocked(s, s.idle)
+	s.idle = nil
+	s.out[o.ID] = "sent"
+	m.mu.Unlock()
+	if first {
+		if ns := m.take(s, threadID, core.AtTurn); len(ns) > 0 {
+			nt := core.NoticeText(ns)
+			text = strings.TrimSuffix(nt+"\n\n"+text, "\n\n")
+		}
+	}
+	var evs []core.Event
+	if first {
+		evs = []core.Event{{Type: "run.started", Data: map[string]any{}}}
+	}
+	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: o.ID, First: first, Log: evs, Text: o.Text})
+	if err := m.write(s, o.ID, []cli.Msg{{"type": "text", "text": text}}); err != nil {
+		m.mu.Lock()
+		delete(s.out, o.ID)
+		delete(s.sentAt, o.ID)
+		if first && len(s.out) == 0 {
+			s.live = false
+		}
+		m.mu.Unlock()
+		return err
 	}
 	return nil
 }

@@ -1098,6 +1098,12 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 func (m *Manager) Stop(threadID string) {
 	m.mu.Lock()
 	s := m.sessions[threadID]
+	if s != nil {
+		// V0.session-gone-test-flake: remove the session before closing its
+		// input so a following send never attaches to the closing/exited
+		// process while its reader goroutine is still draining.
+		delete(m.sessions, threadID)
+	}
 	m.mu.Unlock()
 	if s != nil {
 		m.stopSession(s)
