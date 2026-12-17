@@ -30,6 +30,11 @@ const (
 	titleHead  = 2000
 	// titleTimeout bounds one title call.
 	titleTimeout = 90 * time.Second
+	// titleHeadEvents and titleTailEvents bound the events read from the store
+	// for title generation: the head captures the opening prompt (firstLine +
+	// titleHead chars) and the tail captures the newest turns.
+	titleHeadEvents = 200
+	titleTailEvents = 800
 )
 
 // clipConversation keeps the start and the end of a long conversation.
@@ -103,7 +108,11 @@ func (e *Engine) makeTitle(threadID string, keep bool) (string, error) {
 	// V0.auto-title: a call waits for the one in flight (Fyr's start title
 	// and the goal's, or an owner's press, can meet), for as long as a call
 	// may take.
-	for deadline := time.Now().Add(titleTimeout); ; time.Sleep(100 * time.Millisecond) {
+	bgCtx := e.context()
+	for deadline := time.Now().Add(titleTimeout); ; {
+		if err := bgCtx.Err(); err != nil {
+			return "", err
+		}
 		e.titleMu.Lock()
 		if e.titling == nil {
 			e.titling = map[string]bool{}
@@ -117,6 +126,13 @@ func (e *Engine) makeTitle(threadID string, keep bool) (string, error) {
 		if time.Now().After(deadline) {
 			return "", errors.New("a title is being made already")
 		}
+		t := time.NewTimer(100 * time.Millisecond)
+		select {
+		case <-bgCtx.Done():
+			t.Stop()
+			return "", bgCtx.Err()
+		case <-t.C:
+		}
 	}
 	defer func() {
 		e.titleMu.Lock()
@@ -124,7 +140,7 @@ func (e *Engine) makeTitle(threadID string, keep bool) (string, error) {
 		e.titleMu.Unlock()
 	}()
 
-	evs, err := e.st.EventsFor(threadID, 0, 1<<30, false)
+	evs, err := e.titleEvents(threadID)
 	if err != nil {
 		return "", err
 	}
@@ -132,7 +148,7 @@ func (e *Engine) makeTitle(threadID string, keep bool) (string, error) {
 	if conv == "" {
 		return "", errNoConversation
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), titleTimeout)
+	ctx, cancel := context.WithTimeout(bgCtx, titleTimeout)
 	defer cancel()
 	out, err := e.Titler(ctx, threadID, e.titleContext(threadID, keep, firstLine(evs))+clipConversation(conv))
 	if err != nil {
@@ -143,6 +159,21 @@ func (e *Engine) makeTitle(threadID string, keep bool) (string, error) {
 		return "", errors.New("the model gave no title")
 	}
 	return title, nil
+}
+
+// titleEvents loads a bounded slice of events for threadID: the opening
+// titleHeadEvents (which carry firstLine and the initial prompt) plus, for
+// longer threads, the newest titleTailEvents strictly after them.
+func (e *Engine) titleEvents(threadID string) ([]store.Event, error) {
+	head, err := e.st.EventsFor(threadID, 0, titleHeadEvents, false)
+	if err != nil || len(head) < titleHeadEvents {
+		return head, err
+	}
+	tail, err := e.st.EventsFor(threadID, head[len(head)-1].Seq, titleTailEvents, true)
+	if err != nil {
+		return nil, err
+	}
+	return append(head, tail...), nil
 }
 
 // firstLine is the placeholder title the first message gave the thread

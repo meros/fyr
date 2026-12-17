@@ -16,12 +16,33 @@ import (
 )
 
 type Store struct {
-	db *sql.DB
+	db  *sql.DB // writer pool (MaxOpenConns=1, BEGIN IMMEDIATE)
+	rdb *sql.DB // read-only WAL pool (mode=ro, MaxOpenConns=4); equals db for OpenMemory
 	// slim are the threads the engine keeps as their row only
 	// (V0.cold-threads-engine): a write of one is refused, so a row can
 	// never be stored over its full record. Under slimMu, a leaf lock.
 	slimMu sync.Mutex
 	slim   map[string]bool
+}
+
+// fixedRFC3339Nano is a fixed-width 30-character UTC timestamp layout whose
+// lexicographic order matches chronological order to the nanosecond, allowing
+// SQLite B-tree range scans without substr().
+const fixedRFC3339Nano = "2006-01-02T15:04:05.000000000Z"
+
+func formatUTC(t time.Time) string {
+	return t.UTC().Format(fixedRFC3339Nano)
+}
+
+// DefaultRetention is how long receipts, completed effects, and usage_seen
+// deduplication markers are kept before Prune removes them.
+const DefaultRetention = 30 * 24 * time.Hour
+
+// PruneResult counts rows deleted by Store.Prune.
+type PruneResult struct {
+	Receipts  int64
+	Effects   int64
+	UsageSeen int64
 }
 
 // ErrSlim refuses a write of a cold thread's row (V0.cold-threads-engine).
@@ -66,6 +87,7 @@ CREATE INDEX IF NOT EXISTS events_subject ON events(subject, seq);
 CREATE TABLE IF NOT EXISTS threads(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS views(user TEXT NOT NULL, entity TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(user, entity));
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, at TEXT NOT NULL, result TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS receipts_at ON receipts(at);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS project_groups(id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -73,27 +95,52 @@ CREATE TABLE IF NOT EXISTS group_providers(group_id TEXT PRIMARY KEY, data TEXT 
 DROP TABLE IF EXISTS workspaces; -- V0.55: workspaces are gone (decision 0017)
 CREATE TABLE IF NOT EXISTS providers(id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, thread TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, result TEXT NOT NULL DEFAULT '', at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS effects_state ON effects(state, at);
 CREATE TABLE IF NOT EXISTS changes(id TEXT PRIMARY KEY, data TEXT NOT NULL); -- #35: host change records
 CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user TEXT NOT NULL, device TEXT NOT NULL, sub TEXT NOT NULL, created TEXT NOT NULL);
 `
 
-// dsn is the SQLite URI of the database file at path with Fyr's pragmas. The
-// path is escaped (V0.review-robust (7)): a '?' or '#' in it would otherwise
-// end the file name and start the query.
+// dsn is the SQLite URI of the database file at path with Fyr's writer pragmas
+// (WAL mode, busy timeout, BEGIN IMMEDIATE transactions). The path is escaped
+// (V0.review-robust (7)): a '?' or '#' in it would otherwise end the file name
+// and start the query.
 func dsn(path string) string {
 	u := url.URL{Scheme: "file", Path: path,
-		RawQuery: "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"}
+		RawQuery: "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate"}
+	return u.String()
+}
+
+// readDSN is the SQLite URI for the read-only WAL reader pool.
+func readDSN(path string) string {
+	u := url.URL{Scheme: "file", Path: path,
+		RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}
 	return u.String()
 }
 
 func Open(path string) (*Store, error) {
-	return openDSN(dsn(path))
+	s, err := openDSN(dsn(path))
+	if err != nil {
+		return nil, err
+	}
+	rdb, err := sql.Open("sqlite", readDSN(path))
+	if err != nil {
+		s.db.Close()
+		return nil, fmt.Errorf("read pool: %w", err)
+	}
+	rdb.SetMaxOpenConns(4)
+	if err := rdb.Ping(); err != nil {
+		rdb.Close()
+		s.db.Close()
+		return nil, fmt.Errorf("read pool ping: %w", err)
+	}
+	s.rdb = rdb
+	return s, nil
 }
 
 // OpenMemory opens an in-memory SQLite store with the same schema as Open, for
 // fast isolated tests that do not test disk persistence.
 func OpenMemory() (*Store, error) {
-	return openDSN("file::memory:?_pragma=foreign_keys(1)")
+	return openDSN("file::memory:?_pragma=foreign_keys(1)&_txlock=immediate")
 }
 
 func openDSN(uri string) (*Store, error) {
@@ -101,12 +148,12 @@ func openDSN(uri string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1) // one writer; the engine serialises commands anyway
+	db.SetMaxOpenConns(1) // one writer; concurrent reads use the WAL reader pool
 	if _, err := db.Exec(schema + usageSchema + overheadSchema + quotaSamplesSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, rdb: db}
 	if err := s.migrate(time.Now()); err != nil { // V0.versioned-store
 		db.Close()
 		return nil, err
@@ -114,7 +161,46 @@ func openDSN(uri string) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	var rerr error
+	if s.rdb != nil && s.rdb != s.db {
+		rerr = s.rdb.Close()
+	}
+	werr := s.db.Close()
+	return errors.Join(rerr, werr)
+}
+
+// Prune removes receipts, completed effects (state='done'), and usage_seen
+// markers with timestamp strictly older than before. Open effects and usage
+// ledger rows are untouched.
+func (s *Store) Prune(before time.Time) (PruneResult, error) {
+	cut := formatUTC(before)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return PruneResult{}, err
+	}
+	defer tx.Rollback()
+	var res PruneResult
+	r, err := tx.Exec(`DELETE FROM receipts WHERE at < ?`, cut)
+	if err != nil {
+		return PruneResult{}, err
+	}
+	res.Receipts, _ = r.RowsAffected()
+	r, err = tx.Exec(`DELETE FROM effects WHERE state = ? AND at < ?`, EffectDone, cut)
+	if err != nil {
+		return PruneResult{}, err
+	}
+	res.Effects, _ = r.RowsAffected()
+	r, err = tx.Exec(`DELETE FROM usage_seen WHERE at < ?`, cut)
+	if err != nil {
+		return PruneResult{}, err
+	}
+	res.UsageSeen, _ = r.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return PruneResult{}, err
+	}
+	return res, nil
+}
 
 // Tx is one atomic write: thread and view projections, events and a receipt.
 type Tx struct {
@@ -143,7 +229,10 @@ func (tx *Tx) PutThread(t *core.Thread) error {
 	if t.Slim() {
 		return fmt.Errorf("thread %s: %w", t.ID, ErrSlim)
 	}
-	b, _ := json.Marshal(t)
+	b, err := json.Marshal(t)
+	if err != nil {
+		return fmt.Errorf("marshal thread %s: %w", t.ID, err)
+	}
 	return tx.PutThreadJSON(t.ID, b)
 }
 
@@ -171,8 +260,11 @@ func (tx *Tx) DeleteThread(id string) error {
 
 // PutChange stores a host change record (#35).
 func (tx *Tx) PutChange(c *core.Change) error {
-	b, _ := json.Marshal(c)
-	_, err := tx.tx.Exec(`INSERT INTO changes(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, c.ID, string(b))
+	b, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("marshal change %s: %w", c.ID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO changes(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, c.ID, string(b))
 	return err
 }
 
@@ -184,7 +276,7 @@ func (tx *Tx) DeleteChange(id string) error {
 
 // Changes are the host change records.
 func (s *Store) Changes() ([]*core.Change, error) {
-	rows, err := s.db.Query(`SELECT data FROM changes`)
+	rows, err := s.rdb.Query(`SELECT data FROM changes`)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +297,10 @@ func (s *Store) Changes() ([]*core.Change, error) {
 }
 
 func (tx *Tx) PutView(v *core.View) error {
-	b, _ := json.Marshal(v)
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("marshal view %s/%s: %w", v.User, v.Entity, err)
+	}
 	return tx.PutViewJSON(v.User, v.Entity, b)
 }
 
@@ -220,7 +315,7 @@ func (tx *Tx) Append(subject, typ string, data any, at time.Time) error {
 	if err != nil {
 		return err
 	}
-	r, err := tx.tx.Exec(`INSERT INTO events(at,subject,type,data) VALUES(?,?,?,?)`, at.UTC().Format(time.RFC3339Nano), subject, typ, string(b))
+	r, err := tx.tx.Exec(`INSERT INTO events(at,subject,type,data) VALUES(?,?,?,?)`, formatUTC(at), subject, typ, string(b))
 	if err != nil {
 		return err
 	}
@@ -230,8 +325,11 @@ func (tx *Tx) Append(subject, typ string, data any, at time.Time) error {
 }
 
 func (tx *Tx) PutReceipt(id string, result any, at time.Time) error {
-	b, _ := json.Marshal(result)
-	_, err := tx.tx.Exec(`INSERT INTO receipts(id,at,result) VALUES(?,?,?)`, id, at.UTC().Format(time.RFC3339Nano), string(b))
+	b, err := json.Marshal(result)
+	if err != nil {
+		return fmt.Errorf("marshal receipt %s: %w", id, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO receipts(id,at,result) VALUES(?,?,?)`, id, formatUTC(at), string(b))
 	return err
 }
 
@@ -256,8 +354,11 @@ type StoredEffect struct {
 
 // PutEffect stores a new effect as pending.
 func (tx *Tx) PutEffect(id, thread string, data any, at time.Time) error {
-	b, _ := json.Marshal(data)
-	_, err := tx.tx.Exec(`INSERT INTO effects(id,thread,state,data,at) VALUES(?,?,?,?,?)`, id, thread, EffectPending, string(b), at.UTC().Format(time.RFC3339Nano))
+	b, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("marshal effect %s: %w", id, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO effects(id,thread,state,data,at) VALUES(?,?,?,?,?)`, id, thread, EffectPending, string(b), formatUTC(at))
 	return err
 }
 
@@ -272,7 +373,10 @@ func (tx *Tx) EffectDone(id string) error {
 func (s *Store) MoveEffect(id, from, to string, result any) (bool, error) {
 	res := ""
 	if result != nil {
-		b, _ := json.Marshal(result)
+		b, err := json.Marshal(result)
+		if err != nil {
+			return false, fmt.Errorf("marshal effect result %s: %w", id, err)
+		}
 		res = string(b)
 	}
 	r, err := s.db.Exec(`UPDATE effects SET state=?, result=CASE WHEN ?='' THEN result ELSE ? END WHERE id=? AND state=?`, to, res, res, id, from)
@@ -285,7 +389,7 @@ func (s *Store) MoveEffect(id, from, to string, result any) (bool, error) {
 
 // OpenEffects are the effects not done, oldest first.
 func (s *Store) OpenEffects() ([]StoredEffect, error) {
-	rows, err := s.db.Query(`SELECT id,thread,state,data,result FROM effects WHERE state<>? ORDER BY at, rowid`, EffectDone)
+	rows, err := s.rdb.Query(`SELECT id,thread,state,data,result FROM effects WHERE state<>? ORDER BY at, rowid`, EffectDone)
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +410,7 @@ func (s *Store) OpenEffects() ([]StoredEffect, error) {
 // Receipt returns the stored result of a command id, or nil when it is new.
 func (s *Store) Receipt(id string) (json.RawMessage, error) {
 	var r string
-	err := s.db.QueryRow(`SELECT result FROM receipts WHERE id=?`, id).Scan(&r)
+	err := s.rdb.QueryRow(`SELECT result FROM receipts WHERE id=?`, id).Scan(&r)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -314,7 +418,7 @@ func (s *Store) Receipt(id string) (json.RawMessage, error) {
 }
 
 func (s *Store) Threads() ([]*core.Thread, error) {
-	rows, err := s.db.Query(`SELECT data FROM threads`)
+	rows, err := s.rdb.Query(`SELECT data FROM threads`)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +442,7 @@ func (s *Store) Threads() ([]*core.Thread, error) {
 // (V0.cold-threads-engine: a cold thread's full record).
 func (s *Store) Thread(id string) (*core.Thread, error) {
 	var d string
-	switch err := s.db.QueryRow(`SELECT data FROM threads WHERE id=?`, id).Scan(&d); {
+	switch err := s.rdb.QueryRow(`SELECT data FROM threads WHERE id=?`, id).Scan(&d); {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, nil
 	case err != nil:
@@ -355,7 +459,7 @@ func (s *Store) Thread(id string) (*core.Thread, error) {
 // store has none.
 func (s *Store) View(user, entity string) (*core.View, error) {
 	var d string
-	switch err := s.db.QueryRow(`SELECT data FROM views WHERE user=? AND entity=?`, user, entity).Scan(&d); {
+	switch err := s.rdb.QueryRow(`SELECT data FROM views WHERE user=? AND entity=?`, user, entity).Scan(&d); {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, nil
 	case err != nil:
@@ -369,7 +473,7 @@ func (s *Store) View(user, entity string) (*core.View, error) {
 }
 
 func (s *Store) Views(user string) (map[string]*core.View, error) {
-	rows, err := s.db.Query(`SELECT data FROM views WHERE user=?`, user)
+	rows, err := s.rdb.Query(`SELECT data FROM views WHERE user=?`, user)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +500,7 @@ func (s *Store) EventsFor(subject string, after int64, limit int, tail bool) ([]
 	if tail {
 		q = `SELECT * FROM (SELECT seq,at,subject,type,data FROM events WHERE subject=? AND seq>? ORDER BY seq DESC LIMIT ?) ORDER BY seq`
 	}
-	rows, err := s.db.Query(q, subject, after, limit)
+	rows, err := s.rdb.Query(q, subject, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -417,7 +521,7 @@ func (s *Store) EventsFor(subject string, after int64, limit int, tail bool) ([]
 
 // EventsBefore returns the newest limit events of a subject with seq < before, oldest first.
 func (s *Store) EventsBefore(subject string, before int64, limit int) ([]Event, error) {
-	rows, err := s.db.Query(`SELECT * FROM (SELECT seq,at,subject,type,data FROM events WHERE subject=? AND seq<? ORDER BY seq DESC LIMIT ?) ORDER BY seq`, subject, before, limit)
+	rows, err := s.rdb.Query(`SELECT * FROM (SELECT seq,at,subject,type,data FROM events WHERE subject=? AND seq<? ORDER BY seq DESC LIMIT ?) ORDER BY seq`, subject, before, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +542,7 @@ func (s *Store) EventsBefore(subject string, before int64, limit int) ([]Event, 
 
 func (s *Store) GetKV(k string) (string, error) {
 	var v string
-	err := s.db.QueryRow(`SELECT v FROM kv WHERE k=?`, k).Scan(&v)
+	err := s.rdb.QueryRow(`SELECT v FROM kv WHERE k=?`, k).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -455,9 +559,10 @@ func (s *Store) SetKV(k, v string) error {
 	return err
 }
 
-// Snapshot writes a consistent copy of the database to path (VACUUM INTO).
+// Snapshot writes a consistent copy of the database to path (VACUUM INTO)
+// using the read-only WAL pool so snapshots do not block concurrent writes.
 func (s *Store) Snapshot(path string) error {
-	_, err := s.db.Exec(`VACUUM INTO ?`, path)
+	_, err := s.rdb.Exec(`VACUUM INTO ?`, path)
 	return err
 }
 
@@ -481,7 +586,7 @@ func (s *Store) DeletePushSub(endpoint string) error {
 }
 
 func (s *Store) PushSubs(user string) ([]PushSub, error) {
-	rows, err := s.db.Query(`SELECT endpoint,user,device,sub FROM push_subs WHERE user=? ORDER BY created`, user)
+	rows, err := s.rdb.Query(`SELECT endpoint,user,device,sub FROM push_subs WHERE user=? ORDER BY created`, user)
 	if err != nil {
 		return nil, err
 	}
@@ -502,7 +607,7 @@ func (s *Store) PushSubs(user string) ([]PushSub, error) {
 // PushSubData is the stored subscription JSON of endpoint.
 func (s *Store) PushSubData(endpoint string) ([]byte, bool, error) {
 	var sub string
-	err := s.db.QueryRow(`SELECT sub FROM push_subs WHERE endpoint=?`, endpoint).Scan(&sub)
+	err := s.rdb.QueryRow(`SELECT sub FROM push_subs WHERE endpoint=?`, endpoint).Scan(&sub)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -517,18 +622,21 @@ func (s *Store) SetPushSubData(endpoint string, sub []byte) error {
 
 func (s *Store) HasPushSub(endpoint string) (bool, error) {
 	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM push_subs WHERE endpoint=?`, endpoint).Scan(&n)
+	err := s.rdb.QueryRow(`SELECT COUNT(*) FROM push_subs WHERE endpoint=?`, endpoint).Scan(&n)
 	return n > 0, err
 }
 
 func (tx *Tx) PutProject(p *core.Project) error {
-	b, _ := json.Marshal(p)
-	_, err := tx.tx.Exec(`INSERT INTO projects(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, p.ID, string(b))
+	b, err := json.Marshal(p)
+	if err != nil {
+		return fmt.Errorf("marshal project %s: %w", p.ID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO projects(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, p.ID, string(b))
 	return err
 }
 
 func (s *Store) Projects() ([]*core.Project, error) {
-	rows, err := s.db.Query(`SELECT data FROM projects`)
+	rows, err := s.rdb.Query(`SELECT data FROM projects`)
 	if err != nil {
 		return nil, err
 	}
@@ -556,8 +664,11 @@ func (tx *Tx) DeleteProject(id string) error {
 // PutProjectGroup stores or replaces a replicated project group (including
 // tombstones, decision 0047).
 func (tx *Tx) PutProjectGroup(g *core.ProjectGroup) error {
-	b, _ := json.Marshal(g)
-	_, err := tx.tx.Exec(`INSERT INTO project_groups(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, g.ID, string(b))
+	b, err := json.Marshal(g)
+	if err != nil {
+		return fmt.Errorf("marshal project group %s: %w", g.ID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO project_groups(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, g.ID, string(b))
 	return err
 }
 
@@ -569,7 +680,7 @@ func (tx *Tx) DeleteProjectGroup(id string) error {
 
 // ProjectGroups returns all stored project groups (live and tombstones).
 func (s *Store) ProjectGroups() ([]*core.ProjectGroup, error) {
-	rows, err := s.db.Query(`SELECT data FROM project_groups`)
+	rows, err := s.rdb.Query(`SELECT data FROM project_groups`)
 	if err != nil {
 		return nil, err
 	}
@@ -595,8 +706,11 @@ func (tx *Tx) PutGroupProvider(groupID string, pol *core.ProviderPolicy) error {
 	if pol == nil || pol.IsEmpty() {
 		return tx.DeleteGroupProvider(groupID)
 	}
-	b, _ := json.Marshal(pol)
-	_, err := tx.tx.Exec(`INSERT INTO group_providers(group_id,data) VALUES(?,?) ON CONFLICT(group_id) DO UPDATE SET data=excluded.data`, groupID, string(b))
+	b, err := json.Marshal(pol)
+	if err != nil {
+		return fmt.Errorf("marshal group provider %s: %w", groupID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO group_providers(group_id,data) VALUES(?,?) ON CONFLICT(group_id) DO UPDATE SET data=excluded.data`, groupID, string(b))
 	return err
 }
 
@@ -609,7 +723,7 @@ func (tx *Tx) DeleteGroupProvider(groupID string) error {
 // GroupProviders returns this host's host-local group provider policies keyed
 // by group id (decision 0047).
 func (s *Store) GroupProviders() (map[string]*core.ProviderPolicy, error) {
-	rows, err := s.db.Query(`SELECT group_id, data FROM group_providers`)
+	rows, err := s.rdb.Query(`SELECT group_id, data FROM group_providers`)
 	if err != nil {
 		return nil, err
 	}
@@ -671,7 +785,7 @@ func (s *Store) PutProvider(id string, pos int, data []byte) error {
 
 // Providers returns the stored providers' JSON in position order.
 func (s *Store) Providers() ([][]byte, error) {
-	rows, err := s.db.Query(`SELECT data FROM providers ORDER BY pos, id`)
+	rows, err := s.rdb.Query(`SELECT data FROM providers ORDER BY pos, id`)
 	if err != nil {
 		return nil, err
 	}

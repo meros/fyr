@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"github.com/meros/fyr/internal/gitwt"
+	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -290,6 +291,9 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		a["folder"] = folder
 	}
 	in.Args = a
+	// Pre-warm cold threads that this project change will follow or refile
+	// outside e.mu so SQLite reads do not hold the core lock.
+	e.prewarmProject(in)
 	e.mu.Lock()
 	if r, done := e.replay(in.CmdID); done {
 		e.mu.Unlock()
@@ -443,6 +447,54 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		e.Hub.Send(stream.FrameThread, d)
 	}
 	return reply
+}
+
+// prewarmProject thaws cold threads that in is expected to follow or refile,
+// reading them from SQLite outside e.mu.
+func (e *Engine) prewarmProject(in core.Input) {
+	e.mu.Lock()
+	if len(e.cold) == 0 {
+		e.mu.Unlock()
+		return
+	}
+	now := e.Now()
+	before, after, res, err := core.ReduceProjectIn(e.projects, e.projectEnvLocked(), &core.Project{ID: "p_prewarm"}, in, now)
+	if err != nil {
+		e.mu.Unlock()
+		return
+	}
+	all := maps.Clone(e.threads)
+	for id, r := range e.cold {
+		all[id] = r.t
+	}
+	follows := append(res.Follow, core.ArchiveFollows(in.Source, before, after, all)...)
+	nextProjects := maps.Clone(e.projects)
+	id := before
+	if id == nil {
+		id = after
+	}
+	if after != nil {
+		nextProjects[after.ID] = after
+	} else if id != nil {
+		delete(nextProjects, id.ID)
+	}
+	need := map[string]struct{}{}
+	for _, f := range follows {
+		if e.cold[f.Thread] != nil {
+			need[f.Thread] = struct{}{}
+		}
+	}
+	for tid, r := range e.cold {
+		if pid, _ := core.Filed(r.t, nextProjects); pid != r.t.ProjectID {
+			need[tid] = struct{}{}
+		}
+	}
+	e.mu.Unlock()
+	for _, tid := range slices.Sorted(maps.Keys(need)) {
+		if err := e.warm(tid); err != nil {
+			log.Printf("thread %s: prewarm project: %v", tid, err)
+		}
+	}
 }
 
 func hostname() string {

@@ -234,6 +234,7 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 		<-fe.done // the front's cache is written
 	}
 	mgr.StopAll()
+	eng.Close()
 	if hup.Load() {
 		os.Exit(deploy.ExitDeploy)
 	}

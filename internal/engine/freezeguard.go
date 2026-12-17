@@ -20,6 +20,8 @@ import (
 // freezes, thaws, wakes, kills and turns, then the memory notice. guard.Tick
 // decides; the engine applies, outside e.mu.
 func (e *Engine) guardTick(s resource.Snapshot) {
+	e.load.guardMu.Lock()
+	defer e.load.guardMu.Unlock()
 	can := guard.Can{
 		Guard:      e.SlotFreeze != nil && e.SlotThaw != nil && e.SlotSignals != nil,
 		Undeclared: e.UndeclaredFreeze != nil && e.UndeclaredThaw != nil,

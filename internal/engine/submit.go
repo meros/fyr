@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"maps"
 	"os"
@@ -44,15 +45,26 @@ func (e *Engine) submit(in core.Input) api.Reply {
 	}
 	var a core.Args
 	switch x := in.Args.(type) {
+	case nil:
+		a = core.Args{}
+		in.Args = a
 	case core.Args:
 		a = x
+		if a == nil {
+			a = core.Args{}
+			in.Args = a
+		}
 	case map[string]any:
 		a = x
-	}
-	if a == nil {
+		if a == nil {
+			a = core.Args{}
+		}
+		in.Args = a
+	default:
+		// Preserve typed args (e.g. core.AutoFallbackArgs) instead of clobbering
+		// in.Args with an empty map.
 		a = core.Args{}
 	}
-	in.Args = a
 	// V0.cold-threads-engine: the checks below and the reduce read the whole
 	// thread.
 	if err := e.warm(in.Thread); err != nil {
@@ -288,7 +300,9 @@ func (e *Engine) replay(cmdID string) (api.Reply, bool) {
 		return api.Reply{}, false
 	}
 	var r api.Reply
-	json.Unmarshal(prev, &r)
+	if err := json.Unmarshal(prev, &r); err != nil {
+		return api.Reply{Error: fmt.Sprintf("corrupt receipt %s: %v", cmdID, err), Status: 500}, true
+	}
 	r.Status = 200
 	return r, true
 }

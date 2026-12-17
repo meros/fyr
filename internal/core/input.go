@@ -13,7 +13,6 @@ package core
 // effect:<id> (effects.go).
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -309,27 +308,6 @@ func asRejection(err error) *Rejection {
 		r = &Rejection{Code: RejectConflict, Reason: err.Error()}
 	}
 	return r
-}
-
-// CloneThread is a deep copy of a thread, as stored.
-func CloneThread(t *Thread) *Thread {
-	if t == nil {
-		return &Thread{}
-	}
-	b, _ := json.Marshal(t)
-	c := &Thread{}
-	json.Unmarshal(b, c)
-	return c
-}
-
-func cloneView(v *View) *View {
-	if v == nil {
-		return nil
-	}
-	b, _ := json.Marshal(v)
-	c := &View{}
-	json.Unmarshal(b, c)
-	return c
 }
 
 // argsOf reads an Input's args as the kind's typed value.

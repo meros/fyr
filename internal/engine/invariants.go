@@ -393,7 +393,11 @@ func (e *Engine) invSave() {
 	if e.st == nil {
 		return
 	}
-	b, _ := json.Marshal(e.inv.state)
+	b, err := json.Marshal(e.inv.state)
+	if err != nil {
+		log.Printf("load invariants: marshal: %v", err)
+		return
+	}
 	if err := e.st.SetKV(invKey, string(b)); err != nil {
 		log.Printf("load invariants: %v", err)
 	}

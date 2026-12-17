@@ -90,12 +90,46 @@ func (e *Engine) loadRecords() error {
 // runs once and a crash leaves neither. reply is the command's reply, the
 // stored one on a replay.
 func (e *Engine) applyRecord(in core.Input) ([]*applied, api.Reply, error) {
+	// Pre-warm cold threads referencing this record outside e.mu so SQLite
+	// reads do not hold the core lock.
+	e.prewarmRecord(in)
 	e.mu.Lock()
 	ps, reply, ss, err := e.applyRecordLocked(in)
 	check := e.threadChecks(ss...)
 	e.mu.Unlock()
 	check() // V0.thread-invariants
 	return ps, reply, err
+}
+
+// prewarmRecord thaws cold threads referencing the record in will update,
+// reading them from SQLite outside e.mu.
+func (e *Engine) prewarmRecord(in core.Input) {
+	e.mu.Lock()
+	if len(e.cold) == 0 {
+		e.mu.Unlock()
+		return
+	}
+	now := e.Now()
+	rs := slices.Collect(maps.Values(e.records))
+	sort.Slice(rs, func(i, j int) bool { return rs[i].CreatedAt.Before(rs[j].CreatedAt) })
+	_, after, _, err := core.ReduceRecord(rs, in, now)
+	if err != nil || after == nil {
+		e.mu.Unlock()
+		return
+	}
+	var ids []string
+	for id, r := range e.cold {
+		if slices.ContainsFunc(r.t.Refs, func(x core.Ref) bool { return x.ID == after.ID }) {
+			ids = append(ids, id)
+		}
+	}
+	e.mu.Unlock()
+	sort.Strings(ids)
+	for _, id := range ids {
+		if err := e.warm(id); err != nil {
+			log.Printf("thread %s: prewarm record: %v", id, err)
+		}
+	}
 }
 
 // applyRecordLocked is applyRecord with e.mu held; ss are the committed
