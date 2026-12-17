@@ -204,6 +204,19 @@ func (r *Roster) recomputeLocked() {
 			genesis[s.Subject] = ed25519.PublicKey(s.Key)
 		}
 	}
+	// knownKeys maps every install id to its Ed25519 public key (from a
+	// self-signed add or as the target of a key rotation), so chained
+	// rotations A -> B -> C resolve intermediate keys that never wrote a
+	// self-signed install-add.
+	knownKeys := make(map[string]ed25519.PublicKey, len(genesis)+len(rotates))
+	for id, k := range genesis {
+		knownKeys[id] = k
+	}
+	for _, s := range rotates {
+		if len(s.Key) == ed25519.PublicKeySize {
+			knownKeys[identity.IDOf(s.Key)] = ed25519.PublicKey(s.Key)
+		}
+	}
 	removed := map[string]bool{} // R: the installs a member removed, and what rotated from them
 	var members map[string]Member
 	var retired map[string]string // an old id → the id its key rotated to
@@ -217,17 +230,38 @@ func (r *Roster) recomputeLocked() {
 				}
 			}
 		}
-		// This install's own earlier keys: a rotation to this key, signed by the old
-		// one, keeps what the old key signed.
-		for _, s := range rotates {
-			if ed25519.PublicKey(s.Key).Equal(r.self.Public) && !removed[s.Subject] {
-				if old, ok := genesis[s.Subject]; ok && s.By == s.Subject && verifyWith(old, s) {
+		// This install's own earlier keys: walk back through any valid chain of
+		// rotations leading to this key (A -> B -> C), seeding its genesis root
+		// so what earlier keys signed is kept even when intermediate keys never
+		// wrote a self-signed install-add.
+		if !removed[selfID] {
+			seen := map[string]bool{selfID: true}
+			queue := []ed25519.PublicKey{r.self.Public}
+			for len(queue) > 0 {
+				target := queue[0]
+				queue = queue[1:]
+				for _, s := range rotates {
+					if !ed25519.PublicKey(s.Key).Equal(target) || s.By != s.Subject || removed[s.Subject] || seen[s.Subject] {
+						continue
+					}
+					oldKey, ok := knownKeys[s.Subject]
+					if !ok || !verifyWith(oldKey, s) {
+						continue
+					}
+					seen[s.Subject] = true
+					queue = append(queue, oldKey)
+				}
+			}
+			for id := range seen {
+				if id == selfID {
+					continue
+				}
+				if _, ok := genesis[id]; ok {
 					for _, a := range adds {
-						if a.Subject == s.Subject && a.By == s.Subject {
-							members[s.Subject] = memberOf(a)
+						if a.Subject == id && a.By == id {
+							members[id] = memberOf(a)
 						}
 					}
-					retired[s.Subject] = selfID
 				}
 			}
 		}
@@ -250,13 +284,15 @@ func (r *Roster) recomputeLocked() {
 				if !ok || removed[s.Subject] || s.By != s.Subject || len(s.Key) != ed25519.PublicKeySize || !verifyWith(old.Key, s) {
 					continue
 				}
+				if retired[s.Subject] == "" {
+					retired[s.Subject] = newID
+				}
 				if _, in := members[newID]; in {
 					continue
 				}
 				m := old
 				m.ID, m.Key, m.AddedBy = newID, ed25519.PublicKey(s.Key), s.By
 				members[newID] = m
-				retired[s.Subject] = newID
 				changed = true
 			}
 		}
@@ -526,25 +562,41 @@ func (r *Roster) Statements() []Statement {
 // yet is kept, since a later statement can make the signer one. It reports
 // whether anything new was kept.
 func (r *Roster) Merge(list []Statement) bool {
+	if len(list) == 0 || len(list) > 100000 {
+		return false
+	}
 	r.mu.Lock()
 	added := false
-	// where a signer's key can be found: a member, or an install-add that carries it (the
-	// ones already held and the ones in this batch)
-	keyOf := func(id string) ed25519.PublicKey {
-		if m, ok := r.members[id]; ok {
-			return m.Key
+	// Index signer keys once in O(N) from members, held statements, and this
+	// batch (both install-add and key-rotate), so statements signed by a
+	// newly-rotated key (including device-revoke) verify on first merge.
+	keys := make(map[string]ed25519.PublicKey, len(r.members)+len(r.stmts))
+	for id, m := range r.members {
+		keys[id] = m.Key
+	}
+	indexStmt := func(s Statement) {
+		if len(s.Key) != ed25519.PublicKeySize {
+			return
 		}
-		for _, s := range r.stmts {
-			if s.Kind == KindInstallAdd && s.Subject == id && len(s.Key) == ed25519.PublicKeySize {
-				return ed25519.PublicKey(s.Key)
+		switch s.Kind {
+		case KindInstallAdd:
+			if identity.IDOf(s.Key) == s.Subject {
+				if _, ok := keys[s.Subject]; !ok {
+					keys[s.Subject] = ed25519.PublicKey(s.Key)
+				}
+			}
+		case KindKeyRotate:
+			id := identity.IDOf(s.Key)
+			if _, ok := keys[id]; !ok {
+				keys[id] = ed25519.PublicKey(s.Key)
 			}
 		}
-		for _, s := range list {
-			if s.Kind == KindInstallAdd && s.Subject == id && len(s.Key) == ed25519.PublicKeySize && identity.IDOf(s.Key) == id {
-				return ed25519.PublicKey(s.Key)
-			}
-		}
-		return nil
+	}
+	for _, s := range r.stmts {
+		indexStmt(s)
+	}
+	for _, s := range list {
+		indexStmt(s)
 	}
 	foreign := 0 // statements held whose signer is not a member: a stranger's flood must not fill the roster
 	for _, s := range r.stmts {
@@ -553,7 +605,7 @@ func (r *Roster) Merge(list []Statement) bool {
 		}
 	}
 	for _, s := range list {
-		if s.V != 1 || len(s.Sig) != ed25519.SignatureSize || s.By == "" || len(list) > 100000 {
+		if s.V != 1 || len(s.Sig) != ed25519.SignatureSize || s.By == "" {
 			continue
 		}
 		switch s.Kind {
@@ -578,11 +630,12 @@ func (r *Roster) Merge(list []Statement) bool {
 		}
 		// one already held would add nothing: skip its signature check, which was
 		// most of a sync's CPU, as every sync sends the whole roster (V0.fyrd-idle-cpu)
-		if _, held := r.stmts[s.ID()]; held {
+		id := s.ID()
+		if _, held := r.stmts[id]; held {
 			continue
 		}
 		// the signature must hold under a key this roster can name
-		k := keyOf(s.By)
+		k := keys[s.By]
 		if k == nil || !verifyWith(k, s) {
 			continue
 		}
@@ -593,9 +646,8 @@ func (r *Roster) Merge(list []Statement) bool {
 			}
 			foreign++
 		}
-		if r.addLocked(s) {
-			added = true
-		}
+		r.stmts[id] = s
+		added = true
 	}
 	if added {
 		r.recomputeLocked()
@@ -735,31 +787,55 @@ func CheckRotation(stmt Statement, old, to ed25519.PublicKey) bool {
 func (r *Roster) RotationChain() []Statement {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Index public keys from both install-add and key-rotate statements so
+	// intermediate keys in chained rotations (A -> B -> C) resolve even when
+	// B never wrote a self-signed install-add.
+	keys := map[string]ed25519.PublicKey{
+		r.self.ID(): r.self.Public,
+	}
+	var rotates []Statement
+	for _, s := range r.stmts {
+		switch s.Kind {
+		case KindInstallAdd:
+			if len(s.Key) == ed25519.PublicKeySize && identity.IDOf(s.Key) == s.Subject {
+				keys[s.Subject] = ed25519.PublicKey(s.Key)
+			}
+		case KindKeyRotate:
+			if len(s.Key) == ed25519.PublicKeySize {
+				keys[identity.IDOf(s.Key)] = ed25519.PublicKey(s.Key)
+				rotates = append(rotates, s)
+			}
+		}
+	}
+	sort.Slice(rotates, func(i, j int) bool {
+		if !rotates[i].At.Equal(rotates[j].At) {
+			return rotates[i].At.Before(rotates[j].At)
+		}
+		return rotates[i].ID() < rotates[j].ID()
+	})
 	var chain []Statement
 	cur := r.self.Public
+	seen := map[string]bool{r.self.ID(): true}
 	for i := 0; i < 16; i++ { // a bounded walk back
 		var found *Statement
-		for _, s := range r.stmts {
-			if s.Kind == KindKeyRotate && ed25519.PublicKey(s.Key).Equal(cur) {
+		var prev ed25519.PublicKey
+		for _, s := range rotates {
+			if !ed25519.PublicKey(s.Key).Equal(cur) || seen[s.Subject] {
+				continue
+			}
+			pk := keys[s.Subject]
+			if pk != nil && CheckRotation(s, pk, cur) {
 				c := s
 				found = &c
+				prev = pk
 				break
 			}
 		}
 		if found == nil {
 			break
 		}
+		seen[found.Subject] = true
 		chain = append([]Statement{*found}, chain...)
-		// the key before: from that install's own first statement
-		var prev ed25519.PublicKey
-		for _, s := range r.stmts {
-			if s.Kind == KindInstallAdd && s.Subject == found.Subject && s.By == s.Subject {
-				prev = ed25519.PublicKey(s.Key)
-			}
-		}
-		if prev == nil {
-			break
-		}
 		cur = prev
 	}
 	return chain

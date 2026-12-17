@@ -15,6 +15,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/hostkinds"
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/stream"
 )
 
@@ -53,11 +54,10 @@ func (f *Front) loadProjectGroups() {
 	}
 }
 
-func (f *Front) saveProjectGroups(groups map[string]core.ProjectGroup) {
+func (f *Front) saveProjectGroups(list []core.ProjectGroup) {
 	if f.opt.Store == nil {
 		return
 	}
-	list := sortedGroups(groups, true)
 	b, _ := json.Marshal(list)
 	if err := f.opt.Store.SetKV(projectGroupsKey, string(b)); err != nil {
 		f.opt.Logf("front: project groups: %v", err)
@@ -182,7 +182,7 @@ func groupsDigest(gs []core.ProjectGroup) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-func (f *Front) pushGroups(ctx context.Context, l *link, gs []core.ProjectGroup, commandID string) error {
+func (f *Front) pushGroups(ctx context.Context, l *link, actor principal.Principal, origin string, gs []core.ProjectGroup, commandID string) error {
 	body, _ := json.Marshal(map[string]any{
 		"commandId": commandID,
 		"action":    hostkinds.KindProjectGroupsSet,
@@ -190,10 +190,12 @@ func (f *Front) pushGroups(ctx context.Context, l *link, gs []core.ProjectGroup,
 	})
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Fyr", "1")
-	resp, err := l.client.Do(req)
+	resp, err := f.doHost(l, req, actor, origin)
 	if err != nil {
 		return err
 	}
@@ -236,8 +238,10 @@ func (f *Front) catchUpGroupsLocked(l *link) {
 	frontChanged := len(hostNeedsGroups(merged, f.groups)) > 0
 	if frontChanged {
 		f.groups = merged
-		cp := merged
-		go f.saveProjectGroups(cp)
+		list := sortedGroups(merged, true)
+		f.goSync(func(context.Context) {
+			f.saveProjectGroups(list)
+		})
 	}
 	for _, target := range f.all() {
 		if !target.online {
@@ -249,18 +253,20 @@ func (f *Front) catchUpGroupsLocked(l *link) {
 			continue
 		}
 		cmdID := "projectGroups:" + groupsDigest(diff) + ":" + target.name()
-		go func(t *link, gs []core.ProjectGroup, id string) {
-			if err := f.pushGroups(context.Background(), t, gs, id); err != nil {
+		t, gs, id := target, diff, cmdID
+		f.goSync(func(ctx context.Context) {
+			if err := f.pushGroups(ctx, t, principal.Principal{}, "", gs, id); err != nil {
 				f.opt.Logf("front: project groups to %s: %v", t.name(), err)
 			}
-		}(target, diff, cmdID)
+		})
 	}
 }
 
 // projectGroupSaveCommand runs front.projectGroupSave {id?, name, quiet?,
 // priority?, agentSettle?, toolApproval?, strictProviders?}.
-func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		f.mu.Lock()
 		merged := f.mergedGroupsLocked(time.Now())
 		id, _ := args["id"].(string)
@@ -364,14 +370,15 @@ func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, commandID string,
 		}
 		snapshot := f.mergedGroupsLocked(time.Now())
 		f.groups = snapshot
+		list := sortedGroups(snapshot, true)
 		f.publishGroupsLocked()
 		f.mu.Unlock()
 
-		f.saveProjectGroups(snapshot)
+		f.saveProjectGroups(list)
 
 		stored := []string{}
 		for _, l := range on {
-			if err := f.pushGroups(context.Background(), l, []core.ProjectGroup{g}, commandID+":"+l.name()); err != nil {
+			if err := f.pushGroups(context.Background(), l, actor, origin, []core.ProjectGroup{g}, commandID+":"+l.name()); err != nil {
 				f.opt.Logf("front: project groups to %s: %v", l.name(), err)
 				continue
 			}
@@ -384,8 +391,9 @@ func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, commandID string,
 // projectGroupDeleteCommand runs front.projectGroupDelete {id}: stamps a
 // tombstone (preserving the group's last live fields for offline materialization)
 // and pushes it to every online host; offline hosts catch up on reconnect.
-func (f *Front) projectGroupDeleteCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) projectGroupDeleteCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		id, _ := args["id"].(string)
 		id = strings.TrimSpace(id)
 		if !core.ValidGroupID(id) {
@@ -421,14 +429,15 @@ func (f *Front) projectGroupDeleteCommand(w http.ResponseWriter, commandID strin
 		}
 		snapshot := f.mergedGroupsLocked(time.Now())
 		f.groups = snapshot
+		list := sortedGroups(snapshot, true)
 		f.publishGroupsLocked()
 		f.mu.Unlock()
 
-		f.saveProjectGroups(snapshot)
+		f.saveProjectGroups(list)
 
 		stored := []string{}
 		for _, l := range on {
-			if err := f.pushGroups(context.Background(), l, []core.ProjectGroup{cur}, commandID+":"+l.name()); err != nil {
+			if err := f.pushGroups(context.Background(), l, actor, origin, []core.ProjectGroup{cur}, commandID+":"+l.name()); err != nil {
 				f.opt.Logf("front: project group delete to %s: %v", l.name(), err)
 				continue
 			}

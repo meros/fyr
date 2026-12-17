@@ -130,15 +130,23 @@ type Front struct {
 	// links: the hosts followed, copy on write (a found host joins while the
 	// front runs, V0.123); read with all().
 	links atomic.Pointer[[]*link]
-	// run: the context and wait group of Run, so a host added later is
-	// followed as long as the ones from the start.
-	runMu  sync.Mutex
-	runCtx context.Context
-	runWG  *sync.WaitGroup
+	// run: the context and wait group of Run, so a host added later and
+	// background syncs are tracked as long as Run is active. runMu is a leaf
+	// lock (never acquire f.mu while holding f.runMu).
+	runMu    sync.Mutex
+	runCtx   context.Context
+	runWG    *sync.WaitGroup
+	runEnded bool
 	// hub is /api/front/stream: each frame of a host carries host: <id> (decision 0031 2.4).
 	hub *stream.Hub
 	// shown: the host of the thread each device last said it shows (the focus's off).
 	shown map[string]*link
+	// focus: per-device serialized focus delivery queue.
+	focusMu     sync.Mutex
+	focusQueues map[string]*deviceFocus
+	// refused: per-way throttle for observe-mode auth refusal logs.
+	refusedMu   sync.Mutex
+	refusedLast map[string]time.Time
 	// client is the web client served and its build (V0.13); a client-only
 	// deploy swaps it (V0.81).
 	client atomic.Pointer[clientBuild]
@@ -154,9 +162,13 @@ type Front struct {
 	pending map[string]*pendingEntry
 	stopped bool
 	// order is the owner's project order (V0.121); receipts the replies of
-	// the front's own commands by commandId.
-	order    []string
-	receipts map[string]api.Reply
+	// the front's own commands by commandId (bounded FIFO ring), and inflight
+	// deduplicates concurrent retries of slow front commands.
+	order        []string
+	receipts     map[string]receiptEntry
+	receiptOrder []string
+	receiptHead  int
+	inflight     map[string]*inflightCmd
 	// pins: the key id the front first saw for each host, by name (V0.124,
 	// decision 0026), stored under front.hostIds.
 	pins map[string]string
@@ -167,8 +179,12 @@ type Front struct {
 	marks hostMarks
 	// groups are the replicated project groups including tombstones (decision 0047).
 	groups map[string]core.ProjectGroup
-	// linkSync: shared values of linked projects already sent (decision 0034).
-	linkSync map[string]bool
+	// linkSync: shared values of linked projects already sent (decision 0034),
+	// bounded by a FIFO ring so recent entries are not wiped at once.
+	linkSync      map[string]uint64
+	linkSyncOrder []syncSlot
+	linkSyncHead  int
+	linkSyncGen   uint64
 }
 
 // link is a front's connection to one host and its cache of that host's
@@ -265,16 +281,20 @@ func (f *Front) append(l *link) {
 // (UsePeerLink): it behaves as a configured one. A host whose name or URL is
 // already followed is not added again; false then.
 func (f *Front) AddHost(h HostConfig) bool {
-	f.runMu.Lock()
-	defer f.runMu.Unlock()
 	u := strings.TrimRight(h.URL, "/")
-	f.mu.Lock()
-	for _, l := range f.all() {
-		rep := l.reported.Load()
-		if l.base.String() == u || (h.Name != "" && (l.name() == h.Name || (rep != nil && *rep == h.Name))) {
-			f.mu.Unlock()
-			return false
+	hasDup := func() bool {
+		for _, l := range f.all() {
+			rep := l.reported.Load()
+			if l.base.String() == u || (h.Name != "" && (l.name() == h.Name || (rep != nil && *rep == h.Name))) {
+				return true
+			}
 		}
+		return false
+	}
+	f.mu.Lock()
+	if hasDup() {
+		f.mu.Unlock()
+		return false
 	}
 	f.mu.Unlock()
 	l := f.newLink(h)
@@ -282,13 +302,43 @@ func (f *Front) AddHost(h HostConfig) bool {
 		return false
 	}
 	f.mu.Lock()
+	if hasDup() {
+		f.mu.Unlock()
+		return false
+	}
 	f.append(l)
-	f.mu.Unlock()
-	f.opt.Logf("front: following found host %s at %s", l.name(), u)
-	if ctx, wg := f.runCtx, f.runWG; ctx != nil && ctx.Err() == nil {
+	f.runMu.Lock()
+	ctx, wg := f.runCtx, f.runWG
+	if ctx != nil && ctx.Err() == nil && wg != nil {
 		wg.Add(1)
 		go func() { defer wg.Done(); f.followOne(ctx, l) }()
 	}
+	f.runMu.Unlock()
+	f.mu.Unlock()
+	f.opt.Logf("front: following found host %s at %s", l.name(), u)
+	return true
+}
+
+// goSync runs fn in a background goroutine tracked by f.runWG with f.runCtx
+// while Run is active. Safe to call with or without f.mu held (runMu is a
+// leaf lock). Returns false if Run has already ended.
+func (f *Front) goSync(fn func(ctx context.Context)) bool {
+	f.runMu.Lock()
+	ctx, wg, ended := f.runCtx, f.runWG, f.runEnded
+	if ctx != nil && ctx.Err() == nil && wg != nil {
+		wg.Add(1)
+		f.runMu.Unlock()
+		go func() {
+			defer wg.Done()
+			fn(ctx)
+		}()
+		return true
+	}
+	f.runMu.Unlock()
+	if ended || (ctx != nil && ctx.Err() != nil) {
+		return false
+	}
+	go fn(context.Background())
 	return true
 }
 
@@ -371,13 +421,15 @@ func (f *Front) newLink(h HostConfig) *link {
 // Run follows every host until ctx ends, and keeps the cache on disk.
 func (f *Front) Run(ctx context.Context) {
 	var wg sync.WaitGroup
+	f.mu.Lock()
 	f.runMu.Lock()
-	f.runCtx, f.runWG = ctx, &wg
+	f.runCtx, f.runWG, f.runEnded = ctx, &wg, false
 	for _, l := range f.all() {
 		wg.Add(1)
 		go func() { defer wg.Done(); f.followOne(ctx, l) }()
 	}
 	f.runMu.Unlock()
+	f.mu.Unlock()
 	wg.Add(1)
 	go func() { defer wg.Done(); f.watchAuth(ctx) }()
 	wg.Add(1)
@@ -414,6 +466,7 @@ func (f *Front) Run(ctx context.Context) {
 	f.stopPendingTimers()
 	f.runMu.Lock()
 	f.runCtx = nil // a host found now is not followed
+	f.runEnded = true
 	f.runMu.Unlock()
 	wg.Wait()
 	f.save(time.Now(), true) // the last state, whatever the gap
@@ -505,37 +558,94 @@ func (f *Front) mux() *routeMux {
 
 // focusCall is one focus message: the thread of a host, on or off.
 type focusCall struct {
-	l   *link
-	id  string
-	off bool
+	l      *link
+	id     string
+	off    bool
+	actor  principal.Principal
+	origin string
 }
+
+type deviceFocus struct {
+	pending []focusCall
+	running bool
+}
+
+const maxFocusQueue = 64
 
 func (f *Front) sendFocus(device string, calls []focusCall) {
 	if len(calls) == 0 {
 		return
 	}
-	go func() {
-		for _, c := range calls {
-			l := c.l
-			if l == nil {
-				continue
+	f.focusMu.Lock()
+	if f.focusQueues == nil {
+		f.focusQueues = map[string]*deviceFocus{}
+	}
+	q := f.focusQueues[device]
+	if q == nil {
+		q = &deviceFocus{}
+		f.focusQueues[device] = q
+	}
+	q.pending = append(q.pending, calls...)
+	if len(q.pending) > maxFocusQueue {
+		q.pending = append([]focusCall(nil), q.pending[len(q.pending)-maxFocusQueue:]...)
+	}
+	if q.running {
+		f.focusMu.Unlock()
+		return
+	}
+	q.running = true
+	f.focusMu.Unlock()
+
+	if !f.goSync(func(ctx context.Context) {
+		for {
+			f.focusMu.Lock()
+			q := f.focusQueues[device]
+			if q == nil || len(q.pending) == 0 || ctx.Err() != nil {
+				if q != nil {
+					q.running = false
+					if len(q.pending) == 0 || ctx.Err() != nil {
+						delete(f.focusQueues, device)
+					}
+				}
+				f.focusMu.Unlock()
+				return
 			}
-			f.mu.Lock()
-			on := l.online
-			f.mu.Unlock()
-			if !on {
-				continue
-			}
-			body, _ := json.Marshal(map[string]any{"device": device, "off": c.off})
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			req, _ := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/threads/"+url.PathEscape(c.id)+"/focus", bytes.NewReader(body))
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-Fyr", "1")
-			if resp, err := l.client.Do(req); err == nil {
-				io.Copy(io.Discard, resp.Body)
-				resp.Body.Close()
-			}
-			cancel()
+			c := q.pending[0]
+			q.pending = q.pending[1:]
+			f.focusMu.Unlock()
+			f.deliverFocus(ctx, device, c)
 		}
-	}()
+	}) {
+		f.focusMu.Lock()
+		if q := f.focusQueues[device]; q != nil {
+			q.running = false
+			delete(f.focusQueues, device)
+		}
+		f.focusMu.Unlock()
+	}
+}
+
+func (f *Front) deliverFocus(ctx context.Context, device string, c focusCall) {
+	l := c.l
+	if l == nil {
+		return
+	}
+	f.mu.Lock()
+	on := l.online
+	f.mu.Unlock()
+	if !on {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"device": device, "off": c.off})
+	tctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(tctx, "POST", l.base.String()+"/api/threads/"+url.PathEscape(c.id)+"/focus", bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if resp, err := f.doHost(l, req, c.actor, c.origin); err == nil {
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+	}
 }

@@ -565,3 +565,88 @@ func TestAReplacedLinkClosesAfterTheResponseIsSent(t *testing.T) {
 		t.Fatal("the replaced link stayed open with nothing on it")
 	}
 }
+
+// Regression test: timed-out and cancelled pick() calls remove their waiter
+// channels from m.waiters so offline peers never leak channels.
+func TestMeshPickRemovesTimedOutAndCancelledWaiters(t *testing.T) {
+	t.Parallel()
+	self := key(t)
+	m := New(Config{Key: self, Members: func() []Peer { return nil }})
+
+	const offlineID = "OFFL-0000-0000-0000"
+	// Timeout path
+	for i := 0; i < 5; i++ {
+		if _, err := m.pick(context.Background(), offlineID, 10*time.Millisecond); err == nil {
+			t.Fatal("expected error for offline peer")
+		}
+	}
+	// Cancelled context path
+	for i := 0; i < 5; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(5*time.Millisecond, cancel)
+		if _, err := m.pick(ctx, offlineID, time.Hour); !errors.Is(err, context.Canceled) {
+			t.Fatalf("got %v, want context.Canceled", err)
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if n := len(m.waiters[offlineID]); n != 0 {
+		t.Fatalf("leaked %d waiter channels for %s", n, offlineID)
+	}
+	if len(m.waiters) != 0 {
+		t.Fatalf("waiters map not cleaned up: %d keys", len(m.waiters))
+	}
+}
+
+// Regression test: cancelling Mesh.Run closes both active links and draining
+// losers cleanly outside m.mu and wakes blocked waiters.
+func TestMeshRunShutdownClosesLinksAndLosers(t *testing.T) {
+	t.Parallel()
+	self, peer := key(t), key(t)
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	m := New(Config{Key: self, Members: func() []Peer { return nil }})
+
+	active, _ := linkBetween(t, self, peer, h, h)
+	loser, _ := linkBetween(t, self, peer, h, h)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		m.Run(ctx)
+	}()
+	waitFor(t, "mesh started", func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.ctx != nil
+	})
+
+	m.mu.Lock()
+	m.links[peer.ID()] = active
+	m.losers[loser] = struct{}{}
+	w := make(chan struct{})
+	m.waiters["OTHER-PEER"] = append(m.waiters["OTHER-PEER"], w)
+	m.mu.Unlock()
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Mesh.Run did not exit after cancel")
+	}
+	select {
+	case <-active.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("active link was not closed on Mesh.Run shutdown")
+	}
+	select {
+	case <-loser.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("draining loser link was not closed on Mesh.Run shutdown")
+	}
+	select {
+	case <-w:
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked waiter was not woken on Mesh.Run shutdown")
+	}
+}

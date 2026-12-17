@@ -15,6 +15,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/principal"
 )
 
 // Decision 0034: linked projects. Every host keeps its own project record; a
@@ -30,7 +31,43 @@ const (
 	KindProjectShared = "front.projectShared"
 	KindProjectAdd    = "front.projectAdd"
 	maxLinkRefs       = 16
+	maxLinkSync       = 1000
 )
+
+type syncSlot struct {
+	key string
+	gen uint64
+}
+
+// markLinkSyncLocked records key in the bounded FIFO link-sync deduplication
+// ring and returns its generation; the caller holds f.mu.
+func (f *Front) markLinkSyncLocked(key string) uint64 {
+	if f.linkSync == nil {
+		f.linkSync = map[string]uint64{}
+	}
+	f.linkSyncGen++
+	gen := f.linkSyncGen
+	if len(f.linkSyncOrder) < maxLinkSync {
+		f.linkSyncOrder = append(f.linkSyncOrder, syncSlot{key: key, gen: gen})
+	} else {
+		old := f.linkSyncOrder[f.linkSyncHead]
+		if f.linkSync[old.key] == old.gen {
+			delete(f.linkSync, old.key)
+		}
+		f.linkSyncOrder[f.linkSyncHead] = syncSlot{key: key, gen: gen}
+		f.linkSyncHead = (f.linkSyncHead + 1) % maxLinkSync
+	}
+	f.linkSync[key] = gen
+	return gen
+}
+
+func (f *Front) unmarkLinkSync(key string, gen uint64) {
+	f.mu.Lock()
+	if f.linkSync[key] == gen {
+		delete(f.linkSync, key)
+	}
+	f.mu.Unlock()
+}
 
 // linkTarget is one project record a link command writes.
 type linkTarget struct {
@@ -72,7 +109,7 @@ func (f *Front) projectAtLocked(ref string) (linkTarget, int, error) {
 }
 
 // hostCommand runs one project command on a host.
-func (f *Front) hostCommand(ctx context.Context, l *link, action, commandID string, args map[string]any) (map[string]any, error) {
+func (f *Front) hostCommand(ctx context.Context, l *link, actor principal.Principal, origin, action, commandID string, args map[string]any) (map[string]any, error) {
 	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": action, "args": args})
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
@@ -81,8 +118,7 @@ func (f *Front) hostCommand(ctx context.Context, l *link, action, commandID stri
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Fyr", "1")
-	resp, err := l.client.Do(req)
+	resp, err := f.doHost(l, req, actor, origin)
 	if err != nil {
 		return nil, err
 	}
@@ -108,8 +144,8 @@ func (f *Front) hostCommand(ctx context.Context, l *link, action, commandID stri
 }
 
 // writeLink stores link on one record.
-func (f *Front) writeLink(ctx context.Context, t linkTarget, link, commandID string) error {
-	_, err := f.hostCommand(ctx, t.l, core.KindProjectLink, commandID, map[string]any{"id": t.id, "link": link})
+func (f *Front) writeLink(ctx context.Context, t linkTarget, actor principal.Principal, origin, link, commandID string) error {
+	_, err := f.hostCommand(ctx, t.l, actor, origin, core.KindProjectLink, commandID, map[string]any{"id": t.id, "link": link})
 	return err
 }
 
@@ -120,8 +156,9 @@ func refusal(code int, err error) (int, api.Reply) {
 // projectLinkCommand runs front.projectLink {refs}: the records become
 // members of one link, the one a record already has or a new one. Every host
 // named must be online; at most one member per host; two links never merge.
-func (f *Front) projectLinkCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) projectLinkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		raw, _ := args["refs"].([]any)
 		if len(raw) < 2 || len(raw) > maxLinkRefs {
 			return 400, api.Reply{Error: fmt.Sprintf("refs must name 2 to %d projects", maxLinkRefs), Status: 400}
@@ -180,7 +217,7 @@ func (f *Front) projectLinkCommand(w http.ResponseWriter, commandID string, args
 		// host may not have it (V0.link-writes-through-a-stale-copy). The
 		// write is the same reduce for a record that has the link already.
 		for _, t := range targets {
-			if err := f.writeLink(context.Background(), t, link, commandID+":"+t.host); err != nil {
+			if err := f.writeLink(context.Background(), t, actor, origin, link, commandID+":"+t.host); err != nil {
 				f.opt.Logf("front: project link on %s: %v", t.l.name(), err)
 				failed, last = append(failed, linkFail{t.host, err.Error()}), err
 				continue
@@ -197,7 +234,7 @@ func (f *Front) projectLinkCommand(w http.ResponseWriter, commandID string, args
 			at := time.Now().UTC()
 			for _, t := range targets {
 				if slices.Contains(stored, t.host) {
-					if err := f.writeShared(context.Background(), t.l, t.id, link, shared, at, commandID+":shared:"+t.host); err != nil {
+					if err := f.writeShared(context.Background(), t.l, actor, origin, t.id, link, shared, at, commandID+":shared:"+t.host); err != nil {
 						f.opt.Logf("front: shared values on %s: %v", t.l.name(), err)
 						continue
 					}
@@ -215,8 +252,9 @@ func (f *Front) projectLinkCommand(w http.ResponseWriter, commandID string, args
 
 // projectUnlinkCommand runs front.projectUnlink {ref}: that record leaves its
 // link and keeps its values and its threads.
-func (f *Front) projectUnlinkCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) projectUnlinkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		ref, _ := args["ref"].(string)
 		f.mu.Lock()
 		t, code, err := f.projectAtLocked(ref)
@@ -226,7 +264,7 @@ func (f *Front) projectUnlinkCommand(w http.ResponseWriter, commandID string, ar
 		}
 		// Written even when this front shows the record without a link: its
 		// copy is a frame behind the host (V0.link-writes-through-a-stale-copy).
-		if err := f.writeLink(context.Background(), t, "", commandID+":"+t.host); err != nil {
+		if err := f.writeLink(context.Background(), t, actor, origin, "", commandID+":"+t.host); err != nil {
 			return refusal(502, err)
 		}
 		f.noteLink(t.l, t.id, "")
@@ -250,12 +288,12 @@ func (f *Front) linksLocked() map[string][]linkMember {
 }
 
 // writeShared stores the shared values on one record.
-func (f *Front) writeShared(ctx context.Context, l *link, id, link string, vals map[string]any, at time.Time, commandID string) error {
+func (f *Front) writeShared(ctx context.Context, l *link, actor principal.Principal, origin, id, link string, vals map[string]any, at time.Time, commandID string) error {
 	args := map[string]any{"id": id, "link": link, "at": at.UTC().Format(time.RFC3339Nano)}
 	for k, v := range vals {
 		args[k] = v
 	}
-	_, err := f.hostCommand(ctx, l, core.KindProjectShared, commandID, args)
+	_, err := f.hostCommand(ctx, l, actor, origin, core.KindProjectShared, commandID, args)
 	return err
 }
 
@@ -352,21 +390,17 @@ func (f *Front) syncLinksLocked() {
 		}
 		for _, m := range ms {
 			key := link + ":" + best.at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !best.at.After(m.at) || f.linkSync[key] {
+			if !m.l.online || !best.at.After(m.at) || f.linkSync[key] != 0 {
 				continue
 			}
-			if f.linkSync == nil || len(f.linkSync) > 1000 {
-				f.linkSync = map[string]bool{}
-			}
-			f.linkSync[key] = true
-			go func(m linkMember, vals map[string]any, at time.Time) {
-				if err := f.writeShared(context.Background(), m.l, m.id, link, vals, at, "shared:"+key); err != nil {
-					f.opt.Logf("front: shared values to %s: %v", m.l.name(), err)
-					f.mu.Lock()
-					delete(f.linkSync, key) // the next frame tries again
-					f.mu.Unlock()
+			gen := f.markLinkSyncLocked(key)
+			member, vals, at, lk := m, sharedOf(best.p), best.at, link
+			f.goSync(func(ctx context.Context) {
+				if err := f.writeShared(ctx, member.l, principal.Principal{}, "", member.id, lk, vals, at, "shared:"+key); err != nil {
+					f.opt.Logf("front: shared values to %s: %v", member.l.name(), err)
+					f.unmarkLinkSync(key, gen) // the next frame tries again
 				}
-			}(m, sharedOf(best.p), best.at)
+			})
 		}
 	}
 	f.syncImagesLocked()
@@ -375,12 +409,12 @@ func (f *Front) syncLinksLocked() {
 }
 
 // writeSharedGroup stores groupId and own on one linked member stamped by GroupAt.
-func (f *Front) writeSharedGroup(ctx context.Context, l *link, id, link, groupID string, own map[string]any, at time.Time, commandID string) error {
+func (f *Front) writeSharedGroup(ctx context.Context, l *link, actor principal.Principal, origin, id, link, groupID string, own map[string]any, at time.Time, commandID string) error {
 	args := map[string]any{"id": id, "link": link, "at": at.UTC().Format(time.RFC3339Nano), "groupId": groupID}
 	if len(own) > 0 {
 		args["own"] = own
 	}
-	_, err := f.hostCommand(ctx, l, core.KindProjectSharedGroup, commandID, args)
+	_, err := f.hostCommand(ctx, l, actor, origin, core.KindProjectSharedGroup, commandID, args)
 	return err
 }
 
@@ -438,7 +472,7 @@ func (f *Front) syncGroupsLocked() {
 		bestOwn := ownOf(best.p)
 		for _, m := range ms {
 			key := "group:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !at.After(groupAtOf(m.p)) || f.linkSync[key] {
+			if !m.l.online || !at.After(groupAtOf(m.p)) || f.linkSync[key] != 0 {
 				continue
 			}
 			// If m is still in a group that has been deleted, let catchUpGroupsLocked
@@ -449,20 +483,16 @@ func (f *Front) syncGroupsLocked() {
 					continue
 				}
 			}
-			if f.linkSync == nil || len(f.linkSync) > 1000 {
-				f.linkSync = map[string]bool{}
-			}
-			f.linkSync[key] = true
-			go func(m linkMember, gid string, own map[string]any) {
-				if err := f.writeSharedGroup(context.Background(), m.l, m.id, link, gid, own, at, key); err != nil {
-					f.opt.Logf("front: project group to %s: %v", m.l.name(), err)
+			gen := f.markLinkSyncLocked(key)
+			member, gid, own, lk, stamp := m, bestGroupID, bestOwn, link, at
+			f.goSync(func(ctx context.Context) {
+				if err := f.writeSharedGroup(ctx, member.l, principal.Principal{}, "", member.id, lk, gid, own, stamp, key); err != nil {
+					f.opt.Logf("front: project group to %s: %v", member.l.name(), err)
 					if !strings.Contains(err.Error(), "needs an update of Fyr") {
-						f.mu.Lock()
-						delete(f.linkSync, key) // the next frame tries again
-						f.mu.Unlock()
+						f.unmarkLinkSync(key, gen) // the next frame tries again
 					}
 				}
-			}(m, bestGroupID, bestOwn)
+			})
 		}
 	}
 }
@@ -487,22 +517,18 @@ func (f *Front) syncPlaybooksLocked() {
 		}
 		for _, m := range ms {
 			key := "playbook:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !at.After(playbookAtOf(m.p)) || f.linkSync[key] {
+			if !m.l.online || !at.After(playbookAtOf(m.p)) || f.linkSync[key] != 0 {
 				continue
 			}
-			if f.linkSync == nil || len(f.linkSync) > 1000 {
-				f.linkSync = map[string]bool{}
-			}
-			f.linkSync[key] = true
-			go func(m linkMember, playbook any) {
-				args := map[string]any{"id": m.id, "link": link, "at": at.UTC().Format(time.RFC3339Nano), "playbook": playbook}
-				if _, err := f.hostCommand(context.Background(), m.l, core.KindProjectSharedPlaybook, key, args); err != nil {
-					f.opt.Logf("front: playbook to %s: %v", m.l.name(), err)
-					f.mu.Lock()
-					delete(f.linkSync, key) // the next frame tries again
-					f.mu.Unlock()
+			gen := f.markLinkSyncLocked(key)
+			member, playbook, lk, stamp := m, best.p["playbook"], link, at
+			f.goSync(func(ctx context.Context) {
+				args := map[string]any{"id": member.id, "link": lk, "at": stamp.UTC().Format(time.RFC3339Nano), "playbook": playbook}
+				if _, err := f.hostCommand(ctx, member.l, principal.Principal{}, "", core.KindProjectSharedPlaybook, key, args); err != nil {
+					f.opt.Logf("front: playbook to %s: %v", member.l.name(), err)
+					f.unmarkLinkSync(key, gen) // the next frame tries again
 				}
-			}(m, best.p["playbook"])
+			})
 		}
 	}
 }
@@ -532,22 +558,18 @@ func (f *Front) syncImagesLocked() {
 		}
 		for _, m := range ms {
 			key := "image:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !at.After(imageAtOf(m.p)) || f.linkSync[key] || (image != "" && !best.l.online) {
+			if !m.l.online || !at.After(imageAtOf(m.p)) || f.linkSync[key] != 0 || (image != "" && !best.l.online) {
 				continue
 			}
-			if f.linkSync == nil || len(f.linkSync) > 1000 {
-				f.linkSync = map[string]bool{}
-			}
-			f.linkSync[key] = true
-			go func(m, src linkMember) {
-				err := f.copyImage(context.Background(), src, m, link, image, by, at, key)
+			gen := f.markLinkSyncLocked(key)
+			member, src, lk, img, imgBy, stamp := m, best, link, image, by, at
+			f.goSync(func(ctx context.Context) {
+				err := f.copyImage(ctx, src, member, lk, img, imgBy, stamp, key)
 				if err != nil {
-					f.opt.Logf("front: project image to %s: %v", m.l.name(), err)
-					f.mu.Lock()
-					delete(f.linkSync, key) // the next frame tries again
-					f.mu.Unlock()
+					f.opt.Logf("front: project image to %s: %v", member.l.name(), err)
+					f.unmarkLinkSync(key, gen) // the next frame tries again
 				}
-			}(m, best)
+			})
 		}
 	}
 }
@@ -562,7 +584,7 @@ func (f *Front) copyImage(ctx context.Context, src, m linkMember, link, image, b
 		}
 		args["png"] = base64.StdEncoding.EncodeToString(png)
 	}
-	_, err := f.hostCommand(ctx, m.l, core.KindProjectSharedImage, commandID, args)
+	_, err := f.hostCommand(ctx, m.l, principal.Principal{}, "", core.KindProjectSharedImage, commandID, args)
 	return err
 }
 
@@ -574,7 +596,7 @@ func (f *Front) iconOf(ctx context.Context, m linkMember) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := m.l.client.Do(req)
+	resp, err := f.doHost(m.l, req, principal.Principal{}, "")
 	if err != nil {
 		return nil, err
 	}
@@ -589,8 +611,9 @@ func (f *Front) iconOf(ctx context.Context, m linkMember) ([]byte, error) {
 // quiet?, quietNow?, quietLift?, priority?, agentSettle?}: the link's newest values with these changed, stamped later than
 // anything this front has seen and written to every online member. An offline
 // member catches up when it is back.
-func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) projectSharedCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		if err := checkShared(args); err != nil {
 			return refusal(400, err)
 		}
@@ -651,13 +674,13 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 			if !on {
 				continue // it catches up
 			}
-			if err := f.writeShared(context.Background(), m.l, m.id, link, vals, at, commandID+":"+host); err != nil {
+			if err := f.writeShared(context.Background(), m.l, actor, origin, m.id, link, vals, at, commandID+":"+host); err != nil {
 				failed, last = append(failed, linkFail{host, err.Error()}), err
 				continue
 			}
 			f.noteShared(m.l, m.id, vals, at)
 			if needOwnSync {
-				if err := f.writeSharedGroup(context.Background(), m.l, m.id, link, bestGroupID, bestOwn, groupAt, commandID+":group:"+host); err != nil {
+				if err := f.writeSharedGroup(context.Background(), m.l, actor, origin, m.id, link, bestGroupID, bestOwn, groupAt, commandID+":group:"+host); err != nil {
 					f.opt.Logf("front: project group override on %s: %v", m.l.name(), err)
 					msg := err.Error()
 					if n := m.l.name(); !strings.HasPrefix(msg, n+":") && !strings.HasPrefix(msg, n+" ") {
@@ -694,8 +717,9 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, commandID string, ar
 // projectAddCommand runs front.projectAdd {ref, host, folder}: the project
 // the ref names gets a member on that host, made there with its folder. A
 // project not yet linked gets a link now.
-func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) projectAddCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		ref, _ := args["ref"].(string)
 		host, _ := args["host"].(string)
 		folder, _ := args["folder"].(string)
@@ -755,11 +779,11 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 		fresh := link == ""
 		if fresh {
 			link = newLinkID()
-			if err := f.writeLink(ctx, from, link, commandID+":from"); err != nil {
+			if err := f.writeLink(ctx, from, actor, origin, link, commandID+":from"); err != nil {
 				return refusal(502, err)
 			}
 			f.noteLink(from.l, from.id, link)
-			if err := f.writeShared(ctx, from.l, from.id, link, vals, at, commandID+":from-shared"); err != nil {
+			if err := f.writeShared(ctx, from.l, actor, origin, from.id, link, vals, at, commandID+":from-shared"); err != nil {
 				return refusal(502, err)
 			}
 			f.noteShared(from.l, from.id, vals, at)
@@ -768,17 +792,17 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 		if folder != "" {
 			create["folder"] = folder
 		}
-		made, err := f.hostCommand(ctx, to, core.KindProjectCreate, commandID+":create", create)
+		made, err := f.hostCommand(ctx, to, actor, origin, core.KindProjectCreate, commandID+":create", create)
 		if err != nil {
 			return refusal(502, err)
 		}
 		id, _ := made["id"].(string)
 		t := linkTarget{l: to, host: host, id: id}
 		// A host too old for links ignores link in project.create; this refuses there.
-		if err := f.writeLink(ctx, t, link, commandID+":link"); err != nil {
+		if err := f.writeLink(ctx, t, actor, origin, link, commandID+":link"); err != nil {
 			return refusal(502, err)
 		}
-		if err := f.writeShared(ctx, to, id, link, vals, at, commandID+":shared"); err != nil {
+		if err := f.writeShared(ctx, to, actor, origin, id, link, vals, at, commandID+":shared"); err != nil {
 			return refusal(502, err)
 		}
 		// V0.project-add-notes: the front's copy holds the link on both
@@ -786,7 +810,7 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, commandID string, args 
 		// finds b already a member (409) instead of making a new link.
 		f.noteMember(to, id, link, folder, vals, at)
 		if !groupAt.IsZero() {
-			if err := f.writeSharedGroup(ctx, to, id, link, groupID, groupOwn, groupAt, commandID+":group"); err != nil {
+			if err := f.writeSharedGroup(ctx, to, actor, origin, id, link, groupID, groupOwn, groupAt, commandID+":group"); err != nil {
 				f.opt.Logf("front: project group on %s: %v", to.name(), err)
 			} else {
 				f.noteSharedGroup(to, id, groupID, groupOwn, groupAt)

@@ -57,6 +57,39 @@ func setActor(req *http.Request, p principal.Principal, front, origin string) {
 	}
 }
 
+// prepareHostReq stamps X-Fyr: 1 and, when actor is non-zero, Fyr-Actor /
+// Fyr-Origin on a front-built request to a host. When actor is zero (a
+// background sync), actorTransport stamps the install's own principal.
+func (f *Front) prepareHostReq(req *http.Request, actor principal.Principal, origin string) {
+	req.Header.Set("X-Fyr", "1")
+	if actor.Kind != "" {
+		setActor(req, actor, f.opt.ID, origin)
+	}
+}
+
+// doHost sends a front-built request to host l, propagating actor/origin,
+// setting X-Fyr: 1, and hooking stall detection on 503 host-stalled.
+func (f *Front) doHost(l *link, req *http.Request, actor principal.Principal, origin string) (*http.Response, error) {
+	f.prepareHostReq(req, actor, origin)
+	resp, err := l.client.Do(req)
+	if err == nil && stalledAnswer(resp) {
+		f.suspect(l, "a call got no answer in time")
+	}
+	return resp, err
+}
+
+// roundTripHost sends a streaming front-built request to host l through
+// l.client.Transport, propagating actor/origin, setting X-Fyr: 1, and hooking
+// stall detection on 503 host-stalled.
+func (f *Front) roundTripHost(l *link, req *http.Request, actor principal.Principal, origin string) (*http.Response, error) {
+	f.prepareHostReq(req, actor, origin)
+	resp, err := l.client.Transport.RoundTrip(req)
+	if err == nil && stalledAnswer(resp) {
+		f.suspect(l, "a call got no answer in time")
+	}
+	return resp, err
+}
+
 // actorTransport is the front's own requests to a host: the host's own name as
 // Host (a remote host's listener refuses any other), and Fyr-Actor as the
 // install itself unless the call already named a principal.
