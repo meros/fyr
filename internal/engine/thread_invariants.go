@@ -238,6 +238,9 @@ func (e *Engine) checkThreadApplied(s *staged, autoMerge map[string]bool, lastAf
 		vs = append(vs, *v)
 	}
 	e.reportThreadViolations(vs, s.now)
+	if s.t.ArchivedAt != nil {
+		e.pruneThreadInv(s.t.ID)
+	}
 }
 
 // duplicateSend flags identical non-empty owner thread.send texts arriving on
@@ -502,7 +505,7 @@ func (e *Engine) checkThreadLoad() {
 	}
 	items := make([]item, 0, len(e.threads))
 	for id, t := range e.threads {
-		items = append(items, item{core.CloneThread(t), cloneViewCopy(e.views[id], id)})
+		items = append(items, item{core.CloneThread(t), viewOrEmpty(e.views[id], id)})
 	}
 	e.mu.Unlock()
 
@@ -624,7 +627,7 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 		l, ok := e.last[id]
 		items = append(items, snap{
 			t:    copies[id],
-			v:    cloneViewCopy(e.views[id], id),
+			v:    viewOrEmpty(e.views[id], id),
 			last: l,
 			hasL: ok,
 		})
@@ -671,10 +674,8 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 		return d, false
 	}
 
-	knownThreads := map[string]bool{}
 	for _, it := range items {
 		t, v := it.t, it.v
-		knownThreads[t.ID] = true
 
 		// 1. Attention drift: after Tick's clock and broadcast passes, e.last
 		// must match ComputeWith at tickNow (skip threads updated concurrently after tickNow).
@@ -882,6 +883,109 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 	for _, v := range vs {
 		e.violate(v, now)
 	}
+	e.pruneInvMaps(now)
+}
+
+// pruneThreadInv drops per-thread invariant tracking entries for deleted,
+// cold, or archived threads. Call without e.mu held.
+func (e *Engine) pruneThreadInv(ids ...string) {
+	if len(ids) == 0 {
+		return
+	}
+	c := &e.inv
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, id := range ids {
+		delete(c.threadRing, id)
+		delete(c.lastSend, id)
+		delete(c.failRuns, id)
+		delete(c.wakeStart, id)
+		delete(c.wakeRuns, id)
+		delete(c.summaryInRun, id)
+		delete(c.thaws, id)
+		delete(c.cycled, id)
+	}
+}
+
+// pruneInvMaps removes stale time-windowed entries and drops per-thread
+// invariant map entries whose threads are deleted, cold, or archived.
+// Call without e.mu held (respects lock order: never takes inv.mu under e.mu).
+func (e *Engine) pruneInvMaps(now time.Time) {
+	c := &e.inv
+	c.mu.Lock()
+	for id, rec := range c.lastSend {
+		if now.Sub(rec.at) > InvDuplicateSendWindow {
+			delete(c.lastSend, id)
+		}
+	}
+	for id, runs := range c.failRuns {
+		runs = slices.DeleteFunc(runs, func(t time.Time) bool { return now.Sub(t) > InvFailureChurnWindow })
+		if len(runs) == 0 {
+			delete(c.failRuns, id)
+		} else {
+			c.failRuns[id] = runs
+		}
+	}
+	for id, runs := range c.wakeRuns {
+		runs = slices.DeleteFunc(runs, func(t time.Time) bool { return now.Sub(t) > InvSelfWakeWindow })
+		if len(runs) == 0 {
+			delete(c.wakeRuns, id)
+		} else {
+			c.wakeRuns[id] = runs
+		}
+	}
+	for id, ts := range c.thaws {
+		ts = slices.DeleteFunc(ts, func(t time.Time) bool { return now.Sub(t) >= InvCycleWindow })
+		if len(ts) == 0 {
+			delete(c.thaws, id)
+		} else {
+			c.thaws[id] = ts
+		}
+	}
+	for id, at := range c.cycled {
+		if now.Sub(at) >= InvCycleWindow {
+			delete(c.cycled, id)
+		}
+	}
+	candidates := map[string]struct{}{}
+	for id := range c.threadRing {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.lastSend {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.failRuns {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.wakeStart {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.wakeRuns {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.summaryInRun {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.thaws {
+		candidates[id] = struct{}{}
+	}
+	for id := range c.cycled {
+		candidates[id] = struct{}{}
+	}
+	c.mu.Unlock()
+
+	if len(candidates) == 0 {
+		return
+	}
+	var drop []string
+	e.mu.Lock()
+	for id := range candidates {
+		if t := e.threads[id]; t == nil || t.ArchivedAt != nil {
+			drop = append(drop, id)
+		}
+	}
+	e.mu.Unlock()
+	e.pruneThreadInv(drop...)
 }
 
 // reportThreadViolations deduplicates identical episode violations within
@@ -947,13 +1051,11 @@ func autoMergeFunc(m map[string]bool) func(string) bool {
 	return func(repo string) bool { return m[core.RepoKey(repo)] }
 }
 
-func cloneViewCopy(v *core.View, threadID string) *core.View {
+func viewOrEmpty(v *core.View, threadID string) *core.View {
 	if v == nil {
 		return &core.View{User: core.Owner, Entity: threadID}
 	}
-	cp := *v
-	cp.Rules = slices.Clone(v.Rules)
-	return &cp
+	return core.CloneView(v)
 }
 
 // sameSet reports whether two sets of thread ids hold the same ids.

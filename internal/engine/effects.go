@@ -24,11 +24,14 @@ func (e *Engine) start(threadID string, effs []core.Effect) {
 	if len(effs) == 0 {
 		return
 	}
-	go func() {
+	e.goBG(func() {
 		for _, ef := range effs {
+			if e.context().Err() != nil {
+				return
+			}
 			e.runEffect(threadID, ef)
 		}
-	}()
+	})
 }
 
 func (e *Engine) runEffect(threadID string, ef core.Effect) {
@@ -111,13 +114,13 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		return nil, false
 	case core.EffectTitle:
 		if ef.TitleAuto != "" {
-			go e.autoTitle(threadID, ef.TitleAuto) // V0.auto-title: the effects after it do not wait
+			e.goBG(func() { e.autoTitle(threadID, ef.TitleAuto) }) // V0.auto-title: the effects after it do not wait
 			return nil, false
 		}
 		e.regenerateTitle(threadID) // V0.108: its result lands as a made title
 		return nil, false
 	case core.EffectMergeText:
-		go e.readMergeText(threadID, ef.Run) // V0.settle-merge-fixes (1): it Applies its reading
+		e.goBG(func() { e.readMergeText(threadID, ef.Run) }) // V0.settle-merge-fixes (1): it Applies its reading
 		return nil, false
 	case core.EffectRun:
 		if ef.Request == nil {
@@ -226,7 +229,7 @@ func (e *Engine) runFyr(threadID string, req core.EffectReq, id string) (ok bool
 		return false, "No effect runner is configured.", false
 	}
 	req.ID = id
-	ctx, cancel := context.WithTimeout(context.Background(), fx.Timeout)
+	ctx, cancel := context.WithTimeout(e.context(), fx.Timeout)
 	out, err := e.Effects.Run(ctx, threadID, req)
 	cancel()
 	if errors.Is(err, core.ErrReportLater) {

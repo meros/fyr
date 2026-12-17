@@ -51,6 +51,10 @@ type loadRT struct {
 	heavyOpen atomic.Pointer[map[string]bool]
 	// heavyOpenN: how many heavy foreground calls each thread has open, published like heavyOpen (V0.freeze-controller).
 	heavyOpenN atomic.Pointer[map[string]int]
+	// guardMu serializes guardTick so concurrent callers (periodic Tick and
+	// GuardNow) cannot race on e.load.gs or e.load.inGuard. Never taken under
+	// e.mu.
+	guardMu sync.Mutex
 	// gs is the memory guard's state between ticks (V0.guard-tick: internal/guard
 	// decides; the engine keeps it and applies the decisions), under mu.
 	gs        guard.State

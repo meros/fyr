@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS usage(
 CREATE INDEX IF NOT EXISTS usage_day ON usage(day);
 CREATE INDEX IF NOT EXISTS usage_thread ON usage(thread, at);
 CREATE INDEX IF NOT EXISTS usage_account_at ON usage(account, at);
+CREATE INDEX IF NOT EXISTS usage_report ON usage(report);
 CREATE TABLE IF NOT EXISTS usage_seen(report TEXT PRIMARY KEY, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS usage_seen_at ON usage_seen(at);
 CREATE TABLE IF NOT EXISTS usage_baseline(session TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL);
 `
 
@@ -51,7 +53,7 @@ func (s *Store) RecordUsage(report, session string, at time.Time, fold func(base
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO usage_seen(report,at) VALUES(?,?) ON CONFLICT(report) DO NOTHING`, report, at.UTC().Format(time.RFC3339Nano))
+	res, err := tx.Exec(`INSERT INTO usage_seen(report,at) VALUES(?,?) ON CONFLICT(report) DO NOTHING`, report, formatUTC(at))
 	if err != nil {
 		return err
 	}
@@ -76,7 +78,7 @@ func (s *Store) RecordUsage(report, session string, at time.Time, fold func(base
 		if _, err := tx.Exec(`INSERT INTO usage(id,report,at,day,source,trigger,thread,project,provider,account,billing,adapter,session,model,effort,part,
 			input,output,cache_read,cache_write_5m,cache_write_1h,thinking,web_search,web_fetch,fyr_version)
 			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			r.ID, r.Report, r.At.UTC().Format(time.RFC3339Nano), r.Day, r.Source, r.Trigger, r.Thread, r.Project, r.Provider, r.Account,
+			r.ID, r.Report, formatUTC(r.At), r.Day, r.Source, r.Trigger, r.Thread, r.Project, r.Provider, r.Account,
 			r.Billing, r.Adapter, r.Session, r.Model, r.Effort, r.Part,
 			r.Input, r.Output, r.CacheRead, r.CacheWrite5m, r.CacheWrite1h, r.Thinking, r.WebSearch, r.WebFetch, r.FyrVersion); err != nil {
 			return err
@@ -84,7 +86,7 @@ func (s *Store) RecordUsage(report, session string, at time.Time, fold func(base
 	}
 	if session != "" && next != nil {
 		if _, err := tx.Exec(`INSERT INTO usage_baseline(session,data,at) VALUES(?,?,?) ON CONFLICT(session) DO UPDATE SET data=excluded.data, at=excluded.at`,
-			session, string(next), at.UTC().Format(time.RFC3339Nano)); err != nil {
+			session, string(next), formatUTC(at)); err != nil {
 			return err
 		}
 	}
@@ -94,7 +96,7 @@ func (s *Store) RecordUsage(report, session string, at time.Time, fold func(base
 // UsageBaseline reads a session's baseline; nil when it has none.
 func (s *Store) UsageBaseline(session string) ([]byte, error) {
 	var b string
-	err := s.db.QueryRow(`SELECT data FROM usage_baseline WHERE session=?`, session).Scan(&b)
+	err := s.rdb.QueryRow(`SELECT data FROM usage_baseline WHERE session=?`, session).Scan(&b)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -105,7 +107,7 @@ func (s *Store) UsageBaseline(session string) ([]byte, error) {
 // starts from the parent's counts); a session that has one keeps it.
 func (s *Store) SeedUsageBaseline(session string, data []byte, at time.Time) error {
 	_, err := s.db.Exec(`INSERT INTO usage_baseline(session,data,at) VALUES(?,?,?) ON CONFLICT(session) DO NOTHING`,
-		session, string(data), at.UTC().Format(time.RFC3339Nano))
+		session, string(data), formatUTC(at))
 	return err
 }
 
@@ -181,7 +183,7 @@ func (s *Store) UsageRollup(group []string, f UsageFilter) ([]UsageGroup, error)
 	if len(cols) > 0 {
 		q += " GROUP BY " + strings.Join(cols, ", ")
 	}
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.rdb.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +280,7 @@ func (s *Store) RecordOverhead(report string, rows []OverheadRow, st *StaticFact
 // model; ok is false before it was measured.
 func (s *Store) Calibration(key, model string) (int64, bool, error) {
 	var n int64
-	err := s.db.QueryRow(`SELECT tokens FROM usage_calibration WHERE key=? AND model=?`, key, model).Scan(&n)
+	err := s.rdb.QueryRow(`SELECT tokens FROM usage_calibration WHERE key=? AND model=?`, key, model).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
 	}
@@ -288,7 +290,7 @@ func (s *Store) Calibration(key, model string) (int64, bool, error) {
 // PutCalibration keeps a measured key.
 func (s *Store) PutCalibration(key, model string, tokens int64, at time.Time) error {
 	_, err := s.db.Exec(`INSERT INTO usage_calibration(key,model,tokens,at) VALUES(?,?,?,?) ON CONFLICT(key,model) DO UPDATE SET tokens=excluded.tokens, at=excluded.at`,
-		key, model, tokens, at.UTC().Format(time.RFC3339Nano))
+		key, model, tokens, formatUTC(at))
 	return err
 }
 
@@ -333,7 +335,7 @@ func (s *Store) UsageOverhead(f UsageFilter) (OverheadSum, error) {
 		}
 		out.Parts[part][kind] += n
 	}
-	rows, err := s.db.Query(`SELECT o.part, o.kind, SUM(o.tokens) FROM usage_overhead o JOIN `+reports+` u USING(report) WHERE `+w+` GROUP BY o.part, o.kind`, args...)
+	rows, err := s.rdb.Query(`SELECT o.part, o.kind, SUM(o.tokens) FROM usage_overhead o JOIN `+reports+` u USING(report) WHERE `+w+` GROUP BY o.part, o.kind`, args...)
 	if err != nil {
 		return out, err
 	}
@@ -350,7 +352,7 @@ func (s *Store) UsageOverhead(f UsageFilter) (OverheadSum, error) {
 	// The fixed context: each request reads the key's tokens from the cache,
 	// or writes them when the cache was cold.
 	var warm, cold, unc sql.NullInt64
-	err = s.db.QueryRow(`SELECT SUM(CASE WHEN c.tokens IS NULL THEN 0 ELSE (st.requests - st.cold) * c.tokens END),
+	err = s.rdb.QueryRow(`SELECT SUM(CASE WHEN c.tokens IS NULL THEN 0 ELSE (st.requests - st.cold) * c.tokens END),
 		SUM(CASE WHEN c.tokens IS NULL THEN 0 ELSE st.cold * c.tokens END),
 		SUM(CASE WHEN c.tokens IS NULL THEN st.requests ELSE 0 END)
 		FROM usage_static st JOIN `+reports+` u USING(report) LEFT JOIN usage_calibration c ON c.key = st.key AND c.model = st.model WHERE `+w, args...).Scan(&warm, &cold, &unc)
@@ -375,7 +377,6 @@ CREATE TABLE IF NOT EXISTS quota_samples(
   resets_at TEXT NOT NULL,
   PRIMARY KEY(account, window, at)
 );
-CREATE INDEX IF NOT EXISTS quota_samples_acct ON quota_samples(account, window, at);
 `
 
 // QuotaSample is one recorded quota reading for an account window.
@@ -404,7 +405,8 @@ const (
 
 // RecordQuotaSample stores a quota reading when it adds signal (first reading,
 // reset time moved, utilization changed by >= 0.5 %, or >= 30 min since the
-// previous sample), and prunes samples older than 30 days.
+// previous sample), and prunes samples older than 30 days, all in one
+// transaction.
 func (s *Store) RecordQuotaSample(q QuotaSample) error {
 	if q.Account == "" || q.Window == "" || q.At.IsZero() {
 		return nil
@@ -414,9 +416,14 @@ func (s *Store) RecordQuotaSample(q QuotaSample) error {
 	if !q.ResetsAt.IsZero() {
 		resets = q.ResetsAt.UTC().Format(time.RFC3339)
 	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	var prevAtStr, prevResets string
 	var prevPct float64
-	err := s.db.QueryRow(`SELECT at, used_pct, resets_at FROM quota_samples WHERE account = ? AND window = ? ORDER BY at DESC LIMIT 1`,
+	err = tx.QueryRow(`SELECT at, used_pct, resets_at FROM quota_samples WHERE account = ? AND window = ? ORDER BY at DESC LIMIT 1`,
 		q.Account, q.Window).Scan(&prevAtStr, &prevPct, &prevResets)
 	if err == nil {
 		prevAt, parseErr := time.Parse(time.RFC3339Nano, prevAtStr)
@@ -430,20 +437,22 @@ func (s *Store) RecordQuotaSample(q QuotaSample) error {
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if _, err := s.db.Exec(`INSERT INTO quota_samples(account, window, at, used_pct, resets_at) VALUES(?,?,?,?,?) ON CONFLICT(account, window, at) DO UPDATE SET used_pct=excluded.used_pct, resets_at=excluded.resets_at`,
-		q.Account, q.Window, at.Format(time.RFC3339Nano), q.UsedPct, resets); err != nil {
+	if _, err := tx.Exec(`INSERT INTO quota_samples(account, window, at, used_pct, resets_at) VALUES(?,?,?,?,?) ON CONFLICT(account, window, at) DO UPDATE SET used_pct=excluded.used_pct, resets_at=excluded.resets_at`,
+		q.Account, q.Window, formatUTC(at), q.UsedPct, resets); err != nil {
 		return err
 	}
-	cut := at.Add(-quotaSampleKeep).Format("2006-01-02T15:04:05")
-	_, err = s.db.Exec(`DELETE FROM quota_samples WHERE account = ? AND window = ? AND substr(at, 1, 19) < ?`, q.Account, q.Window, cut)
-	return err
+	cut := formatUTC(at.Add(-quotaSampleKeep))
+	if _, err := tx.Exec(`DELETE FROM quota_samples WHERE account = ? AND window = ? AND at < ?`, q.Account, q.Window, cut); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // QuotaSamples returns stored quota samples for account since the given time,
 // ordered by window and timestamp.
 func (s *Store) QuotaSamples(account string, since time.Time) ([]QuotaSample, error) {
-	cut := since.UTC().Add(-time.Second).Format("2006-01-02T15:04:05")
-	rows, err := s.db.Query(`SELECT window, at, used_pct, resets_at FROM quota_samples WHERE account = ? AND substr(at, 1, 19) >= ? ORDER BY window, at`,
+	cut := formatUTC(since)
+	rows, err := s.rdb.Query(`SELECT window, at, used_pct, resets_at FROM quota_samples WHERE account = ? AND at >= ? ORDER BY window, at`,
 		account, cut)
 	if err != nil {
 		return nil, err
@@ -473,9 +482,9 @@ func (s *Store) QuotaSamples(account string, since time.Time) ([]QuotaSample, er
 // comparison), ordered by timestamp. Used to attribute tokens to exact quota
 // windows and sample intervals in one query per account.
 func (s *Store) UsageAccountRows(account string, since time.Time) ([]UsageAccountRow, error) {
-	cut := since.UTC().Add(-time.Second).Format("2006-01-02T15:04:05")
-	rows, err := s.db.Query(`SELECT at, report, model, input, output, cache_read, cache_write_5m, cache_write_1h, thinking
-		FROM usage WHERE account = ? AND substr(at, 1, 19) >= ? ORDER BY at`, account, cut)
+	cut := formatUTC(since)
+	rows, err := s.rdb.Query(`SELECT at, report, model, input, output, cache_read, cache_write_5m, cache_write_1h, thinking
+		FROM usage WHERE account = ? AND at >= ? ORDER BY at`, account, cut)
 	if err != nil {
 		return nil, err
 	}

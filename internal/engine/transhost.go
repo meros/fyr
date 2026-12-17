@@ -316,6 +316,7 @@ func (e *Engine) rollbackHandIn(id string) {
 	delete(e.lastWhy, id)
 	delete(e.revs, id)
 	e.mu.Unlock()
+	e.pruneThreadInv(id)
 	_, _ = e.st.Write(func(tx *store.Tx) error { return tx.DeleteThread(id) })
 }
 

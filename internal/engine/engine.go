@@ -240,6 +240,18 @@ type Engine struct {
 	// Decision 0046 §5 (V0.auto-quota-fallback): serialized per-host worker for
 	// automatic mid-thread quota fallback; has its own lock, never taken under e.mu.
 	fallback fallbackQueue
+
+	// Lifecycle: bgCtx is cancelled by Close() and bgWG tracks background
+	// goroutines spawned by the engine (start, autoTitle, readMergeText,
+	// LeftoverSweep). bgMu serializes Close() against new spawns.
+	bgMu     sync.Mutex
+	bgClosed bool
+	bgCtx    context.Context
+	bgCancel context.CancelFunc
+	bgWG     sync.WaitGroup
+
+	// prunePassAt is when the periodic store retention pass last ran, under mu.
+	prunePassAt time.Time
 }
 
 // Now is the engine's clock: the wall clock unless SetNow gave another.
@@ -261,12 +273,54 @@ func (e *Engine) SetNow(f func() time.Time) {
 }
 
 func New(st *store.Store) *Engine {
+	ctx, cancel := context.WithCancel(context.Background())
 	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{}, cold: map[string]*coldRow{}, thawedAt: map[string]time.Time{},
 		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
 		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(),
+		bgCtx: ctx, bgCancel: cancel,
 		shotLimit: window{max: 10, span: time.Minute},
 		newLimit:  window{max: 12, span: time.Hour, st: st, key: "engine.newLimit"},
 		sendLimit: window{max: 30, span: time.Hour, st: st, key: "engine.sendLimit"}}
+}
+
+// context returns the engine's lifecycle context, cancelled by Close.
+func (e *Engine) context() context.Context {
+	if e.bgCtx != nil {
+		return e.bgCtx
+	}
+	return context.Background()
+}
+
+// goBG runs fn in a tracked background goroutine unless Close has already been
+// called.
+func (e *Engine) goBG(fn func()) bool {
+	e.bgMu.Lock()
+	if e.bgClosed {
+		e.bgMu.Unlock()
+		return false
+	}
+	e.bgWG.Add(1)
+	e.bgMu.Unlock()
+	go func() {
+		defer e.bgWG.Done()
+		fn()
+	}()
+	return true
+}
+
+// Close cancels the engine's background context and waits for tracked
+// background goroutines (effect runners, autoTitle, readMergeText,
+// LeftoverSweep) to exit. Safe to call more than once.
+func (e *Engine) Close() {
+	e.bgMu.Lock()
+	already := e.bgClosed
+	e.bgClosed = true
+	cancel := e.bgCancel
+	e.bgMu.Unlock()
+	if !already && cancel != nil {
+		cancel()
+	}
+	e.bgWG.Wait()
 }
 
 func NewID(prefix string) string {
@@ -296,6 +350,39 @@ func (e *Engine) Load() error {
 	if err != nil {
 		return err
 	}
+	ps, err := e.st.Projects()
+	if err != nil {
+		return err
+	}
+	ids, err := e.loadInitialState(ts, vs, ps)
+	if err != nil {
+		return err
+	}
+	// V0.6, V0.33, V0.45: repair what the last run left, through the path
+	// (no broadcast: no client is connected yet).
+	for _, id := range ids {
+		in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindHostRestarted, Thread: id, Args: core.RestartArgs{Kept: e.Kept[id]}}
+		p, err := e.apply(in, nil)
+		if err != nil {
+			return err
+		}
+		// V0.restart-feed: a durable effect was stored with the reduce and
+		// ResumeEffects runs it; the rest would be lost here.
+		if p != nil {
+			if fx := slices.DeleteFunc(slices.Clone(p.res.Effects), core.Effect.Durable); len(fx) > 0 {
+				e.keepRestartFx(id, fx)
+			}
+		}
+	}
+	e.initPostLoadState()
+	e.checkThreadLoad() // V0.thread-invariants: verify post-restart state
+	e.coldPass()        // V0.cold-threads-engine: the long-settled threads as their rows
+	return nil
+}
+
+// loadInitialState populates the engine's in-memory maps from stored projections
+// under a single lock scope and returns the loaded thread IDs.
+func (e *Engine) loadInitialState(ts []*core.Thread, vs map[string]*core.View, ps []*core.Project) ([]string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, t := range ts {
@@ -304,20 +391,16 @@ func (e *Engine) Load() error {
 	}
 	e.views = vs
 	if err := e.loadRecords(); err != nil {
-		return err
-	}
-	ps, err := e.st.Projects()
-	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, p := range ps {
 		e.projects[p.ID] = p
 	}
 	if err := e.loadProjectGroups(); err != nil { // decision 0047
-		return err
+		return nil, err
 	}
 	if err := e.loadGroupProviders(); err != nil { // decision 0047
-		return err
+		return nil, err
 	}
 	e.loadAutoMerge()
 	e.loadAutoDeploy()   // V0.111
@@ -333,35 +416,27 @@ func (e *Engine) Load() error {
 	e.loadRerunKillsLocked(now)
 	e.loadRerunWaitLocked()
 	// V0.55: threads land in the project whose folder covers theirs; a
-	// thread whose project is gone loses it. The host.restarted reduce below
+	// thread whose project is gone loses it. The host.restarted reduce
 	// files each thread (core.Filed in core.ReduceIn, V0.handover-filed).
-	ids := slices.Collect(maps.Keys(e.threads))
-	e.mu.Unlock()
-	// V0.6, V0.33, V0.45: repair what the last run left, through the path
-	// (no broadcast: no client is connected yet).
-	for _, id := range ids {
-		in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindHostRestarted, Thread: id, Args: core.RestartArgs{Kept: e.Kept[id]}}
-		p, err := e.apply(in, nil)
-		if err != nil {
-			e.mu.Lock()
-			return err
-		}
-		// V0.restart-feed: a durable effect was stored with the reduce and
-		// ResumeEffects runs it; the rest would be lost here.
-		if p != nil {
-			if fx := slices.DeleteFunc(slices.Clone(p.res.Effects), core.Effect.Durable); len(fx) > 0 {
-				e.mu.Lock()
-				if e.restartFx == nil {
-					e.restartFx = map[string][]core.Effect{}
-				}
-				e.restartFx[id] = fx
-				e.mu.Unlock()
-			}
-		}
-	}
+	return slices.Collect(maps.Keys(e.threads)), nil
+}
+
+func (e *Engine) keepRestartFx(id string, fx []core.Effect) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.restartFx == nil {
+		e.restartFx = map[string][]core.Effect{}
+	}
+	e.restartFx[id] = fx
+}
+
+// initPostLoadState seeds the last-seen attention, quiet-hours keys, and
+// project priority ranks after restart recovery completes.
+func (e *Engine) initPostLoadState() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	// Clients and push already know these states; only changes notify.
-	now = e.Now()
+	now := e.Now()
 	for id, t := range e.threads {
 		att := core.ComputeWith(t, e.view(id), now, e.autoMergeOn)
 		e.last[id], e.lastWhy[id] = att.State, attentionWhy(att)
@@ -370,11 +445,6 @@ func (e *Engine) Load() error {
 		e.quietSent[pid] = quietKey(e.quietUntil(pid, now))
 	}
 	e.publishRanksLocked()
-	e.mu.Unlock()
-	e.checkThreadLoad() // V0.thread-invariants: verify post-restart state
-	e.coldPass()        // V0.cold-threads-engine: the long-settled threads as their rows
-	e.mu.Lock()
-	return nil
 }
 
 // ProjectRank is thread's project priority as a number (V0.project-priority):
@@ -623,7 +693,30 @@ func (e *Engine) Tick() {
 	if e.Slots != nil {
 		e.publishGuard(e.Now())
 	}
-	e.maybeColdPass() // V0.cold-threads-engine
+	e.maybeColdPass()   // V0.cold-threads-engine
+	e.maybePruneStore() // bounded retention for receipts, done effects, usage_seen
+}
+
+const storePruneEvery = 24 * time.Hour
+
+// maybePruneStore runs bounded retention pruning once per day outside e.mu.
+func (e *Engine) maybePruneStore() {
+	if e.st == nil {
+		return
+	}
+	now := e.Now()
+	e.mu.Lock()
+	due := e.prunePassAt.IsZero() || now.Sub(e.prunePassAt) >= storePruneEvery
+	if due {
+		e.prunePassAt = now
+	}
+	e.mu.Unlock()
+	if !due {
+		return
+	}
+	if _, err := e.st.Prune(now.Add(-store.DefaultRetention)); err != nil {
+		log.Printf("store: prune: %v", err)
+	}
 }
 
 // EventsBefore pages back: the newest limit events older than before.

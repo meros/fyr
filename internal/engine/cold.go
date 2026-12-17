@@ -102,14 +102,17 @@ func (e *Engine) coldPass() {
 			ok = append(ok, c)
 		}
 	}
+	var frozen []string
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	for _, c := range ok {
 		// A thread that moved while the store was read is checked next pass.
 		if e.threads[c.id] == c.t && e.views[c.id] == c.v {
 			e.freezeLocked(c.id, c.t, c.v, now)
+			frozen = append(frozen, c.id)
 		}
 	}
+	e.mu.Unlock()
+	e.pruneThreadInv(frozen...)
 }
 
 // sameAsStored reports that the stored record and view of thread id read
@@ -123,8 +126,14 @@ func (e *Engine) sameAsStored(id string, t *core.Thread, v *core.View) (bool, er
 	if err != nil {
 		return false, err
 	}
-	a, _ := json.Marshal(t)
-	b, _ := json.Marshal(st)
+	a, err := json.Marshal(t)
+	if err != nil {
+		return false, err
+	}
+	b, err := json.Marshal(st)
+	if err != nil {
+		return false, err
+	}
 	if string(a) != string(b) {
 		return false, nil
 	}
@@ -134,8 +143,14 @@ func (e *Engine) sameAsStored(id string, t *core.Thread, v *core.View) (bool, er
 		}
 		sv = &core.View{User: core.Owner, Entity: id} // what a thaw puts back
 	}
-	a, _ = json.Marshal(v)
-	b, _ = json.Marshal(sv)
+	a, err = json.Marshal(v)
+	if err != nil {
+		return false, err
+	}
+	b, err = json.Marshal(sv)
+	if err != nil {
+		return false, err
+	}
 	return string(a) == string(b), nil
 }
 
