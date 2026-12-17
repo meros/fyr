@@ -67,12 +67,18 @@ type recordHost struct {
 	mu     sync.Mutex
 	th     core.Thread
 	inputs []core.Input
+	// onApply, when set, sees each input as it is applied.
+	onApply func(core.Input)
 }
 
 func (h *recordHost) Apply(in core.Input) (any, error) {
 	h.mu.Lock()
 	h.inputs = append(h.inputs, in)
+	f := h.onApply
 	h.mu.Unlock()
+	if f != nil {
+		f(in)
+	}
 	return nil, nil
 }
 
