@@ -56,6 +56,7 @@ var NoticeRules = []NoticeRule{
 	{Name: "result", Urgency: Wake, OnReduce: resultNotices},
 	{Name: "result.long", Urgency: Next, OnReduce: longRunNotices}, // V0.run-long-notice-next
 	{Name: "watch", Urgency: Wake, Budget: true, OnReduce: watchNotices},
+	{Name: "watch.dropped", Urgency: Next, OnReduce: watchDroppedNotices}, // V0.settled-overdue-wake
 	{Name: "fact.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return factNotices(r, true) }},
 	{Name: "fact.moves", Urgency: Next, Budget: true, OnReduce: func(r Reduced) []Notice { return factNotices(r, false) }},
 	{Name: "record", Urgency: Next, Budget: true, OnReduce: recordNotices},
@@ -520,6 +521,29 @@ func watchNotices(r Reduced) []Notice {
 		}
 		if note != "" {
 			what += ": " + strings.TrimSuffix(note, ".")
+		}
+		out = append(out, Notice{About: "rule:" + id, Key: "rule:" + id, What: what + "."})
+	}
+	return out
+}
+
+// watch.dropped: a wake-up that came due while the thread was settled was
+// dropped (V0.settled-overdue-wake); the agent reads it at its next run.
+func watchDroppedNotices(r Reduced) []Notice {
+	var out []Notice
+	for _, ev := range r.Events {
+		d, _ := ev.Data.(map[string]any)
+		if ev.Type != EventRuleDropped {
+			continue
+		}
+		id := str(d["rule"])
+		what := "Your watch " + id
+		if at, ok := d["at"].(time.Time); ok {
+			what += " (due " + at.UTC().Format("Jan 2 15:04") + " UTC)"
+		}
+		what += " was dropped without firing: it came due while the thread was settled"
+		if note := strings.TrimSpace(str(d["note"])); note != "" {
+			what += ". Its note: " + strings.TrimSuffix(note, ".")
 		}
 		out = append(out, Notice{About: "rule:" + id, Key: "rule:" + id, What: what + "."})
 	}

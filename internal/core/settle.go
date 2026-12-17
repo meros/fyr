@@ -277,3 +277,35 @@ func farWake(r Rule, now time.Time) bool {
 // settle with it armed (V0.settle-keeps-wake): a nearer one is work still
 // going on.
 const SettleWakeAhead = 4 * time.Hour
+
+// SettledWakeLate is how late a wake-up may fire on a settled thread
+// (V0.settled-overdue-wake): one whose time passed longer ago (the host was
+// down, or it was suspended by an older rule) is dropped, not fired, so it
+// never brings back a thread the owner settled.
+const SettledWakeLate = time.Hour
+
+// EventRuleDropped is a Rule Fyr removed without firing it, with why.
+const EventRuleDropped = "rule.dropped"
+
+// dropOverdueWakes removes the wake-ups of a settled thread whose time passed
+// more than SettledWakeLate ago (V0.settled-overdue-wake), before any Rule is
+// resumed or evaluated: they would fire at once and unsettle the thread. That
+// covers a host that was down when one came due and a wake suspended by
+// settle under the rule before V0.settle-keeps-wake. Each drop is an event
+// the agent reads at its next run (notice watch.dropped); it wakes nothing.
+func dropOverdueWakes(t *Thread, now time.Time) []Event {
+	if t.Settle.At == nil {
+		return nil
+	}
+	var evs []Event
+	DropRules(t, func(x Rule) bool {
+		if !keepsSettled(x) || now.Sub(*x.When.At) <= SettledWakeLate {
+			return false
+		}
+		note, _ := x.Then.Args["note"].(string)
+		evs = append(evs, Event{EventRuleDropped, map[string]any{"rule": x.ID, "by": x.CreatedBy, "at": *x.When.At, "note": note,
+			"reason": "came due while the thread was settled"}})
+		return true
+	})
+	return evs
+}
