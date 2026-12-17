@@ -508,13 +508,17 @@ func RulesOf(t *Thread, purpose string) []Rule {
 	return out
 }
 
-// suspendOn are the reasons that suspend a Rule of a purpose (7.4): the
-// agent's watches wait while the thread is settled or archived; the deploy
-// watch and the built-in actions only while it is archived. A settle Rule
-// is cleared by settling, a snooze by settling and archiving.
-func suspendOn(purpose string) []string {
-	switch purpose {
+// suspendOn are the reasons that suspend a Rule (7.4): the agent's watches
+// wait while the thread is settled or archived, except a wake-up, which
+// waits only while it is archived (V0.settle-keeps-wake); the deploy watch
+// and the built-in actions only while it is archived. A settle Rule is
+// cleared by settling, a snooze by settling and archiving.
+func suspendOn(r Rule) []string {
+	switch r.Purpose {
 	case PurposeWatch:
+		if keepsSettled(r) {
+			return []string{SuspendArchive}
+		}
 		return []string{SuspendSettle, SuspendArchive}
 	case PurposeDeploy, PurposeBuiltins:
 		return []string{SuspendArchive}
@@ -528,7 +532,7 @@ func suspendOn(purpose string) []string {
 // keeps its last value, so an event during the pause fires once.
 func suspend(r *Rule, t *Thread, now time.Time) {
 	var why []string
-	for _, s := range suspendOn(r.Purpose) {
+	for _, s := range suspendOn(*r) {
 		if (s == SuspendSettle && t.Settle.At != nil) || (s == SuspendArchive && t.ArchivedAt != nil) {
 			why = append(why, s)
 		}
@@ -1113,7 +1117,15 @@ func init() {
 		{Name: KindRuleWake, From: fromRule, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }},
 		// The agent feed's watch rule (feed.go) turns this firing into a
 		// notice for the thread's agent; the rule.fired event carries the note.
-		{Name: KindRuleNotify, From: fromRule, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }},
+		// V0.settle-keeps-wake: a wake-up that fires on a settled thread
+		// brings it back, so its notice wakes the agent.
+		{Name: KindRuleNotify, From: fromRule, Reduce: func(r Rec, _ Input, _ time.Time) (Result, error) {
+			if r.T.Settle.At != nil && r.T.ArchivedAt == nil {
+				r.T.Settle = Settle{}
+				return Result{Events: []Event{{"thread.woken", map[string]any{"by": "wake"}}}}, nil
+			}
+			return Result{}, nil
+		}},
 		// A Rule whose armed time was the work (an observer reads while it is
 		// armed): firing ends it.
 		{Name: KindRuleEnd, From: fromRule, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }},

@@ -258,6 +258,8 @@ export function railFixture(now: number): Fixture {
         attention: { state: "settled", section: "settled", reason: "" },
         settledAt: min(90 + i * 60),
         unavailable: { ...quiet, "thread.settle": "Already settled" },
+        // V0.settle-keeps-wake: the first settled thread keeps its wake-up in three days at 09:00; the row shows when it returns
+        ...(i === 0 ? settledWake(now) : {}),
       }),
     );
   }
@@ -433,4 +435,13 @@ export function railFixture(now: number): Fixture {
     ev(events.t_babysit.length + 1, now - 2 * 60_000, "t_babysit", "user", { text: "The map tests pass on map-perf now. Rebase on it before you merge #4170.", from: "t_mapperf" }),
   ];
   return { threads, events };
+}
+
+/** V0.settle-keeps-wake: a wake-up that stays armed on a settled thread, as the host sends it. */
+function settledWake(now: number): Pick<ThreadDTO, "wakes" | "waits"> {
+  const d = new Date(now);
+  d.setDate(d.getDate() + 3);
+  d.setHours(9, 0, 0, 0);
+  const at = iso(d.getTime());
+  return { wakes: [{ rule: "w_release", at, note: "Check that the release went out" }], waits: [{ rule: "w_release", text: `wakes ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })} 09:00`, at }] };
 }

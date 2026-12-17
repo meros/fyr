@@ -615,7 +615,7 @@ type View = {
 - **Cold (V0.cold-threads).** A thread settled or archived at least 7 days ago, untouched for 7 days (no update, no change done, landed or merged), and with nothing armed or pending (not pinned, running, queued, waiting or held; no rule, wake, open decision, offer, in-flight change, deploy watch or due probe) is cold. The host keeps a cold thread in memory as its row only and reads the rest from its store when it is used. A command on it, a handover, or a record or project that must change it thaws it first; nothing writes a cold thread while it is cold. Its DTO in `/api/state` and on the stream is the row with `cold: true`: title, project, folder, attention, PR, activity, dates, its changes trimmed, and `unavailable` for the row's own actions. `GET /api/threads/{id}` gives it whole without thawing it. The client opens a cold thread from that read and keeps it in memory only. The board's Finished and the status screen's Since you looked reach back 7 days (V0.cold-threads-client).
 - **Snooze is a View state.** It is the View's snooze Rule (7.5), so it belongs to one user and never to the thread's work state.
 - **Main change.** `mainChange` names the code change with the thread's main PR. `thread.dismissPR` keeps the change and marks it `dismissed`; a dismissed change is never the main change again (V0.36).
-- **Asleep.** A settled or archived thread is asleep: its notices wait (5.14) and its agent's watches are suspended (7.4).
+- **Asleep.** A settled or archived thread is asleep: its notices wait (5.14) and its agent's watches are suspended (7.4), except a settled thread's wake-up, which fires and brings it back (V0.settle-keeps-wake).
 
 **Post-v1** (the entity design): `lineage {kind: fork | spawn, from, atEseq}`, `mode` and `modeCeiling` (I5), `actedOnBy` (a coordinator), and a View with `pinned` and `failureAck`. The invariants of the design, which the built model does not check:
 
@@ -1550,7 +1550,7 @@ Each evaluation first sets a Rule's `suspendedBy` from the thread's state. A sus
 
 | Purpose | Suspended while |
 |---|---|
-| `watch` | the thread is settled or archived |
+| `watch` | the thread is settled or archived; a wake-up (`at` or `quota`, then notify) only while it is archived (V0.settle-keeps-wake) |
 | `deployWatch`, `builtins` | the thread is archived |
 | `settle`, `snooze` | never: settling clears every settle Rule, and settling or archiving clears the snooze |
 
@@ -1558,6 +1558,8 @@ When the last reason goes, the Rule resumes:
 - an anchored Condition keeps its last value, so an event during the pause still fires once (K5);
 - a state Condition first takes its current value, so a state that became true during the pause does not fire;
 - except a `watch` that fires once (`after: disarm`, every agent watch): it fires once on resume when its state holds (V0.settle-merge-fixes (3)).
+
+**A wake-up survives settle (V0.settle-keeps-wake).** The agent's or the owner's watch on a time or a quota reset that notifies stays armed while the thread is settled. When it fires on a settled thread it clears the settle, so the notice wakes the agent with its note. The settled row shows it (the clock and "Jan 4 09:00") and the owner cancels it in the thread's details. A wake-up 4 h or more ahead (`SettleWakeAhead`) is not work going on for `workDone`, so a thread whose only open item is such a wake-up settles on `settle_request`; a nearer one keeps the thread in Moving.
 
 ### 7.5 Snooze, wait, deferred, schedule
 

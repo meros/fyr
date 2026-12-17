@@ -43,7 +43,10 @@ func SettleWhenDone(t *Thread, by string, now time.Time) {
 // own settle Rules do not count as work: they are what waits for this
 // (V0.quota-wait: a quota wait ends at its reset).
 func WorkDoneAt(t *Thread, now time.Time) bool {
-	if NeedsOwnerNowAt(t, now) || workGoing(t, func(r Rule) bool { return r.Purpose != PurposeSettle }, now) {
+	// V0.settle-keeps-wake: a wake-up SettleWakeAhead or more ahead is not
+	// work going on either: it stays armed while the thread is settled.
+	counts := func(r Rule) bool { return r.Purpose != PurposeSettle && !farWake(r, now) }
+	if NeedsOwnerNowAt(t, now) || workGoing(t, counts, now) {
 		return false
 	}
 	return !OpenPR(t)
@@ -253,3 +256,24 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	t.SettleAsk = &SettleAsk{At: now, Why: TruncHead(a.trimmed("why"), 200)}
 	return Result{Reply: SettleAskShown}, nil
 }
+
+// keepsSettled reports a wake-up that settling does not suspend
+// (V0.settle-keeps-wake, SPEC 7.4): the agent's or the owner's watch on a
+// time or a quota reset that notifies. It has a time, so the owner sees on
+// the settled row when the thread comes back and can cancel it there; a
+// watch on a change or a run has none and still waits while settled.
+func keepsSettled(r Rule) bool {
+	return r.Purpose == PurposeWatch && (r.CreatedBy == ByAgent || r.CreatedBy == ByOwner) && r.Then.Kind == KindRuleNotify &&
+		(r.When.Kind == WhenAt || r.When.Kind == WhenQuota) && r.When.At != nil
+}
+
+// farWake reports an armed wake-up SettleWakeAhead or more after now: the
+// thread may settle with it (V0.settle-keeps-wake).
+func farWake(r Rule, now time.Time) bool {
+	return keepsSettled(r) && r.Status == RuleArmed && !r.When.At.Before(now.Add(SettleWakeAhead))
+}
+
+// SettleWakeAhead is how far ahead a wake-up must be for the thread to
+// settle with it armed (V0.settle-keeps-wake): a nearer one is work still
+// going on.
+const SettleWakeAhead = 4 * time.Hour
