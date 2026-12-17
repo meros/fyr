@@ -85,3 +85,25 @@ func TestCleanTitle(t *testing.T) {
 		}
 	}
 }
+
+// V0.title-think: CleanTitle drops a model's reasoning block and any stray
+// think tag, and keeps the word "think" in a real title.
+func TestCleanTitleDropsThinkTags(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"<think>Let me see.\nThe thread is about OAuth.</think>\nMove the login to OAuth": "Move the login to OAuth",
+		"  <think>\nreasoning\n</think>\n\nTitle: \"Move the login.\"":                    "Move the login",
+		"Gå igenom felet steg för steg</think>":                                           "Gå igenom felet steg för steg",
+		"<think>Gå igenom felet":                                                          "Gå igenom felet",
+		"Fix the <think> tag in titles":                                                   "Fix the tag in titles",
+		"<THINK>x</THINK>Rename the tool":                                                 "Rename the tool",
+		"<think>only reasoning, no title</think>":                                         "",
+		"<think>\n</think>\n  ":                                                           "",
+		"Rethink the think tool":                                                          "Rethink the think tool",
+		"Why we think rethinking helps":                                                   "Why we think rethinking helps",
+	} {
+		if got := CleanTitle(in); got != want {
+			t.Errorf("CleanTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
