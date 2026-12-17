@@ -1,0 +1,10 @@
+# V0.project-icons-flake: the layout test's V0.116 icon check waits until every project icon has settled
+
+→ a test only; amends no rule.
+
+**The flake.** In a PR's CI run, `V0.116 desktop: the project image icons in Settings` failed with `{"w":28,"h":28,"loaded":true,"broken":1,"glyphs":8}`. A project without an image is served a 404. The icon (`ProjectIcon`, `web/src/project-ui.tsx`) then swaps its `img` for the project's glyph in `onError`. Before counting, the test waited until no `img` was broken (`complete` with `naturalWidth` 0). That condition also holds while an icon is still loading (`complete` false), so the wait could pass before every icon had answered. If one of those icons then failed before the count ran, it was counted as broken, even though its glyph was about to replace it.
+
+**How it was confirmed.** The section passed alone 60 of 60 times beside 8 busy loops on 8 CPUs, so the window is narrow. With the mock server's 404 for icons delayed by a random 0 to 40 ms, it still passed 30 of 30 times. A probe in the test's Chrome showed that the state the count reads does exist: of 40 images that answered 404, 13 were seen by a task as `complete` with `naturalWidth` 0 before their `error` event ran. The browser marks the image broken in one task and fires `error` in a later one. Only after that does Preact swap in the glyph. A slow CI host stretches the time between the wait and the count, and the time between the two tasks.
+
+1. The wait is now for the settled state the check means: every icon `img` left in the list is `complete` with a `naturalWidth` above 0. A loaded icon stays an image, and a failed one has been replaced by its glyph. An icon still loading, or one that failed but whose `error` has not run, keeps the wait from passing. The count reads every `img` that is not loaded as broken.
+2. A real broken image cannot hide behind the wait. With `onError` removed from the icon, the wait runs out (it is soft) and the check fails with `broken: 1`. With the fix, under the same 8 busy loops and the delayed 404s, 40 of 40 runs passed.

@@ -6761,11 +6761,15 @@ try {
   await waitFor(`!!document.querySelector('.dlg .stn-i[data-page=projects]')`);
   await evaluate(`document.querySelector('.dlg .stn-i[data-page=projects]').click()`); // V0.119: Projects is its own page
   await waitFor(`[...document.querySelectorAll('.dlg .pli')].some((b) => b.textContent.includes('Fyr') && b.querySelector('.pi.img img')?.complete)`);
-  await waitFor(`![...document.querySelectorAll('.dlg .pli .pi.img img')].some((i) => i.complete && !i.naturalWidth)`, { soft: true });
+  // V0.project-icons-flake: every icon has settled: one that loaded stays an image, one that failed is replaced by its glyph. An image that is
+  // still loading, or one that failed and whose error event has not run yet (complete with naturalWidth 0 comes a task
+  // before it), is not settled, so the count below never reads one mid-way; a failed image that never turns into its
+  // glyph keeps this from passing and is counted as broken.
+  await waitFor(`[...document.querySelectorAll('.dlg .pli .pi.img img')].every((i) => i.complete && i.naturalWidth > 0)`, { soft: true });
   const r = await evaluate(`(() => {
     const rows = [...document.querySelectorAll('.dlg .pli')];
     const fyr = rows.find((b) => b.textContent.includes('Fyr')), img = fyr.querySelector('.pi.img img'), b = img.getBoundingClientRect();
-    const broken = [...document.querySelectorAll('.dlg .pli .pi.img img')].filter((i) => i.complete && !i.naturalWidth).length;
+    const broken = [...document.querySelectorAll('.dlg .pli .pi.img img')].filter((i) => !(i.complete && i.naturalWidth > 0)).length;
     const glyphs = rows.filter((x) => x.querySelector('.pi:not(.img)')).length;
     return { w: b.width, h: b.height, loaded: img.naturalWidth > 0, broken, glyphs };
   })()`);
