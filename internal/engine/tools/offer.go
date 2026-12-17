@@ -22,7 +22,6 @@ func offerTool(s *mcp.Server, h Host) {
 			"run":        map[string]any{"type": "string", "enum": core.Names([]core.RunKind{core.RunAgent, core.RunScript}), "description": "agent (default): the press sends prompt. script: only on \"view\"; on the thread a command is run_request {optional: true}."},
 			"prompt":     Str("agent: what the agent does when the owner presses it."),
 			"in":         map[string]any{"type": "string", "enum": []string{"this", "new"}, "description": "agent: this thread's agent (default) or a new thread in the same folder."},
-			"settle":     map[string]any{"type": "boolean", "description": "Only with in: \"new\" on the thread: true when the chip is your last step. When the owner's press starts the thread, Fyr acts as if you called settle_request and does not wake you; a failed start still does."},
 			"settle":     map[string]any{"type": "boolean", "description": "agent, with in: \"new\" on the thread only: true when the chip is your last step. When the owner's press starts the thread, Fyr acts as if you called settle_request and does not wake you; a failed start still does."},
 			"argv":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "script, on the view only: the program and its arguments."},
 			"cwd":        Str("script, on the view only: the folder to run in."),
