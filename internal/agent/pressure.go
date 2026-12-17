@@ -4,7 +4,11 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
+	"os/exec"
+	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
@@ -99,19 +103,22 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 	return answer, err
 }
 
-// startOrWait starts the thread's process; a start that fails while the
-// host is under pressure is tried again with backoff, up to
-// PressureMaxWait, the thread saying it waits for the machine.
+// startOrWait starts the thread's process; a start that fails for want of
+// resources while the host is under pressure is tried again with backoff,
+// up to PressureMaxWait, the thread saying it waits for the machine. A
+// session the CLI no longer has starts fresh (V0.session-gone).
 func (m *Manager) startOrWait(threadID string, o *as) (*session, error) {
 	s, err := m.start(threadID, o)
 	if err == nil || o != nil {
 		return s, err
 	}
-	var ex *runner.ExistsError
+	if m.sessionGone(threadID, err) {
+		return m.startFresh(threadID, err)
+	}
 	deadline := time.Now().Add(m.cfg.PressureMaxWait)
 	back := m.cfg.InitTimeout / 2
 	waited := false
-	for err != nil && !errors.As(err, &ex) && time.Now().Before(deadline) {
+	for err != nil && resourceErr(err) && time.Now().Before(deadline) {
 		ok, why := m.pressured()
 		if !ok {
 			break
@@ -133,4 +140,30 @@ func (m *Manager) startOrWait(threadID string, o *as) (*session, error) {
 		m.observe(threadID, core.KindMachineWait, core.MachineWaitArgs{})
 	}
 	return s, err
+}
+
+// resourceErr says whether a start failed for want of the machine's
+// resources, the only failure that waiting for the machine can mend
+// (V0.session-gone): the initialize deadline, a process killed by a signal
+// (systemd-oomd), a fork the kernel refused. A CLI that exits on its own
+// with its own words ("No conversation found", a missing key) or a binary
+// that is not there fails the same way however long Fyr waits.
+func resourceErr(err error) bool {
+	var ex *runner.ExistsError
+	if err == nil || errors.As(err, &ex) {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ENOMEM) || errors.Is(err, syscall.EAGAIN) {
+		return true
+	}
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrPermission) {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, w := range []string{"signal: killed", "signal: terminated", "out of memory", "cannot allocate memory", "resource temporarily unavailable"} {
+		if strings.Contains(msg, w) {
+			return true
+		}
+	}
+	return false
 }
