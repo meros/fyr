@@ -253,3 +253,8 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	t.SettleAsk = &SettleAsk{At: now, Why: TruncHead(a.trimmed("why"), 200)}
 	return Result{Reply: SettleAskShown}, nil
 }
+
+// SettleWakeAhead is how far ahead a wake-up must be for the thread to
+// settle with it armed (V0.settle-keeps-wake): a nearer one is work still
+// going on.
+const SettleWakeAhead = 4 * time.Hour
