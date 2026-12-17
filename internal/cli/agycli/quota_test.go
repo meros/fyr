@@ -61,18 +61,45 @@ exit 1
 // V0.agy-quota-background: when the read's time is up, what agy started (its
 // MCP servers) goes with it, not only agy.
 func TestReadUsageTimeoutEndsWhatAgyStarted(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "linux" {
 		t.Skip("reads /proc")
 	}
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "child.pid")
+	tmpFile := pidFile + ".tmp"
 	bin := filepath.Join(dir, "agy")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nsleep 300 &\necho $! > "+pidFile+"\nwait\n"), 0o755); err != nil {
+	script := "#!/bin/sh\nsleep 300 &\necho $! > '" + tmpFile + "' && mv '" + tmpFile + "' '" + pidFile + "'\nwait\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	if _, err := ReadUsage(ctx, bin, ""); !errors.Is(err, context.DeadlineExceeded) {
+	// Expire the context only after the script has atomically recorded its
+	// child's pid, instead of racing a fixed wall-time timeout against /bin/sh
+	// startup under load (V0.agycli-quota-test-flake).
+	ctx := newLimitCtx()
+	defer ctx.expire()
+	stopWatch := make(chan struct{})
+	watchDone := make(chan struct{})
+	go func() {
+		defer close(watchDone)
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
+			if b, err := os.ReadFile(pidFile); err == nil && len(strings.TrimSpace(string(b))) > 0 {
+				ctx.expire()
+				return
+			}
+			select {
+			case <-stopWatch:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		ctx.expire()
+	}()
+	_, err := ReadUsage(ctx, bin, "")
+	close(stopWatch)
+	<-watchDone
+	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err %v, want the deadline", err)
 	}
 	b, err := os.ReadFile(pidFile)
@@ -83,15 +110,45 @@ func TestReadUsageTimeoutEndsWhatAgyStarted(t *testing.T) {
 	if pid <= 0 {
 		t.Fatalf("pid %q", b)
 	}
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	if !processGone(pid, 5*time.Second) {
+		syscall.Kill(pid, syscall.SIGKILL)
+		t.Fatalf("agy's child %d outlived the read's time limit", pid)
+	}
+}
+
+// limitCtx is a context whose deadline the test triggers explicitly once the
+// child is ready: Err reports DeadlineExceeded once expire is called.
+type limitCtx struct {
+	context.Context
+	cancel context.CancelFunc
+}
+
+func newLimitCtx() limitCtx {
+	ctx, cancel := context.WithCancel(context.Background())
+	return limitCtx{ctx, cancel}
+}
+
+func (c limitCtx) expire() { c.cancel() }
+
+func (c limitCtx) Err() error {
+	if c.Context.Err() != nil {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func processGone(pid int, d time.Duration) bool {
+	for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+			return true
+		}
 		st, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 		if err != nil {
-			return // gone
+			return true
 		}
-		if f := strings.Fields(string(st)); len(f) > 2 && f[2] == "Z" {
-			return // ended, not yet reaped
+		if i := strings.LastIndexByte(string(st), ')'); i >= 0 && strings.HasPrefix(string(st[i+1:]), " Z") {
+			return true
 		}
 	}
-	syscall.Kill(pid, syscall.SIGKILL)
-	t.Fatalf("agy's child %d outlived the read's time limit", pid)
+	return false
 }

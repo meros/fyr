@@ -89,13 +89,15 @@ func TestAgyReadRunsWherePlaceSays(t *testing.T) {
 }
 
 // fakeAgy is an agy that starts a child that would outlive it (as agy's MCP
-// servers would) and never answers; the child's pid goes to pidFile.
+// servers would) and never answers; the child's pid is written atomically to
+// pidFile via a temp file and rename.
 func fakeAgy(t *testing.T) (bin, pidFile string) {
 	t.Helper()
 	dir := t.TempDir()
 	pidFile = filepath.Join(dir, "child.pid")
+	tmpFile := pidFile + ".tmp"
 	bin = filepath.Join(dir, "agy")
-	script := "#!/bin/sh\nsleep 300 &\necho $! > " + pidFile + "\nwait\n"
+	script := "#!/bin/sh\nsleep 300 &\necho $! > '" + tmpFile + "' && mv '" + tmpFile + "' '" + pidFile + "'\nwait\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +115,7 @@ func gone(t *testing.T, pid int) bool {
 		if err != nil {
 			return true
 		}
-		if f := strings.Fields(string(b)); len(f) > 2 && f[2] == "Z" {
+		if i := strings.LastIndexByte(string(b), ')'); i >= 0 && strings.HasPrefix(string(b[i+1:]), " Z") {
 			return true
 		}
 	}
@@ -126,9 +128,33 @@ func TestAgyReadTimeoutEndsWhatAgyStarted(t *testing.T) {
 		t.Skip("reads /proc")
 	}
 	bin, pidFile := fakeAgy(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	if _, err := defaultReadAgyUsage(ctx, bin, ""); !errors.Is(err, context.DeadlineExceeded) {
+	// Expire the context only after fakeAgy has atomically recorded its
+	// child's pid, instead of racing a fixed wall-time timeout against /bin/sh
+	// startup under load (V0.agycli-quota-test-flake).
+	ctx := newLimitCtx()
+	defer ctx.expire()
+	stopWatch := make(chan struct{})
+	watchDone := make(chan struct{})
+	go func() {
+		defer close(watchDone)
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
+			if b, err := os.ReadFile(pidFile); err == nil && len(strings.TrimSpace(string(b))) > 0 {
+				ctx.expire()
+				return
+			}
+			select {
+			case <-stopWatch:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		ctx.expire()
+	}()
+	_, err := defaultReadAgyUsage(ctx, bin, "")
+	close(stopWatch)
+	<-watchDone
+	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err %v, want the deadline", err)
 	}
 	b, err := os.ReadFile(pidFile)
@@ -143,4 +169,25 @@ func TestAgyReadTimeoutEndsWhatAgyStarted(t *testing.T) {
 		syscall.Kill(pid, syscall.SIGKILL)
 		t.Fatalf("agy's child %d outlived the read's time limit", pid)
 	}
+}
+
+// limitCtx is a context whose deadline the test triggers explicitly once the
+// child is ready: Err reports DeadlineExceeded once expire is called.
+type limitCtx struct {
+	context.Context
+	cancel context.CancelFunc
+}
+
+func newLimitCtx() limitCtx {
+	ctx, cancel := context.WithCancel(context.Background())
+	return limitCtx{ctx, cancel}
+}
+
+func (c limitCtx) expire() { c.cancel() }
+
+func (c limitCtx) Err() error {
+	if c.Context.Err() != nil {
+		return context.DeadlineExceeded
+	}
+	return nil
 }

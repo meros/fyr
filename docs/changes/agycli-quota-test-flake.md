@@ -1,0 +1,11 @@
+# V0.agycli-quota-test-flake: the agy quota timeout tests expire their context once the child pid is recorded
+
+→ a test only; amends no rule.
+
+**The flake.** During parallel `-race` and full `go test ./...` runs under heavy CPU load, `TestReadUsageTimeoutEndsWhatAgyStarted` in `internal/cli/agycli/quota_test.go` failed with `open .../child.pid: no such file or directory`. The test spawned a fake `agy` shell script (`sleep 300 & echo $! > child.pid; wait`) under a fixed 500 ms `context.WithTimeout`, then read `child.pid` after `ReadUsage` returned. When the host was starved, `/bin/sh` did not finish starting `sleep` and writing `child.pid` before the 500 ms timer cancelled the command; a non-atomic `>` redirect could also leave `child.pid` empty if killed between opening the file and `echo` writing the pid. Its twin test `TestAgyReadTimeoutEndsWhatAgyStarted` in `internal/quota/agy_background_test.go` had the same wall-time race.
+
+**How it was confirmed.** Alone both tests passed 10 of 10, and beside one busy loop per CPU (8 loops) both passed 50 of 50 because `/bin/sh` needed less than 500 ms unless the host was starved. Cutting the timeout to 5 ms reproduced the exact `open .../child.pid: no such file or directory` failure on `TestReadUsageTimeoutEndsWhatAgyStarted`, confirming the race is between the test's wall-time budget and the fake script recording its child, not in `ReadUsage` or `proc.Command`.
+
+1. Both tests replace the 500 ms `context.WithTimeout` with an explicit `limitCtx` (as in `V0.script-limit-child-flake`) whose `Err()` returns `context.DeadlineExceeded` once expired. A watcher goroutine polls for `child.pid` (with a 30 s safety cap and clean shutdown when the read returns) and calls `expire()` only after the child's pid is written.
+2. Both fake `agy` scripts write `$!` to `child.pid.tmp` and rename it to `child.pid`, so the watcher never observes an empty or partially written pid file.
+3. Both tests check child exit with `syscall.Kill(pid, 0)` and parse `/proc/<pid>/stat` after the last `')'`. With these changes both tests passed 50 of 50 under `-race` beside two busy loops per CPU (16 loops; 7.5 s and 12.0 s) and 50 of 50 without `-race` under the same load.
