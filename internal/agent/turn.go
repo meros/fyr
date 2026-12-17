@@ -16,6 +16,13 @@ import (
 
 func (m *Manager) read(s *session) {
 	for b := range s.c.Events() {
+		// V0.silent-stuck-result-order: the batch is output from now, before
+		// its events are read. A tool result closes the open tool as it is
+		// read; stamped only after, a check in between saw a live turn with
+		// no open tool and the whole command's silence.
+		m.mu.Lock()
+		s.lastOut = time.Now()
+		m.mu.Unlock()
 		for _, e := range b.Events {
 			m.on(s, e, b.Seq)
 		}

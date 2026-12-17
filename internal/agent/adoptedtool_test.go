@@ -102,3 +102,44 @@ func adoptRunning(t *testing.T, conv core.Conversation) (*Manager, *session) {
 	}
 	return m, s
 }
+
+// V0.silent-stuck-result-order: a long command's result is output. The
+// read loop applied its digest (which closes the open tool) before it
+// stamped the session's last output, so a check that ran in between saw a
+// live turn with no open tool and the silence of the whole command:
+// thread-run-silent-stuck fired at 16m48s on an agy turn the moment its
+// 20-min cargo test returned. Whenever the open tool count drops, the last
+// output is already this batch's.
+func TestToolResultIsOutputBeforeItClosesTheTool(t *testing.T) {
+	m, s := adoptRunning(t, core.Conversation{Running: true, Activity: "cargo test", ActivityKind: core.ActCommand})
+	h := m.host.(*recordHost)
+	type seen struct {
+		open    int
+		lastOut time.Time
+	}
+	got := make(chan seen, 4)
+	h.mu.Lock()
+	h.onApply = func(in core.Input) {
+		if in.Kind == core.KindDigest {
+			st := m.Inspect()["t1"]
+			got <- seen{st.OpenTools, st.LastOut}
+		}
+	}
+	h.mu.Unlock()
+	if st := m.Inspect()["t1"]; st.OpenTools != 1 || time.Since(st.LastOut) < 15*time.Minute {
+		t.Fatalf("adopted mid-command: OpenTools %d, silent %s; want 1 open, 16 min silent", st.OpenTools, time.Since(st.LastOut))
+	}
+	sent := time.Now()
+	s.c.(*reattachStubSession).out <- cli.Batch{Seq: 1, Events: []cli.Event{result("tu-cargo-test", "ok")}}
+	select {
+	case g := <-got:
+		if g.open != 0 {
+			t.Fatalf("after the result: OpenTools %d, want 0", g.open)
+		}
+		if g.lastOut.Before(sent) {
+			t.Fatalf("the result closed the tool while the last output was still %s old: a live turn read as silent", sent.Sub(g.lastOut).Round(time.Second))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no digest for the result")
+	}
+}
