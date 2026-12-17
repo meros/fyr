@@ -1,7 +1,6 @@
-// SPEC V0.149: the Run card, one component for the desktop and the phone. A run request the agent declared offers
-// Run (or Run as root), Copy and Not now; a command found in an agent's prose offers Copy only. The command wraps,
-// never scrolls sideways; a Nix store path is shortened in the middle until the owner presses the command.
-// The phone differs only in its stylesheet: 44 px targets (touch size).
+// SPEC V0.149, Decision 0049 Pillar 4: the Run card surfaces built on one composable ActionCard (kind="command")
+// and ActionRow for both desktop and phone: inline RunCard, docked DockRun, NextSteps compact run card, and ProseCommand.
+// The phone differs only in its stylesheet (44 px targets, touch size) and collapsible dock header.
 
 import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
@@ -10,7 +9,7 @@ import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArg
 import { sameAsRunCard } from "./decision.ts";
 import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, Chip, CodeWell, CopyButton, Disclosure, cx } from "./ui/index.ts";
+import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosure, cx, type ActionItem } from "./ui/index.ts";
 import { reducedMotion } from "./motion-ui.tsx";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
@@ -73,8 +72,8 @@ function DockCommand({ text }: { text: string }) {
   );
 }
 
-/** One run request: what runs, where, why, its run's output and the owner's buttons. `docked`: it waits in the dock
- *  (V0.next-step-dock (5)), so the buttons are there and this card points to them: one place to press. */
+/** One run request in the conversation, built on ActionCard (kind="command") + ActionRow.
+ *  `docked`: while it waits in the dock (V0.next-step-dock (5)), the conversation holds an anchor pointing there. */
 function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; onRun: Run; docked?: boolean }) {
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
   const ask = useAsk();
@@ -96,128 +95,221 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
   // V0.one-decision: while the card waits in the dock, the conversation holds one line that points at it, not a second
   // copy of the command; the full card (with its output) stands here once the owner runs it.
   if (docked) return <RunAnchor id={o.id} title={l.title} why={l.why} />;
+
+  const copyItem: ActionItem = { id: "copy", kind: "copy", text: copyText(o) };
+  const actions: ActionItem[] =
+    l.state === "running"
+      ? [
+          {
+            id: "stop",
+            kind: "danger",
+            label: busy === "stop" ? "Stopping…" : "Stop",
+            loading: busy === "stop",
+            onClick: () => void runBusy("stop", () => onRun("action.stop", stopArgs(o))),
+          },
+          copyItem,
+        ]
+      : l.state === "ok"
+        ? [
+            // V0.run-card-rerun: a succeeded card moves Run again out of the first slot, quiets it and confirms before re-running.
+            copyItem,
+            {
+              id: "dismiss",
+              kind: "secondary",
+              label: l.close,
+              loading: busy === "dismiss",
+              onClick: () => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o))),
+            },
+            {
+              id: "run",
+              kind: "ghost",
+              label: l.run,
+              loading: busy === "run",
+              disabled: !!l.runOff,
+              class: "used",
+              title: l.runOff ?? "Already succeeded; confirms before running again",
+              onClick: onPress,
+            },
+          ]
+        : [
+            {
+              id: "run",
+              kind: l.state === "fresh" ? "primary" : "secondary",
+              label: l.run,
+              loading: busy === "run",
+              disabled: !!l.runOff,
+              title: l.runOff ?? undefined,
+              onClick: onPress,
+            },
+            copyItem,
+            {
+              id: "dismiss",
+              kind: "secondary",
+              label: l.close,
+              loading: busy === "dismiss",
+              onClick: () => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o))),
+            },
+          ];
+
   return (
-    <Card as="article" id={cardDomId(o.id)} tone={tone} class={cx("runc", l.state, o.root && "root")} aria-label={`${l.title}: ${l.why}`}>
-      <CardHeader raw class="runc-h">
-        <span class="runc-t">{l.title}</span>
-        <span class="runc-why">{l.why}</span>
-      </CardHeader>
-      <CardBody class="runc-body">
-        <Command text={o.command ?? ""} status={prog} />
-        <div class="runc-dir">in {l.folder}</div>
-        {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
-        {(l.output || l.state === "running") && (
-          <div class="runc-o">
-            {out.hidden > 0 && (
-              <Button variant="ghost" size="xs" class="runc-more" onClick={() => setAll(true)}>
-                {out.hidden} earlier {out.hidden === 1 ? "line" : "lines"}
-              </Button>
-            )}
-            <CodeWell class="runc-out" aria-live="polite">
-              {out.text || "…"}
-            </CodeWell>
-          </div>
-        )}
-        {l.result && (
-          <Badge tone={l.state === "ok" ? "ok" : l.state === "failed" ? "err" : "neutral"} class={cx("runc-res", l.state)}>
-            {l.result}
-          </Badge>
-        )}
-      </CardBody>
-      <CardFooter class="runc-b">
-          {l.state === "running" ? (
-            <>
-              <Button variant="danger" size="sm" loading={busy === "stop"} disabled={busy !== null} class="btn sm bad" onClick={() => void runBusy("stop", () => onRun("action.stop", stopArgs(o)))}>
-                {busy === "stop" ? "Stopping…" : "Stop"}
-              </Button>
-              <CopyButton text={copyText(o)} size="sm" class="btn sm" />
-            </>
-          ) : l.state === "ok" ? (
-            <>
-              {/* V0.run-card-rerun: a succeeded card moves Run again out of the first slot, quiets it and confirms before re-running. */}
-              <CopyButton text={copyText(o)} size="sm" class="btn sm" />
-              <Button size="sm" loading={busy === "dismiss"} disabled={busy !== null} class="btn sm" onClick={() => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o)))}>
-                {l.close}
-              </Button>
-              <Button variant="ghost" size="sm" loading={busy === "run"} class="btn sm used" disabled={!!l.runOff || busy !== null} title={l.runOff ?? "Already succeeded; confirms before running again"} onClick={onPress}>
-                {l.run}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant={l.state === "fresh" ? "primary" : "default"} size="sm" loading={busy === "run"} class={cx("btn sm", l.state === "fresh" && "p")} disabled={!!l.runOff || busy !== null} title={l.runOff ?? undefined} onClick={onPress}>
-                {l.run}
-              </Button>
-              <CopyButton text={copyText(o)} size="sm" class="btn sm" />
-              <Button size="sm" loading={busy === "dismiss"} disabled={busy !== null} class="btn sm" onClick={() => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o)))}>
-                {l.close}
-              </Button>
-            </>
+    <ActionCard
+      kind="command"
+      as="article"
+      id={cardDomId(o.id)}
+      tone={tone}
+      class={cx("runc", l.state, o.root && "root")}
+      headerClass="runc-h"
+      bodyClass="runc-body"
+      footerClass="runc-b"
+      aria-label={`${l.title}: ${l.why}`}
+      header={
+        <>
+          <span class="runc-t">{l.title}</span>
+          <span class="runc-why">{l.why}</span>
+        </>
+      }
+      footer={<ActionRow inline actions={actions} busy={busy !== null} />}
+    >
+      <Command text={o.command ?? ""} status={prog} />
+      <div class="runc-dir">in {l.folder}</div>
+      {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
+      {(l.output || l.state === "running") && (
+        <div class="runc-o">
+          {out.hidden > 0 && (
+            <Button variant="ghost" size="xs" class="runc-more" onClick={() => setAll(true)}>
+              {out.hidden} earlier {out.hidden === 1 ? "line" : "lines"}
+            </Button>
           )}
-      </CardFooter>
-    </Card>
+          <CodeWell class="runc-out" aria-live="polite">
+            {out.text || "…"}
+          </CodeWell>
+        </div>
+      )}
+      {l.result && (
+        <Badge tone={l.state === "ok" ? "ok" : l.state === "failed" ? "err" : "neutral"} class={cx("runc-res", l.state)}>
+          {l.result}
+        </Badge>
+      )}
+    </ActionCard>
   );
 }
 
-/** V0.next-step-dock (3), (4): a run request in the dock above the composer, short: why, the command's first line, the
- *  host, and Run, Copy and Not now (V0.one-decision: a press on the command shows all of it). Run scrolls to the full
- *  card, which streams the output.
- *  Desktop and phone share it; the phone's buttons are 44 px (ui-touch / phone.css, touch size). */
-export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; more: number; onRun: Run; onShow(id: string): void; chip?: boolean }) {
+/** Shared action list for a waiting command card (DockRun and NextSteps CompactRunCard). */
+function useRunCardActions(o: Offer, t: Pick<Thread, "runs" | "rootPrompt">, host: string | undefined, onRun: Run, onShow: (id: string) => void) {
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
   const ask = useAsk();
   const [busy, setBusy] = useState<null | "run" | "dismiss">(null);
+  const actions: ActionItem[] = [
+    {
+      id: "run",
+      kind: "primary",
+      label: l.run,
+      loading: busy === "run",
+      disabled: !!l.runOff,
+      title: l.runOff ?? undefined,
+      onClick: () => {
+        if (busy !== null) return;
+        setBusy("run");
+        void pressRunCard(o, l.state, { host }, ask, onRun)
+          .then((sent) => sent && onShow(o.id))
+          .finally(() => setBusy(null));
+      },
+    },
+    { id: "copy", kind: "copy", text: copyText(o) },
+    {
+      id: "dismiss",
+      kind: "secondary",
+      label: l.close,
+      loading: busy === "dismiss",
+      onClick: () => {
+        if (busy !== null) return;
+        setBusy("dismiss");
+        void Promise.resolve(onRun("action.dismiss", dismissArgs(o))).finally(() => setBusy(null));
+      },
+    },
+  ];
+  return { l, busy, actions };
+}
+
+/** V0.next-step-dock (3), (4), Decision 0049 Pillar 4: a required run request in the thread dock above the composer,
+ *  sharing the docked ActionCard shell with Decisions across Desktop and Phone (collapsible on phone). */
+export function DockRun({
+  o,
+  t,
+  host,
+  more,
+  phone,
+  collapsed,
+  onCollapse,
+  onRun,
+  onShow,
+}: {
+  o: Offer;
+  t: Pick<Thread, "runs" | "rootPrompt">;
+  host?: string;
+  more: number;
+  phone?: boolean;
+  collapsed?: boolean;
+  onCollapse?: () => void;
+  onRun: Run;
+  onShow(id: string): void;
+}) {
+  const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
   return (
-    <Card as="section" tone="beam" elevation="float" class={cx("ask dockrun", chip && "chiprun", o.root && "root")} aria-label={`${l.title}: ${l.why}`}>
-      <CardHeader raw class="ah">
-        <b>{l.title}</b>
-        <span class="ell">{l.folder}</span>
-        {more > 0 && (
-          <Badge tone="beam" variant="soft" class="ml">
-            +{more} more
-          </Badge>
-        )}
-      </CardHeader>
-      <CardBody class="ab">
-        <div class="q">{l.why}</div>
-        {/* V0.next-step-chips (4): an opened chip shows the whole command, since no card stands in the conversation yet */}
-        {chip ? <Command text={o.command ?? ""} /> : <DockCommand text={o.command ?? ""} />}
-        {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
-        <div class="runc-b">
-          <Button
-            variant="primary"
-            size="sm"
-            loading={busy === "run"}
-            class="btn sm p"
-            disabled={!!l.runOff || busy !== null}
-            title={l.runOff ?? undefined}
-            onClick={() => {
-              if (busy !== null) return;
-              setBusy("run");
-              void pressRunCard(o, l.state, { host }, ask, onRun)
-                .then((sent) => sent && onShow(o.id))
-                .finally(() => setBusy(null));
-            }}
-          >
-            {l.run}
-          </Button>
-          <CopyButton text={copyText(o)} size="sm" class="btn sm" />
-          <Button
-            size="sm"
-            loading={busy === "dismiss"}
-            disabled={busy !== null}
-            class="btn sm"
-            onClick={() => {
-              if (busy !== null) return;
-              setBusy("dismiss");
-              void Promise.resolve(onRun("action.dismiss", dismissArgs(o))).finally(() => setBusy(null));
-            }}
-          >
-            {l.close}
-          </Button>
-        </div>
-      </CardBody>
-    </Card>
+    <ActionCard
+      kind="command"
+      as="section"
+      docked
+      phone={phone}
+      collapsed={collapsed}
+      onCollapse={onCollapse}
+      collapseLabel={collapsed ? "Show the Run card" : "Show the conversation"}
+      more={more}
+      class={cx("ask dockrun", o.root && "root")}
+      headerClass={phone ? "ah m-ah" : "ah"}
+      bodyClass="ab"
+      aria-label={`${l.title}: ${l.why}`}
+      header={
+        <>
+          <b>{l.title}</b>
+          <span class="ell">{l.folder}</span>
+        </>
+      }
+      lead={<div class="q">{l.why}</div>}
+    >
+      <DockCommand text={o.command ?? ""} />
+      {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
+      <ActionRow actions={actions} busy={busy !== null} phone={phone} rowClass="runc-b" />
+    </ActionCard>
+  );
+}
+
+/** Decision 0049 Pillar 4: compact inline ActionCard expanded from an optional run chip in NextSteps
+ *  (replaces reusing DockRun outside the dock). Shows the full command since no conversation card stands yet. */
+function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; onRun: Run; onShow(id: string): void }) {
+  const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
+  return (
+    <ActionCard
+      kind="command"
+      as="section"
+      tone="beam"
+      elevation="raised"
+      class={cx("ask chiprun", o.root && "root")}
+      headerClass="ah"
+      bodyClass="ab"
+      aria-label={`${l.title}: ${l.why}`}
+      header={
+        <>
+          <b>{l.title}</b>
+          <span class="ell">{l.folder}</span>
+        </>
+      }
+      lead={<div class="q">{l.why}</div>}
+    >
+      <Command text={o.command ?? ""} />
+      {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
+      <ActionRow actions={actions} busy={busy !== null} rowClass="runc-b" />
+    </ActionCard>
   );
 }
 
@@ -253,7 +345,7 @@ function RunAnchor({ id, title, why }: { id: string; title: string; why: string 
       id={cardDomId(id)}
       class="runc-anchor"
       onClick={() => {
-        const dock = document.querySelector<HTMLElement>(".dockrun:not(.chiprun)");
+        const dock = document.querySelector<HTMLElement>(".dockrun");
         dock?.scrollIntoView({ block: "nearest" });
         dock?.querySelector<HTMLElement>(".runc-b .p")?.focus();
       }}
@@ -271,18 +363,26 @@ export function ProseCommand({ text }: { text: string }) {
   const c = useContext(RunCards);
   if (c && sameAsRunCard(text, waitingRequests(c.t))) return <FoldedCommand text={text} />;
   return (
-    <Card as="article" tone="neutral" elevation="flat" class="runc prose" aria-label="A command in the agent's message">
-      <CardHeader raw class="runc-h">
-        <span class="runc-t">Command</span>
-        <span class="runc-why">Copy only: the agent wrote it in its message instead of sending a Run card.</span>
-      </CardHeader>
-      <CardBody class="runc-body">
-        <Command text={text} />
-      </CardBody>
-      <CardFooter class="runc-b">
-        <CopyButton text={text} size="sm" class="btn sm" />
-      </CardFooter>
-    </Card>
+    <ActionCard
+      kind="command"
+      as="article"
+      tone="neutral"
+      elevation="flat"
+      class="runc prose"
+      headerClass="runc-h"
+      bodyClass="runc-body"
+      footerClass="runc-b"
+      aria-label="A command in the agent's message"
+      header={
+        <>
+          <span class="runc-t">Command</span>
+          <span class="runc-why">Copy only: the agent wrote it in its message instead of sending a Run card.</span>
+        </>
+      }
+      footer={<ActionRow inline copy={text} />}
+    >
+      <Command text={text} />
+    </ActionCard>
   );
 }
 
@@ -305,7 +405,7 @@ function FoldedCommand({ text }: { text: string }) {
 }
 
 /** V0.next-step-chips (2), (4): the optional next steps, as chips under the agent's newest message. A prompt chip sends
- *  its prompt (a script from before this version asks first, as its button did); a run chip opens a short Run card
+ *  its prompt (a script from before this version asks first, as its button did); a run chip opens a compact ActionCard
  *  under the chips, whose Run scrolls to the full card. One component on desktop and phone (44 px on the phone). */
 export function NextSteps() {
   const c = useContext(RunCards);
@@ -370,7 +470,7 @@ export function NextSteps() {
           </Chip>
         ))}
       </div>
-      {opened && <DockRun chip o={opened} t={c.t} host={c.t.host || undefined} more={0} onRun={c.onRun} onShow={(id) => showCard(id, "conv", () => {})} />}
+      {opened && <CompactRunCard o={opened} t={c.t} host={c.t.host || undefined} onRun={c.onRun} onShow={(id) => showCard(id, "conv", () => {})} />}
     </div>
   );
 }

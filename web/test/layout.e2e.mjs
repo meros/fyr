@@ -435,10 +435,10 @@ const MEASURE = `(() => {
     commit: rect('.m-abar .m-bt'),
     choices: rect('.m-ask .dec-b'),
     sheet: rect('.m-sheet'),
-    // V0.board-view: a change card's actions are behind its ⋯; the board's cards say no raw repo id, no red box.
+    // V0.board-view, V0.ux-action-card-and-merge: change card actions are behind ⋯, no raw repo id, Sensitive uses unified Callout tone="err".
     chmenu: [...document.querySelectorAll('.chc .mmenu-b')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, right: r.right }; }),
     board: (() => { const b = document.querySelector('.board'); if (!b) return null; const g = b.querySelector('.bdgreen'); const cols = [...b.querySelectorAll('.bdcols > .bdcol')].map((c) => c.getAttribute('aria-label'));
-      return { foot: b.querySelectorAll('.chfoot').length, repo: /repo:github\.com/.test(b.textContent), cols, greenPrimary: !!g && g.classList.contains('p'), sensRed: [...b.querySelectorAll('.chc .chsens')].some((e) => getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth) > 0) }; })(),
+      return { foot: b.querySelectorAll('.chfoot').length, repo: /repo:github\.com/.test(b.textContent), cols, greenPrimary: !!g && g.classList.contains('p'), sensCallout: [...b.querySelectorAll('.chc .chsens')].every((e) => e.classList.contains('ui-callout') && e.classList.contains('err')) }; })(),
     // V0.84: Not now, inside its card (left, right and bottom within the card's box).
     chpark: [...document.querySelectorAll('.chpark')].map((b) => { const r = b.getBoundingClientRect(), c = b.closest('.chc')?.getBoundingClientRect(); return { h: r.height, w: r.width, inside: !!c && r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5, right: r.right }; }),
     cfm: (() => { const s = document.querySelector('.m-sheet.cfm'); if (!s) return null; const r = s.getBoundingClientRect(); const bs = [...s.querySelectorAll('.cfm-f .m-bt, .cfm-copy')].map((b) => b.getBoundingClientRect()); const p = s.querySelector('.cfm-f .m-bt.p'); return { danger: !!p?.classList.contains('danger'), onCancel: document.activeElement === s.querySelector('.cfm-f .m-bt:not(.p)'), top: r.top, bottom: r.bottom, left: r.left, right: r.right, vw: innerWidth, minBtn: Math.min(...bs.map((b) => b.height)), btnBottom: Math.max(...bs.map((b) => b.bottom)), title: s.querySelector('.cfm-t')?.textContent ?? '', code: s.querySelector('.cfm-code code')?.textContent ?? '', folder: s.querySelector('.cfm-in')?.textContent ?? '', primary: p?.textContent ?? '', danger: !!p?.classList.contains('danger'), focused: document.activeElement === p, codeOverflow: s.querySelector('.cfm-code') ? s.querySelector('.cfm-code').scrollWidth - s.querySelector('.cfm-code').clientWidth : 0 }; })(),
@@ -832,9 +832,9 @@ function assertLayout(m, ctx, { keyboard = false } = {}) {
     // V0.72, V0.board-view: End this change is in each card's ⋯ menu; the ⋯ is a 44 px target inside the screen.
     check(m.chmenu.length >= 1, `${ctx}: no ⋯ on the board's cards`);
     check(m.chmenu.every((b) => b.h >= 43.5 && b.w >= 43.5 && b.right <= window_innerWidth(m) + 0.5), `${ctx}: a card's ⋯ is under 44 px or past the edge ${JSON.stringify(m.chmenu)}`);
-    // V0.board-view: no footer on the cards, no raw repo id, Needs you leads, Merge all green is secondary, Sensitive is no box.
+    // V0.board-view, V0.ux-action-card-and-merge: no footer on cards, no raw repo id, Needs you leads, Merge all green is secondary, Sensitive uses unified Callout tone="err".
     const b = m.board;
-    check(!!b && b.foot === 0 && !b.repo && b.cols[0] === "Needs you" && !b.greenPrimary && !b.sensRed, `${ctx}: the calm board ${JSON.stringify(b)}`);
+    check(!!b && b.foot === 0 && !b.repo && b.cols[0] === "Needs you" && !b.greenPrimary && b.sensCallout, `${ctx}: the calm board ${JSON.stringify(b)}`);
   }
   if (ctx.startsWith("PR tab")) {
     check(!!m.pr, `${ctx}: no PR tab`);
@@ -9263,15 +9263,27 @@ section('V0.phone-ergonomics', async (h) => {
     const sclear = await evaluate(`(() => { const r = document.querySelector('.m-sclear').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
     check(sclear.w >= 44 && sclear.h >= 44, `V0.phone-ergonomics: .m-sclear < 44x44 (${JSON.stringify(sclear)})`);
 
-    // 3. Collapsed MAsk hides .m-abar (no stacked 68 px action bar) and shows thread's provider name on peek when expanded.
+    // 3. Phone docked ActionCard (V0.ux-action-card-and-merge): keeps .m-tabs and scrollable .convo visible above the expanded
+    //    card (no .m-peekc stub), and collapsing MAsk hides .m-abar and expands .convo.
     await openScreen({ url: `?mock=1&open=t_ask` }, 390, 844);
     await waitFor(`!!document.querySelector('.m-ask .m-ah')`, { what: "phone MAsk card" });
-    const beforeFold = await evaluate(`({ abar: !!document.querySelector('.m-abar'), peek: document.querySelector('.m-peekc')?.textContent ?? '' })`);
-    check(beforeFold.abar, `V0.phone-ergonomics: expanded MAsk missing .m-abar (${JSON.stringify(beforeFold)})`);
+    const beforeFold = await evaluate(`(() => {
+      const convo = document.querySelector('.m-thread .convo')?.getBoundingClientRect();
+      const tabs = document.querySelector('.m-thread .m-tabs')?.getBoundingClientRect();
+      const card = document.querySelector('.m-ask');
+      return {
+        abar: !!document.querySelector('.m-abar'),
+        peek: !!document.querySelector('.m-peekc'),
+        tabsH: tabs ? Math.round(tabs.height) : 0,
+        convoH: convo ? Math.round(convo.height) : 0,
+        kind: card?.dataset.actionKind ?? '',
+      };
+    })()`);
+    check(beforeFold.abar && !beforeFold.peek && beforeFold.tabsH >= 40 && beforeFold.convoH >= 80 && beforeFold.kind === "question", `V0.ux-action-card-and-merge: expanded phone ActionCard missing scrollable thread context (${JSON.stringify(beforeFold)})`);
     await tapCenter(".m-ask .m-ah", "!!document.querySelector('.m-ask.collapsed')");
     await settle();
-    const afterFold = await evaluate(`({ collapsed: !!document.querySelector('.m-ask.collapsed'), abar: !!document.querySelector('.m-abar') })`);
-    check(afterFold.collapsed && !afterFold.abar, `V0.phone-ergonomics: collapsed MAsk still rendered .m-abar (${JSON.stringify(afterFold)})`);
+    const afterFold = await evaluate(`({ collapsed: !!document.querySelector('.m-ask.collapsed'), abar: !!document.querySelector('.m-abar'), convoH: Math.round(document.querySelector('.m-thread .convo')?.getBoundingClientRect()?.height ?? 0) })`);
+    check(afterFold.collapsed && !afterFold.abar && afterFold.convoH > beforeFold.convoH, `V0.phone-ergonomics: collapsed MAsk still rendered .m-abar or did not expand .convo (${JSON.stringify(afterFold)})`);
 
     // 4. MergeDialog on phone renders as BottomSheet (.m-sheet.m-merge) with drag handle, equal-width .m-bt buttons, and Back closes it.
     await openScreen({ url: `?mock=1&open=t_s2&tab=pr` }, 390, 844);

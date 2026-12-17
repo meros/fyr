@@ -1,11 +1,13 @@
-// Composable Fyr domain components built directly on top of the themeable primitives.
-import type { ComponentChildren } from "preact";
+// Production-backed Fyr domain primitives built directly on top of the themeable UI primitives:
+// - OptionGrid: shared option group container for AskCard (desktop), MAsk (phone), and Workbench.
+// - StageTrack: shared PR/change lifecycle stage bar for ChangeCard (offers-ui.tsx) and Workbench.
+// (Showcase-only duplicates CommandBlock, OfferBar, and MessageBubble were removed in Decision 0049 Pillar 4
+// in favor of ActionCard + ActionRow.)
+import { Fragment, type ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
-import { Badge, Chip } from "./Badge.tsx";
-import { Button } from "./Button.tsx";
-import { Card, CardBody, CardFooter, CardHeader, CodeWell } from "./Card.tsx";
+import { Badge } from "./Badge.tsx";
 
-// ---- OptionTile / OptionGrid (for Ask / Decision cards) ----
+// ---- OptionGrid (Ask / Decision cards) ----
 
 export interface ChoiceOption {
   id: string;
@@ -15,18 +17,21 @@ export interface ChoiceOption {
 }
 
 export interface OptionGridProps {
-  options: readonly ChoiceOption[];
-  selected: readonly string[];
+  options?: readonly ChoiceOption[];
+  selected?: readonly string[];
   multi?: boolean;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
+  ariaLabel?: string;
+  /** Optional custom option/trailing children (used by AskCard / MAsk for hover-truncation tiles & Other…). */
+  children?: ComponentChildren;
   class?: string;
 }
 
-export function OptionGrid({ options, selected, multi, onSelect, class: className }: OptionGridProps) {
+export function OptionGrid({ options, selected = [], multi, onSelect, ariaLabel, children, class: className }: OptionGridProps) {
   const picked = new Set(selected);
   return (
-    <div class={cx("ui-opt-grid", className)} role={multi ? "group" : "radiogroup"}>
-      {options.map((opt, idx) => {
+    <div class={cx("ui-opt-grid", className)} role={multi ? "group" : "radiogroup"} aria-label={ariaLabel}>
+      {options?.map((opt, idx) => {
         const on = picked.has(opt.id);
         return (
           <button
@@ -35,7 +40,7 @@ export function OptionGrid({ options, selected, multi, onSelect, class: classNam
             role={multi ? "checkbox" : "radio"}
             aria-checked={on}
             class="ui-opt"
-            onClick={() => onSelect(opt.id)}
+            onClick={() => onSelect?.(opt.id)}
           >
             <span class="ui-opt-head">
               <span class="ui-opt-num">{idx + 1}</span>
@@ -46,54 +51,8 @@ export function OptionGrid({ options, selected, multi, onSelect, class: classNam
           </button>
         );
       })}
+      {children}
     </div>
-  );
-}
-
-// ---- CommandBlock (for Run cards) ----
-
-export interface CommandBlockProps {
-  host: string;
-  why?: string;
-  command: string;
-  status?: "idle" | "running" | "ok" | "failed";
-  statusText?: string;
-  onRun?: () => void;
-  onCopy?: () => void;
-  class?: string;
-}
-
-export function CommandBlock({ host, why, command, status = "idle", statusText, onRun, onCopy, class: className }: CommandBlockProps) {
-  const tone = status === "failed" ? "err" : status === "ok" ? "ok" : status === "running" ? "info" : "beam";
-  return (
-    <Card tone={tone} class={className}>
-      <CardHeader end={why ? <span class="ui-hint">{why}</span> : undefined}>
-        Run on {host}
-      </CardHeader>
-      <CardBody>
-        <CodeWell>
-          {command}
-          <span class={cx("ui-code-prog", status !== "idle" && status)} aria-hidden="true" />
-        </CodeWell>
-      </CardBody>
-      <CardFooter>
-        {onRun && (
-          <Button variant={status === "ok" ? "default" : "primary"} size="sm" loading={status === "running"} onClick={onRun}>
-            {status === "running" ? "Running…" : status === "ok" ? "Run again" : "Run command"}
-          </Button>
-        )}
-        {onCopy && (
-          <Button size="sm" onClick={onCopy}>
-            Copy
-          </Button>
-        )}
-        {statusText && (
-          <span style={{ marginLeft: "auto" }}>
-            <Badge tone={tone} mono>{statusText}</Badge>
-          </span>
-        )}
-      </CardFooter>
-    </Card>
   );
 }
 
@@ -103,47 +62,60 @@ export interface StageStep {
   id: string;
   label: string;
   state: "done" | "now" | "pending" | "fail";
+  /** Optional destination URL (rendered as a link when `state === "done"`). */
+  url?: string;
+  /** Optional extra CSS class on this stage chip. */
+  class?: string;
 }
 
-export function StageTrack({ steps, meta, class: className }: { steps: readonly StageStep[]; meta?: ComponentChildren; class?: string }) {
-  return (
-    <div class={cx("ui-stages", className)}>
-      {steps.map((s, i) => (
-        <>
-          {i > 0 && <span class="ui-stage-sep" aria-hidden="true">→</span>}
-          <span key={s.id} class={cx("ui-stage", s.state)}>
-            <span aria-hidden="true">{s.state === "done" ? "✓" : s.state === "fail" ? "✕" : s.state === "now" ? "●" : "○"}</span>
-            <span>{s.label}</span>
+export interface StageTrackProps {
+  steps: readonly StageStep[];
+  meta?: ComponentChildren;
+  /** Inline compact form (e.g. ChangeCard "Done here" row). */
+  inline?: boolean;
+  /** Show leading state glyph (✓ / ✕ / ● / ○); default true, false when CSS supplies its own mark. */
+  showMark?: boolean;
+  ariaLabel?: string;
+  title?: string;
+  class?: string;
+}
+
+export function StageTrack({ steps, meta, inline = false, showMark = true, ariaLabel, title, class: className }: StageTrackProps) {
+  if (!steps.length) return null;
+  const items = steps.map((s, i) => {
+    const content =
+      s.url && s.state === "done" ? (
+        <a href={s.url} target="_blank" rel="noreferrer">
+          {s.label}
+        </a>
+      ) : (
+        s.label
+      );
+    return (
+      <Fragment key={s.id}>
+        {!inline && i > 0 && (
+          <span class="ui-stage-sep" aria-hidden="true">
+            →
           </span>
-        </>
-      ))}
-      {meta && <span style={{ marginLeft: "auto", display: "inline-flex", gap: "6px", alignItems: "center" }}>{meta}</span>}
-    </div>
-  );
-}
-
-// ---- MessageBubble ----
-
-export function MessageBubble({ sender, class: className, children }: { sender: "owner" | "agent"; class?: string; children: ComponentChildren }) {
-  return <div class={cx("ui-bubble", sender, className)}>{children}</div>;
-}
-
-// ---- OfferBar ----
-
-export interface OfferItem {
-  id: string;
-  label: string;
-  onClick: () => void;
-}
-
-export function OfferBar({ items, class: className }: { items: readonly OfferItem[]; class?: string }) {
+        )}
+        <span class={cx("ui-stage", s.state, s.class)}>
+          {showMark && <span aria-hidden="true">{s.state === "done" ? "✓" : s.state === "fail" ? "✕" : s.state === "now" ? "●" : "○"}</span>}
+          {showMark ? <span>{content}</span> : content}
+        </span>
+      </Fragment>
+    );
+  });
+  if (inline) {
+    return (
+      <span class={cx("chstages in", className)} title={title}>
+        {items}
+      </span>
+    );
+  }
   return (
-    <div class={cx("ui-offers", className)}>
-      {items.map((it) => (
-        <Chip key={it.id} variant="outline" onClick={it.onClick}>
-          {it.label}
-        </Chip>
-      ))}
+    <div class={cx("ui-stages", className)} role={ariaLabel ? "note" : undefined} aria-label={ariaLabel} title={title}>
+      {items}
+      {meta && <span style={{ marginLeft: "auto", display: "inline-flex", gap: "6px", alignItems: "center" }}>{meta}</span>}
     </div>
   );
 }

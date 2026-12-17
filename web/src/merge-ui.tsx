@@ -8,7 +8,36 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { MERGE_METHODS, mergeConfirm, mergeMethodLine, mergeTitle, notMerged, rememberedMergeMethod, rememberMergeMethod, shortHead, type MergeAsk, type MergeMethod } from "./pr.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
-import { AnchoredOverlay } from "./ui/index.ts";
+import { MergeBrief } from "./merge-brief-ui.tsx";
+import { AnchoredOverlay, Callout, cx } from "./ui/index.ts";
+
+/** Decision 0049 Pillar 4: one sensitive-PR warning Callout shared across ActionCard, ChangeCard, PrView, and MergeDialog. */
+export function SensitiveCallout({ sensitive, done, class: cls }: { sensitive?: string; done?: string; class?: string }) {
+  if (!sensitive) return null;
+  return (
+    <Callout tone="err" role="note" class={cx("chsens", cls)}>
+      {sensitiveLine(sensitive)}
+      {done && <span class="chdone">{doneLine(done)}</span>}
+    </Callout>
+  );
+}
+
+/** Optional merge-method radio picker shared by the unified Merge confirmation flow. */
+export function MergeMethodPicker({ value, onChange }: { value: MergeMethod; onChange(m: MergeMethod): void }) {
+  return (
+    <div class="prv-methods" role="radiogroup" aria-label="Merge method">
+      {MERGE_METHODS.map((m) => (
+        <label class={cx("prv-m", value === m.id && "on")} key={m.id}>
+          <input type="radio" name="merge-method" value={m.id} checked={value === m.id} onChange={() => onChange(m.id)} />
+          <span>
+            <b>{m.label}</b>
+            <span class="prv-mh">{m.hint}</span>
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
 
 export type MergeFn = (a: MergeAsk) => Promise<boolean>;
 
@@ -85,13 +114,9 @@ export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; p
       onClose={() => onDone(false)}
     >
       <div class="db prv-dlg" onKeyDown={(e) => e.stopPropagation()}>
-        {a.sensitive && (
-          <p class="chsens" role="note">
-            {sensitiveLine(a.sensitive)}
-            {a.done && <span class="chdone">{doneLine(a.done)}</span>}
-          </p>
-        )}
+        <SensitiveCallout sensitive={a.sensitive} done={a.done} />
         {a.title && <p class="prv-what">{a.title}</p>}
+        {a.decision && <MergeBrief d={a.decision} hostId={a.hostId} />}
         <p class="lede">
           {a.head && a.base ? (
             <>
@@ -108,17 +133,7 @@ export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; p
           The result shows in the conversation.
         </p>
         {a.choose ? (
-          <div class="prv-methods" role="radiogroup" aria-label="Merge method">
-            {MERGE_METHODS.map((m) => (
-              <label class={`prv-m${method === m.id ? " on" : ""}`} key={m.id}>
-                <input type="radio" name="merge-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} />
-                <span>
-                  <b>{m.label}</b>
-                  <span class="prv-mh">{m.hint}</span>
-                </span>
-              </label>
-            ))}
-          </div>
+          <MergeMethodPicker value={method} onChange={setMethod} />
         ) : (
           <p class="lede">{mergeMethodLine(a)}</p>
         )}

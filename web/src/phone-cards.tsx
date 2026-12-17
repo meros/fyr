@@ -1,10 +1,9 @@
-// The phone's decision cards: the ask card, the approval card and their header (split from phone.tsx).
+// The phone's decision cards (MAsk, MAllow), built on the shared ui/ActionCard, ui/OptionGrid, and DecisionActions
+// (Decision 0049 Pillar 4) for full desktop/phone parity while preserving 44 px touch ergonomics and SPEC U26 guards.
 
-import { ChangeLine } from "./decline-ui.tsx";
 import { I } from "./phone-icons.tsx";
 import { reducedMotion } from "./motion-ui.tsx";
 import { haptic } from "./native.ts";
-import { type ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Decision, Thread } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
@@ -12,39 +11,33 @@ import { approvalView } from "./approval-view.ts";
 import { prForEffect } from "./offers.ts";
 import { answerOf, back, cardHasProgress, goTo, nextOpen, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
 import { ADVANCE_MS, askCommit, stepLabel } from "./mobile.ts";
-import { EffectBody, ApprovalBody, RuleOffer } from "./decision-card.tsx";
+import { EffectBody, ApprovalBody } from "./decision-card.tsx";
 import type { RuleOfferText } from "./approval.ts";
-import { Badge, Button, Card, CardHeader, IconButton, Input, cx } from "./ui/index.ts";
+import { ActionCard, Button, IconButton, Input, OptionGrid, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
 import { DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
 
-
 // ---- decisions ----
 
-function CardHead({ children, more = 0, collapsed, onCollapse, onCancel, cancelDisabled }: { children: ComponentChildren; more?: number; collapsed: boolean; onCollapse(): void; onCancel?(): void; cancelDisabled?: boolean }) {
-  return (
-    <CardHeader raw class="m-ah" onClick={onCollapse}>
-      <StateIcon state="asking" size={14} />
-      {children}
-      <span class="sp" />
-      {more > 0 && (
-        <Badge tone="beam" variant="soft" class="ml">
-          +{more} more
-        </Badge>
-      )}
-      {onCancel && (
-        <IconButton variant="ghost" label="Cancel the question" class="b44 m-ahx" disabled={cancelDisabled} onClick={(e) => (e.stopPropagation(), !cancelDisabled && onCancel())}>
-          {I.close}
-        </IconButton>
-      )}
-      <IconButton variant="ghost" label={collapsed ? "Show the question" : "Show the conversation"} class="b44" onClick={(e) => (e.stopPropagation(), onCollapse())}>
-        {collapsed ? I.up : I.down}
-      </IconButton>
-    </CardHeader>
-  );
-}
-
-export function MAsk({ d, more = 0, card, onCard, collapsed, onCollapse, submit, cancel }: { d: Decision; more?: number; card: CardState; onCard(fn: (cs: CardState) => CardState): void; collapsed: boolean; onCollapse(): void; submit(): Promise<unknown> | void; cancel(): Promise<unknown> | void }) {
+export function MAsk({
+  d,
+  more = 0,
+  card,
+  onCard,
+  collapsed,
+  onCollapse,
+  submit,
+  cancel,
+}: {
+  d: Decision;
+  more?: number;
+  card: CardState;
+  onCard(fn: (cs: CardState) => CardState): void;
+  collapsed: boolean;
+  onCollapse(): void;
+  submit(): Promise<unknown> | void;
+  cancel(): Promise<unknown> | void;
+}) {
   const qs = questionsOf(d);
   const q = qs[card.index];
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,114 +120,143 @@ export function MAsk({ d, more = 0, card, onCard, collapsed, onCollapse, submit,
 
   return (
     <>
-      <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")} data-fyr-busy={!collapsed || cardHasProgress(card) ? "" : undefined}>
-        <CardHead more={more} collapsed={collapsed} onCollapse={onCollapse} onCancel={onCancel} cancelDisabled={busy}>
-          <b>{step.text}</b>
-          {step.dots && qs.length > 1 && (
-            <span class="m-dots">
-              {qs.map((_, i) => (
-                <i key={i} class={i === card.index ? "on" : settledOf(card, d, i) ? "done" : ""} />
-              ))}
-            </span>
-          )}
-          {q.multiSelect && <span class="mt">multi-select</span>}
-        </CardHead>
-        {!collapsed && (
-          <div class="m-abody" ref={bodyRef} onScroll={measure}>
-            {card.index === 0 && <div class="m-asker">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by the thread"}</div>}
-            {qs.slice(0, card.index).map((pq, i) => (
-              <div key={i} class="m-prev">
-                <b>{i + 1}</b>
-                <span class="ell">{answerOf(card, d, i) ?? (card.skipped[i] ? "Skipped" : "Not answered")}</span>
-                <button type="button" class="ed" onClick={() => onCard((cs) => goTo(cs, d, i))} aria-label={`Change the answer to: ${pq.question}`}>
-                  Change
-                </button>
-              </div>
-            ))}
-            <div ref={qRef} class={cx("m-q", !readAll && "clamp")}>
-              {q.question}
-            </div>
-            {(clamped || readAll) && (
-              <button type="button" class="m-rd" onClick={() => setReadAll(!readAll)}>
-                {readAll ? "Show less" : "Read all"}
-              </button>
+      <ActionCard
+        kind="question"
+        docked
+        phone
+        more={more}
+        collapsed={collapsed}
+        onCollapse={onCollapse}
+        collapseLabel={collapsed ? "Show the question" : "Show the conversation"}
+        class="m-ask"
+        headerClass="m-ah"
+        bodyClass="m-abody"
+        bodyRef={bodyRef}
+        onBodyScroll={measure}
+        data-fyr-busy={!collapsed || cardHasProgress(card) ? "" : undefined}
+        icon={<StateIcon state="asking" size={14} />}
+        header={
+          <>
+            <b>{step.text}</b>
+            {step.dots && qs.length > 1 && (
+              <span class="m-dots">
+                {qs.map((_, i) => (
+                  <i key={i} class={i === card.index ? "on" : settledOf(card, d, i) ? "done" : ""} />
+                ))}
+              </span>
             )}
-            <div class="m-opts" role={q.multiSelect ? "group" : "radiogroup"}>
-              {q.options.map((o, i) => {
-                const on = picks.includes(o.label);
-                const look = optionLook(o); // V0.one-decision: the suggested option says so, as on the desktop
-                return (
-                  <button key={`${i}:${o.label}`} type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on", look.suggested && "sugg")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} disabled={busy} onClick={() => tap(i)}>
-                    <i class="mk" />
-                    <span class="ot">
-                      <span class="a">
-                        {look.label}
-                        {look.suggested && <SuggestedMark />}
-                      </span>
-                      {o.description && <span class="d">{o.description}</span>}
-                    </span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                class={cx("ui-opt m-op", q.multiSelect && "multi", otherOn && "on")}
-                role={q.multiSelect ? "checkbox" : "radio"}
-                aria-checked={otherOn}
-                disabled={busy}
-                onClick={() => {
-                  onCard((cs) => chooseOther(cs, d));
-                  if (otherRef.current) otherRef.current.focus();
-                  else focusOtherRef.current = true;
-                }}
-              >
-                <i class="mk" />
-                <span class="ot">
-                  <span class="a">Other…</span>
-                  {!otherOn && <span class="d">Answer in your own words.</span>}
-                </span>
-              </button>
-              {otherOn && (
-                <Input
-                  ref={otherRef}
-                  class="m-otherf"
-                  value={card.other[card.index] ?? ""}
-                  disabled={busy}
-                  placeholder="Your answer"
-                  enterKeyHint={commit.act === "next" ? "next" : "send"}
-                  onInput={(e) => {
-                    const v = (e.target as HTMLInputElement).value;
-                    onCard((cs) => setOther({ ...cs, otherOpen: true }, d, v));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      onCommit();
-                    }
-                  }}
-                />
-              )}
-            </div>
-            {/* V0.ask-cancel: Back to the question before, and Skip to leave this one for the agent */}
-            <div class="m-asknav">
-              {card.index > 0 && (
-                <Button size="sm" class="m-navb" disabled={busy} onClick={() => onCard((cs) => back(cs, d))}>
-                  {I.back}
-                  Back
-                </Button>
-              )}
-              <Button size="sm" pressed={passed} class={cx("m-navb", passed && "on")} disabled={busy} onClick={() => onCard((cs) => skip(cs, d))}>
-                {passed ? "Unskip" : "Skip this question"}
-              </Button>
-            </div>
+            {q.multiSelect && <span class="mt">multi-select</span>}
+          </>
+        }
+        headerEnd={
+          <IconButton
+            variant="ghost"
+            label="Cancel the question"
+            class="b44 m-ahx"
+            disabled={busy}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!busy) onCancel();
+            }}
+          >
+            {I.close}
+          </IconButton>
+        }
+        bodyAfter={
+          below > 0 ? (
+            <button type="button" class="m-below" onClick={() => bodyRef.current?.scrollBy({ top: bodyRef.current.clientHeight * 0.8, behavior: reducedMotion() ? "auto" : "smooth" })}>
+              ↓ {below} more {below === 1 ? "option" : "options"}
+            </button>
+          ) : undefined
+        }
+      >
+        {card.index === 0 && <div class="m-asker">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by the thread"}</div>}
+        {qs.slice(0, card.index).map((pq, i) => (
+          <div key={i} class="m-prev">
+            <b>{i + 1}</b>
+            <span class="ell">{answerOf(card, d, i) ?? (card.skipped[i] ? "Skipped" : "Not answered")}</span>
+            <button type="button" class="ed" onClick={() => onCard((cs) => goTo(cs, d, i))} aria-label={`Change the answer to: ${pq.question}`}>
+              Change
+            </button>
           </div>
-        )}
-        {!collapsed && below > 0 && (
-          <button type="button" class="m-below" onClick={() => bodyRef.current?.scrollBy({ top: bodyRef.current.clientHeight * 0.8, behavior: reducedMotion() ? "auto" : "smooth" })}>
-            ↓ {below} more {below === 1 ? "option" : "options"}
+        ))}
+        <div ref={qRef} class={cx("m-q", !readAll && "clamp")}>
+          {q.question}
+        </div>
+        {(clamped || readAll) && (
+          <button type="button" class="m-rd" onClick={() => setReadAll(!readAll)}>
+            {readAll ? "Show less" : "Read all"}
           </button>
         )}
-      </Card>
+        <OptionGrid class="m-opts" multi={!!q.multiSelect} ariaLabel={q.question}>
+          {q.options.map((o, i) => {
+            const on = picks.includes(o.label);
+            const look = optionLook(o); // V0.one-decision: the suggested option says so, as on the desktop
+            return (
+              <button key={`${i}:${o.label}`} type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", on && "on", look.suggested && "sugg")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} disabled={busy} onClick={() => tap(i)}>
+                <i class="mk" />
+                <span class="ot">
+                  <span class="a">
+                    {look.label}
+                    {look.suggested && <SuggestedMark />}
+                  </span>
+                  {o.description && <span class="d">{o.description}</span>}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            class={cx("ui-opt m-op", q.multiSelect && "multi", otherOn && "on")}
+            role={q.multiSelect ? "checkbox" : "radio"}
+            aria-checked={otherOn}
+            disabled={busy}
+            onClick={() => {
+              onCard((cs) => chooseOther(cs, d));
+              if (otherRef.current) otherRef.current.focus();
+              else focusOtherRef.current = true;
+            }}
+          >
+            <i class="mk" />
+            <span class="ot">
+              <span class="a">Other…</span>
+              {!otherOn && <span class="d">Answer in your own words.</span>}
+            </span>
+          </button>
+          {otherOn && (
+            <Input
+              ref={otherRef}
+              class="m-otherf"
+              value={card.other[card.index] ?? ""}
+              disabled={busy}
+              placeholder="Your answer"
+              enterKeyHint={commit.act === "next" ? "next" : "send"}
+              onInput={(e) => {
+                const v = (e.target as HTMLInputElement).value;
+                onCard((cs) => setOther({ ...cs, otherOpen: true }, d, v));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onCommit();
+                }
+              }}
+            />
+          )}
+        </OptionGrid>
+        {/* V0.ask-cancel: Back to the question before, and Skip to leave this one for the agent */}
+        <div class="m-asknav">
+          {card.index > 0 && (
+            <Button size="sm" class="m-navb" disabled={busy} onClick={() => onCard((cs) => back(cs, d))}>
+              {I.back}
+              Back
+            </Button>
+          )}
+          <Button size="sm" pressed={passed} class={cx("m-navb", passed && "on")} disabled={busy} onClick={() => onCard((cs) => skip(cs, d))}>
+            {passed ? "Unskip" : "Skip this question"}
+          </Button>
+        </div>
+      </ActionCard>
       {!collapsed && (
         <div class="m-abar">
           <Button variant="primary" class="m-bt p" loading={busy} disabled={busy || !commit.enabled} onClick={onCommit}>
@@ -246,7 +268,30 @@ export function MAsk({ d, more = 0, card, onCard, collapsed, onCollapse, submit,
   );
 }
 
-export function MAllow({ d, more = 0, t, host, collapsed, onCollapse, commit, onRefresh, offer, onRule }: { d: Decision; more?: number; t: Thread; host: string; collapsed: boolean; onCollapse(): void; commit(ok: boolean, change?: string): Promise<unknown> | void; onRefresh?(change: string): void; /** V0.approval-rule-suggest */ offer?: RuleOfferText | null; onRule?(key: string, accept: boolean): unknown }) {
+export function MAllow({
+  d,
+  more = 0,
+  t,
+  host,
+  collapsed,
+  onCollapse,
+  commit,
+  onRefresh,
+  offer,
+  onRule,
+}: {
+  d: Decision;
+  more?: number;
+  t: Thread;
+  host: string;
+  collapsed: boolean;
+  onCollapse(): void;
+  commit(ok: boolean, change?: string): Promise<unknown> | void;
+  onRefresh?(change: string): void;
+  /** V0.approval-rule-suggest */
+  offer?: RuleOfferText | null;
+  onRule?(key: string, accept: boolean): unknown;
+}) {
   // V0.decline-reason: the line of Change… on a merge ask
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
   const ctxBusy = useContext(DecisionPendingContext);
@@ -261,6 +306,7 @@ export function MAllow({ d, more = 0, t, host, collapsed, onCollapse, commit, on
   const pr = prForEffect(t, d);
   const v = approvalView(d, t, pr);
   const { approval: a, effect: x } = v;
+  const kind = x?.details.action === "pr.merge" ? "merge" : "approval";
   // V0.one-decision: the desktop's row of choices, one press each (no pick-then-send bar): the default is the night
   // primary, the others secondary, a sensitive yes red. 44 px targets (phone.css, touch size).
   const choices = decisionChoices(v);
@@ -283,19 +329,45 @@ export function MAllow({ d, more = 0, t, host, collapsed, onCollapse, commit, on
     else setChg(change ? null : { id: d.id, text: "" });
   };
   return (
-    <Card as="div" tone="beam" elevation="float" class={cx("m-ask dcard", collapsed && "collapsed")} data-fyr-busy={change ? "" : undefined}>
-      <CardHead more={more} collapsed={collapsed} onCollapse={onCollapse}>
-        <DecisionHead text={decisionHead(v, pr)} />
-      </CardHead>
-      {!collapsed && (
-        <div class="m-abody">
-          {lead && <div class="m-q">{lead}</div>}
-          {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
-          {a && offer && onRule && <RuleOffer phone offer={offer} onRule={onRule} />}
-          <DecisionActions phone choices={choices} github={v.github} open={change ? "change" : null} busy={pending} onChoose={choose} onRefresh={onRefresh} />
-          {change && <ChangeLine class="m-chgf" value={change.text} busy={!!pending} onInput={(text) => setChg({ id: d.id, text })} onSend={() => !pending && change.text.trim() && void send(false, change.text)} onCancel={() => setChg(null)} />}
-        </div>
-      )}
-    </Card>
+    <ActionCard
+      kind={kind}
+      docked
+      phone
+      more={more}
+      collapsed={collapsed}
+      onCollapse={onCollapse}
+      collapseLabel={collapsed ? "Show the card" : "Show the conversation"}
+      class="m-ask dcard"
+      headerClass="m-ah"
+      bodyClass="m-abody"
+      data-fyr-busy={change ? "" : undefined}
+      icon={<StateIcon state="asking" size={14} />}
+      header={<DecisionHead text={decisionHead(v, pr)} />}
+      lead={lead ? <div class="m-q">{lead}</div> : undefined}
+    >
+      {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
+      <DecisionActions
+        phone
+        choices={choices}
+        github={v.github}
+        open={change ? "change" : null}
+        busy={pending}
+        ruleOffer={a && offer && onRule ? { offer, onRule } : null}
+        changeLine={
+          change
+            ? {
+                class: "m-chgf",
+                value: change.text,
+                busy: !!pending,
+                onInput: (text) => setChg({ id: d.id, text }),
+                onSend: () => !pending && change.text.trim() && void send(false, change.text),
+                onCancel: () => setChg(null),
+              }
+            : null
+        }
+        onChoose={choose}
+        onRefresh={onRefresh}
+      />
+    </ActionCard>
   );
 }

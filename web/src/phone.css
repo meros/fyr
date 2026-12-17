@@ -204,7 +204,9 @@
 .m-tabs button.on{color:var(--ink)}
 .kb-open .m-tt{-webkit-line-clamp:1}
 .kb-open .m-tabs,.kb-open .m-chips{display:none}
-.m-peekc{flex:none;padding:10px 16px;font:var(--t-body);color:var(--ink-muted);background:var(--surface)}
+/* Decision 0049 Pillar 4: keep thread conversation/PR/changes scrollable above a docked collapsible ActionCard */
+.m-thread>:is(.convo,.prv,.chtab){min-height:clamp(84px,20%,140px)}
+.kb-open .m-thread>:is(.convo,.prv,.chtab){min-height:48px}
 .m-thread .pane-note{background:var(--surface)}
 
 /* reused conversation, phone sizes */
@@ -249,7 +251,7 @@
 .m-app .thumbs{padding:0 8px}
 
 /* decision card */
-.m-ask:not(.ui-card){flex:1;min-height:0;display:flex;flex-direction:column;background:var(--raised);border-top:1px solid var(--line-strong);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.08);overflow:hidden;--knock:var(--raised);position:relative}
+.m-ask:not(.ui-card){flex:0 1 auto;min-height:48px;max-height:min(58%,calc(100% - 220px));display:flex;flex-direction:column;background:var(--raised);border-top:1px solid var(--line-strong);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.08);overflow:hidden;--knock:var(--raised);position:relative}
 .m-ask.collapsed{flex:none}
 .m-ah:not(.ui-card-h){flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 4px 0 16px;background:var(--beam-wash);--knock:var(--beam-wash);font:var(--tm-meta);color:var(--ink-muted);min-width:0;cursor:pointer}
 .m-ah b{color:var(--beam-ink);flex:none;font-weight:600}
@@ -571,11 +573,11 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 .m-app .appr :is(.appr-sum,.appr-v,.appr-where){user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 /* V0.next-step-dock: the dock's Run card on the phone: full width, 44 px buttons (touch size) */
 .m-app .dockrun:not(.ui-card){margin:0;border-radius:18px 18px 0 0;border-bottom:0}
-.m-app .dockrun .btn{min-height:44px;padding:0 14px;font-size:var(--fs-15)}
+.m-app .dockrun .btn,.m-app .chiprun .btn{min-height:44px;padding:0 14px;font-size:var(--fs-15)}
 .m-app .dockrun-show{margin-left:0}
 /* V0.next-step-chips: chips are 44 px on the phone (touch size) */
 .m-app .nstep:not(.ui-badge){min-height:44px;padding:8px 14px;font-size:var(--fs-15);line-height:20px}
-.m-app .dockrun:not(.ui-card).chiprun{border-radius:var(--ui-radius-m);border-bottom:1px solid var(--line-strong)}
+.m-app .chiprun:not(.ui-card){border-radius:var(--ui-radius-m);border-bottom:1px solid var(--line-strong)}
 /* V0.load-invariants: the card's buttons are touch targets on the phone */
 .invc-list.m{padding:8px 16px}
 .invc-list.m .invc{font-size:var(--fs-13);line-height:18px}
