@@ -59,9 +59,7 @@ func (f *Front) postHostJSON(ctx context.Context, l *link, actor principal.Princ
 		return 500, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Fyr", "1")
-	setActor(req, actor, f.opt.ID, origin)
-	resp, err := l.client.Do(req)
+	resp, err := f.doHost(l, req, actor, origin)
 	if err != nil {
 		return 502, err
 	}
@@ -80,7 +78,7 @@ func (f *Front) postHostJSON(ctx context.Context, l *link, actor principal.Princ
 // profile, model?, effort?, cwd?, projectId?, useWorktree?}.
 func (f *Front) threadHandoverCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
 	actor, origin := principalOf(r), originOf(r)
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		strArg := func(k string) string { s, _ := args[k].(string); return strings.TrimSpace(s) }
 		fromHost := strArg("fromHost")
 		toHost := strArg("toHost")

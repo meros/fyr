@@ -148,10 +148,31 @@ func (m *Mesh) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			m.mu.Lock()
-			for _, l := range m.links {
-				l.Close()
+			var closing []*Link
+			for id, l := range m.links {
+				closing = append(closing, l)
+				delete(m.links, id)
+			}
+			for l := range m.losers {
+				closing = append(closing, l)
+				delete(m.losers, l)
+			}
+			for id, cancel := range m.conns {
+				cancel()
+				delete(m.conns, id)
+			}
+			var ws []chan struct{}
+			for id, list := range m.waiters {
+				ws = append(ws, list...)
+				delete(m.waiters, id)
 			}
 			m.mu.Unlock()
+			for _, w := range ws {
+				close(w)
+			}
+			for _, l := range closing {
+				l.Close()
+			}
 			return
 		case <-t.C:
 			m.Reconcile()
@@ -683,6 +704,8 @@ func (m *Mesh) pick(ctx context.Context, id string, wait time.Duration) (*Link, 
 	st := m.status[id]
 	m.mu.Unlock()
 	if w != nil {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
 		select {
 		case <-w:
 			m.mu.Lock()
@@ -691,8 +714,10 @@ func (m *Mesh) pick(ctx context.Context, id string, wait time.Duration) (*Link, 
 			if l != nil && !l.Draining() {
 				return l, nil
 			}
-		case <-time.After(wait):
+		case <-timer.C:
+			m.removeWaiter(id, w)
 		case <-ctx.Done():
+			m.removeWaiter(id, w)
 			return nil, ctx.Err()
 		}
 	}
@@ -701,6 +726,25 @@ func (m *Mesh) pick(ctx context.Context, id string, wait time.Duration) (*Link, 
 		le = st.Err
 	}
 	return nil, &ErrNoLink{Err: le}
+}
+
+func (m *Mesh) removeWaiter(id string, w chan struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ws := m.waiters[id]
+	for i, ch := range ws {
+		if ch == w {
+			ws[i] = ws[len(ws)-1]
+			ws[len(ws)-1] = nil
+			ws = ws[:len(ws)-1]
+			if len(ws) == 0 {
+				delete(m.waiters, id)
+			} else {
+				m.waiters[id] = ws
+			}
+			return
+		}
+	}
 }
 
 // linkFor is the link in use for a peer, nil with none (tests).

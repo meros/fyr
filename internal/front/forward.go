@@ -96,8 +96,7 @@ func (f *Front) threadPorts(r *http.Request, l *link, thread string) ([]int, err
 	if err != nil {
 		return nil, err
 	}
-	setActor(req, principalOf(r), f.opt.ID, originOf(r))
-	resp, err := l.client.Do(req)
+	resp, err := f.doHost(l, req, principalOf(r), originOf(r))
 	if err != nil {
 		return nil, fmt.Errorf("the thread's host does not answer")
 	}
@@ -202,7 +201,12 @@ func (f *Front) dialForward(ctx context.Context, host, thread string, target int
 	}
 	req.Header.Set("Accept-Encoding", "identity") // bytes as they are: nothing gzips a connection
 	req.Header.Set("Content-Type", "application/octet-stream")
-	resp, err := l.client.Transport.RoundTrip(req)
+	actor, _ := principal.From(ctx)
+	origin := ""
+	if in, _ := ctx.Value(forwardInKey{}).(*http.Request); in != nil {
+		origin = originOf(in)
+	}
+	resp, err := f.roundTripHost(l, req, actor, origin)
 	if !stop() { // the dial was cancelled meanwhile
 		err = ctx.Err()
 		if resp != nil {
@@ -372,20 +376,22 @@ func forwardBounce(w http.ResponseWriter) {
 	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Opening</title><style>body{font:16px/24px system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 24px;color:#1f1b16;background:#f7f4ef}@media(prefers-color-scheme:dark){body{color:#eee8e0;background:#191714}a{color:#9cc3ff}}</style><p>Opening the thread's server. <a href="">Open it</a> if nothing happens.</p><script>%s</script>`, bounceScript)
 }
 
-// forwardAuthed: the browser has a session of this front, as its main port
-// asks (the ports of one name share the cookie). In observe mode a request
-// without one is served, as the front itself serves it.
-func (f *Front) forwardAuthed(r *http.Request) bool {
+// forwardPrincipal returns the authenticated browser principal for a forward
+// port request (the session's device, or legacy in observe mode).
+func (f *Front) forwardPrincipal(r *http.Request) (principal.Principal, bool) {
 	st := f.opt.Auth
 	if st == nil {
-		return true
+		return legacy, true
 	}
 	if c, err := r.Cookie(session.Cookie); err == nil {
 		if d, ok := st.Lookup(c.Value); ok && !d.Pending {
-			return true
+			return principal.Principal{Kind: principal.KindDevice, ID: d.ID, How: principal.How(d.How)}, true
 		}
 	}
-	return st.Mode(session.WayBrowser) != session.ModeEnforce && !httpguard.IsViaLAN(r)
+	if st.Mode(session.WayBrowser) != session.ModeEnforce && !httpguard.IsViaLAN(r) {
+		return legacy, true
+	}
+	return principal.Principal{}, false
 }
 
 // ForwardHandler serves one forward port (the listeners of cmd/fyrd give it
@@ -410,7 +416,8 @@ func (f *Front) ForwardHandler(port int) http.Handler {
 			http.Error(w, "this request comes from another site", http.StatusForbidden)
 			return
 		}
-		if !f.forwardAuthed(r) {
+		p, ok := f.forwardPrincipal(r)
+		if !ok {
 			forwardPage(w, http.StatusUnauthorized, "Sign in to Fyr first", "This address shows a server of one of your Fyr threads. Open Fyr on this device, sign in, and open the link from the thread again.")
 			return
 		}
@@ -419,7 +426,9 @@ func (f *Front) ForwardHandler(port int) http.Handler {
 			forwardPage(w, http.StatusNotFound, "Nothing is forwarded here", "Open the link in its Fyr thread again: a forward is made when you press it.")
 			return
 		}
-		fw.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), forwardInKey{}, r)))
+		ctx := principal.With(r.Context(), p)
+		ctx = context.WithValue(ctx, forwardInKey{}, r)
+		fw.proxy.ServeHTTP(w, r.WithContext(ctx))
 	})
 	return f.refuseTailscale(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpguard.GuardHost(f.ownerLogin(), inner).ServeHTTP(w, r)
