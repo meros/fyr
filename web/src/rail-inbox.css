@@ -139,6 +139,7 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .one .m i:empty{display:none}
 .one .cl{display:flex;gap:4px;flex:0 1 auto;margin-left:auto;align-items:center;font:var(--t-meta)}
 .one .cl>*{flex:none}.one .cl>.pr{flex:0 1 auto;min-width:0;max-width:25cqi} /* a chip takes at most a quarter of the row; its tooltip has the rest */
+.one.swake .hd{max-width:35cqi}.one.swake .cl>.pr.wake{flex:none;max-width:none} /* V0.settle-keeps-wake: a settled row says in full when it comes back */
 .one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}/* V0.row-calm, V0.calm-chrome: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted at every level */
 /* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
 .one .cl .tuse{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}

@@ -465,7 +465,7 @@ func checkSettledContradiction(t *Thread, v *View) string {
 		if r.Purpose == PurposeSettle {
 			probs = append(probs, fmt.Sprintf("settle rule %s still present", r.ID))
 		}
-		if r.Purpose == PurposeWatch && r.Status == RuleArmed {
+		if r.Purpose == PurposeWatch && r.Status == RuleArmed && !keepsSettled(r) { // V0.settle-keeps-wake
 			probs = append(probs, fmt.Sprintf("watch rule %s still armed", r.ID))
 		}
 	}
@@ -537,11 +537,11 @@ func checkRulesInvalid(t *Thread, v *View) string {
 		if (r.Status == RuleSuspended) != (len(r.SuspendedBy) > 0) {
 			probs = append(probs, fmt.Sprintf("rule %s status=%s suspendedBy=%v", r.ID, r.Status, r.SuspendedBy))
 		}
-		wantSettle := t.Settle.At != nil && slices.Contains(suspendOn(r.Purpose), SuspendSettle)
+		wantSettle := t.Settle.At != nil && slices.Contains(suspendOn(r), SuspendSettle)
 		if slices.Contains(r.SuspendedBy, SuspendSettle) != wantSettle {
 			probs = append(probs, fmt.Sprintf("rule %s suspendSettle=%t want=%t", r.ID, slices.Contains(r.SuspendedBy, SuspendSettle), wantSettle))
 		}
-		wantArchive := t.ArchivedAt != nil && slices.Contains(suspendOn(r.Purpose), SuspendArchive)
+		wantArchive := t.ArchivedAt != nil && slices.Contains(suspendOn(r), SuspendArchive)
 		if slices.Contains(r.SuspendedBy, SuspendArchive) != wantArchive {
 			probs = append(probs, fmt.Sprintf("rule %s suspendArchive=%t want=%t", r.ID, slices.Contains(r.SuspendedBy, SuspendArchive), wantArchive))
 		}

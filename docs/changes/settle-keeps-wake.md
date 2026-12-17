@@ -10,8 +10,8 @@
 
 (3) **When it fires.** A wake-up that fires on a settled thread clears the settle (event `thread.woken`), so its notice wakes the agent with the note, as on an unsettled thread. The row moves back from Settled to the inbox by itself, beside what the owner does: nothing takes the focus, opens or reloads (U26). A wake-up the owner settled by hand also survives, whatever its distance.
 
-(4) **Shown, and dropped.** The settled row shows the wake-up chip ("wakes 4 Jan 09:00") on both fronts (the shared row of `row-ui.tsx`), and the thread's details its Wakes line with Cancel (`thread.cancelWake`, unchanged), so the owner sees when every settled thread will return and can drop it. An agent cannot arm a watch on a settled thread (unchanged), so it cannot keep one asleep and alive without the owner seeing the date.
+(4) **Shown, and dropped.** The settled row shows the wake-up chip on both fronts (the shared row of `row-ui.tsx`). There it is the clock and the whole date ("Jan 4 09:00"; the word "wakes" is the clock's, and stays in the tooltip and the label), and the title gives way to it (at most 35 % of the row), where other rows cut the chip to a quarter of the row: on a settled row the date is the news. The thread's details keep the Wakes line with Cancel (`thread.cancelWake`, unchanged), so the owner sees when every settled thread will return and can drop it. An agent cannot arm a watch on a settled thread (unchanged), so it cannot keep one asleep and alive without the owner seeing the date.
 
 (5) **Agents told.** `settle_request`'s and `watch`'s descriptions, and the wake-up prompt line, say that a wake-up 4 h or more ahead does not keep the thread open.
 
-Tests: `TestSettledThreadKeepsItsWake`, `TestArchiveStillSuspendsWake`, `TestFarWakeIsNotWorkGoingOn`.
+Tests: `TestSettledThreadKeepsItsWake`, `TestArchiveStillSuspendsWake`, `TestFarWakeIsNotWorkGoingOn`. The mock `?mock=rail` gives its first settled thread a wake-up in three days.

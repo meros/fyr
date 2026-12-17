@@ -401,8 +401,11 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   // only shows: a tap on a row opens the thread (and the phone's row swipes), where the same chip cancels it.
   const wake = !working && !!t.wakes?.length;
   const chips = sub || load || hasChange(t) || wake;
+  // V0.settle-keeps-wake: on a settled row the wake-up is when the thread comes back, so its chip shows the whole date
+  // (without the word "wakes", which the clock says) and the title gives way; same on both fronts.
+  const sw = wake && !!t.settledAt;
   return (
-    <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${extra}`}>
+    <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${extra}`}>
       {/* V0.state-glyphs: what the thread does or waits for (thinking, a command, a timer, CI), same on both fronts */}
       {/* V0.queue-in-moving: a queued row is in Moving, so it shows the waiting state also when its turn ended on the wait */}
       {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
@@ -438,7 +441,7 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
             {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
             {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
             {hasChange(t) && <PrBadge t={t} short />}
-            {wake && <WakeChip t={t} now={now} cls="pr" />}
+            {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
           </span>
         )}
       </span>
