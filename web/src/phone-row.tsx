@@ -67,6 +67,7 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
   const leaving = useRef<{ timer: ReturnType<typeof setTimeout> } | null>(null);
   const lp = useRef<{ timer: ReturnType<typeof setTimeout> | null; x: number; y: number; fired: boolean }>({ timer: null, x: 0, y: 0, fired: false });
   const suppressClick = useRef(false);
+  const unmounted = useRef(false);
 
   const setUnder = (u: { dir: 1 | -1; armed: boolean } | null) => {
     const c = underRef.current;
@@ -92,7 +93,6 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
     if (hintTimer.current) clearTimeout(hintTimer.current);
     hintTimer.current = null;
   };
-  useEffect(() => () => (clearLp(), clearHint()), []);
   /** A row that flew off is shown again: its thread changed section while the row stayed mounted (the list's hold,
    *  an undo), or nothing happened to it at all (a refused command). */
   const comeBack = () => {
@@ -100,11 +100,23 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
     if (!l) return;
     leaving.current = null;
     clearTimeout(l.timer);
+    if (unmounted.current) return;
     if (rowRef.current) rowRef.current.style.transform = "";
     setUnder(null);
   };
   useLayoutEffect(comeBack, [t.attention.section]);
-  useEffect(() => () => clearTimeout(leaving.current?.timer), []);
+  useEffect(
+    () => () => {
+      unmounted.current = true;
+      clearLp();
+      clearHint();
+      if (leaving.current) {
+        clearTimeout(leaving.current.timer);
+        leaving.current = null;
+      }
+    },
+    [],
+  );
 
   const onDown = (e: PointerEvent) => {
     if (leaving.current || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -148,7 +160,9 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
     const el = rowRef.current;
     const a = el && from ? springTo(el, from, 0, v, SNAP_SPRING, x3d) : null;
     if (el && !a) el.style.transform = "";
-    const done = () => setUnder(null);
+    const done = () => {
+      if (!unmounted.current) setUnder(null);
+    };
     if (a) a.finished.then(done, done);
     else done();
   };
@@ -165,6 +179,7 @@ export const MRow = memo(function MRow({ t, needs, lead: own, now, selecting, pi
       return;
     }
     const go = () => {
+      if (unmounted.current) return;
       leaving.current = { timer: setTimeout(comeBack, 4000) };
       then();
     };

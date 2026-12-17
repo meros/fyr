@@ -11,6 +11,8 @@ export interface CardProps {
   stripe?: boolean;
   "aria-label"?: string;
   "aria-labelledby"?: string;
+  /** V0.no-interrupt-hardening: marks surfaces that hold owner work against background reload */
+  "data-fyr-busy"?: string;
   class?: string;
   onClick?: () => void;
   /** V0.one-decision: a decision card takes the focus on the owner's click or Tab, and Enter there */
@@ -28,6 +30,7 @@ export function Card({
   stripe = true,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
+  "data-fyr-busy": fyrBusy,
   class: className,
   onClick,
   tabIndex,
@@ -41,6 +44,7 @@ export function Card({
       onKeyDown={onKeyDown}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
+      data-fyr-busy={fyrBusy}
       class={cx(
         "ui-card",
         tone !== "neutral" && `tone-${tone}`,
