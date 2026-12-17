@@ -39,6 +39,10 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 	// before the channel exists: an answer that comes after it closes the
 	// Decision, and the check must not open it again.
 	m.mu.Lock()
+	if s.closed {
+		m.mu.Unlock()
+		return cli.Deny("The agent process ended.")
+	}
 	ch, pre := s.asks[d.ID]
 	delete(s.adopted, d.ID)
 	m.mu.Unlock()
@@ -50,6 +54,11 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 		if ac := m.cfg.ApprovalContext(s.thread); ac.AutoJudge {
 			jctx, jcancel := context.WithCancel(context.Background())
 			m.mu.Lock()
+			if s.closed || m.sessions[s.thread] != s {
+				m.mu.Unlock()
+				jcancel()
+				return cli.Deny("The agent process ended.")
+			}
 			if s.judging == nil {
 				s.judging = map[string]context.CancelFunc{}
 			}
@@ -89,6 +98,10 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 	}
 
 	m.mu.Lock()
+	if s.closed || (!pre && m.sessions[s.thread] != s) || (pre && s.asks[d.ID] != ch) {
+		m.mu.Unlock()
+		return cli.Deny("The agent process ended.")
+	}
 	if ch == nil {
 		ch = make(chan core.Effect, 1)
 		s.asks[d.ID] = ch

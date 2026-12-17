@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 )
 
 type acpPermKind string
@@ -77,6 +78,10 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 		return
 	}
 	c.mu.Lock()
+	if c.exited || clikit.IsClosed(c.readDone) {
+		c.mu.Unlock()
+		return
+	}
 	c.cancelSettleLocked()
 	c.openPerms[idKey] = true
 	c.mu.Unlock()

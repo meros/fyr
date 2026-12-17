@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 )
 
 func TestToolCallNames(t *testing.T) {
@@ -178,7 +179,7 @@ func TestPrompt(t *testing.T) {
 	if m["message"] != "a\n\nb" || len(m["images"].([]cli.Msg)) != 1 {
 		t.Fatalf("prompt = %v", m)
 	}
-	if !slash([]cli.Msg{{"type": "text", "text": " /skill:x"}}) || slash([]cli.Msg{{"type": "text", "text": "x /y"}}) {
+	if !clikit.IsSlashCommand([]cli.Msg{{"type": "text", "text": " /skill:x"}}) || clikit.IsSlashCommand([]cli.Msg{{"type": "text", "text": "x /y"}}) {
 		t.Fatal("slash")
 	}
 }

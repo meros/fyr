@@ -214,10 +214,30 @@ func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEn
 			e.Text = line + "\n\n" + e.Text
 		}
 	}
-	if err := m.write(s, e.MessageID, content(e)); err != nil || move == nil {
+	if err := m.write(s, e.MessageID, content(e)); err != nil {
+		m.mu.Lock()
+		delete(s.out, e.MessageID)
+		delete(s.sentAt, e.MessageID)
+		delete(s.trigs, e.MessageID)
+		if first && len(s.out) == 0 {
+			s.live = false
+			s.trigger = ""
+		}
+		if result != nil {
+			kept := s.results[:0]
+			for _, w := range s.results {
+				if w.msg != e.MessageID || w.ch != result {
+					kept = append(kept, w)
+				}
+			}
+			s.results = kept
+		}
+		m.mu.Unlock()
 		return err
 	}
-	move()
+	if move != nil {
+		move()
+	}
 	return nil
 }
 
@@ -235,6 +255,7 @@ func (m *Manager) delivered(s *session, id, state string) {
 		s.out[id] = state
 	} else {
 		delete(s.out, id)
+		delete(s.sentAt, id)
 	}
 	m.mu.Unlock()
 	m.observe(s.thread, core.KindMessageState, core.MessageStateArgs{ID: id, State: state})

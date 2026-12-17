@@ -232,8 +232,11 @@ type Manager struct {
 	// then instead of outliving the shutdown.
 	quit     chan struct{}
 	quitOnce sync.Once
+	// stopTimeout bounds graceful Stop before Kill (default 5s; overridden in tests).
+	stopTimeout time.Duration
 
 	mu       sync.Mutex
+	stopping bool
 	sessions map[string]*session
 	starting map[string]*starting // thread id → its start in flight (#40)
 	tokens   map[string]string    // MCP token → thread id
@@ -396,13 +399,94 @@ type session struct {
 	gone         chan struct{}
 	// results wait for turn results (a handover waits on the source's
 	// turn, V0.45).
-	results []waiter
-	digest  *digest
-	idle    *time.Timer
-	log     io.Closer
+	results      []waiter
+	digest       *digest
+	idle         *time.Timer
+	refreshTimer *time.Timer
+	// closed is set under Manager.mu when the session ends; ctx is cancelled
+	// and every timer in afterTimers is stopped so no post-exit timer can fire
+	// or pin a dead *session in the runtime timer heap.
+	closed      bool
+	ctx         context.Context
+	cancel      context.CancelFunc
+	afterTimers map[*time.Timer]struct{}
+	log         io.Closer
 	// cgroup: the process took its thread's cgroup (V0.80); released when
 	// it ends.
 	cgroup bool
+}
+
+// closeSessionLocked marks s closed, cancels its context, and stops every
+// session-scoped timer. Caller holds m.mu.
+func (m *Manager) closeSessionLocked(s *session) {
+	s.closed = true
+	if s.cancel != nil {
+		s.cancel()
+	}
+	for t := range s.afterTimers {
+		t.Stop()
+		delete(s.afterTimers, t)
+	}
+	if s.idle != nil {
+		s.idle.Stop()
+		s.idle = nil
+	}
+	if s.restartAt != nil {
+		s.restartAt.Stop()
+		s.restartAt = nil
+	}
+	if s.refreshTimer != nil {
+		s.refreshTimer.Stop()
+		s.refreshTimer = nil
+	}
+}
+
+// afterSessionLocked schedules fn after d, tied to s's lifetime: if s closes
+// before d elapses, the timer is stopped immediately and fn never runs.
+// Caller holds m.mu.
+func (m *Manager) afterSessionLocked(s *session, d time.Duration, fn func()) *time.Timer {
+	if s.closed {
+		return nil
+	}
+	if s.afterTimers == nil {
+		s.afterTimers = map[*time.Timer]struct{}{}
+	}
+	var t *time.Timer
+	t = time.AfterFunc(d, func() {
+		m.mu.Lock()
+		delete(s.afterTimers, t)
+		dead := s.closed
+		m.mu.Unlock()
+		if dead {
+			return
+		}
+		fn()
+	})
+	s.afterTimers[t] = struct{}{}
+	return t
+}
+
+// afterSession acquires m.mu and schedules fn tied to s's lifetime.
+func (m *Manager) afterSession(s *session, d time.Duration, fn func()) *time.Timer {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.afterSessionLocked(s, d, fn)
+}
+
+// stopSessionTimerLocked stops t and removes it from s.afterTimers.
+// Caller holds m.mu.
+func (m *Manager) stopSessionTimerLocked(s *session, t *time.Timer) {
+	if t != nil {
+		t.Stop()
+		delete(s.afterTimers, t)
+	}
+}
+
+func (m *Manager) stopGrace() time.Duration {
+	if m.stopTimeout > 0 {
+		return m.stopTimeout
+	}
+	return 5 * time.Second
 }
 
 // releaseCgroup gives back the thread's cgroup once the process is gone.
@@ -737,6 +821,10 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 		}
 		m.mu.Lock()
 	}
+	if m.stopping {
+		m.mu.Unlock()
+		return nil, errors.New("agent manager is stopping")
+	}
 	old := m.sessions[threadID]
 	if old != nil && o == nil {
 		m.mu.Unlock()
@@ -752,11 +840,41 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 	s, err := m.startOrWait(threadID, o)
 	m.mu.Lock()
 	delete(m.starting, threadID)
+	aborted := false
+	if err == nil && m.stopping {
+		aborted = true
+		err = errors.New("agent manager is stopping")
+	}
 	if err == nil {
 		m.sessions[threadID] = s
 	}
-	st.s, st.err = s, err
+	if aborted {
+		st.s, st.err = nil, err
+	} else {
+		st.s, st.err = s, err
+	}
 	m.mu.Unlock()
+	if aborted {
+		m.mu.Lock()
+		m.closeSessionLocked(s)
+		delete(m.tokens, s.token)
+		m.mu.Unlock()
+		if p := pipeOf(s); p != nil {
+			p.Detach()
+		} else {
+			s.c.Kill()
+			select {
+			case <-s.c.Done():
+			case <-time.After(m.stopGrace()):
+			}
+			m.releaseCgroup(s)
+		}
+		if s.log != nil {
+			s.log.Close()
+		}
+		close(st.done)
+		return nil, err
+	}
 	if err == nil {
 		go m.read(s)
 		m.watchSilence(s)
@@ -800,9 +918,24 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		}
 		l.Key = k
 	}
+	sctx, scancel := context.WithCancel(context.Background())
 	s := &session{thread: threadID, proc: threadID + "-" + randHex(6), profile: p.ID, cwd: t.Cwd, asks: map[string]chan core.Effect{}, reqs: map[string]string{}, digest: newDigest(),
 		out: map[string]string{}, cancelling: map[string]bool{}, effort: l.Effort,
-		lastOut: time.Now(), sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{})}
+		lastOut: time.Now(), sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{}),
+		ctx: sctx, cancel: scancel}
+	started := false
+	closeLog := func() {
+		if s.log != nil {
+			s.log.Close()
+			s.log = nil
+		}
+	}
+	defer func() {
+		if !started {
+			scancel()
+			closeLog()
+		}
+	}()
 	if m.cfg.MCPURL != "" {
 		s.token = randHex(24)
 		cfg, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{fyrMCPName: map[string]any{
@@ -925,9 +1058,7 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 	if err != nil {
 		dropToken()
 		m.releaseCgroup(s)
-		if s.log != nil {
-			s.log.Close()
-		}
+		closeLog()
 		// V0.90 (1): the runner holds a live process for this thread; link
 		// to it instead of a second one. A handover needs its own process.
 		var ex *runner.ExistsError
@@ -943,6 +1074,7 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		<-c.Done()
 		dropToken()
 		m.releaseCgroup(s)
+		closeLog()
 		if perr := c.Err(); perr != nil {
 			// The CLI's own words, e.g. "No conversation found" (V0.45).
 			return nil, fmt.Errorf("initialize: %w (%s)", err, strings.TrimSpace(perr.Error()))
@@ -958,6 +1090,7 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		// not under the caller's locks.
 		go m.host.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindSetup, Thread: threadID, Args: ghNotice})
 	}
+	started = true
 	return s, nil
 }
 
@@ -967,13 +1100,17 @@ func (m *Manager) Stop(threadID string) {
 	s := m.sessions[threadID]
 	m.mu.Unlock()
 	if s != nil {
-		m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call: a settle or archive drops its wait
-		m.closeInput(s)
-		select {
-		case <-s.c.Done():
-		case <-time.After(5 * time.Second):
-			s.c.Kill()
-		}
+		m.stopSession(s)
+	}
+}
+
+func (m *Manager) stopSession(s *session) {
+	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call: a settle or archive drops its wait
+	m.closeInput(s)
+	select {
+	case <-s.c.Done():
+	case <-time.After(m.stopGrace()):
+		s.c.Kill()
 	}
 }
 
@@ -987,30 +1124,52 @@ func (m *Manager) Stop(threadID string) {
 func (m *Manager) StopAll() {
 	m.quitOnce.Do(func() { close(m.quit) })
 	m.mu.Lock()
-	ids := make([]string, 0, len(m.sessions))
-	var gone []chan struct{}
+	m.stopping = true
+	inFlight := make([]*starting, 0, len(m.starting))
+	for _, st := range m.starting {
+		inFlight = append(inFlight, st)
+	}
+	type stopTarget struct {
+		id   string
+		s    *session
+		gone chan struct{}
+	}
+	targets := make([]stopTarget, 0, len(m.sessions))
 	var held []*runner.Conn
 	for id, s := range m.sessions {
 		if p := pipeOf(s); p != nil {
 			held = append(held, p)
 			continue
 		}
-		ids = append(ids, id)
-		gone = append(gone, s.gone)
+		targets = append(targets, stopTarget{id: id, s: s, gone: s.gone})
 	}
 	m.mu.Unlock()
 	for _, p := range held {
 		p.Detach()
 	}
-	for _, id := range ids {
-		m.Stop(id)
+	var wg sync.WaitGroup
+	for _, t := range targets {
+		wg.Add(1)
+		go func(s *session) {
+			defer wg.Done()
+			m.stopSession(s)
+		}(t.s)
 	}
-	deadline := time.After(5 * time.Second) // never wait without a bound (#39)
-	for i, g := range gone {
+	wg.Wait()
+	deadline := time.After(m.stopGrace()) // never wait without a bound (#39)
+	for _, st := range inFlight {
 		select {
-		case <-g:
+		case <-st.done:
 		case <-deadline:
-			log.Printf("thread %s: the reader of its stopped process did not end", ids[i])
+			log.Printf("agent: an in-flight start did not end during shutdown")
+			return
+		}
+	}
+	for _, t := range targets {
+		select {
+		case <-t.gone:
+		case <-deadline:
+			log.Printf("thread %s: the reader of its stopped process did not end", t.id)
 			return
 		}
 	}
@@ -1029,8 +1188,8 @@ func (m *Manager) LeftoverCLIs() map[string]int {
 	}
 	for th, s := range m.sessions {
 		out[th] = 0
-		if p, ok := s.c.(interface{ Pid() int }); ok && p.Pid() > 0 {
-			out[th] = p.Pid()
+		if ls, ok := s.c.(cli.LinkedSession); ok && ls.Pid() > 0 {
+			out[th] = ls.Pid()
 		}
 	}
 	return out
@@ -1044,8 +1203,8 @@ func (m *Manager) CLIs() map[string]int {
 	defer m.mu.Unlock()
 	out := map[string]int{}
 	for th, s := range m.sessions {
-		if p, ok := s.c.(interface{ Pid() int }); ok && p.Pid() > 0 {
-			out[th] = p.Pid()
+		if ls, ok := s.c.(cli.LinkedSession); ok && ls.Pid() > 0 {
+			out[th] = ls.Pid()
 		}
 	}
 	return out

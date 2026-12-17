@@ -198,6 +198,15 @@ type Backgrounder interface {
 	Background(ctx context.Context, toolUseID string) (bool, error)
 }
 
+// LinkedSession is a Session backed by a runner.Link (every real CLI session):
+// it exposes the underlying process pipe (for runner detach and forget), runner
+// line sequence acking (V0.90), and process PID (V0.164, V0.176).
+type LinkedSession interface {
+	Pipe() runner.Pipe
+	HandledSeq(seq int64)
+	Pid() int
+}
+
 // Reattacher is an adapter that can speak to a process the runner kept
 // across a restart of fyrd (V0.90).
 type Reattacher interface {

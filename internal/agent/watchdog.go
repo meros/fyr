@@ -21,16 +21,15 @@ import (
 
 // write sends a user message and arms its acknowledgement check.
 func (m *Manager) write(s *session, id string, content []cli.Msg) error {
+	now := time.Now()
 	m.mu.Lock()
-	s.sentAt[id] = time.Now()
-	watch := s.lifecycle // an older CLI reports no delivery
-	m.mu.Unlock()
-	if watch {
-		sent := time.Now()
+	s.sentAt[id] = now
+	if s.lifecycle { // an older CLI reports no delivery
+		sent := now
 		var check func()
 		check = func() {
 			m.mu.Lock()
-			waiting := s.out[id] == "sent" && s.restarting == ""
+			waiting := !s.closed && s.out[id] == "sent" && s.restarting == ""
 			m.mu.Unlock()
 			if !waiting {
 				return
@@ -38,18 +37,19 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 			// V0.freeze-all: a frozen CLI is not a deaf one, however long
 			// the owner's freeze holds.
 			if m.holding() {
-				time.AfterFunc(m.cfg.AckTimeout, check)
+				m.afterSession(s, m.cfg.AckTimeout, check)
 				return
 			}
 			// V0.153: on a thrashing host a slow CLI is not a deaf one.
 			if ok, _ := m.pressured(); ok && time.Since(sent) < m.cfg.AckTimeout+m.cfg.PressureMaxWait {
-				time.AfterFunc(m.cfg.AckTimeout, check)
+				m.afterSession(s, m.cfg.AckTimeout, check)
 				return
 			}
 			m.markUnresponsive(s, fmt.Sprintf("it did not take a message within %s", short(time.Since(sent).Round(time.Second))))
 		}
-		time.AfterFunc(m.cfg.AckTimeout, check)
+		m.afterSessionLocked(s, m.cfg.AckTimeout, check)
 	}
+	m.mu.Unlock()
 	return s.c.SendUser(content, id)
 }
 
@@ -67,9 +67,8 @@ func (m *Manager) heard(s *session) {
 	}
 	if clear {
 		s.unresponsive = false
-		if s.restartAt != nil {
-			s.restartAt.Stop()
-		}
+		m.stopSessionTimerLocked(s, s.restartAt)
+		s.restartAt = nil
 	}
 	m.mu.Unlock()
 	if clear {
@@ -81,7 +80,7 @@ func (m *Manager) heard(s *session) {
 // automatic restart.
 func (m *Manager) markUnresponsive(s *session, why string) {
 	m.mu.Lock()
-	if s.unresponsive || s.restarting != "" || m.sessions[s.thread] != s {
+	if s.closed || s.unresponsive || s.restarting != "" || m.sessions[s.thread] != s {
 		m.mu.Unlock()
 		return
 	}
@@ -91,14 +90,17 @@ func (m *Manager) markUnresponsive(s *session, why string) {
 	var auto func()
 	auto = func() {
 		m.mu.Lock()
-		still := s.unresponsive && m.sessions[s.thread] == s
+		still := !s.closed && s.unresponsive && m.sessions[s.thread] == s && s.restarting == ""
 		m.mu.Unlock()
 		if still {
 			// V0.153: no restart into the same thrash; wait for the host.
 			if ok, why := m.pressured(); ok {
 				log.Printf("thread %s: restart held: the host is under %s", s.thread, why)
 				m.mu.Lock()
-				s.restartAt = time.AfterFunc(after, auto)
+				if !s.closed && s.unresponsive && m.sessions[s.thread] == s && s.restarting == "" {
+					m.stopSessionTimerLocked(s, s.restartAt)
+					s.restartAt = m.afterSessionLocked(s, after, auto)
+				}
 				m.mu.Unlock()
 				return
 			}
@@ -107,7 +109,8 @@ func (m *Manager) markUnresponsive(s *session, why string) {
 			}
 		}
 	}
-	s.restartAt = time.AfterFunc(after, auto)
+	m.stopSessionTimerLocked(s, s.restartAt)
+	s.restartAt = m.afterSessionLocked(s, after, auto)
 	m.mu.Unlock()
 	if t, ok := m.host.Thread(s.thread); ok {
 		if ts := runningTasks(t); len(ts) > 0 {
@@ -135,9 +138,8 @@ func (m *Manager) restart(threadID, why string) error {
 		return fmt.Errorf("the agent is restarting")
 	}
 	s.restarting = why
-	if s.restartAt != nil {
-		s.restartAt.Stop()
-	}
+	m.stopSessionTimerLocked(s, s.restartAt)
+	s.restartAt = nil
 	delete(m.sessions, threadID)
 	m.mu.Unlock()
 	var tasks []string
@@ -202,6 +204,13 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 		}
 		m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: o.ID, First: first, Log: evs, Text: o.Text})
 		if err := m.write(s, o.ID, []cli.Msg{{"type": "text", "text": text}}); err != nil {
+			m.mu.Lock()
+			delete(s.out, o.ID)
+			delete(s.sentAt, o.ID)
+			if first && len(s.out) == 0 {
+				s.live = false
+			}
+			m.mu.Unlock()
 			return err
 		}
 	}
@@ -249,7 +258,7 @@ func (m *Manager) watchSilence(s *session) {
 	var check func()
 	check = func() {
 		m.mu.Lock()
-		if m.sessions[s.thread] != s || s.restarting != "" {
+		if s.closed || m.sessions[s.thread] != s || s.restarting != "" {
 			m.mu.Unlock()
 			return
 		}
@@ -274,7 +283,7 @@ func (m *Manager) watchSilence(s *session) {
 				next = min(after+wait-silent, max(after/10, m.poll()))
 			}
 		}
-		time.AfterFunc(next, check)
+		m.afterSession(s, next, check)
 	}
-	time.AfterFunc(m.cfg.SilentAfter, check)
+	m.afterSession(s, m.cfg.SilentAfter, check)
 }

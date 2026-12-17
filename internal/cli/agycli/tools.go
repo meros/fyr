@@ -3,11 +3,11 @@ package agycli
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 )
 
 // readMCPConfig reads Fyr's 0600 MCP config JSON file (`{"mcpServers": {...}}`)
@@ -199,18 +199,7 @@ func translateToolCall(name string, args map[string]any, mcpServers []string) (s
 // matchesToolPattern checks a tool name against a glob pattern list such as
 // `["mcp__fyr__*"]`.
 func matchesToolPattern(tool string, patterns []string) bool {
-	for _, pat := range patterns {
-		if pat == tool {
-			return true
-		}
-		if ok, _ := filepath.Match(pat, tool); ok {
-			return true
-		}
-		if strings.HasSuffix(pat, "*") && strings.HasPrefix(tool, strings.TrimSuffix(pat, "*")) {
-			return true
-		}
-	}
-	return false
+	return clikit.MatchesToolPattern(tool, patterns)
 }
 
 // isTimerBlocked reports whether Fyr disabled CLI-managed timers (CronCreate /

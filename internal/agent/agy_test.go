@@ -195,6 +195,10 @@ type reattachStubSession struct {
 }
 
 func (s *reattachStubSession) Pipe() runner.Pipe { return s.p }
+func (s *reattachStubSession) HandledSeq(int64)  {}
+func (s *reattachStubSession) Pid() int          { return s.p.Pid() }
+
+var _ cli.LinkedSession = (*reattachStubSession)(nil)
 
 func (s *reattachStubSession) CancelMessage(_ context.Context, uuid string) (bool, error) {
 	s.a.mu.Lock()

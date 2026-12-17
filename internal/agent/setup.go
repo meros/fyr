@@ -34,13 +34,17 @@ func HostSetup(dir string) Setup {
 // has one, else the TZ variable's, else the target of /etc/localtime; with
 // none of them the abbreviation and offset stand alone.
 func ZoneLabel(t time.Time) string {
-	abbr, off := t.In(time.Local).Zone()
+	return zoneLabelIn(t, time.Local)
+}
+
+func zoneLabelIn(t time.Time, loc *time.Location) string {
+	abbr, off := t.In(loc).Zone()
 	sign := "+"
 	if off < 0 {
 		sign, off = "-", -off
 	}
 	detail := fmt.Sprintf("%s, UTC%s%02d:%02d", abbr, sign, off/3600, off%3600/60)
-	name := time.Local.String()
+	name := loc.String()
 	if name == "Local" || name == "" {
 		name = os.Getenv("TZ")
 		if name == "" {

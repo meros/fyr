@@ -22,14 +22,12 @@ func TestPromptZone(t *testing.T) {
 }
 
 func TestZoneLabel(t *testing.T) {
-	old := time.Local
-	defer func() { time.Local = old }()
+	t.Parallel()
 	loc, err := time.LoadLocation("Europe/Stockholm")
 	if err != nil {
 		t.Skip("no tzdata")
 	}
-	time.Local = loc
-	got := ZoneLabel(time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC))
+	got := zoneLabelIn(time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC), loc)
 	if got != "Europe/Stockholm (CET, UTC+01:00)" {
 		t.Errorf("got %q", got)
 	}

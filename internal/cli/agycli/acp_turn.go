@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 )
 
 // defaultUnsolicitedSettle is how long an unsolicited (reactive-wakeup) ACP
@@ -17,11 +18,6 @@ import (
 // response within ~250ms of usage_update; 1.5s leaves generous headroom while
 // settling reactive wakeups promptly.
 const defaultUnsolicitedSettle = 1500 * time.Millisecond
-
-type queuedPrompt struct {
-	uuid    string
-	content []cli.Msg
-}
 
 // promptAnswer is a session/prompt's answer, for the prompt numbered gen.
 type promptAnswer struct {
@@ -39,9 +35,11 @@ type promptAnswer struct {
 func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 	c.promptMu.Lock()
 	defer c.promptMu.Unlock()
+	c.emitMu.Lock()
 	c.mu.Lock()
-	if c.inputClosed {
+	if c.inputClosed || c.exited || clikit.IsClosed(c.readDone) {
 		c.mu.Unlock()
+		c.emitMu.Unlock()
 		return fmt.Errorf("session input is closed")
 	}
 	if c.canSteerLocked(content) {
@@ -65,16 +63,18 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 		if uuid != "" {
 			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Accepted})
 		}
+		c.emitMu.Unlock()
 		c.writePrompt(gen, sid, content, nil)
 		c.signalWorker()
 		return nil
 	}
-	busy := c.turnRunning || c.reattachActive || c.unsolicitedActive || len(c.queue) > 0
-	c.queue = append(c.queue, queuedPrompt{uuid: uuid, content: content})
+	busy := c.turnRunning || c.reattachActive || c.unsolicitedActive || c.queue.Len() > 0
+	c.queue.Push(cli.QueuedMessage{ID: uuid, Content: content})
 	c.mu.Unlock()
 	if busy && uuid != "" {
 		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Queued})
 	}
+	c.emitMu.Unlock()
 	c.signalWorker()
 	return nil
 }
@@ -83,18 +83,8 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 // it runs (V0.agy-prompt-steer). Not behind a queued message (order), and
 // not a /command, which the agent runs as a turn of its own.
 func (c *acpSession) canSteerLocked(content []cli.Msg) bool {
-	return c.steers && c.sessionID != "" && len(c.queue) == 0 && !slashCommand(content) &&
+	return c.steers && c.sessionID != "" && c.queue.Len() == 0 && !clikit.IsSlashCommand(content) &&
 		(c.turnRunning || c.unsolicitedActive || c.reattachActive)
-}
-
-func slashCommand(content []cli.Msg) bool {
-	for _, b := range content {
-		if b["type"] == "text" {
-			t, _ := b["text"].(string)
-			return strings.HasPrefix(strings.TrimSpace(t), "/")
-		}
-	}
-	return false
 }
 
 // beginPromptLocked numbers a prompt of the turn and makes it the newest,
@@ -162,14 +152,13 @@ func (c *acpSession) releaseAccepted() {
 
 // CancelMessage withdraws a queued user message before it starts executing.
 func (c *acpSession) CancelMessage(ctx context.Context, uuid string) (bool, error) {
+	c.emitMu.Lock()
+	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	for i, q := range c.queue {
-		if q.uuid == uuid {
-			c.queue = append(c.queue[:i], c.queue[i+1:]...)
-			c.mu.Unlock()
-			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
-			return true, nil
-		}
+	if c.queue.Cancel(uuid) {
+		c.mu.Unlock()
+		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
+		return true, nil
 	}
 	c.mu.Unlock()
 	return false, nil
@@ -294,7 +283,7 @@ func (c *acpSession) promptWorker() {
 			case <-c.readDone:
 				a.err = fmt.Errorf("process exited")
 			}
-			if a.err != nil && isClosed(c.readDone) {
+			if a.err != nil && clikit.IsClosed(c.readDone) {
 				// The process exited: read() closes Out and reports Err. A
 				// result here would be a made-up one, and read() waits for this
 				// worker before it closes Out (V0.review-hangs (9)).
@@ -347,7 +336,7 @@ func (c *acpSession) promptWorker() {
 				return
 			}
 		}
-		if len(c.queue) == 0 {
+		if c.queue.Len() == 0 {
 			closed := c.inputClosed
 			killed := c.killed
 			sid := c.sessionID
@@ -369,24 +358,23 @@ func (c *acpSession) promptWorker() {
 				return
 			}
 		}
-		if isClosed(c.readDone) {
+		if clikit.IsClosed(c.readDone) {
 			// The process is gone: a queued prompt never starts, and it gets
 			// no made-up result either.
 			c.mu.Unlock()
 			return
 		}
 		// Number and write the turn's prompt under promptMu (lock order
-		// promptMu -> mu), as a steer is (V0.agy-prompt-steer).
+		// promptMu -> emitMu -> mu), as a steer is (V0.agy-prompt-steer).
 		c.mu.Unlock()
 		c.promptMu.Lock()
 		c.mu.Lock()
-		if len(c.queue) == 0 || c.turnRunning || c.reattachActive || c.unsolicitedActive {
+		if c.queue.Len() == 0 || c.turnRunning || c.reattachActive || c.unsolicitedActive {
 			c.mu.Unlock()
 			c.promptMu.Unlock()
 			continue
 		}
-		item := c.queue[0]
-		c.queue = c.queue[1:]
+		item, _ := c.queue.Pop()
 		c.turnRunning = true
 		c.reattachActive = false
 		c.unsolicitedActive = false
@@ -405,21 +393,23 @@ func (c *acpSession) promptWorker() {
 		}
 		c.turnStart = time.Now()
 		c.betweenSteps = false
-		gen := c.beginPromptLocked(item.uuid, false)
+		gen := c.beginPromptLocked(item.ID, false)
 		c.mu.Unlock()
 		stopTimer()
 		var startedOnce sync.Once
 		started := func() {
 			startedOnce.Do(func() {
-				if item.uuid != "" {
-					c.emit(0, cli.Delivery{MessageID: item.uuid, State: cli.Started}, cli.TurnStarted{})
+				c.emitMu.Lock()
+				defer c.emitMu.Unlock()
+				if item.ID != "" {
+					c.emit(0, cli.Delivery{MessageID: item.ID, State: cli.Started}, cli.TurnStarted{})
 				}
 				if needInit && sid != "" {
 					c.emit(0, cli.TurnStarted{}, cli.SessionStarted{SessionID: sid, Model: model, Reads: reads})
 				}
 			})
 		}
-		c.writePrompt(gen, sid, item.content, started)
+		c.writePrompt(gen, sid, item.Content, started)
 		c.promptMu.Unlock()
 	}
 }
@@ -447,7 +437,7 @@ func (c *acpSession) endTurn(a promptAnswer) bool {
 	c.stepEnded = false
 	c.takeTurnLocked(&end)
 	c.turnRunning = false
-	shouldClose := c.inputClosed && len(c.queue) == 0
+	shouldClose := c.inputClosed && c.queue.Len() == 0
 	c.mu.Unlock()
 	c.closeTurn(end)
 	c.emitMu.Unlock()
