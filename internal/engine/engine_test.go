@@ -672,12 +672,16 @@ func TestTurnWithoutUserMessageIsARun(t *testing.T) {
 func TestBackgroundAgentWaiting(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
-	id := h.create("agentbg")
+	gate := filepath.Join(h.dir, "agentbg.done")
+	id := h.create("agentbg " + gate)
 	th := h.wait(id, "waiting with activity", func(t core.Thread, a core.Attention) bool {
 		return a.State == core.Waiting && len(t.Tasks) == 1 && t.Tasks[0].Activity == "Running build"
 	})
 	if th.Tasks[0].ToolUses != 3 || th.Tasks[0].Description != "Design mobile" {
 		t.Fatalf("task %+v", th.Tasks[0])
+	}
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
 	th = h.wait(id, "done", state(core.Done))
 	if th.Tasks[0].Status != "completed" || th.Tasks[0].Summary != "Design delivered" {
@@ -694,14 +698,21 @@ func TestRestartStopsTasks(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("agentbg")
-	h.wait(id, "waiting", state(core.Waiting))
+	h.wait(id, "waiting", func(t core.Thread, a core.Attention) bool {
+		return a.State == core.Waiting && len(t.Tasks) == 1 && t.Tasks[0].Activity == "Running build"
+	})
 	h.e.st.Close()
-	st, _ := store.Open(h.db)
+	st, err := store.Open(h.db)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer st.Close()
 	e2 := New(st)
-	e2.Load()
+	if err := e2.Load(); err != nil {
+		t.Fatal(err)
+	}
 	th, _ := e2.Thread(id)
-	if th.RunningTasks() != 0 {
+	if th.RunningTasks() != 0 || len(th.Tasks) != 1 || th.Tasks[0].Status != core.TaskStopped {
 		t.Fatalf("tasks after restart %+v", th.Tasks)
 	}
 }
