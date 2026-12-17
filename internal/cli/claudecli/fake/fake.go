@@ -11,8 +11,10 @@
 //	hang     waits until interrupted
 //	pr       runs `gh pr create` and prints a PR URL
 //	crash    exits with code 3 during the run
-//	agentbg  starts a background agent, ends its turn, and reports the
-//	         agent's progress and completion with the CLI's task messages
+//	agentbg [F] starts a background agent, ends its turn, and reports the
+//	         agent's progress. When a gate path F is given, the agent
+//	         completes once F exists (or stops if stdin closes first);
+//	         without F it stays running until stdin closes (V0.agentbg-test-flake).
 //	agentwork starts a background agent and ends its turn; the agent then
 //	         writes its own assistant messages (parent_tool_use_id set)
 //	         every 50 ms until an interrupt, which kills it with the CLI's
@@ -620,15 +622,29 @@ func turn(text string) (took []queued) {
 		assistant(msg{"type": "text", "text": "mcp: " + mcpAtStart})
 		result(false, "success", "done")
 	case "agentbg":
+		// V0.agentbg-test-flake: emit progress deterministically and hold
+		// completion on an optional gate file instead of wall-clock sleeps.
+		first, _, _ := strings.Cut(text, "\n")
+		gate := strings.TrimSpace(strings.TrimPrefix(first, "agentbg"))
 		write(msg{"type": "system", "subtype": "task_started", "task_id": "ag1", "description": "Design mobile", "task_type": "local_agent", "is_backgrounded": true})
 		assistant(msg{"type": "text", "text": "agent launched"})
 		result(false, "success", "turn 1")
-		go func() {
-			time.Sleep(100 * time.Millisecond)
-			write(msg{"type": "system", "subtype": "task_progress", "task_id": "ag1", "description": "Running build", "usage": msg{"tool_uses": 3, "total_tokens": 1200}})
-			time.Sleep(300 * time.Millisecond)
-			write(msg{"type": "system", "subtype": "task_notification", "task_id": "ag1", "status": "completed", "summary": "Design delivered"})
-		}()
+		write(msg{"type": "system", "subtype": "task_progress", "task_id": "ag1", "description": "Running build", "usage": msg{"tool_uses": 3, "total_tokens": 1200}})
+		if gate != "" {
+			go func() {
+				for {
+					if _, err := os.Stat(gate); err == nil {
+						write(msg{"type": "system", "subtype": "task_notification", "task_id": "ag1", "status": "completed", "summary": "Design delivered"})
+						return
+					}
+					select {
+					case <-eof:
+						return
+					case <-time.After(10 * time.Millisecond):
+					}
+				}
+			}()
+		}
 	case "agentwork":
 		bgAgent.Store(true)
 		write(msg{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{msg{"task_id": "ag2", "task_type": "local_agent", "description": "Audit sources"}}})
