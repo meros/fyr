@@ -36,6 +36,7 @@
   flex: none;
   transition: transform 0.16s var(--ui-spring), box-shadow 0.16s ease, background-color 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
 }
+a.ui-btn { text-decoration: none; }
 .ui-btn:hover:not(:disabled) {
   border-color: var(--ui-ink-muted);
   transform: translateY(var(--ui-hover-y));
@@ -83,6 +84,7 @@
   box-shadow: var(--ui-shadow-well);
 }
 .ui-btn.primary:disabled::after,
+.ui-btn.primary.commit:not(.danger)::after,
 .ui-btn.accent:disabled::after {
   display: none;
 }
@@ -130,6 +132,24 @@
   background: var(--ui-err);
   color: var(--ui-on-err);
   border-color: var(--ui-err);
+}
+.ui-btn.primary.danger {
+  background: var(--ui-err);
+  border-color: var(--ui-err);
+  color: var(--ui-on-err);
+}
+.ui-btn.primary.danger:hover:not(:disabled) {
+  background: var(--ui-err);
+  border-color: var(--ui-err);
+  color: var(--ui-on-err);
+  filter: brightness(1.06);
+}
+.ui-btn.busy:disabled,
+.ui-btn.primary.busy:disabled {
+  opacity: 0.72;
+}
+.ui-btn.back {
+  display: none;
 }
 .ui-btn.ghost {
   background: transparent;
@@ -1044,7 +1064,6 @@
 .ui-card.chc > .ui-card-h.chh .cht { flex: 1 1 55%; min-width: 0; font: var(--t-subheading); color: var(--ui-ink); }
 .ui-card.chc > .ui-card-h.chh .ui-card-h-end { max-width: 100%; min-width: 0; }
 .ui-card.chc > .ui-card-b.chc-b { padding: 10px 12px; gap: 8px; }
-.ui-card.chc > .ui-card-f.chfoot { padding: 8px 12px; gap: 4px 10px; }
 .ui-card.chc .chrail li { border-top-color: var(--ui-line); color: var(--ui-ink-muted); }
 .ui-card.chc .chrail li.done { border-color: var(--ui-accent); color: var(--ui-ink); }
 .ui-card.chc .chrail li.now { border-color: var(--ui-accent); color: var(--ui-accent); }
@@ -1068,10 +1087,8 @@
 .ui-touch .chneed .ui-btn,
 .ui-touch .offb .ui-btn { min-height: 44px; padding-block: 8px; }
 .ui-card.chc .ui-btn.chpark,
-.ui-card.chc .ui-btn.chend,
 .ui-card.chc .ui-btn.chundo { padding-inline: 8px; text-decoration: none; font-weight: 500; }
 .ui-touch .ui-card.chc .ui-btn.chpark,
-.ui-touch .ui-card.chc .ui-btn.chend,
 .ui-touch .ui-card.chc .ui-btn.chundo { min-height: 44px; min-width: 44px; padding-inline: 12px; }
 .ui-code.offout { margin: 4px 0 0; max-height: 200px; overflow: auto; padding: 8px 8px; font-size: var(--fs-11); line-height: 15px; }
 .ui-btn.offout-b { width: 28px; height: 28px; padding: 0; font-family: var(--ui-font-mono); }
@@ -1094,6 +1111,9 @@
   padding: 0 14px;
   font-size: var(--fs-13);
   border-radius: var(--ui-btn-radius);
+}
+.m-sec .ui-btn.m-sbtn:not(.primary),
+.m-list .ngh .ui-btn.m-sbtn:not(.primary) {
   background: var(--ui-btn-bg);
   border: var(--ui-border-w) solid var(--ui-line-strong);
   box-shadow: var(--ui-shadow-control);
@@ -1380,8 +1400,17 @@
 .m-cmpw .ui-cstatus-rule { flex-wrap: wrap; }
 .m-cmpw .ui-cstatus-rule-acts .ui-btn { min-height: 44px; }
 
+.ui-btn.pinb { padding: 0 8px; color: var(--ui-ink-muted); }
+.ui-btn.pinb svg { width: 14px; height: 14px; }
+.ui-btn.used { color: var(--ui-ink-muted); background: transparent; border-color: var(--ui-line); box-shadow: none; font-weight: 400; }
+.ui-btn.used:hover:not(:disabled) { color: var(--ui-ink); background: var(--ui-sunken); }
+.qwake .ui-btn { max-width: 100%; min-width: 0; height: auto; min-height: 28px; padding: 4px 10px; white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 17px; }
+.rneed .ui-btn { height: auto; min-height: 24px; padding: 2px 10px; }
+.pbe .sbar .ui-btn.pbrm { border-color: transparent; background: none; box-shadow: none; color: var(--ui-ink-muted); }
+@media (hover: hover) { .pbe .sbar .ui-btn.pbrm:hover:not(:disabled) { color: var(--ui-err); background: var(--ui-sunken); border-color: transparent; } }
+
 /* ---- Touch density (44px targets & 16px inputs on phone / coarse pointer) ---- */
-.ui-touch .ui-btn,
+.ui-touch .ui-btn:not(.m-bt):not(.msgcp):not(.ui-code-copy) { height: auto; min-height: 44px; padding-inline: 14px; font-size: var(--fs-14); }
 .ui-touch .ui-seg-btn,
 .ui-touch .ui-tab { min-height: 44px; padding-inline: 14px; font-size: var(--fs-14); }
 .ui-touch .ui-btn.icon-only,

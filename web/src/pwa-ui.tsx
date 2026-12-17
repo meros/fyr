@@ -2,6 +2,7 @@
 // Notifications are switched; the Notifications dialog is gone.
 
 import { PUSH_TITLE, type PushStatus } from "./push.ts";
+import { cx, IconButton } from "./ui/index.ts";
 
 const BELL = (
   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -43,19 +44,20 @@ export function PwaControls(p: PwaControlsProps) {
   return (
     <>
       {p.canInstall && (
-        <button class="ibtn pwa-install" onClick={p.onInstall} title="Install Fyr as an app" aria-label="Install Fyr">
+        <IconButton variant="ghost" class="ibtn pwa-install" onClick={p.onInstall} title="Install Fyr as an app" label="Install Fyr">
           {INSTALL}
-        </button>
+        </IconButton>
       )}
       {!hideBell && (
-        <button
-          class={`ibtn bell ${p.push}`}
+        <IconButton
+          variant="ghost"
+          class={cx("ibtn bell", p.push)}
           onClick={p.onBell}
           title={p.push === "unsupported" ? (p.pushReason ?? PUSH_TITLE.unsupported) : PUSH_TITLE[p.push]}
-          aria-label={PUSH_TITLE[p.push]}
+          label={PUSH_TITLE[p.push]}
         >
           {p.push === "on" ? BELL_ON : p.push === "off" ? BELL : BELL_OFF}
-        </button>
+        </IconButton>
       )}
     </>
   );

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Project, QuietHours } from "./types.ts";
 import { DEFAULT_QUIET, QUIET_HOLD_MS, QUIET_PRESETS, WEEK, endWords, hasWindow, isAllDay, liftUntil, manualUntil, nextClock, quietLiftChoices, quietLine, quietNote, quietNowChoices, quietNowLine, setAllDay, toggleDay } from "./quiet.ts";
 import { Group, Switch, useSet, type Fold } from "./settings/settings-rows.tsx";
+import { Button } from "./ui/index.ts";
 
 /** V0.quiet-lift: one lift choice of the project page, a row of the list ("30 minutes", "15:30"). Holding it (finger
  *  or mouse button) for 30 s lifts the quiet; lifting, moving off or the row going away before then starts over. No
@@ -88,9 +89,9 @@ export function QuietGate({ project, now, what, onProject }: { project?: Project
       <div class="qgf">
         <span class="qgb">{what === "search" ? "Lift a project's quiet on its page to search its threads." : "Lift the quiet on its project page."}</span>
         {id && onProject && what !== "search" && (
-          <button type="button" class="btn sm" onClick={() => onProject(id)}>
+          <Button size="sm" class="btn sm" onClick={() => onProject(id)}>
             Project page
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -143,9 +144,9 @@ export function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: {
             <span class="sr-t">Quiet lifted</span>
             <span class="sr-d">Its threads show and notify as usual, on every device, until {endWords(lifted, now)}.</span>
           </span>
-          <button type="button" class="btn" disabled={env.readOnly} onClick={() => onLift(null)}>
+          <Button class="btn" disabled={env.readOnly} onClick={() => onLift(null)}>
             Quiet again
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -161,9 +162,9 @@ export function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: {
             </span>
           </span>
           {byHand && (
-            <button type="button" class="btn" disabled={env.readOnly} onClick={() => onManual(null)}>
+            <Button class="btn" disabled={env.readOnly} onClick={() => onManual(null)}>
               End now
-            </button>
+            </Button>
           )}
         </div>
         <div class="qlist" role="group" aria-label="Lift the quiet for">
@@ -181,9 +182,9 @@ export function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: {
           <span class="sr-d">{quietNowLine({ quietNow: manual }, now)}</span>
         </span>
         {byHand && (
-          <button type="button" class="btn" disabled={env.readOnly} onClick={() => onManual(null)}>
+          <Button class="btn" disabled={env.readOnly} onClick={() => onManual(null)}>
             End now
-          </button>
+          </Button>
         )}
       </div>
       {!byHand && (
@@ -196,9 +197,9 @@ export function QuietNowRow({ manual, lift, quietEnd, now, onManual, onLift }: {
           ))}
           <span class="qli qnow-at">
             <TimePick value={at} label="Quiet now until" onChange={setAt} />
-            <button type="button" class="btn" disabled={env.readOnly} onClick={() => onManual(iso(nextClock(at, now)))}>
+            <Button class="btn" disabled={env.readOnly} onClick={() => onManual(iso(nextClock(at, now)))}>
               Until {at}
-            </button>
+            </Button>
           </span>
         </div>
       )}
@@ -258,14 +259,14 @@ export function QuietGroup({ value, onChange, note, headerEnd, now, manual, onMa
       })}
       <div class="sr qadd">
         <div class="chips">
-          <button type="button" class="btn" disabled={env.readOnly} onClick={() => onChange([...value, { ...DEFAULT_QUIET }])}>
+          <Button class="btn" disabled={env.readOnly} onClick={() => onChange([...value, { ...DEFAULT_QUIET }])}>
             Add quiet hours
-          </button>
+          </Button>
           {presets.map((p) => (
-            <button type="button" class="btn qpre" disabled={env.readOnly} onClick={() => onChange([...value, { ...p.window, days: p.window.days && [...p.window.days] }])}>
+            <Button class="btn qpre" disabled={env.readOnly} onClick={() => onChange([...value, { ...p.window, days: p.window.days && [...p.window.days] }])}>
               {/* "+": a preset is a window to add; as a bare chip it read as one already set */}
               + {p.label} <span>{p.hint}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>

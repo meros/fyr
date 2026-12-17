@@ -6,6 +6,8 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { confirmFocus, type Ask } from "./confirm.ts";
 import { copyToClipboard } from "./copy.ts";
 import { BottomSheet, DialogScrim } from "./motion-ui.tsx";
+import { Button } from "./ui/Button.tsx";
+import { cx } from "./ui/cx.ts";
 
 export type AskFn = (a: Ask) => Promise<boolean>;
 
@@ -111,7 +113,6 @@ export function ConfirmDialog({ a, phone, isTop = true, onDone }: { a: Ask; phon
       )}
     </div>
   );
-  const primary = `${a.danger ? " danger" : ""}`;
 
   // V0.dialogs-review (28): outside the panel the two fronts differ, each by its own convention. Phone: a tap on the
   // dimmed area, a drag down and Back cancel, as on every sheet (a sheet with no way out by touch but its buttons
@@ -123,12 +124,12 @@ export function ConfirmDialog({ a, phone, isTop = true, onDone }: { a: Ask; phon
         <div class="m-shh cfm-t">{a.title}</div>
         {body}
         <div class="cfm-f">
-          <button class="m-bt" ref={no} onClick={() => onDone(false)}>
+          <Button class="m-bt" ref={no} onClick={() => onDone(false)}>
             Cancel
-          </button>
-          <button class={`m-bt p${primary}`} ref={ok} onClick={() => onDone(true)}>
+          </Button>
+          <Button variant="primary" class={cx("m-bt p", a.danger && "danger")} ref={ok} onClick={() => onDone(true)}>
             {a.confirm}
-          </button>
+          </Button>
         </div>
       </BottomSheet>
     );
@@ -140,14 +141,12 @@ export function ConfirmDialog({ a, phone, isTop = true, onDone }: { a: Ask; phon
       </div>
       {body}
       <div class="df">
-        <button class="btn" ref={no} onClick={() => onDone(false)}>
-          Cancel <kbd>Esc</kbd>
-        </button>
-        <button class={`btn p${primary}`} ref={ok} onClick={() => onDone(true)}>
+        <Button class="btn" kbd="Esc" ref={no} onClick={() => onDone(false)}>
+          Cancel
+        </Button>
+        <Button variant="primary" class={cx("btn p", a.danger && "danger")} kbd={confirmFocus(a) === "confirm" ? "⏎" : undefined} ref={ok} onClick={() => onDone(true)}>
           {a.confirm}
-          {/* the key hint only where Enter confirms: a red one starts on Cancel, and Enter there cancels */}
-          {confirmFocus(a) === "confirm" && <kbd>⏎</kbd>}
-        </button>
+        </Button>
       </div>
     </DialogScrim>
   );

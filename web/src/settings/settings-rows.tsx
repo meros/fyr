@@ -10,6 +10,7 @@ import { haptic } from "../native.ts";
 import { foldNow, storedFold, writeFold } from "./settings-fold.ts";
 import { savedClock } from "../saved.ts";
 import { pushedValue } from "../no-interrupt.ts";
+import { Button, cx } from "../ui/index.ts";
 
 /** What every control on a page reads: the page is read-only (no connection), it is the phone, and how to show Saved. */
 interface SetEnv {
@@ -197,9 +198,9 @@ export function ConfirmButton({ label, confirm, disabled, onConfirm }: { /** wit
   }, [asking]);
   if (!asking)
     return (
-      <button type="button" class="btn" ref={first} disabled={disabled} onClick={() => setAsking(true)}>
+      <Button class="btn" ref={first} disabled={disabled} onClick={() => setAsking(true)}>
         {label}…
-      </button>
+      </Button>
     );
   return (
     <span
@@ -213,12 +214,12 @@ export function ConfirmButton({ label, confirm, disabled, onConfirm }: { /** wit
         setAsking(false);
       }}
     >
-      <button type="button" class="btn danger" disabled={disabled} onClick={() => (setAsking(false), onConfirm())}>
+      <Button variant="danger" class="btn danger" disabled={disabled} onClick={() => (setAsking(false), onConfirm())}>
         {confirm ?? label}
-      </button>
-      <button type="button" class="btn" ref={cancel} onClick={() => setAsking(false)}>
+      </Button>
+      <Button class="btn" ref={cancel} onClick={() => setAsking(false)}>
         Cancel
-      </button>
+      </Button>
     </span>
   );
 }
@@ -419,9 +420,9 @@ export function SaveField(p: SaveFieldProps) {
         }}
       />
       {(differs || p.alwaysButton) && (
-        <button type="button" class={`btn${p.primary ? " p" : ""}`} disabled={!differs || busy || env.readOnly} onClick={() => void save()}>
+        <Button variant={p.primary ? "primary" : "default"} class={cx("btn", p.primary && "p")} disabled={!differs || busy || env.readOnly} onClick={() => void save()}>
           {busy ? "Saving…" : (p.button ?? "Save")}
-        </button>
+        </Button>
       )}
     </span>
   );
@@ -457,9 +458,9 @@ export function LoadError({ text, onRetry }: { text: string; onRetry(): void }) 
   return (
     <div class="note-err" role="alert">
       <span>{text}</span>
-      <button type="button" class="btn" onClick={onRetry}>
+      <Button class="btn" onClick={onRetry}>
         Try again
-      </button>
+      </Button>
     </div>
   );
 }

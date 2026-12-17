@@ -1,6 +1,6 @@
 # 0049 Orthogonal UX: one shell, one card, one strip, one vocabulary
 
-Date: 2026-12-17 · Status: accepted · Spec: 6.1, U1–U30 · Builds on 0006, 0011, 0015, 0024, 0031, 0047
+Date: 2026-12-17 · Status: accepted; built (Pillars 1–6) · Spec: 6.1, U1–U30 · Builds on 0006, 0011, 0015, 0024, 0031, 0047
 
 **Context.** Fyr's design book (`design/system/README.md`) describes a calm control room for coding agents: neutral surfaces, one signal hue (`beam`), desktop and phone in sync, and no interruptions while the owner acts (SPEC U26). Over ~200 incremental `V0.*` additions, however, capabilities accumulated *beside* one another rather than *through* shared primitives. By December 2026, `web/src/` contains 280+ modules and 17 stylesheets (~6,260 lines of CSS across three competing layers) where every core concept is implemented three to five ways:
 

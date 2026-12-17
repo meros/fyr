@@ -12,7 +12,7 @@ import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "./icons.tsx";
 import { duration } from "./format.ts";
 import { UndIcon } from "./undeclared-ctx.tsx";
-import { CodeWell, Disclosure } from "./ui/index.ts";
+import { Button, CodeWell, Disclosure } from "./ui/index.ts";
 
 /** "Show tool details" (V0.21): every group open and every machine line in full. */
 export function useToolDetails(): boolean {
@@ -253,14 +253,14 @@ function CallRow({ c }: { c: ToolCall }) {
         <>
           <CopyPre cls={`tlout${c.isError ? " err" : ""}`} text={out.text} copy={c.output} />
           {c.cutSeq && whole === null && (
-            <button type="button" class="btn sm tlall" disabled={loading} onClick={loadWhole}>
+            <Button size="sm" class="btn sm tlall" disabled={loading} onClick={loadWhole}>
               {loading ? "Loading…" : "Load the full output"}
-            </button>
+            </Button>
           )}
           {out.hidden > 0 && (
-            <button type="button" class="btn sm tlall" onClick={() => setAll(true)}>
+            <Button size="sm" class="btn sm tlall" onClick={() => setAll(true)}>
               Show all ({out.hidden.toLocaleString()} more lines)
-            </button>
+            </Button>
           )}
         </>
       ) : (

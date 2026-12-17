@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { diffComments, location, parseComments, type DiffComment } from "./diff-comments.ts";
 import { BottomSheet } from "./motion-ui.tsx";
 import { mod } from "./modkey.ts";
+import { Button } from "./ui/index.ts";
 
 /** The pending comments of one thread, kept in the drafts store; every view of the thread sees the same list. */
 export function useDiffComments(threadId: string): [DiffComment[], (list: DiffComment[]) => void] {
@@ -64,12 +65,12 @@ export function CommentBox({ where, phone, initial, onSave, onCancel, onSaveAndS
       />
       <div class="dcm-acts">
         {!phone && <span class="hint">{mod("⏎")} add and send</span>}
-        <button class="btn" onClick={onCancel}>
+        <Button class="btn" onClick={onCancel}>
           Cancel
-        </button>
-        <button class="btn p" disabled={!ok} onClick={() => onSave(text.trim())}>
+        </Button>
+        <Button variant="primary" class="btn p" disabled={!ok} onClick={() => onSave(text.trim())}>
           {initial ? "Save" : "Add comment"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -88,12 +89,12 @@ export function PendingComment({ c, onEdit, onDelete }: { c: DiffComment; onEdit
     <div class="dcm-pend">
       <div class="dcm-ph">
         <Where where={location(c)} />
-        <button class="btn dcm-sm" onClick={onEdit}>
+        <Button size="xs" class="btn dcm-sm" onClick={onEdit}>
           Edit
-        </button>
-        <button class="btn dcm-sm" onClick={onDelete} aria-label={`Delete the comment on ${location(c)}`}>
+        </Button>
+        <Button size="xs" class="btn dcm-sm" onClick={onDelete} aria-label={`Delete the comment on ${location(c)}`}>
           Delete
-        </button>
+        </Button>
       </div>
       <div class="dcm-text">{c.text}</div>
     </div>
@@ -109,12 +110,12 @@ export function CommentBar({ count, sendOff, sending, onSend, onDiscard }: { cou
       <span class="dcm-n tnum">
         {count} {count === 1 ? "comment" : "comments"} on the diff
       </span>
-      <button class="btn" onClick={onDiscard}>
+      <Button class="btn" onClick={onDiscard}>
         Discard
-      </button>
-      <button class="btn p" disabled={off !== null} title={off ?? "Send them to the agent as one message"} onClick={onSend}>
+      </Button>
+      <Button variant="primary" class="btn p" disabled={off !== null} title={off ?? "Send them to the agent as one message"} onClick={onSend}>
         {sending ? "Sending…" : "Send"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -127,12 +128,12 @@ export function PickBar({ where, onComment, onCancel }: { where: string; onComme
         <Where where={where} />
         <span class="dcm-hint">Tap another line for a range</span>
       </span>
-      <button class="btn" onClick={onCancel}>
+      <Button class="btn" onClick={onCancel}>
         Cancel
-      </button>
-      <button class="btn p" onClick={onComment}>
+      </Button>
+      <Button variant="primary" class="btn p" onClick={onComment}>
         Comment
-      </button>
+      </Button>
     </div>
   );
 }

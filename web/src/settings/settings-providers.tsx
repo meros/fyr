@@ -6,7 +6,7 @@ import { activeTabId, type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
 import { useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
-import { Disclosure } from "../ui/index.ts";
+import { Button, Disclosure } from "../ui/index.ts";
 import { groupLine, readOnlyNote } from "../host-settings.ts";
 import { quotaFor } from "../quota.ts";
 import { QuotaLine, useQuotas } from "../quota-ui.tsx";
@@ -156,8 +156,7 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
                 </>
               }
               end={
-                <button
-                  type="button"
+                <Button
                   class="btn"
                   disabled={env.readOnly || importing !== null}
                   onClick={async () => {
@@ -172,7 +171,7 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
                   }}
                 >
                   {importing === f.id ? "Importing…" : "Import"}
-                </button>
+                </Button>
               }
             />
           ))}
@@ -354,8 +353,8 @@ export function ProviderPage({
           desc={removeLine(p.threads)}
           error={rmErr}
           end={
-            <button
-              type="button"
+            <Button
+              variant="danger"
               class="btn danger"
               disabled={p.threads > 0 || removing || env.readOnly}
               onClick={async () => {
@@ -372,7 +371,7 @@ export function ProviderPage({
               }}
             >
               {removing ? "Removing…" : "Remove…"}
-            </button>
+            </Button>
           }
         />
       </Group>
@@ -431,9 +430,9 @@ function ProjectsSummaryGroup({
         error={err}
         end={
           limited ? (
-            <button type="button" class="btn sm" disabled={env.readOnly || clearing} onClick={() => void clearLimit()}>
+            <Button size="sm" class="btn sm" disabled={env.readOnly || clearing} onClick={() => void clearLimit()}>
               {clearing ? "Clearing…" : "Allow all"}
-            </button>
+            </Button>
           ) : undefined
         }
       />

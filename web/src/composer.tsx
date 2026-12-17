@@ -15,6 +15,7 @@ import { I } from "./phone-icons.tsx";
 import { answerTakesComposer, composerKey, composerPlaceholder, remainingAfterSend } from "./compose.ts";
 import { useCommandBusy } from "./commands.ts";
 import { mod } from "./modkey.ts";
+import { Button, cx } from "./ui/index.ts";
 
 export interface AnswerField {
   index: number;
@@ -206,18 +207,18 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
         {answer && !c.sendReason && <span class="hint">{mod("⏎")} queue</span>}
         {/* Stop stands beside Send while a run goes on: focused, Esc also stops the run. */}
         {t.running && (
-          <button class={`btn${c.stopping ? " busy" : ""}`} data-stop="" disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run"} onClick={() => onInterrupt("composer")}>
+          <Button class={cx("btn", c.stopping && "busy")} data-stop="" disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run"} onClick={() => onInterrupt("composer")}>
             {c.stopping ? "Stopping…" : "Stop"}
-          </button>
+          </Button>
         )}
         {answer ? (
-          <button class={`btn p${answer.busy ? " busy" : ""}`} disabled={!!answer.busy} aria-busy={answer.busy || undefined} title={answer.busy ? "Sending…" : "Answer (Enter)"} onClick={answer.submit}>
-            {answer.busy ? "Sending…" : <>Answer <kbd>⏎</kbd></>}
-          </button>
+          <Button variant="primary" class={cx("btn p", answer.busy && "busy")} kbd={!answer.busy ? "⏎" : undefined} disabled={!!answer.busy} aria-busy={answer.busy || undefined} title={answer.busy ? "Sending…" : "Answer (Enter)"} onClick={answer.submit}>
+            {answer.busy ? "Sending…" : "Answer"}
+          </Button>
         ) : (
-          <button class={`btn p${c.sending ? " busy" : ""}`} disabled={c.sendOff !== null} aria-busy={c.sending || undefined} title={c.sendOff ?? "Send (Enter)"} onClick={c.send}>
-            {c.sending ? "Sending…" : <>Send <kbd>⏎</kbd></>}
-          </button>
+          <Button variant="primary" class={cx("btn p", c.sending && "busy")} kbd={!c.sending ? "⏎" : undefined} disabled={c.sendOff !== null} aria-busy={c.sending || undefined} title={c.sendOff ?? "Send (Enter)"} onClick={c.send}>
+            {c.sending ? "Sending…" : "Send"}
+          </Button>
         )}
       </div>
     </div>

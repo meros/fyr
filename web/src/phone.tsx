@@ -592,7 +592,8 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
       )}
       {!decision && nextOffer && (
         <div class="m-abar">
-          <button
+          <Button
+            variant="primary"
             class="m-bt p"
             onClick={() => {
               setNextOffer(null);
@@ -601,7 +602,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
             }}
           >
             <span class="ell">Next: {nextOffer.title} ›</span>
-          </button>
+          </Button>
         </div>
       )}
       {/* V0.next-step-dock, Decision 0049 Pillar 4: required run request shares the collapsible docked ActionCard shell */}

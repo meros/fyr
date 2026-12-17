@@ -16,7 +16,7 @@ import {
 import { handoverPick, mappingLine, modelName } from "./model-choice.ts";
 import { EffortSelect, ModelSelect } from "./model-choice-ui.tsx";
 import { effortsFor } from "./providers.ts";
-import { NoticeBar } from "./ui/index.ts";
+import { Button, NoticeBar } from "./ui/index.ts";
 import { Modal } from "./dialogs.tsx";
 import { useApi } from "./api-context.ts";
 import { HostField, ProfilesContext, useHosts } from "./host-pick-ui.tsx";
@@ -295,13 +295,13 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
                 <span class={folder ? "mono ell" : "ell"} title={folder || undefined}>
                   {folder ? tildePath(folder) : SCRATCH_LABEL}
                 </span>
-                <button type="button" class="btn sm" onClick={() => void pickFolder()}>
+                <Button size="sm" class="btn sm" onClick={() => void pickFolder()}>
                   Change…
-                </button>
+                </Button>
                 {folder && (
-                  <button type="button" class="btn sm" onClick={useScratch}>
+                  <Button size="sm" class="btn sm" onClick={useScratch}>
                     Scratch folder
-                  </button>
+                  </Button>
                 )}
               </div>
               {folderReason && <span class="srcl">{folderReason}</span>}
@@ -359,13 +359,12 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
         </div>
       )}
       <div class={`df${p.phone ? " ho-ph" : ""}`}>
-        <button class="btn" onClick={p.onClose}>
-          Cancel{!p.phone && <kbd>Esc</kbd>}
-        </button>
-        <button class="btn p" disabled={busy || !!blocked || !!hostDown || !profile} onClick={() => void confirm()}>
+        <Button class="btn" kbd={!p.phone ? "Esc" : undefined} onClick={p.onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" class="btn p" kbd={!p.phone && !busy ? "⏎" : undefined} disabled={busy || !!blocked || !!hostDown || !profile} onClick={() => void confirm()}>
           {busy ? "Handing over…" : label}
-          {!p.phone && !busy && <kbd>⏎</kbd>}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -403,9 +402,9 @@ export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
           </>
         }
         actions={
-          <button type="button" class="btn sm" onClick={() => dir.openThread(targetRef)}>
+          <Button size="sm" class="btn sm" onClick={() => dir.openThread(targetRef)}>
             Open thread →
-          </button>
+          </Button>
         }
       />
     );
@@ -425,9 +424,9 @@ export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
         </>
       }
       actions={
-        <button type="button" class="btn sm" onClick={() => dir.openThread(sourceRef)}>
+        <Button size="sm" class="btn sm" onClick={() => dir.openThread(sourceRef)}>
           View source
-        </button>
+        </Button>
       }
     />
   );

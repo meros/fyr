@@ -5,6 +5,7 @@ import type { HostId } from "../hostid.ts";
 import { useFolderPick } from "../folder-picker.tsx";
 import { Group, Row, useSet } from "./settings-rows.tsx";
 import { createArgs, EMPTY_FORM, kindChoiceLabel, PI_PLANS, type ProviderForm } from "../providers.ts";
+import { Button } from "../ui/index.ts";
 
 /** Add provider (A5): today's fields and validation, as a page. */
 export function AddProvider(p: { /** slice 2b: the host the provider is added on, whose folders the picker reads */ host?: HostId; /** V0.settings-ia: what the form starts with, and each change of it: Settings keeps a form that was left by Esc or Back (in memory, while it is open), so the text is there on coming back */ draft?: ProviderForm; onDraft?(f: ProviderForm): void; onCancel(): void; onCreate(args: Record<string, unknown>): Promise<string | null> }) {
@@ -88,9 +89,9 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
               <span>Config folder</span>
               <div class="setkey">
                 <input value={f.configDir} onInput={set("configDir")} placeholder={f.kind === "agy-account" ? "~/.gemini-work" : f.kind === "pi-account" ? "~/.pi/agent-work" : "~/.claude-work"} disabled={env.readOnly} />
-                <button type="button" class="btn" disabled={env.readOnly} onClick={() => void picker.pick({ title: "Config folder", ...(p.host ? { host: p.host } : {}) }).then((d) => d && setF({ ...f, configDir: d }))}>
+                <Button class="btn" disabled={env.readOnly} onClick={() => void picker.pick({ title: "Config folder", ...(p.host ? { host: p.host } : {}) }).then((d) => d && setF({ ...f, configDir: d }))}>
                   Choose…
-                </button>
+                </Button>
               </div>
             </label>
             <span class="sr-d">Leave empty for {f.kind === "agy-account" ? "~/.gemini" : f.kind === "pi-account" ? "~/.pi/agent" : "~/.claude"}. Adding it opens its page; press Sign in there to run {f.kind === "agy-account" ? "agy" : f.kind === "pi-account" ? "pi" : "claude"}'s sign-in in this folder.</span>
@@ -127,12 +128,12 @@ export function AddProvider(p: { /** slice 2b: the host the provider is added on
         </div>
       )}
       <div class="sbar">
-        <button type="button" class="btn end" onClick={p.onCancel}>
+        <Button class="btn end" onClick={p.onCancel}>
           Cancel
-        </button>
-        <button type="button" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
+        </Button>
+        <Button variant="primary" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
           Add provider
-        </button>
+        </Button>
       </div>
     </>
   );

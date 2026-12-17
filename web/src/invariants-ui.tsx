@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { refreshLoad, useLoad } from "./load-ui.tsx";
 import { cardHead, cardWhen, fixState, invariantCards, linesLabel, type HostCard } from "./invariants.ts";
+import { Button } from "./ui/index.ts";
 
 /** The open cards of every host, drawn under the Needs you header; nothing when none is open. */
 export function InvariantCards({ phone, now, onOpen }: { phone: boolean; now: number; /** opens the fix thread */ onOpen?: (id: string) => void }) {
@@ -55,12 +56,12 @@ function InvariantCardView({ c, hosts, now, onOpen }: { c: HostCard; hosts: numb
         {err && <span class="err"> · {err}</span>}
       </div>
       <div class="invc-a">
-        <button type="button" class="btn p" disabled={busy || !fix.can} title={fix.note} onClick={() => void run("host.invariantFix")}>
+        <Button variant="primary" size="sm" class="btn p" disabled={busy || !fix.can} title={fix.note} onClick={() => void run("host.invariantFix")}>
           Fix it
-        </button>
-        <button type="button" class="btn" disabled={busy} title="Close the card; this invariant shows no card for a day" onClick={() => void run("host.invariantDismiss")}>
+        </Button>
+        <Button size="sm" class="btn" disabled={busy} title="Close the card; this invariant shows no card for a day" onClick={() => void run("host.invariantDismiss")}>
           Dismiss
-        </button>
+        </Button>
       </div>
     </div>
   );

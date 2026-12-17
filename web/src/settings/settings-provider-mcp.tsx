@@ -6,6 +6,7 @@ import { Group, Row, Skeleton, useSet } from "./settings-rows.tsx";
 import { loginActive, loginLine, type MCPForm, EMPTY_MCP_FORM, MCP_STATUS, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine, type ProviderDTO } from "../providers.ts";
 import { type Run } from "./settings-load.ts";
 import { SignInPanel } from "./settings-provider-login.tsx";
+import { Button } from "../ui/index.ts";
 
 /** V0.provider-mcp: the MCP servers the provider's CLI keeps, which every session on it starts with. One component for
  *  the desktop's dialog and the phone's screen (ProviderPage is both). The list health-checks every server, so it runs
@@ -93,18 +94,18 @@ export function McpGroup({ p, run, now }: { p: ProviderDTO; run: Run; now: numbe
             end={
               <>
                 {mcpCanSignIn(s) && (
-                  <button type="button" class="btn p" disabled={signing || env.readOnly} onClick={() => void act(s.name, "provider.mcpLogin", { name: s.name })}>
+                  <Button variant="primary" class="btn p" disabled={signing || env.readOnly} onClick={() => void act(s.name, "provider.mcpLogin", { name: s.name })}>
                     Sign in
-                  </button>
+                  </Button>
                 )}
                 {mcpCanSignOut(s) && (
-                  <button type="button" class="btn" disabled={signing || env.readOnly} onClick={() => void act(s.name, "provider.mcpLogout", { name: s.name })}>
+                  <Button class="btn" disabled={signing || env.readOnly} onClick={() => void act(s.name, "provider.mcpLogout", { name: s.name })}>
                     Sign out
-                  </button>
+                  </Button>
                 )}
                 {mcpRemovable(s) && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
                     class="btn danger"
                     disabled={env.readOnly}
                     onClick={async () => {
@@ -113,7 +114,7 @@ export function McpGroup({ p, run, now }: { p: ProviderDTO; run: Run; now: numbe
                     }}
                   >
                     Remove…
-                  </button>
+                  </Button>
                 )}
               </>
             }
@@ -131,9 +132,9 @@ export function McpGroup({ p, run, now }: { p: ProviderDTO; run: Run; now: numbe
           title="Add a server"
           desc="To the user config, so every session on this provider gets it."
           end={
-            <button type="button" class="btn" disabled={env.readOnly} onClick={() => setAdding(true)}>
+            <Button class="btn" disabled={env.readOnly} onClick={() => setAdding(true)}>
               Add server…
-            </button>
+            </Button>
           }
         />
       )}
@@ -206,12 +207,12 @@ function McpAddForm({ p, run, onDone }: { p: ProviderDTO; run: Run; onDone(): vo
         </div>
       )}
       <div class="setbar">
-        <button type="button" class="btn" onClick={onDone}>
+        <Button class="btn" onClick={onDone}>
           Cancel
-        </button>
-        <button type="button" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
+        </Button>
+        <Button variant="primary" class="btn p" disabled={busy || env.readOnly} onClick={() => void submit()}>
           Add server
-        </button>
+        </Button>
       </div>
     </div>
   );

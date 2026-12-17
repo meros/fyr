@@ -38,7 +38,6 @@
 .stp-h .sep{color:var(--ink-faint)}
 .stp-h .end{margin-left:auto;display:flex;gap:8px;align-items:center}
 .stp-lede{margin:-16px 0 0;font:var(--t-copy);color:var(--ink-muted);max-width:60ch}
-.stp-sub{margin:0 0 -12px;font:var(--t-subheading)}
 /* V0.settings-ia: a section of a long page (a host's): a heading over its groups; with a fold, one summary line */
 .ssec{display:flex;flex-direction:column;gap:16px;min-width:0}
 .ssec.shut{gap:0}
@@ -294,7 +293,6 @@ label.sr{cursor:pointer}
 .mcpadd select{align-self:flex-start}
 .setkey{display:flex;gap:8px;min-width:0}
 .setkey input{flex:1;min-width:0}
-.btn.danger{color:var(--signal-ink)}
 .set .pls.setpl{max-height:none;background:var(--raised)} /* the page scrolls, not the list (V0.58) */
 /* the project page */
 .qw-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -338,7 +336,6 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .ug-by:hover{color:var(--ink);background:var(--sunken)}
 .ug-by.on{background:var(--night);border-color:var(--night);color:var(--on-night)}
 .set.phone .ug-by{height:44px;font-size:var(--fs-14);padding:0 28px 0 12px} /* touch */
-.ug-big{font-size:var(--fs-20);font-weight:600;color:var(--ink)}
 
 /* Compact range + metric + filter toolbar */
 .ug-ctrl{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -440,24 +437,8 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 .ug-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;text-align:right;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ug-n{font-size:var(--fs-13);font-weight:600;color:var(--ink);max-width:100%;overflow-wrap:anywhere}
 .ug-sub{font-size:var(--fs-11);color:var(--ink-muted);max-width:100%;overflow-wrap:anywhere}
-.ug-host{color:var(--ink-muted)}
 @media (prefers-reduced-motion:reduce){.ug-qbar i,.ug-day i{transition:none}}
 
-/* V0.settings-ia: a host's page. The jump links under the tabs: the page's sections, each with a word only when it is
-   not fine; the word is in the count's colour only when this host's tab counts it (.hj.w), else muted. The same links
-   on the desktop and the phone. When they do not fit, the desktop wraps them to a second line, so none is cut; the
-   phone keeps one line that scrolls sideways under a fade (below), as its host tabs do: its links are 44 px high for
-   touch, and three lines of them would push the page down (flex:none for the reason given at .htabs). */
-.hjump{flex:none;display:flex;align-items:center;gap:2px 4px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;margin:-6px 0 -4px}
-.hjump::-webkit-scrollbar{display:none}
-.stx .hjump{flex-wrap:wrap;overflow:visible}
-.hj{flex:none;height:28px;padding:0 8px;border-radius:var(--ui-radius-s);font:var(--t-meta-strong);color:var(--harbour);white-space:nowrap}
-.hj:hover{background:var(--sunken)}
-.hj:focus-visible{outline:2px solid var(--harbour);outline-offset:-2px}
-.hj-w{font-weight:400;color:var(--ink-muted)}
-.hj.w .hj-w{color:var(--signal-ink)}
-.set.phone .hjump{margin:-4px 0 -4px}
-.set.phone .hj{height:44px;padding:0 10px;font-size:var(--fs-14)} /* touch */
 /* a caption inside a section, over the groups that belong together ("Running now", "Rules") */
 .ssec-cap{font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted);padding:0 2px;margin-bottom:-8px}
 .set.phone .ssec-cap{font-size:var(--fs-12)}
@@ -468,9 +449,9 @@ button.qli:hover:not(:disabled){background:var(--sunken)}
 /* The nav's line of state is one line on the desktop (the column is 236 px; a long line wrapped and made its row
    taller than the others); the whole line is the row's tooltip. The phone has the width and wraps. */
 .stx .stn-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
-/* The phone's host tabs and jump links scroll sideways: a fade at the right edge says there is more (the last tab was
+/* The phone's host tabs scroll sideways: a fade at the right edge says there is more (the last tab was
    cut with no sign). Phone only: on the desktop the strip fits or shows its neighbours whole. */
-.set.phone .htabs:not(.compact),.set.phone .hjump{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:24px}
+.set.phone .htabs:not(.compact){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:24px}
 .ug{display:flex;flex-direction:column;gap:16px;min-width:0} /* V0.settings-ia: its groups keep the pane's gap (their labels touched the box above) */
 
 /* Decision 0049 (Pillar 5.1): 4-tab Host and Project detail views, unified Fyr's own calls disclosure, embedded Setup checks */

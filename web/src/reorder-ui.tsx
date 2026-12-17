@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { dropIndex, edgeSpeed, move, moveLabel, shiftOf, slotOffset, stepOf } from "./reorder.ts";
 import { haptic } from "./native.ts";
 import { useSet } from "./settings/settings-rows.tsx";
+import { Button } from "./ui/index.ts";
 
 /** What a list does with a new order: save it. A string is why it did not save (the order goes back). */
 type OnMove = (next: string[], from: number, to: number) => Promise<string | null | void> | string | null | void;
@@ -267,16 +268,16 @@ export function MoveControls({ ro, i, name }: { ro: Reorder; i: number; name: st
 /** The phone's Reorder and Done, the same in every list. */
 export function ReorderButton({ on, set, class: cls }: { on: boolean; set(on: boolean): void; class?: string }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant={on ? "primary" : "default"}
       class={cls ?? (on ? "btn p reo" : "btn reo")}
-      aria-pressed={on}
+      pressed={on}
       onClick={(e) => {
         e.stopPropagation(); // a section header folds on a press; this button does not
         set(!on);
       }}
     >
       {on ? "Done" : "Reorder"}
-    </button>
+    </Button>
   );
 }

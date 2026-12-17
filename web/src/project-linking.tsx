@@ -8,6 +8,7 @@ import { useFolderPick } from "./folder-picker.tsx";
 import { HostChip, useHosts } from "./host-pick-ui.tsx";
 import { hostChip } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
+import { Button } from "./ui/index.ts";
 
 /** Decision 0034: what the project screen needs to show and change a project's links. */
 export interface ProjectLinking {
@@ -61,9 +62,9 @@ export function LinkRows({ project, linking, tabbed }: { project: Project; linki
                 title={chip ? <HostChip chip={chip} /> : m.host}
                 desc={`Also here: ${m.folder ? tildePath(m.folder) : "no folder"}`}
                 end={
-                  <button type="button" class="btn" onClick={() => linking.open(m.id!)}>
+                  <Button class="btn" onClick={() => linking.open(m.id!)}>
                     Open
-                  </button>
+                  </Button>
                 }
               />
             );
@@ -73,9 +74,9 @@ export function LinkRows({ project, linking, tabbed }: { project: Project; linki
           title="Unlink this host"
           desc="This host's project stands alone again, with its folder and threads."
           end={
-            <button type="button" class="btn" disabled={busy || env.readOnly} onClick={() => void run(() => linking.unlink(project.id!))}>
+            <Button class="btn" disabled={busy || env.readOnly} onClick={() => void run(() => linking.unlink(project.id!))}>
               Unlink
-            </button>
+            </Button>
           }
         />
       )}
@@ -95,9 +96,9 @@ export function LinkRows({ project, linking, tabbed }: { project: Project; linki
                   </option>
                 ))}
               </select>
-              <button type="button" class="btn" disabled={busy || env.readOnly || !chosen} onClick={() => void run(() => linking.link(chosen))}>
+              <Button class="btn" disabled={busy || env.readOnly || !chosen} onClick={() => void run(() => linking.link(chosen))}>
                 Link
-              </button>
+              </Button>
             </>
           }
         />
@@ -115,8 +116,7 @@ export function LinkRows({ project, linking, tabbed }: { project: Project; linki
                   <option value={h.id}>{h.name}</option>
                 ))}
               </select>
-              <button
-                type="button"
+              <Button
                 class="btn"
                 disabled={busy || env.readOnly}
                 onClick={async () => {
@@ -125,7 +125,7 @@ export function LinkRows({ project, linking, tabbed }: { project: Project; linki
                 }}
               >
                 Choose folder…
-              </button>
+              </Button>
             </>
           }
         />

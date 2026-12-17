@@ -10,6 +10,7 @@ import { useAsk } from "./confirm-ui.tsx";
 import { autoNotice, codeShow, deviceLine, devicesNeed, modeLine, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
 import { requireSignInAsk } from "./settings/settings-asks.ts";
 import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
+import { Button } from "./ui/index.ts";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
 
@@ -110,12 +111,12 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
               end={
                 <>
                   <span class="pst needs-login">Waiting</span>
-                  <button type="button" class="btn" disabled={ro || !you} onClick={() => void act("approve", { id: d.id })}>
+                  <Button class="btn" disabled={ro || !you} onClick={() => void act("approve", { id: d.id })}>
                     Allow
-                  </button>
-                  <button type="button" class="btn" disabled={ro || !you} onClick={() => void act("deny", { id: d.id })}>
+                  </Button>
+                  <Button class="btn" disabled={ro || !you} onClick={() => void act("deny", { id: d.id })}>
                     Deny
-                  </button>
+                  </Button>
                 </>
               }
             />
@@ -146,9 +147,9 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
               <span class="inl">
                 <input class="mono" type="text" aria-label="Code of the device to allow" autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="ABCD-1234" value={code} disabled={ro || !you} onInput={(e) => setCode(typedCode((e.target as HTMLInputElement).value))} />
               </span>
-              <button type="button" class="btn" disabled={ro || !you || code.length !== 8} onClick={() => void approve()}>
+              <Button class="btn" disabled={ro || !you || code.length !== 8} onClick={() => void approve()}>
                 Allow
-              </button>
+              </Button>
             </span>
           }
         />

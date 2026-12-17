@@ -6,6 +6,7 @@ import { Group, Row, SaveField, useSet } from "./settings-rows.tsx";
 import { keySetLine, loginActive, loginButton, loginLine, whereText, type LoginDTO, type ProviderDTO } from "../providers.ts";
 import { type Run } from "./settings-load.ts";
 import { clockTime } from "../format.ts";
+import { Button } from "../ui/index.ts";
 
 /** A Claude account's login: the login panel while one runs or is needed, else who is logged in; then its token. */
 export function LoginGroup({ p, run }: { p: ProviderDTO; run: Run }) {
@@ -26,16 +27,16 @@ export function LoginGroup({ p, run }: { p: ProviderDTO; run: Run }) {
           </Row>
         </>
       ) : p.status === "needs-login" ? (
-        <Row title="Not signed in" desc={p.need} error={err} end={lb && <button type="button" class="btn p" disabled={env.readOnly} onClick={() => void start()}>{lb}</button>} />
+        <Row title="Not signed in" desc={p.need} error={err} end={lb && <Button variant="primary" class="btn p" disabled={env.readOnly} onClick={() => void start()}>{lb}</Button>} />
       ) : (
         <Row
           title="Signed in"
           desc={<span class="mono">{whereText(p)}</span>}
           error={err}
           end={lb && (
-            <button type="button" class="btn" disabled={env.readOnly} onClick={() => void start()}>
+            <Button class="btn" disabled={env.readOnly} onClick={() => void start()}>
               {lb}
-            </button>
+            </Button>
           )}
         />
       )}
@@ -81,9 +82,9 @@ export function KeyRow({ p, run }: { p: ProviderDTO; run: Run }) {
             }}
           />
           {!missing && (
-            <button type="button" class="btn" onClick={() => (setOpen(false), setErr(null))}>
+            <Button class="btn" onClick={() => (setOpen(false), setErr(null))}>
               Cancel
-            </button>
+            </Button>
           )}
         </span>
         <span class="sr-d">Kept in a private file on this host. It is never shown again.</span>
@@ -94,9 +95,9 @@ export function KeyRow({ p, run }: { p: ProviderDTO; run: Run }) {
       title={what}
       desc={p.keySet ? keySetLine(p) : p.kind === "endpoint" ? "Not set." : "Not set. Optional: with a token this account needs no browser sign-in."}
       end={
-        <button type="button" class="btn" disabled={env.readOnly} onClick={() => setOpen(true)}>
+        <Button class="btn" disabled={env.readOnly} onClick={() => setOpen(true)}>
           {p.keySet ? "Replace…" : "Set…"}
-        </button>
+        </Button>
       }
     />
   );
@@ -137,7 +138,7 @@ export function SignInPanel({ l, line, field, placeholder, button, send, cancel,
       )}
       {active && l.url && (
         <>
-          <a class="btn p loginlink" href={l.url} target="_blank" rel="noopener noreferrer">
+          <a class="ui-btn primary btn p loginlink" href={l.url} target="_blank" rel="noopener noreferrer">
             Open the sign-in page
           </a>
           <label class="fld">
@@ -153,9 +154,9 @@ export function SignInPanel({ l, line, field, placeholder, button, send, cancel,
                 onInput={(e) => setCode((e.target as HTMLInputElement).value)}
                 onKeyDown={(e) => e.key === "Enter" && code.trim() && go()}
               />
-              <button type="button" class="btn" disabled={!code.trim() || l.state === "checking" || env.readOnly} onClick={go}>
+              <Button class="btn" disabled={!code.trim() || l.state === "checking" || env.readOnly} onClick={go}>
                 {button}
-              </button>
+              </Button>
             </div>
           </label>
         </>
@@ -164,15 +165,15 @@ export function SignInPanel({ l, line, field, placeholder, button, send, cancel,
         {active ? (
           <>
             <span class="setd">The sign-in ends at {clockTime(l.expires)}</span>
-            <button type="button" class="btn" disabled={env.readOnly} onClick={cancel}>
+            <Button class="btn" disabled={env.readOnly} onClick={cancel}>
               Cancel
-            </button>
+            </Button>
           </>
         ) : (
           (l.state === "failed" || l.state === "timeout" || l.state === "cancelled") && (
-            <button type="button" class="btn" disabled={env.readOnly} onClick={retry}>
+            <Button class="btn" disabled={env.readOnly} onClick={retry}>
               Try again
-            </button>
+            </Button>
           )
         )}
       </div>

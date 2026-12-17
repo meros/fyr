@@ -15,14 +15,6 @@
 .row1{display:grid;grid-template-columns:minmax(0,1fr)} /* V0.model-choice: one field across, as .row2 lays out two */
 .err{color:var(--signal-ink);font:var(--t-copy)}
 .lede{margin:0;font:var(--t-copy);color:var(--ink-muted)}
-.cands{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden}
-.cand{display:grid;grid-template-columns:18px minmax(0,1fr) auto;grid-template-rows:20px 16px;column-gap:10px;align-items:center;height:56px;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
-.cand:last-child{border-bottom:0}
-.cand:hover{background:var(--sunken)}
-.cand input{grid-row:1/3;margin:0}
-.cand .ct{font:var(--t-label);color:var(--ink)}
-.cand .age{font:var(--t-meta);color:var(--ink-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.cand .cm{grid-column:2/4;font:var(--t-mono);color:var(--ink-muted)}
 .menu{display:flex;flex-direction:column;padding:6px}
 .mi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;height:36px;padding:0 10px;border-radius:var(--ui-radius-s);font:var(--t-label)}
 .mi:hover{background:var(--sunken)}
@@ -48,8 +40,6 @@
   /* Dialogs reused on the phone open as bottom sheets. */
   .scrim{place-items:end stretch;padding:0}
   .dlg,.dlg.wide{width:100%;max-height:88dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
-  .btn{min-height:44px;height:auto}
-  .cand{height:60px}
   .dh .x{width:44px;height:44px}
   /* 16 px in fields, so iOS does not zoom on focus. */
   input,textarea,select{font-size:var(--fs-16)}
@@ -64,9 +54,8 @@
   .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 
-/* Agents strip (SPEC V0.16): one fixed-height row per task under the thread header. */
+/* Agents strip (SPEC V0.16): one fixed-height row per task inside ActivityBar. */
 .agents{flex:none;background:var(--raised);border-bottom:1px solid var(--line);padding:4px 12px;--knock:var(--raised)}
-.agsum{display:none}
 .agrows{max-height:146px;overflow-y:auto;scrollbar-width:thin}
 /* V0.subagent-timeline: a row opens its subagent's timeline under it; the strip grows to hold it */
 .agrows.deep{max-height:min(60dvh,560px)}
@@ -85,8 +74,6 @@
 .tkmore:hover{background:var(--surface)}
 @media (max-width:760px){
   .agents{padding:0 6px}
-  .agsum{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;font:var(--t-label);color:var(--ink-muted)}
-  .agsum .chev{margin-left:auto;flex:none}
   .agents:not(.open) .agrows{display:none}
   .tk{grid-template-columns:16px minmax(0,1fr) auto;height:44px}
   .tk .tka{display:none}
@@ -95,12 +82,7 @@
   .tkmore{height:44px;line-height:44px}
 }
 
-/* V0.agent-plan: the agent's own steps, one line until opened; the same on desktop and phone but for the touch height. */
-.stepstrip{flex:none;background:var(--raised);border-bottom:1px solid var(--line);padding:2px 12px;--knock:var(--raised)}
-.sst-sum{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 12px;font:var(--t-label);color:var(--ink-muted);border-radius:var(--ui-radius-s);text-align:left}
-.sst-sum:hover{background:var(--surface)}
-.sst-sum .ell{flex:1 1 auto;min-width:0}
-.sst-sum .chev{flex:none}
+/* V0.agent-plan: the agent's own steps inside ActivityBar. */
 .sst-bar{flex:none;width:56px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .sst-bar span{display:block;height:100%;background:var(--ink-muted)}
 .sst-rows{list-style:none;margin:0 0 4px;padding:0;max-height:200px;overflow-y:auto;scrollbar-width:thin}
@@ -108,14 +90,9 @@
 .sst-step.active{font:var(--t-label);color:var(--ink)}
 .sst-step.done .ell{text-decoration:line-through;text-decoration-color:var(--line)}
 @media (max-width:760px){
-  .stepstrip{padding:0 6px}
-  .sst-sum{height:44px}
   .sst-step{height:44px}
   .sst-bar{width:40px}
 }
-
-/* One-line rows: the title and the meta share the line, so a long title never hides the meta. */
-.back{display:none}
 
 /* Attachments (SPEC V0.18): chips while sending, chips and thumbnails in the log. */
 .att-strip{display:flex;gap:8px;overflow-x:auto;padding:0 0 8px;min-width:0;scrollbar-width:thin}
@@ -132,7 +109,6 @@
 .att-bar{position:absolute;left:0;bottom:0;height:2px;background:var(--harbour);transition:width .15s}
 .att-x{flex:none;width:28px;height:28px;border-radius:var(--ui-radius-s);font-size:var(--fs-16);line-height:28px;text-align:center;color:var(--ink-muted)}
 .att-x:hover{background:var(--sunken)}
-.btn.clip{width:30px;padding:0;justify-content:center;border-color:transparent;color:var(--ink-muted)}
 .cmp .btn.clip{align-self:center}
 .att-row{display:flex;gap:8px;align-items:flex-start;min-width:0}
 .att-row .att-strip{flex:1;min-width:0}
@@ -151,8 +127,7 @@
 .pv-h{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 6px 6px 12px;font:var(--t-label);color:var(--ink);min-width:0}
 .pv-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv-sz{flex:none;font:var(--t-mono-s);color:var(--ink-muted);font-variant-numeric:tabular-nums}
-.pv-open,.pv-more{flex:none;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-meta-strong);line-height:26px;color:var(--ink)}
-.pv-more{display:block;margin:6px 12px;}
+.pv-more{flex:none;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);font:var(--t-meta-strong);line-height:26px;color:var(--ink);display:block;margin:6px 12px}
 .pv-img{display:block;width:100%;padding:0;background:var(--sunken);cursor:zoom-in;line-height:0;text-align:center}
 .pv-img img{max-width:100%;max-height:360px;width:auto;height:auto;object-fit:contain;display:inline-block}
 .pv-frame{display:block;width:100%;border:0;border-top:1px solid var(--line);background:transparent;touch-action:pan-x pan-y}

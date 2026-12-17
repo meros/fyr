@@ -18,13 +18,13 @@ function QuotaHandover({ t, peers, onHandover }: { t: Thread; peers: number; onH
   const why = unavailableReason(t, "thread.handover");
   return (
     <span class="sys-acts">
-      <button type="button" class="btn" disabled={!!why} title={why ?? "Continue this thread on another provider"} onClick={() => onHandover(false)}>
+      <Button size="sm" class="btn" disabled={!!why} title={why ?? "Continue this thread on another provider"} onClick={() => onHandover(false)}>
         Hand over…
-      </button>
+      </Button>
       {peers > 0 && (
-        <button type="button" class="btn" disabled={!!why} title={why ?? `Move this thread and the ${peers} other${peers > 1 ? "s" : ""} waiting on this account to another provider`} onClick={() => onHandover(true)}>
+        <Button size="sm" class="btn" disabled={!!why} title={why ?? `Move this thread and the ${peers} other${peers > 1 ? "s" : ""} waiting on this account to another provider`} onClick={() => onHandover(true)}>
           Hand over all {peers + 1}…
-        </button>
+        </Button>
       )}
     </span>
   );
@@ -89,8 +89,7 @@ export function ComposerStatusBar({
           <span class="ell" title={primary.reason}>
             {primary.line}
           </span>
-          <button
-            type="button"
+          <Button
             class={phone ? "m-bt" : "btn"}
             disabled={!isAvailable(t, "thread.restart") || restarting}
             aria-busy={restarting || undefined}
@@ -98,7 +97,7 @@ export function ComposerStatusBar({
             onClick={onRestart}
           >
             {restarting ? "Restarting…" : "Restart agent"}
-          </button>
+          </Button>
         </div>
       );
     }

@@ -11,6 +11,7 @@ import { useApi } from "./api-context.ts";
 import { busiestShare, hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, type Quota } from "./quota.ts";
 import type { Card } from "./card.ts";
 import { CardView, HoverCard, useHover, type AnchorAt } from "./card-ui.tsx";
+import { Button } from "./ui/index.ts";
 
 const POLL_MS = 60_000;
 
@@ -186,26 +187,26 @@ export function QuotaWakeActions(p: {
     <div class="qwake">
       {opts.map((o) =>
         o.armedRule ? (
-          <button
+          <Button
             key={o.window}
-            type="button"
+            size="sm"
             class="btn sm"
             title={`Wakes when the ${o.window} window resets. Press to cancel.`}
             onClick={() => p.onCancelWake?.(o.armedRule!)}
           >
             Cancel {o.window} wake
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             key={o.window}
-            type="button"
+            size="sm"
             class="btn sm"
             disabled={!!o.disabledReason}
             title={o.disabledReason ?? `Continue this thread when the ${o.window} window resets${o.when ? ` (${o.when})` : ""}`}
             onClick={() => p.onWake(o.window)}
           >
             Wake when {o.window} resets{o.when ? ` (${o.when})` : ""}
-          </button>
+          </Button>
         ),
       )}
     </div>

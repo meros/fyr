@@ -49,27 +49,27 @@ test("the row states: four hues, the rest neutral", () => {
 // A colour that is always on stops meaning anything: load, CPU, quota and the Settings and Changes counts are neutral.
 const FAILED = [
   ".s-fail", ".crash", ".runmark.fail .rm", ".dbn.fail", ".dbn.fail .dbn-dot", ".dbn-b.dbn-now", ".chc.fail", ".chcond li.fail",
-  ".chsens", ".offrun.fail", ".bderr", ".chst.failed", ".bdtrain.fail", ".bdtrain.fail .bdtst", ".bdtdot.fail", ".bdtms.fail",
+  ".chsens", ".bderr", ".chst.failed", ".bdtrain.fail", ".bdtrain.fail .bdtst", ".bdtdot.fail", ".bdtms.fail",
   ".err", ".tk.failed .tkl", ".att-chip.error", ".att-chip.error .att-m", ".tlt.err,.tlerr", ".tlout.err", ".ql.fail .qlh", ".mst.fail .msth",
   ".snzy", ".pform input[aria-invalid=true]", ".sqerr", ".sys.stuck", ".runc.failed", ".runc-res.failed", ".g-short", ".lftb-b .err",
   ".st-k.failed", ".invc", ".invc-n .err", ".m-toast.err", ".m-chip.prc.fail", ".chip.prc.fail", ".tdst.fail", ".m-kvrow .tdst.fail", ".pbrun .warn", ".pbstate.bad::before",
   ".pbp.bad .pbp-n::before", ".pbp.bad", ".pbp.bad .pbp-w,.pbp.ask .pbp-w", ".rail .foot.offline i", ".pr.fail", ".hostf .srcl.hbad",
   ".sg-f.err", ".sr-d.err", ".sr-d .cwarn", ".sr.bad", ".note-err", ".hdot.warn", ".note.bad", ".seterr", ".tag.mcpst.failed",
-  ".hj.w .hj-w", ".sg-sum.bad", ".sg-rval.bad" /* V0.project-settings-summary: the row of a shut section, as .sg-sum */, ".fldfail", ".chg-empty.fail,.chg-note.fail", ".chg-ci.fail", ".chg-rr.dropped .chg-rk",
+  ".sg-sum.bad", ".sg-rval.bad" /* V0.project-settings-summary: the row of a shut section, as .sg-sum */, ".fldfail", ".chg-empty.fail,.chg-note.fail", ".chg-ci.fail", ".chg-rr.dropped .chg-rk",
   ".prv-swb.fail", ".prv-swb.on.fail", ".prv-status.fail", ".prv-status.fail .prv-st", ".prv-note.fail,.prv-sub.fail,.prv-empty.fail",
   ".prv-ck.fail .prv-ckn", ".prv-rv.changes_requested", ".al .err", ".sys.fail", ".toast.err", ".hq-err", ".tile:has(.s-fail)",
   ":is(.pr,.chip.pr,.m-chip.prc).fail", ".st-off .st-ch", ".st-down" /* the host cannot be reached */, ".bdqp.fail",
 ];
 /** a press that destroys or removes, and a diff's removed lines: red by convention, not a state */
 const DESTROYS = [
-  ".btn.bad", ".chpark:hover", ".btn.p.danger,.m-bt.p.danger", ".pbe .sbar .btn.pbrm:hover", ".danger-z .sg-c", ".btn.danger",
+  ".btn.bad", ".chpark:hover", ".danger-z .sg-c",
   ".hq-acts .btn.danger", ".chg", ".chg-st.deleted", ".chg-n .d", ".dl.del .sg", ".prv-size .d",
   ".mb-diff .r" /* V0.merge-brief: a removed line in a merge card's hunk */,
 ];
 const NEEDS_YOU = [
   ".s-ask", ".chneed", ".pbe-f" /* V0.project-settings-summary: what in a playbook entry waits for the owner */, ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-anchor-go", ".runc-anchor:hover" /* V0.one-decision: the line that points at a waiting Run card */, ".und-ic", ".tund",
-  ".rld-dot.und", ".undb", ".undb-b b", ".ql.und .qlh", ".m-bdg", ".m-ah:not(.ui-card-h)", ".m-ah b", ".m-dots i", ".m-dots i.on", ".ri.att .n", ".sti.att,.sti.att .stc",
-  ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge", ".ah:not(.ui-card-h),.m-ah:not(.ui-card-h)",
+  ".rld-dot.und", ".undb", ".undb-b b", ".ql.und .qlh", ".m-bdg", ".m-ah b", ".m-dots i", ".m-dots i.on", ".ri.att .n", ".sti.att,.sti.att .stc",
+  ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge",
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,
   ".st-cnt", ".st-cs b.s-ask,.st-nls.s-ask" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */, ".cu-ask .cu-k" /* the catch-up line of what a thread asks */,
   '.lamp-halo[data-lit="on"]' /* the logo's lamp while Your move is above zero */,

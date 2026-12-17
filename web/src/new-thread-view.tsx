@@ -23,7 +23,7 @@ import { useAsk } from "./confirm-ui.tsx";
 import { useGrow } from "./grow-ui.ts";
 import { useBackLayer } from "./back-layer.ts";
 import { DialogScrim } from "./motion-ui.tsx";
-import { AnchoredOverlay } from "./ui/index.ts";
+import { AnchoredOverlay, Button } from "./ui/index.ts";
 import { MHeader } from "./phone-header.tsx";
 import { I } from "./phone-icons.tsx";
 
@@ -172,9 +172,9 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
         <span class="ell" title={folder.cwd}>
           {fv.label}
         </span>
-        <button type="button" class="btn sm" onClick={() => void changeFolder()}>
+        <Button size="sm" class="btn sm" onClick={() => void changeFolder()}>
           Change…
-        </button>
+        </Button>
       </div>
       {folderNote(cur, folder) && <span class="srcl">{folderNote(cur, folder)}</span>}
     </div>
@@ -265,9 +265,9 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
 
   const missingButton = n.missing && (
     // Phone uses .btn (44 px touch target) vs desktop .btn.sm.
-    <button type="button" class={phone ? "btn" : "btn sm"} onClick={() => void n.addHere().then(toPrompt)}>
+    <Button size={phone ? undefined : "sm"} class={phone ? "btn" : "btn sm"} onClick={() => void n.addHere().then(toPrompt)}>
       Add {n.missing.name} on {n.hostName}…
-    </button>
+    </Button>
   );
 
   const moreBlock = (
@@ -359,9 +359,9 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
         </div>
         <div class="m-abar">
           <StartNote n={n} />
-          <button type="button" class="m-bt p" disabled={n.busy || !!n.block} onClick={() => void start()}>
+          <Button variant="primary" class="m-bt p" disabled={n.busy || !!n.block} onClick={() => void start()}>
             {n.startLabel}
-          </button>
+          </Button>
         </div>
         {projectOverlay}
       </div>
@@ -430,12 +430,12 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
         </div>
         <div class="df">
           <StartNote n={n} />
-          <button type="button" class="btn" onClick={() => void close()}>
-            Close <kbd>Esc</kbd>
-          </button>
-          <button type="button" class="btn p" disabled={n.busy || !!n.block} onClick={() => void start()}>
-            {n.startLabel} <kbd>⏎</kbd>
-          </button>
+          <Button class="btn" kbd="Esc" onClick={() => void close()}>
+            Close
+          </Button>
+          <Button variant="primary" class="btn p" kbd="⏎" disabled={n.busy || !!n.block} onClick={() => void start()}>
+            {n.startLabel}
+          </Button>
         </div>
       </DialogScrim>
       {projectOverlay}

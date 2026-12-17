@@ -22,7 +22,7 @@ import { useAsk } from "../confirm-ui.tsx";
 import { removeHostAsk } from "./settings-asks.ts";
 import { useLoadRead } from "../load-ui.tsx";
 import { SetupPage } from "../setup-ui.tsx";
-import { CopyButton, Tabs } from "../ui/index.ts";
+import { Button, CopyButton, Tabs } from "../ui/index.ts";
 
 // ---- Hosts (V0.125, decision 0026 slice 1, Decision 0049 Pillar 5.1) ----
 
@@ -154,9 +154,9 @@ export function HostsReorderButton({ ui, n }: { ui: PageUi; n: number }) {
 /** Decision 0049 (Pillar 5.1): navigates to the dedicated `hosts/add` sub-page (replaces scroll-to-PeersPanel). */
 export function AddHostButton({ onAdd }: { onAdd(): void }) {
   return (
-    <button type="button" class="btn addh" data-sub="add" onClick={onAdd}>
+    <Button class="btn addh" data-sub="add" onClick={onAdd}>
       Add a host
-    </button>
+    </Button>
   );
 }
 
@@ -321,9 +321,9 @@ function HostMarkGroup({ h, api, part }: { h: HostInfo; api: SettingsProps["api"
         desc={!setupErr && !setup0?.error ? <>An agent on this host looks at it and fills in what you have not set.{!h.online ? " Needs the host online." : setup0 ? ` ${setup0.text}` : ""}</> : undefined}
         error={setupErr ?? (setup0?.error ? setup0.text : null)}
         end={
-          <button type="button" class="btn" disabled={off || !h.online} onClick={() => void setup()}>
+          <Button class="btn" disabled={off || !h.online} onClick={() => void setup()}>
             {own.setup ? "Run again" : "Run"}
-          </button>
+          </Button>
         }
       />
     </Group>
@@ -574,8 +574,8 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
                 desc="Ends its pairing forever: its link closes, and what it signed counts for nothing."
                 error={rmErr}
                 end={
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
                     class="btn danger"
                     disabled={env.readOnly}
                     onClick={async () => {
@@ -586,7 +586,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
                     }}
                   >
                     Remove…
-                  </button>
+                  </Button>
                 }
               />
             </Group>

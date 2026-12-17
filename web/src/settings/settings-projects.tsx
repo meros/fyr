@@ -14,6 +14,7 @@ import { archivedProjects, isArchived } from "../archived.ts";
 import { type AllSettings } from "./settings-load.ts";
 import { HostParts } from "./settings-providers.tsx";
 import { AutoMergeGroup } from "./settings-automerge.tsx";
+import { Button, cx } from "../ui/index.ts";
 
 // ---- Projects ----
 
@@ -50,9 +51,9 @@ function NewProjectButton({ ui, n, onNew }: { ui: PageUi; n: number; onNew(): vo
   return (
     <>
       {env.phone && ordered && n > 1 && !ui.q.trim() && !env.readOnly && <ReorderButton on={false} set={ui.setReordering} />}
-      <button type="button" class={`btn addp${ui.empty ? " p" : ""}`} disabled={env.readOnly} data-sub="new" onClick={onNew}>
+      <Button variant={ui.empty ? "primary" : "default"} class={cx("btn addp", ui.empty && "p")} disabled={env.readOnly} data-sub="new" onClick={onNew}>
         New project
-      </button>
+      </Button>
     </>
   );
 }
@@ -90,15 +91,15 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
           label="Groups"
           class="pgcard"
           end={
-            <button
-              type="button"
+            <Button
+              size="sm"
               class="btn sm"
               disabled={env.readOnly}
               data-sub="group/new"
               onClick={() => p.go({ page: "projects", sub: "group/new" })}
             >
               New group
-            </button>
+            </Button>
           }
         >
           {groups.length === 0 ? (

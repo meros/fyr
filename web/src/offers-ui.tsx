@@ -340,9 +340,9 @@ function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: MenuIte
   const btn = useRef<HTMLButtonElement>(null);
   return (
     <div class="tmenu mmenu">
-      <button ref={btn} type="button" class="btn mmenu-b" disabled={busy} aria-busy={busy || undefined} aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label} onClick={() => !busy && setOpen(true)}>
+      <Button ref={btn} class="btn mmenu-b" disabled={busy} aria-busy={busy || undefined} aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label} onClick={() => !busy && setOpen(true)}>
         ⋯
-      </button>
+      </Button>
       <AnchoredOverlay
         open={open}
         phone
