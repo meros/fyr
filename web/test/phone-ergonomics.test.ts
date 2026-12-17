@@ -8,10 +8,12 @@ import { join } from "node:path";
 const srcDir = new URL("../src/", import.meta.url).pathname;
 const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
 
-test("phone thread peek uses the thread's provider name instead of a hardcoded Claude prefix", () => {
+test("phone thread keeps tabs and scrollable body visible above collapsible docked ActionCard instead of .m-peekc stub", () => {
   const phone = read("phone.tsx");
+  assert.doesNotMatch(phone, /m-peekc/);
   assert.doesNotMatch(phone, /`Claude: \$\{t\.summary\}`/);
-  assert.match(phone, /threadProvider\(t, p\.profiles\)\.name/);
+  assert.match(phone, /<div class="m-tabs" role="tablist">/);
+  assert.match(phone, /<ThreadTabBody[\s\S]*?phone/);
 });
 
 test("phone scroll helpers respect reducedMotion and phone toast keys by timestamp", () => {

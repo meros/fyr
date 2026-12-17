@@ -1,29 +1,47 @@
-// The change list and the action buttons (SPEC 0.5 V0.59 (8), V0.60 (7)). One button bar for every holder: a
-// change, the thread, the live view (its page runs them through the bridge).
+// The change list and the action buttons (SPEC 0.5 V0.59 (8), V0.60 (7), Decision 0049 Pillar 4).
+// ChangeCard embeds ui/ActionRow for NeedLine & OfferBar, ui/StageTrack for playbook stages, and
+// SensitiveCallout + MergeBrief for the unified Merge confirmation flow.
 
 import { useRef, useState } from "preact/hooks";
-import { Fragment, type ComponentChildren } from "preact";
-import type { Change, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
+import { type ComponentChildren } from "preact";
+import type { Change, Decision, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
 import { targetLabel } from "./targets.ts";
 import { MenuRows, MoreMenu } from "./menu-ui.tsx";
 import type { MenuItem } from "./menu.ts";
-import { stageText, stageTrail, stagesOf, type StageStep } from "./playbook.ts";
+import { stageText, stageTrail, stagesOf, type StageStep as PlaybookStageStep } from "./playbook.ts";
 import { projectOf } from "./projects.ts";
 import { useDirectory } from "./project-ui.tsx";
 import { allowArgs, askYes, barOffers, stripMerge, canDone, canEnd, canPark, canRefresh, checkedText, declineArgs, doneArgs, doneText, openAndDone, endArgs, endChangeAsk, lastRun, needLook, offerDetail, offerLook, openConditions, parkArgs, parkedLine, phaseText, pressArgs, rail, shownOffers, unavailable } from "./offers.ts";
 import { press } from "./confirm.ts";
-import { headLabel, type MergeAsk } from "./pr.ts";
+import { findMergeDecision, headLabel, mergeMethod, type MergeAsk } from "./pr.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { autoMergeLine } from "./automerge.ts";
-import { changeSensitive, mergeAfterAsk, sensitiveLine } from "./sensitive.ts";
+import { changeSensitive, decisionDone, mergeAfterAsk } from "./sensitive.ts";
 import { ciStaleLine } from "./effects.ts";
 import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "./decline.ts";
-import { ChangeLine } from "./decline-ui.tsx";
-import { useMerge } from "./merge-ui.tsx";
+import { SensitiveCallout, useMerge } from "./merge-ui.tsx";
+import { MergeBrief } from "./merge-brief-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { AnchoredOverlay, Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, Disclosure, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
-import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
-import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
+import {
+  ActionRow,
+  AnchoredOverlay,
+  Badge,
+  Button,
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  CodeWell,
+  Disclosure,
+  IconButton,
+  StageTrack,
+  StatusDot,
+  cx,
+  type ActionButtonKind,
+  type ActionItem,
+  type StageStep,
+} from "./ui/index.ts";
+import { changeGitHubMerge } from "./workflow-scope.ts";
 import { clockTime } from "./format.ts";
 
 
@@ -31,23 +49,40 @@ type Run = (action: string, args?: Record<string, unknown>) => unknown;
 /** A command whose refusal the Merge dialog shows: resolves to the host's error, or null when the host took it. */
 type Send = (action: string, args?: Record<string, unknown>) => Promise<string | null>;
 
-/** V0.dialogs-review: what the Merge dialog asks about a change's merge. The method is the change's own here
- *  (`action.run` and `thread.answer` take none), so the dialog offers no choice of it. */
-const changeMerge = (c: Change | undefined, sha: string | undefined, run: () => Promise<string | null>): MergeAsk => ({ number: c?.pr?.number, title: c?.pr?.title ?? c?.title, repo: c?.pr?.repo, sha, sensitive: changeSensitive(c) || undefined, run });
+/** V0.dialogs-review, Decision 0049 Pillar 4: unified MergeAsk builder for a change's merge (carrying brief, done precondition,
+ *  and hostId when a matching merge decision exists). The method is the change's own here (`action.run` and `thread.answer`
+ *  take none), so the dialog offers no choice of it. */
+const changeMerge = (
+  c: Change | undefined,
+  sha: string | undefined,
+  run: () => Promise<string | null>,
+  opts?: { decision?: Decision; thread?: Pick<Thread, "id" | "hostId"> },
+): MergeAsk => {
+  const args = (opts?.decision?.effect?.args ?? {}) as Record<string, unknown>;
+  return {
+    number: c?.pr?.number,
+    title: c?.pr?.title ?? c?.title,
+    repo: c?.pr?.repo,
+    sha,
+    sensitive: changeSensitive(c) || undefined,
+    done: opts?.decision ? decisionDone(opts.decision) || undefined : undefined,
+    method: mergeMethod(args.method),
+    decision: opts?.decision,
+    hostId: opts?.thread?.hostId,
+    run,
+  };
+};
 
-function offerVariant(cls: string): ButtonVariant {
+function offerKind(cls: string): ActionButtonKind {
   if (cls.includes("bad")) return "danger";
   if (cls.includes("p")) return "primary";
   if (cls.includes("used")) return "ghost";
-  return "default";
+  return "secondary";
 }
 
-/** V0.101 (decision 0024 sections 5 and 9): why the change waits on the owner, inline on its card. An ask shows its
- *  answer (a merge ask bound to its head) and Not now, which declines it; Ready shows Merge bound to the head and Not
- *  now; a failure the agent stopped on shows Not now; a failure while the agent runs is muted, without the beam.
- *  V0.dialogs-review: its Merge is the card's one Merge button (offers.ts `stripMerge`): it carries the state of the
- *  merge it runs (running, failed), and a sensitive one asks in the Merge dialog, as every merge that asks. */
-function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
+/** V0.101 (decision 0024 sections 5 and 9), Decision 0049 Pillar 4: why the change waits on the owner, inline on its card,
+ *  powered by ui/ActionRow (unified primary/secondary/danger buttons, Merge on GitHub + Check now, and ChangeLine). */
+function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: Change; onRun: Run; send: Send; mergeDecision?: Decision; thread?: Pick<Thread, "id" | "hostId">; phone?: boolean }) {
   const n = c.need!;
   const look = needLook(n);
   const merge = stripMerge(c);
@@ -61,15 +96,24 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
   let yes: { label: string; title?: string; cls?: string; busy?: boolean; off?: string; run: () => unknown } | null = null;
   if (n.cause === "ask") {
     const args = allowArgs(n);
-    // V0.sensitive-pr: a sensitive merge asks first, with its reason.
-    const run = n.action === "pr.merge" ? () => mergeAfterAsk(changeMerge(c, n.head, () => send("thread.answer", args)), askMerge, () => (onRun("thread.answer", args), true)) : () => onRun("thread.answer", args);
+    // V0.sensitive-pr: a sensitive merge asks first, with its reason and brief in MergeDialog.
+    const run =
+      n.action === "pr.merge"
+        ? () => mergeAfterAsk(changeMerge(c, n.head, () => send("thread.answer", args), { decision: mergeDecision, thread }), askMerge, () => (onRun("thread.answer", args), true))
+        : () => onRun("thread.answer", args);
     yes = { ...askYes(n), run };
   } else if (n.cause === "ready" && merge && n.head) {
     const args = pressArgs(c.id, merge, n.head);
     const st = offerLook(merge, c.runs, hhmm);
     const off = unavailable(merge, c.runs, c) ?? undefined;
     // the mark says what the time after the label is: the merge ran then (✓), or failed (✕)
-    yes = { label: `${st.mark}${look.button}${st.word}`, cls: st.cls, busy: st.state === "running", off, run: () => mergeAfterAsk(changeMerge(c, n.head, () => send("action.run", args)), askMerge, () => (onRun("action.run", args), true)) };
+    yes = {
+      label: `${st.mark}${look.button}${st.word}`,
+      cls: st.cls,
+      busy: st.state === "running",
+      off,
+      run: () => mergeAfterAsk(changeMerge(c, n.head, () => send("action.run", args), { decision: mergeDecision, thread }), askMerge, () => (onRun("action.run", args), true)),
+    };
   }
   // V0.decline-reason: a merge ask's no is Not yet, or Change… with one line
   const [chg, setChg] = useState<string | null>(null);
@@ -77,64 +121,114 @@ function NeedLine({ c, onRun, send }: { c: Change; onRun: Run; send: Send }) {
   // V0.workflow-scope: Fyr cannot merge this PR; Merge on GitHub stands where Merge stood, with why
   const gh = (n.cause === "ask" && n.action === "pr.merge") || n.cause === "ready" ? changeGitHubMerge(c) : null;
   if (gh) yes = null;
-  // V0.github-merge-recheck: arm return-to-Fyr refresh on click, and offer Check now beside Merge on GitHub
-  const { checking, onOpenGitHub, onCheckNow } = useGitHubMergeRefresh(gh, (change) => onRun("change.refresh", { change }));
-  const yesVariant: ButtonVariant = yes?.cls?.includes("bad") ? "danger" : yes?.cls?.includes("used") ? "ghost" : "primary";
+
+  const actions: ActionItem[] = [];
+  if (yes) {
+    const yesAction = yes;
+    const yesKind: ActionButtonKind = yesAction.cls?.includes("bad") ? "danger" : yesAction.cls?.includes("used") ? "ghost" : "primary";
+    actions.push({
+      id: "yes",
+      kind: yesKind,
+      label: yesAction.label,
+      loading: yesAction.busy || busy === "yes",
+      disabled: !!yesAction.off,
+      class: cx("p", yesAction.cls && yesAction.cls !== " p" && yesAction.cls.trim()),
+      title: yesAction.off ?? yesAction.title,
+      onClick: () => runBusy("yes", yesAction.run),
+    });
+  }
+  if (n.cause === "ask") {
+    actions.push({
+      id: "decline",
+      kind: "secondary",
+      label: withReason ? NOT_YET : "Not now",
+      loading: busy === "decline",
+      class: "chdecl",
+      title: withReason ? NOT_YET_DESC : "Decline the ask",
+      onClick: () => runBusy("decline", () => onRun("thread.answer", declineArgs(n))),
+    });
+  }
+  if (withReason) {
+    actions.push({
+      id: "change",
+      kind: "secondary",
+      label: CHANGE,
+      class: cx("chdecl chchg", chg !== null && "on"),
+      title: CHANGE_DESC,
+      expanded: chg !== null,
+      onClick: () => setChg(chg === null ? "" : null),
+    });
+  }
+  if (canPark(c)) {
+    actions.push({
+      id: "park",
+      kind: "secondary",
+      label: "Not now",
+      loading: busy === "park",
+      class: "chpark",
+      title: "Out of Your move until the head changes",
+      onClick: () => runBusy("park", () => onRun("change.park", parkArgs(c))),
+    });
+  }
+
   return (
     <Callout inline tone={n.muted ? "neutral" : "beam"} role={n.muted ? "" : "status"} class={cx("chneed", n.cause, n.muted && "muted")}>
-      {look.beam && <StatusDot tone="beam" pulse={!n.muted} class="beamdot" />}
-      <span class="chnq">{look.line}</span>
-      {yes && (
-        <Button variant={yesVariant} size="sm" loading={yes.busy || busy === "yes"} class={cx("btn p sm", yes.cls && yes.cls !== " p" && yes.cls.trim())} title={yes.off ?? yes.title} disabled={!!yes.off || busy !== null} onClick={() => runBusy("yes", yes!.run)}>
-          {yes.label}
-        </Button>
-      )}
-      {gh && (
-        <a
-          class="ui-btn primary sm btn p sm ghm"
-          href={gh.url}
-          target="_blank"
-          rel="noreferrer"
-          title={gh.why}
-          onClick={onOpenGitHub}
-          onAuxClick={(e) => {
-            if (e.button === 1) onOpenGitHub();
-          }}
-        >
-          {GITHUB_MERGE}
-        </a>
-      )}
-      {gh && (
-        <Button size="sm" loading={checking} class="btn sm ghchk" data-action="check-github" title={GITHUB_CHECK_DESC} onClick={onCheckNow}>
-          {checking ? GITHUB_CHECKING : GITHUB_CHECK}
-        </Button>
-      )}
-      {gh && <span class="chnq ghwhy">{gh.why}</span>}
-      {n.cause === "ask" && (
-        <Button size="sm" loading={busy === "decline"} disabled={busy !== null} class="btn sm chdecl" title={withReason ? NOT_YET_DESC : "Decline the ask"} onClick={() => runBusy("decline", () => onRun("thread.answer", declineArgs(n)))}>
-          {withReason ? NOT_YET : "Not now"}
-        </Button>
-      )}
-      {withReason && (
-        <Button size="sm" disabled={busy !== null} class={cx("btn sm chdecl chchg", chg !== null && "on")} title={CHANGE_DESC} aria-expanded={chg !== null} onClick={() => setChg(chg === null ? "" : null)}>
-          {CHANGE}
-        </Button>
-      )}
-      {withReason && chg !== null && <ChangeLine class="chchgf" value={chg} busy={busy === "change"} onInput={setChg} onSend={() => runBusy("change", () => onRun("thread.answer", declineArgs(n, chg)))} onCancel={() => setChg(null)} />}
-      {canPark(c) && (
-        <Button size="sm" loading={busy === "park"} disabled={busy !== null} class="btn sm chpark" title="Out of Needs you until the head changes" onClick={() => runBusy("park", () => onRun("change.park", parkArgs(c)))}>
-          Not now
-        </Button>
-      )}
+      <ActionRow
+        inline
+        phone={phone}
+        busy={busy !== null}
+        leading={
+          <>
+            {look.beam && <StatusDot tone="beam" pulse={!n.muted} class="beamdot" />}
+            <span class="chnq">{look.line}</span>
+          </>
+        }
+        githubMerge={gh}
+        onRefresh={(change) => onRun("change.refresh", { change })}
+        actions={actions}
+        changeLine={
+          withReason && chg !== null
+            ? {
+                value: chg,
+                busy: busy === "change",
+                onInput: setChg,
+                onSend: () => runBusy("change", () => onRun("thread.answer", declineArgs(n, chg))),
+                onCancel: () => setChg(null),
+              }
+            : null
+        }
+      />
     </Callout>
   );
 }
 
-/** Buttons for the actions of one holder, primary first, with what each runs and the newest result. */
 /** V0.75 (1), #62: the hour:minute of a run, in the owner's own time. */
 const hhmm = (iso: string) => clockTime(iso);
 
-function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; offers?: Offer[]; runs?: OfferRun[]; change?: Change; cwd?: string; onRun: Run; send?: Send }) {
+/** Buttons for the actions of one holder, routed through ui/ActionRow with optional newest run output drawer. */
+function OfferBar({
+  on,
+  offers,
+  runs,
+  change,
+  cwd,
+  onRun,
+  send,
+  mergeDecision,
+  thread,
+  phone,
+}: {
+  on: string;
+  offers?: Offer[];
+  runs?: OfferRun[];
+  change?: Change;
+  cwd?: string;
+  onRun: Run;
+  send?: Send;
+  mergeDecision?: Decision;
+  thread?: Pick<Thread, "id" | "hostId">;
+  phone?: boolean;
+}) {
   // V0.dialogs-review: a merge the need strip already offers has no second button here; its newest output stays one
   // press away (the ▤ reads every shown offer's runs).
   const list = barOffers(change, offers);
@@ -152,40 +246,58 @@ function OfferBar({ on, offers, runs, change, cwd, onRun, send }: { on: string; 
     const p =
       o.run !== "fyr" || o.effect !== "pr.merge"
         ? press(on, o, cwd, ask, onRun, headOf(o))
-        : askMerge(changeMerge(change, headOf(o), send ? () => send("action.run", pressArgs(on, o, headOf(o))) : async () => (onRun("action.run", pressArgs(on, o, headOf(o))), null)));
+        : askMerge(
+            changeMerge(
+              change,
+              headOf(o),
+              send ? () => send("action.run", pressArgs(on, o, headOf(o))) : async () => (onRun("action.run", pressArgs(on, o, headOf(o))), null),
+              { decision: mergeDecision, thread },
+            ),
+          );
     void Promise.resolve(p).finally(() => setStarting((s) => (s === o.id ? null : s)));
   };
+
+  const actions: ActionItem[] = list.map((o) => {
+    const why = unavailable(o, runs, change);
+    // V0.75 (1), #62: a used action carries its result on the button and turns quiet; a failure keeps its weight.
+    const { state: st, last, cls, mark, word } = offerLook(o, runs, hhmm);
+    const title = st === "fresh" ? (why ?? offerDetail(o, cwd)) : `${offerDetail(o, cwd)} · the last run ${last?.running ? "is running" : last?.ok ? "succeeded" : "failed"}`;
+    return {
+      id: o.id,
+      kind: offerKind(cls),
+      label: `${mark}${headLabel(o.label, headOf(o))}${word}`,
+      loading: st === "running" || starting === o.id,
+      disabled: !!why,
+      class: cls.trim() || undefined,
+      title,
+      onClick: () => onPress(o),
+    };
+  });
+
   return (
     <div class="offers">
-      <div class="offb">
-        {list.map((o) => {
-          const why = unavailable(o, runs, change);
-          // V0.75 (1), #62: a used action carries its result on the button and turns quiet; a failure keeps its weight.
-          const { state: st, last, cls, mark, word } = offerLook(o, runs, hhmm);
-          const title = st === "fresh" ? (why ?? offerDetail(o, cwd)) : `${offerDetail(o, cwd)} · the last run ${last?.running ? "is running" : last?.ok ? "succeeded" : "failed"}`;
-          return (
-            <Button key={o.id} variant={offerVariant(cls)} size="sm" loading={st === "running" || starting === o.id} class={cx("btn sm", cls.trim())} disabled={!!why || starting !== null} title={title} onClick={() => onPress(o)}>
-              {mark}
-              {headLabel(o.label, headOf(o))}
-              {word}
-            </Button>
-          );
-        })}
-        {/* the newest run's output, one press away, on a control of its own: a button cannot hold a button */}
-        {withOut && (
-          <IconButton
-            size="xs"
-            variant={open === withOut.id ? "default" : "ghost"}
-            pressed={open === withOut.id}
-            aria-expanded={open === withOut.id}
-            label={`${withOut.label}: the last run's output`}
-            class={cx("offout-b", open === withOut.id && "on")}
-            onClick={() => setOpen(open === withOut.id ? null : withOut.id)}
-          >
-            ▤
-          </IconButton>
-        )}
-      </div>
+      <ActionRow
+        actions={actions}
+        busy={starting !== null}
+        phone={phone}
+        rowClass="offb"
+        trailing={
+          /* the newest run's output, one press away, on a control of its own: a button cannot hold a button */
+          withOut && (
+            <IconButton
+              size="xs"
+              variant={open === withOut.id ? "default" : "ghost"}
+              pressed={open === withOut.id}
+              aria-expanded={open === withOut.id}
+              label={`${withOut.label}: the last run's output`}
+              class={cx("offout-b", open === withOut.id && "on")}
+              onClick={() => setOpen(open === withOut.id ? null : withOut.id)}
+            >
+              ▤
+            </IconButton>
+          )
+        }
+      />
       {open !== null && <CodeWell class="offout">{lastRun(runs, open)?.output}</CodeWell>}
     </div>
   );
@@ -198,41 +310,25 @@ export function useViewAction(onRun: Run, cwd?: string) {
   return (o: Offer) => press("view", o, cwd, ask, onRun);
 }
 
-/** V0.project-playbook: where a merged change is among its project's stages: each one reached, failed or ahead, and
- *  a reached stage with an address is a link to it. `inline` is the done row's form, after why the change finished.
- *  The same on the desktop and the phone. */
-function StageTrail({ steps, inline }: { steps: StageStep[]; inline?: boolean }) {
+/** V0.project-playbook, Decision 0049 Pillar 4: playbook stage trail backed directly by ui/StageTrack. */
+function StageTrail({ steps, inline }: { steps: PlaybookStageStep[]; inline?: boolean }) {
   if (!steps.length) return null;
-  const items = steps.map((s, i) => {
-    const word = s.state === "reached" ? `on ${s.name}` : s.state === "failed" ? `${s.name} failed` : `${s.name} next`;
-    const uiState = s.state === "reached" ? "done" : s.state === "failed" ? "fail" : "pending";
-    return (
-      <Fragment key={s.name}>
-        {!inline && i > 0 && (
-          <span class="ui-stage-sep" aria-hidden="true">
-            →
-          </span>
-        )}
-        <span class={cx("ui-stage", uiState, "chst", s.state)}>
-          {s.url && s.state === "reached" ? (
-            <a href={s.url} target="_blank" rel="noreferrer">
-              {word}
-            </a>
-          ) : (
-            word
-          )}
-        </span>
-      </Fragment>
-    );
-  });
-  return inline ? (
-    <span class="chstages in" title={stageText(steps)}>
-      {items}
-    </span>
-  ) : (
-    <div class="ui-stages chstages" role="note" aria-label={`Stages: ${stageText(steps)}`}>
-      {items}
-    </div>
+  const trackSteps: StageStep[] = steps.map((s) => ({
+    id: s.name,
+    label: s.state === "reached" ? `on ${s.name}` : s.state === "failed" ? `${s.name} failed` : `${s.name} next`,
+    state: s.state === "reached" ? "done" : s.state === "failed" ? "fail" : "pending",
+    url: s.url,
+    class: cx("chst", s.state),
+  }));
+  return (
+    <StageTrack
+      steps={trackSteps}
+      inline={inline}
+      showMark={false}
+      class={inline ? undefined : "chstages"}
+      ariaLabel={inline ? undefined : `Stages: ${stageText(steps)}`}
+      title={inline ? stageText(steps) : undefined}
+    />
   );
 }
 
@@ -308,7 +404,28 @@ export function ChangeList({ t, onRun, phone }: { t: Thread; onRun: Run; phone?:
 
 /** One change: rail, conditions, targets, proof and its actions. `from` is a line above the title (the board names
  *  the thread there). */
-export function ChangeCard({ c, cwd, onRun, from, thread, stages, project, phone }: { c: Change; cwd?: string; onRun: Run; from?: ComponentChildren; /** the thread the change is of: its merge then reports the host's refusal in the Merge dialog */ thread?: Pick<Thread, "id" | "hostId">; /** V0.project-playbook: the stages of the change's project */ stages?: PlaybookEntry[]; /** V0.board-view: the change's project, so a repo target reads as its name */ project?: Pick<Project, "name" | "repo">; phone?: boolean }) {
+export function ChangeCard({
+  c,
+  cwd,
+  onRun,
+  from,
+  thread,
+  stages,
+  project,
+  phone,
+}: {
+  c: Change;
+  cwd?: string;
+  onRun: Run;
+  from?: ComponentChildren;
+  /** the thread the change is of: its merge reports host refusals and surfaces any open merge brief in MergeDialog */
+  thread?: Pick<Thread, "id" | "hostId"> & Partial<Pick<Thread, "decisions">>;
+  /** V0.project-playbook: the stages of the change's project */
+  stages?: PlaybookEntry[];
+  /** V0.board-view: the change's project, so a repo target reads as its name */
+  project?: Pick<Project, "name" | "repo">;
+  phone?: boolean;
+}) {
   const api = useApi();
   const send: Send = async (action, args) => {
     if (!thread) return (onRun(action, args), null);
@@ -323,6 +440,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project, phone
   const parked = parkedLine(c, hhmm);
   const [menuBusy, setMenuBusy] = useState(false);
   const [unparking, setUnparking] = useState(false);
+  const mergeDecision = findMergeDecision(thread?.decisions, { changeId: c.id, prUrl: c.pr?.url });
   // V0.72: the owner ends any change that has not ended, through Fyr's own confirmation.
   const end = async () => {
     const a = endChangeAsk(c);
@@ -392,25 +510,18 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project, phone
             ))}
           </ul>
         )}
-        {/* V0.board-view: one ink line with a lock: red is only for a failure. */}
-        {c.sensitive && (
-          <div role="note" class="chsens">
-            <svg class="chlock" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-            <span>{sensitiveLine(c.sensitive)}</span>
-          </div>
-        )}
+        {/* Decision 0049 Pillar 4: unified SensitiveCallout (Callout tone="err") across ActionCard, ChangeCard, PrView & MergeDialog. */}
+        <SensitiveCallout sensitive={c.sensitive} done={mergeDecision ? decisionDone(mergeDecision) || undefined : undefined} />
         {c.ciStale && (
           <Callout tone={c.need ? "beam" : "neutral"} role="note" class="chstale">
             {ciStaleLine(c.ciStale)}
           </Callout>
         )}
-        {c.need && <NeedLine c={c} onRun={onRun} send={send} />}
+        {mergeDecision && <MergeBrief d={mergeDecision} hostId={thread?.hostId} />}
+        {c.need && <NeedLine c={c} onRun={onRun} send={send} mergeDecision={mergeDecision} thread={thread} phone={phone} />}
         {autoMergeLine(c) && <div class="chauto setd">{autoMergeLine(c)}</div>}
         {parked && (
-          <div class="chparked setd" title="It comes back to Needs you when something on it changes">
+          <div class="chparked setd" title="It comes back to Your move when something on it changes">
             {parked}
             <Button
               variant="ghost"
@@ -444,7 +555,7 @@ export function ChangeCard({ c, cwd, onRun, from, thread, stages, project, phone
             )}
           </div>
         )}
-        <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} />
+        <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} mergeDecision={mergeDecision} thread={thread} phone={phone} />
         {c.done && <div class="chdonel setd">{doneText(c, hhmm)}</div>}
       </CardBody>
     </Card>

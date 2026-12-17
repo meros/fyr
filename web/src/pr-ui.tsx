@@ -5,12 +5,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import type { PullRequest, Thread } from "./types.ts";
-import { hasMultipleRepos, prChip, shortRepo, checkDuration, checksSection, chipStatus, fixCheckMessage, groupChecks, mergeStatus, passedLabel, reviewAskLabel, reviewMessage, reviewWord, threadsByFile, updatedLabel, type MergeMethod, type MergeStatus, type PrCheck, type PrDetail, type PrThread } from "./pr.ts";
+import { findMergeDecision, hasMultipleRepos, prChip, shortRepo, checkDuration, checksSection, chipStatus, fixCheckMessage, groupChecks, mergeStatus, passedLabel, reviewAskLabel, reviewMessage, reviewWord, threadsByFile, updatedLabel, type MergeMethod, type MergeStatus, type PrCheck, type PrDetail, type PrThread } from "./pr.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { relTime } from "./format.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { StateIcon } from "./icons.tsx";
-import { useMerge } from "./merge-ui.tsx";
+import { SensitiveCallout, useMerge } from "./merge-ui.tsx";
+import { MergeBrief } from "./merge-brief-ui.tsx";
+import { decisionDone } from "./sensitive.ts";
 import { SlideMark } from "./motion-ui.tsx";
 import { stepTabIndex } from "./host-tabs.ts";
 
@@ -157,8 +159,11 @@ export function PrView(p: PrViewProps) {
   const sendReason = unavailableReason(t, "thread.send");
   const title = d?.title || pr.title || t.title;
   const number = d?.number ?? pr.number;
-  // V0.sensitive-pr: the change's reason (the agent's, or the GitHub label), shown in red in the Merge dialog.
-  const sensitive = t.changes.find((c) => c.pr?.url === pr.url)?.sensitive ?? "";
+  // V0.sensitive-pr, Decision 0049 Pillar 4: unified SensitiveCallout, MergeBrief & MergeDialog confirmation across ActionCard, ChangeCard, PrView & MergeDialog.
+  const change = t.changes.find((c) => c.pr?.url === pr.url);
+  const sensitive = change?.sensitive ?? "";
+  const mergeDec = findMergeDecision(t.decisions, { changeId: change?.id, prUrl: pr.url });
+  const mergeDone = mergeDec ? decisionDone(mergeDec) || undefined : undefined;
 
   return (
     <div class={`prv${p.phone ? " ph" : ""}`}>
@@ -224,9 +229,32 @@ export function PrView(p: PrViewProps) {
         </button>
       </div>
 
+      {open && <SensitiveCallout sensitive={sensitive} done={mergeDone} />}
+      {open && mergeDec && <MergeBrief d={mergeDec} hostId={t.hostId} />}
+
       <div class="prv-acts">
         {open && (
-          <button class="btn p prv-merge" disabled={!!mergeReason} title={mergeReason ?? "Choose how to merge"} onClick={() => void askMerge({ number: d?.number ?? pr.number, title, repo: d?.repo ?? pr.repo ?? "", head: d?.head, base: d?.base, sha: head, sensitive, choose: true, run: (m) => merge(m ?? "squash", d?.number ?? pr.number) })}>
+          <button
+            class="btn p prv-merge"
+            disabled={!!mergeReason}
+            title={mergeReason ?? "Choose how to merge"}
+            onClick={() =>
+              void askMerge({
+                number: d?.number ?? pr.number,
+                title,
+                repo: d?.repo ?? pr.repo ?? "",
+                head: d?.head,
+                base: d?.base,
+                sha: head,
+                sensitive,
+                done: mergeDone,
+                decision: mergeDec,
+                hostId: t.hostId,
+                choose: true,
+                run: (m) => merge(m ?? "squash", d?.number ?? pr.number),
+              })
+            }
+          >
             Merge…
           </button>
         )}

@@ -14,6 +14,8 @@ export interface CardProps {
   "aria-labelledby"?: string;
   /** V0.no-interrupt-hardening: marks surfaces that hold owner work against background reload */
   "data-fyr-busy"?: string;
+  /** Decision 0049 Pillar 4: ActionCard semantic kind ("question" | "approval" | "merge" | "command") */
+  "data-action-kind"?: string;
   class?: string;
   onClick?: () => void;
   /** V0.one-decision: a decision card takes the focus on the owner's click or Tab, and Enter there */
@@ -32,6 +34,7 @@ export function Card({
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "data-fyr-busy": fyrBusy,
+  "data-action-kind": actionKind,
   class: className,
   onClick,
   tabIndex,
@@ -46,6 +49,7 @@ export function Card({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       data-fyr-busy={fyrBusy}
+      data-action-kind={actionKind}
       class={cx(
         "ui-card",
         tone !== "neutral" && `tone-${tone}`,

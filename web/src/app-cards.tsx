@@ -159,6 +159,8 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
           sha: typeof args.head === "string" ? args.head : undefined,
           sensitive: why,
           done: decisionDone(d) || undefined,
+          decision: d,
+          hostId: t?.hostId,
           run: async () => {
             if (!t) return "The thread is gone.";
             const r = await api.command(t.hostId, "thread.answer", id, allowArgs(d, ok));

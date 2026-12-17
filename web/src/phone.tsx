@@ -25,7 +25,6 @@ export { MHeader, type PhoneActions, type PhoneProps };
 import { MOCK_OK_HOLD } from "./api/contract.ts";
 import { currentDecision } from "./decode.ts";
 import { BrandMark } from "./icons.tsx";
-import { stateChip } from "./rows.ts";
 import { StateChip } from "./state-chip.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
@@ -56,7 +55,7 @@ import { SectionLens } from "./lens-ui.tsx";
 import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { arrive } from "./arrived.ts";
-import { offlineLine, threadProvider } from "./hosts.ts";
+import { offlineLine } from "./hosts.ts";
 import { ProjectPageEditor } from "./project-editor.tsx";
 import { Badge, Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
@@ -461,14 +460,15 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
   const t = p.t;
   const decision = currentDecision(t);
   const dock = dockRun(t);
-  // V0.no-interrupt (2): a question or approval that arrives while the owner writes a message comes folded, and the
-  // composer stays under it with the focus and the keyboard; one that is there when the thread opens comes open. Decided
-  // in the render the decision arrives in, so the field is never unmounted under the owner's fingers.
-  const key = `${t.id}/${decision?.id ?? ""}`;
+  const activeDockId = decision?.id ?? (dock && showsDecision(p.tab) ? `run:${dock.o.id}` : "");
+  // V0.no-interrupt (2): a question, approval or docked Run card that arrives while the owner writes a message comes
+  // folded, and the composer stays under it with the focus and the keyboard; one there when the thread opens comes open.
+  // Decided in the render the card arrives in, so the field is never unmounted under the owner's fingers.
+  const key = `${t.id}/${activeDockId}`;
   const [fold, setFold] = useState(() => ({ key, collapsed: false, held: false }));
   let cur = fold;
   if (fold.key !== key) {
-    const held = !!decision && fold.key.startsWith(`${t.id}/`) && writingIn(t.id);
+    const held = !!activeDockId && fold.key.startsWith(`${t.id}/`) && writingIn(t.id);
     cur = { key, collapsed: held, held };
     setFold(cur);
   }
@@ -479,7 +479,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
   useEffect(() => {
     setSelectedPr((prev) => resolveSelectedPr(prev, t.id, p.pr));
   }, [t.id, p.pr]);
-  const cardOpen = !!decision && !collapsed;
+  const cardOpen = !!activeDockId && !collapsed;
   const setTab = (tab: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
   const allPrs = threadPrs(t);
   const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : p.pr, t.pr?.url);
@@ -550,16 +550,15 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
             {offlineLine(t)}
           </div>
         )}
-        {!cardOpen && (
-          <div class="m-tabs" role="tablist">
-            <SlideMark under at={p.tab} />
-            {threadTabs(t).map((k) => (
-              <button key={k} class={p.tab === k ? "on" : ""} role="tab" aria-selected={p.tab === k} onClick={() => setTab(k)}>
-                {tabLabel(t, k)}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Decision 0049 Pillar 4: keep thread tabs and conversation/PR scrollable above the collapsible docked ActionCard. */}
+        <div class="m-tabs" role="tablist">
+          <SlideMark under at={p.tab} />
+          {threadTabs(t).map((k) => (
+            <button key={k} class={p.tab === k ? "on" : ""} role="tab" aria-selected={p.tab === k} onClick={() => setTab(k)}>
+              {tabLabel(t, k)}
+            </button>
+          ))}
+        </div>
       </div>
       <ThreadNoticeSlot
         phone
@@ -580,32 +579,28 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
             : null
         }
       />
-      {!cardOpen && <ActivityBar key={t.id} steps={t.plan} tasks={t.tasks} running={t.running} now={p.now} events={p.open.events} cwd={t.cwd} />}
-      {cardOpen ? (
-        <div class="m-peekc ell">{t.summary ? `${threadProvider(t, p.profiles).name}: ${t.summary}` : `${stateChip(t).word} · ${t.project}`}</div>
-      ) : (
-        <ThreadTabBody
-          phone
-          t={t}
-          tab={p.tab}
-          setTab={setTab}
-          prs={allPrs}
-          activePr={activePr}
-          onSelectPr={(url) => setSelectedPr({ id: t.id, url })}
-          events={p.open.events}
-          now={p.now}
-          onAtEnd={p.open.onAtEnd}
-          onEarlier={p.open.onEarlier}
-          // V0.settle-request: settle, archive and snoozeUntilWait leave the open thread on phone as on desktop (U8)
-          run={(a, args) => {
-            if (a === "thread.settle") return p.actions.settle([t.id]);
-            if (a === "thread.archive") return p.actions.archive([t.id]);
-            if (a === "thread.snoozeUntilWait") return p.actions.snooze({ action: "thread.snoozeUntilWait", ids: [t.id], args: { rule: String(args?.rule) } });
-            return p.commands.run(a, [t.id], args);
-          }}
-          send={(args) => p.commands.send(t.id, args)}
-        />
-      )}
+      <ActivityBar key={t.id} steps={t.plan} tasks={t.tasks} running={t.running} now={p.now} events={p.open.events} cwd={t.cwd} />
+      <ThreadTabBody
+        phone
+        t={t}
+        tab={p.tab}
+        setTab={setTab}
+        prs={allPrs}
+        activePr={activePr}
+        onSelectPr={(url) => setSelectedPr({ id: t.id, url })}
+        events={p.open.events}
+        now={p.now}
+        onAtEnd={p.open.onAtEnd}
+        onEarlier={p.open.onEarlier}
+        // V0.settle-request: settle, archive and snoozeUntilWait leave the open thread on phone as on desktop (U8)
+        run={(a, args) => {
+          if (a === "thread.settle") return p.actions.settle([t.id]);
+          if (a === "thread.archive") return p.actions.archive([t.id]);
+          if (a === "thread.snoozeUntilWait") return p.actions.snooze({ action: "thread.snoozeUntilWait", ids: [t.id], args: { rule: String(args?.rule) } });
+          return p.commands.run(a, [t.id], args);
+        }}
+        send={(args) => p.commands.send(t.id, args)}
+      />
       {decision && decision.kind === "ask" && p.open.card && p.open.card.decisionId === decision.id && (
         <MAsk d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} />
       )}
@@ -626,8 +621,20 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           </button>
         </div>
       )}
-      {/* V0.next-step-dock: a run request waits in the dock above the composer, as on the desktop (DockRun) */}
-      {!decision && dock && showsDecision(p.tab) && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={(a, args) => void p.commands.run(a, [t.id], args)} onShow={(id) => showCard(id, p.tab, setTab)} />}
+      {/* V0.next-step-dock, Decision 0049 Pillar 4: required run request shares the collapsible docked ActionCard shell */}
+      {!decision && dock && showsDecision(p.tab) && (
+        <DockRun
+          phone
+          o={dock.o}
+          t={t}
+          host={t.host || undefined}
+          more={dock.waiting - 1}
+          collapsed={collapsed}
+          onCollapse={() => setCollapsed(!collapsed)}
+          onRun={(a, args) => void p.commands.run(a, [t.id], args)}
+          onShow={(id) => showCard(id, p.tab, setTab)}
+        />
+      )}
       {(!decision || (collapsed && cur.held)) && !nextOffer && (
         <PhoneComposer
           key={t.id}

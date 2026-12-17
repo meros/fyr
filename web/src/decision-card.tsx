@@ -1,20 +1,20 @@
-// The docked decision card (V0.27, V0.readable-approvals): effect and approval bodies, the question card.
+// The docked decision card (V0.27, V0.readable-approvals, Decision 0049 Pillar 4):
+// built on ui/ActionCard, ui/ActionRow, ui/OptionGrid, and SensitiveCallout.
 import { approvalView } from "./approval-view.ts";
 import type { RuleOfferText } from "./approval.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
-import { doneLine, sensitiveLine } from "./sensitive.ts";
-import { ChangeLine } from "./decline-ui.tsx";
 import { useContext, useRef, useState } from "preact/hooks";
 import { CardView, HoverCard, useHover } from "./card-ui.tsx";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Disclosure, Kbd, cx } from "./ui/index.ts";
+import { ActionCard, Badge, Button, Callout, CodeWell, Disclosure, Kbd, OptionGrid, RuleOfferBox, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
 import { cardKeys, DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
 import { MergeBrief } from "./merge-brief-ui.tsx";
+import { SensitiveCallout } from "./merge-ui.tsx";
 
 
 interface CardProps {
@@ -49,7 +49,6 @@ function asker(d: Decision): string {
   return d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread";
 }
 
-/** One sentence for an effect decision (V0.27), for rows and previews. */
 /** The plain body of an effect card (V0.27): reason, what happens, details behind a toggle. V0.merge-brief: a merge
  *  ask shows its brief (what Fyr knows, what the agent says) first; with a brief, what Fyr does on Merge moves into
  *  Details, so a low-risk card is one line over its buttons. */
@@ -57,12 +56,7 @@ export function EffectBody({ d, x, cls = "", hostId }: { d: Decision; x: EffectT
   const briefed = !!d.effect?.brief;
   return (
     <div class={cx("eff", cls)}>
-      {x.sensitive && (
-        <Callout tone="err" role="note" class="chsens">
-          {sensitiveLine(x.sensitive)}
-          {x.done && <span class="chdone">{doneLine(x.done)}</span>}
-        </Callout>
-      )}
+      <SensitiveCallout sensitive={x.sensitive} done={x.done} />
       {x.ciStale && (
         <Callout tone="beam" role="note" class="chstale">
           {ciStaleLine(x.ciStale)}
@@ -147,42 +141,8 @@ export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host
   );
 }
 
-/** V0.approval-rule-suggest: after the owner allowed one command shape five times in a row, the line Fyr would add to
- *  the project's approval rules, beside the approval on desktop and phone alike. Nothing changes until a press: Add rule
- *  appends the line, Not this stops the offer for that shape; the approval still waits for Allow or Deny. It appears
- *  only inside the card the owner already has and never takes the focus (V0.no-interrupt). */
-export function RuleOffer({ offer, onRule, phone }: { offer: RuleOfferText; onRule(key: string, accept: boolean): unknown; phone?: boolean }) {
-  const [busy, setBusy] = useState<{ key: string; accept: boolean } | null>(null);
-  const pending = busy && busy.key === offer.key ? busy : null;
-  const press = async (accept: boolean) => {
-    if (pending) return;
-    setBusy({ key: offer.key, accept });
-    try {
-      await onRule(offer.key, accept);
-    } finally {
-      setBusy(null);
-    }
-  };
-  // Touch size on the phone (no hover, a thumb): its buttons are the phone's 44 px ones.
-  const size = phone ? "md" : "xs";
-  return (
-    <div class={cx("rule-offer", phone && "m-rule-offer")} role="group" aria-label="Suggested approval rule">
-      <div class="ro-head">
-        You allowed <code>{offer.words}</code>
-        {offer.outside ? " outside the sandbox" : ""} {offer.allows} times in a row. Add this line to the project's approval rules?
-      </div>
-      <CodeWell class="ro-line">{offer.rule}</CodeWell>
-      <div class="ro-acts">
-        <Button size={size} variant="default" loading={pending?.accept === true} disabled={!!pending} onClick={() => void press(true)}>
-          Add rule
-        </Button>
-        <Button size={size} variant="ghost" loading={pending?.accept === false} disabled={!!pending} onClick={() => void press(false)}>
-          Not this
-        </Button>
-      </div>
-    </div>
-  );
-}
+/** Re-export RuleOfferBox as RuleOffer for callers that render a standalone approval rule offer. */
+export { RuleOfferBox as RuleOffer };
 
 export function DecisionCard(p: CardProps) {
   const { d } = p;
@@ -193,6 +153,7 @@ export function DecisionCard(p: CardProps) {
   if (d.kind === "ask") return p.card && p.card.decisionId === d.id ? <AskCard {...p} card={p.card} /> : null;
   const v = approvalView(d, { cwd: p.cwd, host: p.host, changes: p.changes }, p.pr);
   const { approval: a, effect: x } = v;
+  const kind = x?.details.action === "pr.merge" ? "merge" : "approval";
   // V0.one-decision: one head line ("Merge #4170 · CI green · approved"), the choices as one row of buttons, the
   // default the night primary; Enter takes it only while the owner has put the focus on the card.
   const choices = decisionChoices(v);
@@ -204,27 +165,45 @@ export function DecisionCard(p: CardProps) {
     else setChg(change ? null : { id: d.id, text: "" });
   };
   return (
-    <Card as="div" tone="beam" elevation="float" class="ask dcard" aria-label={decisionHead(v, p.pr)} data-fyr-busy={change ? "" : undefined} {...cardKeys(choices, choose)}>
-      <CardHeader raw class="ah">
-        <StateIcon state="asking" size={14} />
-        <DecisionHead text={decisionHead(v, p.pr)} />
-        {p.more > 0 && (
-          <Badge tone="beam" variant="soft" class="ml">
-            +{p.more} more
-          </Badge>
-        )}
-      </CardHeader>
-      <CardBody class="ab">
-        {lead && <div class="q">{lead}</div>}
-        <div class="payload">
-          {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
-          {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
-        </div>
-        {a && p.offer && p.onRule && <RuleOffer offer={p.offer} onRule={p.onRule} />}
-        <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} busy={busy} onChoose={choose} onRefresh={p.onRefresh} />
-        {change && <ChangeLine value={change.text} busy={busy} onInput={(text) => setChg({ id: d.id, text })} onSend={() => !busy && change.text.trim() && p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
-      </CardBody>
-    </Card>
+    <ActionCard
+      kind={kind}
+      docked
+      more={p.more}
+      class="ask dcard"
+      headerClass="ah"
+      bodyClass="ab"
+      aria-label={decisionHead(v, p.pr)}
+      data-fyr-busy={change ? "" : undefined}
+      icon={<StateIcon state="asking" size={14} />}
+      header={<DecisionHead text={decisionHead(v, p.pr)} />}
+      lead={lead ? <div class="q">{lead}</div> : undefined}
+      {...cardKeys(choices, choose)}
+    >
+      <div class="payload">
+        {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
+        {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
+      </div>
+      <DecisionActions
+        choices={choices}
+        github={v.github}
+        open={change ? "change" : null}
+        busy={busy}
+        ruleOffer={a && p.offer && p.onRule ? { offer: p.offer, onRule: p.onRule } : null}
+        changeLine={
+          change
+            ? {
+                value: change.text,
+                busy,
+                onInput: (text) => setChg({ id: d.id, text }),
+                onSend: () => !busy && change.text.trim() && p.onAllow(d, false, change.text),
+                onCancel: () => setChg(null),
+              }
+            : null
+        }
+        onChoose={choose}
+        onRefresh={p.onRefresh}
+      />
+    </ActionCard>
   );
 }
 
@@ -297,72 +276,82 @@ function AskCard(p: CardProps & { card: CardState }) {
   };
   const primaryAct = st.act === "submit" || st.act === "cancel";
   return (
-    <Card as="div" tone="beam" elevation="float" class="ask" data-fyr-busy="">
-      <CardHeader raw class="ah">
-        <StateIcon state="asking" size={14} />
-        {qs.length > 1 ? (
-          <button type="button" class="qn" disabled={busy} onClick={() => p.onCard((cs) => goTo(cs, d, (cs.index + 1) % qs.length))} title="Next question (Tab)">
-            Question {card.index + 1} of {qs.length}
-          </button>
-        ) : (
-          <b class="qn">
-            Question {card.index + 1} of {qs.length}
-          </b>
-        )}
-        <span class="ell">{asker(d)}</span>
-        {(p.more > 0 || qs.length > 1) && (
-          <span class="ml">
-            {p.more > 0 && `+${p.more} more${qs.length > 1 ? " · " : ""}`}
-            {qs.length > 1 && (
-              <>
-                <Kbd>Tab</Kbd> next question
-              </>
-            )}
-          </span>
-        )}
-        <Button variant="ghost" size="xs" class="ahx" loading={busy && actBusy === "cancel"} disabled={busy} title="Cancel the question without answering it (⇧Esc)" onClick={cancel}>
-          {busy && actBusy === "cancel" ? "Cancelling…" : "Cancel"}
-        </Button>
-      </CardHeader>
-      <CardBody class="ab">
-        <div class="q">{q.question}</div>
-        {/* V0.composer-focus-reach (3): the options are a radio group (checkboxes for multi-select), as the phone's are */}
-        <div class="ui-opt-grid grid4" role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question}>
-          {q.options.map((o, i) => {
-            // V0.one-decision: the option the agent suggests says so, in a small mark beside its label
-            const look = optionLook(o);
-            return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => p.onCard((cs) => pick(cs, d, i))} />;
-          })}
-          <button
-            type="button"
-            class={cx("ui-opt op", !!other && "on")}
-            role={q.multiSelect ? "checkbox" : "radio"}
-            aria-checked={!!other}
-            disabled={busy}
-            onClick={() => (p.onCard(openOther), setTimeout(() => document.getElementById("composer")?.focus(), 0))}
-            title="Answer in your own words in the field below (0)"
-          >
-            <span class="a ell">Other…</span>
-            <Kbd>0</Kbd>
-            <span class="d">{other ?? ""}</span>
-          </button>
-        </div>
-      </CardBody>
-      <CardFooter class="askf">
-        <span class="askp">{progressText(st)}</span>
-        {card.index > 0 && (
-          <Button variant="ghost" size="sm" class="askb" disabled={busy} title="Previous question (⇧Tab or ←)" onClick={() => p.onCard((cs) => back(cs, d))}>
-            ‹ Back
+    <ActionCard
+      kind="question"
+      docked
+      more={p.more}
+      hideMoreBadge={qs.length > 1}
+      class="ask" data-fyr-busy=""
+      headerClass="ah"
+      bodyClass="ab"
+      footerClass="askf"
+      icon={<StateIcon state="asking" size={14} />}
+      header={
+        <>
+          {qs.length > 1 ? (
+            <button type="button" class="qn" disabled={busy} onClick={() => p.onCard((cs) => goTo(cs, d, (cs.index + 1) % qs.length))} title="Next question (Tab)">
+              Question {card.index + 1} of {qs.length}
+            </button>
+          ) : (
+            <b class="qn">
+              Question {card.index + 1} of {qs.length}
+            </b>
+          )}
+          <span class="ell">{asker(d)}</span>
+        </>
+      }
+      headerEnd={
+        <>
+          {qs.length > 1 && (
+            <span class="ml">
+              {p.more > 0 && `+${p.more} more · `}
+              <Kbd>Tab</Kbd> next question
+            </span>
+          )}
+          <Button variant="ghost" size="xs" class="ahx" loading={busy && actBusy === "cancel"} disabled={busy} title="Cancel the question without answering it (⇧Esc)" onClick={cancel}>
+            {busy && actBusy === "cancel" ? "Cancelling…" : "Cancel"}
           </Button>
-        )}
-        <Button variant="ghost" size="sm" pressed={passed} class={cx("askb", passed && "on")} disabled={busy} title={passed ? "Take the skip back (⇧S)" : "Leave this question without an answer (⇧S)"} onClick={() => p.onCard((cs) => skip(cs, d))}>
-          {passed ? "Unskip" : "Skip"}
-        </Button>
-        <Button variant={primaryAct ? "primary" : "default"} size="sm" loading={busy && primaryAct} kbd={!busy && st.act === "submit" ? "↵" : undefined} class={cx("btn", primaryAct && "p")} disabled={st.act === "none" || busy} onClick={primary}>
-          {busy && st.act === "submit" ? "Sending…" : busy && st.act === "cancel" ? "Cancelling…" : st.label}
-        </Button>
-      </CardFooter>
-    </Card>
+        </>
+      }
+      lead={<div class="q">{q.question}</div>}
+      footer={
+        <>
+          <span class="askp">{progressText(st)}</span>
+          {card.index > 0 && (
+            <Button variant="ghost" size="sm" class="askb" disabled={busy} title="Previous question (⇧Tab or ←)" onClick={() => p.onCard((cs) => back(cs, d))}>
+              ‹ Back
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" pressed={passed} class={cx("askb", passed && "on")} disabled={busy} title={passed ? "Take the skip back (⇧S)" : "Leave this question without an answer (⇧S)"} onClick={() => p.onCard((cs) => skip(cs, d))}>
+            {passed ? "Unskip" : "Skip"}
+          </Button>
+          <Button variant={primaryAct ? "primary" : "default"} size="sm" loading={busy && primaryAct} kbd={!busy && st.act === "submit" ? "↵" : undefined} class={cx("btn", primaryAct && "p")} disabled={st.act === "none" || busy} onClick={primary}>
+            {busy && st.act === "submit" ? "Sending…" : busy && st.act === "cancel" ? "Cancelling…" : st.label}
+          </Button>
+        </>
+      }
+    >
+      {/* V0.composer-focus-reach (3): the options are a radio group (checkboxes for multi-select), as the phone's are */}
+      <OptionGrid class="grid4" multi={!!q.multiSelect} ariaLabel={q.question}>
+        {q.options.map((o, i) => {
+          // V0.one-decision: the option the agent suggests says so, in a small mark beside its label
+          const look = optionLook(o);
+          return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => p.onCard((cs) => pick(cs, d, i))} />;
+        })}
+        <button
+          type="button"
+          class={cx("ui-opt op", !!other && "on")}
+          role={q.multiSelect ? "checkbox" : "radio"}
+          aria-checked={!!other}
+          disabled={busy}
+          onClick={() => (p.onCard(openOther), setTimeout(() => document.getElementById("composer")?.focus(), 0))}
+          title="Answer in your own words in the field below (0)"
+        >
+          <span class="a ell">Other…</span>
+          <Kbd>0</Kbd>
+          <span class="d">{other ?? ""}</span>
+        </button>
+      </OptionGrid>
+    </ActionCard>
   );
 }
-

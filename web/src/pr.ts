@@ -2,7 +2,8 @@
 // and the text of the "Ask the agent" messages.
 
 import { duration, oneLine } from "./format.ts";
-import type { PullRequest } from "./types.ts";
+import type { HostId } from "./hostid.ts";
+import type { Decision, PullRequest } from "./types.ts";
 
 export interface PrCheck {
   name: string;
@@ -354,8 +355,24 @@ export interface MergeAsk {
   choose?: boolean;
   /** the method this merge runs with, when the path that takes no choice knows it (the agent's merge ask names it) */
   method?: MergeMethod;
+  /** V0.merge-brief, Decision 0049 Pillar 4: optional merge decision carrying MergeBrief & Fyr facts for unified confirmation */
+  decision?: Pick<Decision, "effect">;
+  /** Host id whose attachment store serves brief screenshots */
+  hostId?: HostId;
   /** Start the merge; resolves to the host's error, or null when it started. */
   run(method: MergeMethod | undefined): Promise<string | null>;
+}
+
+/** Find an open merge decision matching a change id or PR URL, so ChangeCard, PrView and MergeDialog share its brief and precondition. */
+export function findMergeDecision(decisions: readonly Decision[] | undefined, match: { changeId?: string; prUrl?: string }): Decision | undefined {
+  if (!decisions?.length) return undefined;
+  return decisions.find((d) => {
+    if (d.kind !== "effect" || d.effect?.action !== "pr.merge") return false;
+    const args = (d.effect.args ?? {}) as Record<string, unknown>;
+    if (match.changeId && args.change === match.changeId) return true;
+    if (match.prUrl && args.pr === match.prUrl) return true;
+    return false;
+  });
 }
 
 /** The Merge dialog's title: it names what is merged. */

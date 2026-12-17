@@ -2,7 +2,9 @@
 // the change card's need line. It opens only from the owner's own press of Change…, so it may take the focus.
 import { useEffect, useRef } from "preact/hooks";
 import { CHANGE_PLACEHOLDER } from "./decline.ts";
-import { Button, Input, cx } from "./ui/index.ts";
+import { Button } from "./ui/Button.tsx";
+import { Input } from "./ui/Field.tsx";
+import { cx } from "./ui/cx.ts";
 
 export function ChangeLine({ value, onInput, onSend, onCancel, sendButton = true, busy = false, class: cls }: { value: string; onInput(v: string): void; onSend(): void; onCancel(): void; sendButton?: boolean; busy?: boolean; class?: string }) {
   const ref = useRef<HTMLInputElement>(null);

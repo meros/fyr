@@ -174,9 +174,11 @@ test("desktop and phone share InboxSections, ProjectPageEditor, boundaries, prov
   assert.match(sheets, /isCommandBusy\(busyKeys,\s*"thread\.markUnseen",\s*t\.id\)/);
   assert.match(sheets, /if \(next\) goScreen\(\{ screen: \{ name: "thread", id: next \}, sheet: null \}\)\(\);/);
 
-  // Phone decision cards wire DecisionPendingContext, +N more badge, nextOpen, and whitespace validation.
+  // Phone decision cards wire DecisionPendingContext, +N more badge via ActionCard, nextOpen, and whitespace validation.
+  const actionCard = read("ui/ActionCard.tsx");
   assert.match(cards, /useContext\(DecisionPendingContext\)/);
-  assert.match(cards, /\+\{more\} more/);
+  assert.match(cards, /<ActionCard[\s\S]*?more=\{more\}/);
+  assert.match(actionCard, /\+\{more\} more/);
   assert.match(cards, /nextOpen\(cs,\s*d\)/);
   assert.match(decCard, /change\.text\.trim\(\) && p\.onAllow\(d, false, change\.text\)/);
   assert.match(phone, /<MAsk[\s\S]*?more=\{t\.decisions\.length - 1 \+ waitingRuns\(t\)\}/);

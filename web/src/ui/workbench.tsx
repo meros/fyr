@@ -3,6 +3,8 @@ import { render } from "preact";
 import { useState } from "preact/hooks";
 import { mod } from "../modkey.ts";
 import {
+  ActionCard,
+  ActionRow,
   Badge,
   Button,
   ButtonGroup,
@@ -13,15 +15,12 @@ import {
   CardHeader,
   Chip,
   CodeWell,
-  CommandBlock,
   Field,
   IconButton,
   Input,
   Kbd,
   ListRow,
-  MessageBubble,
   Meter,
-  OfferBar,
   OptionGrid,
   SearchInput,
   SectionHeader,
@@ -284,40 +283,64 @@ function Workbench() {
               </div>
 
               <div class="wb-convo">
-                <MessageBubble sender="owner">
+                <div class="ui-bubble owner">
                   Client loses events after Mac wakes from sleep — can we add a heartbeat + jittered backoff?
-                </MessageBubble>
-                <MessageBubble sender="agent">
+                </div>
+                <div class="ui-bubble agent">
                   Fixed the silent drop after wake: added a <code>15s</code> ping watchdog and exponential backoff (<code>500ms → 15s</code> with ±20% jitter). All 18 tests pass and PR #418 is green.
-                </MessageBubble>
+                </div>
 
-                <Card tone="beam" elevation="float">
-                  <CardHeader end={<Badge tone="beam" variant="solid">{askChoice.length ? "Selected ✓" : "Needs choice"}</Badge>}>
-                    Question from agent
-                  </CardHeader>
-                  <CardBody>
-                    <div style={{ fontWeight: 600 }}>How should we handle queued outgoing messages while reconnecting?</div>
-                    <OptionGrid options={ASK_OPTIONS} selected={askChoice} onSelect={(id) => setAskChoice([id])} />
-                  </CardBody>
-                </Card>
+                <ActionCard
+                  kind="question"
+                  docked
+                  header="Question from agent"
+                  headerEnd={<Badge tone="beam" variant="solid">{askChoice.length ? "Selected ✓" : "Needs choice"}</Badge>}
+                  lead={<div style={{ fontWeight: 600 }}>How should we handle queued outgoing messages while reconnecting?</div>}
+                >
+                  <OptionGrid options={ASK_OPTIONS} selected={askChoice} onSelect={(id) => setAskChoice([id])} />
+                </ActionCard>
 
-                <CommandBlock
-                  host="host-a"
-                  why="Verify reconnect under packet drop"
-                  command="make test-ws && ./scripts/smoke.sh --drop=3s"
-                  status={runState}
-                  statusText={runState === "ok" ? "Exit 0 · 0.8s" : runState === "running" ? "Running…" : undefined}
-                  onRun={runCmd}
-                  onCopy={() => {}}
-                />
+                <ActionCard
+                  kind="command"
+                  tone={runState === "ok" ? "ok" : runState === "running" ? "info" : "beam"}
+                  header="Run on host-a"
+                  headerEnd={<span class="ui-hint">Verify reconnect under packet drop</span>}
+                  footer={
+                    <ActionRow
+                      inline
+                      actions={[
+                        {
+                          id: "run",
+                          kind: runState === "ok" ? "secondary" : "primary",
+                          label: runState === "running" ? "Running…" : runState === "ok" ? "Run again" : "Run command",
+                          loading: runState === "running",
+                          onClick: runCmd,
+                        },
+                        { id: "copy", kind: "copy", text: "make test-ws && ./scripts/smoke.sh --drop=3s" },
+                      ]}
+                      trailing={
+                        runState !== "idle" ? (
+                          <span style={{ marginLeft: "auto" }}>
+                            <Badge tone={runState === "ok" ? "ok" : "info"} mono>
+                              {runState === "ok" ? "Exit 0 · 0.8s" : "Running…"}
+                            </Badge>
+                          </span>
+                        ) : undefined
+                      }
+                    />
+                  }
+                >
+                  <CodeWell>
+                    make test-ws && ./scripts/smoke.sh --drop=3s
+                    <span class={runState !== "idle" ? `ui-code-prog ${runState}` : "ui-code-prog"} aria-hidden="true" />
+                  </CodeWell>
+                </ActionCard>
 
-                <OfferBar
-                  items={[
-                    { id: "diff", label: "Review diff", onClick: () => setLastOffer("Opened PR diff") },
-                    { id: "merge", label: "Merge #418", onClick: () => setLastOffer("Requested merge on #418") },
-                    { id: "clean", label: "Trim debug logs", onClick: () => setLastOffer("Queued cleanup") },
-                  ]}
-                />
+                <div class="ui-offers">
+                  <Chip variant="outline" onClick={() => setLastOffer("Opened PR diff")}>Review diff</Chip>
+                  <Chip variant="outline" onClick={() => setLastOffer("Requested merge on #418")}>Merge #418</Chip>
+                  <Chip variant="outline" onClick={() => setLastOffer("Queued cleanup")}>Trim debug logs</Chip>
+                </div>
                 {lastOffer && <Callout tone="ok" title="Action triggered">{lastOffer}</Callout>}
               </div>
 
@@ -449,15 +472,39 @@ function Workbench() {
               </CardFooter>
             </Card>
 
-            <CommandBlock
-              host="host-a"
-              why="Run integration checks"
-              command="nix develop --command make test"
-              status={runState}
-              statusText={runState === "ok" ? "Exit 0 · 0.8s" : undefined}
-              onRun={runCmd}
-              onCopy={() => {}}
-            />
+            <ActionCard
+              kind="command"
+              tone={runState === "ok" ? "ok" : runState === "running" ? "info" : "beam"}
+              header="Run on host-a"
+              headerEnd={<span class="ui-hint">Run integration checks</span>}
+              footer={
+                <ActionRow
+                  inline
+                  actions={[
+                    {
+                      id: "run",
+                      kind: runState === "ok" ? "secondary" : "primary",
+                      label: runState === "running" ? "Running…" : runState === "ok" ? "Run again" : "Run command",
+                      loading: runState === "running",
+                      onClick: runCmd,
+                    },
+                    { id: "copy", kind: "copy", text: "nix develop --command make test" },
+                  ]}
+                  trailing={
+                    runState === "ok" ? (
+                      <span style={{ marginLeft: "auto" }}>
+                        <Badge tone="ok" mono>Exit 0 · 0.8s</Badge>
+                      </span>
+                    ) : undefined
+                  }
+                />
+              }
+            >
+              <CodeWell>
+                nix develop --command make test
+                <span class={runState !== "idle" ? `ui-code-prog ${runState}` : "ui-code-prog"} aria-hidden="true" />
+              </CodeWell>
+            </ActionCard>
 
             <Card>
               <CardHeader>Callouts &amp; CodeWell</CardHeader>
@@ -482,8 +529,8 @@ function Workbench() {
                     { id: "4", label: "LIVE", state: "pending" },
                   ]}
                 />
-                <MessageBubble sender="owner">Can we make buttons feel crisp across every skin?</MessageBubble>
-                <MessageBubble sender="agent">Done — every component reads the same <code>--ui-*</code> token contract.</MessageBubble>
+                <div class="ui-bubble owner">Can we make buttons feel crisp across every skin?</div>
+                <div class="ui-bubble agent">Done — every component reads the same <code>--ui-*</code> token contract.</div>
               </CardBody>
             </Card>
           </div>
