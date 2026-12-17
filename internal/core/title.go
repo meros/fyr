@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -190,10 +191,20 @@ func TitleFailed(why string) string {
 	return fmt.Sprintf("Fyr could not regenerate the title: %s. The title stays.", strings.TrimSuffix(strings.TrimSpace(why), "."))
 }
 
+// thinkBlock is a reasoning block a model may write before its answer, over
+// several lines; thinkTag is a think tag left anywhere (V0.title-think).
+var (
+	thinkBlock = regexp.MustCompile(`(?is)^\s*<think>.*?</think>`)
+	thinkTag   = regexp.MustCompile(`(?i)</?think>`)
+)
+
 // CleanTitle makes a title of what a model wrote: the first line that is not
-// empty, without quotes, Markdown emphasis, a "Title:" prefix or a final
-// full stop, with its spaces collapsed, cut to MaxTitle characters.
+// empty, after a leading <think>…</think> block and any stray think tag are
+// dropped, without quotes, Markdown emphasis, a "Title:" prefix or a final
+// full stop, with its spaces collapsed, cut to MaxTitle characters. An answer
+// that is only reasoning gives "".
 func CleanTitle(s string) string {
+	s = thinkTag.ReplaceAllString(thinkBlock.ReplaceAllString(s, ""), "")
 	line := ""
 	for _, l := range strings.Split(s, "\n") {
 		if l = strings.TrimSpace(l); l != "" {
