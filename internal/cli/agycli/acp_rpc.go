@@ -3,10 +3,12 @@ package agycli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/runner"
 )
 
 type rpcError struct {
@@ -112,9 +114,11 @@ func (c *acpSession) notify(method string, params cli.Msg) error {
 }
 
 func (c *acpSession) read() {
+	detached := false
 	for {
 		line, seq, err := c.Pipe().ReadLine()
 		if err != nil {
+			detached = errors.Is(err, runner.ErrDetached)
 			break
 		}
 		c.Logf("<<", line)
@@ -181,17 +185,20 @@ func (c *acpSession) read() {
 	c.err = c.Pipe().Wait()
 	close(c.readDone)
 	c.pending.Close()
-	// Cancel any open permission requests when the process exits.
+	// Cancel any open permission requests when the process exits (not on detach).
 	c.mu.Lock()
 	c.inputClosed = true
 	c.exited = true
-	openIDs := make([]string, 0, len(c.openPerms))
-	for id := range c.openPerms {
-		openIDs = append(openIDs, id)
+	var openIDs []string
+	if !detached {
+		openIDs = make([]string, 0, len(c.openPerms))
+		for id := range c.openPerms {
+			openIDs = append(openIDs, id)
+		}
 	}
 	c.openPerms = map[string]bool{}
 	c.mu.Unlock()
-	if c.h.Cancel != nil {
+	if !detached && c.h.Cancel != nil {
 		for _, id := range openIDs {
 			c.h.Cancel(id)
 		}
@@ -213,7 +220,7 @@ func (c *acpSession) read() {
 	c.out.Close()
 	c.emitMu.Unlock()
 	c.promptMu.Unlock()
-	if c.cleanup != nil {
+	if !detached && c.cleanup != nil {
 		c.cleanup()
 	}
 	close(c.done)

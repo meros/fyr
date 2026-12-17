@@ -464,9 +464,11 @@ func (c *session) Kill() {
 }
 
 func (c *session) read() {
+	detached := false
 	for {
 		line, seq, err := c.Pipe().ReadLine()
 		if err != nil {
+			detached = errors.Is(err, runner.ErrDetached)
 			break
 		}
 		c.Logf("<<", line)
@@ -489,12 +491,15 @@ func (c *session) read() {
 	c.mu.Lock()
 	c.closed = true
 	c.exited = true
-	asks := c.openAsks
+	var asks map[string]bool
+	if !detached {
+		asks = c.openAsks
+	}
 	c.openAsks = map[string]bool{}
 	_ = c.queue.Drain() // the engine reads unread messages as lost when the process ends (V0.33)
 	c.mu.Unlock()
 	c.emitMu.Unlock()
-	if c.h.Cancel != nil {
+	if !detached && c.h.Cancel != nil {
 		for id := range asks {
 			c.h.Cancel(id)
 		}
@@ -503,7 +508,7 @@ func (c *session) read() {
 	c.emitMu.Lock()
 	c.out.Close()
 	c.emitMu.Unlock()
-	if c.spec.Cleanup != nil {
+	if !detached && c.spec.Cleanup != nil {
 		c.spec.Cleanup()
 	}
 	close(c.done)

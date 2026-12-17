@@ -1,8 +1,10 @@
 package agent
 
 import (
+	"errors"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/gitwt"
+	"github.com/meros/fyr/internal/runner"
 	"log"
 	"strings"
 	"time"
@@ -29,10 +31,37 @@ func (m *Manager) read(s *session) {
 		handled(s, b.Seq) // V0.90: a later fyrd does not get it again
 		m.heard(s)        // V0.143
 	}
-	m.flushPendingTaskEnds(s) // V0.task-end-once
 	<-s.c.Done()
 	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call
 	defer close(s.gone)
+	if errors.Is(s.c.Err(), runner.ErrDetached) {
+		// V0.90: detached during shutdown; the process lives on in the runner
+		// for the next fyrd, so do not Forget, release its cgroup, or report exit.
+		m.mu.Lock()
+		m.closeSessionLocked(s)
+		if m.sessions[s.thread] == s {
+			delete(m.sessions, s.thread)
+		}
+		delete(m.tokens, s.token)
+		for _, w := range s.results {
+			close(w.ch)
+		}
+		s.results = nil
+		for id, ch := range s.asks {
+			close(ch)
+			delete(s.asks, id)
+		}
+		for id, cancel := range s.judging {
+			cancel()
+			delete(s.judging, id)
+		}
+		m.mu.Unlock()
+		if s.log != nil {
+			s.log.Close()
+		}
+		return
+	}
+	m.flushPendingTaskEnds(s) // V0.task-end-once
 	if p := pipeOf(s); p != nil {
 		p.Forget() // V0.90: this fyrd saw the exit; the runner drops it
 	}

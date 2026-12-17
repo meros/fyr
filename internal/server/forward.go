@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -80,10 +81,23 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	if rc.Flush() != nil {
 		return
 	}
-	// The browser's side ended, or the request was cancelled: the server's
-	// connection closes, which ends the copy below.
+	// The browser's side ended, or the request was cancelled: on a clean
+	// request-body EOF, half-close the TCP write side so the backend can
+	// finish flushing its response before closing. On error or cancellation,
+	// close the whole connection so conn.Read below unblocks.
+	type closeWriter interface {
+		CloseWrite() error
+	}
+	stopCancel := context.AfterFunc(r.Context(), func() { conn.Close() })
+	defer stopCancel()
 	go func() {
-		io.Copy(conn, r.Body)
+		_, err := io.Copy(conn, r.Body)
+		if err == nil && r.Context().Err() == nil {
+			if cw, ok := conn.(closeWriter); ok {
+				cw.CloseWrite()
+				return
+			}
+		}
 		conn.Close()
 	}()
 	buf := make([]byte, 32<<10)

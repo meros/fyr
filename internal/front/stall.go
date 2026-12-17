@@ -29,10 +29,16 @@ var (
 	stallProbeTimeout = 15 * time.Second
 )
 
-// stalledAnswer: resp is the host's 503 past a deadline (api.StalledCode).
-// The body is read and put back.
+// stalledAnswer: resp is the host's 503 past a deadline (api.StalledHeader or
+// api.StalledCode). When falling back to the body, the read bytes are put back.
 func stalledAnswer(resp *http.Response) bool {
-	if resp.StatusCode != http.StatusServiceUnavailable || resp.Body == nil {
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		return false
+	}
+	if resp.Header.Get(api.StalledHeader) == "1" {
+		return true
+	}
+	if resp.Body == nil {
 		return false
 	}
 	head, err := io.ReadAll(io.LimitReader(resp.Body, 4096))

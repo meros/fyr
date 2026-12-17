@@ -130,12 +130,7 @@ func (w *wiring) wireAgents() {
 	mcpSrv := mcp.New(func(tok string) (string, bool) { return mgr.ThreadForToken(tok) })
 	eng.Tools(mcpSrv)
 	mgr = agent.New(eng, agent.Config{
-		Profile: func(id string) provider.Profile {
-			if p, ok := h.profile(id); ok {
-				return p
-			}
-			return h.profiles()[0]
-		},
+		Profile:  h.profileOrDefault,
 		IdleStop: time.Duration(cfg.IdleStopMinutes) * time.Minute, MCPURL: "http://" + ln.Addr().String() + "/mcp",
 		LogDir: filepath.Join(data, "logs"), RunDir: filepath.Join(data, "run"), Attachments: att.Get, OnRateLimit: quotas.Observe, OnCommands: eng.SetCommands, HandoverDir: filepath.Join(data, "handover"),
 		Cgroups: tree, Runner: rn.client(),

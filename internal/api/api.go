@@ -268,9 +268,12 @@ type Link struct {
 // the host is stuck, not gone.
 const StalledCode = "host-stalled"
 
-// LinkError says why a link is down: kind is one of acl, no-route, key-mismatch,
-// refused, timeout, removed, revoked, stalled (V0.181: it answers nothing in
-// time).
+// StalledHeader is the explicit header stamped on 503 host-stalled responses.
+const StalledHeader = httpguard.StalledHeader
+
+// LinkError says why a link is down: kind is one of timeout, refused,
+// key-mismatch, not-a-member, removed, older-version, no-address, no-route,
+// closed, stalled (V0.181: it answers nothing in time).
 type LinkError struct {
 	Kind string `json:"kind"`
 	Text string `json:"text"`
