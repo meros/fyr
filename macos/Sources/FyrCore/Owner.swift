@@ -3,8 +3,42 @@ import Foundation
 // Owner asks fyrd's owner socket for a one-time sign-in link, as `fyr open`
 // does (V0.130 (1), decision 0028). The socket is the local channel: whoever
 // can open it is the owner.
-enum Owner {
-  struct Failure: Error, CustomStringConvertible { let description: String }
+public enum Owner {
+  public struct Failure: Error, CustomStringConvertible { public let description: String }
+
+  // StreamControl lets another thread wake a blocking Owner.stream read
+  // safely via shutdown() without racing close(fd) on the owning thread.
+  public final class StreamControl {
+    private let lock = NSLock()
+    private var fd: Int32 = -1
+    private var closed = false
+
+    public init() {}
+
+    func attach(_ fd: Int32) -> Bool {
+      lock.lock()
+      defer { lock.unlock() }
+      if closed { return false }
+      self.fd = fd
+      return true
+    }
+
+    func detach() {
+      lock.lock()
+      fd = -1
+      lock.unlock()
+    }
+
+    public func cancel() {
+      lock.lock()
+      closed = true
+      let current = fd
+      if current >= 0 {
+        Darwin.shutdown(current, SHUT_RDWR)
+      }
+      lock.unlock()
+    }
+  }
 
   // The socket's path, as auth.SocketPath has it for a data folder whose
   // path is short enough (the default one is).
@@ -40,11 +74,19 @@ enum Owner {
   }
 
   // stream GETs route and calls line with each line of the body until the
-  // server ends it or idle seconds pass without a byte. A status other
-  // than 200 throws.
-  static func stream(socket path: String, route: String, idle: Int, line: (String) -> Void) throws {
+  // server ends it, control cancels it, or idle seconds pass without a byte.
+  // A status other than 200 throws.
+  static func stream(
+    socket path: String, route: String, idle: Int, control: StreamControl? = nil, line: (String) -> Void
+  ) throws {
     let fd = try connect(path, timeout: idle)
-    defer { close(fd) }
+    defer {
+      control?.detach()
+      close(fd)
+    }
+    if let control, !control.attach(fd) {
+      throw Failure(description: "stream cancelled")
+    }
     try send(fd, method: "GET", route: route, body: Data())
     var pending = Data()
     var head = true

@@ -20,6 +20,10 @@ short="${sha:0:12}"
 tag="build-$short"
 repo="${GITHUB_REPOSITORY:-meros/fyr}"
 out="$(mktemp -d)"
+tools=""
+notes=""
+cleanup() { rm -rf "$out" ${tools:+"$tools"} ${notes:+"$notes"}; }
+trap cleanup EXIT
 say() { echo "release: $*"; }
 version="${FYR_VERSION:-}"
 if [ -n "$version" ]; then

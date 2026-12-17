@@ -8,9 +8,9 @@ import UserNotifications
 // reads its pushes there (GET /push/native/stream), one JSON line each.
 // fyrd decides what to push, as for every device: presence, quiet hours,
 // and this device's own settings.
-final class Notifier: NSObject, UNUserNotificationCenterDelegate {
+public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   // open shows the window on a path (a click on a notification).
-  var open: (String) -> Void = { _ in }
+  public var open: (String) -> Void = { _ in }
 
   private var endpoint: String? {
     get { UserDefaults.standard.string(forKey: "pushEndpoint") }
@@ -24,8 +24,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     set { UserDefaults.standard.set(newValue, forKey: "pushOff") }
   }
   private let wake = DispatchSemaphore(value: 0)
+  private let streamLock = NSLock()
+  private var activeStream: Owner.StreamControl?
 
-  func start() {
+  public override init() { super.init() }
+
+  public func start() {
     let c = UNUserNotificationCenter.current()
     c.delegate = self
     c.requestAuthorization(options: [.alert, .sound, .badge]) { ok, err in
@@ -39,7 +43,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   private func run() {
     var pause: UInt32 = 1
     while true {
-      if off {
+      if isOff() {
         wake.wait()
         continue
       }
@@ -48,11 +52,49 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         pause = 1
         try read(ep)
       } catch {
+        if isOff() { continue }
         NSLog("Fyr: notifications: \(error)")
       }
+      if isOff() { continue }
       sleep(pause)
       pause = min(pause * 2, 30)
     }
+  }
+
+  private func isOff() -> Bool {
+    streamLock.lock()
+    defer { streamLock.unlock() }
+    return off
+  }
+
+  private func setOff(_ value: Bool) {
+    streamLock.lock()
+    off = value
+    streamLock.unlock()
+  }
+
+  private func beginStream() -> Owner.StreamControl? {
+    streamLock.lock()
+    defer { streamLock.unlock() }
+    if off { return nil }
+    let ctrl = Owner.StreamControl()
+    activeStream = ctrl
+    return ctrl
+  }
+
+  private func endStream(_ ctrl: Owner.StreamControl) {
+    streamLock.lock()
+    if activeStream === ctrl { activeStream = nil }
+    streamLock.unlock()
+  }
+
+  private func stopStream() -> Owner.StreamControl? {
+    streamLock.lock()
+    off = true
+    let ctrl = activeStream
+    activeStream = nil
+    streamLock.unlock()
+    return ctrl
   }
 
   // The page's Settings asks through the window's fyrPush bridge
@@ -82,7 +124,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         return
       }
       DispatchQueue.global().async {
-        self.off = false
+        self.setOff(false)
         do {
           let ep = try self.register()
           self.wake.signal()
@@ -104,10 +146,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  // turnOff stops reading; the page then removes the device, which ends
-  // the stream, and the loop waits for turnOn.
+  // turnOff stops reading immediately by cancelling the active stream socket;
+  // the page then removes the device and the loop waits for turnOn.
   func turnOff(_ reply: @escaping ([String: Any]) -> Void) {
-    off = true
+    stopStream()?.cancel()
     var r: [String: Any] = ["on": false]
     if let ep = endpoint { r["endpoint"] = ep }
     reply(r)
@@ -125,11 +167,23 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     return ep
   }
 
+  // RFC 3986 unreserved characters: percent-encode &, =, +, spaces, and all
+  // other delimiters so query values cannot break or inject query parameters.
+  private static let queryValueAllowed = CharacterSet(
+    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+  )
+
+  public static func encodeQueryValue(_ value: String) -> String {
+    value.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? value
+  }
+
   // read follows the stream until it ends; each line is a push.Payload, an
   // empty line the 30 s sign of life (90 s without one ends the read).
   private func read(_ ep: String) throws {
-    let q = ep.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ep
-    try Owner.stream(socket: Owner.socket(data: Agent.data), route: "/push/native/stream?endpoint=\(q)", idle: 90) { line in
+    guard let ctrl = beginStream() else { return }
+    defer { endStream(ctrl) }
+    let q = Self.encodeQueryValue(ep)
+    try Owner.stream(socket: Owner.socket(data: Agent.data), route: "/push/native/stream?endpoint=\(q)", idle: 90, control: ctrl) { line in
       guard !line.isEmpty, let j = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return }
       self.show(j)
     }
@@ -205,18 +259,18 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   }
 
   // A click opens the thread in the window.
-  func userNotificationCenter(
+  public func userNotificationCenter(
     _ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void
   ) {
     let ref = r.notification.request.content.userInfo["ref"] as? String ?? ""
-    let path = ref.isEmpty ? "/" : "/?open=" + (ref.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ref)
+    let path = ref.isEmpty ? "/" : "/?open=" + Self.encodeQueryValue(ref)
     DispatchQueue.main.async { self.open(path) }
     done()
   }
 
   // Shown while the app is in front too: fyrd already leaves out the thread
   // the owner is looking at (presence).
-  func userNotificationCenter(
+  public func userNotificationCenter(
     _ c: UNUserNotificationCenter, willPresent n: UNNotification,
     withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
   ) {

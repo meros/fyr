@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"math"
 	"os/exec"
 	"strings"
 	"sync"
@@ -44,8 +45,11 @@ func (f *fakeChromium) start(args []string) (*exec.Cmd, io.ReadCloser, io.WriteC
 			f.cmds = append(f.cmds, m)
 			f.mu.Unlock()
 			res := `{}`
-			if m.Method == "Browser.getVersion" {
+			switch m.Method {
+			case "Browser.getVersion":
 				res = `{"userAgent":"Mozilla/5.0 Chrome/157.0.0.0"}`
+			case "Browser.getWindowForTarget":
+				res = `{"windowId":1,"bounds":{"left":10,"top":20,"width":1100,"height":750,"windowState":"normal"}}`
 			}
 			f.write(`{"id":` + itoa(m.ID) + `,"result":` + res + `}`)
 			f.got <- m
@@ -308,5 +312,98 @@ func TestChromeBootPageIsWebSafe(t *testing.T) {
 		if got != "" && !strings.HasPrefix(got, "http://") && !strings.HasPrefix(got, "https://") && !strings.HasPrefix(got, "data:") {
 			t.Errorf("boot %q is not a scheme Chromium honours for --app", got)
 		}
+	}
+}
+
+// Disallowed URI schemes (file://, ssh://, smb://) are blocked in both main
+// frame and popups and are never forwarded to the desktop external launcher.
+func TestChromeWindowBlocksDisallowedExternalSchemes(t *testing.T) {
+	w, f, rec := newTestWindow(t)
+	open(t, w, f, "")
+	f.waitFor("Page.navigate", nil)
+
+	for i, bad := range []string{"file:///etc/passwd", "ssh://host-a.example.com", "smb://host-a.example.com/share"} {
+		rid := "bad" + itoa(int64(i))
+		f.event("S", "Fetch.requestPaused", `{"requestId":"`+rid+`","request":{"url":"`+bad+`"},"frameId":"T","resourceType":"Document"}`)
+		f.waitFor("Fetch.failRequest", func(m cdp.Msg) bool { return param(m, "requestId") == rid })
+	}
+	f.event("", "Target.attachedToTarget", `{"sessionId":"Pbad","targetInfo":{"targetId":"Tbad","type":"page","url":"file:///etc/passwd","openerId":"T"},"waitingForDebugger":true}`)
+	f.waitFor("Target.closeTarget", func(m cdp.Msg) bool { return param(m, "targetId") == "Tbad" })
+
+	// Allowed mailto still goes through External.
+	f.event("S", "Fetch.requestPaused", `{"requestId":"ok1","request":{"url":"mailto:a@example.com"},"frameId":"T","resourceType":"Document"}`)
+	f.waitFor("Fetch.failRequest", func(m cdp.Msg) bool { return param(m, "requestId") == "ok1" })
+	rec.has(t, "external mailto:a@example.com")
+
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, g := range rec.got {
+		if strings.Contains(g, "file://") || strings.Contains(g, "ssh://") || strings.Contains(g, "smb://") {
+			t.Fatalf("disallowed scheme reached External: %q", g)
+		}
+	}
+}
+
+// An unmarshalable bridge reply rejects the page's Promise cleanly instead of
+// injecting broken JS syntax (`__fyrBridgeReply(id,true,)`).
+func TestChromeBridgeMarshalErrorRejectsCleanly(t *testing.T) {
+	w, f, _ := newTestWindow(t)
+	w.Bridge = func([]byte) (any, error) { return math.NaN(), nil }
+	open(t, w, f, "")
+	f.waitFor("Page.navigate", nil)
+	f.event("S", "Runtime.executionContextCreated", `{"context":{"id":1,"origin":"http://fyr.localhost:7777","auxData":{"frameId":"T","isDefault":true}}}`)
+	f.event("S", "Runtime.bindingCalled", `{"name":"fyrBridge","payload":"{\"id\":9,\"m\":{\"op\":\"status\"}}","executionContextId":1}`)
+	ev := f.waitFor("Runtime.evaluate", nil)
+	expr := param(ev, "expression")
+	if !strings.HasPrefix(expr, `window.__fyrBridgeReply(9,false,"`) || !strings.HasSuffix(expr, `")`) {
+		t.Fatalf("unexpected reply expression: %s", expr)
+	}
+}
+
+// Concurrent snapshotBounds, Show, Load, and Quit are race-free.
+func TestChromeConcurrentBoundsAndQuitRaceFree(t *testing.T) {
+	w, f, _ := newTestWindow(t)
+	var boundsMu sync.Mutex
+	var last Geometry
+	w.Bounds = func(g Geometry) {
+		boundsMu.Lock()
+		last = g
+		boundsMu.Unlock()
+	}
+	open(t, w, f, "")
+	f.waitFor("Page.navigate", nil)
+
+	w.mu.Lock()
+	r := w.run
+	w.mu.Unlock()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 10; j++ {
+				w.snapshotBounds(r)
+				w.Show("http://fyr.localhost:7777/?open=t_1")
+				w.Load("http://fyr.localhost:7777/?open=t_2")
+			}
+		}()
+	}
+	wg.Wait()
+
+	// Close the fake browser pipe when Browser.close arrives so Quit returns promptly.
+	go func() {
+		f.waitFor("Browser.close", nil)
+		f.mu.Lock()
+		f.out.Close()
+		f.mu.Unlock()
+	}()
+	w.Quit()
+
+	boundsMu.Lock()
+	got := last
+	boundsMu.Unlock()
+	if got.Width != 1100 || got.Height != 750 {
+		t.Fatalf("expected updated bounds 1100x750, got %+v", got)
 	}
 }

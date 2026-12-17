@@ -101,12 +101,13 @@ jobs:
       - name: make test-ci
         if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix develop --command make test-ci
-      # V0.ci-gates: the packages main builds. fyr runs the Go tests in the Nix sandbox and checks the Go and npm
-      # dependency hashes; fyr-desktop is the only build of the cgo GTK shell (cmd/fyr-desktop is `linux && cgo`, and
-      # make runs with CGO_ENABLED=0, so go vet and go test see only its stub).
-      - name: nix build .#fyr .#fyr-desktop
+      # V0.ci-gates: the packages main builds. fyr-nocheck verifies the Nix build and Go/npm dependency hashes without
+      # re-running `go test ./internal/...` that `make test-ci` just ran (main's test.yml keeps full `doCheck = true`
+      # via `.#fyr`); fyr-desktop is the only build of the cgo GTK shell (cmd/fyr-desktop is `linux && cgo`, and make
+      # runs with CGO_ENABLED=0, so go vet and go test see only its stub).
+      - name: nix build .#fyr-nocheck .#fyr-desktop
         if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
-        run: nix build .#fyr .#fyr-desktop --no-link --print-build-logs
+        run: nix build .#fyr-nocheck .#fyr-desktop --no-link --print-build-logs
       - name: gitleaks over the PR's commits
         if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact --log-opts="origin/${{ github.base_ref }}..HEAD" .

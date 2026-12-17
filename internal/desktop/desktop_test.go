@@ -21,8 +21,17 @@ func TestExternalLinksLeaveForTheBrowser(t *testing.T) {
 		"about:blank":                         false,
 		"blob:http://fyr.localhost:7777/123":  false,
 		"https://github.com/meros/fyr/pull/1": true,
+		"HTTPS://example.com/path":            true,
 		"http://fyr.localhost:8888/":          true, // another install's port is another app
 		"mailto:a@example.com":                true,
+		"MAILTO:a@example.com":                true,
+		"file:///etc/passwd":                  false,
+		"FILE:///etc/passwd":                  false,
+		"ssh://host-a.example.com":            false,
+		"smb://host-a.example.com/share":      false,
+		"custom://evil/payload":               false,
+		"javascript:alert(1)":                 false,
+		"http:":                               false,
 	} {
 		if got := External(o, link); got != want {
 			t.Errorf("External(%q) = %v, want %v", link, got, want)
@@ -30,6 +39,28 @@ func TestExternalLinksLeaveForTheBrowser(t *testing.T) {
 	}
 	if OriginOf("http://fyr.localhost:7777/auth/once#tok") != o {
 		t.Fatal("origin of the once link")
+	}
+}
+
+func TestAllowedExternalURIAndFileURI(t *testing.T) {
+	for link, want := range map[string]bool{
+		"https://example.com/a?b=1":      true,
+		"http://fyr.localhost:7777/":     true,
+		"mailto:user@example.com":        true,
+		"file:///etc/passwd":             false,
+		"ssh://host-a.example.com":       false,
+		"smb://host-a.example.com/share": false,
+		"javascript:void(0)":             false,
+		"custom+app://open":              false,
+		"http:":                          false,
+		"":                               false,
+	} {
+		if got := AllowedExternalURI(link); got != want {
+			t.Errorf("AllowedExternalURI(%q) = %v, want %v", link, got, want)
+		}
+	}
+	if got := FileURI("/tmp/my logs/daemon #1%2.log"); got != "file:///tmp/my%20logs/daemon%20%231%252.log" {
+		t.Fatalf("FileURI = %q", got)
 	}
 }
 
@@ -46,7 +77,11 @@ func TestChildWindowsAreFyrPagesOnly(t *testing.T) {
 		"https://github.com/meros/fyr/pull/1": false,
 		"http://localhost:9999/":              false,
 		"mailto:a@example.com":                false,
+		"file:///etc/passwd":                  false,
+		"ssh://host-a.example.com":            false,
+		"smb://host-a.example.com/share":      false,
 		"javascript:void(0)":                  false,
+		"http:":                               false,
 	} {
 		if got := ChildWindow(o, link); got != want {
 			t.Errorf("ChildWindow(%q) = %v, want %v", link, got, want)

@@ -91,7 +91,8 @@ type Chrome struct {
 type chromeRun struct {
 	c       *cdpConn
 	cmd     *exec.Cmd
-	page    string // the app window's target id, which is also its main frame id
+	mu      sync.Mutex // guards page, session, bounds across event, watchBounds, Quit, Show, Load, bringForward
+	page    string     // the app window's target id, which is also its main frame id
 	session string
 	ready   bool
 	ctxs    map[int]execCtx
@@ -127,19 +128,30 @@ func (w *Chrome) Load(u string) {
 		return
 	}
 	w.mu.Unlock()
-	r.c.send(r.session, "Page.navigate", map[string]string{"url": u})
+	r.mu.Lock()
+	session := r.session
+	r.mu.Unlock()
+	if session != "" {
+		r.c.send(session, "Page.navigate", map[string]string{"url": u})
+	}
 }
 
 // Show opens the window (on u, else where it was) or brings it forward.
 func (w *Chrome) Show(u string) {
 	w.mu.Lock()
 	if r := w.run; r != nil {
-		if u != "" && !r.ready {
+		ready := r.ready
+		if u != "" && !ready {
 			w.want = u
 		}
 		w.mu.Unlock()
-		if u != "" && r.ready {
-			r.c.send(r.session, "Page.navigate", map[string]string{"url": u})
+		if u != "" && ready {
+			r.mu.Lock()
+			session := r.session
+			r.mu.Unlock()
+			if session != "" {
+				r.c.send(session, "Page.navigate", map[string]string{"url": u})
+			}
 		}
 		w.bringForward(r)
 		return
@@ -421,7 +433,9 @@ func (w *Chrome) event(r *chromeRun, m cdp.Msg) {
 // then loads the page the app wants. The --app page that started meanwhile is
 // replaced, so no page of Fyr ever runs without the bridge.
 func (w *Chrome) setupMain(r *chromeRun, session, target string) {
+	r.mu.Lock()
 	r.session, r.page = session, target
+	r.mu.Unlock()
 	c := r.c
 	w.mu.Lock()
 	ua := w.ua
@@ -483,7 +497,7 @@ func (w *Chrome) setupPopup(r *chromeRun, session, target, u string) {
 
 func (w *Chrome) leave(r *chromeRun, target, u string) {
 	r.c.send("", "Target.closeTarget", map[string]string{"targetId": target})
-	if w.External != nil {
+	if w.External != nil && External(w.origin(), u) {
 		w.External(u)
 	}
 }
@@ -507,7 +521,7 @@ func (w *Chrome) paused(r *chromeRun, session string, raw json.RawMessage) {
 	}
 	response := p.Status != 0 || p.ErrorReason != ""
 	if target, popup := r.popups[session]; popup {
-		if !response && p.FrameID == target && External(w.origin(), p.Request.URL) {
+		if !response && p.FrameID == target && !ChildWindow(w.origin(), p.Request.URL) {
 			fail("BlockedByClient")
 			w.leave(r, target, p.Request.URL)
 			return
@@ -520,9 +534,9 @@ func (w *Chrome) paused(r *chromeRun, session string, raw json.RawMessage) {
 		return
 	}
 	switch {
-	case !response && External(w.origin(), p.Request.URL):
+	case !response && !ChildWindow(w.origin(), p.Request.URL):
 		fail("BlockedByClient")
-		if w.External != nil {
+		if w.External != nil && External(w.origin(), p.Request.URL) {
 			w.External(p.Request.URL)
 		}
 	case p.ErrorReason != "" && p.ErrorReason != "Aborted":
@@ -564,12 +578,22 @@ func (w *Chrome) bindingCalled(r *chromeRun, session string, raw json.RawMessage
 		if w.Bridge != nil {
 			res, err = w.Bridge(msg.M)
 		}
-		ok, val := true, []byte(nil)
-		if err != nil {
-			ok = false
-			val, _ = json.Marshal(err.Error())
-		} else {
-			val, _ = json.Marshal(res)
+		ok := err == nil
+		var val []byte
+		if ok {
+			var merr error
+			val, merr = json.Marshal(res)
+			if merr != nil {
+				ok = false
+				err = fmt.Errorf("marshal bridge reply: %w", merr)
+			}
+		}
+		if !ok {
+			var merr error
+			val, merr = json.Marshal(err.Error())
+			if merr != nil {
+				val = []byte(`"bridge error"`)
+			}
 		}
 		r.c.send(session, "Runtime.evaluate", map[string]any{
 			"expression": fmt.Sprintf("window.__fyrBridgeReply(%d,%t,%s)", msg.ID, ok, val),
@@ -610,7 +634,10 @@ func (w *Chrome) watchBounds(r *chromeRun) {
 }
 
 func (w *Chrome) snapshotBounds(r *chromeRun) bool {
-	if r.page == "" {
+	r.mu.Lock()
+	page := r.page
+	r.mu.Unlock()
+	if page == "" {
 		return false
 	}
 	var b struct {
@@ -622,7 +649,7 @@ func (w *Chrome) snapshotBounds(r *chromeRun) bool {
 			WindowState string `json:"windowState"`
 		} `json:"bounds"`
 	}
-	if r.c.call("", "Browser.getWindowForTarget", map[string]string{"targetId": r.page}, &b) != nil {
+	if r.c.call("", "Browser.getWindowForTarget", map[string]string{"targetId": page}, &b) != nil {
 		return false
 	}
 	g := Geometry{
@@ -632,10 +659,16 @@ func (w *Chrome) snapshotBounds(r *chromeRun) bool {
 		Height:    b.Bounds.Height,
 		Maximized: b.Bounds.WindowState == "maximized",
 	}
-	if b.Bounds.WindowState == "minimized" || b.Bounds.WindowState == "fullscreen" || g.Width == 0 || g.Equal(r.bounds) {
+	if b.Bounds.WindowState == "minimized" || b.Bounds.WindowState == "fullscreen" || g.Width == 0 {
+		return false
+	}
+	r.mu.Lock()
+	if g.Equal(r.bounds) {
+		r.mu.Unlock()
 		return false
 	}
 	r.bounds = g
+	r.mu.Unlock()
 	w.mu.Lock()
 	if g.Maximized {
 		g.Width, g.Height, g.Left, g.Top = w.Size.Width, w.Size.Height, w.Size.Left, w.Size.Top
@@ -655,6 +688,12 @@ func (w *Chrome) bringForward(r *chromeRun) {
 	if !ready {
 		return // it opens in front by itself
 	}
+	r.mu.Lock()
+	page := r.page
+	r.mu.Unlock()
+	if page == "" {
+		return
+	}
 	go func() {
 		var b struct {
 			WindowID int `json:"windowId"`
@@ -662,10 +701,10 @@ func (w *Chrome) bringForward(r *chromeRun) {
 				WindowState string `json:"windowState"`
 			} `json:"bounds"`
 		}
-		if r.c.call("", "Browser.getWindowForTarget", map[string]string{"targetId": r.page}, &b) == nil && b.Bounds.WindowState == "minimized" {
+		if r.c.call("", "Browser.getWindowForTarget", map[string]string{"targetId": page}, &b) == nil && b.Bounds.WindowState == "minimized" {
 			r.c.call("", "Browser.setWindowBounds", map[string]any{"windowId": b.WindowID, "bounds": map[string]string{"windowState": "normal"}}, nil)
 		}
-		r.c.call("", "Target.activateTarget", map[string]string{"targetId": r.page}, nil)
+		r.c.call("", "Target.activateTarget", map[string]string{"targetId": page}, nil)
 	}()
 }
 

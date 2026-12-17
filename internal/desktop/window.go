@@ -83,21 +83,47 @@ func OriginOf(link string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// External reports whether a link the page follows leaves Fyr, so the
-// default browser opens it: any http(s) link off Fyr's origin, and mailto:
-// and the like. Fyr's own pages, about:, data: and blob: stay.
+// AllowedExternalURI reports whether link uses a URI scheme allowed to be
+// handed to the desktop's external launcher: http, https (with a host), or
+// mailto. Dangerous schemes (file:, ssh:, smb:, custom handlers) are rejected.
+func AllowedExternalURI(link string) bool {
+	u, err := url.Parse(link)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+		return u.Host != ""
+	case "mailto":
+		return true
+	}
+	return false
+}
+
+// FileURI returns a properly percent-encoded file:// URI for path.
+func FileURI(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+}
+
+// External reports whether a link the page follows leaves Fyr for the
+// default browser/external handler: any http(s) link off Fyr's origin, or
+// mailto:. Other schemes (file:, ssh:, smb:, custom handlers) are not handed
+// to the desktop launcher. Fyr's own pages, about:, data: and blob: stay.
 func External(origin, link string) bool {
 	u, err := url.Parse(link)
 	if err != nil {
 		return false
 	}
 	switch strings.ToLower(u.Scheme) {
-	case "", "about", "data", "blob", "javascript":
-		return false
 	case "http", "https":
-		return origin == "" || !strings.EqualFold(u.Scheme+"://"+u.Host, origin)
+		return u.Host != "" && (origin == "" || !strings.EqualFold(u.Scheme+"://"+u.Host, origin))
+	case "mailto":
+		return true
 	}
-	return true
+	return false
 }
 
 // ChildWindow reports whether a page that asked for a window of its own
@@ -113,7 +139,7 @@ func ChildWindow(origin, link string) bool {
 	}
 	switch strings.ToLower(u.Scheme) {
 	case "http", "https":
-		return !External(origin, link)
+		return u.Host != "" && !External(origin, link)
 	case "", "about", "data", "blob":
 		return true
 	}

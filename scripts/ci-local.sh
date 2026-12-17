@@ -16,8 +16,8 @@ branch=$(git rev-parse --abbrev-ref HEAD)
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 ctx=local/test
 
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-	echo "ci-local: uncommitted changes; commit and push first, the status names a commit" >&2
+if [ -n "$(git status --porcelain)" ]; then
+	echo "ci-local: uncommitted or untracked files; commit, stash, or remove them first, the status names a commit" >&2
 	exit 2
 fi
 if [ "$(git rev-parse "origin/$branch" 2>/dev/null || true)" != "$sha" ]; then
@@ -51,7 +51,7 @@ set +e
 {
 	git fetch -q origin main &&
 		nix develop --command make test-ci &&
-		nix build .#fyr .#fyr-desktop --no-link &&
+		nix build .#fyr-nocheck .#fyr-desktop --no-link &&
 		nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact \
 			--log-opts="origin/main..$sha" .
 } 9>&- 2>&1 | tee "$log" # 9>&-: nothing the gate starts (a detached Chrome) keeps the lock

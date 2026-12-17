@@ -38,12 +38,36 @@ static int start_hidden;
 
 static void quit_app(void) { g_application_quit(G_APPLICATION(app)); }
 
-static void open_external(const char *uri) {
+static void open_uri(const char *uri) {
 	GError *err = NULL;
 	if (!g_app_info_launch_default_for_uri(uri, NULL, &err)) {
 		g_warning("fyr-desktop: open %s: %s", uri, err ? err->message : "?");
 		g_clear_error(&err);
 	}
+}
+
+static void open_external(const char *uri) {
+	char *scheme = uri ? g_uri_parse_scheme(uri) : NULL;
+	if (!scheme || (g_ascii_strcasecmp(scheme, "http") != 0 &&
+	                g_ascii_strcasecmp(scheme, "https") != 0 &&
+	                g_ascii_strcasecmp(scheme, "mailto") != 0)) {
+		g_warning("fyr-desktop: blocked external URI scheme: %s", scheme ? scheme : "(none)");
+		g_free(scheme);
+		return;
+	}
+	g_free(scheme);
+	open_uri(uri);
+}
+
+static void open_local_file(const char *uri) {
+	char *scheme = uri ? g_uri_parse_scheme(uri) : NULL;
+	if (!scheme || g_ascii_strcasecmp(scheme, "file") != 0) {
+		g_warning("fyr-desktop: blocked non-file URI for local open: %s", scheme ? scheme : "(none)");
+		g_free(scheme);
+		return;
+	}
+	g_free(scheme);
+	open_uri(uri);
 }
 
 static void on_menu(GtkMenuItem *i, gpointer item) { goMenu(GPOINTER_TO_INT(item)); }
@@ -149,7 +173,7 @@ static int shell_run(char *icon, int hidden) {
 
 // ---- calls from Go, run on the main thread ----
 
-enum { OP_STATUS, OP_OPEN_URI, OP_QUIT, OP_NOTIFY, OP_CLOSE_NOTE, OP_CONFIRM_PAUSE, OP_ERROR };
+enum { OP_STATUS, OP_OPEN_URI, OP_OPEN_FILE, OP_QUIT, OP_NOTIFY, OP_CLOSE_NOTE, OP_CONFIRM_PAUSE, OP_ERROR };
 
 typedef struct {
 	int op;
@@ -171,6 +195,7 @@ static void notify_done(GObject *src, GAsyncResult *res, gpointer token) {
 	if (!v) {
 		g_warning("fyr-desktop: notify: %s", err ? err->message : "?");
 		g_clear_error(&err);
+		goNotified(GPOINTER_TO_INT(token), 0);
 		return;
 	}
 	guint32 id;
@@ -205,7 +230,10 @@ static void show_error_dialog(const char *title, const char *detail) {
 }
 
 static void notify(shell_op *o) {
-	if (!bus) return;
+	if (!bus) {
+		goNotified(o->i, 0);
+		return;
+	}
 	GVariantBuilder actions, hints;
 	g_variant_builder_init(&actions, G_VARIANT_TYPE("as"));
 	g_variant_builder_add(&actions, "s", "default");
@@ -229,6 +257,7 @@ static gboolean run_op(gpointer p) {
 		gtk_widget_set_sensitive(pause_item, o->i);
 		break;
 	case OP_OPEN_URI: open_external(o->a); break;
+	case OP_OPEN_FILE: open_local_file(o->a); break;
 	case OP_QUIT: quit_app(); break;
 	case OP_NOTIFY: notify(o); break;
 	case OP_CLOSE_NOTE: close_note(o->u); break;
@@ -249,7 +278,12 @@ static void shell_op_post(int op, char *a, char *b, int i, int j, guint32 u) {
 */
 import "C"
 
-import "runtime"
+import (
+	"log"
+	"runtime"
+
+	"github.com/meros/fyr/internal/desktop"
+)
 
 // GTK runs on the process's first thread.
 func init() { runtime.LockOSThread() }
@@ -266,8 +300,15 @@ func shellRun(icon string, hidden bool) int {
 	return int(C.shell_run(cstr(icon), C.int(hd)))
 }
 
-func shellOpenURI(uri string) { C.shell_op_post(C.OP_OPEN_URI, cstr(uri), nil, 0, 0, 0) }
-func shellQuit()              { C.shell_op_post(C.OP_QUIT, nil, nil, 0, 0, 0) }
+func shellOpenURI(uri string) {
+	if !desktop.AllowedExternalURI(uri) {
+		log.Printf("fyr-desktop: blocked external URI %q", uri)
+		return
+	}
+	C.shell_op_post(C.OP_OPEN_URI, cstr(uri), nil, 0, 0, 0)
+}
+func shellOpenFile(uri string) { C.shell_op_post(C.OP_OPEN_FILE, cstr(uri), nil, 0, 0, 0) }
+func shellQuit()               { C.shell_op_post(C.OP_QUIT, nil, nil, 0, 0, 0) }
 
 func shellStatus(words, pause string, canPause bool) {
 	i := 0
