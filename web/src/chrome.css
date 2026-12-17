@@ -1,6 +1,6 @@
 /* dialogs */
-.scrim{position:fixed;inset:0;display:grid;place-items:start center;padding:12vh 16px 16px;z-index:20}
-.dlg{width:min(360px,100%);max-height:76vh;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);box-shadow:var(--lift-3);min-width:0;overflow:hidden}
+.scrim{position:fixed;inset:0;display:grid;place-items:start center;padding:12dvh 16px 16px;z-index:20}
+.dlg{width:min(360px,100%);max-height:76dvh;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);box-shadow:var(--lift-3);min-width:0;overflow:hidden}
 .dlg.wide{width:min(620px,100%)}
 .dh{display:flex;align-items:center;height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);font:var(--t-subheading);flex:none}
 .dh .x{margin-left:auto;width:28px;height:28px;border-radius:var(--ui-radius-xs);font-size:18px /* glyph */;color:var(--ink-muted);text-align:center}
@@ -48,7 +48,7 @@
 @media (max-width:760px){
   /* Dialogs reused on the phone open as bottom sheets. */
   .scrim{place-items:end stretch;padding:0}
-  .dlg,.dlg.wide{width:100%;max-height:88vh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .dlg,.dlg.wide{width:100%;max-height:88dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
   .btn{min-height:44px;height:auto}
   .cand{height:60px}
   .dh .x{width:44px;height:44px}
@@ -59,9 +59,9 @@
   .htab-n{font-size:var(--fs-13)}
 }
 
-/* Installed app: keep content out of the notch, the home indicator and rounded corners. */
+/* Installed app: keep banners and content out of the notch, the home indicator and rounded corners. */
 @media (display-mode: standalone){
-  .app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);height:100dvh}
+  .shell{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);height:100dvh}
   .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 
@@ -70,7 +70,7 @@
 .agsum{display:none}
 .agrows{max-height:146px;overflow-y:auto;scrollbar-width:thin}
 /* V0.subagent-timeline: a row opens its subagent's timeline under it; the strip grows to hold it */
-.agrows.deep{max-height:min(60vh,560px)}
+.agrows.deep{max-height:min(60dvh,560px)}
 .tk.click{cursor:pointer}
 .tk.click:hover{background:var(--surface)}
 .tksub{margin:0 0 4px}
@@ -136,7 +136,7 @@
 .btn.clip{width:30px;padding:0;justify-content:center;border-color:transparent;color:var(--ink-muted)}
 .cmp .btn.clip{align-self:center}
 .att-row{display:flex;gap:8px;align-items:flex-start;min-width:0}
-.att-row .att-strip{flex:1}
+.att-row .att-strip{flex:1;min-width:0}
 .att-sent{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:100%}
 .att-img{display:block;width:96px;height:96px;border-radius:var(--ui-radius-s);overflow:hidden;border:1px solid rgba(255,255,255,.25);padding:0;cursor:zoom-in;background:var(--sunken)}
 .att-img img{width:100%;height:100%;object-fit:cover;display:block}

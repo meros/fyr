@@ -110,7 +110,7 @@ export function HostMeters({ h, name, full, offline }: { h?: HostLoad; name?: st
   const bud = h && railBudget(h);
   const news = h && !offline ? loadNews(h) : null;
   return (
-    <span class={`hm${m ? ` ${m.level}` : ""}${offline ? " off" : ""}`}>
+    <span class={`hm${m ? ` ${m.level}` : ""}${offline ? " off" : ""}${news ? " busy" : ""}`}>
       {name && (
         // V0.170: the host's mark before its short name.
         <span class="hmn mono" title={full}>

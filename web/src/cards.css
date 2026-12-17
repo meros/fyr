@@ -166,7 +166,7 @@
 .dbn-b{flex:none;border:0;background:none;color:var(--ink-muted);font:inherit;cursor:pointer;padding:0 8px;min-height:28px;border-radius:var(--ui-radius-xs)}
 .dbn-b:hover{color:var(--ink);background:var(--raised)}
 .dbn-b.dbn-now{color:var(--signal-ink);font-weight:600;white-space:nowrap}
-.dbn-more{flex-basis:100%;margin:0 0 8px;max-height:30vh;overflow:auto;padding:8px;border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-mono);white-space:pre-wrap}
+.dbn-more{flex-basis:100%;margin:0 0 8px;max-height:30dvh;overflow:auto;padding:8px;border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-mono);white-space:pre-wrap}
 /* the phone: 44 px targets (touch), a slightly larger type */
 .dbn.m{padding:0 0 0 16px;font-size:var(--fs-14);line-height:20px}
 .dbn.m .dbn-x{min-height:44px}
@@ -227,7 +227,7 @@ html.list-resizing iframe{pointer-events:none}
 
 /* SPEC 0.5 V0.42: the host folder picker; V0.55: the project's one folder */
 .fpick{display:flex;flex-direction:column;gap:8px;min-width:0}
-.fps{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow-y:auto;min-width:0;scrollbar-width:thin}
+.fps{display:flex;flex-direction:column;gap:10px;max-height:min(60dvh,520px);overflow-y:auto;min-width:0;scrollbar-width:thin}
 .fsec{flex:none;display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden}
 .fsec h4{margin:0;padding:6px 10px;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted);background:var(--sunken);border-bottom:1px solid var(--line)}
 .fsec.plempty{border:0}

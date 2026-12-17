@@ -47,7 +47,7 @@
 /* Changes tab (SPEC 0.5 V0.25): file rows, then each file's diff in place. */
 .chg{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:12px 24px 16px;scrollbar-width:thin;--add-wash:var(--calm-tint);--del-wash:var(--signal-wash)}
 .chg-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:8px}
-.chg-sum{flex:1;font:var(--t-label);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.chg-sum{flex:1;min-width:0;font:var(--t-label);color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .chg-ref{height:28px;padding:0 10px}
 .chg-empty{padding:16px 0;font:var(--t-prose);color:var(--ink-muted);overflow-wrap:anywhere}
 .chg-empty.fail,.chg-note.fail{color:var(--signal-ink)}
@@ -214,6 +214,9 @@
 .prv-mh{display:block;font:var(--t-meta);color:var(--ink-muted)}
 
 .convo{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;scrollbar-width:thin}
+.th>.convo{min-height:clamp(84px,18%,140px)}
+/* Subtle top fade under a sticky subagent or plan strip so scrolled messages do not look sliced in half. */
+:is(.agents,.stepstrip)~.convo::before{content:"";position:sticky;top:0;display:block;flex:none;height:16px;margin-bottom:-16px;background:linear-gradient(to bottom,var(--surface),transparent);pointer-events:none;z-index:1}
 .convo-in{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:12px 24px;min-width:0}
 /* V0.scroll-to-bottom: away from the end, a round arrow floats over the conversation's bottom right corner.
    A zero-height sticky row at the end of the scroller: it pins to the bottom edge and takes no room. */
@@ -321,12 +324,14 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .sys .tnum{font-family:var(--mono)}
 
 /* decision card */
-.ask{flex:none;margin:0 24px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);max-height:58%;display:flex;flex-direction:column;min-height:0;overflow:hidden;--knock:var(--raised)}
+.ask{flex:0 1 auto;margin:0 24px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);max-height:min(58%,calc(100% - 260px));display:flex;flex-direction:column;min-height:0;overflow:hidden;--knock:var(--raised)}
 .ah{display:flex;gap:8px;align-items:center;padding:8px 14px;background:var(--beam-wash);font:var(--t-meta);color:var(--ink-muted);flex:none;min-width:0;--knock:var(--beam-wash)}
 .ah b{color:var(--beam-ink);flex:none}
 .ah .qn{color:var(--beam-ink);font-weight:600;flex:none}
 .ah .ml{margin-left:auto;flex:none}
 .ab{padding:10px 14px 12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ask:not(.dcard)>.ab{overflow-y:auto;scrollbar-width:thin}
+.ask:not(.dcard)>.ab>.q{flex:none;overflow:visible}
 .q{font:var(--tm-label);overflow-wrap:anywhere;margin-bottom:10px;overflow:auto;min-height:0;flex:0 1 auto}
 /* V0.decision-lead-lines: a decision card's lead (the PR title) keeps up to three lines when the card is short; the
    payload under it shrinks and scrolls first, so the title is never cut to one scrolling line. */
@@ -351,7 +356,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .cmp .hint{font:var(--t-meta);color:var(--ink-muted);white-space:nowrap}
 .cmp.off{background:var(--sunken)}
 /* V0.79: the `/` list of commands and skills, above the field */
-.slash{display:flex;flex-direction:column;margin:0 0 6px;padding:4px;max-height:min(320px,40vh);overflow-y:auto;scrollbar-width:thin;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);box-shadow:var(--lift-2);min-width:0}
+.slash{display:flex;flex-direction:column;margin:0 0 6px;padding:4px;max-height:min(320px,40dvh);overflow-y:auto;scrollbar-width:thin;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);box-shadow:var(--lift-2);min-width:0}
 .slash-i{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:baseline;text-align:left;padding:6px 10px;border:0;border-radius:var(--ui-radius-s);background:transparent;color:var(--ink);cursor:pointer;min-width:0}
 .slash-i.on{background:var(--select)}
 .slash-n{font:var(--t-mono-l);font-weight:500;color:var(--ink);white-space:nowrap}
@@ -359,7 +364,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .slash-d{grid-column:1/-1;font:var(--t-meta);color:var(--ink-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slash-hint{margin:0 0 6px;padding:0 4px;font:var(--t-meta);color:var(--ink-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slash-hint .slash-n{font-size:var(--fs-12);line-height:16px;color:var(--ink-muted)}
-.slash.m{border-radius:var(--ui-radius-l);max-height:min(300px,38vh)}
+.slash.m{border-radius:var(--ui-radius-l);max-height:min(300px,38dvh)}
 .slash.m .slash-i{min-height:44px;padding:6px 12px;align-content:center}
 .slash.m .slash-n{font-size:var(--fs-14)}
 .thumbs{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
@@ -445,7 +450,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 @container thh (max-width:640px){
   .tr{flex-wrap:wrap;row-gap:10px}
   .tt{flex:1 1 max-content;max-width:100%}
-  .tr .acts{margin-left:auto}
+  .tr .acts{margin-left:auto;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}
   .tr .tlm{align-self:center}
 }
 .tlpop{min-width:300px;max-width:440px;font-size:var(--fs-13)}

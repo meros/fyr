@@ -142,7 +142,7 @@ button.ptag{padding:0}
 .pbe{gap:6px}
 /* V0.playbook-moments: a text is read whole, so its field is as tall as it; Save stands beside it while it differs */
 .pbarea{display:flex;gap:8px;align-items:flex-start;min-width:0}
-.pbarea textarea{flex:1;resize:none;overflow:hidden;overflow-wrap:anywhere}
+.pbarea textarea{flex:1;min-width:0;resize:none;overflow:hidden;overflow-wrap:anywhere}
 .pbadd{gap:6px}
 .pbsug{display:flex;flex-direction:column;gap:4px;padding:8px 12px;border-radius:var(--ui-radius-s);background:var(--sunken)}
 .pbsugl{overflow-wrap:anywhere}

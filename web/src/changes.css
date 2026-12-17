@@ -1,5 +1,5 @@
 /* Phone: one rule set for touch (rows 56 px, every control at least 44 px, inputs 16 px so iOS does not zoom). */
-.set.phone .stn{background:none;border:0;padding:0;gap:0}
+.set.phone .stn{background:none;border:0;padding:0;gap:0;overflow:visible}
 .set.phone .stn-g{gap:6px}
 .set.phone .stn-g+.stn-g{margin-top:16px}
 .set.phone .stn-cap{font-size:var(--fs-12);padding:0 4px}
@@ -67,7 +67,7 @@
 .set.phone .qline .qsum{min-height:44px;width:100%;text-align:left}
 /* V0.59, V0.60: changes and their actions */
 .pr.chgchip{max-width:180px} /* not .chg: that is the Changes tab pane (#56) */
-.chtab{display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+.chtab{flex:1;display:flex;flex-direction:column;min-height:0;overflow-y:auto}
 .chl{display:flex;flex-direction:column;gap:8px;padding:12px 16px 4px;flex:0 1 auto;min-height:0;max-height:50%;overflow-y:auto;scrollbar-width:thin}
 /* #72: without git the diff section is one line and takes no height; the cards get the tab */
 .chg.nogit{flex:none;overflow:visible;padding-top:0;padding-bottom:8px}
@@ -81,7 +81,7 @@
 .cht{flex:1 1 60%;font:var(--t-subheading)}
 .chp{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--t-meta);color:var(--ink-muted)} /* #84: a long phase label ends in … inside its card */
 .chrail{display:flex;gap:4px;margin:0;padding:0;list-style:none}
-.chrail li{flex:1;font:var(--t-badge);color:var(--ink-muted);border-top:3px solid var(--line);padding-top:4px}
+.chrail li{flex:1;min-width:0;font:var(--t-badge);color:var(--ink-muted);border-top:3px solid var(--line);padding-top:4px}
 .chrail li.done{border-color:var(--harbour);color:var(--ink)}
 .chrail li.now{border-color:var(--harbour);color:var(--harbour);font-weight:600}
 .chcond{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font:var(--t-meta)}
@@ -169,6 +169,7 @@
 /* V0.98: Untouched for 3 days and Finished since your last visit fold under the columns; Done here under a thread's changes. */
 .bdfold,.chdone{border-top:1px solid var(--line);padding-top:8px;margin-top:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .bdfold summary,.chdone summary{cursor:pointer;font:var(--t-strong);display:flex;gap:6px;align-items:center;list-style:none}
+.board.phone .bdfold summary,.m-app .bdfold summary,.m-app .chdone summary{min-height:44px} /* touch */
 .bdfold summary::before,.chdone summary::before{content:"▸";color:var(--ink-muted)}
 .bdfold[open] summary::before,.chdone[open] summary::before{content:"▾"}
 .bdrow,.chdrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto auto;gap:4px 12px;align-items:center;font:var(--t-copy);padding:4px 0;min-width:0}

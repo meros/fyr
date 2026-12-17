@@ -1,5 +1,6 @@
 // Themeable Navigation, SectionHeader, ListRow, SegmentedControl, Tabs and Meter primitives.
 import type { ComponentChildren } from "preact";
+import { useRef } from "preact/hooks";
 import { cx, type Tone } from "./cx.ts";
 import { Badge } from "./Badge.tsx";
 
@@ -19,14 +20,35 @@ export interface TabsProps<T extends string = string> {
 }
 
 export function Tabs<T extends string>({ items, value, onChange, variant = "bar", label, class: className }: TabsProps<T>) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const activeIdx = Math.max(
+    0,
+    items.findIndex((it) => it.id === value),
+  );
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (items.length <= 1) return;
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = (activeIdx + 1) % items.length;
+    else if (e.key === "ArrowLeft") next = (activeIdx - 1 + items.length) % items.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onChange(items[next].id);
+    listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')?.[next]?.focus();
+  };
+
   return (
-    <div class={cx("ui-tabs", variant, className)} role="tablist" aria-label={label}>
-      {items.map((it) => (
+    <div ref={listRef} class={cx("ui-tabs", variant, className)} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+      {items.map((it, i) => (
         <button
           key={it.id}
           type="button"
           role="tab"
           aria-selected={it.id === value}
+          tabIndex={i === activeIdx ? 0 : -1}
           class="ui-tab"
           onClick={() => onChange(it.id)}
         >

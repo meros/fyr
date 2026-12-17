@@ -913,7 +913,7 @@
 .ui-touch .ui-badge.nstep { min-height: 44px; padding: 8px 14px; font-size: var(--fs-15); line-height: 20px; }
 
 /* Decision & Ask cards (desktop + phone) */
-.ui-card.ask { flex: none; margin: 0 24px; max-height: 58%; border-radius: var(--ui-radius-l); --knock: var(--ui-raised); }
+.ui-card.ask { flex: 0 1 auto; margin: 0 24px; max-height: min(58%, calc(100% - 260px)); border-radius: var(--ui-radius-l); --knock: var(--ui-raised); }
 .ui-card.ask > .ui-card-h.ah {
   padding: 8px 14px;
   font: var(--t-meta);
@@ -925,6 +925,7 @@
 .ui-card.ask > .ui-card-h.ah .qn { color: var(--ui-beam-ink); font-weight: 600; flex: none; }
 .ui-card.ask > .ui-card-h.ah .ml { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .ui-card.ask > .ui-card-b.ab { padding: 12px 14px 12px; gap: 0; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.ui-card.ask:not(.dcard) > .ui-card-b.ab { overflow-y: auto; scrollbar-width: thin; }
 .ui-card.ask > .ui-card-f.askf { flex: none; justify-content: flex-end; gap: 8px; padding: 8px 14px; margin-top: 0; }
 .ui-card.ask > .ui-card-f.askf .askp { margin-right: auto; font: var(--t-meta); color: var(--ui-ink-muted); }
 .ui-opt-grid.grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
@@ -1127,6 +1128,10 @@
 .ui-touch .ui-btn,
 .ui-touch .ui-seg-btn,
 .ui-touch .ui-tab { min-height: 44px; padding-inline: 14px; font-size: var(--fs-14); }
+.ui-touch .ui-btn.icon-only,
+.ui-touch .ui-btn.icon-only.xs,
+.ui-touch .ui-btn.icon-only.sm,
+.ui-touch .ui-btn.icon-only.md { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
 .ui-touch .ui-input,
 .ui-touch .ui-select,
 .ui-touch .ui-textarea,

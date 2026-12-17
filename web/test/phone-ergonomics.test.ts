@@ -75,3 +75,16 @@ test("touch target rules in phone.css, chrome.css, and projects.css meet the 44 
   assert.match(chromeCss, /@media \(pointer:coarse\)\{\.fv \.fv-cp\{min-height:44px/);
   assert.match(projectsCss, /\.set\.phone \.pbarea textarea\.mono\{font-family:var\(--mono\);font-size:var\(--fs-16\)\}/);
 });
+
+test("standalone safe-area targets .shell, icon-only touch buttons are 44 px, and ThemePicker/Tabs use roving tabIndex", () => {
+  const chromeCss = read("chrome.css");
+  const compCss = read("ui/components.css");
+  const themePicker = read("ui/ThemePicker.tsx");
+  const nav = read("ui/Navigation.tsx");
+  assert.match(chromeCss, /@media \(display-mode: standalone\)\{\s*\.shell\{padding:env\(safe-area-inset-top\)/);
+  assert.match(compCss, /\.ui-touch \.ui-btn\.icon-only[\s\S]*?width:\s*44px;\s*min-width:\s*44px;[\s\S]*?padding:\s*0;/);
+  assert.match(themePicker, /tabIndex=\{i === activeIdx \? 0 : -1\}/);
+  assert.match(themePicker, /addEventListener\("change", sync\)/);
+  assert.match(nav, /tabIndex=\{i === activeIdx \? 0 : -1\}/);
+  assert.match(nav, /ArrowRight/);
+});
