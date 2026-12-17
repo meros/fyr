@@ -32,7 +32,7 @@ function InvariantCardView({ c, hosts, now, onOpen }: { c: HostCard; hosts: numb
     const r = await api.command(c.hostId, action, undefined, { id: c.card.id });
     setBusy(false);
     setErr(r.ok ? null : (r.error ?? (action === "host.invariantFix" ? "Could not start the fix thread." : "Could not dismiss the card.")));
-    refreshLoad();
+    refreshLoad(api);
     if (r.ok && action === "host.invariantFix" && r.threadId) onOpen?.(r.threadId);
   };
   const lines = linesLabel(c.card);

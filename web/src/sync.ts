@@ -10,7 +10,7 @@ import { chunks, planSync, type IndexEntry } from "./hostsync.ts";
 import { addressable, ref, snapshotOf, type FrontState, type HostResult, type Snapshot } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
 import type { StateDTO } from "./types.ts";
-import type { Result } from "./api.ts";
+import type { Result } from "./api/contract.ts";
 
 /** V0.state-index: threads in one batch fetch, the pause before the next one (the list stays responsive), and how many
  *  batches go by between two saves of the stored state (a cut-off sync keeps what it had by then). */

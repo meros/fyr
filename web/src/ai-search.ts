@@ -1,7 +1,7 @@
 // V0.ai-search: what AI search asks each host and how the answers become one list. No UI here (ai-search-ui.tsx).
 
 import type { HostId } from "./hostid.ts";
-import type { SearchHit } from "./api.ts";
+import type { SearchHit } from "./api/contract.ts";
 import { bare, ref } from "./hostfeed.ts";
 import type { Thread } from "./types.ts";
 

@@ -412,7 +412,13 @@ function App() {
 function useUsual(threads: AppProvidersProps["threads"], projects: AppProvidersProps["directory"]["projects"], byHost: AppProvidersProps["profiles"]) {
   const now = useMemo(() => usualProviders(Object.values(threads), projects, byHost), [threads, projects, byHost]);
   const kept = useRef(now);
-  if (JSON.stringify(kept.current) !== JSON.stringify(now)) kept.current = now;
+  if (kept.current !== now) {
+    const prev = kept.current;
+    const prevKeys = Object.keys(prev);
+    const nextKeys = Object.keys(now);
+    const same = prevKeys.length === nextKeys.length && prevKeys.every((k) => prev[k] === now[k]);
+    if (!same) kept.current = now;
+  }
   return kept.current;
 }
 

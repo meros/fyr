@@ -1,9 +1,18 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react"],
-  "categories": { "correctness": "off" },
+  "categories": { "correctness": "error" },
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "error"
+    "react/exhaustive-deps": "error",
+    "eslint/no-unused-vars": "off",
+    "eslint/no-unused-expressions": "off",
+    "eslint/no-loss-of-precision": "off",
+    "eslint/no-useless-escape": "off",
+    "react/jsx-key": "off",
+    "react/immutability": "off",
+    "react/refs": "off",
+    "react/purity": "off",
+    "react/no-did-update-set-state": "off"
   }
 }

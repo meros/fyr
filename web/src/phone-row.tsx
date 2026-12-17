@@ -12,7 +12,7 @@ import { stateLine } from "./rows.ts";
 import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart, type Swipe, type SwipeAvail } from "./gesture.ts";
 import { NeedsRowBody, OneRowBody, PHONE_LOOK } from "./row-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
-import { type PhoneProps } from "./phone.tsx";
+import { type PhoneProps } from "./phone-header.tsx";
 
 export function workingHint(list: Thread[]): string {
   const waiting = list.filter((t) => t.attention.state === "waiting").length;

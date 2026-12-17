@@ -8,7 +8,7 @@ import { HostTabs } from "./host-tabs-ui.tsx";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { CardView, HoverCard, useHover } from "./card-ui.tsx";
-import type { Api } from "./api.ts";
+import type { Api } from "./api/contract.ts";
 import { createLoadFeed } from "./load-feed.ts";
 import { useApi } from "./api-context.ts";
 import { clockTime } from "./format.ts";
@@ -23,77 +23,98 @@ import { loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, sh
 
 const POLL_MS = 5_000;
 
-let source: Pick<Api, "load"> | null = null;
-let lastAt = 0;
-let timer: ReturnType<typeof setInterval> | undefined;
-// V0.163: a host's `heavy` (an older one's `slots`) read as one field.
-const feed = createLoadFeed(normalizeLoad);
+interface LoadState {
+  lastAt: number;
+  timer: ReturnType<typeof setInterval> | undefined;
+  feed: ReturnType<typeof createLoadFeed>;
+  readOnce: boolean;
+  readSubs: Set<() => void>;
+  poll(): Promise<void>;
+  onVisible(): void;
+  tick(): void;
+}
 
-async function poll(): Promise<void> {
-  if (!source || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
-  lastAt = Date.now();
-  const api = source;
-  await feed.poll(() => api.load());
-  if (!readOnce) {
-    readOnce = true;
-    for (const f of [...readSubs]) f();
-  }
+const LOAD_STATES = new WeakMap<Pick<Api, "load">, LoadState>();
+
+function loadStateOf(api: Pick<Api, "load">): LoadState {
+  let st = LOAD_STATES.get(api);
+  if (st) return st;
+  const feed = createLoadFeed(normalizeLoad);
+  const readSubs = new Set<() => void>();
+  st = {
+    lastAt: 0,
+    timer: undefined,
+    feed,
+    readOnce: false,
+    readSubs,
+    async poll() {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      st!.lastAt = Date.now();
+      await feed.poll(() => api.load());
+      if (!st!.readOnce) {
+        st!.readOnce = true;
+        for (const f of [...readSubs]) f();
+      }
+    },
+    onVisible() {
+      if (document.visibilityState === "visible" && Date.now() - st!.lastAt > POLL_MS) void st!.poll();
+    },
+    /** The timer's poll: while the owner is away, only once the last read is AWAY_POLL_MS old. */
+    tick() {
+      if (isAway() && Date.now() - st!.lastAt < AWAY_POLL_MS - POLL_MS / 2) return;
+      void st!.poll();
+    },
+  };
+  LOAD_STATES.set(api, st);
+  return st;
 }
 
 // V0.settings-ia: whether the load was read at least once, so a page that shows a host's load keeps its place until
 // then (the section arrived after the page and pushed what was under it down).
-let readOnce = false;
-const readSubs = new Set<() => void>();
 export function useLoadRead(): boolean {
+  const api = useApi();
+  const st = loadStateOf(api);
   const [, bump] = useState(0);
   useEffect(() => {
     const f = () => bump((n) => n + 1);
-    readSubs.add(f);
-    return () => void readSubs.delete(f);
-  }, []);
-  return readOnce;
-}
-
-function onVisible(): void {
-  if (document.visibilityState === "visible" && Date.now() - lastAt > POLL_MS) void poll();
-}
-
-/** The timer's poll: while the owner is away, only once the last read is AWAY_POLL_MS old. */
-function tick(): void {
-  if (isAway() && Date.now() - lastAt < AWAY_POLL_MS - POLL_MS / 2) return;
-  void poll();
+    st.readSubs.add(f);
+    return () => void st.readSubs.delete(f);
+  }, [st]);
+  return st.readOnce;
 }
 
 /** V0.137: the pool of one host as a reorder's receipt or the page's own move gives it, shown at once (the next poll
  *  confirms it); `refresh` reads the load now. */
-export function patchSlots(host: string, slots: Slots | ((s: Slots) => Slots)): void {
-  feed.patchSlots(host, slots);
+export function patchSlots(api: Pick<Api, "load">, host: string, slots: Slots | ((s: Slots) => Slots)): void {
+  loadStateOf(api).feed.patchSlots(host, slots);
 }
-export function refreshLoad(): void {
-  void poll();
+export function refreshLoad(api: Pick<Api, "load">): void {
+  void loadStateOf(api).poll();
 }
 
 export function useLoad(): HostLoad[] {
   const api = useApi();
-  const [l, setL] = useState(feed.current());
+  const st = loadStateOf(api);
+  const [l, setL] = useState(() => st.feed.current());
   useEffect(() => {
-    const off = feed.subscribe(setL);
-    if (feed.size() === 1) {
-      source = api;
-      if (Date.now() - lastAt > POLL_MS / 2) void poll();
-      timer = setInterval(tick, POLL_MS);
+    const off = st.feed.subscribe(setL);
+    const { onVisible, tick } = st;
+    if (st.feed.size() === 1) {
+      if (Date.now() - st.lastAt > POLL_MS / 2) void st.poll();
+      st.timer = setInterval(tick, POLL_MS);
       document.addEventListener("visibilitychange", onVisible);
       window.addEventListener("focus", onVisible);
     }
     return () => {
       off();
-      if (feed.size() === 0) {
-        clearInterval(timer);
+      if (st.feed.size() === 0) {
+        clearInterval(st.timer);
+        st.timer = undefined;
         document.removeEventListener("visibilitychange", onVisible);
         window.removeEventListener("focus", onVisible);
       }
     };
-  }, [api]);
+  }, [st]);
   return l;
 }
 
@@ -157,6 +178,7 @@ function LoadCardView({ c, head }: { c: LoadCard; head?: boolean }) {
 /** The rail (desktop), V0.99, V0.167: per host its two meters (HostMeters), stacked; the card (V0.load-card) on hover or
  *  keyboard focus. */
 export function LoadRail() {
+  const api = useApi();
   const list = useLoad();
   const und = useUnd();
   const [open, setOpen] = useState<{ host: string; el: HTMLElement } | null>(null);
@@ -186,7 +208,7 @@ export function LoadRail() {
           <LoadCardView c={loadCard(shown, { lookup: und.lookup, now: und.now() })} head />
           {/* V0.heavy-queue: the queue in its order; no buttons in a hover card (it closes when the pointer leaves the
               meter), so the owner acts from the thread header's chip, which has the same Run now and Cancel */}
-          <HeavyQueueList h={shown} actions={false} refresh={refreshLoad} />
+          <HeavyQueueList h={shown} actions={false} refresh={() => refreshLoad(api)} />
           <p class="lcf">{METERS_LEGEND}</p>
         </HoverCard>
       )}
@@ -219,6 +241,7 @@ export function LoadStrip({ hosts, onOpen }: { hosts: StripHost[]; onOpen(): voi
  *  host at a time (each tab carries its live load % or offline state) so the sheet never stacks several full load cards;
  *  below it are that host's meters, card, leftovers and provider quotas. With one host there are no tabs. */
 export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; renderQuotas?: (host: string | undefined) => ComponentChildren }) {
+  const api = useApi();
   const und = useUnd();
   const [picked, setPicked] = useState<string | null>(null);
   const several = hosts.length > 1;
@@ -253,7 +276,7 @@ export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; ren
               {h.load && <HostMeters h={h.load} />}
             </div>
             {c && <LoadCardView c={c} />}
-            {h.load && <HeavyQueueList h={h.load} actions refresh={refreshLoad} />}
+            {h.load && <HeavyQueueList h={h.load} actions refresh={() => refreshLoad(api)} />}
             {h.load && (
               <ul class="mlsl">
                 <SheetLeftovers h={h.load} />

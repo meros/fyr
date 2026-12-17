@@ -2,7 +2,7 @@
 // following the phone's screen, the phone's thread actions, and the way Settings and undeclared work navigate on
 // either front. A hook of the App in app.tsx; it takes and returns plain objects.
 
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import { type PageRef } from "./settings/settings-nav.ts";
 import { lookupThread } from "./host-load.ts";
 import { type UndNav } from "./undeclared-ctx.tsx";
@@ -89,17 +89,27 @@ export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "f
   const phoneSettingsReplace = (r: PageRef | null) => navReplace({ screen: phoneSettingsScreen(r), sheet: null });
 
   // V0.164: undeclared work's components find a thread's title and go to a thread or to Settings through this, on both fronts.
-  const undNav: UndNav = {
-    lookup: (id) => lookupThread(id, store.threads, fullStore.threads),
-    now: () => Date.now() + store.clockOffset,
-    openThread: (id) => {
-      if (!phoneRef.current) setDialog(null); // the desktop's Settings is a dialog over the list
-      directory.openThread(id);
-    },
-    // From an open sheet (the load sheet's "End or keep them") Settings takes the sheet's place in the history, as the
-    // More sheet's rows do: pushed above it, Back from the host's page reopened the sheet.
-    openSettings: (at) => (phoneRef.current ? (navRef.current.sheet ? phoneSettingsReplace(at) : phoneSettingsGo(at)) : openSettings(at)),
-  };
+  const undRefs = useRef({ store, fullStore, directory, openSettings, phoneSettingsGo, phoneSettingsReplace });
+  undRefs.current = { store, fullStore, directory, openSettings, phoneSettingsGo, phoneSettingsReplace };
+  const undNav = useMemo<UndNav>(
+    () => ({
+      lookup: (id) => lookupThread(id, undRefs.current.store.threads, undRefs.current.fullStore.threads),
+      now: () => Date.now() + undRefs.current.store.clockOffset,
+      openThread: (id) => {
+        if (!phoneRef.current) setDialog(null); // the desktop's Settings is a dialog over the list
+        undRefs.current.directory.openThread(id);
+      },
+      // From an open sheet (the load sheet's "End or keep them") Settings takes the sheet's place in the history, as the
+      // More sheet's rows do: pushed above it, Back from the host's page reopened the sheet.
+      openSettings: (at) =>
+        phoneRef.current
+          ? navRef.current.sheet
+            ? undRefs.current.phoneSettingsReplace(at)
+            : undRefs.current.phoneSettingsGo(at)
+          : undRefs.current.openSettings(at),
+    }),
+    [navRef, phoneRef, setDialog],
+  );
 
 
   return { phoneActions, phoneSettingsGo, phoneSettingsReplace, undNav };

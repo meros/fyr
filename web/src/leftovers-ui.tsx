@@ -22,6 +22,7 @@ function useLeftoverCommand(): (host: HostId | undefined, action: string, args: 
  *  Keep holds them for a day (through a settle too). The phone's buttons sit under the text (phone.css: touch, 44 px).
  *  Null when the thread left nothing. */
 export function LeftoverStrip({ id, now }: { id: string; now: number }) {
+  const api = useApi();
   const f = findLeftovers(useLoad(), id);
   const run = useLeftoverCommand();
   const [err, setErr] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function LeftoverStrip({ id, now }: { id: string; now: number }) {
     setBusy(true);
     let e: string | null = null;
     for (const l of f.items) e = (await run(f.hostId, action, { id: l.id, ...args })) ?? e;
-    refreshLoad();
+    refreshLoad(api);
     setErr(e);
     setBusy(false);
   };

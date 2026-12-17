@@ -10,7 +10,7 @@
 // gets the focus again, and every five minutes; a count younger than 30 s for the same state is reused (the More row
 // mounts on every sheet open). While Settings is open it publishes what its pages show.
 import { useEffect, useState } from "preact/hooks";
-import type { Api } from "../api.ts";
+import type { Api } from "../api/contract.ts";
 import { devicesNeed } from "../devices.ts";
 import { updateTrouble, type HostInfo, type HostProfiles } from "../hosts.ts";
 import { settingsHosts, type SettingsHost } from "../host-settings.ts";
@@ -64,67 +64,93 @@ export async function readDoor(api: CountApi, hosts: HostInfo[] | undefined, set
   return countsFrom(hosts, reads, setup, auth?.ok ? devicesNeed(auth.data) : 0, false);
 }
 
-// ---- what Settings has read ----
+// ---- what Settings has read (scoped per Api instance via WeakMap) ----
 
 /** By install id: each host's setup report with when it was read. */
 interface Known {
   setup: Record<string, SetupReport>;
   setupAt: Record<string, number>;
 }
-let known: Known = { setup: {}, setupAt: {} };
-const knownSubs = new Set<() => void>();
+
+const FRESH_MS = 30_000;
+const SLOW_MS = 5 * 60_000;
+
+interface CountState {
+  known: Known;
+  knownSubs: Set<() => void>;
+  last: { c: SettingsCounts; key: string; at: number } | null;
+  settingsOpen: number;
+  countSubs: Set<() => void>;
+  againSubs: Set<() => void>;
+}
+
+const COUNT_STATES = new WeakMap<object, CountState>();
+
+function countStateOf(api: object): CountState {
+  let st = COUNT_STATES.get(api);
+  if (!st) {
+    st = {
+      known: { setup: {}, setupAt: {} },
+      knownSubs: new Set(),
+      last: null,
+      settingsOpen: 0,
+      countSubs: new Set(),
+      againSubs: new Set(),
+    };
+    COUNT_STATES.set(api, st);
+  }
+  return st;
+}
+
 const tell = (subs: Set<() => void>) => {
   for (const f of [...subs]) f();
 };
 
 /** A host's setup report, as the Setup page or the Settings shell just read it. */
-export function noteSetup(id: string, r: SetupReport): void {
-  known = { ...known, setup: { ...known.setup, [id]: r }, setupAt: { ...known.setupAt, [id]: Date.now() } };
-  tell(knownSubs);
+export function noteSetup(api: object, id: string, r: SetupReport): void {
+  const st = countStateOf(api);
+  st.known = { ...st.known, setup: { ...st.known.setup, [id]: r }, setupAt: { ...st.known.setupAt, [id]: Date.now() } };
+  tell(st.knownSubs);
 }
 
 /** How old a host's setup report is, in ms; Infinity when it was never read. */
-export function setupAge(id: string): number {
-  return id in known.setupAt ? Date.now() - known.setupAt[id] : Infinity;
+export function setupAge(api: object, id: string): number {
+  const st = countStateOf(api);
+  return id in st.known.setupAt ? Date.now() - st.known.setupAt[id] : Infinity;
 }
 
-export function useKnown(): Known {
+export function useKnown(api: object): Known {
+  const st = countStateOf(api);
   const [, bump] = useState(0);
   useEffect(() => {
     const f = () => bump((n) => n + 1);
-    knownSubs.add(f);
-    return () => void knownSubs.delete(f);
-  }, []);
-  return known;
+    st.knownSubs.add(f);
+    return () => void st.knownSubs.delete(f);
+  }, [st]);
+  return st.known;
 }
 
 // ---- the count ----
 
-const FRESH_MS = 30_000;
-const SLOW_MS = 5 * 60_000;
-let last: { c: SettingsCounts; key: string; at: number } | null = null;
-let settingsOpen = 0;
-const countSubs = new Set<() => void>();
-const againSubs = new Set<() => void>();
-
-function publish(c: SettingsCounts, key: string): void {
-  const same = last && JSON.stringify(last.c) === JSON.stringify(c);
-  last = { c, key, at: Date.now() };
-  if (!same) tell(countSubs);
+function publish(st: CountState, c: SettingsCounts, key: string): void {
+  const same = st.last && JSON.stringify(st.last.c) === JSON.stringify(c);
+  st.last = { c, key, at: Date.now() };
+  if (!same) tell(st.countSubs);
 }
 
 /** Settings shows these numbers now (its nav's badges): the entry points show the same. */
-export function publishCounts(c: SettingsCounts): void {
-  publish(c, "");
+export function publishCounts(api: object, c: SettingsCounts): void {
+  publish(countStateOf(api), c, "");
 }
 
 /** Settings is open; the returned function says it closed, and the entry points read again. */
-export function settingsOpened(): () => void {
-  settingsOpen++;
+export function settingsOpened(api: object): () => void {
+  const st = countStateOf(api);
+  st.settingsOpen++;
   return () => {
-    settingsOpen--;
-    if (last) last = { ...last, at: 0 };
-    tell(againSubs);
+    st.settingsOpen--;
+    if (st.last) st.last = { ...st.last, at: 0 };
+    tell(st.againSubs);
   };
 }
 
@@ -140,9 +166,10 @@ export function profilesKey(byHost: HostProfiles): string {
  *  this device hides too: Settings shows them, and the number at the door is the number inside). `offline`: no
  *  connection, so nothing can be pressed and nothing counts. */
 export function useSettingsCounts(api: CountApi, hosts: HostInfo[] | undefined, profiles: string, offline: boolean): SettingsCounts | null {
+  const st = countStateOf(api);
   const [, bump] = useState(0);
   const [again, setAgain] = useState(0);
-  const k = useKnown();
+  const k = useKnown(api);
   useEffect(() => {
     const show = () => bump((n) => n + 1);
     const read = () => setAgain((n) => n + 1);
@@ -153,19 +180,19 @@ export function useSettingsCounts(api: CountApi, hosts: HostInfo[] | undefined, 
       asked = Date.now();
       read();
     };
-    countSubs.add(show);
-    againSubs.add(read);
+    st.countSubs.add(show);
+    st.againSubs.add(read);
     document.addEventListener("visibilitychange", seen);
     window.addEventListener("focus", seen);
     const t = setInterval(seen, SLOW_MS);
     return () => {
-      countSubs.delete(show);
-      againSubs.delete(read);
+      st.countSubs.delete(show);
+      st.againSubs.delete(read);
       document.removeEventListener("visibilitychange", seen);
       window.removeEventListener("focus", seen);
       clearInterval(t);
     };
-  }, []);
+  }, [st]);
   const parts = settingsHosts(hosts);
   const key = [
     offline ? "off" : "on",
@@ -175,14 +202,14 @@ export function useSettingsCounts(api: CountApi, hosts: HostInfo[] | undefined, 
     }),
     profiles,
   ].join(" ");
-  /* eslint-disable react-hooks/exhaustive-deps -- reads when what the count depends on changes (the key) or a re-read is due (again); api is fixed for the app's life */
+  /* eslint-disable react-hooks/exhaustive-deps -- reads when what the count depends on changes (the key) or a re-read is due (again); api/st are fixed for the app's life */
   useEffect(() => {
-    if (settingsOpen) return; // Settings publishes what its pages show
-    if (last && last.key === key && Date.now() - last.at < FRESH_MS) return;
+    if (st.settingsOpen) return; // Settings publishes what its pages show
+    if (st.last && st.last.key === key && Date.now() - st.last.at < FRESH_MS) return;
     let live = true;
-    void readDoor(api, hosts, k.setup, offline).then((c) => live && !settingsOpen && publish(c, key));
+    void readDoor(api, hosts, k.setup, offline).then((c) => live && !st.settingsOpen && publish(st, c, key));
     return () => void (live = false);
-  }, [key, again]);
+  }, [st, key, again]);
   /* eslint-enable react-hooks/exhaustive-deps */
-  return last?.c ?? null;
+  return st.last?.c ?? null;
 }

@@ -1,6 +1,7 @@
 // The Projects settings page (split from settings-ui.tsx).
 
-import type { PageView, PageUi, SettingsProps } from "./settings-ui.tsx";
+import type { PageView, PageUi, ProjectsView, SettingsProps } from "./settings-types.ts";
+export type { ProjectsView };
 import { Fragment } from "preact";
 import { colorVar, projectSearchLine, projectSubtitle, searchProjects, settingsProjects } from "../projects.ts";
 import { quietNote } from "../quiet.ts";
@@ -13,10 +14,6 @@ import { archivedProjects, isArchived } from "../archived.ts";
 
 // ---- Projects ----
 
-/** V0.multi-project-scope: the Projects page shows the owner's order (and reorders), or the projects under each value of
- *  one setting (V0.project-settings-summary: any of them) with where it comes from ("Auto-judge: Fyr from Personal, acme/web set here"), the way to see across
- *  projects what applies to each without opening them one by one. Kept per device. */
-export type ProjectsView = "order" | ViewKey;
 const VIEW_KEY = "fyr.projectsView";
 export function readProjectsView(): ProjectsView {
   const v = storedGet(VIEW_KEY);
