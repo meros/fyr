@@ -437,6 +437,13 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           pushItem({ kind: "effect", key, action: "restarted", ok: true, text, line: tasks.length ? `Agent restarted; ended ${tasks.join(", ")}` : "Agent restarted" });
           break;
         }
+        case "session.gone": {
+          // V0.session-gone: the CLI no longer had the session; Fyr started a fresh one that reads the conversation.
+          const path = str(e.data?.path);
+          const text = [str(e.data?.note), path ? `The new session reads the conversation from ${path}.` : "Fyr could not write the conversation for it."].filter(Boolean).join("\n");
+          pushItem({ kind: "effect", key, action: "session gone", ok: true, text, line: "The agent's session was gone; Fyr started a fresh one" });
+          break;
+        }
         case "change": {
           // V0.59: a change tool call, one line; the Changes tab holds the record.
           const line = changeEventLine(e.data);

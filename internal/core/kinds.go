@@ -48,7 +48,10 @@ const (
 	KindResponsive   = "agent.responsive"
 	KindRestarted    = "agent.restarted"
 	// V0.153: Fyr waits for a thrashing host ("" Why: it no longer waits).
-	KindMachineWait      = "agent.machineWait"
+	KindMachineWait = "agent.machineWait"
+	// V0.session-gone: the CLI no longer has the thread's session (its
+	// transcript was cleaned up); Fyr started a fresh one.
+	KindSessionGone      = "agent.sessionGone"
 	KindGateHold         = "agent.gateHold" // V0.gate-hold-visible
 	KindFrozen           = "agent.frozen"   // V0.freeze-visible
 	KindTask             = "task"
@@ -188,6 +191,10 @@ type (
 	}
 	// MachineWaitArgs: why Fyr waits for the machine; "" ends the wait.
 	MachineWaitArgs struct{ Why string }
+	// SessionGoneArgs: the session Old the CLI no longer has, the fresh
+	// session New, the conversation Fyr wrote for it (Path, "" when it could
+	// not), and the CLI's words (Note).
+	SessionGoneArgs struct{ Old, New, Path, Note string }
 	// GateHoldArgs: why the gate holds a heavy command back; "" ends the hold.
 	GateHoldArgs struct{ Why string }
 	// FrozenArgs: a freeze of the thread's work (Key "job" or "work") and
@@ -585,6 +592,25 @@ func init() {
 			}
 			r.T.MachineWait = &MachineWait{Since: now, Why: a.Why}
 			return Result{Events: []Event{{"agent.machineWait", map[string]any{"why": a.Why}}}}, nil
+		}},
+		{Name: KindSessionGone, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+			a, err := argsOf[SessionGoneArgs](in)
+			if err != nil {
+				return Result{}, err
+			}
+			t := r.T
+			t.SessionID = a.New
+			what := "Your earlier session of this thread is gone (the CLI no longer has its transcript), so this is a new session"
+			if t.Title != "" {
+				what += fmt.Sprintf(" of the thread %q", t.Title)
+			}
+			if a.Path != "" {
+				what += ". The conversation so far is in " + a.Path + " (Fyr wrote it from the thread's log): read it first, then go on from where it stopped."
+			} else {
+				what += ", and Fyr could not write the conversation so far: ask the owner where things stand if the rest of this message does not say."
+			}
+			t.Feed.Enqueue(Notice{About: "thread", Key: "session.gone", Urgency: Next, What: what, At: now})
+			return Result{Events: []Event{{"session.gone", map[string]any{"old": a.Old, "new": a.New, "path": a.Path, "note": a.Note}}}}, nil
 		}},
 		{Name: KindGateHold, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			a, err := argsOf[GateHoldArgs](in)
