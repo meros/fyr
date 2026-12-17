@@ -10,6 +10,7 @@ import {
   SKIN_SURFACES,
   SKINS,
   applySkin,
+  contrastInkForHex,
   customTokensToStyle,
   isSkinId,
   readSkin,
@@ -75,7 +76,7 @@ test("readSkin and applySkin persist non-default skins and clear storage for def
   });
 });
 
-test("customTokensToStyle emits bounded CSS variables and rejects invalid colors", () => {
+test("customTokensToStyle emits bounded CSS variables, readable primary ink, and rejects invalid colors", () => {
   const vars = customTokensToStyle({
     accent: "#2563eb",
     radius: "pill",
@@ -83,9 +84,22 @@ test("customTokensToStyle emits bounded CSS variables and rejects invalid colors
     cardStripe: "3.5px",
   });
   assert.equal(vars["--ui-accent"], "#2563eb");
+  assert.equal(vars["--ui-btn-primary-ink"], "#ffffff");
+  assert.equal(vars["--ui-on-accent"], "#ffffff");
   assert.equal(vars["--ui-btn-radius"], RADIUS_PRESETS.pill.btn);
   assert.equal(vars["--ui-border-w"], "1.5px");
   assert.equal(vars["--ui-card-stripe"], "3.5px");
+
+  // Bright custom accents compute dark ink instead of hardcoding white.
+  for (const bright of ["#facc15", "#5eead4", "#fbbf24", "#a5b4fc", "#38bdf8"]) {
+    assert.equal(contrastInkForHex(bright), "#111318", `bright accent ${bright} gets dark ink`);
+    const bv = customTokensToStyle({ accent: bright });
+    assert.equal(bv["--ui-btn-primary-ink"], "#111318");
+    assert.equal(bv["--ui-on-accent"], "#111318");
+  }
+  for (const dark of ["#046348", "#7e22ce", "#be123c", "#1e293b"]) {
+    assert.equal(contrastInkForHex(dark), "#ffffff", `dark accent ${dark} gets white ink`);
+  }
 
   const bad = customTokensToStyle({ accent: "red; background:url(x)" });
   assert.equal(bad["--ui-accent"], undefined);
@@ -216,12 +230,28 @@ function cssBlock(css: string, sel: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1].slice(2), m[2].trim()]));
 }
 
-function resolveColor(val: string | undefined, p: Record<string, string>, depth = 0): number[] | null {
-  if (!val || depth > 5) return null;
+function resolveColor(val: string | undefined, p: Record<string, string>, bgFallback?: number[], depth = 0): number[] | null {
+  if (!val || depth > 8) return null;
   const v = val.trim();
   const vm = v.match(/^var\((--[\w-]+)(?:,\s*([^)]+))?\)$/);
-  if (vm) return resolveColor(p[vm[1].slice(2)] ?? vm[2], p, depth + 1);
+  if (vm) return resolveColor(p[vm[1].slice(2)] ?? vm[2], p, bgFallback, depth + 1);
   if (/^#[0-9a-f]{6}$/i.test(v)) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+  const rm = v.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/);
+  if (rm) {
+    const rgb = [+rm[1], +rm[2], +rm[3]];
+    const a = rm[4] !== undefined ? +rm[4] : 1;
+    if (a >= 1 || !bgFallback) return rgb;
+    return rgb.map((c, i) => a * c + (1 - a) * bgFallback[i]);
+  }
+  const cm = v.match(/^color-mix\(in srgb,\s*(.+?)\s+([\d.]+)%,\s*(.+)\)$/);
+  if (cm) {
+    const c1 = resolveColor(cm[1], p, bgFallback, depth + 1);
+    const pct = +cm[2] / 100;
+    const c2Raw = cm[3].trim();
+    const c2 = c2Raw === "transparent" ? (bgFallback ?? null) : resolveColor(c2Raw, p, bgFallback, depth + 1);
+    if (!c1 || !c2) return null;
+    return c1.map((x, i) => pct * x + (1 - pct) * c2[i]);
+  }
   return null;
 }
 
@@ -329,6 +359,69 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
         const r = contrastRatio(cf, cb);
         if (r < 3.0) failures.push(`${skin} ${mode} ${label}: ${r.toFixed(2)} (${fg} on ${bg})`);
       }
+
+      // Wash pairs >= 4.5:1 over both surface and raised (including translucent washes and color-mix)
+      const surfRgb = resolveColor(p.surface, p)!;
+      const raisedRgb = resolveColor(p.raised, p)!;
+      const washPairs: [string, string, string][] = [
+        ["ui-accent/ui-accent-wash", p["ui-accent"], p["ui-accent-wash"]],
+        ["ui-beam-ink/ui-beam-wash", p["ui-beam-ink"], p["ui-beam-wash"]],
+        ["ui-ok/ui-ok-wash", p["ui-ok"], p["ui-ok-wash"]],
+        ["ui-err/ui-err-wash", p["ui-err"], p["ui-err-wash"]],
+        ["ui-info/ui-info-wash", p["ui-info"], p["ui-info-wash"]],
+        ["beam-ink/beam-wash", p["beam-ink"], p["beam-wash"]],
+        ["signal-ink/signal-wash", p["signal-ink"], p["signal-wash"]],
+        ["harbour/harbour-wash", p.harbour, p["harbour-wash"]],
+        ["calm/calm-wash", p.calm, p["calm-wash"]],
+      ];
+      for (const [label, fg, wash] of washPairs) {
+        for (const [bgName, bgRgb] of [
+          ["surface", surfRgb],
+          ["raised", raisedRgb],
+        ] as [string, number[]][]) {
+          const cf = resolveColor(fg, p, bgRgb);
+          const cb = resolveColor(wash, p, bgRgb);
+          if (!cf || !cb) {
+            failures.push(`${skin} ${mode} ${label} on ${bgName}: unresolved (${fg} / ${wash})`);
+            continue;
+          }
+          const r = contrastRatio(cf, cb);
+          if (r < 4.5) failures.push(`${skin} ${mode} ${label} on ${bgName}: ${r.toFixed(2)} (${fg} on ${wash})`);
+        }
+      }
+
+      // Aurora dark "suggested" badge (.dec-sugg) sits on button surface as well as raised card surface.
+      if (skin === "aurora" && dark) {
+        const btnBg = resolveColor(p["ui-btn-bg"], p, raisedRgb)!;
+        const cf = resolveColor(p.harbour, p, btnBg)!;
+        const cb = resolveColor(p["harbour-wash"], p, btnBg)!;
+        const r = contrastRatio(cf, cb);
+        if (r < 4.5) failures.push(`aurora dark suggested badge on button: ${r.toFixed(2)}`);
+      }
+
+      // Rail text (--ui-rail-ink, --ui-rail-muted) and effective rail --ink / --ink-muted on --ui-rail-bg
+      const railBgRaw = p["ui-rail-bg"] ?? "";
+      const railStops = railBgRaw.includes("gradient")
+        ? [...railBgRaw.matchAll(/#[0-9a-f]{6}/gi)].map((m) => resolveColor(m[0], p, surfRgb))
+        : [resolveColor(railBgRaw, p, surfRgb)];
+      const railScope = skin === "meadow" ? cssBlock(themes, ':root[data-skin="meadow"] .rail') : {};
+      const railPalette = { ...p, ...railScope };
+      for (const [label, fg] of [
+        ["ui-rail-ink", railPalette["ui-rail-ink"]],
+        ["ui-rail-muted", railPalette["ui-rail-muted"]],
+        ["rail --ink", railPalette.ink],
+        ["rail --ink-muted", railPalette["ink-muted"]],
+      ] as [string, string][]) {
+        const cf = resolveColor(fg, railPalette, surfRgb);
+        if (!cf || railStops.length === 0 || railStops.some((s) => !s)) {
+          failures.push(`${skin} ${mode} ${label}/ui-rail-bg: unresolved (${fg} on ${railBgRaw})`);
+          continue;
+        }
+        for (const cb of railStops) {
+          const r = contrastRatio(cf, cb!);
+          if (r < 4.5) failures.push(`${skin} ${mode} ${label}/ui-rail-bg: ${r.toFixed(2)} (${fg} on ${railBgRaw})`);
+        }
+      }
     }
   }
   assert.deepEqual(failures, []);
@@ -393,4 +486,76 @@ test("no .chev collision in changes.css and no invalid var(--ui-tab-bg) padding 
   assert.doesNotMatch(changes, /(^|[\s}])\.chev\s*\{/, "changes.css must not redefine .chev (belongs to settings.css)");
   assert.match(changes, /\.chevid\s*\{/, "changes.css uses .chevid for change evidence links");
   assert.doesNotMatch(comp, /padding:\s*var\(--ui-tab-bg/, "components.css must not use color token --ui-tab-bg as padding");
+});
+
+test("CSS cascade layers, view-transition scoping, press motion, select chevron, z-index scale, and portaled menus", () => {
+  const appCss = stripComments(readFileSync(join(web, "src/app.css"), "utf8"));
+  const baseCss = stripComments(readFileSync(join(web, "src/base.css"), "utf8"));
+  const refreshCss = stripComments(readFileSync(join(web, "src/refresh.css"), "utf8"));
+  const phoneCss = stripComments(readFileSync(join(web, "src/phone.css"), "utf8"));
+  const compCss = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
+  const warmCss = stripComments(readFileSync(join(web, "src/warm.css"), "utf8"));
+  const layoutCss = stripComments(readFileSync(join(web, "src/layout.css"), "utf8"));
+  const railInboxCss = stripComments(readFileSync(join(web, "src/rail-inbox.css"), "utf8"));
+  const themesCss = stripComments(readFileSync(join(web, "src/ui/themes.css"), "utf8"));
+  const chromeCss = stripComments(readFileSync(join(web, "src/chrome.css"), "utf8"));
+  const threadCss = stripComments(readFileSync(join(web, "src/thread.css"), "utf8"));
+  const changesCss = stripComments(readFileSync(join(web, "src/changes.css"), "utf8"));
+  const menuTsx = readFileSync(join(web, "src/menu-ui.tsx"), "utf8");
+
+  // 1. Explicit @layer declaration & every @import assigned to a layer.
+  assert.match(appCss, /@layer\s+tokens,\s*reset,\s*layout,\s*components,\s*phone,\s*polish,\s*skins,\s*utilities;/);
+  const imports = [...appCss.matchAll(/@import\s+[^;]+;/g)].map((m) => m[0]);
+  assert.equal(imports.length, 16, "all 16 stylesheets are imported");
+  for (const imp of imports) assert.match(imp, /layer\((tokens|reset|layout|components|phone|polish|skins|utilities)\);$/, `layered import: ${imp}`);
+
+  // 2. Phone data-nav slide transitions are not clobbered by refresh.css.
+  assert.match(refreshCss, /html:not\(\[data-nav\]\)::view-transition-old\(root\),\s*html:not\(\[data-nav\]\)::view-transition-new\(root\)\s*\{\s*animation:\s*none\s*\}/);
+  assert.match(phoneCss, /::view-transition-old\(root\),::view-transition-new\(root\)\{animation-duration:\.36s/);
+
+  // 3. .ui-btn:active:not(:disabled) does not layer translate on top of scale press physics.
+  const activeBlock = compCss.match(/\.ui-btn:active:not\(:disabled\)\s*\{([^}]*)\}/);
+  assert.ok(activeBlock, "components.css defines .ui-btn:active:not(:disabled)");
+  assert.doesNotMatch(activeBlock[1], /translate\(/, ".ui-btn:active must not translate");
+  assert.match(activeBlock[1], /transform:\s*none;/);
+
+  // 4. warm.css has no !important on .m-bnew.
+  const mbnewRules = [...warmCss.matchAll(/\.m-bnew\s*\{[^}]*\}/g)].map((m) => m[0]);
+  assert.ok(mbnewRules.length >= 3);
+  for (const r of mbnewRules) assert.doesNotMatch(r, /!important/, `warm.css .m-bnew must not use !important: ${r}`);
+
+  // 5. "Your move" section header uses --beam-ink (AA text contrast), not --beam-icon.
+  assert.match(railInboxCss, /\.sti\.att,\.sti\.att \.stc\{color:var\(--beam-ink\)\}/);
+
+  // 6. Translucent non-warm rails don't double-composite background: var(--ui-rail-bg).
+  const railRule = themesCss.match(/:root\[data-skin\]:not\(\[data-skin="warm"\]\)\s+\.rail\s*\{([^}]*)\}/);
+  assert.ok(railRule);
+  assert.match(railRule[1], /background:\s*transparent;/);
+
+  // 7. Select chevron uses theme tokens / currentColor, no hardcoded Warm Paper hexes.
+  assert.doesNotMatch(layoutCss, /--sel-chev(?:-inv)?:/, "hardcoded Warm Paper SVG data-URLs removed");
+  assert.match(layoutCss, /:root select:not\(\[multiple\]\)[^}]*var\(--sel-chev-color\)/);
+  assert.match(layoutCss, /:root select\.ug-by\.on\{--sel-chev-color:currentColor\}/);
+
+  // 8. Formal z-index scale in base.css, strictly ascending, and overlay selectors wired to it.
+  const zOrder = ["z-sticky", "z-bar", "z-toast", "z-sheet", "z-dialog", "z-confirm", "z-fullscreen", "z-popover", "z-tooltip"];
+  const rootTokens = cssBlock(baseCss, ":root");
+  let prev = 0;
+  for (const k of zOrder) {
+    const n = Number(rootTokens[k]);
+    assert.ok(Number.isFinite(n) && n > prev, `--${k} (${rootTokens[k]}) must be strictly greater than ${prev}`);
+    prev = n;
+  }
+  assert.match(threadCss, /\.toast\{[^}]*z-index:var\(--z-toast\)/);
+  assert.match(changesCss, /\.cfm-scrim\{z-index:var\(--z-confirm\)\}/);
+  assert.match(phoneCss, /\.m-scrim\{[^}]*z-index:var\(--z-sheet\)/);
+  assert.match(phoneCss, /\.m-scrim\.cfm-scrim\{z-index:var\(--z-confirm\)\}/);
+  assert.match(chromeCss, /\.scrim\{[^}]*z-index:var\(--z-dialog\)/);
+  assert.match(chromeCss, /\.tmenu-l\{position:fixed;z-index:var\(--z-popover\)/);
+
+  // 9. MenuDrop portals to document.body anchored via getBoundingClientRect().
+  const dropSection = menuTsx.slice(menuTsx.indexOf("export function MenuDrop"), menuTsx.indexOf("export function MoreMenu"));
+  assert.match(dropSection, /createPortal\(/);
+  assert.match(dropSection, /document\.body/);
+  assert.match(dropSection, /getBoundingClientRect\(/);
 });

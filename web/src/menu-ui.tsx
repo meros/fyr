@@ -26,10 +26,10 @@ export function useKeepMenuFocus(ref: RefObject<HTMLElement | null>) {
     else if (!items.length) at.current = -1;
     else if (at.current >= 0 && (!document.activeElement || document.activeElement === document.body)) items[Math.min(at.current, items.length - 1)].focus();
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // The arrows move the focus without a render, and a focus that goes elsewhere on purpose is not taken back.
+    // Attach synchronously on mount so a freshly opened portaled menu tracks focus moves before the first paint.
     const on = (e: FocusEvent) => (at.current = [...el.querySelectorAll<HTMLElement>(ENTRY)].indexOf(e.target as HTMLElement));
     const off = (e: FocusEvent) => {
       if (e.relatedTarget && !el.contains(e.relatedTarget as Node)) at.current = -1;
@@ -151,14 +151,80 @@ export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: Men
   );
 }
 
-/** Animated dropdown panel shared by ThreadMenu and MoreMenu (enter + exit via compositor-only useEnterExit). */
-export function MenuDrop({ label, items, onPick }: { label: string; items: MenuEntry[]; onPick(it: MenuItem): void }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** Animated dropdown panel shared by ThreadMenu and MoreMenu (enter + exit via compositor-only useEnterExit).
+ *  Portaled to document.body and positioned from the trigger's bounding rect (like ContextMenu/HoverCard) so
+ *  overflow:hidden cards (.ui-card, .chl) never clip it and local stacking contexts (.thh z-index: 1) never trap it
+ *  behind sticky thread bars (.cv-cu, .dcm-bar). */
+export function MenuDrop({
+  label,
+  items,
+  anchor,
+  menuRef,
+  onPick,
+  onClose,
+  onKeyDown,
+}: {
+  label: string;
+  items: MenuEntry[];
+  anchor: RefObject<HTMLElement | null>;
+  menuRef?: RefObject<HTMLDivElement | null>;
+  onPick(it: MenuItem): void;
+  onClose(): void;
+  onKeyDown?(e: KeyboardEvent): void;
+}) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const ref = menuRef ?? innerRef;
+  useKeepMenuFocus(ref);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ar = anchor.current?.getBoundingClientRect();
+    if (ar) {
+      const mr = el.getBoundingClientRect();
+      const gap = 4;
+      const flipY = ar.bottom + gap + mr.height > window.innerHeight - 4 && ar.top - gap - mr.height >= 4;
+      const top = flipY ? ar.top - gap - mr.height : Math.max(4, Math.min(ar.bottom + gap, window.innerHeight - mr.height - 4));
+      const left = Math.max(4, Math.min(ar.right - mr.width, window.innerWidth - mr.width - 4));
+      const origin = `${flipY ? "bottom" : "top"} ${left + mr.width <= ar.right + 1 ? "right" : "left"}`;
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+      el.style.transformOrigin = origin;
+    }
+    // V0.board-menu-focus: the first entry takes the focus in the commit that draws the menu. A useEffect runs after a
+    // paint (preact waits for requestAnimationFrame, or 100 ms where a tab gets no frames), so a key pressed in between
+    // went to the button, and the inbox's Esc acted under the open menu.
+    el.querySelector<HTMLElement>(ENTRY)?.focus();
+  }, [anchor, ref]);
   useEnterExit(ref, "menu");
-  return (
-    <div ref={ref} class="tmenu-l" role="menu" aria-label={label}>
+  /* eslint-disable react-hooks/exhaustive-deps -- the menu's listeners live for the menu's open lifetime; top0 snapshots the anchor on open */
+  useEffect(() => {
+    const away = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !anchor.current?.contains(t)) onClose();
+    };
+    const top = () => (anchor.current?.isConnected ? anchor.current.getBoundingClientRect().top : null);
+    const top0 = top();
+    const scrolled = () => {
+      if (anchorMoved(top0, top())) onClose();
+    };
+    const close = () => onClose();
+    document.addEventListener("mousedown", away, true);
+    window.addEventListener("scroll", scrolled, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("mousedown", away, true);
+      window.removeEventListener("scroll", scrolled, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, []);
+  /* eslint-enable react-hooks/exhaustive-deps */
+  return createPortal(
+    <div ref={ref} class="tmenu-l" role="menu" aria-label={label} onKeyDown={onKeyDown}>
       <MenuRows items={items} onPick={onPick} />
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -168,23 +234,8 @@ export function MenuDrop({ label, items, onPick }: { label: string; items: MenuE
  *  touch size is in changes.css. */
 export function MoreMenu({ items, onPick, label, busy = false }: { items: MenuEntry[]; onPick(id: string): void; label: string; busy?: boolean }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  useKeepMenuFocus(ref);
-  // V0.board-menu-focus: the first entry takes the focus in the commit that draws the menu. A useEffect runs after a
-  // paint (preact waits for requestAnimationFrame, or 100 ms where a tab gets no frames), so a key pressed in between
-  // went to the button, and the inbox's Esc acted under the open menu.
-  useLayoutEffect(() => {
-    if (open) ref.current?.querySelector<HTMLElement>(ENTRY)?.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open]);
   const run = (id: string) => {
     setOpen(false);
     onPick(id);
@@ -192,7 +243,7 @@ export function MoreMenu({ items, onPick, label, busy = false }: { items: MenuEn
   const onKey = (e: KeyboardEvent) => {
     if (!shouldStopMenuKey(open)) return;
     e.stopPropagation(); // the inbox keys must not act while the menu is open
-    const els = [...(ref.current?.querySelectorAll<HTMLElement>(ENTRY) ?? [])];
+    const els = [...(menuRef.current?.querySelectorAll<HTMLElement>(ENTRY) ?? [])];
     const i = els.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
       e.preventDefault();
@@ -205,11 +256,11 @@ export function MoreMenu({ items, onPick, label, busy = false }: { items: MenuEn
     } else if (e.key === "Tab") setOpen(false);
   };
   return (
-    <div class="tmenu mmenu" ref={ref} onKeyDown={onKey}>
+    <div class="tmenu mmenu" onKeyDown={onKey}>
       <button ref={btn} type="button" class={`btn mmenu-b${busy ? " busy" : ""}`} disabled={busy} aria-busy={busy || undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
         ⋯
       </button>
-      {open && <MenuDrop label={label} items={items} onPick={(it) => run(it.id)} />}
+      {open && <MenuDrop label={label} items={items} anchor={btn} menuRef={menuRef} onPick={(it) => run(it.id)} onClose={() => setOpen(false)} onKeyDown={onKey} />}
     </div>
   );
 }

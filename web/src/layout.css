@@ -481,7 +481,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .lcsrc{margin:0;font:var(--t-tiny);color:var(--ink-muted)}
 /* V0.popover-place: the popover. The outer box is placed (card-ui.tsx HoverCard) and carries the nub; the inner one
    scrolls when the room on its side is short. The nub is a square turned 45°, half outside the edge that faces the anchor. */
-.lcpop{position:fixed;z-index:60;width:340px;max-width:calc(100vw - 16px);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);pointer-events:none}
+.lcpop{position:fixed;z-index:var(--z-popover);width:340px;max-width:calc(100vw - 16px);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);pointer-events:none}
 .lcpop-in{padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;border-radius:inherit}
 .lcpop::before{content:"";position:absolute;width:10px;height:10px;background:var(--raised);border:1px solid var(--line-strong);transform:rotate(45deg)}
 .lcpop[data-side=below]::before{top:-6px;left:calc(var(--nub,20px) - 6px);border-right:0;border-bottom:0}
@@ -500,7 +500,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 /* V0.tooltips: the one tooltip (tooltip-ui.ts) for every title: the inverse surface, a nub at the anchor, the key as
    a key cap. In the top layer (popover) where the browser has it, so it is above an open dialog too. */
 .ftip{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--on-night);
-  z-index:90;max-width:min(320px,calc(100vw - 16px));pointer-events:none;display:none}
+  z-index:var(--z-tooltip);max-width:min(320px,calc(100vw - 16px));pointer-events:none;display:none}
 .ftip.on,.ftip.leaving{display:block} /* never takes a press: a click meant for the button under it still lands there */
 .ftip.leaving{animation:none}
 .ftip-in{background:var(--night);border-radius:var(--ui-radius-s);padding:4px 8px 6px;font:var(--t-meta-strong);
@@ -631,12 +631,11 @@ button.chip.wake:hover{color:var(--ink)}
 
 /* V0.open-row-glides: a select draws its own hairline chevron, the same in every engine. WebKitGTK (the Linux app) puts its own
    padding inside a native menulist and cut the text of a 34 px field; with no native look the field's own padding and
-   line height hold. Light and dark tokens keep the stroke matched to --ink-muted and --on-night (for active .ug-by.on). */
-:root{--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23645e57' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--sel-chev-inv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23fcfaf7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23aaa39a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--sel-chev-inv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%231f1b16' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
-:root[data-theme="dark"]{--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%23aaa39a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--sel-chev-inv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1.25 1.25L5 4.75L8.75 1.25' stroke='%231f1b16' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-:root select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:28px;background-image:var(--sel-chev);background-position:right 10px center;background-size:10px 6px;background-repeat:no-repeat;text-overflow:ellipsis}
-:root select.ug-by.on{background-image:var(--sel-chev-inv)}
+   line height hold. Using linear-gradients driven by --sel-chev-color (var(--ink-muted) by default, currentColor for
+   inverted selects like .ug-by.on) keeps the caret themed across every skin and mode without hardcoded hexes. */
+:root{--sel-chev-color:var(--ink-muted)}
+:root select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent calc(50% - 1.1px),var(--sel-chev-color) calc(50% - .6px),var(--sel-chev-color) calc(50% + .6px),transparent calc(50% + 1.1px)),linear-gradient(135deg,transparent calc(50% - 1.1px),var(--sel-chev-color) calc(50% - .6px),var(--sel-chev-color) calc(50% + .6px),transparent calc(50% + 1.1px));background-position:right 14px center,right 10px center;background-size:5px 5px,5px 5px;background-repeat:no-repeat;text-overflow:ellipsis}
+:root select.ug-by.on{--sel-chev-color:currentColor}
 
 /* V0.ask-cancel: the question card's quiet controls: Cancel in the header, Back and Skip in the footer */
 .ask .ahx{flex:none;color:var(--ink-muted)} /* size and radius from .ui-btn.xs, like the other card-header buttons */

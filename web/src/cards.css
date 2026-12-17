@@ -58,7 +58,7 @@
 @container (max-width:380px){.cmp{flex-wrap:wrap}.cmp .in{flex-basis:100%}}
 
 /* SPEC 0.5 V0.31: Fyr's right-click menu */
-.ctxm{position:fixed;z-index:60;min-width:200px;max-width:320px;display:flex;flex-direction:column;padding:4px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);font:var(--t-copy);color:var(--ink)}
+.ctxm{position:fixed;z-index:var(--z-popover);min-width:200px;max-width:320px;display:flex;flex-direction:column;padding:4px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);font:var(--t-copy);color:var(--ink)}
 .ctxm-i{display:flex;align-items:center;gap:12px;min-height:32px;padding:0 10px;border:0;border-radius:var(--ui-radius-xs);background:none;color:inherit;font:inherit;text-align:left;cursor:default;min-width:0}
 .ctxm-i .ell{flex:1;min-width:0}
 .ctxm-i kbd{flex:none;color:var(--ink-muted);font:var(--t-mono-s);background:none;border:0;padding:0;box-shadow:none}
@@ -125,7 +125,7 @@
    in the top layer; without it (iPhone) the class alone covers the screen. V0.viewer-zoom: the frame keeps .fzw's size
    and is scaled inside it, so the page zooms with its layout as it is. */
 .fzw{min-width:0}
-.isfs{position:fixed;inset:0;z-index:45;margin:0;max-width:none;width:100%;height:100%;border:0;border-radius:0;display:flex;flex-direction:column;background:var(--raised);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:contain}
+.isfs{position:fixed;inset:0;z-index:var(--z-fullscreen);margin:0;max-width:none;width:100%;height:100%;border:0;border-radius:0;display:flex;flex-direction:column;background:var(--raised);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:contain}
 .isfs>.fzw{position:relative;flex:1;min-height:0;overflow:hidden}
 .isfs>.fzw>iframe{position:absolute;left:0;top:0;border:0;max-width:none}
 

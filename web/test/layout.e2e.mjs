@@ -2068,10 +2068,14 @@ section("V0.187 message copy", async ({ send, evaluate, waitFor, navigate }) => 
   await navigate(`${origin}/?mock=rail&runs=1&open=t_run`, "!!document.querySelector('.msgw>.msgcp')");
   // Headless Chrome reports (hover: none), so the desktop's rules are in force only once the touch ones are gone.
   const at = await evaluate(`(() => {
-    for (const sheet of document.styleSheets) for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
-      const rule = sheet.cssRules[i];
-      if (rule instanceof CSSMediaRule && /hover:\\s*none/.test(rule.conditionText)) sheet.deleteRule(i);
-    }
+    const dropHoverNone = (list) => {
+      for (let i = list.cssRules.length - 1; i >= 0; i--) {
+        const rule = list.cssRules[i];
+        if (rule instanceof CSSMediaRule && /hover:\\s*none/.test(rule.conditionText)) list.deleteRule(i);
+        else if (rule.cssRules) dropHoverNone(rule);
+      }
+    };
+    for (const sheet of document.styleSheets) dropHoverNone(sheet);
     const w = [...document.querySelectorAll('.msgw')].filter((m) => m.querySelector(':scope>.msgcp')).pop();
     w.scrollIntoView({ block: "center" });
     const b = w.getBoundingClientRect();
@@ -2412,14 +2416,14 @@ try {
   await key("Enter");
   // The menu opens a render after the key and moves the focus into itself in an effect after that: wait for the
   // focus, not just the menu, or a slow page is read between the two (V0.layout-flakes).
-  await waitFor(`!!document.querySelector('.thh [role=menu]') && !!document.activeElement?.closest('.thh [role=menu]')`, { soft: true });
+  await waitFor(`!!document.querySelector('.tmenu-l[role=menu]') && !!document.activeElement?.closest('.tmenu-l[role=menu]')`, { soft: true });
   // One read: the first entry can change between two (Mark seen becomes Mark unseen 1.5 s after the thread opens).
-  const m = await evaluate(`({ menu: !!document.querySelector('.thh [role=menu]'), focused: document.activeElement?.textContent ?? '', first: document.querySelector('.thh [role=menu] [role=menuitem]:not([aria-disabled=true])')?.textContent ?? '' })`);
-  check(m.menu, "V0.26 desktop: the thread ⋯ menu does not open from the keyboard");
+  const m = await evaluate(`({ menu: !!document.querySelector('.tmenu-l[role=menu]'), portaled: document.querySelector('.tmenu-l[role=menu]')?.parentElement === document.body, focused: document.activeElement?.textContent ?? '', first: document.querySelector('.tmenu-l[role=menu] [role=menuitem]:not([aria-disabled=true])')?.textContent ?? '' })`);
+  check(m.menu && m.portaled, `V0.26 desktop: the thread ⋯ menu does not open portaled on body (${JSON.stringify(m)})`);
   // V0.dialogs-review amends V0.26: the ⋯ menu has the action list's one order, so its focus starts on its first
   // entry that is on, not on Project…; Project… is one key away (`p` acts while the menu is open).
   check(m.focused !== "" && m.focused === m.first, `V0.26 desktop: the ⋯ menu does not focus its first entry ("${m.focused.slice(0, 80)}", first "${m.first}")`);
-  check(await evaluate(`[...document.querySelectorAll('.thh [role=menu] [role=menuitem]')].some((b) => /^Project…/.test(b.textContent) && b.querySelector('kbd')?.textContent === 'p')`), "V0.26 desktop: the ⋯ menu has no Project… with its key");
+  check(await evaluate(`[...document.querySelectorAll('.tmenu-l[role=menu] [role=menuitem]')].some((b) => /^Project…/.test(b.textContent) && b.querySelector('kbd')?.textContent === 'p')`), "V0.26 desktop: the ⋯ menu has no Project… with its key");
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "p", code: "KeyP", text: "p", windowsVirtualKeyCode: 80 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "p", code: "KeyP" });
   // The picker's search takes the focus in an effect after the dialog is drawn: wait for both (V0.layout-flakes).
@@ -2445,22 +2449,22 @@ try {
   await navigate(`${origin}/?mock=rail&open=t_triage`, "!!document.querySelector('.thh .tmenu-b') && typeof window.__fyrThread === 'function'");
   await evaluate(`document.querySelector('.thh .tmenu-b')?.focus()`);
   await key("Enter");
-  await waitFor(`!!document.activeElement?.closest('.thh [role=menu]')`, { what: "the focus inside the ⋯ menu" });
+  await waitFor(`!!document.activeElement?.closest('.tmenu-l[role=menu]')`, { what: "the focus inside the ⋯ menu" });
   // V0.menu-keeps-focus: an entry that is swapped for another while it has the focus (the thread was marked seen
   // under the open menu) hands the focus to the entry in its place, so the menu's keys still reach the menu.
-  const seenEntry = `[...document.querySelectorAll('.thh [role=menu] [role=menuitem]')].find((b) => /^Mark (un)?seen/.test(b.textContent))`;
+  const seenEntry = `[...document.querySelectorAll('.tmenu-l[role=menu] [role=menuitem]')].find((b) => /^Mark (un)?seen/.test(b.textContent))`;
   const was = await evaluate(`(() => { const b = ${seenEntry}; b?.focus(); return document.activeElement === b ? b.textContent : ''; })()`);
   check(/^Mark (un)?seen/.test(was), `V0.menu-keeps-focus desktop: the ⋯ menu has no seen entry to focus ("${was}")`);
   await evaluate(`window.__fyrThread('t_triage', { attention: { state: ${JSON.stringify(/^Mark seen/.test(was) ? "seen" : "done")}, section: "seen", reason: "" } })`);
   await waitFor(`(() => { const b = ${seenEntry}; return !!b && b.textContent !== ${JSON.stringify(was)} && document.activeElement === b; })()`, { soft: true });
-  const kept = await evaluate(`({ entry: (${seenEntry})?.textContent ?? '', inMenu: !!document.activeElement?.closest('.thh [role=menu]'), focused: (document.activeElement?.textContent ?? '').slice(0, 80) })`);
+  const kept = await evaluate(`({ entry: (${seenEntry})?.textContent ?? '', inMenu: !!document.activeElement?.closest('.tmenu-l[role=menu]'), focused: (document.activeElement?.textContent ?? '').slice(0, 80) })`);
   check(kept.entry !== was && kept.inMenu && kept.focused === kept.entry, `V0.menu-keeps-focus desktop: the swapped entry lost the focus (was "${was}", now ${JSON.stringify(kept)})`);
   // The menu's keys still reach it: an arrow moves on from the entry, and Esc closes the menu.
   await key("ArrowDown");
-  const moved = await evaluate(`({ inMenu: !!document.activeElement?.closest('.thh [role=menu]'), focused: (document.activeElement?.textContent ?? '').slice(0, 80) })`);
+  const moved = await evaluate(`({ inMenu: !!document.activeElement?.closest('.tmenu-l[role=menu]'), focused: (document.activeElement?.textContent ?? '').slice(0, 80) })`);
   check(moved.inMenu && moved.focused !== kept.entry, `V0.menu-keeps-focus desktop: ArrowDown does not move on from the swapped entry (${JSON.stringify(moved)})`);
   await key("Escape");
-  check(await evaluate(`!document.querySelector('.thh [role=menu]') && document.activeElement?.classList.contains('tmenu-b')`), "V0.menu-keeps-focus desktop: Esc does not close the menu and return the focus to ⋯");
+  check(await evaluate(`!document.querySelector('.tmenu-l[role=menu]') && document.activeElement?.classList.contains('tmenu-b')`), "V0.menu-keeps-focus desktop: Esc does not close the menu and return the focus to ⋯");
 } catch (e) {
   failures.push(`V0.menu-keeps-focus desktop: ${e.message}`);
 }
@@ -2649,8 +2653,8 @@ try {
   } else {
     await navigate(`${origin}/?mock=rail&open=t_triage`, "!!document.querySelector('.thh .tmenu-b')");
     await evaluate(`document.querySelector('.thh .tmenu-b').click()`);
-    await waitFor(`!!document.querySelector('.thh [role=menuitem]')`, { what: "the ⋯ menu" });
-    await evaluate(`[...document.querySelectorAll('.thh [role=menuitem]')].find((b) => /Hand over/.test(b.textContent)).click()`);
+    await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`, { what: "the ⋯ menu" });
+    await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find((b) => /Hand over/.test(b.textContent)).click()`);
   }
   await waitFor(`!!document.querySelector('.ho-map') && !!document.querySelector('select[aria-label="To"]')`, { what: "Hand over's choice" });
   await settle();
@@ -2724,10 +2728,10 @@ section('V0.45', async (h) => {
 try {
   await navigate(`${origin}/?mock=rail&open=t_triage`, "!!document.querySelector('.thh .tmenu-b')");
   await evaluate(`document.querySelector('.thh .tmenu-b')?.click()`);
-  await waitFor(`!!document.querySelector('.thh [role=menuitem]')`, { soft: true });
-  const it = await evaluate(`[...document.querySelectorAll('.thh [role=menuitem]')].map(b => b.textContent)`);
+  await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`, { soft: true });
+  const it = await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].map(b => b.textContent)`);
   check(it.some((x) => /Hand over…/.test(x)), `V0.45 desktop: no Hand over… in the ⋯ menu (${JSON.stringify(it)})`);
-  await evaluate(`[...document.querySelectorAll('.thh [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
+  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
   await waitFor(`!!document.querySelector('.dlg .ho-rung b') && !!document.querySelector('.dlg select')?.selectedOptions[0]`, { soft: true });
   const d = await evaluate(`({ dlg: !!document.querySelector('.dlg .ho-rung'), rung: document.querySelector('.dlg .ho-rung b')?.textContent ?? '', to: document.querySelector('.dlg select')?.selectedOptions[0]?.textContent ?? '' })`);
   check(d.dlg && /Full history|reads the old conversation|writes a handover/.test(d.rung) && d.to !== "", `V0.45 desktop: the dialog does not show the target and the rung (${JSON.stringify(d)})`);
@@ -3074,8 +3078,8 @@ try {
   const chip = await evaluate(`[...document.querySelectorAll('.lcpop .agp .ags.agm .agt')].map(e => e.textContent).join('|')`);
   await evaluate(`document.querySelector('.thh .tdc').click()`);
   await evaluate(`document.querySelector('.thh .tmenu-b')?.click()`);
-  await waitFor(`!!document.querySelector('.thh [role=menuitem]')`, { soft: true });
-  await evaluate(`[...document.querySelectorAll('.thh [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
+  await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`, { soft: true });
+  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
   await waitFor(`!!document.querySelector('.dlg .ho-from')`, { soft: true });
   const ho = await evaluate(`document.querySelector('.dlg .ho-from')?.textContent ?? ''`);
   check(/opus 5\.4 \(off\)/.test(chip) && /From Claude · Opus 5\.4 \(off\)\./.test(ho), `V0.120 desktop: a model that is off ("${chip}", "${ho}")`);
@@ -4894,14 +4898,26 @@ section("V0.board-view", async ({ evaluate, waitFor, navigate }) => {
     await waitFor(`!!document.querySelector('.th.bdpane .board .bdcol')`, { soft: true });
     const v = await evaluate(`({ pane: !!document.querySelector('.th.bdpane .board'), dlg: !!document.querySelector('.dlg .board'), on: document.querySelector('.rail .rchg').getAttribute('aria-current'), url: location.search, first: document.querySelector('.bdcols > .bdcol')?.getAttribute('aria-label'), quiet: document.querySelectorAll('.bdq').length })`);
     check(v.pane && !v.dlg && v.on === "page" && /(^|[?&])changes(&|$)/.test(v.url.slice(1)) && v.first === "Needs you" && v.quiet > 0, `${ctx}: the board in the main pane ${JSON.stringify(v)}`);
-    // The ⋯ of the first card: Refresh now, Done and End change…; Esc closes it and the focus is on the ⋯ again.
+    // The ⋯ of the first card: Refresh now, Done and End change…; portaled to body unclipped, Esc closes it back to ⋯.
     await evaluate(`document.querySelector('.bdpane .chc .mmenu-b').click()`);
-    await waitFor(`!!document.querySelector('.bdpane .mmenu .tmenu-l')`, { soft: true });
-    const m = await evaluate(`({ items: [...document.querySelectorAll('.bdpane .mmenu .tmenu-l .ctxm-i .ell')].map((e) => e.textContent), focus: document.activeElement?.classList.contains('ctxm-i') })`);
-    check(m.items.includes("End change…") && m.items.includes("Refresh now") && m.focus, `${ctx}: the card's ⋯ menu ${JSON.stringify(m)}`);
+    await waitFor(`!!document.querySelector('.tmenu-l')`, { soft: true });
+    const m = await evaluate(`(() => {
+      const el = document.querySelector('.tmenu-l');
+      const items = [...(el?.querySelectorAll('.ctxm-i .ell') ?? [])].map((e) => e.textContent);
+      const last = [...(el?.querySelectorAll('.ctxm-i') ?? [])].at(-1);
+      const r = last?.getBoundingClientRect();
+      const hit = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return {
+        items,
+        focus: document.activeElement?.classList.contains('ctxm-i'),
+        portaled: el?.parentElement === document.body,
+        unclipped: !!hit && !!el?.contains(hit),
+      };
+    })()`);
+    check(m.items.includes("End change…") && m.items.includes("Refresh now") && m.focus && m.portaled && m.unclipped, `${ctx}: the card's ⋯ menu ${JSON.stringify(m)}`);
     await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
-    await waitFor(`!document.querySelector('.bdpane .mmenu .tmenu-l')`, { soft: true });
-    check(await evaluate(`!document.querySelector('.bdpane .mmenu .tmenu-l') && document.activeElement?.classList.contains('mmenu-b')`), `${ctx}: Esc does not close the ⋯ menu back to its button`);
+    await waitFor(`!document.querySelector('.tmenu-l')`, { soft: true });
+    check(await evaluate(`!document.querySelector('.tmenu-l') && document.activeElement?.classList.contains('mmenu-b')`), `${ctx}: Esc does not close the ⋯ menu back to its button`);
     // A quiet row opens to its card in place, and folds back.
     const n0 = await evaluate(`document.querySelectorAll('.bdpane .chc').length`);
     await evaluate(`document.querySelector('.bdpane .bdq .bdqt').click()`);
@@ -8298,7 +8314,17 @@ try {
   await openScreen({ url: "?mock=rail&open=t_triage", ready: "!!document.querySelector('.m-app')" }, 390, 844);
   const s2 = await small("input, textarea, select");
   check(s2.length === 0, `${ctx}: fields under 16 px ${JSON.stringify(s2)}`);
-  const css = await evaluate(`(() => { for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.media && /coarse/.test(r.media.mediaText) && /font-size/.test(r.cssText) && /input/.test(r.cssText)) return true; } catch {} } return false; })()`);
+  const css = await evaluate(`(() => {
+    const hasCoarse = (rules) => {
+      for (const r of rules) {
+        if (r.media && /coarse/.test(r.media.mediaText) && /font-size/.test(r.cssText) && /input/.test(r.cssText)) return true;
+        if (r.cssRules && hasCoarse(r.cssRules)) return true;
+      }
+      return false;
+    };
+    for (const sh of document.styleSheets) { try { if (hasCoarse(sh.cssRules)) return true; } catch {} }
+    return false;
+  })()`);
   check(css, `${ctx}: no rule keeps every field at 16 px or more on a touch screen`);
 } catch (e) {
   failures.push(`${ctx}: ${e.message}`);

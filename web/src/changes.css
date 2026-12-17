@@ -184,7 +184,7 @@
 .rail .ri .ui-badge.rb{color:var(--ink);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-strong)}
 
 /* V0.68: Fyr's own confirmation (confirm-ui.tsx); the phone's sheet is in phone.css. */
-.cfm-scrim{z-index:30}
+.cfm-scrim{z-index:var(--z-confirm)}
 .dlg.cfm{width:min(480px,100%)}
 .cfm .dh{height:auto;min-height:44px;padding:10px 16px}
 .cfm-t{overflow-wrap:anywhere}

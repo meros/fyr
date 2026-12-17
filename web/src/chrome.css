@@ -1,5 +1,5 @@
 /* dialogs */
-.scrim{position:fixed;inset:0;display:grid;place-items:start center;padding:12dvh 16px 16px;z-index:20}
+.scrim{position:fixed;inset:0;display:grid;place-items:start center;padding:12dvh 16px 16px;z-index:var(--z-dialog)}
 .dlg{width:min(360px,100%);max-height:76dvh;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);box-shadow:var(--lift-3);min-width:0;overflow:hidden}
 .dlg.wide{width:min(620px,100%)}
 .dh{display:flex;align-items:center;height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);font:var(--t-subheading);flex:none}
@@ -29,7 +29,7 @@
 .mi:disabled{color:var(--ink-muted);background:none;cursor:default}
 .tmenu{position:relative}
 .tmenu-b{padding:0 10px;font-size:var(--fs-16)}
-.tmenu-l{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:220px;display:flex;flex-direction:column;padding:6px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2)}
+.tmenu-l{position:fixed;z-index:var(--z-popover);min-width:220px;max-height:calc(100dvh - 8px);overflow-y:auto;display:flex;flex-direction:column;padding:6px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);box-shadow:var(--lift-2);font:var(--t-copy);color:var(--ink)}
 .tmenu-l .mi{text-align:left;color:var(--ink)}
 .tmenu-l .mi:focus-visible{outline:2px solid var(--harbour);outline-offset:-2px}
 .mi .when{font:var(--t-meta);color:var(--ink-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -182,7 +182,7 @@
 .fs.phone .fs-x{width:44px;height:44px;font-size:18px /* glyph */}
 /* V0.viewer-zoom: every full-screen viewer (an image, a document, a text file, an HTML page, the live view) has this one
    bar, in the theme: title, count, zoom (− 100 % +), its own buttons, Close. Pictures sit on a dark stage under it. */
-.pv-full{position:fixed;inset:0;z-index:45;overscroll-behavior:contain;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pv-full{position:fixed;inset:0;z-index:var(--z-fullscreen);overscroll-behavior:contain;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .vw-bar{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:0 4px 0 16px;min-width:0;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line)}
 .vw-bar .pv-ft{flex:1;min-width:0;font:var(--tm-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-bar .pv-fn{flex:none;margin:0 6px;font:var(--t-mono);color:var(--ink-muted);font-variant-numeric:tabular-nums}
@@ -309,7 +309,7 @@
 .fv .fv-cp{flex:none;opacity:1;font-size:var(--fs-12);line-height:20px;padding:4px 10px}
 .fv-body{position:relative;flex:1;min-height:0;overflow:auto;display:flex;align-items:flex-start;font:var(--t-mono-l);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .fv-body pre{margin:0;font:inherit;white-space:pre;tab-size:4}
-.fv-nums{flex:none;position:sticky;left:0;z-index:1;padding:10px 10px 24px 14px;text-align:right;color:var(--ink-muted);background:var(--surface);border-right:1px solid var(--line);user-select:none;min-height:100%}
+.fv-nums{flex:none;position:sticky;left:0;z-index:var(--z-sticky);padding:10px 10px 24px 14px;text-align:right;color:var(--ink-muted);background:var(--surface);border-right:1px solid var(--line);user-select:none;min-height:100%}
 .fv-text{position:relative;flex:1 0 auto;padding:10px 24px 24px 12px}
 .fv-hit{display:inline-block;min-width:100%;background:var(--select);color:inherit;box-shadow:-12px 0 0 var(--select),24px 0 0 var(--select)}
 .fv-note{flex:1;display:grid;place-items:center;padding:24px;text-align:center;font:var(--tm-copy);color:var(--ink-muted)}

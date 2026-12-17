@@ -60,7 +60,7 @@ export const SKINS: readonly SkinMeta[] = [
     name: "Botanical Glass",
     tagline: "Frosted matcha and yuzu panels with specular rims and spring lift.",
     swatches: {
-      light: { rail: "#eef5f0", surface: "#ffffff", accent: "#047857", beam: "#f59e0b" },
+      light: { rail: "#eef5f0", surface: "#ffffff", accent: "#046348", beam: "#f59e0b" },
       dark: { rail: "#09120e", surface: "#12211a", accent: "#34d399", beam: "#facc15" },
     },
   },
@@ -69,7 +69,7 @@ export const SKINS: readonly SkinMeta[] = [
     name: "Nordic Aurora",
     tagline: "Deep obsidian glass with aurora mint-teal, iris and beacon gold.",
     swatches: {
-      light: { rail: "#eef3f9", surface: "#ffffff", accent: "#0f766e", beam: "#f59e0b" },
+      light: { rail: "#eef3f9", surface: "#ffffff", accent: "#0c625b", beam: "#f59e0b" },
       dark: { rail: "#080c15", surface: "#121a2d", accent: "#2dd4bf", beam: "#fbbf24" },
     },
   },
@@ -87,7 +87,7 @@ export const SKINS: readonly SkinMeta[] = [
     name: "Velvet Meadow",
     tagline: "Deep pine-teal rail, frosted sage surfaces and warm honey gold.",
     swatches: {
-      light: { rail: "#122922", surface: "#ecf1ec", accent: "#0f766e", beam: "#f59e0b" },
+      light: { rail: "#122922", surface: "#ecf1ec", accent: "#0b5d56", beam: "#f59e0b" },
       dark: { rail: "#0c1e18", surface: "#08110e", accent: "#2dd4bf", beam: "#fbbf24" },
     },
   },
@@ -205,17 +205,44 @@ export interface CustomThemePatch {
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
+/** Pick a WCAG-contrasting ink (#ffffff or #111318) for a #rrggbb accent, checking both the solid
+ *  color and the 16%-white top stop of `--ui-btn-primary-bg` so primary buttons stay legible on any hue. */
+export function contrastInkForHex(hex: string): "#ffffff" | "#111318" {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const relLum = (c: [number, number, number]) => {
+    const [lr, lg, lb] = c.map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  const ratio = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  const lBg = relLum([r, g, b]);
+  const lTop = relLum([r * 0.84 + 255 * 0.16, g * 0.84 + 255 * 0.16, b * 0.84 + 255 * 0.16]);
+  const lDark = relLum([17, 19, 24]);
+  const lLight = 1;
+  const minWhite = Math.min(ratio(lLight, lBg), ratio(lLight, lTop));
+  const minDark = Math.min(ratio(lDark, lBg), ratio(lDark, lTop));
+  return minDark > minWhite ? "#111318" : "#ffffff";
+}
+
 /** Convert a bounded custom theme patch into CSS custom properties safe to apply on a container or root. */
 export function customTokensToStyle(patch: CustomThemePatch): Record<string, string> {
   const vars: Record<string, string> = {};
   if (patch.accent && HEX_COLOR.test(patch.accent)) {
+    const ink = contrastInkForHex(patch.accent);
     vars["--ui-accent"] = patch.accent;
+    vars["--ui-on-accent"] = ink;
     vars["--ui-btn-primary-bg"] = `linear-gradient(180deg, color-mix(in srgb, #ffffff 16%, ${patch.accent}), ${patch.accent})`;
+    vars["--ui-btn-primary-ink"] = ink;
     vars["--ui-btn-primary-border"] = patch.accent;
     vars["--ui-accent-wash"] = `color-mix(in srgb, ${patch.accent} 13%, transparent)`;
     vars["--ui-accent-border"] = `color-mix(in srgb, ${patch.accent} 34%, transparent)`;
     vars["--ui-accent-glow"] = `color-mix(in srgb, ${patch.accent} 32%, transparent)`;
     vars["--harbour"] = patch.accent;
+    vars["--on-harbour"] = ink;
   }
   if (patch.radius && RADIUS_PRESETS[patch.radius]) {
     const r = RADIUS_PRESETS[patch.radius];
