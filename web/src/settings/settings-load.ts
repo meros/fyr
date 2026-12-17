@@ -6,15 +6,15 @@ import { settingsHosts, type SettingsHost } from "../host-settings.ts";
 import { type AutoMergeRepo } from "../automerge.ts";
 import { type UpdatesView } from "../updates.ts";
 import { type SystemAgentsView } from "../system-agents.ts";
-import { type PageRef } from "./settings-nav.ts";
+import { type PageId, type PageRef } from "./settings-nav.ts";
 import {
   loginActive,
   newProviderId,
   type FoundDTO,
   type ProviderDTO,
 } from "../providers.ts";
-import { type SettingsProps } from "./settings-ui.tsx";
-import { failed, type Result } from "../api.ts";
+import { type SettingsProps } from "./settings-types.ts";
+import { failed, type Result } from "../api/contract.ts";
 
 export type Run = (action: string, args: Record<string, unknown>) => Promise<string | null>;
 
@@ -38,6 +38,25 @@ const EMPTY_SLICE: HostSlice = { providers: null, provErr: null, found: [], depl
 
 /** V0.127: the settings of every host the front follows. Each host's reads and commands name it by its install id
  *  (decision 0031); one host is one part without a heading. */
+type SliceKind = "providers" | "deploy" | "updates" | "repos" | "sa";
+
+/** Which host slices the active Settings page actually reads; tabs like "This device" or "Usage" need none. */
+export function neededSlices(page: PageId | undefined): readonly SliceKind[] {
+  switch (page) {
+    case undefined:
+      // Phone Settings nav screen: shows all 8 page summaries and badges.
+      return ["providers", "deploy", "updates", "repos", "sa"];
+    case "providers":
+      return ["providers", "sa"];
+    case "automation":
+      return ["deploy", "repos", "updates"];
+    case "hosts":
+      return ["updates", "deploy", "providers", "sa"];
+    default:
+      return [];
+  }
+}
+
 export function useSettingsData(p: SettingsProps, saved: () => void) {
   const api = p.api;
   const hosts = settingsHosts(p.hosts);
@@ -114,26 +133,38 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     patch(host, { sa: r.data, saErr: null });
     seen(host, r);
   };
-  const loadAll = (host: string) => {
-    void loadProviders(host);
-    void loadDeploy(host);
-    void loadUpdates(host);
-    void loadRepos(host);
-    void loadSa(host);
+  const loaders: Record<SliceKind, (host: string) => Promise<void>> = {
+    providers: loadProviders,
+    deploy: loadDeploy,
+    updates: loadUpdates,
+    repos: loadRepos,
+    sa: loadSa,
   };
-  // Every host once, and a host again when it comes back online (what showed was last read).
-  // The id is in the key: Settings opened before the front's host list arrived has one part with no id yet, and must
-  // load once the id comes, not stay on "no install id" (V0.client-per-host).
+  // Load only the slices needed by the active Settings page, once per host, and reload when a host comes back online
+  // (what showed was last read). The id is in the key: Settings opened before the front's host list arrived has one
+  // part with no id yet, and must load once the id comes, not stay on "no install id" (V0.client-per-host).
   const online = hosts.map((h) => `${h.name}:${h.id ?? ""}:${h.online ? 1 : 0}`).join(" ");
+  const needed = neededSlices(p.at?.page);
+  const neededKey = needed.join(",");
   const was = useRef<Record<string, boolean>>({});
-  /* eslint-disable react-hooks/exhaustive-deps -- loads a host when it is new or comes back online (was keeps each one's last state); hosts and loadAll are read at that moment */
+  const loaded = useRef<Record<string, Set<SliceKind>>>({});
+  /* eslint-disable react-hooks/exhaustive-deps -- loads needed slices when the active page changes, a host is new, or a host comes back online */
   useEffect(() => {
     for (const h of hosts) {
       if (!h.id) continue; // V0.host-ids: no call can name it (noId), or the host list has not arrived yet
-      if (!(h.name in was.current) || (h.online && !was.current[h.name])) loadAll(h.name);
+      const cameBack = h.name in was.current && h.online && !was.current[h.name];
       was.current[h.name] = h.online;
+      if (cameBack) loaded.current[h.name]?.clear();
+      if (!needed.length) continue;
+      let done = loaded.current[h.name];
+      if (!done) loaded.current[h.name] = done = new Set();
+      for (const kind of needed) {
+        if (done.has(kind)) continue;
+        done.add(kind);
+        void loaders[kind](h.name);
+      }
     }
-  }, [online]);
+  }, [online, neededKey]);
   /* eslint-enable react-hooks/exhaustive-deps */
   // V0.53: while a login runs on a host, follow it there (its link, the code's answer, the end).
   // V0.provider-mcp: likewise while a provider lists its MCP servers or signs in to one.

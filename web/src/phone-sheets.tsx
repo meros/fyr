@@ -1,6 +1,6 @@
 // The phone's bottom sheets (split from phone.tsx). The New thread screen is phone-new.tsx.
 
-import { type PhoneProps } from "./phone.tsx";
+import { type PhoneProps } from "./phone-header.tsx";
 import { ThreadDetails } from "./thread-details.tsx";
 import { I } from "./phone-icons.tsx";
 import { BottomSheet } from "./motion-ui.tsx";

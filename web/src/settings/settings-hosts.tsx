@@ -2,7 +2,7 @@
 // the folding rule are stated above HostPage); the sections the host reports are in settings-host-groups.tsx.
 
 import { HostDiagnostics, HostLoadSection, HostUpdates, diagnosticsLine, hasLoad, useHostLoad } from "./settings-host-groups.tsx";
-import type { PageUi, SettingsProps } from "./settings-ui.tsx";
+import type { PageUi, SettingsProps } from "./settings-types.ts";
 import { setupFoldLine, type SetupReport } from "../setup.ts";
 import type { Data } from "./settings-load.ts";
 import { readOnlyNote, type SettingsHost } from "../host-settings.ts";

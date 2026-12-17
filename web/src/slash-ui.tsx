@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
-import type { Api, CommandSource } from "./api.ts";
+import type { Api, CommandSource } from "./api/contract.ts";
 import { argHint, browseCommands, matchCommands, pickInto, slashKey, slashOpen, slashQuery, type SlashCommand } from "./slash.ts";
 
 /** A list stays fresh this long; a session start can change it, so an older one is asked for again. */

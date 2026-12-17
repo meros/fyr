@@ -4,7 +4,8 @@
 // (`hostId`). Pure.
 import type { HostInfo } from "./hosts.ts";
 import { decodeHosts } from "./hosts.ts";
-import type { HostId } from "./hostid.ts";
+import { bare, ref, unrefDeep, type HostId } from "./hostid.ts";
+export { bare, ref, unrefDeep };
 import type { DeployProgress } from "./deploy.ts";
 import type { HostLoad, Slots } from "./host-load.ts";
 import type { FyrEvent, Project, ProjectGroup, StateDTO, ThreadDTO } from "./types.ts";
@@ -44,30 +45,7 @@ export function addressable(hosts: readonly HostInfo[]): (HostInfo & { id: HostI
   return hosts.filter((h): h is HostInfo & { id: HostId } => !!h.id);
 }
 
-// ---- refs (decision 0031 2.5) ----
-// A record is named by the pair (host id, record id), written `<hostId>/<recordId>`. The client's own id of a thread or a
-// project is its ref: nothing the client keys (the store, the cache, a draft, the selection, an open thread) can then
-// mix two hosts' records, whatever ids the hosts mint. The host's own id stays in `rid`, and every call to a host sends
-// that: `bare` takes the ref's host off again, and `unrefDeep` does it in a command's arguments. An id inside a record
-// that points at another record (a thread's project, its parent, a change's threads) is the same host's: it becomes a ref too.
-
-/** The ref of a record: `<hostId>/<id>`; a host with no install id has none, and its id stays as it is. */
-export function ref(host: string, id: string): string {
-  return host && id ? `${host}/${id}` : id;
-}
-
-/** The host's own id of a ref of that host; any other string is returned as it is. */
-export function bare(host: string, id: string): string {
-  return host && id.startsWith(`${host}/`) ? id.slice(host.length + 1) : id;
-}
-
-/** `value` with every string that is a ref of `host` made bare: a command's arguments name records by the host's own ids. */
-export function unrefDeep<T>(host: string, value: T): T {
-  if (typeof value === "string") return bare(host, value) as T;
-  if (Array.isArray(value)) return value.map((x) => unrefDeep(host, x)) as T;
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unrefDeep(host, v)])) as T;
-  return value;
-}
+// ---- refs (decision 0031 2.5) live in hostid.ts and are re-exported above ----
 
 /** A thread as the client keeps it: its ref as its id (the host's in `rid`), its host's name and id, and the time the
  *  host went away while it is unreachable. */

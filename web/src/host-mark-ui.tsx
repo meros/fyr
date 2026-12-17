@@ -2,7 +2,7 @@
 // the thread header, the load meters, the Host field and Settings → Hosts.
 import { createContext } from "preact";
 import { useContext, useMemo } from "preact/hooks";
-import { useHosts } from "./host-pick-ui.tsx";
+import { useHosts } from "./hosts-context.ts";
 import { hostColors, hostMarkOf, type OwnerMarks } from "./host-mark.ts";
 import { HOST_GLYPHS } from "./lucide.ts";
 

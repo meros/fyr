@@ -49,6 +49,7 @@ import { projectChip, findProject, memberOn } from "./projects.ts";
 import { strictEmptyError } from "./provider-policy.ts";
 import { findGroup } from "./project-groups.ts";
 import { effortsFor, startEffort } from "./providers.ts";
+import { useApi } from "./api-context.ts";
 import { pollQuotasNow, useQuotas } from "./quota-ui.tsx";
 import { createProjects, isQuiet } from "./quiet.ts";
 import type { Project } from "./types.ts";
@@ -86,6 +87,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   // the projects and providers they name have arrived (`waiting`).
   const stored = useMemo(() => loadDraft(browserStorage()), []);
   const waiting = useRef(stored);
+  const api = useApi();
   const liveQuotas = useQuotas();
   const quotas = o.quotas ?? liveQuotas;
   const onlineHosts = o.hosts?.filter((h) => h.online).length ?? 0;
@@ -93,9 +95,9 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   useEffect(() => {
     if (onlineHosts > polledHosts.current && !o.quotas && liveQuotas.length === 0) {
       polledHosts.current = onlineHosts;
-      pollQuotasNow();
+      pollQuotasNow(api);
     }
-  }, [onlineHosts, o.quotas, liveQuotas.length]);
+  }, [api, onlineHosts, o.quotas, liveQuotas.length]);
   // A quiet project the draft was written for is offered while its picks wait, as the picked one is.
   const offered = createProjects(o.projects, now, keep.current, waiting.current?.project || undefined);
   const quietCount = o.projects.filter((x) => isQuiet(x, now)).length;

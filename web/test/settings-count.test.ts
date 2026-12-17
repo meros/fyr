@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { countsFrom, readDoor, type CountApi, type HostRead } from "../src/settings/settings-count.ts";
+import { neededSlices } from "../src/settings/settings-load.ts";
 import { devicesNeed, type AuthState } from "../src/devices.ts";
 import { settingsHosts } from "../src/host-settings.ts";
 import type { HostInfo } from "../src/hosts.ts";
@@ -112,4 +113,16 @@ test("V0.settings-ia: a required setup step counts at the door once Settings has
   const door = await readDoor(fakeApi("def").api, hosts, { [DESK]: half, [HOST_B]: half }, false);
   assert.equal(door.pages.setup, 1, "desk's step; host-b is offline");
   assert.deepEqual(door, await navCounts(hosts, "def", { [DESK]: half, [HOST_B]: half }));
+});
+
+test("settings-load only fetches host slices needed by the active Settings tab", () => {
+  assert.deepEqual(neededSlices("device"), []);
+  assert.deepEqual(neededSlices("usage"), []);
+  assert.deepEqual(neededSlices("projects"), []);
+  assert.deepEqual(neededSlices("devices"), []);
+  assert.deepEqual(neededSlices("setup"), []);
+  assert.deepEqual(neededSlices("providers"), ["providers", "sa"]);
+  assert.deepEqual(neededSlices("automation"), ["deploy", "repos", "updates"]);
+  assert.deepEqual(neededSlices("hosts"), ["updates", "deploy", "providers", "sa"]);
+  assert.deepEqual(neededSlices(undefined), ["providers", "deploy", "updates", "repos", "sa"]);
 });

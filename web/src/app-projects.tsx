@@ -182,17 +182,20 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     cur?.resolve(path);
     setFolderPick(null);
   };
-  const folderPicker: FolderPick = {
-    pick: (o = {}) =>
-      new Promise((resolve) => {
-        const prev = folderPickRef.current;
-        folderPickRef.current = null;
-        prev?.resolve(null);
-        const next = { ...o, at: Date.now(), resolve };
-        folderPickRef.current = next;
-        setFolderPick(next);
-      }),
-  };
+  const folderPicker = useMemo<FolderPick>(
+    () => ({
+      pick: (o = {}) =>
+        new Promise((resolve) => {
+          const prev = folderPickRef.current;
+          folderPickRef.current = null;
+          prev?.resolve(null);
+          const next = { ...o, at: Date.now(), resolve };
+          folderPickRef.current = next;
+          setFolderPick(next);
+        }),
+    }),
+    [],
+  );
   useEffect(
     () => () => {
       unmountedRef.current = true;

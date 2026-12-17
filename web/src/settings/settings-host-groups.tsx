@@ -2,7 +2,7 @@
 // Automation keeps only what Fyr does without a press). settings-hosts.tsx lays them
 // out and states the one folding rule. The same sections on the desktop and the phone.
 
-import { type SettingsProps } from "./settings-ui.tsx";
+import { type SettingsProps } from "./settings-types.ts";
 import { useEffect, useState } from "preact/hooks";
 import type { HostId } from "../hostid.ts";
 import { hostUrl } from "../urls.ts";
@@ -16,6 +16,7 @@ import { clockTime } from "../format.ts";
 import { leftoverRows, tempRows } from "../leftovers.ts";
 import { invariantRows } from "../invariants.ts";
 import { addedRows, parseThreshold, thresholdError, thresholdRows, thresholdSummary, undeclaredRows } from "../undeclared.ts";
+import { useApi } from "../api-context.ts";
 import { refreshLoad, useLoad } from "../load-ui.tsx";
 import { changeLines, changesLabel, githubPause, githubRows, githubState, releaseSource, updateRow, updateState } from "../updates.ts";
 import { type PageRef } from "./settings-nav.ts";
@@ -315,10 +316,11 @@ function WorktreeGroup({ h, host, id, api }: { h: HostLoad; host: string; id?: H
 /** A command to the host, with the Saved mark and a fresh read of the load. A host with no install id cannot be named. */
 export function useHostCommand(host: HostId | undefined, api: SettingsProps["api"]): (action: string, args: Record<string, unknown>) => Promise<string | null> {
   const env = useSet();
+  const rootApi = useApi();
   return async (action, args) => {
     if (!host) return "This host reports no ID, so nothing can be sent to it until it updates.";
     const r = await api.command(host, action, undefined, args);
-    if (r.ok) (env.saved(), refreshLoad());
+    if (r.ok) (env.saved(), refreshLoad(rootApi));
     return r.ok ? null : (r.error ?? "Could not apply that change on this host.");
   };
 }
@@ -482,6 +484,7 @@ function MemoryGuardGroup({ h, host }: { h: HostLoad; host: string }) {
 
 /** Decision 0029 S1 (#185): the heavy jobs this host measured, per class (project and command), the newest first. */
 function MeasuredJobs({ h, host, id, api, env }: { h: HostLoad; host: string; id?: HostId; api: SettingsProps["api"]; env: { readOnly: boolean } }) {
+  const rootApi = useApi();
   const [err, setErr] = useState<{ class: string; text: string } | null>(null);
   const lines = jobLines(h);
   const budget = budgetLine(h); // V0.163: the budget as percentages of the host
@@ -490,7 +493,7 @@ function MeasuredJobs({ h, host, id, api, env }: { h: HostLoad; host: string; id
     if (!id) return setErr({ class: c, text: "This host reports no ID." });
     const r = await api.command(id, "host.jobReset", undefined, { class: c });
     setErr(r.ok ? null : { class: c, text: r.error ?? "Could not forget this job's measurements." });
-    if (r.ok) refreshLoad();
+    if (r.ok) refreshLoad(rootApi);
   };
   return (
     <Group title="Measured jobs" label="Measured jobs" fold={{ id: `${host}:jobs`, open: false, summary: budget ? `Budget: ${budget} · ${lines.length} measured` : `${lines.length} measured` }} foot="What each kind of heavy job used the last time it ran, measured from its thread." how="The figures are a job's share of the CPU and the memory this host gives its agents. A job starts when both fit; a CPU-heavy job runs beside a memory-heavy one. Until three runs are learned, a job counts as half the host. Forget drops what was learned of one, and it counts as new again.">

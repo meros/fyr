@@ -112,8 +112,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   }, [events, cu, threadId, gone]);
 
   /** The stops as drawn, in the content's coordinates, and the visible part of it. */
-  const measure = (el: HTMLElement) => {
-    const box = el.getBoundingClientRect();
+  const measure = (el: HTMLElement, box = el.getBoundingClientRect()) => {
     const placed: Placed[] = [...el.querySelectorAll<HTMLElement>("[data-stop]")].map((x) => {
       const r = x.getBoundingClientRect();
       return { key: x.dataset.jk ?? "", kind: x.dataset.stop as StopKind, top: r.top - box.top + el.scrollTop, bottom: r.bottom - box.top + el.scrollTop };
@@ -121,7 +120,12 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     return { placed, view: { top: el.scrollTop, bottom: el.scrollTop + el.clientHeight } };
   };
 
+  const checkRaf = useRef<number | null>(null);
   const check = () => {
+    if (checkRaf.current !== null) {
+      cancelAnimationFrame(checkRaf.current);
+      checkRaf.current = null;
+    }
     const el = ref.current;
     if (!el) return;
     const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
@@ -132,11 +136,12 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     // V0.catch-up: the block goes once the owner read through what arrived or scrolled past where it starts.
     if (!atEnd) wasAway.current = true;
     const f = cuFrom.current ? el.querySelector<HTMLElement>(`[data-ck="${CSS.escape(cuFrom.current)}"]`) : null;
-    const fromTop = f ? f.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : null;
+    const box = f || !atEnd ? el.getBoundingClientRect() : null;
+    const fromTop = f && box ? f.getBoundingClientRect().top - box.top + el.scrollTop : null;
     const g = goneByScroll({ atEnd, wasAway: wasAway.current, viewTop: el.scrollTop, fromTop });
     if (g) setGone((x) => x ?? g);
     if (atEnd) return;
-    const { placed, view } = measure(el);
+    const { placed, view } = measure(el, box!);
     const n = {
       prev: !!pickStop(placed, "own", -1, view, landed.current),
       next: !!pickStop(placed, "own", 1, view, landed.current),
@@ -146,6 +151,21 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     // A scroll calls this on every frame: a new object only when something changed, so nothing redraws for nothing.
     setCan((c) => (c.prev === n.prev && c.next === n.next && c.own === n.own && c.needs === n.needs ? c : n));
   };
+  const checkRef = useRef(check);
+  checkRef.current = check;
+  const scheduleCheck = () => {
+    if (checkRaf.current !== null) return;
+    checkRaf.current = requestAnimationFrame(() => {
+      checkRaf.current = null;
+      checkRef.current();
+    });
+  };
+  useEffect(
+    () => () => {
+      if (checkRaf.current !== null) cancelAnimationFrame(checkRaf.current);
+    },
+    [],
+  );
 
   const jump = ({ kind, dir }: JumpAsk) => {
     const el = ref.current;
@@ -258,7 +278,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     <ThreadIdContext.Provider value={threadId}>
     <HostContext.Provider value={host}>
     <RunCards.Provider value={cards ?? null}>
-    <div class="convo" data-thread={threadId} ref={ref} onScroll={check} onClick={onCodeCopy}>
+    <div class="convo" data-thread={threadId} ref={ref} onScroll={scheduleCheck} onClick={onCodeCopy}>
       {cu && (
         <div class="cv-cu">
           <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onCard={() => jump({ kind: "needs", dir: 1 })} onClose={() => setGone("closed")} />

@@ -3,9 +3,10 @@
 
 import { profilesOf, type HostProfiles } from "./hosts.ts";
 import { quotasForHost } from "./host-tabs.ts";
+import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Profile, WakeUp } from "./types.ts";
-import type { Api } from "./api.ts";
+import type { Api } from "./api/contract.ts";
 import { useApi } from "./api-context.ts";
 import { busiestShare, hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, type Quota } from "./quota.ts";
 import type { Card } from "./card.ts";
@@ -13,50 +14,68 @@ import { CardView, HoverCard, useHover, type AnchorAt } from "./card-ui.tsx";
 
 const POLL_MS = 60_000;
 
-/** The Api of the first subscriber (#41: from ApiContext; there is one per app). */
-let source: Pick<Api, "quota"> | null = null;
-let current: Quota[] = [];
-let lastAt = 0;
-let timer: ReturnType<typeof setInterval> | undefined;
-const subs = new Set<(q: Quota[]) => void>();
-
-async function poll(): Promise<void> {
-  if (!source || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
-  lastAt = Date.now();
-  const q = await source.quota().catch(() => current);
-  current = q;
-  for (const s of subs) s(q);
+interface QuotaState {
+  current: Quota[];
+  lastAt: number;
+  timer: ReturnType<typeof setInterval> | undefined;
+  subs: Set<(q: Quota[]) => void>;
+  poll(): Promise<void>;
+  onVisible(): void;
 }
 
-function onVisible(): void {
-  if (document.visibilityState === "visible" && Date.now() - lastAt > POLL_MS) void poll();
+const QUOTA_STATES = new WeakMap<Pick<Api, "quota">, QuotaState>();
+
+function quotaStateOf(api: Pick<Api, "quota">): QuotaState {
+  let st = QUOTA_STATES.get(api);
+  if (st) return st;
+  const subs = new Set<(q: Quota[]) => void>();
+  st = {
+    current: [],
+    lastAt: 0,
+    timer: undefined,
+    subs,
+    async poll() {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      st!.lastAt = Date.now();
+      const q = await api.quota().catch(() => st!.current);
+      st!.current = q;
+      for (const s of subs) s(q);
+    },
+    onVisible() {
+      if (document.visibilityState === "visible" && Date.now() - st!.lastAt > POLL_MS) void st!.poll();
+    },
+  };
+  QUOTA_STATES.set(api, st);
+  return st;
 }
 
 /** Trigger an immediate quota poll (e.g. once hosts arrive after a deep link mounted before /api/front/state). */
-export function pollQuotasNow(): void {
-  if (source && subs.size > 0) void poll();
+export function pollQuotasNow(api: Pick<Api, "quota">): void {
+  const st = QUOTA_STATES.get(api);
+  if (st && st.subs.size > 0) void st.poll();
 }
 
 export function useQuotas(): Quota[] {
   const api = useApi();
-  const [q, setQ] = useState(current);
+  const st = quotaStateOf(api);
+  const [q, setQ] = useState(() => st.current);
   useEffect(() => {
-    subs.add(setQ);
-    setQ(current); // a poll that landed between this render and now reached the earlier subscribers only
-    if (subs.size === 1) {
-      source = api;
-      if (Date.now() - lastAt > POLL_MS / 2) void poll();
-      timer = setInterval(() => void poll(), POLL_MS);
-      document.addEventListener("visibilitychange", onVisible);
+    st.subs.add(setQ);
+    setQ(st.current); // a poll that landed between this render and now reached the earlier subscribers only
+    if (st.subs.size === 1) {
+      if (Date.now() - st.lastAt > POLL_MS / 2) void st.poll();
+      st.timer = setInterval(() => void st.poll(), POLL_MS);
+      document.addEventListener("visibilitychange", st.onVisible);
     }
     return () => {
-      subs.delete(setQ);
-      if (subs.size === 0) {
-        clearInterval(timer);
-        document.removeEventListener("visibilitychange", onVisible);
+      st.subs.delete(setQ);
+      if (st.subs.size === 0) {
+        clearInterval(st.timer);
+        st.timer = undefined;
+        document.removeEventListener("visibilitychange", st.onVisible);
       }
     };
-  }, [api]);
+  }, [st]);
   return q;
 }
 
@@ -82,10 +101,10 @@ export function QuotaLine(p: { q: Quota; name: string; color?: string; /** V0.11
       <span class={`qline bare${!hasData(p.q) && p.q.error ? " err" : ""}`} onMouseEnter={hv.bind.onMouseEnter} onMouseLeave={hv.bind.onMouseLeave}>
         {parts.length
           ? parts.map((x, i) => (
-              <>
+              <Fragment key={x.text}>
                 {i > 0 && " · "}
                 <span class={x.hot ? "hot" : undefined}>{x.text}</span>
-              </>
+              </Fragment>
             ))
           : (p.q.error ?? "Not read yet")}
         {hv.at && <QuotaHover c={card} at={hv.at} />}
@@ -104,10 +123,10 @@ export function QuotaLine(p: { q: Quota; name: string; color?: string; /** V0.11
           <span class="ell">
             {p.name}{" "}
             {parts.map((x, i) => (
-              <>
+              <Fragment key={x.text}>
                 {i > 0 && " · "}
                 <span class={x.hot ? "hot" : undefined}>{x.text}</span>
-              </>
+              </Fragment>
             ))}
           </span>
         ) : (
@@ -147,7 +166,7 @@ export function QuotaList(p: { profiles: HostProfiles; host?: string }) {
   return (
     <div class="qlist" aria-label="Quota">
       {list.map((q) => (
-        <QuotaLine q={q} name={nameOf(profilesOf(q, p.profiles), q.profile)} color={profilesOf(q, p.profiles).find((x) => x.id === q.profile)?.color} />
+        <QuotaLine key={`${q.hostId ?? q.host ?? ""}:${q.profile}`} q={q} name={nameOf(profilesOf(q, p.profiles), q.profile)} color={profilesOf(q, p.profiles).find((x) => x.id === q.profile)?.color} />
       ))}
     </div>
   );

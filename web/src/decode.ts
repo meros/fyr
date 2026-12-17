@@ -8,7 +8,7 @@ import type { Attention, Change, ChangePhase, Decision, FsDir, FsListing, Issue,
 import type { FileStat } from "./filelinks.ts";
 import type { PeerState } from "./peers.ts";
 import type { SlashCommand } from "./slash.ts";
-import type { SearchHit } from "./api.ts";
+import type { SearchHit } from "./api/contract.ts";
 import type { SystemAgentsView } from "./system-agents.ts";
 import type { SetupReport } from "./setup.ts";
 import type { UpdatesView } from "./updates.ts";

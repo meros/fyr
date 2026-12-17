@@ -15,122 +15,43 @@ import { GroupPage, NewGroupPage } from "./settings-group.tsx";
 import { findGroup, groupMembers } from "../project-groups.ts";
 import { type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type ComponentChildren } from "preact";
+import { createContext } from "preact";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Boundary } from "../boundary.tsx";
-import type { Api } from "../api.ts";
-import { howIn, profilesOf, type HostInfo, type HostProfiles } from "../hosts.ts";
+import { subKey, type Drafts, type PageUi, type PageView, type ProjectsView, type SettingsDevice, type SettingsProps } from "./settings-types.ts";
+export { subKey, type PageUi, type PageView, type ProjectsView, type SettingsDevice, type SettingsProps };
+import { howIn, profilesOf, type HostInfo } from "../hosts.ts";
 import type { HostId } from "../hostid.ts";
 import { resolveRef } from "../store.ts";
 import { automationSummaryHosts, readOnlyNote } from "../host-settings.ts";
-import type { Project, ProjectGroup, ProviderPolicy } from "../types.ts";
-import type { Theme } from "../inbox.tsx";
+import type { Project } from "../types.ts";
 import { findProject, projectRecords, recordOf, settingsProjects } from "../projects.ts";
-import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow, type PushPrefs, type PushStatus } from "../push.ts";
+import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow } from "../push.ts";
 import { isNativePush, openNativeNotificationSettings } from "../pwa.ts";
 import { onToolDetails, setToolDetails, toolDetails } from "../prefs.ts";
-import { readProjectsView, storeProjectsView, type ProjectsView } from "./settings-projects.tsx";
+import { readProjectsView, storeProjectsView } from "./settings-projects.tsx";
 import { DevicesPage, useAuthState } from "../devices-ui.tsx";
 import { SetupPage } from "../setup-ui.tsx";
-import { setupSummaryHosts, type SetupReport } from "../setup.ts";
+import { setupSummaryHosts } from "../setup.ts";
 import { NewProjectStep } from "../project-picker.tsx";
 import { hiddenCount, hostIsHidden, lastShownHost, projectIsHidden, setHostShown, setProjectShown, type Hidden } from "../hidden.ts";
 import { PeersPanel, usePeerState } from "../peers-ui.tsx";
 import { devicesNeed, devicesSummary } from "../devices.ts";
-import { COULD_NOT_READ, NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef, type SettingsCounts } from "./settings-nav.ts";
+import { COULD_NOT_READ, NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SavedMark, Seg, SetContext, Skeleton, Switch, useSaved, useSet } from "./settings-rows.tsx";
-import { type ProjectPatch, ProjectEditor, archiveFor } from "../project-editor.tsx";
-import type { ArchiveInfo } from "../archived.ts";
+import { ProjectEditor, archiveFor } from "../project-editor.tsx";
 import { linkingFor } from "../project-linking.tsx";
 import { type AllSettings, useSettingsData } from "./settings-load.ts";
 import { countsFrom, noteSetup, publishCounts, settingsOpened, setupAge, useKnown } from "./settings-count.ts";
-import { EMPTY_FORM, type ProviderForm } from "../providers.ts";
+import { EMPTY_FORM } from "../providers.ts";
 import { UsagePage } from "./settings-usage.tsx";
 import { ThemePicker } from "../ui/ThemePicker.tsx";
-import type { SkinId } from "../ui/theme.ts";
 
-
-/** This device: kept in this browser. */
-export interface SettingsDevice {
-  push: PushStatus;
-  pushReason: string | null;
-  /** turn notifications on or off; the error, or null */
-  setPush(on: boolean): Promise<string | null>;
-  testPush(): Promise<string | null>;
-  /** V0.notification-polish: what this device is told about */
-  pushPrefs: PushPrefs;
-  setPushPrefs(p: PushPrefs): void;
-  theme: Theme;
-  setTheme(t: Theme): void;
-  skin: SkinId;
-  setSkin(s: SkinId): void;
-  canInstall: boolean;
-  onInstall(): void;
-  /** V0.207: the hosts and projects this device never shows */
-  hidden: Hidden;
-  setHidden(h: Hidden): void;
-}
-
-interface ProjectActions {
-  update(id: string, patch: ProjectPatch): Promise<string | null>;
-  setFolder(id: string, path: string): Promise<string | null>;
-  delete(id: string): Promise<string | null>;
-  /** New project without a thread; the error, or null. V0.132: on `host` (several hosts); Decision 0047: optional `groupId` */
-  create(name: string, folder: string, host: HostId, groupId?: string): Promise<string | null>;
-  /** V0.121: the owner's project order (front.projectOrder); the error, or null */
-  order(ids: string[]): Promise<string | null>;
-  /** Decision 0034: linked projects; the error, or null */
-  link(id: string, other: string): Promise<string | null>;
-  unlink(id: string): Promise<string | null>;
-  add(id: string, host: HostId, folder: string): Promise<string | null>;
-  /** V0.project-archive: Archive (on) or Unarchive; the error, or null */
-  archive(id: string, on: boolean): Promise<string | null>;
-  archiveInfo(id: string): ArchiveInfo;
-  /** Decision 0047: replicated project groups and host-local group provider policies */
-  saveGroup?(args: Record<string, unknown>): Promise<{ error: string | null; id?: string }>;
-  deleteGroup?(id: string): Promise<string | null>;
-  setGroupProviders?(host: HostId, groupId: string, policy: Record<string, unknown> | null): Promise<string | null>;
-}
-
-export interface SettingsProps {
-  api: Pick<Api, "providers" | "providersFound" | "command" | "frontCommand"> & Partial<Pick<Api, "autoMerge" | "autoDeploy" | "updates" | "setup" | "systemAgents" | "authState" | "authAct" | "peerState" | "peerAct" | "usage" | "usageOverhead" | "usageQuota">>;
-  /** decision 0031 2.6: the name of the front this browser is connected through, for This device only */
-  front: string;
-  /** V0.51: the front's hosts with their state, the front's own among them */
-  hosts?: HostInfo[];
-  /** V0.125: the state's user, for How this device gets in */
-  user?: string;
-  phone?: boolean;
-  /** the page shown; null is the phone's nav screen (the desktop always shows a page) */
-  at: PageRef | null;
-  /** open a page (null: the phone's nav) */
-  go(r: PageRef | null): void;
-  /** replace the current page in history (phone: switching host tab on a host sub-page keeps Back pointing at Hosts) */
-  replace?(r: PageRef | null): void;
-  /** phone: the screen's header (title, and what sits at its right) */
-  header?(title: ComponentChildren, end?: ComponentChildren): ComponentChildren;
-  /** no connection to the host: what was last read shows and nothing can be changed */
-  offline?: boolean;
-  /** the providers changed: reload the state's profiles */
-  onChanged?(): void;
-  device: SettingsDevice;
-  projects: Project[];
-  /** Decision 0047: replicated project groups */
-  projectGroups?: ProjectGroup[];
-  /** Decision 0047: host-local group provider policies by host id -> group id */
-  groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
-  /** slice 2b: each host's profiles; a project's editor offers its own host's */
-  profilesByHost: HostProfiles;
-  /** the host's clock */
-  now: number;
-  /** the first state has arrived, so `now` is the host's clock (V0.120: the page's check on open waits for it) */
-  clockKnown?: boolean;
-  projectActions: ProjectActions;
-  /** Decision 0037: open a newly created first thread from the Setup wizard */
-  onOpenThread?(id: string): void;
-}
 
 const OFFLINE = () => `No connection to Fyr. Settings show what was last read and cannot be changed until it is back.`;
+
+/** App-scoped storage for half-filled Settings forms so they survive phone screen switches without module globals. */
+export const SettingsDraftsContext = createContext<Drafts | null>(null);
 
 // ---- the shell ----
 
@@ -141,33 +62,44 @@ export function Settings(p: SettingsProps) {
   // V0.157: Sign-in, read by the page and by the nav's line: once when Settings opens, and every 5 s on its own page
   const auth = useAuthState(p.api, p.at?.page === "devices");
   // V0.settings-ia: the setup report of every host that can be asked (the nav's line and badge count them all). Each
-  // read runs the checks live on the host, so Settings reads a host once
-  // when it opens, and not at all when its report is younger than a minute; after that the Setup page keeps the
+  // read runs the checks live on the host, so Settings reads a host only on the nav or Setup page,
+  // and not at all when its report is younger than a minute; after that the Setup page keeps the
   // report current (it notes each of its own reads, so a step fixed there leaves the badge and the gear at once).
-  const known = useKnown();
+  const known = useKnown(p.api);
   const setupReps = known.setup;
   const setupIds = (p.hosts ?? []).flatMap((h) => (h.online && h.id ? [h.id] : []));
-  /* eslint-disable react-hooks/exhaustive-deps -- reads when the set of online hosts changes (its joined ids) */
+  const needsSetup = !p.at || p.at.page === "setup";
+  /* eslint-disable react-hooks/exhaustive-deps -- reads when the Setup/nav page is open and the set of online hosts changes (its joined ids) */
   useEffect(() => {
+    if (!needsSetup) return;
     const read = p.api.setup?.bind(p.api);
     if (!read) return;
-    for (const id of setupIds) if (setupAge(id) > 60_000) void read(id).then((r) => r.ok && noteSetup(id, r.data));
-  }, [p.api, setupIds.join(" ")]);
+    for (const id of setupIds) if (setupAge(p.api, id) > 60_000) void read(id).then((r) => r.ok && noteSetup(p.api, id, r.data));
+  }, [p.api, needsSetup, setupIds.join(" ")]);
   /* eslint-enable react-hooks/exhaustive-deps */
+  // V0.settings-ia: a form that is half filled (New project, Add provider) keeps what was typed while Settings stays
+  // open: Esc and Back leave the form, and coming back finds the text (as New thread keeps its nested step). Cancel,
+  // and adding, empty it; so does closing Settings. A pasted API key is never kept: it is a secret, and the draft
+  // outlives the form. Provided via SettingsDraftsContext by the app shell (with a local ref fallback) so it survives
+  // phone screen switches without a module-global singleton.
+  const ctxDrafts = useContext(SettingsDraftsContext);
+  const localDrafts = useRef<Drafts>({});
+  const drafts = { current: ctxDrafts ?? localDrafts.current };
   // While Settings is open it publishes the count its pages show; when it closes the entry points read again, and the
   // half-filled forms are dropped (the desktop's dialog closed; the phone left Settings from its first screen).
   const atNow = useRef(p.at);
   atNow.current = p.at;
+  const draftsStore = drafts.current;
   /* eslint-disable react-hooks/exhaustive-deps -- once per mount; the front does not change while it is mounted */
   useEffect(() => {
-    const closed = settingsOpened();
+    const closed = settingsOpened(p.api);
     return () => {
       closed();
-      if (!p.phone || atNow.current === null) for (const k of Object.keys(DRAFTS) as (keyof Drafts)[]) delete DRAFTS[k];
+      if (!p.phone || atNow.current === null) for (const k of Object.keys(draftsStore) as (keyof Drafts)[]) delete draftsStore[k];
     };
-  }, []);
+  }, [p.api, draftsStore]);
   /* eslint-enable react-hooks/exhaustive-deps */
-  const env = { readOnly: !!p.offline, phone: !!p.phone, saved: sv.mark };
+  const env = useMemo(() => ({ readOnly: !!p.offline, phone: !!p.phone, saved: sv.mark }), [p.offline, p.phone, sv.mark]);
   // V0.127: the nav's lines count every host; an offline host Fyr has never read is left out.
   // A host with no install id (older than V0.124) cannot be addressed (decision 0031): nothing is read from it.
   const read = data.all.filter((d) => (d.host.online || d.providers !== null) && !d.host.noId);
@@ -188,15 +120,9 @@ export function Settings(p: SettingsProps) {
   const settled = read.every((d) => d.providers !== null || !!d.provErr);
   /* eslint-disable react-hooks/exhaustive-deps -- publishes when the numbers change (their JSON), once the providers are read */
   useEffect(() => {
-    if (settled) publishCounts(counts);
-  }, [countsKey, settled]);
+    if (settled) publishCounts(p.api, counts);
+  }, [p.api, countsKey, settled]);
   /* eslint-enable react-hooks/exhaustive-deps */
-  // V0.settings-ia: a form that is half filled (New project, Add provider) keeps what was typed while Settings stays
-  // open: Esc and Back leave the form, and coming back finds the text (as New thread keeps its nested step). Cancel,
-  // and adding, empty it; so does closing Settings. A pasted API key is never kept: it is a secret, and the draft
-  // outlives the form. Kept outside the component: on the phone a project's page is a screen of its own, and opening
-  // one from the list unmounts this shell without closing Settings.
-  const drafts = { current: DRAFTS };
   // A link from before V0.settings-ia that names a section and no host ("automation/leftovers") gets its host once the
   // list is known, so the URL, Esc and the crumb treat the page as the host's page it shows.
   const shownFirst = (p.hosts ?? []).at(0); // the page such a link shows (pageView does the same); no call is sent to it by this
@@ -352,8 +278,6 @@ export function Settings(p: SettingsProps) {
 }
 
 const pageKey = (r: PageRef) => (r.sub ? `${r.page}/${subKey(r)}` : r.page);
-/** A sub-page's row (data-sub), where focus goes back to: "lab/claude" for a host's provider (V0.127), else the id. */
-export const subKey = (r: PageRef) => (r.host ? `${r.host}/${r.sub ?? ""}` : (r.sub ?? ""));
 
 /** The eight pages in their two captioned groups (V0.settings-ia): a title and a line of state each, and the amber
  *  count on a page that holds something that waits for the owner (settingsCounts). Desktop: the dialog's left column;
@@ -398,46 +322,6 @@ function SettingsNav({ phone, active, summaries, badges, onPick }: { phone: bool
     </nav>
   );
 }
-
-export interface PageView {
-  title: ComponentChildren;
-  /** the sub-page's parent, for the desktop crumb */
-  parent?: string;
-  /** at the end of the title line (desktop); first on the page (phone) */
-  end?: ComponentChildren;
-  lede?: string;
-  body: ComponentChildren;
-}
-
-/** Page state the shell keeps, so a page's title line and its body agree. */
-export interface PageUi {
-  empty: boolean;
-  /** V0.121: the Projects page's search and the phone's Reorder mode, kept here because the header holds Reorder */
-  q: string;
-  setQ(q: string): void;
-  reordering: boolean;
-  setReordering(b: boolean): void;
-  /** V0.multi-project-scope: the Projects page's view, Order or one setting; kept here because the header's Reorder hides with it */
-  projView: ProjectsView;
-  setProjView(v: ProjectsView): void;
-  /** V0.host-tabs: active host tab shared across multi-host Settings pages */
-  hostPick: string | null;
-  setHostPick(h: string): void;
-  /** V0.settings-ia: the one count, for the host tabs' badges */
-  counts: SettingsCounts;
-  /** each host's setup report, by install id */
-  setupReps: Record<string, SetupReport>;
-  /** what was typed into a form that was left without Cancel */
-  drafts: Drafts;
-}
-
-/** The half-filled forms Settings keeps while it is open. */
-interface Drafts {
-  project?: { name: string; folder: string; groupId?: string };
-  /** by the host's name ("" with one host) */
-  provider?: Record<string, ProviderForm>;
-}
-const DRAFTS: Drafts = {};
 
 function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, auth: ReturnType<typeof useAuthState>, peers: ReturnType<typeof usePeerState>): PageView {
   const go = p.go;

@@ -1,6 +1,6 @@
 // A project's page (V0.55, V0.58, V0.116, V0.139): the editor shared by the desktop Settings and the phone's project screen.
 import { type ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { HostInfo } from "./hosts.ts";
 import type { Profile, Project, ProjectGroup, ProjectOverrides, ProviderPolicy, QuietHours, Thread } from "./types.ts";
 import type { ArchiveInfo } from "./archived.ts";
@@ -120,8 +120,10 @@ export function ProjectEditor(p: EditorProps & { linking?: ProjectLinking }) {
       const name = mc?.name ?? m.host ?? "";
       return { id: m.id!, name, label: name, offline: !!mc?.offline, title: m.folder ? `${name} · ${tildePath(m.folder)}` : name };
     });
+  const offline = !!chip?.offline;
+  const setEnv = useMemo(() => ({ ...env, readOnly: env.readOnly || offline }), [env, offline]);
   return (
-    <SetContext.Provider value={{ ...env, readOnly: env.readOnly || !!chip?.offline }}>
+    <SetContext.Provider value={setEnv}>
       <ProjectEditorBody
         {...p}
         profiles={profiles}

@@ -25,15 +25,22 @@ const ALLOWED = new Set(["urls.ts", "sw.ts"]);
 test("no module but urls.ts writes an /api/ path in a string", () => {
   const dir = new URL("../src/", import.meta.url).pathname;
   const bad: string[] = [];
-  // The top level and Settings (src/settings/, V0.settings-dir).
-  for (const f of [...readdirSync(dir), ...readdirSync(join(dir, "settings")).map((x) => `settings/${x}`)]) {
+  // The top level, api/, conversation/ and Settings (src/settings/, V0.settings-dir).
+  const files = [
+    ...readdirSync(dir),
+    ...readdirSync(join(dir, "api")).map((x) => `api/${x}`),
+    ...readdirSync(join(dir, "conversation")).map((x) => `conversation/${x}`),
+    ...readdirSync(join(dir, "settings")).map((x) => `settings/${x}`),
+  ];
+  for (const f of files) {
     if (!/\.tsx?$/.test(f) || ALLOWED.has(f)) continue;
     readFileSync(join(dir, f), "utf8")
       .split("\n")
       .forEach((line, i) => {
         const t = line.trim();
         if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return;
-        if (/["'`][^"'`\n]*\/api\//.test(line)) bad.push(`${f}:${i + 1}: ${t.slice(0, 100)}`);
+        // Ignore relative TypeScript module specifiers like "./api/contract.ts" or "../api/index.ts".
+        if (/["'`](?!\.{1,2}\/api\/)[^"'`\n]*\/api\//.test(line)) bad.push(`${f}:${i + 1}: ${t.slice(0, 100)}`);
       });
   }
   assert.deepEqual(bad, [], "write the path with hostPath or frontPath (src/urls.ts)");
