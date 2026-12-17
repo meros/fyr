@@ -173,26 +173,35 @@ func sumOf(b []byte) jsonSum { return sha256.Sum256(b) }
 
 // storedOf is the stored JSON of thread id as e.threads and e.views hold
 // it now. Call it with e.mu held.
-func (e *Engine) storedOf(id string) *storedJSON {
+func (e *Engine) storedOf(id string) (*storedJSON, error) {
 	t, v := e.threads[id], e.views[id]
 	if c := e.stored[id]; c != nil && c.t == t && c.v == v {
-		return c
+		return c, nil
 	}
-	c := &storedJSON{t: t, v: v}
-	tb, _ := json.Marshal(t)
-	vb, _ := json.Marshal(v)
-	c.thread, c.view = sumOf(tb), sumOf(vb)
+	tb, err := json.Marshal(t)
+	if err != nil {
+		return nil, fmt.Errorf("marshal thread %s: %w", id, err)
+	}
+	vb, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal view %s: %w", id, err)
+	}
+	c := &storedJSON{t: t, v: v, thread: sumOf(tb), view: sumOf(vb)}
 	e.stored[id] = c
-	return c
+	return c, nil
 }
 
 // sansOf is the sum of the stored thread without its feed.
-func (c *storedJSON) sansOf() jsonSum {
+func (c *storedJSON) sansOf() (jsonSum, error) {
 	if c.sans == nil {
-		s := sumOf(sansFeed(c.t))
+		b, err := sansFeed(c.t)
+		if err != nil {
+			return jsonSum{}, err
+		}
+		s := sumOf(b)
 		c.sans = &s
 	}
-	return *c.sans
+	return *c.sans, nil
 }
 
 // stage reduces one Input of a thread and works out what to store. Call it
@@ -205,7 +214,7 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 		return nil, fmt.Errorf("thread %s is cold: thaw it before a reduce", cur.ID)
 	}
 	in.Thread = cur.ID
-	prevView := cloneViewCopy(e.views[cur.ID], cur.ID)
+	prevView := viewOrEmpty(e.views[cur.ID], cur.ID)
 	t, v, res, err := core.ReduceIn(core.Env{Projects: e.projects}, cur, e.views[cur.ID], in, now)
 	if err != nil {
 		return nil, err
@@ -214,31 +223,56 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 	s := &staged{in: in, cur: cur, t: t, prevView: prevView, v: v, now: now}
 	var was *storedJSON
 	if e.threads[cur.ID] == cur {
-		was = e.storedOf(cur.ID)
+		was, err = e.storedOf(cur.ID)
+		if err != nil {
+			return nil, err
+		}
 	} else { // a fresh thread, not stored yet
-		was = &storedJSON{t: cur}
-		tb, _ := json.Marshal(cur)
-		vb, _ := json.Marshal(e.views[cur.ID])
-		was.thread, was.view = sumOf(tb), sumOf(vb)
+		tb, err := json.Marshal(cur)
+		if err != nil {
+			return nil, fmt.Errorf("marshal thread %s: %w", cur.ID, err)
+		}
+		vb, err := json.Marshal(e.views[cur.ID])
+		if err != nil {
+			return nil, fmt.Errorf("marshal view %s: %w", cur.ID, err)
+		}
+		was = &storedJSON{t: cur, thread: sumOf(tb), view: sumOf(vb)}
 	}
-	is, _ := json.Marshal(t)
+	is, err := json.Marshal(t)
+	if err != nil {
+		return nil, fmt.Errorf("marshal thread %s: %w", t.ID, err)
+	}
 	isSum := sumOf(is)
 	s.changed = fresh || was.thread != isSum
 	// The agent's notice queue is not news for the owner (#47): a change of
 	// it alone is stored, never broadcast, and keeps UpdatedAt.
 	var sans *jsonSum
 	if s.changed && !fresh {
-		sum := sumOf(sansFeed(t))
+		sb, err := sansFeed(t)
+		if err != nil {
+			return nil, fmt.Errorf("marshal thread %s sans feed: %w", t.ID, err)
+		}
+		wasSans, err := was.sansOf()
+		if err != nil {
+			return nil, fmt.Errorf("marshal stored thread %s sans feed: %w", t.ID, err)
+		}
+		sum := sumOf(sb)
 		sans = &sum
-		s.feedOnly = was.sansOf() == sum
+		s.feedOnly = wasSans == sum
 	}
-	vis, _ := json.Marshal(v)
+	vis, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("marshal view %s: %w", t.ID, err)
+	}
 	s.viewChanged = was.view != sumOf(vis)
 	if k.Touch || (s.changed && !s.feedOnly && !k.Untouched) {
 		if !t.UpdatedAt.Equal(now) {
 			t.UpdatedAt = now
 			sans = nil
-			is, _ = json.Marshal(t)
+			is, err = json.Marshal(t)
+			if err != nil {
+				return nil, fmt.Errorf("marshal thread %s: %w", t.ID, err)
+			}
 			isSum = sumOf(is)
 		}
 		s.changed, s.feedOnly = true, false
@@ -370,11 +404,10 @@ func hasNewPR(cur, t *core.Thread) bool {
 }
 
 // sansFeed is a thread as JSON without its notice queue.
-func sansFeed(t *core.Thread) []byte {
+func sansFeed(t *core.Thread) ([]byte, error) {
 	c := *t
 	c.Feed = core.Feed{}
-	b, _ := json.Marshal(&c)
-	return b
+	return json.Marshal(&c)
 }
 
 // publish broadcasts what apply stored, then starts its effects. Call it
@@ -405,7 +438,7 @@ func (e *Engine) publish(p *applied) {
 		e.clearRerunWait(p.threadID)
 	}
 	if (p.runEnded || p.slept) && e.LeftoverSweep != nil {
-		go e.LeftoverSweep() // V0.176: it may wait seconds for a process to end
+		e.goBG(e.LeftoverSweep) // V0.176: it may wait seconds for a process to end
 	}
 	e.start(p.threadID, p.res.Effects)
 	if p.threadID != "" {

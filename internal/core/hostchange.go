@@ -295,10 +295,11 @@ func freshKey(rs []*Change, key string) string {
 }
 
 func cloneChange(c *Change) *Change {
-	b, _ := json.Marshal(c)
-	out := &Change{}
-	json.Unmarshal(b, out)
-	return out
+	if c == nil {
+		return &Change{}
+	}
+	out := cloneChangeVal(*c)
+	return &out
 }
 
 // sameChange compares two changes as stored, apart from UpdatedAt.

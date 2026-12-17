@@ -22,12 +22,15 @@ var mergeWord = regexp.MustCompile(`^merge($|[^a-z])`)
 
 // readMergeText reads the texts of the run that ended and lands a match.
 func (e *Engine) readMergeText(threadID string, run int) {
+	if e.context().Err() != nil {
+		return
+	}
 	evs, err := e.st.EventsFor(threadID, 0, mergeTextEvents, true)
 	if err != nil {
 		log.Printf("thread %s: merge in text: %v", threadID, err)
 		return
 	}
-	if !mergeInText(runTexts(evs)) {
+	if !mergeInText(runTexts(evs)) || e.context().Err() != nil {
 		return
 	}
 	in := core.Input{Source: core.Observer(core.ObsMergeText), Kind: core.KindMergeText, Thread: threadID, Args: core.MergeTextArgs{Run: run}}

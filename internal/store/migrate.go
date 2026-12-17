@@ -43,6 +43,7 @@ var migrations = []migration{
 	{"two changes on one PR fold into one (V0.thread-change-pr-twins)", foldPRTwins},
 	{"a change that landed or ended keeps no train condition (V0.train-home-store)", dropEndedTrain},
 	{"late train observations leave no train condition on a landed or ended change (V0.train-late-observed)", dropEndedTrain},
+	{"add usage_report/effects_state/retention indexes, drop redundant quota_samples_acct, and normalize fixed-width UTC timestamps", hardenIndexesAndTimestamps},
 }
 
 // SchemaVersion is the version Open brings a store to.
@@ -263,6 +264,112 @@ func dropEndedTrain(sqlTx *sql.Tx, _ time.Time) error {
 			if err := tx.PutChange(c); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// canonicalAtGlob matches fixedRFC3339Nano ("2006-01-02T15:04:05.000000000Z").
+const canonicalAtGlob = `[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]Z`
+
+// hardenIndexesAndTimestamps is migration 5: it adds missing indexes for
+// usage(report), effects(state, at), receipts(at), and usage_seen(at), drops
+// the redundant quota_samples_acct index (duplicate of PRIMARY KEY), and
+// normalizes existing variable-width RFC3339Nano timestamps to fixed-width UTC
+// so B-tree range scans work directly on `at` without substr().
+func hardenIndexesAndTimestamps(sqlTx *sql.Tx, _ time.Time) error {
+	stmts := []string{
+		`CREATE INDEX IF NOT EXISTS usage_report ON usage(report)`,
+		`CREATE INDEX IF NOT EXISTS effects_state ON effects(state, at)`,
+		`CREATE INDEX IF NOT EXISTS receipts_at ON receipts(at)`,
+		`CREATE INDEX IF NOT EXISTS usage_seen_at ON usage_seen(at)`,
+		`DROP INDEX IF EXISTS quota_samples_acct`,
+	}
+	for _, stmt := range stmts {
+		if _, err := sqlTx.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	for _, tbl := range []struct{ table, pk string }{
+		{"usage", "id"},
+		{"receipts", "id"},
+		{"effects", "id"},
+		{"usage_seen", "report"},
+	} {
+		if err := normalizeTableAt(sqlTx, tbl.table, tbl.pk); err != nil {
+			return err
+		}
+	}
+	return normalizeQuotaSamplesAt(sqlTx)
+}
+
+func normalizeTableAt(sqlTx *sql.Tx, table, pk string) error {
+	type row struct{ id, at string }
+	rows, err := sqlTx.Query(`SELECT ` + pk + `, at FROM ` + table + ` WHERE at NOT GLOB '` + canonicalAtGlob + `'`)
+	if err != nil {
+		return err
+	}
+	var pending []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.at); err != nil {
+			rows.Close()
+			return err
+		}
+		pending = append(pending, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, r := range pending {
+		t, err := time.Parse(time.RFC3339Nano, r.at)
+		if err != nil {
+			continue
+		}
+		norm := formatUTC(t)
+		if norm == r.at {
+			continue
+		}
+		if _, err := sqlTx.Exec(`UPDATE `+table+` SET at=? WHERE `+pk+`=?`, norm, r.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func normalizeQuotaSamplesAt(sqlTx *sql.Tx) error {
+	type row struct{ account, window, at string }
+	rows, err := sqlTx.Query(`SELECT account, window, at FROM quota_samples WHERE at NOT GLOB '` + canonicalAtGlob + `'`)
+	if err != nil {
+		return err
+	}
+	var pending []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.account, &r.window, &r.at); err != nil {
+			rows.Close()
+			return err
+		}
+		pending = append(pending, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, r := range pending {
+		t, err := time.Parse(time.RFC3339Nano, r.at)
+		if err != nil {
+			continue
+		}
+		norm := formatUTC(t)
+		if norm == r.at {
+			continue
+		}
+		if _, err := sqlTx.Exec(`UPDATE OR REPLACE quota_samples SET at=? WHERE account=? AND window=? AND at=?`, norm, r.account, r.window, r.at); err != nil {
+			return err
 		}
 	}
 	return nil
