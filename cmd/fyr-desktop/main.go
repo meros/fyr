@@ -300,7 +300,7 @@ func (a *app) menu(item int) {
 			shellError("No log file yet", "Fyr has not written a log file at "+a.logFile+" yet.")
 			return
 		}
-		shellOpenURI("file://" + a.logFile)
+		shellOpenFile(desktop.FileURI(a.logFile))
 	case menuQuit:
 		if a.stopFeed != nil {
 			a.stopFeed()
@@ -376,7 +376,7 @@ func goNotified(token C.int, id C.guint32) {
 	rs, ok := the.tokens[int(token)]
 	delete(the.tokens, int(token))
 	the.tokenMu.Unlock()
-	if ok {
+	if ok && id != 0 {
 		the.notes.PostedKey(rs[0], rs[1], rs[2], uint32(id))
 	}
 }

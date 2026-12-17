@@ -1,4 +1,5 @@
 import AppKit
+import FyrCore
 import ServiceManagement
 
 // Fyr.app's shell (decision 0037): registers fyrd's agent, keeps a menu-bar

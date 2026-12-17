@@ -1,20 +1,51 @@
 import AppKit
 import WebKit
 
+// SignInCooldown rate-limits automatic sign-in attempts on 401 or navigation
+// failures, matching Linux desktop.Signin.Allow so a failing/revoked session
+// cannot loop infinitely.
+public struct SignInCooldown {
+  public let gap: TimeInterval
+  private var last: Date?
+
+  public init(gap: TimeInterval = 30) {
+    self.gap = gap
+  }
+
+  public mutating func allow(at now: Date = Date()) -> Bool {
+    if let last, now.timeIntervalSince(last) < gap {
+      return false
+    }
+    last = now
+    return true
+  }
+
+  public mutating func record(at now: Date = Date()) {
+    last = now
+  }
+
+  public mutating func reset() {
+    last = nil
+  }
+}
+
 // Window shows Fyr's page in a WKWebView (decision 0037). It loads the
 // origin it signed in on before; a 401 there (enforce mode, no session)
 // asks the owner socket for a one-time link, so a new session is minted only
 // when the old one is gone. Links to other origins open in the browser.
-final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
-  var notifier: Notifier?
+public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+  public var notifier: Notifier?
   private var window: NSWindow?
   private var web: WKWebView!
   private var signingIn = false
   private var signInGen = 0
   private var signInCancel: DispatchSemaphore?
+  private var signInCooldown = SignInCooldown(gap: 30)
   private var pendingPath: String?
   private var paints: [NSKeyValueObservation] = []
   private var line: NSView?
+
+  public override init() { super.init() }
 
   // The origin of the last one-time link, e.g. http://fyr.localhost:7777.
   private var origin: URL? {
@@ -43,7 +74,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     }
   }
 
-  func show(path: String? = nil) {
+  public func show(path: String? = nil) {
     notifier?.clearSummaries()
     if window == nil {
       make(initialPath: path)
@@ -61,13 +92,13 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     NSApp.activate(ignoringOtherApps: true)
   }
 
-  var isVisible: Bool { window?.isVisible ?? false }
+  public var isVisible: Bool { window?.isVisible ?? false }
 
-  func reload() { web?.reload() }
+  public func reload() { web?.reload() }
 
-  func zoomIn() { setZoom(storedZoom + 0.1) }
-  func zoomOut() { setZoom(storedZoom - 0.1) }
-  func zoomReset() { setZoom(1.0) }
+  public func zoomIn() { setZoom(storedZoom + 0.1) }
+  public func zoomOut() { setZoom(storedZoom - 0.1) }
+  public func zoomReset() { setZoom(1.0) }
 
   private func setZoom(_ z: CGFloat) {
     let clamped = min(max((z * 10).rounded() / 10, 0.5), 2.5)
@@ -89,14 +120,14 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   // else opens the origin it signed in on before. With neither, fyrd's
   // address is unknown (it may listen anywhere), so it says why instead of
   // guessing one.
-  func openInBrowser() {
+  public func openInBrowser() {
     let data = Agent.data
     DispatchQueue.global().async {
       var link: URL?
       var why = ""
       do { link = try Owner.onceURL(data: data) } catch { why = "\(error)" }
       DispatchQueue.main.async {
-        if let u = link ?? self.origin { NSWorkspace.shared.open(u); return }
+        if let u = link ?? self.origin, Self.isAllowedExternalURL(u) { NSWorkspace.shared.open(u); return }
         let a = NSAlert()
         a.messageText = "Fyr does not answer"
         a.informativeText = "\(why)\n\nThe log is in \(Self.logPath)."
@@ -106,7 +137,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   }
 
   // The agent's log file, as the owner reads it (~ for the home folder).
-  static var logPath: String { (Agent.log as NSString).abbreviatingWithTildeInPath }
+  public static var logPath: String { (Agent.log as NSString).abbreviatingWithTildeInPath }
 
   private func make(initialPath: String? = nil) {
     let cfg = WKWebViewConfiguration()
@@ -250,6 +281,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   private func signIn(force: Bool = false) {
     if signingIn && !force { return }
     cancelSignIn()
+    signInCooldown.record()
     signingIn = true
     let gen = signInGen
     let cancel = DispatchSemaphore(value: 0)
@@ -317,46 +349,85 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     return u.scheme?.lowercased() == o.scheme?.lowercased() && h.lowercased() == oh.lowercased() && u.port == o.port
   }
 
+  // isAllowedExternalURL restricts external opens via NSWorkspace to http,
+  // https (with a host), and mailto, blocking file://, ssh://, smb://, and
+  // arbitrary custom URI schemes.
+  static func isAllowedExternalURL(_ u: URL) -> Bool {
+    guard let scheme = u.scheme?.lowercased() else { return false }
+    switch scheme {
+    case "http", "https":
+      return !(u.host ?? "").isEmpty
+    case "mailto":
+      return true
+    default:
+      return false
+    }
+  }
+
+  // canHandlePushMessage mirrors Linux chrome.go: only Fyr's own main frame
+  // may invoke the native push bridge.
+  static func canHandlePushMessage(isMainFrame: Bool, url: URL?, origin: URL?) -> Bool {
+    guard isMainFrame, let url else { return false }
+    return sameOrigin(url, origin)
+  }
+
   // MARK: WKNavigationDelegate
 
-  func webView(
+  public func webView(
     _ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
     guard let u = a.request.url else { return decisionHandler(.cancel) }
-    if u.scheme == "fyr-shell" {
+    let scheme = u.scheme?.lowercased() ?? ""
+    if scheme == "fyr-shell" {
       decisionHandler(.cancel)
       if u.absoluteString == "fyr-shell:retry" { signIn(force: true) }
       return
     }
-    if ["about", "data", "blob"].contains(u.scheme ?? "") || isFyr(u) || a.targetFrame?.isMainFrame == false {
+    if ["about", "data", "blob"].contains(scheme) || isFyr(u) || a.targetFrame?.isMainFrame == false {
       return decisionHandler(.allow)
     }
     decisionHandler(.cancel)
-    NSWorkspace.shared.open(u) // another site: the default browser
+    if Self.isAllowedExternalURL(u) {
+      NSWorkspace.shared.open(u) // another site: the default browser
+    }
   }
 
-  func webView(
+  public func webView(
     _ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
   ) {
     if r.isForMainFrame, (r.response as? HTTPURLResponse)?.statusCode == 401 {
-      if pendingPath == nil, let u = r.response.url, isFyr(u), !u.path.hasPrefix("/auth/") {
-        let p = Self.pathAndQuery(of: u)
-        if p != "/" { pendingPath = p }
+      if signingIn {
+        decisionHandler(.cancel)
+        return
       }
-      decisionHandler(.cancel)
-      signIn()
-      return
+      if signInCooldown.allow() {
+        if pendingPath == nil, let u = r.response.url, isFyr(u), !u.path.hasPrefix("/auth/") {
+          let p = Self.pathAndQuery(of: u)
+          if p != "/" { pendingPath = p }
+        }
+        decisionHandler(.cancel)
+        signIn()
+        return
+      }
     }
     decisionHandler(.allow)
   }
 
-  func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
+  public func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
     if (e as NSError).code == NSURLErrorCancelled { return }
     revealWeb()
-    signIn() // fyrd is down or moved to another port: the owner socket knows
+    if signingIn { return }
+    if signInCooldown.allow() {
+      signIn() // fyrd is down or moved to another port: the owner socket knows
+      return
+    }
+    let why = Self.html(e.localizedDescription)
+    w.loadHTMLString(
+      page("Fyr does not answer", "<p>\(why)</p><p>The log is in \(Self.html(Self.logPath)).</p><p><a href=\"fyr-shell:retry\">Try again</a></p>"),
+      baseURL: nil)
   }
 
-  func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+  public func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     revealWeb()
     paint()
     if let next = pendingPath, let o = origin, let cur = w.url, isFyr(cur), !cur.path.hasPrefix("/auth/") {
@@ -367,19 +438,19 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     }
   }
 
-  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+  public func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
 
   // MARK: WKUIDelegate
 
-  // target=_blank and window.open: the default browser.
-  func webView(
+  // target=_blank and window.open: the default browser (allowlisted schemes only).
+  public func webView(
     _ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures
   ) -> WKWebView? {
-    if let u = a.request.url { NSWorkspace.shared.open(u) }
+    if let u = a.request.url, Self.isAllowedExternalURL(u) { NSWorkspace.shared.open(u) }
     return nil
   }
 
-  func webView(
+  public func webView(
     _ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo,
     completionHandler: @escaping ([URL]?) -> Void
   ) {
@@ -389,7 +460,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     panel.beginSheetModal(for: window!) { completionHandler($0 == .OK ? panel.urls : nil) }
   }
 
-  func webView(
+  public func webView(
     _ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo,
     completionHandler: @escaping () -> Void
   ) {
@@ -398,7 +469,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     a.beginSheetModal(for: window!) { _ in completionHandler() }
   }
 
-  func webView(
+  public func webView(
     _ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo,
     completionHandler: @escaping (Bool) -> Void
   ) {
@@ -409,7 +480,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     a.beginSheetModal(for: window!) { completionHandler($0 == .alertFirstButtonReturn) }
   }
 
-  func webView(
+  public func webView(
     _ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText d: String?, initiatedByFrame f: WKFrameInfo,
     completionHandler: @escaping (String?) -> Void
   ) {
@@ -426,11 +497,14 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   // MARK: WKScriptMessageHandlerWithReply
 
   // fyrPush: the page's notification settings for this device (pwa.ts),
-  // answered by the notifier. Only Fyr's own pages may ask.
-  func userContentController(
+  // answered by the notifier. Only Fyr's own main frame may ask.
+  public func userContentController(
     _ uc: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void
   ) {
-    guard let n = notifier, let u = m.frameInfo.request.url, isFyr(u), let op = (m.body as? [String: Any])?["op"] as? String else {
+    guard let n = notifier,
+      Self.canHandlePushMessage(isMainFrame: m.frameInfo.isMainFrame, url: m.frameInfo.request.url, origin: origin),
+      let op = (m.body as? [String: Any])?["op"] as? String
+    else {
       return replyHandler(nil, "not available")
     }
     let reply: ([String: Any]) -> Void = { r in DispatchQueue.main.async { replyHandler(r, nil) } }
@@ -456,7 +530,7 @@ final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
   // MARK: NSWindowDelegate
 
   // Closing the window keeps the app in the menu bar, without a Dock icon.
-  func windowWillClose(_ n: Notification) {
+  public func windowWillClose(_ n: Notification) {
     cancelSignIn()
     NSApp.setActivationPolicy(.accessory)
   }

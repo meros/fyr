@@ -110,21 +110,36 @@ static char *loginPath(void) {
  * default Node in their place (V0.mac-selfupdate). */
 static char *stable(char *path) {
 	static char out[8192];
+	char *copy = strdup(path);
 	char *fnm = 0, *tok, *save;
 	size_t n = 0;
 	int dropped = 0;
+	if (!copy)
+		return path;
 	out[0] = 0;
-	for (tok = strtok_r(path, ":", &save); tok; tok = strtok_r(0, ":", &save)) {
+	for (tok = strtok_r(copy, ":", &save); tok; tok = strtok_r(0, ":", &save)) {
 		if (strstr(tok, "/fnm_multishells/")) {
 			dropped = 1;
 			continue;
 		}
-		n += snprintf(out + n, sizeof out - n, "%s%s", n ? ":" : "", tok);
-		if (n >= sizeof out)
+		int w = snprintf(out + n, sizeof out - n, "%s%s", n ? ":" : "", tok);
+		if (w < 0 || (size_t)w >= sizeof out - n) {
+			free(copy);
 			return path;
+		}
+		n += (size_t)w;
 	}
-	if (dropped && asprintf(&fnm, "%s/.local/share/fnm/aliases/default/bin", home) >= 0 && access(fnm, X_OK) == 0)
-		snprintf(out + n, sizeof out - n, "%s%s", n ? ":" : "", fnm);
+	free(copy);
+	if (dropped && asprintf(&fnm, "%s/.local/share/fnm/aliases/default/bin", home) >= 0) {
+		if (access(fnm, X_OK) == 0) {
+			int w = snprintf(out + n, sizeof out - n, "%s%s", n ? ":" : "", fnm);
+			if (w < 0 || (size_t)w >= sizeof out - n) {
+				free(fnm);
+				return path;
+			}
+		}
+		free(fnm);
+	}
 	return out;
 }
 

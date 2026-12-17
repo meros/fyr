@@ -51,6 +51,9 @@ test-go: go-vet go-fmt go-test
 
 go-vet:
 	go vet ./...
+	@if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists gtk+-3.0 ayatana-appindicator3-0.1; then \
+		CGO_ENABLED=1 go vet ./cmd/fyr-desktop; \
+	fi
 
 # V0.lint-gates: gofmt's layout is the only one; the gate fails and names every tracked file gofmt would change.
 go-fmt:
@@ -59,10 +62,10 @@ go-fmt:
 go-test:
 	go test ./...
 
-# V0.engine-tests-race-free: the engine's tests under the race detector. Not in the gate (about 3 min and 2 GB on
-# the runner); run it after a change to the engine's goroutines or its test helpers. -race needs cgo.
+# V0.engine-tests-race-free: concurrent packages under the race detector. Not in the gate (about 3 min and 2 GB on
+# the runner); run it after a change to goroutines or test helpers. -race needs cgo.
 test-race:
-	CGO_ENABLED=1 go test -race ./internal/engine/
+	CGO_ENABLED=1 go test -race ./internal/engine/... ./internal/front/... ./internal/peerlink/... ./internal/desktop/... ./internal/runner/... ./internal/server/... ./internal/cgroup/...
 
 # CACHED=1 (make test) runs a target through scripts/testcache.sh with the inputs named; otherwise the command runs as is.
 cached = $(if $(CACHED),scripts/testcache.sh $(1) $(2) --,)
