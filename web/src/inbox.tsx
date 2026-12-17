@@ -25,6 +25,7 @@ import { isQuiet } from "./quiet.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { ProjectFilter, lensCount } from "./lens-ui.tsx";
 import { Badge, Button, Chip, IconButton, SearchInput, cx } from "./ui/index.ts";
+import { mod } from "./modkey.ts";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -244,7 +245,7 @@ export function Inbox(p: InboxProps) {
           label="Search threads"
           spellcheck={false}
           icon={null}
-          kbd="⌘K"
+          kbd={mod("K")}
           kbdAlways
           onInput={p.onQuery}
           onKeyDown={(e) => {

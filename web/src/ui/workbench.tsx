@@ -1,6 +1,7 @@
 // Interactive Component Library & Theme Workbench built from the real Preact primitives in `web/src/ui/`.
 import { render } from "preact";
 import { useState } from "preact/hooks";
+import { mod } from "../modkey.ts";
 import {
   Badge,
   Button,
@@ -220,7 +221,7 @@ function Workbench() {
           <div class="wb-workspace">
             <aside class="wb-inbox">
               <div class="wb-inbox-top">
-                <SearchInput value={search} onInput={setSearch} placeholder="Filter threads…" kbd="⌘K" />
+                <SearchInput value={search} onInput={setSearch} placeholder="Filter threads…" kbd={mod("K")} />
                 <IconButton label="New thread" variant="primary">+</IconButton>
               </div>
               <SectionHeader title="Your move" count={3} attention open={secOpen} onToggle={() => setSecOpen((o) => !o)} />
@@ -323,7 +324,7 @@ function Workbench() {
               <div class="wb-comp">
                 <Input value={reply} onInput={(e) => setReply((e.currentTarget as HTMLInputElement).value)} placeholder="Reply to agent…" />
                 <Badge mono>Sonnet · High</Badge>
-                <Button variant="primary" kbd="⌘↵" onClick={() => setReply("")}>Send</Button>
+                <Button variant="primary" kbd={mod("↵")} onClick={() => setReply("")}>Send</Button>
               </div>
             </main>
           </div>
@@ -335,7 +336,7 @@ function Workbench() {
               <CardHeader>Buttons &amp; Actions</CardHeader>
               <CardBody>
                 <ButtonGroup>
-                  <Button variant="primary" kbd="⌘↵">Primary</Button>
+                  <Button variant="primary" kbd={mod("↵")}>Primary</Button>
                   <Button variant="accent">Accent</Button>
                   <Button variant="beam">Beacon</Button>
                   <Button>Default</Button>
@@ -350,7 +351,7 @@ function Workbench() {
                   <Button size="md">Medium</Button>
                   <Button pressed={pinned} onClick={() => setPinned((p) => !p)}>Toggle ({pinned ? "On" : "Off"})</Button>
                   <IconButton label="Add">+</IconButton>
-                  <Kbd>⌘K</Kbd>
+                  <Kbd>{mod("K")}</Kbd>
                 </ButtonGroup>
               </CardBody>
             </Card>

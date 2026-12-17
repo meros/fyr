@@ -1,5 +1,7 @@
 // The key-hint bar: which keys work right now. Pure.
 
+import { mod } from "./modkey.ts";
+
 interface HintContext {
   dialog: string | null;
   /** SPEC 0.5 V0.67: how many snooze presets the menu shows (4 or 5) */
@@ -22,7 +24,7 @@ export function keyHints(c: HintContext): Hint[] {
   if (c.dialog === "snooze") return [[`1–${c.snoozeCount ?? 5}`, "snooze"], ["t", "date and time"], ["Esc", "close"]];
   if (c.dialog === "new") return [["⏎", "start"], ["⇧⏎", "new line"], ["Esc", "back, then close"]]; // V0.dialogs-review (26): the button says Start
   if (c.dialog) return [["Esc", "close"]];
-  if (c.inText && c.card === "ask" && c.view === "open") return [["⏎", "answer"], ["⌘⏎", "queue as message"], ["Tab", "next question"], ["Esc", "leave field"]];
+  if (c.inText && c.card === "ask" && c.view === "open") return [["⏎", "answer"], [mod("⏎"), "queue as message"], ["Tab", "next question"], ["Esc", "leave field"]];
   if (c.inText) {
     const h: Hint[] = [["⏎", "send"], ["⇧⏎", "new line"], ["Esc", "leave field"]];
     if (c.running) h.push(["Esc Esc", "interrupt"]);
@@ -45,7 +47,7 @@ export function keyHints(c: HintContext): Hint[] {
   // V0.conversation-jumps: in the open conversation, your messages and the next card that waits for you.
   if (c.view) h.push(["[/]", "your messages"], ["w", "card waiting"]);
   h.push(["c", "new"], ["g1–6", "section"]);
-  if (c.undo) h.push(["⌘Z", "undo"]);
+  if (c.undo) h.push([mod("Z"), "undo"]);
   if (c.view === "peek") h.push(["Esc", "close peek"]);
   else if (c.running && c.zone === "thread") h.push(["Esc", "interrupt"]);
   return h;
