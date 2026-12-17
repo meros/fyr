@@ -655,7 +655,14 @@ func (m *Manager) armIdle(s *session) {
 		m.mu.Lock()
 		// V0.133: not while the CLI has background work; the idle stop
 		// is armed again when it ends (backgroundChanged).
-		quiet := !s.closed && !s.live && len(s.asks) == 0 && s.bg == 0
+		// V0.session-gone-test-flake: remove the session before closing its
+		// input (as refreshView and refreshAfterBackground do), so a send
+		// arriving right at idle stop starts a fresh process instead of
+		// holding on the dying one.
+		quiet := !s.closed && m.sessions[s.thread] == s && !s.live && !s.inputClosed && len(s.asks) == 0 && len(s.out) == 0 && s.bg == 0
+		if quiet {
+			delete(m.sessions, s.thread)
+		}
 		m.mu.Unlock()
 		if quiet {
 			m.closeInput(s) // V0.7: the next message resumes the session
