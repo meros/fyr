@@ -125,7 +125,8 @@ func (f *Front) save(now time.Time, force bool) {
 	var jobs []job
 	f.mu.Lock()
 	for _, l := range f.all() {
-		if !l.dirty || (!force && now.Sub(l.savedAt) < saveGap) {
+		idleDue := l.online && now.Sub(l.savedAt) >= saveIdle
+		if (!l.dirty && !idleDue) || (!force && now.Sub(l.savedAt) < saveGap) {
 			continue
 		}
 		c := cacheFile{Name: l.name(), Online: l.online, Since: l.since,
@@ -141,7 +142,7 @@ func (f *Front) save(now time.Time, force bool) {
 		}
 		l.dirty = false
 		sum := cacheSum(head, l.raw)
-		if sum == l.savedSum && !(l.online && now.Sub(l.savedAt) >= saveIdle) {
+		if sum == l.savedSum && !idleDue {
 			continue // nothing the file holds changed
 		}
 		c.SavedAt = now

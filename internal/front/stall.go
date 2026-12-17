@@ -59,14 +59,16 @@ func (f *Front) suspect(l *link, why string) {
 	if ctx == nil || ctx.Err() != nil || !l.probing.CompareAndSwap(false, true) {
 		return
 	}
-	go func() {
+	if !f.goSync(func(context.Context) {
 		// release is called before the answer brings the host back online, so a
 		// stall that follows at once finds the flag free and is not dropped.
 		var once sync.Once
 		release := func() { once.Do(func() { l.probing.Store(false) }) }
 		defer release()
 		f.probeStalled(ctx, l, why, release)
-	}()
+	}) {
+		l.probing.Store(false)
+	}
 }
 
 // probeStalled asks l for its state until it answers: the first failed ask

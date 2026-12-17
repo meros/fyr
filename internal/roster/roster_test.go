@@ -530,3 +530,130 @@ func TestRemovalKeepsTheOwnerLoginTheRemovedAloneSaid(t *testing.T) {
 		t.Fatalf("a removed install changed the owner: %q", got)
 	}
 }
+
+// Regression test: chained rotations A -> B -> C preserve membership, peer
+// vouches, devices, and the full RotationChain back to A even when intermediate
+// key B never wrote a self-signed KindInstallAdd.
+func TestDoubleRotationChainAndRestart(t *testing.T) {
+	t.Parallel()
+	peer := newInst(t, "host-b")
+	a := newInst(t, "host-a")
+	a.r.Add(peer.k.Public, "host-b", "host-b.example.com", 7779)
+	peer.r.Add(a.k.Public, "host-a", "host-a.example.com", 7779)
+	sync2(a, peer)
+	a.r.DeviceAdd("dev_a", "Browser A", "local")
+
+	dataDir := a.r.path[:len(a.r.path)-len("/roster.json")]
+
+	// First rotation: A -> B (B never calls SetAddress, so B has no self-signed install-add).
+	keyB, err := identity.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.r.Rotate(keyB.Public)
+	rB, err := Open(dataDir, keyB, "host-a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ids(rB)[keyB.ID()] || ids(rB)[a.k.ID()] || !ids(rB)[peer.k.ID()] {
+		t.Fatalf("after A->B: members=%v", ids(rB))
+	}
+	rB.DeviceAdd("dev_b", "Browser B", "local")
+
+	// Second rotation: B -> C.
+	keyC, err := identity.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rB.Rotate(keyC.Public)
+	rC, err := Open(dataDir, keyC, "host-a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotC := ids(rC)
+	if !gotC[keyC.ID()] || gotC[keyB.ID()] || gotC[a.k.ID()] || !gotC[peer.k.ID()] {
+		t.Fatalf("after B->C restart: members=%v (want C and peer, not A or B)", gotC)
+	}
+	if rC.Successor(a.k.ID()) != keyB.ID() || rC.Successor(keyB.ID()) != keyC.ID() {
+		t.Fatalf("successors: A->%s B->%s", rC.Successor(a.k.ID()), rC.Successor(keyB.ID()))
+	}
+	if len(rC.Devices()) != 2 {
+		t.Fatalf("devices after double rotation: %+v, want 2", rC.Devices())
+	}
+
+	// RotationChain must walk all the way back to A.
+	chain := rC.RotationChain()
+	if len(chain) != 2 {
+		t.Fatalf("RotationChain length = %d, want 2: %+v", len(chain), chain)
+	}
+	endKey, ok := ChainFrom(chain, a.k.Public)
+	if !ok || !endKey.Equal(keyC.Public) {
+		t.Fatalf("ChainFrom(chain, A) = (%v, %v), want C", endKey, ok)
+	}
+
+	// Offline peer (knowing only A) merges C's statements and follows A -> B -> C.
+	peer.r.Merge(rC.Statements())
+	gotPeer := ids(peer.r)
+	if !gotPeer[keyC.ID()] || gotPeer[keyB.ID()] || gotPeer[a.k.ID()] {
+		t.Fatalf("peer after A->B->C merge: %v", gotPeer)
+	}
+
+	// Even if C writes a self-signed install-add via SetAddress, B must stay retired on restart.
+	rC.SetAddress("host-a", "host-a.example.com", 7780)
+	rC2, err := Open(dataDir, keyC, "host-a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(rC2); !got[keyC.ID()] || got[keyB.ID()] || got[a.k.ID()] || !got[peer.k.ID()] {
+		t.Fatalf("after SetAddress+restart: %v", got)
+	}
+}
+
+// Regression test: Merge indexes keys from KindKeyRotate so statements signed
+// by a newly-rotated key (including KindDeviceRevoke) are accepted on the very
+// first Merge even if B2 never wrote a KindInstallAdd and the revoke appears
+// before the rotation in the incoming slice.
+func TestMergeAcceptsStatementsSignedByNewlyRotatedKeyOnFirstMerge(t *testing.T) {
+	t.Parallel()
+	a, b := newInst(t, "host-a"), newInst(t, "host-b")
+	a.r.Add(b.k.Public, "host-b", "", 1)
+	b.r.Add(a.k.Public, "host-a", "", 1)
+	sync2(a, b)
+	a.r.DeviceAdd("dev_rev", "Phone", "link")
+	sync2(a, b)
+
+	// B rotates to B2 (no KindInstallAdd for B2) and revokes dev_rev.
+	keyB2, err := identity.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rot := b.r.Rotate(keyB2.Public)
+	bDir := b.r.path[:len(b.r.path)-len("/roster.json")]
+	rB2, err := Open(bDir, keyB2, "host-b", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rB2.DeviceRevoke("dev_rev")
+
+	var revokeStmt Statement
+	for _, s := range rB2.Statements() {
+		if s.Kind == KindDeviceRevoke && s.Subject == "dev_rev" && s.By == keyB2.ID() {
+			revokeStmt = s
+			break
+		}
+	}
+	if revokeStmt.Kind == "" {
+		t.Fatal("missing device-revoke signed by B2")
+	}
+
+	// Pass revoke BEFORE rotate in a single Merge call on A.
+	if !a.r.Merge([]Statement{revokeStmt, rot}) {
+		t.Fatal("Merge reported no change")
+	}
+	if !a.r.DeviceRevoked("dev_rev") {
+		t.Fatal("device-revoke signed by newly-rotated key B2 was dropped on first merge")
+	}
+	if !ids(a.r)[keyB2.ID()] || ids(a.r)[b.k.ID()] {
+		t.Fatalf("A members after merge: %v", ids(a.r))
+	}
+}

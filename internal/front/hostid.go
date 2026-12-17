@@ -137,8 +137,8 @@ func (f *Front) publishHostsLocked() {
 // hostIDCommand runs front.hostId {host}: the owner trusts the id the host
 // reports now. Owner only (the browser's command path with X-Fyr; no host
 // has the kind, so no agent tool sends it).
-func (f *Front) hostIDCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) hostIDCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		name, _ := args["host"].(string)
 		f.mu.Lock()
 		defer f.mu.Unlock()
