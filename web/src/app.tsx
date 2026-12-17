@@ -53,9 +53,8 @@ import { FolderPickContext } from "./folder-picker.tsx";
 import { HostsContext, ProfilesContext, UsualContext } from "./host-pick-ui.tsx";
 import { usualProviders } from "./usual.ts";
 import { HostMarksContext } from "./host-mark-ui.tsx";
-import { DeployBanner, DeployMark } from "./deploy-ui.tsx";
-import { StallBanner } from "./stall-ui.tsx";
-import { FreezeBanner } from "./freeze-ui.tsx";
+import { DeployMark } from "./deploy-ui.tsx";
+import { SystemBanner } from "./system-banner-ui.tsx";
 import type { HostId } from "./hostid.ts";
 import { liveTrain, trainMark } from "./train.ts";
 import { installPress, Pop } from "./motion-ui.tsx";
@@ -167,11 +166,7 @@ function App() {
           filters={filterView}
           projectActions={projectActions}
           status={
-            <>
-              <FreezeBanner hosts={store.hostList} now={now} phone onThaw={thawHost} />
-              <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} phone />
-              <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} phone onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
-            </>
+            <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} phone onThaw={thawHost} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
           }
           overlay={
             <>
@@ -205,9 +200,7 @@ function App() {
   return (
     <AppProviders {...providers}>
     <div class="shell">
-      <FreezeBanner hosts={store.hostList} now={now} onThaw={thawHost} />
-      <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} />
-      <DeployBanner p={bannerDeploy(store)} threads={store.threads} conn={store.conn} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
+      <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} onThaw={thawHost} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
       {ctxMenu}
       <PreviewViewer />
       <CompareViewer />

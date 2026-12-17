@@ -1,15 +1,14 @@
 // V0.dialogs-review: the one Merge dialog of both fronts. Every merge that asks first asks here, wherever it starts:
 // the PR tab's Merge…, a change card's Merge, the agent's merge ask. One call, `await merge(ask)`, from any component
-// under the app (as confirm-ui.tsx's `ask`); a dialog on the desktop, the same dialog as a bottom sheet on the phone.
-// The words are pr.ts's (`MergeAsk`, `mergeTitle`, `mergeConfirm`).
+// under the app (as confirm-ui.tsx's `ask`); rendered through AnchoredOverlay as a dialog on desktop and a bottom sheet
+// on phone. The words are pr.ts's (`MergeAsk`, `mergeTitle`, `mergeConfirm`).
 
 import { createContext, type VNode } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { MERGE_METHODS, mergeConfirm, mergeMethodLine, mergeTitle, notMerged, rememberedMergeMethod, rememberMergeMethod, shortHead, type MergeAsk, type MergeMethod } from "./pr.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
-import { Modal } from "./dialogs.tsx";
-import { BottomSheet } from "./motion-ui.tsx";
+import { AnchoredOverlay } from "./ui/index.ts";
 
 type MergeFn = (a: MergeAsk) => Promise<boolean>;
 
@@ -85,54 +84,61 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
     setErr(e);
   };
   goRef.current = () => void go();
-  const body = (
-    <div class="db prv-dlg" onKeyDown={(e) => e.stopPropagation()}>
-      {a.sensitive && (
-        <p class="chsens" role="note">
-          {sensitiveLine(a.sensitive)}
-          {a.done && <span class="chdone">{doneLine(a.done)}</span>}
-        </p>
-      )}
-      {a.title && <p class="prv-what">{a.title}</p>}
-      <p class="lede">
-        {a.head && a.base ? (
-          <>
-            Merges <code>{a.head}</code> into <code>{a.base}</code> on GitHub.
-          </>
-        ) : (
-          "Merges this PR on GitHub."
-        )}{" "}
-        {a.sha && (
-          <>
-            Only commit <code>{shortHead(a.sha)}</code>: if the branch moves first, Fyr refuses.{" "}
-          </>
+  const title = mergeTitle(a);
+  return (
+    <AnchoredOverlay
+      open
+      phone={phone}
+      title={title}
+      label={title}
+      sheetClass="m-merge"
+      scrimClass="cfm-scrim"
+      layer
+      portal={false}
+      onClose={() => onDone(false)}
+    >
+      <div class="db prv-dlg" onKeyDown={(e) => e.stopPropagation()}>
+        {a.sensitive && (
+          <p class="chsens" role="note">
+            {sensitiveLine(a.sensitive)}
+            {a.done && <span class="chdone">{doneLine(a.done)}</span>}
+          </p>
         )}
-        The result shows in the conversation.
-      </p>
-      {a.choose ? (
-        <div class="prv-methods" role="radiogroup" aria-label="Merge method">
-          {MERGE_METHODS.map((m) => (
-            <label class={`prv-m${method === m.id ? " on" : ""}`} key={m.id}>
-              <input type="radio" name="merge-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} />
-              <span>
-                <b>{m.label}</b>
-                <span class="prv-mh">{m.hint}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      ) : (
-        <p class="lede">{mergeMethodLine(a)}</p>
-      )}
-    </div>
-  );
-  // V0.one-decision: a merge cannot be undone, so it is confirmed, and the confirm looks unlike an approve (the night
-  // primary): outlined in ink; red when the agent marked it sensitive.
-  if (phone) {
-    return (
-      <BottomSheet onClose={() => onDone(false)} label={mergeTitle(a)} cls="m-merge" scrimCls="cfm-scrim" layer>
-        <div class="m-shh">{mergeTitle(a)}</div>
-        {body}
+        {a.title && <p class="prv-what">{a.title}</p>}
+        <p class="lede">
+          {a.head && a.base ? (
+            <>
+              Merges <code>{a.head}</code> into <code>{a.base}</code> on GitHub.
+            </>
+          ) : (
+            "Merges this PR on GitHub."
+          )}{" "}
+          {a.sha && (
+            <>
+              Only commit <code>{shortHead(a.sha)}</code>: if the branch moves first, Fyr refuses.{" "}
+            </>
+          )}
+          The result shows in the conversation.
+        </p>
+        {a.choose ? (
+          <div class="prv-methods" role="radiogroup" aria-label="Merge method">
+            {MERGE_METHODS.map((m) => (
+              <label class={`prv-m${method === m.id ? " on" : ""}`} key={m.id}>
+                <input type="radio" name="merge-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} />
+                <span>
+                  <b>{m.label}</b>
+                  <span class="prv-mh">{m.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p class="lede">{mergeMethodLine(a)}</p>
+        )}
+      </div>
+      {/* V0.one-decision: a merge cannot be undone, so it is confirmed, and the confirm looks unlike an approve (the night
+          primary): outlined in ink; red when the agent marked it sensitive. */}
+      {phone ? (
         <div class="m-mergef prv-df">
           {err && (
             <div class="dfn">
@@ -150,31 +156,25 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
             </button>
           </div>
         </div>
-      </BottomSheet>
-    );
-  }
-  return (
-    <Modal title={mergeTitle(a)} onClose={() => onDone(false)}>
-      {body}
-      {/* The host's refusal has a line of its own above the buttons on both fronts: beside them it has only the width
-          the two buttons leave, which in the desktop's narrow dialog is one letter. */}
-      <div class="df prv-df">
-        {err && (
-          <div class="dfn">
-            <span class="err" role="alert">
-              {notMerged(err)}
-            </span>
-          </div>
-        )}
-        <button ref={cancel} class="btn" onClick={() => onDone(false)}>
-          Cancel<kbd>Esc</kbd>
-        </button>
-        <button ref={btn} class={`btn p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
-          {sending ? "Merging…" : mergeConfirm(a, method)}
-          {/* the key hint only where Enter merges: a sensitive merge starts on Cancel, and Enter there cancels */}
-          {!sending && !a.sensitive && <kbd>⏎</kbd>}
-        </button>
-      </div>
-    </Modal>
+      ) : (
+        <div class="df prv-df">
+          {err && (
+            <div class="dfn">
+              <span class="err" role="alert">
+                {notMerged(err)}
+              </span>
+            </div>
+          )}
+          <button ref={cancel} class="btn" onClick={() => onDone(false)}>
+            Cancel<kbd>Esc</kbd>
+          </button>
+          <button ref={btn} class={`btn p commit${a.sensitive ? " danger" : ""}`} disabled={sending} onClick={() => void go()}>
+            {sending ? "Merging…" : mergeConfirm(a, method)}
+            {/* the key hint only where Enter merges: a sensitive merge starts on Cancel, and Enter there cancels */}
+            {!sending && !a.sensitive && <kbd>⏎</kbd>}
+          </button>
+        </div>
+      )}
+    </AnchoredOverlay>
   );
 }

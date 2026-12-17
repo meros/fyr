@@ -38,14 +38,16 @@ test("phone row ignores inline button/.rneed pointerdowns for long-press/swipe a
   assert.match(row, /clearHint\(\)/);
 });
 
-test("lens-ui and merge-ui use BottomSheet with Back layer on phone and merge-ui has no stale amber comment", () => {
+test("lens-ui, merge-ui and offers-ui use BottomSheet/AnchoredOverlay with Back layer on phone and merge-ui has no stale amber comment", () => {
   const lens = read("lens-ui.tsx");
   const merge = read("merge-ui.tsx");
   const offers = read("offers-ui.tsx");
+  const overlay = read("ui/AnchoredOverlay.tsx");
   assert.match(lens, /<BottomSheet[\s\S]*?cls="lensm phone"[\s\S]*?layer>/);
-  assert.match(merge, /<BottomSheet[\s\S]*?cls="m-merge"[\s\S]*?layer>/);
+  assert.match(merge, /<AnchoredOverlay[\s\S]*?sheetClass="m-merge"[\s\S]*?layer/);
   assert.doesNotMatch(merge, /amber, the colour of a decision/);
-  assert.match(offers, /<BottomSheet[\s\S]*?layer>/);
+  assert.match(offers, /<AnchoredOverlay[\s\S]*?sheetClass="lensm phone"[\s\S]*?layer/);
+  assert.match(overlay, /<BottomSheet[\s\S]*?layer=\{layer\}/);
 });
 
 test("phone-sheets waits for back-layer settle instead of setTimeout(fn, 0)", () => {

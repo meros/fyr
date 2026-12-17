@@ -22,6 +22,7 @@ import { useAsk } from "../confirm-ui.tsx";
 import { removeHostAsk } from "./settings-asks.ts";
 import { useLoadRead } from "../load-ui.tsx";
 import { useUnd } from "../undeclared-ctx.tsx";
+import { CopyButton } from "../ui/index.ts";
 
 // ---- Hosts (V0.125, decision 0026 slice 1) ----
 
@@ -164,18 +165,8 @@ function IdFull({ id, big }: { id: string; big?: boolean }) {
 
 /** Copy writes the id with its dashes; "Copied" for 2 s. Not rendered where the browser has no clipboard API. */
 function CopyId({ id }: { id: string }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(() => setDone(false), 2000);
-    return () => clearTimeout(t);
-  }, [done]);
   if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return null;
-  return (
-    <button type="button" class="btn" aria-label={`Copy the id ${id}`} onClick={() => void navigator.clipboard.writeText(id).then(() => setDone(true), () => {})}>
-      {done ? "Copied" : "Copy"}
-    </button>
-  );
+  return <CopyButton text={id} ariaLabel={`Copy the id ${id}`} size="sm" resetMs={2000} class="btn" />;
 }
 
 /** A row whose text is a label, an id in full and a line under it (the id rows of a host's page). */

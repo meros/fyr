@@ -8,7 +8,7 @@ import { createPortal } from "preact/compat";
 import type { Card } from "./card.ts";
 import { anchorGone, placePopover, type Box, type Side } from "./popover.ts";
 import { ghostOf, reducedMotion } from "./motion-ui.tsx";
-import { cx } from "./ui/index.ts";
+import { cx } from "./ui/cx.ts";
 
 /** A card: the head and the verdict in its level's colour, the sentence, the groups of rows, the quiet last line. */
 export function CardView({ c, head = true }: { c: Card; /** false: the place around it already names it */ head?: boolean }) {

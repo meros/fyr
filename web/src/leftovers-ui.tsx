@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { refreshLoad, useLoad } from "./load-ui.tsx";
 import { findLeftovers, stripText } from "./leftovers.ts";
+import { NoticeBar } from "./ui/index.ts";
 
 /** A host command on a leftover (End, Keep, Remove); the error text or null. Caller calls refreshLoad() once done. */
 function useLeftoverCommand(): (host: HostId | undefined, action: string, args: Record<string, unknown>) => Promise<string | null> {
@@ -18,9 +19,9 @@ function useLeftoverCommand(): (host: HostId | undefined, action: string, args: 
   };
 }
 
-/** The strip under an open thread's header: what the thread left running, and when Fyr ends it. End ends them now,
- *  Keep holds them for a day (through a settle too). The phone's buttons sit under the text (phone.css: touch, 44 px).
- *  Null when the thread left nothing. */
+/** The strip under an open thread's header via ui/NoticeBar: what the thread left running, and when Fyr ends it.
+ *  End ends them now, Keep holds them for a day (through a settle too). The phone's buttons sit under the text
+ *  (phone.css: touch, 44 px). Null when the thread left nothing. */
 export function LeftoverStrip({ id, now }: { id: string; now: number }) {
   const api = useApi();
   const f = findLeftovers(useLoad(), id);
@@ -39,21 +40,31 @@ export function LeftoverStrip({ id, now }: { id: string; now: number }) {
   const keepable = f.items.some((l) => !l.kept);
   const text = stripText(f.items, now);
   return (
-    <div class="lftb" role="status">
-      <span class="lftb-b" title={err ? `${text} · ${err}` : text}>
-        {text}
-        {err && <span class="err"> · {err}</span>}
-      </span>
-      <span class="lftb-a">
-        {keepable && (
-          <button type="button" class="btn" disabled={busy} onClick={() => void all("host.leftoverKeep", { hours: 24 })} title="Keep them for a day, through a settle too">
-            Keep
+    <NoticeBar
+      tone="neutral"
+      class="lftb"
+      textClass="lftb-b"
+      actionsClass="lftb-a"
+      live="off"
+      summaryTitle={err ? `${text} · ${err}` : text}
+      summary={
+        <>
+          {text}
+          {err && <span class="err"> · {err}</span>}
+        </>
+      }
+      actions={
+        <>
+          {keepable && (
+            <button type="button" class="btn" disabled={busy} onClick={() => void all("host.leftoverKeep", { hours: 24 })} title="Keep them for a day, through a settle too">
+              Keep
+            </button>
+          )}
+          <button type="button" class="btn" disabled={busy} onClick={() => void all("host.leftoverEnd")} title="End them now (SIGTERM, then SIGKILL after 5 s)">
+            End
           </button>
-        )}
-        <button type="button" class="btn" disabled={busy} onClick={() => void all("host.leftoverEnd")} title="End them now (SIGTERM, then SIGKILL after 5 s)">
-          End
-        </button>
-      </span>
-    </div>
+        </>
+      }
+    />
   );
 }

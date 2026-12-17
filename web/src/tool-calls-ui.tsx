@@ -1,5 +1,6 @@
 // Tool calls in the conversation (V0.21): cards, fold groups, call rows, subagent timelines, quiet lines and Copy.
-import { copySource, copyToClipboard } from "./copy.ts";
+// Decision 0049 Pillar 1: all disclosures use native <button aria-expanded> via ui/Disclosure, and copy uses ui/CopyButton + CodeWell.
+import { copySource } from "./copy.ts";
 import { useApi } from "./api-context.ts";
 import { useContext, useEffect, useState } from "preact/hooks";
 import { onToolDetails, toolDetails } from "./prefs.ts";
@@ -11,6 +12,7 @@ import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "./icons.tsx";
 import { duration } from "./format.ts";
 import { UndIcon } from "./undeclared-ctx.tsx";
+import { CodeWell, Disclosure } from "./ui/index.ts";
 
 /** "Show tool details" (V0.21): every group open and every machine line in full. */
 export function useToolDetails(): boolean {
@@ -25,29 +27,25 @@ export const HostContext = createContext<HostId | undefined>(undefined);
 /** #91: the icon of a group's tone; a recovered group keeps the failed shape and turns amber (.tl.rec in app.css). */
 export const TONE_ICON = { failed: "failed", recovered: "failed", running: "working", ok: "settled" } as const;
 
-/** Enter and Space activate a focused group or row (they are divs with role=button). */
-export function keyActivate(fn: () => void) {
-  return (e: KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      e.stopPropagation();
-      fn();
-    }
-  };
-}
-
 /** A quiet machine line: one line, the exact text one tap away. */
 export function QuietLine({ icon, line, full, fail, und }: { icon: "settled" | "failed" | "seen" | "working"; line: string; full?: string; fail?: boolean; und?: boolean }) {
-  const [open, setOpen] = useState(false);
   const more = !!full && full.trim() !== line.trim();
   return (
-    <div class={`ql${fail ? " fail" : ""}${und ? " und" : ""}`}>
-      <div class={`qlh${more ? " click" : ""}`} role={more ? "button" : undefined} tabIndex={more ? 0 : undefined} aria-expanded={more ? open : undefined} onClick={more ? () => setOpen(!open) : undefined} onKeyDown={more ? keyActivate(() => setOpen(!open)) : undefined}>
-        {und ? <UndIcon /> : <StateIcon state={icon} size={12} />}
-        <span class="ell">{line}</span>
-      </div>
-      {open && full && <CopyPre cls="qlx" text={full} />}
-    </div>
+    <Disclosure
+      variant="row"
+      chevron={false}
+      expandable={more}
+      class={`ql${fail ? " fail" : ""}${und ? " und" : ""}`}
+      triggerClass={`qlh${more ? " click" : ""}`}
+      summary={
+        <>
+          {und ? <UndIcon /> : <StateIcon state={icon} size={12} />}
+          <span class="ell">{line}</span>
+        </>
+      }
+    >
+      {full && <CopyPre cls="qlx" text={full} />}
+    </Disclosure>
   );
 }
 
@@ -64,12 +62,19 @@ export function FailureDetails({ text }: { text: string }) {
   );
 }
 
-/** The two halves of FailureDetails, for a row that puts the toggle beside its line and the text under the whole row. */
+/** The trigger half of FailureDetails, built on ui/Disclosure, for a row that puts the toggle beside its line and the text under the whole row. */
 export function DetailsToggle({ open, onToggle }: { open: boolean; onToggle(): void }) {
   return (
-    <button type="button" class="fdt" aria-expanded={open} title={open ? "Hide the provider's own text" : "Show the provider's own text"} onClick={onToggle}>
-      Details
-    </button>
+    <Disclosure
+      variant="inline"
+      chevron={false}
+      triggerOnly
+      open={open}
+      onToggle={onToggle}
+      triggerClass="fdt"
+      title={open ? "Hide the provider's own text" : "Show the provider's own text"}
+      summary="Details"
+    />
   );
 }
 
@@ -106,48 +111,35 @@ export function RunMark({ it }: { it: Extract<Item, { kind: "run" }> }) {
   const lbl = runLabel(it);
   return (
     <div class={`runmark fwrap${fail ? " fail" : ""}`}>
-      <button class="rm" aria-expanded={open} title={[lbl.text, lbl.more].filter(Boolean).join(" · ")} onClick={() => lbl.more && setOpen(!open)}>
-        {it.failure && <StateIcon state={icon} size={12} />}
-        <span class="prose">{lbl.text}</span>
-        {open && lbl.more && <span class="rmx tnum">{lbl.more}</span>}
-      </button>
+      <Disclosure
+        variant="inline"
+        chevron={false}
+        triggerOnly
+        open={open}
+        onToggle={(next) => lbl.more && setOpen(next)}
+        triggerClass="rm"
+        title={[lbl.text, lbl.more].filter(Boolean).join(" · ")}
+        summary={
+          <>
+            {it.failure && <StateIcon state={icon} size={12} />}
+            <span class="prose">{lbl.text}</span>
+            {open && lbl.more && <span class="rmx tnum">{lbl.more}</span>}
+          </>
+        }
+      />
       <FailureDetails text={raw} />
     </div>
   );
 }
 
-/** V0.34: a Copy button that says "Copied" for a moment. */
-export function CopyButton({ text, label = "Copy", cls = "" }: { text: string; label?: string; cls?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      class={`cpy ${cls}`}
-      aria-label={label}
-      title={label}
-      onClick={async (e) => {
-        e.stopPropagation();
-        if (await copyToClipboard(text)) {
-          setDone(true);
-          setTimeout(() => setDone(false), 1200);
-        }
-      }}
-    >
-      {done ? "Copied" : "Copy"}
-    </button>
-  );
-}
-
-/** A preformatted block with Copy; `copy` is the full text when the shown one is cut. */
+/** A preformatted block with Copy via CodeWell; `copy` is the full text when the shown one is cut. */
 export function CopyPre({ cls, text, copy }: { cls: string; text: string; copy?: string }) {
   return (
-    <div class="codeb">
-      <CopyButton text={copySource({ kind: "block", text: copy ?? text })} label="Copy" />
-      <pre class={cls}>{text}</pre>
-    </div>
+    <CodeWell class={cls} copy={copySource({ kind: "block", text: copy ?? text })} copyLabel="Copy">
+      {text}
+    </CodeWell>
   );
 }
-
 
 function callIcon(c: ToolCall) {
   return c.isError ? "failed" : c.done ? "settled" : "working";
@@ -169,29 +161,39 @@ function FoldGroup({ calls }: { calls: ToolCall[] }) {
   const [all, setAll] = useState(false);
   const isOpen = open ?? details;
   const st = groupStats(calls);
-  const showAll = () => setAll(true);
-  const toggle = () => setOpen(!isOpen);
   const text = calls.length === 1 ? calls[0].label : groupSummary(calls);
   return (
     <>
-      <div class={`tl grp${groupTone(st) === "recovered" ? " rec" : ""}`} role="button" tabIndex={0} aria-expanded={isOpen} data-keys="self" title={text} onClick={toggle} onKeyDown={keyActivate(toggle)}>
-        <StateIcon state={TONE_ICON[groupTone(st)]} size={14} />
-        <span class="tlt ell">
-          {text}
-          {st.failed > 0 && <b class="tlerr"> · {st.failed} failed</b>}
-        </span>
-        <span class="d">
-          {st.durationMs !== null ? duration(st.durationMs) : ""} {isOpen ? "▾" : "▸"}
-        </span>
-      </div>
+      <Disclosure
+        variant="row"
+        chevron={false}
+        triggerOnly
+        open={isOpen}
+        onToggle={() => setOpen(!isOpen)}
+        triggerClass={`tl grp${groupTone(st) === "recovered" ? " rec" : ""}`}
+        title={text}
+        data-keys="self"
+        summary={
+          <>
+            <StateIcon state={TONE_ICON[groupTone(st)]} size={14} />
+            <span class="tlt ell">
+              {text}
+              {st.failed > 0 && <b class="tlerr"> · {st.failed} failed</b>}
+            </span>
+            <span class="d">
+              {st.durationMs !== null ? duration(st.durationMs) : ""} {isOpen ? "▾" : "▸"}
+            </span>
+          </>
+        }
+      />
       {isOpen &&
         capCalls(calls, all).map((r) =>
           r.kind === "more" ? (
-            <div class="tl row more" key="more" role="button" tabIndex={0} data-keys="self" title="Show every call" onClick={showAll} onKeyDown={keyActivate(showAll)}>
+            <button type="button" class="tl row more" key="more" data-keys="self" title="Show every call" onClick={() => setAll(true)}>
               <span class="tlm">⋯</span>
               <span class="tlt ell">{r.label}</span>
               <span class="d" />
-            </div>
+            </button>
           ) : (
             <CallRow c={r.call} key={r.call.id} />
           ),
@@ -222,43 +224,49 @@ function CallRow({ c }: { c: ToolCall }) {
       setAll(true);
     }
   };
-  const toggle = () => setOpen(!open);
   const full = whole ?? c.output;
   const out = all ? { text: full, hidden: 0 } : cutOutput(full);
   return (
-    <div class={`tlr${open ? " open" : ""}`}>
-      <div class="tl row" role="button" tabIndex={0} aria-expanded={open} data-keys="self" onClick={toggle} onKeyDown={keyActivate(toggle)}>
-        <StateIcon state={callIcon(c)} size={14} />
-        <span class={`tlt ell${c.isError ? " err" : ""}`}>{c.label}</span>
-        <span class="d">{c.done ? duration(c.durationMs) : "running"}</span>
+    <Disclosure
+      variant="row"
+      chevron={false}
+      open={open}
+      onToggle={setOpen}
+      class={`tlr${open ? " open" : ""}`}
+      triggerClass="tl row"
+      bodyClass="tld"
+      data-keys="self"
+      summary={
+        <>
+          <StateIcon state={callIcon(c)} size={14} />
+          <span class={`tlt ell${c.isError ? " err" : ""}`}>{c.label}</span>
+          <span class="d">{c.done ? duration(c.durationMs) : "running"}</span>
+        </>
+      }
+    >
+      <div class="tldh">
+        {friendlyName(c.name)}
+        {c.isError ? " · failed" : ""}
       </div>
-      {open && (
-        <div class="tld">
-          <div class="tldh">
-            {friendlyName(c.name)}
-            {c.isError ? " · failed" : ""}
-          </div>
-          <CopyPre cls="tlin" text={fullInput(c.name, c.input)} />
-          {c.output ? (
-            <>
-              <CopyPre cls={`tlout${c.isError ? " err" : ""}`} text={out.text} copy={c.output} />
-              {c.cutSeq && whole === null && (
-                <button class="btn sm tlall" disabled={loading} onClick={loadWhole}>
-                  {loading ? "Loading…" : "Load the full output"}
-                </button>
-              )}
-              {out.hidden > 0 && (
-                <button class="btn sm tlall" onClick={() => setAll(true)}>
-                  Show all ({out.hidden.toLocaleString()} more lines)
-                </button>
-              )}
-            </>
-          ) : (
-            <div class="tldh">{c.done ? "No output" : "Running…"}</div>
+      <CopyPre cls="tlin" text={fullInput(c.name, c.input)} />
+      {c.output ? (
+        <>
+          <CopyPre cls={`tlout${c.isError ? " err" : ""}`} text={out.text} copy={c.output} />
+          {c.cutSeq && whole === null && (
+            <button type="button" class="btn sm tlall" disabled={loading} onClick={loadWhole}>
+              {loading ? "Loading…" : "Load the full output"}
+            </button>
           )}
-        </div>
+          {out.hidden > 0 && (
+            <button type="button" class="btn sm tlall" onClick={() => setAll(true)}>
+              Show all ({out.hidden.toLocaleString()} more lines)
+            </button>
+          )}
+        </>
+      ) : (
+        <div class="tldh">{c.done ? "No output" : "Running…"}</div>
       )}
-    </div>
+    </Disclosure>
   );
 }
 
@@ -267,10 +275,21 @@ function SubPrompt({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   if (!text) return null;
   return (
-    <button class={`subprompt prose${open ? " open" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Fold the prompt" : "Show the whole prompt"}>
-      <span class="subpl">Prompt</span>
-      {text}
-    </button>
+    <Disclosure
+      variant="row"
+      chevron={false}
+      triggerOnly
+      open={open}
+      onToggle={setOpen}
+      triggerClass={`subprompt prose${open ? " open" : ""}`}
+      title={open ? "Fold the prompt" : "Show the whole prompt"}
+      summary={
+        <>
+          <span class="subpl">Prompt</span>
+          {text}
+        </>
+      }
+    />
   );
 }
 
@@ -295,14 +314,25 @@ function AgentsRow({ calls }: { calls: ToolCall[] }) {
   const n = calls.length;
   return (
     <>
-      <button class="al click" aria-expanded={open} onClick={() => setOpen(!open)} title={calls.map((c) => c.description || c.summary).join("\n")}>
-        <StateIcon state={failed ? "failed" : done ? "settled" : "working"} size={14} />
-        <span class="nm ell">{calls[0].name}</span>
-        <span class="s ell">
-          {n} {n === 1 ? "subagent" : "subagents"} · {desc} {open ? "▾" : "▸"}
-        </span>
-        <span class="d">{ms !== null ? duration(ms) : ""}</span>
-      </button>
+      <Disclosure
+        variant="row"
+        chevron={false}
+        triggerOnly
+        open={open}
+        onToggle={setOpen}
+        triggerClass="al click"
+        title={calls.map((c) => c.description || c.summary).join("\n")}
+        summary={
+          <>
+            <StateIcon state={failed ? "failed" : done ? "settled" : "working"} size={14} />
+            <span class="nm ell">{calls[0].name}</span>
+            <span class="s ell">
+              {n} {n === 1 ? "subagent" : "subagents"} · {desc} {open ? "▾" : "▸"}
+            </span>
+            <span class="d">{ms !== null ? duration(ms) : ""}</span>
+          </>
+        }
+      />
       {open && (
         <div class="sub">
           {calls.map((c) => (
@@ -318,4 +348,3 @@ function AgentsRow({ calls }: { calls: ToolCall[] }) {
     </>
   );
 }
-

@@ -1,7 +1,6 @@
 // The phone's bottom sheets (split from phone.tsx). The New thread screen is phone-new.tsx.
 
 import { type PhoneProps } from "./phone-header.tsx";
-import { ThreadDetails } from "./thread-details.tsx";
 import { I } from "./phone-icons.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import { layers } from "./back-layer.ts";
@@ -311,29 +310,6 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
             if (r.threadId) handoverNavRef.current = r.threadId;
             return null;
           }}
-        />
-      </MSheet>
-    );
-  }
-  if (sheet.kind === "details") {
-    // V0.quiet-header: the desktop's details popover, the same component; what the header no longer shows is here
-    const go = (tab: string, pr?: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab, pr }, sheet: null });
-    return (
-      <MSheet onClose={close} label="Details">
-        <div class="m-shh prose">{t.title}</div>
-        <ThreadDetails
-          phone
-          t={t}
-          profiles={p.profiles}
-          projects={p.store.projects}
-          multiHost={p.store.hostList.length > 1}
-          events={p.open.events}
-          now={p.now}
-          run={(a, args) => void p.commands.run(a, [t.id], args)}
-          onProject={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "project", ids: [t.id] } })}
-          onOpenPr={(url) => go("pr", url)}
-          onChanges={() => go("changes")}
-          onShowPreviews={() => go("conv")}
         />
       </MSheet>
     );

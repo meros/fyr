@@ -2,14 +2,14 @@
 // attachments and Send. `useComposer` is all of it but the markup; `Composer` (desktop) and `PhoneComposer` are two
 // thin views over it, and each difference left between them says why next to it.
 import { useDraft } from "./drafts.ts";
-import { AgentStatus } from "./agent-status.tsx";
+import { ComposerStatusBar } from "./composer-status-ui.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { ChipStrip, ClipPicker, PhonePickers, useAttachments } from "./attach-ui.tsx";
 import { sendArgs } from "./attach.ts";
 import { STOP_HELD_REASON, createSubmitGuard, phoneShowsStop, stopHold } from "./send-guard.ts";
-import { SlashList, useSlash } from "./slash-ui.tsx";
+import { SkillsButton, SlashList, useSlash } from "./slash-ui.tsx";
 import { haptic } from "./native.ts";
 import { I } from "./phone-icons.tsx";
 import { answerTakesComposer, composerKey, composerPlaceholder, remainingAfterSend } from "./compose.ts";
@@ -156,6 +156,10 @@ interface ComposerProps {
   /** V0.quota-account-out: the other threads waiting on this account, and Hand over (all: with them) */
   peers?: number;
   onHandover?(all: boolean): void;
+  onCancelWait?(rule: string): void;
+  onSnoozeWait?(rule: string): void;
+  onCancelWake?(rule: string): void;
+  onCancelSettle?(): void;
 }
 
 /**
@@ -164,12 +168,22 @@ interface ComposerProps {
  * question that arrives over a draft leaves the draft and its Enter alone until it is sent or cleared (V0.no-interrupt (1)).
  * Files: the paperclip, paste and drop, any type; each uploads at once and shows a chip.
  */
-export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart, peers, onHandover }: ComposerProps) {
+export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart, peers, onHandover, onCancelWait, onSnoozeWait, onCancelWake, onCancelSettle }: ComposerProps) {
   const c = useComposer(t, onSend, asked);
   const answer = c.answer;
   return (
     <div class="cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
-      <AgentStatus t={t} now={now} onRestart={onRestart} peers={peers} onHandover={onHandover} />
+      <ComposerStatusBar
+        t={t}
+        now={now}
+        onRestart={onRestart}
+        peers={peers}
+        onHandover={onHandover}
+        onCancelWait={onCancelWait}
+        onSnoozeWait={onSnoozeWait}
+        onCancelWake={onCancelWake}
+        onCancelSettle={onCancelSettle}
+      />
       <ChipStrip chips={c.att.chips} onRemove={c.att.remove} />
       <SlashList s={c.slash} />
       <div class={`cmp${c.disabled ? " off" : ""}`}>
@@ -220,16 +234,56 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
  *   Stop button is off for the same moment.
  * - The camera and file pickers instead of the paperclip: a phone takes a photo where a desktop picks a file.
  */
-export function PhoneComposer({ t, now, onSend, onStop, onRestart, peers, onHandover }: { t: Thread; now: number; onSend(args: SendArgs): Promise<boolean>; onStop(): void; onRestart(): void; /** V0.quota-account-out */ peers?: number; onHandover?(all: boolean): void }) {
+export function PhoneComposer({
+  t,
+  now,
+  onSend,
+  onStop,
+  onRestart,
+  peers,
+  onHandover,
+  hideScheduled,
+  onCancelWait,
+  onSnoozeWait,
+  onCancelWake,
+  onCancelSettle,
+}: {
+  t: Thread;
+  now: number;
+  onSend(args: SendArgs): Promise<boolean>;
+  onStop(): void;
+  onRestart(): void;
+  /** V0.quota-account-out */
+  peers?: number;
+  onHandover?(all: boolean): void;
+  hideScheduled?: boolean;
+  onCancelWait?(rule: string): void;
+  onSnoozeWait?(rule: string): void;
+  onCancelWake?(rule: string): void;
+  onCancelSettle?(): void;
+}) {
   const c = useComposer(t, onSend);
   const stop = phoneShowsStop({ running: t.running, empty: c.empty, held: c.stopHeld });
   return (
     <div class="m-cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
-      <AgentStatus phone t={t} now={now} onRestart={onRestart} peers={peers} onHandover={onHandover} />
+      <ComposerStatusBar
+        phone
+        t={t}
+        now={now}
+        onRestart={onRestart}
+        peers={peers}
+        onHandover={onHandover}
+        hideScheduled={hideScheduled}
+        onCancelWait={onCancelWait}
+        onSnoozeWait={onSnoozeWait}
+        onCancelWake={onCancelWake}
+        onCancelSettle={onCancelSettle}
+      />
       <ChipStrip chips={c.att.chips} onRemove={c.att.remove} />
       <SlashList s={c.slash} phone />
       <div class={`m-cmp${c.disabled ? " off" : ""}`}>
         <PhonePickers onFiles={c.att.add} disabled={!!c.sendReason} />
+        <SkillsButton s={c.slash} compact />
         <textarea
           ref={c.ta}
           class="in"

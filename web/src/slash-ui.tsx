@@ -187,14 +187,17 @@ export function SlashList({ s, phone }: { s: Slash; phone?: boolean }) {
   return null;
 }
 
-/** V0.new-thread-skills: opens the list of every command and skill, so picking one needs no `/` (a phone keyboard
- *  has it on its second page). `big` is the phone's attach-row tile. Absent when the form has no provider yet. */
-export function SkillsButton({ s, big, after }: { s: Slash; big?: boolean; after?(): void }) {
+/** V0.new-thread-skills, Decision 0049 Pillar 1: opens the list of every command and skill, so picking one needs no `/`
+ *  (a phone keyboard has it on its second page). `big` is the phone New thread attach-row tile; `compact` is the
+ *  44 px icon button inside PhoneComposer. Absent when the form/thread has no command source. */
+export function SkillsButton({ s, big, compact, after }: { s: Slash; big?: boolean; compact?: boolean; after?(): void }) {
   if (!s.available) return null;
   return (
     <button
       type="button"
-      class={big ? "m-capb skills" : "btn sm skills"}
+      class={compact ? "b44 att-b skills" : big ? "m-capb skills" : "btn sm skills"}
+      aria-label={compact ? "Skills" : undefined}
+      title={compact ? "Commands and skills" : undefined}
       aria-expanded={s.browsing}
       aria-busy={s.loading || undefined}
       onMouseDown={(e) => e.preventDefault()}
@@ -206,7 +209,7 @@ export function SkillsButton({ s, big, after }: { s: Slash; big?: boolean; after
       <span class="skg" aria-hidden="true">
         /
       </span>
-      Skills
+      {!compact && "Skills"}
     </button>
   );
 }

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { useApi } from "./api-context.ts";
-import { copyToClipboard } from "./copy.ts";
+import { CopyButton } from "./ui/index.ts";
 import type { HostId } from "./hostid.ts";
 import type { HostInfo } from "./hosts.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
@@ -276,12 +276,6 @@ function StepCard({
   onShowQR(): Promise<void>;
   onDismissQR(): void;
 }) {
-  const [copied, setCopied] = useState<"code" | "qr" | null>(null);
-  const copyText = async (which: "code" | "qr", text: string) => {
-    if (!(await copyToClipboard(text))) return;
-    setCopied(which);
-    setTimeout(() => setCopied((cur) => (cur === which ? null : cur)), 1500);
-  };
   const pill = stepPill(step);
   const detail = step.detail ?? {};
   const repos = (Array.isArray(detail.repos) ? detail.repos : []) as SetupRepo[];
@@ -342,9 +336,7 @@ function StepCard({
               </a>
             )}
             {ghAuth.code && (
-              <button type="button" class="btn sm" onClick={() => void copyText("code", ghAuth.code!)}>
-                {copied === "code" ? "Copied" : "Copy code"}
-              </button>
+              <CopyButton text={ghAuth.code} label="Copy code" size="sm" class="btn sm" />
             )}
             <button type="button" class="btn sm" onClick={() => void onFix("gh.loginCancel")}>
               Cancel
@@ -406,9 +398,7 @@ function StepCard({
           <p class="setup-why">Valid once, for 10 minutes.</p>
           <div class="setup-acts">
             {qr.url && (
-              <button type="button" class="btn sm" onClick={() => void copyText("qr", qr.url)}>
-                {copied === "qr" ? "Copied" : "Copy link"}
-              </button>
+              <CopyButton text={qr.url} label="Copy link" size="sm" class="btn sm" />
             )}
             <button type="button" class="btn sm" disabled={!!busy} onClick={() => void onShowQR()}>
               {busy === "qr" ? "Creating…" : "New QR"}
