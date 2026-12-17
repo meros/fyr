@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { diffComments, location, parseComments, type DiffComment } from "./diff-comments.ts";
 import { BottomSheet } from "./motion-ui.tsx";
+import { mod } from "./modkey.ts";
 
 /** The pending comments of one thread, kept in the drafts store; every view of the thread sees the same list. */
 export function useDiffComments(threadId: string): [DiffComment[], (list: DiffComment[]) => void] {
@@ -62,7 +63,7 @@ export function CommentBox({ where, phone, initial, onSave, onCancel, onSaveAndS
         }}
       />
       <div class="dcm-acts">
-        {!phone && <span class="hint">⌘⏎ add and send</span>}
+        {!phone && <span class="hint">{mod("⏎")} add and send</span>}
         <button class="btn" onClick={onCancel}>
           Cancel
         </button>

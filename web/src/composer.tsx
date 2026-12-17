@@ -14,6 +14,7 @@ import { haptic } from "./native.ts";
 import { I } from "./phone-icons.tsx";
 import { answerTakesComposer, composerKey, composerPlaceholder, remainingAfterSend } from "./compose.ts";
 import { useCommandBusy } from "./commands.ts";
+import { mod } from "./modkey.ts";
 
 export interface AnswerField {
   index: number;
@@ -188,7 +189,7 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
           onPaste={c.att.onPaste}
           onKeyDown={(e) => c.onKeyDown(e, true)}
         />
-        {answer && !c.sendReason && <span class="hint">⌘⏎ queue</span>}
+        {answer && !c.sendReason && <span class="hint">{mod("⏎")} queue</span>}
         {/* Stop stands beside Send while a run goes on: the desktop has the width, and Esc is its key. */}
         {t.running && (
           <button class={`btn${c.stopping ? " busy" : ""}`} disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run (Esc)"} onClick={() => onInterrupt("composer")}>

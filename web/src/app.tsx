@@ -70,6 +70,7 @@ import { QuietGate } from "./quiet-ui.tsx";
 import { markListFilter } from "./still-list-ui.ts";
 import { installAway } from "./away.ts";
 import { paneTransition } from "./pane-transition.ts";
+import { mod } from "./modkey.ts";
 
 /** V0.status-home: the keys the status screen names at its foot. */
 const HOME_KEYS: [string, string][] = [
@@ -347,7 +348,7 @@ function App() {
           <span class="ell">{toast.text}</span>
           {toast.undo && cmds.canUndo() && (
             <button class="btn sm" onClick={() => void cmds.doUndo()}>
-              Undo <kbd>⌘Z</kbd>
+              Undo <kbd>{mod("Z")}</kbd>
             </button>
           )}
         </Pop>
