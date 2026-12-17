@@ -168,8 +168,6 @@ function App() {
     toggleList,
     toggleSection,
     nameSection,
-    sectionUsed,
-    hideShown,
     jump,
     send,
     projectActions,
@@ -378,8 +376,6 @@ function App() {
               sectionOpen,
               toggleSection,
               nameSection,
-              hideAt: hideShown,
-              sectionUsed,
               expanded,
               onExpand: (k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true }))),
               picked,
@@ -523,7 +519,7 @@ function App() {
       return (
         <section class="th">
           <Boundary name="Status">
-            <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} />
+            <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} />
           </Boundary>
         </section>
       );
@@ -580,8 +576,6 @@ function App() {
               onQuery={setQuery}
               onToggle={toggleSection}
               onSettleAll={settleAll}
-              autoHideAt={hideShown}
-              onSectionActivity={sectionUsed}
               onClick={(id) => (route.kind === "thread" && id === route.id ? openThread(id) : paneTransition(() => openThread(id)))}
               onBackground={closeThread}
               onExpand={(k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })))}

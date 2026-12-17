@@ -76,10 +76,11 @@ export function onToolDetails(f: (on: boolean) => void): () => void {
 export const LIST_MIN_WIDTH = 1100;
 const LIST_KEY = "fyr.list";
 
-/** The owner's choice wins; without one, the width decides; with no thread open the list always shows. */
+/** The owner's choice wins (including hiding the list on Home with \\); without one, Home starts open and a thread pane decides by width. */
 export function listShown(pref: boolean | null, width: number, threadOpen: boolean): boolean {
+  if (pref !== null) return pref;
   if (!threadOpen) return true;
-  return pref ?? width >= LIST_MIN_WIDTH;
+  return width >= LIST_MIN_WIDTH;
 }
 
 export function listPref(): boolean | null {

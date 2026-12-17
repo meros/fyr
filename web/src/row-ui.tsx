@@ -2,13 +2,14 @@
 // Each front adds only its wrapper (selection, swipes); the phone sets its own sizes in phone.css.
 
 import type { ComponentChildren } from "preact";
-import { useContext, useMemo, useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import { Button } from "./ui/index.ts";
 import type { Change, ChangeNeed, Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
 import { DecisionPrimary } from "./decision-ui.tsx";
-import { ThreadJob, ThreadUseChip, ThreadService, ThreadSlotText, useRowLoad } from "./load-ui.tsx";
+import { ThreadUseChip, ThreadService, useRowLoad } from "./load-ui.tsx";
+import { waits, type HeavyEntry } from "./heavy-queue.ts";
 import { ThreadHeavy } from "./heavy-queue-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "./undeclared-ui.tsx";
 import { RowProject, RowProjectName, StartedBy } from "./project-ui.tsx";
@@ -42,13 +43,19 @@ interface RowLook {
 export const DESKTOP_LOOK: RowLook = { keys: true, link: true, icon: 14, bar: true };
 export const PHONE_LOOK: RowLook = { keys: false, link: false, icon: 16, bar: false };
 
-interface BodyProps {
+export type RowDensity = "needs" | "compact";
+
+export interface ThreadRowProps {
   t: Thread;
   now: number;
   look: RowLook;
+  /** Visual density: "needs" (two-line with reason + inline action slot) or "compact" (one-line, default). */
+  density?: RowDensity;
+  /** Optional inline action slot rendered at the right of the row (defaults to NeedButton when the row has a change need). */
+  action?: ComponentChildren;
   /** extra classes on the row, with a leading space (" sel picked") */
   extra?: string;
-  /** replaces the state icon: the phone's selection box */
+  /** replaces the state icon: the phone's selection box or queue place grip */
   lead?: ComponentChildren;
   /** before the started-by and the detail: the host on the phone */
   pre?: ComponentChildren;
@@ -56,19 +63,6 @@ interface BodyProps {
   attrs?: Record<string, unknown>;
   /** V0.192: the row is here only because it is the current thread */
   guest?: GuestWhy;
-}
-
-/** V0.196: on a section running down to its auto-close, on both fronts: using it restarts the time. */
-export function hideUse(running: boolean, use: () => void): Record<string, unknown> {
-  return running ? { onPointerDown: use, onPointerMove: use, onKeyDown: use } : {};
-}
-
-/** V0.48, V0.196, V0.autoclose-clock: the small clock in the header of a section that closes by itself; it restarts on use. Its duration
- *  is read once per deadline: the list re-renders on every store update, and a new animation-duration on a running
- *  animation rescales the time already gone, so the clock would drain faster than the section closes. */
-export function HideClock({ at }: { at: number }) {
-  const left = useMemo(() => Math.max(0, (at - Date.now()) / 1000), [at]);
-  return <span key={at} class="ahc" style={{ "--ah": `${left}s` }} title="Closes by itself" aria-hidden="true" />;
 }
 
 /** V0.section-heads: what a section header shows, on both fronts: the fold chevron, the section's icon, its name and its
@@ -116,9 +110,10 @@ export function NeedsGroupHead({ label, action }: { label: string; action?: Comp
   );
 }
 
-/** V0.settle-subgroup: one-click "Settle all" on the Settle sub-group header in Your move, shared by desktop and
- *  phone. Difference: the phone uses size="sm" and m-sbtn for a 44 px touch target vs desktop's compact 24 px sbtn. */
-export function SettleAllButton({ phone, onSettle }: { phone?: boolean; onSettle(): unknown }) {
+/** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: one-click "Settle all" on the Your move -> Settle sub-group and
+ *  Finished section header, shared by desktop and phone. Difference: the phone uses size="sm" and m-sbtn for a 44 px
+ *  touch target vs desktop's compact 24 px sbtn. */
+export function SettleAllButton({ phone, title = "Settle every thread in this Settle group", onSettle }: { phone?: boolean; title?: string; onSettle(): unknown }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -127,7 +122,7 @@ export function SettleAllButton({ phone, onSettle }: { phone?: boolean; onSettle
       data-action="settle-all"
       loading={busy}
       disabled={busy}
-      title="Settle every thread in this Settle group"
+      title={title}
       onClick={(e) => {
         e.stopPropagation();
         if (busy) return;
@@ -276,51 +271,125 @@ function hasChange(t: Thread): boolean {
   return !!(threadPrs(t).length || changeChip(t));
 }
 
-export function NeedsRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }: BodyProps) {
+/** V0.ux-inbox-vocabulary-queue: unified inbox thread row shared by desktop and phone across all sections and Pinned.
+ *  - `density="needs"` renders the two-line Your move layout (title, reason, chips, inline action slot).
+ *  - `density="compact"` renders the one-line 32 px / 48 px layout (SPEC U16), with bold title + unread dot for unread
+ *    Finished rows and an optional inline action slot (e.g. for pinned Your move threads). */
+export function ThreadRow({ t, now, look, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
   const st = t.attention.state;
-  const need = rowNeed(t); // V0.101: the host's cause, read only
-  // V0.row-calm: the chip is left out when the state word already names that PR ("Merge #4170" over "#4170 ready").
-  const chip = hasChange(t) && !stateNamesPr(t);
-  const wake = !!t.wakes?.length; // V0.wakeups-via-watch
-  // V0.row-calm: when the button says the state word ("Merge" by "Merge"), the line starts with what it acts on.
-  const word = rowState(t);
+  const isNeeds = density === "needs";
+  const need = isNeeds || t.attention.section === "needs" ? rowNeed(t) : null;
+  const inlineAction = action !== undefined ? action : need ? <NeedButton t={t} {...need} /> : null;
+  const word = isNeeds || t.attention.section === "needs" ? rowState(t) : "";
   const said = !!need && needButton(need.change, need.need) === word;
-  return (
-    <div {...attrs} class={`rw${st === "done" ? " dn" : ""}${need ? " hasneed" : ""}${guest ? " guest" : ""}${extra}`}>
-      {lead ?? (
-        <span class="tile">
-          <StateIcon state={st} />
-        </span>
-      )}
-      <RowHead t={t} look={look} />
-      <RowAge t={t} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
-      <span class="m ell">
-        {guest && <GuestTag why={guest} />}
-        {!said && (
-          <>
-            <b class={stateClass(st)}>{word}</b> ·{" "}
-          </>
+
+  // Compact-row telemetry (hooks stay unconditional across density switches).
+  // V0.ux-inbox-vocabulary-queue: unified heavy-job queue model (legacy slots normalized at decode in host-load.ts).
+  const { use, service, heavy } = useRowLoad(t.id);
+  const und = useRowUndeclared(t.id, now);
+
+  if (isNeeds) {
+    // V0.row-calm: the chip is left out when the state word already names that PR ("Merge #4170" over "#4170 ready").
+    const chip = hasChange(t) && !stateNamesPr(t);
+    const wake = !!t.wakes?.length; // V0.wakeups-via-watch
+    return (
+      <div {...attrs} class={`rw${st === "done" ? " dn" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${extra}`}>
+        {lead ?? (
+          <span class="tile">
+            <StateIcon state={st} />
+          </span>
         )}
-        {pre}
-        <RowFrom t={t} look={look} more name />
-        {rowDetail(t, { keys: look.keys })}
-      </span>
-      {(chip || wake) && (
-        <span class="cl">
-          {chip && <PrBadge t={t} />}
-          <WakeChip t={t} now={now} cls="pr" />
+        <RowHead t={t} look={look} />
+        <RowAge t={t} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
+        <span class="m ell">
+          {guest && <GuestTag why={guest} />}
+          {!said && (
+            <>
+              <b class={stateClass(st)}>{word}</b> ·{" "}
+            </>
+          )}
+          {pre}
+          <RowFrom t={t} look={look} more name />
+          {rowDetail(t, { keys: look.keys })}
         </span>
-      )}
-      {/* V0.row-calm: the button sits at the right of the state line, under the age, not on a line of its own */}
-      {need && <NeedButton t={t} {...need} />}
+        {(chip || wake) && (
+          <span class="cl">
+            {chip && <PrBadge t={t} />}
+            <WakeChip t={t} now={now} cls="pr" />
+          </span>
+        )}
+        {/* V0.row-calm: the inline action slot sits at the right of the state line, under the age */}
+        {inlineAction}
+      </div>
+    );
+  }
+
+  const working = t.attention.section === "working";
+  const agents = groupTasks(t.tasks).running;
+  // V0.ci-wait-moves & V0.chip-in-moving: a working row shows its PR chip too, so the line does not repeat the number.
+  const own = threadPrs(t).map((p) => `#${p.number}`);
+  const detail = working
+    ? workingLine(t, now).replace(/ on (#\d+)(?=\W|$)/, (m, n: string) => (own.includes(n) ? "" : m))
+    : st === "snoozed"
+      ? snoozeLine(t, now)
+      : t.attention.section === "needs"
+        ? [said ? "" : word, rowDetail(t, { keys: look.keys })].filter(Boolean).join(" · ")
+        : "";
+  const firstTask = agents.map((x) => x.startedAt).filter(Boolean).sort()[0];
+  const when = working ? relTime(t.runStartedAt ?? firstTask, now) : whenLabel(t.activityAt ?? t.updatedAt, now);
+  const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
+  const alert = !!und || !!heavy;
+  const queued = !und && !!heavy && waits(heavy);
+  const load = !und && !!use;
+  const wake = !working && !!t.wakes?.length;
+  const chips = sub || load || hasChange(t) || wake || !!inlineAction;
+  const sw = wake && !!t.settledAt;
+  return (
+    <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${extra}`}>
+      {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
+      <RowHead t={t} look={look} />
+      <span class="m">
+        {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
+        {alert && (
+          <span class="ell lead">
+            <RowHeavyStatus id={t.id} heavy={heavy} und={!!und} now={now} />
+          </span>
+        )}
+        <i class="ell">
+          {guest && <GuestTag why={guest} />}
+          {pre}
+          <RowFrom t={t} look={look} more={!!detail} name={false} />
+          {detail}
+          <ThreadService text={service} />
+        </i>
+        {chips && (
+          <span class="cl">
+            {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
+            {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
+            {hasChange(t) && <PrBadge t={t} short />}
+            {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
+            {inlineAction}
+          </span>
+        )}
+      </span>
+      <RowAge t={t} look={look} when={when} />
     </div>
   );
 }
 
-/** V0.101 (decision 0024 section 9): a Needs you cause adds the beam dot and its button to the row: "Merge" for a
+/** V0.ux-inbox-vocabulary-queue: single row status renderer for heavy work (undeclared or normalized HeavyEntry). */
+function RowHeavyStatus({ id, heavy, und, now }: { id: string; heavy: HeavyEntry | null; und: boolean; now: number }) {
+  if (und) return <RowUndeclared id={id} now={now} />;
+  if (heavy) return <ThreadHeavy e={heavy} at={now} />;
+  return null;
+}
+
+ThreadRow.displayName = "ThreadRow";
+
+/** V0.101 (decision 0024 section 9): a Your move cause adds the beam dot and its button to the row: "Merge" for a
  *  Ready change, bound to the head the row shows (V0.97; V0.merge-label: the head is in its title, not on the button),
  *  and "Answer" for an ask, which opens the thread. */
-/** The button a Needs you cause shows on its row ("Merge", "Answer"), or "" when it shows only the beam dot. */
+/** The button a Your move cause shows on its row ("Merge", "Answer"), or "" when it shows only the beam dot. */
 function needButton(change: Change, need: ChangeNeed): string {
   const merge = (change.offers ?? []).some((o) => o.run === "fyr" && o.effect === "pr.merge");
   // V0.workflow-scope: no Merge on a row whose PR Fyr cannot merge; the thread's card links GitHub
@@ -369,87 +438,4 @@ function NeedButton({ t, change, need }: { t: Thread; change: Change; need: Chan
     </span>
   );
 }
-
-export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }: BodyProps) {
-  const st = t.attention.state;
-  const working = t.attention.section === "working";
-  const agents = groupTasks(t.tasks).running;
-  // The project is on the first line now, so the second never falls back to it.
-  // V0.ci-wait-moves: a row in Moving always says why (Waiting for CI on #846, Starting, Waiting for the machine).
-  // V0.chip-in-moving: a working row shows its PR chip too, so the line does not repeat the number.
-  const own = threadPrs(t).map((p) => `#${p.number}`);
-  const detail = working
-    ? workingLine(t, now).replace(/ on (#\d+)(?=\W|$)/, (m, n: string) => (own.includes(n) ? "" : m))
-    : st === "snoozed"
-      ? snoozeLine(t, now)
-      : "";
-  const firstTask = agents.map((x) => x.startedAt).filter(Boolean).sort()[0];
-  const when = working ? relTime(t.runStartedAt ?? firstTask, now) : whenLabel(t.activityAt ?? t.updatedAt, now);
-  const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
-  // One load subscription per row: its CPU and memory (V0.thread-load-chip), its job (decision 0029 S1: first on the line, which is cut at its
-  // end) and its services (V0.services-not-jobs).
-  const { use, job, service, heavy, slot } = useRowLoad(t.id);
-  // V0.164: heavy work Fyr did not admit starts the line, in the beam ink, and says the use itself (same on both fronts).
-  const und = useRowUndeclared(t.id, now);
-  // V0.rows-quiet: heavy work the owner should see (undeclared, a paused job, a job the queue holds) is never cut
-  const alert = !!und || (!!heavy && heavy.state !== "running") || (!heavy && !!job && job.includes(" · paused: "));
-  // V0.queue-in-moving: a thread that waits for a slot is a row in Moving; its line ends with why it waits
-  const queued = !und && !heavy && !job && !!slot?.startsWith("waiting");
-  // V0.thread-load-chip: every row whose CLI runs shows its use: CPU and memory while it works, memory while it rests.
-  const load = !und && !!use;
-  // V0.wakeups-via-watch: a thread that waits on the agent's wake-up says so, apart from a finished one. On the row the chip
-  // only shows: a tap on a row opens the thread (and the phone's row swipes), where the same chip cancels it.
-  const wake = !working && !!t.wakes?.length;
-  const chips = sub || load || hasChange(t) || wake;
-  // V0.settle-keeps-wake: on a settled row the wake-up is when the thread comes back, so its chip shows the whole date
-  // (without the word "wakes", which the clock says) and the title gives way; same on both fronts.
-  const sw = wake && !!t.settledAt;
-  return (
-    <div {...attrs} class={`one${agents.length ? " has-agents" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${extra}`}>
-      {/* V0.state-glyphs: what the thread does or waits for (thinking, a command, a timer, CI), same on both fronts */}
-      {/* V0.queue-in-moving: a queued row is in Moving, so it shows the waiting state also when its turn ended on the wait */}
-      {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
-      <RowHead t={t} look={look} />
-      {/* V0.rows-quiet (SPEC U16): one line: the title, then what the thread does and its chips, then the age */}
-      <span class="m">
-        {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
-        {/* V0.heavy-queue, decision 0029 S5, V0.164: heavy work that is not simply running (undeclared, paused, queued) is
-            news: it leads the line in a part of its own and is never cut (V0.rows-quiet: such a row takes a second line) */}
-        {alert && (
-          <span class="ell lead">
-            {und ? <RowUndeclared id={t.id} now={now} /> : heavy ? <ThreadHeavy e={heavy} at={now} /> : <ThreadJob text={job!} />}
-          </span>
-        )}
-        <i class="ell">
-          {guest && <GuestTag why={guest} />}
-          {pre}
-          <RowFrom t={t} look={look} more={!!detail || (!alert && (!!job || !!heavy))} name={false} />
-          {/* a job that runs leads the text and is cut with it, as before; the host's one queue names its state */}
-          {!alert && (heavy ? <ThreadHeavy e={heavy} at={now} /> : job && <ThreadJob text={job} />)}
-          {!alert && (heavy || job) && detail ? " · " : ""}
-          {detail}
-          {!job && !und && !heavy && slot && (
-            <>
-              {" · "}
-              <ThreadSlotText text={slot} />
-            </>
-          )}
-          <ThreadService text={service} />
-        </i>
-        {chips && (
-          <span class="cl">
-            {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
-            {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
-            {hasChange(t) && <PrBadge t={t} short />}
-            {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
-          </span>
-        )}
-      </span>
-      <RowAge t={t} look={look} when={when} />
-    </div>
-  );
-}
-
-NeedsRowBody.displayName = "NeedsRowBody";
-OneRowBody.displayName = "OneRowBody";
 

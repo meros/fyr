@@ -422,7 +422,7 @@ function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; next: bo
           the end with what arrived since he left it. One bar on desktop and phone; the phone's targets are 44 px (phone.css, touch size). */}
       {can.needs > 0 && (
         <button type="button" class="cv-jn" aria-label={`The next card that waits for you (${can.needs})`} title="The next card that waits for you (w)" onClick={() => onJump({ kind: "needs", dir: 1 })}>
-          Needs you{can.needs > 1 ? ` · ${can.needs}` : ""}
+          Your move{can.needs > 1 ? ` · ${can.needs}` : ""}
         </button>
       )}
       {can.own && (
@@ -462,7 +462,7 @@ function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: CatchUp
       </div>
       {cu.asks && (
         <p class="cu-r cu-ask">
-          <span class="cu-k">Needs you</span>
+          <span class="cu-k">Your move</span>
           <span class="cu-v">
             {cu.asks}
             {cu.where === "dock" && <span class="cu-w"> · in the card below</span>}

@@ -64,12 +64,11 @@ test("the host's list puts the waiting jobs first, in their order, then the rest
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
-test("desktop and phone show the same chip, the same list and the same row words", () => {
+test("desktop and phone show the same chip, the same interactive queue list and the same row words", () => {
   assert.match(src("thread.tsx"), /<ThreadHeavyChip t=\{t\} \/>/);
   assert.match(src("phone.tsx"), /<ThreadHeavyChip t=\{t\} phone \/>/);
   const load = src("load-ui.tsx");
-  assert.match(load, /<HeavyQueueList h=\{shown\} actions=\{false\}/, "the desktop rail's card lists the queue");
-  assert.match(load, /<HeavyQueueList h=\{h\.load\} actions /, "the phone's load sheet lists the queue with its actions");
+  assert.match(load, /<HeavyQueueList[\s\S]*actions[\s\S]*onReorder=/, "the shared HostLoadBody lists the queue with interactive actions and reorder on both fronts");
   assert.match(src("row-ui.tsx"), /<ThreadHeavy e=\{heavy\}/, "the shared row says the job's state");
 });
 

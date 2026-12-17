@@ -42,5 +42,5 @@ test("SPEC V0.101 (2), (3): the ask's answers; Refresh now and its freshness lin
   assert.equal(checkedText("2026-11-16T10:00:00Z", Date.parse("2026-11-16T10:00:30Z")), "checked 30 s ago");
   assert.equal(checkedText("2026-11-16T10:00:00Z", Date.parse("2026-11-16T10:05:00Z")), "checked 5 min ago");
   const chip = changeChip({ changes: [change({ kind: "doc", need: { cause: "ask", ask: "d1" } })] });
-  assert.ok(chip?.text.includes("needs you"));
+  assert.ok(chip?.text.includes("your move"));
 });

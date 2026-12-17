@@ -1,7 +1,7 @@
 // The host load the whole client shares (load-ui.tsx polls it): the latest list, who listens, and the one rule that a
 // read which started before a local patch (a reorder's receipt, V0.137) is stale and must not overwrite it.
 
-import type { HostLoad, Slots } from "./host-load.ts";
+import { syncQueueFromSlots, type HostLoad, type Slots } from "./host-load.ts";
 
 export interface LoadFeed {
   current(): HostLoad[];
@@ -29,7 +29,10 @@ export function createLoadFeed(normalize: (l: HostLoad[]) => HostLoad[]): LoadFe
     },
     patchSlots(host, slots) {
       patches++;
-      current = current.map((h) => (h.host === host && h.slots ? { ...h, slots: typeof slots === "function" ? slots(h.slots) : slots } : h));
+      current = current.map((h) => {
+        if (h.host !== host || !h.slots) return h;
+        return syncQueueFromSlots(h, typeof slots === "function" ? slots(h.slots) : slots);
+      });
       emit();
     },
     async poll(read) {

@@ -221,12 +221,71 @@ export function undeclaredTip(h: HostLoad, lookup: Lookup, now: number): string 
   return `Undeclared: ${parts.join("; ")}`;
 }
 
-/** V0.163: `heavy` (the API's name) or an older host's `slots`, read as one field. */
+/** V0.163, V0.ux-inbox-vocabulary-queue: normalize `heavy` / legacy `slots` into `slots` and, when a host does not
+ *  send `queue` directly, synthesize `queue` (`HeavyEntry[]`) from `slots.held`, `slots.waiting` and `threads` at the
+ *  decode layer so the UI has one heavy-job queue model everywhere. */
 export function normalizeLoad(list: HostLoad[]): HostLoad[] {
   return list.map((h) => {
-    const slots = h.slots ?? h.heavy;
-    return slots ? { ...h, slots: withLists(slots) } : h;
+    const rawSlots = h.slots ?? h.heavy;
+    if (!rawSlots) return h;
+    const slots = withLists(rawSlots);
+    const queue = h.queue ?? synthesizeQueue(h, slots);
+    return { ...h, slots, queue };
   });
+}
+
+function synthesizeQueue(h: HostLoad, slots: Slots): HeavyEntry[] {
+  const out: HeavyEntry[] = [];
+  const heldOwners = new Set<string>();
+  for (const held of slots.held) {
+    heldOwners.add(held.owner);
+    const t = h.threads?.find((x) => x.id === held.owner);
+    const waitIdx = slots.waiting.findIndex((w) => w.owner === held.owner);
+    const cls = t?.job || (held.kind ? `${held.kind} job` : "heavy job");
+    const growWhy = waitIdx < 0 ? undefined : waitIdx === 0 && slots.why ? `waiting to grow: ${slots.why}` : `waiting to grow (${waitIdx} ahead)`;
+    out.push({
+      thread: held.owner,
+      state: t?.paused ? "paused" : "running",
+      class: cls,
+      since: held.since ?? "",
+      ...(held.priority ? { priority: true } : {}),
+      ...(t?.memory ? { mem: t.memory } : {}),
+      ...(growWhy ? { why: growWhy } : {}),
+    });
+  }
+  slots.waiting.forEach((w, i) => {
+    if (heldOwners.has(w.owner)) return;
+    const why = i === 0 && slots.why ? slots.why : w.pct !== undefined ? `needs ≈ ${w.pct} %` : undefined;
+    out.push({
+      thread: w.owner,
+      state: "queued",
+      class: w.kind ? `${w.kind} job` : "heavy job",
+      place: i + 1,
+      since: w.since ?? "",
+      ...(w.priority ? { priority: true } : {}),
+      ...(why ? { why } : {}),
+    });
+  });
+  return out;
+}
+
+/** Keeps `h.queue` aligned after an optimistic `patchSlots` reorder on `slots.waiting`. */
+export function syncQueueFromSlots(h: HostLoad, nextSlots: Slots): HostLoad {
+  const slots = withLists(nextSlots);
+  if (!h.queue) return { ...h, slots, queue: synthesizeQueue(h, slots) };
+  const waitingPos = new Map(slots.waiting.map((w, i) => [w.owner, i + 1]));
+  const isWaiting = (e: HeavyEntry) => e.state === "queued" || e.state === "held" || e.state === "turn" || e.state === "killed";
+  const byThread = new Map(h.queue.filter(isWaiting).map((e) => [e.thread, e]));
+  const nextWaiting: HeavyEntry[] = [];
+  slots.waiting.forEach((w, i) => {
+    const existing = byThread.get(w.owner);
+    if (existing) nextWaiting.push({ ...existing, place: i + 1 });
+  });
+  for (const e of h.queue) {
+    if (isWaiting(e) && !waitingPos.has(e.thread)) nextWaiting.push(e);
+  }
+  const rest = h.queue.filter((e) => !isWaiting(e));
+  return { ...h, slots, queue: [...nextWaiting, ...rest] };
 }
 
 /** The host encodes an empty list as null (a Go nil slice), so the two lists of a pool may arrive as null: read them as empty. */

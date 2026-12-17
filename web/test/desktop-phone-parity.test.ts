@@ -130,14 +130,15 @@ test("InboxSections shared state produces identical sections on desktop and phon
   const phoneSel = inboxSectionView({ key: "working", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: false, selecting: true, now, phone: true });
   assert.equal(phoneSel.reorder, false);
 
-  // Hints match across fronts except keyboard-only ⇧E settle on Seen.
-  assert.equal(inboxSectionHint("working", sec.working, now, false), "2 waiting");
-  assert.equal(inboxSectionHint("working", sec.working, now, true), "2 waiting");
-  assert.equal(inboxSectionHint("seen", sec.seen, now, false), "⇧E settle");
-  assert.equal(inboxSectionHint("seen", sec.seen, now, true), "");
-  assert.equal(inboxSectionHint("snoozed", sec.snoozed, now, false), inboxSectionHint("snoozed", sec.snoozed, now, true));
-  assert.equal(inboxSectionHint("settled", [], now, false), "last 24 h");
-  assert.equal(inboxSectionHint("settled", [], now, true), "last 24 h");
+  // Hints match across both fronts; Finished uses the consistent Settle all button instead of a desktop-only hint.
+  assert.equal(inboxSectionHint("working", sec.working, now), "2 waiting");
+  assert.equal(inboxSectionHint("seen", sec.seen, now), "");
+  assert.equal(inboxSectionHint("snoozed", sec.snoozed, now), inboxSectionHint("snoozed", sec.snoozed, now));
+  assert.equal(inboxSectionHint("settled", [], now), "last 24 h");
+  const deskFin = inboxSectionView({ key: "seen", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: false, now, phone: false });
+  const phoneFin = inboxSectionView({ key: "seen", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: false, now, phone: true });
+  assert.deepEqual(deskFin.finishedSettle, phoneFin.finishedSettle);
+  assert.equal(deskFin.finishedSettle.any, true);
 });
 
 test("desktop and phone share InboxSections, ProjectPageEditor, boundaries, providers and action parity", () => {

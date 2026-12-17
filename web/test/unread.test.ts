@@ -1,8 +1,8 @@
-// V0.189: a finished thread the owner has not looked at is Unread, not Seen. The client derives it from the attention
-// the host already sends, so a host of any version since V0.101 lands in the right section.
+// V0.189, V0.ux-inbox-vocabulary-queue: Finished merges unread and seen threads into one section ("seen", g2),
+// sorting unread rows first (with bold title + unread dot), preserving Mark seen / Mark unseen and V0.189 sweep safety.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SECTIONS, bulkSettle, bulkSettleText, flatOrder, isOpen, sectionOf, sections, selectAllIds, sweptUnread } from "../src/store.ts";
+import { SECTIONS, bulkSettle, bulkSettleText, finishedToSettle, flatOrder, isOpen, isUnread, sectionOf, sections, selectAllIds, sweptUnread } from "../src/store.ts";
 import { keyHints } from "../src/keys.ts";
 import { seenToggle, threadMenu } from "../src/menu.ts";
 import { changeChip } from "../src/offers.ts";
@@ -16,62 +16,81 @@ const unread = (id: string, extra = {}) => thread(id, "done", "seen", extra);
 const seen = (id: string, extra = {}) => thread(id, "seen", "seen", extra);
 const ids = (l: Thread[]) => l.map((t) => t.id);
 
-test("a finished unread thread is in Unread, not Seen", () => {
-  const sec = sections(byId(unread("u"), seen("s")));
-  assert.deepEqual(ids(sec.unread), ["u"]);
-  assert.deepEqual(ids(sec.seen), ["s"]);
-  assert.deepEqual(ids(sec.needs), [], "V0.101 stands: a finished thread does not go back to Needs you");
+test("finished unread threads sit first inside Finished, ahead of seen threads", () => {
+  const sec = sections(byId(seen("s"), unread("u")));
+  assert.deepEqual(ids(sec.seen), ["u", "s"]);
+  assert.equal(isUnread(unread("u")), true);
+  assert.equal(isUnread(seen("s")), false);
+  assert.deepEqual(ids(sec.needs), [], "V0.101 stands: a finished thread does not go back to Your move");
 });
 
-test("an older host's done thread lands in Unread: only state and section are read", () => {
+test("an older host's done thread lands in Finished as unread: only state and section are read", () => {
   const dto = { state: "done", section: "seen" } as Thread["attention"];
-  assert.equal(sectionOf({ ...seen("old"), attention: dto }), "unread");
+  const old = { ...seen("old"), attention: dto };
+  assert.equal(sectionOf(old), "seen");
+  assert.equal(isUnread(old), true);
 });
 
-test("opening (Mark seen) moves it to Seen, Mark unseen moves it back", () => {
+test("opening (Mark seen) moves it from unread to seen inside Finished; Mark unseen flips it back", () => {
   const before = unread("a");
-  assert.equal(sectionOf(before), "unread");
+  assert.equal(sectionOf(before), "seen");
+  assert.equal(isUnread(before), true);
   const after = { ...before, attention: { state: "seen", section: "seen", reason: "" } } as Thread;
   assert.equal(sectionOf(after), "seen");
-  assert.equal(sectionOf({ ...after, attention: before.attention }), "unread");
+  assert.equal(isUnread(after), false);
+  assert.equal(isUnread({ ...after, attention: before.attention }), true);
 });
 
-test("the order puts Unread directly above Seen, and the g keys keep their meaning", () => {
-  assert.deepEqual(SECTIONS.map((s) => s.key), ["needs", "unread", "seen", "working", "snoozed", "settled"]);
+test("five linear sections match g1–g5 in exact visual = shortcut order", () => {
+  assert.deepEqual(SECTIONS.map((s) => s.key), ["needs", "seen", "working", "snoozed", "settled"]);
   const g = Object.fromEntries(SECTIONS.filter((s) => s.g).map((s) => [s.key, s.g]));
-  assert.deepEqual(g, { needs: 1, working: 2, seen: 3, snoozed: 4, settled: 5, unread: 6 });
+  assert.deepEqual(g, { needs: 1, seen: 2, working: 3, snoozed: 4, settled: 5 });
   const help = keyHints({ zone: "list", view: null, card: null, hasSelection: false, picked: 0, failed: false, undo: false, running: false, inText: false } as never);
-  assert.ok(help.some(([k]) => k === "g1–6"), "the shortcuts help lists g6");
+  assert.ok(help.some(([k]) => k === "g1–5"), "the shortcuts help lists g1–5");
 });
 
-test("j/k walks Unread before Seen; Unread folds on its own and is open by default", () => {
+test("j/k walks unread rows before seen rows inside Finished; Finished folds as one section and is open by default", () => {
   const sec = sections(byId(seen("s"), unread("u")));
   assert.deepEqual(flatOrder(sec), ["u", "s"]);
-  assert.equal(isOpen("unread", {}), true);
-  assert.equal(isOpen("seen", { unread: false }), true);
-  assert.equal(inView(unread("u"), { unread: false }), false);
-  assert.equal(inView(seen("s"), { unread: false }), true);
-  assert.equal(filterEmpty(byId(unread("u")), { hostsOff: ["x"], project: null }, { unread: false }), "1 more in folded section.");
+  assert.equal(isOpen("seen", {}), true);
+  assert.equal(isOpen("seen", { seen: false }), false);
+  assert.equal(inView(unread("u"), { seen: false }), false);
+  assert.equal(inView(seen("s"), { seen: false }), false);
+  assert.equal(filterEmpty(byId(unread("u")), { hostsOff: ["x"], project: null }, { seen: false }), "1 more in folded section.");
 });
 
-test("Unread's fold is remembered on its own, and a folded Unread holds the current thread (V0.186)", () => {
-  assert.deepEqual(decodeSectionOpen({ unread: false, seen: true }), { unread: false, seen: true });
+test("Finished's fold is remembered and a folded Finished holds the current thread (V0.186)", () => {
+  assert.deepEqual(decodeSectionOpen({ seen: false, snoozed: true }), { seen: false, snoozed: true });
   const sec = sections(byId(unread("u"), seen("s")));
-  assert.equal(foldedRow(sec, "u", { unread: false })?.section, "unread");
-  assert.equal(foldedRow(sec, "u", { seen: false }), null, "folding Seen says nothing about a thread in Unread");
-  assert.equal(foldedRow(sec, "s", { unread: false }), null);
+  assert.equal(foldedRow(sec, "u", { seen: false })?.section, "seen");
+  assert.equal(foldedRow(sec, "s", { seen: false })?.section, "seen");
+  assert.equal(foldedRow(sec, "u", { seen: true }), null);
 });
 
-test("a snooze that wakes on a finished, unread thread lands in Unread; one already seen in Seen (V0.185)", () => {
+test("a snooze that wakes on a finished thread lands in Finished, preserving unread vs seen (V0.185)", () => {
   assert.equal(sectionOf(thread("w", "snoozed", "snoozed")), "snoozed");
-  assert.equal(sectionOf({ ...thread("w", "snoozed", "snoozed"), attention: unread("w").attention }), "unread");
-  assert.equal(sectionOf({ ...thread("w", "snoozed", "snoozed"), attention: seen("w").attention }), "seen");
+  const wUnread = { ...thread("w", "snoozed", "snoozed"), attention: unread("w").attention };
+  const wSeen = { ...thread("w", "snoozed", "snoozed"), attention: seen("w").attention };
+  assert.equal(sectionOf(wUnread), "seen");
+  assert.equal(isUnread(wUnread), true);
+  assert.equal(sectionOf(wSeen), "seen");
+  assert.equal(isUnread(wSeen), false);
 });
 
-test("a pinned unread thread is in the pinned block, and Unread still holds it", () => {
+test("a pinned unread thread is in the pinned block, and Finished still holds it", () => {
   const sec = sections(byId(unread("p", { pinnedAt: "2026-11-17T09:00:00Z" })));
   assert.deepEqual(ids(sec.pinned), ["p"]);
-  assert.deepEqual(ids(sec.unread), ["p"]);
+  assert.deepEqual(ids(sec.seen), ["p"]);
+});
+
+test("Finished Settle all sweeps seen threads while excluding unread and pinned threads (V0.189)", () => {
+  const pin = { pinnedAt: "2026-11-17T09:00:00Z" };
+  const onlyUnread = [unread("u1"), unread("u2")];
+  assert.equal(finishedToSettle(onlyUnread).any, false, "no Settle all button when only unread rows exist");
+  const mixed = [unread("u"), seen("s"), seen("p", pin)];
+  const f = finishedToSettle(mixed);
+  assert.equal(f.any, true);
+  assert.deepEqual(bulkSettle(mixed, true), { ids: ["s"], kept: 1, unread: 1, running: 0 });
 });
 
 test("a sweep leaves Unread alone and says so; threads picked one by one settle even when unread", () => {

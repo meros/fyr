@@ -239,7 +239,7 @@ export function changeChip(t: Pick<Thread, "changes" | "pr">, short = false): { 
   // V0.189: the phase "working" means the change is not finished, not that an agent is at it: this chip shows on threads
   // whose agent has stopped, so it says what is true of the change.
   const phase = c.phase === "working" ? "change open" : c.phase;
-  const word = fail ? `${fail.type} failed` : c.parked ? "not now" : needsOwner(c) ? "needs you" : c.label || phase;
+  const word = fail ? `${fail.type} failed` : c.parked ? "not now" : needsOwner(c) ? "your move" : c.label || phase;
   const more = live.length > 1 ? ` +${live.length - 1}` : "";
   // V0.quiet-header: urgent when it needs the owner or failed; only then does it take the header's one attention chip
   const urgent = !c.parked && (!!fail || needsOwner(c));

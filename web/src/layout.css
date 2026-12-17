@@ -116,10 +116,12 @@
 .g-dot.live{background:var(--beam)}
 .g-alt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* 2. The rail: the use Fyr did not admit is a hatched part of the host's meter. */
-/* who it is: a button under the meter (desktop only: the phone has no rail, V0.99 (3)) */
-.rail .rund{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:30px;height:14px;padding:0 4px;border-radius:var(--ui-radius-s);background:var(--beam-wash);color:var(--beam-ink);font:var(--t-readout);font-weight:600;font-family:var(--mono);cursor:pointer}
-.rail .rund svg{flex:none}
+/* 2. The rail: the use Fyr did not admit is a hatched part of the host's meter; subtle dots open the host popover. */
+.hmhead{display:flex;align-items:center;gap:4px;min-width:0}
+.rld-dots{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none}
+.rld-dot{display:block;width:6px;height:6px;border-radius:50%;flex:none}
+.rld-dot.und{background:var(--beam)}
+.rld-dot.lft{background:var(--ink-muted)}
 
 
 /* 3. The thread: a strip under the header, on both fronts; the phone sets its sizes in phone.css */
@@ -143,7 +145,6 @@
 .wtsb-r{display:flex;align-items:center;gap:10px}
 .wtsb-b{flex:1;min-width:0;overflow-wrap:anywhere}
 .wtsb .btn{flex:none;height:28px;padding:0 10px;border-radius:var(--ui-btn-radius);font-size:var(--fs-12)}
-.rail .rlft{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:14px;padding:0 4px;border:0;border-radius:var(--ui-radius-s);background:var(--line);color:var(--ink-muted);font:var(--t-readout);font-weight:600;font-family:var(--mono);cursor:pointer}
 /* the line in the conversation: what Fyr told the agent */
 .ql.und .qlh{color:var(--beam-ink)}
 
@@ -159,11 +160,11 @@
 .set.phone .sr.col .inl input{flex:1 1 100%;height:44px}
 .sr .inl input.mono{font:var(--t-mono)}
 
-/* the rail's host: the meter and the button under it are one block; the button is outside the ring's role=img */
+/* the rail's host meter button: clicking opens the interactive AnchoredOverlay host popover */
 .rail .rldw{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:100%}
-.rail .rldx{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:66px}
-.rail .rldx>*{min-width:0;padding:0 4px}
-.rail .rldx:empty{display:none}
+.rail .rldr{padding:4px 2px;border-radius:var(--ui-radius-s);cursor:pointer}
+.rail .rldr:hover,.rail .rldr.on{background:var(--select)}
+.rail .rldr.on{box-shadow:0 0 0 1px var(--line-strong)}
 /* V0.157: Settings → Sign-in (decision 0030 3.4), desktop and phone from the same rows. */
 .set .qrimg { display: block; margin: 8px auto; max-width: 100%; height: auto; background: #fff; border-radius: var(--ui-radius-s); }
 .set .linkout { width: 100%; box-sizing: border-box; }

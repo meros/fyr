@@ -9,6 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
 import { entryText, hostQueue, waits, type HeavyEntry } from "./heavy-queue.ts";
 import type { HostLoad } from "./host-load.ts";
+import { move } from "./reorder.ts";
 import { useUnd } from "./undeclared-ctx.tsx";
 
 /** The row's line for a thread's heavy job (desktop and phone share the row). */
@@ -65,20 +66,48 @@ export function Actions({ h, e, small, refresh }: { h: HostLoad; e: HeavyEntry; 
 }
 
 /** The host's queue, in its one order: the waiting jobs with their place, state, reason and estimate, then the ones that
- *  run, are paused or run undeclared. `actions`: the phone's sheet and the thread header's card take presses; the
- *  desktop rail's card is a hover card that closes when the pointer leaves the meter, so it lists the queue without
- *  buttons, and the owner acts from the thread's header (the same buttons). */
-export function HeavyQueueList({ h, actions, refresh }: { h: HostLoad; actions: boolean; refresh(): void }) {
+ *  run, are paused or run undeclared. Shared by the desktop rail's click-to-open popover, the phone's load sheet, and
+ *  the thread header. When `actions` is true, each movable waiting job exposes Reorder (↑/↓ when 2+ wait), Run now, and Cancel. */
+export function HeavyQueueList({
+  h,
+  actions,
+  refresh,
+  onReorder,
+}: {
+  h: HostLoad;
+  actions: boolean;
+  refresh(): void;
+  /** V0.ux-inbox-vocabulary-queue: reorder the host's movable waiting thread IDs (calls host.slotOrder). */
+  onReorder?(owners: string[]): Promise<string | null>;
+}) {
   const und = useUnd();
+  const [reordering, setReordering] = useState(false);
+  const [orderErr, setOrderErr] = useState<string | null>(null);
   const q = hostQueue(h);
   if (!q.length) return null;
   const at = und.now();
+  const movable = q.filter((x) => waits(x) && !x.priority).map((x) => x.thread);
+  const moveBy = async (from: number, to: number) => {
+    if (!onReorder || reordering || to < 0 || to >= movable.length || from === to) return;
+    setReordering(true);
+    setOrderErr(null);
+    const err = await onReorder(move(movable, from, to));
+    setReordering(false);
+    if (err) setOrderErr(err);
+  };
   return (
     <section class="hq" aria-label="Heavy-job queue">
       <div class="hq-h">Heavy-job queue</div>
+      {orderErr && (
+        <div class="hq-err" role="alert">
+          {orderErr}
+        </div>
+      )}
       <ol class="hq-l">
         {q.map((e) => {
           const l = e.priority ? { title: "Fyr's own tests" } : und.lookup(e.thread);
+          const mi = movable.indexOf(e.thread);
+          const canMove = actions && !!onReorder && mi >= 0 && movable.length > 1;
           return (
             <li key={e.thread} class={`hq-r hq-${e.state}`} data-thread={e.thread}>
               <span class="hq-n mono">{e.place ? `#${e.place}` : "·"}</span>
@@ -90,7 +119,21 @@ export function HeavyQueueList({ h, actions, refresh }: { h: HostLoad; actions: 
                 <span class="hq-s ell">{entryText(e, at)}</span>
                 {e.why && waits(e) && <span class="hq-w ell">{e.why}</span>}
               </span>
-              {actions && <Actions h={h} e={e} small refresh={refresh} />}
+              {actions && (
+                <span class="hq-ctrls">
+                  {canMove && (
+                    <span class="hq-ord" role="group" aria-label={`Reorder ${l.title}`}>
+                      <button type="button" class="btn sm hq-mv" disabled={reordering || mi === 0} aria-label={`Move ${l.title} earlier`} title="Move earlier in queue" onClick={() => void moveBy(mi, mi - 1)}>
+                        ↑
+                      </button>
+                      <button type="button" class="btn sm hq-mv" disabled={reordering || mi === movable.length - 1} aria-label={`Move ${l.title} later`} title="Move later in queue" onClick={() => void moveBy(mi, mi + 1)}>
+                        ↓
+                      </button>
+                    </span>
+                  )}
+                  <Actions h={h} e={e} small refresh={refresh} />
+                </span>
+              )}
             </li>
           );
         })}

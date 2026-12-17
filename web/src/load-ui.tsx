@@ -6,20 +6,22 @@ import { HostMark } from "./host-mark-ui.tsx";
 import { activeTabId, type HostTabItem } from "./host-tabs.ts";
 import { HostTabs } from "./host-tabs-ui.tsx";
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import { CardView, HoverCard, useHover } from "./card-ui.tsx";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { CardView } from "./card-ui.tsx";
 import type { Api } from "./api/contract.ts";
 import { createLoadFeed } from "./load-feed.ts";
 import { useApi } from "./api-context.ts";
 import { clockTime } from "./format.ts";
 import { AWAY_POLL_MS, isAway } from "./away.ts";
-import { ContextMenu } from "./menu-ui.tsx";
 import { UndIcon, useUnd } from "./undeclared-ctx.tsx";
 import { railUndeclared } from "./undeclared.ts";
-import { hostLeftovers } from "./leftovers.ts";
+import { hostLeftovers, leftoverRows } from "./leftovers.ts";
 import { threadEntry, type HeavyEntry } from "./heavy-queue.ts";
 import { HeavyQueueList } from "./heavy-queue-ui.tsx";
-import { loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, STRIP_MAX, type LoadCard, type StripHost, threadJob, threadUse, type ThreadUse, threadService, threadSlot, type HostLoad, type Slots } from "./host-load.ts";
+import { QuotaList } from "./quota-ui.tsx";
+import type { HostProfiles } from "./hosts.ts";
+import { AnchoredOverlay } from "./ui/AnchoredOverlay.tsx";
+import { loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, slotsOf, STRIP_MAX, type LoadCard, type StripHost, threadUse, type ThreadUse, threadService, type HostLoad, type Slots } from "./host-load.ts";
 
 const POLL_MS = 5_000;
 
@@ -126,17 +128,29 @@ const METERS_LEGEND = "ld: the load as a share of the cores · job: heavy jobs' 
  *  bar and the heavy jobs' use (V0.163; V0.164's undeclared part hatched; "+n" while jobs wait). V0.calm-chrome: the
  *  bars and figures are ink-muted at every level (their length is the reading); when the load changes an outcome the
  *  words under them say what (loadNews), in ink, never red. An offline host: its name and "offline". */
-export function HostMeters({ h, name, full, offline }: { h?: HostLoad; name?: string; full?: string; offline?: boolean }) {
+export function HostMeters({ h, name, full, offline, dots }: { h?: HostLoad; name?: string; full?: string; offline?: boolean; /** Subtle state dots for undeclared work & leftovers (replacing RailUndeclared / RailLeftovers micro-buttons). */ dots?: boolean }) {
   const m = h && railMeter(h);
   const bud = h && railBudget(h);
   const news = h && !offline ? loadNews(h) : null;
+  const hasUnd = !!(dots && !offline && h?.slots?.undeclared?.length);
+  const hasLeft = !!(dots && !offline && h?.leftovers?.length);
   return (
     <span class={`hm${m ? ` ${m.level}` : ""}${offline ? " off" : ""}${news ? " busy" : ""}`}>
-      {name && (
-        // V0.170: the host's mark before its short name.
-        <span class="hmn mono" title={full}>
-          <HostMark name={full ?? name} size={11} />
-          <span class="ell">{name}</span>
+      {(name || hasUnd || hasLeft) && (
+        <span class="hmhead">
+          {name && (
+            // V0.170: the host's mark before its short name.
+            <span class="hmn mono" title={full}>
+              <HostMark name={full ?? name} size={11} />
+              <span class="ell">{name}</span>
+            </span>
+          )}
+          {(hasUnd || hasLeft) && (
+            <span class="rld-dots" aria-hidden="true">
+              {hasUnd && <i class="rld-dot und" title="Undeclared heavy work" />}
+              {hasLeft && <i class="rld-dot lft" title="Leftover processes" />}
+            </span>
+          )}
         </span>
       )}
       {offline || !m ? (
@@ -170,48 +184,240 @@ export function HostMeters({ h, name, full, offline }: { h?: HostLoad; name?: st
   );
 }
 
-/** V0.load-card: one host's load as a card (CardView): the same on the rail's hover card and the phone's sheet. */
+/** V0.load-card: one host's load as a card (CardView): the same on the rail's popover and the phone's sheet. */
 function LoadCardView({ c, head }: { c: LoadCard; head?: boolean }) {
   return <CardView c={c} head={!!head} />;
 }
 
-/** The rail (desktop), V0.99, V0.167: per host its two meters (HostMeters), stacked; the card (V0.load-card) on hover or
- *  keyboard focus. */
-export function LoadRail() {
-  const api = useApi();
-  const list = useLoad();
+/** Reorder movable waiting jobs on one host via `host.slotOrder` with optimistic local patch. */
+async function reorderHostQueue(api: Pick<Api, "load" | "command">, h: HostLoad, owners: string[]): Promise<string | null> {
+  if (!h.hostId) return "This host reports no install id, so its queue cannot be reordered from here";
+  const pri = (h.slots?.waiting ?? []).filter((w) => w.priority);
+  const kinds = new Map((h.slots?.waiting ?? []).map((w) => [w.owner, w.kind]));
+  patchSlots(api, h.host, (s) => ({ ...s, waiting: [...pri, ...owners.map((o) => ({ owner: o, kind: kinds.get(o) ?? "" }))] }));
+  const r = await api.command(h.hostId, "host.slotOrder", undefined, { owners });
+  const next = r.ok ? slotsOf(r.result) : null;
+  if (next) patchSlots(api, h.host, next);
+  refreshLoad(api);
+  return r.ok ? null : (r.error ?? "The order did not change");
+}
+
+/** V0.ux-inbox-vocabulary-queue: interactive undeclared heavy work section inside the unified host popover/sheet. */
+function HostUndeclaredSection({ h, onOpenThread }: { h: HostLoad; onOpenThread(id: string): void }) {
   const und = useUnd();
-  const [open, setOpen] = useState<{ host: string; el: HTMLElement } | null>(null);
+  const r = railUndeclared(h, und.lookup, und.now());
+  if (!r) return null;
+  return (
+    <section class="hpsec" aria-label="Undeclared heavy work">
+      <div class="hpsec-h">
+        <UndIcon size={12} />
+        <span>Undeclared heavy work</span>
+      </div>
+      <ul class="hpund-l">
+        {r.entries.map((e) => (
+          <li key={e.id}>
+            <button type="button" class="hpund-b" onClick={() => onOpenThread(e.id)}>
+              <span class="ell">{e.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const MAX_POPOVER_LEFTOVERS = 6;
+
+/** V0.ux-inbox-vocabulary-queue: interactive leftover processes section with direct Keep / End actions, shared by the
+ *  desktop rail popover and the phone load sheet. */
+function HostLeftoversSection({ h, onOpenThread, onManage }: { h: HostLoad; onOpenThread(id: string): void; onManage(): void }) {
+  const api = useApi();
+  const und = useUnd();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const summary = hostLeftovers(h);
+  if (!summary) return null;
+  const rows = leftoverRows(h, und.lookup, und.now());
+  const shown = rows.slice(0, MAX_POPOVER_LEFTOVERS);
+  const extra = rows.length - shown.length;
+  const run = async (id: string, action: "host.leftoverKeep" | "host.leftoverEnd") => {
+    if (!h.hostId) {
+      setErr("This host reports no install ID, so nothing can be sent to it until it updates.");
+      return;
+    }
+    setBusyId(id);
+    setErr(null);
+    const args = action === "host.leftoverKeep" ? { id, hours: 24 } : { id };
+    const r = await api.command(h.hostId, action, undefined, args);
+    setBusyId(null);
+    if (!r.ok) setErr(r.error ?? "Could not update the leftover process.");
+    refreshLoad(api);
+  };
+  return (
+    <section class="hpsec" aria-label="Leftover processes">
+      <div class="hpsec-h">
+        <span>Leftover processes</span>
+        <span class="hpsec-c mono">{summary.count}</span>
+      </div>
+      {err && (
+        <div class="hq-err" role="alert">
+          {err}
+        </div>
+      )}
+      <ul class="hplft-l">
+        {shown.map((r) => (
+          <li key={r.id} class="hplft-r">
+            <div class="hplft-b">
+              {r.thread ? (
+                <button type="button" class="hplft-t ell" onClick={() => onOpenThread(r.thread!)}>
+                  {r.title}
+                </button>
+              ) : (
+                <span class="hplft-t ell">{r.title}</span>
+              )}
+              <span class="hplft-d ell">{r.desc}</span>
+            </div>
+            <span class="hplft-a">
+              {r.canKeep && (
+                <button type="button" class="btn sm" disabled={busyId !== null} title="Keep for 24 h, through a settle too" onClick={() => void run(r.id, "host.leftoverKeep")}>
+                  Keep
+                </button>
+              )}
+              <button type="button" class="btn sm" disabled={busyId !== null} title="End now (SIGTERM, then SIGKILL after 5 s)" onClick={() => void run(r.id, "host.leftoverEnd")}>
+                End
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {extra > 0 && (
+        <button type="button" class="btn sm hplft-more" onClick={onManage}>
+          +{extra} more in Settings
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** V0.ux-inbox-vocabulary-queue: unified host telemetry & control body rendered identically inside Desktop Rail's
+ *  AnchoredOverlay popover and Phone's BottomSheet (`LoadSheetBody`). */
+function HostLoadBody({
+  h,
+  tabbed,
+  showHead,
+  renderQuotas,
+  onClose,
+}: {
+  h: StripHost;
+  tabbed?: boolean;
+  showHead?: boolean;
+  renderQuotas?: (host: string | undefined) => ComponentChildren;
+  onClose?(): void;
+}) {
+  const api = useApi();
+  const und = useUnd();
+  const c = h.load && loadCard(h.load, { lookup: und.lookup, now: und.now() });
+  const quotaBody = renderQuotas?.(h.name);
+  const openThread = (id: string) => {
+    onClose?.();
+    und.openThread(id);
+  };
+  const openSettings = () => {
+    onClose?.();
+    und.openSettings({ page: "hosts", sub: h.name, focus: "leftovers" });
+  };
+  return (
+    <>
+      <section class={`mls${h.load ? "" : " off"}`} role={tabbed ? "tabpanel" : undefined} data-host={h.name} aria-label={h.name}>
+        {showHead && (
+          <div class={`mlsh${tabbed ? " tabbed" : ""}`}>
+            <span class="mlsn">
+              {!tabbed && <b class="mono ell">{h.name}</b>}
+              {!h.load && <small>{`Offline${h.offline && clockTime(h.offline) ? ` since ${clockTime(h.offline)}` : ""}; no load until it is back`}</small>}
+            </span>
+            {h.load && <HostMeters h={h.load} />}
+          </div>
+        )}
+        {c && <LoadCardView c={c} head={!showHead} />}
+        {h.load && (
+          <HeavyQueueList
+            h={h.load}
+            actions
+            refresh={() => refreshLoad(api)}
+            onReorder={(owners) => reorderHostQueue(api, h.load!, owners)}
+          />
+        )}
+        {h.load && <HostUndeclaredSection h={h.load} onOpenThread={openThread} />}
+        {h.load && <HostLeftoversSection h={h.load} onOpenThread={openThread} onManage={openSettings} />}
+      </section>
+      {quotaBody && (
+        <section class="mls hpsec" aria-label="Quota">
+          <div class="hpsec-h">Provider quotas</div>
+          {quotaBody}
+        </section>
+      )}
+      <p class="lcf">{METERS_LEGEND}</p>
+    </>
+  );
+}
+
+/** Accessible label for a rail host meter button, including subtle undeclared and leftover counts. */
+function railMeterAria(h: HostLoad, several: boolean): string {
+  const parts = [railLabel(h, several)];
+  const undN = h.slots?.undeclared?.length ?? 0;
+  const lftN = h.leftovers?.length ?? 0;
+  if (undN) parts.push(`${undN} undeclared`);
+  if (lftN) parts.push(`${lftN} leftover`);
+  return parts.join(". ");
+}
+
+/** The rail (desktop), V0.99, V0.167, V0.ux-inbox-vocabulary-queue: per host its two meters (HostMeters) with subtle
+ *  state dots for undeclared work and leftovers. Clicking opens an interactive AnchoredOverlay popover containing host
+ *  load, provider quotas, leftover processes (Keep/End), undeclared heavy work, and interactive heavy-job queue controls
+ *  (reorder, Run now, Cancel) — the exact same HostLoadBody rendered in Phone's LoadSheetBody. */
+export function LoadRail({ profiles }: { profiles?: HostProfiles }) {
+  const list = useLoad();
+  const [openHost, setOpenHost] = useState<string | null>(null);
+  const anchorRef = useRef<HTMLButtonElement | null>(null);
   if (!list.length) return null;
   const several = list.length > 1;
   const short = shortHostNames(list.map((h) => h.host));
-  const shown = open && list.find((h) => h.host === open.host);
-  // V0.popover-place: the card follows the meter (a getter, not the box it had when it opened)
-  const show = (host: string) => (e: Event) => setOpen({ host, el: e.currentTarget as HTMLElement });
-  const hide = () => setOpen(null);
+  const shown = openHost ? list.find((h) => h.host === openHost) ?? null : null;
+  const close = () => setOpenHost(null);
   return (
     <div class="rld">
-      {list.map((h) => (
-        <div class="rldw">
-          <div class={`rldr ${railMeter(h).level}`} tabIndex={0} role="img" aria-label={railLabel(h, several)} onMouseEnter={show(h.host)} onMouseLeave={hide} onFocus={show(h.host)} onBlur={hide}>
-            <HostMeters h={h} name={several ? short.get(h.host) : undefined} full={h.host} />
+      {list.map((h) => {
+        const isOpen = shown?.host === h.host;
+        return (
+          <div key={h.host} class="rldw">
+            <button
+              ref={isOpen ? anchorRef : undefined}
+              type="button"
+              class={`rldr ${railMeter(h).level}${isOpen ? " on" : ""}`}
+              aria-label={railMeterAria(h, several)}
+              aria-haspopup="dialog"
+              aria-expanded={isOpen}
+              onClick={(e) => {
+                anchorRef.current = e.currentTarget as HTMLButtonElement;
+                setOpenHost((cur) => (cur === h.host ? null : h.host));
+              }}
+            >
+              <HostMeters h={h} name={several ? short.get(h.host) : undefined} full={h.host} dots />
+            </button>
           </div>
-          {/* V0.tight-cards: the two counts side by side under the meters, one row instead of two stray pills */}
-          <div class="rldx">
-            <RailUndeclared h={h} />
-            <RailLeftovers h={h} />
+        );
+      })}
+      <AnchoredOverlay open={!!shown} anchor={anchorRef} place="right" label={shown ? `${shown.host} host load` : "Host load"} onClose={close}>
+        {shown && (
+          <div class="hpop">
+            <HostLoadBody
+              h={{ name: shown.host, load: shown }}
+              renderQuotas={profiles ? (host) => <QuotaList profiles={profiles} host={several ? host : undefined} /> : undefined}
+              onClose={close}
+            />
           </div>
-        </div>
-      ))}
-      {open && shown && (
-        <HoverCard at={() => (open.el.isConnected ? open.el.getBoundingClientRect() : null)} onGone={hide}>
-          <LoadCardView c={loadCard(shown, { lookup: und.lookup, now: und.now() })} head />
-          {/* V0.heavy-queue: the queue in its order; no buttons in a hover card (it closes when the pointer leaves the
-              meter), so the owner acts from the thread header's chip, which has the same Run now and Cancel */}
-          <HeavyQueueList h={shown} actions={false} refresh={() => refreshLoad(api)} />
-          <p class="lcf">{METERS_LEGEND}</p>
-        </HoverCard>
-      )}
+        )}
+      </AnchoredOverlay>
     </div>
   );
 }
@@ -224,12 +430,12 @@ export function LoadStrip({ hosts, onOpen }: { hosts: StripHost[]; onOpen(): voi
   const short = shortHostNames(hosts.map((h) => h.name));
   // the hosts with a load first (in the owner's order), so an offline host never hides a live one behind "+n"
   const shown = [...hosts.filter((h) => h.load), ...hosts.filter((h) => !h.load)].slice(0, STRIP_MAX);
-  const label = hosts.map((h) => (h.load ? railLabel(h.load, true) : `${h.name}: offline`)).join("; ");
+  const label = hosts.map((h) => (h.load ? railMeterAria(h.load, true) : `${h.name}: offline`)).join("; ");
   return (
     <button type="button" class="m-load" onClick={onOpen} aria-label={`Host load: ${label}. Show details`}>
       {shown.map((h) => (
         <span class={`mlh${h.load ? "" : " off"}`}>
-          <HostMeters h={h.load} offline={!h.load} name={several ? short.get(h.name) : undefined} full={h.name} />
+          <HostMeters h={h.load} offline={!h.load} name={several ? short.get(h.name) : undefined} full={h.name} dots />
         </span>
       ))}
       {hosts.length > shown.length && <span class="mlmore mono">+{hosts.length - shown.length}</span>}
@@ -237,12 +443,9 @@ export function LoadStrip({ hosts, onOpen }: { hosts: StripHost[]; onOpen(): voi
   );
 }
 
-/** V0.166, V0.167, V0.load-card, V0.host-tabs: the phone's load sheet. With several hosts, HostTabs at the top picks one
- *  host at a time (each tab carries its live load % or offline state) so the sheet never stacks several full load cards;
- *  below it are that host's meters, card, leftovers and provider quotas. With one host there are no tabs. */
-export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; renderQuotas?: (host: string | undefined) => ComponentChildren }) {
-  const api = useApi();
-  const und = useUnd();
+/** V0.166, V0.167, V0.load-card, V0.host-tabs, V0.ux-inbox-vocabulary-queue: the phone's load sheet. With several hosts,
+ *  HostTabs at the top picks one host at a time; below it renders the exact same HostLoadBody as the desktop Rail popover. */
+export function LoadSheetBody({ hosts, renderQuotas, onClose }: { hosts: StripHost[]; renderQuotas?: (host: string | undefined) => ComponentChildren; onClose?(): void }) {
   const [picked, setPicked] = useState<string | null>(null);
   const several = hosts.length > 1;
   const tabItems: HostTabItem[] = hosts.map((h) => {
@@ -259,39 +462,19 @@ export function LoadSheetBody({ hosts, renderQuotas }: { hosts: StripHost[]; ren
   });
   const activeId = activeTabId(tabItems, picked);
   const shown = several ? hosts.filter((h) => h.name === activeId) : hosts;
-  const quotaBody = renderQuotas?.(several ? activeId : undefined);
   return (
     <div class="m-lsheet">
       {several && <HostTabs items={tabItems} active={activeId} onPick={setPicked} label="Hosts" />}
-      {shown.map((h) => {
-        const c = h.load && loadCard(h.load, { lookup: und.lookup, now: und.now() });
-        return (
-          <section key={h.name} class={`mls${h.load ? "" : " off"}`} role={several ? "tabpanel" : undefined} data-host={h.name} aria-label={h.name}>
-            {/* V0.tight-cards: with tabs the tab names the host, so the head leaves the name out and the meters take its width */}
-            <div class={`mlsh${several ? " tabbed" : ""}`}>
-              <span class="mlsn">
-                {!several && <b class="mono ell">{h.name}</b>}
-                {!h.load && <small>{`Offline${h.offline && clockTime(h.offline) ? ` since ${clockTime(h.offline)}` : ""}; no load until it is back`}</small>}
-              </span>
-              {h.load && <HostMeters h={h.load} />}
-            </div>
-            {c && <LoadCardView c={c} />}
-            {h.load && <HeavyQueueList h={h.load} actions refresh={() => refreshLoad(api)} />}
-            {h.load && (
-              <ul class="mlsl">
-                <SheetLeftovers h={h.load} />
-              </ul>
-            )}
-          </section>
-        );
-      })}
-      <p class="mlsk">{METERS_LEGEND}</p>
-      {quotaBody && (
-        <section class="mls" aria-label="Quota">
-          <div class="mlsq">Provider quotas</div>
-          {quotaBody}
-        </section>
-      )}
+      {shown.map((h) => (
+        <HostLoadBody
+          key={h.name}
+          h={h}
+          tabbed={several}
+          showHead
+          renderQuotas={renderQuotas ? (host) => renderQuotas(several ? host : undefined) : undefined}
+          onClose={onClose}
+        />
+      ))}
     </div>
   );
 }
@@ -311,22 +494,13 @@ export function ThreadUseChip({ u, working, bar }: { u: ThreadUse; working: bool
   );
 }
 
-/** The words of a thread's slot (its job, or why it waits), without the separator: a queued row leads with them. */
-export function ThreadSlotText({ text }: { text: string }) {
-  return (
-    <span class="tslot" title="Heavy jobs such as tests and builds wait until the host has room">
-      {text}
-    </span>
-  );
-}
-
-/** A row's load in one subscription: whether the thread has a CPU reading, its job and its services (a hook, so one
- *  per row: each useLoad re-renders its row on every poll). */
-export function useRowLoad(id: string): { use: ThreadUse | null; job: string | null; service: string | null; heavy: HeavyEntry | null; slot: string | null } {
+/** A row's load in one subscription: CPU/memory use, running services, and its entry in the host's unified heavy-job
+ *  queue (legacy slots are normalized into `h.queue` at decode in host-load.ts). */
+export function useRowLoad(id: string): { use: ThreadUse | null; service: string | null; heavy: HeavyEntry | null } {
   const l = useLoad();
-  // V0.heavy-queue: the thread's entry in its host's one queue; undeclared work keeps its own words (RowUndeclared).
+  // V0.heavy-queue, V0.ux-inbox-vocabulary-queue: one queue model; undeclared work keeps its own words (RowUndeclared).
   const e = threadEntry(l, id)?.entry ?? null;
-  return { use: threadUse(l, id), job: threadJob(l, id), service: threadService(l, id), heavy: e && e.state !== "unadmitted" ? e : null, slot: threadSlot(l, id) };
+  return { use: threadUse(l, id), service: threadService(l, id), heavy: e && e.state !== "unadmitted" ? e : null };
 }
 
 /** V0.services-not-jobs: the thread's running services ("service · 3.2 GB") after the rest of its line; nothing when it
@@ -340,88 +514,5 @@ export function ThreadService({ text: s }: { text: string | null }) {
         {s}
       </span>
     </>
-  );
-}
-
-export function ThreadJob({ text }: { text: string }) {
-  return (
-    <span class="tslot" title="The heavy job this thread runs, and how much of the host it takes">
-      {text}
-    </span>
-  );
-}
-
-/** The rail's button under a host's meter (SPEC 8.2). Desktop only: the phone shows no host load (V0.99 (3)) and has no
- *  rail; its load sheet's card lists the same threads. One thread: a press opens it. Several: a menu of them, each with
- *  its use. V0.hover-cards: hover or focus shows the threads as a card. Null when none is counted. */
-function RailUndeclared({ h }: { h: HostLoad }) {
-  const nav = useUnd();
-  const hv = useHover(".rail");
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const r = railUndeclared(h, nav.lookup, nav.now());
-  if (!r) return null;
-  return (
-    <>
-      <button
-        type="button"
-        class="rund"
-        aria-label={r.aria}
-        aria-haspopup={r.only ? undefined : "menu"}
-        {...hv.bind}
-        onClick={(e) => {
-          hv.close();
-          if (r.only) return nav.openThread(r.only);
-          const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          setAt({ x: b.right + 6, y: b.top });
-        }}
-      >
-        <UndIcon size={9} />
-        {r.count}
-      </button>
-      {hv.at && !at && (
-        <HoverCard at={hv.at}>
-          <CardView c={r.card} />
-        </HoverCard>
-      )}
-      {at && <ContextMenu x={at.x} y={at.y} items={r.entries.map((x) => ({ id: x.id, label: x.label }))} onPick={(it) => (setAt(null), nav.openThread(it.id))} onClose={() => setAt(null)} />}
-    </>
-  );
-}
-
-/** The rail's count under a host's meters (desktop: the phone has no rail and shows SheetLeftovers in its load sheet).
- *  A press opens Settings → Hosts → a host, where each one has End and Keep; hover or focus shows them as a card
- *  (V0.hover-cards). Null without any. */
-function RailLeftovers({ h }: { h: HostLoad }) {
-  const nav = useUnd();
-  const hv = useHover(".rail");
-  const r = hostLeftovers(h);
-  if (!r) return null;
-  return (
-    <>
-      <button type="button" class="rlft" aria-label={`${h.host}: ${r.text}. Show them`} {...hv.bind} onClick={() => (hv.close(), nav.openSettings({ page: "hosts", sub: h.host, focus: "leftovers" }) /* V0.settings-ia: on the host's page */)}>
-        {r.count} left
-      </button>
-      {hv.at && (
-        <HoverCard at={hv.at}>
-          <CardView c={r.card} />
-        </HoverCard>
-      )}
-    </>
-  );
-}
-
-/** The phone's load sheet: the same card as the rail's hover card, as text (no hover on a phone), and the same way to
- *  the host's page as a press on the rail's count (V0.settings-ia). */
-function SheetLeftovers({ h }: { h: HostLoad }) {
-  const nav = useUnd();
-  const r = hostLeftovers(h);
-  if (!r) return null;
-  return (
-    <li class="lft">
-      <CardView c={r.card} />
-      <button type="button" class="btn lftgo" onClick={() => nav.openSettings({ page: "hosts", sub: h.host, focus: "leftovers" })}>
-        End or keep them
-      </button>
-    </li>
   );
 }

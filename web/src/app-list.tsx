@@ -1,4 +1,4 @@
-// The desktop's thread list: shown or hidden (V0.40), its sections opening, closing by themselves and jumped to, the
+// The desktop's thread list: shown or hidden (V0.40), its sections opening/closing consistently and jumped to, the
 // open row kept in view, and sending in the open thread. A hook of the App in app.tsx; it takes and returns plain
 // objects.
 
@@ -13,13 +13,12 @@ import { markListFilter } from "./still-list-ui.ts";
 import { cutSection } from "./selection.ts";
 import { isOpen } from "./inbox.tsx";
 import { listPref, listShown, setListPref } from "./prefs.ts";
-import { AUTO_HIDE_MS, AUTO_HIDE_SECTIONS, hideClocks, hideStep, type HideAt } from "./inbox-autohide.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import { type SendArgs } from "./composer.tsx";
 
-export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | "route" | "setLastOpen" | "sel" | "setZone" | "sectionOpen" | "setSectionOpen" | "setExpanded" | "phone" | "cmds" | "limits" | "listed" | "rows" | "sec" | "guest" | "order"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
-  const { store, route, setLastOpen, sel, setZone, sectionOpen, setSectionOpen, setExpanded, phone, cmds, limits, listed, rows, sec, guest, order, openThread } = c;
+export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | "route" | "setLastOpen" | "sel" | "setZone" | "setSectionOpen" | "setExpanded" | "cmds" | "limits" | "listed" | "rows" | "sec" | "guest" | "order"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
+  const { store, route, setLastOpen, sel, setZone, setSectionOpen, setExpanded, cmds, limits, listed, rows, sec, guest, order, openThread } = c;
   // ---- the thread list (V0.40): hideable, hidden by default in a narrow window ----
   const [listPrefState, setListPrefState] = useState<boolean | null>(() => listPref());
   const [winW, setWinW] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1440));
@@ -34,49 +33,15 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     setListPref(!listOn);
   };
 
-  // V0.48, V0.196: Snoozed and Settled opened from their header close again after 10 s, on both fronts, unless the
-  // current thread is in them. V0.phone-no-guest: the phone has no current thread on the list (V0.109 (5)), so there a
-  // section never waits for one.
-  const [hideAt, setHideAt] = useState<HideAt>({});
-  const [ahTick, setAhTick] = useState(0);
-  const activeForHide: SectionKey | null = !phone && sel && store.threads[sel] ? sectionOf(store.threads[sel]) : null;
-  const setHide = (k: SectionKey, at: number | null) =>
-    setHideAt((h) => {
-      const next = { ...h };
-      if (at === null) delete next[k];
-      else next[k] = at;
-      return next;
-    });
-  useEffect(() => {
-    const r = hideStep({ at: hideAt, open: (k) => isOpen(k, sectionOpen), active: activeForHide }, Date.now());
-    if (r.close.length) {
-      setSectionOpen((o) => ({ ...o, ...Object.fromEntries(r.close.map((k) => [k, false])) }));
-      for (const k of r.close) setHide(k, null);
-      return;
-    }
-    if (r.wait === null) return;
-    const t = setTimeout(() => setAhTick((x) => x + 1), r.wait + 20);
-    return () => clearTimeout(t);
-  }, [hideAt, sectionOpen, activeForHide, ahTick, setSectionOpen]);
-  /** A header's click or tap. */
+  /** V0.ux-inbox-vocabulary-queue: toggling a section header or jumping from the Rail/lens uses the same persistent fold state (no auto-hide timer). */
   const toggleSection = (k: SectionKey) => {
-    const opening = !isOpen(k, sectionOpen);
     markListFilter(); // V0.list-motion (7): a fold changes what is shown, as a filter does
-    if (AUTO_HIDE_SECTIONS.includes(k)) setHide(k, opening ? Date.now() + AUTO_HIDE_MS : null);
     setSectionOpen((o) => ({ ...o, [k]: !isOpen(k, o) }));
   };
-  /** V0.186: the owner named this section in the rail or the strip: it opens and stays open (V0.48). */
   const nameSection = (k: SectionKey) => {
-    setHide(k, null);
     markListFilter();
     setSectionOpen((o) => ({ ...o, [k]: true }));
   };
-  /** Using a section restarts its time (at most a few times a second). */
-  const sectionUsed = (k: SectionKey) => {
-    const at = hideAt[k];
-    if (at !== undefined && at - Date.now() < AUTO_HIDE_MS - 500) setHide(k, Date.now() + AUTO_HIDE_MS);
-  };
-  const hideShown = hideClocks(hideAt, activeForHide);
 
   const jump = (k: SectionKey) => {
     if (!sec[k].length) return; // an empty section is not a place to go
@@ -116,5 +81,5 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
   const send = async (args: SendArgs): Promise<boolean> => (openId ? cmds.send(openId, args) : false);
 
 
-  return { winW, listOn, toggleList, hideAt, toggleSection, nameSection, sectionUsed, hideShown, jump, send };
+  return { winW, listOn, toggleList, toggleSection, nameSection, jump, send };
 }

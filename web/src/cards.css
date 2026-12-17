@@ -263,7 +263,7 @@ html.list-resizing iframe{pointer-events:none}
 /* SPEC 0.5 V0.80: the machine load in the rail, and a working thread's CPU in its row; colour only when hot. */
 .rail .rld{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px;font:var(--t-micro);font-weight:400;font-family:var(--mono);color:var(--ink-muted)}
 .rail .rld+.railx,.rail .rld+.foot{margin-top:8px}
-:is(.rail,.m-load,.m-lsheet) .rldr{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default;max-width:100%}
+:is(.rail,.m-load,.m-lsheet) .rldr{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:100%}
 .rail .rldr small{font:var(--t-readout);color:var(--ink-muted)}
 /* V0.99: the load as a ring (share of the cores, coloured by level) with the figure inside. */
 .rail .rldr small.rlds{white-space:nowrap}
@@ -300,12 +300,6 @@ html.list-resizing iframe{pointer-events:none}
 /* SPEC U15: the question card's footer: progress and one button that says what it does */
 .ask .askf{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px}
 .ask .askf .askp{margin-right:auto;font:var(--t-meta);color:var(--ink-muted)}
-
-/* SPEC 0.5 V0.48, V0.196: the clock that runs down to Snoozed or Settled closing by itself, on both fronts */
-.ahc{flex:none;width:12px;height:12px;border-radius:50%;margin-left:6px;background:conic-gradient(var(--ink-faint) var(--p, 100%), transparent 0);animation:ahc var(--ah, 10s) linear forwards;opacity:.8}
-@property --p{syntax:"<percentage>";inherits:false;initial-value:100%}
-@keyframes ahc{from{--p:100%}to{--p:0%}}
-@media (prefers-reduced-motion: reduce){.ahc{animation:none}}
 
 /* V0.update-off-top: a running update's quiet mark (deploy-ui.tsx DeployMark): above the rail's connection foot on the
    desktop, beside the connection in the phone's inbox header (44 px there, touch). */

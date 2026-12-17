@@ -76,7 +76,7 @@ function MLoadSheet({ hosts, profiles, onClose }: { hosts: HostInfo[]; profiles:
   return (
     <MSheet onClose={onClose} label="Host load">
       <div class="m-shh">Host load</div>
-      <LoadSheetBody hosts={list} renderQuotas={(host) => <QuotaList profiles={profiles} host={host} />} />
+      <LoadSheetBody hosts={list} renderQuotas={(host) => <QuotaList profiles={profiles} host={host} />} onClose={onClose} />
     </MSheet>
   );
 }
