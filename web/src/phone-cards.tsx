@@ -10,7 +10,7 @@ import type { Decision, Thread } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
 import { approvalView } from "./approval-view.ts";
 import { prForEffect } from "./offers.ts";
-import { answerOf, back, goTo, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
+import { answerOf, back, cardHasProgress, goTo, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
 import { ADVANCE_MS, askCommit, stepLabel } from "./mobile.ts";
 import { EffectBody, ApprovalBody, RuleOffer } from "./decision-card.tsx";
 import type { RuleOfferText } from "./approval.ts";
@@ -47,6 +47,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
   const [clamped, setClamped] = useState(false);
   const [readAll, setReadAll] = useState(false);
   const otherRef = useRef<HTMLInputElement>(null);
+  const focusOtherRef = useRef(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [below, setBelow] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -73,8 +74,17 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
     const el = qRef.current;
     setClamped(!!el && el.scrollHeight > el.clientHeight + 2);
   }, [card.index, readAll, q?.question]);
+  // V0.no-interrupt-hardening: focus the Other field only when the owner explicitly taps "Other…", never on mount when
+  // returning to a thread whose card already had otherOpen: true (which would pop the virtual keyboard unasked).
   useEffect(() => {
-    if (card.otherOpen) otherRef.current?.focus();
+    if (!card.otherOpen) {
+      focusOtherRef.current = false;
+      return;
+    }
+    if (focusOtherRef.current && otherRef.current) {
+      focusOtherRef.current = false;
+      otherRef.current.focus();
+    }
   }, [card.otherOpen, card.index]);
   if (!q) return null;
   const step = stepLabel(card.index, qs.length);
@@ -110,7 +120,7 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
 
   return (
     <>
-      <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")}>
+      <Card as="div" tone="beam" elevation="float" class={cx("m-ask", collapsed && "collapsed")} data-fyr-busy={!collapsed || cardHasProgress(card) ? "" : undefined}>
         <CardHead collapsed={collapsed} onCollapse={onCollapse} onCancel={onCancel} cancelDisabled={busy}>
           <b>{step.text}</b>
           {step.dots && qs.length > 1 && (
@@ -159,7 +169,17 @@ export function MAsk({ d, card, onCard, collapsed, onCollapse, submit, cancel }:
                   </button>
                 );
               })}
-              <button type="button" class={cx("ui-opt m-op", q.multiSelect && "multi", otherOn && "on")} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={otherOn} onClick={() => onCard((cs) => chooseOther(cs, d))}>
+              <button
+                type="button"
+                class={cx("ui-opt m-op", q.multiSelect && "multi", otherOn && "on")}
+                role={q.multiSelect ? "checkbox" : "radio"}
+                aria-checked={otherOn}
+                onClick={() => {
+                  onCard((cs) => chooseOther(cs, d));
+                  if (otherRef.current) otherRef.current.focus();
+                  else focusOtherRef.current = true;
+                }}
+              >
                 <i class="mk" />
                 <span class="ot">
                   <span class="a">Other…</span>
@@ -252,7 +272,7 @@ export function MAllow({ d, t, host, collapsed, onCollapse, commit, onRefresh, o
     else setChg(change ? null : { id: d.id, text: "" });
   };
   return (
-    <Card as="div" tone="beam" elevation="float" class={cx("m-ask dcard", collapsed && "collapsed")}>
+    <Card as="div" tone="beam" elevation="float" class={cx("m-ask dcard", collapsed && "collapsed")} data-fyr-busy={change ? "" : undefined}>
       <CardHead collapsed={collapsed} onCollapse={onCollapse}>
         <DecisionHead text={decisionHead(v, pr)} />
       </CardHead>

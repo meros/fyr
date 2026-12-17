@@ -2,8 +2,10 @@
 // the hosts context, new threads, the restart and the theme. A hook of the App in app.tsx; it takes and returns plain
 // objects.
 
-import { useMemo, useRef, useState } from "preact/hooks";
-import { useLatest } from "./latest.ts";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLatest, useLive } from "./latest.ts";
+import { lastKeyAt } from "./activity.ts";
+import { moveOnAfterAnswer } from "./no-interrupt.ts";
 import {
   setProjectOrder,
   bannerDeploy,
@@ -25,8 +27,14 @@ import type { useNavHistory } from "./app-history.tsx";
 import { type ProjectPatch } from "./project-editor.tsx";
 import type { Project } from "./types.ts";
 
-export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "setDialog" | "setTheme" | "phone" | "phoneRef" | "cmds" | "now" | "openSettings" | "openPicker" | "filterId" | "filterOn" | "confirmHost"> & Pick<ReturnType<typeof useThreadActions>, "openThread"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
-  const { api, setStore, fullStore, hostOfId, store, threadsRef, setDialog, setTheme, phone, phoneRef, cmds, now, openSettings, openPicker, filterId, filterOn, confirmHost, openThread, navGo, navRef, navReplace } = c;
+export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "view" | "dialog" | "setDialog" | "setTheme" | "phone" | "phoneRef" | "cmds" | "now" | "openSettings" | "openPicker" | "filterId" | "filterOn" | "confirmHost"> & Pick<ReturnType<typeof useThreadActions>, "openThread"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
+  const { api, setStore, fullStore, hostOfId, store, threadsRef, view, dialog, setDialog, setTheme, phone, phoneRef, cmds, now, openSettings, openPicker, filterId, filterOn, confirmHost, openThread, navGo, navRef, navReplace } = c;
+  const viewRef = useLive(view);
+  const dialogRef = useLive(dialog);
+  const openThreadRef = useLive(openThread);
+  const navReplaceRef = useLive(navReplace);
+  const unmountedRef = useRef(false);
+  const openTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   // ---- projects (V0.23) ----
   const projectCommand = async (action: string, args: Record<string, unknown>, threadId?: string): Promise<string | null> => {
     // A project command goes to the project's host, a thread's to the thread's (decision 0031).
@@ -169,16 +177,33 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
   const folderPickRef = useRef(folderPick);
   folderPickRef.current = folderPick;
   const closeFolderPick = (path: string | null) => {
-    folderPickRef.current?.resolve(path);
+    const cur = folderPickRef.current;
+    folderPickRef.current = null;
+    cur?.resolve(path);
     setFolderPick(null);
   };
   const folderPicker: FolderPick = {
     pick: (o = {}) =>
       new Promise((resolve) => {
-        folderPickRef.current?.resolve(null);
-        setFolderPick({ ...o, at: Date.now(), resolve });
+        const prev = folderPickRef.current;
+        folderPickRef.current = null;
+        prev?.resolve(null);
+        const next = { ...o, at: Date.now(), resolve };
+        folderPickRef.current = next;
+        setFolderPick(next);
       }),
   };
+  useEffect(
+    () => () => {
+      unmountedRef.current = true;
+      for (const t of openTimersRef.current) clearTimeout(t);
+      openTimersRef.current.clear();
+      const cur = folderPickRef.current;
+      folderPickRef.current = null;
+      cur?.resolve(null);
+    },
+    [],
+  );
   // V0.132: the picker reads the folders of the host it was opened for; an offline host says so, and no other host's
   // folders stand in.
   // Slice 2b: by install id (V0.207: Settings may name a hidden host); a picker opened for no host says so.
@@ -251,18 +276,35 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     // V0.132: the host the form names (slice 2b: it always names one, else nothing starts); else the project's.
     const on = a.host ?? (a.projectId ? recordOf(store.projects, a.projectId)?.hostId : undefined);
     if (!on) return "Pick the host the thread starts on";
+    const at = Date.now();
+    const startPhone = phoneRef.current;
+    const startViewId = viewRef.current?.id ?? null;
     const r = await api.command(on, "thread.create", undefined, args);
+    if (unmountedRef.current) return null;
     if (!r.ok) return r.error ?? "Could not start the thread";
-    setDialog(null);
+    if (!phoneRef.current && dialogRef.current === "new") setDialog(null);
     if (r.threadId) {
       const id = r.threadId;
-      // The upsert may arrive after the reply; open once it is there.
+      // V0.no-interrupt-hardening: the upsert may arrive after the reply; open once it is there, unless the owner
+      // navigated or interacted meanwhile.
       const tryOpen = (n: number) => {
+        if (unmountedRef.current) return;
+        const stillOpen =
+          phoneRef.current === startPhone &&
+          (phoneRef.current
+            ? navRef.current.screen.name === "new" && navRef.current.sheet === null
+            : (viewRef.current?.id ?? null) === startViewId && (dialogRef.current === null || dialogRef.current === "new"));
+        if (!moveOnAfterAnswer({ stillOpen, keyAfter: lastKeyAt() > at })) return;
         if (threadsRef.current[id] || n > 20) {
-          if (phoneRef.current) navReplace({ screen: { name: "thread", id }, sheet: null });
-          else openThread(id);
+          if (phoneRef.current) navReplaceRef.current({ screen: { name: "thread", id }, sheet: null });
+          else openThreadRef.current(id);
+          return;
         }
-        else setTimeout(() => tryOpen(n + 1), 100);
+        const t = setTimeout(() => {
+          openTimersRef.current.delete(t);
+          tryOpen(n + 1);
+        }, 100);
+        openTimersRef.current.add(t);
       };
       tryOpen(0);
     }

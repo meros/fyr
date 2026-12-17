@@ -3,6 +3,7 @@
 // takes and returns plain objects.
 
 import { useRef } from "preact/hooks";
+import { useLive } from "./latest.ts";
 import type { Thread } from "./types.ts";
 import {
   bulkSettle,
@@ -41,10 +42,16 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
     setTracker((tr) => closeView(tr));
   };
 
+  const selRef = useLive(sel);
+  const viewRef = useLive(view);
+  const zoneRef = useLive(zone);
+  const orderRef = useLive(order);
+  const walkRowsRef = useLive(walkRows);
+
   /** V0.status-home: the owner closes the open thread (a second Esc, a click on the list's empty space): no row stays
    *  marked, the thread pane shows the status screen, and a reload lands there too. */
   const closeThread = () => {
-    if (!view) return;
+    if (!viewRef.current) return;
     closePeek();
     setLastOpen(null);
     setZone("list");
@@ -56,18 +63,17 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
 
   /** V0.settle-leaves, V0.app-shell-tidy: threads that left the list (settled, archived, snoozed) are let go, from the
    *  list and from the thread pane alike: the next row opens (a peek stays a peek, the focus stays where it was), else
-   *  the status screen. It runs once the host took the command (`leaveAfterHost`) and reads the marked row then, so an
-   *  owner who moved on meanwhile stays where they went. The order is the one the owner saw when acting. The phone
-   *  leaves through Back (U8, leaveOpenThread), so this is the desktop's. */
-  const selRef = useRef(sel);
-  selRef.current = sel;
+   *  the status screen. It runs once the host took the command (`leaveAfterHost`) and reads live refs then, so an
+   *  owner who moved on meanwhile stays where they went. The phone leaves through Back (U8, leaveOpenThread), so this
+   *  is the desktop's. */
   const leaveGone = (ids: string[]) => {
     if (phoneRef.current) return;
-    const to = afterSettle(order, selRef.current, ids, walkRows);
+    const to = afterSettle(orderRef.current, selRef.current, ids, walkRowsRef.current);
     if (to === "stay") return;
-    if (to === "home") return view ? closeThread() : setLastOpen(null);
-    const z = zone;
-    if (view) openThread(to, view.mode);
+    const v = viewRef.current;
+    if (to === "home") return v ? closeThread() : setLastOpen(null);
+    const z = zoneRef.current;
+    if (v) openThread(to, v.mode);
     else setLastOpen(to);
     setZone(z);
   };

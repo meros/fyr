@@ -287,6 +287,7 @@ function createHttpApi(): Api {
   let backoff = 500;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
+  let loadSeq = 0;
   let connState: Conn = "connecting";
   /** When the stream last said anything (a frame or a ping), or opened; the watchdog reads it. */
   let lastHeard = 0;
@@ -313,18 +314,27 @@ function createHttpApi(): Api {
   };
 
   /** The front's state, then every host's own, in parallel: the snapshot the store reads, one state per host
-   *  (hostfeed.snapshotOf). A host whose state cannot be read is listed and has no records. */
-  const loadAll = async (): Promise<Snapshot> => {
+   *  (hostfeed.snapshotOf). A host whose state cannot be read is listed and has no records. Returns null if a newer
+   *  connection (`generation`) or newer snapshot load (`loadSeq`) superseded this one while in flight. */
+  const loadAll = async (gen: number): Promise<Snapshot | null> => {
+    const seq = ++loadSeq;
+    const current = () => gen === generation && seq === loadSeq;
     const r = await request(frontPath("/state"));
     if (!r.ok) {
       if (r.status === 401) void reloadIfSignedOut(probeState); // V0.157: a revoked device lands on the signed-out page
       throw new Error(`state ${r.status}`);
     }
+    if (!current()) return null;
     const f = decodeFront(r.json);
     front = f;
     // V0.api-http-only: which threads to read follows from the device's copy; sync.ts decides and keeps it.
-    const gen = generation;
-    return syncHosts(f, syncReads, { current: () => gen === generation, progress: (snap) => handlers?.state(snap) });
+    const dto = await syncHosts(f, syncReads, {
+      current,
+      progress: (snap) => {
+        if (current()) handlers?.state(snap);
+      },
+    });
+    return current() ? dto : null;
   };
 
   /** The two reads the sync makes of a host (sync.ts). */
@@ -338,10 +348,18 @@ function createHttpApi(): Api {
 
   const reload = async (gen: number) => {
     try {
-      const dto = await loadAll();
-      if (gen === generation) handlers?.state(dto);
+      const dto = await loadAll(gen);
+      if (!dto || gen !== generation) return;
+      if (checkBuild(dto.buildId)) return;
+      handlers?.state(dto);
+      // If a `hosts` frame superseded `hello`'s loadAll while still connecting, finish promoting to live.
+      if (connState === "connecting") {
+        backoff = 500;
+        setConnState("live");
+      }
     } catch {
-      /* the next hello or frame tries again */
+      if (gen === generation && connState === "connecting") retry();
+      /* otherwise the next hello or frame tries again */
     }
   };
 
@@ -356,7 +374,8 @@ function createHttpApi(): Api {
       if (gen === generation) lastHeard = Date.now();
     });
     const frame = <T,>(m: Event): T | null => {
-      if (gen === generation) lastHeard = Date.now();
+      if (gen !== generation) return null;
+      lastHeard = Date.now();
       try {
         return JSON.parse((m as MessageEvent).data) as T;
       } catch {
@@ -365,11 +384,12 @@ function createHttpApi(): Api {
     };
     // Subscribe first, then fetch the snapshots (so nothing is lost between them).
     es.addEventListener("hello", async (m) => {
+      if (gen !== generation) return;
       const hello = frame<{ now?: string; buildId?: string }>(m) ?? {};
       if (checkBuild(hello.buildId)) return;
       try {
-        const dto = await loadAll();
-        if (gen !== generation) return;
+        const dto = await loadAll(gen);
+        if (!dto || gen !== generation) return;
         if (checkBuild(dto.buildId)) return;
         backoff = 500;
         h.state(dto);
@@ -397,14 +417,17 @@ function createHttpApi(): Api {
       if (raw && host) h.groupProviders?.(host.id, decodeGroupProviders(raw.groupProviders));
     });
     es.addEventListener("hosts", (m) => {
-      const hs = decodeHosts(frame<{ hosts?: unknown }>(m)?.hosts);
+      const raw = frame<{ hosts?: unknown }>(m);
+      if (!raw) return;
+      const hs = decodeHosts(raw.hosts);
       const changed = reachabilityChanged(hostsNow(), hs);
       if (front) front = { ...front, hosts: hs };
       h.hosts?.(hs);
       if (changed) void reload(gen); // a host went away or came back: its threads' stamps and records
     });
     es.addEventListener("hostMarks", (m) => {
-      h.hostMarks?.(decodeHostMarks(frame<{ marks?: unknown }>(m)?.marks));
+      const raw = frame<{ marks?: unknown }>(m);
+      if (raw) h.hostMarks?.(decodeHostMarks(raw.marks));
     });
     es.addEventListener("stall", (m) => {
       const s = frame<{ host?: string }>(m);
@@ -446,6 +469,7 @@ function createHttpApi(): Api {
   };
 
   const retry = () => {
+    generation++; // invalidate any in-flight hello/reload snapshot for the closed stream
     es?.close();
     es = null;
     setConnState("offline");
@@ -479,6 +503,7 @@ function createHttpApi(): Api {
   };
 
   const closeStream = () => {
+    generation++; // invalidate any in-flight hello/reload snapshot for the closed stream
     es?.close();
     es = null;
     if (timer) clearTimeout(timer);
@@ -595,8 +620,7 @@ function createHttpApi(): Api {
     },
     stop() {
       handlers = null;
-      generation++; // what a stream or a snapshot still in flight brings is stale
-      closeStream();
+      closeStream(); // increments generation so any stream or snapshot in flight is stale
       if (typeof window !== "undefined") {
         window.removeEventListener("pagehide", onPageHide);
         window.removeEventListener("pageshow", onPageShow);

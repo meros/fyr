@@ -14,11 +14,14 @@ export function cardTakesKeys(shownAt: number | null, now: number): boolean {
 /** (4) How long after the owner's last key the page counts as being typed in. */
 export const TYPING_QUIET_MS = 10_000;
 
-/** (4) A reload for a new build waits while the owner is busy: a dialog or sheet is open, a field they are in holds
- *  text, or they typed in the last TYPING_QUIET_MS. A hidden page is never busy. */
+/** (4) A reload for a new build waits while the owner is busy: a dialog, phone form/settings screen or active
+ *  decision card is open, a field they are in holds text, or they interacted in the last TYPING_QUIET_MS.
+ *  V0.no-interrupt-hardening: switching tabs or apps (`hidden: true`) still defers while a form, dialog, decision
+ *  card or unsaved field text is open; only an otherwise idle hidden page reloads at once. */
 export function ownerBusy(s: { hidden: boolean; dialogOpen: boolean; fieldText: string | null; lastKeyAt: number; now: number }): boolean {
+  if (s.dialogOpen || !!s.fieldText?.trim()) return true;
   if (s.hidden) return false;
-  return s.dialogOpen || !!s.fieldText?.trim() || s.now - s.lastKeyAt < TYPING_QUIET_MS;
+  return s.now - s.lastKeyAt < TYPING_QUIET_MS;
 }
 
 /** V0.no-interrupt-rest (1): the tab a thread shows when nobody picked one: a live view that was there when the thread opened makes it

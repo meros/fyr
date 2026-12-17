@@ -16,7 +16,9 @@ import { decisionDone, decisionSensitive } from "./sensitive.ts";
 import { threadPrs } from "./offers.ts";
 import { mergeMethod } from "./pr.ts";
 import { lastKeyAt } from "./activity.ts";
-import { moveOnAfterAnswer } from "./no-interrupt.ts";import { decisionGitHubMerge } from "./workflow-scope.ts";
+import { useLive } from "./latest.ts";
+import { moveOnAfterAnswer } from "./no-interrupt.ts";
+import { decisionGitHubMerge } from "./workflow-scope.ts";
 
 
 export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "setInText" | "sec" | "gatedRef" | "viewThread">) {
@@ -84,8 +86,17 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
  *  arrival bar, and its composer is the answer field of an open question (the phone's card has its own field). */
 export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds" | "view" | "cards" | "setCards" | "store" | "sel" | "sec" | "setArrival" | "mergeHost" | "threadsRef"> & Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
   const { api, cmds, view, cards, setCards, store, sel, sec, setArrival, mergeHost, threadsRef, decision, card, openThread } = c;
-  const viewRef = useRef(view);
-  viewRef.current = view;
+  const viewRef = useLive(view);
+  const secRef = useLive(sec);
+  const selRef = useLive(sel);
+  const openThreadRef = useLive(openThread);
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    [],
+  );
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const guard = useRef(createKeyGuard(setBusyIds)).current;
   const submit = (d: Decision): Promise<boolean> =>
@@ -148,12 +159,12 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
 
   /** Opens the next (or previous) thread that needs the owner; returns its id. */
   const nextNeeding = (dir: 1 | -1, from?: string | null): string | undefined => {
-    const list = sec.needs.map((t) => t.id).filter((id) => id !== from);
+    const list = secRef.current.needs.map((t) => t.id).filter((id) => id !== from);
     if (!list.length) return;
-    const cur = from ?? sel;
+    const cur = from ?? selRef.current;
     const i = cur ? list.indexOf(cur) : -1;
     const j = i < 0 ? (dir === 1 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
-    openThread(list[j], "open");
+    openThreadRef.current(list[j], "open");
     return list[j];
   };
 
@@ -166,11 +177,12 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
     void answerThenNext(
       () => submit(d),
       () => {
-        // V0.no-interrupt-rest (3): the host's yes can come late. An owner who has opened another thread or pressed a key
-        // since is left where they are.
+        if (!mountedRef.current) return;
+        // V0.no-interrupt-rest (3): the host's yes can come late. An owner who has opened another thread or interacted
+        // since is left where they are. Read live refs after await.
         if (!moveOnAfterAnswer({ stillOpen: viewRef.current?.id === id, keyAfter: lastKeyAt() > at })) return;
         const to = nextNeeding(1, id);
-        if (to) setArrival(arrive(from, to, sec.needs.map((t) => t.id)));
+        if (to) setArrival(arrive(from, to, secRef.current.needs.map((t) => t.id)));
       },
     );
   };

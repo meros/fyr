@@ -73,7 +73,7 @@ export function MNew(p: PhoneProps) {
   };
 
   return (
-    <div class="m-screen m-new">
+    <div class="m-screen m-new" data-fyr-busy="">
       <MHeader onBack={() => void close()} title="New thread" close />
       <div class="m-nbody" onDrop={att.onDrop} onDragOver={att.onDragOver}>
         {/* V0.new-thread-where-first: Host then Project above the prompt, as on the desktop */}
