@@ -62,35 +62,58 @@ export function pushEnv(): PushEnv {
   };
 }
 
-function watchWaiting(reg: ServiceWorkerRegistration) {
+function watchWaiting(reg: ServiceWorkerRegistration): () => void {
   if (reg.waiting && navigator.serviceWorker.controller) waiting = reg.waiting;
-  reg.addEventListener("updatefound", () => {
-    const w = reg.installing;
-    w?.addEventListener("statechange", () => {
-      if (w.state === "installed" && navigator.serviceWorker.controller) waiting = w;
-    });
-  });
+  let installing: ServiceWorker | null = null;
+  const onStateChange = () => {
+    if (installing?.state === "installed" && navigator.serviceWorker.controller) waiting = installing;
+  };
+  const onUpdateFound = () => {
+    installing?.removeEventListener("statechange", onStateChange);
+    installing = reg.installing;
+    installing?.addEventListener("statechange", onStateChange);
+  };
+  reg.addEventListener("updatefound", onUpdateFound);
+  return () => {
+    reg.removeEventListener("updatefound", onUpdateFound);
+    installing?.removeEventListener("statechange", onStateChange);
+    installing = null;
+  };
 }
 
-/** Register /sw.js; a waiting new worker takes over on the next navigation. */
-export function registerServiceWorker(onOpen: (threadId: string) => void): void {
+/** Register /sw.js; a waiting new worker takes over on the next navigation. Returns a cleanup that removes its listeners. */
+export function registerServiceWorker(onOpen: (threadId: string) => void): () => void {
   // decision 0038: the app's window has no worker; the app opens a clicked thread with /?open=. V0.desktop-chromium: the
   // Linux app's Chromium window says so in its user agent, which holds from the first request, before its bridge exists.
-  if (nativePush() || isDesktopApp(navigator.userAgent)) return;
-  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
-  navigator.serviceWorker.addEventListener("message", (e: MessageEvent) => {
+  if (nativePush() || isDesktopApp(navigator.userAgent)) return () => {};
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return () => {};
+  let disposed = false;
+  let pageHideAdded = false;
+  let stopWaiting: (() => void) | null = null;
+  const onMessage = (e: MessageEvent) => {
     if (e.data?.type === "open" && typeof e.data.threadId === "string") onOpen(e.data.threadId);
-  });
+  };
+  const onPageHide = () => waiting?.postMessage({ type: "skipWaiting" });
+  navigator.serviceWorker.addEventListener("message", onMessage);
   navigator.serviceWorker
     .register("/sw.js", { scope: "/" })
     .then((reg) => {
-      watchWaiting(reg);
+      if (disposed) return;
+      stopWaiting = watchWaiting(reg);
       // The next navigation (reload, link, closing the tab) gets the new worker.
-      window.addEventListener("pagehide", () => waiting?.postMessage({ type: "skipWaiting" }));
+      window.addEventListener("pagehide", onPageHide);
+      pageHideAdded = true;
     })
     .catch(() => {
       /* no offline shell; the app works without it */
     });
+  return () => {
+    disposed = true;
+    navigator.serviceWorker.removeEventListener("message", onMessage);
+    if (pageHideAdded) window.removeEventListener("pagehide", onPageHide);
+    stopWaiting?.();
+    stopWaiting = null;
+  };
 }
 
 /** Reload for a new build (the buildId rule), once the owner is not busy with the page (V0.no-interrupt (4)): a
@@ -259,17 +282,23 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferred: BeforeInstallPromptEvent | null = null;
 
-/** Calls `onChange(true)` when the browser offers an install, `onChange(false)` once installed. */
-export function watchInstall(onChange: (canInstall: boolean) => void): void {
-  window.addEventListener("beforeinstallprompt", (e) => {
+/** Calls `onChange(true)` when the browser offers an install, `onChange(false)` once installed. Returns a cleanup. */
+export function watchInstall(onChange: (canInstall: boolean) => void): () => void {
+  const onPrompt = (e: Event) => {
     e.preventDefault();
     deferred = e as BeforeInstallPromptEvent;
     onChange(!isStandalone());
-  });
-  window.addEventListener("appinstalled", () => {
+  };
+  const onInstalled = () => {
     deferred = null;
     onChange(false);
-  });
+  };
+  window.addEventListener("beforeinstallprompt", onPrompt);
+  window.addEventListener("appinstalled", onInstalled);
+  return () => {
+    window.removeEventListener("beforeinstallprompt", onPrompt);
+    window.removeEventListener("appinstalled", onInstalled);
+  };
 }
 
 export async function promptInstall(): Promise<boolean> {

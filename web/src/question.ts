@@ -275,6 +275,11 @@ export async function answerThenNext(answer: () => Promise<boolean>, next: () =>
   if (await answer()) next();
 }
 
+/** V0.no-interrupt-hardening: whether the owner has begun answering the card (in-memory state that a reload would lose). */
+export function cardHasProgress(cs: CardState): boolean {
+  return cs.index > 0 || cs.otherOpen || cs.picks.some((p) => p.length > 0) || cs.other.some((o) => o !== null) || cs.skipped.some(Boolean);
+}
+
 /** V0.app-shell-tidy: the one way both fronts change a card: `fn` gets the card as it is now (not as the last render
  *  saw it), so two changes in one tick (a pick, then the phone's timed step on) both land. A card that is not there
  *  (the decision closed meanwhile) stays absent. */

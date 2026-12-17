@@ -206,7 +206,7 @@ export function DecisionCard(p: CardProps) {
     else setChg(change ? null : { id: d.id, text: "" });
   };
   return (
-    <Card as="div" tone="beam" elevation="float" class="ask dcard" aria-label={decisionHead(v, p.pr)} {...cardKeys(choices, choose)}>
+    <Card as="div" tone="beam" elevation="float" class="ask dcard" aria-label={decisionHead(v, p.pr)} data-fyr-busy={change ? "" : undefined} {...cardKeys(choices, choose)}>
       <CardHeader raw class="ah">
         <StateIcon state="asking" size={14} />
         <DecisionHead text={decisionHead(v, p.pr)} />
@@ -299,7 +299,7 @@ function AskCard(p: CardProps & { card: CardState }) {
   };
   const primaryAct = st.act === "submit" || st.act === "cancel";
   return (
-    <Card as="div" tone="beam" elevation="float" class="ask">
+    <Card as="div" tone="beam" elevation="float" class="ask" data-fyr-busy="">
       <CardHeader raw class="ah">
         <StateIcon state="asking" size={14} />
         {qs.length > 1 ? (

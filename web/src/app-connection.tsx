@@ -65,7 +65,8 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   }, [skin]);
 
   useEffect(() => {
-    registerServiceWorker((id) => {
+    let alive = true;
+    const stopSw = registerServiceWorker((id) => {
       rememberOpen(sessionStore(), id);
       setPendingOpen(id);
     });
@@ -75,13 +76,13 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       rememberOpen(sessionStore(), carried);
       setPendingOpen(carried);
     }
-    watchInstall((can) => setCanInstall(can));
+    const stopInstall = watchInstall((can) => setCanInstall(can));
     // Reconcile with the host at start and whenever the app comes back to the foreground.
-    void syncPushStatus(api).then(setPushSt);
+    void syncPushStatus(api).then((st) => alive && setPushSt(st));
     clearSummaryNotifications();
     const onVisible = () => {
       if (document.visibilityState === "visible") {
-        void syncPushStatus(api).then(setPushSt);
+        void syncPushStatus(api).then((st) => alive && setPushSt(st));
         clearSummaryNotifications();
       }
     };
@@ -92,25 +93,54 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     // V0.fast-thread-switch: a thread that just opened paints first (flush-pace.ts).
     let queue: ((s: Store) => Store)[] = [];
     let scheduled = false;
-    const flush = () => {
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    let flushRaf: number | null = null;
+    const cancelFlush = () => {
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      if (flushRaf !== null) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(flushRaf);
+        flushRaf = null;
+      }
       scheduled = false;
+    };
+    const flush = () => {
+      cancelFlush();
+      if (!alive) {
+        queue = [];
+        return;
+      }
       const fns = queue;
       queue = [];
       if (fns.length) workCount("flushes");
       if (fns.length) setStore((s) => fns.reduce((acc, f) => f(acc), s));
     };
     const plan = () => {
-      if (scheduled) return;
+      if (scheduled || !alive) return;
       scheduled = true;
-      if (isAway(document) || typeof requestAnimationFrame !== "function") return void setTimeout(flush, AWAY_FLUSH_MS);
-      requestAnimationFrame(frame);
+      if (isAway(document) || typeof requestAnimationFrame !== "function") {
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          flush();
+        }, AWAY_FLUSH_MS);
+        return;
+      }
+      flushRaf = requestAnimationFrame(frame);
     };
     /** A frame's flush, unless a thread opened since the last frame: this frame paints it, the next one flushes. */
     const frame = () => {
-      if (takeOpened()) return void requestAnimationFrame(frame);
+      flushRaf = null;
+      if (!alive) return;
+      if (takeOpened()) {
+        flushRaf = requestAnimationFrame(frame);
+        return;
+      }
       flush();
     };
     const batch = (fn: (s: Store) => Store) => {
+      if (!alive) return;
       queue.push(fn);
       plan();
     };
@@ -127,13 +157,13 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     let grace: ReturnType<typeof setTimeout> | undefined;
     if (api.cache)
       void cache.state().then((stored) => {
-        if (stored && !fromNetwork) (flush(), setStore((s) => applySnapshot(s, { ...stored, now: new Date().toISOString() }, Date.now())));
+        if (alive && stored && !fromNetwork) (flush(), setStore((s) => applySnapshot(s, { ...stored, now: new Date().toISOString() }, Date.now())));
       });
     api.start({
       state: (dto) => {
         fromNetwork = true;
         flush();
-        setStore((s) => applySnapshot(s, dto, Date.now()));
+        if (alive) setStore((s) => applySnapshot(s, dto, Date.now()));
       },
       thread: (t) => {
         clearThreadNotification(t.id, t.attention.state);
@@ -145,7 +175,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
         if (st) clearThreadNotification(p.id, st);
         batch((s) => {
           const r = applyThreadPatch(s, p);
-          if (r.needFull) queueMicrotask(() => void api.thread(p.host, p.id).then((t) => t && setStore((x) => upsertThread(x, t))));
+          if (r.needFull) queueMicrotask(() => void api.thread(p.host, p.id).then((t) => alive && t && setStore((x) => upsertThread(x, t))));
           return r.store;
         });
       },
@@ -172,6 +202,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
         else if (grace === undefined)
           grace = setTimeout(() => {
             grace = undefined;
+            if (!alive) return;
             shownLive = false;
             flush();
             setStore(showConn);
@@ -180,6 +211,11 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     });
     const iv = setInterval(() => setTick(Date.now()), 15_000);
     return () => {
+      alive = false;
+      stopSw();
+      stopInstall();
+      cancelFlush();
+      queue = [];
       clearInterval(iv);
       clearTimeout(grace);
       document.removeEventListener("visibilitychange", onVisible);

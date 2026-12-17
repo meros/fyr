@@ -266,7 +266,7 @@ export function PhoneApp(p: PhoneProps) {
           </div>
         </div>
       )}
-      {s.name === "settings" && <div class="m-screen m-settings">{p.settings?.(s.page ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) } : null, (title, end) => <MHeader onBack={p.nav.back} title={title} right={end} />)}</div>}
+      {s.name === "settings" && <div class="m-screen m-settings" data-fyr-busy="">{p.settings?.(s.page ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) } : null, (title, end) => <MHeader onBack={p.nav.back} title={title} right={end} />)}</div>}
       {bottomBar && <MBottomBar {...p} />}
       <MToast {...p} bottomBar={bottomBar} />
       {p.nav.at.sheet && <MSheets {...p} sheet={p.nav.at.sheet} t={sheetThread} />}
@@ -835,7 +835,7 @@ function MProject(p: PhoneProps & { id: string }) {
   const offline = p.store.connShown === "offline";
   return (
     <SetContext.Provider value={{ readOnly: offline, phone: true, saved: sv.mark }}>
-    <div class="m-screen m-project">
+    <div class="m-screen m-project" data-fyr-busy="">
       <MHeader onBack={p.nav.back} title={pr?.name ?? "Project"} right={<SavedMark shown={sv.shown} />} />
       {offline && <div class="m-ban">No connection to Fyr. Settings show what was last read and cannot be changed until it is back.</div>}
       <div class="m-nbody">

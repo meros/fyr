@@ -63,9 +63,11 @@ export function useStaticPage() {
 export function useViewportVars(on: boolean) {
   useEffect(() => {
     if (!on) return;
+    let active = true;
     const root = document.documentElement;
     const vv = window.visualViewport;
     const read = () => {
+      if (!active) return;
       const v = viewportVars({ innerHeight: window.innerHeight, vvHeight: vv?.height, vvOffsetTop: vv?.offsetTop });
       root.style.setProperty("--app-h", v.height);
       root.style.setProperty("--app-top", v.top);
@@ -74,12 +76,16 @@ export function useViewportVars(on: boolean) {
       const a = document.activeElement as HTMLElement | null;
       if (v.keyboard && a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")) requestAnimationFrame(() => a.scrollIntoView({ block: "nearest" }));
     };
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    const timers = new Set<ReturnType<typeof setTimeout>>();
     const onEvent = (e: Event) => {
       read();
       if (rereadLater(e.type, document.visibilityState)) {
         requestAnimationFrame(() => requestAnimationFrame(read));
-        timers.push(setTimeout(read, 350));
+        const id = setTimeout(() => {
+          timers.delete(id);
+          read();
+        }, 350);
+        timers.add(id);
       }
     };
     read();
@@ -87,10 +93,12 @@ export function useViewportVars(on: boolean) {
     for (const t of VIEWPORT_VV_EVENTS) vv?.addEventListener(t, onEvent);
     document.addEventListener("visibilitychange", onEvent);
     return () => {
+      active = false;
       for (const t of VIEWPORT_WINDOW_EVENTS) window.removeEventListener(t, onEvent);
       for (const t of VIEWPORT_VV_EVENTS) vv?.removeEventListener(t, onEvent);
       document.removeEventListener("visibilitychange", onEvent);
       timers.forEach(clearTimeout);
+      timers.clear();
       root.style.removeProperty("--app-h");
       root.style.removeProperty("--app-top");
       root.classList.remove("kb-open");

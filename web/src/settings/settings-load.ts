@@ -48,7 +48,18 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     return id;
   };
   const [slices, setSlices] = useState<Record<string, HostSlice>>({});
-  const patch = (host: string, part: Partial<HostSlice>) => setSlices((s) => ({ ...s, [host]: { ...(s[host] ?? EMPTY_SLICE), ...part } }));
+  const mounted = useRef(true);
+  const polling = useRef(new Set<string>());
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const patch = (host: string, part: Partial<HostSlice>) => {
+    if (!mounted.current) return;
+    setSlices((s) => ({ ...s, [host]: { ...(s[host] ?? EMPTY_SLICE), ...part } }));
+  };
   const seen = (host: string, r: { readAt?: string }) => patch(host, { readAt: r.readAt ?? null });
   /** One host's read; a part with no install id answers as a read that failed, and nothing is sent. */
   const readOf = <T,>(host: string, read: (id: HostId) => Promise<Result<T>>): Promise<Result<T>> => {
@@ -63,6 +74,7 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
 
   const loadProviders = async (host: string) => {
     const [l, f] = await Promise.all([readOf(host, (id) => api.providers(id)), readOf(host, (id) => api.providersFound(id))]);
+    if (!mounted.current) return;
     if (!l.ok) return patch(host, { provErr: `Could not read the providers: ${l.error}.` });
     patch(host, { providers: l.data, found: f.ok ? f.data : [], provErr: null, readAt: l.readAt ?? null });
   };
@@ -70,6 +82,7 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     const read = api.autoDeploy?.bind(api);
     if (!read) return patch(host, { deploy: null });
     const r = await readOf(host, read);
+    if (!mounted.current) return;
     if (!r.ok) return patch(host, { deployErr: `Could not read the auto-update setting: ${r.error}.` });
     patch(host, { deploy: r.data.on, deployErr: null });
     seen(host, r);
@@ -79,6 +92,7 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     const read = api.updates?.bind(api);
     if (!read) return patch(host, { updates: null });
     const r = await readOf(host, read);
+    if (!mounted.current) return;
     // A host that never updated itself (a NixOS host) sends "updates": null from an older fyrd: an empty list.
     patch(host, { updates: r.ok ? { ...r.data, updates: r.data.updates ?? [] } : null });
   };
@@ -86,6 +100,7 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     const read = api.autoMerge?.bind(api);
     if (!read) return patch(host, { repos: [] });
     const r = await readOf(host, read);
+    if (!mounted.current) return;
     if (!r.ok) return patch(host, { reposErr: `Could not read the auto-merge setting: ${r.error}.` });
     patch(host, { repos: r.data, reposErr: null });
     seen(host, r);
@@ -94,6 +109,7 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     const read = api.systemAgents?.bind(api);
     if (!read) return;
     const r = await readOf(host, read);
+    if (!mounted.current) return;
     if (!r.ok) return patch(host, { saErr: `Could not read Fyr's own calls: ${r.error}.` });
     patch(host, { sa: r.data, saErr: null });
     seen(host, r);
@@ -125,7 +141,14 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
   /* eslint-disable react-hooks/exhaustive-deps -- the poll restarts only when the set of hosts with a login running changes (its JSON key); loadProviders is new each render and p.onChanged is read when the poll ends */
   useEffect(() => {
     if (!logging.length) return;
-    const t = setInterval(() => logging.forEach((h) => void loadProviders(h)), 1500);
+    const poll = () => {
+      for (const h of logging) {
+        if (polling.current.has(h)) continue;
+        polling.current.add(h);
+        void loadProviders(h).finally(() => polling.current.delete(h));
+      }
+    };
+    const t = setInterval(poll, 1500);
     return () => {
       clearInterval(t);
       p.onChanged?.(); // a login ended: the profiles' status may have changed
