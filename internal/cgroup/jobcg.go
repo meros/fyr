@@ -558,6 +558,21 @@ func (g *JobGroups) Tick(held []string) {
 // so no episode ends and no thaw comes. Call it before the guard starts.
 // Every thread cgroup the tree knows, in both layouts; one line per thaw.
 func (g *JobGroups) ThawLeftFrozen() {
+	g.thawGuardFrozen("left frozen by the last fyrd")
+}
+
+// ThawAtShutdown thaws any guard-frozen job/, undeclared/ or undeclared/u*/
+// cgroup leaves during clean shutdown so a stopped fyrd leaves no user work
+// stuck frozen. When the owner's FreezeAll holds, leaves stay frozen so
+// V0.freeze-all holds seamlessly across restarts.
+func (g *JobGroups) ThawAtShutdown() {
+	if g.AllFrozen() {
+		return
+	}
+	g.thawGuardFrozen("fyrd shutting down")
+}
+
+func (g *JobGroups) thawGuardFrozen(reason string) {
 	if g == nil || g.Tree == nil {
 		return
 	}
@@ -575,7 +590,7 @@ func (g *JobGroups) ThawLeftFrozen() {
 				g.Tree.logf("guard: thaw %s/ thread=%s failed: %v", rel, c.Name, err)
 				continue
 			}
-			g.Tree.logf("guard: thawed %s/ thread=%s reason=%q", rel, c.Name, "left frozen by the last fyrd")
+			g.Tree.logf("guard: thawed %s/ thread=%s reason=%q", rel, c.Name, reason)
 		}
 	}
 }

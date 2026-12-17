@@ -507,3 +507,54 @@ func TestCloseThenDetachDuringReplay(t *testing.T) {
 		k.Forget()
 	}
 }
+
+func TestDetachExitsReaderWithoutGoroutineLeak(t *testing.T) {
+	t.Parallel()
+	sock := filepath.Join(t.TempDir(), "runner.sock")
+	srv := &runner.Server{}
+	if err := srv.Listen(sock); err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve()
+	t.Cleanup(func() { srv.Close(time.Second) })
+
+	// Socket must be 0600 without touching process-global umask.
+	info, err := os.Stat(sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("socket mode = %o, want 0600", perm)
+	}
+
+	rc := &runner.Client{Path: sock}
+	c, err := streamjson.Start(streamjson.Spec{Binary: os.Args[0], Env: []string{"FYR_FAKE_CLAUDE=1"}, Runner: rc, ID: "p-detach"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := c.Pipe().(*runner.Conn)
+	conn.Detach()
+
+	select {
+	case <-c.Done():
+	case <-time.After(3 * time.Second):
+		t.Fatal("streamjson reader goroutine leaked after Detach")
+	}
+	if !errors.Is(c.Err(), runner.ErrDetached) {
+		t.Fatalf("c.Err() = %v, want runner.ErrDetached", c.Err())
+	}
+	if !errors.Is(conn.Wait(), runner.ErrDetached) {
+		t.Fatalf("conn.Wait() = %v, want runner.ErrDetached", conn.Wait())
+	}
+
+	// Process must still be alive in the runner for the next fyrd to attach.
+	ps := procs(t, rc)
+	if len(ps) != 1 || ps[0].ID != "p-detach" || ps[0].Exited {
+		t.Fatalf("detached process did not stay alive: %+v", ps)
+	}
+	conn2, err := rc.Attach("p-detach")
+	if err != nil {
+		t.Fatalf("re-attach after detach: %v", err)
+	}
+	conn2.Forget()
+}

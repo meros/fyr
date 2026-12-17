@@ -63,6 +63,25 @@ func (t *Thread) key() string {
 	return t.host + "/" + t.id
 }
 
+// evict reports whether the thread is deleted or archived, so per-connection
+// stream maps can drop it after sending the frame.
+func (t *Thread) evict() bool {
+	m := t.decoded()
+	if m == nil {
+		return false
+	}
+	if del, _ := m["deleted"].(bool); del {
+		return true
+	}
+	if v, ok := m["archivedAt"]; ok && v != nil && v != "" {
+		return true
+	}
+	if att, _ := m["attention"].(map[string]any); att != nil && att["state"] == "archived" {
+		return true
+	}
+	return false
+}
+
 // patchFrom is the thread.patch frame that turns prev into t, or nil when the
 // whole thread is no larger. Made once per prev for all streams.
 func (t *Thread) patchFrom(prev *Thread) []byte {

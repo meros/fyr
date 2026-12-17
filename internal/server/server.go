@@ -49,7 +49,7 @@ import (
 )
 
 type Server struct {
-	legacyFronts atomic.Int64 // LegacyFronts
+	legacyFronts legacyCounter // LegacyFronts and throttled warning timestamp
 	Engine       *engine.Engine
 	MCP          http.Handler // agents' MCP endpoint; optional
 	BuildID      string
@@ -409,13 +409,16 @@ const (
 	actorLink                  // required, and the install is the key the link proved
 )
 
-var legacyLogged atomic.Int64 // unix seconds of the last log line
+type legacyCounter struct {
+	count  atomic.Int64
+	logged atomic.Int64 // unix seconds of the last log line
+}
 
 // LegacyFronts counts the requests this host served without a Fyr-Actor from
 // a front of an older build (decision 0030 slice 1: still served, and
 // counted; `fyr auth status` shows it from slice 2). V0.183: the host's
 // count, which fyrd gives its front, not a package global.
-func (s *Server) LegacyFronts() int64 { return s.legacyFronts.Load() }
+func (s *Server) LegacyFronts() int64 { return s.legacyFronts.count.Load() }
 
 var originRe = regexp.MustCompile(`^https?://[A-Za-z0-9.\-]+(:[0-9]+)?$|^https?://\[[0-9A-Fa-f:.]+\](:[0-9]+)?$`)
 
@@ -426,7 +429,7 @@ var prefixRe = regexp.MustCompile(`^/api/h/[A-Za-z0-9_.~-]+$`)
 // only used on the pipe and the peer listener, where the channel says which
 // install speaks. self is this install's id, which names the front on the
 // pipe; legacy counts the fronts served without one (actorPeer; nil: none).
-func withActor(mode actorMode, self string, legacy *atomic.Int64, next http.Handler) http.Handler {
+func withActor(mode actorMode, self string, legacy *legacyCounter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var p principal.Principal
 		if h := r.Header.Get(principal.Header); h != "" {
@@ -441,11 +444,12 @@ func withActor(mode actorMode, self string, legacy *atomic.Int64, next http.Hand
 		} else {
 			p = principal.Principal{Kind: principal.KindInstall, ID: "legacy", How: principal.HowLegacy}
 			if legacy != nil {
-				legacy.Add(1)
-			}
-			if now := time.Now().Unix(); now-legacyLogged.Load() > 600 {
-				legacyLogged.Store(now)
-				log.Printf("auth (observe): a front without %s was served (%s %s); update that install", principal.Header, r.Method, r.URL.Path)
+				legacy.count.Add(1)
+				now := time.Now().Unix()
+				prev := legacy.logged.Load()
+				if now-prev > 600 && legacy.logged.CompareAndSwap(prev, now) {
+					log.Printf("auth (observe): a front without %s was served (%s %s); update that install", principal.Header, r.Method, r.URL.Path)
+				}
 			}
 		}
 		if mode == actorPipe {
@@ -999,14 +1003,23 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusFound)
 		return
 	}
-	b, err := os.ReadFile(m.Path)
+	f, err := os.Open(m.Path)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
+	defer f.Close()
 	previewHeaders(w, r, id, "text/html; charset=utf-8")
 	// V0.viewer-zoom: the viewer zooms the page from the gestures this script tells it about.
-	w.Write(viewbridge.WithZoom(b))
+	if b, err := io.ReadAll(io.LimitReader(f, maxZoomPage+1)); err == nil && len(b) <= maxZoomPage {
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(viewbridge.WithZoom(b)))
+		return
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
 // previewFile serves one file of a folder preview (V0.47).

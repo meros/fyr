@@ -1134,9 +1134,15 @@ func (m *Manager) StopAll() {
 		s    *session
 		gone chan struct{}
 	}
+	type waitGone struct {
+		id   string
+		gone chan struct{}
+	}
 	targets := make([]stopTarget, 0, len(m.sessions))
+	var gone []waitGone
 	var held []*runner.Conn
 	for id, s := range m.sessions {
+		gone = append(gone, waitGone{id: id, gone: s.gone})
 		if p := pipeOf(s); p != nil {
 			held = append(held, p)
 			continue
@@ -1165,11 +1171,11 @@ func (m *Manager) StopAll() {
 			return
 		}
 	}
-	for _, t := range targets {
+	for _, g := range gone {
 		select {
-		case <-t.gone:
+		case <-g.gone:
 		case <-deadline:
-			log.Printf("thread %s: the reader of its stopped process did not end", t.id)
+			log.Printf("thread %s: the reader of its stopped process did not end", g.id)
 			return
 		}
 	}

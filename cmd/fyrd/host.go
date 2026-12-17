@@ -82,3 +82,15 @@ func (h *host) profile(id string) (provider.Profile, bool) {
 	}
 	return provider.Profile{}, false
 }
+
+// profileOrDefault returns the matching profile, else the first configured
+// profile, or a zero Profile on a fresh zero-provider install.
+func (h *host) profileOrDefault(id string) provider.Profile {
+	if p, ok := h.profile(id); ok {
+		return p
+	}
+	if ps := h.profiles(); len(ps) > 0 {
+		return ps[0]
+	}
+	return provider.Profile{}
+}

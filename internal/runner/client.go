@@ -119,6 +119,10 @@ func (c *Client) open(first frame, id string) (*Conn, error) {
 	return &Conn{id: id, conn: conn, r: r, enc: enc, pid: f.Pid}, nil
 }
 
+// ErrDetached is returned by Conn.ReadLine and Conn.Wait after Detach: the
+// link ended cleanly, while the process lives on in the runner for the next fyrd.
+var ErrDetached = errors.New("detached from runner")
+
 // Conn is the link to one process the runner holds. It is a Pipe.
 type Conn struct {
 	id   string
@@ -137,14 +141,17 @@ func (c *Conn) Pid() int   { return c.pid }
 
 func (c *Conn) WriteLine(b []byte) error { return c.enc.send(frame{Op: "write", Text: string(b)}) }
 
-// ReadLine returns the next line. After Detach it never returns: the
-// process lives on for the next fyrd.
+// ReadLine returns the next line. After Detach it returns ErrDetached so
+// reader goroutines exit cleanly without treating the detach as a process exit.
 func (c *Conn) ReadLine() ([]byte, int64, error) {
 	for {
 		var f frame
 		if err := readFrame(c.r, &f); err != nil {
 			if c.detached.Load() {
-				select {}
+				c.mu.Lock()
+				c.exitErr = ErrDetached
+				c.mu.Unlock()
+				return nil, 0, ErrDetached
 			}
 			c.mu.Lock()
 			c.exitErr = fmt.Errorf("lost the link to the runner: %w", err)

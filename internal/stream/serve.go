@@ -13,6 +13,10 @@ import (
 // a network switch, a NAT that forgot it) and opens a new one.
 const PingEvery = 15 * time.Second
 
+// coalesceEvery bounds how often a single thread is emitted per connection;
+// tests may shorten it.
+var coalesceEvery = 100 * time.Millisecond
+
 // Serve writes a hub subscription as the SSE stream of the API (V0.2,
 // V0.38): hello, then the frames, threads as merge patches against what this
 // connection already has. The host and the front (V0.51) both use it.
@@ -25,34 +29,76 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	hello, _ := json.Marshal(map[string]any{"now": time.Now().UTC(), "buildId": buildID})
-	fmt.Fprintf(w, "event: hello\ndata: %s\n\n", hello)
+	if _, err := fmt.Fprintf(w, "event: hello\ndata: %s\n\n", hello); err != nil {
+		return
+	}
 	fl.Flush()
 	ping := time.NewTicker(PingEvery)
 	defer ping.Stop()
 	// V0.38: after the first whole thread, this connection gets merge patches
 	// against what it already has; a thread goes out at most every 100 ms,
-	// the newest version winning.
+	// the newest version winning. The coalesce timer is armed lazily only
+	// while pending is non-empty so idle streams do not wake 10x/s.
 	sent := map[string]*Thread{}
 	lastAt := map[string]time.Time{}
 	pending := map[string]*Thread{}
-	tick := time.NewTicker(100 * time.Millisecond)
-	defer tick.Stop()
-	sendThread := func(t *Thread) {
-		if t.decoded() == nil {
-			fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
+	var flushTimer *time.Timer
+	var flushC <-chan time.Time
+	defer func() {
+		if flushTimer != nil {
+			flushTimer.Stop()
+		}
+	}()
+	armFlush := func() {
+		if flushC != nil {
 			return
 		}
-		key := t.key()
-		lastAt[key] = time.Now()
-		if prev, ok := sent[key]; ok {
-			if out := t.patchFrom(prev); out != nil {
-				sent[key] = t
-				fmt.Fprintf(w, "event: thread.patch\ndata: %s\n\n", out)
-				return
+		if flushTimer == nil {
+			flushTimer = time.NewTimer(coalesceEvery)
+		} else {
+			flushTimer.Reset(coalesceEvery)
+		}
+		flushC = flushTimer.C
+	}
+	disarmFlush := func() {
+		if flushC == nil {
+			return
+		}
+		if !flushTimer.Stop() {
+			select {
+			case <-flushTimer.C:
+			default:
 			}
 		}
-		sent[key] = t
-		fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
+		flushC = nil
+	}
+	sendThread := func(t *Thread) error {
+		if t.decoded() == nil {
+			_, err := fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
+			return err
+		}
+		key := t.key()
+		var err error
+		if prev, ok := sent[key]; ok {
+			if out := t.patchFrom(prev); out != nil {
+				_, err = fmt.Fprintf(w, "event: thread.patch\ndata: %s\n\n", out)
+			} else {
+				_, err = fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
+			}
+		} else {
+			_, err = fmt.Fprintf(w, "event: thread\ndata: %s\n\n", t.data)
+		}
+		if err != nil {
+			return err
+		}
+		if t.evict() {
+			delete(sent, key)
+			delete(lastAt, key)
+		} else {
+			sent[key] = t
+			lastAt[key] = time.Now()
+		}
+		return nil
 	}
 	for {
 		select {
@@ -66,28 +112,41 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 					t = newThread(f.Data, nil)
 				}
 				key := t.key()
-				if time.Since(lastAt[key]) < 100*time.Millisecond {
+				if last, ok := lastAt[key]; ok && time.Since(last) < coalesceEvery {
 					pending[key] = t
+					armFlush()
 					continue
 				}
 				delete(pending, key)
-				sendThread(t)
+				if len(pending) == 0 {
+					disarmFlush()
+				}
+				if err := sendThread(t); err != nil {
+					return
+				}
 				fl.Flush()
 				continue
 			}
-			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", f.Event, f.Data)
+			if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", f.Event, f.Data); err != nil {
+				return
+			}
 			fl.Flush()
-		case <-tick.C:
+		case <-flushC:
+			flushC = nil
 			if len(pending) == 0 {
 				continue
 			}
 			for id, t := range pending {
 				delete(pending, id)
-				sendThread(t)
+				if err := sendThread(t); err != nil {
+					return
+				}
 			}
 			fl.Flush()
 		case <-ping.C:
-			fmt.Fprint(w, "event: ping\ndata: {}\n\n")
+			if _, err := fmt.Fprint(w, "event: ping\ndata: {}\n\n"); err != nil {
+				return
+			}
 			fl.Flush()
 		case <-r.Context().Done():
 			return
