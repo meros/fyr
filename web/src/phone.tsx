@@ -12,23 +12,23 @@ import { I } from "./phone-icons.tsx";
 import { Pop, SlideMark, reducedMotion } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
-import { Fragment, type ComponentChildren } from "preact";
+import { Fragment } from "preact";
 import { QueueOrder, canReorder, queuedRows, useSlotQueue } from "./slot-queue-ui.tsx";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { Decision, FyrEvent, Project, Thread } from "./types.ts";
-import type { HostId } from "./hostid.ts";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Thread } from "./types.ts";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
-import { SECTIONS, bannerDeploy, connLabel, connWords, settleGroupToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey, type Sections, type View } from "./store.ts";
+import { SECTIONS, bannerDeploy, connLabel, connWords, settleGroupToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
-import { MOCK_OK_HOLD } from "./api.ts";
-import type { ThreadCommands } from "./commands.ts";
+import { MHeader, type PhoneActions, type PhoneProps } from "./phone-header.tsx";
+export { MHeader, type PhoneActions, type PhoneProps };
+import { MOCK_OK_HOLD } from "./api/contract.ts";
 import { currentDecision } from "./decode.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
 import { stateChip } from "./rows.ts";
 import { StateChip } from "./state-chip.tsx";
-import { snoozedHint, type SnoozeCmd } from "./snooze.ts";
+import { snoozedHint } from "./snooze.ts";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
@@ -50,28 +50,22 @@ import { quotaPeers } from "./handover.ts";
 import { StartedBy } from "./project-ui.tsx";
 import { findProject, recordOf } from "./projects.ts";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
-import { type NewThreadArgs } from "./new-thread.ts";
-import { type CardState } from "./question.ts";
 import { activeSection, stripCount } from "./mobile.ts";
-import { showsBottomBar, type Nav } from "./nav.ts";
-import { type PageRef } from "./settings/settings-nav.ts";
+import { showsBottomBar } from "./nav.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
 import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
-import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen, type FilterView } from "./inbox.tsx";
+import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen } from "./inbox.tsx";
 import { ProjectFilter, SectionLens, lensCount } from "./lens-ui.tsx";
 import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, hideUse, sectionHead } from "./row-ui.tsx";
 import { needsHeads } from "./rows.ts";
-import { AUTO_HIDE_SECTIONS, type HideAt } from "./inbox-autohide.ts";
-import { drawnRows, type Guest } from "./selection.ts";
+import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
+import { drawnRows } from "./selection.ts";
 import { PwaControls } from "./pwa-ui.tsx";
-import type { PushStatus } from "./push.ts";
 import { ArrivedBar } from "./arrived-bar.tsx";
-import { type AnswerMove, arrive } from "./arrived.ts";
-import { offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
-import { type ProjectPatch, ProjectEditor, archiveFor } from "./project-editor.tsx";
+import { arrive } from "./arrived.ts";
+import { offlineLine, profilesOf, threadProvider } from "./hosts.ts";
+import { ProjectEditor, archiveFor } from "./project-editor.tsx";
 import { shownHereFor } from "./settings/settings-ui.tsx";
-import type { Hidden } from "./hidden.ts";
-import type { ArchiveInfo } from "./archived.ts";
 import { linkingFor } from "./project-linking.tsx";
 import { Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
@@ -85,138 +79,7 @@ import { useLive } from "./latest.ts";
 import { useOpenedWithView } from "./view-ui.tsx";
 
 
-// ---- props from the app shell ----
-
-/** The phone's place (design/mobile: screens and sheets are history entries) and how to move. */
-interface PhoneNav {
-  at: Nav;
-  go(n: Nav): void;
-  replace(n: Nav): void;
-  back(): void;
-}
-
-/** The thread on screen: its timeline, the question card's state, and the answers (they need the card). */
-interface PhoneOpen {
-  thread: Thread | undefined;
-  /** V0.114: the quiet thread the screen asked for, held behind the gate until the 30 s hold */
-  gated?: Thread;
-  events: FyrEvent[] | undefined;
-  onEarlier?: () => void;
-  onAtEnd(atEnd: boolean): void;
-  card: CardState | null;
-  onCard(fn: (cs: CardState) => CardState): void;
-  submitAsk(d: Decision): Promise<boolean>;
-  /** V0.ask-cancel: close the question card without an answer */
-  cancelAsk(d: Decision): Promise<boolean>;
-  allow(d: Decision, ok: boolean, change?: string): Promise<boolean>;
-  /** V0.arrived-from: the answer that moved the owner to this thread, as on the desktop */
-  arrival: AnswerMove | null;
-  setArrival(a: AnswerMove | null): void;
-}
-
-/** V0.app-shell-tidy: the app's one search (app-state.tsx), as the desktop's search box reads it. */
-interface PhoneSearch {
-  query: string;
-  setQuery(q: string): void;
-  /** what search may reach, in the list's order: the filters' threads, no quiet ones (V0.114) */
-  list: Thread[];
-  /** the hits the quiet lock leaves out, so the search says why and offers the hold */
-  quietHits: number;
-}
-
-/** The inbox list's own state: open and expanded sections, selection mode and the picked rows. */
-interface PhoneList {
-  sectionOpen: Partial<Record<SectionKey, boolean>>;
-  /** A header's tap. */
-  toggleSection(k: SectionKey): void;
-  /** V0.186: the section named in the strip: it opens and stays open. */
-  nameSection(k: SectionKey): void;
-  /** V0.196: the sections that close by themselves, with their deadline (ms) */
-  hideAt: HideAt;
-  sectionUsed(k: SectionKey): void;
-  expanded: Partial<Record<SectionKey, boolean>>;
-  onExpand(k: SectionKey): void;
-  picked: Set<string>;
-  setPicked(s: Set<string>): void;
-  selecting: boolean;
-  setSelecting(b: boolean): void;
-}
-
-/** This device: push and install (V0.119: the theme is in Settings → This device). */
-interface PhoneDevice {
-  push: PushStatus;
-  pushReason: string | null;
-  ios: boolean;
-  standalone: boolean;
-  canInstall: boolean;
-  onInstall(): void;
-}
-
-/** What the phone does differently from a plain thread command: U8 leaves the open thread after a settle, archive
- *  or snooze the host took (V0.app-shell-tidy), Mark unseen restarts the seen timer, and New starts a thread. Every
- *  other command is `commands.run`. */
-export interface PhoneActions {
-  /** `unreadKept`: the unread threads a Select all left out, for the toast (V0.189) */
-  settle(ids: string[], bulk?: boolean, unreadKept?: number): unknown;
-  /** V0.203: arms "settle when done", or cancels it when armed */
-  settleWhenDone(id: string): void;
-  archive(ids: string[]): void;
-  /** a snooze choice's command (`snoozeCommand`) */
-  snooze(c: SnoozeCmd): void;
-  markUnseen(id: string): void;
-  create(a: NewThreadArgs): Promise<string | null>;
-}
-
-export interface PhoneProps {
-  nav: PhoneNav;
-  /** threads, projects, hosts and the connection: the store as the screens read it (store.ts viewOf) */
-  store: View;
-  /** slice 2b: each host's profiles by install id; a thread's and a project's are its own host's */
-  profiles: HostProfiles;
-  /** the inbox's sections; the search; where a quiet project is lifted (V0.quiet-lift, its page); V0.192: rows is what the list draws (sec,
-   *  with the current thread when the filters hide it), guest that row */
-  inbox: { sec: Sections; rows: Sections; guest: Guest | null; search: PhoneSearch; openProject(id: string): void };
-  now: number;
-  /** #41: the same thread commands, undo and toasts as the desktop */
-  commands: ThreadCommands;
-  open: PhoneOpen;
-  list: PhoneList;
-  device: PhoneDevice;
-  /** V0.207: every project, also those this device hides (`store` leaves them out) */
-  allProjects: Project[];
-  /** V0.207, V0.settings-ia: what this device hides, for the project screen's Show on this device (as the desktop's) */
-  shownHere?: { hidden: Hidden; set(h: Hidden): void };
-  /** the project filter (V0.23), for the menu's Filter by project sheet */
-  filter: { id: string | null; set(id: string | null): void };
-  /** V0.134: the host and project chips and the empty state, as the desktop shows them */
-  filters: FilterView;
-  projectActions: {
-    update(id: string, patch: ProjectPatch): Promise<string | null>;
-    setFolder(id: string, path: string): Promise<string | null>;
-    /** V0.132: on `host`, else the threads' host; Decision 0047: optional `groupId` */
-    create(name: string, folder: string, threadIds?: string[], host?: HostId, groupId?: string): Promise<{ error: string | null; id?: string }>;
-    /** null: No project */
-    move(ids: string[], projectId: string | null): Promise<string | null>;
-    /** V0.58 */
-    delete(id: string): Promise<string | null>;
-    /** Decision 0034 */
-    link(id: string, other: string): Promise<string | null>;
-    unlink(id: string): Promise<string | null>;
-    add(id: string, host: HostId, folder: string): Promise<{ error: string | null; id?: string }>;
-    /** V0.project-archive */
-    archive(id: string, on: boolean): Promise<string | null>;
-    archiveInfo(id: string): ArchiveInfo;
-  };
-  actions: PhoneActions;
-  /** V0.119: a Settings screen (the app builds it with its Api): the nav (null) or a page, under this header */
-  settings?(at: PageRef | null, header: (title: ComponentChildren, end?: ComponentChildren) => ComponentChildren): ComponentChildren;
-  /** V0.42: the folder picker sheet, over everything */
-  overlay?: ComponentChildren;
-  /** V0.stream-liveness: try the connection now, skipping the backoff wait (Retry now on the Reconnecting strip) */
-  onRetry?(): void;
-  /** V0.118: the update status, the first line of the screen below the safe area, in the layout (never over a control) */
-  status?: ComponentChildren;
-}
+// ---- props from the app shell live in phone-header.tsx ----
 
 const STORAGE_IOS = "fyr.iosRowDismissed";
 
@@ -271,19 +134,6 @@ export function PhoneApp(p: PhoneProps) {
       <MToast {...p} bottomBar={bottomBar} />
       {p.nav.at.sheet && <MSheets {...p} sheet={p.nav.at.sheet} t={sheetThread} />}
       {p.overlay}
-    </div>
-  );
-}
-
-export function MHeader({ onBack, title, right, close }: { onBack(): void; title: ComponentChildren; right?: ComponentChildren; close?: boolean }) {
-  return (
-    <div class="m-nh">
-      <button class="b44" onClick={onBack} aria-label={close ? "Close" : "Back"}>
-        {close ? I.close : I.back}
-      </button>
-      <div class="m-nt ell">{title}</div>
-      <span class="sp" />
-      {right}
     </div>
   );
 }
@@ -833,8 +683,9 @@ function MProject(p: PhoneProps & { id: string }) {
   const hostGroupProv = pr?.hostId && effGroupId ? p.store.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
   const sv = useSaved();
   const offline = p.store.connShown === "offline";
+  const setEnv = useMemo(() => ({ readOnly: offline, phone: true, saved: sv.mark }), [offline, sv.mark]);
   return (
-    <SetContext.Provider value={{ readOnly: offline, phone: true, saved: sv.mark }}>
+    <SetContext.Provider value={setEnv}>
     <div class="m-screen m-project" data-fyr-busy="">
       <MHeader onBack={p.nav.back} title={pr?.name ?? "Project"} right={<SavedMark shown={sv.shown} />} />
       {offline && <div class="m-ban">No connection to Fyr. Settings show what was last read and cannot be changed until it is back.</div>}

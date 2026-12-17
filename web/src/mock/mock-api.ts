@@ -1,7 +1,7 @@
 // The mock Api for ?mock=…: fixtures and a tiny in-memory fyrd (mock.ts). api.ts loads this module with
 // import() only when a mock scenario is set, so none of it is in the production bundle (#42).
 
-import { failed, newCommandId, type Api, type Result, type UploadResult } from "../api.ts";
+import { failed, newCommandId, type Api, type Result, type UploadResult } from "../api/contract.ts";
 import { initialBuildWatch, observeBuildId } from "../buildid.ts";
 import { MOCK_COMMANDS, createMockServer } from "./mock.ts";
 import { HELD_COMMIT, MOCK_HELD, mockHosts, setMockHostOrder, trustMockLab } from "./mock-hosts.ts";

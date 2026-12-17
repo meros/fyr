@@ -159,30 +159,35 @@ export function allRecords(s: Pick<Store, "hosts" | "hostList">): Project[] {
   return hostStates(s).flatMap(([, st]) => st.projects);
 }
 
-let lastView: { s: Store; v: View } | null = null;
-let lastParts: unknown[] | null = null;
-let lastThreads: { hosts: Store["hosts"]; hostList: HostInfo[]; threads: Record<string, Thread> } | null = null;
+const viewCache = new WeakMap<Store, View>();
+const threadsCache = new WeakMap<Store["hosts"], { hostList: HostInfo[]; threads: Record<string, Thread> }>();
+const listsCache = new WeakMap<
+  HostInfo[],
+  { parts: unknown[]; projects: View["projects"]; stalls: View["stalls"]; trains: View["trains"]; groupProvidersByHost: View["groupProvidersByHost"] }
+>();
 
 /** The store as the screens read it. The lists are rebuilt only when the hosts' states, the host list or the order change. */
 export function viewOf(s: Store): View {
-  if (lastView?.s === s) return lastView.v;
-  const prev = lastView?.v;
-  const threads = lastThreads && lastThreads.hosts === s.hosts && lastThreads.hostList === s.hostList ? lastThreads.threads : allThreads(s);
-  lastThreads = { hosts: s.hosts, hostList: s.hostList, threads };
+  const cachedView = viewCache.get(s);
+  if (cachedView) return cachedView;
+  const cachedThreads = threadsCache.get(s.hosts);
+  const threads = cachedThreads && cachedThreads.hostList === s.hostList ? cachedThreads.threads : allThreads(s);
+  threadsCache.set(s.hosts, { hostList: s.hostList, threads });
   // V0.app-state-renders: what the projects, stalls and trains are made of. A thread's update gives the hosts a new object but
   // keeps each host's projects, stall and trains, so the lists (and every row that reads a project) keep their identity.
-  const parts: unknown[] = [s.hostList, s.projectOrder];
+  const parts: unknown[] = [s.projectOrder];
   for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains, st.groupProviders);
-  const sameLists = !!prev && !!lastParts && lastParts.length === parts.length && lastParts.every((x, i) => x === parts[i]);
-  lastParts = parts;
-  const projects = sameLists ? prev!.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
-  const stalls = sameLists ? prev!.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
-  const trains = sameLists ? prev!.trains : hostStates(s).flatMap(([, st]) => st.trains ?? []);
+  const prevLists = listsCache.get(s.hostList);
+  const sameLists = !!prevLists && prevLists.parts.length === parts.length && prevLists.parts.every((x, i) => x === parts[i]);
+  const projects = sameLists ? prevLists.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
+  const stalls = sameLists ? prevLists.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
+  const trains = sameLists ? prevLists.trains : hostStates(s).flatMap(([, st]) => st.trains ?? []);
   const groupProvidersByHost = sameLists
-    ? prev!.groupProvidersByHost
+    ? prevLists.groupProvidersByHost
     : Object.fromEntries(hostStates(s).map(([id, st]) => [id, st.groupProviders]));
+  if (!sameLists) listsCache.set(s.hostList, { parts, projects, stalls, trains, groupProvidersByHost });
   const v: View = { ...s, threads, projects, stalls, trains, groupProvidersByHost };
-  lastView = { s, v };
+  viewCache.set(s, v);
   return v;
 }
 
@@ -191,19 +196,38 @@ export function profilesOn(s: Pick<Store, "hosts">, host: HostId | undefined): P
   return (host && s.hosts[host]?.profiles) || [];
 }
 
-let lastByHost: { hosts: Store["hosts"]; out: Record<string, Profile[]> } | null = null;
+const EMPTY_PROFILES_BY_HOST: Record<string, Profile[]> = Object.freeze({});
+const profilesByHostsObj = new WeakMap<Store["hosts"], Record<string, Profile[]>>();
+const profilesByFirstList = new WeakMap<Profile[], { ids: string[]; lists: Profile[][]; out: Record<string, Profile[]> }>();
 
 /** Every host's profiles by install id (hosts.ts `HostProfiles`): a thread's provider is looked up on its own host.
  *  V0.app-state-renders: the same object while every host keeps its profiles, so a thread's update (a new hosts object)
  *  does not re-render every row that names a provider. */
 export function profilesByHost(s: Pick<Store, "hosts">): Record<string, Profile[]> {
-  if (lastByHost?.hosts === s.hosts) return lastByHost.out;
+  const cached = profilesByHostsObj.get(s.hosts);
+  if (cached) return cached;
+  const entries = Object.entries(s.hosts) as [HostId, HostState][];
+  if (!entries.length) {
+    profilesByHostsObj.set(s.hosts, EMPTY_PROFILES_BY_HOST);
+    return EMPTY_PROFILES_BY_HOST;
+  }
+  const first = entries[0][1].profiles;
+  const prev = profilesByFirstList.get(first);
+  if (prev && prev.ids.length === entries.length && entries.every(([id, st], i) => prev.ids[i] === id && prev.lists[i] === st.profiles)) {
+    profilesByHostsObj.set(s.hosts, prev.out);
+    return prev.out;
+  }
   const out: Record<string, Profile[]> = {};
-  for (const [id, st] of Object.entries(s.hosts) as [HostId, HostState][]) out[id] = st.profiles;
-  const prev = lastByHost?.out;
-  const same = !!prev && Object.keys(prev).length === Object.keys(out).length && Object.entries(out).every(([id, ps]) => prev[id] === ps);
-  lastByHost = { hosts: s.hosts, out: same ? prev! : out };
-  return lastByHost.out;
+  const ids: string[] = [];
+  const lists: Profile[][] = [];
+  for (const [id, st] of entries) {
+    out[id] = st.profiles;
+    ids.push(id);
+    lists.push(st.profiles);
+  }
+  profilesByFirstList.set(first, { ids, lists, out });
+  profilesByHostsObj.set(s.hosts, out);
+  return out;
 }
 
 /** Decision 0031 2.6 (2): the update banner is the update of the host the front runs in: that host's own deploy. */

@@ -5,7 +5,7 @@ import type { HostId } from "./hostid.ts";
 import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { FsDir, FsListing } from "./types.ts";
-import type { Result } from "./api.ts";
+import type { Result } from "./api/contract.ts";
 import { breadcrumbs, complete, completions, filterSections, folderNameError, isPathQuery, joinPath, splitPath, visibleDirs, type PickerSection } from "./folders.ts";
 import { tildePath } from "./paths.ts";
 

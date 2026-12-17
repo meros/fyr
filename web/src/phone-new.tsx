@@ -1,6 +1,6 @@
 // The phone's New thread screen (split from phone-sheets.tsx).
 
-import { type PhoneProps, MHeader } from "./phone.tsx";
+import { type PhoneProps, MHeader } from "./phone-header.tsx";
 import { I } from "./phone-icons.tsx";
 import { useRef, useState } from "preact/hooks";
 import { AgentPill, newThreadAgent } from "./agent-ui.tsx";

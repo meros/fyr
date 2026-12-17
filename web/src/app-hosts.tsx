@@ -1,11 +1,13 @@
 // What belongs to the hosts and this device: reloading each host's profiles, the install and push controls, and the
 // Settings screen both fronts draw (settingsFor). A hook of the App in app.tsx; it takes and returns plain objects.
 
+import { useRef } from "preact/hooks";
 import {
   setProfiles,
 } from "./store.ts";
 import { type PageRef } from "./settings/settings-nav.ts";
-import { Settings, type SettingsDevice, type SettingsProps } from "./settings/settings-ui.tsx";
+import { Settings, SettingsDraftsContext, type SettingsDevice, type SettingsProps } from "./settings/settings-ui.tsx";
+import type { Drafts } from "./settings/settings-types.ts";
 import { disablePush, testPush, enablePush, isStandalone, promptInstall } from "./pwa.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { HostsContext } from "./host-pick-ui.tsx";
@@ -59,9 +61,11 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
     canInstall: canInstall && !isStandalone(),
     onInstall: () => void promptInstall().then((ok) => ok && setCanInstall(false)),
   };
+  const settingsDrafts = useRef<Drafts>({}).current;
   /** The Settings pages, the same on the desktop (a dialog) and the phone (screens). */
   const settingsFor = (at: PageRef | null, go: (r: PageRef | null) => void, phoneHeader?: SettingsProps["header"], replace?: (r: PageRef | null) => void) => (
     <HostsContext.Provider value={allHostsCtx}>
+    <SettingsDraftsContext.Provider value={settingsDrafts}>
     <Settings
       api={api}
       front={store.front.name}
@@ -104,6 +108,7 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
         }
       }}
     />
+    </SettingsDraftsContext.Provider>
     </HostsContext.Provider>
   );
 

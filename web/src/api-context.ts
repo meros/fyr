@@ -3,7 +3,7 @@
 
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
-import type { Api } from "./api.ts";
+import type { Api } from "./api/contract.ts";
 
 export const ApiContext = createContext<Api | null>(null);
 

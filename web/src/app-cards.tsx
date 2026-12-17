@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Decision } from "./types.ts";
 import { createKeyGuard } from "./send-guard.ts";
 import { currentDecision } from "./decode.ts";
-import { markSent, setWindowFocus, shouldMarkSeen } from "./seen.ts";
+import { markSent, SEEN_DELAY_MS, setWindowFocus, shouldMarkSeen } from "./seen.ts";
 import { arrive } from "./arrived.ts";
 import { allowArgs, answerArgs, answerThenNext, cardKey, initCard, setOther, submitOf, updateCard, type CardState } from "./question.ts";
 import type { useAppState } from "./app-state.tsx";
@@ -36,26 +36,44 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
   const trackerRef = useRef(tracker);
   trackerRef.current = tracker;
   useEffect(() => {
-    const iv = setInterval(() => {
-      const tr = trackerRef.current;
-      const t = tr.threadId ? threadsRef.current[tr.threadId] : undefined;
-      // V0.114: a thread behind the quiet gate is not on screen, so it is not seen.
-      if (t && !gatedRef.current && shouldMarkSeen(tr, t, Date.now())) {
-        setTracker((x) => markSent(x, t));
-        // upTo: only what this view showed counts as seen (API v0, SPEC 6.4).
-        void api.command(t.hostId, "thread.markSeen", t.id, { upTo: t.activityAt });
-      }
-    }, 250);
     const onFocus = () => setTracker((x) => setWindowFocus(x, true, Date.now()));
     const onBlur = () => setTracker((x) => setWindowFocus(x, false, Date.now()));
     window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
     return () => {
-      clearInterval(iv);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
     };
-  }, [api, gatedRef, setTracker, threadsRef]);
+  }, [setTracker]);
+
+  // Arm a single one-shot timer only when the open thread is done, atEnd, focused, and not yet marked seen.
+  useEffect(() => {
+    if (!viewThread || gatedRef.current) return;
+    if (tracker.focusedSince === null || !shouldMarkSeen(tracker, viewThread, tracker.focusedSince + SEEN_DELAY_MS)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tryMark = () => {
+      const tr = trackerRef.current;
+      const t = tr.threadId ? threadsRef.current[tr.threadId] : undefined;
+      if (!t || gatedRef.current || tr.focusedSince === null) return;
+      const now = Date.now();
+      if (shouldMarkSeen(tr, t, now)) {
+        setTracker((x) => markSent(x, t));
+        // upTo: only what this view showed counts as seen (API v0, SPEC 6.4).
+        void api.command(t.hostId, "thread.markSeen", t.id, { upTo: t.activityAt });
+        return;
+      }
+      // Guard against a timer firing 1-2 ms before SEEN_DELAY_MS has elapsed.
+      const left = SEEN_DELAY_MS - (now - tr.focusedSince);
+      if (left > 0 && shouldMarkSeen(tr, t, tr.focusedSince + SEEN_DELAY_MS)) {
+        timer = setTimeout(tryMark, left);
+      }
+    };
+    const delay = Math.max(0, SEEN_DELAY_MS - (Date.now() - tracker.focusedSince));
+    timer = setTimeout(tryMark, delay);
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [api, gatedRef, setTracker, threadsRef, tracker, viewThread]);
 
   // ---- the window title and app badge ----
   useEffect(() => {

@@ -155,6 +155,7 @@ export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; ti
  *  make test · ~3 min"); a press opens its card (desktop) or sheet (phone) with the reason and, while it waits, Run now
  *  and Cancel. Nothing opens by itself: a poll changes the chip's words in place and never moves the focus. */
 export function ThreadHeavyChip({ t, phone }: { t: { id: string; title?: string }; phone?: boolean }) {
+  const api = useApi();
   const found = threadEntry(useLoad(), t.id);
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -165,7 +166,7 @@ export function ThreadHeavyChip({ t, phone }: { t: { id: string; title?: string 
   const { host, entry: e } = found;
   const at = Date.now();
   const line = entryText(e, at);
-  const body = <HeavyEntryCard h={host} e={e} at={at} phone={phone} refresh={refreshLoad} />;
+  const body = <HeavyEntryCard h={host} e={e} at={at} phone={phone} refresh={() => refreshLoad(api)} />;
   return (
     <>
       <button ref={btnRef} type="button" class={`hqc hq-${e.state}${phone ? " phone" : ""}`} aria-expanded={open} aria-label={`Heavy job: ${line}. Details`} title={phone ? undefined : line} onClick={() => setOpen((o) => !o)}>

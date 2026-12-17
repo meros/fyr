@@ -15,9 +15,6 @@ import { MOCK_JUMPS, railFixture } from "./mock-rail.ts";
 import { MOCK_HOME, mockProjects, mockQuietUntil, mockTree } from "./mock-projects.ts";
 import { mockDeploy, mockHostOf, mockHosts, mockLabTrusted } from "./mock-hosts.ts";
 
-/** V0.101: the needs the mock host left out while the owner parked them (Undo brings them back). */
-const parkedNeeds = new Map<string, NonNullable<Change["need"]>>();
-
 /** The fixture's one state: the hosts' records together, and the front's own host (its name, install id and machine), which
  *  mock-api.ts splits into one state per host as the real front's hosts send them. */
 type MockState = StateDTO & { host?: string; hostId?: string; machine?: string };
@@ -66,6 +63,8 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       }),
   );
   const events = fx.events;
+  /** V0.101: the needs the mock host left out while the owner parked them (Undo brings them back). */
+  const parkedNeeds = new Map<string, NonNullable<Change["need"]>>();
   const replies = new Map<string, CommandReply>();
   const subs = new Map<string, { endpoint: string; device: string }>();
   const files = new Map<string, { id: string; name: string; mediaType: string; size: number }>();

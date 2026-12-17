@@ -2,7 +2,7 @@
 // turning Web Push on and off. HTTP goes through api.ts.
 
 import type { PushHidden } from "./hidden.ts";
-import type { Api, PushReply } from "./api.ts";
+import type { Api, PushReply } from "./api/contract.ts";
 import { base64UrlToBytes, deviceLabel, notificationIsStale, pushStatus, reconcilePush, type PushEnv, type PushPrefs, type PushStatus } from "./push.ts";
 
 import { whenIdle } from "./activity.ts";

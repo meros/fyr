@@ -65,11 +65,11 @@ function Part({ part, shown, phone, row }: { part: QueuePart; shown: Record<stri
     const host = load.find((h) => h.host === part.host)?.hostId; // the queue's own host, as its load was read
     if (!host) return "This host reports no install id, so its queue cannot be reordered from here";
     // Shown on this device first; the receipt (the host's queue as it is now) or the next poll corrects it.
-    patchSlots(part.host, (s) => ({ ...s, waiting: [...pri, ...owners.map((o) => ({ owner: o, kind: kinds.get(o) ?? "" }))] }));
+    patchSlots(api, part.host, (s) => ({ ...s, waiting: [...pri, ...owners.map((o) => ({ owner: o, kind: kinds.get(o) ?? "" }))] }));
     const r = await api.command(host, "host.slotOrder", undefined, { owners });
     const queue = r.ok ? slotsOf(r.result) : null;
-    if (queue) patchSlots(part.host, queue);
-    refreshLoad();
+    if (queue) patchSlots(api, part.host, queue);
+    refreshLoad(api);
     return r.ok ? null : (r.error ?? "The order did not change");
   };
   const ro = useReorder(ids, send);

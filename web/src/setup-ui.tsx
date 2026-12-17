@@ -86,7 +86,7 @@ export function SetupPage({
     try {
       const r = await api.setup(host);
       if (!r.ok) return setErr(r.error);
-      noteSetup(host, r.data); // V0.settings-ia: the nav's badge and the count at the door follow each read here, so a step fixed on this page leaves them at once
+      noteSetup(api, host, r.data); // V0.settings-ia: the nav's badge and the count at the door follow each read here, so a step fixed on this page leaves them at once
       setReport(r.data);
       setGhAuth(r.data.ghAuth ?? null);
       setErr(null);

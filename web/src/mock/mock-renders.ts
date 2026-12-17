@@ -5,19 +5,19 @@ import { options } from "preact";
 
 type Counts = { total: number; rows: number; byName: Record<string, number> };
 
+// Matched by displayName set on NeedsRowBody / OneRowBody in row-ui.tsx (survives minification without a runtime import cycle).
+const ROW_NAMES = new Set(["NeedsRowBody", "OneRowBody"]);
+
 export function installRenderCount(): void {
   let c: Counts = { total: 0, rows: 0, byName: {} };
-  // Loaded only here: the unit tests import the mock Api under Node, which loads no .tsx.
-  const rowTypes = new Set<unknown>();
-  void import("../row-ui.tsx").then((m) => (rowTypes.add(m.NeedsRowBody), rowTypes.add(m.OneRowBody)));
   // `__r` is Preact's mangled name for options._render, called before each component renders.
   const o = options as unknown as { __r?: (v: { type: unknown }) => void };
   const prev = o.__r;
   o.__r = (v) => {
     prev?.(v);
     c.total++;
-    if (rowTypes.has(v.type)) c.rows++;
     const name = (v.type as { displayName?: string; name?: string }).displayName || (v.type as { name?: string }).name || "?";
+    if (ROW_NAMES.has(name)) c.rows++;
     c.byName[name] = (c.byName[name] ?? 0) + 1;
   };
   (globalThis as { __fyrRenders?: (reset?: boolean) => Counts }).__fyrRenders = (reset = false) => {

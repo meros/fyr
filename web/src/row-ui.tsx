@@ -450,3 +450,6 @@ export function OneRowBody({ t, now, look, extra = "", lead, pre, attrs, guest }
   );
 }
 
+NeedsRowBody.displayName = "NeedsRowBody";
+OneRowBody.displayName = "OneRowBody";
+

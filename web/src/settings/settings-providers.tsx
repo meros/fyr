@@ -1,7 +1,7 @@
 // The Providers settings page (split from settings-ui.tsx): the host tabs, the list, System agents and a provider's page.
 // Its groups are their own files (V0.web-file-splits): settings-provider-login, -models, -mcp; Add provider is -add.
 
-import { subKey } from "./settings-ui.tsx";
+import { subKey } from "./settings-types.ts";
 import { activeTabId, type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
 import { useEffect, useState } from "preact/hooks";

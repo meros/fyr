@@ -9,12 +9,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = join(import.meta.dirname, "..", "src");
-// The top level and Settings (src/settings/, V0.settings-dir); the mock (src/mock/) plays a host and is left out.
-const files = [...readdirSync(SRC), ...readdirSync(join(SRC, "settings")).map((f) => `settings/${f}`)].filter((f) => /\.tsx?$/.test(f));
+// The top level, api/, conversation/ and Settings (src/settings/, V0.settings-dir); the mock (src/mock/) plays a host and is left out.
+const files = [
+  ...readdirSync(SRC),
+  ...readdirSync(join(SRC, "api")).map((f) => `api/${f}`),
+  ...readdirSync(join(SRC, "conversation")).map((f) => `conversation/${f}`),
+  ...readdirSync(join(SRC, "settings")).map((f) => `settings/${f}`),
+].filter((f) => /\.tsx?$/.test(f));
 const read = (f: string) => readFileSync(join(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 
 test("only the modules of 2.6 read the front's identity", () => {
-  const ALLOWED = new Set(["app-hosts.tsx", "settings/settings-ui.tsx", "deploy-ui.tsx", "buildid.ts", "hostfeed.ts", "store.ts", "api.ts", "decode.ts"]);
+  const ALLOWED = new Set(["app-hosts.tsx", "settings/settings-ui.tsx", "deploy-ui.tsx", "buildid.ts", "hostfeed.ts", "store.ts", "api.ts", "api/stream.ts", "api/http.ts", "api/contract.ts", "decode.ts"]);
   const pat = /\b(?:store|fullStore|rawStore|p\.store)\.(?:host|hostId|machine|front)\b|\bfront\.front\b/;
   const bad = files.filter((f) => !ALLOWED.has(f) && pat.test(read(f)));
   assert.deepEqual(bad, []);
@@ -35,7 +40,7 @@ test("slice 2b: no empty host id, no host by name, no first-host fallback", () =
     assert.ok(!/hosts?\??\.?\[0\]\??\.(?:id|name)\b/.test(s) || f === "host-settings.ts", `${f} takes the first host's id or name`);
   }
   // Every Api method that reaches a host takes a HostId, never a string.
-  const api = read("api.ts").split("export interface Api {")[1].split("\n}")[0];
+  const api = read("api/contract.ts").split("export interface Api {")[1].split("\n}")[0];
   assert.ok(!/\(host\??: string/.test(api), "an Api method takes its host as a string");
   assert.ok(!/\(host\??: string/.test(read("urls.ts")), "the URL function takes its host as a string");
 });
