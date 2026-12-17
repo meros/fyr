@@ -194,6 +194,14 @@ export function pickPr(prs: PullRequest[], selected?: string, preferred?: string
   return prs[0];
 }
 
+/** Next `selectedPr` state when `threadId` or a navigated `pr` changes: a navigated PR wins for the current thread;
+ *  switching to another thread without a navigated PR clears any previous thread's selection; clearing `pr` on the same
+ *  thread (e.g. switching tabs or picking a PR from the header) keeps the selection for that thread. */
+export function resolveSelectedPr(prev: { id: string; url: string } | null, threadId: string, pr?: string): { id: string; url: string } | null {
+  if (pr) return { id: threadId, url: pr };
+  return prev?.id === threadId ? prev : null;
+}
+
 interface CheckGroups {
   failed: PrCheck[];
   running: PrCheck[];

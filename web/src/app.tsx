@@ -133,6 +133,7 @@ function App() {
           profiles={byHost}
           onRetry={api.reconnect ? () => api.reconnect!() : undefined}
           allProjects={fullStore.projects}
+          allHosts={fullStore.hostList}
           shownHere={{ hidden: A.deviceHidden, set: A.setHidden }}
           inbox={{ sec, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
           now={now}
@@ -202,6 +203,7 @@ function App() {
   });
 
   return (
+    <AppProviders {...providers}>
     <div class="shell">
       <FreezeBanner hosts={store.hostList} now={now} onThaw={thawHost} />
       <StallBanner stalls={store.stalls} multiHost={store.hostList.length > 1} />
@@ -210,7 +212,6 @@ function App() {
       <PreviewViewer />
       <CompareViewer />
       <FileViewer />
-      <AppProviders {...providers}>
       <div class={`${view ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
         <Rail sec={sec} active={activeSection} profiles={byHost} conn={store.connShown} onRetry={api.reconnect ? () => api.reconnect!() : undefined} onJump={jump} extra={pwaControls} listOn={listOn} onToggleList={toggleList} onSettings={() => setDialog("settings")} onChanges={openBoard} changesOn={board && !view} changesNeeds={needsCount(store.threads)} changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))} update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />} />
         <Boundary name="The inbox">
@@ -402,8 +403,8 @@ function App() {
       {folderPickView}
       {mergeHost.view}
       {confirmHost.view}
-      </AppProviders>
     </div>
+    </AppProviders>
   );
 }
 

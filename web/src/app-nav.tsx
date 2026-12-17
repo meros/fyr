@@ -7,7 +7,7 @@ import { type PageRef } from "./settings/settings-nav.ts";
 import { lookupThread } from "./host-load.ts";
 import { type UndNav } from "./undeclared-ctx.tsx";
 import { type PhoneActions } from "./phone.tsx";
-import { backTarget, listenPopState, phoneSettingsScreen } from "./nav.ts";
+import { backTarget, desktopDeepLink, listenPopState, phoneSettingsScreen } from "./nav.ts";
 import { seedPhoneHistory } from "./back-layer.ts";
 import { navTransition } from "./native.ts";
 import { settleRun } from "./actions.ts";
@@ -38,9 +38,16 @@ export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "f
   // window alike, so Fyr listens to popstate only.
   const viewRef = useRef(view);
   viewRef.current = view;
-  /* eslint-disable react-hooks/exhaustive-deps -- the desktop's popstate listener is set once per front; openThread (new each render) only calls setters and reads refs, so the first one acts the same */
+  const wasPhoneRef = useRef(phone);
+  /* eslint-disable react-hooks/exhaustive-deps -- the desktop's popstate listener is set once per front; openThread and openSettings only call setters and read refs, so the first ones act the same */
   useEffect(() => {
+    const cameFromPhone = wasPhoneRef.current && !phone;
+    wasPhoneRef.current = phone;
     if (phone) return;
+    if (cameFromPhone) {
+      const deep = desktopDeepLink(location.search);
+      if (deep) openSettings(deep);
+    }
     if (isDeskEntry(history.state)) deskAtRef.current = history.state.desk;
     const onPop = (e: PopStateEvent) => {
       const gone = (id: string) => {
@@ -49,7 +56,11 @@ export function usePhoneNav(c: Pick<ReturnType<typeof useAppState>, "store" | "f
       };
       const step = popStep(e.state, deskAtRef.current, viewRef.current?.id ?? null, gone);
       if (isDeskEntry(e.state)) deskAtRef.current = e.state.desk;
-      if (!step) return;
+      if (!step) {
+        const deep = desktopDeepLink(location.search);
+        if (deep) openSettings(deep);
+        return;
+      }
       if ("skip" in step) history.go(step.skip);
       else openThread(step.open, "open", "auto");
     };

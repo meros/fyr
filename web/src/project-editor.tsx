@@ -1,7 +1,9 @@
 // A project's page (V0.55, V0.58, V0.116, V0.139): the editor shared by the desktop Settings and the phone's project screen.
 import { type ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { HostInfo } from "./hosts.ts";
+import { type HostInfo, profilesOf, type HostProfiles } from "./hosts.ts";
+import type { HostId } from "./hostid.ts";
+import { projectIsHidden, setProjectShown, type Hidden } from "./hidden.ts";
 import type { Profile, Project, ProjectGroup, ProjectOverrides, ProviderPolicy, QuietHours, Thread } from "./types.ts";
 import type { ArchiveInfo } from "./archived.ts";
 import { quietKey, quietNote, quietSaver } from "./quiet.ts";
@@ -17,7 +19,7 @@ import { hostChip } from "./hosts.ts";
 import { deleteProjectAsk } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { LinkRows, type ProjectLinking } from "./project-linking.tsx";
+import { LinkRows, linkingFor, type ProjectLinking } from "./project-linking.tsx";
 import { SetBy, ProjectIcon } from "./project-ui.tsx";
 import { QuietGroup } from "./quiet-ui.tsx";
 import { differWords, findGroup, inheritedProvidersSummary, overrideCount, quietWords, resetTargets, resolveProjectPolicy, SETTING_KEYS, type SettingKey } from "./project-groups.ts";
@@ -84,6 +86,77 @@ type EditorProps = {
 /** The Archive group of project `id`, from the app's project actions; `open` opens a thread. */
 export function archiveFor(id: string, a: { archive(id: string, on: boolean): Promise<string | null>; archiveInfo(id: string): ArchiveInfo }, open: (id: string) => void): ProjectArchive {
   return { ...a.archiveInfo(id), set: (on) => a.archive(id, on), open };
+}
+
+/** V0.207, V0.settings-ia: whether this device shows a project, for both desktop Settings and the phone's project screen. */
+export function shownHereFor(project: Project, hidden: Hidden, setHidden: (h: Hidden) => void): { on: boolean; set(on: boolean): void } {
+  return { on: !projectIsHidden(project, hidden), set: (on) => setHidden(setProjectShown(hidden, project, on)) };
+}
+
+export interface ProjectPageActions {
+  update(id: string, patch: ProjectPatch): Promise<string | null>;
+  setFolder(id: string, path: string): Promise<string | null>;
+  delete(id: string): Promise<string | null>;
+  link(id: string, other: string): Promise<string | null>;
+  unlink(id: string): Promise<string | null>;
+  add(id: string, host: HostId, folder: string): Promise<string | null | { error: string | null; id?: string }>;
+  archive(id: string, on: boolean): Promise<string | null>;
+  archiveInfo(id: string): ArchiveInfo;
+}
+
+export interface ProjectPageEditorProps {
+  project: Project;
+  group?: Project;
+  allProjects: Project[];
+  projectGroups?: ProjectGroup[];
+  groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
+  profilesByHost: HostProfiles;
+  now: number;
+  actions: ProjectPageActions;
+  shownHere?: { hidden: Hidden; set(h: Hidden): void };
+  onOpenGroup(gid: string): void;
+  onNewGroup(): void;
+  onOpenProject(id: string): void;
+  onOpenThread(id: string): void;
+  onDeleted(): void;
+}
+
+/** Shared project-page wrapper around `ProjectEditor`, used by both desktop Settings and the phone project screen. */
+export function ProjectPageEditor(p: ProjectPageEditorProps) {
+  const pr = p.project;
+  const effGroupId = p.group?.groupId ?? pr.groupId;
+  const hostGroupProv = pr.hostId && effGroupId ? p.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
+  const linkActions = {
+    link: p.actions.link,
+    unlink: p.actions.unlink,
+    add: async (id: string, host: HostId, folder: string) => {
+      const r = await p.actions.add(id, host, folder);
+      return typeof r === "string" || r === null ? r : r.error;
+    },
+  };
+  return (
+    <ProjectEditor
+      key={pr.id} // a switch to another host's record starts a fresh page, so no save of the last one lands here
+      project={pr}
+      projectGroups={p.projectGroups ?? []}
+      groupProviders={hostGroupProv}
+      onOpenGroup={p.onOpenGroup}
+      onNewGroup={p.onNewGroup}
+      onSaveRecord={(id, patch) => p.actions.update(id, patch)}
+      linking={p.group && linkingFor(p.group, p.allProjects, linkActions, p.onOpenProject)}
+      profiles={profilesOf(pr, p.profilesByHost)}
+      now={p.now}
+      onSave={(patch) => p.actions.update(pr.id!, patch)}
+      onSetFolder={(v) => p.actions.setFolder(pr.id!, v)}
+      archive={archiveFor(pr.id!, p.actions, p.onOpenThread)}
+      shownHere={p.shownHere && shownHereFor(p.group ?? pr, p.shownHere.hidden, p.shownHere.set)}
+      onDelete={async () => {
+        const e = await p.actions.delete(pr.id!);
+        if (!e) p.onDeleted();
+        return e;
+      }}
+    />
+  );
 }
 
 export interface ProjectArchive {

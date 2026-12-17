@@ -6,7 +6,8 @@ import { I } from "./phone-icons.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import { layers } from "./back-layer.ts";
 import { type ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useContext, useRef, useState } from "preact/hooks";
+import { BusyCommandsContext, isCommandBusy } from "./commands.ts";
 import type { Thread } from "./types.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
 import { loadNews, stripHosts } from "./host-load.ts";
@@ -83,6 +84,8 @@ function MLoadSheet({ hosts, profiles, onClose }: { hosts: HostInfo[]; profiles:
 }
 
 export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined }) {
+  const busyKeys = useContext(BusyCommandsContext);
+  const handoverNavRef = useRef<string | null>(null);
   const close = p.nav.back;
   const { sheet, t } = p;
   const ids = sheet.ids ?? [];
@@ -266,7 +269,11 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         {!peek && <div class="m-shh ell">{t.title}</div>}
         {/* V0.dialogs-review: the one order and the groups of the action list (actions.ts), a rule between groups,
             as the desktop's two menus draw a line; Archive is last. */}
-        {actionGroups(actionsFor("phone", t, peek ? "row" : "thread")).map((g, k) => (
+        {actionGroups(
+          actionsFor("phone", t, peek ? "row" : "thread").map((item) =>
+            item.id === "markUnseen" && isCommandBusy(busyKeys, "thread.markUnseen", t.id) ? { ...item, disabled: "Marking unseen…" } : item,
+          ),
+        ).map((g, k) => (
           <div key={g[0].group} class={`m-mig${k ? " rule" : ""}`} role="group">
             {g.map((a) => {
               const l = look(a);
@@ -287,15 +294,21 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
           t={t}
           profiles={profilesOf(t, p.profiles)}
           projects={p.store.projects}
-          onClose={close}
+          onClose={() => {
+            const next = handoverNavRef.current;
+            handoverNavRef.current = null;
+            if (next) goScreen({ screen: { name: "thread", id: next }, sheet: null })();
+            else close();
+          }}
           onConfirm={(pr, m, e) => p.commands.handover(t.id, pr, m, e)}
           also={quotaPeers(t, p.store.threads)}
           all={!!sheet.all}
           onConfirmMany={(pr, moves) => p.commands.handoverMany(pr, moves)}
           onConfirmHost={async (args) => {
+            handoverNavRef.current = null;
             const r = await p.commands.handoverHost(t.id, args);
             if (r.error) return r.error;
-            if (r.threadId) p.nav.go({ screen: { name: "thread", id: r.threadId }, sheet: null });
+            if (r.threadId) handoverNavRef.current = r.threadId;
             return null;
           }}
         />

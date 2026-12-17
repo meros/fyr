@@ -28,6 +28,8 @@ export function deskEntry(id: string, desk: number, tab?: string): DeskEntry {
 export function deskUrl(search: string, id: string, tab?: string): string {
   const p = new URLSearchParams(search);
   p.delete("dialog");
+  p.delete("settings");
+  p.delete("project");
   p.delete("changes"); // V0.board-view: a thread takes the main pane from the board
   p.set("open", id);
   if (tab) p.set("tab", tab);
@@ -110,6 +112,8 @@ export function homeUrl(search: string): string {
   p.delete("open");
   p.delete("tab");
   p.delete("dialog");
+  p.delete("settings");
+  p.delete("project");
   p.delete("changes");
   const q = p.toString();
   return q ? `/?${q}` : "/";

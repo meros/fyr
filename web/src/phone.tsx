@@ -12,39 +12,36 @@ import { I } from "./phone-icons.tsx";
 import { Pop, SlideMark, reducedMotion } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
-import { Fragment } from "preact";
-import { QueueOrder, canReorder, queuedRows, useSlotQueue } from "./slot-queue-ui.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
+import { Boundary } from "./boundary.tsx";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
-import { SECTIONS, bannerDeploy, connLabel, connWords, settleGroupToSettle, unpinned, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey } from "./store.ts";
+import { SECTIONS, bannerDeploy, connLabel, connWords, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
 import { MHeader, type PhoneActions, type PhoneProps } from "./phone-header.tsx";
 export { MHeader, type PhoneActions, type PhoneProps };
 import { MOCK_OK_HOLD } from "./api/contract.ts";
 import { currentDecision } from "./decode.ts";
-import { BrandMark, StateIcon } from "./icons.tsx";
+import { BrandMark } from "./icons.tsx";
 import { stateChip } from "./rows.ts";
 import { StateChip } from "./state-chip.tsx";
-import { snoozedHint } from "./snooze.ts";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
 import { LeftoverStrip } from "./leftovers-ui.tsx";
-import { InvariantCards } from "./invariants-ui.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { threadPrs } from "./offers.ts";
 import { AttentionChip, PHONE_CHIPS } from "./thread-chips.tsx";
 import { DetailsLine, useDetailsLine } from "./thread-details.tsx";
 import { WaitsStrip } from "./waits-ui.tsx";
-import { pickPr } from "./pr.ts";
+import { pickPr, resolveSelectedPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
 import { liveTrain, trainMark } from "./train.ts";
 import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
-import { dockRun } from "./runcard.ts";
+import { dockRun, waitingRuns } from "./runcard.ts";
 import { HandoverLinkBar } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
 import { StartedBy } from "./project-ui.tsx";
@@ -54,19 +51,15 @@ import { activeSection, stripCount } from "./mobile.ts";
 import { showsBottomBar } from "./nav.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
 import { SavedMark, SetContext, useSaved } from "./settings/settings-rows.tsx";
-import { FilterEmpty, FilterRow, SECTION_LIMIT, isOpen } from "./inbox.tsx";
-import { ProjectFilter, SectionLens, lensCount } from "./lens-ui.tsx";
-import { HideClock, NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, hideUse, sectionHead } from "./row-ui.tsx";
-import { needsHeads } from "./rows.ts";
+import { FilterEmpty, FilterRow } from "./inbox.tsx";
+import { InboxSections } from "./inbox-sections.tsx";
+import { ProjectFilter, SectionLens } from "./lens-ui.tsx";
 import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
-import { drawnRows } from "./selection.ts";
 import { PwaControls } from "./pwa-ui.tsx";
 import { ArrivedBar } from "./arrived-bar.tsx";
 import { arrive } from "./arrived.ts";
-import { offlineLine, profilesOf, threadProvider } from "./hosts.ts";
-import { ProjectEditor, archiveFor } from "./project-editor.tsx";
-import { shownHereFor } from "./settings/settings-ui.tsx";
-import { linkingFor } from "./project-linking.tsx";
+import { offlineLine, threadProvider } from "./hosts.ts";
+import { ProjectPageEditor } from "./project-editor.tsx";
 import { Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
 import { AgentsStrip } from "./agents-strip.tsx";
@@ -74,7 +67,7 @@ import { PlanStrip } from "./plan-strip.tsx";
 import { planShows } from "./plan.ts";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
 import { writingIn } from "./drafts.ts";
-import { workingHint, MRow, mrowProps } from "./phone-row.tsx";
+import { MRow, mrowProps } from "./phone-row.tsx";
 import { useLive } from "./latest.ts";
 import { useOpenedWithView } from "./view-ui.tsx";
 
@@ -95,41 +88,69 @@ export function PhoneApp(p: PhoneProps) {
   return (
     <div class={`m-app ui-touch${bottomBar ? " has-bar" : ""}`}>
       {p.status}
-      {s.name === "inbox" && <MInbox {...p} />}
-      {s.name === "search" && <MSearch {...p} />}
-      {s.name === "thread" && p.open.thread && <MThread {...p} t={p.open.thread} tab={defaultTab(p.open.thread, s.tab, openedWithView)} pr={s.pr} />}
-      {s.name === "thread" && !p.open.thread && p.open.gated && (
-        <div class="m-screen">
-          <MHeader onBack={p.nav.back} title="Quiet hours" />
-          <QuietGate project={recordOf(p.store.projects, p.open.gated!.projectId)} now={p.now} what="thread" onProject={p.inbox.openProject} />
-        </div>
+      {s.name === "inbox" && (
+        <Boundary name="The inbox">
+          <MInbox {...p} />
+        </Boundary>
       )}
-      {s.name === "thread" && !p.open.thread && !p.open.gated && (
-        <div class="m-screen">
-          <MHeader onBack={p.nav.back} title="Thread" />
-          <div class="m-empty">{Object.keys(p.store.threads).length ? "This thread is not here anymore." : "Loading…"}</div>
-        </div>
+      {s.name === "search" && (
+        <Boundary name="Search">
+          <MSearch {...p} />
+        </Boundary>
       )}
-      {s.name === "new" && <MNew {...p} />}
-      {s.name === "project" && <MProject {...p} id={s.id} />}
+      {s.name === "thread" && (
+        <Boundary name="This thread" resetKey={s.id}>
+          {p.open.thread ? (
+            <MThread {...p} t={p.open.thread} tab={defaultTab(p.open.thread, s.tab, openedWithView)} pr={s.pr} />
+          ) : p.open.gated ? (
+            <div class="m-screen">
+              <MHeader onBack={p.nav.back} title="Quiet hours" />
+              <QuietGate project={recordOf(p.store.projects, p.open.gated.projectId)} now={p.now} what="thread" onProject={p.inbox.openProject} />
+            </div>
+          ) : (
+            <div class="m-screen">
+              <MHeader onBack={p.nav.back} title="Thread" />
+              <div class="m-empty">{Object.keys(p.store.threads).length ? "This thread is not here anymore." : "Loading…"}</div>
+            </div>
+          )}
+        </Boundary>
+      )}
+      {s.name === "new" && (
+        <Boundary name="New thread">
+          <MNew {...p} />
+        </Boundary>
+      )}
+      {s.name === "project" && (
+        <Boundary name="This project" resetKey={s.id}>
+          <MProject {...p} id={s.id} />
+        </Boundary>
+      )}
       {s.name === "changes" && (
         <div class="m-screen m-changes">
           <MHeader onBack={p.nav.back} title="Changes" />
-          <div class="m-nbody">
-            <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
-          </div>
+          <Boundary name="Changes">
+            <div class="m-nbody">
+              <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
+            </div>
+          </Boundary>
         </div>
       )}
       {s.name === "status" && (
         // V0.status-home: the status screen, the same component the desktop shows with no thread open.
         <div class="m-screen m-statusp">
           <MHeader onBack={p.nav.back} title="Status" />
-          <div class="m-nbody">
-            <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
-          </div>
+          <Boundary name="Status">
+            <div class="m-nbody">
+              <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
+            </div>
+          </Boundary>
         </div>
       )}
-      {s.name === "settings" && <div class="m-screen m-settings" data-fyr-busy="">{p.settings?.(s.page ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) } : null, (title, end) => <MHeader onBack={p.nav.back} title={title} right={end} />)}</div>}
+      {s.name === "settings" && (
+        <Boundary name="Settings">
+          <div class="m-screen m-settings" data-fyr-busy="">{p.settings?.(s.page ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) } : null, (title, end) => <MHeader onBack={p.nav.back} title={title} right={end} />)}</div>
+        </Boundary>
+      )}
       {bottomBar && <MBottomBar {...p} />}
       <MToast {...p} bottomBar={bottomBar} />
       {p.nav.at.sheet && <MSheets {...p} sheet={p.nav.at.sheet} t={sheetThread} />}
@@ -187,14 +208,6 @@ function MBottomBar(p: PhoneProps) {
 
 function MInbox(p: PhoneProps) {
   const live = useLive(p);
-  const queue = useSlotQueue();
-  // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
-  const [ordering, setOrdering] = useState(false);
-  // The mode ends when no queued thread is left to draw, so a later queue never opens it by itself (V0.no-interrupt).
-  const anyQueued = queuedRows(queue, p.inbox.rows.working).length > 0;
-  useEffect(() => {
-    if (!anyQueued) setOrdering(false);
-  }, [anyQueued]);
   const listRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<SectionKey | null>("needs");
   const [iosDismissed, setIosDismissed] = useState(() => storedGet(STORAGE_IOS) === "1");
@@ -234,8 +247,6 @@ function MInbox(p: PhoneProps) {
   const strip = stripHosts(useLoad(), p.store.hostList);
   const loadShown = stripNews(strip);
   const train = liveTrain(p.store.trains); // V0.train-home
-  // V0.settle-subgroup, V0.162: "Settle all" on the Your move -> Settle header shows while a thread there can settle.
-  const settleOffers = settleGroupToSettle(p.inbox.sec.needs);
 
   return (
     <div class="m-screen">
@@ -326,100 +337,38 @@ function MInbox(p: PhoneProps) {
       <div class="m-list" ref={listRef} onScroll={onScroll}>
         {!p.list.selecting && (
           <SetupInboxCard
-            hosts={p.store.hostList}
-            projectCount={p.store.projects.length}
+            hosts={p.allHosts ?? p.store.hostList}
+            projectCount={p.allProjects.length}
             phone
             onOpen={() => p.nav.go({ screen: { name: "settings", page: "setup" }, sheet: null })}
           />
         )}
         {!p.list.selecting && <FilterEmpty f={p.filters} cls="m-fempty" />}
-        {p.inbox.rows.pinned.length > 0 && (
-          // V0.104: the desktop's pinned block, above every section and always open.
-          <section id="m-sec-pinned">
-            <div class="m-sec" data-mk="sec:pinned">
-              <SectionTitle label="Pinned" icon={PIN_ICON} n={p.inbox.sec.pinned.length} shown={stripCount(p.inbox.sec.pinned.length)} mk="pinned" />
-            </div>
-            {p.inbox.rows.pinned.map((t) => (
-              <MRow key={t.id} t={t} {...mrowProps(p, live, t)} needs={t.attention.section === "needs"} />
-            ))}
-          </section>
-        )}
-        {SECTIONS.map((s) => {
-          const list = unpinned(p.inbox.sec[s.key]);
-          const rows = unpinned(p.inbox.rows[s.key]); // V0.192: `list` counts, `rows` draws
-          const open = isOpen(s.key, p.list.sectionOpen) && rows.length > 0;
-          const limit = p.list.expanded[s.key] ? rows.length : SECTION_LIMIT[s.key];
-          // V0.queue-in-moving: as on the desktop (inbox.tsx), the queued threads keep their places in Moving; while the
-          // owner orders the queue they are drawn in its order (QueueOrder) above the section's other rows.
-          const inQueue = s.key === "working" ? queuedRows(queue, p.inbox.rows.working) : [];
-          const ord = ordering && open && inQueue.length > 0;
-          const reorder = s.key === "working" && open && !p.list.selecting && (ord || canReorder(queue, p.inbox.rows.working));
-          const shown = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, p.inbox.guest);
-          const hint = s.key === "working" ? workingHint(list) : s.key === "snoozed" ? snoozedHint(list, p.now) : s.key === "settled" ? "last 24 h" : "";
-          const heads = s.key === "needs" ? needsHeads(shown) : {};
-          const hideAt = open ? p.list.hideAt[s.key] : undefined;
-          return (
-            <section id={`m-sec-${s.key}`} {...hideUse(hideAt !== undefined, () => p.list.sectionUsed(s.key))}>
-              <div
-                class={`m-sec${reorder ? " hasbtn" : ""}`}
-                data-mk={`sec:${s.key}`}
-                {...sectionHead({ n: list.length, open, toggle: () => p.list.toggleSection(s.key) })}
-              >
-                <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={16} />} n={list.length} shown={lensCount(s.key, list.length, stripCount)} open={open} attention={s.key === "needs"} mk={s.key} />
-                {hideAt !== undefined && <HideClock at={hideAt} />}
-                {reorder ? (
-                  <Button
-                    size="sm"
-                    class={`m-sbtn${ord ? " on" : ""}`}
-                    data-mk="reorder-queue"
-                    aria-pressed={ord}
-                    onClick={(e) => {
-                      e.stopPropagation(); // the header toggles its section
-                      setOrdering(!ord);
-                    }}
-                  >
-                    {ord ? "Done" : "Reorder queue"}
-                  </Button>
-                ) : (
-                  hint && <span class="h ell">{hint}</span>
-                )}
+        <InboxSections
+          phone
+          sec={p.inbox.sec}
+          rows={p.inbox.rows}
+          guest={p.inbox.guest}
+          now={p.now}
+          open={p.list.sectionOpen}
+          expanded={p.list.expanded}
+          autoHideAt={p.list.hideAt}
+          selecting={p.list.selecting}
+          onToggle={p.list.toggleSection}
+          onExpand={p.list.onExpand}
+          onSectionActivity={p.list.sectionUsed}
+          onSettleAll={(ids) => p.actions.settle(ids, true)}
+          onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })}
+          renderRow={(t, { needs, queue: a }) =>
+            a ? (
+              <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
+                <MRow t={t} {...mrowProps(p, live, t)} needs={false} lead={a.lead} />
               </div>
-              {ord && (
-                <QueueOrder
-                  phone
-                  queue={queue}
-                  threads={inQueue}
-                  row={(t, a) => (
-                    <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
-                      <MRow t={t} {...mrowProps(p, live, t)} needs={false} lead={a.lead} />
-                    </div>
-                  )}
-                />
-              )}
-              {s.key === "needs" && <InvariantCards phone now={p.now} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />}
-              {shown.map((t) => (
-                <Fragment key={t.id}>
-                  {heads[t.id] && (
-                    <NeedsGroupHead
-                      label={heads[t.id]}
-                      action={
-                        heads[t.id] === "Settle" && settleOffers.any && !p.list.selecting ? (
-                          <SettleAllButton phone onSettle={() => p.actions.settle(settleOffers.ids, true)} />
-                        ) : undefined
-                      }
-                    />
-                  )}
-                  <MRow t={t} {...mrowProps(p, live, t)} needs={s.key === "needs"} />
-                </Fragment>
-              ))}
-              {open && rows.length > shown.length && (
-                <Button variant="ghost" class="m-more" data-mk={`more:${s.key}`} onClick={() => p.list.onExpand(s.key)}>
-                  Show all {rows.length.toLocaleString()}
-                </Button>
-              )}
-            </section>
-          );
-        })}
+            ) : (
+              <MRow key={t.id} t={t} {...mrowProps(p, live, t)} needs={needs} />
+            )
+          }
+        />
       </div>
       {p.list.selecting && (
         <div class="m-selbar">
@@ -519,9 +468,8 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
   const [selectedPr, setSelectedPr] = useState<{ id: string; url: string } | null>(null);
   // V0.quiet-header: a PR picked in Details is the one the PR tab shows, over one picked before from the header
   useEffect(() => {
-    if (p.pr) setSelectedPr({ id: t.id, url: p.pr });
-  }, [p.pr, t.id]);
-  useEffect(() => setSelectedPr(null), [t.id]);
+    setSelectedPr((prev) => resolveSelectedPr(prev, t.id, p.pr));
+  }, [t.id, p.pr]);
   const cardOpen = !!decision && !collapsed;
   const line = useDetailsLine(t, p.profiles, p.store.projects, (p.store.hostList?.length ?? 0) > 1);
   const setTab = (tab: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
@@ -627,16 +575,21 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           now={p.now}
           onAtEnd={p.open.onAtEnd}
           onEarlier={p.open.onEarlier}
-          // V0.settle-request: the Settle chip settles as the phone's Settle does (U8: back to the list)
-          run={(a, args) => (a === "thread.settle" ? p.actions.settle([t.id]) : p.commands.run(a, [t.id], args))}
+          // V0.settle-request: settle, archive and snoozeUntilWait leave the open thread on phone as on desktop (U8)
+          run={(a, args) => {
+            if (a === "thread.settle") return p.actions.settle([t.id]);
+            if (a === "thread.archive") return p.actions.archive([t.id]);
+            if (a === "thread.snoozeUntilWait") return p.actions.snooze({ action: "thread.snoozeUntilWait", ids: [t.id], args: { rule: String(args?.rule) } });
+            return p.commands.run(a, [t.id], args);
+          }}
           send={(args) => p.commands.send(t.id, args)}
         />
       )}
       {decision && decision.kind === "ask" && p.open.card && p.open.card.decisionId === decision.id && (
-        <MAsk d={decision} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} />
+        <MAsk d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} />
       )}
       {decision && decision.kind !== "ask" && (
-        <MAllow d={decision} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void p.commands.run("change.refresh", [t.id], { change })} offer={ruleOffer(decision, recordOf(p.store.projects, t.projectId))} onRule={(shape, accept) => p.commands.run(RULE_SUGGEST_ACTION, [t.id], { id: t.projectId, shape, accept })} />
+        <MAllow d={decision} more={t.decisions.length - 1 + waitingRuns(t)} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void p.commands.run("change.refresh", [t.id], { change })} offer={ruleOffer(decision, recordOf(p.store.projects, t.projectId))} onRule={(shape, accept) => p.commands.run(RULE_SUGGEST_ACTION, [t.id], { id: t.projectId, shape, accept })} />
       )}
       {!decision && nextOffer && (
         <div class="m-abar">
@@ -679,8 +632,6 @@ function MProject(p: PhoneProps & { id: string }) {
   // V0.207: Settings lists a project this device hides, so its page opens too.
   const pr = recordOf(p.allProjects, p.id);
   const group = findProject(p.allProjects, p.id);
-  const effGroupId = group?.groupId ?? pr?.groupId;
-  const hostGroupProv = pr?.hostId && effGroupId ? p.store.groupProvidersByHost?.[pr.hostId]?.[effGroupId] : undefined;
   const sv = useSaved();
   const offline = p.store.connShown === "offline";
   const setEnv = useMemo(() => ({ readOnly: offline, phone: true, saved: sv.mark }), [offline, sv.mark]);
@@ -692,26 +643,21 @@ function MProject(p: PhoneProps & { id: string }) {
       <div class="m-nbody">
         <div class={`set phone${offline ? " ro" : ""}`}>
         {pr ? (
-          <ProjectEditor
-            key={pr.id} // as the desktop has it: a switch to another host's record starts a fresh page, so no save of the last one lands here
+          <ProjectPageEditor
             project={pr}
+            group={group}
+            allProjects={p.allProjects}
             projectGroups={p.store.projectGroups}
-            groupProviders={hostGroupProv}
+            groupProvidersByHost={p.store.groupProvidersByHost}
+            profilesByHost={p.profiles}
+            now={p.now}
+            actions={p.projectActions}
+            shownHere={p.shownHere}
             onOpenGroup={(gid) => p.nav.go({ screen: { name: "settings", page: "projects", sub: `group/${gid}` }, sheet: null })}
             onNewGroup={() => p.nav.go({ screen: { name: "settings", page: "projects", sub: "group/new" }, sheet: null })}
-            onSaveRecord={(id, patch) => p.projectActions.update(id, patch)}
-            linking={group && linkingFor(group, p.allProjects, { ...p.projectActions, add: async (id, host, folder) => (await p.projectActions.add(id, host, folder)).error }, (id) => p.nav.replace({ screen: { name: "project", id }, sheet: null }))}
-            profiles={profilesOf(pr, p.profiles)}
-            now={p.now}
-            onSave={(patch) => p.projectActions.update(pr.id!, patch)}
-            onSetFolder={(v) => p.projectActions.setFolder(pr.id!, v)}
-            archive={archiveFor(pr.id!, p.projectActions, (id) => p.nav.go({ screen: { name: "thread", id }, sheet: null }))}
-            shownHere={p.shownHere && shownHereFor(group ?? pr, p.shownHere.hidden, p.shownHere.set)}
-            onDelete={async () => {
-              const e = await p.projectActions.delete(pr.id!);
-              if (!e) p.nav.back();
-              return e;
-            }}
+            onOpenProject={(id) => p.nav.replace({ screen: { name: "project", id }, sheet: null })}
+            onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })}
+            onDeleted={p.nav.back}
           />
         ) : (
           <div class="m-empty">{p.allProjects.length ? "This project is not here anymore." : "Loading…"}</div>

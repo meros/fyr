@@ -224,7 +224,7 @@ export function DecisionCard(p: CardProps) {
         </div>
         {a && p.offer && p.onRule && <RuleOffer offer={p.offer} onRule={p.onRule} />}
         <DecisionActions choices={choices} github={v.github} open={change ? "change" : null} busy={busy} onChoose={choose} onRefresh={p.onRefresh} />
-        {change && <ChangeLine value={change.text} busy={busy} onInput={(text) => setChg({ id: d.id, text })} onSend={() => !busy && p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
+        {change && <ChangeLine value={change.text} busy={busy} onInput={(text) => setChg({ id: d.id, text })} onSend={() => !busy && change.text.trim() && p.onAllow(d, false, change.text)} onCancel={() => setChg(null)} />}
       </CardBody>
     </Card>
   );

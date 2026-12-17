@@ -158,3 +158,15 @@ export function phoneSettingsScreen(r: PageRef | null): Screen {
   if (r.page === "projects" && r.sub && r.sub !== "new" && !r.sub.startsWith("group/")) return { name: "project", id: r.sub };
   return { name: "settings", page: r.page, ...(r.sub ? { sub: r.sub } : {}), ...(r.host ? { host: r.host } : {}), ...(r.focus ? { focus: r.focus } : {}) };
 }
+
+/** Desktop deep-link for `?settings=...` and `?project=...`, matching `parseUrl` on the phone: returns the `PageRef` to
+ *  open in the desktop Settings dialog, or `null` when the URL does not target Settings or a project. */
+export function desktopDeepLink(search: string): PageRef | null {
+  const s = parseUrl(search).screen;
+  if (s.name === "project") return { page: "projects", sub: s.id };
+  if (s.name === "settings") {
+    if (!s.page) return { page: "providers" };
+    return { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) };
+  }
+  return null;
+}

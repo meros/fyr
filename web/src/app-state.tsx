@@ -41,7 +41,7 @@ import { HIDDEN_KEY, applyHidden, hiddenCount, decodeHidden, NOTHING_HIDDEN, typ
 import { applyArchived, inboxThreads } from "./archived.ts";
 import { HOSTS_OFF_KEY, activeFilters, applyFilters, clickHost, filterEmpty, hostKey, type FilterSel } from "./filters.ts";
 import { admitThread, hideQuiet, isQuiet, nextQuietEnd, reachable } from "./quiet.ts";
-import { initialEntries, type Nav } from "./nav.ts";
+import { desktopDeepLink, initialEntries, type Nav } from "./nav.ts";
 import { PHONE_UNDO_MS } from "./mobile.ts";
 import { threadOpened } from "./flush-pace.ts";
 import { useToolDetails } from "./tool-calls-ui.tsx";
@@ -85,8 +85,14 @@ export function useAppState() {
   };
   const [zone, setZone] = useState<Zone>("list");
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Phone (design/mobile): screens and sheets are history entries.
+  const phone = usePhone();
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
+  useViewportVars(phone);
   // V0.app-state-renders: the dialogs and their targets, one reducer (dialog-state.ts).
-  const dialogs = useDialogs(params.get("page"));
+  // Desktop deep-links (`?settings=...`, `?project=...`) open Settings on that page immediately, matching phone's `parseUrl`.
+  const dialogs = useDialogs(params.get("page"), phone ? null : desktopDeepLink(params.toString()));
   const { dialog, setDialog, snoozeTargets, handoverId, handoverAll, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, openSnoozeDialog, openHandover } = dialogs;
   const [tracker, setTracker] = useState<SeenTracker>(initialTracker);
   const [cards, setCards] = useState<Record<string, CardState>>({});
@@ -116,11 +122,6 @@ export function useAppState() {
   const [tick, setTick] = useState(Date.now());
   const [inText, setInText] = useState(false);
   const toolDetailsOn = useToolDetails();
-  // Phone (design/mobile): screens and sheets are history entries.
-  const phone = usePhone();
-  const phoneRef = useRef(phone);
-  phoneRef.current = phone;
-  useViewportVars(phone);
   // V0.68: Fyr's own confirmation, a sheet on the phone and a dialog on the desktop; here so every hook can ask.
   const confirmHost = useConfirmHost(phone);
   // V0.dialogs-review: the one Merge dialog, asked from the PR tab, a change's card and the agent's merge ask.
