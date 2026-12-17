@@ -4,6 +4,9 @@ import type { HostId } from "./hostid.ts";
 import type { Change, Project, Thread } from "./types.ts";
 import { changeList, ended, isDone, needsOwner } from "./offers.ts";
 import { findProject, projectOf } from "./projects.ts";
+import { clickHost, hostKey, type FilterView, type HostChip, type ProjectChip } from "./filters.ts";
+import { shortHostNames } from "./host-load.ts";
+import { shortID, type HostInfo } from "./hosts.ts";
 
 type Column = "needs" | "working" | "review" | "landed" | "live" | "ended";
 
@@ -25,6 +28,8 @@ export interface BoardItem {
 interface BoardFilter {
   /** null: every project */
   projectId?: string | null;
+  /** V0.ux-shell-routing-scope: hosts turned off (shared with inbox filterSel.hostsOff) */
+  hostsOff?: readonly string[];
   /** matches the change's title, key, targets and group, and the thread's title */
   q?: string;
   /** show abandoned and reverted changes */
@@ -60,6 +65,7 @@ function collect(threads: Record<string, Thread>, projects: Project[], f: BoardF
     // V0.cold-threads-client: a cold thread (settled more than COLD_MS ago) is history past the 7-day window the
     // settled filter covers; its changes come trimmed and none needs the owner.
     if (t.cold && f.settled) continue;
+    if (f.hostsOff?.length && f.hostsOff.includes(t.hostId)) continue;
     const project = projectOf(t, projects);
     if (f.projectId && project?.id !== (findProject(projects, f.projectId)?.id ?? f.projectId)) continue;
     const away = !f.settled && putAway(t);
@@ -245,4 +251,92 @@ export async function mergeAllGreen(list: GreenMerge[], send: (m: GreenMerge) =>
 /** V0.140: the host a change card names: its thread's, with several hosts; "" with one. */
 export function cardHost(i: { thread: { host?: string } }, hosts: { name: string }[] | undefined): string {
   return (hosts?.length ?? 0) > 1 && i.thread.host ? i.thread.host : "";
+}
+
+/** V0.ux-shell-routing-scope: build the ScopeFilterBar FilterView for ChangesBoard, sharing the app's host and project
+ *  filter selection (`base`) while counting visible changes per host and per project (so a host or project with changes
+ *  — including settled/ended when toggled on — is always filterable identically to the inbox). */
+export function boardFilterView(
+  threads: Record<string, Thread>,
+  projects: Project[],
+  hostList: HostInfo[],
+  base: FilterView,
+  opts: { ended?: boolean; settled?: boolean } = {},
+): FilterView {
+  const allUnfiltered = boardItems(threads, projects, { ended: opts.ended, settled: opts.settled });
+  const perHost = new Map<string, number>();
+  const nameOf = new Map<string, string>();
+  for (const i of allUnfiltered) {
+    const k = i.thread.hostId;
+    perHost.set(k, (perHost.get(k) ?? 0) + 1);
+    if (i.thread.host) nameOf.set(k, i.thread.host);
+  }
+  const off = new Set(base.sel.hostsOff);
+  const hostMap = new Map<string, { key: string; name: string; info?: HostInfo }>();
+  for (const h of hostList) hostMap.set(hostKey(h), { key: hostKey(h), name: h.name, info: h });
+  for (const h of base.hosts) if (!hostMap.has(h.key)) hostMap.set(h.key, { key: h.key, name: h.name, info: h.info });
+  for (const k of [...perHost.keys(), ...off]) {
+    if (!hostMap.has(k)) {
+      const name = nameOf.get(k) ?? (/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(k) ? `id ${shortID(k)}` : k);
+      hostMap.set(k, { key: k, name });
+    }
+  }
+  const baseHostKeys = new Set(base.hosts.map((h) => h.key));
+  const rawHosts = [...hostMap.values()]
+    .map((h) => ({ ...h, n: perHost.get(h.key) ?? 0, on: !off.has(h.key) }))
+    .filter((h) => h.n > 0 || !h.on || baseHostKeys.has(h.key));
+  const short = shortHostNames(rawHosts.map((h) => h.name));
+  const onCount = rawHosts.filter((h) => h.on).length;
+  const hosts: HostChip[] =
+    rawHosts.length > 1 || rawHosts.some((h) => !h.on)
+      ? rawHosts.map((h) => ({
+          key: h.key,
+          name: h.name,
+          short: short.get(h.name) ?? h.name,
+          ...(h.info ? { info: h.info } : {}),
+          n: h.n,
+          on: h.on,
+          last: h.on && onCount === 1,
+        }))
+      : [];
+
+  const hostFiltered = boardItems(threads, projects, { hostsOff: base.sel.hostsOff, ended: opts.ended, settled: opts.settled });
+  const perProject = new Map<string, number>();
+  const waits = new Set<string>();
+  for (const i of hostFiltered) {
+    const id = i.project?.id;
+    if (!id) continue;
+    perProject.set(id, (perProject.get(id) ?? 0) + 1);
+    if (columnOf(i.change) === "needs") waits.add(id);
+  }
+  const selProjId = findProject(projects, base.sel.project)?.id ?? null;
+  const baseProjIds = new Set(base.projects.map((c) => c.project.id).filter(Boolean));
+  const projectChips: ProjectChip[] = projects
+    .filter((p) => p.id && (p.id === selProjId || (perProject.get(p.id) ?? 0) > 0 || baseProjIds.has(p.id)))
+    .map((p) => ({
+      project: p,
+      n: (p.id && perProject.get(p.id)) || 0,
+      selected: !!p.id && p.id === selProjId,
+      ...(p.id && waits.has(p.id) ? { waits: true } : {}),
+    }));
+  const shownProjects = projectChips.length > 1 || projectChips.some((c) => c.selected) ? projectChips : [];
+
+  return {
+    hosts,
+    projects: shownProjects,
+    sel: base.sel,
+    toggleHost: (key) => {
+      // Delegate to base when host is in base.hosts; if only on board, still toggle via base.toggleHost.
+      const next = clickHost(base.sel.hostsOff, hosts, key);
+      if (next.length === 0 && base.sel.hostsOff.length > 0 && base.hosts.every((h) => !h.last || h.key !== key)) {
+        // Re-enable all hidden hosts cleanly through clear or toggling remaining off hosts.
+        for (const k of base.sel.hostsOff) base.toggleHost(k);
+        return;
+      }
+      base.toggleHost(key);
+    },
+    setProject: base.setProject,
+    clear: base.clear,
+    empty: null,
+  };
 }

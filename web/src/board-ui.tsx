@@ -1,11 +1,11 @@
-// The Changes board (SPEC 0.5 V0.64): every open change of every thread, by stage, with its actions. V0.board-view: the
-// same view on both fronts, in the main pane on the desktop (like a thread) and as a screen on the phone. Needs you
-// leads with its full cards; every other stage is a quiet row that opens to its card.
+// The Changes board (SPEC 0.5 V0.64, Decision 0049 Pillar 2.3): every open change of every thread, by stage, with its
+// actions. Shares ScopeFilterBar (Search + ProjectFilter + Host toggle pills) with Inbox so host & project filtering
+// work identically across threads and changes, keeping Show ended / Show settled as compact view toggles.
 
 import { useHosts } from "./host-pick-ui.tsx";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Project, Thread } from "./types.ts";
-import { boardItems, boardProjects, columns, finishedSince, greenMerges, mergeAllGreen, untouchedItems, type BoardItem, cardHost } from "./board.ts";
+import { boardFilterView, boardItems, columns, finishedSince, greenMerges, mergeAllGreen, untouchedItems, type BoardItem, cardHost } from "./board.ts";
 import { useApi } from "./api-context.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { shortHead } from "./pr.ts";
@@ -13,16 +13,20 @@ import { ChangeCard } from "./offers-ui.tsx";
 import { stagesOf } from "./playbook.ts";
 import { doneArgs, doneText, openConditions, phaseText } from "./offers.ts";
 import { ProjectIcon } from "./project-ui.tsx";
-import { colorVar } from "./projects.ts";
 import { boardSettledPref, setBoardSettledPref } from "./prefs.ts";
 import { baseName } from "./paths.ts";
 import { TrainBlocks } from "./train-ui.tsx";
 import type { TrainInfo } from "./train.ts";
 import { clockTime, shortWeekday } from "./format.ts";
+import { clickHost, type FilterView } from "./filters.ts";
+import { ScopeFilterBar } from "./scope-filter-ui.tsx";
+import { Button } from "./ui/index.ts";
 
 interface BoardProps {
   threads: Record<string, Thread>;
   projects: Project[];
+  /** Shared host & project filter from the shell (Inbox + ChangesBoard stay in sync). */
+  filter?: FilterView;
   /** a thread command, for example action.run */
   onRun(threadId: string, action: string, args?: Record<string, unknown>): void;
   onOpenThread(id: string): void;
@@ -39,7 +43,8 @@ interface BoardProps {
 const hhmm = (iso: string) => clockTime(iso);
 
 export function ChangesBoard(p: BoardProps) {
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [localProject, setLocalProject] = useState<string | null>(null);
+  const [localHostsOff, setLocalHostsOff] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [showEnded, setShowEnded] = useState(false);
   const [showSettled, setShowSettled] = useState(boardSettledPref); // V0.78 (#54): remembered per device
@@ -56,13 +61,34 @@ export function ChangesBoard(p: BoardProps) {
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
   const now = p.now ?? Date.now();
-  const filter = { projectId, q, ended: showEnded, settled: showSettled };
+  const hosts = useHosts().hosts;
+  // When mounted inside the app shell, use the shared FilterView; when mounted standalone, fall back to local state.
+  const fallbackBase = useMemo<FilterView>(
+    () => ({
+      hosts: [],
+      projects: [],
+      sel: { hostsOff: localHostsOff, project: localProject },
+      toggleHost: (key) => setLocalHostsOff((off) => clickHost(off, [], key)),
+      setProject: setLocalProject,
+      clear: () => (setLocalHostsOff([]), setLocalProject(null)),
+      empty: null,
+    }),
+    [localHostsOff, localProject],
+  );
+  const baseFilter = p.filter ?? fallbackBase;
+  const scopeFilter = useMemo(
+    () => boardFilterView(p.threads, p.projects, hosts, baseFilter, { ended: showEnded, settled: showSettled }),
+    [p.threads, p.projects, hosts, baseFilter, showEnded, showSettled],
+  );
+  const projectId = baseFilter.sel.project;
+  const hostsOff = baseFilter.sel.hostsOff;
+  const filter = { projectId, hostsOff, q, ended: showEnded, settled: showSettled };
   const items = boardItems(p.threads, p.projects, filter);
   const cols = columns(items, showEnded, now);
   const stale = untouchedItems(items, now);
   const finished = seenAt === undefined ? [] : finishedSince(p.threads, p.projects, seenAt, filter);
-  const chips = boardProjects(p.threads, p.projects);
   const total = items.length;
+  const hasScopeFilter = !!projectId || hostsOff.length > 0;
   // V0.97: Merge all green: one merge per ready PR, one after another, each bound to the head shown here.
   const api = useApi();
   const ask = useAsk();
@@ -84,32 +110,51 @@ export function ChangesBoard(p: BoardProps) {
   return (
     <div class={`board${p.phone ? " phone" : ""}`}>
       <div class="bdf">
-        <input class="pq" type="search" placeholder="Search changes, targets, threads" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} aria-label="Search changes" />
-        <div class="bdchips" role="group" aria-label="Project">
-          <button class={`chip${projectId === null ? " on" : ""}`} aria-pressed={projectId === null} onClick={() => setProjectId(null)}>
-            <span>All projects</span>
-          </button>
-          {chips.map((pr) => (
-            <button key={pr.id} class={`chip${projectId === pr.id ? " on" : ""}`} aria-pressed={projectId === pr.id} style={{ "--pc": colorVar(pr.color, pr.name) }} onClick={() => setProjectId(projectId === pr.id ? null : pr.id!)}>
-              <ProjectIcon project={pr} name={pr.name} size={14} />
-              <span>{pr.name}</span>
-            </button>
-          ))}
-          <span class="bdend bdends">
-            <label class="bdchk">
-              <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded((e.target as HTMLInputElement).checked)} />
-              <span>Show ended</span>
-            </label>
-            <label class="bdchk">
-              <input type="checkbox" checked={showSettled} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; setShowSettled(on); setBoardSettledPref(on); }} />
-              <span>Show settled</span>
-            </label>
-          </span>
-        </div>
+        <ScopeFilterBar
+          filter={scopeFilter}
+          now={now}
+          phone={p.phone}
+          unit="change"
+          rowClass="sfb-row bdf-row"
+          search={{
+            value: q,
+            onInput: setQ,
+            placeholder: "Search changes, targets, threads",
+            label: "Search changes",
+            type: "search",
+          }}
+          trailing={
+            <span class="bdend bdends">
+              <label class="bdchk">
+                <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded((e.target as HTMLInputElement).checked)} />
+                <span>Show ended</span>
+              </label>
+              <label class="bdchk">
+                <input
+                  type="checkbox"
+                  checked={showSettled}
+                  onChange={(e) => {
+                    const on = (e.target as HTMLInputElement).checked;
+                    setShowSettled(on);
+                    setBoardSettledPref(on);
+                  }}
+                />
+                <span>Show settled</span>
+              </label>
+            </span>
+          }
+        />
       </div>
-      <TrainBlocks trains={p.trains ?? []} threads={p.threads} multiHost={useHosts().hosts.length > 1} onOpenThread={p.onOpenThread} />
+      <TrainBlocks trains={p.trains ?? []} threads={p.threads} multiHost={hosts.length > 1} onOpenThread={p.onOpenThread} />
       {total === 0 ? (
-        <div class="bdempty">{q || projectId ? "No change matches." : "No changes in flight. Fyr tracks git branches, pull requests and changes agents open."}</div>
+        <div class="bdempty">
+          <span>{q || hasScopeFilter ? "No change matches." : "No changes in flight. Fyr tracks git branches, pull requests and changes agents open."}</span>
+          {hasScopeFilter && (
+            <Button size="sm" class="btn bdclear" onClick={scopeFilter.clear}>
+              Clear filter
+            </Button>
+          )}
+        </div>
       ) : total === stale.length ? null : (
         <div class="bdcols">
           {cols.filter((c) => c.count > 0).map((col) => {
@@ -186,7 +231,6 @@ export function ChangesBoard(p: BoardProps) {
     </div>
   );
 }
-
 
 /** V0.140: with several hosts, the host a change is made on, after its thread's title (cards and the folded rows). */
 function BoardHost({ i }: { i: BoardItem }) {

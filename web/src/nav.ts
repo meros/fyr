@@ -3,11 +3,12 @@
 // then the thread. A thread opened from a deep link (a push) gets an inbox entry under it.
 
 import { parsePage, pageUrl, type PageId, type PageRef } from "./settings/settings-nav.ts";
+import { HOME_ROUTE, type AppRoute } from "./route.ts";
 
 /** V0.119: Settings is the nav screen (no page), a page, or a page's sub-page (a provider, Add provider, a project). */
 export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "project"; id: string } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia: the section of a host's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" };
 
-export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "filter" | "handover" | "load";
+export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "handover" | "load";
 
 export interface Sheet {
   kind: SheetKind;
@@ -160,7 +161,7 @@ export function phoneSettingsScreen(r: PageRef | null): Screen {
 }
 
 /** Desktop deep-link for `?settings=...` and `?project=...`, matching `parseUrl` on the phone: returns the `PageRef` to
- *  open in the desktop Settings dialog, or `null` when the URL does not target Settings or a project. */
+ *  open in desktop main-pane Settings, or `null` when the URL does not target Settings or a project. */
 export function desktopDeepLink(search: string): PageRef | null {
   const s = parseUrl(search).screen;
   if (s.name === "project") return { page: "projects", sub: s.id };
@@ -169,4 +170,18 @@ export function desktopDeepLink(search: string): PageRef | null {
     return { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) };
   }
   return null;
+}
+
+/** Maps a phone `Screen` to its unified `AppRoute` when the viewport widens from phone to desktop. */
+export function routeOfPhoneScreen(s: Screen): AppRoute {
+  if (s.name === "thread") return s.tab ? { kind: "thread", id: s.id, tab: s.tab } : { kind: "thread", id: s.id };
+  if (s.name === "changes") return { kind: "changes" };
+  if (s.name === "project") return { kind: "settings", at: { page: "projects", sub: s.id } };
+  if (s.name === "settings") {
+    const at: PageRef = s.page
+      ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) }
+      : { page: "providers" };
+    return { kind: "settings", at };
+  }
+  return HOME_ROUTE;
 }

@@ -129,7 +129,7 @@ test("the whole thread never reaches the store or the device's cache", () => {
   assert.ok(!/from "\.\/(cache|store|sync|host-store)\.ts"/.test(src), "cold.ts imports no store or cache");
   assert.ok(!/indexedDB|localStorage|sessionStorage|setStore|upsertThread/.test(src), "cold.ts writes no storage and no store");
   const app = readFileSync(new URL("../src/app.tsx", import.meta.url), "utf8");
-  assert.match(app, /const opened = useWholeThread\(api, phone \?/, "one hook for both fronts");
+  assert.match(app, /const opened = useWholeThread\(api, viewThread\)/, "one hook for both fronts");
   assert.match(app, /thread: opened,/, "the phone's thread screen draws it");
   assert.match(app, /thread=\{opened\}/, "the desktop's pane draws it");
 });

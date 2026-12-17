@@ -50,7 +50,6 @@ interface ThreadPaneProps {
   /** V0.ask-cancel: close the open question card without an answer */
   onCancelAsk?(d: Decision): void;
   thread: Thread;
-  mode: "open" | "peek";
   events: FyrEvent[] | undefined;
   /** slice 2b: each host's profiles; the thread's provider is its own host's */
   profiles: HostProfiles;
@@ -67,7 +66,7 @@ interface ThreadPaneProps {
   onEarlier?: () => unknown;
   /** server-adjusted clock, for elapsed times */
   now: number;
-  /** Back to the inbox: the desktop closes the thread pane with it (open or peek). */
+  /** Back to the inbox: the desktop closes the thread pane with it. */
   onBack?: () => void;
   /** V0.one-action-list: runs an entry of the ⋯ menu (actions.ts, the same dispatch as the row menu); absent: no ⋯ menu. */
   onAction?(a: ThreadAction): void;
@@ -179,11 +178,6 @@ export function ThreadPane(p: ThreadPaneProps) {
         </div>
         <div class="chips">
           <StateChip t={t} />
-          {p.mode === "peek" && (
-            <span class="chip peek">
-              <span>Peek · ⏎ opens</span>
-            </span>
-          )}
           {/* V0.quiet-header: the one chip that needs the owner (a PR that is ready or failing, a change that needs them,
               the host offline), or none; the same component as the phone's */}
           <AttentionChip t={t} look={DESKTOP_CHIPS} activePr={tab === "pr" ? activePr?.url : undefined} onOpenPr={openPr} onChanges={() => setTab("changes")} />

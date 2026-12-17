@@ -291,6 +291,7 @@ function SettingsNav({ phone, active, summaries, badges, onPick }: { phone: bool
     const i = items.indexOf(document.activeElement as HTMLButtonElement);
     if (i < 0) return;
     e.preventDefault();
+    e.stopPropagation();
     const j = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
     const next = items[j];
     if (!next) return;

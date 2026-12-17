@@ -17,8 +17,8 @@ import type { useThreadActions } from "./app-actions.tsx";
 import type { useProjectActions } from "./app-projects.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
-export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "deviceHidden" | "setHidden" | "store" | "byHost" | "setDialog" | "theme" | "setTheme" | "skin" | "setSkin" | "pushSt" | "setPushSt" | "canInstall" | "setCanInstall" | "env" | "pushReason" | "now" | "openSettings"> & Pick<ReturnType<typeof useConnection>, "pushPrefs" | "setPushPrefs"> & Pick<ReturnType<typeof useThreadActions>, "openThread"> & Pick<ReturnType<typeof useProjectActions>, "projectActions" | "allHostsCtx"> & Pick<ReturnType<typeof useNavHistory>, "navGo">) {
-  const { api, setStore, fullStore, deviceHidden, setHidden, store, byHost, setDialog, theme, setTheme, skin, setSkin, pushSt, setPushSt, canInstall, setCanInstall, env, pushReason, now, openSettings, pushPrefs, setPushPrefs, openThread, projectActions, allHostsCtx, navGo } = c;
+export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "deviceHidden" | "setHidden" | "store" | "byHost" | "theme" | "setTheme" | "skin" | "setSkin" | "pushSt" | "setPushSt" | "canInstall" | "setCanInstall" | "env" | "pushReason" | "now"> & Pick<ReturnType<typeof useConnection>, "pushPrefs" | "setPushPrefs"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "openSettings"> & Pick<ReturnType<typeof useProjectActions>, "projectActions" | "allHostsCtx"> & Pick<ReturnType<typeof useNavHistory>, "navGo">) {
+  const { api, setStore, fullStore, deviceHidden, setHidden, store, byHost, theme, setTheme, skin, setSkin, pushSt, setPushSt, canInstall, setCanInstall, env, pushReason, now, openSettings, pushPrefs, setPushPrefs, openThread, projectActions, allHostsCtx, navGo } = c;
   // Slice 2b: each host's own, into that host's state.
   const reloadProfiles = () => {
     for (const h of fullStore.hostList) {
@@ -102,10 +102,7 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
       }}
       onOpenThread={(id) => {
         if (phoneHeader) navGo({ screen: { name: "thread", id }, sheet: null });
-        else {
-          setDialog(null);
-          openThread(id, "open");
-        }
+        else openThread(id);
       }}
     />
     </SettingsDraftsContext.Provider>

@@ -637,11 +637,18 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 @media (pointer:coarse){body .vw-zoom .fz-reset{height:44px;min-height:44px;line-height:42px}}
 
 /* V0.phone-ergonomics: lens, project-filter and change-card menus rendered inside a BottomSheet on phone */
+.m-sheet.lensm .lens-srch{padding:6px 16px 8px}
+.m-sheet.lensm .lens-srch .pq{height:44px;padding:0 12px;font:var(--tm-input)}
+.m-sheet.lensm .lens-empty{padding:14px 20px;font:var(--tm-copy);color:var(--ink-muted)}
 .m-sheet.lensm .m-lens-list{display:flex;flex-direction:column;padding:4px 8px 0}
 .m-sheet.lensm .ctxm-i{min-height:48px;padding:4px 12px;border-radius:var(--ui-radius-m);font:var(--tm-option);color:var(--ink)}
 .m-sheet.lensm .ctxm-i .ctxm-l{width:24px}
 .m-sheet.lensm .ctxm-i .ctxm-t small{font:var(--tm-meta);color:var(--ink-muted)}
 .m-sheet.lensm .ctxm-sep{margin:4px 12px}
+
+/* Decision 0049 (Pillar 2.3): combined Changes + Settings attention badge on Phone's More trigger (neutral, matching desktop rail .rb). */
+.mmore .ui-badge.m-mbdg{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;color:var(--ink);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-strong);pointer-events:none}
+.mmore .rtrain{top:auto;bottom:4px;right:4px}
 
 /* V0.phone-ergonomics: MergeDialog as a BottomSheet on phone, matching ConfirmDialog (.m-sheet.cfm) */
 .m-sheet.m-merge .prv-dlg{padding:8px 20px 12px}

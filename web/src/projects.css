@@ -47,6 +47,11 @@ button.ptag{padding:0}
 .lensm .ctxm-i.on{font-weight:600}
 .lensm .ctxm-i.on::after{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--ink)}
 .lensm .lq{font:var(--t-meta);color:var(--ink-muted)}
+/* Decision 0049 (Pillar 2.3): inline search inside ProjectFilter when 9+ projects are offered */
+.lens-srch{padding:4px 4px 6px}
+.lens-srch .pq{width:100%;height:32px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-copy);box-sizing:border-box}
+.lens-srch .pq:focus{outline:0;border-color:var(--harbour);box-shadow:0 0 0 3px var(--harbour-tint)}
+.lens-empty{padding:10px 12px;font:var(--t-meta);color:var(--ink-muted)}
 .lc{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted)}
 .lc.att{padding:0 4px;border-radius:var(--ui-radius-s);background:var(--beam);color:var(--on-beam);font-weight:600}
 .lensm.phone{min-width:240px}

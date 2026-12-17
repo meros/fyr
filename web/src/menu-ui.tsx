@@ -1,11 +1,12 @@
 // SPEC 0.5 V0.31: Fyr's right-click menu. Opens at the pointer, stays inside the
 // window, works from the keyboard, closes on a click outside, a scroll that moves what it was
 // opened on, or Escape.
-import type { RefObject } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { anchorMoved, entryForKey, shouldStopMenuKey, type MenuEntry, type MenuItem } from "./menu.ts";
 export { shouldStopMenuKey };
+import { isTextTarget } from "./keys.ts";
 import { useEnterExit } from "./motion-ui.tsx";
 
 const ENTRY = "[role=menuitem]:not([aria-disabled=true])";
@@ -52,7 +53,7 @@ function restoreMenuFocus(anchor?: Element | null, prev?: HTMLElement | null) {
 }
 
 /** anchor: the element the menu was opened on; a scroll closes the menu only when it moves that element. */
-export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; /** V0.lens-quiet: the menu's name for a screen reader */ label?: string; cls?: string; onPick(it: MenuItem): void; onClose(): void }) {
+export function ContextMenu({ x, y, items, anchor, label, cls, header, empty, onPick, onClose }: { x: number; y: number; items: MenuEntry[]; anchor?: Element | null; /** V0.lens-quiet: the menu's name for a screen reader */ label?: string; cls?: string; /** Optional top slot inside the menu (e.g. inline search input for long ProjectFilter lists) */ header?: ComponentChildren; /** Shown when `items` has no selectable entries */ empty?: ComponentChildren; onPick(it: MenuItem): void; onClose(): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const prevFocus = useRef<HTMLElement | null>(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
   const [pos, setPos] = useState({ left: x, top: y, origin: "top left" });
@@ -70,8 +71,10 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
     el.style.top = `${top}px`;
     el.style.transformOrigin = origin;
     setPos({ left, top, origin });
-    // V0.lens-quiet: a menu with a chosen entry (the lens and project menus) opens on it.
-    (el.querySelector<HTMLElement>("[role=menuitem][aria-current=true]") ?? el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"))?.focus();
+    // When a search header is present, focus its input; otherwise open on the chosen entry or first item.
+    const hdrInput = el.querySelector<HTMLElement>(".lens-srch input");
+    if (hdrInput) hdrInput.focus();
+    else (el.querySelector<HTMLElement>("[role=menuitem][aria-current=true]") ?? el.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])"))?.focus();
   }, [x, y]);
   useEnterExit(ref, "menu");
   /* eslint-disable react-hooks/exhaustive-deps -- the menu's listeners are set once, for the menu's life; the anchor's place when it opened (top0) is what a scroll is measured against */
@@ -99,6 +102,7 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
   /* eslint-enable react-hooks/exhaustive-deps */
   const onKey = (e: KeyboardEvent) => {
     e.stopPropagation(); // the inbox keys must not act while the menu has focus
+    if (isTextTarget(e.target)) return; // inline search field owns typing, Enter, ArrowDown/Up, Escape
     const list = [...(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])") ?? [])];
     const i = list.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
@@ -107,6 +111,11 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
       restoreMenuFocus(anchor, prevFocus.current);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      const hdrInput = ref.current?.querySelector<HTMLElement>(".lens-srch input");
+      if (e.key === "ArrowUp" && i === 0 && hdrInput) {
+        hdrInput.focus();
+        return;
+      }
       const n = list.length;
       if (n) list[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
     } else if (e.key === "Tab") {
@@ -121,7 +130,8 @@ export function ContextMenu({ x, y, items, anchor, label, cls, onPick, onClose }
   // stacking context (z-index 1), so a menu drawn inside the inbox went under the thread pane's header.
   return createPortal(
     <div class={`ctxm${cls ? " " + cls : ""}`} ref={ref} role="menu" aria-label={label} style={{ left: `${pos.left}px`, top: `${pos.top}px`, transformOrigin: pos.origin }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
-      <MenuRows items={items} onPick={onPick} />
+      {header}
+      {items.length ? <MenuRows items={items} onPick={onPick} /> : empty}
     </div>,
     document.body,
   );

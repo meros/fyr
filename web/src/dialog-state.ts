@@ -1,73 +1,173 @@
-// V0.app-state-renders: the desktop's dialogs and what each is for, in one reducer: which dialog is open, the threads
-// Snooze and the project picker act on, the thread (and whether all its quota peers) the handover is for, and the page
-// Settings shows. Each open names its targets in the same step, so a dialog never opens on the targets of the last one.
+// V0.ux-shell-routing-scope (amends V0.app-state-renders): the single modal stack for both desktop and phone.
+// `new`, `snooze`, `picker`, `handover`, `folderPicker`, `confirm`, and `merge` all live in one ordered stack, so
+// keyboard handling, Esc dismissal, and overlay stacking share one source of truth (no openTraps() or folderPickRef hacks).
+// Settings is no longer a modal: it is a main-pane route (route.ts).
 
-import { useMemo, useReducer } from "preact/hooks";
-import type { Dialog } from "./app-util.tsx";
-import { parsePage, type PageRef } from "./settings/settings-nav.ts";
+import { useEffect, useMemo, useReducer, useRef } from "preact/hooks";
+import type { Ask } from "./confirm.ts";
+import type { MergeAsk } from "./pr.ts";
+import type { PickOptions } from "./folder-picker.tsx";
 
-export type DialogState = {
-  dialog: Dialog;
-  /** the threads the Snooze dialog snoozes */
-  snoozeTargets: string[];
-  /** V0.45: the thread the handover dialog is for */
-  handoverId: string | null;
-  /** V0.quota-account-out: the dialog opened from "Hand over all" */
-  handoverAll: boolean;
-  /** V0.30: the threads the project picker files */
-  pickIds: string[];
-  /** V0.119: the page the desktop Settings dialog shows */
-  settingsAt: PageRef;
-};
+export type BaseModalKind = "new" | "snooze" | "picker" | "handover";
+export type OverlayModalKind = "folderPicker" | "confirm" | "merge";
+export type ModalKind = BaseModalKind | OverlayModalKind;
 
-export type DialogAction =
-  /** Settings opens on the page it showed last */
-  | { type: "open"; dialog: "new" | "settings" }
-  | { type: "close" }
-  | { type: "snooze"; ids: string[] }
-  | { type: "handover"; id: string; all: boolean }
-  | { type: "picker"; ids: string[] }
-  | { type: "settings"; at: PageRef }
-  | { type: "settingsAt"; at: PageRef };
+export type ModalEntry =
+  | { kind: "new"; id: number }
+  | { kind: "snooze"; id: number; ids: string[] }
+  | { kind: "picker"; id: number; ids: string[] }
+  | { kind: "handover"; id: number; threadId: string; all: boolean }
+  | { kind: "folderPicker"; id: number; options: PickOptions; resolve: (path: string | null) => void }
+  | { kind: "confirm"; id: number; ask: Ask; resolve: (ok: boolean) => void }
+  | { kind: "merge"; id: number; ask: MergeAsk; resolve: (ok: boolean) => void };
 
-export function initialDialogs(page: string | null, deep: PageRef | null = null): DialogState {
-  return { dialog: deep ? "settings" : null, snoozeTargets: [], handoverId: null, handoverAll: false, pickIds: [], settingsAt: deep ?? parsePage(page) };
+export type ModalInput =
+  | { kind: "new" }
+  | { kind: "snooze"; ids: string[] }
+  | { kind: "picker"; ids: string[] }
+  | { kind: "handover"; threadId: string; all: boolean }
+  | { kind: "folderPicker"; options: PickOptions; resolve: (path: string | null) => void }
+  | { kind: "confirm"; ask: Ask; resolve: (ok: boolean) => void }
+  | { kind: "merge"; ask: MergeAsk; resolve: (ok: boolean) => void };
+
+export interface ModalStackState {
+  stack: ModalEntry[];
+  nextId: number;
 }
 
-export function dialogReducer(s: DialogState, a: DialogAction): DialogState {
+export type ModalStackAction =
+  | { type: "push"; entry: ModalInput }
+  | { type: "remove"; id: number }
+  | { type: "removeKind"; kind: ModalKind }
+  | { type: "pop" };
+
+const BASE_KINDS = new Set<ModalKind>(["new", "snooze", "picker", "handover"]);
+
+export function initialModalStack(): ModalStackState {
+  return { stack: [], nextId: 1 };
+}
+
+export function topModal(s: ModalStackState): ModalEntry | null {
+  return s.stack.length ? s.stack[s.stack.length - 1] : null;
+}
+
+/** Pure stack reducer.
+ *  - Pushing a base modal (`new`, `snooze`, `picker`, `handover`) replaces any existing base modal.
+ *  - Pushing an overlay modal (`folderPicker`, `confirm`, `merge`) replaces any existing entry of the same kind and
+ *    stacks on top of whatever base/overlay modal is open underneath. */
+export function modalStackReducer(s: ModalStackState, a: ModalStackAction): ModalStackState {
   switch (a.type) {
-    case "open":
-      return { ...s, dialog: a.dialog };
-    case "close":
-      // The targets stay: Snooze's choices still read them while the dialog's pick runs.
-      return { ...s, dialog: null, handoverAll: false };
-    case "snooze":
-      return { ...s, dialog: "snooze", snoozeTargets: a.ids };
-    case "handover":
-      return { ...s, dialog: "handover", handoverId: a.id, handoverAll: a.all };
-    case "picker":
-      return { ...s, dialog: "picker", pickIds: a.ids };
-    case "settings":
-      return { ...s, dialog: "settings", settingsAt: a.at };
-    case "settingsAt":
-      return { ...s, settingsAt: a.at };
+    case "push": {
+      const id = s.nextId;
+      const entry = { ...a.entry, id } as ModalEntry;
+      const filtered = BASE_KINDS.has(entry.kind)
+        ? s.stack.filter((m) => !BASE_KINDS.has(m.kind))
+        : s.stack.filter((m) => m.kind !== entry.kind);
+      return { stack: [...filtered, entry], nextId: id + 1 };
+    }
+    case "remove": {
+      const next = s.stack.filter((m) => m.id !== a.id);
+      return next.length === s.stack.length ? s : { ...s, stack: next };
+    }
+    case "removeKind": {
+      const next = s.stack.filter((m) => m.kind !== a.kind);
+      return next.length === s.stack.length ? s : { ...s, stack: next };
+    }
+    case "pop":
+      return s.stack.length ? { ...s, stack: s.stack.slice(0, -1) } : s;
   }
 }
 
-/** The dialogs' state and the steps that open and close them; the steps keep their identity across renders. */
-export function useDialogs(page: string | null, deep: PageRef | null = null) {
-  const [state, dispatch] = useReducer(dialogReducer, { page, deep }, (init) => initialDialogs(init.page, init.deep));
-  const steps = useMemo(
+/** Cancel/dismiss callback for promise-backed modal entries so callers never hang. */
+function cancelEntry(m: ModalEntry): void {
+  if (m.kind === "folderPicker") m.resolve(null);
+  else if (m.kind === "confirm" || m.kind === "merge") m.resolve(false);
+}
+
+/** Single modal stack hook for the app shell. Every modal action keeps a stable identity across renders. */
+export function useModalStack() {
+  const [state, dispatch] = useReducer(modalStackReducer, undefined, initialModalStack);
+  const stackRef = useRef<ModalEntry[]>(state.stack);
+  stackRef.current = state.stack;
+  // Track which entry ids have already had their promise resolved so double-dismiss is a no-op.
+  const settledRef = useRef(new Set<number>());
+
+  const settleAndCancel = (m: ModalEntry) => {
+    if (settledRef.current.has(m.id)) return;
+    settledRef.current.add(m.id);
+    cancelEntry(m);
+  };
+
+  useEffect(
+    () => () => {
+      for (const m of stackRef.current) settleAndCancel(m);
+    },
+    [],
+  );
+
+  const actions = useMemo(
     () => ({
-      /** Opens New thread, Settings (on the page it showed last) or Changes, or closes the open dialog. */
-      setDialog: (d: "new" | "settings" | null) => dispatch(d === null ? { type: "close" } : { type: "open", dialog: d }),
-      openSnoozeDialog: (ids: string[]) => dispatch({ type: "snooze", ids }),
-      openHandover: (id: string, all = false) => dispatch({ type: "handover", id, all }),
-      openPicker: (ids: string[]) => dispatch({ type: "picker", ids }),
-      openSettings: (at: PageRef) => dispatch({ type: "settings", at }),
-      setSettingsAt: (at: PageRef) => dispatch({ type: "settingsAt", at }),
+      openNew: () => dispatch({ type: "push", entry: { kind: "new" } }),
+      openSnoozeDialog: (ids: string[]) => dispatch({ type: "push", entry: { kind: "snooze", ids } }),
+      openPicker: (ids: string[]) => dispatch({ type: "push", entry: { kind: "picker", ids } }),
+      openHandover: (threadId: string, all = false) => dispatch({ type: "push", entry: { kind: "handover", threadId, all } }),
+      pickFolder: (options: PickOptions = {}): Promise<string | null> =>
+        new Promise((resolve) => {
+          for (const m of stackRef.current) if (m.kind === "folderPicker") settleAndCancel(m);
+          dispatch({ type: "push", entry: { kind: "folderPicker", options, resolve } });
+        }),
+      askConfirm: (ask: Ask): Promise<boolean> =>
+        new Promise((resolve) => {
+          for (const m of stackRef.current) if (m.kind === "confirm") settleAndCancel(m);
+          dispatch({ type: "push", entry: { kind: "confirm", ask, resolve } });
+        }),
+      askMerge: (ask: MergeAsk): Promise<boolean> =>
+        new Promise((resolve) => {
+          for (const m of stackRef.current) if (m.kind === "merge") settleAndCancel(m);
+          dispatch({ type: "push", entry: { kind: "merge", ask, resolve } });
+        }),
+      resolveFolder: (id: number, path: string | null) => {
+        const m = stackRef.current.find((x) => x.id === id);
+        if (m && m.kind === "folderPicker" && !settledRef.current.has(id)) {
+          settledRef.current.add(id);
+          m.resolve(path);
+        }
+        dispatch({ type: "remove", id });
+      },
+      resolveConfirm: (id: number, ok: boolean) => {
+        const m = stackRef.current.find((x) => x.id === id);
+        if (m && m.kind === "confirm" && !settledRef.current.has(id)) {
+          settledRef.current.add(id);
+          m.resolve(ok);
+        }
+        dispatch({ type: "remove", id });
+      },
+      resolveMerge: (id: number, ok: boolean) => {
+        const m = stackRef.current.find((x) => x.id === id);
+        if (m && m.kind === "merge" && !settledRef.current.has(id)) {
+          settledRef.current.add(id);
+          m.resolve(ok);
+        }
+        dispatch({ type: "remove", id });
+      },
+      closeModal: (id: number) => {
+        const m = stackRef.current.find((x) => x.id === id);
+        if (m) settleAndCancel(m);
+        dispatch({ type: "remove", id });
+      },
+      closeKind: (kind: ModalKind) => {
+        for (const m of stackRef.current) if (m.kind === kind) settleAndCancel(m);
+        dispatch({ type: "removeKind", kind });
+      },
+      dismissTop: () => {
+        const m = stackRef.current.at(-1);
+        if (!m) return;
+        settleAndCancel(m);
+        dispatch({ type: "remove", id: m.id });
+      },
     }),
     [],
   );
-  return { ...state, ...steps };
+
+  return { modals: state.stack, top: topModal(state), ...actions };
 }

@@ -43,13 +43,14 @@ import { cache, cacheSaveDelay, mergeEventLists } from "./cache.ts";
 import { AWAY_FLUSH_MS, isAway } from "./away.ts";
 import { takeOpened } from "./flush-pace.ts";
 import { PHONE_QUERY } from "./motion-ui.tsx";
-import { recordOpen } from "./desk-history.ts";
+import { recordRoute } from "./desk-history.ts";
+import { HOME_ROUTE } from "./route.ts";
 import { workCount } from "./markdown.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
-export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "setLastOpen" | "view" | "setView" | "setZone" | "setDialog" | "openSnoozeDialog" | "openHandover" | "openPicker" | "setTracker" | "theme" | "skin" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "gate"> & Pick<ReturnType<typeof useNavHistory>, "navReplace">) {
-  const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, setLastOpen, view, setView, setZone, setDialog, openSnoozeDialog, openHandover, openPicker, setTracker, theme, skin, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, gate, navReplace } = c;
+export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "route" | "setRoute" | "setLastOpen" | "setZone" | "modalStack" | "setTracker" | "theme" | "skin" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "openThreadId"> & Pick<ReturnType<typeof useNavHistory>, "navReplace">) {
+  const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, route, setRoute, setLastOpen, setZone, modalStack, setTracker, theme, skin, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, openThreadId, navReplace } = c;
   // ---- connection ----
   useEffect(() => {
     applyTheme(theme);
@@ -255,7 +256,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       if (moveHostKeys(browserStorage(), was, now)) rereadFilters();
       void cache.moveHost(was, now);
       setStore((s) => moveHostInStore(s, was, now));
-      setView((v) => (v && moveRef(v.id, was, now) !== v.id ? { ...v, id: moveRef(v.id, was, now) } : v));
+      setRoute((r) => (r.kind === "thread" && moveRef(r.id, was, now) !== r.id ? { ...r, id: moveRef(r.id, was, now) } : r));
       setLastOpen((id) => (id ? moveRef(id, was, now) : id));
     }
     // One replace for all the rotations: each one against the same stale `nav` would overwrite the one before.
@@ -267,30 +268,35 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   }, [rotationKey]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
-  // Initial selection and ?open= for screenshots.
+  // Initial selection, ?open= ref resolution, history seeding, and ?dialog= for screenshots.
   const didInit = useRef(false);
   /* eslint-disable react-hooks/exhaustive-deps -- the first open runs once, when the store first loads (didInit guards it); the threads are read at that moment and the setters are stable */
   useEffect(() => {
     if (!store.loaded || didInit.current) return;
     didInit.current = true;
+    const isPhone = typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
     const want = params.get("open") ? resolveRef(Object.values(store.threads), params.get("open")!) : null;
     const first = want && store.threads[want] ? want : null;
-    // On a phone the inbox comes first; V0.status-home: the desktop starts on the status screen. Both open a thread only
-    // when asked (?open=).
     if (first) {
-      const phone = typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
-      if (!phone) recordOpen(first, "auto");
+      const tab = params.get("tab") ?? undefined;
+      const nextRoute = tab ? { kind: "thread" as const, id: first, tab } : { kind: "thread" as const, id: first };
+      if (!isPhone) recordRoute(nextRoute, "auto", "replace");
       setLastOpen(first);
-      setView({ id: first, mode: "open" });
+      if (!isPhone) setRoute(nextRoute);
       setZone("thread");
-      setTracker((tr) => openView(tr, first, "open", Date.now(), document.hasFocus()));
+      setTracker((tr) => openView(tr, first, Date.now(), document.hasFocus()));
+    } else if (!isPhone) {
+      // If ?open= named a missing thread, fall back to Home; otherwise seed the initial route (home, changes, settings) into history.
+      const initRoute = route.kind === "thread" ? HOME_ROUTE : route;
+      if (route.kind === "thread") setRoute(HOME_ROUTE);
+      recordRoute(initRoute, "auto", "replace");
     }
     const d = params.get("dialog");
-    if (d === "new" || d === "settings") setDialog(d); // V0.board-view: `?changes` (and an old `?dialog=changes`) is the board, app-state.tsx
-    if (d === "snooze" && first) openSnoozeDialog([first]);
+    if (d === "new") modalStack.openNew();
+    if (d === "snooze" && first) modalStack.openSnoozeDialog([first]);
     // V0.dialogs-review (32): the dialogs of the open thread have a link too (screenshots, the layout test).
-    if (d === "handover" && first) openHandover(first);
-    if (d === "picker" && first) openPicker([first]);
+    if (d === "handover" && first) modalStack.openHandover(first);
+    if (d === "picker" && first) modalStack.openPicker([first]);
   }, [store.loaded]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
@@ -317,7 +323,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   };
 
   // Load the open thread's events; after a reconnect fetch what was missed.
-  const openId = view && !gate.gated ? view.id : null;
+  const openId = openThreadId;
 
   // Presence (V0.20): tell the host which thread is shown while visible; V0.push-summary-batch: and that the page is.
   const beatRef = useRef<BeatState>({ last: "", visible: false, at: 0 });

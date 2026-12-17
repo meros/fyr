@@ -158,5 +158,7 @@ test("app-connection, app-util, phone-row, settings-load, and app-projects clean
 
   const projects = readSrc("app-projects.tsx");
   assert.match(projects, /openTimersRef\.current/);
-  assert.match(projects, /folderPickRef\.current = null;\s*cur\?\.resolve\(null\);/);
+
+  const dialogs = readSrc("dialog-state.ts");
+  assert.match(dialogs, /for \(const m of stackRef\.current\) settleAndCancel\(m\)/);
 });

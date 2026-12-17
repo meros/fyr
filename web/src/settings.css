@@ -3,9 +3,18 @@
    Settings screen and a page is the next screen; its sizes come from the one rule set under .set.phone below. */
 /* One size on every page: the pane scrolls, the nav does not. V0.settings-ia: the size follows the window (it was
    820 x 640 on every screen, so a host's or a project's page scrolled three screens beside an empty monitor). */
-.dlg.settings{width:min(1100px,92vw);height:86dvh;max-height:86dvh}
+/* Decision 0049 (Pillar 2.1): Desktop Settings lives in the main pane (like Changes and Thread), giving Usage charts,
+   Host diagnostics, and Playbook editors full viewport space without stacked modals. */
+.setpane{flex:1;min-height:0;overflow:hidden;container:setpane/inline-size}
+.setph{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px 0 20px;border-bottom:1px solid var(--line);background:var(--raised)}
+.setph h1{margin:0;font:var(--t-heading);color:var(--ink)}
+.setph .x{margin-left:auto;width:28px;height:28px;border-radius:var(--ui-radius-xs);font-size:18px /* glyph */;color:var(--ink-muted);text-align:center}
+.setph .x:hover{background:var(--sunken);color:var(--ink)}
 .set{min-width:0}
 .stx{display:grid;grid-template-columns:236px minmax(0,1fr);flex:1;min-height:0}
+@container setpane (max-width: 640px){
+  .setpane .stx{grid-template-columns:180px minmax(0,1fr)}
+}
 .stn{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--surface);border-right:1px solid var(--line);min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 .stn-c{display:flex;flex-direction:column;gap:2px}
 /* V0.settings-ia: the nav's two groups, each under a small caption */

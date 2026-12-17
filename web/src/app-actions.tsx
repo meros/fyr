@@ -1,79 +1,107 @@
-// What the owner does to threads: open, close, settle, archive, snooze, mark unseen, and where the desktop goes when
-// threads leave the list (V0.app-shell-tidy: only once the host took the command). A hook of the App in app.tsx; it
-// takes and returns plain objects.
+// What the owner does to threads and desktop routes: open, close, navigate AppRoute (home | thread | changes | settings),
+// settle, archive, snooze, mark unseen, and where the desktop goes when threads leave the list.
+// A hook of the App in app.tsx; it takes and returns plain objects.
 
 import { useRef } from "preact/hooks";
 import { useLive } from "./latest.ts";
 import type { Thread } from "./types.ts";
-import {
-  bulkSettle,
-  bulkSettleText,
-  sectionOf,
-} from "./store.ts";
+import { bulkSettle, bulkSettleText, sectionOf } from "./store.ts";
 import { afterSettle } from "./selection.ts";
 import { leaveAfterHost } from "./leave.ts";
 import { closeView, markedUnseen, openView } from "./seen.ts";
 import { snoozeChoices, snoozeCommand, type SnoozeChoice } from "./snooze.ts";
 import { settleRun } from "./actions.ts";
 import { SETTLE_DONE_TOAST } from "./menu.ts";
-import { isDeskEntry, leaveDeskThread, recordOpen, type OpenCause } from "./desk-history.ts";
+import { recordRoute, type OpenCause } from "./desk-history.ts";
+import { HOME_ROUTE, type AppRoute } from "./route.ts";
+import type { PageRef } from "./settings/settings-nav.ts";
 import type { useAppState } from "./app-state.tsx";
 
-export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store" | "setLastOpen" | "view" | "setView" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "setDialog" | "snoozeTargets" | "openSnoozeDialog" | "setTracker" | "phoneRef" | "cmds" | "sec" | "order" | "walkRows">) {
-  const { store, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, setDialog, snoozeTargets, openSnoozeDialog, setTracker, phoneRef, cmds, sec, order, walkRows } = c;
-  // ---- actions (#41: run, undo, toasts and errors live in useThreadCommands) ----
+export function useThreadActions(
+  c: Pick<
+    ReturnType<typeof useAppState>,
+    | "store"
+    | "route"
+    | "setRoute"
+    | "lastSettingsAtRef"
+    | "setLastOpen"
+    | "sel"
+    | "zone"
+    | "setZone"
+    | "picked"
+    | "setPicked"
+    | "modalStack"
+    | "setTracker"
+    | "phoneRef"
+    | "cmds"
+    | "sec"
+    | "order"
+    | "walkRows"
+  >,
+) {
+  const { store, route, setRoute, lastSettingsAtRef, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setTracker, phoneRef, cmds, sec, order, walkRows } = c;
+  // ---- navigation & actions (#41: run, undo, toasts and errors live in useThreadCommands) ----
 
-  /** V0.145: on the desktop a thread the owner opens is one history entry; Fyr's own openings (back and forward, the
-   *  first thread on load) add none. The phone keeps its own history (nav.ts). */
-  const deskAtRef = useRef(0); // the place of the desktop entry on screen (a pop's direction)
-  const openThread = (id: string, mode: "open" | "peek" = "open", cause: OpenCause = "owner") => {
-    if (!phoneRef.current) {
-      recordOpen(id, cause);
-      if (isDeskEntry(history.state)) deskAtRef.current = history.state.desk;
-    }
-    setLastOpen(id);
-    setView({ id, mode });
-    setTracker((tr) => openView(tr, id, mode, Date.now(), document.hasFocus()));
-    if (mode === "open") setZone("thread");
-  };
-
-  const closePeek = () => {
-    setView(null);
-    setTracker((tr) => closeView(tr));
-  };
-
+  /** V0.145, V0.ux-shell-routing-scope: on desktop every route (`home | thread | changes | settings`) is synced with
+   *  browser history and URL params. The phone keeps its own history (nav.ts). */
+  const deskAtRef = useRef(0);
+  const routeRef = useLive(route);
   const selRef = useLive(sel);
-  const viewRef = useLive(view);
   const zoneRef = useLive(zone);
   const orderRef = useLive(order);
   const walkRowsRef = useLive(walkRows);
 
-  /** V0.status-home: the owner closes the open thread (a second Esc, a click on the list's empty space): no row stays
-   *  marked, the thread pane shows the status screen, and a reload lands there too. */
+  const navigateRoute = (next: AppRoute, cause: OpenCause = "owner", mode?: "push" | "replace") => {
+    if (!phoneRef.current) deskAtRef.current = recordRoute(next, cause, mode);
+    if (next.kind === "settings") lastSettingsAtRef.current = next.at;
+    setRoute(next);
+    if (next.kind === "thread") {
+      setLastOpen(next.id);
+      setTracker((tr) => openView(tr, next.id, Date.now(), document.hasFocus()));
+      setZone("thread");
+    } else {
+      setTracker((tr) => closeView(tr));
+      if (next.kind === "home") setLastOpen(null);
+      setZone("list");
+    }
+  };
+
+  const openThread = (id: string, cause: OpenCause = "owner") => navigateRoute({ kind: "thread", id }, cause);
+
+  const goHome = (cause: OpenCause = "owner") => navigateRoute(HOME_ROUTE, cause);
+
+  /** V0.status-home: the owner closes the open thread (Esc in list, a click on empty space): returns to home. */
   const closeThread = () => {
-    if (!viewRef.current) return;
-    closePeek();
-    setLastOpen(null);
-    setZone("list");
-    if (!phoneRef.current) leaveDeskThread();
+    if (routeRef.current.kind !== "thread") return;
+    goHome();
+  };
+
+  /** V0.board-view: toggle or navigate to Changes in the main pane. */
+  const openBoard = () => {
+    navigateRoute(routeRef.current.kind === "changes" ? HOME_ROUTE : { kind: "changes" }, "owner");
+  };
+
+  /** Decision 0049 (Pillar 2): open desktop Settings in the main pane (or toggle back to home when gear is clicked
+   *  without a specific target while already on Settings). */
+  const openSettings = (at?: PageRef, mode?: "push" | "replace") => {
+    if (at) return navigateRoute({ kind: "settings", at }, "owner", mode);
+    if (routeRef.current.kind === "settings") return goHome();
+    navigateRoute({ kind: "settings", at: lastSettingsAtRef.current }, "owner", mode);
   };
 
   /** The thread an action applies to: the open thread when the thread pane has focus, else the selected row. */
-  const target = (): string | null => (zone === "thread" && view ? view.id : sel);
+  const target = (): string | null => (zone === "thread" && route.kind === "thread" ? route.id : sel);
 
   /** V0.settle-leaves, V0.app-shell-tidy: threads that left the list (settled, archived, snoozed) are let go, from the
-   *  list and from the thread pane alike: the next row opens (a peek stays a peek, the focus stays where it was), else
-   *  the status screen. It runs once the host took the command (`leaveAfterHost`) and reads live refs then, so an
-   *  owner who moved on meanwhile stays where they went. The phone leaves through Back (U8, leaveOpenThread), so this
-   *  is the desktop's. */
+   *  list and from the thread pane alike: the next row opens, else the status screen. */
   const leaveGone = (ids: string[]) => {
     if (phoneRef.current) return;
     const to = afterSettle(orderRef.current, selRef.current, ids, walkRowsRef.current);
     if (to === "stay") return;
-    const v = viewRef.current;
-    if (to === "home") return v ? closeThread() : setLastOpen(null);
+    const cur = routeRef.current;
+    if (to === "home") return cur.kind === "thread" ? closeThread() : setLastOpen(null);
     const z = zoneRef.current;
-    if (v) openThread(to, v.mode);
+    if (cur.kind === "thread") openThread(to);
     else setLastOpen(to);
     setZone(z);
   };
@@ -93,7 +121,10 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
 
   /** V0.162: every bulk settle, desktop and phone, goes through here: pinned threads are left out and counted. */
   const settleBulk = (ids: string[], o: { sweep?: boolean; unreadKept?: number } = {}): Promise<string[]> => {
-    const r = bulkSettle(ids.map((id) => store.threads[id]).filter((t): t is Thread => !!t), o.sweep);
+    const r = bulkSettle(
+      ids.map((id) => store.threads[id]).filter((t): t is Thread => !!t),
+      o.sweep,
+    );
     const { ids: take, kept, running } = r;
     const unread = r.unread + (o.unreadKept ?? 0); // V0.189: what the phone's Select all left out
     if (!take.length) {
@@ -125,14 +156,14 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
 
   const openSnooze = (ids: string[]) => {
     if (!ids.length) return;
-    openSnoozeDialog(ids);
+    modalStack.openSnoozeDialog(ids);
   };
 
-  const snoozeList = () => snoozeChoices(new Date(), snoozeTargets.flatMap((id) => store.threads[id] ?? []));
+  const snoozeList = (ids: string[]) => snoozeChoices(new Date(), ids.flatMap((id) => store.threads[id] ?? []));
 
-  const snooze = (p: Pick<SnoozeChoice, "until" | "done" | "ids">) => {
-    const c = snoozeCommand(p, snoozeTargets);
-    setDialog(null);
+  const snooze = (p: Pick<SnoozeChoice, "until" | "done" | "ids">, ids: string[]) => {
+    const c = snoozeCommand(p, ids);
+    modalStack.closeKind("snooze");
     setPicked(new Set());
     return leaveAfterHost(cmds.took(c.action, c.ids, c.args), leaveGone);
   };
@@ -144,10 +175,29 @@ export function useThreadActions(c: Pick<ReturnType<typeof useAppState>, "store"
 
   const markUnseen = (id: string) => {
     if (cmds.isBusy("thread.markUnseen", id)) return Promise.resolve(0);
-    if (view?.id === id) setTracker((tr) => markedUnseen(tr));
+    if (route.kind === "thread" && route.id === id) setTracker((tr) => markedUnseen(tr));
     return cmds.run("thread.markUnseen", [id]);
   };
 
-
-  return { deskAtRef, openThread, closePeek, closeThread, target, settle, settleWhenDone, settleBulk, settleGroup, settleAll, archive, openSnooze, snoozeList, snooze, snoozeUntilWait, markUnseen };
+  return {
+    deskAtRef,
+    navigateRoute,
+    openThread,
+    goHome,
+    closeThread,
+    openBoard,
+    openSettings,
+    target,
+    settle,
+    settleWhenDone,
+    settleBulk,
+    settleGroup,
+    settleAll,
+    archive,
+    openSnooze,
+    snoozeList,
+    snooze,
+    snoozeUntilWait,
+    markUnseen,
+  };
 }

@@ -3,43 +3,26 @@
 // under the app (as confirm-ui.tsx's `ask`); rendered through AnchoredOverlay as a dialog on desktop and a bottom sheet
 // on phone. The words are pr.ts's (`MergeAsk`, `mergeTitle`, `mergeConfirm`).
 
-import { createContext, type VNode } from "preact";
+import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { MERGE_METHODS, mergeConfirm, mergeMethodLine, mergeTitle, notMerged, rememberedMergeMethod, rememberMergeMethod, shortHead, type MergeAsk, type MergeMethod } from "./pr.ts";
 import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
 import { AnchoredOverlay } from "./ui/index.ts";
 
-type MergeFn = (a: MergeAsk) => Promise<boolean>;
+export type MergeFn = (a: MergeAsk) => Promise<boolean>;
 
 const MergeContext = createContext<MergeFn>(async () => false);
 export const MergeProvider = MergeContext.Provider;
 /** The Merge dialog: resolves true when the merge started, false when the owner closed it. */
 export const useMerge = () => useContext(MergeContext);
 
-/** The app's one Merge dialog: `ask` for the context, `view` to render over everything. A second ask closes the first. */
-export function useMergeHost(phone: boolean): { ask: MergeFn; view: VNode | null } {
-  const [open, setOpen] = useState<{ a: MergeAsk; done(ok: boolean): void } | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
-  const ask = useRef<MergeFn>(
-    (a) =>
-      new Promise((resolve) => {
-        openRef.current?.done(false);
-        const entry = { a, done: (ok: boolean) => (resolve(ok), setOpen((cur) => (cur === entry ? null : cur))) };
-        setOpen(entry);
-      }),
-  ).current;
-  return { ask, view: open ? <MergeDialog a={open.a} phone={phone} onDone={open.done} /> : null };
-}
-
-/** V0.dialogs-review (1): while it is open no key of the app acts under it (app-keyboard.tsx reads the open panels),
- *  and Esc and Enter are its own. (27): it starts on the method this repository was merged with last on this device,
+/** Rendered by the single modal stack (dialog-state.ts) when a merge entry is active.
+ *  V0.dialogs-review (27): it starts on the method this repository was merged with last on this device,
  *  and stays open with the host's error, on a line of its own, when the merge does not start. A sensitive merge is
  *  red and starts with the focus on Cancel, so an Enter on its way elsewhere does not merge; a held Enter that repeats
- *  into the dialog is no answer at all. The foot names the keys
- *  like the confirmation; not on the phone, which has no keyboard. */
-function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone(ok: boolean): void }) {
+ *  into the dialog is no answer at all. The foot names the keys like the confirmation; not on the phone, which has no keyboard. */
+export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; phone: boolean; isTop?: boolean; onDone(ok: boolean): void }) {
   const [method, setMethod] = useState<MergeMethod>(() => rememberedMergeMethod(browserStorage(), a.repo ?? ""));
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -48,11 +31,15 @@ function MergeDialog({ a, phone, onDone }: { a: MergeAsk; phone: boolean; onDone
   const goRef = useRef<() => void>(() => {});
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
-  /* eslint-disable react-hooks/exhaustive-deps -- the focus and the key handler are set once, when the dialog opens; the refs hold the newest callbacks */
+  const topRef = useRef(isTop);
+  topRef.current = isTop;
+  /* eslint-disable react-hooks/exhaustive-deps -- the focus and the key handler are set once, when the dialog opens; the refs hold the newest callbacks and top state */
   useEffect(() => {
     (a.sensitive ? cancel : btn).current?.focus();
     const key = (e: KeyboardEvent) => {
+      if (!topRef.current) return;
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         doneRef.current(false);
       } else if (e.key === "Enter" && !phone && !e.isComposing) {

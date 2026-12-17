@@ -2,7 +2,7 @@
 // the hosts context, new threads, the restart and the theme. A hook of the App in app.tsx; it takes and returns plain
 // objects.
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import { useLatest, useLive } from "./latest.ts";
 import { lastKeyAt } from "./activity.ts";
 import { moveOnAfterAnswer } from "./no-interrupt.ts";
@@ -10,27 +10,23 @@ import {
   setProjectOrder,
   bannerDeploy,
 } from "./store.ts";
-import { Modal } from "./dialogs.tsx";
 import type { NewThreadArgs } from "./new-thread.ts";
 import { type Directory } from "./project-ui.tsx";
 import { archiveBlock, archiveTargets, archiveToast, isArchived, projectThreads, type ArchiveInfo } from "./archived.ts";
 import { expandOrder, findProject, memberOn, moveToast, recordOf, splitSharedPatch } from "./projects.ts";
-import { FolderPicker, type FolderPick, type FsApi, type PickOptions } from "./folder-picker.tsx";
-import { failed } from "./api.ts";
-import { hostOfflineNote, multiHost } from "./hosts.ts";
+import type { FolderPick } from "./folder-picker.tsx";
 import { asHostId, type HostId } from "./hostid.ts";
 import { restartNowAsk } from "./deploy.ts";
-import { BottomSheet } from "./motion-ui.tsx";
 import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 import { type ProjectPatch } from "./project-editor.tsx";
 import type { Project } from "./types.ts";
 
-export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "view" | "dialog" | "setDialog" | "setTheme" | "phone" | "phoneRef" | "cmds" | "now" | "openSettings" | "openPicker" | "filterId" | "filterOn" | "confirmHost"> & Pick<ReturnType<typeof useThreadActions>, "openThread"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
-  const { api, setStore, fullStore, hostOfId, store, threadsRef, view, dialog, setDialog, setTheme, phone, phoneRef, cmds, now, openSettings, openPicker, filterId, filterOn, confirmHost, openThread, navGo, navRef, navReplace } = c;
-  const viewRef = useLive(view);
-  const dialogRef = useLive(dialog);
+export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "route" | "modalStack" | "phoneRef" | "cmds" | "now" | "filterId" | "filterOn"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "openSettings"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
+  const { api, setStore, fullStore, hostOfId, store, threadsRef, route, modalStack, phoneRef, cmds, now, filterId, filterOn, openThread, openSettings, navGo, navRef, navReplace } = c;
+  const routeRef = useLive(route);
+  const topModalRef = useLive(modalStack.top);
   const openThreadRef = useLive(openThread);
   const navReplaceRef = useLive(navReplace);
   const unmountedRef = useRef(false);
@@ -172,95 +168,34 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
       return r.ok ? null : (r.error ?? "Could not update the group's providers.");
     },
   };
-  // V0.42: the host folder picker, a dialog on the desktop and a sheet on the phone, over whatever asked for it.
-  const [folderPick, setFolderPick] = useState<(PickOptions & { at: number; resolve(p: string | null): void }) | null>(null);
-  const folderPickRef = useRef(folderPick);
-  folderPickRef.current = folderPick;
-  const closeFolderPick = (path: string | null) => {
-    const cur = folderPickRef.current;
-    folderPickRef.current = null;
-    cur?.resolve(path);
-    setFolderPick(null);
-  };
-  const folderPicker = useMemo<FolderPick>(
-    () => ({
-      pick: (o = {}) =>
-        new Promise((resolve) => {
-          const prev = folderPickRef.current;
-          folderPickRef.current = null;
-          prev?.resolve(null);
-          const next = { ...o, at: Date.now(), resolve };
-          folderPickRef.current = next;
-          setFolderPick(next);
-        }),
-    }),
-    [],
-  );
+  // V0.ux-shell-routing-scope: folderPicker lives on the single modal stack (dialog-state.ts).
+  const folderPicker = useMemo<FolderPick>(() => ({ pick: modalStack.pickFolder }), [modalStack.pickFolder]);
   useEffect(
     () => () => {
       unmountedRef.current = true;
       for (const t of openTimersRef.current) clearTimeout(t);
       openTimersRef.current.clear();
-      const cur = folderPickRef.current;
-      folderPickRef.current = null;
-      cur?.resolve(null);
     },
     [],
   );
-  // V0.132: the picker reads the folders of the host it was opened for; an offline host says so, and no other host's
-  // folders stand in.
-  // Slice 2b: by install id (V0.207: Settings may name a hidden host); a picker opened for no host says so.
-  const pickId = folderPick?.host;
-  const pickHost = fullStore.hostList.find((h) => h.id === pickId)?.name ?? "";
-  const noHost = () => Promise.resolve(failed("No host to read folders from"));
-  const pickFs: FsApi = pickId ? { fsList: (p) => api.fsList(pickId, p), fsRecent: () => api.fsRecent(pickId), fsRepos: () => api.fsRepos(pickId), fsMkdir: (a, b) => api.fsMkdir(pickId, a, b) } : { fsList: noHost, fsRecent: noHost, fsRepos: noHost, fsMkdir: noHost };
-  const pickTitle = `${folderPick?.title ?? "Pick a folder"}${pickHost && multiHost(fullStore.hostList) ? ` on ${pickHost}` : ""}`;
-  const pickNote = hostOfflineNote(pickId, fullStore.hostList, now);
-  const pickBody = (autoFocus: boolean) =>
-    pickNote ? (
-      <div class="note fnote" role="alert">
-        {pickNote}
-      </div>
-    ) : (
-      <FolderPicker key={pickId ?? ""} fs={pickFs} first={folderPick?.first} onPick={closeFolderPick} autoFocus={autoFocus} />
-    );
   // V0.132: the hosts a new project or thread can live on (HostField, NewProjectStep).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
   const hostsCtx = useMemo(() => ({ hosts: store.hostList, all: fullStore.hostList, now, offline: store.connShown === "offline" }), [store.hostList, fullStore.hostList, Math.floor(now / 60_000), store.connShown === "offline"]);
   const allHostsCtx = useMemo(() => ({ ...hostsCtx, hosts: fullStore.hostList }), [hostsCtx, fullStore.hostList]); // V0.207: Settings
-  const folderPickView = folderPick
-    ? phone ? (
-        <BottomSheet onClose={() => closeFolderPick(null)} label={pickTitle} cls="fsheet" scrimCls="fscrim" layer>
-          <div class="fsh">
-            <span class="m-shh">{pickTitle}</span>
-            <button class="m-fchg" onClick={() => closeFolderPick(null)}>
-              Cancel
-            </button>
-          </div>
-          {pickBody(false)}
-        </BottomSheet>
-      ) : (
-        <div class="fmodal">
-          <Modal title={pickTitle} onClose={() => closeFolderPick(null)} wide>
-            <div class="db">
-              {pickBody(true)}
-            </div>
-          </Modal>
-        </div>
-      )
-    : null;
 
-  /** V0.119: a project's page. Desktop: Settings at projects/<id> (the separate Project dialog is gone); phone: the
-   *  project screen. */
+  /** V0.119: a project's page. Desktop: main-pane Settings at projects/<id>; phone: the project screen. */
   const openProjectScreen = (id: string) => {
     if (phoneRef.current) navGo({ screen: { name: "project", id }, sheet: null });
-    else openSettings({ page: "projects", sub: id });
+    else {
+      modalStack.closeKind("picker");
+      openSettings({ page: "projects", sub: id });
+    }
   };
   // V0.app-state-renders: the same object until the projects or the filter change, so a row's project does not
   // re-render on every update; the steps run the latest closures.
-  const dirOpenThread = useLatest((id: string) => (phoneRef.current ? navGo({ screen: { name: "thread", id }, sheet: null }) : openThread(id, "open")));
+  const dirOpenThread = useLatest((id: string) => (phoneRef.current ? navGo({ screen: { name: "thread", id }, sheet: null }) : openThread(id)));
   const dirOpenProject = useLatest(openProjectScreen);
-  const dirPickProject = useLatest((id: string) => (phoneRef.current ? navGo({ ...navRef.current, sheet: { kind: "project", ids: [id] } }) : openPicker([id])));
+  const dirPickProject = useLatest((id: string) => (phoneRef.current ? navGo({ ...navRef.current, sheet: { kind: "project", ids: [id] } }) : modalStack.openPicker([id])));
   const projectFilter = filterOn ? filterId : null;
   const directory = useMemo<Directory>(
     () => ({ projects: store.projects, openThread: dirOpenThread, openProject: dirOpenProject, pickProject: dirPickProject, projectFilter, projectGroups: fullStore.projectGroups, groupProvidersByHost: fullStore.groupProvidersByHost }),
@@ -281,22 +216,24 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     if (!on) return "Pick the host the thread starts on";
     const at = Date.now();
     const startPhone = phoneRef.current;
-    const startViewId = viewRef.current?.id ?? null;
+    const startThreadId = routeRef.current.kind === "thread" ? routeRef.current.id : null;
     const r = await api.command(on, "thread.create", undefined, args);
     if (unmountedRef.current) return null;
     if (!r.ok) return r.error ?? "Could not start the thread";
-    if (!phoneRef.current && dialogRef.current === "new") setDialog(null);
+    if (!phoneRef.current) modalStack.closeKind("new");
     if (r.threadId) {
       const id = r.threadId;
       // V0.no-interrupt-hardening: the upsert may arrive after the reply; open once it is there, unless the owner
       // navigated or interacted meanwhile.
       const tryOpen = (n: number) => {
         if (unmountedRef.current) return;
+        const curThreadId = routeRef.current.kind === "thread" ? routeRef.current.id : null;
+        const top = topModalRef.current;
         const stillOpen =
           phoneRef.current === startPhone &&
           (phoneRef.current
             ? navRef.current.screen.name === "new" && navRef.current.sheet === null
-            : (viewRef.current?.id ?? null) === startViewId && (dialogRef.current === null || dialogRef.current === "new"));
+            : curThreadId === startThreadId && (!top || top.kind === "new"));
         if (!moveOnAfterAnswer({ stillOpen, keyAfter: lastKeyAt() > at })) return;
         if (threadsRef.current[id] || n > 20) {
           if (phoneRef.current) navReplaceRef.current({ screen: { name: "thread", id }, sheet: null });
@@ -318,13 +255,10 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
   const restartNow = async () => {
     const p = bannerDeploy(store);
     const host = asHostId(p?.host);
-    if (!p || !host || !(await confirmHost.ask(restartNowAsk(p, store.threads)))) return;
+    if (!p || !host || !(await modalStack.askConfirm(restartNowAsk(p, store.threads)))) return;
     const r = await api.command(host, "host.deployNow"); // decision 0031: the host whose update it is
     if (!r.ok) cmds.notify(r.error ?? "Fyr could not restart now");
   };
 
-  const cycleTheme = () => setTheme((t) => (t === "system" ? "light" : t === "light" ? "dark" : "system"));
-
-
-  return { projectActions, folderPickRef, closeFolderPick, folderPicker, confirmHost, hostsCtx, allHostsCtx, folderPickView, openProjectScreen, directory, create, restartNow, cycleTheme };
+  return { projectActions, folderPicker, hostsCtx, allHostsCtx, openProjectScreen, directory, create, restartNow };
 }

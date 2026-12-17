@@ -1,10 +1,9 @@
-// The shell's state: the store, the filters, search and quiet hours, the sections and rows the list draws, the open
-// thread, the dialogs. The first hook of the App in app.tsx; the others take what it returns.
+// The shell's state: the store, the filters, search and quiet hours, the sections and rows the list draws, the active
+// AppRoute, and the single modal stack. The first hook of the App in app.tsx; the others take what it returns.
 
 import { storedGet, storedJson, storedSet } from "./prefs.ts";
 import { strings } from "./decode.ts";
-import { showDeskBoard } from "./desk-history.ts";
-import { type Zone, readTheme, usePhone, useViewportVars, useStaticPage, params } from "./app-util.tsx";
+import { type Zone, readTheme, usePhone, useViewportVars, useStaticPage } from "./app-util.tsx";
 import { readSkin, type SkinId } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Thread } from "./types.ts";
@@ -31,7 +30,7 @@ import { SECTION_OPEN_KEY, guestOf, hiddenWhy, markedRow, decodeSectionOpen } fr
 import { initialTracker, type SeenTracker } from "./seen.ts";
 import { type AnswerMove, arrivalOnOpen } from "./arrived.ts";
 import { type CardState } from "./question.ts";
-import { useDialogs } from "./dialog-state.ts";
+import { useModalStack } from "./dialog-state.ts";
 import { SECTION_LIMIT, isOpen, type FilterView, type Theme } from "./inbox.tsx";
 import { useSlotQueue } from "./slot-queue-ui.tsx";
 import { pushEnv } from "./pwa.ts";
@@ -41,13 +40,11 @@ import { HIDDEN_KEY, applyHidden, hiddenCount, decodeHidden, NOTHING_HIDDEN, typ
 import { applyArchived, inboxThreads } from "./archived.ts";
 import { HOSTS_OFF_KEY, activeFilters, applyFilters, clickHost, filterEmpty, hostKey, type FilterSel } from "./filters.ts";
 import { admitThread, hideQuiet, isQuiet, nextQuietEnd, reachable } from "./quiet.ts";
-import { desktopDeepLink, initialEntries, type Nav } from "./nav.ts";
+import { initialEntries, type Nav } from "./nav.ts";
+import { HOME_ROUTE, parseRoute, type AppRoute } from "./route.ts";
+import type { PageRef } from "./settings/settings-nav.ts";
 import { PHONE_UNDO_MS } from "./mobile.ts";
 import { threadOpened } from "./flush-pace.ts";
-import { useToolDetails } from "./tool-calls-ui.tsx";
-import { useConfirmHost } from "./confirm-ui.tsx";
-import { useMergeHost } from "./merge-ui.tsx";
-
 
 export function useAppState() {
   // #41: every component reaches the host through ApiContext; a test can provide a fake Api.
@@ -72,34 +69,27 @@ export function useAppState() {
   threadsRef.current = store.threads;
   /** Slice 2b: each host's profiles by install id; a thread's or a project's are its own host's. */
   const byHost = profilesByHost(rawStore);
-  // V0.109: the list keeps no cursor of its own. The marked row is the open thread; with nothing open, the last one.
-  const [lastOpen, setLastOpen] = useState<string | null>(null);
-  const [view, setView] = useState<{ id: string; mode: "open" | "peek" } | null>(null);
-  const sel = markedRow(view?.id ?? null, lastOpen);
-  // V0.board-view: the desktop's Changes board in the main pane, where a thread or the status screen is; `?changes`
-  // opens it (an old `?dialog=changes` link too). A thread that opens takes the pane (app.tsx).
-  const [board, setBoardState] = useState(() => params.has("changes") || params.get("dialog") === "changes");
-  const setBoard = (on: boolean) => {
-    setBoardState(on);
-    showDeskBoard(on);
-  };
-  const [zone, setZone] = useState<Zone>("list");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   // Phone (design/mobile): screens and sheets are history entries.
   const phone = usePhone();
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
   useViewportVars(phone);
-  // V0.app-state-renders: the dialogs and their targets, one reducer (dialog-state.ts).
-  // Desktop deep-links (`?settings=...`, `?project=...`) open Settings on that page immediately, matching phone's `parseUrl`.
-  const dialogs = useDialogs(params.get("page"), phone ? null : desktopDeepLink(params.toString()));
-  const { dialog, setDialog, snoozeTargets, handoverId, handoverAll, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, openSnoozeDialog, openHandover } = dialogs;
+  // Decision 0049 (Pillar 2): one discriminated AppRoute (`home | thread | changes | settings`) replaces desktop's
+  // four independent main-pane state variables (`view`, `board`, `gatedThread` branch, `dialog === "settings"`).
+  const [route, setRoute] = useState<AppRoute>(() => (phone ? HOME_ROUTE : parseRoute(typeof location !== "undefined" ? location.search : "")));
+  const lastSettingsAtRef = useRef<PageRef>(route.kind === "settings" ? route.at : { page: "providers" });
+  if (route.kind === "settings") lastSettingsAtRef.current = route.at;
+  // V0.109: the list keeps no cursor of its own. The marked row is the open thread; with nothing open, the last one.
+  const [lastOpen, setLastOpen] = useState<string | null>(() => (route.kind === "thread" ? route.id : null));
+  const sel = markedRow(route.kind === "thread" ? route.id : null, lastOpen);
+  const [zone, setZone] = useState<Zone>(() => (route.kind === "thread" ? "thread" : "list"));
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Decision 0049 (Pillar 2.2): single modal stack for `new`, `snooze`, `picker`, `handover`, `folderPicker`, `confirm`, `merge`.
+  const modalStack = useModalStack();
   const [tracker, setTracker] = useState<SeenTracker>(initialTracker);
   const [cards, setCards] = useState<Record<string, CardState>>({});
   // V0.186: the owner's folds, kept per device; a reload (a new build does one by itself) must not undo them.
-  // V0.fold-stored-at-press: the fold is stored in the press itself, not in an effect after the next paint: a reload
-  // between the two (the owner's, or a new build's) brought back the fold before it. Blocked storage: the folds last
-  // until the reload.
+  // V0.fold-stored-at-press: the fold is stored in the press itself, not in an effect after the next paint.
   const [sectionOpen, setSectionOpenState] = useState<Partial<Record<SectionKey, boolean>>>(() => storedJson(SECTION_OPEN_KEY, decodeSectionOpen, {}));
   const sectionOpenRef = useRef(sectionOpen);
   const setSectionOpen = useMemo(
@@ -121,11 +111,6 @@ export function useAppState() {
   const [skin, setSkin] = useState<SkinId>(readSkin);
   const [tick, setTick] = useState(Date.now());
   const [inText, setInText] = useState(false);
-  const toolDetailsOn = useToolDetails();
-  // V0.68: Fyr's own confirmation, a sheet on the phone and a dialog on the desktop; here so every hook can ask.
-  const confirmHost = useConfirmHost(phone);
-  // V0.dialogs-review: the one Merge dialog, asked from the PR tab, a change's card and the agent's merge ask.
-  const mergeHost = useMergeHost(phone);
   useStaticPage();
   // U8: Undo of a settle or archive that left the open thread on a phone reopens it.
   const reopenRef = useRef<string | null>(null);
@@ -170,8 +155,7 @@ export function useAppState() {
     setHostsOffState(keys);
     storedSet(HOSTS_OFF_KEY, keys.length ? JSON.stringify(keys) : null);
   };
-  // V0.46: quiet hours. One timer to the nearest quietUntil re-renders when a window ends (the host also sends the
-  // threads then); no polling.
+  // V0.46: quiet hours. One timer to the nearest quietUntil re-renders when a window ends.
   const [quietClock, setQuietClock] = useState(0);
   useEffect(() => {
     const next = nextQuietEnd(store.threads, store.projects, Date.now() + store.clockOffset);
@@ -189,8 +173,7 @@ export function useAppState() {
     const projectGone = !!findProject(fullStore.projects, projectFilter) && !filterOn;
     return { hostsOff: hostsOff.filter((n) => !gone(n)), project: projectGone ? null : projectFilter || null };
   }, [hostsOff, projectFilter, fullStore.hostList, fullStore.projects, store.hostList, filterOn]);
-  // V0.finish-debounce: a thread that just stopped working stays in Moving a few seconds before the list shows it
-  // finished, so a run that starts again at once does not blink. The thread view reads store.threads, live.
+  // V0.finish-debounce: a thread that just stopped working stays in Moving a few seconds before the list shows it finished.
   const [holdClock, setHoldClock] = useState(0);
   const holdRef = useRef<{ holds: Record<string, FinishHold>; last: Record<string, Thread> | null }>({ holds: {}, last: null });
   /* eslint-disable react-hooks/exhaustive-deps -- holdClock is the timer that re-evaluates the holds against Date.now(); the memo does not read it */
@@ -205,13 +188,11 @@ export function useAppState() {
     const t = setTimeout(() => setHoldClock((n) => n + 1), Math.max(0, steady.next - Date.now()) + 50);
     return () => clearTimeout(t);
   }, [steady.next]);
-  // V0.project-archive: a thread shelved with its archived project is out of the inbox, its counts and search; it still
-  // opens from its project's page (store.threads keeps it).
+  // V0.project-archive: a thread shelved with its archived project is out of the inbox, its counts and search.
   const listThreads = useMemo(() => inboxThreads(steady.threads, fullStore.projects), [steady.threads, fullStore.projects]);
   // V0.134: host AND project.
   const filtered = useMemo(() => applyFilters(listThreads, filterSel, store.projects), [listThreads, store.projects, filterSel]);
-  // What search and the filter may reach: no quiet threads (V0.114; V0.46 (4) showed them). V0.quiet-lift: a project
-  // whose quiet is lifted is not quiet.
+  // What search and the filter may reach: no quiet threads (V0.114).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it
   const searchable = useMemo(() => reachable(filtered, Date.now() + store.clockOffset), [filtered, quietClock, store.clockOffset]);
   // V0.ai-search: what AI search reads, in the list's order.
@@ -228,8 +209,6 @@ export function useAppState() {
   /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    // V0.46: a quiet project's threads leave the inbox and its counts, unless the filter picks it or a search is typed
-    // (V0.114: searchable holds them only while the quiet is lifted, and then they are not quiet).
     const base = hideQuiet(searchable, filterOn || !!q, Date.now() + store.clockOffset);
     if (!q) return base;
     const out: Record<string, Thread> = {};
@@ -243,14 +222,11 @@ export function useAppState() {
   // V0.queue-in-moving: the queued threads are in Moving; a new Set only when who is queued changes, not on each poll
   const queuedKey = [...queuedIds(queue)].sort().join(" ");
   const queued = useMemo(() => new Set(queuedKey ? queuedKey.split(" ") : []), [queuedKey]);
-  // V0.207: `sec` is the truth, for every count; the list draws `rows`, j/k walks `walkRows` (V0.open-row-glides).
-  // V0.stable-groups: when each thread came into its group; a new row goes last and nothing else moves one.
   const arrivalsRef = useRef<Record<string, Arrival>>({});
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads or the queued ones change (trackArrivals keeps its state in arrivalsRef); the clock offset is read at that moment
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads or the queued ones change
   const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, listThreads, Date.now() + store.clockOffset, queued)), [listThreads, queued]);
   const sec = useMemo(() => sections(shown, queue, arrivals), [shown, queue, arrivals]);
-  // V0.134, V0.169: the two rows (only values with threads in view; a selected one stays) and the empty state, on both
-  // fronts.
+  // V0.134, V0.169: the host and project filters, shared by Inbox and ChangesBoard on both fronts.
   /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */
   const filterView = useMemo<FilterView>(() => {
     const chips = activeFilters({ threads: store.threads, projects: store.projects, hosts: store.hostList, sel: filterSel, open: sectionOpen, now: Date.now() + store.clockOffset });
@@ -271,12 +247,10 @@ export function useAppState() {
     for (const s of SECTIONS) l[s.key] = !isOpen(s.key, sectionOpen) ? 0 : expanded[s.key] ? Infinity : SECTION_LIMIT[s.key];
     return l;
   }, [expanded, sectionOpen]);
-  // V0.114: a quiet thread does not open (V0.quiet-lift: until its quiet is lifted), whatever path opened it (a link, back and forward, a notice,
-  // a board card, ?open=, a push tap). The thread already open when its window starts stays open (V0.46 (6)).
+  // V0.114: a quiet thread does not open until its quiet is lifted, whatever path opened it.
   const admittedRef = useRef<string | null>(null);
-  const wantId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : (view?.id ?? null);
-  // V0.fast-thread-switch: the thread that opens draws before the stream's waiting updates; marked in this render, so
-  // the frame that paints it does not run a flush first.
+  const wantId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : (route.kind === "thread" ? route.id : null);
+  // V0.fast-thread-switch: the thread that opens draws before the stream's waiting updates.
   const openedRef = useRef<string | null>(null);
   if (openedRef.current !== wantId) {
     openedRef.current = wantId;
@@ -291,26 +265,16 @@ export function useAppState() {
   const [arrival, setArrival] = useState<AnswerMove | null>(null);
   useEffect(() => setArrival((a) => arrivalOnOpen(a, wantId)), [wantId]);
   const arrivedHere = arrival && arrival.to === wantId ? arrival : null;
-  // V0.192: the current thread punches through what hides it: the filters and quiet hours add its row in its own place
-  // (`rows`), a folded section draws it alone (`guest`). `sec` stays what the filters let through, for every count.
+  // V0.192: the current thread punches through what hides it.
   const current = sel ? listThreads[sel] : undefined;
-  // V0.212: not on the phone. The list and the thread are never on screen together there, so the row marks nothing.
   const hidden = phone ? null : hiddenWhy(current, { shown, filtered, query, allowed: !!current && (gate.admitted === current.id || !!reachable({ [current.id]: current }, Date.now() + store.clockOffset)[current.id]) });
   const listed = useMemo(() => (hidden && current ? { ...shown, [current.id]: current } : shown), [shown, hidden, current]);
   const rows = useMemo(() => (listed === shown ? sec : sections(listed, queue, arrivals)), [listed, shown, sec, queue, arrivals]);
-  // V0.open-row-glides: every row, the open one too, is where the live list has it; the open row glides there
-  // (`useListAnchor`). What stays is where the owner was: j/k, the next row after a settle and the step past a row that
-  // leaves walk the list with the open row back in the place it had when it was opened (`stillRows`), until another
-  // thread is current or the owner marks it seen or unseen by hand. V0.phone-row-moves: not on the phone, where the list
-  // and the thread are never on screen together.
   const placeRef = useRef<RowPlace | null>(null);
   if (placeRef.current?.id !== sel) placeRef.current = placeOf(rows, sel);
   const place = phone || placeRef.current?.id === freed ? null : placeRef.current;
-  // V0.phone-no-guest: not on the phone, which marks no row at all (V0.109 (5)): nothing is current there, so a folded
-  // section draws no row for it either.
   const guest = useMemo(() => guestOf(rows, sel, hidden, sectionOpen, phone), [rows, sel, hidden, sectionOpen, phone]);
   const order = useMemo(() => flatOrder(sec, limits), [sec, limits]);
-  // V0.list-motion: what the list draws (its rows and the counts in its bands); a change of it plays as one layout.
   const listSig = useMemo(() => `${flatOrder(rows, limits).join(" ")}|${SECTIONS.map((s) => sec[s.key].length).join(" ")}|${sec.pinned.length}`, [rows, limits, sec]);
   const sectionOf = useMemo(() => {
     const at = new Map<string, string>();
@@ -318,10 +282,99 @@ export function useAppState() {
     return (id: string) => at.get(id) ?? null;
   }, [rows]);
   useListAnchor(listSig, sel, sectionOf);
-  const allRows = useMemo(() => flatOrder(rows), [rows]); // V0.186: with the rows not drawn, for the guest's place
+  const allRows = useMemo(() => flatOrder(rows), [rows]);
   const walkRows = useMemo(() => (place ? flatOrder(stillRows(rows, place)) : allRows), [rows, place, allRows]);
-  const viewThread = view && !gate.gated ? store.threads[view.id] : undefined;
+  const openThreadId = wantId && !gate.gated ? wantId : null;
+  const viewThread = openThreadId ? store.threads[openThreadId] : undefined;
 
-
-  return { board, setBoard, setBoardState, api, rawStore, setStore, fullStore, hostOfId, deviceHidden, setHidden, store, threadsRef, byHost, setLastOpen, view, setView, sel, zone, setZone, picked, setPicked, dialog, setDialog, snoozeTargets, openSnoozeDialog, handoverId, openHandover, handoverAll, tracker, setTracker, cards, setCards, sectionOpen, setSectionOpen, query, setQuery, help, setHelp, searchRef, expanded, setExpanded, theme, setTheme, skin, setSkin, tick, setTick, inText, setInText, toolDetailsOn, phone, phoneRef, reopenRef, navGoRef, cmds, toast, nav, setNav, selecting, setSelecting, pushSt, setPushSt, canInstall, setCanInstall, pendingOpen, setPendingOpen, env, pushReason, now, projectFilter, setProjectFilterState, setProjectFilter, setHostsOffState, settingsAt, setSettingsAt, openSettings, pickIds, openPicker, filterId, filterOn, filtered, searchable, searchList, quietHits, queue, sec, filterView, limits, gate, gatedRef, gatedThread, arrival, setArrival, arrivedHere, hidden, listed, rows, guest, order, walkRows, viewThread, confirmHost, mergeHost };
+  return {
+    api,
+    rawStore,
+    setStore,
+    fullStore,
+    hostOfId,
+    deviceHidden,
+    setHidden,
+    store,
+    threadsRef,
+    byHost,
+    route,
+    setRoute,
+    lastSettingsAtRef,
+    setLastOpen,
+    sel,
+    zone,
+    setZone,
+    picked,
+    setPicked,
+    modalStack,
+    tracker,
+    setTracker,
+    cards,
+    setCards,
+    sectionOpen,
+    setSectionOpen,
+    query,
+    setQuery,
+    help,
+    setHelp,
+    searchRef,
+    expanded,
+    setExpanded,
+    theme,
+    setTheme,
+    skin,
+    setSkin,
+    tick,
+    setTick,
+    inText,
+    setInText,
+    phone,
+    phoneRef,
+    reopenRef,
+    navGoRef,
+    cmds,
+    toast,
+    nav,
+    setNav,
+    selecting,
+    setSelecting,
+    pushSt,
+    setPushSt,
+    canInstall,
+    setCanInstall,
+    pendingOpen,
+    setPendingOpen,
+    env,
+    pushReason,
+    now,
+    projectFilter,
+    setProjectFilterState,
+    setProjectFilter,
+    setHostsOffState,
+    filterId,
+    filterOn,
+    filtered,
+    searchable,
+    searchList,
+    quietHits,
+    queue,
+    sec,
+    filterView,
+    limits,
+    gate,
+    gatedRef,
+    gatedThread,
+    arrival,
+    setArrival,
+    arrivedHere,
+    hidden,
+    listed,
+    rows,
+    guest,
+    order,
+    walkRows,
+    openThreadId,
+    viewThread,
+  };
 }
