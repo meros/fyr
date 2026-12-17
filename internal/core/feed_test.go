@@ -496,6 +496,20 @@ func TestNoticeRules(t *testing.T) {
 			t.Fatal("a member that broke the train does not block its thread")
 		}
 	}
+	// V0.settled-overdue-wake: a wake dropped on a settled thread is told at
+	// the next run; it never wakes the agent.
+	rows["watch.dropped"] = func(t *testing.T) {
+		th := feedThread()
+		at := ct0.Add(-3 * time.Hour)
+		th.Settle = Settle{At: &at}
+		th.Rules = []Rule{{ID: "w_9", Purpose: PurposeWatch, CreatedBy: ByAgent, After: AfterDisarm, Status: RuleArmed,
+			When: When{Kind: WhenAt, At: &at}, Then: Then{Kind: KindRuleNotify, Args: map[string]any{"note": "ping"}}}}
+		th, res := fstep(t, th, Input{Source: Observer(ObsClock), Kind: KindClock}, ct0)
+		n := queued(t, th, "rule:w_9")
+		if n.Urgency != Next || wakes(res) || !strings.Contains(n.What, "dropped") {
+			t.Fatalf("dropped: %+v wakes=%v", n, wakes(res))
+		}
+	}
 	for _, r := range NoticeRules {
 		f := rows[r.Name]
 		if f == nil {

@@ -652,6 +652,7 @@ func EvalRules(r Rec, now time.Time) Result {
 	// leave it armed forever. The watcher's own thread is told; a dropped Rule
 	// does not act.
 	r.T.Rules = slices.DeleteFunc(r.T.Rules, func(x Rule) bool { return unwatchable(r.T, x) })
+	res.Events = append(res.Events, dropOverdueWakes(r.T, now)...)
 	// V0.rule-fanout: the limit counts one Rule's firings, not all of them, so
 	// an Input that moves many changes fires each one's Rule once; a loop
 	// between Rules still stops, as each of them reaches the limit.

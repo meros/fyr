@@ -1561,6 +1561,8 @@ When the last reason goes, the Rule resumes:
 
 **A wake-up survives settle (V0.settle-keeps-wake).** The agent's or the owner's watch on a time or a quota reset that notifies stays armed while the thread is settled. When it fires on a settled thread it clears the settle, so the notice wakes the agent with its note. The settled row shows it (the clock and "Jan 4 09:00") and the owner cancels it in the thread's details. A wake-up 4 h or more ahead (`SettleWakeAhead`) is not work going on for `workDone`, so a thread whose only open item is such a wake-up settles on `settle_request`; a nearer one keeps the thread in Moving.
 
+**An overdue wake-up does not bring a settled thread back (V0.settled-overdue-wake).** One whose time passed more than 1 h ago (`SettledWakeLate`) is dropped before any Rule is resumed or evaluated: the event `rule.dropped`, and a notice the agent reads at its next run without being woken. The thread stays settled.
+
 ### 7.5 Snooze, wait, deferred, schedule
 
 - **Snooze (built).** One Rule on the owner's View: id `snooze`, purpose `snooze`, `when: at(until)`, `then: rule.wake`, `after: disarm`. Its firing removes it, which wakes the thread. A new `thread.snooze` replaces it. A View stored before #46 with `snoozeUntil` becomes this Rule when it is read. While the snooze holds, a new question or a new failure still shows the thread (6.1).
