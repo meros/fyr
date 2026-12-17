@@ -328,6 +328,9 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .ah .ml{margin-left:auto;flex:none}
 .ab{padding:10px 14px 12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .q{font:var(--tm-label);overflow-wrap:anywhere;margin-bottom:10px;overflow:auto;min-height:0;flex:0 1 auto}
+/* V0.decision-lead-lines: a decision card's lead (the PR title) keeps up to three lines when the card is short; the
+   payload under it shrinks and scrolls first, so the title is never cut to one scrolling line. */
+.dcard .ab>.q{flex:none;max-height:3lh}
 .grid4{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
 .op{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 32px;column-gap:8px;height:70px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);min-width:0;text-align:left;align-content:start}
 .op:hover:not(.on){border-color:var(--line-strong)}
