@@ -6,12 +6,11 @@
 import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
 import type { Offer, Thread } from "./types.ts";
-import { copyToClipboard } from "./copy.ts";
 import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRunCard, requests, shortStore, stopArgs, waitingRequests } from "./runcard.ts";
 import { sameAsRunCard } from "./decision.ts";
 import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, Chip, CodeWell, cx } from "./ui/index.ts";
+import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, Chip, CodeWell, CopyButton, Disclosure, cx } from "./ui/index.ts";
 import { reducedMotion } from "./motion-ui.tsx";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
@@ -74,24 +73,6 @@ function DockCommand({ text }: { text: string }) {
   );
 }
 
-function CopyCmd({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <Button
-      size="sm"
-      class="btn sm"
-      onClick={async () => {
-        if (await copyToClipboard(text)) {
-          setDone(true);
-          setTimeout(() => setDone(false), 1200);
-        }
-      }}
-    >
-      {done ? "Copied" : "Copy"}
-    </Button>
-  );
-}
-
 /** One run request: what runs, where, why, its run's output and the owner's buttons. `docked`: it waits in the dock
  *  (V0.next-step-dock (5)), so the buttons are there and this card points to them: one place to press. */
 function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; onRun: Run; docked?: boolean }) {
@@ -149,12 +130,12 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
               <Button variant="danger" size="sm" loading={busy === "stop"} disabled={busy !== null} class="btn sm bad" onClick={() => void runBusy("stop", () => onRun("action.stop", stopArgs(o)))}>
                 {busy === "stop" ? "Stopping…" : "Stop"}
               </Button>
-              <CopyCmd text={copyText(o)} />
+              <CopyButton text={copyText(o)} size="sm" class="btn sm" />
             </>
           ) : l.state === "ok" ? (
             <>
               {/* V0.run-card-rerun: a succeeded card moves Run again out of the first slot, quiets it and confirms before re-running. */}
-              <CopyCmd text={copyText(o)} />
+              <CopyButton text={copyText(o)} size="sm" class="btn sm" />
               <Button size="sm" loading={busy === "dismiss"} disabled={busy !== null} class="btn sm" onClick={() => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o)))}>
                 {l.close}
               </Button>
@@ -167,7 +148,7 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
               <Button variant={l.state === "fresh" ? "primary" : "default"} size="sm" loading={busy === "run"} class={cx("btn sm", l.state === "fresh" && "p")} disabled={!!l.runOff || busy !== null} title={l.runOff ?? undefined} onClick={onPress}>
                 {l.run}
               </Button>
-              <CopyCmd text={copyText(o)} />
+              <CopyButton text={copyText(o)} size="sm" class="btn sm" />
               <Button size="sm" loading={busy === "dismiss"} disabled={busy !== null} class="btn sm" onClick={() => void runBusy("dismiss", () => onRun("action.dismiss", dismissArgs(o)))}>
                 {l.close}
               </Button>
@@ -220,7 +201,7 @@ export function DockRun({ o, t, host, more, onRun, onShow, chip }: { o: Offer; t
           >
             {l.run}
           </Button>
-          <CopyCmd text={copyText(o)} />
+          <CopyButton text={copyText(o)} size="sm" class="btn sm" />
           <Button
             size="sm"
             loading={busy === "dismiss"}
@@ -299,7 +280,7 @@ export function ProseCommand({ text }: { text: string }) {
         <Command text={text} />
       </CardBody>
       <CardFooter class="runc-b">
-        <CopyCmd text={text} />
+        <CopyButton text={text} size="sm" class="btn sm" />
       </CardFooter>
     </Card>
   );
@@ -307,13 +288,19 @@ export function ProseCommand({ text }: { text: string }) {
 
 function FoldedCommand({ text }: { text: string }) {
   return (
-    <details class="runc-fold">
-      <summary>
-        <span class="runc-t">Command</span>
-        <span class="runc-why">The same as the Run card below</span>
-      </summary>
+    <Disclosure
+      variant="row"
+      chevronAt="start"
+      class="runc-fold"
+      summary={
+        <>
+          <span class="runc-t">Command</span>
+          <span class="runc-why">The same as the Run card below</span>
+        </>
+      }
+    >
       <Command text={text} />
-    </details>
+    </Disclosure>
   );
 }
 

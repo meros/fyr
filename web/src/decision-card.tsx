@@ -11,7 +11,7 @@ import type { Change, Decision, PullRequest } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
-import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Kbd, cx } from "./ui/index.ts";
+import { Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, CodeWell, Disclosure, Kbd, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
 import { cardKeys, DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
 import { MergeBrief } from "./merge-brief-ui.tsx";
@@ -71,12 +71,11 @@ export function EffectBody({ d, x, cls = "", hostId }: { d: Decision; x: EffectT
       <MergeBrief d={d} hostId={hostId} />
       {x.why && <p class="eff-why">{x.why}</p>}
       {!briefed && <p class="eff-what">{x.happens}</p>}
-      <details class="eff-det">
-        <summary>Details</summary>
+      <Disclosure variant="inline" chevronAt="start" class="eff-det" summary="Details">
         {briefed && <p class="eff-what">{x.happens}</p>}
         <div class="eff-who">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by this thread"} · the agent does not wait for the result</div>
         <CodeWell>{x.details.action + "\n" + JSON.stringify(x.details.args, null, 2)}</CodeWell>
-      </details>
+      </Disclosure>
     </div>
   );
 }
@@ -140,11 +139,10 @@ export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host
       )}
       {a.hiddenFields > 0 && <div class="appr-hidden">+{a.hiddenFields} more in Details</div>}
       {a.showWhere && whereLine && <div class="appr-where ell">{whereLine}</div>}
-      <details class="eff-det">
-        <summary>Details</summary>
+      <Disclosure variant="inline" chevronAt="start" class="eff-det" summary="Details">
         <div class="eff-who">{who ? `${who[0].toUpperCase()}${who.slice(1)} · ${metaLine}` : metaLine}</div>
         {hasInput && <CodeWell>{JSON.stringify(a.details.input, null, 2)}</CodeWell>}
-      </details>
+      </Disclosure>
     </div>
   );
 }

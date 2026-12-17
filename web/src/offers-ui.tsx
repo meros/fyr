@@ -1,13 +1,11 @@
 // The change list and the action buttons (SPEC 0.5 V0.59 (8), V0.60 (7)). One button bar for every holder: a
 // change, the thread, the live view (its page runs them through the bridge).
 
-import { useEffect, useRef, useState } from "preact/hooks";
-import { createPortal } from "preact/compat";
+import { useRef, useState } from "preact/hooks";
 import { Fragment, type ComponentChildren } from "preact";
 import type { Change, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
 import { targetLabel } from "./targets.ts";
 import { MenuRows, MoreMenu } from "./menu-ui.tsx";
-import { BottomSheet } from "./motion-ui.tsx";
 import type { MenuItem } from "./menu.ts";
 import { stageText, stageTrail, stagesOf, type StageStep } from "./playbook.ts";
 import { projectOf } from "./projects.ts";
@@ -23,7 +21,7 @@ import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "
 import { ChangeLine } from "./decline-ui.tsx";
 import { useMerge } from "./merge-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
+import { AnchoredOverlay, Badge, Button, Callout, Card, CardBody, CardHeader, CodeWell, Disclosure, IconButton, StatusDot, cx, type ButtonVariant } from "./ui/index.ts";
 import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, changeGitHubMerge } from "./workflow-scope.ts";
 import { useGitHubMergeRefresh } from "./workflow-scope-ui.tsx";
 import { clockTime } from "./format.ts";
@@ -240,37 +238,30 @@ function StageTrail({ steps, inline }: { steps: StageStep[]; inline?: boolean })
 
 const KIND: Record<string, string> = { code: "⌥", infra: "☁", host: "▣", data: "⛁", doc: "▤", design: "◇", other: "•" };
 
-/** Phone equivalent of MoreMenu on a ChangeCard: opens a BottomSheet integrated with Back layers instead of an inline dropdown. */
+/** Phone equivalent of MoreMenu on a ChangeCard: opens an AnchoredOverlay BottomSheet integrated with Back layers. */
 function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: MenuItem[]; busy?: boolean; onPick(id: string): void; label: string; title: string }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
-  const portalHost = btn.current?.closest(".m-app") ?? document.body;
   return (
     <div class="tmenu mmenu">
       <button ref={btn} type="button" class="btn mmenu-b" disabled={busy} aria-busy={busy || undefined} aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label} onClick={() => !busy && setOpen(true)}>
         ⋯
       </button>
-      {open &&
-        createPortal(
-          <BottomSheet onClose={() => setOpen(false)} label={label} cls="lensm phone" layer>
-            <div class="m-shh ell">{title}</div>
-            <div class="m-lens-list" role="menu" aria-label={label}>
-              <MenuRows items={items} onPick={(it) => (setOpen(false), onPick(it.id))} />
-            </div>
-          </BottomSheet>,
-          portalHost,
-        )}
+      <AnchoredOverlay
+        open={open}
+        phone
+        anchor={btn}
+        label={label}
+        sheetClass="lensm phone"
+        sheetHeader={<div class="m-shh ell">{title}</div>}
+        layer
+        escapeOnPhone
+        onClose={() => setOpen(false)}
+      >
+        <div class="m-lens-list" role="menu" aria-label={label}>
+          <MenuRows items={items} onPick={(it) => (setOpen(false), onPick(it.id))} />
+        </div>
+      </AnchoredOverlay>
     </div>
   );
 }
@@ -289,10 +280,17 @@ export function ChangeList({ t, onRun, phone }: { t: Thread; onRun: Run; phone?:
         <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} project={project} phone={phone} />
       ))}
       {done.length > 0 && (
-        <details class="chdone">
-          <summary>
-            Done here <Badge tone="neutral" mono class="bdn">{done.length}</Badge>
-          </summary>
+        <Disclosure
+          variant="row"
+          chevronAt="start"
+          keepMounted
+          class="chdone"
+          summary={
+            <>
+              Done here <Badge tone="neutral" mono class="bdn">{done.length}</Badge>
+            </>
+          }
+        >
           {done.map((c) => (
             <div key={c.id} class="chdrow" title={c.key}>
               <span class="ell">{c.title}</span>
@@ -302,7 +300,7 @@ export function ChangeList({ t, onRun, phone }: { t: Thread; onRun: Run; phone?:
               </span>
             </div>
           ))}
-        </details>
+        </Disclosure>
       )}
     </section>
   );

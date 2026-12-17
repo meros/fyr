@@ -11,7 +11,7 @@ import { useLayer } from "./fullscreen.ts";
 import type { HostId } from "./hostid.ts";
 import { baseName, tildePath } from "./paths.ts";
 import { DownloadLink, openImages } from "./preview-ui.tsx";
-import { CopyButton } from "./tool-calls-ui.tsx";
+import { CopyButton } from "./ui/index.ts";
 import { ViewerBar, useZoomKeys, type ZoomControl } from "./viewer-ui.tsx";
 import { TEXT_ZOOMS, anchorScroll, stepZoom, textZoom, wheelFactor, type Point } from "./zoom.ts";
 
@@ -245,7 +245,7 @@ export function FileViewer() {
         zoom={body.state === "text" ? zoom : null}
         onClose={close}
       >
-        <CopyButton text={stat.abs} label="Copy path" cls="fv-cp" />
+        <CopyButton text={stat.abs} ariaLabel="Copy path" size="xs" class="cpy fv-cp" />
         <DownloadLink cls="pv-dl pv-x" src={src} name={baseName(stat.abs)} />
       </ViewerBar>
       {body.state === "text" ? (

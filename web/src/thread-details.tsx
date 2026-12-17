@@ -1,8 +1,9 @@
-// V0.quiet-header: the thread's details, one component for the desktop's popover and the phone's Details sheet. The
-// header shows the title, the state, at most one chip that needs the owner, and one quiet line ("Opus 5.5 · acme/api ›")
-// that opens these details. They hold what is normally true and rarely news: the project, who started it, the host, the
-// folder and its branch, the agent (provider, model, effort, picked in place), the tokens, the quota with its wake-ups,
-// the wake-up and the settle line, every PR, the issues, the change without a PR, and the hidden previews.
+// V0.quiet-header: the thread's details, one component for the desktop's popover and the phone's Details sheet via
+// AnchoredOverlay. The header shows the title, the state, at most one chip that needs the owner, and one quiet line
+// ("Opus 5.5 · acme/api ›") that opens these details. They hold what is normally true and rarely news: the project,
+// who started it, the host, the folder and its branch, the agent (provider, model, effort, picked in place), the
+// tokens, the quota with its wake-ups, the wake-up and the settle line (with Cancel), every PR, the issues, the change
+// without a PR, and the hidden previews.
 //
 // What differs between the fronts, each for a reason: the phone's rows are 44 px tall and its agent pill is a field
 // (touch size); the desktop opens the details as a popover under the line, the phone as a bottom sheet (a card under a
@@ -12,8 +13,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { FyrEvent, Project, Thread } from "./types.ts";
 import { AgentPill, threadAgent } from "./agent-ui.tsx";
-import { CardView, HoverCard, usePopoverDismiss } from "./card-ui.tsx";
-import { copyToClipboard } from "./copy.ts";
+import { layers } from "./back-layer.ts";
+import { CardView } from "./card-ui.tsx";
 import { detailsSummary } from "./header-attention.ts";
 import { HostMark } from "./host-mark-ui.tsx";
 import { offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
@@ -31,6 +32,7 @@ import { stateLine } from "./rows.ts";
 import { threadFolder } from "./folder.ts";
 import { unavailableReason } from "./store.ts";
 import { usageLabel, usageTitle } from "./usage.ts";
+import { AnchoredOverlay, CopyButton } from "./ui/index.ts";
 
 export interface ThreadDetailsProps {
   t: Thread;
@@ -77,6 +79,7 @@ export function ThreadDetails(p: ThreadDetailsProps) {
   const issues = threadIssues(t);
   const need = issuesNeedRepo(issues, prs);
   const previews = useHiddenPreviews(t.id, t.hostId, p.events);
+  const cancelSettleReason = reason("thread.unsettle");
   return (
     <div class={phone ? "m-kvs" : "tdk"}>
       {row("State", stateLine(t))}
@@ -124,7 +127,27 @@ export function ThreadDetails(p: ThreadDetailsProps) {
             </button>
           </span>,
         )}
-      {settle && row("Settles", settle.replace(/^settles /, ""))}
+      {settle &&
+        row(
+          "Settles",
+          t.settleWhenDone ? (
+            <span class="tdwake">
+              <span>{settle.replace(/^settles /, "")}</span>
+              <button
+                type="button"
+                class={phone ? "m-plc tdcancel" : "btn sm tdcancel"}
+                disabled={!!cancelSettleReason}
+                title={cancelSettleReason ?? "Cancel settle when done"}
+                aria-label="Cancel settle when done"
+                onClick={() => p.run("thread.unsettle")}
+              >
+                Cancel
+              </button>
+            </span>
+          ) : (
+            settle.replace(/^settles /, "")
+          ),
+        )}
       {change &&
         row(
           "Change",
@@ -167,21 +190,20 @@ export function ThreadDetails(p: ThreadDetailsProps) {
 }
 
 function FolderValue({ path, phone }: { path: string; phone?: boolean }) {
-  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
-  useEffect(() => {
-    if (!copied) return;
-    const id = setTimeout(() => setCopied(""), 2000);
-    return () => clearTimeout(id);
-  }, [copied]);
   return (
     <span class="tdfold">
       <span class="tdmono" title={path}>
         {tildePath(path)}
       </span>
-      <button type="button" class={phone ? "m-plc fldcopy" : "btn sm fldcopy"} onClick={async () => setCopied((await copyToClipboard(path)) ? "ok" : "fail")}>
-        {copied === "ok" ? "Copied" : "Copy path"}
-      </button>
-      {copied === "fail" && <span class="fldfail">The browser did not copy it: select the path above.</span>}
+      <CopyButton
+        text={path}
+        label="Copy path"
+        size="sm"
+        resetMs={2000}
+        class={phone ? "m-plc fldcopy" : "btn sm fldcopy"}
+        fallbackError="The browser did not copy it: select the path above."
+        errorClass="fldfail"
+      />
     </span>
   );
 }
@@ -227,28 +249,55 @@ export function DetailsLine({ line, phone }: { line: { text: string; hot: string
   return phone ? <span class="m-chip tdc">{body}</span> : body;
 }
 
-/** The desktop's details: the quiet line in the chip row, and a press opens the details as a popover under it. A
- *  click outside or Escape closes it; so does a press that leaves the thread (Project…, a PR, the Changes tab). */
-export function DeskDetails(p: Omit<ThreadDetailsProps, "phone">) {
+/** Shared thread details trigger + AnchoredOverlay for both desktop (popover below) and phone (portaled BottomSheet
+ *  with Back layer). A click outside, Escape, Back, or an action that navigates away closes it cleanly. */
+export function DeskDetails(p: ThreadDetailsProps) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-  usePopoverDismiss(open, [btnRef, popRef], () => setOpen(false));
   useEffect(() => setOpen(false), [p.t.id]);
   const line = useDetailsLine(p.t, p.profiles, p.projects, p.multiHost);
-  const close = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => (setOpen(false), f(...a));
+  const close = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => {
+    setOpen(false);
+    if (p.phone) {
+      const ls = layers();
+      if (ls) return ls.settled(() => f(...a));
+    }
+    f(...a);
+  };
+  const body = (
+    <ThreadDetails
+      {...p}
+      onProject={close(p.onProject)}
+      onOpenPr={close(p.onOpenPr)}
+      onChanges={close(p.onChanges)}
+      onShowPreviews={close(p.onShowPreviews)}
+    />
+  );
   return (
     <>
-      <button ref={btnRef} type="button" class="chip m tdc" aria-expanded={open} aria-label={`Details: ${line.text}${line.hot ? `, quota ${line.hot}` : ""}`} title="Details: project, folder, agent, tokens, quota, PRs" onClick={() => setOpen((o) => !o)}>
-        <DetailsLine line={line} />
+      <button
+        ref={btnRef}
+        type="button"
+        class={p.phone ? "m-chipsd" : "chip m tdc"}
+        aria-expanded={open}
+        aria-label={`${p.phone ? "Thread details" : "Details"}: ${line.text}${line.hot ? `, quota ${line.hot}` : ""}`}
+        title={p.phone ? undefined : "Details: project, folder, agent, tokens, quota, PRs"}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <DetailsLine line={line} phone={p.phone} />
       </button>
-      {open && (
-        <HoverCard at={() => btnRef.current?.getBoundingClientRect() ?? null} place="below" interactive popRef={popRef} onGone={() => setOpen(false)}>
-          <div class="tdpop">
-            <ThreadDetails {...p} onProject={close(p.onProject)} onOpenPr={close(p.onOpenPr)} onChanges={close(p.onChanges)} onShowPreviews={close(p.onShowPreviews)} />
-          </div>
-        </HoverCard>
-      )}
+      <AnchoredOverlay
+        open={open}
+        phone={p.phone}
+        anchor={btnRef}
+        place="below"
+        label="Details"
+        sheetHeader={<div class="m-shh prose">{p.t.title}</div>}
+        layer
+        onClose={() => setOpen(false)}
+      >
+        {p.phone ? body : <div class="tdpop">{body}</div>}
+      </AnchoredOverlay>
     </>
   );
 }

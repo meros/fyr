@@ -27,8 +27,9 @@ import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests 
 import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchUpGone } from "./catch-up.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "./jumps.ts";
 import { type SendArgs } from "./composer.tsx";
-import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, CopyButton, QuietLine, CopyPre, keyActivate, ThreadIdContext } from "./tool-calls-ui.tsx";
-import { TASK_ICON } from "./agents-strip.tsx";
+import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, QuietLine, CopyPre, ThreadIdContext } from "./tool-calls-ui.tsx";
+import { CopyButton, Disclosure } from "./ui/index.ts";
+import { TASK_ICON } from "./activity-bar-ui.tsx";
 import { SentComments } from "./diff-comments-ui.tsx";
 
 
@@ -513,33 +514,40 @@ function EntryView({ en, previews, stop, hit, from }: { en: Entry; previews: Pre
 /** V0.41: the agent's steps between two outcomes as one quiet line; a tap shows every step in order. */
 function Fold({ en, previews }: { en: Extract<Entry, { kind: "fold" }>; previews: PreviewCard[] }) {
   const [open, setOpen] = useState(false);
-  const toggle = () => setOpen(!open);
   const time = en.durationMs !== null ? duration(en.durationMs) : "";
   return (
-    <div class={`foldw${open ? " open" : ""}`}>
-      <div class={`tl fold${en.tone === "recovered" ? " rec" : ""}`} role="button" tabIndex={0} aria-expanded={open} data-keys="self" title={en.text} onClick={toggle} onKeyDown={keyActivate(toggle)}>
-        <StateIcon state={TONE_ICON[en.tone]} size={12} />
-        <span class="tlt ell">
-          {en.text}
-          {en.failed > 0 && <b class="tlerr"> · {en.failed} failed</b>}
-        </span>
-        <span class="d">
-          <span class="fst">
-            {en.steps} steps{time ? " · " : ""}
+    <Disclosure
+      variant="row"
+      chevron={false}
+      open={open}
+      onToggle={setOpen}
+      class={`foldw${open ? " open" : ""}`}
+      triggerClass={`tl fold${en.tone === "recovered" ? " rec" : ""}`}
+      bodyClass="foldb"
+      data-keys="self"
+      title={en.text}
+      summary={
+        <>
+          <StateIcon state={TONE_ICON[en.tone]} size={12} />
+          <span class="tlt ell">
+            {en.text}
+            {en.failed > 0 && <b class="tlerr"> · {en.failed} failed</b>}
           </span>
-          {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true">▸</span>
-        </span>
-      </div>
-      {open && (
-        <div class="foldb">
-          {en.items.map((it) => (
-            <div class="cv proc" key={it.key}>
-              <ItemView it={it} previews={previews} process />
-            </div>
-          ))}
+          <span class="d">
+            <span class="fst">
+              {en.steps} steps{time ? " · " : ""}
+            </span>
+            {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true">▸</span>
+          </span>
+        </>
+      }
+    >
+      {en.items.map((it) => (
+        <div class="cv proc" key={it.key}>
+          <ItemView it={it} previews={previews} process />
         </div>
-      )}
-    </div>
+      ))}
+    </Disclosure>
   );
 }
 
@@ -595,7 +603,7 @@ function ItemView({ it, previews, process }: { it: Item; previews: PreviewCard[]
           {splitProse(it.text).map((part, i) =>
             part.kind === "cmd" ? <ProseCommand key={i} text={part.text} /> : <Prose key={i} text={part.text} host={host} />,
           )}
-          <CopyButton text={copySource({ kind: "message", text: it.text })} label="Copy message" cls="msgcp" />
+          <CopyButton text={copySource({ kind: "message", text: it.text })} ariaLabel="Copy message" size="xs" class="cpy msgcp" />
         </div>
       );
     case "tools":
@@ -624,16 +632,23 @@ function ItemView({ it, previews, process }: { it: Item; previews: PreviewCard[]
 
 /** V0.thread-milestones: one line for what happened to the work, in ink (not the muted work lines), with its whole text one press away. */
 function MilestoneLine({ it }: { it: Extract<Item, { kind: "milestone" }> }) {
-  const [open, setOpen] = useState(false);
   const more = !!it.full && it.full.trim() !== it.line.trim();
   return (
-    <div class={`mst ${it.tone}`}>
-      <div class={`msth${more ? " click" : ""}`} role={more ? "button" : undefined} tabIndex={more ? 0 : undefined} aria-expanded={more ? open : undefined} onClick={more ? () => setOpen(!open) : undefined} onKeyDown={more ? keyActivate(() => setOpen(!open)) : undefined}>
-        <StateIcon state={it.tone === "fail" ? "failed" : it.tone === "ok" ? "settled" : "seen"} size={14} />
-        <span class="ell">{it.line}</span>
-      </div>
-      {open && it.full && <CopyPre cls="qlx" text={it.full} />}
-    </div>
+    <Disclosure
+      variant="row"
+      chevron={false}
+      expandable={more}
+      class={`mst ${it.tone}`}
+      triggerClass={`msth${more ? " click" : ""}`}
+      summary={
+        <>
+          <StateIcon state={it.tone === "fail" ? "failed" : it.tone === "ok" ? "settled" : "seen"} size={14} />
+          <span class="ell">{it.line}</span>
+        </>
+      }
+    >
+      {it.full && <CopyPre cls="qlx" text={it.full} />}
+    </Disclosure>
   );
 }
 

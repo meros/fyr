@@ -29,20 +29,17 @@ import { stateChip } from "./rows.ts";
 import { StateChip } from "./state-chip.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
-import { UndeclaredStrip } from "./undeclared-ui.tsx";
-import { LeftoverStrip } from "./leftovers-ui.tsx";
+import { ThreadNoticeSlot } from "./thread-notice-ui.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { threadPrs } from "./offers.ts";
 import { AttentionChip, PHONE_CHIPS } from "./thread-chips.tsx";
-import { DetailsLine, useDetailsLine } from "./thread-details.tsx";
-import { WaitsStrip } from "./waits-ui.tsx";
+import { DeskDetails } from "./thread-details.tsx";
 import { pickPr, resolveSelectedPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
 import { liveTrain, trainMark } from "./train.ts";
 import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
 import { dockRun, waitingRuns } from "./runcard.ts";
-import { HandoverLinkBar } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
 import { StartedBy } from "./project-ui.tsx";
 import { findProject, recordOf } from "./projects.ts";
@@ -56,15 +53,12 @@ import { InboxSections } from "./inbox-sections.tsx";
 import { ProjectFilter, SectionLens } from "./lens-ui.tsx";
 import { AUTO_HIDE_SECTIONS } from "./inbox-autohide.ts";
 import { PwaControls } from "./pwa-ui.tsx";
-import { ArrivedBar } from "./arrived-bar.tsx";
 import { arrive } from "./arrived.ts";
 import { offlineLine, threadProvider } from "./hosts.ts";
 import { ProjectPageEditor } from "./project-editor.tsx";
 import { Button } from "./ui/index.ts";
 import { QuietGate } from "./quiet-ui.tsx";
-import { AgentsStrip } from "./agents-strip.tsx";
-import { PlanStrip } from "./plan-strip.tsx";
-import { planShows } from "./plan.ts";
+import { ActivityBar } from "./activity-bar-ui.tsx";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
 import { writingIn } from "./drafts.ts";
 import { MRow, mrowProps } from "./phone-row.tsx";
@@ -471,7 +465,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
     setSelectedPr((prev) => resolveSelectedPr(prev, t.id, p.pr));
   }, [t.id, p.pr]);
   const cardOpen = !!decision && !collapsed;
-  const line = useDetailsLine(t, p.profiles, p.store.projects, (p.store.hostList?.length ?? 0) > 1);
   const setTab = (tab: string) => p.nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
   const allPrs = threadPrs(t);
   const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : p.pr, t.pr?.url);
@@ -522,9 +515,20 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           {/* V0.heavy-queue: the desktop header's heavy-job chip. On the chip row, not beside the meters: the title needs the
               390 px first row. A tap opens its own sheet (Run now, Cancel) */}
           <ThreadHeavyChip t={t} phone />
-          <button class="m-chipsd" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "details", ids: [t.id] } })} aria-label={`Thread details: ${line.text}${line.hot ? `, quota ${line.hot}` : ""}`}>
-            <DetailsLine line={line} phone />
-          </button>
+          <DeskDetails
+            phone
+            t={t}
+            profiles={p.profiles}
+            projects={p.store.projects}
+            multiHost={(p.store.hostList?.length ?? 0) > 1}
+            events={p.open.events}
+            now={p.now}
+            run={(a, args) => void p.commands.run(a, [t.id], args)}
+            onProject={() => p.nav.go({ ...p.nav.at, sheet: { kind: "project", ids: [t.id] } })}
+            onOpenPr={openPr}
+            onChanges={() => setTab("changes")}
+            onShowPreviews={() => setTab("conv")}
+          />
         </div>
         {t.hostOffline && (
           <div class="m-offl" role="status" title="The host is offline. This is the last copy Fyr saw; what you send waits until it is back.">
@@ -542,24 +546,26 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           </div>
         )}
       </div>
-      {/* V0.arrived-from: shown with the card open too, since the card is what the owner answers next */}
-      {p.open.arrival && p.open.arrival.to === t.id && (
-        <ArrivedBar
-          phone
-          a={p.open.arrival}
-          onBack={() => {
-            const from = p.open.arrival!.from;
-            p.open.setArrival(null);
-            p.nav.replace({ screen: { name: "thread", id: from }, sheet: null });
-          }}
-          onDismiss={() => p.open.setArrival(null)}
-        />
-      )}
-      {!cardOpen && <HandoverLinkBar t={t} phone />}
-      {!cardOpen && <UndeclaredStrip id={t.id} />}
-      {!cardOpen && <LeftoverStrip id={t.id} now={p.now} />}
-      {planShows(t.plan, t.running) && !cardOpen && <PlanStrip key={t.id} steps={t.plan} />}
-      {t.tasks.length > 0 && !cardOpen && <AgentsStrip key={t.id} tasks={t.tasks} now={p.now} events={p.open.events} cwd={t.cwd} />}
+      <ThreadNoticeSlot
+        phone
+        t={t}
+        now={p.now}
+        cardOpen={cardOpen}
+        arrived={
+          p.open.arrival && p.open.arrival.to === t.id
+            ? {
+                a: p.open.arrival,
+                onBack: () => {
+                  const from = p.open.arrival!.from;
+                  p.open.setArrival(null);
+                  p.nav.replace({ screen: { name: "thread", id: from }, sheet: null });
+                },
+                onDismiss: () => p.open.setArrival(null),
+              }
+            : null
+        }
+      />
+      {!cardOpen && <ActivityBar key={t.id} steps={t.plan} tasks={t.tasks} running={t.running} now={p.now} events={p.open.events} cwd={t.cwd} />}
       {cardOpen ? (
         <div class="m-peekc ell">{t.summary ? `${threadProvider(t, p.profiles).name}: ${t.summary}` : `${stateChip(t).word} · ${t.project}`}</div>
       ) : (
@@ -607,7 +613,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
       )}
       {/* V0.next-step-dock: a run request waits in the dock above the composer, as on the desktop (DockRun) */}
       {!decision && dock && showsDecision(p.tab) && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={(a, args) => void p.commands.run(a, [t.id], args)} onShow={(id) => showCard(id, p.tab, setTab)} />}
-      {!decision && !nextOffer && <WaitsStrip phone t={t} onCancel={(rule) => void p.commands.run("thread.cancelWait", [t.id], { rule })} onSnooze={(rule) => p.actions.snooze({ action: "thread.snoozeUntilWait", ids: [t.id], args: { rule } })} />}
       {(!decision || (collapsed && cur.held)) && !nextOffer && (
         <PhoneComposer
           key={t.id}
@@ -618,6 +623,11 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           onRestart={() => void p.commands.run("thread.restart", [t.id])}
           peers={quotaPeers(t, p.store.threads).length}
           onHandover={(all) => p.nav.go({ ...p.nav.at, sheet: { kind: "handover", ids: [t.id], ...(all ? { all } : {}) } })}
+          hideScheduled={!!decision}
+          onCancelWait={(rule) => void p.commands.run("thread.cancelWait", [t.id], { rule })}
+          onSnoozeWait={(rule) => p.actions.snooze({ action: "thread.snoozeUntilWait", ids: [t.id], args: { rule } })}
+          onCancelWake={(rule) => void p.commands.run("thread.cancelWake", [t.id], { rule })}
+          onCancelSettle={() => void p.commands.run("thread.unsettle", [t.id])}
         />
       )}
     </div>

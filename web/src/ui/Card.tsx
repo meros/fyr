@@ -1,6 +1,7 @@
 // Themeable Card, CodeWell and Callout surfaces.
 import type { ComponentChildren, ComponentProps } from "preact";
 import { cx, type SurfaceElevation, type Tone } from "./cx.ts";
+import { CopyButton } from "./CopyButton.tsx";
 
 export interface CardProps {
   as?: "section" | "article" | "div";
@@ -85,11 +86,27 @@ export function CardFooter({ class: className, children }: { class?: string; chi
   return <footer class={cx("ui-card-f", className)}>{children}</footer>;
 }
 
-export function CodeWell({ class: className, children, ...rest }: ComponentProps<"pre">) {
-  return (
+export interface CodeWellProps extends ComponentProps<"pre"> {
+  /** When set, adds a CopyButton overlay inside the code well (true copies string children; a string copies that exact text). */
+  copy?: string | boolean;
+  /** Accessible label for the copy button when copy is enabled (default "Copy"). */
+  copyLabel?: string;
+}
+
+export function CodeWell({ class: className, copy, copyLabel = "Copy", children, ...rest }: CodeWellProps) {
+  const pre = (
     <pre {...rest} class={cx("ui-code", typeof className === "string" ? className : undefined)}>
       {children}
     </pre>
+  );
+  if (!copy) return pre;
+  const text = typeof copy === "string" ? copy : typeof children === "string" ? children : "";
+  if (!text) return pre;
+  return (
+    <div class="ui-code-wrap codeb">
+      <CopyButton text={text} ariaLabel={copyLabel} size="xs" class="ui-code-copy cpy" />
+      {pre}
+    </div>
   );
 }
 

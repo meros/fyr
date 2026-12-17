@@ -2154,13 +2154,14 @@ try {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/${url}`, `${ready}`);
   } else await openScreen({ url, ready }, w, h);
+  await evaluate(`document.querySelector('.convo-in .runc-fold .ui-disc-btn')?.click()`);
+  await waitFor(`!!document.querySelector('.convo-in .runc-fold .runc-cmd')`, { soft: true });
   const r = await evaluate(`(() => {
     const cards = [...document.querySelectorAll('.runc')];
     const cmds = [...document.querySelectorAll('.runc-cmd')];
     const btns = [...document.querySelectorAll('.runc-b button')].filter((b) => b.getBoundingClientRect().height > 0);
     const first = document.querySelector('.convo-in .runc-anchor');
     const fold = document.querySelector('.convo-in .runc-fold');
-    if (fold) fold.open = true;
     return {
       vw: innerWidth, wide: document.documentElement.scrollWidth > innerWidth,
       sideways: cmds.filter((c) => c.scrollWidth > c.clientWidth + 1).length,
@@ -2178,7 +2179,7 @@ try {
           gaps: (() => { const ks = [...d.querySelector('.ab').children].map((x) => x.getBoundingClientRect()); return ks.slice(1).map((x, i) => Math.round(x.top - ks[i].bottom)); })() }; })(),
       second: [...document.querySelectorAll('.convo-in .runc:not(.prose)')][0]?.querySelector('.runc-res')?.textContent ?? '',
       prose: fold?.querySelector('.runc-cmd')?.textContent ?? '', proseBtns: [...document.querySelectorAll('.runc.prose button')].map((b) => b.textContent),
-      foldLine: fold?.querySelector('summary')?.textContent ?? '', foldH: fold?.querySelector('summary')?.getBoundingClientRect().height ?? 0,
+      foldLine: fold?.querySelector('.ui-disc-btn')?.textContent ?? '', foldH: fold?.querySelector('.ui-disc-btn')?.getBoundingClientRect().height ?? 0,
       header: [...document.querySelectorAll('.offb button')].map((b) => b.textContent),
       beforeMsg: !!(first.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING),
       afterUser: !!(first.compareDocumentPosition(document.querySelector('.you')) & Node.DOCUMENT_POSITION_PRECEDING),
@@ -5662,12 +5663,12 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
       known: row('.mb-known'), says: row('.mb-says'), sens: row('.mb-sens'), ran: row('.mb-verified'),
       pairs: [...mb.querySelectorAll('.mb-pair')].map((p) => ({ name: p.querySelector('.mb-pn')?.textContent, n: p.querySelectorAll('.mb-shot').length, tops: new Set([...p.querySelectorAll('.mb-shot')].map((b) => Math.round(b.getBoundingClientRect().top))).size })),
       shotsOut: shots.filter((r) => r.left < -0.5 || r.right > innerWidth + 0.5).length,
-      hunkOpen: [...mb.querySelectorAll('.mb-hunk')].map((d) => d.open),
+      hunkOpen: [...mb.querySelectorAll('.mb-hunk')].map((d) => d.querySelector('.ui-disc-btn')?.getAttribute('aria-expanded') === 'true'),
       hunkLines: mb.querySelectorAll('.mb-diff .a').length,
       happensShown: !!c.querySelector('.eff > .eff-what'),
       wide: document.documentElement.scrollWidth > innerWidth,
       focusIn: c.contains(document.activeElement),
-      minRow: Math.min(...[...mb.querySelectorAll('.mb-hunk summary')].map((e) => e.getBoundingClientRect().height)),
+      minRow: Math.min(...[...mb.querySelectorAll('.mb-hunk .ui-disc-btn')].map((e) => e.getBoundingClientRect().height)),
     };
   })()`;
   try {
@@ -9495,9 +9496,9 @@ section('V0.layout-responsive-ergonomics', async (h) => {
     })()`);
     check(phViewed.inpW >= 44 && phViewed.inpH >= 44 && phViewed.lblW >= 44 && phViewed.lblH >= 44, `phone Changes Viewed: checkbox target < 44x44 (${JSON.stringify(phViewed)})`);
 
-    await openScreen({ url: "?mock=1&open=t_ended&tab=changes", ready: "!!document.querySelector('.m-app .chdone summary')" }, 390, 844);
+    await openScreen({ url: "?mock=1&open=t_ended&tab=changes", ready: "!!document.querySelector('.m-app .chdone .ui-disc-btn')" }, 390, 844);
     await settle();
-    const phChdone = await evaluate(`Math.round(document.querySelector('.m-app .chdone summary').getBoundingClientRect().height)`);
+    const phChdone = await evaluate(`Math.round(document.querySelector('.m-app .chdone .ui-disc-btn').getBoundingClientRect().height)`);
     check(phChdone >= 44, `phone Changes .chdone summary < 44 px (${phChdone})`);
 
     await openScreen({ url: "?mock=1&changes", ready: "!!document.querySelector('.board.phone .bdfold summary')" }, 390, 844);

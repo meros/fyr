@@ -1,26 +1,14 @@
-// The pinned live view above the conversation (SPEC 0.5 V0.37), desktop and phone. The page runs in the same
-// sandbox as HTML previews (no origin; CDN libraries only, V0.47); the app sends it the full state on load and on every change,
-// and a press in it becomes a message `from: "view"`.
+// The pinned live view tab (SPEC 0.5 V0.37, V0.56, Decision 0049 Pillar 1), desktop and phone. The page runs in
+// the same sandbox as HTML previews (no origin; CDN libraries only, V0.47); the app sends it the full state on load
+// and on every change, and a press in it becomes a message `from: "view"`.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { framePage } from "./no-interrupt.ts";
-import { bridgeMessage, liveViewOf, pressReply, staleLabel, stateMessage, viewDimmed, viewHeight } from "./view.ts";
+import { bridgeMessage, liveViewOf, pressReply, staleLabel, stateMessage, viewDimmed } from "./view.ts";
 import { FRAME_ALLOW } from "./previews.ts";
 import { FsBar, FsButton, useFrameFullscreen } from "./preview-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { strings } from "./decode.ts";
-import { storedJson, storedSet } from "./prefs.ts";
 import type { Thread, Offer } from "./types.ts";
-
-const COLLAPSED_KEY = "fyr.view.collapsed";
-
-function loadCollapsed(): Set<string> {
-  return new Set(storedJson(COLLAPSED_KEY, strings, []));
-}
-
-function saveCollapsed(s: Set<string>) {
-  storedSet(COLLAPSED_KEY, JSON.stringify([...s].slice(-200)));
-}
 
 /** V0.no-interrupt-rest (1): whether the thread had a live view when it was opened here (defaultTab's third
  *  argument). Read in the render the thread opens in, and kept while it stays open. Desktop and phone. */
@@ -33,16 +21,12 @@ export function useOpenedWithView(t: Thread | null | undefined): boolean {
   return has;
 }
 
-/** V0.37: the full view (the View tab). V0.56: no headline bar in Conversation; the tab is the way in. */
-export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; now: number; onPress(text: string): Promise<boolean>; /** V0.60: run one of the view's actions */ onAction?(o: Offer): Promise<boolean>; full?: boolean }) {
+/** V0.37, V0.56: the live view tab, always full-height (the View tab is the way in; dead collapse state removed). */
+export function LiveViewPanel({ t, now, onPress, onAction }: { t: Thread; now: number; onPress(text: string): Promise<boolean>; /** V0.60: run one of the view's actions */ onAction?(o: Offer): Promise<boolean> }) {
   const api = useApi();
   const v = liveViewOf(t);
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [reported, setReported] = useState(0);
-  const [pane, setPane] = useState(0);
-  const [shut, setCollapsed] = useState(() => loadCollapsed().has(t.id));
-  const collapsed = !full && shut;
   const stateJson = JSON.stringify(v?.state ?? {});
   const pressRef = useRef(onPress);
   pressRef.current = onPress;
@@ -54,22 +38,7 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
   const fs = useFrameFullscreen(box, frame, stage);
   stateRef.current = v?.state ?? {};
 
-  useEffect(() => {
-    setCollapsed(loadCollapsed().has(t.id));
-    setReported(0);
-  }, [t.id]);
-
-  const toggle = () => {
-    const s = loadCollapsed();
-    if (shut) s.delete(t.id);
-    else s.add(t.id);
-    saveCollapsed(s);
-    setCollapsed(!shut);
-  };
-
   const sendState = () => frame.current?.contentWindow?.postMessage(stateMessage(stateRef.current), "*");
-
-  const hasView = !!v;
 
   // V0.no-interrupt-rest (2): a republished page waits while the owner is in the frame (it has the focus), so what
   // they type or pick there is not lost to a reload; the header offers it, and it comes once they leave the frame.
@@ -87,23 +56,12 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
     const iv = setInterval(take, 1000);
     return () => clearInterval(iv);
   }, [newer, page, latest, t.id]);
-  // The pane's height caps the view (60 %).
-  useLayoutEffect(() => {
-    const host = box.current?.parentElement;
-    if (!host) return;
-    const measure = () => setPane(host.clientHeight);
-    measure();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    ro?.observe(host);
-    return () => ro?.disconnect();
-  }, [hasView]);
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
       const m = bridgeMessage(e.source, frame.current?.contentWindow, e.data);
       if (!m) return;
       if (m.kind === "ready") sendState();
-      else if (m.kind === "size") setReported(m.height);
       else if (m.kind === "press") {
         const id = m.id;
         void pressRef.current(m.text).then((ok) => {
@@ -123,53 +81,49 @@ export function LiveViewPanel({ t, now, onPress, onAction, full }: { t: Thread; 
     return () => window.removeEventListener("message", on);
   }, []);
 
-  useEffect(sendState, [stateJson, v?.pageId, collapsed]);
+  useEffect(sendState, [stateJson, v?.pageId]);
 
   if (!v) return null;
   const dim = viewDimmed(t);
   const stamp = staleLabel(v.updatedAt, now);
   return (
-    <div class={`lv${dim ? " dim" : ""}${collapsed ? " shut" : ""}${full ? " full" : ""}${fs.on ? " isfs" : ""}`} ref={box} data-testid="live-view">
+    <div class={`lv full${dim ? " dim" : ""}${fs.on ? " isfs" : ""}`} ref={box} data-testid="live-view">
       {fs.on ? (
         <FsBar key="bar" title={v.headline || "Live view"} fs={fs} />
       ) : (
         <div key="top" class="lv-top">
-          <button class="lv-h" onClick={full ? undefined : toggle} aria-expanded={!collapsed} title={full ? v.updatedAt : collapsed ? "Show the live view" : "Hide the live view"}>
+          <div class="lv-h" title={v.updatedAt}>
             <span class="lv-k">Live view</span>
-            {collapsed && v.headline && <span class="lv-hl ell">{v.headline}</span>}
             <span class="lv-s" title={dim ? "The agent is working; this may change" : v.updatedAt}>
               {dim ? `${stamp} · agent working` : stamp}
             </span>
-            {!full && <span class="chev">{collapsed ? "▸" : "▾"}</span>}
-          </button>
-          {!collapsed && newer && (
-            <button class="lv-up" onClick={() => setShown({ id: t.id, page: latest })} title="The agent published a new version; it loads when you leave the view">
+          </div>
+          {newer && (
+            <button type="button" class="lv-up" onClick={() => setShown({ id: t.id, page: latest })} title="The agent published a new version; it loads when you leave the view">
               New version · Show
             </button>
           )}
-          {!collapsed && <FsButton onPress={fs.enter} />}
+          <FsButton onPress={fs.enter} />
         </div>
       )}
-      {!collapsed && (
-        // keyed: the header's swap with the bar must never take this wrapper, or the frame reloads and loses its state
-        <div key="frame" class="fzw" ref={stage}>
-          <iframe
-            ref={frame}
-            class="lv-f"
-            src={api.previewUrl(t.hostId, page)}
-            sandbox="allow-scripts"
-            allow={FRAME_ALLOW}
-            allowFullScreen
-            title={v.headline || "Live view"}
-            style={fs.frameStyle(full ? undefined : { height: `${viewHeight(reported, pane)}px` })}
-            data-zoom={fs.zoomReady}
-            onLoad={() => {
-              sendState();
-              fs.onFrameLoad();
-            }}
-          />
-        </div>
-      )}
+      {/* keyed: the header's swap with the bar must never take this wrapper, or the frame reloads and loses its state */}
+      <div key="frame" class="fzw" ref={stage}>
+        <iframe
+          ref={frame}
+          class="lv-f"
+          src={api.previewUrl(t.hostId, page)}
+          sandbox="allow-scripts"
+          allow={FRAME_ALLOW}
+          allowFullScreen
+          title={v.headline || "Live view"}
+          style={fs.frameStyle(undefined)}
+          data-zoom={fs.zoomReady}
+          onLoad={() => {
+            sendState();
+            fs.onFrameLoad();
+          }}
+        />
+      </div>
     </div>
   );
 }

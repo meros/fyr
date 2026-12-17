@@ -16,6 +16,7 @@ import {
 import { handoverPick, mappingLine, modelName } from "./model-choice.ts";
 import { EffortSelect, ModelSelect } from "./model-choice-ui.tsx";
 import { effortsFor } from "./providers.ts";
+import { NoticeBar } from "./ui/index.ts";
 import { Modal } from "./dialogs.tsx";
 import { useApi } from "./api-context.ts";
 import { HostField, ProfilesContext, useHosts } from "./host-pick-ui.tsx";
@@ -378,7 +379,7 @@ export function HandoverDialog(p: HandoverProps) {
   );
 }
 
-/** Decision 0039, V0.trans-host-handover: quiet banner on a handed-over thread linking to its counterpart on the other host. Shared by desktop and phone. */
+/** Decision 0039, V0.trans-host-handover: quiet banner on a handed-over thread linking to its counterpart on the other host, built on ui/NoticeBar. Shared by desktop and phone. */
 export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
   const dir = useDirectory();
   const { hosts } = useHosts();
@@ -390,26 +391,44 @@ export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
     const targetRef = ref(to.hostId, to.threadId);
     const name = hostName(to.hostId, to.hostName);
     return (
-      <div class={`hobar${phone ? " m-hobar" : ""}`} role="note">
-        <span class="ell">
-          Handed over to <b class="mono">{name}</b>
-        </span>
-        <button type="button" class="btn sm" onClick={() => dir.openThread(targetRef)}>
-          Open thread →
-        </button>
-      </div>
+      <NoticeBar
+        tone="neutral"
+        role="note"
+        phone={phone}
+        class={`hobar${phone ? " m-hobar" : ""}`}
+        textClass="ell"
+        summary={
+          <>
+            Handed over to <b class="mono">{name}</b>
+          </>
+        }
+        actions={
+          <button type="button" class="btn sm" onClick={() => dir.openThread(targetRef)}>
+            Open thread →
+          </button>
+        }
+      />
     );
   }
   const sourceRef = ref(from!.hostId, from!.threadId);
   const name = hostName(from!.hostId, from!.hostName);
   return (
-    <div class={`hobar from${phone ? " m-hobar" : ""}`} role="note">
-      <span class="ell">
-        Handed over from <b class="mono">{name}</b>
-      </span>
-      <button type="button" class="btn sm" onClick={() => dir.openThread(sourceRef)}>
-        View source
-      </button>
-    </div>
+    <NoticeBar
+      tone="neutral"
+      role="note"
+      phone={phone}
+      class={`hobar from${phone ? " m-hobar" : ""}`}
+      textClass="ell"
+      summary={
+        <>
+          Handed over from <b class="mono">{name}</b>
+        </>
+      }
+      actions={
+        <button type="button" class="btn sm" onClick={() => dir.openThread(sourceRef)}>
+          View source
+        </button>
+      }
+    />
   );
 }

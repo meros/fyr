@@ -1,7 +1,6 @@
 // Thread pane: header with chips and tabs, the tab bodies and the PR tab. The conversation, the agents strip, the
 // decision card and the composer are their own modules (the rail direction (decision 0006)).
 
-import { ArrivedBar } from "./arrived-bar.tsx";
 import type { AnswerMove } from "./arrived.ts";
 import { PIN_ICON } from "./row-ui.tsx";
 import { useApi } from "./api-context.ts";
@@ -14,7 +13,6 @@ import { previewsOf } from "./conversation.ts";
 import { currentDecision } from "./decode.ts";
 import { StateChip } from "./state-chip.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
-import { HandoverLinkBar } from "./handover-ui.tsx";
 import { type CardState } from "./question.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { deskThreadMenu, type ThreadAction } from "./actions.ts";
@@ -35,15 +33,11 @@ import { dockRun, waitingRuns } from "./runcard.ts";
 import { prForEffect, threadPrs } from "./offers.ts";
 import { AttentionChip, DESKTOP_CHIPS } from "./thread-chips.tsx";
 import { DeskDetails } from "./thread-details.tsx";
-import { WaitsStrip } from "./waits-ui.tsx";
 import { pickPr } from "./pr.ts";
 import { PrView } from "./pr-ui.tsx";
-import { UndeclaredStrip } from "./undeclared-ui.tsx";
-import { LeftoverStrip } from "./leftovers-ui.tsx";
+import { ThreadNoticeSlot } from "./thread-notice-ui.tsx";
 import { type AnswerField, sendFrom, Composer, type SendArgs } from "./composer.tsx";
-import { AgentsStrip } from "./agents-strip.tsx";
-import { PlanStrip } from "./plan-strip.tsx";
-import { planShows } from "./plan.ts";
+import { ActivityBar } from "./activity-bar-ui.tsx";
 import { DecisionCard } from "./decision-card.tsx";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import { recordOf } from "./projects.ts";
@@ -218,12 +212,8 @@ export function ThreadPane(p: ThreadPaneProps) {
           ))}
         </div>
       </div>
-      {p.arrived && <ArrivedBar a={p.arrived.a} onBack={p.arrived.onBack} onDismiss={p.arrived.onDismiss} />}
-      <HandoverLinkBar t={t} />
-      <UndeclaredStrip id={t.id} />
-      <LeftoverStrip id={t.id} now={p.now} />
-      {planShows(t.plan, t.running) && <PlanStrip key={t.id} steps={t.plan} />}
-      {t.tasks.length > 0 && <AgentsStrip key={t.id} tasks={t.tasks} now={p.now} events={p.events} cwd={t.cwd} />}
+      <ThreadNoticeSlot t={t} now={p.now} arrived={p.arrived} />
+      <ActivityBar key={t.id} steps={t.plan} tasks={t.tasks} running={t.running} now={p.now} events={p.events} cwd={t.cwd} />
       <ThreadTabBody
         t={t}
         tab={tab}
@@ -241,8 +231,21 @@ export function ThreadPane(p: ThreadPaneProps) {
       {/* V0.next-step-dock: what waits on the owner stands in one dock; a question or approval first, then a Run card */}
       {showsDecision(tab) && !decision && dock && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={p.onRun} onShow={(id) => showCard(id, tab, setTab)} />}
       {showsDecision(tab) && decision && <DecisionCard d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.card} onCard={p.onCard} onAllow={p.onAllow} onRefresh={(change) => p.onRun("change.refresh", { change })} onSubmitAsk={p.onSubmitAsk} onCancelAsk={p.onCancelAsk} offer={ruleOffer(decision, recordOf(dir.projects, t.projectId))} onRule={(shape, accept) => p.onRun(RULE_SUGGEST_ACTION, { id: t.projectId, shape, accept })} pr={prForEffect(t, decision)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />}
-      <WaitsStrip t={t} onCancel={(rule) => p.onRun("thread.cancelWait", { rule })} onSnooze={(rule) => p.onRun("thread.snoozeUntilWait", { rule })} />
-      <Composer key={t.id} t={t} now={p.now} onSend={(a) => sendFrom(tab, a, p.onSend, setTab)} onInterrupt={(via) => p.onRun("thread.interrupt", { via })} onRestart={() => p.onRun("thread.restart")} answer={composerAnswers(tab) ? p.answerField : null} peers={p.quotaPeers} onHandover={p.onHandover} />
+      <Composer
+        key={t.id}
+        t={t}
+        now={p.now}
+        onSend={(a) => sendFrom(tab, a, p.onSend, setTab)}
+        onInterrupt={(via) => p.onRun("thread.interrupt", { via })}
+        onRestart={() => p.onRun("thread.restart")}
+        answer={composerAnswers(tab) ? p.answerField : null}
+        peers={p.quotaPeers}
+        onHandover={p.onHandover}
+        onCancelWait={(rule) => p.onRun("thread.cancelWait", { rule })}
+        onSnoozeWait={(rule) => p.onRun("thread.snoozeUntilWait", { rule })}
+        onCancelWake={(rule) => p.onRun("thread.cancelWake", { rule })}
+        onCancelSettle={() => p.onRun("thread.unsettle")}
+      />
     </section>
   );
 }
@@ -277,7 +280,7 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
   const currentPr = activePr ?? pickPr(prList, undefined, t.pr?.url);
   return (
     <>
-      {tab === "view" && <LiveViewPanel full t={t} now={now} onPress={(text) => send({ text, from: "view" })} onAction={viewAction} />}
+      {tab === "view" && <LiveViewPanel t={t} now={now} onPress={(text) => send({ text, from: "view" })} onAction={viewAction} />}
       {tab === "conv" && (
         <Conversation
           strip={<Filmstrip cards={previews} threadRef={t.id} phone={phone} />}

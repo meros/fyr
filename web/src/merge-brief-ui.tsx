@@ -14,7 +14,7 @@ import type { HostId } from "./hostid.ts";
 import { openCompare, type ComparePair } from "./compare-ui.tsx";
 import { openImages, type ViewerImage } from "./preview-ui.tsx";
 import type { BriefShot, Decision } from "./types.ts";
-import { cx } from "./ui/index.ts";
+import { Disclosure, cx } from "./ui/index.ts";
 
 function shotTitle(s: BriefShot, pair: string): string {
   return s.title || [pair, s.label].filter(Boolean).join(" · ") || "Evidence";
@@ -142,11 +142,19 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
       {s && s.lookAt.length > 0 && (
         <div class="mb-look">
           {s.lookAt.map((l, i) => (
-            <details class="mb-hunk eff-det" key={i} open={v.hunksOpen}>
-              <summary>
-                <span class="mb-ref">{lookAtRef(l)}</span>
-                {l.why && <span class="mb-why">{l.why}</span>}
-              </summary>
+            <Disclosure
+              key={i}
+              variant="card"
+              chevronAt="start"
+              defaultOpen={v.hunksOpen}
+              class="mb-hunk eff-det"
+              summary={
+                <>
+                  <span class="mb-ref">{lookAtRef(l)}</span>
+                  {l.why && <span class="mb-why">{l.why}</span>}
+                </>
+              }
+            >
               {l.hunk ? (
                 <pre class="mb-diff">
                   {l.hunk.split("\n").map((ln, j) => (
@@ -158,7 +166,7 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
               ) : (
                 <p class="mb-nohunk">Fyr did not find this range in the diff; open the PR to read it.</p>
               )}
-            </details>
+            </Disclosure>
           ))}
         </div>
       )}
