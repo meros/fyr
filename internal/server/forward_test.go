@@ -119,3 +119,55 @@ func TestForwardCarriesAConnectionToAThreadsPortOnly(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+func TestForwardHalfClosePreservesBackendResponse(t *testing.T) {
+	t.Parallel()
+	hs, e := newServer(t)
+	r := e.Command(api.Cmd{CommandID: "c1", Action: "thread.create", Args: core.Args{"cwd": t.TempDir(), "text": "x", "profile": "claude"}})
+	if !r.OK {
+		t.Fatalf("create: %+v", r)
+	}
+	// Backend waits for client EOF before writing its final response.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		in, _ := io.ReadAll(c)
+		time.Sleep(30 * time.Millisecond)
+		io.WriteString(c, "reply:"+string(in))
+	}()
+	port := ln.Addr().(*net.TCPAddr).Port
+	e.LeftoverDeps.ThreadPorts = func(thread string) []int {
+		if thread == r.ThreadID {
+			return []int{port}
+		}
+		return nil
+	}
+	pr, pw := io.Pipe()
+	req, _ := http.NewRequest("POST", hs.URL+"/api/threads/"+r.ThreadID+"/forward/"+strconv.Itoa(port), pr)
+	req.Header.Set("X-Fyr", "1")
+	req.Header.Set("Accept-Encoding", "identity")
+	go func() {
+		io.WriteString(pw, "hello")
+		pw.Close()
+	}()
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	got, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	if string(got) != "reply:hello" {
+		t.Fatalf("got %q, want %q (half-close aborted backend response)", got, "reply:hello")
+	}
+}

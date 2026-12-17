@@ -87,3 +87,37 @@ func TestReleaseRemovesUndeclared(t *testing.T) {
 		t.Fatal("undeclared/ was not removed")
 	}
 }
+
+func TestThawAtShutdownThawsGuardFreezesAndPreservesFreezeAll(t *testing.T) {
+	t.Parallel()
+	o, l := fakeFS(t, "0::/"+unit+"\n")
+	tr := Setup(o)
+	td := threadOf(tr, "t_a")
+	write(t, filepath.Join(td, CLIDir, "cgroup.procs"), "10\n")
+	write(t, filepath.Join(td, jobDir, "cgroup.freeze"), "1\n")
+	write(t, filepath.Join(td, undeclaredDir, "cgroup.freeze"), "1\n")
+
+	g := &JobGroups{Tree: tr}
+	// When owner FreezeAll is NOT active, clean shutdown thaws guard-frozen leaves.
+	g.ThawAtShutdown()
+	for _, d := range []string{jobDir, undeclaredDir} {
+		if got := read(t, filepath.Join(td, d, "cgroup.freeze")); got != "0" {
+			t.Errorf("shutdown without FreezeAll: %s still frozen (%q)", d, got)
+		}
+	}
+	if !strings.Contains(strings.Join(l.lines, "\n"), `reason="fyrd shutting down"`) {
+		t.Fatalf("expected shutdown thaw log, got %q", l.lines)
+	}
+
+	// When owner FreezeAll IS active, clean shutdown leaves everything frozen across restarts.
+	g.FreezeAll()
+	if !g.AllFrozen() {
+		t.Fatal("expected AllFrozen to be true")
+	}
+	g.ThawAtShutdown()
+	for _, d := range []string{CLIDir, jobDir, undeclaredDir} {
+		if got := read(t, filepath.Join(td, d, "cgroup.freeze")); got != "1" {
+			t.Errorf("shutdown with FreezeAll: %s thawed (%q), want 1", d, got)
+		}
+	}
+}

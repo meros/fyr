@@ -8,8 +8,11 @@ package front
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -17,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/lockwatch"
 	"github.com/meros/fyr/internal/pipe"
@@ -198,5 +202,43 @@ func TestV181StalledLocalHostIsOfflineAndTheFrontStaysUp(t *testing.T) {
 	}
 	if !sawOff || !sawOn {
 		t.Fatalf("the stream did not carry desk's offline and back: off %v on %v", sawOff, sawOn)
+	}
+}
+
+func TestStalledAnswerChecksHeaderEvenWhenBodyCompressed(t *testing.T) {
+	t.Parallel()
+	var gzBuf bytes.Buffer
+	gw := gzip.NewWriter(&gzBuf)
+	gw.Write([]byte(server.DeadlineBody))
+	gw.Close()
+
+	// With X-Fyr-Stalled: 1, stalledAnswer returns true even if body is compressed.
+	resp := &http.Response{
+		StatusCode: http.StatusServiceUnavailable,
+		Header:     http.Header{api.StalledHeader: []string{"1"}, "Content-Encoding": []string{"gzip"}},
+		Body:       io.NopCloser(bytes.NewReader(gzBuf.Bytes())),
+	}
+	if !stalledAnswer(resp) {
+		t.Fatal("stalledAnswer missed X-Fyr-Stalled: 1 on compressed 503")
+	}
+
+	// Older host fallback without header still works on uncompressed JSON body.
+	respOld := &http.Response{
+		StatusCode: http.StatusServiceUnavailable,
+		Header:     http.Header{},
+		Body:       io.NopCloser(strings.NewReader(server.DeadlineBody)),
+	}
+	if !stalledAnswer(respOld) {
+		t.Fatal("stalledAnswer missed body fallback on uncompressed 503")
+	}
+
+	// Non-stall 503 is not treated as stalled.
+	respOther := &http.Response{
+		StatusCode: http.StatusServiceUnavailable,
+		Header:     http.Header{},
+		Body:       io.NopCloser(strings.NewReader(`{"ok":false,"code":"host-offline"}`)),
+	}
+	if stalledAnswer(respOther) {
+		t.Fatal("stalledAnswer misclassified host-offline 503 as stalled")
 	}
 }

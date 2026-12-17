@@ -130,10 +130,12 @@ func (s *Server) Listen(path string) error {
 		return fmt.Errorf("%w on %s", ErrListening, path)
 	}
 	os.Remove(path)
-	old := syscall.Umask(0o077)
 	ln, err := net.Listen("unix", path)
-	syscall.Umask(old)
 	if err != nil {
+		return err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		ln.Close()
 		return err
 	}
 	s.mu.Lock()
@@ -175,7 +177,7 @@ func (s *Server) Close(grace time.Duration) {
 	}
 	s.mu.Unlock()
 	for _, p := range ps {
-		p.in.Close()
+		p.closeInput()
 	}
 	// One deadline for all of them: once the grace is spent every process
 	// still running is killed, and the rest are checked without waiting.
@@ -320,12 +322,17 @@ func (p *rproc) info() Proc {
 	return Proc{ID: p.id, Key: p.key, Pid: p.cmd.Process.Pid, Meta: p.meta, Started: p.started, Exited: p.exited, Linked: p.linked, InputClosed: p.inClosed}
 }
 
-// closeInput closes the CLI's stdin and remembers it (V0.143).
+// closeInput closes the CLI's stdin once and remembers it (V0.143).
 func (p *rproc) closeInput() {
-	p.in.Close() // a write blocked on a full pipe ends with it
 	p.mu.Lock()
+	if p.inClosed {
+		p.mu.Unlock()
+		return
+	}
 	p.inClosed = true
+	in := p.in
 	p.mu.Unlock()
+	in.Close() // a write blocked on a full pipe ends with it
 }
 
 // enqueue hands text to p's writer, starting it when none runs; the

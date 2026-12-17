@@ -12,6 +12,10 @@ import (
 // images and attachments pass unchanged. Flush flushes the compressor first,
 // so each stream event reaches the client at once.
 
+// StalledHeader marks a host's 503 past a request deadline so fronts detect
+// stalls without inspecting a potentially compressed body, and gzip skips it.
+const StalledHeader = "X-Fyr-Stalled"
+
 var gzPool = sync.Pool{New: func() any { w, _ := gzip.NewWriterLevel(nil, gzip.BestSpeed); return w }}
 
 func compressible(ct string) bool {
@@ -46,7 +50,8 @@ func (g *gzWriter) decide() {
 }
 
 func (g *gzWriter) WriteHeader(code int) {
-	if code != http.StatusNoContent && code != http.StatusNotModified && code >= 200 {
+	if code != http.StatusNoContent && code != http.StatusNotModified && code >= 200 &&
+		!(code == http.StatusServiceUnavailable && g.Header().Get(StalledHeader) != "") {
 		g.decide()
 	} else {
 		g.decided = true
@@ -75,6 +80,10 @@ func (g *gzWriter) Flush() {
 		f.Flush()
 	}
 }
+
+// Unwrap lets http.ResponseController reach the underlying ResponseWriter
+// (e.g. EnableFullDuplex for forwarded connections).
+func (g *gzWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
 
 func (g *gzWriter) close() {
 	if g.gz != nil {

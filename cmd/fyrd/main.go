@@ -167,19 +167,29 @@ func main() {
 	if cmd == "serve" {
 		rn = keptProcs(launchenv.Current().Runner)
 	}
-	h := openHost(cfg, *data, rn.threads())
+	if code := runHost(cmd, cfg, webFS, hostName, *data, tree, rn); code != 0 {
+		os.Exit(code)
+	}
+}
+
+// runHost opens the host store and runs cmd, returning the exit code so all
+// defers (SQLite WAL close, headless Chrome cleanup) complete before os.Exit.
+func runHost(cmd string, cfg config, webFS fs.FS, hostName, data string, tree *cgroup.Tree, rn *kept) int {
+	h := openHost(cfg, data, rn.threads())
 	defer h.st.Close()
 	switch cmd {
 	case "serve":
-		h.serve(cfg, webFS, hostName, *data, tree, rn)
+		return h.serve(cfg, webFS, hostName, data, tree, rn)
 	default:
 		log.Fatalf("unknown command %q", cmd)
+		return 1
 	}
 }
 
 // serve runs the host until a signal: its agents, effects and pollers, the
-// host protocol, and in role both the front on the same port (V0.51).
-func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgroup.Tree, rn *kept) {
+// host protocol, and in role both the front on the same port (V0.51). It
+// returns the process exit code so deferred cleanups run before os.Exit.
+func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgroup.Tree, rn *kept) int {
 	eng, reg := h.eng, h.reg
 	ln := listenLoopback(cfg.Listen)
 	att := &attach.Store{Dir: filepath.Join(data, "attachments")}
@@ -209,13 +219,22 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	var hup atomic.Bool
 	hupc := make(chan os.Signal, 1)
 	signal.Notify(hupc, syscall.SIGHUP)
-	go func() { <-hupc; hup.Store(true); stop() }()
+	defer signal.Stop(hupc)
+	go func() {
+		select {
+		case <-hupc:
+			hup.Store(true)
+			stop()
+		case <-ctx.Done():
+		}
+	}()
 	w.ctx, w.stop = ctx, stop
 	w.wireDeploy()
 	w.wireBackground()
 	w.wireListeners()
 	dep := w.dep
 	fe := w.fe
+	groups := w.groups
 	stops := w.stops
 	mcpSrv := w.mcpSrv
 	mgr := w.mgr
@@ -224,8 +243,9 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 
 	<-ctx.Done()
 	log.Printf("shutting down")
-	stops.ResumeStopped() // nothing with the cgroup tree
-	mcpSrv.Close()        // V0.tool-reload: each CLI connects again to the next fyrd
+	stops.ResumeStopped()   // non-cgroup hosts: resume guard-stopped processes
+	groups.ThawAtShutdown() // cgroup hosts: thaw guard-frozen leaves (owner FreezeAll stays frozen across restarts)
+	mcpSrv.Close()          // V0.tool-reload: each CLI connects again to the next fyrd
 	sctx, cancel := context.WithTimeout(context.Background(), shutdownWait)
 	defer cancel()
 	srvs.shutdown(sctx)
@@ -235,9 +255,9 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	}
 	mgr.StopAll()
 	if hup.Load() {
-		os.Exit(deploy.ExitDeploy)
+		return deploy.ExitDeploy
 	}
-	os.Exit(dep.ExitCode())
+	return dep.ExitCode()
 }
 
 // serveFront runs fyrd as a front only (V0.51): the client and the browser
