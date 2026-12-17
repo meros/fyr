@@ -49,6 +49,23 @@ export function PrView(p: PrViewProps) {
   const gen = useRef(0);
   const later = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swRef = useRef<HTMLDivElement>(null);
+  const [swFade, setSwFade] = useState(false);
+  useEffect(() => {
+    const el = swRef.current;
+    if (!el || !p.phone) {
+      setSwFade(false);
+      return;
+    }
+    const sync = () => setSwFade(el.scrollWidth - el.scrollLeft - el.clientWidth > 2);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    el.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", sync);
+    };
+  }, [prs.length, p.phone]);
   const onSwKeyDown = (e: KeyboardEvent) => {
     const idx = prs.findIndex((item) => item.url === pr.url);
     const next = stepTabIndex(prs.length, idx < 0 ? 0 : idx, e.key);
@@ -146,7 +163,7 @@ export function PrView(p: PrViewProps) {
   return (
     <div class={`prv${p.phone ? " ph" : ""}`}>
       {prs.length > 1 && (
-        <div class="prv-sw" role="tablist" aria-label="Pull requests" ref={swRef} onKeyDown={onSwKeyDown}>
+        <div class={`prv-sw${swFade ? " fade-r" : ""}`} role="tablist" aria-label="Pull requests" ref={swRef} onKeyDown={onSwKeyDown}>
           <SlideMark at={pr.url} />
           {prs.map((item) => {
             const chip = prChip(item);

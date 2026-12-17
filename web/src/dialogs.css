@@ -2,17 +2,17 @@
 
 /* (22) A dialog starts 6vh from the top and is 88vh tall at most, so New thread shows its prompt and its foot on a
    720 px window. Settings keeps its own size and place. */
-.scrim{padding-top:6vh}
-.dlg{max-height:88vh}
+.scrim{padding-top:6dvh}
+.dlg{max-height:88dvh}
 .dlg>.db:not(.ho-ph){padding:16px 20px}
 .dlg>.df:not(.ho-ph){padding:12px 20px}
 .dlg.cfm .dh{padding:12px 20px}
 .dlg.cfm .cfm-b{padding:16px 20px}
-@media (min-width:761px){.scrim:has(>.dlg.settings){padding-top:7vh}}
+@media (min-width:761px){.scrim:has(>.dlg.settings){padding-top:7dvh}}
 @media (max-width:760px){.scrim{padding-top:0}}
 
 /* New thread, desktop. The prompt grows with its text (grow-ui.ts) up to 40vh, then scrolls. */
-.fld .ntta{resize:none;min-height:114px;max-height:40vh;overflow-y:auto}
+.fld .ntta{resize:none;min-height:114px;max-height:40dvh;overflow-y:auto}
 .nt .att-row{align-items:center;margin-top:-6px;min-height:32px}
 .nt .att-row .att-strip{padding-bottom:0}
 .att-row .atth{margin-left:auto;white-space:nowrap}
@@ -62,7 +62,7 @@
 
 /* New thread, phone. One row of four small attach buttons under the prompt; the bottom bar holds the note above the
    one button. */
-.m-new .m-ta{max-height:40vh;overflow-y:auto}
+.m-new .m-ta{max-height:40dvh;overflow-y:auto}
 .m-new .m-capr{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .m-new .m-capb{flex-direction:column;gap:2px;height:52px;border-radius:var(--ui-radius-m);border-width:1px;font:var(--tm-badge);min-width:0}
 .m-new .m-abar{flex-direction:column;align-items:stretch;gap:6px}

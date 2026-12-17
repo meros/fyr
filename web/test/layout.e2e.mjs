@@ -7243,7 +7243,7 @@ for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0
       lines: [...document.querySelectorAll('.home .st-nl')].map((b) => r(b).height),
       foldOpen: !!fold?.open, nums: !!document.querySelector('.home .st-nums'),
       clear: document.querySelector('.home .st-clear .st-ch')?.textContent ?? null,
-      segs: [...document.querySelectorAll('.home .st-seg')].map((e) => ({ h: r(e).height, anim: getComputedStyle(e).animationName })),
+      segs: [...document.querySelectorAll('.home .st-seg')].map((e) => ({ h: r(e).height, barH: parseFloat(getComputedStyle(e, '::before').height) || r(e).height, anim: getComputedStyle(e).animationName })),
       off: document.querySelector('.home .st-off .st-ch')?.textContent?.trim() ?? null,
       offColor: document.querySelector('.home .st-off .st-ch') ? getComputedStyle(document.querySelector('.home .st-off .st-ch')).color : null,
       clearColor: null,
@@ -7276,7 +7276,7 @@ for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0
     const moving = Number((await evaluate(`document.querySelector('.home .st-cl')?.textContent ?? ''`)).match(/^(\d+) agents? moving/)?.[1] ?? 0);
     check(c.mode === "clear" && c.clear === "Nothing needs you" && !c.card && c.off === null, `${ctx}: all clear is not the screen's news (${JSON.stringify(c)})`);
     check(c.segs.length > 0 && c.segs.length === moving, `${ctx}: the strip has ${c.segs.length} segments for the line's ${moving} moving`);
-    check(c.segs.every((x) => x.anim === "none" && x.h <= 6), `${ctx}: the strip moves or is not thin (${JSON.stringify(c.segs)})`);
+    check(c.segs.every((x) => x.anim === "none" && (phone ? x.h >= 44 && x.barH <= 6 : x.h <= 6)), `${ctx}: the strip moves, is not thin, or lacks 44 px phone touch height (${JSON.stringify(c.segs)})`);
     check(c.focus && !c.overflow, `${ctx}: all clear took the focus or scrolls sideways (${JSON.stringify(c)})`);
     // Host unreachable: never the all-clear screen, not even with the last copy's asks.
     await go("&conn=offline");
@@ -9340,6 +9340,155 @@ section('V0.settle-subgroup', async (h) => {
     check(afterPh.answer && afterPh.approve && afterPh.unblock && afterPh.pinnedKept && afterPh.seenKept, `V0.settle-subgroup phone: Settle all affected wrong threads (${JSON.stringify(afterPh)})`);
   } catch (e) {
     failures.push(`V0.settle-subgroup: ${e.message}`);
+  }
+});
+
+// Layout, responsive breakpoints & phone ergonomics hardening: short/narrow desktop (1280x540, 768x600),
+// Changes composer anchoring, Settings sidebar scroll, phone touch targets & PR tab ergonomics.
+section('V0.layout-responsive-ergonomics', async (h) => {
+  const { send, evaluate, waitFor, settle, navigate, openScreen, key } = h;
+  try {
+    // 1. Short desktop (1280x540): rail hides .hmw prose, keeps Connected in view, and .convo keeps readable height above DecisionCard.
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 540, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&hosts=2&queue=1&open=t_lasso`, "!!document.querySelector('.th .ask') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
+    await settle();
+    const shortDesk = await evaluate(`(() => {
+      const rail = document.querySelector('.rail'), foot = rail.querySelector('.foot').getBoundingClientRect();
+      const hmwShown = [...rail.querySelectorAll('.hmw')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0).length;
+      const convo = document.querySelector('.th > .convo').getBoundingClientRect();
+      const askQ = document.querySelector('.th .ask .q').getBoundingClientRect();
+      const cmp = document.querySelector('.th .cmpw').getBoundingClientRect();
+      return { hmwShown, footBottom: Math.round(foot.bottom), vh: innerHeight, railX: rail.scrollWidth - rail.clientWidth, convoH: Math.round(convo.height), askQH: Math.round(askQ.height), cmpBottom: Math.round(cmp.bottom) };
+    })()`);
+    check(shortDesk.hmwShown === 0 && shortDesk.footBottom <= shortDesk.vh + 1 && shortDesk.railX <= 1, `short desktop rail: .hmw visible or Connected clipped (${JSON.stringify(shortDesk)})`);
+    check(shortDesk.convoH >= 84 && shortDesk.askQH > 0 && shortDesk.cmpBottom <= shortDesk.vh + 1, `short desktop thread: .convo squashed or composer clipped (${JSON.stringify(shortDesk)})`);
+
+    // 2. Desktop Changes tab (1280x800): composer anchored at bottom in both nogit and populated states.
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    for (const [label, url] of [["nogit", "?mock=rail&open=t_deploy&tab=changes"], ["populated", "?mock=1&open=t_done&tab=changes"]]) {
+      await navigate(`${origin}/${url}`, "!!document.querySelector('.th .chtab') && !!document.querySelector('.th .cmpw')");
+      await settle();
+      const ch = await evaluate(`(() => {
+        const th = document.querySelector('.th').getBoundingClientRect(), cmp = document.querySelector('.th .cmpw').getBoundingClientRect();
+        return { gap: Math.round(th.bottom - cmp.bottom), grow: getComputedStyle(document.querySelector('.th .chtab')).flexGrow };
+      })()`);
+      check(ch.grow === "1" && ch.gap <= 24, `desktop Changes (${label}): composer floats instead of anchoring at bottom (${JSON.stringify(ch)})`);
+    }
+
+    // 3. Narrow/short desktop (768x600): Home .st-nums switches to 2 columns, failed-thread actions wrap inside header, Settings nav scrolls & ThemePicker has roving tabIndex.
+    await send("Emulation.setDeviceMetricsOverride", { width: 768, height: 600, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&hosts=2`, "!!document.querySelector('.home .st-fold')");
+    await evaluate(`document.querySelector('.home .st-fold summary').click()`);
+    await waitFor(`document.querySelectorAll('.home .st-today .st-nums .st-num').length === 4`);
+    await settle();
+    const narrowHome = await evaluate(`(() => {
+      const cards = [...document.querySelectorAll('.home .st-today .st-nums .st-num')].map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), right: Math.round(r.right) }; });
+      const rows = new Set(cards.map((c) => c.top)).size;
+      const body = document.querySelector('.home .st-body');
+      return { rows, overflow: body.scrollWidth - body.clientWidth, homeW: Math.round(document.querySelector('.home').getBoundingClientRect().width) };
+    })()`);
+    check(narrowHome.rows === 2 && narrowHome.overflow <= 1, `narrow desktop 768x600 home: .st-nums did not switch to 2 columns (${JSON.stringify(narrowHome)})`);
+
+    // Failed thread actions wrap cleanly at 768x600
+    await navigate(`${origin}/?mock=rail&open=t_e2e`, "!!document.querySelector('.th .tr .acts button')");
+    await settle();
+    const narrowActs = await evaluate(`(() => {
+      const thh = document.querySelector('.th .thh').getBoundingClientRect();
+      const acts = document.querySelector('.th .tr .acts');
+      const btns = [...acts.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().right));
+      return { wrap: getComputedStyle(acts).flexWrap, maxRight: Math.max(...btns), thhRight: Math.round(thh.right) };
+    })()`);
+    check(narrowActs.wrap === "wrap" && narrowActs.maxRight <= narrowActs.thhRight + 1, `narrow desktop 768x600 failed thread: actions clipped (${JSON.stringify(narrowActs)})`);
+
+    // Settings sidebar scrolls at 768x600 and ThemePicker roving tabIndex + arrow keys work
+    await evaluate(`document.querySelector('.rail .rgear').click()`);
+    await waitFor(`!!document.querySelector('.dlg.settings .stn')`);
+    await settle();
+    const setNav = await evaluate(`(() => {
+      const stn = document.querySelector('.dlg.settings .stn');
+      const items = [...stn.querySelectorAll('.stn-i')];
+      const last = items[items.length - 1];
+      last.scrollIntoView({ block: 'end' });
+      const lr = last.getBoundingClientRect(), sr = stn.getBoundingClientRect();
+      return { overflowY: getComputedStyle(stn).overflowY, count: items.length, lastVisible: lr.bottom <= sr.bottom + 1 && lr.height > 0 };
+    })()`);
+    check(setNav.overflowY === "auto" && setNav.lastVisible, `short desktop Settings: sidebar does not scroll to last nav row (${JSON.stringify(setNav)})`);
+
+    // Check Usage KPIs grid dividers and Device ThemePicker ARIA roving tabIndex
+    await evaluate(`[...document.querySelectorAll('.dlg.settings .stn-i')].find((b) => /Usage/.test(b.textContent)).click()`);
+    await waitFor(`document.querySelectorAll('.dlg.settings .ug-kpi').length >= 3`);
+    const kpi = await evaluate(`(() => {
+      const el = document.querySelector('.dlg.settings .ug-kpis');
+      const borders = [...el.querySelectorAll('.ug-kpi')].map((k) => parseFloat(getComputedStyle(k).borderRightWidth));
+      return { maxRightBorder: Math.max(...borders), overflow: el.scrollWidth - el.clientWidth };
+    })()`);
+    check(kpi.maxRightBorder === 0 && kpi.overflow <= 1, `narrow desktop Settings Usage: stray KPI border-right or overflow (${JSON.stringify(kpi)})`);
+
+    await evaluate(`[...document.querySelectorAll('.dlg.settings .stn-i')].find((b) => /This device/.test(b.textContent)).click()`);
+    await waitFor(`document.querySelectorAll('.dlg.settings .ui-tpick [role=radio]').length >= 2`);
+    const tpBefore = await evaluate(`(() => {
+      const radios = [...document.querySelectorAll('.dlg.settings .ui-tpick [role=radio]')];
+      radios.find((r) => r.getAttribute('aria-checked') === 'true')?.focus();
+      return { tabIndices: radios.map((r) => r.tabIndex), checked: radios.findIndex((r) => r.getAttribute('aria-checked') === 'true') };
+    })()`);
+    check(tpBefore.tabIndices.filter((t) => t === 0).length === 1 && tpBefore.tabIndices[tpBefore.checked] === 0, `ThemePicker: missing roving tabIndex (${JSON.stringify(tpBefore)})`);
+    await key("ArrowRight");
+    await settle();
+    const tpAfter = await evaluate(`(() => {
+      const radios = [...document.querySelectorAll('.dlg.settings .ui-tpick [role=radio]')];
+      return { checked: radios.findIndex((r) => r.getAttribute('aria-checked') === 'true'), focused: radios.indexOf(document.activeElement) };
+    })()`);
+    check(tpAfter.checked === (tpBefore.checked + 1) % tpBefore.tabIndices.length && tpAfter.focused === tpAfter.checked, `ThemePicker: ArrowRight did not move selection and focus (${JSON.stringify({ tpBefore, tpAfter })})`);
+
+    // 4. Phone (390x844): Status host grid full width, LoadStrip multi-host alignment, Changes Viewed 44x44 & summaries >= 44px, PR tab fade & bottom padding.
+    await openScreen({ url: "?mock=rail&hosts=2&status", ready: "document.querySelectorAll('.home.phone .st-hosts .st-host').length >= 2" }, 390, 844);
+    await settle();
+    const phStatus = await evaluate(`(() => {
+      const g = document.querySelector('.home.phone .st-hosts').getBoundingClientRect();
+      const hs = [...document.querySelectorAll('.home.phone .st-hosts .st-host')].map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left) }; });
+      return { gridW: Math.round(g.width), vw: innerWidth, sameRow: hs.length >= 2 && Math.abs(hs[0].top - hs[1].top) <= 2 && hs[1].left > hs[0].left };
+    })()`);
+    check(phStatus.gridW >= phStatus.vw - 40 && phStatus.sameRow, `phone Status: .st-hosts collapsed instead of full-width 2-col grid (${JSON.stringify(phStatus)})`);
+
+    await openScreen({ url: "?mock=rail&hosts=2", ready: "document.querySelectorAll('.m-load .mlh').length === 2" }, 390, 844);
+    await settle();
+    const phStrip = await evaluate(`(() => {
+      const b = document.querySelector('.m-load').getBoundingClientRect();
+      const hs = [...document.querySelectorAll('.m-load .mlh')].map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; });
+      return { bTop: Math.round(b.top), bBottom: Math.round(b.bottom), hs };
+    })()`);
+    check(Math.abs(phStrip.hs[0].top - phStrip.hs[1].top) <= 1 && phStrip.hs[0].bottom <= phStrip.bBottom + 1, `phone multi-host LoadStrip: hosts misaligned or overflowing 44 px bar (${JSON.stringify(phStrip)})`);
+
+    await openScreen({ url: "?mock=1&open=t_done&tab=changes", ready: "document.querySelectorAll('.m-app .chg-vw input').length > 0" }, 390, 844);
+    await settle();
+    const phViewed = await evaluate(`(() => {
+      const inp = document.querySelector('.m-app .chg-vw input').getBoundingClientRect();
+      const lbl = document.querySelector('.m-app .chg-vw').getBoundingClientRect();
+      return { inpW: Math.round(inp.width), inpH: Math.round(inp.height), lblW: Math.round(lbl.width), lblH: Math.round(lbl.height) };
+    })()`);
+    check(phViewed.inpW >= 44 && phViewed.inpH >= 44 && phViewed.lblW >= 44 && phViewed.lblH >= 44, `phone Changes Viewed: checkbox target < 44x44 (${JSON.stringify(phViewed)})`);
+
+    await openScreen({ url: "?mock=1&open=t_ended&tab=changes", ready: "!!document.querySelector('.m-app .chdone summary')" }, 390, 844);
+    await settle();
+    const phChdone = await evaluate(`Math.round(document.querySelector('.m-app .chdone summary').getBoundingClientRect().height)`);
+    check(phChdone >= 44, `phone Changes .chdone summary < 44 px (${phChdone})`);
+
+    await openScreen({ url: "?mock=1&changes", ready: "!!document.querySelector('.board.phone .bdfold summary')" }, 390, 844);
+    await settle();
+    const phBdfold = await evaluate(`Math.round(document.querySelector('.board.phone .bdfold summary').getBoundingClientRect().height)`);
+    check(phBdfold >= 44, `phone Board .bdfold summary < 44 px (${phBdfold})`);
+
+    await openScreen({ url: "?mock=1&open=t_stack&tab=pr", ready: PR_LOADED }, 390, 844);
+    await settle();
+    const phPr = await evaluate(`(() => {
+      const prv = document.querySelector('.m-app .prv');
+      const sw = prv.querySelector('.prv-sw');
+      return { padB: parseFloat(getComputedStyle(prv).paddingBottom), scrollable: !!sw && sw.scrollWidth > sw.clientWidth + 2, fade: !!sw && sw.classList.contains('fade-r') };
+    })()`);
+    check(phPr.padB >= 32 && (!phPr.scrollable || phPr.fade), `phone PR tab: missing bottom padding or horizontal scroll fade (${JSON.stringify(phPr)})`);
+  } catch (e) {
+    failures.push(`V0.layout-responsive-ergonomics: ${e.message}`);
   }
 });
 

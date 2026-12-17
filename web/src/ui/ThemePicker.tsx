@@ -1,4 +1,5 @@
 // Visual ThemePicker built from the skin registry; shared between Desktop Settings, Phone Settings, and Workbench.
+import { useEffect, useRef, useState } from "preact/hooks";
 import { SKINS, type ColorMode, type SkinId } from "./theme.ts";
 import { cx } from "./cx.ts";
 
@@ -11,9 +12,7 @@ export interface ThemePickerProps {
   class?: string;
 }
 
-function isDarkPreview(mode: ColorMode | undefined): boolean {
-  if (mode === "dark") return true;
-  if (mode === "light") return false;
+function systemPrefersDark(): boolean {
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   }
@@ -21,10 +20,41 @@ function isDarkPreview(mode: ColorMode | undefined): boolean {
 }
 
 export function ThemePicker({ value, onChange, mode = "system", label = "Style", class: className }: ThemePickerProps) {
-  const dark = isDarkPreview(mode);
+  const [sysDark, setSysDark] = useState(systemPrefersDark);
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (mode !== "system" || typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => setSysDark(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [mode]);
+
+  const dark = mode === "dark" ? true : mode === "light" ? false : sysDark;
+  const activeIdx = Math.max(
+    0,
+    SKINS.findIndex((s) => s.id === value),
+  );
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (SKINS.length <= 1) return;
+    let next: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (activeIdx + 1) % SKINS.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (activeIdx - 1 + SKINS.length) % SKINS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = SKINS.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onChange(SKINS[next].id);
+    groupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')?.[next]?.focus();
+  };
+
   return (
-    <div class={cx("ui-tpick", className)} role="radiogroup" aria-label={label}>
-      {SKINS.map((skin) => {
+    <div ref={groupRef} class={cx("ui-tpick", className)} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {SKINS.map((skin, i) => {
         const sw = dark ? skin.swatches.dark : skin.swatches.light;
         const on = skin.id === value;
         return (
@@ -33,6 +63,7 @@ export function ThemePicker({ value, onChange, mode = "system", label = "Style",
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={i === activeIdx ? 0 : -1}
             class="ui-tcard"
             onClick={() => onChange(skin.id)}
           >

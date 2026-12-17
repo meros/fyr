@@ -195,6 +195,7 @@
 .m-chip.prc.ok{color:var(--calm)}.m-chip.prc.fail{color:var(--signal-ink)}.m-chip.prc.on{box-shadow:inset 0 0 0 1px var(--line-strong)}
 .m-prb{max-width:none}
 .m-app .prv-sw{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.m-app .prv-sw.fade-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:24px}
 .m-app .prv-sw::-webkit-scrollbar{display:none}
 .m-app .prv-swb{min-height:44px;padding:0 14px;border-radius:var(--ui-radius-m);font-size:var(--fs-13);flex:none}
 .m-tabs{position:relative;display:flex;padding:0 8px;min-width:0}
@@ -352,7 +353,7 @@ input.m-dchip{font:var(--tm-input);font-family:var(--mono)}
 .m-pickpanel{display:flex;flex-direction:column;gap:6px}
 .m-app .pli{min-height:56px}
 .m-app .pq{height:44px;font-size:var(--fs-16)}
-.m-app .pls{max-height:50vh}
+.m-app .pls{max-height:50dvh}
 .m-sheet .plist{padding:0 16px 8px}
 .m-pform{padding:0 16px 8px}
 .m-pform .plist{padding:0}
@@ -389,11 +390,14 @@ input.m-dchip{font:var(--tm-input);font-family:var(--mono)}
 .m-app .chg-vcount{font-size:var(--fs-13)}
 .m-app .chg-notes,.m-app .chg-range{margin-left:16px;margin-right:16px}
 .m-app .chg-rr>summary,.m-app div.chg-rr{min-height:44px}
-.m-app .chg-vw{width:44px;min-height:44px;justify-content:center;padding:0}
-.m-app .chg-vw input{width:20px;height:20px}
+/* touch: both the label wrapper and the checkbox input keep a 44 x 44 hit area while drawing a 20 x 20 box */
+.m-app .chg-vw{width:44px;min-width:44px;min-height:44px;justify-content:center;padding:0}
+.m-app .chg-vw input{appearance:none;-webkit-appearance:none;width:44px;height:44px;margin:0;display:grid;place-items:center;cursor:pointer;background:transparent;border:0;border-radius:var(--ui-radius-s)}
+.m-app .chg-vw input::before{content:"";width:20px;height:20px;border-radius:var(--ui-radius-xs);border:2px solid var(--line-strong);background:var(--raised)}
+.m-app .chg-vw input:checked::before{border-color:var(--harbour);background:var(--harbour) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.25 6.25L4.75 8.75L9.75 3.25' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px 12px no-repeat}
 .m-app .chg-vwt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-/* PR tab (V0.43): 44 px targets, the lists run edge to edge. */
-.m-app .prv{padding:12px 16px 16px;background:var(--surface);gap:14px}
+/* PR tab (V0.43): 44 px targets, the lists run edge to edge; bottom padding clears the composer and safe area. */
+.m-app .prv{padding:12px 16px calc(32px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(32px + env(safe-area-inset-bottom));background:var(--surface);gap:14px}
 .m-app .prv-t{font-size:var(--fs-17);line-height:23px}
 .m-app .prv-status{padding:8px 12px}
 .m-app .prv-ref{min-height:44px;margin:-6px -6px -6px 0}
@@ -521,8 +525,8 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 
 /* V0.167: the strip's hosts are the rail's two meters (HostMeters); the sheet's are wider and larger (touch reading). */
 .m-load .mlh{display:flex;align-items:center}
-/* hosts with one meter and with two start at the same top, so their names line up */
-.m-load{align-items:flex-start;padding-top:6px}
+/* single host centres vertically; multiple hosts start at the same top (2 px inset inside 44 px) so names line up without clipping a two-meter host */
+.m-load:has(.mlh+.mlh){align-items:flex-start;padding:2px 6px}
 .m-load .mlmore{align-self:center}
 .m-load .mlh .hm{width:62px}
 /* V0.calm-chrome: the strip shows only while a host's load is news, and says it beside the meters (the header has the
