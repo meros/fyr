@@ -8,6 +8,7 @@ package peerwire
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -187,6 +188,50 @@ func TestV183AFrontFollowsEachMemberAndDropsARemovedOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the removed member was not dropped", func() bool { _, d := fr.get(); return len(d) == 1 && d[0] == c })
+}
+
+// Regression test: if PeerListen fails to bind, Start must not return early
+// leaving a half-wired zombie mesh while skipping auth and revocation hooks.
+func TestPeerListenBindFailureStillWiresAuthAndRevocationHooks(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	r := newRig(t)
+	b := r.member(t, "laptop", "laptop.lan", 7443)
+	st := &fakeAuth{mode: session.ModeObserve, signed: []session.Device{{ID: "d1", Name: "phone", How: session.HowTailnet}}}
+	old, host, fr := &fakeOld{}, &fakeHost{}, &fakeFront{follows: map[string]string{}}
+
+	r.start(t, Deps{
+		Config: Config{PeerListen: ln.Addr().String()},
+		Auth:   st,
+		Old:    old,
+		Host:   host,
+		Front:  fr,
+	})
+	if r.port.Load() != 0 {
+		t.Fatalf("port = %d, want 0 when PeerListen bind fails", r.port.Load())
+	}
+	if st.onMode == nil || st.onDevice == nil || st.onRevoke == nil || st.gate == nil || old.onUse == nil || host.onWhois == nil {
+		t.Fatal("auth hooks were skipped after PeerListen bind failure")
+	}
+	got, _ := fr.get()
+	if got[b] != "laptop.lan:7443" {
+		t.Fatalf("front did not follow peer %s: %v", b, got)
+	}
+	r.ros.DeviceRevoke("d1")
+	eventually(t, "roster device revoke did not reach auth store", func() bool {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		for _, x := range st.revoked {
+			if x == "d1 by roster" {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 func TestV183TheModeStartsAndStopsTheOldListeners(t *testing.T) {

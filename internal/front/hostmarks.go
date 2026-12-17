@@ -13,6 +13,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/hostkinds"
+	"github.com/meros/fyr/internal/principal"
 )
 
 // SPEC V0.171: the owner's host marks, an icon and a colour per host by its
@@ -147,7 +148,7 @@ func (f *Front) publishMarksLocked() {
 	}
 }
 
-func (f *Front) pushMarks(ctx context.Context, l *link, o hostMarks, commandID string) error {
+func (f *Front) pushMarks(ctx context.Context, l *link, actor principal.Principal, origin string, o hostMarks, commandID string) error {
 	marks := map[string]any{}
 	for id, m := range o.Marks {
 		marks[id] = map[string]any{"icon": m.Icon, "color": m.Color, "by": hostkinds.HostMarkOwned(m.Icon, m.Color, m.By).Map()}
@@ -155,10 +156,12 @@ func (f *Front) pushMarks(ctx context.Context, l *link, o hostMarks, commandID s
 	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": hostkinds.KindHostMarksSet, "args": map[string]any{"marks": marks, "at": o.At.UTC().Format(time.RFC3339Nano)}})
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", l.base.String()+"/api/command", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Fyr", "1")
-	resp, err := l.client.Do(req)
+	resp, err := f.doHost(l, req, actor, origin)
 	if err != nil {
 		return err
 	}
@@ -175,11 +178,12 @@ func (f *Front) catchUpMarksLocked(l *link) {
 	if o.At.IsZero() || !o.At.After(hostMarksOf(l.env["hostMarks"]).At) {
 		return
 	}
-	go func() {
-		if err := f.pushMarks(context.Background(), l, o, "hostMarks:"+o.At.UTC().Format(time.RFC3339Nano)+":"+l.name()); err != nil {
+	o.Marks = maps.Clone(o.Marks)
+	f.goSync(func(ctx context.Context) {
+		if err := f.pushMarks(ctx, l, principal.Principal{}, "", o, "hostMarks:"+o.At.UTC().Format(time.RFC3339Nano)+":"+l.name()); err != nil {
 			f.opt.Logf("front: host marks to %s: %v", l.name(), err)
 		}
-	}()
+	})
 }
 
 // hostMarkCommand runs front.hostMark {id, icon, color}: one host's mark set,
@@ -187,8 +191,9 @@ func (f *Front) catchUpMarksLocked(l *link) {
 // A field that differs from what shows becomes the owner's, an emptied one too
 // (the automatic value, which no agent replaces); a field sent unchanged stays
 // whoever's it was (V0.208, as a project's fields).
-func (f *Front) hostMarkCommand(w http.ResponseWriter, commandID string, args map[string]any) {
-	f.frontCommand(w, commandID, func() (int, api.Reply) {
+func (f *Front) hostMarkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
+	actor, origin := principalOf(r), originOf(r)
+	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		id, _ := args["id"].(string)
 		icon, _ := args["icon"].(string)
 		color, _ := args["color"].(string)
@@ -231,7 +236,7 @@ func (f *Front) hostMarkCommand(w http.ResponseWriter, commandID string, args ma
 		}
 		stored := []string{}
 		for _, l := range on {
-			if err := f.pushMarks(context.Background(), l, o, commandID+":"+l.name()); err != nil {
+			if err := f.pushMarks(context.Background(), l, actor, origin, o, commandID+":"+l.name()); err != nil {
 				f.opt.Logf("front: host marks to %s: %v", l.name(), err)
 				continue
 			}

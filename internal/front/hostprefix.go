@@ -261,8 +261,8 @@ func (f *Front) cachedState(w http.ResponseWriter, r *http.Request, l *link) {
 	}
 	st["threads"], st["projects"] = threads, projects
 	readAt(w, l)
-	b, err := json.Marshal(st)
 	f.mu.Unlock()
+	b, err := json.Marshal(st)
 	if err != nil {
 		api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
@@ -319,7 +319,7 @@ func (f *Front) frontState(w http.ResponseWriter, r *http.Request) {
 	for _, l := range f.orderedLocked() {
 		hosts = append(hosts, f.hostLocked(l))
 	}
-	order := f.order
+	order := slices.Clone(f.order)
 	if order == nil {
 		order = []string{}
 	}
@@ -331,8 +331,8 @@ func (f *Front) frontState(w http.ResponseWriter, r *http.Request) {
 	if gs := f.shownGroupsLocked(); len(gs) > 0 { // decision 0047: live replicated project groups
 		out["projectGroups"] = gs
 	}
-	b, err := json.Marshal(out)
 	f.mu.Unlock()
+	b, err := json.Marshal(out)
 	if err != nil {
 		api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
@@ -361,21 +361,21 @@ func (f *Front) frontCommandRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	switch c.Action {
 	case KindProjectOrder:
-		f.orderCommand(w, c.CommandID, c.Args)
+		f.orderCommand(w, r, c.CommandID, c.Args)
 	case KindHostMark: // V0.171: keyed by install id already
-		f.hostMarkCommand(w, c.CommandID, c.Args)
+		f.hostMarkCommand(w, r, c.CommandID, c.Args)
 	case KindProjectGroupSave: // decision 0047: replicated project groups
-		f.projectGroupSaveCommand(w, c.CommandID, c.Args)
+		f.projectGroupSaveCommand(w, r, c.CommandID, c.Args)
 	case KindProjectGroupDelete:
-		f.projectGroupDeleteCommand(w, c.CommandID, c.Args)
+		f.projectGroupDeleteCommand(w, r, c.CommandID, c.Args)
 	case KindProjectLink: // decision 0034: by ref
-		f.projectLinkCommand(w, c.CommandID, c.Args)
+		f.projectLinkCommand(w, r, c.CommandID, c.Args)
 	case KindProjectUnlink:
-		f.projectUnlinkCommand(w, c.CommandID, c.Args)
+		f.projectUnlinkCommand(w, r, c.CommandID, c.Args)
 	case KindProjectShared:
-		f.projectSharedCommand(w, c.CommandID, c.Args)
+		f.projectSharedCommand(w, r, c.CommandID, c.Args)
 	case KindProjectAdd:
-		f.projectAddCommand(w, c.CommandID, c.Args)
+		f.projectAddCommand(w, r, c.CommandID, c.Args)
 	case KindThreadHandover: // decision 0039, V0.trans-host-handover
 		f.threadHandoverCommand(w, r, c.CommandID, c.Args)
 	case KindHostOrder: // V0.host-ids: the order is kept by id
@@ -390,14 +390,14 @@ func (f *Front) frontCommandRoute(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		f.hostOrderCommand(w, c.CommandID, map[string]any{"ids": c.Args["ids"]})
+		f.hostOrderCommand(w, r, c.CommandID, map[string]any{"ids": c.Args["ids"]})
 	case KindHostID:
 		id, _ := c.Args["host"].(string)
 		n, ok := nameOf(id)
 		if !ok {
 			return
 		}
-		f.hostIDCommand(w, c.CommandID, map[string]any{"host": n})
+		f.hostIDCommand(w, r, c.CommandID, map[string]any{"host": n})
 	default:
 		api.WriteJSON(w, 400, map[string]any{"ok": false, "error": c.Action + " is not a front command; a host's commands go to /api/h/<id>/command"})
 	}
@@ -437,12 +437,13 @@ func (f *Front) presenceRoute2(w http.ResponseWriter, r *http.Request) {
 		delete(f.shown, b.Device)
 	}
 	f.mu.Unlock()
+	actor, origin := principalOf(r), originOf(r)
 	var calls []focusCall
 	if prev != "" && prevHost != nil && (prev != b.ThreadID || prevHost != l) {
-		calls = append(calls, focusCall{prevHost, prev, true})
+		calls = append(calls, focusCall{l: prevHost, id: prev, off: true, actor: actor, origin: origin})
 	}
 	if l != nil {
-		calls = append(calls, focusCall{l, b.ThreadID, false})
+		calls = append(calls, focusCall{l: l, id: b.ThreadID, off: false, actor: actor, origin: origin})
 	}
 	f.sendFocus(b.Device, calls)
 	w.WriteHeader(http.StatusNoContent)

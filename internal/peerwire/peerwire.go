@@ -171,36 +171,8 @@ func Start(ctx context.Context, d Deps) {
 		OnUp:        func(string) { env.Kick() }})
 	env.Mesh = mesh
 	var mdns *discovery.MDNS
-	switch {
-	case cfg.LANBusFile != "":
+	if cfg.LANBusFile != "" {
 		env.LAN = discovery.File(cfg.LANBusFile)
-	case cfg.PeerListen != "" && cfg.MDNS:
-		mdns = &discovery.MDNS{ID: key.ID(), Logf: log.Printf}
-		env.LAN = mdns
-	}
-	ros.OnChange(mesh.Changed)
-	go mesh.Run(ctx)
-	if cfg.PeerListen != "" {
-		ln, err := net.Listen("tcp", cfg.PeerListen)
-		if err != nil {
-			log.Printf("peer: listen %s: %v; peers are off", cfg.PeerListen, err)
-			return
-		}
-		d.Port.Store(int64(ln.Addr().(*net.TCPAddr).Port))
-		hs, err := peerlink.ServeMesh(ln, key, handler, mesh.Accept, ros.RotationChain()...)
-		if err != nil {
-			log.Printf("peer: %v", err)
-			return
-		}
-		go func() { <-ctx.Done(); hs.Close() }()
-		ros.SetAddress(name, selfHost, int(d.Port.Load()))
-		log.Printf("peer: peer port at %s (TLS 1.3, key %s)", ln.Addr(), key.ID())
-		if mdns != nil {
-			mdns.Port = int(d.Port.Load())
-			if err := mdns.Start(ctx); err != nil {
-				log.Printf("peer: mDNS: %v; this install is not found on the LAN, and finds no one there", err)
-			}
-		}
 	}
 	others := func() int {
 		n := 0
@@ -279,6 +251,32 @@ func Start(ctx context.Context, d Deps) {
 		ros.OnChange(follow)
 		follow()
 	}
+	if cfg.PeerListen != "" {
+		ln, err := net.Listen("tcp", cfg.PeerListen)
+		if err != nil {
+			log.Printf("peer: listen %s: %v; peer listener is off (outbound links only)", cfg.PeerListen, err)
+		} else {
+			hs, err := peerlink.ServeMesh(ln, key, handler, mesh.Accept, ros.RotationChain()...)
+			if err != nil {
+				ln.Close()
+				log.Printf("peer: %v; peer listener is off (outbound links only)", err)
+			} else {
+				d.Port.Store(int64(ln.Addr().(*net.TCPAddr).Port))
+				go func() { <-ctx.Done(); hs.Close() }()
+				ros.SetAddress(name, selfHost, int(d.Port.Load()))
+				log.Printf("peer: peer port at %s (TLS 1.3, key %s)", ln.Addr(), key.ID())
+				if cfg.LANBusFile == "" && cfg.MDNS {
+					mdns = &discovery.MDNS{ID: key.ID(), Port: int(d.Port.Load()), Logf: log.Printf}
+					env.LAN = mdns
+					if err := mdns.Start(ctx); err != nil {
+						log.Printf("peer: mDNS: %v; this install is not found on the LAN, and finds no one there", err)
+					}
+				}
+			}
+		}
+	}
+	ros.OnChange(mesh.Changed)
+	go mesh.Run(ctx)
 	go env.Run(ctx, cfg.Every)
 }
 
