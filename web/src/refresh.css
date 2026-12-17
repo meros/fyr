@@ -36,7 +36,7 @@
 :root{--glass-bg:color-mix(in srgb,var(--raised) 80%,transparent);--glass-blur:blur(20px) saturate(1.6)}
 :is(.ctxm,.tmenu-l,.lcpop,.toast){background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
 /* phone: the bottom bar floats over the list (inbox and search, the screens that have it) */
-.m-app>.m-bn{position:absolute;z-index:4;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));height:60px;padding:0 4px;border-top:0;border-radius:var(--ui-radius-pill);background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:var(--edge-light),var(--lift-2)}
+.m-app>.m-bn{position:absolute;z-index:var(--z-bar);left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));height:60px;padding:0 4px;border-top:0;border-radius:var(--ui-radius-pill);background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:var(--edge-light),var(--lift-2)}
 /* room for the bar at the foot of what scrolls under it: 60 + 8 below + 12 above */
 .m-app:has(>.m-bn) .m-screen :is(.m-list,.m-nbody){padding-bottom:calc(80px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .m-app:has(>.m-bn) .m-toast.over-bar{bottom:calc(80px + env(safe-area-inset-bottom))}
@@ -55,7 +55,7 @@
 
 /* 4. The foot strip: chips on one wrapping line ---------------------------------------------------------------- */
 .st-sys{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 24px;border-top:0;box-shadow:inset 0 1px 0 var(--line)}
-.st-sysr{display:contents}
+.st-sysr:not(.st-hosts),.home:not(.phone) .st-sysr.st-hosts{display:contents}
 .st-q,.st-ver{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:320px;min-width:0;padding:0 10px;border-radius:var(--ui-radius-pill);background:var(--sunken);font:var(--t-meta);color:var(--ink-muted)}
 .st-q .qline,.st-q .qsum{display:flex;align-items:center;gap:6px;min-width:0;height:24px}
 /* a pressed chip opens its card below, as the line did: the chip becomes a box on a row of its own while it is open */
@@ -64,7 +64,8 @@
 .qmb{flex:none;width:32px}
 .qline .qsum .qmb i{height:100%;border-radius:0;background:var(--ink-muted)} /* not the colour dot of .qsum i */
 .st-ver{font:var(--t-mono-s)}
-.st-host{display:inline-flex;align-items:center;margin-right:10px} /* the meters keep their own two lines (HostMeters), beside the chips */
+.st-host{display:inline-flex} /* the meters keep their own two lines (HostMeters), beside the chips */
+.home:not(.phone) .st-host{align-items:center;margin-right:10px}
 .st-keys{margin-left:auto;display:inline-flex;align-items:center;gap:12px;color:var(--ink-muted);font:var(--t-tiny)} /* text: ink-muted, never ink-faint (SPEC U9) */
 /* phone (touch size, no hover): a row per quota at 44 px, the bar first; the hosts and versions wrap as on the desktop */
 .home.phone .st-sys{gap:4px 6px;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
@@ -74,7 +75,8 @@
 .home.phone .st-q,.home.phone .st-ver{font:var(--tm-meta)}
 
 /* 5. The thread pane opening ------------------------------------------------------------------------------------ */
-::view-transition-old(root),::view-transition-new(root){animation:none}
+/* Scope root suppression to non-nav transitions so phone.css's data-nav="fwd|back" .36s slide transitions survive. */
+html:not([data-nav])::view-transition-old(root),html:not([data-nav])::view-transition-new(root){animation:none}
 ::view-transition-old(fyr-pane){animation:90ms ease-out both pane-out}
 ::view-transition-new(fyr-pane){animation:200ms ease-out both pane-in}
 ::view-transition-group(fyr-pane){animation:none}

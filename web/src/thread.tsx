@@ -5,7 +5,7 @@ import { ArrivedBar } from "./arrived-bar.tsx";
 import type { AnswerMove } from "./arrived.ts";
 import { PIN_ICON } from "./row-ui.tsx";
 import { useApi } from "./api-context.ts";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SlideMark } from "./motion-ui.tsx";
 import { BusyCommandsContext, isCommandBusy } from "./commands.ts";
 import { stepTabIndex } from "./host-tabs.ts";
@@ -19,7 +19,7 @@ import { type CardState } from "./question.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { deskThreadMenu, type ThreadAction } from "./actions.ts";
 import { entryForKey, menuEntries } from "./menu.ts";
-import { MenuDrop, shouldStopMenuKey, useKeepMenuFocus } from "./menu-ui.tsx";
+import { MenuDrop, shouldStopMenuKey } from "./menu-ui.tsx";
 import { type HostProfiles } from "./hosts.ts";
 import { useHosts } from "./host-pick-ui.tsx";
 import { useDirectory } from "./project-ui.tsx";
@@ -324,22 +324,9 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
  *  an entry that is off, and a key shown beside an entry runs it while the menu is open. */
 function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: ThreadAction): void }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const entries = menuEntries(items);
-  useKeepMenuFocus(ref);
-  // V0.board-menu-focus: move focus to the first enabled item synchronously in the commit that opens the menu.
-  useLayoutEffect(() => {
-    if (open) ref.current?.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])")?.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open]);
   const run = (id: string) => {
     const a = items.find((x) => x.id === id);
     setOpen(false);
@@ -349,7 +336,7 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
     if (!shouldStopMenuKey(open)) return;
     // The open menu owns its keys: the inbox shortcuts must not act while it is open.
     e.stopPropagation();
-    const els = [...(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])") ?? [])];
+    const els = [...(menuRef.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled=true])") ?? [])];
     const i = els.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
       e.preventDefault();
@@ -366,11 +353,11 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
     }
   };
   return (
-    <div class="tmenu" ref={ref} onKeyDown={onKey}>
+    <div class="tmenu" onKeyDown={onKey}>
       <button ref={btn} class="btn tmenu-b" aria-haspopup="menu" aria-expanded={open} aria-label="More actions" title="More actions" onClick={() => setOpen(!open)}>
         ⋯
       </button>
-      {open && <MenuDrop label="Thread actions" items={entries} onPick={(it) => run(it.id)} />}
+      {open && <MenuDrop label="Thread actions" items={entries} anchor={btn} menuRef={menuRef} onPick={(it) => run(it.id)} onClose={() => setOpen(false)} onKeyDown={onKey} />}
     </div>
   );
 }

@@ -35,7 +35,7 @@
   --ui-beam-wash: #fff5e6;
   --ui-beam-border: color-mix(in srgb, var(--ui-beam) 32%, var(--ui-line));
 
-  --ui-ok: #3b7a58;
+  --ui-ok: #2f6b4b;
   --ui-on-ok: #ffffff;
   --ui-ok-wash: color-mix(in srgb, var(--ui-ok) 11%, var(--ui-raised));
   --ui-ok-border: color-mix(in srgb, var(--ui-ok) 28%, var(--ui-line));
@@ -152,7 +152,7 @@
   --ink: #131824; --ink-muted: #4e596e; --ink-faint: #6b768c;
   --night: #0369a1; --on-night: #ffffff;
   --beam: #f59e0b; --beam-mark: #b45309; --beam-ink: #92400e; --beam-icon: #b45309; --on-beam: #1e1302; --beam-wash: #fef3c7;
-  --signal-ink: #c62020; --on-signal: #ffffff; --harbour: #0369a1; --on-harbour: #ffffff; --harbour-wash: #e0f2fe; --calm: #147538; --on-calm: #ffffff;
+  --signal-ink: #b51c1c; --on-signal: #ffffff; --harbour: #0369a1; --on-harbour: #ffffff; --harbour-wash: #e0f2fe; --calm: #116631; --on-calm: #ffffff;
   --shade: 15, 23, 42; --face: linear-gradient(180deg, #ffffff 0%, #f4f6fa 100%);
   --r-s: 10px; --r-m: 14px; --r-l: 18px;
 
@@ -162,8 +162,8 @@
   --ui-ink: #131824; --ui-ink-muted: #4e596e; --ui-ink-faint: #6b768c;
   --ui-accent: #0369a1; --ui-accent-hover: #075985; --ui-on-accent: #ffffff; --ui-accent-wash: #e0f2fe; --ui-accent-border: #7dd3fc; --ui-accent-glow: rgba(3, 105, 161, 0.32);
   --ui-beam: #f59e0b; --ui-beam-ink: #92400e; --ui-on-beam: #1e1302; --ui-beam-wash: #fef3c7; --ui-beam-border: #fcd34d;
-  --ui-ok: #147538; --ui-on-ok: #ffffff; --ui-ok-wash: #dcfce7; --ui-ok-border: #86efac;
-  --ui-err: #c62020; --ui-on-err: #ffffff; --ui-err-wash: #fee2e2; --ui-err-border: #fca5a5;
+  --ui-ok: #116631; --ui-on-ok: #ffffff; --ui-ok-wash: #dcfce7; --ui-ok-border: #86efac;
+  --ui-err: #b51c1c; --ui-on-err: #ffffff; --ui-err-wash: #fee2e2; --ui-err-border: #fca5a5;
   --ui-info: #7e22ce; --ui-on-info: #ffffff; --ui-info-wash: #f3e8ff; --ui-info-border: #d8b4fe;
   --ui-rail-bg: #f2f4f7; --ui-rail-ink: #131824; --ui-rail-muted: #4e596e; --ui-rail-active: #ffffff; --ui-rail-border: rgba(20, 30, 48, 0.08);
   --ui-code-bg: #141a26; --ui-code-ink: #bae6fd;
@@ -264,9 +264,9 @@
   --surface: #eef5f0; --raised: #ffffff; --sunken: #e4efe7; --select: #dcfce7;
   --line: rgba(16, 58, 38, 0.1); --line-strong: rgba(16, 58, 38, 0.18);
   --ink: #10231a; --ink-muted: #425f51; --ink-faint: #708b7d;
-  --night: #047857; --on-night: #ffffff;
+  --night: #046348; --on-night: #ffffff;
   --beam: #f59e0b; --beam-mark: #b45309; --beam-ink: #92400e; --beam-icon: #b45309; --on-beam: #1e1302; --beam-wash: rgba(245, 158, 11, 0.14);
-  --signal-ink: #c2410c; --on-signal: #ffffff; --harbour: #0e7490; --on-harbour: #ffffff; --harbour-wash: rgba(14, 116, 144, 0.12); --calm: #047857; --on-calm: #ffffff;
+  --signal-ink: #a33307; --on-signal: #ffffff; --harbour: #0b5c73; --on-harbour: #ffffff; --harbour-wash: rgba(11, 92, 115, 0.12); --calm: #046348; --on-calm: #ffffff;
   --shade: 13, 48, 32; --face: rgba(255, 255, 255, 0.9);
   --r-s: 11px; --r-m: 15px; --r-l: 18px;
 
@@ -274,18 +274,18 @@
   --ui-sunken: rgba(15, 45, 30, 0.055); --ui-select: rgba(16, 185, 129, 0.12);
   --ui-line: rgba(16, 58, 38, 0.1); --ui-line-strong: rgba(16, 58, 38, 0.18);
   --ui-ink: #10231a; --ui-ink-muted: #425f51; --ui-ink-faint: #708b7d;
-  --ui-accent: #047857; --ui-accent-hover: #065f46; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(4, 120, 87, 0.12); --ui-accent-border: rgba(4, 120, 87, 0.34); --ui-accent-glow: rgba(4, 120, 87, 0.28);
+  --ui-accent: #046348; --ui-accent-hover: #03523c; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(4, 99, 72, 0.11); --ui-accent-border: rgba(4, 99, 72, 0.34); --ui-accent-glow: rgba(4, 99, 72, 0.28);
   --ui-beam: #f59e0b; --ui-beam-ink: #92400e; --ui-on-beam: #1e1302; --ui-beam-wash: rgba(245, 158, 11, 0.14); --ui-beam-border: rgba(245, 158, 11, 0.34);
-  --ui-ok: #047857; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(4, 120, 87, 0.12); --ui-ok-border: rgba(4, 120, 87, 0.32);
-  --ui-err: #c2410c; --ui-on-err: #ffffff; --ui-err-wash: rgba(194, 65, 12, 0.12); --ui-err-border: rgba(194, 65, 12, 0.32);
-  --ui-info: #0e7490; --ui-on-info: #ffffff; --ui-info-wash: rgba(14, 116, 144, 0.12); --ui-info-border: rgba(14, 116, 144, 0.32);
+  --ui-ok: #046348; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(4, 99, 72, 0.11); --ui-ok-border: rgba(4, 99, 72, 0.32);
+  --ui-err: #a33307; --ui-on-err: #ffffff; --ui-err-wash: rgba(163, 51, 7, 0.11); --ui-err-border: rgba(163, 51, 7, 0.32);
+  --ui-info: #0b5c73; --ui-on-info: #ffffff; --ui-info-wash: rgba(11, 92, 115, 0.11); --ui-info-border: rgba(11, 92, 115, 0.32);
   --ui-rail-bg: rgba(255, 255, 255, 0.68); --ui-rail-ink: #10231a; --ui-rail-muted: #425f51; --ui-rail-active: rgba(255, 255, 255, 0.94); --ui-rail-border: rgba(16, 58, 38, 0.1);
   --ui-code-bg: #0e2018; --ui-code-ink: #a7f3d0;
   --ui-btn-bg: rgba(255, 255, 255, 0.88);
-  --ui-btn-primary-bg: linear-gradient(135deg, #047857, #065f46);
+  --ui-btn-primary-bg: linear-gradient(135deg, #046348, #03523c);
   --ui-btn-primary-ink: #ffffff; --ui-btn-primary-border: transparent;
-  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 15px -3px rgba(4, 120, 87, 0.34);
-  --ui-bubble-owner-bg: linear-gradient(135deg, #047857, #065f46); --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: transparent;
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 15px -3px rgba(4, 99, 72, 0.34);
+  --ui-bubble-owner-bg: linear-gradient(135deg, #046348, #03523c); --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: transparent;
   --ui-radius-xs: 6px; --ui-radius-s: 11px; --ui-radius-m: 15px; --ui-radius-l: 18px; --ui-btn-radius: 999px; --ui-badge-radius: 999px;
   --ui-border-w: 1px; --ui-card-stripe: 0px; --ui-blur: 14px;
   --ui-ambient: radial-gradient(640px 360px at 8% -8%, rgba(16, 185, 129, 0.16), transparent 62%), radial-gradient(540px 320px at 92% 4%, rgba(245, 158, 11, 0.14), transparent 60%);
@@ -295,7 +295,7 @@
   --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 16px 36px -10px rgba(13, 48, 32, 0.16);
   --ui-shadow-well: inset 0 1px 2px rgba(13, 48, 32, 0.08);
   --ui-shadow-active: inset 0 1px 3px rgba(13, 48, 32, 0.14);
-  --ui-tab-radius: 999px; --ui-tab-bg: rgba(15, 45, 30, 0.055); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #047857;
+  --ui-tab-radius: 999px; --ui-tab-bg: rgba(15, 45, 30, 0.055); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #046348;
   --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
   --lift-3: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 24px 56px -12px rgba(13, 48, 32, 0.26);
 }
@@ -378,9 +378,9 @@
   --surface: #eef3f9; --raised: #ffffff; --sunken: #e4ebf4; --select: rgba(15, 118, 110, 0.12);
   --line: rgba(15, 28, 50, 0.1); --line-strong: rgba(15, 28, 50, 0.18);
   --ink: #0e1729; --ink-muted: #475873; --ink-faint: #7687a3;
-  --night: #0f766e; --on-night: #ffffff;
+  --night: #0c625b; --on-night: #ffffff;
   --beam: #f59e0b; --beam-mark: #b45309; --beam-ink: #92400e; --beam-icon: #b45309; --on-beam: #1a1102; --beam-wash: rgba(245, 158, 11, 0.13);
-  --signal-ink: #be123c; --on-signal: #ffffff; --harbour: #4f46e5; --on-harbour: #ffffff; --harbour-wash: rgba(79, 70, 229, 0.12); --calm: #0f766e; --on-calm: #ffffff;
+  --signal-ink: #be123c; --on-signal: #ffffff; --harbour: #4f46e5; --on-harbour: #ffffff; --harbour-wash: rgba(79, 70, 229, 0.12); --calm: #0c625b; --on-calm: #ffffff;
   --shade: 15, 28, 50; --face: rgba(255, 255, 255, 0.88);
   --r-s: 11px; --r-m: 15px; --r-l: 18px;
 
@@ -388,18 +388,18 @@
   --ui-sunken: rgba(15, 28, 50, 0.05); --ui-select: rgba(15, 118, 110, 0.12);
   --ui-line: rgba(15, 28, 50, 0.1); --ui-line-strong: rgba(15, 28, 50, 0.18);
   --ui-ink: #0e1729; --ui-ink-muted: #475873; --ui-ink-faint: #7687a3;
-  --ui-accent: #0f766e; --ui-accent-hover: #115e59; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(15, 118, 110, 0.12); --ui-accent-border: rgba(15, 118, 110, 0.34); --ui-accent-glow: rgba(15, 118, 110, 0.28);
+  --ui-accent: #0c625b; --ui-accent-hover: #094f4a; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(12, 98, 91, 0.11); --ui-accent-border: rgba(12, 98, 91, 0.34); --ui-accent-glow: rgba(12, 98, 91, 0.28);
   --ui-beam: #f59e0b; --ui-beam-ink: #92400e; --ui-on-beam: #1a1102; --ui-beam-wash: rgba(245, 158, 11, 0.13); --ui-beam-border: rgba(217, 119, 6, 0.32);
-  --ui-ok: #0f766e; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(15, 118, 110, 0.12); --ui-ok-border: rgba(15, 118, 110, 0.3);
+  --ui-ok: #0c625b; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(12, 98, 91, 0.11); --ui-ok-border: rgba(12, 98, 91, 0.3);
   --ui-err: #be123c; --ui-on-err: #ffffff; --ui-err-wash: rgba(190, 18, 60, 0.12); --ui-err-border: rgba(190, 18, 60, 0.3);
   --ui-info: #4f46e5; --ui-on-info: #ffffff; --ui-info-wash: rgba(79, 70, 229, 0.12); --ui-info-border: rgba(79, 70, 229, 0.3);
   --ui-rail-bg: rgba(255, 255, 255, 0.68); --ui-rail-ink: #0e1729; --ui-rail-muted: #475873; --ui-rail-active: rgba(255, 255, 255, 0.94); --ui-rail-border: rgba(15, 28, 50, 0.09);
   --ui-code-bg: #0d1524; --ui-code-ink: #99f6e4;
   --ui-btn-bg: rgba(255, 255, 255, 0.88);
-  --ui-btn-primary-bg: linear-gradient(135deg, #0f766e, #4f46e5);
+  --ui-btn-primary-bg: linear-gradient(135deg, #0c625b, #4f46e5);
   --ui-btn-primary-ink: #ffffff; --ui-btn-primary-border: transparent;
-  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 16px -3px rgba(15, 118, 110, 0.34);
-  --ui-bubble-owner-bg: linear-gradient(135deg, #0f766e, #4f46e5); --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: transparent;
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 16px -3px rgba(12, 98, 91, 0.34);
+  --ui-bubble-owner-bg: linear-gradient(135deg, #0c625b, #4f46e5); --ui-bubble-owner-ink: #ffffff; --ui-bubble-owner-border: transparent;
   --ui-radius-xs: 6px; --ui-radius-s: 11px; --ui-radius-m: 15px; --ui-radius-l: 18px; --ui-btn-radius: 999px; --ui-badge-radius: 999px;
   --ui-border-w: 1px; --ui-card-stripe: 0px; --ui-blur: 16px;
   --ui-ambient: radial-gradient(660px 340px at 14% -10%, rgba(45, 212, 191, 0.16), transparent 62%), radial-gradient(560px 320px at 86% -4%, rgba(99, 102, 241, 0.14), transparent 62%);
@@ -409,7 +409,7 @@
   --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 18px 40px -10px rgba(79, 70, 229, 0.18);
   --ui-shadow-well: inset 0 1px 2px rgba(15, 28, 50, 0.08);
   --ui-shadow-active: inset 0 1px 3px rgba(15, 28, 50, 0.14);
-  --ui-tab-radius: 999px; --ui-tab-bg: rgba(15, 28, 50, 0.05); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #0f766e;
+  --ui-tab-radius: 999px; --ui-tab-bg: rgba(15, 28, 50, 0.05); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #0c625b;
   --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
   --lift-3: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 26px 58px -12px rgba(15, 28, 50, 0.28);
 }
@@ -420,7 +420,7 @@
     --ink: #f1f5fa; --ink-muted: #99a9c5; --ink-faint: #657594;
     --night: #2dd4bf; --on-night: #041d1b;
     --beam: #fbbf24; --beam-mark: #fbbf24; --beam-ink: #fde047; --beam-icon: #fbbf24; --on-beam: #1a1102; --beam-wash: rgba(251, 191, 36, 0.14);
-    --signal-ink: #fb7185; --on-signal: #2b070e; --harbour: #818cf8; --on-harbour: #0d1236; --harbour-wash: rgba(129, 140, 248, 0.16); --calm: #2dd4bf; --on-calm: #041d1b;
+    --signal-ink: #fb7185; --on-signal: #2b070e; --harbour: #9aa4fc; --on-harbour: #0d1236; --harbour-wash: rgba(154, 164, 252, 0.16); --calm: #2dd4bf; --on-calm: #041d1b;
     --shade: 0, 0, 0; --face: rgba(255, 255, 255, 0.06);
 
     --ui-surface: #080c15; --ui-raised: #121a2d; --ui-raised-bg: rgba(18, 26, 45, 0.88);
@@ -431,7 +431,7 @@
     --ui-beam: #fbbf24; --ui-beam-ink: #fde047; --ui-on-beam: #1a1102; --ui-beam-wash: rgba(251, 191, 36, 0.14); --ui-beam-border: rgba(251, 191, 36, 0.34);
     --ui-ok: #2dd4bf; --ui-on-ok: #041d1b; --ui-ok-wash: rgba(45, 212, 191, 0.14); --ui-ok-border: rgba(45, 212, 191, 0.32);
     --ui-err: #fb7185; --ui-on-err: #2b070e; --ui-err-wash: rgba(251, 113, 133, 0.15); --ui-err-border: rgba(251, 113, 133, 0.34);
-    --ui-info: #818cf8; --ui-on-info: #0d1236; --ui-info-wash: rgba(129, 140, 248, 0.16); --ui-info-border: rgba(129, 140, 248, 0.34);
+    --ui-info: #9aa4fc; --ui-on-info: #0d1236; --ui-info-wash: rgba(154, 164, 252, 0.16); --ui-info-border: rgba(154, 164, 252, 0.34);
     --ui-rail-bg: rgba(13, 19, 32, 0.84); --ui-rail-ink: #f1f5fa; --ui-rail-muted: #99a9c5; --ui-rail-active: rgba(255, 255, 255, 0.08); --ui-rail-border: rgba(255, 255, 255, 0.09);
     --ui-code-bg: rgba(4, 7, 14, 0.88); --ui-code-ink: #99f6e4;
     --ui-btn-bg: rgba(255, 255, 255, 0.055);
@@ -456,7 +456,7 @@
   --ink: #f1f5fa; --ink-muted: #99a9c5; --ink-faint: #657594;
   --night: #2dd4bf; --on-night: #041d1b;
   --beam: #fbbf24; --beam-mark: #fbbf24; --beam-ink: #fde047; --beam-icon: #fbbf24; --on-beam: #1a1102; --beam-wash: rgba(251, 191, 36, 0.14);
-  --signal-ink: #fb7185; --on-signal: #2b070e; --harbour: #818cf8; --on-harbour: #0d1236; --harbour-wash: rgba(129, 140, 248, 0.16); --calm: #2dd4bf; --on-calm: #041d1b;
+  --signal-ink: #fb7185; --on-signal: #2b070e; --harbour: #9aa4fc; --on-harbour: #0d1236; --harbour-wash: rgba(154, 164, 252, 0.16); --calm: #2dd4bf; --on-calm: #041d1b;
   --shade: 0, 0, 0; --face: rgba(255, 255, 255, 0.06);
 
   --ui-surface: #080c15; --ui-raised: #121a2d; --ui-raised-bg: rgba(18, 26, 45, 0.88);
@@ -467,7 +467,7 @@
   --ui-beam: #fbbf24; --ui-beam-ink: #fde047; --ui-on-beam: #1a1102; --ui-beam-wash: rgba(251, 191, 36, 0.14); --ui-beam-border: rgba(251, 191, 36, 0.34);
   --ui-ok: #2dd4bf; --ui-on-ok: #041d1b; --ui-ok-wash: rgba(45, 212, 191, 0.14); --ui-ok-border: rgba(45, 212, 191, 0.32);
   --ui-err: #fb7185; --ui-on-err: #2b070e; --ui-err-wash: rgba(251, 113, 133, 0.15); --ui-err-border: rgba(251, 113, 133, 0.34);
-  --ui-info: #818cf8; --ui-on-info: #0d1236; --ui-info-wash: rgba(129, 140, 248, 0.16); --ui-info-border: rgba(129, 140, 248, 0.34);
+  --ui-info: #9aa4fc; --ui-on-info: #0d1236; --ui-info-wash: rgba(154, 164, 252, 0.16); --ui-info-border: rgba(154, 164, 252, 0.34);
   --ui-rail-bg: rgba(13, 19, 32, 0.84); --ui-rail-ink: #f1f5fa; --ui-rail-muted: #99a9c5; --ui-rail-active: rgba(255, 255, 255, 0.08); --ui-rail-border: rgba(255, 255, 255, 0.09);
   --ui-code-bg: rgba(4, 7, 14, 0.88); --ui-code-ink: #99f6e4;
   --ui-btn-bg: rgba(255, 255, 255, 0.055);
@@ -494,7 +494,7 @@
   --ink: #1e1326; --ink-muted: #5b4a68; --ink-faint: #8a7a97;
   --night: #7e22ce; --on-night: #ffffff;
   --beam: #f97316; --beam-mark: #c2410c; --beam-ink: #9a3412; --beam-icon: #c2410c; --on-beam: #1f0e02; --beam-wash: rgba(249, 115, 22, 0.13);
-  --signal-ink: #be123c; --on-signal: #ffffff; --harbour: #7e22ce; --on-harbour: #ffffff; --harbour-wash: rgba(126, 34, 206, 0.11); --calm: #047857; --on-calm: #ffffff;
+  --signal-ink: #be123c; --on-signal: #ffffff; --harbour: #7e22ce; --on-harbour: #ffffff; --harbour-wash: rgba(126, 34, 206, 0.11); --calm: #046348; --on-calm: #ffffff;
   --shade: 48, 16, 66; --face: rgba(255, 255, 255, 0.9);
   --r-s: 11px; --r-m: 15px; --r-l: 18px;
 
@@ -504,7 +504,7 @@
   --ui-ink: #1e1326; --ui-ink-muted: #5b4a68; --ui-ink-faint: #8a7a97;
   --ui-accent: #7e22ce; --ui-accent-hover: #6b21a8; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(126, 34, 206, 0.11); --ui-accent-border: rgba(126, 34, 206, 0.34); --ui-accent-glow: rgba(126, 34, 206, 0.3);
   --ui-beam: #f97316; --ui-beam-ink: #9a3412; --ui-on-beam: #1f0e02; --ui-beam-wash: rgba(249, 115, 22, 0.13); --ui-beam-border: rgba(249, 115, 22, 0.34);
-  --ui-ok: #047857; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(4, 120, 87, 0.12); --ui-ok-border: rgba(4, 120, 87, 0.3);
+  --ui-ok: #046348; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(4, 99, 72, 0.11); --ui-ok-border: rgba(4, 99, 72, 0.3);
   --ui-err: #be123c; --ui-on-err: #ffffff; --ui-err-wash: rgba(190, 18, 60, 0.12); --ui-err-border: rgba(190, 18, 60, 0.3);
   --ui-info: #7e22ce; --ui-on-info: #ffffff; --ui-info-wash: rgba(126, 34, 206, 0.11); --ui-info-border: rgba(126, 34, 206, 0.3);
   --ui-rail-bg: rgba(255, 255, 255, 0.68); --ui-rail-ink: #1e1326; --ui-rail-muted: #5b4a68; --ui-rail-active: rgba(255, 255, 255, 0.94); --ui-rail-border: rgba(68, 26, 86, 0.1);
@@ -606,9 +606,9 @@
   --surface: #ecf1ec; --raised: #ffffff; --sunken: #e2ebe3; --select: rgba(15, 118, 110, 0.12);
   --line: rgba(16, 42, 32, 0.1); --line-strong: rgba(16, 42, 32, 0.18);
   --ink: #12241c; --ink-muted: #476054; --ink-faint: #768e82;
-  --night: #0f766e; --on-night: #ffffff;
+  --night: #0b5d56; --on-night: #ffffff;
   --beam: #f59e0b; --beam-mark: #b45309; --beam-ink: #92400e; --beam-icon: #b45309; --on-beam: #1e1302; --beam-wash: rgba(245, 158, 11, 0.15);
-  --signal-ink: #be123c; --on-signal: #ffffff; --harbour: #0f766e; --on-harbour: #ffffff; --harbour-wash: rgba(15, 118, 110, 0.12); --calm: #047857; --on-calm: #ffffff;
+  --signal-ink: #b01037; --on-signal: #ffffff; --harbour: #0b5d56; --on-harbour: #ffffff; --harbour-wash: rgba(11, 93, 86, 0.11); --calm: #046146; --on-calm: #ffffff;
   --shade: 12, 34, 24; --face: rgba(255, 255, 255, 0.9);
   --r-s: 11px; --r-m: 15px; --r-l: 18px;
 
@@ -616,17 +616,17 @@
   --ui-sunken: rgba(16, 42, 32, 0.055); --ui-select: rgba(15, 118, 110, 0.12);
   --ui-line: rgba(16, 42, 32, 0.1); --ui-line-strong: rgba(16, 42, 32, 0.18);
   --ui-ink: #12241c; --ui-ink-muted: #476054; --ui-ink-faint: #768e82;
-  --ui-accent: #0f766e; --ui-accent-hover: #115e59; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(15, 118, 110, 0.12); --ui-accent-border: rgba(15, 118, 110, 0.34); --ui-accent-glow: rgba(15, 118, 110, 0.3);
+  --ui-accent: #0b5d56; --ui-accent-hover: #084c46; --ui-on-accent: #ffffff; --ui-accent-wash: rgba(11, 93, 86, 0.11); --ui-accent-border: rgba(11, 93, 86, 0.34); --ui-accent-glow: rgba(11, 93, 86, 0.3);
   --ui-beam: #f59e0b; --ui-beam-ink: #92400e; --ui-on-beam: #1e1302; --ui-beam-wash: rgba(245, 158, 11, 0.15); --ui-beam-border: rgba(245, 158, 11, 0.36);
-  --ui-ok: #047857; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(4, 120, 87, 0.12); --ui-ok-border: rgba(4, 120, 87, 0.3);
-  --ui-err: #be123c; --ui-on-err: #ffffff; --ui-err-wash: rgba(190, 18, 60, 0.12); --ui-err-border: rgba(190, 18, 60, 0.3);
+  --ui-ok: #046146; --ui-on-ok: #ffffff; --ui-ok-wash: rgba(4, 97, 70, 0.11); --ui-ok-border: rgba(4, 97, 70, 0.3);
+  --ui-err: #b01037; --ui-on-err: #ffffff; --ui-err-wash: rgba(176, 16, 55, 0.11); --ui-err-border: rgba(176, 16, 55, 0.3);
   --ui-info: #4f46e5; --ui-on-info: #ffffff; --ui-info-wash: rgba(79, 70, 229, 0.12); --ui-info-border: rgba(79, 70, 229, 0.3);
   --ui-rail-bg: linear-gradient(180deg, #122922 0%, #0c1e18 100%); --ui-rail-ink: #ebf5ee; --ui-rail-muted: #8aa89a; --ui-rail-active: rgba(255, 255, 255, 0.13); --ui-rail-border: rgba(255, 255, 255, 0.08);
   --ui-code-bg: #0e211a; --ui-code-ink: #99f6e4;
   --ui-btn-bg: rgba(255, 255, 255, 0.9);
-  --ui-btn-primary-bg: linear-gradient(135deg, #0f766e, #115e59);
+  --ui-btn-primary-bg: linear-gradient(135deg, #0b5d56, #084c46);
   --ui-btn-primary-ink: #ffffff; --ui-btn-primary-border: transparent;
-  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 16px -3px rgba(15, 118, 110, 0.34);
+  --ui-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 16px -3px rgba(11, 93, 86, 0.34);
   --ui-bubble-owner-bg: linear-gradient(180deg, #122922 0%, #0c1e18 100%); --ui-bubble-owner-ink: #ebf5ee; --ui-bubble-owner-border: rgba(255, 255, 255, 0.1);
   --ui-radius-xs: 6px; --ui-radius-s: 11px; --ui-radius-m: 15px; --ui-radius-l: 18px; --ui-btn-radius: 999px; --ui-badge-radius: 999px;
   --ui-border-w: 1px; --ui-card-stripe: 0px; --ui-blur: 14px;
@@ -637,7 +637,7 @@
   --ui-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 18px 38px -10px rgba(12, 34, 24, 0.16);
   --ui-shadow-well: inset 0 1px 2px rgba(12, 34, 24, 0.08);
   --ui-shadow-active: inset 0 1px 3px rgba(12, 34, 24, 0.14);
-  --ui-tab-radius: 999px; --ui-tab-bg: rgba(16, 42, 32, 0.055); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #0f766e;
+  --ui-tab-radius: 999px; --ui-tab-bg: rgba(16, 42, 32, 0.055); --ui-tab-active-bg: #ffffff; --ui-tab-indicator: #0b5d56;
   --lift-1: var(--ui-shadow-card); --lift-2: var(--ui-shadow-float);
   --lift-3: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 26px 56px -12px rgba(12, 34, 24, 0.26);
 }
@@ -659,7 +659,7 @@
     --ui-beam: #fbbf24; --ui-beam-ink: #fde047; --ui-on-beam: #1e1302; --ui-beam-wash: rgba(251, 191, 36, 0.15); --ui-beam-border: rgba(251, 191, 36, 0.36);
     --ui-ok: #34d399; --ui-on-ok: #042417; --ui-ok-wash: rgba(52, 211, 153, 0.15); --ui-ok-border: rgba(52, 211, 153, 0.32);
     --ui-err: #fb7185; --ui-on-err: #2b070e; --ui-err-wash: rgba(251, 113, 133, 0.16); --ui-err-border: rgba(251, 113, 133, 0.34);
-    --ui-info: #818cf8; --ui-on-info: #0d1236; --ui-info-wash: rgba(129, 140, 248, 0.16); --ui-info-border: rgba(129, 140, 248, 0.34);
+    --ui-info: #9aa4fc; --ui-on-info: #0d1236; --ui-info-wash: rgba(154, 164, 252, 0.16); --ui-info-border: rgba(154, 164, 252, 0.34);
     --ui-rail-bg: linear-gradient(180deg, #0e1e18 0%, #08120e 100%); --ui-rail-active: rgba(45, 212, 191, 0.18);
     --ui-code-bg: rgba(5, 12, 9, 0.88); --ui-code-ink: #99f6e4;
     --ui-btn-bg: rgba(255, 255, 255, 0.06);
@@ -695,7 +695,7 @@
   --ui-beam: #fbbf24; --ui-beam-ink: #fde047; --ui-on-beam: #1e1302; --ui-beam-wash: rgba(251, 191, 36, 0.15); --ui-beam-border: rgba(251, 191, 36, 0.36);
   --ui-ok: #34d399; --ui-on-ok: #042417; --ui-ok-wash: rgba(52, 211, 153, 0.15); --ui-ok-border: rgba(52, 211, 153, 0.32);
   --ui-err: #fb7185; --ui-on-err: #2b070e; --ui-err-wash: rgba(251, 113, 133, 0.16); --ui-err-border: rgba(251, 113, 133, 0.34);
-  --ui-info: #818cf8; --ui-on-info: #0d1236; --ui-info-wash: rgba(129, 140, 248, 0.16); --ui-info-border: rgba(129, 140, 248, 0.34);
+  --ui-info: #9aa4fc; --ui-on-info: #0d1236; --ui-info-wash: rgba(154, 164, 252, 0.16); --ui-info-border: rgba(154, 164, 252, 0.34);
   --ui-rail-bg: linear-gradient(180deg, #0e1e18 0%, #08120e 100%); --ui-rail-active: rgba(45, 212, 191, 0.18);
   --ui-code-bg: rgba(5, 12, 9, 0.88); --ui-code-ink: #99f6e4;
   --ui-btn-bg: rgba(255, 255, 255, 0.06);
@@ -717,10 +717,52 @@
    App-shell skin polish: when a non-warm skin is active on the Fyr shell,
    lift the rail, inbox, composer, bubbles and phone chrome consistently.
    ========================================================================== */
+/* .shell paints --ui-rail-bg for the full window well; keeping .rail transparent avoids double-compositing translucent light rails (botanical, aurora, solstice). */
 :root[data-skin]:not([data-skin="warm"]) .rail {
-  background: var(--ui-rail-bg);
+  background: transparent;
   color: var(--ui-rail-ink);
   border-right-color: var(--ui-rail-border);
+}
+/* Velvet Meadow keeps a dark pine rail even in light mode: scope rail tokens so meters, icons, footer and hover states stay readable. */
+:root[data-skin="meadow"] .rail {
+  --ink: var(--ui-rail-ink);
+  --ink-muted: var(--ui-rail-muted);
+  --ink-faint: var(--ui-rail-muted);
+  --ui-ink: var(--ui-rail-ink);
+  --ui-ink-muted: var(--ui-rail-muted);
+  --ui-ink-faint: var(--ui-rail-muted);
+  --sunken: var(--ui-rail-active);
+  --select: var(--ui-rail-active);
+  --ui-sunken: var(--ui-rail-active);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-strong: rgba(255, 255, 255, 0.24);
+  --ui-line: rgba(255, 255, 255, 0.14);
+  --ui-line-strong: rgba(255, 255, 255, 0.24);
+  --knock: #0f231d;
+  --beam-icon: #fbbf24;
+  --beam-ink: #fde047;
+  --beam-wash: rgba(251, 191, 36, 0.16);
+  --calm: #34d399;
+  --harbour: #2dd4bf;
+  --signal-ink: #fb7185;
+}
+:root[data-skin="meadow"] .rail .ri .ui-badge.rb {
+  background: var(--raised);
+  color: #12241c;
+  box-shadow: inset 0 0 0 1px rgba(16, 42, 32, 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="meadow"]:not([data-theme="light"]) .rail .ri .ui-badge.rb {
+    color: #edf7f1;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  }
+}
+:root[data-skin="meadow"][data-theme="dark"] .rail .ri .ui-badge.rb {
+  color: #edf7f1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+:root[data-skin="meadow"] .rail .umk:hover {
+  background: var(--ui-rail-active);
 }
 :root[data-skin]:not([data-skin="warm"]) .rail .ri {
   color: var(--ui-rail-muted);
