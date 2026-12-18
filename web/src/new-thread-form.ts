@@ -49,6 +49,7 @@ import { projectChip, findProject, memberOn } from "./projects.ts";
 import { strictEmptyError } from "./provider-policy.ts";
 import { findGroup } from "./project-groups.ts";
 import { effortsFor, startEffort } from "./providers.ts";
+import { applyFavorite, learnFavorites, matchesFavorite, visibleFavorites, type FavoriteCombo } from "./favorites.ts";
 import { useApi } from "./api-context.ts";
 import { pollQuotasNow, useQuotas } from "./quota-ui.tsx";
 import { createProjects, isQuiet } from "./quiet.ts";
@@ -115,15 +116,30 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   });
   // The projects and profiles may arrive after the form opens (phone deep link, reconnect).
   const profileCount = Object.values(o.profiles).reduce((n, ps) => n + ps.length, 0);
+  const threadCount = o.threads?.length ?? 0;
+  const favDataReady = profileCount > 0 && threadCount > 0 && (offered.length > 0 || !o.threads?.some((t) => t.projectId || t.project));
+  // V0.thread-favorites + V0.no-interrupt: snapshot learned favorites once host state arrives (before the owner
+  // interacts), so background SSE thread updates never shift or reorder chips while the owner types or clicks.
+  const touchedRef = useRef(false);
+  const favSettled = useRef(favDataReady);
+  const [favorites, setFavorites] = useState<FavoriteCombo[]>(() =>
+    favSettled.current ? visibleFavorites(learnFavorites(ctx), f, ctx) : [],
+  );
   /* eslint-disable react-hooks/exhaustive-deps -- settles the form when the offered choices or live quotas arrive; respects f.hand?.agent so manual picks are never overwritten */
   useEffect(() => {
     const d = waiting.current && draftReady(waiting.current, ctxRef.current) ? waiting.current : null;
     if (d) waiting.current = null;
+    const settledNow = settleForm(formRef.current, ctxRef.current, o.projectFilter, last);
+    const nextNow = d ? restoreDraft(settledNow, d, ctxRef.current, last, "picks", !!o.projectFilter) : settledNow;
     setF((x) => {
       const settled = settleForm(x, ctxRef.current, o.projectFilter, last);
       return d ? restoreDraft(settled, d, ctxRef.current, last, "picks", !!o.projectFilter) : settled;
     });
-  }, [offered.length, profileCount, o.hosts?.length, quotas]);
+    if (!favSettled.current && !touchedRef.current && favDataReady) {
+      favSettled.current = true;
+      setFavorites(visibleFavorites(learnFavorites(ctxRef.current), nextNow, ctxRef.current));
+    }
+  }, [offered.length, profileCount, threadCount, favDataReady, o.hosts?.length, quotas]);
   /* eslint-enable react-hooks/exhaustive-deps */
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -220,6 +236,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   const [enterNote, setEnterNote] = useState(false);
   /** The owner changed the form: the draft is theirs of now, and the line about it goes. */
   const touch = () => {
+    touchedRef.current = true;
     edited.current = Date.now();
     stale.current = false;
     undo.current = null;
@@ -385,6 +402,14 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     enterNote: enterNote ? DRAFT_ENTER_NOTE : "",
     /** what closing now would lose for good (a file still uploading in a form without words), as a question; else null */
     closeQuestion: closeQuestion(f.text, rawAtt.chips),
+    /** V0.thread-favorites: learned project/model combinations, snapshotted once loaded (V0.no-interrupt). */
+    favorites,
+    isFavoriteActive: (fav: FavoriteCombo) => matchesFavorite(f, ctx, fav),
+    pickFavorite: (fav: FavoriteCombo) => {
+      waiting.current = null;
+      touch();
+      setF((x) => applyFavorite(x, fav, ctxRef.current, last));
+    },
     choose: (pr: Project | null) => {
       waiting.current = null;
       touch();

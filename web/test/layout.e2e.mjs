@@ -9690,6 +9690,45 @@ section("V0.ux-settings-ia-and-new-thread", async (h) => {
   }
 });
 
+// V0.thread-favorites: learned project/model favorites render on desktop and phone, apply project + model in one click,
+// keep typed text intact, and keep 44 px touch targets without horizontal page overflow on phone.
+section("V0.thread-favorites", async (h) => {
+  const { openScreen, evaluate, waitFor } = h;
+  try {
+    await openScreen({ url: "?mock=rail&hosts=2&dialog=new", ready: "document.querySelectorAll('.dlg .ntf-chip').length >= 2" }, 1280, 800);
+    await evaluate(`(() => { const ta = document.querySelector('.dlg textarea[aria-label=Prompt]'); ta.value = 'Check favorites'; ta.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await evaluate(`document.querySelector('.dlg .ntf-chip')?.click()`);
+    await waitFor(`document.querySelector('.dlg .ntf-chip')?.getAttribute('aria-pressed') === 'true'`);
+    const desk = await evaluate(`({
+      n: document.querySelectorAll('.dlg .ntf-chip').length,
+      pressed: document.querySelector('.dlg .ntf-chip')?.getAttribute('aria-pressed'),
+      proj: document.querySelector('.dlg .ppick .pln')?.textContent?.trim() ?? '',
+      model: document.querySelector('.dlg .agp .agmn')?.textContent?.trim() ?? '',
+      text: document.querySelector('.dlg textarea[aria-label=Prompt]')?.value ?? '',
+      focused: document.activeElement?.tagName ?? '',
+    })`);
+    check(desk.n >= 2 && desk.pressed === "true" && desk.proj === "acme/web" && desk.model === "Opus 5.5" && desk.text === "Check favorites" && desk.focused === "TEXTAREA", `V0.thread-favorites desktop: ${JSON.stringify(desk)}`);
+
+    await openScreen({ url: "?mock=rail&hosts=2&new", ready: "document.querySelectorAll('.m-new .ntf-chip').length >= 2" }, 390, 844);
+    await evaluate(`document.querySelector('.m-new .ntf-chip')?.click()`);
+    await waitFor(`document.querySelector('.m-new .ntf-chip')?.getAttribute('aria-pressed') === 'true'`);
+    const ph = await evaluate(`(() => {
+      const chips = [...document.querySelectorAll('.m-new .ntf-chip')];
+      return {
+        n: chips.length,
+        minH: Math.min(...chips.map((b) => Math.round(b.getBoundingClientRect().height))),
+        pressed: chips[0]?.getAttribute('aria-pressed'),
+        proj: document.querySelector('.m-new .m-ppick .pln')?.textContent?.trim() ?? '',
+        focused: document.activeElement?.tagName ?? '',
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    })()`);
+    check(ph.n >= 2 && ph.minH >= 44 && ph.pressed === "true" && ph.proj === "acme/web" && ph.focused !== "TEXTAREA" && ph.overflow <= 1, `V0.thread-favorites phone: ${JSON.stringify(ph)}`);
+  } catch (e) {
+    failures.push(`V0.thread-favorites: ${e.message}`);
+  }
+});
+
 // Start the longest jobs first (LPT): V0.196 waits 10 real seconds for the auto-close clock, so starting it at t=0
 // hides it behind the rest of the pool instead of stretching the tail.
 const slowFirst = /^(V0\.196 auto-close|V0\.118 .* done|V0\.127 |V0\.189|V0\.184 |V0\.31 |V0\.169 |V0\.dialogs-review|V0\.137|V0\.reorder-one)/;

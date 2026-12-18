@@ -8,6 +8,7 @@ import type { Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
 import type { HostInfo, HostProfiles } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
 import { colorVar } from "./projects.ts";
+import { favoriteTitle } from "./favorites.ts";
 import { folderNote, folderValue, LIVE_VIEW_HELP, moreSummary, promptPlaceholder, type NewThreadArgs } from "./new-thread.ts";
 import { useNewThreadForm, type NewThreadFormOptions } from "./new-thread-form.ts";
 import { DraftLine, StartNote } from "./new-thread-ui.tsx";
@@ -151,6 +152,39 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
   const fv = folderValue(cur, folder);
   const hostName = p.hosts?.find((h) => h.id === n.host)?.name;
   const quotaHost = (p.hosts?.length ?? 0) > 1 ? hostName : undefined;
+  const now = Date.now() + (p.clockOffset ?? 0);
+
+  // V0.thread-favorites: shared learned favorites strip on both fronts. Phone uses a single-row horizontal scroll
+  // with 44 px touch targets so favorites never push the prompt off a 390 px screen.
+  const favoriteChips = n.favorites.length > 0 && (
+    <div class={phone ? "ntf-list m-ntf" : "ntf-list"} role="group" aria-label="Favorite project and model combinations">
+      {n.favorites.map((fav) => {
+        const active = n.isFavoriteActive(fav);
+        const modelText = fav.showProfile && fav.model ? `${fav.profileName} · ${fav.modelLabel}` : fav.showProfile ? fav.profileName : fav.modelLabel;
+        return (
+          <button
+            key={fav.key}
+            type="button"
+            class={`ntf-chip${active ? " on" : ""}`}
+            aria-pressed={active}
+            title={favoriteTitle(fav, now)}
+            onClick={() => {
+              n.pickFavorite(fav);
+              toPrompt();
+            }}
+          >
+            {fav.project ? <ProjectIcon project={fav.project} name={fav.projectName} size={16} /> : <span class="pi all" aria-hidden="true" />}
+            <span class="ntf-p ell">{fav.projectName}</span>
+            <span class="ntf-sep" aria-hidden="true" />
+            <span class="pdot" style={fav.profileColor ? { background: fav.profileColor } : undefined} aria-hidden="true" />
+            <span class="ntf-m ell">{modelText}</span>
+            {fav.showEffort && <span class="ntf-tag">{fav.effort}</span>}
+            {fav.showHost && fav.hostName && <span class="ntf-host">{fav.hostName}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const folderField = phone ? (
     <>
@@ -311,6 +345,12 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
         <MHeader onBack={() => void close()} title="New thread" close />
         <div class="m-nbody" ref={bodyRef} onDrop={att.onDrop} onDragOver={att.onDragOver}>
           <div class="m-defs">
+            {favoriteChips && (
+              <>
+                <div class="m-dl">Favorites</div>
+                {favoriteChips}
+              </>
+            )}
             <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />
             {f.reset && (
               <div class="m-mnote" role="status">
@@ -378,6 +418,12 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           </button>
         </div>
         <div class="db nt" ref={bodyRef} data-fyr-busy="">
+          {favoriteChips && (
+            <div class="fld ntf-fld">
+              <span title="Learned from your recent and frequent threads">Favorites</span>
+              {favoriteChips}
+            </div>
+          )}
           <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />
           {f.reset && (
             <span class="srcl mnote" role="status">

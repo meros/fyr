@@ -10,6 +10,30 @@
 .dlg.cfm .cfm-b{padding:16px 20px}
 @media (max-width:760px){.scrim{padding-top:0}}
 
+/* V0.thread-favorites: learned project + model combination chips in New thread, shared across desktop and phone. */
+.ntf-list{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ntf-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-meta-strong);cursor:pointer;text-align:left;min-width:0}
+.ntf-chip:hover{background:var(--select);border-color:var(--line-strong)}
+.ntf-chip:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
+.ntf-chip.on{background:var(--harbour-wash);border-color:var(--harbour)}
+.ntf-chip .pi{flex:none}
+.ntf-chip .pi.all{width:16px;height:16px}
+.ntf-chip .pdot{flex:none}
+.ntf-chip .ntf-p{max-width:140px;color:var(--ink)}
+.ntf-chip .ntf-sep{width:1px;height:14px;background:var(--line);flex:none}
+.ntf-chip.on .ntf-sep{background:var(--harbour);opacity:.35}
+.ntf-chip .ntf-m{max-width:140px;color:var(--ink-muted);font-weight:400}
+.ntf-chip.on .ntf-m{color:var(--ink)}
+.ntf-chip .ntf-tag{flex:none;font:var(--t-tiny);color:var(--ink-muted)}
+.ntf-chip .ntf-host{flex:none;font:var(--t-mono-s);color:var(--ink-muted);padding:0 4px;border-radius:var(--ui-radius-xs);background:var(--sunken)}
+/* Phone: single-row horizontal scroll with 44 px touch targets so favorites never push the prompt off a 390 px screen. */
+.m-new .ntf-list.m-ntf{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0}
+.m-new .ntf-list.m-ntf::-webkit-scrollbar{display:none}
+.m-new .ntf-chip{flex:none;min-height:44px;padding:8px 12px;border-radius:var(--ui-radius-m);font:var(--tm-meta-strong);max-width:260px}
+.m-new .ntf-chip .ntf-p{max-width:120px}
+.m-new .ntf-chip .ntf-m{max-width:120px}
+.m-new .ntf-chip .ntf-tag{font:var(--tm-caption)}
+
 /* New thread, desktop. The prompt grows with its text (grow-ui.ts) up to 40vh, then scrolls. */
 .fld .ntta{resize:none;min-height:114px;max-height:40dvh;overflow-y:auto}
 .nt .att-row{align-items:center;margin-top:-6px;min-height:32px}
