@@ -523,7 +523,7 @@ func init() {
 
 	register(&Action{Name: "thread.interrupt", Label: "Stop run", Key: "Escape",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
-			if !t.Running {
+			if !t.Running && t.Starting == nil {
 				return "No run is going"
 			}
 			return ""
@@ -656,14 +656,14 @@ func init() {
 				// thread's own Settle (or unpin) lets it go.
 				return Result{}, reject(RejectConflict, "A pinned thread settles only by its own Settle")
 			}
-			if bulk && t.Running {
+			if bulk && (t.Running || t.Starting != nil) {
 				return Result{}, reject(RejectConflict, "A running thread settles only by its own Settle")
 			}
 			var fx []Effect
 			for _, m := range t.Outbox {
 				fx = append(fx, Effect{Kind: EffectCancelMessage, MessageID: m.ID})
 			}
-			if t.Running {
+			if t.Running || t.Starting != nil {
 				fx = append(fx, Effect{Kind: EffectInterrupt})
 			}
 			settleNow(t, now)

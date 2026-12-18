@@ -132,7 +132,7 @@ export function threadActions(t: Thread, where: Where): ThreadAction[] {
     out.push({ id: "handover", kind: "sheet", sheet: "handover", command: "thread.handover", label: "Hand over…", hint: "Continue this thread on another provider or host", group: "thread", ...(d ? { disabled: d } : {}) });
   }
   out.push(cmd("regenTitle", "thread.regenerateTitle", "Regenerate title", "thread", { hint: "Name the thread from its conversation so far" })); // V0.108
-  if (t.running) out.push(cmd("interrupt", "thread.interrupt", "Stop run", "thread", { key: "Esc" }));
+  if (t.running || !!t.starting) out.push(cmd("interrupt", "thread.interrupt", "Stop run", "thread", { key: "Esc" }));
   const allPrs = threadPrs(t);
   const donePr = allPrs.find((p) => p.state === "MERGED" || p.state === "CLOSED" || p.state === "MISSING");
   if (donePr) {

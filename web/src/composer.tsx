@@ -227,8 +227,8 @@ export function Composer({ t, now, answer: asked, onSend, onInterrupt, onRestart
           onKeyDown={(e) => c.onKeyDown(e, true)}
         />
         {answer && !c.sendReason && <span class="hint">{mod("⏎")} queue</span>}
-        {/* Stop stands beside Send while a run goes on: focused, Esc also stops the run. */}
-        {t.running && (
+        {/* Stop stands beside Send while a run goes on or starts: focused, Esc also stops it. */}
+        {(t.running || !!t.starting) && (
           <Button class={cx("btn", c.stopping && "busy")} data-stop="" disabled={!c.canStop} aria-busy={c.stopping || undefined} title={c.stopReason ?? "Stop the run"} onClick={() => onInterrupt("composer")}>
             {c.stopping ? "Stopping…" : "Stop"}
           </Button>
@@ -286,7 +286,7 @@ export function PhoneComposer({
   onCancelSettle?(): void;
 }) {
   const c = useComposer(t, onSend);
-  const stop = phoneShowsStop({ running: t.running, empty: c.empty, held: c.stopHeld });
+  const stop = phoneShowsStop({ running: t.running || !!t.starting, empty: c.empty, held: c.stopHeld });
   return (
     <div class="m-cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
       <ComposerStatusBar

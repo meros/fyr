@@ -1,9 +1,8 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/cli/adapters"
-	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"os"
 	"path/filepath"
@@ -12,8 +11,10 @@ import (
 
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/fsutil"
+	"github.com/meros/fyr/internal/gitwt"
 	"github.com/meros/fyr/internal/proc"
 	"github.com/meros/fyr/internal/provider"
 )
@@ -227,6 +228,10 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 		} else {
 			if _, err := m.ensureAs(threadID, &as{profile: to, model: model, session: t.SessionID, resume: true,
 				effort: effort}); err != nil {
+				if errors.Is(err, errStartInterrupted) {
+					fail(err)
+					return
+				}
 				notes = append(notes, "Resume failed: "+core.TruncHead(firstLine(err.Error()), 300))
 			} else {
 				var first, hostNotice string

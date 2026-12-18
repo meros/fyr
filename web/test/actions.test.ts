@@ -55,6 +55,7 @@ test("the drift #452 found is gone: the phone has the desktop's entries and the 
   assert.ok(phone(at("snoozed")).includes("Unsnooze"));
   assert.ok(phone(at("archived")).includes("Unarchive"));
   assert.ok(phone(at("running")).includes("Stop run"));
+  assert.ok(actionsFor("desktop", thread("starting", "working", "working", { starting: "2026-01-01T00:00:00Z" }), "thread").some((a) => a.id === "interrupt"), "starting thread offers Stop run");
   assert.ok(phone(at("merged")).includes("Dismiss PR"));
   assert.ok(phone(at("seen")).includes("Copy link"));
   assert.ok(actionsFor("desktop", at("failed"), "row").some((a) => a.id === "retry"), "the row menu offers Retry");

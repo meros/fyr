@@ -197,7 +197,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	sctx, scancel := context.WithCancel(context.Background())
 	s := &session{thread: t.ID, proc: p.ID, profile: prof, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
 		digest: newDigest(), out: map[string]string{}, cancelling: map[string]bool{}, effort: meta.Effort, toolsHash: meta.Tools, timers: meta.Timers,
-		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, lifecycle: true,
+		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, everLive: true, lifecycle: true,
 		// V0.133: until the CLI reports its tasks again. The ids come with
 		// the count, so a task that ends leaves it (V0.bg-reattach-ids).
 		bg: len(bgIDs), bgIDs: bgIDs,

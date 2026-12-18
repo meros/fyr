@@ -234,7 +234,7 @@ export function useKeyboard(
         // 1) Top modal/overlay (handled above)
         // 2) Active text field (handled above) or Stop button when focused on Stop
         const t = viewThread;
-        if (el?.closest?.("[data-stop]") && t?.running && isAvailable(t, "thread.interrupt")) {
+        if (el?.closest?.("[data-stop]") && (t?.running || !!t?.starting) && isAvailable(t, "thread.interrupt")) {
           if (!stopHold.held(t.id, Date.now())) void cmds.run("thread.interrupt", [t.id], { via: "esc" });
           return;
         }

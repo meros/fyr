@@ -1,0 +1,14 @@
+# V0.stop-while-starting: Stop during session startup aborts the start cleanly instead of being silently dropped
+
+→ amends V0.143, V0.starting-moves, V0.cli-agent-reliability; closes #1110.
+
+**The bug.** `Manager.doInterrupt` (`internal/agent/decisions.go`) looked only at `m.sessions[threadID]` and returned `nil` when `s == nil`. While a CLI session is spawning, initializing, or waiting through pressure backoff, `Manager.ensureAs` (`internal/agent/agent.go`) keeps it in `m.starting[threadID]` and inserts it into `m.sessions[threadID]` only after startup completes. Any Stop (`thread.interrupt`) pressed during startup was silently dropped, letting the session finish initializing and burn a turn until the owner pressed Stop again. In addition, `thread.interrupt` and `thread.settle` checked only `t.Running`, leaving a starting thread (`t.Starting != nil`) unable to stop before `run.started`.
+
+**The rule.**
+
+1. **Cancel in-flight starts.** Each `starting` entry carries a cancelable context and an `interrupted` mark. When `doInterrupt(threadID)` runs with no live session in `m.sessions[threadID]` and an active `m.starting[threadID]`, it marks `st.interrupted = true` and cancels the start context immediately. `initialize`, `start`, and `startOrWait` (including its pressure backoff sleep) abort on that context, kill any spawned process, forget its runner handle, release its cgroup, drop its MCP token, close its log, clear any `MachineWait`, and wake every `ensureAs` waiter with `errStartInterrupted` (never detaching the process as a shutdown would).
+2. **Close the handoff window.** If Stop arrives after `ensureAs` inserts `s` into `m.sessions[threadID]` and before `deliver` writes the first `SendUser`, `deliver` sees `s.interrupt` before writing, rolls back `s.live`/`s.out`, cancels the message, emits `run.ended` with `interrupted: true`, and arms the idle timer without executing a turn. An already-idle session that has previously run a turn is not poisoned by a late Stop.
+3. **End cleanly as an owner Stop, not a failure.** When `deliver` or `redeliver` sees `errStartInterrupted`, it marks each waiting message `cancelled` (not `lost`) and emits `run.ended` with `interrupted: true` and `Failure: nil` once per interrupted start (preserving `TestInterruptIsNotAFailure` and leaving the thread Finished, seen).
+4. **Offer Stop while Starting.** `thread.interrupt` is available when `t.Running || t.Starting != nil` (in `internal/core/actions.go`, `internal/core/thread_invariants.go`, and the desktop/phone clients), and `thread.settle` emits `EffectInterrupt` when `t.Running || t.Starting != nil` (and bulk settle skips starting threads).
+
+Tests: `internal/agent/stop_starting_test.go`, `internal/core/starting_test.go`, `internal/engine/stop_starting_test.go`, `web/test/actions.test.ts`.

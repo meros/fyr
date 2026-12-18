@@ -281,8 +281,13 @@ type session struct {
 	sendMu sync.Mutex
 	// live is true from the start of a turn until its result. A turn starts
 	// on a send or on its own (the CLI resumes after a background task), so
-	// the stream decides, not a count of sends (SPEC 6.2).
+	// the stream decides, not a count of sends (SPEC 6.2). everLive is true
+	// once the session has started at least one turn (or was adopted), so a
+	// late Stop on an already-idle session does not poison a future turn,
+	// while a Stop arriving right after ensureAs inserts a brand-new session
+	// still aborts its first send (V0.stop-while-starting).
 	live      bool
+	everLive  bool
 	interrupt bool
 	// stopAt: when Fyr last sent the CLI an interrupt (the owner's Stop).
 	// The CLI's interrupt also kills every background task; a task that
@@ -794,13 +799,31 @@ type as struct {
 	addDirs []string
 }
 
+// errStartInterrupted is returned by ensureAs when the owner presses Stop
+// while a session is still starting (V0.stop-while-starting). It is not a
+// failure.
+var errStartInterrupted = errors.New("start interrupted by owner")
+
+// startInterruptedError wraps errStartInterrupted with a per-start sync.Once so
+// multiple callers waiting on the same starting entry each cancel their own
+// message while emitting run.ended once.
+type startInterruptedError struct {
+	once *sync.Once
+}
+
+func (e *startInterruptedError) Error() string { return errStartInterrupted.Error() }
+func (e *startInterruptedError) Unwrap() error { return errStartInterrupted }
+
 // starting is a process start in flight: every other caller for the same
 // thread waits for it instead of starting a second process on the same
 // session (#40).
 type starting struct {
-	done chan struct{}
-	s    *session
-	err  error
+	done        chan struct{}
+	cancel      context.CancelFunc
+	interrupted bool
+	endOnce     sync.Once
+	s           *session
+	err         error
 }
 
 // ensureAs returns the thread's live process, starting one if needed. With
@@ -831,19 +854,29 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 		return old, nil
 	}
 	delete(m.sessions, threadID)
-	st := &starting{done: make(chan struct{})}
+	startCtx, startCancel := context.WithCancel(context.Background())
+	defer startCancel()
+	st := &starting{done: make(chan struct{}), cancel: startCancel}
 	m.starting[threadID] = st
 	m.mu.Unlock()
 	if old != nil {
 		m.end(threadID, old)
 	}
-	s, err := m.startOrWait(threadID, o)
+	s, err := m.startOrWait(startCtx, threadID, o)
 	m.mu.Lock()
 	delete(m.starting, threadID)
+	stopping := m.stopping
+	interrupted := st.interrupted
 	aborted := false
-	if err == nil && m.stopping {
+	if err == nil && (stopping || interrupted) {
 		aborted = true
-		err = errors.New("agent manager is stopping")
+		if stopping {
+			err = errors.New("agent manager is stopping")
+		} else {
+			err = &startInterruptedError{once: &st.endOnce}
+		}
+	} else if err != nil && interrupted && !stopping {
+		err = &startInterruptedError{once: &st.endOnce}
 	}
 	if err == nil {
 		m.sessions[threadID] = s
@@ -859,13 +892,16 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 		m.closeSessionLocked(s)
 		delete(m.tokens, s.token)
 		m.mu.Unlock()
-		if p := pipeOf(s); p != nil {
+		if p := pipeOf(s); p != nil && stopping {
 			p.Detach()
 		} else {
 			s.c.Kill()
 			select {
 			case <-s.c.Done():
 			case <-time.After(m.stopGrace()):
+			}
+			if p != nil {
+				p.Forget()
 			}
 			m.releaseCgroup(s)
 		}
@@ -884,7 +920,10 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 }
 
 // start launches and initializes a process; ensureAs makes it the thread's.
-func (m *Manager) start(threadID string, o *as) (*session, error) {
+func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	t, ok := m.host.Thread(threadID)
 	if !ok {
 		return nil, fmt.Errorf("no thread %s", threadID)
@@ -1041,6 +1080,11 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		env = append(env, jobEnv()...)
 	}
 	l.Env = append(env, p.Env...)
+	if err := ctx.Err(); err != nil {
+		dropToken()
+		closeLog()
+		return nil, err
+	}
 	// V0.80: the CLI and everything it starts run in the thread's cgroup.
 	if m.cfg.Cgroups != nil {
 		l.Cgroup, l.Wrap = m.cfg.Cgroups.Launch(threadID)
@@ -1068,10 +1112,13 @@ func (m *Manager) start(threadID string, o *as) (*session, error) {
 		return nil, err
 	}
 	s.c = c
-	answer, err := m.initialize(threadID, c, checkpoints(s.viewTools || s.changeTools))
+	answer, err := m.initialize(ctx, threadID, c, checkpoints(s.viewTools || s.changeTools))
 	if err != nil {
 		c.Kill()
 		<-c.Done()
+		if p := pipeOf(s); p != nil {
+			p.Forget()
+		}
 		dropToken()
 		m.releaseCgroup(s)
 		closeLog()
