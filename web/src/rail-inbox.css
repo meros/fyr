@@ -111,10 +111,11 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .pr{display:inline-block;height:18px;padding:0 8px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
 .pr.ok{color:var(--calm)}.pr.fail{color:var(--signal-ink);border-color:var(--signal-ink)}.pr.merged{background:var(--sunken)}
 .pr.none{display:none}
-/* V0.rows-quiet (SPEC U16): one line of 32 px: the state slot, the title, what the thread does with its chips, the age.
-   The title comes first: it takes up to 60 % of the row (all of it when nothing follows), and the line after it gets
-   the rest, its text cut before its chips. The row is the container these sizes and the use chip's bar ask about. */
-.one{display:grid;grid-template-columns:28px minmax(0,max-content) 1fr max-content;column-gap:10px;align-items:center;min-height:32px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer;container-type:inline-size}
+/* V0.rows-quiet, V0.compact-row-title-room (SPEC U16): compact rows give the title the full first line (cut at one line)
+   beside the age. Rows without metadata (.no-meta) stay one line of 32 px (48 px on the phone); rows with metadata (↳,
+   heavy work, detail, CPU/memory, PR/change/wake chips) place that quiet line on row 2 so titles are never crushed.
+   The row is the container these sizes and the use chip's bar ask about. */
+.one{display:grid;grid-template-columns:28px minmax(0,1fr) max-content;column-gap:10px;row-gap:2px;align-items:center;align-content:center;min-height:32px;padding:4px 8px;border-radius:var(--ui-radius-s);font:var(--t-meta);color:var(--ink-muted);cursor:pointer;container-type:inline-size}
 .one.sel{background:var(--select);--knock:var(--select)}
 .one .ic{justify-self:center;grid-row:1}
 /* V0.rows-quiet (SPEC U18): seen has no icon. Its square shows only where it helps: on hover, on the marked row (the
@@ -125,24 +126,22 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 @media (hover:hover){.one:hover>.ic.s-seen{opacity:1}}
 .one .t{font:var(--t-label)}
 .one.dn .t{font-weight:600}
-.one .hd{--tlh:18px;max-width:60cqi}
-.one.no-meta .hd{max-width:none}
-.one .m{grid-column:3;grid-row:1;display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.one .hd{--tlh:18px}
+.one.no-age .hd{grid-column:2/4}
+.one .m{grid-column:2/4;grid-row:2;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
 .one .m>.from.mark{flex:none;margin-right:0}
 .one .m>.lead{flex:none;overflow:visible}
-/* Heavy work is news and never cut, and one line has no room for it beside a title: such a row puts its line under the title */
-.one.has-lead{align-items:start}
-.one.has-lead .m{grid-column:2/5;grid-row:2;flex-wrap:wrap;row-gap:2px}
-.one.has-lead .hd{max-width:none}
-.one.has-lead .ic{margin-top:1px}
-.list .one{content-visibility:auto;contain-intrinsic-size:auto 32px}
+/* Heavy work is news and never cut: allow row 2 to wrap so its full status stays visible alongside chips */
+.one.has-lead .m{flex-wrap:wrap;row-gap:2px}
+.list .one{content-visibility:auto;contain-intrinsic-size:auto 46px}
+.list .one.no-meta{contain-intrinsic-size:auto 32px}
 /* the text gives way first (it adds nothing to the row's least width), then a PR or wake chip, which ends in "…" */
 .one .m i{flex:1 1 0;min-width:0;contain:inline-size;font:var(--t-meta);font-style:normal}
 .one .m i:empty{display:none}
-.one .cl{display:flex;gap:4px;flex:0 1 auto;margin-left:auto;align-items:center;font:var(--t-meta)}
-.one .cl>*{flex:none}.one .cl>.pr{flex:0 1 auto;min-width:0;max-width:25cqi} /* a chip takes at most a quarter of the row; its tooltip has the rest */
-.one.swake .hd{max-width:35cqi}.one.swake .cl>.pr.wake{flex:none;max-width:none} /* V0.settle-keeps-wake: a settled row says in full when it comes back */
-.one .cl{gap:4px 8px}.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}/* V0.row-calm, V0.calm-chrome: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted at every level */
+.one .cl{display:flex;gap:4px 8px;flex:0 1 auto;min-width:0;margin-left:auto;align-items:center;font:var(--t-meta)}
+.one .cl>*{flex:none}.one .cl>.pr{flex:0 1 auto;min-width:0;max-width:min(180px,60cqi)}
+.one.swake .cl>.pr.wake{flex:none;max-width:none} /* V0.settle-keeps-wake: a settled row says in full when it comes back */
+.one .cl .tcpu{font:var(--t-meta);font-variant-numeric:tabular-nums}/* V0.row-calm, V0.calm-chrome: the CPU reading sits with the chips, tabular like the age (V0.warm-polish), muted at every level */
 /* V0.thread-load-chip: the row's use, CPU and memory, in the CPU reading's type; memory alone (a resting thread) is fainter. The bar is the CPU's share of the host's cores, coloured by level. */
 .one .cl .tuse{display:inline-flex;align-items:center;gap:4px;font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
 .one .cl .tuse.rest{color:var(--ink-muted)}
@@ -150,7 +149,7 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .one .cl .tuse .tub::after{content:"";position:absolute;inset:0 auto 0 0;width:max(2px,var(--v));background:var(--lv)}
 /* V0.thread-load-chip: the bar shows only on a row of 520 px or more */
 @container (max-width:519px){.one .cl .tuse .tub{display:none}}
-.one .age{grid-column:4;grid-row:1;display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-width:40px;font:var(--t-note);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
+.one .age{grid-column:3;grid-row:1;justify-self:end;display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;font:var(--t-note);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden}
 .sb{font:var(--t-tiny);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rw.picked,.one.picked{box-shadow:inset 0 0 0 1px var(--harbour)}
 

@@ -190,11 +190,13 @@ function PrBadge({ t, short }: { t: Thread; short?: boolean }) {
   );
 }
 
-/** The rows' shapes (V0.91, V0.135, V0.rows-quiet). A row that needs you: the project icon and the title, which wraps
- * to two lines before it is cut, with the age at the end; then its reason line, after the project's name (only
- * without an image icon or a filter) and a quiet ↳ for a thread another started; its chips after that. Every other
- * row is one line (SPEC U16): the state slot, the project icon, the title cut at one line, what the thread does and
- * its chips, the age. A provider or a host shows only when it is not the usual one (usual.ts). */
+/** The rows' shapes (V0.91, V0.135, V0.rows-quiet, V0.compact-row-title-room). A row that needs you: the project icon
+ * and the title, which wraps to two lines before it is cut, with the age at the end; then its reason line, after the
+ * project's name (only without an image icon or a filter) and a quiet ↳ for a thread another started; its chips after
+ * that. Every other row gives the full first line to its title (cut at one line) beside the age: rows without metadata
+ * stay one line of 32 px (48 px on the phone), while rows with metadata (↳, heavy work, detail, CPU/memory, PR/change/
+ * wake chips) put that quiet line below the title so titles are never crushed. A provider or a host shows only when it
+ * is not the usual one (usual.ts). */
 /** V0.104: the pin mark (Lucide "pin", ISC). */
 export const PIN_ICON = (
   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -222,24 +224,17 @@ function RowHead({ t, look }: { t: Thread; look: RowLook }) {
   );
 }
 
-/** V0.170, V0.rows-quiet: the host's mark, only on a row of another host than the default one, or of an offline host
- *  (usual.ts rowHost); it sits before the age, so a row never starts with two icons. */
-function RowHostMark({ t, look }: { t: Thread; look: RowLook }) {
-  const { hosts } = useHosts();
-  const host = rowHost(t, hosts);
-  if (!host) return null;
-  return (
-    <span class="rhm">
-      <HostMark name={host} size={look.icon - 2} label />
-    </span>
-  );
-}
-
-/** The row's age, with the host's mark before it when the row names its host. */
-function RowAge({ t, look, when }: { t: Thread; look: RowLook; when: string }) {
+/** The row's age, with the host's mark before it when the row names its host. Omitted when both are empty so the title
+ *  uses the full row width without reserving dead space. */
+function RowAge({ host, look, when }: { host: string | undefined; look: RowLook; when: string }) {
+  if (!host && !when) return null;
   return (
     <span class="age">
-      <RowHostMark t={t} look={look} />
+      {host && (
+        <span class="rhm">
+          <HostMark name={host} size={look.icon - 2} label />
+        </span>
+      )}
       {when}
     </span>
   );
@@ -270,10 +265,12 @@ function hasChange(t: Thread): boolean {
   return !!(threadPrs(t).length || changeChip(t));
 }
 
-/** V0.ux-inbox-vocabulary-queue: unified inbox thread row shared by desktop and phone across all sections and Pinned.
- *  - `density="needs"` renders the two-line Your move layout (title, reason, chips, inline action slot).
- *  - `density="compact"` renders the one-line 32 px / 48 px layout (SPEC U16), with bold title + unread dot for unread
- *    Finished rows and an optional inline action slot (e.g. for pinned Your move threads). */
+/** V0.ux-inbox-vocabulary-queue, V0.compact-row-title-room: unified inbox thread row shared by desktop and phone across
+ *  all sections and Pinned.
+ *  - `density="needs"` renders the two-line Your move layout (two-line wrapping title, reason, chips, inline action slot).
+ *  - `density="compact"` renders the compact layout (SPEC U16): one-line full-width title + age on row 1, and a quiet
+ *    meta line on row 2 whenever metadata exists (rows with no metadata stay a single 32 px / 48 px line), with bold
+ *    title for unread Finished rows and an optional inline action slot (e.g. for pinned Your move threads). */
 export function ThreadRow({ t, now, look, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
   const st = t.attention.state;
   const isNeeds = density === "needs";
@@ -289,6 +286,7 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
   const byHost = useContext(ProfilesContext);
   const usual = usualProvider(t, useDirectory().projects, byHost, useContext(UsualContext));
   const provider = rowProvider(t, byHost, usual);
+  const host = rowHost(t, useHosts().hosts);
 
   if (isNeeds) {
     // V0.row-calm: the chip is left out when the state word already names that PR ("Merge #4170" over "#4170 ready").
@@ -302,7 +300,7 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
           </span>
         )}
         <RowHead t={t} look={look} />
-        <RowAge t={t} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
+        <RowAge host={host} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
         <span class="m ell">
           {guest && <GuestTag why={guest} />}
           {!said && (
@@ -349,8 +347,9 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
   const sw = wake && !!t.settledAt;
   const hasInline = !!(guest || pre || provider || detail || service);
   const hasMeta = !!(t.parent || alert || chips || hasInline);
+  const hasAge = !!(host || when);
   return (
-    <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${alert ? " has-lead" : ""}${hasMeta ? "" : " no-meta"}${extra}`}>
+    <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${alert ? " has-lead" : ""}${hasMeta ? "" : " no-meta"}${hasAge ? "" : " no-age"}${extra}`}>
       {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
       <RowHead t={t} look={look} />
       {hasMeta && (
@@ -381,7 +380,7 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
           )}
         </span>
       )}
-      <RowAge t={t} look={look} when={when} />
+      <RowAge host={host} look={look} when={when} />
     </div>
   );
 }
