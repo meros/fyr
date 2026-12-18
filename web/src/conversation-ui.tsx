@@ -26,6 +26,7 @@ import { NextSteps, ProseCommand, RunCardAt, RunCards } from "./runcard-ui.tsx";
 import { liveWaitRunKey } from "./failure-words.ts";
 import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests } from "./runcard.ts";
 import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchUpGone } from "./catch-up.ts";
+import { applyScrollLayout, captureBackfillAnchor, createScrollStick, resetScrollStick, syncStickOnScroll } from "./scroll-stick.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "./jumps.ts";
 import { type SendArgs } from "./composer.tsx";
 import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, QuietLine, CopyPre, ThreadIdContext } from "./tool-calls-ui.tsx";
@@ -99,7 +100,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
   const visibleCount = tail.id === threadId ? tail.count : TAIL_INITIAL;
   const startIdx = entries.length > visibleCount ? entries.length - visibleCount : 0;
   const visibleEntries = useMemo(() => (startIdx > 0 ? entries.slice(startIdx) : entries), [entries, startIdx]);
-  const prevScrollBottomRef = useRef<number | null>(null);
+  const scrollState = useRef(createScrollStick());
   useEffect(() => {
     if (startIdx <= 0) return;
     const isInitial = visibleCount === TAIL_INITIAL;
@@ -107,10 +108,12 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     const step = () => {
       raf = requestAnimationFrame(() => {
         raf = null;
+        if (startIdxRef.current <= 0) return;
         const el = ref.current;
-        if (el && !stick.current) prevScrollBottomRef.current = el.scrollHeight - el.scrollTop;
+        if (el) captureBackfillAnchor(scrollState.current, el);
         setTail((cur) => {
           const curCount = cur.id === threadId ? cur.count : TAIL_INITIAL;
+          if (curCount >= entries.length) return cur;
           const nextCount = curCount + TAIL_STEP >= entries.length ? Infinity : curCount + TAIL_STEP;
           return { id: threadId, count: nextCount };
         });
@@ -124,7 +127,6 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     };
   }, [startIdx, visibleCount, threadId, entries.length]);
   const ref = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
   // V0.scroll-to-bottom: away from the end, an arrow takes you back there (desktop and phone).
   const [away, setAway] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
@@ -187,8 +189,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     }
     const el = ref.current;
     if (!el) return;
-    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-    stick.current = atEnd;
+    const atEnd = syncStickOnScroll(scrollState.current, el);
     setAway(!atEnd);
     onAtEnd(atEnd);
     setMark((m) => (atEnd ? null : m ?? leftAt(itemsNow.current)));
@@ -202,7 +203,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     if (atEnd) return;
     // If the user scrolls upward while older entries are still deferred, mount the full conversation immediately.
     if (startIdxRef.current > 0 && el.scrollTop < 600) {
-      prevScrollBottomRef.current = el.scrollHeight - el.scrollTop;
+      captureBackfillAnchor(scrollState.current, el);
       setTail({ id: threadIdRef.current, count: Infinity });
     }
     const { placed, view } = measure(el, box!);
@@ -223,6 +224,13 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
       checkRaf.current = null;
       checkRef.current();
     });
+  };
+  // V0.catch-up-scroll-race: keep stick in sync with scroll events immediately so an already-queued
+  // tail-backfill rAF, ResizeObserver, or layout effect cannot yank scrollTop back to 1e9 before check() runs.
+  const onScroll = () => {
+    const el = ref.current;
+    if (el) syncStickOnScroll(scrollState.current, el);
+    scheduleCheck();
   };
   useEffect(
     () => () => {
@@ -253,7 +261,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     const s = key && placed.find((x) => x.key === key);
     if (!s) return;
     landed.current = s.key;
-    stick.current = false;
+    scrollState.current.stick = false;
     el.scrollTo({ top: Math.max(0, s.top - LAND), behavior: reducedMotion() ? "auto" : "smooth" });
     setHit(s.key);
     check(); // a stop already in view moves nothing, so no scroll event says where the next jump goes
@@ -269,7 +277,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     const key = cu?.from;
     const f = key ? el?.querySelector<HTMLElement>(`[data-ck="${CSS.escape(key)}"]`) : null;
     if (!el || !f || !key) return;
-    stick.current = false;
+    scrollState.current.stick = false;
     el.scrollTo({ top: Math.max(0, f.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - LAND), behavior: reducedMotion() ? "auto" : "smooth" });
     setHit(key);
     setGone("jumped");
@@ -298,14 +306,15 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
   const toEnd = () => {
     const el = ref.current;
     if (!el) return;
-    stick.current = true;
+    scrollState.current.stick = true;
     setAway(false);
     setMark(null);
     el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
   };
 
   useLayoutEffect(() => {
-    stick.current = true;
+    const state = scrollState.current;
+    resetScrollStick(state);
     setAway(false);
     setMark(null);
     setHit(null);
@@ -315,7 +324,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     landed.current = null;
     // V0.catch-up: leaving with the end in view is a look at everything there was.
     return () => {
-      if (stick.current) LEFT_AT.set(threadId, Date.now());
+      if (state.stick) LEFT_AT.set(threadId, Date.now());
     };
   }, [threadId]);
 
@@ -325,13 +334,9 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     if (!el) return;
     // V0.38: at the bottom, follow new content without reading the layout first (a read forces a
     // layout of the whole conversation on every update); away from the bottom, preserve scroll offset when backfilling.
-    if (stick.current) {
-      el.scrollTop = 1e9;
+    if (applyScrollLayout(scrollState.current, el)) {
       setAway(false);
       onAtEnd(true);
-    } else if (prevScrollBottomRef.current !== null) {
-      el.scrollTop = Math.max(0, el.scrollHeight - prevScrollBottomRef.current);
-      prevScrollBottomRef.current = null;
     }
   }, [all, threadId, followCards, startIdx]);
   /* eslint-enable react-hooks/exhaustive-deps */
@@ -341,11 +346,11 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (stick.current) {
+      if (scrollState.current.stick) {
         el.scrollTop = 1e9;
         return;
       }
-      check();
+      checkRef.current();
     });
     ro.observe(el);
     // The content grows after the first paint (late markdown, images, folded work): follow it while at the bottom.
@@ -369,7 +374,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     <ThreadIdContext.Provider value={threadId}>
     <HostContext.Provider value={host}>
     <RunCards.Provider value={cards ?? null}>
-    <div class="convo" data-thread={threadId} ref={ref} onScroll={scheduleCheck} onClick={onCodeCopy}>
+    <div class="convo" data-thread={threadId} ref={ref} onScroll={onScroll} onClick={onCodeCopy}>
       {cu && (
         <div class="cv-cu">
           <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onCard={() => jump({ kind: "needs", dir: 1 })} onClose={() => setGone("closed")} />
