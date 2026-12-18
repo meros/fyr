@@ -40,7 +40,7 @@ export interface NewThreadArgs {
 // ---- the one remembered-defaults record ----
 
 /** What this device used for its last new thread. */
-interface Remembered {
+export interface Remembered {
   /** "" for No project */
   projectId?: string;
   profile?: string;
@@ -157,7 +157,7 @@ export function initialForm(): NewThreadForm {
   return { projectId: null, made: null, picking: false, creating: null, draft: null, picked: "", profile: "", model: "", effortPick: "", note: "", text: "", title: "", liveView: false };
 }
 
-function groupFor(ctx: FormCtx, pr: Project | undefined, host: HostId | undefined): { group?: ProjectGroup; gp?: ProviderPolicy } {
+export function groupFor(ctx: FormCtx, pr: Project | undefined, host: HostId | undefined): { group?: ProjectGroup; gp?: ProviderPolicy } {
   if (!pr?.groupId) return {};
   const group = ctx.projectGroups?.find((g) => g.id === pr.groupId && !g.deletedAt);
   const h = host ?? pr.hostId;
