@@ -280,7 +280,7 @@ func fullTestThread() *Thread {
 		Feed: Feed{
 			Queue: []Notice{{
 				About: "change:c_1", What: "CI passed", Urgency: Wake, Key: "ci",
-				Subject: "CI", States: []string{"pending", "pass"}, Self: true, Budget: true, At: *testTimePtr(2),
+				Subject: "CI", States: []string{"pending", "pass"}, Self: true, Budget: true, Ephemeral: true, At: *testTimePtr(2),
 			}},
 			Told: map[string]time.Time{"ci": *testTimePtr(3)},
 			Said: map[string]Said{"ci": {State: "pass", At: *testTimePtr(4)}},

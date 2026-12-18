@@ -122,6 +122,10 @@ func (e *Engine) dropSlot(id string) bool {
 	delete(e.load.slotIdle, id)
 	delete(e.load.jobThawed, id)
 	exists := e.known(id) // V0.cold-threads-engine: a cold thread is not gone
+	dropNotice := false
+	if t := e.threads[id]; t != nil {
+		dropNotice = t.Feed.HasEphemeralSlot()
+	}
 	e.mu.Unlock()
 	if !exists {
 		return e.Slots.Release(id) // gone: its place in the queue goes too
@@ -131,6 +135,11 @@ func (e *Engine) dropSlot(id string) bool {
 	// its place kept) keeps that place; on 11 Dec the sweep took it with the
 	// admission, and nothing ever woke the thread.
 	gave := e.Slots.Take(id)
+	if gave && dropNotice {
+		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotReleased, Thread: id}); err != nil {
+			log.Printf("slot released %s: %v", id, err)
+		}
+	}
 	e.Slots.Fill()
 	e.syncSlotQueue()
 	return gave

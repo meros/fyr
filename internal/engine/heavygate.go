@@ -467,7 +467,16 @@ func (e *Engine) HeavyDone(thread, toolUse string) {
 	}
 	e.mu.Lock()
 	delete(e.load.slotIdle, thread)
+	dropMem := false
+	if t := e.threads[thread]; t != nil {
+		dropMem = t.Feed.HasSlotMemory()
+	}
 	e.mu.Unlock()
+	if dropMem {
+		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotReleased, Thread: thread, Args: core.SlotReleasedArgs{MemoryOnly: true}}); err != nil {
+			log.Printf("slot released %s: %v", thread, err)
+		}
+	}
 	e.Slots.Fill()
 	e.syncSlotQueue()
 	e.checkSlotQueueInvariant() // V0.thread-invariants

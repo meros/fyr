@@ -163,7 +163,7 @@ func slotNotices(r Reduced) []Notice {
 			continue
 		}
 		if d["resumed"] == true && d["work"] == true {
-			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: "Your heavy work runs again: Fyr thawed it." + frozenFor(d)})
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, Ephemeral: true, What: "Your heavy work runs again: Fyr thawed it." + frozenFor(d)})
 			continue
 		}
 		if why, ok := d["paused"].(string); ok {
@@ -171,7 +171,7 @@ func slotNotices(r Reduced) []Notice {
 			continue
 		}
 		if d["resumed"] == true {
-			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: "Your heavy job runs again: Fyr thawed it." + frozenFor(d)})
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, Ephemeral: true, What: "Your heavy job runs again: Fyr thawed it." + frozenFor(d)})
 			continue
 		}
 		if class, ok := d["over"].(string); ok {
@@ -182,7 +182,7 @@ func slotNotices(r Reduced) []Notice {
 		}
 		if why, ok := d["memory"].(string); ok {
 			grew, _ := d["grew"].(uint64)
-			out = append(out, Notice{About: "thread", Key: "slot.memory", Urgency: Next, What: fmt.Sprintf("Memory is short on this host (%s); your job grew %.1f GB since its slot was granted, the most of the running jobs. New heavy jobs wait until memory recovers; nothing is stopped. If you can, finish or shrink the job.", why, float64(grew)/1e9)})
+			out = append(out, Notice{About: "thread", Key: "slot.memory", Urgency: Next, Ephemeral: true, What: fmt.Sprintf("Memory is short on this host (%s); your job grew %.1f GB since its slot was granted, the most of the running jobs. New heavy jobs wait until memory recovers; nothing is stopped. If you can, finish or shrink the job.", why, float64(grew)/1e9)})
 			continue
 		}
 		if class, ok := d["cancelled"].(string); ok { // V0.heavy-queue: the owner's Cancel

@@ -58,8 +58,11 @@ type Notice struct {
 	Self bool `json:"self,omitempty"`
 	// Budget: an observer's or a Rule's wake, which counts against the
 	// thread's wake budget (V0.95 (3)).
-	Budget bool      `json:"budget,omitempty"`
-	At     time.Time `json:"at"`
+	Budget bool `json:"budget,omitempty"`
+	// Ephemeral: a job-scoped Next notice (slot.memory or thawed slot.pause)
+	// dropped when the job or turn ends (V0.ephemeral-slot-notices).
+	Ephemeral bool      `json:"ephemeral,omitempty"`
+	At        time.Time `json:"at"`
 	// said is the dedupe key (change, field, head) of a fact notice, and
 	// state what it says (V0.95 (2)); set by the rule, never stored.
 	said, state string
@@ -184,7 +187,7 @@ func (f *Feed) Enqueue(n Notice) {
 			}
 			q.render()
 		} else {
-			q.What, q.Subject, q.States, q.About = n.What, n.Subject, n.States, n.About
+			q.What, q.Subject, q.States, q.About, q.Ephemeral = n.What, n.Subject, n.States, n.About, n.Ephemeral
 		}
 		return
 	}
@@ -209,6 +212,51 @@ func (f *Feed) take(match func(Notice) bool) []Notice {
 	}
 	f.Queue = keep
 	return out
+}
+
+// ephemeralSlotNotice reports a job-scoped Next notice that loses its meaning
+// once the job or turn is over (V0.ephemeral-slot-notices): a live
+// memory-pressure warning (slot.memory) or a thaw notice (slot.pause with
+// resumed), never a wake, kill, OOM, or retry notice.
+func ephemeralSlotNotice(n Notice) bool {
+	if n.Urgency != Next {
+		return false
+	}
+	if n.Ephemeral {
+		return true
+	}
+	return n.Key == "slot.memory" || (n.Key == "slot.pause" && strings.Contains(n.What, "runs again: Fyr thawed it."))
+}
+
+// slotMemoryNotice reports a live memory-pressure warning (slot.memory).
+func slotMemoryNotice(n Notice) bool {
+	return n.Urgency == Next && n.Key == "slot.memory"
+}
+
+// HasEphemeralSlot reports whether the queue holds an ephemeral slot notice.
+func (f *Feed) HasEphemeralSlot() bool {
+	return slices.ContainsFunc(f.Queue, ephemeralSlotNotice)
+}
+
+// HasSlotMemory reports whether the queue holds a slot.memory notice.
+func (f *Feed) HasSlotMemory() bool {
+	return slices.ContainsFunc(f.Queue, slotMemoryNotice)
+}
+
+// dropEphemeralSlot removes stale ephemeral slot notices from the queue.
+func (f *Feed) dropEphemeralSlot() {
+	if !f.HasEphemeralSlot() {
+		return
+	}
+	f.take(ephemeralSlotNotice)
+}
+
+// dropSlotMemory removes a stale slot.memory notice from the queue.
+func (f *Feed) dropSlotMemory() {
+	if !f.HasSlotMemory() {
+		return
+	}
+	f.take(slotMemoryNotice)
 }
 
 // remember records the delivery time of each key during a run: the
