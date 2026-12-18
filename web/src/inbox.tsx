@@ -9,7 +9,9 @@ import type { FilterView } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
-import { DESKTOP_LOOK, ThreadRow, type RowDensity } from "./row-ui.tsx";
+import { DESKTOP_LOOK, ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
+import { useApi } from "./api-context.ts";
+import type { Api } from "./api/contract.ts";
 import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { type Guest, type GuestWhy } from "./selection.ts";
@@ -57,7 +59,7 @@ interface RailProps {
   update?: ComponentChildren;
 }
 
-export function Rail(p: RailProps) {
+export const Rail = memo(function Rail(p: RailProps) {
   // Decision 0031 2.6: the connection is this browser's link to Fyr, the same words through every front; which front it
   // is goes in Settings → This device only.
   const title = connWords(p.conn);
@@ -126,7 +128,7 @@ export function Rail(p: RailProps) {
       )}
     </nav>
   );
-}
+});
 
 export { SECTION_LIMIT } from "./inbox-sections.ts";
 export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
@@ -134,6 +136,7 @@ export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
 interface RowProps {
   t: Thread;
   now: number;
+  api: Pick<Api, "load">;
   density: RowDensity;
   sel: boolean;
   picked: boolean;
@@ -145,9 +148,20 @@ function rowAttrs({ t, sel, onOpen }: Pick<RowProps, "t" | "sel" | "onOpen">) {
   return { "data-id": t.id, "data-mk": `row:${t.id}`, "data-sec": t.attention.section, onClick: () => onOpen(t.id), role: "option", "aria-selected": sel };
 }
 
-const DeskRow = memo(function DeskRow(p: RowProps) {
-  return <ThreadRow t={p.t} now={p.now} look={DESKTOP_LOOK} density={p.density} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
-});
+const DeskRow = memo(
+  function DeskRow(p: RowProps) {
+    return <ThreadRow t={p.t} now={p.now} look={DESKTOP_LOOK} density={p.density} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
+  },
+  (a, b) =>
+    a.t === b.t &&
+    a.density === b.density &&
+    a.sel === b.sel &&
+    a.picked === b.picked &&
+    a.guest === b.guest &&
+    a.onOpen === b.onOpen &&
+    a.api === b.api &&
+    rowClockEqual(a.t, a.density, a.now, b.now, a.api),
+);
 
 const PLUS = (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -199,6 +213,7 @@ interface InboxProps {
 }
 
 export function Inbox(p: InboxProps) {
+  const api = useApi();
   const ai = useAiSearch(p.query, p.searchable);
   const why = (t: Thread) => (p.guest?.id === t.id ? p.guest.why : undefined);
   const onOpen = useLatest(p.onClick);
@@ -258,7 +273,7 @@ export function Inbox(p: InboxProps) {
                 attrs={{ ...rowAttrs({ t, sel: p.selected === t.id, onOpen }), ref: a.attrs.ref }}
               />
             ) : (
-              <DeskRow key={t.id} t={t} now={p.now} density={density} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
+              <DeskRow key={t.id} t={t} now={p.now} api={api} density={density} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
             )
           }
         />

@@ -174,9 +174,14 @@ const needsCounted = new WeakMap<Record<string, Thread>, number>();
 export function needsCount(threads: Record<string, Thread>): number {
   const had = needsCounted.get(threads);
   if (had !== undefined) return had;
-  const items: { change: Change; thread: Thread }[] = [];
-  for (const t of Object.values(threads)) if (!t.archivedAt) for (const c of needsOf(t)) items.push({ change: c, thread: t });
-  const n = once(items).length;
+  let items: { change: Change; thread: Thread }[] | null = null;
+  for (const id in threads) {
+    const t = threads[id];
+    if (t.archivedAt || !t.changes.length) continue;
+    const ns = needsOf(t);
+    for (let i = 0; i < ns.length; i++) (items ??= []).push({ change: ns[i], thread: t });
+  }
+  const n = items ? once(items).length : 0;
   needsCounted.set(threads, n);
   return n;
 }

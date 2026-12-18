@@ -388,11 +388,19 @@ export function SlideMark({ at, under }: { at: string; under?: boolean }) {
       if (on) ro.current?.observe(on);
       seen.current = on;
     }
-    m.style.opacity = on ? "1" : "0";
-    if (!on) return;
-    m.style.width = `${on.offsetWidth}px`;
-    m.style.height = `${under ? 2 : on.offsetHeight}px`;
-    m.style.translate = `${on.offsetLeft}px ${on.offsetTop + (under ? on.offsetHeight - 2 : 0)}px`;
+    if (!on) {
+      m.style.opacity = "0";
+      return;
+    }
+    // Read layout metrics before writing styles so we do not force an extra style/layout flush.
+    const w = on.offsetWidth;
+    const h = on.offsetHeight;
+    const l = on.offsetLeft;
+    const t = on.offsetTop;
+    m.style.opacity = "1";
+    m.style.width = `${w}px`;
+    m.style.height = `${under ? 2 : h}px`;
+    m.style.translate = `${l}px ${t + (under ? h - 2 : 0)}px`;
   };
   /* eslint-disable react-hooks/exhaustive-deps -- places the mark when the choice (at) changes, never on an ordinary render; place reads only refs and under, so the first one, kept by the ResizeObserver, acts the same */
   useLayoutEffect(() => {

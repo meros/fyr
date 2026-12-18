@@ -82,11 +82,11 @@
 .cpy.msgcp:hover{background:var(--sunken);color:var(--ink)}
 /* V0.187: an entry clips what leaves its box (content-visibility below), so the strip Copy hangs in is the entry's own
    padding, given back as a negative margin: the space between entries stays. Above the next entry while hovered. */
-.cv:has(>.msgw>.msgcp){padding-bottom:24px;margin-bottom:-24px}
-.cv:has(>.msgw>.msgcp):hover{position:relative;z-index:1}
+.cv.has-cp{padding-bottom:24px;margin-bottom:-24px}
+.cv.has-cp:hover{position:relative;z-index:1}
 .cpy:hover{color:var(--ink);border-color:var(--line-strong)}
 /* No hover on a touch screen: Copy stays visible, in the flow under the message. */
-@media (hover:none){.cpy{opacity:.7}.msgw>.msgcp{position:static;display:block;margin:4px 0 0 auto}.cv:has(>.msgw>.msgcp){padding-bottom:0;margin-bottom:0}}
+@media (hover:none){.cpy{opacity:.7}.msgw>.msgcp{position:static;display:block;margin:4px 0 0 auto}.cv.has-cp{padding-bottom:0;margin-bottom:0}}
 .md .codeb pre{padding-right:56px}
 
 /* SPEC 0.5 V0.36: dismiss a merged PR from its chip */

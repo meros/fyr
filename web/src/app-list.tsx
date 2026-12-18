@@ -71,11 +71,23 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // Keep the mark visible: when it changes, moves to another section or the pinned block, or is drawn again.
+  // Deferred to rAF and skipped when already inside the viewport so clicking a visible row never forces a sync layout.
   const selPlace = sel && listed[sel] ? `${placeOf(rows, sel)?.section ?? sectionOf(listed[sel])}:${isPinned(listed[sel])}:${order.includes(sel)}:${guest?.why ?? ""}` : "";
   useEffect(() => {
     if (!sel) return;
     const id = CSS.escape(sel);
-    document.querySelector(`.list [data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+    const raf = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`.list [data-id="${id}"]`);
+      if (!el) return;
+      const list = el.closest<HTMLElement>(".list");
+      if (list) {
+        const er = el.getBoundingClientRect();
+        const lr = list.getBoundingClientRect();
+        if (er.top >= lr.top && er.bottom <= lr.bottom) return;
+      }
+      el.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(raf);
   }, [sel, selPlace, listOn]);
 
   const send = async (args: SendArgs): Promise<boolean> => (openId ? cmds.send(openId, args) : false);

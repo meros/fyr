@@ -1,7 +1,8 @@
 // What belongs to the hosts and this device: reloading each host's profiles, the install and push controls, and the
 // Settings screen both fronts draw (settingsFor). A hook of the App in app.tsx; it takes and returns plain objects.
 
-import { useRef } from "preact/hooks";
+import { useMemo, useRef } from "preact/hooks";
+import { useLatest } from "./latest.ts";
 import {
   setProfiles,
 } from "./store.ts";
@@ -27,15 +28,13 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
     }
   };
   // V0.119: the rail's bell opens Settings at This device (the Notifications dialog is gone).
-  const pwaControls = (
-    <PwaControls
-      push={pushSt}
-      pushReason={pushReason}
-      showUnsupported={env.ios && !env.standalone}
-      canInstall={canInstall && !isStandalone()}
-      onBell={() => openSettings({ page: "device" })}
-      onInstall={() => void promptInstall().then((ok) => ok && setCanInstall(false))}
-    />
+  const onBell = useLatest(() => openSettings({ page: "device" }));
+  const onInstall = useLatest(() => void promptInstall().then((ok) => ok && setCanInstall(false)));
+  const showInstall = canInstall && !isStandalone();
+  const showUnsupported = env.ios && !env.standalone;
+  const pwaControls = useMemo(
+    () => <PwaControls push={pushSt} pushReason={pushReason} showUnsupported={showUnsupported} canInstall={showInstall} onBell={onBell} onInstall={onInstall} />,
+    [pushSt, pushReason, showUnsupported, showInstall, onBell, onInstall],
   );
   /** V0.119: This device, in Settings on the desktop and the phone. */
   const settingsDevice: SettingsDevice = {

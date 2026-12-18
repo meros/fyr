@@ -121,6 +121,53 @@ export function useLoad(): HostLoad[] {
   return l;
 }
 
+/** Subscribe to a derived slice of the shared host load, re-rendering only when `eq(prev, next)` is false.
+ *  Prevents every inbox row from re-rendering on every 5 s load poll when its own load/queue/undeclared state is unchanged. */
+export function useLoadSelector<T>(select: (l: HostLoad[]) => T, eq: (a: T, b: T) => boolean): T {
+  const api = useApi();
+  const st = loadStateOf(api);
+  const selRef = useRef(select);
+  selRef.current = select;
+  const eqRef = useRef(eq);
+  eqRef.current = eq;
+  const [val, setVal] = useState<T>(() => select(st.feed.current()));
+  const valRef = useRef(val);
+  valRef.current = val;
+  // Synchronously reconcile when the caller's selector inputs (e.g. thread id) changed on render.
+  const latest = select(st.feed.current());
+  if (!eq(valRef.current, latest)) {
+    valRef.current = latest;
+    setVal(latest);
+  }
+  useEffect(() => {
+    const onFeed = (list: HostLoad[]) => {
+      const next = selRef.current(list);
+      if (!eqRef.current(valRef.current, next)) {
+        valRef.current = next;
+        setVal(next);
+      }
+    };
+    const off = st.feed.subscribe(onFeed);
+    const { onVisible, tick } = st;
+    if (st.feed.size() === 1) {
+      if (Date.now() - st.lastAt > POLL_MS / 2) void st.poll();
+      st.timer = setInterval(tick, POLL_MS);
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("focus", onVisible);
+    }
+    return () => {
+      off();
+      if (st.feed.size() === 0) {
+        clearInterval(st.timer);
+        st.timer = undefined;
+        document.removeEventListener("visibilitychange", onVisible);
+        window.removeEventListener("focus", onVisible);
+      }
+    };
+  }, [st]);
+  return valRef.current;
+}
+
 /** V0.167: what the two meters are; the foot of every host's card. */
 const METERS_LEGEND = "ld: the load as a share of the cores · job: heavy jobs' use of their budget";
 
@@ -495,13 +542,84 @@ export function ThreadUseChip({ u, working, bar }: { u: ThreadUse; working: bool
   );
 }
 
-/** A row's load in one subscription: CPU/memory use, running services, and its entry in the host's unified heavy-job
- *  queue (legacy slots are normalized into `h.queue` at decode in host-load.ts). */
-export function useRowLoad(id: string): { use: ThreadUse | null; service: string | null; heavy: HeavyEntry | null } {
-  const l = useLoad();
-  // V0.heavy-queue, V0.ux-inbox-vocabulary-queue: one queue model; undeclared work keeps its own words (RowUndeclared).
-  const e = threadEntry(l, id)?.entry ?? null;
-  return { use: threadUse(l, id), service: threadService(l, id), heavy: e && e.state !== "unadmitted" ? e : null };
+export interface RowLoadSlice {
+  use: ThreadUse | null;
+  service: string | null;
+  heavy: HeavyEntry | null;
+}
+
+const EMPTY_ROW_LOAD: RowLoadSlice = Object.freeze({ use: null, service: null, heavy: null });
+const rowLoadIndexCache = new WeakMap<HostLoad[], Map<string, RowLoadSlice>>();
+
+function rowLoadIndex(list: HostLoad[]): Map<string, RowLoadSlice> {
+  let map = rowLoadIndexCache.get(list);
+  if (map) return map;
+  map = new Map<string, RowLoadSlice>();
+  const ids = new Set<string>();
+  for (let i = 0; i < list.length; i++) {
+    const h = list[i];
+    if (h.threads) for (let j = 0; j < h.threads.length; j++) ids.add(h.threads[j].id);
+    if (h.queue) for (let j = 0; j < h.queue.length; j++) if (h.queue[j].thread) ids.add(h.queue[j].thread!);
+  }
+  for (const id of ids) {
+    const e = threadEntry(list, id)?.entry ?? null;
+    const use = threadUse(list, id);
+    const service = threadService(list, id);
+    const heavy = e && e.state !== "unadmitted" ? e : null;
+    if (use || service || heavy) map.set(id, { use, service, heavy });
+  }
+  rowLoadIndexCache.set(list, map);
+  return map;
+}
+
+function sameUse(a: ThreadUse | null, b: ThreadUse | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.cpu === b.cpu && a.cpuFull === b.cpuFull && a.level === b.level && a.share === b.share && a.mem === b.mem && a.memFull === b.memFull;
+}
+
+function sameHeavy(a: HeavyEntry | null, b: HeavyEntry | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.thread === b.thread &&
+    a.state === b.state &&
+    a.class === b.class &&
+    a.command === b.command &&
+    a.why === b.why &&
+    a.place === b.place &&
+    a.since === b.since &&
+    a.wallSec === b.wallSec &&
+    a.waitSec === b.waitSec &&
+    a.mem === b.mem &&
+    a.front === b.front &&
+    a.inCall === b.inCall &&
+    a.priority === b.priority &&
+    a.late === b.late
+  );
+}
+
+function sameRowLoad(a: RowLoadSlice, b: RowLoadSlice): boolean {
+  return a === b || (a.service === b.service && sameUse(a.use, b.use) && sameHeavy(a.heavy, b.heavy));
+}
+
+/** True when `id` currently has an active heavy-job or undeclared status in the latest load snapshot (whose elapsed text
+ *  depends on `now` on 15 s ticks). Used by memoized inbox rows so quiet rows never re-render on ticks. */
+export function rowHasTimedLoad(api: Pick<Api, "load">, id: string): boolean {
+  const list = LOAD_STATES.get(api)?.feed.current();
+  if (!list || !list.length) return false;
+  if (rowLoadIndex(list).get(id)?.heavy) return true;
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i].slots?.undeclared;
+    if (u?.length && u.some((x) => x.thread === id)) return true;
+  }
+  return false;
+}
+
+/** A row's load in one selector subscription: CPU/memory use, running services, and its entry in the host's unified
+ *  heavy-job queue. Only re-renders this row when its own slice changes. */
+export function useRowLoad(id: string): RowLoadSlice {
+  return useLoadSelector((l) => (l.length ? (rowLoadIndex(l).get(id) ?? EMPTY_ROW_LOAD) : EMPTY_ROW_LOAD), sameRowLoad);
 }
 
 /** V0.services-not-jobs: the thread's running services ("service · 3.2 GB") after the rest of its line; nothing when it

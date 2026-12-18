@@ -39,12 +39,14 @@ import { FILTER_KEY, findProject } from "./projects.ts";
 import { HIDDEN_KEY, applyHidden, hiddenCount, decodeHidden, NOTHING_HIDDEN, type Hidden } from "./hidden.ts";
 import { applyArchived, inboxThreads } from "./archived.ts";
 import { HOSTS_OFF_KEY, activeFilters, applyFilters, clickHost, filterEmpty, hostKey, type FilterSel } from "./filters.ts";
-import { admitThread, hideQuiet, isQuiet, nextQuietEnd, reachable } from "./quiet.ts";
+import { admitThread, isQuiet, nextQuietEnd, reachable } from "./quiet.ts";
 import { initialEntries, type Nav } from "./nav.ts";
 import { HOME_ROUTE, parseRoute, type AppRoute } from "./route.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
 import { PHONE_UNDO_MS } from "./mobile.ts";
 import { threadOpened } from "./flush-pace.ts";
+
+const EMPTY_THREADS: Thread[] = [];
 
 export function useAppState() {
   // #41: every component reaches the host through ApiContext; a test can provide a fake Api.
@@ -195,29 +197,32 @@ export function useAppState() {
   // What search and the filter may reach: no quiet threads (V0.114).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it
   const searchable = useMemo(() => reachable(filtered, Date.now() + store.clockOffset), [filtered, quietClock, store.clockOffset]);
-  // V0.ai-search: what AI search reads, in the list's order.
+  // V0.ai-search: what AI search reads, in the list's order. Built only while searching (or on the phone's Search screen)
+  // so idle SSE flushes never pay for a second full sort of every thread.
+  const searchNeeded = !!query.trim() || (phone && nav.screen.name === "search");
   const searchList = useMemo(() => {
+    if (!searchNeeded) return EMPTY_THREADS;
     const sec = sections(searchable);
     return SECTIONS.flatMap((s) => sec[s.key]);
-  }, [searchable]);
+  }, [searchable, searchNeeded]);
   // V0.114: search hits the lock leaves out, so the search says why.
   const quietHits = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return 0;
-    return Object.values(filtered).filter((t) => !searchable[t.id] && matchesQuery(t, q)).length;
+    if (!q || filtered === searchable) return 0;
+    let n = 0;
+    for (const id in filtered) if (!searchable[id] && matchesQuery(filtered[id], q)) n++;
+    return n;
   }, [filtered, searchable, query]);
-  /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const base = hideQuiet(searchable, filterOn || !!q, Date.now() + store.clockOffset);
-    if (!q) return base;
+    if (!q) return searchable;
     const out: Record<string, Thread> = {};
-    for (const t of Object.values(base)) {
+    for (const id in searchable) {
+      const t = searchable[id];
       if (matchesQuery(t, q)) out[t.id] = t;
     }
     return out;
-  }, [searchable, filterOn, query, quietClock, store.clockOffset]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  }, [searchable, query]);
   const queue = useSlotQueue(); // V0.137
   // V0.queue-in-moving: the queued threads are in Moving; a new Set only when who is queued changes, not on each poll
   const queuedKey = [...queuedIds(queue)].sort().join(" ");
@@ -238,9 +243,9 @@ export function useAppState() {
       setProject: setProjectFilter,
       clear: () => (setHostsOff([]), setProjectFilter(null)),
       // V0.114: a locked quiet project shows its gate instead.
-      empty: locked ? null : filterEmpty(hideQuiet(searchable, filterOn, Date.now() + store.clockOffset), filterSel, sectionOpen),
+      empty: locked ? null : filterEmpty(searchable, filterSel, sectionOpen),
     };
-  }, [store.threads, store.projects, store.hostList, filterSel, sectionOpen, searchable, filterOn, quietClock, store.clockOffset]);
+  }, [store.threads, store.projects, store.hostList, filterSel, sectionOpen, searchable, quietClock, store.clockOffset]);
   /* eslint-enable react-hooks/exhaustive-deps */
   const limits = useMemo(() => {
     const l: Partial<Record<SectionKey, number>> = {};

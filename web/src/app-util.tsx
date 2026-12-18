@@ -39,6 +39,9 @@ export function usePhone(): boolean {
     };
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
+  useEffect(() => {
+    if (typeof document !== "undefined") document.documentElement.classList.toggle("is-phone", phone);
+  }, [phone]);
   return phone;
 }
 

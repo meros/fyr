@@ -5,6 +5,7 @@ import type { AnswerMove } from "./arrived.ts";
 import { PIN_ICON } from "./row-ui.tsx";
 import { useApi } from "./api-context.ts";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLatest } from "./latest.ts";
 import { SlideMark } from "./motion-ui.tsx";
 import { BusyCommandsContext, isCommandBusy } from "./commands.ts";
 import { stepTabIndex } from "./host-tabs.ts";
@@ -273,23 +274,37 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
   const viewAction = useViewAction(run, t.cwd);
   const prList = prs ?? threadPrs(t);
   const currentPr = activePr ?? pickPr(prList, undefined, t.pr?.url);
+  const runLatest = useLatest(run);
+  const sendLatest = useLatest(send);
+  const onAtEndLatest = useLatest(onAtEnd);
+  const onEarlierLatest = useLatest(onEarlier ?? (() => undefined));
+  const hasEarlier = !!onEarlier;
+  const stableOnEarlier = useMemo(() => (hasEarlier ? () => onEarlierLatest() : undefined), [hasEarlier, onEarlierLatest]);
+  const outKey = `${t.outbox.map((o) => o.id).join(",")}|${(t.held ?? []).map((h) => h.id).join(",")}`;
+  const outbox = useMemo(() => [...t.outbox.map((o) => o.id), ...(t.held ?? []).map((h) => h.id)], [outKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reads = t.conduct.reads;
+  const delivery = useMemo(() => ({ cancel: async (messageId: string) => runLatest("thread.cancelMessage", { messageId }), resend: sendLatest, reads }), [runLatest, sendLatest, reads]);
+  const cards = useMemo(() => ({ t, onRun: runLatest }), [t, runLatest]);
+  const strip = useMemo(() => <Filmstrip cards={previews} threadRef={t.id} phone={phone} />, [previews, t.id, phone]);
+  // Conversation only shows CatchUpBlock's "N min ago" label, which changes once per minute, not every 15 s tick.
+  const nowMinute = Math.floor(now / 60_000) * 60_000;
   return (
     <>
       {tab === "view" && <LiveViewPanel t={t} now={now} onPress={(text) => send({ text, from: "view" })} onAction={viewAction} />}
       {tab === "conv" && (
         <Conversation
-          strip={<Filmstrip cards={previews} threadRef={t.id} phone={phone} />}
+          strip={strip}
           // V0.quota-account-out: a kept message is unread too, not read
-          outbox={[...t.outbox.map((o) => o.id), ...(t.held ?? []).map((h) => h.id)]}
+          outbox={outbox}
           events={events}
-          now={now}
-          onAtEnd={onAtEnd}
+          now={nowMinute}
+          onAtEnd={onAtEndLatest}
           threadId={t.id}
-          onEarlier={onEarlier}
+          onEarlier={stableOnEarlier}
           cwd={t.cwd}
           host={t.hostId}
-          delivery={{ cancel: async (messageId) => run("thread.cancelMessage", { messageId }), resend: send, reads: t.conduct.reads }}
-          cards={{ t, onRun: run }}
+          delivery={delivery}
+          cards={cards}
         />
       )}
       {tab === "changes" && (

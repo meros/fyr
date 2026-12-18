@@ -10,7 +10,7 @@
 import { shortID, type HostInfo } from "./hosts.ts";
 import { shortHostNames } from "./host-load.ts";
 import { findProject, matchProjects, projectOf } from "./projects.ts";
-import { hideQuiet, isQuiet, reachable } from "./quiet.ts";
+import { isQuiet } from "./quiet.ts";
 import { isOpen, sectionOf, type SectionKey } from "./store.ts";
 import type { Project, Thread } from "./types.ts";
 
@@ -96,10 +96,6 @@ function threadHostKey(t: Pick<Thread, "hostId">): string {
   return t.hostId;
 }
 
-function hostOk(t: Thread, off: readonly string[]): boolean {
-  return !off.length || !off.includes(threadHostKey(t));
-}
-
 function projectOk(t: Thread, project: string | null, projects: Project[]): boolean {
   return !project || projectOf(t, projects)?.id === project;
 }
@@ -113,8 +109,12 @@ export function liveProject(sel: FilterSel, projects: Project[]): string | null 
 export function applyFilters(threads: Record<string, Thread>, sel: FilterSel, projects: Project[]): Record<string, Thread> {
   const project = liveProject(sel, projects);
   if (!sel.hostsOff.length && !project) return threads;
+  const off = sel.hostsOff.length ? new Set(sel.hostsOff) : null;
   const out: Record<string, Thread> = {};
-  for (const t of Object.values(threads)) if (hostOk(t, sel.hostsOff) && projectOk(t, project, projects)) out[t.id] = t;
+  for (const id in threads) {
+    const t = threads[id];
+    if ((!off || !off.has(threadHostKey(t))) && projectOk(t, project, projects)) out[t.id] = t;
+  }
   return out;
 }
 
@@ -131,41 +131,39 @@ interface FilterInput {
 /** The chips to show, group by group; a group with nothing to show is empty. */
 export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: ProjectChip[] } {
   const project = liveProject(o.sel, o.projects);
-  // V0.114: no quiet threads (V0.quiet-lift: a lifted project is not quiet). For the project chips that is enough; for
-  // the others a quiet thread counts only when its project is picked, as the inbox shows it.
-  const reach = reachable(o.threads, o.now);
-  const shown = hideQuiet(reach, !!project, o.now);
+  const off = o.sel.hostsOff.length ? new Set(o.sel.hostsOff) : null;
 
-  // Row 1 counts every host's threads in view, whatever the project filter: the rows are separate, and row 1 comes first.
+  // V0.114: quiet threads do not count in either row; count hosts and projects in a single pass over in-view threads.
   const perHost = new Map<string, number>();
   const nameOf = new Map<string, string>();
-  for (const t of Object.values(shown)) {
-    if (!inView(t, o.open)) continue;
-    const k = threadHostKey(t);
-    perHost.set(k, (perHost.get(k) ?? 0) + 1);
-    nameOf.set(k, threadHost(t));
-  }
-  // Row 2 counts only the threads on the hosts that are on.
   const perProject = new Map<string, number>();
   const waits = new Set<string>();
-  for (const t of Object.values(reach)) {
-    if (!inView(t, o.open) || !hostOk(t, o.sel.hostsOff)) continue;
-    const id = projectOf(t, o.projects)?.id;
-    if (id) perProject.set(id, (perProject.get(id) ?? 0) + 1);
-    if (id && t.attention.section === "needs") waits.add(id);
+  for (const id in o.threads) {
+    const t = o.threads[id];
+    if (isQuiet(t, o.now) || !inView(t, o.open)) continue;
+    const k = threadHostKey(t);
+    perHost.set(k, (perHost.get(k) ?? 0) + 1);
+    if (!nameOf.has(k)) nameOf.set(k, threadHost(t));
+    if (!off || !off.has(k)) {
+      const pid = projectOf(t, o.projects)?.id;
+      if (pid) {
+        perProject.set(pid, (perProject.get(pid) ?? 0) + 1);
+        if (t.attention.section === "needs") waits.add(pid);
+      }
+    }
   }
 
   // Hosts in the owner's order; a host the front does not list (yet, or any more) after them, by name. A host that is
   // off stays, as a selected value does.
-  const off = new Set(o.sel.hostsOff);
+  const offSet = off ?? new Set<string>();
   const listed = new Set(o.hosts.map(hostKey));
-  const extra = [...new Set([...perHost.keys(), ...off])]
+  const extra = [...new Set([...perHost.keys(), ...offSet])]
     .filter((k) => !listed.has(k))
     // A host turned off that the front no longer lists and that has no thread in view: only its id is left; it says so.
     .map((key) => ({ key, name: nameOf.get(key) ?? (/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(key) ? `id ${shortID(key)}` : key), info: undefined as HostInfo | undefined }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const shownHosts = [...o.hosts.map((h) => ({ key: hostKey(h), name: h.name, info: h as HostInfo | undefined })), ...extra]
-    .map((h) => ({ ...h, n: perHost.get(h.key) ?? 0, on: !off.has(h.key) }))
+    .map((h) => ({ ...h, n: perHost.get(h.key) ?? 0, on: !offSet.has(h.key) }))
     .filter((h) => h.n > 0 || !h.on);
   const short = shortHostNames(shownHosts.map((h) => h.name));
   const onCount = shownHosts.filter((h) => h.on).length;

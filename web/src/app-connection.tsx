@@ -18,6 +18,7 @@ import {
   CONN_GRACE_MS,
   stateForCache,
   upsertThread,
+  upsertThreads,
   upsertProject,
   setHosts,
   setProjectOrder,
@@ -46,11 +47,14 @@ import { PHONE_QUERY } from "./motion-ui.tsx";
 import { recordRoute } from "./desk-history.ts";
 import { HOME_ROUTE } from "./route.ts";
 import { workCount } from "./markdown.ts";
+import type { ThreadDTO } from "./types.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
 export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "route" | "setRoute" | "setLastOpen" | "setZone" | "modalStack" | "setTracker" | "theme" | "skin" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "openThreadId"> & Pick<ReturnType<typeof useNavHistory>, "navReplace">) {
   const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, route, setRoute, setLastOpen, setZone, modalStack, setTracker, theme, skin, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, openThreadId, navReplace } = c;
+  const openThreadIdRef = useRef(openThreadId);
+  openThreadIdRef.current = openThreadId;
   // ---- connection ----
   useEffect(() => {
     applyTheme(theme);
@@ -88,12 +92,16 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       }
     };
     document.addEventListener("visibilitychange", onVisible);
-    // V0.38: stream messages are applied together, once per frame, so a burst of updates is one render, not one per
-    // message. V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), every AWAY_FLUSH_MS (V0.idle-cpu-away: 5 s):
-    // each update redraws lists over every thread, and a busy host sends several a second to a window nobody reads.
-    // V0.fast-thread-switch: a thread that just opened paints first (flush-pace.ts).
-    let queue: ((s: Store) => Store)[] = [];
-    let scheduled = false;
+    // V0.38: stream messages are applied together so a burst of updates is one render, not one per message.
+    // Urgent updates (live events, updates to the open thread, needs transitions, connection/project/host changes) flush
+    // on the next animation frame (60 fps); background updates to non-open inbox threads coalesce over BG_FLUSH_MS
+    // (180 ms, and yield briefly after a thread opens) so high-rate background traffic never starves thread switches or typing.
+    // V0.idle-cpu: while the owner is away (the page hidden or its window without the focus), every AWAY_FLUSH_MS (5 s).
+    const BG_FLUSH_MS = 180;
+    const OPEN_YIELD_MS = 250;
+    type QueueItem = { kind: "fn"; fn: (s: Store) => Store } | { kind: "threads"; list: ThreadDTO[] };
+    let queue: QueueItem[] = [];
+    let scheduled: "none" | "bg" | "raf" | "away" = "none";
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     let flushRaf: number | null = null;
     const cancelFlush = () => {
@@ -105,7 +113,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
         if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(flushRaf);
         flushRaf = null;
       }
-      scheduled = false;
+      scheduled = "none";
     };
     const flush = () => {
       cancelFlush();
@@ -113,22 +121,54 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
         queue = [];
         return;
       }
-      const fns = queue;
+      const items = queue;
       queue = [];
-      if (fns.length) workCount("flushes");
-      if (fns.length) setStore((s) => fns.reduce((acc, f) => f(acc), s));
+      if (!items.length) return;
+      workCount("flushes");
+      setStore((s) => {
+        let acc = s;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          acc = it.kind === "threads" ? upsertThreads(acc, it.list) : it.fn(acc);
+        }
+        return acc;
+      });
     };
-    const plan = () => {
-      if (scheduled || !alive) return;
-      scheduled = true;
+    const plan = (urgent: boolean) => {
+      if (!alive) return;
       if (isAway(document) || typeof requestAnimationFrame !== "function") {
+        if (scheduled === "away") return;
+        cancelFlush();
+        scheduled = "away";
         flushTimer = setTimeout(() => {
           flushTimer = null;
           flush();
         }, AWAY_FLUSH_MS);
         return;
       }
-      flushRaf = requestAnimationFrame(frame);
+      if (urgent) {
+        if (scheduled === "raf") return;
+        cancelFlush();
+        scheduled = "raf";
+        flushRaf = requestAnimationFrame(frame);
+        return;
+      }
+      if (scheduled === "raf" || scheduled === "bg") return;
+      cancelFlush();
+      scheduled = "bg";
+      const delay = takeOpened() ? OPEN_YIELD_MS : BG_FLUSH_MS;
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
+        if (!alive) return;
+        if (takeOpened()) {
+          flushTimer = setTimeout(() => {
+            flushTimer = null;
+            flush();
+          }, OPEN_YIELD_MS);
+          return;
+        }
+        flush();
+      }, delay);
     };
     /** A frame's flush, unless a thread opened since the last frame: this frame paints it, the next one flushes. */
     const frame = () => {
@@ -140,10 +180,17 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       }
       flush();
     };
-    const batch = (fn: (s: Store) => Store) => {
+    const batch = (fn: (s: Store) => Store, urgent = true) => {
       if (!alive) return;
-      queue.push(fn);
-      plan();
+      queue.push({ kind: "fn", fn });
+      plan(urgent);
+    };
+    const batchThread = (t: ThreadDTO, urgent: boolean) => {
+      if (!alive) return;
+      const tail = queue[queue.length - 1];
+      if (tail && tail.kind === "threads") tail.list.push(t);
+      else queue.push({ kind: "threads", list: [t] });
+      plan(urgent);
     };
     // the owner comes back: what waited for the away timer is drawn now
     const onFocus = () => {
@@ -160,6 +207,18 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       void cache.state().then((stored) => {
         if (alive && stored && !fromNetwork) (flush(), setStore((s) => applySnapshot(s, { ...stored, now: new Date().toISOString() }, Date.now())));
       });
+    const isUrgentThread = (id: string, nextSection?: string): boolean => {
+      if (id === openThreadIdRef.current) return true;
+      if (nextSection !== "needs") return false;
+      // Only flush immediately when a thread ENTERS Your move (or is brand new in Your move), not on routine
+      // activity/rev bumps of a thread already sitting in Your move.
+      const hosts = rawRef.current.hosts;
+      for (const h in hosts) {
+        const cur = hosts[h as keyof typeof hosts].threads[id];
+        if (cur) return cur.attention.section !== "needs";
+      }
+      return true;
+    };
     api.start({
       state: (dto) => {
         fromNetwork = true;
@@ -168,19 +227,24 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       },
       thread: (t) => {
         clearThreadNotification(t.id, t.attention.state);
-        batch((s) => upsertThread(s, t));
+        batchThread(t, isUrgentThread(t.id, t.attention.section));
       },
       // V0.38: a patch against our copy; when it does not fit, ask for the whole thread.
       threadPatch: (p) => {
-        const st = (p.patch as { attention?: { state?: string } }).attention?.state;
-        if (st) clearThreadNotification(p.id, st);
+        const att = (p.patch as { attention?: { state?: string; section?: string } }).attention;
+        if (att?.state) clearThreadNotification(p.id, att.state);
         batch((s) => {
           const r = applyThreadPatch(s, p);
           if (r.needFull) queueMicrotask(() => void api.thread(p.host, p.id).then((t) => alive && t && setStore((x) => upsertThread(x, t))));
           return r.store;
-        });
+        }, isUrgentThread(p.id, att?.section));
       },
-      event: (e) => batch((s) => liveEvent(s, e)),
+      event: (e) => {
+        // Ignore events for timelines not kept in memory (store.liveEvent is a no-op for them) so background
+        // stream chatter never forces an urgent rAF flush or breaks background coalescing.
+        if (!rawRef.current.events[e.subject]) return;
+        batch((s) => liveEvent(s, e), e.subject === openThreadIdRef.current);
+      },
       project: (p) => batch((s) => upsertProject(s, p)),
       projectOrder: (ids) => batch((s) => setProjectOrder(s, ids)),
       projectGroups: (gs) => batch((s) => setProjectGroups(s, gs)),

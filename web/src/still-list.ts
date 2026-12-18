@@ -19,15 +19,26 @@ function arrivalKey(t: Thread, queued: ReadonlySet<string>): string | null {
  *  stays in its group keeps its time, so nothing it does moves it; one that comes in later gets `now`, so it goes last.
  *  On the first sight (an empty map: a reload) the time is the thread's own time. */
 export function trackArrivals(prev: Readonly<Record<string, Arrival>>, threads: Record<string, Thread>, now: number, queued: ReadonlySet<string> = new Set()): Record<string, Arrival> {
-  const first = Object.keys(prev).length === 0;
+  let prevCount = 0;
+  for (const _ in prev) prevCount++;
+  const first = prevCount === 0;
   const out: Record<string, Arrival> = {};
-  for (const t of Object.values(threads)) {
+  let same = !first;
+  let outCount = 0;
+  for (const id in threads) {
+    const t = threads[id];
     const key = arrivalKey(t, queued);
     if (!key) continue;
+    outCount++;
     const p = prev[t.id];
-    out[t.id] = p && p.key === key ? p : { key, at: first ? naturalAt(t) : Math.max(naturalAt(t), now) };
+    if (p && p.key === key) {
+      out[t.id] = p;
+    } else {
+      same = false;
+      out[t.id] = { key, at: first ? naturalAt(t) : Math.max(naturalAt(t), now) };
+    }
   }
-  return out;
+  return same && outCount === prevCount ? (prev as Record<string, Arrival>) : out;
 }
 
 /** The open row's place when it was opened. */
@@ -101,7 +112,8 @@ export function steadyThreads(
   const holds: Record<string, FinishHold> = {};
   let out: Record<string, Thread> | null = null;
   let next: number | null = null;
-  for (const t of Object.values(threads)) {
+  for (const id in threads) {
+    const t = threads[id];
     if (t.attention?.section !== "seen") continue;
     const was = last?.[t.id]?.attention;
     const h = prev[t.id] ?? (was?.section === "working" ? { at: now, attention: was } : undefined);

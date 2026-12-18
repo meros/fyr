@@ -194,18 +194,37 @@ function MBottomBar(p: PhoneProps) {
 // ---- inbox ----
 
 function MInbox(p: PhoneProps) {
+  const api = useApi();
   const live = useLive(p);
   const listRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<SectionKey | null>("needs");
   const [iosDismissed, setIosDismissed] = useState(() => storedGet(STORAGE_IOS) === "1");
   const showIos = p.device.ios && !p.device.standalone && !iosDismissed;
 
+  const scrollRaf = useRef<number | null>(null);
   const onScroll = () => {
-    const el = listRef.current;
-    if (!el) return;
-    const tops = SECTIONS.filter((s) => document.getElementById(`m-sec-${s.key}`)).map((s) => ({ key: s.key, top: document.getElementById(`m-sec-${s.key}`)!.offsetTop - el.offsetTop }));
-    setActive(activeSection(tops, el.scrollTop));
+    if (scrollRaf.current !== null) return;
+    scrollRaf.current = requestAnimationFrame(() => {
+      scrollRaf.current = null;
+      const el = listRef.current;
+      if (!el) return;
+      const base = el.offsetTop;
+      const tops: { key: SectionKey; top: number }[] = [];
+      for (let i = 0; i < SECTIONS.length; i++) {
+        const s = SECTIONS[i];
+        const h = document.getElementById(`m-sec-${s.key}`);
+        if (h) tops.push({ key: s.key, top: h.offsetTop - base });
+      }
+      const next = activeSection(tops, el.scrollTop);
+      setActive((cur) => (cur === next ? cur : next));
+    });
   };
+  useEffect(
+    () => () => {
+      if (scrollRaf.current !== null) cancelAnimationFrame(scrollRaf.current);
+    },
+    [],
+  );
 
   const jump = (k: SectionKey) => {
     p.list.nameSection(k);
@@ -353,10 +372,10 @@ function MInbox(p: PhoneProps) {
           renderRow={(t, { density, queue: a }) =>
             a ? (
               <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
-                <MRow t={t} {...mrowProps(p, live, t)} density="compact" lead={a.lead} />
+                <MRow t={t} {...mrowProps(p, live, t, api)} density="compact" lead={a.lead} />
               </div>
             ) : (
-              <MRow key={t.id} t={t} {...mrowProps(p, live, t)} density={density} />
+              <MRow key={t.id} t={t} {...mrowProps(p, live, t, api)} density={density} />
             )
           }
         />
@@ -380,6 +399,7 @@ function MInbox(p: PhoneProps) {
 
 
 function MSearch(p: PhoneProps) {
+  const api = useApi();
   const live = useLive(p);
   // The query is the app's (the desktop's search box), so the list and quietHits are computed once, in app-state.tsx.
   // The phone has no box on the inbox: the query lives while this screen does and is cleared when it goes, so the
@@ -430,7 +450,7 @@ function MSearch(p: PhoneProps) {
         {needle && hits.length === 0 && !quietHits && <div class="m-empty">No title or project has “{q.trim()}”.</div>}
         {!needle && <div class="m-empty">Find a thread by its title, project or PR number, or describe it and ask AI.</div>}
         {hits.map((t) => (
-          <MRow key={t.id} t={t} {...mrowProps(p, live, t)} density="compact" />
+          <MRow key={t.id} t={t} {...mrowProps(p, live, t, api)} density="compact" />
         ))}
       </div>
     </div>

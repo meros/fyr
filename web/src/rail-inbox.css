@@ -126,16 +126,16 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .one .t{font:var(--t-label)}
 .one.dn .t{font-weight:600}
 .one .hd{--tlh:18px;max-width:60cqi}
-.one:not(:has(> .m .cl, > .m > i:not(:empty), > .m > .from, > .m > .lead)) .hd{max-width:none}
+.one.no-meta .hd{max-width:none}
 .one .m{grid-column:3;grid-row:1;display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
 .one .m>.from.mark{flex:none;margin-right:0}
 .one .m>.lead{flex:none;overflow:visible}
 /* Heavy work is news and never cut, and one line has no room for it beside a title: such a row puts its line under the title */
-.one:has(> .m > .lead){align-items:start}
-.one:has(> .m > .lead) .m{grid-column:2/5;grid-row:2;flex-wrap:wrap;row-gap:2px}
-.one:has(> .m > .lead) .hd{max-width:none}
-.one:has(> .m > .lead) .ic{margin-top:1px}
-.one .m:not(:has(.cl, > .from, > .lead)):has(> i:empty){display:none}
+.one.has-lead{align-items:start}
+.one.has-lead .m{grid-column:2/5;grid-row:2;flex-wrap:wrap;row-gap:2px}
+.one.has-lead .hd{max-width:none}
+.one.has-lead .ic{margin-top:1px}
+.list .one{content-visibility:auto;contain-intrinsic-size:auto 32px}
 /* the text gives way first (it adds nothing to the row's least width), then a PR or wake chip, which ends in "…" */
 .one .m i{flex:1 1 0;min-width:0;contain:inline-size;font:var(--t-meta);font-style:normal}
 .one .m i:empty{display:none}

@@ -18,20 +18,30 @@ interface AiSearch {
   cancel(): void;
 }
 
+const EMPTY_BY_ID = new Map<string, Thread>();
+const IDLE_PHASE: Phase = { name: "idle" };
+
 export function useAiSearch(rawQuery: string, threads: readonly Thread[]): AiSearch {
   const api = useApi();
   const query = rawQuery.trim();
-  const [phase, setPhase] = useState<Phase>({ name: "idle" });
+  const [phase, setPhase] = useState<Phase>(IDLE_PHASE);
   const abort = useRef<AbortController | null>(null);
   // By `<hostId>/<the host's id>`, what mergeHits gives, whatever form the client's own id has.
-  const byId = useMemo(() => new Map(threads.flatMap((t) => (t.hostId ? [[ref(t.hostId, t.rid ?? bare(t.hostId, t.id)), t] as const] : []))), [threads]);
+  // Built only when AI search actually has results to display, so idle/typed search pays nothing.
+  const needById = phase.name === "done";
+  const byId = useMemo(
+    () => (needById ? new Map(threads.flatMap((t) => (t.hostId ? [[ref(t.hostId, t.rid ?? bare(t.hostId, t.id)), t] as const] : []))) : EMPTY_BY_ID),
+    [needById, threads],
+  );
   const latest = useRef(threads);
   latest.current = threads;
 
   const cancel = () => {
-    abort.current?.abort();
-    abort.current = null;
-    setPhase({ name: "idle" });
+    if (abort.current) {
+      abort.current.abort();
+      abort.current = null;
+    }
+    setPhase((p) => (p.name === "idle" ? p : IDLE_PHASE));
   };
   // A changed query makes the answer stale, and leaving the search ends the call.
   useEffect(() => cancel, [query]);

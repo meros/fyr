@@ -25,10 +25,21 @@ export function minuteOf(now: number): number {
   return Math.floor(now / 60_000);
 }
 
+const parsedIso = new Map<string, number>();
+function parseIso(iso: string | null | undefined): number {
+  if (!iso) return NaN;
+  let t = parsedIso.get(iso);
+  if (t === undefined) {
+    if (parsedIso.size > 20_000) parsedIso.clear();
+    t = Date.parse(iso);
+    parsedIso.set(iso, t);
+  }
+  return t;
+}
+
 /** "0 s", "4 min", "3 h", "12 d" relative time; `now` is the server-adjusted clock. */
 export function relTime(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
+  const t = parseIso(iso);
   if (Number.isNaN(t)) return "";
   return ago(now - t);
 }
@@ -41,11 +52,10 @@ export function daysBetween(a: Date, b: Date): number {
 
 /** "14:20" today, "Mon 06:00" this week, "12 Nov" before that. */
 export function whenLabel(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
+  const t = parseIso(iso);
   if (Number.isNaN(t)) return "";
   const d = new Date(t);
-  const hm = clockTime(iso);
+  const hm = clockAt(t);
   const diff = daysBetween(d, new Date(now));
   if (diff === 0) return hm;
   if (diff > 0 && diff < 7) return `${fmt("weekday").format(d)} ${hm}`;
@@ -54,9 +64,10 @@ export function whenLabel(iso: string | null | undefined, now: number): string {
 
 /** V0.125: "08:12" today, "Mon 06:00" this week, "9 Nov 06:00" before that: a past time with its clock time. */
 export function dayTime(iso: string | null | undefined, now: number): string {
-  const hm = clockTime(iso);
-  if (!hm) return "";
-  const d = new Date(Date.parse(iso!));
+  const t = parseIso(iso);
+  if (Number.isNaN(t)) return "";
+  const hm = clockAt(t);
+  const d = new Date(t);
   const diff = daysBetween(d, new Date(now));
   if (diff === 0) return hm;
   if (diff > 0 && diff < 7) return `${fmt("weekday").format(d)} ${hm}`;
@@ -87,8 +98,7 @@ export function clockAt(ms: number): string {
 
 /** "14:20" for an ISO time; "" for none or one that does not parse. */
 export function clockTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
+  const t = parseIso(iso);
   return Number.isNaN(t) ? "" : clockAt(t);
 }
 
@@ -104,23 +114,26 @@ export function longWeekday(ms: number): string {
 
 /** "Fri": the short weekday of an ISO time; "" for none or one that does not parse. */
 export function shortWeekday(iso: string | null | undefined): string {
-  const t = iso ? Date.parse(iso) : NaN;
+  const t = parseIso(iso);
   return Number.isNaN(t) ? "" : fmt("weekday").format(t);
 }
 
+const graphemeSegmenter = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
 /** The grapheme clusters of a string (an emoji with its modifiers is one); code points where Intl.Segmenter is missing. */
 export function graphemes(s: string): string[] {
-  if (typeof Intl.Segmenter !== "function") return Array.from(s);
-  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s), (x) => x.segment);
+  if (!graphemeSegmenter) return Array.from(s);
+  const out: string[] = [];
+  for (const x of graphemeSegmenter.segment(s)) out.push(x.segment);
+  return out;
 }
 
 /** "Tomorrow 06:00", "Mon 06:00", "14:30" for a future time. */
 export function untilLabel(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
+  const t = parseIso(iso);
   if (Number.isNaN(t)) return "";
   const d = new Date(t);
-  const hm = clockTime(iso);
+  const hm = clockAt(t);
   const diff = daysBetween(new Date(now), d);
   if (diff === 0) return hm;
   if (diff === 1) return `tomorrow ${hm}`;

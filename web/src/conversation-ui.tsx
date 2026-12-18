@@ -4,6 +4,7 @@ import { Boundary, CrashProbe, crashProbe } from "./boundary.tsx";
 import { useApi } from "./api-context.ts";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createContext } from "preact";
+import { memo } from "preact/compat";
 import { reducedMotion, useEnterExit } from "./motion-ui.tsx";
 import type { FyrEvent, Reads, Thread } from "./types.ts";
 import { conversationCache, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
@@ -47,12 +48,35 @@ const DeliveryCtx = createContext<DeliveryActions | null>(null);
 const LEFT_AT = new Map<string, number>();
 
 
-export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards, now }: { events: FyrEvent[] | undefined; outbox?: string[]; /** the server-adjusted clock, for "38 min ago" */ now?: number; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => unknown; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
+/** LRU of incremental conversation builders keyed by threadId so switching back to a recent thread reuses its
+ *  already-folded Items without re-parsing all 400 events from scratch. */
+const CONV_CACHE_MAX = 8;
+const convCaches = new Map<string, ReturnType<typeof conversationCache>>();
+function cacheForThread(threadId: string): ReturnType<typeof conversationCache> {
+  let c = convCaches.get(threadId);
+  if (c) {
+    convCaches.delete(threadId);
+    convCaches.set(threadId, c);
+    return c;
+  }
+  c = conversationCache();
+  convCaches.set(threadId, c);
+  if (convCaches.size > CONV_CACHE_MAX) convCaches.delete(convCaches.keys().next().value!);
+  return c;
+}
+
+/** Initial number of newest entries mounted synchronously on thread open; older entries backfill after the switch
+ *  settles (or immediately on scroll-up / jump) so opening a 400-event thread paints the bottom viewport immediately. */
+const TAIL_INITIAL = 24;
+const TAIL_BACKFILL_DELAY_MS = 120;
+const TAIL_STEP = 160;
+
+export const Conversation = memo(function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards, now }: { events: FyrEvent[] | undefined; outbox?: string[]; /** the server-adjusted clock, for "38 min ago" */ now?: number; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => unknown; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
   const details = useToolDetails();
   const api = useApi();
   const outKey = outbox ? outbox.join(",") : null;
-  // V0.event-store: one builder per thread; a live event at the end feeds only itself.
-  const build = useMemo(conversationCache, [threadId]);
+  // V0.event-store: one builder per thread (kept across recent revisits); a live event at the end feeds only itself.
+  const build = useMemo(() => cacheForThread(threadId), [threadId]);
   const all = useMemo(() => build(events ?? [], { details, cwd, host, urls: api, outbox: outKey === null ? undefined : outKey ? outKey.split(",") : [] }), [api, build, events, details, cwd, host, outKey]);
   // V0.33: messages the agent has not read stand after "Agent is here".
   // V0.run-cards-in-conversation: a Run card stands where the agent asked, on desktop and phone.
@@ -69,6 +93,36 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   const previews = useMemo(() => items.flatMap((it) => (it.kind === "preview" ? [it.card] : [])), [items]);
   // V0.41: outcome at full weight, the work quiet and folded.
   const entries = useMemo(() => pace(items, { details }), [items, details]);
+  // Progressive tail-first mounting: render the newest entries on frame 1 so thread switch paints immediately,
+  // then backfill older entries across animation frames while preserving scroll position.
+  const [tail, setTail] = useState<{ id: string; count: number }>(() => ({ id: threadId, count: TAIL_INITIAL }));
+  const visibleCount = tail.id === threadId ? tail.count : TAIL_INITIAL;
+  const startIdx = entries.length > visibleCount ? entries.length - visibleCount : 0;
+  const visibleEntries = useMemo(() => (startIdx > 0 ? entries.slice(startIdx) : entries), [entries, startIdx]);
+  const prevScrollBottomRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (startIdx <= 0) return;
+    const isInitial = visibleCount === TAIL_INITIAL;
+    let raf: number | null = null;
+    const step = () => {
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        const el = ref.current;
+        if (el && !stick.current) prevScrollBottomRef.current = el.scrollHeight - el.scrollTop;
+        setTail((cur) => {
+          const curCount = cur.id === threadId ? cur.count : TAIL_INITIAL;
+          const nextCount = curCount + TAIL_STEP >= entries.length ? Infinity : curCount + TAIL_STEP;
+          return { id: threadId, count: nextCount };
+        });
+      });
+    };
+    const timer = isInitial ? setTimeout(step, TAIL_BACKFILL_DELAY_MS) : null;
+    if (!isInitial) step();
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+      if (raf !== null) cancelAnimationFrame(raf);
+    };
+  }, [startIdx, visibleCount, threadId, entries.length]);
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   // V0.scroll-to-bottom: away from the end, an arrow takes you back there (desktop and phone).
@@ -81,6 +135,10 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     const waiting = new Set(waitKey ? waitKey.split("\n") : []);
     return new Map(stopsOf(entries, pending, looseCards, waiting).map((s) => [s.key, s.kind]));
   }, [entries, pending, looseCards, waitKey]);
+  const startIdxRef = useRef(startIdx);
+  startIdxRef.current = startIdx;
+  const threadIdRef = useRef(threadId);
+  threadIdRef.current = threadId;
   const itemsNow = useRef(items);
   itemsNow.current = items;
   const [mark, setMark] = useState<string | null>(null);
@@ -142,6 +200,11 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     const g = goneByScroll({ atEnd, wasAway: wasAway.current, viewTop: el.scrollTop, fromTop });
     if (g) setGone((x) => x ?? g);
     if (atEnd) return;
+    // If the user scrolls upward while older entries are still deferred, mount the full conversation immediately.
+    if (startIdxRef.current > 0 && el.scrollTop < 600) {
+      prevScrollBottomRef.current = el.scrollHeight - el.scrollTop;
+      setTail({ id: threadIdRef.current, count: Infinity });
+    }
     const { placed, view } = measure(el, box!);
     const n = {
       prev: !!pickStop(placed, "own", -1, view, landed.current),
@@ -168,7 +231,21 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     [],
   );
 
+  const pendingJumpRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (startIdx === 0 && pendingJumpRef.current) {
+      const fn = pendingJumpRef.current;
+      pendingJumpRef.current = null;
+      fn();
+    }
+  }, [startIdx]);
+
   const jump = ({ kind, dir }: JumpAsk) => {
+    if (startIdx > 0) {
+      pendingJumpRef.current = () => jumpNow.current({ kind, dir });
+      setTail({ id: threadId, count: Infinity });
+      return;
+    }
     const el = ref.current;
     if (!el) return;
     const { placed, view } = measure(el);
@@ -183,6 +260,11 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   };
   /** V0.catch-up: Where you left off: the first message that arrived since the look, at the top of the view and marked. */
   const toFrom = () => {
+    if (startIdx > 0) {
+      pendingJumpRef.current = () => toFromNow.current();
+      setTail({ id: threadId, count: Infinity });
+      return;
+    }
     const el = ref.current;
     const key = cu?.from;
     const f = key ? el?.querySelector<HTMLElement>(`[data-ck="${CSS.escape(key)}"]`) : null;
@@ -194,6 +276,8 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
   };
   const jumpNow = useRef(jump);
   jumpNow.current = jump;
+  const toFromNow = useRef(toFrom);
+  toFromNow.current = toFrom;
 
   useEffect(() => {
     // The mark is brief: long enough to find it, gone before it is noise.
@@ -235,18 +319,21 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     };
   }, [threadId]);
 
-  /* eslint-disable react-hooks/exhaustive-deps -- follows new content (all), a new thread or new cards; onAtEnd is the parent's callback, which only updates the seen-tracker through a setter */
+  /* eslint-disable react-hooks/exhaustive-deps -- follows new content (all), a new thread, backfill growth or new cards; onAtEnd is the parent's callback, which only updates the seen-tracker through a setter */
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     // V0.38: at the bottom, follow new content without reading the layout first (a read forces a
-    // layout of the whole conversation on every update); away from the bottom, nothing moves.
+    // layout of the whole conversation on every update); away from the bottom, preserve scroll offset when backfilling.
     if (stick.current) {
       el.scrollTop = 1e9;
       setAway(false);
       onAtEnd(true);
+    } else if (prevScrollBottomRef.current !== null) {
+      el.scrollTop = Math.max(0, el.scrollHeight - prevScrollBottomRef.current);
+      prevScrollBottomRef.current = null;
     }
-  }, [all, threadId, followCards]);
+  }, [all, threadId, followCards, startIdx]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   /* eslint-disable react-hooks/exhaustive-deps -- one ResizeObserver for the view's life; the check it keeps reads the element and refs, and the onAtEnd it calls updates the seen-tracker through a setter */
@@ -254,7 +341,10 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (stick.current) el.scrollTop = el.scrollHeight;
+      if (stick.current) {
+        el.scrollTop = 1e9;
+        return;
+      }
       check();
     });
     ro.observe(el);
@@ -324,7 +414,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
               </div>
             </Boundary>
           ))}
-          {entries.map((en) => (
+          {visibleEntries.map((en) => (
             <Boundary key={en.key} name="This message">
               <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={hit === en.key} from={cu?.from === en.key} />
             </Boundary>
@@ -358,7 +448,7 @@ export function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delive
     </HostContext.Provider>
     </ThreadIdContext.Provider>
   );
-}
+});
 
 /** V0.33: the quiet delivery word under a message, with Cancel while it waits and Send again once it is gone. */
 function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
@@ -500,16 +590,37 @@ function stopAttrs(key: string, kind: StopKind | undefined) {
   return kind ? { "data-stop": kind, "data-jk": key } : {};
 }
 
-/** V0.41: one paced entry. The wrapper's class carries the rhythm: more room before an outcome, little between steps. */
-function EntryView({ en, previews, stop, hit, from }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; hit?: boolean; from?: boolean }) {
-  if (en.kind === "fold") return <div class="cv proc"><Fold en={en} previews={previews} /></div>;
-  const cls = en.role === "outcome" ? (en.item.kind === "user" ? "out own" : "out") : en.role === "end" ? "end" : "proc";
-  return (
-    <div class={`cv ${cls}${hit ? " cv-hit" : ""}`} {...stopAttrs(en.key, stop)} {...(from ? { "data-ck": en.key } : {})}>
-      <ItemView it={en.item} previews={previews} process={en.role === "process"} />
-    </div>
-  );
+function sameEntry(a: Entry, b: Entry): boolean {
+  if (a === b) return true;
+  if (a.kind !== b.kind || a.key !== b.key) return false;
+  if (a.kind === "item" && b.kind === "item") return a.item === b.item && a.role === b.role;
+  if (a.kind === "fold" && b.kind === "fold") {
+    if (a.text !== b.text || a.steps !== b.steps || a.failed !== b.failed || a.running !== b.running || a.tone !== b.tone || a.durationMs !== b.durationMs || a.items.length !== b.items.length) return false;
+    for (let i = 0; i < a.items.length; i++) if (a.items[i] !== b.items[i]) return false;
+    return true;
+  }
+  return false;
 }
+
+/** V0.41: one paced entry. Memoized over immutable Item/ToolCall identity so streaming updates only render the changed entry. */
+const EntryView = memo(
+  function EntryView({ en, previews, stop, hit, from }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; hit?: boolean; from?: boolean }) {
+    if (en.kind === "fold") return <div class="cv proc"><Fold en={en} previews={previews} /></div>;
+    const cls = en.role === "outcome" ? (en.item.kind === "user" ? "out own" : "out") : en.role === "end" ? "end" : "proc";
+    const hasCp = en.item.kind === "assistant" && !en.item.quiet;
+    return (
+      <div class={`cv ${cls}${hasCp ? " has-cp" : ""}${hit ? " cv-hit" : ""}`} {...stopAttrs(en.key, stop)} {...(from ? { "data-ck": en.key } : {})}>
+        <ItemView it={en.item} previews={previews} process={en.role === "process"} />
+      </div>
+    );
+  },
+  (a, b) =>
+    sameEntry(a.en, b.en) &&
+    a.stop === b.stop &&
+    a.hit === b.hit &&
+    a.from === b.from &&
+    (a.en.kind !== "item" || a.en.item.kind !== "preview" || a.previews === b.previews),
+);
 
 
 /** V0.41: the agent's steps between two outcomes as one quiet line; a tap shows every step in order. */
@@ -682,8 +793,8 @@ function HandoverDivider({ it }: { it: Extract<Item, { kind: "handover" }> }) {
 
 
 /** A message's prose: its markdown, an image that opens in the viewer, and the file paths its host has as links
- *  (V0.message-links-files). */
-function Prose({ text, host }: { text: string; host: HostId | undefined }) {
+ *  (V0.message-links-files). Memoized so unchanged prose blocks never re-run useFileLinks or re-diff. */
+const Prose = memo(function Prose({ text, host }: { text: string; host: HostId | undefined }) {
   const api = useApi();
   const threadId = useContext(ThreadIdContext);
   const box = useRef<HTMLDivElement>(null);
@@ -702,4 +813,4 @@ function Prose({ text, host }: { text: string; host: HostId | undefined }) {
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
-}
+});

@@ -46,7 +46,7 @@ function activate(el: HTMLElement, stat: FileStat) {
  */
 export function useFileLinks(box: { current: HTMLElement | null }, html: string, host: HostId | undefined, threadId: string) {
   const api = useApi();
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = box.current;
     if (!el || !host || !threadId) return;
     // V0.forwarded-ports: a link to a server on the thread's host opens through the front.

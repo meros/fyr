@@ -18,15 +18,24 @@ function projectKey(t: Pick<Thread, "projectId" | "project">, projects: Project[
 
 /** The provider name the threads of each project usually run on, when the project has no default of its own: the
  *  name most of its threads run on (a tie goes to the name met first). Keyed by projectKey. */
-export function usualProviders(threads: readonly RowThread[], projects: Project[], byHost: HostProfiles): Record<string, string> {
+export function usualProviders(threads: readonly RowThread[] | Record<string, RowThread>, projects: Project[], byHost: HostProfiles): Record<string, string> {
   const counts = new Map<string, Map<string, number>>();
-  for (const t of threads) {
+  const add = (t: RowThread) => {
     const name = threadProvider(t, byHost).name;
-    if (!name) continue;
+    if (!name) return;
     const k = projectKey(t, projects);
-    const c = counts.get(k) ?? new Map<string, number>();
+    let c = counts.get(k);
+    if (!c) {
+      c = new Map<string, number>();
+      counts.set(k, c);
+    }
     c.set(name, (c.get(name) ?? 0) + 1);
-    counts.set(k, c);
+  };
+  if (Array.isArray(threads)) {
+    for (let i = 0; i < threads.length; i++) add(threads[i]);
+  } else {
+    const rec = threads as Record<string, RowThread>;
+    for (const id in rec) add(rec[id]);
   }
   const out: Record<string, string> = {};
   for (const [k, c] of counts) {

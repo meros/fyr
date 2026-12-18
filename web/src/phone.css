@@ -391,7 +391,7 @@ input.m-dchip{font:var(--tm-input);font-family:var(--mono)}
 /* SPEC 0.5 V0.32: native feel. No pull-to-refresh or page bounce, no double-tap zoom,
    no tap flash, no callout or text selection on the app's own controls; text people
    read stays selectable. Presses react at once. No scrollbars, no mouse focus rings. */
-html:has(.m-app),html:has(.m-app) body{overscroll-behavior:none}
+html.is-phone,html.is-phone body{overscroll-behavior:none}
 .m-app{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .m-app :is(.msg,.prose,pre,code,.m-kvrow,.m-q,.eff p,.dl,input,textarea,[contenteditable]){user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 .m-app img{-webkit-user-drag:none}

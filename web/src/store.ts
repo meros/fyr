@@ -146,8 +146,11 @@ function hostStates(s: Pick<Store, "hosts" | "hostList">): [HostId, HostState][]
 
 /** Every host's threads by ref. */
 export function allThreads(s: Pick<Store, "hosts" | "hostList">): Record<string, Thread> {
+  const states = hostStates(s);
+  if (states.length === 0) return {};
+  if (states.length === 1) return states[0][1].threads;
   const out: Record<string, Thread> = {};
-  for (const [, st] of hostStates(s)) Object.assign(out, st.threads);
+  for (let i = 0; i < states.length; i++) Object.assign(out, states[i][1].threads);
   return out;
 }
 
@@ -362,6 +365,32 @@ export function upsertThread(s: Store, raw: ThreadDTO): Store {
   return withHost(s, host, (h) => (newer(h.threads[t.id], t) ? { ...h, threads: { ...h.threads, [t.id]: t } } : h));
 }
 
+/** V0.ui-responsiveness: apply a coalesced batch of stream thread updates while cloning each touched host's threads map
+ *  at most once (instead of copying all 200+ thread entries per message during a flush). */
+export function upsertThreads(s: Store, raws: readonly ThreadDTO[]): Store {
+  if (raws.length === 0) return s;
+  if (raws.length === 1) return upsertThread(s, raws[0]);
+  let hosts: Record<HostId, HostState> | null = null;
+  const cloned = new Set<HostId>();
+  for (let i = 0; i < raws.length; i++) {
+    const raw = raws[i];
+    const host = asHostId(raw.hostId);
+    if (!host) continue;
+    const t = decodeThread(raw, host);
+    if (!t.id) continue;
+    const curHost = (hosts ?? s.hosts)[host] ?? emptyHost();
+    if (!newer(curHost.threads[t.id], t)) continue;
+    if (!hosts) hosts = { ...s.hosts };
+    if (!cloned.has(host)) {
+      cloned.add(host);
+      hosts[host] = { ...curHost, threads: { ...curHost.threads, [t.id]: t } };
+    } else {
+      hosts[host].threads[t.id] = t;
+    }
+  }
+  return hosts ? { ...s, hosts } : s;
+}
+
 /** V0.stream-liveness: how long a drop from live stays out of sight (Store.connShown). */
 export const CONN_GRACE_MS = 2_500;
 
@@ -483,12 +512,16 @@ export function naturalAt(t: Thread): number {
   return (sectionOf(t) === "working" && workStartedAt(t)) || activity(t);
 }
 
+function compareId(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** V0.stable-groups: oldest arrival first, so a new row goes to the bottom and nothing a thread does moves it within its
  *  group. Your move keeps its groups (V0.your-move) and orders by arrival inside each. Amends V0.26 (Working newest
  *  started first), V0.207 (Unread newest first) and the state order inside a Your move group. */
 function compareArrival(arrivals: Readonly<Record<string, Arrival>>): (a: Thread, b: Thread) => number {
   const at = (t: Thread) => arrivals[t.id]?.at ?? naturalAt(t);
-  return (a, b) => at(a) - at(b) || a.id.localeCompare(b.id);
+  return (a, b) => at(a) - at(b) || compareId(a.id, b.id);
 }
 
 function compareNeeds(arrivals: Readonly<Record<string, Arrival>> = {}): (a: Thread, b: Thread) => number {
@@ -497,7 +530,7 @@ function compareNeeds(arrivals: Readonly<Record<string, Arrival>> = {}): (a: Thr
 }
 
 function compareActivityDesc(a: Thread, b: Thread): number {
-  return activity(b) - activity(a) || a.id.localeCompare(b.id);
+  return activity(b) - activity(a) || compareId(a.id, b.id);
 }
 
 /** V0.snoozed-wake-order: Snoozed, the thread that wakes first on top. A snooze until work is done has no wake time
@@ -512,7 +545,7 @@ function compareWake(a: Thread, b: Thread): number {
 
 /** V0.207: Seen, the thread read last first. Reading is the owner's act, so nothing else moves a row here. */
 function compareSeen(a: Thread, b: Thread): number {
-  return (ts(b.view?.seenAt) || activity(b)) - (ts(a.view?.seenAt) || activity(a)) || a.id.localeCompare(b.id);
+  return (ts(b.view?.seenAt) || activity(b)) - (ts(a.view?.seenAt) || activity(a)) || compareId(a.id, b.id);
 }
 
 /** Each section's threads, pinned ones included (counts and badges follow attention), and `pinned`: the pinned threads
@@ -590,34 +623,49 @@ export function queuedIds(queue: readonly QueueEntry[]): Set<string> {
  *  move a row. V0.ux-inbox-vocabulary-queue: Finished sorts unread rows first (by arrival), followed by seen rows (by seenAt). */
 export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}): Sections {
   const out: Sections = { needs: [], seen: [], working: [], snoozed: [], settled: [], pinned: [] };
-  const queued = queuedIds(queue);
-  for (const t of Object.values(threads)) {
+  const queued = queue.length ? queuedIds(queue) : null;
+  for (const id in threads) {
+    const t = threads[id];
     const k = sectionOf(t);
-    if (k && k !== "needs" && queued.has(t.id)) out.working.push(t);
+    if (k && k !== "needs" && queued?.has(t.id)) out.working.push(t);
     else if (k) out[k].push(t);
   }
   const byArrival = compareArrival(arrivals);
-  out.needs.sort(compareNeeds(arrivals));
-  out.seen.sort((a, b) => {
-    const ua = isUnread(a);
-    const ub = isUnread(b);
-    if (ua !== ub) return ua ? -1 : 1;
-    return ua ? byArrival(a, b) : compareSeen(a, b);
-  });
-  out.working.sort(byArrival);
-  out.snoozed.sort(compareWake);
-  out.settled.sort(compareActivityDesc);
-  out.pinned = SECTIONS.flatMap((s) => out[s.key].filter(isPinned));
+  if (out.needs.length > 1) out.needs.sort(compareNeeds(arrivals));
+  if (out.seen.length > 1)
+    out.seen.sort((a, b) => {
+      const ua = isUnread(a);
+      const ub = isUnread(b);
+      if (ua !== ub) return ua ? -1 : 1;
+      return ua ? byArrival(a, b) : compareSeen(a, b);
+    });
+  if (out.working.length > 1) out.working.sort(byArrival);
+  if (out.snoozed.length > 1) out.snoozed.sort(compareWake);
+  if (out.settled.length > 1) out.settled.sort(compareActivityDesc);
+  for (let i = 0; i < SECTIONS.length; i++) {
+    const list = out[SECTIONS[i].key];
+    for (let j = 0; j < list.length; j++) if (isPinned(list[j])) out.pinned.push(list[j]);
+  }
   return out;
 }
 
 /** Flat order used by j/k: the pinned threads, then the fixed section order. A limit counts a section's unpinned rows. */
 export function flatOrder(sec: Sections, limits?: Partial<Record<SectionKey, number>>): string[] {
-  const ids: string[] = sec.pinned.map((t) => t.id);
-  for (const { key } of SECTIONS) {
-    const list = unpinned(sec[key]);
-    const n = limits?.[key] ?? list.length;
-    for (let i = 0; i < Math.min(n, list.length); i++) ids.push(list[i].id);
+  const ids: string[] = [];
+  for (let i = 0; i < sec.pinned.length; i++) ids.push(sec.pinned[i].id);
+  for (let i = 0; i < SECTIONS.length; i++) {
+    const key = SECTIONS[i].key;
+    const list = sec[key];
+    const lim = limits?.[key] ?? Infinity;
+    if (lim <= 0) continue;
+    let added = 0;
+    for (let j = 0; j < list.length && added < lim; j++) {
+      const t = list[j];
+      if (!isPinned(t)) {
+        ids.push(t.id);
+        added++;
+      }
+    }
   }
   return ids;
 }

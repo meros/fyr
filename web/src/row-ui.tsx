@@ -8,7 +8,8 @@ import type { Change, ChangeNeed, Thread } from "./types.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
 import { DecisionPrimary } from "./decision-ui.tsx";
-import { ThreadUseChip, ThreadService, useRowLoad } from "./load-ui.tsx";
+import { ThreadUseChip, ThreadService, rowHasTimedLoad, useRowLoad } from "./load-ui.tsx";
+import type { Api } from "./api/contract.ts";
 import { waits, type HeavyEntry } from "./heavy-queue.ts";
 import { ThreadHeavy } from "./heavy-queue-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "./undeclared-ui.tsx";
@@ -19,6 +20,7 @@ import { rowProvider } from "./hosts.ts";
 import { rowHost, usualProvider } from "./usual.ts";
 import { useDirectory } from "./project-ui.tsx";
 import { StateIcon, ThreadIcon, stateClass } from "./icons.tsx";
+import { rowClockEqual as pureRowClockEqual } from "./row-clock.ts";
 import { rowDetail, rowState, stateNamesPr } from "./rows.ts";
 import { relTime, whenLabel } from "./format.ts";
 import { snoozeLine } from "./snooze.ts";
@@ -246,10 +248,7 @@ function RowAge({ t, look, when }: { t: Thread; look: RowLook; when: string }) {
 /** V0.135: the start of a row's second line: the project's name when the icon does not say it (`name`: a row that
  *  needs you; V0.rows-quiet: a one-line row leaves it to the icon), the provider when it is not the one the project
  *  usually runs on (V0.206, V0.rows-quiet), and ↳ for a thread another thread started. */
-function RowFrom({ t, look, more, name }: { t: Thread; look: RowLook; more: boolean; /** a row that needs you: the project's name, and ↳ here (a one-line row puts ↳ before its cut text) */ name: boolean }) {
-  const byHost = useContext(ProfilesContext);
-  const usual = usualProvider(t, useDirectory().projects, byHost, useContext(UsualContext));
-  const provider = rowProvider(t, byHost, usual);
+function RowFrom({ t, look, more, name, provider }: { t: Thread; look: RowLook; more: boolean; /** a row that needs you: the project's name, and ↳ here (a one-line row puts ↳ before its cut text) */ name: boolean; provider: ReturnType<typeof rowProvider> }) {
   return (
     <>
       {name && <RowProjectName t={t} sep={!!provider || !!t.parent || more} />}
@@ -283,10 +282,13 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
   const word = isNeeds || t.attention.section === "needs" ? rowState(t) : "";
   const said = !!need && needButton(need.change, need.need) === word;
 
-  // Compact-row telemetry (hooks stay unconditional across density switches).
+  // Compact-row telemetry & provider (hooks stay unconditional across density switches).
   // V0.ux-inbox-vocabulary-queue: unified heavy-job queue model (legacy slots normalized at decode in host-load.ts).
   const { use, service, heavy } = useRowLoad(t.id);
   const und = useRowUndeclared(t.id, now);
+  const byHost = useContext(ProfilesContext);
+  const usual = usualProvider(t, useDirectory().projects, byHost, useContext(UsualContext));
+  const provider = rowProvider(t, byHost, usual);
 
   if (isNeeds) {
     // V0.row-calm: the chip is left out when the state word already names that PR ("Merge #4170" over "#4170 ready").
@@ -309,7 +311,7 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
             </>
           )}
           {pre}
-          <RowFrom t={t} look={look} more name />
+          <RowFrom t={t} look={look} more name provider={provider} />
           {rowDetail(t, { keys: look.keys })}
         </span>
         {(chip || wake) && (
@@ -327,7 +329,7 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
   const working = t.attention.section === "working";
   const agents = groupTasks(t.tasks).running;
   // V0.ci-wait-moves & V0.chip-in-moving: a working row shows its PR chip too, so the line does not repeat the number.
-  const own = threadPrs(t).map((p) => `#${p.number}`);
+  const own = working ? threadPrs(t).map((p) => `#${p.number}`) : [];
   const detail = working
     ? workingLine(t, now).replace(/ on (#\d+)(?=\W|$)/, (m, n: string) => (own.includes(n) ? "" : m))
     : st === "snoozed"
@@ -335,43 +337,50 @@ export function ThreadRow({ t, now, look, density = "compact", action, extra = "
       : t.attention.section === "needs"
         ? [said ? "" : word, rowDetail(t, { keys: look.keys })].filter(Boolean).join(" · ")
         : "";
-  const firstTask = agents.map((x) => x.startedAt).filter(Boolean).sort()[0];
+  const firstTask = working ? agents.map((x) => x.startedAt).filter(Boolean).sort()[0] : undefined;
   const when = working ? relTime(t.runStartedAt ?? firstTask, now) : whenLabel(t.activityAt ?? t.updatedAt, now);
   const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
   const alert = !!und || !!heavy;
   const queued = !und && !!heavy && waits(heavy);
   const load = !und && !!use;
   const wake = !working && !!t.wakes?.length;
-  const chips = sub || load || hasChange(t) || wake || !!inlineAction;
+  const hasChg = hasChange(t);
+  const chips = sub || load || hasChg || wake || !!inlineAction;
   const sw = wake && !!t.settledAt;
+  const hasInline = !!(guest || pre || provider || detail || service);
+  const hasMeta = !!(t.parent || alert || chips || hasInline);
   return (
-    <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${extra}`}>
+    <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${alert ? " has-lead" : ""}${hasMeta ? "" : " no-meta"}${extra}`}>
       {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
       <RowHead t={t} look={look} />
-      <span class="m">
-        {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
-        {alert && (
-          <span class="ell lead">
-            <RowHeavyStatus id={t.id} heavy={heavy} und={!!und} now={now} />
-          </span>
-        )}
-        <i class="ell">
-          {guest && <GuestTag why={guest} />}
-          {pre}
-          <RowFrom t={t} look={look} more={!!detail} name={false} />
-          {detail}
-          <ThreadService text={service} />
-        </i>
-        {chips && (
-          <span class="cl">
-            {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
-            {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
-            {hasChange(t) && <PrBadge t={t} short />}
-            {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
-            {inlineAction}
-          </span>
-        )}
-      </span>
+      {hasMeta && (
+        <span class="m">
+          {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
+          {alert && (
+            <span class="ell lead">
+              <RowHeavyStatus id={t.id} heavy={heavy} und={!!und} now={now} />
+            </span>
+          )}
+          {hasInline && (
+            <i class="ell">
+              {guest && <GuestTag why={guest} />}
+              {pre}
+              {provider && <RowFrom t={t} look={look} more={!!detail} name={false} provider={provider} />}
+              {detail}
+              {service && <ThreadService text={service} />}
+            </i>
+          )}
+          {chips && (
+            <span class="cl">
+              {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
+              {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
+              {hasChg && <PrBadge t={t} short />}
+              {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
+              {inlineAction}
+            </span>
+          )}
+        </span>
+      )}
       <RowAge t={t} look={look} when={when} />
     </div>
   );
@@ -382,6 +391,12 @@ function RowHeavyStatus({ id, heavy, und, now }: { id: string; heavy: HeavyEntry
   if (und) return <RowUndeclared id={id} now={now} />;
   if (heavy) return <ThreadHeavy e={heavy} at={now} />;
   return null;
+}
+
+/** True when a 15 s clock tick produces the exact same rendered time strings for this row, so memoized inbox rows
+ *  skip re-rendering across ticks unless their visible age, snooze, wake, working duration, or active load timer changed. */
+export function rowClockEqual(t: Thread, density: RowDensity, prevNow: number, nextNow: number, api?: Pick<Api, "load">): boolean {
+  return pureRowClockEqual(t, density, prevNow, nextNow, !!api && rowHasTimedLoad(api, t.id));
 }
 
 ThreadRow.displayName = "ThreadRow";
