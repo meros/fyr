@@ -1,0 +1,11 @@
+# V0.mergeable-unknown-head: UNKNOWN mergeable keeps the last known conflict only while the PR head is unchanged
+
+→ V0.mergeable-unknown (2), V0.136. *Amends V0.mergeable-unknown (2): a head change clears the prior head's conflict while GitHub recomputes mergeability.*
+
+When a conflicting PR is rebased to resolve its conflicts and pushed, GitHub answers `mergeable: UNKNOWN` (`mergeStateStatus: UNKNOWN`) while it recomputes mergeability on the new head. Copying `Conflict: true` from the old head onto the new head left `PR.Conflict` true and `CondConflict` failed, so `mergeGate` refused `change_request {ask: "merge"}` with `"it conflicts with main"` instead of holding the ask while GitHub recomputed.
+
+(1) **Same head keeps the last known conflict.** On a read with `MergeUnknown`, `PR.Conflict` keeps the prior snapshot's `Conflict` and `CondConflict` stays as it was only when the PR head has not changed (including when either head is empty, or one is a prefix of the other).
+
+(2) **New head clears the old head's conflict while UNKNOWN.** When `PR.Head` moves to a different commit and GitHub answers `MergeUnknown`, `PR.Conflict` stays `false`, and an observed failing `CondConflict` moves to `CondPending` (no longer blocking, no notice emitted). `mergeGate` sees `Conflict: false` and `MergeState: "UNKNOWN"` and returns `gateWait` (`"Waiting for GitHub to read whether it can merge"`), holding the merge ask until GitHub answers. When GitHub later answers `MERGEABLE` on the new head, `CondConflict` transitions to `CondOK` (`resolved`) and the held ask opens; when GitHub answers `CONFLICTING`, `CondConflict` transitions to `CondFail` (`conflicting`) and the held ask closes.
+
+(3) **Tests.** `TestConflictUnknownOnNewHeadClearsStaleConflict` in `internal/core/feed_test.go` (head change with `MergeUnknown` clears `Conflict` and `CondConflict` fail without emitting a notice, then settles cleanly to `resolved` or `conflicting`; same-head `TestConflictUnknownKeepsLastKnown` stays unchanged) and `TestMergeAskHeldAfterConflictRebaseWhileUnknown` in `internal/core/mergeask_test.go` (after conflict on head A, pushing head B with `MergeUnknown`/`UNKNOWN` holds the merge ask with `"Waiting for GitHub to read whether it can merge"` and opens on `CLEAN` or closes on `DIRTY`).

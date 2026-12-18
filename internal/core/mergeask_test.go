@@ -584,3 +584,72 @@ func TestMissingChecksNeverOpens(t *testing.T) {
 		t.Fatalf("open ask did not move back to held: decisions=%+v held=%+v events=%+v", th.Decisions, th.HeldAsks, res.Events)
 	}
 }
+
+// V0.mergeable-unknown-head: after resolving conflicts on head A and pushing
+// head B, an UNKNOWN mergeable snapshot holds a merge ask instead of refusing
+// it with the old head's stale "it conflicts with main", then opens on CLEAN
+// or closes on DIRTY.
+func TestMergeAskHeldAfterConflictRebaseWhileUnknown(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	const headB = "9999999aaaabbbbccccddddeeeeffff00001111"
+
+	// Head A conflicts with main.
+	th, _, _, err := Reduce(&Thread{ID: "t1"}, &View{}, askPR(now, func(p *PR) {
+		p.Checks, p.Conflict, p.MergeState, p.Base = ChecksPass, true, "DIRTY", "main"
+	}), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Agent rebases, resolves conflicts, pushes head B; GitHub is still recomputing.
+	pushed := now.Add(time.Minute)
+	th, _, _, err = Reduce(th, &View{}, askPR(pushed, func(p *PR) {
+		p.Head, p.Checks, p.Conflict, p.MergeUnknown, p.MergeState, p.Base = headB, ChecksPass, false, true, "UNKNOWN", "main"
+	}), pushed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Changes[0].PR.Conflict {
+		t.Fatalf("new head inherited Conflict=true on UNKNOWN: %+v", th.Changes[0].PR)
+	}
+
+	// Agent calls change_request {ask: "merge"} right after the push: held, not refused.
+	th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+		Args: ChangeRequest{ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge, Settle: true}}, pushed)
+	if err != nil {
+		t.Fatalf("merge ask refused on UNKNOWN new head: %v", err)
+	}
+	if len(th.Decisions) != 0 || len(th.HeldAsks) != 1 || hasEvent(res, "decision.held") == nil {
+		t.Fatalf("expected held merge ask: decisions=%+v held=%+v events=%+v", th.Decisions, th.HeldAsks, res.Events)
+	}
+	if n := ChangeNeed(th, &th.Changes[0]); n == nil || n.Cause != CauseWaiting || n.Text != "Waiting for GitHub to read whether it can merge" {
+		t.Fatalf("need=%+v", n)
+	}
+
+	// GitHub finishes recomputing: CLEAN opens the held ask.
+	cleanAt := pushed.Add(30 * time.Second)
+	opened, _, openRes, err := Reduce(CloneThread(th), &View{}, askPR(cleanAt, func(p *PR) {
+		p.Head, p.Checks, p.MergeState, p.Base = headB, ChecksPass, "CLEAN", "main"
+	}), cleanAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(opened.HeldAsks) != 0 || len(opened.Decisions) != 1 || hasEvent(openRes, "decision.opened") == nil {
+		t.Fatalf("CLEAN did not open held ask: held=%+v decisions=%+v events=%+v", opened.HeldAsks, opened.Decisions, openRes.Events)
+	}
+
+	// GitHub finishes recomputing: DIRTY closes the held ask with the conflict reason.
+	dirty, _, dirtyRes, err := Reduce(CloneThread(th), &View{}, askPR(cleanAt, func(p *PR) {
+		p.Head, p.Checks, p.Conflict, p.MergeState, p.Base = headB, ChecksPass, true, "DIRTY", "main"
+	}), cleanAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dirty.HeldAsks) != 0 || len(dirty.Decisions) != 0 {
+		t.Fatalf("DIRTY did not close held ask: held=%+v decisions=%+v", dirty.HeldAsks, dirty.Decisions)
+	}
+	if d := hasEvent(dirtyRes, "decision.closed"); d == nil || !strings.Contains(str(d["reason"]), "it conflicts with main") {
+		t.Fatalf("DIRTY close event=%+v", d)
+	}
+}

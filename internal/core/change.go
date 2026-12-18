@@ -549,7 +549,8 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 			t.ActivityAt = now
 		}
 	}()
-	if c.PR != nil && c.PR.Head != "" && p.Head != "" && c.PR.Head != p.Head {
+	headChanged := c.PR != nil && c.PR.Head != "" && p.Head != "" && !samePRHead(c.PR.Head, p.Head)
+	if headChanged {
 		// V0.136: a refused merge was about the old head; V0.review-correctness (1):
 		// so were its checks and its review, read again below.
 		dropConditions(c, CondMerge, CondTrain) // V0.merge-train: a push leaves the train
@@ -563,10 +564,11 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		// (gh pr view) keeps the count the last read saw; threads outlive a push.
 		snap.UnresolvedThreads = c.PR.UnresolvedThreads
 	}
-	if snap.MergeUnknown && c.PR != nil {
-		// V0.mergeable-unknown: GitHub is recomputing mergeable; the last
-		// known answer stays, so UNKNOWN between two CONFLICTING reads is
-		// no "resolved" and no "resolved → conflicting".
+	if snap.MergeUnknown && c.PR != nil && !headChanged {
+		// V0.mergeable-unknown: GitHub is recomputing mergeable on the same head;
+		// the last known answer stays, so UNKNOWN between two CONFLICTING reads
+		// is no "resolved" and no "resolved → conflicting". V0.mergeable-unknown-head:
+		// a new head does not inherit the old head's conflict while UNKNOWN.
 		snap.Conflict = c.PR.Conflict
 	}
 	if p.State == PRMissing && c.PR != nil {
@@ -652,7 +654,15 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	}
 	switch {
 	case p.MergeUnknown:
-		// V0.mergeable-unknown: not known; the condition stays as it was.
+		// V0.mergeable-unknown: not known; on the same head the condition stays
+		// as it was. V0.mergeable-unknown-head: on a new head, a prior observed
+		// conflict is pending until GitHub answers, so Blocking() clears without
+		// a premature notice and a later MERGEABLE/CONFLICTING transitions cleanly.
+		if headChanged {
+			if k := condition(c, CondConflict); k != nil && k.Source == ByObserved && k.Status == CondFail {
+				setCondition(c, CondConflict, CondPending, "", ByObserved, now)
+			}
+		}
 	case p.Conflict:
 		setCondition(c, CondConflict, CondFail, "Merge conflict", ByObserved, now)
 	case condition(c, CondConflict) != nil:
@@ -660,6 +670,12 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	}
 	c.UpdatedAt = now
 	return c
+}
+
+// samePRHead reports whether two PR head SHAs name the same commit: equal
+// (including short test SHAs) or one a prefix of at least 7 characters of the other.
+func samePRHead(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) || SameHead(a, b) || SameHead(b, a)
 }
 
 // GitFacts are what the host reads from one checkout: the thread's folder
