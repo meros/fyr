@@ -62,3 +62,40 @@ func TestStartingMoves(t *testing.T) {
 		}
 	}
 }
+
+// V0.stop-while-starting: Stop is available while a thread is Starting, Settle
+// interrupts an in-flight start, and bulk settle leaves a starting thread alone.
+func TestStopAndSettleWhileStarting(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	th := &Thread{ID: "t", CreatedAt: now}
+	v := &View{User: Owner, Entity: "t"}
+	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": "hi", "cwd": "/tmp"}, now); err != nil {
+		t.Fatal(err)
+	}
+	if th.Starting == nil || th.Running {
+		t.Fatalf("expected Starting without Running: starting=%v running=%v", th.Starting, th.Running)
+	}
+	if r := Registry["thread.interrupt"].Available(th, v, now); r != "" {
+		t.Fatalf("thread.interrupt unavailable while Starting: %q", r)
+	}
+	if vs := CheckThread(th, v, now, nil); len(vs) != 0 {
+		t.Fatalf("starting thread invariant violations: %+v", vs)
+	}
+	if _, err := Registry["thread.settle"].Apply(th, v, Args{"now": true}, now); err == nil {
+		t.Fatal("bulk settle took a starting thread")
+	}
+	res, err := Registry["thread.settle"].Apply(th, v, nil, now)
+	if err != nil {
+		t.Fatalf("settle while starting: %v", err)
+	}
+	hasInterrupt := false
+	for _, ef := range res.Effects {
+		if ef.Kind == EffectInterrupt {
+			hasInterrupt = true
+		}
+	}
+	if !hasInterrupt {
+		t.Fatalf("settle while starting emitted no EffectInterrupt: %+v", res.Effects)
+	}
+}
