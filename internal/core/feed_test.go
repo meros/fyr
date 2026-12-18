@@ -685,6 +685,69 @@ func TestConflictUnknownKeepsLastKnown(t *testing.T) {
 	}
 }
 
+// V0.mergeable-unknown-head: UNKNOWN keeps the last known conflict only on the
+// same head. Pushing a new head clears stale Conflict=true and failing
+// CondConflict while GitHub recomputes, without emitting a premature notice,
+// then settles cleanly once GitHub answers MERGEABLE or CONFLICTING.
+func TestConflictUnknownOnNewHeadClearsStaleConflict(t *testing.T) {
+	t.Parallel()
+	const headA = "aaaaaaa1111111"
+	const headB = "bbbbbbb2222222"
+
+	th, _ := observePR(t, feedThread(), PR{State: "OPEN", Head: headA, Checks: ChecksPass, Conflict: true, MergeState: "DIRTY"}, ct0)
+	key := "cond:" + th.Changes[0].ID + ":conflict"
+	if n := queued(t, th, key); n.What != "Merge conflicts on PR #7: conflicting." {
+		t.Fatalf("headA conflict: %+v", n)
+	}
+	th.Feed.Queue = nil
+
+	// Same head + UNKNOWN still keeps Conflict=true and Blocking() with no notice.
+	th, _ = observePR(t, th, PR{State: "OPEN", Head: headA, Checks: ChecksPass, MergeUnknown: true, MergeState: "UNKNOWN"}, ct0.Add(time.Minute))
+	if len(th.Feed.Queue) != 0 || !th.Changes[0].PR.Conflict || th.Changes[0].Blocking() == "" {
+		t.Fatalf("same head unknown: notices=%v pr=%+v blocking=%q", whats(th.Feed.Queue), th.Changes[0].PR, th.Changes[0].Blocking())
+	}
+
+	// New head + UNKNOWN clears stale Conflict and failing CondConflict, no notice yet.
+	th, _ = observePR(t, th, PR{State: "OPEN", Head: headB, Checks: ChecksPass, MergeUnknown: true, MergeState: "UNKNOWN"}, ct0.Add(2*time.Minute))
+	if len(th.Feed.Queue) != 0 {
+		t.Fatalf("new head unknown emitted notice: %v", whats(th.Feed.Queue))
+	}
+	if th.Changes[0].PR.Conflict {
+		t.Fatalf("new head unknown copied stale Conflict=true: %+v", th.Changes[0].PR)
+	}
+	if th.Changes[0].Blocking() != "" {
+		t.Fatalf("new head unknown left CondConflict blocking: %q", th.Changes[0].Blocking())
+	}
+
+	// A second UNKNOWN poll on headB stays clear with no notice.
+	th, _ = observePR(t, th, PR{State: "OPEN", Head: headB, Checks: ChecksPass, MergeUnknown: true, MergeState: "UNKNOWN"}, ct0.Add(3*time.Minute))
+	if len(th.Feed.Queue) != 0 || th.Changes[0].PR.Conflict || th.Changes[0].Blocking() != "" {
+		t.Fatalf("second unknown on headB: notices=%v pr=%+v blocking=%q", whats(th.Feed.Queue), th.Changes[0].PR, th.Changes[0].Blocking())
+	}
+
+	t.Run("resolves when GitHub answers MERGEABLE", func(t *testing.T) {
+		t.Parallel()
+		resolved, _ := observePR(t, CloneThread(th), PR{State: "OPEN", Head: headB, Checks: ChecksPass, MergeState: "CLEAN"}, ct0.Add(4*time.Minute))
+		if n := queued(t, resolved, key); n.What != "Merge conflicts on PR #7: resolved." {
+			t.Fatalf("resolved on headB: %+v", n)
+		}
+		if resolved.Changes[0].PR.Conflict || resolved.Changes[0].Blocking() != "" {
+			t.Fatalf("resolved state: pr=%+v blocking=%q", resolved.Changes[0].PR, resolved.Changes[0].Blocking())
+		}
+	})
+
+	t.Run("wakes again if GitHub answers CONFLICTING", func(t *testing.T) {
+		t.Parallel()
+		still, _ := observePR(t, CloneThread(th), PR{State: "OPEN", Head: headB, Checks: ChecksPass, Conflict: true, MergeState: "DIRTY"}, ct0.Add(4*time.Minute))
+		if n := queued(t, still, key); n.What != "Merge conflicts on PR #7: conflicting." {
+			t.Fatalf("conflicting on headB: %+v", n)
+		}
+		if !still.Changes[0].PR.Conflict || still.Changes[0].Blocking() == "" {
+			t.Fatalf("conflicting state: pr=%+v blocking=%q", still.Changes[0].PR, still.Changes[0].Blocking())
+		}
+	})
+}
+
 // V0.thread-milestones: each fact told to the agent is also a milestone
 // event in the thread's log, once: the owner sees what the agent heard.
 func TestFactMilestones(t *testing.T) {
