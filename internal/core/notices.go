@@ -371,10 +371,10 @@ func resultNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "result:ask:" + str(d["id"]), What: askCancelText(str(d["answer"]))})
 		case ev.Type == "decision.closed" && d["asked"] == true: // V0.ask-tool
 			out = append(out, Notice{About: "thread", Key: "result:ask:" + str(d["id"]), What: askAnswerText(str(d["answer"]))})
-		case ev.Type == "decision.closed" && d["gate"] == true: // V0.136
+		case ev.Type == "decision.closed" && d["gate"] == true: // V0.136, V0.merge-gate-notice
 			args, _ := d["args"].(map[string]any)
 			n := Notice{About: "thread", Key: "result:" + str(d["action"]) + ":" + target(args),
-				What: fmt.Sprintf("Fyr did not ask the owner to merge %s: %s. Next: %s; then ask again, and Fyr shows the ask when the PR can merge.", target(args), str(d["reason"]), str(d["next"]))}
+				What: fmt.Sprintf("%s%s: %s. Next: %s.", mergeGateNoticePrefix, target(args), str(d["reason"]), mergeGateNext(str(d["next"]), true))}
 			if c, _ := args["change"].(string); c != "" {
 				n.About = "change:" + c
 			}

@@ -30,6 +30,10 @@ const (
 // muted on its card, never in Needs you.
 const CauseWaiting = "waiting"
 
+// mergeGateNoticePrefix begins every merge-gate close notice (V0.136,
+// V0.merge-gate-notice).
+const mergeGateNoticePrefix = "Fyr did not ask the owner to merge "
+
 // MissingChecksGrace is how long a merge ask blocked only by required checks
 // that have not reported yet waits before closing (V0.missing-checks-grace).
 // A fast status check can pass before slower required workflows queue; the
@@ -166,7 +170,7 @@ func blockedWhy(p *PR) (string, string) {
 		return "a review is required by the rules of " + base, approveNext
 	case p.ThreadResolution && p.UnresolvedThreads > 0:
 		return fmt.Sprintf("%s unresolved and the rules of %s require every review thread resolved", threads(p.UnresolvedThreads), base),
-			"answer each unresolved review thread (fix the code or reply), resolve it (gh pr view --web, or the resolveReviewThread mutation), and ask again"
+			"answer each unresolved review thread (fix the code or reply) and resolve it (gh pr view --web, or the resolveReviewThread mutation)"
 	case len(p.MissingChecks) > 0:
 		return "a required check has not reported on " + shortSHA(p.Head) + ": " + failedNames(p.MissingChecks), "make the required checks run on this head (push again, or check that the workflow runs for this branch)"
 	case has("required_signatures"):
@@ -306,17 +310,68 @@ func failedNames(names []string) string {
 	return strings.Join(names, ", ")
 }
 
+// mergeGateNext formats a merge-gate close's next step without repeating
+// "ask again" or telling the agent to ask again when nothing can be done
+// (V0.merge-gate-notice).
+func mergeGateNext(next string, show bool) string {
+	low := strings.ToLower(next)
+	if strings.Contains(low, "ask again") || strings.HasPrefix(low, "nothing") {
+		return next
+	}
+	if show {
+		return next + "; then ask again, and Fyr shows the ask when the PR can merge"
+	}
+	return next + "; then ask again"
+}
+
+// dropMergeGateNotices removes any queued merge-gate close notice for d's
+// change or PR from t.Feed.Queue (V0.merge-gate-notice): once the agent has
+// submitted a new merge ask, an older gate-close notice (such as "the head
+// moved") is stale and must not wake the agent when its turn ends.
+func dropMergeGateNotices(t *Thread, d Decision) {
+	if d.Effect == nil || len(t.Feed.Queue) == 0 {
+		return
+	}
+	args := d.Effect.Args
+	changeID := str(args["change"])
+	prURL := str(args["pr"])
+	exactKey := "result:" + FyrMerge + ":" + target(args)
+	prKey := ""
+	if prURL != "" {
+		prKey = "result:" + FyrMerge + ":" + target(map[string]any{"pr": prURL})
+	}
+	t.Feed.take(func(n Notice) bool {
+		if !strings.HasPrefix(n.Key, "result:"+FyrMerge+":") || !strings.HasPrefix(n.What, mergeGateNoticePrefix) {
+			return false
+		}
+		if cID, ok := strings.CutPrefix(n.About, "change:"); ok {
+			if changeID != "" && cID == changeID {
+				return true
+			}
+			if prURL != "" {
+				if c := FindChange(t, cID); c != nil && samePR(c.PRURL(), prURL) {
+					return true
+				}
+			}
+			return false
+		}
+		return n.Key == exactKey || (prKey != "" && n.Key == prKey)
+	})
+}
+
 // openMergeAsk records the agent's merge ask: open when the merge can run
 // now, held while CI runs, and refused with the reason when it cannot
 // merge at all.
 func openMergeAsk(t *Thread, d Decision) (Result, error) {
 	switch g, why, next := mergeGate(t, d); g {
 	case gateClose:
-		return Result{}, fmt.Errorf("Fyr does not ask the owner to merge: %s. Next: %s; then ask again", why, next)
+		return Result{}, fmt.Errorf("Fyr does not ask the owner to merge: %s. Next: %s", why, mergeGateNext(next, false))
 	case gateWait:
+		dropMergeGateNotices(t, d)
 		t.HeldAsks = append(t.HeldAsks, d)
 		return Result{Events: []Event{{"decision.held", map[string]any{"decision": d, "why": why}}}}, nil
 	}
+	dropMergeGateNotices(t, d)
 	DecisionOpened(t, d)
 	return Result{Events: []Event{{"decision.opened", map[string]any{"decision": d}}}}, nil
 }
