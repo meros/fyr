@@ -234,12 +234,23 @@ func (m *Manager) cancelRequest(s *session, reqID string) {
 func (m *Manager) doInterrupt(threadID string) error {
 	m.mu.Lock()
 	s := m.sessions[threadID]
+	sendCLI := false
 	if s != nil {
-		s.interrupt = true
-		s.stopAt = time.Now()
+		if s.live || !s.everLive {
+			s.interrupt = true
+			s.stopAt = time.Now()
+			sendCLI = s.live
+		}
+	} else if st := m.starting[threadID]; st != nil {
+		// V0.stop-while-starting: cancel the in-flight start instead of
+		// dropping the owner's Stop while the process launches or initializes.
+		st.interrupted = true
+		if st.cancel != nil {
+			st.cancel()
+		}
 	}
 	m.mu.Unlock()
-	if s == nil {
+	if !sendCLI {
 		return nil
 	}
 	m.endHolds(s, holdOwnerStop) // V0.heavy-hold-in-call: Stop ends a held heavy command's wait

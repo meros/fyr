@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -40,7 +41,7 @@ func (m *Manager) sessionGone(threadID string, err error) bool {
 
 // startFresh starts the thread on a new session with the conversation so
 // far in a file, and records that the old session was gone.
-func (m *Manager) startFresh(threadID string, cause error) (*session, error) {
+func (m *Manager) startFresh(ctx context.Context, threadID string, cause error) (*session, error) {
 	t, ok := m.host.Thread(threadID)
 	if !ok {
 		return nil, fmt.Errorf("no thread %s", threadID)
@@ -63,7 +64,7 @@ func (m *Manager) startFresh(threadID string, cause error) (*session, error) {
 		o.addDirs = []string{filepath.Dir(path)}
 	}
 	log.Printf("thread %s: session %s is gone (%s); starting a fresh session", threadID, t.SessionID, core.TruncHead(firstLine(cause.Error()), 300))
-	s, err := m.start(threadID, o)
+	s, err := m.start(ctx, threadID, o)
 	if err != nil {
 		return nil, fmt.Errorf("the agent's session is gone (%s) and a fresh one did not start: %w", core.TruncHead(firstLine(cause.Error()), 200), err)
 	}

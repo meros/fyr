@@ -631,6 +631,7 @@ func (m *Manager) turnStarted(s *session, prompted bool) {
 		return
 	}
 	s.live = true
+	s.everLive = true
 	s.lastText = ""
 	s.answered = false
 	if s.trigger == "" {

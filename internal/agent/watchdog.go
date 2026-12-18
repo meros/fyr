@@ -1,13 +1,14 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/cli"
 	"log"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 )
 
@@ -170,6 +171,18 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 	pending := slices.DeleteFunc(append([]core.OutMsg(nil), t.Outbox...), func(o core.OutMsg) bool { return o.Pending })
 	s, err := m.ensure(threadID)
 	if err != nil {
+		if errors.Is(err, errStartInterrupted) {
+			for _, o := range pending {
+				m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: o.ID, State: "cancelled"})
+			}
+			var ie *startInterruptedError
+			if errors.As(err, &ie) && ie.once != nil {
+				ie.once.Do(func() { m.observeStartInterrupted(threadID, t.Cwd) })
+			} else {
+				m.observeStartInterrupted(threadID, t.Cwd)
+			}
+			return nil
+		}
 		for _, o := range pending {
 			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: o.ID, State: "lost"})
 		}
@@ -219,6 +232,7 @@ func (m *Manager) writeRedelivered(s *session, threadID string, o core.OutMsg, t
 	m.mu.Lock()
 	first := !s.live
 	s.live = true
+	s.everLive = true
 	m.stopSessionTimerLocked(s, s.idle)
 	s.idle = nil
 	s.out[o.ID] = "sent"

@@ -81,7 +81,7 @@ func TestAgentFolderEnvPrecedenceAndIsolation(t *testing.T) {
 		},
 	})
 
-	sess, err := m.start("t1", nil)
+	sess, err := m.start(context.Background(), "t1", nil)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -178,7 +178,7 @@ done
 				}, []string{"FYR_AMBIENT_UNSET"}
 			},
 		})
-		sess, err := m.start("t-c", nil)
+		sess, err := m.start(context.Background(), "t-c", nil)
 		if err != nil {
 			t.Fatalf("start claude: %v", err)
 		}
@@ -254,7 +254,7 @@ done
 				}, []string{"FYR_AMBIENT_UNSET"}
 			},
 		})
-		sess, err := m.start("t-a", nil)
+		sess, err := m.start(context.Background(), "t-a", nil)
 		if err != nil {
 			t.Fatalf("start agy: %v", err)
 		}

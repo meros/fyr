@@ -3,13 +3,15 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/cli"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/gitwt"
 	"github.com/meros/fyr/internal/usage"
 )
 
@@ -120,11 +122,42 @@ func (m *Manager) resend(threadID string, e core.Effect) error {
 	return m.deliver(threadID, e, nil, trig)
 }
 
+// observeStartInterrupted ends a thread's start cleanly as an owner Stop
+// (V0.stop-while-starting), never as a failure.
+func (m *Manager) observeStartInterrupted(threadID, cwd string) {
+	if cwd == "" {
+		if t, ok := m.host.Thread(threadID); ok {
+			cwd = t.Cwd
+		}
+	}
+	var git core.GitFacts
+	if cwd != "" {
+		git = gitwt.Facts(cwd)
+	}
+	m.observe(threadID, core.KindRunEnded, core.RunEndedArgs{Git: git, Data: map[string]any{"interrupted": true}})
+}
+
 // deliver starts the thread's process if needed and writes the message
 // sendAs recorded.
 func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEnded, trig string) error {
 	s, err := m.ensure(threadID)
 	if err != nil {
+		if errors.Is(err, errStartInterrupted) {
+			// V0.stop-while-starting: owner pressed Stop while the session was
+			// still starting. Withdraw the pending message and end cleanly as an
+			// owner Stop (not a failure).
+			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: e.MessageID, State: "cancelled"})
+			var ie *startInterruptedError
+			if errors.As(err, &ie) && ie.once != nil {
+				ie.once.Do(func() { m.observeStartInterrupted(threadID, "") })
+			} else {
+				m.observeStartInterrupted(threadID, "")
+			}
+			if result != nil {
+				return err
+			}
+			return nil
+		}
 		// V0.33: the message stays in the log, marked lost.
 		m.observe(threadID, core.KindSendFailed, core.SendFailedArgs{Message: "Could not start the agent: " + err.Error(),
 			Log: []core.Event{{Type: "message.state", Data: map[string]any{"id": e.MessageID, "state": "lost"}}, {Type: "run.ended", Data: map[string]any{"failure": map[string]any{"class": "process", "message": err.Error()}}}}})
@@ -134,7 +167,21 @@ func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEn
 	defer s.sendMu.Unlock()
 	m.mu.Lock()
 	first := !s.live
+	if first && s.interrupt {
+		// V0.stop-while-starting: Stop arrived right after ensureAs installed
+		// the fresh session and before deliver started the turn.
+		s.interrupt = false
+		m.mu.Unlock()
+		m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: e.MessageID, State: "cancelled"})
+		m.observeStartInterrupted(threadID, s.cwd)
+		m.armIdle(s)
+		if result != nil {
+			return errStartInterrupted
+		}
+		return nil
+	}
 	s.live = true
+	s.everLive = true
 	noteTrigger(s, e.MessageID, trig, first)
 	if s.idle != nil {
 		s.idle.Stop()
@@ -212,6 +259,42 @@ func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEn
 		var line string
 		if line, move = m.toBackground(s); line != "" {
 			e.Text = line + "\n\n" + e.Text
+		}
+	}
+	if first {
+		// V0.stop-while-starting: if Stop arrived in the handoff window between
+		// KindMessageSent(First: true) and SendUser, abort before writing so no
+		// turn burns on the CLI.
+		m.mu.Lock()
+		stopped := s.interrupt
+		if stopped {
+			delete(s.out, e.MessageID)
+			delete(s.sentAt, e.MessageID)
+			delete(s.trigs, e.MessageID)
+			if len(s.out) == 0 {
+				s.live = false
+				s.interrupt = false
+				s.trigger = ""
+			}
+			if result != nil {
+				kept := s.results[:0]
+				for _, w := range s.results {
+					if w.msg != e.MessageID || w.ch != result {
+						kept = append(kept, w)
+					}
+				}
+				s.results = kept
+			}
+		}
+		m.mu.Unlock()
+		if stopped {
+			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: e.MessageID, State: "cancelled"})
+			m.observeStartInterrupted(threadID, s.cwd)
+			m.armIdle(s)
+			if result != nil {
+				return errStartInterrupted
+			}
+			return nil
 		}
 	}
 	if err := m.write(s, e.MessageID, content(e)); err != nil {

@@ -58,9 +58,10 @@ func (m *Manager) poll() time.Duration {
 
 // initialize asks the CLI to start. Past InitTimeout it gives up only on
 // a calm host; under pressure it waits on, up to PressureMaxWait more, and
-// the thread says it waits for the machine.
-func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints) (cli.Msg, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), m.cfg.InitTimeout+m.cfg.PressureMaxWait)
+// the thread says it waits for the machine. Cancelling parent (V0.stop-while-starting)
+// or closing m.quit aborts it at once.
+func (m *Manager) initialize(parent context.Context, threadID string, c cli.Session, cp cli.Checkpoints) (cli.Msg, error) {
+	ctx, cancel := context.WithTimeout(parent, m.cfg.InitTimeout+m.cfg.PressureMaxWait)
 	defer cancel()
 	done, exited := make(chan struct{}), make(chan struct{})
 	var waited, stuck atomic.Bool
@@ -70,6 +71,8 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 		defer t.Stop()
 		select {
 		case <-done:
+			return
+		case <-parent.Done():
 			return
 		case <-m.quit:
 			cancel()
@@ -90,6 +93,8 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 			select {
 			case <-done:
 				return
+			case <-parent.Done():
+				return
 			case <-m.quit:
 				cancel()
 				return
@@ -103,7 +108,7 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 	if waited.Load() {
 		m.observe(threadID, core.KindMachineWait, core.MachineWaitArgs{})
 	}
-	if stuck.Load() && errors.Is(err, context.Canceled) {
+	if stuck.Load() && parent.Err() == nil && errors.Is(err, context.Canceled) {
 		err = context.DeadlineExceeded // the deadline it always was
 	}
 	return answer, err
@@ -113,18 +118,20 @@ func (m *Manager) initialize(threadID string, c cli.Session, cp cli.Checkpoints)
 // resources while the host is under pressure is tried again with backoff,
 // up to PressureMaxWait, the thread saying it waits for the machine. A
 // session the CLI no longer has starts fresh (V0.session-gone).
-func (m *Manager) startOrWait(threadID string, o *as) (*session, error) {
-	s, err := m.start(threadID, o)
+func (m *Manager) startOrWait(ctx context.Context, threadID string, o *as) (*session, error) {
+	s, err := m.start(ctx, threadID, o)
 	if err == nil || o != nil {
 		return s, err
 	}
 	select {
 	case <-m.quit:
 		return nil, err
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	default:
 	}
 	if m.sessionGone(threadID, err) {
-		return m.startFresh(threadID, err)
+		return m.startFresh(ctx, threadID, err)
 	}
 	deadline := time.Now().Add(m.cfg.PressureMaxWait)
 	back := m.cfg.InitTimeout / 2
@@ -141,11 +148,19 @@ func (m *Manager) startOrWait(threadID string, o *as) (*session, error) {
 		case <-time.After(back):
 		case <-m.quit: // shutting down: no further tries
 			return s, err
+		case <-ctx.Done(): // V0.stop-while-starting: owner pressed Stop
+			if waited {
+				m.observe(threadID, core.KindMachineWait, core.MachineWaitArgs{})
+			}
+			return nil, ctx.Err()
 		}
 		if back *= 2; back > 2*time.Minute {
 			back = 2 * time.Minute
 		}
-		s, err = m.start(threadID, o)
+		s, err = m.start(ctx, threadID, o)
+		if ctx.Err() != nil {
+			break
+		}
 	}
 	if waited {
 		m.observe(threadID, core.KindMachineWait, core.MachineWaitArgs{})

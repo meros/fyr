@@ -899,7 +899,7 @@ func checkAvailabilityMismatch(t *Thread, v *View, now time.Time) string {
 		}
 	}
 
-	wantAvail("thread.interrupt", t.Running, fmt.Sprintf("running=%t", t.Running))
+	wantAvail("thread.interrupt", t.Running || t.Starting != nil, fmt.Sprintf("running=%t starting=%t", t.Running, t.Starting != nil))
 	wantAvail("thread.answer", len(t.Decisions) > 0, fmt.Sprintf("decisions=%d", len(t.Decisions)))
 	if len(t.Decisions) > 0 {
 		wantAvail("thread.send", false, "decisions open")
