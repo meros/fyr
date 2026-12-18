@@ -21,6 +21,7 @@ import { SentAttachments } from "./attach-ui.tsx";
 import type { ComponentChildren } from "preact";
 import { PreviewCardView, openMarkdownImage } from "./preview-ui.tsx";
 import { openFileLink, useFileLinks } from "./file-view-ui.tsx";
+import { HumanizedThreads, openThreadLink, ThreadText, useThreadLinks } from "./thread-links-ui.tsx";
 import type { PreviewCard } from "./previews.ts";
 import { NextSteps, ProseCommand, RunCardAt, RunCards } from "./runcard-ui.tsx";
 import { liveWaitRunKey } from "./failure-words.ts";
@@ -647,7 +648,7 @@ function Fold({ en, previews }: { en: Extract<Entry, { kind: "fold" }>; previews
         <>
           <StateIcon state={TONE_ICON[en.tone]} size={12} />
           <span class="tlt ell">
-            {en.text}
+            <HumanizedThreads text={en.text} />
             {en.failed > 0 && <b class="tlerr"> · {en.failed} failed</b>}
           </span>
           <span class="d">
@@ -760,7 +761,7 @@ function MilestoneLine({ it }: { it: Extract<Item, { kind: "milestone" }> }) {
       summary={
         <>
           <StateIcon state={it.tone === "fail" ? "failed" : it.tone === "ok" ? "settled" : "seen"} size={14} />
-          <span class="ell">{it.line}</span>
+          <span class="ell">{more ? <HumanizedThreads text={it.line} /> : <ThreadText text={it.line} />}</span>
         </>
       }
     >
@@ -797,24 +798,32 @@ function HandoverDivider({ it }: { it: Extract<Item, { kind: "handover" }> }) {
 }
 
 
-/** A message's prose: its markdown, an image that opens in the viewer, and the file paths its host has as links
- *  (V0.message-links-files). Memoized so unchanged prose blocks never re-run useFileLinks or re-diff. */
+/** A message's prose: its markdown, an image that opens in the viewer, the file paths its host has as links
+ *  (V0.message-links-files), and known Fyr thread ids as human-readable links (V0.message-links-threads). Memoized so
+ *  unchanged prose blocks never re-run useFileLinks or re-diff. */
 const Prose = memo(function Prose({ text, host }: { text: string; host: HostId | undefined }) {
   const api = useApi();
+  const dir = useDirectory();
   const threadId = useContext(ThreadIdContext);
   const box = useRef<HTMLDivElement>(null);
   const html = renderMarkdown(text, host, api.attachmentUrl);
   useFileLinks(box, html, host, threadId);
+  useThreadLinks(box, html, host);
   const openFile = (e: Event) => openFileLink(e, host, threadId, api.fileUrl);
+  const openThread = (e: Event) => openThreadLink(e, dir.openThread);
   return (
     <div
       ref={box}
       class="cl prose md"
       onClick={(e) => {
         openMarkdownImage(e);
+        openThread(e);
         openFile(e);
       }}
-      onKeyDown={openFile}
+      onKeyDown={(e) => {
+        openThread(e);
+        openFile(e);
+      }}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

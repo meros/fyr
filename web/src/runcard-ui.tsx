@@ -11,6 +11,7 @@ import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosure, cx, type ActionItem } from "./ui/index.ts";
 import { reducedMotion } from "./motion-ui.tsx";
+import { ThreadText } from "./thread-links-ui.tsx";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
 
@@ -74,7 +75,7 @@ function DockCommand({ text }: { text: string }) {
 
 /** One run request in the conversation, built on ActionCard (kind="command") + ActionRow.
  *  `docked`: while it waits in the dock (V0.next-step-dock (5)), the conversation holds an anchor pointing there. */
-function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; onRun: Run; docked?: boolean }) {
+function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt" | "hostId">; host?: string; onRun: Run; docked?: boolean }) {
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
   const ask = useAsk();
   const [all, setAll] = useState(false);
@@ -165,7 +166,9 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
       header={
         <>
           <span class="runc-t">{l.title}</span>
-          <span class="runc-why">{l.why}</span>
+          <span class="runc-why">
+            <ThreadText text={l.why} host={t.hostId} />
+          </span>
         </>
       }
       footer={<ActionRow inline actions={actions} busy={busy !== null} />}
@@ -245,7 +248,7 @@ export function DockRun({
   onShow,
 }: {
   o: Offer;
-  t: Pick<Thread, "runs" | "rootPrompt">;
+  t: Pick<Thread, "runs" | "rootPrompt" | "hostId">;
   host?: string;
   more: number;
   phone?: boolean;
@@ -275,7 +278,11 @@ export function DockRun({
           <span class="ell">{l.folder}</span>
         </>
       }
-      lead={<div class="q">{l.why}</div>}
+      lead={
+        <div class="q">
+          <ThreadText text={l.why} host={t.hostId} />
+        </div>
+      }
     >
       <DockCommand text={o.command ?? ""} />
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
@@ -286,7 +293,7 @@ export function DockRun({
 
 /** Decision 0049 Pillar 4: compact inline ActionCard expanded from an optional run chip in NextSteps
  *  (replaces reusing DockRun outside the dock). Shows the full command since no conversation card stands yet. */
-function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt">; host?: string; onRun: Run; onShow(id: string): void }) {
+function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt" | "hostId">; host?: string; onRun: Run; onShow(id: string): void }) {
   const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
   return (
     <ActionCard
@@ -304,7 +311,11 @@ function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Threa
           <span class="ell">{l.folder}</span>
         </>
       }
-      lead={<div class="q">{l.why}</div>}
+      lead={
+        <div class="q">
+          <ThreadText text={l.why} host={t.hostId} />
+        </div>
+      }
     >
       <Command text={o.command ?? ""} />
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}

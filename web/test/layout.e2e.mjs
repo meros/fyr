@@ -2382,6 +2382,49 @@ try {
 }
 });
 
+// V0.message-links-threads: on both fronts a known thread id in inline code, bare prose, or a markdown link renders
+// human-readably (with inline-code pill styling stripped) and opens that thread on press; an unknown id stays verbatim.
+for (const [front, w, hh] of [["phone", 390, 844], ["desktop", 1280, 800]])
+section(`V0.message-links-threads ${front}`, async (h) => {
+  const { send, evaluate, waitFor, navigate, openScreen } = h;
+try {
+  if (front === "desktop") {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&open=t_mapperf&threads`, `!!document.querySelector('.md-thread.on')`);
+  } else await openScreen({ url: "?mock=rail&open=t_mapperf&threads", ready: `!!document.querySelector('.md-thread.on')` }, w, hh);
+  const items = await evaluate(`JSON.stringify([...document.querySelectorAll('.md-thread')].map((e) => {
+    const cs = getComputedStyle(e);
+    return {
+      raw: e.dataset.thread ?? '',
+      text: e.textContent ?? '',
+      on: e.classList.contains('on'),
+      tab: e.tabIndex,
+      bg: cs.backgroundColor,
+      bw: cs.borderTopWidth,
+    };
+  }))`);
+  const parsed = JSON.parse(items);
+  const byRaw = (r) => parsed.find((x) => x.raw === r);
+  const codeHit = byRaw("t_search");
+  const bareHit = byRaw("t_babysit");
+  const customHit = byRaw("t_lasso");
+  const miss = byRaw("t_not_a_thread");
+  check(codeHit && codeHit.on && codeHit.text === "Search index" && codeHit.tab === 0 && codeHit.bw === "0px", `V0.message-links-threads ${front}: inline code thread link (${JSON.stringify(codeHit)})`);
+  check(bareHit && bareHit.on && bareHit.text === "Babysit PR #4170" && bareHit.tab === 0, `V0.message-links-threads ${front}: bare prose thread link (${JSON.stringify(bareHit)})`);
+  check(customHit && customHit.on && customHit.text === "the lasso thread" && customHit.tab === 0, `V0.message-links-threads ${front}: custom-label thread link (${JSON.stringify(customHit)})`);
+  check(miss && !miss.on && miss.text === "t_not_a_thread" && miss.tab === -1, `V0.message-links-threads ${front}: unknown id stayed unlinked (${JSON.stringify(miss)})`);
+  // Pressing the thread link opens that thread on both desktop and phone.
+  await evaluate(`document.querySelector('.md-thread.on[data-thread="t_search"]').click()`);
+  const titleSel = front === "phone" ? ".m-tt" : ".tt";
+  await waitFor(`document.querySelector('${titleSel}')?.textContent?.trim() === 'Search index'`, { soft: true });
+  const opened = await evaluate(`document.querySelector('${titleSel}')?.textContent?.trim() ?? ''`);
+  check(opened === "Search index", `V0.message-links-threads ${front}: pressing thread link did not open Search index (got ${JSON.stringify(opened)})`);
+} catch (e) {
+  failures.push(`V0.message-links-threads ${front}: ${e.message}`);
+}
+});
+
 // V0.24: a message that fails to render shows an error card; the thread, its composer and the
 // rest of the conversation stay. (Found live: one bad field blanked the whole client.)
 section('V0.24', async (h) => {

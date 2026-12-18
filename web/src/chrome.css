@@ -274,6 +274,11 @@
 .md .md-path.on{color:var(--harbour);cursor:pointer;text-decoration:underline;text-decoration-color:var(--harbour-border);text-underline-offset:2px}
 .md .md-path.on:hover{text-decoration-color:currentColor}
 .md .md-path.on:focus-visible{outline:2px solid var(--harbour);outline-offset:1px;border-radius:3px}
+/* V0.message-links-threads: a known thread id renders as its title in prose font and opens that thread. */
+.md .md-thread.on,.tlink{color:var(--harbour);cursor:pointer;text-decoration:underline;text-decoration-color:var(--harbour-border);text-underline-offset:2px}
+.md .md-thread.on:hover,.tlink:hover{text-decoration-color:currentColor}
+.md .md-thread.on:focus-visible,.tlink:focus-visible{outline:2px solid var(--harbour);outline-offset:1px;border-radius:3px}
+.md :not(pre)>code.md-thread.on,.md a.md-thread.on>code{padding:0;border:0;border-radius:0;background:none;font:inherit;white-space:normal}
 /* the folder shortens from its start, the name and line never */
 .fv .pv-ft{display:flex}
 .fv-path{display:flex;min-width:0;max-width:100%;font-family:var(--mono);font-size:var(--fs-13)}

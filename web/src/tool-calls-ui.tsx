@@ -2,9 +2,8 @@
 // Decision 0049 Pillar 1: all disclosures use native <button aria-expanded> via ui/Disclosure, and copy uses ui/CopyButton + CodeWell.
 import { copySource } from "./copy.ts";
 import { useApi } from "./api-context.ts";
-import { useContext, useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { onToolDetails, toolDetails } from "./prefs.ts";
-import type { HostId } from "./hostid.ts";
 import { createContext } from "preact";
 import { agentPrompt, capCalls, cutOutput, friendlyName, fullInput, groupStats, groupSummary, groupTone, segments, type Item, type ToolCall, type SubStep, runLabel, failureWait, fullOutputOf } from "./conversation.ts";
 import { failureDetails, failureLine } from "./failure-words.ts";
@@ -13,6 +12,11 @@ import { StateIcon } from "./icons.tsx";
 import { duration } from "./format.ts";
 import { UndIcon } from "./undeclared-ctx.tsx";
 import { Button, CodeWell, Disclosure } from "./ui/index.ts";
+import { HostContext, useDirectory } from "./thread-context.ts";
+import { HumanizedThreads, openThreadLink, ThreadLink, ThreadText, useThreadLinks } from "./thread-links-ui.tsx";
+import { splitThreadRefs, threadRef } from "./threadlinks.ts";
+
+export { HostContext };
 
 /** "Show tool details" (V0.21): every group open and every machine line in full. */
 export function useToolDetails(): boolean {
@@ -20,9 +24,6 @@ export function useToolDetails(): boolean {
   useEffect(() => onToolDetails(setOn), []);
   return on;
 }
-
-/** V0.54: the thread's host: its attachments and previews load from there. */
-export const HostContext = createContext<HostId | undefined>(undefined);
 
 /** #91: the icon of a group's tone; a recovered group keeps the failed shape and turns amber (.tl.rec in app.css). */
 export const TONE_ICON = { failed: "failed", recovered: "failed", running: "working", ok: "settled" } as const;
@@ -40,7 +41,7 @@ export function QuietLine({ icon, line, full, fail, und }: { icon: "settled" | "
       summary={
         <>
           {und ? <UndIcon /> : <StateIcon state={icon} size={12} />}
-          <span class="ell">{line}</span>
+          <span class="ell">{more ? <HumanizedThreads text={line} /> : <ThreadText text={line} />}</span>
         </>
       }
     >
@@ -226,6 +227,11 @@ function CallRow({ c }: { c: ToolCall }) {
   };
   const full = whole ?? c.output;
   const out = all ? { text: full, hidden: 0 } : cutOutput(full);
+  const inputObj = c.input && typeof c.input === "object" ? (c.input as Record<string, unknown>) : null;
+  const targetThread =
+    (typeof inputObj?.id === "string" && threadRef(inputObj.id)) ||
+    (c.name === "mcp__fyr__thread_new" && full ? splitThreadRefs(full).find((p) => p.kind === "thread")?.raw : null) ||
+    null;
   return (
     <Disclosure
       variant="row"
@@ -239,13 +245,21 @@ function CallRow({ c }: { c: ToolCall }) {
       summary={
         <>
           <StateIcon state={callIcon(c)} size={14} />
-          <span class={`tlt ell${c.isError ? " err" : ""}`}>{c.label}</span>
+          <span class={`tlt ell${c.isError ? " err" : ""}`}>
+            <HumanizedThreads text={c.label} />
+          </span>
           <span class="d">{c.done ? duration(c.durationMs) : "running"}</span>
         </>
       }
     >
       <div class="tldh">
         {friendlyName(c.name)}
+        {targetThread && (
+          <>
+            {" · "}
+            <ThreadLink raw={targetThread} />
+          </>
+        )}
         {c.isError ? " · failed" : ""}
       </div>
       <CopyPre cls="tlin" text={fullInput(c.name, c.input)} />
@@ -293,13 +307,24 @@ function SubPrompt({ text }: { text: string }) {
   );
 }
 
+function SubProse({ text }: { text: string }) {
+  const api = useApi();
+  const dir = useDirectory();
+  const host = useContext(HostContext);
+  const box = useRef<HTMLDivElement>(null);
+  const html = renderMarkdown(text, host, api.attachmentUrl);
+  useThreadLinks(box, html, host);
+  const onOpen = (e: Event) => openThreadLink(e, dir.openThread);
+  return <div ref={box} class="subtext prose md" onClick={onOpen} onKeyDown={onOpen} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 /** V0.subagent-timeline: a subagent's prompt, then its texts and tool calls in order; in an Agent row and in the agents strip. */
 export function SubTimeline({ c }: { c: ToolCall }) {
   return (
     <>
       <SubPrompt text={agentPrompt(c)} />
       {c.sub.map((s: SubStep, i) =>
-        s.kind === "calls" ? <ToolCard key={i} calls={s.calls} nested /> : <div key={i} class="subtext prose md" dangerouslySetInnerHTML={{ __html: renderMarkdown(s.text) }} />,
+        s.kind === "calls" ? <ToolCard key={i} calls={s.calls} nested /> : <SubProse key={i} text={s.text} />,
       )}
     </>
   );

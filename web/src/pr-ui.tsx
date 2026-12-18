@@ -16,6 +16,8 @@ import { decisionDone } from "./sensitive.ts";
 import { SlideMark } from "./motion-ui.tsx";
 import { stepTabIndex } from "./host-tabs.ts";
 import { Button, cx } from "./ui/index.ts";
+import { useDirectory } from "./thread-context.ts";
+import { openThreadLink, useThreadLinks } from "./thread-links-ui.tsx";
 
 
 interface PrViewProps {
@@ -429,7 +431,6 @@ function Checks({ groups, state, now, sendReason, asking, onAsk }: { groups: Ret
 }
 
 function Threads({ threads, error, now, sendReason, asking, onAsk }: { threads: PrThread[]; error?: string; now: number; sendReason?: string; asking: string | null; onAsk(): void }) {
-  const api = useApi();
   const files = useMemo(() => threadsByFile(threads), [threads]);
   const [open, setOpen] = useState<Set<string>>(() => new Set(threads.length <= 3 ? files.map((f) => f.path) : []));
   if (error)
@@ -478,7 +479,7 @@ function Threads({ threads, error, now, sendReason, asking, onAsk }: { threads: 
                         <b>{c.author}</b>
                         {c.at && <span class="prv-age">{relTime(c.at, now)} ago</span>}
                       </div>
-                      <div class="md prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(c.body, undefined, api.attachmentUrl) }} />
+                      <PrCommentBody body={c.body} />
                     </div>
                   ))}
                 </div>
@@ -490,22 +491,36 @@ function Threads({ threads, error, now, sendReason, asking, onAsk }: { threads: 
   );
 }
 
+function PrCommentBody({ body }: { body: string }) {
+  const api = useApi();
+  const dir = useDirectory();
+  const box = useRef<HTMLDivElement>(null);
+  const html = renderMarkdown(body, undefined, api.attachmentUrl);
+  useThreadLinks(box, html);
+  const onOpen = (e: Event) => openThreadLink(e, dir.openThread);
+  return <div ref={box} class="md prose" onClick={onOpen} onKeyDown={onOpen} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 function Description({ body }: { body: string }) {
   const api = useApi();
+  const dir = useDirectory();
   const text = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const html = useMemo(() => (text ? renderMarkdown(text, undefined, api.attachmentUrl) : ""), [text, api.attachmentUrl]);
   const ref = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);
   const [long, setLong] = useState(false);
+  useThreadLinks(ref, html);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) setLong(el.scrollHeight > el.clientHeight + 4);
-  }, [text]);
+  }, [html]);
+  const onOpen = (e: Event) => openThreadLink(e, dir.openThread);
   return (
     <section class="prv-sec">
       <h3>Description</h3>
       {text ? (
         <>
-          <div ref={ref} class={`md prose prv-desc${all ? "" : " cut"}`} dangerouslySetInnerHTML={{ __html: renderMarkdown(text, undefined, api.attachmentUrl) }} />
+          <div ref={ref} class={`md prose prv-desc${all ? "" : " cut"}`} onClick={onOpen} onKeyDown={onOpen} dangerouslySetInnerHTML={{ __html: html }} />
           {(long || all) && (
             <button class="prv-fold" onClick={() => setAll(!all)}>
               {all ? "Show less ▴" : "Show all ▾"}

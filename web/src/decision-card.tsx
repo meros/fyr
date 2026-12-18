@@ -15,6 +15,9 @@ import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId 
 import { cardKeys, DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
 import { MergeBrief } from "./merge-brief-ui.tsx";
 import { SensitiveCallout } from "./merge-ui.tsx";
+import { ThreadTitlesContext } from "./thread-context.ts";
+import { ThreadLink, ThreadText } from "./thread-links-ui.tsx";
+import { humanizeThreads } from "./threadlinks.ts";
 
 
 interface CardProps {
@@ -63,8 +66,16 @@ export function EffectBody({ d, x, cls = "", hostId }: { d: Decision; x: EffectT
         </Callout>
       )}
       <MergeBrief d={d} hostId={hostId} />
-      {x.why && <p class="eff-why">{x.why}</p>}
-      {!briefed && <p class="eff-what">{x.happens}</p>}
+      {x.why && (
+        <p class="eff-why">
+          <ThreadText text={x.why} host={hostId} />
+        </p>
+      )}
+      {!briefed && (
+        <p class="eff-what">
+          <ThreadText text={x.happens} host={hostId} />
+        </p>
+      )}
       <Disclosure variant="inline" chevronAt="start" class="eff-det" summary="Details">
         {briefed && <p class="eff-what">{x.happens}</p>}
         <div class="eff-who">{d.agent ? `Asked by subagent “${d.agent}”` : "Asked by this thread"} · the agent does not wait for the result</div>
@@ -81,17 +92,23 @@ function isLongField(f: ApprovalField): boolean {
   return f.value.length > LONG_FIELD_CHARS || f.value.split("\n").length > LONG_FIELD_LINES;
 }
 
-function ApprovalFieldRow({ f }: { f: ApprovalField }) {
+function ApprovalFieldRow({ f, hostId }: { f: ApprovalField; hostId?: HostId }) {
   const [open, setOpen] = useState(false);
-  const long = !f.mono && isLongField(f);
+  const long = !f.mono && !f.thread && isLongField(f);
   return (
     <div class="appr-f">
       <div class="appr-k">{f.label}</div>
-      {f.mono ? (
+      {f.thread ? (
+        <div class="appr-v">
+          <ThreadLink raw={f.value} host={hostId} />
+        </div>
+      ) : f.mono ? (
         <CodeWell class="appr-v mono">{f.value}</CodeWell>
       ) : (
         <>
-          <div class={cx("appr-v prose", long && !open && "clamp")}>{f.value}</div>
+          <div class={cx("appr-v prose", long && !open && "clamp")}>
+            <ThreadText text={f.value} host={hostId} />
+          </div>
           {long && (
             <Button variant="ghost" size="xs" class="appr-more" onClick={() => setOpen(!open)}>
               {open ? "Show less" : "Show full text"}
@@ -106,7 +123,7 @@ function ApprovalFieldRow({ f }: { f: ApprovalField }) {
 /** V0.readable-approvals: the human-readable body of an approval card, shared between desktop and phone.
  *  V0.tool-approval-judge: the sandbox badge and the judge's note stand above it on both fronts.
  *  The raw tool name and full JSON input stay behind Details. */
-export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host?: string; /** V0.one-decision: who asked, in Details now that the head line does not say it */ who?: string; cls?: string }) {
+export function ApprovalBody({ a, host, hostId, who, cls = "" }: { a: ApprovalText; host?: string; hostId?: HostId; /** V0.one-decision: who asked, in Details now that the head line does not say it */ who?: string; cls?: string }) {
   const hasInput = Object.keys(a.details.input).length > 0;
   const whereLine = [a.where ? `in ${a.where}` : "", host ? `on ${host}` : ""].filter(Boolean).join(" · ");
   const metaLine = [a.details.tool || "tool", a.details.cwd ? `in ${a.details.cwd}` : "", host ? `on ${host}` : ""].filter(Boolean).join(" · ");
@@ -119,15 +136,19 @@ export function ApprovalBody({ a, host, who, cls = "" }: { a: ApprovalText; host
       )}
       {a.judgeNote && (
         <Callout tone="beam" class="ap-note">
-          Judge: {a.judgeNote}
+          Judge: <ThreadText text={a.judgeNote} host={hostId} />
         </Callout>
       )}
-      {a.summary && <p class="appr-sum">{a.summary}</p>}
+      {a.summary && (
+        <p class="appr-sum">
+          <ThreadText text={a.summary} host={hostId} />
+        </p>
+      )}
       {a.command && <CodeWell class="appr-cmd">{a.command}</CodeWell>}
       {a.fields.length > 0 && (
         <div class="appr-fields">
           {a.fields.map((f, i) => (
-            <ApprovalFieldRow key={`${f.label}-${i}`} f={f} />
+            <ApprovalFieldRow key={`${f.label}-${i}`} f={f} hostId={hostId} />
           ))}
         </div>
       )}
@@ -180,7 +201,7 @@ export function DecisionCard(p: CardProps) {
       {...cardKeys(choices, choose)}
     >
       <div class="payload">
-        {a && <ApprovalBody a={a} host={v.host} who={asker(d)} />}
+        {a && <ApprovalBody a={a} host={v.host} hostId={p.hostId} who={asker(d)} />}
         {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
       </div>
       <DecisionActions
@@ -212,9 +233,12 @@ export function DecisionCard(p: CardProps) {
  *  of the browser's title, which waited a second and a half and lost its timer whenever the card moved or re-rendered.
  *  Desktop only: the phone's option shows its whole description and has no hover. The card is a tooltip: it takes no
  *  focus and closes when the pointer leaves, so it never changes what the owner's next key does (V0.no-interrupt). */
-function OptionButton(p: { i: number; label: string; suggested: boolean; description?: string; on: boolean; multi: boolean; busy: boolean; onPick(): void }) {
+function OptionButton(p: { i: number; label: string; suggested: boolean; description?: string; hostId?: HostId; on: boolean; multi: boolean; busy: boolean; onPick(): void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const hv = useHover();
+  const titles = useContext(ThreadTitlesContext);
+  const label = humanizeThreads(p.label, titles, p.hostId);
+  const desc = p.description ? humanizeThreads(p.description, titles, p.hostId) : undefined;
   const cut = () => {
     const b = ref.current;
     if (!b) return false;
@@ -232,14 +256,14 @@ function OptionButton(p: { i: number; label: string; suggested: boolean; descrip
       {...hv.bind}
     >
       <span class="a ell">
-        {p.label}
+        {label}
         {p.suggested && <SuggestedMark />}
       </span>
       <Kbd>{p.i + 1}</Kbd>
-      <span class="d">{p.description ?? ""}</span>
+      <span class="d">{desc ?? ""}</span>
       {hv.at && cut() && (
         <HoverCard at={hv.at} place="below">
-          <CardView c={{ head: p.label, headWrap: true, verdict: p.suggested ? "Suggested" : undefined, summary: p.description, sections: [] }} />
+          <CardView c={{ head: label, headWrap: true, verdict: p.suggested ? "Suggested" : undefined, summary: desc, sections: [] }} />
         </HoverCard>
       )}
     </button>
@@ -313,7 +337,11 @@ function AskCard(p: CardProps & { card: CardState }) {
           </Button>
         </>
       }
-      lead={<div class="q">{q.question}</div>}
+      lead={
+        <div class="q">
+          <ThreadText text={q.question} host={p.hostId} />
+        </div>
+      }
       footer={
         <>
           <span class="askp">{progressText(st)}</span>
@@ -336,7 +364,7 @@ function AskCard(p: CardProps & { card: CardState }) {
         {q.options.map((o, i) => {
           // V0.one-decision: the option the agent suggests says so, in a small mark beside its label
           const look = optionLook(o);
-          return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => p.onCard((cs) => pick(cs, d, i))} />;
+          return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} hostId={p.hostId} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => p.onCard((cs) => pick(cs, d, i))} />;
         })}
         <button
           type="button"

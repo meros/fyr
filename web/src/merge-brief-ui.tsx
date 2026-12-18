@@ -15,6 +15,7 @@ import { openCompare, type ComparePair } from "./compare-ui.tsx";
 import { openImages, type ViewerImage } from "./preview-ui.tsx";
 import type { BriefShot, Decision } from "./types.ts";
 import { Disclosure, cx } from "./ui/index.ts";
+import { ThreadText } from "./thread-links-ui.tsx";
 
 function shotTitle(s: BriefShot, pair: string): string {
   return s.title || [pair, s.label].filter(Boolean).join(" · ") || "Evidence";
@@ -82,9 +83,21 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
         <div class="mb-row mb-says">
           <span class="mb-src">Agent</span>
           <span class="mb-t">
-            {s.what && <b class="mb-what">{s.what}</b>}
-            {risk && <span class={cx("mb-risk", s.risk)}>{risk}</span>}
-            {v.depth === "line" && s.verified.length > 0 && <span class="mb-ran">ran {s.verified.join(", ")}</span>}
+            {s.what && (
+              <b class="mb-what">
+                <ThreadText text={s.what} host={hostId} />
+              </b>
+            )}
+            {risk && (
+              <span class={cx("mb-risk", s.risk)}>
+                <ThreadText text={risk} host={hostId} />
+              </span>
+            )}
+            {v.depth === "line" && s.verified.length > 0 && (
+              <span class="mb-ran">
+                ran <ThreadText text={s.verified.join(", ")} host={hostId} />
+              </span>
+            )}
           </span>
         </div>
       )}
@@ -93,7 +106,9 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
           <span class="mb-src">Ran</span>
           <ul class="mb-t mb-list">
             {s.verified.map((x, i) => (
-              <li key={i}>{x}</li>
+              <li key={i}>
+                <ThreadText text={x} host={hostId} />
+              </li>
             ))}
           </ul>
         </div>

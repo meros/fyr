@@ -160,6 +160,12 @@ const FILE_LINKS =
   typeof location !== "undefined" && new URLSearchParams(location.search).has("files")
     ? " The slow setup is at `src/map/lasso.test.ts:9`, the config is [vitest.config.ts](vitest.config.ts), the marker is `public/marker.png`, the tile data is `dist/tiles.bin`, the printed part is `cad/ring.stl` (there is no `src/map/old.ts`), and the report is at `http://localhost:51204/__vitest__/`."
     : "";
+// V0.message-links-threads: with &threads the thread's last message names known threads (inline code, bare prose,
+// markdown link) and a non-thread code identifier, so layout tests check both fronts without changing the default height.
+const THREAD_LINKS =
+  typeof location !== "undefined" && new URLSearchParams(location.search).has("threads")
+    ? " The follow-up (`t_search`) and t_babysit should take over the remaining checks; see [the lasso thread](t_lasso) (ignore `t_not_a_thread`)."
+    : "";
 
 export function calmTurn(subject: string, now: number): FyrEvent[] {
   const out: FyrEvent[] = [];
@@ -223,7 +229,7 @@ export function calmTurn(subject: string, now: number): FyrEvent[] {
   e((t += 60), "user", { id: "m_map2", text: "Fix the snapshot test too.", images: 0 });
   e(t, "message.state", { id: "m_map2", state: "read" });
   e(t, "run.started", {});
-  e((t += 1), "msg", assistantText(`The snapshot differs only in the sheet's shadow. I'll run that test alone first.${FILE_LINKS}`));
+  e((t += 1), "msg", assistantText(`The snapshot differs only in the sheet's shadow. I'll run that test alone first.${FILE_LINKS}${THREAD_LINKS}`));
   e((t += 2), "msg", toolUse("sn1", "Bash", { command: "yarn vitest src/map/snapshot", description: "Run the snapshot test" }));
   // Decision 0048: a CLI that steers with the message has it at once and reads it at its next step; no Cancel.
   e((t += 25), "user", { id: "m_map4", text: "And leave the shadow token as it is.", images: 0 });

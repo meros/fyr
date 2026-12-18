@@ -7,6 +7,7 @@ import { diffComments, location, parseComments, type DiffComment } from "./diff-
 import { BottomSheet } from "./motion-ui.tsx";
 import { mod } from "./modkey.ts";
 import { Button } from "./ui/index.ts";
+import { ThreadText } from "./thread-links-ui.tsx";
 
 /** The pending comments of one thread, kept in the drafts store; every view of the thread sees the same list. */
 export function useDiffComments(threadId: string): [DiffComment[], (list: DiffComment[]) => void] {
@@ -141,7 +142,7 @@ export function PickBar({ where, onComment, onCancel }: { where: string; onComme
 /** The owner's message of diff comments in the conversation: each comment's place and text, its quoted lines folded. */
 export function SentComments({ text }: { text: string }) {
   const cs = parseComments(text);
-  if (!cs) return <>{text}</>;
+  if (!cs) return <ThreadText text={text} />;
   return (
     <div class="dcm-sent">
       <div class="dcm-sh">
@@ -155,7 +156,9 @@ export function SentComments({ text }: { text: string }) {
             </summary>
             <pre>{c.quote.join("\n")}</pre>
           </details>
-          <div class="dcm-text">{c.text}</div>
+          <div class="dcm-text">
+            <ThreadText text={c.text} />
+          </div>
         </div>
       ))}
     </div>

@@ -6,6 +6,7 @@ import { reducedMotion } from "./motion-ui.tsx";
 import { haptic } from "./native.ts";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Decision, Thread } from "./types.ts";
+import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { approvalView } from "./approval-view.ts";
 import { prForEffect } from "./offers.ts";
@@ -16,6 +17,7 @@ import type { RuleOfferText } from "./approval.ts";
 import { ActionCard, Button, IconButton, Input, OptionGrid, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
 import { DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
+import { HumanizedThreads, ThreadText } from "./thread-links-ui.tsx";
 
 // ---- decisions ----
 
@@ -28,6 +30,7 @@ export function MAsk({
   onCollapse,
   submit,
   cancel,
+  hostId,
 }: {
   d: Decision;
   more?: number;
@@ -37,6 +40,7 @@ export function MAsk({
   onCollapse(): void;
   submit(): Promise<unknown> | void;
   cancel(): Promise<unknown> | void;
+  hostId?: HostId;
 }) {
   const qs = questionsOf(d);
   const q = qs[card.index];
@@ -181,7 +185,7 @@ export function MAsk({
           </div>
         ))}
         <div ref={qRef} class={cx("m-q", !readAll && "clamp")}>
-          {q.question}
+          <ThreadText text={q.question} host={hostId} />
         </div>
         {(clamped || readAll) && (
           <button type="button" class="m-rd" onClick={() => setReadAll(!readAll)}>
@@ -197,10 +201,14 @@ export function MAsk({
                 <i class="mk" />
                 <span class="ot">
                   <span class="a">
-                    {look.label}
+                    <HumanizedThreads text={look.label} host={hostId} />
                     {look.suggested && <SuggestedMark />}
                   </span>
-                  {o.description && <span class="d">{o.description}</span>}
+                  {o.description && (
+                    <span class="d">
+                      <HumanizedThreads text={o.description} host={hostId} />
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -345,7 +353,7 @@ export function MAllow({
       header={<DecisionHead text={decisionHead(v, pr)} />}
       lead={lead ? <div class="m-q">{lead}</div> : undefined}
     >
-      {a ? <ApprovalBody a={a} host={host || v.host} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
+      {a ? <ApprovalBody a={a} host={host || v.host} hostId={t.hostId} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
       <DecisionActions
         phone
         choices={choices}
