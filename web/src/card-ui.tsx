@@ -78,7 +78,11 @@ export function HoverCard({ at, place = "right", interactive = false, popRef, on
     if (!el || !box) return;
     let frame = 0;
     const place1 = () => {
-      frame = 0;
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      if (!el.isConnected) return;
       const a = live.current.at;
       const r = typeof a === "function" ? a() : a;
       const area = visibleArea();
@@ -88,27 +92,39 @@ export function HoverCard({ at, place = "right", interactive = false, popRef, on
         return;
       }
       // the card's own height without the cap (the body scrolls past it): its content plus its border
-      const card = { width: el.offsetWidth, height: box.scrollHeight + (el.offsetHeight - box.clientHeight) };
+      const chrome = el.offsetHeight - box.clientHeight;
+      const card = { width: el.offsetWidth, height: box.scrollHeight + chrome };
       const p = placePopover(r!, card, area, place);
-      el.style.left = `${p.left}px`;
-      el.style.top = `${p.top}px`;
-      box.style.maxHeight = `${Math.max(0, p.maxHeight - (el.offsetHeight - box.clientHeight))}px`;
-      el.style.setProperty("--nub", `${p.nub}px`);
-      el.dataset.side = p.side;
-      el.style.visibility = "";
+      const left = `${p.left}px`;
+      const top = `${p.top}px`;
+      const maxH = `${Math.max(0, p.maxHeight - chrome)}px`;
+      const nub = `${p.nub}px`;
+      if (el.style.left !== left) el.style.left = left;
+      if (el.style.top !== top) el.style.top = top;
+      if (box.style.maxHeight !== maxH) box.style.maxHeight = maxH;
+      if (el.style.getPropertyValue("--nub") !== nub) el.style.setProperty("--nub", nub);
+      if (el.dataset.side !== p.side) el.dataset.side = p.side;
+      if (el.style.visibility !== "") el.style.visibility = "";
     };
     const later = () => {
       if (!frame) frame = requestAnimationFrame(place1);
     };
     place1();
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(later) : null;
-    ro?.observe(box.firstElementChild ?? box);
+    // V0.popover-sync-place: re-place synchronously when the popover's content mutates (microtask, before any paint or
+    // layout read) or resizes (before paint), rather than deferring to the next animation frame where a growing card
+    // (such as async quotas arriving in the host popover) briefly overflows the viewport.
+    const target = box.firstElementChild ?? box;
+    const mo = typeof MutationObserver === "function" ? new MutationObserver(place1) : null;
+    mo?.observe(target, { childList: true, subtree: true, characterData: true });
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(place1) : null;
+    ro?.observe(target);
     window.addEventListener("scroll", later, true);
     window.addEventListener("resize", later);
     window.visualViewport?.addEventListener("resize", later);
     window.visualViewport?.addEventListener("scroll", later);
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      mo?.disconnect();
       ro?.disconnect();
       window.removeEventListener("scroll", later, true);
       window.removeEventListener("resize", later);
