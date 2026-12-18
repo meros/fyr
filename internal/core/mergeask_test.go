@@ -653,3 +653,287 @@ func TestMergeAskHeldAfterConflictRebaseWhileUnknown(t *testing.T) {
 		t.Fatalf("DIRTY close event=%+v", d)
 	}
 }
+
+// V0.merge-gate-notice (SPEC 5.10, V0.136): recording a new held or open merge
+// ask drops any queued merge-gate close notice for that same PR or change from
+// Thread.Feed.Queue so a mid-turn re-ask does not wake the agent once the turn
+// ends. Unrelated notices and external pushes with no re-ask are untouched.
+func TestMergeAskDropsStaleGateNotice(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 19, 56, 0, 0, time.UTC)
+	const headB = "ae92d44bb1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6"
+
+	t.Run("held re-ask drops queued head-moved notice", func(t *testing.T) {
+		t.Parallel()
+		th, _ := heldAsk(t, now)
+		cID := th.Changes[0].ID
+
+		// Mid-turn push to head B closes the old ask on askHead and queues a waking notice.
+		moved := now.Add(55 * time.Second)
+		th, _, _, err := Reduce(th, &View{}, askPR(moved, func(p *PR) {
+			p.Head = headB
+			p.Checks = ChecksPending
+		}), moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(th.Feed.Queue) != 1 || !strings.Contains(th.Feed.Queue[0].What, "the head moved to ae92d44") {
+			t.Fatalf("expected queued head-moved notice, got %+v", th.Feed.Queue)
+		}
+
+		// Two seconds later, same turn: agent submits a new merge ask for head B (held).
+		reask := moved.Add(2 * time.Second)
+		th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+			Args: ChangeRequest{ID: "d_merge_2", Change: cID, Ask: AskMerge, After: "follow up"}}, reask)
+		if err != nil {
+			t.Fatalf("re-ask failed: %v", err)
+		}
+		if len(th.HeldAsks) != 1 || th.HeldAsks[0].ID != "d_merge_2" || hasEvent(res, "decision.held") == nil {
+			t.Fatalf("expected new held ask, got held=%+v events=%+v", th.HeldAsks, res.Events)
+		}
+		if len(th.Feed.Queue) != 0 {
+			t.Fatalf("stale gate-close notice remained in queue: %+v", th.Feed.Queue)
+		}
+
+		// When the turn ends, AtIdle takes nothing and does not wake the agent.
+		end := reask.Add(13 * time.Second)
+		_, _, takeRes, err := Reduce(th, &View{}, Input{Source: Observer(ObsClock), Kind: KindFeedTake, Thread: "t1",
+			Args: FeedTake{At: AtIdle}}, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ns, _ := takeRes.Reply.([]Notice); len(ns) != 0 {
+			t.Fatalf("turn end delivered stale notice: %+v", ns)
+		}
+	})
+
+	t.Run("open re-ask on green head also drops queued gate-close notice", func(t *testing.T) {
+		t.Parallel()
+		th, _ := heldAsk(t, now)
+		cID := th.Changes[0].ID
+
+		moved := now.Add(30 * time.Second)
+		th, _, _, err := Reduce(th, &View{}, askPR(moved, func(p *PR) {
+			p.Head = headB
+			p.Checks = ChecksPass
+			p.MergeState = "CLEAN"
+		}), moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(th.Feed.Queue) == 0 {
+			t.Fatal("expected queued gate-close notice")
+		}
+
+		reask := moved.Add(2 * time.Second)
+		th, _, res, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+			Args: ChangeRequest{ID: "d_merge_2", Change: cID, Ask: AskMerge, After: "follow up"}}, reask)
+		if err != nil {
+			t.Fatalf("re-ask on green failed: %v", err)
+		}
+		if len(th.Decisions) != 1 || hasEvent(res, "decision.opened") == nil {
+			t.Fatalf("expected opened merge ask, got decisions=%+v events=%+v", th.Decisions, res.Events)
+		}
+		for _, n := range th.Feed.Queue {
+			if strings.Contains(n.What, "Fyr did not ask the owner to merge") {
+				t.Fatalf("stale gate-close notice remained in queue: %+v", th.Feed.Queue)
+			}
+		}
+	})
+
+	t.Run("title change, other PR and non-gate notices are handled accurately", func(t *testing.T) {
+		t.Parallel()
+		th, _ := heldAsk(t, now)
+		c1 := th.Changes[0].ID
+
+		// Add a second PR in the same thread with the same title.
+		const url2 = "https://github.com/acme/acmelistingcollector/pull/847"
+		th, _, _, err := Reduce(th, &View{}, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: "t1",
+			Args: PR{URL: url2, Repo: "acme/monorepoListingCollector", Number: 847, Title: "Same title", State: "OPEN",
+				Head: askHead, Checks: ChecksPending, MergeState: "BLOCKED", CheckedAt: &now}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c2 := th.Changes[1].ID
+		th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+			Args: ChangeRequest{ID: "d_merge_c2", Change: c2, Ask: AskMerge, After: "follow up"}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Both PRs move heads (c1 also renames its title to match c2).
+		moved := now.Add(30 * time.Second)
+		th, _, _, err = Reduce(th, &View{}, askPR(moved, func(p *PR) {
+			p.Head = headB
+			p.Title = "Same title"
+			p.Checks = ChecksPending
+		}), moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: "t1",
+			Args: PR{URL: url2, Repo: "acme/monorepoListingCollector", Number: 847, Title: "Same title", State: "OPEN",
+				Head: headB, Checks: ChecksPending, MergeState: "BLOCKED", CheckedAt: &moved}}, moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Add a non-gate notice on c1 (e.g. a decline result) to ensure only gate-close notices are dropped.
+		th.Feed.Enqueue(Notice{
+			About:   "change:" + c1,
+			Key:     "owner:note:" + c1,
+			What:    "Other notice on c1.",
+			Urgency: Next,
+			At:      moved,
+		})
+
+		// Re-ask only for c1.
+		reask := moved.Add(2 * time.Second)
+		th, _, _, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+			Args: ChangeRequest{ID: "d_merge_c1_new", Change: c1, Ask: AskMerge, After: "follow up"}}, reask)
+		if err != nil {
+			t.Fatalf("re-ask c1: %v", err)
+		}
+
+		var hasC1Gate, hasC2Gate, hasC1Other bool
+		for _, n := range th.Feed.Queue {
+			if n.About == "change:"+c1 && strings.Contains(n.What, "Fyr did not ask the owner to merge") {
+				hasC1Gate = true
+			}
+			if n.About == "change:"+c2 && strings.Contains(n.What, "Fyr did not ask the owner to merge") {
+				hasC2Gate = true
+			}
+			if n.Key == "owner:note:"+c1 {
+				hasC1Other = true
+			}
+		}
+		if hasC1Gate {
+			t.Fatalf("c1's stale gate-close notice was not dropped despite title change: %+v", th.Feed.Queue)
+		}
+		if !hasC2Gate {
+			t.Fatalf("c2's gate-close notice was wrongly dropped: %+v", th.Feed.Queue)
+		}
+		if !hasC1Other {
+			t.Fatalf("c1's non-gate notice was wrongly dropped: %+v", th.Feed.Queue)
+		}
+	})
+
+	t.Run("external push without re-ask still wakes the agent", func(t *testing.T) {
+		t.Parallel()
+		th, _ := heldAsk(t, now)
+		moved := now.Add(time.Minute)
+		th, _, _, err := Reduce(th, &View{}, askPR(moved, func(p *PR) {
+			p.Head = headB
+			p.Checks = ChecksPending
+		}), moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, takeRes, err := Reduce(th, &View{}, Input{Source: Observer(ObsClock), Kind: KindFeedTake, Thread: "t1",
+			Args: FeedTake{At: AtIdle}}, moved.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ns, _ := takeRes.Reply.([]Notice)
+		if len(ns) != 1 || !strings.Contains(ns[0].What, "the head moved to ae92d44") {
+			t.Fatalf("external push should still wake the agent, got %+v", ns)
+		}
+	})
+}
+
+// V0.merge-gate-notice (SPEC 5.10, V0.136): no merge-gate close notice or
+// immediate refusal repeats "ask again", and a closed PR does not tell the
+// agent to ask again.
+func TestMergeGateCloseDoesNotRepeatAskAgain(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 19, 56, 0, 0, time.UTC)
+	cases := []struct {
+		name     string
+		pr       func(*PR)
+		wantAsk  int // expected count of "ask again"
+		askHead  string
+		wantWhy  string
+	}{
+		{"head moved", func(p *PR) { p.Head = "ae92d44bb1c2d3e4" }, 1, askHead, "the head moved to ae92d44"},
+		{"unresolved review threads", func(p *PR) {
+			p.Checks, p.MergeState, p.Base = ChecksPass, "BLOCKED", "main"
+			p.Rules, p.ThreadResolution, p.UnresolvedThreads = []string{"pull_request"}, true, 2
+		}, 1, askHead, "2 review threads are unresolved"},
+		{"not open", func(p *PR) { p.State = "CLOSED" }, 0, askHead, "the PR is not open"},
+		{"stacked base open", func(p *PR) { p.Base, p.BaseOpen = "feat", 42 }, 1, askHead, "its base feat is still open as #42"},
+		{"draft", func(p *PR) { p.Draft = true }, 1, askHead, "the PR is a draft"},
+		{"conflict", func(p *PR) { p.Conflict, p.MergeState, p.Base = true, "DIRTY", "main" }, 1, askHead, "it conflicts with main"},
+		{"changes requested", func(p *PR) { p.Review = "CHANGES_REQUESTED" }, 1, askHead, "a review asks for changes"},
+		{"CI failed", func(p *PR) { p.Checks, p.FailedChecks = ChecksFail, []string{"test"} }, 1, askHead, "CI failed on 7333251: test"},
+		{"behind", func(p *PR) { p.Checks, p.MergeState, p.Base = ChecksPass, "BEHIND", "main" }, 1, askHead, "it is behind main"},
+		{"review required", func(p *PR) { p.Checks, p.MergeState, p.Base, p.Review = ChecksPass, "BLOCKED", "main", "REVIEW_REQUIRED" }, 1, askHead, "a review is required"},
+		{"missing checks", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.MissingChecks = ChecksPass, "BLOCKED", "main", []string{"lint"}
+		}, 1, askHead, "a required check has not reported"},
+		{"signed commits", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Rules = ChecksPass, "BLOCKED", "main", []string{"required_signatures"}
+		}, 1, askHead, "require signed commits"},
+		{"linear history", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Rules = ChecksPass, "BLOCKED", "main", []string{"required_linear_history"}
+		}, 1, askHead, "require a linear history"},
+		{"required deployments", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Rules = ChecksPass, "BLOCKED", "main", []string{"required_deployments"}
+		}, 1, askHead, "require a successful deployment"},
+		{"merge queue", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Rules = ChecksPass, "BLOCKED", "main", []string{"merge_queue"}
+		}, 1, askHead, "merges through a merge queue"},
+		{"thread resolution unknown count", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.ThreadResolution, p.UnresolvedThreads = ChecksPass, "BLOCKED", "main", true, -1
+		}, 1, askHead, "require every review thread resolved"},
+		{"other rules", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Rules = ChecksPass, "BLOCKED", "main", []string{"custom_rule"}
+		}, 1, askHead, "block it (custom_rule)"},
+		{"classic protected", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Protected = ChecksPass, "BLOCKED", "main", true
+		}, 1, askHead, "branch protection of main blocks it"},
+		{"generic blocked", func(p *PR) {
+			p.Checks, p.MergeState, p.Base = ChecksPass, "BLOCKED", "main"
+		}, 1, askHead, "GitHub's branch rules block it"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			at := now.Add(MissingChecksGrace + time.Minute)
+			p := PR{URL: askURL, Repo: "acme/monorepoListingCollector", Number: 846, State: "OPEN", Head: askHead,
+				Checks: ChecksPending, MergeState: "BLOCKED", ChecksDone: 2, ChecksTotal: 5, CheckedAt: &at}
+			c.pr(&p)
+			th := &Thread{ID: "t1", Changes: []Change{{ID: "c_1", PR: &p}}}
+			d := Decision{ID: "d_merge", Kind: DecisionEffect, Assignee: Owner, CreatedAt: now,
+				Effect: &EffectReq{Action: FyrMerge, Args: map[string]any{"pr": askURL, "head": c.askHead, "change": "c_1"}}}
+
+			g, why, next := mergeGate(th, d)
+			if g != gateClose || !strings.Contains(why, c.wantWhy) {
+				t.Fatalf("mergeGate = (%v, %q, %q), want gateClose with %q", g, why, next, c.wantWhy)
+			}
+
+			// 1. Check the immediate refusal error from openMergeAsk.
+			_, err := openMergeAsk(th, d)
+			if err == nil {
+				t.Fatal("openMergeAsk returned nil error")
+			}
+			if got := strings.Count(strings.ToLower(err.Error()), "ask again"); got != c.wantAsk {
+				t.Errorf("openMergeAsk error has %d 'ask again' (want %d): %q", got, c.wantAsk, err.Error())
+			}
+
+			// 2. Check the queued gate-close notice from resultNotices.
+			ev := Event{"decision.closed", map[string]any{
+				"id": d.ID, "answer": "Not asked: " + why, "gate": true, "reason": why, "next": next,
+				"action": d.Effect.Action, "args": d.Effect.Args,
+			}}
+			ns := resultNotices(Reduced{Before: th, After: th, Events: []Event{ev}})
+			if len(ns) != 1 {
+				t.Fatalf("expected 1 notice, got %+v", ns)
+			}
+			if got := strings.Count(strings.ToLower(ns[0].What), "ask again"); got != c.wantAsk {
+				t.Errorf("gate-close notice has %d 'ask again' (want %d): %q", got, c.wantAsk, ns[0].What)
+			}
+			if got := strings.Count(ns[0].What, "Fyr shows"); got > 1 {
+				t.Errorf("gate-close notice repeats 'Fyr shows' %d times: %q", got, ns[0].What)
+			}
+		})
+	}
+}
