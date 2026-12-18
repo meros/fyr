@@ -72,11 +72,33 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
   const slash = useSlash(answer || disabled ? null : { host: t.hostId, threadId: t.id }, text, setText, ta);
 
   // The field grows with its text up to the CSS max-height of each front (thread.css, phone.css), then scrolls.
+  // Skip the height="auto" reset when single-line typing hasn't overflowed, avoiding a forced layout per keystroke.
+  const prevTextRef = useRef("");
+  const grownRef = useRef(false);
   useLayoutEffect(() => {
     const el = ta.current;
     if (!el) return;
+    const prev = prevTextRef.current;
+    prevTextRef.current = text;
+    if (!text) {
+      if (grownRef.current) {
+        el.style.height = "";
+        grownRef.current = false;
+      }
+      return;
+    }
+    const shrank = text.length < prev.length;
+    if (grownRef.current && shrank) {
+      el.style.height = "auto";
+      const h = el.scrollHeight;
+      el.style.height = h + "px";
+      return;
+    }
+    if (!grownRef.current && !text.includes("\n") && el.scrollHeight <= el.clientHeight) return;
+    if (grownRef.current && !shrank && el.scrollHeight <= el.clientHeight) return;
     el.style.height = "auto";
     el.style.height = el.scrollHeight + "px";
+    grownRef.current = true;
   }, [text]);
 
   // V0.stop-after-send (1): Stop is held on this thread for a moment after a send, so a second tap or Esc Esc after

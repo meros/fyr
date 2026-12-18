@@ -26,9 +26,10 @@ export function useDeploy(p: DeployProgress | null, threads: Record<string, Thre
   const key = p ? `${p.phase}:${p.build ?? ""}` : "";
   const [seen, setSeen] = useState<{ key: string; at: number } | null>(null); // V0.118 (2): when this page first saw it
   useEffect(() => {
+    if (!p) return;
     const iv = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(iv);
-  }, []);
+  }, [p]);
   useEffect(() => {
     if (key) setSeen((s) => (s?.key === key ? s : { key, at: Date.now() }));
   }, [key]);

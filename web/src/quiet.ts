@@ -52,32 +52,54 @@ export function hasWindow(list: QuietHours[], w: QuietHours): boolean {
   return list.some((x) => JSON.stringify(cleanWindow(x)) === k);
 }
 
+const parsedUntil = new Map<string, number>();
+
 function until(x: { quietUntil?: string } | undefined): number {
-  const t = x?.quietUntil ? Date.parse(x.quietUntil) : NaN;
-  return Number.isFinite(t) ? t : 0;
+  const s = x?.quietUntil;
+  if (!s) return 0;
+  let t = parsedUntil.get(s);
+  if (t === undefined) {
+    if (parsedUntil.size > 4096) parsedUntil.clear();
+    const p = Date.parse(s);
+    t = Number.isFinite(p) ? p : 0;
+    parsedUntil.set(s, t);
+  }
+  return t;
 }
 
 /** Whether a thread (or project) is in its quiet hours at now. */
 export function isQuiet(x: { quietUntil?: string } | undefined, now: number): boolean {
-  return until(x) > now;
+  return !!x?.quietUntil && until(x) > now;
 }
 
 /** The inbox's threads: quiet ones left out, unless show (the project filter picks a project, or a search is typed). */
 export function hideQuiet(threads: Record<string, Thread>, show: boolean, now: number): Record<string, Thread> {
   if (show) return threads;
   let any = false;
-  for (const t of Object.values(threads)) if (isQuiet(t, now)) any = true;
+  for (const k in threads) {
+    if (isQuiet(threads[k], now)) {
+      any = true;
+      break;
+    }
+  }
   if (!any) return threads;
   const out: Record<string, Thread> = {};
-  for (const t of Object.values(threads)) if (!isQuiet(t, now)) out[t.id] = t;
+  for (const k in threads) {
+    const t = threads[k];
+    if (!isQuiet(t, now)) out[t.id] = t;
+  }
   return out;
 }
 
 /** When the client must look again: the nearest quietUntil still ahead, or null. One timer, no polling. */
 export function nextQuietEnd(threads: Record<string, Thread>, projects: Project[], now: number): number | null {
   let next: number | null = null;
-  for (const x of [...Object.values(threads), ...projects]) {
-    const u = until(x);
+  for (const k in threads) {
+    const u = until(threads[k]);
+    if (u > now && (next === null || u < next)) next = u;
+  }
+  for (let i = 0; i < projects.length; i++) {
+    const u = until(projects[i]);
     if (u > now && (next === null || u < next)) next = u;
   }
   return next;

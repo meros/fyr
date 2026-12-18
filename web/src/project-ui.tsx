@@ -28,6 +28,9 @@ export const useDirectory = () => useContext(DirectoryContext);
  *  Directory, which changes only with the projects or the filter, so a thread's update re-renders only these links and
  *  not every row's project. */
 export const ThreadsContext = createContext<Record<string, Thread>>({});
+/** Thread titles only (`id -> title`), keeping object identity while titles stay unchanged so `StartedBy` in inbox
+ *  rows does not re-render on every SSE status/activity update. */
+export const ThreadTitlesContext = createContext<Record<string, string>>({});
 
 export function ProjectIcon({ project, name, size = 16 }: { project?: Project; name: string; size?: number }) {
   const nm = project?.name ?? name;
@@ -117,9 +120,9 @@ export function RowProjectName({ t, sep }: { t: Pick<Thread, "project" | "projec
  *  share one parent, so the title is the mark's tooltip and stays in full in the open thread's header. */
 export function StartedBy({ parentId, link = true, mark = false }: { parentId?: string | null; link?: boolean; mark?: boolean }) {
   const dir = useDirectory();
-  const threads = useContext(ThreadsContext);
+  const titles = useContext(ThreadTitlesContext);
   if (!parentId) return null;
-  const title = threads[parentId]?.title || "another thread";
+  const title = titles[parentId] || "another thread";
   const text = mark ? "↳" : `from ${title}`;
   const cls = `from${mark ? " mark" : ""}`;
   if (!link) return <span class={cls} title={mark ? `from ${title}` : undefined} aria-label={mark ? `from ${title}` : undefined}>{text}</span>;

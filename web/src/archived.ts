@@ -27,20 +27,51 @@ export function isShelved(t: Pick<Thread, "shelvedAt" | "projectId" | "project">
   return !!own.archivedAt;
 }
 
+const hasArchivedCache = new WeakMap<readonly Project[], boolean>();
+const hasArchivedMemberCache = new WeakMap<readonly Project[], boolean>();
+
+function anyArchived(projects: readonly Project[]): boolean {
+  let v = hasArchivedCache.get(projects);
+  if (v === undefined) {
+    v = projects.some(isArchived);
+    hasArchivedCache.set(projects, v);
+  }
+  return v;
+}
+
+function anyArchivedMember(projects: readonly Project[]): boolean {
+  let v = hasArchivedMemberCache.get(projects);
+  if (v === undefined) {
+    v = projects.some((p) => (p.members ?? [p]).some((m) => !!m.archivedAt));
+    hasArchivedMemberCache.set(projects, v);
+  }
+  return v;
+}
+
 /** The store as the lists show it: archived projects gone. The threads stay, so a shelved thread still opens (from its
  *  project's page) and the inbox leaves it out (`inboxThreads`). No archived project gives the same object back. */
 export function applyArchived(s: View): View {
-  if (!s.projects.some(isArchived)) return s;
+  if (!anyArchived(s.projects)) return s;
   return { ...s, projects: s.projects.filter((p) => !isArchived(p)) };
 }
 
 /** The threads the inbox sections, its counts and search read: without the shelved ones. `projects` are all of them,
  *  the archived ones too. Nothing shelved gives the same object back. */
 export function inboxThreads(threads: Record<string, Thread>, projects: readonly Project[]): Record<string, Thread> {
-  const ts = Object.values(threads);
-  if (!ts.some((t) => isShelved(t, projects))) return threads;
+  if (!anyArchivedMember(projects)) return threads;
+  let any = false;
+  for (const k in threads) {
+    if (isShelved(threads[k], projects)) {
+      any = true;
+      break;
+    }
+  }
+  if (!any) return threads;
   const out: Record<string, Thread> = {};
-  for (const t of ts) if (!isShelved(t, projects)) out[t.id] = t;
+  for (const k in threads) {
+    const t = threads[k];
+    if (!isShelved(t, projects)) out[t.id] = t;
+  }
   return out;
 }
 

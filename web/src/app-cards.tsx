@@ -21,8 +21,8 @@ import { moveOnAfterAnswer } from "./no-interrupt.ts";
 import { decisionGitHubMerge } from "./workflow-scope.ts";
 
 
-export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "setInText" | "sec" | "gatedRef" | "viewThread">) {
-  const { api, threadsRef, tracker, setTracker, cards, setCards, setInText, sec, gatedRef, viewThread } = c;
+export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "help" | "setInText" | "sec" | "gatedRef" | "viewThread">) {
+  const { api, threadsRef, tracker, setTracker, cards, setCards, help, setInText, sec, gatedRef, viewThread } = c;
   // Decision card state follows the open decision.
   const decision: Decision | null = viewThread ? currentDecision(viewThread) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- only a newly opened decision (its id) seeds a card; the decision and the cards are read at that moment */
@@ -80,17 +80,20 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
     syncWindowPresence(sec.needs.length, viewThread?.title);
   }, [sec.needs.length, viewThread?.title]);
 
-  // Track whether focus is in a text field (for the key-hint bar).
+  // Track whether focus is in a text field only while the key-hint bar (?) is visible, so focusing/blurring inputs
+  // never triggers a full App re-render during normal typing.
   useEffect(() => {
+    if (!help) return;
     const f = () => setInText(isTextTarget(document.activeElement));
     const out = () => setTimeout(f, 0);
+    f();
     document.addEventListener("focusin", f);
     document.addEventListener("focusout", out);
     return () => {
       document.removeEventListener("focusin", f);
       document.removeEventListener("focusout", out);
     };
-  }, [setInText]);
+  }, [help, setInText]);
 
 
   return { decision, card };

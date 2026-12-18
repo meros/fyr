@@ -4,6 +4,7 @@
 import { type Zone } from "./app-util.tsx";
 import { render, type ComponentChildren, type ComponentProps } from "preact";
 import { useMemo, useRef } from "preact/hooks";
+import { useLatest } from "./latest.ts";
 import { useAppState } from "./app-state.tsx";
 import { useNavHistory } from "./app-history.tsx";
 import { useConnection } from "./app-connection.tsx";
@@ -40,7 +41,7 @@ import { isStandalone, promptInstall } from "./pwa.ts";
 import { PhoneApp } from "./phone.tsx";
 import { ConfirmDialog, ConfirmProvider } from "./confirm-ui.tsx";
 import { MergeDialog, MergeProvider } from "./merge-ui.tsx";
-import { DirectoryContext, ThreadsContext } from "./project-ui.tsx";
+import { DirectoryContext, ThreadsContext, ThreadTitlesContext } from "./project-ui.tsx";
 import { recordOf } from "./projects.ts";
 import { FolderPickContext, FolderPicker, type FsApi } from "./folder-picker.tsx";
 import { HostsContext, ProfilesContext, UsualContext } from "./host-pick-ui.tsx";
@@ -188,6 +189,16 @@ function App() {
 
   // V0.cold-threads-client: the thread the owner opened, read whole when its host sent it cold (its row only).
   const opened = useWholeThread(api, viewThread);
+  // Stabilize Rail callbacks so memo(Rail) skips re-renders on conversation streaming / typing / focus changes.
+  const railHome = useLatest(() => goHome());
+  const railJump = useLatest(jump);
+  const railToggleList = useLatest(toggleList);
+  const railSettings = useLatest(() => openSettings());
+  const railChanges = useLatest(openBoard);
+  const railRetryFn = useLatest(() => api.reconnect?.());
+  const railRetry = api.reconnect ? railRetryFn : undefined;
+  const deploy = bannerDeploy(store);
+  const railUpdate = useMemo(() => <DeployMark p={deploy} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />, [deploy, store.threads, store.conn]);
 
   /** V0.freeze-all: the banner's Unfreeze, the owner's press. */
   const thawHost = async (id: HostId): Promise<string | null> => {
@@ -408,20 +419,22 @@ function App() {
 
   const activeSection: SectionKey | null = sel && store.threads[sel] ? sectionOf(store.threads[sel]) : null;
   const top = modalStack.top;
-  const hints = keyHints({
-    dialog: top?.kind ?? null,
-    snoozeCount: top?.kind === "snooze" ? snoozeKeyCount(snoozeList(top.ids)) : undefined,
-    zone,
-    hasSelection: !!sel,
-    picked: picked.size,
-    view: route.kind === "thread" ? "open" : null,
-    card: decision?.kind ?? null,
-    cardMulti: !!(decision?.kind === "ask" && card && decision.questions?.[card.index]?.multiSelect),
-    running: !!viewThread?.running,
-    failed: (tgtThread(store, zone, route, sel)?.attention.state ?? "") === "failed",
-    undo: !!toast?.undo && cmds.canUndo(),
-    inText,
-  });
+  const hints = help
+    ? keyHints({
+        dialog: top?.kind ?? null,
+        snoozeCount: top?.kind === "snooze" ? snoozeKeyCount(snoozeList(top.ids)) : undefined,
+        zone,
+        hasSelection: !!sel,
+        picked: picked.size,
+        view: route.kind === "thread" ? "open" : null,
+        card: decision?.kind ?? null,
+        cardMulti: !!(decision?.kind === "ask" && card && decision.questions?.[card.index]?.multiSelect),
+        running: !!viewThread?.running,
+        failed: (tgtThread(store, zone, route, sel)?.attention.state ?? "") === "failed",
+        undo: !!toast?.undo && cmds.canUndo(),
+        inText,
+      })
+    : [];
 
   const renderMainPane = () => {
     if (route.kind === "settings") {
@@ -546,20 +559,20 @@ function App() {
             active={activeSection}
             profiles={byHost}
             conn={store.connShown}
-            onHome={() => goHome()}
+            onHome={railHome}
             homeOn={route.kind === "home"}
-            onRetry={api.reconnect ? () => api.reconnect!() : undefined}
-            onJump={jump}
+            onRetry={railRetry}
+            onJump={railJump}
             extra={pwaControls}
             listOn={listOn}
-            onToggleList={toggleList}
-            onSettings={() => openSettings()}
+            onToggleList={railToggleList}
+            onSettings={railSettings}
             settingsOn={route.kind === "settings"}
-            onChanges={openBoard}
+            onChanges={railChanges}
             changesOn={route.kind === "changes"}
             changesNeeds={needsCount(store.threads)}
             changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))}
-            update={<DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />}
+            update={railUpdate}
           />
           <Boundary name="The inbox">
             <Inbox
@@ -628,18 +641,47 @@ function App() {
 }
 
 /** V0.rows-quiet: each project's usual provider; the same object while the names stay the same, so a thread's update
- *  re-renders no row through it (V0.app-state-renders). */
+ *  re-renders no row through it (V0.app-state-renders). V0.ui-responsiveness: skips recomputing across all threads when
+ *  no thread's project, profile, or host changed. */
 function useUsual(threads: AppProvidersProps["threads"], projects: AppProvidersProps["directory"]["projects"], byHost: AppProvidersProps["profiles"]) {
-  const now = useMemo(() => usualProviders(Object.values(threads), projects, byHost), [threads, projects, byHost]);
-  const kept = useRef(now);
-  if (kept.current !== now) {
-    const prev = kept.current;
-    const prevKeys = Object.keys(prev);
-    const nextKeys = Object.keys(now);
-    const same = prevKeys.length === nextKeys.length && prevKeys.every((k) => prev[k] === now[k]);
-    if (!same) kept.current = now;
-  }
-  return kept.current;
+  const prevRef = useRef<{
+    threads: AppProvidersProps["threads"];
+    projects: AppProvidersProps["directory"]["projects"];
+    byHost: AppProvidersProps["profiles"];
+    count: number;
+    result: Record<string, string>;
+  } | null>(null);
+  return useMemo(() => {
+    const prev = prevRef.current;
+    if (prev && prev.projects === projects && prev.byHost === byHost) {
+      let count = 0;
+      let same = true;
+      for (const id in threads) {
+        count++;
+        const a = prev.threads[id];
+        const b = threads[id];
+        if (!a || (a !== b && (a.projectId !== b.projectId || a.project !== b.project || a.profile !== b.profile || a.hostId !== b.hostId))) {
+          same = false;
+          break;
+        }
+      }
+      if (same && count === prev.count) {
+        prev.threads = threads;
+        return prev.result;
+      }
+    }
+    const next = usualProviders(threads, projects, byHost);
+    let count = 0;
+    for (const _ in threads) count++;
+    let result = next;
+    if (prev) {
+      const prevKeys = Object.keys(prev.result);
+      const nextKeys = Object.keys(next);
+      if (prevKeys.length === nextKeys.length && prevKeys.every((k) => prev.result[k] === next[k])) result = prev.result;
+    }
+    prevRef.current = { threads, projects, byHost, count, result };
+    return result;
+  }, [threads, projects, byHost]);
 }
 
 type AppProvidersProps = {
@@ -657,13 +699,41 @@ type AppProvidersProps = {
   children: ComponentChildren;
 };
 
+/** Keeps a stable `id -> title` map while thread titles do not change, so StartedBy in rows skips SSE re-renders. */
+function useThreadTitles(threads: AppProvidersProps["threads"]): Record<string, string> {
+  const kept = useRef<{ map: Record<string, string>; count: number }>({ map: {}, count: 0 });
+  return useMemo(() => {
+    const prev = kept.current.map;
+    let same = true;
+    let count = 0;
+    for (const id in threads) {
+      count++;
+      if (prev[id] !== (threads[id].title ?? "")) {
+        same = false;
+        break;
+      }
+    }
+    if (same && count === kept.current.count) return prev;
+    const next: Record<string, string> = {};
+    let nextCount = 0;
+    for (const id in threads) {
+      next[id] = threads[id].title ?? "";
+      nextCount++;
+    }
+    kept.current = { map: next, count: nextCount };
+    return next;
+  }, [threads]);
+}
+
 /** The contexts every screen of both fronts reads: projects, the threads by id, the folder picker, undeclared work's navigation, the
  *  hosts and their marks, the confirm dialog and each host's profiles. One nesting, so the fronts cannot differ. */
 function AppProviders(p: AppProvidersProps) {
   const usual = useUsual(p.threads, p.directory.projects, p.profiles);
+  const titles = useThreadTitles(p.threads);
   return (
     <DirectoryContext.Provider value={p.directory}>
       <ThreadsContext.Provider value={p.threads}>
+        <ThreadTitlesContext.Provider value={titles}>
         <FolderPickContext.Provider value={p.folderPicker}>
           <UndContext.Provider value={p.undNav}>
             <HostsContext.Provider value={p.hostsCtx}>
@@ -683,6 +753,7 @@ function AppProviders(p: AppProvidersProps) {
             </HostsContext.Provider>
           </UndContext.Provider>
         </FolderPickContext.Provider>
+        </ThreadTitlesContext.Provider>
       </ThreadsContext.Provider>
     </DirectoryContext.Provider>
   );

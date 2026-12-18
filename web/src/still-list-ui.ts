@@ -56,13 +56,22 @@ const rowsOf = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>("[d
 /** the number of a count, without the old one that may still be rolling out beside it */
 const countText = (el: HTMLElement) => (el.firstElementChild ?? el).textContent ?? "";
 
-function snapAll(list: HTMLElement, withBoxes: boolean): { snaps: Map<string, Snap>; boxes: Map<string, Box> } {
+const activeMoves = new Set<Animation>();
+
+function snapAll(list: HTMLElement, withBoxes: boolean, view?: { top: number; bottom: number }): { snaps: Map<string, Snap>; boxes: Map<string, Box>; rects: Map<HTMLElement, DOMRect> } {
   const snaps = new Map<string, Snap>();
   const boxes = new Map<string, Box>();
+  const rects = new Map<HTMLElement, DOMRect>();
+  const span = view ? Math.max(400, view.bottom - view.top) : Infinity;
+  const lo = view ? view.top - span : -Infinity;
+  const hi = view ? view.bottom + span : Infinity;
   for (const el of keyed(list)) {
     const k = el.dataset.mk!;
     if (snaps.has(k)) continue;
     const r = el.getBoundingClientRect();
+    rects.set(el, r);
+    // Keep section headers/counts always, and rows within ±1 viewport of the visible window (planLayout ignores far offscreen rows).
+    if (k.startsWith("row:") && (r.bottom < lo || r.top > hi)) continue;
     snaps.set(k, { top: r.top, height: r.height, group: el.dataset.sec, text: k.startsWith("n:") ? countText(el) : undefined });
     if (!withBoxes) {
       boxes.set(k, { left: r.left, width: r.width, el });
@@ -76,16 +85,30 @@ function snapAll(list: HTMLElement, withBoxes: boolean): { snaps: Map<string, Sn
     }
     boxes.set(k, box);
   }
-  return { snaps, boxes };
+  return { snaps, boxes, rects };
 }
 
 function measure(open: string | null): Mark | null {
   const list = document.querySelector<HTMLElement>(LIST);
   if (!list) return null;
+  const filter = Date.now() - filterAt < FILTER_WINDOW_MS;
+  if (filter) filterAt = 0;
+  // Positions as the owner sees them, a move in flight included, so a change during a move goes on from there.
+  // V0.idle-cpu-away: while the owner is away nothing moves, so nothing is measured beyond the anchor row.
+  const still = isAway();
   const box = list.getBoundingClientRect();
+  const snaps = still ? { snaps: new Map<string, Snap>(), boxes: new Map<string, Box>(), rects: new Map<HTMLElement, DOMRect>() } : snapAll(list, true, { top: box.top, bottom: box.bottom });
   const rows = rowsOf(list);
+  const rectOf = (el: HTMLElement) => {
+    let r = snaps.rects.get(el);
+    if (!r) {
+      r = el.getBoundingClientRect();
+      snaps.rects.set(el, r);
+    }
+    return r;
+  };
   const seen = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     return r.bottom > box.top && r.top < box.bottom;
   };
   const byId = (id: string) => rows.find((r) => r.dataset.id === id);
@@ -102,13 +125,7 @@ function measure(open: string | null): Mark | null {
     besideOpen: at < 0 ? null : (rows[at - 1] ?? rows[at + 1])?.dataset.id ?? null,
   });
   const el = id ? byId(id) : undefined;
-  const filter = Date.now() - filterAt < FILTER_WINDOW_MS;
-  if (filter) filterAt = 0;
-  // Positions as the owner sees them, a move in flight included, so a change during a move goes on from there.
-  // V0.idle-cpu-away: while the owner is away nothing moves, so nothing is measured beyond the anchor row.
-  const still = isAway();
-  const snaps = still ? { snaps: new Map<string, Snap>(), boxes: new Map<string, Box>() } : snapAll(list, true);
-  return { id: el ? id : null, top: el ? el.getBoundingClientRect().top : 0, list, ...snaps, filter, still };
+  return { id: el ? id : null, top: el ? rectOf(el).top : 0, list, snaps: snaps.snaps, boxes: snaps.boxes, filter, still };
 }
 
 // ---- playing the plan ----
@@ -121,10 +138,14 @@ const wash = (section: string | undefined) => {
 };
 
 function playMove(el: HTMLElement, dy: number, delay: number): Animation {
-  return el.animate(
+  const a = el.animate(
     UNIT.map((p) => ({ translate: `0 ${dy * p}px` })),
     { id: MOVE, duration: LIST_MS, delay, easing: "linear", fill: "backwards" },
   );
+  activeMoves.add(a);
+  const drop = () => activeMoves.delete(a);
+  a.finished.then(drop, drop);
+  return a;
 }
 
 /** A row that changed section: above the bands it crosses while it travels, then a wash where it lands. */
@@ -261,15 +282,18 @@ export function useListAnchor(sig: string, open: string | null, sectionOf?: (id:
     mark.current = null;
     if (!m || !m.list.isConnected) return;
     // A move still in flight ends where it is going: the new places are measured without it.
-    for (const el of keyed(m.list)) for (const a of el.getAnimations()) if (a.id === MOVE) a.cancel();
-    const el = m.id ? rowsOf(m.list).find((r) => r.dataset.id === m.id) : undefined;
+    if (activeMoves.size) {
+      for (const a of activeMoves) a.cancel();
+      activeMoves.clear();
+    }
+    const el = m.id ? m.list.querySelector<HTMLElement>(`[data-id="${CSS.escape(m.id)}"]`) : null;
     if (el) m.list.scrollTop += el.getBoundingClientRect().top - m.top;
     // V0.idle-cpu-away: a window the owner is not in keeps its anchor row and plays no motion: the list lands in its new
     // order at once. Measuring every row and playing a move on each cost a layout and frames per update nobody saw.
     if (m.still || isAway()) return;
-    const { snaps: after, boxes: els } = snapAll(m.list, false);
-    if (reducedMotion()) return playStill(m.snaps, after, els);
     const L = m.list.getBoundingClientRect();
+    const { snaps: after, boxes: els } = snapAll(m.list, false, { top: L.top, bottom: L.bottom });
+    if (reducedMotion()) return playStill(m.snaps, after, els);
     const plan = planLayout(m.snaps, after, {
       filter: m.filter,
       view: { top: L.top, bottom: L.bottom },

@@ -49,16 +49,19 @@ const NEEDS_GROUPS = [
 ] as const;
 type NeedsGroup = (typeof NEEDS_GROUPS)[number]["key"];
 
+const NEEDS_RANK: Record<string, number> = { answer: 0, approve: 1, unblock: 2, settle: 3 };
+
 /** V0.your-move, V0.settle-subgroup: a question to answer, something to say yes to (an approval, a merge, a ready PR, a
  *  command to run), something broken, or an explicit settle offer. V0.row-group-code: the host sends the group as a code;
  *  the row never reads the reason's words. */
 export function needsGroup(t: Thread): NeedsGroup {
   const g = t.attention.group;
-  return g && NEEDS_GROUPS.some((x) => x.key === g) ? g : "unblock";
+  return g && g in NEEDS_RANK ? (g as NeedsGroup) : "unblock";
 }
 
 export function needsGroupRank(t: Thread): number {
-  return NEEDS_GROUPS.findIndex((g) => g.key === needsGroup(t));
+  const g = t.attention.group;
+  return g && g in NEEDS_RANK ? NEEDS_RANK[g] : 2;
 }
 
 /** V0.your-move: the group label each drawn row carries above it, by thread id: on the first row of each group. A row that

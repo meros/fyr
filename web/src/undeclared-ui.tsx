@@ -1,7 +1,7 @@
 // SPEC V0.164 (design/rogue-agents/SPEC.md 8): undeclared heavy work on the row, the rail and the open thread. The
 // texts are undeclared.ts's. One component serves the desktop and the phone unless a reason is written beside it.
 
-import { useLoad } from "./load-ui.tsx";
+import { useLoad, useLoadSelector } from "./load-ui.tsx";
 import { UndIcon } from "./undeclared-ctx.tsx";
 import { findUndeclared, rowUndeclared, stripView } from "./undeclared.ts";
 import { NoticeBar } from "./ui/index.ts";
@@ -21,7 +21,7 @@ export function RowUndeclared({ id, now }: { id: string; now: number }) {
 
 /** True when the row shows the mark: the row then leaves out the thread's own CPU and job words, which the mark carries. */
 export function useRowUndeclared(id: string, now: number): boolean {
-  return !!rowUndeclared(useLoad(), id, now);
+  return useLoadSelector((l) => !!rowUndeclared(l, id, now), (a, b) => a === b);
 }
 
 /** The strip under the header of an open thread (SPEC 8.3, V0.209), on both fronts via ui/NoticeBar: only while Fyr

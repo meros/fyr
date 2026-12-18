@@ -10,7 +10,8 @@ import type { Thread } from "./types.ts";
 import { StateIcon } from "./icons.tsx";
 import { stateLine } from "./rows.ts";
 import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart, type Swipe, type SwipeAvail } from "./gesture.ts";
-import { PHONE_LOOK, ThreadRow, type RowDensity } from "./row-ui.tsx";
+import { PHONE_LOOK, ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
+import type { Api } from "./api/contract.ts";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { type PhoneProps } from "./phone-header.tsx";
 
@@ -33,19 +34,21 @@ type MRowProps = {
   /** the phone's props as they are now: the handlers read them when they run, so a row that did not re-render acts on
    *  the current screen, picks and actions */
   live: { readonly current: PhoneProps };
+  api?: Pick<Api, "load">;
 };
 
 /** What a row of the list draws from the phone's props. V0.app-state-renders: only these, so a row re-renders when its
  *  thread, the clock, selection mode, its pick or its guest note changes, not on every update of the app. */
-export function mrowProps(p: PhoneProps, live: { readonly current: PhoneProps }, t: Thread): Omit<MRowProps, "t" | "density" | "lead"> {
+export function mrowProps(p: PhoneProps, live: { readonly current: PhoneProps }, t: Thread, api?: Pick<Api, "load">): Omit<MRowProps, "t" | "density" | "lead"> {
   // V0.109: no row is marked here. The phone shows the inbox or one thread, never both, so there is no open thread
   // beside the list for a mark to follow; the desktop marks the open thread's row (app.tsx, selection.ts).
-  return { now: p.now, selecting: p.list.selecting, picked: p.list.picked.has(t.id), guest: p.inbox.guest?.id === t.id ? p.inbox.guest.why : undefined, live };
+  return { now: p.now, selecting: p.list.selecting, picked: p.list.picked.has(t.id), guest: p.inbox.guest?.id === t.id ? p.inbox.guest.why : undefined, live, api };
 }
 
 /** A row with swipes (right settles, left snoozes), long press (actions) and selection. V0.native-feel: the row follows
  *  the finger without a render, a flick commits, and it leaves or returns on a spring that starts at the finger's speed. */
-export const MRow = memo(function MRow({ t, density, lead: own, now, selecting, picked, guest, live }: MRowProps) {
+export const MRow = memo(
+  function MRow({ t, density, lead: own, now, selecting, picked, guest, live }: MRowProps) {
   const avail: SwipeAvail = useMemo(() => swipeAvail(t), [t]);
   const availRef = useRef(avail);
   availRef.current = avail;
@@ -233,7 +236,7 @@ export const MRow = memo(function MRow({ t, density, lead: own, now, selecting, 
 
   const side = under ? (under.dir > 0 ? avail.right : avail.left) : null;
   const lead = selecting ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
-  const pre = <MHost t={t} />;
+  const pre = t.hostOffline ? <MHost t={t} /> : undefined;
   const body = <ThreadRow t={t} now={now} look={PHONE_LOOK} density={density} lead={lead} pre={pre} guest={guest} />;
   return (
     <div ref={boxRef} class={`m-swp${picked ? " picked" : ""}${moving ? " moving" : ""}`} data-mk={`row:${t.id}`} data-sec={t.attention.section}>
@@ -262,6 +265,16 @@ export const MRow = memo(function MRow({ t, density, lead: own, now, selecting, 
       </div>
     </div>
   );
-});
+}, (a, b) =>
+  a.t === b.t &&
+  a.density === b.density &&
+  a.lead === b.lead &&
+  a.selecting === b.selecting &&
+  a.picked === b.picked &&
+  a.guest === b.guest &&
+  a.live === b.live &&
+  a.api === b.api &&
+  rowClockEqual(a.t, a.density, a.now, b.now, a.api),
+);
 
 // ---- search ----

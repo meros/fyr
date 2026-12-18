@@ -97,14 +97,51 @@ export function resolveIcon(icon: ProjectIconSpec | undefined, name: string): Re
   return { kind: "monogram", value: monogram(name) };
 }
 
+interface ProjectIndex {
+  byId: Map<string, Project>;
+  byRecordId: Map<string, Project>;
+  byName: Map<string, Project>;
+}
+
+const projectIndexCache = new WeakMap<readonly Project[], ProjectIndex>();
+
+function indexOf(projects: readonly Project[]): ProjectIndex {
+  let idx = projectIndexCache.get(projects);
+  if (idx) return idx;
+  const byId = new Map<string, Project>();
+  const byRecordId = new Map<string, Project>();
+  const byName = new Map<string, Project>();
+  for (let i = 0; i < projects.length; i++) {
+    const p = projects[i];
+    if (p.id && !byId.has(p.id)) byId.set(p.id, p);
+    if (p.name && !byName.has(p.name)) byName.set(p.name, p);
+    if (p.members) {
+      for (let j = 0; j < p.members.length; j++) {
+        const m = p.members[j];
+        if (m.id) {
+          if (!byId.has(m.id)) byId.set(m.id, p);
+          if (!byRecordId.has(m.id)) byRecordId.set(m.id, m);
+        }
+      }
+    } else if (p.id && !byRecordId.has(p.id)) {
+      byRecordId.set(p.id, p);
+    }
+  }
+  idx = { byId, byRecordId, byName };
+  projectIndexCache.set(projects, idx);
+  return idx;
+}
+
 /** The name to show for a thread's project; "No project" when it has none. */
 export function projectName(t: Pick<Thread, "projectId" | "project">, projects: Project[]): string {
   return projectOf(t, projects)?.name || t.project || "No project";
 }
 
 /** The project of a thread: by id, else by its display name. */
-export function projectOf(t: Pick<Thread, "projectId" | "project">, projects: Project[]): Project | undefined {
-  return (t.projectId ? findProject(projects, t.projectId) : undefined) ?? projects.find((p) => p.name === t.project);
+export function projectOf(t: Pick<Thread, "projectId" | "project">, projects: readonly Project[]): Project | undefined {
+  if (!projects.length) return undefined;
+  const idx = indexOf(projects);
+  return (t.projectId ? idx.byId.get(t.projectId) : undefined) ?? (t.project ? idx.byName.get(t.project) : undefined);
 }
 
 // ---- Decision 0034: linked projects ----
@@ -181,12 +218,12 @@ export function projectRecords(projects: readonly Project[]): Project[] {
 
 /** The project (one list entry) that has this record's id. */
 export function findProject(projects: readonly Project[], id: string | null | undefined): Project | undefined {
-  return id ? projects.find((p) => p.id === id || p.members?.some((m) => m.id === id)) : undefined;
+  return id && projects.length ? indexOf(projects).byId.get(id) : undefined;
 }
 
 /** The record with this id, a member or not. */
 export function recordOf(projects: readonly Project[], id: string | null | undefined): Project | undefined {
-  return id ? projectRecords(projects).find((p) => p.id === id) : undefined;
+  return id && projects.length ? indexOf(projects).byRecordId.get(id) : undefined;
 }
 
 /** The project's record on that host. */
