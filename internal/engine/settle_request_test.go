@@ -13,7 +13,7 @@ import (
 
 // V0.settle-request: settle_request shows the owner a Settle chip on a
 // project that asks (the default), and settles the thread once it is idle on
-// a project set to auto. A new run clears the chip.
+// a project set to auto when its work is merged (V0.settle-auto-merged). A new run clears the chip.
 func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -48,8 +48,29 @@ func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
 	if up := h.e.Command(api.Cmd{CommandID: "u2", Action: "project.update", Args: core.Args{"id": p.ID, "agentSettle": "sometimes"}}); up.OK {
 		t.Fatal("a bad agentSettle was taken")
 	}
+	// V0.settle-auto-merged: with nothing merged (a question answered) the
+	// owner still gets the chip.
+	q := h.cmd("thread.create", "", core.Args{"cwd": ws, "text": "q"}).ThreadID
+	h.wait(q, "done", state(core.Done))
+	out, isErr = callAs(t, h.e, q, "settle_request", map[string]any{"why": "question answered"})
+	if isErr || !strings.Contains(out, "Settle chip") {
+		t.Fatalf("auto, nothing merged: %v %q", isErr, out)
+	}
+	if th, _ := h.e.Thread(q); th.SettleAsk == nil || th.Settle.At != nil {
+		t.Fatalf("auto, nothing merged: %+v settled %v", th.SettleAsk, th.Settle.At)
+	}
+
 	b := h.cmd("thread.create", "", core.Args{"cwd": ws, "text": "y"}).ThreadID
 	h.wait(b, "done", state(core.Done))
+	for _, step := range []map[string]any{{"key": "code:fix", "kind": "code", "title": "Fix", "branch": "fix"}, {"change": "code:fix", "phase": "landed"}} {
+		tool := "change_open"
+		if step["phase"] != nil {
+			tool = "change_update"
+		}
+		if out, isErr := callAs(t, h.e, b, tool, step); isErr {
+			t.Fatalf("%s: %q", tool, out)
+		}
+	}
 	out, isErr = callAs(t, h.e, b, "settle_request", map[string]any{"why": "done"})
 	if isErr || !strings.Contains(out, "settles once") {
 		t.Fatalf("auto: %v %q", isErr, out)
