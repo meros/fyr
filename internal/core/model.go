@@ -349,8 +349,9 @@ type Task struct {
 	ToolUseID  string     `json:"toolUseId,omitempty"`
 	QuietSince *time.Time `json:"quietSince,omitempty"`
 	QuietTold  bool       `json:"quietTold,omitempty"`
-	// V0.quiet-remote-wait: the command visibly waits on a remote system
-	// (RemoteWait), so its quiet is judged over QuietRemoteAfter.
+	// V0.quiet-remote-wait, V0.quiet-nix-daemon: the command visibly waits on
+	// a remote system or a separate-cgroup daemon (RemoteWait), so its quiet
+	// is judged over QuietRemoteAfter.
 	RemoteWait bool `json:"remoteWait,omitempty"`
 	// V0.stall-on-row (2): ReportDue is when a subagent ended saying its
 	// report comes later (the CLI's SubagentHandback); ReportLost: it did

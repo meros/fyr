@@ -71,16 +71,28 @@ func waitReason(t *Thread, n int) string {
 // quiet counts only after QuietRemoteAfter. The rule reads the command: a
 // --wait flag, gh's watches, kubectl's waits, and a polling loop that asks a
 // network client.
+//
+// V0.quiet-nix-daemon: Nix client commands delegate evaluation and building
+// to nix-daemon in a separate cgroup, so the thread's own cgroup sits near 0
+// CPU while builds run. Those commands get QuietRemoteAfter too.
 var (
 	remoteWaitCmd = regexp.MustCompile(`(^|\s)--wait(\s|=|$)` +
 		`|\bgh\s+run\s+watch\b|\bgh\b[^|;&\n]*\s--watch\b` +
 		`|\bkubectl\b[^|;&\n]*\s(wait|rollout\s+status)\b`)
 	remoteClient = regexp.MustCompile(`\b(gh|gcloud|kubectl|curl|wget|aws|az|terraform|tofu|helm|ssh)\s`)
+	nixVal       = `(?:'[^'\n]*'|"[^"\n]*"|[^-\s|;&"'()]\S*)`
+	nixDaemonCmd = regexp.MustCompile(`(^|[\s;&|("'])(?:` +
+		`nix(?:\s+(?:--option\s+\S+\s+(?:'[^'\n]*'|"[^"\n]*"|\S+)|-\S+(?:\s+` + nixVal + `)?))*\s+(?:build|develop|shell|run|flake(?:\s+-\S+)*\s+check)` +
+		`|nix-build|nix-shell|nixos-rebuild` +
+		`|nh(?:\s+-\S+)*\s+(?:os|home|darwin|clean)` +
+		`)(?:[\s;&|<>)"']|$)`)
 )
 
-// RemoteWait says a background command waits on a remote system.
+// RemoteWait says a background command waits on a remote system or delegates
+// its work to a separate-cgroup daemon such as nix-daemon.
 func RemoteWait(cmd string) bool {
-	return remoteWaitCmd.MatchString(cmd) || (pollLoop.MatchString(cmd) && remoteClient.MatchString(cmd))
+	return remoteWaitCmd.MatchString(cmd) || nixDaemonCmd.MatchString(cmd) ||
+		(pollLoop.MatchString(cmd) && remoteClient.MatchString(cmd))
 }
 
 // QuietCandidates are the tasks whose wait the CPU can judge: the turn is
