@@ -236,7 +236,8 @@ const (
 
 // reduceSettleRequest is the agent's settle_request (V0.settle-request):
 // its work is done and nothing it asked waits. On a project that settles on
-// request (args.auto, which the engine reads from the project) it arms
+// request (args.auto, which the engine reads from the project) and a thread
+// whose work is merged (EndsInMergedWork, V0.settle-auto-merged) it arms
 // "settle when done" as the agent's, so the thread settles once the run ends
 // and nothing waits for the owner; otherwise the owner sees a Settle chip.
 func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
@@ -248,13 +249,22 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if t.Settle.At != nil {
 		return Result{}, errors.New("the thread is already settled")
 	}
-	if auto, _ := a["auto"].(bool); auto {
+	if auto, _ := a["auto"].(bool); auto && EndsInMergedWork(t) {
 		t.SettleAsk = nil
 		SettleWhenDone(t, ByAgent, now)
 		return Result{Reply: SettleAskAuto}, nil
 	}
 	t.SettleAsk = &SettleAsk{At: now, Why: TruncHead(a.trimmed("why"), 200)}
 	return Result{Reply: SettleAskShown}, nil
+}
+
+// EndsInMergedWork reports a thread whose work is merged
+// (V0.settle-auto-merged): one of its changes landed and none is still
+// open. Only such a thread settles by itself on the agent's word; an answered
+// question, research, a cancel or a pause shows the owner a Settle chip even
+// on a project set to settle.
+func EndsInMergedWork(t *Thread) bool {
+	return !OpenPR(t) && slices.ContainsFunc(t.Changes, func(c Change) bool { return c.landed() && !c.Phase.Ended() })
 }
 
 // keepsSettled reports a wake-up that settling does not suspend
