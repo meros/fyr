@@ -59,6 +59,9 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 	if f != nil && !providerWaits(t, f) {
 		dropSettleDone(t) // the run did not finish
 	}
+	if t.RunningTasks() == 0 {
+		t.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices
+	}
 }
 
 // ProcessLost is called when the agent process exits or the host restarts
@@ -85,6 +88,7 @@ func ProcessLost(t *Thread, class, msg string, now time.Time) {
 			t.Tasks[i].Status, t.Tasks[i].UpdatedAt = TaskStopped, now
 		}
 	}
+	t.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices: process and its tasks are gone
 	if !live {
 		return
 	}

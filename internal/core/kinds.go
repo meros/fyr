@@ -69,10 +69,18 @@ const (
 	KindSlotMemory       = "slot.memory"       // decision 0029 S2: memory is short; this job grew most
 	KindSlotOver         = "slot.over"         // decision 0029 S3: a running job is heavier than predicted
 	KindSlotPause        = "slot.pause"        // decision 0029 S5: the memory guard froze or thawed this job
+	KindSlotReleased     = "slot.released"     // V0.ephemeral-slot-notices: the thread's slot was released
 )
 
 // The typed args of the kinds that are not a map.
 type (
+	// SlotReleasedArgs is slot.released's (V0.ephemeral-slot-notices):
+	// MemoryOnly keeps a thaw notice when a foreground heavy call ends
+	// mid-turn so the post-tool hook can still explain a timeout.
+	SlotReleasedArgs struct {
+		MemoryOnly bool
+	}
+
 	// ChangeRequest is the agent's change_request: a Decision for the
 	// owner. FyrRepo: the thread works on Fyr's own repo (the engine reads
 	// it), the only place a fyr.deploy may be asked (V0.one-tool-vocabulary).
@@ -395,6 +403,7 @@ func init() {
 				return Result{}, errors.New("slot.granted needs the kind")
 			}
 			r.T.SlotQueued = false
+			r.T.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices: drop stale notices from a prior job
 			d := map[string]any{"kind": a.Kind, "granted": true}
 			if a.Agent != "" {
 				d["agent"], d["agentType"] = a.Agent, a.AgentType
@@ -432,6 +441,15 @@ func init() {
 				unfreeze(r.T, FreezeKey(d["work"])) // V0.freeze-visible
 			}
 			return Result{Events: []Event{{EventSlot, map[string]any(d)}}}, nil
+		}},
+		{Name: KindSlotReleased, From: observed, Untouched: true, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+			a, _ := in.Args.(SlotReleasedArgs)
+			if a.MemoryOnly {
+				r.T.Feed.dropSlotMemory()
+			} else {
+				r.T.Feed.dropEphemeralSlot()
+			}
+			return Result{}, nil
 		}},
 		{Name: KindMessageSent, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			a, err := argsOf[MessageSentArgs](in)

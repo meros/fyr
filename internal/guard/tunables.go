@@ -114,3 +114,8 @@ const (
 	GateSettle    = 60 * time.Second
 	GateRerunWait = 2 * time.Minute
 )
+
+// V0.ephemeral-slot-notices: MemoryNoticeMinGrowth is the least memory growth
+// a job must show before memoryGuard emits NotifyMemory (100 MB / 0.1 GB,
+// matching the %.1f GB format in core/notices.go so Fyr never reports 0.0 GB).
+const MemoryNoticeMinGrowth uint64 = 100_000_000

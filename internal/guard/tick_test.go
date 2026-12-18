@@ -340,6 +340,60 @@ func TestTickMemoryNoticeOncePerEpisode(t *testing.T) {
 	}
 }
 
+// V0.ephemeral-slot-notices, decision 0029 S2: memoryGuard requires meaningful
+// growth (at least 100 MB / 0.1 GB, matching %.1f GB) before emitting
+// NotifyMemory so Fyr never blames a job that grew 0.0 GB.
+func TestTickMemoryNoticeIgnoresTinyGrowth(t *testing.T) {
+	in := inputs(&fakeView{}, calm(), hold("a", time.Minute))
+	in.Can.Guard = false
+	short := calm()
+	short.Headroom = f(0.05)
+
+	var growth uint64 = 20_000_000 // 20 MB < 100 MB
+	apply := func(d Decision) Answer {
+		switch d.Kind {
+		case ReadSignals:
+			return Answer{Signals: short}
+		case ReadGrowth:
+			return Answer{Growth: map[string]uint64{"a": growth}}
+		}
+		return Answer{}
+	}
+	var told []Decision
+	st := Run(in, State{}, func(d Decision) Answer {
+		if d.Kind == NotifyMemory {
+			told = append(told, d)
+		}
+		return apply(d)
+	})
+	if len(told) != 0 {
+		t.Fatalf("notified on tiny 20 MB growth: %+v", told)
+	}
+
+	growth = 99_999_999 // still under 0.1 GB
+	st = Run(in, st, func(d Decision) Answer {
+		if d.Kind == NotifyMemory {
+			told = append(told, d)
+		}
+		return apply(d)
+	})
+	if len(told) != 0 {
+		t.Fatalf("notified under 100 MB threshold: %+v", told)
+	}
+
+	// Once the job grows to at least 100 MB (0.1 GB) in the same episode, it is told once.
+	growth = 100_000_000
+	st = Run(in, st, func(d Decision) Answer {
+		if d.Kind == NotifyMemory {
+			told = append(told, d)
+		}
+		return apply(d)
+	})
+	if len(told) != 1 || told[0].Thread != "a" || told[0].Grew != 100_000_000 || !st.MemTold {
+		t.Fatalf("expected one NotifyMemory at 0.1 GB, got told=%+v memTold=%v", told, st.MemTold)
+	}
+}
+
 // Tick never writes the state it is given.
 func TestTickLeavesItsInputAlone(t *testing.T) {
 	v := &fakeView{growth: map[string]uint64{"b": 3e9}}
