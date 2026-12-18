@@ -321,6 +321,14 @@ export function callLabel(name: string, input: unknown, cwd: string): string {
     case "Task":
     case "Agent":
       return "Started a subagent";
+    case "mcp__fyr__thread_send":
+      return str(i.id) ? `Messaged ${str(i.id)}` : "Messaged a thread";
+    case "mcp__fyr__thread_read":
+      return str(i.id) ? `Read ${str(i.id)}` : "Read a thread";
+    case "mcp__fyr__thread_new":
+      return str(i.title) ? `Started thread ${short(str(i.title), 36)}` : "Started a thread";
+    case "mcp__fyr__thread_rename":
+      return str(i.title) ? `Renamed thread to ${short(str(i.title), 36)}` : "Renamed thread";
     default: {
       const key = str(i.title) || str(i.query) || str(i.url) || path || str(i.name);
       return key ? `${friendlyName(name)} ${short(key, 32)}` : friendlyName(name);

@@ -13,6 +13,8 @@ export interface ApprovalField {
   value: string;
   /** render in monospace (paths, URLs, commands, IDs, code) */
   mono?: boolean;
+  /** render as a human-readable Fyr thread link (V0.message-links-threads) */
+  thread?: boolean;
 }
 
 export interface ApprovalText {
@@ -514,7 +516,7 @@ export function describeApproval(d: Pick<Decision, "tool" | "input"> & Pick<Part
       case "thread_send": {
         const text = str(input.text);
         const fields: ApprovalField[] = [];
-        if (str(input.id)) fields.push({ label: "Thread", value: str(input.id), mono: true });
+        if (str(input.id)) fields.push({ label: "Thread", value: str(input.id), thread: true });
         if (text) fields.push({ label: "Message", value: text });
         return base({
           label: "Message thread",
@@ -524,12 +526,26 @@ export function describeApproval(d: Pick<Decision, "tool" | "input"> & Pick<Part
         });
       }
 
+      case "thread_read": {
+        const fields: ApprovalField[] = [];
+        if (str(input.id)) fields.push({ label: "Thread", value: str(input.id), thread: true });
+        return base({
+          label: "Read thread",
+          subject: str(input.id),
+          title: "Read another thread?",
+          fields,
+        });
+      }
+
       case "thread_rename": {
         const t = str(input.title);
+        const fields: ApprovalField[] = [];
+        if (str(input.id)) fields.push({ label: "Thread", value: str(input.id), thread: true });
         return base({
           label: "Rename thread",
           subject: t,
           title: t ? `Rename thread to “${oneLine(t, 48)}”?` : "Regenerate thread title?",
+          fields,
         });
       }
 

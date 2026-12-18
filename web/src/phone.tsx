@@ -605,7 +605,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
         send={(args) => p.commands.send(t.id, args)}
       />
       {decision && decision.kind === "ask" && p.open.card && p.open.card.decisionId === decision.id && (
-        <MAsk d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} />
+        <MAsk d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.open.card} onCard={p.open.onCard} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} submit={() => p.open.submitAsk(decision).then(afterAnswer)} cancel={() => p.open.cancelAsk(decision)} hostId={t.hostId} />
       )}
       {decision && decision.kind !== "ask" && (
         <MAllow d={decision} more={t.decisions.length - 1 + waitingRuns(t)} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => p.open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void p.commands.run("change.refresh", [t.id], { change })} offer={ruleOffer(decision, recordOf(p.store.projects, t.projectId))} onRule={(shape, accept) => p.commands.run(RULE_SUGGEST_ACTION, [t.id], { id: t.projectId, shape, accept })} />

@@ -6,12 +6,15 @@ import { Marked, type Tokens } from "marked";
 import { inlineAttachmentId } from "./previews.ts";
 import { attachmentUrl } from "./attach.ts";
 import { localUrl, pathRef } from "./filelinks.ts";
+import { splitThreadRefs, threadHref } from "./threadlinks.ts";
 
 // V0.38: a message renders once; a new event does not parse the old ones again.
 const memo = new Map<string, string>();
 // V0.54: the host of the thread being rendered; its attachments load from there (#41: through the Api's URLs).
 let curHost: HostId | undefined;
 let curUrl: (host: HostId | undefined, id: string) => string = attachmentUrl;
+/** Nesting depth inside an outer markdown link, so inner text/codespan does not emit nested thread links. */
+let inLink = 0;
 
 /** The page's origin; tests set one. */
 let originOverride: string | null = null;
@@ -57,6 +60,26 @@ function localAttrs(href: string): string {
   return l ? ` class="md-local" data-port="${l.port}" data-rest="${escapeHtml(l.rest)}"` : "";
 }
 
+/** V0.message-links-threads: candidate thread ref attributes. The client checks ThreadTitlesContext and activates
+ *  known threads with their human-readable title and an in-app link (thread-links-ui.tsx). */
+function threadAttrs(id: string, keep = false): string {
+  return ` class="md-thread" data-thread="${escapeHtml(id)}"${keep ? ' data-thread-keep="1"' : ""}`;
+}
+
+function plainLabel(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" })[e] ?? e)
+    .trim();
+}
+
+function markTextThreads(s: string, alreadyEscaped: boolean): string {
+  if (!s.includes("t_")) return alreadyEscaped ? s : escapeHtml(s);
+  return splitThreadRefs(s)
+    .map((p) => (p.kind === "thread" ? `<span${threadAttrs(p.raw, false)}>${escapeHtml(p.text)}</span>` : alreadyEscaped ? p.text : escapeHtml(p.text)))
+    .join("");
+}
+
 const md = new Marked({
   gfm: true,
   breaks: false,
@@ -65,8 +88,25 @@ const md = new Marked({
       return escapeHtml(text);
     },
     link({ href, title, tokens }: Tokens.Link) {
-      const inner = this.parser.parseInline(tokens);
+      inLink++;
+      let inner: string;
+      try {
+        inner = this.parser.parseInline(tokens);
+      } finally {
+        inLink--;
+      }
+      const tid = threadHref(href, mdOrigin());
       const h = safeHref(href);
+      if (tid) {
+        const lbl = plainLabel(inner);
+        const isRaw = !lbl || lbl === tid || lbl === href.trim() || threadHref(lbl, mdOrigin()) === tid;
+        const attrs = threadAttrs(tid, !isRaw);
+        if (h) {
+          const t = title ? ` title="${escapeHtml(title)}"` : "";
+          return `<a href="${escapeHtml(h)}"${t}${attrs} target="_blank" rel="noopener noreferrer">${inner}</a>`;
+        }
+        return `<span${attrs}>${inner}</span>`;
+      }
       if (!h) {
         const file = pathAttrs(href);
         return file ? `<span${file}>${inner}</span>` : inner;
@@ -75,12 +115,26 @@ const md = new Marked({
       return `<a href="${escapeHtml(h)}"${t}${localAttrs(h)} target="_blank" rel="noopener noreferrer">${inner}</a>`;
     },
     codespan({ text }: Tokens.Codespan) {
-      // V0.message-links-files: a URL written as code is still a link, and a file path is marked as one.
+      // V0.message-links-files, V0.message-links-threads: a thread id renders as its linked title, a URL written as code
+      // is still a link, and a file path is marked as one.
       const code = `<code>${escapeHtml(text)}</code>`;
-      const url = /^https?:\/\/[^\s<>"'`]+$/i.test(text.trim()) ? text.trim() : null;
+      if (inLink > 0) return code;
+      const trimmed = text.trim();
+      const url = /^https?:\/\/[^\s<>"'`]+$/i.test(trimmed) ? trimmed : null;
+      const tid = threadHref(trimmed, mdOrigin());
+      if (tid) {
+        if (url) return `<a href="${escapeHtml(url)}"${threadAttrs(tid, false)} target="_blank" rel="noopener noreferrer">${code}</a>`;
+        return `<code${threadAttrs(tid, false)}>${escapeHtml(text)}</code>`;
+      }
       if (url) return `<a href="${escapeHtml(url)}"${localAttrs(url)} target="_blank" rel="noopener noreferrer">${code}</a>`;
       const file = pathAttrs(text);
       return file ? `<code${file}>${escapeHtml(text)}</code>` : code;
+    },
+    text(token: Tokens.Text | Tokens.Escape) {
+      if ("tokens" in token && token.tokens) return this.parser.parseInline(token.tokens);
+      const escaped = "escaped" in token && token.escaped === true;
+      if (inLink > 0) return escaped ? token.text : escapeHtml(token.text);
+      return markTextThreads(token.text, escaped);
     },
     table(token: Tokens.Table) {
       // V0.35: every cell names its column, so a narrow screen shows each row as a card.
@@ -129,12 +183,14 @@ export function renderMarkdown(src: string, host?: HostId, urlFor: (host: HostId
     return hit;
   }
   curHost = host;
+  inLink = 0;
   workCount("mdParses");
   let html: string;
   try {
     html = md.parse(src, { async: false }) as string;
   } finally {
     curHost = undefined;
+    inLink = 0;
   }
   memo.set(key, html);
   if (memo.size > 600) memo.delete(memo.keys().next().value as string);

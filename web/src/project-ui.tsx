@@ -1,36 +1,16 @@
 // Project identity in the UI (SPEC 0.5 V0.23): icons, tags and lists, and the thread directory that started-by
 // labels and cross-thread messages read (V0.22). The picker, the editor, linking and quiet hours are their own modules.
 
-import { createContext, type ComponentChildren } from "preact";
+import { type ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
+import type { Project, Thread } from "./types.ts";
 import { LINE_ICONS } from "./lucide.ts";
 import { projectIconUrl, enterAction, exactProject, colorVar, matchProjects, newRowLabel, projectName, projectOf, projectSubtitle, resolveIcon } from "./projects.ts";
 import { rowProjectName } from "./rows.ts";
+import { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory } from "./thread-context.ts";
+import { ThreadText } from "./thread-links-ui.tsx";
 
-/** Threads and projects for labels deep in the tree, and a way to open a thread or a project. */
-export interface Directory {
-  projects: Project[];
-  openThread(id: string): void;
-  openProject(id: string): void;
-  /** Open the project picker for a thread (V0.30). */
-  pickProject(threadId: string): void;
-  /** the project filter on the inbox (V0.135: then a row does not name its project) */
-  projectFilter?: string | null;
-  /** Decision 0047: replicated project groups */
-  projectGroups?: ProjectGroup[];
-  /** Decision 0047: host-local group provider policies by host id -> group id */
-  groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
-}
-export const DirectoryContext = createContext<Directory>({ projects: [], openThread: () => {}, openProject: () => {}, pickProject: () => {} });
-export const useDirectory = () => useContext(DirectoryContext);
-/** V0.app-state-renders: every thread by id, for a link that names another thread by its title. Apart from the
- *  Directory, which changes only with the projects or the filter, so a thread's update re-renders only these links and
- *  not every row's project. */
-export const ThreadsContext = createContext<Record<string, Thread>>({});
-/** Thread titles only (`id -> title`), keeping object identity while titles stay unchanged so `StartedBy` in inbox
- *  rows does not re-render on every SSE status/activity update. */
-export const ThreadTitlesContext = createContext<Record<string, string>>({});
+export { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory };
 
 export function ProjectIcon({ project, name, size = 16 }: { project?: Project; name: string; size?: number }) {
   const nm = project?.name ?? name;
@@ -153,7 +133,9 @@ export function FromThreadMessage({ fromId, text, children }: { fromId: string; 
         <span class="ell">{t?.title || "Another thread"}</span>
         <span class="ftw">wrote</span>
       </button>
-      <div class="ftb prose">{text}</div>
+      <div class="ftb prose">
+        <ThreadText text={text} host={t?.hostId} />
+      </div>
       {children}
     </div>
   );
