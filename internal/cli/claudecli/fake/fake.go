@@ -706,16 +706,19 @@ func turn(text string) (took []queued) {
 			assistant(msg{"type": "text", "text": "background read ok"})
 			write(msg{"type": "result", "subtype": "success", "is_error": false, "result": "background read ok", "session_id": session})
 		}()
-	case "bgstuck", "bgmonitor", "bgremote":
+	case "bgstuck", "bgmonitor", "bgremote", "bgnix":
 		// V0.195: a background command that never ends, as a wait whose
 		// condition can no longer turn true does. bgremote is a wait on a
-		// remote system (V0.quiet-remote-wait).
+		// remote system (V0.quiet-remote-wait); bgnix delegates compilation
+		// to nix-daemon in another cgroup (V0.quiet-nix-daemon).
 		tool, desc, cmd := "Bash", "Wait for both experiments to finish", "until false; do sleep 15; done"
 		switch word {
 		case "bgmonitor":
 			tool, desc = "Monitor", "CI on the PR"
 		case "bgremote":
 			desc, cmd = "Wait for the deploy", "kubectl -n acme rollout status deploy/web --timeout=3600s"
+		case "bgnix":
+			desc, cmd = "Build the fixed app with upstream's flake", "nix build .#default 2>&1 | tail -20"
 		}
 		assistant(msg{"type": "tool_use", "id": "tu_stuck", "name": tool, "input": msg{"command": cmd, "run_in_background": true}})
 		write(msg{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{msg{"task_id": "bs1", "task_type": "local_bash", "description": desc}}})

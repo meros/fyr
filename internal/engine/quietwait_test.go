@@ -182,3 +182,24 @@ func TestLocalWaitIsNotARemoteWait(t *testing.T) {
 		t.Fatalf("a local loop read as a remote wait: %+v", r.task())
 	}
 }
+
+// V0.quiet-nix-daemon: a background Nix build delegates compilation to
+// nix-daemon in another cgroup. Even when the task's Description is prose
+// without "nix", Fyr reads the Bash tool call's command and waits
+// QuietRemoteAfter before waking the agent.
+func TestNixDaemonBuildIsToldMuchLater(t *testing.T) {
+	t.Parallel()
+	r := newQuietRig(t, "bgnix")
+	if !r.task().RemoteWait {
+		t.Fatalf("nix build not read as a remote wait: %+v", r.task())
+	}
+	r.pass(int(QuietRemoteAfter/time.Minute)-5, 0.01)
+	time.Sleep(100 * time.Millisecond)
+	if r.told() != 0 || r.task().QuietTold {
+		t.Fatalf("told %d about a nix build before QuietRemoteAfter, %+v", r.told(), r.task())
+	}
+	r.pass(10, 0.01)
+	r.h.wait(r.id, "told after QuietRemoteAfter", func(th core.Thread, _ core.Attention) bool {
+		return r.told() == 1 && !th.Running
+	})
+}
