@@ -6479,8 +6479,7 @@ try {
 });
 
 // SPEC 0.5 V0.91: every inbox row starts with its project tag, then the title, on one line; every chip (PR, change,
-// subagents) sits inside the row: below the title on a row that needs you, after it on a one-line row (V0.rows-quiet,
-// SPEC U16); no row says "0 sub".
+// subagents) sits inside the row, below the title (V0.compact-row-title-room, SPEC U16); no row says "0 sub".
 section('V0.91', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
@@ -6499,8 +6498,7 @@ try {
       if (Math.abs(a.top - b.top) > 4) bad.push(id + ': project and title not on one line');
       for (const c of row.querySelectorAll('.pr:not(.none), .sb')) {
         const cr = c.getBoundingClientRect();
-        if (row.matches('.rw') && cr.top < b.bottom - 0.5) bad.push(id + ': chip ' + c.textContent + ' beside the title');
-        if (row.matches('.one') && (cr.left < b.right - 0.5 || cr.bottom < b.top || cr.top > b.bottom)) bad.push(id + ': chip ' + c.textContent + ' not after the title on its line');
+        if (cr.top < b.bottom - 0.5) bad.push(id + ': chip ' + c.textContent + ' beside the title');
         if (cr.bottom > box.bottom + 0.5 || cr.right > box.right + 0.5) bad.push(id + ': chip ' + c.textContent + ' outside the row');
         if (c.textContent.trim() === '0 sub') bad.push(id + ': shows 0 sub');
       }
@@ -6516,9 +6514,10 @@ try {
 // SPEC 0.5 V0.135: the title gets the room. At the desktop list and at 390 px on the phone, a row that needs you has a
 // title box of at least 60 % of the row, clamped at two lines; the project is its icon before the title (the name
 // only on the second line, muted, and only without an image icon); a thread started by another shows a quiet ↳ (UI
-// font, not link blue), never "from <parent title>". V0.rows-quiet (SPEC U16): every other row is one line: its title
-// is clamped at one line and, when it is cut, still has at least 40 % of the row and more room than the line beside
-// it; it never names its project in words (the icon does).
+// font, not link blue), never "from <parent title>". V0.compact-row-title-room (SPEC U16, amends V0.rows-quiet): every
+// other row gives the title at least 60 % of the row on line 1 (clamped at one line) and never names its project in
+// words; rows without metadata stay one line (32 px desktop / 48 px phone), while rows with metadata place `.m` on a
+// compact second line underneath.
 for (const [front, w, h, list] of [["desktop", 1280, 900, ".list"], ["phone", 390, 844, ".m-list"]]) section(`V0.135 ${front}`, async ({ send, evaluate, navigate, openScreen }) => {
 try {
   if (front === "desktop") {
@@ -6537,15 +6536,19 @@ try {
       const one = row.matches('.one'), tl = Math.round(tb.height / lh);
       if (one) {
         const mb = row.querySelector(':scope > .m')?.getBoundingClientRect();
-        const cut = t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1;
-        if (cut && (tb.width < box.width * 0.4 || (mb && mb.width > tb.width))) bad.push(id + ': a cut title has ' + Math.round(tb.width) + ' of ' + Math.round(box.width) + ' px');
-        if (tl !== 1) bad.push(id + ': a one-line row with a title of ' + tl + ' lines');
-        if (cs.webkitLineClamp !== '1') bad.push(id + ': a one-line title not clamped at 1 line (' + cs.webkitLineClamp + ')');
-        if (row.querySelector('.rpn')) bad.push(id + ': a one-line row names its project in words');
-        // V0.rows-quiet: only a row with heavy work (.lead: undeclared, a paused or queued job) puts its line under the title
+        if (tb.width < box.width * 0.6) bad.push(id + ': compact title has ' + Math.round(tb.width) + ' of ' + Math.round(box.width) + ' px');
+        if (tl !== 1) bad.push(id + ': a compact row with a title of ' + tl + ' lines');
+        if (cs.webkitLineClamp !== '1') bad.push(id + ': a compact title not clamped at 1 line (' + cs.webkitLineClamp + ')');
+        if (row.querySelector('.rpn')) bad.push(id + ': a compact row names its project in words');
+        // V0.compact-row-title-room: rows without metadata stay one line; rows with metadata put .m on a compact row 2
         const lead = !!row.querySelector(':scope > .m > .lead');
-        if (!lead && mb && mb.width && (mb.top >= tb.bottom || mb.bottom <= tb.top)) bad.push(id + ': the line beside the title is not on its line');
-        if (!lead && box.height > ${front === "desktop" ? 32.5 : 48.5}) bad.push(id + ': a one-line row of ' + box.height + ' px');
+        if (mb && mb.width) {
+          if (mb.top < tb.bottom - 0.5) bad.push(id + ': metadata line is not below the title');
+          if (mb.right > box.right + 0.5 || mb.bottom > box.bottom + 0.5) bad.push(id + ': metadata line passes the row');
+          if (!lead && box.height > ${front === "desktop" ? 50.5 : 56.5}) bad.push(id + ': compact two-line row of ' + box.height + ' px');
+        } else if (box.height > ${front === "desktop" ? 32.5 : 48.5}) {
+          bad.push(id + ': a no-meta compact row of ' + box.height + ' px');
+        }
         // SPEC U18: seen has no icon; its square shows only on hover, on the marked row and while picking
         const seen = row.querySelector(':scope > .ic.s-seen');
         if (seen) { seenRows++; if (!row.matches('.sel, .picked, :hover') && getComputedStyle(seen).opacity !== '0') bad.push(id + ': a seen row shows its square'); }
