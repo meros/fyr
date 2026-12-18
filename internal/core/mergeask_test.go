@@ -847,11 +847,11 @@ func TestMergeGateCloseDoesNotRepeatAskAgain(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 18, 19, 56, 0, 0, time.UTC)
 	cases := []struct {
-		name     string
-		pr       func(*PR)
-		wantAsk  int // expected count of "ask again"
-		askHead  string
-		wantWhy  string
+		name    string
+		pr      func(*PR)
+		wantAsk int // expected count of "ask again"
+		askHead string
+		wantWhy string
 	}{
 		{"head moved", func(p *PR) { p.Head = "ae92d44bb1c2d3e4" }, 1, askHead, "the head moved to ae92d44"},
 		{"unresolved review threads", func(p *PR) {
@@ -865,7 +865,9 @@ func TestMergeGateCloseDoesNotRepeatAskAgain(t *testing.T) {
 		{"changes requested", func(p *PR) { p.Review = "CHANGES_REQUESTED" }, 1, askHead, "a review asks for changes"},
 		{"CI failed", func(p *PR) { p.Checks, p.FailedChecks = ChecksFail, []string{"test"} }, 1, askHead, "CI failed on 7333251: test"},
 		{"behind", func(p *PR) { p.Checks, p.MergeState, p.Base = ChecksPass, "BEHIND", "main" }, 1, askHead, "it is behind main"},
-		{"review required", func(p *PR) { p.Checks, p.MergeState, p.Base, p.Review = ChecksPass, "BLOCKED", "main", "REVIEW_REQUIRED" }, 1, askHead, "a review is required"},
+		{"review required", func(p *PR) {
+			p.Checks, p.MergeState, p.Base, p.Review = ChecksPass, "BLOCKED", "main", "REVIEW_REQUIRED"
+		}, 1, askHead, "a review is required"},
 		{"missing checks", func(p *PR) {
 			p.Checks, p.MergeState, p.Base, p.MissingChecks = ChecksPass, "BLOCKED", "main", []string{"lint"}
 		}, 1, askHead, "a required check has not reported"},
