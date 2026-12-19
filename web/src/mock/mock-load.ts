@@ -166,6 +166,7 @@ export function withLeftovers(list: HostLoad[], mode: string, now = railNow(Date
   const temps: Temp[] = [
     { path: "/home/me/fyr/.claude/worktrees/map-perf", kind: "worktree", thread: "t_mapperf", bytes: 412e6, safe: true, removeAt: ago(-5 * 60) }, // V0.fix-flakes: on the mock's clock, as every time above; Date.now() read "in 1 min" before 09:32
     { path: "/home/me/fyr/.claude/worktrees/nix-bump", kind: "worktree", thread: "t_nix", bytes: 3e6, safe: false, why: "2 commits not pushed" },
+    { path: "/home/me/acme-local/.claude/worktrees/proto", kind: "worktree", bytes: 18e6, safe: true, local: true, removeAt: ago(-8 * 60) },
   ];
   return [{ ...h, leftovers, temps }, ...rest];
 }

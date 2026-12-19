@@ -12,7 +12,9 @@ package sweep
 //     folder a build makes again (node_modules, dist, ...);
 //   - its HEAD is on a remote branch or inside a GitHub PR's head
 //     (refs/pull/N/head, fetched into refs/fyr/pull/N; GitHub keeps those
-//     also after the branch is deleted or history is rewritten);
+//     also after the branch is deleted or history is rewritten); or, in a
+//     local-only repository with no configured remotes (V0.local-worktree-sweep),
+//     HEAD resolves to a commit (kept in the local branch and pin);
 //   - nothing moved its HEAD for WorktreeIdle.
 //
 // V0.change-worktree-cleanup: a worktree Fyr made for a change that landed
@@ -139,12 +141,25 @@ func worktreesOf(dir string) []wtree {
 	return out
 }
 
+// repoLocalOnly reports whether the git repository at path has no configured
+// remotes (V0.local-worktree-sweep). Any error running git fails closed and
+// returns false with the error.
+func repoLocalOnly(path string) (bool, error) {
+	out, err := gitRun(path, gitReadTimeout, false, "remote")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(string(out)) == "", nil
+}
+
 // worktreeSafe: nothing uncommitted, untracked or ignored outside a build
-// folder, and HEAD kept on the remote (a branch or a PR's head).
-func worktreeSafe(path string) (bool, string) {
+// folder, and HEAD kept on the remote (a branch or a PR's head) — or, in a
+// local-only repository with no configured remotes (V0.local-worktree-sweep),
+// HEAD resolves to a commit (kept in the local branch and pin).
+func worktreeSafe(path string) (safe bool, local bool, why string) {
 	st, err := gitRun(path, gitReadTimeout, false, "status", "--porcelain", "--ignored=matching")
 	if err != nil {
-		return false, "not a git worktree"
+		return false, false, "not a git worktree"
 	}
 	var dirty int
 	var kept []string
@@ -162,19 +177,29 @@ func worktreeSafe(path string) (bool, string) {
 		dirty++
 	}
 	if dirty > 0 {
-		return false, fmt.Sprintf("%d uncommitted files", dirty)
+		return false, false, fmt.Sprintf("%d uncommitted files", dirty)
 	}
 	if len(kept) > 0 {
 		if len(kept) > 2 {
 			kept = append(kept[:2], "…")
 		}
-		return false, "ignored files: " + strings.Join(kept, ", ")
+		return false, false, "ignored files: " + strings.Join(kept, ", ")
+	}
+	localOnly, err := repoLocalOnly(path)
+	if err != nil {
+		return false, false, "cannot check remotes"
+	}
+	if localOnly {
+		if _, err := gitRun(path, gitReadTimeout, false, "rev-parse", "--verify", "-q", "HEAD^{commit}"); err != nil {
+			return false, true, "no commits"
+		}
+		return true, true, ""
 	}
 	if gitOut(path, "for-each-ref", "--count=1", "--contains", "HEAD", "--format=%(refname)", "refs/remotes/", "refs/fyr/pull/") == "" {
 		n := gitOut(path, "rev-list", "--count", "HEAD", "--not", "--remotes", "--glob=refs/fyr/pull/*")
-		return false, n + " commits not pushed"
+		return false, false, n + " commits not pushed"
 	}
-	return true, ""
+	return true, false, ""
 }
 
 // lastMove is when the worktree's HEAD last moved (a commit, checkout,

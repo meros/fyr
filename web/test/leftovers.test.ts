@@ -88,6 +88,25 @@ test("Settings lists the worktrees nobody works in; only a safe one can be remov
   );
 });
 
+test("V0.local-worktree-sweep: a safe worktree in a local-only repo reads local and clean", () => {
+  const now = Date.parse("2026-11-19T12:00:00Z");
+  const h = host([], {
+    temps: [
+      { path: "/acme/.claude/worktrees/a", kind: "worktree", thread: "t_map", bytes: 18e6, safe: true, local: true },
+      { path: "/acme/.claude/worktrees/b", kind: "worktree", bytes: 9e6, safe: true, local: true, removeAt: "2026-11-19T20:00:00Z" },
+      { path: "/acme/.claude/worktrees/c", kind: "worktree", bytes: 9e6, safe: true, local: true, why: "in use" },
+    ],
+  });
+  assert.deepEqual(
+    tempRows(h, lookup, now).map((r) => [r.title, r.desc, r.canRemove]),
+    [
+      ["/acme/.claude/worktrees/a", "Map perf · 18 MB · local and clean", true],
+      ["/acme/.claude/worktrees/b", "9 MB · local and clean · Fyr removes it in 8 h", true],
+      ["/acme/.claude/worktrees/c", "9 MB · local and clean · in use", true],
+    ],
+  );
+});
+
 test("the line Fyr leaves on the thread is a note in the conversation", () => {
   const items = buildConversation([{ seq: 1, at: iso(1), subject: "t", type: "slot", data: { leftovers: "Fyr ended 2 leftover processes (the thread settled): chromium (1.9 GB), http.server" } }]);
   const note = items.find((x) => x.kind === "note") as { line: string } | undefined;

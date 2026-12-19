@@ -40,6 +40,8 @@ export interface Temp {
   bytes: number;
   safe: boolean;
   why?: string;
+  /** V0.local-worktree-sweep: the repository has no git remotes */
+  local?: boolean;
   /** V0.worktree-sweep: when Fyr removes it, unless someone works in it first */
   removeAt?: string;
 }
@@ -198,7 +200,7 @@ interface TempRow {
   canRemove: boolean;
 }
 
-/** Settings' rows of the worktrees nobody works in: what holds one, or "pushed and clean" and when Fyr removes it. */
+/** Settings' rows of the worktrees nobody works in: what holds one, or "pushed and clean" / "local and clean" and when Fyr removes it. */
 export function tempRows(h: HostLoad, lookup: Lookup, now: number): TempRow[] {
   return (h.temps ?? []).map((t) => {
     const info = t.thread ? lookup(t.thread) : null;
@@ -209,7 +211,7 @@ export function tempRows(h: HostLoad, lookup: Lookup, now: number): TempRow[] {
       desc: [
         info ? (gone ? "of a thread that is gone" : info.title) : "",
         sizeText(t.bytes),
-        t.safe ? "pushed and clean" : `kept: ${t.why ?? "not safe to remove"}`,
+        t.safe ? (t.local ? "local and clean" : "pushed and clean") : `kept: ${t.why ?? "not safe to remove"}`,
         t.safe && t.why ? t.why : "",
         t.safe && t.removeAt ? `Fyr removes it in ${inText(t.removeAt, now)}` : "",
       ]

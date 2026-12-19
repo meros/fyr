@@ -3891,10 +3891,10 @@ for (const dark of [false, true]) section(`V0.176 desktop${dark ? " dark" : ""}`
         wt: [...wt.querySelectorAll('.sr')].map((e) => [e.querySelector('.sr-d').textContent, e.querySelectorAll('button').length]) }; })()`);
     check(st.rows.length === 5 && /^chromium · 9 processes · 1\.9 GB Map perf · acme\/web · ends in \d+ min ?Open ?Keep ?End…$/.test(st.rows[0]) && st.visible, `${ctx}: Settings' leftovers are wrong (${JSON.stringify(st)})`);
     check(st.rows.some((x) => /^vite · 3 processes · 180 MB .* kept for \d+ h by the agent: the dev server the owner asked for ?Open ?End…$/.test(x)) && st.rows.some((x) => /^engine\.test · 8 MB of no thread · ends in 1 min ?Keep ?End…$/.test(x)), `${ctx}: a kept or an orphan row is wrong (${JSON.stringify(st.rows)})`);
-    check(st.wt.length === 2 && st.wt[0][1] === 1 && st.wt[1][1] === 0 && /pushed and clean · Fyr removes it in \d+ h$/.test(st.wt[0][0]) && /kept: 2 commits not pushed$/.test(st.wt[1][0]), `${ctx}: the worktrees are wrong (${JSON.stringify(st.wt)})`);
+    check(st.wt.length === 3 && st.wt[0][1] === 1 && st.wt[1][1] === 0 && st.wt[2][1] === 1 && /pushed and clean · Fyr removes it in \d+ h$/.test(st.wt[0][0]) && /kept: 2 commits not pushed$/.test(st.wt[1][0]) && /local and clean · Fyr removes it in \d+ h$/.test(st.wt[2][0]), `${ctx}: the worktrees are wrong (${JSON.stringify(st.wt)})`);
     await shot(`leftovers-settings-${tag}-desktop.png`);
     await evaluate(`[...document.querySelectorAll('.setpane section[aria-label="Unused worktrees"] .btn')].find((b) => b.textContent === 'Remove').click()`);
-    await waitFor(`document.querySelectorAll('.setpane section[aria-label="Unused worktrees"] .sr').length === 1`, { what: "Remove to take the worktree out" });
+    await waitFor(`document.querySelectorAll('.setpane section[aria-label="Unused worktrees"] .sr').length === 2`, { what: "Remove to take the worktree out" });
     // The thread's strip.
     await navigate(`${origin}/?mock=rail&leftovers=1&open=t_mapperf`, "!!document.querySelector('.th .lftb')");
     await settle();

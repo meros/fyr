@@ -34,6 +34,8 @@ type Temp struct {
 	// Safe: Remove may remove it; Why says what holds it otherwise.
 	Safe bool   `json:"safe"`
 	Why  string `json:"why,omitempty"`
+	// Local: the repository has no git remotes (V0.local-worktree-sweep).
+	Local bool `json:"local,omitempty"`
 	// RemoveAt: Fyr removes it then unless someone works in it (V0.worktree-sweep).
 	RemoveAt *time.Time `json:"removeAt,omitempty"`
 }
@@ -273,7 +275,7 @@ func (tp *Temps) SweepWorktrees() {
 				tp.fetchPulls(common, f, now)
 				fetched = true
 			}
-			x.Safe, x.Why = worktreeSafe(w.path)
+			x.Safe, x.Local, x.Why = worktreeSafe(w.path)
 			if x.Safe && w.locked {
 				x.Safe, x.Why = false, "locked"
 			}
@@ -302,7 +304,7 @@ func (tp *Temps) SweepWorktrees() {
 					}
 					tp.logf("worktrees: removed %s (%s), its HEAD %s is pinned", w.path, mb(n), short(w.head))
 					if tp.OnRemoved != nil && x.Thread != "" {
-						tp.OnRemoved(x.Thread, removedLine(w, n))
+						tp.OnRemoved(x.Thread, removedLine(w, n, x.Local))
 					}
 					continue
 				}
@@ -340,10 +342,17 @@ func short(h string) string {
 }
 
 // removedLine is the thread's line about a removed worktree.
-func removedLine(w wtree, n uint64) string {
-	on := "its commit is on the remote"
-	if w.branch != "" {
+func removedLine(w wtree, n uint64, local bool) string {
+	var on string
+	switch {
+	case local && w.branch != "":
+		on = "the branch " + w.branch + " is kept locally"
+	case local:
+		on = "its commit is pinned locally"
+	case w.branch != "":
 		on = "the branch " + w.branch + " is kept and on the remote"
+	default:
+		on = "its commit is on the remote"
 	}
 	return fmt.Sprintf("Fyr removed the worktree %s (%s): nothing was uncommitted and %s. Fyr makes it again when this thread works there; to keep a worktree, run git worktree lock.", w.path, mb(n), on)
 }
@@ -378,7 +387,7 @@ func (tp *Temps) Remove(path string) error {
 	if x == nil {
 		return errors.New("not a listed folder")
 	}
-	if ok, why := worktreeSafe(path); !ok {
+	if ok, _, why := worktreeSafe(path); !ok {
 		return fmt.Errorf("kept: %s", why)
 	}
 	common := gitOut(path, "rev-parse", "--path-format=absolute", "--git-common-dir")
