@@ -63,13 +63,16 @@ func TestFetchModelsLimits(t *testing.T) {
 		fmt.Fprint(w, `{"data":[{"id":"stolen"}]}`)
 	}))
 	defer other.Close()
+	done := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/big"):
 			w.Write([]byte(`{"data":[{"id":"` + strings.Repeat("x", 3<<20) + `"}]}`))
 		case strings.HasPrefix(r.URL.Path, "/slow"):
-			time.Sleep(300 * time.Millisecond)
-			fmt.Fprint(w, `{"data":[]}`)
+			select {
+			case <-r.Context().Done():
+			case <-done:
+			}
 		case strings.HasPrefix(r.URL.Path, "/away"):
 			http.Redirect(w, r, other.URL+"/v1/models", http.StatusFound)
 		case strings.HasPrefix(r.URL.Path, "/echo"):
@@ -78,27 +81,41 @@ func TestFetchModelsLimits(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	lim := fetchLimits{Timeout: 100 * time.Millisecond}
-	for _, base := range []string{"/big", "/slow", "/away", "/echo"} {
-		_, err := fetchModels(context.Background(), srv.Client(), srv.URL+base, secretKey, lim)
+	defer close(done)
+	// V0.discover-models-limits-flake: only /slow uses a short timeout; the
+	// other cases keep the default timeout and assert the specific failure.
+	cases := []struct {
+		base    string
+		lim     fetchLimits
+		wantErr string
+	}{
+		{"/big", fetchLimits{}, "over 2 MB"},
+		{"/slow", fetchLimits{Timeout: 50 * time.Millisecond}, "no answer in 50ms"},
+		{"/away", fetchLimits{}, errRedirect.Error()},
+		{"/echo", fetchLimits{}, "answered 401"},
+	}
+	for _, tc := range cases {
+		_, err := fetchModels(context.Background(), srv.Client(), srv.URL+tc.base, secretKey, tc.lim)
 		if err == nil {
-			t.Fatalf("%s: no error", base)
+			t.Fatalf("%s: no error", tc.base)
+		}
+		if !strings.Contains(err.Error(), tc.wantErr) {
+			t.Fatalf("%s: got error %q, want %q", tc.base, err, tc.wantErr)
 		}
 		if strings.Contains(err.Error(), secretKey) || strings.Contains(err.Error(), "NEVERSHOWN") {
-			t.Fatalf("%s: key in error %q", base, err)
+			t.Fatalf("%s: key in error %q", tc.base, err)
 		}
 	}
 	// A redirect on the same host is followed.
-	same := httptest.NewServer(nil)
-	defer same.Close()
-	same.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	same := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/old/v1/models" {
 			http.Redirect(w, r, "/new/v1/models", http.StatusMovedPermanently)
 			return
 		}
 		fmt.Fprint(w, `{"data":[{"id":"ok"}]}`)
-	})
-	if ms, err := fetchModels(context.Background(), same.Client(), same.URL+"/old", secretKey, lim); err != nil || len(ms) != 1 {
+	}))
+	defer same.Close()
+	if ms, err := fetchModels(context.Background(), same.Client(), same.URL+"/old", secretKey, fetchLimits{}); err != nil || len(ms) != 1 {
 		t.Fatalf("same-host redirect: %v %+v", err, ms)
 	}
 }
