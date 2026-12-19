@@ -14,31 +14,31 @@ import (
 func TestHeavyNixFlakeAndFlags(t *testing.T) {
 	m := Default()
 	for cmd, want := range map[string]string{
-		"nix flake check":                                                                  "nix flake check",
-		"nix flake check --no-build":                                                       "nix flake check",
-		"nix flake check -L --keep-going 2>&1 | tail -20":                                  "nix flake check",
-		"nix -L flake check":                                                               "nix flake check",
-		"nix --extra-experimental-features 'nix-command flakes' flake check":               "nix flake check",
-		"nix --option cores 4 --impure flake check":                                        "nix flake check",
-		"nix flake --impure check":                                                         "nix flake check",
-		"timeout 900 nix flake check > /tmp/check.log 2>&1":                                "nix flake check",
-		"nix -L build .#app":                                                               "nix build",
-		"nix --extra-experimental-features 'nix-command flakes' build .#app":               "nix build",
-		"nix --option sandbox false build .#app":                                           "nix build",
-		"nix-build release.nix -A app":                                                     "nix-build",
-		"cargo +nightly test":                                                              "cargo test",
-		"cargo +stable build --release":                                                    "cargo build",
-		"if ! cargo test; then exit 1; fi":                                                 "cargo test",
-		"nix flake metadata":                                                               "",
-		"nix flake show":                                                                   "",
-		"nix flake info":                                                                   "",
-		"nix flake lock":                                                                   "",
-		"nix flake update":                                                                 "",
-		"nix flake init":                                                                   "",
-		"nix eval .#packages.x86_64-linux.default.name":                                    "",
-		`git commit -m "nix flake check passes"`:                                           "",
-		`echo "nix flake check"`:                                                           "",
-		`grep "nix flake check" Makefile`:                                                  "",
+		"nix flake check":                                 "nix flake check",
+		"nix flake check --no-build":                      "nix flake check",
+		"nix flake check -L --keep-going 2>&1 | tail -20": "nix flake check",
+		"nix -L flake check":                              "nix flake check",
+		"nix --extra-experimental-features 'nix-command flakes' flake check": "nix flake check",
+		"nix --option cores 4 --impure flake check":                          "nix flake check",
+		"nix flake --impure check":                                           "nix flake check",
+		"timeout 900 nix flake check > /tmp/check.log 2>&1":                  "nix flake check",
+		"nix -L build .#app":                                                 "nix build",
+		"nix --extra-experimental-features 'nix-command flakes' build .#app": "nix build",
+		"nix --option sandbox false build .#app":                             "nix build",
+		"nix-build release.nix -A app":                                       "nix-build",
+		"cargo +nightly test":                                                "cargo test",
+		"cargo +stable build --release":                                      "cargo build",
+		"if ! cargo test; then exit 1; fi":                                   "cargo test",
+		"nix flake metadata":                                                 "",
+		"nix flake show":                                                     "",
+		"nix flake info":                                                     "",
+		"nix flake lock":                                                     "",
+		"nix flake update":                                                   "",
+		"nix flake init":                                                     "",
+		"nix eval .#packages.x86_64-linux.default.name":                      "",
+		`git commit -m "nix flake check passes"`:                             "",
+		`echo "nix flake check"`:                                             "",
+		`grep "nix flake check" Makefile`:                                    "",
 	} {
 		if got := m.Class(cmd); got != want {
 			t.Errorf("%q: got %q, want %q", cmd, got, want)
@@ -189,5 +189,15 @@ func TestHeavyGitPrePushHook(t *testing.T) {
 	os.Chtimes(hookFile, later, later)
 	if got, _ := m.MatchIn(wt, "git push origin feat"); got != "" {
 		t.Fatalf("edited lightweight hook matched %q", got)
+	}
+
+	// Non-shell scripts (python/node shebang), binaries, and recursive scripts do not false-positive or loop.
+	writeExec(t, filepath.Join(plain, "scripts", "tool.py"), "#!/usr/bin/env python3\nprint('cargo test')\n")
+	writeExec(t, filepath.Join(plain, "scripts", "bin"), "\x7fELF\x00cargo test\n")
+	writeExec(t, filepath.Join(plain, "scripts", "loop.sh"), "#!/bin/sh\n./scripts/loop.sh\n")
+	for _, cmd := range []string{"./scripts/tool.py", "./scripts/bin", "./scripts/loop.sh"} {
+		if got, _ := m.MatchIn(plain, cmd); got != "" {
+			t.Fatalf("%q matched %q, want none", cmd, got)
+		}
 	}
 }

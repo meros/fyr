@@ -35,9 +35,12 @@ var Inner = []Pattern{
 	{"nx", `nx\s+(?:run-many|affected|run)\b`},
 	{"lerna run", `lerna\s+run\b`},
 	{"mocha", `(?:\S*/)?mocha(?:\s|$)`},
-	{"cargo", `cargo\s+(?:test|build|clippy|nextest)\b`},
+	{"cargo", `cargo\s+(?:\+\S+\s+)?(?:test|build|clippy|nextest|check)\b`},
 	{"go test", `go\s+test\b`},
 	{"pytest", `pytest\b`},
+	{"nix build", `nix` + nixFlags + `\s+build\b`},
+	{"nix flake check", `nix` + nixFlags + `\s+flake` + nixFlags + `\s+check\b`},
+	{"nix-build", `nix-build\b`},
 	{"yarn workspaces foreach", `yarn\s+workspaces\s+foreach\b`},
 	{"pnpm -r", `pnpm\s+(?:-r|--recursive)\b`},
 }
@@ -361,6 +364,13 @@ func (s *Scripts) call(m *Matcher, dir, seg string, depth int) (name, text strin
 				return "make " + t, strings.TrimSpace(seg), true
 			}
 		}
+		return "", "", false
+	}
+	if name, text, ok := s.heavyGitPush(m, dir, seg, depth); ok {
+		return name, text, true
+	}
+	if name, text, ok := s.heavyLocalScript(m, dir, seg, depth); ok {
+		return name, text, true
 	}
 	return "", "", false
 }
