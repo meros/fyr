@@ -179,3 +179,38 @@ func TestScratchSweepListsTheTempFolderOncePerSleep(t *testing.T) {
 		t.Fatal("a new sleep's scratchpad stays")
 	}
 }
+
+// V0.local-worktree-sweep: in a local-only repository, clean worktrees are
+// marked safe and can be removed via Remove, while dirty ones are kept.
+func TestLocalWorktreeSweepManualRemove(t *testing.T) {
+	t.Parallel()
+	_, repo, wt, _, commit := localSweepRepo(t)
+	clean, dirty := wt("clean"), wt("dirty")
+	commit(clean, "c")
+	write(t, filepath.Join(dirty, "f"), "dirty")
+
+	tp := &Temps{
+		Dir: t.TempDir(), Now: time.Now, KV: &memKV{},
+		Threads: func() []TempThread {
+			return []TempThread{{ID: "t_a", Cwd: repo, Asleep: true, Branches: []string{"clean", "dirty"}}}
+		},
+	}
+	tp.Sweep(true)
+	got := byPath(tp.View())
+	if x := got[clean]; !x.Safe || !x.Local || x.Why != "" || x.Thread != "t_a" {
+		t.Fatalf("clean: %+v", x)
+	}
+	if x := got[dirty]; x.Safe || !strings.Contains(x.Why, "uncommitted") {
+		t.Fatalf("dirty: %+v", x)
+	}
+	if err := tp.Remove(dirty); err == nil {
+		t.Fatal("dirty worktree removed")
+	}
+	if err := tp.Remove(clean); err != nil {
+		t.Fatalf("Remove(clean): %v", err)
+	}
+	if exists(clean) {
+		t.Fatal("clean worktree stays after Remove")
+	}
+	git(t, repo, "rev-parse", "--verify", "refs/heads/clean")
+}

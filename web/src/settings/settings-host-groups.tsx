@@ -310,7 +310,7 @@ function WorktreeGroup({ h, host, id, api }: { h: HostLoad; host: string; id?: H
   const temps = tempRows(h, und.lookup, und.now());
   if (!temps.length) return null;
   return (
-    <Group label="Unused worktrees" title="Unused worktrees" fold={{ id: `${host}:worktrees`, open: false, summary: `${temps.length} · Fyr removes them by itself` }} foot="Worktrees no thread works in: Fyr removes them by itself, and Remove does it now." how="Fyr removes a worktree a day after its last commit or checkout when nothing in it is uncommitted and its commit is on the remote (a branch or a pull request); the branch stays. One with uncommitted or unpushed work, or locked with git worktree lock, stays. Fyr makes a removed worktree again when a thread works there.">
+    <Group label="Unused worktrees" title="Unused worktrees" fold={{ id: `${host}:worktrees`, open: false, summary: `${temps.length} · Fyr removes them by itself` }} foot="Worktrees no thread works in: Fyr removes them by itself, and Remove does it now." how="Fyr removes a worktree a day after its last commit or checkout when nothing in it is uncommitted and its commit is on the remote (a branch or a pull request), or kept locally in a repository with no remotes; the branch stays and HEAD is pinned. One with uncommitted or unpushed work, or locked with git worktree lock, stays. Fyr makes a removed worktree again when a thread works there.">
       {temps.map((t) => (
         <Row
           key={t.path}

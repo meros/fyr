@@ -230,3 +230,208 @@ func TestWorktreeSweepRemovesFyrsWorktreeOfAnEndedChange(t *testing.T) {
 		t.Fatalf("lines %q", lines)
 	}
 }
+
+// localSweepRepo is a local-only git repository (no configured remotes), with
+// .env, node_modules/ and target/ ignored.
+func localSweepRepo(t *testing.T) (root, repo string, wt func(name string) string, wtDetached func(name string) string, commit func(dir, file string)) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo = filepath.Join(root, "acme")
+	git(t, root, "init", "-q", "-b", "main", repo)
+	write(t, filepath.Join(repo, ".gitignore"), ".env\nnode_modules/\ntarget/\n")
+	write(t, filepath.Join(repo, "f"), "1")
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-qm", "1")
+	wt = func(name string) string {
+		p := filepath.Join(repo, ".claude", "worktrees", name)
+		git(t, repo, "worktree", "add", "-q", p, "-b", name, "main")
+		return p
+	}
+	wtDetached = func(name string) string {
+		p := filepath.Join(repo, ".claude", "worktrees", name)
+		git(t, repo, "worktree", "add", "-q", "--detach", p, "main")
+		return p
+	}
+	commit = func(dir, file string) {
+		write(t, filepath.Join(dir, file), file)
+		git(t, dir, "add", file)
+		git(t, dir, "commit", "-qm", file)
+	}
+	return
+}
+
+// V0.local-worktree-sweep: in a local-only repository (no configured remotes),
+// clean idle worktrees (on a local branch or detached HEAD, including
+// regenerable build folders like target/ and node_modules/) are swept, pinned,
+// keep their local branches, and report local retention rather than a remote.
+func TestLocalWorktreeSweepRemovesIdleCleanWorktreesAndPinsThem(t *testing.T) {
+	t.Parallel()
+	_, repo, wt, wtDetached, commit := localSweepRepo(t)
+	branched, detached, build, ended := wt("feat"), wtDetached("det"), wt("build"), wt("ended")
+	commit(branched, "feat")
+	commit(detached, "det")
+	commit(build, "build")
+	commit(ended, "ended")
+	write(t, filepath.Join(build, "target", "debug", "app"), "bin")
+	write(t, filepath.Join(build, "node_modules", "x", "index.js"), "x")
+	detachedHead := git(t, detached, "rev-parse", "HEAD")
+	branchedHead := git(t, branched, "rev-parse", "HEAD")
+
+	now := time.Now().Add(48 * time.Hour)
+	var lines []string
+	tp := &Temps{
+		Dir: t.TempDir(), Now: func() time.Time { return now }, Auto: true, NoFetch: true, KV: &memKV{},
+		Threads: func() []TempThread {
+			return []TempThread{
+				{ID: "t_br", Cwd: repo, Asleep: true, Branches: []string{"feat"}},
+				{ID: "t_det", Cwd: detached, Asleep: true},
+				{ID: "t_done", Cwd: repo, LiveCLI: true, Done: map[string]time.Time{ended: now.Add(-2 * time.Hour)}},
+			}
+		},
+		Cwds:      func() []string { return []string{"/"} },
+		OnRemoved: func(th, line string) { lines = append(lines, th+": "+line) },
+	}
+	tp.Sweep(true)
+
+	for _, p := range []string{branched, detached, build, ended} {
+		if exists(p) {
+			t.Fatalf("%s stays (view: %+v)", p, tp.View())
+		}
+	}
+	// Pinned and local branches kept.
+	if h := git(t, repo, "rev-parse", "refs/fyr/worktrees/feat-"+branchedHead[:7]); h != branchedHead {
+		t.Fatalf("branched pin %s, want %s", h, branchedHead)
+	}
+	if h := git(t, repo, "rev-parse", "refs/fyr/worktrees/det-"+detachedHead[:7]); h != detachedHead {
+		t.Fatalf("detached pin %s, want %s", h, detachedHead)
+	}
+	for _, b := range []string{"feat", "build", "ended"} {
+		git(t, repo, "rev-parse", "--verify", "refs/heads/"+b)
+	}
+	// Thread lines never claim commits are on a remote.
+	var sawBranch, sawDetached bool
+	for _, ln := range lines {
+		if strings.Contains(ln, "on the remote") {
+			t.Fatalf("local-only removal falsely claims remote: %q", ln)
+		}
+		if strings.HasPrefix(ln, "t_br: ") && strings.Contains(ln, "the branch feat is kept locally") {
+			sawBranch = true
+		}
+		if strings.HasPrefix(ln, "t_det: ") && strings.Contains(ln, "its commit is pinned locally") {
+			sawDetached = true
+		}
+	}
+	if !sawBranch || !sawDetached {
+		t.Fatalf("missing expected local removal lines: %q", lines)
+	}
+}
+
+// V0.local-worktree-sweep: in a local-only repository, dirty, untracked,
+// non-regenerable ignored (.env), locked, in-use, awake-thread, and fresh
+// (< WorktreeIdle) worktrees still stay.
+func TestLocalWorktreeSweepKeepsUnsafeAndFreshWorktrees(t *testing.T) {
+	t.Parallel()
+	_, repo, wt, _, commit := localSweepRepo(t)
+	dirty, untracked, env, locked, busy, fresh, awake := wt("dirty"), wt("untracked"), wt("env"), wt("locked"), wt("busy"), wt("fresh"), wt("awake")
+	for _, p := range []string{dirty, untracked, env, locked, busy, fresh, awake} {
+		commit(p, filepath.Base(p))
+	}
+	write(t, filepath.Join(dirty, "f"), "changed")
+	write(t, filepath.Join(untracked, "new.txt"), "new")
+	write(t, filepath.Join(env, ".env"), "SECRET=1")
+	git(t, repo, "worktree", "lock", locked)
+
+	now := time.Now().Add(48 * time.Hour)
+	gd := git(t, fresh, "rev-parse", "--path-format=absolute", "--git-dir")
+	for _, f := range []string{gd, filepath.Join(gd, "HEAD"), filepath.Join(gd, "logs", "HEAD")} {
+		os.Chtimes(f, now.Add(-time.Hour), now.Add(-time.Hour))
+	}
+
+	tp := &Temps{
+		Dir: t.TempDir(), Now: func() time.Time { return now }, Auto: true, NoFetch: true, KV: &memKV{},
+		Threads: func() []TempThread {
+			return []TempThread{
+				{ID: "t_old", Cwd: repo, Asleep: true},
+				{ID: "t_awake", Cwd: awake},
+			}
+		},
+		Cwds: func() []string { return []string{"/", filepath.Join(busy, "sub")} },
+	}
+	tp.Sweep(true)
+
+	got := byPath(tp.View())
+	want := map[string]string{
+		dirty:     "uncommitted",
+		untracked: "uncommitted",
+		env:       ".env",
+		locked:    "locked",
+		busy:      "in use",
+	}
+	for p, why := range want {
+		x, ok := got[p]
+		if !exists(p) || !ok || !strings.Contains(x.Why, why) {
+			t.Fatalf("%s: listed %v %+v, want kept for %q", p, ok, x, why)
+		}
+	}
+	if x := got[fresh]; !exists(fresh) || !x.Safe || !x.Local || x.RemoveAt == nil || !x.RemoveAt.After(now) {
+		t.Fatalf("fresh: %+v", x)
+	}
+	if _, ok := got[awake]; ok || !exists(awake) {
+		t.Fatal("an awake thread's worktree is listed or removed")
+	}
+}
+
+// V0.local-worktree-sweep: Restore recreates a removed local-only worktree on
+// its local branch, or at its pinned HEAD when detached or branch is gone.
+func TestLocalWorktreeSweepRestoreMakesRemovedWorktreeAgain(t *testing.T) {
+	t.Parallel()
+	_, repo, wt, wtDetached, commit := localSweepRepo(t)
+	onBranch, detached := wt("on-branch"), wtDetached("detached")
+	commit(onBranch, "b")
+	commit(detached, "d")
+	detachedHead := git(t, detached, "rev-parse", "HEAD")
+
+	tp := &Temps{
+		Dir: t.TempDir(), Now: func() time.Time { return time.Now().Add(48 * time.Hour) }, Auto: true, NoFetch: true, KV: &memKV{},
+		Threads: func() []TempThread { return []TempThread{{ID: "t", Cwd: repo, Asleep: true}} },
+		Cwds:    func() []string { return nil },
+	}
+	tp.Sweep(true)
+	if exists(onBranch) || exists(detached) {
+		t.Fatalf("not removed (view: %+v)", tp.View())
+	}
+
+	if ok, err := tp.Restore(filepath.Join(onBranch, "sub")); !ok || err != nil {
+		t.Fatalf("restore onBranch: %v %v", ok, err)
+	}
+	if b := git(t, onBranch, "branch", "--show-current"); b != "on-branch" {
+		t.Fatalf("on branch %q, want on-branch", b)
+	}
+	if ok, err := tp.Restore(detached); !ok || err != nil {
+		t.Fatalf("restore detached: %v %v", ok, err)
+	}
+	if h := git(t, detached, "rev-parse", "HEAD"); h != detachedHead {
+		t.Fatalf("detached at %s, want %s", h, detachedHead)
+	}
+}
+
+// V0.local-worktree-sweep: repoLocalOnly fails closed when git remote errors,
+// and only returns true when git remote succeeds with empty output.
+func TestWorktreeSafeFailsClosedWhenGitRemoteFails(t *testing.T) {
+	t.Parallel()
+	notRepo := t.TempDir()
+	if local, err := repoLocalOnly(notRepo); local || err == nil {
+		t.Fatalf("not a git repo: local=%v err=%v, want false and non-nil error", local, err)
+	}
+	_, localRepo, _, _, _ := localSweepRepo(t)
+	if local, err := repoLocalOnly(localRepo); !local || err != nil {
+		t.Fatalf("local-only repo: local=%v err=%v, want true and nil error", local, err)
+	}
+	_, _, remoteRepo, _, _ := sweepRepo(t)
+	if local, err := repoLocalOnly(remoteRepo); local || err != nil {
+		t.Fatalf("repo with remote: local=%v err=%v, want false and nil error", local, err)
+	}
+}

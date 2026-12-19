@@ -383,6 +383,7 @@
           "bytes": 1,
           "safe": true,
           "why": "x",
+          "local": true,
           "removeAt": "2026-01-01T00:00:00Z"
         }
       ],
@@ -612,6 +613,7 @@
     "[].temps",
     "[].temps[].thread",
     "[].temps[].why",
+    "[].temps[].local",
     "[].temps[].removeAt",
     "[].servicePatterns",
     "[].servicePatterns[].builtIn",
