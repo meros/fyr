@@ -23,6 +23,13 @@ type Pattern struct {
 // `yarn smoke:e2e`.
 const wordEnd = `(?:[\s;&|()<>]|$)`
 
+// nixFlags matches optional Nix CLI flags before a subcommand (V0.heavy-nix-and-pre-push):
+// e.g. `-L`, `--impure`, `--extra-experimental-features '…'`, `--option cores 4`.
+const (
+	nixVal   = `(?:'[^']*'|"[^"]*"|[^-\s|;&"'()]\S*)`
+	nixFlags = `(?:\s+(?:--option\s+\S+\s+(?:'[^']*'|"[^"]*"|\S+)|-\S+(?:\s+` + nixVal + `)?))*`
+)
+
 // Defaults are the patterns without a host setting (#174: the commands that
 // ran 1–10 min in the thread logs). A pattern matches where the shell runs a
 // command: at the start of a segment (see segments). A quick check (one
@@ -34,8 +41,10 @@ var Defaults = []Pattern{
 	{"playwright test", `playwright\s+test\b`},
 	{"yarn $1", `yarn\s+(?:run\s+)?(test[\w:-]*|screenshot:diff|e2e[\w:-]*)\b`},
 	{"npm run $1", `npm\s+run\s+(test:[\w:-]+|e2e[\w:-]*)\b`},
-	{"nix build", `nix\s+build\b`},
-	{"cargo test", `cargo\s+test\b`},
+	{"nix build", `nix` + nixFlags + `\s+build\b`},
+	{"nix flake check", `nix` + nixFlags + `\s+flake` + nixFlags + `\s+check\b`},
+	{"nix-build", `nix-build\b`},
+	{"cargo test", `cargo\s+(?:\+\S+\s+)?test\b`},
 	{"pytest", `pytest\b`},
 	// A browser harness over many headless Chrome tabs (the layout and
 	// timing tests), a repo's pre-push gate, and anything that starts
@@ -58,7 +67,7 @@ var Defaults = []Pattern{
 	{"tsc", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?tsc(?:\s+(?:-p|--project|-b|--build)\s+[^-\s<>]\S*|\s+-\S+(?:\s+(?:false|true|\d+))?)*\s*(?:$|\d*[<>])`},
 	{"$1", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?(vitest|jest)(?:\s+run)?(?:\s+-\S+)*\s*(?:$|\d*[<>])`},
 	{"$1", `(?:(?:ba)?sh\s+)?(?:\./)?(?:\S*/)?(scripts/[\w.-]*\bci\b[\w.-]*\.sh)\b`},
-	{"cargo $1", `cargo\s+(build|clippy|nextest)\b`},
+	{"cargo $1", `cargo\s+(?:\+\S+\s+)?(build|clippy|nextest)\b`},
 }
 
 type rule struct {
@@ -174,7 +183,7 @@ var (
 	// wrap is what runs a command without being it: an assignment, timeout,
 	// time, nice, ionice (V0.freeze-fast-class-name), env, exec, command, npx,
 	// nix develop -c (or --command, V0.undeclared-hard-learn), sh -c, a quote.
-	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|(?:do|then|else)\s+|!\s+|nix\s+develop\s+(?:\S+\s+)*?(?:-c|--command)\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
+	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|(?:do|then|else|if|elif)\s+|!\s+|nix\s+develop\s+(?:\S+\s+)*?(?:-c|--command)\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
 )
 
 // script is the "-c " (sh -c, bash -lc, nix develop -c) that makes the
