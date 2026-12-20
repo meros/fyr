@@ -43,9 +43,10 @@ function Command({ text, status }: { text: string; status?: "idle" | "running" |
 }
 
 /** V0.one-decision: the dock's command, its first line until pressed; a press (a tap, a click, Enter) shows the whole
- *  command, since the conversation keeps only an anchor line while the request waits here. */
+ *  command, since the conversation keeps only an anchor line while the request waits here. V0.round: in a round no
+ *  conversation stands beside the card, so the command is whole from the start. */
 function DockCommand({ text }: { text: string }) {
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(!!useContext(RoundPlaceContext));
   const short = shortStore(firstCommandLine(text));
   const more = short !== text;
   if (full)

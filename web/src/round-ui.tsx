@@ -23,7 +23,7 @@ import { MAllow, MAsk } from "./phone-cards.tsx";
 import { projectName, recordOf } from "./projects.ts";
 import { changeSensitive } from "./sensitive.ts";
 import { roundLeft, type Round, type RoundKind } from "./round.ts";
-import { failedWhy, rowState } from "./rows.ts";
+import { failedWhy, rowDetail, rowState } from "./rows.ts";
 import { DockRun } from "./runcard-ui.tsx";
 import { dockRun, settleChip, waitingRuns } from "./runcard.ts";
 import { SECTIONS, isAvailable, type Conn, type Sections } from "./store.ts";
@@ -140,7 +140,7 @@ function OpenBody({ v, t, phone }: BodyProps) {
   const [busy, setBusy] = useState(false);
   const failed = t.attention.state === "failed";
   const next = failed && t.failure ? failureWords(t.failure).next : "";
-  const why = failed ? [failedWhy(t), next].filter(Boolean).join(" · ") : (t.attention.reason ?? "");
+  const why = failed ? [failedWhy(t), next].filter(Boolean).join(" · ") : rowDetail(t) || (t.attention.reason ?? "");
   const actions: ActionItem[] = [];
   if (failed && isAvailable(t, "thread.retry"))
     actions.push({

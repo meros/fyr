@@ -518,7 +518,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
     <div class={`m-screen m-thread${cardOpen ? " carding" : ""}`}>
       <div class="m-tth">
         <div class="m-tr1">
-          <button class="b44" onClick={p.nav.back} aria-label="Back to the inbox">
+          <button class="b44" onClick={p.nav.back} aria-label={p.open.fromRound() ? "Back to your round" : "Back to the inbox"}>
             {I.back}
           </button>
           <div class="m-ttw">

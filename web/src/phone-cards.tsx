@@ -189,10 +189,10 @@ export function MAsk({
             </button>
           </div>
         ))}
-        <div ref={qRef} class={cx("m-q", !readAll && "clamp")}>
+        <div ref={qRef} class={cx("m-q", !readAll && !inRound && "clamp")}>
           <ThreadText text={q.question} host={hostId} />
         </div>
-        {(clamped || readAll) && (
+        {!inRound && (clamped || readAll) && (
           <button type="button" class="m-rd" onClick={() => setReadAll(!readAll)}>
             {readAll ? "Show less" : "Read all"}
           </button>
