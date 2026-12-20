@@ -68,10 +68,15 @@ type ModeState struct {
 
 // NodeRec is a tailnet node the owner approved or blocked.
 type NodeRec struct {
-	State  string    `json:"state"` // approved or blocked
+	State  string    `json:"state"` // approved, blocked, or "" (nothing decided)
 	Name   string    `json:"name"`
 	Device string    `json:"device,omitempty"` // the device it came with
 	At     time.Time `json:"at"`
+	// V0.one-client-per-device: Was is what a blocked node was here ("approved",
+	// or "new" when never approved; "" from an older build); RosterAt is the
+	// time of the roster's last statement on this client that was applied.
+	Was      string    `json:"was,omitempty"`
+	RosterAt time.Time `json:"rosterAt,omitzero"`
 }
 
 // Audit is one line of the trail: what changed, and who changed it.
@@ -319,7 +324,7 @@ func (s *Store) NodeState(node string) string {
 }
 
 // ApproveNode records a tailnet node as the owner's device. A blocked node
-// stays blocked: only unblocking (not built) lifts it.
+// stays blocked: only Allow lifts it.
 func (s *Store) ApproveNode(node, name, device string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -336,7 +341,11 @@ func (s *Store) approveNodeLocked(node, name, device string) {
 	if n := s.nodes[node]; n != nil && n.State == "approved" && n.Device == device {
 		return
 	}
-	s.nodes[node] = &NodeRec{State: "approved", Name: name, Device: device, At: s.now()}
+	rec := &NodeRec{State: "approved", Name: name, Device: device, At: s.now()}
+	if n := s.nodes[node]; n != nil {
+		rec.RosterAt = n.RosterAt
+	}
+	s.nodes[node] = rec
 	s.saveJSON(kvNodes, s.nodes)
 }
 
@@ -373,15 +382,15 @@ func (s *Store) EnrolTailnet(node, nodeName, agent string, enforce bool) (string
 	case "blocked":
 		return "", nil, EnrolRefused
 	case "approved":
-		session, d := s.mintNode(agent, node)
+		session, d := s.mintNode(agent, node, nodeName)
 		return session, d, EnrolSession
 	}
 	if !enforce || s.Empty() {
-		session, d := s.mintNode(agent, node)
+		session, d := s.mintNode(agent, node, nodeName)
 		s.ApproveNode(node, nodeName, d.ID)
 		return session, d, EnrolSession
 	}
-	session, d, err := s.Pending(HowTailnet, agent, node)
+	session, d, err := s.pending(Device{How: HowTailnet, Name: agent, Node: node, NodeName: nodeName})
 	if err != nil {
 		return "", nil, EnrolRefused
 	}
@@ -421,6 +430,10 @@ func newCode() string {
 // shows the code; the owner types it on a signed-in device or to
 // `fyr device approve` (how says what the device becomes).
 func (s *Store) Pending(how, name, node string) (string, *Device, error) {
+	return s.pending(Device{How: how, Name: name, Node: node})
+}
+
+func (s *Store) pending(rec Device) (string, *Device, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.rateLocked() {
@@ -437,8 +450,9 @@ func (s *Store) Pending(how, name, node string) (string, *Device, error) {
 	}
 	session := random(32)
 	now := s.now()
-	d := &Device{ID: "dev_" + random(6), Name: name, How: how, Created: now, LastSeen: now, Hash: hash(session), Node: node,
-		Pending: true, Code: newCode(), CodeUntil: now.Add(codeTTL)}
+	d := &rec
+	d.ID, d.Created, d.LastSeen, d.Hash = "dev_"+random(6), now, now, hash(session)
+	d.Pending, d.Code, d.CodeUntil = true, newCode(), now.Add(codeTTL)
 	s.devices[d.Hash] = d
 	s.saveLocked()
 	return session, d, nil
@@ -512,6 +526,7 @@ func (s *Store) approveLocked(d *Device, by string) (*Device, error) {
 		if approver == nil || approver.Pending || !approver.Created.Before(d.Created) {
 			return nil, errors.New("only a device that signed in before this one may approve it")
 		}
+		by = approver.Client() // what it added goes with the client, whichever session approved it
 	}
 	d.Pending, d.Code, d.CodeUntil = false, "", time.Time{}
 	if d.How != HowTailnet {
@@ -519,16 +534,10 @@ func (s *Store) approveLocked(d *Device, by string) (*Device, error) {
 	}
 	d.By = by
 	if d.Node != "" {
-		s.approveNodeLocked(d.Node, d.Name, d.ID)
+		s.approveNodeLocked(d.Node, nameOfNode(d), d.ID)
 	}
 	s.saveLocked()
-	cp := *d
-	adds := s.onAdd
-	defer func() {
-		for _, f := range adds {
-			go f(cp)
-		}
-	}()
+	go s.clientsChanged() // s.mu is held here
 	by2 := by
 	if by2 == "" {
 		by2 = "owner.sock"
@@ -538,6 +547,13 @@ func (s *Store) approveLocked(d *Device, by string) (*Device, error) {
 	s.auditLocked("approve", by2, d.ID+" ("+d.Name+")")
 	c := *d
 	return &c, nil
+}
+
+func nameOfNode(d *Device) string {
+	if d.NodeName != "" {
+		return d.NodeName
+	}
+	return d.Name
 }
 
 // Deny removes a pending device.
@@ -555,119 +571,16 @@ func (s *Store) Deny(id, by string) bool {
 	return false
 }
 
-// OnRevoke sets what hears of the devices a revoke ended: the front closes
-// their streams and drops their push subscriptions.
-func (s *Store) OnRevoke(f func(ids []string)) {
+// OnRevoke sets what hears of the clients a sign-out ended: the front closes
+// their streams and drops their push subscriptions, the roster tells every
+// install.
+func (s *Store) OnRevoke(f func(g Gone)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.onGone = append(s.onGone, f)
 }
 
-// OnDevice sets what hears of a device that is signed in (a session made, or a
-// waiting one approved): the roster tells every install about it (decision 0030
-// 3.4).
-func (s *Store) OnDevice(f func(d Device)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.onAdd = append(s.onAdd, f)
-}
-
-// Revoke ends a device's session, and with it the devices it added (the
-// cascade of 0028), and blocks their tailnet nodes so they cannot enrol again.
-// It returns the ids revoked. by is "owner.sock" or "device:<id>".
-func (s *Store) Revoke(id, by string) []string {
-	s.mu.Lock()
-	found := false
-	for _, d := range s.devices {
-		found = found || d.ID == id
-	}
-	if !found {
-		s.mu.Unlock()
-		return nil
-	}
-	gone := map[string]bool{id: true}
-	order := []string{id}
-	for changed := true; changed; { // the devices it added, and theirs
-		changed = false
-		for _, d := range s.devices {
-			if !gone[d.ID] && d.By != "" && gone[d.By] {
-				gone[d.ID] = true
-				order = append(order, d.ID)
-				changed = true
-			}
-		}
-	}
-	for h, d := range s.devices {
-		if !gone[d.ID] {
-			continue
-		}
-		delete(s.devices, h)
-		if d.Node != "" {
-			s.nodes[d.Node] = &NodeRec{State: "blocked", Name: d.Name, Device: d.ID, At: s.now()}
-		}
-	}
-	s.saveLocked()
-	s.saveJSON(kvNodes, s.nodes)
-	s.auditLocked("revoke", by, strings.Join(order, ", "))
-	fs := append([]func([]string){}, s.onGone...)
-	s.mu.Unlock()
-	for _, f := range fs {
-		f(order)
-	}
-	return order
-}
-
-// BindNode records the tailnet node a device came through, for a device whose
-// record predates nodes (V0.130), and approves the node: it signed in during
-// observe (decision 0030 5.2). A blocked node is left as it is.
-func (s *Store) BindNode(deviceID, node, nodeName string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, d := range s.devices {
-		if d.ID == deviceID && d.Node == "" {
-			d.Node = node
-			s.saveLocked()
-			s.approveNodeLocked(node, nodeName, deviceID)
-			return
-		}
-	}
-}
-
-// DeviceView is a device as the owner sees it: no session hash.
-type DeviceView struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	How       string    `json:"how"`
-	Created   time.Time `json:"created"`
-	LastSeen  time.Time `json:"lastSeen"`
-	Node      string    `json:"node,omitempty"`
-	By        string    `json:"by,omitempty"`
-	Pending   bool      `json:"pending,omitempty"`
-	Code      string    `json:"code,omitempty"`
-	CodeUntil time.Time `json:"codeUntil,omitempty"`
-}
-
-// List is every device, the ones that wait last.
-func (s *Store) List() []DeviceView {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]DeviceView, 0, len(s.devices))
-	for _, d := range s.devices {
-		if d.Pending && s.now().After(d.CodeUntil) {
-			continue
-		}
-		out = append(out, DeviceView{ID: d.ID, Name: d.Name, How: d.How, Created: d.Created, LastSeen: d.LastSeen, Node: d.Node, By: d.By, Pending: d.Pending, Code: d.Code, CodeUntil: d.CodeUntil})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Pending != out[j].Pending {
-			return !out[i].Pending
-		}
-		return out[i].LastSeen.After(out[j].LastSeen)
-	})
-	return out
-}
-
-// Signed lists the devices that are signed in (not waiting), for the roster.
+// Signed lists the sessions that are signed in (not waiting).
 func (s *Store) Signed() []Device {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -680,7 +593,7 @@ func (s *Store) Signed() []Device {
 	return out
 }
 
-// Has reports whether a device is signed in here.
+// Has reports whether a session is still signed in here.
 func (s *Store) Has(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

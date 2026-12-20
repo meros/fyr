@@ -336,7 +336,7 @@ func forwardAnswer(h http.Header, self, origin string) {
 func forwardPage(w http.ResponseWriter, code int, title, text string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'")
 	w.WriteHeader(code)
 	esc := func(s string) string {
 		return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
@@ -351,7 +351,7 @@ func isTopOpen(r *http.Request) bool {
 		r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document"
 }
 
-// bounceScript opens the page again from the forward's own origin, once in ten
+// bounceScript opens the page again from the port's own origin, once in ten
 // seconds per tab: that request says same-origin and carries the session
 // cookie, which is SameSite=Strict. A browser that still says cross-site, or
 // keeps no sessionStorage, gets the link to press instead of a loop.
@@ -367,13 +367,19 @@ var bounceCSP = func() string {
 // nothing reaches the thread's server, and the page opens itself again from
 // this origin. The answer names nothing of the server or the thread.
 func forwardBounce(w http.ResponseWriter) {
+	bounce(w, http.StatusOK, "Opening the thread's server.")
+}
+
+// bounce answers a page opened from another site with one that opens itself
+// again from this origin. text is fixed words, never part of the request.
+func bounce(w http.ResponseWriter, code int, text string) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", bounceCSP)
-	w.WriteHeader(http.StatusOK)
-	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Opening</title><style>body{font:16px/24px system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 24px;color:#1f1b16;background:#f7f4ef}@media(prefers-color-scheme:dark){body{color:#eee8e0;background:#191714}a{color:#9cc3ff}}</style><p>Opening the thread's server. <a href="">Open it</a> if nothing happens.</p><script>%s</script>`, bounceScript)
+	w.WriteHeader(code)
+	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Opening</title><style>body{font:16px/24px system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 24px;color:#1f1b16;background:#f7f4ef}@media(prefers-color-scheme:dark){body{color:#eee8e0;background:#191714}a{color:#9cc3ff}}</style><p>%s <a href="">Open it</a> if nothing happens.</p><script>%s</script>`, text, bounceScript)
 }
 
 // forwardPrincipal returns the authenticated browser principal for a forward
@@ -385,7 +391,7 @@ func (f *Front) forwardPrincipal(r *http.Request) (principal.Principal, bool) {
 	}
 	if c, err := r.Cookie(session.Cookie); err == nil {
 		if d, ok := st.Lookup(c.Value); ok && !d.Pending {
-			return principal.Principal{Kind: principal.KindDevice, ID: d.ID, How: principal.How(d.How)}, true
+			return principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}, true
 		}
 	}
 	if st.Mode(session.WayBrowser) != session.ModeEnforce && !httpguard.IsViaLAN(r) {

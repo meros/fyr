@@ -289,7 +289,7 @@ func TestRevokeCascadeAndNodeBlock(t *testing.T) {
 	_, cc := s.MintFor(HowLink, "C", "nC", b.ID)
 	_, other := s.MintFor(HowLocal, "other", "", "")
 	var heard []string
-	s.OnRevoke(func(ids []string) { heard = ids })
+	s.OnRevoke(func(g Gone) { heard = g.Sessions })
 	gone := s.Revoke(a.ID, "device:"+other.ID)
 	if len(gone) != 3 || len(heard) != 3 {
 		t.Fatalf("revoked %v, heard %v", gone, heard)
@@ -326,7 +326,7 @@ func TestV130RecordsAreUsedAsTheyAre(t *testing.T) {
 	if !ok || d.ID != "dev_old" || d.Pending {
 		t.Fatalf("%+v %v", d, ok)
 	}
-	s.BindNode("dev_old", "nPHONE", "phone.ts.net")
+	s.BindNode("dev_old", "nPHONE", "phone.ts.net", true)
 	if s.NodeState("nPHONE") != "approved" {
 		t.Error("the phone's node is not approved after it signed in during observe")
 	}

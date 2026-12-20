@@ -236,21 +236,27 @@ func (f *Front) authState() AuthState {
 	if len(audit) > 20 {
 		audit = audit[len(audit)-20:]
 	}
-	return AuthState{Devices: st.List(), Modes: st.Modes(), Audit: audit, LegacyFronts: f.legacyFronts(),
+	return AuthState{Devices: st.List(), Blocked: st.Blocked(), Modes: st.Modes(), Audit: audit, LegacyFronts: f.legacyFronts(),
 		OwnerLogin: f.ownerLogin(), OwnerSource: f.ownerSource()}
 }
 
-// AuthState is GET /api/front/auth/state (Settings → Devices): the devices,
-// the modes, the newest audit lines and who the owner is; You is the signed-in
-// device, when there is one.
+const notBlocked = "no such signed-out device"
+
+// AuthState is GET /api/front/auth/state (Settings → Sign-in): the clients
+// signed in on this install and the others, with the devices that wait; the
+// ones that were signed out and can be allowed again; the modes, the newest
+// audit lines and who the owner is; You is the client that asks, when it is
+// signed in.
 type AuthState struct {
-	Devices      []session.DeviceView `json:"devices"`
-	Modes        []session.ModeView   `json:"modes"`
-	Audit        []session.Audit      `json:"audit"`
-	LegacyFronts int64                `json:"legacyFronts"`
-	OwnerLogin   string               `json:"ownerLogin"`
-	OwnerSource  string               `json:"ownerSource"`
-	You          string               `json:"you,omitempty"`
+	Devices []session.DeviceView `json:"devices"`
+	// Blocked are the signed-out clients that can be allowed again.
+	Blocked      []session.BlockedView `json:"blocked"`
+	Modes        []session.ModeView    `json:"modes"`
+	Audit        []session.Audit       `json:"audit"`
+	LegacyFronts int64                 `json:"legacyFronts"`
+	OwnerLogin   string                `json:"ownerLogin"`
+	OwnerSource  string                `json:"ownerSource"`
+	You          string                `json:"you,omitempty"`
 }
 
 // authAPI is Settings → Devices (desktop and phone): the browser's calls
@@ -284,15 +290,14 @@ func (f *Front) authAPI(mux muxer) {
 		if !ok {
 			return p, false
 		}
-		if err := st.StepUp(p.ID); err != nil {
+		if err := st.StepUp(sessionID(r)); err != nil {
 			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": err.Error()})
 			return p, false
 		}
 		return p, true
 	}
 	mux.HandleFunc("POST /api/front/auth/approve", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := wide(w, r)
-		if !ok {
+		if _, ok := wide(w, r); !ok {
 			return
 		}
 		var b struct{ Code, ID string }
@@ -302,9 +307,9 @@ func (f *Front) authAPI(mux muxer) {
 		var d *session.Device
 		var err error
 		if b.ID != "" {
-			d, err = st.ApproveDevice(b.ID, p.ID)
+			d, err = st.ApproveDevice(b.ID, sessionID(r))
 		} else {
-			d, err = st.ApproveCode(b.Code, p.ID)
+			d, err = st.ApproveCode(b.Code, sessionID(r))
 		}
 		if err != nil {
 			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
@@ -335,6 +340,23 @@ func (f *Front) authAPI(mux muxer) {
 		gone := st.Revoke(b.ID, "device:"+p.ID)
 		api.WriteJSON(w, 200, map[string]any{"ok": len(gone) > 0, "revoked": gone})
 	})
+	// Allowing a signed-out client again widens trust, as approving one does.
+	mux.HandleFunc("POST /api/front/auth/allow", func(w http.ResponseWriter, r *http.Request) {
+		p, ok := wide(w, r)
+		if !ok {
+			return
+		}
+		var b struct{ ID string }
+		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+			return
+		}
+		c, ok := st.Allow(b.ID, "device:"+p.ID)
+		if !ok {
+			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": notBlocked})
+			return
+		}
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
+	})
 	mux.HandleFunc("POST /api/front/auth/add", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := wide(w, r)
 		if !ok {
@@ -364,7 +386,7 @@ func (f *Front) authAPI(mux muxer) {
 	})
 }
 
-// streams tracks each signed-in device's open streams, so a revoke closes them.
+// streams tracks each signed-in client's open streams, so a sign-out closes them.
 type streams struct {
 	mu sync.Mutex
 	by map[string]map[int]context.CancelFunc
@@ -404,8 +426,12 @@ func (f *Front) watchAuth(ctx context.Context) {
 	if st == nil {
 		return
 	}
-	st.OnRevoke(func(ids []string) {
-		for _, id := range ids {
+	st.OnRevoke(func(g session.Gone) {
+		for _, c := range g.Clients {
+			f.streams.close(c.ID)
+			f.dropSubs(c.ID)
+		}
+		for _, id := range g.Sessions { // what it opened or subscribed before it was known as its node's client
 			f.streams.close(id)
 			f.dropSubs(id)
 		}

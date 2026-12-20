@@ -6,7 +6,8 @@ import (
 
 const subsKey = "auth.pushsubs"
 
-// noteSub remembers which device's session subscribed an endpoint.
+// noteSub remembers which client subscribed an endpoint (a session, in a record
+// from before V0.one-client-per-device).
 func (f *Front) noteSub(device, endpoint string) {
 	if f.opt.Store == nil || device == "" || endpoint == "" {
 		return
@@ -32,7 +33,7 @@ func (f *Front) loadSubs() map[string][]string {
 	return m
 }
 
-// dropSubs drops the push subscriptions a revoked device's session made.
+// dropSubs drops the push subscriptions a signed-out client, or a session of its, made.
 func (f *Front) dropSubs(device string) {
 	if f.opt.Store == nil || f.opt.Push == nil {
 		return

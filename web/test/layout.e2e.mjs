@@ -4420,14 +4420,14 @@ for (const [label, w, ht] of [
       check(await evaluate(`document.querySelectorAll('.m-settings .sr.host').length === 4`), `${ctx}: Back does not return to the Hosts page`);
     }
   });
-  // 5. This device holds How this device gets in (Decision 0049 Pillar 5.1); Sign-in holds pairing & auth policy.
+  // 5. This device holds How this device gets in (Decision 0049 Pillar 5.1); Sign-in holds pairing & auth policy. V0.one-client-per-device: the mock has a signed-out device.
   await step("device", async () => {
     await open("device", `!!document.querySelector('${root} .sr.howin')`);
     const dev = await evaluate(`({ t: document.querySelector('${root} .sr.howin .sr-t')?.textContent, d: document.querySelector('${root} .sr.howin .sr-d')?.textContent })`);
     check(dev.t === undefined && /^This device is the host itself \(localhost\)|^At .+, as owner\./.test(dev.d ?? ""), `${ctx}: This device howin ${JSON.stringify(dev)}`);
     await open("devices", `!!document.querySelector('${root} section[aria-label="Devices"]')`);
     const d = await evaluate(`({ groups: [...document.querySelectorAll('${root} .stp section.sg')].map((g) => g.getAttribute('aria-label')).join('|') })`);
-    check(d.groups === "Waiting|Devices|Add a device|Allow by code|Require sign-in", `${ctx}: Sign-in ${JSON.stringify(d)}`);
+    check(d.groups === "Waiting|Devices|Signed out|Add a device|Allow by code|Require sign-in", `${ctx}: Sign-in ${JSON.stringify(d)}`);
     await shot(`device-${label}.png`);
     if (!phone) {
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });

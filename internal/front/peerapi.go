@@ -32,8 +32,8 @@ func (f *Front) peerAPI(mux muxer) {
 		if !need(w, r) {
 			return false
 		}
-		if pr, _ := signedIn(r); f.opt.Auth != nil {
-			if err := f.opt.Auth.StepUp(pr.ID); err != nil {
+		if f.opt.Auth != nil {
+			if err := f.opt.Auth.StepUp(sessionID(r)); err != nil {
 				api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": err.Error()})
 				return false
 			}

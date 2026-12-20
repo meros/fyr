@@ -42,6 +42,16 @@ const (
 	// by the old one, so a peer that was offline follows it.
 	KindInstallRemove = "install-remove"
 	KindKeyRotate     = "key-rotate"
+	// V0.one-client-per-device. client-add and client-end say that a client
+	// (session.Client: a tailnet node, or a session) is, or is no longer, signed
+	// in at the install that signs it. client-block and client-allow are the
+	// owner's word on a client: the latest counts on every install. An older
+	// build drops these kinds and takes them at the first sync after its update;
+	// until then it knows a client by its one device-add.
+	KindClientAdd   = "client-add"
+	KindClientEnd   = "client-end"
+	KindClientBlock = "client-block"
+	KindClientAllow = "client-allow"
 )
 
 // Statement is one signed fact. Sig covers every other field.
@@ -60,7 +70,7 @@ type Statement struct {
 	Name string `json:"name,omitempty"`
 	Host string `json:"host,omitempty"`
 	Port int    `json:"port,omitempty"`
-	// device-add: what the device is called and how it got in.
+	// device-add, client-*: what the device is called and how it got in.
 	Device string `json:"device,omitempty"`
 	How    string `json:"how,omitempty"`
 	Sig    []byte `json:"sig"`
@@ -106,6 +116,7 @@ type Roster struct {
 	members     map[string]Member
 	revoked     map[string]bool
 	devices     map[string]Statement
+	clients     map[string]*Client
 	owner       string
 	removed     map[string]bool
 	successor   map[string]string
@@ -148,8 +159,10 @@ func (r *Roster) sign(s Statement) Statement {
 	// What an install says later must order after what it said before: statements are
 	// ordered by their second, and two in one second would be ordered by their hash, so
 	// a restart in the same second as the last start could lose its own new address.
+	// The owner's word on a client orders after what any install said of it before,
+	// so a clock that is behind cannot lose it.
 	for _, o := range r.stmts {
-		if o.By == s.By && !o.At.Before(s.At) {
+		if (o.By == s.By || ruling(s.Kind) && ruling(o.Kind) && o.Subject == s.Subject) && !o.At.Before(s.At) {
 			s.At = o.At.Add(time.Second)
 		}
 	}
@@ -364,6 +377,10 @@ func (r *Roster) recomputeLocked() {
 			devices[s.Subject] = s
 		}
 	}
+	r.clients = clientsOf(r.stmts, func(s Statement) bool {
+		signer, ok := signers[s.By]
+		return ok && verifyWith(signer.Key, s)
+	})
 	var ownerAt time.Time
 	var ownerID string
 	r.owner = ""
@@ -524,11 +541,17 @@ func (r *Roster) DeviceRevoke(id string) {
 	r.changed()
 }
 
-// DeviceRevoked: a member revoked the device.
+// DeviceRevoked: a member revoked the device, or signed its client out and
+// nobody allowed it since.
 func (r *Roster) DeviceRevoked(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.revoked[id]
+	return r.revokedLocked(id)
+}
+
+func (r *Roster) revokedLocked(id string) bool {
+	c := r.clients[id]
+	return r.revoked[id] || c != nil && c.Blocked
 }
 
 // Devices lists the devices a member signed in that nobody revoked.
@@ -537,7 +560,7 @@ func (r *Roster) Devices() []Statement {
 	defer r.mu.Unlock()
 	var out []Statement
 	for id, s := range r.devices {
-		if !r.revoked[id] {
+		if !r.revokedLocked(id) {
 			out = append(out, s)
 		}
 	}
@@ -621,7 +644,7 @@ func (r *Roster) Merge(list []Statement) bool {
 			if s.Subject == "" || s.By != s.Subject || len(s.Key) != ed25519.PublicKeySize {
 				continue
 			}
-		case KindDeviceAdd, KindDeviceRevoke, KindOwnerLogin:
+		case KindDeviceAdd, KindDeviceRevoke, KindOwnerLogin, KindClientAdd, KindClientEnd, KindClientBlock, KindClientAllow:
 			if s.Subject == "" {
 				continue
 			}
@@ -728,6 +751,12 @@ func (r *Roster) Remove(id string) error {
 		before[k] = m
 	}
 	ownerBefore := r.owner
+	blocked := map[string]string{} // a client's block holds whoever said it, and an allow of the removed install does not
+	for k, c := range r.clients {
+		if c.Blocked {
+			blocked[k] = c.Name
+		}
+	}
 	var oldRevokes []string
 	for _, s := range r.stmts {
 		if s.Kind == KindDeviceRevoke && (s.By == id || r.successor[id] == s.By) {
@@ -751,6 +780,16 @@ func (r *Roster) Remove(id string) error {
 	}
 	for _, dev := range oldRevokes {
 		r.addLocked(r.sign(Statement{Kind: KindDeviceRevoke, Subject: dev}))
+	}
+	for k, c := range r.clients {
+		if _, was := blocked[k]; c.Blocked && !was {
+			blocked[k] = c.Name
+		} else if c.Blocked {
+			delete(blocked, k) // still said by a member
+		}
+	}
+	for k, name := range blocked {
+		r.addLocked(r.sign(Statement{Kind: KindClientBlock, Subject: k, Device: name}))
 	}
 	r.recomputeLocked()
 	r.saveLocked()

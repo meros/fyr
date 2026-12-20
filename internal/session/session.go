@@ -48,7 +48,8 @@ const (
 	onceKey   = "auth.once"
 )
 
-// Device is one browser that holds a session.
+// Device is one session of a browser. A phone or computer can hold many: what
+// the owner sees and signs out is its Client (client.go).
 type Device struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
@@ -57,10 +58,12 @@ type Device struct {
 	LastSeen time.Time `json:"lastSeen"`
 	Hash     string    `json:"hash"` // SHA-256 of the session, hex
 	// Decision 0030 slice 2. All optional, so a V0.130 record is read as it is.
-	Node    string `json:"node,omitempty"`    // the tailnet node it came from (its stable id)
-	By      string `json:"by,omitempty"`      // the device that added or approved it
-	Pending bool   `json:"pending,omitempty"` // has a session and a code, may do nothing until approved
-	Code    string `json:"code,omitempty"`    // the approval code of a pending device
+	Node string `json:"node,omitempty"` // the tailnet node it came from (its stable id)
+	// NodeName is that node's MagicDNS name when it signed in.
+	NodeName string `json:"nodeName,omitempty"`
+	By       string `json:"by,omitempty"`      // the client (or, in an older record, the session) that added or approved it
+	Pending  bool   `json:"pending,omitempty"` // has a session and a code, may do nothing until approved
+	Code     string `json:"code,omitempty"`    // the approval code of a pending device
 	// CodeUntil is when the code ends; the pending device goes with it.
 	CodeUntil time.Time `json:"codeUntil,omitempty"`
 }
@@ -93,12 +96,14 @@ type Store struct {
 	audit       []Audit
 	wrong       []time.Time // recent wrong approval-code tries
 	asked       []time.Time // recent approval attempts and code requests, for the rate limits
-	onGone      []func(ids []string)
+	onGone      []func(g Gone)
+	onClients   []func()
+	onAllow     []func(c ClientRef)
+	remote      func() []Remote
 	onMode      []func(way, mode string)
 	stepUp      time.Duration
 	peerGate    func() (bool, string)
 	peerLinksFn func() int
-	onAdd       []func(d Device)
 
 	enrolMu sync.Mutex        // one tailnet enrolment at a time: two requests of one page get one device
 	handed  map[string]handed // the last session made for a node and browser, in memory only
@@ -222,26 +227,28 @@ func (s *Store) Mint(how, name string) (string, *Device) { return s.MintFor(how,
 // MintFor is Mint for a device that came from a tailnet node (stable id, ""
 // for none) or was added by another device (its id, "" for none).
 func (s *Store) MintFor(how, name, node, by string) (string, *Device) {
+	return s.mint(Device{How: how, Name: name, Node: node, By: by})
+}
+
+func (s *Store) mint(rec Device) (string, *Device) {
 	session := random(32)
 	now := s.now()
-	d := &Device{ID: "dev_" + random(6), Name: name, How: how, Created: now, LastSeen: now, Hash: hash(session), Node: node, By: by}
+	d := &rec
+	d.ID, d.Created, d.LastSeen, d.Hash = "dev_"+random(6), now, now, hash(session)
 	s.mu.Lock()
 	s.devices[d.Hash] = d
 	s.saveLocked()
-	adds := s.onAdd
 	cp := *d
 	s.mu.Unlock()
-	for _, f := range adds {
-		f(cp)
-	}
-	return session, d
+	s.clientsChanged()
+	return session, &cp
 }
 
 // mintNode is MintFor for the tailnet door: the node's browser gets the session
 // it was last given while nobody has used that session, or within reuseFor of
 // its making (V0.one-device-per-browser). A client that keeps no cookie (another
 // install's probe, a script) so holds one device, not one for each request.
-func (s *Store) mintNode(agent, node string) (string, *Device) {
+func (s *Store) mintNode(agent, node, nodeName string) (string, *Device) {
 	if node == "" {
 		return s.MintFor(HowTailnet, agent, node, "")
 	}
@@ -258,7 +265,7 @@ func (s *Store) mintNode(agent, node string) (string, *Device) {
 		delete(s.handed, key)
 	}
 	s.mu.Unlock()
-	session, d := s.MintFor(HowTailnet, agent, node, "")
+	session, d := s.mint(Device{How: HowTailnet, Name: agent, Node: node, NodeName: nodeName})
 	s.mu.Lock()
 	if s.handed == nil {
 		s.handed = map[string]handed{}
@@ -270,21 +277,34 @@ func (s *Store) mintNode(agent, node string) (string, *Device) {
 
 // DropUnused removes the tailnet sessions that were made more than unusedTTL
 // ago and never used: no request ever came back with the cookie, so no browser
-// holds them (V0.one-device-per-browser). It returns how many it removed.
+// holds them (V0.one-device-per-browser), and the sessions that have ended
+// (unseen for 90 days: no request may find them, so nothing else would). It
+// returns how many unused ones it removed.
 func (s *Store) DropUnused() int {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	now, n := s.now(), 0
+	now, n, ended := s.now(), 0, 0
 	for h, d := range s.devices {
+		if !d.Pending && now.Sub(d.LastSeen) > idleTTL {
+			delete(s.devices, h)
+			delete(s.saved, h)
+			ended++
+			continue
+		}
 		if d.How == HowTailnet && !d.Pending && d.LastSeen.Equal(d.Created) && now.Sub(d.Created) > unusedTTL {
 			delete(s.devices, h)
 			delete(s.saved, h)
 			n++
 		}
 	}
-	if n > 0 {
+	if n+ended > 0 {
 		s.saveLocked()
+	}
+	if n > 0 {
 		s.auditLocked("unused", "auto", fmt.Sprintf("%d tailnet sessions that no browser ever used were removed", n))
+	}
+	s.mu.Unlock()
+	if n+ended > 0 {
+		s.clientsChanged()
 	}
 	return n
 }

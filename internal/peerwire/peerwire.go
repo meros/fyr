@@ -56,9 +56,13 @@ type Auth interface {
 	SetPeerGate(gate func() (bool, string), links func() int)
 	OnMode(f func(way, mode string))
 	Signed() []session.Device
-	OnDevice(f func(d session.Device))
-	OnRevoke(f func(ids []string))
+	Clients() []session.ClientRef
+	OnClients(f func())
+	OnRevoke(f func(g session.Gone))
+	OnAllow(f func(c session.ClientRef))
 	Revoke(id, by string) []string
+	ApplyClient(id, name, state string, at time.Time)
+	SetRemote(f func() []session.Remote)
 }
 
 // Old is the old ways a front reaches a host: the tailnet listener behind
@@ -217,25 +221,8 @@ func Start(ctx context.Context, d Deps) {
 			log.Printf("peer: this install was removed from the roster by another member; it serves no peer and pairs with none until the owner pairs it again")
 		}
 	})
-	// Devices: every signed-in device is a statement the other installs hold, and a
-	// revoke anywhere ends the session where it was made.
-	if st := d.Auth; st != nil {
-		for _, dv := range st.Signed() {
-			ros.DeviceAdd(dv.ID, dv.Name, dv.How)
-		}
-		st.OnDevice(func(dv session.Device) { ros.DeviceAdd(dv.ID, dv.Name, dv.How) })
-		st.OnRevoke(func(ids []string) {
-			for _, id := range ids {
-				ros.DeviceRevoke(id)
-			}
-		})
-		ros.OnChange(func() {
-			for _, dv := range st.Signed() {
-				if ros.DeviceRevoked(dv.ID) {
-					st.Revoke(dv.ID, "roster")
-				}
-			}
-		})
+	if d.Auth != nil {
+		wireClients(ros, d.Auth)
 	}
 	// A front prefers the peer link to every member that has a peer port.
 	if fr := d.Front; fr != nil {

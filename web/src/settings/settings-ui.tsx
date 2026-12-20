@@ -701,7 +701,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
     case "usage":
       return { title: "Usage", lede: "Live quotas, estimated tokens per quota, and where every host's tokens went.", body: <UsagePage api={p.api} now={p.now} onOpenThread={p.onOpenThread} /> };
     case "devices": {
-      const lede = `The devices signed in to ${p.front || "the host this device is connected to"}, and how a new one gets in.`;
+      const lede = "The devices signed in to your hosts, one entry each, and how a new one gets in.";
       if (!p.api.authState || !p.api.authAct)
         return {
           title: "Sign-in",
