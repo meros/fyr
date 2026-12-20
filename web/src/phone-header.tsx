@@ -108,7 +108,7 @@ export interface PhoneProps {
   profiles: HostProfiles;
   /** the inbox's sections; the search; where a quiet project is lifted (V0.quiet-lift, its page); V0.192: rows is what the list draws (sec,
    *  with the current thread when the filters hide it), guest that row */
-  inbox: { sec: Sections; rows: Sections; guest: Guest | null; search: PhoneSearch; openProject(id: string): void };
+  inbox: { sec: Sections; /** V0.goals-client: the same as threads, where `sec` may have goals' rows: the status screen and the round */ threads: Sections; rows: Sections; guest: Guest | null; search: PhoneSearch; openProject(id: string): void };
   now: number;
   /** #41: the same thread commands, undo and toasts as the desktop */
   commands: ThreadCommands;

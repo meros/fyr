@@ -7,6 +7,7 @@ import type { OwnerMarks } from "./host-mark.ts";
 import type { DeployProgress } from "./deploy.ts";
 import { decodeStall, type StallInfo } from "./stall.ts";
 import { decodeTrains, type TrainInfo } from "./train.ts";
+import { decodeGoals, type Goal } from "./goals.ts";
 import { decodeProject, decodeState, decodeThread } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "./hostfeed.ts";
@@ -53,12 +54,14 @@ interface HostState {
   stall: StallInfo | null;
   /** V0.merge-train: the host's merge trains */
   trains: TrainInfo[];
+  /** V0.goals-client: the host's goals, the open ones and those finished lately */
+  goals: Goal[];
   /** Decision 0047: host-local group provider policies keyed by group id */
   groupProviders: Record<string, ProviderPolicy>;
 }
 
 export function emptyHost(): HostState {
-  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], groupProviders: {} };
+  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], goals: [], groupProviders: {} };
 }
 
 export interface Store {
@@ -106,6 +109,8 @@ export interface View extends Store {
   stalls: StallInfo[];
   /** V0.merge-train: every host's trains */
   trains: TrainInfo[];
+  /** V0.goals-client: every host's goals */
+  goals: Goal[];
   /** Decision 0047: host-local group provider policies by host id -> group id */
   groupProvidersByHost: Record<string, Record<string, ProviderPolicy>>;
 }
@@ -163,7 +168,7 @@ const viewCache = new WeakMap<Store, View>();
 const threadsCache = new WeakMap<Store["hosts"], { hostList: HostInfo[]; threads: Record<string, Thread> }>();
 const listsCache = new WeakMap<
   HostInfo[],
-  { parts: unknown[]; projects: View["projects"]; stalls: View["stalls"]; trains: View["trains"]; groupProvidersByHost: View["groupProvidersByHost"] }
+  { parts: unknown[]; projects: View["projects"]; stalls: View["stalls"]; trains: View["trains"]; goals: View["goals"]; groupProvidersByHost: View["groupProvidersByHost"] }
 >();
 
 /** The store as the screens read it. The lists are rebuilt only when the hosts' states, the host list or the order change. */
@@ -176,17 +181,18 @@ export function viewOf(s: Store): View {
   // V0.app-state-renders: what the projects, stalls and trains are made of. A thread's update gives the hosts a new object but
   // keeps each host's projects, stall and trains, so the lists (and every row that reads a project) keep their identity.
   const parts: unknown[] = [s.projectOrder];
-  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains, st.groupProviders);
+  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains, st.goals, st.groupProviders);
   const prevLists = listsCache.get(s.hostList);
   const sameLists = !!prevLists && prevLists.parts.length === parts.length && prevLists.parts.every((x, i) => x === parts[i]);
   const projects = sameLists ? prevLists.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
   const stalls = sameLists ? prevLists.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
   const trains = sameLists ? prevLists.trains : hostStates(s).flatMap(([, st]) => st.trains ?? []);
+  const goals = sameLists ? prevLists.goals : hostStates(s).flatMap(([, st]) => st.goals);
   const groupProvidersByHost = sameLists
     ? prevLists.groupProvidersByHost
     : Object.fromEntries(hostStates(s).map(([id, st]) => [id, st.groupProviders]));
-  if (!sameLists) listsCache.set(s.hostList, { parts, projects, stalls, trains, groupProvidersByHost });
-  const v: View = { ...s, threads, projects, stalls, trains, groupProvidersByHost };
+  if (!sameLists) listsCache.set(s.hostList, { parts, projects, stalls, trains, goals, groupProvidersByHost });
+  const v: View = { ...s, threads, projects, stalls, trains, goals, groupProvidersByHost };
   viewCache.set(s, v);
   return v;
 }
@@ -293,6 +299,7 @@ function hostFromSnapshot(prev: HostState | undefined, raw: StateDTO, info: Host
     deploy: dto.deploy ?? null,
     stall: decodeStall(raw.stall, info.name),
     trains: decodeTrains(raw.trains, info.name),
+    goals: decodeGoals(raw.goals, host),
     groupProviders: decodeGroupProviders(raw.groupProviders),
   };
 }
@@ -333,6 +340,7 @@ export function stateForCache(s: Store, now: string): Snapshot {
       deploy: st.deploy,
       ...(st.stall ? { stall: st.stall } : {}),
       ...(st.trains?.length ? { trains: st.trains } : {}),
+      ...(st.goals.length ? { goals: st.goals } : {}),
       ...(Object.keys(st.groupProviders).length ? { groupProviders: st.groupProviders } : {}),
     };
   }
@@ -585,7 +593,7 @@ export function settleGroupToSettle(needs: readonly Thread[]): { ids: string[]; 
 /** V0.ux-inbox-vocabulary-queue, V0.189: Finished's "Settle all" sweeps seen threads while excluding unread and pinned
  *  threads (passing `sweep: true` to bulkSettle so kept unread/pinned counts show in the toast). One rule for both fronts. */
 export function finishedToSettle(seen: readonly Thread[]): { ids: string[]; any: boolean } {
-  const group = seen.filter((t) => isPinned(t) || isUnread(t) || (!t.running && isAvailable(t, "thread.settle")));
+  const group = seen.filter((t) => !t.goal && (isPinned(t) || isUnread(t) || (!t.running && isAvailable(t, "thread.settle"))));
   return { ids: group.map((t) => t.id), any: seen.some((t) => !isPinned(t) && !isUnread(t) && !t.running && isAvailable(t, "thread.settle")) };
 }
 
@@ -747,12 +755,12 @@ export function bulkSettle(threads: Thread[], sweep = false): { ids: string[]; k
  *  settle counts it as pinned), so "Settle N" counts what it will settle and a row tapped afterwards is the owner's pick.
  *  V0.203: a running row is left out too, a bulk settle does not take it. */
 export function selectAllIds(threads: Thread[]): string[] {
-  return threads.filter((t) => isPinned(t) || (!t.running && !isUnread(t))).map((t) => t.id);
+  return threads.filter((t) => !t.goal && (isPinned(t) || (!t.running && !isUnread(t)))).map((t) => t.id);
 }
 
 /** V0.189: the unread threads a Select all left out and the owner has not picked since, for the toast. */
 export function sweptUnread(threads: Thread[], picked: ReadonlySet<string>): number {
-  return threads.filter((t) => !isPinned(t) && isUnread(t) && !picked.has(t.id)).length;
+  return threads.filter((t) => !t.goal && !isPinned(t) && isUnread(t) && !picked.has(t.id)).length;
 }
 
 /** The toast after a bulk settle: "Settled 7 threads; 1 pinned thread kept". */
@@ -920,6 +928,19 @@ export function setTrains(s: Store, host: HostId, raw: unknown): Store {
   return withHost(s, host, (h) => ({ ...h, trains: decodeTrains(raw, name) }));
 }
 
+/** V0.goals-client: a host's goals from the stream (`{goals}`, the whole list), replacing what it had. A goal that did not
+ *  change keeps its object, so its row is not drawn again. */
+export function setGoals(s: Store, host: HostId, raw: unknown): Store {
+  return withHost(s, host, (h) => {
+    const had = new Map(h.goals.map((g) => [g.id, g]));
+    const goals = decodeGoals(raw, host).map((g) => {
+      const was = had.get(g.id);
+      return was && JSON.stringify(was) === JSON.stringify(g) ? was : g;
+    });
+    return goals.length === h.goals.length && goals.every((g, i) => g === h.goals[i]) ? h : { ...h, goals };
+  });
+}
+
 /** V0.39: a deploy progress from the stream, of the host it names (stampDeploy). */
 export function setDeploy(s: Store, p: DeployProgress | null, host?: HostId): Store {
   const id = host ?? asHostId(p?.host);
@@ -970,7 +991,16 @@ export function moveHostInStore(s: Store, was: HostId, now: HostId): Store {
     const threads: Record<string, Thread> = {};
     for (const [k, t] of Object.entries(old.threads)) threads[mv(k)] = { ...t, id: mv(k), hostId: now };
     const projects = old.projects.map((p) => ({ ...p, ...(p.id ? { id: mv(p.id) } : {}), hostId: now }));
-    hosts = { ...rest, [now]: { ...(s.hosts[now] ?? emptyHost()), ...old, threads: { ...s.hosts[now]?.threads, ...threads }, projects } } as Record<HostId, HostState>;
+    const goals = old.goals.map((g) => ({
+      ...g,
+      id: mv(g.id),
+      hostId: now,
+      lead: mv(g.lead),
+      threads: g.threads.map(mv),
+      ...(g.projectId ? { projectId: mv(g.projectId) } : {}),
+      points: g.points.map((p) => ({ ...p, threads: p.threads.map(mv), changes: p.changes.map((c) => ({ ...c, thread: mv(c.thread) })), ...(p.open ? { open: mv(p.open) } : {}) })),
+    }));
+    hosts = { ...rest, [now]: { ...(s.hosts[now] ?? emptyHost()), ...old, goals, threads: { ...s.hosts[now]?.threads, ...threads }, projects } } as Record<HostId, HostState>;
   }
   const events = keys(s.events, (evs, k) => evs.map((e) => ({ ...e, subject: k })));
   const resumeFrom = keys(s.resumeFrom);

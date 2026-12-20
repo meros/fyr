@@ -5,6 +5,7 @@
 import { settleLabel } from "./gesture.ts";
 import type { Thread } from "./types.ts";
 import { threadPrs } from "./offers.ts";
+import type { Goal } from "./goals.ts";
 
 export type Front = "desktop" | "phone";
 
@@ -34,10 +35,13 @@ export type ActionId =
   | "dismissPR"
   | "details"
   | "select"
-  | "copyLink";
+  | "copyLink"
+  | "makeGoal"
+  | "openGoal"
+  | "leaveGoal";
 
 /** A sheet the action opens: a dialog on the desktop, a sheet on the phone. */
-type SheetId = "snooze" | "project" | "handover" | "details";
+type SheetId = "snooze" | "project" | "handover" | "details" | "goal";
 
 export type ThreadAction = {
   id: ActionId;
@@ -59,6 +63,8 @@ export type ThreadAction = {
   | { kind: "navigate" }
   | { kind: "copy" }
   | { kind: "select" }
+  /** V0.goals-client: the goal the thread is in, through the front's `own` handler */
+  | { kind: "goal" }
 );
 
 /** V0.189: the one seen/unseen entry of a thread, on both fronts: Mark seen while it is unread (or in Needs you, as
@@ -98,7 +104,7 @@ function threadLink(origin: string, id: string): string {
 
 /** Every action the thread offers here, in menu order, each with the host's reason when it cannot be used. The
  *  entries offered on one front only say so in `only`; actionsFor() gives one front's list. */
-export function threadActions(t: Thread, where: Where): ThreadAction[] {
+export function threadActions(t: Thread, where: Where, goal?: Goal): ThreadAction[] {
   const why = (command: string) => t.unavailable?.[command];
   const cmd = (id: ActionId, command: string, label: string, group: ThreadAction["group"], o: { key?: string; hint?: string; args?: Record<string, unknown> } = {}): ThreadAction => {
     const d = why(command);
@@ -127,6 +133,11 @@ export function threadActions(t: Thread, where: Where): ThreadAction[] {
   out.push(cmd(mark.id, mark.action, mark.label, "state", mark.key ? { key: mark.key } : {}));
   out.push({ id: "project", kind: "sheet", sheet: "project", command: "thread.setProject", label: "Project…", key: "p", group: "thread", ...(why("thread.setProject") ? { disabled: why("thread.setProject") } : {}) });
   out.push(cmd("liveView", "thread.setView", t.liveView ? "Turn off live view" : "Turn on live view", "thread", { args: { on: !t.liveView }, hint: "The agent keeps its state pinned on top" }));
+  // V0.goals-client: the owner makes, joins and leaves a goal; a thread that only started others is never in one by itself.
+  if (goal) out.push({ id: "openGoal", kind: "goal", label: "Open its goal", hint: goal.title, group: "thread" });
+  if (goal && !goal.finishedAt) {
+    if (goal.lead !== t.id) out.push({ id: "leaveGoal", kind: "goal", label: "Take out of the goal", group: "thread" });
+  } else out.push({ id: "makeGoal", kind: "sheet", sheet: "goal", label: "Make it a goal…", hint: "One row for it and the threads you pick", group: "thread" });
   {
     const d = why("thread.handover");
     out.push({ id: "handover", kind: "sheet", sheet: "handover", command: "thread.handover", label: "Hand over…", hint: "Continue this thread on another provider or host", group: "thread", ...(d ? { disabled: d } : {}) });
@@ -149,8 +160,8 @@ export function threadActions(t: Thread, where: Where): ThreadAction[] {
 }
 
 /** The actions one front shows here. */
-export function actionsFor(front: Front, t: Thread, where: Where): ThreadAction[] {
-  return threadActions(t, where).filter((a) => !a.only || a.only.front === front);
+export function actionsFor(front: Front, t: Thread, where: Where, goal?: Goal): ThreadAction[] {
+  return threadActions(t, where, goal).filter((a) => !a.only || a.only.front === front);
 }
 
 /** The desktop thread header shows these as buttons beside its ⋯ menu (thread.tsx); the ⋯ menu leaves them out. */
@@ -158,8 +169,8 @@ export const DESK_HEADER_BUTTONS: readonly ActionId[] = ["retry", "pin", "unpin"
 
 /** The desktop header's ⋯ menu: the open thread's actions that are not header buttons. V0.dialogs-review: in the
  *  one order of this list, with its groups, as the row menu and the phone's sheet show it: one list has one order. */
-export function deskThreadMenu(t: Thread): ThreadAction[] {
-  return actionsFor("desktop", t, "thread").filter((a) => !DESK_HEADER_BUTTONS.includes(a.id));
+export function deskThreadMenu(t: Thread, goal?: Goal): ThreadAction[] {
+  return actionsFor("desktop", t, "thread", goal).filter((a) => !DESK_HEADER_BUTTONS.includes(a.id));
 }
 
 /** The key a menu shows beside an entry: only one the menu itself acts on while it is open (menu.ts `entryForKey`). Enter
@@ -206,5 +217,7 @@ export function runAction(a: ThreadAction, id: string, h: ActionHandlers, origin
       return h.copy(threadLink(origin, id));
     case "select":
       return h.select?.(id);
+    case "goal":
+      return; // `own` carries it out
   }
 }

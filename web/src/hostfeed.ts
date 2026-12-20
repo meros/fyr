@@ -142,6 +142,24 @@ export function stampTrains(raw: unknown, host: HostId): unknown {
   return raw;
 }
 
+/** V0.goals-client: a goal and every thread it names, as refs. Takes the state's list and the stream's `{ goals }`. */
+export function stampGoals(raw: unknown, host: HostId): unknown {
+  const id = (v: unknown) => (typeof v === "string" && v ? ref(host, v) : v);
+  const ids = (v: unknown) => (Array.isArray(v) ? v.map(id) : v);
+  const list = (v: unknown, f: (o: Record<string, unknown>) => Record<string, unknown>) => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? f(x as Record<string, unknown>) : x)) : v);
+  const goals = (v: unknown) =>
+    list(v, (g) => ({
+      ...g,
+      id: id(g.id),
+      lead: id(g.lead),
+      threads: ids(g.threads),
+      projectId: id(g.projectId),
+      points: list(g.points, (p) => ({ ...p, open: id(p.open), threads: ids(p.threads), changes: list(p.changes, (c) => ({ ...c, thread: id(c.thread) })) })),
+    }));
+  if (Array.isArray(raw)) return goals(raw);
+  return raw && typeof raw === "object" ? { ...raw, goals: goals((raw as { goals?: unknown }).goals) } : raw;
+}
+
 export function stampDeploy(d: DeployProgress, host: HostId): DeployProgress {
   return { ...d, host, ...(d.blocking ? { blocking: d.blocking.map((x) => ref(host, x)) } : {}) };
 }
@@ -178,6 +196,7 @@ function stampState(state: StateDTO, h: HostInfo & { id: HostId }): StateDTO {
     deploy: state.deploy ? stampDeploy(state.deploy, h.id) : null,
     ...(state.stall && typeof state.stall === "object" ? { stall: { ...(state.stall as object), host: h.name } } : {}),
     ...(state.trains ? { trains: stampTrains(state.trains, h.id) } : {}),
+    ...(state.goals ? { goals: stampGoals(state.goals, h.id) } : {}),
   };
 }
 

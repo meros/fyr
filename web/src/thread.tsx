@@ -42,6 +42,7 @@ import { ActivityBar } from "./activity-bar-ui.tsx";
 import { DecisionCard } from "./decision-card.tsx";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import { recordOf } from "./projects.ts";
+import { useGoals } from "./app-goals.tsx";
 import { Conversation } from "./conversation-ui.tsx";
 import { Button, cx } from "./ui/index.ts";
 
@@ -122,7 +123,8 @@ export function ThreadPane(p: ThreadPaneProps) {
   const markingUnseen = isCommandBusy(busyKeys, "thread.markUnseen", t.id);
   const settleReason = unavailableReason(t, "thread.settle");
   const snoozeReason = unavailableReason(t, "thread.snooze");
-  const menuItems = deskThreadMenu(t).map((item) =>
+  const goal = useGoals().of.get(t.id);
+  const menuItems = deskThreadMenu(t, goal).map((item) =>
     item.id === "markUnseen" && markingUnseen ? { ...item, disabled: "Marking unseen…" } : item,
   );
   const tabsRef = useRef<HTMLDivElement>(null);

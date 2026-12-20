@@ -44,7 +44,7 @@ test("every action is reachable on both fronts, unless it says why not", () => {
       }
     }
   // The matrix reaches every action, so the check above covers them all.
-  const ids: ActionId[] = ["open", "retry", "pin", "unpin", "settle", "unsettle", "settleWhenDone", "snooze", "unsnooze", "markSeen", "markUnseen", "archive", "unarchive", "project", "liveView", "handover", "regenTitle", "interrupt", "dismissPR", "details", "select", "copyLink"];
+  const ids: ActionId[] = ["open", "retry", "pin", "unpin", "settle", "unsettle", "settleWhenDone", "snooze", "unsnooze", "markSeen", "markUnseen", "archive", "unarchive", "project", "liveView", "makeGoal", "handover", "regenTitle", "interrupt", "dismissPR", "details", "select", "copyLink"];
   assert.deepEqual([...seen].sort(), [...ids].sort());
 });
 

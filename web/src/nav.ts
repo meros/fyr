@@ -4,12 +4,13 @@
 
 import { parsePage, pageUrl, type PageId, type PageRef } from "./settings/settings-nav.ts";
 import { HOME_ROUTE, type AppRoute } from "./route.ts";
+import { isGoalId } from "./goals.ts";
 
 /** V0.119, Decision 0049 (Pillar 5.1): Settings is the nav screen (no page), a page, or a page's sub-page
  *  (a provider, Add provider, a project `projects/<id>`, a project group, a host, or `hosts/add`). */
-export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" } | { name: "round" };
+export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "goal"; id: string } | { name: "new" } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" } | { name: "round" };
 
-export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "handover" | "load";
+export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "handover" | "load" | "goal";
 
 export interface Sheet {
   kind: SheetKind;
@@ -40,7 +41,8 @@ export function urlFor(n: Nav, currentSearch = ""): string {
   if (s.name === "thread") {
     p.set("open", s.id);
     if (s.tab) p.set("tab", s.tab);
-  } else if (s.name === "new") p.set("new", "");
+  } else if (s.name === "goal") p.set("goal", s.id); // V0.goals-client
+  else if (s.name === "new") p.set("new", "");
   else if (s.name === "search") p.set("search", "");
   else if (s.name === "settings") p.set("settings", s.page ? pageUrl({ page: s.page, sub: s.sub, host: s.host, focus: s.focus }) : "");
   else if (s.name === "changes") p.set("changes", ""); // V0.64
@@ -54,6 +56,8 @@ export function parseUrl(search: string): Nav {
   const p = new URLSearchParams(search);
   const open = p.get("open");
   if (open) return { screen: { name: "thread", id: open, tab: p.get("tab") ?? undefined }, sheet: null };
+  const goal = p.get("goal");
+  if (goal) return { screen: { name: "goal", id: goal }, sheet: null };
   const project = p.get("project");
   if (project) return { screen: { name: "settings", page: "projects", sub: project }, sheet: null };
   if (p.has("new")) return { screen: { name: "new" }, sheet: null };
@@ -68,6 +72,11 @@ export function parseUrl(search: string): Nav {
   if (p.has("status")) return { screen: { name: "status" }, sheet: null };
   if (p.has("round")) return { screen: { name: "round" }, sheet: null };
   return INBOX;
+}
+
+/** V0.goals-client: opening a goal's row opens the goal's page, whichever list, card or link the press came from. */
+export function goalScreen(n: Nav): Nav {
+  return n.screen.name === "thread" && isGoalId(n.screen.id) ? { ...n, screen: { name: "goal", id: n.screen.id } } : n;
 }
 
 /** The history to build on load: a deep link to anything but the inbox gets the inbox under it; a settings page gets
@@ -174,6 +183,7 @@ export function desktopDeepLink(search: string): PageRef | null {
 /** Maps a phone `Screen` to its unified `AppRoute` when the viewport widens from phone to desktop. */
 export function routeOfPhoneScreen(s: Screen): AppRoute {
   if (s.name === "thread") return s.tab ? { kind: "thread", id: s.id, tab: s.tab } : { kind: "thread", id: s.id };
+  if (s.name === "goal") return { kind: "goal", id: s.id };
   if (s.name === "changes") return { kind: "changes" };
   if (s.name === "round") return { kind: "round" };
   if (s.name === "settings") {

@@ -8,7 +8,7 @@ import type { Ask } from "./confirm.ts";
 import type { MergeAsk } from "./pr.ts";
 import type { PickOptions } from "./folder-picker.tsx";
 
-export type BaseModalKind = "new" | "snooze" | "picker" | "handover";
+export type BaseModalKind = "new" | "snooze" | "picker" | "handover" | "goal";
 export type OverlayModalKind = "folderPicker" | "confirm" | "merge";
 export type ModalKind = BaseModalKind | OverlayModalKind;
 
@@ -17,6 +17,7 @@ export type ModalEntry =
   | { kind: "snooze"; id: number; ids: string[] }
   | { kind: "picker"; id: number; ids: string[] }
   | { kind: "handover"; id: number; threadId: string; all: boolean }
+  | { kind: "goal"; id: number; threadId: string }
   | { kind: "folderPicker"; id: number; options: PickOptions; resolve: (path: string | null) => void }
   | { kind: "confirm"; id: number; ask: Ask; resolve: (ok: boolean) => void }
   | { kind: "merge"; id: number; ask: MergeAsk; resolve: (ok: boolean) => void };
@@ -26,6 +27,7 @@ export type ModalInput =
   | { kind: "snooze"; ids: string[] }
   | { kind: "picker"; ids: string[] }
   | { kind: "handover"; threadId: string; all: boolean }
+  | { kind: "goal"; threadId: string }
   | { kind: "folderPicker"; options: PickOptions; resolve: (path: string | null) => void }
   | { kind: "confirm"; ask: Ask; resolve: (ok: boolean) => void }
   | { kind: "merge"; ask: MergeAsk; resolve: (ok: boolean) => void };
@@ -41,7 +43,7 @@ export type ModalStackAction =
   | { type: "removeKind"; kind: ModalKind }
   | { type: "pop" };
 
-const BASE_KINDS = new Set<ModalKind>(["new", "snooze", "picker", "handover"]);
+const BASE_KINDS = new Set<ModalKind>(["new", "snooze", "picker", "handover", "goal"]);
 
 export function initialModalStack(): ModalStackState {
   return { stack: [], nextId: 1 };
@@ -111,6 +113,7 @@ export function useModalStack() {
       openSnoozeDialog: (ids: string[]) => dispatch({ type: "push", entry: { kind: "snooze", ids } }),
       openPicker: (ids: string[]) => dispatch({ type: "push", entry: { kind: "picker", ids } }),
       openHandover: (threadId: string, all = false) => dispatch({ type: "push", entry: { kind: "handover", threadId, all } }),
+      openGoal: (threadId: string) => dispatch({ type: "push", entry: { kind: "goal", threadId } }),
       pickFolder: (options: PickOptions = {}): Promise<string | null> =>
         new Promise((resolve) => {
           for (const m of stackRef.current) if (m.kind === "folderPicker") settleAndCancel(m);

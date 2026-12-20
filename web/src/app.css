@@ -18,6 +18,7 @@
 @import "./dialogs.css" layer(polish);
 @import "./refresh.css" layer(polish);
 @import "./round.css" layer(polish);
+@import "./goals.css" layer(polish);
 @import "./ui/themes.css" layer(skins);
 
 /* Interactive press feedback sits in utilities so [data-pressed] answers uniformly over components, phone, polish and skins. */

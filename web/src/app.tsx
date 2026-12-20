@@ -8,6 +8,8 @@ import { useLatest } from "./latest.ts";
 import { useAppState } from "./app-state.tsx";
 import { useNavHistory } from "./app-history.tsx";
 import { useRoundActions, useRoundState } from "./app-round.tsx";
+import { GoalsContext, useGoalActions } from "./app-goals.tsx";
+import { GoalPane, GoalPicker } from "./goal-ui.tsx";
 import { useConnection } from "./app-connection.tsx";
 import { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import { useThreadActions } from "./app-actions.tsx";
@@ -89,12 +91,13 @@ function App() {
   const R = useRoundState({ ...A });
   const C = useDecisionCards({ ...A, ...N, ...B, ...R });
   const D = useThreadActions({ ...A, ...N, ...B, ...C });
+  const L = useGoalActions({ ...A, ...N, ...D });
   const C2 = useAnswers({ ...A, ...N, ...R, ...C, ...D });
-  const R2 = useRoundActions({ ...A, ...N, ...R, ...C, ...C2, ...D });
-  const E = useContextMenu({ ...A, ...N, ...B, ...C, ...D });
+  const R2 = useRoundActions({ ...A, ...N, ...R, ...C, ...C2, ...D, ...L });
+  const E = useContextMenu({ ...A, ...N, ...B, ...C, ...D, ...L });
   const F = useThreadList({ ...A, ...N, ...B, ...C, ...D, ...E });
   const G = useProjectActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F });
-  useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G });
+  useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G, ...L });
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
   const {
@@ -194,7 +197,11 @@ function App() {
     phoneSettingsGo,
     phoneSettingsReplace,
     undNav,
-  } = { ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G, ...I, ...J };
+    selRow,
+    secThreads,
+    goalsShell,
+    goalById,
+  } = { ...L, ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G, ...I, ...J };
 
   // V0.cold-threads-client: the thread the owner opened, read whole when its host sent it cold (its row only).
   const opened = useWholeThread(api, viewThread);
@@ -331,6 +338,25 @@ function App() {
           />
         );
       }
+      case "goal": {
+        const t = store.threads[entry.threadId];
+        if (!t) return null;
+        const at = goalsShell.of.get(t.id);
+        return (
+          <Modal key={entry.id} title={at && !at.finishedAt ? "Add threads" : "Make it a goal"} onClose={() => modalStack.closeModal(entry.id)} wide>
+            <div class="db">
+              <GoalPicker
+                lead={t}
+                threads={store.threads}
+                onDone={(goal) => {
+                  modalStack.closeModal(entry.id);
+                  if (goal) goalsShell.open(goal);
+                }}
+              />
+            </div>
+          </Modal>
+        );
+      }
       case "snooze":
         return (
           <SnoozeMenu
@@ -359,6 +385,7 @@ function App() {
     profiles: byHost,
     busyCommands: cmds.busyKeys,
     decisionBusy,
+    goals: goalsShell,
   };
 
   if (phone) {
@@ -376,7 +403,7 @@ function App() {
             allProjects={fullStore.projects}
             allHosts={fullStore.hostList}
             shownHere={{ hidden: A.deviceHidden, set: A.setHidden }}
-            inbox={{ sec, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
+            inbox={{ sec, threads: secThreads, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
             now={now}
             commands={cmds}
             open={{
@@ -428,7 +455,7 @@ function App() {
     );
   }
 
-  const activeSection: SectionKey | null = sel && store.threads[sel] ? sectionOf(store.threads[sel]) : null;
+  const activeSection: SectionKey | null = selRow ? sectionOf(selRow) : null;
   const top = modalStack.top;
   const hints = help
     ? keyHints({
@@ -438,6 +465,7 @@ function App() {
         hasSelection: !!sel,
         picked: picked.size,
         view: route.kind === "thread" ? "open" : null,
+        goal: !!selRow?.goal && !picked.size && !(zone === "thread" && route.kind === "thread"),
         round: route.kind === "round" ? (decision?.kind === "ask" ? "ask" : roundView.kind === "merges" ? "merges" : roundView.thread ? "card" : "end") : undefined,
         card: decision?.kind ?? null,
         cardMulti: !!(decision?.kind === "ask" && card && decision.questions?.[card.index]?.multiSelect),
@@ -519,6 +547,20 @@ function App() {
         </section>
       );
     }
+    if (route.kind === "goal") {
+      const g = goalById(route.id);
+      if (g)
+        return (
+          <Boundary name="This goal" resetKey={g.id}>
+            <GoalPane key={g.id} g={g} threads={store.threads} projects={store.projects} now={now} commands={cmds} onClose={closeThread} />
+          </Boundary>
+        );
+      return (
+        <section class="th empty-th">
+          <div class="sys">{store.loaded ? "This goal is not here anymore." : store.connShown === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
+        </section>
+      );
+    }
     if (route.kind === "changes" && store.loaded) {
       return (
         <section class="th bdpane" aria-label="Changes">
@@ -544,7 +586,7 @@ function App() {
     if (route.kind === "round" && store.loaded) {
       return (
         <Boundary name="Your round">
-          <RoundPane v={roundView} sec={sec} projects={store.projects} hosts={store.hostList} conn={store.connShown} now={now} />
+          <RoundPane v={roundView} sec={secThreads} projects={store.projects} hosts={store.hostList} conn={store.connShown} now={now} />
         </Boundary>
       );
     }
@@ -552,7 +594,7 @@ function App() {
       return (
         <section class="th">
           <Boundary name="Status">
-            <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} keys={HOME_KEYS} />
+            <HomeScreen sec={secThreads} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} keys={HOME_KEYS} />
           </Boundary>
         </section>
       );
@@ -572,7 +614,7 @@ function App() {
         <PreviewViewer />
         <CompareViewer />
         <FileViewer />
-        <div class={`${route.kind === "thread" ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
+        <div class={`${route.kind === "thread" || route.kind === "goal" ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
           <Rail
             sec={sec}
             active={activeSection}
@@ -716,6 +758,7 @@ type AppProvidersProps = {
   profiles: ComponentProps<typeof ProfilesContext.Provider>["value"];
   busyCommands: ComponentProps<typeof BusyCommandsContext.Provider>["value"];
   decisionBusy: boolean;
+  goals: ComponentProps<typeof GoalsContext.Provider>["value"];
   children: ComponentChildren;
 };
 
@@ -763,7 +806,9 @@ function AppProviders(p: AppProvidersProps) {
                     <ProfilesContext.Provider value={p.profiles}>
                       <BusyCommandsContext.Provider value={p.busyCommands}>
                         <DecisionPendingContext.Provider value={p.decisionBusy}>
-                          <UsualContext.Provider value={usual}>{p.children}</UsualContext.Provider>
+                          <UsualContext.Provider value={usual}>
+                            <GoalsContext.Provider value={p.goals}>{p.children}</GoalsContext.Provider>
+                          </UsualContext.Provider>
                         </DecisionPendingContext.Provider>
                       </BusyCommandsContext.Provider>
                     </ProfilesContext.Provider>

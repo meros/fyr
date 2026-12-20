@@ -19,20 +19,22 @@ import type { useThreadActions } from "./app-actions.tsx";
 import type { useThreadList } from "./app-list.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 import type { useRoundActions } from "./app-round.tsx";
+import type { useGoalActions } from "./app-goals.tsx";
 
 export function useKeyboard(
   c: Pick<
     ReturnType<typeof useAppState>,
-    "store" | "route" | "setLastOpen" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "modalStack" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "order" | "walkRows" | "viewThread" | "roundFromRef"
+    "store" | "route" | "setLastOpen" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "modalStack" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "order" | "walkRows" | "viewThread" | "roundFromRef" | "goalFromRef"
   > &
     Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> &
     Pick<ReturnType<typeof useThreadActions>, "openThread" | "goHome" | "closeThread" | "openSettings" | "target" | "settle" | "settleGroup" | "archive" | "openSnooze" | "snoozeList" | "snooze" | "markUnseen"> &
     Pick<ReturnType<typeof useAnswers>, "submitAsk" | "answers" | "nextNeeding"> &
     Pick<ReturnType<typeof useThreadList>, "toggleList" | "jump"> &
     Pick<ReturnType<typeof useNavHistory>, "navGo"> &
-    Pick<ReturnType<typeof useRoundActions>, "openRound" | "onRoundKey">,
+    Pick<ReturnType<typeof useRoundActions>, "openRound" | "onRoundKey"> &
+    Pick<ReturnType<typeof useGoalActions>, "goalById" | "goalsShell">,
 ) {
-  const { store, route, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, order, walkRows, viewThread, decision, card, openThread, goHome, closeThread, openSettings, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, navGo, roundFromRef, openRound, onRoundKey } = c;
+  const { store, route, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, order, walkRows, viewThread, decision, card, openThread, goHome, closeThread, openSettings, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, navGo, roundFromRef, openRound, onRoundKey, goalById, goalsShell, goalFromRef } = c;
   // ---- keyboard ----
   const gPending = useRef(0);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -137,6 +139,15 @@ export function useKeyboard(
     }
 
     const tgt = target();
+    // V0.goals-client: a goal's row and page. `e` finishes it, as it settles a thread; the keys of one thread name where
+    // its threads are, for a goal has many.
+    const goal = goalById(tgt);
+    if (goal && ("eurx".includes(k) || (!picked.size && "s#p".includes(k)))) {
+      e.preventDefault();
+      if (k === "e" && !goal.finishedAt) void goalsShell.finish(goal);
+      else cmds.notify(goal.finishedAt ? "This goal is finished." : "That key is for one thread. Open the goal to reach its threads.");
+      return;
+    }
     switch (k) {
       case "j":
       case "ArrowDown":
@@ -148,7 +159,7 @@ export function useKeyboard(
         const to = stepRow(walkRows, order, sel, dir);
         // V0.109: j/k opens the row it marks when a thread is open; otherwise it only marks it.
         if (to) {
-          if (route.kind === "thread") openThread(to);
+          if (route.kind === "thread" || route.kind === "goal") openThread(to);
           else setLastOpen(to);
         }
         setZone("list");
@@ -162,6 +173,7 @@ export function useKeyboard(
       case "Enter":
         e.preventDefault();
         if (zone === "thread" && route.kind === "thread") document.getElementById("composer")?.focus();
+        else if (route.kind === "goal" && sel === route.id) document.getElementById("composer")?.focus();
         else if (sel) openThread(sel);
         // V0.home-next-decision: on Home with no row marked, Enter opens the status screen's card.
         else if (route.kind === "home") {
@@ -196,6 +208,7 @@ export function useKeyboard(
       case "x": {
         e.preventDefault();
         if (!sel) return;
+        if (goalById(sel)) return cmds.notify("A goal is not picked with threads. Choose All threads to pick its own.");
         const n = new Set(picked);
         if (n.has(sel)) n.delete(sel);
         else n.add(sel);
@@ -256,8 +269,9 @@ export function useKeyboard(
           return;
         }
         if (route.kind === "changes") return goHome();
+        if (route.kind === "goal") return closeThread();
         if (route.kind === "thread") {
-          if (zone === "thread" && roundFromRef.current !== route.id) return setZone("list");
+          if (zone === "thread" && roundFromRef.current !== route.id && goalFromRef.current?.thread !== route.id) return setZone("list");
           return closeThread();
         }
         setZone("list");

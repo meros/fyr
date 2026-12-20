@@ -1,0 +1,110 @@
+/* V0.goals-client: a goal's row, its page, the sheet that makes one and the inbox's switch (goal-ui.tsx, goal-bar-ui.tsx,
+   row-ui.tsx). One look on both fronts; `.phone` sets only touch sizes and the tm- type roles. */
+.gbar{display:flex;gap:2px;height:4px;min-width:0}
+.gbar i{flex:1;min-width:0;border-radius:2px;background:var(--line-strong)}
+.gbar i.done{background:var(--calm)}
+.gbar i.moving{background:var(--harbour-border)}
+.gbar i.yours{background:var(--beam)}
+.gswitch{flex:none;display:flex;padding:8px 12px 0}
+.gswitch .ui-seg{flex:1}
+.gswitch .ui-seg-btn{flex:1;text-align:center;justify-content:center}
+/* the row: the third line is the bar, where a thread's row has its chips */
+.rw.grow .m{display:flex;align-items:baseline;gap:8px;min-width:0}
+.rw.grow .m>.ell{flex:1;min-width:0}
+.rw.grow .gdone{flex:none;color:var(--ink-muted)}
+.rw.grow>.gbar{grid-column:2/4;grid-row:3;margin-top:6px}
+/* the page */
+.glpane{flex:1;min-height:0;overflow:hidden}
+.glh{flex:none;display:flex;align-items:center;gap:4px;height:48px;padding:0 12px 0 24px;border-bottom:1px solid var(--line)}
+.glh-k{margin-right:auto;font:var(--t-meta-strong);color:var(--ink-muted)}
+.glh .x{width:28px;height:28px;border-radius:var(--ui-radius-xs);font-size:18px /* glyph */;color:var(--ink-muted)}
+.glh .x:hover{background:var(--sunken);color:var(--ink)}
+.gl{flex:1;min-height:0;display:flex;flex-direction:column}
+.gl-b{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:28px;padding:24px}
+.gl-b>*{width:100%;max-width:720px;margin:0 auto;box-sizing:border-box}
+.gh{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gh-p{margin:0;font:var(--t-meta);color:var(--ink-muted)}
+.gh-t{margin:0;font:var(--t-title);letter-spacing:var(--ls-title);color:var(--ink);overflow-wrap:anywhere}
+.gh .gbar{height:6px}
+.gh .gbar i{border-radius:3px}
+.gh-s{display:flex;align-items:center;gap:8px;min-height:32px;min-width:0}
+.gh-w{flex:1;min-width:0;font:var(--t-copy);color:var(--ink-muted)}
+.gh-s .ui-btn{flex:none}
+.gs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gs h2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;margin:0;font:var(--t-subheading);color:var(--ink)}
+.gs-n{margin:0;font:var(--t-meta);color:var(--ink-muted)}
+.gs>.ui-btn{align-self:flex-start}
+.gp,.gn,.gt{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.gp>li+li,.gt>li+li{border-top:1px solid var(--line)}
+.gp-r,.gt>li{display:flex;align-items:center;gap:8px;min-width:0}
+.gp-r{align-items:flex-start}
+.gp-i,.gp-o,.gp-c{flex:none;display:grid;place-items:center;width:20px;height:20px;margin-top:8px}
+.gp-o::before{content:"";width:12px;height:12px;box-sizing:border-box;border:1.5px solid var(--line-strong);border-radius:50%}
+.gp-c input{width:16px;height:16px;margin:0;accent-color:var(--harbour)}
+.gp-t,.gt-b{flex:1;min-width:0;display:flex;text-align:left;padding:8px;border-radius:var(--ui-radius-s);color:var(--ink)}
+.gp-t{flex-direction:column;gap:2px}
+button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
+.gp-t b,.gt-t b{font:var(--t-label);color:var(--ink)}
+.gp-t b{overflow-wrap:anywhere}
+.gp-r.done .gp-t b{color:var(--ink-muted)}
+.gp-t .ell,.gt-t .ell:not(b){font:var(--t-meta);color:var(--ink-muted);max-width:100%}
+.gp-r .mmenu,.gt .mmenu{flex:none;margin-top:2px}
+.gt .mmenu{margin-top:0}
+/* a ⋯ per line: no box, so the list reads as a list */
+:is(.gl,.m-goal,.glh) .mmenu-b.ui-btn:not(:hover){border-color:transparent;background:none;box-shadow:none}
+.gp-e{padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.gp-f{display:flex;align-items:center;gap:8px;min-width:0;margin:0}
+.gp-f .ui-input{flex:1;min-width:0}
+.gt-b{align-items:center;gap:10px}
+.gt-b .ic{flex:none}
+.gt-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gn button{display:flex;align-items:baseline;gap:8px;width:100%;min-width:0;min-height:32px;padding:6px 8px;border-radius:var(--ui-radius-s);text-align:left;font:var(--t-copy);color:var(--ink)}
+.gn .st-k{flex:none;min-width:56px;font:var(--t-meta-strong)}
+.gn .ell{flex:1;min-width:0}
+.gn-w{flex:none;font:var(--t-meta);color:var(--ink-muted)}
+.gl-c{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px 24px 16px;border-top:1px solid var(--line)}
+.gl-c>*{width:100%;max-width:720px;margin:0 auto;box-sizing:border-box}
+.gl-to{display:flex;align-items:center;gap:6px;min-width:0;height:28px;font:var(--t-meta-strong);color:var(--harbour);text-align:left}
+.gl-to .ell{min-width:0}
+.gl-n{flex:none;margin:0;padding:12px 24px;border-top:1px solid var(--line);font:var(--t-meta);color:var(--ink-muted)}
+/* the sheet that makes one */
+.gk{display:flex;flex-direction:column;gap:12px;min-width:0}
+.gk-h{margin:0;font:var(--t-copy);color:var(--ink-muted)}
+.gk-l{display:flex;flex-direction:column;gap:12px;max-height:min(46vh,420px);overflow-y:auto;scrollbar-width:thin}
+.gk-g{margin:0;padding:0;border:0;min-width:0}
+.gk-g legend{padding:0 0 4px;font:var(--t-meta-strong);color:var(--ink-muted)}
+.gk-r{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 4px;border-radius:var(--ui-radius-s);cursor:pointer}
+.gk-r:hover{background:var(--sunken)}
+.gk-r input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--harbour)}
+.gk-f{display:flex;justify-content:flex-end}
+.gk-o{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;padding-top:12px;border-top:1px solid var(--line);font:var(--t-meta);color:var(--ink-muted)}
+.gk-o .ui-btn{max-width:100%;min-width:0}
+/* New: one thread or a goal */
+.nt-kind{flex:none;margin:0 8px 0 auto}
+.nt-kind+.x{margin-left:0}
+.m-nh .nt-kind{padding:1px;border:0} /* 44 px targets in a 52 px header */
+.nt-goal{margin:0}
+/* the round's card that ends a goal */
+.rd .gbar{margin-bottom:12px;height:6px}
+.rd-gl{margin:0 0 12px;padding:0 0 0 20px;font:var(--t-body);color:var(--ink)}
+/* the phone: touch targets, the tm- roles */
+.gswitch.phone{padding:8px 12px 0}
+.gl.phone .gl-b{padding:16px;gap:24px}
+.gl.phone .gh-t{font:var(--tm-title)}
+.gl.phone .gh-p,.gl.phone .gs-n,.gl.phone .gp-t .ell,.gl.phone .gt-t .ell:not(b),.gl.phone .gn-w,.gl.phone .gl-to,.gk.phone .gt-t .ell:not(b){font:var(--tm-meta)}
+.gl.phone .gh-w{font:var(--tm-meta)}
+.gl.phone .gh-s{min-height:44px}
+.gl.phone .gs h2{min-height:44px;font:var(--tm-heading)}
+.gl.phone .gp-t b,.gl.phone .gt-t b,.gk.phone .gt-t b{font:var(--tm-label)}
+.gl.phone .gp-i,.gl.phone .gp-o{margin-top:10px}
+.gl.phone .gp-c{width:44px;height:44px;margin:0 -12px}
+.gl.phone .gp-c input,.gk.phone .gk-r input{width:24px;height:24px}
+.gl.phone .gp-r .mmenu{margin-top:0}
+.gl.phone .gn button{min-height:44px;align-items:center;font:var(--tm-copy)}
+.gl.phone .gl-c{padding:0;gap:0}
+.gl.phone .gl-to{height:36px;padding:0 16px}
+.gk.phone{padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+.gk.phone .gk-h{font:var(--tm-copy)}
+.gk.phone .gk-r{min-height:48px}
+.gk.phone .gk-f .ui-btn{width:100%;min-height:48px}
+.rd.phone .rd-gl{font:var(--tm-copy)}

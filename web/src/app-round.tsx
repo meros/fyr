@@ -10,7 +10,9 @@ import { settleRun } from "./actions.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";
 import { currentDecision } from "./decode.ts";
 import { cardKey, questionsOf, type CardState } from "./question.ts";
-import { decodeRound, goOn, leaveBatch, leftOut, notNow, PRESS_GRACE_MS, roundAnswered, roundBatch, roundCard, roundKey, roundRefused, roundSent, startRound, syncRound, type Round, type RoundItem, type RoundKind } from "./round.ts";
+import { finishCovers, decodeRound, goOn, leaveBatch, leftOut, notNow, PRESS_GRACE_MS, roundAnswered, roundBatch, roundCard, roundKey, roundRefused, roundSent, startRound, syncRound, type Round, type RoundItem, type RoundKind } from "./round.ts";
+import { goalAsk, goalAskRows, openGoals, type Goal } from "./goals.ts";
+import type { useGoalActions } from "./app-goals.tsx";
 import { isDeskEntry, recordRoute } from "./desk-history.ts";
 import { useLive } from "./latest.ts";
 import type { useAppState } from "./app-state.tsx";
@@ -29,8 +31,8 @@ function storedRound(): Round | null {
   }
 }
 
-export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | "searchable" | "route" | "nav" | "phone" | "openThreadId" | "viewThread" | "roundFromRef">) {
-  const { store, searchable, route, nav, phone, openThreadId, viewThread, roundFromRef } = c;
+export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | "searchable" | "route" | "nav" | "phone" | "openThreadId" | "viewThread" | "roundFromRef" | "goalFromRef" | "goalOf" | "askRows">) {
+  const { store, searchable, route, nav, phone, openThreadId, viewThread, roundFromRef, goalFromRef, goalOf, askRows } = c;
   const on = phone ? nav.screen.name === "round" : route.kind === "round";
   const [round, setRound] = useState<Round | null>(storedRound);
   useEffect(() => {
@@ -45,12 +47,12 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
   const present = useMemo(() => {
     if (!on) return NONE;
     const out = new Map<string, Thread>();
-    for (const t of Object.values(store.threads)) {
+    for (const t of [...Object.values(store.threads), ...goalAskRows(openGoals(store.goals))]) {
       const card = roundCard(t);
       if (card) out.set(card.key, t);
     }
     return out;
-  }, [on, store.threads]);
+  }, [on, store.threads, store.goals]);
 
   // The host's news, before the paint. Nothing runs while no round is on screen; the first look after that catches up.
   const was = useRef(false);
@@ -61,9 +63,9 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
     }
     const inView = was.current;
     was.current = true;
-    const arrivals = Object.values(searchable);
-    setRound((r) => (r ? syncRound(r, new Set(present.keys()), arrivals, inView) : startRound(arrivals)));
-  }, [on, present, searchable, store.loaded]);
+    const arrivals = [...Object.values(searchable), ...askRows];
+    setRound((r) => (r ? syncRound(r, new Set([...present].filter(([k, t]) => k === r.at || !finishCovers(t, goalOf)).map(([k]) => k)), arrivals, inView, goalOf) : startRound(arrivals, goalOf)));
+  }, [on, present, searchable, askRows, goalOf, store.loaded]);
 
   // The card in view keeps the thread as it last was when someone else answers it, so nothing changes under the owner.
   const at = on ? (round?.at ?? null) : null;
@@ -85,11 +87,12 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
   const shown = useRef<{ on: boolean; key: string | null; keys: number; since: number }>({ on: false, key: null, keys: 0, since: 0 });
   if (shown.current.on !== on || shown.current.key !== cardId) shown.current = { on, key: cardId, keys: shown.current.on && on ? Date.now() : 0, since: Date.now() };
 
-  // Set while the open thread was opened from the round: leaving it goes back there.
-  const threadId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : route.kind === "thread" ? route.id : null;
+  // Set while the open thread or goal was opened from the round, or the thread from that goal: leaving it goes back there.
+  const openId = phone ? (nav.screen.name === "thread" || nav.screen.name === "goal" ? nav.screen.id : null) : route.kind === "thread" || route.kind === "goal" ? route.id : null;
   useEffect(() => {
-    if (roundFromRef.current !== threadId) roundFromRef.current = null;
-  }, [threadId, roundFromRef]);
+    const from = goalFromRef.current;
+    if (roundFromRef.current !== openId && !(from?.thread === openId && from?.goal === roundFromRef.current)) roundFromRef.current = null;
+  }, [openId, roundFromRef, goalFromRef]);
 
   return { round, setRound, roundOn: on, roundThread, roundGone, roundMerges, roundCardId: cardId, roundShown: shown, /** the thread the answers act on */ actThread: on ? roundThread : viewThread, actThreadId: on ? (roundThread?.id ?? null) : openThreadId };
 }
@@ -131,6 +134,8 @@ export interface RoundView {
   run(action: string, args?: Record<string, unknown>): Promise<boolean>;
   /** the same for the Merge dialog, which shows the host's refusal itself: its text, or null */
   send(action: string, args?: Record<string, unknown>): Promise<string | null>;
+  /** V0.goals-client: the goal's own card: finish it, not yet, or tick the check in view */
+  goal(answer: "finish" | "notYet" | "tick", g: Goal): Promise<boolean>;
   later(): void;
   resume(): void;
   open(tab?: string): void;
@@ -141,14 +146,15 @@ export interface RoundView {
 }
 
 export function useRoundActions(
-  c: Pick<ReturnType<typeof useAppState>, "api" | "searchable" | "phone" | "phoneRef" | "cmds" | "setCards" | "roundFromRef"> &
+  c: Pick<ReturnType<typeof useAppState>, "api" | "searchable" | "phone" | "phoneRef" | "cmds" | "setCards" | "roundFromRef" | "goalOf" | "askRows"> &
     Pick<ReturnType<typeof useNavHistory>, "navGo" | "navBack"> &
     Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> &
     Pick<ReturnType<typeof useThreadActions>, "navigateRoute" | "goHome"> &
     Pick<ReturnType<typeof useAnswers>, "answers" | "onCard"> &
+    Pick<ReturnType<typeof useGoalActions>, "goalsShell"> &
     ReturnType<typeof useRoundState>,
 ) {
-  const { api, searchable, phone, phoneRef, cmds, setCards, roundFromRef, navGo, navBack, decision, card, navigateRoute, goHome, answers, onCard, round, setRound, roundOn, roundThread, roundGone, roundMerges, roundCardId, roundShown } = c;
+  const { api, searchable, phone, phoneRef, cmds, setCards, roundFromRef, navGo, navBack, decision, card, navigateRoute, goHome, answers, onCard, round, setRound, roundOn, roundThread, roundGone, roundMerges, roundCardId, roundShown, goalOf, askRows, goalsShell } = c;
   const key = round?.at ?? null;
   const kind = roundMerges.length ? "merges" : ((key?.slice(0, key.indexOf(":")) as RoundKind | undefined) ?? null);
   const gones = (ms: RoundMerge[]) => new Set(ms.filter((m) => m.gone).map((m) => m.item.key));
@@ -230,6 +236,12 @@ export function useRoundActions(
       });
       return err;
     },
+    goal: (answer, g) =>
+      act(() => {
+        const point = goalAsk(g)?.point;
+        if (answer === "tick") return point ? goalsShell.tick(g, point, true) : Promise.resolve(false);
+        return answer === "finish" ? goalsShell.finish(g) : goalsShell.notYet(g);
+      }),
     later: () =>
       setRound((r) => {
         if (!r || (roundMerges.length && r.sent.length)) return r; // on their way: the card goes on by itself
@@ -238,7 +250,7 @@ export function useRoundActions(
     resume: () => setRound((r) => r && goOn(r)),
     // Open the thread where the card is: a change ready to merge on its changes, everything else in the conversation.
     // A shared card has no thread of its own: each merge opens its own.
-    open: (tab) => id && !roundMerges.length && toThread(id, tab ?? (kind === "merge" ? "changes" : "conv"), true),
+    open: (tab) => roundThread?.goal ? ((roundFromRef.current = roundThread.goal.id), goalsShell.open(roundThread.goal.id)) : id && !roundMerges.length && toThread(id, tab ?? (kind === "merge" ? "changes" : "conv"), true),
     openThread: (x) => toThread(x),
     close: () => (phoneRef.current ? navBack() : goHome()),
     early: () => Date.now() - roundShown.current.since < PRESS_GRACE_MS,
@@ -246,7 +258,7 @@ export function useRoundActions(
 
   /** Start round: a new one over what waits now. */
   const openRound = () => {
-    setRound(startRound(Object.values(searchable)));
+    setRound(startRound([...Object.values(searchable), ...askRows], goalOf));
     if (phoneRef.current) navGo({ screen: { name: "round" }, sheet: null });
     else navigateRoute({ kind: "round" });
   };

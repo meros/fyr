@@ -35,6 +35,8 @@ export interface NewThreadArgs {
   effort?: string;
   /** V0.132: the host it starts on (slice 2b: always named, by install id) */
   host?: HostId;
+  /** V0.goals-client: it leads a goal made with it */
+  goal?: boolean;
 }
 
 // ---- the one remembered-defaults record ----
@@ -140,6 +142,8 @@ export interface NewThreadForm {
   text: string;
   title: string;
   liveView: boolean;
+  /** V0.goals-client: the thread leads a goal */
+  goal?: boolean;
   /** V0.132: the host the thread starts on, by install id: set when the form settles (the filter's project's host, else
    *  the picker's start, shown in it), then by the owner. None until a host can be named. */
   host?: HostId;
@@ -479,6 +483,7 @@ export function createArgs(f: NewThreadForm, ctx: FormCtx, send: { text: string;
     title: f.title.trim() || undefined,
     projectId: pid,
     view: f.liveView || undefined,
+    ...(f.goal ? { goal: true } : {}),
     host: formHost(f, ctx),
   };
 }
@@ -531,6 +536,7 @@ export interface NewThreadDraft {
   text: string;
   title: string;
   liveView?: boolean;
+  goal?: boolean;
   /** when the owner last changed it (this browser's clock, ms) */
   at?: number;
   /** how many files were attached */
@@ -557,6 +563,7 @@ export function draftOf(f: NewThreadForm, ctx: FormCtx, o: { at?: number; files?
   if (!f.text.trim() && !f.title.trim() && !np?.name.trim() && !o.files) return null;
   const d: NewThreadDraft = { text: f.text, title: f.title };
   if (f.liveView) d.liveView = true;
+  if (f.goal) d.goal = true;
   if (o.at) d.at = o.at;
   if (o.files) d.files = o.files;
   const host = formHost(f, ctx);
@@ -581,6 +588,7 @@ export function loadDraft(kv: KeyValue | null): NewThreadDraft | null {
     if (text === undefined || title === undefined) return null;
     const d: NewThreadDraft = { text, title };
     if (j.liveView === true) d.liveView = true;
+    if (j.goal === true) d.goal = true;
     if (typeof j.at === "number" && j.at > 0) d.at = j.at;
     if (typeof j.files === "number" && j.files > 0) d.files = Math.floor(j.files);
     const host = asHostId(str(j.host));
@@ -630,7 +638,7 @@ export function draftReady(d: NewThreadDraft, ctx: FormCtx): boolean {
 export function restoreDraft(f: NewThreadForm, d: NewThreadDraft, ctx: FormCtx, last: Remembered = {}, part: "all" | "words" | "picks" = "all", filtered = false): NewThreadForm {
   const np = d.newProject;
   const step = (x: NewThreadForm, folder: boolean): NewThreadForm => (np ? { ...x, draft: { name: np.name, folder: folder ? np.folder : "" } } : x);
-  let out: NewThreadForm = part === "picks" ? f : { ...f, text: d.text, title: d.title, liveView: !!d.liveView };
+  let out: NewThreadForm = part === "picks" ? f : { ...f, text: d.text, title: d.title, liveView: !!d.liveView, ...(d.goal ? { goal: true } : {}) };
   if (part === "words") return step(out, true);
   const hand: NonNullable<NewThreadForm["hand"]> = { ...out.hand };
   // The picks are one host's: with that host gone (or another install's id after a rotation) only the texts return.
@@ -721,9 +729,15 @@ export const DRAFT_ENTER_NOTE = "This is the draft, unchanged. Press Enter again
 // ---- V0.dialogs-review: the form's words, one spelling for the desktop dialog and the phone screen ----
 
 /** The prompt's placeholder; "the agent", never a provider's name (the provider is a choice of this form). */
-export function promptPlaceholder(hasFiles: boolean): string {
+export function promptPlaceholder(hasFiles: boolean, goal = false): string {
+  if (goal) return "What do you want done?";
   return hasFiles ? "Add a note (optional)" : "What should the agent do?";
 }
+
+/** V0.goals-client: what starting a goal means, shown once Goal is chosen. */
+export const GOAL_HELP = "One thread leads it, writes a short “done when” list from your words and starts others when it needs to. You get one row in the inbox.";
+/** Why Start is off for a goal with no words: its list comes from them. */
+export const GOAL_EMPTY = "Say what you want done: the goal's list comes from your words.";
 
 /** What Live view does, as text beside the box on both fronts (a tooltip does not exist on a phone). */
 export const LIVE_VIEW_HELP = "The agent keeps a page of its state pinned above the conversation.";

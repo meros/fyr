@@ -89,6 +89,7 @@ export function applyHidden(s: View, hidden: Hidden): View {
     hostList,
     stalls: s.stalls.filter((x) => !x.host || !keys.has(x.host)),
     trains: s.trains.filter((x) => !x.host || !keys.has(x.host)),
+    goals: s.goals.filter((g) => !keys.has(g.hostId) && !s.projects.some((p) => !!g.projectId && projectIsHidden(p, hidden) && (p.members ?? [p]).some((m) => m.id === g.projectId))),
   };
 }
 

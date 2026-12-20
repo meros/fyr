@@ -54,7 +54,7 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     document.getElementById(`sec-${k}`)?.scrollIntoView({ block: "start" });
     if (first) {
       // V0.109: the row g1–g5 marks is the open thread.
-      if (route.kind === "thread") openThread(first.id);
+      if (route.kind === "thread" || route.kind === "goal") openThread(first.id);
       else setLastOpen(first.id);
       setZone("list");
     }
@@ -62,12 +62,14 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
 
   // V0.109, V0.186: the open thread's row is drawn when its section is open.
   const openId = route.kind === "thread" ? route.id : null;
-  const openSection = openId && store.threads[openId] ? sectionOf(store.threads[openId]) : null;
+  // V0.goals-client: in Goals that row is its goal's (`sel`).
+  const openRow = route.kind === "thread" || route.kind === "goal" ? sel : null;
+  const openSection = openRow && listed[openRow] ? sectionOf(listed[openRow]) : openId && store.threads[openId] ? sectionOf(store.threads[openId]) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- expands the open thread's section only when the open thread, the open section or whether it is listed changes; on every rows update it would re-expand a section the owner folded */
   useEffect(() => {
-    const k = cutSection(rows, openId, limits);
+    const k = cutSection(rows, openRow, limits);
     if (k) (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })));
-  }, [openId, openSection, !!(openId && listed[openId]), limits]);
+  }, [openRow, openSection, !!(openRow && listed[openRow]), limits]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // Keep the mark visible: when it changes, moves to another section or the pinned block, or is drawn again.

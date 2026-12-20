@@ -1,6 +1,6 @@
 # 0050 Goals, rules and rounds: less switching between threads, in three steps
 
-Date: 2026-12-20 · Status: accepted (built: the Round, the goal record, the rules' host part) · Builds on 0024 (the change as a work item), 0049 (one route model, one ActionCard), V0.merge-brief · Learns from 0044 (withdrawn)
+Date: 2026-12-20 · Status: accepted (built: the Round, goals, the rules' host part) · Builds on 0024 (the change as a work item), 0049 (one route model, one ActionCard), V0.merge-brief · Learns from 0044 (withdrawn)
 
 ## Context
 
@@ -19,7 +19,7 @@ Keeper (0044) tried to solve this with a surface that described the work in a mo
 Option 3, in this order.
 
 1. **Rounds (accepted, V0.round).** Your move answered one card at a time, in place, on today's threads and records. The order is fixed at the start and grouped so that one context loads once. The merge card is the one that matters most: it is shown in its context and stays the owner's press.
-2. **Goals (the record is built, V0.goals-record; the clients follow).** A goal is a short text the owner writes, and threads belong to it. The round then groups by goal and gets one more kind of card. A goal's state is read from its threads' records.
+2. **Goals (built, V0.goals-record and V0.goals-client).** A goal is a short text the owner writes, and threads belong to it. The round then groups by goal and gets one more kind of card. A goal's state is read from its threads' records.
 3. **Rules (the host part is built, V0.goal-rules).** Where the owner gives the same answer again and again, a goal has a switch for it; only the owner's press turns one on, and each rule shows what it did. Fyr does not offer or suggest one.
 
 Rules that hold for all three:
@@ -35,6 +35,9 @@ Rules that hold for all three:
 - **Points, not progress.** A goal is done when its points are, and a point's state is worked out from merged changes and from the threads, or it is the owner's own tick. An agent writes the draft and links the work; it cannot tick, finish, or take away what is not done.
 - **The owner's words win**, and the work never waits for the owner to read the draft.
 - **One goal per thread.** Two would put a thread in two rows, and the row must replace rows.
+- **The row replaces rows** (V0.goals-client, SPEC 13.6b). All threads is one press away and unchanged, so a goal never hides work for good. Without a goal nothing in the inbox is new.
+- **Fyr offers a goal once, and guesses no members.** The offer is a notice in the thread that started three others; the owner ticks what belongs.
+- **Finish is the bulk settle**, with its undo. It is not a second way to end threads.
 
 ### Rules per goal (V0.goal-rules, SPEC 3.19)
 

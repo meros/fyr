@@ -27,6 +27,7 @@ import {
   setDeploy,
   setStall,
   setTrains,
+  setGoals,
   type Store,
   applyThreadPatch,
   moveHostInStore,
@@ -252,6 +253,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       deploy: (p) => batch((s) => setDeploy(s, p)),
       stall: (host, raw) => batch((s) => setStall(s, host, raw)),
       trains: (host, raw) => batch((s) => setTrains(s, host, raw)),
+      goals: (host, raw) => batch((s) => setGoals(s, host, raw)),
       hosts: (hs) => batch((s) => setHosts(s, hs)),
       hostMarks: (m) => batch((s) => ({ ...s, hostMarks: m })), // V0.171
       conn: (c) => {
@@ -320,12 +322,12 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       if (moveHostKeys(browserStorage(), was, now)) rereadFilters();
       void cache.moveHost(was, now);
       setStore((s) => moveHostInStore(s, was, now));
-      setRoute((r) => (r.kind === "thread" && moveRef(r.id, was, now) !== r.id ? { ...r, id: moveRef(r.id, was, now) } : r));
+      setRoute((r) => ((r.kind === "thread" || r.kind === "goal") && moveRef(r.id, was, now) !== r.id ? { ...r, id: moveRef(r.id, was, now) } : r));
       setLastOpen((id) => (id ? moveRef(id, was, now) : id));
     }
     // One replace for all the rotations: each one against the same stale `nav` would overwrite the one before.
     const sc = nav.screen;
-    if (sc.name === "thread") {
+    if (sc.name === "thread" || sc.name === "goal") {
       const id = moveRefAll(sc.id, moves);
       if (id !== sc.id) navReplace({ ...nav, screen: { ...sc, id } });
     } else if (sc.name === "settings" && sc.page === "projects" && sc.sub && sc.sub !== "new" && !sc.sub.startsWith("group/")) {

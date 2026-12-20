@@ -14,6 +14,7 @@ import { PHONE_LOOK, ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.
 import type { Api } from "./api/contract.ts";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { type PhoneProps } from "./phone-header.tsx";
+import { goalDoneText } from "./goals.ts";
 
 /** V0.54, V0.170: an offline host says so on a row, in words (it is state). Which host a row is on is its mark at the
  *  title's start (row-ui.tsx), as on the desktop, so the words for an online host are gone. */
@@ -121,7 +122,8 @@ export const MRow = memo(
     if ((e.target as Element | null)?.closest("button, .rneed")) return;
     rowRef.current?.getAnimations().forEach((a) => a.cancel());
     const p = live.current;
-    swRef.current = p.list.selecting ? idle : swipeStart(e.clientX, e.clientY);
+    // V0.goals-client: a goal's row has no swipe: settle and snooze are for one thread.
+    swRef.current = p.list.selecting || t.goal ? idle : swipeStart(e.clientX, e.clientY);
     samples.current = [];
     lp.current = { timer: null, x: e.clientX, y: e.clientY, fired: false };
     if (!p.list.selecting) {
@@ -225,6 +227,7 @@ export const MRow = memo(
     }
     const p = live.current;
     if (p.list.selecting) {
+      if (t.goal) return p.commands.notify("A goal is not selected with threads. Choose All threads to pick its own.");
       const n = new Set(p.list.picked);
       if (n.has(t.id)) n.delete(t.id);
       else n.add(t.id);
@@ -235,7 +238,7 @@ export const MRow = memo(
   };
 
   const side = under ? (under.dir > 0 ? avail.right : avail.left) : null;
-  const lead = selecting ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
+  const lead = selecting && !t.goal ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
   const pre = t.hostOffline ? <MHost t={t} /> : undefined;
   const body = <ThreadRow t={t} now={now} look={PHONE_LOOK} density={density} lead={lead} pre={pre} guest={guest} />;
   return (
@@ -259,7 +262,7 @@ export const MRow = memo(
         onClick={onClick}
         onContextMenu={(e) => e.preventDefault()}
         role="button"
-        aria-label={`${t.title}, ${stateLine(t)}${guest ? `, ${GUEST_TEXT[guest].tag}` : ""}`}
+        aria-label={`${t.goal ? `Goal: ${t.title}, ${[t.attention.reason, goalDoneText(t.goal)].filter(Boolean).join(", ")}` : `${t.title}, ${stateLine(t)}`}${guest ? `, ${GUEST_TEXT[guest].tag}` : ""}`}
       >
         {body}
       </div>

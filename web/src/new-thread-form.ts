@@ -25,6 +25,7 @@ import {
   keptFiles,
   NEW_DRAFT_KEY,
   formFolder,
+  GOAL_EMPTY,
   formHost,
   formProfiles,
   formProjects,
@@ -165,7 +166,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     if (sent.current || stale.current) return;
     const d = draftOf(formRef.current, ctxRef.current, { at: edited.current || Date.now(), files: chipsRef.current.filter((c) => c.status !== "error").length });
     const w = waiting.current;
-    saveDraft(browserStorage(), w && d ? { ...w, text: d.text, title: d.title, liveView: d.liveView, newProject: d.newProject, at: d.at, files: d.files } : d);
+    saveDraft(browserStorage(), w && d ? { ...w, text: d.text, title: d.title, liveView: d.liveView, goal: d.goal, newProject: d.newProject, at: d.at, files: d.files } : d);
   };
   // The first render's files: the chips the closed form kept, when this form starts on the host they were uploaded to.
   const back = useMemo(() => {
@@ -285,7 +286,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   const curGroupProv = here && cur?.groupId ? o.groupProviders?.[here]?.[cur.groupId] : undefined;
   const strictMsg = strictEmptyError(cur, curGroup, curGroupProv);
   const providerBlock = !making && !profiles.length ? (strictMsg ? `${strictMsg}.` : hostHasProfiles ? (cur ? `No allowed providers for ${cur.name} on this host.` : "No allowed providers on this host.") : "") : "";
-  const block = startBlock(plan.ok ? null : plan.reason, hostOfflineNote(here, o.hosts, now) || providerBlock);
+  const block = startBlock(plan.ok ? null : plan.reason, hostOfflineNote(here, o.hosts, now) || providerBlock) || (f.goal && plan.ok && plan.empty ? GOAL_EMPTY : "");
 
   /** `by`: "enter" for the key. A restored draft nobody touched does not start on the first Enter (the owner may
    *  not have seen what is in the form); a press of the button is a look at it. */
@@ -374,7 +375,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     /** V0.dialogs-review (5, 23): why Start is off ("" when it is not), and the button's words: the one primary button
      *  of the form says that it makes the project too while the New project step is open (11) */
     block,
-    startLabel: plan.ok && plan.empty ? "Start empty" : "Start",
+    startLabel: plan.ok && plan.empty && !f.goal ? "Start empty" : "Start",
     /** V0.dialogs-review (3): the line above the prompt. `draft`: the form opened with a draft, and the line says what
      *  it is (new-thread.ts `draftLine`) until the owner changes the form or hides the line. `discarded`: the owner
      *  emptied the form, and can take that back until the next change. */
