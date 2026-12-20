@@ -8,12 +8,14 @@
 // The phone differs in its stylesheet only (cards.css .m-eff: 44 px hunk rows and Compare button for touch, taller
 // pictures); a before and its after stay side by side on both, since the pair is the point.
 
+import { useContext } from "preact/hooks";
 import { useApi } from "./api-context.ts";
-import { briefView, lookAtRef, riskLine, type BriefView, type ShotPair } from "./decision.ts";
+import { RoundPlaceContext } from "./decision-ui.tsx";
+import { briefView, lookAtRef, prWords, riskLine, type BriefView, type ShotPair } from "./decision.ts";
 import type { HostId } from "./hostid.ts";
 import { openCompare, type ComparePair } from "./compare-ui.tsx";
 import { openImages, type ViewerImage } from "./preview-ui.tsx";
-import type { BriefShot, Decision } from "./types.ts";
+import type { BriefShot, Decision, PullRequest } from "./types.ts";
 import { Disclosure, cx } from "./ui/index.ts";
 import { ThreadText } from "./thread-links-ui.tsx";
 
@@ -47,13 +49,63 @@ function comparePairs(pairs: readonly ShotPair[], src: (id: string) => string): 
   return { list, at };
 }
 
-export function MergeBrief({ d, hostId }: { d: Pick<Decision, "effect">; /** the thread's host, whose store holds the pictures */ hostId?: HostId }) {
-  const v = briefView(d);
-  if (!v || (!v.says && !v.known)) return null;
-  return <BriefBody v={v} hostId={hostId} />;
+/** V0.round: what a merge does, first and large: the agent's word when it gave one, with the PR's title under it. */
+export function MergeLead({ d, title, hostId }: { d: Partial<Pick<Decision, "effect">>; title: string; hostId?: HostId }) {
+  const what = d.effect?.brief?.what ?? "";
+  if (!what && !title) return null;
+  return (
+    <div class="rd-lead">
+      <h2 class="rd-what">
+        <ThreadText text={what || title} host={hostId} />
+      </h2>
+      {what && (
+        <p class="rd-from">
+          The agent's words{title && title !== what ? ` · ${title}` : ""}
+        </p>
+      )}
+    </div>
+  );
 }
 
-function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
+/** V0.round: what Fyr read of the merge, apart from what the agent says, and the way to the changes themselves. */
+export function MergeFactRows({ pr, known, sensitive = [], onChanges }: { pr?: Pick<PullRequest, "checks" | "review"> | null; known?: string; sensitive?: readonly string[]; onChanges(): void }) {
+  const facts = [prWords(pr), known].filter(Boolean).join(" · ");
+  return (
+    <div class="mb-read">
+      <div class="mb-row mb-known">
+        <span class="mb-src">Fyr</span>
+        <span class="mb-t">
+          {facts && <span>{facts}</span>}
+          <button type="button" class="mb-go" onClick={onChanges}>
+            See the changes ›
+          </button>
+        </span>
+      </div>
+      {sensitive.length > 0 && <LookRow paths={sensitive} />}
+    </div>
+  );
+}
+
+function LookRow({ paths }: { paths: readonly string[] }) {
+  return (
+    <div class="mb-row mb-sens">
+      <span class="mb-src">Look</span>
+      <span class="mb-t">{paths.join(", ")}</span>
+    </div>
+  );
+}
+
+export function MergeBrief({ d, hostId, pr }: { d: Pick<Decision, "effect">; /** the thread's host, whose store holds the pictures */ hostId?: HostId; pr?: PullRequest | null }) {
+  const round = useContext(RoundPlaceContext);
+  const v = briefView(d);
+  if (!v || (!round && !v.says && !v.known)) return null;
+  return <BriefBody v={v} hostId={hostId} pr={pr} onChanges={round?.onChanges} />;
+}
+
+/** `onChanges` (V0.round): the round's order. The card's lead says what it does, so the pictures come first, then the
+ *  risk and what was run, and what Fyr read stands last on its own with the link to the changes. */
+function BriefBody({ v, hostId, pr, onChanges }: { v: BriefView; hostId?: HostId; pr?: PullRequest | null; onChanges?(): void }) {
+  const inRound = !!onChanges;
   const { attachmentUrl } = useApi();
   const s = v.says;
   const risk = s ? riskLine(s.risk, s.riskWhy) : "";
@@ -65,25 +117,50 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
     if (i !== undefined && (shot === p.before || shot === p.after)) openCompare(cmp.list, i);
     else openImages(items, at.get(shot) ?? 0);
   };
+  const pictures = s && s.pairs.length > 0 && (
+    <div class="mb-pairs">
+      {s.pairs.map((p) => (
+        <div class="mb-pair" key={p.name || "-"}>
+          {(p.name || cmp.at.has(p)) && (
+            <div class="mb-ph">
+              {p.name && <span class="mb-pn">{p.name}</span>}
+              {cmp.at.has(p) && (
+                <button type="button" class="mb-cmp" title="Compare before and after: side by side, swipe, fade, blink, diff" onClick={() => openCompare(cmp.list, cmp.at.get(p) ?? 0)}>
+                  Compare
+                </button>
+              )}
+            </div>
+          )}
+          <div class={cx("mb-shots", (p.before ? 1 : 0) + (p.after ? 1 : 0) + p.other.length > 1 && "two")}>
+            {[p.before, p.after, ...p.other].map(
+              (x, i) =>
+                x?.attachment && (
+                  <button type="button" class="mb-shot" key={i} title={`${shotTitle(x, p.name)}: ${cmp.at.has(p) && (x === p.before || x === p.after) ? "compare" : "open"} full screen`} onClick={() => open(x, p)}>
+                    <img src={src(x.attachment)} alt={shotTitle(x, p.name)} loading="lazy" decoding="async" />
+                    <span class="mb-lab">{x.label || x.title || ""}</span>
+                  </button>
+                ),
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div class={cx("mb", `mb-${v.depth}`)} data-depth={v.depth} data-risk={s?.risk || undefined}>
-      {v.known && (
+      {inRound && pictures}
+      {!inRound && v.known && (
         <div class="mb-row mb-known">
           <span class="mb-src">Fyr</span>
           <span class="mb-t">{v.known}</span>
         </div>
       )}
-      {v.sensitive.length > 0 && (
-        <div class="mb-row mb-sens">
-          <span class="mb-src">Look</span>
-          <span class="mb-t">{v.sensitive.join(", ")}</span>
-        </div>
-      )}
-      {s && (
+      {!inRound && v.sensitive.length > 0 && <LookRow paths={v.sensitive} />}
+      {s && (!inRound || risk || (v.depth === "line" && s.verified.length > 0)) && (
         <div class="mb-row mb-says">
           <span class="mb-src">Agent</span>
           <span class="mb-t">
-            {s.what && (
+            {!inRound && s.what && (
               <b class="mb-what">
                 <ThreadText text={s.what} host={hostId} />
               </b>
@@ -113,35 +190,7 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
           </ul>
         </div>
       )}
-      {s && s.pairs.length > 0 && (
-        <div class="mb-pairs">
-          {s.pairs.map((p) => (
-            <div class="mb-pair" key={p.name || "-"}>
-              {(p.name || cmp.at.has(p)) && (
-                <div class="mb-ph">
-                  {p.name && <span class="mb-pn">{p.name}</span>}
-                  {cmp.at.has(p) && (
-                    <button type="button" class="mb-cmp" title="Compare before and after: side by side, swipe, fade, blink, diff" onClick={() => openCompare(cmp.list, cmp.at.get(p) ?? 0)}>
-                      Compare
-                    </button>
-                  )}
-                </div>
-              )}
-              <div class={cx("mb-shots", (p.before ? 1 : 0) + (p.after ? 1 : 0) + p.other.length > 1 && "two")}>
-                {[p.before, p.after, ...p.other].map(
-                  (x, i) =>
-                    x?.attachment && (
-                      <button type="button" class="mb-shot" key={i} title={`${shotTitle(x, p.name)}: ${cmp.at.has(p) && (x === p.before || x === p.after) ? "compare" : "open"} full screen`} onClick={() => open(x, p)}>
-                        <img src={src(x.attachment)} alt={shotTitle(x, p.name)} loading="lazy" decoding="async" />
-                        <span class="mb-lab">{x.label || x.title || ""}</span>
-                      </button>
-                    ),
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {!inRound && pictures}
       {s && s.links.length > 0 && (
         <div class="mb-row mb-links">
           <span class="mb-src">Links</span>
@@ -185,6 +234,7 @@ function BriefBody({ v, hostId }: { v: BriefView; hostId?: HostId }) {
           ))}
         </div>
       )}
+      {onChanges && <MergeFactRows pr={pr} known={v.known} sensitive={v.sensitive} onChanges={onChanges} />}
     </div>
   );
 }

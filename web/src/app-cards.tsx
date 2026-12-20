@@ -4,7 +4,7 @@
 import { isTextTarget } from "./app-util.tsx";
 import { syncWindowPresence } from "./badge.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Decision } from "./types.ts";
+import type { Decision, Thread } from "./types.ts";
 import { createKeyGuard } from "./send-guard.ts";
 import { currentDecision } from "./decode.ts";
 import { markSent, SEEN_DELAY_MS, setWindowFocus, shouldMarkSeen } from "./seen.ts";
@@ -21,10 +21,10 @@ import { moveOnAfterAnswer } from "./no-interrupt.ts";
 import { decisionGitHubMerge } from "./workflow-scope.ts";
 
 
-export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "help" | "setInText" | "sec" | "gatedRef" | "viewThread">) {
-  const { api, threadsRef, tracker, setTracker, cards, setCards, help, setInText, sec, gatedRef, viewThread } = c;
+export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "help" | "setInText" | "sec" | "gatedRef" | "viewThread"> & { /** the thread whose decision is answered: the open one, or the round's (V0.round) */ actThread: Thread | undefined }) {
+  const { api, threadsRef, tracker, setTracker, cards, setCards, help, setInText, sec, gatedRef, viewThread, actThread } = c;
   // Decision card state follows the open decision.
-  const decision: Decision | null = viewThread ? currentDecision(viewThread) : null;
+  const decision: Decision | null = actThread ? currentDecision(actThread) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- only a newly opened decision (its id) seeds a card; the decision and the cards are read at that moment */
   useEffect(() => {
     if (decision?.kind === "ask" && !cards[decision.id]) setCards((c) => ({ ...c, [decision.id]: initCard(decision) }));
@@ -105,8 +105,8 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
  *  `answers` is what the phone calls: it stays on the thread it answered, which its own screen leaves. `submitAsk`,
  *  `nextNeeding` and `answerField` are the desktop's: it walks on once the host took the answer and says so in an
  *  arrival bar, and its composer is the answer field of an open question (the phone's card has its own field). */
-export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds" | "openThreadId" | "cards" | "setCards" | "store" | "sel" | "sec" | "setArrival" | "modalStack" | "threadsRef"> & Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
-  const { api, cmds, openThreadId, cards, setCards, store, sel, sec, setArrival, modalStack, threadsRef, decision, card, openThread } = c;
+export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds" | "cards" | "phoneRef" | "roundFromRef" | "setCards" | "store" | "sel" | "sec" | "setArrival" | "modalStack" | "threadsRef"> & Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "closeThread"> & { actThreadId: string | null; navBack(): void }) {
+  const { api, cmds, actThreadId: openThreadId, phoneRef, roundFromRef, closeThread, navBack, cards, setCards, store, sel, sec, setArrival, modalStack, threadsRef, decision, card, openThread } = c;
   const openIdRef = useLive(openThreadId);
   const secRef = useLive(sec);
   const selRef = useLive(sel);
@@ -120,11 +120,12 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
   );
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const guard = useRef(createKeyGuard(setBusyIds)).current;
-  const submit = (d: Decision): Promise<boolean> =>
+  /** `cs`: the card as the press left it, when the press itself sends (V0.round); else the card as it is. */
+  const submit = (d: Decision, given?: CardState): Promise<boolean> =>
     guard.run(
       d.id,
       async () => {
-        const cs = cards[d.id];
+        const cs = given ?? cards[d.id];
         const send = cs ? submitOf(cs, d) : null;
         if (!send || !openThreadId) return false;
         return (await cmds.run("thread.answer", [openThreadId], answerArgs(d, send))) > 0;
@@ -204,10 +205,24 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
         // V0.no-interrupt-rest (3): the host's yes can come late. An owner who has opened another thread or interacted
         // since is left where they are. Read live refs after await.
         if (!moveOnAfterAnswer({ stillOpen: openIdRef.current === id, keyAfter: lastKeyAt() > at })) return;
+        if (roundFromRef.current === id) return closeThread();
         const to = nextNeeding(1, id);
         if (to) setArrival(arrive(from, to, secRef.current.needs.map((t) => t.id)));
       },
     );
+  };
+
+  /** V0.round (7): an answer in a thread opened from the round goes back to the round, as submitAsk does, unless the
+   *  owner has moved or pressed a key since. */
+  const thenRound = async (run: () => Promise<boolean>): Promise<boolean> => {
+    const id = openThreadId;
+    const at = Date.now();
+    const ok = await run();
+    if (ok && id && roundFromRef.current === id && moveOnAfterAnswer({ stillOpen: openIdRef.current === id, keyAfter: lastKeyAt() > at })) {
+      if (phoneRef.current) navBack();
+      else closeThread();
+    }
+    return ok;
   };
 
   /** Enter in the desktop's answer field: the text answers the active question, then submit or move on. */
@@ -230,5 +245,5 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
         }
       : null;
 
-  return { answers: { submit, cancel, allow }, decisionBusy, onCard, submitAsk, nextNeeding, answerField };
+  return { answers: { submit, cancel, allow }, decisionBusy, onCard, submitAsk, thenRound, nextNeeding, answerField };
 }

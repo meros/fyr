@@ -33,6 +33,8 @@ export interface InboxSectionsProps {
   onExpand(k: SectionKey): void;
   /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle (sweep=false) and Finished (sweep=true) */
   onSettleAll?(ids: string[], sweep?: boolean): unknown;
+  /** V0.round: start a round over Your move */
+  onRound?(): void;
   onOpenThread(id: string): void;
   /** Renders one row; `queue` is set while reordering the queue in Moving. */
   renderRow(t: Thread, ctx: { density: RowDensity; queue?: SlotRowArgs }): ComponentChildren;
@@ -80,7 +82,8 @@ export function InboxSections(p: InboxSectionsProps) {
           phone,
         });
         const showFinishedSettle = s.key === "seen" && v.open && !p.selecting && v.finishedSettle.any && !!p.onSettleAll;
-        const hasBtn = v.reorder || showFinishedSettle;
+        const showRound = s.key === "needs" && v.list.length > 0 && !p.selecting && !!p.onRound;
+        const hasBtn = v.reorder || showFinishedSettle || showRound;
         return (
           <Wrap key={s.key} id={`${idPrefix}${s.key}`}>
             <div
@@ -106,6 +109,19 @@ export function InboxSections(p: InboxSectionsProps) {
                   }}
                 >
                   {v.ord ? "Done" : "Reorder queue"}
+                </Button>
+              ) : showRound ? (
+                <Button
+                  size={phone ? "sm" : "xs"}
+                  class={phone ? "m-sbtn" : "sbtn"}
+                  data-mk="start-round"
+                  title={!phone ? "Answer Your move one card at a time (a)" : undefined}
+                  onClick={(e) => {
+                    e.stopPropagation(); // the header toggles its section
+                    p.onRound?.();
+                  }}
+                >
+                  Start round
                 </Button>
               ) : showFinishedSettle ? (
                 <SettleAllButton

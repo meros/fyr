@@ -190,6 +190,8 @@ interface InboxProps {
   onToggle(k: SectionKey): void;
   /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle and Finished */
   onSettleAll?(ids: string[], sweep?: boolean): unknown;
+  /** V0.round */
+  onRound?(): void;
   onExpand(k: SectionKey): void;
   onNew(): void;
   onFocusZone(): void;
@@ -258,6 +260,7 @@ export function Inbox(p: InboxProps) {
           onToggle={p.onToggle}
           onExpand={p.onExpand}
           onSettleAll={p.onSettleAll}
+          onRound={p.onRound}
           onOpenThread={p.onClick}
           renderRow={(t, { density, queue: a }) =>
             a ? (

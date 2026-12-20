@@ -4,16 +4,16 @@ import { approvalView } from "./approval-view.ts";
 import type { RuleOfferText } from "./approval.ts";
 import { type ApprovalField, type ApprovalText } from "./approvals.ts";
 import { ciStaleLine, type EffectText } from "./effects.ts";
-import { useContext, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { CardView, HoverCard, useHover } from "./card-ui.tsx";
 import type { Change, Decision, PullRequest } from "./types.ts";
 import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
-import { back, openOther, pick, progressText, questionsOf, goTo, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
-import { ActionCard, Badge, Button, Callout, CodeWell, Disclosure, Kbd, OptionGrid, RuleOfferBox, cx } from "./ui/index.ts";
+import { back, openOther, pick, progressText, questionsOf, goTo, pickSends, setOther, settledOf, skip, type CardState, nextOpen, submitState } from "./question.ts";
+import { ActionCard, Badge, Button, Callout, CodeWell, Disclosure, Input, Kbd, OptionGrid, RuleOfferBox, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
-import { cardKeys, DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
-import { MergeBrief } from "./merge-brief-ui.tsx";
+import { cardKeys, DecisionActions, DecisionHead, DecisionPendingContext, RoundPlaceContext, SuggestedMark } from "./decision-ui.tsx";
+import { MergeBrief, MergeLead } from "./merge-brief-ui.tsx";
 import { SensitiveCallout } from "./merge-ui.tsx";
 import { ThreadTitlesContext } from "./thread-context.ts";
 import { ThreadLink, ThreadText } from "./thread-links-ui.tsx";
@@ -31,7 +31,7 @@ interface CardProps {
   /** V0.github-merge-recheck: ask the host to re-check a change's PR on GitHub (`change.refresh`) */
   onRefresh?(change: string): void;
   /** U15: send the answers of an ask card */
-  onSubmitAsk?(d: Decision): void;
+  onSubmitAsk?(d: Decision, cs?: CardState): void;
   /** V0.approval-rule-suggest: the approval-rule line Fyr offers beside this approval, and the owner's press on it */
   offer?: RuleOfferText | null;
   onRule?(key: string, accept: boolean): unknown;
@@ -55,7 +55,7 @@ function asker(d: Decision): string {
 /** The plain body of an effect card (V0.27): reason, what happens, details behind a toggle. V0.merge-brief: a merge
  *  ask shows its brief (what Fyr knows, what the agent says) first; with a brief, what Fyr does on Merge moves into
  *  Details, so a low-risk card is one line over its buttons. */
-export function EffectBody({ d, x, cls = "", hostId }: { d: Decision; x: EffectText; cls?: string; hostId?: HostId }) {
+export function EffectBody({ d, x, cls = "", hostId, pr }: { d: Decision; x: EffectText; cls?: string; hostId?: HostId; /** the PR a merge lands, for what Fyr read of it (V0.round) */ pr?: PullRequest | null }) {
   const briefed = !!d.effect?.brief;
   return (
     <div class={cx("eff", cls)}>
@@ -65,7 +65,7 @@ export function EffectBody({ d, x, cls = "", hostId }: { d: Decision; x: EffectT
           {ciStaleLine(x.ciStale)}
         </Callout>
       )}
-      <MergeBrief d={d} hostId={hostId} />
+      <MergeBrief d={d} hostId={hostId} pr={pr} />
       {x.why && (
         <p class="eff-why">
           <ThreadText text={x.why} host={hostId} />
@@ -168,6 +168,7 @@ export { RuleOfferBox as RuleOffer };
 export function DecisionCard(p: CardProps) {
   const { d } = p;
   const busy = useContext(DecisionPendingContext);
+  const inRound = !!useContext(RoundPlaceContext);
   // V0.decline-reason: Change… opens one line under the choices; a new decision starts closed.
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
   const change = chg && chg.id === d.id ? chg : null;
@@ -196,13 +197,13 @@ export function DecisionCard(p: CardProps) {
       aria-label={decisionHead(v, p.pr)}
       data-fyr-busy={change ? "" : undefined}
       icon={<StateIcon state="asking" size={14} />}
-      header={<DecisionHead text={decisionHead(v, p.pr)} />}
-      lead={lead ? <div class="q">{lead}</div> : undefined}
+      header={<DecisionHead text={decisionHead(v, inRound ? null : p.pr)} />}
+      lead={inRound && kind === "merge" ? <MergeLead d={d} title={lead} hostId={p.hostId} /> : lead ? <div class="q">{lead}</div> : undefined}
       {...cardKeys(choices, choose)}
     >
       <div class="payload">
         {a && <ApprovalBody a={a} host={v.host} hostId={p.hostId} who={asker(d)} />}
-        {x && <EffectBody d={d} x={x} hostId={p.hostId} />}
+        {x && <EffectBody d={d} x={x} hostId={p.hostId} pr={p.pr} />}
       </div>
       <DecisionActions
         choices={choices}
@@ -234,6 +235,7 @@ export function DecisionCard(p: CardProps) {
  *  Desktop only: the phone's option shows its whole description and has no hover. The card is a tooltip: it takes no
  *  focus and closes when the pointer leaves, so it never changes what the owner's next key does (V0.no-interrupt). */
 function OptionButton(p: { i: number; label: string; suggested: boolean; description?: string; hostId?: HostId; on: boolean; multi: boolean; busy: boolean; onPick(): void }) {
+  const inRound = !!useContext(RoundPlaceContext);
   const ref = useRef<HTMLButtonElement>(null);
   const hv = useHover();
   const titles = useContext(ThreadTitlesContext);
@@ -252,6 +254,7 @@ function OptionButton(p: { i: number; label: string; suggested: boolean; descrip
       role={p.multi ? "checkbox" : "radio"}
       aria-checked={p.on}
       disabled={p.busy}
+      data-key={inRound ? String(p.i + 1) : undefined}
       onClick={p.onPick}
       {...hv.bind}
     >
@@ -274,6 +277,15 @@ function AskCard(p: CardProps & { card: CardState }) {
   const { d, card } = p;
   const busy = useContext(DecisionPendingContext);
   const [actBusy, setActBusy] = useState<"submit" | "cancel" | null>(null);
+  // V0.round: no composer stands under the card in a round, so Other… opens a field of its own. It takes the focus only
+  // from the owner's press (U26).
+  const inRound = !!useContext(RoundPlaceContext);
+  const otherRef = useRef<HTMLInputElement>(null);
+  const otherPressed = useRef(false);
+  useEffect(() => {
+    if (card.otherOpen && otherPressed.current) otherRef.current?.focus();
+    otherPressed.current = false;
+  }, [card.otherOpen, card.index]);
   const qs = questionsOf(d);
   const q = qs[card.index];
   if (!q) return null;
@@ -292,6 +304,17 @@ function AskCard(p: CardProps & { card: CardState }) {
       setActBusy("cancel");
       p.onCancelAsk?.(d);
     } else if (st.act === "next") p.onCard((cs) => goTo(cs, d, nextOpen(cs, d)));
+  };
+  const pickOne = (i: number) => {
+    const sends = inRound ? pickSends(card, d, i) : null;
+    p.onCard((cs) => pick(cs, d, i));
+    if (sends) p.onSubmitAsk?.(d, sends);
+  };
+  const openOwn = () => {
+    otherPressed.current = true;
+    p.onCard(openOther);
+    if (!inRound) setTimeout(() => document.getElementById("composer")?.focus(), 0);
+    else otherRef.current?.focus();
   };
   const cancel = () => {
     if (busy) return;
@@ -364,7 +387,7 @@ function AskCard(p: CardProps & { card: CardState }) {
         {q.options.map((o, i) => {
           // V0.one-decision: the option the agent suggests says so, in a small mark beside its label
           const look = optionLook(o);
-          return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} hostId={p.hostId} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => p.onCard((cs) => pick(cs, d, i))} />;
+          return <OptionButton key={`${i}:${o.label}`} i={i} label={look.label} suggested={look.suggested} description={o.description} hostId={p.hostId} on={picks.includes(o.label)} multi={!!q.multiSelect} busy={busy} onPick={() => pickOne(i)} />;
         })}
         <button
           type="button"
@@ -372,14 +395,35 @@ function AskCard(p: CardProps & { card: CardState }) {
           role={q.multiSelect ? "checkbox" : "radio"}
           aria-checked={!!other}
           disabled={busy}
-          onClick={() => (p.onCard(openOther), setTimeout(() => document.getElementById("composer")?.focus(), 0))}
+          data-key={inRound ? "0" : undefined}
+          onClick={openOwn}
           title="Answer in your own words in the field below (0)"
         >
           <span class="a ell">Other…</span>
           <Kbd>0</Kbd>
-          <span class="d">{other ?? ""}</span>
+          <span class="d">{inRound ? "" : (other ?? "")}</span>
         </button>
       </OptionGrid>
+      {inRound && (card.otherOpen || other !== null) && (
+        <Input
+          ref={otherRef}
+          class="rd-other"
+          value={other ?? ""}
+          disabled={busy}
+          placeholder="Your answer"
+          aria-label="Your answer"
+          onInput={(e) => {
+            const text = (e.target as HTMLInputElement).value;
+            p.onCard((cs) => setOther({ ...cs, otherOpen: true }, d, text));
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.isComposing || e.repeat) return;
+            e.preventDefault();
+            e.stopPropagation();
+            primary();
+          }}
+        />
+      )}
     </ActionCard>
   );
 }

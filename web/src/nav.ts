@@ -7,7 +7,7 @@ import { HOME_ROUTE, type AppRoute } from "./route.ts";
 
 /** V0.119, Decision 0049 (Pillar 5.1): Settings is the nav screen (no page), a page, or a page's sub-page
  *  (a provider, Add provider, a project `projects/<id>`, a project group, a host, or `hosts/add`). */
-export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" };
+export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "new" } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" } | { name: "round" };
 
 export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "handover" | "load";
 
@@ -45,6 +45,7 @@ export function urlFor(n: Nav, currentSearch = ""): string {
   else if (s.name === "settings") p.set("settings", s.page ? pageUrl({ page: s.page, sub: s.sub, host: s.host, focus: s.focus }) : "");
   else if (s.name === "changes") p.set("changes", ""); // V0.64
   else if (s.name === "status") p.set("status", ""); // V0.status-home
+  else if (s.name === "round") p.set("round", ""); // V0.round
   const q = p.toString().replace(/=(&|$)/g, "$1").replace(/(settings=[^&]*)/, (m) => m.replace(/%2F/g, "/"));
   return q ? `/?${q}` : "/";
 }
@@ -65,6 +66,7 @@ export function parseUrl(search: string): Nav {
   }
   if (p.has("changes")) return { screen: { name: "changes" }, sheet: null };
   if (p.has("status")) return { screen: { name: "status" }, sheet: null };
+  if (p.has("round")) return { screen: { name: "round" }, sheet: null };
   return INBOX;
 }
 
@@ -173,6 +175,7 @@ export function desktopDeepLink(search: string): PageRef | null {
 export function routeOfPhoneScreen(s: Screen): AppRoute {
   if (s.name === "thread") return s.tab ? { kind: "thread", id: s.id, tab: s.tab } : { kind: "thread", id: s.id };
   if (s.name === "changes") return { kind: "changes" };
+  if (s.name === "round") return { kind: "round" };
   if (s.name === "settings") {
     const at: PageRef = s.page
       ? { page: s.page, ...(s.sub ? { sub: s.sub } : {}), ...(s.host ? { host: s.host } : {}), ...(s.focus ? { focus: s.focus } : {}) }

@@ -17,6 +17,7 @@ import type { Thread } from "./types.ts";
 import { Boundary } from "./boundary.tsx";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
+import { RoundScreen, RoundTools } from "./round-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
 import { SECTIONS, bannerDeploy, connLabel, connWords, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
@@ -128,8 +129,17 @@ export function PhoneApp(p: PhoneProps) {
           <MHeader onBack={p.nav.back} title="Status" />
           <Boundary name="Status">
             <div class="m-nbody">
-              <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} />
+              <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
             </div>
+          </Boundary>
+        </div>
+      )}
+      {s.name === "round" && (
+        // V0.round: Your move one card at a time, the same component as the desktop's pane.
+        <div class="m-screen m-round">
+          <MHeader onBack={p.nav.back} title="Your round" right={<RoundTools v={p.round.view} phone />} />
+          <Boundary name="Your round">
+            <RoundScreen phone v={p.round.view} sec={p.inbox.sec} projects={p.store.projects} hosts={p.store.hostList} conn={p.store.connShown} now={p.now} />
           </Boundary>
         </div>
       )}
@@ -368,6 +378,7 @@ function MInbox(p: PhoneProps) {
           onToggle={p.list.toggleSection}
           onExpand={p.list.onExpand}
           onSettleAll={(ids, sweep) => p.actions.settle(ids, true, undefined, sweep)}
+          onRound={p.round.start}
           onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })}
           renderRow={(t, { density, queue: a }) =>
             a ? (
@@ -498,7 +509,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
   }, [nextOffer]);
 
   const afterAnswer = (ok: boolean) => {
-    if (!ok) return;
+    if (!ok || p.open.fromRound()) return;
     const next = p.inbox.sec.needs.find((x) => x.id !== t.id);
     if (next) setNextOffer(next);
   };

@@ -19,6 +19,7 @@ import type { HostInfo, HostProfiles } from "./hosts.ts";
 import type { ProjectPatch } from "./project-editor.tsx";
 import type { Hidden } from "./hidden.ts";
 import type { ArchiveInfo } from "./archived.ts";
+import type { RoundView } from "./app-round.tsx";
 
 /** The phone's place (design/mobile: screens and sheets are history entries) and how to move. */
 export interface PhoneNav {
@@ -41,6 +42,8 @@ export interface PhoneOpen {
   submitAsk(d: Decision): Promise<boolean>;
   /** V0.ask-cancel: close the question card without an answer */
   cancelAsk(d: Decision): Promise<boolean>;
+  /** V0.round: the thread was opened from the round, where an answer goes back to */
+  fromRound(): boolean;
   allow(d: Decision, ok: boolean, change?: string): Promise<boolean>;
   /** V0.arrived-from: the answer that moved the owner to this thread, as on the desktop */
   arrival: AnswerMove | null;
@@ -111,6 +114,8 @@ export interface PhoneProps {
   commands: ThreadCommands;
   open: PhoneOpen;
   list: PhoneList;
+  /** V0.round: the round, and starting one */
+  round: { view: RoundView; start(): void };
   device: PhoneDevice;
   /** V0.207: every project, also those this device hides (`store` leaves them out) */
   allProjects: Project[];

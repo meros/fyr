@@ -19,6 +19,7 @@ import { clockTime, longWeekday, minuteOf } from "./format.ts";
 import { hostVersions } from "./updates.ts";
 import type { Project, Thread } from "./types.ts";
 import { Button } from "./ui/index.ts";
+import type { ComponentChildren } from "preact";
 
 interface HomeProps {
   /** what the inbox shows (its filters and quiet hours hold here too) */
@@ -39,6 +40,8 @@ interface HomeProps {
   onOpen(id: string): void;
   /** go to Your move in the list */
   onAllNeeds(): void;
+  /** V0.round: start a round over Your move */
+  onRound(): void;
   /** the desktop's key hints; the phone has none */
   keys?: [string, string][];
 }
@@ -84,14 +87,16 @@ export function HomeScreen(p: HomeProps) {
           </p>
         </header>
         {mode === "off" && <Unreachable text={offLine({ conn: p.conn, hosts: p.hosts })} />}
-        {mode === "next" && !dedup && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} phone={p.phone} onOpen={p.onOpen} onAll={p.onAllNeeds} />}
+        {mode === "next" && !dedup && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} phone={p.phone} onOpen={p.onOpen} onAll={p.onAllNeeds} onRound={p.onRound} />}
         {(mode === "clear" || (mode === "next" && dedup)) && (
           <AllClear
             heading={needs.length ? `${needs.length} in Your move` : "Nothing needs you"}
             line={clearLine(running.length, wake?.text ?? null)}
             moving={running}
             onOpen={p.onOpen}
-          />
+          >
+            {needs.length > 0 && <RoundButton phone={p.phone} onRound={p.onRound} />}
+          </AllClear>
         )}
         {down.length > 0 && (
           <p class="st-down" role="status">
@@ -124,7 +129,7 @@ function TodayBlocks(p: { byId: Record<string, Thread>; projects: Project[]; now
 /** V0.home-next-decision: the first thread of Your move as a card (its state, its title, its reason and the one thing
  *  to do, which Enter does too on the desktop), the next two as lines, and the rest as a count that opens the list. The
  *  card is a button's target only: nothing here takes the focus by itself (U26). */
-function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[]; total: number; phone?: boolean; onOpen(id: string): void; onAll(): void }) {
+function NextDecision({ moves, total, phone, onOpen, onAll, onRound }: { moves: HomeMove[]; total: number; phone?: boolean; onOpen(id: string): void; onAll(): void; onRound(): void }) {
   const [first, ...rest] = moves;
   const t = first.thread;
   return (
@@ -145,6 +150,7 @@ function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[
           <Button variant="primary" class="btn p st-go" kbd={!phone ? "Enter" : undefined} onClick={() => onOpen(t.id)}>
             {first.verb}
           </Button>
+          <RoundButton phone={phone} onRound={onRound} />
         </div>
       </article>
       {rest.map((m) => (
@@ -164,15 +170,25 @@ function NextDecision({ moves, total, phone, onOpen, onAll }: { moves: HomeMove[
   );
 }
 
+/** V0.round: answer Your move one card at a time. */
+function RoundButton({ phone, onRound }: { phone?: boolean; onRound(): void }) {
+  return (
+    <Button class="btn st-go st-round" kbd={!phone ? "a" : undefined} onClick={onRound}>
+      Start round
+    </Button>
+  );
+}
+
 /** V0.home-next-decision, V0.ux-inbox-vocabulary-queue: calm harbour status: "Nothing needs you" when clear (or
  *  "N in Your move" on Desktop when the inbox list is open beside it), one line for moving threads and next wake, and
- *  a still strip with a segment per moving thread. */
-function AllClear({ heading = "Nothing needs you", line, moving, onOpen }: { heading?: string; line: string; moving: Thread[]; onOpen(id: string): void }) {
+ *  a still strip with a segment per moving thread. V0.round ends on it too, with its button as `children`. */
+export function AllClear({ heading = "Nothing needs you", line, moving, onOpen, children }: { heading?: string; line: string; moving: Thread[]; onOpen(id: string): void; children?: ComponentChildren }) {
   return (
     <section class="st-clear" aria-label={heading === "Nothing needs you" ? "All clear" : "Status summary"}>
       <Harbour />
       <h2 class="st-ch">{heading}</h2>
       <p class="st-cl">{line}</p>
+      {children}
       {moving.length > 0 && (
         <div class="st-strip" aria-label={`${moving.length} moving`}>
           {moving.map((t) => (
@@ -186,7 +202,7 @@ function AllClear({ heading = "Nothing needs you", line, moving, onOpen }: { hea
 
 /** V0.home-next-decision: no answer from Fyr or from any host. The same harbour, but dark: the lighthouse greyed, the
  *  horizon broken, and the failed diamond with its words in signal ink, so an empty lane never reads as a calm one. */
-function Unreachable({ text }: { text: string }) {
+export function Unreachable({ text }: { text: string }) {
   return (
     <section class="st-off" role="status" aria-label="Host unreachable">
       <Harbour off />

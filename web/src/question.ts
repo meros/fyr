@@ -225,6 +225,14 @@ export function chooseOther(cs: CardState, d: Decision): CardState {
   return q && !q.multiSelect ? { ...opened, picks: replaceAt(opened.picks, cs.index, []) } : opened;
 }
 
+/** V0.round (6): in a round a card with one single-choice question is sent by the pick itself; the card as picked, or
+ *  null when the pick only marks (several questions, or several answers to one). */
+export function pickSends(cs: CardState, d: Decision, opt: number): CardState | null {
+  const qs = questionsOf(d);
+  if (qs.length !== 1 || qs[0].multiSelect || !qs[0].options[opt]) return null;
+  return pick(cs, d, opt);
+}
+
 /** SPEC U15: what the card's button does now: nothing yet, the next open question, send, or cancel
  *  (V0.ask-cancel: every question skipped sends nothing, so the card can only be cancelled). */
 export function submitState(cs: CardState, d: Decision): { label: string; act: "none" | "next" | "submit" | "cancel"; answered: number; skipped: number; total: number } {

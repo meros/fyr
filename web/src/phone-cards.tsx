@@ -10,13 +10,14 @@ import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { approvalView } from "./approval-view.ts";
 import { prForEffect } from "./offers.ts";
-import { answerOf, back, cardHasProgress, goTo, nextOpen, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
+import { answerOf, back, cardHasProgress, goTo, nextOpen, pickSends, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "./question.ts";
 import { ADVANCE_MS, askCommit, stepLabel } from "./mobile.ts";
 import { EffectBody, ApprovalBody } from "./decision-card.tsx";
+import { MergeLead } from "./merge-brief-ui.tsx";
 import type { RuleOfferText } from "./approval.ts";
 import { ActionCard, Button, IconButton, Input, OptionGrid, cx } from "./ui/index.ts";
 import { decisionChoices, decisionHead, decisionLead, optionLook, type ChoiceId } from "./decision.ts";
-import { DecisionActions, DecisionHead, DecisionPendingContext, SuggestedMark } from "./decision-ui.tsx";
+import { DecisionActions, DecisionHead, DecisionPendingContext, RoundPlaceContext, SuggestedMark } from "./decision-ui.tsx";
 import { HumanizedThreads, ThreadText } from "./thread-links-ui.tsx";
 
 // ---- decisions ----
@@ -26,7 +27,7 @@ export function MAsk({
   more = 0,
   card,
   onCard,
-  collapsed,
+  collapsed = false,
   onCollapse,
   submit,
   cancel,
@@ -36,9 +37,10 @@ export function MAsk({
   more?: number;
   card: CardState;
   onCard(fn: (cs: CardState) => CardState): void;
-  collapsed: boolean;
-  onCollapse(): void;
-  submit(): Promise<unknown> | void;
+  /** the thread's dock folds the card; in a round it is the screen (V0.round) */
+  collapsed?: boolean;
+  onCollapse?(): void;
+  submit(cs?: CardState): Promise<unknown> | void;
   cancel(): Promise<unknown> | void;
   hostId?: HostId;
 }) {
@@ -53,6 +55,7 @@ export function MAsk({
   const bodyRef = useRef<HTMLDivElement>(null);
   const [below, setBelow] = useState(0);
   const ctxBusy = useContext(DecisionPendingContext);
+  const inRound = !!useContext(RoundPlaceContext);
   const [busyId, setBusyId] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(() => () => {
@@ -100,6 +103,8 @@ export function MAsk({
     if (busy) return;
     const idx = card.index;
     onCard((cs) => pickStay(cs, d, i));
+    const sends = inRound ? pickSends(card, d, i) : null; // V0.round (6): as on the desktop
+    if (sends) return void runPending(() => submit(sends));
     if (!q.multiSelect && idx < qs.length - 1) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => onCard((cs) => (cs.index === idx ? goTo(cs, d, idx + 1) : cs)), ADVANCE_MS);
@@ -117,7 +122,7 @@ export function MAsk({
   const onCancel = () => void runPending(cancel);
   const onCommit = () => {
     if (busy) return;
-    if (commit.act === "submit") void runPending(submit);
+    if (commit.act === "submit") void runPending(() => submit());
     else if (commit.act === "cancel") void runPending(cancel);
     else if (commit.act === "next") onCard((cs) => goTo(cs, d, nextOpen(cs, d)));
   };
@@ -281,7 +286,7 @@ export function MAllow({
   more = 0,
   t,
   host,
-  collapsed,
+  collapsed = false,
   onCollapse,
   commit,
   onRefresh,
@@ -292,8 +297,8 @@ export function MAllow({
   more?: number;
   t: Thread;
   host: string;
-  collapsed: boolean;
-  onCollapse(): void;
+  collapsed?: boolean;
+  onCollapse?(): void;
   commit(ok: boolean, change?: string): Promise<unknown> | void;
   onRefresh?(change: string): void;
   /** V0.approval-rule-suggest */
@@ -303,6 +308,7 @@ export function MAllow({
   // V0.decline-reason: the line of Change… on a merge ask
   const [chg, setChg] = useState<{ id: string; text: string } | null>(null);
   const ctxBusy = useContext(DecisionPendingContext);
+  const inRound = !!useContext(RoundPlaceContext);
   const [busy, setBusy] = useState<{ id: string; choice: ChoiceId } | null>(null);
   const mounted = useRef(true);
   useEffect(() => () => {
@@ -350,10 +356,10 @@ export function MAllow({
       bodyClass="m-abody"
       data-fyr-busy={change ? "" : undefined}
       icon={<StateIcon state="asking" size={14} />}
-      header={<DecisionHead text={decisionHead(v, pr)} />}
-      lead={lead ? <div class="m-q">{lead}</div> : undefined}
+      header={<DecisionHead text={decisionHead(v, inRound ? null : pr)} />}
+      lead={inRound && kind === "merge" ? <MergeLead d={d} title={lead} hostId={t.hostId} /> : lead ? <div class="m-q">{lead}</div> : undefined}
     >
-      {a ? <ApprovalBody a={a} host={host || v.host} hostId={t.hostId} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} />}
+      {a ? <ApprovalBody a={a} host={host || v.host} hostId={t.hostId} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} pr={pr} />}
       <DecisionActions
         phone
         choices={choices}
