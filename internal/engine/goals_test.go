@@ -134,24 +134,24 @@ func TestGoalFollowsItsThreads(t *testing.T) {
 	if l := goalsOf(h)[0].Points[0].Changes; len(l) != 1 || l[0].LandedAt == nil {
 		t.Fatalf("landing not kept: %+v", l)
 	}
-	frames := func() (n int) {
-		for {
-			select {
-			case f := <-ch:
-				if f.Event == stream.FrameGoals {
-					n++
-				}
-			default:
-				return n
-			}
+	// The merge wakes the thread's agent, and its run moves the goal again at
+	// any moment: so not a count, but no frame that says what the last one did.
+	for range 3 {
+		h.e.Tick()
+	}
+	n, last := 0, ""
+	for len(ch) > 0 {
+		f := <-ch
+		if f.Event != stream.FrameGoals {
+			continue
 		}
+		if string(f.Data) == last {
+			t.Fatalf("a frame with nothing new: %s", last)
+		}
+		n, last = n+1, string(f.Data)
 	}
-	if frames() == 0 {
+	if n == 0 {
 		t.Fatal("no goals frame")
-	}
-	h.e.Tick()
-	if n := frames(); n != 0 {
-		t.Fatalf("%d frames with nothing new", n)
 	}
 	if r := h.cmd(core.KindGoalDelete, "", core.Args{"id": id}); !r.OK || len(goalsOf(h)) != 0 {
 		t.Fatalf("%+v", r)
