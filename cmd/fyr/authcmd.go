@@ -64,7 +64,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 var subcommandUsage = map[string]string{
 	"auth":       "status | observe [browser|peer] | enforce [browser|peer] | owner [LOGIN]",
 	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | list",
-	"host":       "list | remove ID | drive ID on|off",
+	"host":       "list | busy | remove ID | drive ID on|off",
 	"pair":       "[CODE [-addr host:port]]",
 	"rotate-key": "[-data DIR]",
 }
@@ -223,6 +223,18 @@ func authCommand(word string, args []string) error {
 		}
 		if c, _ := out["configChanged"].(string); c != "" { // V0.180
 			fmt.Println(formatConfigChanged(c, runtime.GOOS))
+		}
+	case "host busy": // V0.owner-host-busy: exits 1 when this host runs anything
+		out, err := ownerCall(*data, "GET", "/host/busy", nil)
+		if err != nil {
+			return err
+		}
+		runs, _ := out["runs"].(float64)
+		tasks, _ := out["tasks"].(float64)
+		dep, _ := out["deploy"].(bool)
+		fmt.Printf("runs %d, tasks %d, deploy %v\n", int(runs), int(tasks), dep)
+		if runs > 0 || tasks > 0 || dep {
+			os.Exit(1)
 		}
 	case "host remove":
 		if len(more) != 1 {

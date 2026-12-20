@@ -10,7 +10,7 @@
 //	fyr auth status|observe|enforce [way]|owner [LOGIN]   modes and Tailscale owner login (V0.157, V0.owner-without-tailnet)
 //	fyr device add|approve CODE|revoke ID|list   the signed-in devices (V0.157)
 //	fyr pair [CODE [-addr host:port]]   open an invite, or join with one (V0.159)
-//	fyr host list|remove ID|drive ID on|off   (V0.158, V0.160)
+//	fyr host list|busy|remove ID|drive ID on|off   (V0.158, V0.160, V0.owner-host-busy)
 //	fyr rotate-key          move this install to a new key (V0.160)
 //	fyr host list|drive ID on|off   the installs this one is paired with (V0.158)
 package main
@@ -40,7 +40,7 @@ Usage:
   fyr open [-app] [-data DIR]                     Sign this browser in and open Fyr
   fyr auth status | observe [way] | enforce [way] | owner [LOGIN]
   fyr device add [-name N] | approve CODE | revoke ID | list
-  fyr host list | remove ID | drive ID on|off
+  fyr host list | busy | remove ID | drive ID on|off
   fyr pair [CODE [-addr host:port]]               Open an invite or pair with one
   fyr rotate-key                                  Rotate this install's key
   fyr install BUILD_DIR                           Make BUILD_DIR/fyrd the current build

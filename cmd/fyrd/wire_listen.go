@@ -174,7 +174,7 @@ func (w *wiring) wireListeners() {
 		srvs.serve(link, srv.PipeHandler()) // decision 0030 3.2: the pipe needs no browser guard; its requests carry Fyr-Actor
 		hosts := append([]front.HostConfig{{Name: hostName, URL: front.LocalURL, Dial: link.Dial}}, cfg.Hosts...)
 		fe = startFront(ctx, frontParts{cfg: cfg, webFS: webFS, name: hostName, data: data, key: key, st: h.st, auth: authStore,
-			hosts: hosts, local: hostName, hostURL: hostURL(cfg.HostListen)}, srv, old)
+			hosts: hosts, local: hostName, hostURL: hostURL(cfg.HostListen), busy: w.hostBusy}, srv, old)
 		srv.OwnerFn = fe.ownerLogin
 		w.peerEnvPtr.Store(fe.peer)
 		fr := fe.fr

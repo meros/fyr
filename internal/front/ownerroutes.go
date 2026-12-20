@@ -117,11 +117,27 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		}
 		api.WriteJSON(w, 200, f.authState())
 	})
+	if f.opt.HostBusy != nil {
+		mux.HandleFunc("GET /host/busy", func(w http.ResponseWriter, r *http.Request) {
+			api.WriteJSON(w, 200, f.opt.HostBusy())
+		})
+	}
 	nativeRoutes(mux, f.opt.Push)
 	if f.opt.OwnerRoutes != nil {
 		f.opt.OwnerRoutes(mux)
 	}
 	return mux
+}
+
+// HostBusy is what runs on this install's own host, not the hosts it
+// follows (V0.owner-host-busy): a local script restarts fyrd only when all
+// three are zero. Runs: threads whose agent is in a turn or starting. Tasks:
+// threads with a background task or a heavy job running. Deploy: a deploy
+// builds, tests, drains or waits out its probation.
+type HostBusy struct {
+	Runs   int  `json:"runs"`
+	Tasks  int  `json:"tasks"`
+	Deploy bool `json:"deploy"`
 }
 
 // NativePusher is the part of a Pusher that serves native devices
