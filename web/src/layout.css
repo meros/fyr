@@ -522,7 +522,6 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .nstep.run{font-family:var(--ui)}
 .nstep.settle{border-color:var(--harbour);color:var(--harbour)}
 .nstep.on{border-color:var(--harbour);background:var(--sunken)}
-.chiprun{margin:0;max-height:none}
 /* V0.agent-pill: provider · model · effort in one pill (agent-ui.tsx), on both fronts. Hairlines part the segments; a
    segment that picks lights on hover and holds its select laid over it. */
 .agp{display:inline-flex;align-items:stretch;min-width:0;flex:0 1 auto;overflow:hidden;border-radius:var(--ui-radius-m);background:var(--sunken);color:var(--ink-muted);white-space:nowrap;--knock:var(--sunken)}
