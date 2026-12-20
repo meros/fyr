@@ -90,7 +90,7 @@ func SlimThread(t *Thread) *Thread {
 		Profile: t.Profile, Model: t.Model, Effort: t.Effort, SessionID: t.SessionID, Branch: t.Branch,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, ActivityAt: t.ActivityAt,
 		MainChange: t.MainChange, Settle: t.Settle, PinnedAt: t.PinnedAt, ArchivedAt: t.ArchivedAt, ShelvedAt: t.ShelvedAt,
-		Parent: t.Parent, HandedOverFrom: t.HandedOverFrom, HandedOverTo: t.HandedOverTo,
+		Parent: t.Parent, HandedOverFrom: t.HandedOverFrom, HandedOverTo: t.HandedOverTo, NoGoalOffer: t.NoGoalOffer,
 		Refs: slices.Clone(t.Refs), Issues: slices.Clone(t.Issues),
 		slim: true,
 	}

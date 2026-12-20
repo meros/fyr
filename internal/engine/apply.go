@@ -421,6 +421,9 @@ func (e *Engine) publish(p *applied) {
 	}
 	e.sendEvents(p.evs)
 	if p.dto != nil {
+		e.goalsMoved(p.threadID) // V0.goals-record
+	}
+	if p.dto != nil {
 		e.notify(*p.dto, p.prev)
 	}
 	e.publishQuotaResets(p)

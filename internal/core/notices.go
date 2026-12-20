@@ -74,6 +74,7 @@ var NoticeRules = []NoticeRule{
 	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices},                                                  // V0.quota-auto-continue
 	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                                                                   // V0.prompt-fits-setup
 	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},                                                         // V0.no-progress
+	{Name: "goal", Urgency: Next, OnReduce: goalNotices},                                                                     // V0.goals-record
 	{Name: "split", Urgency: Next, OnReduce: splitNotices},                                                                   // V0.thread-focus
 	{Name: "train.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, true) }}, // V0.merge-train
 	{Name: "train.moves", Urgency: Next, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, false) }},

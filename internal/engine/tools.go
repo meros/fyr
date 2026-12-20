@@ -17,6 +17,7 @@ func (e *Engine) Tools(s *mcp.Server) {
 	s.Add(e.showTool())
 	e.viewTools(s)
 	e.threadTools(s)
+	s.Add(e.goalTool()) // V0.goals-record
 	e.setupTools(s)     // V0.116
 	e.playbookTools(s)  // V0.project-playbook
 	e.hostSetupTools(s) // V0.208

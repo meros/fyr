@@ -86,6 +86,12 @@ type Engine struct {
 	projects   map[string]*core.Project // V0.23
 	// groups are the replicated project groups including tombstones (decision 0047).
 	groups map[string]*core.ProjectGroup
+	// goals are the host's goals by id (V0.goals-record); a goal is never
+	// changed in place. goalSend orders the goals frames, goalSent is the
+	// last one sent.
+	goals    map[string]*core.Goal
+	goalSend sync.Mutex
+	goalSent string
 	// groupProviders are this host's host-local provider policies by group id (decision 0047).
 	groupProviders map[string]*core.ProviderPolicy
 	// records are the host change records (#35): observed branches.
@@ -275,7 +281,7 @@ func (e *Engine) SetNow(f func() time.Time) {
 func New(st *store.Store) *Engine {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{}, cold: map[string]*coldRow{}, thawedAt: map[string]time.Time{},
-		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
+		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, goals: map[string]*core.Goal{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
 		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(),
 		bgCtx: ctx, bgCancel: cancel,
 		shotLimit: window{max: 10, span: time.Minute},
@@ -397,6 +403,9 @@ func (e *Engine) loadInitialState(ts []*core.Thread, vs map[string]*core.View, p
 		e.projects[p.ID] = p
 	}
 	if err := e.loadProjectGroups(); err != nil { // decision 0047
+		return nil, err
+	}
+	if err := e.loadGoals(); err != nil { // V0.goals-record
 		return nil, err
 	}
 	if err := e.loadGroupProviders(); err != nil { // decision 0047
@@ -686,6 +695,7 @@ func (e *Engine) Tick() {
 	for _, q := range qresets {
 		e.Hub.Send(stream.FrameQuotaReset, q)
 	}
+	e.goalsMoved("")       // V0.goals-record
 	e.refreezeAll()        // V0.freeze-all
 	e.sweepSlots()         // V0.86
 	e.sweepQuietWaits()    // V0.195

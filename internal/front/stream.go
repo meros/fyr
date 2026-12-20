@@ -234,7 +234,7 @@ func (f *Front) load(l *link, st map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	env := map[string]any{}
-	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders"} {
+	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders", "goals"} {
 		if v, ok := st[k]; ok {
 			env[k] = v
 		}
@@ -467,6 +467,14 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			} else {
 				delete(l.env, "trains")
 			}
+			l.dirty = true
+			f.mu.Unlock()
+		}
+		f.publishFrame(l, ev, data)
+	case stream.FrameGoals: // V0.goals-record: the host's goals, a list; kept for a reload
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			l.env["goals"] = d["goals"]
 			l.dirty = true
 			f.mu.Unlock()
 		}

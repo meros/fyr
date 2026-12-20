@@ -415,6 +415,7 @@ The state is a set of typed records (decision 0020, part 1). A record has one ow
 | Effect | work Fyr runs after a reduce | `effects` (durable effects only) | effect id | 5.10 |
 | Receipt | the result of one command | `receipts` | command id | 5.1 |
 | Project | a name, a colour and one folder | `projects` | project id | 3.15 |
+| Goal | a title, a lead, the threads that work on it and its points | `goals` | goal id | 3.19 |
 | Provider | an agent CLI, an auth, an endpoint and models | `providers` | provider id | 3.16 |
 
 **Events.** One table `events {seq, at, subject, type, data}` per host. `seq` increases per host; `subject` is the thread id (or the change id of a host record). A reduce appends its events in the same transaction as the record (5.1).
@@ -977,6 +978,25 @@ The tokens each agent and each of Fyr's own calls use, kept per host in an appen
 - **Reads.** The thread DTO carries `usage`, the thread's total; both fronts show it as a chip in the thread header. `GET /api/usage` (V0.usage-page) sums the ledger by any of its keys (and `hour`, a row's UTC hour) over a day range, with filters, and names what it counts; a front asks each online host and adds the sums by key (a linked project is one row; a thread, a provider or an account stays its host's). Settings → Usage shows a range's tokens by one key, a bar per day and Fyr's own calls apart, and a tap on a row narrows the page to it; the status home shows today's tokens, a bar per local hour, inside its folded Today (13.6). Both fronts alike. Tokens only: no money.
 - **Fyr's overhead in turns** (V0.usage-overhead). Fixed context: a calibration measures once per static key (Fyr's prompt, MCP tools and the CLI tools it takes away) and model what Fyr adds to one request, and the turns' warm and cold main-agent requests multiply it when read. Tool results and notices: an estimate that splits each request's context growth by Fyr's share of the added bytes and counts what stays resident on each later request until a compaction. Forced view turns: the Stop hook's forced requests. `GET /api/usage/overhead` sums them; Settings → Usage shows them inside the turns' tokens.
 
+### 3.19 Goal
+
+A level above threads (V0.goals-record): work spread over many threads is one thing to follow and one thing to finish. A goal is a record of the host its threads live on and may span projects; it shows its lead's project. It is not a thread's `parent`, a change's `group` or a project group (3.15).
+
+`Goal = {id, title, titleBy?, lead, threads[], points[], removed[], createdAt, updatedAt, finishedAt?, notYet?}`; `point = {id, text, by, check?, tickedAt?, changes: [{thread, change, landedAt?, off?}], threads[]}`.
+
+- **Members.** `threads` in the order they joined; `lead` is one of them. A thread is in at most one goal that is not finished: joining one leaves the other, and a lead that leaves hands over to the next member; a goal is never left without a thread. A finished goal groups nothing. A thread's view, tools and attention are the same in a goal as outside one, but for the `goal` tool and the line about its goal in its prompt.
+- **How it starts.** `thread.create` with `goal` makes the goal and its lead at once, before the agent starts; `goal.create` makes one of threads the owner chose. A thread started with `thread_new` by a member joins its goal, unless the agent says `separate: true`. Nothing else joins a goal by itself, and lineage (`parent`) alone never makes or fills one.
+- **A point's state is worked out** from the member threads' records and attention each time it is read (`PointStates`), never stored and never an agent's word. The first that holds:
+  1. `done`: it has a landed change behind it, every other change behind it landed or was abandoned, and no thread linked to it works. A check is done only by the owner's tick.
+  2. `yours`: something linked to it waits for the owner, or it is an owner's check whose linked work is done. A check with no links waits until every other point is done and no member works.
+  3. `moving`: something linked works or waits on a machine.
+  4. `open`.
+- **The changes behind a point** are those linked to it, and the pull requests of a thread linked to it when that thread is linked to no other point. A change linked by name counts for that point only. A change counts as landed by a fact, never by an agent's report; a reverted one holds the point open. The host writes `landedAt` on the link when it sees the landing, because a thread forgets an ended change after a month.
+- **A done point opens again** when work is linked to it, or when a change behind it is opened after the owner's tick.
+- **The goal's one row** (`GoalView`, the DTO): `section` is `needs` when a member or a check waits for the owner or the goal can be finished, `working` when a member moves, else `seen`; `needs` counts the members by the owner's move (`answer`, `merge`, `run`, `allow`, `unblock`, `settle`) and the waiting checks (`check`); `moving`, `done`, `unread`, `activityAt`.
+- **Finishing.** `ready`: every point is done and no member works, waits for the owner (an offer to settle aside) or has an open pull request. `offer` is `ready` until the owner says Not yet; then it comes back only after a point, a member or a member's activity changed. Only the owner finishes a goal, at any time. Finishing stamps the record; it settles no thread by itself.
+- **Deleting** a goal removes the record and touches no thread.
+
 ## 4. Events
 
 ### 4.1 Core event types
@@ -1025,7 +1045,7 @@ type Input = {
 
 type InputKind = {
   name: string;
-  on: "thread" | "project" | "host";                   // the record it changes; host: none (below)
+  on: "thread" | "project" | "goal" | "host";          // the record it changes; host: none (below)
   from: ("owner" | "agent" | "observed" | "rule")[];   // the principals that may send it
   available?: (thread, view, now) => "" | reason;      // the guard
   reduce: (records, input, now) => { events, effects, follow, reply } | Rejection;
@@ -1042,6 +1062,7 @@ type Rejection = { code: "conflict" | "badArgs" | "notFound" | "rights" | "unava
 - **The engine's path.** One function takes every Input: replay the receipt when `cmdId` has one; load the records; reduce; store the records, their events, the receipt and the durable effects in one transaction; publish the thread to the clients; start the effects. A thread that the reduce leaves unchanged is not written and keeps its `updatedAt`.
 - **Host change records** have their own pure reducer (`ReduceRecord`, 3.14) and the same path: a record that moves becomes one `change.observed` Input per thread that shows it.
 - **Projects** have their own pure reducer (`ReduceProject`, 3.15) and the same path: replay the receipt, reduce the project, reduce the thread Inputs it causes (`follow`, and matching), store it all in one transaction, broadcast the project and the threads.
+- **Goals** have their own pure reducer (`ReduceGoal`, 3.19): replay the receipt, reduce the goal and any goal a thread leaves for it, store them with their events and the receipt in one transaction, send the goals, then tell the threads (`goal.told`).
 - **Host kinds** change no record of the state: the provider commands (3.16) and host control commands. `ReduceHost` checks the sender and returns the kind's effect.
 - **Await.** A kind whose reply needs its effect's outcome (`thread.cancelMessage`, which needs the CLI's answer before it can say the agent never sees the message (V0.33); `provider.*`; host control commands) is reduced and stored without its receipt; the engine runs its effects in order, then stores the receipt with the outcome. A failure that may pass on a retry (409, 5xx) stores no receipt. One lock covers the receipt check, the work and the receipt.
 - **A new feature** is a record field, an Input kind, a reducer case, and perhaps a Condition kind (7.2) and a notice rule (5.14). It never needs a new path for state, effects or telling the agent.
@@ -1065,6 +1086,8 @@ Each field a reducer writes on behalf of a sender names who may write it (decisi
 |---|---|---|---|
 | `thread.title` | owner, agent | a title the owner gave is kept against the agent | "the owner named this thread; ask them to rename it" (V0.69) |
 | `thread.project` | owner | | "only the owner files this thread in a project" (`projectId` of `thread.create`, `thread.setProject`) |
+| `goal.title` | owner, agent | a title the owner gave is kept against the agent | "the owner named this goal" |
+| `goal.point` | owner, agent | a point the owner wrote or edited is kept against the agent; so are the owner's checks and ticks | "the owner wrote the point …; say in the thread what you would change" |
 | `thread.view` | owner | | "only the owner turns the live view of this thread on or off" (`view` of `thread.create`, `thread.setView`) |
 | `view.seen` | owner | | an agent's Input leaves the owner's `seenAt` as it was (`thread.send` revives the thread without marking it seen) |
 | `change.phase` | owner, agent, observed | a phase Fyr observed is kept against the agent | "Fyr observes the phase of …; a report cannot change it" |
@@ -1116,6 +1139,7 @@ The owner's commands are the Registry (`Ordered()` gives the list clients show).
 | `thread.changesSeen`, `thread.fileViewed` | head, files; path, blob, viewed | | Stores the Changes tab's look and Viewed marks in the View (V0.65). |
 | `pr.merge`, `pr.rerunFailed` | method? | the effect's guard on the main PR (5.10) | Runs the Fyr effect on the main PR (V0.43). |
 | `change.end` | change, phase? (`abandoned`, the default, or `reverted`), reason? | no change that has not ended ("No change to end"); the change has ended | Ends the change as the owner: its actions go and its PR is no longer polled; the reason is its label (3.13, V0.72). |
+| `goal.*`, `thread.noGoalOffer` | `docs/API-v0.md` | 3.19 | Makes, edits, finishes or deletes a goal; ends the offer to make a thread one. |
 | `action.run` | on, action, digest | 5.13 | Presses an action (5.13). |
 
 **Lifecycle transitions (complete)**
@@ -1264,7 +1288,8 @@ Each session gets Fyr's MCP server (V0.12, 16.2). A tool call becomes an Input w
 | `host_setup {icon?, color?}` | none (host setting, 3) | Sets this host's icon and colour where the owner has not set them (V0.208). |
 | `thread_rename {title? \| regenerate?, id?}` | `thread.retitle` | Renames this thread or one it started; `regenerate` writes the title from the conversation with a small model; a name the owner gave is kept (V0.69, V0.title-goal). |
 | `issue_link {issue, unlink?}` | `issue.link` | Links a GitHub issue to this thread (the header shows it beside the PRs), or with `unlink` removes the link; a URL that is not an issue is refused (V0.thread-issues). |
-| `thread_new {cwd, text, title?, model?}` | `thread.create` | Starts a thread with source `agent` and `from` this thread; at most 12 an hour per thread (V0.22, V0.202). |
+| `thread_new {cwd, text, title?, model?, point?, separate?}` | `thread.create` | Starts a thread with source `agent` and `from` this thread; at most 12 an hour per thread (V0.22, V0.202). From a goal's member it joins the goal, at `point` when given, unless `separate` (3.19). |
+| `goal {points?, title?, point?, change?, thread?}` | `goal.points`, `goal.update`, `goal.link` | Reads the goal this thread is in, writes its points, and links a change or a thread to a point (3.19). |
 | `thread_send {id, text}` | `thread.send` | Sends another thread a message with `from` this thread; field rights apply (5.2); at most 30 an hour per thread (V0.22, V0.71). |
 | `threads {query?, state?}` | read | The owner's other threads (5.11, V0.22). |
 | `thread_read {id, last?}` | read | Another thread's last `last` messages (default 30, at most 500), tool calls between them counted; says when older events were not read (5.11, V0.22, V0.thread-read-messages). |

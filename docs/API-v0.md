@@ -169,7 +169,7 @@ Actions and their args:
 
 | action | args |
 |---|---|
-| `thread.create` (no `threadId`) | `cwd?`, `text`, `projectId?` (file it there by hand; without `cwd` it starts in the project's folder, V0.42, V0.55), `images?`, `profile?`, `model?`, `effort?` (V0.50: `low`…`max`; empty is the provider's default when the model takes effort), `title?`, `view?: true` (start with a live view, V0.37). Without `cwd` and without a project folder the host makes a fresh `~/.local/share/fyr/scratch/<YYYYMMDD-HHMMSS>-<slug>` (V0.42) |
+| `thread.create` (no `threadId`) | `cwd?`, `text`, `projectId?` (file it there by hand; without `cwd` it starts in the project's folder, V0.42, V0.55), `images?`, `profile?`, `model?`, `effort?` (V0.50: `low`…`max`; empty is the provider's default when the model takes effort), `title?`, `view?: true` (start with a live view, V0.37), `goal?: true \| {title?}` (it leads a new goal) or `goalId?`, `point?` (it joins one; V0.goals-record). Without `cwd` and without a project folder the host makes a fresh `~/.local/share/fyr/scratch/<YYYYMMDD-HHMMSS>-<slug>` (V0.42) |
 | `thread.send` | `text`, `images?`, `from?: "view"` (a press in the live view, V0.37) |
 | `thread.setView` | `on: bool`: turn the live view on or off (V0.37). The running agent can fill the view at once (V0.107); its next process gets the view's prompt |
 | `thread.answer` | `decisionId`, then `answers: {question: label}` for `ask` (multi-select: labels joined with ", "; Other: the free text) and `skipped: [question]` for the questions the owner left without an answer (V0.ask-cancel: at least one question must be answered), or `allow: bool` for `approval` and `effect` |
@@ -436,6 +436,25 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 - `GET /api/state` has `stall` (a host's newest stall of the last 24 h, absent without one); a front sends each host's `stall` frame with `host: <id>`.
 - A request other than the stream, `/mcp`, attachments, previews, update files, forwarded connections, handover export/import, and `GET /api/threads/{id}/files` answers `503` (never gzipped) with `Content-Type: application/json`, header `X-Fyr-Stalled: 1`, and body `{"ok": false, "error": "Fyr did not answer in time: …", "code": "host-stalled"}` after 35 s (`GET /api/threads/{id}/pr`), 125 s (`POST /api/search`), 10 s (other GET/HEAD), or 60 s (other methods).
 - V0.181: a front that gets that 503 from a host, or a `stall` frame, asks the host for its state; while it gets no answer the host is offline (`hosts[].online: false`, `hosts[].error: "stalled: …"`, a link error of kind `stalled`) and is served from the front's cache, as a host that went away. It is online again when it answers.
+
+## Goals (SPEC 3.19, V0.goals-record)
+
+- `GET /api/state` has `goals` (absent without one): the open goals and those finished in the last 30 days, oldest first, each `{"id": "goal_…", "title", "titleBy"?, "lead", "threads": ["t_…"], "points": [{"id": "p1", "text", "by", "check"?, "tickedAt"?, "changes"?: [{"thread", "change", "landedAt"?, "off"?}], "threads"?, "state": "open|moving|yours|done", "open"?: "t_…"}], "removed"?, "createdAt", "updatedAt", "finishedAt"?, "projectId"?, "done": 4, "section": "needs|working|seen", "needs": {"answer"?, "merge"?, "run"?, "allow"?, "unblock"?, "settle"?, "check"?}, "moving": 1, "ready"?, "offer"?, "unread"?, "activityAt"}`. `open` is the thread to open for the point. States are worked out on the host; a client derives none.
+- Stream `event: goals` `data: {"goals": [...]}`, the same list, when anything in it moved. A front keeps the newest per host, serves it in that host's state, and sends the frame on with `host: <id>`.
+
+Commands, on `POST /api/command` without a `threadId`; all are the owner's, and the result is `{"id"}`:
+
+| Action | Args |
+|---|---|
+| `goal.create` | `lead`, `threads?`, `title?` (the lead's title without one): a goal of threads that run already; the lead is asked for its points |
+| `goal.update` | `id`, `title?`, `lead?` (a member) |
+| `goal.points` | `id`, `points: [{id?, text?, check?, remove?, restore?}]`: without an `id` a new point; `restore` brings a removed one back with its links |
+| `goal.link` | `id`, `point`, `thread`, `change?`, `off?` |
+| `goal.tick` | `id`, `point`, `on`: only on a check, else `409` |
+| `goal.threads` | `id`, `add?`, `remove?`: lists of thread ids; the lead cannot be removed |
+| `goal.finish`, `goal.reopen`, `goal.notYet`, `goal.delete` | `id`. Finish settles no thread: the client settles them with `thread.settle` |
+
+`thread.noGoalOffer` (with a `threadId`) ends the offer to make the thread a goal; the thread then carries `noGoalOffer: true`.
 
 ## Merge trains (SPEC 8.4, V0.merge-train)
 
