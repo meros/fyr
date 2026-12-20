@@ -10006,6 +10006,13 @@ section("V0.goals-client", async (h) => {
       const sw = (rule) => `document.querySelector('[data-rule=${rule}] [role=switch]')`;
       const rules = await evaluate("({ on: [...document.querySelectorAll('.gr [role=switch]')].map((x) => x.getAttribute('aria-checked')).join(), low: [...document.querySelectorAll('.gr label')].some((x) => x.offsetHeight < 44), text: document.querySelector('.gr').parentElement.textContent })");
       check(rules.on === "true,false,false" && !rules.low && rules.text.includes("Always yours"), `V0.goal-rules-client ${on}: the switches: ${JSON.stringify(rules)}`);
+      // V0.switch-dot: the dot has the same gap to the track above, below and at its end, off and on.
+      const gaps = await evaluate(`[...document.querySelectorAll('.gr [role=switch]')].map((x) => {
+        const d = getComputedStyle(x, '::after'), w = parseFloat(d.width), h = parseFloat(d.height), top = parseFloat(d.top);
+        const left = parseFloat(d.left) + (d.transform === 'none' ? 0 : new DOMMatrix(d.transform).e);
+        return [top, x.clientHeight - top - h, x.getAttribute('aria-checked') === 'true' ? x.clientWidth - left - w : left];
+      })`);
+      check(gaps.length === 3 && gaps.flat().every((g) => Math.abs(g - 2) < 0.1), `V0.switch-dot ${on}: the dot is not centred (above, below, end): ${JSON.stringify(gaps)}`);
       await evaluate("document.querySelector('[data-rule=hold] b').click()");
       await waitFor(`${sw("hold")}.getAttribute('aria-checked') === 'true' && window.__fyrCommands.some((c) => JSON.stringify(c).includes('goal.rule'))`, { what: `the pressed rule on the ${on}` });
       const spot = `JSON.stringify([${sw("hold")}.getBoundingClientRect().top, document.querySelectorAll('.ga li').length])`;
