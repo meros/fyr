@@ -78,6 +78,9 @@ type frontParts struct {
 	// hostURL is where other installs reach this host (V0.123); "" for a
 	// front only.
 	hostURL string
+	// busy tells what runs on this host (V0.owner-host-busy); nil for a
+	// front only.
+	busy func() front.HostBusy
 }
 
 // runningFront is a front that runs: wellKnown is its well-known answer, with
@@ -121,6 +124,7 @@ func startFront(ctx context.Context, p frontParts, srv *server.Server, old *oldL
 				ps.ownerRoutes(fr)(mux)
 			}
 		},
+		HostBusy:  p.busy,
 		WellKnown: wellKnownNow}, p.hosts)
 	rf := &runningFront{fr: fr, peer: ps.envOrNil(), wellKnown: wellKnownNow, ownerLogin: ps.ownerLogin, done: make(chan struct{})}
 	go func() { fr.Run(ctx); close(rf.done) }()

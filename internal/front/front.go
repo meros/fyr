@@ -109,6 +109,10 @@ type Options struct {
 	Tailnet NodeAuth
 	// OwnerRoutes adds calls to the owner socket (the roster's: fyr host …).
 	OwnerRoutes func(mux *http.ServeMux)
+	// HostBusy tells what runs on this install's own host now, for GET
+	// /host/busy on the owner socket (V0.owner-host-busy); nil (a front with
+	// no host) serves no such route.
+	HostBusy func() HostBusy
 	// OnWhoisFallback hears each request that went over a whois link although the
 	// host has a peer link: it counts against the peer way's enforce.
 	OnWhoisFallback func()

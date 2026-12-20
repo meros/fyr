@@ -424,6 +424,22 @@ func (j *Jobs) Live(thread string) string {
 	return ""
 }
 
+// LiveThreads are the threads that hold a job now (V0.owner-host-busy).
+func (j *Jobs) LiveThreads() []string {
+	if j == nil {
+		return nil
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	out := make([]string, 0, len(j.holds))
+	for th, h := range j.holds {
+		if h != nil {
+			out = append(out, th)
+		}
+	}
+	return out
+}
+
 // Classes sums the records per class, the newest class first.
 func (j *Jobs) Classes() []JobClass { return classes(j.Records()) }
 
