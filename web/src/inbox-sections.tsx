@@ -20,6 +20,8 @@ export interface InboxSectionsProps {
   phone?: boolean;
   /** what the filters let through: the counts */
   sec: Sections;
+  /** V0.one-needs-count: Your move's number: what waits, where a goal's row may hold several and a pinned one sits above */
+  yours: number;
   /** V0.192: the rows: `sec`, with the current thread in its place when the filters hide it */
   rows: Sections;
   /** V0.192: the row that is drawn only because it is the current thread */
@@ -82,7 +84,8 @@ export function InboxSections(p: InboxSectionsProps) {
           phone,
         });
         const showFinishedSettle = s.key === "seen" && v.open && !p.selecting && v.finishedSettle.any && !!p.onSettleAll;
-        const showRound = s.key === "needs" && v.list.length > 0 && !p.selecting && !!p.onRound;
+        const n = s.key === "needs" ? p.yours : v.list.length;
+        const showRound = s.key === "needs" && n > 0 && !p.selecting && !!p.onRound;
         const hasBtn = v.reorder || showFinishedSettle || showRound;
         return (
           <Wrap key={s.key} id={`${idPrefix}${s.key}`}>
@@ -93,7 +96,7 @@ export function InboxSections(p: InboxSectionsProps) {
               title={!phone && v.list.length ? (v.open ? "Collapse" : "Expand") : undefined}
             >
               {/* Touch readability: 16 px icon on phone vs 14 px on desktop. */}
-              <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={phone ? 16 : 14} />} n={v.list.length} shown={lensCount(s.key, v.list.length, fmt)} open={v.open} attention={s.key === "needs"} mk={s.key} />
+              <SectionTitle label={s.label} icon={<StateIcon state={s.state} size={phone ? 16 : 14} />} n={n} shown={lensCount(s.key, n, fmt)} open={v.list.length ? v.open : undefined} attention={s.key === "needs"} mk={s.key} />
               {/* Header action button (Reorder queue on Moving, Settle all on Finished) takes the hint slot on both fronts. */}
               {v.reorder ? (
                 <Button

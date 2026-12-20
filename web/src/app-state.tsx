@@ -39,6 +39,7 @@ import { FILTER_KEY, findProject } from "./projects.ts";
 import { HIDDEN_KEY, applyHidden, hiddenCount, decodeHidden, NOTHING_HIDDEN, type Hidden } from "./hidden.ts";
 import { applyArchived, inboxThreads } from "./archived.ts";
 import { HOSTS_OFF_KEY, activeFilters, applyFilters, clickHost, filterEmpty, hostKey, type FilterSel } from "./filters.ts";
+import { yourMoves } from "./round.ts";
 import { admitThread, isQuiet, nextQuietEnd, reachable } from "./quiet.ts";
 import { initialEntries, type Nav } from "./nav.ts";
 import { HOME_ROUTE, parseRoute, type AppRoute } from "./route.ts";
@@ -281,17 +282,24 @@ export function useAppState() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads or the queued ones change
   const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, goalsOpen.length ? { ...listThreads, ...goalRows } : listThreads, Date.now() + store.clockOffset, queued)), [listThreads, goalRows, queued]);
   const sec = useMemo(() => sections(shown, queue, arrivals), [shown, queue, arrivals]);
-  /** V0.goals-client: what a goal itself asks (Finish, a check), where the filters let the goal through. */
+  /** V0.goals-client: what a goal itself asks (Finish, a check), where the filters let the goal through. All threads is
+   *  the inbox without goals, so there a goal asks nothing of its own (V0.one-needs-count). */
   const askRows = useMemo(() => {
-    if (!goalsOpen.length) return EMPTY_THREADS;
+    if (!foldOn || !goalsOpen.length) return EMPTY_THREADS;
     const inView = foldGoals(searchable, goalsOpen, listThreads);
     return goalAskRows(goalsOpen.filter((g) => inView[g.id]));
-  }, [goalsOpen, searchable, listThreads]);
+  }, [foldOn, goalsOpen, searchable, listThreads]);
   /** The threads in their sections, for what asks about threads and not rows: the status screen, the round, n/N. */
   const secThreads = useMemo(() => {
     if (shown === found && !askRows.length) return sec;
-    return sections(askRows.length && !query.trim() ? { ...found, ...Object.fromEntries(askRows.map((t) => [t.id, t])) } : found, queue, arrivals);
-  }, [shown, found, sec, askRows, query, queue, arrivals]);
+    const out = { ...found };
+    // Behind each goal's row: its threads that the filters show, also when a search found only the goal, and what it asks.
+    for (const id in shown) for (const x of shown[id].goal?.threads ?? []) if (searchable[x]) out[x] = searchable[x];
+    for (const t of askRows) if (shown[t.id]) out[t.id] = t;
+    return sections(out, queue, arrivals);
+  }, [shown, found, searchable, sec, askRows, queue, arrivals]);
+  /** V0.one-needs-count: what waits for the owner; its length is the one number every place shows. */
+  const moves = useMemo(() => yourMoves(secThreads.needs, goalOf), [secThreads, goalOf]);
   // V0.134, V0.169: the host and project filters, shared by Inbox and ChangesBoard on both fronts.
   /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */
   const filterView = useMemo<FilterView>(() => {
@@ -382,6 +390,7 @@ export function useAppState() {
     setInboxView,
     askRows,
     secThreads,
+    moves,
     zone,
     setZone,
     picked,

@@ -60,14 +60,27 @@ export function roundGroup(t: Thread, goalOf: GoalOf = NO_GOALS): string {
   return g && !g.finishedAt ? g.id : t.projectId || t.project || "";
 }
 
-/** V0.goals-client: while a goal offers Finish, that card stands for its threads' settle offers; after Not yet they come. */
-export const finishCovers = (t: Thread, goalOf: GoalOf = NO_GOALS): boolean => !t.goal && !!goalOf.get(t.id)?.offer && roundCard(t)?.kind === "settle";
+/** The goals whose Finish card is among `rows`. */
+export const finishing = (rows: readonly Thread[]): ReadonlySet<string> => new Set(rows.flatMap((t) => (t.goal && roundCard(t)?.kind === "finish" ? [t.goal.id] : [])));
+
+/** V0.goals-client: a goal's Finish card stands for its threads' settle offers; without that card (Not yet, or the All
+ *  threads view) they stand for themselves. */
+export function finishCovers(t: Thread, goalOf: GoalOf, finish: ReadonlySet<string>): boolean {
+  const g = t.goal ? undefined : goalOf.get(t.id);
+  return !!g && finish.has(g.id) && roundCard(t)?.kind === "settle";
+}
+
+/** V0.one-needs-count: what waits for the owner, in Your move's order: one entry per card a round started now would hold.
+ *  Every number of Your move (the header, the rail, the badges, the window title, the status screen) is its length. */
+export function yourMoves(threads: Thread[], goalOf: GoalOf = NO_GOALS): Thread[] {
+  const finish = finishing(threads);
+  return homeNeeds(threads).filter((t) => !finishCovers(t, goalOf, finish));
+}
 
 /** What a round asks, in its order: the groups as they first appear in Your move, Your move's order inside each. */
 export function roundOrder(threads: Thread[], goalOf?: GoalOf): Thread[] {
   const groups = new Map<string, Thread[]>();
-  for (const t of homeNeeds(threads)) {
-    if (finishCovers(t, goalOf)) continue;
+  for (const t of yourMoves(threads, goalOf)) {
     const g = roundGroup(t, goalOf);
     const list = groups.get(g);
     if (list) list.push(t);

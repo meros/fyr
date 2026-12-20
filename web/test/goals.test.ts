@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/goals.ts";
 import { goalNews } from "../src/goal-news.ts";
 import { threadActions } from "../src/actions.ts";
-import { finishCovers, roundCard, roundGroup, roundOrder, startRound, syncRound } from "../src/round.ts";
+import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/round.ts";
 import { pickThreadNotice } from "../src/thread-notice.ts";
 import { stampGoals } from "../src/hostfeed.ts";
 import { applySnapshot, finishedToSettle, initialStore, moveHostInStore, sections, selectAllIds, setGoals, settleGroupToSettle, viewOf } from "../src/store.ts";
@@ -229,7 +229,15 @@ test("V0.goals-client: the round keeps a goal's threads together, and asks for t
   const done = needsThread("t2", "blocked", "settle", { settleAsk: { at: "2026-11-14T09:03:00Z", why: "done" } });
   assert.equal(at(roundOrder([done, own], goalsByThread([goal({ offer: true })]))), own.id, "Finish settles its threads: one press, not two");
   assert.equal(at(roundOrder([done], of)), "t2");
-  assert.ok(finishCovers(done, goalsByThread([goal({ offer: true })])) && !finishCovers(done, of) && !finishCovers(ts[0], goalsByThread([goal({ offer: true })])));
+  assert.ok(finishCovers(done, of, finishing([own])) && !finishCovers(done, of, finishing([check])) && !finishCovers(ts[0], of, finishing([own])));
+  // V0.one-needs-count: the number shown anywhere is what a fresh round holds; with no Finish card in the list (All
+  // threads) a settle offer counts for itself.
+  const offered = goalsByThread([goal({ offer: true })]);
+  const [a, x] = ts;
+  for (const [rows, n] of [[[a, x, done, own], 3], [[a, x, done], 3], [[done], 1], [[], 0]] as [Thread[], number][]) {
+    assert.equal(yourMoves(rows, offered).length, n);
+    assert.equal(roundLeft(startRound(rows, offered)), n);
+  }
   // An arrival from the goal goes last; the card in view stays (SPEC U26).
   const r = startRound([ts[1]], of);
   const next = syncRound(r, new Set([ts[1], own].map((t) => roundCard(t)!.key)), [own], true, of);

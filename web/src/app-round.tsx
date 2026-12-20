@@ -10,7 +10,7 @@ import { settleRun } from "./actions.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";
 import { currentDecision } from "./decode.ts";
 import { cardKey, questionsOf, type CardState } from "./question.ts";
-import { finishCovers, decodeRound, goOn, leaveBatch, leftOut, notNow, PRESS_GRACE_MS, roundAnswered, roundBatch, roundCard, roundKey, roundRefused, roundSent, startRound, syncRound, type Round, type RoundItem, type RoundKind } from "./round.ts";
+import { finishCovers, finishing, decodeRound, goOn, leaveBatch, leftOut, notNow, PRESS_GRACE_MS, roundAnswered, roundBatch, roundCard, roundKey, roundRefused, roundSent, startRound, syncRound, type Round, type RoundItem, type RoundKind } from "./round.ts";
 import { goalAsk, goalAskRows, openGoals, type Goal } from "./goals.ts";
 import type { useGoalActions } from "./app-goals.tsx";
 import { isDeskEntry, recordRoute } from "./desk-history.ts";
@@ -64,7 +64,8 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
     const inView = was.current;
     was.current = true;
     const arrivals = [...Object.values(searchable), ...askRows];
-    setRound((r) => (r ? syncRound(r, new Set([...present].filter(([k, t]) => k === r.at || !finishCovers(t, goalOf)).map(([k]) => k)), arrivals, inView, goalOf) : startRound(arrivals, goalOf)));
+    const finish = finishing(askRows);
+    setRound((r) => (r ? syncRound(r, new Set([...present].filter(([k, t]) => k === r.at || !finishCovers(t, goalOf, finish)).map(([k]) => k)), arrivals, inView, goalOf) : startRound(arrivals, goalOf)));
   }, [on, present, searchable, askRows, goalOf, store.loaded]);
 
   // The card in view keeps the thread as it last was when someone else answers it, so nothing changes under the owner.
