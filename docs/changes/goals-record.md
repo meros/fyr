@@ -1,6 +1,6 @@
 # V0.goals-record: a goal, a level above threads, is a record of the host
 
-→ adds SPEC 3.19; amends 3 (records), 5.1 to 5.3, 5.12 (`thread_new`, `goal`). The first of two changes: this one is the host's part and shows nothing in the clients.
+→ step 2 of decision 0050; adds SPEC 3.19; amends 3 (records), 5.1 to 5.3, 5.12 (`thread_new`, `goal`). The first of two changes: this one is the host's part and shows nothing in the clients.
 
 Work that the owner thinks of as one thing is often many threads, and nothing in Fyr held it together: each thread was a row to read and a thing to finish. Grouping by lineage does not work, because threads started in the same place are often unrelated.
 

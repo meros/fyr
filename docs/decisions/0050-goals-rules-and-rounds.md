@@ -19,7 +19,7 @@ Keeper (0044) tried to solve this with a surface that described the work in a mo
 Option 3, in this order.
 
 1. **Rounds (accepted, V0.round).** Your move answered one card at a time, in place, on today's threads and records. The order is fixed at the start and grouped so that one context loads once. The merge card is the one that matters most: it is shown in its context and stays the owner's press.
-2. **Goals (next).** A goal is a short text the owner writes, and threads belong to it. The round then groups by goal and gets one more kind of card. A goal's state is read from its threads' records.
+2. **Goals (the record is built, V0.goals-record; the clients follow).** A goal is a short text the owner writes, and threads belong to it. The round then groups by goal and gets one more kind of card. A goal's state is read from its threads' records.
 3. **Rules (after goals).** Where the owner gives the same answer again and again, Fyr may offer a rule; only the owner's press makes one, and each rule shows what it did.
 
 Rules that hold for all three:
@@ -28,6 +28,13 @@ Rules that hold for all three:
 - **Facts stay apart from claims** (V0.merge-brief): what Fyr read is never mixed with what an agent says.
 - **No new way to approve.** A round calls the same commands as the thread's card. Auto-merge is neither added nor widened here.
 - **Nothing promises an undo it does not have.** A sent answer or merge has none.
+
+### Goals (V0.goals-record, SPEC 3.19)
+
+- **A record of its own.** A thread's `parent` says where it was started, not what it is for: a good share of the large families are unrelated work begun in one place. A change's `group` and a project group mean other things. So only the owner makes a goal or chooses its threads; the one exception is a thread that a member's agent starts, which joins unless the agent says it is separate work.
+- **Points, not progress.** A goal is done when its points are, and a point's state is worked out from merged changes and from the threads, or it is the owner's own tick. An agent writes the draft and links the work; it cannot tick, finish, or take away what is not done.
+- **The owner's words win**, and the work never waits for the owner to read the draft.
+- **One goal per thread.** Two would put a thread in two rows, and the row must replace rows.
 
 ## Consequences
 
