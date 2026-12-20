@@ -2,13 +2,17 @@
 // an arrival or an answer does to it, and what a key means. app-round.tsx holds it, round-ui.tsx draws it.
 
 import { currentDecision } from "./decode.ts";
+import { briefView } from "./decision.ts";
 import { homeNeeds } from "./home.ts";
 import { rowNeed } from "./offers.ts";
 import { dockRun } from "./runcard.ts";
+import { decisionSensitive } from "./sensitive.ts";
 import type { Thread } from "./types.ts";
+import { decisionGitHubMerge } from "./workflow-scope.ts";
 
-/** What a card asks for. A new kind is one reader here and one body in round-ui.tsx. */
-export type RoundKind = "decision" | "failed" | "run" | "merge" | "settle" | "blocked";
+/** What a card asks for. A new kind is one reader here and one body in round-ui.tsx. "merges" has no reader: it is
+ *  several merge decisions on one card (V0.round-merges). */
+export type RoundKind = "merges" | "decision" | "failed" | "run" | "merge" | "settle" | "blocked";
 
 /** In the host's order (SPEC 6.2a): the first that has something is the thread's card. Each gives the id of the record
  *  behind the card, so another question, or another head, is another card; null: not this kind. */
@@ -59,7 +63,15 @@ export function roundOrder(threads: Thread[]): Thread[] {
   return [...groups.values()].flat();
 }
 
-interface RoundItem {
+/** V0.round-merges: a merge that may stand on one card with others: the agent calls it low risk, and Fyr knows nothing
+ *  that asks for a press of its own (a sensitive merge or path, another decision on the thread, a merge only GitHub can do). */
+function mergesTogether(t: Thread): boolean {
+  const d = roundCard(t)?.kind === "decision" ? currentDecision(t) : null;
+  const v = d && t.decisions.length === 1 ? briefView(d) : null;
+  return !!d && v?.says?.risk === "low" && !!v.says.what && !v.sensitive.length && !decisionSensitive(t, d) && !decisionGitHubMerge(t, d);
+}
+
+export interface RoundItem {
   key: string;
   thread: string;
   done: boolean;
@@ -67,6 +79,12 @@ interface RoundItem {
   put: number;
   /** done, and the host has let it go since: if it comes back, it is asked again */
   away?: boolean;
+  /** V0.round-merges: the card it shares with the others of this name */
+  batch?: string;
+  /** the owner left it out of the shared card's merge */
+  out?: boolean;
+  /** the owner's answer took it, so the shared card lists it as on its way */
+  went?: boolean;
 }
 
 export interface Round {
@@ -86,16 +104,33 @@ const item = (t: Thread): RoundItem[] => {
 };
 
 /** The next card from place `from` on, wrapping; null when every one is done or put off. */
-function nextAt(items: RoundItem[], from: number, not?: string): string | null {
+function nextAt(items: RoundItem[], from: number, not?: ReadonlySet<string>): string | null {
   for (let k = 0; k < items.length; k++) {
     const i = items[(from + k) % items.length];
-    if (!i.done && i.put < PUT_OFF && i.key !== not) return i.key;
+    if (!i.done && i.put < PUT_OFF && !not?.has(i.key)) return i.key;
   }
   return null;
 }
 
+/** V0.round-merges: the low-risk merges of one project (and one group) on one card, where the first of them was. Only a
+ *  round's start does this: an arrival never joins a card. */
+function withBatches(threads: Thread[]): RoundItem[] {
+  const name = (t: Thread) => JSON.stringify([roundGroup(t), t.projectId || t.project || ""]);
+  const sets = new Map<string, Thread[]>();
+  for (const t of threads.filter(mergesTogether)) sets.set(name(t), [...(sets.get(name(t)) ?? []), t]);
+  const placed = new Set<string>();
+  return threads.flatMap((t) => {
+    if (placed.has(t.id)) return [];
+    const set = mergesTogether(t) ? sets.get(name(t))! : [];
+    if (set.length < 2) return item(t);
+    for (const x of set) placed.add(x.id);
+    const items = set.flatMap(item);
+    return items.map((i) => ({ ...i, batch: `merges:${items[0].key}` }));
+  });
+}
+
 export function startRound(threads: Thread[]): Round {
-  const items = roundOrder(threads).flatMap(item);
+  const items = withBatches(roundOrder(threads));
   return { items, at: items[0]?.key ?? null, sent: [] };
 }
 
@@ -104,11 +139,18 @@ export function roundLeft(r: Round): number {
   return r.items.filter((i) => !i.done).length;
 }
 
+/** V0.round-merges: what the card in view lists when it holds several merges; empty for a card of one. */
+export function roundBatch(r: Round): RoundItem[] {
+  const b = r.items.find((i) => i.key === r.at)?.batch;
+  const list = b ? r.items.filter((i) => i.batch === b && (!i.done || i.went)) : [];
+  return list.length > 1 ? list : [];
+}
+
 function finish(r: Round, key: string, away?: boolean): Round {
   const i = r.items.findIndex((x) => x.key === key);
   const sent = r.sent.filter((k) => k !== key);
   if (i < 0) return { ...r, sent };
-  const items = r.items.map((x) => (x.key === key ? { ...x, done: true, ...(away || x.away ? { away: true } : {}) } : x));
+  const items = r.items.map((x) => (x.key === key ? { ...x, done: true, ...(away || x.away ? { away: true } : {}), ...(x.batch && r.sent.includes(key) ? { went: true } : {}) } : x));
   return { items, sent, at: r.at === key ? nextAt(items, i) : r.at };
 }
 
@@ -119,9 +161,10 @@ function finish(r: Round, key: string, away?: boolean): Round {
  */
 export function syncRound(r: Round, present: ReadonlySet<string>, arrivals: Thread[], inView: boolean): Round {
   let out = r;
+  const shown = new Set([r.at, ...roundBatch(r).map((i) => i.key)]);
   for (const i of r.items) {
     if (present.has(i.key) || i.away) continue;
-    if (!i.done && i.key === r.at && inView && !r.sent.includes(i.key)) continue;
+    if (!i.done && shown.has(i.key) && inView && !r.sent.includes(i.key)) continue;
     out = finish(out, i.key, true);
   }
   const back = new Set(out.items.filter((i) => i.away && present.has(i.key)).map((i) => i.key));
@@ -134,14 +177,38 @@ export function syncRound(r: Round, present: ReadonlySet<string>, arrivals: Thre
   return { ...out, items: [...out.items.filter((i) => !adding.has(i.key)), ...add] };
 }
 
-/** Not now: last in this round. With nothing else to ask, the end. A card that no longer waits is only left behind. */
-export function notNow(r: Round, gone = false): Round {
-  const i = r.items.findIndex((x) => x.key === r.at);
-  if (i < 0) return r;
-  if (gone) return finish(r, r.items[i].key, true);
-  const it = { ...r.items[i], put: r.items[i].put + 1 };
-  const items = [...r.items.slice(0, i), ...r.items.slice(i + 1), it];
-  return { ...r, items, at: nextAt(items, i, it.key) };
+/** Not now: last in this round. With nothing else to ask, the end. What no longer waits (`gone`) is only left behind. */
+export function notNow(r: Round, gone: ReadonlySet<string> = new Set()): Round {
+  const place = r.items.findIndex((x) => x.key === r.at);
+  if (place < 0) return r;
+  const list = roundBatch(r);
+  const keys = new Set(list.length ? list.filter((i) => !i.done).map((i) => i.key) : [r.items[place].key]);
+  const rest = r.items.filter((i) => !keys.has(i.key));
+  const from = r.items.slice(0, place).filter((i) => !keys.has(i.key)).length;
+  const put = r.items.filter((i) => keys.has(i.key)).map((i) => (gone.has(i.key) ? { ...i, done: true, away: true } : { ...i, put: i.put + 1 }));
+  const items = [...rest, ...put];
+  return { ...r, sent: r.sent.filter((k) => !gone.has(k)), items, at: nextAt(items, from, keys) };
+}
+
+/** V0.round-merges: the owner leaves one merge of the shared card out, or takes it in again. */
+export const leftOut = (r: Round, key: string, out: boolean): Round => ({ ...r, items: r.items.map((i) => (i.key === key ? { ...i, out } : i)) });
+
+/** V0.round-merges: the shared card in view ends. What the host took, and what no longer waits (`gone`), is done; the
+ *  rest are cards of their own from here, the first of them next. With nothing taken it is One at a time. */
+export function leaveBatch(r: Round, took: readonly string[], gone: ReadonlySet<string> = new Set()): Round {
+  const list = roundBatch(r);
+  const names = new Set([...list, ...r.items.filter((i) => took.includes(i.key))].map((i) => i.batch).filter(Boolean));
+  const ended = (i: RoundItem) => names.has(i.batch);
+  const place = r.items.findIndex((i) => i.key === r.at);
+  const items = r.items.map((i) => {
+    if (!ended(i)) return i;
+    const { batch: _b, out: _o, went: _w, ...x } = i;
+    return took.includes(i.key) ? { ...x, done: true } : gone.has(i.key) ? { ...x, done: true, away: true } : x;
+  });
+  const left = r.items.find((i) => ended(i) && !i.done && !took.includes(i.key) && !gone.has(i.key));
+  const inView = list.length > 0 || (place >= 0 && ended(r.items[place]));
+  const at = inView ? (left?.key ?? nextAt(items, place)) : r.at;
+  return { items, at, sent: r.sent.filter((k) => !r.items.some((i) => i.key === k && ended(i))) };
 }
 
 /** Go on from the end with what was put off or came since. */

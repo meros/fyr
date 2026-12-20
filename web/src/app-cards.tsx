@@ -174,6 +174,18 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
       },
       false,
     );
+  /** V0.round-merges: the yes to one low-risk merge of a round's shared card, on its own thread. Only for the ask the
+   *  owner saw: one that closed or changed since, or that needs its own press (sensitive, GitHub only), sends nothing. */
+  const mergeOne = (id: string, d: Decision): Promise<boolean> =>
+    guard.run(
+      d.id,
+      async () => {
+        const t = threadsRef.current[id];
+        if (!t || currentDecision(t)?.id !== d.id || decisionGitHubMerge(t, d) || decisionSensitive(t, d)) return false;
+        return (await cmds.run("thread.answer", [id], allowArgs(d, true))) > 0;
+      },
+      false,
+    );
   const decisionBusy = !!decision && busyIds.has(decision.id);
 
   /** The one way both fronts change the open card: an updater on the card as it is now. */
@@ -245,5 +257,5 @@ export function useAnswers(c: Pick<ReturnType<typeof useAppState>, "api" | "cmds
         }
       : null;
 
-  return { answers: { submit, cancel, allow }, decisionBusy, onCard, submitAsk, thenRound, nextNeeding, answerField };
+  return { answers: { submit, cancel, allow, mergeOne }, decisionBusy, onCard, submitAsk, thenRound, nextNeeding, answerField };
 }

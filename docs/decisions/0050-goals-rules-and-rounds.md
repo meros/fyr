@@ -42,4 +42,4 @@ Rules that hold for all three:
 - A card is known by a key made from the record behind it (a decision's id, a change and its head), so a new head is a new card and an answer never lands on something the owner has not seen.
 - The round is kept per browser tab. Two devices can be in two rounds at once; what one answers, the other shows as no longer waiting.
 - Measure after a week: thread switches should fall by about half, with no more merges stopped or reverted than before. If switches do not fall, goals should not be built on this.
-- Later, apart from this: several low-risk merges of one project on one card, each listed and openable, each landing by itself.
+- Several low-risk merges of one project share one card (V0.round-merges), each listed and openable, each landing by itself. The press is still the owner's, and "low risk" is the agent's word, so the card says so and Fyr's own signs (a sensitive mark or path) keep a merge off it.

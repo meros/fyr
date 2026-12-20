@@ -44,10 +44,22 @@
 .rd .ui-input.rd-other{margin-top:8px;width:100%}
 /* answered elsewhere: the card stays to be read, its buttons do nothing */
 .rd-in.gone .ui-card :is([data-key],[data-choice],.decl-send,.askf .ui-btn,.ahx,.m-ahx,.m-navb),.rd-in.gone .m-abar{opacity:.5;pointer-events:none}
+/* V0.round-merges: the merges of a shared card */
+.rd-ml{list-style:none;margin:0 0 4px;padding:0}
+.rd-m{padding:12px 0;border-top:1px solid var(--line)}
+.rd-mc{display:flex;align-items:baseline;gap:10px;cursor:pointer}
+.rd-mc input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--harbour);align-self:center}
+.rd-mw{flex:1;min-width:0;font:var(--t-strong);color:var(--ink);overflow-wrap:anywhere}
+.rd-ms{flex:none;font:var(--t-meta);color:var(--ink-muted)}
+.rd-md{display:flex;flex-direction:column;gap:4px;margin:4px 0 0 26px;min-width:0}
+.rd-md>.mb-row{font:var(--t-meta);color:var(--ink-muted)}
+.rd-md .rd-open{align-self:flex-start;max-width:100%;margin-left:-6px}
+.rd-m.out .rd-mw,.rd-m.off .rd-mw{color:var(--ink-muted);font-weight:400}
 .rd-end{margin:auto 0;overflow:visible;flex:none}
 .rd-end .st-go{margin-top:8px}
 /* the phone: touch targets and the tm- roles (no keyboard: no key is named) */
-.rd.phone{padding:12px 12px calc(16px + env(safe-area-inset-bottom));max-width:none}
+/* the scroller ends above the home indicator, so the buttons held at its edge do too */
+.rd.phone{padding:12px 12px 16px;margin-bottom:env(safe-area-inset-bottom);max-width:none}
 .rd.phone .rd-prog{margin-bottom:8px}
 .rd.phone .rd-ctx,.m-round .rd-left{font:var(--tm-meta)}
 .rd.phone .rd-open{height:44px;font:var(--tm-meta-strong)}
@@ -55,9 +67,15 @@
 .rd.phone .rd-from{font:var(--tm-meta)}
 .rd.phone .rd-why{font:var(--tm-copy)}
 .rd.phone .mb-go{height:44px;font:var(--tm-meta-strong)}
-.rd.phone .m-ask.dcard .dec{bottom:calc(-16px - env(safe-area-inset-bottom))}
-.rd.phone:has(.m-abar){padding-bottom:0}
+.rd.phone .m-ask.dcard .dec{bottom:-16px}
+.rd.phone:has(.m-abar){padding-bottom:0;margin-bottom:0}
 .rd.phone .m-abar{position:sticky;bottom:0;z-index:var(--z-sticky);margin:0 -12px}
 .m-round .rd-tools{padding-right:8px}
 .m-round .rd-later{min-height:44px;padding:0 14px;font-size:var(--fs-15)}
 .home.phone .st-round{margin-left:8px}
+.rd.phone .rd-mc{min-height:44px;align-items:center}
+.rd.phone .rd-mc input{width:24px;height:24px}
+.rd.phone .rd-mw{font:var(--tm-strong)}
+.rd.phone .rd-ms,.rd.phone .rd-md>.mb-row{font:var(--tm-meta)}
+.rd.phone .rd-md{margin:0}
+.rd.phone .ui-disc-btn{min-height:44px}
