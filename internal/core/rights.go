@@ -42,6 +42,7 @@ const (
 const (
 	FieldGoalTitle Field = "goal.title"
 	FieldGoalPoint Field = "goal.point"
+	FieldGoalRule  Field = "goal.rule" // V0.goal-rules
 )
 
 // Right is one row of the table.
@@ -66,6 +67,7 @@ var Rights = []Right{
 	{Field: FieldHostColor, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner chose %s"},
 	{Field: FieldGoalTitle, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner named %s"},
 	{Field: FieldGoalPoint, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner wrote %s; say in the thread what you would change"},
+	{Field: FieldGoalRule, By: ownerOnly, Refuse: "only the owner sets what Fyr may do alone in %s"},
 	{Field: FieldThreadProject, By: ownerOnly, Refuse: "only the owner files %s in a project"},
 	{Field: FieldThreadView, By: ownerOnly, Refuse: "only the owner turns the live view of %s on or off"},
 	{Field: FieldViewSeen, By: ownerOnly, Refuse: "only the owner sees %s"},

@@ -178,6 +178,7 @@ func providerWaits(t *Thread, f *Failure) bool {
 func resetAutoResumes(t *Thread) {
 	t.QuotaResumes, t.QuotaResumedAt = 0, nil
 	t.OverloadRetries, t.OverloadRetriedAt = 0, nil
+	t.GoalRestarted = false
 }
 
 // overloadRetryAfter runs inside Reduce on KindClock: at OverloadRetryAt it

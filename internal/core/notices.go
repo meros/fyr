@@ -72,6 +72,7 @@ var NoticeRules = []NoticeRule{
 	{Name: "mergetext", Urgency: Wake, OnReduce: mergeTextNotices},                                                           // V0.settle-merge-fixes (1)
 	{Name: "overload.retry", Urgency: Wake, OnReduce: overloadRetryNotices},                                                  // V0.overload-retry
 	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices},                                                  // V0.quota-auto-continue
+	{Name: "goal.restart", Urgency: Wake, OnReduce: goalRestartNotices},                                                      // V0.goal-rules
 	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                                                                   // V0.prompt-fits-setup
 	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},                                                         // V0.no-progress
 	{Name: "goal", Urgency: Next, OnReduce: goalNotices},                                                                     // V0.goals-record

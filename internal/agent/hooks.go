@@ -36,7 +36,9 @@ func (m *Manager) feed(threadID string) error {
 	}
 	m.mu.Lock()
 	s := m.sessions[threadID]
-	busy := m.starting[threadID] != nil || (s != nil && (s.live || len(s.out) > 0))
+	// V0.goal-rules: at shutdown the notices stay queued for the next fyrd; a
+	// start now would fail and hide how the run ended.
+	busy := m.closing || m.starting[threadID] != nil || (s != nil && (s.live || len(s.out) > 0))
 	m.mu.Unlock()
 	if busy {
 		return nil

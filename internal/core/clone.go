@@ -42,6 +42,7 @@ func CloneThread(t *Thread) *Thread {
 	c.Feed = cloneFeed(t.Feed)
 	c.ArchivedAt = cloneTimePtr(t.ArchivedAt)
 	c.ShelvedAt = cloneTimePtr(t.ShelvedAt)
+	c.GoalActs = slices.Clone(t.GoalActs)
 	c.HandedOverFrom = clonePtr(t.HandedOverFrom)
 	c.HandedOverTo = clonePtr(t.HandedOverTo)
 	return &c
@@ -86,6 +87,7 @@ func cloneConversation(cv Conversation) Conversation {
 	}
 	cv.Plan = slices.Clone(cv.Plan)
 	cv.Failure = clonePtr(cv.Failure)
+	cv.MessageLostAt = cloneTimePtr(cv.MessageLostAt)
 	cv.QuotaResumedAt = cloneTimePtr(cv.QuotaResumedAt)
 	cv.QuotaOut = clonePtr(cv.QuotaOut)
 	if cv.Held != nil {

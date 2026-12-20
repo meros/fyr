@@ -143,6 +143,8 @@ A front serves two prefixes and nothing else under `/api/`: there is no default 
 | `run.started` | `{}` |
 | `run.ended` | `{"failure": Failure \| null, "interrupted": false, "durationMs": 1200}` |
 | `quota.continued` | `{"attempt": 1, "resetAt": "…", "message": "…"}` Fyr automatically continued a quota-stopped thread after its reset time passed (V0.quota-auto-continue) |
+| `goal.settled` | `{"goal", "title", "why"}` the goal's rule settled the thread on its agent's word (V0.goal-rules) |
+| `goal.restarted` | `{"goal", "title", "message"}` the goal's rule started the agent again after its process died; `message` is how the run ended (V0.goal-rules) |
 | `decision.opened` | `{"decision": Decision}` |
 | `decision.closed` | `{"id": "…", "answer": "text shown in the log"}` |
 | `decision.autoApproved` | `{"tool": "Bash", "summary": "…", "reason": "…", "model"?: "…", "durationMs": 420, "cached"?: true}` quiet audit record when the per-project approval judge auto-allows a tool call (V0.tool-approval-judge) |
@@ -439,7 +441,7 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 
 ## Goals (SPEC 3.19, V0.goals-record)
 
-- `GET /api/state` has `goals` (absent without one): the open goals and those finished in the last 30 days, oldest first, each `{"id": "goal_…", "title", "titleBy"?, "lead", "threads": ["t_…"], "points": [{"id": "p1", "text", "by", "check"?, "tickedAt"?, "changes"?: [{"thread", "change", "landedAt"?, "off"?}], "threads"?, "state": "open|moving|yours|done", "open"?: "t_…"}], "removed"?, "createdAt", "updatedAt", "finishedAt"?, "projectId"?, "done": 4, "section": "needs|working|seen", "needs": {"answer"?, "merge"?, "run"?, "allow"?, "unblock"?, "settle"?, "check"?}, "moving": 1, "ready"?, "offer"?, "unread"?, "activityAt"}`. `open` is the thread to open for the point. States are worked out on the host; a client derives none.
+- `GET /api/state` has `goals` (absent without one): the open goals and those finished in the last 30 days, oldest first, each `{"id": "goal_…", "title", "titleBy"?, "lead", "threads": ["t_…"], "points": [{"id": "p1", "text", "by", "check"?, "tickedAt"?, "changes"?: [{"thread", "change", "landedAt"?, "off"?}], "threads"?, "state": "open|moving|yours|done", "open"?: "t_…"}], "removed"?, "createdAt", "updatedAt", "finishedAt"?, "projectId"?, "done": 4, "section": "needs|working|seen", "needs": {"answer"?, "merge"?, "run"?, "allow"?, "unblock"?, "settle"?, "check"?}, "moving": 1, "ready"?, "offer"?, "unread"?, "activityAt", "rules"?: {"settle"?: "<since>", "restart"?, "hold"?}, "still"?: "t_…", "acts"?: [{"thread", "rule": "settle|restart", "at", "undo"?}]}`. `still` is the thread to open when the goal stands still; `acts` is what Fyr did under the rules, newest first, with `undo` while `thread.unsettle` takes the settle back (V0.goal-rules). `open` is the thread to open for the point. States are worked out on the host; a client derives none.
 - Stream `event: goals` `data: {"goals": [...]}`, the same list, when anything in it moved. A front keeps the newest per host, serves it in that host's state, and sends the frame on with `host: <id>`.
 
 Commands, on `POST /api/command` without a `threadId`; all are the owner's, and the result is `{"id"}`:
@@ -452,6 +454,7 @@ Commands, on `POST /api/command` without a `threadId`; all are the owner's, and 
 | `goal.link` | `id`, `point`, `thread`, `change?`, `off?` |
 | `goal.tick` | `id`, `point`, `on`: only on a check, else `409` |
 | `goal.threads` | `id`, `add?`, `remove?`: lists of thread ids; the lead cannot be removed |
+| `goal.rule` | `id`, `rule` (`settle`, `restart`, `hold`), `on`: what Fyr may do alone in the goal; `409` on a finished one (V0.goal-rules) |
 | `goal.finish`, `goal.reopen`, `goal.notYet`, `goal.delete` | `id`. Finish settles no thread: the client settles them with `thread.settle` |
 
 `thread.noGoalOffer` (with a `threadId`) ends the offer to make the thread a goal; the thread then carries `noGoalOffer: true`.

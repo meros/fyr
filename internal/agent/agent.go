@@ -237,6 +237,9 @@ type Manager struct {
 
 	mu       sync.Mutex
 	stopping bool
+	// closing is set as soon as fyrd begins to stop (Closing), while the
+	// servers still drain and before StopAll.
+	closing  bool
 	sessions map[string]*session
 	starting map[string]*starting // thread id → its start in flight (#40)
 	tokens   map[string]string    // MCP token → thread id
@@ -1167,6 +1170,15 @@ func (m *Manager) stopSession(s *session) {
 	}
 }
 
+// Closing says that fyrd began to stop (V0.goal-rules). A process that dies
+// from here on is the shutdown's (at a reboot the system ends fyrd and the
+// agents together), and no notice starts an agent: it waits for the next fyrd.
+func (m *Manager) Closing() {
+	m.mu.Lock()
+	m.closing = true
+	m.mu.Unlock()
+}
+
 // StopAll ends every process, for shutdown. With a runner it ends none
 // (V0.90): it lets go of each, and the next fyrd adopts them.
 //
@@ -1177,7 +1189,7 @@ func (m *Manager) stopSession(s *session) {
 func (m *Manager) StopAll() {
 	m.quitOnce.Do(func() { close(m.quit) })
 	m.mu.Lock()
-	m.stopping = true
+	m.stopping, m.closing = true, true
 	inFlight := make([]*starting, 0, len(m.starting))
 	for _, st := range m.starting {
 		inFlight = append(inFlight, st)

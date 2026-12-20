@@ -239,6 +239,7 @@ func (f *Front) load(l *link, st map[string]any) {
 			env[k] = v
 		}
 	}
+	goals := l.goals
 	l.setEnv(env)
 	f.pinLocked(l)
 	raw := threadDocs(st)
@@ -254,10 +255,13 @@ func (f *Front) load(l *link, st map[string]any) {
 			// V0.54: a thread whose attention changed while the front was
 			// not following the host (an outage, a front restart) still
 			// notifies.
-			f.noticeLocked(l, old.m(), d.m())
+			prev, next := old.m(), d.m()
+			f.noticeLocked(l, prev, next)
+			f.deployLocked(l, prev, next) // V0.goal-rules
 		}
 	}
 	l.raw = raw
+	f.goalsLocked(l, goals) // V0.goal-rules
 	f.rearmPendingLocked(l, time.Now())
 	l.dirty = true
 	// V0.front-project-rev: as for threads, a newer copy of a project taken
@@ -474,7 +478,9 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 	case stream.FrameGoals: // V0.goals-record: the host's goals, a list; kept for a reload
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
-			l.env["goals"] = d["goals"]
+			was := l.goals
+			l.env["goals"], l.goals = d["goals"], goalsOf(d["goals"])
+			f.goalsLocked(l, was) // V0.goal-rules
 			l.dirty = true
 			f.mu.Unlock()
 		}
@@ -507,6 +513,9 @@ func (f *Front) take(l *link, m map[string]any) {
 	// old thread only when that changed (V0.fyrd-idle-cpu).
 	if f.opt.Push != nil && old != nil && old.state != attentionOf(m) {
 		f.noticeLocked(l, old.m(), m)
+	}
+	if old != nil && l.goalHolding(id, time.Now()) != nil { // V0.goal-rules
+		f.deployLocked(l, old.m(), m)
 	}
 	_, d := threadDocOf(m)
 	if d == nil {

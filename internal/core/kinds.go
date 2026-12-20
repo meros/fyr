@@ -474,12 +474,15 @@ func init() {
 			SetOutboxPending(r.T, a.ID, a.Pending, a.From)
 			return Result{Events: a.Log}, nil
 		}},
-		{Name: KindMessageState, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+		{Name: KindMessageState, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			a, err := argsOf[MessageStateArgs](in)
 			if err != nil {
 				return Result{}, err
 			}
 			SetOutbox(r.T, a.ID, a.State)
+			if a.State == "lost" {
+				r.T.MessageLostAt = &now
+			}
 			return Result{Events: []Event{{"message.state", map[string]any{"id": a.ID, "state": a.State}}}}, nil
 		}},
 		{Name: KindSendFailed, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
@@ -548,6 +551,9 @@ func init() {
 		}},
 		{Name: KindProcessLost, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			msg, _ := in.Args.(string)
+			if a, ok := in.Args.(ProcessLostArgs); ok {
+				msg = a.Message
+			}
 			wasFail := r.T.Failure
 			var ran []Task
 			for _, k := range r.T.Tasks {
@@ -887,6 +893,14 @@ func reduceRename(r Rec, in Input, _ time.Time) (Result, error) {
 	// makes it the agent's, so Fyr's goal title keeps it.
 	r.T.Title, r.T.TitleBy = title, ByAgent
 	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByAgent}}}}, nil
+}
+
+// ProcessLostArgs are process.lost's when Fyr knows more than the message:
+// the host is stopping, or the owner had pressed Stop (V0.goal-rules).
+type ProcessLostArgs struct {
+	Message      string
+	HostStopping bool
+	ByOwner      bool
 }
 
 // RestartArgs are the args of host.restarted.

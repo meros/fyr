@@ -43,6 +43,7 @@ const (
 
 	pendingAttention = "attention"
 	pendingQuota     = "quota"
+	pendingGoal      = "goal" // V0.goal-rules: Thread is the goal's id
 )
 
 type pendingPush struct {
@@ -55,6 +56,9 @@ type pendingPush struct {
 }
 
 func (p pendingPush) key() string {
+	if p.Kind == pendingGoal {
+		return pendingGoal + "\x00" + p.Host + "\x00" + p.Thread
+	}
 	if p.Kind == pendingQuota {
 		return pendingQuota + "\x00" + p.Host + "\x00" + p.Thread + "\x00" + p.Window
 	}
@@ -82,6 +86,8 @@ func pendingStillApplies(p pendingPush, cur map[string]any) bool {
 	switch p.Kind {
 	case pendingAttention:
 		return st == p.State
+	case pendingGoal:
+		return true // pendingThread found the goal still
 	case pendingQuota:
 		return !quotaCancelledState(st)
 	}
@@ -116,7 +122,7 @@ func (f *Front) loadPending(now time.Time) {
 			dropped = true
 			continue
 		}
-		if p.Kind != pendingAttention && p.Kind != pendingQuota {
+		if p.Kind != pendingAttention && p.Kind != pendingQuota && p.Kind != pendingGoal {
 			dropped = true
 			continue
 		}
@@ -248,7 +254,7 @@ func (f *Front) rearmPendingLocked(l *link, now time.Time) {
 			changed = true
 			continue
 		}
-		cur := l.raw[e.push.Thread].m()
+		cur := l.pendingThread(e.push)
 		if !pendingStillApplies(e.push, cur) {
 			delete(f.pending, k)
 			changed = true
@@ -273,10 +279,26 @@ func (f *Front) rearmPendingLocked(l *link, now time.Time) {
 
 func (f *Front) dispatchPending(p pendingPush, hostID string, cur map[string]any) {
 	if p.Kind == pendingQuota {
-		go f.sendQuotaReset(p.Host, hostID, cur, p.Window)
+		go f.sendQuotaReset(p.Host, hostID, cur, p.Window, p.Due.Add(-f.opt.NotifyDelay))
 		return
 	}
-	go f.send(p.Host, hostID, cur)
+	if p.Kind == pendingGoal {
+		go f.sendGoal(p.Host, hostID, p.Thread, cur)
+		return
+	}
+	go f.sendSince(p.Host, hostID, cur, p.Due.Add(-f.opt.NotifyDelay))
+}
+
+// pendingThread is the thread a pending push is about as it is now, nil when
+// it is gone or its goal moves again. Called with f.mu held.
+func (l *link) pendingThread(p pendingPush) map[string]any {
+	if p.Kind != pendingGoal {
+		return l.raw[p.Thread].m()
+	}
+	if g := l.stillGoal(p.Thread); g != nil {
+		return l.raw[g.Still].m()
+	}
+	return nil
 }
 
 func (f *Front) firePending(k string, entry *pendingEntry) {
@@ -292,7 +314,7 @@ func (f *Front) firePending(k string, entry *pendingEntry) {
 	var hostID string
 	for _, l := range f.all() {
 		if l.name() == entry.push.Host {
-			cur = l.raw[entry.push.Thread].m()
+			cur = l.pendingThread(entry.push)
 			hostID = f.idOfLocked(l)
 			break
 		}
@@ -302,10 +324,14 @@ func (f *Front) firePending(k string, entry *pendingEntry) {
 		return
 	}
 	if entry.push.Kind == pendingQuota {
-		f.sendQuotaReset(entry.push.Host, hostID, cur, entry.push.Window)
+		f.sendQuotaReset(entry.push.Host, hostID, cur, entry.push.Window, entry.push.Due.Add(-f.opt.NotifyDelay))
 		return
 	}
-	f.send(entry.push.Host, hostID, cur)
+	if entry.push.Kind == pendingGoal {
+		f.sendGoal(entry.push.Host, hostID, entry.push.Thread, cur)
+		return
+	}
+	f.sendSince(entry.push.Host, hostID, cur, entry.push.Due.Add(-f.opt.NotifyDelay))
 }
 
 // noticeLocked plans a push for a change of one thread's attention from prev
@@ -360,6 +386,11 @@ func (f *Front) noticeLocked(l *link, prev, next map[string]any) {
 // and blocked while the owner is away go into the batch
 // (V0.push-summary-batch, notify.RouteFor).
 func (f *Front) send(host, hostID string, m map[string]any) {
+	f.sendSince(host, hostID, m, time.Now())
+}
+
+// sendSince is send for a push that came up at at and waited since.
+func (f *Front) sendSince(host, hostID string, m map[string]any, at time.Time) {
 	d, err := dtoOf(m)
 	if err != nil {
 		f.opt.Logf("front: push: %v", err)
@@ -369,8 +400,11 @@ func (f *Front) send(host, hostID string, m map[string]any) {
 		return
 	}
 	now := time.Now()
+	if f.holding(host, d.ID, at) { // V0.goal-rules
+		return
+	}
 	state := string(d.Attention.State)
-	h := notify.Held{Host: host, Thread: d.ID, Project: d.ProjectID, State: state, At: now}
+	h := notify.Held{Host: host, Thread: d.ID, Project: d.ProjectID, State: state, At: at}
 	switch notify.RouteFor(state, f.presence.Watched(d.ID, now), d.QuietUntil, f.presence.Away(now), now) {
 	case notify.Drop:
 		return
@@ -438,6 +472,10 @@ type heldNow struct {
 func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 	var items []heldNow
 	for _, h := range hs {
+		if h.State == notify.HeldGoal || h.State == notify.HeldDeploy { // V0.goal-rules: a push of its own
+			f.sendAfterQuiet(h)
+			continue
+		}
 		l, hostID, m := f.threadNamed(h.Host, h.Thread)
 		if l == nil || m == nil {
 			continue
@@ -448,6 +486,9 @@ func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 		}
 		state := string(d.Attention.State)
 		if d.PushQuiet || f.presence.Watched(d.ID, now) || !notify.Summarised(state, quiet) {
+			continue
+		}
+		if f.holding(h.Host, d.ID, h.At) { // V0.goal-rules
 			continue
 		}
 		if d.QuietUntil != nil && now.Before(*d.QuietUntil) {
@@ -532,13 +573,16 @@ func (f *Front) quotaResetLocked(l *link, d map[string]any) {
 	}, now)
 }
 
-func (f *Front) sendQuotaReset(host, hostID string, m map[string]any, window string) {
+func (f *Front) sendQuotaReset(host, hostID string, m map[string]any, window string, at time.Time) {
 	d, err := dtoOf(m)
 	if err != nil {
 		f.opt.Logf("front: push: %v", err)
 		return
 	}
 	now := time.Now()
+	if f.holding(host, d.ID, at) { // V0.goal-rules
+		return
+	}
 	if !notify.Allowed(f.presence.Watched(d.ID, now), d.QuietUntil, now) {
 		return
 	}

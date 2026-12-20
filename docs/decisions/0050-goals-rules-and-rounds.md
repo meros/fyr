@@ -1,6 +1,6 @@
 # 0050 Goals, rules and rounds: less switching between threads, in three steps
 
-Date: 2026-12-20 · Status: accepted (the Round is step 1; goals and rules follow, each as its own change) · Builds on 0024 (the change as a work item), 0049 (one route model, one ActionCard), V0.merge-brief · Learns from 0044 (withdrawn)
+Date: 2026-12-20 · Status: accepted (built: the Round, the goal record, the rules' host part) · Builds on 0024 (the change as a work item), 0049 (one route model, one ActionCard), V0.merge-brief · Learns from 0044 (withdrawn)
 
 ## Context
 
@@ -20,7 +20,7 @@ Option 3, in this order.
 
 1. **Rounds (accepted, V0.round).** Your move answered one card at a time, in place, on today's threads and records. The order is fixed at the start and grouped so that one context loads once. The merge card is the one that matters most: it is shown in its context and stays the owner's press.
 2. **Goals (the record is built, V0.goals-record; the clients follow).** A goal is a short text the owner writes, and threads belong to it. The round then groups by goal and gets one more kind of card. A goal's state is read from its threads' records.
-3. **Rules (after goals).** Where the owner gives the same answer again and again, Fyr may offer a rule; only the owner's press makes one, and each rule shows what it did.
+3. **Rules (the host part is built, V0.goal-rules).** Where the owner gives the same answer again and again, a goal has a switch for it; only the owner's press turns one on, and each rule shows what it did. Fyr does not offer or suggest one.
 
 Rules that hold for all three:
 
@@ -35,6 +35,15 @@ Rules that hold for all three:
 - **Points, not progress.** A goal is done when its points are, and a point's state is worked out from merged changes and from the threads, or it is the owner's own tick. An agent writes the draft and links the work; it cannot tick, finish, or take away what is not done.
 - **The owner's words win**, and the work never waits for the owner to read the draft.
 - **One goal per thread.** Two would put a thread in two rows, and the row must replace rows.
+
+### Rules per goal (V0.goal-rules, SPEC 3.19)
+
+- **A switch on the goal, not a Rule of section 7.** A Rule belongs to one thread and an agent may arm some. These belong to the owner alone, cover many threads, and must stop at once, so they are read from the goal in the reduce that would act.
+- **They act on records, never on words.** The agent's settle request is a call, a dead process is something Fyr saw. A cause Fyr cannot place leaves the card.
+- **Settling needs no merge here.** V0.settle-auto-merged stays the rule everywhere else; in a goal the thread stays listed and the settle has an undo, which is what makes the opt-in safe.
+- **A held push is not an act.** It leaves no line: the thread stands where it always does.
+
+**Left out: moving main forward on this computer.** The fourth rule was to run an agent's plain fast-forward of main without a Run card, after passed checks, in a project without pull requests. The script can be parsed strictly and Fyr can run its own argv, but the checks cannot be established: Fyr's only observed check results come from a pull request on GitHub, and these projects have none. What it sees of a local test run is that a command ran and what it cost, not its result and not the commit it tested; the working tree may have differed from any commit. The agent's own report is not a fact. So the Run card stays. The rule becomes possible once Fyr runs a project's check itself, on a clean checkout of a named commit, and keeps the result for that commit. That is a feature of its own, and the next step if this card is still among the most pressed.
 
 ## Consequences
 

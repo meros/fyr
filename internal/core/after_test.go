@@ -18,10 +18,10 @@ func TestAfterStepsOrder(t *testing.T) {
 	t.Parallel()
 	want := []string{
 		"merge.stale", "merge.mark", "file", "void.ended", "unpark", "then.live",
-		"rules", "quota.continue", "overload.retry", "held.release",
+		"rules", "quota.continue", "overload.retry", "goal.restart", "held.release",
 		"done", "void.done", "merge.gate", "settle.land", "then.land", "after.land", "stopped",
 		"noprogress", "report.lost", "split", "notices",
-		"wake.done", "settle.done", "merge.text", "title.auto", "shelve.return",
+		"wake.done", "settle.done", "settle.goal", "merge.text", "title.auto", "shelve.return",
 	}
 	var got []string
 	for _, s := range afterSteps {
