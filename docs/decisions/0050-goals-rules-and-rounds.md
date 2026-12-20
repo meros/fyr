@@ -1,0 +1,38 @@
+# 0050 Goals, rules and rounds: less switching between threads, in three steps
+
+Date: 2026-12-20 · Status: accepted (the Round is step 1; goals and rules follow, each as its own change) · Builds on 0024 (the change as a work item), 0049 (one route model, one ActionCard), V0.merge-brief · Learns from 0044 (withdrawn)
+
+## Context
+
+Fyr is built around the thread. An owner with many of them works on the level above: what is the goal, what waits for me, what may go on without me. Today they get there by opening threads one after another. Two things cost the most: the switch itself (find the card, load the context, answer, find the next), and answers that are always the same.
+
+Keeper (0044) tried to solve this with a surface that described the work in a model's words. It was withdrawn: it was more to read beside everything there was already. So whatever comes next must take reading away.
+
+## Options
+
+1. **A board or panel over the threads.** It adds a place to read; the answers are still in the threads. This is 0044 again.
+2. **Let Fyr answer more by itself.** It saves the most presses, but a merge is the owner's word on what goes live, and no record yet says which answers are always the same.
+3. **Change how what waits is answered (a round), then give threads a shared purpose (goals), then let the owner turn repeated answers into rules.** Each step works alone and gives the next what it needs.
+
+## Decision
+
+Option 3, in this order.
+
+1. **Rounds (accepted, V0.round).** Your move answered one card at a time, in place, on today's threads and records. The order is fixed at the start and grouped so that one context loads once. The merge card is the one that matters most: it is shown in its context and stays the owner's press.
+2. **Goals (next).** A goal is a short text the owner writes, and threads belong to it. The round then groups by goal and gets one more kind of card. A goal's state is read from its threads' records.
+3. **Rules (after goals).** Where the owner gives the same answer again and again, Fyr may offer a rule; only the owner's press makes one, and each rule shows what it did.
+
+Rules that hold for all three:
+
+- **They replace reading.** No panel beside the work, no summary written by a model, no model call to build a card.
+- **Facts stay apart from claims** (V0.merge-brief): what Fyr read is never mixed with what an agent says.
+- **No new way to approve.** A round calls the same commands as the thread's card. Auto-merge is neither added nor widened here.
+- **Nothing promises an undo it does not have.** A sent answer or merge has none.
+
+## Consequences
+
+- The thread's cards must work without the thread around them: a question needs its own answer field, and a card's "Not now" needs words that do not clash with the round's.
+- A card is known by a key made from the record behind it (a decision's id, a change and its head), so a new head is a new card and an answer never lands on something the owner has not seen.
+- The round is kept per browser tab. Two devices can be in two rounds at once; what one answers, the other shows as no longer waiting.
+- Measure after a week: thread switches should fall by about half, with no more merges stopped or reverted than before. If switches do not fall, goals should not be built on this.
+- Later, apart from this: several low-risk merges of one project on one card, each listed and openable, each landing by itself.
