@@ -243,6 +243,7 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 
 	<-ctx.Done()
 	log.Printf("shutting down")
+	mgr.Closing()           // before the servers drain: an agent that dies now died with the host
 	stops.ResumeStopped()   // non-cgroup hosts: resume guard-stopped processes
 	groups.ThawAtShutdown() // cgroup hosts: thaw guard-frozen leaves (owner FreezeAll stays frozen across restarts)
 	mcpSrv.Close()          // V0.tool-reload: each CLI connects again to the next fyrd

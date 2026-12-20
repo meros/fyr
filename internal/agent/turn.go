@@ -88,7 +88,7 @@ func (m *Manager) read(s *session) {
 		delete(s.judging, id)
 	}
 	restarting, closedIn := s.restarting, s.inputClosed
-	stopping, byOwner := m.stopping, s.interrupt
+	stopping, byOwner := m.closing, s.interrupt
 	m.mu.Unlock()
 	if s.log != nil {
 		s.log.Close()

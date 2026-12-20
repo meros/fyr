@@ -122,30 +122,33 @@ func (f *Front) deployLocked(l *link, prev, next map[string]any) {
 // sendDeploy pushes that a thread's production deploy failed.
 func (f *Front) sendDeploy(host, hostID string, m map[string]any) {
 	title, _ := m["title"].(string)
-	f.sendHeld(host, hostID, m, title, notify.HeldDeploy, string(core.Failed), "The production deploy failed")
+	f.sendHeld(host, hostID, m, title, notify.Held{State: notify.HeldDeploy}, string(core.Failed), "The production deploy failed")
 }
 
 // sendAfterQuiet sends a goal's or a deploy's push that waited for the quiet
 // hours to end, when it is still true.
 func (f *Front) sendAfterQuiet(h notify.Held) {
 	l, hostID, m := f.threadNamed(h.Host, h.Thread)
-	if l == nil || m == nil {
+	if l == nil {
 		return
 	}
 	if h.State == notify.HeldDeploy {
+		if m == nil {
+			return
+		}
 		if d, err := dtoOf(m); err == nil && len(productionDown(d)) > 0 {
 			f.sendDeploy(h.Host, hostID, m)
 		}
 		return
 	}
 	f.mu.Lock()
-	g := l.goalHolding(h.Thread, h.At)
-	if g != nil {
-		m = l.raw[g.Still].m() // nil when it moves again
+	m = nil
+	if g := l.stillGoal(h.Goal); g != nil && !h.At.Before(*g.Rules.Hold) {
+		m = l.raw[g.Still].m() // what it waits on now, maybe not h.Thread
 	}
 	f.mu.Unlock()
-	if g != nil && m != nil {
-		f.sendGoal(h.Host, hostID, g.ID, m)
+	if m != nil {
+		f.sendGoal(h.Host, hostID, h.Goal, m)
 	}
 }
 
@@ -163,14 +166,14 @@ func (f *Front) sendGoal(host, hostID, goal string, m map[string]any) {
 		}
 	}
 	if title != "" {
-		f.sendHeld(host, hostID, m, title, notify.HeldGoal, attentionOf(m), "Nothing in this goal moves until you look")
+		f.sendHeld(host, hostID, m, title, notify.Held{State: notify.HeldGoal, Goal: goal}, attentionOf(m), "Nothing in this goal moves until you look")
 	}
 }
 
-// sendHeld sends what a held goal still says; kind is notify.HeldGoal or
-// HeldDeploy. Quiet hours and a thread the
-// owner watches hold it as any push; the away batch does not.
-func (f *Front) sendHeld(host, hostID string, m map[string]any, title, kind, state, detail string) {
+// sendHeld sends what a held goal still says; h is the HeldGoal or HeldDeploy
+// to keep when it may not go out now. Quiet hours and a thread the owner
+// watches hold it as any push; the away batch does not.
+func (f *Front) sendHeld(host, hostID string, m map[string]any, title string, h notify.Held, state, detail string) {
 	d, err := dtoOf(m)
 	if err != nil {
 		f.opt.Logf("front: push: %v", err)
@@ -181,7 +184,7 @@ func (f *Front) sendHeld(host, hostID string, m map[string]any, title, kind, sta
 	case notify.Drop:
 		return
 	case notify.Hold:
-		h := notify.Held{Host: host, Thread: d.ID, Project: d.ProjectID, State: kind, At: now, Until: *d.QuietUntil}
+		h.Host, h.Thread, h.Project, h.At, h.Until = host, d.ID, d.ProjectID, now, *d.QuietUntil
 		if err := f.held.Hold(h); err != nil {
 			f.opt.Logf("front: push: hold: %v", err)
 		}

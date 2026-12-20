@@ -404,7 +404,7 @@ func (f *Front) sendSince(host, hostID string, m map[string]any, at time.Time) {
 		return
 	}
 	state := string(d.Attention.State)
-	h := notify.Held{Host: host, Thread: d.ID, Project: d.ProjectID, State: state, At: now}
+	h := notify.Held{Host: host, Thread: d.ID, Project: d.ProjectID, State: state, At: at}
 	switch notify.RouteFor(state, f.presence.Watched(d.ID, now), d.QuietUntil, f.presence.Away(now), now) {
 	case notify.Drop:
 		return

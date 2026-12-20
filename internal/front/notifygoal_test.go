@@ -133,13 +133,15 @@ func TestHeldGoalAfterQuietHours(t *testing.T) {
 		end := time.Now().Add(time.Hour)
 		setThread(f, "t1", "asking", end)
 		setThread(f, "t2", "asking", end)
-		f.send("a", "", f.testThread("t2")) // before the rule
-		at := time.Now()
+		came := time.Now()
+		at := came.Add(time.Nanosecond)
+		f.sendSince("a", "", f.testThread("t2"), came) // came up before the rule, held after it
 		f.mu.Lock()
 		l := f.all()[0]
 		l.goals = []core.GoalView{{Goal: core.Goal{ID: "goal_1", Title: "Fast start", Threads: []string{"t1", "t2"}, Rules: core.GoalRules{Hold: &at}}, Still: "t1"}}
 		f.mu.Unlock()
 		f.send("a", "", f.testThread("t1"))
+		f.sendGoal("a", "", "goal_1", f.testThread("t2")) // it stood still on t2 first
 		f.sendGoal("a", "", "goal_1", f.testThread("t1"))
 		if got := p.take(); len(got) != 0 {
 			t.Fatalf("pushed in quiet hours: %+v", got)

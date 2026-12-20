@@ -11,4 +11,4 @@ A large share of the owner's presses changed nothing: settling threads that were
 5. **The act and its line are one write.** The acts are kept on the thread (`goalActs`) and collected by the goal's view, so none is lost between two records, and a cold thread keeps its own.
 6. **Not built: moving main forward.** Fyr observes no check of a commit in a project without pull requests. Decision 0050 says what it would take.
 
-Tests: `internal/core/goalrules_test.go` (each rule's yes and no cases, who may set one), `internal/engine/goalrules_test.go` (an agent's input and tool are refused; settle, undo; a host restart), `internal/front/notifygoal_test.go` (held, still, the deploy, the quiet summary).
+Tests: `internal/core/goalrules_test.go` (each rule's yes and no cases, who may set one), `internal/engine/goalrules_test.go` (an agent's input and tool are refused; settle, undo; a host restart), `internal/front/notifygoal_test.go` (held, still, the deploy, the quiet summary), `internal/agent/closing_test.go` (an agent that dies while fyrd stops).

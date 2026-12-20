@@ -65,11 +65,13 @@ func RouteFor(state string, watched bool, quietUntil *time.Time, away bool, now 
 
 // Held is one push held back.
 type Held struct {
-	Host    string    `json:"host"` // the host's name
-	Thread  string    `json:"thread"`
-	Project string    `json:"project,omitempty"`
-	State   string    `json:"state"`
-	At      time.Time `json:"at"`
+	Host    string `json:"host"` // the host's name
+	Thread  string `json:"thread"`
+	Project string `json:"project,omitempty"`
+	// Goal is the goal a HeldGoal is about; Thread is then what it waits on.
+	Goal  string    `json:"goal,omitempty"`
+	State string    `json:"state"`
+	At    time.Time `json:"at"`
 	// Until is the end of the quiet hours it waits for; zero in the batch.
 	Until time.Time `json:"until,omitzero"`
 }
@@ -77,16 +79,18 @@ type Held struct {
 // The states of a held push that is not about its thread's own state
 // (V0.goal-rules): it keeps its own place beside the thread's.
 const (
-	HeldGoal   = "goal"   // the thread's goal stands still
+	HeldGoal   = "goal"   // the goal stands still
 	HeldDeploy = "deploy" // the thread's production deploy failed
 )
 
 func (h Held) key() string {
-	k := h.Host + "\x00" + h.Thread
-	if h.State == HeldGoal || h.State == HeldDeploy {
-		k += "\x00" + h.State
+	switch h.State {
+	case HeldGoal: // one per goal, whichever of its threads it waits on
+		return h.Host + "\x00" + h.Goal + "\x00" + h.State
+	case HeldDeploy:
+		return h.Host + "\x00" + h.Thread + "\x00" + h.State
 	}
-	return k
+	return h.Host + "\x00" + h.Thread
 }
 
 // heldKey is the KV key of the held quiet-hours pushes.
