@@ -79,7 +79,10 @@ func TestMessageMovesLongCommandToBackground(t *testing.T) {
 func TestMessageWaitsWhenCLICannotBackground(t *testing.T) {
 	t.Parallel()
 	h := backgroundHarness(t, "FYR_FAKE_OLD_CLI=1")
-	id := h.create("long 400")
+	// queued: the command ends only once the message waits in the CLI's
+	// queue; a bare 400 ms could end before thread.send reached it on a
+	// loaded host, and the message then ran as a turn of its own.
+	id := h.create("long 100 queued")
 	h.wait(id, "the command runs", func(core.Thread, core.Attention) bool { return eventAt(h.events(id), "msg", "tu_long") >= 0 })
 	steer := messageID(t, h.cmd("thread.send", id, core.Args{"text": "steer A"}))
 	h.waitEvent(id, steer, "read")

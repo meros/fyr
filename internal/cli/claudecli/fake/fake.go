@@ -55,7 +55,10 @@
 //	         background as claude 2.1.327 does: the call returns at once
 //	         with the CLI's text, the queued messages are taken in, and the
 //	         command ends N ms after it started with a task_notification
-//	         (V0.background-on-message)
+//	         (V0.background-on-message); "long N queued" ends the
+//	         foreground command only once N ms have passed and a message
+//	         waits in the queue, so a test that sends one orders its steps
+//	         without racing the clock (V0.background-wait-flake)
 //	slow N   runs a tool for N ms, then takes in every queued message at
 //	         that tool boundary and replies "took in: <texts>" (V0.33)
 //	hold     runs a tool until a message "release" is queued, then takes
@@ -813,8 +816,27 @@ func turn(text string) (took []queued) {
 		fgmu.Unlock()
 		assistant(msg{"type": "tool_use", "id": "tu_long", "name": "Bash", "input": msg{"command": fmt.Sprintf("sleep %d", ms/1000)}})
 		out := "slept"
+		timer := time.After(time.Until(end))
+		if len(strings.Fields(text)) > 2 && strings.Fields(text)[2] == "queued" {
+			// The timer fires once a message waits too: the command's end
+			// never comes before the test's message, however slow the host.
+			at := end
+			done := make(chan time.Time, 1)
+			go func() {
+				for deadline := time.Now().Add(60 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+					qmu.Lock()
+					waiting := len(queue) > 0
+					qmu.Unlock()
+					if waiting && !time.Now().Before(at) {
+						break
+					}
+				}
+				done <- time.Now()
+			}()
+			timer = done
+		}
 		select {
-		case <-time.After(time.Until(end)):
+		case <-timer:
 			fgmu.Lock()
 			fgID = ""
 			fgmu.Unlock()
