@@ -13,9 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/server"
 	"github.com/meros/fyr/internal/session"
-	"github.com/meros/fyr/internal/tailnet"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -30,10 +28,21 @@ func live(t *testing.T) *authtest.Live {
 	return l
 }
 
+// approvedPhone brings the phone back once with the session the tailnet gave
+// it: that approves its node, so a browser of it with no cookie signs in.
+func approvedPhone(t *testing.T, l *authtest.Live) {
+	t.Helper()
+	r, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state", Cookie: l.Tailnet})
+	if err != nil || r.Status != 200 {
+		t.Fatalf("the phone's session through Serve: %v %d", err, r.Status)
+	}
+}
+
 // V0.130 (3), #225: tailscaled reaches serve.sock with Host: localhost and
-// the owner's login. The owner is let in and gets a session.
+// the owner's login. The owner's approved node is let in and gets a session.
 func TestServeSocketTakesTheOwnerWithHostLocalhost(t *testing.T) {
 	l := live(t)
+	approvedPhone(t, l)
 	r, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state"})
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +103,7 @@ func TestServeSocketMintsNothingForATaggedNode(t *testing.T) {
 // front and on to its host. The preview's CSP names the public ts.net name.
 func TestUploadAndPreviewThroughServe(t *testing.T) {
 	l := live(t)
+	approvedPhone(t, l)
 	first, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state"})
 	if err != nil || first.Session() == "" {
 		t.Fatalf("sign in: %v %d", err, first.Status)
@@ -101,7 +111,7 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 	token := first.Session()
 	page := "<!doctype html><title>pin</title><p>hello</p>"
 	up, err := authtest.Do(l.Phones.URL, authtest.Request{Method: "POST", Path: "/api/h/" + l.ID + "/attachments", Cookie: token,
-		Header: map[string]string{"Content-Type": "text/html", "X-Fyr-Filename": "pin.html"}, Body: strings.NewReader(page)})
+		Header: map[string]string{"Content-Type": "text/html", "X-Fyr-Filename": "pin.html", "Origin": "https://" + l.Self.Name + ":7443"}, Body: strings.NewReader(page)})
 	if err != nil || up.Status != 200 {
 		t.Fatalf("upload through Serve: %v %d %s", err, up.Status, up.Body)
 	}
@@ -131,6 +141,7 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 // first frame arrives.
 func TestLiveViewThroughServe(t *testing.T) {
 	l := live(t)
+	approvedPhone(t, l)
 	first, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state"})
 	if err != nil || first.Session() == "" {
 		t.Fatalf("sign in: %v %d", err, first.Status)
@@ -147,44 +158,5 @@ func TestLiveViewThroughServe(t *testing.T) {
 	line, err := bufio.NewReader(resp.Body).ReadString('\n')
 	if resp.StatusCode != 200 || !strings.HasPrefix(line, "event: hello") {
 		t.Fatalf("the stream through Serve: %d %q %v", resp.StatusCode, line, err)
-	}
-}
-
-// V0.51: the front follows its host. The laptop's front, with a static hosts
-// entry, shows the server online and reaches it.
-func TestFrontFollowsItsHost(t *testing.T) {
-	l := live(t)
-	hosts, err := l.WaitHostsOnline(l.Local, 15*time.Second, "laptop", "server")
-	if err != nil || !hosts["laptop"] || !hosts["server"] {
-		t.Fatalf("hosts online: %v %v", hosts, err)
-	}
-	r, err := l.Laptop.Get(l.Laptop.HostPath(l.Local, "server", "/profiles"), l.Local)
-	if err != nil || r.Status != 200 {
-		t.Fatalf("a call to the server host through the front: %v %d %s", err, r.Status, r.Body)
-	}
-}
-
-// V0.51 (way E): a host's tailnet listener serves a front by the whois of its
-// connection. It cannot bind a 100.x address in a test, so PeerGuard runs on
-// loopback against the fake tailscaled, which maps 127.0.0.1 to a node.
-func TestPeerGuardWhoisLink(t *testing.T) {
-	l := live(t)
-	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
-	srv := newLoopbackServer(t, server.PeerGuard(l.OwnerLogin, tailnet.Peers{Socket: l.TS.Socket}, ok))
-	cases := []struct {
-		name string
-		node func() // makes 127.0.0.1 this node
-		want int
-	}{
-		{"the owner's untagged node", func() { l.TS.AddNode(withIP(l.Phone, "127.0.0.1")) }, 200},
-		{"another tailnet user", func() { l.TS.RemoveNode(l.Phone.Name); l.TS.AddNode(withIP(l.Other, "127.0.0.1")) }, 403},
-		{"a tagged node", func() { l.TS.RemoveNode(l.Other.Name); l.TS.AddNode(withIP(l.Tag, "127.0.0.1")) }, 403},
-	}
-	for _, c := range cases { // in order: one address, one node at a time
-		c.node()
-		r, err := authtest.Do(srv, authtest.Request{Path: "/api/front/state"})
-		if err != nil || r.Status != c.want {
-			t.Errorf("%s: %v %d (want %d)", c.name, err, r.Status, c.want)
-		}
 	}
 }

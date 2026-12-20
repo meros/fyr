@@ -85,9 +85,8 @@ func deviceStatements(t *testing.T, n *authtest.MeshNode) (c int) {
 }
 
 // signIn opens the phone's browser at an install with no cookie, and uses the
-// session it gets. A node the install has not approved waits (a new install
-// enforces, V0.app-session-at-start): the owner approves its code at n, as
-// from the shell.
+// session it gets. A node the install has not approved waits: the owner
+// approves its code at n, as from the shell (V0.observe-gone).
 func signIn(t *testing.T, n *authtest.MeshNode, s *authtest.Serve, agent string) string {
 	t.Helper()
 	r := status(t, s.URL, authtest.Request{Path: "/api/front/state", Header: map[string]string{"User-Agent": agent}})
@@ -147,11 +146,6 @@ func TestSigningOutAPhoneEndsItOnEveryInstall(t *testing.T) {
 		t.Fatalf("b lists the phone as %+v", ps)
 	}
 
-	for _, n := range []*authtest.MeshNode{a, b} {
-		if err := n.Fyrd.SetMode("browser", "enforce"); err != nil {
-			t.Fatal(err)
-		}
-	}
 	// A stream the phone has open at a.
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -238,7 +232,9 @@ func TestAPageOpenedFromAnotherSiteKeepsTheSession(t *testing.T) {
 			t.Errorf("%s: %d %.100s (want the page that opens itself again)", name, r.Status, r.Body)
 		}
 	}
-	// The second arrival says same-origin: with no cookie it signs in as before.
+	// The second arrival says same-origin: with no cookie it signs in as before
+	// (the phone's node is approved by the session it had).
+	status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state", Cookie: l.Tailnet})
 	if r := status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state", Header: map[string]string{"Sec-Fetch-Site": "same-origin"}}); r.Status != 200 || r.Session() == "" {
 		t.Errorf("a browser with no session, same-origin: %d", r.Status)
 	}

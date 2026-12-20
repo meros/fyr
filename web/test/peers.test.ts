@@ -1,7 +1,7 @@
 // V0.159: Settings → Hosts, the installs panel: the words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidateWords, inviteFromUrl, needsInvite, oldLinkNote, others, typedInvite, viaWords, type PeerState } from "../src/peers.ts";
+import { candidateWords, inviteFromUrl, needsInvite, others, typedInvite, viaWords, type PeerState } from "../src/peers.ts";
 
 const state: PeerState = {
   members: [
@@ -53,7 +53,6 @@ test("a link in words: up from either side, down with the reason", () => {
   assert.equal(linkLine({ state: "connecting", via: "peer" }, NOW), "Link connecting…");
   assert.equal(linkLine({ state: "up", via: "pipe" }, NOW), "", "this install's own host has no link line");
   assert.equal(linkLine(undefined, NOW), "");
-  assert.equal(linkLine({ state: "up", via: "whois" }, NOW), "Old link (tailscaled's whois)");
   assert.equal(linkWhy({ error: { kind: "removed", text: "" } }), "it was removed from the roster");
   assert.equal(memberLink({ self: true }, NOW), "");
   assert.match(memberLink({ link: { state: "up", opened: "them" } }, NOW), /opened by it/);
@@ -106,23 +105,3 @@ test("the install an invite names", () => {
   assert.equal(inviteId(""), "");
 });
 
-test("V0.app-session-at-start: what still uses the old link, and what to do", () => {
-  const NOW = Date.parse("2026-12-20T12:00:00Z");
-  assert.equal(oldLinkNote(null, NOW), null);
-  assert.equal(oldLinkNote({}, NOW), null);
-  assert.equal(oldLinkNote({ oldLink: { hosts: [], fronts: [] } }, NOW), null);
-  const n = oldLinkNote(
-    {
-      oldLink: {
-        hosts: [{ name: "host-a", paired: false }, { name: "host-b", paired: true }],
-        fronts: [{ name: "host-c", paired: false, at: "2026-12-20T11:55:00Z" }, { name: "host-d", paired: true, at: "2026-12-20T11:59:50Z" }],
-      },
-    },
-    NOW,
-  );
-  assert.equal(n?.lines.length, 4);
-  assert.match(n!.lines[0], /host-a without being paired/);
-  assert.match(n!.lines[1], /link to host-b is down/);
-  assert.match(n!.lines[2], /^host-c reached .* 5 min ago\. Pair them/);
-  assert.match(n!.lines[3], /^host-d reached .* just now, because/);
-});

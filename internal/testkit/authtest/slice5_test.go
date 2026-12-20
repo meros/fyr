@@ -186,61 +186,27 @@ func loadOldKey(t *testing.T, dir string) *identity.Key {
 	return &identity.Key{Private: priv, Public: priv.Public().(ed25519.PublicKey)}
 }
 
-// 5.1 and 3.6: the peer way in's enforce removes the old host listeners (the
-// loopback host port here); the peer link keeps working; `fyr auth observe`
-// brings them back.
-func TestPeerEnforceRemovesTheOldListenersAndObserveRestoresThem(t *testing.T) {
-	m := mesh(t, authtest.MeshSpec{Name: "a", UserID: 1, HostListen: true}, authtest.MeshSpec{Name: "b", UserID: 1})
+// 0030 Amendment 2, V0.observe-gone: over the link an install is served, and
+// a device no member signed in, the legacy principal of an older front and the
+// anonymous one (outside a preview) are refused. There is no mode to change it.
+func TestTheLinkServesOnlyKnownDevices(t *testing.T) {
+	m := mesh(t, authtest.MeshSpec{Name: "a", UserID: 1}, authtest.MeshSpec{Name: "b", UserID: 1})
 	a, b := m.Node("a"), m.Node("b")
 	allPaired(t, a, b)
-	old := "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(a.HostPort))
-	up := func() bool {
-		r, err := authtest.Do(old, authtest.Request{Path: "/api/state"})
-		return err == nil && r.Status == 200
+	if st, _ := peerDo(t, b, a, "GET", "/api/profiles", "v=1; kind=install; id=front; how=link", nil); st != 200 {
+		t.Errorf("the install over the link: %d", st)
 	}
-	waitUp := func(want bool) {
-		t.Helper()
-		end := time.Now().Add(10 * time.Second)
-		for up() != want {
-			if time.Now().After(end) {
-				t.Fatalf("the old host port is up=%v, want %v\n%s", up(), want, a.Fyrd.Log())
-			}
-			time.Sleep(25 * time.Millisecond)
+	for name, actor := range map[string]string{
+		"an unknown device":    "v=1; kind=device; id=dev_nobody; how=local",
+		"the legacy principal": "v=1; kind=device; id=legacy; how=legacy",
+		"anonymous":            "v=1; kind=device; id=anonymous; how=none",
+	} {
+		if st, _ := peerDo(t, b, a, "GET", "/api/profiles", actor, nil); st != 401 {
+			t.Errorf("%s over the link: %d (want 401)", name, st)
 		}
 	}
-	waitUp(false) // a new install enforces from the start (V0.app-session-at-start)
-	if out, err := a.Fyrd.Fyr("auth", "observe", "peer"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	waitUp(true) // observe: the old way works
-	if out, err := a.Fyrd.Fyr("auth", "enforce", "peer"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	waitUp(false)
-	if st, _ := peerDo(t, b, a, "GET", "/api/profiles", "v=1; kind=install; id=front; how=link", nil); st != 200 {
-		t.Errorf("the peer link after enforce: %d", st)
-	}
-	// in enforce a device nobody signed in, and the legacy principal, are refused over the link
-	if st, _ := peerDo(t, b, a, "GET", "/api/profiles", "v=1; kind=device; id=dev_nobody; how=local", nil); st != 401 {
-		t.Errorf("an unknown device over the link in enforce: %d (want 401)", st)
-	}
-	if st, _ := peerDo(t, b, a, "GET", "/api/profiles", "v=1; kind=device; id=legacy; how=legacy", nil); st != 401 {
-		t.Errorf("the legacy principal over the link in enforce: %d (want 401)", st)
-	}
-	if out, err := a.Fyrd.Fyr("auth", "observe", "peer"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	waitUp(true)
-	if st, _ := peerDo(t, b, a, "GET", "/api/profiles", "v=1; kind=device; id=legacy; how=legacy", nil); st != 200 {
-		t.Errorf("the legacy principal after the way back: %d", st)
-	}
-	// the stored mode survives a restart: enforce again, restart, the port stays down
-	a.Fyrd.Fyr("auth", "enforce", "peer")
-	if err := a.Fyrd.Restart(); err != nil {
-		t.Fatal(err)
-	}
-	if up() {
-		t.Error("the old host port came back after a restart in enforce")
+	if out, err := a.Fyrd.Fyr("auth", "observe", "peer"); err == nil || !strings.Contains(out, "fyr open") {
+		t.Errorf("fyr auth observe peer: %v\n%s", err, out)
 	}
 }
 

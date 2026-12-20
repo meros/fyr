@@ -345,9 +345,8 @@ func TestForwardRefusals(t *testing.T) {
 	}
 }
 
-// V0.forwarded-ports: in enforce mode a forward port serves a signed-in
-// browser only.
-func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
+// V0.forwarded-ports: a forward port serves a signed-in browser only.
+func TestForwardNeedsTheSession(t *testing.T) {
 	t.Parallel()
 	st, err := session.Open(kv{}, nil)
 	if err != nil {
@@ -364,9 +363,6 @@ func TestForwardNeedsTheSessionInEnforce(t *testing.T) {
 	cookie := sessionCookie(serveOne(rig.f.Handler(), r))
 	if cookie == nil {
 		t.Fatal("no session")
-	}
-	if err := st.SetMode(session.WayBrowser, session.ModeEnforce, "owner.sock"); err != nil {
-		t.Fatal(err)
 	}
 	if code, m := rig.grant(t, testID("desk"), rig.thread, rig.port, cookie); code != 200 {
 		t.Fatalf("grant: %d %v", code, m)

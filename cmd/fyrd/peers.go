@@ -12,19 +12,9 @@ import (
 	"github.com/meros/fyr/internal/tailnet"
 )
 
-// hostURL is where this install serves the host protocol to fronts on other
-// machines (its resolved hostListen), or "" when it serves none.
-func hostURL(hostListen string) string {
-	if hostListen == "" {
-		return ""
-	}
-	return "http://" + hostListen
-}
-
-// wellKnown is this install's /.well-known/fyr answer (V0.123), with its
-// key id (V0.124); the pairing reads it.
-func wellKnown(cfg config, name, host, id string) peer.WellKnown {
-	return peer.WellKnown{Fyr: 1, Name: name, Role: cfg.Role, Build: BuildID(), Owner: cfg.OwnerLogin, Host: host, ID: id}
+// wellKnown is this install's /.well-known/fyr answer, which the pairing reads.
+func wellKnown(cfg config, name, id string) peer.WellKnown {
+	return peer.WellKnown{Fyr: 1, Name: name, Role: cfg.Role, Build: BuildID(), Owner: cfg.OwnerLogin, ID: id}
 }
 
 // installID is this install's key id (V0.124, decision 0026): the key is

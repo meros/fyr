@@ -46,7 +46,7 @@ function fakeApi(mode: Mode) {
     if (id === HOST_B) return [{ status: "needs-login" }, { status: "needs-key" }]; // what the front last read of it
     return [{ status: "ready" }, { status: "needs-login" }, { status: mode === "nokey" ? "needs-key" : "ready" }];
   };
-  const auth = { devices: [{ id: "d1", name: "tablet", pending: true, code: "K7QM" }, { id: "d2", name: "phone" }], modes: [], audit: [] } as unknown as AuthState;
+  const auth = { devices: [{ id: "d1", name: "tablet", pending: true, code: "K7QM" }, { id: "d2", name: "phone" }], audit: [] } as unknown as AuthState;
   const api = {
     providers: (id: string) => answer("providers", id, providers(id)),
     systemAgents: (id: string) => answer("systemAgents", id, { default: {}, providers: [], jobs: id === LAB ? [{ id: "title", name: "Thread titles", choice: {}, error: "no Haiku model" }] : [{ id: "title", name: "Thread titles", choice: {} }] }),

@@ -20,18 +20,22 @@ import (
 )
 
 // principalOf is the principal withAuth made for a request. A request that
-// did not pass withAuth (a front with no session store) is a legacy caller:
-// served the old way, as in observe mode.
-func principalOf(r *http.Request) principal.Principal {
+// has none is anonymous: a host serves it a preview's files and nothing else
+// (0030 Amendment 2, V0.observe-gone). A front built without a session store
+// (Options.Auth nil: tests only, fyrd always gives one) has no sign-in at all
+// and names every request noSignIn.
+func (f *Front) principalOf(r *http.Request) principal.Principal {
 	if p, ok := principal.From(r.Context()); ok {
 		return p
 	}
-	return legacy
+	if f.opt.Auth == nil {
+		return noSignIn
+	}
+	return principal.Anonymous
 }
 
-// legacy is who a request with no session is, in observe mode (decision 0030
-// 5.1): served, counted, and named so on every hop.
-var legacy = principal.Principal{Kind: principal.KindDevice, ID: "legacy", How: principal.HowLegacy}
+// noSignIn is who acts through a front that has no session store (tests).
+var noSignIn = principal.Principal{Kind: principal.KindDevice, ID: "no-sign-in", How: principal.HowLocal}
 
 // originOf is the origin the browser used, for a preview's CSP (V0.47): the
 // scheme Serve's socket or TLS says, and the Host the listener checked or
@@ -172,16 +176,14 @@ type peerRoute struct {
 	mesh   *peerlink.Mesh
 }
 
-// linkTransport is how a front reaches one host. The peer link is preferred
-// once a roster member has one; the V0.51 whois link stays as the fallback (a
-// host with no peer link yet is followed as before), and its use is counted.
+// linkTransport is how a front reaches one host: over the peer link, or, for a
+// host that has none, at its own URL (in fyrd only this process's host, over
+// the in-process pipe). A host with a peer link is never reached another way:
+// the V0.51 whois link and its fallback are gone (0030 Amendment 2, V0.observe-gone).
 type linkTransport struct {
-	whois      http.RoundTripper
-	whoisBase  *url.URL // nil: the host has only a peer link
+	direct     http.RoundTripper
+	directBase *url.URL // nil: the host has a peer link
 	peer       atomic.Pointer[peerRoute]
-	downUntil  atomic.Int64 // unix nanos: the peer link failed to connect; use the whois link until then
-	uses       atomic.Int64 // requests sent over the whois link although a peer link is attached
-	onFallback func()
 }
 
 func (t *linkTransport) attach(ep PeerEndpoint) {
@@ -196,7 +198,7 @@ func (t *linkTransport) attach(ep PeerEndpoint) {
 	r := &peerRoute{base: base, id: ep.ID, addr: ep.Addr, mesh: ep.Mesh}
 	if ep.Mesh != nil {
 		wait := time.Duration(0)
-		if t.whoisBase == nil { // no other route: a request waits a moment for a link
+		if t.directBase == nil { // no other route: a request waits a moment for a link
 			wait = 5 * time.Second
 		}
 		r.rt = ep.Mesh.Transport(ep.ID, wait)
@@ -205,7 +207,6 @@ func (t *linkTransport) attach(ep PeerEndpoint) {
 		r.legacy = ep.Dial.Transport(ep.ID, ep.Addr)
 	}
 	t.peer.Store(r)
-	t.downUntil.Store(0)
 }
 
 // peerID is the install the peer link is pinned to, "" with none.
@@ -227,7 +228,7 @@ func (t *linkTransport) peerAddr() string {
 
 func (t *linkTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	p := t.peer.Load()
-	if p != nil && time.Now().UnixNano() >= t.downUntil.Load() {
+	if p != nil {
 		var lastErr error
 		// 1. the two-way link, when it is up
 		if p.rt != nil {
@@ -253,28 +254,19 @@ func (t *linkTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 			lastErr = err
 		}
-		if t.whoisBase == nil {
-			if lastErr != nil {
-				return nil, lastErr
-			}
-			return nil, errors.New("no route to the host: its peer link is down and it has no other")
+		if lastErr != nil {
+			return nil, lastErr
 		}
-		t.downUntil.Store(time.Now().Add(2 * time.Second).UnixNano())
+		return nil, errors.New("no route to the host: its peer link is down")
 	}
-	if t.whoisBase == nil {
-		return nil, errors.New("no route to the host: its peer link is down and it has no other")
+	if t.directBase == nil {
+		return nil, errors.New("no route to the host: it is not paired, or its peer link is down")
 	}
-	if p != nil {
-		t.uses.Add(1)
-		if t.onFallback != nil {
-			t.onFallback() // a use of the old link counts against the peer way's enforce
-		}
-	}
-	rt := t.whois
+	rt := t.direct
 	if rt == nil {
 		rt = http.DefaultTransport
 	}
-	return rt.RoundTrip(reroute(r, t.whoisBase))
+	return rt.RoundTrip(reroute(r, t.directBase))
 }
 
 // reroute is r sent to base: the scheme and host change, the path stays.
@@ -286,8 +278,7 @@ func reroute(r *http.Request, base *url.URL) *http.Request {
 }
 
 // UsePeerLink gives the host with that install id (or, failing that, that name)
-// a peer link; with none followed yet, it is followed over the peer link alone.
-// The whois link stays beside it as the fallback.
+// a peer link; with none followed yet, it is followed over the peer link.
 func (f *Front) UsePeerLink(id, name string, ep PeerEndpoint) {
 	f.mu.Lock()
 	var found *link
@@ -314,19 +305,6 @@ func (f *Front) UsePeerLink(id, name string, ep PeerEndpoint) {
 	f.AddHost(HostConfig{Name: name, URL: peerURL(ep), Remote: true, Found: true, Peer: &ep})
 }
 
-// WhoisLinkUses counts the requests that went over a whois link although the
-// host has a peer link (decision 0030 slice 3: counted, until the peer way in
-// enforces).
-func (f *Front) WhoisLinkUses() int64 {
-	var n int64
-	for _, l := range f.all() {
-		if l.lt != nil {
-			n += l.lt.uses.Load()
-		}
-	}
-	return n
-}
-
 // followKey moves the pinned id of a host that rotated its key to the new one,
 // so Settings → Hosts does not say another install answers under its name
 // (V0.124): the roster proved the new key came from the old one.
@@ -341,9 +319,8 @@ func (f *Front) followKey(name, oldID, newID string) {
 	}
 }
 
-// DropPeers stops following the hosts that were reached only over a peer link to
-// an install that is no longer a member (it was removed), and takes the peer link
-// off a host that also has a whois link, which stays as it was.
+// DropPeers stops following the hosts that were reached over a peer link to an
+// install that is no longer a member (it was removed).
 func (f *Front) DropPeers(member func(id string) bool) {
 	f.mu.Lock()
 	var cancels []context.CancelFunc
@@ -354,11 +331,6 @@ func (f *Front) DropPeers(member func(id string) bool) {
 			id = l.lt.peerID()
 		}
 		if id == "" || member(id) {
-			keep = append(keep, l)
-			continue
-		}
-		if l.lt.whoisBase != nil { // also followed over the old link: it stays, without the peer link
-			l.lt.peer.Store(nil)
 			keep = append(keep, l)
 			continue
 		}
@@ -379,33 +351,12 @@ func (f *Front) DropPeers(member func(id string) bool) {
 	}
 }
 
-// AllOnPeerLink says whether every host this front follows (the one in this
-// process aside) is reached over a pinned peer link: the condition for the peer
-// way in to enforce by itself, which removes the whois link and the loopback host
-// port (decision 0030 5.1 rule 3). When it is not, it names a host that is not.
-func (f *Front) AllOnPeerLink() (bool, string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, l := range f.all() {
-		if l.cfg.Dial != nil || l.gone { // the host in this process, over the pipe
-			continue
-		}
-		if l.lt == nil || !l.lt.hasPeer() {
-			return false, "host " + l.name() + " is still followed over the whois link or a configured address: pair it (it needs a peer port)"
-		}
-		if st := l.lt.linkStatus(); st.State != "up" {
-			return false, "host " + l.name() + " has no link up now (" + linkWhy(st) + ")"
-		}
-	}
-	return true, ""
-}
-
 // linkStatus is the state of the route this front uses to the host.
 func (t *linkTransport) linkStatus() api.Link {
 	p := t.peer.Load()
 	switch {
-	case p == nil && t.whoisBase != nil:
-		return api.Link{State: "up", Via: "whois"}
+	case p == nil && t.directBase != nil:
+		return api.Link{State: "up", Via: "pipe"}
 	case p == nil:
 		return api.Link{State: "down", Via: "peer"}
 	case p.mesh == nil:

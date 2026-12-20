@@ -26,7 +26,7 @@ The keys you are most likely to set in `config.json`:
 | `profiles` | found on the host | Providers: Claude logins (each its own `CLAUDE_CONFIG_DIR`), Anthropic-compatible endpoints, Antigravity (`agy`) logins or Gemini endpoints, and pi config folders or pi keys (V0.pi-adapter). Easier from Settings → Providers |
 | `scanRoots` | none | Extra folders the folder picker scans for git repositories |
 | `slots` | `2` | The share of the host heavy jobs may use before they queue: 2 is half the host per job, as a starting point that Fyr then learns per job class |
-| `role` | `"both"` | `host` (runs agents), `front` (serves the app for `hosts`), or `both` |
+| `role` | `"both"` | `host` (runs agents), `front` (serves the app for the hosts it is paired with), or `both` |
 | `ownerLogin` | none | Optional: Tailscale login allowed to sign in through Tailscale Serve and auto-pair on a tailnet. Fyr never reads it from `tailscaled` automatically; set it here, with `-owner-login`, or once with `fyr auth owner <login>`. Not needed without Tailscale |
 | `peerListen` | none | Address for the mutual-TLS peer port (e.g. `"0.0.0.0:7779"`), so other installs can link over a LAN or an optional tailnet |
 | `forwardPorts` | `[7450, 7451, 7452, 7453]` | The ports a front opens a thread's local server on (a dev server on the host's loopback), for a browser on another machine or the phone. Each is a loopback port, a socket for Tailscale Serve (`serve-<port>.sock`, published by the setup's Phone step or the NixOS module) and, with `tls`, a port of the LAN listener. `[]` forwards nothing |

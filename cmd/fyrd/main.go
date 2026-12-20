@@ -70,12 +70,12 @@ func main() {
 	webDir := fl.String("web", "", "serve the client from this directory instead of the embedded build (development)")
 	ownerLogin := fl.String("owner-login", "", "Tailscale login allowed over the tailnet (default from config ownerLogin)")
 	role := fl.String("role", "", "host, front or both (default from config role, else both)")
-	hostsFlag := fl.String("hosts", "", "front: other hosts as name=url,… (default from config hosts)")
+	hostsFlag := fl.String("hosts", "", "ignored, with a note (V0.observe-gone): a front follows the hosts it is paired with")
 	// V0.retire-discovery: the tailnet discovery that probed these is gone; the flag is
 	// still accepted, so a unit that passes it starts.
 	peersFlag := fl.String("peers", "", "ignored (V0.123's discovery was removed; installs pair instead)")
 	runnerFlag := fl.String("runner", "", "use this runner socket even when it is not this install's launcher's (#167; development)")
-	hostListen := fl.String("host-listen", "", "host: also serve fronts on this tailnet address, or tailnet:PORT (default from config hostListen)")
+	hostListen := fl.String("host-listen", "", "ignored, with a note (V0.observe-gone): other installs reach a host over its peer port")
 	wellKnownListen := fl.String("well-known-listen", "", "answer only /.well-known/fyr on this loopback address, for Tailscale Serve over TCP (default from config wellKnownListen)")
 	fl.Parse(args)
 
@@ -238,7 +238,6 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	stops := w.stops
 	mcpSrv := w.mcpSrv
 	mgr := w.mgr
-	old := w.old
 	srvs := w.srvs
 
 	<-ctx.Done()
@@ -250,7 +249,6 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	sctx, cancel := context.WithTimeout(context.Background(), shutdownWait)
 	defer cancel()
 	srvs.shutdown(sctx)
-	old.Close(sctx)
 	if fe != nil {
 		<-fe.done // the front's cache is written
 	}
@@ -275,14 +273,13 @@ func serveFront(cfg config, webFS fs.FS, name, data string) {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go cfg.watch.run(ctx, cfg.configEvery()) // V0.180: say when the config changed under fyrd
-	fe := startFront(ctx, frontParts{cfg: cfg, webFS: webFS, name: name, data: data, key: installKey(data), st: st, auth: openAuth(st, cfg.stepUp()),
-		hosts: cfg.Hosts}, nil, nil)
+	fe := startFront(ctx, frontParts{cfg: cfg, webFS: webFS, name: name, data: data, key: installKey(data), st: st, auth: openAuth(st, cfg.stepUp())}, nil)
 	primary := &servers{}
 	primary.serve(ln, deploy.Health(fe.fr.Handler(), storeHealthy(st), webHealthy(webFS), cfg.watch.health))
 	extra := &servers{onErr: func(error) {}}
 	serveFrontSockets(cfg, fe.fr, data, ln.Addr().String(), extra) // V0.130
 	defer extra.close()
-	log.Printf("build %s (front) listening on http://%s for %d hosts", BuildID(), ln.Addr(), len(cfg.Hosts))
+	log.Printf("build %s (front) listening on http://%s; it follows the hosts it is paired with", BuildID(), ln.Addr())
 	deploy.MarkReady(ln.Addr().String())
 	<-ctx.Done()
 	sctx, cancel := context.WithTimeout(context.Background(), shutdownWait)

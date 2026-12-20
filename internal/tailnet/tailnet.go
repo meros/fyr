@@ -140,10 +140,9 @@ func localGet(ctx context.Context, socket, path string, v any) error {
 
 func whoisPath(remoteAddr string) string { return "whois?addr=" + url.QueryEscape(remoteAddr) }
 
-// Peers names the owner of a tailnet peer by the address of its connection
-// (LocalAPI whois). A host's tailnet listener serves a front only when that
-// login is the owner's (SPEC 0.5 V0.51); a tagged node has no user and is
-// refused.
+// Peers asks tailscaled (LocalAPI whois) about the peer at the address of a
+// connection: Serve's socket learns which node a request came from (decision
+// 0030 3.4). A tagged node has no user.
 type Peers struct{ Socket string }
 
 func (p Peers) Login(ctx context.Context, remoteAddr string) (string, error) {
@@ -189,38 +188,6 @@ func Self(ctx context.Context, socket string) (login, dnsName string, err error)
 		return "", "", fmt.Errorf("tailscaled did not name this node's user")
 	}
 	return login, strings.TrimSuffix(s.Self.DNSName, "."), nil
-}
-
-// IPv4 is this node's tailnet IPv4 address (SPEC 0.5 V0.54): a host's
-// `hostListen` of "tailnet:PORT" listens there, so a config need not name
-// the address.
-func IPv4(ctx context.Context, socket string) (string, error) {
-	var s struct {
-		TailscaleIPs []string
-	}
-	if err := localGet(ctx, socket, "status", &s); err != nil {
-		return "", err
-	}
-	for _, ip := range s.TailscaleIPs {
-		if p := net.ParseIP(ip); p != nil && p.To4() != nil {
-			return ip, nil
-		}
-	}
-	return "", fmt.Errorf("tailscaled reports no IPv4 address for this node (is it logged in?)")
-}
-
-// Names are this node's own MagicDNS names (the full name and its first
-// label), which a front may use as the Host of its requests; the host's
-// listener refuses any other name (decision 0030 slice 1: DNS rebinding).
-func (p Peers) Names(ctx context.Context) []string {
-	_, dns, err := Self(ctx, p.Socket)
-	if err != nil && !errors.Is(err, ErrTagged) {
-		return nil
-	}
-	if dns == "" {
-		return nil
-	}
-	return []string{dns, strings.SplitN(dns, ".", 2)[0]}
 }
 
 // NodeInfo is what tailscaled's whois says about the node at an address

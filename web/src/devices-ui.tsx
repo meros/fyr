@@ -7,10 +7,8 @@ import { type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { AddDeviceQR } from "./add-device-qr.tsx";
-import { useAsk } from "./confirm-ui.tsx";
-import { autoNotice, blockedLine, codeShow, deviceLine, devicesNeed, modeLine, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
-import { requireSignInAsk } from "./settings/settings-asks.ts";
-import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
+import { blockedLine, codeShow, deviceLine, devicesNeed, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
+import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, useSet } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
@@ -36,7 +34,6 @@ export function useAuthState(api: Partial<DevicesApi>, live: boolean): { s: Auth
 
 export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: number; st: { s: AuthState | null; err: string | null; reload(): void }; /** optional extra group at the bottom */ bottom?: ComponentChildren }) {
   const env = useSet();
-  const ask = useAsk();
   const { s, err, reload } = st;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -70,8 +67,6 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
     return r as Record<string, unknown>;
   };
   const { signedIn, waiting } = splitDevices(s);
-  const browser = s.modes.find((m) => m.way === "browser");
-  const notice = autoNotice(s.audit, now);
   const ro = env.readOnly || busy;
   const you = s.you;
 
@@ -79,20 +74,8 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
     if (await act("approve", { code })) setCode("");
   };
 
-  const turnOn = async (on: boolean) => {
-    // Turning it on while requests without a session still arrive would refuse them: that asks first (settings-asks.ts).
-    const q = on && browser ? requireSignInAsk(browser) : null;
-    if (q && !(await ask(q))) return;
-    void act("mode", { way: "browser", mode: on ? "enforce" : "observe" });
-  };
-
   return (
     <>
-      {notice && (
-        <div class="note" role="status" data-testid="auth-notice">
-          {notice}
-        </div>
-      )}
       {msg && (
         <div class="seterr" role="alert">
           {msg}
@@ -172,11 +155,6 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           }
         />
       </Group>
-      {browser && (
-        <Group label="Require sign-in" title="Require sign-in" foot={modeLine(browser, now)}>
-          <Row label title="A device must sign in" desc={browser.mode === "enforce" ? "On" : "Off: watching"} end={<Switch on={browser.mode === "enforce"} label="Require sign-in" disabled={ro || !you} onChange={(on) => void turnOn(on)} />} />
-        </Group>
-      )}
       {bottom}
       {!you && <div class="note">Sign in to change anything here: run <span class="mono">fyr open</span> on the host.</div>}
     </>

@@ -20,9 +20,6 @@ func openAuth(st *store.Store, stepUp time.Duration) *session.Store {
 	if err != nil {
 		log.Fatalf("auth: %v", err)
 	}
-	if st.Fresh() {
-		a.NewInstall()
-	}
 	a.SetStepUp(stepUp)
 	return a
 }

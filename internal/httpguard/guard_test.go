@@ -46,9 +46,11 @@ func TestV183BrowserGuardsLoopbackAndTheOwner(t *testing.T) {
 		{"evil.example:7777", "", "GET", "", 403},
 		{"127.0.0.1:7777", "", "POST", "", 403},
 		{"127.0.0.1:7777", "", "POST", "1", 200},
-		{"desk.tail1.ts.net", "me@example.com", "GET", "", 200},
-		{"desk.tail1.ts.net", "other@example.com", "GET", "", 403},
-		{"127.0.0.1:7777", "me@example.com", "GET", "", 403}, // the header needs a ts.net host
+		// V0.observe-gone: over TCP a Tailscale identity header proves nothing,
+		// whatever the Host; only Serve's socket takes it (TestServeSocketTakesTheOwner).
+		{"desk.tail1.ts.net", "me@example.com", "GET", "", 400},
+		{"desk.tail1.ts.net", "other@example.com", "GET", "", 400},
+		{"127.0.0.1:7777", "me@example.com", "GET", "", 400},
 	} {
 		r := httptest.NewRequest(c.method, "/api/x", nil)
 		r.Host = c.host
@@ -60,6 +62,29 @@ func TestV183BrowserGuardsLoopbackAndTheOwner(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
+		if w.Code != c.want {
+			t.Errorf("%+v: %d", c, w.Code)
+		}
+	}
+}
+
+// Through Serve's socket tailscaled sets the header itself: the owner's login
+// is served, another login or none configured is 403, and a POST needs X-Fyr.
+func TestServeSocketTakesTheOwner(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	for _, c := range []struct {
+		owner, login, method string
+		want                 int
+	}{
+		{"me@example.com", "me@example.com", "GET", 200},
+		{"me@example.com", "other@example.com", "GET", 403},
+		{"", "me@example.com", "GET", 403},
+		{"me@example.com", "me@example.com", "POST", 403},
+	} {
+		r := httptest.NewRequest(c.method, "/api/x", nil)
+		r.Header.Set("Tailscale-User-Login", c.login)
+		w := httptest.NewRecorder()
+		ServeSocket("desk.tail1.ts.net:7443", Browser(c.owner, ok)).ServeHTTP(w, r)
 		if w.Code != c.want {
 			t.Errorf("%+v: %d", c, w.Code)
 		}

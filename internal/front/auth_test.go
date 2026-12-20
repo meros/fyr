@@ -152,8 +152,8 @@ func TestServeSocketMakesOneDevicePerBrowser(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (3), (5): the same header over TCP mints nothing; in observe
-// mode the request is still served (and logged).
+// SPEC V0.130 (3), (5): the same header over TCP mints nothing, and is refused
+// (V0.observe-gone).
 func TestV130HeaderOverTCPMintsNothing(t *testing.T) {
 	t.Parallel()
 	f, st := authFront(t)
@@ -161,18 +161,21 @@ func TestV130HeaderOverTCPMintsNothing(t *testing.T) {
 	r.Host = "desk.tail.ts.net"
 	r.Header.Set("Tailscale-User-Login", "me@example.com")
 	resp := serveOne(f.Handler(), r)
-	if resp.StatusCode != 200 || sessionCookie(resp) != nil || len(st.Devices()) != 0 {
+	if resp.StatusCode != 400 || sessionCookie(resp) != nil || len(st.Devices()) != 0 {
 		t.Fatalf("tcp header: %d, %d devices", resp.StatusCode, len(st.Devices()))
 	}
 }
 
-// SPEC V0.130 (4): fyr.localhost is a loopback name for the guard.
+// SPEC V0.130 (4): fyr.localhost is a loopback name for the guard: a request
+// there reaches the sign-in check (401), not the guard's 403.
 func TestV130FyrLocalhostPassesTheGuard(t *testing.T) {
 	t.Parallel()
 	f, _ := authFront(t)
 	resp := serveOne(f.Handler(), httptest.NewRequest("GET", "http://fyr.localhost:7777/api/front/state", nil))
-	if resp.StatusCode != 200 {
-		t.Fatalf("fyr.localhost: %d", resp.StatusCode)
+	var b struct{ SignedOut bool }
+	json.NewDecoder(resp.Body).Decode(&b)
+	if resp.StatusCode != 401 || !b.SignedOut {
+		t.Fatalf("fyr.localhost: %d %+v", resp.StatusCode, b)
 	}
 }
 
@@ -195,15 +198,12 @@ func TestSignInPagesHaveDarkModeUpdatedCopyAndRetry(t *testing.T) {
 	}
 }
 
-// V0.sw-navigate-fetch: enforce returns the HTML signed-out page for navigations
+// V0.sw-navigate-fetch: the front returns the HTML signed-out page for navigations
 // and for older service workers that stripped Sec-Fetch-Dest to "empty" while
 // keeping Accept: text/html on a non-API GET, and JSON 401 for API or non-HTML fetches.
 func TestSignedOutHTMLVsJSON(t *testing.T) {
 	t.Parallel()
-	f, st := authFront(t)
-	if err := st.SetMode(session.WayBrowser, session.ModeEnforce, "test"); err != nil {
-		t.Fatal(err)
-	}
+	f, _ := authFront(t)
 	h := f.Handler()
 	cases := []struct {
 		name     string

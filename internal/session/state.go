@@ -1,40 +1,21 @@
 package session
 
 // Decision 0030 slice 2 (V0.157): what a front stores about who may sign in,
-// besides the devices: a mode for each way in (observe or enforce), what
-// observe counted, the tailnet nodes the owner approved or blocked, an audit
-// trail, and the approval codes of devices that wait. A release never changes
-// a mode (5.1): it moves by rule 3 (three clean days), by a signed-in device
-// or by the owner socket, and a mode set back by hand stays.
+// besides the devices: the tailnet nodes the owner approved or blocked, an
+// audit trail, and the approval codes of devices that wait. Sign-in is always
+// required (0030 Amendment 2, V0.observe-gone): there are no modes.
 
 import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 )
 
-// The ways in a mode is stored for.
 const (
-	WayBrowser = "browser"
-	WayPeer    = "peer"
-)
-
-// The two modes.
-const (
-	ModeObserve = "observe"
-	ModeEnforce = "enforce"
-)
-
-// ReadyAfter is how long a way in must run in observe with nothing it would
-// refuse before it enforces itself (rule 3, the owner's answer Q2).
-const ReadyAfter = 3 * 24 * time.Hour
-
-const (
-	kvModes = "auth.modes"
+	kvModes = "auth.modes" // what an older build stored; cleared on open
 	kvNodes = "auth.nodes"
 	kvAudit = "auth.audit"
 
@@ -46,25 +27,6 @@ const (
 	auditKeep   = 200
 	codeAlpha   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no 0 O 1 I: 32 symbols, 8 of them are 40 bits
 )
-
-// ModeState is one way in's stored mode and what its observation counted.
-type ModeState struct {
-	Mode string `json:"mode"`
-	// Hand: the owner set it back to observe; rule 3 leaves it there until the
-	// owner enforces again.
-	Hand bool `json:"hand,omitempty"`
-	// Since is when this observation began (a change of mode); LastRefuse the
-	// last request the enforce rule would have refused. A clean day count runs
-	// from the later of the two.
-	Since      time.Time `json:"since"`
-	LastRefuse time.Time `json:"lastRefuse,omitempty"`
-	Refused    int64     `json:"refused"` // would-refuse count since Since
-	// Success counts the sessions of each way a device got in (How), since Since:
-	// rule 3 wants one of each way in use.
-	Success map[string]int64 `json:"success,omitempty"`
-	By      string           `json:"by,omitempty"`
-	At      time.Time        `json:"at"`
-}
 
 // NodeRec is a tailnet node the owner approved or blocked.
 type NodeRec struct {
@@ -88,11 +50,11 @@ type Audit struct {
 }
 
 func (s *Store) openState() error {
-	s.modes, s.nodes = map[string]*ModeState{}, map[string]*NodeRec{}
+	s.nodes = map[string]*NodeRec{}
 	for _, c := range []struct {
 		key string
 		dst any
-	}{{kvModes, &s.modes}, {kvNodes, &s.nodes}, {kvAudit, &s.audit}} {
+	}{{kvNodes, &s.nodes}, {kvAudit, &s.audit}} {
 		raw, err := s.kv.GetKV(c.key)
 		if err != nil {
 			return err
@@ -103,31 +65,10 @@ func (s *Store) openState() error {
 			}
 		}
 	}
-	for _, w := range []string{WayBrowser, WayPeer} {
-		if s.modes[w] == nil || s.modes[w].Mode == "" {
-			// No release changes a mode: a way in that has none stored is observe,
-			// and has been observing since now.
-			s.modes[w] = &ModeState{Mode: ModeObserve, Since: s.now(), At: s.now()}
-		}
+	if raw, _ := s.kv.GetKV(kvModes); raw != "" {
+		s.kv.SetKV(kvModes, "") // the modes of an older build (observe or enforce) mean nothing now
 	}
 	return nil
-}
-
-// NewInstall: the install was just made, so nothing depends on the old ways in
-// and every way in enforces from the start (V0.app-session-at-start). A way in
-// that has a stored mode keeps it.
-func (s *Store) NewInstall() {
-	raw, err := s.kv.GetKV(kvModes)
-	if err != nil || raw != "" {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.now()
-	for _, w := range []string{WayBrowser, WayPeer} {
-		s.modes[w] = &ModeState{Mode: ModeEnforce, Since: now, At: now, By: "new install"}
-	}
-	s.saveModesLocked()
 }
 
 func (s *Store) saveJSON(key string, v any) {
@@ -135,192 +76,12 @@ func (s *Store) saveJSON(key string, v any) {
 	s.kv.SetKV(key, string(b))
 }
 
-func (s *Store) saveModesLocked() { s.saveJSON(kvModes, s.modes) }
-
 func (s *Store) auditLocked(event, by, detail string) {
 	s.audit = append(s.audit, Audit{At: s.now(), Event: event, By: by, Detail: detail})
 	if len(s.audit) > auditKeep {
 		s.audit = s.audit[len(s.audit)-auditKeep:]
 	}
 	s.saveJSON(kvAudit, s.audit)
-}
-
-// Mode is a way in's stored mode.
-func (s *Store) Mode(way string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if m := s.modes[way]; m != nil {
-		return m.Mode
-	}
-	return ModeObserve
-}
-
-// ErrWay: no such way in, or it cannot enforce yet.
-var ErrWay = errors.New("that way in cannot be switched yet")
-
-// SetMode moves a way in to a mode. by is "owner.sock", "device:<id>" or
-// "auto". Observe is the way back: it stays until the owner enforces again.
-// Only the browser way can enforce in this release (peer follows in slice 5).
-func (s *Store) SetMode(way, mode, by string) error {
-	if way != WayBrowser && way != WayPeer || (mode != ModeObserve && mode != ModeEnforce) {
-		return fmt.Errorf("auth: %q %q: %w", way, mode, ErrWay)
-	}
-	s.mu.Lock()
-	m := s.modes[way]
-	if m.Mode == mode {
-		s.mu.Unlock()
-		return nil
-	}
-	now := s.now()
-	*m = ModeState{Mode: mode, Since: now, At: now, By: by}
-	if mode == ModeObserve && by != "auto" {
-		m.Hand = true
-	}
-	s.saveModesLocked()
-	s.auditLocked("mode", by, way+" is now "+mode)
-	s.mu.Unlock()
-	s.modeChanged(way, mode)
-	return nil
-}
-
-// WouldRefuse counts a request the enforce rule would refuse, in observe.
-func (s *Store) WouldRefuse(way string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	m := s.modes[way]
-	if m == nil || m.Mode != ModeObserve {
-		return
-	}
-	now := s.now()
-	m.Refused++
-	if now.Sub(m.LastRefuse) > time.Minute { // the clock of a clean day, saved at most a minute apart
-		m.LastRefuse = now
-		s.saveModesLocked()
-	}
-}
-
-// Success counts a session of a way a device got in, while observing.
-func (s *Store) Success(way, how string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	m := s.modes[way]
-	if m == nil || m.Mode != ModeObserve {
-		return
-	}
-	if m.Success == nil {
-		m.Success = map[string]int64{}
-	}
-	first := m.Success[how] == 0
-	m.Success[how]++
-	if first {
-		s.saveModesLocked()
-	}
-}
-
-// Ready says whether rule 3 would enforce a way in now, and why not.
-func (s *Store) Ready(way string) (bool, string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.readyLocked(way)
-}
-
-func (s *Store) readyLocked(way string) (bool, string) {
-	m := s.modes[way]
-	switch {
-	case m == nil || m.Mode != ModeObserve:
-		return false, "already enforcing"
-	case m.Hand:
-		return false, "set back to observe by hand; it stays until you enforce it"
-	}
-	from := m.Since
-	if m.LastRefuse.After(from) {
-		from = m.LastRefuse
-	}
-	if left := ReadyAfter - s.now().Sub(from); left > 0 {
-		return false, fmt.Sprintf("%s of clean days to go", left.Round(time.Minute))
-	}
-	if way == WayPeer {
-		// The peer way in enforces only when every followed host is on the pinned link:
-		// the whois link and the loopback host port are then removed (3.6, 5.1 rule 3).
-		if s.peerGate != nil {
-			if ok, why := s.peerGate(); !ok {
-				return false, why
-			}
-		}
-		if m.Success["link"] == 0 && s.peerLinks() > 0 {
-			return false, "no request has come over the peer link yet"
-		}
-		return true, ""
-	}
-	// One success of each way a device in use got in.
-	inUse := map[string]bool{}
-	for _, d := range s.devices {
-		if !d.Pending {
-			inUse[d.How] = true
-		}
-	}
-	var missing []string
-	for how := range inUse {
-		if m.Success[how] == 0 {
-			missing = append(missing, how)
-		}
-	}
-	if len(missing) > 0 {
-		sort.Strings(missing)
-		return false, "no sign-in seen yet by " + strings.Join(missing, ", ")
-	}
-	return true, ""
-}
-
-// Tick applies rule 3: a way in that has run three days in observe with
-// nothing it would refuse, a success of each way in use, and no hand-set
-// observe, moves to enforce by itself. It returns the ways it moved; the
-// caller tells the devices.
-func (s *Store) Tick() []string {
-	s.DropUnused()
-	s.mu.Lock()
-	var moved []string
-	for _, way := range []string{WayBrowser, WayPeer} {
-		if ok, _ := s.readyLocked(way); !ok {
-			continue
-		}
-		now := s.now()
-		*s.modes[way] = ModeState{Mode: ModeEnforce, Since: now, At: now, By: "auto"}
-		s.saveModesLocked()
-		s.auditLocked("mode", "auto", way+" moved to enforce after "+fmt.Sprint(int(ReadyAfter.Hours()/24))+" clean days; `fyr auth observe` goes back")
-		moved = append(moved, way)
-	}
-	s.mu.Unlock()
-	for _, way := range moved {
-		s.modeChanged(way, ModeEnforce)
-	}
-	return moved
-}
-
-// ModeView is a way in as the owner sees it.
-type ModeView struct {
-	Way     string           `json:"way"`
-	Mode    string           `json:"mode"`
-	Hand    bool             `json:"hand"`
-	Since   time.Time        `json:"since"`
-	Refused int64            `json:"refused"`
-	Success map[string]int64 `json:"success"`
-	Ready   bool             `json:"ready"`
-	Why     string           `json:"why,omitempty"`
-	By      string           `json:"by,omitempty"`
-}
-
-// Modes lists the ways in.
-func (s *Store) Modes() []ModeView {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []ModeView
-	for _, w := range []string{WayBrowser, WayPeer} {
-		m := s.modes[w]
-		ok, why := s.readyLocked(w)
-		out = append(out, ModeView{Way: w, Mode: m.Mode, Hand: m.Hand, Since: m.Since, Refused: m.Refused, Success: m.Success, Ready: ok, Why: why, By: m.By})
-	}
-	return out
 }
 
 // Audit is the trail, newest last.
@@ -390,11 +151,10 @@ const (
 
 // EnrolTailnet decides what the owner's tailnet node gets at serve.sock
 // (decision 0030 3.4). node is its stable id, name its MagicDNS name. A
-// blocked node gets nothing. An approved one a session in silence. A new one:
-// in observe, the old way (a session, and the node approved: it signed in);
-// in enforce, a session at once only while the install has no device (Q4),
-// else a pending session and a code.
-func (s *Store) EnrolTailnet(node, nodeName, agent string, enforce bool) (string, *Device, Enrolled) {
+// blocked node gets nothing. An approved one a session in silence. A new one
+// a session at once only while the install has no device (Q4), else a pending
+// session and a code.
+func (s *Store) EnrolTailnet(node, nodeName, agent string) (string, *Device, Enrolled) {
 	switch s.NodeState(node) {
 	case "blocked":
 		return "", nil, EnrolRefused
@@ -402,7 +162,7 @@ func (s *Store) EnrolTailnet(node, nodeName, agent string, enforce bool) (string
 		session, d := s.mintNode(agent, node, nodeName)
 		return session, d, EnrolSession
 	}
-	if !enforce || s.Empty() {
+	if s.Empty() {
 		session, d := s.mintNode(agent, node, nodeName)
 		s.ApproveNode(node, nodeName, d.ID)
 		return session, d, EnrolSession
@@ -413,6 +173,10 @@ func (s *Store) EnrolTailnet(node, nodeName, agent string, enforce bool) (string
 	}
 	return session, d, EnrolPending
 }
+
+// ErrNoModes answers a request to change a way in's mode (fyr auth observe or
+// enforce, POST /auth/mode): there are none since V0.observe-gone.
+var ErrNoModes = errors.New("observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`")
 
 // ErrBusy: too many requests a minute, or too many devices waiting.
 var ErrBusy = errors.New("too many sign-in requests; wait a minute")
@@ -620,39 +384,6 @@ func (s *Store) Has(id string) bool {
 		}
 	}
 	return false
-}
-
-// SetPeerGate says when the peer way in may enforce by itself: every host this
-// install follows is on the pinned link (the front knows). links reports how many
-// other installs are paired; with none, a success over the link is not asked for.
-func (s *Store) SetPeerGate(gate func() (bool, string), links func() int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.peerGate, s.peerLinksFn = gate, links
-}
-
-func (s *Store) peerLinks() int {
-	if s.peerLinksFn == nil {
-		return 0
-	}
-	return s.peerLinksFn()
-}
-
-// OnMode sets what hears of a way in changing mode (the host removes or restores
-// its old listeners).
-func (s *Store) OnMode(f func(way, mode string)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.onMode = append(s.onMode, f)
-}
-
-func (s *Store) modeChanged(way, mode string) {
-	s.mu.Lock()
-	fs := append([]func(string, string){}, s.onMode...)
-	s.mu.Unlock()
-	for _, f := range fs {
-		f(way, mode)
-	}
 }
 
 // DefaultStepUp is how old a session has to be to widen trust (approve a device,

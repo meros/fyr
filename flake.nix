@@ -152,8 +152,8 @@
             desktop.enable = true;
             quota.claudeDeepseek = { kind = "deepseek"; keyFile = "/run/secrets/deepseek"; };
           };
-          # V0.54: host-b as docs/API-v0.md configures it: a host on its
-          # tailnet address and the phone's front, which also lists the laptop.
+          # V0.observe-gone: an older host config (a tailnet host port and a
+          # static host) still evaluates; both are ignored with a warning.
           server = mkSys {
             tailnet.enable = true; hostPort = 7778;
             hosts = [ { name = "host-a"; url = "http://host-a:7778"; } ];
@@ -184,10 +184,10 @@
         assert tn.Restart == "on-failure";
         # V0.51: the default role (both) writes no role, hosts or hostListen.
         assert !(conf ? role) && !(conf ? hosts) && !(conf ? hostListen);
-        assert sconf.hostListen == "tailnet:7778" && !(sconf ? role);
-        assert sconf.hosts == [ { name = "host-a"; url = "http://host-a:7778"; } ];
-        assert server.config.networking.firewall.interfaces.tailscale0.allowedTCPPorts == [ 7778 ];
-        assert builtins.elem "tailscaled.service" server.config.systemd.services.fyr.after;
+        assert !(sconf ? hostListen) && !(sconf ? hosts) && !(sconf ? role);
+        assert builtins.length (builtins.filter (w: nixpkgs.lib.hasInfix "V0.observe-gone" w) server.config.warnings) == 2;
+        assert !(builtins.elem 7778 server.config.networking.firewall.interfaces.tailscale0.allowedTCPPorts or [ ]);
+        assert !(builtins.elem "tailscaled.service" server.config.systemd.services.fyr.after);
         assert !(builtins.elem "tailscaled.service" sys.config.systemd.services.fyr.after);
         # V0.agents-unit: fyrd's unit is not delegated and oomd omits it; the
         # budget and the oomd rule sit on fyr-agents.slice; polkit lets the

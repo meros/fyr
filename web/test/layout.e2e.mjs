@@ -385,7 +385,6 @@ const SCREENS = [
   { name: "settings signed-in devices (V0.157)", url: "?mock=rail&settings=devices", ready: "document.querySelectorAll('.m-settings .dev').length === 4 && !!document.querySelector('.m-settings input[aria-label=\"Code of the device to allow\"]')" },
   { name: "settings hosts (V0.125)", url: "?mock=rail&hosts=2&settings=hosts", ready: "document.querySelectorAll('.m-settings .sr.host').length === 4" },
   // V0.app-session-at-start: what still uses the old link between hosts, above the list.
-  { name: "settings hosts old link (V0.app-session-at-start)", url: "?mock=rail&hosts=2&oldlink=1&settings=hosts", ready: "!!document.querySelector('.m-settings .oldlink') && document.querySelectorAll('.m-settings .sr.host').length === 4" },
   // V0.usage-page, V0.usage-quota: two hosts' live quotas, calibrated token budgets, KPI strip, week's day bars and breakdowns
   { name: "settings usage (V0.usage-page)", url: "?mock=rail&hosts=2&settings=usage", ready: "document.querySelectorAll('.m-settings .ug-qw').length >= 4 && document.querySelectorAll('.m-settings .ug-kpi').length >= 4 && document.querySelectorAll('.m-settings .ug-day').length === 7 && document.querySelectorAll('.m-settings .ug-r').length >= 4" },
   { name: "settings paired installs (V0.159)", url: "?mock=rail&hosts=2&settings=hosts/add", storage: { "fyr.settingsFold": '{"hosts:pairing":true,"hosts:found":true}' }, ready: "document.querySelectorAll('.m-settings .peers .peerrow').length >= 3 && !!document.querySelector('.m-settings .peers input[aria-label=\"Invite from another host\"]')" },
@@ -4429,7 +4428,7 @@ for (const [label, w, ht] of [
     check(dev.t === undefined && /^This device is the host itself \(localhost\)|^At .+, as owner\./.test(dev.d ?? ""), `${ctx}: This device howin ${JSON.stringify(dev)}`);
     await open("devices", `!!document.querySelector('${root} section[aria-label="Devices"]')`);
     const d = await evaluate(`({ groups: [...document.querySelectorAll('${root} .stp section.sg')].map((g) => g.getAttribute('aria-label')).join('|') })`);
-    check(d.groups === "Waiting|Devices|Signed out|Add a device|Allow by code|Require sign-in", `${ctx}: Sign-in ${JSON.stringify(d)}`);
+    check(d.groups === "Waiting|Devices|Signed out|Add a device|Allow by code", `${ctx}: Sign-in ${JSON.stringify(d)}`);
     await shot(`device-${label}.png`);
     if (!phone) {
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });

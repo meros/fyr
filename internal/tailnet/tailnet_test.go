@@ -80,23 +80,6 @@ func TestPeersWhois(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.54: hostListen "tailnet:PORT" listens on this node's tailnet
-// IPv4 address, read from tailscaled.
-func TestIPv4FromLocalAPI(t *testing.T) {
-	sock := sockPath(t)
-	ln, err := net.Listen("unix", sock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"TailscaleIPs":["fd7a:115c:a1e0::1","100.101.102.103"]}`))
-	}))
-	if ip, err := IPv4(context.Background(), sock); err != nil || ip != "100.101.102.103" {
-		t.Fatalf("%q %v", ip, err)
-	}
-}
-
 // sockPath is a socket path short enough for macOS (104 bytes): t.TempDir()
 // there carries the test's name under /var/folders/….
 func sockPath(t *testing.T) string {
@@ -199,14 +182,11 @@ func TestLocalAPIReusesOneConnection(t *testing.T) {
 		if _, err := p.Login(context.Background(), "100.64.0.2:4000"); err != nil {
 			t.Fatal(err)
 		}
-		if names := p.Names(context.Background()); len(names) != 2 {
-			t.Fatalf("names %v", names)
-		}
 	}
 	// The calls are sequential and every body is read to EOF and closed, so
-	// they share one kept-alive connection; a client per call dialled 100.
+	// they share one kept-alive connection; a client per call dialled 50.
 	if n := conns.Load(); n != 1 {
-		t.Fatalf("100 calls opened %d connections to tailscaled, want 1", n)
+		t.Fatalf("50 calls opened %d connections to tailscaled, want 1", n)
 	}
 	if localClient(sock) != localClient(sock) {
 		t.Fatal("a second client for the same socket")
@@ -232,7 +212,7 @@ func TestLocalAPIErrors(t *testing.T) {
 	if _, err := (Peers{Socket: sock}).Login(context.Background(), "100.64.0.2:4000"); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("whois refusal: %v", err)
 	}
-	if _, err := IPv4(context.Background(), sock); err == nil {
+	if _, _, err := Self(context.Background(), sock); err == nil {
 		t.Fatal("a status that is not JSON gave no error")
 	}
 }

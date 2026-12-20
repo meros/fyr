@@ -48,9 +48,8 @@ type HostConfig struct {
 	// Dial, when set, connects to the host in-process (V0.129 (3)): the
 	// both role's own host, reached at LocalURL with no port open.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error) `json:"-"`
-	// Peer is the host's peer link (decision 0030 3.6, V0.158), preferred over
-	// URL, the V0.51 whois link, which stays as the fallback. A host reached
-	// only by a peer link has the link's address as its URL.
+	// Peer is the host's peer link (decision 0030 3.6, V0.158); a host that has
+	// one is reached over it alone, and has the link's address as its URL.
 	Peer *PeerEndpoint `json:"-"`
 }
 
@@ -60,11 +59,7 @@ type HostConfig struct {
 const LocalURL = "http://localhost"
 
 type Options struct {
-	// LegacyFronts is this install's host's count of fronts served without a
-	// Fyr-Actor (decision 0030 slice 1), for `fyr auth status`; nil: 0 (a
-	// front only).
-	LegacyFronts func() int64
-	Name         string // this machine, shown in the rail
+	Name string // this machine, shown in the rail
 	// ForwardPorts are the ports this front forwards a thread's servers on
 	// (V0.forwarded-ports); none: no forwarding.
 	ForwardPorts []int
@@ -113,13 +108,7 @@ type Options struct {
 	// /host/busy on the owner socket (V0.owner-host-busy); nil (a front with
 	// no host) serves no such route.
 	HostBusy func() HostBusy
-	// OnWhoisFallback hears each request that went over a whois link although the
-	// host has a peer link: it counts against the peer way's enforce.
-	OnWhoisFallback func()
-	// OldUses is who used this install's old host listeners (Settings → Hosts);
-	// nil for an install without a host.
-	OldUses *OldUses
-	// AuthTick is how often rule 3 looks at the modes; default 10 minutes.
+	// AuthTick is how often unused tailnet sessions are dropped; default 10 minutes.
 	AuthTick time.Duration
 	// ID is this install's key id (V0.124, decision 0026), in the merged
 	// state's hostId.
@@ -375,9 +364,11 @@ func (f *Front) newLink(h HostConfig) *link {
 	if self.ID == "" {
 		self.ID = "front"
 	}
-	lt := &linkTransport{whois: client.Transport, onFallback: opt.OnWhoisFallback}
-	if h.Peer == nil || h.URL != peerURL(*h.Peer) {
-		lt.whoisBase = u
+	lt := &linkTransport{direct: client.Transport}
+	if h.Peer == nil {
+		// Its own URL: in fyrd only this process's host, over the pipe (the
+		// configured hosts and the whois link are gone, V0.observe-gone).
+		lt.directBase = u
 	}
 	if h.Peer != nil {
 		lt.attach(*h.Peer)
@@ -395,7 +386,7 @@ func (f *Front) newLink(h HostConfig) *link {
 			// principal travels as Fyr-Actor.
 			principal.Strip(pr.Out.Header)
 			pr.Out.Host = l.base.Host
-			p := principalOf(pr.In)
+			p := f.principalOf(pr.In)
 			p.Front = opt.ID
 			pr.Out.Header.Set(principal.Header, p.Header())
 			if o := originOf(pr.In); o != "" {

@@ -156,7 +156,7 @@ func (f *Front) catchUpLocked(l *link) {
 // {ids} (decision 0031); the old route sends {names}. Either way the order
 // keeps both: a host's id where the front knows it, and its name.
 func (f *Front) hostOrderCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		key, what := "names", "host names"
 		if _, ok := args["ids"]; ok {

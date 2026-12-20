@@ -29,7 +29,7 @@ func TestWellKnownAnswer(t *testing.T) {
 // well-known and nothing else, and refuses another tailnet user.
 func TestOnlyWellKnownServesNothingElse(t *testing.T) {
 	h := OnlyWellKnown("owner@example.com", func() WellKnown {
-		return WellKnown{Fyr: 1, Name: "air", Owner: "owner@example.com", Host: "http://100.64.0.2:7778"}
+		return WellKnown{Fyr: 1, Name: "air", Owner: "owner@example.com"}
 	})
 	do := func(method, path, login string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, nil)
@@ -42,7 +42,7 @@ func TestOnlyWellKnownServesNothingElse(t *testing.T) {
 	}
 	w := do("GET", "/.well-known/fyr", "owner@example.com")
 	var got WellKnown
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Name != "air" || got.Host != "http://100.64.0.2:7778" {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Name != "air" {
 		t.Fatalf("well-known %d %s", w.Code, w.Body)
 	}
 	for _, c := range []struct{ method, path string }{{"GET", "/"}, {"GET", "/api/state"}, {"POST", "/.well-known/fyr"}, {"GET", "/mcp"}} {

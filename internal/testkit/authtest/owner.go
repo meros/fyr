@@ -13,8 +13,8 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// OwnerCall calls the owner socket, as the fyr command does; it is never
-// gated by any mode (decision 0030 5.1).
+// OwnerCall calls the owner socket, as the fyr command does; nothing gates it
+// (decision 0030 5.1 rule 1).
 func (f *Fyrd) OwnerCall(method, path string, body any) (map[string]any, error) {
 	var rd io.Reader
 	if body != nil {
@@ -36,7 +36,7 @@ func (f *Fyrd) OwnerCall(method, path string, body any) (map[string]any, error) 
 }
 
 // Fyr runs the real `fyr` command against this install's data folder
-// (`fyr auth enforce`, `fyr device add`, …) and returns what it printed.
+// (`fyr open`, `fyr device add`, …) and returns what it printed.
 func (f *Fyrd) Fyr(args ...string) (string, error) {
 	bin, err := Binary("fyr")
 	if err != nil {
@@ -50,29 +50,6 @@ func (f *Fyrd) Fyr(args ...string) (string, error) {
 	return string(out), nil
 }
 
-// SetMode moves a way in's mode through the owner socket.
-func (f *Fyrd) SetMode(way, mode string) error {
-	_, err := f.OwnerCall("POST", "/auth/mode", map[string]string{"way": way, "mode": mode})
-	return err
-}
-
-// Mode reads a way in's stored mode.
-func (f *Fyrd) Mode(way string) (string, error) {
-	out, err := f.OwnerCall("GET", "/auth/status", nil)
-	if err != nil {
-		return "", err
-	}
-	modes, _ := out["modes"].([]any)
-	for _, m := range modes {
-		mm, _ := m.(map[string]any)
-		if mm["way"] == way {
-			s, _ := mm["mode"].(string)
-			return s, nil
-		}
-	}
-	return "", fmt.Errorf("no mode for %s in %v", way, out)
-}
-
 // Member is an install of the roster, as `fyr host list` shows it.
 type Member struct {
 	ID    string
@@ -84,10 +61,9 @@ type Member struct {
 
 // Roster is `fyr host list`.
 type Roster struct {
-	Members       []Member
-	WhoisLinkUses int64
-	Rounds        int64
-	OwnerLogin    string
+	Members    []Member
+	Rounds     int64
+	OwnerLogin string
 }
 
 // Roster reads the install's roster through the owner socket.

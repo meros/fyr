@@ -192,7 +192,7 @@ func (f *Front) catchUpMarksLocked(l *link) {
 // (the automatic value, which no agent replaces); a field sent unchanged stays
 // whoever's it was (V0.208, as a project's fields).
 func (f *Front) hostMarkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		id, _ := args["id"].(string)
 		icon, _ := args["icon"].(string)

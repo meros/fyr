@@ -965,7 +965,7 @@ type Provider = { id: string; name: string; color?: string;
 - **Routing (decision 0031, V0.old-routes-end).** Every host call names its host in the path: `/api/h/<hostId>/<path after /api/>`. Front-wide calls live under `/api/front/…`. There is no default host and no `?host=` or `args.host` fallback; any other `/api/` path is `404`.
 - **An offline host.** The front serves the host's cached state, threads and settings reads with `X-Fyr-Read-At`, read-only; mutations and uncached reads return `503` (`host-offline`).
 - **Trust (decision 0030).** Every install has an Ed25519 key in `<data>/identity.key`. Installs link over mutual TLS 1.3 pinned to install keys (ALPN `fyr-peer/2`) and join a signed roster by same-user Tailscale Serve or owner invite (`fyr pair`). Fronts forward an explicit `Fyr-Actor` principal on every hop.
-- **Which hosts a front follows (V0.retire-discovery).** A front follows another install because it is paired (the roster, over the peer link) or because the config names it (`hosts:`). `/.well-known/fyr` only answers pairing. The fronts mesh, hosts dial nothing, and the client keeps one uplink.
+- **Which hosts a front follows (V0.retire-discovery).** A front follows another install only because it is paired (the roster, over the peer link); a configured `hosts:` is ignored with a note (V0.observe-gone). Every request to a front needs a session, and a host is reached only over the pipe or the peer link. `/.well-known/fyr` only answers pairing. The fronts mesh, hosts dial nothing, and the client keeps one uplink.
 
 ### 3.18 Usage
 

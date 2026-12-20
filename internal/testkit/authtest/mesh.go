@@ -33,9 +33,6 @@ type MeshSpec struct {
 	// Block lists the installs this one cannot dial (a one-way ACL on their peer ports): a
 	// dial goes into a black hole and times out, as a Tailscale ACL drop does.
 	Block []string
-	// HostListen gives the install a loopback host port (the old way a front reached a
-	// host, decision 0030 slice 5), at MeshNode.HostPort.
-	HostListen bool
 	// NoOwnerLogin leaves ownerLogin unset in the config even for an untagged node
 	// (V0.owner-without-tailnet: tests that fyrd does not fall back to tailnet.Self).
 	NoOwnerLogin bool
@@ -51,8 +48,8 @@ type MeshNode struct {
 	Fyrd        *Fyrd
 	Name        string // the fyrd's -name
 	// PeerPort is the fixed port of its peer listener, so a restart (a rotation, a
-	// release) keeps it; HostPort the loopback host port, 0 with none.
-	PeerPort, HostPort int
+	// release) keeps it.
+	PeerPort int
 }
 
 // Mesh is several scratch fyrds on one fake tailnet, each with its own
@@ -169,12 +166,6 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 			}
 		}
 		caller.resolveFile, caller.m = rf, m
-		if caller.Spec.HostListen {
-			if caller.HostPort, err = m.reserve(); err != nil {
-				return nil, err
-			}
-			extra["hostListen"] = net.JoinHostPort("127.0.0.1", strconv.Itoa(caller.HostPort))
-		}
 		extras[i] = extra
 	}
 	for _, n := range m.Nodes {

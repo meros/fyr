@@ -191,10 +191,9 @@ const other = http.createServer((_, res) => res.writeHead(200, { "Content-Type":
 await new Promise((r) => other.listen(0, "localhost", r));
 const otherSite = `http://localhost:${other.address().port}/`;
 try {
-  // Phase 1 (observe): desktop and phone run concurrently.
-  await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
+  // Phase 1 (the owner's approved phone and one-time links): desktop and phone run concurrently.
   await Promise.all(sizes.map(async (size) => {
-    // The owner's phone, through Tailscale Serve, with no cookie: the tailnet identity signs it in.
+    // The owner's phone, through Tailscale Serve, with no cookie: its node is approved, so the tailnet identity signs it in.
     const t = await newTab(size);
     await t.navigate(stackInfo.serve + "/");
     await t.waitFor(app, `${size.name}: the app to draw after a tailnet sign-in`);
@@ -203,7 +202,7 @@ try {
     check(!!session, `${size.name}: the tailnet identity minted a session cookie`);
     check(session?.httpOnly === true && session?.sameSite === "Strict", `${size.name}: the session cookie is HttpOnly and SameSite=Strict`);
     const hosts = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.hosts.map(h => h.name).sort().join(','))`);
-    check(hosts === "laptop,server", `${size.name}: the signed-in page reads the API and its front follows its host (${hosts})`);
+    check(hosts === "laptop", `${size.name}: the signed-in page reads the API, and its front follows only its own host (${hosts})`);
 
     // V0.one-client-per-device: a page opened from another site (a link in another app) comes without the Strict
     // cookie. It keeps the session and reaches the app, with and without the service worker in between.
@@ -243,13 +242,12 @@ try {
     await again.close();
   }));
 
-  // Phase 2 (enforce): desktop and phone run concurrently, each matching its own tablet's code.
-  await owner("POST", "/auth/mode", { way: "browser", mode: "enforce" });
+  // Phase 2 (devices the install has not seen): desktop and phone run concurrently, each matching its own tablet's code.
   await Promise.all(sizes.map(async (size, si) => {
     const settingsUrl = (base) => (size.mobile ? `${base}/?settings=devices` : `${base}/?dialog=settings&page=devices`);
     const hostsUrl = (base) => (size.mobile ? `${base}/?settings=hosts/add` : `${base}/?dialog=settings&page=hosts/add`);
 
-    // Enforce: a browser with no session sees a code; the owner approves it from the shell; the page goes in.
+    // A browser with no session sees a code; the owner approves it from the shell; the page goes in.
     const c = await newTab(size);
     await c.navigate(stackInfo.loopback + "/");
     await c.waitFor(`/[A-Z2-9]{4}-[A-Z2-9]{4}/.test(document.body.innerText)`, `${size.name}: the signed-out page to show a code`);
@@ -320,7 +318,6 @@ try {
     check((await rv.evaluate(`document.contentType`)) === "text/html", `${size.name}: the revoked service-worker-controlled navigation renders HTML, not JSON`);
     await rv.close();
   }));
-  await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
 } catch (e) {
   failures.push(String(e?.stack ?? e));
   console.error(e);

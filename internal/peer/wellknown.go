@@ -17,10 +17,6 @@ type WellKnown struct {
 	Owner string `json:"owner"`
 	// ID is the install's key id (V0.124, decision 0026).
 	ID string `json:"id,omitempty"`
-	// Host is where this install serves the host protocol to fronts on other
-	// machines (its hostListen, V0.51), e.g. http://100.64.0.2:7778; empty
-	// when it serves none. An older install's discovery follows it there.
-	Host string `json:"host,omitempty"`
 	// Peer is this install's peer port (decision 0030 3.6): the port other
 	// installs of the same tailnet user dial, pinned to ID, once they have
 	// checked this answer over WebPKI.

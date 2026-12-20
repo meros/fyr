@@ -1,18 +1,13 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
-	"sync"
-	"syscall"
-	"time"
 
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/identity"
@@ -20,7 +15,6 @@ import (
 	"github.com/meros/fyr/internal/roster"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
-	"github.com/meros/fyr/internal/tailnet"
 )
 
 // newPusher is a front's Web Push (V0.15). The VAPID subject goes to the push
@@ -44,38 +38,6 @@ func listenLoopback(addr string) net.Listener {
 		log.Fatal(err)
 	}
 	return ln
-}
-
-// loopbackAddr: addr is host:port on a loopback address.
-func loopbackAddr(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	ip := net.ParseIP(host)
-	return err == nil && (host == "localhost" || (ip != nil && ip.IsLoopback()))
-}
-
-// listenTailnet listens on a tailnet address only (V0.51): Tailscale's
-// CGNAT range or its IPv6 prefix, where whois names every peer.
-func listenTailnet(addr string) net.Listener {
-	host, _, err := net.SplitHostPort(addr)
-	ip := net.ParseIP(host)
-	if err != nil || ip == nil || !tailnetIP(ip) {
-		log.Fatalf("hostListen %q: must be this machine's tailnet address (100.64.0.0/10 or fd7a:115c:a1e0::/48)", addr)
-	}
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		log.Fatal(err)
-	}
-	return ln
-}
-
-func tailnetIP(ip net.IP) bool {
-	for _, c := range []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"} {
-		_, n, _ := net.ParseCIDR(c)
-		if n.Contains(ip) {
-			return true
-		}
-	}
-	return false
 }
 
 // storeHealthy: the database answers a read (#148).
@@ -142,65 +104,4 @@ func selftest(data string, webFS fs.FS) {
 		fail("%v", err)
 	}
 	fmt.Printf("selftest: build %s passed\n", BuildID())
-}
-
-// restartWhenTailnet restarts fyrd once this machine has a tailnet address,
-// so the hostListen it started without comes up (a Mac off the tailnet at
-// start). SIGHUP ends it as a deploy does (ExitDeploy): the launcher restarts
-// current and the runner keeps the agents.
-func restartWhenTailnet(ctx context.Context, socket string) {
-	t := time.NewTicker(30 * time.Second)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			if _, err := tailnet.IPv4(ctx, socket); err == nil {
-				log.Printf("tailnet is up; restarting to serve other installs on it")
-				syscall.Kill(os.Getpid(), syscall.SIGHUP)
-				return
-			}
-		}
-	}
-}
-
-// oldListeners are the two ways a front reached a host before the peer link: the
-// tailnet listener behind tailscaled's whois, and a loopback host port. The peer
-// way in's enforce mode removes them (decision 0030 3.6, 5.1); observe restores
-// them, so `fyr auth observe` is always the way back.
-type oldListeners struct {
-	mu    sync.Mutex
-	open  func() *servers // starts them
-	srvs  *servers
-	onUse func(*http.Request)
-}
-
-// Set starts or stops the old listeners.
-func (o *oldListeners) Set(enable bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if enable == (o.srvs != nil && len(o.srvs.list) > 0) || o.open == nil {
-		return
-	}
-	if enable {
-		o.srvs = o.open()
-		log.Printf("peer: the old host listeners are back (peer is in observe)")
-		return
-	}
-	o.srvs.close()
-	o.srvs = nil
-	log.Printf("peer: the old host listeners are removed (peer is in enforce)")
-}
-
-// SetOnUse hears each request the old listeners serve.
-func (o *oldListeners) SetOnUse(f func(*http.Request)) { o.onUse = f }
-
-// Close stops them at shutdown.
-func (o *oldListeners) Close(ctx context.Context) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.srvs != nil {
-		o.srvs.shutdown(ctx)
-	}
 }

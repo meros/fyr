@@ -62,8 +62,8 @@ func (s *servers) close() {
 }
 
 // frontParts are what a front takes from its install (V0.51): role both
-// gives it this host over the pipe first, role front only the configured
-// hosts.
+// gives it this host over the pipe; every other host comes from the roster
+// over its peer link (V0.observe-gone).
 type frontParts struct {
 	cfg   config
 	webFS fs.FS
@@ -75,9 +75,6 @@ type frontParts struct {
 	hosts []front.HostConfig
 	// local names this host among hosts (role both); "" for a front only.
 	local string
-	// hostURL is where other installs reach this host (V0.123); "" for a
-	// front only.
-	hostURL string
 	// busy tells what runs on this host (V0.owner-host-busy); nil for a
 	// front only.
 	busy func() front.HostBusy
@@ -94,13 +91,12 @@ type runningFront struct {
 }
 
 // startFront makes the front with its peer side (decision 0030 3.6) and runs
-// both. srv and old are the host's (role both); nil for a front only. It
+// both. srv is the host's (role both); nil for a front only. It
 // serves no listener.
-func startFront(ctx context.Context, p frontParts, srv *server.Server, old *oldListeners) *runningFront {
+func startFront(ctx context.Context, p frontParts, srv *server.Server) *runningFront {
 	id := p.key.ID()
-	// V0.123 (decision 0025): the well-known answer, which the pairing reads;
-	// it names where the old host listener is, for an older install's discovery.
-	wk := wellKnown(p.cfg, p.name, p.hostURL, id)
+	// V0.123 (decision 0025): the well-known answer, which the pairing reads.
+	wk := wellKnown(p.cfg, p.name, id)
 	ps := newPeerSide(p.cfg, p.data, p.name, p.key)
 	wellKnownNow := func() peer.WellKnown {
 		w := wk
@@ -110,19 +106,10 @@ func startFront(ctx context.Context, p frontParts, srv *server.Server, old *oldL
 		}
 		return w
 	}
-	var oldUses *front.OldUses
-	if ps != nil && old != nil {
-		oldUses = &front.OldUses{}
-		ps.oldUses = oldUses
-	}
-	var legacy func() int64 // a front only has no host, so it counts none
-	if srv != nil {
-		legacy = srv.LegacyFronts
-	}
 	var fr *front.Front
 	// The front's device data (push keys and subscriptions) stays in this
 	// machine's database, where the host kept it before V0.54.
-	fr = front.New(front.Options{ID: id, ForwardPorts: p.cfg.forwardPorts(), Name: p.name, BuildID: BuildID(), LegacyFronts: legacy, OldUses: oldUses, OwnerLogin: p.cfg.OwnerLogin, OwnerFn: ps.ownerLogin, Peer: ps.envOrNil(), ConfigNote: p.cfg.watch.Note, OnWhoisFallback: func() { p.auth.WouldRefuse(session.WayPeer) }, Web: p.webFS,
+	fr = front.New(front.Options{ID: id, ForwardPorts: p.cfg.forwardPorts(), Name: p.name, BuildID: BuildID(), OwnerLogin: p.cfg.OwnerLogin, OwnerFn: ps.ownerLogin, Peer: ps.envOrNil(), ConfigNote: p.cfg.watch.Note, Web: p.webFS,
 		Push: newPusher(p.st), CacheDir: filepath.Join(p.data, "front"), Store: p.st, Auth: p.auth, Tailnet: tailnetNodes(p.cfg),
 		OwnerRoutes: func(mux *http.ServeMux) {
 			if ps != nil {
@@ -133,7 +120,7 @@ func startFront(ctx context.Context, p frontParts, srv *server.Server, old *oldL
 		WellKnown: wellKnownNow}, p.hosts)
 	rf := &runningFront{fr: fr, peer: ps.envOrNil(), wellKnown: wellKnownNow, ownerLogin: ps.ownerLogin, done: make(chan struct{})}
 	go func() { fr.Run(ctx); close(rf.done) }()
-	ps.start(ctx, srv, fr, p.auth, old)
+	ps.start(ctx, srv, fr, p.auth)
 	return rf
 }
 

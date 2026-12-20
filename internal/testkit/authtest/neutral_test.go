@@ -31,7 +31,7 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 	t.Helper()
 	call := func(method, path, body string, hdr map[string]string) (int, []byte) {
 		h := map[string]string{"Content-Type": "application/json"}
-		if method != "GET" { // a browser's call that changes things carries its Origin (a new install enforces)
+		if method != "GET" { // a browser's call that changes things carries its Origin
 			h["Origin"] = n.Fyrd.URL()
 		}
 		for k, v := range hdr {
@@ -71,7 +71,7 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 		}
 		return hs, online
 	}
-	// A host enforces from its first start (V0.app-session-at-start): the other host
+	// Sign-in is always required (V0.observe-gone): the other host
 	// serves this device once the roster brought it there, so wait for that.
 	knownOn := func(hs []neutralHost) bool {
 		for _, h := range hs {

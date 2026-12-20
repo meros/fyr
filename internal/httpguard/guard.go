@@ -26,14 +26,10 @@ func ValidHost(s string) bool { return hostRe.MatchString(s) }
 // uses its bearer token.
 //
 // Local: a loopback Host header (this also stops DNS rebinding).
-// Tailnet (SPEC 0.5 V0.14): Tailscale Serve proxies from loopback, keeps
-// the browser's Host (https://<host>.ts.net) and adds Tailscale-User-Login;
-// it must equal owner. The header alone proves nothing: a DNS-rebinding page
-// reaches loopback too and may set any header, but its Host is its own
-// domain, never a ts.net name (review 2026-11-15). Serve's own socket is the
-// exception: tailscaled reaches it through a root-only file, sets the header
-// itself and does not pass the browser's Host on (the request arrives as
-// localhost), so a request on that socket needs no ts.net Host.
+// Tailnet: only through Serve's own socket, which tailscaled reaches through a
+// root-only file and where it sets Tailscale-User-Login itself; it must equal
+// owner. On a TCP listener the header proves nothing (any local process, or a
+// rebinding page, can set it) and is refused (0030 Amendment 2, V0.observe-gone).
 func Guard(owner string, next http.Handler) http.Handler { return guard(owner, next, true) }
 
 // GuardHost is Guard without the X-Fyr rule, for a listener that serves
@@ -45,8 +41,8 @@ func GuardHost(owner string, next http.Handler) http.Handler { return guard(owne
 func guard(owner string, next http.Handler, xfyr bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if login := r.Header.Get("Tailscale-User-Login"); login != "" {
-			if !IsViaServe(r) && !TailnetHost(r.Host) {
-				http.Error(w, "the tailnet identity header needs a ts.net host", http.StatusForbidden)
+			if !IsViaServe(r) {
+				http.Error(w, "this listener does not take Tailscale headers", http.StatusBadRequest)
 				return
 			}
 			if owner == "" || login != owner {

@@ -107,15 +107,9 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		if !needAuth(w) {
 			return
 		}
-		var b struct{ Way, Mode string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		if err := f.opt.Auth.SetMode(b.Way, b.Mode, "owner.sock"); err != nil {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, f.authState())
+		// V0.observe-gone: there are no modes to set; fyr auth observe and enforce say so.
+		drain(r)
+		api.WriteJSON(w, http.StatusGone, map[string]any{"ok": false, "error": session.ErrNoModes.Error()})
 	})
 	if f.opt.HostBusy != nil {
 		mux.HandleFunc("GET /host/busy", func(w http.ResponseWriter, r *http.Request) {

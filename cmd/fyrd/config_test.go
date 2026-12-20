@@ -57,8 +57,8 @@ func TestConfigQuotaByProfile(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.51: -hosts lists a front's hosts; hostListen is a tailnet
-// address only.
+// SPEC 0.5 V0.51: -hosts still parses (an older unit file keeps starting);
+// V0.observe-gone: what it names is not followed.
 func TestRoleFlags(t *testing.T) {
 	hs, err := parseHosts("host-b=http://host-b:7778, laptop=http://100.64.0.5:7778")
 	if err != nil || len(hs) != 2 || hs[0].Name != "host-b" || hs[1].URL != "http://100.64.0.5:7778" {
@@ -67,24 +67,33 @@ func TestRoleFlags(t *testing.T) {
 	if _, err := parseHosts("nourl"); err == nil {
 		t.Fatal("a host without a url was accepted")
 	}
-	for ip, want := range map[string]bool{"100.101.2.3": true, "fd7a:115c:a1e0::1": true, "192.168.1.2": false, "127.0.0.1": false} {
-		if got := tailnetIP(net.ParseIP(ip)); got != want {
-			t.Errorf("tailnetIP(%s) = %v", ip, got)
-		}
-	}
 	c := mustLoad(t, filepath.Join(t.TempDir(), "none.json"))
 	if c.Role != "" || len(c.Hosts) != 0 || c.HostListen != "" {
 		t.Fatalf("a missing config must leave the role to the default (both): %+v", c)
 	}
 }
 
-// SPEC 0.5 V0.123: a hostListen on loopback serves a second install on the
-// same machine; anything else is a tailnet address.
-func TestLoopbackHostListen(t *testing.T) {
-	for addr, want := range map[string]bool{"127.0.0.1:7778": true, "localhost:7778": true, "[::1]:7778": true, "100.64.0.2:7778": false, "tailnet:7778": false, "nope": false} {
-		if got := loopbackAddr(addr); got != want {
-			t.Errorf("loopbackAddr(%q) = %v", addr, got)
+// V0.observe-gone: configured hosts and hostListen are ignored with a note
+// each, never a fatal problem, and a front needs no hosts in its config.
+func TestTheOldLinkSettingsAreIgnoredWithANote(t *testing.T) {
+	c := config{Role: "front", Hosts: []front.HostConfig{{Name: "host-b", URL: "http://100.64.0.5:7778"}}, HostListen: "tailnet:7778"}
+	var notes []string
+	for _, e := range c.validate() {
+		p := e.(configProblem)
+		if p.Field == "hosts[0]" || p.Field == "hostListen" {
+			if p.Fatal {
+				t.Errorf("%s is fatal", p.Field)
+			}
+			notes = append(notes, p.Field)
+		} else if p.Fatal {
+			t.Errorf("a fatal problem: %+v", p)
 		}
+	}
+	if len(notes) != 2 {
+		t.Fatalf("notes %v", notes)
+	}
+	if fatalProblem((config{Role: "front"}).validate()) != nil {
+		t.Error("a front without configured hosts is refused")
 	}
 }
 
@@ -192,16 +201,16 @@ func TestConfigValidate(t *testing.T) {
 		want []want
 	}{
 		{"defaults", config{}, nil},
-		{"good", config{Role: "front", UpdateChannel: "stable", Hosts: []front.HostConfig{{Name: "host-a", URL: "http://host-a:7778"}}}, nil},
+		{"good", config{Role: "front", UpdateChannel: "stable"}, nil},
 		{"pinned version", config{UpdateChannel: "v1.2.3"}, nil},
 		{"bad role", config{Role: "server"}, []want{{"role", true}}},
 		{"bad channel", config{UpdateChannel: "nightly"}, []want{{"updateChannel", false}}},
 		{"bad key", config{UpdateKey: "not-a-key"}, []want{{"updateKey", false}}},
-		{"front without hosts", config{Role: "front"}, []want{{"hosts", true}}},
-		{"front whose hosts all are bad", config{Role: "front", Hosts: []front.HostConfig{{Name: "host-a", URL: "host-a"}}},
-			[]want{{"hosts[0]", false}, {"hosts", true}}},
-		{"both with a bad host", config{Hosts: []front.HostConfig{{Name: "host-a", URL: "::"}, {Name: "host-b", URL: "http://host-b"}}},
+		// V0.observe-gone: configured hosts are a note each; a front needs none.
+		{"front with configured hosts", config{Role: "front", Hosts: []front.HostConfig{{Name: "host-a", URL: "host-a"}}},
 			[]want{{"hosts[0]", false}}},
+		{"both with two hosts and hostListen", config{HostListen: "tailnet:7778", Hosts: []front.HostConfig{{Name: "host-a", URL: "::"}, {Name: "host-b", URL: "http://host-b"}}},
+			[]want{{"hosts[0]", false}, {"hosts[1]", false}, {"hostListen", false}}},
 		{"all at once", config{Role: "nope", UpdateChannel: "x", UpdateKey: "y"},
 			[]want{{"role", true}, {"updateChannel", false}, {"updateKey", false}}},
 	} {

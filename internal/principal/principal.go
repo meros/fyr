@@ -37,10 +37,19 @@ const (
 	HowTailnet How = "tailnet"
 	HowCode    How = "code"
 	HowLink    How = "link"
-	// HowLegacy: no session, served the old way in observe mode and counted
-	// (decision 0030 5.1). A later slice's enforce mode refuses it.
-	HowLegacy How = "legacy"
+	// HowNone: no session. Only Anonymous has it, and it may only read a
+	// preview (0030 Amendment 2, V0.observe-gone).
+	HowNone How = "none"
 )
+
+// Anonymous is who a request without a session is when a front still forwards
+// it: a GET of a preview's page or file, which a sandboxed frame reads without a
+// cookie (the preview's 80-bit id is the key). Every host refuses it anywhere
+// else.
+var Anonymous = Principal{Kind: KindDevice, ID: "anonymous", How: HowNone}
+
+// IsAnonymous: p is Anonymous.
+func (p Principal) IsAnonymous() bool { return p.How == HowNone }
 
 // Header names. Fyr-Actor is read by a host on the pipe and the peer
 // listeners only; a browser-facing listener refuses it.
@@ -114,9 +123,13 @@ func Parse(h string) (Principal, error) {
 		return Principal{}, ErrActor
 	}
 	switch p.How {
-	case HowLocal, HowTailnet, HowCode, HowLink, HowLegacy:
+	case HowLocal, HowTailnet, HowCode, HowLink:
+	case HowNone:
+		if p.Kind != KindDevice || p.ID != Anonymous.ID {
+			return Principal{}, ErrActor
+		}
 	default:
-		return Principal{}, ErrActor
+		return Principal{}, ErrActor // "legacy" too: observe mode is gone
 	}
 	return p, nil
 }

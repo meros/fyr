@@ -557,7 +557,6 @@ export function createMockApi(scenario: string): Api {
     async peerState() {
       const s = JSON.parse(JSON.stringify(mockPeers)) as PeerState;
       if (q.get("config") === "changed") s.configChanged = "config changed; restart fyrd to apply"; // V0.180
-      if (q.get("oldlink") === "1") s.oldLink = { hosts: [{ name: "server", paired: false }], fronts: [{ name: "mac", paired: true, at: new Date(Date.now() - 5 * 60_000).toISOString() }] };
       return answer(() => s);
     },
     async peerAct(action, body) {
@@ -591,9 +590,6 @@ export function createMockApi(scenario: string): Api {
         if (!d) return { ok: false, error: "That code does not work (it may have ended)" };
         if (action === "deny") mockAuth.devices = mockAuth.devices.filter((x) => x !== d);
         else (d.pending = false), (d.how = "code"), delete d.code;
-      } else if (action === "mode") {
-        const m = mockAuth.modes.find((x) => x.way === body.way);
-        if (m) (m.mode = body.mode as "observe" | "enforce"), (m.hand = body.mode === "observe");
       } else if (action === "add") return { ok: true, url: "https://desk.tail1234.ts.net:7443/auth/once#k3Jd8sLq0pXn2VwTzYbHrA", svg: MOCK_QR };
       return { ok: true };
     },
@@ -906,10 +902,6 @@ const mockAuth: AuthState = {
     { id: "dev_wait", name: "Firefox on Windows", how: "code", created: iso(2), lastSeen: iso(0), pending: true, code: "K7QM2XRA", codeUntil: new Date(Date.now() + 3 * 60_000).toISOString() },
   ],
   blocked: [{ id: "node:n100.64.0.9", name: "old-phone", at: iso(60 * 24 * 3) }],
-  modes: [
-    { way: "browser", mode: "observe", hand: false, since: iso(60 * 24 * 2), refused: 0, success: { local: 4, tailnet: 2 }, ready: false, why: "1 day of clean days to go" },
-    { way: "peer", mode: "observe", hand: false, since: iso(60 * 24 * 2), refused: 0, success: null, ready: false, why: "this way in cannot enforce yet" },
-  ],
   audit: [],
 };
 // A QR-looking image for the layout test: the real one comes from the host.

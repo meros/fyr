@@ -2,7 +2,7 @@
 // beyond this host's own small things.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { removeHostAsk, requireSignInAsk } from "../src/settings/settings-asks.ts";
+import { removeHostAsk } from "../src/settings/settings-asks.ts";
 
 test("Remove a host names the host, says what ends, and its button is red and names the act", () => {
   const a = removeHostAsk("host-b");
@@ -12,12 +12,3 @@ test("Remove a host names the host, says what ends, and its button is red and na
   assert.equal(a.danger, true);
 });
 
-test("Require sign-in asks only when it would refuse someone", () => {
-  assert.equal(requireSignInAsk({ refused: 0 }), null, "nothing would be refused: the switch acts at once");
-  const a = requireSignInAsk({ refused: 3 })!;
-  assert.equal(a.title, "Require sign-in?");
-  assert.match(a.text!, /^3 requests without a session got in/);
-  assert.match(requireSignInAsk({ refused: 1 })!.text!, /^1 request without a session got in/);
-  assert.equal(a.confirm, "Require sign-in");
-  assert.equal(a.danger, undefined, "it can be turned off again");
-});

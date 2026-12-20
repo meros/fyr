@@ -145,42 +145,10 @@ func TestStateHasThreadsAndActions(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.14: over the tailnet (Tailscale Serve) the identity header
-// must be the owner's login; any other login, or none from a non-loopback
-// host, is refused.
-func TestTailnetIdentity(t *testing.T) {
-	t.Parallel()
-	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer st.Close()
-	s := &Server{Engine: engine.New(st), BuildID: "b1", OwnerLogin: "owner@example.com"}
-	hs := httptest.NewServer(s.Handler())
-	defer hs.Close()
-	ts := "host-a.example.ts.net"
-	if r := do(t, "GET", hs.URL+"/api/state", ts, map[string]string{"Tailscale-User-Login": "owner@example.com"}, ""); r.StatusCode != 200 {
-		t.Fatalf("owner over tailnet: %d", r.StatusCode)
-	}
-	if r := do(t, "GET", hs.URL+"/api/state", ts, map[string]string{"Tailscale-User-Login": "guest@example.com"}, ""); r.StatusCode != 403 {
-		t.Fatalf("other login: %d", r.StatusCode)
-	}
-	if r := do(t, "GET", hs.URL+"/api/state", ts, nil, ""); r.StatusCode != 403 {
-		t.Fatalf("no login from tailnet host: %d", r.StatusCode)
-	}
-	if r := do(t, "POST", hs.URL+"/api/command", ts, map[string]string{"Tailscale-User-Login": "owner@example.com"}, `{}`); r.StatusCode != 403 {
-		t.Fatalf("POST without X-Fyr over tailnet: %d", r.StatusCode)
-	}
-	s2 := &Server{Engine: engine.New(st), BuildID: "b1"}
-	hs2 := httptest.NewServer(s2.Handler())
-	defer hs2.Close()
-	if r := do(t, "GET", hs2.URL+"/api/state", ts, map[string]string{"Tailscale-User-Login": "owner@example.com"}, ""); r.StatusCode != 403 {
-		t.Fatalf("no owner configured must refuse tailnet: %d", r.StatusCode)
-	}
-}
-
-// review 2026-11-15 (SPEC 0.5 V0.14): the tailnet identity header does not
-// lift the Host check. A DNS-rebinding page reaches loopback with its own
-// Host and can set any header, so a header request must name a ts.net host,
-// the only Host Tailscale Serve forwards (https://<host>.ts.net).
-func TestTailnetHeaderNeedsTailnetHost(t *testing.T) {
+// V0.observe-gone (was V0.14): on a TCP listener a Tailscale identity header
+// is refused, whatever the Host: a local process or a rebinding page can set
+// it. Only Serve's socket, where tailscaled sets it, takes the owner's login.
+func TestTailnetIdentityOnlyThroughServe(t *testing.T) {
 	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
 	defer st.Close()
@@ -188,15 +156,18 @@ func TestTailnetHeaderNeedsTailnetHost(t *testing.T) {
 	hs := httptest.NewServer(s.Handler())
 	defer hs.Close()
 	owner := map[string]string{"Tailscale-User-Login": "owner@example.com", "X-Fyr": "1"}
-	for _, host := range []string{"evil.example", "evil.example:7443", "ts.net.evil.example", "evil-ts.net"} {
-		if r := do(t, "GET", hs.URL+"/api/state", host, owner, ""); r.StatusCode != 403 {
-			t.Fatalf("rebinding host %q with identity header: %d", host, r.StatusCode)
+	for _, host := range []string{"host-a.example.ts.net", "box.tail1234.ts.net:7443", "evil.example", "localhost"} {
+		if r := do(t, "GET", hs.URL+"/api/state", host, owner, ""); r.StatusCode != 400 {
+			t.Fatalf("identity header over TCP with Host %q: %d", host, r.StatusCode)
 		}
 	}
-	for _, host := range []string{"box.tail1234.ts.net", "box.tail1234.ts.net:7443", "BOX.Tail1234.TS.NET."} {
-		if r := do(t, "GET", hs.URL+"/api/state", host, owner, ""); r.StatusCode != 200 {
-			t.Fatalf("tailnet host %q: %d", host, r.StatusCode)
-		}
+	if r := do(t, "GET", hs.URL+"/api/state", "host-a.example.ts.net", nil, ""); r.StatusCode != 403 {
+		t.Fatalf("no login from a tailnet host: %d", r.StatusCode)
+	}
+	sv := httptest.NewServer(httpguard.ViaServe(s.Handler()))
+	defer sv.Close()
+	if r := do(t, "GET", sv.URL+"/api/state", "localhost", map[string]string{"Tailscale-User-Login": "guest@example.com"}, ""); r.StatusCode != 403 {
+		t.Fatalf("another login through Serve: %d", r.StatusCode)
 	}
 }
 
@@ -677,57 +648,6 @@ func TestHandoverPlan(t *testing.T) {
 	}
 }
 
-type fakePeers map[string]string
-
-func (f fakePeers) Login(_ context.Context, addr string) (string, error) {
-	if l, ok := f[addr]; ok {
-		return l, nil
-	}
-	return "", errors.New("unknown peer")
-}
-
-// SPEC 0.5 V0.51: on a host's tailnet address only peers whose Tailscale
-// identity is the owner's are served; an identity header is not trusted.
-func TestPeerGuard(t *testing.T) {
-	t.Parallel()
-	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
-	g := PeerGuard("owner@example.com", fakePeers{"100.64.0.2:5000": "owner@example.com", "100.64.0.3:5000": "other@example.com"}, ok)
-	try := func(addr, method string, hdr map[string]string) int {
-		r := httptest.NewRequest(method, "http://100.64.0.1:7778/api/state", nil)
-		r.RemoteAddr = addr
-		for k, v := range hdr {
-			r.Header.Set(k, v)
-		}
-		w := httptest.NewRecorder()
-		g.ServeHTTP(w, r)
-		return w.Code
-	}
-	if c := try("100.64.0.2:5000", "GET", nil); c != 204 {
-		t.Fatalf("owner peer: %d", c)
-	}
-	if c := try("100.64.0.3:5000", "GET", map[string]string{"Tailscale-User-Login": "owner@example.com"}); c != 403 {
-		t.Fatalf("other peer with a forged header: %d", c)
-	}
-	if c := try("100.64.0.9:5000", "GET", nil); c != 403 {
-		t.Fatalf("unknown peer: %d", c)
-	}
-	if c := try("100.64.0.2:5000", "POST", nil); c != 403 {
-		t.Fatalf("POST without X-Fyr: %d", c)
-	}
-	if c := try("100.64.0.2:5000", "POST", map[string]string{"X-Fyr": "1"}); c != 204 {
-		t.Fatalf("owner POST: %d", c)
-	}
-	if g := PeerGuard("", fakePeers{"100.64.0.2:5000": ""}, ok); g != nil {
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest("GET", "http://100.64.0.1:7778/api/state", nil)
-		r.RemoteAddr = "100.64.0.2:5000"
-		g.ServeHTTP(w, r)
-		if w.Code != 403 {
-			t.Fatalf("no owner configured: %d", w.Code)
-		}
-	}
-}
-
 // A request on Serve's socket carries tailscaled's identity header with a
 // Host that is not a ts.net name; the owner is served, any other login is not.
 func TestServeSocketNeedsNoTailnetHost(t *testing.T) {
@@ -770,13 +690,5 @@ func TestServerOwnerFnDynamic(t *testing.T) {
 	rosterOwner = "owner@example.com"
 	if r := do(t, "GET", hs.URL+"/api/state", "localhost", map[string]string{"Tailscale-User-Login": "owner@example.com"}, ""); r.StatusCode != 200 {
 		t.Fatalf("roster owner refused on Serve: %d", r.StatusCode)
-	}
-	pg := s.PeerHandler(fakePeers{"100.64.0.2:5000": "owner@example.com"})
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest("GET", "http://100.64.0.1:7778/api/state", nil)
-	r.RemoteAddr = "100.64.0.2:5000"
-	pg.ServeHTTP(w, r)
-	if w.Code != 200 {
-		t.Fatalf("PeerHandler with dynamic OwnerFn: %d", w.Code)
 	}
 }

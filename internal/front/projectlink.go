@@ -157,7 +157,7 @@ func refusal(code int, err error) (int, api.Reply) {
 // members of one link, the one a record already has or a new one. Every host
 // named must be online; at most one member per host; two links never merge.
 func (f *Front) projectLinkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		raw, _ := args["refs"].([]any)
 		if len(raw) < 2 || len(raw) > maxLinkRefs {
@@ -253,7 +253,7 @@ func (f *Front) projectLinkCommand(w http.ResponseWriter, r *http.Request, comma
 // projectUnlinkCommand runs front.projectUnlink {ref}: that record leaves its
 // link and keeps its values and its threads.
 func (f *Front) projectUnlinkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		ref, _ := args["ref"].(string)
 		f.mu.Lock()
@@ -612,7 +612,7 @@ func (f *Front) iconOf(ctx context.Context, m linkMember) ([]byte, error) {
 // anything this front has seen and written to every online member. An offline
 // member catches up when it is back.
 func (f *Front) projectSharedCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		if err := checkShared(args); err != nil {
 			return refusal(400, err)
@@ -718,7 +718,7 @@ func (f *Front) projectSharedCommand(w http.ResponseWriter, r *http.Request, com
 // the ref names gets a member on that host, made there with its folder. A
 // project not yet linked gets a link now.
 func (f *Front) projectAddCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		ref, _ := args["ref"].(string)
 		host, _ := args["host"].(string)

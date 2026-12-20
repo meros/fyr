@@ -88,22 +88,17 @@ type Store struct {
 	once    map[string]once    // by the SHA-256 of the link's token
 	saved   map[string]time.Time
 
-	// Decision 0030 slice 2: stored modes and what observe counts, the tailnet
-	// nodes the owner approved or blocked, the audit trail, and the tries
-	// against approval codes. See state.go.
-	modes       map[string]*ModeState
-	nodes       map[string]*NodeRec
-	audit       []Audit
-	wrong       []time.Time // recent wrong approval-code tries
-	asked       []time.Time // recent approval attempts and code requests, for the rate limits
-	onGone      []func(g Gone)
-	onClients   []func()
-	onAllow     []func(c ClientRef)
-	remote      func() []Remote
-	onMode      []func(way, mode string)
-	stepUp      time.Duration
-	peerGate    func() (bool, string)
-	peerLinksFn func() int
+	// Decision 0030 slice 2: the tailnet nodes the owner approved or blocked,
+	// the audit trail, and the tries against approval codes. See state.go.
+	nodes     map[string]*NodeRec
+	audit     []Audit
+	wrong     []time.Time // recent wrong approval-code tries
+	asked     []time.Time // recent approval attempts and code requests, for the rate limits
+	onGone    []func(g Gone)
+	onClients []func()
+	onAllow   []func(c ClientRef)
+	remote    func() []Remote
+	stepUp    time.Duration
 
 	enrolMu sync.Mutex        // one tailnet enrolment at a time: two requests of one page get one device
 	handed  map[string]handed // the last session made for a node and browser, in memory only
