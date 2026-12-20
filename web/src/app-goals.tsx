@@ -5,7 +5,7 @@
 import { createContext } from "preact";
 import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { useLatest, useLive } from "./latest.ts";
-import { finishPlan, goalOffer, isGoalId, type Goal, type GoalPoint, type InboxView } from "./goals.ts";
+import { finishPlan, goalOffer, isGoalId, type Goal, type GoalPoint, type GoalRule, type InboxView } from "./goals.ts";
 import type { MenuEntry } from "./menu.ts";
 import type { Thread } from "./types.ts";
 import type { useAppState } from "./app-state.tsx";
@@ -43,13 +43,17 @@ export interface GoalsShell {
   notYet(g: Goal): Promise<boolean>;
   reopen(g: Goal): Promise<boolean>;
   remove(g: Goal): Promise<boolean>;
+  /** one of the goal's rules on or off (V0.goal-rules) */
+  rule(g: Goal, rule: GoalRule, on: boolean): Promise<boolean>;
+  /** brings back a thread that a rule settled */
+  unsettle(thread: string): void;
   /** "No" to the offer: this thread is not asked about again */
   noOffer(thread: string): void;
 }
 
 const no = () => Promise.resolve(false);
 const NONE: GoalsShell = {
-  goals: [], of: new Map(), view: null, setView: () => {}, open: () => {}, make: () => {}, openThread: () => {}, away: () => false, act: () => {}, create: () => Promise.resolve(null), rename: no, addPoint: no, editPoint: no, removePoint: no, tick: no, join: no, leave: no, finish: no, notYet: no, reopen: no, remove: no, noOffer: () => {},
+  goals: [], of: new Map(), view: null, setView: () => {}, open: () => {}, make: () => {}, openThread: () => {}, away: () => false, act: () => {}, create: () => Promise.resolve(null), rename: no, addPoint: no, editPoint: no, removePoint: no, tick: no, join: no, leave: no, finish: no, notYet: no, reopen: no, remove: no, rule: no, unsettle: () => {}, noOffer: () => {},
 };
 
 export const GoalsContext = createContext<GoalsShell>(NONE);
@@ -217,6 +221,8 @@ export function useGoalActions(
     notYet: useLatest(async (g: Goal) => (await run(g, "goal.notYet")).ok),
     reopen: useLatest(async (g: Goal) => (await run(g, "goal.reopen")).ok),
     remove: useLatest(remove),
+    rule: useLatest(async (g: Goal, rule: GoalRule, on: boolean) => (await run(g, "goal.rule", { rule, on })).ok),
+    unsettle: useLatest((thread: string) => void cmds.run("thread.unsettle", [thread])),
     noOffer: useLatest((thread: string) => void cmds.run("thread.noGoalOffer", [thread])),
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the steps keep their identity (useLatest); a screen draws again when the goals or the view change

@@ -25,6 +25,8 @@ interface Rec {
   updatedAt: string;
   finishedAt?: string;
   notYet?: string;
+  rules?: Record<string, string>;
+  acts?: { thread: string; rule: string; at: string }[];
 }
 type Reply = { ok: boolean; error?: string; threadId?: string; result?: Record<string, unknown> };
 type Args = Record<string, unknown>;
@@ -37,6 +39,7 @@ function fixture(now: number): Rec[] {
   return [
     {
       id: "goal_search", title: "The map search is fast on a phone", lead: "t_w1", threads: ["t_w1", "t_w2", "t_w3", "t_ask", "t_effect", "t_s1"], removed: [], createdAt: at(2900), updatedAt: at(5),
+      rules: { settle: at(1400) }, acts: [{ thread: "t_s1", rule: "settle", at: at(41) }, { thread: "t_w3", rule: "restart", at: at(190) }],
       points: [
         pt(1, "The lasso polygon is drawn in one frame", ["t_s1"], { landed: true }),
         pt(2, "The lasso works with one finger", ["t_ask"], { by: "owner" }),
@@ -54,7 +57,7 @@ function fixture(now: number): Rec[] {
   ];
 }
 
-export function mockGoals(mode: string | null, threads: () => ThreadDTO[]) {
+export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settle: (thread: string) => void) {
   let recs = mode ? fixture(Date.now()) : [];
   let next = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -86,6 +89,7 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[]) {
     return {
       id: g.id, title: g.title, titleBy: g.titleBy, lead: g.lead, threads: g.threads, points, projectId: all.get(g.lead)?.projectId, createdAt: g.createdAt, updatedAt: g.updatedAt, finishedAt: g.finishedAt,
       done, section: waits ? "needs" : moving.length ? "working" : "seen", needs, moving: moving.length, ready, offer, unread: mine.some((t) => t.attention.state === "done"), activityAt: last,
+      rules: g.rules ?? {}, acts: (g.acts ?? []).map((a, i, acts) => ({ ...a, ...(a.rule === "settle" && acts.findIndex((x) => x.thread === a.thread) === i && all.get(a.thread)?.settledAt ? { undo: true } : {}) })),
     };
   };
   const print = (g: Rec, mine: ThreadDTO[]) => [...mine.map((t) => `${t.id}${t.rev ?? 0}`), ...g.points.map((p) => p.id + p.text)].join();
@@ -111,7 +115,7 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[]) {
     },
     /** A goal's command; null: not one, the fixture server takes it. */
     command(action: string, a: Args): Reply | null {
-      if (!action.startsWith("goal.")) return null;
+      if (!action.startsWith("goal.") && action !== "mock.act") return null;
       if (action === "goal.create") {
         const lead = threads().find((t) => t.id === a.lead);
         if (!lead) return { ok: false, error: "no such thread" };
@@ -155,7 +159,17 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[]) {
           for (const x of recs) if (x !== g) x.threads = x.threads.filter((id) => !strs(a.add).includes(id));
           g.threads = [...new Set([...g.threads, ...strs(a.add)])].filter((id) => id === g.lead || !strs(a.remove).includes(id));
           break;
+        case "goal.rule": {
+          const { [String(a.rule)]: since, ...rest } = g.rules ?? {};
+          g.rules = a.on ? { ...rest, [String(a.rule)]: since ?? iso() } : rest;
+          break;
+        }
+        case "mock.act": // the layout test's: the host did something under a rule
+          if (a.rule === "settle") settle(String(a.thread));
+          g.acts = [{ thread: String(a.thread), rule: String(a.rule), at: iso() }, ...(g.acts ?? [])];
+          break;
         case "goal.finish":
+          g.rules = {};
           g.finishedAt = iso();
           break;
         case "goal.reopen":

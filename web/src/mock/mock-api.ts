@@ -163,7 +163,7 @@ export function createMockApi(scenario: string): Api {
       }]
     : [];
   // V0.goals-client: &goals=1 gives desk goals over its fixture threads (mock-goals.ts).
-  const goals = mockGoals(q.get("goals"), () => server.state().threads);
+  const goals = mockGoals(q.get("goals"), () => server.state().threads, (id) => void server.command(newCommandId(), "thread.settle", id, { now: true }));
   const goalsNow = () => (startHosts.length ? (stampGoals(goals.list(), deskId) as unknown[]) : goals.list());
   // Decision 0031 test 8: &sameid=1 (with &hosts=2) gives desk a thread with host-b's thread's id (t_lasso): two records.
   const sameId = (ts: ThreadDTO[]): ThreadDTO[] => {

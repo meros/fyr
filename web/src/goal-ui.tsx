@@ -9,6 +9,7 @@ import { Composer, PhoneComposer } from "./composer.tsx";
 import type { ThreadCommands } from "./commands.ts";
 import { whenLabel } from "./format.ts";
 import { GoalBar } from "./goal-bar-ui.tsx";
+import { GoalActs, GoalRules } from "./goal-rules-ui.tsx";
 import { GOAL_LOOK_KEY, finishPlan, finishText, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalThreads, looksWith, type Goal, type GoalPoint } from "./goals.ts";
 import { goalNews } from "./goal-news.ts";
 import { lookWindow } from "./home.ts";
@@ -359,6 +360,8 @@ export function GoalBody({ renaming, onRenamed, ...p }: GoalPageProps & { renami
         <DoneWhen g={g} threads={threads} phone={phone} />
         <News {...p} />
         <GoalThreads g={g} threads={threads} phone={phone} />
+        <GoalRules g={g} />
+        <GoalActs g={g} threads={threads} now={now} phone={phone} />
       </div>
       {!composer ? (
         <p class="gl-n">The lead thread is not here, so the goal cannot be written to.</p>

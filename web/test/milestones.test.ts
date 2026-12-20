@@ -64,3 +64,11 @@ test("V0.thread-milestones: a milestone is never folded into the agent's work", 
   assert.equal(shown.length, 1);
   assert.equal(shown[0].kind === "item" && shown[0].role, "outcome");
 });
+
+test("V0.goal-rules-client: the thread says that a goal's rule settled or restarted it", () => {
+  const items = buildConversation([
+    ev("goal.restarted", { goal: "goal_1", title: "Fast start", message: "signal: killed" }),
+    ev("goal.settled", { goal: "goal_1", title: "Fast start", why: "answered" }),
+  ]);
+  assert.deepEqual(lines(items), ["info: Restarted once by the rule of the goal “Fast start”", "ok: Settled by the rule of the goal “Fast start”"]);
+});

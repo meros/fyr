@@ -9997,6 +9997,22 @@ section("V0.goals-client", async (h) => {
       check(edit.v === "my own words" && edit.on, `V0.goals-client ${on}: the lead's edit took the owner's words: ${JSON.stringify(edit)}`);
       await evaluate(`${button(".gp-e", "Save")}.click()`);
       await waitFor("!document.querySelector('.gp-e') && document.querySelector('.gp').textContent.includes('my own words')", { what: `the words kept as a new point on the ${on}` });
+      // V0.goal-rules-client: a switch moves by a press and sends the owner's command; what a rule did is listed, waits
+      // behind a press when it comes while the page is open, moves nothing, and a settle can be undone.
+      const sw = (rule) => `document.querySelector('[data-rule=${rule}] [role=switch]')`;
+      const rules = await evaluate("({ on: [...document.querySelectorAll('.gr [role=switch]')].map((x) => x.getAttribute('aria-checked')).join(), low: [...document.querySelectorAll('.gr label')].some((x) => x.offsetHeight < 44), text: document.querySelector('.gr').parentElement.textContent })");
+      check(rules.on === "true,false,false" && !rules.low && rules.text.includes("Always yours"), `V0.goal-rules-client ${on}: the switches: ${JSON.stringify(rules)}`);
+      await evaluate("document.querySelector('[data-rule=hold] b').click()");
+      await waitFor(`${sw("hold")}.getAttribute('aria-checked') === 'true' && window.__fyrCommands.some((c) => JSON.stringify(c).includes('goal.rule'))`, { what: `the pressed rule on the ${on}` });
+      const spot = `JSON.stringify([${sw("hold")}.getBoundingClientRect().top, document.querySelectorAll('.ga li').length])`;
+      const was = await evaluate(spot);
+      await evaluate("window.__fyrGoal('mock.act', { id: 'goal_search', thread: 't_s1', rule: 'settle' })");
+      await waitFor(`!!${button(".gs:last-child", "Show 1 new")}`, { what: `the new line's press on the ${on}` });
+      check((await evaluate(spot)) === was, `V0.goal-rules-client ${on}: a new line moved the page`);
+      await evaluate(`${button(".gs:last-child", "Show 1 new")}.click()`);
+      await waitFor(`document.querySelectorAll('.ga li').length === 3 && !!${button(".ga", "Undo")}`, { what: `the new line on the ${on}` });
+      await evaluate(`${button(".ga", "Undo")}.click()`);
+      await waitFor(`!${button(".ga", "Undo")} && document.querySelectorAll('.ga li').length === 3`, { what: `the undone settle on the ${on}` });
       // A point opens the thread behind it, and leaving the thread comes back.
       await evaluate("document.querySelector('[data-point=p2] button.gp-t').click()");
       await waitFor("location.search.includes('open=t_ask')", { what: `the thread behind a point on the ${on}` });

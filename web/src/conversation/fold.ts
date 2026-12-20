@@ -6,7 +6,7 @@ import type { HostId } from "../hostid.ts";
 import { actionEventLine, changeEventLine } from "../offers.ts";
 import type { Failure, FyrEvent, FyrEventBlock, KnownFyrEvent, Reads } from "../types.ts";
 import { taskEventText } from "../tasks.ts";
-import { changeOf, choices, fact, mergeAsked, mergeResult, type Milestone } from "../milestones.ts";
+import { changeOf, choices, fact, goalActed, mergeAsked, mergeResult, type Milestone } from "../milestones.ts";
 import { toldLine } from "../undeclared.ts";
 import { previewCard, type PreviewCard } from "../previews.ts";
 import type { ContentUrls } from "../attach.ts";
@@ -120,6 +120,8 @@ const KNOWN_EVENT_TYPES = new Set<string>([
   "tool.refused",
   "agent.unresponsive",
   "agent.restarted",
+  "goal.settled",
+  "goal.restarted",
   "session.gone",
   "change",
   "run.requested",
@@ -448,6 +450,10 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           pushItem({ kind: "effect", key, action: "restarted", ok: true, text, line: tasks.length ? `Agent restarted; ended ${tasks.join(", ")}` : "Agent restarted" });
           break;
         }
+        case "goal.settled":
+        case "goal.restarted":
+          pushItem({ kind: "milestone", key, ...goalActed(e.type, e.data) });
+          break;
         case "session.gone": {
           // V0.session-gone: the CLI no longer had the session; Fyr started a fresh one that reads the conversation.
           const path = str(e.data?.path);
