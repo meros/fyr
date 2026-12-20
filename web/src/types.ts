@@ -270,6 +270,8 @@ export interface ThreadDTO {
   quietUntil?: string;
   /** the thread whose agent started this one (V0.22) */
   parent?: string | null;
+  /** V0.goals-record: the owner said No to making a goal of this thread */
+  noGoalOffer?: boolean;
   /** The checkout branch, read after each run; empty when not a git checkout. */
   branch?: string | null;
   tasks?: TaskDTO[] | null;
@@ -325,6 +327,8 @@ export interface Thread extends ThreadDTO {
   outbox: { id: string; state: string }[];
   conduct: { reads?: Reads };
   unavailable: Record<string, string>;
+  /** V0.goals-client: set on the row that stands in for a goal, and on no real thread (goals.ts `goalRow`) */
+  goal?: import("./goals.ts").Goal;
 }
 
 export interface ActionInfo {
@@ -581,6 +585,8 @@ export interface StateDTO {
   stall?: unknown;
   /** V0.merge-train: a host's merge trains */
   trains?: unknown;
+  /** V0.goals-record: the host's goals; absent without one */
+  goals?: unknown;
   /** Decision 0047, V0.project-groups: replicated project groups */
   projectGroups?: ProjectGroup[];
   /** Decision 0047, V0.project-groups: this host's host-local group provider policies keyed by group id */

@@ -30,6 +30,9 @@ import { QuotaList } from "./quota-ui.tsx";
 import { profilesOf, threadProvider, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { ProjectPicker } from "./project-picker.tsx";
 import { liveTrain, trainMark } from "./train.ts";
+import { goalMenu, useGoals } from "./app-goals.tsx";
+import { goalDoneText } from "./goals.ts";
+import { GoalPicker } from "./goal-ui.tsx";
 
 // ---- sheets ----
 
@@ -87,6 +90,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
   const close = p.nav.back;
   const { sheet, t } = p;
   const ids = sheet.ids ?? [];
+  const goals = useGoals();
   // Wait for history.go(-1) / back-layer popstate to settle before running follow-up actions,
   // avoiding a zero-delay timer race with asynchronous popstate delivery.
   const after = (fn: () => void) => () => {
@@ -167,7 +171,33 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
       </MSheet>
     );
   }
+  // V0.goals-client: a goal's row, held: what the desktop's right-click on it offers.
+  const g = !t && sheet.kind === "actions" ? goals.goals.find((x) => x.id === ids[0]) : undefined;
+  if (g) {
+    const [first, last] = [goalMenu(g, "row").filter((a) => a.id !== "delete"), goalMenu(g, "row").filter((a) => a.id === "delete")];
+    return (
+      <MSheet onClose={close} label={g.title}>
+        <div class="m-shh ell">{g.title}</div>
+        <div class="dsub ell">{[goalDoneText(g), g.threads.length === 1 ? "1 thread" : `${g.threads.length} threads`].join(" · ")}</div>
+        {[first, last].map((list, k) => (
+          <div key={list[0].id} class={`m-mig${k ? " rule" : ""}`} role="group">
+            {list.map((a) => (
+              <Item key={a.id} label={a.label} sub={a.hint} icon={a.id === "open" ? I.right : a.id === "delete" ? I.close : <StateIcon state="settled" size={16} />} onClick={a.id === "open" ? goScreen({ screen: { name: "goal", id: g.id }, sheet: null }) : after(() => goals.act(a.id, g))} />
+            ))}
+          </div>
+        ))}
+      </MSheet>
+    );
+  }
   if (!t) return null;
+  if (sheet.kind === "goal") {
+    return (
+      <MSheet onClose={close} label="Goal">
+        <div class="m-shh">{((x) => (x && !x.finishedAt ? "Add threads" : "Make it a goal"))(goals.of.get(t.id))}</div>
+        <GoalPicker phone lead={t} threads={p.store.threads} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />
+      </MSheet>
+    );
+  }
   if (sheet.kind === "actions" || sheet.kind === "thread-menu") {
     const peek = sheet.kind === "actions";
     const d = currentDecision(t);
@@ -183,7 +213,13 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
           () => p.commands.showError("Could not copy"),
         ),
       select: (id) => (p.list.setSelecting(true), p.list.setPicked(new Set([id]))),
-      own: { settle: (id) => p.actions.settle([id]), settleWhenDone: p.actions.settleWhenDone, archive: (id) => p.actions.archive([id]), markUnseen: p.actions.markUnseen, regenTitle: (id) => void p.commands.regenerateTitle(id) },
+      own: { settle: (id) => p.actions.settle([id]), settleWhenDone: p.actions.settleWhenDone, archive: (id) => p.actions.archive([id]), markUnseen: p.actions.markUnseen, regenTitle: (id) => void p.commands.regenerateTitle(id),
+        openGoal: (id) => goals.open(goals.of.get(id)?.id ?? ""),
+        leaveGoal: (id) => {
+          const at = goals.of.get(id);
+          if (at) void goals.leave(at, id);
+        },
+      },
     };
     const pick = (a: ThreadAction) => (a.kind === "sheet" || a.kind === "navigate" ? () => runAction(a, t.id, handlers) : after(() => runAction(a, t.id, handlers, location.origin)));
     // The phone's own look of an entry: an icon, and at the right what a swipe or tap does (touch only) or the project.
@@ -253,7 +289,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         {/* V0.dialogs-review: the one order and the groups of the action list (actions.ts), a rule between groups,
             as the desktop's two menus draw a line; Archive is last. */}
         {actionGroups(
-          actionsFor("phone", t, peek ? "row" : "thread").map((item) =>
+          actionsFor("phone", t, peek ? "row" : "thread", goals.of.get(t.id)).map((item) =>
             item.id === "markUnseen" && isCommandBusy(busyKeys, "thread.markUnseen", t.id) ? { ...item, disabled: "Marking unseen…" } : item,
           ),
         ).map((g, k) => (

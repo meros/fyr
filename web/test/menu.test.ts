@@ -9,7 +9,7 @@ const labels = (m: MenuEntry[]) => m.map((x) => ("sep" in x ? "—" : x.label));
 test("a thread row gets the thread's actions in a fixed order", () => {
   const t = thread("t1", "seen", "seen");
   // V0.dialogs-review round 2 (12): Archive is last, in a group of its own (it stood between Mark unseen and Project…).
-  assert.deepEqual(labels(threadMenu(t)), ["Open", "—", "Pin", "Settle", "Settle when done", "Snooze…", "Mark unseen", "—", "Project…", "Turn on live view", "Hand over…", "Regenerate title", "—", "Copy link", "—", "Archive"]); // V0.37 adds the live view, V0.45 the handover, V0.108 the title
+  assert.deepEqual(labels(threadMenu(t)), ["Open", "—", "Pin", "Settle", "Settle when done", "Snooze…", "Mark unseen", "—", "Project…", "Turn on live view", "Make it a goal…", "Hand over…", "Regenerate title", "—", "Copy link", "—", "Archive"]); // V0.37 adds the live view, V0.45 the handover, V0.108 the title
   // The keys shown are the ones the open menu acts on.
   const keys = threadMenu(t).flatMap((e) => ("sep" in e || !e.key ? [] : [e.key]));
   assert.deepEqual(keys, ["e", "s", "u", "p", "#"]);

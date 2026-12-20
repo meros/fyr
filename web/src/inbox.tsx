@@ -14,6 +14,7 @@ import { useApi } from "./api-context.ts";
 import type { Api } from "./api/contract.ts";
 import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
+import { InboxViewSwitch } from "./goal-bar-ui.tsx";
 import { type Guest, type GuestWhy } from "./selection.ts";
 import { SECTIONS, connLabel, connWords, type Conn, type SectionKey, type Sections } from "./store.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
@@ -245,6 +246,7 @@ export function Inbox(p: InboxProps) {
           </IconButton>
         }
       />
+      <InboxViewSwitch />
       {p.quietHits > 0 && <QuietGate now={p.now} what="search" />}
       <div class={`list${p.picked.size ? " picking" : ""}`} role="listbox" aria-label="Threads" onClick={(e) => e.target === e.currentTarget && p.onBackground?.()}>
         {p.setup}

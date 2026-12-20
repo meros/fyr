@@ -3,7 +3,7 @@
 // objects.
 
 import { useRef } from "preact/hooks";
-import { backTarget, leavesThread, urlFor, type Nav } from "./nav.ts";
+import { backTarget, goalScreen, leavesThread, urlFor, type Nav } from "./nav.ts";
 import { navTransition } from "./native.ts";
 import type { useAppState } from "./app-state.tsx";
 import { layers } from "./back-layer.ts";
@@ -21,8 +21,9 @@ export function useNavHistory(c: Pick<ReturnType<typeof useAppState>, "threadsRe
   // ---- phone navigation ----
   const navRef = useRef(nav);
   navRef.current = nav;
-  const navGo = (n: Nav) =>
+  const navGo = (to: Nav) =>
     settled(() => {
+      const n = goalScreen(to);
       history.pushState(n, "", urlFor(n, location.search));
       const at = navRef.current;
       // A sheet opens over the screen; only a new screen slides (V0.32).
@@ -39,8 +40,9 @@ export function useNavHistory(c: Pick<ReturnType<typeof useAppState>, "threadsRe
     reopenRef.current = s.id;
     navBack();
   };
-  const navReplace = (n: Nav) =>
+  const navReplace = (to: Nav) =>
     settled(() => {
+      const n = goalScreen(to);
       history.replaceState(n, "", urlFor(n, location.search));
       setNav(n);
     });

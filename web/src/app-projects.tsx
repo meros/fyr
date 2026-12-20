@@ -202,6 +202,7 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     [store.projects, projectFilter, dirOpenThread, dirOpenProject, dirPickProject, fullStore.projectGroups, fullStore.groupProvidersByHost],
   );
 
+  const goalsRef = useLive(store.goals);
   const create = async (a: NewThreadArgs): Promise<string | null> => {
     // V0.42: no cwd starts in the project's folder, or in a fresh scratch folder; the host files the project.
     const args: Record<string, unknown> = { text: a.text, profile: a.profile, model: a.model };
@@ -210,6 +211,7 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     if (a.attachments?.length) args.attachments = a.attachments;
     if (a.title) args.title = a.title;
     if (a.view) args.view = true;
+    if (a.goal) args.goal = true;
     if (a.effort) args.effort = a.effort;
     // V0.132: the host the form names (slice 2b: it always names one, else nothing starts); else the project's.
     const on = a.host ?? (a.projectId ? recordOf(store.projects, a.projectId)?.hostId : undefined);
@@ -235,9 +237,11 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
             ? navRef.current.screen.name === "new" && navRef.current.sheet === null
             : curThreadId === startThreadId && (!top || top.kind === "new"));
         if (!moveOnAfterAnswer({ stillOpen, keyAfter: lastKeyAt() > at })) return;
-        if (threadsRef.current[id] || n > 20) {
-          if (phoneRef.current) navReplaceRef.current({ screen: { name: "thread", id }, sheet: null });
-          else openThreadRef.current(id);
+        // V0.goals-client: a goal opens on its own page; its frame may come after the thread's.
+        const goal = a.goal ? goalsRef.current.find((g) => g.lead === id)?.id : undefined;
+        if ((threadsRef.current[id] && (!a.goal || goal)) || n > 20) {
+          if (phoneRef.current) navReplaceRef.current({ screen: { name: "thread", id: goal ?? id }, sheet: null });
+          else openThreadRef.current(goal ?? id);
           return;
         }
         const t = setTimeout(() => {

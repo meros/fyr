@@ -10,6 +10,7 @@ import type { Thread } from "./types.ts";
  *  re-rendering across ticks unless their visible age, snooze, wake, working duration, or active load timer changed. */
 export function rowClockEqual(t: Thread, density: "needs" | "compact", prevNow: number, nextNow: number, hasTimedLoad = false): boolean {
   if (prevNow === nextNow) return true;
+  if (t.goal) return relTime(t.activityAt ?? t.updatedAt, prevNow) === relTime(t.activityAt ?? t.updatedAt, nextNow);
   if (hasTimedLoad) return false;
   if (t.wakes?.length) {
     const a = wakeChip(t, prevNow);

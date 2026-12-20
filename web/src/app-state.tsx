@@ -45,8 +45,10 @@ import { HOME_ROUTE, parseRoute, type AppRoute } from "./route.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
 import { PHONE_UNDO_MS } from "./mobile.ts";
 import { threadOpened } from "./flush-pace.ts";
+import { INBOX_VIEW_KEY, decodeInboxView, foldGoals, goalAskRows, goalRow, goalsByThread, openGoals, searchGoals, type Goal, type InboxView } from "./goals.ts";
 
 const EMPTY_THREADS: Thread[] = [];
+const NO_ROWS: Record<string, Thread> = {};
 
 export function useAppState() {
   // #41: every component reaches the host through ApiContext; a test can provide a fake Api.
@@ -82,8 +84,8 @@ export function useAppState() {
   const lastSettingsAtRef = useRef<PageRef>(route.kind === "settings" ? route.at : { page: "providers" });
   if (route.kind === "settings") lastSettingsAtRef.current = route.at;
   // V0.109: the list keeps no cursor of its own. The marked row is the open thread; with nothing open, the last one.
-  const [lastOpen, setLastOpen] = useState<string | null>(() => (route.kind === "thread" ? route.id : null));
-  const sel = markedRow(route.kind === "thread" ? route.id : null, lastOpen);
+  const [lastOpen, setLastOpen] = useState<string | null>(() => (route.kind === "thread" || route.kind === "goal" ? route.id : null));
+  const marked = markedRow(route.kind === "thread" || route.kind === "goal" ? route.id : null, lastOpen);
   const [zone, setZone] = useState<Zone>(() => (route.kind === "thread" ? "thread" : "list"));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   // Decision 0049 (Pillar 2.2): single modal stack for `new`, `snooze`, `picker`, `handover`, `folderPicker`, `confirm`, `merge`.
@@ -117,9 +119,28 @@ export function useAppState() {
   // U8: Undo of a settle or archive that left the open thread on a phone reopens it.
   const reopenRef = useRef<string | null>(null);
   const navGoRef = useRef<(n: Nav) => void>(() => {});
+  // V0.goals-client: Goals or All threads, kept per device; it counts only while there is an open goal.
+  const [inboxPref, setInboxPref] = useState<InboxView>(() => decodeInboxView(storedGet(INBOX_VIEW_KEY)));
+  const setInboxView = (v: InboxView) => {
+    markListFilter();
+    setInboxPref(v);
+    storedSet(INBOX_VIEW_KEY, v === "goals" ? null : v);
+  };
+  const goalOf = useMemo(() => goalsByThread(store.goals), [store.goals]);
+  // A goal whose threads all went with an archived project is put away with them (V0.project-archive).
+  const goalsOpen = useMemo(
+    () =>
+      openGoals(store.goals).filter((g) => {
+        const held = g.threads.flatMap((id) => store.threads[id] ?? []);
+        return !held.length || held.some((t) => !t.shelvedAt);
+      }),
+    [store.goals, store.threads],
+  );
+  const inboxView: InboxView | null = goalsOpen.length ? inboxPref : null;
+  const foldOn = inboxView === "goals";
   // V0.207: the row the owner just marked seen or unseen goes where that puts it: it no longer keeps its place.
   const [freed, setFreed] = useState<string | null>(null);
-  useEffect(() => setFreed(null), [sel]);
+  useEffect(() => setFreed(null), [marked]);
   const cmds = useThreadCommands({
     onRun: (action, ids) => {
       if ((action === "thread.markSeen" || action === "thread.markUnseen") && ids.length === 1) setFreed(ids[0]);
@@ -135,6 +156,8 @@ export function useAppState() {
   const { toast } = cmds;
   // V0.round: the open thread when it was opened from the round; leaving it goes back to the round.
   const roundFromRef = useRef<string | null>(null);
+  /** V0.goals-client: the open thread was opened from this goal's page; leaving it goes back there. */
+  const goalFromRef = useRef<{ thread: string; goal: string } | null>(null);
   const [nav, setNav] = useState<Nav>(() => initialEntries(location.search).at(-1)!);
   const [selecting, setSelecting] = useState(false);
   // PWA (SPEC V0.15): push bell, install prompt, and a thread to open from a notification tap.
@@ -192,6 +215,23 @@ export function useAppState() {
     const t = setTimeout(() => setHoldClock((n) => n + 1), Math.max(0, steady.next - Date.now()) + 50);
     return () => clearTimeout(t);
   }, [steady.next]);
+  // V0.goals-client: the goals' rows, held in Moving for the same few seconds.
+  const goalHoldRef = useRef<{ holds: Record<string, FinishHold>; last: Record<string, Thread> | null }>({ holds: {}, last: null });
+  /* eslint-disable react-hooks/exhaustive-deps -- as above: holdClock re-evaluates the holds */
+  const steadyGoals = useMemo(() => {
+    if (!goalsOpen.length) return { threads: NO_ROWS, next: null };
+    const live = Object.fromEntries(goalsOpen.map((g) => [g.id, goalRow(g, steady.threads)]));
+    const r = steadyThreads(goalHoldRef.current.holds, goalHoldRef.current.last, live, Date.now());
+    goalHoldRef.current = { holds: r.holds, last: live };
+    return r;
+  }, [goalsOpen, steady.threads, holdClock]);
+  /* eslint-enable react-hooks/exhaustive-deps */
+  useEffect(() => {
+    if (steadyGoals.next === null) return;
+    const t = setTimeout(() => setHoldClock((n) => n + 1), Math.max(0, steadyGoals.next - Date.now()) + 50);
+    return () => clearTimeout(t);
+  }, [steadyGoals.next]);
+  const goalRows = steadyGoals.threads;
   // V0.project-archive: a thread shelved with its archived project is out of the inbox, its counts and search.
   const listThreads = useMemo(() => inboxThreads(steady.threads, fullStore.projects), [steady.threads, fullStore.projects]);
   // V0.134: host AND project.
@@ -215,7 +255,7 @@ export function useAppState() {
     for (const id in filtered) if (!searchable[id] && matchesQuery(filtered[id], q)) n++;
     return n;
   }, [filtered, searchable, query]);
-  const shown = useMemo(() => {
+  const found = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return searchable;
     const out: Record<string, Thread> = {};
@@ -225,14 +265,33 @@ export function useAppState() {
     }
     return out;
   }, [searchable, query]);
+  /** V0.goals-client: the list in Goals has each goal's row in place of its threads; in All threads, and without a
+   *  goal, it is the threads as they are. */
+  const shown = useMemo(() => {
+    if (!foldOn) return found;
+    const q = query.trim();
+    const row = (g: Goal) => goalRows[g.id];
+    return q ? searchGoals(found, goalsOpen, searchable, listThreads, q, row) : foldGoals(searchable, goalsOpen, listThreads, row);
+  }, [foldOn, found, query, goalsOpen, searchable, listThreads, goalRows]);
   const queue = useSlotQueue(); // V0.137
   // V0.queue-in-moving: the queued threads are in Moving; a new Set only when who is queued changes, not on each poll
   const queuedKey = [...queuedIds(queue)].sort().join(" ");
   const queued = useMemo(() => new Set(queuedKey ? queuedKey.split(" ") : []), [queuedKey]);
   const arrivalsRef = useRef<Record<string, Arrival>>({});
   // eslint-disable-next-line react-hooks/exhaustive-deps -- arrivals advance only when the listed threads or the queued ones change
-  const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, listThreads, Date.now() + store.clockOffset, queued)), [listThreads, queued]);
+  const arrivals = useMemo(() => (arrivalsRef.current = trackArrivals(arrivalsRef.current, goalsOpen.length ? { ...listThreads, ...goalRows } : listThreads, Date.now() + store.clockOffset, queued)), [listThreads, goalRows, queued]);
   const sec = useMemo(() => sections(shown, queue, arrivals), [shown, queue, arrivals]);
+  /** V0.goals-client: what a goal itself asks (Finish, a check), where the filters let the goal through. */
+  const askRows = useMemo(() => {
+    if (!goalsOpen.length) return EMPTY_THREADS;
+    const inView = foldGoals(searchable, goalsOpen, listThreads);
+    return goalAskRows(goalsOpen.filter((g) => inView[g.id]));
+  }, [goalsOpen, searchable, listThreads]);
+  /** The threads in their sections, for what asks about threads and not rows: the status screen, the round, n/N. */
+  const secThreads = useMemo(() => {
+    if (shown === found && !askRows.length) return sec;
+    return sections(askRows.length && !query.trim() ? { ...found, ...Object.fromEntries(askRows.map((t) => [t.id, t])) } : found, queue, arrivals);
+  }, [shown, found, sec, askRows, query, queue, arrivals]);
   // V0.134, V0.169: the host and project filters, shared by Inbox and ChangesBoard on both fronts.
   /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */
   const filterView = useMemo<FilterView>(() => {
@@ -273,8 +332,15 @@ export function useAppState() {
   useEffect(() => setArrival((a) => arrivalOnOpen(a, wantId)), [wantId]);
   const arrivedHere = arrival && arrival.to === wantId ? arrival : null;
   // V0.192: the current thread punches through what hides it.
-  const current = sel ? listThreads[sel] : undefined;
-  const hidden = phone ? null : hiddenWhy(current, { shown, filtered, query, allowed: !!current && (gate.admitted === current.id || !!reachable({ [current.id]: current }, Date.now() + store.clockOffset)[current.id]) });
+  // V0.goals-client: in Goals the mark of an open thread is its goal's row, unless a search shows the thread itself.
+  const behind = foldOn && marked && !shown[marked] ? goalOf.get(marked) : undefined;
+  const sel = behind && !behind.finishedAt ? behind.id : marked;
+  const current = sel ? (listThreads[sel] ?? (foldOn ? goalRows[sel] : undefined)) : undefined;
+  const reach = (t: Thread): boolean => {
+    const now = Date.now() + store.clockOffset;
+    return t.goal ? t.goal.threads.some((id) => listThreads[id] && reachable({ [id]: listThreads[id] }, now)[id]) : !!reachable({ [t.id]: t }, now)[t.id];
+  };
+  const hidden = phone ? null : hiddenWhy(current, { shown, filtered: current?.goal ? foldGoals(filtered, [current.goal], listThreads) : filtered, query, allowed: !!current && (gate.admitted === marked || reach(current)) });
   const listed = useMemo(() => (hidden && current ? { ...shown, [current.id]: current } : shown), [shown, hidden, current]);
   const rows = useMemo(() => (listed === shown ? sec : sections(listed, queue, arrivals)), [listed, shown, sec, queue, arrivals]);
   const placeRef = useRef<RowPlace | null>(null);
@@ -310,6 +376,12 @@ export function useAppState() {
     lastSettingsAtRef,
     setLastOpen,
     sel,
+    selRow: current,
+    goalOf,
+    inboxView,
+    setInboxView,
+    askRows,
+    secThreads,
     zone,
     setZone,
     picked,
@@ -384,5 +456,6 @@ export function useAppState() {
     openThreadId,
     viewThread,
     roundFromRef,
+    goalFromRef,
   };
 }

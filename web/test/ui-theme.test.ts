@@ -514,7 +514,7 @@ test("CSS cascade layers, view-transition scoping, press motion, select chevron,
   // 1. Explicit @layer declaration & every @import assigned to a layer.
   assert.match(appCss, /@layer\s+tokens,\s*reset,\s*layout,\s*components,\s*phone,\s*polish,\s*skins,\s*utilities;/);
   const imports = [...appCss.matchAll(/@import\s+[^;]+;/g)].map((m) => m[0]);
-  assert.equal(imports.length, 17, "all 17 stylesheets are imported");
+  assert.equal(imports.length, 18, "all 18 stylesheets are imported");
   for (const imp of imports) assert.match(imp, /layer\((tokens|reset|layout|components|phone|polish|skins|utilities)\);$/, `layered import: ${imp}`);
 
   // 2. Phone data-nav slide transitions are not clobbered by refresh.css.

@@ -3,6 +3,7 @@
 
 import { currentDecision } from "./decode.ts";
 import { briefView } from "./decision.ts";
+import { goalAsk, type Goal } from "./goals.ts";
 import { homeNeeds } from "./home.ts";
 import { rowNeed } from "./offers.ts";
 import { dockRun } from "./runcard.ts";
@@ -12,11 +13,14 @@ import { decisionGitHubMerge } from "./workflow-scope.ts";
 
 /** What a card asks for. A new kind is one reader here and one body in round-ui.tsx. "merges" has no reader: it is
  *  several merge decisions on one card (V0.round-merges). */
-export type RoundKind = "merges" | "decision" | "failed" | "run" | "merge" | "settle" | "blocked";
+export type RoundKind = "finish" | "check" | "merges" | "decision" | "failed" | "run" | "merge" | "settle" | "blocked";
 
 /** In the host's order (SPEC 6.2a): the first that has something is the thread's card. Each gives the id of the record
  *  behind the card, so another question, or another head, is another card; null: not this kind. */
 const READERS: readonly [RoundKind, (t: Thread) => string | null][] = [
+  // V0.goals-client: what a goal asks itself (goals.ts goalAskRows): to finish it, or a check only the owner can tell.
+  ["finish", (t) => (t.goal && goalAsk(t.goal)?.kind === "finish" ? "" : null)],
+  ["check", (t) => (t.goal ? (goalAsk(t.goal)?.point?.id ?? null) : null)],
   ["decision", (t) => (t.attention.state === "asking" ? (currentDecision(t)?.id ?? null) : null)],
   ["failed", (t) => (t.attention.state === "failed" ? (t.failure?.at ?? "") : null)],
   ["run", (t) => (t.attention.word === "Run" ? (dockRun(t)?.o.id ?? null) : null)],
@@ -46,16 +50,25 @@ export function roundCard(t: Thread): RoundCard | null {
   return null;
 }
 
-/** What a round keeps together, so one context loads once: the project. Goals take its place here. */
-export function roundGroup(t: Thread): string {
-  return t.projectId || t.project || "";
+/** The goal each thread is in. */
+export type GoalOf = ReadonlyMap<string, Goal>;
+const NO_GOALS: GoalOf = new Map();
+
+/** What a round keeps together, so one context loads once: the open goal (V0.goals-client), else the project. */
+export function roundGroup(t: Thread, goalOf: GoalOf = NO_GOALS): string {
+  const g = t.goal ?? goalOf.get(t.id);
+  return g && !g.finishedAt ? g.id : t.projectId || t.project || "";
 }
 
+/** V0.goals-client: while a goal offers Finish, that card stands for its threads' settle offers; after Not yet they come. */
+export const finishCovers = (t: Thread, goalOf: GoalOf = NO_GOALS): boolean => !t.goal && !!goalOf.get(t.id)?.offer && roundCard(t)?.kind === "settle";
+
 /** What a round asks, in its order: the groups as they first appear in Your move, Your move's order inside each. */
-export function roundOrder(threads: Thread[]): Thread[] {
+export function roundOrder(threads: Thread[], goalOf?: GoalOf): Thread[] {
   const groups = new Map<string, Thread[]>();
   for (const t of homeNeeds(threads)) {
-    const g = roundGroup(t);
+    if (finishCovers(t, goalOf)) continue;
+    const g = roundGroup(t, goalOf);
     const list = groups.get(g);
     if (list) list.push(t);
     else groups.set(g, [t]);
@@ -114,8 +127,8 @@ function nextAt(items: RoundItem[], from: number, not?: ReadonlySet<string>): st
 
 /** V0.round-merges: the low-risk merges of one project (and one group) on one card, where the first of them was. Only a
  *  round's start does this: an arrival never joins a card. */
-function withBatches(threads: Thread[]): RoundItem[] {
-  const name = (t: Thread) => JSON.stringify([roundGroup(t), t.projectId || t.project || ""]);
+function withBatches(threads: Thread[], goalOf?: GoalOf): RoundItem[] {
+  const name = (t: Thread) => JSON.stringify([roundGroup(t, goalOf), t.projectId || t.project || ""]);
   const sets = new Map<string, Thread[]>();
   for (const t of threads.filter(mergesTogether)) sets.set(name(t), [...(sets.get(name(t)) ?? []), t]);
   const placed = new Set<string>();
@@ -129,8 +142,8 @@ function withBatches(threads: Thread[]): RoundItem[] {
   });
 }
 
-export function startRound(threads: Thread[]): Round {
-  const items = withBatches(roundOrder(threads));
+export function startRound(threads: Thread[], goalOf?: GoalOf): Round {
+  const items = withBatches(roundOrder(threads, goalOf), goalOf);
   return { items, at: items[0]?.key ?? null, sent: [] };
 }
 
@@ -159,7 +172,7 @@ function finish(r: Round, key: string, away?: boolean): Round {
  * goes last. One that is gone is done; the one in view then stays in view unless the owner's own answer took it
  * (`inView`: the owner is looking at it). The same round when nothing changed.
  */
-export function syncRound(r: Round, present: ReadonlySet<string>, arrivals: Thread[], inView: boolean): Round {
+export function syncRound(r: Round, present: ReadonlySet<string>, arrivals: Thread[], inView: boolean, goalOf?: GoalOf): Round {
   let out = r;
   const shown = new Set([r.at, ...roundBatch(r).map((i) => i.key)]);
   for (const i of r.items) {
@@ -169,7 +182,7 @@ export function syncRound(r: Round, present: ReadonlySet<string>, arrivals: Thre
   }
   const back = new Set(out.items.filter((i) => i.away && present.has(i.key)).map((i) => i.key));
   const known = new Set(out.items.map((i) => i.key));
-  const add = roundOrder(arrivals)
+  const add = roundOrder(arrivals, goalOf)
     .flatMap(item)
     .filter((i) => !known.has(i.key) || back.has(i.key));
   if (!add.length) return out;
