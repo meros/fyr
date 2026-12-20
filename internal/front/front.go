@@ -207,7 +207,8 @@ type link struct {
 
 	raw      map[string]*threadDoc // the host's thread DTOs, host revs (V0.front-raw-threads)
 	projects []map[string]any
-	env      map[string]any // the rest of the host's state: actions, profiles, deploy, user, host
+	env      map[string]any  // the rest of the host's state: actions, profiles, deploy, user, host
+	goals    []core.GoalView // env["goals"], read for the pushes (V0.goal-rules)
 	// reported is the name the host reports (env["host"]), kept apart so
 	// name() needs no lock: the proxy's error handler calls it (#40).
 	reported atomic.Pointer[string]
@@ -486,6 +487,7 @@ func (l *link) name() string {
 // setEnv replaces the host's state; the caller holds f.mu.
 func (l *link) setEnv(env map[string]any) {
 	l.env = env
+	l.goals = goalsOf(env["goals"])
 	s, _ := env["host"].(string)
 	l.reported.Store(&s)
 }

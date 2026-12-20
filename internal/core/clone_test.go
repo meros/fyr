@@ -72,6 +72,8 @@ func fullTestThread() *Thread {
 			FallbackVisited:   []string{"acct-a"},
 			OverloadRetries:   2,
 			OverloadRetriedAt: testTimePtr(13),
+			GoalRestarted:     true,
+			MessageLostAt:     testTimePtr(14),
 			RunEnds:           4,
 			RunEndedAt:        testTimePtr(14),
 			Stopped:           true,
@@ -130,6 +132,7 @@ func fullTestThread() *Thread {
 		NotYet:      map[string]string{"https://example.com/acme/app/pull/1": "deadbeef"},
 		SplitNudged: true,
 		NoGoalOffer: true,
+		GoalActs:    []GoalAct{{Goal: "goal_1", Rule: GoalRuleSettle, At: *testTimePtr(15)}},
 		Changes: []Change{{
 			ID:         "c_1",
 			Key:        "app:feat",

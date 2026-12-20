@@ -395,6 +395,9 @@ type Env struct {
 	// them (Filed), so the rules and the invariants see where it lands. nil
 	// leaves the filing as it is (a reduce without the host, in tests).
 	Projects map[string]*Project
+	// Goal is the open goal the thread is in, or nil (V0.goal-rules): read,
+	// never changed.
+	Goal *Goal
 }
 
 // file files t among env's projects.

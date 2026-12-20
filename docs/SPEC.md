@@ -982,7 +982,7 @@ The tokens each agent and each of Fyr's own calls use, kept per host in an appen
 
 A level above threads (V0.goals-record): work spread over many threads is one thing to follow and one thing to finish. A goal is a record of the host its threads live on and may span projects; it shows its lead's project. It is not a thread's `parent`, a change's `group` or a project group (3.15).
 
-`Goal = {id, title, titleBy?, lead, threads[], points[], removed[], createdAt, updatedAt, finishedAt?, notYet?}`; `point = {id, text, by, check?, tickedAt?, changes: [{thread, change, landedAt?, off?}], threads[]}`.
+`Goal = {id, title, titleBy?, lead, threads[], points[], removed[], createdAt, updatedAt, finishedAt?, notYet?, rules: {settle?, restart?, hold?}}`; `point = {id, text, by, check?, tickedAt?, changes: [{thread, change, landedAt?, off?}], threads[]}`.
 
 - **Members.** `threads` in the order they joined; `lead` is one of them. A thread is in at most one goal that is not finished: joining one leaves the other, and a lead that leaves hands over to the next member; a goal is never left without a thread. A finished goal groups nothing. A thread's view, tools and attention are the same in a goal as outside one, but for the `goal` tool and the line about its goal in its prompt.
 - **How it starts.** `thread.create` with `goal` makes the goal and its lead at once, before the agent starts; `goal.create` makes one of threads the owner chose. A thread started with `thread_new` by a member joins its goal, unless the agent says `separate: true`. Nothing else joins a goal by itself, and lineage (`parent`) alone never makes or fills one.
@@ -996,6 +996,14 @@ A level above threads (V0.goals-record): work spread over many threads is one th
 - **The goal's one row** (`GoalView`, the DTO): `section` is `needs` when a member or a check waits for the owner or the goal can be finished, `working` when a member moves, else `seen`; `needs` counts the members by the owner's move (`answer`, `merge`, `run`, `allow`, `unblock`, `settle`) and the waiting checks (`check`); `moving`, `done`, `unread`, `activityAt`.
 - **Finishing.** `ready`: every point is done and no member works, waits for the owner (an offer to settle aside) or has an open pull request. `offer` is `ready` until the owner says Not yet; then it comes back only after a point, a member or a member's activity changed. Only the owner finishes a goal, at any time. Finishing stamps the record; it settles no thread by itself.
 - **Deleting** a goal removes the record and touches no thread.
+
+**Rules per goal (V0.goal-rules).** What Fyr may do alone for the goal's threads: switches, each off until the owner turns it on (`goal.rule`; `rules` holds since when each is on). Only the owner sets one (5.2); no agent tool writes, offers or suggests one. A rule covers what happens after it is turned on, never what already waits. It ends with the switch, when the goal is finished or deleted, and for a thread that leaves the goal; a reopened goal starts with none. If Fyr cannot tell, the rule does nothing and the owner gets the card as without it. No model takes part.
+
+- **`settle`: settle a thread when its agent is done.** It fires on the agent's own `settle_request` made while the rule covers the thread, once nothing of the thread waits for the owner, no pull request is open and nothing runs. Merged work is not needed: the switch is the owner's opt-in from V0.settle-auto-merged, which stays as it is outside such a goal. It never settles the lead or a pinned thread.
+- **`restart`: restart a thread that a crash or a reboot stopped, once.** It fires when the agent's process died during a run, or a restart of Fyr ended the run, and the session can go on. Never when the process named a sign-in, the quota or the provider, when it could not start, when the agent's own run ended in an error, after the owner's Stop, when a message was lost unread, or when a question, an approval or a Run card was open. A host that stops leaves the restart to its next start. After it, a second stop is the owner's until they move the thread (a message, Retry); another agent's message does not count. What Fyr resumes without a rule (a quota stop, a passing provider error, an agent that does not respond) is unchanged.
+- **`hold`: hold pushes until the owner looks.** The goal's threads send no push to any device; the inbox, the counts and the round show them as always. The goal itself pushes when it comes to stand still (`still`: something in it waits for the owner and nothing in it moves), and a production deploy that fails always pushes. Quiet hours and a watched thread hold these as any push.
+- **Always the owner's**, whatever the rules: merges, questions, tool approvals, production, root, and anything sent under their name. The auto-merge setting is neither read nor changed by a rule.
+- **What was done.** `settle` and `restart` write an event in the thread (`goal.settled`, `goal.restarted`) and a line on the goal (`acts`, newest first, at most 50), in the transaction of the act. A settle can be undone from its line (`thread.unsettle`). A held push writes none: nothing was done, and the thread stands in the inbox.
 
 ## 4. Events
 
@@ -1088,6 +1096,7 @@ Each field a reducer writes on behalf of a sender names who may write it (decisi
 | `thread.project` | owner | | "only the owner files this thread in a project" (`projectId` of `thread.create`, `thread.setProject`) |
 | `goal.title` | owner, agent | a title the owner gave is kept against the agent | "the owner named this goal" |
 | `goal.point` | owner, agent | a point the owner wrote or edited is kept against the agent; so are the owner's checks and ticks | "the owner wrote the point …; say in the thread what you would change" |
+| `goal.rule` | owner | | "only the owner sets what Fyr may do alone in this goal" |
 | `thread.view` | owner | | "only the owner turns the live view of this thread on or off" (`view` of `thread.create`, `thread.setView`) |
 | `view.seen` | owner | | an agent's Input leaves the owner's `seenAt` as it was (`thread.send` revives the thread without marking it seen) |
 | `change.phase` | owner, agent, observed | a phase Fyr observed is kept against the agent | "Fyr observes the phase of …; a report cannot change it" |

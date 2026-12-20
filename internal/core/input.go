@@ -127,7 +127,7 @@ func reject(code RejectCode, format string, a ...any) *Rejection {
 
 // Rec is the records one Input reduces: the thread (with its changes and
 // Rules) and the owner's view of it (with the owner's Rules), a project or
-// a goal.
+// a goal. For a thread's kind G is the goal it is in, or nil, only to read.
 type Rec struct {
 	T          *Thread
 	V          *View
@@ -225,7 +225,7 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 			return nil, nil, Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 		}
 	}
-	res, err := k.Reduce(Rec{T: t, V: v}, in, now)
+	res, err := k.Reduce(Rec{T: t, V: v, G: env.Goal}, in, now)
 	if err != nil {
 		return nil, nil, Result{}, asRejection(err)
 	}

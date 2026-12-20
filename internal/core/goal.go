@@ -44,6 +44,8 @@ type Goal struct {
 	// NotYet is what the goal looked like when the owner said Not yet to
 	// finishing it (goalPrint): it is offered again only once that moved.
 	NotYet string `json:"notYet,omitempty"`
+	// Rules are what Fyr may do alone in the goal (V0.goal-rules).
+	Rules GoalRules `json:"rules,omitzero"`
 }
 
 // GoalPoint is one "done when" line.
@@ -279,6 +281,7 @@ func init() {
 		{Name: KindGoalFinish, From: ownerOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			if r.G.FinishedAt == nil {
 				r.G.FinishedAt = &now
+				r.G.Rules = GoalRules{} // V0.goal-rules: finishing ends them
 			}
 			return goalDone(r.G, in, nil), nil
 		}},

@@ -74,7 +74,20 @@ type Held struct {
 	Until time.Time `json:"until,omitzero"`
 }
 
-func (h Held) key() string { return h.Host + "\x00" + h.Thread }
+// The states of a held push that is not about its thread's own state
+// (V0.goal-rules): it keeps its own place beside the thread's.
+const (
+	HeldGoal   = "goal"   // the thread's goal stands still
+	HeldDeploy = "deploy" // the thread's production deploy failed
+)
+
+func (h Held) key() string {
+	k := h.Host + "\x00" + h.Thread
+	if h.State == HeldGoal || h.State == HeldDeploy {
+		k += "\x00" + h.State
+	}
+	return k
+}
 
 // heldKey is the KV key of the held quiet-hours pushes.
 const heldKey = "notify.held"

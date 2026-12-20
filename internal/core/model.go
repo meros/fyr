@@ -113,6 +113,10 @@ type Thread struct {
 	HandedOverFrom *HandoverLink `json:"handedOverFrom,omitempty"`
 	HandedOverTo   *HandoverLink `json:"handedOverTo,omitempty"`
 
+	// GoalActs are what Fyr did here under a goal's rules, newest last
+	// (V0.goal-rules).
+	GoalActs []GoalAct `json:"goalActs,omitempty"`
+
 	// slim marks a cold thread's row (SlimThread, V0.cold-threads-engine):
 	// never stored, never reduced. JSON drops it.
 	slim bool
@@ -153,6 +157,11 @@ type Conversation struct {
 	// the thread clears it.
 	Plan    []PlanStep `json:"plan,omitempty"`
 	Failure *Failure   `json:"failure,omitempty"`
+	// GoalRestarted: a goal's rule restarted the thread and nobody moved it
+	// since. MessageLostAt is when a message last died unread with its
+	// process (V0.goal-rules).
+	GoalRestarted bool       `json:"goalRestarted,omitempty"`
+	MessageLostAt *time.Time `json:"messageLostAt,omitempty"`
 	// QuotaResumes counts consecutive automatic continues after a provider
 	// quota stop (V0.quota-auto-continue): bounded so a provider that keeps
 	// rejecting with quota stops for the owner instead of looping.
@@ -382,6 +391,9 @@ type Failure struct {
 	Class   string    `json:"class"` // api, auth, mcp, process, restart, error
 	Message string    `json:"message"`
 	At      time.Time `json:"at"`
+	// HostStop: Fyr ended the run as it stopped, and a goal's rule restarts
+	// it at the next start (V0.goal-rules).
+	HostStop bool `json:"hostStop,omitempty"`
 }
 
 // Decision is a question or an approval that waits for the user.

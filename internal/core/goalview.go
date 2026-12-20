@@ -81,6 +81,11 @@ type GoalView struct {
 	Unread bool `json:"unread,omitempty"`
 	// ActivityAt is the newest activity of the members.
 	ActivityAt time.Time `json:"activityAt"`
+	// Still is the thread to open when something in the goal waits for the
+	// owner and nothing in it moves; Acts is what Fyr did under the goal's
+	// rules, newest first (V0.goal-rules).
+	Still string        `json:"still,omitempty"`
+	Acts  []GoalActView `json:"acts,omitempty"`
 }
 
 // goalChange is a change behind a point, as the point reads it.
@@ -311,6 +316,7 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 	case v.Moving > 0:
 		v.Section = WorkingSec
 	}
+	v.Still, v.Acts = goalStill(g, &v, env), goalActs(g, env)
 	return v
 }
 

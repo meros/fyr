@@ -226,6 +226,9 @@ func SettleWhenChange(t *Thread) *SettleOn {
 type SettleAsk struct {
 	At  time.Time `json:"at"`
 	Why string    `json:"why,omitempty"`
+	// Goal is the goal whose settle rule covered the thread when the agent
+	// asked (V0.goal-rules, goalSettle).
+	Goal string `json:"goal,omitempty"`
 }
 
 // SettleAskAuto and SettleAskShown are reduceSettleRequest's replies.
@@ -255,6 +258,10 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{Reply: SettleAskAuto}, nil
 	}
 	t.SettleAsk = &SettleAsk{At: now, Why: TruncHead(a.trimmed("why"), 200)}
+	if settlesByGoal(r.G, t) {
+		t.SettleAsk.Goal = r.G.ID
+		return Result{Reply: SettleAskAuto}, nil
+	}
 	return Result{Reply: SettleAskShown}, nil
 }
 

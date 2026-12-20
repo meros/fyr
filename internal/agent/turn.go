@@ -88,6 +88,7 @@ func (m *Manager) read(s *session) {
 		delete(s.judging, id)
 	}
 	restarting, closedIn := s.restarting, s.inputClosed
+	stopping, byOwner := m.stopping, s.interrupt
 	m.mu.Unlock()
 	if s.log != nil {
 		s.log.Close()
@@ -134,7 +135,7 @@ func (m *Manager) read(s *session) {
 		if err := s.c.Err(); err != nil {
 			msg += ": " + core.TruncHead(strings.TrimSpace(err.Error()), 600)
 		}
-		m.observe(s.thread, core.KindProcessLost, msg)
+		m.observe(s.thread, core.KindProcessLost, core.ProcessLostArgs{Message: msg, HostStopping: stopping, ByOwner: byOwner})
 	}
 }
 
