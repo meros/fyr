@@ -301,6 +301,7 @@ const SCREENS = [
   { name: "status all clear (V0.home-next-decision)", url: "?mock=rail&calm=1&status" },
   { name: "status unreachable (V0.home-next-decision)", url: "?mock=rail&conn=offline&status" },
   { name: "round: a question (V0.round)", url: "?mock=1&round", ready: "!!document.querySelector('.rd-in .m-op')" },
+  { name: "round: merges on one card (V0.round-merges)", url: "?mock=1&calm=1&merges=4&round", ready: "document.querySelectorAll('.rd-m').length === 4" },
   { name: "round: nothing waits (V0.round)", url: "?mock=rail&calm=1&round", ready: "!!document.querySelector('.rd-end .st-clear')" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
@@ -7360,6 +7361,58 @@ for (const phone of [false, true]) section(`V0.round ${phone ? "phone" : "deskto
       await key("Escape");
       await waitFor("!document.querySelector('.rd')", { what: `${ctx}: Esc closes the round` });
     }
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// V0.round-merges: the low-risk merges of one project on one card. One press answers each on its own thread; what the
+// host refuses and what the owner left out come back alone; one that joins Your move meanwhile never joins the card.
+for (const phone of [false, true]) section(`V0.round-merges ${phone ? "phone" : "desktop"}`, async (h) => {
+  const { evaluate, navigate, openScreen, tapCenter, key, waitFor } = h;
+  const ctx = `V0.round-merges ${phone ? "phone" : "desktop"}`;
+  const url = "?mock=1&calm=1&merges=4&refuse=t_effect2&round";
+  const ready = "document.querySelectorAll('.rd-m').length === 4";
+  const answers = `(window.__fyrCommands ?? []).map((x) => JSON.stringify(x)).filter((x) => /thread\\.answer/.test(x))`;
+  try {
+    if (phone) await openScreen({ url, ready }, 390, 844);
+    else await navigate(`${origin}/${url}`, ready);
+    const s = await evaluate(ROUND);
+    check(s.left === "4 left" && s.segs === 4 && !s.focus && s.wide <= 0 && !s.small.length, `${ctx}: the shared card (${JSON.stringify(s)})`);
+    await evaluate(`window.__fyrThread('t_w3', { attention: { state: 'blocked', section: 'needs', reason: 'Waiting on you', since: new Date().toISOString() } })`);
+    await waitFor(`document.querySelector('.rd-left')?.textContent.trim() === '5 left'`, { what: `${ctx}: the arrival is counted` });
+    check((await evaluate("document.querySelectorAll('.rd-m').length")) === 4, `${ctx}: an arrival joined the card`);
+
+    // A merge's own thread, and back; what was left out stays left out.
+    await evaluate(`document.querySelector('.rd-m[data-id=t_effect4] input').click()`);
+    await sleep(600);
+    const opened = "new URLSearchParams(location.search).get('open') === 't_effect3' && !document.querySelector('.rd')";
+    if (phone) await evaluate(`document.querySelector('.rd-m[data-id=t_effect3] .rd-open').scrollIntoView({ block: 'center' })`);
+    if (phone) await tapCenter(".rd-m[data-id=t_effect3] .rd-open", opened);
+    else {
+      await evaluate(`document.querySelector('.rd-m[data-id=t_effect3] .rd-open').click()`);
+      await waitFor(opened, { what: `${ctx}: the merge's thread` });
+    }
+    if (phone) await tapCenter('[aria-label="Back to your round"]', ready);
+    else {
+      await key("Escape");
+      await waitFor(ready, { what: `${ctx}: back on the shared card` });
+    }
+    const btn = await evaluate(`document.querySelector('.rd [data-key="1"]').textContent`);
+    check(btn.startsWith("Merge 3") && (await evaluate(`${answers}.length`)) === 0, `${ctx}: the merge left out came back in (${btn})`);
+
+    // One press: an answer on each thread. The refused one is next, alone, then the one left out.
+    await sleep(ROUND_GRACE);
+    if (phone) await tapCenter('.rd [data-key="1"]', "document.querySelector('.rd-in')?.dataset.card.startsWith('decision:t_effect2')");
+    else await key("1", "Digit1");
+    await waitFor(`document.querySelector('.rd-in')?.dataset.card.startsWith('decision:t_effect2')`, { what: `${ctx}: the refused merge alone` });
+    const sent = await evaluate(answers);
+    const end = await evaluate(ROUND);
+    check(sent.length === 3 && ["t_effect", "t_effect2", "t_effect3"].every((id) => sent.some((x) => x.includes(`"${id}"`))) && end.left === "3 left", `${ctx}: one press did not answer three merges and keep two (${JSON.stringify({ sent, end })})`);
+    await sleep(600);
+    if (phone) await tapCenter(".rd-later", "document.querySelector('.rd-in')?.dataset.card.startsWith('decision:t_effect4')");
+    else await key("s", "KeyS");
+    await waitFor(`document.querySelector('.rd-in')?.dataset.card.startsWith('decision:t_effect4')`, { what: `${ctx}: the merge left out alone` });
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }

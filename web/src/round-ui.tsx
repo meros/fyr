@@ -6,7 +6,9 @@
 import type { ComponentChildren, FunctionComponent } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
-import type { RoundView } from "./app-round.tsx";
+import type { RoundMerge, RoundView } from "./app-round.tsx";
+import { briefView, prWords, riskLine } from "./decision.ts";
+import { currentDecision } from "./decode.ts";
 import { DecisionCard } from "./decision-card.tsx";
 import { RoundPlaceContext } from "./decision-ui.tsx";
 import { failureWords } from "./failure-words.ts";
@@ -15,20 +17,20 @@ import { AllClear, Unreachable } from "./home-ui.tsx";
 import { clearLine, homeMode, homeRunning, nextWake, offLine } from "./home.ts";
 import type { HostInfo } from "./hosts.ts";
 import { StateIcon } from "./icons.tsx";
-import { MergeFactRows, MergeLead } from "./merge-brief-ui.tsx";
+import { MergeBrief, MergeFactRows, MergeLead } from "./merge-brief-ui.tsx";
 import { SensitiveCallout } from "./merge-ui.tsx";
 import { NeedLine } from "./offers-ui.tsx";
 import { prForEffect, rowNeed } from "./offers.ts";
 import { MAllow, MAsk } from "./phone-cards.tsx";
 import { projectName, recordOf } from "./projects.ts";
 import { changeSensitive } from "./sensitive.ts";
-import { roundLeft, type Round, type RoundKind } from "./round.ts";
+import { roundBatch, roundLeft, type Round, type RoundKind } from "./round.ts";
 import { failedWhy, rowDetail, rowState } from "./rows.ts";
 import { DockRun } from "./runcard-ui.tsx";
 import { dockRun, settleChip, waitingRuns } from "./runcard.ts";
 import { SECTIONS, isAvailable, type Conn, type Sections } from "./store.ts";
 import type { Project, Thread } from "./types.ts";
-import { ActionCard, ActionRow, Button, Callout, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
+import { ActionCard, ActionRow, Button, Callout, Disclosure, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
 
 interface BodyProps {
   v: RoundView;
@@ -164,8 +166,77 @@ function OpenBody({ v, t, phone }: BodyProps) {
   );
 }
 
+/** V0.round-merges: one merge of a shared card: what it does, its risk and what was run, what Fyr read, its pictures and
+ *  its thread. Its box takes it out of the press below. */
+function MergeItem({ m, v, busy }: { m: RoundMerge; v: RoundView; busy: boolean }) {
+  const d = currentDecision(m.thread);
+  const b = d && briefView(d);
+  if (!d || !b?.says) return null;
+  const pr = prForEffect(m.thread, d);
+  const num = pr?.number ?? Number(/\/pull\/(\d+)/.exec(String(d.effect?.args?.pr ?? ""))?.[1] ?? 0);
+  const { says } = b;
+  const more = [says.pairs.length ? "pictures" : "", says.lookAt.length ? "where to look" : ""].filter(Boolean).join(" and ");
+  const state = m.item.done ? "Merging" : m.gone ? "No longer waits" : v.round?.sent.includes(m.item.key) ? "Next" : "";
+  return (
+    <li class={cx("rd-m", (m.item.done || m.gone) && "off", m.item.out && "out")} data-id={m.thread.id}>
+      <label class="rd-mc">
+        <input type="checkbox" checked={!m.item.out && !m.gone} disabled={busy || m.gone || m.item.done} onChange={(e) => v.leaveOut(m.item.key, !(e.currentTarget as HTMLInputElement).checked)} />
+        <b class="rd-mw">{says.what}</b>
+        {state && <span class="rd-ms">{state}</span>}
+      </label>
+      <div class="rd-md">
+        <div class="mb-row">
+          <span class="mb-src">Agent</span>
+          <span class="mb-t">{[riskLine(says.risk, says.riskWhy), says.verified.length ? `ran ${says.verified.join(", ")}` : ""].filter(Boolean).join(" · ")}</span>
+        </div>
+        <div class="mb-row mb-known">
+          <span class="mb-src">Fyr</span>
+          <span class="mb-t">{[prWords(pr), b.known].filter(Boolean).join(" · ")}</span>
+        </div>
+        {more && (
+          <Disclosure chevronAt="start" class="eff-det" summary={`See ${more}`}>
+            <RoundPlaceContext.Provider value={{ onChanges: () => v.openMerge(m) }}>
+              <MergeBrief d={d} pr={pr} hostId={m.thread.hostId} />
+            </RoundPlaceContext.Provider>
+          </Disclosure>
+        )}
+        <button type="button" class="rd-open" title="Its changes, in its thread; back returns here" onClick={() => v.openMerge(m)}>
+          <span class="ell">{[num ? `#${num}` : "", m.thread.title || "Untitled"].filter(Boolean).join(" ")}</span>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** V0.round-merges: several low-risk merges of one project, one press. Each is sent to its own thread and lands or fails
+ *  by itself; what is left out or refused comes back as a card of its own. */
+function MergesBody({ v, phone }: BodyProps) {
+  const busy = v.merges.some((m) => v.round?.sent.includes(m.item.key) || m.item.done);
+  const n = v.merges.filter((m) => !m.item.out && !m.gone).length;
+  return (
+    <PlainCard
+      phone={phone}
+      state="asking"
+      header={`${v.merges.length} low-risk merges`}
+      lead={<p class="rd-why">Low risk by their agents' own word. Each is merged by itself: one that fails, or that you leave out, comes back alone.</p>}
+      actions={[
+        { id: "merges", kind: "primary", label: busy ? "Merging…" : n === 1 ? "Merge 1" : `Merge ${n}`, kbd: "1", dataKey: "1", loading: busy, disabled: busy || n === 0, onClick: () => void v.mergeAll() },
+        { id: "apart", kind: "secondary", label: "One at a time", kbd: "2", dataKey: "2", disabled: busy, title: "A card of its own for each", onClick: v.apart },
+      ]}
+    >
+      <ul class="rd-ml">
+        {v.merges.map((m) => (
+          <MergeItem key={m.item.key} m={m} v={v} busy={busy} />
+        ))}
+      </ul>
+    </PlainCard>
+  );
+}
+
 /** One body per kind of card: a new kind is a reader in round.ts and a line here. */
 const BODIES: Record<RoundKind, FunctionComponent<BodyProps>> = {
+  merges: MergesBody,
   decision: DecisionBody,
   run: RunBody,
   merge: MergeBody,
@@ -178,10 +249,11 @@ const BODIES: Record<RoundKind, FunctionComponent<BodyProps>> = {
 function Progress({ r }: { r: Round }) {
   const left = roundLeft(r);
   const total = r.items.length;
+  const inView = new Set([r.at, ...roundBatch(r).map((i) => i.key)]);
   return (
     <div class="rd-prog" role="progressbar" aria-label="Your round" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - left}>
       {r.items
-        .map((i) => (i.done ? "done" : i.key === r.at ? "on" : ""))
+        .map((i) => (i.done ? "done" : inView.has(i.key) ? "on" : ""))
         .sort((a, b) => "done on ".indexOf(a || " ") - "done on ".indexOf(b || " "))
         .map((c, i) => (
           <i key={i} class={c} />
@@ -227,9 +299,9 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: Round
       {t && Body ? (
         // Keyed by the card, so a button that had the focus or a pointer on it is never used again for the next one.
         <div
-          key={r.at}
+          key={v.id}
           class={cx("rd-in", v.gone && "gone")}
-          data-card={r.at}
+          data-card={v.id}
           onClickCapture={(e) => {
             if (!e.isTrusted || !v.early()) return;
             e.preventDefault();
@@ -238,11 +310,13 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: Round
         >
           <div class="rd-ctx">
             {projectName(t, projects) && <span class="rd-proj ell">{projectName(t, projects)}</span>}
-            <button type="button" class="rd-open" title="Open the thread; back returns here" onClick={() => v.open()}>
-              <span class="ell">{t.title || "Untitled"}</span>
-              <span aria-hidden="true">›</span>
-              {!phone && <Kbd>t</Kbd>}
-            </button>
+            {v.kind !== "merges" && (
+              <button type="button" class="rd-open" title="Open the thread; back returns here" onClick={() => v.open()}>
+                <span class="ell">{t.title || "Untitled"}</span>
+                <span aria-hidden="true">›</span>
+                {!phone && <Kbd>t</Kbd>}
+              </button>
+            )}
           </div>
           {v.gone && (
             <Callout tone="neutral" role="status" class="rd-gone">

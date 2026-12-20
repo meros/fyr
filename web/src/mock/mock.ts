@@ -54,10 +54,11 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   const fx = withMany(scenario === "2" ? sparseFixture(now0) : scenario === "rail" ? railFixture(now0) : fullFixture(now0), MOCK_MANY, MOCK_TALL, now0);
   // V0.home-next-decision: &calm=1 leaves out every thread that needs the owner, so the status screen is all clear.
   const threads = new Map(
-    fx.threads
-      .filter((t) => !MOCK_CALM || t.attention?.section !== "needs")
+    [...fx.threads, ...siblingMerges(fx.threads, MOCK_MERGES)]
+      .filter((t) => !MOCK_CALM || t.attention?.section !== "needs" || (MOCK_MERGES > 0 && t.id.startsWith("t_effect")))
       .map((t) => {
-        let out = MOCK_BRIEF ? withBrief(t, MOCK_BRIEF) : t;
+        const brief = MOCK_BRIEF || (MOCK_MERGES ? "low" : "");
+        let out = brief ? withBrief(t, brief) : t;
         if (MOCK_SCOPE) out = withScope(out, MOCK_SCOPE);
         return [out.id, out] as const;
       }),
@@ -446,6 +447,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         break;
       }
       case "thread.answer": {
+        if (MOCK_REFUSE === t.id) return { ok: false, error: "The PR has a new commit since you saw it" };
         const d = t.decisions?.find((x) => x.id === args.decisionId);
         // V0.ask-cancel: a question the owner skipped is named, not answered.
         const pairs = [...Object.entries((args.answers as Record<string, string>) ?? {}).map(([q, a]) => `${q} → ${a}`)];
@@ -780,6 +782,10 @@ const MOCK_ARCHIVED = mockParam("archived");
 const MOCK_CALM = mockParam("calm") === "1";
 // V0.merge-brief: &brief=low or &brief=high puts an agent's brief and Fyr's read of the PR on t_effect's merge ask.
 const MOCK_BRIEF = mockParam("brief");
+// V0.round-merges: &merges=<n> gives t_effect n - 1 siblings with a low-risk merge ask each (the second with pictures);
+// &refuse=<threadId>: the host refuses the answer to that thread.
+const MOCK_REFUSE = mockParam("refuse");
+const MOCK_MERGES = Math.min(Number(mockParam("merges")) || 0, 9);
 // V0.github-merge-recheck: &scope=workflow puts a workflow-scope PR and change on t_effect's merge ask.
 const MOCK_SCOPE = mockParam("scope");
 
@@ -837,6 +843,31 @@ function withBrief(t: ThreadDTO, level: string): ThreadDTO {
     ...t,
     decisions: (t.decisions ?? []).map((d) => (d.effect?.action === "pr.merge" ? { ...d, effect: { ...d.effect, brief, facts } } : d)) as ThreadDTO["decisions"],
   };
+}
+
+/** V0.round-merges: the low-risk merges that stand beside t_effect's in its project. */
+function siblingMerges(list: ThreadDTO[], n: number): ThreadDTO[] {
+  const t = list.find((x) => x.id === "t_effect");
+  if (!t) return [];
+  const what = ["The empty list says how to add the first listing", "A long address no longer pushes the price off the card", "The date picker opens on the month you last used"];
+  const why = ["one new sentence", "one style rule, on two screens", "one default value"];
+  return Array.from({ length: Math.max(0, n - 1) }, (_, i) => {
+    const num = 4171 + i;
+    const url = `https://github.com/acme/web/pull/${num}`;
+    const shots = i === 1 ? [{ attachment: "pv_phone", label: "before", pair: "phone", source: "agent" }, { attachment: "pv_phone_after", label: "after", pair: "phone", source: "agent" }] : [];
+    return {
+      ...t,
+      id: `t_effect${i + 2}`,
+      title: ["Empty state for listings", "Listing card address", "Date picker default"][i % 3],
+      changes: [],
+      pr: t.pr ? { ...t.pr, number: num, url } : t.pr,
+      decisions: (t.decisions ?? []).map((d) => ({
+        ...d,
+        id: `${d.id}_${i + 2}`,
+        effect: { ...d.effect!, args: { ...d.effect!.args, pr: url, change: undefined }, brief: { what: what[i % 3], risk: "low", riskWhy: why[i % 3], verified: ["make test"], evidence: shots }, facts: { head: "4f1c2a9", files: 2 + i, additions: 14 + i, deletions: 3, kinds: ["ui", "tests"] } },
+      })),
+    } as ThreadDTO;
+  });
 }
 
 /** V0.github-merge-recheck: t_effect's merge ask with a missingScope PR and matching change card. */

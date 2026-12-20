@@ -11,7 +11,7 @@ interface HintContext {
   picked: number;
   view: "open" | null;
   /** V0.round: the round has the pane: a question, another card, or its end */
-  round?: "ask" | "card" | "end";
+  round?: "ask" | "merges" | "card" | "end";
   card: "ask" | "approval" | "effect" | null;
   cardMulti: boolean;
   running: boolean;
@@ -31,7 +31,7 @@ export function keyHints(c: HintContext): Hint[] {
     return [["⏎", "send"], ["⇧⏎", "new line"], ["Esc", "leave field"]];
   }
   if (c.round) {
-    const h: Hint[] = c.round === "end" ? [] : [["1–4", "answer"], ...(c.round === "ask" ? ([["0", "other"]] as Hint[]) : []), ["s", "not now"], ["t", "open thread"]];
+    const h: Hint[] = c.round === "end" ? [] : [["1–4", "answer"], ...(c.round === "ask" ? ([["0", "other"]] as Hint[]) : []), ["s", "not now"], ...(c.round === "merges" ? [] : ([["t", "open thread"]] as Hint[]))];
     return [...h, ["c", "new"], ["Esc", "close the round"]];
   }
   const h: Hint[] = [];

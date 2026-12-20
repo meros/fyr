@@ -1,7 +1,7 @@
 // V0.round (decision 0050): the Round over Your move.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeRound, goOn, notNow, roundAnswered, roundCard, roundKey, roundLeft, roundOrder, roundRefused, roundSent, startRound, syncRound, type Round } from "../src/round.ts";
+import { decodeRound, goOn, leaveBatch, leftOut, roundBatch, notNow, roundAnswered, roundCard, roundKey, roundLeft, roundOrder, roundRefused, roundSent, startRound, syncRound, type Round } from "../src/round.ts";
 import { screenForRoute } from "../src/desk-history.ts";
 import { backTarget, INBOX, initialEntries, parseUrl, routeOfPhoneScreen, urlFor } from "../src/nav.ts";
 import { isAppRoute, parseRoute, routesEqual, routeUrl } from "../src/route.ts";
@@ -70,8 +70,8 @@ test("V0.round (9): a card answered elsewhere stays while the owner looks at it,
   const looked = syncRound(r, keys([c]), [c], true);
   assert.equal(viewed(looked), "a", "the card in view stays");
   assert.equal(roundLeft(looked), 2, "b, not in view, is done");
-  assert.equal(viewed(notNow(looked, true)), "c");
-  assert.equal(roundLeft(notNow(looked, true)), 1, "what is gone is not put off");
+  assert.equal(viewed(notNow(looked, new Set([looked.at!]))), "c");
+  assert.equal(roundLeft(notNow(looked, new Set([looked.at!]))), 1, "what is gone is not put off");
   assert.equal(viewed(syncRound(r, keys([c]), [c], false)), "c", "back from the thread, where it was answered");
 });
 
@@ -143,4 +143,71 @@ test("V0.round (1): ?round is a route on both fronts", () => {
   assert.deepEqual(routeOfPhoneScreen({ name: "round" }), { kind: "round" });
   assert.deepEqual(backTarget({ screen: { name: "round" }, sheet: null }), INBOX);
   assert.equal(initialEntries("?round").length, 2, "Back from a link goes to the inbox");
+});
+
+const low = (id: string, m: number, project = "acme/web", p: { risk?: string; args?: Record<string, unknown>; facts?: object; d?: string } = {}): Thread =>
+  needsThread(id, "asking", "approve", {
+    project,
+    activityAt: at(m),
+    decisions: [{ id: p.d ?? `d-${id}`, kind: "effect", effect: { action: "pr.merge", args: { pr: `https://github.com/acme/web/pull/${m}`, head: "abc", ...p.args }, brief: { what: "x", risk: p.risk ?? "low" }, facts: { files: 1, additions: 1, deletions: 0, ...p.facts } } }],
+  } as Partial<ThreadDTO>);
+const batch = (r: Round) => roundBatch(r).map((i) => i.thread);
+
+test("V0.round-merges (1): low-risk merges of one project stand on one card; every other merge stands alone", () => {
+  const list = [low("a", 9), low("h", 8, "acme/web", { risk: "medium" }), low("b", 7), low("o", 6, "acme/ops"), low("s", 4, "acme/web", { args: { sensitive: "promotes" } }), low("f", 3, "acme/web", { facts: { sensitive: ["x.yml"] } })];
+  const r = startRound(list);
+  assert.deepEqual(order(r), ["a", "b", "h", "s", "f", "o"], "they come where the first of them was");
+  assert.deepEqual(batch(r), ["a", "b"]);
+  assert.deepEqual(batch(startRound([low("a", 9), low("o", 6, "acme/ops")])), [], "one of a project is a card of its own");
+  assert.equal(roundLeft(r), 6, "each merge counts");
+});
+
+test("V0.round-merges (2): each lands by itself; what the host refused and what was left out come back alone", () => {
+  const all = [low("a", 9), low("b", 8), low("c", 7), low("d", 6), needsThread("q", "blocked", "unblock", { project: "acme/web", activityAt: at(1) })];
+  let r = startRound(all);
+  const k = Object.fromEntries(r.items.map((i) => [i.thread, i.key]));
+  r = leftOut(r, k.c, true);
+  for (const x of ["a", "b", "d"]) r = roundSent(r, k[x]);
+  // a lands while b is refused: the card stands until every answer is back.
+  r = syncRound(r, keys(all.slice(1)), all.slice(1), true);
+  assert.deepEqual(batch(r), ["a", "b", "c", "d"], "what is on its way stays listed");
+  r = roundAnswered(r, k.d);
+  r = leaveBatch(r, [k.a, k.d]);
+  assert.deepEqual(batch(r), []);
+  assert.equal(viewed(r), "b");
+  assert.deepEqual(r.sent, []);
+  assert.equal(roundLeft(r), 3);
+  assert.equal(viewed(roundAnswered(r, k.b)), "c");
+  // All taken: on to the next card.
+  const two = startRound([low("a", 9), low("b", 8), needsThread("q", "blocked", "unblock", { project: "acme/web", activityAt: at(1) })]);
+  assert.equal(viewed(leaveBatch(two, [k.a, k.b])), "q");
+});
+
+test("V0.round-merges (3), SPEC U26: an arrival never joins the card in view, and one answered elsewhere stays listed", () => {
+  const a = low("a", 9);
+  const b = low("b", 8);
+  const r = startRound([a, b]);
+  const c = low("c", 59);
+  const next = syncRound(r, keys([a, b, c]), [c, a, b], true);
+  assert.deepEqual(batch(next), ["a", "b"]);
+  const gone = syncRound(next, keys([b, c]), [b, c], true);
+  assert.deepEqual(batch(gone), ["a", "b"]);
+  assert.equal(viewed(syncRound(next, keys([b, c]), [b, c], false)), "b");
+  assert.deepEqual(batch(syncRound(next, keys([b, c]), [b, c], false)), [], "one left is an ordinary card");
+});
+
+test("V0.round-merges (4): Not now puts them last together; One at a time takes them apart", () => {
+  const r = startRound([low("a", 9), low("b", 8), needsThread("q", "blocked", "unblock", { project: "acme/web", activityAt: at(1) })]);
+  const put = notNow(r);
+  assert.equal(viewed(put), "q");
+  assert.deepEqual(order(put), ["q", "a", "b"]);
+  assert.deepEqual(batch(notNow(put)), ["a", "b"]);
+  const only = notNow(startRound([low("a", 9), low("b", 8)]));
+  assert.equal(only.at, null, "nothing else to ask: the end");
+  assert.deepEqual(batch(goOn(only)), ["a", "b"]);
+  const apart = leaveBatch(r, []);
+  assert.equal(viewed(apart), "a");
+  assert.equal(viewed(notNow(apart)), "b");
+  assert.deepEqual(batch(decodeRound(JSON.parse(JSON.stringify(leftOut(r, r.at!, true))))!), ["a", "b"], "a reload keeps the card");
+  assert.equal(decodeRound(JSON.parse(JSON.stringify(leftOut(r, r.at!, true))))!.items[0].out, true);
 });

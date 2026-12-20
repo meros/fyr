@@ -8,8 +8,9 @@ import { sessionStore } from "./prefs.ts";
 import type { Decision, Thread } from "./types.ts";
 import { settleRun } from "./actions.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";
+import { currentDecision } from "./decode.ts";
 import { cardKey, questionsOf, type CardState } from "./question.ts";
-import { decodeRound, goOn, notNow, PRESS_GRACE_MS, roundAnswered, roundCard, roundKey, roundRefused, roundSent, startRound, syncRound, type Round, type RoundKind } from "./round.ts";
+import { decodeRound, goOn, leaveBatch, leftOut, notNow, PRESS_GRACE_MS, roundAnswered, roundBatch, roundCard, roundKey, roundRefused, roundSent, startRound, syncRound, type Round, type RoundItem, type RoundKind } from "./round.ts";
 import { isDeskEntry, recordRoute } from "./desk-history.ts";
 import { useLive } from "./latest.ts";
 import type { useAppState } from "./app-state.tsx";
@@ -66,15 +67,23 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
 
   // The card in view keeps the thread as it last was when someone else answers it, so nothing changes under the owner.
   const at = on ? (round?.at ?? null) : null;
-  const kept = useRef<{ key: string; thread: Thread } | null>(null);
-  const live = at ? present.get(at) : undefined;
-  if (at && live) kept.current = { key: at, thread: live };
-  const roundThread = live ?? (at && kept.current?.key === at ? kept.current.thread : undefined);
-  const roundGone = !!roundThread && !live;
+  const batch = useMemo(() => (on && round ? roundBatch(round) : []), [on, round]);
+  const kept = useRef<ReadonlyMap<string, Thread>>(NONE);
+  const inCard = at ? [at, ...batch.map((i) => i.key)] : [];
+  kept.current = new Map(inCard.flatMap((k) => { const t = present.get(k) ?? kept.current.get(k); return t ? [[k, t] as const] : []; }));
+  const roundThread = at ? kept.current.get(at) : undefined;
+  // V0.round-merges: a shared card lists each merge with its own thread; it is gone when none of them waits any more.
+  const roundMerges: RoundMerge[] = batch.flatMap((i) => {
+    const thread = kept.current.get(i.key);
+    return thread ? [{ item: i, thread, gone: !i.done && !present.has(i.key) }] : [];
+  });
+  const roundGone = batch.length ? roundMerges.every((m) => m.gone) : !!at && !!roundThread && !present.has(at);
+  /** one card while its merges land, whichever of them the round stands on */
+  const cardId = batch[0]?.batch ?? at;
 
   // When the card in view appeared: 0 for the keys when it was there as the round opened (V0.no-interrupt (3)).
   const shown = useRef<{ on: boolean; key: string | null; keys: number; since: number }>({ on: false, key: null, keys: 0, since: 0 });
-  if (shown.current.on !== on || shown.current.key !== at) shown.current = { on, key: at, keys: shown.current.on && on ? Date.now() : 0, since: Date.now() };
+  if (shown.current.on !== on || shown.current.key !== cardId) shown.current = { on, key: cardId, keys: shown.current.on && on ? Date.now() : 0, since: Date.now() };
 
   // Set while the open thread was opened from the round: leaving it goes back there.
   const threadId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : route.kind === "thread" ? route.id : null;
@@ -82,16 +91,33 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
     if (roundFromRef.current !== threadId) roundFromRef.current = null;
   }, [threadId, roundFromRef]);
 
-  return { round, setRound, roundOn: on, roundThread, roundGone, roundShown: shown, /** the thread the answers act on */ actThread: on ? roundThread : viewThread, actThreadId: on ? (roundThread?.id ?? null) : openThreadId };
+  return { round, setRound, roundOn: on, roundThread, roundGone, roundMerges, roundCardId: cardId, roundShown: shown, /** the thread the answers act on */ actThread: on ? roundThread : viewThread, actThreadId: on ? (roundThread?.id ?? null) : openThreadId };
 }
 
 /** A thread's command that answers its card: the round moves on once the host took it. Any other only runs. */
 const ANSWERS = new Set(["action.run", "action.dismiss", "change.park", "thread.retry", "thread.settle"]);
 
+/** V0.round-merges: one merge of a shared card. */
+export interface RoundMerge {
+  item: RoundItem;
+  thread: Thread;
+  /** answered somewhere else, or taken back */
+  gone: boolean;
+}
+
 /** What a round's screen is drawn from, the same on both fronts (round-ui.tsx). */
 export interface RoundView {
   round: Round | null;
   kind: RoundKind | null;
+  /** what names the card in view: it is drawn anew when this changes */
+  id: string | null;
+  /** V0.round-merges: the merges of a shared card; empty for a card of one */
+  merges: RoundMerge[];
+  leaveOut(key: string, out: boolean): void;
+  /** merge what is not left out, one after another; the rest come back as cards of their own */
+  mergeAll(): Promise<void>;
+  apart(): void;
+  openMerge(m: RoundMerge): void;
   thread: Thread | undefined;
   /** the card in view no longer waits: answered elsewhere, or withdrawn */
   gone: boolean;
@@ -122,11 +148,13 @@ export function useRoundActions(
     Pick<ReturnType<typeof useAnswers>, "answers" | "onCard"> &
     ReturnType<typeof useRoundState>,
 ) {
-  const { api, searchable, phone, phoneRef, cmds, setCards, roundFromRef, navGo, navBack, decision, card, navigateRoute, goHome, answers, onCard, round, setRound, roundOn, roundThread, roundGone, roundShown } = c;
+  const { api, searchable, phone, phoneRef, cmds, setCards, roundFromRef, navGo, navBack, decision, card, navigateRoute, goHome, answers, onCard, round, setRound, roundOn, roundThread, roundGone, roundMerges, roundCardId, roundShown } = c;
   const key = round?.at ?? null;
-  const kind = (key?.slice(0, key.indexOf(":")) as RoundKind | undefined) ?? null;
+  const kind = roundMerges.length ? "merges" : ((key?.slice(0, key.indexOf(":")) as RoundKind | undefined) ?? null);
+  const gones = (ms: RoundMerge[]) => new Set(ms.filter((m) => m.gone).map((m) => m.item.key));
   const roundRef = useLive(round);
   const goneRef = useLive(roundGone);
+  const mergesRef = useLive(roundMerges);
 
   // A round the page was loaded on is an entry of its own, so Back from a card's thread comes to it.
   useEffect(() => {
@@ -146,6 +174,24 @@ export function useRoundActions(
     return ok;
   };
 
+  /** V0.round-merges: one answer per merge, each with the thread's own command; one after another, as Merge all green
+   *  does, so two merges to one branch do not meet. The card stands until the last has its answer. */
+  const mergeAll = async () => {
+    if (roundRef.current?.sent.length) return;
+    const list = roundMerges.filter((m) => !m.gone && !m.item.out && !m.item.done);
+    if (!list.length) return;
+    setRound((r) => r && list.reduce((x, m) => roundSent(x, m.item.key), r));
+    const took: string[] = [];
+    for (const m of list) {
+      const d = currentDecision(m.thread);
+      if (!d || !(await answers.mergeOne(m.thread.id, d).catch(() => false))) continue;
+      took.push(m.item.key);
+      setRound((r) => r && roundAnswered(r, m.item.key));
+    }
+    // Refused ones still wait; what someone else answered meanwhile does not.
+    setRound((r) => r && leaveBatch(r, took, new Set([...gones(mergesRef.current)].filter((k) => !took.includes(k)))));
+  };
+
   const id = roundThread?.id;
   const toThread = (thread: string, tab?: string, from = false) => {
     if (from) roundFromRef.current = thread;
@@ -156,6 +202,12 @@ export function useRoundActions(
   const roundView: RoundView = {
     round,
     kind,
+    id: roundCardId,
+    merges: roundMerges,
+    leaveOut: (k, out) => setRound((r) => r && (r.sent.length ? r : leftOut(r, k, out))),
+    mergeAll,
+    apart: () => setRound((r) => r && (r.sent.length ? r : leaveBatch(r, [], gones(mergesRef.current)))),
+    openMerge: (m) => toThread(m.thread.id, "changes", true),
     thread: roundThread,
     gone: roundGone,
     decision,
@@ -178,10 +230,15 @@ export function useRoundActions(
       });
       return err;
     },
-    later: () => setRound((r) => r && notNow(r, goneRef.current)),
+    later: () =>
+      setRound((r) => {
+        if (!r || (roundMerges.length && r.sent.length)) return r; // on their way: the card goes on by itself
+        return notNow(r, roundMerges.length ? gones(roundMerges) : new Set(goneRef.current && r.at ? [r.at] : []));
+      }),
     resume: () => setRound((r) => r && goOn(r)),
     // Open the thread where the card is: a change ready to merge on its changes, everything else in the conversation.
-    open: (tab) => id && toThread(id, tab ?? (kind === "merge" ? "changes" : "conv"), true),
+    // A shared card has no thread of its own: each merge opens its own.
+    open: (tab) => id && !roundMerges.length && toThread(id, tab ?? (kind === "merge" ? "changes" : "conv"), true),
     openThread: (x) => toThread(x),
     close: () => (phoneRef.current ? navBack() : goHome()),
     early: () => Date.now() - roundShown.current.since < PRESS_GRACE_MS,

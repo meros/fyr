@@ -438,7 +438,7 @@ function App() {
         hasSelection: !!sel,
         picked: picked.size,
         view: route.kind === "thread" ? "open" : null,
-        round: route.kind === "round" ? (decision?.kind === "ask" ? "ask" : roundView.thread ? "card" : "end") : undefined,
+        round: route.kind === "round" ? (decision?.kind === "ask" ? "ask" : roundView.kind === "merges" ? "merges" : roundView.thread ? "card" : "end") : undefined,
         card: decision?.kind ?? null,
         cardMulti: !!(decision?.kind === "ask" && card && decision.questions?.[card.index]?.multiSelect),
         running: !!viewThread?.running,
