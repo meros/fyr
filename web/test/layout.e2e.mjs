@@ -10089,6 +10089,8 @@ section("V0.one-needs-count", async (h) => {
         await at("?mock=1&goals=1", "!!document.querySelector('.gswitch')");
         await click(".gswitch button", view);
         await waitFor(`[...document.querySelectorAll('.gswitch button')].find((b) => b.textContent === '${view}').getAttribute('aria-pressed') === 'true'`, { what: ctx });
+        // V0.needs-count-title-flake: an effect writes the title after the render that moved the button.
+        await waitFor(`Number(/^\\((\\d+)\\)/.exec(document.title)?.[1]) === ${num('[data-mk="sec:needs"] .sti')}`, { what: `${ctx}: the window title says the header's number` });
         const got = {
           header: await evaluate(num('[data-mk="sec:needs"] .sti')),
           badge: await evaluate(num(phone ? ".m-bdg" : '.ri[data-sec="needs"] .n')),
