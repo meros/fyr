@@ -1,6 +1,6 @@
 # 0042 A read-only device: it reads everything, changes only its own view, and writes for 5 minutes after a passkey unlock
 
-Date: 2026-11-24 · Status: **accepted 2026-11-24**: the owner answered five questions (see "The owner's answers"); nothing is built · Builds on 0028 (sessions, devices, step-up), 0030 (one principal per hop, `Fyr-Actor`, the signed roster, the drive switch) · Amends 0028 (5) (the read-only device, dropped there, comes back as a switch per device; passkeys move from "later" to slice 2) · Spec: 5.4 (`verified` becomes built in part) and 11.2, with a change file per slice
+Date: 2026-11-24 · Status: **accepted 2026-11-24**: the owner answered five questions (see "The owner's answers"); nothing is built · Builds on 0028 (sessions, devices, step-up), 0030 (one principal per hop, `Fyr-Actor`, the signed roster, the drive switch) · Amends 0028 (5) (the read-only device, dropped there, comes back as a switch per device; passkeys move from "later" to slice 2) · Spec: 5.4 (`verified` becomes built in part) and 11.2, with a change file per slice · **Amended 2026-12-20** (Amendment 1, at the end)
 
 ## Context
 
@@ -138,3 +138,14 @@ Each slice: red tests first, a change file in `docs/changes/`, and `internal/aut
 | What a locked device may still change | only its own view | **only its own view** |
 | May a read-only device change who is trusted during its 5 unlocked minutes | no, never (rule 5) | **no, never** |
 | May a locked device pin and snooze | yes, both are view state | **yes, view state** |
+
+## Amendment 1 (2026-12-20): the switch belongs to the client, not to a session
+
+A review of the code before slice 1 found that a device record is one browser session. A phone on the tailnet gets a new one whenever it arrives without its cookie, so it can have many, and each host it signs in to has its own. A switch on such a record would be left behind.
+
+1. **A client.** On the tailnet a client is the node, by its stable id, and its sessions hang under it. Elsewhere a client is the signed-in session. The switch, the passkey and the sign-out belong to the client and travel in the roster, so they hold on every host. This is built first, as its own change (0030, Amendment 2).
+2. **New phones start read-only (owner).** A new Android or iOS client starts read-only, and a full client or the owner socket can change it. The system is read from tailscaled when it says, else from the browser's name. That reading sets the default and nothing else: it can be faked. Clients that exist today stay full until the owner switches them. **This default starts with slice 2**, when a phone can unlock itself.
+3. **It needs enforced sign-in.** A request with no session has no client to look up. 0030's Amendment 2 removes observe mode first.
+4. **Forwarded ports are `write`.** A thread's dev server can change anything, so a locked client opens no forward, and one that is open ends when the client is locked.
+5. **The drive switch uses the same classes.** A host that takes no commands from an install allows it `read` and `view`, instead of going by the HTTP method.
+6. **Root is not in the 5 minutes** (0051).
