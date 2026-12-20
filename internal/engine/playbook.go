@@ -23,20 +23,26 @@ import (
 // learns it from the repository, and the probes Fyr runs after a merge.
 
 // ProjectPrompt is what the prompt of an agent in thread id says about its
-// project: when to write the playbook, and the playbook. "" for a thread
-// without a project.
+// project and its goal: when to write the playbook, the playbook, and the
+// goal it is in. "" for a thread with neither.
 func (e *Engine) ProjectPrompt(id string) string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	t := e.threads[id]
-	if t == nil || t.ProjectID == "" || e.projects[t.ProjectID] == nil {
+	if t == nil {
 		return ""
 	}
-	out := core.PlaybookLearnPrompt
-	if pb := core.PlaybookPrompt(e.projects[t.ProjectID]); pb != "" {
-		out += "\n- " + pb
+	var out []string
+	if p := e.projects[t.ProjectID]; p != nil {
+		out = append(out, core.PlaybookLearnPrompt)
+		if pb := core.PlaybookPrompt(p); pb != "" {
+			out = append(out, pb)
+		}
 	}
-	return out
+	if g := core.GoalPrompt(core.GoalOf(e.goals, id), id); g != "" { // V0.goals-record
+		out = append(out, g)
+	}
+	return strings.Join(out, "\n- ")
 }
 
 // playbookBrief is the first message of the run that learns a project's

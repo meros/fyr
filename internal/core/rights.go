@@ -38,6 +38,12 @@ const (
 	FieldHostColor Field = "host.color"
 )
 
+// V0.goals-record: a goal's title and its points; the owner's are kept.
+const (
+	FieldGoalTitle Field = "goal.title"
+	FieldGoalPoint Field = "goal.point"
+)
+
 // Right is one row of the table.
 type Right struct {
 	Field Field
@@ -58,6 +64,8 @@ var Rights = []Right{
 	{Field: FieldProjectImage, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner set %s"},
 	{Field: FieldHostIcon, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner set %s"},
 	{Field: FieldHostColor, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner chose %s"},
+	{Field: FieldGoalTitle, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner named %s"},
+	{Field: FieldGoalPoint, By: []string{ByOwner, ByAgent}, Kept: ownerOnly, Over: agentOnly, Refuse: "the owner wrote %s; say in the thread what you would change"},
 	{Field: FieldThreadProject, By: ownerOnly, Refuse: "only the owner files %s in a project"},
 	{Field: FieldThreadView, By: ownerOnly, Refuse: "only the owner turns the live view of %s on or off"},
 	{Field: FieldViewSeen, By: ownerOnly, Refuse: "only the owner sees %s"},

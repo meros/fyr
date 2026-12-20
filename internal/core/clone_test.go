@@ -129,6 +129,7 @@ func fullTestThread() *Thread {
 		QuietMerge:  "c_1",
 		NotYet:      map[string]string{"https://example.com/acme/app/pull/1": "deadbeef"},
 		SplitNudged: true,
+		NoGoalOffer: true,
 		Changes: []Change{{
 			ID:         "c_1",
 			Key:        "app:feat",

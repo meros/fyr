@@ -103,6 +103,9 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		return r
 	}
+	if k.On == core.RecGoal { // V0.goals-record
+		return e.applyGoal(in)
+	}
 	if in.Kind == "thread.setProject" && a.Str("projectId") != "" {
 		e.mu.Lock()
 		ok := e.projects[a.Str("projectId")] != nil
@@ -190,10 +193,24 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		in.Args = args
 	}
+	dropGoal := func() {}
+	if fresh != nil { // V0.goals-record: before the agent starts, so its prompt names the goal
+		undo, r := e.goalForNew(fresh.ID, in.Args.(core.Args))
+		if !r.OK {
+			if scratch != "" {
+				os.Remove(scratch)
+			}
+			return r
+		}
+		dropGoal = undo
+	}
 	tally := e.approvalTally(in) // V0.approval-rule-suggest: before the answer closes the decision
 	p, err := e.apply(in, fresh)
 	if scratch != "" && (err != nil || p.replayed) {
 		os.Remove(scratch)
+	}
+	if err != nil || p.replayed {
+		dropGoal()
 	}
 	if err != nil {
 		return rejected(err)
