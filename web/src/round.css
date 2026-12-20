@@ -74,7 +74,7 @@
 .m-round .rd-later{min-height:44px;padding:0 14px;font-size:var(--fs-15)}
 .home.phone .st-round{margin-left:8px}
 .rd.phone .rd-mc{min-height:44px;align-items:center}
-.rd.phone .rd-mc input{width:22px;height:22px}
+.rd.phone .rd-mc input{width:24px;height:24px}
 .rd.phone .rd-mw{font:var(--tm-strong)}
 .rd.phone .rd-ms,.rd.phone .rd-md>.mb-row{font:var(--tm-meta)}
 .rd.phone .rd-md{margin:0}
