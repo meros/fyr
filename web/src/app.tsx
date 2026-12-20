@@ -199,6 +199,7 @@ function App() {
     undNav,
     selRow,
     secThreads,
+    moves,
     goalsShell,
     goalById,
   } = { ...L, ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G, ...I, ...J };
@@ -403,7 +404,7 @@ function App() {
             allProjects={fullStore.projects}
             allHosts={fullStore.hostList}
             shownHere={{ hidden: A.deviceHidden, set: A.setHidden }}
-            inbox={{ sec, threads: secThreads, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
+            inbox={{ sec, threads: secThreads, moves, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
             now={now}
             commands={cmds}
             open={{
@@ -594,7 +595,7 @@ function App() {
       return (
         <section class="th">
           <Boundary name="Status">
-            <HomeScreen sec={secThreads} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} keys={HOME_KEYS} />
+            <HomeScreen sec={secThreads} needs={moves} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} keys={HOME_KEYS} />
           </Boundary>
         </section>
       );
@@ -617,6 +618,7 @@ function App() {
         <div class={`${route.kind === "thread" || route.kind === "goal" ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
           <Rail
             sec={sec}
+            yours={moves.length}
             active={activeSection}
             profiles={byHost}
             conn={store.connShown}
@@ -638,6 +640,7 @@ function App() {
           <Boundary name="The inbox">
             <Inbox
               sec={sec}
+              yours={moves.length}
               rows={rows}
               guest={guest}
               now={now}

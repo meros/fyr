@@ -21,8 +21,8 @@ import { moveOnAfterAnswer } from "./no-interrupt.ts";
 import { decisionGitHubMerge } from "./workflow-scope.ts";
 
 
-export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "help" | "setInText" | "secThreads" | "gatedRef" | "viewThread"> & { /** the thread whose decision is answered: the open one, or the round's (V0.round) */ actThread: Thread | undefined }) {
-  const { api, threadsRef, tracker, setTracker, cards, setCards, help, setInText, secThreads: sec, gatedRef, viewThread, actThread } = c;
+export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" | "threadsRef" | "tracker" | "setTracker" | "cards" | "setCards" | "help" | "setInText" | "moves" | "gatedRef" | "viewThread"> & { /** the thread whose decision is answered: the open one, or the round's (V0.round) */ actThread: Thread | undefined }) {
+  const { api, threadsRef, tracker, setTracker, cards, setCards, help, setInText, moves, gatedRef, viewThread, actThread } = c;
   // Decision card state follows the open decision.
   const decision: Decision | null = actThread ? currentDecision(actThread) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- only a newly opened decision (its id) seeds a card; the decision and the cards are read at that moment */
@@ -77,8 +77,8 @@ export function useDecisionCards(c: Pick<ReturnType<typeof useAppState>, "api" |
 
   // ---- the window title and app badge ----
   useEffect(() => {
-    syncWindowPresence(sec.needs.length, viewThread?.title);
-  }, [sec.needs.length, viewThread?.title]);
+    syncWindowPresence(moves.length, viewThread?.title);
+  }, [moves.length, viewThread?.title]);
 
   // Track whether focus is in a text field only while the key-hint bar (?) is visible, so focusing/blurring inputs
   // never triggers a full App re-render during normal typing.

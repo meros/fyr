@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
-import { clearLine, homeDay, homeMode, homeMoves, hourTicks, nextWake, offLine, openAt, partlyDown, type HomeDay, type HomeMove, homeNeeds, homeRunning } from "./home.ts";
+import { clearLine, homeDay, homeMode, homeMoves, hourTicks, nextWake, offLine, openAt, partlyDown, type HomeDay, type HomeMove, homeRunning } from "./home.ts";
 import { StateIcon, stateClass } from "./icons.tsx";
 import { profilesOf, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { HostMeters, useLoad } from "./load-ui.tsx";
@@ -24,6 +24,8 @@ import type { ComponentChildren } from "preact";
 interface HomeProps {
   /** what the inbox shows (its filters and quiet hours hold here too) */
   sec: Sections;
+  /** V0.one-needs-count: what waits for the owner, in Your move's order */
+  needs: Thread[];
   projects: Project[];
   /** slice 2b: each host's profiles, for the quota lines' names */
   profiles: HostProfiles;
@@ -49,7 +51,7 @@ interface HomeProps {
 export function HomeScreen(p: HomeProps) {
   const listed = useMemo(() => [...p.sec.pinned, ...SECTIONS.flatMap((s) => p.sec[s.key])], [p.sec]);
   const byId = useMemo(() => Object.fromEntries(listed.map((t) => [t.id, t])), [listed]);
-  const needs = useMemo(() => homeNeeds(listed), [listed]);
+  const needs = p.needs;
   const running = useMemo(() => homeRunning(listed), [listed]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
   const wake = useMemo(() => nextWake(listed, p.now), [listed, minuteOf(p.now)]);
