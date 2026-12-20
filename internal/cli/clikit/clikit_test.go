@@ -1,6 +1,7 @@
 package clikit
 
 import (
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -66,7 +67,8 @@ func TestPendingConcurrentResolveAndClose(t *testing.T) {
 			wg.Add(1)
 			go func(i int) {
 				defer wg.Done()
-				id := "req"
+				// One id each, as Next gives every real caller (V0.pending-test-flake).
+				id := strconv.Itoa(i)
 				ch, drop, ok := p.Register(id)
 				defer drop()
 				if !ok {
@@ -76,8 +78,12 @@ func TestPendingConcurrentResolveAndClose(t *testing.T) {
 					}
 					return
 				}
-				p.Resolve(id, i)
-				<-ch
+				// Either Resolve delivers the answer or Close got here first.
+				resolved := p.Resolve(id, i)
+				v, open := <-ch
+				if open != resolved || open && v != i {
+					t.Errorf("id %s: got %d, open %v, resolved %v", id, v, open, resolved)
+				}
 			}(g)
 		}
 		p.Close()
