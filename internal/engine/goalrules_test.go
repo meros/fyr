@@ -87,6 +87,9 @@ func goalRestartOverBoot(t *testing.T, graceful bool) {
 		h.m.StopAll()
 	}
 	h2 := startHarness(t, h.dir, h.db, time.Minute)
+	if cs := invCards(h2.e, InvThreadRestartLiveWork); len(cs) != 0 {
+		t.Fatalf("the rule's own start raised a card: %+v", cs)
+	}
 	if err := h2.e.ResumeEffects(); err != nil {
 		t.Fatal(err)
 	}

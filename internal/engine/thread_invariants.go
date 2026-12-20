@@ -514,7 +514,7 @@ func (e *Engine) checkThreadLoad() {
 	for _, it := range items {
 		t := it.t
 		var probs []string
-		if t.Starting != nil {
+		if t.Starting != nil && !t.StartedByGoal() { // V0.goal-rules: that start is this boot's own
 			probs = append(probs, "starting!=nil")
 		}
 		if t.MachineWait != nil {

@@ -520,6 +520,14 @@ func TestNoticeRules(t *testing.T) {
 			}
 		}
 	}
+	// V0.goal-rules: the agent a goal's rule starts again is told why.
+	rows["goal.restart"] = func(t *testing.T) {
+		th := &Thread{ID: "t1", SessionID: "s", Conversation: Conversation{Running: true, RunStartedAt: &ruleOn}}
+		th, res := reduceIn(t, ruledGoal(nil), th, Input{Source: Observer(ObsProcess), Kind: KindProcessLost, Args: ProcessLostArgs{Message: "signal: killed"}}, goalNow)
+		if n := queued(t, th, "goal.restart"); !wakes(res) || !strings.Contains(n.What, "signal: killed") {
+			t.Fatalf("notice %+v wakes=%v", n, wakes(res))
+		}
+	}
 	for _, r := range NoticeRules {
 		f := rows[r.Name]
 		if f == nil {

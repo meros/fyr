@@ -223,6 +223,14 @@ func goalRestart(g *Goal, before, t *Thread, in Input, now time.Time) []Event {
 	return []Event{{EventGoalRestarted, map[string]any{"goal": g.ID, "title": g.Title, "message": f.Message}}}
 }
 
+// StartedByGoal reports that the start in progress is the one the restart rule
+// asked for: the act and the start carry the time of one reduce.
+func (t *Thread) StartedByGoal() bool {
+	return t.Starting != nil && slices.ContainsFunc(t.GoalActs, func(a GoalAct) bool {
+		return a.Rule == GoalRuleRestart && a.At.Equal(*t.Starting)
+	})
+}
+
 // ownerMustFix reports that a dead process's last words may name a cause a
 // restart does not fix: a sign-in, the quota, the provider. A word too many
 // costs only a card.

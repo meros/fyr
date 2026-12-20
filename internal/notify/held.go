@@ -79,8 +79,8 @@ type Held struct {
 // The states of a held push that is not about its thread's own state
 // (V0.goal-rules): it keeps its own place beside the thread's.
 const (
-	HeldGoal   = "goal"   // the goal stands still
-	HeldDeploy = "deploy" // the thread's production deploy failed
+	HeldGoal   = "goal"          // the goal stands still
+	HeldDeploy = "deploy-failed" // the thread's production deploy failed
 )
 
 func (h Held) key() string {
