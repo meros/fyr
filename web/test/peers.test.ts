@@ -123,6 +123,6 @@ test("V0.app-session-at-start: what still uses the old link, and what to do", ()
   assert.equal(n?.lines.length, 4);
   assert.match(n!.lines[0], /host-a without being paired/);
   assert.match(n!.lines[1], /link to host-b is down/);
-  assert.match(n!.lines[2], /^host-c reached .* 5m ago\. Pair them/);
+  assert.match(n!.lines[2], /^host-c reached .* 5 min ago\. Pair them/);
   assert.match(n!.lines[3], /^host-d reached .* just now, because/);
 });
