@@ -17,7 +17,7 @@ import (
 func (f *Front) SetLANOrigin(o string) { f.lanOrigin.Store(&o) }
 
 // OwnerHandler serves the owner socket (V0.130 (1), V0.157): the one local
-// channel, which no mode gates. fyr open, fyr device add|approve|revoke|list
+// channel, which no mode gates. fyr open, fyr device add|approve|revoke|allow|list
 // and fyr auth status|observe|enforce come through it.
 func (f *Front) OwnerHandler(origin string) http.Handler {
 	mux := http.NewServeMux()
@@ -78,9 +78,24 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "revoked": gone})
 	})
+	mux.HandleFunc("POST /device/allow", func(w http.ResponseWriter, r *http.Request) {
+		if !needAuth(w) {
+			return
+		}
+		var b struct{ ID string }
+		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+			return
+		}
+		c, ok := f.opt.Auth.Allow(b.ID, "owner.sock")
+		if !ok {
+			api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": notBlocked})
+			return
+		}
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
+	})
 	mux.HandleFunc("GET /device/list", func(w http.ResponseWriter, r *http.Request) {
 		if needAuth(w) {
-			api.WriteJSON(w, 200, map[string]any{"devices": f.opt.Auth.List()})
+			api.WriteJSON(w, 200, map[string]any{"devices": f.opt.Auth.List(), "blocked": f.opt.Auth.Blocked()})
 		}
 	})
 	mux.HandleFunc("GET /auth/status", func(w http.ResponseWriter, r *http.Request) {

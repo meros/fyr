@@ -328,7 +328,7 @@ func TestRevokeClosesTheStreamAndBlocksTheNode(t *testing.T) {
 	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state", Cookie: l.Tailnet}); r.Status != 401 {
 		t.Errorf("the stolen cookie: %d", r.Status)
 	}
-	if r := status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state"}); r.Status != 403 || r.Session() != "" {
+	if r := status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state"}); r.Status != 401 || r.Session() != "" {
 		t.Errorf("the revoked device's node enrolled again: %d session %q", r.Status, r.Session())
 	}
 }

@@ -4,14 +4,35 @@
       {
         "id": "x",
         "name": "x",
+        "agent": "x",
         "how": "x",
         "created": "2026-01-01T00:00:00Z",
         "lastSeen": "2026-01-01T00:00:00Z",
         "node": "x",
         "by": "x",
+        "count": 1,
+        "sessions": [
+          {
+            "id": "x",
+            "name": "x",
+            "created": "2026-01-01T00:00:00Z",
+            "lastSeen": "2026-01-01T00:00:00Z"
+          }
+        ],
+        "hosts": [
+          "x"
+        ],
+        "blocked": true,
         "pending": true,
         "code": "x",
         "codeUntil": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "blocked": [
+      {
+        "id": "x",
+        "name": "x",
+        "at": "2026-01-01T00:00:00Z"
       }
     ],
     "modes": [
@@ -44,13 +65,18 @@
   },
   "nullable": [
     ".devices",
+    ".blocked",
     ".modes",
     ".modes[].success",
     ".audit"
   ],
   "optional": [
+    ".devices[].agent",
     ".devices[].node",
     ".devices[].by",
+    ".devices[].sessions",
+    ".devices[].hosts",
+    ".devices[].blocked",
     ".devices[].pending",
     ".devices[].code",
     ".devices[].codeUntil",
@@ -61,6 +87,7 @@
   ],
   "zero": {
     "devices": null,
+    "blocked": null,
     "modes": null,
     "audit": null,
     "legacyFronts": 0,

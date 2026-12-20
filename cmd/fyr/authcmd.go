@@ -63,7 +63,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 
 var subcommandUsage = map[string]string{
 	"auth":       "status | observe [browser|peer] | enforce [browser|peer] | owner [LOGIN]",
-	"device":     "add [-name N] | approve CODE | revoke ID | list",
+	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | list",
 	"host":       "list | remove ID | drive ID on|off",
 	"pair":       "[CODE [-addr host:port]]",
 	"rotate-key": "[-data DIR]",
@@ -178,6 +178,15 @@ func authCommand(word string, args []string) error {
 			return err
 		}
 		fmt.Printf("Revoked %v.\n", out["revoked"])
+	case "device allow":
+		if len(more) != 1 {
+			return fmt.Errorf("usage: fyr device allow ID")
+		}
+		out, err := ownerCall(*data, "POST", "/device/allow", map[string]string{"id": more[0]})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%v may sign in again.\n", out["device"])
 	case "host list":
 		out, err := ownerCall(*data, "GET", "/host/list", nil)
 		if err != nil {
@@ -270,7 +279,6 @@ func printDevices(w io.Writer, out map[string]any) {
 	devs, _ := out["devices"].([]any)
 	if len(devs) == 0 {
 		fmt.Fprintln(w, "No signed-in devices.")
-		return
 	}
 	for _, d := range devs {
 		m, _ := d.(map[string]any)
@@ -278,7 +286,26 @@ func printDevices(w io.Writer, out map[string]any) {
 		if p, _ := m["pending"].(bool); p {
 			state = fmt.Sprintf("  WAITING, code %v", m["code"])
 		}
-		fmt.Fprintf(w, "%-14v %-8v %-40v last used %s%s\n", m["id"], m["how"], m["name"], formatTimestamp(m["lastSeen"]), state)
+		if n, _ := m["count"].(float64); n > 1 {
+			state += fmt.Sprintf("  %d sessions", int(n))
+		}
+		if hs, _ := m["hosts"].([]any); len(hs) > 0 {
+			var names []string
+			for _, h := range hs {
+				names = append(names, fmt.Sprint(h))
+			}
+			state += "  on " + strings.Join(names, ", ")
+		}
+		used := "last used " + formatTimestamp(m["lastSeen"])
+		if n, counted := m["count"].(float64); counted && n == 0 {
+			used = "not signed in here"
+		}
+		fmt.Fprintf(w, "%-22v %-8v %-40v %s%s\n", m["id"], m["how"], m["name"], used, state)
+	}
+	blocked, _ := out["blocked"].([]any)
+	for _, b := range blocked {
+		m, _ := b.(map[string]any)
+		fmt.Fprintf(w, "%-22v signed out %s: %v may not sign in (fyr device allow %v)\n", m["id"], formatTimestamp(m["at"]), m["name"], m["id"])
 	}
 }
 

@@ -52,6 +52,7 @@
 .sg-how>summary{display:inline-block;cursor:pointer;color:var(--harbour);font-weight:500;list-style:none}
 .sg-how>summary::-webkit-details-marker{display:none}
 .sg-how[open]>summary{margin-bottom:2px}
+.devses>span{display:block} /* a device's sessions, one to a line */
 /* the question a press that cannot be taken back asks in place (ConfirmButton) */
 .cfmb{display:inline-flex;gap:8px;align-items:center} /* not .cfm: that is the confirmation dialog and sheet (confirm-ui.tsx) */
 .pst.thisdev,.pst.inl-p{display:inline-block;margin-left:8px;vertical-align:1px} /* a small pill beside a name ("this device", "Cannot run"). Its own class: .you is the chat bubble of the owner's message and .here the thread's "you are here" rule, and each made the pill a bar */

@@ -147,6 +147,7 @@ type Front struct {
 	// refused: per-way throttle for observe-mode auth refusal logs.
 	refusedMu   sync.Mutex
 	refusedLast map[string]time.Time
+	unboundAt   map[string]time.Time // by session: when its node was last asked for and was not the owner's (refusedMu)
 	// client is the web client served and its build (V0.13); a client-only
 	// deploy swaps it (V0.81).
 	client atomic.Pointer[clientBuild]
@@ -512,7 +513,7 @@ func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
 			defer f.streams.add(p.ID, cancel)()
 			// V0.revoke-stream-toctou: close the window where a revoke ran between
 			// withAuth's Lookup and streams.add, so streams.close missed this stream.
-			if f.opt.Auth != nil && !f.opt.Auth.Has(p.ID) {
+			if f.opt.Auth != nil && !f.opt.Auth.Has(sessionID(r)) {
 				f.signedOut(w, r, false, nil)
 				return
 			}

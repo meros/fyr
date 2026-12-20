@@ -2,9 +2,27 @@
 // approval, and the mode of the browser way in. Pure: the words and the counts; the page is devices-ui.tsx.
 import { relTime } from "./format.ts";
 
+interface SessionRow {
+  id: string;
+  /** the browser */
+  name: string;
+  created: string;
+  lastSeen: string;
+}
+
+/** V0.one-client-per-device: a phone or computer, with its sessions under it; or a device that waits for approval. */
 export interface DeviceRow {
   id: string;
   name: string;
+  /** its browser, when the name is the machine's */
+  agent?: string;
+  /** how many sessions it has on this host (missing from a host before V0.one-client-per-device); sessions names the newest ten */
+  count?: number;
+  sessions?: SessionRow[];
+  /** the other hosts it is signed in on */
+  hosts?: string[];
+  /** it has a session, but gets no new one until it is allowed again */
+  blocked?: boolean;
   how: "local" | "tailnet" | "link" | "code" | string;
   created: string;
   lastSeen: string;
@@ -15,6 +33,13 @@ export interface DeviceRow {
   /** the approval code of a waiting device */
   code?: string;
   codeUntil?: string;
+}
+
+/** A device that was signed out, and may not sign in by itself until it is allowed again. */
+interface BlockedRow {
+  id: string;
+  name: string;
+  at: string;
 }
 
 export interface ModeRow {
@@ -39,6 +64,8 @@ interface AuditRow {
 
 export interface AuthState {
   devices: DeviceRow[];
+  /** missing from a host before V0.one-client-per-device */
+  blocked?: BlockedRow[];
   modes: ModeRow[];
   /** null from a host before V0.devices-empty-audit whose trail is empty */
   audit: AuditRow[] | null;
@@ -65,10 +92,32 @@ export function codeShow(code: string | undefined): string {
   return code ? `${code.slice(0, 4)}-${code.slice(4)}` : "";
 }
 
-/** The line under a device's name: how it got in, and when it was last used. */
+function ago(at: string, now: number): string {
+  return now - Date.parse(at) < 60_000 ? "now" : `${relTime(at, now)} ago`;
+}
+
+/** The line under a device's name: its browser, how it got in, when it was last used here, and where else it is. */
 export function deviceLine(d: DeviceRow, now: number): string {
-  const used = now - Date.parse(d.lastSeen) < 60_000 ? "now" : relTime(d.lastSeen, now);
-  return `${howWords(d.how)} · last used ${used === "now" ? "now" : `${used} ago`}`;
+  const out = d.agent ? [d.agent, howWords(d.how)] : [howWords(d.how)];
+  const here = (d.count ?? 1) > 0;
+  if (here) out.push(`last used ${ago(d.lastSeen, now)}`);
+  if (d.hosts?.length) out.push(`${here ? "also" : "signed in"} on ${d.hosts.join(", ")}`);
+  if (d.blocked) out.push("cannot sign in again");
+  return out.join(" · ");
+}
+
+/** The fold under a device with several sessions: its label, and a line for each session the host names. */
+export function sessionLines(d: DeviceRow, now: number): { label: string; lines: string[] } | null {
+  const n = d.count ?? 1;
+  if (n < 2 || !d.sessions?.length) return null;
+  const lines = d.sessions.map((s) => `${s.name} · last used ${ago(s.lastSeen, now)}`);
+  if (n > lines.length) lines.push(`${n - lines.length} older`);
+  return { label: `${n} sessions`, lines };
+}
+
+/** The line under a signed-out device's name. */
+export function blockedLine(b: BlockedRow, now: number): string {
+  return `Signed out ${ago(b.at, now)}`;
 }
 
 /** The signed-in devices and the ones that wait, apart. */

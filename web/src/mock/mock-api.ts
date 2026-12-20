@@ -548,7 +548,7 @@ export function createMockApi(scenario: string): Api {
     async autoDeploy(host) {
       return read(nameOf(host), (h) => ({ on: h.deployOn }));
     },
-    // V0.157: Settings → Devices: this device, a phone that got in through Tailscale, a tablet added by a link and one
+    // V0.157: Settings → Devices: this device, a phone on Tailscale with three sessions, a tablet added by a link and one
     // that waits with a code.
     async authState() {
       return answer(() => JSON.parse(JSON.stringify(mockAuth)) as AuthState);
@@ -581,7 +581,10 @@ export function createMockApi(scenario: string): Api {
       return { ok: true, code: "fyr1-F7QK-2M9X-AB34-CD56-K7QM2XRA3B", until: new Date(Date.now() + 10 * 60_000).toISOString(), link: "https://desk.tail1234.ts.net:7443/?settings=hosts&pair=fyr1-F7QK-2M9X-AB34-CD56-K7QM2XRA3B", svg: MOCK_QR };
     },
     async authAct(action, body) {
-      if (action === "revoke") mockAuth.devices = mockAuth.devices.filter((d) => d.id !== body.id && d.by !== body.id);
+      if (action === "revoke") {
+        for (const d of mockAuth.devices) if (d.id === body.id && d.node) (mockAuth.blocked ??= []).unshift({ id: d.id, name: d.name, at: new Date().toISOString() });
+        mockAuth.devices = mockAuth.devices.filter((d) => d.id !== body.id && d.by !== body.id);
+      } else if (action === "allow") mockAuth.blocked = mockAuth.blocked?.filter((b) => b.id !== body.id);
       else if (action === "approve" || action === "deny") {
         const d = mockAuth.devices.find((x) => x.pending && (x.id === body.id || x.code === body.code));
         if (!d) return { ok: false, error: "That code does not work (it may have ended)" };
@@ -882,10 +885,26 @@ const mockAuth: AuthState = {
   you: "dev_you",
   devices: [
     { id: "dev_you", name: "Chrome on Linux · on desk", how: "local", created: iso(60 * 24 * 9), lastSeen: iso(0) },
-    { id: "dev_phone", name: "Chrome on Android", how: "tailnet", created: iso(60 * 24 * 6), lastSeen: iso(12), node: "n100.64.0.2" },
+    {
+      id: "node:n100.64.0.2",
+      name: "phone",
+      agent: "Chrome on Android",
+      how: "tailnet",
+      created: iso(60 * 24 * 6),
+      lastSeen: iso(12),
+      node: "n100.64.0.2",
+      count: 3,
+      hosts: ["host-b"],
+      sessions: [
+        { id: "dev_p1", name: "Chrome on Android", created: iso(60 * 5), lastSeen: iso(12) },
+        { id: "dev_p2", name: "Firefox on Android", created: iso(60 * 30), lastSeen: iso(60 * 6) },
+        { id: "dev_p3", name: "Chrome on Android", created: iso(60 * 24 * 6), lastSeen: iso(60 * 31) },
+      ],
+    },
     { id: "dev_tab", name: "Safari on iPad", how: "link", created: iso(60 * 5), lastSeen: iso(60 * 3), by: "dev_you" },
     { id: "dev_wait", name: "Firefox on Windows", how: "code", created: iso(2), lastSeen: iso(0), pending: true, code: "K7QM2XRA", codeUntil: new Date(Date.now() + 3 * 60_000).toISOString() },
   ],
+  blocked: [{ id: "node:n100.64.0.9", name: "old-phone", at: iso(60 * 24 * 3) }],
   modes: [
     { way: "browser", mode: "observe", hand: false, since: iso(60 * 24 * 2), refused: 0, success: { local: 4, tailnet: 2 }, ready: false, why: "1 day of clean days to go" },
     { way: "peer", mode: "observe", hand: false, since: iso(60 * 24 * 2), refused: 0, success: null, ready: false, why: "this way in cannot enforce yet" },

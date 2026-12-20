@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -58,16 +59,19 @@ func (f *fakeFront) get() (map[string]string, []string) {
 }
 
 type fakeAuth struct {
-	mu       sync.Mutex
-	mode     string
-	refused  []string
-	revoked  []string
-	signed   []session.Device
-	onMode   func(way, mode string)
-	onDevice func(session.Device)
-	onRevoke func([]string)
-	gate     func() (bool, string)
-	links    func() int
+	mu        sync.Mutex
+	mode      string
+	refused   []string
+	revoked   []string
+	signed    []session.Device
+	applied   []string
+	allow     func(session.ClientRef)
+	remote    func() []session.Remote
+	onMode    func(way, mode string)
+	onClients func()
+	onRevoke  func(session.Gone)
+	gate      func() (bool, string)
+	links     func() int
 }
 
 func (a *fakeAuth) Mode(string) string     { a.mu.Lock(); defer a.mu.Unlock(); return a.mode }
@@ -79,9 +83,23 @@ func (a *fakeAuth) WouldRefuse(way string) {
 }
 func (a *fakeAuth) SetPeerGate(g func() (bool, string), l func() int) { a.gate, a.links = g, l }
 func (a *fakeAuth) OnMode(f func(way, mode string))                   { a.onMode = f }
-func (a *fakeAuth) Signed() []session.Device                          { return a.signed }
-func (a *fakeAuth) OnDevice(f func(session.Device))                   { a.onDevice = f }
-func (a *fakeAuth) OnRevoke(f func([]string))                         { a.onRevoke = f }
+func (a *fakeAuth) Signed() []session.Device                          { a.mu.Lock(); defer a.mu.Unlock(); return a.signed }
+func (a *fakeAuth) set(l ...session.Device)                           { a.mu.Lock(); a.signed = l; a.mu.Unlock() }
+func (a *fakeAuth) Clients() (out []session.ClientRef) {
+	for _, d := range a.Signed() {
+		out = append(out, session.ClientRef{ID: d.Client(), Name: d.Name, How: d.How})
+	}
+	return out
+}
+func (a *fakeAuth) OnClients(f func())                  { a.onClients = f }
+func (a *fakeAuth) OnAllow(f func(session.ClientRef))   { a.allow = f }
+func (a *fakeAuth) SetRemote(f func() []session.Remote) { a.remote = f }
+func (a *fakeAuth) OnRevoke(f func(session.Gone))       { a.onRevoke = f }
+func (a *fakeAuth) ApplyClient(id, _, state string, _ time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.applied = append(a.applied, id+" "+state)
+}
 func (a *fakeAuth) Revoke(id, by string) []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -214,7 +232,7 @@ func TestPeerListenBindFailureStillWiresAuthAndRevocationHooks(t *testing.T) {
 	if r.port.Load() != 0 {
 		t.Fatalf("port = %d, want 0 when PeerListen bind fails", r.port.Load())
 	}
-	if st.onMode == nil || st.onDevice == nil || st.onRevoke == nil || st.gate == nil || old.onUse == nil || host.onWhois == nil {
+	if st.onMode == nil || st.onClients == nil || st.onRevoke == nil || st.gate == nil || old.onUse == nil || host.onWhois == nil {
 		t.Fatal("auth hooks were skipped after PeerListen bind failure")
 	}
 	got, _ := fr.get()
@@ -278,11 +296,12 @@ func TestV183DevicesFollowTheRoster(t *testing.T) {
 	if !deviceKnown(r.ros, "d1") {
 		t.Fatal("a signed-in device is not in the roster")
 	}
-	st.onDevice(session.Device{ID: "d2", Name: "tablet", How: session.HowTailnet})
+	st.set(append(st.signed, session.Device{ID: "d2", Name: "tablet", How: session.HowLink})...)
+	st.onClients()
 	if !deviceKnown(r.ros, "d2") {
 		t.Fatal("a new device is not in the roster")
 	}
-	st.onRevoke([]string{"d2"})
+	st.onRevoke(session.Gone{Clients: []session.ClientRef{{ID: "d2"}}})
 	if !r.ros.DeviceRevoked("d2") {
 		t.Fatal("a revoke here did not reach the roster")
 	}
@@ -450,4 +469,52 @@ func TestOwnerLoginComesFromConfigOrOwnerRouteNotTailnetSelf(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"ownerLogin":"cfg@example.com"`) || !strings.Contains(w.Body.String(), `"source":"config"`) {
 		t.Fatalf("GET config source: %d %s", w.Code, w.Body)
 	}
+}
+
+// V0.one-client-per-device: a node's sessions are one statement of each kind; a
+// sign-out and an allow are the roster's; a session that is over is no longer
+// listed elsewhere, a node is.
+func TestAClientIsOneStatementHoweverManySessions(t *testing.T) {
+	r := newRig(t)
+	phone := func(id string) session.Device {
+		return session.Device{ID: id, Name: "phone", How: session.HowTailnet, Node: "nPHONE"}
+	}
+	st := &fakeAuth{signed: []session.Device{phone("d1"), {ID: "laptop", Name: "laptop", How: session.HowLocal}}}
+	r.start(t, Deps{Auth: st})
+	n := len(r.ros.Statements())
+	for i := 0; i < 20; i++ {
+		st.set(phone("d1"), phone("x"+strconv.Itoa(i)), session.Device{ID: "laptop", Name: "laptop", How: session.HowLocal})
+		st.onClients()
+	}
+	if got := len(r.ros.Statements()); got != n {
+		t.Fatalf("20 more sessions of one phone: %d statements, was %d", got, n)
+	}
+	const id = "node:nPHONE"
+	if !deviceKnown(r.ros, id) {
+		t.Fatal("an older host does not know the client (no device-add)")
+	}
+	st.set() // both have no session left
+	st.onClients()
+	var here []string
+	for _, c := range r.ros.Clients() {
+		if len(c.Installs) > 0 {
+			here = append(here, c.ID)
+		}
+	}
+	if len(here) != 1 || here[0] != id {
+		t.Fatalf("signed in here after both sessions ended: %v (want the node only)", here)
+	}
+	st.onRevoke(session.Gone{Clients: []session.ClientRef{{ID: id, Name: "phone"}}})
+	if !r.ros.DeviceRevoked(id) || deviceKnown(r.ros, id) {
+		t.Fatal("a signed-out client is still taken by a host")
+	}
+	st.allow(session.ClientRef{ID: id, Name: "phone"})
+	if r.ros.DeviceRevoked(id) || !deviceKnown(r.ros, id) {
+		t.Fatal("an allowed client is still refused")
+	}
+	eventually(t, "the front did not take the roster's word", func() bool {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		return len(st.applied) > 0 && st.applied[len(st.applied)-1] == id+" allowed"
+	})
 }

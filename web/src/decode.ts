@@ -222,5 +222,5 @@ export function decodePrReply(raw: unknown): PrReply {
 /** GET /api/front/auth/state. */
 export function decodeAuthState(raw: unknown): AuthState {
   const s = obj(raw) as unknown as AuthState;
-  return { ...s, devices: arr(s.devices), modes: arr(s.modes) };
+  return { ...s, devices: arr(s.devices), blocked: arr(s.blocked), modes: arr(s.modes) };
 }

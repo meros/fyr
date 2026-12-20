@@ -186,6 +186,10 @@ const sizes = [
   { name: "phone", w: 390, h: 844, mobile: true },
 ];
 const app = `document.querySelector('.m-app, .shell')`;
+// Another site, as the browser sees it: the stack is on 127.0.0.1, this page on localhost.
+const other = http.createServer((_, res) => res.writeHead(200, { "Content-Type": "text/html" }).end(`<a id="go" href="${stackInfo.serve}/?open=x">open</a>`));
+await new Promise((r) => other.listen(0, "localhost", r));
+const otherSite = `http://localhost:${other.address().port}/`;
 try {
   // Phase 1 (observe): desktop and phone run concurrently.
   await owner("POST", "/auth/mode", { way: "browser", mode: "observe" });
@@ -200,6 +204,20 @@ try {
     check(session?.httpOnly === true && session?.sameSite === "Strict", `${size.name}: the session cookie is HttpOnly and SameSite=Strict`);
     const hosts = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.hosts.map(h => h.name).sort().join(','))`);
     check(hosts === "laptop,server", `${size.name}: the signed-in page reads the API and its front follows its host (${hosts})`);
+
+    // V0.one-client-per-device: a page opened from another site (a link in another app) comes without the Strict
+    // cookie. It keeps the session and reaches the app, with and without the service worker in between.
+    for (const via of ["", " through the service worker"]) {
+      if (via) {
+        await t.navigate(stackInfo.serve + "/");
+        await t.waitFor(`!!navigator.serviceWorker?.controller`, `${size.name}: the service worker to control the phone's page`);
+      }
+      await t.navigate(otherSite);
+      await t.evaluate("document.getElementById('go').click()");
+      await t.waitFor(`location.origin === ${JSON.stringify(stackInfo.serve)} && ${app}`, `${size.name}: a page opened from another site${via} to reach the app`);
+      check((await t.cookies(stackInfo.serve)).find((c) => c.name === "fyr_session")?.value === session?.value, `${size.name}: a page opened from another site${via} keeps the session`);
+      await t.evaluate("sessionStorage.clear()"); // the page opens itself again at most once in ten seconds per tab
+    }
     await t.close();
 
     // A browser that holds the fixture's tailnet session (the phone as V0.130 left it) is let in and gets no new one.

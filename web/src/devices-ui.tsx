@@ -1,13 +1,14 @@
 // SPEC V0.157, decision 0030 3.4: Settings → Sign-in (V0.settings-ia: was Devices), one page on the desktop and the
-// phone. In this order: the devices that wait, with Allow and Deny; the ones that are signed in, with Sign out; Add a
-// device (a link and a QR code, valid once for 10 minutes); Allow by code; whether signing in is required; and last,
+// phone. In this order: the devices that wait, with Allow and Deny; the ones that are signed in on any host, one row
+// for each phone or computer with its sessions folded under it (V0.one-client-per-device), with Sign out; the ones that
+// were signed out, with Allow again; Add a device (a link and a QR code, valid once for 10 minutes); Allow by code; whether signing in is required; and last,
 // how this device gets in. The width is the only difference.
 import { type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { AddDeviceQR } from "./add-device-qr.tsx";
 import { useAsk } from "./confirm-ui.tsx";
-import { autoNotice, codeShow, deviceLine, devicesNeed, modeLine, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
+import { autoNotice, blockedLine, codeShow, deviceLine, devicesNeed, modeLine, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
 import { requireSignInAsk } from "./settings/settings-asks.ts";
 import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
@@ -123,12 +124,29 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           ))}
         </Group>
       )}
-      <Group label="Devices" title="Signed in" foot="A device is signed in on this host only." how="Sign out ends its session here and closes what it has open; the devices it added go with it.">
+      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it.">
         {signedIn.length === 0 && <Empty text="No device is signed in." />}
         {signedIn.map((d) => (
-          <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} />
+          <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} onAllow={() => void act("allow", { id: d.id })} />
         ))}
       </Group>
+      {!!s.blocked?.length && (
+        <Group label="Signed out" title="Signed out" foot="These devices cannot sign in, on any host, until you allow them.">
+          {s.blocked.map((b) => (
+            <Row
+              key={b.id}
+              class="devout"
+              title={b.name}
+              desc={blockedLine(b, now)}
+              end={
+                <Button class="btn" disabled={ro || !you} onClick={() => void act("allow", { id: b.id })}>
+                  Allow again
+                </Button>
+              }
+            />
+          ))}
+        </Group>
+      )}
       <AddDeviceQR
         api={api}
         disabled={ro || !you}
@@ -168,7 +186,8 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
 /** A signed-in device. Signing one out cannot be taken back from its row (it must sign in again), so the button asks
  *  in place (settings-rows.tsx ConfirmButton). One word on every row, this device's and another's: "Sign out…".
  *  "this device" is a small pill beside the name. */
-function DeviceItem({ d, now, you, disabled, onSignOut }: { d: DeviceRow; now: number; you: boolean; disabled: boolean; onSignOut(): void }) {
+function DeviceItem({ d, now, you, disabled, onSignOut, onAllow }: { d: DeviceRow; now: number; you: boolean; disabled: boolean; onSignOut(): void; onAllow(): void }) {
+  const ses = sessionLines(d, now);
   return (
     <Row
       class="dev"
@@ -178,8 +197,30 @@ function DeviceItem({ d, now, you, disabled, onSignOut }: { d: DeviceRow; now: n
           {you && <span class="pst thisdev">this device</span>}
         </>
       }
-      desc={deviceLine(d, now)}
-      end={<ConfirmButton label="Sign out" disabled={disabled} onConfirm={onSignOut} />}
+      acts={d.blocked}
+      desc={
+        <>
+          {deviceLine(d, now)}
+          {ses && (
+            <details class="sg-how devses">
+              <summary>{ses.label}</summary>
+              {ses.lines.map((l, i) => (
+                <span key={i}>{l}</span>
+              ))}
+            </details>
+          )}
+        </>
+      }
+      end={
+        <>
+          {d.blocked && (
+            <Button class="btn" disabled={disabled} onClick={onAllow}>
+              Allow again
+            </Button>
+          )}
+          <ConfirmButton label="Sign out" disabled={disabled} onConfirm={onSignOut} />
+        </>
+      }
     />
   );
 }

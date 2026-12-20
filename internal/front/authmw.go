@@ -38,6 +38,16 @@ func DeviceOf(r *http.Request) *session.Device {
 	return d
 }
 
+// sessionID is the id of the session a request carries, "" with none. The
+// principal is its client: what is asked of one session (its age, whether it
+// still lives) is asked by this.
+func sessionID(r *http.Request) string {
+	if d := DeviceOf(r); d != nil {
+		return d.ID
+	}
+	return ""
+}
+
 type pendingKey struct{}
 
 // signedIn: the request's principal is a real device (a session), not the
@@ -181,6 +191,15 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 			ok = false
 		}
 		enforce := st.Mode(session.WayBrowser) == session.ModeEnforce || httpguard.IsViaLAN(r) // the LAN is never observed
+		// V0.one-client-per-device: a page opened from another site or app comes
+		// without the cookie, which is SameSite=Strict, also when the browser holds
+		// one. Signing it in here would replace that session with a new one, each
+		// time. The page opens itself again from this origin instead; that request
+		// carries the cookie, or shows that there is none.
+		if !ok && have == "" && !exempt(r) && openedFromAnotherSite(r) {
+			bounce(w, http.StatusUnauthorized, "Opening Fyr.")
+			return
+		}
 		// V0.one-device-per-browser: a request that is served without a session
 		// (another install's probe of /.well-known/fyr, a file of the client) makes
 		// no device.
@@ -190,12 +209,19 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 			} else if nd != nil {
 				d, ok, pending = nd, !p, p
 			}
-		} else if ok && httpguard.IsViaServe(r) && d.How == session.HowTailnet && d.Node == "" && f.opt.Tailnet != nil && !enforce {
-			f.bindNode(r, d) // a V0.130 session signed in during observe: its node is approved (5.2)
+		} else if ok && httpguard.IsViaServe(r) && d.Node == "" && d.How != session.HowLocal && f.opt.Tailnet != nil {
+			// A session with no node (a V0.130 record, a link or a code): it goes under its
+			// node's client. One that signed in through the tailnet during observe has its
+			// node approved (5.2). A local session's cookie is fyr.localhost's: it is not a
+			// browser on the tailnet.
+			if d, ok = f.bindNode(r, d, d.How == session.HowTailnet && !enforce); !ok {
+				f.refuseBlocked(w, r)
+				return
+			}
 		}
 		if ok {
 			r = r.WithContext(context.WithValue(r.Context(), deviceKey{}, d))
-			r = r.WithContext(principal.With(r.Context(), principal.Principal{Kind: principal.KindDevice, ID: d.ID, How: principal.How(d.How)}))
+			r = r.WithContext(principal.With(r.Context(), principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}))
 			st.Success(session.WayBrowser, d.How)
 		} else {
 			r = r.WithContext(principal.With(r.Context(), legacy))
@@ -265,7 +291,7 @@ func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request, enforce boo
 	token, nd, res := st.EnrolTailnet(node.StableID, node.Name, agent, enforce)
 	switch res {
 	case session.EnrolRefused:
-		http.Error(w, "this device was removed", http.StatusForbidden)
+		f.refuseBlocked(w, r)
 		return nil, false, true
 	case session.EnrolPending:
 		setSession(w, token, true)
@@ -277,14 +303,55 @@ func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request, enforce boo
 	return nd, false, false
 }
 
-func (f *Front) bindNode(r *http.Request, d *session.Device) {
+// openedFromAnotherSite: a navigation another site or app started. The service
+// worker sends a page's navigation on with Sec-Fetch-Dest "empty", so a frame's
+// is not told apart there; the answer takes no frame (its policy).
+func openedFromAnotherSite(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	dest := r.Header.Get("Sec-Fetch-Dest")
+	return r.Header.Get("Sec-Fetch-Site") == "cross-site" && r.Header.Get("Sec-Fetch-Mode") == "navigate" && (dest == "document" || dest == "empty" || dest == "")
+}
+
+// refuseBlocked answers a client the owner signed out: a 401 that tells an open
+// page to reload, and for that page what to do about it.
+func (f *Front) refuseBlocked(w http.ResponseWriter, r *http.Request) {
+	const msg = "This device was signed out. To use it again, allow it in Settings → Sign-in on a signed-in device, or with fyr device allow on a machine that runs Fyr."
+	drain(r)
+	w.Header().Set("Cache-Control", "no-store")
+	if isDocument(r) {
+		http.Error(w, msg, http.StatusForbidden)
+		return
+	}
+	api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": msg, "signedOut": true, "blocked": true})
+}
+
+// bindNode puts a session under the client of the tailnet node it comes from.
+// It stays as it is when that is not a node of the owner's (a guest who got a
+// link); such a session is looked up again at most once a minute. ok is false
+// when the owner signed that client out.
+func (f *Front) bindNode(r *http.Request, d *session.Device, approve bool) (*session.Device, bool) {
+	f.refusedMu.Lock()
+	if time.Since(f.unboundAt[d.ID]) < time.Minute {
+		f.refusedMu.Unlock()
+		return d, true
+	}
+	f.refusedMu.Unlock()
 	ctx, cancel := context.WithTimeout(r.Context(), tailnetLookupTimeout)
 	defer cancel()
 	node, err := f.opt.Tailnet.Node(ctx, forwardedFor(r))
 	if err != nil || len(node.Tags) > 0 || node.Shared || node.Login != f.ownerLogin() {
-		return
+		f.refusedMu.Lock()
+		if f.unboundAt == nil {
+			f.unboundAt = map[string]time.Time{}
+		}
+		f.unboundAt[d.ID] = time.Now()
+		f.refusedMu.Unlock()
+		return d, true
 	}
-	f.opt.Auth.BindNode(d.ID, node.StableID, node.Name)
+	b, ok := f.opt.Auth.BindNode(d.ID, node.StableID, node.Name, approve)
+	return &b, ok
 }
 
 // forwardedFor is the address Serve saw the browser at: the first of

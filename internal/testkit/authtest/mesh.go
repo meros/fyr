@@ -296,3 +296,25 @@ func (n *MeshNode) SetBlocked(names ...string) {
 	b, _ = json.Marshal(res)
 	os.WriteFile(n.resolveFile, b, 0o600)
 }
+
+// Phone is a device of the owner's on the mesh's tailnet that runs no Fyr: a
+// browser that reaches every install through its Tailscale Serve.
+type Phone struct {
+	Node  Node
+	Serve map[string]*Serve // by the install's name
+}
+
+// AddPhone puts a phone on the tailnet and opens its way to every install.
+func (m *Mesh) AddPhone(name, ip string) (*Phone, error) {
+	p := &Phone{Node: Node{Name: name + ".tail-test.ts.net", IP: ip, UserID: 1, Online: true}, Serve: map[string]*Serve{}}
+	for _, n := range m.Nodes {
+		n.TS.AddNode(p.Node)
+		s, err := n.TS.ServeFor(p.Node, n.Fyrd.Sock(session.ServeSocket))
+		if err != nil {
+			return nil, err
+		}
+		m.cleanups = append(m.cleanups, s.Close)
+		p.Serve[n.Name] = s
+	}
+	return p, nil
+}
