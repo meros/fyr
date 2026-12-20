@@ -38,7 +38,7 @@ var DefaultGeometry = Geometry{Width: 1280, Height: 820}
 // Prefs is what the app remembers between starts, in
 // ~/.config/fyr/desktop.json: the window's size and the origin it last
 // signed in to, so a start loads the app with the session it has and asks
-// for a one-time link only on a 401.
+// for a one-time link only when it has none that works.
 type Prefs struct {
 	Window Geometry `json:"window"`
 	Origin string   `json:"origin,omitempty"`

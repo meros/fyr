@@ -202,7 +202,7 @@ func (w *wiring) wireListeners() {
 			// follows this host on loopback, behind the loopback guard (V0.14).
 			out.serve(listenLoopback(cfg.HostListen), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if old.onUse != nil {
-					old.onUse()
+					old.onUse(r)
 				}
 				hostHandler.ServeHTTP(w, r)
 			}))

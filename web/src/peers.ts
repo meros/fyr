@@ -1,6 +1,7 @@
 // SPEC V0.159, decision 0030 3.6: Settings → Hosts, the installs this one is paired with, the tailnet nodes that are
 // not (and why), and the owner's invite. Pure: the words; the panel is peers-ui.tsx.
 
+import { relTime } from "./format.ts";
 import { linkLine, type HostLink } from "./hosts.ts";
 
 interface MemberRow {
@@ -44,6 +45,8 @@ export interface PeerState {
   candidates: CandidateRow[];
   ignored?: IgnoredRow[];
   whoisLinkUses?: number;
+  /** V0.app-session-at-start: what still needs the old link between installs; missing when nothing does */
+  oldLink?: { hosts: { name: string; paired: boolean }[]; fronts: { name: string; paired: boolean; at: string }[] };
   inviteUntil?: string;
   signedIn?: boolean;
   /** V0.180: set while /etc/fyr/config.json differs from what fyrd read at start */
@@ -64,6 +67,21 @@ export function configNote(s: Pick<PeerState, "configChanged"> | null): { title:
   return {
     title: t.charAt(0).toUpperCase() + t.slice(1),
     how: "Fyr reads its config file at start. On NixOS, systemctl reload fyr restarts Fyr on the new file and the agents keep running.",
+  };
+}
+
+/** V0.app-session-at-start: what still uses the old link, one line each with what to do; null when nothing does. */
+export function oldLinkNote(s: Pick<PeerState, "oldLink"> | null, now: number): { title: string; lines: string[]; how: string } | null {
+  const o = s?.oldLink;
+  if (!o || o.hosts.length + o.fronts.length === 0) return null;
+  const ago = (at: string) => (now - Date.parse(at) < 60_000 ? "just now" : `${relTime(at, now)} ago`);
+  return {
+    title: "This host still uses the old link between hosts",
+    lines: [
+      ...o.hosts.map((h) => (h.paired ? `The link to ${h.name} is down, so this host reaches it the old way. Pairing, under Add a host, shows why.` : `This host reaches ${h.name} without being paired with it. Pair them under Add a host.`)),
+      ...o.fronts.map((f) => (f.paired ? `${f.name} reached this host the old way ${ago(f.at)}, because the link between them was down.` : `${f.name} reached this host without being paired with it ${ago(f.at)}. Pair them under Add a host.`)),
+    ],
+    how: "A later version of Fyr removes the old link. From then on, hosts reach each other only when they are paired.",
   };
 }
 

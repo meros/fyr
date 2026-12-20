@@ -30,7 +30,7 @@ import { readProjectsView, storeProjectsView } from "./settings-projects.tsx";
 import { DevicesPage, useAuthState } from "../devices-ui.tsx";
 import { NewProjectStep } from "../project-picker.tsx";
 import { hiddenCount, hostIsHidden, lastShownHost, projectIsHidden, setHostShown, setProjectShown } from "../hidden.ts";
-import { PeersPanel, usePeerState } from "../peers-ui.tsx";
+import { OldLinkNote, PeersPanel, usePeerState } from "../peers-ui.tsx";
 import { configNote } from "../peers.ts";
 import { devicesNeed, devicesSummary } from "../devices.ts";
 import { NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef } from "./settings-nav.ts";
@@ -685,6 +685,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 <b>{cfg.title}.</b> {cfg.how}
               </div>
             )}
+            <OldLinkNote s={peers.s} now={p.now} />
             <HostsPage
               rows={rows}
               now={p.now}

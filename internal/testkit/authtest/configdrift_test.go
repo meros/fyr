@@ -51,7 +51,15 @@ func TestARunningFyrdSaysItsConfigChanged(t *testing.T) {
 	if out, err := f.OwnerCall("GET", "/host/list", nil); err != nil || out["configChanged"] != note {
 		t.Fatalf("host list: %v %v", err, out["configChanged"])
 	}
-	if r, err := f.Get("/api/front/peer/state", ""); err != nil || r.Status != 200 || !strings.Contains(string(r.Body), note) {
+	link, err := f.OwnerOnce() // a new install requires sign-in (V0.app-session-at-start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie, err := authtest.Redeem(f.URL(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := f.Get("/api/front/peer/state", cookie); err != nil || r.Status != 200 || !strings.Contains(string(r.Body), note) {
 		t.Fatalf("Settings → Hosts' state: %v %+v", err, r)
 	}
 }

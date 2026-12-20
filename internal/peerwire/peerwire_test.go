@@ -110,16 +110,16 @@ func (a *fakeAuth) Revoke(id, by string) []string {
 type fakeOld struct {
 	mu    sync.Mutex
 	sets  []bool
-	onUse func()
+	onUse func(*http.Request)
 }
 
-func (o *fakeOld) Set(on bool)       { o.mu.Lock(); o.sets = append(o.sets, on); o.mu.Unlock() }
-func (o *fakeOld) SetOnUse(f func()) { o.onUse = f }
+func (o *fakeOld) Set(on bool)                    { o.mu.Lock(); o.sets = append(o.sets, on); o.mu.Unlock() }
+func (o *fakeOld) SetOnUse(f func(*http.Request)) { o.onUse = f }
 
-type fakeHost struct{ onWhois func() }
+type fakeHost struct{ onWhois func(*http.Request) }
 
-func (h *fakeHost) Members(*peer.Env) http.Handler { return http.NotFoundHandler() }
-func (h *fakeHost) SetOnWhois(f func())            { h.onWhois = f }
+func (h *fakeHost) Members(*peer.Env) http.Handler   { return http.NotFoundHandler() }
+func (h *fakeHost) SetOnWhois(f func(*http.Request)) { h.onWhois = f }
 
 type rig struct {
 	env  *peer.Env
@@ -266,8 +266,9 @@ func TestV183TheModeStartsAndStopsTheOldListeners(t *testing.T) {
 	if len(old.sets) != 2 || old.sets[0] || !old.sets[1] {
 		t.Fatalf("sets %v", old.sets)
 	}
-	old.onUse()
-	host.onWhois()
+	use := httptest.NewRequest("GET", "/api/state", nil)
+	old.onUse(use)
+	host.onWhois(use)
 	if len(st.refused) != 2 || st.refused[0] != session.WayPeer || st.refused[1] != session.WayPeer {
 		t.Fatalf("refused %v", st.refused)
 	}

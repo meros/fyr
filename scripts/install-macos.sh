@@ -398,5 +398,5 @@ for l in "${old_labels[@]}"; do
 done
 stop_agent "$label"
 launchctl bootstrap "$domain" "$plist"
-echo "started $label; open http://127.0.0.1:7777 · log $log"
+echo "started $label; open Fyr.app, or run $data/launcher/fyr open, to open it signed in · log $log"
 echo "release $tag ($short) is current; fyrd installs each new release of the $follow channel by itself (Settings → Auto-update)"

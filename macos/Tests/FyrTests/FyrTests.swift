@@ -83,6 +83,35 @@ final class FyrTests: XCTestCase {
     XCTAssertTrue(gate.allow(at: t0.addingTimeInterval(131)))
   }
 
+  // V0.app-session-at-start
+  func testSessionFindsTheWindowsCookieAndReadsTheStatus() throws {
+    let o = URL(string: "http://fyr.localhost:7777/")!
+    func cookie(_ name: String, _ domain: String) -> HTTPCookie {
+      HTTPCookie(properties: [.name: name, .value: "v", .domain: domain, .path: "/"])!
+    }
+    XCTAssertNil(Session.held(in: [cookie("fyr_session", "other.localhost"), cookie("x", "fyr.localhost")], origin: o))
+    XCTAssertEqual(Session.held(in: [cookie("fyr_session", "fyr.localhost")], origin: o)?.value, "v")
+    XCTAssertEqual(Session.state(Data(#"{"state":"in"}"#.utf8), status: 200), "in")
+    XCTAssertEqual(Session.state(Data(#"{"state":"none"}"#.utf8), status: 200), "none")
+    XCTAssertNil(Session.state(Data("<html>".utf8), status: 200))
+    XCTAssertNil(Session.state(Data(#"{"state":"none"}"#.utf8), status: 502))
+    let r = Session.request("POST", "/auth/once", origin: o, have: "abc", agent: "UA")!
+    XCTAssertEqual(r.url?.absoluteString, "http://fyr.localhost:7777/auth/once")
+    XCTAssertEqual(r.value(forHTTPHeaderField: "Cookie"), "fyr_session=abc")
+    XCTAssertEqual(r.value(forHTTPHeaderField: "X-Fyr"), "1")
+  }
+
+  // No Fyr at the origin: no session is made and no link is asked for.
+  func testSessionLeavesAnOriginThatDoesNotAnswer() {
+    var asked = false
+    let c = Session.ensure(origin: URL(string: "http://127.0.0.1:1/")!, have: nil, agent: "UA") {
+      asked = true
+      return URL(string: "http://127.0.0.1:1/auth/once#t")!
+    }
+    XCTAssertNil(c)
+    XCTAssertFalse(asked)
+  }
+
   func testWindowBadgeAndHTML() {
     XCTAssertEqual(Window.badge(for: "(3) Fyr"), "3")
     XCTAssertNil(Window.badge(for: "(0) Fyr"))

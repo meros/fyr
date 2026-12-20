@@ -1,7 +1,7 @@
 // V0.159: Settings → Hosts, the installs panel: the words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidateWords, inviteFromUrl, needsInvite, others, typedInvite, viaWords, type PeerState } from "../src/peers.ts";
+import { candidateWords, inviteFromUrl, needsInvite, oldLinkNote, others, typedInvite, viaWords, type PeerState } from "../src/peers.ts";
 
 const state: PeerState = {
   members: [
@@ -104,4 +104,25 @@ test("the install an invite names", () => {
   assert.equal(inviteId("fyr1-k8vd-3n2q-7hwx-5rte-abcdefgh23"), "K8VD-3N2Q-7HWX-5RTE");
   assert.equal(inviteId("FYR1-K8VD"), "");
   assert.equal(inviteId(""), "");
+});
+
+test("V0.app-session-at-start: what still uses the old link, and what to do", () => {
+  const NOW = Date.parse("2026-12-20T12:00:00Z");
+  assert.equal(oldLinkNote(null, NOW), null);
+  assert.equal(oldLinkNote({}, NOW), null);
+  assert.equal(oldLinkNote({ oldLink: { hosts: [], fronts: [] } }, NOW), null);
+  const n = oldLinkNote(
+    {
+      oldLink: {
+        hosts: [{ name: "host-a", paired: false }, { name: "host-b", paired: true }],
+        fronts: [{ name: "host-c", paired: false, at: "2026-12-20T11:55:00Z" }, { name: "host-d", paired: true, at: "2026-12-20T11:59:50Z" }],
+      },
+    },
+    NOW,
+  );
+  assert.equal(n?.lines.length, 4);
+  assert.match(n!.lines[0], /host-a without being paired/);
+  assert.match(n!.lines[1], /link to host-b is down/);
+  assert.match(n!.lines[2], /^host-c reached .* 5m ago\. Pair them/);
+  assert.match(n!.lines[3], /^host-d reached .* just now, because/);
 });

@@ -43,6 +43,21 @@
       }
     ],
     "whoisLinkUses": 1,
+    "oldLink": {
+      "hosts": [
+        {
+          "name": "x",
+          "paired": true
+        }
+      ],
+      "fronts": [
+        {
+          "name": "x",
+          "paired": true,
+          "at": "2026-01-01T00:00:00Z"
+        }
+      ]
+    },
     "configChanged": "x",
     "inviteUntil": "2026-01-01T00:00:00Z",
     "signedIn": true
@@ -50,7 +65,9 @@
   "nullable": [
     ".members",
     ".candidates",
-    ".ignored"
+    ".ignored",
+    ".oldLink.hosts",
+    ".oldLink.fronts"
   ],
   "optional": [
     ".members[].self",
@@ -66,6 +83,7 @@
     ".candidates[].source",
     ".candidates[].spoof",
     ".ignored[].addr",
+    ".oldLink",
     ".configChanged",
     ".inviteUntil"
   ],

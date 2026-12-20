@@ -113,6 +113,23 @@ func (s *Store) openState() error {
 	return nil
 }
 
+// NewInstall: the install was just made, so nothing depends on the old ways in
+// and every way in enforces from the start (V0.app-session-at-start). A way in
+// that has a stored mode keeps it.
+func (s *Store) NewInstall() {
+	raw, err := s.kv.GetKV(kvModes)
+	if err != nil || raw != "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	for _, w := range []string{WayBrowser, WayPeer} {
+		s.modes[w] = &ModeState{Mode: ModeEnforce, Since: now, At: now, By: "new install"}
+	}
+	s.saveModesLocked()
+}
+
 func (s *Store) saveJSON(key string, v any) {
 	b, _ := json.Marshal(v)
 	s.kv.SetKV(key, string(b))

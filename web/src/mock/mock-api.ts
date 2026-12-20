@@ -557,6 +557,7 @@ export function createMockApi(scenario: string): Api {
     async peerState() {
       const s = JSON.parse(JSON.stringify(mockPeers)) as PeerState;
       if (q.get("config") === "changed") s.configChanged = "config changed; restart fyrd to apply"; // V0.180
+      if (q.get("oldlink") === "1") s.oldLink = { hosts: [{ name: "server", paired: false }], fronts: [{ name: "mac", paired: true, at: new Date(Date.now() - 5 * 60_000).toISOString() }] };
       return answer(() => s);
     },
     async peerAct(action, body) {

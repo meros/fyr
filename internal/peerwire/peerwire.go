@@ -45,7 +45,7 @@ type Host interface {
 	// link.
 	Members(env *peer.Env) http.Handler
 	// SetOnWhois hears each request on the old whois listener.
-	SetOnWhois(func())
+	SetOnWhois(func(*http.Request))
 }
 
 // Auth is the front's ways in and devices (*session.Store).
@@ -71,7 +71,7 @@ type Old interface {
 	// Set starts (observe) or stops (enforce) them.
 	Set(enable bool)
 	// SetOnUse hears each request they serve.
-	SetOnUse(func())
+	SetOnUse(func(*http.Request))
 }
 
 // Config is the peer side's part of fyrd's config.
@@ -101,6 +101,8 @@ type Deps struct {
 	Host  Host
 	Auth  Auth
 	Old   Old
+	// OldUses remembers who used the old listeners (nil: nobody asks).
+	OldUses *front.OldUses
 	// Self is this node's tailnet login and name (tailnet.Self when nil).
 	Self func() (login, dns string, err error)
 }
@@ -198,11 +200,15 @@ func Start(ctx context.Context, d Deps) {
 			}
 			return d.Front.AllOnPeerLink()
 		}, others)
+		oldUse := func(r *http.Request) {
+			st.WouldRefuse(session.WayPeer)
+			d.OldUses.Hear(r)
+		}
 		if d.Host != nil {
-			d.Host.SetOnWhois(func() { st.WouldRefuse(session.WayPeer) })
+			d.Host.SetOnWhois(oldUse)
 		}
 		if old := d.Old; old != nil {
-			old.SetOnUse(func() { st.WouldRefuse(session.WayPeer) })
+			old.SetOnUse(oldUse)
 			st.OnMode(func(way, mode string) {
 				if way == session.WayPeer {
 					old.Set(mode != session.ModeEnforce)

@@ -55,7 +55,7 @@ type Server struct {
 	BuildID      string
 	// OnWhois hears each request served on the whois listener (the old link), which
 	// the peer way in's enforce mode removes (decision 0030 slice 5).
-	OnWhois func()
+	OnWhois func(r *http.Request)
 	// ID is this install's key id (V0.124, decision 0026), in the state.
 	ID   string
 	Host string // host name shown in the rail; default os.Hostname
@@ -184,7 +184,7 @@ func (s *Server) PeerHandler(peers PeerAuth) http.Handler {
 	inner := withActor(actorPeer, "", &s.legacyFronts, httpguard.Gzip(withDeadline(s.routes(false))))
 	marked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.OnWhois != nil { // a request over the old link: what the peer way's enforce will refuse
-			s.OnWhois()
+			s.OnWhois(r)
 		}
 		inner.ServeHTTP(w, r)
 	})

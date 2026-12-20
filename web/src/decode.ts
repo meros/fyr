@@ -186,7 +186,8 @@ export const decodeFileStats = (raw: unknown): FileStat[] => arr<FileStat>(obj(r
 /** GET /api/front/peer/state. */
 export function decodePeerState(raw: unknown): PeerState {
   const s = obj(raw) as unknown as PeerState;
-  return { ...s, members: arr(s.members), candidates: arr(s.candidates), ignored: arr(s.ignored) };
+  const old = asObject(s.oldLink) ? { oldLink: { hosts: arr<NonNullable<PeerState["oldLink"]>["hosts"][number]>(s.oldLink!.hosts), fronts: arr<NonNullable<PeerState["oldLink"]>["fronts"][number]>(s.oldLink!.fronts) } } : {};
+  return { ...s, members: arr(s.members), candidates: arr(s.candidates), ignored: arr(s.ignored), ...old };
 }
 
 /** GET /api/systemAgents. */
