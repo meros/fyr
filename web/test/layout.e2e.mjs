@@ -10068,6 +10068,37 @@ section("V0.goals-client", async (h) => {
   }
 });
 
+// V0.one-needs-count: the header of Your move, the rail or the bottom bar, the window title, the status screen and a
+// round started now all say the same number, in Goals and in All threads, on both fronts.
+section("V0.one-needs-count", async (h) => {
+  const { openScreen, navigate, evaluate, waitFor } = h;
+  const num = (sel) => `(() => { const e = document.querySelector('${sel}'); return e ? Number(/\\d+/.exec(e.textContent)?.[0] ?? 0) : null; })()`;
+  const click = (sel, word) => evaluate(`[...document.querySelectorAll('${sel}')].find((b) => b.textContent.trim().startsWith('${word}')).click()`);
+  try {
+    for (const phone of [false, true])
+      for (const [view, want] of [["Goals", 8], ["All threads", 7]]) {
+        const ctx = `V0.one-needs-count ${phone ? "phone" : "desktop"}, ${view}`;
+        const at = (url, ready) => (phone ? openScreen({ url, ready }, 390, 844) : navigate(`${origin}/${url}`, ready));
+        await at("?mock=1&goals=1", "!!document.querySelector('.gswitch')");
+        await click(".gswitch button", view);
+        await waitFor(`[...document.querySelectorAll('.gswitch button')].find((b) => b.textContent === '${view}').getAttribute('aria-pressed') === 'true'`, { what: ctx });
+        const got = {
+          header: await evaluate(num('[data-mk="sec:needs"] .sti')),
+          badge: await evaluate(num(phone ? ".m-bdg" : '.ri[data-sec="needs"] .n')),
+          title: await evaluate("Number(/^\\((\\d+)\\)/.exec(document.title)?.[1])"),
+        };
+        await evaluate(`document.querySelector('[data-mk="start-round"]').click()`);
+        await waitFor("!!document.querySelector('.rd-left, .rd .m-op')", { what: `${ctx}: the round` });
+        got.round = await evaluate("Number(/(\\d+) left/.exec(document.body.innerText)?.[1])");
+        await at(phone ? "?mock=1&goals=1&status" : "?mock=1&goals=1", "!!document.querySelector('.home .st-cnt, .home .st-clear')");
+        got.home = await evaluate("Number(/(\\d+)\\s+(in|waits?|need)/i.exec(document.querySelector('.home').innerText)?.[1] ?? document.querySelector('.home .st-cnt')?.textContent)");
+        check(Object.values(got).every((n) => n === want), `${ctx}: want ${want} everywhere, got ${JSON.stringify(got)}`);
+      }
+  } catch (e) {
+    failures.push(`V0.one-needs-count: ${e.message}`);
+  }
+});
+
 // Start the longest jobs first (LPT): V0.196 waits 10 real seconds for the auto-close clock, so starting it at t=0
 // hides it behind the rest of the pool instead of stretching the tail.
 const slowFirst = /^(V0\.196 auto-close|V0\.118 .* done|V0\.127 |V0\.189|V0\.184 |V0\.31 |V0\.169 |V0\.dialogs-review|V0\.137|V0\.reorder-one)/;

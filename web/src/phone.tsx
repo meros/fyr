@@ -137,7 +137,7 @@ export function PhoneApp(p: PhoneProps) {
           <MHeader onBack={p.nav.back} title="Status" />
           <Boundary name="Status">
             <div class="m-nbody">
-              <HomeScreen phone sec={p.inbox.threads} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
+              <HomeScreen phone sec={p.inbox.threads} needs={p.inbox.moves} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
             </div>
           </Boundary>
         </div>
@@ -200,7 +200,7 @@ function MToast(p: PhoneProps & { bottomBar: boolean }) {
 }
 
 function MBottomBar(p: PhoneProps) {
-  const n = p.inbox.sec.needs.length;
+  const n = p.inbox.moves.length;
   const s = p.nav.at.screen.name;
   return (
     <nav class="m-bn" aria-label="Main">
@@ -300,7 +300,7 @@ function MInbox(p: PhoneProps) {
           {/* V0.103, V0.113: the rail's logo (V0.93) alone, as on the desktop rail; its alt is the name. */}
           {/* V0.status-home: the logo opens the Status screen. */}
           <button class="m-brand b44" onClick={() => p.nav.go({ screen: { name: "status" }, sheet: null })} aria-label="Status">
-            <BrandMark size={28} lit={p.inbox.sec.needs.length > 0} />
+            <BrandMark size={28} lit={p.inbox.moves.length > 0} />
           </button>
           {/* V0.166: with several hosts the load strip names each one, so the connection keeps only its dot (the name on
               hover and for the screen reader): a 360 px header has no room for both. */}
@@ -351,7 +351,7 @@ function MInbox(p: PhoneProps) {
           phone
           rowClass="m-lens"
           openProject={p.inbox.openProject}
-          leading={<SectionLens sec={p.inbox.sec} active={active} fmt={stripCount} onJump={jump} />}
+          leading={<SectionLens sec={p.inbox.sec} yours={p.inbox.moves.length} active={active} fmt={stripCount} onJump={jump} />}
         />
       )}
       {!p.list.selecting && <InboxViewSwitch phone />}
@@ -390,6 +390,7 @@ function MInbox(p: PhoneProps) {
         <InboxSections
           phone
           sec={p.inbox.sec}
+          yours={p.inbox.moves.length}
           rows={p.inbox.rows}
           guest={p.inbox.guest}
           now={p.now}

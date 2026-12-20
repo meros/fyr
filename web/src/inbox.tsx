@@ -31,6 +31,8 @@ export type Theme = "system" | "light" | "dark";
 
 interface RailProps {
   sec: Sections;
+  /** V0.one-needs-count: Your move's number */
+  yours: number;
   active: SectionKey | null;
   conn: Conn;
   /** Decision 0049 (Pillar 2.1): lighthouse BrandMark navigates to home (matching Phone's Status tap). */
@@ -68,13 +70,14 @@ export const Rail = memo(function Rail(p: RailProps) {
     <nav class="rail" aria-label="Sections">
       {/* V0.93, Decision 0049 (Pillar 2.1): the isometric lighthouse navigates to home/status on both fronts */}
       <button type="button" class={`brand${p.homeOn ? " on" : ""}`} aria-current={p.homeOn ? "page" : undefined} title="Fyr · Status" aria-label="Status" onClick={p.onHome}>
-        <BrandMark size={32} lit={p.sec.needs.length > 0} />
+        <BrandMark size={32} lit={p.yours > 0} />
       </button>
       {SECTIONS.map((s) => {
-        const n = p.sec[s.key].length;
+        const rows = p.sec[s.key].length;
+        const n = s.key === "needs" ? p.yours : rows;
         const g = s.g ? ` (g${s.g})` : "";
         return (
-          <button class={`ri${s.key === "needs" && n > 0 ? " att" : ""}${p.active === s.key && n > 0 ? " on" : ""}`} data-sec={s.key} title={n ? `${s.label}: ${n}${g}` : `${s.label}: none`} disabled={n === 0} onClick={() => p.onJump(s.key)}>
+          <button class={`ri${s.key === "needs" && n > 0 ? " att" : ""}${p.active === s.key && rows > 0 ? " on" : ""}`} data-sec={s.key} title={n ? `${s.label}: ${n}${g}` : `${s.label}: none`} disabled={rows === 0} onClick={() => p.onJump(s.key)}>
             <StateIcon state={s.state} />
             {/* V0.lens-quiet: Your move's count is the loud one; the others are faint, and Settled has none */}
             <span class="n">{lensCount(s.key, n, count)}</span>
@@ -175,6 +178,8 @@ interface InboxProps {
   resizer?: ComponentChildren;
   /** what the filters let through: the counts */
   sec: Sections;
+  /** V0.one-needs-count: Your move's number */
+  yours: number;
   /** V0.192: the rows: `sec`, with the current thread in its place when the filters hide it */
   rows: Sections;
   /** V0.192: the row that is drawn only because it is the current thread */
@@ -254,6 +259,7 @@ export function Inbox(p: InboxProps) {
         {!p.query.trim() && <FilterEmpty f={p.filter} cls="fempty" />}
         <InboxSections
           sec={p.sec}
+          yours={p.yours}
           rows={p.rows}
           guest={p.guest}
           now={p.now}

@@ -12,7 +12,7 @@ Work that belongs together was many rows to read and many things to finish. The 
 
 Choices made here:
 
-- **Counts are of rows in the list and of threads elsewhere.** The number on a section is how many rows it has. The window title, the status screen and the round count what waits, so they can be higher.
+- **Counts**: replaced by V0.one-needs-count.
 - **A goal shows when any of its threads passes** the filters and the quiet hours. A search shows the goal's row when its title or a point matches, else the matching threads on their own.
 - **Push stays per thread**: a goal sends none, so nothing arrives twice.
 - **Thread keys on a goal's row do nothing but say so** (snooze, archive, pin, project, retry are for one thread). `e` finishes the goal. "Settle all" passes goals by.
