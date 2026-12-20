@@ -8,7 +8,7 @@ import type { FyrEvent, Project, StateDTO, ThreadDTO } from "../types.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "../project-groups.ts";
 import { decodeHosts, type HostInfo } from "../hosts.ts";
 import { frontPath, hostPath } from "../urls.ts";
-import { decodeFront, hostOfFrame, reachabilityChanged, stampDeploy, stampEvent, stampPatch, stampProject, stampThread, stampTrains, type FrontState, type Snapshot } from "../hostfeed.ts";
+import { decodeFront, hostOfFrame, reachabilityChanged, stampDeploy, stampEvent, stampGoals, stampPatch, stampProject, stampThread, stampTrains, type FrontState, type Snapshot } from "../hostfeed.ts";
 import { initialBuildWatch, observeBuildId } from "../buildid.ts";
 import { reloadIfSignedOut } from "../signout.ts";
 import { request, type RequestOptions } from "../http.ts";
@@ -217,6 +217,11 @@ export function createStreamController(read: <T>(url: string, decode: (raw: unkn
       const t = frame<{ host?: string }>(m);
       const host = t && hostOfFrame(hostsNow(), t);
       if (t && host) h.trains?.(host.id, stampTrains(t, host.id));
+    });
+    es.addEventListener("goals", (m) => {
+      const g = frame<{ host?: string }>(m);
+      const host = g && hostOfFrame(hostsNow(), g);
+      if (g && host) h.goals?.(host.id, stampGoals(g, host.id));
     });
     es.addEventListener("deploy", (m) => {
       // Each host's update goes to that host's state; the banner reads the one of the host the front runs in (store.ts).

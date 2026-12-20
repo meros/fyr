@@ -18,6 +18,9 @@ import { Boundary } from "./boundary.tsx";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";
 import { RoundScreen, RoundTools } from "./round-ui.tsx";
+import { useGoals } from "./app-goals.tsx";
+import { GoalBody, GoalMenu } from "./goal-ui.tsx";
+import { InboxViewSwitch } from "./goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
 import { SECTIONS, bannerDeploy, connLabel, connWords, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
@@ -108,6 +111,11 @@ export function PhoneApp(p: PhoneProps) {
           )}
         </Boundary>
       )}
+      {s.name === "goal" && (
+        <Boundary name="This goal" resetKey={s.id}>
+          <MGoal key={s.id} {...p} id={s.id} />
+        </Boundary>
+      )}
       {s.name === "new" && (
         <Boundary name="New thread">
           <MNew {...p} />
@@ -129,7 +137,7 @@ export function PhoneApp(p: PhoneProps) {
           <MHeader onBack={p.nav.back} title="Status" />
           <Boundary name="Status">
             <div class="m-nbody">
-              <HomeScreen phone sec={p.inbox.sec} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
+              <HomeScreen phone sec={p.inbox.threads} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
             </div>
           </Boundary>
         </div>
@@ -139,7 +147,7 @@ export function PhoneApp(p: PhoneProps) {
         <div class="m-screen m-round">
           <MHeader onBack={p.nav.back} title="Your round" right={<RoundTools v={p.round.view} phone />} />
           <Boundary name="Your round">
-            <RoundScreen phone v={p.round.view} sec={p.inbox.sec} projects={p.store.projects} hosts={p.store.hostList} conn={p.store.connShown} now={p.now} />
+            <RoundScreen phone v={p.round.view} sec={p.inbox.threads} projects={p.store.projects} hosts={p.store.hostList} conn={p.store.connShown} now={p.now} />
           </Boundary>
         </div>
       )}
@@ -152,6 +160,18 @@ export function PhoneApp(p: PhoneProps) {
       <MToast {...p} bottomBar={bottomBar} />
       {p.nav.at.sheet && <MSheets {...p} sheet={p.nav.at.sheet} t={sheetThread} />}
       {p.overlay}
+    </div>
+  );
+}
+
+/** V0.goals-client: a goal's page, the same component as the desktop's pane under the phone's header. */
+function MGoal(p: PhoneProps & { id: string }) {
+  const [renaming, setRenaming] = useState(false);
+  const g = useGoals().goals.find((x) => x.id === p.id);
+  return (
+    <div class="m-screen m-goal">
+      <MHeader onBack={p.nav.back} title="Goal" right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} />} />
+      {g ? <GoalBody phone g={g} threads={p.store.threads} projects={p.store.projects} now={p.now} commands={p.commands} renaming={renaming} onRenamed={() => setRenaming(false)} /> : <div class="m-empty">{p.store.loaded ? "This goal is not here anymore." : "Loading…"}</div>}
     </div>
   );
 }
@@ -334,6 +354,7 @@ function MInbox(p: PhoneProps) {
           leading={<SectionLens sec={p.inbox.sec} active={active} fmt={stripCount} onJump={jump} />}
         />
       )}
+      {!p.list.selecting && <InboxViewSwitch phone />}
       {p.store.connShown === "offline" && (
         <div class="m-cstrip" role="status">
           <span class="ell">Reconnecting…</span>
@@ -424,7 +445,9 @@ function MSearch(p: PhoneProps) {
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
   const needle = q.trim().toLowerCase();
-  const hits = needle ? all.filter((t) => matchesQuery(t, needle)).slice(0, 200) : [];
+  // V0.goals-client: in Goals the hits are the inbox's own: a goal's row where its words match, else the threads.
+  const folded = useGoals().view === "goals";
+  const hits = !needle ? [] : (folded ? [...p.inbox.sec.pinned, ...SECTIONS.flatMap((x) => p.inbox.sec[x.key])] : all.filter((t) => matchesQuery(t, needle))).slice(0, 200);
   const ai = useAiSearch(q, all);
   return (
     <div class="m-screen">
@@ -510,7 +533,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
 
   const afterAnswer = (ok: boolean) => {
     if (!ok || p.open.fromRound()) return;
-    const next = p.inbox.sec.needs.find((x) => x.id !== t.id);
+    const next = p.inbox.threads.needs.find((x) => x.id !== t.id);
     if (next) setNextOffer(next);
   };
 
@@ -628,7 +651,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
             class="m-bt p"
             onClick={() => {
               setNextOffer(null);
-              p.open.setArrival(arrive({ id: t.id, title: t.title }, nextOffer.id, p.inbox.sec.needs.map((x) => x.id)));
+              p.open.setArrival(arrive({ id: t.id, title: t.title }, nextOffer.id, p.inbox.threads.needs.map((x) => x.id)));
               p.nav.replace({ screen: { name: "thread", id: nextOffer.id }, sheet: null });
             }}
           >

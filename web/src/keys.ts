@@ -12,6 +12,8 @@ interface HintContext {
   view: "open" | null;
   /** V0.round: the round has the pane: a question, another card, or its end */
   round?: "ask" | "merges" | "card" | "end";
+  /** V0.goals-client: the marked row is a goal's */
+  goal?: boolean;
   card: "ask" | "approval" | "effect" | null;
   cardMulti: boolean;
   running: boolean;
@@ -44,7 +46,8 @@ export function keyHints(c: HintContext): Hint[] {
   h.push(["j/k", "move"]);
   if (c.hasSelection) h.push(["⏎", c.zone === "thread" && c.view === "open" && !c.card ? "write" : "open"]);
   h.push(["n", "next needing you"]);
-  if (c.hasSelection || c.view) h.push(["e", "settle"], ["s", "snooze"], ["#", "archive"], ["u", "unseen"], ["x", "select"]);
+  if (c.goal) h.push(["e", "finish the goal"]); // V0.goals-client: the other keys are for one thread
+  else if (c.hasSelection || c.view) h.push(["e", "settle"], ["s", "snooze"], ["#", "archive"], ["u", "unseen"], ["x", "select"]);
   if (c.picked > 0) h.push(["⇧E", `settle ${c.picked}`]);
   else if (c.hasSelection) h.push(["⇧E", "settle group"]);
   if (c.failed) h.push(["r", "retry"]);

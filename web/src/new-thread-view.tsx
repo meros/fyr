@@ -9,7 +9,7 @@ import type { HostInfo, HostProfiles } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
 import { colorVar } from "./projects.ts";
 import { favoriteTitle } from "./favorites.ts";
-import { folderNote, folderValue, LIVE_VIEW_HELP, moreSummary, promptPlaceholder, type NewThreadArgs } from "./new-thread.ts";
+import { folderNote, folderValue, GOAL_HELP, LIVE_VIEW_HELP, moreSummary, promptPlaceholder, type NewThreadArgs } from "./new-thread.ts";
 import { useNewThreadForm, type NewThreadFormOptions } from "./new-thread-form.ts";
 import { DraftLine, StartNote } from "./new-thread-ui.tsx";
 import { HostField } from "./host-pick-ui.tsx";
@@ -24,7 +24,7 @@ import { useAsk } from "./confirm-ui.tsx";
 import { useGrow } from "./grow-ui.ts";
 import { useBackLayer } from "./back-layer.ts";
 import { DialogScrim } from "./motion-ui.tsx";
-import { AnchoredOverlay, Button } from "./ui/index.ts";
+import { AnchoredOverlay, Button, SegmentedControl } from "./ui/index.ts";
 import { MHeader } from "./phone-header.tsx";
 import { I } from "./phone-icons.tsx";
 
@@ -339,11 +339,28 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
     </details>
   );
 
+  // V0.goals-client: one thread, as always, or a goal that this thread leads. In the header on both fronts, where it
+  // takes no height: on a small phone the Skills tile must stay above the Start bar.
+  const kindField = (
+    <SegmentedControl
+      class="nt-kind"
+      options={[
+        { value: "thread", label: "One thread" },
+        { value: "goal", label: "Goal" },
+      ]}
+      value={f.goal ? "goal" : "thread"}
+      onChange={(v) => n.set({ goal: v === "goal" })}
+      label="What to start"
+    />
+  );
+  const goalHelp = f.goal && <p class="srcl nt-goal">{GOAL_HELP}</p>;
+
   if (phone) {
     return (
       <div class="m-screen m-new" data-fyr-busy="">
-        <MHeader onBack={() => void close()} title="New thread" close />
+        <MHeader onBack={() => void close()} title={f.goal ? "New goal" : "New thread"} close right={kindField} />
         <div class="m-nbody" ref={bodyRef} onDrop={att.onDrop} onDragOver={att.onDragOver}>
+          {goalHelp}
           <div class="m-defs">
             {favoriteChips && (
               <>
@@ -369,7 +386,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
             rows={3}
             value={f.text}
             aria-label="Prompt"
-            placeholder={promptPlaceholder(att.chips.length > 0)}
+            placeholder={promptPlaceholder(att.chips.length > 0, f.goal)}
             onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
             onKeyDown={(e) => void slash.onKeyDown(e)}
             onPaste={att.onPaste}
@@ -412,12 +429,14 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
     <>
       <DialogScrim onClose={() => void close()} onBack={() => void close()} label="New thread" cls="wide" onKeyDown={onDesktopKey}>
         <div class="dh">
-          <b>New thread</b>
+          <b>{f.goal ? "New goal" : "New thread"}</b>
+          {kindField}
           <button type="button" class="x" data-close onClick={() => void close()} aria-label="Close" title="Close (Esc)">
             ×
           </button>
         </div>
         <div class="db nt" ref={bodyRef} data-fyr-busy="">
+          {goalHelp}
           {favoriteChips && (
             <div class="fld ntf-fld">
               <span title="Learned from your recent and frequent threads">Favorites</span>
@@ -444,7 +463,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
               rows={5}
               value={f.text}
               aria-label="Prompt"
-              placeholder={promptPlaceholder(att.chips.length > 0)}
+              placeholder={promptPlaceholder(att.chips.length > 0, f.goal)}
               onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
               onPaste={att.onPaste}
               onDrop={att.onDrop}

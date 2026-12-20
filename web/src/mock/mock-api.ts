@@ -18,7 +18,8 @@ import type { PeerState } from "../peers.ts";
 import type { HostLoad } from "../host-load.ts";
 import type { ThreadDTO, Project, ProjectGroup, ProviderPolicy, CommandReply, StateDTO } from "../types.ts";
 import type { HostInfo } from "../hosts.ts";
-import { addressable, bare, ref, stampDeploy, stampEvent, stampLoad, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type Snapshot } from "../hostfeed.ts";
+import { addressable, bare, ref, stampDeploy, stampEvent, stampGoals, stampLoad, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type Snapshot } from "../hostfeed.ts";
+import { mockGoals } from "./mock-goals.ts";
 import { asHostId, type HostId } from "../hostid.ts";
 import { baseName } from "../paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
@@ -161,6 +162,9 @@ export function createMockApi(scenario: string): Api {
         runs: trainArg === "broke" ? 3 : 1, started: new Date(Date.now() - 600_000).toISOString(), updated: new Date().toISOString(),
       }]
     : [];
+  // V0.goals-client: &goals=1 gives desk goals over its fixture threads (mock-goals.ts).
+  const goals = mockGoals(q.get("goals"), () => server.state().threads);
+  const goalsNow = () => (startHosts.length ? (stampGoals(goals.list(), deskId) as unknown[]) : goals.list());
   // Decision 0031 test 8: &sameid=1 (with &hosts=2) gives desk a thread with host-b's thread's id (t_lasso): two records.
   const sameId = (ts: ThreadDTO[]): ThreadDTO[] => {
     if (q.get("sameid") !== "1" || !startHosts.length) return ts;
@@ -186,6 +190,7 @@ export function createMockApi(scenario: string): Api {
         deploy: h.id === deskId && st.deploy ? (startHosts.length ? stampDeploy(st.deploy, h.id) : { ...st.deploy, host: h.id }) : null,
         ...(h.id === deskId && st.stall ? { stall: { ...(st.stall as object), host: h.name } } : {}),
         ...(h.id === deskId && mockTrains.length ? { trains: startHosts.length ? stampTrains(mockTrains, h.id) : mockTrains } : {}),
+        ...(h.id === deskId ? { goals: goalsNow() } : {}),
         ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
     }
@@ -432,7 +437,9 @@ export function createMockApi(scenario: string): Api {
       }
       if (hn.startsWith("\u0000")) return { ok: false, error: `this front follows no host ${host}` };
       // The fixture server places a new thread or project by name (a front without hosts: desk).
-      return server.command(newCommandId(), action, threadId, mockHostList().length && hn && !threadId ? { ...(args ?? {}), host: hn } : (args ?? {}));
+      const r = goals.command(action, args ?? {}) ?? server.command(newCommandId(), action, threadId, mockHostList().length && hn && !threadId ? { ...(args ?? {}), host: hn } : (args ?? {}));
+      goals.after(action, args ?? {}, r);
+      return r;
     };
 
   const long = q.get("long");
@@ -460,6 +467,7 @@ export function createMockApi(scenario: string): Api {
           hostOfThread.set(t.id, t.host);
           const x = stampT(t);
           if (x) h.thread(x);
+          goals.moved();
         },
         event: (e) => {
           if (!hostOfThread.has(e.subject)) hostOfThread.set(e.subject, server.state().threads.find((t) => t.id === e.subject)?.host);
@@ -470,6 +478,9 @@ export function createMockApi(scenario: string): Api {
           if (x) h.project?.(x);
         },
       });
+      // the layout test's hook: the lead changes its goal, as the stream brings it
+      (globalThis as { __fyrGoal?: typeof goals.command }).__fyrGoal = goals.command;
+      goals.emit = () => h.goals?.(deskId, goalsNow());
       onOrder = h.projectOrder;
       onHosts = h.hosts;
       onMarks = h.hostMarks;
@@ -518,7 +529,7 @@ export function createMockApi(scenario: string): Api {
       return {
         ...r,
         ...(r.threadId ? { threadId: ref(rh, r.threadId) } : {}),
-        ...(r.result && typeof r.result.id === "string" && action.startsWith("project.") ? { result: { ...r.result, id: ref(rh, r.result.id) } } : {}),
+        ...(r.result && typeof r.result.id === "string" && /^(project|goal)\./.test(action) ? { result: { ...r.result, id: ref(rh, r.result.id) } } : {}),
         ...(r.result && action === "host.slotOrder" && Array.isArray((r.result as { waiting?: unknown }).waiting) ? { result: (startHosts.length ? stampSlots(r.result as never, host) : r.result) as never } : {}),
       };
     },

@@ -27,6 +27,8 @@ export function screenForRoute(route: AppRoute): Screen {
       return { name: "inbox" };
     case "thread":
       return route.tab ? { name: "thread", id: route.id, tab: route.tab } : { name: "thread", id: route.id };
+    case "goal":
+      return { name: "goal", id: route.id };
     case "changes":
       return { name: "changes" };
     case "round":

@@ -1,0 +1,509 @@
+// V0.goals-client (decision 0050, SPEC 3.19): a goal's page, the sheet that makes one and the offer, each one component
+// for both fronts. The phone differs in touch sizes (goals.css `.phone`) and names no keys. Every word about the work is
+// a fact the host worked out; nothing here is written by a model. Nothing on the page moves by itself (U26): its rows
+// keep their places while it is open, and what happened since it was opened waits behind a press.
+
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useGoals, goalMenuEntries, type GoalAct } from "./app-goals.tsx";
+import { Composer, PhoneComposer } from "./composer.tsx";
+import type { ThreadCommands } from "./commands.ts";
+import { whenLabel } from "./format.ts";
+import { GoalBar } from "./goal-bar-ui.tsx";
+import { GOAL_LOOK_KEY, finishPlan, finishText, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalThreads, looksWith, type Goal, type GoalPoint } from "./goals.ts";
+import { goalNews } from "./goal-news.ts";
+import { lookWindow } from "./home.ts";
+import { StateIcon } from "./icons.tsx";
+import { parseJson } from "./decode.ts";
+import type { MenuEntry } from "./menu.ts";
+import { MoreMenu } from "./menu-ui.tsx";
+import { storedGet, storedSet } from "./prefs.ts";
+import { projectName } from "./projects.ts";
+import { stateLine } from "./rows.ts";
+import type { Project, Thread } from "./types.ts";
+import { Button, Input, NoticeBar, cx } from "./ui/index.ts";
+
+export interface GoalPageProps {
+  g: Goal;
+  threads: Record<string, Thread>;
+  projects: Project[];
+  now: number;
+  phone?: boolean;
+  commands: ThreadCommands;
+}
+
+/** Runs one press at a time: the button it came from waits, and a second press sends nothing. */
+function usePress(): [boolean, (fn: () => Promise<unknown>) => void] {
+  const [busy, setBusy] = useState(false);
+  const on = useRef(false);
+  return [
+    busy,
+    (fn) => {
+      if (on.current) return;
+      on.current = true;
+      setBusy(true);
+      void fn().finally(() => {
+        on.current = false;
+        setBusy(false);
+      });
+    },
+  ];
+}
+
+const STATE_WORDS: Record<GoalPoint["state"], string> = { open: "Not started", moving: "Moving", yours: "Your move", done: "Done" };
+
+function PointMark({ p }: { p: GoalPoint }) {
+  if (p.state === "open") return <span class="gp-o" role="img" aria-label={STATE_WORDS.open} title={STATE_WORDS.open} />;
+  return (
+    <span class="gp-i" title={STATE_WORDS[p.state]}>
+      <StateIcon state={p.state === "done" ? "settled" : p.state === "moving" ? "working" : "asking"} size={16} />
+    </span>
+  );
+}
+
+/** A point's words in a field of their own. It keeps what the owner typed whatever the lead does to the list meanwhile;
+ *  `gone`: the point left the list, so even unchanged words are saved as a new one. */
+function PointField({ first, label, action, phone, gone, onSave, onCancel }: { first: string; label: string; action: string; phone?: boolean; gone?: boolean; onSave(text: string): Promise<boolean>; onCancel?(): void }) {
+  const [text, setText] = useState(first);
+  const [busy, press] = usePress();
+  const field = useRef<HTMLInputElement>(null);
+  const editing = !!onCancel;
+  useEffect(() => {
+    if (editing) field.current?.focus(); // the owner's own press on Edit opened it
+  }, [editing]);
+  const save = () => {
+    const t = text.trim();
+    if (!t) return;
+    if (editing && !gone && t === first.trim()) return onCancel!();
+    press(async () => {
+      if (await onSave(t)) setText((now) => (editing || now.trim() !== t ? now : ""));
+    });
+  };
+  return (
+    <form
+      class="gp-f"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <Input
+        ref={field}
+        value={text}
+        aria-label={label}
+        placeholder={label}
+        enterKeyHint="done"
+        onInput={(e) => setText((e.currentTarget as HTMLInputElement).value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !onCancel) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        }}
+      />
+      <Button type="submit" size={phone ? undefined : "sm"} loading={busy} disabled={!text.trim() || busy}>
+        {action}
+      </Button>
+      {onCancel && (
+        <Button variant="ghost" size={phone ? undefined : "sm"} onClick={onCancel}>
+          Cancel
+        </Button>
+      )}
+    </form>
+  );
+}
+
+function pointMenu(p: GoalPoint, finished: boolean): MenuEntry[] {
+  if (finished) return [];
+  return [
+    { id: "edit", label: "Edit" },
+    p.check ? { id: "work", label: "Let its threads decide", hint: "It is done when their changes land" } : { id: "check", label: "Only I can tell", hint: "You tick it; Fyr does not" },
+    { sep: true },
+    { id: "remove", label: "Remove" },
+  ];
+}
+
+/** What stands behind a point: its thread and that thread's state, else why there is none. */
+function pointBehind(p: GoalPoint, threads: Record<string, Thread>): string {
+  if (p.check) return p.state === "done" ? "You ticked it" : "Only you can tell";
+  const t = p.open ? threads[p.open] : undefined;
+  if (!t) return p.state === "done" ? "Done" : "No thread works on it yet";
+  return `${t.title || "Untitled"} · ${stateLine(t)}`;
+}
+
+function DoneWhen({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" | "phone">) {
+  const goals = useGoals();
+  const [editing, setEditing] = useState<{ point: GoalPoint; at: number } | null>(null);
+  const finished = !!g.finishedAt;
+  const draft = goalDraftLine(g);
+  // A point the lead removed while the owner edits it stays in its place in the list, the same field with the same words.
+  const lost = !!editing && !g.points.some((p) => p.id === editing.point.id);
+  const points = lost ? [...g.points.slice(0, editing.at), editing.point, ...g.points.slice(editing.at)] : g.points;
+  return (
+    <section class="gs" aria-label="Done when">
+      <h2>Done when</h2>
+      {draft && <p class="gs-n">{draft}</p>}
+      <ul class="gp">
+        {points.map((p, at) =>
+          editing?.point.id === p.id ? (
+            <li key={p.id} class="gp-e">
+              {lost && <p key="lost" class="gs-n">The lead took this point out of the list while you wrote. Save puts your words back as a new one.</p>}
+              <PointField key="field" first={editing.point.text} gone={lost} label="Done when" action="Save" phone={phone} onCancel={() => setEditing(null)} onSave={async (text) => ((await (lost ? goals.addPoint(g, text) : goals.editPoint(g, p, { text }))) ? (setEditing(null), true) : false)} />
+            </li>
+          ) : (
+            <li key={p.id} class={cx("gp-r", p.state)} data-point={p.id}>
+              {p.check ? (
+                <label class="gp-c" title={p.state === "done" ? "Ticked by you" : "Tick it when it is done"}>
+                  <input type="checkbox" checked={p.state === "done"} disabled={finished} aria-label={`Done: ${p.text}`} onChange={(e) => void goals.tick(g, p, (e.currentTarget as HTMLInputElement).checked)} />
+                </label>
+              ) : (
+                <PointMark p={p} />
+              )}
+              {p.open && threads[p.open] ? (
+                <button type="button" class="gp-t" onClick={() => goals.openThread(g, p.open!, p.state === "done" && p.changes.some((c) => c.thread === p.open && c.landedAt) ? "changes" : undefined)}>
+                  <b>{p.text}</b>
+                  <span class="ell">{pointBehind(p, threads)}</span>
+                </button>
+              ) : (
+                <div class="gp-t">
+                  <b>{p.text}</b>
+                  <span class="ell">{pointBehind(p, threads)}</span>
+                </div>
+              )}
+              {!finished && (
+                <MoreMenu
+                  label={`Change “${p.text}”`}
+                  items={pointMenu(p, finished)}
+                  onPick={(id) => {
+                    if (id === "edit") setEditing({ point: p, at });
+                    else if (id === "remove") void goals.removePoint(g, p);
+                    else void goals.editPoint(g, p, { check: id === "check" });
+                  }}
+                />
+              )}
+            </li>
+          ),
+        )}
+      </ul>
+      {!finished && <PointField first="" label="Add a point" action="Add" phone={phone} onSave={(text) => goals.addPoint(g, text)} />}
+    </section>
+  );
+}
+
+/** When this device last looked at a goal's page, as the page finds it when it opens; leaving the page is the next look.
+ *  Opening a thread from it is not leaving: the rest of the list must be there on the way back. */
+function useLastLook(id: string, away: (id: string) => boolean): number {
+  const read = () => parseJson(storedGet(GOAL_LOOK_KEY), (v) => v as Record<string, number>, {});
+  const [since] = useState(() => lookWindow(read()[id] ?? null, Date.now()));
+  useEffect(() => {
+    const write = () => storedSet(GOAL_LOOK_KEY, JSON.stringify(looksWith(read(), id, Date.now())));
+    window.addEventListener("pagehide", write);
+    return () => {
+      window.removeEventListener("pagehide", write);
+      if (!away(id)) write();
+    };
+  }, [id, away]);
+  return since;
+}
+
+const NEWS_FIRST = 6;
+
+function News({ g, threads, projects, now }: GoalPageProps) {
+  const goals = useGoals();
+  const since = useLastLook(g.id, goals.away);
+  const [upTo, setUpTo] = useState(now);
+  const [whole, setWhole] = useState(false);
+  const all = useMemo(() => goalNews(g, threads, projects, since, now), [g, threads, projects, since, now]);
+  const list = all.filter((n) => Date.parse(n.at) <= upTo);
+  const later = all.length - list.length;
+  return (
+    <section class="gs" aria-label="Since you last looked">
+      <h2>
+        Since you last looked
+        {later > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => setUpTo(Math.max(now, Date.parse(all[0].at)))}>
+            Show {later} new
+          </Button>
+        )}
+      </h2>
+      {list.length === 0 ? (
+        <p class="gs-n">Nothing landed, settled or failed.</p>
+      ) : (
+        <ul class="gn">
+          {(whole ? list : list.slice(0, NEWS_FIRST)).map((n) => (
+            <li key={`${n.kind}:${n.thread}:${n.at}:${n.text}`}>
+              <button type="button" onClick={() => goals.openThread(g, n.thread, n.kind === "merged" ? "changes" : undefined)}>
+                <b class={`st-k ${n.kind}`}>{n.word}</b>
+                <span class="ell">{n.text}</span>
+                <span class="gn-w tnum">{whenLabel(n.at, now)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!whole && list.length > NEWS_FIRST && (
+        <Button variant="ghost" size="sm" onClick={() => setWhole(true)}>
+          Show all {list.length}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** The threads in the order the page opened with; one that joins goes last. A state that changes never moves a row
+ *  under the pointer. */
+function useStill(list: Thread[]): Thread[] {
+  const order = useRef<string[]>([]);
+  const known = new Set(order.current);
+  order.current = [...order.current, ...list.filter((t) => !known.has(t.id)).map((t) => t.id)];
+  const by = new Map(list.map((t) => [t.id, t]));
+  return order.current.flatMap((id) => by.get(id) ?? []);
+}
+
+function GoalThreads({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" | "phone">) {
+  const goals = useGoals();
+  const list = useStill(goalThreads(g, threads));
+  const gone = g.threads.length - list.length;
+  return (
+    <section class="gs" aria-label="Threads">
+      <h2>
+        Threads
+        {!g.finishedAt && (
+          <Button variant="ghost" size={phone ? undefined : "sm"} onClick={() => goals.make(g.lead)}>
+            Add threads…
+          </Button>
+        )}
+      </h2>
+      <ul class="gt">
+        {list.map((t) => (
+          <li key={t.id} data-id={t.id}>
+            <button type="button" class="gt-b" onClick={() => goals.openThread(g, t.id)}>
+              <StateIcon state={t.attention.state} size={16} />
+              <span class="gt-t">
+                <b class="ell">{t.title || "Untitled"}</b>
+                <span class="ell">{[t.id === g.lead ? "Lead" : "", stateLine(t)].filter(Boolean).join(" · ")}</span>
+              </span>
+            </button>
+            {t.id !== g.lead && !g.finishedAt && <MoreMenu label={`Change “${t.title || "Untitled"}”`} items={[{ id: "leave", label: "Take out of the goal", hint: "The thread stays as it is" }]} onPick={() => void goals.leave(g, t.id)} />}
+          </li>
+        ))}
+      </ul>
+      {gone > 0 && <p class="gs-n">{gone === 1 ? "1 thread is not here anymore." : `${gone} threads are not here anymore.`}</p>}
+    </section>
+  );
+}
+
+/** The goal's title, and a field for it once the owner asks to rename it. */
+function GoalTitle({ g, renaming, done, phone }: { g: Goal; renaming: boolean; done(): void; phone?: boolean }) {
+  const goals = useGoals();
+  if (!renaming) return <h1 class="gh-t">{g.title || "Untitled"}</h1>;
+  return <PointField first={g.title} label="The goal's name" action="Save" phone={phone} onCancel={done} onSave={async (t) => ((await goals.rename(g, t)) ? (done(), true) : false)} />;
+}
+
+/** The goal's ⋯ menu, in the header of both fronts. */
+export function GoalMenu({ g, onRename }: { g: Goal; onRename(): void }) {
+  const goals = useGoals();
+  return <MoreMenu label="Goal actions" items={[{ id: "rename", label: "Rename…" }, ...goalMenuEntries(g, "page")]} onPick={(id) => (id === "rename" ? onRename() : goals.act(id as GoalAct, g))} />;
+}
+
+/** The goal's page under its header: what it needs, its list, what happened, its threads, and a message to its lead. */
+export function GoalBody({ renaming, onRenamed, ...p }: GoalPageProps & { renaming: boolean; onRenamed(): void }) {
+  const { g, threads, projects, now, phone, commands } = p;
+  const goals = useGoals();
+  const [busy, press] = usePress();
+  const lead = threads[g.lead];
+  const plan = finishPlan(g, threads);
+  const line = goalLine(g, threads);
+  const project = lead ? projectName(lead, projects) : "";
+  const cmd = (action: string, args?: Record<string, unknown>) => void commands.run(action, [g.lead], args);
+  const composer = lead && {
+    t: lead,
+    now,
+    onSend: (a: Parameters<ThreadCommands["send"]>[1]) => commands.send(g.lead, a),
+    onRestart: () => cmd("thread.restart"),
+    onCancelWait: (rule: string) => cmd("thread.cancelWait", { rule }),
+    onCancelWake: (rule: string) => cmd("thread.cancelWake", { rule }),
+    onCancelSettle: () => cmd("thread.unsettle"),
+  };
+  return (
+    <div class={cx("gl", phone && "phone")}>
+      <div class="gl-b">
+        <header class="gh">
+          {project && <p class="gh-p ell">{project}</p>}
+          <GoalTitle g={g} renaming={renaming} done={onRenamed} phone={phone} />
+          <GoalBar g={g} />
+          {/* One line of a fixed height, so what it says and offers changes in place. */}
+          <div class="gh-s">
+            <span class="gh-w" role="status">
+              {g.finishedAt ? `Finished ${whenLabel(g.finishedAt, now)}` : [line, goalDoneText(g)].filter(Boolean).join(" · ")}
+            </span>
+            {g.finishedAt ? (
+              <Button size={phone ? undefined : "sm"} loading={busy} onClick={() => press(() => goals.reopen(g))}>
+                Reopen
+              </Button>
+            ) : (
+              g.ready && (
+                <>
+                  {g.offer && (
+                    <Button variant="ghost" size={phone ? undefined : "sm"} disabled={busy} title="Asked again only after something changed" onClick={() => press(() => goals.notYet(g))}>
+                      Not yet
+                    </Button>
+                  )}
+                  <Button variant="primary" size={phone ? undefined : "sm"} loading={busy} title={finishText(plan)} onClick={() => press(() => goals.finish(g))}>
+                    Finish
+                  </Button>
+                </>
+              )
+            )}
+          </div>
+        </header>
+        <DoneWhen g={g} threads={threads} phone={phone} />
+        <News {...p} />
+        <GoalThreads g={g} threads={threads} phone={phone} />
+      </div>
+      {!composer ? (
+        <p class="gl-n">The lead thread is not here, so the goal cannot be written to.</p>
+      ) : (
+        <div class="gl-c">
+          <button type="button" class="gl-to" title="Open the lead thread" onClick={() => goals.openThread(g, g.lead)}>
+            <span class="ell">To the lead, {lead.title || "Untitled"}</span>
+            <span aria-hidden="true">›</span>
+          </button>
+          {phone ? <PhoneComposer key={lead.id} {...composer} onStop={() => cmd("thread.interrupt", { via: "phone" })} /> : <Composer key={lead.id} {...composer} answer={null} onInterrupt={(via) => cmd("thread.interrupt", { via })} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The desktop's pane. */
+export function GoalPane(p: Omit<GoalPageProps, "phone"> & { onClose(): void }) {
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <section class="th glpane" aria-label="Goal">
+      <header class="glh">
+        <span class="glh-k">Goal</span>
+        <GoalMenu g={p.g} onRename={() => setRenaming(true)} />
+        <button type="button" class="x" onClick={p.onClose} aria-label="Close the goal" title="Close the goal (Esc)">
+          ×
+        </button>
+      </header>
+      <GoalBody {...p} renaming={renaming} onRenamed={() => setRenaming(false)} />
+    </section>
+  );
+}
+
+/** The sheet (phone) or dialog (desktop) that makes a goal of a thread, or puts more threads in the goal it is in.
+ *  Nothing is ticked for the owner: a thread that started another does not say they belong together. */
+export function GoalPicker({ lead, threads, phone, onDone }: { lead: Thread; threads: Record<string, Thread>; phone?: boolean; /** closed; `goal` is the page to open */ onDone(goal?: string): void }) {
+  const goals = useGoals();
+  const at = goals.of.get(lead.id);
+  const into = at && !at.finishedAt ? at : undefined;
+  const [title, setTitle] = useState("");
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [busy, press] = usePress();
+  // As it was when the owner opened it: a thread that starts or finishes meanwhile moves no row under the pointer.
+  const [{ related, project }] = useState(() => goalCandidates(into ? { ...lead, id: into.lead } : lead, threads, goals.of));
+  const others = into ? [] : goals.goals.filter((g) => !g.finishedAt && g.hostId === lead.hostId).slice(0, 5);
+  const ids = [...ticked];
+  const flip = (id: string) =>
+    setTicked((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  const rows = (label: string, list: Thread[]) =>
+    list.length > 0 && (
+      <fieldset class="gk-g">
+        <legend>{label}</legend>
+        {list.map((t) => (
+          <label key={t.id} class="gk-r">
+            <input type="checkbox" checked={ticked.has(t.id)} onChange={() => flip(t.id)} />
+            <span class="gt-t">
+              <b class="ell">{t.title || "Untitled"}</b>
+              <span class="ell">{stateLine(t)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+    );
+  return (
+    <div class={cx("gk", phone && "phone")} data-fyr-busy="">
+      {into ? (
+        <p class="gk-h">More threads for “{into.title}”.</p>
+      ) : (
+        <>
+          <p class="gk-h">Which threads belong to it? All of them stay ordinary threads. The ones you leave out stay on their own in the inbox.</p>
+          <Input value={title} aria-label="The goal's name" placeholder={`The goal's name (else “${lead.title || "Untitled"}”)`} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)} />
+        </>
+      )}
+      <div class="gk-l">
+        {!into && (
+          <label class="gk-r">
+            <input type="checkbox" checked disabled />
+            <span class="gt-t">
+              <b class="ell">{lead.title || "Untitled"}</b>
+              <span class="ell">Leads the goal: you write to it, and it keeps the list</span>
+            </span>
+          </label>
+        )}
+        {rows("Started from it", related)}
+        {rows("In the same project", project)}
+        {!related.length && !project.length && <p class="gs-n">No other thread here is free to join.</p>}
+      </div>
+      <div class="gk-f">
+        {into ? (
+          <Button variant="primary" loading={busy} disabled={!ids.length || busy} onClick={() => press(async () => ((await goals.join(into, ids)) ? onDone() : undefined))}>
+            {ids.length ? `Add ${ids.length === 1 ? "1 thread" : `${ids.length} threads`}` : "Add threads"}
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() =>
+              press(async () => {
+                const id = await goals.create(lead, ids, title);
+                if (id) onDone(id);
+              })
+            }
+          >
+            {ids.length ? `Make a goal of ${ids.length + 1} threads` : "Make it a goal"}
+          </Button>
+        )}
+      </div>
+      {others.length > 0 && (
+        <div class="gk-o">
+          <span>Or put it in</span>
+          {others.map((g) => (
+            <Button key={g.id} size={phone ? undefined : "sm"} disabled={busy} title={`Put this thread${ids.length ? " and the ticked ones" : ""} in “${g.title}”`} onClick={() => press(async () => ((await goals.join(g, [lead.id, ...ids])) ? onDone() : undefined))}>
+              <span class="ell">{g.title}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The quiet offer under a thread's header, once it has started a third thread. "No" ends it for that thread. */
+export function GoalOfferBar({ t, n, phone }: { t: Thread; n: number; phone?: boolean }) {
+  const goals = useGoals();
+  return (
+    <NoticeBar
+      tone="neutral"
+      role="note"
+      phone={phone}
+      class="goffer"
+      summary={`This thread has started ${n} others. Follow them as one goal?`}
+      actions={
+        <>
+          <Button size={phone ? undefined : "sm"} variant="ghost" onClick={() => goals.noOffer(t.id)}>
+            No
+          </Button>
+          <Button size={phone ? undefined : "sm"} onClick={() => goals.make(t.id)}>
+            Make it a goal…
+          </Button>
+        </>
+      }
+    />
+  );
+}

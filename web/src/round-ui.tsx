@@ -4,9 +4,13 @@
 // screens have, and names no keys (it has no keyboard). Nothing here takes the focus or moves by itself (U26).
 
 import type { ComponentChildren, FunctionComponent } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useContext, useMemo, useState } from "preact/hooks";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import type { RoundMerge, RoundView } from "./app-round.tsx";
+import { useGoals } from "./app-goals.tsx";
+import { finishPlan, finishText, goalAsk, goalDoneText } from "./goals.ts";
+import { GoalBar } from "./goal-bar-ui.tsx";
+import { ThreadsContext } from "./thread-context.ts";
 import { briefView, prWords, riskLine } from "./decision.ts";
 import { currentDecision } from "./decode.ts";
 import { DecisionCard } from "./decision-card.tsx";
@@ -234,8 +238,76 @@ function MergesBody({ v, phone }: BodyProps) {
   );
 }
 
+/** V0.goals-client: every point of a goal is done and nothing is open in its threads. */
+function FinishBody({ v, t, phone }: BodyProps) {
+  const threads = useContext(ThreadsContext);
+  const [busy, setBusy] = useState("");
+  const g = t.goal;
+  if (!g) return null;
+  const go = (id: "finish" | "notYet") => {
+    setBusy(id);
+    void v.goal(id, g).finally(() => setBusy(""));
+  };
+  return (
+    <PlainCard
+      phone={phone}
+      state="settled"
+      header="Finish the goal"
+      lead={<Lead text={`${g.title} is done`} />}
+      actions={[
+        { id: "finish", kind: "primary", label: "Finish", kbd: "1", dataKey: "1", loading: busy === "finish", disabled: !!busy, onClick: () => go("finish") },
+        { id: "notYet", kind: "secondary", label: "Not yet", kbd: "2", dataKey: "2", disabled: !!busy, title: "Asked again only after something changed", onClick: () => go("notYet") },
+      ]}
+    >
+      <GoalBar g={g} />
+      <ul class="rd-gl">
+        {g.points.map((p) => (
+          <li key={p.id}>{p.text}</li>
+        ))}
+      </ul>
+      <p class="rd-why">{finishText(finishPlan(g, threads))}</p>
+    </PlainCard>
+  );
+}
+
+/** V0.goals-client: a point only the owner can tell, once there is something to look at. */
+function CheckBody({ v, t, phone }: BodyProps) {
+  const [busy, setBusy] = useState(false);
+  const g = t.goal;
+  const point = g && goalAsk(g)?.point;
+  if (!g || !point) return null;
+  return (
+    <PlainCard
+      phone={phone}
+      state="asking"
+      header="Only you can tell"
+      lead={<Lead text={point.text} />}
+      actions={[
+        {
+          id: "tick",
+          kind: "primary",
+          label: "It is done",
+          kbd: "1",
+          dataKey: "1",
+          loading: busy,
+          disabled: busy,
+          onClick: () => {
+            setBusy(true);
+            void v.goal("tick", g).finally(() => setBusy(false));
+          },
+        },
+        { id: "open", kind: "secondary", label: "Open the goal", kbd: "t", onClick: () => v.open() },
+      ]}
+    >
+      <p class="rd-why">A point of “{g.title}”, {goalDoneText(g)}. Fyr cannot check it.</p>
+    </PlainCard>
+  );
+}
+
 /** One body per kind of card: a new kind is a reader in round.ts and a line here. */
 const BODIES: Record<RoundKind, FunctionComponent<BodyProps>> = {
+  finish: FinishBody,
+  check: CheckBody,
   merges: MergesBody,
   decision: DecisionBody,
   run: RunBody,
@@ -291,8 +363,12 @@ interface RoundProps {
 export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: RoundProps) {
   const r = v.round;
   const t = v.thread;
+  const { of: goalOf } = useGoals();
   if (!r) return <div class="rd" aria-busy="true" />;
   const Body = v.kind ? BODIES[v.kind] : null;
+  // V0.goals-client: a thread in an open goal is named by it, in the project's place.
+  const of = goalOf.get(t?.id ?? "");
+  const where = !t ? "" : of && !of.finishedAt ? of.title : t.goal ? "" : projectName(t, projects);
   return (
     <div class={cx("rd", phone && "phone")}>
       {r.items.length > 0 && <Progress r={r} />}
@@ -309,9 +385,9 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: Round
           }}
         >
           <div class="rd-ctx">
-            {projectName(t, projects) && <span class="rd-proj ell">{projectName(t, projects)}</span>}
+            {where && <span class="rd-proj ell">{where}</span>}
             {v.kind !== "merges" && (
-              <button type="button" class="rd-open" title="Open the thread; back returns here" onClick={() => v.open()}>
+              <button type="button" class="rd-open" title={t.goal ? "Open the goal" : "Open the thread; back returns here"} onClick={() => v.open()}>
                 <span class="ell">{t.title || "Untitled"}</span>
                 <span aria-hidden="true">›</span>
                 {!phone && <Kbd>t</Kbd>}

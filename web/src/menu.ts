@@ -2,6 +2,7 @@
 // entries out. The menu component and the app wire the ids to actions.
 import { actionGroups, actionsFor, menuKey, type ThreadAction } from "./actions.ts";
 import type { Thread } from "./types.ts";
+import type { Goal } from "./goals.ts";
 import type { ComponentChildren } from "preact";
 
 export { SETTLE_DONE_HINT, SETTLE_DONE_TOAST, seenToggle, settleDoneEntry } from "./actions.ts";
@@ -13,7 +14,8 @@ export type MenuItem = { id: string; label: string; key?: string; disabled?: str
 export type MenuEntry = MenuItem | { sep: true };
 
 export type MenuTarget =
-  | { kind: "thread"; t: Thread }
+  | { kind: "thread"; t: Thread; /** the goal it is in */ goal?: Goal }
+  | { kind: "goal"; g: Goal; items: MenuEntry[] }
   | { kind: "text"; selection: string }
   | { kind: "link"; href: string; selection?: string }
   | { kind: "image"; src: string }
@@ -43,8 +45,8 @@ export function entryForKey(items: MenuEntry[], key: string): MenuItem | undefin
 }
 
 /** V0.one-action-list: a row's right-click menu is the desktop's list of the thread's actions (actions.ts). */
-export function threadMenu(t: Thread): MenuEntry[] {
-  return menuEntries(actionsFor("desktop", t, "row"));
+export function threadMenu(t: Thread, goal?: Goal): MenuEntry[] {
+  return menuEntries(actionsFor("desktop", t, "row", goal));
 }
 
 /** null: let the browser's own menu open (text fields). [] : open nothing. */
@@ -53,7 +55,9 @@ export function menuFor(target: MenuTarget): MenuEntry[] | null {
     case "editable":
       return null;
     case "thread":
-      return threadMenu(target.t);
+      return threadMenu(target.t, target.goal);
+    case "goal":
+      return target.items;
     case "text":
       return [{ id: "copy", label: "Copy" }];
     case "link":

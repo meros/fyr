@@ -137,7 +137,7 @@ export function createHttpApi(): Api {
       return {
         ...r,
         ...(r.threadId ? { threadId: ref(host, r.threadId) } : {}),
-        ...(r.result && typeof r.result.id === "string" && action.startsWith("project.") ? { result: { ...r.result, id: ref(host, r.result.id) } } : {}),
+        ...(r.result && typeof r.result.id === "string" && (action.startsWith("project.") || action.startsWith("goal.")) ? { result: { ...r.result, id: ref(host, r.result.id) } } : {}),
         ...(r.result && action === "host.slotOrder" && Array.isArray((r.result as { waiting?: unknown }).waiting) ? { result: stampSlots(r.result as never, host) as never } : {}),
       };
     },

@@ -29,6 +29,8 @@ import { changeChip, needLook, pressArgs, rowNeed, rowPrs, threadPrs } from "./o
 import { groupTasks, workingLine } from "./tasks.ts";
 import { WakeChip } from "./wake-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
+import { goalDoneText, goalNeedsText, type Goal } from "./goals.ts";
+import { GoalBar } from "./goal-bar-ui.tsx";
 
 /** What differs between the fronts, each for a reason. */
 interface RowLook {
@@ -271,7 +273,40 @@ function hasChange(t: Thread): boolean {
  *  - `density="compact"` renders the compact layout (SPEC U16): one-line full-width title + age on row 1, and a quiet
  *    meta line on row 2 whenever metadata exists (rows with no metadata stay a single 32 px / 48 px line), with bold
  *    title for unread Finished rows and an optional inline action slot (e.g. for pinned Your move threads). */
-export function ThreadRow({ t, now, look, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
+export function ThreadRow(p: ThreadRowProps) {
+  return p.t.goal ? <GoalRow {...p} g={p.t.goal} /> : <PlainRow {...p} />;
+}
+
+/** V0.goals-client: a goal's one row, the same shape in every section and on both fronts: its title, what it needs or
+ *  what moves, "4 of 6 done", and a thin bar with a segment per point. It stands in place of its threads' rows. */
+function GoalRow({ t, g, now, look, extra = "", lead, pre, attrs, guest }: ThreadRowProps & { g: Goal }) {
+  const st = t.attention.state;
+  const host = rowHost(t, useHosts().hosts);
+  const needs = goalNeedsText(g);
+  const line = t.attention.reason;
+  return (
+    <div {...attrs} class={`rw grow${st === "done" ? " dn" : ""}${guest ? " guest" : ""}${extra}`}>
+      {lead ?? (
+        <span class="tile">
+          <StateIcon state={st} />
+        </span>
+      )}
+      <RowHead t={t} look={look} />
+      <RowAge host={host} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
+      <span class="m">
+        <span class="ell">
+          {guest && <GuestTag why={guest} />}
+          {pre}
+          {line && (needs ? <b class={stateClass(st)}>{line}</b> : line)}
+        </span>
+        <span class="gdone tnum">{goalDoneText(g)}</span>
+      </span>
+      <GoalBar g={g} />
+    </div>
+  );
+}
+
+function PlainRow({ t, now, look, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
   const st = t.attention.state;
   const isNeeds = density === "needs";
   const need = isNeeds || t.attention.section === "needs" ? rowNeed(t) : null;

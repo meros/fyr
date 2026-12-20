@@ -14,6 +14,7 @@ import { settleRun } from "./actions.ts";
 import { SETTLE_DONE_TOAST } from "./menu.ts";
 import { isDeskEntry, recordRoute, type OpenCause } from "./desk-history.ts";
 import { HOME_ROUTE, type AppRoute } from "./route.ts";
+import { isGoalId } from "./goals.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
 import type { useAppState } from "./app-state.tsx";
 
@@ -26,6 +27,7 @@ export function useThreadActions(
     | "lastSettingsAtRef"
     | "setLastOpen"
     | "sel"
+    | "selRow"
     | "zone"
     | "setZone"
     | "picked"
@@ -38,9 +40,10 @@ export function useThreadActions(
     | "order"
     | "walkRows"
     | "roundFromRef"
+    | "goalFromRef"
   >,
 ) {
-  const { store, route, setRoute, lastSettingsAtRef, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setTracker, phoneRef, cmds, sec, order, walkRows, roundFromRef } = c;
+  const { store, route, setRoute, lastSettingsAtRef, setLastOpen, sel, selRow, zone, setZone, picked, setPicked, modalStack, setTracker, phoneRef, cmds, sec, order, walkRows, roundFromRef, goalFromRef } = c;
   // ---- navigation & actions (#41: run, undo, toasts and errors live in useThreadCommands) ----
 
   /** V0.145, V0.ux-shell-routing-scope: on desktop every route (`home | thread | changes | settings`) is synced with
@@ -52,7 +55,9 @@ export function useThreadActions(
   const orderRef = useLive(order);
   const walkRowsRef = useLive(walkRows);
 
-  const navigateRoute = (next: AppRoute, cause: OpenCause = "owner", mode?: "push" | "replace") => {
+  const navigateRoute = (to: AppRoute, cause: OpenCause = "owner", mode?: "push" | "replace") => {
+    // V0.goals-client: opening a goal's row opens the goal's page, whichever list, card or key the press came from.
+    const next: AppRoute = to.kind === "thread" && isGoalId(to.id) ? { kind: "goal", id: to.id } : to;
     if (!phoneRef.current) deskAtRef.current = recordRoute(next, cause, mode);
     if (next.kind === "settings") lastSettingsAtRef.current = next.at;
     setRoute(next);
@@ -63,6 +68,7 @@ export function useThreadActions(
     } else {
       setTracker((tr) => closeView(tr));
       if (next.kind === "home") setLastOpen(null);
+      if (next.kind === "goal") setLastOpen(next.id);
       setZone("list");
     }
   };
@@ -74,11 +80,17 @@ export function useThreadActions(
   /** V0.status-home: the owner closes the open thread (Esc in list, a click on empty space): returns to home. */
   const closeThread = () => {
     const cur = routeRef.current;
-    if (cur.kind !== "thread") return;
-    // V0.round: a thread opened from the round goes back to it, over the entry it came from.
+    if (cur.kind !== "thread" && cur.kind !== "goal") return;
+    // V0.round: a thread (or a goal's page) opened from the round goes back to it, over the entry it came from.
     if (roundFromRef.current === cur.id) {
       if (isDeskEntry(history.state) && history.state.desk > 0) history.back();
       else navigateRoute({ kind: "round" });
+      return;
+    }
+    // V0.goals-client: the same for a thread opened from a goal's page.
+    if (goalFromRef.current?.thread === cur.id) {
+      if (isDeskEntry(history.state) && history.state.desk > 0) history.back();
+      else navigateRoute({ kind: "goal", id: goalFromRef.current.goal });
       return;
     }
     goHome();
@@ -104,10 +116,12 @@ export function useThreadActions(
    *  list and from the thread pane alike: the next row opens, else the status screen. */
   const leaveGone = (ids: string[]) => {
     if (phoneRef.current) return;
+    const cur = routeRef.current;
+    if (cur.kind === "thread" && (roundFromRef.current === cur.id || goalFromRef.current?.thread === cur.id) && ids.includes(cur.id)) return closeThread();
+    // V0.goals-client: a goal's row stays when one of its threads leaves; the goal's page is the place to go on from.
+    if (cur.kind === "thread" && ids.includes(cur.id) && isGoalId(selRef.current)) return navigateRoute({ kind: "goal", id: selRef.current! });
     const to = afterSettle(orderRef.current, selRef.current, ids, walkRowsRef.current);
     if (to === "stay") return;
-    const cur = routeRef.current;
-    if (cur.kind === "thread" && roundFromRef.current === cur.id && ids.includes(cur.id)) return closeThread();
     if (to === "home") return cur.kind === "thread" ? closeThread() : setLastOpen(null);
     const z = zoneRef.current;
     if (cur.kind === "thread") openThread(to);
@@ -148,7 +162,7 @@ export function useThreadActions(
     let ids = [...picked];
     const sweep = !ids.length; // V0.189: the marked row's whole section; picked rows are the owner's explicit choice
     if (sweep && sel) {
-      const k = sectionOf(store.threads[sel]);
+      const k = sectionOf(store.threads[sel] ?? selRow);
       if (k) ids = sec[k].map((t) => t.id);
     }
     setPicked(new Set());

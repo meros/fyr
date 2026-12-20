@@ -43,6 +43,8 @@ export interface ApiHandlers {
   stall?(host: HostId, raw: unknown): void;
   /** V0.merge-train: a host's merge trains moved */
   trains?(host: HostId, raw: unknown): void;
+  /** V0.goals-client: a host's goals moved; `raw` is the whole list */
+  goals?(host: HostId, raw: unknown): void;
   /** V0.38: a merge patch against the thread copy with rev === base */
   threadPatch?(p: ThreadPatch): void;
   /** a project made or changed (V0.23); optional for older callers */

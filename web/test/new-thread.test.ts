@@ -93,6 +93,7 @@ test("#41: the command's arguments: a picked folder wins, a project being made s
   const making = { ...f, creating: "new", draft: { name: "new", folder: "/n" } };
   assert.equal(createArgs(making, ctx, { text: "go" }, "p_new").cwd, "/n");
   assert.equal(createArgs({ ...making, draft: { name: "new", folder: "" } }, ctx, { text: "go" }, "p_new").cwd, undefined, "no folder: a scratch folder");
+  assert.equal(createArgs({ ...f, goal: true }, ctx, { text: "go" }, "p_a").goal, true, "V0.goals-client: the thread leads a goal");
 });
 
 // V0.provider-projects: a provider limited to projects is offered to those only.
