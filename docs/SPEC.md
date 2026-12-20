@@ -2023,6 +2023,9 @@ type HoursBody = {
   | `⌘K` | palette |
   | `⌘1`–`⌘9` | working thread in slot 1–9 (stable start order) |
   | `⌘[` | previous thread |
+  | `a` | start a round over Your move (13.6a) |
+
+  In a round: `1`–`4` answer the card, `s` not now, `t` its thread, `Esc` back (V0.round).
 
 - **U6. Calm by default.**
   - Working rows have one static icon. The only spinner is in the header of a running thread.
@@ -2125,6 +2128,17 @@ What the desktop shows with no thread open, and the phone's Status screen: one c
 - **Your move** when a thread needs the owner (on Phone Status and on Desktop when the inbox list is hidden with `\`). The first in Your move's order (6.3, V0.your-move) is a card: its state word, its project, its title, its reason and one button (Answer, Review or Open) that opens the thread, where its Decision card is; on the desktop Enter does the same when no row is marked. The next two are lines (state, title, verb); "All n in Your move" goes to the list. When the Desktop inbox list is open (`listOn === true`), Desktop `HomeScreen` omits the redundant `NextDecision` list and `SystemStrip` host meters/quotas (already shown in the adjacent Inbox and Rail) and shows calm harbour status instead (V0.ux-inbox-vocabulary-queue).
 - **All clear** otherwise: "Nothing needs you" is the lead, over a still drawing of the lighthouse at the horizon, with one line ("3 agents moving · next wakes 18:54", "Nothing moving") and a thin strip with one ink-muted segment per moving thread, which never moves.
 Under the lead, **Today** is folded: the day's numbers and chart (V0.day-chart) and its tokens (3.18) are built only when the owner opens it. At the foot are the hosts' meters, the quota lines and, on the desktop, the main keys. Nothing on the screen takes the focus or moves by itself (U26). The phone uses touch roles and 44 px targets and names no keys.
+
+### 13.6a The Round (V0.round, decision 0050)
+Your move answered one card at a time, in place. One component on both fronts (the main pane; the phone's Round screen), opened by "Start round" on the head of Your move and on the status screen, by `a`, or by `?round`.
+- **Order.** Fixed at the start: grouped by project in the order the projects first appear in Your move (6.3), and Your move's order inside each. A card is known by the record behind it (the decision's id; the change and its head; the failure; the settle offer). What arrives goes last, and what returns (a settle undone) goes last again; neither ever moves or replaces the card in view.
+- **Cards.** Every row of Your move has one: the thread's Decision card, Run card or need line, with the same commands (6.2a order). A settle offer has Settle; a failure Retry and Open thread; anything else its reason and Open thread. A merge leads with the brief's `what` (else the PR's title), then pictures, risk, what was run and where to look; what Fyr read stands on rows of its own with the link to the changes. A sensitive merge keeps its warning, its dialog and has no default.
+- **Progress.** A line with one segment per card and "N left". **Not now** puts the card last in this round and changes nothing on the host. A card put off twice, or the only one left, waits at the end until the owner presses Go on.
+- **Never by accident.** The answer keys act 1 s after a card appears, a press within 500 ms of it is dropped, and a held key answers nothing. An answer moves on when the host has taken it; one the host refuses stays with its error.
+- **Answered elsewhere.** The card in view stays with a line that says so; the owner moves on with Not now's button, which then reads Next.
+- **The thread.** Each card opens its thread on the tab that holds it; Back, `Esc` or an answer there returns to the same place in the round.
+- **The end.** "That was all", what still moves and the next wake-up (as All clear, 13.6), or how many were put off with Go on. Without an answer from Fyr it is Host unreachable.
+- The round is kept in the tab's session, so a reload for a new build keeps it. Nothing in it is written by a model.
 
 ### 13.7 Changes board
 - **A view, like a thread (V0.board-view).** On the desktop the board takes the main pane, opened from the rail's Changes (marked while it shows) or `?changes`; on the phone it is the Changes screen. Both show the same structure: the search and project filter, the merge trains (V0.train-home), then one column of stages. Esc or a second press on Changes goes back to the status screen; a thread that opens takes the pane.

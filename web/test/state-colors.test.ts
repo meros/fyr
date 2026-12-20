@@ -71,6 +71,7 @@ const NEEDS_YOU = [
   ".rld-dot.und", ".undb", ".undb-b b", ".ql.und .qlh", ".m-bdg", ".m-ah b", ".m-dots i", ".m-dots i.on", ".ri.att .n", ".sti.att,.sti.att .stc",
   ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge",
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,
+  ".rd-prog i.on" /* V0.round: the step of the card in view, which waits for you */,
   ".st-cnt", ".st-cs b.s-ask,.st-nls.s-ask" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */, ".cu-ask .cu-k" /* the catch-up line of what a thread asks */,
   '.lamp-halo[data-lit="on"]' /* the logo's lamp while Your move is above zero */,
   // the memory guard froze or held a job: Run now or Cancel is the owner's (guard-ui.tsx, heavy-queue-ui.tsx)

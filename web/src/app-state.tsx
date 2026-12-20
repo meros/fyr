@@ -133,6 +133,8 @@ export function useAppState() {
     },
   });
   const { toast } = cmds;
+  // V0.round: the open thread when it was opened from the round; leaving it goes back to the round.
+  const roundFromRef = useRef<string | null>(null);
   const [nav, setNav] = useState<Nav>(() => initialEntries(location.search).at(-1)!);
   const [selecting, setSelecting] = useState(false);
   // PWA (SPEC V0.15): push bell, install prompt, and a thread to open from a notification tap.
@@ -381,5 +383,6 @@ export function useAppState() {
     walkRows,
     openThreadId,
     viewThread,
+    roundFromRef,
   };
 }

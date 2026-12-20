@@ -12,7 +12,7 @@ import { closeView, markedUnseen, openView } from "./seen.ts";
 import { snoozeChoices, snoozeCommand, type SnoozeChoice } from "./snooze.ts";
 import { settleRun } from "./actions.ts";
 import { SETTLE_DONE_TOAST } from "./menu.ts";
-import { recordRoute, type OpenCause } from "./desk-history.ts";
+import { isDeskEntry, recordRoute, type OpenCause } from "./desk-history.ts";
 import { HOME_ROUTE, type AppRoute } from "./route.ts";
 import type { PageRef } from "./settings/settings-nav.ts";
 import type { useAppState } from "./app-state.tsx";
@@ -37,9 +37,10 @@ export function useThreadActions(
     | "sec"
     | "order"
     | "walkRows"
+    | "roundFromRef"
   >,
 ) {
-  const { store, route, setRoute, lastSettingsAtRef, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setTracker, phoneRef, cmds, sec, order, walkRows } = c;
+  const { store, route, setRoute, lastSettingsAtRef, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setTracker, phoneRef, cmds, sec, order, walkRows, roundFromRef } = c;
   // ---- navigation & actions (#41: run, undo, toasts and errors live in useThreadCommands) ----
 
   /** V0.145, V0.ux-shell-routing-scope: on desktop every route (`home | thread | changes | settings`) is synced with
@@ -72,7 +73,14 @@ export function useThreadActions(
 
   /** V0.status-home: the owner closes the open thread (Esc in list, a click on empty space): returns to home. */
   const closeThread = () => {
-    if (routeRef.current.kind !== "thread") return;
+    const cur = routeRef.current;
+    if (cur.kind !== "thread") return;
+    // V0.round: a thread opened from the round goes back to it, over the entry it came from.
+    if (roundFromRef.current === cur.id) {
+      if (isDeskEntry(history.state) && history.state.desk > 0) history.back();
+      else navigateRoute({ kind: "round" });
+      return;
+    }
     goHome();
   };
 
@@ -99,6 +107,7 @@ export function useThreadActions(
     const to = afterSettle(orderRef.current, selRef.current, ids, walkRowsRef.current);
     if (to === "stay") return;
     const cur = routeRef.current;
+    if (cur.kind === "thread" && roundFromRef.current === cur.id && ids.includes(cur.id)) return closeThread();
     if (to === "home") return cur.kind === "thread" ? closeThread() : setLastOpen(null);
     const z = zoneRef.current;
     if (cur.kind === "thread") openThread(to);

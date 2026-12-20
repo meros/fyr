@@ -2,7 +2,7 @@
 // ChangeCard embeds ui/ActionRow for NeedLine & OfferBar, ui/StageTrack for playbook stages, and
 // SensitiveCallout + MergeBrief for the unified Merge confirmation flow.
 
-import { useRef, useState } from "preact/hooks";
+import { useContext, useRef, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
 import type { Change, Decision, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
 import { targetLabel } from "./targets.ts";
@@ -20,6 +20,7 @@ import { changeSensitive, decisionDone, mergeAfterAsk } from "./sensitive.ts";
 import { ciStaleLine } from "./effects.ts";
 import { CHANGE, CHANGE_DESC, NOT_YET, NOT_YET_DESC, declinesWithReason } from "./decline.ts";
 import { SensitiveCallout, useMerge } from "./merge-ui.tsx";
+import { RoundPlaceContext } from "./decision-ui.tsx";
 import { MergeBrief } from "./merge-brief-ui.tsx";
 import { useApi } from "./api-context.ts";
 import {
@@ -81,12 +82,14 @@ function offerKind(cls: string): ActionButtonKind {
 }
 
 /** V0.101 (decision 0024 sections 5 and 9), Decision 0049 Pillar 4: why the change waits on the owner, inline on its card,
- *  powered by ui/ActionRow (unified primary/secondary/danger buttons, Merge on GitHub + Check now, and ChangeLine). */
-function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: Change; onRun: Run; send: Send; mergeDecision?: Decision; thread?: Pick<Thread, "id" | "hostId">; phone?: boolean }) {
+ *  powered by ui/ActionRow (unified primary/secondary/danger buttons, Merge on GitHub + Check now, and ChangeLine).
+ *  V0.round: a change ready to merge with no ask behind it shows this line in a round too. */
+export function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: Change; onRun: Run; send: Send; mergeDecision?: Decision; thread?: Pick<Thread, "id" | "hostId">; phone?: boolean }) {
   const n = c.need!;
   const look = needLook(n);
   const merge = stripMerge(c);
   const askMerge = useMerge();
+  const inRound = !!useContext(RoundPlaceContext);
   const [busy, setBusy] = useState<null | "yes" | "decline" | "change" | "park">(null);
   const runBusy = (kind: "yes" | "decline" | "change" | "park", fn: () => unknown) => {
     if (busy !== null) return;
@@ -134,6 +137,7 @@ function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: Change;
       disabled: !!yesAction.off,
       class: cx("p", yesAction.cls && yesAction.cls !== " p" && yesAction.cls.trim()),
       title: yesAction.off ?? yesAction.title,
+      ...(inRound ? { kbd: "1", dataKey: "1" } : {}),
       onClick: () => runBusy("yes", yesAction.run),
     });
   }
@@ -163,8 +167,9 @@ function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: Change;
     actions.push({
       id: "park",
       kind: "secondary",
-      label: "Not now",
+      label: inRound ? "Not until it changes" : "Not now",
       loading: busy === "park",
+      ...(inRound ? { kbd: "2", dataKey: "2" } : {}),
       class: "chpark",
       title: "Out of Your move until the head changes",
       onClick: () => runBusy("park", () => onRun("change.park", parkArgs(c))),

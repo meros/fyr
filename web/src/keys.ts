@@ -10,6 +10,8 @@ interface HintContext {
   hasSelection: boolean;
   picked: number;
   view: "open" | null;
+  /** V0.round: the round has the pane: a question, another card, or its end */
+  round?: "ask" | "card" | "end";
   card: "ask" | "approval" | "effect" | null;
   cardMulti: boolean;
   running: boolean;
@@ -28,6 +30,10 @@ export function keyHints(c: HintContext): Hint[] {
   if (c.inText) {
     return [["⏎", "send"], ["⇧⏎", "new line"], ["Esc", "leave field"]];
   }
+  if (c.round) {
+    const h: Hint[] = c.round === "end" ? [] : [["1–4", "answer"], ...(c.round === "ask" ? ([["0", "other"]] as Hint[]) : []), ["s", "not now"], ["t", "open thread"]];
+    return [...h, ["c", "new"], ["Esc", "close the round"]];
+  }
   const h: Hint[] = [];
   if (c.zone === "thread" && c.view === "open" && c.card === "ask") {
     // V0.ask-cancel: back a question, skip it, or close the card without an answer.
@@ -44,7 +50,7 @@ export function keyHints(c: HintContext): Hint[] {
   if (c.failed) h.push(["r", "retry"]);
   // V0.conversation-jumps: in the open conversation, your messages and the next card that waits for you.
   if (c.view) h.push(["[/]", "your messages"], ["w", "card waiting"]);
-  h.push(["c", "new"], ["g1–5", "section"]);
+  h.push(["a", "start round"], ["c", "new"], ["g1–5", "section"]);
   if (c.undo) h.push([mod("Z"), "undo"]);
   if (c.view === "open" && c.zone === "thread") h.push(["Esc", "back to list"]);
   else if (c.view === "open") h.push(["Esc", "close"]);

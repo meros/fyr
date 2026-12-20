@@ -90,6 +90,8 @@ export interface ActionButtonItem {
   class?: string;
   dataChoice?: string;
   dataDefault?: boolean;
+  /** V0.round: the digit that presses it in a round, where the keys click the card's own buttons */
+  dataKey?: string;
   onClick(): void;
 }
 
@@ -234,6 +236,7 @@ export function ActionRow({
             pressed={item.pressed}
             class={cx("btn sm", isPrimary && "p", isDanger && "bad", item.class)}
             data-choice={item.dataChoice}
+            data-key={item.dataKey}
             data-default={item.dataDefault ? "" : undefined}
             aria-expanded={item.expanded}
             title={item.title ?? (item.desc || undefined)}

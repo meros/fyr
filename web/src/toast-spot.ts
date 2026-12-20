@@ -4,11 +4,12 @@
 // centred on the conversation, over its oldest visible lines; with no thread open it keeps its place at the bottom.
 
 /** The element whose top edge the toast hangs from: the open thread's conversation, or its header on a tab without
- *  one (Changes, PR), where the toast hangs from the header's bottom edge. */
+ *  one (Changes, PR), where the toast hangs from the header's bottom edge. V0.round: the same under a round's header,
+ *  off the buttons of the card at the bottom. */
 function anchor(root: ParentNode): { el: Element; edge: "top" | "bottom" } | null {
   const convo = root.querySelector(".th .convo, .m-thread .convo");
   if (convo) return { el: convo, edge: "top" };
-  const head = root.querySelector(".th>.thh, .m-thread>.m-tth");
+  const head = root.querySelector(".th>.thh, .m-thread>.m-tth, .rdpane>.rdh, .m-round>.m-nh");
   return head ? { el: head, edge: "bottom" } : null;
 }
 

@@ -1,4 +1,4 @@
-// Decision 0049 (Pillar 2): the four top-level routes of the app shell (`home | thread | changes | settings`),
+// Decision 0049 (Pillar 2): the top-level routes of the app shell (`home | thread | changes | round | settings`),
 // synced with URL query parameters and browser history on both desktop and phone. Pure.
 
 import { pageUrl, parsePage, type PageRef } from "./settings/settings-nav.ts";
@@ -7,12 +7,13 @@ export type AppRoute =
   | { kind: "home" }
   | { kind: "thread"; id: string; tab?: string }
   | { kind: "changes" }
+  | { kind: "round" } // V0.round
   | { kind: "settings"; at: PageRef };
 
 export const HOME_ROUTE: AppRoute = { kind: "home" };
 
 /** Parameters owned by routing (stripped when building a new route URL; all others such as `mock` stay). */
-const ROUTE_PARAMS = ["open", "tab", "dialog", "page", "settings", "project", "changes", "status"] as const;
+const ROUTE_PARAMS = ["open", "tab", "dialog", "page", "settings", "project", "changes", "status", "round"] as const;
 
 export function parseRoute(search: string): AppRoute {
   const p = new URLSearchParams(search);
@@ -30,6 +31,7 @@ export function parseRoute(search: string): AppRoute {
   const dlg = p.get("dialog");
   if (dlg === "settings") return { kind: "settings", at: parsePage(p.get("page")) };
   if (p.has("changes") || dlg === "changes") return { kind: "changes" };
+  if (p.has("round")) return { kind: "round" };
   return HOME_ROUTE;
 }
 
@@ -42,6 +44,8 @@ export function routeUrl(route: AppRoute, currentSearch = ""): string {
     if (route.tab) p.set("tab", route.tab);
   } else if (route.kind === "changes") {
     p.set("changes", "");
+  } else if (route.kind === "round") {
+    p.set("round", "");
   } else if (route.kind === "settings") {
     p.set("settings", pageUrl(route.at));
   }
@@ -66,7 +70,7 @@ export function routesEqual(a: AppRoute, b: AppRoute): boolean {
 export function isAppRoute(v: unknown): v is AppRoute {
   if (!v || typeof v !== "object") return false;
   const r = v as Partial<AppRoute>;
-  if (r.kind === "home" || r.kind === "changes") return true;
+  if (r.kind === "home" || r.kind === "changes" || r.kind === "round") return true;
   if (r.kind === "thread") return typeof (r as { id?: unknown }).id === "string";
   if (r.kind === "settings") {
     const at = (r as { at?: unknown }).at as Partial<PageRef> | undefined;

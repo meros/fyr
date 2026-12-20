@@ -7,6 +7,7 @@ import { useMemo, useRef } from "preact/hooks";
 import { useLatest } from "./latest.ts";
 import { useAppState } from "./app-state.tsx";
 import { useNavHistory } from "./app-history.tsx";
+import { useRoundActions, useRoundState } from "./app-round.tsx";
 import { useConnection } from "./app-connection.tsx";
 import { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import { useThreadActions } from "./app-actions.tsx";
@@ -59,6 +60,7 @@ import { placeToast, toastPlaceKey } from "./toast-spot.ts";
 import { installTooltips } from "./tooltip-ui.ts";
 import { Boundary } from "./boundary.tsx";
 import { HomeScreen } from "./home-ui.tsx";
+import { RoundPane } from "./round-ui.tsx";
 import { Button } from "./ui/index.ts";
 import { ProjectPicker } from "./project-picker.tsx";
 import { QuietGate } from "./quiet-ui.tsx";
@@ -73,6 +75,7 @@ import type { ModalEntry } from "./dialog-state.ts";
 const HOME_KEYS: [string, string][] = [
   ["j/k", "pick"],
   ["Enter", "open"],
+  ["a", "start round"],
   ["c", "new thread"],
   ["?", "keys"],
 ];
@@ -83,13 +86,15 @@ function App() {
   const A = useAppState();
   const N = useNavHistory({ ...A });
   const B = useConnection({ ...A, ...N });
-  const C = useDecisionCards({ ...A, ...N, ...B });
+  const R = useRoundState({ ...A });
+  const C = useDecisionCards({ ...A, ...N, ...B, ...R });
   const D = useThreadActions({ ...A, ...N, ...B, ...C });
-  const C2 = useAnswers({ ...A, ...C, ...D });
+  const C2 = useAnswers({ ...A, ...N, ...R, ...C, ...D });
+  const R2 = useRoundActions({ ...A, ...N, ...R, ...C, ...C2, ...D });
   const E = useContextMenu({ ...A, ...N, ...B, ...C, ...D });
   const F = useThreadList({ ...A, ...N, ...B, ...C, ...D, ...E });
   const G = useProjectActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F });
-  useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G });
+  useKeyboard({ ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G });
   const I = useHostActions({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G });
   const J = usePhoneNav({ ...A, ...N, ...B, ...C, ...D, ...E, ...F, ...G, ...I });
   const {
@@ -164,6 +169,10 @@ function App() {
     runDeskAction,
     ctxMenu,
     submitAsk,
+    thenRound,
+    roundView,
+    openRound,
+    roundFromRef,
     answerField,
     winW,
     listOn,
@@ -185,7 +194,7 @@ function App() {
     phoneSettingsGo,
     phoneSettingsReplace,
     undNav,
-  } = { ...A, ...N, ...B, ...C, ...C2, ...D, ...E, ...F, ...G, ...I, ...J };
+  } = { ...A, ...N, ...B, ...C, ...C2, ...R2, ...D, ...E, ...F, ...G, ...I, ...J };
 
   // V0.cold-threads-client: the thread the owner opened, read whole when its host sent it cold (its row only).
   const opened = useWholeThread(api, viewThread);
@@ -378,12 +387,14 @@ function App() {
               onAtEnd: (b) => setTracker((tr) => setAtEnd(tr, b)),
               card,
               onCard,
-              submitAsk: answers.submit,
-              cancelAsk: answers.cancel,
-              allow: answers.allow,
+              submitAsk: (d) => thenRound(() => answers.submit(d)),
+              cancelAsk: (d) => thenRound(() => answers.cancel(d)),
+              allow: (d, ok, change) => thenRound(() => answers.allow(d, ok, change)),
+              fromRound: () => roundFromRef.current === openThreadId,
               arrival: arrivedHere,
               setArrival,
             }}
+            round={{ view: roundView, start: openRound }}
             list={{
               sectionOpen,
               toggleSection,
@@ -427,6 +438,7 @@ function App() {
         hasSelection: !!sel,
         picked: picked.size,
         view: route.kind === "thread" ? "open" : null,
+        round: route.kind === "round" ? (decision?.kind === "ask" ? "ask" : roundView.thread ? "card" : "end") : undefined,
         card: decision?.kind ?? null,
         cardMulti: !!(decision?.kind === "ask" && card && decision.questions?.[card.index]?.multiSelect),
         running: !!viewThread?.running,
@@ -473,9 +485,9 @@ function App() {
               card={card}
               answerField={answerField}
               onCard={onCard}
-              onAllow={answers.allow}
+              onAllow={(d, ok, change) => void thenRound(() => answers.allow(d, ok, change))}
               onSubmitAsk={submitAsk}
-              onCancelAsk={answers.cancel}
+              onCancelAsk={(d) => void thenRound(() => answers.cancel(d))}
               arrived={arrivedHere ? { a: arrivedHere, onBack: () => (setArrival(null), openThread(arrivedHere.from)), onDismiss: () => setArrival(null) } : undefined}
               onRun={(a, args) => {
                 if (a === "thread.settle") return settle(route.id);
@@ -529,11 +541,18 @@ function App() {
         </section>
       );
     }
+    if (route.kind === "round" && store.loaded) {
+      return (
+        <Boundary name="Your round">
+          <RoundPane v={roundView} sec={sec} projects={store.projects} hosts={store.hostList} conn={store.connShown} now={now} />
+        </Boundary>
+      );
+    }
     if (store.loaded) {
       return (
         <section class="th">
           <Boundary name="Status">
-            <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} keys={HOME_KEYS} />
+            <HomeScreen sec={sec} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} keys={HOME_KEYS} />
           </Boundary>
         </section>
       );
@@ -590,6 +609,7 @@ function App() {
               onQuery={setQuery}
               onToggle={toggleSection}
               onSettleAll={settleAll}
+              onRound={openRound}
               onClick={(id) => (route.kind === "thread" && id === route.id ? openThread(id) : paneTransition(() => openThread(id)))}
               onBackground={closeThread}
               onExpand={(k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })))}

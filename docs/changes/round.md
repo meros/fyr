@@ -1,0 +1,15 @@
+# V0.round: Your move can be answered as a Round: one card at a time, in place, without opening the threads
+
+→ 13.6a (new), 13.1 U5 and U8, 13.6, 6.3; decision 0050. Your move lists what waits for the owner, but answering it meant opening each thread, finding its card, answering, and going back for the next one. With many threads most of the work was switching, and the merge, the most common answer, was read in the place with the most around it.
+
+1. **A Round goes over Your move.** "Start round" on the head of Your move (both fronts), on the status screen, `a` on the desktop and `?round` in the URL. It shows one card, a progress line and "N left".
+2. **The order is fixed when it starts:** by project, so one project's context loads once, in the order the projects first appear in Your move; inside a project, Your move's own order. The key that groups is one function (`roundGroup`), so goals can take its place. What arrives meanwhile goes last. It never moves or replaces the card in view (U26).
+3. **Every row of Your move has a card:** question, approval, merge, Run card, settle offer, failed, blocked. They are the thread's own cards and the same commands; there is no second way to approve. A row that cannot be answered in place shows its reason and Open thread.
+4. **The merge card leads with what the change does for the owner** (the brief's `what`, else the PR's title), then the before and after pictures, the risk, what the agent ran and where to look. What Fyr read (CI, review, size, kinds of files, sensitive paths) stands apart, with the link to the changes. Not yet and Change… work as in the thread. A sensitive merge keeps its warning, its dialog and no default. Nothing merges that did not before.
+5. **Not now** puts the card at the end of this round and changes nothing else. A card put off twice, or the only one left, waits at the end until the owner goes on. Since the words mean that here, a card's own "Not now" says what it does in the round: "Don't run", "Not until it changes", "Decline".
+6. **Keys on the desktop:** `1`–`4` answer (the card's buttons, in order), `s` not now, `t` the thread, `Esc` back. A question with one single-choice question is sent by the pick. The answer keys wait 1 s after a card appears (as V0.no-interrupt (3)), and a press within 500 ms of it is dropped, so a double click on Merge does not merge the next one. A held key answers nothing.
+7. **The thread is one press away** and opens on the card's tab; back, Esc, or an answer given there returns to the same place in the round.
+8. **No Undo is promised** for an answer or a merge. A settle keeps its own Undo toast; undone, the card comes back last.
+9. **If the card in view is answered elsewhere** it stays where it is, with a line that says so, until the owner moves on; a press on it then sends nothing.
+10. **The end** says "That was all", what still moves and the next wake-up; with cards put off it says how many and offers to go on. With no answer from Fyr it says so, never that all is clear.
+11. No text is written by a model and no model is called.

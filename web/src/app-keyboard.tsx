@@ -18,19 +18,21 @@ import type { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useThreadList } from "./app-list.tsx";
 import type { useNavHistory } from "./app-history.tsx";
+import type { useRoundActions } from "./app-round.tsx";
 
 export function useKeyboard(
   c: Pick<
     ReturnType<typeof useAppState>,
-    "store" | "route" | "setLastOpen" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "modalStack" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "order" | "walkRows" | "viewThread"
+    "store" | "route" | "setLastOpen" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "modalStack" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "order" | "walkRows" | "viewThread" | "roundFromRef"
   > &
     Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> &
     Pick<ReturnType<typeof useThreadActions>, "openThread" | "goHome" | "closeThread" | "openSettings" | "target" | "settle" | "settleGroup" | "archive" | "openSnooze" | "snoozeList" | "snooze" | "markUnseen"> &
     Pick<ReturnType<typeof useAnswers>, "submitAsk" | "answers" | "nextNeeding"> &
     Pick<ReturnType<typeof useThreadList>, "toggleList" | "jump"> &
-    Pick<ReturnType<typeof useNavHistory>, "navGo">,
+    Pick<ReturnType<typeof useNavHistory>, "navGo"> &
+    Pick<ReturnType<typeof useRoundActions>, "openRound" | "onRoundKey">,
 ) {
-  const { store, route, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, order, walkRows, viewThread, decision, card, openThread, goHome, closeThread, openSettings, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, navGo } = c;
+  const { store, route, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, order, walkRows, viewThread, decision, card, openThread, goHome, closeThread, openSettings, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, navGo, roundFromRef, openRound, onRoundKey } = c;
   // ---- keyboard ----
   const gPending = useRef(0);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -111,6 +113,9 @@ export function useKeyboard(
       return;
     }
     gPending.current = 0;
+
+    // V0.round: the round has the pane and its keys; the list's must not act on a thread that is not in view.
+    if (route.kind === "round" && onRoundKey(e)) return;
 
     // Decision card keys when the open thread has focus.
     if (zone === "thread" && route.kind === "thread" && decision && shown.current.decision === decision.id && cardTakesKeys(shown.current.at, Date.now())) {
@@ -201,6 +206,10 @@ export function useKeyboard(
         e.preventDefault();
         if (tgt) modalStack.openPicker(picked.size ? [...picked] : [tgt]);
         return;
+      case "a":
+        e.preventDefault();
+        openRound();
+        return;
       case "c":
         e.preventDefault();
         modalStack.openNew();
@@ -248,7 +257,7 @@ export function useKeyboard(
         }
         if (route.kind === "changes") return goHome();
         if (route.kind === "thread") {
-          if (zone === "thread") return setZone("list");
+          if (zone === "thread" && roundFromRef.current !== route.id) return setZone("list");
           return closeThread();
         }
         setZone("list");

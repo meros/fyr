@@ -12,6 +12,11 @@ import { ActionRow, Button, cx, type ActionChangeLine, type ActionItem, type Act
 /** True while an answer or cancel command for the open thread's decision is in flight (shared by desktop and phone). */
 export const DecisionPendingContext = createContext<boolean>(false);
 
+/** V0.round: set around a card that stands in a round, not in its thread. The card is the same one; it then leads with
+ *  what a merge does, names its digits, carries its own answer field (there is no composer), and its "Not now" says
+ *  what it does, since Not now is the round's own word. `onChanges` opens the thread's changes. */
+export const RoundPlaceContext = createContext<{ onChanges(): void } | null>(null);
+
 /** Decision choices routed through the generalized ui/ActionRow (primary, secondary, danger, githubMerge + Check now,
  *  optional ruleOffer, optional ChangeLine, busy state, and phone touch notes). */
 export function DecisionActions({
@@ -36,6 +41,7 @@ export function DecisionActions({
   onRefresh?(change: string): void;
 }) {
   const ctxBusy = useContext(DecisionPendingContext);
+  const inRound = !!useContext(RoundPlaceContext);
   const busy = busyProp !== undefined && busyProp !== null ? !!busyProp : ctxBusy;
   const [picked, setPicked] = useState<ChoiceId | null>(null);
   const activeChoice = typeof busyProp === "string" ? busyProp : picked;
@@ -44,19 +50,23 @@ export function DecisionActions({
     if (id !== "change") setPicked(id);
     onChoose(id);
   };
-  const actions: ActionItem[] = choices.map((c) => ({
-    id: c.id,
-    kind: c.danger ? "danger" : c.primary ? "primary" : "secondary",
-    label: c.label,
-    desc: c.desc,
-    kbd: c.key ? (c.primary ? `${c.key} ↵` : c.key) : undefined,
-    loading: busy && activeChoice === c.id,
-    class: cx("dec-op", c.id === "change" && "decl-op", open === c.id && "on"),
-    dataChoice: c.id,
-    dataDefault: c.primary,
-    expanded: c.id === "change" ? open === "change" : undefined,
-    onClick: () => choose(c.id),
-  }));
+  const actions: ActionItem[] = choices.map((c) => {
+    const digit = inRound ? c.key || "3" : undefined;
+    return {
+      id: c.id,
+      kind: c.danger ? "danger" : c.primary ? "primary" : "secondary",
+      label: inRound && c.label === "Not now" ? "Decline" : c.label,
+      desc: c.desc,
+      kbd: digit ?? (c.key ? (c.primary ? `${c.key} ↵` : c.key) : undefined),
+      loading: busy && activeChoice === c.id,
+      class: cx("dec-op", c.id === "change" && "decl-op", open === c.id && "on"),
+      dataChoice: c.id,
+      dataDefault: c.primary,
+      dataKey: digit,
+      expanded: c.id === "change" ? open === "change" : undefined,
+      onClick: () => choose(c.id),
+    };
+  });
   return (
     <ActionRow
       actions={actions}

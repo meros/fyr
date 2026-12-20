@@ -300,6 +300,8 @@ const SCREENS = [
   { name: "status (V0.status-home)", url: "?mock=rail&status" },
   { name: "status all clear (V0.home-next-decision)", url: "?mock=rail&calm=1&status" },
   { name: "status unreachable (V0.home-next-decision)", url: "?mock=rail&conn=offline&status" },
+  { name: "round: a question (V0.round)", url: "?mock=1&round", ready: "!!document.querySelector('.rd-in .m-op')" },
+  { name: "round: nothing waits (V0.round)", url: "?mock=rail&calm=1&round", ready: "!!document.querySelector('.rd-end .st-clear')" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
   { name: "update mark (V0.update-off-top)", url: "?mock=rail&deploy=build" },
@@ -7254,6 +7256,110 @@ section('V0.status-home desktop', async (h) => {
     await waitFor(`${HOME}.open !== ${JSON.stringify(seen)}`, { soft: true });
     const s3 = await evaluate(HOME);
     check(s3.open && s3.open !== seen && s3.marked === s3.open && !s3.home, `${ctx}: Settle in the thread pane does not move on to the next row (${JSON.stringify({ seen, s3 })})`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
+// V0.round (decision 0050): Your move one card at a time, on both fronts. It shows one card and takes no focus; a digit
+// answers only a card that has stood for a moment; Not now puts the card last and tells the host nothing; the thread and
+// back returns to the same card; news from the host (a new ask, an answer given elsewhere) never moves the card in view;
+// the second click of a double click never lands on the next card; the end says what is left.
+const ROUND = `(() => { const c = document.querySelector('.rd-in'); return {
+  at: c?.dataset.card ?? null, cards: document.querySelectorAll('.rd-in').length, left: document.querySelector('.rd-left')?.textContent?.trim() ?? '', gone: !!c?.classList.contains('gone'),
+  segs: document.querySelectorAll('.rd-prog i').length, end: document.querySelector('.rd-end .st-ch')?.textContent ?? null, open: new URLSearchParams(location.search).get('open'),
+  sent: (window.__fyrCommands ?? []).filter((x) => /answer|settle|park|action|retry/.test(JSON.stringify(x))).length,
+  focus: ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName), wide: document.documentElement.scrollWidth - innerWidth,
+  small: [...document.querySelectorAll('.m-round button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => b.className + ': ' + b.textContent) }; })()`;
+const ROUND_GRACE = 1100; // a fixed wait on purpose: it measures the pause before a new card takes a key
+for (const phone of [false, true]) section(`V0.round ${phone ? "phone" : "desktop"}`, async (h) => {
+  const { evaluate, navigate, openScreen, tapCenter, key, waitFor, settle, send } = h;
+  const ctx = `V0.round ${phone ? "phone" : "desktop"}`;
+  const at = (x) => waitFor(`document.querySelector('.rd-in')?.dataset.card.startsWith(${JSON.stringify(x)})`, { what: `${ctx}: the card ${x}` });
+  const letter = (k) => key(k, /\d/.test(k) ? "Digit" + k : "Key" + k.toUpperCase());
+  const later = (next) => (phone ? tapCenter(".rd-later", next) : letter("s"));
+  try {
+    if (phone) {
+      await openScreen({ url: "?mock=1", ready: "!!document.querySelector('[data-mk=start-round]')" }, 390, 844);
+      await tapCenter("[data-mk=start-round]", "!!document.querySelector('.m-round .rd-in')");
+    } else {
+      await navigate(`${origin}/?mock=1`, "!!document.querySelector('[data-mk=start-round]')");
+      await letter("a");
+    }
+    await at("decision:t_ask");
+    const first = await evaluate(ROUND);
+    check(first.cards === 1 && first.left === "7 left" && first.segs === 7 && first.sent === 0, `${ctx}: the round does not open on one card of seven (${JSON.stringify(first)})`);
+    check(!first.focus && first.wide <= 0 && !first.small.length, `${ctx}: a card takes the focus, runs wide or has a target under 44 px (${JSON.stringify(first)})`);
+
+    if (phone) await sleep(600); // the tap that opened the round is not a tap on its first card
+    await later("document.querySelector('.rd-in')?.dataset.card.startsWith('decision:t_effect')");
+    await at("decision:t_effect");
+    if (!phone) {
+      // A key pressed for the card before never answers the one that just appeared, and the list's keys do nothing.
+      await letter("1");
+      for (const k of ["e", "z", "j", "Enter"]) await (k === "Enter" ? key(k) : letter(k));
+      const early = await evaluate(ROUND);
+      check(early.at === "decision:t_effect:d_eff" && early.sent === 0 && !early.open && early.left === "7 left", `${ctx}: a key acted on a card that just appeared, or on the list (${JSON.stringify(early)})`);
+    }
+    // News while the card is in view: a thread that starts to wait goes last, and the card stays.
+    await evaluate(`window.__fyrThread('t_w3', { attention: { state: 'blocked', section: 'needs', reason: 'Waiting on you', since: new Date().toISOString() } })`);
+    await waitFor(`document.querySelector('.rd-left')?.textContent.trim() === '8 left'`, { what: `${ctx}: the arrival is counted` });
+    const news = await evaluate(ROUND);
+    check(news.at === "decision:t_effect:d_eff" && news.segs === 8 && !news.focus, `${ctx}: an arrival moved the card in view (${JSON.stringify(news)})`);
+
+    // The thread behind the card, and back to the same card.
+    if (phone) await sleep(600);
+    const opened = "new URLSearchParams(location.search).get('open') === 't_effect' && !document.querySelector('.rd')";
+    if (phone) await tapCenter(".rd-open", opened);
+    else {
+      await letter("t");
+      await waitFor(opened, { what: `${ctx}: t opens the thread` });
+    }
+    if (phone) await tapCenter("[aria-label=\"Back to your round\"]", "!!document.querySelector('.rd-in')");
+    else await key("Escape");
+    await at("decision:t_effect");
+    const back = await evaluate(ROUND);
+    check(back.left === "8 left" && back.sent === 0, `${ctx}: coming back from the thread changed the round (${JSON.stringify(back)})`);
+
+    // Not yet answers the merge with the thread's own command and goes on.
+    await sleep(ROUND_GRACE);
+    if (phone) await tapCenter('.rd [data-key="2"]', "document.querySelector('.rd-left')?.textContent.trim() === '7 left'");
+    else await letter("2");
+    await at("failed:t_fail");
+    const answered = await evaluate(ROUND);
+    check(answered.left === "7 left" && answered.sent === 1, `${ctx}: Not yet did not answer one card (${JSON.stringify(answered)})`);
+
+    // A double click on Retry retries once; its second click does not press the next card.
+    await sleep(ROUND_GRACE);
+    const c = await evaluate(`(() => { const r = document.querySelector('.rd [data-key="1"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (phone) await tapCenter('.rd [data-key="1"]', "!document.querySelector('.rd-in')?.dataset.card.startsWith('failed:')");
+    else
+      for (const n of [1, 2])
+        for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: c[0], y: c[1], button: "left", clickCount: n });
+    await at("blocked:t_block");
+    await settle();
+    const twice = await evaluate(ROUND);
+    check(twice.sent === 2 && !twice.open && twice.left === "6 left", `${ctx}: a double click went through to the next card (${JSON.stringify(twice)})`);
+
+    // Answered somewhere else: the card stays and says so, and Next goes on.
+    await evaluate(`window.__fyrThread('t_block', { attention: { state: 'working', section: 'moving' } })`);
+    await waitFor(`!!document.querySelector('.rd-in.gone .rd-gone')`, { what: `${ctx}: the card says it was answered elsewhere` });
+    check((await evaluate(ROUND)).at.startsWith("blocked:t_block"), `${ctx}: an answer given elsewhere moved the card in view`);
+    await sleep(ROUND_GRACE);
+    await later("!document.querySelector('.rd-in')?.dataset.card.startsWith('blocked:t_block')");
+    await at("decision:t_update");
+
+    // Put off to the end: it says how many are left and Go on starts with them. The host heard of none of it.
+    for (let i = 0; i < 16 && !(await evaluate(`!!document.querySelector('.rd-end')`)); i++) {
+      await sleep(600);
+      await later("true");
+    }
+    const end = await evaluate(ROUND);
+    check(/^\d+ left for later$/.test(end.end ?? "") && end.sent === 2, `${ctx}: putting every card off does not end on what is left (${JSON.stringify(end)})`);
+    if (!phone) {
+      await key("Escape");
+      await waitFor("!document.querySelector('.rd')", { what: `${ctx}: Esc closes the round` });
+    }
   } catch (e) {
     failures.push(`${ctx}: ${e.message}`);
   }

@@ -67,14 +67,17 @@ function reviewWord(review: string | undefined): string {
   return "";
 }
 
+/** What GitHub says of the PR, as Fyr read it: "CI green · approved", or "". */
+export function prWords(pr: Pick<PullRequest, "checks" | "review"> | null | undefined): string {
+  return [ciWord(pr?.checks), reviewWord(pr?.review)].filter(Boolean).join(" · ");
+}
+
 /** The card's one head line: the label and, for a merge, what GitHub says of it ("Merge #4170 · CI green · approved").
  *  It replaces the header and the title line that repeated it ("Merge #4170 asked by this thread" over "Merge pull
  *  request #4170"); who asked moves into Details. */
 export function decisionHead(v: Pick<ApprovalView, "label" | "effect">, pr?: Pick<PullRequest, "checks" | "review"> | null): string {
   const merge = v.effect?.details.action === "pr.merge";
-  const parts = [v.label];
-  if (merge && pr) parts.push(ciWord(pr.checks), reviewWord(pr.review));
-  return parts.filter(Boolean).join(" · ");
+  return [v.label, merge ? prWords(pr) : ""].filter(Boolean).join(" · ");
 }
 
 /** The line under the head: a merge names the PR by its title only (the number is in the head), and says nothing when

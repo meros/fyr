@@ -1,0 +1,303 @@
+// V0.round (decision 0050): the Round's screen, one component for both fronts. It shows one card of Your move at a time:
+// the thread's own card (decision-card.tsx, phone-cards.tsx, runcard-ui.tsx, offers-ui.tsx) with the same commands,
+// under a progress line and the thread it belongs to. The phone differs in touch sizes and the header that all its
+// screens have, and names no keys (it has no keyboard). Nothing here takes the focus or moves by itself (U26).
+
+import type { ComponentChildren, FunctionComponent } from "preact";
+import { useMemo, useState } from "preact/hooks";
+import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
+import type { RoundView } from "./app-round.tsx";
+import { DecisionCard } from "./decision-card.tsx";
+import { RoundPlaceContext } from "./decision-ui.tsx";
+import { failureWords } from "./failure-words.ts";
+import { minuteOf } from "./format.ts";
+import { AllClear, Unreachable } from "./home-ui.tsx";
+import { clearLine, homeMode, homeRunning, nextWake, offLine } from "./home.ts";
+import type { HostInfo } from "./hosts.ts";
+import { StateIcon } from "./icons.tsx";
+import { MergeFactRows, MergeLead } from "./merge-brief-ui.tsx";
+import { SensitiveCallout } from "./merge-ui.tsx";
+import { NeedLine } from "./offers-ui.tsx";
+import { prForEffect, rowNeed } from "./offers.ts";
+import { MAllow, MAsk } from "./phone-cards.tsx";
+import { projectName, recordOf } from "./projects.ts";
+import { changeSensitive } from "./sensitive.ts";
+import { roundLeft, type Round, type RoundKind } from "./round.ts";
+import { failedWhy, rowDetail, rowState } from "./rows.ts";
+import { DockRun } from "./runcard-ui.tsx";
+import { dockRun, settleChip, waitingRuns } from "./runcard.ts";
+import { SECTIONS, isAvailable, type Conn, type Sections } from "./store.ts";
+import type { Project, Thread } from "./types.ts";
+import { ActionCard, ActionRow, Button, Callout, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
+
+interface BodyProps {
+  v: RoundView;
+  t: Thread;
+  projects: Project[];
+  phone?: boolean;
+}
+
+/** A question, an approval or a merge the agent asks for: the thread's Decision card. */
+function DecisionBody({ v, t, projects, phone }: BodyProps) {
+  const d = v.decision;
+  if (!d) return null;
+  const more = t.decisions.length - 1 + waitingRuns(t);
+  const offer = ruleOffer(d, recordOf(projects, t.projectId));
+  const onRule = (shape: string, accept: boolean) => v.run(RULE_SUGGEST_ACTION, { id: t.projectId, shape, accept });
+  const onRefresh = (change: string) => void v.run("change.refresh", { change });
+  if (!phone)
+    return (
+      <DecisionCard d={d} more={more} card={v.card} onCard={v.onCard} onAllow={(x, ok, change) => void v.allow(x, ok, change)} onSubmitAsk={(x, cs) => void v.submit(x, cs)} onCancelAsk={(x) => void v.cancel(x)} onRefresh={onRefresh} offer={offer} onRule={onRule} pr={prForEffect(t, d)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />
+    );
+  if (d.kind === "ask") return v.card && v.card.decisionId === d.id ? <MAsk d={d} more={more} card={v.card} onCard={v.onCard} submit={(cs) => v.submit(d, cs)} cancel={() => v.cancel(d)} hostId={t.hostId} /> : null;
+  return <MAllow d={d} more={more} t={t} host={t.host ?? ""} commit={(ok, change) => v.allow(d, ok, change)} onRefresh={onRefresh} offer={offer} onRule={onRule} />;
+}
+
+/** A command the agent asks the owner to run: the thread's docked Run card. Its output is in the thread. */
+function RunBody({ v, t, phone }: BodyProps) {
+  const dock = dockRun(t);
+  if (!dock) return null;
+  return <DockRun phone={phone} o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={v.run} onShow={() => {}} />;
+}
+
+/** The shell of the cards a thread has no docked card for, the same as the Decision card's. */
+function PlainCard({ phone, header, lead, children, actions, state }: { phone?: boolean; header: string; lead?: ComponentChildren; children?: ComponentChildren; actions?: ActionItem[]; state: Thread["attention"]["state"] }) {
+  return (
+    <ActionCard
+      kind="approval"
+      docked
+      phone={phone}
+      class={phone ? "m-ask dcard" : "ask dcard"}
+      headerClass={phone ? "m-ah" : "ah"}
+      bodyClass={phone ? "m-abody" : "ab"}
+      aria-label={header}
+      icon={<StateIcon state={state} size={14} />}
+      header={<b class="dec-h ell">{header}</b>}
+      lead={lead}
+    >
+      {children}
+      {actions && <ActionRow actions={actions} phone={phone} class="dec" rowClass="runc-b dec-b" />}
+    </ActionCard>
+  );
+}
+
+const Lead = ({ text }: { text: string }) => (
+  <div class="rd-lead">
+    <h2 class="rd-what">{text}</h2>
+  </div>
+);
+
+/** A change ready to merge with no ask behind it: the need line's own Merge (V0.101), bound to the head it shows. */
+function MergeBody({ v, t, phone }: BodyProps) {
+  const n = rowNeed(t);
+  if (!n) return null;
+  const c = n.change;
+  return (
+    <PlainCard phone={phone} state="asking" header={c.pr ? `Merge #${c.pr.number}` : "Merge"} lead={<MergeLead d={{}} title={c.pr?.title ?? c.title} hostId={t.hostId} />}>
+      <div class={cx("eff", phone && "m-eff")}>
+        <SensitiveCallout sensitive={changeSensitive(c)} />
+        <MergeFactRows pr={c.pr} onChanges={() => v.open("changes")} />
+      </div>
+      <div class="dec">
+        <NeedLine c={c} onRun={v.run} send={v.send} thread={t} phone={phone} />
+      </div>
+    </PlainCard>
+  );
+}
+
+function SettleBody({ v, t, phone }: BodyProps) {
+  const [busy, setBusy] = useState(false);
+  const why = settleChip(t)?.why;
+  return (
+    <PlainCard
+      phone={phone}
+      state={t.attention.state}
+      header="Settle"
+      lead={<Lead text={t.title || "Untitled"} />}
+      actions={[
+        {
+          id: "settle",
+          kind: "primary",
+          label: "Settle",
+          kbd: "1",
+          dataKey: "1",
+          loading: busy,
+          disabled: busy || !isAvailable(t, "thread.settle"),
+          onClick: () => {
+            setBusy(true);
+            void v.run("thread.settle").finally(() => setBusy(false));
+          },
+        },
+      ]}
+    >
+      <p class="rd-why">{why ? `The agent says the work is done: ${why}.` : "The agent says the work is done."}</p>
+    </PlainCard>
+  );
+}
+
+/** What cannot be answered here: its reason, Retry for a failed run, and the thread. */
+function OpenBody({ v, t, phone }: BodyProps) {
+  const [busy, setBusy] = useState(false);
+  const failed = t.attention.state === "failed";
+  const next = failed && t.failure ? failureWords(t.failure).next : "";
+  const why = failed ? [failedWhy(t), next].filter(Boolean).join(" · ") : rowDetail(t) || (t.attention.reason ?? "");
+  const actions: ActionItem[] = [];
+  if (failed && isAvailable(t, "thread.retry"))
+    actions.push({
+      id: "retry",
+      kind: "primary",
+      label: "Retry",
+      kbd: "1",
+      dataKey: "1",
+      loading: busy,
+      disabled: busy,
+      onClick: () => {
+        setBusy(true);
+        void v.run("thread.retry").finally(() => setBusy(false));
+      },
+    });
+  actions.push({ id: "open", kind: actions.length ? "secondary" : "primary", label: "Open thread", kbd: "t", onClick: () => v.open() });
+  return (
+    <PlainCard phone={phone} state={t.attention.state} header={rowState(t)} lead={<Lead text={t.title || "Untitled"} />} actions={actions}>
+      {why && <p class="rd-why">{why}</p>}
+    </PlainCard>
+  );
+}
+
+/** One body per kind of card: a new kind is a reader in round.ts and a line here. */
+const BODIES: Record<RoundKind, FunctionComponent<BodyProps>> = {
+  decision: DecisionBody,
+  run: RunBody,
+  merge: MergeBody,
+  settle: SettleBody,
+  failed: OpenBody,
+  blocked: OpenBody,
+};
+
+/** One segment per card: answered, the one in view, and the rest. */
+function Progress({ r }: { r: Round }) {
+  const left = roundLeft(r);
+  const total = r.items.length;
+  return (
+    <div class="rd-prog" role="progressbar" aria-label="Your round" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - left}>
+      {r.items
+        .map((i) => (i.done ? "done" : i.key === r.at ? "on" : ""))
+        .sort((a, b) => "done on ".indexOf(a || " ") - "done on ".indexOf(b || " "))
+        .map((c, i) => (
+          <i key={i} class={c} />
+        ))}
+    </div>
+  );
+}
+
+/** "N left" and Not now, in the header of both fronts. With the card answered elsewhere it reads Next. */
+export function RoundTools({ v, phone }: { v: RoundView; phone?: boolean }) {
+  if (!v.round || !v.thread) return null;
+  return (
+    <span class="rd-tools">
+      <span class="rd-left tnum" role="status">
+        {roundLeft(v.round)} left
+      </span>
+      <Button size="sm" class="rd-later" kbd={phone ? undefined : "s"} title={v.gone ? "On to the next card" : "Put it last in this round; nothing else changes"} onClick={() => !v.early() && v.later()}>
+        {v.gone ? "Next" : "Not now"}
+      </Button>
+    </span>
+  );
+}
+
+interface RoundProps {
+  v: RoundView;
+  sec: Sections;
+  projects: Project[];
+  hosts: HostInfo[];
+  conn: Conn;
+  now: number;
+  phone?: boolean;
+}
+
+/** The round under its header: the progress line, then the card in view or the end. */
+export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: RoundProps) {
+  const r = v.round;
+  const t = v.thread;
+  if (!r) return <div class="rd" aria-busy="true" />;
+  const Body = v.kind ? BODIES[v.kind] : null;
+  return (
+    <div class={cx("rd", phone && "phone")}>
+      {r.items.length > 0 && <Progress r={r} />}
+      {t && Body ? (
+        // Keyed by the card, so a button that had the focus or a pointer on it is never used again for the next one.
+        <div
+          key={r.at}
+          class={cx("rd-in", v.gone && "gone")}
+          data-card={r.at}
+          onClickCapture={(e) => {
+            if (!e.isTrusted || !v.early()) return;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          <div class="rd-ctx">
+            {projectName(t, projects) && <span class="rd-proj ell">{projectName(t, projects)}</span>}
+            <button type="button" class="rd-open" title="Open the thread; back returns here" onClick={() => v.open()}>
+              <span class="ell">{t.title || "Untitled"}</span>
+              <span aria-hidden="true">›</span>
+              {!phone && <Kbd>t</Kbd>}
+            </button>
+          </div>
+          {v.gone && (
+            <Callout tone="neutral" role="status" class="rd-gone">
+              This no longer waits for you: it was answered somewhere else, or taken back. {phone ? "Next goes on." : "Next (s) goes on."}
+            </Callout>
+          )}
+          <RoundPlaceContext.Provider value={{ onChanges: () => v.open("changes") }}>
+            <Body v={v} t={t} projects={projects} phone={phone} />
+          </RoundPlaceContext.Provider>
+        </div>
+      ) : (
+        <RoundEnd v={v} r={r} sec={sec} hosts={hosts} conn={conn} now={now} phone={phone} />
+      )}
+    </div>
+  );
+}
+
+/** The end: what still moves and the next wake-up, what was put off, or that Fyr has no answer (never all clear then). */
+function RoundEnd({ v, r, sec, hosts, conn, now, phone }: Omit<RoundProps, "projects"> & { r: Round }) {
+  const listed = useMemo(() => [...sec.pinned, ...SECTIONS.flatMap((s) => sec[s.key])], [sec]);
+  const running = useMemo(() => homeRunning(listed), [listed]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
+  const wake = useMemo(() => nextWake(listed, now), [listed, minuteOf(now)]);
+  const left = roundLeft(r);
+  if (homeMode({ conn, hosts, needs: 0 }) === "off")
+    return (
+      <div class={cx("rd-end home", phone && "phone")}>
+        <Unreachable text={offLine({ conn, hosts })} />
+      </div>
+    );
+  return (
+    <div class={cx("rd-end home", phone && "phone")}>
+      <AllClear heading={left ? `${left} left for later` : r.items.length ? "That was all" : "Nothing needs you"} line={clearLine(running.length, wake?.text ?? null)} moving={running} onOpen={v.openThread}>
+        {left > 0 && (
+          <Button variant="primary" class="btn p st-go" onClick={v.resume}>
+            Go on
+          </Button>
+        )}
+      </AllClear>
+    </div>
+  );
+}
+
+/** The desktop's pane. */
+export function RoundPane(p: Omit<RoundProps, "phone">) {
+  return (
+    <section class="th rdpane" aria-label="Your round">
+      <header class="rdh">
+        <h1>Your round</h1>
+        <RoundTools v={p.v} />
+        <IconButton variant="ghost" size="sm" label="Close the round" title="Close the round (Esc)" onClick={p.v.close}>
+          ×
+        </IconButton>
+      </header>
+      <RoundScreen {...p} />
+    </section>
+  );
+}

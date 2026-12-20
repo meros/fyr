@@ -7,6 +7,7 @@ import { useContext, useState } from "preact/hooks";
 import type { Offer, Thread } from "./types.ts";
 import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRunCard, requests, shortStore, stopArgs, waitingRequests } from "./runcard.ts";
 import { sameAsRunCard } from "./decision.ts";
+import { RoundPlaceContext } from "./decision-ui.tsx";
 import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
 import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosure, cx, type ActionItem } from "./ui/index.ts";
@@ -42,9 +43,10 @@ function Command({ text, status }: { text: string; status?: "idle" | "running" |
 }
 
 /** V0.one-decision: the dock's command, its first line until pressed; a press (a tap, a click, Enter) shows the whole
- *  command, since the conversation keeps only an anchor line while the request waits here. */
+ *  command, since the conversation keeps only an anchor line while the request waits here. V0.round: in a round no
+ *  conversation stands beside the card, so the command is whole from the start. */
 function DockCommand({ text }: { text: string }) {
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(!!useContext(RoundPlaceContext));
   const short = shortStore(firstCommandLine(text));
   const more = short !== text;
   if (full)
@@ -202,6 +204,7 @@ function useRunCardActions(o: Offer, t: Pick<Thread, "runs" | "rootPrompt">, hos
   const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
   const ask = useAsk();
   const [busy, setBusy] = useState<null | "run" | "dismiss">(null);
+  const inRound = !!useContext(RoundPlaceContext); // V0.round: its digits, and a close that is not the round's Not now
   const actions: ActionItem[] = [
     {
       id: "run",
@@ -210,6 +213,7 @@ function useRunCardActions(o: Offer, t: Pick<Thread, "runs" | "rootPrompt">, hos
       loading: busy === "run",
       disabled: !!l.runOff,
       title: l.runOff ?? undefined,
+      ...(inRound ? { kbd: "1", dataKey: "1" } : {}),
       onClick: () => {
         if (busy !== null) return;
         setBusy("run");
@@ -222,8 +226,9 @@ function useRunCardActions(o: Offer, t: Pick<Thread, "runs" | "rootPrompt">, hos
     {
       id: "dismiss",
       kind: "secondary",
-      label: l.close,
+      label: inRound ? "Don't run" : l.close,
       loading: busy === "dismiss",
+      ...(inRound ? { kbd: "2", dataKey: "2" } : {}),
       onClick: () => {
         if (busy !== null) return;
         setBusy("dismiss");
