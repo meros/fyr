@@ -2243,6 +2243,10 @@ try {
   const op = await evaluate(`(() => { const d = document.querySelector('.nsteps .chiprun'); return d ? { cmd: d.querySelector('.runc-cmd')?.textContent ?? '', labels: [...d.querySelectorAll('.runc-b button')].map((x) => x.textContent) } : null; })()`);
   check(op && op.cmd.startsWith("nix flake check\nnix run .#badges") && op.labels.join("|") === "Run|Copy|Not now", `V0.next-step-chips ${front}: the opened chip ${JSON.stringify(op)}`);
   await shot(`chips-${front}.png`);
+  // V0.chiprun-squashed: the card stands at its content's height and the row's width; the dock card's max-height and side
+  // margins squashed it to an empty bar
+  const box = await evaluate(`(() => { const d = document.querySelector('.nsteps .chiprun'), b = d?.querySelector('.ab'); if (!d || !b) return null; const r = d.getBoundingClientRect(), last = d.querySelector('.runc-b').getBoundingClientRect(); return { h: Math.round(r.height), cut: Math.round(last.bottom - r.bottom), scroll: b.scrollHeight - b.clientHeight, inset: Math.round(r.left - d.parentElement.getBoundingClientRect().left) }; })()`);
+  check(box && box.h > 80 && box.cut <= 0 && box.scroll <= 1 && box.inset === 0, `V0.chiprun-squashed ${front}: the opened chip's card is cut or inset: ${JSON.stringify(box)}`);
   await evaluate("document.querySelector('.nstep.run').click()");
   await shot(`runcard-${front}.png`);
   // A press on the command shows the full store path.

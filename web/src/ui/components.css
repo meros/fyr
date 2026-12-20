@@ -901,7 +901,9 @@ a.ui-btn { text-decoration: none; }
 .ui-card.dockrun .ui-code.runc-cmd { max-height: calc(2lh + 18px); flex: none; }
 .ui-card.dockrun .runc-root, .ui-card.dockrun .runc-b,
 .ui-card.chiprun .runc-root, .ui-card.chiprun .runc-b { flex: none; }
-.ui-card.chiprun { margin: 0; max-height: none; }
+/* V0.chiprun-squashed: in the conversation, not the dock: .ask.chiprun outranks `.ui-card.ask`, whose max-height (a
+   share of the thread's height) squashed the card to an empty bar here. */
+.ui-card.ask.chiprun { flex: none; margin: 0; max-height: none; }
 .ui-card.chiprun .ui-code.runc-cmd { max-height: none; }
 .m-app .ui-card.dockrun {
   flex: 0 1 auto;
