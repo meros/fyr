@@ -2,7 +2,7 @@
 // it, and the offer to make one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeInboxView, decodeGoals, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/goals.ts";
+import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/goals.ts";
 import { goalNews } from "../src/goal-news.ts";
 import { threadActions } from "../src/actions.ts";
 import { finishCovers, roundCard, roundGroup, roundOrder, startRound, syncRound } from "../src/round.ts";
@@ -259,4 +259,22 @@ test("V0.goals-client: a device keeps its last look at the newest hundred goals"
   const out = looksWith(many, "new", 500);
   assert.equal(Object.keys(out).length, 100);
   assert.ok(out.new === 500 && out.g119 === 119 && !("g0" in out));
+});
+
+// V0.goal-rules-client
+test("a goal's rules and what was done by them are read from the host; junk and an older host are off", () => {
+  const at = (n: number) => `2026-11-14T08:0${n}:00Z`;
+  const raw = stampGoals([wire({ rules: { settle: at(1), other: at(1), hold: 3 }, still: "t1", acts: [{ thread: "t2", rule: "settle", at: at(3), undo: true }, { thread: "t1", rule: "restart", at: at(2) }, { thread: "t1", rule: "nuke", at: at(1) }, 4] })], hid("H1"));
+  const [g] = decodeGoals(raw, hid("H1"));
+  assert.deepEqual(g.rules, { settle: at(1) });
+  assert.deepEqual(g.acts, [{ thread: "H1/t2", rule: "settle", at: at(3), undo: true }, { thread: "H1/t1", rule: "restart", at: at(2) }]);
+  assert.deepEqual([goal().rules, goal().acts], [{}, []]);
+  // An act that comes while the page is open waits: the page shows up to the newest it opened with.
+  assert.deepEqual(actsUpTo(g.acts, at(2)).map((a) => a.rule), ["restart"]);
+  assert.equal(actsUpTo(g.acts, at(3)).length, 2);
+  assert.deepEqual(actsUpTo(g.acts, ""), []);
+});
+
+test("the switches are the three rules the host has, and none is about a merge or a question", () => {
+  assert.deepEqual(GOAL_RULES.map((r) => r.rule), ["settle", "restart", "hold"]);
 });

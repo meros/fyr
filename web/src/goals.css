@@ -62,6 +62,18 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gn .st-k{flex:none;min-width:56px;font:var(--t-meta-strong)}
 .gn .ell{flex:1;min-width:0}
 .gn-w{flex:none;font:var(--t-meta);color:var(--ink-muted)}
+/* V0.goal-rules-client: the switches, and what was done by them */
+.gr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.gr>li+li{border-top:1px solid var(--line)}
+.gr label{display:flex;align-items:center;gap:16px;min-width:0;padding:10px 8px;border-radius:var(--ui-radius-s);cursor:pointer}
+.gr label:hover{background:var(--sunken)}
+.gr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font:var(--t-meta);color:var(--ink-muted)}
+.gr-t b{font:var(--t-label);color:var(--ink)}
+.gr .ui-switch{flex:none}
+.ga li{display:flex;align-items:center;gap:8px;min-width:0}
+.ga li>button:first-child{flex:1}
+.ga .st-k{min-width:64px}
+.ga .ui-btn{width:auto;flex:none;min-height:0}
 .gl-c{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px 24px 16px;border-top:1px solid var(--line)}
 .gl-c>*{width:100%;max-width:720px;margin:0 auto;box-sizing:border-box}
 .gl-to{display:flex;align-items:center;gap:6px;min-width:0;height:28px;font:var(--t-meta-strong);color:var(--harbour);text-align:left}
@@ -101,6 +113,9 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gl.phone .gp-c input,.gk.phone .gk-r input{width:24px;height:24px}
 .gl.phone .gp-r .mmenu{margin-top:0}
 .gl.phone .gn button{min-height:44px;align-items:center;font:var(--tm-copy)}
+.gl.phone .gr label{min-height:56px;box-sizing:border-box}
+.gl.phone .gr-t{font:var(--tm-meta)}
+.gl.phone .gr-t b{font:var(--tm-label)}
 .gl.phone .gl-c{padding:0;gap:0}
 .gl.phone .gl-to{height:36px;padding:0 16px}
 .gk.phone{padding:0 16px calc(16px + env(safe-area-inset-bottom))}

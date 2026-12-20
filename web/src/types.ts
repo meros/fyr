@@ -753,6 +753,8 @@ export type KnownFyrEvent =
   | (FyrEventBase & { type: "tool.refused"; data?: ToolRefusedEventData })
   | (FyrEventBase & { type: "agent.unresponsive"; data?: AgentUnresponsiveEventData })
   | (FyrEventBase & { type: "agent.restarted"; data?: AgentRestartedEventData })
+  | (FyrEventBase & { type: "goal.settled"; data?: { goal?: string; title?: string; why?: string } })
+  | (FyrEventBase & { type: "goal.restarted"; data?: { goal?: string; title?: string; message?: string } })
   | (FyrEventBase & { type: "session.gone"; data?: SessionGoneEventData })
   | (FyrEventBase & { type: "change"; data?: Record<string, unknown> })
   | (FyrEventBase & { type: "run.requested"; data?: RunRequestedEventData })

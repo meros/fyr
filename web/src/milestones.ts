@@ -45,6 +45,13 @@ export function mergeAsked(d: Data): Milestone | null {
   return { line: `Asked you to merge ${prName(fx.args)}${titled(fx.args)}`, tone: "info", full: str(brief.what) || undefined };
 }
 
+/** V0.goal-rules: what a goal's rule did to this thread, so the owner sees who settled or restarted it. */
+export function goalActed(type: "goal.settled" | "goal.restarted", d: Data): Milestone {
+  const goal = firstLine(str(d?.title), 80) || "Untitled";
+  if (type === "goal.settled") return { line: `Settled by the rule of the goal “${goal}”`, tone: "ok", full: str(d?.why) ? `The agent said: ${str(d?.why)}` : undefined };
+  return { line: `Restarted once by the rule of the goal “${goal}”`, tone: "info", full: str(d?.message) ? `How the run stopped: ${str(d?.message)}` : undefined };
+}
+
 /** The owner's choices on a question card: "You chose: A · B". The answer is "question → choice" a line;
  *  a skipped question is left out. */
 export function choices(answer: string): Milestone {

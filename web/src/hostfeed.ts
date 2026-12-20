@@ -154,6 +154,8 @@ export function stampGoals(raw: unknown, host: HostId): unknown {
       lead: id(g.lead),
       threads: ids(g.threads),
       projectId: id(g.projectId),
+      ...(g.still ? { still: id(g.still) } : {}),
+      ...(g.acts ? { acts: list(g.acts, (a) => ({ ...a, thread: id(a.thread) })) } : {}),
       points: list(g.points, (p) => ({ ...p, open: id(p.open), threads: ids(p.threads), changes: list(p.changes, (c) => ({ ...c, thread: id(c.thread) })) })),
     }));
   if (Array.isArray(raw)) return goals(raw);

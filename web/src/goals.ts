@@ -30,6 +30,15 @@ export interface GoalPoint {
   open?: string;
 }
 
+/** V0.goal-rules: what Fyr may do alone in a goal, and one thing it did. `undo`: the thread is still settled by it. */
+export type GoalRule = "settle" | "restart" | "hold";
+export interface GoalRuleAct {
+  thread: string;
+  rule: GoalRule;
+  at: string;
+  undo?: boolean;
+}
+
 /** How many of the goal's threads wait for the owner, by move; `check` counts the owner's own checks. */
 export interface GoalNeeds {
   answer: number;
@@ -64,7 +73,24 @@ export interface Goal {
   offer: boolean;
   unread: boolean;
   activityAt: string;
+  /** since when each rule is on; absent: off */
+  rules: Partial<Record<GoalRule, string>>;
+  /** what Fyr did under the rules, newest first */
+  acts: GoalRuleAct[];
 }
+
+/** V0.goal-rules-client: the switches, in the words the owner decides by. Each is off until they turn it on. */
+export const GOAL_RULES: readonly { rule: GoalRule; label: string; desc: string }[] = [
+  { rule: "settle", label: "Settle a thread when its agent is done", desc: "Only if nothing waits for you. It stays listed here." },
+  { rule: "restart", label: "Restart a thread that a crash or a reboot stopped", desc: "Once. If it stops again you get a card." },
+  { rule: "hold", label: "Hold pushes until I look", desc: "Except when the whole goal stands still." },
+];
+export const ACT_WORDS: Record<GoalRule, string> = { settle: "Settled", restart: "Restarted", hold: "Held" };
+
+/** The acts up to the newest one the open page has shown (`at`, "" for none): a later one waits for a press. */
+export const actsUpTo = (acts: readonly GoalRuleAct[], at: string): GoalRuleAct[] => acts.filter((a) => !!at && Date.parse(a.at) <= Date.parse(at));
+
+const isRule = (v: unknown): v is GoalRule => GOAL_RULES.some((r) => r.rule === v);
 
 const STATES: readonly string[] = ["open", "moving", "yours", "done"] satisfies PointState[];
 const NEEDS = ["answer", "merge", "run", "allow", "unblock", "settle", "check"] as const;
@@ -102,6 +128,7 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
     if (!id || !lead) return [];
     const points = arr<unknown>(g.points).flatMap(decodePoint);
     const n = obj(g.needs);
+    const on = obj(g.rules);
     const opt = (k: "titleBy" | "projectId" | "finishedAt") => (str(g[k]) ? { [k]: str(g[k]) } : {});
     return [
       {
@@ -124,6 +151,11 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
         offer: g.offer === true,
         unread: g.unread === true,
         activityAt: str(g.activityAt) || str(g.updatedAt),
+        rules: Object.fromEntries(GOAL_RULES.flatMap(({ rule }) => (str(on[rule]) ? [[rule, str(on[rule])]] : []))),
+        acts: arr<unknown>(g.acts).flatMap((x): GoalRuleAct[] => {
+          const a = obj(x);
+          return str(a.thread) && str(a.at) && isRule(a.rule) ? [{ thread: str(a.thread), rule: a.rule, at: str(a.at), ...(a.undo === true ? { undo: true } : {}) }] : [];
+        }),
       },
     ];
   });
