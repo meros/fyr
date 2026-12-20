@@ -175,6 +175,9 @@ type State[T, P, F any] struct {
 	// Trains are the host's merge trains (V0.merge-train): the running one
 	// and the ended ones still shown.
 	Trains any `json:"trains,omitempty"`
+	// Goals are the host's goals with their points' states
+	// (V0.goals-record): the open ones and those finished in the last 30 days.
+	Goals []core.GoalView `json:"goals,omitempty"`
 	// Hosts are a front's hosts (V0.51); a host sends none.
 	Hosts []Host `json:"hosts,omitempty"`
 	// ProjectOrder is the owner's project order, one list of ids across a

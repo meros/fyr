@@ -66,6 +66,9 @@ type Thread struct {
 	// SplitNudged: Fyr told the agent once to start its other topics in
 	// threads of their own (V0.thread-focus).
 	SplitNudged bool `json:"splitNudged,omitempty"`
+	// NoGoalOffer: the owner said No to making this thread a goal
+	// (V0.goals-record); it is not offered again.
+	NoGoalOffer bool `json:"noGoalOffer,omitempty"`
 	// Changes are the thread's change records (V0.59, decision 0018). A PR
 	// lives on its code change (#32).
 	Changes []Change `json:"changes,omitempty"`

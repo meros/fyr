@@ -510,6 +510,16 @@ func TestNoticeRules(t *testing.T) {
 			t.Fatalf("dropped: %+v wakes=%v", n, wakes(res))
 		}
 	}
+	// V0.goals-record: a member hears about its goal at its next turn; only
+	// the lead of a goal without points is woken.
+	rows["goal"] = func(t *testing.T) {
+		for _, wake := range []bool{true, false} {
+			th, res := fstep(t, feedThread(), Input{Source: Observer(ObsHost), Kind: KindGoalTold, Args: GoalToldArgs{What: "A line.", Wake: wake}}, ct0)
+			if n := queued(t, th, "goal"); n.What != "A line." || wakes(res) != wake {
+				t.Fatalf("wake %v: notice %+v wakes=%v", wake, n, wakes(res))
+			}
+		}
+	}
 	for _, r := range NoticeRules {
 		f := rows[r.Name]
 		if f == nil {

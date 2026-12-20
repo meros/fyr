@@ -126,12 +126,15 @@ func reject(code RejectCode, format string, a ...any) *Rejection {
 }
 
 // Rec is the records one Input reduces: the thread (with its changes and
-// Rules) and the owner's view of it (with the owner's Rules), or a project.
+// Rules) and the owner's view of it (with the owner's Rules), a project or
+// a goal.
 type Rec struct {
 	T          *Thread
 	V          *View
 	P          *Project
 	ProjectEnv ProjectEnv
+	G          *Goal
+	GoalEnv    GoalEnv
 }
 
 // Record names the record an Input kind changes.
@@ -140,6 +143,7 @@ type Record string
 const (
 	RecThread  Record = ""        // a thread and the owner's view of it
 	RecProject Record = "project" // a project (3.15)
+	RecGoal    Record = "goal"    // a goal (3.19)
 	// RecHost changes no record of the state: the host's own setup (the
 	// provider registry, deploy/update controls), done by the kind's effects.
 	RecHost Record = "host"

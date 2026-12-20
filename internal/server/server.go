@@ -531,6 +531,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Threads: threads, Actions: acts, Profiles: profiles, Projects: projects, Index: index,
 		Partial: partial, Deploy: s.Engine.DeployState(time.Now()), Stall: s.Engine.StallState(time.Now()), Trains: trainsOrNil(s.Engine.TrainState()), Freeze: freezeOrNil(s.Engine.FreezeAll()),
 		ProjectGroups: s.projectGroups(), GroupProviders: s.groupProviders(),
+		Goals: s.Engine.Goals(),
 	})
 }
 

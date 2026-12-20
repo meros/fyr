@@ -33,6 +33,8 @@ const (
 	FrameQuotaReset = "quotaReset"
 	// FrameTrains are the host's merge trains (V0.merge-train).
 	FrameTrains = "trains"
+	// FrameGoals are the host's goals (V0.goals-record), the whole list.
+	FrameGoals = "goals"
 	// FrameFreeze is the owner's freeze of all work on the host (V0.freeze-all).
 	FrameFreeze = "freeze"
 	FrameEvent  = "event"

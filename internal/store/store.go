@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS project_groups(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS group_providers(group_id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS goals(id TEXT PRIMARY KEY, data TEXT NOT NULL); -- V0.goals-record
 DROP TABLE IF EXISTS workspaces; -- V0.55: workspaces are gone (decision 0017)
 CREATE TABLE IF NOT EXISTS providers(id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, thread TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, result TEXT NOT NULL DEFAULT '', at TEXT NOT NULL);
@@ -659,6 +660,33 @@ func (s *Store) Projects() ([]*core.Project, error) {
 func (tx *Tx) DeleteProject(id string) error {
 	_, err := tx.tx.Exec(`DELETE FROM projects WHERE id=?`, id)
 	return err
+}
+
+// PutGoal stores or replaces a goal (V0.goals-record).
+func (tx *Tx) PutGoal(g *core.Goal) error {
+	b, err := json.Marshal(g)
+	if err != nil {
+		return fmt.Errorf("marshal goal %s: %w", g.ID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO goals(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, g.ID, string(b))
+	return err
+}
+
+// DeleteGoal removes a goal.
+func (tx *Tx) DeleteGoal(id string) error {
+	_, err := tx.tx.Exec(`DELETE FROM goals WHERE id=?`, id)
+	return err
+}
+
+// Goals returns every stored goal.
+func (s *Store) Goals() ([]*core.Goal, error) {
+	var out []*core.Goal
+	err := rowsOf(s.rdb, `SELECT data FROM goals`, func(d string) error {
+		g := &core.Goal{}
+		out = append(out, g)
+		return json.Unmarshal([]byte(d), g)
+	})
+	return out, err
 }
 
 // PutProjectGroup stores or replaces a replicated project group (including
