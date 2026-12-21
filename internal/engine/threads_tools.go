@@ -194,7 +194,7 @@ func threadText(evs []store.Event) string {
 func (e *Engine) threadTools(s *mcp.Server) {
 
 	s.Add(mcp.Tool{Name: "thread_send",
-		Description: "Send a message to another Fyr thread's agent; it starts or steers that thread's run, and the receiver sees which thread wrote it. You cannot answer another thread's questions or approvals: those belong to the user.",
+		Description: "Send a message to another Fyr thread's agent; it starts or steers that thread's run, and the receiver sees which thread wrote it. You cannot answer another thread's questions or approvals: those belong to the user. A message to a thread with an open question or approval is kept and delivered after the owner answers it.",
 		Schema:      obj(map[string]any{"id": str("The thread id."), "text": str("The message.")}, "id", "text"),
 		Call: func(_ context.Context, self string, a map[string]any) (string, error) {
 			id, _ := a["id"].(string)
@@ -206,9 +206,6 @@ func (e *Engine) threadTools(s *mcp.Server) {
 			if !ok {
 				return "", fmt.Errorf("no thread %q", id)
 			}
-			if len(t.Decisions) > 0 {
-				return "", errors.New("that thread has an open question or approval for the user; only the user can answer it")
-			}
 			if w := core.QuotaWaitText(&t, e.Now()); w != "" {
 				// V0.quota-held-wakes: the provider would refuse the turn again.
 				return "", fmt.Errorf("that thread is stopped by the provider's quota (%s); it continues by itself at the reset, so do not message it now", strings.ToLower(w))
@@ -219,6 +216,15 @@ func (e *Engine) threadTools(s *mcp.Server) {
 			}
 			if !e.sendLimit.allow(self, e.Now()) {
 				return "", errors.New("send limit: 30 messages an hour per thread")
+			}
+			if len(t.Decisions) > 0 {
+				// V0.kept-sends: the owner's card comes first; the message waits
+				// on the thread and goes after the answer, marked as having waited.
+				r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: core.KindThreadKeep, Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})
+				if !r.OK {
+					return "", errors.New(r.Error)
+				}
+				return fmt.Sprintf("Kept for %q (%s): it has an open question or approval for the owner, so your message is delivered after the owner answers or it is withdrawn, marked as having waited. Do not send it again.", t.Title, id), nil
 			}
 			// #48: the receiving thread's Input is the agent's, naming this thread.
 			r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: "thread.send", Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})

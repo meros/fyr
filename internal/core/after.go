@@ -88,6 +88,12 @@ var afterSteps = []afterStep{
 			p.effects(fx...)
 			p.events(evs...)
 		}},
+	{"kept.release", "after notices: another thread's kept message reaches the agent after what told it the owner's answer, and before wake.done and settle.done read the run it starts (V0.kept-sends)",
+		func(p *afterPass) {
+			ev, fx := keptReleaseAfter(p.t, p.v, p.now)
+			p.events(ev...)
+			p.effects(fx...)
+		}},
 	{"wake.done", "after notices: the snooze until work is done reads all of the above (V0.185)",
 		func(p *afterPass) { p.result(wakeWhenDone(p.rec(), p.in, p.now)) }},
 	{"settle.done", "after wake.done: so does settle when done (V0.203)",
