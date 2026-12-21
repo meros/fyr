@@ -833,3 +833,22 @@ func (s *Store) DeleteProvider(id string) error {
 	_, err := s.db.Exec(`DELETE FROM providers WHERE id=?`, id)
 	return err
 }
+
+// rowsOf calls fn with each row's data column of the query.
+func rowsOf(q querier, query string, fn func(data string) error) error {
+	rows, err := q.Query(query)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d string
+		if err := rows.Scan(&d); err != nil {
+			return err
+		}
+		if err := fn(d); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}

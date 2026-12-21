@@ -40,10 +40,10 @@ const (
 type Spec struct {
 	Kind string `json:"kind"`
 	// ConfigDir (anthropic-oauth): the CLI's config folder with
-	// .credentials.json; default the profile's CLAUDE_CONFIG_DIR, else ~/.claude.
+	// .credentials.json; default ~/.claude.
 	ConfigDir string `json:"configDir,omitempty"`
 	// KeyEnv, KeyFile (deepseek, openrouter): where the API key is. KeyFile
-	// wins; KeyEnv is looked up in the profile's env, then the daemon's.
+	// wins; KeyEnv is looked up in the daemon's environment.
 	KeyEnv  string `json:"keyEnv,omitempty"`
 	KeyFile string `json:"keyFile,omitempty"`
 	// Token (anthropic-oauth, V0.50): the account logs in with a token from
@@ -62,9 +62,9 @@ func (s Spec) MarshalJSON() ([]byte, error) {
 
 // Profile is what Resolve needs from a Fyr profile.
 type Profile struct {
-	ID     string
+	ID string
+	// Binary is the CLI the agy reader runs; empty is "agy".
 	Binary string
-	Env    []string // KEY=VALUE, as the profile starts its agent
 	Spec   *Spec
 	// Identity names the account behind the profile (decision 0015): two
 	// profiles with one identity share one quota entry and one provider
@@ -107,26 +107,15 @@ var defaultBase = map[string]string{
 
 var defaultKeyEnv = map[string]string{KindDeepSeek: "DEEPSEEK_API_KEY", KindOpenRouter: "OPENROUTER_API_KEY"}
 
-// Resolve fills a profile's spec with defaults. Without a spec, a plain
-// `claude` profile that does not point at another endpoint is
-// anthropic-oauth, a plain `agy` profile without an API key is agy, and
-// anything else is none.
+// Resolve fills a profile's spec with defaults; a profile without a spec
+// or a kind is none. The provider registry gives every profile its kind.
 func Resolve(p Profile, home string) Spec {
-	var s Spec
+	s := Spec{Kind: KindNone}
 	if p.Spec != nil && p.Spec.Kind != "" {
 		s = *p.Spec
-	} else if (p.Binary == "" || p.Binary == "claude") && envOf(p.Env, "ANTHROPIC_BASE_URL") == "" {
-		s.Kind = KindAnthropic
-	} else if p.Binary == "agy" && envOf(p.Env, "GEMINI_API_KEY") == "" && envOf(p.Env, "GOOGLE_API_KEY") == "" {
-		s.Kind = KindAgy
-	} else {
-		s.Kind = KindNone
 	}
 	switch s.Kind {
 	case KindAnthropic:
-		if s.ConfigDir == "" {
-			s.ConfigDir = envOf(p.Env, "CLAUDE_CONFIG_DIR")
-		}
 		if s.ConfigDir == "" {
 			s.ConfigDir = "~/.claude"
 		}
@@ -152,15 +141,6 @@ func Resolve(p Profile, home string) Spec {
 	}
 	s.BaseURL = strings.TrimRight(s.BaseURL, "/")
 	return s
-}
-
-func envOf(env []string, k string) string {
-	for i := len(env) - 1; i >= 0; i-- {
-		if v, ok := strings.CutPrefix(env[i], k+"="); ok {
-			return v
-		}
-	}
-	return ""
 }
 
 // Window is one Claude usage window.
@@ -217,7 +197,6 @@ type target struct {
 	id     string // the identity
 	binary string
 	spec   Spec
-	env    []string
 	key    func() (string, error)
 }
 
@@ -296,7 +275,7 @@ func (s *Service) SetProfiles(profiles []Profile) {
 		if ent[id] != nil {
 			continue
 		}
-		s.targets = append(s.targets, target{id: id, binary: p.Binary, spec: sp, env: p.Env, key: p.Key})
+		s.targets = append(s.targets, target{id: id, binary: p.Binary, spec: sp, key: p.Key})
 		if e := s.ent[id]; e != nil && e.st.Kind == sp.Kind {
 			ent[id] = e
 		} else {
@@ -916,9 +895,6 @@ func (s *Service) key(t target) (string, *fail) {
 		return "", &fail{class: errOther, msg: "The API key file is empty"}
 	}
 	if t.spec.KeyEnv != "" {
-		if k := strings.TrimSpace(envOf(t.env, t.spec.KeyEnv)); k != "" {
-			return k, nil
-		}
 		getenv := s.Getenv
 		if getenv == nil {
 			getenv = os.Getenv

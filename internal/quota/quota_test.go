@@ -61,9 +61,7 @@ func TestResolveDefaults(t *testing.T) {
 		p    Profile
 		want Spec
 	}{
-		{Profile{ID: "a", Binary: "claude"}, Spec{Kind: KindAnthropic, ConfigDir: "/home/u/.claude", BaseURL: "https://api.anthropic.com"}},
-		{Profile{ID: "b", Binary: "claude", Env: []string{"CLAUDE_CONFIG_DIR=/home/u/.claude-acme"}}, Spec{Kind: KindAnthropic, ConfigDir: "/home/u/.claude-acme", BaseURL: "https://api.anthropic.com"}},
-		{Profile{ID: "c", Binary: "claude", Env: []string{"ANTHROPIC_BASE_URL=https://x"}}, Spec{Kind: KindNone}},
+		{Profile{ID: "a", Spec: &Spec{Kind: KindAnthropic}}, Spec{Kind: KindAnthropic, ConfigDir: "/home/u/.claude", BaseURL: "https://api.anthropic.com"}},
 		{Profile{ID: "d", Binary: "claude-deepseek"}, Spec{Kind: KindNone}},
 		{Profile{ID: "e", Binary: "claude-deepseek", Spec: &Spec{Kind: KindDeepSeek}}, Spec{Kind: KindDeepSeek, KeyEnv: "DEEPSEEK_API_KEY", BaseURL: "https://api.deepseek.com"}},
 		{Profile{ID: "f", Spec: &Spec{Kind: KindOpenRouter, KeyFile: "~/keys/or", BaseURL: "http://h/v1/"}}, Spec{Kind: KindOpenRouter, KeyFile: "/home/u/keys/or", BaseURL: "http://h/v1"}},
@@ -255,15 +253,12 @@ func TestDeepSeekBalance(t *testing.T) {
 	writeFile(t, keyFile, fakeKey+"\n")
 	s := svc(c, log,
 		Profile{ID: "file", Spec: &Spec{Kind: KindDeepSeek, KeyFile: keyFile, BaseURL: srv.URL}},
-		Profile{ID: "env", Env: []string{"MY_KEY=" + fakeKey}, Spec: &Spec{Kind: KindDeepSeek, KeyEnv: "MY_KEY", BaseURL: srv.URL}},
+		Profile{ID: "env", Spec: &Spec{Kind: KindDeepSeek, KeyEnv: "MY_KEY", BaseURL: srv.URL}},
 		Profile{ID: "daemonEnv", Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}},
 		Profile{ID: "nokey", Spec: &Spec{Kind: KindDeepSeek, KeyEnv: "NOPE", BaseURL: srv.URL}},
-		Profile{ID: "wrong", Env: []string{"K=bad"}, Spec: &Spec{Kind: KindDeepSeek, KeyEnv: "K", BaseURL: srv.URL}})
+		Profile{ID: "wrong", Spec: &Spec{Kind: KindDeepSeek, KeyEnv: "K", BaseURL: srv.URL}})
 	s.Getenv = func(k string) string {
-		if k == "DEEPSEEK_API_KEY" {
-			return fakeKey
-		}
-		return ""
+		return map[string]string{"DEEPSEEK_API_KEY": fakeKey, "MY_KEY": fakeKey, "K": "bad"}[k]
 	}
 	sts := s.Get(context.Background())
 	for _, st := range sts[:3] {
@@ -292,7 +287,8 @@ func TestOpenRouterKey(t *testing.T) {
 	}))
 	defer srv.Close()
 	c, log := newClock(), &bytes.Buffer{}
-	s := svc(c, log, Profile{ID: "or", Env: []string{"OPENROUTER_API_KEY=" + fakeKey}, Spec: &Spec{Kind: KindOpenRouter, BaseURL: srv.URL + "/api/v1"}})
+	s := svc(c, log, Profile{ID: "or", Spec: &Spec{Kind: KindOpenRouter, BaseURL: srv.URL + "/api/v1"}})
+	s.Getenv = func(k string) string { return map[string]string{"OPENROUTER_API_KEY": fakeKey}[k] }
 	st := s.Get(context.Background())[0]
 	if st.Balance == nil || st.Balance.Amount != nil || *st.Balance.Spent != 3.25 || st.Balance.Currency != "USD" {
 		t.Fatalf("spent: %+v", st)
@@ -318,7 +314,7 @@ func TestTransientFailureRetriesSoon(t *testing.T) {
 	}))
 	defer srv.Close()
 	c, log := newClock(), &bytes.Buffer{}
-	s := svc(c, log, Profile{ID: "d", Env: []string{"DEEPSEEK_API_KEY=" + fakeKey}, Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}})
+	s := svc(c, log, Profile{ID: "d", Key: func() (string, error) { return fakeKey, nil }, Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}})
 	if st := s.Get(context.Background())[0]; !strings.Contains(st.Error, "502") || st.Stale {
 		t.Fatalf("%+v", st)
 	}
@@ -332,7 +328,7 @@ func TestTransientFailureRetriesSoon(t *testing.T) {
 
 func TestStreamEventUpdatesWindows(t *testing.T) {
 	c, log := newClock(), &bytes.Buffer{}
-	s := svc(c, log, Profile{ID: "claudeAlt", Binary: "claude"}, Profile{ID: "ds", Spec: &Spec{Kind: KindDeepSeek}})
+	s := svc(c, log, Profile{ID: "claudeAlt", Spec: &Spec{Kind: KindAnthropic}}, Profile{ID: "ds", Spec: &Spec{Kind: KindDeepSeek}})
 	reset := float64(c.t.Add(2 * time.Hour).Unix())
 	observeInfo(s, "claudeAlt", map[string]any{"status": "allowed", "unifiedWindows": map[string]any{
 		"seven_day": map[string]any{"utilization": 0.61, "resetsAt": reset},
@@ -363,7 +359,7 @@ func TestStreamEventUpdatesWindows(t *testing.T) {
 }
 
 func TestNoneProfilesAreLeftOut(t *testing.T) {
-	s := New([]Profile{{ID: "x", Binary: "wrapper"}, {ID: "y", Binary: "claude"}}, "/h")
+	s := New([]Profile{{ID: "x", Binary: "wrapper"}, {ID: "y", Spec: &Spec{Kind: KindAnthropic}}}, "/h")
 	if sts := s.Snapshot(); len(sts) != 1 || sts[0].Profile != "y" {
 		t.Fatalf("%+v", sts)
 	}
@@ -375,7 +371,7 @@ func TestGetReturnsWhenContextEnds(t *testing.T) {
 	defer srv.Close()
 	defer close(block)
 	c, log := newClock(), &bytes.Buffer{}
-	s := svc(c, log, Profile{ID: "d", Env: []string{"DEEPSEEK_API_KEY=k"}, Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}})
+	s := svc(c, log, Profile{ID: "d", Key: func() (string, error) { return "k", nil }, Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}})
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -427,8 +423,8 @@ func TestStreamEventKeepsAPIError(t *testing.T) {
 // login share one entry; SetProfiles keeps an identity's data.
 func TestQuotaSharedIdentity(t *testing.T) {
 	home := t.TempDir()
-	s := New([]Profile{{ID: "a", Binary: "claude"}, {ID: "b", Binary: "claude", Spec: &Spec{Kind: KindAnthropic, ConfigDir: "~/.claude"}},
-		{ID: "n", Binary: "claude", Spec: &Spec{Kind: KindAnthropic, ConfigDir: "~/.claude-n"}}}, home)
+	s := New([]Profile{{ID: "a", Spec: &Spec{Kind: KindAnthropic}}, {ID: "b", Spec: &Spec{Kind: KindAnthropic, ConfigDir: "~/.claude"}},
+		{ID: "n", Spec: &Spec{Kind: KindAnthropic, ConfigDir: "~/.claude-n"}}}, home)
 	if len(s.targets) != 2 {
 		t.Fatalf("targets %d", len(s.targets))
 	}
@@ -437,7 +433,7 @@ func TestQuotaSharedIdentity(t *testing.T) {
 	if len(st) != 3 || st[1].Profile != "b" || len(st[1].Windows) != 1 || len(st[2].Windows) != 0 {
 		t.Fatalf("%+v", st)
 	}
-	s.SetProfiles([]Profile{{ID: "b2", Binary: "claude"}})
+	s.SetProfiles([]Profile{{ID: "b2", Spec: &Spec{Kind: KindAnthropic}}})
 	if st := s.Snapshot(); len(st) != 1 || st[0].Profile != "b2" || len(st[0].Windows) != 1 {
 		t.Fatalf("kept: %+v", st)
 	}
@@ -600,7 +596,7 @@ func TestResetOfResolvesAndRefuses(t *testing.T) {
 		Profile{ID: "claude", Spec: &Spec{Kind: KindAnthropic, ConfigDir: dir, BaseURL: srv.URL}},
 		Profile{ID: "tok", Identity: "token:tok", Spec: &Spec{Kind: KindAnthropic, Token: true, BaseURL: srv.URL},
 			Key: func() (string, error) { return fakeToken, nil }},
-		Profile{ID: "ds", Env: []string{"DEEPSEEK_API_KEY=" + fakeKey}, Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}},
+		Profile{ID: "ds", Key: func() (string, error) { return fakeKey, nil }, Spec: &Spec{Kind: KindDeepSeek, BaseURL: srv.URL}},
 	)
 	var updates int
 	s.OnUpdate = func(sts []Status) {

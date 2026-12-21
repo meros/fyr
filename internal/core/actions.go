@@ -285,9 +285,6 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 		if a.Str("from") == "" {
 			dropNotYet(t)       // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
 			dropSettleOnLand(t) // V0.merge-settle (4), V0.merge-settle-send: only the owner's message drops settle: true; another thread's does not
-			if t.Profile == "" {
-				t.Profile = "claude" // as the reduce defaults it below, so a new thread's account is read
-			}
 			// V0.quota-account-out: the owner's message to a thread whose
 			// account is out is kept for the reset, not sent to a run the
 			// provider refuses.
@@ -364,6 +361,9 @@ func register(a *Action) {
 			// Who sent it, for an Apply that reads the sender (thread.send's
 			// asker): set here, never taken from the client.
 			args[ArgSentBy], args[ArgActor] = by, in.Actor
+			if r.T.Profile == "" {
+				r.T.Profile = r.DefaultProfile // before Apply, so a send reads the thread's account
+			}
 			seen := r.V.SeenAt
 			out, err := a.Apply(r.T, r.V, args, now)
 			if err != nil {
@@ -373,7 +373,7 @@ func register(a *Action) {
 				r.V.SeenAt = seen
 			}
 			if r.T.Profile == "" {
-				r.T.Profile = "claude"
+				r.T.Profile = r.DefaultProfile // a command may have cleared it
 			}
 			ev := withActor(map[string]any{"action": a.Name, "commandId": in.CmdID}, in)
 			if by != ByOwner {

@@ -42,116 +42,23 @@ func explainPlan(t *testing.T, db *sql.DB, query string, args ...any) string {
 	return strings.Join(lines, "\n")
 }
 
-// TestMigration5IndexesAndTimestamps verifies upgrading a v4 store:
-// - creates usage_report, effects_state, receipts_at, usage_seen_at
-// - drops redundant quota_samples_acct
-// - normalizes variable-width RFC3339Nano timestamps to fixed-width UTC
-// - verifies B-tree index usage via EXPLAIN QUERY PLAN.
-func TestMigration5IndexesAndTimestamps(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "fyr.db")
-	db, err := sql.Open("sqlite", dsn(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Construct a pre-migration-5 database (v4): includes legacy quota_samples_acct,
-	// omits usage_report/effects_state/receipts_at/usage_seen_at, and stores
-	// variable-width RFC3339Nano timestamps (where ".5Z" sorts BEFORE "Z"!).
-	if _, err := db.Exec(`
-		CREATE TABLE events(seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, subject TEXT NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL);
-		CREATE INDEX events_subject ON events(subject, seq);
-		CREATE TABLE threads(id TEXT PRIMARY KEY, data TEXT NOT NULL);
-		CREATE TABLE views(user TEXT NOT NULL, entity TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(user, entity));
-		CREATE TABLE receipts(id TEXT PRIMARY KEY, at TEXT NOT NULL, result TEXT NOT NULL);
-		CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-		CREATE TABLE projects(id TEXT PRIMARY KEY, data TEXT NOT NULL);
-		CREATE TABLE project_groups(id TEXT PRIMARY KEY, data TEXT NOT NULL);
-		CREATE TABLE group_providers(group_id TEXT PRIMARY KEY, data TEXT NOT NULL);
-		CREATE TABLE providers(id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL);
-		CREATE TABLE effects(id TEXT PRIMARY KEY, thread TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, result TEXT NOT NULL DEFAULT '', at TEXT NOT NULL);
-		CREATE TABLE changes(id TEXT PRIMARY KEY, data TEXT NOT NULL);
-		CREATE TABLE push_subs(endpoint TEXT PRIMARY KEY, user TEXT NOT NULL, device TEXT NOT NULL, sub TEXT NOT NULL, created TEXT NOT NULL);
-		CREATE TABLE usage(
-		  id TEXT PRIMARY KEY, report TEXT NOT NULL, at TEXT NOT NULL, day TEXT NOT NULL,
-		  source TEXT NOT NULL, trigger TEXT NOT NULL, thread TEXT NOT NULL, project TEXT NOT NULL,
-		  provider TEXT NOT NULL, account TEXT NOT NULL, billing TEXT NOT NULL, adapter TEXT NOT NULL,
-		  session TEXT NOT NULL, model TEXT NOT NULL, effort TEXT NOT NULL, part TEXT NOT NULL,
-		  input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL,
-		  cache_write_5m INTEGER NOT NULL, cache_write_1h INTEGER NOT NULL, thinking INTEGER NOT NULL,
-		  web_search INTEGER NOT NULL, web_fetch INTEGER NOT NULL, fyr_version TEXT NOT NULL);
-		CREATE INDEX usage_day ON usage(day);
-		CREATE INDEX usage_thread ON usage(thread, at);
-		CREATE INDEX usage_account_at ON usage(account, at);
-		CREATE TABLE usage_seen(report TEXT PRIMARY KEY, at TEXT NOT NULL);
-		CREATE TABLE usage_baseline(session TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL);
-		CREATE TABLE usage_overhead(report TEXT NOT NULL, part TEXT NOT NULL, kind TEXT NOT NULL, tokens INTEGER NOT NULL, method TEXT NOT NULL, PRIMARY KEY(report, part, kind));
-		CREATE TABLE usage_static(report TEXT PRIMARY KEY, key TEXT NOT NULL, model TEXT NOT NULL, requests INTEGER NOT NULL, cold INTEGER NOT NULL);
-		CREATE TABLE usage_calibration(key TEXT NOT NULL, model TEXT NOT NULL, tokens INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY(key, model));
-		CREATE TABLE quota_samples(account TEXT NOT NULL, window TEXT NOT NULL, at TEXT NOT NULL, used_pct REAL NOT NULL, resets_at TEXT NOT NULL, PRIMARY KEY(account, window, at));
-		CREATE INDEX quota_samples_acct ON quota_samples(account, window, at);
-		INSERT INTO kv(k,v) VALUES('store.schema','4');
-	`); err != nil {
-		db.Close()
-		t.Fatal(err)
-	}
-	// Seed variable-width timestamps: whole second ("Z"), fractional (".5Z"), and non-UTC offset ("+02:00").
-	seedStmts := []string{
-		`INSERT INTO usage(id,report,at,day,source,trigger,thread,project,provider,account,billing,adapter,session,model,effort,part,input,output,cache_read,cache_write_5m,cache_write_1h,thinking,web_search,web_fetch,fyr_version)
-		 VALUES('u1','r1','2026-11-15T10:00:00Z','2026-11-15','agent','turn','t1','p1','claude','acct-1','sub','claude','s1','sonnet','','main',10,5,0,0,0,0,0,0,'v0')`,
-		`INSERT INTO usage(id,report,at,day,source,trigger,thread,project,provider,account,billing,adapter,session,model,effort,part,input,output,cache_read,cache_write_5m,cache_write_1h,thinking,web_search,web_fetch,fyr_version)
-		 VALUES('u2','r2','2026-11-15T10:00:00.5Z','2026-11-15','agent','turn','t1','p1','claude','acct-1','sub','claude','s1','sonnet','','main',20,10,0,0,0,0,0,0,'v0')`,
-		`INSERT INTO usage(id,report,at,day,source,trigger,thread,project,provider,account,billing,adapter,session,model,effort,part,input,output,cache_read,cache_write_5m,cache_write_1h,thinking,web_search,web_fetch,fyr_version)
-		 VALUES('u3','r3','2026-11-15T12:00:01+02:00','2026-11-15','agent','turn','t1','p1','claude','acct-1','sub','claude','s1','sonnet','','main',30,15,0,0,0,0,0,0,'v0')`,
-		`INSERT INTO quota_samples(account,window,at,used_pct,resets_at) VALUES('acct-1','5h','2026-11-15T10:00:00Z',10.0,'2026-11-15T15:00:00Z')`,
-		`INSERT INTO quota_samples(account,window,at,used_pct,resets_at) VALUES('acct-1','5h','2026-11-15T10:00:00.5Z',12.0,'2026-11-15T15:00:00Z')`,
-		`INSERT INTO receipts(id,at,result) VALUES('cmd1','2026-11-15T10:00:00Z','{"ok":true}')`,
-		`INSERT INTO effects(id,thread,state,data,result,at) VALUES('fx1','t1','done','{}','','2026-11-15T10:00:00Z')`,
-		`INSERT INTO usage_seen(report,at) VALUES('r1','2026-11-15T10:00:00Z')`,
-	}
-	for _, stmt := range seedStmts {
-		if _, err := db.Exec(stmt); err != nil {
-			db.Close()
-			t.Fatal(err)
-		}
-	}
-	db.Close()
-
-	// Open with current Store — runs migration 5.
-	s, err := Open(path)
+// A new store has the indexes the hot queries use, and none that duplicates
+// a primary key, so it starts at BaseVersion with no migration to run.
+func TestNewStoreIndexes(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "fyr.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
-	if v := version(t, s); v != SchemaVersion() {
-		t.Fatalf("schema version = %d, want %d", v, SchemaVersion())
-	}
-	for _, want := range []string{"usage_report", "effects_state", "receipts_at", "usage_seen_at"} {
+	for _, want := range []string{"usage_report", "effects_state", "receipts_at", "usage_seen_at", "usage_account_at"} {
 		if !indexExists(t, s.db, want) {
-			t.Fatalf("expected index %s to exist after migration", want)
+			t.Fatalf("index %s is missing", want)
 		}
 	}
 	if indexExists(t, s.db, "quota_samples_acct") {
-		t.Fatalf("expected redundant index quota_samples_acct to be dropped")
+		t.Fatal("quota_samples_acct duplicates the primary key")
 	}
-
-	// Verify exact sub-second chronological ordering and range scans after normalization.
-	since := time.Date(2026, 11, 15, 10, 0, 0, 250_000_000, time.UTC) // 10:00:00.250Z
-	urows, err := s.UsageAccountRows("acct-1", since)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(urows) != 2 || urows[0].Report != "r2" || urows[1].Report != "r3" {
-		t.Fatalf("UsageAccountRows since .250Z = %+v, want [r2, r3]", urows)
-	}
-	qrows, err := s.QuotaSamples("acct-1", since)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(qrows) != 1 || qrows[0].UsedPct != 12.0 {
-		t.Fatalf("QuotaSamples since .250Z = %+v, want single 12.0%% sample", qrows)
-	}
-
-	// Verify EXPLAIN QUERY PLAN uses B-tree indexes (no substr() full scans).
+	since := time.Date(2026, 11, 15, 10, 0, 0, 250_000_000, time.UTC)
 	if plan := explainPlan(t, s.rdb, `SELECT at, report, model, input, output, cache_read, cache_write_5m, cache_write_1h, thinking FROM usage WHERE account = ? AND at >= ? ORDER BY at`, "acct-1", formatUTC(since)); !strings.Contains(plan, "usage_account_at") {
 		t.Fatalf("UsageAccountRows query plan did not use usage_account_at:\n%s", plan)
 	}

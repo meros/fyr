@@ -12,12 +12,9 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/cgroup"
-	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/heavy"
-	"github.com/meros/fyr/internal/provider"
-	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/tailnet"
 )
@@ -96,13 +93,15 @@ type config struct {
 	// its own). UpdateChannel is "main" (follow `deployable`; empty is main),
 	// "stable" (the newest version release) or a version to pin to
 	// (V0.versioned-releases). All are read at start.
-	UpdateRepo         string             `json:"updateRepo,omitempty"`
-	UpdateKey          string             `json:"updateKey,omitempty"`
-	UpdateChannel      string             `json:"updateChannel,omitempty"`
-	UpdateQuietMinutes int                `json:"updateQuietMinutes,omitempty"`
-	UpdateEveryMinutes int                `json:"updateEveryMinutes,omitempty"`
-	OwnerLogin         string             `json:"ownerLogin"` // Tailscale login allowed over the tailnet (V0.14)
-	Profiles           []provider.Profile `json:"profiles"`
+	UpdateRepo         string `json:"updateRepo,omitempty"`
+	UpdateKey          string `json:"updateKey,omitempty"`
+	UpdateChannel      string `json:"updateChannel,omitempty"`
+	UpdateQuietMinutes int    `json:"updateQuietMinutes,omitempty"`
+	UpdateEveryMinutes int    `json:"updateEveryMinutes,omitempty"`
+	OwnerLogin         string `json:"ownerLogin"` // Tailscale login allowed over the tailnet (V0.14)
+	// Profiles and Quota were the agent settings before providers (V0.50):
+	// read only so that validate can say they are ignored.
+	Profiles json.RawMessage `json:"profiles,omitempty"`
 	// ScratchRoots: folders whose children are scratch folders (V0.28);
 	// empty means ~/.local/share/fyr/scratch.
 	ScratchRoots []string `json:"scratchRoots"`
@@ -111,10 +110,8 @@ type config struct {
 	ScanRoots []string `json:"scanRoots"`
 	// AgentPath: folders put first on the agents' PATH, before the unit's
 	// and the login shell's (V0.linux-without-nix); `~/` is the home folder.
-	AgentPath []string `json:"agentPath"`
-	// Quota: per profile id, where its provider allowance is read (V0.44);
-	// wins over the profile's own quota.
-	Quota map[string]*quota.Spec `json:"quota"`
+	AgentPath []string        `json:"agentPath"`
+	Quota     json.RawMessage `json:"quota,omitempty"`
 	// Role: host, front or both (V0.51); empty is both.
 	Role string `json:"role"`
 	// Hosts and HostListen were the old link between installs (V0.51). They are
@@ -288,22 +285,6 @@ func loadConfig(path string) (config, error) {
 		}
 	}
 	c.watch = watchLoaded(path, b, err == nil)
-	if len(c.Profiles) == 0 {
-		models := make([]string, len(claudecli.Models))
-		for i, m := range claudecli.Models {
-			models[i] = m.ID
-		}
-		c.Profiles = []provider.Profile{{ID: "claudeAlt", Name: "Claude", Binary: "claude", Color: "#d97757",
-			Models: models, DefaultModel: models[0]}}
-	}
-	for i := range c.Profiles {
-		if c.Profiles[i].PermissionMode == "" {
-			c.Profiles[i].PermissionMode = c.PermissionMode
-		}
-		if q := c.Quota[c.Profiles[i].ID]; q != nil {
-			c.Profiles[i].Quota = q
-		}
-	}
 	return c, nil
 }
 
@@ -387,6 +368,12 @@ func (c config) validate() []error {
 	if c.HostListen != "" {
 		add("hostListen", false, "the old host listener is gone: other installs reach this host over its peer port once paired; remove this setting")
 	}
+	if present(c.Profiles) {
+		add("profiles", false, "ignored: agents run on the providers in Settings → Providers; remove this setting")
+	}
+	if present(c.Quota) {
+		add("quota", false, "ignored: each provider in Settings → Providers says where its quota is read; remove this setting")
+	}
 	return out
 }
 
@@ -417,10 +404,7 @@ func parseHosts(s string) ([]front.HostConfig, error) {
 	return out, nil
 }
 
-func quotaProfiles(ps []provider.Profile) []quota.Profile {
-	out := make([]quota.Profile, 0, len(ps))
-	for _, p := range ps {
-		out = append(out, quota.Profile{ID: p.ID, Binary: p.Binary, Env: p.Env, Spec: p.Quota})
-	}
-	return out
+// present: a config key is set to something other than null.
+func present(raw json.RawMessage) bool {
+	return len(raw) > 0 && string(raw) != "null"
 }

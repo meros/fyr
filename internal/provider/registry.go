@@ -19,11 +19,8 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// cutoverKey marks that the first start with providers ran (kv table).
-const (
-	cutoverKey          = "providers.cutover"
-	agyQuotaMigratedKey = "providers.agyQuotaMigrated"
-)
+// agyQuotaMigratedKey marks that the agy quota repair ran (kv table).
+const agyQuotaMigratedKey = "providers.agyQuotaMigrated"
 
 // Registry is the host's providers, kept in Fyr's database.
 type Registry struct {
@@ -131,33 +128,6 @@ func (r *Registry) Reload() error {
 	r.mu.Unlock()
 	r.changed()
 	return nil
-}
-
-// Cutover runs once on the first start with providers (V0.50): with no
-// providers, it imports each find whose id is one of today's profiles,
-// marked imported. Keys stay where they are (KeyRef): nothing is copied
-// without the owner's click.
-func (r *Registry) Cutover(found []Found, profileIDs []string) (int, error) {
-	if v, _ := r.DB.GetKV(cutoverKey); v != "" {
-		return 0, nil
-	}
-	n := 0
-	if r.Empty() {
-		want := map[string]bool{}
-		for _, id := range profileIDs {
-			want[id] = true
-		}
-		for _, f := range found {
-			if !want[f.ID] {
-				continue
-			}
-			if _, err := r.importFound(f, false); err != nil {
-				return n, err
-			}
-			n++
-		}
-	}
-	return n, r.DB.SetKV(cutoverKey, time.Now().UTC().Format(time.RFC3339))
 }
 
 func (r *Registry) put(p Provider, pos int) error {

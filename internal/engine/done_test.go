@@ -59,43 +59,6 @@ func TestBoardVisit(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (7): the load pass marks landed changes and landed records
-// done (once, when store.Open migrates a store: V0.versioned-store).
-func TestLoadMarksLandedDone(t *testing.T) {
-	t.Parallel()
-	th := &core.Thread{ID: "t_old", Cwd: "/w", Changes: []core.Change{
-		{ID: "c1", Key: "doc", Kind: core.KindDoc, Title: "Doc", Phase: core.PhaseLanded, PhaseBy: core.ByAgent},
-		{ID: "c2", Key: "wip", Kind: core.KindCode, Title: "Wip", Phase: core.PhaseWorking, PhaseBy: core.ByAgent},
-	}}
-	rec := &core.Change{ID: "r1", Key: "git:github.com/o/r#b", Kind: core.KindCode, Title: "b", Branch: "b", Phase: core.PhaseLanded, PhaseBy: core.ByObserved, UpdatedAt: time.Now()}
-	st := unversioned(t, func(tx *store.Tx) error {
-		if err := tx.PutChange(rec); err != nil {
-			return err
-		}
-		return tx.PutThread(th)
-	})
-	e := New(st)
-	if err := e.Load(); err != nil {
-		t.Fatal(err)
-	}
-	got := e.threads["t_old"]
-	if c := core.FindChange(got, "c1"); !c.IsDone() || c.Done.Reason != core.DoneBeforeV2 {
-		t.Fatalf("landed doc: %+v", c.Done)
-	}
-	if c := core.FindChange(got, "c2"); c.IsDone() {
-		t.Fatal("working change marked done")
-	}
-	if !e.records["r1"].IsDone() {
-		t.Fatal("landed record not done")
-	}
-	ts, _ := st.Threads()
-	for _, x := range ts {
-		if x.ID == "t_old" && !core.FindChange(x, "c1").IsDone() {
-			t.Fatal("the pass is not stored")
-		}
-	}
-}
-
 // V0.review-correctness (3): the owner's Done on a host record sent twice at once
 // (a retry while the first is in flight) applies once: the record's reduce
 // and the receipt are one transaction under the engine's lock, so every

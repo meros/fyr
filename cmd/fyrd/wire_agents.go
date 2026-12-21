@@ -25,12 +25,7 @@ import (
 // service. quotaList is the profiles it reads quota for.
 func wireQuota(b hostBase) (quotas *quota.Service, quotaList func() []quota.Profile) {
 	// V0.44: provider quota, read with the logins on this host.
-	quotaList = func() []quota.Profile {
-		if b.reg.Empty() {
-			return quotaProfiles(b.cfg.Profiles)
-		}
-		return b.reg.QuotaProfiles()
-	}
+	quotaList = b.reg.QuotaProfiles
 	quotas = quota.New(nil, home())
 	quotas.Client = &http.Client{Timeout: quotaHTTPTimeout}
 	quotas.Logf = log.Printf

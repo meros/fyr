@@ -135,6 +135,8 @@ type Rec struct {
 	ProjectEnv ProjectEnv
 	G          *Goal
 	GoalEnv    GoalEnv
+	// DefaultProfile is Env.DefaultProfile.
+	DefaultProfile string
 }
 
 // Record names the record an Input kind changes.
@@ -225,7 +227,7 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 			return nil, nil, Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 		}
 	}
-	res, err := k.Reduce(Rec{T: t, V: v, G: env.Goal}, in, now)
+	res, err := k.Reduce(Rec{T: t, V: v, G: env.Goal, DefaultProfile: env.DefaultProfile}, in, now)
 	if err != nil {
 		return nil, nil, Result{}, asRejection(err)
 	}

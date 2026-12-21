@@ -175,7 +175,10 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		profileID := args.Str("profile")
 		if profileID == "" {
-			profileID = "claude"
+			profileID = e.defaultProfile()
+			if profileID != "" {
+				args["profile"] = profileID
+			}
 		}
 		if errMsg := e.checkProviderAllowed(profileID, pr); errMsg != "" {
 			return api.Reply{Error: errMsg, Status: 403}

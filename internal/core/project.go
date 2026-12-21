@@ -398,6 +398,10 @@ type Env struct {
 	// Goal is the open goal the thread is in, or nil (V0.goal-rules): read,
 	// never changed.
 	Goal *Goal
+	// DefaultProfile is the host's default provider (provider.DefaultProfile):
+	// a command to a thread that has no profile sets it, so its account is
+	// read. "" leaves the thread without one.
+	DefaultProfile string
 }
 
 // file files t among env's projects.

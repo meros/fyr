@@ -428,7 +428,7 @@ The state is a set of typed records (decision 0020, part 1). A record has one ow
 
 **Events.** One table `events {seq, at, subject, type, data}` per host. `seq` increases per host; `subject` is the thread id (or the change id of a host record). A reduce appends its events in the same transaction as the record (5.1).
 
-**Stored data keeps loading, through one versioned migration (V0.versioned-store).** The key-value table holds the store's schema version (`store.schema`, the number of migrations the store has run). `store.Open` runs the migrations after it, in order (`internal/store/migrate.go`), each in one transaction with the version it reaches: a migration that fails leaves the old version, and the next open runs it again. A store a newer build migrated opens as it is (a rollback). Migration 1 is the load passes of V0.98 (7), V0.105 (2), V0.changes-code-only (4) and V0.structure-cost (2) (`core.Migrate`, `core.MigrateRecord`). Shapes stored before a build of 16 Nov 2026 (V0.100) are no longer read: a store with no version that still holds one (the thread's PR, settle fields, actions' old places, `settle.when`, `deployWatch`, a view's `snoozeUntil`, a project's `sources` or `auto`) is refused at open with the records named, and is opened with an older build or moved aside.
+**Stored data keeps loading, through one versioned migration (V0.versioned-store, V0.store-squash).** The key-value table holds the store's schema version (`store.schema`). `store.Open` runs the migrations after it, in order (`internal/store/migrate.go`), each in one transaction with the version it reaches: a migration that fails leaves the old version, and the next open runs it again. A store a newer build migrated opens as it is (a rollback). The oldest version a build opens is 5 (`store.BaseVersion`), and a new store starts there. A store below it, or one with records and no version, is refused at open, unchanged, with the release that brings it to 5 named; it is opened with that release first, or moved aside.
 
 **Outside the one path (V0.spec-from-code).** Four kinds of state change without an Input of 5.1:
 1. **The front's own state and the owner's preferences** (`internal/front`, 3.17). The front has its own vocabulary, the `front.*` commands sent to `POST /api/front/command` (`front.hostOrder`, `front.projectOrder`, `front.hostMark`, `front.hostId`, `front.projectAdd`, `front.projectLink`, `front.projectUnlink`, `front.projectShared`, `front.threadHandover`), and keeps the result in its own key-value store, beside the device data: sessions, push subscriptions and their settings, presence, the peer roster. A `front.*` command that changes a host's record sends that host an ordinary command (`project.link`, `project.shared`, `project.create`), which takes 5.1 there.
@@ -937,7 +937,7 @@ type PlaybookEntry = { slot: "stage" | "verify" | "promote" | "issue" | "run" | 
 
 ### 3.16 Provider
 
-A provider is an agent CLI adapter, an auth, an endpoint and the models it offers, kept per host in the table `providers` (V0.50, decision 0015). The thread's `profile` field holds the provider id.
+A provider is an agent CLI adapter, an auth, an endpoint and the models it offers, kept per host in the table `providers` (V0.50, decision 0015). The thread's `profile` field holds the provider id. Providers are the only agent settings (V0.profiles-gone): they are made in Settings → Providers or imported from what detection finds (each CLI's logins, endpoint keys in fyrd's environment). A thread that names no provider runs on the host's default: its first provider that is ready, else its first.
 
 ```ts
 type Provider = { id: string; name: string; color?: string;
@@ -948,7 +948,7 @@ type Provider = { id: string; name: string; color?: string;
   models: { id: string; name?: string; efforts?: string[] }[];
   defaultModel?: string; defaultEffort?: string;
   tokenLogin?: boolean;            // a cli-login that logs in with its stored token only
-  quotaKind?: string;              // "" picks by auth and endpoint (V0.44)
+  quotaKind?: string;              // "" picks by auth and endpoint (V0.44); every quota reading comes from a provider
   imported?: string; createdAt: Time };
 ```
 
