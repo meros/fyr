@@ -5,17 +5,19 @@ Owner: single user (the **user**)
 
 ## 0. Purpose and scope
 
-Fyr (Swedish for lighthouse) runs Claude coding agents on the user's own machines. It shows the user, in one list, which work and which decisions need them now.
+Fyr (Swedish for lighthouse) runs coding agents on the user's own machines. It shows the user, in one list, which work and which decisions need them now.
+
+**New here?** Read [`CONCEPTS.md`](CONCEPTS.md) first: the concepts as built, with the section of this spec that states each. [`README.md`](README.md) gives the reading order.
 
 **In scope:**
-- Claude Code as the agent.
-- GitHub as the forge.
+- Agent CLIs behind one adapter seam: Claude Code (`claude`), Antigravity (`agy`) and pi (`pi`) (decision 0035, V0.agy-adapter, V0.pi-adapter).
+- Git and GitHub as the default adapter for code changes (decision 0052). A project with no remote or on another forge runs threads, asks and settles the same way; it has no pull requests, CI state or merges.
 - One user.
 - One host in v1. Several hosts in a mesh after v1 (0.4).
 - A browser client for desktop and phone, installable as a PWA.
 
 **Out of scope:**
-- Other forges and several users.
+- Adapters for other forges, and several users.
 - A hosted relay and a native mobile app.
 - An interactive browser for the user. (The agent's headless `preview` module is post-v1; in v1 agents use their own browser MCP servers, 0.4.)
 - Device simulators and theme editing.
@@ -101,7 +103,9 @@ v0 is the smallest Fyr the owner can work in every day. It is binding for milest
 
 **This table is the change log of v0.** Each row is a change as the owner asked for it, in the order it was built, and tests cite rows by ID, so no row is removed. A later row amends an earlier one. The numbered sections state the current rules: a row that starts with → names the section that now states it, and where the row and that section differ, the section is the rule.
 
-**The table is closed at V0.213.** A new change is its own file in `docs/changes/`, and the file's name is its ID (`docs/changes/README.md`): rows added at the end made every two open PRs conflict.
+**Three numbers were taken twice** before the table closed: V0.199, V0.207 and V0.212 each name two rows. They stay as they are, since code and tests cite them. A citation means the row whose subject it is about: V0.199 is either *a merge ask judged on a fresh read of the PR* or *the inbox's section order*; V0.207 is either *the list keeps its place* or *a device hides hosts and projects*; V0.212 is either *a filter hides the current thread on the phone* or *a linked project has one name, colour, icon and quiet hours*. A new citation names the subject beside the number.
+
+**The table is closed at V0.213** (V0.one-file-per-change). A new change is its own file in `docs/changes/`, cited in the section whose rule it changes or marked "No rule change." (V0.cited-or-marked), and the file's name is its ID (`docs/changes/README.md`): rows added at the end made every two open PRs conflict.
 
 | ID | v0 requirement |
 |---|---|
@@ -325,7 +329,9 @@ Not in v0 as first planned: phone, tailnet, pairing, push, hours, governor, poli
 
 ## 1. Concepts
 
-The core has ten concepts.
+**Superseded as an overview** by [`CONCEPTS.md`](CONCEPTS.md), which names the concepts that run Fyr as built: thread, turn, ask, claim, attention and sections, delivery and settle, Rule, Change, Project, Goal, provider, host and front. This section is the design the spec started from. Host, Event, Action, Rule, Job and Attention hold as built (3, 4, 5, 6.2a, 7, 8); **Entity, Ref, Link and Document are Post-v1** (3.2, 3.7, 3.9), and so are the Coordinator, lineage, modes and the Principal `coordinator` below. The built records are in 3.4 to 3.19.
+
+The design has ten concepts.
 
 | Concept | Kind | Definition |
 |---|---|---|
@@ -367,6 +373,8 @@ The core has ten concepts.
 **Lineage root.** For a thread, the first entity in its `lineage` chain (itself if it has none). Quotas (5.2) and mode ceilings (5.2) are kept on the lineage root.
 
 ## 2. Architecture
+
+*As built, the roles are host and front (3.17, decision 0016), and installs link over mutual TLS pinned to install keys (decision 0030). The **Mesh** below is Post-v1 and superseded in its details by decision 0021 (hosts dial each other: facts and relayed commands, `PLAN.md` "After v1.0"); `hostId`, the HLC clock and `eseq` across hosts are the design, not the build.*
 
 - **Host daemon.** One per machine. It runs the core and the configured modules.
 - **Clients.** A client connects to each host separately and shows each entity from its residence. Clients do not use the mesh.
@@ -612,7 +620,7 @@ type View = {
 };
 ```
 
-- **Lifecycle.** A thread is active, settled (`settle.at` set) or archived (`archivedAt` set). Settle and archive are owner commands (5.3); a settle Rule settles it too (7.6). Any message from the owner revives it: it clears the failure, the settle and the snooze, and counts as seeing the thread.
+- **Lifecycle.** A thread is active, settled (`settle.at` set) or archived (`archivedAt` set). Settle and archive are owner commands (5.3); a settle Rule settles it too (7.6). Any message from the owner revives it: it clears the failure, the settle and the snooze, and counts as seeing the thread. A run that starts on a settled thread, the CLI's own turn or a first message the process observer sends, revives it as a message does (V0.settled-self-turn, V0.settled-message-first).
 - **Cold (V0.cold-threads).** A thread settled or archived at least 7 days ago, untouched for 7 days (no update, no change done, landed or merged), and with nothing armed or pending (not pinned, running, queued, waiting or held; no rule, wake, open decision, offer, in-flight change, deploy watch or due probe) is cold. The host keeps a cold thread in memory as its row only and reads the rest from its store when it is used. A command on it, a handover, or a record or project that must change it thaws it first; nothing writes a cold thread while it is cold. Its DTO in `/api/state` and on the stream is the row with `cold: true`: title, project, folder, attention, PR, activity, dates, its changes trimmed, and `unavailable` for the row's own actions. `GET /api/threads/{id}` gives it whole without thawing it. The client opens a cold thread from that read and keeps it in memory only. The board's Finished and the status screen's Since you looked reach back 7 days (V0.cold-threads-client).
 - **Snooze is a View state.** It is the View's snooze Rule (7.5), so it belongs to one user and never to the thread's work state.
 - **Main change.** `mainChange` names the code change with the thread's main PR. `thread.dismissPR` keeps the change and marks it `dismissed`; a dismissed change is never the main change again (V0.36).
@@ -851,7 +859,7 @@ type PR = { url: string; repo: string; number: number; title?: string;
 - **Opening.** `change_open` with a key the thread has returns that change and fills only empty fields, so a second call never undoes the first. A new `code` change with a branch joins the thread's in-flight code change on that branch in the same repo (the same `repo:` target; when either has none, the branch decides); the new key becomes an alias (V0.70).
 - **Revisions.** A new revision sets every condition that the owner did not set back to `pending`: they were about the old revision.
 - **Conditions and their sources.** A condition is one fact with the principal that set it. Fyr observes `checks`, `review`, `conflict` (GitHub), `pushed`, `clean` (git), `deploy` and `deploy:<env>` (GitHub Deployments) and `action:<id>` (a script action's result). The agent may report any other type. A value that Fyr observed is kept against a report from the agent ("facts beat claims"), and an agent cannot set `review` or `approval` to ok. Both are rows of the field rights (5.2).
-- **The PR.** Every PR of the thread is a `code` change, found by its URL, else by its head branch (when that change does not already hold a different PR, V0.multi-pr), else made with the key `pr:<repo>#<n>`. Open is review, merged landed, closed abandoned; a merged change that is live stays live. `MISSING` is Fyr's own state: GitHub answered twice, a poll apart, that the PR or its repository does not exist (GraphQL "Could not resolve to a Repository" or "… to a PullRequest", or HTTP 404); the change is abandoned (observed) with the label "the PR does not exist on GitHub", and no change is made for it. A transient error (network, rate limit, 5xx, login, time-out) changes nothing (V0.72). While the PR is open, `checks`, `review` and `conflict` follow it; when it merges or closes they are dropped. The poller reads the PR of every change in flight (5.10, `pr.observed`).
+- **The PR.** Every PR of the thread is a `code` change, found by its URL, else by its head branch (when that change does not already hold a different PR, V0.multi-pr), else made with the key `pr:<repo>#<n>`. Open is review, merged landed, closed abandoned; a merged change that is live stays live. `MISSING` is Fyr's own state: GitHub answered twice, a poll apart, that the PR or its repository does not exist (GraphQL "Could not resolve to a Repository" or "… to a PullRequest", or HTTP 404); the change is abandoned (observed) with the label "the PR does not exist on GitHub", and no change is made for it. A transient error (network, rate limit, 5xx, login, time-out) changes nothing (V0.72). While the PR is open, `checks`, `review` and `conflict` follow it; when it merges or closes they are dropped. The poller reads the PR of every change in flight (5.10, `pr.observed`). Two changes never hold one PR: changes that hold one PR URL fold into the first that was not made for the PR, and the others become its aliases, when a change is opened or joined and on load (V0.thread-change-pr-twins). What the thread's DTO derives for a change lives in `api.ChangeView`, never in the stored record (V0.change-view).
 - **Ending.** An observer ends a change (a PR closed or missing, a branch gone), the agent reports its end, or the owner ends it with `change.end` (5.3): abandoned by default, or reverted, with the reason as its label. An ended change is not polled, offers no actions, and blocks nothing. The owner's end is kept against the agent and the facts (5.2); more work is a new change with another key (V0.72).
 - **Blocking.** A change blocks the thread (6.1 blocked) when it is not ended and has a failed condition, or `needs: owner`. On a landed or live change, only a failure recorded at or after `landedAt` blocks: a failure before the landing is history (V0.70). The thread shows the reason of the newest blocking change: "<title>: <reason>".
 - **Live.** When a change's PR merges, the deploy watch Rule (7.6) reads GitHub Deployments of the merge commit: production `success` makes the change `live` (observed); `failure` sets `deploy` to fail (V0.66).
@@ -1190,6 +1198,7 @@ type AssuranceLevel = "none" | "confirm" | "verified";
 - **A read-only client** (V0.readonly-client, decision 0042 slice 1): the owner switches a phone or computer to read-only in Settings → Sign-in or with `fyr device readonly`. The switch is on the client, so it covers all of a phone's sessions, and the roster carries it to every install. The front refuses the client's `write` calls with `403 {locked: true}` and names it `access=read` in `Fyr-Actor`. A host refuses its writes when either the header or the roster says it is read-only. It opens no forwarded port. It cannot change who is trusted, and cannot switch itself back.
 - **The passkey unlock** (V0.passkey-unlock, decision 0042 slice 2): a read-only client unlocks writes for 5 minutes with a passkey (WebAuthn, user verification required, the RP ID the name it reaches the front by). It sets one up only in the 10 minutes after a full client or the owner socket switched it to read-only or allowed it (`fyr device unlock-setup`). The front that holds the session checks the assertion and names the client `access=unlocked`; the host lets it write. Unlocked or not, it is refused every `trust` call. Five failed unlocks in 10 minutes lock its unlock for 10 minutes and notify the other devices; every unlock, refusal and write in the window is in the audit trail.
 - **Trust by passkey** (V0.passkey-step-up, decision 0030 Amendment 2 (4)): approving, adding or allowing a device, pairing an install, switching a device back to full and allowing a passkey setup need a passkey's confirmation of the session, for `stepUpMinutes` (5); a session's age no longer counts. A full device sets up its first passkey in the first 10 minutes of a `fyr open` session or a window `fyr device unlock-setup` opened. The owner socket never asks, and the desktop apps confirm their window's session through it (`POST /session/confirm`).
+- **Root by passkey** (decision 0051, V0.root-helper, V0.root-key): `fyr-root`, a small root-owned helper, runs one script once after a passkey approved exactly that script. A phone makes its key in Settings → Sign-in and the front keeps its public half; the owner adds it at the machine with `fyr root key add`, checking its fingerprint. Nothing uses the helper yet: Run as root still goes through `pkexec`.
 - **Agent tool calls** go through the tool gate (12.3): a PreToolUse hook on `Bash` denies `gh pr merge` with "Call mcp__fyr__change_request {change, ask: \"merge\"}" (V0.12, V0.one-tool-vocabulary). The gate is a convenience. The boundaries are the OS user and the credentials that the session receives (5.9).
 
 **Post-v1.** `LevelPolicy` is a pure function `level(call, principal, entity, policy) → AssuranceLevel`, loaded from a static policy file as a `policy` Document; each gated call writes `level.evaluated`; a tool call that matches no rule gets `defaultsByMode[mode]` (`auto`: none; `ask` and `plan`: confirm). The `verified` Actions (`host.pair`, `host.revokeDevice`) are available only through the host CLI, which runs as `system(cli)`.
@@ -1385,13 +1394,16 @@ type Feed = { queue?: Notice[];    // at most 50
 
 ```ts
 type AttentionState = "asking" | "failed" | "blocked" | "done" | "working" | "waiting" | "seen" | "snoozed" | "settled" | "archived";
-type Section = "attention" | "working" | "seen" | "snoozed" | "settled" | "hidden";
+type Section = "needs" | "seen" | "working" | "snoozed" | "settled" | "archived";   // as built (internal/core/attention.go); shown as Your move, Finished, Moving without you, Snoozed, Settled
+type Group = "answer" | "approve" | "unblock" | "settle";   // the owner's move inside needs (V0.row-group-code, V0.settle-subgroup)
 type Attention = { state: AttentionState; reason: string; section: Section; sortKey: SortKey; decisions: EntityId[] };
 type Signal = { entity: EntityRef; state: "asking" | "failed" | "blocked" | "waiting"; reason: string; since: number; atEseq: number; source: string };   // atEseq: the entity's eseq when the Signal was raised
 declare function attention(e: ConversationEntityProjection, view: View, decisions: Decision[], signals: Signal[]): Attention;
 ```
 
-`attention` is computed per `(user, entity)` (R19). Decisions count for row 2 only when the user is their assignee.
+`attention` is computed per `(user, entity)` (R19). As built it is `core.Compute(thread, view, now)` over the claims of 6.2a; the signature above with Decisions and Signals is the design.
+
+**The sections as built** (V0.your-move, V0.ux-inbox-vocabulary-queue, V0.settle-subgroup): **Your move** (`needs`: asking, failed, blocked, and an offer to settle; grouped Answer, Approve, Unblock, Settle, by the host's `group` code, never by the reason's words, V0.row-group-code), **Finished** (`seen`: done and seen, unread rows first), **Moving without you** (`working`: working and waiting), **Snoozed**, **Settled**. Pinned rows sit above them. The keys `g1` to `g5` follow that order. Each section's header is a band across the list, softer when the section is empty (V0.section-heads, V0.section-bands, V0.empty-section-bands). The wire keeps the codes; the names `attention` and `hidden` below are the design's.
 
 **The vocabulary** (one label and one icon each, everywhere; 13.3):
 
@@ -1413,7 +1425,9 @@ declare function attention(e: ConversationEntityProjection, view: View, decision
 - **Who computes it.** The residence host computes it and sends it in the projection. Clients never compute status.
 - **Modules.** Modules add Signals only (M1).
 
-### 6.2 Precedence (first match wins)
+### 6.2 Precedence (first match wins) (superseded)
+
+**Superseded by 6.2a**, which is the precedence the host computes. This table is the design's, with Blockers, Signals and coordinators; it is kept because earlier rows and tests cite its row numbers.
 
 Coordinators have no lifecycle, so rows 1, 4 and 5 never match a coordinator.
 
@@ -1467,6 +1481,7 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 | 21 | rule | moving, quiet | | another armed Rule of the agent's (its own "settle when merged") |
 
 - **One list, three readers.** The attention, "it needs the owner" (`NeedsOwnerAt`: the yours claims but the settle offer) and "its work goes on" (`WorkGoingAt`: any moving claim) read this list. The snooze until work is done and "settle when done" read the last two, so a thread the row shows in Moving without you is never idle for them, and one they count as going on is never Finished for a reason the row could name.
+- **The settle offer** (claim 17) is the last cause of Your move, after a Run card, and has its own group, Settle, with Settle all (V0.settle-offer-your-move, V0.settle-subgroup). The group is a code the host sends, never read from the reason's words (V0.row-group-code). On a project that settles by itself, an agent's delivery is no offer: no claim and no chip (V0.delivered).
 - **Quiet claims** count as work going on and do not hold the row in Moving without you: the queue of notices is not news for the owner, and an unread message a quota stop left behind must not read as a start.
 - **Words.** A blocked claim carries the row's `word` and `subject` ("Merge" / the change's title, "Run" / the why, "Not responding" / since when). The thread's header chip on both fronts says that word (`web/src/state-chip.tsx`), "Failed", "Waiting", "Working" or "Finished"; a wait says its reason above the composer.
 - **Failures in Fyr's voice** (V0.error-voice). A provider, CLI or deploy failure a thread shows is one line: what happened, then what happens next or what the owner can do ("The provider is overloaded · retrying at 18:20 (2 of 7)", "Out of quota until 20:39 · nothing to do", "The provider refused the sign-in · sign in on the host, then Retry"). The line is read from the failure's class (`quota`, `overloaded`, `api`, `auth`, `mcp`, `process`, `restart`; `web/src/failure-words.ts`, the host's `QuotaWaitText`, `OverloadWaitText`, `OverloadWhat`), never from the provider's wording; within `overloaded` the HTTP status picks the words. The provider's own text sits behind **Details** (selectable, with Copy), on the run's end and on the status line above the composer, on both fronts. One fact, one line: while the thread waits on the provider, the status line says it and the run end that stopped is not shown above it. Red only for a failure that is the owner's (V0.state-colors).
@@ -1504,7 +1519,7 @@ type SortKey = { pinned: 0 | 1; urgency: number; at: HLC };
 - **`at`.**
   - In the section `attention`: the time the row entered its state, oldest first (a queue).
   - In the section `working`: stable slot order (U14). A thread takes the lowest free slot when it enters `working` and keeps it while it stays in `working`, across runs. A freed slot is reused lowest first. Slots never compact.
-  - In the section `seen`: the time of the last result, newest first. The group "PR merged" is first (U11).
+  - In the section `seen`: unread rows first, oldest arrival first, then seen rows, newest `seenAt` first (V0.ux-inbox-vocabulary-queue). There is no "PR merged" group (V0.settle-subgroup).
   - In the section `snoozed`: the earliest `at` Condition of the snooze Rule; rows without one come last, by `since`.
   - In the section `settled`: the time of settling, newest first; only the last 24 h are listed, older threads are found through search (U16).
 - **Explanation.** The order is always explained by the reason and the visible key. There is no learned ranking.
@@ -1621,11 +1636,11 @@ When the last reason goes, the Rule resumes:
 | `snooze` | snooze | 7.5 | `rule.wake` | disarm |
 
 - **Delivered (decision 0052, V0.delivered).** A thread is done when its purpose is delivered, wherever the work landed. The agent's delivery (`settle_request {kind}`, or `settle: true` on a merge ask, an `in: "new"` chip or a Run card) goes through one policy, `deliver`: on a project set to settle, the after-step `settle.delivered` settles the thread once it is idle, `workDone` holds, it is not pinned and, for `answered`, the owner's view has seen its last activity; on a project that asks, the owner sees the Settle chip. The settled thread keeps `settle.delivery`. It is not a Rule: Rules are conditions someone armed; a delivery is the agent's word, settled by the project's policy.
-- **Settle.** A settle Rule settles only when the thread is idle, so a working thread is never hidden and a failed run keeps the thread in the inbox. The first settle Rule that fires settles the thread; settling clears every settle Rule. "When done" (V0.203: no run or task, nothing waiting for the owner, no open PR) is dropped when the owner's message starts a new run. A merge does not settle a thread by itself; every merge ask names its post-merge intent (`settle: true`, `then: "<stage>"`, or `after: "<short next step>"`, V0.merge-post-intent). With `settle: true` (V0.merge-settle), at the landing Fyr does what `settle_request {kind: "merged"}` does then, by the project's "Agent says done" (Settle settles it once nothing waits, Ask me shows the Settle chip), and the merge's success notice waits for the next turn instead of waking the agent. A merge that does not happen (refused, failed, declined, void, closed by the gate) or the owner's message (not another thread's `thread_send`) drops `settleOnLand`; when the owner's message drops it while the merge ask is still alive or in flight, a `next` notice tells the agent it was cleared (`V0.merge-settle-send`). `thenOnLand` and `afterOnLand` drop when the change lands, ends, is dismissed, or the merge will not happen. `thread.unsettle` clears the settle and every settle Rule.
+- **Settle.** A settle Rule settles only when the thread is idle, so a working thread is never hidden and a failed run keeps the thread in the inbox. The first settle Rule that fires settles the thread; settling clears every settle Rule. "When done" (V0.203: no run or task, nothing waiting for the owner, no open PR) is dropped when the owner's message starts a new run. A merge does not settle a thread by itself; every merge ask names its post-merge intent (`settle: true`, `then: "<stage>"`, or `after: "<short next step>"`, V0.merge-post-intent). With `settle: true` (V0.merge-settle), at the landing Fyr does what `settle_request {kind: "merged"}` does then, by the project's "Agent says done" (Settle settles it once nothing waits, Ask me shows the Settle chip), and the merge's success notice waits for the next turn instead of waking the agent. A merge that does not happen (refused, failed, declined, void, closed by the gate) or the owner's message (not another thread's `thread_send`) drops `settleOnLand`; when the owner's message drops it while the merge ask is still alive or in flight, a `next` notice tells the agent it was cleared (`V0.merge-settle-send`). `thenOnLand` and `afterOnLand` drop when the change lands, ends, is dismissed, or the merge will not happen. `thread.unsettle` clears the settle and every settle Rule. A message to the agent that it has not read yet counts as a run about to start, so a settle Rule waits for it (V0.settle-waits-unread-message). V0.settle-auto-merged first let an agent's word settle a thread by itself only when its work had merged; V0.delivered widened that to every kind of delivery. The Settle chip says why the work is done, never the thread's title (V0.settle-chip-rationale). The agent settles when its own part is done and names who has the rest (V0.ask-settle-clarity). A linked project shares *Agent says done* between its hosts (V0.linked-agent-settle). A `settle: true` or `then` merge stays quiet even when the poller sees the landing before the merge's result (V0.merge-settle-land-race).
 - **The deploy watch.** While it is armed, the deployments observer reads the merge commit's GitHub Deployments (`observe`), and each read lands as `deploy.observed` (V0.66). A repo without any deployment ends the watch at the first read.
 - **Quiet hours** are computed from the project's windows, its `quietNow` (V0.quiet-now) and the clock when the state is read (3.15), not a Rule: they change no record and start no Input, so a Rule would only store what the clock already says (decision 0020). The engine's clock broadcasts a project and its threads when a window starts or ends.
 
-**Post-v1** (the default Rules of a new thread, from the `DefaultRules` extension point, created with `createdBy: system(defaults)`):
+**Not built, superseded** (the design's default Rules of a new thread, from the `DefaultRules` extension point of 12, which does not exist). A thread is not settled by a PR's merge or by idleness: it settles on a delivery, above. The table is kept for the citations of earlier rows:
 
 | Provider | Purpose | When | Then | Initial | After |
 |---|---|---|---|---|---|
@@ -1669,6 +1684,7 @@ type JobSpec = { id: JobId; kind: string; class: "session" | "heavy" | "browser"
   - A `wait` adds a Wait with source `admission` (3.3). The runner re-checks at `until`, on each `resource.level` change, and when a slot is released.
   - A `deny` ends the run with class `admission_denied` and the reason.
 - **Providers.** The `governor` provides one. The `hours` module (12.8) and a budget module can provide others.
+- **Built: an ended thread leaves the queue.** A thread that is settled, archived or cold loses its place in the heavy-job queue, the gate's hold and the rerun wait at the next tick; unsettled, it asks again (V0.settled-leaves-queue).
 
 ### 8.3 Governor
 The `governor` module is the only `ResourcePolicy` (command classes, slots, limits).
@@ -1884,6 +1900,8 @@ Renderers are pure functions of a Document. Modules add them.
 
 ## 12. Modules (R14)
 
+**Post-v1: the design, not the build.** There is no `Module` type, no start check and no extension-point registry in the code. As built, the seams are Go packages behind interfaces: agent CLIs behind `internal/cli` (`claudecli`, `agycli`, `picli`; decision 0035, 0045), GitHub behind `internal/github` and `internal/ghclient`, git in `internal/gitwt` and `internal/gitdiff`, the delivery checks behind one adapter per kind (`internal/engine/deliverycheck.go`, V0.delivered), the guard behind `internal/guard`, pushes in `internal/push`. The agents' MCP tools are listed in 5.12, which a test checks against the registered tools. Read this section as the direction for those seams, and its tables (12.4 in particular) as the design's, not as what runs.
+
 ### 12.1 Module contract
 
 ```ts
@@ -1960,6 +1978,8 @@ type Module = {
 - the Job kinds `clone`, `worktree.cleanup` and `handover`; `deliver` when a module provides `document.send`; `move` when the mesh is enabled.
 
 ### 12.4 v1 modules
+
+*The design's module list. Tools named here that never shipped or are gone: `decision.open`, `effect.request` (folded into `change_request`, #451), `thread.settleWhen` (folded into `watch`), `thread.snoozeWhenDone`, `submit_document`, `document.get`. The agents' tools as built are in 5.12.*
 
 | Module | Provides |
 |---|---|
@@ -2087,7 +2107,7 @@ type HoursBody = {
   - No module styles.
   - Text never uses `ink-faint`: it is for icons and dividers only, and text takes `ink-muted` or `ink` (V0.ink-faint-text; `web/test/ink-faint.test.ts` holds every stylesheet to it, with a list of the marks that may use it).
 - **U10. Speed.** An inbox Action shows its result within 100 ms, as an optimistic update. A thread with 10,000 events opens within 300 ms.
-- **U11. Clearing work.** The section `seen` starts with a group "PR merged". `Shift+E` settles a group or the selection with one toast and one undo. "Settle when done" is its own action (V0.203).
+- **U11. Clearing work.** `Shift+E` settles a group or the selection with one toast and one undo; the Settle group of Your move has Settle all (V0.settle-subgroup). The section `seen` has no "PR merged" group: a merged PR does not mean the thread's work is over (V0.delivered). "Settle when done" is its own action (V0.203). Settling the open thread on the desktop opens the next drawn row, else the one before, else the status screen; the phone goes back to the list (V0.settle-leaves).
 - **U12. Explainable order.** Every row's position can be explained from its reason.
 - **U13. Away strip.** When the user returns after 15 min or more, a one-line strip shows what happened since: "Since 14:02: 3 done · 2 PRs merged · 1 failed · 4 settled". Clicking it filters the inbox to those rows. "Dismiss" clears the strip; it does not visit rows.
 - **U14. Switching is instant.** `⌘1`–`⌘9` are stable slots; `⌘[` goes back; the palette finds any thread. The design budget is 1,900 visits a day (0.2).
