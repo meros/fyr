@@ -1,5 +1,5 @@
-// The project playbook (V0.project-playbook): what a project does around and after a pull request, in a fixed set of
-// slots. Agents learn it, the owner corrects it, and Fyr runs a stage's probe itself after a merge. Pure.
+// The project playbook (V0.project-playbook): what a project does around and after a change lands (a PR merges, a
+// branch is pushed), in a fixed set of slots. Agents learn it, the owner corrects it, and Fyr runs a stage's probe itself after a merge. Pure.
 
 import type { Change, PlaybookEntry, Project } from "./types.ts";
 

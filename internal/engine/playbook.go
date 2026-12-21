@@ -14,7 +14,6 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/mcp"
 )
 
@@ -50,7 +49,7 @@ func (e *Engine) ProjectPrompt(id string) string {
 func playbookBrief(p core.Project) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Fyr playbook run for the project %q (id %s), folder %s.\n\n", p.Name, p.ID, p.Folder)
-	b.WriteString("Find out what this project does around and after a pull request, and record it with the tool project_learn {slot, name?, how, url?, probe?, live?, evidence}. ")
+	b.WriteString("Find out what this project does around and after a change lands (a PR merges, a branch is pushed), and record it with the tool project_learn {slot, name?, how, url?, probe?, live?, evidence}. ")
 	b.WriteString("Do not ask the owner anything, change no file, deploy nothing, and finish in a few minutes. Record only what you can back with evidence (a file and what it says, a workflow, what the last merges did); leave a slot empty when the repository does not say. A library with no deploy has no stages: that is an answer.\n\n")
 	b.WriteString("1. Read CLAUDE.md, AGENTS.md, the README, the CI and deploy workflows (.github/workflows, a Makefile, package.json scripts, deploy scripts, infrastructure folders), and what followed the last few merges to the default branch (gh run list, gh api repos/<owner>/<repo>/deployments, git tag).\n")
 	b.WriteString("2. Stages (slot stage, name the environment: dev, staging, prod). For each environment a merged change reaches: how it gets there (automatic on merge and roughly how long, a command, a release tag, a schedule), its url, and live: true for the one that is production. ")
@@ -118,7 +117,7 @@ func playbookText(p core.Project) string {
 
 func (e *Engine) playbookTools(s *mcp.Server) {
 	s.Add(mcp.Tool{Name: "project_learn",
-		Description: "Read or write the playbook of a Fyr project: what the project does around and after a pull request, kept for every later thread. Without slot it returns the playbook. " +
+		Description: "Read or write the playbook of a Fyr project: what the project does around and after a change lands (a PR merges, a branch is pushed), kept for every later thread. Without slot it returns the playbook. " +
 			"Slots: stage (an environment a merged change reaches; name it: dev, prod), verify (where and how a change is looked at, and who checks), promote (the manual step to the next stage), issue (where issues live and how one is filed), run (how the app is started locally), rollback (how a deploy is undone), lesson (what every later agent here should do differently, learned when the owner corrected you or a change failed after you said it was done; name it in a few words with dashes, at most 12 per project). " +
 			"A lesson you write is a suggestion: it reaches later agents only once the owner takes it, unless the owner's newest message asks you to remember it (ownerAsked). Make it a thing to do, not a warning (\"run make e2e before saying done: unit tests miss the web client\"), and do not repeat what CLAUDE.md says. " +
 			"Write an entry when the owner tells you how the project works or corrects you, or when you had to work it out; how is a sentence or two, evidence what it rests on. " +
@@ -309,7 +308,7 @@ func (e *Engine) dueProbes(now time.Time) []probeJob {
 	for _, j := range jobs {
 		key := j.change + "/" + j.stage.Name
 		live[key] = true
-		if last, ok := e.probes.at[key]; ok && now.Sub(last) < max(github.DeployEvery(now.Sub(j.since)), ProbeEvery/2) {
+		if last, ok := e.probes.at[key]; ok && now.Sub(last) < max(forgeDeployEvery(now.Sub(j.since)), ProbeEvery/2) {
 			continue
 		}
 		e.probes.at[key] = now

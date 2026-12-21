@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/gitwt"
 	"os"
 	"strings"
 	"time"
@@ -212,7 +211,7 @@ func (e *Engine) prepareHandIn(ctx context.Context, spec HandInSpec) (threadID, 
 	}
 	actualCwd = cwd
 	if spec.UseWorktree && scratch == "" && spec.Git != nil {
-		actualCwd, worktreeNote = gitwt.PrepareTargetWorktree(ctx, cwd, spec.Git)
+		actualCwd, worktreeNote = prepareTargetWorktree(ctx, cwd, spec.Git)
 	}
 	title := strings.TrimSpace(spec.Title)
 	if title == "" {

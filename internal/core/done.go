@@ -88,11 +88,7 @@ func moved(a, b *Change) bool {
 	strip := func(c *Change) []byte {
 		x := *c
 		x.UpdatedAt, x.TouchedAt, x.Done = time.Time{}, nil, nil
-		if x.PR != nil {
-			p := *x.PR
-			p.CheckedAt = nil
-			x.PR = &p
-		}
+		forgeStripRead(&x)
 		out, _ := json.Marshal(x)
 		return out
 	}
@@ -109,40 +105,10 @@ func doneNow(t *Thread, c *Change) (string, bool) {
 	case c.Phase == PhaseLanded && stackedWaits(t, c):
 		return "", false
 	}
-	if c.Phase == PhaseLanded && c.PR.Merged() {
+	if c.Phase == PhaseLanded && c.ForgeMerged() {
 		return "merged", true
 	}
 	return string(c.Phase), true
-}
-
-// stackedWaits reports a PR merged into a branch that is not the default
-// one, whose merge commit is not in the default branch yet. When the poller
-// could not tell, the change of its base branch decides.
-func stackedWaits(t *Thread, c *Change) bool {
-	p := c.PR
-	if !p.Merged() || !p.Stacked {
-		return false
-	}
-	if p.InDefault != nil {
-		return !*p.InDefault
-	}
-	return !slices.ContainsFunc(t.Changes, func(x Change) bool {
-		return x.ID != c.ID && x.Branch == p.Base && x.IsDone() && sameRepo(x.Targets, repoTargets(prTargetRepo(p.Repo)))
-	})
-}
-
-// stackedOpen reports a merged stacked PR that is not done: the poller keeps
-// reading it until its merge commit is in the default branch.
-func stackedOpen(c *Change) bool {
-	return !c.IsDone() && c.Phase == PhaseLanded && c.PR.Merged() && c.PR.Stacked
-}
-
-// prTargetRepo is a PR's owner/name in the git observer's form.
-func prTargetRepo(repo string) string {
-	if repo != "" && strings.Count(repo, "/") == 1 {
-		return "github.com/" + repo
-	}
-	return repo
 }
 
 // changeDone is the owner's change.done {change} (V0.98 (4)).

@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/gitwt"
 	"github.com/meros/fyr/internal/mergetrain"
 	"github.com/meros/fyr/internal/stream"
 )
@@ -287,7 +286,7 @@ func (e *Engine) trainRepoOf(folder string) string {
 	defer cancel()
 	if exec.CommandContext(ctx, "git", "-C", folder, "cat-file", "-e", "origin/main:"+mergetrain.Script).Run() == nil {
 		out, err := exec.CommandContext(ctx, "git", "-C", folder, "remote", "get-url", "origin").Output()
-		if r, ok := strings.CutPrefix(gitwt.NormalizeRemote(string(out)), "github.com/"); err == nil && ok {
+		if r, ok := strings.CutPrefix(normalizeRemote(string(out)), "github.com/"); err == nil && ok {
 			repo = core.RepoKey(r)
 		}
 	}

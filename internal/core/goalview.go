@@ -102,7 +102,7 @@ func (x goalChange) landed() bool {
 	if x.c == nil {
 		return x.link.LandedAt != nil
 	}
-	return x.c.Phase.Reached(PhaseLanded) && (x.c.PhaseBy != ByAgent || x.c.PR.Merged())
+	return x.c.Phase.Reached(PhaseLanded) && (x.c.PhaseBy != ByAgent || x.c.ForgeMerged())
 }
 
 // dropped: the change ended without landing, so the point does not wait for
@@ -144,7 +144,7 @@ func (g *Goal) changesOf(p *GoalPoint, env GoalEnv) []goalChange {
 		for i := range th.T.Changes {
 			c := &th.T.Changes[i]
 			l := GoalLink{Thread: id, Change: c.ID}
-			if c.PR == nil || slices.ContainsFunc(g.Points, func(o GoalPoint) bool { return slices.ContainsFunc(o.Changes, l.same) }) {
+			if !c.HasForgeItem() || slices.ContainsFunc(g.Points, func(o GoalPoint) bool { return slices.ContainsFunc(o.Changes, l.same) }) {
 				continue
 			}
 			out = append(out, goalChange{link: l, th: th, c: c})
@@ -182,7 +182,7 @@ func (x goalChange) side(on func(string) bool) PointState {
 			return PointYours
 		}
 	}
-	if x.th.moving() || !t.Asleep() && (x.c.PRWaitsOnCI() || x.c.InMerge()) {
+	if x.th.moving() || !t.Asleep() && x.c.ForgeBusy() {
 		return PointMoving
 	}
 	return PointOpen
@@ -305,8 +305,7 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 		} else if th.moving() {
 			v.Moving++
 		}
-		openWork = openWork || th.moving() || th.yours() && th.Att.Group != GroupSettle ||
-			slices.ContainsFunc(th.T.Changes, func(c Change) bool { return c.OpenPR() })
+		openWork = openWork || th.moving() || th.yours() && th.Att.Group != GroupSettle || !NothingOpen(th.T)
 	}
 	v.Ready = g.FinishedAt == nil && len(g.Points) > 0 && v.Done == len(g.Points) && !openWork
 	v.Offer = v.Ready && g.NotYet != goalPrint(g, env)

@@ -1,8 +1,6 @@
 package core
 
 import (
-	"fmt"
-	"strings"
 	"time"
 )
 
@@ -145,47 +143,6 @@ func GateHoldText(h *GateHold) string {
 // FrozenText is the one line of work the memory guard froze.
 func FrozenText(f *Frozen) string {
 	return "Frozen by Fyr: " + f.Why
-}
-
-// ciWait is the reason a thread waits for CI (V0.ci-wait-moves), or "": a
-// merge ask held for CI (V0.136) names the checks it waits on, else an open
-// PR of a change still going whose checks the poller read as running (a PR
-// never read has no checks yet: a repo with no CI must not wait).
-func ciWait(t *Thread) string {
-	for i := range t.Changes {
-		if n := heldNeed(t, &t.Changes[i]); n != nil {
-			// "Waiting for CI on #846: 2 of 5 checks done": the row's word
-			// is before the colon, the count after it.
-			c := t.Changes[i].PR
-			if rest, ok := strings.CutPrefix(n.Text, "Waiting for CI"); ok && c != nil && c.Number > 0 {
-				return fmt.Sprintf("Waiting for CI on #%d%s", c.Number, rest)
-			}
-			// A held ask that waits on something else than checks ("Waiting
-			// for GitHub to read whether it can merge") keeps its own words.
-			return n.Text
-		}
-	}
-	// A held merge ask on a PR Fyr has not read into a change yet: it waits
-	// all the same (workGoing counted it; the row said Finished).
-	for _, d := range t.HeldAsks {
-		if d.Effect == nil {
-			continue
-		}
-		if _, why, _ := mergeGate(t, d); why != "" {
-			return why
-		}
-		return "Waiting for CI"
-	}
-	for _, c := range t.Changes {
-		if c.PRWaitsOnCI() {
-			if p := c.PR; p.Checks == ChecksFail {
-				// V0.ci-failed-still-running: name the red check.
-				return fmt.Sprintf("Waiting for CI on #%d: %d of %d checks done, %d failed", p.Number, p.ChecksDone, p.ChecksTotal, max(len(p.FailedChecks), 1))
-			}
-			return fmt.Sprintf("Waiting for CI on #%d", c.PR.Number)
-		}
-	}
-	return ""
 }
 
 // SettleOfferText is the Your move line of a settle offer

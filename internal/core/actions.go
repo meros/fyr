@@ -171,15 +171,6 @@ func images(a Args) []Image {
 	return out
 }
 
-// OpenMain is the main change while its PR is open (Change.OpenPR), or nil:
-// an owner-done or ended main PR offers no "Settle when merged".
-func OpenMain(t *Thread) *Change {
-	if c := t.Main(); c != nil && c.OpenPR() {
-		return c
-	}
-	return nil
-}
-
 // revive is what any message from the user does to a thread: it clears the
 // failure, the settle and the snooze, and counts as seeing the thread.
 func revive(t *Thread, v *View, now time.Time) {
@@ -560,53 +551,6 @@ func init() {
 		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			v.SeenAt = now
 			return Result{Effects: []Effect{{Kind: EffectRestart}}}, nil
-		}})
-
-	register(&Action{Name: "thread.dismissPR", Label: "Dismiss PR",
-		Available: func(t *Thread, _ *View, _ time.Time) string {
-			hasPR := false
-			for i := range t.Changes {
-				c := &t.Changes[i]
-				if c.PR == nil || c.Dismissed {
-					continue
-				}
-				hasPR = true
-				if !c.PR.Open() {
-					return ""
-				}
-			}
-			if !hasPR {
-				return "No PR"
-			}
-			return "The PR is still open"
-		},
-		// V0.36, #32: the change keeps its record and is never shown as an
-		// active PR again. Optional pr/change selects which PR to dismiss; if
-		// it was the main change, another non-dismissed PR becomes main.
-		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
-			ref := strings.TrimSpace(a.Str("pr"))
-			if ref == "" {
-				ref = strings.TrimSpace(a.Str("change"))
-			}
-			c := t.PRChange(ref)
-			if c == nil || c.PR == nil {
-				return Result{}, reject(RejectUnavailable, "No PR")
-			}
-			if c.Dismissed {
-				return Result{}, reject(RejectUnavailable, "The PR is already dismissed")
-			}
-			if c.PR.Open() {
-				return Result{}, reject(RejectUnavailable, "The PR is still open")
-			}
-			c.Dismissed = true
-			if t.MainChange == c.ID {
-				if next := t.nextPRChange(c.ID); next != nil {
-					t.MainChange = next.ID
-				} else {
-					t.MainChange = ""
-				}
-			}
-			return Result{}, nil
 		}})
 
 	register(&Action{Name: KindChangeEnd, Label: "End this change",

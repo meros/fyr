@@ -96,6 +96,10 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		return res(true, 0, "Started thread "+r.ThreadID+"."), false
 	case core.EffectScript:
 		out, exit, err := e.runPress(threadID, ef) // V0.149: streamed, stoppable, root through pkexec
+		// V0.open-work (decision 0053): a command may have merged or pushed
+		// a branch, and no agent run follows a Run card that settles: read
+		// git now, so its result reduces with what git shows.
+		e.observeGit(threadID, nil)
 		return res(err == nil, exit, out), false
 	case core.EffectScriptStop:
 		if ef.Press != nil {

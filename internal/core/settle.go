@@ -44,7 +44,8 @@ func SettleWhenDone(t *Thread, by string, now time.Time) {
 }
 
 // WorkDoneAt reports that nothing is left on the thread at now (V0.203): no
-// work goes on, nothing waits for the owner, and no PR is open. The thread's
+// work goes on, nothing waits for the owner, and nothing is open on any
+// adapter (NothingOpen, decision 0053). The thread's
 // own settle Rules do not count as work: they are what waits for this
 // (V0.quota-wait: a quota wait ends at its reset).
 func WorkDoneAt(t *Thread, now time.Time) bool {
@@ -54,55 +55,7 @@ func WorkDoneAt(t *Thread, now time.Time) bool {
 	if NeedsOwnerNowAt(t, now) || workGoing(t, counts, now) {
 		return false
 	}
-	return !OpenPR(t) && !OpenBranch(t)
-}
-
-// OpenBranch reports a change of the thread with no PR whose branch has
-// commits of its own that git has not shown on its base: it follows a host
-// record still in flight (V0.local-merge-landed (4)). In a project that
-// merges without PRs it is what an open PR is elsewhere. The agent's own
-// landed does not end it; the owner's done, dismiss or end does, and so does
-// the agent's abandon.
-func OpenBranch(t *Thread) bool {
-	return slices.ContainsFunc(t.Changes, func(c Change) bool { return c.openBranch(t) })
-}
-
-func (c *Change) openBranch(t *Thread) bool {
-	if c.PR != nil || c.Observed == "" || c.Dismissed || c.IsDone() || c.Phase.Ended() {
-		return false
-	}
-	if c.Phase.Reached(PhaseLanded) && c.PhaseBy != ByAgent {
-		return false
-	}
-	i := slices.IndexFunc(t.Refs, func(x Ref) bool { return x.ID == c.Observed })
-	return i >= 0 && !t.Refs[i].Ended
-}
-
-// OpenPR reports a PR of the thread that is open and still counts
-// (Change.OpenPR).
-func OpenPR(t *Thread) bool {
-	return slices.ContainsFunc(t.Changes, func(c Change) bool { return c.OpenPR() })
-}
-
-// OpenPR is the one predicate of a PR that counts as open
-// (V0.one-predicate (1)): GitHub shows it open, and the owner has not
-// dismissed it, marked it done or ended it.
-func (c *Change) OpenPR() bool {
-	return c.PR.Open() && !c.Dismissed && !c.IsDone() && !c.Phase.Ended()
-}
-
-// PRWaitsOnCI reports an open PR (OpenPR) whose checks Fyr read as running.
-// A PR never read waits on nothing: a repo with no CI, or one Fyr cannot
-// read, must not wait for ever (V0.one-predicate (1)).
-func (c *Change) PRWaitsOnCI() bool {
-	return c.OpenPR() && c.PR.CIRunning() && c.PR.CheckedAt != nil
-}
-
-// CIRunning reports checks still going on the PR's head: pending, or failed
-// while others still run (V0.ci-failed-still-running). A red check does not
-// end the head's CI: a fix job, or a slower check, may still change it.
-func (p *PR) CIRunning() bool {
-	return p.Checks == ChecksPending || (p.Checks == ChecksFail && p.ChecksDone < p.ChecksTotal)
+	return NothingOpen(t)
 }
 
 // settleWhenWorkDone fires the thread's Rules that read workDone (the
@@ -143,15 +96,16 @@ func SettleWhenReached(t *Thread, changeID string, phase Phase, by string, now t
 }
 
 // SettleWhenMerged arms "settle when merged" (SPEC 13.1 `m`, #32): the
-// thread settles when its main change lands and no other PR of the thread
-// is open (V0.settle-merge-fixes (2)). It reports false when the thread has
+// thread settles when its main change lands, no other PR of the thread
+// is open, and nothing else of its work is (V0.settle-merge-fixes (2),
+// V0.open-work). It reports false when the thread has
 // no open main PR.
 func SettleWhenMerged(t *Thread, by string, now time.Time) bool {
 	c := OpenMain(t)
 	if c == nil {
 		return false
 	}
-	ArmRule(t, settleRule("settle:"+c.ID, c.ID, When{Kind: WhenReached, Change: c.ID, Phase: PhaseLanded}, by, When{Kind: WhenNoOpenPR}), now)
+	ArmRule(t, settleRule("settle:"+c.ID, c.ID, When{Kind: WhenReached, Change: c.ID, Phase: PhaseLanded}, by, When{Kind: WhenNothingOpen}), now)
 	return true
 }
 
@@ -217,7 +171,6 @@ func SettlesWhenDone(t *Thread) bool {
 
 // SettleOn is a change settle Rule as clients read it (settleWhen).
 type SettleOn struct {
-	Kind   string `json:"kind"`
 	Change string `json:"change"`
 	Phase  Phase  `json:"phase"`
 }
@@ -228,7 +181,7 @@ func (r Rule) reached() (SettleOn, bool) {
 		return SettleOn{}, false
 	}
 	w := r.When.All[0]
-	return SettleOn{Kind: "change", Change: w.Change, Phase: w.Phase}, true
+	return SettleOn{Change: w.Change, Phase: w.Phase}, true
 }
 
 // SettlesWhenMerged reports that the thread settles when its main PR merges.

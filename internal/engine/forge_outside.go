@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/ghclient"
@@ -190,3 +191,13 @@ func (e *Engine) openPRWithHead(repo, branch, skip string) int {
 	}
 	return 0
 }
+
+// PRCreate is what pr_create asks GitHub for.
+type PRCreate = github.CreatePRReq
+
+// GhRunner runs gh (the merge train reads statuses and cancels jobs with it).
+type GhRunner = ghclient.Runner
+
+// forgeDeployEvery is how often a deploy or a stage is read for a merge of
+// that age.
+func forgeDeployEvery(age time.Duration) time.Duration { return github.DeployEvery(age) }

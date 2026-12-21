@@ -122,19 +122,7 @@ func stateChanges(b *strings.Builder, cs []Change, now time.Time) {
 		if c.AfterOnLand != "" { // V0.merge-post-intent
 			fmt.Fprintf(b, "  after merge: %s\n", c.AfterOnLand)
 		}
-		if p := c.PR; p != nil {
-			fmt.Fprintf(b, "  PR #%d %s · checks %s", p.Number, p.State, p.Checks)
-			if p.Review != "" {
-				fmt.Fprintf(b, " · review %s", p.Review)
-			}
-			if p.UnresolvedThreads > 0 {
-				fmt.Fprintf(b, " · %s", ThreadsReason(p.UnresolvedThreads)) // V0.review-thread-notice
-			}
-			if p.Conflict {
-				b.WriteString(" · conflict")
-			}
-			fmt.Fprintf(b, " · %s\n", p.URL)
-		}
+		forgeStateLine(b, &c)
 		if len(c.Conditions) > 0 {
 			parts := make([]string, len(c.Conditions))
 			for i, k := range c.Conditions {

@@ -11,7 +11,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
-	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"maps"
 	"slices"
@@ -24,7 +23,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// GitReader reads checkouts for the git observer. gitwt.Git reads with git.
+// GitReader reads checkouts for the git observer. defaultGitReader (git_adapter.go) reads with git.
 type GitReader interface {
 	Facts(dir string) core.GitFacts
 	End(dir, branch, base, lastHead string) (gone, merged, known bool)
@@ -34,7 +33,7 @@ func (e *Engine) git() GitReader {
 	if e.Git != nil {
 		return e.Git
 	}
-	return gitwt.Git{}
+	return defaultGitReader()
 }
 
 // loadRecords reads the host records and drops records that ended over 30

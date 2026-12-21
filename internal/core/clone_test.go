@@ -267,7 +267,7 @@ func fullTestThread() *Thread {
 				Rule:     "r_0",
 				Any:      []When{{Kind: WhenAt, At: testTimePtr(57)}},
 				All:      []When{{Kind: WhenIdle}},
-				Not:      &When{Kind: WhenNoOpenPR},
+				Not:      &When{Kind: WhenNothingOpen},
 			},
 			Then:        Then{Kind: KindRuleNotify, Args: map[string]any{"note": "hi", "nested": []any{"x"}}},
 			After:       AfterKeep,

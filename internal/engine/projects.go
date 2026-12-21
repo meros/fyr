@@ -2,7 +2,6 @@ package engine
 
 import (
 	"fmt"
-	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"maps"
 	"os"
@@ -249,7 +248,7 @@ func originOf(config string) string {
 			continue
 		}
 		if k, v, ok := strings.Cut(l, "="); in && ok && strings.TrimSpace(k) == "url" {
-			return gitwt.NormalizeRemote(strings.TrimSpace(v))
+			return normalizeRemote(strings.TrimSpace(v))
 		}
 	}
 	return ""

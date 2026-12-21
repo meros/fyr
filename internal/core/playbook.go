@@ -10,7 +10,8 @@ import (
 )
 
 // The project playbook (V0.project-playbook): what a project does around and
-// after a pull request, in a fixed set of slots. Agents learn it
+// after a change lands (a pull request merges, a branch is pushed), in a
+// fixed set of slots. Agents learn it
 // (project.learn through the tool project_learn), the owner corrects it, and
 // Fyr acts on the part it can check: a stage's probe is a shell command Fyr
 // runs itself after a merge, so that no model is asked where a change is.

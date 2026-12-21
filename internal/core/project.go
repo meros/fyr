@@ -87,7 +87,7 @@ type Project struct {
 	// (V0.project-archive, decision 0017): it leaves the pickers and the
 	// filter, and its threads leave the inbox. nil is an active project.
 	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
-	// Playbook is what the project does around and after a pull request
+	// Playbook is what the project does around and after a change lands (a PR merges, a branch is pushed)
 	// (V0.project-playbook, playbook.go): its stages after a merge and how
 	// Fyr can tell, how a change is verified, where issues are filed.
 	Playbook []PlaybookEntry `json:"playbook,omitempty"`

@@ -494,7 +494,7 @@ export interface Project {
   by?: Partial<Record<SetupField, string>>;
   /** V0.116: the last project setup run: its thread, when, or why it could not start */
   setup?: { thread?: string; at: string; error?: string };
-  /** V0.project-playbook: what the project does around and after a pull request (playbook.ts) */
+  /** V0.project-playbook: what the project does around and after a change lands (a PR merges, a branch is pushed) (playbook.ts) */
   playbook?: PlaybookEntry[];
   /** V0.project-playbook: when the playbook was last written; a linked project shows its newest member's */
   playbookAt?: string;

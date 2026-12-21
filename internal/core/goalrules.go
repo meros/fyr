@@ -143,7 +143,7 @@ func settlesByGoal(g *Goal, t *Thread) bool {
 }
 
 // goalSettle settles a thread whose agent said it is done, once nothing of
-// it waits for the owner, no PR is open and nothing runs. It reads only an
+// it waits for the owner, nothing is open (NothingOpen) and nothing runs. It reads only an
 // ask made while the rule covered the thread (SettleAsk.Goal); an ask that
 // lost its rule is the owner's from then on, also when the rule comes back.
 func goalSettle(g *Goal, r Rec, in Input, now time.Time) []Event {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/gitwt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/mcp"
 )
 
@@ -247,7 +245,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 				}
 			}
 			draft, _ := a["draft"].(bool)
-			req := github.CreatePRReq{
+			req := PRCreate{
 				Dir:       dir,
 				Title:     sArg(a, "title"),
 				Body:      sArg(a, "body"),
@@ -565,7 +563,7 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo string, o *core.Cha
 		}
 		from = b.Branch
 	}
-	ws, err := gitwt.MakeWorktree(ctx, gitwt.WorktreeReq{Dir: dir, Branch: o.Branch, From: from})
+	ws, err := makeWorktree(ctx, dir, o.Branch, from)
 	if err != nil {
 		return err
 	}

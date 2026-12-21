@@ -187,7 +187,7 @@ func cloneChangeVal(ch Change) Change {
 	ch.Evidence = slices.Clone(ch.Evidence)
 	ch.After = slices.Clone(ch.After)
 	ch.TrainFresh = clonePtr(ch.TrainFresh)
-	ch.PR = clonePR(ch.PR)
+	cloneForge(&ch)
 	ch.Actions = cloneActions(ch.Actions)
 	ch.Annotations = slices.Clone(ch.Annotations)
 	ch.LandedAt = cloneTimePtr(ch.LandedAt)
@@ -202,24 +202,6 @@ func cloneChangeVal(ch Change) Change {
 	ch.SettleOnLand = clonePtr(ch.SettleOnLand)
 	ch.ThenOnLand = clonePtr(ch.ThenOnLand)
 	return ch
-}
-
-func clonePR(p *PR) *PR {
-	if p == nil {
-		return nil
-	}
-	c := *p
-	c.CheckedAt = cloneTimePtr(p.CheckedAt)
-	c.MergedAt = cloneTimePtr(p.MergedAt)
-	c.Annotations = nil // json:"-", not stored on PR
-	c.InDefault = clonePtr(p.InDefault)
-	c.FailedChecks = slices.Clone(p.FailedChecks)
-	c.Rules = slices.Clone(p.Rules)
-	c.MissingChecks = slices.Clone(p.MissingChecks)
-	c.Closes = nil // json:"-", not stored on PR
-	c.MainAt = cloneTimePtr(p.MainAt)
-	c.CIAt = cloneTimePtr(p.CIAt)
-	return &c
 }
 
 func cloneActions(a Actions) Actions {

@@ -75,17 +75,17 @@ func reportChange(t *Thread, in Input, now time.Time) (*Change, bool, []string, 
 			}
 			repo, n := parsePRURL(u)
 			if cur := changeByPR(t, u); cur == nil {
-				if pc := ChangePRObserved(t, PR{URL: u, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}, now); pc != nil {
+				if pc := forgeOpenPR(t, u, repo, n, now); pc != nil {
 					if pc.Group == "" && group != "" {
 						pc.Group = group
 					}
-					if t.MainPR() == nil {
+					if t.Main() == nil {
 						t.MainChange = pc.ID
 					}
 				}
 			} else {
 				armBuiltins(t, cur, now)
-				if t.MainPR() == nil && !cur.Dismissed {
+				if t.Main() == nil && !cur.Dismissed {
 					t.MainChange = cur.ID
 				}
 			}
@@ -110,7 +110,7 @@ func codeOnly(a *ChangeOpenArgs) error {
 	if a.Open.Kind != KindCode {
 		return fmt.Errorf("kind must be %s", strings.Join(Names(OpenKinds()), ", "))
 	}
-	if strings.TrimSpace(a.Open.Branch) == "" && a.PR == "" {
+	if strings.TrimSpace(a.Open.Branch) == "" && a.forgePR() == "" {
 		return errors.New("a code change needs its branch or its pr; Fyr finds pushes and PRs of gh pr create itself")
 	}
 	return nil

@@ -76,7 +76,7 @@ export function seenToggle(t: Thread): { id: "markSeen" | "markUnseen"; action: 
 }
 
 /** V0.203: what "settle when done" waits for, in the words both fronts show. */
-export const SETTLE_DONE_HINT = "Once no run is live, nothing waits for you and no PR is open";
+export const SETTLE_DONE_HINT = "Once no run is live, nothing waits for you and no PR or branch is still open";
 export const SETTLE_DONE_TOAST = "Settles when done";
 
 /** V0.203: the one "settle when done" entry of a thread, on both fronts: it arms the wait, or cancels it when armed. */

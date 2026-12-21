@@ -307,23 +307,7 @@ func init() {
 			if err != nil {
 				return nil, false, err
 			}
-			if a.PR != "" {
-				repo, n := parsePRURL(a.PR)
-				pr := PR{URL: a.PR, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending, Branch: c.Branch}
-				group := c.Group
-				if t.MainPR() == nil {
-					// The first PR is also the thread's main PR (the PR tab, the merge gate).
-					PRObserved(t, pr, now)
-				} else if cur := changeByPR(t, a.PR); cur == nil || cur.PR == nil || cur.PR.CheckedAt == nil {
-					if pc := ChangePRObserved(t, pr, now); pc != nil && pc.Group == "" && group != "" {
-						pc.Group = group
-					}
-				}
-				if updated := FindChange(t, c.ID); updated != nil {
-					c = updated
-				}
-			}
-			return c, made, nil
+			return forgeChangeOpen(t, c, a, now), made, nil
 		})},
 		{Name: KindChangeUpdate, From: agentOnly, Reduce: changeKindNotes("update", reportChange)},
 		{Name: KindActionOffer, From: agentOnly, Reduce: reduceOffer},
@@ -365,14 +349,7 @@ func init() {
 			ViewChecked(r.T, now)
 			return Result{Events: []Event{{"view.unchanged", map[string]any{"reason": reason}}}}, nil
 		}},
-		{Name: KindPRObserved, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			p, err := argsOf[PR](in)
-			if err == nil {
-				ChangePRObserved(r.T, p, now) // #32: the PR lives on its change
-				linkIssuesOf(r.T, p, now)     // V0.thread-issues
-			}
-			return Result{}, err
-		}},
+		{Name: KindPRObserved, From: observed, Reduce: reducePRObserved},
 		{Name: KindDeployObserved, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			a, err := argsOf[DeployObservedArgs](in)
 			if err == nil {
@@ -712,15 +689,7 @@ func init() {
 				t.Summary = a.Summary
 			}
 			t.Subagents += a.Subagents
-			prs := a.PRs
-			if len(prs) == 0 && a.PR != nil {
-				prs = []PR{*a.PR}
-			}
-			for _, pr := range prs {
-				if p := t.MainPR(); p == nil || p.URL != pr.URL {
-					PRObserved(t, pr, now)
-				}
-			}
+			forgeDigest(t, a, now)
 			for _, u := range a.Issues { // V0.thread-issues
 				LinkIssue(t, Issue{URL: u, State: "OPEN", Via: IssueViaCreated}, now)
 			}
@@ -922,11 +891,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	a, _ := in.Args.(RestartArgs)
 	// A record saved by an older build may hold PR conditions on a PR that
 	// is no longer open (decision 0018); drop them so the load check is clean.
-	for i := range t.Changes {
-		if c := &t.Changes[i]; c.PR != nil && !c.PR.Open() {
-			dropConditions(c, CondChecks, CondReview, CondConflict, CondMerge)
-		}
-	}
+	forgeRestartRepair(t)
 	// V0.gate-hold-restart: the hold lived in the last host, and so did the
 	// release that was to wake the agent. An agent that ended its turn on
 	// "Fyr tells you when it is its turn" would wait for a wake that no

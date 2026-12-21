@@ -73,10 +73,7 @@ func StageMoments(t *Thread, c *Change, stages []PlaybookEntry, now time.Time) [
 	if c == nil || c.Kind != KindCode || c.Phase.Ended() || !c.Phase.Reached(PhaseLanded) || t.ArchivedAt != nil {
 		return nil
 	}
-	sha, repo := "", ""
-	if c.PR != nil {
-		sha, repo = c.PR.MergeSHA, c.PR.Repo
-	}
+	sha, repo := c.LandedCommit()
 	fresh := func(at time.Time, e PlaybookEntry) bool { return !at.Before(e.At) && now.Sub(at) < MomentFresh }
 	reachedAt := func(e PlaybookEntry) (time.Time, bool) {
 		typ := CondDeployTo(e.Name)
@@ -159,7 +156,7 @@ func reduceStageMoment(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, nil
 	}
 	q := fmt.Sprintf("%s (%s) is on %s", name, c.Title, a.Stage)
-	if c.PR == nil || c.PR.Number == 0 {
+	if c.ForgeNumber() == 0 {
 		q = fmt.Sprintf("%s is on %s", name, a.Stage)
 	}
 	if a.URL != "" {
