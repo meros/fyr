@@ -1,0 +1,176 @@
+host.deployNow null
+  reply 200 {"ok":true}
+  DeployNow null
+host.updateNow null
+  reply 409 {"ok":false,"error":"the host said no"}
+  UpdateNow null
+host.setupFix {"action":"clt","extra":1}
+  reply 200 {"ok":true,"result":{"fixed":"clt"}}
+  SetupFix ["clt",{"action":"clt","extra":1}]
+host.setupFix {"action":"bad"}
+  reply 400 {"ok":false,"error":"the host said no"}
+  SetupFix ["bad",{"action":"bad"}]
+host.setupFix null
+  reply 200 {"ok":true,"result":{"fixed":""}}
+  SetupFix ["",{}]
+provider.create {"name":"x"}
+  reply 200 {"ok":true,"result":{"id":"p1"}}
+  Providers.Run provider.create {"name":"x"}
+provider.delete {"id":"p1"}
+  reply 404 {"ok":false,"error":"no such provider"}
+  Providers.Run provider.delete {"id":"p1"}
+provider.refreshModels {"id":"claude"}
+  reply 200 {"ok":true,"result":{"id":"p1"}}
+  Providers.Run provider.refreshModels {"id":"claude"}
+host.jobReset {"class":" make test "}
+  reply 200 {"ok":true,"result":{"class":"make test"}}
+  JobReset ["make test"]
+host.jobReset {"class":"nope"}
+  reply 404 {"ok":false,"error":"No learned job class nope"}
+  JobReset ["nope"]
+host.jobReset {"class":3}
+  reply 400 {"ok":false,"error":"class must name a learned job class"}
+host.jobReset null
+  reply 400 {"ok":false,"error":"class must name a learned job class"}
+host.heavyRemove {"pattern":" make check "}
+  reply 200 {"ok":true,"result":{"pattern":"make check"}}
+  HeavyRemove ["make check"]
+host.heavyRemove {"pattern":"gone"}
+  reply 404 {"ok":false,"error":"No such heavy command"}
+  HeavyRemove ["gone"]
+host.heavyRemove {"pattern":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+  reply 400 {"ok":false,"error":"pattern must name an added pattern"}
+host.servicePatterns {"add":" rails server "}
+  reply 200 {"ok":true,"result":{"add":"rails server","remove":""}}
+  ServicePatterns ["rails server",""]
+host.servicePatterns {"add":1,"remove":"x"}
+  reply 200 {"ok":true,"result":{"add":"","remove":"x"}}
+  ServicePatterns ["","x"]
+host.servicePatterns {}
+  reply 400 {"ok":false,"error":"add or remove a pattern"}
+host.rerunClasses {"add":" make test "}
+  reply 200 {"ok":true,"result":{"add":"make test"}}
+  RerunSet [{"add":"make test"}]
+host.rerunClasses {"remove":"make test"}
+  reply 200 {"ok":true,"result":{"remove":"make test"}}
+  RerunSet [{"remove":"make test"}]
+host.rerunClasses {"add":"a","remove":"b"}
+  reply 400 {"ok":false,"error":"give add or remove: one class of 1 to 200 characters"}
+host.rerunClasses {}
+  reply 400 {"ok":false,"error":"give add or remove: one class of 1 to 200 characters"}
+host.undeclaredSettings {"after":60,"cpu":0.5,"memory":1,"on":false}
+  reply 200 {"ok":true,"result":{"after":60,"cpu":0.5,"memory":1,"on":false}}
+  UndeclaredSettings [{"after":60,"cpu":0.5,"memory":1,"on":false}]
+host.undeclaredSettings {"cpu":0.25}
+  reply 200 {"ok":true,"result":{"cpu":0.25}}
+  UndeclaredSettings [{"cpu":0.25}]
+host.undeclaredSettings {"on":"yes"}
+  reply 400 {"ok":false,"error":"on must be true or false"}
+host.undeclaredSettings {"cpu":0}
+  reply 400 {"ok":false,"error":"cpu must be a share above 0 and at most 1"}
+host.undeclaredSettings {"memory":"x"}
+  reply 400 {"ok":false,"error":"memory must be a share above 0 and at most 1"}
+host.undeclaredSettings {"after":10}
+  reply 400 {"ok":false,"error":"after must be 30 to 120 seconds"}
+host.undeclaredSettings {"other":1}
+  reply 400 {"ok":false,"error":"nothing to set"}
+host.slotOrder {"owners":[" t_a ","",3,"t_b"]}
+  reply 409 {"ok":false,"error":"This host has no slots for heavy jobs"}
+host.slotOrder {"owners":"t_a"}
+  reply 400 {"ok":false,"error":"owners must be a list of at most 500 queued thread ids"}
+host.heavyQueue {"action":"front","thread":"t_a"}
+  reply 409 {"ok":false,"error":"this thread has no heavy job waiting on this host"}
+host.heavyQueue {"action":"cancel","thread":"t_a"}
+  reply 409 {"ok":false,"error":"this thread has no heavy job waiting on this host"}
+host.heavyQueue {"action":"front","thread":" "}
+  reply 400 {"ok":false,"error":"host.heavyQueue needs a thread and an action (front or cancel)"}
+host.heavyQueue {"action":"jump","thread":"t_a"}
+  reply 400 {"ok":false,"error":"host.heavyQueue needs a thread and an action (front or cancel)"}
+host.invariantFix {"id":" nope "}
+  reply 404 {"ok":false,"error":"No open card for nope"}
+host.invariantFix {"id":""}
+  reply 400 {"ok":false,"error":"id must name an invariant"}
+host.invariantDismiss {"id":"nope"}
+  reply 404 {"ok":false,"error":"no open card for nope"}
+host.invariantDismiss {"id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+  reply 400 {"ok":false,"error":"id must name an invariant"}
+host.leftoverEnd {"id":" 1@2 "}
+  reply 200 {"ok":true,"result":{"id":"1@2"}}
+  LeftoverEnd ["1@2"]
+host.leftoverEnd {}
+  reply 400 {"ok":false,"error":"id must name a leftover process"}
+host.leftoverKeep {"id":"1@2"}
+  reply 200 {"ok":true,"result":{"hours":24,"id":"1@2"}}
+  LeftoverKeep ["1@2","24h0m0s"]
+host.leftoverKeep {"hours":2.5,"id":"1@2"}
+  reply 200 {"ok":true,"result":{"hours":2.5,"id":"1@2"}}
+  LeftoverKeep ["1@2","2h30m0s"]
+host.leftoverKeep {"hours":500,"id":"1@2"}
+  reply 400 {"ok":false,"error":"hours must be above 0 and at most 168"}
+host.leftoverKeep {"hours":"2","id":"1@2"}
+  reply 400 {"ok":false,"error":"hours must be above 0 and at most 168"}
+host.tempRemove {"path":" /tmp/x "}
+  reply 200 {"ok":true,"result":{"path":"/tmp/x"}}
+  TempRemove ["/tmp/x"]
+host.tempRemove {"path":"relative"}
+  reply 400 {"ok":false,"error":"path must be an absolute path of a listed folder"}
+host.autoDeploy {"on":false}
+  reply 200 {"ok":true,"result":{"on":false}}
+host.autoDeploy {"on":"yes"}
+  reply 400 {"ok":false,"error":"on must be true or false"}
+host.freezeAll {"on":true}
+  reply 200 {"ok":true,"result":{"on":true,"since":"2026-11-15T10:00:00Z"}}
+host.freezeAll {"on":false}
+  reply 200 {"ok":true,"result":{"on":false}}
+host.freezeAll {}
+  reply 400 {"ok":false,"error":"on must be true or false"}
+host.systemAgents {"job":"poems"}
+  reply 400 {"ok":false,"error":"unknown system job \"poems\""}
+host.systemAgents {"clear":true,"job":"title"}
+  reply 200 {"ok":true,"result":{"default":{},"jobs":[{"id":"title","name":"Thread titles","choice":{}},{"id":"setup","name":"Project setup","choice":{}},{"id":"search","name":"Thread search","choice":{}},{"id":"approval","name":"Tool approvals","defaultThread":true,"choice":{}}],"providers":[]}}
+host.systemAgents {"clear":"yes","job":"title"}
+  reply 200 {"ok":true,"result":{"default":{},"jobs":[{"id":"title","name":"Thread titles","choice":{}},{"id":"setup","name":"Project setup","choice":{}},{"id":"search","name":"Thread search","choice":{}},{"id":"approval","name":"Tool approvals","defaultThread":true,"choice":{}}],"providers":[]}}
+host.hostOrder {"at":"2026-11-15T11:00:00.5+01:00","names":[" b ","a","a","",1]}
+  reply 200 {"ok":true,"result":{"names":["b","a"],"at":"2026-11-15T10:00:00.5Z"}}
+host.hostOrder {"at":"2026-11-15T11:00:00Z","ids":["i1"," i2 ","i1"],"names":["c"]}
+  reply 200 {"ok":true,"result":{"names":["c"],"ids":["i1","i2"],"at":"2026-11-15T11:00:00Z"}}
+host.hostOrder {"at":"2026-11-15T12:00:00Z","ids":"x","names":["d"]}
+  reply 200 {"ok":true,"result":{"names":["d"],"at":"2026-11-15T12:00:00Z"}}
+host.hostOrder {"at":"2020-01-01T00:00:00Z","names":["old"]}
+  reply 200 {"ok":true,"result":{"names":["d"],"at":"2026-11-15T12:00:00Z"}}
+host.hostOrder {"at":"2026-11-15T13:00:00Z","ids":[],"names":[]}
+  reply 200 {"ok":true,"result":{"names":null,"at":"2026-11-15T13:00:00Z"}}
+host.hostOrder {"at":"2026-11-15T12:00:00Z","names":"x"}
+  reply 400 {"ok":false,"error":"names must be a list of at most 100 host names"}
+host.hostOrder {"at":"yesterday","names":["x"]}
+  reply 400 {"ok":false,"error":"at must be the time the owner set the order (RFC 3339)"}
+host.hostMarks {"at":"2026-11-15T11:00:00+01:00","marks":{"h1":{"color":"teal","icon":"laptop"},"h2":{"by":{"color":"agent","icon":"owner"}},"h3":{},"h4":{"by":{"color":"owner"},"color":"red"}}}
+  reply 200 {"ok":true,"result":{"marks":{"h1":{"icon":"laptop","color":"teal"},"h2":{"by":{"icon":"owner"}},"h4":{"color":"red","by":{"color":"owner"}}},"at":"2026-11-15T10:00:00Z"}}
+host.hostMarks {"at":"2026-11-15T12:00:00Z","marks":{}}
+  reply 200 {"ok":true,"result":{"marks":{},"at":"2026-11-15T12:00:00Z"}}
+host.hostMarks {"at":"2026-11-15T12:00:00Z","marks":{"h1":"x"}}
+  reply 400 {"ok":false,"error":"the mark of h1 must be {icon, color}"}
+host.hostMarks {"at":"2026-11-15T12:00:00Z","marks":{"h1":{"color":"Not A Colour"}}}
+  reply 400 {"ok":false,"error":"the mark of \"h1\": an icon is a glyph name or an emoji, a colour a palette name"}
+host.hostMarks {"at":"2026-11-15T12:00:00Z"}
+  reply 400 {"ok":false,"error":"marks must be an object of at most 100 marks by host id"}
+host.hostMarks {"marks":{}}
+  reply 400 {"ok":false,"error":"at must be the time the owner set the marks (RFC 3339)"}
+host.projectGroupsSet {"groups":[{"id":"g_acme","name":"Acme","updatedAt":"2026-11-15T10:00:00Z"}]}
+  reply 200 {"ok":true,"result":{"groups":[{"id":"g_acme","name":"Acme","updatedAt":"2026-11-15T10:00:00Z"}]}}
+host.projectGroupsSet {"groups":[{"id":"g_acme","name":"Acme"},{"id":"g_acme","name":"Acme"}]}
+  reply 400 {"ok":false,"error":"updatedAt is required"}
+host.projectGroupsSet {"groups":"x"}
+  reply 400 {"ok":false,"error":"groups must be a list of project groups"}
+host.projectGroupsSet {}
+  reply 400 {"ok":false,"error":"groups is required"}
+projectGroup.setProviders {"groupId":" g_acme ","policy":{"primary":"claude"}}
+  reply 400 {"ok":false,"error":"policy must be {primary?, fallback?, pickMode?, quotaFallback?, allowPaidFallback?, strict?}"}
+projectGroup.setProviders {"groupId":"g_acme","policy":null}
+  reply 200 {"ok":true,"result":{"groupId":"g_acme"}}
+projectGroup.setProviders {"groupId":"g_nope","policy":{}}
+  reply 404 {"ok":false,"error":"no project group g_nope"}
+projectGroup.setProviders {"groupId":"acme"}
+  reply 400 {"ok":false,"error":"groupId must start with g_ and use lowercase letters, digits, - or _"}
+projectGroup.setProviders {"groupId":"g_acme","policy":"x"}
+  reply 400 {"ok":false,"error":"policy must be {primary?, fallback?, pickMode?, quotaFallback?, allowPaidFallback?, strict?}"}
