@@ -431,30 +431,12 @@ func resultNotices(r Reduced) []Notice {
 	return out
 }
 
-func str(v any) string { s, _ := v.(string); return s }
-
 func aboutOn(on any) string {
 	s := str(on)
 	if s == OnThread || s == OnView || s == "" {
 		return cmpOr(s, "thread")
 	}
 	return "change:" + s
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
-
-// detail is the first line of an output, short, after a colon.
-func detail(out string) string {
-	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
-	if line == "" {
-		return ""
-	}
-	return ": " + strings.TrimSuffix(TruncHead(line, 160), ".")
 }
 
 // ranText is the sentence for something the owner ran.
