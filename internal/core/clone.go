@@ -19,6 +19,7 @@ func CloneThread(t *Thread) *Thread {
 	c.Conversation = cloneConversation(t.Conversation)
 	c.Decisions = cloneDecisions(t.Decisions)
 	c.HeldAsks = cloneDecisions(t.HeldAsks)
+	c.Kept = slices.Clone(t.Kept)
 	c.NotYet = maps.Clone(t.NotYet)
 	if t.Changes != nil {
 		c.Changes = make([]Change, len(t.Changes))

@@ -100,7 +100,10 @@ type Thread struct {
 	// the deploy watch, the built-in actions and the agent's own.
 	Rules []Rule `json:"rules,omitempty"`
 	// Feed is the agent's queue of notices not delivered yet (#47).
-	Feed       Feed       `json:"feed,omitzero"`
+	Feed Feed `json:"feed,omitzero"`
+	// Kept are other threads' agents' messages that wait while a card for
+	// the owner is open here (V0.kept-sends).
+	Kept       []KeptMsg  `json:"kept,omitempty"`
 	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
 	// ShelvedAt is when the thread was put away with its archived project
 	// (V0.project-archive): the fronts leave it out of the inbox until a new
