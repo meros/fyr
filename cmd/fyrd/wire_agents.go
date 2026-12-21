@@ -21,49 +21,37 @@ import (
 	"github.com/meros/fyr/internal/usage"
 )
 
-// wireQuota reads the quota profiles of the registry and makes the quota service.
-//
-// Needs from earlier steps: nothing.
-// Makes: quotas.
-// Order: first; wireAgents reads w.quotas.
-func (w *wiring) wireQuota() {
-	cfg := w.cfg
-	data := w.data
-	eng := w.eng
-	reg := w.reg
+// wireQuota reads the quota profiles of the registry and makes the quota
+// service. quotaList is the profiles it reads quota for.
+func wireQuota(b hostBase) (quotas *quota.Service, quotaList func() []quota.Profile) {
 	// V0.44: provider quota, read with the logins on this host.
-	quotaList := func() []quota.Profile {
-		if reg.Empty() {
-			return quotaProfiles(cfg.Profiles)
+	quotaList = func() []quota.Profile {
+		if b.reg.Empty() {
+			return quotaProfiles(b.cfg.Profiles)
 		}
-		return reg.QuotaProfiles()
+		return b.reg.QuotaProfiles()
 	}
-	quotas := quota.New(nil, home())
+	quotas = quota.New(nil, home())
 	quotas.Client = &http.Client{Timeout: quotaHTTPTimeout}
 	quotas.Logf = log.Printf
 	quotas.Credentials = claudecli.Credentials // the file, or macOS's Keychain
 	quotas.ReadAgyUsage = agycli.ReadUsage     // `agy -p /usage --output-format json`
 	// V0.agy-quota-background: the read runs at background weight in the agents' slice.
-	if wrap := w.tree.BackgroundWrap("quota"); wrap != nil {
+	if wrap := b.tree.BackgroundWrap("quota"); wrap != nil {
 		quotas.Place = func(ctx context.Context) context.Context { return proc.WithWrap(ctx, wrap) }
 	}
 	// V0.122: the data and the rate-limit wait survive a restart, so frequent deploys never mean frequent reads.
-	quotas.StatePath = filepath.Join(data, "quota-state.json")
-	quotas.OnUpdate = eng.SyncQuotaResets
+	quotas.StatePath = filepath.Join(b.data, "quota-state.json")
+	quotas.OnUpdate = b.eng.SyncQuotaResets
 	quotas.SetProfiles(quotaList())
-	reg.OnChange = func() { quotas.SetProfiles(quotaList()) }
-	w.quotas = quotas
-	w.quotaList = quotaList
+	b.reg.OnChange = func() { quotas.SetProfiles(quotaList()) }
+	return quotas, quotaList
 }
 
 // wireUsage makes the token meter on the host's store (V0.usage-ledger,
-// decision 0041).
-//
-// Needs from earlier steps: quotaList (wireQuota).
-// Makes: meter.
-// Order: before wireAgents, which gives it to the agent manager.
-func (w *wiring) wireUsage() {
-	m := usage.New(w.h.st, BuildID(), nil)
+// decision 0041) and records each quota update into it.
+func wireUsage(b hostBase, quotas *quota.Service, accountOf accountFunc) *usage.Meter {
+	m := usage.New(b.h.st, BuildID(), nil)
 	if err := m.Load(); err != nil {
 		log.Printf("usage: load: %v", err)
 	}
@@ -71,82 +59,73 @@ func (w *wiring) wireUsage() {
 	// after each report, before the agent reports the run's end.
 	put := func(thread string) {
 		if c, ok := m.ThreadTotal(thread); ok {
-			w.eng.SetThreadUsage(thread, apiUsage(c))
+			b.eng.SetThreadUsage(thread, apiUsage(c))
 		}
 	}
 	for _, t := range m.Threads() {
 		put(t)
 	}
 	m.OnRecord = put
-	if w.quotas != nil {
-		prev := w.quotas.OnUpdate
-		w.quotas.OnUpdate = func(sts []quota.Status) {
+	if quotas != nil {
+		prev := quotas.OnUpdate
+		quotas.OnUpdate = func(sts []quota.Status) {
 			if prev != nil {
 				prev(sts)
 			}
-			m.RecordQuotaSamples(sts, w.accountOf)
+			m.RecordQuotaSamples(sts, accountOf)
 		}
-		m.RecordQuotaSamples(w.quotas.Snapshot(), w.accountOf)
+		m.RecordQuotaSamples(quotas.Snapshot(), accountOf)
 	}
-	w.meter = m
+	return m
 }
 
-// accountOf names a provider's account for the usage ledger: its quota
+// accountFunc names a provider profile's account and how it is billed.
+type accountFunc func(profile string) (account, billing string)
+
+// accountsOf names a provider's account for the usage ledger: its quota
 // identity, hashed (usage.AccountID), and how it is billed (provider.BillingOf).
-func (w *wiring) accountOf(profile string) (account, billing string) {
-	for _, q := range w.quotaList() {
-		if q.ID != profile {
-			continue
+func accountsOf(h *host, quotaList func() []quota.Profile) accountFunc {
+	return func(profile string) (account, billing string) {
+		for _, q := range quotaList() {
+			if q.ID != profile {
+				continue
+			}
+			id := q.Identity
+			if id == "" {
+				id = quota.Identity(quota.Resolve(q, home()))
+			}
+			account = usage.AccountID(id)
+			break
 		}
-		id := q.Identity
-		if id == "" {
-			id = quota.Identity(quota.Resolve(q, home()))
+		if p, ok := h.profile(profile); ok {
+			billing = provider.BillingOf(p.Auth, p.Endpoint)
 		}
-		account = usage.AccountID(id)
-		break
+		return account, billing
 	}
-	if p, ok := w.h.profile(profile); ok {
-		billing = provider.BillingOf(p.Auth, p.Endpoint)
-	}
-	return account, billing
 }
 
 // wireAgents makes the agent manager and the MCP server.
-//
-// Needs from earlier steps: quotas.
-// Makes: mcpSrv, mgr.
-func (w *wiring) wireAgents() {
-	att := w.att
-	cfg := w.cfg
-	data := w.data
-	eng := w.eng
-	h := w.h
-	hostName := w.hostName
-	ln := w.ln
-	quotas := w.quotas
-	rn := w.rn
-	tree := w.tree
-	var mgr *agent.Manager
-	mcpSrv := mcp.New(func(tok string) (string, bool) { return mgr.ThreadForToken(tok) })
-	eng.Tools(mcpSrv)
-	mgr = agent.New(eng, agent.Config{
-		Profile:  h.profileOrDefault,
-		IdleStop: time.Duration(cfg.IdleStopMinutes) * time.Minute, MCPURL: "http://" + ln.Addr().String() + "/mcp",
-		LogDir: filepath.Join(data, "logs"), RunDir: filepath.Join(data, "run"), Attachments: att.Get, OnRateLimit: quotas.Observe, OnCommands: eng.SetCommands, HandoverDir: filepath.Join(data, "handover"),
-		Cgroups: tree, Runner: rn.client(),
+func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf accountFunc) (mgr *agent.Manager, mcpSrv *mcp.Server) {
+	mcpSrv = mcp.New(func(tok string) (string, bool) { return mgr.ThreadForToken(tok) })
+	b.eng.Tools(mcpSrv)
+	mgr = agent.New(b.eng, agent.Config{
+		Profile:  b.h.profileOrDefault,
+		IdleStop: time.Duration(b.cfg.IdleStopMinutes) * time.Minute, MCPURL: "http://" + b.ln.Addr().String() + "/mcp",
+		LogDir: filepath.Join(b.data, "logs"), RunDir: filepath.Join(b.data, "run"), Attachments: b.att.Get, OnRateLimit: quotas.Observe, OnCommands: b.eng.SetCommands, HandoverDir: filepath.Join(b.data, "handover"),
+		Cgroups: b.tree, Runner: b.rn.client(),
 		// V0.115: the system agents run on this host, on the owner's setting.
-		HostName: hostName, ProfileExists: func(id string) bool { _, ok := h.profile(id); return ok }, SystemAgents: eng.SystemAgents,
+		HostName: b.hostName, ProfileExists: func(id string) bool { _, ok := b.h.profile(id); return ok }, SystemAgents: b.eng.SystemAgents,
 		// V0.tool-approval-judge: project/thread/owner context for auto-judging tool approvals.
-		ApprovalContext: eng.ApprovalContext,
-		ThreadSource:    eng.ThreadSource,  // V0.usage-jobs
-		ProjectPrompt:   eng.ProjectPrompt, // V0.project-playbook
-		FolderEnv:       engine.FolderVars, // V0.agent-folder-env: load the folder's allowed direnv
+		ApprovalContext: b.eng.ApprovalContext,
+		ThreadSource:    b.eng.ThreadSource,  // V0.usage-jobs
+		ProjectPrompt:   b.eng.ProjectPrompt, // V0.project-playbook
+		FolderEnv:       engine.FolderVars,   // V0.agent-folder-env: load the folder's allowed direnv
 		// V0.tool-reload: a process from an older build that has not read
 		// this build's tools ends at its next idle point.
 		Tools: mcpSrv.Hash, ToolsCurrent: mcpSrv.Current, Build: BuildID(),
-		Meter: w.meter, Account: w.accountOf, // V0.usage-ledger
+		Meter: meter, Account: accountOf, // V0.usage-ledger
 	})
-	eng.AgentDeps = engine.AgentDeps{
+	b.eng.AgentDeps = engine.AgentDeps{
 		Agents: mgr,
 		AgentInspect: func() map[string]engine.AgentState { // V0.thread-invariants
 			raw := mgr.Inspect()
@@ -158,19 +137,19 @@ func (w *wiring) wireAgents() {
 		},
 		Titler:           mgr.Title,         // V0.108
 		Searcher:         mgr.SearchThreads, // V0.ai-search
-		Providers:        h.reg,             // #48: provider commands go down the engine's path
-		AttachmentExists: func(id string) bool { _, err := att.Get(id); return err == nil },
-		ProfileExists:    func(id string) bool { _, ok := h.profile(id); return ok },
-		ProfileList:      h.profiles,
-		HandoverIn:       mgr.HandoverIn,                                               // V0.engine-handin
-		AccountOf:        func(id string) string { a, _ := w.accountOf(id); return a }, // V0.quota-account-out
+		Providers:        b.h.reg,           // #48: provider commands go down the engine's path
+		AttachmentExists: func(id string) bool { _, err := b.att.Get(id); return err == nil },
+		ProfileExists:    func(id string) bool { _, ok := b.h.profile(id); return ok },
+		ProfileList:      b.h.profiles,
+		HandoverIn:       mgr.HandoverIn,                                             // V0.engine-handin
+		AccountOf:        func(id string) string { a, _ := accountOf(id); return a }, // V0.quota-account-out
 		SystemAgentResolve: func(job string) (string, string, error) { // V0.115: Settings shows what each job runs
 			a, err := mgr.SystemAgent(job)
 			return a.Profile.ID, a.Model, err
 		},
 		SystemAgentProviders: func() []engine.SystemProvider {
 			var out []engine.SystemProvider
-			for _, p := range h.profiles() {
+			for _, p := range b.h.profiles() {
 				out = append(out, engine.SystemProvider{ID: p.ID, Name: p.Name, Models: p.Models, Haiku: mgr.HaikuModel(p), Unavailable: p.Unavailable})
 			}
 			return out
@@ -178,27 +157,20 @@ func (w *wiring) wireAgents() {
 		QuotaReset:    quotas.ResetOf,
 		QuotaSnapshot: quotas.Snapshot,
 	}
-	w.mcpSrv = mcpSrv
-	w.mgr = mgr
+	return mgr, mcpSrv
 }
 
-// wireProjects sets up project icons and the delayed setup runs.
-//
-// Needs from earlier steps: mgr.
-// Makes: nothing on w (it wires what it made into eng, mgr and the others).
-func (w *wiring) wireProjects() {
-	data := w.data
-	eng := w.eng
-	mgr := w.mgr
-	rn := w.rn
+// wireProjects sets up project icons and setup runs, and adopts the runner's
+// processes. The delayed setup runs start in wireBackground, which has ctx.
+func wireProjects(b hostBase, mgr *agent.Manager) {
 	// V0.116: project setup. The icons live with the host's data; a new
 	// project with a folder gets a setup run, and each project from before
 	// gets one once, a minute after start and 30 s apart. The run's provider
 	// and model are the owner's System agents setting (SystemAgentResolve).
-	eng.Icons = &projicon.Store{Dir: filepath.Join(data, "project-icons")}
-	eng.AutoSetup = true
-	if rn != nil {
-		mgr.Adopt(rn.procs) // V0.90: before anything sends to a thread
+	b.eng.Icons = &projicon.Store{Dir: filepath.Join(b.data, "project-icons")}
+	b.eng.AutoSetup = true
+	if b.rn != nil {
+		mgr.Adopt(b.rn.procs) // V0.90: before anything sends to a thread
 	}
 }
 

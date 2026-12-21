@@ -2,8 +2,8 @@
 // 1, V0.158–V0.175): the mesh of links to the roster's members, the peer
 // port and mDNS, the peer way in's mode (enforce removes the old host
 // listeners), a front following each member over its link, and the devices
-// kept in step with the roster. It was fyrd's peerSide.start until V0.183;
-// fyrd builds the Deps and calls Start.
+// kept in step with the roster. fyrd makes a Side (NewSide) and starts it;
+// Start runs on the Deps a Side builds.
 package peerwire
 
 import (
