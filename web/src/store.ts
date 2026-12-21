@@ -86,6 +86,8 @@ export interface Store {
   hosts: Record<HostId, HostState>;
   /** V0.121: the owner's project order; null until set (by name then) */
   projectOrder: string[] | null;
+  /** V0.readonly-client: this device is read-only (the front says so in its state) */
+  readOnly: boolean;
   /** Decision 0047: replicated project groups, sorted by name */
   projectGroups: ProjectGroup[];
   /** timeline events per thread ref, oldest first; only for the threads opened last (`openTimeline`), in the order
@@ -127,6 +129,7 @@ export function initialStore(): Store {
     hostList: [],
     hosts: {},
     projectOrder: null,
+    readOnly: false,
     projectGroups: [],
     events: {},
     resumeFrom: {},
@@ -323,6 +326,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
     hosts,
     projectOrder: snap.projectOrder ?? null,
     projectGroups: decodeProjectGroups(hostGroups),
+    readOnly: snap.readOnly === true,
   };
 }
 
@@ -352,6 +356,7 @@ export function stateForCache(s: Store, now: string): Snapshot {
     ...(Object.keys(s.hostMarks).length ? { hostMarks: s.hostMarks } : {}),
     ...(s.projectOrder ? { projectOrder: s.projectOrder } : {}),
     ...(s.projectGroups.length ? { projectGroups: s.projectGroups } : {}),
+    ...(s.readOnly ? { readOnly: true } : {}),
     states,
   };
 }

@@ -53,6 +53,8 @@
 .sg-how>summary::-webkit-details-marker{display:none}
 .sg-how[open]>summary{margin-bottom:2px}
 .devses>span{display:block} /* a device's sessions, one to a line */
+.devro{display:inline-flex;align-items:center;gap:8px;font:var(--t-note);color:var(--muted)} /* V0.readonly-client: a device row's Read-only switch */
+.set.phone .devro{min-height:44px} /* touch size: the label is the switch's target, 44 px on the phone */
 /* the question a press that cannot be taken back asks in place (ConfirmButton) */
 .cfmb{display:inline-flex;gap:8px;align-items:center} /* not .cfm: that is the confirmation dialog and sheet (confirm-ui.tsx) */
 .pst.thisdev,.pst.inl-p{display:inline-block;margin-left:8px;vertical-align:1px} /* a small pill beside a name ("this device", "Cannot run"). Its own class: .you is the chat bubble of the owner's message and .here the thread's "you are here" rule, and each made the pill a bar */

@@ -221,7 +221,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 		}
 		if ok {
 			r = r.WithContext(context.WithValue(r.Context(), deviceKey{}, d))
-			r = r.WithContext(principal.With(r.Context(), principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}))
+			r = r.WithContext(principal.With(r.Context(), f.devicePrincipal(d)))
 		} else {
 			r = r.WithContext(principal.With(r.Context(), principal.Anonymous))
 			if pending {

@@ -48,3 +48,7 @@ test("the nav's line and count", () => {
   assert.deepEqual([sp.signedIn.length, sp.waiting.length], [1, 1]);
 });
 
+
+test("V0.readonly-client: a read-only device says so on its line", () => {
+  assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true }), NOW), "Tailscale · last used 12 min ago · read-only");
+});

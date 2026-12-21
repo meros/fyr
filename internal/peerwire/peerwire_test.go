@@ -76,10 +76,12 @@ func (a *fakeAuth) Clients() (out []session.ClientRef) {
 	}
 	return out
 }
-func (a *fakeAuth) OnClients(f func())                  { a.onClients = f }
-func (a *fakeAuth) OnAllow(f func(session.ClientRef))   { a.allow = f }
-func (a *fakeAuth) SetRemote(f func() []session.Remote) { a.remote = f }
-func (a *fakeAuth) OnRevoke(f func(session.Gone))       { a.onRevoke = f }
+func (a *fakeAuth) OnClients(f func())                       { a.onClients = f }
+func (a *fakeAuth) OnAllow(f func(session.ClientRef))        { a.allow = f }
+func (a *fakeAuth) SetRemote(f func() []session.Remote)      { a.remote = f }
+func (a *fakeAuth) OnRevoke(f func(session.Gone))            { a.onRevoke = f }
+func (a *fakeAuth) OnReadOnly(func(session.ClientRef, bool)) {}
+func (a *fakeAuth) ApplyReadOnly(string, string, bool)       {}
 func (a *fakeAuth) ApplyClient(id, _, state string, _ time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

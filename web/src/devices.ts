@@ -23,6 +23,8 @@ export interface DeviceRow {
   hosts?: string[];
   /** it has a session, but gets no new one until it is allowed again */
   blocked?: boolean;
+  /** V0.readonly-client: it reads and changes only its own view, on every host */
+  readOnly?: boolean;
   how: "local" | "tailnet" | "link" | "code" | string;
   created: string;
   lastSeen: string;
@@ -87,6 +89,7 @@ export function deviceLine(d: DeviceRow, now: number): string {
   if (here) out.push(`last used ${ago(d.lastSeen, now)}`);
   if (d.hosts?.length) out.push(`${here ? "also" : "signed in"} on ${d.hosts.join(", ")}`);
   if (d.blocked) out.push("cannot sign in again");
+  if (d.readOnly) out.push("read-only");
   return out.join(" · ");
 }
 

@@ -118,6 +118,7 @@ type Options struct {
 type Front struct {
 	lanOrigin atomic.Pointer[string] // see SetLANOrigin
 	fwd       forwards               // V0.forwarded-ports
+	fwConns   forwardConns           // V0.readonly-client: their open connections, by client
 	opt       Options
 	streams   streams
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
@@ -494,7 +495,7 @@ func (l *link) setEnv(env map[string]any) {
 // Handler serves the browser API (/api/h/<id>/… and /api/front/…, decision
 // 0031) and the client.
 func (f *Front) Handler() http.Handler {
-	inner := f.browserRules(f.withAuth(f.mux()))
+	inner := f.browserRules(f.withAuth(f.lockGate(f.mux())))
 	return refuseActor(f.refuseTailscale(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// the owner's login may arrive after the start (a tagged install's, by sync)
 		httpguard.Browser(f.ownerLogin(), inner).ServeHTTP(w, r)

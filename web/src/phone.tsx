@@ -24,6 +24,7 @@ import { InboxViewSwitch } from "./goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
 import { SECTIONS, bannerDeploy, connLabel, connWords, matchesQuery, selectAllIds, sweptUnread, undoVerb, type SectionKey } from "./store.ts";
 import { DeployMark } from "./deploy-ui.tsx";
+import { LockMark } from "./lock-mark-ui.tsx";
 import { MHeader, type PhoneActions, type PhoneProps } from "./phone-header.tsx";
 export { MHeader, type PhoneActions, type PhoneProps };
 import { MOCK_OK_HOLD } from "./api/contract.ts";
@@ -318,6 +319,7 @@ function MInbox(p: PhoneProps) {
           )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
               connection here; a press opens a sheet with the sentence (no hover on a phone). */}
+          <LockMark on={p.store.readOnly} phone />
           <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} phone holdOk={MOCK_OK_HOLD} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}

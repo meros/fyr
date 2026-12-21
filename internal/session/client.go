@@ -68,6 +68,8 @@ type Remote struct {
 	ClientRef
 	Hosts []string  // the installs' names
 	Added time.Time // the first of them
+	// ReadOnly: the roster says the owner switched it to read-only.
+	ReadOnly bool
 }
 
 // Gone is what a sign-out ended: the clients, and the sessions they had here.
@@ -194,7 +196,9 @@ type DeviceView struct {
 	// Hosts are the other installs it is signed in on.
 	Hosts []string `json:"hosts,omitempty"`
 	// Blocked: its node gets no new session until the owner allows it.
-	Blocked   bool      `json:"blocked,omitempty"`
+	Blocked bool `json:"blocked,omitempty"`
+	// ReadOnly: the owner switched it to read-only (V0.readonly-client).
+	ReadOnly  bool      `json:"readOnly,omitempty"`
 	Pending   bool      `json:"pending,omitempty"`
 	Code      string    `json:"code,omitempty"`
 	CodeUntil time.Time `json:"codeUntil,omitempty"`
@@ -222,7 +226,7 @@ func (s *Store) List() []DeviceView {
 	for _, r := range remote {
 		elsewhere[r.ID] = r
 		if len(by[r.ID]) == 0 {
-			out = append(out, DeviceView{ID: r.ID, Name: r.Name, How: r.How, Created: r.Added, Node: NodeOf(r.ID), Hosts: r.Hosts})
+			out = append(out, DeviceView{ID: r.ID, Name: r.Name, How: r.How, Created: r.Added, Node: NodeOf(r.ID), Hosts: r.Hosts, ReadOnly: r.ReadOnly || s.readOnly[r.ID]})
 		}
 	}
 	for id, l := range by {
@@ -237,6 +241,7 @@ func (s *Store) List() []DeviceView {
 		if n := s.nodes[v.Node]; n != nil {
 			v.Blocked = n.State == ClientBlocked
 		}
+		v.ReadOnly = s.readOnly[id]
 		for i, d := range l {
 			if d.Created.Before(v.Created) {
 				v.Created = d.Created

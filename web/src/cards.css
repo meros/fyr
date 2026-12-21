@@ -304,6 +304,7 @@ html.list-resizing iframe{pointer-events:none}
 .umk.b44{width:44px;height:44px;margin-left:-6px}
 .m-brand+.umk.b44{margin-left:4px} /* V0.calm-chrome: right after the logo when the connection is hidden (live) */
 .umk-t{margin:0;max-width:280px;font:var(--t-note);color:var(--ink)}
+.lockmk{color:var(--muted)} /* V0.readonly-client: the lock of a read-only device */
 .umk-t.m{max-width:none;padding:16px;font-size:var(--fs-15);line-height:22px}
 
 /* V0.merge-brief: the merge card's brief, the same on desktop and phone (.m-eff sizes it for touch). What Fyr knows

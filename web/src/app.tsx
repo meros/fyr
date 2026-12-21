@@ -53,6 +53,7 @@ import { usualProviders } from "./usual.ts";
 import { HostMarksContext } from "./host-mark-ui.tsx";
 import { DeployMark } from "./deploy-ui.tsx";
 import { SystemBanner } from "./system-banner-ui.tsx";
+import { LockMark } from "./lock-mark-ui.tsx";
 import type { HostId } from "./hostid.ts";
 import { liveTrain, trainMark } from "./train.ts";
 import { BottomSheet, installPress, Pop } from "./motion-ui.tsx";
@@ -215,7 +216,15 @@ function App() {
   const railRetryFn = useLatest(() => api.reconnect?.());
   const railRetry = api.reconnect ? railRetryFn : undefined;
   const deploy = bannerDeploy(store);
-  const railUpdate = useMemo(() => <DeployMark p={deploy} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />, [deploy, store.threads, store.conn]);
+  const railUpdate = useMemo(
+    () => (
+      <>
+        <LockMark on={store.readOnly} />
+        <DeployMark p={deploy} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />
+      </>
+    ),
+    [deploy, store.threads, store.conn, store.readOnly],
+  );
 
   /** V0.freeze-all: the banner's Unfreeze, the owner's press. */
   const thawHost = async (id: HostId): Promise<string | null> => {

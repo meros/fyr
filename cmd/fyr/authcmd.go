@@ -63,7 +63,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 
 var subcommandUsage = map[string]string{
 	"auth":       "status | owner [LOGIN]",
-	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | list",
+	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | readonly ID on|off | list",
 	"host":       "list | busy | remove ID | drive ID on|off",
 	"pair":       "[CODE [-addr host:port]]",
 	"rotate-key": "[-data DIR]",
@@ -181,6 +181,19 @@ func authCommand(word string, args []string) error {
 			return err
 		}
 		fmt.Printf("%v may sign in again.\n", out["device"])
+	case "device readonly": // V0.readonly-client (decision 0042 1)
+		if len(more) != 2 || (more[1] != "on" && more[1] != "off") {
+			return fmt.Errorf("usage: fyr device readonly ID on|off")
+		}
+		out, err := ownerCall(*data, "POST", "/device/readonly", map[string]any{"id": more[0], "on": more[1] == "on"})
+		if err != nil {
+			return err
+		}
+		if more[1] == "on" {
+			fmt.Printf("%v is read-only on every host: it reads and changes its own view.\n", out["device"])
+		} else {
+			fmt.Printf("%v is a full device again.\n", out["device"])
+		}
 	case "host list":
 		out, err := ownerCall(*data, "GET", "/host/list", nil)
 		if err != nil {
@@ -291,6 +304,9 @@ func printDevices(w io.Writer, out map[string]any) {
 		}
 		if n, _ := m["count"].(float64); n > 1 {
 			state += fmt.Sprintf("  %d sessions", int(n))
+		}
+		if ro, _ := m["readOnly"].(bool); ro {
+			state += "  read-only"
 		}
 		if hs, _ := m["hosts"].([]any); len(hs) > 0 {
 			var names []string

@@ -224,18 +224,19 @@ var frontRoutes = map[string]Class{
 
 	// Settings → Sign-in and Hosts: who is trusted (rule 5). All write but
 	// their state reads.
-	"GET /api/front/auth/state":    Read,
-	"POST /api/front/auth/approve": Write,
-	"POST /api/front/auth/deny":    Write,
-	"POST /api/front/auth/revoke":  Write,
-	"POST /api/front/auth/allow":   Write,
-	"POST /api/front/auth/add":     Write,
-	"POST /api/front/auth/mode":    Write,
-	"GET /api/front/peer/state":    Read,
-	"POST /api/front/peer/invite":  Write,
-	"POST /api/front/peer/remove":  Write,
-	"POST /api/front/peer/ignore":  Write,
-	"POST /api/front/peer/join":    Write,
+	"GET /api/front/auth/state":     Read,
+	"POST /api/front/auth/approve":  Write,
+	"POST /api/front/auth/deny":     Write,
+	"POST /api/front/auth/revoke":   Write,
+	"POST /api/front/auth/allow":    Write,
+	"POST /api/front/auth/add":      Write,
+	"POST /api/front/auth/mode":     Write,
+	"POST /api/front/auth/readonly": Write, // its own switch too (rule 5)
+	"GET /api/front/peer/state":     Read,
+	"POST /api/front/peer/invite":   Write,
+	"POST /api/front/peer/remove":   Write,
+	"POST /api/front/peer/ignore":   Write,
+	"POST /api/front/peer/join":     Write,
 
 	"/api/":                Read, // answers that it is not a host's route
 	"/mcp":                 Read, // not found: agents talk to their host

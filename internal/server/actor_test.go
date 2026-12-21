@@ -77,15 +77,17 @@ func TestPipeHandlerOrigin(t *testing.T) {
 }
 
 type fakeGate struct {
-	member  bool
-	revoked map[string]bool
-	noDrive bool
+	member   bool
+	revoked  map[string]bool
+	noDrive  bool
+	readOnly map[string]bool
 }
 
 func (g fakeGate) Member(*http.Request) (string, bool)     { return "FRNT-0000-0000-0000", g.member }
 func (g fakeGate) DeviceRevoked(id string) bool            { return g.revoked[id] }
 func (g fakeGate) MayDrive(string) bool                    { return !g.noDrive }
 func (g fakeGate) DeviceKnown(id string) bool              { return id == "dev_x" }
+func (g fakeGate) ClientReadOnly(id string) bool           { return g.readOnly[id] }
 func (g fakeGate) Track(string, context.CancelFunc) func() { return func() {} }
 
 // SPEC V0.158 (decision 0030 3.3, 3.7): the host's peer-port handler. A key that

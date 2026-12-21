@@ -14,6 +14,13 @@ import (
 
 type readOnlyKey struct{}
 
+// LockedRefusal is the body of the 403 a read-only client's write gets
+// (decision 0042 6): locked says the client is read-only, so the web client
+// keeps what was typed and says so.
+func LockedRefusal() map[string]any {
+	return map[string]any{"ok": false, "locked": true, "error": "This device is read-only: it reads and changes its own view. Switch it back from a full device or with fyr device readonly."}
+}
+
 // readOnly marks a request whose caller may read and change its own view
 // only; refusal is the body of the 403 a write gets.
 func readOnly(r *http.Request, refusal map[string]any) *http.Request {

@@ -585,6 +585,9 @@ export function createMockApi(scenario: string): Api {
         for (const d of mockAuth.devices) if (d.id === body.id && d.node) (mockAuth.blocked ??= []).unshift({ id: d.id, name: d.name, at: new Date().toISOString() });
         mockAuth.devices = mockAuth.devices.filter((d) => d.id !== body.id && d.by !== body.id);
       } else if (action === "allow") mockAuth.blocked = mockAuth.blocked?.filter((b) => b.id !== body.id);
+      else if (action === "readonly") {
+        for (const d of mockAuth.devices) if (d.id === body.id) d.readOnly = body.on === true;
+      }
       else if (action === "approve" || action === "deny") {
         const d = mockAuth.devices.find((x) => x.pending && (x.id === body.id || x.code === body.code));
         if (!d) return { ok: false, error: "That code does not work (it may have ended)" };
