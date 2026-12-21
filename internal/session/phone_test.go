@@ -77,3 +77,27 @@ func TestAPhoneKnownElsewhereIsNotNew(t *testing.T) {
 		t.Fatalf("a phone signed in at another install started read-only here: %v", err)
 	}
 }
+
+// The machine's own sessions (fyr open, the desktop apps) never start
+// read-only, whatever their browser says; nor does a session of a client that
+// exists, however it signs in again.
+func TestTheMachinesOwnSessionsStayFull(t *testing.T) {
+	s, _, c := newTest(t)
+	for _, agent := range []string{"Safari on macOS · FyrDesktop/mac", "Safari on iPad", "Chrome on Android"} {
+		tok := s.OnceFor(HowLocal, "desktop", "", 600e9)
+		if _, d, err := s.Redeem(tok, "", agent); err != nil || s.ReadOnly(d.Client()) {
+			t.Fatalf("a session the owner socket made (%s) started read-only: %v", agent, err)
+		}
+	}
+	_, owner := s.Mint(HowLocal, "laptop")
+	c.t = c.t.Add(time.Minute)
+	// A phone signed in before this build was approved as a full client (the
+	// default did not exist): its next sessions keep writing, whatever they say.
+	_, old, _ := s.EnrolTailnet("nOLD", "old.ts.net", "Chrome on Linux")
+	if d, err := s.ApproveDevice(old.ID, owner.ID); err != nil || s.ReadOnly(d.Client()) {
+		t.Fatalf("approve: %v", err)
+	}
+	if _, d, res := s.EnrolTailnet("nOLD", "old.ts.net", "Firefox on Android"); res != EnrolSession || s.ReadOnly(d.Client()) {
+		t.Fatalf("a phone in use before the default started read-only: %v", res)
+	}
+}

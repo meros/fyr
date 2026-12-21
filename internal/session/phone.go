@@ -53,8 +53,12 @@ func approver(d *Device) string {
 // newClientDefault switches a phone that was just let in to read-only, when
 // it is a new client: no other session of it is signed in here or on another
 // install (the roster says so), and nothing was switched for it before.
+//
+// A session the owner socket made (HowLocal: fyr open, and the desktop apps on
+// the laptop and the Mac) is never a new phone: it was made on the machine
+// that runs Fyr, whatever its browser says.
 func (s *Store) newClientDefault(d *Device, by string) {
-	if d == nil || !d.Phone {
+	if d == nil || !d.Phone || d.How == HowLocal {
 		return
 	}
 	client := d.Client()
