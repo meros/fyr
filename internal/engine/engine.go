@@ -92,6 +92,10 @@ type Engine struct {
 	goals    map[string]*core.Goal
 	goalSend sync.Mutex
 	goalSent string
+	// goalGitAt is the last goal git pass, goalGitBusy holds one pass at a
+	// time (V0.goal-git-pass).
+	goalGitAt   time.Time
+	goalGitBusy atomic.Bool
 	// groupProviders are this host's host-local provider policies by group id (decision 0047).
 	groupProviders map[string]*core.ProviderPolicy
 	// records are the host change records (#35): observed branches.
@@ -700,6 +704,10 @@ func (e *Engine) Tick() {
 	e.sweepSlots()         // V0.86
 	e.sweepQuietWaits()    // V0.195
 	e.checkThreadTick(now) // V0.thread-invariants
+	// V0.goal-git-pass: git off the tick, one pass at a time.
+	if e.goalGitBusy.CompareAndSwap(false, true) {
+		go func() { defer e.goalGitBusy.Store(false); e.sweepGoalGit() }()
+	}
 	if e.Slots != nil {
 		e.publishGuard(e.Now())
 	}
