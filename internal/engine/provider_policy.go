@@ -38,13 +38,6 @@ func AllowedProvider(p provider.Profile, project *core.Project, policy core.Prov
 	return true
 }
 
-// AllowedProviderForGroup resolves project's effective provider policy through
-// core.ResolveProject (incorporating cross-host group.StrictProviders even when
-// gp == nil) and checks AllowedProvider (decision 0047).
-func AllowedProviderForGroup(p provider.Profile, project *core.Project, group *core.ProjectGroup, gp *core.ProviderPolicy) bool {
-	return AllowedProvider(p, project, core.ResolveProject(project, group, gp).EffectiveProviderPolicy())
-}
-
 // providerDeniedReason returns "" if profileID (with optional resolved prof) is
 // allowed for project under policy, or a clear error message explaining why not.
 func providerDeniedReason(profileID string, prof *provider.Profile, project *core.Project, group *core.ProjectGroup, policy core.ProviderPolicy) string {

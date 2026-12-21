@@ -76,7 +76,7 @@ type Profile struct {
 }
 
 // AccountID returns the opaque SHA-256 prefix hash of a quota identity
-// (same hash used by usage.AccountID and QuotaAccountOf; decision 0046).
+// (same hash used by QuotaAccountOf; decision 0046).
 // Never carries file paths or keys.
 func AccountID(identity string) string {
 	sum := sha256.Sum256([]byte(identity))
@@ -226,7 +226,7 @@ type Service struct {
 	// reads macOS's Keychain); nil reads the folder's .credentials.json.
 	Credentials func(configDir string) ([]byte, error)
 	// ReadAgyUsage reads an Antigravity account's quota JSON via `agy`
-	// (fyrd wires agycli.ReadUsage); nil runs `agy -p /usage --output-format json`.
+	// (fyrd wires agycli.ReadUsage); nil reads none.
 	ReadAgyUsage func(ctx context.Context, binary, configDir string) ([]byte, error)
 	// Place decides where a CLI quota read runs (V0.agy-quota-background):
 	// fyrd gives a context whose proc.Commands start in a scope of their own
@@ -398,8 +398,6 @@ type fail struct {
 	// message, with any secret taken out.
 	detail string
 }
-
-func (f *fail) Error() string { return f.msg }
 
 type result struct {
 	windows []Window

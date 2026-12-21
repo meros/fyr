@@ -290,8 +290,6 @@ func (r *Registry) status(p Provider) (string, string) {
 	return Ready, ""
 }
 
-func (r *Registry) dir(d string) string { return r.dirFor(adapters.Default, d) }
-
 // loginKinds are the UI kinds of the built-in CLIs' logins.
 func loginKinds() []string {
 	var out []string

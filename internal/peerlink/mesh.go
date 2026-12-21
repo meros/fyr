@@ -259,12 +259,6 @@ func (m *Mesh) peer(id string) (Peer, bool) {
 	return Peer{}, false
 }
 
-func (m *Mesh) setStatus(id string, s Status) {
-	m.mu.Lock()
-	m.status[id] = &s
-	m.mu.Unlock()
-}
-
 const (
 	defaultDialTimeout = 8 * time.Second  // a dial's TLS and hello, when the config sets none
 	noAddressRetry     = 5 * time.Second  // a member with no address yet is looked at again

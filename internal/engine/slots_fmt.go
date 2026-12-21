@@ -2,7 +2,6 @@ package engine
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/meros/fyr/internal/guard/resource"
 )
@@ -27,22 +26,4 @@ func jobShare(s resource.Snapshot, owner string) string {
 		}
 	}
 	return "its share"
-}
-
-// freeShare is what the heavy-job budget has left, in words.
-func freeShare(s resource.Snapshot) string {
-	if s.CPUFreePct != nil && s.MemFreePct != nil {
-		return fmt.Sprintf("%.0f %% CPU and %.0f %% memory", *s.CPUFreePct, *s.MemFreePct)
-	}
-	if s.UsedPct != nil {
-		return fmt.Sprintf("%.0f %%", max(0, 100-*s.UsedPct))
-	}
-	return "room"
-}
-
-func article(kind string) string {
-	if kind != "" && slices.Contains([]byte("aeiou"), kind[0]) {
-		return "an " + kind
-	}
-	return "a " + kind
 }

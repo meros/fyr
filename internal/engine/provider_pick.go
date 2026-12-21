@@ -166,22 +166,6 @@ func nonExpiredWindows(q *quota.Status, now time.Time) []quota.Window {
 	return out
 }
 
-// ApplicableWindows returns the non-expired quota windows on q that apply to
-// resolvedModel at now (decision 0046 §3.1).
-func ApplicableWindows(q *quota.Status, resolvedModel string, now time.Time) []quota.Window {
-	nonExp := nonExpiredWindows(q, now)
-	if len(nonExp) == 0 {
-		return nil
-	}
-	out := make([]quota.Window, 0, len(nonExp))
-	for _, w := range nonExp {
-		if windowMatchesModel(w.Name, resolvedModel) {
-			out = append(out, w)
-		}
-	}
-	return out
-}
-
 func resolveEntryModel(entry core.ProviderEntry, prof provider.Profile) string {
 	if entry.Model != "" {
 		if len(prof.Models) == 0 || slices.Contains(prof.Models, entry.Model) {
