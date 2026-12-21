@@ -235,3 +235,53 @@ func TestLocalMergeLandsAgentsChange(t *testing.T) {
 		t.Fatalf("after git showed the merge: phase %s by %s", c.Phase, c.PhaseBy)
 	}
 }
+
+// V0.goal-git-pass: a member of a goal that settled before its
+// branch merged (the lead merged it, or a Run card) has no next run; the goal
+// pass reads its git again, and a finished goal's members are not read.
+func TestGoalPassReadsSettledMembers(t *testing.T) {
+	t.Parallel()
+	e, _, _ := bare(t)
+	g := &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}, unknown: map[string]bool{}}
+	e.Git = g
+	root := t.TempDir()
+	wt := filepath.Join(root, "wt-a")
+	id := threadIn(t, e, root)
+	if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeOpen, Thread: id, Args: core.ChangeOpenArgs{Open: core.ChangeOpen{Key: "a", Kind: core.KindCode, Title: "a", Branch: "fix/a", Targets: []string{"repo:github.com/o/r"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	e.mu.Lock()
+	core.FindChange(e.threads[id], "a").Workspace = &core.Workspace{Repo: "github.com/o/r", Path: wt, Branch: "fix/a"}
+	e.mu.Unlock()
+	g.facts[wt] = core.GitFacts{Repo: "github.com/o/r", Path: wt, Branch: "fix/a", Base: "origin/main", Ahead: 1, Head: "a1"}
+	e.observeGit(id, &core.GitFacts{Repo: "github.com/o/r", Path: root, Branch: "main", Base: "origin/main"})
+	phase := func() core.Phase {
+		th, _ := e.Thread(id)
+		return core.FindChange(&th, "a").Phase
+	}
+	// The branch merges after the thread's last run; its worktree is gone,
+	// the branch is read in the thread's folder.
+	g.mu.Lock()
+	g.unknown[wt] = true
+	g.facts[root] = core.GitFacts{Repo: "github.com/o/r", Path: root, Branch: "main", Base: "origin/main"}
+	g.mu.Unlock()
+	g.end(root, "fix/a", false, true)
+
+	finished := e.Now()
+	e.mu.Lock()
+	e.goals["goal_1"] = &core.Goal{ID: "goal_1", Lead: id, Threads: []string{id}, FinishedAt: &finished}
+	e.mu.Unlock()
+	e.sweepGoalGit()
+	if p := phase(); p != core.PhaseWorking {
+		t.Fatalf("a finished goal's member was read: %s", p)
+	}
+	e.mu.Lock()
+	e.goals["goal_1"] = &core.Goal{ID: "goal_1", Lead: id, Threads: []string{id}}
+	e.goalGitAt = time.Time{}
+	e.mu.Unlock()
+	e.sweepGoalGit()
+	th, _ := e.Thread(id)
+	if c := core.FindChange(&th, "a"); c.Phase != core.PhaseLanded || c.PhaseBy != core.ByObserved {
+		t.Fatalf("after the goal pass: phase %s by %s", c.Phase, c.PhaseBy)
+	}
+}
