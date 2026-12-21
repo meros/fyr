@@ -94,7 +94,7 @@ func TestInviteReplayWrongTriesAndARelay(t *testing.T) {
 	}
 	relayHits := 0
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	rs, err := peerlink.Serve(ln, relayKey, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { relayHits++ }))
+	rs, err := peerlink.ServeMesh(ln, relayKey, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { relayHits++ }), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

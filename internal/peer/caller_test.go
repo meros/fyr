@@ -5,6 +5,7 @@ package peer
 // chain writes nothing.
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"testing"
@@ -23,7 +24,7 @@ func TestAStrangersRotationChainWritesNothing(t *testing.T) {
 	}
 	env := &Env{Key: key, Roster: ros, Name: "a", Drive: OpenDrive(dir)}
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	srv, err := peerlink.Serve(ln, key, env.Handler(http.NotFoundHandler()))
+	srv, err := peerlink.ServeMesh(ln, key, env.Handler(http.NotFoundHandler()), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,11 @@ func TestAStrangersRotationChainWritesNothing(t *testing.T) {
 		junk = append(junk, roster.Statement{V: 1, Kind: roster.KindKeyRotate, By: "FAKE-FAKE-FAKE-FAKE", Subject: "FAKE-FAKE-FAKE-FAKE", Key: stranger.Public, Sig: make([]byte, 64)})
 	}
 	d := &peerlink.Dialer{Key: stranger, Opts: func() peerlink.Options { return peerlink.Options{Rotation: junk} }}
-	resp, err := d.Client(key.ID(), ln.Addr().String()).Get("https://peer/roster")
+	conn, err := d.DialTLS(context.Background(), key.ID(), ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := (&http.Client{Transport: peerlink.Once(conn)}).Get("https://peer/roster")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -271,6 +271,7 @@ const (
 // connector keeps trying to open a link to one member while none is up.
 func (m *Mesh) connector(ctx context.Context, id string, key ed25519.PublicKey) {
 	backoff := retry.Backoff{Min: m.cfg.MinBackoff, Max: m.cfg.MaxBackoff, Jitter: true}
+	toldOld := false // the old-build line is logged once per streak, not each minute
 	for {
 		if ctx.Err() != nil {
 			return
@@ -310,7 +311,11 @@ func (m *Mesh) connector(ctx context.Context, id string, key ed25519.PublicKey) 
 			wait := backoff.Next()
 			if le.Kind == ErrOlderVersion {
 				wait = olderVersionRetry
+				if !toldOld {
+					m.logf("peer: %s runs an old build (fyr-peer/1 only): update it; it is not followed until then", p.Name)
+				}
 			}
+			toldOld = le.Kind == ErrOlderVersion
 			if !m.sleep(ctx, wait) {
 				return
 			}
@@ -426,7 +431,7 @@ func (m *Mesh) dial(ctx context.Context, p Peer, addr string) (*Link, error) {
 	}
 	if proto != ALPN2 {
 		conn.Close()
-		return nil, &LinkErr{Kind: ErrOlderVersion, Text: "it speaks only fyr-peer/1: followed one way until it is updated"}
+		return nil, &LinkErr{Kind: ErrOlderVersion, Text: "it runs an old build (fyr-peer/1 only): update it"}
 	}
 	if err := writeHello(conn, hello{V: 2, Drain: true}); err != nil {
 		conn.Close()

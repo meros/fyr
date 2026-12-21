@@ -229,7 +229,7 @@ func peerDo(t *testing.T, from, to *authtest.MeshNode, method, path, actor strin
 	actor = strings.ReplaceAll(actor, "id=front;", "id="+key.ID()+";") // an install speaks as itself over a link
 	port := peerPortOf(t, to)
 	d := &peerlink.Dialer{Key: key}
-	cl := d.Client(toKey.ID(), net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	cl := pairPort(d, toKey.ID(), net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	req, _ := http.NewRequest(method, "https://peer/"+strings.TrimPrefix(path, "/"), body)
 	if actor != "" {
 		req.Header.Set("Fyr-Actor", actor)
@@ -278,7 +278,7 @@ func TestPeerPortRefusesStrangersAndWrongKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc := (&peerlink.Dialer{Key: stranger}).Client(aKey.ID(), addr)
+	sc := pairPort(&peerlink.Dialer{Key: stranger}, aKey.ID(), addr)
 	get := func(c *http.Client, path string) (int, string) {
 		resp, err := c.Get("https://peer" + path)
 		if err != nil {
@@ -297,7 +297,7 @@ func TestPeerPortRefusesStrangersAndWrongKeys(t *testing.T) {
 		}
 	}
 	// a wrong key pinned: the handshake fails before any request
-	wrong := (&peerlink.Dialer{Key: stranger}).Client(stranger.ID(), addr)
+	wrong := pairPort(&peerlink.Dialer{Key: stranger}, stranger.ID(), addr)
 	if _, err := wrong.Get("https://peer/.well-known/fyr"); err == nil {
 		t.Error("a link pinned to the wrong id worked")
 	}

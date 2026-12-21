@@ -43,7 +43,7 @@ func newInstall(t *testing.T, name string, listen bool) install {
 		}
 		port := ln.Addr().(*net.TCPAddr).Port
 		env.Port = func() int { return port }
-		srv, err := peerlink.Serve(ln, key, env.Handler(http.NotFoundHandler()))
+		srv, err := peerlink.ServeMesh(ln, key, env.Handler(http.NotFoundHandler()), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,6 +51,16 @@ func newInstall(t *testing.T, name string, listen bool) install {
 		in.addr = ln.Addr().String()
 	}
 	return in
+}
+
+// pairPost is one request on the pairing dial (fyr-peer/1), pinned to want.
+func pairPost(t *testing.T, d *peerlink.Dialer, want, addr, path, body string) (*http.Response, error) {
+	t.Helper()
+	conn, err := d.DialTLS(context.Background(), want, addr)
+	if err != nil {
+		return nil, err
+	}
+	return (&http.Client{Transport: peerlink.Once(conn)}).Post("https://peer"+path, "application/json", strings.NewReader(body))
 }
 
 func TestAJoinerWithoutAPeerPortIsPairedAsDialOutOnly(t *testing.T) {
@@ -79,14 +89,14 @@ func TestAJoinerWithoutAPeerPortIsPairedAsDialOutOnly(t *testing.T) {
 func TestJoinInviteNamesTheBadField(t *testing.T) {
 	a := newInstall(t, "a", true)
 	stranger, _ := identity.Load(t.TempDir())
-	c := (&peerlink.Dialer{Key: stranger}).Client(a.env.Key.ID(), a.addr)
+	d := &peerlink.Dialer{Key: stranger}
 	for _, tc := range []struct{ body, want string }{
 		{`not json`, "JSON"},
 		{`{"secret":"x","port":70000}`, "port"},
 		{`{"secret":"x","port":-1}`, "port"},
 		{`{"port":7779}`, "secret"},
 	} {
-		resp, err := c.Post("https://peer/pair/invite", "application/json", strings.NewReader(tc.body))
+		resp, err := pairPost(t, d, a.env.Key.ID(), a.addr, "/pair/invite", tc.body)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,9 +132,9 @@ func TestARefusedJoinCarriesTheInvitersStatusAndWords(t *testing.T) {
 func TestAnOlderInviterRefusingPortZeroIsExplained(t *testing.T) {
 	a := newInstall(t, "a", false)
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	srv, err := peerlink.Serve(ln, a.env.Key, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv, err := peerlink.ServeMesh(ln, a.env.Key, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
-	}))
+	}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

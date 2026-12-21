@@ -63,7 +63,7 @@ func TestRemovingACompromisedInstall(t *testing.T) {
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://peer/api/stream", nil)
 	req.Header.Set("Fyr-Actor", strings.ReplaceAll(actor, "id=front;", "id="+cKey.ID()+";"))
-	resp, err := d.Client(aKey.ID(), net.JoinHostPort("127.0.0.1", strconv.Itoa(a.PeerPort))).Do(req)
+	resp, err := pairPort(d, aKey.ID(), net.JoinHostPort("127.0.0.1", strconv.Itoa(a.PeerPort))).Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestARotatedKeyIsFollowedByAPeerThatWasOffline(t *testing.T) {
 	oldKey := loadOldKey(t, b.Fyrd.Data)
 	aKey, _ := identity.Load(a.Fyrd.Data)
 	d := &peerlink.Dialer{Key: oldKey}
-	resp, err := d.Client(aKey.ID(), net.JoinHostPort("127.0.0.1", strconv.Itoa(a.PeerPort))).Get("https://peer/api/profiles")
+	resp, err := pairPort(d, aKey.ID(), net.JoinHostPort("127.0.0.1", strconv.Itoa(a.PeerPort))).Get("https://peer/api/profiles")
 	if err != nil {
 		t.Fatal(err)
 	}

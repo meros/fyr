@@ -24,12 +24,21 @@ func serve(t *testing.T, k *identity.Key, h http.Handler) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := Serve(ln, k, h)
+	srv, err := ServeMesh(ln, k, h, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { srv.Close() })
 	return ln.Addr().String()
+}
+
+// pairGet is the pairing dial: the handshake pins want, then one request on it.
+func pairGet(d *Dialer, want, addr string) (*http.Response, error) {
+	conn, err := d.DialTLS(context.Background(), want, addr)
+	if err != nil {
+		return nil, err
+	}
+	return (&http.Client{Transport: Once(conn)}).Get("https://peer/x")
 }
 
 // SPEC V0.158: the dialer requires the exact id; the listener learns the
@@ -45,7 +54,7 @@ func TestLinkPinsTheServerAndLearnsTheClient(t *testing.T) {
 		w.Write([]byte("hi"))
 	}))
 	d := &Dialer{Key: cli}
-	resp, err := d.Client(srv.ID(), addr).Get("https://anything.example/x")
+	resp, err := pairGet(d, srv.ID(), addr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +71,7 @@ func TestWrongKeyFailsTheHandshake(t *testing.T) {
 	srv, cli, other := key(t), key(t), key(t)
 	addr := serve(t, srv, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("x")) }))
 	d := &Dialer{Key: cli}
-	if _, err := d.Client(other.ID(), addr).Get("https://x/"); err == nil {
+	if _, err := pairGet(d, other.ID(), addr); err == nil {
 		t.Fatal("a link to the wrong install worked")
 	}
 }

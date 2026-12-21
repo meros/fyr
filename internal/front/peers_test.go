@@ -3,16 +3,13 @@ package front
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
 	"net/url"
 	"testing"
 	"time"
 
 	"github.com/meros/fyr/internal/peer"
-	"github.com/meros/fyr/internal/peerlink"
 )
 
 // V0.retire-discovery: the old tailnet discovery is gone, so a host comes into a
@@ -22,17 +19,12 @@ import (
 // over the peer link only, and hosts[].link says so.
 func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T) {
 	t.Parallel()
-	hostKey, frontKey := mustKey(t), mustKey(t)
+	hostKey := mustKey(t)
 	b := newHostID(t, "server", hostKey.ID()) // a host reports its key id
 	bu, _ := url.Parse(b.hs.URL)
-	toHost := httputil.NewSingleHostReverseProxy(bu)
+	toHost := toURL(bu)
 	// The host's peer port, and its old listener beside it.
-	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	ps, err := peerlink.Serve(ln, hostKey, toHost)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { ps.Close() })
+	host := newTestInstall(t, hostKey, toHost)
 	old := httptest.NewServer(toHost)
 	t.Cleanup(old.Close)
 
@@ -41,17 +33,14 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 	cKey := mustKey(t)
 	c := newHostID(t, "paired", cKey.ID())
 	cu, _ := url.Parse(c.hs.URL)
-	cln, _ := net.Listen("tcp", "127.0.0.1:0")
-	cps, err := peerlink.Serve(cln, cKey, httputil.NewSingleHostReverseProxy(cu))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cps.Close() })
+	paired := newTestInstall(t, cKey, toURL(cu))
+	front := newTestInstall(t, mustKey(t), nil)
+	linked(t, front, host)
+	linked(t, front, paired)
 
 	f := New(Options{Name: "front", MinBackoff: 20 * time.Millisecond}, []HostConfig{{Name: "server", URL: old.URL, Remote: true}})
-	dial := &peerlink.Dialer{Key: frontKey}
-	f.UsePeerLink(hostKey.ID(), "server", PeerEndpoint{ID: hostKey.ID(), Addr: ln.Addr().String(), Dial: dial})
-	f.UsePeerLink(cKey.ID(), "paired", PeerEndpoint{ID: cKey.ID(), Addr: cln.Addr().String(), Dial: dial})
+	f.UsePeerLink(hostKey.ID(), "server", PeerEndpoint{ID: hostKey.ID(), Addr: host.addr, Mesh: front.mesh})
+	f.UsePeerLink(cKey.ID(), "paired", PeerEndpoint{ID: cKey.ID(), Addr: paired.addr, Mesh: front.mesh})
 	old.Close() // the old listener is gone (V0.observe-gone)
 
 	ctx, cancel := context.WithCancel(context.Background())
