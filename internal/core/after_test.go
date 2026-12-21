@@ -20,7 +20,7 @@ func TestAfterStepsOrder(t *testing.T) {
 		"merge.stale", "merge.mark", "file", "void.ended", "unpark", "then.live",
 		"rules", "quota.continue", "overload.retry", "goal.restart", "held.release",
 		"done", "void.done", "merge.gate", "settle.land", "then.land", "after.land", "stopped",
-		"noprogress", "report.lost", "split", "notices",
+		"noprogress", "report.lost", "split", "notices", "kept.release",
 		"wake.done", "settle.done", "settle.goal", "merge.text", "title.auto", "shelve.return",
 	}
 	var got []string

@@ -125,8 +125,51 @@ func TestThreadSend(t *testing.T) {
 	}
 	asking := h.create("ask")
 	h.wait(asking, "asking", state(core.Asking))
-	if text, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": asking, "text": "Blue"}); !isErr || !strings.Contains(text, "question") {
-		t.Fatalf("an agent could talk past another thread's open question: %v %q", isErr, text)
+	// V0.kept-sends: it is kept for after the owner's answer, not refused.
+	if text, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": asking, "text": "Blue"}); isErr || !strings.Contains(text, "Kept") {
+		t.Fatalf("a send to a thread with an open question is not kept: %v %q", isErr, text)
+	}
+	if th, _ := h.e.Thread(asking); len(th.Kept) != 1 || len(th.Decisions) != 1 {
+		t.Fatalf("kept %+v, decisions %+v", th.Kept, th.Decisions)
+	}
+}
+
+// SPEC 0.5 V0.kept-sends: a coordinating thread's message to a member whose
+// card is open reaches the member's agent after the owner answers, marked as
+// having waited and as the coordinator's, never as the owner's answer.
+func TestThreadSendKeptUntilTheOwnerAnswers(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	lead := h.create("coordinator")
+	member := h.create("worker")
+	h.wait(member, "done", state(core.Done))
+	if out, isErr := callAs(t, h.e, member, "ask", map[string]any{"questions": []any{
+		map[string]any{"question": "Which database?", "options": []any{map[string]any{"label": "Postgres"}, map[string]any{"label": "SQLite"}}},
+	}}); isErr {
+		t.Fatalf("ask: %s", out)
+	}
+	out, isErr := callAs(t, h.e, lead, "thread_send", map[string]any{"id": member, "text": "use plan B"})
+	if isErr || !strings.Contains(out, "Kept") {
+		t.Fatalf("thread_send: %v %q", isErr, out)
+	}
+	th, _ := h.e.Thread(member)
+	if len(th.Kept) != 1 || strings.Contains(th.Summary, "plan B") {
+		t.Fatalf("the message reached the agent while the card is open: kept %+v summary %q", th.Kept, th.Summary)
+	}
+	if r := h.cmdID("a1", "thread.answer", member, core.Args{"decisionId": th.Decisions[0].ID, "answers": map[string]any{"Which database?": "SQLite"}}); !r.OK {
+		t.Fatalf("answer: %+v", r)
+	}
+	th = h.wait(member, "kept message delivered", func(t core.Thread, _ core.Attention) bool {
+		return strings.Contains(t.Summary, "From thread") && strings.Contains(t.Summary, "(Kept ")
+	})
+	if !hasEvent(h.events(member), "user", "use plan B") || !hasEvent(h.events(member), "user", "not the owner's answer") {
+		t.Fatal("the delivered message is not the sender's text marked as having waited")
+	}
+	if len(th.Kept) != 0 {
+		t.Fatalf("kept after delivery: %+v", th.Kept)
+	}
+	if !hasEvent(h.events(member), "user", `"from":"`+lead+`"`) {
+		t.Fatal("the user event does not record the sender")
 	}
 }
 

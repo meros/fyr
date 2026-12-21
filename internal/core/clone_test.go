@@ -128,6 +128,7 @@ func fullTestThread() *Thread {
 			CreatedAt: *testTimePtr(25),
 		}},
 		HeldAsks:    []Decision{{ID: "d_2", Kind: DecisionEffect, Assignee: Owner, Input: []any{"x"}, CreatedAt: *testTimePtr(26)}},
+		Kept:        []KeptMsg{{ID: "kept-1", From: "t_other", Text: "hi", At: *testTimePtr(27)}},
 		QuietMerge:  "c_1",
 		NotYet:      map[string]string{"https://example.com/acme/app/pull/1": "deadbeef"},
 		SplitNudged: true,
