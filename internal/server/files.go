@@ -40,9 +40,8 @@ func (s *Server) threadFile(t core.Thread, p string) (hostfs.File, error) {
 // filesStat answers which of the asked paths are files of the thread, so the
 // client links only those. A path that is not served is left out.
 func (s *Server) filesStat(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.Engine.Thread(r.PathValue("id"))
+	t, ok := s.threadOf(w, r)
 	if !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
 	var q struct {
@@ -52,7 +51,7 @@ func (s *Server) filesStat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(q.Paths) > maxStatPaths {
-		api.WriteJSON(w, 400, map[string]any{"error": "too many paths"})
+		api.Error(w, 400, "too many paths")
 		return
 	}
 	files := []FileStat{}

@@ -49,26 +49,21 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 				"rosterOwner": p.Env.Roster.OwnerLogin(),
 			})
 		})
-		mux.HandleFunc("POST /auth/owner", func(w http.ResponseWriter, r *http.Request) {
-			var b struct{ Login string }
-			if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-				return
-			}
+		mux.HandleFunc("POST /auth/owner", api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ Login string }) (map[string]any, error) {
 			login := strings.TrimSpace(b.Login)
 			if login == "" || strings.ContainsAny(login, " \t\r\n") {
-				api.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "owner login must be a non-empty Tailscale login without spaces (e.g. you@example.com)"})
-				return
+				return nil, api.Errorf(http.StatusBadRequest, "owner login must be a non-empty Tailscale login without spaces (e.g. you@example.com)")
 			}
 			p.Env.Roster.SetOwnerLogin(login)
 			owner, source := p.ownerInfo()
-			api.WriteJSON(w, http.StatusOK, map[string]any{
+			return map[string]any{
 				"ok":          true,
 				"ownerLogin":  owner,
 				"source":      source,
 				"configOwner": p.ConfigOwner,
 				"rosterOwner": p.Env.Roster.OwnerLogin(),
-			})
-		})
+			}, nil
+		}))
 		// The owner's invite (decision 0030 3.6 condition 3): open one here, or join
 		// with one from another install. The owner socket is never gated.
 		mux.HandleFunc("POST /pair/invite", func(w http.ResponseWriter, r *http.Request) {
@@ -79,29 +74,19 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 			}
 			api.WriteJSON(w, http.StatusOK, out)
 		})
-		mux.HandleFunc("POST /pair/join", func(w http.ResponseWriter, r *http.Request) {
-			var b struct{ Code, Addr string }
-			if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-				return
-			}
+		mux.HandleFunc("POST /pair/join", api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ Code, Addr string }) (map[string]any, error) {
 			res, err := p.Env.Join(r.Context(), b.Code, b.Addr)
 			if err != nil {
-				api.WriteJSON(w, joinStatus(err), map[string]any{"error": err.Error()})
-				return
+				return nil, api.WithStatus(joinStatus(err), err)
 			}
-			api.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "name": res.Name, "id": res.ID, "addr": res.Addr})
-		})
-		mux.HandleFunc("POST /host/remove", func(w http.ResponseWriter, r *http.Request) {
-			var b struct{ ID string }
-			if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-				return
-			}
+			return map[string]any{"ok": true, "name": res.Name, "id": res.ID, "addr": res.Addr}, nil
+		}))
+		mux.HandleFunc("POST /host/remove", api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
 			if err := p.Env.Remove(b.ID); err != nil {
-				api.WriteJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
-				return
+				return nil, api.WithStatus(http.StatusConflict, err)
 			}
-			api.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
-		})
+			return map[string]any{"ok": true}, nil
+		}))
 		// fyr rotate-key: a new key waits beside the old, the roster says so (signed by the
 		// old key), and fyrd restarts on the new one. A key that may be stolen is removed
 		// and paired again instead.
@@ -111,7 +96,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 				err = identity.WriteNext(p.Data, nk)
 			}
 			if err != nil {
-				api.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				api.Error(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			p.Env.Roster.Rotate(nk.Public)
@@ -129,6 +114,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 				return
 			}
 			if _, ok := p.Env.Roster.Member(b.ID); !ok || b.ID == p.Env.Key.ID() {
+				// Plain text that reads as JSON: the bytes the CLI has always had.
 				http.Error(w, `{"error":"no such install in the roster"}`, http.StatusNotFound)
 				return
 			}

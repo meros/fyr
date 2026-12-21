@@ -37,9 +37,8 @@ func (s *Server) threadPorts(thread string) []int { return s.Engine.ThreadPorts(
 
 // ports lists what a link in this thread may reach.
 func (s *Server) ports(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.Engine.Thread(r.PathValue("id"))
+	t, ok := s.threadOf(w, r)
 	if !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
 	api.WriteJSON(w, 200, map[string]any{"ports": s.threadPorts(t.ID)})
@@ -59,19 +58,18 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	// and writes at once anyway.
 	rc := http.NewResponseController(w)
 	rc.EnableFullDuplex()
-	t, ok := s.Engine.Thread(r.PathValue("id"))
+	t, ok := s.threadOf(w, r)
 	if !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
 	port, err := strconv.Atoi(r.PathValue("port"))
 	if err != nil || port < 1 || port > 65535 || !slices.Contains(s.threadPorts(t.ID), port) {
-		api.WriteJSON(w, 404, map[string]any{"error": errNotThreadPort.Error()})
+		api.Error(w, 404, errNotThreadPort.Error())
 		return
 	}
 	conn, err := forwardDial(port)
 	if err != nil {
-		api.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("port %d does not answer: %v", port, err)})
+		api.Error(w, 502, fmt.Sprintf("port %d does not answer: %v", port, err))
 		return
 	}
 	defer conn.Close()

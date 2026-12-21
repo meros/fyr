@@ -37,7 +37,7 @@ func (s *Server) handoverExport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if s.HandoverExport == nil {
-		api.WriteJSON(w, 501, map[string]any{"ok": false, "error": "this host does not support trans-host handover export"})
+		api.Fail(w, 501, "this host does not support trans-host handover export")
 		return
 	}
 	if req.WantBrief {
@@ -55,7 +55,7 @@ func (s *Server) handoverExport(w http.ResponseWriter, r *http.Request) {
 		}
 		ag, err := s.HandoverExport(id, true, targetLabel)
 		if err != nil {
-			api.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+			api.Fail(w, 500, err.Error())
 			return
 		}
 		api.WriteJSON(w, 200, handoverExportResponse{Brief: ag.Brief})
@@ -68,7 +68,7 @@ func (s *Server) handoverExport(w http.ResponseWriter, r *http.Request) {
 	}
 	ag, err := s.HandoverExport(id, false, "")
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+		api.Fail(w, 500, err.Error())
 		return
 	}
 	api.WriteJSON(w, 200, handoverExportResponse{
@@ -127,7 +127,7 @@ func handoverStatus(err error) int {
 }
 
 func writeHandoverErr(w http.ResponseWriter, err error) {
-	api.WriteJSON(w, handoverStatus(err), map[string]any{"ok": false, "error": err.Error()})
+	api.Fail(w, handoverStatus(err), err.Error())
 }
 
 func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +141,7 @@ func (s *Server) handoverImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.FromHostID == "" || req.FromThreadID == "" || req.Profile == "" {
-		api.WriteJSON(w, 400, map[string]any{"ok": false, "error": "fromHostId, fromThreadId and profile are required"})
+		api.Fail(w, 400, "fromHostId, fromThreadId and profile are required")
 		return
 	}
 	effort := ""
