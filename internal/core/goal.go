@@ -46,6 +46,9 @@ type Goal struct {
 	NotYet string `json:"notYet,omitempty"`
 	// Rules are what Fyr may do alone in the goal (V0.goal-rules).
 	Rules GoalRules `json:"rules,omitzero"`
+	// UnlinkedTold is when the lead was told which points no fact can close
+	// (V0.goal-closable-points): once per goal.
+	UnlinkedTold *time.Time `json:"unlinkedTold,omitempty"`
 }
 
 // GoalPoint is one "done when" line.
@@ -98,6 +101,9 @@ const (
 	KindGoalStart  = "goal.start"
 	KindGoalJoin   = "goal.join"
 	KindGoalLanded = "goal.landed"
+	// KindGoalUnlinked tells the lead which points no fact can close
+	// (V0.goal-closable-points).
+	KindGoalUnlinked = "goal.unlinked"
 	// KindGoalTold tells a thread's agent about its goal.
 	KindGoalTold = "goal.told"
 	// KindGoalNoOffer ends the offer to make a thread a goal.
@@ -119,6 +125,12 @@ type GoalJoinArgs struct {
 type GoalLandedArgs struct {
 	Goal   string
 	Landed map[string][]GoalLink
+}
+
+// GoalUnlinkedArgs is goal.unlinked's: the points GoalUnlinked named.
+type GoalUnlinkedArgs struct {
+	Goal   string
+	Points []string
 }
 
 // GoalToldArgs is goal.told's: a line for the agent, and whether it starts a
@@ -265,6 +277,8 @@ func goalIDOf(in Input) string {
 		return a.Goal
 	case GoalLandedArgs:
 		return a.Goal
+	case GoalUnlinkedArgs:
+		return a.Goal
 	}
 	return mapArgs(in).Str("id")
 }
@@ -364,6 +378,7 @@ func init() {
 			}
 			return Result{}, nil
 		}},
+		{Name: KindGoalUnlinked, From: observed, Reduce: reduceGoalUnlinked},
 	} {
 		k.On = RecGoal
 		RegisterKind(k)
@@ -467,8 +482,9 @@ func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 	return res, nil
 }
 
-// leadText asks the lead for the points.
-const leadText = "Write what must be true for it to be done as 3 to 7 short points with the tool goal {points: [{text}]}, in the owner's terms; mark check: true on one only the owner can judge. The owner sees them as a draft and may change them; do not wait for that, go on with the work."
+// leadText asks the lead for the points (V0.goal-closable-points): each one
+// closed by a fact or by the owner's judgement.
+const leadText = "Write what must be true for it to be done as 3 to 7 short points with the tool goal {points: [{text}]}, in the owner's terms. Each point is closed by a change Fyr sees merge (link it with goal {point, change}), or is a check: true that the owner judges when the work ends, not after a period. An audit is a check or your own PR. Keep the list finite. The owner sees the points as a draft and may change them; do not wait for that, go on with the work."
 
 func joinedText(g *Goal) string {
 	return fmt.Sprintf("The owner put this thread in the goal %q. Link what you do to its point with the tool goal {point, change}; goal {} reads the goal.", g.Title)
@@ -718,4 +734,77 @@ func GoalPrompt(g *Goal, thread string) string {
 		}
 	}
 	return s + " goal {} reads the goal; link a change that serves another point with goal {point, change}."
+}
+
+// unlinked reports a point no fact can close: not a check, and no change or
+// thread behind it (V0.goal-closable-points).
+func (p *GoalPoint) unlinked() bool {
+	return !p.Check && len(p.Threads) == 0 && !slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off })
+}
+
+// GoalUnlinked are the points to name to the lead now, or nil
+// (V0.goal-closable-points): those no fact can close, once the goal's work
+// looks finished. That is the lead asking to settle (or settled), or every
+// other point that is not a check done and no member moving. Once per goal.
+func GoalUnlinked(g *Goal, env GoalEnv) []string {
+	if g.FinishedAt != nil || g.UnlinkedTold != nil {
+		return nil
+	}
+	var ids []string
+	for i := range g.Points {
+		if g.Points[i].unlinked() {
+			ids = append(ids, g.Points[i].ID)
+		}
+	}
+	if ids == nil {
+		return nil
+	}
+	if lead := env.look(g.Lead); lead != nil && (lead.T.SettleAsk != nil || lead.T.Settle.At != nil) {
+		return ids
+	}
+	states, _ := PointStates(g, env)
+	done := false
+	for i := range g.Points {
+		p := &g.Points[i]
+		if p.Check || p.unlinked() {
+			continue
+		}
+		if states[i] != PointDone {
+			return nil
+		}
+		done = true
+	}
+	if !done || slices.ContainsFunc(g.Threads, func(id string) bool { return env.look(id).moving() }) {
+		return nil
+	}
+	return ids
+}
+
+// reduceGoalUnlinked tells the lead, once, which points no fact can close
+// and the two ways out. It changes no point.
+func reduceGoalUnlinked(r Rec, in Input, now time.Time) (Result, error) {
+	a, err := argsOf[GoalUnlinkedArgs](in)
+	if err != nil {
+		return Result{}, err
+	}
+	g := r.G
+	if g.FinishedAt != nil || g.UnlinkedTold != nil {
+		return Result{}, nil
+	}
+	var names []string
+	for _, id := range a.Points {
+		if p := g.Point(id); p != nil && p.unlinked() {
+			names = append(names, fmt.Sprintf("%s %q", p.ID, p.Text))
+		}
+	}
+	if names == nil {
+		return Result{}, nil
+	}
+	g.UnlinkedTold = &now
+	what := fmt.Sprintf("In the goal %q nothing is linked to %s, so no fact can show it done. "+
+		"Link the change that did it with goal {point, change}, or rewrite it as a check the owner judges now (goal {points: [{id, check: true}]}); "+
+		"a point the owner wrote is theirs to change, so ask them. Never tick, finish or remove it.", g.Title, strings.Join(names, ", "))
+	res := goalDone(g, in, map[string]any{"points": a.Points})
+	res.Follow = []Input{told(g.Lead, what, true)}
+	return res, nil
 }
