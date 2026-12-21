@@ -353,15 +353,77 @@ func follower(t *Thread, rec *Change) *Change {
 		}
 	}
 	if !rec.Phase.InFlight() {
-		return nil
+		return lateFollower(t, rec)
 	}
 	for i := range t.Changes {
 		c := &t.Changes[i]
-		if c.Branch != "" && c.Branch == rec.Branch && c.Phase.InFlight() && freeToLink(t, c) && sameRepo(c.Targets, repoTargets(RecordRepo(rec))) {
+		if c.Branch != "" && c.Branch == rec.Branch && c.Phase.InFlight() && freeToLink(t, c) && (sameRepo(c.Targets, repoTargets(RecordRepo(rec))) || sameCheckout(c, rec)) {
 			return c
 		}
 	}
 	return nil
+}
+
+// lateFollower is the thread's change that should have followed rec, a
+// record that landed, but never linked to it (V0.local-repo-landed (3)): an
+// in-flight change that follows no record, in rec's worktree on its branch,
+// opened before rec landed. Before V0.local-repo-landed a change whose repo
+// got a remote after change_open did not follow its record, which landed
+// without it.
+func lateFollower(t *Thread, rec *Change) *Change {
+	at := rec.LandedAt
+	if at == nil && rec.Done != nil {
+		at = &rec.Done.At
+	}
+	if rec.Phase != PhaseLanded || at == nil {
+		return nil
+	}
+	for i := range t.Changes {
+		c := &t.Changes[i]
+		if c.Observed == "" && c.PR == nil && c.Branch == rec.Branch && c.Phase.InFlight() && sameCheckout(c, rec) && c.CreatedAt.Before(*at) {
+			return c
+		}
+	}
+	return nil
+}
+
+// LateFollows reports a landed record a change of t should have followed
+// (lateFollower): the observer sends it to the thread again.
+func LateFollows(t *Thread, rec *Change) bool { return lateFollower(t, rec) != nil }
+
+// sameCheckout reports a change and a record in the same worktree
+// (V0.local-repo-landed): the same work on the same branch, though the
+// repo's name moved since change_open named it (a remote added later turns
+// the folder's path into host/owner/name).
+func sameCheckout(c, rec *Change) bool {
+	return c.Workspace != nil && rec.Workspace != nil && c.Workspace.Path != "" &&
+		strings.TrimSuffix(c.Workspace.Path, "/") == strings.TrimSuffix(rec.Workspace.Path, "/")
+}
+
+// renameRepo makes a change that follows rec name rec's repo where it
+// named the repo of its own workspace before (V0.local-repo-landed), so it
+// and its PR match the record from then on.
+func renameRepo(c, rec *Change) {
+	old, repo := "", RecordRepo(rec)
+	if c.Workspace != nil {
+		old = c.Workspace.Repo
+	}
+	if old == "" || repo == "" || old == repo {
+		return
+	}
+	if !slices.Contains(c.Targets, "repo:"+old) {
+		return
+	}
+	var ts []string
+	for _, x := range c.Targets {
+		if x == "repo:"+old {
+			x = "repo:" + repo
+		}
+		if !slices.Contains(ts, x) {
+			ts = append(ts, x)
+		}
+	}
+	c.Targets = ts
 }
 
 // freeToLink reports a change that follows no record, or one that ended.
@@ -395,6 +457,7 @@ func linkRef(t *Thread, c *Change) {
 func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 	was := cloneChange(c)
 	c.Observed = rec.ID
+	renameRepo(c, rec)
 	if rec.Workspace != nil {
 		w := *rec.Workspace
 		// V0.change-worktree: the worktree Fyr made stays Fyr's.

@@ -2,6 +2,7 @@ package core
 
 import (
 	"testing"
+	"time"
 )
 
 // #35: removing an action on a change drops its action:<id> condition; its
@@ -137,5 +138,59 @@ func TestFyrWorktreeStaysFyrsWhenItFollowsARecord(t *testing.T) {
 	th, _ = fstep(t, th, Input{Source: Observer(ObsGit), Kind: KindChangeObserved, Args: ChangeObservedArgs{After: *rec}}, ct0)
 	if a := FindChange(th, "feat"); a.Observed != rec.ID || a.Workspace.Head != "h1" || !a.Workspace.MadeByFyr {
 		t.Fatalf("after the observer: %+v", a.Workspace)
+	}
+}
+
+// V0.local-repo-landed: a change opened with a worktree in a repo that had no
+// remote names the repo by its folder; once a remote is added, the observer
+// names it host/owner/name. The change still follows the record of its own
+// worktree and branch, takes the record's repo, and lands with it. A change
+// on the same branch in another checkout of a repo of that name does not.
+func TestChangeFollowsRecordOfItsWorktreeAfterTheRepoGotARemote(t *testing.T) {
+	t.Parallel()
+	th := &Thread{ID: "t"}
+	ws := &Workspace{Repo: "/w/r", Path: "/w/r/.claude/worktrees/feat", Branch: "feat", Base: "HEAD", MadeByFyr: true}
+	OpenChange(th, ChangeOpen{Key: "a", Kind: KindCode, Title: "A", Branch: "feat", Targets: []string{"repo:/w/r"}, Workspace: ws}, ByAgent, ct0)
+	other := &Workspace{Repo: "/x/r", Path: "/x/r", Branch: "feat", Base: "HEAD"}
+	OpenChange(th, ChangeOpen{Key: "b", Kind: KindCode, Title: "B", Branch: "feat", Targets: []string{"repo:/x/r"}, Workspace: other}, ByAgent, ct0)
+	rs, rec := observe(t, nil, GitFacts{Repo: "github.com/o/r", Path: ws.Path, Branch: "feat", Base: "origin/HEAD", Ahead: 1, Head: "h1"}, ct0)
+	th, _ = fstep(t, th, Input{Source: Observer(ObsGit), Kind: KindChangeObserved, Args: ChangeObservedArgs{After: *rec}}, ct0)
+	a, b := FindChange(th, "a"), FindChange(th, "b")
+	if a.Observed != rec.ID || len(a.Targets) != 1 || a.Targets[0] != "repo:github.com/o/r" || !a.Workspace.MadeByFyr || a.Workspace.Base != "origin/HEAD" {
+		t.Fatalf("a: observed %q targets %v workspace %+v", a.Observed, a.Targets, a.Workspace)
+	}
+	if b.Observed != "" {
+		t.Fatalf("a change in another checkout followed: %+v", b)
+	}
+	_, landed, _, _ := ReduceRecord(rs, Input{Source: Observer(ObsGit), Kind: KindGitEnded, Args: GitEnd{Change: rec.ID, Merged: true}}, ct0)
+	th, _ = fstep(t, th, Input{Source: Observer(ObsGit), Kind: KindChangeObserved, Args: ChangeObservedArgs{Before: rec, After: *landed}}, ct0)
+	if a := FindChange(th, "a"); a.Phase != PhaseLanded || a.PhaseBy != ByObserved {
+		t.Fatalf("a after the merge: %s by %s", a.Phase, a.PhaseBy)
+	}
+}
+
+// V0.local-repo-landed (3): a landed record is taken late only by a change
+// in its worktree on its branch that follows no record and was opened
+// before the landing; one opened after it, or in another worktree, is not.
+func TestLateFollowerOfALandedRecord(t *testing.T) {
+	t.Parallel()
+	at := ct0.Add(time.Hour)
+	rec := &Change{ID: "c_rec", Branch: "feat", Phase: PhaseLanded, LandedAt: &at, Workspace: &Workspace{Repo: "github.com/o/r", Path: "/w/r/wt", Branch: "feat"}}
+	mk := func(path string, created time.Time) *Thread {
+		return &Thread{Changes: []Change{{ID: "c_a", Kind: KindCode, Branch: "feat", Phase: PhaseWorking, CreatedAt: created, Workspace: &Workspace{Repo: "/w/r", Path: path, Branch: "feat"}}}}
+	}
+	if !LateFollows(mk("/w/r/wt", ct0), rec) {
+		t.Fatal("the stuck change does not take its landed record")
+	}
+	if LateFollows(mk("/w/r/wt", at.Add(time.Minute)), rec) {
+		t.Fatal("a change opened after the landing takes it")
+	}
+	if LateFollows(mk("/w/other", ct0), rec) {
+		t.Fatal("a change in another worktree takes it")
+	}
+	working := *rec
+	working.Phase, working.LandedAt = PhaseWorking, nil
+	if LateFollows(mk("/w/r/wt", ct0), &working) {
+		t.Fatal("a record in flight is taken late")
 	}
 }
