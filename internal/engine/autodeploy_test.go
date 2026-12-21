@@ -215,7 +215,10 @@ func TestFyrDeployAskOnlyOnFyrsRepo(t *testing.T) {
 // SPEC V0.deploy-seen-persist (#539): held and waiting deploy asks survive a
 // fyrd restart without repeating their "Not auto-approved" or wait lines;
 // waiting asks still run once the deployer goes idle, new asks are gated, and
-// closed asks are pruned from kv.
+// closed asks are pruned from kv. A restart closes the engine before the next
+// one loads the same store, as a real fyrd restart ends the old process: an
+// engine left running shares the kv and once wrote its stale deploySeen after
+// the last restart had pruned it (V0.deploy-seen-restart-flake).
 func TestDeploySeenSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -235,6 +238,7 @@ func TestDeploySeenSurvivesRestart(t *testing.T) {
 
 	// Restart while idle: startup AutoDeploySweep must not re-gate or append
 	// a second "Not auto-approved" line.
+	h.e.Close()
 	h2 := startHarness(t, h.dir, h.db, time.Minute)
 	h2.e.DeployGate = g.check
 	guardDeps(t, h2.e)
@@ -261,6 +265,7 @@ func TestDeploySeenSurvivesRestart(t *testing.T) {
 
 	// Restart while still busy (e.g. new build in probation): neither the held
 	// ask nor the waiting ask repeats its line.
+	h2.e.Close()
 	h3 := startHarness(t, h.dir, h.db, time.Minute)
 	h3.e.DeployGate = g.check
 	h3.e.DeployBusy = isBusy
@@ -286,8 +291,12 @@ func TestDeploySeenSurvivesRestart(t *testing.T) {
 	busyMu.Lock()
 	busy = false
 	busyMu.Unlock()
+	h2.e.AutoDeploySweep() // closed: starts no pass
 	h3.e.AutoDeploySweep()
 	eventually(t, "the waiting ask ran after idle", func() bool { return len(deployCalls(h3)) == 1 })
+	if n := len(deployCalls(h2)); n != 0 {
+		t.Fatalf("the closed engine ran %d deploys", n)
+	}
 	h3.e.gateDeploys(a)
 	if n := countEvents(h3.events(a), "effect.error", "Not auto-approved:"); n != 1 {
 		t.Fatalf("held ask has %d Not auto-approved lines after idle sweep, want 1", n)
@@ -309,6 +318,7 @@ func TestDeploySeenSurvivesRestart(t *testing.T) {
 			t.Fatalf("decline %s: %+v", d.ID, r)
 		}
 	}
+	h3.e.Close()
 	h4 := startHarness(t, h.dir, h.db, time.Minute)
 	if raw, err := h4.e.st.GetKV("engine.deploySeen"); err != nil || raw != "" {
 		t.Fatalf("closed asks not pruned from kv on restart: raw=%q err=%v", raw, err)

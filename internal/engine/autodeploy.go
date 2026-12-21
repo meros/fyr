@@ -171,13 +171,15 @@ func (e *Engine) deployAsks(id string) []core.AutoDeployAsk {
 
 // autoDeploy starts the pass for the thread's open deploy asks (V0.111).
 // publish calls it after every Input; the gate reads git, so the pass runs
-// in the background.
+// in the background. It is a tracked goroutine (V0.deploy-seen-restart-flake):
+// Close waits for a pass in flight and starts none, so a stopped engine
+// never approves a deploy or writes deploySeen after the next one loaded it.
 func (e *Engine) autoDeploy(id string) {
 	e.mu.Lock()
 	asks := e.deployAsks(id)
 	e.mu.Unlock()
 	if len(asks) > 0 {
-		go e.gateDeploys(id)
+		e.goBG(func() { e.gateDeploys(id) })
 	}
 }
 
@@ -209,7 +211,7 @@ func (e *Engine) gateDeploys(id string) {
 		default:
 			// Decision 0027: no checkout is the newest release (approved by
 			// the setting); a checkout is a local build (held, #159).
-			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			ctx, cancel := context.WithTimeout(e.context(), time.Minute)
 			args.Commit, args.Held = e.DeployGate(ctx, a.Dir)
 			cancel()
 			state = deployHeld
@@ -262,6 +264,6 @@ func (e *Engine) deployStarted(req core.EffectReq) func() {
 			e.deploys--
 		}
 		e.mu.Unlock()
-		go e.AutoDeploySweep()
+		e.goBG(e.AutoDeploySweep)
 	}
 }
