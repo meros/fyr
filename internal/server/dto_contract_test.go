@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
-	"github.com/meros/fyr/internal/gitdiff"
+	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/provider"
@@ -50,8 +50,8 @@ func TestDTOContractFixtures(t *testing.T) {
 	fixture[DirsReply](t, "fsDirs")
 	fixture[SearchReply](t, "search")
 	fixture[FilesStatReply](t, "filesStat")
-	fixture[gitdiff.Changes](t, "changes")
-	fixture[gitdiff.Patch](t, "filePatch")
+	fixture[git.Changes](t, "changes")
+	fixture[git.Patch](t, "filePatch")
 	fixture[usage.View](t, "usage")
 	fixture[store.OverheadSum](t, "usageOverhead")
 	fixture[usage.QuotaView](t, "usageQuota")

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/gitdiff"
+	"github.com/meros/fyr/internal/git"
 )
 
 // Trans-host handover's git side (decision 0039, V0.trans-host-handover).
@@ -52,7 +52,7 @@ func PrepareTargetWorktree(ctx context.Context, targetDir string, g *core.Handov
 	tctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	git := func(args ...string) (string, bool) {
-		out, err := gitdiff.Output(tctx, targetDir, args...)
+		out, err := git.Output(tctx, targetDir, args...)
 		return strings.TrimSpace(out), err == nil
 	}
 	top, ok := git("rev-parse", "--show-toplevel")

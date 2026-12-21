@@ -1,4 +1,4 @@
-package gitdiff
+package git
 
 import (
 	"context"
@@ -37,5 +37,5 @@ func TestGitCallsOfSummaryAndPatch(t *testing.T) {
 	}
 	got := strings.Join(rec.Lines(), "\n")
 	got = strings.ReplaceAll(strings.ReplaceAll(got, dir, "$ROOT"), head, "<head>")
-	gittest.Golden(t, "testdata/gitcalls.golden", strings.Split(got, "\n"))
+	gittest.Golden(t, "testdata/diff_gitcalls.golden", strings.Split(got, "\n"))
 }

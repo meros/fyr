@@ -29,7 +29,7 @@ import (
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/ghclient"
-	"github.com/meros/fyr/internal/gitdiff"
+	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/hostfs"
@@ -592,16 +592,16 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Has("path") {
-		var p gitdiff.Patch
+		var p git.Patch
 		var err error
 		if r.URL.Query().Has("since") { // V0.65: from the seen head
-			p, err = gitdiff.FilePatchSince(r.Context(), t.Cwd, r.URL.Query().Get("path"), r.URL.Query().Get("since"))
-			if errors.Is(err, gitdiff.ErrBadSince) {
+			p, err = git.FilePatchSince(r.Context(), t.Cwd, r.URL.Query().Get("path"), r.URL.Query().Get("since"))
+			if errors.Is(err, git.ErrBadSince) {
 				api.WriteJSON(w, 400, map[string]any{"error": err.Error()})
 				return
 			}
 		} else {
-			p, err = gitdiff.FilePatch(r.Context(), t.Cwd, r.URL.Query().Get("path"))
+			p, err = git.FilePatch(r.Context(), t.Cwd, r.URL.Query().Get("path"))
 		}
 		if err != nil {
 			api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
@@ -610,7 +610,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, p)
 		return
 	}
-	c, err := gitdiff.Summary(r.Context(), t.Cwd)
+	c, err := git.Summary(r.Context(), t.Cwd)
 	if err != nil {
 		api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
@@ -627,7 +627,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 			c.Files[i].Viewed = core.FileViewed(lv, c.Files[i].Path, c.Files[i].Blob)
 		}
 		if look.Files != nil || look.Head != "" {
-			since, err := gitdiff.SinceSeen(r.Context(), t.Cwd, c, gitdiff.Seen{Head: look.Head, Files: look.Files})
+			since, err := git.SinceSeen(r.Context(), t.Cwd, c, git.Seen{Head: look.Head, Files: look.Files})
 			if err != nil {
 				api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 				return

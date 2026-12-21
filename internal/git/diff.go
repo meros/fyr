@@ -1,9 +1,9 @@
-// Package gitdiff computes a thread's branch diff against its base with
-// git (SPEC 0.5 V0.25): from the merge base with the upstream default
-// branch to the working tree, untracked files included. Read-only; git runs
-// without a shell, with a timeout, and without external diff or textconv
-// drivers.
-package gitdiff
+package git
+
+// A thread's branch diff against its base (SPEC 0.5 V0.25): from the merge
+// base with the upstream default branch to the working tree, untracked files
+// included. Read-only; git runs without a shell, with a timeout, and without
+// external diff or textconv drivers.
 
 import (
 	"bufio"

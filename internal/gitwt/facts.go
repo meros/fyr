@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/gitdiff"
+	"github.com/meros/fyr/internal/git"
 )
 
 // The git observer (#35): branch facts of a checkout.
@@ -21,25 +21,25 @@ var callBudget = 3 * time.Second
 // empty in a checkout that has both (End then read a live branch as gone).
 // A call that runs out means git hangs (a lock, a dead mount): every call
 // after it fails at once, so a hung checkout still costs one budget.
-// gitdiff's runner turns optional locks off, so `git status` never takes
+// git.Output turns optional locks off, so `git status` never takes
 // the index lock while the agent runs git (review 2026-11-15).
-func runner(dir string) (git func(args ...string) (string, bool), hung func() bool) {
+func runner(dir string) (run func(args ...string) (string, bool), hung func() bool) {
 	stuck := false
 	hung = func() bool { return stuck }
-	git = func(args ...string) (string, bool) {
+	run = func(args ...string) (string, bool) {
 		if stuck {
 			return "", false
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), callBudget)
 		defer cancel()
-		out, err := gitdiff.Output(ctx, dir, args...)
+		out, err := git.Output(ctx, dir, args...)
 		if ctx.Err() != nil {
 			stuck = true
 			return "", false
 		}
 		return strings.TrimSpace(out), err == nil
 	}
-	return git, hung
+	return run, hung
 }
 
 // Facts reads the branch facts of a checkout after a run (SPEC 0.5 V0.2,
