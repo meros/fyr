@@ -39,6 +39,7 @@ Usage:
   fyr [-data DIR] [-seed PATH] [-- fyrd flags…]   Run the Fyr daemon
   fyr open [-app] [-data DIR]                     Sign this browser in and open Fyr
   fyr auth status | owner [LOGIN]
+  fyr root status | key list | key add FILE | key remove ID   Keys that approve Run as root (fyr-root)
   fyr device add [-name N] | approve CODE | revoke ID | list
   fyr host list | busy | remove ID | drive ID on|off
   fyr pair [CODE [-addr host:port]]               Open an invite or pair with one
@@ -99,6 +100,14 @@ func runSubcommand(args []string, stdout, stderr io.Writer) (handled bool, code 
 		return true, 0
 	case "auth", "device", "host", "pair", "rotate-key": // V0.157: through the owner socket
 		if err := authCommand(args[0], args[1:]); err != nil {
+			if errors.Is(err, errPrintedHelp) {
+				return true, 0
+			}
+			return true, die(stderr, 1, err)
+		}
+		return true, 0
+	case "root": // V0.root-helper: the root-owned helper fyr-root
+		if err := rootCommand(args[1:], os.Stdin, stdout, stderr); err != nil {
 			if errors.Is(err, errPrintedHelp) {
 				return true, 0
 			}

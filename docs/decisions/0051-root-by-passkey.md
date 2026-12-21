@@ -1,6 +1,6 @@
 # 0051 Root by passkey: a signed-in client approves one root script, and a small root-owned helper checks it
 
-Date: 2026-12-20 · Status: **accepted** (the owner chose it, to be built after 0042's passkey unlock); nothing is built · Builds on 0042 (the passkey, the classes), 0030 (the principal on every hop), V0.149 (the Run card, pkexec) · Spec: 5.4 and 11.2 (`verified`), 5.13, with a change file per slice
+Date: 2026-12-20 · Status: **accepted** (the owner chose it, to be built after 0042's passkey unlock); slice 1, the helper, is built (V0.root-helper) · Builds on 0042 (the passkey, the classes), 0030 (the principal on every hop), V0.149 (the Run card, pkexec) · Spec: 5.4 and 11.2 (`verified`), 5.13, with a change file per slice
 
 ## Context
 

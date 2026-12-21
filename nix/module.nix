@@ -367,6 +367,47 @@ in
       };
     };
 
+    # Decision 0051 (V0.root-helper): the root-owned helper that runs a Run
+    # as root script after the owner approved it with a passkey.
+    rootHelper = {
+      enable = lib.mkEnableOption ''
+        fyr-root (decision 0051): a small helper that runs as root, started
+        by the socket /run/fyr-root.sock, which only the service user may
+        reach. It runs one script once after a passkey on the owner's phone
+        approved exactly that script, checked against its own list of keys.
+        Keys are added at the machine with root's password (fyr root key add)
+        or below. Fyr's updater never installs or replaces it: it comes from
+        this module only. pkexec keeps working beside it'';
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.fyr-root;
+        description = "Provides fyr-root.";
+      };
+      path = lib.mkOption {
+        type = lib.types.str;
+        default = "/run/wrappers/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin";
+        description = "The PATH an approved script runs with: the system's, never the service user's.";
+      };
+      keys = lib.mkOption {
+        type = lib.types.listOf (lib.types.submodule {
+          options = {
+            id = lib.mkOption { type = lib.types.str; description = "The credential id, base64url."; };
+            name = lib.mkOption { type = lib.types.str; description = "Which phone, for you."; };
+            publicKey = lib.mkOption { type = lib.types.str; description = "The COSE public key, base64url."; };
+            rpId = lib.mkOption { type = lib.types.str; example = "host-a.example.ts.net"; description = "The host name the phone reaches Fyr by."; };
+            origins = lib.mkOption { type = lib.types.listOf lib.types.str; example = [ "https://host-a.example.ts.net" ]; description = "The origins the key is valid for."; };
+            synced = lib.mkOption { type = lib.types.bool; default = false; description = "The platform's account syncs this passkey."; };
+          };
+        });
+        default = [ ];
+        description = ''
+          Keys that may approve Run as root, in the configuration (read only;
+          `fyr root key remove` still takes one out of force). `fyr root key
+          list` prints the ones added at the machine in this form.
+        '';
+      };
+    };
+
     # Decision 0038: the Linux app.
     desktop = {
       enable = lib.mkEnableOption ''
@@ -402,7 +443,8 @@ in
       ++ lib.optional (cfg.hostListen != null || cfg.hostPort != null)
       "services.fyr.hostListen and hostPort are ignored: fronts on other machines reach this host over the pinned peer link (peerPort). Remove them (V0.observe-gone).";
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && cfg.peerPort != null) [ cfg.peerPort ];
-    environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package; # 0038: the Linux app
+    environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package # 0038: the Linux app
+      ++ lib.optional cfg.rootHelper.enable cfg.rootHelper.package; # 0051: fyr root key add finds it here
     environment.etc."fyr/config.json".text = configJSON;
 
     # Tailscale Serve keeps its config in tailscaled; this unit sets it at boot
@@ -564,6 +606,37 @@ in
         }
       });
     '') ];
+
+    # Decision 0051 (V0.root-helper): one root process per connection
+    # (Accept=yes), so a kept request lives and dies with its connection.
+    # The socket is the service user's alone; the helper checks the peer's
+    # uid too. stdout and stderr go to the journal, never to the socket.
+    environment.etc."fyr-root/keys.json" = lib.mkIf (cfg.rootHelper.enable && cfg.rootHelper.keys != [ ]) {
+      text = builtins.toJSON { keys = cfg.rootHelper.keys; };
+      mode = "0444";
+    };
+    systemd.sockets.fyr-root = lib.mkIf cfg.rootHelper.enable {
+      description = "Fyr's root helper (decision 0051)";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        ListenStream = "/run/fyr-root.sock";
+        Accept = true;
+        SocketUser = cfg.user;
+        SocketMode = "0600";
+        MaxConnections = 16;
+      };
+    };
+    systemd.services."fyr-root@" = lib.mkIf cfg.rootHelper.enable {
+      description = "Fyr's root helper, one connection (decision 0051)";
+      serviceConfig = {
+        ExecStart = "${lib.getExe cfg.rootHelper.package} serve --owner ${lib.escapeShellArg cfg.user} --path ${lib.escapeShellArg cfg.rootHelper.path}";
+        StandardInput = "socket";
+        StandardOutput = "journal";
+        StandardError = "journal";
+        StateDirectory = "fyr-root";
+        StateDirectoryMode = "0700";
+      };
+    };
 
     environment.etc."xdg/autostart/io.github.meros.Fyr.desktop" = lib.mkIf (cfg.desktop.enable && cfg.desktop.autostart) {
       text = ''

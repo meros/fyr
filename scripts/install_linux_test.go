@@ -270,3 +270,34 @@ func TestInstallLinuxBadChannel(t *testing.T) {
 		}
 	}
 }
+
+// V0.root-helper: --root-helper installs fyr-root as root's file and its
+// socket, which only the user may reach; without it nothing of fyr-root is
+// touched.
+func TestInstallLinuxRootHelper(t *testing.T) {
+	out, _ := printInstallArgs(t, "124", os.Getenv("PATH"), t.TempDir(), "--root-helper")
+	user := currentUser(t)
+	for _, want := range []string{
+		"download fyr-root-linux-",
+		"---- fyr-root.socket",
+		"ListenStream=/run/fyr-root.sock",
+		"Accept=yes",
+		"SocketUser=" + user,
+		"SocketMode=0600",
+		"---- fyr-root@.service",
+		"ExecStart=/usr/local/libexec/fyr-root serve --owner " + user + " --path /usr/local/sbin:",
+		"StandardInput=socket",
+		"StandardOutput=journal",
+		"StateDirectoryMode=0700",
+		"root: install -D -o root -g root -m 0755 <release>/fyr-root-linux-",
+		"root: systemctl enable --now fyr-root.socket",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	plain, _ := printInstall(t, "124")
+	if strings.Contains(plain, "fyr-root") {
+		t.Errorf("without --root-helper the install names fyr-root:\n%s", plain)
+	}
+}
