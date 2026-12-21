@@ -1,0 +1,45 @@
+== auth/owner: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== auth/owner: blank
+400 application/json
+{"error":"owner login must be a non-empty Tailscale login without spaces (e.g. you@example.com)"}
+== auth/owner: ok
+200 application/json
+{"configOwner":"","ok":true,"ownerLogin":"you@example.com","rosterOwner":"you@example.com","source":"roster"}
+== auth/owner: read
+200 application/json
+{"configOwner":"","ownerLogin":"you@example.com","rosterOwner":"you@example.com","source":"roster"}
+== pair/join: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== pair/join: no invite
+409 application/json
+{"error":"that is not an invite (it looks like fyr1-XXXX-XXXX-XXXX-XXXX-XXXXXXXXXX)"}
+== host/drive: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: json: cannot unmarshal string into Go struct field .On of type bool"}
+== host/drive: empty
+400 application/json
+{"ok":false,"error":"bad JSON: EOF"}
+== host/drive: too large
+413 application/json
+{"ok":false,"error":"request body too large"}
+== host/drive: unknown
+404 text/plain; charset=utf-8
+{"error":"no such install in the roster"}
+== host/drive: self
+404 text/plain; charset=utf-8
+{"error":"no such install in the roster"}
+== host/drive: ok
+200 application/json
+{"ok":true}
+== host/remove: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== host/remove: unknown
+409 application/json
+{"error":"no such install in the roster"}
+== host/remove: ok
+200 application/json
+{"ok":true}
