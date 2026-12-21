@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"github.com/meros/fyr/internal/cli/agycli"
+	"github.com/meros/fyr/internal/cli/adapters"
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/tokens"
 	"log"
@@ -30,7 +30,7 @@ func wireQuota(b hostBase) (quotas *quota.Service, quotaList func() []quota.Prof
 	quotas.Client = &http.Client{Timeout: quotaHTTPTimeout}
 	quotas.Logf = log.Printf
 	quotas.Credentials = claudecli.Credentials // the file, or macOS's Keychain
-	quotas.ReadAgyUsage = agycli.ReadUsage     // `agy -p /usage --output-format json`
+	quotas.Readers = adapters.QuotaReaders()   // the kinds a CLI reads itself (agy's /usage)
 	// V0.agy-quota-background: the read runs at background weight in the agents' slice.
 	if wrap := b.tree.BackgroundWrap("quota"); wrap != nil {
 		quotas.Place = func(ctx context.Context) context.Context { return proc.WithWrap(ctx, wrap) }

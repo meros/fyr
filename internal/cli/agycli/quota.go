@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/proc"
 )
@@ -15,9 +16,7 @@ import (
 // (zero turns, zero quota spent) and returns its stdout JSON. Launcher and
 // API-key variables are scrubbed so the account login is always queried.
 func ReadUsage(ctx context.Context, binary, _ string) ([]byte, error) {
-	if binary == "" {
-		binary = "agy"
-	}
+	binary = cli.BinaryOf(binary, Adapter{})
 	// proc.Command: its own process group, killed whole on timeout, as agy
 	// starts the MCP servers of the user's config for every run; and placed
 	// where ctx says (quota.Service.Place, V0.agy-quota-background).

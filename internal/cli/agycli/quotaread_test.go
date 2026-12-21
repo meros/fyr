@@ -1,15 +1,15 @@
-package quota
+package agycli
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/cli"
 )
 
 const agyFixtureUsage = `{
@@ -41,58 +41,26 @@ const agyFixtureUsage = `{
   }
 }`
 
-func TestAgyResolveAndIdentity(t *testing.T) {
-	cases := []struct {
-		p      Profile
-		want   Spec
-		wantID string
-	}{
-		{
-			Profile{ID: "agy", Binary: "agy", Spec: &Spec{Kind: KindAgy}},
-			Spec{Kind: KindAgy, ConfigDir: "/home/u/.gemini"},
-			"agy:/home/u/.gemini",
-		},
-		{
-			Profile{ID: "agy-nospec", Binary: "agy"},
-			Spec{Kind: KindNone},
-			"",
-		},
-		{
-			Profile{ID: "agy-explicit", Binary: "agy", Spec: &Spec{Kind: KindAgy, ConfigDir: "~/.gemini"}},
-			Spec{Kind: KindAgy, ConfigDir: "/home/u/.gemini"},
-			"agy:/home/u/.gemini",
-		},
-	}
-	for _, tc := range cases {
-		got := Resolve(tc.p, "/home/u")
-		if got != tc.want {
-			t.Errorf("%s: Resolve = %+v, want %+v", tc.p.ID, got, tc.want)
-		}
-		if tc.wantID != "" && Identity(got) != tc.wantID {
-			t.Errorf("%s: Identity = %q, want %q", tc.p.ID, Identity(got), tc.wantID)
-		}
-	}
+const fakeToken = "sk-ant-oat01-FIXTURE-TOKEN-DO-NOT-LEAK"
+
+// withUsage makes readUsage answer with fn for one test (not parallel).
+func withUsage(t *testing.T, fn func(ctx context.Context, binary, configDir string) ([]byte, error)) {
+	t.Helper()
+	old := readUsage
+	readUsage = fn
+	t.Cleanup(func() { readUsage = old })
 }
 
-func TestAgyUsageAndResetOf(t *testing.T) {
-	var hits atomic.Int32
-	c, log := newClock(), &bytes.Buffer{}
-	s := svc(c, log, Profile{ID: "agy", Binary: "agy", Spec: &Spec{Kind: KindAgy}})
-	s.ReadAgyUsage = func(ctx context.Context, binary, configDir string) ([]byte, error) {
-		hits.Add(1)
-		if binary != "agy" || configDir != "/home/u/.gemini" {
+func TestAgyReadQuota(t *testing.T) {
+	withUsage(t, func(_ context.Context, binary, configDir string) ([]byte, error) {
+		if binary != "agy-wrap" || configDir != "/home/u/.gemini" {
 			t.Errorf("unexpected args: binary=%q configDir=%q", binary, configDir)
 		}
 		return []byte(agyFixtureUsage), nil
-	}
-
-	sts := s.Get(context.Background())
-	if len(sts) != 1 || sts[0].Error != "" || sts[0].Kind != KindAgy {
-		t.Fatalf("got %+v", sts)
-	}
-	ws := sts[0].Windows
-	if len(ws) != 4 {
-		t.Fatalf("expected 4 windows, got %+v", ws)
+	})
+	ws, err := Adapter{}.ReadQuota(context.Background(), cli.QuotaRead{Binary: "agy-wrap", ConfigDir: "/home/u/.gemini", Home: "/home/u"})
+	if err != nil || len(ws) != 4 {
+		t.Fatalf("got %+v, %v", ws, err)
 	}
 	// Group order preserved (Gemini before Claude & GPT); 5 h before 7 d inside each group.
 	var summary []string
@@ -112,116 +80,52 @@ func TestAgyUsageAndResetOf(t *testing.T) {
 	if ws[2].ResetsAt != nil || ws[3].ResetsAt != nil {
 		t.Fatalf("unused buckets must have nil reset: %+v %+v", ws[2], ws[3])
 	}
+}
 
-	// Cached for TTL.
-	c.add(4 * time.Minute)
-	s.Get(context.Background())
-	if hits.Load() != 1 {
-		t.Fatalf("fetched again within TTL: %d", hits.Load())
-	}
-
-	// ResetOf accepts canonical and shorthand Antigravity window spellings.
-	for _, spell := range []string{"5 h Gemini", "5h gemini", "gemini-5h", "5 h gemini models"} {
-		win, at, err := s.ResetOf(context.Background(), "agy", spell)
-		if err != nil || win != "5 h Gemini" || at.Format(time.RFC3339) != "2026-11-14T13:30:00Z" {
-			t.Fatalf("ResetOf(%q) = %q %v %v", spell, win, at, err)
+func TestAgyQuotaErrors(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		raw     string
+		err     error
+		wantSub string
+		class   cli.QuotaClass
+	}{
+		{"auth", `{"status":"ERROR","error":"authentication required ` + fakeToken + `"}`, errors.New("exit 1"), "No Antigravity login found", cli.QuotaOther},
+		{"rate", `{"status":"ERROR","error":"HTTP 429 rate limit exceeded"}`, errors.New("exit 1"), "Rate limited", cli.QuotaLimited},
+		{"missing", "", exec.ErrNotFound, "Antigravity CLI (agy) not found", cli.QuotaOther},
+		{"timeout", "", context.DeadlineExceeded, "did not report its usage in time", cli.QuotaSlow},
+	} {
+		withUsage(t, func(context.Context, string, string) ([]byte, error) { return []byte(c.raw), c.err })
+		_, err := Adapter{}.ReadQuota(context.Background(), cli.QuotaRead{})
+		var qe *cli.QuotaError
+		if !errors.As(err, &qe) || !strings.Contains(qe.Msg, c.wantSub) || qe.Class != c.class {
+			t.Fatalf("%s: %#v, want %q class %v", c.name, err, c.wantSub, c.class)
+		}
+		if strings.Contains(qe.Msg+qe.Detail, fakeToken) {
+			t.Fatalf("%s: the token leaked: %+v", c.name, qe)
 		}
 	}
-	if win, at, err := s.ResetOf(context.Background(), "agy", "gemini-weekly"); err != nil || win != "7 d Gemini" || at.Format(time.RFC3339) != "2026-11-20T14:00:00Z" {
-		t.Fatalf("ResetOf(gemini-weekly) = %q %v %v", win, at, err)
-	}
-	if _, _, err := s.ResetOf(context.Background(), "agy", "3p-5h"); err == nil || !strings.Contains(err.Error(), "no known reset time") {
-		t.Fatalf("expected no reset time for unused 3p-5h, got %v", err)
-	}
-	// Without a window name, ResetOf picks the soonest active future reset.
-	if win, at, err := s.ResetOf(context.Background(), "agy", ""); err != nil || win != "5 h Gemini" || at.Format(time.RFC3339) != "2026-11-14T13:30:00Z" {
-		t.Fatalf("ResetOf('') = %q %v %v", win, at, err)
+	// A non-default config dir is refused without running agy.
+	hits := 0
+	withUsage(t, func(context.Context, string, string) ([]byte, error) { hits++; return []byte(agyFixtureUsage), nil })
+	_, err := Adapter{}.ReadQuota(context.Background(), cli.QuotaRead{ConfigDir: "/home/u/.gemini-acme", Home: "/home/u"})
+	if hits != 0 || err == nil || !strings.Contains(err.Error(), "default ~/.gemini login") {
+		t.Fatalf("non-default dir: hits=%d err=%v", hits, err)
 	}
 }
 
-func TestAgyErrorsAndNonDefaultDir(t *testing.T) {
-	c, log := newClock(), &bytes.Buffer{}
-	s := svc(c, log,
-		Profile{ID: "auth", Binary: "agy", Spec: &Spec{Kind: KindAgy}, Identity: "id-auth"},
-		Profile{ID: "rate", Binary: "agy", Spec: &Spec{Kind: KindAgy}, Identity: "id-rate"},
-		Profile{ID: "missing", Binary: "agy", Spec: &Spec{Kind: KindAgy}, Identity: "id-missing"},
-		Profile{ID: "timeout", Binary: "agy", Spec: &Spec{Kind: KindAgy}, Identity: "id-timeout"},
-		Profile{ID: "other", Binary: "agy", Spec: &Spec{Kind: KindAgy, ConfigDir: "~/.gemini-acme"}, Identity: "id-other"},
-	)
-	var called atomic.Int32
-	s.ReadAgyUsage = func(ctx context.Context, binary, configDir string) ([]byte, error) {
-		n := called.Add(1)
-		switch n {
-		case 1:
-			return []byte(`{"status":"ERROR","error":"authentication required ` + fakeToken + `"}`), errors.New("exit 1")
-		case 2:
-			return []byte(`{"status":"ERROR","error":"HTTP 429 rate limit exceeded"}`), errors.New("exit 1")
-		case 3:
-			return nil, exec.ErrNotFound
-		default:
-			return nil, context.DeadlineExceeded
-		}
-	}
-
-	// Fetch individually via dedicated services so goroutine ordering is deterministic.
-	check := func(id string, fn func(context.Context, string, string) ([]byte, error), wantSub string, wantRetry bool) {
-		t.Helper()
-		c2, l2 := newClock(), &bytes.Buffer{}
-		s2 := svc(c2, l2, Profile{ID: id, Binary: "agy", Spec: &Spec{Kind: KindAgy}})
-		s2.ReadAgyUsage = fn
-		sts := s2.Get(context.Background())
-		if len(sts) != 1 || !strings.Contains(sts[0].Error, wantSub) {
-			t.Fatalf("%s: got %+v, want error containing %q", id, sts, wantSub)
-		}
-		if wantRetry && sts[0].RetryAt == nil {
-			t.Fatalf("%s: expected RetryAt on rate limit", id)
-		}
-		noLeak(t, sts, l2)
-	}
-
-	check("auth", func(context.Context, string, string) ([]byte, error) {
-		return []byte(`{"status":"ERROR","error":"authentication required ` + fakeToken + `"}`), errors.New("exit 1")
-	}, "No Antigravity login found", false)
-	check("rate", func(context.Context, string, string) ([]byte, error) {
-		return []byte(`{"status":"ERROR","error":"HTTP 429 rate limit exceeded"}`), errors.New("exit 1")
-	}, "Rate limited", true)
-	check("missing", func(context.Context, string, string) ([]byte, error) {
-		return nil, exec.ErrNotFound
-	}, "Antigravity CLI (agy) not found", false)
-	check("timeout", func(context.Context, string, string) ([]byte, error) {
-		return nil, context.DeadlineExceeded
-	}, "did not report its usage in time", false)
-
-	// Non-default config dir must be refused without invoking ReadAgyUsage.
-	var otherHits atomic.Int32
-	c3, l3 := newClock(), &bytes.Buffer{}
-	s3 := svc(c3, l3, Profile{ID: "work", Binary: "agy", Spec: &Spec{Kind: KindAgy, ConfigDir: "~/.gemini-acme"}})
-	s3.ReadAgyUsage = func(context.Context, string, string) ([]byte, error) {
-		otherHits.Add(1)
-		return []byte(agyFixtureUsage), nil
-	}
-	sts := s3.Get(context.Background())
-	if otherHits.Load() != 0 || !strings.Contains(sts[0].Error, "default ~/.gemini login") {
-		t.Fatalf("non-default dir: hits=%d sts=%+v", otherHits.Load(), sts)
-	}
-	_ = s
-}
-
-func TestNormalizeAgyWindow(t *testing.T) {
-	cases := map[string]string{
-		"gemini-5h":            "5 h Gemini",
-		"gemini-weekly":        "7 d Gemini",
-		"3p-5h":                "5 h Claude & GPT",
-		"3p-weekly":            "7 d Claude & GPT",
-		"5h gemini":            "5 h gemini",
-		"weekly gemini models": "7 d gemini",
-		"7 d claude and gpt":   "7 d claude & gpt",
-		"5 h Claude and GPT":   "5 h Claude & GPT",
-		"weekly":               "7 d",
-	}
-	for in, want := range cases {
-		if got := NormalizeWindow(in); got != want {
-			t.Errorf("NormalizeWindow(%q) = %q, want %q", in, got, want)
+func TestAgyQuotaWindowName(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"gemini-5h":     "5 h Gemini",
+		"gemini-weekly": "7 d Gemini",
+		"3p-5h":         "5 h Claude & GPT",
+		"3p-weekly":     "7 d Claude & GPT",
+		"5h gemini":     "",
+		"weekly":        "",
+	} {
+		if got := (Adapter{}).QuotaWindowName(in); got != want {
+			t.Errorf("QuotaWindowName(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -53,6 +53,18 @@ func Get(id string) (cli.Adapter, error) {
 // All are the built-in adapters, Default first.
 func All() []cli.Adapter { return append([]cli.Adapter{}, order...) }
 
+// QuotaReaders are the built-in adapters that read their own login's quota,
+// by quota kind (Caps.LoginQuota).
+func QuotaReaders() map[string]cli.QuotaReader {
+	out := map[string]cli.QuotaReader{}
+	for _, a := range order {
+		if r, ok := a.(cli.QuotaReader); ok && a.Caps().LoginQuota != "" {
+			out[a.Caps().LoginQuota] = r
+		}
+	}
+	return out
+}
+
 // ByLoginKind is the adapter whose cli-login the UI calls kind.
 func ByLoginKind(kind string) (cli.Adapter, bool) {
 	for _, a := range order {

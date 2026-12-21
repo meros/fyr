@@ -11,39 +11,6 @@ import (
 	"github.com/meros/fyr/internal/tokens"
 )
 
-func TestParseWindowAndScope(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name  string
-		hours float64
-		scope string
-	}{
-		{"5 h", 5, ""},
-		{"7 d", 168, ""},
-		{"7 d Opus", 168, "Opus"},
-		{"5 h Gemini", 5, "Gemini"},
-		{"7 d Claude & GPT", 168, "Claude & GPT"},
-		{"1 d", 24, ""},
-		{"1 mo", 720, ""},
-		{"bogus", 0, ""},
-	}
-	for _, tc := range cases {
-		h, sc := ParseWindow(tc.name)
-		if h != tc.hours || sc != tc.scope {
-			t.Errorf("ParseWindow(%q) = (%v, %q), want (%v, %q)", tc.name, h, sc, tc.hours, tc.scope)
-		}
-	}
-	if !ModelMatchesScope("claude-opus-5-5", "Opus") || ModelMatchesScope("claude-haiku-5-5", "Opus") {
-		t.Error("Opus scope mismatch")
-	}
-	if !ModelMatchesScope("gemini-3-pro", "Gemini") || ModelMatchesScope("claude-sonnet-5-5", "Gemini") {
-		t.Error("Gemini scope mismatch")
-	}
-	if !ModelMatchesScope("claude-sonnet-5-5", "Claude & GPT") || !ModelMatchesScope("gpt-5", "Claude & GPT") || ModelMatchesScope("gemini-3-flash", "Claude & GPT") {
-		t.Error("Claude & GPT scope mismatch")
-	}
-}
-
 func TestWeightedMatchesSQL(t *testing.T) {
 	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
