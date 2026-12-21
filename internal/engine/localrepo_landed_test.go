@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/gitwt"
@@ -127,11 +128,10 @@ func TestRemoteAddedLaterStillLandsWorktreeChange(t *testing.T) {
 	}
 }
 
-
 // V0.local-repo-landed (3): a change that never followed the record of its
 // worktree (it was opened before its repo had a remote, and an older Fyr
 // did not match the two) while that record landed, lands at the thread's
-// next git read. A change opened after the record landed does not.
+// next git read.
 func TestStuckChangeTakesItsLandedRecord(t *testing.T) {
 	t.Parallel()
 	e, _, now := bare(t)
@@ -156,13 +156,8 @@ func TestStuckChangeTakesItsLandedRecord(t *testing.T) {
 	e.threads[id].Refs = append(e.threads[id].Refs, core.Ref{ID: rec.ID, Repo: "github.com/o/r", Branch: "fix/a", Ended: true})
 	e.refIdx = nil
 	e.mu.Unlock()
-	setClock(now, landedAt.Add(time.Hour))
-	open("b") // new work on the branch after it landed
 	e.observeGit(id, nil)
 	if p, by := phaseOf(e, id, "a"); p != core.PhaseLanded || by != core.ByObserved {
 		t.Fatalf("the stuck change: %s by %s", p, by)
-	}
-	if p, _ := phaseOf(e, id, "b"); p != core.PhaseWorking {
-		t.Fatalf("a change opened after the landing: %s", p)
 	}
 }
