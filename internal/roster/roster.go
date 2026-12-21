@@ -52,6 +52,11 @@ const (
 	KindClientEnd   = "client-end"
 	KindClientBlock = "client-block"
 	KindClientAllow = "client-allow"
+	// V0.readonly-client (decision 0042 1): client-readonly and client-full are
+	// the owner's read-only switch on a client; the latest counts on every
+	// install, as with a block. An older build drops them.
+	KindClientReadOnly = "client-readonly"
+	KindClientFull     = "client-full"
 )
 
 // Statement is one signed fact. Sig covers every other field.
@@ -160,9 +165,9 @@ func (r *Roster) sign(s Statement) Statement {
 	// ordered by their second, and two in one second would be ordered by their hash, so
 	// a restart in the same second as the last start could lose its own new address.
 	// The owner's word on a client orders after what any install said of it before,
-	// so a clock that is behind cannot lose it.
+	// so a clock that is behind cannot lose it; so does the read-only switch.
 	for _, o := range r.stmts {
-		if (o.By == s.By || ruling(s.Kind) && ruling(o.Kind) && o.Subject == s.Subject) && !o.At.Before(s.At) {
+		if (o.By == s.By || ruling(s.Kind) && ruling(o.Kind) && o.Subject == s.Subject || switching(s.Kind) && switching(o.Kind) && o.Subject == s.Subject) && !o.At.Before(s.At) {
 			s.At = o.At.Add(time.Second)
 		}
 	}
@@ -644,7 +649,7 @@ func (r *Roster) Merge(list []Statement) bool {
 			if s.Subject == "" || s.By != s.Subject || len(s.Key) != ed25519.PublicKeySize {
 				continue
 			}
-		case KindDeviceAdd, KindDeviceRevoke, KindOwnerLogin, KindClientAdd, KindClientEnd, KindClientBlock, KindClientAllow:
+		case KindDeviceAdd, KindDeviceRevoke, KindOwnerLogin, KindClientAdd, KindClientEnd, KindClientBlock, KindClientAllow, KindClientReadOnly, KindClientFull:
 			if s.Subject == "" {
 				continue
 			}
@@ -751,10 +756,14 @@ func (r *Roster) Remove(id string) error {
 		before[k] = m
 	}
 	ownerBefore := r.owner
-	blocked := map[string]string{} // a client's block holds whoever said it, and an allow of the removed install does not
+	blocked := map[string]string{}  // a client's block holds whoever said it, and an allow of the removed install does not
+	readOnly := map[string]string{} // so does its read-only switch (V0.readonly-client)
 	for k, c := range r.clients {
 		if c.Blocked {
 			blocked[k] = c.Name
+		}
+		if c.ReadOnly {
+			readOnly[k] = c.Name
 		}
 	}
 	var oldRevokes []string
@@ -790,6 +799,11 @@ func (r *Roster) Remove(id string) error {
 	}
 	for k, name := range blocked {
 		r.addLocked(r.sign(Statement{Kind: KindClientBlock, Subject: k, Device: name}))
+	}
+	for k, name := range readOnly {
+		if c := r.clients[k]; c == nil || !c.ReadOnly {
+			r.addLocked(r.sign(Statement{Kind: KindClientReadOnly, Subject: k, Device: name}))
+		}
 	}
 	r.recomputeLocked()
 	r.saveLocked()

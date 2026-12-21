@@ -166,6 +166,7 @@ type streamConn struct {
 	w      *io.PipeWriter
 	cancel context.CancelFunc
 	once   sync.Once
+	done   func() // V0.readonly-client: forgets it in forwardConns
 }
 
 func (c *streamConn) Read(p []byte) (int, error)  { return c.r.Read(p) }
@@ -175,6 +176,9 @@ func (c *streamConn) Close() error {
 		c.w.Close()
 		c.cancel()
 		c.r.Close()
+		if c.done != nil {
+			c.done()
+		}
 	})
 	return nil
 }
@@ -232,7 +236,9 @@ func (f *Front) dialForward(ctx context.Context, host, thread string, target int
 		}
 		return nil, fmt.Errorf("%s", got.Error)
 	}
-	return &streamConn{r: resp.Body, w: pw, cancel: cancel}, nil
+	conn := &streamConn{r: resp.Body, w: pw, cancel: cancel}
+	f.fwConns.add(actor.ID, conn)
+	return conn, nil
 }
 
 // forwardTarget is how the forwarded server knows itself: a dev server
@@ -391,7 +397,7 @@ func (f *Front) forwardPrincipal(r *http.Request) (principal.Principal, bool) {
 	}
 	if c, err := r.Cookie(session.Cookie); err == nil {
 		if d, ok := st.Lookup(c.Value); ok && !d.Pending {
-			return principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}, true
+			return f.devicePrincipal(d), true
 		}
 	}
 	return principal.Principal{}, false
@@ -422,6 +428,10 @@ func (f *Front) ForwardHandler(port int) http.Handler {
 		p, ok := f.forwardPrincipal(r)
 		if !ok {
 			forwardPage(w, http.StatusUnauthorized, "Sign in to Fyr first", "This address shows a server of one of your Fyr threads. Open Fyr on this device, sign in, and open the link from the thread again.")
+			return
+		}
+		if p.Access == principal.AccessRead { // 0042 Amendment 1 (4): a thread's server can change anything
+			forwardPage(w, http.StatusForbidden, "This device is read-only", "A thread's server can change anything, so a read-only device does not open it. Switch the device back from a full device or with fyr device readonly.")
 			return
 		}
 		fw := f.forwardOf(port)

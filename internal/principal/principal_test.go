@@ -15,6 +15,7 @@ func TestHeaderRoundTrip(t *testing.T) {
 		{Kind: KindLocal, ID: "owner", How: HowLocal},
 		{Kind: KindInstall, ID: "F7QK-2M9X-AB34-CD56", How: HowLink},
 		{Kind: KindDevice, ID: "anonymous", How: HowNone, Front: "F7QK-2M9X-AB34-CD56"},
+		{Kind: KindDevice, ID: "node:n1", How: HowTailnet, Front: "F7QK-2M9X-AB34-CD56", Access: AccessRead}, // V0.readonly-client
 	} {
 		got, err := Parse(p.Header())
 		if err != nil || got != p {
@@ -37,6 +38,9 @@ func TestParseRefuses(t *testing.T) {
 		"v=1; kind=device; id=d; how=local; x=1", "v=1;kind", "v=1; kind=device; id=d\r\nX: y; how=local",
 		// V0.observe-gone: the legacy principal is gone, and how=none is only Anonymous
 		"v=1; kind=device; id=legacy; how=legacy", "v=1; kind=device; id=dev_x; how=none", "v=1; kind=install; id=anonymous; how=none",
+		// V0.readonly-client: access says read, and only of a device; "unlocked" is slice 2's
+		"v=1; kind=device; id=d; how=tailnet; access=write", "v=1; kind=device; id=d; how=tailnet; access=unlocked",
+		"v=1; kind=install; id=F7QK-2M9X-AB34-CD56; how=link; access=read", "v=1; kind=device; id=d; how=tailnet; access=read; access=read",
 	} {
 		if p, err := Parse(h); err == nil {
 			t.Errorf("%q was accepted as %+v", h, p)

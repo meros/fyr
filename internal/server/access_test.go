@@ -113,3 +113,85 @@ func TestTheDriveSwitchGoesByClass(t *testing.T) {
 		}
 	}
 }
+
+// V0.readonly-client (decision 0042 3.2, 3.3): a host refuses a read-only
+// client's write when its front says access=read, and also when the roster
+// says the client is read-only and its front says nothing: a front that
+// forgot is refused, not believed. Reads and its own view are served; a
+// refused write changes no record.
+func TestTheHostRefusesAReadOnlyClientsWrites(t *testing.T) {
+	t.Parallel()
+	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	e := engine.New(st)
+	s := &Server{Engine: e, BuildID: "b1", ID: "HOST-0000-0000-0000"}
+	created := e.Command(api.Cmd{CommandID: "c0", Action: "thread.create", Args: core.Args{"cwd": t.TempDir(), "text": "hello", "profile": "claude"}})
+	if !created.OK {
+		t.Fatalf("create: %+v", created)
+	}
+	id := created.ThreadID
+	const said = "v=1; kind=device; id=dev_x; how=tailnet; access=read"
+	const silent = "v=1; kind=device; id=dev_x; how=tailnet"
+	ways := map[string]struct {
+		h     http.Handler
+		actor string
+	}{
+		"the pipe, the front says so":     {s.PipeHandler(), said},
+		"a link, the front says so":       {s.LinkHandler(fakeGate{member: true}), said},
+		"a link, only the roster says so": {s.LinkHandler(fakeGate{member: true, readOnly: map[string]bool{"dev_x": true}}), silent},
+	}
+	events := func() int {
+		evs, err := e.Events(id, 0, 10000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(evs)
+	}
+	for name, way := range ways {
+		send := func(method, path, body string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(method, path, strings.NewReader(body))
+			r.Host = "100.64.0.1:7778"
+			r.Header.Set("Fyr-Actor", way.actor)
+			r.Header.Set("X-Fyr", "1")
+			w := httptest.NewRecorder()
+			way.h.ServeHTTP(w, r)
+			return w
+		}
+		before := events()
+		for _, c := range [][3]string{
+			{"POST", "/api/command", `{"commandId":"w1","action":"thread.send","threadId":"` + id + `","args":{"text":"no"}}`},
+			{"POST", "/api/command", `{"commandId":"w2","action":"thread.archive","threadId":"` + id + `"}`},
+			{"POST", "/api/search", `{"q":"x"}`},
+			{"POST", "/api/threads/" + id + "/forward/3000", ``},
+			{"POST", "/api/fs/mkdir", `{}`},
+		} {
+			if w := send(c[0], c[1], c[2]); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), `"locked":true`) {
+				t.Errorf("%s: %s %s: %d %s (want 403 locked)", name, c[0], c[1], w.Code, w.Body)
+			}
+		}
+		if n := events(); n != before {
+			t.Errorf("%s: a refused write changed the thread (%d events, %d before)", name, n, before)
+		}
+		for _, c := range [][3]string{
+			{"GET", "/api/threads/" + id, ""},
+			{"POST", "/api/command", `{"commandId":"v-` + name + `","action":"thread.markSeen","threadId":"` + id + `"}`},
+		} {
+			if w := send(c[0], c[1], c[2]); w.Code != 200 {
+				t.Errorf("%s: %s %s: %d %s", name, c[0], c[1], w.Code, w.Body)
+			}
+		}
+	}
+	// A full client on the same link is served.
+	r := httptest.NewRequest("POST", "/api/command", strings.NewReader(`{"commandId":"f1","action":"thread.rename","threadId":"`+id+`","args":{"title":"full"}}`))
+	r.Host = "100.64.0.1:7778"
+	r.Header.Set("Fyr-Actor", "v=1; kind=device; id=dev_y; how=tailnet")
+	r.Header.Set("X-Fyr", "1")
+	w := httptest.NewRecorder()
+	s.LinkHandler(fakeGate{member: true, readOnly: map[string]bool{"dev_x": true}}).ServeHTTP(w, r)
+	if w.Code == http.StatusForbidden {
+		t.Errorf("a full client was refused: %s", w.Body)
+	}
+}

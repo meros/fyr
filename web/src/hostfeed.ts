@@ -22,6 +22,8 @@ export interface FrontState {
   hostMarks?: StateDTO["hostMarks"];
   /** Decision 0047: replicated project groups */
   projectGroups?: ProjectGroup[];
+  /** V0.readonly-client: this device is read-only (it reads and changes its own view) */
+  readOnly?: boolean;
 }
 
 export function decodeFront(raw: unknown): FrontState {
@@ -37,6 +39,7 @@ export function decodeFront(raw: unknown): FrontState {
     ...(Array.isArray(r.projectOrder) ? { projectOrder: r.projectOrder.filter((x): x is string => typeof x === "string") } : {}),
     ...(r.hostMarks && typeof r.hostMarks === "object" ? { hostMarks: r.hostMarks as StateDTO["hostMarks"] } : {}),
     ...(projectGroups ? { projectGroups } : {}),
+    ...(r.readOnly === true ? { readOnly: true } : {}),
   };
 }
 
@@ -185,6 +188,8 @@ export interface Snapshot {
   hostMarks?: StateDTO["hostMarks"];
   /** Decision 0047: replicated project groups */
   projectGroups?: ProjectGroup[];
+  /** V0.readonly-client: this device is read-only */
+  readOnly?: boolean;
   /** each addressable host's own state, by install id */
   states: Record<string, StateDTO>;
 }
@@ -215,6 +220,7 @@ export function snapshotOf(front: FrontState, results: HostResult[]): Snapshot {
     ...(front.hostMarks ? { hostMarks: front.hostMarks } : {}),
     ...(front.projectOrder ? { projectOrder: front.projectOrder } : {}),
     ...(front.projectGroups ? { projectGroups: front.projectGroups } : {}),
+    ...(front.readOnly ? { readOnly: true } : {}),
     states,
   };
 }

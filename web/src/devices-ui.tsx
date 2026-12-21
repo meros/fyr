@@ -8,7 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { AddDeviceQR } from "./add-device-qr.tsx";
 import { blockedLine, codeShow, deviceLine, devicesNeed, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
-import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, useSet } from "./settings/settings-rows.tsx";
+import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
@@ -107,10 +107,10 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           ))}
         </Group>
       )}
-      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it.">
+      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can.">
         {signedIn.length === 0 && <Empty text="No device is signed in." />}
         {signedIn.map((d) => (
-          <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} onAllow={() => void act("allow", { id: d.id })} />
+          <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} onAllow={() => void act("allow", { id: d.id })} onReadOnly={(on) => void act("readonly", { id: d.id, on })} />
         ))}
       </Group>
       {!!s.blocked?.length && (
@@ -164,7 +164,7 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
 /** A signed-in device. Signing one out cannot be taken back from its row (it must sign in again), so the button asks
  *  in place (settings-rows.tsx ConfirmButton). One word on every row, this device's and another's: "Sign out…".
  *  "this device" is a small pill beside the name. */
-function DeviceItem({ d, now, you, disabled, onSignOut, onAllow }: { d: DeviceRow; now: number; you: boolean; disabled: boolean; onSignOut(): void; onAllow(): void }) {
+function DeviceItem({ d, now, you, disabled, onSignOut, onAllow, onReadOnly }: { d: DeviceRow; now: number; you: boolean; disabled: boolean; onSignOut(): void; onAllow(): void; onReadOnly(on: boolean): void }) {
   const ses = sessionLines(d, now);
   return (
     <Row
@@ -196,6 +196,12 @@ function DeviceItem({ d, now, you, disabled, onSignOut, onAllow }: { d: DeviceRo
               Allow again
             </Button>
           )}
+          {/* V0.readonly-client (decision 0042 6): read-only reads everything and changes only its own view. A
+              read-only device cannot switch itself back: the front refuses it (rule 5), so its own switch is off. */}
+          <label class="devro">
+            <span>Read-only</span>
+            <Switch on={!!d.readOnly} label={`${d.name} is read-only`} disabled={disabled || (you && !!d.readOnly)} onChange={onReadOnly} />
+          </label>
           <ConfirmButton label="Sign out" disabled={disabled} onConfirm={onSignOut} />
         </>
       }

@@ -16,9 +16,15 @@ type Client struct {
 	// of the two, and At its time.
 	Ruled, Blocked bool
 	At             time.Time
+	// ReadOnly: the owner switched it to read-only (V0.readonly-client), the
+	// latest of client-readonly and client-full.
+	ReadOnly bool
 }
 
 func ruling(kind string) bool { return kind == KindClientBlock || kind == KindClientAllow }
+
+// switching: the owner's read-only switch on a client (V0.readonly-client).
+func switching(kind string) bool { return kind == KindClientReadOnly || kind == KindClientFull }
 
 // after orders two statements on one subject alike on every install: by time;
 // a block before an allow of the same second counts last; then by id.
@@ -36,6 +42,7 @@ func clientsOf(stmts map[string]Statement, valid func(Statement) bool) map[strin
 	type at struct{ client, install string }
 	presence := map[at]Statement{}
 	rules := map[string]Statement{}
+	switches := map[string]Statement{}
 	for _, s := range stmts {
 		switch s.Kind {
 		case KindClientAdd, KindClientEnd:
@@ -46,6 +53,10 @@ func clientsOf(stmts map[string]Statement, valid func(Statement) bool) map[strin
 		case KindClientBlock, KindClientAllow:
 			if o, ok := rules[s.Subject]; (!ok || after(s, o)) && valid(s) {
 				rules[s.Subject] = s
+			}
+		case KindClientReadOnly, KindClientFull:
+			if o, ok := switches[s.Subject]; (!ok || after(s, o)) && valid(s) {
+				switches[s.Subject] = s
 			}
 		}
 	}
@@ -69,6 +80,13 @@ func clientsOf(stmts map[string]Statement, valid func(Statement) bool) map[strin
 	for id, s := range rules {
 		c := get(id)
 		c.Ruled, c.Blocked, c.At = true, s.Kind == KindClientBlock, s.At
+		if c.Name == "" {
+			c.Name = s.Device
+		}
+	}
+	for id, s := range switches {
+		c := get(id)
+		c.ReadOnly = s.Kind == KindClientReadOnly
 		if c.Name == "" {
 			c.Name = s.Device
 		}
@@ -132,6 +150,27 @@ func (r *Roster) AllowClient(id, name string) {
 		c := r.clients[id]
 		return c == nil || !c.Ruled || c.Blocked
 	})
+}
+
+// SetReadOnly is the owner's read-only switch on a client (V0.readonly-client):
+// on every install, the later word counts. It writes only a change.
+func (r *Roster) SetReadOnly(id, name string, on bool) {
+	kind := KindClientFull
+	if on {
+		kind = KindClientReadOnly
+	}
+	r.say(Statement{Kind: kind, Subject: id, Device: name}, func() bool {
+		c := r.clients[id]
+		return (c != nil && c.ReadOnly) != on
+	})
+}
+
+// ClientReadOnly: the owner switched the client to read-only.
+func (r *Roster) ClientReadOnly(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c := r.clients[id]
+	return c != nil && c.ReadOnly
 }
 
 // say signs and keeps s when need (called with the lock held) says so.

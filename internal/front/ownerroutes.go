@@ -93,6 +93,30 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
 	})
+	// V0.readonly-client: the owner socket is the way back from read-only that
+	// needs no other device (decision 0042, Threats: lockout).
+	mux.HandleFunc("POST /device/readonly", func(w http.ResponseWriter, r *http.Request) {
+		if !needAuth(w) {
+			return
+		}
+		var b struct {
+			ID string `json:"id"`
+			On *bool  `json:"on"`
+		}
+		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+			return
+		}
+		if b.ID == "" || b.On == nil {
+			api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "id and on are required"})
+			return
+		}
+		c, err := f.opt.Auth.SetReadOnly(b.ID, *b.On, "owner.sock")
+		if err != nil {
+			api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "id": c.ID, "device": c.Name, "readOnly": *b.On})
+	})
 	mux.HandleFunc("GET /device/list", func(w http.ResponseWriter, r *http.Request) {
 		if needAuth(w) {
 			api.WriteJSON(w, 200, map[string]any{"devices": f.opt.Auth.List(), "blocked": f.opt.Auth.Blocked()})

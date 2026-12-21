@@ -69,15 +69,30 @@ type Principal struct {
 	How  How
 	// Front is the install whose front forwards the request, when it says.
 	Front string
+	// Access is AccessRead for a client the owner switched to read-only
+	// (decision 0042 3.2, V0.readonly-client): it reads and changes its own
+	// view, and a host refuses its writes. A full client says nothing.
+	Access Access
 }
+
+// Access is what a client may do beyond reading.
+type Access string
+
+// AccessRead: a read-only client. A host of a build before this one refuses
+// the field (Parse refuses what it does not know), so a read-only client
+// fails closed there.
+const AccessRead Access = "read"
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 
-// Header is the wire form: v=1; kind=…; id=…; how=…[; front=…].
+// Header is the wire form: v=1; kind=…; id=…; how=…[; front=…][; access=read].
 func (p Principal) Header() string {
 	s := fmt.Sprintf("v=1; kind=%s; id=%s; how=%s", p.Kind, p.ID, p.How)
 	if p.Front != "" {
 		s += "; front=" + p.Front
+	}
+	if p.Access != "" {
+		s += "; access=" + string(p.Access)
 	}
 	return s
 }
@@ -110,6 +125,11 @@ func Parse(h string) (Principal, error) {
 			p.How = How(v)
 		case "front":
 			p.Front = v
+		case "access":
+			if Access(v) != AccessRead {
+				return Principal{}, ErrActor
+			}
+			p.Access = AccessRead
 		default:
 			return Principal{}, ErrActor
 		}
@@ -120,6 +140,9 @@ func Parse(h string) (Principal, error) {
 	switch p.Kind {
 	case KindDevice, KindLocal, KindInstall:
 	default:
+		return Principal{}, ErrActor
+	}
+	if p.Access != "" && p.Kind != KindDevice {
 		return Principal{}, ErrActor
 	}
 	switch p.How {

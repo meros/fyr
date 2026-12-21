@@ -97,8 +97,12 @@ type Store struct {
 	onGone    []func(g Gone)
 	onClients []func()
 	onAllow   []func(c ClientRef)
-	remote    func() []Remote
-	stepUp    time.Duration
+	// V0.readonly-client: the clients the owner switched to read-only, and who
+	// is told of a change (readonly.go).
+	readOnly   map[string]bool
+	onReadOnly []func(c ClientRef, on bool)
+	remote     func() []Remote
+	stepUp     time.Duration
 
 	enrolMu sync.Mutex        // one tailnet enrolment at a time: two requests of one page get one device
 	handed  map[string]handed // the last session made for a node and browser, in memory only

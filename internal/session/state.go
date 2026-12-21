@@ -51,10 +51,11 @@ type Audit struct {
 
 func (s *Store) openState() error {
 	s.nodes = map[string]*NodeRec{}
+	s.readOnly = map[string]bool{}
 	for _, c := range []struct {
 		key string
 		dst any
-	}{{kvNodes, &s.nodes}, {kvAudit, &s.audit}} {
+	}{{kvNodes, &s.nodes}, {kvAudit, &s.audit}, {kvReadOnly, &s.readOnly}} {
 		raw, err := s.kv.GetKV(c.key)
 		if err != nil {
 			return err
@@ -64,6 +65,9 @@ func (s *Store) openState() error {
 				return fmt.Errorf("%s: %w", c.key, err)
 			}
 		}
+	}
+	if s.readOnly == nil {
+		s.readOnly = map[string]bool{}
 	}
 	if raw, _ := s.kv.GetKV(kvModes); raw != "" {
 		s.kv.SetKV(kvModes, "") // the modes of an older build (observe or enforce) mean nothing now

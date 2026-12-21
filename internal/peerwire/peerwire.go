@@ -53,6 +53,9 @@ type Auth interface {
 	Revoke(id, by string) []string
 	ApplyClient(id, name, state string, at time.Time)
 	SetRemote(f func() []session.Remote)
+	// V0.readonly-client: the read-only switch, both ways.
+	OnReadOnly(f func(c session.ClientRef, on bool))
+	ApplyReadOnly(id, name string, on bool)
 }
 
 // Config is the peer side's part of fyrd's config.

@@ -618,6 +618,10 @@ func (e *Env) Member(r *http.Request) (string, bool) {
 }
 func (e *Env) DeviceRevoked(id string) bool { return e.Roster.DeviceRevoked(id) }
 
+// ClientReadOnly: the roster says the owner switched the client to read-only
+// (V0.readonly-client), so a host refuses its writes whatever its front says.
+func (e *Env) ClientReadOnly(id string) bool { return e.Roster.ClientReadOnly(id) }
+
 // DeviceKnown: a member signed the device in.
 func (e *Env) DeviceKnown(id string) bool {
 	for _, d := range e.Roster.Devices() {

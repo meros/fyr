@@ -179,6 +179,9 @@ type PeerGate interface {
 	MayDrive(install string) bool
 	// DeviceKnown: a member signed this device in (a roster device-add).
 	DeviceKnown(id string) bool
+	// ClientReadOnly: the roster says the owner switched the client to
+	// read-only (V0.readonly-client).
+	ClientReadOnly(id string) bool
 	// Track registers a request so that removing the install closes it (a stream is
 	// one long request); done unregisters it.
 	Track(install string, cancel context.CancelFunc) (done func())
@@ -360,6 +363,18 @@ func withActor(mode actorMode, self string, next http.Handler) http.Handler {
 					return
 				}
 			}
+		}
+		// V0.readonly-client (decision 0042 3.3): a read-only client is refused a
+		// write when its front says so, and also when the roster says so and its
+		// front does not: a front that forgot is refused, not believed.
+		if p.Kind == principal.KindDevice && !p.IsAnonymous() {
+			li, _ := r.Context().Value(linkKey{}).(linkInfo)
+			if p.Access == principal.AccessRead || (li.gate != nil && li.gate.ClientReadOnly(p.ID)) {
+				r = readOnly(r, LockedRefusal())
+			}
+		}
+		if !allowRoute(w, r) {
+			return
 		}
 		ctx := principal.With(r.Context(), p)
 		if o := r.Header.Get(principal.OriginHeader); o != "" && originRe.MatchString(o) {

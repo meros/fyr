@@ -42,6 +42,9 @@ export function createMockApi(scenario: string): Api {
   const q = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
   const providersMode = q.get("providers") ?? "";
   const offline = q.get("conn") === "offline";
+  // V0.readonly-client, for screenshots: &readonly=1 makes this device read-only (the lock mark, its Devices row).
+  const readOnly = q.get("readonly") === "1";
+  if (readOnly) for (const d of mockAuth.devices) if (d.id === "dev_you") d.readOnly = true;
   // V0.137: the load, kept so that a reorder (host.slotOrder) shows on the next read.
   const load: HostLoad[] = q.get("slots") ? mockQueueLoad(q.get("slots")!) : mockLoad();
   const loadAt = Date.now(); // V0.undeclared-mock-age: each read shows the load as of that read
@@ -194,7 +197,7 @@ export function createMockApi(scenario: string): Api {
         ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
     }
-    return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), ...(mockGroups.length ? { projectGroups: mockGroups } : {}), states };
+    return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), ...(mockGroups.length ? { projectGroups: mockGroups } : {}), ...(readOnly ? { readOnly: true } : {}), states };
   };
   let watch = initialBuildWatch();
   // V0.121: the owner's project order, the front's own (&order=p_fyr,p_web sets one; none: by name).
@@ -585,6 +588,9 @@ export function createMockApi(scenario: string): Api {
         for (const d of mockAuth.devices) if (d.id === body.id && d.node) (mockAuth.blocked ??= []).unshift({ id: d.id, name: d.name, at: new Date().toISOString() });
         mockAuth.devices = mockAuth.devices.filter((d) => d.id !== body.id && d.by !== body.id);
       } else if (action === "allow") mockAuth.blocked = mockAuth.blocked?.filter((b) => b.id !== body.id);
+      else if (action === "readonly") {
+        for (const d of mockAuth.devices) if (d.id === body.id) d.readOnly = body.on === true;
+      }
       else if (action === "approve" || action === "deny") {
         const d = mockAuth.devices.find((x) => x.pending && (x.id === body.id || x.code === body.code));
         if (!d) return { ok: false, error: "That code does not work (it may have ended)" };

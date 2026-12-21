@@ -38,7 +38,7 @@ func wireClients(ros *roster.Roster, st Auth) {
 			if c.Blocked {
 				continue
 			}
-			r := session.Remote{ClientRef: session.ClientRef{ID: c.ID, Name: c.Name, How: c.How}, Added: c.Added}
+			r := session.Remote{ClientRef: session.ClientRef{ID: c.ID, Name: c.Name, How: c.How}, Added: c.Added, ReadOnly: c.ReadOnly}
 			for _, id := range c.Installs {
 				if m, in := ros.Member(id); in && id != ros.Self() {
 					r.Hosts = append(r.Hosts, orID(m))
@@ -61,6 +61,7 @@ func wireClients(ros *roster.Roster, st Auth) {
 		}
 	})
 	st.OnAllow(func(c session.ClientRef) { ros.AllowClient(c.ID, c.Name) })
+	st.OnReadOnly(func(c session.ClientRef, on bool) { ros.SetReadOnly(c.ID, c.Name, on) }) // V0.readonly-client
 	take := func() {
 		for _, c := range ros.Clients() {
 			if c.Ruled {
@@ -70,6 +71,7 @@ func wireClients(ros *roster.Roster, st Auth) {
 				}
 				st.ApplyClient(c.ID, c.Name, state, c.At)
 			}
+			st.ApplyReadOnly(c.ID, c.Name, c.ReadOnly)
 		}
 		for _, d := range st.Signed() {
 			if ros.DeviceRevoked(d.ID) {

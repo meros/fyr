@@ -358,6 +358,7 @@ func (f *Front) authAPI(mux muxer) {
 		origin := originOf(r)
 		api.WriteJSON(w, 200, f.oneTimeLink(func(tok string) string { return origin + "/auth/once#" + tok }, session.HowLink, nameOr(b.Name, "a new device"), p.ID, 10*time.Minute))
 	})
+	f.readOnlyRoute(mux, need, wide) // V0.readonly-client
 	mux.HandleFunc("POST /api/front/auth/mode", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := need(w, r); !ok {
 			return
@@ -407,6 +408,14 @@ func (f *Front) watchAuth(ctx context.Context) {
 	if st == nil {
 		return
 	}
+	st.OnReadOnly(func(c session.ClientRef, on bool) {
+		if on { // 0042 Amendment 1 (4): its forwards end
+			f.lockForwards(c.ID)
+		}
+		// Its streams end, so its pages read the front's state again and show the
+		// lock mark (or drop it) where they are: a reconnect, not a reload.
+		f.streams.close(c.ID)
+	})
 	st.OnRevoke(func(g session.Gone) {
 		for _, c := range g.Clients {
 			f.streams.close(c.ID)
