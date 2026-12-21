@@ -11,8 +11,8 @@ import (
 	"github.com/meros/fyr/internal/webauthn/softkey"
 )
 
-// V0.passkey-unlock (decision 0042 slice 2): a phone switched to read-only
-// sets up a passkey in the window the switch opened, and unlocks writes for
+// V0.passkey-unlock (decision 0042 slice 2): a new phone starts read-only
+// (V0.readonly-default) and sets up a passkey in the window its approval opened, and unlocks writes for
 // 5 minutes on every host, through its front and over the link. It never
 // changes who is trusted, unlocked or not; every write in the window is in
 // the audit trail; an assertion is good once; Lock ends the window; five
@@ -83,17 +83,14 @@ func TestAPasskeyUnlocksAReadOnlyPhoneOnEveryHost(t *testing.T) {
 		}
 	}
 
-	// A full phone sets up no passkey with no window (V0.passkey-step-up: a full
-	// device may set one up inside a window the machine opened).
-	if code, o := challenge("enrol"); code != 403 {
-		t.Fatalf("a full phone asked to set up a passkey with no window: %d %+v", code, o)
-	}
-	if out, err := a.Fyrd.Fyr("device", "readonly", id, "on"); err != nil {
-		t.Fatalf("fyr device readonly: %v %s", err, out)
+	// V0.readonly-default: a new phone starts read-only, and the approval that
+	// let it in opened its window to set up the unlock.
+	if code, body := phone("GET", "/api/front/state", ""); !strings.Contains(body, `"readOnly":true`) || !strings.Contains(body, `"setupUntil"`) {
+		t.Fatalf("a new phone is not read-only with its setup window open: %d %.300s", code, body)
 	}
 	locked("a send before the unlock", bKey.ID())
 
-	// The switch opened the window: the phone makes its passkey.
+	// The phone makes its passkey.
 	key := softkey.New()
 	code, o := challenge("enrol")
 	if code != 200 || o.PublicKey.RP.ID == "" {

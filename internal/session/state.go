@@ -238,6 +238,7 @@ func (s *Store) pending(rec Device) (string, *Device, error) {
 	d := &rec
 	d.ID, d.Created, d.LastSeen, d.Hash = "dev_"+random(6), now, now, hash(session)
 	d.Pending, d.Code, d.CodeUntil = true, newCode(), now.Add(codeTTL)
+	d.Phone = d.Phone || MobileName(d.Name)
 	s.devices[d.Hash] = d
 	s.saveLocked()
 	return session, d, nil
@@ -250,6 +251,14 @@ var ErrCode = errors.New("that code does not work (it may have ended)")
 // device that approves ("" for the owner socket). Five wrong tries within five
 // minutes end every open code; more than ten attempts a minute are refused.
 func (s *Store) ApproveCode(code, by string) (*Device, error) {
+	d, err := s.approveCode(code, by)
+	if err == nil {
+		s.newClientDefault(d, approver(d))
+	}
+	return d, err
+}
+
+func (s *Store) approveCode(code, by string) (*Device, error) {
 	code = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(code), "-", ""))
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -288,6 +297,14 @@ func (s *Store) ApproveCode(code, by string) (*Device, error) {
 
 // ApproveDevice lets in a pending device by its id (the Allow button).
 func (s *Store) ApproveDevice(id, by string) (*Device, error) {
+	d, err := s.approveDevice(id, by)
+	if err == nil {
+		s.newClientDefault(d, approver(d))
+	}
+	return d, err
+}
+
+func (s *Store) approveDevice(id, by string) (*Device, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, d := range s.devices {

@@ -200,6 +200,9 @@ type NodeInfo struct {
 	Tags     []string
 	// Shared: the node was shared into this tailnet by another (Sharer is set).
 	Shared bool
+	// OS is the node's system as tailscaled says it ("android", "iOS",
+	// "linux"...), "" when it does not (V0.readonly-default).
+	OS string
 }
 
 // Node asks whois about the node at remoteAddr (an IP or IP:port).
@@ -210,6 +213,7 @@ func (p Peers) Node(ctx context.Context, remoteAddr string) (NodeInfo, error) {
 			Name     string
 			Tags     []string
 			Sharer   int64
+			Hostinfo struct{ OS string }
 		}
 		UserProfile struct {
 			ID        int64
@@ -219,7 +223,7 @@ func (p Peers) Node(ctx context.Context, remoteAddr string) (NodeInfo, error) {
 	if err := localGet(ctx, p.Socket, whoisPath(remoteAddr), &w); err != nil {
 		return NodeInfo{}, err
 	}
-	n := NodeInfo{StableID: w.Node.StableID, Name: strings.TrimSuffix(w.Node.Name, "."), Tags: w.Node.Tags, Shared: w.Node.Sharer != 0}
+	n := NodeInfo{StableID: w.Node.StableID, Name: strings.TrimSuffix(w.Node.Name, "."), Tags: w.Node.Tags, Shared: w.Node.Sharer != 0, OS: w.Node.Hostinfo.OS}
 	if len(w.Node.Tags) == 0 {
 		n.Login, n.UserID = w.UserProfile.LoginName, w.UserProfile.ID
 	}
