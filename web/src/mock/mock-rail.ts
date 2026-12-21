@@ -238,9 +238,8 @@ export function railFixture(now: number): Fixture {
     t.activityAt = at(h, m);
     t.updatedAt = at(h, m);
     if (merged) t.pr = { url: "https://github.com/acme/web/pull/1201", repo: "acme/web", number: 1201, state: "MERGED", checks: "pass", conflict: false };
-    // V0.delivery-row: an answer Fyr settles once the owner has read it, and a pinned push that stays; neither is Your move
+    // V0.delivery-row: an answer Fyr settles once the owner has read it; it is not Your move
     if (id === "t_dish") Object.assign(t, { settleWhenDone: true, settleAsk: { at: at(h, m), why: "question answered", delivery: { kind: "answered" }, auto: true }, view: { seenAt: at(h - 1, m) } });
-    if (id === "t_nix") Object.assign(t, { settleWhenDone: true, pinnedAt: at(h, m), settleAsk: { at: at(h, m), delivery: { kind: "pushed", ref: "9d41e07", proof: "9d41e07 on origin/main" }, auto: true } });
     threads.push(t);
   }
   const tomorrow6 = new Date(now);

@@ -14,4 +14,4 @@ The settled row said only that the thread was done, and a thread whose work land
 
 (5) **Details.** The thread's details (desktop popover, phone sheet) have a *Delivered* row with the same words and links.
 
-(6) **Tests.** `web/test/delivery-row.test.ts`. The mock client (`?mock=rail&groups=1`) has a settled thread of every kind, an answer that settles once read and a pinned push.
+(6) **Tests.** `web/test/delivery-row.test.ts`. The mock client (`?mock=rail&groups=1`) has a settled thread of every kind, and an answer that settles once read.
