@@ -119,12 +119,13 @@ type Options struct {
 }
 
 type Front struct {
-	lanOrigin atomic.Pointer[string] // see SetLANOrigin
-	fwd       forwards               // V0.forwarded-ports
-	fwConns   forwardConns           // V0.readonly-client: their open connections, by client
-	opt       Options
-	streams   streams
-	rootView  rootHelperView // V0.root-key: what this machine's fyr-root said
+	lanOrigin   atomic.Pointer[string] // see SetLANOrigin
+	serveOrigin atomic.Pointer[string] // see SetServeOrigin
+	fwd         forwards               // V0.forwarded-ports
+	fwConns     forwardConns           // V0.readonly-client: their open connections, by client
+	opt         Options
+	streams     streams
+	rootView    rootHelperView // V0.root-key: what this machine's fyr-root said
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
 	authTicks atomic.Int64
 	subMu     sync.Mutex
