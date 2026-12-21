@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
 	"net/url"
 	"testing"
 	"time"
@@ -23,7 +22,7 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 	hostKey := mustKey(t)
 	b := newHostID(t, "server", hostKey.ID()) // a host reports its key id
 	bu, _ := url.Parse(b.hs.URL)
-	toHost := httputil.NewSingleHostReverseProxy(bu)
+	toHost := toURL(bu)
 	// The host's peer port, and its old listener beside it.
 	host := newTestInstall(t, hostKey, toHost)
 	old := httptest.NewServer(toHost)
@@ -34,7 +33,7 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 	cKey := mustKey(t)
 	c := newHostID(t, "paired", cKey.ID())
 	cu, _ := url.Parse(c.hs.URL)
-	paired := newTestInstall(t, cKey, httputil.NewSingleHostReverseProxy(cu))
+	paired := newTestInstall(t, cKey, toURL(cu))
 	front := newTestInstall(t, mustKey(t), nil)
 	linked(t, front, host)
 	linked(t, front, paired)

@@ -5,6 +5,8 @@ import (
 	"crypto/ed25519"
 	"net"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"strconv"
 	"sync"
 	"testing"
@@ -90,4 +92,10 @@ func linked(t *testing.T, front, host *testInstall) {
 	host.know(front, false)
 	front.know(host, true)
 	eventually(t, "the link to "+host.key.ID(), func() bool { return front.mesh.Up(host.key.ID()) })
+}
+
+// toURL proxies a peer port to a test host at u, with u's Host: a request over the
+// link names the link, not the loopback address the host serves.
+func toURL(u *url.URL) http.Handler {
+	return &httputil.ReverseProxy{Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(u) }}
 }
