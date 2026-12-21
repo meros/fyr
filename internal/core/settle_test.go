@@ -41,7 +41,7 @@ func TestSettleAnyArmedCondition(t *testing.T) {
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", State: "OPEN", Checks: ChecksPass}, ct0)
 	doc, _, _ := OpenChange(th, ChangeOpen{Key: "doc:x", Kind: KindDoc, Title: "Design doc"}, ByAgent, ct0)
 	SettleWhenReached(th, doc.ID, PhaseReview, ByAgent, ct0)
-	Registry["thread.settleWhenMerged"].Apply(th, v, nil, ct0)
+	OwnerCommands["thread.settleWhenMerged"].Apply(th, v, nil, ct0)
 	rules(th, ct0)
 	if len(RulesOf(th, PurposeSettle)) != 2 || !SettlesWhenMerged(th) {
 		t.Fatalf("m replaced the agent's condition: %+v", th.Rules)
@@ -50,7 +50,7 @@ func TestSettleAnyArmedCondition(t *testing.T) {
 		t.Fatalf("the client's settleWhen: %+v", w)
 	}
 
-	un := Registry["thread.unsettle"]
+	un := OwnerCommands["thread.unsettle"]
 	if r := un.Available(th, v, ct0); r != "" {
 		t.Fatalf("unsettle with armed conditions: %q", r)
 	}
@@ -130,10 +130,10 @@ func TestSettleWhenDoneWaitsForTheWork(t *testing.T) {
 	if !SettlesWhenDone(th) || th.Settle.At != nil {
 		t.Fatalf("armed %v, settled %v", SettlesWhenDone(th), th.Settle.At)
 	}
-	if r := Registry["thread.settleWhenDone"].Available(th, v, ct0); r != "Already set" {
+	if r := OwnerCommands["thread.settleWhenDone"].Available(th, v, ct0); r != "Already set" {
 		t.Fatalf("a second press: %q", r)
 	}
-	if r := Registry["thread.settle"].Available(th, v, ct0); r != "" {
+	if r := OwnerCommands["thread.settle"].Available(th, v, ct0); r != "" {
 		t.Fatalf("Settle must stay available: %q", r)
 	}
 	RunEnded(th, nil, ct0)
@@ -152,11 +152,11 @@ func TestSettleWhenDoneWaitsForTheWork(t *testing.T) {
 func TestSettleWhenDoneNeedsSomethingToWaitFor(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
-	if r := Registry["thread.settleWhenDone"].Available(th, v, ct0); r != SettleDoneIdle {
+	if r := OwnerCommands["thread.settleWhenDone"].Available(th, v, ct0); r != SettleDoneIdle {
 		t.Fatalf("idle thread: %q", r)
 	}
 	th.Failure = &Failure{Class: "api", Message: "x", At: ct0}
-	if r := Registry["thread.settleWhenDone"].Available(th, v, ct0); r != "The last run failed" {
+	if r := OwnerCommands["thread.settleWhenDone"].Available(th, v, ct0); r != "The last run failed" {
 		t.Fatalf("failed thread: %q", r)
 	}
 }

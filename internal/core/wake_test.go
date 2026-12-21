@@ -20,7 +20,7 @@ func TestWakeIsShownAndTheOwnerCancelsIt(t *testing.T) {
 	if len(ws) != 1 || ws[0].Rule != "w_1" || !ws[0].At.Equal(at) || !strings.HasPrefix(ws[0].Note, "Check the deploy") {
 		t.Fatalf("wakes %+v", ws)
 	}
-	if r := Registry[KindCancelWake].Available(th, v, ct0); r != "" {
+	if r := OwnerCommands[KindCancelWake].Available(th, v, ct0); r != "" {
 		t.Fatalf("cancel off: %s", r)
 	}
 	step(t, th, v, Input{Source: FromOwner, Kind: KindCancelWake, Args: Args{"rule": "w_1"}}, ct0.Add(time.Minute))
@@ -34,7 +34,7 @@ func TestWakeIsShownAndTheOwnerCancelsIt(t *testing.T) {
 	if !told {
 		t.Fatalf("the agent is not told: %+v", th.Feed.Queue)
 	}
-	if r := Registry[KindCancelWake].Available(th, v, ct0); r == "" {
+	if r := OwnerCommands[KindCancelWake].Available(th, v, ct0); r == "" {
 		t.Fatal("cancel on with no wake-up")
 	}
 }
@@ -204,7 +204,7 @@ func TestWaitsAreShownAndCancelled(t *testing.T) {
 	if len(ws) != 1 || ws[0].Rule != "w_idle" || ws[0].Text != "wakes after 30 min idle" {
 		t.Fatalf("waits %+v", ws)
 	}
-	if r := Registry[KindCancelWait].Available(th, v, ct0); r != "" {
+	if r := OwnerCommands[KindCancelWait].Available(th, v, ct0); r != "" {
 		t.Fatalf("cancel off: %s", r)
 	}
 	step(t, th, v, Input{Source: FromOwner, Kind: KindCancelWait, Args: Args{"rule": "w_idle"}}, ct0.Add(time.Minute))
@@ -218,7 +218,7 @@ func TestWaitsAreShownAndCancelled(t *testing.T) {
 	if !told {
 		t.Fatalf("the agent is not told: %+v", th.Feed.Queue)
 	}
-	if r := Registry[KindCancelWait].Available(th, v, ct0); r == "" {
+	if r := OwnerCommands[KindCancelWait].Available(th, v, ct0); r == "" {
 		t.Fatal("cancel on with no wait")
 	}
 }
@@ -253,7 +253,7 @@ func TestEveryWaitSnoozesUntilItEnds(t *testing.T) {
 	at := ct0.Add(20 * time.Hour)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_idle", When: When{Kind: WhenIdleFor, Ms: 1_800_000}, Then: "notify"}}, ct0)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_at", When: When{Kind: WhenAt, At: &at}, Then: "notify"}}, ct0)
-	if r := Registry[KindSnoozeUntilWait].Available(th, v, ct0); r != "" {
+	if r := OwnerCommands[KindSnoozeUntilWait].Available(th, v, ct0); r != "" {
 		t.Fatalf("snooze until the wait off: %s", r)
 	}
 

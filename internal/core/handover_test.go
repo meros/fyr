@@ -9,7 +9,7 @@ import (
 // SPEC 0.5 V0.45: a handover is the owner's action, only when nothing is live.
 func TestHandoverAvailability(t *testing.T) {
 	t.Parallel()
-	a := Registry["thread.handover"]
+	a := OwnerCommands["thread.handover"]
 	cases := []struct {
 		name string
 		th   Thread
@@ -30,7 +30,7 @@ func TestHandoverAvailability(t *testing.T) {
 
 func TestHandoverApply(t *testing.T) {
 	t.Parallel()
-	a := Registry["thread.handover"]
+	a := OwnerCommands["thread.handover"]
 	th := Thread{Profile: "a"}
 	if _, err := a.Apply(&th, &View{}, Args{"profile": "a"}, at(1)); !errors.Is(err, ErrBadArgs) {
 		t.Fatalf("own profile: %v", err)
@@ -46,7 +46,7 @@ func TestHandoverApply(t *testing.T) {
 		t.Fatalf("thread %+v", th)
 	}
 	// Sends wait while it goes.
-	if r := Registry["thread.send"].Available(&th, &View{}, at(2)); r != "Wait for the handover to finish" {
+	if r := OwnerCommands["thread.send"].Available(&th, &View{}, at(2)); r != "Wait for the handover to finish" {
 		t.Fatalf("send: %q", r)
 	}
 }
@@ -54,7 +54,7 @@ func TestHandoverApply(t *testing.T) {
 // V0.model-choice: Hand over carries the effort picked for the target; without one the thread keeps its own.
 func TestHandoverEffort(t *testing.T) {
 	t.Parallel()
-	a := Registry["thread.handover"]
+	a := OwnerCommands["thread.handover"]
 	th := Thread{Profile: "a", Effort: "max"}
 	effs, err := effectsOf(a.Apply(&th, &View{}, Args{"profile": "b", "model": "m", "effort": "high"}, at(1)))
 	if err != nil || effs[0].Effort == nil || *effs[0].Effort != "high" || th.Handover.Effort == nil {
@@ -286,7 +286,7 @@ func TestSettleWaitsForHandover(t *testing.T) {
 	}, PR{State: "OPEN", Checks: ChecksPass, Head: "aaaaaaa", CheckedAt: ptr(now)})
 	v := &View{User: Owner, Entity: "t1", SeenAt: now}
 
-	if got := Registry["thread.settle"].Available(&th, v, now); got != "Wait for the handover to finish" {
+	if got := OwnerCommands["thread.settle"].Available(&th, v, now); got != "Wait for the handover to finish" {
 		t.Fatalf("thread.settle during handover: %q, want %q", got, "Wait for the handover to finish")
 	}
 

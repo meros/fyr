@@ -56,7 +56,7 @@ func Wakes(t *Thread) []WakeUp {
 }
 
 func init() {
-	register(&Action{Name: KindWakeOnQuota, Label: "Wake when quota resets",
+	register(&OwnerCommand{Name: KindWakeOnQuota, Label: "Wake when quota resets",
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Settle.At != nil {
 				return "Settled threads do not wake"
@@ -115,7 +115,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: KindCancelWake, Label: "Cancel wake-up",
+	register(&OwnerCommand{Name: KindCancelWake, Label: "Cancel wake-up",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if len(Wakes(t)) == 0 {
 				return "No wake-up is set"
@@ -195,7 +195,7 @@ func Waits(t *Thread, now time.Time) []Wait {
 }
 
 func init() {
-	register(&Action{Name: KindCancelWait, Label: "Cancel wait",
+	register(&OwnerCommand{Name: KindCancelWait, Label: "Cancel wait",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if len(agentWatches(t)) == 0 {
 				return "Nothing is waited for"
@@ -271,7 +271,7 @@ func SnoozedWait(t *Thread, v *View, now time.Time) string {
 }
 
 func init() {
-	register(&Action{Name: KindSnoozeUntilWait, Label: "Snooze until the wait ends",
+	register(&OwnerCommand{Name: KindSnoozeUntilWait, Label: "Snooze until the wait ends",
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Settle.At != nil {
 				return "Settled threads do not snooze"

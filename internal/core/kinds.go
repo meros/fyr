@@ -17,7 +17,7 @@ import (
 // The kinds' names.
 const (
 	KindRecord         = "record"
-	KindThreadRename   = "thread.retitle"
+	KindThreadRetitle  = "thread.retitle"
 	KindChangeRequest  = "change.request"
 	KindSettleRequest  = "settle.request" // V0.settle-request
 	KindChangeOpen     = "change.open"
@@ -755,7 +755,7 @@ func init() {
 			return Result{Events: evs, Effects: fx}, nil
 		}},
 		{Name: KindThreadHandedOver, From: ownerOnly, Touch: true, Reduce: reduceThreadHandedOver},
-		{Name: KindThreadRename, From: agentOnly, Reduce: reduceRename},
+		{Name: KindThreadRetitle, From: agentOnly, Reduce: reduceRetitle},
 	} {
 		RegisterKind(k)
 	}
@@ -840,9 +840,9 @@ func reduceThreadHandedOver(r Rec, in Input, now time.Time) (Result, error) {
 // MaxTitle is the longest thread title in characters (V0.69).
 const MaxTitle = 80
 
-// reduceRename is the agent's thread_rename (V0.69): one trimmed line of at
+// reduceRetitle is the agent's thread_rename (V0.69): one trimmed line of at
 // most MaxTitle characters; a name the owner gave is kept.
-func reduceRename(r Rec, in Input, _ time.Time) (Result, error) {
+func reduceRetitle(r Rec, in Input, _ time.Time) (Result, error) {
 	a, _ := in.Args.(map[string]any)
 	title, _ := a["title"].(string)
 	title = strings.Join(strings.Fields(title), " ")

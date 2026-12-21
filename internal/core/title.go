@@ -105,7 +105,7 @@ type TitleMade struct {
 }
 
 func init() {
-	register(&Action{Name: "thread.regenerateTitle", Label: "Regenerate title",
+	register(&OwnerCommand{Name: "thread.regenerateTitle", Label: "Regenerate title",
 		Apply: func(_ *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
 			return Result{Effects: []Effect{{Kind: EffectTitle, ByOwner: true}}}, nil
 		}})

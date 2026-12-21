@@ -66,7 +66,7 @@ func TestAttentionTable(t *testing.T) {
 
 func apply(t *testing.T, name string, th *Thread, v *View, a Args, now time.Time) ([]Effect, error) {
 	t.Helper()
-	act := Registry[name]
+	act := OwnerCommands[name]
 	if r := act.Available(th, v, now); r != "" {
 		return nil, errUnavailable(r)
 	}
@@ -84,7 +84,7 @@ func TestSettleWhileRunningStopsTheRun(t *testing.T) {
 	th, v := &Thread{}, &View{}
 	th.Outbox = []OutMsg{{ID: "m1", State: "queued"}}
 	RunStarted(th, at(0))
-	fx, err := effectsOf(Registry["thread.settle"].Apply(th, v, nil, at(1)))
+	fx, err := effectsOf(OwnerCommands["thread.settle"].Apply(th, v, nil, at(1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestBulkSettleLeavesARunningThread(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{}, &View{}
 	RunStarted(th, at(0))
-	if _, err := Registry["thread.settle"].Apply(th, v, Args{"now": true}, at(1)); err == nil {
+	if _, err := OwnerCommands["thread.settle"].Apply(th, v, Args{"now": true}, at(1)); err == nil {
 		t.Fatal("a bulk settle took a running thread")
 	}
 	if th.Settle.At != nil || Settling(th) {
@@ -177,7 +177,7 @@ func TestPollingDoesNotMarkDone(t *testing.T) {
 func TestInvariantsUnderRandomCommands(t *testing.T) {
 	t.Parallel()
 	names := []string{}
-	for n := range Registry {
+	for n := range OwnerCommands {
 		if n != "thread.create" {
 			names = append(names, n)
 		}
@@ -213,7 +213,7 @@ func TestInvariantsUnderRandomCommands(t *testing.T) {
 				PRObserved(th, pr(PR{State: states[rng.Intn(3)], Checks: checks[rng.Intn(3)]}), now)
 			default:
 				n := names[rng.Intn(len(names))]
-				act := Registry[n]
+				act := OwnerCommands[n]
 				if act.Available(th, v, now) != "" {
 					continue
 				}
@@ -391,7 +391,7 @@ func TestBackgroundTasksMakeWaiting(t *testing.T) {
 // on; polling or a later link never brings it back; a new PR attaches as usual.
 func TestDismissPR(t *testing.T) {
 	t.Parallel()
-	a := Registry["thread.dismissPR"]
+	a := OwnerCommands["thread.dismissPR"]
 	if a == nil {
 		t.Fatal("no thread.dismissPR action")
 	}

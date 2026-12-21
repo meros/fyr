@@ -48,7 +48,7 @@ func TestMissingPREndsTheChange(t *testing.T) {
 	if len(c.Offers) != 0 {
 		t.Fatalf("actions remain: %+v", c.Offers)
 	}
-	if why := Registry[FyrMerge].Available(th, &View{}, later); why == "" {
+	if why := OwnerCommands[FyrMerge].Available(th, &View{}, later); why == "" {
 		t.Fatal("Merge is still available")
 	}
 	if c.Title != "acme/app#88" {
@@ -117,11 +117,11 @@ func TestOwnerEndDefaultsToAbandoned(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1"}
-	if why := Registry[KindChangeEnd].Available(th, &View{}, now); why == "" {
+	if why := OwnerCommands[KindChangeEnd].Available(th, &View{}, now); why == "" {
 		t.Fatal("available without a change")
 	}
 	OpenChange(th, ChangeOpen{Key: "k8s:prod/api", Kind: KindInfra, Title: "Replicas"}, ByAgent, now)
-	if why := Registry[KindChangeEnd].Available(th, &View{}, now); why != "" {
+	if why := OwnerCommands[KindChangeEnd].Available(th, &View{}, now); why != "" {
 		t.Fatal(why)
 	}
 	th, _, _, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: KindChangeEnd, Thread: "t1", Args: map[string]any{"change": "k8s:prod/api"}}, now)

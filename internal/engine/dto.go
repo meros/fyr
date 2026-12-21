@@ -39,7 +39,7 @@ func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thre
 		v = &core.View{User: core.Owner, Entity: t.ID}
 	}
 	un := map[string]string{}
-	for name, a := range core.Registry {
+	for name, a := range core.OwnerCommands {
 		if name == "thread.create" {
 			continue
 		}

@@ -105,7 +105,7 @@ func (e *Engine) CanHandover(id string) (core.Thread, error) {
 	if t == nil {
 		return core.Thread{}, handoverError(ErrHandoverNoThread, "no such thread")
 	}
-	if why := core.Registry["thread.handover"].Available(&cp, &vcp, now); why != "" {
+	if why := core.OwnerCommands["thread.handover"].Available(&cp, &vcp, now); why != "" {
 		return core.Thread{}, handoverError(ErrHandoverUnavailable, why)
 	}
 	return cp, nil

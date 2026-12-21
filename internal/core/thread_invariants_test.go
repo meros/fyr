@@ -295,7 +295,7 @@ func TestThreadInvariantsTransitionViolations(t *testing.T) {
 	t.Run("rights-violated", func(t *testing.T) {
 		before := &Thread{ID: "t1", Title: "Owner name", TitleBy: ByOwner}
 		after := &Thread{ID: "t1", Title: "Agent name", TitleBy: ByAgent}
-		vs := CheckTransition(before, &View{}, after, &View{}, Input{Source: FromAgent, Kind: KindThreadRename}, Result{}, now, nil)
+		vs := CheckTransition(before, &View{}, after, &View{}, Input{Source: FromAgent, Kind: KindThreadRetitle}, Result{}, now, nil)
 		if !hasViolation(vs, InvThreadRightsViolated) {
 			t.Fatalf("expected %s, got %+v", InvThreadRightsViolated, vs)
 		}
@@ -663,7 +663,7 @@ func runRandomStateMachine(run int) string {
 			}
 			in = Input{Source: FromAgent, Kind: KindRunRequest, Args: RunRequestArgs{Command: "echo hi", Why: "check", Optional: rng.Intn(2) == 0}}
 		case 13: // agent rename
-			in = Input{Source: FromAgent, Kind: KindThreadRename, Args: map[string]any{"title": fmt.Sprintf("Agent title %d", step)}}
+			in = Input{Source: FromAgent, Kind: KindThreadRetitle, Args: map[string]any{"title": fmt.Sprintf("Agent title %d", step)}}
 		case 14: // unresponsive / responsive / restarted
 			switch rng.Intn(3) {
 			case 0:
@@ -698,7 +698,7 @@ func runRandomStateMachine(run int) string {
 			in = Input{Source: Observer(ObsHost), Kind: KindHostRestarted, Args: RestartArgs{Kept: rng.Intn(3) == 0}}
 		case 19: // agent thread.send (another thread)
 			in = Input{Source: FromAgent, From: "t_other", Kind: "thread.send", Args: Args{"text": "ping from peer"}}
-		default: // owner commands from Registry
+		default: // owner commands from OwnerCommands
 			cmds := []string{
 				"thread.send", "thread.answer", "thread.cancelAsk", "thread.interrupt",
 				"thread.retry", "thread.dismiss", "thread.dismissPR", "thread.settle",

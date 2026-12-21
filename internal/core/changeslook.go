@@ -23,7 +23,7 @@ func lookPath(p string) error {
 }
 
 func init() {
-	register(&Action{Name: "thread.changesSeen", Label: "Changes seen",
+	register(&OwnerCommand{Name: "thread.changesSeen", Label: "Changes seen",
 		Apply: func(_ *Thread, v *View, a Args, now time.Time) (Result, error) {
 			head := a.Str("head")
 			if !objectID.MatchString(head) {
@@ -64,7 +64,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.fileViewed", Label: "Viewed",
+	register(&OwnerCommand{Name: "thread.fileViewed", Label: "Viewed",
 		Apply: func(_ *Thread, v *View, a Args, _ time.Time) (Result, error) {
 			p, blob := a.Str("path"), a.Str("blob")
 			if err := lookPath(p); err != nil {

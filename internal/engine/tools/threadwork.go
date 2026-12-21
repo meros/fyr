@@ -77,7 +77,7 @@ func threadRenameTool(h Host) mcp.Tool {
 				}
 				title = made
 			}
-			if _, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindThreadRename, Thread: id, Args: map[string]any{"title": title}}); err != nil {
+			if _, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindThreadRetitle, Thread: id, Args: map[string]any{"title": title}}); err != nil {
 				return "", err
 			}
 			t, _ = h.Thread(id)

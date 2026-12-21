@@ -127,7 +127,7 @@ func changeDone(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 }
 
 func init() {
-	register(&Action{Name: KindChangeDone, Label: "Done",
+	register(&OwnerCommand{Name: KindChangeDone, Label: "Done",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			for i := range t.Changes {
 				if !t.Changes[i].IsDone() {

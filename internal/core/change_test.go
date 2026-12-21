@@ -273,7 +273,7 @@ func TestUnsettleCancelsSettleWhenChange(t *testing.T) {
 	th, v := &Thread{}, &View{}
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "nix:server", Kind: "host", Title: "Rebuild"}, ByAgent, ct0)
 	SettleWhenReached(th, c.ID, PhaseLanded, ByAgent, ct0)
-	un := Registry["thread.unsettle"]
+	un := OwnerCommands["thread.unsettle"]
 	if r := un.Available(th, v, ct0); r != "" {
 		t.Fatalf("unsettle not available: %q", r)
 	}
@@ -381,14 +381,14 @@ func TestSettleWhenMergedIsTheMainChangeLanding(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", State: "OPEN", Checks: "pass"}, ct0)
-	if r := Registry["thread.settleWhenMerged"].Available(th, &View{}, ct0); r != "" {
+	if r := OwnerCommands["thread.settleWhenMerged"].Available(th, &View{}, ct0); r != "" {
 		t.Fatal(r)
 	}
-	Registry["thread.settleWhenMerged"].Apply(th, &View{}, nil, ct0)
+	OwnerCommands["thread.settleWhenMerged"].Apply(th, &View{}, nil, ct0)
 	if w := SettleWhenChange(th); w == nil || w.Change != th.MainChange || w.Phase != PhaseLanded {
 		t.Fatalf("settle when %+v", w)
 	}
-	if r := Registry["thread.settleWhenMerged"].Available(th, &View{}, ct0); r != "Already set" {
+	if r := OwnerCommands["thread.settleWhenMerged"].Available(th, &View{}, ct0); r != "Already set" {
 		t.Fatalf("armed twice: %q", r)
 	}
 	closed := *th

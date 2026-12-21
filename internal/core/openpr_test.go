@@ -67,7 +67,7 @@ func TestSettleWhenMergedNotOnADoneMainPR(t *testing.T) {
 	read := ct0
 	th := &Thread{ID: "t", MainChange: "c1", Changes: []Change{{ID: "c1", Kind: KindCode, Title: "x", Phase: PhaseReview,
 		PR: &PR{State: "OPEN", Checks: ChecksPass, CheckedAt: &read}, Done: &DoneMark{At: ct0, By: ByOwner, Reason: DoneByOwner}}}}
-	if why := Registry["thread.settleWhenMerged"].Available(th, &View{}, ct0); why == "" {
+	if why := OwnerCommands["thread.settleWhenMerged"].Available(th, &View{}, ct0); why == "" {
 		t.Fatal("Settle when merged is offered on an owner-done main PR")
 	}
 	if SettleWhenMerged(th, ByOwner, ct0) {

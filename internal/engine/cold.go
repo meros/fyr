@@ -163,7 +163,7 @@ func (e *Engine) freezeLocked(id string, t *core.Thread, v *core.View, now time.
 	row := &coldRow{t: core.SlimThread(t), att: core.ComputeWith(t, vv, now, e.autoMergeOn), seen: vv.SeenAt, noView: v == nil,
 		un: map[string]string{}, pr: t.MainPR()}
 	for _, name := range rowActions {
-		if a := core.Registry[name]; a != nil {
+		if a := core.OwnerCommands[name]; a != nil {
 			if r := a.Available(t, vv, now); r != "" {
 				row.un[name] = r
 			}

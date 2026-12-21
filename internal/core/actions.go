@@ -34,8 +34,9 @@ const FromView = "view"
 // FromHandover marks the messages Fyr sends during a handover (V0.45).
 const FromHandover = "handover"
 
-// Effect is work an Action asks the host to do after its state change is
-// stored. Apply never performs effects itself, so it stays pure.
+// Effect is work an owner command or an Input kind asks the host to do
+// after its state change is stored. Apply never performs effects itself,
+// so it stays pure.
 type Effect struct {
 	// ID names the effect for its runner and its result (effect:<id>); the
 	// engine sets it when it stores the reduce that returned it.
@@ -157,9 +158,9 @@ type Image struct {
 	Data      string `json:"data"`
 }
 
-// Action is one entry in the registry. Every surface (keys, buttons,
-// palette, bulk selection) calls Actions through one command path.
-type Action struct {
+// OwnerCommand is one entry in the registry. Every surface (keys, buttons,
+// palette, bulk selection) calls OwnerCommands through one command path.
+type OwnerCommand struct {
 	Name  string `json:"name"`
 	Label string `json:"label"`
 	Key   string `json:"key,omitempty"`
@@ -220,9 +221,9 @@ func revive(t *Thread, v *View, now time.Time) {
 	v.SeenAt = now
 }
 
-func sendAction(name, label string) *Action {
+func sendCommand(name, label string) *OwnerCommand {
 	send := sendApply(name)
-	return &Action{
+	return &OwnerCommand{
 		Name: name, Label: label, Agent: true,
 		Fields: map[string]Field{"projectId": FieldThreadProject, "view": FieldThreadView, "title": FieldThreadTitle},
 		Available: func(t *Thread, v *View, now time.Time) string {
@@ -339,29 +340,29 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 	}
 }
 
-// Registry is the one list of Actions.
-var Registry = map[string]*Action{}
+// OwnerCommands is the one list of owner commands.
+var OwnerCommands = map[string]*OwnerCommand{}
 
 // Ordered lists the registry in a stable order for clients.
-func Ordered() []*Action {
-	out := make([]*Action, 0, len(Registry))
-	for _, a := range Registry {
+func Ordered() []*OwnerCommand {
+	out := make([]*OwnerCommand, 0, len(OwnerCommands))
+	for _, a := range OwnerCommands {
 		out = append(out, a)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
-// register adds an owner command: to the Registry (the list clients show)
+// register adds an owner command: to OwnerCommands (the list clients show)
 // and as an Input kind the owner sends (decision 0020); an Agent command
 // also from another thread's agent. Each argument in Fields is checked
 // against Rights for the sender, and a sender that may not write the
 // owner's seenAt leaves it as it was.
-func register(a *Action) {
+func register(a *OwnerCommand) {
 	if a.Available == nil {
 		a.Available = always
 	}
-	Registry[a.Name] = a
+	OwnerCommands[a.Name] = a
 	from := ownerOnly
 	if a.Agent {
 		from = []string{ByOwner, ByAgent}
@@ -412,10 +413,10 @@ func register(a *Action) {
 }
 
 func init() {
-	register(sendAction("thread.create", "New thread"))
-	register(sendAction("thread.send", "Send"))
+	register(sendCommand("thread.create", "New thread"))
+	register(sendCommand("thread.send", "Send"))
 
-	register(&Action{Name: "thread.answer", Label: "Answer",
+	register(&OwnerCommand{Name: "thread.answer", Label: "Answer",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if len(t.Decisions) == 0 {
 				return "Nothing to answer"
@@ -511,7 +512,7 @@ func init() {
 	// V0.ask-cancel: the owner closes a question card without answering it.
 	// The agent hears it, so it is not left waiting; a run that waits in the
 	// tool call hears a deny.
-	register(&Action{Name: "thread.cancelAsk", Label: "Cancel question",
+	register(&OwnerCommand{Name: "thread.cancelAsk", Label: "Cancel question",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			for _, d := range t.Decisions {
 				if d.Kind == DecisionAsk {
@@ -548,7 +549,7 @@ func init() {
 			return res, nil
 		}})
 
-	register(&Action{Name: "thread.interrupt", Label: "Stop run", Key: "Escape",
+	register(&OwnerCommand{Name: "thread.interrupt", Label: "Stop run", Key: "Escape",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if !t.Running && t.Starting == nil {
 				return "No run is going"
@@ -559,7 +560,7 @@ func init() {
 			return Result{Effects: []Effect{{Kind: EffectInterrupt}}}, nil
 		}})
 
-	register(&Action{Name: "thread.retry", Label: "Retry", Key: "r",
+	register(&OwnerCommand{Name: "thread.retry", Label: "Retry", Key: "r",
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Failure == nil {
 				return "The last run did not fail"
@@ -577,7 +578,7 @@ func init() {
 
 	// V0.143: the agent process does not take what Fyr writes; end it and
 	// resume the session, delivering the unread messages again.
-	register(&Action{Name: "thread.restart", Label: "Restart agent",
+	register(&OwnerCommand{Name: "thread.restart", Label: "Restart agent",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if t.Unresponsive == nil {
 				return "The agent is responding"
@@ -589,7 +590,7 @@ func init() {
 			return Result{Effects: []Effect{{Kind: EffectRestart}}}, nil
 		}})
 
-	register(&Action{Name: KindChangeEnd, Label: "End this change",
+	register(&OwnerCommand{Name: KindChangeEnd, Label: "End this change",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			for i := range t.Changes {
 				if !t.Changes[i].Phase.Ended() {
@@ -600,7 +601,7 @@ func init() {
 		},
 		Apply: endChange})
 
-	register(&Action{Name: "thread.dismiss", Label: "Dismiss failure",
+	register(&OwnerCommand{Name: "thread.dismiss", Label: "Dismiss failure",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if t.Failure == nil {
 				return "No failure to dismiss"
@@ -619,7 +620,7 @@ func init() {
 	// thread does not run: a live run is stopped and the messages the agent
 	// has not read are withdrawn. Args{"now": true} is the bulk form, which
 	// leaves pinned and running threads alone.
-	register(&Action{Name: "thread.settle", Label: "Settle", Key: "e", Bulk: true,
+	register(&OwnerCommand{Name: "thread.settle", Label: "Settle", Key: "e", Bulk: true,
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Settle.At != nil {
 				return "Already settled"
@@ -657,7 +658,7 @@ func init() {
 
 	// V0.203: the explicit wait. The thread settles when its work is done
 	// (WorkDone). Off with a reason when there is nothing it could wait for.
-	register(&Action{Name: "thread.settleWhenDone", Label: "Settle when done",
+	register(&OwnerCommand{Name: "thread.settleWhenDone", Label: "Settle when done",
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Settle.At != nil {
 				return "Already settled"
@@ -680,7 +681,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.unsettle", Label: "Unsettle", Bulk: true,
+	register(&OwnerCommand{Name: "thread.unsettle", Label: "Unsettle", Bulk: true,
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if t.Settle.At == nil && !Settling(t) {
 				return "Not settled"
@@ -695,7 +696,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.settleWhenMerged", Label: "Settle when merged", Key: "m",
+	register(&OwnerCommand{Name: "thread.settleWhenMerged", Label: "Settle when merged", Key: "m",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if OpenMain(t) == nil {
 				return "No open PR"
@@ -711,7 +712,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.snooze", Label: "Snooze", Key: "s", Bulk: true,
+	register(&OwnerCommand{Name: "thread.snooze", Label: "Snooze", Key: "s", Bulk: true,
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Settle.At != nil {
 				return "Settled threads do not snooze"
@@ -731,7 +732,7 @@ func init() {
 
 	// V0.185: until work is done. Off with a reason when no work goes on or
 	// the thread needs the owner, so nothing is hidden silently.
-	register(&Action{Name: "thread.snoozeWhenDone", Label: "Snooze until work is done", Bulk: true,
+	register(&OwnerCommand{Name: "thread.snoozeWhenDone", Label: "Snooze until work is done", Bulk: true,
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.Settle.At != nil {
 				return "Settled threads do not snooze"
@@ -748,7 +749,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.unsnooze", Label: "Unsnooze", Bulk: true,
+	register(&OwnerCommand{Name: "thread.unsnooze", Label: "Unsnooze", Bulk: true,
 		Available: func(_ *Thread, v *View, now time.Time) string {
 			if until, _ := SnoozeOf(v); until == nil || !until.After(now) {
 				return "Not snoozed"
@@ -761,7 +762,7 @@ func init() {
 		}})
 
 	// V0.104: the owner pins a thread above every other; agents cannot.
-	register(&Action{Name: "thread.pin", Label: "Pin", Bulk: true,
+	register(&OwnerCommand{Name: "thread.pin", Label: "Pin", Bulk: true,
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.PinnedAt != nil {
 				return "Already pinned"
@@ -779,7 +780,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.unpin", Label: "Unpin", Bulk: true,
+	register(&OwnerCommand{Name: "thread.unpin", Label: "Unpin", Bulk: true,
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if t.PinnedAt == nil {
 				return "Not pinned"
@@ -792,7 +793,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.archive", Label: "Archive", Key: "#", Bulk: true,
+	register(&OwnerCommand{Name: "thread.archive", Label: "Archive", Key: "#", Bulk: true,
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if t.ArchivedAt != nil {
 				return "Already archived"
@@ -818,7 +819,7 @@ func init() {
 			return Result{Effects: []Effect{{Kind: EffectStop}}}, nil
 		}})
 
-	register(&Action{Name: "thread.unarchive", Label: "Unarchive", Bulk: true,
+	register(&OwnerCommand{Name: "thread.unarchive", Label: "Unarchive", Bulk: true,
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if t.ArchivedAt == nil {
 				return "Not archived"
@@ -845,7 +846,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.markSeen", Label: "Mark seen",
+	register(&OwnerCommand{Name: "thread.markSeen", Label: "Mark seen",
 		// SPEC 6.4: up to the activityAt the client showed, never past now.
 		Apply: func(_ *Thread, v *View, a Args, now time.Time) (Result, error) {
 			upTo := now
@@ -864,7 +865,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.markUnseen", Label: "Mark unseen", Key: "u", Bulk: true,
+	register(&OwnerCommand{Name: "thread.markUnseen", Label: "Mark unseen", Key: "u", Bulk: true,
 		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			if t.ActivityAt.IsZero() {
 				t.ActivityAt = now
@@ -873,7 +874,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.setProject", Label: "Move to project", Fields: map[string]Field{"projectId": FieldThreadProject},
+	register(&OwnerCommand{Name: "thread.setProject", Label: "Move to project", Fields: map[string]Field{"projectId": FieldThreadProject},
 		// SPEC 0.5 V0.23: the engine checks that the project exists.
 		// V0.30: "" unfiles the thread, still by hand, so matching leaves it.
 		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
@@ -884,7 +885,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.rename", Label: "Rename",
+	register(&OwnerCommand{Name: "thread.rename", Label: "Rename",
 		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			s := strings.TrimSpace(a.Str("title"))
 			if s == "" {
@@ -894,7 +895,7 @@ func init() {
 			return Result{}, nil
 		}})
 
-	register(&Action{Name: "thread.setView", Label: "Live view", Fields: map[string]Field{"on": FieldThreadView},
+	register(&OwnerCommand{Name: "thread.setView", Label: "Live view", Fields: map[string]Field{"on": FieldThreadView},
 		// SPEC 0.5 V0.37: the agent's prompt and tools change with the next
 		// process, so the host restarts an idle one.
 		Available: notArchived,
@@ -909,7 +910,7 @@ func init() {
 			return Result{Effects: []Effect{{Kind: EffectRefresh}}}, nil
 		}})
 
-	register(&Action{Name: "thread.handover", Label: "Hand over",
+	register(&OwnerCommand{Name: "thread.handover", Label: "Hand over",
 		// SPEC 0.5 V0.45, decision 0013: only the owner starts it; the host
 		// moves the context by the first rung that works.
 		Available: func(t *Thread, v *View, now time.Time) string {
@@ -954,7 +955,7 @@ func init() {
 			return Result{Effects: []Effect{e}}, nil
 		}})
 
-	register(&Action{Name: "thread.setModel", Label: "Change model",
+	register(&OwnerCommand{Name: "thread.setModel", Label: "Change model",
 		Available: notArchived,
 		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			m := a.Str("model")

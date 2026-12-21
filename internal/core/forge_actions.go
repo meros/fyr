@@ -82,7 +82,7 @@ func init() {
 			}
 			return map[string]any{}, nil
 		}
-		register(&Action{Name: id, Label: fx.Label,
+		register(&OwnerCommand{Name: id, Label: fx.Label,
 			Available: func(t *Thread, _ *View, _ time.Time) string {
 				first := ""
 				if c := t.PRChange(""); c != nil && c.PR != nil {
@@ -191,7 +191,7 @@ func syncBuiltins(c *Change) {
 
 // thread.dismissPR: the owner dismisses a closed or merged PR (V0.36, #32).
 func init() {
-	register(&Action{Name: "thread.dismissPR", Label: "Dismiss PR",
+	register(&OwnerCommand{Name: "thread.dismissPR", Label: "Dismiss PR",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			hasPR := false
 			for i := range t.Changes {

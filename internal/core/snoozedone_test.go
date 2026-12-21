@@ -201,7 +201,7 @@ func TestSnoozeDoneNeedsWorkGoing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			th, v := c.th, &View{SeenAt: ct0}
-			if got := Registry[snoozeDone].Available(&th, v, ct0); got != c.want {
+			if got := OwnerCommands[snoozeDone].Available(&th, v, ct0); got != c.want {
 				t.Fatalf("reason %q, want %q", got, c.want)
 			}
 			if _, _, _, err := Reduce(&th, v, Input{Source: FromOwner, Kind: snoozeDone}, ct0); err == nil {
@@ -220,10 +220,10 @@ func TestSnoozeDoneRemovesThePin(t *testing.T) {
 	if th.PinnedAt != nil {
 		t.Fatal("still pinned")
 	}
-	if Registry["thread.pin"].Available(th, v, ct0) == "" {
+	if OwnerCommands["thread.pin"].Available(th, v, ct0) == "" {
 		t.Fatal("a snoozed thread pins")
 	}
-	if Registry["thread.unsnooze"].Available(th, v, ct0) != "" {
+	if OwnerCommands["thread.unsnooze"].Available(th, v, ct0) != "" {
 		t.Fatal("it cannot be unsnoozed")
 	}
 }

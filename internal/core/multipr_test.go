@@ -98,7 +98,7 @@ func TestMultiPROwnerActions(t *testing.T) {
 
 	// Main PR (#22) has conflicts, but #11 is mergeable: pr.merge is available
 	// and can merge #11 explicitly while refusing #22.
-	merge := Registry[FyrMerge]
+	merge := OwnerCommands[FyrMerge]
 	if why := merge.Available(th, v, now.Add(2*time.Minute)); why != "" {
 		t.Fatalf("pr.merge should be available via #11, got %q", why)
 	}
@@ -114,7 +114,7 @@ func TestMultiPROwnerActions(t *testing.T) {
 	}
 
 	// Re-run failed can target #22 specifically.
-	rerun := Registry[FyrRerun]
+	rerun := OwnerCommands[FyrRerun]
 	effs, err = effectsOf(rerun.Apply(th, v, Args{"pr": u2}, now.Add(2*time.Minute)))
 	if err != nil || len(effs) != 1 || effs[0].Request.Args["pr"] != u2 {
 		t.Fatalf("rerun #22: effs=%+v err=%v", effs, err)
@@ -123,7 +123,7 @@ func TestMultiPROwnerActions(t *testing.T) {
 	// #22 merges while #11 stays open: dismissPR is available, dismisses #22,
 	// and promotes #11 to MainPR.
 	ChangePRObserved(th, PR{URL: u2, Repo: "acme/web", Number: 22, State: "MERGED", Checks: ChecksPass}, now.Add(3*time.Minute))
-	dismiss := Registry["thread.dismissPR"]
+	dismiss := OwnerCommands["thread.dismissPR"]
 	if why := dismiss.Available(th, v, now.Add(3*time.Minute)); why != "" {
 		t.Fatalf("dismissPR should be available for merged #22: %q", why)
 	}

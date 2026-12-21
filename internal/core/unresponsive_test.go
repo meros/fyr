@@ -28,7 +28,7 @@ func TestUnresponsiveAttention(t *testing.T) {
 func TestRestartActionAndReduce(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}
-	if why := Registry["thread.restart"].Available(th, nil, time.Now()); why == "" {
+	if why := OwnerCommands["thread.restart"].Available(th, nil, time.Now()); why == "" {
 		t.Fatal("restart available while responding")
 	}
 	now := time.Now()
@@ -36,7 +36,7 @@ func TestRestartActionAndReduce(t *testing.T) {
 	th.Unresponsive = &Unresponsive{Since: now, Reason: "x"}
 	th.Tasks = []Task{{ID: "b1", Status: TaskRunning}}
 	th.Outbox = []OutMsg{{ID: "m1", State: "sent", Text: "status?"}}
-	if why := Registry["thread.restart"].Available(th, nil, now); why != "" {
+	if why := OwnerCommands["thread.restart"].Available(th, nil, now); why != "" {
 		t.Fatalf("restart unavailable: %s", why)
 	}
 	Restarted(th, now)

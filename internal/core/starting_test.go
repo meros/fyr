@@ -11,7 +11,7 @@ func TestStartingMoves(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 	th := &Thread{ID: "t"}
-	if _, err := Registry["thread.create"].Apply(th, &View{}, Args{"text": "hi", "cwd": "/tmp"}, now); err != nil {
+	if _, err := OwnerCommands["thread.create"].Apply(th, &View{}, Args{"text": "hi", "cwd": "/tmp"}, now); err != nil {
 		t.Fatal(err)
 	}
 	if a := Compute(th, nil, now); a.State != Working || a.Section != WorkingSec || a.Reason != "Starting" {
@@ -27,7 +27,7 @@ func TestStartingMoves(t *testing.T) {
 	}
 
 	// A start that fails ends the start.
-	if _, err := Registry["thread.send"].Apply(th, &View{}, Args{"text": "again"}, now); err != nil {
+	if _, err := OwnerCommands["thread.send"].Apply(th, &View{}, Args{"text": "again"}, now); err != nil {
 		t.Fatal(err)
 	}
 	if th.Starting == nil {
@@ -70,22 +70,22 @@ func TestStopAndSettleWhileStarting(t *testing.T) {
 	now := time.Now()
 	th := &Thread{ID: "t", CreatedAt: now}
 	v := &View{User: Owner, Entity: "t"}
-	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": "hi", "cwd": "/tmp"}, now); err != nil {
+	if _, err := OwnerCommands["thread.create"].Apply(th, v, Args{"text": "hi", "cwd": "/tmp"}, now); err != nil {
 		t.Fatal(err)
 	}
 	if th.Starting == nil || th.Running {
 		t.Fatalf("expected Starting without Running: starting=%v running=%v", th.Starting, th.Running)
 	}
-	if r := Registry["thread.interrupt"].Available(th, v, now); r != "" {
+	if r := OwnerCommands["thread.interrupt"].Available(th, v, now); r != "" {
 		t.Fatalf("thread.interrupt unavailable while Starting: %q", r)
 	}
 	if vs := CheckThread(th, v, now, nil); len(vs) != 0 {
 		t.Fatalf("starting thread invariant violations: %+v", vs)
 	}
-	if _, err := Registry["thread.settle"].Apply(th, v, Args{"now": true}, now); err == nil {
+	if _, err := OwnerCommands["thread.settle"].Apply(th, v, Args{"now": true}, now); err == nil {
 		t.Fatal("bulk settle took a starting thread")
 	}
-	res, err := Registry["thread.settle"].Apply(th, v, nil, now)
+	res, err := OwnerCommands["thread.settle"].Apply(th, v, nil, now)
 	if err != nil {
 		t.Fatalf("settle while starting: %v", err)
 	}
