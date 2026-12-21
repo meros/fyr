@@ -30,14 +30,14 @@ public struct SignInCooldown {
 }
 
 // Window shows Fyr's page in a WKWebView (decision 0037). It loads the
-// origin it signed in on before; a 401 there (enforce mode, no session)
-// asks the owner socket for a one-time link, so a new session is minted only
-// when the old one is gone. Links to other origins open in the browser.
+// origin it signed in on before, with a session: Session makes one first when
+// the old one is gone. A 401 later asks the owner socket for a one-time link. Links to other origins open in the browser.
 public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
   public var notifier: Notifier?
   private var window: NSWindow?
   private var web: WKWebView!
   private var signingIn = false
+  private var checkingSession = false // the first page waits for Session
   private var signInGen = 0
   private var signInCancel: DispatchSemaphore?
   private var signInCooldown = SignInCooldown(gap: 30)
@@ -79,7 +79,7 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
     if window == nil {
       make(initialPath: path)
     } else if let path {
-      if signingIn || origin == nil {
+      if signingIn || checkingSession || origin == nil {
         pendingPath = path
       } else if let o = origin, let u = Self.resolveURL(path: path, origin: o) {
         web.load(URLRequest(url: u))
@@ -185,13 +185,40 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
     // Fallback reveal so the view is never stuck hidden if a load hangs.
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.revealWeb() }
     if let o = origin {
-      let target = initialPath.flatMap { Self.resolveURL(path: $0, origin: o) } ?? o
-      web.load(URLRequest(url: target))
+      loadSignedIn(o, path: initialPath)
     } else {
       pendingPath = initialPath
       signIn()
     }
   }
+
+  // loadSignedIn loads the first page once the window has a session that works
+  // (V0.app-session-at-start). Nothing shows meanwhile.
+  private func loadSignedIn(_ o: URL, path: String?) {
+    checkingSession = true
+    let store = web.configuration.websiteDataStore.httpCookieStore
+    let data = Agent.data
+    let finish: () -> Void = { [weak self] in
+      guard let self else { return }
+      self.checkingSession = false
+      let p = self.pendingPath ?? path // a notification opened a thread meanwhile
+      self.pendingPath = nil
+      self.web.load(URLRequest(url: p.flatMap { Self.resolveURL(path: $0, origin: o) } ?? o))
+    }
+    store.getAllCookies { jar in
+      let have = Session.held(in: jar, origin: o)?.value
+      DispatchQueue.global().async {
+        let new = Session.ensure(origin: o, have: have, agent: Self.sessionAgent) { try Owner.onceURL(data: data) }
+        DispatchQueue.main.async {
+          guard let new else { return finish() }
+          store.setCookie(new, completionHandler: finish)
+        }
+      }
+    }
+  }
+
+  // Names the device as the page's own user agent does: "The Fyr app on macOS".
+  static let sessionAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) FyrDesktop/mac"
 
   private func revealWeb() {
     if web?.isHidden == true { web.isHidden = false }

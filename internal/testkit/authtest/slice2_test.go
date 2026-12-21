@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/desktop"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
@@ -37,7 +38,7 @@ func status(t *testing.T, base string, r authtest.Request) *authtest.Response {
 func TestBrowserEnforceAndTheWayBack(t *testing.T) {
 	l := live(t)
 	if m, _ := l.Laptop.Mode("browser"); m != "observe" {
-		t.Fatalf("a fresh install must observe, got %q", m)
+		t.Fatalf("an install from before the stored modes must observe, got %q", m)
 	}
 	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state"}); r.Status != 200 {
 		t.Fatalf("observe, no cookie: %d (the old way in must keep working)", r.Status)
@@ -92,6 +93,71 @@ func TestBrowserEnforceAndTheWayBack(t *testing.T) {
 	out, _ := l.Laptop.Fyr("auth", "status")
 	if !strings.Contains(out, "browser  observe") {
 		t.Errorf("fyr auth status: %s", out)
+	}
+}
+
+// V0.app-session-at-start: a new install requires sign-in from its first start
+// on both ways in, and fyr open gets in. A restart changes nothing.
+func TestANewInstallRequiresSignInFromTheStart(t *testing.T) {
+	t.Parallel()
+	f, err := authtest.Start(authtest.Options{Name: "new"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Stop()
+	for _, when := range []string{"first start", "after a restart"} {
+		for _, way := range []string{"browser", "peer"} {
+			if m, err := f.Mode(way); m != "enforce" {
+				t.Fatalf("%s: %s is %q (%v)", when, way, m, err)
+			}
+		}
+		if r := status(t, f.URL(), authtest.Request{Path: "/api/front/state"}); r.Status != 401 {
+			t.Errorf("%s, no cookie: %d (want 401)", when, r.Status)
+		}
+		link, err := f.OwnerOnce()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := authtest.Redeem(f.URL(), link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := status(t, f.URL(), authtest.Request{Path: "/api/front/state", Cookie: c}); r.Status != 200 {
+			t.Errorf("%s, signed in by fyr open: %d", when, r.Status)
+		}
+		if when == "first start" {
+			if err := f.Restart(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+// V0.app-session-at-start: the desktop app signs itself in at start on an
+// install that observes, where no 401 ever told it to; a session that works is
+// kept, and a revoked one is replaced.
+func TestTheDesktopAppSignsInAtStartWhileObserving(t *testing.T) {
+	l := live(t)
+	app := desktop.Owner{Socket: l.Laptop.Sock(session.OwnerSocket)}
+	origin := strings.Replace(l.Laptop.URL(), "127.0.0.1", "fyr.localhost", 1)
+	ua := "Mozilla/5.0 (X11; Linux x86_64) FyrDesktop/linux"
+	c, err := app.Session(origin, "", ua)
+	if err != nil || c == "" {
+		t.Fatalf("no session at start: %q %v", c, err)
+	}
+	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/auth/state", Cookie: c}); r.Status != 200 || !strings.Contains(string(r.Body), `"you":"dev_`) || !strings.Contains(string(r.Body), "The Fyr app on Linux") {
+		t.Fatalf("the app's session: %d %.300s", r.Status, r.Body)
+	}
+	if again, err := app.Session(origin, c, ua); err != nil || again != "" {
+		t.Fatalf("a session that works was replaced: %q %v", again, err)
+	}
+	var st struct{ You string }
+	json.Unmarshal(status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/auth/state", Cookie: c}).Body, &st)
+	if out, err := l.Laptop.Fyr("device", "revoke", st.You); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if c2, err := app.Session(origin, c, ua); err != nil || c2 == "" || c2 == c {
+		t.Fatalf("after a revoke: %q %v", c2, err)
 	}
 }
 

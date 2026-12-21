@@ -208,6 +208,10 @@ func TestPeerEnforceRemovesTheOldListenersAndObserveRestoresThem(t *testing.T) {
 			time.Sleep(25 * time.Millisecond)
 		}
 	}
+	waitUp(false) // a new install enforces from the start (V0.app-session-at-start)
+	if out, err := a.Fyrd.Fyr("auth", "observe", "peer"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
 	waitUp(true) // observe: the old way works
 	if out, err := a.Fyrd.Fyr("auth", "enforce", "peer"); err != nil {
 		t.Fatalf("%v\n%s", err, out)

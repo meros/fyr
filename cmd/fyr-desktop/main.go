@@ -106,6 +106,7 @@ func main() {
 		Size:       the.prefs.Window,
 		Origin:     the.originNow,
 		SignedOut:  the.signedOut,
+		Session:    func(have, ua string) (string, error) { return the.owner.Session(the.originNow(), have, ua) },
 		LoadFailed: the.loadFailed,
 		External:   shellOpenURI,
 		Bridge:     the.bridge,

@@ -432,7 +432,7 @@ root systemctl enable fyr.service
 root systemctl restart fyr.service
 
 [ "$mode" = print ] && exit 0
-echo "started fyr.service; open http://127.0.0.1:7777 · log: journalctl -u fyr, $data/daemon.log"
+echo "started fyr.service; run $binlink open to open it signed in · log: journalctl -u fyr, $data/daemon.log"
 case ":$PATH:" in
   *":$(dirname "$binlink"):"*) ;;
   *) echo "the fyr command is $binlink: open a new login shell (~/.profile adds ~/.local/bin to PATH) or add it to PATH" ;;

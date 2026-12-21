@@ -30,6 +30,8 @@ type peerSide struct {
 	data string
 	key  *identity.Key
 	dial *peerlink.Dialer
+	// oldUses: who used the old host listeners (Settings → Hosts)
+	oldUses *front.OldUses
 }
 
 // tsStatus is tailscaled's status for the pairing.
@@ -113,7 +115,7 @@ func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Fron
 		d.Auth = st
 	}
 	if old != nil {
-		d.Old = old
+		d.Old, d.OldUses = old, p.oldUses
 	}
 	peerwire.Start(ctx, d)
 }
@@ -122,7 +124,7 @@ func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Fron
 type peerHost struct{ s *server.Server }
 
 func (h peerHost) Members(env *peer.Env) http.Handler { return h.s.LinkHandler(env) }
-func (h peerHost) SetOnWhois(f func())                { h.s.OnWhois = f }
+func (h peerHost) SetOnWhois(f func(*http.Request))   { h.s.OnWhois = f }
 
 // peerPort is the port of the peer listener, 0 while there is none.
 func (p *peerSide) peerPort() int {

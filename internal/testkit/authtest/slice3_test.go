@@ -195,9 +195,9 @@ func TestARevokedDeviceIsRefusedAtAnotherInstallThroughAThird(t *testing.T) {
 	call := func() int {
 		return peerCall(t, a, c, "/api/profiles", "v=1; kind=device; id="+devID+"; how=local")
 	}
-	if got := call(); got != 200 {
-		t.Fatalf("a's device at c before the revoke: %d", got)
-	}
+	// c serves it once the roster has carried the device to it (a new
+	// install enforces on its peer port, V0.app-session-at-start).
+	until(t, "c to serve a's device", func() bool { return call() == 200 })
 	if out, err := a.Fyrd.Fyr("device", "revoke", devID); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

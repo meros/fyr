@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"reflect"
 	"sort"
@@ -30,6 +31,9 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 	t.Helper()
 	call := func(method, path, body string, hdr map[string]string) (int, []byte) {
 		h := map[string]string{"Content-Type": "application/json"}
+		if method != "GET" { // a browser's call that changes things carries its Origin (a new install enforces)
+			h["Origin"] = n.Fyrd.URL()
+		}
 		for k, v := range hdr {
 			h[k] = v
 		}
@@ -67,11 +71,21 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 		}
 		return hs, online
 	}
+	// A host enforces from its first start (V0.app-session-at-start): the other host
+	// serves this device once the roster brought it there, so wait for that.
+	knownOn := func(hs []neutralHost) bool {
+		for _, h := range hs {
+			if code, _ := call("GET", "/api/h/"+h.ID+"/state", "", nil); code == http.StatusUnauthorized {
+				return false
+			}
+		}
+		return true
+	}
 	var hosts []neutralHost
 	var on map[string]bool
 	for end := time.Now().Add(40 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 		hosts, on = hostsNow()
-		if len(hosts) == 2 && on["a"] && on["b"] && hosts[0].ID != "" && hosts[1].ID != "" {
+		if len(hosts) == 2 && on["a"] && on["b"] && hosts[0].ID != "" && hosts[1].ID != "" && knownOn(hosts) {
 			break
 		}
 		if time.Now().After(end) {

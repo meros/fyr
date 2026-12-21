@@ -116,6 +116,9 @@ type Options struct {
 	// OnWhoisFallback hears each request that went over a whois link although the
 	// host has a peer link: it counts against the peer way's enforce.
 	OnWhoisFallback func()
+	// OldUses is who used this install's old host listeners (Settings → Hosts);
+	// nil for an install without a host.
+	OldUses *OldUses
 	// AuthTick is how often rule 3 looks at the modes; default 10 minutes.
 	AuthTick time.Duration
 	// ID is this install's key id (V0.124, decision 0026), in the merged

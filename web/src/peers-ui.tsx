@@ -6,7 +6,7 @@
 // hosts this one is paired with and how each came in, folded; Remove asks in the confirmation dialog.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
-import { candidateWarn, candidateWords, configNote, inviteFromUrl, inviteId, memberLink, needsInvite, others, pairAsks, typedInvite, viaWords, type InviteInfo, type PeerState } from "./peers.ts";
+import { candidateWarn, candidateWords, configNote, inviteFromUrl, inviteId, memberLink, needsInvite, oldLinkNote, others, pairAsks, typedInvite, viaWords, type InviteInfo, type PeerState } from "./peers.ts";
 import { Group, LoadError, Row, Skeleton, useSet } from "./settings/settings-rows.tsx";
 import { useAsk } from "./confirm-ui.tsx";
 import { removeHostAsk } from "./settings/settings-asks.ts";
@@ -32,6 +32,17 @@ export function usePeerState(api: Partial<PeersApi>, live: boolean): { s: PeerSt
   }, [live, !!api.peerState]);
   /* eslint-enable react-hooks/exhaustive-deps */
   return { s, err, reload: load };
+}
+
+/** V0.app-session-at-start: what still uses the old link, on the Hosts page of the desktop and the phone. */
+export function OldLinkNote({ s, now }: { s: PeerState | null; now: number }) {
+  const n = oldLinkNote(s, now);
+  if (!n) return null;
+  return (
+    <div class="note bad oldlink" role="status" data-testid="old-link">
+      <b>{n.title}.</b> {n.lines.join(" ")} {n.how}
+    </div>
+  );
 }
 
 export function PeersPanel({ api, st }: { api: PeersApi; st: { s: PeerState | null; err: string | null; reload(): void } }) {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -172,7 +173,7 @@ type oldListeners struct {
 	mu    sync.Mutex
 	open  func() *servers // starts them
 	srvs  *servers
-	onUse func()
+	onUse func(*http.Request)
 }
 
 // Set starts or stops the old listeners.
@@ -193,7 +194,7 @@ func (o *oldListeners) Set(enable bool) {
 }
 
 // SetOnUse hears each request the old listeners serve.
-func (o *oldListeners) SetOnUse(f func()) { o.onUse = f }
+func (o *oldListeners) SetOnUse(f func(*http.Request)) { o.onUse = f }
 
 // Close stops them at shutdown.
 func (o *oldListeners) Close(ctx context.Context) {

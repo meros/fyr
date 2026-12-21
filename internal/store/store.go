@@ -23,7 +23,11 @@ type Store struct {
 	// never be stored over its full record. Under slimMu, a leaf lock.
 	slimMu sync.Mutex
 	slim   map[string]bool
+	fresh  bool
 }
+
+// Fresh: this open made the database, so the install is new.
+func (s *Store) Fresh() bool { return s.fresh }
 
 // fixedRFC3339Nano is a fixed-width 30-character UTC timestamp layout whose
 // lexicographic order matches chronological order to the nanosecond, allowing
@@ -150,11 +154,16 @@ func openDSN(uri string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // one writer; concurrent reads use the WAL reader pool
+	var tables int
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master`).Scan(&tables); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("schema: %w", err)
+	}
 	if _, err := db.Exec(schema + usageSchema + overheadSchema + quotaSamplesSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	s := &Store{db: db, rdb: db}
+	s := &Store{db: db, rdb: db, fresh: tables == 0}
 	if err := s.migrate(time.Now()); err != nil { // V0.versioned-store
 		db.Close()
 		return nil, err

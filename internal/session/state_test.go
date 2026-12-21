@@ -15,7 +15,7 @@ import (
 func TestModesAreStored(t *testing.T) {
 	s, kv, c := newTest(t)
 	if s.Mode(WayBrowser) != ModeObserve || s.Mode(WayPeer) != ModeObserve {
-		t.Fatal("a fresh install observes")
+		t.Fatal("a store with no stored mode observes")
 	}
 	if err := s.SetMode(WayBrowser, ModeEnforce, "owner.sock"); err != nil {
 		t.Fatal(err)
@@ -426,5 +426,25 @@ func TestUnusedTailnetSessionsAreRemoved(t *testing.T) {
 	s2.Tick()
 	if n := len(s2.Devices()); n != 2 {
 		t.Fatalf("the tick left %d devices", n)
+	}
+}
+
+// V0.app-session-at-start: a new install enforces both ways from its first
+// start, across restarts; an install that has a stored mode keeps it.
+func TestANewInstallEnforcesFromTheStart(t *testing.T) {
+	s, kv, c := newTest(t)
+	s.NewInstall()
+	if s.Mode(WayBrowser) != ModeEnforce || s.Mode(WayPeer) != ModeEnforce {
+		t.Fatalf("%+v", s.Modes())
+	}
+	if s2, err := Open(kv, c.now); err != nil || s2.Mode(WayBrowser) != ModeEnforce || s2.Mode(WayPeer) != ModeEnforce {
+		t.Fatalf("after a restart: %v %+v", err, s2.Modes())
+	}
+	old, _, _ := newTest(t)
+	old.SetMode(WayBrowser, ModeEnforce, "owner.sock")
+	old.SetMode(WayBrowser, ModeObserve, "owner.sock")
+	old.NewInstall()
+	if old.Mode(WayBrowser) != ModeObserve || old.Mode(WayPeer) != ModeObserve {
+		t.Fatalf("a stored mode was changed: %+v", old.Modes())
 	}
 }

@@ -24,6 +24,20 @@ type fakeChromium struct {
 	cmds []cdp.Msg
 	out  io.WriteCloser // to the app
 	got  chan cdp.Msg
+
+	cookies string // the jar Network.getCookies answers, a JSON list
+}
+
+// saw: the app sent method.
+func (f *fakeChromium) saw(method string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.cmds {
+		if m.Method == method {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *fakeChromium) start(args []string) (*exec.Cmd, io.ReadCloser, io.WriteCloser, error) {
@@ -48,6 +62,10 @@ func (f *fakeChromium) start(args []string) (*exec.Cmd, io.ReadCloser, io.WriteC
 			switch m.Method {
 			case "Browser.getVersion":
 				res = `{"userAgent":"Mozilla/5.0 Chrome/157.0.0.0"}`
+			case "Network.getCookies":
+				if f.cookies != "" {
+					res = `{"cookies":` + f.cookies + `}`
+				}
 			case "Browser.getWindowForTarget":
 				res = `{"windowId":1,"bounds":{"left":10,"top":20,"width":1100,"height":750,"windowState":"normal"}}`
 			}

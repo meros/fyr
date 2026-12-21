@@ -20,6 +20,7 @@ import (
 // while the owner typed, and runs the web client's script faster.
 //
 // What WebKitGTK's view did, the window does here:
+//   - it has a session before its first page (session.go);
 //   - a main-frame 401 asks the owner socket for a one-time link and the
 //     signed-out page is not shown (Fetch at the response stage);
 //   - a main-frame load that fails tells the app, which shows the offline
@@ -72,7 +73,10 @@ type Chrome struct {
 	Origin func() string // Fyr's origin now, "" before the first sign-in
 	// SignedOut: a main-frame load answered 401. True means the app signs in
 	// again, so the signed-out page is not shown.
-	SignedOut  func() bool
+	SignedOut func() bool
+	// Session returns a new session cookie when have is none that works, "" when
+	// it is (V0.app-session-at-start); asked before the window's first page.
+	Session    func(have, ua string) (string, error)
 	LoadFailed func()                                                                // a main-frame load failed
 	External   func(url string)                                                      // open url in the default browser
 	Bridge     func(msg []byte) (any, error)                                         // a fyrPush message from the page
@@ -461,6 +465,10 @@ func (w *Chrome) setupMain(r *chromeRun, session, target string) {
 		{"resourceType": "Document", "requestStage": "Response"},
 	}}, nil)
 	c.call(session, "Runtime.runIfWaitingForDebugger", nil, nil)
+	w.mu.Lock()
+	next := w.want
+	w.mu.Unlock()
+	w.ensureSession(c, session, ua, next)
 	w.mu.Lock()
 	u := w.want
 	w.want = ""

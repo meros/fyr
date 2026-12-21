@@ -45,7 +45,7 @@ func (f *Front) peerAPI(mux muxer) {
 			f.signedOut(w, r, false, nil)
 			return
 		}
-		out := PeerState{Members: p.Members(), Candidates: p.Candidates(r.Context()), Ignored: p.IgnoredList(r.Context()), WhoisLinkUses: f.WhoisLinkUses()}
+		out := PeerState{Members: p.Members(), Candidates: p.Candidates(r.Context()), Ignored: p.IgnoredList(r.Context()), WhoisLinkUses: f.WhoisLinkUses(), OldLink: f.oldLink(r.Context())}
 		if f.opt.ConfigNote != nil {
 			out.ConfigChanged = f.opt.ConfigNote()
 		}
@@ -123,7 +123,9 @@ type PeerState struct {
 	Candidates    []peer.Candidate   `json:"candidates"`
 	Ignored       []peer.IgnoredView `json:"ignored"`
 	WhoisLinkUses int64              `json:"whoisLinkUses"`
-	ConfigChanged string             `json:"configChanged,omitempty"`
-	InviteUntil   *time.Time         `json:"inviteUntil,omitempty"`
-	SignedIn      bool               `json:"signedIn"`
+	// OldLink is what still needs the old link between installs; absent when nothing does.
+	OldLink       *OldLink   `json:"oldLink,omitempty"`
+	ConfigChanged string     `json:"configChanged,omitempty"`
+	InviteUntil   *time.Time `json:"inviteUntil,omitempty"`
+	SignedIn      bool       `json:"signedIn"`
 }

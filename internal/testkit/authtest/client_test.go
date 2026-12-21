@@ -85,14 +85,27 @@ func deviceStatements(t *testing.T, n *authtest.MeshNode) (c int) {
 }
 
 // signIn opens the phone's browser at an install with no cookie, and uses the
-// session it gets.
-func signIn(t *testing.T, s *authtest.Serve, agent string) string {
+// session it gets. A node the install has not approved waits (a new install
+// enforces, V0.app-session-at-start): the owner approves its code at n, as
+// from the shell.
+func signIn(t *testing.T, n *authtest.MeshNode, s *authtest.Serve, agent string) string {
 	t.Helper()
 	r := status(t, s.URL, authtest.Request{Path: "/api/front/state", Header: map[string]string{"User-Agent": agent}})
-	if r.Status != 200 || r.Session() == "" {
+	if r.Session() == "" || r.Status != 200 && r.Status != 401 {
 		t.Fatalf("the phone's sign-in: %d %s", r.Status, r.Body)
 	}
 	c := r.Session()
+	if r.Status == 401 {
+		st := status(t, s.URL, authtest.Request{Path: "/auth/status", Cookie: c})
+		var sb struct{ State, Code string }
+		json.Unmarshal(st.Body, &sb)
+		if sb.State != "waiting" || sb.Code == "" {
+			t.Fatalf("the phone waits without a code: %s", st.Body)
+		}
+		if out, err := n.Fyrd.Fyr("device", "approve", sb.Code); err != nil {
+			t.Fatalf("fyr device approve: %v %s", err, out)
+		}
+	}
 	if r := status(t, s.URL, authtest.Request{Path: "/api/front/state", Cookie: c}); r.Status != 200 {
 		t.Fatalf("the phone's session: %d", r.Status)
 	}
@@ -112,9 +125,9 @@ func TestSigningOutAPhoneEndsItOnEveryInstall(t *testing.T) {
 	until(t, "a to learn the owner's computer", func() bool { return len(stateOf(t, a).Devices) == 1 })
 
 	// Two browsers of one phone at a: one entry, and nothing new in the roster.
-	a1 := signIn(t, ph.Serve["a"], androidChrome)
+	a1 := signIn(t, a, ph.Serve["a"], androidChrome)
 	before := deviceStatements(t, a)
-	a2 := signIn(t, ph.Serve["a"], androidFirefox)
+	a2 := signIn(t, a, ph.Serve["a"], androidFirefox)
 	if a1 == a2 {
 		t.Fatal("the fixture needs two sessions")
 	}
@@ -129,7 +142,7 @@ func TestSigningOutAPhoneEndsItOnEveryInstall(t *testing.T) {
 	if ps := stateOf(t, b).phones(); len(ps) != 1 || strings.Join(ps[0].Hosts, ",") != "a" {
 		t.Fatalf("b lists the phone as %+v (want one entry, signed in on a)", ps)
 	}
-	b1 := signIn(t, ph.Serve["b"], androidChrome)
+	b1 := signIn(t, b, ph.Serve["b"], androidChrome)
 	if ps := stateOf(t, b).phones(); len(ps) != 1 || ps[0].Count != 1 {
 		t.Fatalf("b lists the phone as %+v", ps)
 	}
