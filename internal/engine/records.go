@@ -362,9 +362,13 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		}
 	}
 	var checks []check
+	var late []*core.Change
 	merged := map[string]bool{}
 	for _, ref := range t.Refs {
 		rec := e.records[ref.ID]
+		if rec != nil && core.LateFollows(t, rec) { // V0.local-repo-landed (3)
+			late = append(late, rec)
+		}
 		if ref.Ended || rec == nil || !rec.Phase.InFlight() || rec.Workspace == nil || rec.Workspace.Path == "" {
 			continue
 		}
@@ -397,6 +401,9 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 	// Without the folder's facts (a Refresh, the goal pass) the thread's
 	// folder is read only when a worktree is gone, once.
 	var cwdFacts *core.GitFacts
+	for _, rec := range late {
+		land(core.KindChangeObserved, core.ChangeObservedArgs{Before: rec, After: *rec})
+	}
 	for _, k := range checks {
 		gone, isMerged, known := git.End(k.path, k.branch, k.base, k.head)
 		if !known && folder == nil && k.repo != "" {

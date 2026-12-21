@@ -2,6 +2,7 @@ package gitwt
 
 import (
 	"context"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -53,30 +54,37 @@ func Facts(dir string) core.GitFacts {
 		return g
 	}
 	g.Path, _ = git("rev-parse", "--show-toplevel")
+	origin := false
 	if u, ok := git("remote", "get-url", "origin"); ok {
-		g.Repo = NormalizeRemote(u)
+		g.Repo, origin = NormalizeRemote(u), true
 	} else {
-		g.Repo = g.Path
+		// V0.local-repo-landed: a repo with no remote is named by its main
+		// checkout, the same in each of its worktrees (MakeWorktree names it
+		// so too), not by the worktree the run is in.
+		g.Repo = mainCheckout(git, g.Path)
 	}
 	g.Head, _ = git("rev-parse", "--short", "HEAD")
 	if d, ok := git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"); ok {
 		g.Default = strings.TrimPrefix(d, "origin/")
 	}
-	for _, b := range []string{"origin/HEAD", "origin/main", "origin/master"} {
+	for _, b := range baseCandidates(origin) {
 		if mb, ok := git("merge-base", b, "HEAD"); ok && mb != "" {
 			g.Base = b
 			if n, ok := git("rev-list", "--count", mb+"..HEAD"); ok {
 				g.Ahead, _ = strconv.Atoi(n)
 			}
 			g.BaseHead, _ = git("rev-parse", "--short", b)
+			if !origin {
+				g.Default = b // V0.local-repo-landed: its local main is the default branch
+			}
 			break
 		}
 	}
 	if n, ok := git("rev-list", "--count", "@{upstream}..HEAD"); ok {
 		g.Unpushed, _ = strconv.Atoi(n)
-	} else {
+	} else if origin {
 		g.Unpushed = g.Ahead // no upstream: nothing of the branch is pushed
-	}
+	} // V0.local-repo-landed: with no remote there is nowhere to push
 	if st, ok := git("status", "--porcelain"); ok && st != "" {
 		g.Dirty = len(strings.Split(st, "\n"))
 	}
@@ -117,8 +125,11 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	// place is level with its base, or behind it. Commits on it that are not
 	// on the base are work of its own still to land.
 	bases := []string{base}
-	if base == "" {
-		bases = []string{"origin/HEAD", "origin/main", "origin/master"}
+	if base == "" || base == "HEAD" {
+		// V0.local-repo-landed: a repo with no remote lands on its local
+		// main; "HEAD" is the base change_open stores there.
+		_, origin := git("remote", "get-url", "origin")
+		bases = baseCandidates(origin)
 	}
 	for _, b := range bases {
 		if !gone {
@@ -131,6 +142,25 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 		}
 	}
 	return gone, false, true
+}
+
+// baseCandidates are the bases a branch is read against: origin's default
+// branch, and in a repo with no remote its local main or master
+// (V0.local-repo-landed).
+func baseCandidates(origin bool) []string {
+	if origin {
+		return []string{"origin/HEAD", "origin/main", "origin/master"}
+	}
+	return []string{"main", "master"}
+}
+
+// mainCheckout is the main checkout of the repo whose checkout is at top:
+// the folder of its common .git directory, else top.
+func mainCheckout(git func(args ...string) (string, bool), top string) string {
+	if c, ok := git("rev-parse", "--path-format=absolute", "--git-common-dir"); ok && filepath.Base(c) == ".git" {
+		return filepath.Dir(c)
+	}
+	return top
 }
 
 // NormalizeRemote turns a git remote into host/owner/name: git@github.com:o/r.git
