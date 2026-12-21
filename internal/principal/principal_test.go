@@ -14,7 +14,7 @@ func TestHeaderRoundTrip(t *testing.T) {
 		{Kind: KindDevice, ID: "dev_ab-12", How: HowTailnet},
 		{Kind: KindLocal, ID: "owner", How: HowLocal},
 		{Kind: KindInstall, ID: "F7QK-2M9X-AB34-CD56", How: HowLink},
-		{Kind: KindDevice, ID: "legacy", How: HowLegacy, Front: "F7QK-2M9X-AB34-CD56"},
+		{Kind: KindDevice, ID: "anonymous", How: HowNone, Front: "F7QK-2M9X-AB34-CD56"},
 	} {
 		got, err := Parse(p.Header())
 		if err != nil || got != p {
@@ -35,6 +35,8 @@ func TestParseRefuses(t *testing.T) {
 		"v=1; kind=device; id=d; how=local; how=tailnet", "v=1; kind=device; id=d; how=local; id=e",
 		"v=1; kind=device; id=" + strings.Repeat("a", 65) + "; how=local",
 		"v=1; kind=device; id=d; how=local; x=1", "v=1;kind", "v=1; kind=device; id=d\r\nX: y; how=local",
+		// V0.observe-gone: the legacy principal is gone, and how=none is only Anonymous
+		"v=1; kind=device; id=legacy; how=legacy", "v=1; kind=device; id=dev_x; how=none", "v=1; kind=install; id=anonymous; how=none",
 	} {
 		if p, err := Parse(h); err == nil {
 			t.Errorf("%q was accepted as %+v", h, p)

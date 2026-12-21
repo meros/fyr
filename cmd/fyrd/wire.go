@@ -64,7 +64,6 @@ type wiring struct {
 	mcpSrv       *mcp.Server
 	mgr          *agent.Manager
 	n            int
-	old          *oldListeners
 	peerEnvPtr   atomic.Pointer[peer.Env]
 	pollGh       ghclient.Runner
 	pool         *slots.Pool

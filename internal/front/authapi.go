@@ -9,9 +9,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/principal"
-	"github.com/meros/fyr/internal/push"
 	"github.com/meros/fyr/internal/qr"
 	"github.com/meros/fyr/internal/session"
 )
@@ -222,13 +220,6 @@ func (f *Front) oneTimeLink(link func(string) string, how, name, by string, ttl 
 	return out
 }
 
-func (f *Front) legacyFronts() int64 {
-	if f.opt.LegacyFronts == nil {
-		return 0
-	}
-	return f.opt.LegacyFronts()
-}
-
 // authState is the view of Settings → Devices and `fyr auth status`.
 func (f *Front) authState() AuthState {
 	st := f.opt.Auth
@@ -236,7 +227,7 @@ func (f *Front) authState() AuthState {
 	if len(audit) > 20 {
 		audit = audit[len(audit)-20:]
 	}
-	return AuthState{Devices: st.List(), Blocked: st.Blocked(), Modes: st.Modes(), Audit: audit, LegacyFronts: f.legacyFronts(),
+	return AuthState{Devices: st.List(), Blocked: st.Blocked(), Audit: audit,
 		OwnerLogin: f.ownerLogin(), OwnerSource: f.ownerSource()}
 }
 
@@ -244,24 +235,22 @@ const notBlocked = "no such signed-out device"
 
 // AuthState is GET /api/front/auth/state (Settings → Sign-in): the clients
 // signed in on this install and the others, with the devices that wait; the
-// ones that were signed out and can be allowed again; the modes, the newest
-// audit lines and who the owner is; You is the client that asks, when it is
+// ones that were signed out and can be allowed again; the newest audit lines
+// and who the owner is; You is the client that asks, when it is
 // signed in.
 type AuthState struct {
 	Devices []session.DeviceView `json:"devices"`
 	// Blocked are the signed-out clients that can be allowed again.
-	Blocked      []session.BlockedView `json:"blocked"`
-	Modes        []session.ModeView    `json:"modes"`
-	Audit        []session.Audit       `json:"audit"`
-	LegacyFronts int64                 `json:"legacyFronts"`
-	OwnerLogin   string                `json:"ownerLogin"`
-	OwnerSource  string                `json:"ownerSource"`
-	You          string                `json:"you,omitempty"`
+	Blocked     []session.BlockedView `json:"blocked"`
+	Audit       []session.Audit       `json:"audit"`
+	OwnerLogin  string                `json:"ownerLogin"`
+	OwnerSource string                `json:"ownerSource"`
+	You         string                `json:"you,omitempty"`
 }
 
 // authAPI is Settings → Devices (desktop and phone): the browser's calls
-// that need a signed-in device. Trust-widening ones (approve, add, a mode)
-// need a session; reading in observe mode does not.
+// that need a signed-in device; trust-widening ones (approve, add) need one
+// that has lived a while.
 func (f *Front) authAPI(mux muxer) {
 	st := f.opt.Auth
 	if st == nil {
@@ -275,7 +264,7 @@ func (f *Front) authAPI(mux muxer) {
 		return p, ok
 	}
 	mux.HandleFunc("GET /api/front/auth/state", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := signedIn(r); !ok && st.Mode(session.WayBrowser) == session.ModeEnforce {
+		if _, ok := signedIn(r); !ok {
 			f.signedOut(w, r, false, nil)
 			return
 		}
@@ -370,19 +359,11 @@ func (f *Front) authAPI(mux muxer) {
 		api.WriteJSON(w, 200, f.oneTimeLink(func(tok string) string { return origin + "/auth/once#" + tok }, session.HowLink, nameOr(b.Name, "a new device"), p.ID, 10*time.Minute))
 	})
 	mux.HandleFunc("POST /api/front/auth/mode", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := need(w, r)
-		if !ok {
+		if _, ok := need(w, r); !ok {
 			return
 		}
-		var b struct{ Way, Mode string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		if err := st.SetMode(b.Way, b.Mode, "device:"+p.ID); err != nil {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, f.authState())
+		drain(r)
+		api.WriteJSON(w, http.StatusGone, map[string]any{"ok": false, "error": session.ErrNoModes.Error()})
 	})
 }
 
@@ -419,8 +400,8 @@ func (s *streams) close(device string) {
 }
 
 // watchAuth wires what a revoke ends beyond the session: the device's open
-// streams and its push subscriptions (decision 0030 3.4), and rule 3's
-// automatic enforce (every 10 minutes and once at the start).
+// streams and its push subscriptions (decision 0030 3.4), and drops the
+// tailnet sessions no request came back with (every 10 minutes and at the start).
 func (f *Front) watchAuth(ctx context.Context) {
 	st := f.opt.Auth
 	if st == nil {
@@ -438,16 +419,7 @@ func (f *Front) watchAuth(ctx context.Context) {
 	})
 	tick := func() {
 		defer f.authTicks.Add(1)
-		for _, way := range st.Tick() {
-			msg := "Fyr now asks every browser to sign in (" + way + " way in). Run `fyr auth observe` to go back."
-			if way == session.WayPeer {
-				msg = "Fyr now takes other installs only over their pinned links; the old host listeners are removed. Run `fyr auth observe peer` to go back."
-			}
-			log.Printf("auth: %s", msg)
-			if f.opt.Push != nil {
-				f.opt.Push.Notify(core.Owner, push.Payload{Title: "Fyr", Body: push.Plain(msg), State: "auth"})
-			}
-		}
+		st.DropUnused()
 	}
 	tick()
 	t := time.NewTicker(f.authEvery())

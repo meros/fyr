@@ -30,8 +30,6 @@ type peerSide struct {
 	data string
 	key  *identity.Key
 	dial *peerlink.Dialer
-	// oldUses: who used the old host listeners (Settings → Hosts)
-	oldUses *front.OldUses
 }
 
 // tsStatus is tailscaled's status for the pairing.
@@ -90,9 +88,9 @@ func (p *peerSide) ownerLogin() string {
 	return p.env.Roster.OwnerLogin()
 }
 
-// start runs the peer side (internal/peerwire). srv, fr and old are nil when
-// this install has none.
-func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Front, st *session.Store, old *oldListeners) {
+// start runs the peer side (internal/peerwire). srv and fr are nil when this
+// install has none.
+func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Front, st *session.Store) {
 	if p == nil {
 		return
 	}
@@ -114,9 +112,6 @@ func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Fron
 	if st != nil {
 		d.Auth = st
 	}
-	if old != nil {
-		d.Old, d.OldUses = old, p.oldUses
-	}
 	peerwire.Start(ctx, d)
 }
 
@@ -124,7 +119,6 @@ func (p *peerSide) start(ctx context.Context, srv *server.Server, fr *front.Fron
 type peerHost struct{ s *server.Server }
 
 func (h peerHost) Members(env *peer.Env) http.Handler { return h.s.LinkHandler(env) }
-func (h peerHost) SetOnWhois(f func(*http.Request))   { h.s.OnWhois = f }
 
 // peerPort is the port of the peer listener, 0 while there is none.
 func (p *peerSide) peerPort() int {
@@ -136,7 +130,7 @@ func (p *peerSide) peerPort() int {
 
 // ownerRoutes adds the roster's calls to the owner socket (internal/peerwire).
 func (p *peerSide) ownerRoutes(fr *front.Front) func(mux *http.ServeMux) {
-	return peerwire.OwnerRoutes(peerwire.Owner{Env: p.env, Key: p.key, Data: p.data, ConfigOwner: p.cfg.OwnerLogin, WhoisLinkUses: fr.WhoisLinkUses, ConfigNote: p.cfg.watch.Note,
+	return peerwire.OwnerRoutes(peerwire.Owner{Env: p.env, Key: p.key, Data: p.data, ConfigOwner: p.cfg.OwnerLogin, ConfigNote: p.cfg.watch.Note,
 		Restart: func() { syscall.Kill(os.Getpid(), syscall.SIGHUP) }})
 }
 

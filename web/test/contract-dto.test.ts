@@ -25,7 +25,7 @@ import { parsePlan } from "../src/handover.ts";
 import { argHint, browseCommands, matchCommands, pickText } from "../src/slash.ts";
 import { decodeChanges, decodeFilePatch, defaultMode, sinceLabel, sinceLine, sortFiles, statusMark, summaryLine } from "../src/changes.ts";
 import { buildQuotaCalib, decodeOverhead, decodeUsage, decodeUsageQuota, estimateQuotaShare, flattenQuotaAccounts, mergeOverhead, mergeUsage, overheadKinds } from "../src/usage.ts";
-import { autoNotice, blockedLine, deviceLine, devicesNeed, devicesSummary, modeLine, sessionLines, splitDevices } from "../src/devices.ts";
+import { blockedLine, deviceLine, devicesNeed, devicesSummary, sessionLines, splitDevices } from "../src/devices.ts";
 import { candidateWarn, candidateWords, configNote, memberLink, others, viaWords } from "../src/peers.ts";
 import type { Profile } from "../src/types.ts";
 
@@ -273,8 +273,6 @@ test("devices (auth state) and hosts (peer state)", () => {
     devicesNeed(s);
     for (const d of s.devices ?? []) deviceLine(d, NOW), sessionLines(d, NOW);
     for (const b of s.blocked ?? []) blockedLine(b, NOW);
-    for (const m of s.modes ?? []) modeLine(m, NOW);
-    autoNotice(s.audit ?? null, NOW);
   });
   survives("peerState", (raw) => {
     const s = decodePeerState(raw);

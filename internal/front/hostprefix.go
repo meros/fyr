@@ -125,7 +125,7 @@ func (f *Front) forwardTo(l *link, w http.ResponseWriter, r *http.Request) {
 		f.hostOffline(w, l)
 		return
 	}
-	l.proxy.ServeHTTP(w, r.WithContext(principal.With(r.Context(), principalOf(r))))
+	l.proxy.ServeHTTP(w, r.WithContext(principal.With(r.Context(), f.principalOf(r))))
 }
 
 // noHostID: the id names no host this front follows.
@@ -437,7 +437,7 @@ func (f *Front) presenceRoute2(w http.ResponseWriter, r *http.Request) {
 		delete(f.shown, b.Device)
 	}
 	f.mu.Unlock()
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	var calls []focusCall
 	if prev != "" && prevHost != nil && (prev != b.ThreadID || prevHost != l) {
 		calls = append(calls, focusCall{l: prevHost, id: prev, off: true, actor: actor, origin: origin})

@@ -55,7 +55,7 @@ interface HostUpdate {
 
 export interface HostLink {
   state: "up" | "connecting" | "down" | string;
-  via: "pipe" | "peer" | "whois" | string;
+  via: "pipe" | "peer" | string;
   /** a peer link that is up: which side opened it */
   opened?: "here" | "them" | string;
   since?: string;
@@ -83,7 +83,6 @@ export function linkWhy(l: Pick<HostLink, "error"> | undefined): string {
 /** "Link up, opened by it, since 14:20" / "Link down: no answer in time…" / "" for the pipe and for none. */
 export function linkLine(l: HostLink | undefined, now: number): string {
   if (!l || l.via === "pipe") return "";
-  if (l.via === "whois") return l.state === "up" ? "Old link (tailscaled's whois)" : `Old link down${l.error ? `: ${linkWhy(l)}` : ""}`;
   if (l.state === "up") {
     const who = l.opened === "them" ? "opened by it" : l.opened === "here" ? "opened from here" : "";
     const at = l.since ? dayTime(l.since, now) : "";

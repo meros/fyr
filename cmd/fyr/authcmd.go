@@ -1,9 +1,9 @@
 package main
 
 // fyr auth … and fyr device … (SPEC V0.157, decision 0030 3.8): the local
-// channel to the owner socket, which no mode gates. It is how the owner moves
-// a way in between observe and enforce, adds and approves a device, and
-// revokes one, from any shell, whatever state the browsers are in.
+// channel to the owner socket, which nothing gates. It is how the owner signs
+// in, adds and approves a device, and revokes one, from any shell, whatever
+// state the browsers are in. Sign-in is always required (V0.observe-gone).
 
 import (
 	"bytes"
@@ -62,7 +62,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 }
 
 var subcommandUsage = map[string]string{
-	"auth":       "status | observe [browser|peer] | enforce [browser|peer] | owner [LOGIN]",
+	"auth":       "status | owner [LOGIN]",
 	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | list",
 	"host":       "list | busy | remove ID | drive ID on|off",
 	"pair":       "[CODE [-addr host:port]]",
@@ -140,17 +140,11 @@ func authCommand(word string, args []string) error {
 		if cfg, _ := out["configOwner"].(string); cfg != "" && cfg != out["rosterOwner"] {
 			fmt.Printf("Note: config ownerLogin (%s) overrides the roster until you change or remove it.\n", cfg)
 		}
-	case "auth observe", "auth enforce":
-		way := "browser"
-		if len(more) > 0 {
-			way = more[0]
-		}
-		out, err := ownerCall(*data, "POST", "/auth/mode", map[string]string{"way": way, "mode": verb})
-		if err != nil {
-			return err
-		}
-		fmt.Printf("%s is now %s.\n", way, verb)
-		printStatus(out)
+	case "auth observe":
+		// V0.observe-gone: there is no mode to go back to; the owner socket is the way in.
+		return errors.New("observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`")
+	case "auth enforce":
+		fmt.Println("Fyr always asks for sign-in; there is nothing to switch on.")
 	case "device add":
 		out, err := ownerCall(*data, "POST", "/device/add", map[string]string{"name": *name})
 		if err != nil {
@@ -217,9 +211,6 @@ func authCommand(word string, args []string) error {
 				continue
 			}
 			fmt.Printf("not paired: %-40v %v\n", c["name"], map[string]string{"tagged": "tagged: pair it with an invite (fyr pair)", "other-user": "another tailnet user's", "shared": "shared in from another tailnet", "expired": "its key has expired", "waiting": "the same user's: pairs by itself once its Serve and peer port are up"}[fmt.Sprint(c["kind"])])
-		}
-		if n, ok := out["whoisLinkUses"].(float64); ok && n > 0 {
-			fmt.Printf("%d requests went over a whois link although a peer link exists.\n", int(n))
 		}
 		if c, _ := out["configChanged"].(string); c != "" { // V0.180
 			fmt.Println(formatConfigChanged(c, runtime.GOOS))
@@ -326,28 +317,11 @@ func printStatus(out map[string]any) {
 }
 
 func writeStatus(w io.Writer, out map[string]any) {
-	modes, _ := out["modes"].([]any)
-	for _, x := range modes {
-		m, _ := x.(map[string]any)
-		verb := "would refuse"
-		if mode, _ := m["mode"].(string); mode == "enforce" {
-			verb = "refused"
-		}
-		line := fmt.Sprintf("%-8v %-8v %s %v since %s", m["way"], m["mode"], verb, m["refused"], formatTimestamp(m["since"]))
-		if ready, _ := m["ready"].(bool); ready {
-			line += "; ready: it enforces itself at the next check"
-		} else if why, _ := m["why"].(string); why != "" && m["mode"] == "observe" {
-			line += "; not ready: " + why
-		}
-		fmt.Fprintln(w, line)
-	}
+	fmt.Fprintf(w, "%-8s always required (fyr open signs in this machine)\n", "sign-in")
 	if owner, _ := out["ownerLogin"].(string); owner != "" {
 		fmt.Fprintf(w, "%-8s %s (%v)\n", "owner", owner, out["ownerSource"])
 	} else {
 		fmt.Fprintf(w, "%-8s not set (Tailscale Serve sign-in is off; loopback and LAN work without one)\n", "owner")
-	}
-	if n, ok := out["legacyFronts"].(float64); ok && n > 0 {
-		fmt.Fprintf(w, "%d requests from a front without Fyr-Actor were served (an older install).\n", int(n))
 	}
 }
 

@@ -10,9 +10,7 @@ import (
 	"errors"
 	"github.com/meros/fyr/internal/machine"
 	"io"
-	"log"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -21,7 +19,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/agent"
@@ -49,13 +46,9 @@ import (
 )
 
 type Server struct {
-	legacyFronts legacyCounter // LegacyFronts and throttled warning timestamp
-	Engine       *engine.Engine
-	MCP          http.Handler // agents' MCP endpoint; optional
-	BuildID      string
-	// OnWhois hears each request served on the whois listener (the old link), which
-	// the peer way in's enforce mode removes (decision 0030 slice 5).
-	OnWhois func(r *http.Request)
+	Engine  *engine.Engine
+	MCP     http.Handler // agents' MCP endpoint; optional
+	BuildID string
 	// ID is this install's key id (V0.124, decision 0026), in the state.
 	ID   string
 	Host string // host name shown in the rail; default os.Hostname
@@ -155,10 +148,10 @@ func (s *Server) ownerLogin() string {
 	return ""
 }
 
-// Handler is the host's loopback listener, behind the browser guard (V0.14).
-// Fyr-Actor and Fyr-Origin mean nothing here: only the pipe and the peer
-// listeners, where the channel proved which install speaks, read them
-// (decision 0030 3.3).
+// Handler is the host protocol and /mcp behind the loopback guard (V0.14). fyrd
+// mounts only its /mcp (wire_listen.go): fronts reach a host over the pipe or
+// the peer port, where the channel proved which install speaks (0030 Amendment
+// 2). Fyr-Actor and Fyr-Origin mean nothing here.
 func (s *Server) Handler() http.Handler {
 	inner := httpguard.Gzip(withDeadline(s.routes(true)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -172,25 +165,7 @@ func (s *Server) Handler() http.Handler {
 // missing or malformed one is 401, never a default). No /mcp: agents use the
 // main port.
 func (s *Server) PipeHandler() http.Handler {
-	return withActor(actorPipe, s.ID, nil, httpguard.Gzip(withDeadline(s.routes(false))))
-}
-
-// PeerHandler serves the host protocol on a tailnet listener (V0.51): the
-// same routes as Handler without /mcp, guarded by the peer's Tailscale
-// identity and refusing a browser's Origin and a foreign Host (decision 0030
-// slice 1). A front of an older build sends no Fyr-Actor and is still served,
-// as a legacy front, and counted (LegacyFronts).
-func (s *Server) PeerHandler(peers PeerAuth) http.Handler {
-	inner := withActor(actorPeer, "", &s.legacyFronts, httpguard.Gzip(withDeadline(s.routes(false))))
-	marked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.OnWhois != nil { // a request over the old link: what the peer way's enforce will refuse
-			s.OnWhois(r)
-		}
-		inner.ServeHTTP(w, r)
-	})
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		PeerGuard(s.ownerLogin(), peers, marked).ServeHTTP(w, r)
-	})
+	return withActor(actorPipe, s.ID, httpguard.Gzip(withDeadline(s.routes(false))))
 }
 
 // PeerGate is what the host asks of the roster on the peer port (decision 0030
@@ -204,14 +179,9 @@ type PeerGate interface {
 	MayDrive(install string) bool
 	// DeviceKnown: a member signed this device in (a roster device-add).
 	DeviceKnown(id string) bool
-	// Enforcing: the peer way in is in enforce mode (decision 0030 5.1): a device
-	// the roster does not know, and the legacy principal, are refused.
-	Enforcing() bool
 	// Track registers a request so that removing the install closes it (a stream is
 	// one long request); done unregisters it.
 	Track(install string, cancel context.CancelFunc) (done func())
-	// Served counts a request served over the link (a success of the pinned way).
-	Served()
 }
 
 // LinkHandler serves the host protocol on the peer port (V0.158): the channel
@@ -220,7 +190,7 @@ type PeerGate interface {
 // refused (401) whichever front forwards it; a call that changes things from an
 // install the owner switched off here is refused (403). No /mcp.
 func (s *Server) LinkHandler(g PeerGate) http.Handler {
-	inner := withActor(actorLink, "", nil, httpguard.Gzip(withDeadline(s.routes(false))))
+	inner := withActor(actorLink, "", httpguard.Gzip(withDeadline(s.routes(false))))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, ok := g.Member(r)
 		if !ok {
@@ -236,7 +206,6 @@ func (s *Server) LinkHandler(g PeerGate) http.Handler {
 		ctx, cancel := context.WithCancel(r.Context())
 		defer g.Track(id, cancel)()
 		defer cancel()
-		g.Served()
 		inner.ServeHTTP(w, r.WithContext(context.WithValue(ctx, linkKey{}, linkInfo{id, g})))
 	})
 }
@@ -335,92 +304,12 @@ func (s *Server) routes(mcp bool) http.Handler {
 	return mux
 }
 
-// PeerAuth names the Tailscale login that owns the peer at a remote address
-// (tailscaled whois; V0.51).
-type PeerAuth interface {
-	Login(ctx context.Context, remoteAddr string) (string, error)
-}
-
-// PeerGuard guards a host's tailnet listener (SPEC 0.5 V0.51): a front on
-// another machine is served only when its connection's Tailscale identity is
-// the owner's login. Headers are not trusted there: no Tailscale Serve sits in
-// front of this listener. POSTs still need X-Fyr. Decision 0030 slice 1: a
-// request with an Origin header is a browser's (a front sends none), and one
-// whose Host is not an address or a name of this node is a rebinding page's;
-// both get nothing, before the whois is asked.
-func PeerGuard(owner string, peers PeerAuth, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") != "" {
-			http.Error(w, "this Fyr host serves fronts, not browsers", http.StatusForbidden)
-			return
-		}
-		if !peerHostOK(r, peers) {
-			http.Error(w, "this Fyr host answers only to its own address", http.StatusForbidden)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		login, err := peers.Login(ctx, r.RemoteAddr)
-		cancel()
-		if err != nil || owner == "" || login != owner {
-			http.Error(w, "this Fyr host serves only its owner's devices", http.StatusForbidden)
-			return
-		}
-		if r.Method == http.MethodPost && r.URL.Path != "/mcp" && r.Header.Get("X-Fyr") != "1" {
-			http.Error(w, "missing X-Fyr header", http.StatusForbidden)
-			return
-		}
-		r.Header.Del("Tailscale-User-Login")
-		next.ServeHTTP(w, r)
-	})
-}
-
-// PeerNames is implemented by a PeerAuth that knows this node's own MagicDNS
-// names (tailnet.Peers does), which a front may use as the host.
-type PeerNames interface {
-	Names(ctx context.Context) []string
-}
-
-// peerHostOK: the Host is an IP literal, a ts.net name, or one of this node's
-// own names. A rebinding page's Host is its own domain.
-func peerHostOK(r *http.Request, peers PeerAuth) bool {
-	host := r.Host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	host = strings.Trim(strings.ToLower(strings.TrimSuffix(host, ".")), "[]")
-	if net.ParseIP(host) != nil || httpguard.TailnetHost(host) {
-		return true
-	}
-	if pn, ok := peers.(PeerNames); ok {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
-		for _, n := range pn.Names(ctx) {
-			if strings.EqualFold(n, host) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 type actorMode int
 
 const (
 	actorPipe actorMode = iota // required
-	actorPeer                  // optional: an older front sends none
 	actorLink                  // required, and the install is the key the link proved
 )
-
-type legacyCounter struct {
-	count  atomic.Int64
-	logged atomic.Int64 // unix seconds of the last log line
-}
-
-// LegacyFronts counts the requests this host served without a Fyr-Actor from
-// a front of an older build (decision 0030 slice 1: still served, and
-// counted; `fyr auth status` shows it from slice 2). V0.183: the host's
-// count, which fyrd gives its front, not a package global.
-func (s *Server) LegacyFronts() int64 { return s.legacyFronts.count.Load() }
 
 var originRe = regexp.MustCompile(`^https?://[A-Za-z0-9.\-]+(:[0-9]+)?$|^https?://\[[0-9A-Fa-f:.]+\](:[0-9]+)?$`)
 
@@ -430,8 +319,9 @@ var prefixRe = regexp.MustCompile(`^/api/h/[A-Za-z0-9_.~-]+$`)
 // withActor reads Fyr-Actor, Fyr-Origin and Fyr-Prefix into the request's context. It is
 // only used on the pipe and the peer listener, where the channel says which
 // install speaks. self is this install's id, which names the front on the
-// pipe; legacy counts the fronts served without one (actorPeer; nil: none).
-func withActor(mode actorMode, self string, legacy *legacyCounter, next http.Handler) http.Handler {
+// pipe. A missing or malformed header is 401, never a default, and the
+// anonymous principal may only read a preview (0030 Amendment 2).
+func withActor(mode actorMode, self string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var p principal.Principal
 		if h := r.Header.Get(principal.Header); h != "" {
@@ -440,19 +330,13 @@ func withActor(mode actorMode, self string, legacy *legacyCounter, next http.Han
 				api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "malformed " + principal.Header})
 				return
 			}
-		} else if mode == actorPipe || mode == actorLink {
+		} else {
 			api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "missing " + principal.Header})
 			return
-		} else {
-			p = principal.Principal{Kind: principal.KindInstall, ID: "legacy", How: principal.HowLegacy}
-			if legacy != nil {
-				legacy.count.Add(1)
-				now := time.Now().Unix()
-				prev := legacy.logged.Load()
-				if now-prev > 600 && legacy.logged.CompareAndSwap(prev, now) {
-					log.Printf("auth (observe): a front without %s was served (%s %s); update that install", principal.Header, r.Method, r.URL.Path)
-				}
-			}
+		}
+		if p.IsAnonymous() && !previewRead(r) {
+			api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "this device is not signed in", "signedOut": true})
+			return
 		}
 		if mode == actorPipe {
 			p.Front = self
@@ -471,7 +355,7 @@ func withActor(mode actorMode, self string, legacy *legacyCounter, next http.Han
 				case li.gate.DeviceRevoked(p.ID):
 					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "that device was revoked"})
 					return
-				case li.gate.Enforcing() && !previewRead(r) && (p.How == principal.HowLegacy || !li.gate.DeviceKnown(p.ID)):
+				case !previewRead(r) && !li.gate.DeviceKnown(p.ID): // a preview's 80-bit id is its key (V0.preview-link-gate)
 					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "no member signed that device in"})
 					return
 				}

@@ -61,7 +61,7 @@ func TestCommandEventNamesTheDevice(t *testing.T) {
 	l := live(t)
 	body := `{"commandId":"audit-1","action":"thread.create","args":{"cwd":"` + t.TempDir() + `","text":"audit"}}`
 	r, err := authtest.Do(l.Laptop.URL(), authtest.Request{Method: "POST", Path: "/api/h/" + l.ID + "/command", Cookie: l.Local,
-		Header: map[string]string{"Content-Type": "application/json"}, Body: strings.NewReader(body)})
+		Header: map[string]string{"Content-Type": "application/json", "Origin": l.Laptop.URL()}, Body: strings.NewReader(body)})
 	if err != nil || r.Status != 200 {
 		t.Fatalf("create: %v %d %s", err, r.Status, r.Body)
 	}
@@ -92,38 +92,13 @@ func TestCommandEventNamesTheDevice(t *testing.T) {
 	t.Fatalf("no command event for the audit command in %s", ev.Body)
 }
 
-// Migration, slice 1 (see TestMigrationKeepsTheOwnerSignedIn): a new front
-// keeps following a host of an older build, which ignores Fyr-Actor.
-func TestNewFrontFollowsAnOlderHost(t *testing.T) {
+// V0.observe-gone: a browser with no session gets nothing; the front sends no
+// call of it to a host (the legacy principal is gone).
+func TestNoSessionIsRefusedAtTheFront(t *testing.T) {
 	l := live(t)
-	l.Rec.SetStripActor(true)
-	r, err := l.Laptop.Get(l.Laptop.HostPath(l.Local, "server", "/profiles"), l.Local)
-	if err != nil || r.Status != 200 {
-		t.Fatalf("a call through the front to an older host: %v %d %s", err, r.Status, r.Body)
-	}
-	if hosts, err := l.WaitHostsOnline(l.Local, 10*time.Second, "server"); err != nil || !hosts["server"] {
-		t.Errorf("the older host is not followed: %v %v", hosts, err)
-	}
-}
-
-// Observe mode: a browser with no session is still served, and named on the
-// hop as the legacy principal (counted, refused by a later slice's enforce).
-func TestNoSessionIsTheLegacyPrincipalOnTheHop(t *testing.T) {
-	l := live(t)
-	if _, err := l.WaitHostsOnline(l.Local, 15*time.Second, "server"); err != nil {
-		t.Fatal(err)
-	}
-	mark := l.Rec.Mark()
-	if _, err := l.Laptop.Get(l.Laptop.HostPath("", "server", "/commands"), ""); err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range l.Rec.Since(mark) {
-		if strings.Contains(s.Path, "/api/commands") {
-			if got := s.Header.Get("Fyr-Actor"); !strings.Contains(got, "kind=device; id=legacy; how=legacy") {
-				t.Fatalf("the host was told %q", got)
-			}
-			return
+	for _, path := range []string{"/api/h/" + l.ID + "/commands", "/api/front/state"} {
+		if r, err := l.Laptop.Get(path, ""); err != nil || r.Status != 401 {
+			t.Errorf("%s with no session: %v %d (want 401)", path, err, r.Status)
 		}
 	}
-	t.Fatalf("the call never reached the host: %v", l.Rec.Since(mark))
 }

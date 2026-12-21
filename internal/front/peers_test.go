@@ -52,7 +52,7 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 	dial := &peerlink.Dialer{Key: frontKey}
 	f.UsePeerLink(hostKey.ID(), "server", PeerEndpoint{ID: hostKey.ID(), Addr: ln.Addr().String(), Dial: dial})
 	f.UsePeerLink(cKey.ID(), "paired", PeerEndpoint{ID: cKey.ID(), Addr: cln.Addr().String(), Dial: dial})
-	old.Close() // the old listener is gone (enforce, or a build without it)
+	old.Close() // the old listener is gone (V0.observe-gone)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go f.Run(ctx)
@@ -74,12 +74,6 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 		if h["online"] != true || link["via"] != "peer" || link["state"] != "up" {
 			t.Errorf("host %v: online %v, link %v (want up, via peer)", h["name"], h["online"], link)
 		}
-	}
-	if n := f.WhoisLinkUses(); n != 0 {
-		t.Errorf("the whois link was used %d times", n)
-	}
-	if ok, why := f.AllOnPeerLink(); !ok {
-		t.Errorf("not all on the peer link: %s", why)
 	}
 }
 

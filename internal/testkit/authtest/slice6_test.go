@@ -276,8 +276,8 @@ func TestNoPlainHTTPOffLoopback(t *testing.T) {
 var tlsLine = regexp.MustCompile(`tls: serving the front at https://([^ ]+)`)
 
 // 3.5: a phone with no Tailscale and the owner's certificate: `tls: {cert, key}` serves
-// the front over HTTPS on the LAN; nothing is trusted but a session (not the observe
-// mode, not loopback-ness, not a Tailscale header); the QR/link from `fyr device add` is
+// the front over HTTPS on the LAN; nothing is trusted but a session (not
+// loopback-ness, not a Tailscale header); the QR/link from `fyr device add` is
 // on that HTTPS address and signs the device in.
 func TestAPhoneWithTheOwnersCertificateSignsInByQR(t *testing.T) {
 	t.Parallel()
@@ -326,7 +326,7 @@ func TestAPhoneWithTheOwnersCertificateSignsInByQR(t *testing.T) {
 		return resp.StatusCode
 	}
 	if s := get("/api/front/state", nil, ""); s != 401 {
-		t.Errorf("no session over the LAN: %d, want 401 (the observe mode never serves this way)", s)
+		t.Errorf("no session over the LAN: %d, want 401", s)
 	}
 	if s := get("/api/front/state", map[string]string{"Tailscale-User-Login": "owner@example.com"}, ""); s != 400 {
 		t.Errorf("a Tailscale header over the LAN: %d, want 400", s)

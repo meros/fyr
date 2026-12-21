@@ -9,7 +9,7 @@ import (
 
 func phone(t *testing.T, s *Store, c *clock, agent string) (string, *Device) {
 	t.Helper()
-	sess, d, res := s.EnrolTailnet("nPHONE", "phone.ts.net", agent, false)
+	sess, d, res := s.EnrolTailnet("nPHONE", "phone.ts.net", agent)
 	if res != EnrolSession {
 		t.Fatalf("enrol: %v", res)
 	}
@@ -76,7 +76,7 @@ func TestAllowASignedOutClientAgain(t *testing.T) {
 		t.Error("allowed a client that is not blocked")
 	}
 	s.Revoke(d.Client(), "owner.sock")
-	if _, _, res := s.EnrolTailnet("nPHONE", "phone.ts.net", "Chrome", true); res != EnrolRefused {
+	if _, _, res := s.EnrolTailnet("nPHONE", "phone.ts.net", "Chrome"); res != EnrolRefused {
 		t.Fatalf("after the sign-out: %v", res)
 	}
 	var told ClientRef
@@ -84,7 +84,7 @@ func TestAllowASignedOutClientAgain(t *testing.T) {
 	if c, ok := s.Allow(d.Client(), "owner.sock"); !ok || c.Name != "phone" || told.ID != d.Client() {
 		t.Fatalf("allow: %+v %v, told %+v", c, ok, told)
 	}
-	if _, _, res := s.EnrolTailnet("nPHONE", "phone.ts.net", "Chrome", true); res != EnrolSession {
+	if _, _, res := s.EnrolTailnet("nPHONE", "phone.ts.net", "Chrome"); res != EnrolSession {
 		t.Errorf("after the allow: %v", res)
 	}
 	if _, ok := s.Lookup(old); ok {

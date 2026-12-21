@@ -37,8 +37,14 @@ func main() {
 		defer sv.Close()
 		tablets = append(tablets, sv.URL)
 	}
+	// The phone comes back once with the session the tailnet gave it: that
+	// approves its node, so a browser of it with no cookie signs in.
+	if r, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/front/state", Cookie: l.Tailnet}); err != nil || r.Status != 200 {
+		fmt.Fprintln(os.Stderr, "authstack: the phone's session:", err)
+		os.Exit(1)
+	}
 	json.NewEncoder(os.Stdout).Encode(map[string]any{
-		"ownerSock":  l.Laptop.Sock(session.OwnerSocket), // the owner socket: the e2e adds, approves and switches through it
+		"ownerSock":  l.Laptop.Sock(session.OwnerSocket), // the owner socket: the e2e adds and approves through it
 		"tablets":    tablets,                            // owner nodes the install has not seen
 		"serve":      l.Phones.URL,                       // the phone's path: Serve in front of serve.sock
 		"loopback":   l.Laptop.URL(),                     // the laptop's loopback port

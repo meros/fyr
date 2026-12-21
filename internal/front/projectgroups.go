@@ -265,7 +265,7 @@ func (f *Front) catchUpGroupsLocked(l *link) {
 // projectGroupSaveCommand runs front.projectGroupSave {id?, name, quiet?,
 // priority?, agentSettle?, toolApproval?, strictProviders?}.
 func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		f.mu.Lock()
 		merged := f.mergedGroupsLocked(time.Now())
@@ -392,7 +392,7 @@ func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, r *http.Request, 
 // tombstone (preserving the group's last live fields for offline materialization)
 // and pushes it to every online host; offline hosts catch up on reconnect.
 func (f *Front) projectGroupDeleteCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		id, _ := args["id"].(string)
 		id = strings.TrimSpace(id)

@@ -77,7 +77,7 @@ func (f *Front) postHostJSON(ctx context.Context, l *link, actor principal.Princ
 // threadHandoverCommand runs front.threadHandover {fromHost, threadId, toHost,
 // profile, model?, effort?, cwd?, projectId?, useWorktree?}.
 func (f *Front) threadHandoverCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
-	actor, origin := principalOf(r), originOf(r)
+	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {
 		strArg := func(k string) string { s, _ := args[k].(string); return strings.TrimSpace(s) }
 		fromHost := strArg("fromHost")

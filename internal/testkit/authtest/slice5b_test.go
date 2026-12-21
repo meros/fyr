@@ -60,9 +60,6 @@ func TestAnACLThatBlocksOneDirectionStillGivesBothFrontsTheirHost(t *testing.T) 
 	if r, err := b.Fyrd.Get(b.Fyrd.HostPath(cb, "a", "/commands"), cb); err != nil || r.Status == 502 || r.Status == 503 {
 		t.Errorf("b's front to a: %v %v", err, r)
 	}
-	if r, _ := a.Fyrd.Roster(); r.WhoisLinkUses != 0 {
-		t.Errorf("the whois link was used %d times", r.WhoisLinkUses)
-	}
 }
 
 // Both directions blocked while no link is up: each shows the other down with the

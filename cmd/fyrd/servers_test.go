@@ -54,34 +54,3 @@ func TestV182ServersReportAServerThatStops(t *testing.T) {
 		t.Fatal("no error")
 	}
 }
-
-func TestV182OldListenersFollowTheMode(t *testing.T) {
-	var addr string
-	opened := 0
-	o := &oldListeners{}
-	o.open = func() *servers {
-		opened++
-		s := &servers{}
-		l := listen(t)
-		addr = l.Addr().String()
-		s.serve(l, hello)
-		return s
-	}
-	o.Set(true)
-	o.Set(true) // already open: not again
-	if opened != 1 {
-		t.Fatalf("opened %d times", opened)
-	}
-	if b, err := get(addr); err != nil || b != "hi" {
-		t.Fatalf("%q %v", b, err)
-	}
-	o.Set(false)
-	if _, err := get(addr); err == nil {
-		t.Fatal("enforce left the old listener open")
-	}
-	o.Set(true)
-	if opened != 2 {
-		t.Fatalf("observe did not bring them back (%d)", opened)
-	}
-	o.Close(context.Background())
-}

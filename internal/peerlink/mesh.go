@@ -661,8 +661,7 @@ func (m *Mesh) Close(id string) {
 
 // Transport sends requests to the peer over its link. With wait > 0 a request
 // waits that long for a link to come up (a link opened from the other side); with
-// 0 it fails at once with the link's last reason, so a caller with another route
-// (the whois link) can use it.
+// 0 it fails at once with the link's last reason.
 func (m *Mesh) Transport(id string, wait time.Duration) http.RoundTripper {
 	return roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		for try := 0; ; try++ {

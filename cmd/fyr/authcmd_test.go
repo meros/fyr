@@ -158,19 +158,12 @@ func TestOwnerCallStripsSyntheticURL(t *testing.T) {
 func TestStatusDevicesAndPlatformHints(t *testing.T) {
 	var buf bytes.Buffer
 	writeStatus(&buf, map[string]any{
-		"modes": []any{
-			map[string]any{"way": "browser", "mode": "enforce", "refused": 3, "since": "2026-05-01T10:00:00Z"},
-			map[string]any{"way": "peer", "mode": "observe", "refused": 1, "since": "2026-05-01T10:00:00Z", "why": "not ready yet"},
-		},
 		"ownerLogin":  "owner@example.com",
 		"ownerSource": "roster",
 	})
 	got := buf.String()
-	if !strings.Contains(got, "browser  enforce  refused 3") {
-		t.Fatalf("enforce wording wrong: %q", got)
-	}
-	if !strings.Contains(got, "peer     observe  would refuse 1") {
-		t.Fatalf("observe wording wrong: %q", got)
+	if !strings.Contains(got, "sign-in  always required") || strings.Contains(got, "observe") {
+		t.Fatalf("status wording wrong: %q", got)
 	}
 
 	buf.Reset()
@@ -227,5 +220,17 @@ func TestPairInviteSubstitutesCode(t *testing.T) {
 	out.ReadFrom(rd)
 	if !strings.Contains(out.String(), "fyr pair ABCD-EFGH") || strings.Contains(out.String(), "fyr pair CODE") {
 		t.Fatalf("pair output did not substitute code: %q", out.String())
+	}
+}
+
+// V0.observe-gone: fyr auth observe says what to do instead, without asking fyrd,
+// and fails; fyr auth enforce has nothing to do.
+func TestAuthObserveSaysItIsGone(t *testing.T) {
+	err := authCommand("auth", []string{"observe", "-data", t.TempDir()})
+	if err == nil || !strings.Contains(err.Error(), "fyr open") || !strings.Contains(err.Error(), "removed") {
+		t.Fatalf("observe: %v", err)
+	}
+	if err := authCommand("auth", []string{"enforce", "-data", t.TempDir()}); err != nil {
+		t.Fatalf("enforce: %v", err)
 	}
 }

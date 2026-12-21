@@ -100,11 +100,11 @@ func TestV130ServeSocketProxiesWithThePublicHost(t *testing.T) {
 	if csp := r.Header.Get("Content-Security-Policy"); r.StatusCode != 200 || !strings.Contains(csp, "script-src http://"+strings.TrimPrefix(lo.URL, "http://")+P+"/previews/"+up.ID+"/ ") {
 		t.Fatalf("preview over loopback: %d %q", r.StatusCode, csp)
 	}
-	// The identity header over loopback with a foreign Host is still refused.
+	// The identity header over TCP is refused (V0.observe-gone).
 	req, _ = http.NewRequest("GET", lo.URL+P+"/previews/"+up.ID, nil)
 	req.Host = "localhost"
 	req.Header.Set("Tailscale-User-Login", owner)
-	if r, err := http.DefaultClient.Do(req); err != nil || r.StatusCode != 403 {
-		t.Fatalf("identity header over loopback without ts.net Host: %v %v", err, r.StatusCode)
+	if r, err := http.DefaultClient.Do(req); err != nil || r.StatusCode != 400 {
+		t.Fatalf("identity header over loopback: %v %v", err, r.StatusCode)
 	}
 }

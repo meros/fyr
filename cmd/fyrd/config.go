@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"runtime/debug"
 	"slices"
@@ -118,12 +117,11 @@ type config struct {
 	Quota map[string]*quota.Spec `json:"quota"`
 	// Role: host, front or both (V0.51); empty is both.
 	Role string `json:"role"`
-	// Hosts: a front's other hosts (V0.51), reached over the tailnet. In
-	// both, the local host comes first and needs no entry.
-	Hosts []front.HostConfig `json:"hosts"`
-	// HostListen: a tailnet address where the host also serves the host
-	// protocol to fronts on other machines (V0.51); empty is none.
-	HostListen string `json:"hostListen"`
+	// Hosts and HostListen were the old link between installs (V0.51). They are
+	// read so that an older config still loads, and ignored with a note
+	// (V0.observe-gone): hosts follow each other once paired.
+	Hosts      []front.HostConfig `json:"hosts"`
+	HostListen string             `json:"hostListen"`
 	// WellKnownListen: a loopback address where fyrd answers only
 	// /.well-known/fyr, for a Tailscale Serve that cannot reach serve.sock
 	// (the macOS app proxies to TCP only), so other installs find this one;
@@ -380,18 +378,13 @@ func (c config) validate() []error {
 	if _, _, err := (&deploy.Releases{Key: c.UpdateKey}).KeyInfo(); err != nil {
 		add("updateKey", false, "not an ed25519 public key (%v): no release will verify, so this host installs none", err)
 	}
-	good := 0
+	// V0.observe-gone (0030 Amendment 2): a front follows the hosts it is paired
+	// with, over their peer links; the old whois link and its listener are gone.
 	for i, h := range c.Hosts {
-		u, err := url.Parse(strings.TrimRight(h.URL, "/"))
-		// The same test the front makes before it follows a host (front.newLink).
-		if err != nil || u.Host == "" {
-			add(fmt.Sprintf("hosts[%d]", i), false, "%s: url %q has no host: left out", h.Name, h.URL)
-			continue
-		}
-		good++
+		add(fmt.Sprintf("hosts[%d]", i), false, "%s: a configured host is no longer followed; pair it (fyr pair, or Settings → Hosts) and remove this entry", h.Name)
 	}
-	if role == "front" && good == 0 {
-		add("hosts", true, "a front needs hosts (config hosts or -hosts name=url,…)")
+	if c.HostListen != "" {
+		add("hostListen", false, "the old host listener is gone: other installs reach this host over its peer port once paired; remove this setting")
 	}
 	return out
 }

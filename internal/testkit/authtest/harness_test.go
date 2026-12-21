@@ -61,9 +61,6 @@ func TestFakeTailscaledAnswersLikeTheLocalAPI(t *testing.T) {
 	if err != nil || login != l.OwnerLogin || dns != l.Self.Name {
 		t.Fatalf("Self: %q %q %v", login, dns, err)
 	}
-	if ip, err := tailnet.IPv4(context.Background(), l.TS.Socket); err != nil || ip != l.Self.IP {
-		t.Errorf("IPv4: %q %v", ip, err)
-	}
 	if r, err := authtest.Unix(l.TS.Socket).Get("http://local-tailscaled.sock/localapi/v0/status"); err != nil || r.StatusCode != 403 {
 		t.Errorf("a LocalAPI call without Sec-Tailscale: %v %v", r, err)
 	}

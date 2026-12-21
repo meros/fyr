@@ -32,7 +32,6 @@ type fakeFront struct {
 	dropped []string
 }
 
-func (f *fakeFront) AllOnPeerLink() (bool, string) { return false, "one host on the old link" }
 func (f *fakeFront) DropPeers(member func(string) bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -60,31 +59,17 @@ func (f *fakeFront) get() (map[string]string, []string) {
 
 type fakeAuth struct {
 	mu        sync.Mutex
-	mode      string
-	refused   []string
 	revoked   []string
 	signed    []session.Device
 	applied   []string
 	allow     func(session.ClientRef)
 	remote    func() []session.Remote
-	onMode    func(way, mode string)
 	onClients func()
 	onRevoke  func(session.Gone)
-	gate      func() (bool, string)
-	links     func() int
 }
 
-func (a *fakeAuth) Mode(string) string     { a.mu.Lock(); defer a.mu.Unlock(); return a.mode }
-func (a *fakeAuth) Success(string, string) {}
-func (a *fakeAuth) WouldRefuse(way string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.refused = append(a.refused, way)
-}
-func (a *fakeAuth) SetPeerGate(g func() (bool, string), l func() int) { a.gate, a.links = g, l }
-func (a *fakeAuth) OnMode(f func(way, mode string))                   { a.onMode = f }
-func (a *fakeAuth) Signed() []session.Device                          { a.mu.Lock(); defer a.mu.Unlock(); return a.signed }
-func (a *fakeAuth) set(l ...session.Device)                           { a.mu.Lock(); a.signed = l; a.mu.Unlock() }
+func (a *fakeAuth) Signed() []session.Device { a.mu.Lock(); defer a.mu.Unlock(); return a.signed }
+func (a *fakeAuth) set(l ...session.Device)  { a.mu.Lock(); a.signed = l; a.mu.Unlock() }
 func (a *fakeAuth) Clients() (out []session.ClientRef) {
 	for _, d := range a.Signed() {
 		out = append(out, session.ClientRef{ID: d.Client(), Name: d.Name, How: d.How})
@@ -107,19 +92,9 @@ func (a *fakeAuth) Revoke(id, by string) []string {
 	return []string{id}
 }
 
-type fakeOld struct {
-	mu    sync.Mutex
-	sets  []bool
-	onUse func(*http.Request)
-}
+type fakeHost struct{}
 
-func (o *fakeOld) Set(on bool)                    { o.mu.Lock(); o.sets = append(o.sets, on); o.mu.Unlock() }
-func (o *fakeOld) SetOnUse(f func(*http.Request)) { o.onUse = f }
-
-type fakeHost struct{ onWhois func(*http.Request) }
-
-func (h *fakeHost) Members(*peer.Env) http.Handler   { return http.NotFoundHandler() }
-func (h *fakeHost) SetOnWhois(f func(*http.Request)) { h.onWhois = f }
+func (h *fakeHost) Members(*peer.Env) http.Handler { return http.NotFoundHandler() }
 
 type rig struct {
 	env  *peer.Env
@@ -219,20 +194,19 @@ func TestPeerListenBindFailureStillWiresAuthAndRevocationHooks(t *testing.T) {
 
 	r := newRig(t)
 	b := r.member(t, "laptop", "laptop.lan", 7443)
-	st := &fakeAuth{mode: session.ModeObserve, signed: []session.Device{{ID: "d1", Name: "phone", How: session.HowTailnet}}}
-	old, host, fr := &fakeOld{}, &fakeHost{}, &fakeFront{follows: map[string]string{}}
+	st := &fakeAuth{signed: []session.Device{{ID: "d1", Name: "phone", How: session.HowTailnet}}}
+	host, fr := &fakeHost{}, &fakeFront{follows: map[string]string{}}
 
 	r.start(t, Deps{
 		Config: Config{PeerListen: ln.Addr().String()},
 		Auth:   st,
-		Old:    old,
 		Host:   host,
 		Front:  fr,
 	})
 	if r.port.Load() != 0 {
 		t.Fatalf("port = %d, want 0 when PeerListen bind fails", r.port.Load())
 	}
-	if st.onMode == nil || st.onClients == nil || st.onRevoke == nil || st.gate == nil || old.onUse == nil || host.onWhois == nil {
+	if st.onClients == nil || st.onRevoke == nil {
 		t.Fatal("auth hooks were skipped after PeerListen bind failure")
 	}
 	got, _ := fr.get()
@@ -250,44 +224,6 @@ func TestPeerListenBindFailureStillWiresAuthAndRevocationHooks(t *testing.T) {
 		}
 		return false
 	})
-}
-
-func TestV183TheModeStartsAndStopsTheOldListeners(t *testing.T) {
-	r := newRig(t)
-	r.member(t, "laptop", "laptop.lan", 7443)
-	st, old, host := &fakeAuth{mode: session.ModeObserve}, &fakeOld{}, &fakeHost{}
-	r.start(t, Deps{Auth: st, Old: old, Host: host})
-	if st.onMode == nil || old.onUse == nil || host.onWhois == nil {
-		t.Fatal("not wired")
-	}
-	st.onMode(session.WayPeer, session.ModeEnforce)
-	st.onMode(session.WayBrowser, session.ModeEnforce) // another way: no change
-	st.onMode(session.WayPeer, session.ModeObserve)
-	if len(old.sets) != 2 || old.sets[0] || !old.sets[1] {
-		t.Fatalf("sets %v", old.sets)
-	}
-	use := httptest.NewRequest("GET", "/api/state", nil)
-	old.onUse(use)
-	host.onWhois(use)
-	if len(st.refused) != 2 || st.refused[0] != session.WayPeer || st.refused[1] != session.WayPeer {
-		t.Fatalf("refused %v", st.refused)
-	}
-	// Without a front the gate is open; it counts the other members.
-	if ok, _ := st.gate(); !ok || st.links() != 1 {
-		t.Fatalf("gate %v links %d", ok, st.links())
-	}
-	if r.env.Enforce() {
-		t.Fatal("enforce while observing")
-	}
-}
-
-func TestV183TheGateAsksTheFront(t *testing.T) {
-	r := newRig(t)
-	st := &fakeAuth{}
-	r.start(t, Deps{Auth: st, Front: &fakeFront{follows: map[string]string{}}})
-	if ok, why := st.gate(); ok || why == "" {
-		t.Fatalf("%v %q", ok, why)
-	}
 }
 
 func TestV183DevicesFollowTheRoster(t *testing.T) {
@@ -353,7 +289,7 @@ func TestV183TheOwnerRoutesAnswerWithTheirCodes(t *testing.T) {
 	b := r.member(t, "laptop", "laptop.lan", 7443)
 	restarted := make(chan struct{}, 1)
 	mux := http.NewServeMux()
-	OwnerRoutes(Owner{Env: r.env, Key: r.key, Data: r.dir, WhoisLinkUses: func() int64 { return 3 },
+	OwnerRoutes(Owner{Env: r.env, Key: r.key, Data: r.dir,
 		Restart: func() { restarted <- struct{}{} }})(mux)
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
@@ -362,7 +298,7 @@ func TestV183TheOwnerRoutesAnswerWithTheirCodes(t *testing.T) {
 	}
 	w := do("GET", "/host/list", "")
 	var list map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || w.Code != 200 || list["whoisLinkUses"] != 3.0 {
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || w.Code != 200 {
 		t.Fatalf("list %d %s", w.Code, w.Body)
 	}
 	if w := do("POST", "/pair/invite", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"code"`) {

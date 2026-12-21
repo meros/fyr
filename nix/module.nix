@@ -35,15 +35,9 @@ let
       systemctl = "${config.systemd.package}/bin/systemctl";
     };
   } // lib.optionalAttrs (cfg.role != "both") { role = cfg.role; }
-    // lib.optionalAttrs (cfg.hosts != [ ]) { hosts = cfg.hosts; }
-    // lib.optionalAttrs (hostListen != null) { hostListen = hostListen; }
     // lib.optionalAttrs (cfg.peerPort != null) { peerListen = "0.0.0.0:${toString cfg.peerPort}"; }
     // lib.optionalAttrs (cfg.ownerLogin != null) { ownerLogin = cfg.ownerLogin; }
     // lib.optionalAttrs (cfg.forwardPorts != [ 7450 7451 7452 7453 ]) { forwardPorts = cfg.forwardPorts; });
-  # V0.54: hostPort listens on this machine's tailnet address, which fyrd
-  # reads from tailscaled at start; hostListen names an address by hand.
-  hostListen = if cfg.hostListen != null then cfg.hostListen
-    else if cfg.hostPort != null then "tailnet:${toString cfg.hostPort}" else null;
   # V0.agents-unit (decision 0036 (B), #221): the agents' slice. Its parent
   # is fyr.slice (systemd's dash rule), so it is outside system.slice.
   agentsSlice = "fyr-agents.slice";
@@ -115,9 +109,9 @@ in
       default = "both";
       description = ''
         What this fyrd does (SPEC 0.5 V0.51, decision 0016): `host` runs
-        threads and serves no page; `front` serves the client from `hosts`;
-        `both` is a host with its own front, which reaches it over a loopback
-        link through the host protocol.
+        threads and serves no page; `front` serves the client from the hosts
+        it is paired with (`fyr pair`, V0.observe-gone); `both` is a host with
+        its own front, which reaches it over a pipe.
       '';
     };
     hosts = lib.mkOption {
@@ -128,28 +122,19 @@ in
         };
       });
       default = [ ];
-      description = "A front's other hosts (V0.51). In `both` the local host comes first and needs no entry.";
+      description = "Ignored, with a warning (V0.observe-gone): a front follows the hosts it is paired with (`fyr pair`, or Settings → Hosts).";
     };
     hostListen = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "100.101.102.103:7778";
-      description = ''
-        A tailnet address where this host also serves fronts on other
-        machines (V0.51), or `tailnet:PORT` for this machine's tailnet IPv4
-        address (V0.54). Only peers whose Tailscale identity is the owner's
-        login are served. Null: loopback only (or `hostPort`).
-      '';
+      description = "Ignored, with a warning (V0.observe-gone): fronts on other machines reach this host over the pinned peer link (`peerPort`).";
     };
     hostPort = lib.mkOption {
       type = lib.types.nullOr lib.types.port;
       default = null;
       example = 7778;
-      description = ''
-        Serve fronts on other machines on this port of this machine's
-        tailnet address (V0.54): sets `hostListen` to `tailnet:PORT` and
-        opens the port on the tailscale0 interface only. `hostListen` wins.
-      '';
+      description = "Ignored, with a warning (V0.observe-gone): fronts on other machines reach this host over the pinned peer link (`peerPort`).";
     };
     peerPort = lib.mkOption {
       type = lib.types.nullOr lib.types.port;
@@ -408,14 +393,15 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [
-      { assertion = cfg.role != "front" || cfg.hosts != [ ]; message = "services.fyr: role front needs hosts."; }
       { assertion = !(cfg.tailnet.enable && cfg.role == "host"); message = "services.fyr: tailnet publishes the front; role host serves no page."; }
-      { assertion = hostListen == null || cfg.role != "front"; message = "services.fyr: hostListen and hostPort need the host role (host or both)."; }
     ];
     warnings = lib.optional (cfg.cgroups.threadMemoryHighPercent != 0)
-      "services.fyr.cgroups.threadMemoryHighPercent is ignored: a thread's share floats with the active threads (V0.thread-share).";
+      "services.fyr.cgroups.threadMemoryHighPercent is ignored: a thread's share floats with the active threads (V0.thread-share)."
+      ++ lib.optional (cfg.hosts != [ ])
+      "services.fyr.hosts is ignored: a front follows the hosts it is paired with. Pair each (fyr pair, or Settings → Hosts) and remove the option (V0.observe-gone)."
+      ++ lib.optional (cfg.hostListen != null || cfg.hostPort != null)
+      "services.fyr.hostListen and hostPort are ignored: fronts on other machines reach this host over the pinned peer link (peerPort). Remove them (V0.observe-gone).";
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && cfg.peerPort != null) [ cfg.peerPort ];
-    networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.mkIf (cfg.hostPort != null && cfg.hostListen == null) [ cfg.hostPort ];
     environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package; # 0038: the Linux app
     environment.etc."fyr/config.json".text = configJSON;
 
@@ -462,8 +448,8 @@ in
       # V0.psi-trigger-slice: with agentsUnit, the agents' slice too, so that
       # its cgroup exists before ExecStartPre hands over its memory.pressure
       # (a slice nothing has asked for is not started and has no cgroup).
-      after = [ "network-online.target" ] ++ lib.optional (hostListen != null) "tailscaled.service" ++ lib.optional agentsUnit agentsSlice;
-      wants = [ "network-online.target" ] ++ lib.optional (hostListen != null) "tailscaled.service" ++ lib.optional agentsUnit agentsSlice;
+      after = [ "network-online.target" ] ++ lib.optional agentsUnit agentsSlice;
+      wants = [ "network-online.target" ] ++ lib.optional agentsUnit agentsSlice;
       wantedBy = [ "multi-user.target" ];
       # A switch must not restart the unit: that ends every running agent turn.
       # A new package applies at the next manual restart or boot.

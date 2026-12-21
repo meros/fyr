@@ -8,6 +8,7 @@ package front
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/meros/fyr/internal/httpguard"
 	"io"
 	"net/http"
@@ -107,7 +108,18 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 	go f.Run(ctx)
 	lo := httptest.NewServer(f.Handler())
 	t.Cleanup(func() { cancel(); lo.Close() })
-	online(t, lo.URL, 1)
+	eventually(t, "the host online", func() bool { // signed in: every browser is (V0.observe-gone)
+		req, _ := http.NewRequest("GET", lo.URL+"/api/front/state", nil)
+		req.AddCookie(&http.Cookie{Name: session.Cookie, Value: token})
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return false
+		}
+		defer resp.Body.Close()
+		var st struct{ Hosts []struct{ Online bool } }
+		json.NewDecoder(resp.Body).Decode(&st)
+		return len(st.Hosts) == 1 && st.Hosts[0].Online
+	})
 
 	tsDir, rm, err := authtest.NewDataDir()
 	if err != nil {

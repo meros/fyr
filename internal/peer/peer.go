@@ -57,10 +57,6 @@ type Env struct {
 	Logf    func(string, ...any)
 	// Rounds counts the pairing rounds that ran (a test waits for some).
 	Rounds atomic.Int64
-	// Enforce says the peer way in is in enforce mode; Served counts a request over
-	// the link (a success of that way). Both optional.
-	Enforce  func() bool
-	OnServed func()
 
 	// LAN is where mDNS answers come from (decision 0030 3.6); nil: none. An answer is
 	// an address and a claim, never trust.
@@ -630,16 +626,6 @@ func (e *Env) DeviceKnown(id string) bool {
 		}
 	}
 	return false
-}
-
-// Enforcing: the peer way in is in enforce mode.
-func (e *Env) Enforcing() bool { return e.Enforce != nil && e.Enforce() }
-
-// Served counts a request over the link.
-func (e *Env) Served() {
-	if e.OnServed != nil {
-		e.OnServed()
-	}
 }
 
 // Track registers an open request of an install so that removing it closes it.

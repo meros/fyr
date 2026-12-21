@@ -33,53 +33,6 @@ func serveReq(h http.Handler, method, path string, hdr map[string]string) *httpt
 
 const goodActor = "v=1; kind=device; id=dev_x; how=tailnet"
 
-// The rebinding row of decision 0030 4.3: a request with an Origin, or with a
-// Host that is not this node's, gets nothing on the whois listener.
-func TestPeerHandlerRefusesABrowserAndAForeignHost(t *testing.T) {
-	t.Parallel()
-	s := &Server{OwnerLogin: "me@example.com", MCP: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("mcp")) })}
-	h := s.PeerHandler(fakePeers{"192.0.2.1:1234": "me@example.com"})
-	for name, c := range map[string]struct {
-		hdr  map[string]string
-		path string
-		want int
-	}{
-		"a front":                    {map[string]string{"Fyr-Actor": goodActor}, "/api/profiles", 200},
-		"a front by its ts.net name": {map[string]string{"Fyr-Actor": goodActor, "Host": "mac.tail-test.ts.net:7778"}, "/api/profiles", 200},
-		"a browser (Origin)":         {map[string]string{"Fyr-Actor": goodActor, "Origin": "https://evil.example"}, "/api/profiles", 403},
-		"a rebinding Host":           {map[string]string{"Fyr-Actor": goodActor, "Host": "evil.example:7778"}, "/api/profiles", 403},
-		"localhost":                  {map[string]string{"Fyr-Actor": goodActor, "Host": "localhost:7778"}, "/api/profiles", 403},
-		"/mcp is not served here":    {map[string]string{"Fyr-Actor": goodActor}, "/mcp", 404},
-		"a malformed Fyr-Actor":      {map[string]string{"Fyr-Actor": "v=1; kind=agent; id=x; how=local"}, "/api/profiles", 401},
-	} {
-		if w := serveReq(h, "GET", c.path, c.hdr); w.Code != c.want {
-			t.Errorf("%s: %d (want %d) %s", name, w.Code, c.want, w.Body)
-		}
-	}
-	// The owner's main port keeps /mcp (agents' bearer).
-	if w := serveReq(s.Handler(), "GET", "/mcp", map[string]string{"Host": "127.0.0.1:7777"}); w.Code != 200 || w.Body.String() != "mcp" {
-		t.Errorf("/mcp on the main port: %d %s", w.Code, w.Body)
-	}
-}
-
-// Slice 1's lockout guard: a front of an older build sends no Fyr-Actor, is
-// still served by a new host, and is counted.
-func TestPeerHandlerServesALegacyFront(t *testing.T) {
-	t.Parallel()
-	s := &Server{OwnerLogin: "me@example.com"}
-	h := s.PeerHandler(fakePeers{"192.0.2.1:1234": "me@example.com"})
-	before := s.LegacyFronts()
-	if w := serveReq(h, "GET", "/api/profiles", nil); w.Code != 200 {
-		t.Fatalf("a front without Fyr-Actor: %d %s", w.Code, w.Body)
-	}
-	if s.LegacyFronts() != before+1 {
-		t.Errorf("not counted: %d -> %d", before, s.LegacyFronts())
-	}
-	if serveReq(h, "GET", "/api/profiles", map[string]string{"Fyr-Actor": goodActor}); s.LegacyFronts() != before+1 {
-		t.Error("a front with Fyr-Actor was counted as legacy")
-	}
-}
-
 // On the pipe the header is required: missing or malformed is 401, never a
 // default; a good one reaches the handler as the principal, with the host's
 // own install as the front.
@@ -100,7 +53,7 @@ func TestPipeHandlerNeedsFyrActor(t *testing.T) {
 		t.Errorf("a good one: %d %s", w.Code, w.Body)
 	}
 	var got principal.Principal
-	probe := withActor(actorPipe, "SELF-0000-0000-0000", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = principal.From(r.Context()) }))
+	probe := withActor(actorPipe, "SELF-0000-0000-0000", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = principal.From(r.Context()) }))
 	serveReq(probe, "GET", "/x", map[string]string{"Fyr-Actor": goodActor, "Fyr-Origin": "https://desk.tail.ts.net:7443"})
 	if got.Kind != principal.KindDevice || got.ID != "dev_x" || got.Front != "SELF-0000-0000-0000" {
 		t.Errorf("principal %+v", got)
@@ -112,7 +65,7 @@ func TestPipeHandlerNeedsFyrActor(t *testing.T) {
 func TestPipeHandlerOrigin(t *testing.T) {
 	t.Parallel()
 	var origin string
-	probe := withActor(actorPipe, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { origin, _ = principal.OriginFrom(r.Context()) }))
+	probe := withActor(actorPipe, "", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { origin, _ = principal.OriginFrom(r.Context()) }))
 	for in, want := range map[string]string{"https://desk.tail.ts.net:7443": "https://desk.tail.ts.net:7443", "http://127.0.0.1:7777": "http://127.0.0.1:7777",
 		"https://x.example/ evil": "", "javascript:alert(1)": "", "https://a b": ""} {
 		origin = ""
@@ -127,16 +80,13 @@ type fakeGate struct {
 	member  bool
 	revoked map[string]bool
 	noDrive bool
-	enforce bool
 }
 
 func (g fakeGate) Member(*http.Request) (string, bool)     { return "FRNT-0000-0000-0000", g.member }
 func (g fakeGate) DeviceRevoked(id string) bool            { return g.revoked[id] }
 func (g fakeGate) MayDrive(string) bool                    { return !g.noDrive }
-func (g fakeGate) DeviceKnown(id string) bool              { return !g.enforce || id == "dev_x" }
-func (g fakeGate) Enforcing() bool                         { return g.enforce }
+func (g fakeGate) DeviceKnown(id string) bool              { return id == "dev_x" }
 func (g fakeGate) Track(string, context.CancelFunc) func() { return func() {} }
-func (g fakeGate) Served()                                 {}
 
 // SPEC V0.158 (decision 0030 3.3, 3.7): the host's peer-port handler. A key that
 // is not in the roster is 403; the principal comes from Fyr-Actor and is
@@ -170,7 +120,7 @@ func TestLinkHandler(t *testing.T) {
 	}
 	// over a link: kind=local is refused, and kind=install must carry the proven id
 	linkReq := func(actor string) int {
-		probe := withActor(actorLink, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		probe := withActor(actorLink, "", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			probe.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, linkInfo{"THEM-0000-0000-0000", fakeGate{}})))
 		})
@@ -187,7 +137,7 @@ func TestLinkHandler(t *testing.T) {
 		}
 	}
 	var got principal.Principal
-	probe := withActor(actorLink, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = principal.From(r.Context()) }))
+	probe := withActor(actorLink, "", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = principal.From(r.Context()) }))
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		probe.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, linkInfo{"THEM-0000-0000-0000", fakeGate{}})))
 	})
@@ -199,15 +149,15 @@ func TestLinkHandler(t *testing.T) {
 
 // V0.preview-link-gate: a folder preview's files are read by a sandboxed page,
 // which has no origin and so sends no cookie: the front forwards them as the
-// legacy device. Over a link to an enforcing host they are still served (the
-// 80-bit id is the key, V0.19, as on the front); nothing else is.
+// anonymous principal. Over a link they are still served (the 80-bit id is the
+// key, V0.19, as on the front); nothing else is (V0.observe-gone).
 func TestLinkGateServesPreviewReads(t *testing.T) {
 	t.Parallel()
-	probe := withActor(actorLink, "", nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	probe := withActor(actorLink, "", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		probe.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, linkInfo{"THEM-0000-0000-0000", fakeGate{enforce: true}})))
+		probe.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, linkInfo{"THEM-0000-0000-0000", fakeGate{}})))
 	})
-	const noCookie = "v=1; kind=device; id=legacy; how=legacy"
+	const noCookie = "v=1; kind=device; id=anonymous; how=none"
 	const unknown = "v=1; kind=device; id=dev_y; how=tailnet"
 	for name, c := range map[string]struct {
 		method, path, actor string
@@ -222,9 +172,31 @@ func TestLinkGateServesPreviewReads(t *testing.T) {
 		"a POST under previews":        {"POST", "/api/previews/0123456789abcdef0123/a.png", noCookie, 401},
 		"the previews root, no cookie": {"GET", "/api/previews/", noCookie, 401},
 		"a path that only starts so":   {"GET", "/api/previewsX/a", noCookie, 401},
+		"an unknown device's read":     {"GET", "/api/profiles", unknown, 401},
+		"the old legacy principal":     {"GET", "/api/previews/0123456789abcdef0123", "v=1; kind=device; id=legacy; how=legacy", 401},
 	} {
 		if got := serveReq(h, c.method, c.path, map[string]string{"Fyr-Actor": c.actor}).Code; got != c.want {
 			t.Errorf("%s: %d (want %d)", name, got, c.want)
 		}
+	}
+}
+
+// V0.observe-gone: on the pipe too, a request without a session reaches the
+// host only to read a preview.
+func TestPipeServesTheAnonymousPrincipalOnlyAPreview(t *testing.T) {
+	t.Parallel()
+	probe := withActor(actorPipe, "SELF-0000-0000-0000", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	const anon = "v=1; kind=device; id=anonymous; how=none"
+	for path, want := range map[string]int{
+		"/api/previews/0123456789abcdef0123/a.png": 200,
+		"/api/profiles":                    401,
+		"/api/h/SELF-0000-0000-0000/state": 401,
+	} {
+		if got := serveReq(probe, "GET", path, map[string]string{"Fyr-Actor": anon}).Code; got != want {
+			t.Errorf("%s: %d (want %d)", path, got, want)
+		}
+	}
+	if got := serveReq(probe, "POST", "/api/previews/0123456789abcdef0123/a.png", map[string]string{"Fyr-Actor": anon}).Code; got != 401 {
+		t.Errorf("a POST as anonymous: %d", got)
 	}
 }

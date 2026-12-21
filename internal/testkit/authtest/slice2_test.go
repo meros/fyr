@@ -31,21 +31,12 @@ func status(t *testing.T, base string, r authtest.Request) *authtest.Response {
 	return resp
 }
 
-// The loopback and browser rows of decision 0030 4.2: in enforce a cookie gets
-// the API and no cookie gets 401 (a page for a navigation, the client's files
-// still served); `fyr auth observe` restores the old way in; `fyr open` never
-// needs the mode. In observe nothing is refused.
-func TestBrowserEnforceAndTheWayBack(t *testing.T) {
+// The loopback and browser rows of decision 0030 4.2: a cookie gets the API
+// and no cookie gets 401 (a page for a navigation, the client's files still
+// served); `fyr open` gets in. V0.observe-gone: an install that stored observe
+// requires sign-in all the same, and `fyr auth observe` says what to do instead.
+func TestSignInIsAlwaysRequired(t *testing.T) {
 	l := live(t)
-	if m, _ := l.Laptop.Mode("browser"); m != "observe" {
-		t.Fatalf("an install from before the stored modes must observe, got %q", m)
-	}
-	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state"}); r.Status != 200 {
-		t.Fatalf("observe, no cookie: %d (the old way in must keep working)", r.Status)
-	}
-	if out, err := l.Laptop.Fyr("auth", "enforce"); err != nil || !strings.Contains(out, "enforce") {
-		t.Fatalf("fyr auth enforce: %v %s", err, out)
-	}
 	for name, c := range map[string]struct {
 		req  authtest.Request
 		want int
@@ -64,7 +55,7 @@ func TestBrowserEnforceAndTheWayBack(t *testing.T) {
 		"a header only tailscaled sets":                  {authtest.Request{Path: "/api/front/state", Cookie: l.Local, Header: map[string]string{"Tailscale-User-Login": l.OwnerLogin}}, 400},
 	} {
 		if r := status(t, l.Laptop.URL(), c.req); r.Status != c.want {
-			t.Errorf("enforce, %s: %d (want %d) %.80s", name, r.Status, c.want, r.Body)
+			t.Errorf("%s: %d (want %d) %.80s", name, r.Status, c.want, r.Body)
 		}
 	}
 	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/", Header: doc()}); !strings.Contains(string(r.Body), "This device is not signed in") {
@@ -75,29 +66,29 @@ func TestBrowserEnforceAndTheWayBack(t *testing.T) {
 	}
 	link, err := l.Laptop.OwnerOnce()
 	if err != nil {
-		t.Fatalf("fyr open's socket call in enforce: %v", err)
+		t.Fatalf("fyr open's socket call: %v", err)
 	}
 	if s, err := authtest.Redeem(l.Laptop.URL(), link); err != nil || s == "" {
-		t.Errorf("a link in enforce: %v", err)
+		t.Errorf("a link: %v", err)
 	}
-	// The way back.
-	if _, err := l.Laptop.Fyr("auth", "observe"); err != nil {
-		t.Fatal(err)
+	// There is no way back to observe: the owner socket is the way in.
+	if out, err := l.Laptop.Fyr("auth", "observe"); err == nil || !strings.Contains(out, "fyr open") {
+		t.Errorf("fyr auth observe: %v %s", err, out)
 	}
-	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state"}); r.Status != 200 {
+	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state"}); r.Status != 401 {
 		t.Errorf("after fyr auth observe, no cookie: %d", r.Status)
 	}
-	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state", Cookie: l.Local}); r.Status != 200 {
-		t.Errorf("after fyr auth observe, the cookie: %d", r.Status)
-	}
-	out, _ := l.Laptop.Fyr("auth", "status")
-	if !strings.Contains(out, "browser  observe") {
+	if out, _ := l.Laptop.Fyr("auth", "status"); !strings.Contains(out, "always required") {
 		t.Errorf("fyr auth status: %s", out)
+	}
+	// The owner socket's mode call answers what the command says.
+	if _, err := l.Laptop.OwnerCall("POST", "/auth/mode", map[string]string{"way": "browser", "mode": "observe"}); err == nil || !strings.Contains(err.Error(), "410") {
+		t.Errorf("POST /auth/mode: %v (want 410)", err)
 	}
 }
 
-// V0.app-session-at-start: a new install requires sign-in from its first start
-// on both ways in, and fyr open gets in. A restart changes nothing.
+// V0.app-session-at-start: a new install requires sign-in from its first
+// start, and fyr open gets in. A restart changes nothing.
 func TestANewInstallRequiresSignInFromTheStart(t *testing.T) {
 	t.Parallel()
 	f, err := authtest.Start(authtest.Options{Name: "new"})
@@ -106,11 +97,6 @@ func TestANewInstallRequiresSignInFromTheStart(t *testing.T) {
 	}
 	defer f.Stop()
 	for _, when := range []string{"first start", "after a restart"} {
-		for _, way := range []string{"browser", "peer"} {
-			if m, err := f.Mode(way); m != "enforce" {
-				t.Fatalf("%s: %s is %q (%v)", when, way, m, err)
-			}
-		}
 		if r := status(t, f.URL(), authtest.Request{Path: "/api/front/state"}); r.Status != 401 {
 			t.Errorf("%s, no cookie: %d (want 401)", when, r.Status)
 		}
@@ -133,10 +119,10 @@ func TestANewInstallRequiresSignInFromTheStart(t *testing.T) {
 	}
 }
 
-// V0.app-session-at-start: the desktop app signs itself in at start on an
-// install that observes, where no 401 ever told it to; a session that works is
-// kept, and a revoked one is replaced.
-func TestTheDesktopAppSignsInAtStartWhileObserving(t *testing.T) {
+// V0.app-session-at-start: the desktop app signs itself in at start, before
+// any 401 tells it to; a session that works is kept, and a revoked one is
+// replaced.
+func TestTheDesktopAppSignsInAtStart(t *testing.T) {
 	l := live(t)
 	app := desktop.Owner{Socket: l.Laptop.Sock(session.OwnerSocket)}
 	origin := strings.Replace(l.Laptop.URL(), "127.0.0.1", "fyr.localhost", 1)
@@ -169,21 +155,19 @@ func extraNodes(l *authtest.Live) (phone2, shared authtest.Node) {
 	return
 }
 
-// 3.4 and 4.2 (serve.sock): in enforce the owner's approved node gets a
+// 3.4 and 4.2 (serve.sock): the owner's approved node gets a
 // session silently, a new node waits for approval, and another user's node, a
 // tagged node and a node shared in get nothing.
-func TestTailnetNodesInEnforce(t *testing.T) {
+func TestTailnetNodes(t *testing.T) {
 	l := live(t)
 	phone2, shared := extraNodes(l)
-	// The phone signs in once while observing: its node is approved (5.2).
-	if r := status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state"}); r.Status != 200 || r.Session() == "" {
-		t.Fatalf("observe: %d", r.Status)
-	}
-	if err := l.Laptop.SetMode("browser", "enforce"); err != nil {
-		t.Fatal(err)
+	// The phone comes back with the session the tailnet gave it before (5.2): it
+	// goes under the phone's node, which is approved by it.
+	if r := status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state", Cookie: l.Tailnet}); r.Status != 200 {
+		t.Fatalf("the phone's old session: %d", r.Status)
 	}
 	if r := status(t, l.Phones.URL, authtest.Request{Path: "/api/front/state"}); r.Status != 200 || r.Session() == "" {
-		t.Fatalf("the approved phone, no cookie, in enforce: %d %s", r.Status, r.Body)
+		t.Fatalf("the approved phone, no cookie: %d %s", r.Status, r.Body)
 	}
 	for name, n := range map[string]authtest.Node{"another user": l.Other, "a tagged node": l.Tag, "a node shared in": shared} {
 		s, err := l.TS.ServeFor(n, l.Laptop.Sock(session.ServeSocket))
@@ -200,7 +184,7 @@ func TestTailnetNodesInEnforce(t *testing.T) {
 	defer s2.Close()
 	r := status(t, s2.URL, authtest.Request{Path: "/api/front/state"})
 	if r.Status != 401 || r.Session() == "" {
-		t.Fatalf("a new node in enforce: %d session %q (want 401 and a waiting session)", r.Status, r.Session())
+		t.Fatalf("a new node: %d session %q (want 401 and a waiting session)", r.Status, r.Session())
 	}
 	pend := r.Session()
 	if r2 := status(t, s2.URL, authtest.Request{Path: "/api/front/state", Cookie: pend}); r2.Status != 401 {
@@ -234,9 +218,6 @@ func TestFirstNodeOfAnEmptyInstallIsApprovedAndTheSecondWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Stop()
-	if err := f.SetMode("browser", "enforce"); err != nil {
-		t.Fatal(err)
-	}
 	s1, _ := l.TS.ServeFor(l.Phone, f.Sock(session.ServeSocket))
 	s2, _ := l.TS.ServeFor(phone2, f.Sock(session.ServeSocket))
 	defer s1.Close()
@@ -253,7 +234,6 @@ func TestFirstNodeOfAnEmptyInstallIsApprovedAndTheSecondWaits(t *testing.T) {
 // a signed-in device approves it, once; five wrong tries end every code.
 func TestApprovalCodeFlow(t *testing.T) {
 	l := live(t)
-	l.Laptop.SetMode("browser", "enforce")
 	r := status(t, l.Laptop.URL(), authtest.Request{Method: "POST", Path: "/auth/code"})
 	var cb struct {
 		OK   bool
@@ -329,7 +309,6 @@ func TestDeviceAddLinkAndTheCascade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.Laptop.SetMode("browser", "enforce")
 	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state", Cookie: child}); r.Status != 200 {
 		t.Fatalf("the child: %d", r.Status)
 	}
@@ -390,7 +369,6 @@ func TestRevokeClosesTheStreamAndBlocksTheNode(t *testing.T) {
 	case <-time.After(1500 * time.Millisecond):
 		t.Error("the revoked device's stream stayed open")
 	}
-	l.Laptop.SetMode("browser", "enforce")
 	if r := status(t, l.Laptop.URL(), authtest.Request{Path: "/api/front/state", Cookie: l.Tailnet}); r.Status != 401 {
 		t.Errorf("the stolen cookie: %d", r.Status)
 	}

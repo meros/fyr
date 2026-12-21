@@ -29,9 +29,6 @@ import (
 
 // Front is what the peer side asks of this install's front (*front.Front).
 type Front interface {
-	// AllOnPeerLink: every followed host is reached over the pinned link,
-	// and why not.
-	AllOnPeerLink() (bool, string)
 	// DropPeers stops following the hosts reached only through an install
 	// that is no longer a member.
 	DropPeers(member func(id string) bool)
@@ -44,17 +41,10 @@ type Host interface {
 	// Members is the host's handler for the requests a member sends over a
 	// link.
 	Members(env *peer.Env) http.Handler
-	// SetOnWhois hears each request on the old whois listener.
-	SetOnWhois(func(*http.Request))
 }
 
 // Auth is the front's ways in and devices (*session.Store).
 type Auth interface {
-	Mode(way string) string
-	Success(way, how string)
-	WouldRefuse(way string)
-	SetPeerGate(gate func() (bool, string), links func() int)
-	OnMode(f func(way, mode string))
 	Signed() []session.Device
 	Clients() []session.ClientRef
 	OnClients(f func())
@@ -63,15 +53,6 @@ type Auth interface {
 	Revoke(id, by string) []string
 	ApplyClient(id, name, state string, at time.Time)
 	SetRemote(f func() []session.Remote)
-}
-
-// Old is the old ways a front reaches a host: the tailnet listener behind
-// whois and a loopback host port.
-type Old interface {
-	// Set starts (observe) or stops (enforce) them.
-	Set(enable bool)
-	// SetOnUse hears each request they serve.
-	SetOnUse(func(*http.Request))
 }
 
 // Config is the peer side's part of fyrd's config.
@@ -86,9 +67,8 @@ type Config struct {
 	TSSocket    string        // tailscaled's socket
 }
 
-// Deps are what Start runs on. Front, Host, Auth and Old are nil when the
-// install has none (role host has no front; a front only has no host and no
-// old listeners).
+// Deps are what Start runs on. Front, Host and Auth are nil when the install
+// has none (role host has no front; a front only has no host).
 type Deps struct {
 	Config Config
 	Name   string
@@ -100,9 +80,6 @@ type Deps struct {
 	Front Front
 	Host  Host
 	Auth  Auth
-	Old   Old
-	// OldUses remembers who used the old listeners (nil: nobody asks).
-	OldUses *front.OldUses
 	// Self is this node's tailnet login and name (tailnet.Self when nil).
 	Self func() (login, dns string, err error)
 }
@@ -179,42 +156,6 @@ func Start(ctx context.Context, d Deps) {
 	var mdns *discovery.MDNS
 	if cfg.LANBusFile != "" {
 		env.LAN = discovery.File(cfg.LANBusFile)
-	}
-	others := func() int {
-		n := 0
-		for _, m := range ros.Members() {
-			if m.ID != key.ID() {
-				n++
-			}
-		}
-		return n
-	}
-	// The peer way in's mode (decision 0030 5.1): enforce removes the old listeners, and
-	// is reached by itself only when every followed host is on the pinned link.
-	if st := d.Auth; st != nil {
-		env.Enforce = func() bool { return st.Mode(session.WayPeer) == session.ModeEnforce }
-		env.OnServed = func() { st.Success(session.WayPeer, "link") }
-		st.SetPeerGate(func() (bool, string) {
-			if d.Front == nil {
-				return true, ""
-			}
-			return d.Front.AllOnPeerLink()
-		}, others)
-		oldUse := func(r *http.Request) {
-			st.WouldRefuse(session.WayPeer)
-			d.OldUses.Hear(r)
-		}
-		if d.Host != nil {
-			d.Host.SetOnWhois(oldUse)
-		}
-		if old := d.Old; old != nil {
-			old.SetOnUse(oldUse)
-			st.OnMode(func(way, mode string) {
-				if way == session.WayPeer {
-					old.Set(mode != session.ModeEnforce)
-				}
-			})
-		}
 	}
 	// A removal closes what the removed install had open, and a front stops following a
 	// host that was reached only through it.

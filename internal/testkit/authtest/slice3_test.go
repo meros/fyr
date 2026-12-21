@@ -106,8 +106,7 @@ func waitHost(t *testing.T, n *authtest.MeshNode, cookie, host string) {
 }
 
 // Condition 1: two installs of one tailnet user, each with Serve up, pair with
-// no press, and each front follows the other over the peer link, with no whois
-// link in use.
+// no press, and each front follows the other over the peer link.
 func TestTwoInstallsOfOneUserPairAndFollowEachOther(t *testing.T) {
 	m := mesh(t, authtest.MeshSpec{Name: "a", UserID: 1}, authtest.MeshSpec{Name: "b", UserID: 1})
 	a, b := m.Node("a"), m.Node("b")
@@ -119,10 +118,6 @@ func TestTwoInstallsOfOneUserPairAndFollowEachOther(t *testing.T) {
 	// a call through a's front reaches b's host over the link
 	if r, err := a.Fyrd.Get(a.Fyrd.HostPath(ca, "b", "/commands"), ca); err != nil || r.Status == 502 || r.Status == 503 {
 		t.Fatalf("a call through a's front to b: %v %d %s", err, r.Status, r.Body)
-	}
-	r, _ := a.Fyrd.Roster()
-	if r.WhoisLinkUses != 0 {
-		t.Errorf("the whois link was used %d times", r.WhoisLinkUses)
 	}
 	if !strings.Contains(a.Fyrd.Log(), "paired with b.tail-test.ts.net") {
 		t.Errorf("the pairing is not logged:\n%s", a.Fyrd.Log())
@@ -195,8 +190,7 @@ func TestARevokedDeviceIsRefusedAtAnotherInstallThroughAThird(t *testing.T) {
 	call := func() int {
 		return peerCall(t, a, c, "/api/profiles", "v=1; kind=device; id="+devID+"; how=local")
 	}
-	// c serves it once the roster has carried the device to it (a new
-	// install enforces on its peer port, V0.app-session-at-start).
+	// c serves it once the roster has carried the device to it.
 	until(t, "c to serve a's device", func() bool { return call() == 200 })
 	if out, err := a.Fyrd.Fyr("device", "revoke", devID); err != nil {
 		t.Fatalf("%v\n%s", err, out)

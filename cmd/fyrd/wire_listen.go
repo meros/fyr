@@ -4,11 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
-	"net"
 	"net/http"
 	"os"
-	"runtime"
-	"strings"
 	"time"
 
 	"github.com/meros/fyr/internal/deploy"
@@ -17,8 +14,6 @@ import (
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/pipe"
 	"github.com/meros/fyr/internal/server"
-	"github.com/meros/fyr/internal/session"
-	"github.com/meros/fyr/internal/tailnet"
 	"github.com/meros/fyr/internal/usage"
 )
 
@@ -130,23 +125,6 @@ func (w *wiring) wireListeners() {
 		srvs.serve(l, pprofHandler())
 	}
 	var fe *runningFront
-	// V0.54: "tailnet:PORT" is this machine's tailnet address.
-	if port, ok := strings.CutPrefix(cfg.HostListen, "tailnet:"); ok {
-		ip, err := tailnet.IPv4(ctx, cfg.tsSocket())
-		switch {
-		case err == nil:
-			cfg.HostListen = net.JoinHostPort(ip, port)
-		case runtime.GOOS == "darwin":
-			// A Mac is often off the tailnet, and launchd would restart a
-			// fatal fyrd in a loop with no Fyr at all: serve without the
-			// host listener and restart once the tailnet is up.
-			log.Printf("hostListen %s: %v; not serving other installs until the tailnet is up", cfg.HostListen, err)
-			cfg.HostListen = ""
-			go restartWhenTailnet(ctx, cfg.tsSocket())
-		default:
-			log.Fatalf("hostListen %s: %v", cfg.HostListen, err) // systemd restarts until the tailnet is up
-		}
-	}
 	hostHandler := srv.Handler()
 	// #148: the launcher trusts a new build once /healthz on this listener
 	// is green: the store reads, the client has its page, and the runner's
@@ -157,24 +135,27 @@ func (w *wiring) wireListeners() {
 		}
 		return nil
 	}}
-	authStore := openAuth(h.st, cfg.stepUp()) // the browser sessions of a front, and the stored mode of each way in (decision 0030 5.1)
-	old := &oldListeners{}
+	authStore := openAuth(h.st, cfg.stepUp()) // the browser sessions of a front
 	if cfg.Role == "host" {
 		ps := newPeerSide(cfg, data, hostName, key)
 		srv.OwnerFn = ps.ownerLogin
-		srvs.serve(ln, deploy.Health(hostHandler, health...))
+		// Its main port is the agents' /mcp only: fronts reach a host over the peer
+		// port, where the link proves which install speaks (0030 Amendment 2).
+		mux := http.NewServeMux()
+		mux.Handle("/mcp", hostHandler)
+		srvs.serve(ln, deploy.Health(mux, health...))
 		w.peerEnvPtr.Store(ps.envOrNil())
-		ps.start(ctx, srv, nil, authStore, old) // a host-only install pairs and serves its peer port too
+		ps.start(ctx, srv, nil, authStore) // a host-only install pairs and serves its peer port too
 	} else {
 		// both (V0.51): the front reaches this host over a loopback link,
 		// through the host protocol only; agents keep /mcp on the main port.
 		// V0.129 (3), decision 0028: in-process, so no loopback port is
 		// open for a local process to drive the host protocol through.
 		link := pipe.New()
-		srvs.serve(link, srv.PipeHandler()) // decision 0030 3.2: the pipe needs no browser guard; its requests carry Fyr-Actor
-		hosts := append([]front.HostConfig{{Name: hostName, URL: front.LocalURL, Dial: link.Dial}}, cfg.Hosts...)
+		srvs.serve(link, srv.PipeHandler())                                                 // decision 0030 3.2: the pipe needs no browser guard; its requests carry Fyr-Actor
+		hosts := []front.HostConfig{{Name: hostName, URL: front.LocalURL, Dial: link.Dial}} // the others come from the roster
 		fe = startFront(ctx, frontParts{cfg: cfg, webFS: webFS, name: hostName, data: data, key: key, st: h.st, auth: authStore,
-			hosts: hosts, local: hostName, hostURL: hostURL(cfg.HostListen), busy: w.hostBusy}, srv, old)
+			hosts: hosts, local: hostName, busy: w.hostBusy}, srv)
 		srv.OwnerFn = fe.ownerLogin
 		w.peerEnvPtr.Store(fe.peer)
 		fr := fe.fr
@@ -191,39 +172,11 @@ func (w *wiring) wireListeners() {
 			log.Printf("answering /.well-known/fyr for Tailscale Serve at %s", cfg.WellKnownListen)
 		}
 	}
-	// The old ways a front reaches a host: the tailnet listener behind whois, and a loopback
-	// host port. The peer way in's enforce mode removes them; observe brings them back.
-	old.open = func() *servers {
-		out := &servers{onErr: func(err error) { log.Printf("host listener: %v", err) }}
-		switch {
-		case cfg.HostListen == "":
-		case loopbackAddr(cfg.HostListen):
-			// V0.123: a second install on this machine (development, tests)
-			// follows this host on loopback, behind the loopback guard (V0.14).
-			out.serve(listenLoopback(cfg.HostListen), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if old.onUse != nil {
-					old.onUse(r)
-				}
-				hostHandler.ServeHTTP(w, r)
-			}))
-			log.Printf("serving fronts on loopback at %s", cfg.HostListen)
-		default:
-			out.serve(listenTailnet(cfg.HostListen), srv.PeerHandler(tailnet.Peers{Socket: cfg.tsSocket()}))
-			log.Printf("serving fronts on the tailnet at %s", cfg.HostListen)
-		}
-		return out
-	}
-	if authStore.Mode(session.WayPeer) == session.ModeEnforce {
-		log.Printf("peer is in enforce: the old host listeners are not started (fyr auth observe brings them back)")
-	} else {
-		old.Set(true)
-	}
 	log.Printf("build %s (%s) listening on http://%s (%d threads, %d providers)", BuildID(), cfg.Role, ln.Addr(), len(eng.Snapshot()), len(h.profiles()))
 	deploy.MarkReady(ln.Addr().String())
 	dep.ReportPending(ctx)
 	eng.AutoDeploySweep() // V0.111: the deploy asks that waited across the restart
 
 	w.fe = fe
-	w.old = old
 	w.srvs = srvs
 }

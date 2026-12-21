@@ -96,7 +96,7 @@ func (f *Front) threadPorts(r *http.Request, l *link, thread string) ([]int, err
 	if err != nil {
 		return nil, err
 	}
-	resp, err := f.doHost(l, req, principalOf(r), originOf(r))
+	resp, err := f.doHost(l, req, f.principalOf(r), originOf(r))
 	if err != nil {
 		return nil, fmt.Errorf("the thread's host does not answer")
 	}
@@ -383,19 +383,16 @@ func bounce(w http.ResponseWriter, code int, text string) {
 }
 
 // forwardPrincipal returns the authenticated browser principal for a forward
-// port request (the session's device, or legacy in observe mode).
+// port request: the session's device, or none (sign-in is always required).
 func (f *Front) forwardPrincipal(r *http.Request) (principal.Principal, bool) {
 	st := f.opt.Auth
 	if st == nil {
-		return legacy, true
+		return noSignIn, true // a front without a session store (tests)
 	}
 	if c, err := r.Cookie(session.Cookie); err == nil {
 		if d, ok := st.Lookup(c.Value); ok && !d.Pending {
 			return principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}, true
 		}
-	}
-	if st.Mode(session.WayBrowser) != session.ModeEnforce && !httpguard.IsViaLAN(r) {
-		return legacy, true
 	}
 	return principal.Principal{}, false
 }

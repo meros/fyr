@@ -15,17 +15,17 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// Live is a fixture of the owner's install as it runs today (decision 0030
-// Part 5.2, V0.130): a laptop with an install key and two browser sessions
-// in its database (one made by fyr open, one by the tailnet), observe mode
-// (every way in still serves, none is refused), serve.sock, a static `hosts`
-// entry that its front follows, and a phone that reaches it through Tailscale
-// Serve. Every later slice's state change is applied to it in order by
-// TestMigrationKeepsTheOwnerSignedIn.
+// Live is a fixture of the owner's install as an older build left it, updated
+// straight from observe mode (decision 0030 Part 5.2, Amendment 2): a laptop
+// with an install key and two browser sessions in its database (one made by
+// fyr open, one by the tailnet, neither bound to a node), both ways in stored
+// as observe, a config that still names a static host and a host listener
+// (V0.51's old link, ignored since V0.observe-gone), serve.sock, and a phone
+// that reaches it through Tailscale Serve. TestMigrationKeepsTheOwnerSignedIn
+// applies the later state changes to it in order.
 type Live struct {
 	TS     *Tailscaled
 	Laptop *Fyrd // role both: the front, its own host, serve.sock, owner.sock
-	Server *Fyrd // role host: the front's static hosts entry
 
 	OwnerLogin string
 	ID         string // the laptop's install id
@@ -33,9 +33,6 @@ type Live struct {
 	Tailnet    string // the session the phone got through Serve (How tailnet)
 	LocalID    string // the device ids of those sessions
 	TailnetID  string
-
-	// Rec records what the laptop's front sends its static host (Server).
-	Rec *Recorder
 
 	Self  Node // the laptop's node
 	Phone Node // the owner's phone: untagged, the owner's user
@@ -88,13 +85,7 @@ func NewLive() (l *Live, err error) {
 		l.TS.AddNode(n)
 	}
 
-	l.Server, err = Start(Options{Role: "host", Name: "server"})
-	if err != nil {
-		return nil, err
-	}
-	l.cleanups = append(l.cleanups, l.Server.Stop)
-
-	// The laptop's data folder as an install that ran V0.130 left it.
+	// The laptop's data folder as an install that ran V0.130 and observe left it.
 	data, rm2, err := NewDataDir()
 	if err != nil {
 		return nil, err
@@ -118,18 +109,26 @@ func NewLive() (l *Live, err error) {
 	l.Local, d1 = a.Mint(session.HowLocal, "Chrome on Linux · on laptop")
 	l.Tailnet, d2 = a.Mint(session.HowTailnet, "Chrome on Android")
 	l.LocalID, l.TailnetID = d1.ID, d2.ID
+	// Both ways in as an older build stored them: observe, three clean days not
+	// yet reached (V0.157). This build clears them.
+	if err := st.SetKV("auth.modes", `{"browser":{"mode":"observe","since":"2026-12-01T00:00:00Z","refused":12,"at":"2026-12-01T00:00:00Z"},"peer":{"mode":"observe","since":"2026-12-01T00:00:00Z","refused":3,"at":"2026-12-01T00:00:00Z"}}`); err != nil {
+		st.Close()
+		return nil, err
+	}
 	if err := st.Close(); err != nil {
 		return nil, err
 	}
-	if l.Rec, err = NewRecorder(l.Server.URL()); err != nil {
+	oldHostPort, err := l.reservePort()
+	if err != nil {
 		return nil, err
 	}
-	l.cleanups = append(l.cleanups, l.Rec.Close)
 	// Serve's emulator is not root: decision 0030 3.2 closes serve.sock to
 	// every user but root, so the harness names its own user (config
-	// serveSocketUsers).
-	l.Laptop, err = Start(Options{Name: "laptop", Data: data, Tailscale: l.TS, Extra: map[string]any{"serveSocketUsers": []int{os.Getuid()}, "ownerLogin": l.OwnerLogin},
-		Hosts: []HostEntry{{Name: "server", URL: l.Rec.URL}}})
+	// serveSocketUsers). The static host and the host listener are what the
+	// owner's config still says; this build follows neither.
+	l.Laptop, err = Start(Options{Name: "laptop", Data: data, Tailscale: l.TS, Extra: map[string]any{"serveSocketUsers": []int{os.Getuid()}, "ownerLogin": l.OwnerLogin,
+		"hostListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(oldHostPort))},
+		Hosts: []HostEntry{{Name: "server", URL: "http://127.0.0.1:1"}}})
 	if err != nil {
 		return nil, err
 	}
@@ -139,10 +138,10 @@ func NewLive() (l *Live, err error) {
 		return nil, err
 	}
 	l.cleanups = append(l.cleanups, l.Phones.Close)
-	// A ready mesh: the front follows both hosts before any test starts (a
-	// command posted to a host that has not connected yet is a 503).
-	if hosts, err := l.WaitHostsOnline(l.Local, 30*time.Second, "laptop", "server"); err != nil || !hosts["laptop"] || !hosts["server"] {
-		return nil, fmt.Errorf("the front does not follow its hosts: %v %v\n%s", hosts, err, l.Laptop.Log())
+	// Ready: the front follows its own host before any test starts (a command
+	// posted to a host that has not connected yet is a 503).
+	if hosts, err := l.WaitHostsOnline(l.Local, 30*time.Second, "laptop"); err != nil || !hosts["laptop"] {
+		return nil, fmt.Errorf("the front does not follow its host: %v %v\n%s", hosts, err, l.Laptop.Log())
 	}
 	return l, nil
 }
@@ -208,8 +207,8 @@ type Mac struct {
 // EnablePeers is slice 3's state change of the live install (decision 0030 5.2):
 // the laptop restarts as a release would restart it, with a peer port, and the
 // owner's Mac (the same tailnet user, Serve up on both) pairs with it by condition
-// 1. The laptop's data folder, sessions and static host stay as they were; the
-// Mac is a new install beside them.
+// 1. The laptop's data folder and sessions stay as they were; the Mac is a new
+// install beside them.
 func (l *Live) EnablePeers() (*Mac, error) {
 	ca, err := NewCA()
 	if err != nil {
@@ -275,7 +274,7 @@ func (l *Live) EnablePeers() (*Mac, error) {
 	if err != nil {
 		return nil, err
 	}
-	l.Laptop, err = Start(Options{Name: "laptop", Data: laptopData, Tailscale: l.TS, Extra: cfg, Hosts: []HostEntry{{Name: "server", URL: l.Rec.URL}}})
+	l.Laptop, err = Start(Options{Name: "laptop", Data: laptopData, Tailscale: l.TS, Extra: cfg})
 	if err != nil {
 		return nil, err
 	}

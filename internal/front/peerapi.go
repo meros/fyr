@@ -41,11 +41,11 @@ func (f *Front) peerAPI(mux muxer) {
 		return true
 	}
 	mux.HandleFunc("GET /api/front/peer/state", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := signedIn(r); !ok && f.opt.Auth != nil && f.opt.Auth.Mode("browser") == "enforce" {
+		if _, ok := signedIn(r); !ok && f.opt.Auth != nil {
 			f.signedOut(w, r, false, nil)
 			return
 		}
-		out := PeerState{Members: p.Members(), Candidates: p.Candidates(r.Context()), Ignored: p.IgnoredList(r.Context()), WhoisLinkUses: f.WhoisLinkUses(), OldLink: f.oldLink(r.Context())}
+		out := PeerState{Members: p.Members(), Candidates: p.Candidates(r.Context()), Ignored: p.IgnoredList(r.Context())}
 		if f.opt.ConfigNote != nil {
 			out.ConfigChanged = f.opt.ConfigNote()
 		}
@@ -122,10 +122,7 @@ type PeerState struct {
 	Members       []peer.MemberView  `json:"members"`
 	Candidates    []peer.Candidate   `json:"candidates"`
 	Ignored       []peer.IgnoredView `json:"ignored"`
-	WhoisLinkUses int64              `json:"whoisLinkUses"`
-	// OldLink is what still needs the old link between installs; absent when nothing does.
-	OldLink       *OldLink   `json:"oldLink,omitempty"`
-	ConfigChanged string     `json:"configChanged,omitempty"`
-	InviteUntil   *time.Time `json:"inviteUntil,omitempty"`
-	SignedIn      bool       `json:"signedIn"`
+	ConfigChanged string             `json:"configChanged,omitempty"`
+	InviteUntil   *time.Time         `json:"inviteUntil,omitempty"`
+	SignedIn      bool               `json:"signedIn"`
 }

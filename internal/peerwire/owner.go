@@ -20,9 +20,6 @@ type Owner struct {
 	Data string // where a rotated key waits (identity.WriteNext)
 	// ConfigOwner is config's ownerLogin (wins over the roster when non-empty).
 	ConfigOwner string
-	// WhoisLinkUses counts the front's requests over the old whois link
-	// (fyr host list); nil: 0.
-	WhoisLinkUses func() int64
 	// ConfigNote is "" while the config file is what fyrd read, else what to do
 	// (V0.180, fyr host list); nil: "".
 	ConfigNote func() string
@@ -38,7 +35,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 		mux.HandleFunc("GET /host/list", func(w http.ResponseWriter, r *http.Request) {
 			owner, _ := p.ownerInfo()
 			api.WriteJSON(w, http.StatusOK, map[string]any{"members": p.Env.Members(), "candidates": p.Env.Candidates(r.Context()),
-				"whoisLinkUses": p.whoisLinkUses(), "rounds": p.Env.Rounds.Load(), "ownerLogin": owner,
+				"rounds": p.Env.Rounds.Load(), "ownerLogin": owner,
 				"configChanged": p.configNote()})
 		})
 		// V0.owner-without-tailnet (#197): first-run / owner-socket step to read or
@@ -149,13 +146,6 @@ func (p Owner) ownerInfo() (login, source string) {
 		return r, "roster"
 	}
 	return "", ""
-}
-
-func (p Owner) whoisLinkUses() int64 {
-	if p.WhoisLinkUses == nil {
-		return 0
-	}
-	return p.WhoisLinkUses()
 }
 
 func (p Owner) configNote() string {

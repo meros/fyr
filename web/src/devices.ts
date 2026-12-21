@@ -42,19 +42,6 @@ interface BlockedRow {
   at: string;
 }
 
-export interface ModeRow {
-  way: "browser" | "peer";
-  mode: "observe" | "enforce";
-  /** set back to observe by hand: it stays until the owner enforces again */
-  hand: boolean;
-  since: string;
-  refused: number;
-  success: Record<string, number> | null;
-  ready: boolean;
-  why?: string;
-  by?: string;
-}
-
 interface AuditRow {
   at: string;
   event: string;
@@ -66,11 +53,8 @@ export interface AuthState {
   devices: DeviceRow[];
   /** missing from a host before V0.one-client-per-device */
   blocked?: BlockedRow[];
-  modes: ModeRow[];
   /** null from a host before V0.devices-empty-audit whose trail is empty */
   audit: AuditRow[] | null;
-  /** requests a host served from a front of an older build (decision 0030 slice 1) */
-  legacyFronts?: number;
   /** the device that asks, when it is signed in */
   you?: string;
 }
@@ -137,24 +121,6 @@ export function devicesSummary(s: AuthState | null): string {
 /** The amber count beside Sign-in: the devices that wait for the owner. */
 export function devicesNeed(s: AuthState | null): number {
   return splitDevices(s).waiting.length;
-}
-
-/** The browser way in, as one line. */
-export function modeLine(m: ModeRow | undefined, now: number): string {
-  if (!m) return "";
-  if (m.mode === "enforce") return "Every device has to be signed in. Nothing else gets the API.";
-  const days = Math.max(0, Math.floor((now - Date.parse(m.since)) / 86_400_000));
-  const seen = m.refused === 0 ? "nothing would have been refused" : `${m.refused} request${m.refused === 1 ? "" : "s"} without a session would have been refused`;
-  const tail = m.hand ? " Set back by hand: it stays until you turn it on." : m.ready ? " It turns itself on at the next check." : m.why ? ` Not yet: ${m.why}.` : "";
-  return `Devices without a session still get in. In ${days === 1 ? "1 day" : `${days} days`}, ${seen}.${tail}`;
-}
-
-/** The notice for the owner when the install enforced a way in by itself in the last 7 days; null otherwise. */
-export function autoNotice(audit: AuditRow[] | null, now: number): string | null {
-  for (const a of [...(audit ?? [])].reverse()) {
-    if (a.event === "mode" && a.by === "auto" && now - Date.parse(a.at) < 7 * 86_400_000) return `Fyr now asks every device to sign in. ${a.detail?.includes("fyr auth observe") ? "Run fyr auth observe on the host to go back." : ""}`.trim();
-  }
-  return null;
 }
 
 /** An approval code as typed: letters and digits only, 8 at most, upper case. */

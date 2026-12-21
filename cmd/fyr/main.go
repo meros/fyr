@@ -7,7 +7,7 @@
 //	fyr install BUILD_DIR   make BUILD_DIR/fyrd the current build
 //	fyr --version           the launcher's version and the current build's (V0.versioned-releases)
 //	fyr open [-app]         sign this machine's browser in and open Fyr (V0.130)
-//	fyr auth status|observe|enforce [way]|owner [LOGIN]   modes and Tailscale owner login (V0.157, V0.owner-without-tailnet)
+//	fyr auth status|owner [LOGIN]   sign-in and the Tailscale owner login (V0.157, V0.owner-without-tailnet)
 //	fyr device add|approve CODE|revoke ID|list   the signed-in devices (V0.157)
 //	fyr pair [CODE [-addr host:port]]   open an invite, or join with one (V0.159)
 //	fyr host list|busy|remove ID|drive ID on|off   (V0.158, V0.160, V0.owner-host-busy)
@@ -38,7 +38,7 @@ const fyrUsage = `Fyr — control room for coding agents.
 Usage:
   fyr [-data DIR] [-seed PATH] [-- fyrd flags…]   Run the Fyr daemon
   fyr open [-app] [-data DIR]                     Sign this browser in and open Fyr
-  fyr auth status | observe [way] | enforce [way] | owner [LOGIN]
+  fyr auth status | owner [LOGIN]
   fyr device add [-name N] | approve CODE | revoke ID | list
   fyr host list | busy | remove ID | drive ID on|off
   fyr pair [CODE [-addr host:port]]               Open an invite or pair with one
