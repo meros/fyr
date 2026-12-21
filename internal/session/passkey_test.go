@@ -49,8 +49,8 @@ func TestAnUnlockIsSetUpOnlyInsideItsWindow(t *testing.T) {
 		_, err := s.Enrol(d, pkOrigin, pkRP, "x", cred(k.Create(ch, pkOrigin, pkRP)))
 		return err
 	}
-	if err := try(); !errors.Is(err, ErrNotReadOnly) {
-		t.Fatalf("a full client: %v", err)
+	if err := try(); !errors.Is(err, ErrNoKeySetup) {
+		t.Fatalf("a full client with no window: %v", err)
 	}
 	s.SetReadOnly(d.Client(), true, "owner.sock")
 	c.t = c.t.Add(EnrolFor)

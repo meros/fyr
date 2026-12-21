@@ -60,7 +60,11 @@ func (l *Live) reservePort() (int, error) {
 }
 
 // NewLive builds the fixture and starts both fyrds. Close stops them.
-func NewLive() (l *Live, err error) {
+func NewLive() (*Live, error) { return NewLiveWith(nil) }
+
+// NewLiveWith is NewLive with more of the laptop's config, such as
+// stepUpMinutes (the browser test turns the passkey step-up on).
+func NewLiveWith(extra map[string]any) (l *Live, err error) {
 	l = &Live{OwnerLogin: "owner@example.com"}
 	defer func() {
 		if err != nil {
@@ -126,8 +130,11 @@ func NewLive() (l *Live, err error) {
 	// every user but root, so the harness names its own user (config
 	// serveSocketUsers). The static host and the host listener are what the
 	// owner's config still says; this build follows neither.
-	l.Laptop, err = Start(Options{Name: "laptop", Data: data, Tailscale: l.TS, Extra: map[string]any{"serveSocketUsers": []int{os.Getuid()}, "ownerLogin": l.OwnerLogin,
-		"hostListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(oldHostPort))},
+	cfg := map[string]any{"serveSocketUsers": []int{os.Getuid()}, "ownerLogin": l.OwnerLogin, "hostListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(oldHostPort))}
+	for k, v := range extra {
+		cfg[k] = v
+	}
+	l.Laptop, err = Start(Options{Name: "laptop", Data: data, Tailscale: l.TS, Extra: cfg,
 		Hosts: []HostEntry{{Name: "server", URL: "http://127.0.0.1:1"}}})
 	if err != nil {
 		return nil, err

@@ -85,6 +85,29 @@ func (o Owner) Register(endpoint, device string) (string, error) {
 	return out.Endpoint, nil
 }
 
+// Confirm asks the owner socket to confirm the window's session (POST
+// /session/confirm, V0.passkey-step-up): the page may then change who is
+// trusted (approve or add a device, pair a host) for 5 minutes. The window has
+// no passkey to use; the socket stands for it, as fyr device does.
+func (o Owner) Confirm(cookie string) (string, error) {
+	body, _ := json.Marshal(map[string]string{"cookie": cookie})
+	resp, err := o.client(5*time.Second).Post("http://owner/session/confirm", "application/json", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var out struct {
+		OK    bool
+		Until string
+		Error string
+	}
+	json.NewDecoder(resp.Body).Decode(&out)
+	if resp.StatusCode != 200 || !out.OK {
+		return "", fmt.Errorf("POST /session/confirm: %s %s", resp.Status, out.Error)
+	}
+	return out.Until, nil
+}
+
 // NativePrefix starts a native device's endpoint (push.NativePrefix).
 const NativePrefix = "native:"
 

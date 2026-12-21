@@ -331,9 +331,11 @@ func (f *Front) frontState(w http.ResponseWriter, r *http.Request) {
 	if gs := f.shownGroupsLocked(); len(gs) > 0 { // decision 0047: live replicated project groups
 		out["projectGroups"] = gs
 	}
-	if p, ok := signedIn(r); ok && (p.Access == principal.AccessRead || p.Access == principal.AccessUnlocked) { // V0.readonly-client: the lock mark
-		out["readOnly"] = true
-		out["lock"] = f.lockState(r, p.ID) // V0.passkey-unlock
+	if p, ok := signedIn(r); ok && f.opt.Auth != nil {
+		if p.Access == principal.AccessRead || p.Access == principal.AccessUnlocked { // V0.readonly-client: the lock mark
+			out["readOnly"] = true
+		}
+		out["lock"] = f.lockState(r, p.ID) // V0.passkey-unlock; a full client's passkey too (V0.passkey-step-up)
 	}
 	f.mu.Unlock()
 	b, err := json.Marshal(out)

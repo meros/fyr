@@ -226,13 +226,14 @@ type config struct {
 	ConfigCheckMillis int `json:"configCheckMillis"`
 	LinkBackoffMillis int `json:"linkBackoffMillis"`
 	LinkDialMillis    int `json:"linkDialMillis"`
-	// StepUpMinutes: how old a browser session must be to widen trust (approve a
-	// device, add one, pair an install); absent is 5, 0 turns the rule off. The owner
-	// socket is never asked (decision 0030 3.4).
+	// StepUpMinutes: how long a passkey's confirmation lets a browser session
+	// change who is trusted (approve or add a device, pair an install, the
+	// read-only and unlock switches; V0.passkey-step-up); absent is 5, 0 turns the
+	// check off. The owner socket is never asked (decision 0030 3.4).
 	StepUpMinutes *int `json:"stepUpMinutes"`
 }
 
-// stepUp is the session age that widens trust.
+// stepUp is how long a passkey's confirmation lasts.
 func (c config) stepUp() time.Duration {
 	if c.StepUpMinutes == nil {
 		return session.DefaultStepUp

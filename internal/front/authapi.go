@@ -274,16 +274,12 @@ func (f *Front) authAPI(mux muxer) {
 		}
 		api.WriteJSON(w, 200, s)
 	})
-	wide := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) { // trust-widening: a session that has lived a while
+	wide := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) { // trust-widening: a passkey confirmed it (V0.passkey-step-up)
 		p, ok := need(w, r)
 		if !ok {
 			return p, false
 		}
-		if err := st.StepUp(sessionID(r)); err != nil {
-			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": err.Error()})
-			return p, false
-		}
-		return p, true
+		return p, f.stepUp(w, r)
 	}
 	mux.HandleFunc("POST /api/front/auth/approve", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := wide(w, r); !ok {

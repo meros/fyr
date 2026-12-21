@@ -80,6 +80,7 @@ type Chrome struct {
 	LoadFailed func()                                                                // a main-frame load failed
 	External   func(url string)                                                      // open url in the default browser
 	Bridge     func(msg []byte) (any, error)                                         // a fyrPush message from the page
+	Confirm    func(cookie string) (any, error)                                      // the page's {op: "confirm"}, with the window's session (V0.passkey-step-up)
 	Bounds     func(Geometry)                                                        // the window's size changed
 	Start      func(args []string) (*exec.Cmd, io.ReadCloser, io.WriteCloser, error) // tests replace it
 
@@ -580,10 +581,28 @@ func (w *Chrome) bindingCalled(r *chromeRun, session string, raw json.RawMessage
 	if json.Unmarshal([]byte(p.Payload), &msg) != nil || msg.ID == 0 {
 		return
 	}
+	var op struct{ Op string }
+	json.Unmarshal(msg.M, &op)
 	go func() {
 		var res any
 		err := fmt.Errorf("not available")
-		if w.Bridge != nil {
+		switch {
+		case op.Op == "confirm" && w.Confirm != nil:
+			// V0.passkey-step-up: the owner socket confirms the window's own
+			// session, read from the browser's jar (the page cannot read it).
+			var jar struct {
+				Cookies []struct{ Name, Value string } `json:"cookies"`
+			}
+			if err = r.c.call(session, "Network.getCookies", map[string]any{"urls": []string{w.origin() + "/"}}, &jar); err == nil {
+				have := ""
+				for _, ck := range jar.Cookies {
+					if ck.Name == sessionCookie {
+						have = ck.Value
+					}
+				}
+				res, err = w.Confirm(have)
+			}
+		case w.Bridge != nil:
 			res, err = w.Bridge(msg.M)
 		}
 		ok := err == nil

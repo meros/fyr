@@ -110,6 +110,7 @@ type Store struct {
 	enrol          map[string]time.Time // by client
 	challenges     map[string]challenge // by session hash
 	grants         map[string]*grant    // by session hash
+	proofs         map[string]*grant    // by session hash: a passkey confirmed it (V0.passkey-step-up)
 	fails          map[string][]time.Time
 	blocked        map[string]time.Time
 	onLock         []func(client string)
