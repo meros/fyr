@@ -343,19 +343,12 @@ func TestAnACLThatBlocksOneDirection(t *testing.T) {
 	}
 }
 
-// A peer that speaks only fyr-peer/1 is shown as older, with no link.
+// A peer that speaks only fyr-peer/1 runs an old build: no link, and the status says to update it.
 func TestAnOlderPeerHasNoLink(t *testing.T) {
 	t.Parallel()
 	a := newNode(t)
 	k := key(t)
-	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	srv, err := Serve(ln, k, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
-	// Serve offers /2 and closes it: from the dialer's side that is a link that never
-	// comes up. An install that offers only /1 is the older one; make one.
+	// An install on an old build offers only /1; make one.
 	old := oldListener(t, k)
 	h, p := hostPort(old)
 	a.setMembers(Peer{ID: k.ID(), Key: k.Public, Name: "old", Host: h, Port: p})

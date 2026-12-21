@@ -182,7 +182,7 @@ func Start(ctx context.Context, d Deps) {
 					continue
 				}
 				// membership decides who is followed; an address only decides who is dialled
-				fr.UsePeerLink(m.ID, m.Name, front.PeerEndpoint{ID: m.ID, Addr: Addr(m), Dial: dial, Mesh: mesh})
+				fr.UsePeerLink(m.ID, m.Name, front.PeerEndpoint{ID: m.ID, Addr: Addr(m), Mesh: mesh})
 			}
 		}
 		ros.OnChange(follow)

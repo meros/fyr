@@ -26,8 +26,10 @@ import (
 	"github.com/meros/fyr/internal/roster"
 )
 
-// ALPN is the protocol of the first peer link: HTTP/1.1 inside TLS 1.3, one
-// request at a time, front to host. ALPN2 is the two-way link (link.go).
+// ALPN2 is the two-way link every member speaks (link.go). ALPN is HTTP/1.1
+// inside TLS 1.3, one request per connection: only pairing uses it, to prove the
+// other install's key before it is a member (DialTLS). A peer that answers a
+// link dial with ALPN runs an old build and is not followed (ErrOlderVersion).
 const (
 	ALPN  = "fyr-peer/1"
 	ALPN2 = "fyr-peer/2"
@@ -148,8 +150,8 @@ func ClientConfig(k *identity.Key, want string, o Options) (*tls.Config, error) 
 type Options struct {
 	// Link offers fyr-peer/2 beside fyr-peer/1 (one ClientHello, never a retry with
 	// /1 alone: the choice is inside the TLS transcript, so no one can force the
-	// older one); without it only /1 is offered, for the callers that speak
-	// HTTP/1.1 (pairing, an older peer).
+	// older one); a peer that picks /1 runs an old build and gets no link. Without
+	// it only /1 is offered: the pairing dial, which speaks HTTP/1.1.
 	Link bool
 	// Rotation is shown in this side's certificate: the rotations that lead to its
 	// key (roster.RotationChain), for a peer that knows only an older key.
@@ -185,8 +187,8 @@ type DialError struct{ Err error }
 func (e *DialError) Error() string { return "peer link: " + e.Err.Error() }
 func (e *DialError) Unwrap() error { return e.Err }
 
-// DialTLS connects to addr and requires the install want, speaking fyr-peer/1.
-// It is a DialTLSContext of an http.Transport.
+// DialTLS connects to addr and requires the install want, speaking fyr-peer/1:
+// the pairing dial, whose handshake proves the key before one request (Once).
 func (d *Dialer) DialTLS(ctx context.Context, want, addr string) (net.Conn, error) {
 	c, err := d.dialTLS(ctx, want, addr, false)
 	if err != nil {
@@ -196,7 +198,7 @@ func (d *Dialer) DialTLS(ctx context.Context, want, addr string) (net.Conn, erro
 }
 
 // DialLink connects for a link: fyr-peer/2 is offered beside /1, and the protocol
-// the peer chose is returned (an older peer answers /1: no link, one way).
+// the peer chose is returned (a peer on an old build answers /1: no link).
 func (d *Dialer) DialLink(ctx context.Context, want, addr string) (net.Conn, string, error) {
 	c, err := d.dialTLS(ctx, want, addr, true)
 	if err != nil {
@@ -233,27 +235,12 @@ func (d *Dialer) dialTLS(ctx context.Context, want, addr string, link bool) (net
 	return conn, nil
 }
 
-// Client is an HTTP client that reaches the install want at addr over the link.
-func (d *Dialer) Client(want, addr string) *http.Client {
-	return &http.Client{Timeout: 30 * time.Second, Transport: d.Transport(want, addr)}
-}
-
-// Transport is that client's transport; every request goes to addr, whatever
-// its URL says.
-func (d *Dialer) Transport(want, addr string) *http.Transport {
-	return &http.Transport{
-		DialTLSContext:  func(ctx context.Context, _, _ string) (net.Conn, error) { return d.DialTLS(ctx, want, addr) },
-		MaxIdleConns:    4,
-		IdleConnTimeout: 60 * time.Second,
-	}
-}
-
 type callerKey struct{}
 type rotationKey struct{}
 
 // conn is an accepted peer connection. It is not a *tls.Conn on purpose: net/http
 // would then refuse an ALPN protocol it does not know, and the peer port speaks
-// its own, "fyr-peer/1", which is HTTP/1.1 inside TLS 1.3.
+// its own, "fyr-peer/1" (pairing), which is HTTP/1.1 inside TLS 1.3.
 type conn struct {
 	*tls.Conn
 	caller   ed25519.PublicKey
@@ -278,7 +265,7 @@ type LinkConn struct {
 }
 
 // Listen wraps inner (a TCP listener) as the peer port: it accepts TLS 1.3 with
-// ALPN fyr-peer/1, does each handshake apart from the others (a stalled client
+// ALPN fyr-peer/2 (Links) or fyr-peer/1 (Accept), does each handshake apart from the others (a stalled client
 // holds up no one), and drops a connection that has not finished it in 10 s.
 func Listen(inner net.Listener, k *identity.Key, rotation ...roster.Statement) (net.Listener, error) {
 	cfg, err := ServerConfig(k, rotation...)
@@ -291,8 +278,7 @@ func Listen(inner net.Listener, k *identity.Key, rotation ...roster.Statement) (
 }
 
 // Links is where the connections that negotiated fyr-peer/2 arrive, when the
-// listener comes from Listen; a caller that takes none of them (Serve) has them
-// closed.
+// listener comes from Listen.
 func Links(l net.Listener) <-chan *LinkConn {
 	if pl, ok := l.(*listener); ok {
 		return pl.links
@@ -372,14 +358,9 @@ func ConnContext(ctx context.Context, c net.Conn) context.Context {
 	return ctx
 }
 
-// Serve runs h on the peer port at inner until the server is closed. It speaks
-// fyr-peer/1 only: a connection that negotiated /2 is closed (ServeMesh takes them).
-func Serve(inner net.Listener, k *identity.Key, h http.Handler, rotation ...roster.Statement) (*http.Server, error) {
-	return ServeMesh(inner, k, h, func(lc *LinkConn) { lc.Conn.Close() }, rotation...)
-}
-
-// ServeMesh is Serve with the fyr-peer/2 connections handed to onLink (the mesh's
-// Accept): the peer port speaks both, and offers /2 first.
+// ServeMesh runs the peer port at inner until the server is closed: the fyr-peer/2
+// connections go to onLink (the mesh's Accept; nil closes them), and h serves the
+// fyr-peer/1 requests (pairing). It offers /2 first.
 func ServeMesh(inner net.Listener, k *identity.Key, h http.Handler, onLink func(*LinkConn), rotation ...roster.Statement) (*http.Server, error) {
 	l, err := Listen(inner, k, rotation...)
 	if err != nil {
@@ -392,7 +373,11 @@ func ServeMesh(inner net.Listener, k *identity.Key, h http.Handler, onLink func(
 			for {
 				select {
 				case lc := <-links:
-					onLink(lc)
+					if onLink == nil {
+						lc.Conn.Close()
+					} else {
+						onLink(lc)
+					}
 				case <-l.(*listener).one:
 					return
 				}

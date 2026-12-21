@@ -68,7 +68,7 @@ const LINK_WHY: Record<string, string> = {
   "key-mismatch": "another host answered than the one that is paired",
   "not-a-member": "it does not have this host as a member yet",
   removed: "it was removed from the roster",
-  "older-version": "it runs an older Fyr: followed one way until it is updated",
+  "older-version": "it runs an old build of Fyr: update it",
   "no-address": "no address for it yet; it may open the link itself",
   "no-route": "no route to it",
   closed: "the link closed",

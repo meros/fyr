@@ -160,20 +160,17 @@ func (f *Front) RoutePatterns() []string { return f.mux().patterns }
 type PeerEndpoint struct {
 	ID   string
 	Addr string // host:port of its peer port; "" when only the host can open the link
-	Dial *peerlink.Dialer
 	// Mesh is the link manager: the two-way link to this host, opened by either side.
-	// With it the front sends over the link; Dial stays as the route to a peer of an
-	// older slice (fyr-peer/1, one way).
+	// The front sends over it and over nothing else.
 	Mesh *peerlink.Mesh
 }
 
 type peerRoute struct {
-	rt     http.RoundTripper // the two-way link; nil without a mesh
-	legacy http.RoundTripper // one request per connection (fyr-peer/1), for a peer of an older slice
-	base   *url.URL
-	id     string
-	addr   string
-	mesh   *peerlink.Mesh
+	rt   http.RoundTripper // the two-way link
+	base *url.URL
+	id   string
+	addr string
+	mesh *peerlink.Mesh
 }
 
 // linkTransport is how a front reaches one host: over the peer link, or, for a
@@ -192,21 +189,14 @@ func (t *linkTransport) attach(ep PeerEndpoint) {
 		host = ep.ID // a member that only dials in: the address means nothing, the link is the route
 	}
 	base, err := url.Parse("https://" + host)
-	if err != nil || (ep.Dial == nil && ep.Mesh == nil) {
+	if err != nil || ep.Mesh == nil {
 		return
 	}
-	r := &peerRoute{base: base, id: ep.ID, addr: ep.Addr, mesh: ep.Mesh}
-	if ep.Mesh != nil {
-		wait := time.Duration(0)
-		if t.directBase == nil { // no other route: a request waits a moment for a link
-			wait = 5 * time.Second
-		}
-		r.rt = ep.Mesh.Transport(ep.ID, wait)
+	wait := time.Duration(0)
+	if t.directBase == nil { // no other route: a request waits a moment for a link
+		wait = 5 * time.Second
 	}
-	if ep.Dial != nil && ep.Addr != "" {
-		r.legacy = ep.Dial.Transport(ep.ID, ep.Addr)
-	}
-	t.peer.Store(r)
+	t.peer.Store(&peerRoute{rt: ep.Mesh.Transport(ep.ID, wait), base: base, id: ep.ID, addr: ep.Addr, mesh: ep.Mesh})
 }
 
 // peerID is the install the peer link is pinned to, "" with none.
@@ -229,35 +219,7 @@ func (t *linkTransport) peerAddr() string {
 func (t *linkTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	p := t.peer.Load()
 	if p != nil {
-		var lastErr error
-		// 1. the two-way link, when it is up
-		if p.rt != nil {
-			resp, err := p.rt.RoundTrip(reroute(r, p.base))
-			if err == nil {
-				return resp, nil
-			}
-			var nl *peerlink.ErrNoLink
-			if !errors.As(err, &nl) {
-				return nil, err // the link was up: a failure on it is the request's own
-			}
-			lastErr = err
-		}
-		// 2. a peer of an older slice: one request per connection
-		if p.legacy != nil && (p.mesh == nil || p.mesh.Status(p.id).Err == nil || p.mesh.Status(p.id).Err.Kind == peerlink.ErrOlderVersion) {
-			resp, err := p.legacy.RoundTrip(reroute(r, p.base))
-			if err == nil {
-				return resp, nil
-			}
-			var de *peerlink.DialError
-			if !errors.As(err, &de) {
-				return nil, err
-			}
-			lastErr = err
-		}
-		if lastErr != nil {
-			return nil, lastErr
-		}
-		return nil, errors.New("no route to the host: its peer link is down")
+		return p.rt.RoundTrip(reroute(r, p.base))
 	}
 	if t.directBase == nil {
 		return nil, errors.New("no route to the host: it is not paired, or its peer link is down")
@@ -359,8 +321,6 @@ func (t *linkTransport) linkStatus() api.Link {
 		return api.Link{State: "up", Via: "pipe"}
 	case p == nil:
 		return api.Link{State: "down", Via: "peer"}
-	case p.mesh == nil:
-		return api.Link{State: "up", Via: "peer"} // a one-way link of an older slice
 	}
 	st := p.mesh.Status(p.id)
 	out := api.Link{State: st.State, Via: "peer", Opened: st.Opened}
@@ -369,9 +329,6 @@ func (t *linkTransport) linkStatus() api.Link {
 	}
 	if st.Err != nil {
 		out.Error = &api.LinkError{Kind: st.Err.Kind, Text: st.Err.Text}
-		if st.Err.Kind == peerlink.ErrOlderVersion && p.legacy != nil { // followed one way over fyr-peer/1
-			out.State, out.Opened = "up", "here"
-		}
 	}
 	return out
 }

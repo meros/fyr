@@ -380,9 +380,6 @@ func addr(m roster.Member) string {
 	return net.JoinHostPort(h, strconv.Itoa(m.Port))
 }
 
-// Client is an HTTP client to a member over the link, pinned to its id.
-func (e *Env) Client(m roster.Member) *http.Client { return e.Dial.Client(m.ID, addr(m)) }
-
 // PairRound runs condition 1 against every node of the same tailnet user that
 // is not in the roster yet. Nodes that fail it are left alone and tried again
 // next round (a Serve that is not up yet).
@@ -461,13 +458,17 @@ func (e *Env) pairWith(ctx context.Context, self, node tailnet.StatusNode) error
 	return nil
 }
 
-// Sync exchanges statements with every member that has a peer port: ours to
-// them, theirs to us. A member that is not reachable is left for the next round.
+// Sync exchanges statements with every member whose link is up: ours to them,
+// theirs to us. A member with no link is left for the next round; the mesh opens
+// the link and kicks a round when it is up.
 func (e *Env) Sync(ctx context.Context) {
+	if e.Mesh == nil {
+		return
+	}
 	var wg sync.WaitGroup
 	for _, m := range e.Roster.Members() {
-		if m.ID == e.Key.ID() || (m.Port == 0 && (e.Mesh == nil || !e.Mesh.Up(m.ID))) {
-			continue // nothing to dial and no link up: it may open one itself
+		if m.ID == e.Key.ID() || !e.Mesh.Up(m.ID) {
+			continue
 		}
 		wg.Add(1)
 		go func() {
@@ -491,18 +492,10 @@ func (e *Env) syncWith(ctx context.Context, m roster.Member) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	body, _ := json.Marshal(e.Roster.Statements())
-	var rt http.RoundTripper
-	url := "https://" + addr(m) + "/roster"
-	if e.Mesh != nil && e.Mesh.Up(m.ID) { // over the link, whichever side opened it
-		rt, url = e.Mesh.Transport(m.ID, 0), "http://peer.link/roster"
-	} else {
-		tr := e.Dial.Transport(m.ID, addr(m))
-		defer tr.CloseIdleConnections()
-		rt = tr
-	}
-	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	// over the link, whichever side opened it
+	req, _ := http.NewRequestWithContext(ctx, "POST", "http://peer.link/roster", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Transport: rt}).Do(req)
+	resp, err := (&http.Client{Transport: e.Mesh.Transport(m.ID, 0)}).Do(req)
 	if err != nil {
 		return err
 	}
