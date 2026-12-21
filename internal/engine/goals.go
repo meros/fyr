@@ -199,6 +199,7 @@ func (e *Engine) goalForNew(thread string, a core.Args) (undo func(), r api.Repl
 func (e *Engine) goalsMoved(thread string) {
 	e.mu.Lock()
 	var land []core.GoalLandedArgs
+	var unlinked []core.GoalUnlinkedArgs
 	hit := thread == "" && len(e.goals) > 0
 	now := e.Now()
 	env := e.goalEnvLocked(now)
@@ -210,6 +211,9 @@ func (e *Engine) goalsMoved(thread string) {
 		if l := core.GoalLandings(g, env, now); l != nil {
 			land = append(land, core.GoalLandedArgs{Goal: id, Landed: l})
 		}
+		if ps := core.GoalUnlinked(g, env); ps != nil { // V0.goal-closable-points
+			unlinked = append(unlinked, core.GoalUnlinkedArgs{Goal: id, Points: ps})
+		}
 	}
 	e.mu.Unlock()
 	if !hit {
@@ -218,6 +222,11 @@ func (e *Engine) goalsMoved(thread string) {
 	for _, l := range land {
 		if r, _ := e.storeGoal(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindGoalLanded, Args: l}); !r.OK {
 			log.Printf("goal %s: landed: %s", l.Goal, r.Error)
+		}
+	}
+	for _, u := range unlinked {
+		if r := e.applyGoal(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindGoalUnlinked, Args: u}); !r.OK {
+			log.Printf("goal %s: unlinked: %s", u.Goal, r.Error)
 		}
 	}
 	e.sendGoals()
