@@ -252,11 +252,21 @@ export function railFixture(now: number): Fixture {
       }),
     );
   }
+  // V0.delivery-slot: the first settled threads say what they delivered and where; the rest named nothing.
+  const delivered: { title: string; settle: NonNullable<ThreadDTO["settle"]> }[] = [
+    { title: "Fix the iPad split view", settle: { why: "pushed to main", delivery: { kind: "pushed", ref: "a1b2c3d4e5f6", proof: "a1b2c3d on origin/main" } } },
+    { title: "Rotate the staging keys", settle: { why: "the script ran", delivery: { kind: "ran", ref: "a_rot4e2f19", proof: "exit 0" } } },
+    { title: "Report on slow queries", settle: { why: "question answered", delivery: { kind: "answered" } } },
+    { title: "Split the billing work", settle: { why: "the rest is in its own thread", delivery: { kind: "handoff", ref: "t_lasso", proof: "thread exists" } } },
+    { title: "File the Safari bug", settle: { why: "issue filed", delivery: { kind: "sent", ref: "https://github.com/acme/web/issues/412" } } },
+  ];
   for (let i = 0; i < 11; i++) {
+    const dl = i >= 1 ? delivered[i - 1] : undefined;
     threads.push(
-      base(`t_set${i}`, `Settled thread ${i + 1}`, now, 90 + i * 60, {
+      base(`t_set${i}`, dl?.title ?? `Settled thread ${i + 1}`, now, 90 + i * 60, {
         attention: { state: "settled", section: "settled", reason: "" },
         settledAt: min(90 + i * 60),
+        ...(dl ? { settle: dl.settle } : {}),
         unavailable: { ...quiet, "thread.settle": "Already settled" },
         // V0.settle-keeps-wake: the first settled thread keeps its wake-up in three days at 09:00; the row shows when it returns
         ...(i === 0 ? settledWake(now) : {}),

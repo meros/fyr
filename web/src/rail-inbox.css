@@ -111,6 +111,7 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .pr{display:inline-block;height:18px;padding:0 8px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
 .pr.ok{color:var(--calm)}.pr.fail{color:var(--signal-ink);border-color:var(--signal-ink)}.pr.merged{background:var(--sunken)}
 .pr.none{display:none}
+.pr.dlv:is(button){font:var(--t-badge);cursor:pointer;text-align:left}.pr.dlv:is(button):not(.merged){background:none}.pr.dlv.link{cursor:pointer;text-decoration:none}.pr.dlv.link:hover{color:var(--ink);border-color:var(--line-strong)} /* V0.delivery-slot: the settled row's delivery, a link to its ref on the desktop */
 /* V0.rows-quiet, V0.compact-row-title-room (SPEC U16): compact rows give the title the full first line (cut at one line)
    beside the age. Rows without metadata (.no-meta) stay one line of 32 px (48 px on the phone); rows with metadata (↳,
    heavy work, detail, CPU/memory, PR/change/wake chips) place that quiet line on row 2 so titles are never crushed.

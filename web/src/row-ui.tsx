@@ -31,6 +31,8 @@ import { WakeChip } from "./wake-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { goalDoneText, goalNeedsText, type Goal } from "./goals.ts";
 import { GoalBar } from "./goal-bar-ui.tsx";
+import { deliveryChip } from "./delivery.ts";
+import { ThreadTitlesContext } from "./thread-context.ts";
 
 /** What differs between the fronts, each for a reason. */
 interface RowLook {
@@ -175,7 +177,12 @@ function GuestTag({ why }: { why: GuestWhy }) {
   );
 }
 
-function PrBadge({ t, short }: { t: Thread; short?: boolean }) {
+/** V0.delivery-slot: the row's PR slot is a delivery slot. Open work (a PR, a change) shows as before; a settled thread
+ *  whose agent named its delivery shows it ("merged #1166", "handoff Adapter seam"), else its ended PR as before. */
+function PrBadge({ t, short, look }: { t: Thread; short?: boolean; look: RowLook }) {
+  const titles = useContext(ThreadTitlesContext);
+  const d = deliveryChip(t, titles);
+  if (d) return <DeliveryBadge d={d} look={look} />;
   const c = changeChip(t, short); // V0.59 (8): a change that is not a PR, when no PR is open
   if (c)
     return (
@@ -188,6 +195,60 @@ function PrBadge({ t, short }: { t: Thread; short?: boolean }) {
   return (
     <span class={`pr ${l.cls}`} title={l.title}>
       {l.text}
+    </span>
+  );
+}
+
+/** V0.delivery-slot: a settled thread's delivery. On the desktop the proof is in the title (hover) and the ref is a link
+ *  (a page, a PR, a thread). The phone has no hover and its long press opens the row's actions, so a tap on the chip
+ *  shows the proof in place instead; a tap anywhere else on the row opens the thread, as on every phone row (RowLook.link). */
+function DeliveryBadge({ d, look }: { d: NonNullable<ReturnType<typeof deliveryChip>>; look: RowLook }) {
+  const dir = useDirectory();
+  const [open, setOpen] = useState(false);
+  const cls = `pr dlv${d.cls ? ` ${d.cls}` : ""}`;
+  if (!look.link) {
+    if (!d.proof) return <span class={cls} title={d.title}>{d.text}</span>;
+    return (
+      <button
+        type="button"
+        class={`${cls} tap`}
+        title={d.title}
+        aria-expanded={open}
+        aria-label={`${d.text}: ${open ? "hide" : "show"} the proof`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+      >
+        <span>{open ? `${d.text} · ${d.proof}` : d.text}</span>
+      </button>
+    );
+  }
+  if (d.href)
+    return (
+      <a class={`${cls} link`} href={d.href} target="_blank" rel="noopener noreferrer" title={d.title} onClick={(e) => e.stopPropagation()}>
+        {d.text}
+      </a>
+    );
+  if (d.thread) {
+    const id = d.thread;
+    return (
+      <button
+        type="button"
+        class={`${cls} link`}
+        title={d.title}
+        onClick={(e) => {
+          e.stopPropagation();
+          dir.openThread(id);
+        }}
+      >
+        {d.text}
+      </button>
+    );
+  }
+  return (
+    <span class={cls} title={d.title}>
+      {d.text}
     </span>
   );
 }
@@ -264,7 +325,7 @@ function RowFrom({ t, look, more, name, provider }: { t: Thread; look: RowLook; 
 }
 
 function hasChange(t: Thread): boolean {
-  return !!(threadPrs(t).length || changeChip(t));
+  return !!(threadPrs(t).length || changeChip(t) || deliveryChip(t)); // V0.delivery-slot
 }
 
 /** V0.ux-inbox-vocabulary-queue, V0.compact-row-title-room: unified inbox thread row shared by desktop and phone across
@@ -349,7 +410,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
         </span>
         {(chip || wake) && (
           <span class="cl">
-            {chip && <PrBadge t={t} />}
+            {chip && <PrBadge t={t} look={look} />}
             <WakeChip t={t} now={now} cls="pr" />
           </span>
         )}
@@ -408,7 +469,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
             <span class="cl">
               {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
               {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
-              {hasChg && <PrBadge t={t} short />}
+              {hasChg && <PrBadge t={t} short look={look} />}
               {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
               {inlineAction}
             </span>
