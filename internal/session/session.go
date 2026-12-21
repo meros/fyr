@@ -66,6 +66,9 @@ type Device struct {
 	Code     string `json:"code,omitempty"`    // the approval code of a pending device
 	// CodeUntil is when the code ends; the pending device goes with it.
 	CodeUntil time.Time `json:"codeUntil,omitempty"`
+	// Phone: a phone or tablet by its browser's name or its tailnet node's
+	// system, said when it waits for approval (V0.readonly-default).
+	Phone bool `json:"phone,omitempty"`
 }
 
 // once is a one-time link. It is kept in kv under onceKey by the SHA-256 of
@@ -233,7 +236,12 @@ func (s *Store) Redeem(tok, have, agent string) (cookie string, d *Device, err e
 	if agent != "" {
 		name = agent + " · " + o.Name
 	}
-	cookie, d = s.MintFor(o.How, name, "", o.By)
+	cookie, d = s.mint(Device{How: o.How, Name: name, By: o.By, Phone: MobileName(agent)})
+	by := "owner.sock"
+	if o.By != "" {
+		by = "device:" + o.By
+	}
+	s.newClientDefault(d, by) // V0.readonly-default: the link was a full device's or the owner socket's
 	return cookie, d, nil
 }
 

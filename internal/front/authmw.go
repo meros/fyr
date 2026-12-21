@@ -282,6 +282,9 @@ func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request) (d *session
 		f.refuseBlocked(w, r)
 		return nil, false, true
 	case session.EnrolPending:
+		if session.MobileOS(node.OS) { // V0.readonly-default: tailscaled knows a phone better than its browser's name
+			st.MarkPhone(nd.ID)
+		}
 		setSession(w, token, true)
 		log.Printf("auth: %s (%s) waits for approval, code %s", nd.Name, node.Name, nd.Code)
 		return nd, true, false

@@ -36,6 +36,7 @@ type Node struct {
 	SharedIn bool
 	Online   bool
 	Expired  bool // the node key has expired
+	OS       string // Hostinfo.OS in whois ("android", "iOS"); "" says nothing
 }
 
 // Tailscaled is a fake tailscaled: the LocalAPI (status and whois) on a Unix
@@ -198,6 +199,9 @@ func (t *Tailscaled) whois(w http.ResponseWriter, r *http.Request) {
 	node := map[string]any{"Name": n.Name + ".", "StableID": "n" + n.IP, "Addresses": []string{n.IP + "/32"}}
 	if n.SharedIn {
 		node["Sharer"] = 99
+	}
+	if n.OS != "" {
+		node["Hostinfo"] = map[string]any{"OS": n.OS}
 	}
 	var prof map[string]any
 	if len(n.Tags) > 0 {
