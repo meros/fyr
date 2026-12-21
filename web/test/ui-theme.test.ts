@@ -567,3 +567,14 @@ test("CSS cascade layers, view-transition scoping, press motion, select chevron,
   assert.match(dropSection, /document\.body/);
   assert.match(dropSection, /getBoundingClientRect\(/);
 });
+
+test("bar Tabs use a flat sliding underline instead of a curved rounded border-bottom", () => {
+  const compCss = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
+  const navTsx = readFileSync(join(web, "src/ui/Navigation.tsx"), "utf8");
+  const tabRule = compCss.match(/(^|\n)\.ui-tab\s*\{([^}]*)\}/);
+  assert.ok(tabRule, "components.css defines .ui-tab");
+  assert.doesNotMatch(tabRule[2], /border-radius:\s*var\(--ui-tab-radius\)/, ".ui-tab must not inherit rounded --ui-tab-radius on bar tabs");
+  assert.doesNotMatch(tabRule[2], /border-bottom:/, ".ui-tab must not draw a border-bottom that curves with border-radius");
+  assert.match(compCss, /\.ui-tabs\.bar\s*>\s*\.slide\.under\s*\{[^}]*background:\s*var\(--ui-tab-indicator\)/);
+  assert.match(navTsx, /variant === "bar" && <SlideMark under at=\{value\} \/>/);
+});

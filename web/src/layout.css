@@ -254,7 +254,7 @@ img{-webkit-user-drag:none}
 .prv-sw>.slide{background:var(--select);border-radius:var(--ui-radius-pill)}
 .m-app .prv-sw>.slide{border-radius:var(--ui-radius-m)}
 .prv-swb.on{background:transparent}
-:is(.seg,.chg-seg,.tabs,.m-tabs,.htabs,.prv-sw)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
+:is(.seg,.chg-seg,.tabs,.m-tabs,.htabs,.prv-sw,.ui-tabs.bar)>:not(.slide){position:relative;z-index:1;transition:color .18s ease-out,opacity .18s ease-out,scale .3s var(--spring)}
 .tabs button,.m-tabs button,.htabs .htab{border-bottom-color:transparent}
 
 /* Smooth chevron rotation on disclosures and calm loading skeletons (compositor-only, zero under reduced motion). */
