@@ -86,67 +86,99 @@ const (
 	InvRunSilentStuck = 15 * time.Minute
 )
 
-// engineThreadInvTexts describes each engine/runtime thread invariant in one sentence.
-var engineThreadInvTexts = map[string]string{
-	InvThreadRestartLiveWork:   "After host restart recovery, a thread still had live process state from before the restart.",
-	InvThreadStartingStuck:     "A thread stayed in Starting without a machine wait for more than 5 minutes.",
-	InvThreadHandoverStuck:     "A handover stayed in progress for more than 15 minutes.",
-	InvThreadMachineWaitStuck:  "A thread waited for the machine for more than 20 minutes (past PressureMaxWait).",
-	InvThreadSettledStillRuns:  "A settled thread stayed running for more than 2 minutes after settling.",
-	InvThreadOutboxStuck:       "A thread stayed idle with unread messages in its outbox for more than 2 minutes.",
-	InvThreadWakingFeedStalled: "A wakeable idle thread had a waking notice within budget that did not start a turn for more than 2 minutes.",
-	InvThreadRuleOverdue:       "A thread's armed rule held without firing after the clock pass.",
-	InvThreadActionRunStuck:    "A pressed action run stayed marked running for more than 2 hours.",
-	InvThreadAttentionDrift:    "The host's last broadcast attention state disagreed with the thread's computed attention.",
-	InvThreadSlotQueueDrift:    "A thread's SlotQueued flag disagreed with the host's heavy-job queue after sync.",
-	InvThreadPhantomRunning:    "A thread is marked Running, but the agent manager has no live turn for it for more than 30 seconds.",
-	InvThreadGhostRunning:      "The agent manager has a live turn for a thread that the engine marks as not Running for more than 30 seconds.",
-	InvThreadPhantomTasks:      "A thread's running background tasks disagreed with its agent process for more than 30 seconds.",
-	InvThreadPhantomDecision:   "A thread has an open process-bound question or approval that the agent manager is not waiting on for more than 30 seconds.",
-	InvThreadGhostDecision:     "The agent manager is blocked waiting on a permission or question that is not open on the thread for more than 30 seconds.",
-	InvThreadPhantomOutbox:     "A thread has unread messages in its outbox that the agent manager is not tracking for more than 30 seconds.",
-	InvThreadSelfWakeChurn:     "The CLI started 3 or more turns by itself within 10 minutes, each ended before the model answered or refused by the provider's quota.",
-	InvThreadDuplicateSend:     "The same owner message text arrived twice on one thread within 3 seconds with distinct command ids.",
-	InvThreadFailureChurn:      "A thread hit 3 or more consecutive failed runs within 10 minutes without an owner send or retry.",
-	InvThreadRunSilentStuck:    "A live turn with no open tools, tasks, decisions, or approval judge emitted no stream output for more than 15 minutes.",
-	InvThreadQuotaMissedOnEnd:  "A run ended cleanly while its turn summary opened with a provider quota notice: the quota halt was not classified.",
+// threadInvariant is one engine/runtime thread invariant: its stable id
+// (logs, cards and the invariant.fix command key on it), the one sentence its
+// card says, and, for one the tick checks, its check of one thread (tick).
+// The others are checked where their facts are: on apply, on load, and after
+// the slot-queue sync.
+type threadInvariant struct {
+	id   string
+	text string
+	tick func(p *tickPass, it *tickItem)
 }
 
-// engineThreadInvOrder is the display order of the engine/runtime thread invariants.
-var engineThreadInvOrder = []string{
-	InvThreadRestartLiveWork,
-	InvThreadStartingStuck,
-	InvThreadHandoverStuck,
-	InvThreadMachineWaitStuck,
-	InvThreadSettledStillRuns,
-	InvThreadOutboxStuck,
-	InvThreadWakingFeedStalled,
-	InvThreadRuleOverdue,
-	InvThreadActionRunStuck,
-	InvThreadAttentionDrift,
-	InvThreadSlotQueueDrift,
-	InvThreadPhantomRunning,
-	InvThreadGhostRunning,
-	InvThreadPhantomTasks,
-	InvThreadPhantomDecision,
-	InvThreadGhostDecision,
-	InvThreadPhantomOutbox,
-	InvThreadSelfWakeChurn,
-	InvThreadDuplicateSend,
-	InvThreadFailureChurn,
-	InvThreadRunSilentStuck,
-	InvThreadQuotaMissedOnEnd,
+// engineThreadInvariants is every engine/runtime thread invariant, in display
+// order; the tick runs their checks in this order too. A sentence that names
+// a threshold takes it from its constant, so the two cannot drift apart.
+var engineThreadInvariants = []threadInvariant{
+	{id: InvThreadRestartLiveWork, text: "After host restart recovery, a thread still had live process state from before the restart."},
+	{id: InvThreadStartingStuck, text: "A thread stayed in Starting without a machine wait for more than " + invSpan(InvStartingStuck) + ".", tick: tickStartingStuck},
+	{id: InvThreadHandoverStuck, text: "A handover stayed in progress for more than " + invSpan(InvHandoverStuck) + ".", tick: tickHandoverStuck},
+	{id: InvThreadMachineWaitStuck, text: "A thread waited for the machine for more than " + invSpan(InvMachineWaitStuck) + " (past PressureMaxWait).", tick: tickMachineWaitStuck},
+	{id: InvThreadSettledStillRuns, text: "A settled thread stayed running for more than " + invSpan(InvSettledRunningGrace) + " after settling.", tick: tickSettledStillRuns},
+	{id: InvThreadOutboxStuck, text: "A thread stayed idle with unread messages in its outbox for more than " + invSpan(InvOutboxStuck) + ".", tick: tickOutboxStuck},
+	{id: InvThreadWakingFeedStalled, text: "A wakeable idle thread had a waking notice within budget that did not start a turn for more than " + invSpan(InvFeedStuck) + ".", tick: tickWakingFeedStalled},
+	{id: InvThreadRuleOverdue, text: "A thread's armed rule held without firing after the clock pass.", tick: tickRuleOverdue},
+	{id: InvThreadActionRunStuck, text: "A pressed action run stayed marked running for more than " + invSpan(InvActionRunStuck) + ".", tick: tickActionRunStuck},
+	{id: InvThreadAttentionDrift, text: "The host's last broadcast attention state disagreed with the thread's computed attention.", tick: tickAttentionDrift},
+	{id: InvThreadSlotQueueDrift, text: "A thread's SlotQueued flag disagreed with the host's heavy-job queue after sync."},
+	{id: InvThreadPhantomRunning, text: "A thread is marked Running, but the agent manager has no live turn for it for more than " + invSpan(InvProcessDriftGrace) + ".", tick: tickPhantomRunning},
+	{id: InvThreadGhostRunning, text: "The agent manager has a live turn for a thread that the engine marks as not Running for more than " + invSpan(InvProcessDriftGrace) + ".", tick: tickGhostRunning},
+	{id: InvThreadPhantomTasks, text: "A thread's running background tasks disagreed with its agent process for more than " + invSpan(InvProcessDriftGrace) + ".", tick: tickPhantomTasks},
+	{id: InvThreadPhantomDecision, text: "A thread has an open process-bound question or approval that the agent manager is not waiting on for more than " + invSpan(InvProcessDriftGrace) + ".", tick: tickPhantomDecision},
+	{id: InvThreadGhostDecision, text: "The agent manager is blocked waiting on a permission or question that is not open on the thread for more than " + invSpan(InvProcessDriftGrace) + ".", tick: tickGhostDecision},
+	{id: InvThreadPhantomOutbox, text: "A thread has unread messages in its outbox that the agent manager is not tracking for more than " + invSpan(InvProcessDriftGrace) + ".", tick: tickPhantomOutbox},
+	{id: InvThreadSelfWakeChurn, text: fmt.Sprintf("The CLI started %d or more turns by itself within %s, each ended before the model answered or refused by the provider's quota.", InvSelfWakeRuns, invSpan(InvSelfWakeWindow))},
+	{id: InvThreadDuplicateSend, text: "The same owner message text arrived twice on one thread within " + invSpan(InvDuplicateSendWindow) + " with distinct command ids."},
+	{id: InvThreadFailureChurn, text: fmt.Sprintf("A thread hit %d or more consecutive failed runs within %s without an owner send or retry.", InvFailureChurnRuns, invSpan(InvFailureChurnWindow))},
+	{id: InvThreadRunSilentStuck, text: "A live turn with no open tools, tasks, decisions, or approval judge emitted no stream output for more than " + invSpan(InvRunSilentStuck) + ".", tick: tickRunSilentStuck},
+	{id: InvThreadQuotaMissedOnEnd, text: "A run ended cleanly while its turn summary opened with a provider quota notice: the quota halt was not classified."},
+}
+
+// invSpan says a threshold the way an invariant's sentence does: "30
+// seconds", "5 minutes", "an hour".
+func invSpan(d time.Duration) string {
+	n, unit := int64(d/time.Second), "second"
+	switch {
+	case d%time.Hour == 0:
+		n, unit = int64(d/time.Hour), "hour"
+	case d%time.Minute == 0:
+		n, unit = int64(d/time.Minute), "minute"
+	}
+	switch {
+	case n == 1 && unit == "hour":
+		return "an hour"
+	case n == 1:
+		return "a " + unit
+	}
+	return fmt.Sprintf("%d %ss", n, unit)
+}
+
+// upperFirst capitalises the first letter of an ASCII sentence fragment.
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // threadInvOrder is every thread invariant in display order (core pure + engine runtime).
-var threadInvOrder = append(append([]string(nil), core.CoreThreadInvariantOrder...), engineThreadInvOrder...)
+var threadInvOrder = func() []string {
+	ids := make([]string, 0, len(core.CoreThreadInvariants)+len(engineThreadInvariants))
+	for _, inv := range core.CoreThreadInvariants {
+		ids = append(ids, inv.ID)
+	}
+	for _, inv := range engineThreadInvariants {
+		ids = append(ids, inv.id)
+	}
+	return ids
+}()
+
+// threadInvTexts is each thread invariant's sentence by id.
+var threadInvTexts = func() map[string]string {
+	m := make(map[string]string, len(threadInvOrder))
+	for _, inv := range core.CoreThreadInvariants {
+		m[inv.ID] = inv.Text
+	}
+	for _, inv := range engineThreadInvariants {
+		m[inv.id] = inv.text
+	}
+	return m
+}()
 
 // threadInvText returns the one-sentence description of a thread invariant, or "".
 func threadInvText(id string) string {
-	if s, ok := core.CoreThreadInvariantTexts[id]; ok {
-		return s
-	}
-	return engineThreadInvTexts[id]
+	return threadInvTexts[id]
 }
 
 // recordThreadTransition appends a compact trace line for thread id into its
@@ -602,7 +634,8 @@ func (e *Engine) checkSlotQueueInvariant() {
 }
 
 // checkThreadTick checks temporal, overdue-rule, broadcast-drift, and
-// process-consistency invariants on Engine.Tick. Call it without e.mu held.
+// process-consistency invariants on Engine.Tick: every engineThreadInvariants
+// entry with a tick check, on every thread. Call it without e.mu held.
 func (e *Engine) checkThreadTick(tickNow time.Time) {
 	// Read AgentInspect outside e.mu (V0.147 / V0.182 lock rule).
 	var agentSnap map[string]AgentState
@@ -615,17 +648,11 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 	e.mu.Lock()
 	now := e.Now()
 	autoMerge := maps.Clone(e.autoMerge)
-	type snap struct {
-		t    *core.Thread
-		v    *core.View
-		last core.State
-		hasL bool
-	}
-	items := make([]snap, 0, len(e.threads))
+	items := make([]tickItem, 0, len(e.threads))
 	copies := e.tickRecords()
 	for id := range e.threads {
 		l, ok := e.last[id]
-		items = append(items, snap{
+		items = append(items, tickItem{
 			t:    copies[id],
 			v:    viewOrEmpty(e.views[id], id),
 			last: l,
@@ -634,12 +661,6 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 	}
 	e.mu.Unlock()
 
-	on := autoMergeFunc(autoMerge)
-	activeGrace := map[string]bool{}
-	var vs []violation
-
-	// graceCheck tracks conditions without an inherent timestamp on the thread
-	// (idle outbox, agent-vs-engine drift) so a mismatch must persist past grace.
 	c := &e.inv
 	c.mu.Lock()
 	if c.once == nil {
@@ -653,237 +674,299 @@ func (e *Engine) checkThreadTick(tickNow time.Time) {
 			delete(c.once, k)
 		}
 	}
-	first := func(key string) bool {
-		if _, ok := c.once[key]; ok {
-			return false
-		}
-		c.once[key] = now
-		return true
+	p := &tickPass{
+		now:          now,
+		tickNow:      tickNow,
+		on:           autoMergeFunc(autoMerge),
+		hasAgents:    hasAgents,
+		hasAgentSnap: hasAgentSnap,
+		c:            c,
+		activeGrace:  map[string]bool{},
 	}
-	graceFired := func(key string, grace time.Duration) (time.Duration, bool) {
-		activeGrace[key] = true
-		since, ok := c.driftSince[key]
-		if !ok {
-			c.driftSince[key] = now
-			return 0, false
-		}
-		d := now.Sub(since)
-		if d > grace && first(key+"@"+since.Format(time.RFC3339Nano)) {
-			return d, true
-		}
-		return d, false
-	}
-
-	for _, it := range items {
-		t, v := it.t, it.v
-
-		// 1. Attention drift: after Tick's clock and broadcast passes, e.last
-		// must match ComputeWith at tickNow (skip threads updated concurrently after tickNow).
-		if it.hasL && !t.UpdatedAt.After(tickNow) {
-			if got := core.ComputeWith(t, v, tickNow, on).State; got != it.last && first("attdrift:"+t.ID+":"+string(it.last)+"->"+string(got)) {
-				vs = append(vs, violation{
-					id:       InvThreadAttentionDrift,
-					evidence: fmt.Sprintf("thread=%s last=%s computed=%s", t.ID, it.last, got),
-					thread:   t.ID,
-				})
-			}
-		}
-
-		// 2. Overdue armed rule: after Tick's clock pass, no armed rule without
-		// a future RetryAt should evaluate true with LastValue==false.
-		if !t.UpdatedAt.After(tickNow) {
-			if overdue := core.OverdueRule(t, v, tickNow); overdue != "" && first("overdue:"+t.ID+":"+overdue) {
-				vs = append(vs, violation{
-					id:       InvThreadRuleOverdue,
-					evidence: fmt.Sprintf("thread=%s %s", t.ID, overdue),
-					thread:   t.ID,
-				})
-			}
-		}
-
-		// 3. Temporal stuck states.
-		if hasAgents && t.Starting != nil && t.MachineWait == nil {
-			if d := now.Sub(*t.Starting); d > InvStartingStuck && first("starting:"+t.ID+"@"+t.Starting.Format(time.RFC3339Nano)) {
-				vs = append(vs, violation{
-					id:       InvThreadStartingStuck,
-					evidence: fmt.Sprintf("thread=%s startingFor=%s", t.ID, d.Round(time.Second)),
-					thread:   t.ID,
-				})
-			}
-		}
-		if hasAgents && t.Handover != nil {
-			if d := now.Sub(t.Handover.At); d > InvHandoverStuck && first("handover:"+t.ID+"@"+t.Handover.At.Format(time.RFC3339Nano)) {
-				vs = append(vs, violation{
-					id:       InvThreadHandoverStuck,
-					evidence: fmt.Sprintf("thread=%s to=%s for=%s", t.ID, t.Handover.To, d.Round(time.Second)),
-					thread:   t.ID,
-				})
-			}
-		}
-		if t.MachineWait != nil {
-			if d := now.Sub(t.MachineWait.Since); d > InvMachineWaitStuck && first("mwait:"+t.ID+"@"+t.MachineWait.Since.Format(time.RFC3339Nano)) {
-				vs = append(vs, violation{
-					id:       InvThreadMachineWaitStuck,
-					evidence: fmt.Sprintf("thread=%s why=%q for=%s", t.ID, t.MachineWait.Why, d.Round(time.Second)),
-					thread:   t.ID,
-				})
-			}
-		}
-		if hasAgents && t.Settle.At != nil && t.Running {
-			if d := now.Sub(*t.Settle.At); d > InvSettledRunningGrace && first("settle-run:"+t.ID+"@"+t.Settle.At.Format(time.RFC3339Nano)) {
-				vs = append(vs, violation{
-					id:       InvThreadSettledStillRuns,
-					evidence: fmt.Sprintf("thread=%s running %s after settle", t.ID, d.Round(time.Second)),
-					thread:   t.ID,
-				})
-			}
-		}
-		if hasAgents && len(t.Outbox) > 0 && !t.Running && t.Starting == nil && t.MachineWait == nil && t.Unresponsive == nil {
-			if d, ok := graceFired("outbox-stuck:"+t.ID, InvOutboxStuck); ok {
-				vs = append(vs, violation{
-					id:       InvThreadOutboxStuck,
-					evidence: fmt.Sprintf("thread=%s outbox=%d idleFor=%s", t.ID, len(t.Outbox), d.Round(time.Second)),
-					thread:   t.ID,
-				})
-			}
-		}
-		if hasAgents && !t.Running && t.Starting == nil && t.MachineWait == nil {
-			if oldest := core.OldestWakingNotice(t, now); !oldest.IsZero() {
-				startingNow := hasAgentSnap && agentSnap[t.ID].Starting
-				if !startingNow {
-					if d := now.Sub(oldest); d > InvFeedStuck && first("feed-stuck:"+t.ID+"@"+oldest.Format(time.RFC3339Nano)) {
-						vs = append(vs, violation{
-							id:       InvThreadWakingFeedStalled,
-							evidence: fmt.Sprintf("thread=%s queue=%d oldestWake=%s", t.ID, len(t.Feed.Queue), d.Round(time.Second)),
-							thread:   t.ID,
-						})
-					}
-				}
-			}
-		}
-		if stuck := stuckActionRun(t, now); stuck != "" && first("action-run:"+t.ID+":"+stuck) {
-			vs = append(vs, violation{
-				id:       InvThreadActionRunStuck,
-				evidence: fmt.Sprintf("thread=%s %s", t.ID, stuck),
-				thread:   t.ID,
-			})
-		}
-
-		// 4. Process <-> Engine consistency (when AgentInspect is wired).
+	for i := range items {
+		it := &items[i]
 		if hasAgentSnap {
-			st := agentSnap[t.ID]
-			if t.Running && !st.Starting && (!st.Live || !st.TurnLive) {
-				if d, ok := graceFired("phantom-run:"+t.ID, InvProcessDriftGrace); ok {
-					vs = append(vs, violation{
-						id:       InvThreadPhantomRunning,
-						evidence: fmt.Sprintf("thread=%s engine.running=true agent.live=%t agent.turnLive=%t for=%s", t.ID, st.Live, st.TurnLive, d.Round(time.Second)),
-						thread:   t.ID,
-					})
-				}
-			}
-			if !t.Running && st.Live && st.TurnLive {
-				if d, ok := graceFired("ghost-run:"+t.ID, InvProcessDriftGrace); ok {
-					vs = append(vs, violation{
-						id:       InvThreadGhostRunning,
-						evidence: fmt.Sprintf("thread=%s engine.running=false agent.turnLive=true for=%s", t.ID, d.Round(time.Second)),
-						thread:   t.ID,
-					})
-				}
-			}
-			if n := t.RunningTasks(); n > 0 && !st.Live && !st.Starting {
-				if d, ok := graceFired("phantom-tasks:"+t.ID, InvProcessDriftGrace); ok {
-					vs = append(vs, violation{
-						id:       InvThreadPhantomTasks,
-						evidence: fmt.Sprintf("thread=%s runningTasks=%d agent.live=false for=%s", t.ID, n, d.Round(time.Second)),
-						thread:   t.ID,
-					})
-				}
-			}
-			if st.Live && !st.TurnLive && !t.Running && st.BG > 0 && t.RunningTasks() == 0 {
-				if d, ok := graceFired("ghost-bg:"+t.ID, InvProcessDriftGrace); ok {
-					vs = append(vs, violation{
-						id:       InvThreadPhantomTasks,
-						evidence: fmt.Sprintf("thread=%s runningTasks=0 agent.bg=%d idle for=%s", t.ID, st.BG, d.Round(time.Second)),
-						thread:   t.ID,
-					})
-				}
-			}
-			for _, dec := range t.Decisions {
-				if dec.NeedsProcess() && (!st.Live || !slices.Contains(st.Asks, dec.ID)) {
-					if d, ok := graceFired("phantom-dec:"+t.ID+":"+dec.ID, InvProcessDriftGrace); ok {
-						vs = append(vs, violation{
-							id:       InvThreadPhantomDecision,
-							evidence: fmt.Sprintf("thread=%s decision=%s kind=%s agent.live=%t agent.asks=%d for=%s", t.ID, dec.ID, dec.Kind, st.Live, len(st.Asks), d.Round(time.Second)),
-							thread:   t.ID,
-						})
-					}
-				}
-			}
-			if st.Live {
-				for _, askID := range st.Asks {
-					if !slices.ContainsFunc(t.Decisions, func(d core.Decision) bool { return d.ID == askID }) {
-						if d, ok := graceFired("ghost-dec:"+t.ID+":"+askID, InvProcessDriftGrace); ok {
-							vs = append(vs, violation{
-								id:       InvThreadGhostDecision,
-								evidence: fmt.Sprintf("thread=%s agent.ask=%s missing from engine decisions for=%s", t.ID, askID, d.Round(time.Second)),
-								thread:   t.ID,
-							})
-						}
-					}
-				}
-			}
-			if len(t.Outbox) > 0 && t.MachineWait == nil && !st.Live && !st.Starting {
-				if d, ok := graceFired("phantom-outbox:"+t.ID, InvProcessDriftGrace); ok {
-					vs = append(vs, violation{
-						id:       InvThreadPhantomOutbox,
-						evidence: fmt.Sprintf("thread=%s outbox=%d agent.live=false for=%s", t.ID, len(t.Outbox), d.Round(time.Second)),
-						thread:   t.ID,
-					})
-				}
-			}
-			if st.Live && t.MachineWait == nil {
-				for _, m := range t.Outbox {
-					if !slices.Contains(st.Outbox, m.ID) {
-						if d, ok := graceFired("phantom-outbox-id:"+t.ID+":"+m.ID, InvProcessDriftGrace); ok {
-							vs = append(vs, violation{
-								id:       InvThreadPhantomOutbox,
-								evidence: fmt.Sprintf("thread=%s outbox=%s state=%s missing from live agent outbox for=%s", t.ID, m.ID, m.State, d.Round(time.Second)),
-								thread:   t.ID,
-							})
-						}
-					}
-				}
-			}
-			if t.Running && st.Live && st.TurnLive && st.OpenTools == 0 && !st.Answered && st.Judging == 0 && len(t.Decisions) == 0 && t.RunningTasks() == 0 && t.MachineWait == nil && t.Unresponsive == nil {
-				since := st.LastOut
-				if t.RunStartedAt != nil && t.RunStartedAt.After(since) {
-					since = *t.RunStartedAt
-				}
-				if !since.IsZero() {
-					if d := now.Sub(since); d > InvRunSilentStuck && first("silent-run:"+t.ID+"@"+since.Format(time.RFC3339Nano)) {
-						vs = append(vs, violation{
-							id:       InvThreadRunSilentStuck,
-							evidence: fmt.Sprintf("thread=%s silentFor=%s activity=%q", t.ID, d.Round(time.Second), t.Activity),
-							thread:   t.ID,
-						})
-					}
-				}
+			it.agent = agentSnap[it.t.ID]
+		}
+		for j := range engineThreadInvariants {
+			if inv := &engineThreadInvariants[j]; inv.tick != nil {
+				inv.tick(p, it)
 			}
 		}
 	}
 
 	// Clear any drift timer whose condition resolved (or whose thread went away).
 	for k := range c.driftSince {
-		if !activeGrace[k] {
+		if !p.activeGrace[k] {
 			delete(c.driftSince, k)
 		}
 	}
 	c.mu.Unlock()
 
-	for _, v := range vs {
+	for _, v := range p.vs {
 		e.violate(v, now)
 	}
 	e.pruneInvMaps(now)
+}
+
+// tickItem is one thread as the tick reads it: its record and view, the
+// attention state the host last broadcast for it, and its agent process.
+type tickItem struct {
+	t     *core.Thread
+	v     *core.View
+	last  core.State
+	hasL  bool
+	agent AgentState // zero unless the tick has an agent snapshot
+}
+
+// tickPass is what one tick's checks share: the clock, whether the agent
+// manager is wired, the reporting state under e.inv.mu, and the violations
+// found so far.
+type tickPass struct {
+	now, tickNow time.Time
+	on           func(repo string) bool
+	hasAgents    bool // an agent manager is wired
+	hasAgentSnap bool // AgentInspect is wired: the process checks run
+	c            *invariants
+	activeGrace  map[string]bool
+	vs           []violation
+}
+
+// first reports whether key has not been reported within InvCardEvery, and
+// marks it reported.
+func (p *tickPass) first(key string) bool {
+	if _, ok := p.c.once[key]; ok {
+		return false
+	}
+	p.c.once[key] = p.now
+	return true
+}
+
+// graceFired tracks a condition without an inherent timestamp on the thread
+// (idle outbox, agent-vs-engine drift): it fires once the condition has held
+// past grace, and returns how long it has held.
+func (p *tickPass) graceFired(key string, grace time.Duration) (time.Duration, bool) {
+	p.activeGrace[key] = true
+	since, ok := p.c.driftSince[key]
+	if !ok {
+		p.c.driftSince[key] = p.now
+		return 0, false
+	}
+	d := p.now.Sub(since)
+	if d > grace && p.first(key+"@"+since.Format(time.RFC3339Nano)) {
+		return d, true
+	}
+	return d, false
+}
+
+// add records a violation of id on thread t.
+func (p *tickPass) add(id string, t *core.Thread, format string, args ...any) {
+	p.vs = append(p.vs, violation{id: id, evidence: "thread=" + t.ID + " " + fmt.Sprintf(format, args...), thread: t.ID})
+}
+
+// tickAttentionDrift: after Tick's clock and broadcast passes, e.last must
+// match ComputeWith at tickNow (threads updated after tickNow are skipped).
+func tickAttentionDrift(p *tickPass, it *tickItem) {
+	t := it.t
+	if !it.hasL || t.UpdatedAt.After(p.tickNow) {
+		return
+	}
+	if got := core.ComputeWith(t, it.v, p.tickNow, p.on).State; got != it.last && p.first("attdrift:"+t.ID+":"+string(it.last)+"->"+string(got)) {
+		p.add(InvThreadAttentionDrift, t, "last=%s computed=%s", it.last, got)
+	}
+}
+
+// tickRuleOverdue: after Tick's clock pass, no armed rule without a future
+// RetryAt evaluates true with LastValue==false.
+func tickRuleOverdue(p *tickPass, it *tickItem) {
+	t := it.t
+	if t.UpdatedAt.After(p.tickNow) {
+		return
+	}
+	if overdue := core.OverdueRule(t, it.v, p.tickNow); overdue != "" && p.first("overdue:"+t.ID+":"+overdue) {
+		p.add(InvThreadRuleOverdue, t, "%s", overdue)
+	}
+}
+
+func tickStartingStuck(p *tickPass, it *tickItem) {
+	t := it.t
+	if !p.hasAgents || t.Starting == nil || t.MachineWait != nil {
+		return
+	}
+	if d := p.now.Sub(*t.Starting); d > InvStartingStuck && p.first("starting:"+t.ID+"@"+t.Starting.Format(time.RFC3339Nano)) {
+		p.add(InvThreadStartingStuck, t, "startingFor=%s", d.Round(time.Second))
+	}
+}
+
+func tickHandoverStuck(p *tickPass, it *tickItem) {
+	t := it.t
+	if !p.hasAgents || t.Handover == nil {
+		return
+	}
+	if d := p.now.Sub(t.Handover.At); d > InvHandoverStuck && p.first("handover:"+t.ID+"@"+t.Handover.At.Format(time.RFC3339Nano)) {
+		p.add(InvThreadHandoverStuck, t, "to=%s for=%s", t.Handover.To, d.Round(time.Second))
+	}
+}
+
+func tickMachineWaitStuck(p *tickPass, it *tickItem) {
+	t := it.t
+	if t.MachineWait == nil {
+		return
+	}
+	if d := p.now.Sub(t.MachineWait.Since); d > InvMachineWaitStuck && p.first("mwait:"+t.ID+"@"+t.MachineWait.Since.Format(time.RFC3339Nano)) {
+		p.add(InvThreadMachineWaitStuck, t, "why=%q for=%s", t.MachineWait.Why, d.Round(time.Second))
+	}
+}
+
+func tickSettledStillRuns(p *tickPass, it *tickItem) {
+	t := it.t
+	if !p.hasAgents || t.Settle.At == nil || !t.Running {
+		return
+	}
+	if d := p.now.Sub(*t.Settle.At); d > InvSettledRunningGrace && p.first("settle-run:"+t.ID+"@"+t.Settle.At.Format(time.RFC3339Nano)) {
+		p.add(InvThreadSettledStillRuns, t, "running %s after settle", d.Round(time.Second))
+	}
+}
+
+func tickOutboxStuck(p *tickPass, it *tickItem) {
+	t := it.t
+	if !p.hasAgents || len(t.Outbox) == 0 || t.Running || t.Starting != nil || t.MachineWait != nil || t.Unresponsive != nil {
+		return
+	}
+	if d, ok := p.graceFired("outbox-stuck:"+t.ID, InvOutboxStuck); ok {
+		p.add(InvThreadOutboxStuck, t, "outbox=%d idleFor=%s", len(t.Outbox), d.Round(time.Second))
+	}
+}
+
+func tickWakingFeedStalled(p *tickPass, it *tickItem) {
+	t := it.t
+	if !p.hasAgents || t.Running || t.Starting != nil || t.MachineWait != nil {
+		return
+	}
+	oldest := core.OldestWakingNotice(t, p.now)
+	if oldest.IsZero() || (p.hasAgentSnap && it.agent.Starting) {
+		return
+	}
+	if d := p.now.Sub(oldest); d > InvFeedStuck && p.first("feed-stuck:"+t.ID+"@"+oldest.Format(time.RFC3339Nano)) {
+		p.add(InvThreadWakingFeedStalled, t, "queue=%d oldestWake=%s", len(t.Feed.Queue), d.Round(time.Second))
+	}
+}
+
+func tickActionRunStuck(p *tickPass, it *tickItem) {
+	t := it.t
+	if stuck := stuckActionRun(t, p.now); stuck != "" && p.first("action-run:"+t.ID+":"+stuck) {
+		p.add(InvThreadActionRunStuck, t, "%s", stuck)
+	}
+}
+
+// The process checks below compare the thread with its agent process and run
+// only when AgentInspect is wired.
+
+func tickPhantomRunning(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap || !t.Running || st.Starting || (st.Live && st.TurnLive) {
+		return
+	}
+	if d, ok := p.graceFired("phantom-run:"+t.ID, InvProcessDriftGrace); ok {
+		p.add(InvThreadPhantomRunning, t, "engine.running=true agent.live=%t agent.turnLive=%t for=%s", st.Live, st.TurnLive, d.Round(time.Second))
+	}
+}
+
+func tickGhostRunning(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap || t.Running || !st.Live || !st.TurnLive {
+		return
+	}
+	if d, ok := p.graceFired("ghost-run:"+t.ID, InvProcessDriftGrace); ok {
+		p.add(InvThreadGhostRunning, t, "engine.running=false agent.turnLive=true for=%s", d.Round(time.Second))
+	}
+}
+
+// tickPhantomTasks: running tasks with no live process, or an idle live
+// process with background tasks the thread does not have.
+func tickPhantomTasks(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap {
+		return
+	}
+	if n := t.RunningTasks(); n > 0 && !st.Live && !st.Starting {
+		if d, ok := p.graceFired("phantom-tasks:"+t.ID, InvProcessDriftGrace); ok {
+			p.add(InvThreadPhantomTasks, t, "runningTasks=%d agent.live=false for=%s", n, d.Round(time.Second))
+		}
+	}
+	if st.Live && !st.TurnLive && !t.Running && st.BG > 0 && t.RunningTasks() == 0 {
+		if d, ok := p.graceFired("ghost-bg:"+t.ID, InvProcessDriftGrace); ok {
+			p.add(InvThreadPhantomTasks, t, "runningTasks=0 agent.bg=%d idle for=%s", st.BG, d.Round(time.Second))
+		}
+	}
+}
+
+func tickPhantomDecision(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap {
+		return
+	}
+	for _, dec := range t.Decisions {
+		if dec.NeedsProcess() && (!st.Live || !slices.Contains(st.Asks, dec.ID)) {
+			if d, ok := p.graceFired("phantom-dec:"+t.ID+":"+dec.ID, InvProcessDriftGrace); ok {
+				p.add(InvThreadPhantomDecision, t, "decision=%s kind=%s agent.live=%t agent.asks=%d for=%s", dec.ID, dec.Kind, st.Live, len(st.Asks), d.Round(time.Second))
+			}
+		}
+	}
+}
+
+func tickGhostDecision(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap || !st.Live {
+		return
+	}
+	for _, askID := range st.Asks {
+		if !slices.ContainsFunc(t.Decisions, func(d core.Decision) bool { return d.ID == askID }) {
+			if d, ok := p.graceFired("ghost-dec:"+t.ID+":"+askID, InvProcessDriftGrace); ok {
+				p.add(InvThreadGhostDecision, t, "agent.ask=%s missing from engine decisions for=%s", askID, d.Round(time.Second))
+			}
+		}
+	}
+}
+
+// tickPhantomOutbox: unread messages with no live process, or messages a
+// live process does not hold.
+func tickPhantomOutbox(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap || t.MachineWait != nil {
+		return
+	}
+	if len(t.Outbox) > 0 && !st.Live && !st.Starting {
+		if d, ok := p.graceFired("phantom-outbox:"+t.ID, InvProcessDriftGrace); ok {
+			p.add(InvThreadPhantomOutbox, t, "outbox=%d agent.live=false for=%s", len(t.Outbox), d.Round(time.Second))
+		}
+	}
+	if st.Live {
+		for _, m := range t.Outbox {
+			if !slices.Contains(st.Outbox, m.ID) {
+				if d, ok := p.graceFired("phantom-outbox-id:"+t.ID+":"+m.ID, InvProcessDriftGrace); ok {
+					p.add(InvThreadPhantomOutbox, t, "outbox=%s state=%s missing from live agent outbox for=%s", m.ID, m.State, d.Round(time.Second))
+				}
+			}
+		}
+	}
+}
+
+func tickRunSilentStuck(p *tickPass, it *tickItem) {
+	t, st := it.t, it.agent
+	if !p.hasAgentSnap || !t.Running || !st.Live || !st.TurnLive || st.OpenTools != 0 || st.Answered || st.Judging != 0 || len(t.Decisions) != 0 || t.RunningTasks() != 0 || t.MachineWait != nil || t.Unresponsive != nil {
+		return
+	}
+	since := st.LastOut
+	if t.RunStartedAt != nil && t.RunStartedAt.After(since) {
+		since = *t.RunStartedAt
+	}
+	if since.IsZero() {
+		return
+	}
+	if d := p.now.Sub(since); d > InvRunSilentStuck && p.first("silent-run:"+t.ID+"@"+since.Format(time.RFC3339Nano)) {
+		p.add(InvThreadRunSilentStuck, t, "silentFor=%s activity=%q", d.Round(time.Second), t.Activity)
+	}
 }
 
 // pruneThreadInv drops per-thread invariant tracking entries for deleted,

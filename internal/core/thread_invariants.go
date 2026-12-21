@@ -42,54 +42,137 @@ const (
 	InvThreadRuleLoop          = "thread-rule-loop"
 )
 
-// CoreThreadInvariantTexts describes each pure thread invariant in one sentence.
-var CoreThreadInvariantTexts = map[string]string{
-	InvThreadArchivedLiveWork:     "An archived thread still has live work, open decisions, a pin, a snooze, or armed rules.",
-	InvThreadSettledContradict:    "A settled thread still has Starting, MachineWait, Handover, a pin, a settle offer, a settle rule, a snooze, or an armed watch.",
-	InvThreadRunStateContradict:   "A thread's live run fields disagree (Running, Starting, RunStartedAt, Activity, Failure, or Stopped).",
-	InvThreadPinContradict:        "A pinned thread is also archived, settled, actively snoozed, or has an unsuspended auto-settle rule.",
-	InvThreadRuleInvalid:          "A thread or view rule has inconsistent suspend state, duplicate id, orphan change, dead timer, unwatchable PR condition, or a stuck one-shot watch.",
-	InvThreadDecisionInvalid:      "A thread has a duplicate, void, malformed, or mis-gated open decision or held merge ask.",
-	InvThreadFyrToolApproval:      "A Fyr-owned MCP tool (mcp__fyr__*) or policy-gated tool opened an owner tool-approval card instead of being handled by Fyr.",
-	InvThreadQuotaMisclass:        "A provider quota notice was misclassified, missed on run end, or left without a matching quota wait and reset clock.",
-	InvThreadSerialDrift:          "A thread's JSON save-and-load round trip changed its attention, rule digests, overdue-rule state, or next clock check.",
-	InvThreadChangeInvalid:        "A thread's change record has an invalid phase, PR mapping, done mark, stale park, or dropped PR conditions.",
-	InvThreadOutboxInvalid:        "A thread's outbox contains an empty, duplicate, or terminal message state.",
-	InvThreadFeedInvalid:          "A thread's agent feed exceeds its limits or holds a silent or duplicate-key notice.",
-	InvThreadAttentionPlacement:   "A thread's computed attention state, section, group, or reason violates the placement rules.",
-	InvThreadAvailabilityMismatch: "A command's availability disagrees with the thread's state.",
-	InvThreadArchivedMutated:      "An archived thread started a run, opened a decision, or queued a message without being unarchived.",
-	InvThreadSettledRunStarted:    "A run or start began on a settled thread without reviving it first.",
-	InvThreadReviveIncomplete:     "A send or retry left a failure, settle, settle offer, or snooze behind, or an agent send moved the owner's read watermark.",
-	InvThreadRightsViolated:       "An input overwrote a field protected by field rights (owner title, owner-ended change, or owner-done change).",
-	InvThreadCountersRegressed:    "A thread's monotonic fields regressed across a transition (id, createdAt, runEnds, or runEnded count).",
-	InvThreadPollStoleSeen:        "A PR poll with no state change or new blocker moved a Seen thread back to Done.",
-	InvThreadRuleLoop:             "A thread's rules hit the firing limit (rule.loop) during one transition.",
+// ThreadInvariant is one pure thread invariant: its stable id (logs, cards
+// and the invariant.fix command key on it), the one sentence its card says,
+// and its checks: check is the state check CheckThread runs on a thread ("" when
+// it holds), transition the check CheckTransition runs across one Reduce
+// step. Serialization drift has neither: CheckSerialization checks it.
+type ThreadInvariant struct {
+	ID         string
+	Text       string
+	check      func(t *Thread, v *View, now time.Time, on func(repo string) bool) string
+	transition func(s *reduceStep, add func(detail string))
 }
 
-// CoreThreadInvariantOrder is the display order of the pure thread invariants.
-var CoreThreadInvariantOrder = []string{
-	InvThreadArchivedLiveWork,
-	InvThreadSettledContradict,
-	InvThreadRunStateContradict,
-	InvThreadPinContradict,
-	InvThreadRuleInvalid,
-	InvThreadDecisionInvalid,
-	InvThreadFyrToolApproval,
-	InvThreadQuotaMisclass,
-	InvThreadSerialDrift,
-	InvThreadChangeInvalid,
-	InvThreadOutboxInvalid,
-	InvThreadFeedInvalid,
-	InvThreadAttentionPlacement,
-	InvThreadAvailabilityMismatch,
-	InvThreadArchivedMutated,
-	InvThreadSettledRunStarted,
-	InvThreadReviveIncomplete,
-	InvThreadRightsViolated,
-	InvThreadCountersRegressed,
-	InvThreadPollStoleSeen,
-	InvThreadRuleLoop,
+// CoreThreadInvariants is every pure thread invariant, in display order.
+var CoreThreadInvariants = []ThreadInvariant{
+	{
+		ID:    InvThreadArchivedLiveWork,
+		Text:  "An archived thread still has live work, open decisions, a pin, a snooze, or armed rules.",
+		check: func(t *Thread, v *View, _ time.Time, _ func(string) bool) string { return checkArchivedLiveWork(t, v) },
+	},
+	{
+		ID:   InvThreadSettledContradict,
+		Text: "A settled thread still has Starting, MachineWait, Handover, a pin, a settle offer, a settle rule, a snooze, or an armed watch.",
+		check: func(t *Thread, v *View, _ time.Time, _ func(string) bool) string {
+			return checkSettledContradiction(t, v)
+		},
+	},
+	{
+		ID:   InvThreadRunStateContradict,
+		Text: "A thread's live run fields disagree (Running, Starting, RunStartedAt, Activity, Failure, or Stopped).",
+		check: func(t *Thread, _ *View, _ time.Time, _ func(string) bool) string {
+			return checkRunStateContradiction(t)
+		},
+	},
+	{
+		ID:   InvThreadPinContradict,
+		Text: "A pinned thread is also archived, settled, actively snoozed, or has an unsuspended auto-settle rule.",
+		check: func(t *Thread, v *View, now time.Time, _ func(string) bool) string {
+			return checkPinContradiction(t, v, now)
+		},
+	},
+	{
+		ID:    InvThreadRuleInvalid,
+		Text:  "A thread or view rule has inconsistent suspend state, duplicate id, orphan change, dead timer, unwatchable PR condition, or a stuck one-shot watch.",
+		check: func(t *Thread, v *View, _ time.Time, _ func(string) bool) string { return checkRulesInvalid(t, v) },
+	},
+	{
+		ID:         InvThreadDecisionInvalid,
+		Text:       "A thread has a duplicate, void, malformed, or mis-gated open decision or held merge ask.",
+		check:      func(t *Thread, _ *View, _ time.Time, _ func(string) bool) string { return checkDecisionsInvalid(t) },
+		transition: transVoidAskGated,
+	},
+	{
+		ID:    InvThreadFyrToolApproval,
+		Text:  "A Fyr-owned MCP tool (mcp__fyr__*) or policy-gated tool opened an owner tool-approval card instead of being handled by Fyr.",
+		check: func(t *Thread, _ *View, _ time.Time, _ func(string) bool) string { return checkFyrToolApproval(t) },
+	},
+	{
+		ID:   InvThreadQuotaMisclass,
+		Text: "A provider quota notice was misclassified, missed on run end, or left without a matching quota wait and reset clock.",
+		check: func(t *Thread, v *View, now time.Time, _ func(string) bool) string {
+			return checkQuotaMisclassified(t, v, now)
+		},
+	},
+	{
+		ID:   InvThreadSerialDrift,
+		Text: "A thread's JSON save-and-load round trip changed its attention, rule digests, overdue-rule state, or next clock check.",
+	},
+	{
+		ID:    InvThreadChangeInvalid,
+		Text:  "A thread's change record has an invalid phase, PR mapping, done mark, stale park, or dropped PR conditions.",
+		check: func(t *Thread, _ *View, _ time.Time, _ func(string) bool) string { return checkChangesInvalid(t) },
+	},
+	{
+		ID:    InvThreadOutboxInvalid,
+		Text:  "A thread's outbox contains an empty, duplicate, or terminal message state.",
+		check: func(t *Thread, _ *View, _ time.Time, _ func(string) bool) string { return checkOutboxInvalid(t) },
+	},
+	{
+		ID:    InvThreadFeedInvalid,
+		Text:  "A thread's agent feed exceeds its limits or holds a silent or duplicate-key notice.",
+		check: func(t *Thread, _ *View, _ time.Time, _ func(string) bool) string { return checkFeedInvalid(t) },
+	},
+	{
+		ID:   InvThreadAttentionPlacement,
+		Text: "A thread's computed attention state, section, group, or reason violates the placement rules.",
+		check: func(t *Thread, v *View, now time.Time, on func(string) bool) string {
+			return checkAttentionPlacement(t, v, now, on)
+		},
+	},
+	{
+		ID:   InvThreadAvailabilityMismatch,
+		Text: "A command's availability disagrees with the thread's state.",
+		check: func(t *Thread, v *View, now time.Time, _ func(string) bool) string {
+			return checkAvailabilityMismatch(t, v, now)
+		},
+	},
+	{
+		ID:         InvThreadArchivedMutated,
+		Text:       "An archived thread started a run, opened a decision, or queued a message without being unarchived.",
+		transition: transOnce(transArchivedMutated),
+	},
+	{
+		ID:         InvThreadSettledRunStarted,
+		Text:       "A run or start began on a settled thread without reviving it first.",
+		transition: transOnce(transSettledRunStarted),
+	},
+	{
+		ID:         InvThreadReviveIncomplete,
+		Text:       "A send or retry left a failure, settle, settle offer, or snooze behind, or an agent send moved the owner's read watermark.",
+		transition: transOnce(transReviveIncomplete),
+	},
+	{
+		ID:         InvThreadRightsViolated,
+		Text:       "An input overwrote a field protected by field rights (owner title, owner-ended change, or owner-done change).",
+		transition: transOnce(transRightsViolated),
+	},
+	{
+		ID:         InvThreadCountersRegressed,
+		Text:       "A thread's monotonic fields regressed across a transition (id, createdAt, runEnds, or runEnded count).",
+		transition: transOnce(transCountersRegressed),
+	},
+	{
+		ID:         InvThreadPollStoleSeen,
+		Text:       "A PR poll with no state change or new blocker moved a Seen thread back to Done.",
+		transition: transOnce(transPollStoleSeen),
+	},
+	{
+		ID:         InvThreadRuleLoop,
+		Text:       "A thread's rules hit the firing limit (rule.loop) during one transition.",
+		transition: transOnce(transRuleLoop),
+	},
 }
 
 // Violation is one broken invariant and its structured evidence.
@@ -113,44 +196,14 @@ func CheckThread(t *Thread, v *View, now time.Time, on func(repo string) bool) [
 		out = append(out, Violation{ID: id, Evidence: fmt.Sprintf("thread=%s %s", t.ID, detail)})
 	}
 
-	if d := checkArchivedLiveWork(t, v); d != "" {
-		add(InvThreadArchivedLiveWork, d)
-	}
-	if d := checkSettledContradiction(t, v); d != "" {
-		add(InvThreadSettledContradict, d)
-	}
-	if d := checkRunStateContradiction(t); d != "" {
-		add(InvThreadRunStateContradict, d)
-	}
-	if d := checkPinContradiction(t, v, now); d != "" {
-		add(InvThreadPinContradict, d)
-	}
-	if d := checkRulesInvalid(t, v); d != "" {
-		add(InvThreadRuleInvalid, d)
-	}
-	if d := checkDecisionsInvalid(t); d != "" {
-		add(InvThreadDecisionInvalid, d)
-	}
-	if d := checkFyrToolApproval(t); d != "" {
-		add(InvThreadFyrToolApproval, d)
-	}
-	if d := checkQuotaMisclassified(t, v, now); d != "" {
-		add(InvThreadQuotaMisclass, d)
-	}
-	if d := checkChangesInvalid(t); d != "" {
-		add(InvThreadChangeInvalid, d)
-	}
-	if d := checkOutboxInvalid(t); d != "" {
-		add(InvThreadOutboxInvalid, d)
-	}
-	if d := checkFeedInvalid(t); d != "" {
-		add(InvThreadFeedInvalid, d)
-	}
-	if d := checkAttentionPlacement(t, v, now, on); d != "" {
-		add(InvThreadAttentionPlacement, d)
-	}
-	if d := checkAvailabilityMismatch(t, v, now); d != "" {
-		add(InvThreadAvailabilityMismatch, d)
+	for i := range CoreThreadInvariants {
+		inv := &CoreThreadInvariants[i]
+		if inv.check == nil {
+			continue
+		}
+		if d := inv.check(t, v, now, on); d != "" {
+			add(inv.ID, d)
+		}
 	}
 	return out
 }
@@ -169,174 +222,226 @@ func CheckTransition(beforeT *Thread, beforeV *View, afterT *Thread, afterV *Vie
 	if afterV == nil {
 		afterV = &View{User: Owner, Entity: afterT.ID}
 	}
+	s := &reduceStep{beforeT: beforeT, beforeV: beforeV, afterT: afterT, afterV: afterV, in: in, res: res, now: now, on: on}
 	var out []Violation
-	add := func(id, detail string) {
-		out = append(out, Violation{ID: id, Evidence: fmt.Sprintf("thread=%s input=%s source=%s %s", afterT.ID, in.Kind, in.Source, detail)})
+	for i := range CoreThreadInvariants {
+		inv := &CoreThreadInvariants[i]
+		if inv.transition == nil {
+			continue
+		}
+		inv.transition(s, func(detail string) {
+			out = append(out, Violation{ID: inv.ID, Evidence: fmt.Sprintf("thread=%s input=%s source=%s %s", afterT.ID, in.Kind, in.Source, detail)})
+		})
 	}
+	return out
+}
 
-	// 1. Archived thread must not acquire new live work without being unarchived.
-	if beforeT.ArchivedAt != nil && afterT.ArchivedAt != nil {
-		var probs []string
-		if !beforeT.Running && afterT.Running {
-			probs = append(probs, "started running")
-		}
-		if beforeT.Starting == nil && afterT.Starting != nil {
-			probs = append(probs, "started starting")
-		}
-		if len(afterT.Decisions) > len(beforeT.Decisions) {
-			probs = append(probs, fmt.Sprintf("decisions grew %d->%d", len(beforeT.Decisions), len(afterT.Decisions)))
-		}
-		if len(afterT.Outbox) > len(beforeT.Outbox) {
-			probs = append(probs, fmt.Sprintf("outbox grew %d->%d", len(beforeT.Outbox), len(afterT.Outbox)))
-		}
-		if len(probs) > 0 {
-			add(InvThreadArchivedMutated, strings.Join(probs, "; "))
-		}
+// reduceStep is one Reduce step as the transition invariants read it.
+type reduceStep struct {
+	beforeT, afterT *Thread
+	beforeV, afterV *View
+	in              Input
+	res             Result
+	now             time.Time
+	on              func(repo string) bool
+}
+
+// transArchivedMutated: an archived thread must not acquire new live work
+// without being unarchived.
+func transArchivedMutated(s *reduceStep) string {
+	b, a := s.beforeT, s.afterT
+	if b.ArchivedAt == nil || a.ArchivedAt == nil {
+		return ""
 	}
-
-	// 2. Settled thread must not begin a run or start without reviving first.
-	if afterT.Settle.At != nil {
-		var probs []string
-		if !beforeT.Running && afterT.Running {
-			probs = append(probs, "run started while settled")
-		}
-		if beforeT.Starting == nil && afterT.Starting != nil {
-			probs = append(probs, "starting set while settled")
-		}
-		if len(probs) > 0 {
-			add(InvThreadSettledRunStarted, strings.Join(probs, "; "))
-		}
+	var probs []string
+	if !b.Running && a.Running {
+		probs = append(probs, "started running")
 	}
-
-	// 3. Send and retry must cleanly revive the thread and respect view.seen rights.
-	if in.Kind == "thread.send" || in.Kind == "thread.retry" {
-		var probs []string
-		if afterT.Settle.At != nil {
-			probs = append(probs, "settle.at still set")
-		}
-		if afterT.Failure != nil {
-			probs = append(probs, "failure still set")
-		}
-		if afterT.SettleAsk != nil {
-			probs = append(probs, "settleAsk still set")
-		}
-		if u, _ := SnoozeOf(afterV); u != nil {
-			probs = append(probs, "snooze still armed")
-		}
-		if in.Source == FromOwner && afterV.SeenAt.Before(now) {
-			probs = append(probs, fmt.Sprintf("owner send did not advance seenAt (%s < %s)", afterV.SeenAt.Format(time.RFC3339), now.Format(time.RFC3339)))
-		}
-		if in.Source == FromAgent && !afterV.SeenAt.Equal(beforeV.SeenAt) {
-			probs = append(probs, fmt.Sprintf("agent send changed owner seenAt (%s -> %s)", beforeV.SeenAt.Format(time.RFC3339), afterV.SeenAt.Format(time.RFC3339)))
-		}
-		if len(probs) > 0 {
-			add(InvThreadReviveIncomplete, strings.Join(probs, "; "))
-		}
+	if b.Starting == nil && a.Starting != nil {
+		probs = append(probs, "started starting")
 	}
+	if len(a.Decisions) > len(b.Decisions) {
+		probs = append(probs, fmt.Sprintf("decisions grew %d->%d", len(b.Decisions), len(a.Decisions)))
+	}
+	if len(a.Outbox) > len(b.Outbox) {
+		probs = append(probs, fmt.Sprintf("outbox grew %d->%d", len(b.Outbox), len(a.Outbox)))
+	}
+	return strings.Join(probs, "; ")
+}
 
-	// 4. Field rights: owner title, owner-ended change, owner-marked-done change.
-	{
-		var probs []string
-		if beforeT.TitleBy == ByOwner && in.Source == FromAgent && (afterT.Title != beforeT.Title || afterT.TitleBy != ByOwner) {
-			probs = append(probs, fmt.Sprintf("owner title %q overwritten by agent to %q (by=%s)", beforeT.Title, afterT.Title, afterT.TitleBy))
-		}
-		if in.Source != FromOwner {
-			for i := range beforeT.Changes {
-				bc := &beforeT.Changes[i]
-				ac := FindChange(afterT, bc.ID)
-				if ac == nil {
-					continue
-				}
-				if bc.PhaseBy == ByOwner && bc.Phase.Ended() && ac.Phase != bc.Phase {
-					probs = append(probs, fmt.Sprintf("owner-ended change %s phase %s->%s", bc.ID, bc.Phase, ac.Phase))
-				}
-				if bc.MarkedDone() && (!ac.MarkedDone() || (in.Source == FromAgent && ac.Phase != bc.Phase)) {
-					probs = append(probs, fmt.Sprintf("owner-done change %s mutated (done=%v phase=%s->%s)", bc.ID, ac.MarkedDone(), bc.Phase, ac.Phase))
-				}
+// transSettledRunStarted: a settled thread must not begin a run or start
+// without reviving first.
+func transSettledRunStarted(s *reduceStep) string {
+	b, a := s.beforeT, s.afterT
+	if a.Settle.At == nil {
+		return ""
+	}
+	var probs []string
+	if !b.Running && a.Running {
+		probs = append(probs, "run started while settled")
+	}
+	if b.Starting == nil && a.Starting != nil {
+		probs = append(probs, "starting set while settled")
+	}
+	return strings.Join(probs, "; ")
+}
+
+// transReviveIncomplete: send and retry must cleanly revive the thread and
+// respect view.seen rights.
+func transReviveIncomplete(s *reduceStep) string {
+	in, a, now := s.in, s.afterT, s.now
+	if in.Kind != "thread.send" && in.Kind != "thread.retry" {
+		return ""
+	}
+	var probs []string
+	if a.Settle.At != nil {
+		probs = append(probs, "settle.at still set")
+	}
+	if a.Failure != nil {
+		probs = append(probs, "failure still set")
+	}
+	if a.SettleAsk != nil {
+		probs = append(probs, "settleAsk still set")
+	}
+	if u, _ := SnoozeOf(s.afterV); u != nil {
+		probs = append(probs, "snooze still armed")
+	}
+	if in.Source == FromOwner && s.afterV.SeenAt.Before(now) {
+		probs = append(probs, fmt.Sprintf("owner send did not advance seenAt (%s < %s)", s.afterV.SeenAt.Format(time.RFC3339), now.Format(time.RFC3339)))
+	}
+	if in.Source == FromAgent && !s.afterV.SeenAt.Equal(s.beforeV.SeenAt) {
+		probs = append(probs, fmt.Sprintf("agent send changed owner seenAt (%s -> %s)", s.beforeV.SeenAt.Format(time.RFC3339), s.afterV.SeenAt.Format(time.RFC3339)))
+	}
+	return strings.Join(probs, "; ")
+}
+
+// transRightsViolated: field rights on the owner's title, an owner-ended
+// change and an owner-marked-done change.
+func transRightsViolated(s *reduceStep) string {
+	b, a, in := s.beforeT, s.afterT, s.in
+	var probs []string
+	if b.TitleBy == ByOwner && in.Source == FromAgent && (a.Title != b.Title || a.TitleBy != ByOwner) {
+		probs = append(probs, fmt.Sprintf("owner title %q overwritten by agent to %q (by=%s)", b.Title, a.Title, a.TitleBy))
+	}
+	if in.Source != FromOwner {
+		for i := range b.Changes {
+			bc := &b.Changes[i]
+			ac := FindChange(a, bc.ID)
+			if ac == nil {
+				continue
 			}
-		}
-		if len(probs) > 0 {
-			add(InvThreadRightsViolated, strings.Join(probs, "; "))
-		}
-	}
-
-	// 5. Monotonic counters & immutable identity.
-	{
-		var probs []string
-		if beforeT.ID != "" && afterT.ID != beforeT.ID {
-			probs = append(probs, fmt.Sprintf("id changed %q->%q", beforeT.ID, afterT.ID))
-		}
-		if !beforeT.CreatedAt.IsZero() && !afterT.CreatedAt.Equal(beforeT.CreatedAt) {
-			probs = append(probs, fmt.Sprintf("createdAt changed %s->%s", beforeT.CreatedAt.Format(time.RFC3339), afterT.CreatedAt.Format(time.RFC3339)))
-		}
-		if afterT.RunEnds < beforeT.RunEnds {
-			probs = append(probs, fmt.Sprintf("runEnds regressed %d->%d", beforeT.RunEnds, afterT.RunEnds))
-		}
-		if in.Kind == KindRunEnded && beforeT.Running {
-			if afterT.Running {
-				probs = append(probs, "still running after run.ended")
+			if bc.PhaseBy == ByOwner && bc.Phase.Ended() && ac.Phase != bc.Phase {
+				probs = append(probs, fmt.Sprintf("owner-ended change %s phase %s->%s", bc.ID, bc.Phase, ac.Phase))
 			}
-			if afterT.RunEnds != beforeT.RunEnds+1 {
-				probs = append(probs, fmt.Sprintf("runEnds %d->%d on run.ended (want +1)", beforeT.RunEnds, afterT.RunEnds))
-			}
-		}
-		if len(probs) > 0 {
-			add(InvThreadCountersRegressed, strings.Join(probs, "; "))
-		}
-	}
-
-	// 6. Routine PR polling of an already-open PR with no new blocker must never flip Seen -> Done.
-	if in.Kind == KindPRObserved {
-		if p, ok := in.Args.(PR); ok && p.Open() {
-			beforeAtt := ComputeWith(beforeT, beforeV, now, on)
-			afterAtt := ComputeWith(afterT, afterV, now, on)
-			if beforeAtt.State == Seen && afterAtt.State == Done {
-				existedOpen := false
-				for i := range beforeT.Changes {
-					bc := &beforeT.Changes[i]
-					if bc.PR.Open() && bc.Phase == PhaseReview && (p.URL == "" || bc.PR.URL == p.URL) {
-						existedOpen = true
-						break
-					}
-				}
-				newlyBlocking := false
-				for i := range afterT.Changes {
-					ac := &afterT.Changes[i]
-					ab := ac.Blocking()
-					if ab == "" {
-						continue
-					}
-					bc := FindChange(beforeT, ac.ID)
-					if bc == nil || bc.Blocking() != ab {
-						newlyBlocking = true
-						break
-					}
-				}
-				if existedOpen && !newlyBlocking {
-					add(InvThreadPollStoleSeen, fmt.Sprintf("pr=%s checks=%s moved Seen->Done without new blocker", p.URL, p.Checks))
-				}
+			if bc.MarkedDone() && (!ac.MarkedDone() || (in.Source == FromAgent && ac.Phase != bc.Phase)) {
+				probs = append(probs, fmt.Sprintf("owner-done change %s mutated (done=%v phase=%s->%s)", bc.ID, ac.MarkedDone(), bc.Phase, ac.Phase))
 			}
 		}
 	}
+	return strings.Join(probs, "; ")
+}
 
-	// 7. Rule firing loop & void held-ask gate close (V0.void-held-ask-and-prompts).
-	for _, ev := range res.Events {
-		if ev.Type == "rule.loop" {
-			add(InvThreadRuleLoop, fmt.Sprintf("rule.loop data=%v", ev.Data))
+// transCountersRegressed: monotonic counters and immutable identity.
+func transCountersRegressed(s *reduceStep) string {
+	b, a := s.beforeT, s.afterT
+	var probs []string
+	if b.ID != "" && a.ID != b.ID {
+		probs = append(probs, fmt.Sprintf("id changed %q->%q", b.ID, a.ID))
+	}
+	if !b.CreatedAt.IsZero() && !a.CreatedAt.Equal(b.CreatedAt) {
+		probs = append(probs, fmt.Sprintf("createdAt changed %s->%s", b.CreatedAt.Format(time.RFC3339), a.CreatedAt.Format(time.RFC3339)))
+	}
+	if a.RunEnds < b.RunEnds {
+		probs = append(probs, fmt.Sprintf("runEnds regressed %d->%d", b.RunEnds, a.RunEnds))
+	}
+	if s.in.Kind == KindRunEnded && b.Running {
+		if a.Running {
+			probs = append(probs, "still running after run.ended")
+		}
+		if a.RunEnds != b.RunEnds+1 {
+			probs = append(probs, fmt.Sprintf("runEnds %d->%d on run.ended (want +1)", b.RunEnds, a.RunEnds))
+		}
+	}
+	return strings.Join(probs, "; ")
+}
+
+// transPollStoleSeen: routine polling of an already-open PR with no new
+// blocker must never flip Seen -> Done.
+func transPollStoleSeen(s *reduceStep) string {
+	if s.in.Kind != KindPRObserved {
+		return ""
+	}
+	p, ok := s.in.Args.(PR)
+	if !ok || !p.Open() {
+		return ""
+	}
+	if ComputeWith(s.beforeT, s.beforeV, s.now, s.on).State != Seen || ComputeWith(s.afterT, s.afterV, s.now, s.on).State != Done {
+		return ""
+	}
+	existedOpen := false
+	for i := range s.beforeT.Changes {
+		bc := &s.beforeT.Changes[i]
+		if bc.PR.Open() && bc.Phase == PhaseReview && (p.URL == "" || bc.PR.URL == p.URL) {
+			existedOpen = true
 			break
 		}
-		if ev.Type == "decision.closed" {
-			if m, ok := ev.Data.(map[string]any); ok {
-				if gate, _ := m["gate"].(bool); gate {
-					if reason, _ := m["reason"].(string); reason == "the PR is not open" {
-						add(InvThreadDecisionInvalid, fmt.Sprintf("void merge ask %v closed as gate instead of void", m["id"]))
-					}
-				}
+	}
+	for i := range s.afterT.Changes {
+		ac := &s.afterT.Changes[i]
+		ab := ac.Blocking()
+		if ab == "" {
+			continue
+		}
+		if bc := FindChange(s.beforeT, ac.ID); bc == nil || bc.Blocking() != ab {
+			return "" // a new blocker explains the move
+		}
+	}
+	if !existedOpen {
+		return ""
+	}
+	return fmt.Sprintf("pr=%s checks=%s moved Seen->Done without new blocker", p.URL, p.Checks)
+}
+
+// transRuleLoop: the rules hit the firing limit during one transition.
+func transRuleLoop(s *reduceStep) string {
+	for _, ev := range s.res.Events {
+		if ev.Type == "rule.loop" {
+			return fmt.Sprintf("rule.loop data=%v", ev.Data)
+		}
+	}
+	return ""
+}
+
+// transVoidAskGated: a void merge ask closes as void, not as a gate
+// (V0.void-held-ask-and-prompts); each one found before a rule loop is
+// reported under thread-decision-invalid.
+func transVoidAskGated(s *reduceStep, add func(detail string)) {
+	for _, ev := range s.res.Events {
+		if ev.Type == "rule.loop" {
+			return // the scan stops at a rule loop
+		}
+		if ev.Type != "decision.closed" {
+			continue
+		}
+		m, ok := ev.Data.(map[string]any)
+		if !ok {
+			continue
+		}
+		if gate, _ := m["gate"].(bool); gate {
+			if reason, _ := m["reason"].(string); reason == "the PR is not open" {
+				add(fmt.Sprintf("void merge ask %v closed as gate instead of void", m["id"]))
 			}
 		}
 	}
+}
 
-	return out
+// once adapts a transition check that finds at most one problem.
+func transOnce(check func(s *reduceStep) string) func(s *reduceStep, add func(detail string)) {
+	return func(s *reduceStep, add func(detail string)) {
+		if d := check(s); d != "" {
+			add(d)
+		}
+	}
 }
 
 // CheckSerialization verifies that a JSON save-and-load round trip of (t, v)
