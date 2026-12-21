@@ -367,7 +367,7 @@ func lateFollower(t *Thread, rec *Change) *Change {
 	}
 	for i := range t.Changes {
 		c := &t.Changes[i]
-		if c.Observed == "" && c.PR == nil && c.Branch == rec.Branch && c.Phase.InFlight() && sameCheckout(c, rec) && c.CreatedAt.Before(*at) {
+		if c.Observed == "" && !c.HasForgeItem() && c.Branch == rec.Branch && c.Phase.InFlight() && sameCheckout(c, rec) && c.CreatedAt.Before(*at) {
 			return c
 		}
 	}
