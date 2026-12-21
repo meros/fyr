@@ -34,124 +34,6 @@ const FromView = "view"
 // FromHandover marks the messages Fyr sends during a handover (V0.45).
 const FromHandover = "handover"
 
-// Effect is work an owner command or an Input kind asks the host to do
-// after its state change is stored. Apply never performs effects itself,
-// so it stays pure.
-type Effect struct {
-	// ID names the effect for its runner and its result (effect:<id>); the
-	// engine sets it when it stores the reduce that returned it.
-	ID     string     `json:"id,omitempty"`
-	Kind   EffectKind `json:"kind"`
-	Text   string     `json:"text,omitempty"`
-	Images []Image    `json:"images,omitempty"`
-	// From is the thread whose agent sent this message (V0.22).
-	From string `json:"from,omitempty"`
-	// Resend: a send whose message the conversation already shows; only its
-	// delivery is owed (V0.first-message-restart).
-	Resend bool `json:"resend,omitempty"`
-	// Attachments are ids of stored files (SPEC 0.5 V0.18).
-	Attachments []string          `json:"attachments,omitempty"`
-	DecisionID  string            `json:"decisionId,omitempty"`
-	Answers     map[string]string `json:"answers,omitempty"`
-	// Skipped are the questions of an ask the owner left unanswered on
-	// purpose (V0.ask-cancel).
-	Skipped []string `json:"skipped,omitempty"`
-	Allow   bool     `json:"allow,omitempty"`
-	Model   string   `json:"model,omitempty"`
-	// Effort is the effort level of a setModel (V0.50); nil leaves it.
-	Effort *string `json:"effort,omitempty"`
-	// Profile is the target of a handover (V0.45).
-	Profile string `json:"profile,omitempty"`
-	// AutoFallback marks an automatic mid-thread quota fallback handover (decision 0046 §5).
-	AutoFallback bool `json:"autoFallback,omitempty"`
-	// NoBrief skips rung 3 (brief) during handover: never ask an out-of-quota provider for a brief (decision 0046 §5).
-	NoBrief bool `json:"noBrief,omitempty"`
-	// FallbackReason and FallbackUntil carry the calm reason and reset time for an automatic quota fallback divider (decision 0046 §5).
-	FallbackReason string     `json:"fallbackReason,omitempty"`
-	FallbackUntil  *time.Time `json:"fallbackUntil,omitempty"`
-	// Request is the approved effect for Kind EffectRun.
-	Request *EffectReq `json:"request,omitempty"`
-	// ByOwner marks an effect the owner started (V0.43): its result is
-	// recorded in the thread and not sent to the agent.
-	ByOwner bool `json:"byOwner,omitempty"`
-	// MessageID names the message of a send, or the one to cancel (V0.33).
-	MessageID string `json:"messageId,omitempty"`
-	// Script is what EffectScript runs; Cwd is where EffectThread starts.
-	Script *Script `json:"script,omitempty"`
-	Cwd    string  `json:"cwd,omitempty"`
-	// Project files the thread EffectThread starts.
-	Project string `json:"project,omitempty"`
-	// Press is the owner's press this effect runs, when it is one: its
-	// result ends the action's run.
-	Press *Press `json:"press,omitempty"`
-	// Git is the folder's facts of an EffectGit, read by the agent manager
-	// at the run's end.
-	Git *GitFacts `json:"git,omitempty"`
-	// Run is the run count an EffectMergeText reads.
-	Run int `json:"run,omitempty"`
-	// TitleAuto marks an EffectTitle Fyr asked for by itself, and when:
-	// TitleAutoStart or TitleAutoGoal (V0.auto-title).
-	TitleAuto string `json:"titleAuto,omitempty"`
-	// Settle and Then snapshot the change's V0.merge-settle / V0.merge-then-stage
-	// intent when a merge effect starts (V0.merge-settle-land-race), so a
-	// concurrent PR poll observing the merge before effect.result lands cannot
-	// erase the intent before reduceEffectResult checks it.
-	Settle bool   `json:"settle,omitempty"`
-	Then   string `json:"then,omitempty"`
-}
-
-// Script is an exact command: argv in dir, within a time limit.
-type Script struct {
-	Argv       []string `json:"argv"`
-	Dir        string   `json:"dir,omitempty"`
-	TimeoutSec int      `json:"timeoutSec,omitempty"`
-	// Root runs argv as root through pkexec (V0.149).
-	Root bool `json:"root,omitempty"`
-	// Approval runs it through the root helper instead, with the passkey's
-	// answer to the challenge the helper gave (V0.root-run, decision 0051 2):
-	// never through pkexec, and never without root.
-	Approval *RootApproval `json:"approval,omitempty"`
-}
-
-// RootApproval is a passkey's answer to the root helper's challenge for one
-// Run as root press: the token names the request the host keeps open with
-// the helper (V0.root-run).
-type RootApproval struct {
-	Token     string        `json:"token"`
-	Assertion RootAssertion `json:"assertion"`
-}
-
-// RootAssertion is navigator.credentials.get's answer, base64url.
-type RootAssertion struct {
-	ID                string `json:"id"`
-	ClientDataJSON    string `json:"clientDataJSON"`
-	AuthenticatorData string `json:"authenticatorData"`
-	Signature         string `json:"signature"`
-}
-
-// RootApprovalOf reads a press's root approval from its args: rootToken and
-// assertion. ok is false when the press carries none.
-func RootApprovalOf(args map[string]any) (RootApproval, bool) {
-	tok, _ := args["rootToken"].(string)
-	m, _ := args["assertion"].(map[string]any)
-	if tok == "" || m == nil {
-		return RootApproval{}, false
-	}
-	str := func(k string) string { s, _ := m[k].(string); return s }
-	a := RootApproval{Token: tok, Assertion: RootAssertion{ID: str("id"), ClientDataJSON: str("clientDataJSON"), AuthenticatorData: str("authenticatorData"), Signature: str("signature")}}
-	if a.Assertion.ID == "" || a.Assertion.ClientDataJSON == "" || a.Assertion.AuthenticatorData == "" || a.Assertion.Signature == "" {
-		return RootApproval{}, false
-	}
-	return a, true
-}
-
-// Press is an action the owner pressed: where, and what it was.
-type Press struct {
-	On     string     `json:"on"`
-	Title  string     `json:"title"`
-	Action ActionSpec `json:"action"`
-}
-
 // Image is a pasted image, base64 encoded, sent to the agent as a content block.
 type Image struct {
 	MediaType string `json:"mediaType"`
@@ -180,10 +62,6 @@ type OwnerCommand struct {
 }
 
 var ErrBadArgs = errors.New("bad arguments")
-
-// ErrReportLater tells the engine that an effect reports its own result
-// later (a deploy reports from the new daemon, SPEC 0.5 V0.13).
-var ErrReportLater = errors.New("the effect reports its result later")
 
 func always(*Thread, *View, time.Time) string { return "" }
 
