@@ -1,7 +1,7 @@
 // The fixture of ?mock=rail (the rail direction's first frame, decision 0006) and the ?query switches that only
 // change it.
 
-import type { Decision, FyrEvent, Offer, ThreadDTO } from "../types.ts";
+import type { Decision, Delivery, FyrEvent, Offer, ThreadDTO } from "../types.ts";
 import { mockParam } from "./mock-util.ts";
 import { MOCK_UNDECLARED, UNDECLARED_NOTICE } from "./mock-load.ts";
 import { LONG_TITLE, assistantText, calmTurn, ev, iso, simpleEvents, toolResult, toolUse } from "./mock-events.ts";
@@ -238,6 +238,8 @@ export function railFixture(now: number): Fixture {
     t.activityAt = at(h, m);
     t.updatedAt = at(h, m);
     if (merged) t.pr = { url: "https://github.com/acme/web/pull/1201", repo: "acme/web", number: 1201, state: "MERGED", checks: "pass", conflict: false };
+    // V0.delivery-row: an answer Fyr settles once the owner has read it; it is not Your move
+    if (id === "t_dish") Object.assign(t, { settleWhenDone: true, settleAsk: { at: at(h, m), why: "question answered", delivery: { kind: "answered" }, auto: true }, view: { seenAt: at(h - 1, m) } });
     threads.push(t);
   }
   const tomorrow6 = new Date(now);
@@ -260,6 +262,9 @@ export function railFixture(now: number): Fixture {
         unavailable: { ...quiet, "thread.settle": "Already settled" },
         // V0.settle-keeps-wake: the first settled thread keeps its wake-up in three days at 09:00; the row shows when it returns
         ...(i === 0 ? settledWake(now) : {}),
+        // V0.delivery-row: what each delivered and where, one of every kind
+        ...(SETTLED_DELIVERY[i] ? { settle: { delivery: SETTLED_DELIVERY[i] } } : {}),
+        ...(i === 2 ? { runs: [{ action: "run-install", label: "install it", by: "owner", at: min(95), ok: true, exit: 0, endedAt: min(94) }] } : {}),
       }),
     );
   }
@@ -438,6 +443,18 @@ export function railFixture(now: number): Fixture {
 }
 
 /** V0.settle-keeps-wake: a wake-up that stays armed on a settled thread, as the host sends it. */
+/** V0.delivery-row: the settled threads' deliveries, one of every kind (Delivery, V0.delivered). */
+const SETTLED_DELIVERY: (Delivery | undefined)[] = [
+  { kind: "merged", ref: "PR #1188", proof: "landed" },
+  { kind: "pushed", ref: "3f9c2ab1d", proof: "3f9c2ab on origin/main" },
+  { kind: "ran", ref: "run-install", proof: "exit 0" },
+  { kind: "wrote", ref: "docs/notes.md", proof: "1.2 kB" },
+  { kind: "handoff", ref: "t_poly" },
+  { kind: "sent", ref: "https://github.com/acme/web/issues/12" },
+  { kind: "answered" },
+  { kind: "cancelled" },
+];
+
 function settledWake(now: number): Pick<ThreadDTO, "wakes" | "waits"> {
   const d = new Date(now);
   d.setDate(d.getDate() + 3);

@@ -28,6 +28,7 @@ import { rowPrChip } from "./pr.ts";
 import { changeChip, needLook, pressArgs, rowNeed, rowPrs, threadPrs } from "./offers.ts";
 import { groupTasks, workingLine } from "./tasks.ts";
 import { WakeChip } from "./wake-ui.tsx";
+import { DeliveryChip, hasDelivery } from "./delivery-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { goalDoneText, goalNeedsText, type Goal } from "./goals.ts";
 import { GoalBar } from "./goal-bar-ui.tsx";
@@ -175,7 +176,10 @@ function GuestTag({ why }: { why: GuestWhy }) {
   );
 }
 
-function PrBadge({ t, short }: { t: Thread; short?: boolean }) {
+/** V0.delivery-row: the row's delivery slot: the change or PR chip when there is one, otherwise what the thread
+ *  delivered (V0.delivered), otherwise nothing. `link`: the phone's row is one tap target, so its delivery is plain
+ *  text there (as "started by" is); its details link it on both fronts. */
+function DeliverySlot({ t, short, link }: { t: Thread; short?: boolean; link: boolean }) {
   const c = changeChip(t, short); // V0.59 (8): a change that is not a PR, when no PR is open
   if (c)
     return (
@@ -184,12 +188,13 @@ function PrBadge({ t, short }: { t: Thread; short?: boolean }) {
       </span>
     );
   const l = rowPrChip(rowPrs(t), short);
-  if (!l) return <span class="pr none" aria-label="no pull request" />;
-  return (
-    <span class={`pr ${l.cls}`} title={l.title}>
-      {l.text}
-    </span>
-  );
+  if (l)
+    return (
+      <span class={`pr ${l.cls}`} title={l.title}>
+        {l.text}
+      </span>
+    );
+  return <DeliveryChip t={t} link={link} />;
 }
 
 /** The rows' shapes (V0.91, V0.135, V0.rows-quiet, V0.compact-row-title-room). A row that needs you: the project icon
@@ -349,7 +354,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
         </span>
         {(chip || wake) && (
           <span class="cl">
-            {chip && <PrBadge t={t} />}
+            {chip && <DeliverySlot t={t} link={look.link} />}
             <WakeChip t={t} now={now} cls="pr" />
           </span>
         )}
@@ -377,7 +382,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
   const queued = !und && !!heavy && waits(heavy);
   const load = !und && !!use;
   const wake = !working && !!t.wakes?.length;
-  const hasChg = hasChange(t);
+  const hasChg = hasChange(t) || hasDelivery(t); // V0.delivery-row: the slot shows a delivery when there is no PR
   const chips = sub || load || hasChg || wake || !!inlineAction;
   const sw = wake && !!t.settledAt;
   const hasInline = !!(guest || pre || provider || detail || service);
@@ -408,7 +413,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
             <span class="cl">
               {load && use && <ThreadUseChip u={use} working={working} bar={look.bar} />}
               {sub && <span class="sb">{t.subagents ?? 0} sub</span>}
-              {hasChg && <PrBadge t={t} short />}
+              {hasChg && <DeliverySlot t={t} short link={look.link} />}
               {wake && <WakeChip t={t} now={now} cls="pr" bare={sw} />}
               {inlineAction}
             </span>
