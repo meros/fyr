@@ -379,3 +379,9 @@ func TestFetchMergeableUnknown(t *testing.T) {
 		}
 	}
 }
+
+// Fetch reads one PR's state.
+func Fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, error) {
+	p, _, err := fetch(ctx, gh, url)
+	return p, err
+}

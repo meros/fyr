@@ -17,9 +17,6 @@ func wellKnown(cfg config, name, id string) peer.WellKnown {
 	return peer.WellKnown{Fyr: 1, Name: name, Role: cfg.Role, Build: BuildID(), Owner: cfg.OwnerLogin, ID: id}
 }
 
-// installID is this install's key id (V0.124, decision 0026): the key is
-// made at the first start and kept in the data folder. fyrd does not start
-// without it, so the id never changes behind the owner's back.
 // finishRotation takes a waiting key (fyr rotate-key) into use once the roster
 // holds the rotation to it; a waiting key the roster does not know is dropped.
 func finishRotation(data string) {
@@ -40,6 +37,9 @@ func finishRotation(data string) {
 	identity.DropNext(data)
 }
 
+// installKey is this install's key (V0.124, decision 0026): the key is
+// made at the first start and kept in the data folder. fyrd does not start
+// without it, so the id never changes behind the owner's back.
 func installKey(data string) *identity.Key {
 	finishRotation(data)
 	k, err := identity.Load(data)
@@ -48,15 +48,6 @@ func installKey(data string) *identity.Key {
 	}
 	log.Printf("install key id %s", k.ID())
 	return k
-}
-
-func installID(data string) string {
-	k, err := identity.Load(data)
-	if err != nil {
-		log.Fatalf("install key: %v", err)
-	}
-	log.Printf("install key id %s", k.ID())
-	return k.ID()
 }
 
 // servePublic is the host:port the browser reaches this install's Tailscale

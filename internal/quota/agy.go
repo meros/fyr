@@ -1,20 +1,15 @@
 package quota
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/meros/fyr/internal/proc"
 )
 
 type agyUsageReply struct {
@@ -60,7 +55,7 @@ func (s *Service) fetchAgy(ctx context.Context, t target) result {
 	}
 	read := s.ReadAgyUsage
 	if read == nil {
-		read = defaultReadAgyUsage
+		return result{err: &fail{class: errOther, msg: "This host reads no Antigravity usage"}}
 	}
 	bin := t.binary
 	if bin == "" {
@@ -89,30 +84,6 @@ func (s *Service) fetchAgy(ctx context.Context, t target) result {
 		return result{err: classifyAgyError(err.Error())}
 	}
 	return result{err: &fail{class: errTransient, msg: "The provider sent an unreadable reply"}}
-}
-
-func defaultReadAgyUsage(ctx context.Context, binary, _ string) ([]byte, error) {
-	// proc.Command: agy starts the MCP servers of the user's config for
-	// every run; on timeout the whole group goes, not only agy (V0.agy-quota-background).
-	cmd := proc.Command(ctx, binary, "-p", "/usage", "--output-format", "json")
-	cmd.Dir = os.TempDir()
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if out := bytes.TrimSpace(stdout.Bytes()); len(out) > 0 {
-			return out, err
-		}
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			return nil, fmt.Errorf("%w: %s", err, msg)
-		}
-		return nil, err
-	}
-	return bytes.TrimSpace(stdout.Bytes()), nil
 }
 
 // parseAgyUsage decodes the JSON reply of `agy -p /usage --output-format json`

@@ -204,33 +204,3 @@ func stripEffortParen(name string) string {
 	}
 	return name
 }
-
-// ParseModelsOutput parses the plain text output of `agy models` into grouped
-// models with per-model effort levels.
-func ParseModelsOutput(text string) []cli.Model {
-	var avail []availModel
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if i := strings.LastIndex(line, "\r"); i >= 0 {
-			line = strings.TrimSpace(line[i+1:])
-		}
-		fields := strings.Fields(line)
-		if len(fields) < 1 {
-			continue
-		}
-		slug := fields[0]
-		if !strings.Contains(slug, "-") {
-			continue
-		}
-		name := strings.TrimSpace(strings.TrimPrefix(line, slug))
-		avail = append(avail, availModel{id: slug, name: name})
-	}
-	raw := make([]any, 0, len(avail))
-	for _, a := range avail {
-		raw = append(raw, map[string]any{"modelId": a.id, "name": a.name})
-	}
-	return ParseACPModels(cli.Msg{"models": map[string]any{"availableModels": raw}})
-}

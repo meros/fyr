@@ -152,3 +152,8 @@ make check' < /dev/null`
 		t.Fatalf("%q", got)
 	}
 }
+
+// ReadRoots is ReadRootsWith with no elders.
+func ReadRoots(tr *Tree, proc, thread string, after time.Time) []Root {
+	return ReadRootsWith(tr, proc, thread, after, Elders{})
+}

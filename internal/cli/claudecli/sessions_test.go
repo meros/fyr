@@ -18,13 +18,13 @@ func TestSessionFileFindsCutDirs(t *testing.T) {
 	os.MkdirAll(filepath.Join(d, "projects", "-cut-123"), 0o700)
 	os.WriteFile(filepath.Join(d, "projects", "-a-b-c", "s1.jsonl"), nil, 0o600)
 	os.WriteFile(filepath.Join(d, "projects", "-cut-123", "s2.jsonl"), nil, 0o600)
-	if got := SessionFile(d, "/a/b.c", "s1"); got != filepath.Join(d, "projects", "-a-b-c", "s1.jsonl") {
+	if got := sessionFile(d, "/a/b.c", "s1"); got != filepath.Join(d, "projects", "-a-b-c", "s1.jsonl") {
 		t.Errorf("exact: %q", got)
 	}
-	if got := SessionFile(d, "/somewhere/else", "s2"); got != filepath.Join(d, "projects", "-cut-123", "s2.jsonl") {
+	if got := sessionFile(d, "/somewhere/else", "s2"); got != filepath.Join(d, "projects", "-cut-123", "s2.jsonl") {
 		t.Errorf("glob: %q", got)
 	}
-	if got := SessionFile(d, "/a", "../x"); got != "" {
+	if got := sessionFile(d, "/a", "../x"); got != "" {
 		t.Errorf("bad id: %q", got)
 	}
 }
@@ -43,14 +43,14 @@ func TestExportImportSessionAcrossCwds(t *testing.T) {
 	os.WriteFile(filepath.Join(srcProj, sid, "tool-results", "out.txt"), []byte("result"), 0o600)
 	os.WriteFile(filepath.Join(fromDir, "file-history", sid, "h1"), []byte("hist"), 0o600)
 
-	arc, err := ExportSession(src, fromDir, sid, 1<<20)
+	arc, err := exportSession(src, fromDir, sid, 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ImportSession(arc, toDir, "/Users/bob/fyr", sid, 1<<20); err != nil {
+	if err := importSession(arc, toDir, "/Users/bob/fyr", sid, 1<<20); err != nil {
 		t.Fatal(err)
 	}
-	got := SessionFile(toDir, "/Users/bob/fyr", sid)
+	got := sessionFile(toDir, "/Users/bob/fyr", sid)
 	want := filepath.Join(toDir, "projects", nonAlnum("/Users/bob/fyr"), sid+".jsonl")
 	if got != want {
 		t.Fatalf("imported path %q, want %q", got, want)
@@ -65,7 +65,7 @@ func TestExportImportSessionAcrossCwds(t *testing.T) {
 		t.Fatalf("file history %q %v", b, err)
 	}
 	// Oversized session triggers ErrSessionTooLarge so handover falls back to rung 2.
-	if _, err := ExportSession(src, fromDir, sid, 8); !errors.Is(err, ErrSessionTooLarge) {
+	if _, err := exportSession(src, fromDir, sid, 8); !errors.Is(err, ErrSessionTooLarge) {
 		t.Fatalf("size cap: got %v, want ErrSessionTooLarge", err)
 	}
 }
@@ -78,7 +78,7 @@ func TestImportSessionRejectsTraversal(t *testing.T) {
 	tw.Write([]byte("no"))
 	tw.Close()
 	gz.Close()
-	if err := ImportSession(buf.Bytes(), t.TempDir(), "/work", "s1", 1<<20); err == nil {
+	if err := importSession(buf.Bytes(), t.TempDir(), "/work", "s1", 1<<20); err == nil {
 		t.Fatal("expected traversal rejection")
 	}
 }

@@ -134,17 +134,17 @@ func TestSessionsAndLogin(t *testing.T) {
 	f := filepath.Join(SessionDirFor(sd, "/w/x"), "2026-01-01T00-00-00-000Z_abc.jsonl")
 	os.MkdirAll(filepath.Dir(f), 0o700)
 	os.WriteFile(f, []byte("{}\n"), 0o600)
-	if got := SessionFile(sd, "/w/x", "abc"); got != f {
+	if got := sessionFile(sd, "/w/x", "abc"); got != f {
 		t.Fatalf("SessionFile = %q", got)
 	}
-	if got := SessionFile(sd, "/elsewhere", "abc"); got != f {
+	if got := sessionFile(sd, "/elsewhere", "abc"); got != f {
 		t.Fatalf("SessionFile in another folder = %q", got)
 	}
 	to := t.TempDir()
-	if err := CopySession(f, sd, to, "abc"); err != nil {
+	if err := copySession(f, sd, to, "abc"); err != nil {
 		t.Fatal(err)
 	}
-	if got := SessionFile(to, "/w/x", "abc"); got == "" {
+	if got := sessionFile(to, "/w/x", "abc"); got == "" {
 		t.Fatal("the copy is not where a resume looks")
 	}
 	o := Adapter{}.ParseLogin([]byte("Open this URL to sign in:\n  https://claude.ai/oauth/authorize?code=true&x=1\nComplete login in your browser, or paste the authorization code / redirect URL here:"), false)

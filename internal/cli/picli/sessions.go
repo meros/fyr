@@ -27,9 +27,9 @@ func cwdFolder(cwd string) string {
 // SessionDirFor is the folder of the sessions of cwd under a sessions dir.
 func SessionDirFor(dir, cwd string) string { return filepath.Join(dir, cwdFolder(cwd)) }
 
-// SessionFile finds session sid's file under a sessions dir: in cwd's
+// sessionFile finds session sid's file under a sessions dir: in cwd's
 // folder first, then in any; "" when there is none.
-func SessionFile(dir, cwd, sid string) string {
+func sessionFile(dir, cwd, sid string) string {
 	if sid == "" || strings.ContainsAny(sid, `/\*?[`) {
 		return ""
 	}
@@ -45,9 +45,9 @@ func SessionFile(dir, cwd, sid string) string {
 	return ""
 }
 
-// CopySession copies a session's file between two sessions dirs, into the
+// copySession copies a session's file between two sessions dirs, into the
 // same folder name.
-func CopySession(src, fromDir, toDir, sid string) error {
+func copySession(src, fromDir, toDir, sid string) error {
 	rel, err := filepath.Rel(fromDir, src)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		rel = filepath.Join(filepath.Base(filepath.Dir(src)), filepath.Base(src))
@@ -77,10 +77,10 @@ func LoggedIn(a cli.Auth) bool {
 
 func (Adapter) SessionsDir(a cli.Auth) string { return SessionsDir(a) }
 
-func (Adapter) SessionFile(dir, cwd, sid string) string { return SessionFile(dir, cwd, sid) }
+func (Adapter) SessionFile(dir, cwd, sid string) string { return sessionFile(dir, cwd, sid) }
 
 func (Adapter) CopySession(src, fromDir, toDir, sid string) error {
-	return CopySession(src, fromDir, toDir, sid)
+	return copySession(src, fromDir, toDir, sid)
 }
 
 func (Adapter) LoggedIn(a cli.Auth) bool { return LoggedIn(a) }

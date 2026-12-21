@@ -78,7 +78,7 @@ func wireUsage(b hostBase, quotas *quota.Service, accountOf accountFunc) *usage.
 type accountFunc func(profile string) (account, billing string)
 
 // accountsOf names a provider's account for the usage ledger: its quota
-// identity, hashed (usage.AccountID), and how it is billed (provider.BillingOf).
+// identity, hashed (quota.AccountID), and how it is billed (provider.BillingOf).
 func accountsOf(h *host, quotaList func() []quota.Profile) accountFunc {
 	return func(profile string) (account, billing string) {
 		for _, q := range quotaList() {
@@ -89,7 +89,7 @@ func accountsOf(h *host, quotaList func() []quota.Profile) accountFunc {
 			if id == "" {
 				id = quota.Identity(quota.Resolve(q, home()))
 			}
-			account = usage.AccountID(id)
+			account = quota.AccountID(id)
 			break
 		}
 		if p, ok := h.profile(profile); ok {

@@ -61,17 +61,12 @@ func under(kids map[int][]int, root int) []int {
 	return out
 }
 
-// roots are the job roots under cli for work that began at cut or later: the
-// processes started since whose parent is older (ReadRoots without a cgroup),
-// and a Bash shell of the CLI started before that holds at least minOld bytes
-// (V0.freeze-old-work; 0 takes none). A detached job left the tree under the
-// CLI and is not seen here.
-func (t procTable) roots(cli int, cut time.Time, minOld uint64) []Root {
-	return t.rootsWith(cli, cut, minOld, nil)
-}
-
-// rootsWith is roots that also skips roots whose subtree holds a service
-// (V0.services-not-jobs, matching ReadRootsWith on hosts with cgroups).
+// rootsWith are the job roots under cli for work that began at cut or later:
+// the processes started since whose parent is older (ReadRootsWith without a
+// cgroup), and a Bash shell of the CLI started before that holds at least
+// minOld bytes (V0.freeze-old-work; 0 takes none). It skips roots whose
+// subtree holds a service (V0.services-not-jobs). A detached job left the
+// tree under the CLI and is not seen here.
 func (t procTable) rootsWith(cli int, cut time.Time, minOld uint64, service func(string) bool) []Root {
 	if _, ok := t[cli]; !ok {
 		return nil

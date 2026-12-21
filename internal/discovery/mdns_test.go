@@ -181,3 +181,5 @@ func TestOwnAnswerIsNotACandidate(t *testing.T) {
 		t.Fatalf("an old answer stayed: %v", cs)
 	}
 }
+
+func (m *MDNS) hear(msg []byte, now time.Time) { m.hearFrom(msg, nil, now) }

@@ -305,11 +305,6 @@ export function overheadRows(hosts: HostUsage[]): UsageRow[] {
   return mergeUsage(hosts, "source").filter((r) => r.id !== "turn");
 }
 
-/** "Input 40 · output 5.2k · cache read 1.2M · cache write 30k" */
-export function kindsLine(r: Usage): string {
-  return `Input ${tokens(r.input)} · output ${tokens(r.output)} · cache read ${tokens(r.cacheRead)} · cache write ${tokens((r.cacheWrite5m ?? 0) + (r.cacheWrite1h ?? 0))}`;
-}
-
 /** A host's answer, read defensively: a missing list or map is empty. */
 export function decodeUsage(raw: unknown, hostId: string, host: string): HostUsage {
   const j = (raw && typeof raw === "object" ? raw : {}) as { groups?: unknown; names?: unknown };

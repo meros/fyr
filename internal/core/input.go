@@ -235,15 +235,11 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 	return t, v, res, nil
 }
 
-// ReduceProject applies one Input of a project kind to a copy of its
+// ReduceProjectIn applies one Input of a project kind to a copy of its
 // project: fresh for a kind that makes one, else the project args.id names
-// in ps. after is nil when the reduce deleted the project. It is pure.
-func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Time) (before, after *Project, res Result, err error) {
-	return ReduceProjectIn(ps, ProjectEnv{}, fresh, in, now)
-}
-
-// ReduceProjectIn is ReduceProject with the host's project environment
-// (replicated groups and host-local group provider policies, decision 0047).
+// in ps. after is nil when the reduce deleted the project. It is pure. env
+// is the host's project environment (replicated groups and host-local group
+// provider policies, decision 0047).
 func ReduceProjectIn(ps map[string]*Project, env ProjectEnv, fresh *Project, in Input, now time.Time) (before, after *Project, res Result, err error) {
 	k, err := kindOf(in, RecProject)
 	if err != nil {

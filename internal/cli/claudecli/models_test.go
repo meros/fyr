@@ -182,3 +182,10 @@ func TestListModelsSaysWhenOnlyAliases(t *testing.T) {
 		t.Fatalf("reported %v", l.Reported)
 	}
 }
+
+// parseInitModels reads one stream line; ok is false when it is not the
+// initialize answer.
+func parseInitModels(line []byte) ([]cli.Model, bool) {
+	ms, _, ok := parseInit(line)
+	return ms, ok
+}

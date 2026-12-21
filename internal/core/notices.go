@@ -957,14 +957,6 @@ func reduceFeedTake(r Rec, in Input, now time.Time) (Result, error) {
 	return Result{Reply: out}, nil
 }
 
-// article is "a test", "an e2e".
-func article(kind string) string {
-	if kind != "" && strings.ContainsAny(kind[:1], "aeiou") {
-		return "an " + kind
-	}
-	return "a " + kind
-}
-
 // MemoryKilledText is the one line an agent gets when a kill for memory hit
 // its thread's cgroup (V0.oom-group-job): group is job, undeclared or cli, by
 // kernel or oomd; class, peak and reached may be empty.

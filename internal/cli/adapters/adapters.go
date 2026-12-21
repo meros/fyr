@@ -42,15 +42,6 @@ func Lookup(id string) (cli.Adapter, bool) {
 // All are the built-in adapters, Default first.
 func All() []cli.Adapter { return append([]cli.Adapter{}, order...) }
 
-// IDs are the built-in CLI ids, Default first.
-func IDs() []string {
-	out := make([]string, 0, len(order))
-	for _, a := range order {
-		out = append(out, a.ID())
-	}
-	return out
-}
-
 // ByLoginKind is the adapter whose cli-login the UI calls kind.
 func ByLoginKind(kind string) (cli.Adapter, bool) {
 	for _, a := range order {

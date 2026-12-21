@@ -25,3 +25,12 @@ func TestLookup(t *testing.T) {
 		t.Fatalf("IDs() = %v", got)
 	}
 }
+
+// IDs are the built-in CLI ids, Default first.
+func IDs() []string {
+	out := make([]string, 0, len(order))
+	for _, a := range order {
+		out = append(out, a.ID())
+	}
+	return out
+}
