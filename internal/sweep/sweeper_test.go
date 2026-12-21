@@ -110,3 +110,6 @@ func TestSweeperEndsDuringTheStartDelay(t *testing.T) {
 		t.Fatalf("ran after a cancel in the delay: started %v, clock %v", s.Started(), *durs)
 	}
 }
+
+// Started reports whether the start delay is over.
+func (s *Sweeper) Started() bool { return s.started.Load() }

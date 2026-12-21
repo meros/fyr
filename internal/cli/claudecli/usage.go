@@ -49,11 +49,11 @@ func usage(m cli.Msg) (tokens.Report, bool) {
 	return r, true
 }
 
-// ProbeArgs are a calibration run's flags (V0.usage-overhead): a print run
+// probeArgs are a calibration run's flags (V0.usage-overhead): a print run
 // with the CLI's own tools and system prompt, no settings files and no MCP
 // server but the launch's, plus what Fyr adds to a thread (the appended
 // prompt, its MCP config and allowed tools, the CLI tools it takes away).
-func ProbeArgs(l cli.Launch) []string {
+func probeArgs(l cli.Launch) []string {
 	args := []string{"-p", "--output-format", "json", "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"}
 	if l.Model != "" {
 		args = append(args, "--model", l.Model)
@@ -75,7 +75,7 @@ func ProbeArgs(l cli.Launch) []string {
 
 var _ cli.Prober = Adapter{}
 
-// Probe runs ProbeArgs once with prompt on stdin and returns the result.
+// Probe runs probeArgs once with prompt on stdin and returns the result.
 func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.TurnEnded, error) {
 	env, err := a.Env(l)
 	if err != nil {
@@ -85,7 +85,7 @@ func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.Tu
 	if bin == "" {
 		bin = "claude"
 	}
-	cmd := proc.Command(ctx, bin, ProbeArgs(l)...)
+	cmd := proc.Command(ctx, bin, probeArgs(l)...)
 	cmd.Dir = l.Dir
 	cmd.Env = streamjson.Env(env...)
 	cmd.Stdin = strings.NewReader(prompt)

@@ -236,3 +236,12 @@ func TestCIWaitTextIsNotGlued(t *testing.T) {
 		t.Fatalf("another gate: %q", r)
 	}
 }
+
+// ClaimKinds are the kinds of cs, for tests and logs.
+func ClaimKinds(cs []Claim) []string {
+	out := make([]string, len(cs))
+	for i, c := range cs {
+		out[i] = c.Kind
+	}
+	return out
+}

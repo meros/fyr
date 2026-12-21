@@ -106,12 +106,12 @@ func TestFailedCheckChangesNothing(t *testing.T) {
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
 	calls := 0
-	r.ListModels = func(context.Context, Provider, string) (claudecli.Listing, error) {
+	r.ListModels = func(context.Context, Provider, string) (cli.Listing, error) {
 		calls++
 		if calls == 1 {
-			return claudecli.Listing{Models: []cli.Model{{ID: "m1"}, {ID: "m2"}}}, nil
+			return cli.Listing{Models: []cli.Model{{ID: "m1"}, {ID: "m2"}}}, nil
 		}
-		return claudecli.Listing{}, errors.New("e.example/v1/models answered 401")
+		return cli.Listing{}, errors.New("e.example/v1/models answered 401")
 	}
 	if rep := r.Run(cmd("provider.refreshModels", map[string]any{"id": "ds"})); !rep.OK {
 		t.Fatal(rep.Error)
@@ -142,12 +142,12 @@ func TestUpdateOnListAndManual(t *testing.T) {
 	f := newFixture(t)
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
-	r.ListModels = func(context.Context, Provider, string) (claudecli.Listing, error) {
-		return claudecli.Listing{Models: []cli.Model{{ID: "m1"}}}, nil
+	r.ListModels = func(context.Context, Provider, string) (cli.Listing, error) {
+		return cli.Listing{Models: []cli.Model{{ID: "m1"}}}, nil
 	}
 	r.Run(cmd("provider.refreshModels", map[string]any{"id": "ds"}))
-	r.ListModels = func(context.Context, Provider, string) (claudecli.Listing, error) {
-		return claudecli.Listing{Models: []cli.Model{{ID: "m1"}, {ID: "m2"}}}, nil
+	r.ListModels = func(context.Context, Provider, string) (cli.Listing, error) {
+		return cli.Listing{Models: []cli.Model{{ID: "m1"}, {ID: "m2"}}}, nil
 	}
 	r.Run(cmd("provider.refreshModels", map[string]any{"id": "ds"}))
 	if p, _ := r.get("ds"); !catOf(p, "m2").New {
@@ -188,9 +188,9 @@ func TestCheckSkipsUnready(t *testing.T) {
 	r.Run(cmd("provider.create", map[string]any{"id": "nokey", "name": "No key", "kind": "endpoint", "baseURL": "https://e.example", "models": []any{"m1"}}))
 	r.Run(cmd("provider.create", map[string]any{"id": "ok", "name": "OK", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
 	var asked []string
-	r.ListModels = func(_ context.Context, p Provider, key string) (claudecli.Listing, error) {
+	r.ListModels = func(_ context.Context, p Provider, key string) (cli.Listing, error) {
 		asked = append(asked, p.ID)
-		return claudecli.Listing{Models: []cli.Model{{ID: "m1"}}}, nil
+		return cli.Listing{Models: []cli.Model{{ID: "m1"}}}, nil
 	}
 	if rep := r.Run(cmd("provider.refreshModels", map[string]any{"id": "nokey"})); rep.OK || rep.Status != 409 {
 		t.Fatalf("checked a provider with no key: %+v", rep)
@@ -224,8 +224,8 @@ func TestCheckSaysWhenTheCLIListsOnlyAliases(t *testing.T) {
 	if err := r.add(p); err != nil {
 		t.Fatal(err)
 	}
-	r.ListModels = func(context.Context, Provider, string) (claudecli.Listing, error) {
-		return claudecli.Listing{Models: claudecli.Models, Reported: []string{"claude-opus-5-5"}, Note: "Claude answered with its short names only; this is Fyr's known list."}, nil
+	r.ListModels = func(context.Context, Provider, string) (cli.Listing, error) {
+		return cli.Listing{Models: claudecli.Models, Reported: []string{"claude-opus-5-5"}, Note: "Claude answered with its short names only; this is Fyr's known list."}, nil
 	}
 	var logged strings.Builder
 	r.Logf = func(format string, a ...any) { fmt.Fprintf(&logged, format+"\n", a...) }
@@ -240,8 +240,8 @@ func TestCheckSaysWhenTheCLIListsOnlyAliases(t *testing.T) {
 		t.Fatalf("log %q", logged.String())
 	}
 	// A full answer clears the note.
-	r.ListModels = func(context.Context, Provider, string) (claudecli.Listing, error) {
-		return claudecli.Listing{Models: claudecli.Models}, nil
+	r.ListModels = func(context.Context, Provider, string) (cli.Listing, error) {
+		return cli.Listing{Models: claudecli.Models}, nil
 	}
 	r.Run(cmd("provider.refreshModels", map[string]any{"id": "claudeAlt"}))
 	if d := r.List()[0]; d.CheckNote != "" {
@@ -258,9 +258,9 @@ func TestDailyCheckSurvivesRestart(t *testing.T) {
 	r := newReg(t, f)
 	r.Run(cmd("provider.create", map[string]any{"id": "ds", "name": "DS", "kind": "endpoint", "baseURL": "https://e.example", "key": "k-123456789", "models": []any{"m1"}}))
 	calls := 0
-	list := func(context.Context, Provider, string) (claudecli.Listing, error) {
+	list := func(context.Context, Provider, string) (cli.Listing, error) {
 		calls++
-		return claudecli.Listing{}, errors.New("e.example/v1/models answered 503")
+		return cli.Listing{}, errors.New("e.example/v1/models answered 503")
 	}
 	r.ListModels = list
 	t0 := time.Now().UTC()

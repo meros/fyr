@@ -394,3 +394,10 @@ func TestEngineGroupDeleteAtomicMaterialization(t *testing.T) {
 		t.Fatalf("reloaded groups = %+v, want deleted g_acme tombstone", gs)
 	}
 }
+
+// AllowedProviderForGroup resolves project's effective provider policy through
+// core.ResolveProject (incorporating cross-host group.StrictProviders even when
+// gp == nil) and checks AllowedProvider (decision 0047).
+func AllowedProviderForGroup(p provider.Profile, project *core.Project, group *core.ProjectGroup, gp *core.ProviderPolicy) bool {
+	return AllowedProvider(p, project, core.ResolveProject(project, group, gp).EffectiveProviderPolicy())
+}

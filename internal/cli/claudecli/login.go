@@ -34,11 +34,11 @@ func LoginArgs(k LoginKind) (args []string, terminal bool) {
 	return []string{"auth", "login", "--claudeai"}, false
 }
 
-// LoginEnv is the environment of a login: the daemon's, without any
+// loginEnv is the environment of a login: the daemon's, without any
 // credential or config folder it carries, with configDir as
 // CLAUDE_CONFIG_DIR ("" keeps the CLI's default folder), and with no way to
 // open a browser on the host (the link is shown in Fyr's page instead).
-func LoginEnv(base []string, configDir string) []string {
+func loginEnv(base []string, configDir string) []string {
 	if configDir == "" {
 		return cli.LoginEnv(base, streamjson.CredentialVars)
 	}
@@ -69,21 +69,18 @@ var (
 	longRE  = regexp.MustCompile(`[A-Za-z0-9_\-#]{32,}`)
 )
 
-// Plain is terminal output as text (shared in internal/cli).
-func Plain(b []byte) string { return cli.Plain(b) }
-
-// Redact removes anything token-like from a line meant for a person.
-func Redact(s string) string {
+// redact removes anything token-like from a line meant for a person.
+func redact(s string) string {
 	s = tokenRE.ReplaceAllString(s, "••••")
 	return longRE.ReplaceAllString(s, "••••")
 }
 
-// ParseLogin reads a login's output so far. done: the program ended, so a
+// parseLogin reads a login's output so far. done: the program ended, so a
 // token at the very end is complete. The link is the latest one shown (a
 // retry shows a new one).
-func ParseLogin(b []byte, done bool) LoginOut {
+func parseLogin(b []byte, done bool) LoginOut {
 	var o LoginOut
-	text := Plain(b)
+	text := cli.Plain(b)
 	if ms := urlRE.FindAllString(text, -1); len(ms) > 0 {
 		o.URL = strings.TrimRight(ms[len(ms)-1], ".,)")
 	}
@@ -92,6 +89,6 @@ func ParseLogin(b []byte, done bool) LoginOut {
 		o.Token = text[loc[0]:loc[1]]
 	}
 	o.Retry = strings.Contains(text, "Enter to retry")
-	o.Line = cli.LastErrorLine(text, loginErrorWords, Redact)
+	o.Line = cli.LastErrorLine(text, loginErrorWords, redact)
 	return o
 }

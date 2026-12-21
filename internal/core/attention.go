@@ -201,12 +201,6 @@ func settleWhy(a *SettleAsk) string {
 	return a.Why
 }
 
-// blocked is a Needs you attention whose reason a row splits into a word
-// and a subject (V0.row-group-code).
-func blocked(g Group, word, subject, reason string) Attention {
-	return Attention{State: Blocked, Section: NeedsYou, Reason: reason, Group: g, Word: word, Subject: subject}
-}
-
 // askGroup is the move of the owner's open asks (V0.your-move): a question
 // among them is one to answer; tool approvals and effects only are ones to
 // say yes to.

@@ -259,12 +259,6 @@ func (m *Mesh) peer(id string) (Peer, bool) {
 	return Peer{}, false
 }
 
-func (m *Mesh) setStatus(id string, s Status) {
-	m.mu.Lock()
-	m.status[id] = &s
-	m.mu.Unlock()
-}
-
 const (
 	defaultDialTimeout = 8 * time.Second  // a dial's TLS and hello, when the config sets none
 	noAddressRetry     = 5 * time.Second  // a member with no address yet is looked at again
@@ -744,11 +738,4 @@ func (m *Mesh) removeWaiter(id string, w chan struct{}) {
 			return
 		}
 	}
-}
-
-// linkFor is the link in use for a peer, nil with none (tests).
-func (m *Mesh) linkFor(id string) *Link {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.links[id]
 }

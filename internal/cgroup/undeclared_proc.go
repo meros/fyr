@@ -112,15 +112,10 @@ func agentShell(cmdline string) bool {
 	return false
 }
 
-// ReadRoots are the job roots of thread's cgroup for an episode whose first
-// over reading was at after, in pid order, each with its subtree's memory.
-// The processes moved into undeclared/ still count, so the command is known
-// after a freeze.
-func ReadRoots(tr *Tree, proc, thread string, after time.Time) []Root {
-	return ReadRootsWith(tr, proc, thread, after, Elders{})
-}
-
-// ReadRootsWith is ReadRoots that also takes the elders el allows.
+// ReadRootsWith are the job roots of thread's cgroup for an episode whose
+// first over reading was at after, in pid order, each with its subtree's
+// memory, and the elders el allows. The processes moved into undeclared/
+// still count, so the command is known after a freeze.
 func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []Root {
 	if tr == nil {
 		return nil

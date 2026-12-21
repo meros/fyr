@@ -67,3 +67,16 @@ func TestCallsRepeatIsTheSameCommandWithinTenMinutes(t *testing.T) {
 		t.Errorf("a light command is no class: %q", got)
 	}
 }
+
+// Note records a command the thread ran at at.
+func (c *Calls) Note(thread, command string, at time.Time) {
+	c.NoteCall(thread, "", command, Detached(command), at)
+}
+
+// Forget drops a thread's commands (it ended).
+func (c *Calls) Forget(thread string) {
+	c.mu.Lock()
+	delete(c.by, thread)
+	delete(c.dir, thread)
+	c.mu.Unlock()
+}

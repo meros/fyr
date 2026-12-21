@@ -352,3 +352,8 @@ func TestProbeAnswerIsTheHosts(t *testing.T) {
 		}
 	}
 }
+
+// ReduceProject is ReduceProjectIn with an empty project environment.
+func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Time) (before, after *Project, res Result, err error) {
+	return ReduceProjectIn(ps, ProjectEnv{}, fresh, in, now)
+}

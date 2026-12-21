@@ -255,15 +255,6 @@ func hasClaim(cs []Claim, kinds ...string) bool {
 	return slices.ContainsFunc(cs, func(c Claim) bool { return slices.Contains(kinds, c.Kind) })
 }
 
-// ClaimKinds are the kinds of cs, for tests and logs.
-func ClaimKinds(cs []Claim) []string {
-	out := make([]string, len(cs))
-	for i, c := range cs {
-		out[i] = c.Kind
-	}
-	return out
-}
-
 // markStarting notes that a message Fyr is about to send starts the agent's
 // turn (V0.starting-moves, V0.thread-claims): the thread reads Starting from
 // now. Not on a thread that runs, starts already, or shows a failure (the

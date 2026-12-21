@@ -22,11 +22,6 @@ func ListArgs() []string {
 		"--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", ""}
 }
 
-// Listing is what a login's CLI reported: the catalog to keep (its list plus
-// Fyr's own), the ids the CLI itself named, and a note when the answer is
-// only Fyr's known list.
-type Listing = cli.Listing
-
 // NoteKnownList says that the CLI named only its short aliases.
 const NoteKnownList = "Claude answered with its short names only (its own list was not ready), so this is Fyr's known list. Refresh in a minute."
 
@@ -50,17 +45,17 @@ var (
 // and asks again while its fetch lands; failing that it starts it once more
 // (the cache is on disk by then); failing that the answer is Fyr's known
 // list with a Note, never a quiet fallback.
-func (a Adapter) ListModels(ctx context.Context, l cli.Launch) (Listing, error) {
+func (a Adapter) ListModels(ctx context.Context, l cli.Launch) (cli.Listing, error) {
 	ms, full, err := a.ask(ctx, l, listWait)
 	if err != nil {
-		return Listing{}, err
+		return cli.Listing{}, err
 	}
 	if !full {
 		if ms2, full2, err2 := a.ask(ctx, l, 0); err2 == nil && full2 {
 			ms, full = ms2, true
 		}
 	}
-	out := Listing{Models: mergeModels(append([]cli.Model(nil), ms...), Models)}
+	out := cli.Listing{Models: mergeModels(append([]cli.Model(nil), ms...), Models)}
 	for _, m := range ms {
 		out.Reported = append(out.Reported, m.ID)
 	}
@@ -163,13 +158,6 @@ func (a Adapter) ask(ctx context.Context, l cli.Launch, wait time.Duration) ([]c
 			return nil, false, fmt.Errorf("claude did not list its models in time")
 		}
 	}
-}
-
-// parseInitModels reads one stream line; ok is false when it is not the
-// initialize answer.
-func parseInitModels(line []byte) ([]cli.Model, bool) {
-	ms, _, ok := parseInit(line)
-	return ms, ok
 }
 
 // parseInit also says whether the answer is full: it names a model by its

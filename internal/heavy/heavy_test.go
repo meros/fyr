@@ -51,3 +51,12 @@ func TestS1PatternsFromTheHostSetting(t *testing.T) {
 		t.Fatal("a bad pattern is an error")
 	}
 }
+
+// Default is the matcher of Defaults.
+func Default() *Matcher {
+	m, err := New(Defaults)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}

@@ -10,10 +10,6 @@ import { needsGroup, needsGroupRank, rowDetail, rowState } from "./rows.ts";
 import type { Conn } from "./store.ts";
 import type { Project, Thread } from "./types.ts";
 
-/** Your move shows this many rows; the rest are a count that opens the list. */
-export const HOME_MOVES = 5;
-/** Since you looked shows this many entries. */
-export const HOME_LOG = 8;
 /** Without a last look (a first visit, cleared storage), Since you looked covers this long. */
 export const HOME_LOOK_DEFAULT_MS = 24 * 3600_000;
 /** A last look older than this is cut to it, so a week away is not a wall of entries. */

@@ -76,9 +76,6 @@ export function AgentPill(p: { segs: (AgentSeg | null)[]; size: "chip" | "field"
   );
 }
 
-/** A part shows only: no picker. */
-export const showOnly = (s: AgentSeg | null): AgentSeg | null => s && { ...s, onPick: undefined, picker: undefined };
-
 /** A thread's parts. The provider only shows: another provider (and its model and effort) is Hand over
  *  (V0.model-choice). The model, on this provider, and the effort change with thread.setModel unless `reason` says why
  *  not (then it is in their title). V0.120 (5): a model the owner turned off stays, marked "(off)", until another is

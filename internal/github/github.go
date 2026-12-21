@@ -23,12 +23,6 @@ import (
 	"github.com/meros/fyr/internal/ghclient"
 )
 
-// Fetch reads one PR's state.
-func Fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, error) {
-	p, _, err := fetch(ctx, gh, url)
-	return p, err
-}
-
 // fetch also returns the number of failed checks.
 func fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, int, error) {
 	repo, n, ok := core.ParsePR(url)

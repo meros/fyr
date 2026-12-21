@@ -376,13 +376,6 @@ func (t *linkTransport) linkStatus() api.Link {
 	return out
 }
 
-func linkWhy(st api.Link) string {
-	if st.Error != nil {
-		return st.Error.Kind
-	}
-	return st.State
-}
-
 // peerURL is the URL a host reached only over its peer link carries: its address, or
 // its id when only the host can open the link.
 func peerURL(ep PeerEndpoint) string {

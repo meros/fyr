@@ -72,20 +72,6 @@ func (e *Engine) drainAutoFallback() {
 	}
 }
 
-// waitAutoFallback blocks until the serialized fallback worker has drained all
-// queued threads. Used in tests for deterministic synchronization.
-func (e *Engine) waitAutoFallback() {
-	q := &e.fallback
-	q.mu.Lock()
-	if q.cond == nil {
-		q.cond = sync.NewCond(&q.mu)
-	}
-	for q.running || len(q.order) > 0 {
-		q.cond.Wait()
-	}
-	q.mu.Unlock()
-}
-
 // tryAutoFallback evaluates one queued thread against fresh state and policy
 // and, if eligible, applies core.KindAutoFallback. Called without e.mu.
 func (e *Engine) tryAutoFallback(threadID string) {

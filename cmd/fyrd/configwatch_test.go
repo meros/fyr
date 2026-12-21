@@ -67,3 +67,8 @@ func TestHealthzNotesAChangedConfigAndStaysGreen(t *testing.T) {
 		t.Fatalf("%d %q", rec.Code, rec.Body.String())
 	}
 }
+
+func newConfigWatch(path string) *configWatch {
+	b, err := os.ReadFile(path)
+	return watchLoaded(path, b, err == nil)
+}

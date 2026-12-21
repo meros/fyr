@@ -103,11 +103,6 @@ function nonExpiredWindows(q: Quota | undefined, now: number): QuotaWindow[] {
   return out;
 }
 
-/** Non-expired quota windows on `q` that apply to `resolvedModel` at `now` (decision 0046 §3.1). */
-export function applicableWindows(q: Quota | undefined, resolvedModel: string, now: number): QuotaWindow[] {
-  return nonExpiredWindows(q, now).filter((w) => windowMatchesModel(w.name, resolvedModel));
-}
-
 function resolveEntryModel(entry: ProviderEntry, prof: Profile): string {
   if (entry.model && (!prof.models.length || prof.models.includes(entry.model))) {
     return entry.model;

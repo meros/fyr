@@ -276,12 +276,6 @@ type heardAt struct {
 	seen time.Time
 }
 
-func (m *MDNS) logf(f string, a ...any) {
-	if m.Logf != nil {
-		m.Logf(f, a...)
-	}
-}
-
 // Start joins the group and runs until ctx ends. An error means no multicast here:
 // the install runs on without it.
 func (m *MDNS) Start(ctx context.Context) error {
@@ -383,8 +377,6 @@ func (m *MDNS) send(msg []byte) {
 		s.WriteToUDP(msg, group)
 	}
 }
-
-func (m *MDNS) hear(msg []byte, now time.Time) { m.hearFrom(msg, nil, now) }
 
 // hearFrom takes in one answer; src is the sender when the message names no address.
 func (m *MDNS) hearFrom(msg []byte, src net.IP, now time.Time) {

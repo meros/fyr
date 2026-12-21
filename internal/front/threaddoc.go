@@ -57,14 +57,6 @@ func (d *threadDoc) m() map[string]any {
 	return m
 }
 
-// revOfDoc is d's rev, 0 for none.
-func revOfDoc(d *threadDoc) int64 {
-	if d == nil {
-		return 0
-	}
-	return d.rev
-}
-
 // decodeState reads a host's /api/state: its threads stay JSON (decoded per
 // thread only when a test hands load maps), the rest decodes as before.
 func decodeState(r io.Reader) (map[string]any, error) {

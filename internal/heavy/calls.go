@@ -82,11 +82,6 @@ func (c *Calls) Moved(thread, from, command string) {
 	c.dir[thread] = d
 }
 
-// Note records a command the thread ran at at.
-func (c *Calls) Note(thread, command string, at time.Time) {
-	c.NoteCall(thread, "", command, Detached(command), at)
-}
-
 // NoteCall records a Bash tool call the thread ran at at, with its toolUse ID
 // and whether it may outlive its tool call (background or detached,
 // V0.instant-gate-hold).
@@ -185,14 +180,6 @@ func (c *Calls) Repeat(thread, command string, at time.Time) string {
 		}
 	}
 	return ""
-}
-
-// Forget drops a thread's commands (it ended).
-func (c *Calls) Forget(thread string) {
-	c.mu.Lock()
-	delete(c.by, thread)
-	delete(c.dir, thread)
-	c.mu.Unlock()
 }
 
 // Class is the heavy class of the work flagged on thread since start, and the
