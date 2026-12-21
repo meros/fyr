@@ -122,3 +122,32 @@ func (s *Store) StepUp(deviceID string) error {
 	}
 	return ErrNoKey
 }
+
+// ErrNotTheMachines: the owner socket confirms only a session it made.
+var ErrNotTheMachines = errors.New("the owner socket confirms only a session it made (fyr open, the desktop apps)")
+
+// ConfirmLocal is the owner socket's confirmation of a session it made
+// (HowLocal): the desktop apps on the laptop and the Mac, whose windows have
+// no passkey to use, ask the machine's own socket instead (the owner's
+// choice, V0.passkey-step-up). Whoever can open the socket is the owner, so
+// it stands for the passkey: the session may change who is trusted for the
+// step-up time.
+func (s *Store) ConfirmLocal(cookie string) (time.Time, error) {
+	if cookie == "" {
+		return time.Time{}, ErrNotTheMachines
+	}
+	h := hash(cookie)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := s.devices[h]
+	if d == nil || d.Pending || d.How != HowLocal {
+		return time.Time{}, ErrNotTheMachines
+	}
+	if s.readOnly[d.Client()] {
+		return time.Time{}, ErrIsReadOnly
+	}
+	until := s.now().Add(s.confirmForLocked())
+	s.proofs[h] = &grant{client: d.Client(), until: until}
+	s.auditLocked("confirm", "owner.sock", d.ID+" (the desktop app)")
+	return until, nil
+}

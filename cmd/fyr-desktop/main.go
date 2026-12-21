@@ -110,6 +110,7 @@ func main() {
 		LoadFailed: the.loadFailed,
 		External:   shellOpenURI,
 		Bridge:     the.bridge,
+		Confirm:    the.confirm,
 		Bounds:     the.windowSize,
 	}
 	os.Exit(shellRun(*icon, *background))
@@ -397,6 +398,19 @@ func goNotifyAction(id C.guint32, action *C.char) {
 
 //export goNotifyClosed
 func goNotifyClosed(id C.guint32) { the.notes.Closed(uint32(id)) }
+
+// confirm answers the page's {op: "confirm"} (V0.passkey-step-up): the owner
+// socket confirms the window's session, so approving or adding a device and
+// pairing a host work in the app with no passkey. A phone confirms with its
+// passkey instead; the app's web view has none to use, and the machine's own
+// socket is the owner (the owner's choice).
+func (a *app) confirm(cookie string) (any, error) {
+	until, err := a.owner.Confirm(cookie)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": true, "until": until}, nil
+}
 
 // bridge answers the page's fyrPush message (web/src/pwa.ts): turning on
 // stores the device on the owner socket. The window answers only Fyr's own

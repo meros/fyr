@@ -282,15 +282,47 @@ export function askUnlock(now = Date.now()): Promise<boolean> {
 
 setLockedHandler((now) => askUnlock(now));
 
+// ---- the desktop apps confirm through the machine's owner socket ----
+
+type ConfirmBridge = { postMessage(m: { op: "confirm" }): Promise<{ ok?: boolean; until?: string } | null> };
+
+/** V0.passkey-step-up: the desktop app's bridge (Fyr.app on the Mac, fyr-desktop on Linux; their user agents end in
+ *  FyrDesktop/…), or null in a browser. The apps confirm through the machine's owner socket, where a phone uses its
+ *  passkey: their web views have no passkey to use, and whoever can open the socket is the owner (the owner's choice). */
+function appBridge(): ConfirmBridge | null {
+  if (typeof window === "undefined" || typeof navigator === "undefined" || !/\bFyrDesktop\//.test(navigator.userAgent ?? "")) return null;
+  const w = window as Window & { webkit?: { messageHandlers?: { fyrPush?: ConfirmBridge } } };
+  return w.webkit?.messageHandlers?.fyrPush ?? null;
+}
+
+/** This page is a desktop app's window, which confirms without a passkey. */
+export function inDesktopApp(): boolean {
+  return !!appBridge();
+}
+
+/** The desktop app asks the owner socket to confirm this window's session. */
+export async function appConfirm(): Promise<Outcome> {
+  const b = appBridge();
+  if (!b) return { ok: false, error: "Only the desktop app confirms without a passkey." };
+  try {
+    const r = await b.postMessage({ op: "confirm" });
+    return r?.ok ? { ok: true, ...(r.until ? { until: r.until } : {}) } : { ok: false, error: "The app could not reach the machine's Fyr." };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 let confirming: Promise<boolean> | null = null;
 
-/** V0.passkey-step-up: a call that changes who is trusted was refused for want of a confirmation, and this device has a
- *  passkey here. When the owner's own press sent it, the browser's passkey sheet asks at once (it is the answer to that
- *  press, U26); true sends the call once more. Otherwise, or when the owner cancels, the refusal stays as it is and
- *  says what to do. */
-export function askConfirm(now = Date.now()): Promise<boolean> {
+/** V0.passkey-step-up: a call that changes who is trusted was refused for want of a confirmation. When the owner's own
+ *  press sent it: in a desktop app the machine's owner socket confirms (nothing opens); in a browser with a passkey
+ *  here, the browser's passkey sheet asks at once (it is the answer to that press, U26). True sends the call once more.
+ *  Otherwise, or when the owner cancels, the refusal stays as it is and says what to do. */
+export function askConfirm(now = Date.now(), passkey = true): Promise<boolean> {
   if (now - lastPress > PRESS_FRESH_MS) return Promise.resolve(false);
-  confirming ??= confirm()
+  const app = !!appBridge();
+  if (!app && !passkey) return Promise.resolve(false);
+  confirming ??= (app ? appConfirm() : confirm())
     .then((r) => r.ok)
     .finally(() => {
       confirming = null;
@@ -298,7 +330,7 @@ export function askConfirm(now = Date.now()): Promise<boolean> {
   return confirming;
 }
 
-setStepUpHandler((now) => askConfirm(now));
+setStepUpHandler((now, passkey) => askConfirm(now, passkey));
 
 /** The overlay's answer to an ask: unlocked, or the owner closed it. */
 export function answerAsk(ok: boolean): void {

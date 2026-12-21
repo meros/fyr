@@ -118,3 +118,34 @@ func TestALocalSessionSetsUpItsFirstPasskey(t *testing.T) {
 		t.Fatal("a local session older than 10 minutes may set up its first passkey")
 	}
 }
+
+// The desktop apps: the owner socket confirms a session it made, and no other.
+func TestTheOwnerSocketConfirmsOnlyItsOwnSessions(t *testing.T) {
+	s, _, c := newTest(t)
+	s.SetStepUp(DefaultStepUp)
+	app, d := s.Mint(HowLocal, "The Fyr app on macOS")
+	c.t = c.t.Add(time.Hour)
+	if err := s.StepUp(d.ID); !errors.Is(err, ErrNoKey) {
+		t.Fatalf("before: %v", err)
+	}
+	if _, err := s.ConfirmLocal(app); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StepUp(d.ID); err != nil {
+		t.Fatalf("after the socket confirmed: %v", err)
+	}
+	c.t = c.t.Add(DefaultStepUp)
+	if err := s.StepUp(d.ID); err == nil {
+		t.Fatal("the socket's confirmation outlived the step-up time")
+	}
+	link, _ := s.MintFor(HowLink, "Chrome on Linux", "", "")
+	for _, ck := range []string{"", "nope", link} {
+		if _, err := s.ConfirmLocal(ck); !errors.Is(err, ErrNotTheMachines) {
+			t.Errorf("ConfirmLocal(%q): %v", ck, err)
+		}
+	}
+	s.SetReadOnly(d.Client(), true, "owner.sock")
+	if _, err := s.ConfirmLocal(app); !errors.Is(err, ErrIsReadOnly) {
+		t.Errorf("a read-only app session: %v", err)
+	}
+}

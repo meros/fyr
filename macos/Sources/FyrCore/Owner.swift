@@ -57,6 +57,22 @@ public enum Owner {
     return u
   }
 
+  // confirm asks the owner socket to confirm the window's session (V0.passkey-step-up): the page may then change who
+  // is trusted (approve or add a device, pair a host) for 5 minutes. The web view has no passkey to use; the
+  // machine's own socket stands for it, as `fyr device` does. A phone confirms with its passkey instead.
+  static func confirm(data: String, cookie: String) throws -> String {
+    let body = try JSONSerialization.data(withJSONObject: ["cookie": cookie])
+    let reply = try request(socket: socket(data: data), route: "/session/confirm", body: body)
+    guard let sep = reply.range(of: Data("\r\n\r\n".utf8)) else { throw Failure(description: "no answer from Fyr") }
+    let head = String(decoding: reply[..<sep.lowerBound], as: UTF8.self)
+    struct Out: Decodable { let until: String?; let error: String? }
+    let out = try? JSONDecoder().decode(Out.self, from: reply[sep.upperBound...])
+    guard head.hasPrefix("HTTP/1.1 200") || head.hasPrefix("HTTP/1.0 200"), let until = out?.until else {
+      throw Failure(description: "Fyr refused: \(out?.error ?? String(head.split(separator: "\r\n").first ?? ""))")
+    }
+    return until
+  }
+
   // request sends one HTTP/1.0 request over the Unix socket and returns the
   // whole reply (HTTP/1.0: the server closes after it).
   static func request(socket path: String, method: String = "POST", route: String, body: Data = Data()) throws -> Data {

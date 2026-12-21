@@ -118,6 +118,29 @@ func TestAddingADeviceNeedsAPasskey(t *testing.T) {
 	if r, _ := authtest.Do(f.URL(), authtest.Request{Path: "/api/front/state", Cookie: cookie}); !strings.Contains(string(r.Body), `"confirmed"`) {
 		t.Errorf("the state does not say the session is confirmed: %d", r.Status)
 	}
+	// The desktop apps: the owner socket confirms the window's own session (a
+	// session fyr open made), with no passkey.
+	app, err := authtest.Redeem(f.URL(), mustOnce(t, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	appCall := func(path, body string) int {
+		r, _ := authtest.Do(f.URL(), authtest.Request{Method: "POST", Path: path, Cookie: app, Header: map[string]string{"Origin": origin}, Body: strings.NewReader(body)})
+		return r.Status
+	}
+	if code := appCall("/api/front/auth/add", `{}`); code != 403 {
+		t.Fatalf("the app before the socket confirmed: %d", code)
+	}
+	if _, err := f.OwnerCall("POST", "/session/confirm", map[string]string{"cookie": app}); err != nil {
+		t.Fatalf("POST /session/confirm: %v", err)
+	}
+	if code := appCall("/api/front/auth/add", `{}`); code != 200 {
+		t.Errorf("the app after the socket confirmed: %d", code)
+	}
+	if _, err := f.OwnerCall("POST", "/session/confirm", map[string]string{"cookie": "not-a-session"}); err == nil {
+		t.Error("the socket confirmed a session it never made")
+	}
+
 	// The machine's own commands never need a passkey or a browser: they switch
 	// a device to read-only and back, add one, and reset a lost passkey.
 	for _, args := range [][]string{
@@ -143,4 +166,13 @@ func TestAddingADeviceNeedsAPasskey(t *testing.T) {
 	if code, _ := challenge("enrol"); code != 200 {
 		t.Errorf("fyr device unlock-setup opened no window: %d", code)
 	}
+}
+
+func mustOnce(t *testing.T, f *authtest.Fyrd) string {
+	t.Helper()
+	l, err := f.OwnerOnce()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
 }

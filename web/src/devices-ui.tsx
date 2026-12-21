@@ -10,7 +10,7 @@ import { AddDeviceQR } from "./add-device-qr.tsx";
 import { blockedLine, codeShow, deviceLine, devicesNeed, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
 import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
-import { confirm, enrol, passkeysWork } from "./unlock.ts";
+import { confirm, enrol, inDesktopApp, passkeysWork } from "./unlock.ts";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
 
@@ -219,12 +219,15 @@ function DeviceItem({
   // A passkey belongs to an address (0042): this device's own counts at the name this page was opened by.
   const here = typeof location !== "undefined" && !!d.unlock?.includes(location.hostname.toLowerCase());
   const full = !d.readOnly && !d.blocked;
+  // A desktop app confirms through the machine's owner socket when a press needs it (unlock.ts askConfirm), so its own
+  // row offers no passkey: its web view has none to use. The phone's row does.
+  const own = full && you && !inDesktopApp();
   // The row's own buttons beside Read-only and Sign out: with any, the phone puts them on a line of their own.
   const extra =
     d.blocked ||
     (d.readOnly && !you && (!!d.unlock?.length || !setupOpen)) ||
     (full && !you && !!d.unlock?.length) ||
-    (full && you && (here || (setupOpen && passkeysWork())));
+    (own && (here || (setupOpen && passkeysWork())));
   return (
     <Row
       class="dev"
@@ -274,12 +277,12 @@ function DeviceItem({
               the machine lets one set one up); this device's own row sets one up inside its window and confirms with
               it (5 minutes). */}
           {full && !you && !!d.unlock?.length && <ConfirmButton label="Remove passkey" disabled={disabled} onConfirm={onUnlockRemove} />}
-          {full && you && !here && setupOpen && passkeysWork() && (
+          {own && !here && setupOpen && passkeysWork() && (
             <Button class="btn" disabled={disabled} onClick={() => onPasskey(enrol)}>
               Set up passkey
             </Button>
           )}
-          {full && you && here && (
+          {own && here && (
             <Button class="btn" disabled={disabled} onClick={() => onPasskey(confirm)}>
               Confirm with passkey
             </Button>

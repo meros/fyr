@@ -425,3 +425,40 @@ func TestChromeConcurrentBoundsAndQuitRaceFree(t *testing.T) {
 		t.Fatalf("expected updated bounds 1100x750, got %+v", got)
 	}
 }
+
+// V0.passkey-step-up: the page's {op: "confirm"} goes to the Confirm hook with
+// the window's own session, read from the browser's jar, and never to the push
+// bridge; a frame gets nothing.
+func TestChromeWindowConfirmSendsTheWindowsSession(t *testing.T) {
+	w, f, rec := newTestWindow(t)
+	f.cookies = `[{"name":"other","value":"x"},{"name":"` + sessionCookie + `","value":"sess-1"}]`
+	w.Confirm = func(c string) (any, error) {
+		rec.add("confirm " + c)
+		return map[string]bool{"ok": true}, nil
+	}
+	open(t, w, f, "")
+	f.waitFor("Page.navigate", nil)
+	f.event("S", "Runtime.executionContextCreated", `{"context":{"id":1,"origin":"http://fyr.localhost:7777","auxData":{"frameId":"T","isDefault":true}}}`)
+	f.event("S", "Runtime.executionContextCreated", `{"context":{"id":2,"origin":"http://fyr.localhost:7777","auxData":{"frameId":"F2","isDefault":true}}}`)
+	f.event("S", "Runtime.bindingCalled", `{"name":"fyrBridge","payload":"{\"id\":6,\"m\":{\"op\":\"confirm\"}}","executionContextId":2}`)
+	f.event("S", "Runtime.bindingCalled", `{"name":"fyrBridge","payload":"{\"id\":9,\"m\":{\"op\":\"confirm\"}}","executionContextId":1}`)
+	ev := f.waitFor("Runtime.evaluate", func(m cdp.Msg) bool { return strings.Contains(param(m, "expression"), "__fyrBridgeReply") })
+	if e := param(ev, "expression"); e != `window.__fyrBridgeReply(9,true,{"ok":true})` {
+		t.Fatalf("reply = %s", e)
+	}
+	rec.has(t, "confirm sess-1")
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	n := 0
+	for _, g := range rec.got {
+		if strings.HasPrefix(g, "confirm") {
+			n++
+		}
+		if strings.HasPrefix(g, "bridge") {
+			t.Fatalf("confirm reached the push bridge: %q", g)
+		}
+	}
+	if n != 1 {
+		t.Fatalf("a frame's confirm reached the hook: %q", rec.got)
+	}
+}

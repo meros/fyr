@@ -133,3 +133,7 @@ func (w *Chrome) ensureSession(c *cdpConn, sid, ua, next string) {
 		log.Printf("fyr-desktop: keep the session: %v", err)
 	}
 }
+
+// sessionCookie is the session's cookie name, for code where a CDP session id
+// named session hides the package.
+const sessionCookie = session.Cookie

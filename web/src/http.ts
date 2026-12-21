@@ -36,16 +36,19 @@ export function setLockedHandler(f: (now: number) => Promise<boolean>): void {
 
 /** V0.passkey-step-up: what a call refused for want of a passkey's confirmation does (unlock.ts sets it): true when
  *  the device confirmed and the call may be sent again. */
-let onStepUp: (now: number) => Promise<boolean> = () => Promise.resolve(false);
-export function setStepUpHandler(f: (now: number) => Promise<boolean>): void {
+let onStepUp: (now: number, passkey: boolean) => Promise<boolean> = () => Promise.resolve(false);
+export function setStepUpHandler(f: (now: number, passkey: boolean) => Promise<boolean>): void {
   onStepUp = f;
 }
 
-/** The reply refused a call that changes who is trusted, and this device has a passkey here to confirm with. */
+/** The reply refused a call that changes who is trusted for want of a confirmation; passkey says this device has one
+ *  here to confirm with (a desktop app confirms through the owner socket without one). */
 export function isStepUp(status: number | null, json: unknown): boolean {
-  if (status !== 403 || !json || typeof json !== "object") return false;
-  const j = json as { stepUp?: unknown; passkey?: unknown };
-  return j.stepUp === true && j.passkey === true;
+  return status === 403 && !!json && typeof json === "object" && (json as { stepUp?: unknown }).stepUp === true;
+}
+
+function hasPasskey(json: unknown): boolean {
+  return !!json && typeof json === "object" && (json as { passkey?: unknown }).passkey === true;
 }
 
 /** The reply is a read-only device's refused write (decision 0042 6): `locked` in a 403. */
@@ -60,7 +63,7 @@ export function isLocked(status: number | null, json: unknown): boolean {
 export async function request(url: string, o: RequestOptions = {}): Promise<Reply> {
   const r = await requestOnce(url, o);
   if (o.method === "POST" && isLocked(r.status, r.json) && (await onLocked(Date.now()))) return requestOnce(url, o);
-  if (o.method === "POST" && isStepUp(r.status, r.json) && (await onStepUp(Date.now()))) return requestOnce(url, o);
+  if (o.method === "POST" && isStepUp(r.status, r.json) && (await onStepUp(Date.now(), hasPasskey(r.json)))) return requestOnce(url, o);
   return r;
 }
 

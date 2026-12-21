@@ -121,7 +121,8 @@ test("V0.passkey-step-up: a call refused for want of a confirmation asks the pas
   resetLock();
   setStepUpHandler((now) => askConfirm(now));
   assert.equal(isStepUp(403, { stepUp: true, passkey: true }), true);
-  assert.equal(isStepUp(403, { stepUp: true, passkey: false }), false, "no passkey here: nothing to ask");
+  assert.equal(isStepUp(403, { stepUp: true, passkey: false }), true, "the desktop app confirms without a passkey");
+  assert.equal(isStepUp(403, { locked: true }), false);
   assert.equal(isStepUp(200, { stepUp: true, passkey: true }), false);
   const realFetch = globalThis.fetch;
   const g = globalThis as Record<string, unknown>;
@@ -162,6 +163,57 @@ test("V0.passkey-step-up: a call refused for want of a confirmation asks the pas
     globalThis.fetch = realFetch;
     g.window = had.window;
     g.PublicKeyCredential = had.PublicKeyCredential;
+    if (had.navigator) Object.defineProperty(globalThis, "navigator", had.navigator);
+    resetLock();
+  }
+});
+
+test("V0.passkey-step-up: the desktop app confirms through the owner socket after the owner's press; a browser with no passkey asks nothing", async () => {
+  resetLock();
+  setStepUpHandler((now, passkey) => askConfirm(now, passkey));
+  const realFetch = globalThis.fetch;
+  const g = globalThis as Record<string, unknown>;
+  const had = { window: g.window, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+  const calls: string[] = [];
+  const asked: string[] = [];
+  let confirmed = false;
+  globalThis.fetch = (async (url: string) => {
+    calls.push(String(url));
+    return confirmed ? new Response(JSON.stringify({ ok: true }), { status: 200 }) : new Response(JSON.stringify({ ok: false, stepUp: true, passkey: false, error: "set up a passkey" }), { status: 403 });
+  }) as typeof fetch;
+  const bridge = {
+    postMessage: async (m: { op: string }) => {
+      asked.push(m.op);
+      confirmed = true;
+      return { ok: true, until: new Date(Date.now() + 300_000).toISOString() };
+    },
+  };
+  const ua = (s: string) => Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: s } });
+  try {
+    // A browser (no app bridge, no passkey): pressed, but nothing to ask; the refusal says what to do.
+    g.window = { webkit: { messageHandlers: { fyrPush: bridge } } };
+    ua("Mozilla/5.0 (X11; Linux x86_64) Chrome/130");
+    pressedNow();
+    let r = await request("/api/front/auth/add", { method: "POST", body: {} });
+    assert.equal(r.status, 403);
+    assert.deepEqual(asked, []);
+    // The desktop app, not pressed: nothing.
+    ua("Mozilla/5.0 (X11; Linux x86_64) FyrDesktop/linux");
+    resetLock();
+    setStepUpHandler((now, passkey) => askConfirm(now, passkey));
+    r = await request("/api/front/auth/add", { method: "POST", body: {} });
+    assert.equal(r.status, 403);
+    assert.deepEqual(asked, []);
+    // Pressed: the app asks the socket (no passkey sheet), and the call goes once more.
+    pressedNow();
+    calls.length = 0;
+    r = await request("/api/front/auth/add", { method: "POST", body: {} });
+    assert.equal(r.status, 200);
+    assert.deepEqual(asked, ["confirm"]);
+    assert.deepEqual(calls, ["/api/front/auth/add", "/api/front/auth/add"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    g.window = had.window;
     if (had.navigator) Object.defineProperty(globalThis, "navigator", had.navigator);
     resetLock();
   }
