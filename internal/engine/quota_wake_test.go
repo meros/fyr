@@ -11,6 +11,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
+	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/stream"
 )
@@ -39,6 +40,7 @@ func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
 	var snap []quota.Status
 	e.QuotaSnapshot = func() []quota.Status { return snap }
 	guardDeps(t, e)
+	e.ProfileList = func() []provider.Profile { return []provider.Profile{{ID: "claude"}} } // the host's default provider
 
 	a := bareThread(t, e)
 

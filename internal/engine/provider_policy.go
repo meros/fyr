@@ -146,6 +146,14 @@ func (e *Engine) lookupProfiles() ([]provider.Profile, bool) {
 	return e.ProfileList(), true
 }
 
+// defaultProfile is the host's default provider (provider.DefaultProfile),
+// "" without providers. It reads no engine state, so it may be called
+// under e.mu.
+func (e *Engine) defaultProfile() string {
+	ps, _ := e.lookupProfiles()
+	return provider.DefaultProfile(ps)
+}
+
 // resolveProjectPolicy resolves project's effective provider policy and active
 // group through core.ResolveProject. Call without e.mu.
 func (e *Engine) resolveProjectPolicy(project *core.Project) (core.ProviderPolicy, *core.ProjectGroup) {

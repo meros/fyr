@@ -164,7 +164,7 @@ func childArgs(e *Engine, parent string, args core.Args) (core.Args, error) {
 		parentPr := e.projectForThread(parent)
 		parentProf := p.Profile
 		if parentProf == "" {
-			parentProf = "claude"
+			parentProf = e.defaultProfile()
 		}
 		now := e.Now()
 		targetID, parentID := "", ""

@@ -4,7 +4,6 @@ import (
 	"io"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/meros/fyr/internal/engine"
@@ -43,35 +42,15 @@ func openHost(cfg config, data string, kept map[string]bool) *host {
 	for _, r := range cfg.ScanRoots {
 		folders.ScanRoots = append(folders.ScanRoots, hostfs.ExpandHome(r, home()))
 	}
-	// V0.50: providers. The first start imports today's profiles (same ids)
-	// as providers; then they come from Settings → Providers and the
-	// config's profiles only feed detection.
+	// V0.50: providers come from Settings → Providers.
 	reg := &provider.Registry{DB: st, Secrets: secrets.Files(filepath.Join(data, "secrets")), Home: home(),
 		PermissionMode: cfg.PermissionMode, Getenv: os.Getenv, InUse: eng.ThreadsOn, AutoCheck: true}
-	detectHost := provider.Host{Home: home(), Profiles: cfg.Profiles, Getenv: os.Getenv, LookPath: exec.LookPath}
+	detectHost := provider.Host{Home: home(), Getenv: os.Getenv}
 	reg.Detect = func() []provider.Found { return provider.Detect(detectHost) }
 	if err := reg.Load(); err != nil {
 		log.Fatal(err)
 	}
-	if reg.Empty() {
-		var ids []string
-		for _, p := range cfg.Profiles {
-			ids = append(ids, p.ID)
-		}
-		if n, err := reg.Cutover(reg.Found(), ids); err != nil {
-			log.Printf("providers: import: %v", err)
-		} else if n > 0 {
-			log.Printf("providers: imported %d profiles", n)
-		}
-	}
-	h := &host{st: st, eng: eng, reg: reg, folders: folders}
-	h.profiles = func() []provider.Profile {
-		if ps := reg.Profiles(); len(ps) > 0 {
-			return ps
-		}
-		return cfg.Profiles
-	}
-	return h
+	return &host{st: st, eng: eng, reg: reg, folders: folders, profiles: reg.Profiles}
 }
 
 func (h *host) profile(id string) (provider.Profile, bool) {
@@ -83,14 +62,12 @@ func (h *host) profile(id string) (provider.Profile, bool) {
 	return provider.Profile{}, false
 }
 
-// profileOrDefault returns the matching profile, else the first configured
-// profile, or a zero Profile on a fresh zero-provider install.
+// profileOrDefault returns the matching profile, else the default one
+// (provider.DefaultProfile), or a zero Profile on a host without providers.
 func (h *host) profileOrDefault(id string) provider.Profile {
 	if p, ok := h.profile(id); ok {
 		return p
 	}
-	if ps := h.profiles(); len(ps) > 0 {
-		return ps[0]
-	}
-	return provider.Profile{}
+	p, _ := h.profile(provider.DefaultProfile(h.profiles()))
+	return p
 }

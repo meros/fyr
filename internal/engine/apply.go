@@ -215,7 +215,11 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 	}
 	in.Thread = cur.ID
 	prevView := viewOrEmpty(e.views[cur.ID], cur.ID)
-	t, v, res, err := core.ReduceIn(core.Env{Projects: e.projects, Goal: core.GoalOf(e.goals, cur.ID)}, cur, e.views[cur.ID], in, now)
+	env := core.Env{Projects: e.projects, Goal: core.GoalOf(e.goals, cur.ID)}
+	if cur.Profile == "" {
+		env.DefaultProfile = e.defaultProfile()
+	}
+	t, v, res, err := core.ReduceIn(env, cur, e.views[cur.ID], in, now)
 	if err != nil {
 		return nil, err
 	}

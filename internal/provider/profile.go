@@ -54,6 +54,21 @@ type Profile struct {
 	Groups []string `json:"groups,omitempty"`
 }
 
+// DefaultProfile is the id of the profile a thread runs on when it names
+// none: the first available one in ps (the registry's order), else the
+// first, else "" (a host without providers).
+func DefaultProfile(ps []Profile) string {
+	for _, p := range ps {
+		if p.Unavailable == "" {
+			return p.ID
+		}
+	}
+	if len(ps) > 0 {
+		return ps[0].ID
+	}
+	return ""
+}
+
 // ConfigDirPath is where the profile's CLI keeps its sessions: the
 // profile's configDir, else CLAUDE_CONFIG_DIR in its env, else the
 // daemon's, else ~/.claude.

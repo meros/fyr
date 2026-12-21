@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,30 +31,29 @@ func TestV080ConfigCgroups(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.44: the config's quota map, by profile id, wins over a
-// profile's own quota; a profile in neither keeps none.
-func TestConfigQuotaByProfile(t *testing.T) {
+// The agent settings from before providers (profiles, quota) still load,
+// and each is ignored with one warning.
+func TestOldProfileSettingsAreIgnoredWithANote(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(p, []byte(`{
-	  "profiles": [
-	    {"id": "claudeAlt", "name": "Claude", "binary": "claude"},
-	    {"id": "claudeAcme", "name": "Claude (acme)", "binary": "claude-acme", "quota": {"kind": "none"}},
-	    {"id": "claudeDeepseek", "name": "DeepSeek", "binary": "claude-deepseek", "quota": {"kind": "deepseek", "keyEnv": "A"}}
-	  ],
-	  "quota": {
-	    "claudeAcme": {"kind": "anthropic-oauth", "configDir": "~/.claude-acme"},
-	    "claudeDeepseek": {"kind": "deepseek", "keyFile": "/run/secrets/deepseek"}
-	  }
+	  "profiles": [{"id": "claudeAlt", "name": "Claude", "binary": "claude"}],
+	  "quota": {"claudeAlt": {"kind": "anthropic-oauth"}}
 	}`), 0o600)
-	c := mustLoad(t, p)
-	ps := c.Profiles
-	if ps[0].Quota != nil || ps[1].Quota.Kind != "anthropic-oauth" || ps[1].Quota.ConfigDir != "~/.claude-acme" ||
-		ps[2].Quota.KeyFile != "/run/secrets/deepseek" || ps[2].Quota.KeyEnv != "" {
-		t.Fatalf("%+v %+v %+v", ps[0].Quota, ps[1].Quota, ps[2].Quota)
+	var notes []string
+	for _, e := range mustLoad(t, p).validate() {
+		if p := e.(configProblem); p.Fatal {
+			t.Errorf("a fatal problem: %+v", p)
+		} else {
+			notes = append(notes, p.Field)
+		}
 	}
-	qs := quotaProfiles(ps)
-	if qs[1].Binary != "claude-acme" || qs[2].Spec.Kind != "deepseek" {
-		t.Fatalf("%+v", qs)
+	if !slices.Equal(notes, []string{"profiles", "quota"}) {
+		t.Fatalf("notes %v", notes)
+	}
+	for _, e := range mustLoad(t, filepath.Join(t.TempDir(), "none.json")).validate() {
+		if f := e.(configProblem).Field; f == "profiles" || f == "quota" {
+			t.Errorf("a config without them warns about %s", f)
+		}
 	}
 }
 

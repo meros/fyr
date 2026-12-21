@@ -13,11 +13,11 @@ func twinThread() *Thread {
 	return &Thread{ID: "t", Changes: []Change{mk("agent:a"), mk("agent:b")}}
 }
 
-func TestStoredAgentTwinsOnOnePRFoldOnLoad(t *testing.T) {
+func TestStoredAgentTwinsOnOnePRFold(t *testing.T) {
 	t.Parallel()
 	th := twinThread()
-	if !migrateDone(th, ct0) {
-		t.Fatal("migration reported no change")
+	if !FoldSamePR(th, ct0) {
+		t.Fatal("the fold reported no change")
 	}
 	if len(th.Changes) != 1 || th.Changes[0].Key != "agent:a" {
 		t.Fatalf("changes: %+v", th.Changes)

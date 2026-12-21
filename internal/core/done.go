@@ -26,8 +26,8 @@ type DoneMark struct {
 const (
 	// DoneByOwner is the reason of the owner's Done (V0.98 (4)).
 	DoneByOwner = "done"
-	// DoneBeforeV2 is the reason the load pass gives a change that landed
-	// before V0.98 (7).
+	// DoneBeforeV2 is the reason stored on a change that landed before
+	// V0.98 (7); no reduce gives it now.
 	DoneBeforeV2 = "landed before v2"
 	// DoneDefaultBranch is the reason of a record on the repo's default
 	// branch (V0.105 (2)).
@@ -202,14 +202,4 @@ func joinInto(t *Thread, keep, from string, now time.Time) *Change {
 	c := findByID(t, keep)
 	foldChange(t, c, &x, now)
 	return c
-}
-
-// onDefaultBranch reports a record whose branch is its repo's default one,
-// by its workspace base, else main or master (V0.105 (2)).
-func onDefaultBranch(c *Change) bool {
-	g := GitFacts{Branch: c.Branch}
-	if c.Workspace != nil {
-		g.Base = c.Workspace.Base
-	}
-	return c.Branch != "" && defaultBranch(g)
 }

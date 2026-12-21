@@ -277,7 +277,7 @@
         }
       ],
       "owner": "owner",
-      "profile": "claude",
+      "profile": "",
       "project": "",
       "rev": 1,
       "running": false,
@@ -329,7 +329,7 @@
       "id": "t_4",
       "model": "",
       "owner": "owner",
-      "profile": "claude",
+      "profile": "",
       "project": "Work",
       "projectId": "p_1",
       "quietUntil": "2026-01-01T00:00:00Z",
@@ -403,7 +403,7 @@
         "name": "app"
       },
       "owner": "owner",
-      "profile": "claude",
+      "profile": "",
       "project": "",
       "rev": 1,
       "running": false,
@@ -460,7 +460,7 @@
         "name": "lib"
       },
       "owner": "owner",
-      "profile": "claude",
+      "profile": "",
       "project": "",
       "rev": 1,
       "running": false,
@@ -513,7 +513,7 @@
       "id": "t_7",
       "model": "",
       "owner": "owner",
-      "profile": "claude",
+      "profile": "",
       "project": "",
       "rev": 1,
       "running": false,
@@ -570,7 +570,7 @@
         "name": "app"
       },
       "owner": "owner",
-      "profile": "claude",
+      "profile": "",
       "project": "",
       "rev": 1,
       "running": false,

@@ -231,39 +231,3 @@ func TestGhPRCreateJoinsBranchChange(t *testing.T) {
 		t.Fatal("the PR joined a change of another repo")
 	}
 }
-
-// SPEC V0.98 (7): the load pass folds duplicate pairs and marks every change
-// at or past landed done, also one whose deploy watch is armed (V0.105 (1)).
-func TestMigrateDone(t *testing.T) {
-	t.Parallel()
-	merged := &PR{URL: "https://github.com/o/r/pull/5", Repo: "o/r", Number: 5, State: "MERGED", Checks: ChecksPass, Branch: "dup"}
-	watched := &PR{URL: "https://github.com/o/r/pull/6", Repo: "o/r", Number: 6, State: "MERGED", Checks: ChecksPass, Branch: "w"}
-	th := &Thread{ID: "t", Changes: []Change{
-		{ID: "c_agent", Key: "agent:dup", Kind: KindCode, Title: "Dup", Branch: "dup", Targets: []string{"repo:github.com/o/r"}, Phase: PhaseWorking, PhaseBy: ByAgent},
-		{ID: "c_pr5", Key: "pr:o/r#5", Kind: KindCode, Title: "Dup PR", Branch: "dup", Targets: []string{"repo:github.com/o/r"}, Phase: PhaseLanded, PhaseBy: ByObserved, PR: merged},
-		{ID: "l", Key: "doc", Kind: KindDoc, Title: "Doc", Phase: PhaseLive, PhaseBy: ByAgent},
-		{ID: "w", Key: "pr:o/r#6", Kind: KindCode, Title: "Watched", Branch: "w", Phase: PhaseLanded, PhaseBy: ByObserved, PR: watched},
-		{ID: "x", Key: "gone", Kind: KindOther, Title: "Gone", Phase: PhaseAbandoned, PhaseBy: ByOwner},
-		{ID: "o", Key: "open", Kind: KindInfra, Title: "Open", Phase: PhaseReview, PhaseBy: ByAgent},
-	}, Rules: []Rule{{ID: deployRuleID("w"), Purpose: PurposeDeploy, About: "w", Status: RuleArmed}}}
-	if !migrateDone(th, dt0) {
-		t.Fatal("nothing migrated")
-	}
-	if FindChange(th, "pr:o/r#5") == nil || FindChange(th, "pr:o/r#5").ID != "c_agent" || len(th.Changes) != 5 {
-		t.Fatalf("the duplicate pair did not fold: %+v", th.Changes)
-	}
-	want := map[string]string{"c_agent": DoneBeforeV2, "l": DoneBeforeV2, "w": DoneBeforeV2, "x": "abandoned"}
-	for _, c := range th.Changes {
-		r, ok := want[c.ID]
-		if c.IsDone() != ok || (ok && c.Done.Reason != r) {
-			t.Errorf("%s (%s): done %+v, want %q", c.ID, c.Phase, c.Done, r)
-		}
-	}
-	if migrateDone(th, dt0) {
-		t.Fatal("a second pass changed the thread")
-	}
-	rec := &Change{ID: "r", Kind: KindCode, Phase: PhaseLanded, PhaseBy: ByObserved}
-	if !migrateRecordDone(rec, dt0) || !rec.IsDone() || rec.Done.Reason != DoneBeforeV2 {
-		t.Fatalf("a landed record is not done: %+v", rec.Done)
-	}
-}

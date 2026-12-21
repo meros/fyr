@@ -168,8 +168,14 @@
           sys = mkSys {
             tailnet.enable = true; scanRoots = [ "~/git" ];
             desktop.enable = true;
+          };
+          # V0.profiles-gone: the old agent settings still evaluate, are not
+          # written, and warn once.
+          legacy = mkSys {
+            profiles = [ { id = "claudeAlt"; name = "Claude"; binary = "claude"; } ];
             quota.claudeDeepseek = { kind = "deepseek"; keyFile = "/run/secrets/deepseek"; };
           };
+          legacyConf = builtins.fromJSON (builtins.unsafeDiscardStringContext legacy.config.environment.etc."fyr/config.json".text);
           # V0.observe-gone: an older host config (a tailnet host port and a
           # static host) still evaluates; both are ignored with a warning.
           server = mkSys {
@@ -200,7 +206,9 @@
         assert sys.config.systemd.services.fyr.reloadTriggers == [ sys.config.environment.etc."fyr/config.json".text ];
         assert nixpkgs.lib.hasSuffix "/bin/kill -HUP $MAINPID" fyr.ExecReload;
         assert conf.scanRoots == [ "~/git" ];
-        assert conf.quota == { claudeDeepseek = { kind = "deepseek"; keyFile = "/run/secrets/deepseek"; }; };
+        assert !(legacyConf ? quota) && !(legacyConf ? profiles) && !(conf ? quota) && !(conf ? profiles);
+        assert builtins.length (builtins.filter (w: nixpkgs.lib.hasInfix "V0.profiles-gone" w) legacy.config.warnings) == 1;
+        assert builtins.length (builtins.filter (w: nixpkgs.lib.hasInfix "V0.profiles-gone" w) sys.config.warnings) == 0;
         assert nixpkgs.lib.hasInfix "--https=7443 unix:/home/" (builtins.head tn.ExecStart) && nixpkgs.lib.hasSuffix "/.local/share/fyr/serve.sock" (builtins.head tn.ExecStart);
         # A switch that restarts tailscaled must not leave Serve unpublished.
         assert tn.Restart == "on-failure";

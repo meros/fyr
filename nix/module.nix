@@ -3,8 +3,8 @@ self:
 
 # Fyr as a NixOS service (SPEC 12.6, decision 0007).
 #
-# NixOS owns the frame: the unit, its user, PATH, environment, limits, the
-# profiles and the launcher. The launcher owns the fyrd builds: it runs
+# NixOS owns the frame: the unit, its user, PATH, environment, limits and
+# the launcher. The launcher owns the fyrd builds: it runs
 # ~/.local/share/fyr/current/fyrd (a self-deploy, V0.13) when there is one,
 # else this package's fyrd, the seed. Iterating on Fyr never needs a rebuild;
 # a rebuild changes the frame or blesses a new seed.
@@ -16,9 +16,7 @@ let
     permissionMode = cfg.permissionMode;
     idleStopMinutes = cfg.idleStopMinutes;
     slots = cfg.slots;
-    profiles = cfg.profiles;
     scanRoots = cfg.scanRoots;
-    quota = lib.mapAttrs (_: q: lib.filterAttrs (_: v: v != null) q) cfg.quota;
   } // lib.optionalAttrs cfg.cgroups.enable {
     # V0.80: fyrd splits the unit's cgroup and writes this budget itself.
     # V0.agents-unit: with agentsUnit the budget sits on fyr-agents.slice
@@ -57,7 +55,6 @@ let
       echo "fyr: could not give ${cfg.user} the PSI trigger on ${agentsSlice} ($f); the guard reads every 10 s" >&2
     fi
   '';
-  optStr = description: lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; inherit description; };
 in
 {
   options.services.fyr = {
@@ -157,10 +154,7 @@ in
     profiles = lib.mkOption {
       type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
       default = [ ];
-      description = ''
-        Agent profiles (SPEC V0.11): a claude-compatible binary with a name,
-        colour and model list. Empty means plain `claude`.
-      '';
+      description = "Ignored, with a warning (V0.profiles-gone): agents run on the providers in Settings → Providers.";
     };
     scanRoots = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -173,47 +167,9 @@ in
       '';
     };
     quota = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          kind = lib.mkOption {
-            type = lib.types.enum [ "anthropic-oauth" "deepseek" "openrouter" "none" ];
-            description = ''
-              anthropic-oauth: a Claude subscription, read with the CLI's stored
-              login. deepseek, openrouter: a prepaid balance, read with an API key.
-              none: show nothing.
-            '';
-          };
-          configDir = optStr ''
-            anthropic-oauth: the CLI config folder holding .credentials.json.
-            Default: the profile's CLAUDE_CONFIG_DIR, else ~/.claude.
-          '';
-          keyFile = optStr ''
-            deepseek, openrouter: a file holding the API key (a runtime path such
-            as /run/secrets/deepseek, never a Nix path: that would copy the key
-            into the store). Wins over keyEnv. `~` is the user's home folder.
-          '';
-          keyEnv = optStr ''
-            deepseek, openrouter: the environment variable with the API key,
-            looked up in the profile's env, then the daemon's. Default
-            DEEPSEEK_API_KEY or OPENROUTER_API_KEY.
-          '';
-          baseURL = optStr "Overrides the provider's API root.";
-        };
-      });
+      type = lib.types.attrsOf lib.types.anything;
       default = { };
-      example = lib.literalExpression ''
-        {
-          claudeAcme = { kind = "anthropic-oauth"; configDir = "~/.claude-acme"; };
-          claudeDeepseek = { kind = "deepseek"; keyFile = "/run/secrets/deepseek-api-key"; };
-        }
-      '';
-      description = ''
-        Where each profile's provider quota is read (SPEC 0.5 V0.44), by
-        profile id. Wins over a profile's own `quota`. A profile in neither is
-        anthropic-oauth when its binary is plain `claude` and its env sets no
-        ANTHROPIC_BASE_URL, else none. fyrd reads the logins at runtime and
-        never sends a token or key to the client.
-      '';
+      description = "Ignored, with a warning (V0.profiles-gone): each provider in Settings → Providers says where its quota is read.";
     };
     path = lib.mkOption {
       type = lib.types.listOf lib.types.package;
@@ -441,7 +397,9 @@ in
       ++ lib.optional (cfg.hosts != [ ])
       "services.fyr.hosts is ignored: a front follows the hosts it is paired with. Pair each (fyr pair, or Settings → Hosts) and remove the option (V0.observe-gone)."
       ++ lib.optional (cfg.hostListen != null || cfg.hostPort != null)
-      "services.fyr.hostListen and hostPort are ignored: fronts on other machines reach this host over the pinned peer link (peerPort). Remove them (V0.observe-gone).";
+      "services.fyr.hostListen and hostPort are ignored: fronts on other machines reach this host over the pinned peer link (peerPort). Remove them (V0.observe-gone)."
+      ++ lib.optional (cfg.profiles != [ ] || cfg.quota != { })
+      "services.fyr.profiles and quota are ignored: agents run on the providers in Settings → Providers, which also say where quota is read. Remove them (V0.profiles-gone).";
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && cfg.peerPort != null) [ cfg.peerPort ];
     environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package # 0038: the Linux app
       ++ lib.optional cfg.rootHelper.enable cfg.rootHelper.package; # 0051: fyr root key add finds it here

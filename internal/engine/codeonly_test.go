@@ -11,7 +11,6 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mcp"
-	"github.com/meros/fyr/internal/store"
 )
 
 // toolSchemas are the listed tools' input schemas, by name.
@@ -124,54 +123,5 @@ func TestChangeToolsCodeOnly(t *testing.T) {
 		if strings.Contains(d, "document or design finishes") || strings.Contains(d, "cluster, cloud") {
 			t.Errorf("a description still offers a change that is not code: %s", d)
 		}
-	}
-}
-
-// V0.changes-code-only (4): at load, a stored change that is not code and
-// has not ended ends as abandoned, under Done here; its open ask is closed
-// and the agent hears it once; the pass is stored. Since
-// V0.versioned-store the pass runs once, when store.Open migrates a store.
-func TestLoadEndsChangesThatAreNotCode(t *testing.T) {
-	t.Parallel()
-	was := time.Now().Add(-time.Hour)
-	th := &core.Thread{ID: "t_old", Cwd: "/w", ActivityAt: was, Changes: []core.Change{
-		{ID: "c_infra", Key: "k8s:prod/api", Kind: core.KindInfra, Title: "Raise replicas", Phase: core.PhaseReview, PhaseBy: core.ByAgent, UpdatedAt: was},
-		{ID: "c_code", Key: "api:retry", Kind: core.KindCode, Title: "Retry", Branch: "feat/retry", Phase: core.PhaseWorking, PhaseBy: core.ByAgent, UpdatedAt: was},
-	}, Decisions: []core.Decision{
-		{ID: "d_apply", Kind: core.DecisionEffect, Assignee: core.Owner, CreatedAt: was,
-			Effect: &core.EffectReq{Action: "change.apply", Args: map[string]any{"change": "c_infra", "title": "Raise replicas"}, Reason: "scale"}},
-	}}
-	st := unversioned(t, func(tx *store.Tx) error { return tx.PutThread(th) })
-	e := New(st)
-	if err := e.Load(); err != nil {
-		t.Fatal(err)
-	}
-	got := e.threads["t_old"]
-	c := core.FindChange(got, "c_infra")
-	if c.Phase != core.PhaseAbandoned || c.Label != core.CodeOnlyReason || !c.IsDone() {
-		t.Fatalf("not ended: %+v", c)
-	}
-	if c := core.FindChange(got, "c_code"); c == nil || c.Phase != core.PhaseWorking || c.IsDone() {
-		t.Fatalf("a code change was touched: %+v", c)
-	}
-	if len(got.Decisions) != 0 || len(got.Feed.Queue) != 1 || !strings.Contains(got.Feed.Queue[0].What, "run_request") {
-		t.Fatalf("ask %+v notices %+v", got.Decisions, got.Feed.Queue)
-	}
-	if !got.ActivityAt.Equal(was) {
-		t.Fatal("the pass moved the thread")
-	}
-	ts, _ := st.Threads()
-	for _, x := range ts {
-		if x.ID == "t_old" && core.FindChange(x, "c_infra").Phase != core.PhaseAbandoned {
-			t.Fatal("the pass is not stored")
-		}
-	}
-	// A second load says nothing again.
-	e2 := New(st)
-	if err := e2.Load(); err != nil {
-		t.Fatal(err)
-	}
-	if q := e2.threads["t_old"].Feed.Queue; len(q) != 1 {
-		t.Fatalf("the agent hears it twice: %+v", q)
 	}
 }
