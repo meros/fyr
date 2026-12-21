@@ -30,9 +30,6 @@ type Sweeper struct {
 	started atomic.Bool
 }
 
-// Started reports whether the start delay is over.
-func (s *Sweeper) Started() bool { return s.started.Load() }
-
 // Now sweeps the leftovers and the temp files at once (a run's end, a
 // settle), once the start delay is over; before it, nothing.
 func (s *Sweeper) Now() {

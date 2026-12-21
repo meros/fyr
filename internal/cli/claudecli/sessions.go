@@ -16,9 +16,9 @@ import (
 	"strings"
 )
 
-// SessionFile finds <config>/projects/<dir>/<session>.jsonl. It prefers the
+// sessionFile finds <config>/projects/<dir>/<session>.jsonl. It prefers the
 // dir the CLI derives from cwd, and else takes any (long paths are cut).
-func SessionFile(cfgDir, cwd, sid string) string {
+func sessionFile(cfgDir, cwd, sid string) string {
 	if sid == "" || strings.ContainsAny(sid, "/\\*?[") {
 		return ""
 	}
@@ -43,9 +43,9 @@ func nonAlnum(s string) string {
 	return string(b)
 }
 
-// CopySession puts the transcript, the session folder and its file history
+// copySession puts the transcript, the session folder and its file history
 // into the target's config dir under the same project dir.
-func CopySession(src, fromDir, toDir, sid string) error {
+func copySession(src, fromDir, toDir, sid string) error {
 	proj := filepath.Base(filepath.Dir(src))
 	dstProj := filepath.Join(toDir, "projects", proj)
 	if err := os.MkdirAll(dstProj, 0o700); err != nil {
@@ -63,10 +63,10 @@ func CopySession(src, fromDir, toDir, sid string) error {
 // ErrSessionTooLarge is cli.ErrSessionTooLarge.
 var ErrSessionTooLarge = cli.ErrSessionTooLarge
 
-// ExportSession packs the transcript, its session folder and its file history
+// exportSession packs the transcript, its session folder and its file history
 // into a gzip-compressed tar archive bounded by maxBytes (both raw and
 // compressed) for cross-host handover rung 1 (decision 0039).
-func ExportSession(src, fromDir, sid string, maxBytes int64) ([]byte, error) {
+func exportSession(src, fromDir, sid string, maxBytes int64) ([]byte, error) {
 	if sid == "" || strings.ContainsAny(sid, "/\\*?[") {
 		return nil, errors.New("invalid session id")
 	}
@@ -137,10 +137,10 @@ func ExportSession(src, fromDir, sid string, maxBytes int64) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// ImportSession unpacks an ExportSession archive into toDir under the target
+// importSession unpacks an ExportSession archive into toDir under the target
 // cwd's project folder so `claude --resume <sid>` finds it on the target host
 // (decision 0039, V0.trans-host-handover).
-func ImportSession(archive []byte, toDir, targetCwd, sid string, maxBytes int64) error {
+func importSession(archive []byte, toDir, targetCwd, sid string, maxBytes int64) error {
 	if sid == "" || strings.ContainsAny(sid, "/\\*?[") {
 		return errors.New("invalid session id")
 	}

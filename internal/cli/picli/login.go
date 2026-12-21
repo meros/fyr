@@ -55,14 +55,14 @@ func (Adapter) ParseLogin(buf []byte, _ bool) cli.LoginOut {
 		o.URL = strings.TrimRight(ms[0], ".,)")
 	}
 	o.Prompt = strings.Contains(strings.ToLower(text), "paste")
-	o.Line = cli.LastErrorLine(text, loginErrorWords, Redact)
+	o.Line = cli.LastErrorLine(text, loginErrorWords, redact)
 	return o
 }
 
-// Redact removes anything token-like from a line meant for a person.
-func Redact(s string) string { return longRE.ReplaceAllString(s, "••••") }
+// redact removes anything token-like from a line meant for a person.
+func redact(s string) string { return longRE.ReplaceAllString(s, "••••") }
 
-func (Adapter) RedactLogin(s string) string { return Redact(s) }
+func (Adapter) RedactLogin(s string) string { return redact(s) }
 
 func (a Adapter) LoginNeed(configDir string, token bool) string {
 	return a.LoginNeedFor(configDir, token, cli.Endpoint{})

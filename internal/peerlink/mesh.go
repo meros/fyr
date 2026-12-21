@@ -739,10 +739,3 @@ func (m *Mesh) removeWaiter(id string, w chan struct{}) {
 		}
 	}
 }
-
-// linkFor is the link in use for a peer, nil with none (tests).
-func (m *Mesh) linkFor(id string) *Link {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.links[id]
-}

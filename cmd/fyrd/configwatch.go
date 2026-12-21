@@ -34,11 +34,6 @@ type configWatch struct {
 	changed bool
 }
 
-func newConfigWatch(path string) *configWatch {
-	b, err := os.ReadFile(path)
-	return watchLoaded(path, b, err == nil)
-}
-
 // watchLoaded remembers the bytes loadConfig read (had: there was a file).
 func watchLoaded(path string, b []byte, had bool) *configWatch {
 	w := &configWatch{path: path, size: -1}

@@ -271,14 +271,3 @@ func LoadProbe(w interface{ Write([]byte) (int, error) }) {
 		time.Sleep(ProbeEvery)
 	}
 }
-
-func mean(xs []float64) float64 {
-	if len(xs) == 0 {
-		return 0
-	}
-	var s float64
-	for _, x := range xs {
-		s += x
-	}
-	return s / float64(len(xs))
-}

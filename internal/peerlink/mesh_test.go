@@ -650,3 +650,10 @@ func TestMeshRunShutdownClosesLinksAndLosers(t *testing.T) {
 		t.Fatal("blocked waiter was not woken on Mesh.Run shutdown")
 	}
 }
+
+// linkFor is the link in use for a peer, nil with none.
+func (m *Mesh) linkFor(id string) *Link {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.links[id]
+}

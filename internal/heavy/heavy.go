@@ -163,15 +163,6 @@ func New(ps []Pattern) (*Matcher, error) {
 	return m, nil
 }
 
-// Default is the matcher of Defaults.
-func Default() *Matcher {
-	m, err := New(Defaults)
-	if err != nil {
-		panic(err)
-	}
-	return m
-}
-
 // message is a quoted message or title argument, so "git commit -m 'make
 // test'" is not a run; a quoted script (sh -c '...') still is. A message
 // ends at its line, so a --body "$(cat <<'EOF'" keeps its heredoc.

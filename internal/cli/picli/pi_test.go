@@ -257,7 +257,7 @@ func TestPiTurnWithGates(t *testing.T) {
 	if c := conv(reqs[1]); !strings.Contains(c, "NOTE-BEFORE") || !strings.Contains(c, "NOTE-AFTER") {
 		t.Fatalf("the notes did not go with the tool's result: %s", c)
 	}
-	if got := SessionFile(SessionsDir(cli.Auth{ConfigDir: agentDir}), work, sid); got == "" {
+	if got := sessionFile(SessionsDir(cli.Auth{ConfigDir: agentDir}), work, sid); got == "" {
 		t.Fatal("pi kept no session where Fyr looks for it")
 	}
 }

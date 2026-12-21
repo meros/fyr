@@ -80,17 +80,17 @@ func (Adapter) LoginSpec(base []string, configDir string, token bool) cli.LoginS
 		Binary:    "claude",
 		Args:      args,
 		Terminal:  term,
-		Env:       LoginEnv(base, configDir),
+		Env:       loginEnv(base, configDir),
 		Throwaway: token,
 	}
 }
 
 func (Adapter) ParseLogin(buf []byte, done bool) cli.LoginOut {
-	o := ParseLogin(buf, done)
+	o := parseLogin(buf, done)
 	return cli.LoginOut{URL: o.URL, Prompt: o.Prompt, Token: o.Token, Line: o.Line, Retry: o.Retry}
 }
 
-func (Adapter) RedactLogin(s string) string { return Redact(s) }
+func (Adapter) RedactLogin(s string) string { return redact(s) }
 
 func (Adapter) LoginNeed(configDir string, token bool) string {
 	if token {
@@ -203,13 +203,9 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	return newSession(c), nil
 }
 
-// PrintArgs are the flags of a one-shot print run (V0.108): no tools, no
+// printArgs are the flags of a one-shot print run (V0.108): no tools, no
 // MCP servers, no settings files and no saved session, and system replaces
 // Claude Code's system prompt, so the call reads little more than the prompt.
-func PrintArgs(model, system string) []string {
-	return printArgs(model, "", system)
-}
-
 func printArgs(model, effort, system string) []string {
 	args := []string{"-p"}
 	if model != "" {
@@ -334,18 +330,18 @@ func (a Adapter) LoggedIn(au cli.Auth) bool {
 	return (err == nil && st.Mode().IsRegular()) || hasKeychainLogin(dir)
 }
 
-func (Adapter) SessionFile(dir, cwd, sid string) string { return SessionFile(dir, cwd, sid) }
+func (Adapter) SessionFile(dir, cwd, sid string) string { return sessionFile(dir, cwd, sid) }
 
 func (Adapter) CopySession(src, fromDir, toDir, sid string) error {
-	return CopySession(src, fromDir, toDir, sid)
+	return copySession(src, fromDir, toDir, sid)
 }
 
 func (Adapter) ExportSession(src, fromDir, sid string, maxBytes int64) ([]byte, error) {
-	return ExportSession(src, fromDir, sid, maxBytes)
+	return exportSession(src, fromDir, sid, maxBytes)
 }
 
 func (Adapter) ImportSession(archive []byte, toDir, targetCwd, sid string, maxBytes int64) error {
-	return ImportSession(archive, toDir, targetCwd, sid, maxBytes)
+	return importSession(archive, toDir, targetCwd, sid, maxBytes)
 }
 
 var _ cli.SessionArchiver = Adapter{}
