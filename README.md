@@ -13,6 +13,7 @@
   <a href="#install">Install</a> ·
   <a href="#what-you-get">Features</a> ·
   <a href="#security-and-trust">Security</a> ·
+  <a href="docs/CONCEPTS.md">Concepts</a> ·
   <a href="docs/INSTALL.md">Docs</a> ·
   <a href="docs/SPEC.md">Spec</a> ·
   <a href="LICENSE">MIT</a>
@@ -29,11 +30,11 @@ Fyr turns that around. It runs Claude Code, Antigravity (`agy`) and pi sessions 
 
 ## What you get
 
+### General
+
 - **One inbox for every agent.** Each conversation is a *thread*. Asking, failed, blocked and finished threads come to the top, ordered by what to do: *Answer*, *Approve*, *Unblock*. Snooze (a waiting thread until its wait ends), settle, quiet hours or *Quiet now* for a project, per-project priority and archiving a finished project keep the list short. A run silent for 20 minutes rises to *Your move* as blocked. Fyr titles each thread by itself after its first run and again once its goal is clear. Press `?` for the keyboard shortcuts.
-- **Keeper reads the finished thread for you.** When a thread hands work back (a merge to approve, a failure, an offer to settle), Keeper docks a short return card above its conversation: why the work was started, what it did with evidence, what it means for the threads around it, and the decision, wired to its button. Keeper's *Now* card groups the threads in motion into goals, and you can ask it about them. Per project it only watches, tidies (proposes settle, snooze or a nudge) or steers (proposes a plan of threads). It never answers, approves or runs anything in your name: every proposal waits for your Accept.
 - **Questions become cards.** When an agent asks, you get a card with its options. Answer with `1` `2` Enter on the desktop or two taps on the phone (skip a question, step back or cancel the card), and the answer goes straight back into the run. Questions from subagents arrive the same way.
-- **Agents ask, you approve, Fyr acts.** An agent never merges or deploys on its own. It *requests*, and you approve when it suits you (and an optional per-project approval judge can auto-allow routine tool calls and escalate the rest):
-  - A **merge ask** reaches you only once CI is green on the commit you will merge.
+- **Agents ask, you approve, Fyr acts.** An agent never merges, deploys or runs root commands on its own. It *requests*, and you approve when it suits you (and an optional per-project approval judge can auto-allow routine tool calls and escalate the rest):
   - A **Run card** shows the exact command, root included, and runs it on that machine when you press.
   - A **deploy** of a branch builds and switches once you press.
 
@@ -42,7 +43,7 @@ Fyr turns that around. It runs Claude Code, Antigravity (`agy`) and pi sessions 
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/approve-dark.png">
     <img alt="A merge ask for pull request 4170 with Merge and Not now, and a Run card that asks to run udisksctl as root, with Run as root, Copy and Not now" src="docs/images/approve-light.png" width="720">
   </picture></p>
-- **Agents stop reporting CI.** Fyr reads branches, multiple PRs per thread, checks, reviews and the GitHub issues the work is about from git and GitHub and shows them on the thread that owns them. It tells the agent when CI fails or a review thread is open, and can settle the thread when its last PR merges.
+- **Threads end when their work is delivered.** The agent says what it delivered and where (pushed, ran, wrote a file, handed off, answered, merged); Fyr checks what it can and settles the thread by the project's policy, or offers you a Settle chip ([concepts](docs/CONCEPTS.md#the-owner-and-the-agent)).
 - **Each project keeps a playbook.** What happens after a merge (the stages a change reaches, such as dev and prod, and a probe Fyr runs to see it got there), how a change is verified, promoted and rolled back, where issues go and how the app runs. Agents read it and add to it, you correct it, and Fyr shows each change's path to production. When you correct an agent, it can suggest a *lesson*; once you take it, every later agent in that project is told.
 - **Agents get tools to work with you.** Over MCP an agent can ask you something, request a command or a merge, open a PR, open a change in its own git worktree, wait for a condition (CI green, a PR merged, a quota reset, a time), show you a page or a screenshot, and start or message other threads.
 - **Your machine stays usable.** Heavy jobs (test suites, builds, e2e runs) are admitted by the CPU and memory they need, and the rest queue. A memory guard pauses runaway work before the kernel's OOM killer acts. On Linux every agent runs in its own cgroup.
@@ -54,9 +55,16 @@ Fyr turns that around. It runs Claude Code, Antigravity (`agy`) and pi sessions 
 - **Your own agent subscriptions.** Fyr drives the `claude` CLI (Claude logins or Anthropic-compatible endpoints) the Antigravity CLI (`agy`, Google accounts or Gemini endpoints) and the pi coding agent (`pi`, any of its model providers: its own logins, or a key Fyr keeps). Several logins can sit side by side, each limited to some projects if you like, and **Settings → Providers** lists, adds and signs in to a provider's MCP servers. Each thread shows every usage window its plan reports. When an account runs out, all its threads wait for the one reset and keep your messages for it, and one *Hand over* moves them all to another provider.
 - **Updates that roll back.** Fyr installs only signed CI releases (on the `stable` channel of version tags or `main`'s green builds). It tests each one on a copy of its database first and goes back to the previous build if the new one is not healthy.
 
+### With GitHub (the default adapter)
+
+Git and GitHub are the adapter Fyr ships for code changes; a project on another forge or with no remote runs threads, asks and settles the same way, without these.
+
+- **Agents stop reporting CI.** Fyr reads branches, multiple PRs per thread, checks, reviews and the GitHub issues the work is about from git and GitHub and shows them on the thread that owns them. It tells the agent when CI fails or a review thread is open, and can settle the thread when its last PR merges.
+- **Merge asks.** A merge reaches you only once CI is green on the commit you will merge, with a brief of what changes and what was checked. When several PRs wait, Fyr tests them together in one merge train.
+
 ## Status
 
-Fyr is v0. Its author uses it every day, and it changes daily. Expect breaking changes, and do not expect database migrations between every pair of builds. It is built for **one person who runs many agents in parallel against GitHub**. The roadmap is in [`docs/PLAN.md`](docs/PLAN.md) and the current work in the [milestones](https://github.com/meros/fyr/milestones).
+Fyr is v0. Its author uses it every day, and it changes daily. Expect breaking changes, and do not expect database migrations between every pair of builds. It is built for **one person who runs many agents in parallel**, with GitHub as the default forge. The milestones are defined in [`docs/PLAN.md`](docs/PLAN.md); their status is in the [milestones](https://github.com/meros/fyr/milestones).
 
 ## Requirements
 
@@ -166,6 +174,7 @@ Each install is a *host* (it runs agents), a *front* (it serves the app and merg
 
 | Read | For |
 |---|---|
+| [`docs/CONCEPTS.md`](docs/CONCEPTS.md) | Start here: the ideas Fyr runs on, as built ([reading order](docs/README.md)) |
 | [`docs/INSTALL.md`](docs/INSTALL.md) | Configuration, the phone, more machines, updates |
 | [`docs/HOST-SETUP.md`](docs/HOST-SETUP.md) | Host settings for the memory guard (cgroups, swap, oomd) |
 | [`docs/SPEC.md`](docs/SPEC.md) | The full spec: concepts, data model, actions, attention, UX |
