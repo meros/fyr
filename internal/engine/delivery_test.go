@@ -62,7 +62,10 @@ func (h *harness) waitEvent(id, msgID, state string) {
 func TestMessageDeliveryStates(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
-	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "slow 700"})
+	// The turn takes its queue in only after "release" below: under load
+	// the 700 ms tool of "slow 700" ended, and took steer A in, before the
+	// test saw it queued (V0.delivery-states-flake).
+	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hold"})
 	first := messageID(t, r)
 	id := r.ThreadID
 	h.waitEvent(id, first, "read")
@@ -71,9 +74,10 @@ func TestMessageDeliveryStates(t *testing.T) {
 	}
 	steer := messageID(t, h.cmd("thread.send", id, core.Args{"text": "steer A"}))
 	h.wait(id, "queued", func(th core.Thread, _ core.Attention) bool { return outboxState(th, steer) == "queued" })
+	h.cmd("thread.send", id, core.Args{"text": "release"})
 	h.waitEvent(id, steer, "read")
 	th := h.wait(id, "done", state(core.Done))
-	if th.Summary != "took in: steer A" {
+	if th.Summary != "took in: steer A, release" {
 		t.Fatalf("summary %q", th.Summary)
 	}
 	if len(th.Outbox) != 0 {
