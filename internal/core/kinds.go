@@ -1,47 +1,26 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
-// The Input kinds of the thread record besides the owner's commands (which
-// register() adds): what the agent's tools, the observers and the owner's
-// presses send (decision 0020). Each is a guard and a reducer; the engine's
-// one path stores and broadcasts the result.
+// The Input kinds of the agent's process and run: what the agent manager
+// observes of the CLI (decision 0020), and the record kind any source may
+// append to. Each is a guard and a reducer; the engine's one path stores and
+// broadcasts the result. The kinds of every other feature (messages,
+// changes, asks, views, slots, handovers, the owner's commands) are
+// registered in that feature's file.
 
 // The kinds' names.
 const (
-	KindRecord         = "record"
-	KindThreadRetitle  = "thread.retitle"
-	KindChangeRequest  = "change.request"
-	KindSettleRequest  = "settle.request" // V0.settle-request
-	KindChangeOpen     = "change.open"
-	KindChangeUpdate   = "change.update" // V0.101: status, revision and proof in one
-	KindChangeEnd      = "change.end"    // the owner's command (V0.72)
-	KindChangePark     = "change.park"   // the owner's Not now (V0.84)
-	KindChangeUnpark   = "change.unpark" // its Undo (V0.84)
-	KindActionOffer    = "action.offer"
-	KindActionPress    = "action.run"
-	KindViewPublish    = "view.publish"
-	KindViewState      = "view.state"
-	KindViewUnchanged  = "view.unchanged"
-	KindPRObserved     = "pr.observed"
-	KindIssueObserved  = "issue.observed" // V0.thread-issues: the poller's read of a linked issue
-	KindIssueLink      = "issue.link"     // V0.thread-issues: the agent's issue_link
-	KindDeployObserved = "deploy.observed"
-	KindSelfDeployed   = "deploy.self" // V0.82
-	KindHostRestarted  = "host.restarted"
-	KindMessageSent    = "message.sent"
-	KindMessageState   = "message.state"
-	KindSendFailed     = "send.failed"
-	KindRunStarted     = "run.started"
-	KindRunEnded       = "run.ended"
-	KindProcessLost    = "process.lost"
+	KindRecord        = "record"
+	KindHostRestarted = "host.restarted"
+	KindRunStarted    = "run.started"
+	KindRunEnded      = "run.ended"
+	KindProcessLost   = "process.lost"
 	// V0.143: the agent process stops or starts taking what Fyr writes,
 	// and Fyr restarts it.
 	KindUnresponsive = "agent.unresponsive"
@@ -51,147 +30,18 @@ const (
 	KindMachineWait = "agent.machineWait"
 	// V0.session-gone: the CLI no longer has the thread's session (its
 	// transcript was cleaned up); Fyr started a fresh one.
-	KindSessionGone      = "agent.sessionGone"
-	KindGateHold         = "agent.gateHold" // V0.gate-hold-visible
-	KindFrozen           = "agent.frozen"   // V0.freeze-visible
-	KindTask             = "task"
-	KindTaskQuiet        = "task.quiet" // V0.195: a background command waits while the thread uses no CPU
-	KindSession          = "session"
-	KindPlan             = "agent.plan" // V0.agent-plan: the agent's list of steps
-	KindDigest           = "digest"
-	KindDecisionOpened   = "decision.opened"
-	KindDecisionGone     = "decision.withdrawn"
-	KindHandoverFailed   = "handover.failed"
-	KindHandoverDone     = "handover.done"
-	KindThreadHandedOver = "thread.handedOver" // decision 0039, V0.trans-host-handover
-	KindSlotGranted      = "slot.granted"      // V0.86: a queued slot is the thread's now
-	KindSlotQueued       = "slot.queued"       // V0.185: the thread joined or left the slot queue
-	KindSlotMemory       = "slot.memory"       // decision 0029 S2: memory is short; this job grew most
-	KindSlotOver         = "slot.over"         // decision 0029 S3: a running job is heavier than predicted
-	KindSlotPause        = "slot.pause"        // decision 0029 S5: the memory guard froze or thawed this job
-	KindSlotReleased     = "slot.released"     // V0.ephemeral-slot-notices: the thread's slot was released
+	KindSessionGone = "agent.sessionGone"
+	KindGateHold    = "agent.gateHold" // V0.gate-hold-visible
+	KindFrozen      = "agent.frozen"   // V0.freeze-visible
+	KindTask        = "task"
+	KindTaskQuiet   = "task.quiet" // V0.195: a background command waits while the thread uses no CPU
+	KindSession     = "session"
+	KindPlan        = "agent.plan" // V0.agent-plan: the agent's list of steps
+	KindDigest      = "digest"
 )
 
 // The typed args of the kinds that are not a map.
 type (
-	// SlotReleasedArgs is slot.released's (V0.ephemeral-slot-notices):
-	// MemoryOnly keeps a thaw notice when a foreground heavy call ends
-	// mid-turn so the post-tool hook can still explain a timeout.
-	SlotReleasedArgs struct {
-		MemoryOnly bool
-	}
-
-	// ChangeRequest is the agent's change_request: a Decision for the
-	// owner. FyrRepo: the thread works on Fyr's own repo (the engine reads
-	// it), the only place a fyr.deploy may be asked (V0.one-tool-vocabulary).
-	ChangeRequest struct {
-		ID, Change, Reason string
-		Ask                ChangeAsk
-		Args               map[string]any
-		FyrRepo            bool
-		// Settle: the agent says nothing is left once the merge lands
-		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
-		// read by the engine at the ask, as settle_request's auto.
-		Settle, SettleAuto bool
-		// Then: the agent waits for this playbook stage after the merge
-		// lands (V0.merge-then-stage), resolved by the engine.
-		Then *ThenOnLand
-		// After: the agent's short description of what it will do right
-		// after the merge lands (V0.merge-post-intent).
-		After string
-		// Elsewhere are the open and held merge asks of the host's other
-		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
-		Elsewhere []OtherAsk
-		// Brief is the agent's account of a merge ask and Facts what Fyr
-		// read of the PR at the ask (V0.merge-brief); both may be nil.
-		Brief *MergeBrief
-		Facts *MergeFacts
-	}
-	// OtherAsk is another thread's merge ask: its thread, its id, its
-	// canonical PR URL and the head it asks about.
-	OtherAsk struct {
-		Thread, ID, PR, Head string
-	}
-	// ChangeRequestReply is what change_request returns: the change it asks
-	// about (nil for a deploy that names none), the ask's id, and Again when
-	// an identical ask was still open, so a retry adds nothing
-	// (V0.one-tool-vocabulary).
-	ChangeRequestReply struct {
-		Change *Change
-		ID     string
-		Again  bool
-		// Elsewhere is the other thread's ask on the same PR and head that
-		// stands for this one: no second card (V0.merge-ask-one-per-pr).
-		Elsewhere *OtherAsk
-		// Rebriefed: Again, and the open ask took the newer brief
-		// (V0.merge-brief).
-		Rebriefed bool
-	}
-	// ChangeOpenArgs is change_open; PR is its canonical PR URL or "".
-	ChangeOpenArgs struct {
-		Open ChangeOpen
-		PR   string
-	}
-	// ChangeReply is what a change kind returns: a copy of the change, and
-	// whether the change or the revision is new.
-	ChangeReply struct {
-		Change Change
-		New    bool
-		// Notes are for the agent: the value Fyr reads of an observed field
-		// it sent, or that a PR it abandoned is still open (V0.101).
-		Notes []string
-	}
-	// ChangeUpdateArgs is change_update (V0.101): the report, a new
-	// revision and proof, each optional.
-	ChangeUpdateArgs struct {
-		Change   string
-		Update   ChangeUpdate
-		Revision *Revision
-		Evidence []Evidence
-	}
-	OfferArgs struct {
-		On     string
-		Spec   ActionSpec
-		Remove bool
-	}
-	OfferReply struct {
-		Label, Where string
-		Removed      bool
-		// Replaced: the whys of the earlier cards this run request replaced
-		// (V0.run-card-replaces).
-		Replaced []string
-	}
-	ViewPublishArgs struct {
-		PageID string
-		State  map[string]any
-	}
-	DeployObservedArgs struct {
-		Change string
-		Obs    DeployObs
-		// Probes: the thread's project has stage probes Fyr runs
-		// (V0.project-playbook), so a repo without any GitHub deployment
-		// keeps its watch.
-		Probes bool
-	}
-	// SelfDeployedArgs are the changes of a thread whose merge commit is in
-	// the build a self-deploy made live (V0.82).
-	SelfDeployedArgs struct {
-		Build   string
-		Changes []string
-	}
-	MessageSentArgs struct {
-		ID    string
-		First bool
-		Log   []Event
-		// Text is what went to the CLI (V0.143), kept in the outbox.
-		Text string
-		// Attachments are stored file ids attached to the message (decision 0046 §5).
-		Attachments []string
-		// Pending: recorded before the process has it (V0.first-message-restart);
-		// From is the sending thread, kept for a resend.
-		Pending bool
-		From    string
-	}
 	// UnresponsiveArgs: since the process's last output, and why (V0.143).
 	UnresponsiveArgs struct {
 		Since  time.Time
@@ -208,20 +58,11 @@ type (
 	// FrozenArgs: a freeze of the thread's work (Key "job" or "work") and
 	// why; "" ends that freeze.
 	FrozenArgs struct{ Key, Why string }
-	// SlotGrantedArgs: the kind of a queued job admitted now, and the
-	// subagent that was refused it when that subagent has ended
-	// (V0.subagent-admission); a plain string is the kind alone.
-	SlotGrantedArgs struct{ Kind, Agent, AgentType string }
 	// RestartedArgs: why Fyr restarted the process and the background
 	// tasks that ended with it (V0.143).
 	RestartedArgs struct {
 		Why   string
 		Tasks []string
-	}
-	MessageStateArgs struct{ ID, State string }
-	SendFailedArgs   struct {
-		Message string
-		Log     []Event
 	}
 	// RunStartedArgs is run.started's optional payload (V0.agy-reattach-settle).
 	// Prompted marks a queued prompt that started executing (session/prompt in
@@ -268,23 +109,6 @@ type (
 		// message says nothing of it (V0.no-progress).
 		OpenBash *int
 	}
-	HandoverDoneArgs struct {
-		Profile, Model, SessionID string
-		// Effort is the thread's effort from now on (V0.model-choice); nil keeps it.
-		Effort *string
-		Data   map[string]any
-		// HostNotice, when non-empty, is queued into Feed with urgency Next
-		// so a resumed session learns about a cross-host move on its next
-		// turn (decision 0039, V0.trans-host-handover).
-		HostNotice string
-		// FirstText, when non-empty, is Fyr's first message to the new session
-		// (decision 0046 §5, V0.auto-quota-fallback; replaces FirstMessage bool).
-		// KindHandoverDone emits ONE ordered [FirstText, ...releaseHeld] Effects
-		// slice and marks the thread Starting before afterSteps runs, eliminating
-		// races between FirstText and releaseHeld while preserving SnoozeWhenDone
-		// and SettleWhenDone.
-		FirstText string
-	}
 )
 
 func init() {
@@ -293,196 +117,7 @@ func init() {
 			evs, err := argsOf[[]Event](in)
 			return Result{Events: evs}, err
 		}},
-		{Name: KindChangeRequest, From: agentOnly, Reduce: reduceChangeRequest},
-		{Name: KindSettleRequest, From: agentOnly, Reduce: reduceSettleRequest},
-		{Name: KindChangeOpen, From: agentOnly, Reduce: changeKind("open", func(t *Thread, in Input, now time.Time) (*Change, bool, error) {
-			a, err := argsOf[ChangeOpenArgs](in)
-			if err != nil {
-				return nil, false, err
-			}
-			if err := codeOnly(&a); err != nil {
-				return nil, false, err
-			}
-			c, made, err := OpenChange(t, a.Open, ByAgent, now)
-			if err != nil {
-				return nil, false, err
-			}
-			return forgeChangeOpen(t, c, a, now), made, nil
-		})},
-		{Name: KindChangeUpdate, From: agentOnly, Reduce: changeKindNotes("update", reportChange)},
-		{Name: KindActionOffer, From: agentOnly, Reduce: reduceOffer},
-		{Name: KindActionPress, From: ownerOnly, Reduce: reducePress},
-		{Name: KindViewPublish, From: agentOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[ViewPublishArgs](in)
-			if err != nil {
-				return Result{}, err
-			}
-			if err := CheckViewState(a.State); err != nil {
-				return Result{}, err
-			}
-			ViewPublished(r.T, a.PageID, a.State, now)
-			return Result{Events: []Event{{"view.published", map[string]any{"pageId": a.PageID, "state": a.State}}}}, nil
-		}},
-		{Name: KindViewState, From: agentOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			patch, err := argsOf[map[string]any](in)
-			if err != nil {
-				return Result{}, err
-			}
-			if r.T.Live == nil || r.T.Live.PageID == "" {
-				return Result{}, errors.New("this thread has no view page yet; publish one with view_publish first")
-			}
-			next, _ := MergePatch(r.T.Live.State, patch).(map[string]any)
-			if next == nil {
-				next = map[string]any{}
-			}
-			if err := CheckViewState(next); err != nil {
-				return Result{}, err
-			}
-			ViewStateSet(r.T, next, now)
-			return Result{Events: []Event{{"view.state", map[string]any{"state": next}}}}, nil
-		}},
-		{Name: KindViewUnchanged, From: agentOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			reason, _ := in.Args.(string)
-			if strings.TrimSpace(reason) == "" {
-				return Result{}, errors.New("give a reason")
-			}
-			ViewChecked(r.T, now)
-			return Result{Events: []Event{{"view.unchanged", map[string]any{"reason": reason}}}}, nil
-		}},
-		{Name: KindPRObserved, From: observed, Reduce: reducePRObserved},
-		{Name: KindDeployObserved, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[DeployObservedArgs](in)
-			if err == nil {
-				ChangeDeployObserved(r.T, a.Change, a.Obs, a.Probes, now)
-			}
-			return Result{}, err
-		}},
-		{Name: KindSelfDeployed, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[SelfDeployedArgs](in)
-			if err == nil {
-				ChangesSelfDeployed(r.T, a, now)
-			}
-			return Result{}, err
-		}},
 		{Name: KindHostRestarted, From: observed, Untouched: true, Reduce: reduceRestarted},
-		{Name: KindSlotQueued, From: observed, Untouched: true, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
-			r.T.SlotQueued, _ = in.Args.(bool)
-			return Result{}, nil
-		}},
-		{Name: KindSlotGranted, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
-			// The kind alone, or SlotGrantedArgs when a subagent that has
-			// ended was refused the job (V0.subagent-admission).
-			a, ok := in.Args.(SlotGrantedArgs)
-			if !ok {
-				a.Kind, _ = in.Args.(string)
-			}
-			if a.Kind == "" {
-				return Result{}, errors.New("slot.granted needs the kind")
-			}
-			r.T.SlotQueued = false
-			r.T.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices: drop stale notices from a prior job
-			d := map[string]any{"kind": a.Kind, "granted": true}
-			if a.Agent != "" {
-				d["agent"], d["agentType"] = a.Agent, a.AgentType
-			}
-			return Result{Events: []Event{{EventSlot, d}}}, nil
-		}},
-		{Name: KindSlotMemory, From: observed, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-			a, err := argsOf[SlotMemoryArgs](in)
-			if err != nil || a.Why == "" {
-				return Result{}, errors.New("slot.memory needs the reason")
-			}
-			return Result{Events: []Event{{EventSlot, map[string]any{"memory": a.Why, "grew": a.Grew}}}}, nil
-		}},
-		{Name: KindSlotOver, From: observed, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-			a, err := argsOf[SlotOverArgs](in)
-			if err != nil || a.Class == "" {
-				return Result{}, errors.New("slot.over needs the class")
-			}
-			return Result{Events: []Event{{EventSlot, map[string]any{"over": a.Class, "live": a.Live, "predicted": a.Predicted}}}}, nil
-		}},
-		{Name: KindSlotPause, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
-			d := mapArgs(in)
-			_, p := d["paused"].(string)
-			_, k := d["killed"].(string)
-			if _, e := d["ended"].(string); e { // V0.oomd-frozen-work
-				k = true
-			}
-			if _, o := d["oom"].(string); o { // V0.oom-group-job
-				k = true
-			}
-			if !p && !k && d["resumed"] != true && d["waits"] != true && d["retry"] != true {
-				return Result{}, errors.New("slot.pause needs paused, resumed, waits, retry, killed, ended or oom")
-			}
-			if k || d["resumed"] == true {
-				unfreeze(r.T, FreezeKey(d["work"])) // V0.freeze-visible
-			}
-			return Result{Events: []Event{{EventSlot, map[string]any(d)}}}, nil
-		}},
-		{Name: KindSlotReleased, From: observed, Untouched: true, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
-			a, _ := in.Args.(SlotReleasedArgs)
-			if a.MemoryOnly {
-				r.T.Feed.dropSlotMemory()
-			} else {
-				r.T.Feed.dropEphemeralSlot()
-			}
-			return Result{}, nil
-		}},
-		{Name: KindMessageSent, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[MessageSentArgs](in)
-			if err != nil {
-				return Result{}, err
-			}
-			if a.First {
-				// V0.settled-message-first: a run is work again.
-				if r.T.Settle.At != nil {
-					r.T.Settle = Settle{}
-					dropSettleDone(r.T)
-				}
-				RunStarted(r.T, now)
-			}
-			SetOutbox(r.T, a.ID, "sent")
-			if a.Text != "" {
-				SetOutboxText(r.T, a.ID, a.Text)
-			}
-			if len(a.Attachments) > 0 {
-				SetOutboxAttachments(r.T, a.ID, a.Attachments)
-			}
-			SetOutboxPending(r.T, a.ID, a.Pending, a.From)
-			return Result{Events: a.Log}, nil
-		}},
-		{Name: KindMessageState, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[MessageStateArgs](in)
-			if err != nil {
-				return Result{}, err
-			}
-			SetOutbox(r.T, a.ID, a.State)
-			if a.State == "lost" {
-				r.T.MessageLostAt = &now
-			}
-			return Result{Events: []Event{{"message.state", map[string]any{"id": a.ID, "state": a.State}}}}, nil
-		}},
-		{Name: KindSendFailed, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[SendFailedArgs](in)
-			if err != nil {
-				return Result{}, err
-			}
-			// V0.thread-invariants: clear any message marked lost/cancelled/read in the failure log.
-			for _, ev := range a.Log {
-				if ev.Type != "message.state" {
-					continue
-				}
-				if d, ok := ev.Data.(map[string]any); ok {
-					if id, _ := d["id"].(string); id != "" {
-						if st, _ := d["state"].(string); st != "" && !Unread(st) {
-							SetOutbox(r.T, id, st)
-						}
-					}
-				}
-			}
-			RunEnded(r.T, &Failure{Class: "process", Message: a.Message, At: now}, now)
-			return Result{Events: a.Log}, nil
-		}},
 		{Name: KindRunStarted, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			// V0.settled-self-turn: the CLI of a settled thread lives on for
 			// its background work and can start a turn by itself; that run
@@ -695,67 +330,6 @@ func init() {
 			}
 			return Result{Events: a.Log}, nil
 		}},
-		{Name: KindDecisionOpened, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			d, err := argsOf[Decision](in)
-			if err != nil {
-				return Result{}, err
-			}
-			d.CreatedAt = now
-			DecisionOpened(r.T, d)
-			return Result{Events: []Event{{"decision.opened", map[string]any{"decision": d}}}}, nil
-		}},
-		{Name: KindDecisionGone, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
-			id, _ := in.Args.(string)
-			DecisionClosed(r.T, id)
-			return Result{Events: []Event{{"decision.closed", map[string]any{"id": id, "answer": "withdrawn"}}}}, nil
-		}},
-		{Name: KindHandoverFailed, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
-			msg, _ := in.Args.(string)
-			r.T.Handover = nil
-			return Result{Events: []Event{{"effect.error", map[string]any{"kind": "handover", "error": msg}}}}, nil
-		}},
-		{Name: KindHandoverDone, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			a, err := argsOf[HandoverDoneArgs](in)
-			if err != nil {
-				return Result{}, err
-			}
-			t := r.T
-			t.Profile, t.Model, t.SessionID, t.Handover = a.Profile, a.Model, a.SessionID, nil
-			if a.Effort != nil {
-				t.Effort = *a.Effort
-			}
-			t.Failure = nil
-			resetAutoResumes(t)
-			var evs []Event
-			// Decision 0046 §5: clear old unread outbox entries cleanly so the
-			// new session has no orphaned ClaimDelivering / WorkGoingAt state
-			// and no duplicate user timeline bubbles.
-			for _, m := range t.Outbox {
-				evs = append(evs, Event{"message.state", map[string]any{"id": m.ID, "state": "read"}})
-			}
-			t.Outbox = nil
-			if a.HostNotice != "" {
-				t.Feed.Enqueue(Notice{About: "thread", Key: "handover.host", Urgency: Next, What: a.HostNotice, At: now})
-			}
-			var fx []Effect
-			if !t.Asleep() {
-				if a.FirstText != "" {
-					fx = append(fx, Effect{Kind: EffectSend, Text: a.FirstText, From: FromHandover})
-				}
-				// V0.quota-account-out: the thread left the out account; what the
-				// owner wrote meanwhile goes to the new agent, strictly after FirstText.
-				fx = append(fx, releaseHeld(t, now)...)
-				if len(fx) > 0 {
-					markStarting(t, now)
-				}
-			} else {
-				t.Held, t.QuotaOut = nil, nil
-			}
-			evs = append(evs, Event{"handover", a.Data})
-			return Result{Events: evs, Effects: fx}, nil
-		}},
-		{Name: KindThreadHandedOver, From: ownerOnly, Touch: true, Reduce: reduceThreadHandedOver},
-		{Name: KindThreadRetitle, From: agentOnly, Reduce: reduceRetitle},
 	} {
 		RegisterKind(k)
 	}
@@ -792,76 +366,6 @@ func reducePlan(r Rec, in Input, _ time.Time) (Result, error) {
 	}
 	r.T.Plan = steps
 	return Result{}, nil
-}
-
-// reduceThreadHandedOver marks the source thread handed over to another host
-// and settles it (decision 0039, V0.trans-host-handover).
-func reduceThreadHandedOver(r Rec, in Input, now time.Time) (Result, error) {
-	a := mapArgs(in)
-	toHostID := a.Str("toHostId")
-	toThreadID := a.Str("toThreadId")
-	if toHostID == "" || toThreadID == "" {
-		return Result{}, reject(RejectBadArgs, "toHostId and toThreadId are required")
-	}
-	t := r.T
-	t.HandedOverTo = &HandoverLink{
-		HostID:   toHostID,
-		HostName: a.Str("toHostName"),
-		ThreadID: toThreadID,
-	}
-	t.Handover = nil
-	t.Failure = nil
-	resetAutoResumes(t)
-	settleNow(t, now)
-	r.V.SeenAt = now
-	Unsnooze(r.V)
-	data := map[string]any{
-		"from":       t.Profile,
-		"to":         a.Str("toProfile"),
-		"fromHost":   a.Str("fromHostName"),
-		"fromHostId": a.Str("fromHostId"),
-		"toHost":     a.Str("toHostName"),
-		"toHostId":   toHostID,
-		"toThread":   toThreadID,
-		"rung":       a.Str("rung"),
-	}
-	if m := a.Str("toModel"); m != "" {
-		data["model"] = m
-	}
-	if c := a.Str("toCwd"); c != "" {
-		data["toCwd"] = c
-	}
-	if n := a.Str("note"); n != "" {
-		data["note"] = n
-	}
-	return Result{Events: []Event{{"handover", data}}, Effects: []Effect{{Kind: EffectStop}}}, nil
-}
-
-// MaxTitle is the longest thread title in characters (V0.69).
-const MaxTitle = 80
-
-// reduceRetitle is the agent's thread_rename (V0.69): one trimmed line of at
-// most MaxTitle characters; a name the owner gave is kept.
-func reduceRetitle(r Rec, in Input, _ time.Time) (Result, error) {
-	a, _ := in.Args.(map[string]any)
-	title, _ := a["title"].(string)
-	title = strings.Join(strings.Fields(title), " ")
-	if title == "" {
-		return Result{}, &Rejection{Code: RejectBadArgs, Reason: "the title is empty"}
-	}
-	if utf8.RuneCountInString(title) > MaxTitle {
-		return Result{}, &Rejection{Code: RejectBadArgs, Reason: fmt.Sprintf("a title has at most %d characters", MaxTitle)}
-	}
-	if err := CanWrite(FieldThreadTitle, ByAgent, r.T.TitleBy, "this thread"); err != nil {
-		return Result{}, err
-	}
-	if r.T.Title == title && r.T.TitleBy == ByAgent {
-		return Result{}, nil
-	}
-	// V0.auto-title (1): the agent's rename to the title Fyr made still
-	// makes it the agent's, so Fyr's goal title keeps it.
-	r.T.Title, r.T.TitleBy = title, ByAgent
-	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByAgent}}}}, nil
 }
 
 // ProcessLostArgs are process.lost's when Fyr knows more than the message:

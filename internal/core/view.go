@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -144,4 +145,55 @@ func init() {
 			}
 			return Result{Effects: []Effect{{Kind: EffectRefresh}}}, nil
 		}})
+}
+
+const (
+	KindViewPublish   = "view.publish"
+	KindViewState     = "view.state"
+	KindViewUnchanged = "view.unchanged"
+)
+
+type ViewPublishArgs struct {
+	PageID string
+	State  map[string]any
+}
+
+func init() {
+	RegisterKind(&InputKind{Name: KindViewPublish, From: agentOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[ViewPublishArgs](in)
+		if err != nil {
+			return Result{}, err
+		}
+		if err := CheckViewState(a.State); err != nil {
+			return Result{}, err
+		}
+		ViewPublished(r.T, a.PageID, a.State, now)
+		return Result{Events: []Event{{"view.published", map[string]any{"pageId": a.PageID, "state": a.State}}}}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindViewState, From: agentOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		patch, err := argsOf[map[string]any](in)
+		if err != nil {
+			return Result{}, err
+		}
+		if r.T.Live == nil || r.T.Live.PageID == "" {
+			return Result{}, errors.New("this thread has no view page yet; publish one with view_publish first")
+		}
+		next, _ := MergePatch(r.T.Live.State, patch).(map[string]any)
+		if next == nil {
+			next = map[string]any{}
+		}
+		if err := CheckViewState(next); err != nil {
+			return Result{}, err
+		}
+		ViewStateSet(r.T, next, now)
+		return Result{Events: []Event{{"view.state", map[string]any{"state": next}}}}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindViewUnchanged, From: agentOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		reason, _ := in.Args.(string)
+		if strings.TrimSpace(reason) == "" {
+			return Result{}, errors.New("give a reason")
+		}
+		ViewChecked(r.T, now)
+		return Result{Events: []Event{{"view.unchanged", map[string]any{"reason": reason}}}}, nil
+	}})
 }

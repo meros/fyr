@@ -16,3 +16,7 @@ func init() {
 		},
 		Apply: endChange})
 }
+
+const (
+	KindChangeEnd = "change.end" // the owner's command (V0.72)
+)

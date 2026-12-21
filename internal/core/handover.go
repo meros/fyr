@@ -101,3 +101,119 @@ func init() {
 			return Result{Effects: []Effect{e}}, nil
 		}})
 }
+
+// reduceThreadHandedOver marks the source thread handed over to another host
+// and settles it (decision 0039, V0.trans-host-handover).
+func reduceThreadHandedOver(r Rec, in Input, now time.Time) (Result, error) {
+	a := mapArgs(in)
+	toHostID := a.Str("toHostId")
+	toThreadID := a.Str("toThreadId")
+	if toHostID == "" || toThreadID == "" {
+		return Result{}, reject(RejectBadArgs, "toHostId and toThreadId are required")
+	}
+	t := r.T
+	t.HandedOverTo = &HandoverLink{
+		HostID:   toHostID,
+		HostName: a.Str("toHostName"),
+		ThreadID: toThreadID,
+	}
+	t.Handover = nil
+	t.Failure = nil
+	resetAutoResumes(t)
+	settleNow(t, now)
+	r.V.SeenAt = now
+	Unsnooze(r.V)
+	data := map[string]any{
+		"from":       t.Profile,
+		"to":         a.Str("toProfile"),
+		"fromHost":   a.Str("fromHostName"),
+		"fromHostId": a.Str("fromHostId"),
+		"toHost":     a.Str("toHostName"),
+		"toHostId":   toHostID,
+		"toThread":   toThreadID,
+		"rung":       a.Str("rung"),
+	}
+	if m := a.Str("toModel"); m != "" {
+		data["model"] = m
+	}
+	if c := a.Str("toCwd"); c != "" {
+		data["toCwd"] = c
+	}
+	if n := a.Str("note"); n != "" {
+		data["note"] = n
+	}
+	return Result{Events: []Event{{"handover", data}}, Effects: []Effect{{Kind: EffectStop}}}, nil
+}
+
+const (
+	KindHandoverFailed   = "handover.failed"
+	KindHandoverDone     = "handover.done"
+	KindThreadHandedOver = "thread.handedOver" // decision 0039, V0.trans-host-handover
+)
+
+type HandoverDoneArgs struct {
+	Profile, Model, SessionID string
+	// Effort is the thread's effort from now on (V0.model-choice); nil keeps it.
+	Effort *string
+	Data   map[string]any
+	// HostNotice, when non-empty, is queued into Feed with urgency Next
+	// so a resumed session learns about a cross-host move on its next
+	// turn (decision 0039, V0.trans-host-handover).
+	HostNotice string
+	// FirstText, when non-empty, is Fyr's first message to the new session
+	// (decision 0046 §5, V0.auto-quota-fallback; replaces FirstMessage bool).
+	// KindHandoverDone emits ONE ordered [FirstText, ...releaseHeld] Effects
+	// slice and marks the thread Starting before afterSteps runs, eliminating
+	// races between FirstText and releaseHeld while preserving SnoozeWhenDone
+	// and SettleWhenDone.
+	FirstText string
+}
+
+func init() {
+	RegisterKind(&InputKind{Name: KindHandoverFailed, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+		msg, _ := in.Args.(string)
+		r.T.Handover = nil
+		return Result{Events: []Event{{"effect.error", map[string]any{"kind": "handover", "error": msg}}}}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindHandoverDone, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[HandoverDoneArgs](in)
+		if err != nil {
+			return Result{}, err
+		}
+		t := r.T
+		t.Profile, t.Model, t.SessionID, t.Handover = a.Profile, a.Model, a.SessionID, nil
+		if a.Effort != nil {
+			t.Effort = *a.Effort
+		}
+		t.Failure = nil
+		resetAutoResumes(t)
+		var evs []Event
+		// Decision 0046 §5: clear old unread outbox entries cleanly so the
+		// new session has no orphaned ClaimDelivering / WorkGoingAt state
+		// and no duplicate user timeline bubbles.
+		for _, m := range t.Outbox {
+			evs = append(evs, Event{"message.state", map[string]any{"id": m.ID, "state": "read"}})
+		}
+		t.Outbox = nil
+		if a.HostNotice != "" {
+			t.Feed.Enqueue(Notice{About: "thread", Key: "handover.host", Urgency: Next, What: a.HostNotice, At: now})
+		}
+		var fx []Effect
+		if !t.Asleep() {
+			if a.FirstText != "" {
+				fx = append(fx, Effect{Kind: EffectSend, Text: a.FirstText, From: FromHandover})
+			}
+			// V0.quota-account-out: the thread left the out account; what the
+			// owner wrote meanwhile goes to the new agent, strictly after FirstText.
+			fx = append(fx, releaseHeld(t, now)...)
+			if len(fx) > 0 {
+				markStarting(t, now)
+			}
+		} else {
+			t.Held, t.QuotaOut = nil, nil
+		}
+		evs = append(evs, Event{"handover", a.Data})
+		return Result{Events: evs, Effects: fx}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindThreadHandedOver, From: ownerOnly, Touch: true, Reduce: reduceThreadHandedOver})
+}

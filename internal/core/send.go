@@ -189,3 +189,88 @@ func init() {
 
 	register(sendCommand("thread.send", "Send"))
 }
+
+const (
+	KindMessageSent  = "message.sent"
+	KindMessageState = "message.state"
+	KindSendFailed   = "send.failed"
+)
+
+type (
+	MessageSentArgs struct {
+		ID    string
+		First bool
+		Log   []Event
+		// Text is what went to the CLI (V0.143), kept in the outbox.
+		Text string
+		// Attachments are stored file ids attached to the message (decision 0046 §5).
+		Attachments []string
+		// Pending: recorded before the process has it (V0.first-message-restart);
+		// From is the sending thread, kept for a resend.
+		Pending bool
+		From    string
+	}
+	MessageStateArgs struct{ ID, State string }
+	SendFailedArgs   struct {
+		Message string
+		Log     []Event
+	}
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindMessageSent, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[MessageSentArgs](in)
+		if err != nil {
+			return Result{}, err
+		}
+		if a.First {
+			// V0.settled-message-first: a run is work again.
+			if r.T.Settle.At != nil {
+				r.T.Settle = Settle{}
+				dropSettleDone(r.T)
+			}
+			RunStarted(r.T, now)
+		}
+		SetOutbox(r.T, a.ID, "sent")
+		if a.Text != "" {
+			SetOutboxText(r.T, a.ID, a.Text)
+		}
+		if len(a.Attachments) > 0 {
+			SetOutboxAttachments(r.T, a.ID, a.Attachments)
+		}
+		SetOutboxPending(r.T, a.ID, a.Pending, a.From)
+		return Result{Events: a.Log}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindMessageState, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[MessageStateArgs](in)
+		if err != nil {
+			return Result{}, err
+		}
+		SetOutbox(r.T, a.ID, a.State)
+		if a.State == "lost" {
+			r.T.MessageLostAt = &now
+		}
+		return Result{Events: []Event{{"message.state", map[string]any{"id": a.ID, "state": a.State}}}}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindSendFailed, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[SendFailedArgs](in)
+		if err != nil {
+			return Result{}, err
+		}
+		// V0.thread-invariants: clear any message marked lost/cancelled/read in the failure log.
+		for _, ev := range a.Log {
+			if ev.Type != "message.state" {
+				continue
+			}
+			if d, ok := ev.Data.(map[string]any); ok {
+				if id, _ := d["id"].(string); id != "" {
+					if st, _ := d["state"].(string); st != "" && !Unread(st) {
+						SetOutbox(r.T, id, st)
+					}
+				}
+			}
+		}
+		RunEnded(r.T, &Failure{Class: "process", Message: a.Message, At: now}, now)
+		return Result{Events: a.Log}, nil
+	}})
+}

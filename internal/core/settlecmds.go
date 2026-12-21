@@ -102,3 +102,11 @@ func init() {
 			return Result{}, nil
 		}})
 }
+
+const (
+	KindSettleRequest = "settle.request" // V0.settle-request
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindSettleRequest, From: agentOnly, Reduce: reduceSettleRequest})
+}

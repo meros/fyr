@@ -642,3 +642,76 @@ func init() {
 			return res, nil
 		}})
 }
+
+const (
+	KindChangeRequest  = "change.request"
+	KindDecisionOpened = "decision.opened"
+	KindDecisionGone   = "decision.withdrawn"
+)
+
+type (
+	// ChangeRequest is the agent's change_request: a Decision for the
+	// owner. FyrRepo: the thread works on Fyr's own repo (the engine reads
+	// it), the only place a fyr.deploy may be asked (V0.one-tool-vocabulary).
+	ChangeRequest struct {
+		ID, Change, Reason string
+		Ask                ChangeAsk
+		Args               map[string]any
+		FyrRepo            bool
+		// Settle: the agent says nothing is left once the merge lands
+		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
+		// read by the engine at the ask, as settle_request's auto.
+		Settle, SettleAuto bool
+		// Then: the agent waits for this playbook stage after the merge
+		// lands (V0.merge-then-stage), resolved by the engine.
+		Then *ThenOnLand
+		// After: the agent's short description of what it will do right
+		// after the merge lands (V0.merge-post-intent).
+		After string
+		// Elsewhere are the open and held merge asks of the host's other
+		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
+		Elsewhere []OtherAsk
+		// Brief is the agent's account of a merge ask and Facts what Fyr
+		// read of the PR at the ask (V0.merge-brief); both may be nil.
+		Brief *MergeBrief
+		Facts *MergeFacts
+	}
+	// OtherAsk is another thread's merge ask: its thread, its id, its
+	// canonical PR URL and the head it asks about.
+	OtherAsk struct {
+		Thread, ID, PR, Head string
+	}
+	// ChangeRequestReply is what change_request returns: the change it asks
+	// about (nil for a deploy that names none), the ask's id, and Again when
+	// an identical ask was still open, so a retry adds nothing
+	// (V0.one-tool-vocabulary).
+	ChangeRequestReply struct {
+		Change *Change
+		ID     string
+		Again  bool
+		// Elsewhere is the other thread's ask on the same PR and head that
+		// stands for this one: no second card (V0.merge-ask-one-per-pr).
+		Elsewhere *OtherAsk
+		// Rebriefed: Again, and the open ask took the newer brief
+		// (V0.merge-brief).
+		Rebriefed bool
+	}
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindChangeRequest, From: agentOnly, Reduce: reduceChangeRequest})
+	RegisterKind(&InputKind{Name: KindDecisionOpened, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		d, err := argsOf[Decision](in)
+		if err != nil {
+			return Result{}, err
+		}
+		d.CreatedAt = now
+		DecisionOpened(r.T, d)
+		return Result{Events: []Event{{"decision.opened", map[string]any{"decision": d}}}}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindDecisionGone, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+		id, _ := in.Args.(string)
+		DecisionClosed(r.T, id)
+		return Result{Events: []Event{{"decision.closed", map[string]any{"id": id, "answer": "withdrawn"}}}}, nil
+	}})
+}

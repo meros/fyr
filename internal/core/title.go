@@ -269,3 +269,38 @@ func init() {
 			return Result{}, nil
 		}})
 }
+
+// MaxTitle is the longest thread title in characters (V0.69).
+const MaxTitle = 80
+
+// reduceRetitle is the agent's thread_rename (V0.69): one trimmed line of at
+// most MaxTitle characters; a name the owner gave is kept.
+func reduceRetitle(r Rec, in Input, _ time.Time) (Result, error) {
+	a, _ := in.Args.(map[string]any)
+	title, _ := a["title"].(string)
+	title = strings.Join(strings.Fields(title), " ")
+	if title == "" {
+		return Result{}, &Rejection{Code: RejectBadArgs, Reason: "the title is empty"}
+	}
+	if utf8.RuneCountInString(title) > MaxTitle {
+		return Result{}, &Rejection{Code: RejectBadArgs, Reason: fmt.Sprintf("a title has at most %d characters", MaxTitle)}
+	}
+	if err := CanWrite(FieldThreadTitle, ByAgent, r.T.TitleBy, "this thread"); err != nil {
+		return Result{}, err
+	}
+	if r.T.Title == title && r.T.TitleBy == ByAgent {
+		return Result{}, nil
+	}
+	// V0.auto-title (1): the agent's rename to the title Fyr made still
+	// makes it the agent's, so Fyr's goal title keeps it.
+	r.T.Title, r.T.TitleBy = title, ByAgent
+	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByAgent}}}}, nil
+}
+
+const (
+	KindThreadRetitle = "thread.retitle"
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindThreadRetitle, From: agentOnly, Reduce: reduceRetitle})
+}

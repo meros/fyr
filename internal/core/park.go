@@ -115,3 +115,8 @@ func init() {
 		},
 		Apply: unparkChange})
 }
+
+const (
+	KindChangePark   = "change.park"   // the owner's Not now (V0.84)
+	KindChangeUnpark = "change.unpark" // its Undo (V0.84)
+)

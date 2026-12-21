@@ -602,3 +602,28 @@ func lastRunOf(runs []ActionRun, action, on string) *ActionRun {
 	}
 	return nil
 }
+
+const (
+	KindActionOffer = "action.offer"
+	KindActionPress = "action.run"
+)
+
+type (
+	OfferArgs struct {
+		On     string
+		Spec   ActionSpec
+		Remove bool
+	}
+	OfferReply struct {
+		Label, Where string
+		Removed      bool
+		// Replaced: the whys of the earlier cards this run request replaced
+		// (V0.run-card-replaces).
+		Replaced []string
+	}
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindActionOffer, From: agentOnly, Reduce: reduceOffer})
+	RegisterKind(&InputKind{Name: KindActionPress, From: ownerOnly, Reduce: reducePress})
+}
