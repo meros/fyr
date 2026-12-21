@@ -26,16 +26,15 @@ const (
 //     Check: the merge gate, the sudo gate, heavy-job slots. A deny ends it.
 //  2. Blocked: a tool the launch disallowed.
 //  3. Allowed: Fyr's own tools (Launch.AllowedTools) run without asking.
-//  4. The permission mode: when the CLI enforces it itself (ModeByCLI) it
-//     asked only about what its mode wants approved, so the owner decides;
-//     otherwise NeedsPermission reads Mode as claude does.
-//  5. With no Permission handler nobody is asked and the call runs.
+//  4. With no Permission handler nobody is asked and the call runs.
+//  5. Fyr's permission mode, read as claude reads it (NeedsPermission): the
+//     owner decides what it asks about. A CLI with modes of its own runs in
+//     the one that asks Fyr before every command, so step 1 sees each.
 type ToolGate struct {
-	Check     []string
-	Blocked   func(tool string) bool
-	Allowed   []string
-	Mode      string
-	ModeByCLI bool
+	Check   []string
+	Blocked func(tool string) bool
+	Allowed []string
+	Mode    string
 }
 
 // Decide runs steps 1 to 5 for one call. note is what BeforeTool wants the
@@ -57,7 +56,7 @@ func (g ToolGate) Decide(h cli.Handlers, c cli.ToolCheck) (d Gate, reason, note 
 	if h.Permission == nil {
 		return GateAllow, "", note
 	}
-	if g.ModeByCLI || NeedsPermission(g.Mode, c.Tool, g.Allowed) {
+	if NeedsPermission(g.Mode, c.Tool, g.Allowed) {
 		return GateAsk, "", note
 	}
 	return GateAllow, "", note

@@ -161,32 +161,20 @@ func Args(l cli.Launch, geminiDir string) []string {
 			args = append(args, "--add-dir", d)
 		}
 	}
-	if isBypassMode(l.PermissionMode) {
-		args = append(args, "--dangerously-skip-permissions")
-	}
 	return args
 }
 
-func isBypassMode(mode string) bool {
-	return mode == "bypassPermissions" || mode == "dontAsk"
-}
-
-// mapPermissionMode maps Fyr's permission mode words to ACP mode ids.
+// mapPermissionMode is agy's ACP mode for Fyr's permission mode
+// (V0.cli-adapter-contract): plan is agy's plan, every other mode is agy's
+// default, in which agy asks before a command or an edit. Fyr answers those
+// requests by its own mode (clikit.ToolGate), so its Bash gate runs on every
+// command, in every mode, as on claude and pi; auto and the bypass modes are
+// Fyr's to allow, not agy's.
 func mapPermissionMode(mode string) string {
-	switch strings.TrimSpace(mode) {
-	case "", "auto":
-		return "auto"
-	case "acceptEdits", "accept-edits":
-		return "accept-edits"
-	case "plan":
+	if strings.TrimSpace(mode) == "plan" {
 		return "plan"
-	case "default":
-		return "default"
-	case "bypassPermissions", "dontAsk":
-		return "" // handled via --dangerously-skip-permissions
-	default:
-		return mode
 	}
+	return "default"
 }
 
 // prepareGeminiDir sets up `--gemini-dir` when needed. For API-key providers

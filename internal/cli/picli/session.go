@@ -777,7 +777,7 @@ func (c *session) answer(id string, req map[string]any) cli.Msg {
 }
 
 // Pi has no permission modes of its own, so its gate reads Fyr's as with
-// claude (clikit.ToolGate, ModeByCLI false): auto (the default) and the
+// claude (clikit.ToolGate): auto (the default) and the
 // bypass modes ask nothing, acceptEdits asks before a command or an MCP
 // tool, default and plan before anything that changes something. Fyr's own
 // tools never ask (AllowedTools); its gates run before, in every mode.

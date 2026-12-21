@@ -54,14 +54,14 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 
 	// The shared gate (clikit.ToolGate): Fyr's Bash check (merge gate, sudo
 	// gate, heavy-job slots), the disabled CLI timers (schedule), Fyr's own
-	// MCP tools allowed. agy enforces the permission mode itself
-	// (session/set_mode), so what it asks about goes to the owner. An ACP
-	// reply carries neither the deny reason nor the check's note.
+	// MCP tools allowed, then Fyr's permission mode. agy runs in its default
+	// mode (mapPermissionMode), so it asks here before every command and
+	// edit. An ACP reply carries neither the deny reason nor the check's note.
 	gate := clikit.ToolGate{
-		Check:     []string{"Bash"},
-		Blocked:   func(string) bool { return isTimerBlocked(rawName, c.spec.DisallowedTools) },
-		Allowed:   c.spec.AllowedTools,
-		ModeByCLI: true,
+		Check:   []string{"Bash"},
+		Blocked: func(string) bool { return isTimerBlocked(rawName, c.spec.DisallowedTools) },
+		Allowed: c.spec.AllowedTools,
+		Mode:    c.spec.PermissionMode,
 	}
 	switch d, _, _ := gate.Decide(c.h, cli.ToolCheck{Tool: mappedName, Input: mappedArgs, ToolUseID: callID}); d {
 	case clikit.GateDeny:

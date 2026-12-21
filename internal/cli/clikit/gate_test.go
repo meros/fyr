@@ -9,8 +9,7 @@ import (
 
 var ask = func(cli.PermissionRequest) cli.PermissionReply { return cli.PermissionReply{} }
 
-// Fyr's permission mode, read as claude reads it, when the CLI has none of
-// its own (pi).
+// Fyr's permission mode, read as claude reads it, for every CLI.
 func TestGateReadsTheModeWhenTheCLIHasNone(t *testing.T) {
 	t.Parallel()
 	for mode, want := range map[string][]string{
@@ -33,18 +32,9 @@ func TestGateReadsTheModeWhenTheCLIHasNone(t *testing.T) {
 	}
 }
 
-// A CLI that enforces its own mode (agy) asks only about what its mode
-// wants approved: the owner decides each, except Fyr's own tools.
-func TestGateAsksForEveryRequestWhenTheCLIKeepsTheMode(t *testing.T) {
+func TestGateWithoutAPermissionHandlerAllows(t *testing.T) {
 	t.Parallel()
-	g := ToolGate{ModeByCLI: true, Mode: "auto", Allowed: []string{"mcp__fyr__*"}}
-	h := cli.Handlers{Permission: ask}
-	for tool, want := range map[string]Gate{"Read": GateAsk, "Bash": GateAsk, "mcp__fyr__ask": GateAllow} {
-		if d, _, _ := g.Decide(h, cli.ToolCheck{Tool: tool}); d != want {
-			t.Errorf("%s: %v, want %v", tool, d, want)
-		}
-	}
-	if d, _, _ := g.Decide(cli.Handlers{}, cli.ToolCheck{Tool: "Bash"}); d != GateAllow {
+	if d, _, _ := (ToolGate{Mode: "default"}).Decide(cli.Handlers{}, cli.ToolCheck{Tool: "Bash"}); d != GateAllow {
 		t.Errorf("no Permission handler: %v, want allow", d)
 	}
 }
