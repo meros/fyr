@@ -507,3 +507,138 @@ func replaceAsks(t *Thread, ids []string, by string) []Event {
 	t.HeldAsks = drop(t.HeldAsks)
 	return evs
 }
+
+func init() {
+	register(&OwnerCommand{Name: "thread.answer", Label: "Answer",
+		Available: func(t *Thread, _ *View, _ time.Time) string {
+			if len(t.Decisions) == 0 {
+				return "Nothing to answer"
+			}
+			return ""
+		},
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+			id := a.Str("decisionId")
+			idx := -1
+			for i, d := range t.Decisions {
+				if d.ID == id {
+					idx = i
+				}
+			}
+			if idx < 0 {
+				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
+			}
+			d := t.Decisions[idx]
+			e := Effect{Kind: EffectAnswer, DecisionID: id}
+			if d.Kind == DecisionAsk {
+				raw, _ := a["answers"].(map[string]any)
+				// V0.ask-cancel: a question may be sent unanswered, named in skipped.
+				skip := map[string]bool{}
+				for _, s := range stringsOf(a["skipped"]) {
+					skip[s] = true
+				}
+				e.Answers = map[string]string{}
+				for _, q := range d.Questions {
+					s, _ := raw[q.Question].(string)
+					if skip[q.Question] {
+						if strings.TrimSpace(s) != "" {
+							return Result{}, fmt.Errorf("%w: question %q is answered and skipped", ErrBadArgs, q.Question)
+						}
+						e.Skipped = append(e.Skipped, q.Question)
+						continue
+					}
+					if strings.TrimSpace(s) == "" {
+						return Result{}, fmt.Errorf("%w: question %q has no answer", ErrBadArgs, q.Question)
+					}
+					e.Answers[q.Question] = s
+				}
+				for s := range skip {
+					if !slices.Contains(e.Skipped, s) {
+						return Result{}, fmt.Errorf("%w: %q is not a question of this card", ErrBadArgs, s)
+					}
+				}
+				if len(e.Answers) == 0 {
+					return Result{}, fmt.Errorf("%w: a card needs an answer to at least one question; cancel it to close it without one", ErrBadArgs)
+				}
+				e.Allow = true
+			} else {
+				e.Allow, _ = a["allow"].(bool)
+			}
+			var decline Decline
+			if d.Kind == DecisionEffect && !e.Allow {
+				var err error
+				if decline, err = declineOf(a); err != nil {
+					return Result{}, err
+				}
+			}
+			if d.Kind == DecisionEffect {
+				// V0.112: a yes whose effect must wait (a merge on pending
+				// checks) is refused, and the ask stays open.
+				if fx := FyrEffects[d.Effect.Action]; e.Allow && fx != nil && fx.Gate != nil {
+					if why := fx.Gate(t, d.Effect.Args); why != "" {
+						return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
+					}
+				}
+			}
+			t.Decisions = append(t.Decisions[:idx:idx], t.Decisions[idx+1:]...)
+			if len(t.Decisions) == 0 {
+				t.Decisions = nil
+			}
+			v.SeenAt = now
+			var res Result
+			switch {
+			case d.Kind == DecisionEffect:
+				// SPEC 5.10: the agent is not waiting; the owner's answer
+				// settles here, or becomes the Fyr effect it approved.
+				req := *d.Effect
+				req.Ask = d.ID // V0.merge-pending-held
+				answerEffect(t, &res, req, e.Allow, decline, now)
+			case d.Kind == DecisionAsk && d.Async:
+				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
+				answered(&res, d, e.Answers, e.Skipped)
+				stageAnswered(t, d, e.Answers) // V0.playbook-moments
+			default:
+				res.Effects = []Effect{e}
+			}
+			return res, nil
+		}})
+
+	// V0.ask-cancel: the owner closes a question card without answering it.
+	// The agent hears it, so it is not left waiting; a run that waits in the
+	// tool call hears a deny.
+	register(&OwnerCommand{Name: "thread.cancelAsk", Label: "Cancel question",
+		Available: func(t *Thread, _ *View, _ time.Time) string {
+			for _, d := range t.Decisions {
+				if d.Kind == DecisionAsk {
+					return ""
+				}
+			}
+			return "No question to cancel"
+		},
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+			id := a.Str("decisionId")
+			idx := -1
+			for i, d := range t.Decisions {
+				if d.ID == id {
+					idx = i
+				}
+			}
+			if idx < 0 {
+				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
+			}
+			d := t.Decisions[idx]
+			if d.Kind != DecisionAsk {
+				return Result{}, fmt.Errorf("%w: %q is not a question; answer it instead", ErrBadArgs, id)
+			}
+			t.Decisions = append(t.Decisions[:idx:idx], t.Decisions[idx+1:]...)
+			if len(t.Decisions) == 0 {
+				t.Decisions = nil
+			}
+			v.SeenAt = now
+			var res Result
+			cancelled(&res, d)
+			if !d.Async { // a run waits in its tool call: withdraw it there
+				res.Effects = []Effect{{Kind: EffectCancel, DecisionID: id}}
+			}
+			return res, nil
+		}})
+}

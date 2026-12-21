@@ -128,3 +128,20 @@ func CheckViewState(s map[string]any) error {
 	}
 	return nil
 }
+
+func init() {
+	register(&OwnerCommand{Name: "thread.setView", Label: "Live view", Fields: map[string]Field{"on": FieldThreadView},
+		// SPEC 0.5 V0.37: the agent's prompt and tools change with the next
+		// process, so the host restarts an idle one.
+		Available: notArchived,
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
+			on, ok := a["on"].(bool)
+			if !ok {
+				return Result{}, fmt.Errorf("%w: on must be true or false", ErrBadArgs)
+			}
+			if !SetView(t, on) { // V0.60: off drops the view's actions
+				return Result{}, nil
+			}
+			return Result{Effects: []Effect{{Kind: EffectRefresh}}}, nil
+		}})
+}

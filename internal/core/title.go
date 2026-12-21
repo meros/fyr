@@ -229,3 +229,43 @@ func CleanTitle(s string) string {
 	}
 	return line
 }
+
+// placeholderChars is the longest first title before the made one
+// (V0.auto-title (6)).
+const placeholderChars = 60
+
+// TitleFrom makes a first title from the first line of a prompt: the line,
+// or its first sentence when the line is long, else the line cut at a word
+// to placeholderChars. It stands until the start title (V0.auto-title).
+func TitleFrom(text string) string {
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(text), "\n", 2)[0])
+	if line == "" {
+		return "Image"
+	}
+	if utf8.RuneCountInString(line) <= placeholderChars {
+		return line
+	}
+	if i := strings.IndexAny(line, ".?!"); i > 0 && i+1 < len(line) && line[i+1] == ' ' {
+		if s := line[:i+1]; utf8.RuneCountInString(s) <= placeholderChars && len(strings.Fields(s)) >= 3 {
+			return strings.TrimSuffix(s, ".")
+		}
+	}
+	r := []rune(line)[:placeholderChars]
+	cut := string(r)
+	if i := strings.LastIndexByte(cut, ' '); i >= placeholderChars/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;:-") + "…"
+}
+
+func init() {
+	register(&OwnerCommand{Name: "thread.rename", Label: "Rename",
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
+			s := strings.TrimSpace(a.Str("title"))
+			if s == "" {
+				return Result{}, fmt.Errorf("%w: empty title", ErrBadArgs)
+			}
+			t.Title, t.TitleBy = s, ByOwner
+			return Result{}, nil
+		}})
+}
