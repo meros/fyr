@@ -97,6 +97,7 @@ try {
 // V0.device-add-origin: fyr device add links on the phone's origin (here Serve's); a step that needs a new device
 // rather than the approved tailnet node opens the same one-time token on loopback.
 const onLoopback = (url) => stackInfo.loopback + new URL(url).pathname + new URL(url).hash;
+const onServe = (url) => stackInfo.serve + new URL(url).pathname + new URL(url).hash;
 const owner = (method, path, body) =>
   new Promise((resolve, reject) => {
     const req = http.request({ socketPath: stackInfo.ownerSock, path, method, headers: { "Content-Type": "application/json" } }, (res) => {
@@ -234,13 +235,17 @@ try {
     // A QR link: `fyr device add` over the owner socket; the link signs a fresh browser in, once.
     const added = await owner("POST", "/device/add", { name: `${size.name} QR` });
     check(added.status === 200 && /\/auth\/once#/.test(added.body.url) && /^<svg/.test(added.body.svg), `${size.name}: fyr device add gives a link and a QR image`);
+    // V0.device-add-origin: the link is on Serve's public name, which a phone reaches; this Chrome has no DNS for it, so
+    // it opens the same path on the Serve stand-in in front of serve.sock.
+    check(new URL(added.body.url).host === stackInfo.public && added.body.reachable === true, `${size.name}: fyr device add links on Serve's origin`);
+    const viaServe = onServe(added.body.url);
     const q = await newTab(size);
-    await q.navigate(added.body.url);
+    await q.navigate(viaServe);
     await q.waitFor(app, `${size.name}: the app to draw after a one-time link`);
-    check((await q.cookies(added.body.url)).some((c) => c.name === "fyr_session" && c.httpOnly), `${size.name}: the link minted an HttpOnly session`);
+    check((await q.cookies(stackInfo.serve)).some((c) => c.name === "fyr_session" && c.httpOnly), `${size.name}: the link minted an HttpOnly session`);
     await q.close();
     const again = await newTab(size);
-    await again.navigate(added.body.url);
+    await again.navigate(viaServe);
     await again.waitFor(`/no longer works/.test(document.body.innerText)`, `${size.name}: a used link says so`);
     await again.close();
   }));
