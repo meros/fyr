@@ -242,6 +242,13 @@ try {
     await again.close();
   }));
 
+  // FYR_AUTH_SHOTS=<dir> keeps a picture of each step, for a PR's before/after.
+  const shot = async (tab, name) => {
+    if (!process.env.FYR_AUTH_SHOTS) return;
+    await sleep(300); // the overlay's motion
+    const r = await tab.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(process.env.FYR_AUTH_SHOTS, `${name}.png`), Buffer.from(r.result.data, "base64"));
+  };
   // Phase 2 (devices the install has not seen): desktop and phone run concurrently, each matching its own tablet's code.
   await Promise.all(sizes.map(async (size, si) => {
     const settingsUrl = (base) => (size.mobile ? `${base}/?settings=devices` : `${base}/?dialog=settings&page=devices`);
@@ -282,6 +289,7 @@ try {
     await s2.waitFor(rowButton("Set up passkey"), `${size.name}: this computer's row to offer Set up passkey (fyr open's session)`);
     await s2.evaluate(`${rowButton("Set up passkey")}.click()`);
     await s2.waitFor(rowButton("Confirm with passkey"), `${size.name}: Set up passkey to make a passkey the front takes`);
+    await shot(s2, `${size.name}-stepup-row`);
     const confirmed = () => s2.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => !!j.lock?.confirmed)`);
     check((await confirmed()) === false, `${size.name}: setting up a passkey confirms nothing by itself`);
     const myWait = `[...document.querySelectorAll('.dev.wait')].find((d) => d.textContent.includes(${JSON.stringify(wCode)}))`;
@@ -341,13 +349,6 @@ try {
   // Phase 3 (V0.passkey-unlock, decision 0042 4): a read-only device sets up a passkey and unlocks writes for 5 minutes,
   // in real Chrome with a virtual platform authenticator, so the front checks the bytes a browser really sends. WebAuthn
   // needs a name, not an IP: the page is on localhost, which Chrome treats as secure.
-  // FYR_AUTH_SHOTS=<dir> keeps a picture of each step, for a PR's before/after.
-  const shot = async (tab, name) => {
-    if (!process.env.FYR_AUTH_SHOTS) return;
-    await sleep(300); // the overlay's motion
-    const r = await tab.send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(join(process.env.FYR_AUTH_SHOTS, `${name}.png`), Buffer.from(r.result.data, "base64"));
-  };
   await Promise.all(sizes.map(async (size) => {
     const link = await owner("POST", "/device/add", { name: `${size.name} passkey` });
     const u = new URL(link.body.url);
