@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/launchenv"
@@ -411,48 +412,9 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	if l.Dir == "" {
 		l.Dir = os.TempDir()
 	}
-	deny := cli.Handlers{Permission: func(cli.PermissionRequest) cli.PermissionReply {
-		return cli.Deny("Tools are disabled for this call.")
-	}}
-	sess, err := a.start(l, deny, system)
+	sess, err := a.start(l, clikit.DenyTools, system)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		sess.Kill()
-		<-sess.Done()
-	}()
-	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
-		if ctx.Err() != nil {
-			return "", fmt.Errorf("no answer in time")
-		}
-		return "", fmt.Errorf("pi: %v", err)
-	}
-	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": prompt}}, "print"); err != nil {
-		return "", fmt.Errorf("pi: %v", err)
-	}
-	for {
-		select {
-		case b, ok := <-sess.Events():
-			if !ok {
-				if serr := sess.Err(); serr != nil {
-					return "", fmt.Errorf("pi: %s", cli.ErrText(serr.Error(), "unknown error"))
-				}
-				return "", fmt.Errorf("pi: ended without a response")
-			}
-			for _, ev := range b.Events {
-				if e, ok := ev.(cli.TurnEnded); ok {
-					if onResult != nil {
-						onResult(e) // V0.usage-jobs
-					}
-					if e.IsError {
-						return "", fmt.Errorf("pi: %s", cli.ErrText(e.Text, "unknown error"))
-					}
-					return strings.TrimSpace(e.Text), nil
-				}
-			}
-		case <-ctx.Done():
-			return "", fmt.Errorf("no answer in time")
-		}
-	}
+	return clikit.PrintVia(ctx, sess, prompt, clikit.PrintOpts{Name: "pi", OnResult: onResult})
 }

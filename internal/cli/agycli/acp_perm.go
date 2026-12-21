@@ -52,31 +52,27 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 
 	allowID, denyID := pickPermissionOptions(options)
 
-	// 1. Fyr's check before the call (merge gate, sudo gate, heavy-job slots).
-	if mappedName == "Bash" && c.h.BeforeTool != nil {
-		if v := c.h.BeforeTool(cli.ToolCheck{Tool: mappedName, Input: mappedArgs, ToolUseID: callID}); v.Deny != "" {
-			c.replyPermission(rawID, idKey, denyID)
-			return
-		}
+	// The shared gate (clikit.ToolGate): Fyr's Bash check (merge gate, sudo
+	// gate, heavy-job slots), the disabled CLI timers (schedule), Fyr's own
+	// MCP tools allowed. agy enforces the permission mode itself
+	// (session/set_mode), so what it asks about goes to the owner. An ACP
+	// reply carries neither the deny reason nor the check's note.
+	gate := clikit.ToolGate{
+		Check:     []string{"Bash"},
+		Blocked:   func(string) bool { return isTimerBlocked(rawName, c.spec.DisallowedTools) },
+		Allowed:   c.spec.AllowedTools,
+		ModeByCLI: true,
 	}
-
-	// 2. Enforce disabled CLI timers (schedule) when Fyr's watch tool is active.
-	if isTimerBlocked(rawName, c.spec.DisallowedTools) {
+	switch d, _, _ := gate.Decide(c.h, cli.ToolCheck{Tool: mappedName, Input: mappedArgs, ToolUseID: callID}); d {
+	case clikit.GateDeny:
 		c.replyPermission(rawID, idKey, denyID)
 		return
-	}
-
-	// 3. Auto-allow Fyr's own MCP tools (e.g. mcp__fyr__*).
-	if matchesToolPattern(mappedName, c.spec.AllowedTools) {
+	case clikit.GateAllow:
 		c.replyPermission(rawID, idKey, allowID)
 		return
 	}
 
-	// 4. Ask the owner through Fyr's Permission handler (blocks until answered).
-	if c.h.Permission == nil {
-		c.replyPermission(rawID, idKey, allowID)
-		return
-	}
+	// Ask the owner through Fyr's Permission handler (blocks until answered).
 	c.mu.Lock()
 	if c.exited || clikit.IsClosed(c.readDone) {
 		c.mu.Unlock()

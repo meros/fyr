@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/quota"
@@ -325,67 +326,11 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	if l.Dir == "" {
 		l.Dir = os.TempDir()
 	}
-	denyAll := cli.Handlers{
-		Permission: func(cli.PermissionRequest) cli.PermissionReply {
-			return cli.Deny("Tools are disabled for this call.")
-		},
-	}
-	sess, err := a.Start(l, denyAll)
+	sess, err := a.Start(l, clikit.DenyTools)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		sess.Kill()
-		<-sess.Done()
-	}()
-	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
-		if ctx.Err() != nil {
-			return "", fmt.Errorf("no answer in time")
-		}
-		return "", fmt.Errorf("agy: %v", err)
-	}
-	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": prompt}}, "print"); err != nil {
-		return "", fmt.Errorf("agy: %v", err)
-	}
-	var lastText string
-	for {
-		select {
-		case b, ok := <-sess.Events():
-			if !ok {
-				if ctx.Err() != nil {
-					return "", fmt.Errorf("no answer in time")
-				}
-				if lastText != "" {
-					return strings.TrimSpace(lastText), nil
-				}
-				if serr := sess.Err(); serr != nil {
-					return "", fmt.Errorf("agy: %s", cli.ErrText(serr.Error(), "unknown error"))
-				}
-				return "", fmt.Errorf("agy: ended without a response")
-			}
-			for _, ev := range b.Events {
-				switch e := ev.(type) {
-				case cli.Message:
-					if e.Role == cli.Assistant {
-						lastText += e.PlainText()
-					}
-				case cli.TurnEnded:
-					if onResult != nil {
-						onResult(e) // V0.usage-jobs
-					}
-					if e.IsError {
-						return "", fmt.Errorf("agy: %s", cli.ErrText(e.Text, "unknown error"))
-					}
-					if e.Text != "" {
-						return strings.TrimSpace(e.Text), nil
-					}
-					return strings.TrimSpace(lastText), nil
-				}
-			}
-		case <-ctx.Done():
-			return "", fmt.Errorf("no answer in time")
-		}
-	}
+	return clikit.PrintVia(ctx, sess, prompt, clikit.PrintOpts{Name: "agy", OnResult: onResult, AssistantText: true})
 }
 
 func (Adapter) SessionsDir(a cli.Auth) string { return SessionsDir(a) }
