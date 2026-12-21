@@ -159,7 +159,7 @@ func TestLinkHandler(t *testing.T) {
 		"no Fyr-Actor":                  {fakeGate{member: true}, "GET", "/api/profiles", nil, 401},
 		"a revoked device":              {fakeGate{member: true, revoked: map[string]bool{"dev_x": true}}, "GET", "/api/profiles", good, 401},
 		"an install reads when off":     {fakeGate{member: true, noDrive: true}, "GET", "/api/profiles", good, 200},
-		"an install drives when off":    {fakeGate{member: true, noDrive: true}, "POST", "/api/command", good, 403},
+		"an install drives when off":    {fakeGate{member: true, noDrive: true}, "POST", "/api/search", good, 403}, // a command by its kind: TestTheDriveSwitchGoesByClass
 		"an install drives when on":     {fakeGate{member: true}, "POST", "/api/command", good, 400},
 		"/mcp is not served":            {fakeGate{member: true}, "GET", "/mcp", good, 404},
 		"a revoked device is not asked": {fakeGate{member: true, revoked: map[string]bool{"other": true}}, "GET", "/api/profiles", good, 200},

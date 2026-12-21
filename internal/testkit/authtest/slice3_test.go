@@ -348,6 +348,18 @@ func TestTheDriveSwitch(t *testing.T) {
 	if st, _ := peerDo(t, a, b, "GET", "/api/profiles", actor, nil); st != 200 {
 		t.Errorf("a reads b after the switch: %d", st)
 	}
+	// 0042 Amendment 1 (5): by the class of the call, not its method. A read
+	// mark is the owner's view: it reaches the host (no such thread there).
+	// A search runs a model: refused.
+	if st, body := peerDo(t, a, b, "POST", "/api/command", actor, strings.NewReader(`{"commandId":"d2","action":"thread.markSeen","threadId":"t_none"}`)); st == 403 {
+		t.Errorf("a marks read on b after the switch: %d %s", st, body)
+	}
+	if st, body := peerDo(t, a, b, "POST", "/api/board/visit", actor, strings.NewReader(`{}`)); st != 200 {
+		t.Errorf("a's visit of the board on b after the switch: %d %s", st, body)
+	}
+	if st, body := peerDo(t, a, b, "POST", "/api/search", actor, strings.NewReader(`{"q":"x"}`)); st != 403 {
+		t.Errorf("a searches b after the switch: %d %s", st, body)
+	}
 	if out, _ := b.Fyrd.Fyr("host", "list"); !strings.Contains(out, "may not drive this host") {
 		t.Errorf("fyr host list: %s", out)
 	}
