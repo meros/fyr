@@ -139,13 +139,31 @@ func TestGitEnd(t *testing.T) {
 	if gone, merged, _ := g.End(work, "spike", "", spike); !gone || merged {
 		t.Fatalf("deleted without a merge: gone %v merged %v", gone, merged)
 	}
-	// #51, V0.76 (1): a branch behind its base is not merged into it, though its head is an ancestor of it.
+	// #51, V0.76 (1): a branch behind its base is not merged into it, though its head is an ancestor of it:
+	// Fyr saw no commit of its own on it (lastHead "").
 	lag := git(work, "rev-parse", "--short", "HEAD")
 	git(work, "branch", "-q", "lag", lag)
 	git(work, "commit", "-q", "--allow-empty", "-m", "base moves on")
 	git(work, "push", "-q", "origin", "main")
-	if gone, merged, _ := g.End(work, "lag", "origin/main", lag); gone || merged {
+	if gone, merged, _ := g.End(work, "lag", "origin/main", ""); gone || merged {
 		t.Fatalf("behind the base: gone %v merged %v", gone, merged)
+	}
+	// V0.local-merge-landed (1): a branch merged into the base without a PR and left in place is merged: the head
+	// Fyr saw ahead of the base is on it, and the branch has nothing of its own beside it.
+	git(work, "checkout", "-q", "-b", "local")
+	git(work, "commit", "-q", "--allow-empty", "-m", "local work")
+	local := git(work, "rev-parse", "--short", "HEAD")
+	git(work, "checkout", "-q", "main")
+	git(work, "merge", "-q", "--no-ff", "-m", "merge local", "local")
+	git(work, "push", "-q", "origin", "main")
+	if gone, merged, _ := g.End(work, "local", "origin/main", local); gone || !merged {
+		t.Fatalf("merged locally and pushed, branch kept: gone %v merged %v", gone, merged)
+	}
+	// A commit after the merge is work of its own that is not on the base.
+	git(work, "checkout", "-q", "local")
+	git(work, "commit", "-q", "--allow-empty", "-m", "more")
+	if gone, merged, _ := g.End(work, "local", "origin/main", local); gone || merged {
+		t.Fatalf("new work after the merge: gone %v merged %v", gone, merged)
 	}
 	if _, _, known := g.End(dir, "feat", "", head); known {
 		t.Fatal("a folder that is not a checkout is known")

@@ -345,7 +345,7 @@ func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
 // agent manager) and of each workspace of its in-flight changes. A folder
 // that is not a checkout yields nothing.
 func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
-	type check struct{ id, path, branch, base, head string }
+	type check struct{ id, path, alt, branch, base, head string }
 	e.mu.Lock()
 	t := e.threads[threadID]
 	if t == nil {
@@ -367,7 +367,20 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 			continue
 		}
 		k := check{id: rec.ID, path: rec.Workspace.Path, branch: rec.Branch, base: rec.Workspace.Base}
-		k.head = core.RecordHead(rec)
+		// V0.local-merge-landed (1): the head Fyr saw ahead of the base, not
+		// the checkout's head: a branch never ahead has nothing to merge.
+		if n := len(rec.Revisions); n > 0 {
+			k.head = rec.Revisions[n-1].ID
+		}
+		// V0.local-merge-landed (3): Fyr removes a worktree once it is
+		// pushed; its branch stays in the repo, so the thread's folder, a
+		// checkout of the same repo, can still read it.
+		if folder != nil && folder.Repo != "" && folder.Repo == core.RecordRepo(rec) {
+			k.alt = folder.Path
+			if k.alt == "" {
+				k.alt = cwd
+			}
+		}
 		checks = append(checks, k)
 		merged[rec.ID] = e.prMerged(rec)
 	}
@@ -380,6 +393,9 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 	}
 	for _, k := range checks {
 		gone, isMerged, known := git.End(k.path, k.branch, k.base, k.head)
+		if !known && k.alt != "" && k.alt != k.path {
+			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head)
+		}
 		if !known {
 			continue
 		}
