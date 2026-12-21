@@ -177,7 +177,7 @@ func TestGuardTidyFrozeJobLogsLikeUndeclaredWork(t *testing.T) {
 			line = l
 		}
 	}
-	for _, want := range []string{"freeze=1/1", "episode_age=0s", `cmd="unknown command"`, "cores=", "headroom=2%", "running=2", "frozen_now=1"} {
+	for _, want := range []string{"freeze=1/3", "episode_age=0s", `cmd="unknown command"`, "cores=", "headroom=2%", "running=2", "frozen_now=1"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("missing %q in %q", want, line)
 		}
