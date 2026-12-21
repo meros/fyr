@@ -1,0 +1,29 @@
+locks= ssh= prompt=0 lc=C | -C $ROOT/work check-ref-format --branch feat/a
+locks= ssh= prompt=0 lc=C | -C $ROOT/work rev-parse --path-format=absolute --git-common-dir
+locks= ssh= prompt=0 lc=C | -C $ROOT/work remote get-url origin
+locks= ssh= prompt=0 lc=C | -C $ROOT/work worktree list --porcelain
+locks= ssh= prompt=0 lc=C | -C $ROOT/work rev-parse --verify --quiet refs/heads/feat/a
+locks= ssh= prompt=0 lc=C | -C $ROOT/work remote get-url origin
+locks= ssh= prompt=0 lc=C | -C $ROOT/work fetch --quiet origin
+locks= ssh= prompt=0 lc=C | -C $ROOT/work symbolic-ref --short refs/remotes/origin/HEAD
+locks= ssh= prompt=0 lc=C | -C $ROOT/work worktree add --no-track -b feat/a $ROOT/work/.claude/worktrees/feat-a origin/main
+locks= ssh= prompt=0 lc=C | -C $ROOT/work check-ref-format --branch old
+locks= ssh= prompt=0 lc=C | -C $ROOT/work rev-parse --path-format=absolute --git-common-dir
+locks= ssh= prompt=0 lc=C | -C $ROOT/work remote get-url origin
+locks= ssh= prompt=0 lc=C | -C $ROOT/work worktree list --porcelain
+locks= ssh= prompt=0 lc=C | -C $ROOT/work rev-parse --verify --quiet refs/heads/old
+locks= ssh= prompt=0 lc=C | -C $ROOT/work worktree add $ROOT/work/.claude/worktrees/old old
+locks= ssh= prompt=0 lc=C | -C $ROOT/work check-ref-format --branch feat/a
+locks= ssh= prompt=0 lc=C | -C $ROOT/work rev-parse --path-format=absolute --git-common-dir
+locks= ssh= prompt=0 lc=C | -C $ROOT/work remote get-url origin
+locks= ssh= prompt=0 lc=C | -C $ROOT/work worktree list --porcelain
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off branch --show-current
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --show-toplevel
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off remote get-url origin
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --short HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref --short refs/remotes/origin/HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off merge-base origin/HEAD HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count <base>..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --short origin/HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count @{upstream}..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT/work/.claude/worktrees/feat-a --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off status --porcelain

@@ -16,23 +16,23 @@ func sweepRepo(t *testing.T) (root, origin, repo string, wt func(name string) st
 		t.Fatal(err)
 	}
 	origin, repo = filepath.Join(root, "origin.git"), filepath.Join(root, "repo")
-	git(t, root, "init", "-q", "--bare", "-b", "main", origin)
-	git(t, root, "init", "-q", "-b", "main", repo)
+	runGit(t, root, "init", "-q", "--bare", "-b", "main", origin)
+	runGit(t, root, "init", "-q", "-b", "main", repo)
 	write(t, filepath.Join(repo, ".gitignore"), ".env\nnode_modules/\n")
 	write(t, filepath.Join(repo, "f"), "1")
-	git(t, repo, "add", ".")
-	git(t, repo, "commit", "-qm", "1")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "origin", "main")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-qm", "1")
+	runGit(t, repo, "remote", "add", "origin", origin)
+	runGit(t, repo, "push", "-q", "origin", "main")
 	wt = func(name string) string {
 		p := filepath.Join(repo, ".claude", "worktrees", name)
-		git(t, repo, "worktree", "add", "-q", p, "-b", name, "origin/main")
+		runGit(t, repo, "worktree", "add", "-q", p, "-b", name, "origin/main")
 		return p
 	}
 	commit = func(dir, file string) {
 		write(t, filepath.Join(dir, file), file)
-		git(t, dir, "add", file)
-		git(t, dir, "commit", "-qm", file)
+		runGit(t, dir, "add", file)
+		runGit(t, dir, "commit", "-qm", file)
 	}
 	return
 }
@@ -49,22 +49,22 @@ func TestWorktreeSweepRemovesOnlyIdleCleanKeptWorktreesAndPinsThem(t *testing.T)
 	dirty, ahead, env, locked, busy, fresh, awake := wt("dirty"), wt("ahead"), wt("env"), wt("locked"), wt("busy"), wt("fresh"), wt("awake")
 	for _, p := range []string{pushed, build, env, locked, busy, fresh, awake} {
 		commit(p, filepath.Base(p))
-		git(t, p, "push", "-q", "origin", filepath.Base(p))
+		runGit(t, p, "push", "-q", "origin", filepath.Base(p))
 	}
 	// merged: the branch went from the remote (or history was rewritten);
 	// its commit is the head of a GitHub PR.
 	commit(merged, "merged")
-	git(t, merged, "push", "-q", "origin", "HEAD:refs/pull/7/head")
-	mergedHead := git(t, merged, "rev-parse", "HEAD")
+	runGit(t, merged, "push", "-q", "origin", "HEAD:refs/pull/7/head")
+	mergedHead := runGit(t, merged, "rev-parse", "HEAD")
 	write(t, filepath.Join(dirty, "f"), "changed")
 	commit(ahead, "ahead")
 	write(t, filepath.Join(build, "node_modules", "x", "index.js"), "x")
 	write(t, filepath.Join(env, ".env"), "SECRET=1")
-	git(t, repo, "worktree", "lock", locked)
+	runGit(t, repo, "worktree", "lock", locked)
 
 	now := time.Now().Add(48 * time.Hour)
 	// fresh: its HEAD moved an hour before "now".
-	gd := git(t, fresh, "rev-parse", "--path-format=absolute", "--git-dir")
+	gd := runGit(t, fresh, "rev-parse", "--path-format=absolute", "--git-dir")
 	for _, f := range []string{gd, filepath.Join(gd, "HEAD"), filepath.Join(gd, "logs", "HEAD")} {
 		os.Chtimes(f, now.Add(-time.Hour), now.Add(-time.Hour))
 	}
@@ -102,11 +102,11 @@ func TestWorktreeSweepRemovesOnlyIdleCleanKeptWorktreesAndPinsThem(t *testing.T)
 		t.Fatal("an awake thread's worktree is listed or removed")
 	}
 	// Pinned, branches kept, the owner's thread told.
-	if h := git(t, repo, "rev-parse", "refs/fyr/worktrees/merged-"+mergedHead[:7]); h != mergedHead {
+	if h := runGit(t, repo, "rev-parse", "refs/fyr/worktrees/merged-"+mergedHead[:7]); h != mergedHead {
 		t.Fatalf("pin %s, want %s", h, mergedHead)
 	}
 	for _, b := range []string{"pushed", "merged", "build"} {
-		git(t, repo, "rev-parse", "--verify", "refs/heads/"+b)
+		runGit(t, repo, "rev-parse", "--verify", "refs/heads/"+b)
 	}
 	if len(lines) != 1 || !strings.HasPrefix(lines[0], "t_old: Fyr removed the worktree "+pushed) {
 		t.Fatalf("lines %q", lines)
@@ -119,9 +119,9 @@ func TestWorktreeSweepRestoreMakesARemovedWorktreeAgain(t *testing.T) {
 	onBranch, detached := wt("on-branch"), wt("detached")
 	for _, p := range []string{onBranch, detached} {
 		commit(p, filepath.Base(p))
-		git(t, p, "push", "-q", "origin", filepath.Base(p))
+		runGit(t, p, "push", "-q", "origin", filepath.Base(p))
 	}
-	head := git(t, detached, "rev-parse", "HEAD")
+	head := runGit(t, detached, "rev-parse", "HEAD")
 	tp := &Temps{Dir: t.TempDir(), Now: func() time.Time { return time.Now().Add(48 * time.Hour) }, Auto: true, NoFetch: true, KV: &memKV{},
 		Threads: func() []TempThread { return []TempThread{{ID: "t", Cwd: repo, Asleep: true}} },
 		Cwds:    func() []string { return nil }}
@@ -129,18 +129,18 @@ func TestWorktreeSweepRestoreMakesARemovedWorktreeAgain(t *testing.T) {
 	if exists(onBranch) || exists(detached) {
 		t.Fatal("not removed")
 	}
-	git(t, repo, "branch", "-D", "detached") // its branch went meanwhile: back at the pin
+	runGit(t, repo, "branch", "-D", "detached") // its branch went meanwhile: back at the pin
 
 	if ok, err := tp.Restore(filepath.Join(onBranch, "sub")); !ok || err != nil {
 		t.Fatalf("restore: %v %v", ok, err)
 	}
-	if b := git(t, onBranch, "branch", "--show-current"); b != "on-branch" {
+	if b := runGit(t, onBranch, "branch", "--show-current"); b != "on-branch" {
 		t.Fatalf("on branch %q", b)
 	}
 	if ok, err := tp.Restore(detached); !ok || err != nil {
 		t.Fatalf("restore detached: %v %v", ok, err)
 	}
-	if h := git(t, detached, "rev-parse", "HEAD"); h != head {
+	if h := runGit(t, detached, "rev-parse", "HEAD"); h != head {
 		t.Fatalf("detached at %s, want %s", h, head)
 	}
 	if ok, _ := tp.Restore(onBranch); ok {
@@ -156,7 +156,7 @@ func TestWorktreeSweepWithoutAutoOrCwdsRemovesNothing(t *testing.T) {
 	_, _, repo, wt, commit := sweepRepo(t)
 	p := wt("pushed")
 	commit(p, "x")
-	git(t, p, "push", "-q", "origin", "pushed")
+	runGit(t, p, "push", "-q", "origin", "pushed")
 	now := func() time.Time { return time.Now().Add(48 * time.Hour) }
 	threads := func() []TempThread { return []TempThread{{ID: "t", Cwd: repo, Asleep: true}} }
 	for _, tp := range []*Temps{
@@ -184,7 +184,7 @@ func TestWorktreeSweepRemovesFyrsWorktreeOfAnEndedChange(t *testing.T) {
 	landed, recent, dirty, shared, busy, open := wt("landed"), wt("recent"), wt("dirty"), wt("shared"), wt("busy"), wt("open")
 	for _, p := range []string{landed, recent, dirty, shared, busy, open} {
 		commit(p, filepath.Base(p))
-		git(t, p, "push", "-q", "origin", filepath.Base(p))
+		runGit(t, p, "push", "-q", "origin", filepath.Base(p))
 	}
 	write(t, filepath.Join(dirty, "f"), "changed")
 	now := time.Now().Add(3 * time.Hour) // every HEAD moved 3 h ago
@@ -240,25 +240,25 @@ func localSweepRepo(t *testing.T) (root, repo string, wt func(name string) strin
 		t.Fatal(err)
 	}
 	repo = filepath.Join(root, "acme")
-	git(t, root, "init", "-q", "-b", "main", repo)
+	runGit(t, root, "init", "-q", "-b", "main", repo)
 	write(t, filepath.Join(repo, ".gitignore"), ".env\nnode_modules/\ntarget/\n")
 	write(t, filepath.Join(repo, "f"), "1")
-	git(t, repo, "add", ".")
-	git(t, repo, "commit", "-qm", "1")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-qm", "1")
 	wt = func(name string) string {
 		p := filepath.Join(repo, ".claude", "worktrees", name)
-		git(t, repo, "worktree", "add", "-q", p, "-b", name, "main")
+		runGit(t, repo, "worktree", "add", "-q", p, "-b", name, "main")
 		return p
 	}
 	wtDetached = func(name string) string {
 		p := filepath.Join(repo, ".claude", "worktrees", name)
-		git(t, repo, "worktree", "add", "-q", "--detach", p, "main")
+		runGit(t, repo, "worktree", "add", "-q", "--detach", p, "main")
 		return p
 	}
 	commit = func(dir, file string) {
 		write(t, filepath.Join(dir, file), file)
-		git(t, dir, "add", file)
-		git(t, dir, "commit", "-qm", file)
+		runGit(t, dir, "add", file)
+		runGit(t, dir, "commit", "-qm", file)
 	}
 	return
 }
@@ -277,8 +277,8 @@ func TestLocalWorktreeSweepRemovesIdleCleanWorktreesAndPinsThem(t *testing.T) {
 	commit(ended, "ended")
 	write(t, filepath.Join(build, "target", "debug", "app"), "bin")
 	write(t, filepath.Join(build, "node_modules", "x", "index.js"), "x")
-	detachedHead := git(t, detached, "rev-parse", "HEAD")
-	branchedHead := git(t, branched, "rev-parse", "HEAD")
+	detachedHead := runGit(t, detached, "rev-parse", "HEAD")
+	branchedHead := runGit(t, branched, "rev-parse", "HEAD")
 
 	now := time.Now().Add(48 * time.Hour)
 	var lines []string
@@ -302,14 +302,14 @@ func TestLocalWorktreeSweepRemovesIdleCleanWorktreesAndPinsThem(t *testing.T) {
 		}
 	}
 	// Pinned and local branches kept.
-	if h := git(t, repo, "rev-parse", "refs/fyr/worktrees/feat-"+branchedHead[:7]); h != branchedHead {
+	if h := runGit(t, repo, "rev-parse", "refs/fyr/worktrees/feat-"+branchedHead[:7]); h != branchedHead {
 		t.Fatalf("branched pin %s, want %s", h, branchedHead)
 	}
-	if h := git(t, repo, "rev-parse", "refs/fyr/worktrees/det-"+detachedHead[:7]); h != detachedHead {
+	if h := runGit(t, repo, "rev-parse", "refs/fyr/worktrees/det-"+detachedHead[:7]); h != detachedHead {
 		t.Fatalf("detached pin %s, want %s", h, detachedHead)
 	}
 	for _, b := range []string{"feat", "build", "ended"} {
-		git(t, repo, "rev-parse", "--verify", "refs/heads/"+b)
+		runGit(t, repo, "rev-parse", "--verify", "refs/heads/"+b)
 	}
 	// Thread lines never claim commits are on a remote.
 	var sawBranch, sawDetached bool
@@ -342,10 +342,10 @@ func TestLocalWorktreeSweepKeepsUnsafeAndFreshWorktrees(t *testing.T) {
 	write(t, filepath.Join(dirty, "f"), "changed")
 	write(t, filepath.Join(untracked, "new.txt"), "new")
 	write(t, filepath.Join(env, ".env"), "SECRET=1")
-	git(t, repo, "worktree", "lock", locked)
+	runGit(t, repo, "worktree", "lock", locked)
 
 	now := time.Now().Add(48 * time.Hour)
-	gd := git(t, fresh, "rev-parse", "--path-format=absolute", "--git-dir")
+	gd := runGit(t, fresh, "rev-parse", "--path-format=absolute", "--git-dir")
 	for _, f := range []string{gd, filepath.Join(gd, "HEAD"), filepath.Join(gd, "logs", "HEAD")} {
 		os.Chtimes(f, now.Add(-time.Hour), now.Add(-time.Hour))
 	}
@@ -392,7 +392,7 @@ func TestLocalWorktreeSweepRestoreMakesRemovedWorktreeAgain(t *testing.T) {
 	onBranch, detached := wt("on-branch"), wtDetached("detached")
 	commit(onBranch, "b")
 	commit(detached, "d")
-	detachedHead := git(t, detached, "rev-parse", "HEAD")
+	detachedHead := runGit(t, detached, "rev-parse", "HEAD")
 
 	tp := &Temps{
 		Dir: t.TempDir(), Now: func() time.Time { return time.Now().Add(48 * time.Hour) }, Auto: true, NoFetch: true, KV: &memKV{},
@@ -407,13 +407,13 @@ func TestLocalWorktreeSweepRestoreMakesRemovedWorktreeAgain(t *testing.T) {
 	if ok, err := tp.Restore(filepath.Join(onBranch, "sub")); !ok || err != nil {
 		t.Fatalf("restore onBranch: %v %v", ok, err)
 	}
-	if b := git(t, onBranch, "branch", "--show-current"); b != "on-branch" {
+	if b := runGit(t, onBranch, "branch", "--show-current"); b != "on-branch" {
 		t.Fatalf("on branch %q, want on-branch", b)
 	}
 	if ok, err := tp.Restore(detached); !ok || err != nil {
 		t.Fatalf("restore detached: %v %v", ok, err)
 	}
-	if h := git(t, detached, "rev-parse", "HEAD"); h != detachedHead {
+	if h := runGit(t, detached, "rev-parse", "HEAD"); h != detachedHead {
 		t.Fatalf("detached at %s, want %s", h, detachedHead)
 	}
 }

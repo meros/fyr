@@ -1,4 +1,4 @@
-package gitdiff
+package git
 
 import (
 	"context"

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/meros/fyr/internal/gitdiff"
+	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/proc"
 )
 
@@ -63,13 +63,13 @@ func zoneLabelIn(t time.Time, loc *time.Location) string {
 
 // gitRemotes reports whether dir is in a git repository, and whether one
 // of its remotes is on github.com.
-func gitRemotes(dir string) (git, github bool) {
+func gitRemotes(dir string) (inGit, github bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if _, err := gitdiff.Output(ctx, dir, "rev-parse", "--git-dir"); err != nil {
+	if _, err := git.Output(ctx, dir, "rev-parse", "--git-dir"); err != nil {
 		return false, false
 	}
-	out, _ := gitdiff.Output(ctx, dir, "remote", "-v")
+	out, _ := git.Output(ctx, dir, "remote", "-v")
 	for _, l := range strings.Split(out, "\n") {
 		if f := strings.Fields(l); len(f) >= 2 && strings.HasPrefix(gitwt.NormalizeRemote(f[1]), "github.com/") {
 			return true, true

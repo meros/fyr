@@ -1,0 +1,12 @@
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo rev-parse --path-format=absolute --git-common-dir
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo worktree list --porcelain
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo remote get-url origin
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo fetch -q --no-tags --no-write-fetch-head origin +refs/pull/*/head:refs/fyr/pull/*
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.claude/worktrees/pushed status --porcelain --ignored=matching
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.claude/worktrees/pushed remote
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.claude/worktrees/pushed for-each-ref --count=1 --contains HEAD --format=%(refname) refs/remotes/ refs/fyr/pull/
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.claude/worktrees/pushed rev-parse --path-format=absolute --git-dir
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.claude/worktrees/pushed update-ref -m fyr: worktree removed refs/fyr/worktrees/pushed-<short> HEAD
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.claude/worktrees/pushed worktree remove $ROOT/repo/.claude/worktrees/pushed
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.git rev-parse --verify -q refs/heads/pushed
+locks=0 ssh=batch prompt=0 lc=C | -C $ROOT/repo/.git worktree add -q $ROOT/repo/.claude/worktrees/pushed pushed

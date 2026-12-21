@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/proc"
 	"io"
 	"net/http"
@@ -189,10 +190,10 @@ func (c *Checker) run(ctx context.Context, name string, args ...string) (string,
 	}
 	// V0.review-hangs (7): a timeout kills what the command started too
 	// (gh repo clone's git, tailscale's helpers), and a git call gets the
-	// environment every Fyr git call shares (proc.GitEnv).
+	// environment every Fyr git call shares (git.Env).
 	cmd := proc.Command(ctx, name, args...)
 	if name == "git" {
-		cmd.Env = proc.GitEnv(proc.GitOpts{})
+		cmd.Env = git.Env(git.Opts{})
 	}
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
@@ -478,7 +479,7 @@ func (c *Checker) discoverRepos(ctx context.Context) []Repo {
 	}
 	for i := range repos {
 		if repos[i].Remote == "" {
-			argv := proc.GitArgv(repos[i].Path, "remote", "get-url", "origin")
+			argv := git.Argv(repos[i].Path, "remote", "get-url", "origin")
 			if out, _, err := c.run(ctx, argv[0], argv[1:]...); err == nil {
 				rem := strings.TrimSpace(out)
 				repos[i].Remote = rem

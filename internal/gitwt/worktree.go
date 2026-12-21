@@ -5,7 +5,6 @@ package gitwt
 // working tree.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -19,7 +18,7 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/fsutil"
-	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/git"
 )
 
 // WorktreeDir is where Fyr puts the worktrees it makes, under the main
@@ -57,11 +56,11 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	if branch == "" {
 		return core.Workspace{}, errors.New("a worktree needs a branch")
 	}
-	git := func(dir string, args ...string) (string, error) { return runGit(ctx, dir, args...) }
-	if _, err := git(r.Dir, "check-ref-format", "--branch", branch); err != nil {
+	run := func(dir string, args ...string) (string, error) { return runGit(ctx, dir, args...) }
+	if _, err := run(r.Dir, "check-ref-format", "--branch", branch); err != nil {
 		return core.Workspace{}, fmt.Errorf("%q is not a valid branch name", branch)
 	}
-	common, err := git(r.Dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := run(r.Dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return core.Workspace{}, fmt.Errorf("%s is not in a git repo; pass repo: the folder of the repo this change is in", r.Dir)
 	}
@@ -70,7 +69,7 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	}
 	main := filepath.Dir(common)
 	ws := core.Workspace{Repo: main, Branch: branch}
-	if u, err := git(main, "remote", "get-url", "origin"); err == nil && u != "" {
+	if u, err := run(main, "remote", "get-url", "origin"); err == nil && u != "" {
 		ws.Repo = NormalizeRemote(u)
 	}
 	if path := checkedOut(ctx, main, branch); path != "" {
@@ -84,8 +83,8 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	if err := exclude(common); err != nil { // only keeps git status clean; not worth failing the worktree
 		log.Printf("gitwt: %s not excluded from git status: %v", WorktreeDir, err)
 	}
-	if _, err := git(main, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
-		if _, err := git(main, "worktree", "add", path, branch); err != nil {
+	if _, err := run(main, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+		if _, err := run(main, "worktree", "add", path, branch); err != nil {
 			return core.Workspace{}, fmt.Errorf("git worktree add: %v", err)
 		}
 		ws.Path, ws.MadeByFyr = path, true
@@ -94,13 +93,13 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	}
 	from := r.From
 	if from != "" {
-		if _, err := git(main, "rev-parse", "--verify", "--quiet", from+"^{commit}"); err != nil {
+		if _, err := run(main, "rev-parse", "--verify", "--quiet", from+"^{commit}"); err != nil {
 			return core.Workspace{}, fmt.Errorf("the change this one builds on is on %s, which this repo does not have", from)
 		}
 	} else {
 		from = defaultBase(ctx, main)
 	}
-	if _, err := git(main, "worktree", "add", "--no-track", "-b", branch, path, from); err != nil {
+	if _, err := run(main, "worktree", "add", "--no-track", "-b", branch, path, from); err != nil {
 		return core.Workspace{}, fmt.Errorf("git worktree add: %v", err)
 	}
 	ws.Path, ws.MadeByFyr, ws.Base = path, true, from
@@ -114,12 +113,9 @@ func checkedOut(ctx context.Context, main, branch string) string {
 	if err != nil {
 		return ""
 	}
-	path := ""
-	for _, l := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(l, "worktree "); ok {
-			path = p
-		} else if l == "branch refs/heads/"+branch {
-			return path
+	for _, w := range git.ParseWorktrees(out) {
+		if w.Branch == branch {
+			return w.Path
 		}
 	}
 	return ""
@@ -172,14 +168,5 @@ func exclude(common string) error {
 // runGit runs git in dir with no prompt and returns its trimmed stdout; an
 // error carries git's own line.
 func runGit(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := proc.Git(ctx, dir, args...)
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	if err := cmd.Run(); err != nil {
-		if msg := strings.TrimSpace(errb.String()); msg != "" {
-			return "", errors.New(msg)
-		}
-		return "", err
-	}
-	return strings.TrimSpace(out.String()), nil
+	return git.Run(ctx, dir, git.Opts{}, args...)
 }

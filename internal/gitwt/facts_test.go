@@ -57,7 +57,7 @@ func TestNormalizeRemote(t *testing.T) {
 	}
 }
 
-// review 2026-11-15: Facts reads with optional locks off, as gitdiff
+// review 2026-11-15: Facts reads with optional locks off, as git.Output
 // does, so `git status` after a run never takes the index lock while the
 // agent runs git itself.
 func TestGitFactsNoOptionalLocks(t *testing.T) {

@@ -1,9 +1,9 @@
-// Package gitdiff computes a thread's branch diff against its base with
-// git (SPEC 0.5 V0.25): from the merge base with the upstream default
-// branch to the working tree, untracked files included. Read-only; git runs
-// without a shell, with a timeout, and without external diff or textconv
-// drivers.
-package gitdiff
+package git
+
+// A thread's branch diff against its base (SPEC 0.5 V0.25): from the merge
+// base with the upstream default branch to the working tree, untracked files
+// included. Read-only; git runs without a shell, with a timeout, and without
+// external diff or textconv drivers.
 
 import (
 	"bufio"
@@ -18,8 +18,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/meros/fyr/internal/proc"
 )
 
 var (
@@ -81,7 +79,7 @@ func runGitIn(ctx context.Context, dir string, stdin io.Reader, stdout io.Writer
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	full := append([]string{"--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off"}, args...)
-	cmd := proc.GitWith(ctx, dir, proc.GitOpts{NoOptionalLocks: true}, full...)
+	cmd := Cmd(ctx, dir, Opts{NoOptionalLocks: true}, full...)
 	cmd.Stdout = stdout
 	cmd.Stdin = stdin
 	err := cmd.Run()
