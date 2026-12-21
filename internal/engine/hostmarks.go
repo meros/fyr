@@ -78,16 +78,3 @@ func (e *Engine) setHostMarks(m HostMarks) (HostMarks, error) {
 	return m, nil
 }
 
-// hostMarksOf reads the effect's args ({marks: {id: {icon, color}}, at}).
-func hostMarksOf(args map[string]any) HostMarks {
-	m := HostMarks{Marks: map[string]HostMark{}}
-	raw, _ := args["marks"].(map[string]any)
-	for id, v := range raw {
-		e, _ := v.(map[string]any)
-		icon, _ := e["icon"].(string)
-		color, _ := e["color"].(string)
-		m.Marks[id] = HostMark{Icon: icon, Color: color, By: hostkinds.HostMarkByOf(e["by"])}
-	}
-	m.At, _ = time.Parse(time.RFC3339Nano, args["at"].(string))
-	return m
-}

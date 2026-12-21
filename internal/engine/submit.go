@@ -273,7 +273,11 @@ func (e *Engine) await(in core.Input, k *core.InputKind) api.Reply {
 		if err != nil {
 			return rejected(err)
 		}
-		effs, reply = res.Effects, api.Reply{OK: true, Status: 200, Result: res.Reply}
+		if run, ok := hostCmds[in.Kind]; ok { // a declared host command (hostcmd.go)
+			reply = run(e, in, res.Reply)
+		} else {
+			effs, reply = res.Effects, api.Reply{OK: true, Status: 200, Result: res.Reply}
+		}
 	} else {
 		p, err := e.apply(in, nil)
 		if err != nil {

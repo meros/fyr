@@ -6,7 +6,6 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // awaited runs one effect of an Await kind and gives the reply its outcome.
@@ -20,30 +19,6 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 		if err := e.Agents.Do(in.Thread, ef); err != nil {
 			return fail(409, err.Error())
 		}
-	case hostkinds.EffectDeployNow:
-		if e.DeployNow == nil {
-			return fail(409, "This host runs no deploy")
-		}
-		if err := e.DeployNow(); err != nil {
-			return fail(409, err.Error())
-		}
-	case hostkinds.EffectUpdateNow:
-		if e.UpdateNow == nil {
-			return fail(409, "This host has no release source")
-		}
-		if err := e.UpdateNow(); err != nil {
-			return fail(409, err.Error())
-		}
-	case hostkinds.EffectHostSetupFix:
-		if e.SetupFix == nil {
-			return fail(409, "This host does not run setup fixes")
-		}
-		action, _ := ef.Request.Args["action"].(string)
-		res, err := e.SetupFix(action, ef.Request.Args)
-		if err != nil {
-			return fail(400, err.Error())
-		}
-		reply.Result = res
 	case core.EffectInvariantFix: // V0.load-invariants: the owner's Fix it
 		id, _ := ef.Request.Args["id"].(string)
 		r := e.invariantFix(id)
@@ -76,43 +51,6 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(500, err.Error())
 		}
 		reply.Result = e.AutoDeploy()
-	case hostkinds.EffectHostOrderSet: // V0.132: the owner's host order, newest wins
-		var o HostOrder
-		for _, x := range ef.Request.Args["names"].([]any) {
-			o.Names = append(o.Names, x.(string))
-		}
-		if ids, ok := ef.Request.Args["ids"].([]any); ok { // V0.host-ids
-			for _, x := range ids {
-				o.IDs = append(o.IDs, x.(string))
-			}
-		}
-		o.At, _ = time.Parse(time.RFC3339Nano, ef.Request.Args["at"].(string))
-		kept, err := e.setHostOrder(o)
-		if err != nil {
-			return fail(500, err.Error())
-		}
-		reply.Result = kept
-	case hostkinds.EffectHostMarksSet: // V0.171: the owner's host marks, newest wins
-		kept, err := e.setHostMarks(hostMarksOf(ef.Request.Args))
-		if err != nil {
-			return fail(500, err.Error())
-		}
-		reply.Result = kept
-	case hostkinds.EffectProjectGroupsSet: // decision 0047: replicated project groups, per-group LWW
-		gs, _ := ef.Request.Args["groups"].([]core.ProjectGroup)
-		kept, err := e.setProjectGroups(gs)
-		if err != nil {
-			return fail(500, err.Error())
-		}
-		reply.Result = map[string]any{"groups": kept}
-	case hostkinds.EffectProjectGroupSetProviders: // decision 0047: host-local group provider policy
-		gid, _ := ef.Request.Args["groupId"].(string)
-		pol, _ := ef.Request.Args["policy"].(*core.ProviderPolicy)
-		res, status, err := e.setGroupProviders(gid, pol)
-		if err != nil {
-			return fail(status, err.Error())
-		}
-		reply.Result = res
 	case core.EffectJobReset: // decision 0029 S3: the owner's Reset of a learned class
 		c, _ := ef.Request.Args["class"].(string)
 		if e.JobReset == nil || !e.JobReset(c) {
@@ -214,15 +152,6 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(400, err.Error())
 		}
 		reply.Result = e.SystemAgentsView()
-	case hostkinds.EffectProvider:
-		if e.Providers == nil {
-			return fail(404, "no providers on this host")
-		}
-		r := e.Providers.Run(api.Cmd{Action: ef.Request.Action, Args: core.Args(ef.Request.Args)})
-		if r.Status == 0 {
-			r.Status = 200
-		}
-		return r
 	}
 	return reply
 }

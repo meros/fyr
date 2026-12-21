@@ -25,9 +25,6 @@ const (
 	KindHostMarksSet = "host.hostMarks"
 	// KindHostSetupRun starts this host's mark setup run (V0.208).
 	KindHostSetupRun = "host.setupRun"
-	// EffectHostMarksSet stores the marks on the host.
-	EffectHostMarksSet core.EffectKind = "hostMarks.set"
-	maxHostMarks                       = 100
 	// MaxHostIcon bounds an icon: a glyph name or one emoji (a few code points).
 	MaxHostIcon = 24
 )
@@ -100,49 +97,4 @@ func HostMarkOK(id, icon, color string) bool {
 func init() {
 	// V0.208: the engine starts the thread first, as for project.setupRun.
 	core.RegisterKind(&core.InputKind{Name: KindHostSetupRun, On: core.RecHost, From: []string{core.ByOwner, core.ByObserved}, Reduce: func(core.Rec, core.Input, time.Time) (core.Result, error) { return core.Result{}, nil }})
-	core.RegisterKind(&core.InputKind{Name: KindHostMarksSet, On: core.RecHost, From: ownerOnly, Await: true, Reduce: func(_ core.Rec, in core.Input, _ time.Time) (core.Result, error) {
-		a := core.MapArgs(in)
-		raw, ok := a["marks"].(map[string]any)
-		if !ok || len(raw) > maxHostMarks {
-			return core.Result{}, reject(core.RejectBadArgs, "marks must be an object of at most %d marks by host id", maxHostMarks)
-		}
-		at, err := time.Parse(time.RFC3339Nano, a.Str("at"))
-		if err != nil || at.IsZero() {
-			return core.Result{}, reject(core.RejectBadArgs, "at must be the time the owner set the marks (RFC 3339)")
-		}
-		marks := map[string]any{}
-		for id, v := range raw {
-			m, ok := v.(map[string]any)
-			if !ok {
-				return core.Result{}, reject(core.RejectBadArgs, "the mark of %s must be {icon, color}", id)
-			}
-			icon, _ := m["icon"].(string)
-			color, _ := m["color"].(string)
-			if !HostMarkOK(id, icon, color) {
-				return core.Result{}, reject(core.RejectBadArgs, "the mark of %q: an icon is a glyph name or an emoji, a colour a palette name", id)
-			}
-			by := HostMarkByOf(m["by"])
-			if by.Icon != core.ByOwner {
-				by.Icon = ""
-			}
-			if by.Color != core.ByOwner {
-				by.Color = ""
-			}
-			if icon == "" && color == "" && by == (HostMarkBy{}) {
-				continue
-			}
-			e := map[string]any{}
-			if by != (HostMarkBy{}) {
-				e["by"] = by.Map()
-			}
-			if icon != "" {
-				e["icon"] = icon
-			}
-			if color != "" {
-				e["color"] = color
-			}
-			marks[id] = e
-		}
-		return core.Result{Effects: []core.Effect{{Kind: EffectHostMarksSet, Request: &core.EffectReq{Action: KindHostMarksSet, Args: map[string]any{"marks": marks, "at": at.UTC().Format(time.RFC3339Nano)}}}}}, nil
-	}})
 }
