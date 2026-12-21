@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // SPEC 0.5 V0.59 (3): the host reads branch, base, commits ahead, unpushed
@@ -148,5 +149,47 @@ func TestGitEnd(t *testing.T) {
 	}
 	if _, _, known := g.End(dir, "feat", "", head); known {
 		t.Fatal("a folder that is not a checkout is known")
+	}
+}
+
+// V0.gitfacts-budget-flake: a git call that hangs is no answer. End does not
+// read a branch it could not look up as gone, and Facts stops at the first
+// call that runs out instead of spending a budget on each.
+func TestGitHangIsNoAnswer(t *testing.T) {
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	dir := t.TempDir()
+	work := filepath.Join(dir, "work")
+	if out, err := exec.Command(real, "init", "-q", "-b", "main", work).CombinedOutput(); err != nil {
+		t.Skipf("git init: %v %s", err, out)
+	}
+	bin := filepath.Join(dir, "bin")
+	os.MkdirAll(bin, 0o755)
+	// rev-parse --verify (End's branch lookup) and --short (Facts' head) hang.
+	script := "#!" + sh + "\ncase \"$*\" in *--verify*|*--short*) exec sleep 5;; esac\nexec " + real + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	old := callBudget
+	callBudget = 300 * time.Millisecond
+	t.Cleanup(func() { callBudget = old })
+
+	if gone, merged, known := (Git{}).End(work, "feat", "", "abc123"); gone || merged || known {
+		t.Fatalf("hung lookup: gone %v merged %v known %v", gone, merged, known)
+	}
+	start := time.Now()
+	g := Facts(work)
+	if g.Branch != "main" || g.Head != "" {
+		t.Fatalf("facts: %+v", g)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("Facts kept calling a hung git: %v", d)
 	}
 }
