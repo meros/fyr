@@ -26,7 +26,8 @@ import (
 const Default = 2
 
 // The backfill cap (EASY): a head is passed at most BackfillPasses times,
-// and not at all once it has waited BackfillFor.
+// and not at all once it has waited BackfillFor; a high head never by a low
+// job (V0.guard-priority).
 const (
 	BackfillPasses = 3
 	BackfillFor    = 10 * time.Minute
@@ -273,26 +274,50 @@ func (p *Pool) Acquire(owner, kind string) (held bool, ahead int) {
 }
 
 // RankAfter is how long a waiter waits before a later one of a higher
-// project priority may no longer go ahead of it (V0.project-priority): a low
-// project's job is late, never starved.
+// project priority may no longer go ahead of it (V0.project-priority): a
+// normal project's job is late behind a high one, and a low one's behind a
+// normal one, never starved. V0.guard-priority: high against low has no such
+// limit (see before).
 const RankAfter = 20 * time.Minute
+
+// before says a job of project rank a always goes ahead of one of rank b,
+// however long b has waited (V0.guard-priority): high before low. On a busy
+// day a dozen low waiters had all waited over an hour, so a new high waiter
+// went to the back of the queue and waited as long as they did. A low job
+// still runs whenever no high one waits, and normal keeps RankAfter against
+// both: a thread outside any project is neither the owner's work nor what
+// they put last.
+func before(a, b int) bool { return a > 0 && b < 0 }
 
 // placeLocked is where a new waiter of owner goes in the queue
 // (V0.project-priority): behind the priority waits, every waiter of its own
 // project priority or higher, and every waiter that has waited RankAfter;
 // ahead of the rest. Without Rank, or with every waiter ranked alike, that
 // is the end. The waiters already queued keep their order, so the owner's
-// order (V0.137) stands. Call it with p.mu held.
+// order (V0.137) stands. V0.guard-priority: a high waiter goes ahead of every
+// low one however long it waited, so it is never placed behind the first
+// low waiter, even where an old normal waiter stands behind that one. Call
+// it with p.mu held.
 func (p *Pool) placeLocked(owner string) int {
 	if p.Rank == nil {
 		return len(p.wait)
 	}
 	mine, now := p.Rank(owner), p.now()
-	at := 0
+	at, first := 0, -1
 	for i, w := range p.wait {
-		if w.Priority || p.Rank(w.Owner) >= mine || now.Sub(w.Since) >= RankAfter {
+		r := p.Rank(w.Owner)
+		if !w.Priority && before(mine, r) {
+			if first < 0 {
+				first = i
+			}
+			continue
+		}
+		if w.Priority || r >= mine || now.Sub(w.Since) >= RankAfter {
 			at = i + 1
 		}
+	}
+	if first >= 0 && at > first {
+		at = first
 	}
 	return at
 }
@@ -525,6 +550,11 @@ func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 		c := p.wait[i].Holder
 		instant := p.Instant != nil && p.Instant(c)
 		capped := p.passes >= BackfillPasses || p.now().Sub(head.Since) >= BackfillFor
+		// V0.guard-priority: a low job never passes a high head: its
+		// estimate can be wrong, and the high one's wait is what counts.
+		if p.Rank != nil && before(p.Rank(head.Owner), p.Rank(c.Owner)) {
+			capped = true
+		}
 		if (!capped || instant) && p.Backfill(head, c, p.othersLocked(c.Owner)) {
 			grant(i)
 			if !instant {

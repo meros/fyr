@@ -13,7 +13,9 @@ package guard
 // the guard kills one thread's heavy work, never its agent: the frozen work
 // that holds most (it makes no progress, and ending it frees its swap too),
 // else the running heavy work that holds most, the oldest last, never a
-// service. The thread is told, and its agent can run it again.
+// service (V0.guard-priority: the lowest project rank first, and the oldest
+// of the highest rank last). The thread is told, and its agent can run it
+// again.
 //
 // V0.oomd-oldest: the oldest was never ended, so one always runs. On 30 Nov
 // at 11:21 the only heavy work was one thread's pre-push check, which grew to
@@ -49,8 +51,18 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 		return false
 	}
 	owner, und, cmd, frozen, best := "", false, "", -1, uint64(0)
+	// V0.guard-priority: the lowest project rank first, then the most memory.
+	lower := func(th string, m uint64) bool {
+		if owner == "" {
+			return true
+		}
+		if r, br := t.rank(th), t.rank(owner); r != br {
+			return r < br
+		}
+		return m > best
+	}
 	for i, f := range st.Frozen {
-		if m := v.Mem(f.Owner); owner == "" || m > best {
+		if m := v.Mem(f.Owner); lower(f.Owner, m) {
 			owner, und, cmd, frozen, best = f.Owner, f.Undeclared, f.Cmd, i, m
 			if !f.Undeclared {
 				cmd = f.Class
@@ -64,12 +76,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 			ths = append(ths, th)
 		}
 		slices.Sort(ths)
-		oldest := ""
-		for _, th := range ths {
-			if oldest == "" || heavy[th].Before(heavy[oldest]) {
-				oldest = th
-			}
-		}
+		oldest := keeper(heavy, t.rank) // V0.guard-priority: the oldest of the highest rank
 		pick := func(th string) {
 			owner, best = th, v.Mem(th)
 			held := slices.ContainsFunc(t.in.Held, func(h resource.Holder) bool { return h.Owner == th && !h.Priority })
@@ -87,7 +94,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 			if th == oldest || v.Service(th) {
 				continue
 			}
-			if m := v.Mem(th); owner == "" || m > best {
+			if m := v.Mem(th); lower(th, m) {
 				pick(th)
 			}
 		}

@@ -531,6 +531,10 @@ func (v *guardView) Exists(th string) bool {
 	})
 }
 
+// Rank is the thread's project priority (V0.guard-priority). ProjectRank
+// takes no lock.
+func (v *guardView) Rank(th string) int { return v.e.ProjectRank(th) }
+
 // setFrozen records on the thread that the guard froze its slotted job or its
 // undeclared work (why), or thawed it ("").
 func (e *Engine) setFrozen(thread string, undeclared bool, why string) {
