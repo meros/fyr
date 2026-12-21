@@ -17,7 +17,10 @@ import (
 // a job or a second flag exists; and an episode is frozen again after a thaw,
 // RefreezeAfter later and at most MaxFreezes times, so the freezes work as time
 // slices of the long episode. It reports whether it froze one.
-func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[string]time.Time) bool {
+// V0.guard-priority: of the flagged threads, the lowest project rank first,
+// then the newest; work ranked above `above` (the rank of the job the jobs'
+// freeze would take) is left for after that job.
+func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[string]time.Time, above int) bool {
 	if !t.in.Can.Undeclared {
 		return false
 	}
@@ -62,7 +65,7 @@ func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[s
 	}
 	for i := range fl {
 		f := &fl[i]
-		if !f.MemOver || !v.Exists(f.Thread) || IsFrozen(st.Frozen, f.Thread) {
+		if !f.MemOver || !v.Exists(f.Thread) || IsFrozen(st.Frozen, f.Thread) || t.rank(f.Thread) > above {
 			continue
 		}
 		// V0.late-admission: work that holds a share now (admitted late, or
@@ -106,7 +109,7 @@ func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[s
 			skips = append(skips, [2]string{f.Thread, fmt.Sprintf("not freezing thread=%s: its work is the only heavy work that runs; one always runs", f.Thread)})
 			continue
 		}
-		if pick == nil || f.Since.After(pick.Since) {
+		if r := t.rank(f.Thread); pick == nil || r < t.rank(pick.Thread) || (r == t.rank(pick.Thread) && f.Since.After(pick.Since)) {
 			pick, picked = f, prev
 		}
 	}

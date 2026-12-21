@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
@@ -40,7 +41,7 @@ const (
 	invOomd       = "oomd-kill"     // oomd killed a thread while another thread's heavy work could have been frozen
 	invThawCrit   = "thaw-critical" // a thaw into the agents' critical stall, before the 30 min ceiling, of work that had not ended
 	invMaxFrozen  = "max-frozen"    // more threads frozen than the threads with heavy work less one (V0.sim-fixes)
-	invOldest     = "oldest-frozen" // the oldest running hold was frozen
+	invOldest     = "oldest-frozen" // the oldest running hold of the highest project rank was frozen (V0.guard-priority)
 	invService    = "service-frozen"
 	invAllFrozen  = "all-frozen"  // live heavy work and none of it ran for 60 s
 	invStarved    = "starved"     // a job had not finished at the horizon
@@ -74,6 +75,9 @@ type scenario struct {
 	desktop func(t time.Duration) float64
 	restart time.Duration   // fyrd restarts at this time; 0 never
 	soft    map[string]bool // classes the gate takes as learned commands (HeavySoft): they never queue
+	// ranks: a thread's project priority (V0.guard-priority), 1 high, -1 low;
+	// the thread is filed in a project of that priority.
+	ranks map[string]int
 	// expect: the violations the current code makes, with the reason.
 	expect map[string]string
 }
@@ -88,6 +92,8 @@ type simResult struct {
 	critSecs, noFyrCrit, livelockS int
 	peakSwap                       float64
 	viol                           map[string][]string
+	// threadEnd is when each thread's last job ended, -1 when one did not.
+	threadEnd map[string]time.Duration
 }
 
 // simRun is one run of a scenario with Fyr.
@@ -378,7 +384,8 @@ func (j simJobs) Active(thread string) (time.Time, bool) {
 
 var thawLine = regexp.MustCompile(`guard: thawed .* thread=(\S+) after=(\S+) .*reason="([^"]*)"`)
 
-// checkFreeze: never a service, never the oldest running hold.
+// checkFreeze: never a service, never the oldest running hold of the
+// highest project rank (V0.guard-priority: of all ranks alike, the oldest).
 func (r *simRun) checkFreeze(o, th string, job bool) {
 	if len(r.h.threadUnits(th, kService)) > 0 {
 		r.viol(invService, "froze thread %s, which runs a service", th)
@@ -392,13 +399,17 @@ func (r *simRun) checkFreeze(o, th string, job bool) {
 		for _, u := range r.h.threadUnits(r.sim[hd.Owner], kAdmitted) {
 			fz = fz || u.frozen
 		}
-		if !fz && (oldest == nil || hd.Since.Before(oldest.Since)) {
+		if fz {
+			continue
+		}
+		if oldest == nil || r.e.ProjectRank(hd.Owner) > r.e.ProjectRank(oldest.Owner) ||
+			(r.e.ProjectRank(hd.Owner) == r.e.ProjectRank(oldest.Owner) && hd.Since.Before(oldest.Since)) {
 			hd := hd
 			oldest = &hd
 		}
 	}
 	if oldest != nil && oldest.Owner == o {
-		r.viol(invOldest, "froze %s, the oldest running hold", th)
+		r.viol(invOldest, "froze %s, the oldest running hold of the highest rank", th)
 	}
 }
 
@@ -1112,6 +1123,16 @@ func scenarios() []scenario {
 		add(mk("own-limit", nil))
 		add(mk("own-limit-old", func(p *simParams) { p.OwnLimits = false }))
 	}
+	// V0.guard-priority: a high project's job and a low one's. The low one
+	// starts first, so the oldest hold is the low one.
+	add(rankedScenario("rank-apart", 7, false)) // they do not fit together
+	add(rankedScenario("rank-bg", 7, true))     // the same as background jobs
+	add(rankedScenario("rank-fit", 4.5, false)) // they fit together
+	{
+		s := rankedScenario("rank-late", 7, false) // the high one comes when the low one fills memory
+		s.units[1].At = 5 * time.Minute
+		add(s)
+	}
 	// V0.sim-fixes fixed the rest of V0.load-sim's list: a violation of
 	// those scenarios now fails the test.
 	known := map[string]map[string]string{
@@ -1139,6 +1160,56 @@ const (
 	whyOldMoveLimit     = "the tree before V0.freeze-charge gives work moved while memory is short the free budget as its limit; it thaws into a crawl at that limit, lifted only at the resize"
 	whyOneThreadRetries = "one thread starts a new run every 30 s into the stall its own runs make; it is the only thread held, so there is no herd"
 )
+
+// rankedScenario is a low project's job ("home", at 0) and a high one's
+// ("work", 20 s later), each of peakGB learned at 1.5 GB (V0.guard-priority).
+func rankedScenario(name string, peakGB float64, background bool) scenario {
+	home := unit("home", "pytest", "pytest", kAdmitted, 0, 2, peakGB, 1200)
+	work := unit("work", "pytest", "pytest", kAdmitted, 20*time.Second, 2, peakGB, 1200)
+	home.Background, work.Background = background, background
+	return scenario{name: name, idle: 1, units: []*simUnit{home, work},
+		learned: map[string]resource.Learned{"pytest": learnedClass(2, 1.5, 300)},
+		ranks:   map[string]int{"work": 1, "home": -1}}
+}
+
+// alone is when thread's jobs end run alone on the host from its first
+// arrival, one after another, as serial counts them.
+func alone(sc scenario, p simParams, thread string) time.Duration {
+	one := sc
+	one.units = nil
+	for _, u := range sc.units {
+		if u.Thread == thread {
+			one.units = append(one.units, u)
+		}
+	}
+	return serial(one, p)
+}
+
+// rankedThread is a new thread, filed in a project of priority rank
+// (V0.guard-priority) when rank is not 0.
+func rankedThread(t *testing.T, e *Engine, rank int) string {
+	t.Helper()
+	if rank == 0 {
+		return bareThread(t, e)
+	}
+	ws := t.TempDir()
+	name := map[int]string{1: "high", -1: "low"}[rank]
+	if r := e.Command(api.Cmd{CommandID: NewID("c"), Action: "project.create", Args: core.Args{"name": "acme-" + name, "folder": ws}}); !r.OK {
+		t.Fatalf("project: %+v", r)
+	}
+	r := e.Command(api.Cmd{CommandID: NewID("c"), Action: "thread.create", Args: core.Args{"cwd": ws, "text": "hi"}})
+	if !r.OK {
+		t.Fatalf("create: %+v", r)
+	}
+	p := projectOf(e, r.ThreadID)
+	if u := e.Command(api.Cmd{CommandID: NewID("c"), Action: "project.update", Args: core.Args{"id": p.ID, "priority": name}}); !u.OK {
+		t.Fatalf("priority: %+v", u)
+	}
+	if got := e.ProjectRank(r.ThreadID); got != rank {
+		t.Fatalf("rank %d, want %d", got, rank)
+	}
+	return r.ThreadID
+}
 
 func cloneUnits(us []*simUnit) []*simUnit {
 	out := make([]*simUnit, len(us))
@@ -1204,6 +1275,19 @@ func (r *simRun) finish(fyr bool) {
 		}
 	}
 	r.res.makespan = end
+	r.res.threadEnd = map[string]time.Duration{}
+	for _, u := range h.units {
+		if u.Work == 0 {
+			continue
+		}
+		e, ok := r.res.threadEnd[u.Thread]
+		switch {
+		case u.state != sDone:
+			r.res.threadEnd[u.Thread] = -1
+		case !ok || (e >= 0 && u.ended > e):
+			r.res.threadEnd[u.Thread] = u.ended
+		}
+	}
 	if r.res.done+r.res.killed+r.res.ended < r.res.jobs {
 		r.res.makespan = -1
 	}
@@ -1273,7 +1357,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 			}
 			sort.Strings(names)
 			for _, th := range names {
-				id := bareThread(t, e)
+				id := rankedThread(t, e, sc.ranks[th])
 				r.ids[th], r.sim[id] = id, th
 			}
 		}
@@ -1375,5 +1459,43 @@ func TestSimOwnLimitsFreezeNothingForAJobAtItsOwnLimit(t *testing.T) {
 	}
 	if r := got["own-limit"]; r.freezes != 0 || r.done != r.jobs || len(r.viol) != 0 {
 		t.Fatalf("own-limit: %d freezes, %d/%d done, %v", r.freezes, r.done, r.jobs, r.viol)
+	}
+}
+
+// V0.guard-priority: when a high project's job and a low one's do not fit in
+// memory together, the high one finishes close to its time alone and the low
+// one waits; when they fit, both run at once. Each runs with the ranks and
+// without them (both normal), and the test logs what the low one pays.
+func TestSimGuardPriority(t *testing.T) {
+	t.Parallel()
+	for _, sc := range scenarios() {
+		if sc.ranks == nil {
+			continue
+		}
+		t.Run(sc.name, func(t *testing.T) {
+			t.Parallel()
+			p := defaultParams()
+			ranked := runScenario(t, sc)
+			flat := sc
+			flat.ranks = nil
+			flat.units = cloneUnits(sc.units)
+			even := runScenario(t, flat)
+			workAlone, homeAlone := alone(sc, p, "work"), alone(sc, p, "home")
+			t.Logf("%s: work (high) %s with ranks, %s without, %s alone; home (low) %s with ranks, %s without, %s alone; all %s, serial %s, no Fyr %s; critical stall %d s, %d s without ranks",
+				sc.name, dur(ranked.threadEnd["work"]), dur(even.threadEnd["work"]), dur(workAlone),
+				dur(ranked.threadEnd["home"]), dur(even.threadEnd["home"]), dur(homeAlone),
+				dur(ranked.makespan), dur(ranked.serial), dur(ranked.noFyr), ranked.critSecs, even.critSecs)
+			for k, v := range ranked.viol {
+				if _, ok := sc.expect[k]; !ok {
+					t.Errorf("%s: %s", k, strings.Join(v, "; "))
+				}
+			}
+			if w := ranked.threadEnd["work"]; w < 0 || float64(w) > 1.25*float64(workAlone)+float64(time.Minute) {
+				t.Errorf("the high job ended at %s, %s alone", dur(w), dur(workAlone))
+			}
+			if ranked.threadEnd["home"] < 0 {
+				t.Errorf("the low job did not finish")
+			}
+		})
 	}
 }

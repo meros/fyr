@@ -55,7 +55,8 @@ func (t *tick) judgeFreezes(frozen []Frozen, sig resource.Signals, mem guardMemo
 	return keep, thaws, pastMax
 }
 
-// wake moves the oldest kept freeze to the thaws when the wake rules let it
+// wake moves the oldest kept freeze of the highest project rank
+// (V0.guard-priority) to the thaws when the wake rules let it
 // (V0.guard-wake, decision 0036 E3, Buck2's rule): it wakes first, at most
 // one each WakeEvery, once the stall has been below elevated for ThawAfterOK
 // and it fits under the cap. V0.sim-fixes (3): when the frozen work is all
@@ -65,14 +66,16 @@ func (t *tick) judgeFreezes(frozen []Frozen, sig resource.Signals, mem guardMemo
 func (t *tick) wake(keep []Frozen, thaws []thawing, frozen []Frozen, sig resource.Signals, mem guardMemory, clk wakeClock) ([]Frozen, []thawing) {
 	now, st := t.in.Now, &t.st
 	if wakesAlone(len(keep), len(thaws), mem, now.Sub(clk.lastWake), func() int { return len(RunningHeavy(t.in.Held, t.flags, frozen)) }) {
-		thaws = append(thaws, thawing{f: keep[0], holding: true, woke: "no other heavy work runs"})
-		keep = keep[1:]
+		i := t.wakeFirst(keep)
+		thaws = append(thaws, thawing{f: keep[i], holding: true, woke: "no other heavy work runs"})
+		keep = slices.Delete(slices.Clone(keep), i, i+1)
 		st.LastWake = now
 	}
 	if !wakeDue(len(keep), len(thaws), clk.okSince, clk.lastWake, now) {
 		return keep, thaws
 	}
-	f := keep[0]
+	i := t.wakeFirst(keep)
+	f := keep[i]
 	resident := t.in.View.Mem(f.Owner) // V0.wake-once: what of the agents' memory is the frozen thread's own
 	w := f
 	if f.Active != 0 {
@@ -84,7 +87,19 @@ func (t *tick) wake(keep []Frozen, thaws []thawing, frozen []Frozen, sig resourc
 		return keep, thaws
 	}
 	st.LastWake = now
-	return keep[1:], append(thaws, thawing{f: f, holding: true, woke: why})
+	return slices.Delete(slices.Clone(keep), i, i+1), append(thaws, thawing{f: f, holding: true, woke: why})
+}
+
+// wakeFirst is the index in keep of the freeze that wakes first: the oldest
+// of the highest project rank (V0.guard-priority; the oldest, before).
+func (t *tick) wakeFirst(keep []Frozen) int {
+	best := 0
+	for i := range keep {
+		if t.rank(keep[i].Owner) > t.rank(keep[best].Owner) {
+			best = i
+		}
+	}
+	return best
 }
 
 // applyThaws thaws each of thaws: first the state of all of them (the thaw

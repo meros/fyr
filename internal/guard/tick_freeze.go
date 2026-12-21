@@ -134,7 +134,13 @@ func (t *tick) freezeMore(sig resource.Signals, mem guardMemory, keep []Frozen, 
 		return
 	}
 	admitted := len(t.in.Held) > 0
-	if t.freezeUndeclared(sig, admitted, RunningHeavy(t.in.Held, t.flags, t.st.Frozen)) {
+	// V0.guard-priority: undeclared work goes first, as before, unless the
+	// job to freeze is of a lower project rank.
+	above := maxRank
+	if r, ok := t.jobRank(); ok {
+		above = r
+	}
+	if t.freezeUndeclared(sig, admitted, RunningHeavy(t.in.Held, t.flags, t.st.Frozen), above) {
 		return
 	}
 	// V0.freeze-fast-class-name: the trigger fired within TriggerFresh.
@@ -164,23 +170,20 @@ func (t *tick) flagNow(sig resource.Signals, admitted bool) bool {
 	t.log("guard: flagged thread=%s without the window: %s %s ago %s", a.Thread, why, t.in.Now.Sub(t.in.Trig).Round(time.Second), SignalsLine(sig))
 	// V0.sim-fixes (3): the early flag is heavy work too, and the only heavy
 	// work that runs is still never frozen whole.
-	return t.freezeUndeclared(sig, admitted, RunningHeavy(t.in.Held, t.flags, t.st.Frozen))
+	return t.freezeUndeclared(sig, admitted, RunningHeavy(t.in.Held, t.flags, t.st.Frozen), maxRank)
 }
 
-// freezeJob freezes the job that grew most, while two or more run: one job
-// always runs.
+// freezeJob freezes the job of the lowest rank that grew most, while two or
+// more run: one job always runs, the oldest of the highest rank, unless
+// undeclared work of a higher rank runs (jobKeeper).
 func (t *tick) freezeJob(sig resource.Signals) {
 	now, st, v := t.in.Now, &t.st, t.in.View
-	var running []resource.Holder
-	for _, h := range t.in.Held {
-		if !IsFrozen(st.Frozen, h.Owner) {
-			running = append(running, h)
-		}
-	}
-	if len(running) < 2 {
+	running := t.runningHolds()
+	keep, ok := t.jobKeeper(running)
+	if !ok {
 		return
 	}
-	victim, ok := t.freezeVictim(running)
+	victim, ok := t.freezeVictim(running, keep)
 	if !ok {
 		return
 	}
@@ -245,31 +248,74 @@ func (t *tick) cycled(thread string) bool {
 	return true
 }
 
-// freezeVictim is the job to freeze: of the holds not frozen now, the one whose
-// memory grew most (V0.load-tuning; freezing a job that uses none frees nothing
-// and stops nothing), the newest of equals. V0.guard-wake (decision 0036 E4,
-// Buck2's "forward progress"): never the oldest hold, which always runs, and
-// never a service. V0.guard-refreeze: a hold thawed before may be frozen again
-// (V0.151 froze each hold once; then a job the wake rule thawed ran unfrozen
-// through every later stall of its hold), up to the thaw cap (cycled).
-func (t *tick) freezeVictim(held []resource.Holder) (resource.Holder, bool) {
+// freezeVictim is the job to freeze: of the holds not frozen now, the one of
+// the lowest project rank (V0.guard-priority), then the one whose memory grew
+// most (V0.load-tuning; freezing a job that uses none frees nothing and stops
+// nothing), the newest of equals. V0.guard-wake (decision 0036 E4, Buck2's
+// "forward progress"): never the keeper, which always runs, and never a
+// service. The keeper is the oldest hold of the highest rank (V0.guard-priority:
+// it was the oldest hold), or "" when undeclared work outranks every hold:
+// then that work is what runs. V0.guard-refreeze: a hold thawed before may be
+// frozen again (V0.151 froze each hold once; then a job the wake rule thawed
+// ran unfrozen through every later stall of its hold), up to the thaw cap
+// (cycled).
+func (t *tick) freezeVictim(held []resource.Holder, keep string) (resource.Holder, bool) {
 	var best resource.Holder
 	var bestGrew uint64
+	var bestRank int
 	found := false
-	oldest := held[0]
-	for _, h := range held[1:] {
-		if h.Since.Before(oldest.Since) {
-			oldest = h
-		}
-	}
 	for _, h := range held {
-		if h.Priority || t.cycled(h.Owner) || h.Owner == oldest.Owner || t.in.View.Service(h.Owner) {
+		if h.Priority || h.Owner == keep || t.cycled(h.Owner) || t.in.View.Service(h.Owner) {
 			continue
 		}
-		grew := t.in.View.Growth(h.Owner)
-		if !found || grew > bestGrew || (grew == bestGrew && h.Since.After(best.Since)) {
-			best, bestGrew, found = h, grew, true
+		grew, r := t.in.View.Growth(h.Owner), t.rank(h.Owner)
+		better := !found || r < bestRank ||
+			(r == bestRank && (grew > bestGrew || (grew == bestGrew && h.Since.After(best.Since))))
+		if better {
+			best, bestGrew, bestRank, found = h, grew, r, true
 		}
 	}
 	return best, found
+}
+
+// jobKeeper is the hold freezeJob never freezes, among the holds that run
+// (running), and whether a job may be frozen at all: two or more holds run,
+// or (V0.guard-priority) undeclared work that runs outranks every hold, and
+// then no hold is the keeper.
+func (t *tick) jobKeeper(running []resource.Holder) (string, bool) {
+	keep := holdKeeper(running, t.rank)
+	if keep == "" {
+		return "", false
+	}
+	if top := keeper(RunningHeavy(t.in.Held, t.flags, t.st.Frozen), t.rank); top != "" && t.rank(top) > t.rank(keep) {
+		return "", true
+	}
+	return keep, len(running) >= 2
+}
+
+// runningHolds are the holds whose job is not frozen now.
+func (t *tick) runningHolds() []resource.Holder {
+	var running []resource.Holder
+	for _, h := range t.in.Held {
+		if !IsFrozen(t.st.Frozen, h.Owner) {
+			running = append(running, h)
+		}
+	}
+	return running
+}
+
+// jobRank is the rank of the job freezeJob would freeze now, and whether
+// there is one (V0.guard-priority): undeclared work of a higher rank waits
+// until it is frozen.
+func (t *tick) jobRank() (int, bool) {
+	running := t.runningHolds()
+	keep, ok := t.jobKeeper(running)
+	if !ok {
+		return 0, false
+	}
+	v, ok := t.freezeVictim(running, keep)
+	if !ok {
+		return 0, false
+	}
+	return t.rank(v.Owner), true
 }

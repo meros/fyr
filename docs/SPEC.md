@@ -885,7 +885,7 @@ type Project = { id: string; name: string; color: string; icon: Icon;
   folder?: string;                 // a full path on this host; "" means threads are filed by hand only
   link?: string;                   // shared across hosts for linked projects (decision 0034)
   profile?: string; model?: string; effort?: string;        // defaults for a new thread
-  priority?: "high" | "low";       // slot queue and CPU priority; none is normal (V0.project-priority)
+  priority?: "high" | "low";       // slot queue, gate, memory guard and CPU priority; none is normal (V0.project-priority, V0.guard-priority)
   agentSettle?: "chip" | "auto";   // how settle_request acts (V0.settle-request)
   toolApproval?: "ask" | "auto";   // per-project approval judge (V0.tool-approval-judge)
   approvalRules?: string;          // the owner's rules for the judge, at most 4000 characters (V0.approval-rules)

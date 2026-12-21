@@ -178,6 +178,9 @@ type View interface {
 	Rerunnable(class, command string) string
 	// Exists says the engine knows thread.
 	Exists(thread string) bool
+	// Rank is thread's project priority (V0.project-priority): 1 high, 0
+	// normal, -1 low (V0.guard-priority).
+	Rank(thread string) int
 }
 
 // Can says which of the host's controls are wired; the guard skips what it

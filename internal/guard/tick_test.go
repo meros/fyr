@@ -22,6 +22,7 @@ type fakeView struct {
 	rerun   string // the entry every class matches
 	wall    time.Duration
 	unknown map[string]bool
+	rank    map[string]int
 }
 
 func (v *fakeView) Growth(th string) uint64                { return v.growth[th] }
@@ -36,6 +37,7 @@ func (v *fakeView) Wall(string) (time.Duration, bool)      { return v.wall, v.wa
 func (v *fakeView) Class(string) string                    { return "make test" }
 func (v *fakeView) Rerunnable(string, string) string       { return v.rerun }
 func (v *fakeView) Exists(th string) bool                  { return !v.unknown[th] }
+func (v *fakeView) Rank(th string) int                     { return v.rank[th] }
 
 var t0 = time.Date(2026, 11, 20, 7, 0, 0, 0, time.UTC)
 
