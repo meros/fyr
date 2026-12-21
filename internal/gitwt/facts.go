@@ -12,18 +12,41 @@ import (
 
 // The git observer (#35): branch facts of a checkout.
 
+// callBudget bounds one git call of Facts and End.
+var callBudget = 3 * time.Second
+
+// runner runs git in dir for Facts and End. Each call has its own budget
+// (V0.gitfacts-budget-flake): one budget for all ten calls of Facts ran out
+// on a busy host, where each start of git is slow, and left Head and Base
+// empty in a checkout that has both (End then read a live branch as gone).
+// A call that runs out means git hangs (a lock, a dead mount): every call
+// after it fails at once, so a hung checkout still costs one budget.
+// gitdiff's runner turns optional locks off, so `git status` never takes
+// the index lock while the agent runs git (review 2026-11-15).
+func runner(dir string) (git func(args ...string) (string, bool), hung func() bool) {
+	stuck := false
+	hung = func() bool { return stuck }
+	git = func(args ...string) (string, bool) {
+		if stuck {
+			return "", false
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), callBudget)
+		defer cancel()
+		out, err := gitdiff.Output(ctx, dir, args...)
+		if ctx.Err() != nil {
+			stuck = true
+			return "", false
+		}
+		return strings.TrimSpace(out), err == nil
+	}
+	return git, hung
+}
+
 // Facts reads the branch facts of a checkout after a run (SPEC 0.5 V0.2,
 // V0.59 (3)): branch, base, commits ahead of the base, unpushed commits and
 // changed files. Outside git, or on a timeout, only what was read is set.
 func Facts(dir string) core.GitFacts {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	// gitdiff's runner turns optional locks off, so `git status` never takes
-	// the index lock while the agent runs git (review 2026-11-15).
-	git := func(args ...string) (string, bool) {
-		out, err := gitdiff.Output(ctx, dir, args...)
-		return strings.TrimSpace(out), err == nil
-	}
+	git, _ := runner(dir)
 	var g core.GitFacts
 	g.Branch, _ = git("branch", "--show-current")
 	if g.Branch == "" {
@@ -71,18 +94,16 @@ func (Git) Facts(dir string) core.GitFacts { return Facts(dir) }
 // is merged into base: its tip, or lastHead when it is gone, is an ancestor
 // of base (origin/HEAD, origin/main or origin/master when base is ""). A
 // branch Fyr saw no commit of (lastHead "") is never merged. known is false
-// when dir is not a git checkout.
+// when dir is not a git checkout, or git hangs before the branch is read.
 func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	git := func(args ...string) (string, bool) {
-		out, err := gitdiff.Output(ctx, dir, args...)
-		return strings.TrimSpace(out), err == nil
-	}
+	git, hung := runner(dir)
 	if _, ok := git("rev-parse", "--git-dir"); !ok {
 		return false, false, false
 	}
 	tip, _ := git("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	if hung() {
+		return false, false, false // a timeout is no answer: the branch is not known to be gone
+	}
 	gone = tip == ""
 	if lastHead == "" {
 		return gone, false, true
