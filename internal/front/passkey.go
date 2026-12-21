@@ -39,24 +39,34 @@ func rpIDOf(r *http.Request) string {
 // LockState is what the web client reads of its own lock in the front's state:
 // when its unlock ends, whether it can unlock at this address, and when its
 // window to set one up ends.
+//
+// V0.passkey-step-up: a full client reads the same: Unlock says it has a
+// passkey here to confirm with, SetupUntil when it may set one up, and
+// Confirmed when its confirmation ends.
 type LockState struct {
 	Until      *time.Time `json:"until,omitempty"`
 	Unlock     bool       `json:"unlock,omitempty"`
 	SetupUntil *time.Time `json:"setupUntil,omitempty"`
+	Confirmed  *time.Time `json:"confirmed,omitempty"`
 }
 
 // lockState is the lock of the session that asks, for /api/front/state.
 func (f *Front) lockState(r *http.Request, client string) LockState {
 	st := f.opt.Auth
 	var out LockState
-	if d := DeviceOf(r); d != nil {
-		if u, ok := st.Unlocked(d.Hash); ok {
-			out.Until = &u
-		}
-	}
 	out.Unlock = len(st.UnlockIDs(client, rpIDOf(r))) > 0
-	if u := st.EnrolUntil(client); !u.IsZero() {
+	d := DeviceOf(r)
+	if d == nil {
+		return out
+	}
+	if u, ok := st.Unlocked(d.Hash); ok {
+		out.Until = &u
+	}
+	if u := st.EnrolOpen(d); !u.IsZero() {
 		out.SetupUntil = &u
+	}
+	if u := st.Confirmed(d.Hash); !u.IsZero() {
+		out.Confirmed = &u
 	}
 	return out
 }
@@ -82,16 +92,28 @@ func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http
 			return
 		}
 		d := DeviceOf(r)
-		if d == nil || !st.ReadOnly(p.ID) {
-			refuse(w, http.StatusConflict, session.ErrNotReadOnly)
+		if d == nil {
+			refuse(w, http.StatusForbidden, errors.New("sign in first"))
 			return
 		}
+		readOnly := st.ReadOnly(p.ID)
 		rp := rpIDOf(r)
 		switch b.Purpose {
 		case session.PurposeEnrol:
-			if st.EnrolUntil(p.ID).IsZero() {
-				refuse(w, http.StatusForbidden, session.ErrNoEnrol)
+			if st.EnrolOpen(d).IsZero() {
+				err := session.ErrNoEnrol
+				if !readOnly {
+					err = session.ErrNoKeySetup
+				}
+				refuse(w, http.StatusForbidden, err)
 				return
+			}
+			// A phone's unlock is its own authenticator (0042 4). A computer's
+			// passkey may be any that verifies its user: a security key, or a
+			// phone nearby (the owner's answer, V0.passkey-step-up).
+			sel := map[string]any{"userVerification": "required", "residentKey": "preferred"}
+			if readOnly {
+				sel["authenticatorAttachment"] = "platform"
 			}
 			user := sha256.Sum256([]byte("fyr-client:" + p.ID))
 			name := "Fyr · " + d.Name
@@ -104,18 +126,24 @@ func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http
 				params = append(params, map[string]any{"type": "public-key", "alg": a})
 			}
 			api.WriteJSON(w, 200, map[string]any{"ok": true, "publicKey": map[string]any{
-				"challenge":          b64(st.Challenge(d.Hash, session.PurposeEnrol)),
-				"rp":                 map[string]any{"id": rp, "name": "Fyr"},
-				"user":               map[string]any{"id": b64(user[:16]), "name": name, "displayName": name},
-				"pubKeyCredParams":   params,
-				"excludeCredentials": exclude,
-				"authenticatorSelection": map[string]any{
-					"authenticatorAttachment": "platform", "userVerification": "required", "residentKey": "preferred",
-				},
-				"attestation": "none",
-				"timeout":     60000,
+				"challenge":              b64(st.Challenge(d.Hash, session.PurposeEnrol)),
+				"rp":                     map[string]any{"id": rp, "name": "Fyr"},
+				"user":                   map[string]any{"id": b64(user[:16]), "name": name, "displayName": name},
+				"pubKeyCredParams":       params,
+				"excludeCredentials":     exclude,
+				"authenticatorSelection": sel,
+				"attestation":            "none",
+				"timeout":                60000,
 			}})
-		case session.PurposeUnlock:
+		case session.PurposeUnlock, session.PurposeConfirm:
+			if (b.Purpose == session.PurposeUnlock) != readOnly {
+				err := session.ErrNotReadOnly
+				if readOnly {
+					err = session.ErrIsReadOnly
+				}
+				refuse(w, http.StatusConflict, err)
+				return
+			}
 			ids := st.UnlockIDs(p.ID, rp)
 			if len(ids) == 0 {
 				refuse(w, http.StatusConflict, session.ErrNoPasskey)
@@ -126,14 +154,14 @@ func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http
 				allow = append(allow, map[string]any{"type": "public-key", "id": id})
 			}
 			api.WriteJSON(w, 200, map[string]any{"ok": true, "publicKey": map[string]any{
-				"challenge":        b64(st.Challenge(d.Hash, session.PurposeUnlock)),
+				"challenge":        b64(st.Challenge(d.Hash, b.Purpose)),
 				"rpId":             rp,
 				"allowCredentials": allow,
 				"userVerification": "required",
 				"timeout":          60000,
 			}})
 		default:
-			api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "purpose is enrol or unlock"})
+			api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "purpose is enrol, unlock or confirm"})
 		}
 	})
 	mux.HandleFunc("POST /api/front/auth/passkey/enrol", func(w http.ResponseWriter, r *http.Request) {
@@ -175,6 +203,29 @@ func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http
 			return
 		}
 		log.Printf("auth: %s unlocked writes until %s", p.ID, until.Format(time.TimeOnly))
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "until": until.UTC()})
+	})
+	// V0.passkey-step-up: a full client confirms with its passkey, and may
+	// change who is trusted for the step-up time.
+	mux.HandleFunc("POST /api/front/auth/confirm", func(w http.ResponseWriter, r *http.Request) {
+		p, ok := need(w, r)
+		if !ok {
+			return
+		}
+		var c session.Credential
+		if !api.DecodeBody(w, r, &c, 64<<10) || !hasDevice(w, r) {
+			return
+		}
+		until, err := st.Confirm(DeviceOf(r), originOf(r), rpIDOf(r), c)
+		if err != nil {
+			code := http.StatusForbidden
+			if errors.Is(err, session.ErrUnlockLocked) {
+				code = http.StatusTooManyRequests
+			}
+			refuse(w, code, err)
+			return
+		}
+		log.Printf("auth: %s confirmed with its passkey until %s", p.ID, until.Format(time.TimeOnly))
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "until": until.UTC()})
 	})
 	mux.HandleFunc("POST /api/front/auth/lock", func(w http.ResponseWriter, r *http.Request) {
@@ -232,21 +283,33 @@ func hasDevice(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// errNotReadOnlyRow: the owner asked to let a full client set up an unlock.
-var errNotReadOnlyRow = errors.New("that device is not read-only: an unlock is for a read-only device")
-
-// allowUnlockSetup opens a read-only client's window to set up its unlock.
+// allowUnlockSetup opens a client's window to set up a passkey: a read-only
+// one's unlock, or a full one's confirmation (V0.passkey-step-up).
 func (f *Front) allowUnlockSetup(id, by string) (time.Time, string, error) {
 	st := f.opt.Auth
 	for _, v := range st.List() {
 		if v.ID == id && !v.Pending {
-			if !st.ReadOnly(id) {
-				return time.Time{}, "", errNotReadOnlyRow
-			}
 			return st.AllowEnrol(id, by), v.Name, nil
 		}
 	}
 	return time.Time{}, "", session.ErrNoClient
+}
+
+// stepUp answers 403 {stepUp: true} when the session may not change who is
+// trusted now (V0.passkey-step-up); passkey says it has one here to confirm
+// with, so the web client asks for it and sends the request again.
+func (f *Front) stepUp(w http.ResponseWriter, r *http.Request) bool {
+	st := f.opt.Auth
+	err := st.StepUp(sessionID(r))
+	if err == nil {
+		return true
+	}
+	has := false
+	if d := DeviceOf(r); d != nil {
+		has = len(st.UnlockIDs(d.Client(), rpIDOf(r))) > 0
+	}
+	api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": err.Error(), "stepUp": true, "passkey": has})
+	return false
 }
 
 // watchUnlock wires what an unlock's end does: the client's forwards close

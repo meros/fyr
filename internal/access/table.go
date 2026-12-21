@@ -247,6 +247,7 @@ var frontRoutes = map[string]Class{
 	"POST /api/front/auth/passkey/challenge": View,
 	"POST /api/front/auth/passkey/enrol":     View,
 	"POST /api/front/auth/unlock":            View,
+	"POST /api/front/auth/confirm":           View, // V0.passkey-step-up: a full client confirms with its passkey
 	"POST /api/front/auth/lock":              View,
 
 	"/api/":                Read, // answers that it is not a host's route

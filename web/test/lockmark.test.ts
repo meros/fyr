@@ -16,8 +16,8 @@ test("the front's readOnly reaches the store, and its absence clears it", () => 
 });
 
 // V0.passkey-unlock: the front's lock reaches the store; the mark's words follow it.
-import { askUnlock, answerAsk, credentialBody, lockWords, minutesLeft, decodeLock, fromB64url, localLock, pressedNow, resetLock, setCanUnlock, toB64url, unlockedUntil } from "../src/unlock.ts";
-import { request, setLockedHandler } from "../src/http.ts";
+import { askConfirm, askUnlock, answerAsk, credentialBody, lockWords, minutesLeft, decodeLock, fromB64url, localLock, pressedNow, resetLock, setCanUnlock, toB64url, unlockedUntil } from "../src/unlock.ts";
+import { isStepUp, request, setLockedHandler, setStepUpHandler } from "../src/http.ts";
 
 test("the front's lock reaches the store only for a read-only device, and the cache never keeps it", () => {
   const raw = { now: "2026-12-21T10:00:00Z", user: "owner", front: { id: "F", name: "front" }, hosts: [] };
@@ -113,6 +113,56 @@ test("a refused write asks for the unlock only after the owner's own press, and 
     assert.equal((await q).status, 403);
   } finally {
     globalThis.fetch = realFetch;
+    resetLock();
+  }
+});
+
+test("V0.passkey-step-up: a call refused for want of a confirmation asks the passkey only after the owner's press, and is sent once more", async () => {
+  resetLock();
+  setStepUpHandler((now) => askConfirm(now));
+  assert.equal(isStepUp(403, { stepUp: true, passkey: true }), true);
+  assert.equal(isStepUp(403, { stepUp: true, passkey: false }), false, "no passkey here: nothing to ask");
+  assert.equal(isStepUp(200, { stepUp: true, passkey: true }), false);
+  const realFetch = globalThis.fetch;
+  const g = globalThis as Record<string, unknown>;
+  const had = { window: g.window, PublicKeyCredential: g.PublicKeyCredential, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+  const calls: string[] = [];
+  let confirmed = false;
+  let gets = 0;
+  globalThis.fetch = (async (url: string) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.endsWith("/auth/passkey/challenge")) return new Response(JSON.stringify({ ok: true, publicKey: { challenge: "AAAA", rpId: "localhost", allowCredentials: [{ type: "public-key", id: "AQ" }] } }), { status: 200 });
+    if (u.endsWith("/auth/confirm")) {
+      confirmed = true;
+      return new Response(JSON.stringify({ ok: true, until: new Date(Date.now() + 300_000).toISOString() }), { status: 200 });
+    }
+    return confirmed ? new Response(JSON.stringify({ ok: true }), { status: 200 }) : new Response(JSON.stringify({ ok: false, stepUp: true, passkey: true, error: "confirm it" }), { status: 403 });
+  }) as typeof fetch;
+  g.window = { isSecureContext: true };
+  g.PublicKeyCredential = function () {};
+  const enc = (x: string) => new TextEncoder().encode(x).buffer;
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { credentials: { get: async () => (gets++, { id: "AQ", response: { clientDataJSON: enc("{}"), authenticatorData: enc("ad"), signature: enc("sig") } }) } },
+  });
+  try {
+    // Nothing pressed: the refusal stands and no passkey sheet opens.
+    let r = await request("/api/front/auth/add", { method: "POST", body: {} });
+    assert.equal(r.status, 403);
+    assert.equal(gets, 0);
+    // Pressed: the sheet asks, the front confirms, and the call goes once more.
+    pressedNow();
+    calls.length = 0;
+    r = await request("/api/front/auth/add", { method: "POST", body: {} });
+    assert.equal(r.status, 200);
+    assert.equal(gets, 1);
+    assert.deepEqual(calls, ["/api/front/auth/add", "/api/front/auth/passkey/challenge", "/api/front/auth/confirm", "/api/front/auth/add"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    g.window = had.window;
+    g.PublicKeyCredential = had.PublicKeyCredential;
+    if (had.navigator) Object.defineProperty(globalThis, "navigator", had.navigator);
     resetLock();
   }
 });

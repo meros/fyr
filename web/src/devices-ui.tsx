@@ -10,6 +10,7 @@ import { AddDeviceQR } from "./add-device-qr.tsx";
 import { blockedLine, codeShow, deviceLine, devicesNeed, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
 import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
+import { confirm, enrol, passkeysWork } from "./unlock.ts";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
 
@@ -66,6 +67,20 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
     reload();
     return r as Record<string, unknown>;
   };
+  // V0.passkey-step-up: this device's own passkey, set up or used from its row (the owner's press starts the browser's
+  // passkey sheet).
+  const ceremony = async (f: typeof enrol) => {
+    setBusy(true);
+    setMsg(null);
+    const r = await f();
+    setBusy(false);
+    if (!r.ok) {
+      if (!r.cancelled) setMsg(r.error);
+      return;
+    }
+    env.saved();
+    reload();
+  };
   const { signedIn, waiting } = splitDevices(s);
   const ro = env.readOnly || busy;
   const you = s.you;
@@ -107,7 +122,7 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           ))}
         </Group>
       )}
-      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can. With a passkey it unlocks writes for 5 minutes at a time: switching it to read-only, or Allow unlock setup on its row, lets it set one up in the next 10 minutes (press the lock mark on it).">
+      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can. With a passkey it unlocks writes for 5 minutes at a time: switching it to read-only, or Allow unlock setup on its row, lets it set one up in the next 10 minutes (press the lock mark on it). Adding or approving a device and pairing a host need a full device's passkey (Confirm with passkey on its row, or the browser asks when you press), or fyr device and fyr pair on the machine that runs Fyr, which never ask for one.">
         {signedIn.length === 0 && <Empty text="No device is signed in." />}
         {signedIn.map((d) => (
           <DeviceItem
@@ -121,6 +136,7 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
             onReadOnly={(on) => void act("readonly", { id: d.id, on })}
             onUnlockSetup={() => void act("unlock-setup", { id: d.id })}
             onUnlockRemove={() => void act("unlock-remove", { id: d.id })}
+            onPasskey={(f) => void ceremony(f)}
           />
         ))}
       </Group>
@@ -185,6 +201,7 @@ function DeviceItem({
   onReadOnly,
   onUnlockSetup,
   onUnlockRemove,
+  onPasskey,
 }: {
   d: DeviceRow;
   now: number;
@@ -195,9 +212,19 @@ function DeviceItem({
   onReadOnly(on: boolean): void;
   onUnlockSetup(): void;
   onUnlockRemove(): void;
+  onPasskey(f: typeof enrol): void;
 }) {
   const ses = sessionLines(d, now);
   const setupOpen = !!d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now;
+  // A passkey belongs to an address (0042): this device's own counts at the name this page was opened by.
+  const here = typeof location !== "undefined" && !!d.unlock?.includes(location.hostname.toLowerCase());
+  const full = !d.readOnly && !d.blocked;
+  // The row's own buttons beside Read-only and Sign out: with any, the phone puts them on a line of their own.
+  const extra =
+    d.blocked ||
+    (d.readOnly && !you && (!!d.unlock?.length || !setupOpen)) ||
+    (full && !you && !!d.unlock?.length) ||
+    (full && you && (here || (setupOpen && passkeysWork())));
   return (
     <Row
       class="dev"
@@ -207,7 +234,7 @@ function DeviceItem({
           {you && <span class="pst thisdev">this device</span>}
         </>
       }
-      acts={d.blocked}
+      acts={extra}
       desc={
         <>
           {deviceLine(d, now)}
@@ -242,6 +269,21 @@ function DeviceItem({
             </Button>
           )}
           {d.readOnly && !you && !!d.unlock?.length && <ConfirmButton label="Remove unlock" disabled={disabled} onConfirm={onUnlockRemove} />}
+          {/* V0.passkey-step-up (0030 Amendment 2 (4)): adding or approving a device and pairing a host need a full
+              device's passkey. Another full device's row takes its passkey away (fyr open or fyr device unlock-setup on
+              the machine lets one set one up); this device's own row sets one up inside its window and confirms with
+              it (5 minutes). */}
+          {full && !you && !!d.unlock?.length && <ConfirmButton label="Remove passkey" disabled={disabled} onConfirm={onUnlockRemove} />}
+          {full && you && !here && setupOpen && passkeysWork() && (
+            <Button class="btn" disabled={disabled} onClick={() => onPasskey(enrol)}>
+              Set up passkey
+            </Button>
+          )}
+          {full && you && here && (
+            <Button class="btn" disabled={disabled} onClick={() => onPasskey(confirm)}>
+              Confirm with passkey
+            </Button>
+          )}
           <ConfirmButton label="Sign out" disabled={disabled} onConfirm={onSignOut} />
         </>
       }

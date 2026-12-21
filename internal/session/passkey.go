@@ -71,7 +71,7 @@ var (
 	ErrNoEnrol      = errors.New("setting up an unlock needs a full device's allow: switch this device to read-only from a full device, press Allow unlock setup on its row in Settings → Sign-in, or run fyr device unlock-setup on the machine that runs Fyr")
 	ErrChallenge    = errors.New("the passkey's request ended: try again")
 	ErrNoPasskey    = errors.New("no unlock is set up for this device at this address")
-	ErrUnlockLocked = errors.New("too many failed unlocks: this device's unlock is locked for 10 minutes")
+	ErrUnlockLocked = errors.New("too many failed passkey tries: this device's passkey is locked for 10 minutes")
 	ErrTooMany      = errors.New("this device has as many passkeys as it may keep: remove one first")
 )
 
@@ -87,7 +87,7 @@ func (s *Store) openPasskeys() error {
 	if s.passkeys == nil {
 		s.passkeys = map[string][]Passkey{}
 	}
-	s.enrol, s.challenges, s.grants, s.fails, s.blocked = map[string]time.Time{}, map[string]challenge{}, map[string]*grant{}, map[string][]time.Time{}, map[string]time.Time{}
+	s.enrol, s.challenges, s.grants, s.proofs, s.fails, s.blocked = map[string]time.Time{}, map[string]challenge{}, map[string]*grant{}, map[string]*grant{}, map[string][]time.Time{}, map[string]time.Time{}
 	return nil
 }
 
@@ -170,10 +170,11 @@ func (s *Store) Enrol(d *Device, origin, rpID, agent string, c Credential) (Pass
 	defer s.mu.Unlock()
 	ch, ok := s.takeChallengeLocked(d.Hash, PurposeEnrol)
 	switch {
-	case !s.readOnly[client]:
-		return Passkey{}, ErrNotReadOnly
-	case !s.now().Before(s.enrol[client]):
+	case !s.now().Before(s.enrolOpenLocked(d)):
 		s.auditLocked("unlock-setup-refused", "device:"+client, "no window open")
+		if !s.readOnly[client] {
+			return Passkey{}, ErrNoKeySetup
+		}
 		return Passkey{}, ErrNoEnrol
 	case !ok:
 		return Passkey{}, ErrChallenge
@@ -231,19 +232,41 @@ func (s *Store) Passkeys(client string) []Passkey {
 func (s *Store) Unlock(d *Device, origin, rpID string, c Credential) (time.Time, error) {
 	client := d.Client()
 	s.mu.Lock()
-	now := s.now()
-	ch, ok := s.takeChallengeLocked(d.Hash, PurposeUnlock)
 	if !s.readOnly[client] {
+		s.takeChallengeLocked(d.Hash, PurposeUnlock)
 		s.mu.Unlock()
 		return time.Time{}, ErrNotReadOnly
 	}
+	if err := s.assertLocked(d, PurposeUnlock, origin, rpID, c); err != nil {
+		return time.Time{}, err // assertLocked let go of s.mu
+	}
+	now := s.now()
+	until := now.Add(UnlockFor)
+	s.endGrantLocked(d.Hash)
+	g := &grant{client: client, until: until}
+	g.timer = time.AfterFunc(UnlockFor, func() { s.expire(d.Hash, g) })
+	s.grants[d.Hash] = g
+	s.auditLocked("unlock", "device:"+client, fmt.Sprintf("%s for 5 minutes, at %s", d.ID, rpID))
+	s.mu.Unlock()
+	return until, nil
+}
+
+// assertLocked checks c against the client's passkeys at rpID, for the
+// session's challenge of purpose. On success it keeps the new sign counter
+// and returns nil, s.mu still held. On failure it counts the try (five in 10
+// minutes lock the client's passkey for 10 minutes), lets go of s.mu, tells
+// OnUnlockLocked when the try locked it, and returns the error.
+func (s *Store) assertLocked(d *Device, purpose, origin, rpID string, c Credential) error {
+	client := d.Client()
+	now := s.now()
+	ch, ok := s.takeChallengeLocked(d.Hash, purpose)
 	if now.Before(s.blocked[client]) {
 		s.mu.Unlock()
-		return time.Time{}, ErrUnlockLocked
+		return ErrUnlockLocked
 	}
 	if !ok {
 		s.mu.Unlock()
-		return time.Time{}, ErrChallenge
+		return ErrChallenge
 	}
 	idx := -1
 	for i, p := range s.passkeys[client] {
@@ -260,9 +283,9 @@ func (s *Store) Unlock(d *Device, origin, rpID string, c Credential) (time.Time,
 		count, err = webauthn.Assert(webauthn.Credential{Key: p.Key, Alg: p.Alg, Count: p.Count}, unb64(c.ClientDataJSON), unb64(c.AuthenticatorData), unb64(c.Signature), webauthn.Expect{Challenge: ch, Origin: origin, RPID: rpID})
 	}
 	if err != nil {
-		ev := "unlock-refused"
+		ev := purpose + "-refused"
 		if errors.Is(err, webauthn.ErrCounter) {
-			ev = "unlock-counter" // the key may be cloned
+			ev = purpose + "-counter" // the key may be cloned
 		}
 		s.auditLocked(ev, "device:"+client, d.ID+": "+err.Error())
 		locked := s.failLocked(client, now)
@@ -273,22 +296,15 @@ func (s *Store) Unlock(d *Device, origin, rpID string, c Credential) (time.Time,
 			for _, f := range fs {
 				f(ref)
 			}
-			return time.Time{}, ErrUnlockLocked
+			return ErrUnlockLocked
 		}
-		return time.Time{}, err
+		return err
 	}
 	p := &s.passkeys[client][idx]
 	p.Count, p.Used = count, now
 	s.saveJSON(kvPasskeys, s.passkeys)
 	delete(s.fails, client)
-	until := now.Add(UnlockFor)
-	s.endGrantLocked(d.Hash)
-	g := &grant{client: client, until: until}
-	g.timer = time.AfterFunc(UnlockFor, func() { s.expire(d.Hash, g) })
-	s.grants[d.Hash] = g
-	s.auditLocked("unlock", "device:"+client, fmt.Sprintf("%s for 5 minutes, at %s", d.ID, rpID))
-	s.mu.Unlock()
-	return until, nil
+	return nil
 }
 
 // failLocked counts a failed unlock; true when it locks the client's unlock.
@@ -368,6 +384,11 @@ func (s *Store) endClientGrantsLocked(client string) bool {
 		if g.client == client {
 			s.endGrantLocked(h)
 			ended = true
+		}
+	}
+	for h, g := range s.proofs {
+		if g.client == client {
+			delete(s.proofs, h)
 		}
 	}
 	delete(s.enrol, client)

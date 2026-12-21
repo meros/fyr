@@ -273,7 +273,7 @@ func TestAFreshSessionCannotWidenTrust(t *testing.T) {
 	}
 	for _, path := range []string{"/api/front/auth/add", "/api/front/auth/approve"} {
 		r, err := authtest.Do(f.URL(), authtest.Request{Method: "POST", Path: path, Cookie: cookie, Header: map[string]string{"Origin": f.URL()}, Body: strings.NewReader(`{"code":"ABCD2345"}`)})
-		if err != nil || r.Status != 403 || !strings.Contains(string(r.Body), "too new") {
+		if err != nil || r.Status != 403 || !strings.Contains(string(r.Body), `"stepUp":true`) {
 			t.Errorf("%s with a fresh session: %v %d %s", path, err, r.Status, r.Body)
 		}
 	}

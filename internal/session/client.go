@@ -387,6 +387,7 @@ func (s *Store) signOutLocked(id, by string, known *ClientRef) (gone Gone) {
 		delete(s.devices, h)
 		delete(s.saved, h)
 		s.endGrantLocked(h)
+		delete(s.proofs, h)
 		delete(s.challenges, h)
 	}
 	for _, c := range gone.Clients { // V0.passkey-unlock: a signed-out client's passkeys go with it
@@ -538,7 +539,15 @@ func (s *Store) BindNode(sessionID, node, nodeName string, approve bool) (d Devi
 // unlockViewLocked adds what the row says of the client's unlock.
 func (s *Store) unlockViewLocked(v DeviceView) DeviceView {
 	v.Unlock = s.passkeyNamesLocked(v.ID)
-	if u := s.enrol[v.ID]; s.now().Before(u) {
+	u := s.enrol[v.ID]
+	for _, d := range s.devices { // V0.passkey-step-up: a full client's own windows (fyr open, a confirmation)
+		if !d.Pending && d.Client() == v.ID {
+			if w := s.enrolOpenLocked(d); w.After(u) {
+				u = w
+			}
+		}
+	}
+	if s.now().Before(u) {
 		v.UnlockSetupUntil = u
 	}
 	return v

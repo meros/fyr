@@ -5,7 +5,7 @@
 //
 // Never interrupt the owner (U26): a refused write asks for the unlock only when the owner pressed or typed in the
 // last few seconds (it was their press that wrote); a write nobody pressed fails as before, and nothing opens.
-import { request, replyError, setLockedHandler } from "./http.ts";
+import { request, replyError, setLockedHandler, setStepUpHandler } from "./http.ts";
 import { frontPath } from "./urls.ts";
 
 /** What the front says of this device's lock (GET /api/front/state `lock`). Times are the front's clock, ISO. */
@@ -113,7 +113,7 @@ function words(e: unknown): string {
 
 export type Outcome = { ok: true; until?: string } | { ok: false; error: string; cancelled?: boolean };
 
-async function challenge(purpose: "enrol" | "unlock"): Promise<Json | string> {
+async function challenge(purpose: "enrol" | "unlock" | "confirm"): Promise<Json | string> {
   try {
     const r = await request(frontPath("/auth/passkey/challenge"), { method: "POST", body: { purpose } });
     const pk = (r.json as Json | null)?.publicKey;
@@ -165,6 +165,22 @@ export async function unlock(): Promise<Outcome> {
   const out = await finish("/auth/unlock", credentialBody(c as PublicKeyCredential));
   if (out.ok) setState({ until: out.until, lockedAt: undefined });
   return out;
+}
+
+/** V0.passkey-step-up: confirms with a full device's passkey, so this session may change who is trusted (add or approve
+ *  a device, pair a host) for the next 5 minutes. */
+export async function confirm(): Promise<Outcome> {
+  if (!passkeysWork()) return { ok: false, error: "This browser cannot use passkeys here: open Fyr by its https name, or run the command on the machine that runs Fyr." };
+  const pk = await challenge("confirm");
+  if (typeof pk === "string") return { ok: false, error: pk };
+  let c: Credential | null;
+  try {
+    c = await navigator.credentials.get({ publicKey: requestOptions(pk) });
+  } catch (e) {
+    return { ok: false, error: words(e), cancelled: e instanceof DOMException && e.name === "NotAllowedError" };
+  }
+  if (!c) return { ok: false, error: "The passkey was not used.", cancelled: true };
+  return finish("/auth/confirm", credentialBody(c as PublicKeyCredential));
 }
 
 /** Locks writes again now (the owner's tap on the open lock). */
@@ -266,6 +282,24 @@ export function askUnlock(now = Date.now()): Promise<boolean> {
 
 setLockedHandler((now) => askUnlock(now));
 
+let confirming: Promise<boolean> | null = null;
+
+/** V0.passkey-step-up: a call that changes who is trusted was refused for want of a confirmation, and this device has a
+ *  passkey here. When the owner's own press sent it, the browser's passkey sheet asks at once (it is the answer to that
+ *  press, U26); true sends the call once more. Otherwise, or when the owner cancels, the refusal stays as it is and
+ *  says what to do. */
+export function askConfirm(now = Date.now()): Promise<boolean> {
+  if (now - lastPress > PRESS_FRESH_MS) return Promise.resolve(false);
+  confirming ??= confirm()
+    .then((r) => r.ok)
+    .finally(() => {
+      confirming = null;
+    });
+  return confirming;
+}
+
+setStepUpHandler((now) => askConfirm(now));
+
 /** The overlay's answer to an ask: unlocked, or the owner closed it. */
 export function answerAsk(ok: boolean): void {
   const w = waiting;
@@ -279,6 +313,7 @@ export function resetLock(): void {
   local = {};
   waiting = [];
   inflight = null;
+  confirming = null;
   lastPress = 0;
   canUnlock = () => false;
 }

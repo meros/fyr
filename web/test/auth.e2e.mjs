@@ -258,15 +258,32 @@ try {
     await c.waitFor(app, `${size.name}: the waiting page to go in after approval`);
     await c.close();
 
+    // V0.passkey-step-up: the stack asks for a passkey to change who is trusted. This computer signs in with a fresh
+    // fyr open session on localhost (WebAuthn needs a name), sets up its passkey from its row (a security key: a
+    // computer's may be any authenticator), and the Allow below asks for it. It signs in before the tablet waits: a
+    // device approves only one that came after it.
+    const s2 = await newTab(size);
+    await s2.send("WebAuthn.enable", { enableUI: false });
+    await s2.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "usb", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    const once = await owner("POST", "/session/once");
+    const lu = new URL(once.body.url);
+    lu.hostname = "localhost";
+    const base = lu.origin;
+    await s2.navigate(lu.toString());
+    await s2.waitFor(app, `${size.name}: fyr open's link signs the computer in on localhost`);
     // A new tailnet node waits; a signed-in device allows it in Settings → Devices.
     const w = await newTab(size);
     await w.navigate(stackInfo.tablets[si] + "/");
     await w.waitFor(`/[A-Z2-9]{4}-[A-Z2-9]{4}/.test(document.body.innerText)`, `${size.name}: the new tablet's page to show a code`);
     const wCode = (await w.text()).match(/[A-Z2-9]{4}-[A-Z2-9]{4}/)?.[0] ?? "";
-    const s2 = await newTab(size);
-    await s2.setCookie(stackInfo.loopback, stackInfo.local);
-    await s2.navigate(settingsUrl(stackInfo.loopback));
+    await s2.navigate(settingsUrl(base));
     await s2.waitFor(`document.querySelectorAll('.dev').length >= 3`, `${size.name}: Settings, Devices to list the devices`);
+    const rowButton = (label) => `[...document.querySelectorAll('.dev button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled)`;
+    await s2.waitFor(rowButton("Set up passkey"), `${size.name}: this computer's row to offer Set up passkey (fyr open's session)`);
+    await s2.evaluate(`${rowButton("Set up passkey")}.click()`);
+    await s2.waitFor(rowButton("Confirm with passkey"), `${size.name}: Set up passkey to make a passkey the front takes`);
+    const confirmed = () => s2.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => !!j.lock?.confirmed)`);
+    check((await confirmed()) === false, `${size.name}: setting up a passkey confirms nothing by itself`);
     const myWait = `[...document.querySelectorAll('.dev.wait')].find((d) => d.textContent.includes(${JSON.stringify(wCode)}))`;
     await s2.waitFor(myWait, `${size.name}: the waiting tablet to show in Devices`);
     check((await s2.evaluate(`document.documentElement.scrollWidth <= innerWidth`)) === true, `${size.name}: Devices does not scroll sideways`);
@@ -275,9 +292,11 @@ try {
     // disabled button does nothing: wait for it to be enabled, and press again until the tablet is in.
     const allow = `[...(${myWait}?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Allow' && !b.disabled)`;
     await s2.waitFor(allow, `${size.name}: Allow to be enabled`);
-    const tabletIn = await pressUntil(s2, `${allow}?.click()`, w, app, 30_000);
+    // The press is the owner's own (a pointerdown, as a finger makes): the refusal asks for the passkey and Allow goes again.
+    const tabletIn = await pressUntil(s2, `(() => { const b = ${allow}; b?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b?.click(); })()`, w, app, 30_000);
     if (!tabletIn) failures.push(`timed out waiting for ${size.name}: the tablet to go in once Allow was pressed`), console.log(`FAIL timed out waiting for ${size.name}: the tablet to go in once Allow was pressed`);
     else console.log(`ok   ${size.name}: the tablet went in once Allow was pressed`);
+    check((await confirmed()) === true, `${size.name}: Allow asked for the passkey and the front holds the confirmation`);
     await w.close();
 
     // Add a device on a signed-in device: Create link (V0.settings-ia: the button names what the press makes; "Add a
@@ -289,7 +308,7 @@ try {
 
     // Settings → Hosts → Add a host (Decision 0049 Pillar 5.1): the dedicated hosts/add pairing sub-page.
     // Tailnet nodes that are not paired show with why; Create invite opens an invite.
-    await s2.navigate(hostsUrl(stackInfo.loopback));
+    await s2.navigate(hostsUrl(base));
     await s2.waitFor(`!!document.querySelector('.peers section[aria-label="Pairing"] .sg-fb') && !!document.querySelector('.peers section[aria-label="Found, not paired"] .sg-fb')`, `${size.name}: Hosts to show its pairing groups`);
     await s2.evaluate(`(() => { for (const b of document.querySelectorAll('.peers .sg-fb[aria-expanded="false"]')) b.click(); return true; })()`);
     await s2.waitFor(`document.querySelectorAll('.peers .peerrow').length >= 1`, `${size.name}: Hosts to list the paired hosts`);
