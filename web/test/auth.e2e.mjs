@@ -377,7 +377,10 @@ try {
     await t.waitFor(button("Lock now"), `${size.name}: the open lock to offer Lock now`);
     await shot(t, `${size.name}-unlocked`);
     await t.evaluate(`${button("Lock now")}.click()`);
-    await t.waitFor(`${mark} && !document.querySelector('.lockmk.open')`, `${size.name}: Lock now to close the lock`);
+    // The mark drops .open at the press (lock() clears the page's unlock before it sends POST /auth/lock); the overlay
+    // closes only when that POST has answered. Wait for both, or the read below can reach the front before the lock
+    // (V0.relock-read-flake).
+    await t.waitFor(`${mark} && !document.querySelector('.lockmk.open') && !document.querySelector('.lockmk-acts')`, `${size.name}: Lock now to close the lock and the front to answer it`);
     const after = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.lock)`);
     check(!after?.until, `${size.name}: the front says the device is locked again (${JSON.stringify(after)})`);
     await t.close();
