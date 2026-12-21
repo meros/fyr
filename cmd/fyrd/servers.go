@@ -7,14 +7,16 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
+	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
-	"github.com/meros/fyr/internal/server"
+	"github.com/meros/fyr/internal/peerwire"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 )
@@ -83,44 +85,83 @@ type frontParts struct {
 // runningFront is a front that runs: wellKnown is its well-known answer, with
 // the peer port as it is now; done closes once its cache is written at the end.
 type runningFront struct {
-	fr         *front.Front
-	peer       *peer.Env
-	wellKnown  func() peer.WellKnown
-	ownerLogin func() string
-	done       chan struct{}
+	fr        *front.Front
+	wellKnown func() peer.WellKnown
+	done      chan struct{}
+}
+
+// frontRun is what runFront serves a front on, beside its parts.
+type frontRun struct {
+	parts frontParts
+	// side is the install's peer side (nil when its roster did not open).
+	side *peerwire.Side
+	// host is the host the peer side serves members from: nil for a front only.
+	host peerwire.Host
+	// mcp is the host's /mcp on the main port (role both); nil for a front only.
+	mcp http.Handler
+	// dep swaps the client a client-only deploy brings (V0.81); nil for a
+	// front only.
+	dep    *deploy.Deployer
+	ln     net.Listener
+	health []deploy.Check
+	// main serves ln; sockets serves the front's other ways in.
+	main, sockets *servers
+}
+
+// runFront is the one way a front starts, in role front and in role both
+// (V0.51): it makes and runs the front with its peer side, then serves it on
+// the main listener and its sockets. Role both adds the host's /mcp beside the
+// client and the well-known answer for Tailscale Serve.
+func runFront(ctx context.Context, f frontRun) *runningFront {
+	p := f.parts
+	fe := startFront(ctx, p, f.side, f.host)
+	fr := fe.fr
+	if f.dep != nil {
+		// V0.81: a client-only deploy swaps the client this front serves.
+		f.dep.SwitchClient = func(build, dir string) error { return fr.SetClient(build, os.DirFS(dir)) }
+	}
+	handler := fr.Handler()
+	if f.mcp != nil {
+		mux := http.NewServeMux()
+		mux.Handle("/mcp", f.mcp)
+		mux.Handle("/", fr.Handler())
+		handler = mux
+	}
+	f.main.serve(f.ln, deploy.Health(handler, f.health...))
+	serveFrontSockets(p.cfg, fr, p.data, f.ln.Addr().String(), f.sockets) // V0.130
+	if f.mcp != nil && p.cfg.WellKnownListen != "" {
+		// The macOS Serve's way to this answer: it names the peer port too, or condition 1 cannot pair this install.
+		f.sockets.serve(listenLoopback(p.cfg.WellKnownListen), peer.OnlyWellKnown(p.cfg.OwnerLogin, fe.wellKnown))
+		log.Printf("answering /.well-known/fyr for Tailscale Serve at %s", p.cfg.WellKnownListen)
+	}
+	return fe
 }
 
 // startFront makes the front with its peer side (decision 0030 3.6) and runs
-// both. srv is the host's (role both); nil for a front only. It
+// both. host is the host's link handler (role both); nil for a front only. It
 // serves no listener.
-func startFront(ctx context.Context, p frontParts, srv *server.Server) *runningFront {
+func startFront(ctx context.Context, p frontParts, ps *peerwire.Side, host peerwire.Host) *runningFront {
 	id := p.key.ID()
 	// V0.123 (decision 0025): the well-known answer, which the pairing reads.
 	wk := wellKnown(p.cfg, p.name, id)
-	ps := newPeerSide(p.cfg, p.data, p.name, p.key)
 	wellKnownNow := func() peer.WellKnown {
 		w := wk
-		w.Peer = ps.peerPort()
+		w.Peer = ps.Port()
 		if w.Owner == "" {
-			w.Owner = ps.ownerLogin()
+			w.Owner = ps.OwnerLogin()
 		}
 		return w
 	}
-	var fr *front.Front
 	// The front's device data (push keys and subscriptions) stays in this
 	// machine's database, where the host kept it before V0.54.
-	fr = front.New(front.Options{ID: id, ForwardPorts: p.cfg.forwardPorts(), Name: p.name, BuildID: BuildID(), OwnerLogin: p.cfg.OwnerLogin, OwnerFn: ps.ownerLogin, Peer: ps.envOrNil(), ConfigNote: p.cfg.watch.Note, Web: p.webFS,
+	fr := front.New(front.Options{ID: id, ForwardPorts: p.cfg.forwardPorts(), Name: p.name, BuildID: BuildID(), OwnerLogin: p.cfg.OwnerLogin, OwnerFn: ps.OwnerLogin, Peer: ps.Env(), ConfigNote: p.cfg.watch.Note, Web: p.webFS,
 		Push: newPusher(p.st), CacheDir: filepath.Join(p.data, "front"), Store: p.st, Auth: p.auth, Tailnet: tailnetNodes(p.cfg),
-		OwnerRoutes: func(mux *http.ServeMux) {
-			if ps != nil {
-				ps.ownerRoutes(fr)(mux)
-			}
-		},
-		HostBusy:  p.busy,
-		WellKnown: wellKnownNow}, p.hosts)
-	rf := &runningFront{fr: fr, peer: ps.envOrNil(), wellKnown: wellKnownNow, ownerLogin: ps.ownerLogin, done: make(chan struct{})}
+		OwnerRoutes: ps.OwnerRoutes,
+		HostBusy:    p.busy,
+		WellKnown:   wellKnownNow}, p.hosts)
+	rf := &runningFront{fr: fr, wellKnown: wellKnownNow, done: make(chan struct{})}
 	go func() { fr.Run(ctx); close(rf.done) }()
-	ps.start(ctx, srv, fr, p.auth)
+	ps.Start(ctx, host, fr, p.auth)
 	return rf
 }
 

@@ -25,6 +25,8 @@ import (
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/peer"
+	"github.com/meros/fyr/internal/peerwire"
 	"github.com/meros/fyr/internal/preview"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/runner"
@@ -189,8 +191,12 @@ func runHost(cmd string, cfg config, webFS fs.FS, hostName, data string, tree *c
 // serve runs the host until a signal: its agents, effects and pollers, the
 // host protocol, and in role both the front on the same port (V0.51). It
 // returns the process exit code so deferred cleanups run before os.Exit.
+//
+// It is fyrd's composition root: each wire* step takes what it needs as
+// arguments and returns what it makes, so the order below is the start order
+// and a step cannot use a part before it is made.
 func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgroup.Tree, rn *kept) int {
-	eng, reg := h.eng, h.reg
+	eng := h.eng
 	ln := listenLoopback(cfg.Listen)
 	att := &attach.Store{Dir: filepath.Join(data, "attachments")}
 	eng.Attach = att
@@ -202,14 +208,15 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	} else {
 		log.Printf("show: no Chrome on PATH; screenshots are off")
 	}
-	w := &wiring{cfg: cfg, h: h, webFS: webFS, hostName: hostName, data: data, tree: tree, rn: rn, eng: eng, reg: reg, ln: ln, att: att}
-	w.wireQuota()
-	w.wireUsage()
-	w.wireAgents()
-	w.wireProjects()
-	w.wireHeavy()
-	w.wireGuard()
-	w.eng.ResumeFreezeAll() // V0.freeze-all: a freeze the owner left holds across the restart
+	b := hostBase{cfg: cfg, h: h, eng: eng, reg: h.reg, webFS: webFS, hostName: hostName, data: data, tree: tree, rn: rn, ln: ln, att: att}
+	quotas, quotaList := wireQuota(b)
+	accountOf := accountsOf(h, quotaList)
+	meter := wireUsage(b, quotas, accountOf)
+	mgr, mcpSrv := wireAgents(b, quotas, meter, accountOf)
+	wireProjects(b, mgr)
+	hp := wireHeavy(b, mgr)
+	wireGuard(b, mgr, hp)
+	eng.ResumeFreezeAll() // V0.freeze-all: a freeze the owner left holds across the restart
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go cfg.watch.run(ctx, cfg.configEvery()) // V0.180: say when the config changed under fyrd
@@ -228,24 +235,21 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 		case <-ctx.Done():
 		}
 	}()
-	w.ctx, w.stop = ctx, stop
-	w.wireDeploy()
-	w.wireBackground()
-	w.wireListeners()
-	dep := w.dep
-	fe := w.fe
-	groups := w.groups
-	stops := w.stops
-	mcpSrv := w.mcpSrv
-	mgr := w.mgr
-	srvs := w.srvs
+	// The setup checker reads the peer environment, which wireListeners makes.
+	var peerEnv atomic.Pointer[peer.Env]
+	dep, gh, setupChecker := wireDeploy(ctx, stop, b, hp.pool, peerEnv.Load)
+	prDetails := wireBackground(ctx, b, mgr, hp.sampler, dep, gh)
+	key := installKey(data)
+	srv := hostServer(b, key.ID(), hostAPI{mgr: mgr, mcpSrv: mcpSrv, quotas: quotas, meter: meter, accountOf: accountOf,
+		sampler: hp.sampler, dep: dep, gh: gh, prDetails: prDetails, setup: setupChecker})
+	fe, srvs := wireListeners(ctx, b, key, srv, dep, hostBusy(mgr, hp.jobs, dep), &peerEnv)
 
 	<-ctx.Done()
 	log.Printf("shutting down")
-	mgr.Closing()           // before the servers drain: an agent that dies now died with the host
-	stops.ResumeStopped()   // non-cgroup hosts: resume guard-stopped processes
-	groups.ThawAtShutdown() // cgroup hosts: thaw guard-frozen leaves (owner FreezeAll stays frozen across restarts)
-	mcpSrv.Close()          // V0.tool-reload: each CLI connects again to the next fyrd
+	mgr.Closing()              // before the servers drain: an agent that dies now died with the host
+	hp.stops.ResumeStopped()   // non-cgroup hosts: resume guard-stopped processes
+	hp.groups.ThawAtShutdown() // cgroup hosts: thaw guard-frozen leaves (owner FreezeAll stays frozen across restarts)
+	mcpSrv.Close()             // V0.tool-reload: each CLI connects again to the next fyrd
 	sctx, cancel := context.WithTimeout(context.Background(), shutdownWait)
 	defer cancel()
 	srvs.shutdown(sctx)
@@ -273,12 +277,15 @@ func serveFront(cfg config, webFS fs.FS, name, data string) {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go cfg.watch.run(ctx, cfg.configEvery()) // V0.180: say when the config changed under fyrd
-	fe := startFront(ctx, frontParts{cfg: cfg, webFS: webFS, name: name, data: data, key: installKey(data), st: st, auth: openAuth(st, cfg.stepUp())}, nil)
+	key := installKey(data)
 	primary := &servers{}
-	primary.serve(ln, deploy.Health(fe.fr.Handler(), storeHealthy(st), webHealthy(webFS), cfg.watch.health))
-	extra := &servers{onErr: func(error) {}}
-	serveFrontSockets(cfg, fe.fr, data, ln.Addr().String(), extra) // V0.130
+	extra := &servers{onErr: func(error) {}} // a side socket that stops does not end a front
 	defer extra.close()
+	fe := runFront(ctx, frontRun{
+		parts: frontParts{cfg: cfg, webFS: webFS, name: name, data: data, key: key, st: st, auth: openAuth(st, cfg.stepUp())},
+		side:  peerwire.NewSide(peerConfig(cfg), data, name, key),
+		ln:    ln, health: []deploy.Check{storeHealthy(st), webHealthy(webFS), cfg.watch.health},
+		main: primary, sockets: extra})
 	log.Printf("build %s (front) listening on http://%s; it follows the hosts it is paired with", BuildID(), ln.Addr())
 	deploy.MarkReady(ln.Addr().String())
 	<-ctx.Done()
