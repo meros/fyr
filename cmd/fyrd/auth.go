@@ -46,6 +46,9 @@ func serveAuthSockets(fr *front.Front, data, listen, public string, serveUsers [
 		// closed (serveSocketUsers lists the users a test or a setup adds).
 		serve(session.PeerListener{Listener: ln, Name: "serve socket", Allow: func(uid int) bool { return uid == 0 || slices.Contains(serveUsers, uid) }},
 			httpguard.ServeSocket(public, fr.Handler()))
+		if public != "" { // fyr device add links a phone there (V0.device-add-origin)
+			fr.SetServeOrigin("https://" + public)
+		}
 		log.Printf("auth: Tailscale Serve socket at %s", ln.Addr())
 	}
 }

@@ -150,6 +150,12 @@ func authCommand(word string, args []string) error {
 		if err != nil {
 			return err
 		}
+		// V0.device-add-origin: a link on this computer's loopback name opens on no phone;
+		// say so instead of printing it.
+		if r, ok := out["reachable"].(bool); ok && !r {
+			note, _ := out["note"].(string)
+			return errors.New(note)
+		}
 		if q, _ := out["qr"].(string); q != "" {
 			fmt.Print(q)
 		}

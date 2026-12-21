@@ -974,6 +974,7 @@ type Provider = { id: string; name: string; color?: string;
 - **An offline host.** The front serves the host's cached state, threads and settings reads with `X-Fyr-Read-At`, read-only; mutations and uncached reads return `503` (`host-offline`).
 - **Trust (decision 0030).** Every install has an Ed25519 key in `<data>/identity.key`. Installs link over mutual TLS 1.3 pinned to install keys (ALPN `fyr-peer/2`) and join a signed roster by same-user Tailscale Serve or owner invite (`fyr pair`). Fronts forward an explicit `Fyr-Actor` principal on every hop.
 - **Which hosts a front follows (V0.retire-discovery).** A front follows another install only because it is paired (the roster, over the peer link); a configured `hosts:` is ignored with a note (V0.observe-gone). Every request to a front needs a session, and a host is reached only over the pipe or the peer link. `/.well-known/fyr` only answers pairing. The fronts mesh, hosts dial nothing, and the client keeps one uplink.
+- **A new device's link (V0.device-add-origin).** `fyr device add` makes its one-time link on an HTTPS origin a phone reaches: the LAN one (`tls`), else Tailscale Serve's (`https://<node>.ts.net:<port>`). Settings → Add a device keeps the browser's own origin unless it is loopback, and then uses the same one. With neither, the link stays on loopback, the answer says `reachable: false` with a note, `fyr device add` prints the note instead of the link and exits non-zero, and Add a device shows the note under the link.
 
 ### 3.18 Usage
 

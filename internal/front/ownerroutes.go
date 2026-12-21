@@ -3,6 +3,7 @@ package front
 import (
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
@@ -15,6 +16,46 @@ import (
 // SetLANOrigin is the https://host:port a phone reaches this front at (decision 0030
 // 3.5); fyr device add makes its QR link there. "" is none.
 func (f *Front) SetLANOrigin(o string) { f.lanOrigin.Store(&o) }
+
+// SetServeOrigin is the https://<node>.ts.net:port Tailscale Serve publishes
+// serve.sock at; fyr device add links there when no LAN origin is set
+// (V0.device-add-origin). "" is none.
+func (f *Front) SetServeOrigin(o string) { f.serveOrigin.Store(&o) }
+
+// phoneOrigin is the HTTPS origin a phone off this machine reaches the front
+// at: the LAN one (tls), else Tailscale Serve's; "" when there is neither.
+func (f *Front) phoneOrigin() string {
+	for _, p := range []*atomic.Pointer[string]{&f.lanOrigin, &f.serveOrigin} {
+		if o := p.Load(); o != nil && *o != "" {
+			return strings.TrimRight(*o, "/")
+		}
+	}
+	return ""
+}
+
+// noPhoneOrigin is what fyr device add and Settings → Add a device say when
+// the only link they can make is a loopback one (V0.device-add-origin).
+const noPhoneOrigin = "No address a phone can reach is set up: Fyr is served on this computer only. " +
+	"Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), " +
+	"or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in."
+
+// addLink makes Add a device's one-time link at origin, else the phone's
+// origin, else at loopback with a note that a phone cannot open it.
+func (f *Front) addLink(origin, loopback, name, by string) map[string]any {
+	if origin == "" {
+		origin = f.phoneOrigin()
+	}
+	reachable := origin != ""
+	if !reachable {
+		origin = strings.TrimRight(loopback, "/")
+	}
+	out := f.oneTimeLink(func(tok string) string { return origin + "/auth/once#" + tok }, session.HowLink, nameOr(name, "a new device"), by, 10*time.Minute)
+	out["reachable"] = reachable
+	if !reachable {
+		out["note"] = noPhoneOrigin
+	}
+	return out
+}
 
 // OwnerHandler serves the owner socket (V0.130 (1), V0.157): the one local
 // channel, which no mode gates. fyr open, fyr device add|approve|revoke|allow|list
@@ -61,11 +102,8 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		if !api.DecodeOptional(w, r, &b, httpguard.SmallBody) {
 			return
 		}
-		add := link
-		if o := f.lanOrigin.Load(); o != nil && *o != "" { // a phone is far from the owner socket's own origin: its link is the HTTPS one
-			add = func(tok string) string { return strings.TrimRight(*o, "/") + "/auth/once#" + tok }
-		}
-		api.WriteJSON(w, 200, f.oneTimeLink(add, session.HowLink, nameOr(b.Name, "a new device"), "", 10*time.Minute))
+		// A phone is far from the owner socket's own origin: its link is an HTTPS one.
+		api.WriteJSON(w, 200, f.addLink("", origin, b.Name, ""))
 	})
 	mux.HandleFunc("POST /device/approve", func(w http.ResponseWriter, r *http.Request) {
 		if !needAuth(w) {
