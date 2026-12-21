@@ -319,7 +319,7 @@ function MInbox(p: PhoneProps) {
           )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
               connection here; a press opens a sheet with the sentence (no hover on a phone). */}
-          <LockMark on={p.store.readOnly} phone />
+          <LockMark on={p.store.readOnly} lock={p.store.lock} skew={p.store.clockOffset} phone />
           <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} phone holdOk={MOCK_OK_HOLD} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}

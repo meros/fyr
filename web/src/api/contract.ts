@@ -160,7 +160,7 @@ export interface Api {
   /** V0.157: Settings → Sign-in: the signed-in devices, the ones that wait, the browser way in's mode. */
   authState(): Promise<Result<AuthState>>;
   /** V0.157: approve (code or id), deny, revoke (sign out on every host), allow (a signed-out device again), add (a one-time link and its QR code), mode (browser way in). */
-  authAct(action: "approve" | "deny" | "revoke" | "allow" | "add" | "mode" | "readonly", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string } & Record<string, unknown>>;
+  authAct(action: "approve" | "deny" | "revoke" | "allow" | "add" | "mode" | "readonly" | "unlock-setup" | "unlock-remove", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string } & Record<string, unknown>>;
   /** V0.159: Settings → Hosts: the paired installs, the nodes that are not, the open invite. */
   peerState(): Promise<Result<PeerState>>;
   /** V0.159: invite (open one here: a code, a QR image, a link) or join (an invite from another install); #259: ignore {id, on} a found install. */

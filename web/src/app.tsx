@@ -219,11 +219,11 @@ function App() {
   const railUpdate = useMemo(
     () => (
       <>
-        <LockMark on={store.readOnly} />
+        <LockMark on={store.readOnly} lock={store.lock} skew={store.clockOffset} />
         <DeployMark p={deploy} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />
       </>
     ),
-    [deploy, store.threads, store.conn, store.readOnly],
+    [deploy, store.threads, store.conn, store.readOnly, store.lock, store.clockOffset],
   );
 
   /** V0.freeze-all: the banner's Unfreeze, the owner's press. */

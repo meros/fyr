@@ -142,7 +142,7 @@ var kinds = map[string]Class{
 	"front.projectOrder":       View,
 	"front.hostOrder":          View,
 	"front.hostMark":           View,
-	"front.hostId":             Write, // trusts another install under a host's name
+	"front.hostId":             Trust, // trusts another install under a host's name
 	"front.projectGroupSave":   Write,
 	"front.projectGroupDelete": Write,
 	"front.projectLink":        Write,
@@ -222,21 +222,32 @@ var frontRoutes = map[string]Class{
 	"POST /api/front/push/prefs":       View,
 	"POST /api/front/push/test":        View, // goes to the device that asked
 
-	// Settings → Sign-in and Hosts: who is trusted (rule 5). All write but
-	// their state reads.
-	"GET /api/front/auth/state":     Read,
-	"POST /api/front/auth/approve":  Write,
-	"POST /api/front/auth/deny":     Write,
-	"POST /api/front/auth/revoke":   Write,
-	"POST /api/front/auth/allow":    Write,
-	"POST /api/front/auth/add":      Write,
-	"POST /api/front/auth/mode":     Write,
-	"POST /api/front/auth/readonly": Write, // its own switch too (rule 5)
-	"GET /api/front/peer/state":     Read,
-	"POST /api/front/peer/invite":   Write,
-	"POST /api/front/peer/remove":   Write,
-	"POST /api/front/peer/ignore":   Write,
-	"POST /api/front/peer/join":     Write,
+	// Settings → Sign-in and Hosts: who is trusted (rule 5). All trust but
+	// their state reads; a read-only client may still sign itself out (the
+	// front lets that one revoke through).
+	"GET /api/front/auth/state":          Read,
+	"POST /api/front/auth/approve":       Trust,
+	"POST /api/front/auth/deny":          Trust,
+	"POST /api/front/auth/revoke":        Trust,
+	"POST /api/front/auth/allow":         Trust,
+	"POST /api/front/auth/add":           Trust,
+	"POST /api/front/auth/mode":          Trust,
+	"POST /api/front/auth/readonly":      Trust, // its own switch too (rule 5)
+	"POST /api/front/auth/unlock-setup":  Trust, // lets a read-only client set up its unlock
+	"POST /api/front/auth/unlock-remove": Trust,
+	"GET /api/front/peer/state":          Read,
+	"POST /api/front/peer/invite":        Trust,
+	"POST /api/front/peer/remove":        Trust,
+	"POST /api/front/peer/ignore":        Trust,
+	"POST /api/front/peer/join":          Trust,
+
+	// V0.passkey-unlock: this client's own passkey ceremonies. They change only
+	// its own record, and each checks what it needs itself: setting up the
+	// unlock needs a full client's allow, the unlock a passkey.
+	"POST /api/front/auth/passkey/challenge": View,
+	"POST /api/front/auth/passkey/enrol":     View,
+	"POST /api/front/auth/unlock":            View,
+	"POST /api/front/auth/lock":              View,
 
 	"/api/":                Read, // answers that it is not a host's route
 	"/mcp":                 Read, // not found: agents talk to their host

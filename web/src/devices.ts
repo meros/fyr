@@ -25,6 +25,9 @@ export interface DeviceRow {
   blocked?: boolean;
   /** V0.readonly-client: it reads and changes only its own view, on every host */
   readOnly?: boolean;
+  /** V0.passkey-unlock: the addresses it has a passkey for, and when its window to set one up ends */
+  unlock?: string[];
+  unlockSetupUntil?: string;
   how: "local" | "tailnet" | "link" | "code" | string;
   created: string;
   lastSeen: string;
@@ -89,8 +92,15 @@ export function deviceLine(d: DeviceRow, now: number): string {
   if (here) out.push(`last used ${ago(d.lastSeen, now)}`);
   if (d.hosts?.length) out.push(`${here ? "also" : "signed in"} on ${d.hosts.join(", ")}`);
   if (d.blocked) out.push("cannot sign in again");
-  if (d.readOnly) out.push("read-only");
+  if (d.readOnly) out.push(unlockWords(d, now));
   return out.join(" · ");
+}
+
+/** V0.passkey-unlock (decision 0042 6): what a read-only device's row says of its unlock. */
+export function unlockWords(d: Pick<DeviceRow, "unlock" | "unlockSetupUntil">, now: number): string {
+  if (d.unlock?.length) return "read-only, unlock set up";
+  if (d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now) return "read-only, may set up an unlock now";
+  return "read-only, no unlock yet";
 }
 
 /** The fold under a device with several sessions: its label, and a line for each session the host names. */

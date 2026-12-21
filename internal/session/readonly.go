@@ -48,6 +48,7 @@ func (s *Store) SetReadOnly(id string, on bool, by string) (ClientRef, error) {
 			ev = "full"
 		}
 		s.auditLocked(ev, by, c.ID+" ("+c.Name+")")
+		s.switchedLocked(c.ID, on, by)
 	}
 	fs := append([]func(ClientRef, bool){}, s.onReadOnly...)
 	s.mu.Unlock()
@@ -71,6 +72,7 @@ func (s *Store) ApplyReadOnly(id, name string, on bool) {
 			ev = "full"
 		}
 		s.auditLocked(ev, "roster", id+" ("+name+")")
+		s.switchedLocked(id, on, "roster")
 	}
 	fs := append([]func(ClientRef, bool){}, s.onReadOnly...)
 	s.mu.Unlock()
@@ -99,6 +101,18 @@ func (s *Store) ReadOnlyClients() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// switchedLocked is what a change of the switch does to the unlock
+// (V0.passkey-unlock): every unlock of the client ends, and a client switched
+// to read-only may set up its unlock for EnrolFor. The press that switched it
+// was a full client's or the owner socket's, which is the allow rule 4 asks
+// for.
+func (s *Store) switchedLocked(client string, on bool, by string) {
+	s.endClientGrantsLocked(client)
+	if on {
+		s.allowEnrolLocked(client, by)
+	}
 }
 
 func (s *Store) setReadOnlyLocked(id string, on bool) bool {

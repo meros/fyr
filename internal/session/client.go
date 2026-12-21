@@ -198,10 +198,14 @@ type DeviceView struct {
 	// Blocked: its node gets no new session until the owner allows it.
 	Blocked bool `json:"blocked,omitempty"`
 	// ReadOnly: the owner switched it to read-only (V0.readonly-client).
-	ReadOnly  bool      `json:"readOnly,omitempty"`
-	Pending   bool      `json:"pending,omitempty"`
-	Code      string    `json:"code,omitempty"`
-	CodeUntil time.Time `json:"codeUntil,omitempty"`
+	ReadOnly bool `json:"readOnly,omitempty"`
+	// Unlock are the addresses it has a passkey for (V0.passkey-unlock), and
+	// UnlockSetupUntil when its window to set one up ends.
+	Unlock           []string  `json:"unlock,omitempty"`
+	UnlockSetupUntil time.Time `json:"unlockSetupUntil,omitzero"`
+	Pending          bool      `json:"pending,omitempty"`
+	Code             string    `json:"code,omitempty"`
+	CodeUntil        time.Time `json:"codeUntil,omitempty"`
 }
 
 // List is every client, on this install and the others, the devices that wait
@@ -226,7 +230,7 @@ func (s *Store) List() []DeviceView {
 	for _, r := range remote {
 		elsewhere[r.ID] = r
 		if len(by[r.ID]) == 0 {
-			out = append(out, DeviceView{ID: r.ID, Name: r.Name, How: r.How, Created: r.Added, Node: NodeOf(r.ID), Hosts: r.Hosts, ReadOnly: r.ReadOnly || s.readOnly[r.ID]})
+			out = append(out, s.unlockViewLocked(DeviceView{ID: r.ID, Name: r.Name, How: r.How, Created: r.Added, Node: NodeOf(r.ID), Hosts: r.Hosts, ReadOnly: r.ReadOnly || s.readOnly[r.ID]}))
 		}
 	}
 	for id, l := range by {
@@ -250,7 +254,7 @@ func (s *Store) List() []DeviceView {
 				v.Sessions = append(v.Sessions, SessionView{ID: d.ID, Name: d.Name, Created: d.Created, LastSeen: d.LastSeen})
 			}
 		}
-		out = append(out, v)
+		out = append(out, s.unlockViewLocked(v))
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
@@ -382,7 +386,14 @@ func (s *Store) signOutLocked(id, by string, known *ClientRef) (gone Gone) {
 	for h := range ended {
 		delete(s.devices, h)
 		delete(s.saved, h)
+		s.endGrantLocked(h)
+		delete(s.challenges, h)
 	}
+	for _, c := range gone.Clients { // V0.passkey-unlock: a signed-out client's passkeys go with it
+		delete(s.passkeys, c.ID)
+		s.endClientGrantsLocked(c.ID)
+	}
+	s.saveJSON(kvPasskeys, s.passkeys)
 	s.saveLocked()
 	s.saveJSON(kvNodes, s.nodes)
 	s.auditLocked("revoke", by, strings.Join(names, ", "))
@@ -522,4 +533,13 @@ func (s *Store) BindNode(sessionID, node, nodeName string, approve bool) (d Devi
 	}
 	s.mu.Unlock()
 	return Device{}, false
+}
+
+// unlockViewLocked adds what the row says of the client's unlock.
+func (s *Store) unlockViewLocked(v DeviceView) DeviceView {
+	v.Unlock = s.passkeyNamesLocked(v.ID)
+	if u := s.enrol[v.ID]; s.now().Before(u) {
+		v.UnlockSetupUntil = u
+	}
+	return v
 }

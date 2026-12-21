@@ -71,7 +71,8 @@ type Principal struct {
 	Front string
 	// Access is AccessRead for a client the owner switched to read-only
 	// (decision 0042 3.2, V0.readonly-client): it reads and changes its own
-	// view, and a host refuses its writes. A full client says nothing.
+	// view, and a host refuses its writes. AccessUnlocked is such a client
+	// inside its 5 unlocked minutes. A full client says nothing.
 	Access Access
 }
 
@@ -83,9 +84,15 @@ type Access string
 // fails closed there.
 const AccessRead Access = "read"
 
+// AccessUnlocked: a read-only client inside the 5 minutes a passkey unlock
+// gave it (decision 0042 3.2, V0.passkey-unlock). It writes as a full client
+// does, except that it never changes who is trusted (rule 5). A host of an
+// older build refuses the field, as it does read.
+const AccessUnlocked Access = "unlocked"
+
 var idRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 
-// Header is the wire form: v=1; kind=…; id=…; how=…[; front=…][; access=read].
+// Header is the wire form: v=1; kind=…; id=…; how=…[; front=…][; access=read|unlocked].
 func (p Principal) Header() string {
 	s := fmt.Sprintf("v=1; kind=%s; id=%s; how=%s", p.Kind, p.ID, p.How)
 	if p.Front != "" {
@@ -126,10 +133,10 @@ func Parse(h string) (Principal, error) {
 		case "front":
 			p.Front = v
 		case "access":
-			if Access(v) != AccessRead {
+			if Access(v) != AccessRead && Access(v) != AccessUnlocked {
 				return Principal{}, ErrActor
 			}
-			p.Access = AccessRead
+			p.Access = Access(v)
 		default:
 			return Principal{}, ErrActor
 		}

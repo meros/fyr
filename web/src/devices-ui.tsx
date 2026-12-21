@@ -107,10 +107,21 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           ))}
         </Group>
       )}
-      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can.">
+      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can. With a passkey it unlocks writes for 5 minutes at a time: switching it to read-only, or Allow unlock setup on its row, lets it set one up in the next 10 minutes (press the lock mark on it).">
         {signedIn.length === 0 && <Empty text="No device is signed in." />}
         {signedIn.map((d) => (
-          <DeviceItem key={d.id} d={d} now={now} you={you === d.id} disabled={ro || !you} onSignOut={() => void act("revoke", { id: d.id })} onAllow={() => void act("allow", { id: d.id })} onReadOnly={(on) => void act("readonly", { id: d.id, on })} />
+          <DeviceItem
+            key={d.id}
+            d={d}
+            now={now}
+            you={you === d.id}
+            disabled={ro || !you}
+            onSignOut={() => void act("revoke", { id: d.id })}
+            onAllow={() => void act("allow", { id: d.id })}
+            onReadOnly={(on) => void act("readonly", { id: d.id, on })}
+            onUnlockSetup={() => void act("unlock-setup", { id: d.id })}
+            onUnlockRemove={() => void act("unlock-remove", { id: d.id })}
+          />
         ))}
       </Group>
       {!!s.blocked?.length && (
@@ -164,8 +175,29 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
 /** A signed-in device. Signing one out cannot be taken back from its row (it must sign in again), so the button asks
  *  in place (settings-rows.tsx ConfirmButton). One word on every row, this device's and another's: "Sign out…".
  *  "this device" is a small pill beside the name. */
-function DeviceItem({ d, now, you, disabled, onSignOut, onAllow, onReadOnly }: { d: DeviceRow; now: number; you: boolean; disabled: boolean; onSignOut(): void; onAllow(): void; onReadOnly(on: boolean): void }) {
+function DeviceItem({
+  d,
+  now,
+  you,
+  disabled,
+  onSignOut,
+  onAllow,
+  onReadOnly,
+  onUnlockSetup,
+  onUnlockRemove,
+}: {
+  d: DeviceRow;
+  now: number;
+  you: boolean;
+  disabled: boolean;
+  onSignOut(): void;
+  onAllow(): void;
+  onReadOnly(on: boolean): void;
+  onUnlockSetup(): void;
+  onUnlockRemove(): void;
+}) {
   const ses = sessionLines(d, now);
+  const setupOpen = !!d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now;
   return (
     <Row
       class="dev"
@@ -202,6 +234,14 @@ function DeviceItem({ d, now, you, disabled, onSignOut, onAllow, onReadOnly }: {
             <span>Read-only</span>
             <Switch on={!!d.readOnly} label={`${d.name} is read-only`} disabled={disabled || (you && !!d.readOnly)} onChange={onReadOnly} />
           </label>
+          {/* V0.passkey-unlock (decision 0042 4): a full device lets a read-only one set up its passkey (10 minutes), or
+              takes its unlock away. A read-only device does neither for itself (rule 5): the front refuses it. */}
+          {d.readOnly && !you && !d.unlock?.length && !setupOpen && (
+            <Button class="btn" disabled={disabled} onClick={onUnlockSetup}>
+              Allow unlock setup
+            </Button>
+          )}
+          {d.readOnly && !you && !!d.unlock?.length && <ConfirmButton label="Remove unlock" disabled={disabled} onConfirm={onUnlockRemove} />}
           <ConfirmButton label="Sign out" disabled={disabled} onConfirm={onSignOut} />
         </>
       }

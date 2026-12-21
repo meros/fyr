@@ -84,10 +84,17 @@ func TestTheFrontRefusesAReadOnlyClientsWrites(t *testing.T) {
 		"pairing an install":   {"POST", "/api/front/peer/invite|{}"},
 		"a route nobody knows": {"DELETE", h + "/threads/t_1|"},
 	}
+	// V0.passkey-unlock: a change of who is trusted is refused as such (403
+	// trust): no unlock would help, so the client asks for none.
+	trust := map[string]bool{"another's sign-out": true, "adding a device": true, "its own switch": true, "pairing an install": true}
 	for what, c := range refused {
 		path, body, _ := strings.Cut(c[1], "|")
-		if code, b := send(c[0], path, body); code != http.StatusForbidden || !strings.Contains(b, `"locked":true`) {
-			t.Errorf("%s: %d %s (want 403 locked)", what, code, b)
+		want := `"locked":true`
+		if trust[what] {
+			want = `"trust":true`
+		}
+		if code, b := send(c[0], path, body); code != http.StatusForbidden || !strings.Contains(b, want) {
+			t.Errorf("%s: %d %s (want 403 %s)", what, code, b, want)
 		}
 	}
 	mu.Lock()

@@ -30,7 +30,7 @@ func TestEveryOwnerKindHasAClass(t *testing.T) {
 		if k == nil || !slices.Contains(k.From, core.ByOwner) {
 			t.Errorf("internal/access names %q, which is not a kind the owner can send", name)
 		}
-		if c != access.Read && c != access.View && c != access.Write {
+		if c != access.Read && c != access.View && c != access.Write && c != access.Trust {
 			t.Errorf("%q: %q is not read, view or write", name, c)
 		}
 	}

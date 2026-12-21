@@ -1,6 +1,6 @@
 // Package access is the one table of what each call can change (decision
 // 0042 rule 2, V0.access-classes): every command an owner can send and every
-// route of the front and of the host has a class, read, view or write. The
+// route of the front and of the host has a class, read, view, write or trust. The
 // front and the host import it both, so a front and the host it drives decide
 // alike.
 //
@@ -28,6 +28,11 @@ const (
 	// Write is anything an agent, a repo, a provider, a project or another
 	// device can notice.
 	Write Class = "write"
+	// Trust is a write that changes who is trusted: adding, approving or
+	// signing out a device, pairing or removing an install, a read-only
+	// switch, a client's unlock. A read-only client is refused it even inside
+	// its unlocked 5 minutes (decision 0042 rule 5, V0.passkey-unlock).
+	Trust Class = "trust"
 )
 
 // The two classes a route can have that are not its own: they name where its
@@ -43,6 +48,14 @@ const (
 // only read and change their own view (a locked client, an install that
 // does not drive this host).
 func (c Class) Allows() bool { return c == Read || c == View }
+
+// AllowsUnlocked says whether a call of class c may be served to a read-only
+// client inside the 5 minutes a passkey unlock gave it: everything but a
+// change of who is trusted.
+func (c Class) AllowsUnlocked() bool { return c == Read || c == View || c == Write }
+
+// IsWrite: c changes what others can notice (write or trust).
+func (c Class) IsWrite() bool { return c == Write || c == Trust }
 
 // Kind is the class of the command kind name: write when the table does not
 // name it.

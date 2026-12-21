@@ -27,9 +27,28 @@ export interface Reply {
   json: unknown;
 }
 
+/** V0.passkey-unlock: what a write refused for a locked device does (unlock.ts sets it): true when the device was
+ *  unlocked and the write may be sent again. */
+let onLocked: (now: number) => Promise<boolean> = () => Promise.resolve(false);
+export function setLockedHandler(f: (now: number) => Promise<boolean>): void {
+  onLocked = f;
+}
+
+/** The reply is a read-only device's refused write (decision 0042 6): `locked` in a 403. */
+export function isLocked(status: number | null, json: unknown): boolean {
+  return status === 403 && !!json && typeof json === "object" && (json as { locked?: unknown }).locked === true;
+}
+
 /** One HTTP call. Resolves with the reply whatever its status; rejects only when the network failed, the call timed
- *  out or the caller cancelled it. Every POST carries X-Fyr (the host's CSRF header). */
+ *  out or the caller cancelled it. Every POST carries X-Fyr (the host's CSRF header). A POST a read-only device was
+ *  refused asks for the unlock, and is sent once more when the device was unlocked. */
 export async function request(url: string, o: RequestOptions = {}): Promise<Reply> {
+  const r = await requestOnce(url, o);
+  if (o.method === "POST" && isLocked(r.status, r.json) && (await onLocked(Date.now()))) return requestOnce(url, o);
+  return r;
+}
+
+async function requestOnce(url: string, o: RequestOptions): Promise<Reply> {
   const method = o.method ?? "GET";
   const headers: Record<string, string> = { ...(method === "GET" ? { Accept: "application/json" } : { "X-Fyr": "1" }), ...o.headers };
   let body: BodyInit | undefined = o.raw;
@@ -77,7 +96,13 @@ export interface UploadAnswer {
  *  moves no byte and gets no answer for `stallMs` is given up, as `request` gives up a stalled call; the time is counted
  *  from the last progress, so a large file on a slow link is not cut. The caller's `signal` cancels it, and its listener
  *  is removed when the upload ends however it ends. Every upload carries X-Fyr. */
-export function upload(url: string, file: Blob, headers: Record<string, string>, onProgress: (loaded: number, total: number) => void, signal?: AbortSignal, stallMs = REQUEST_TIMEOUT_MS): Promise<UploadAnswer> {
+export async function upload(url: string, file: Blob, headers: Record<string, string>, onProgress: (loaded: number, total: number) => void, signal?: AbortSignal, stallMs = REQUEST_TIMEOUT_MS): Promise<UploadAnswer> {
+  const a = await uploadOnce(url, file, headers, onProgress, signal, stallMs);
+  if (isLocked(a.status, a.json) && !signal?.aborted && (await onLocked(Date.now()))) return uploadOnce(url, file, headers, onProgress, signal, stallMs);
+  return a;
+}
+
+function uploadOnce(url: string, file: Blob, headers: Record<string, string>, onProgress: (loaded: number, total: number) => void, signal: AbortSignal | undefined, stallMs: number): Promise<UploadAnswer> {
   return new Promise<UploadAnswer>((resolve) => {
     const x = new XMLHttpRequest();
     let timer: ReturnType<typeof setTimeout> | undefined;

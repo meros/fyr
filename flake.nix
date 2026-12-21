@@ -92,6 +92,7 @@
               ./internal/fsutil
               ./internal/kvstore
               ./internal/session
+              ./internal/webauthn # the session store checks passkeys (V0.passkey-unlock)
               ./design/logo/lighthouse-512.png
             ];
           };

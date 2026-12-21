@@ -366,10 +366,17 @@ func withActor(mode actorMode, self string, next http.Handler) http.Handler {
 		}
 		// V0.readonly-client (decision 0042 3.3): a read-only client is refused a
 		// write when its front says so, and also when the roster says so and its
-		// front does not: a front that forgot is refused, not believed.
+		// front does not: a front that forgot is refused, not believed. A front
+		// that says the client is unlocked (V0.passkey-unlock) checked its
+		// passkey: it writes, and never changes who is trusted.
 		if p.Kind == principal.KindDevice && !p.IsAnonymous() {
 			li, _ := r.Context().Value(linkKey{}).(linkInfo)
-			if p.Access == principal.AccessRead || (li.gate != nil && li.gate.ClientReadOnly(p.ID)) {
+			switch {
+			case p.Access == principal.AccessUnlocked:
+				if _, gated := gateOf(r); !gated { // never looser than the drive switch put on it
+					r = unlockedOnly(r)
+				}
+			case p.Access == principal.AccessRead || (li.gate != nil && li.gate.ClientReadOnly(p.ID)):
 				r = readOnly(r, LockedRefusal())
 			}
 		}

@@ -25,11 +25,15 @@ import (
 const maxCommandBody = 64 << 20
 
 // devicePrincipal is who a signed-in session acts as: its client, read-only
-// when the owner switched it so.
+// when the owner switched it so, unlocked inside the 5 minutes a passkey gave
+// this session (V0.passkey-unlock).
 func (f *Front) devicePrincipal(d *session.Device) principal.Principal {
 	p := principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}
 	if f.opt.Auth != nil && f.opt.Auth.ReadOnly(p.ID) {
 		p.Access = principal.AccessRead
+		if _, ok := f.opt.Auth.Unlocked(d.Hash); ok {
+			p.Access = principal.AccessUnlocked
+		}
 	}
 	return p
 }
@@ -41,19 +45,42 @@ func lockedRefusal(w http.ResponseWriter) {
 		"error": "This device is read-only: it reads and changes its own view. Switch it back from a full device or with fyr device readonly."})
 }
 
+// trustRefusal is the 403 of a change of who is trusted from an unlocked
+// read-only client (rule 5): no unlock helps, so the client opens no unlock
+// sheet for it.
+func trustRefusal(w http.ResponseWriter) {
+	api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "trust": true,
+		"error": "A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr."})
+}
+
 // lockGate refuses a read-only client's write before the mux runs it. A
 // command's kind is read from its body, which is put back for the handler.
-// The one write it is allowed is to sign itself out (rule 5).
+// The one write it is allowed is to sign itself out (rule 5). Inside its
+// unlocked 5 minutes it may write, but never change who is trusted, and
+// each write is written to the audit trail.
 func (f *Front) lockGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := signedIn(r)
-		if !ok || p.Access != principal.AccessRead {
+		if !ok || (p.Access != principal.AccessRead && p.Access != principal.AccessUnlocked) {
 			next.ServeHTTP(w, r)
 			return
 		}
+		unlocked := p.Access == principal.AccessUnlocked
+		allows := access.Class.Allows
+		if unlocked {
+			allows = access.Class.AllowsUnlocked
+		}
+		refuse := func(c access.Class) {
+			if unlocked || c == access.Trust {
+				trustRefusal(w)
+				return
+			}
+			lockedRefusal(w)
+		}
 		c := routeAccess(r.Method, r.URL.Path)
+		what := r.Method + " " + r.URL.Path
 		switch {
-		case c.Allows():
+		case allows(c):
 		case c == access.ByKind:
 			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCommandBody))
 			if err != nil {
@@ -64,16 +91,21 @@ func (f *Front) lockGate(next http.Handler) http.Handler {
 				Action string `json:"action"`
 			}
 			json.Unmarshal(body, &cmd)
-			if !access.Kind(cmd.Action).Allows() {
-				lockedRefusal(w)
+			c = access.Kind(cmd.Action)
+			if !allows(c) {
+				refuse(c)
 				return
 			}
+			what = cmd.Action
 			r.Body = io.NopCloser(bytes.NewReader(body))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/front/auth/revoke" && f.revokesItself(w, r, p):
 		default:
 			drain(r)
-			lockedRefusal(w)
+			refuse(c)
 			return
+		}
+		if unlocked && c.IsWrite() {
+			f.opt.Auth.AuditWrite(p.ID, what)
 		}
 		next.ServeHTTP(w, r)
 	})
