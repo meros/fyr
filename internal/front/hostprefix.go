@@ -331,8 +331,9 @@ func (f *Front) frontState(w http.ResponseWriter, r *http.Request) {
 	if gs := f.shownGroupsLocked(); len(gs) > 0 { // decision 0047: live replicated project groups
 		out["projectGroups"] = gs
 	}
-	if p, ok := signedIn(r); ok && p.Access == principal.AccessRead { // V0.readonly-client: the lock mark
+	if p, ok := signedIn(r); ok && (p.Access == principal.AccessRead || p.Access == principal.AccessUnlocked) { // V0.readonly-client: the lock mark
 		out["readOnly"] = true
+		out["lock"] = f.lockState(r, p.ID) // V0.passkey-unlock
 	}
 	f.mu.Unlock()
 	b, err := json.Marshal(out)

@@ -104,6 +104,17 @@ type Store struct {
 	remote     func() []Remote
 	stepUp     time.Duration
 
+	// V0.passkey-unlock (passkey.go): the clients' passkeys, the windows to set
+	// one up, the sessions' challenges and unlocks, and the failed unlocks.
+	passkeys       map[string][]Passkey
+	enrol          map[string]time.Time // by client
+	challenges     map[string]challenge // by session hash
+	grants         map[string]*grant    // by session hash
+	fails          map[string][]time.Time
+	blocked        map[string]time.Time
+	onLock         []func(client string)
+	onUnlockLocked []func(c ClientRef)
+
 	enrolMu sync.Mutex        // one tailnet enrolment at a time: two requests of one page get one device
 	handed  map[string]handed // the last session made for a node and browser, in memory only
 }
@@ -144,9 +155,14 @@ func Open(kv kvstore.Table, now func() time.Time) (*Store, error) {
 	if err := s.openState(); err != nil {
 		return nil, err
 	}
+	if err := s.openPasskeys(); err != nil {
+		return nil, err
+	}
 	s.DropUnused()
 	return s, nil
 }
+
+func jsonUnmarshal(raw string, v any) error { return json.Unmarshal([]byte(raw), v) }
 
 func random(n int) string {
 	b := make([]byte, n)

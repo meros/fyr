@@ -1,4 +1,5 @@
 // Pure state store: reducer functions over the API DTOs. No I/O, no clock reads (time is passed in).
+import type { LockState } from "./unlock.ts";
 import { needsGroup, needsGroupRank } from "./rows.ts";
 import { linkProjects, orderProjects } from "./projects.ts";
 import type { QueueEntry } from "./slot-queue.ts";
@@ -88,6 +89,8 @@ export interface Store {
   projectOrder: string[] | null;
   /** V0.readonly-client: this device is read-only (the front says so in its state) */
   readOnly: boolean;
+  /** V0.passkey-unlock: when its unlock ends, whether it can unlock here, its window to set one up */
+  lock: LockState;
   /** Decision 0047: replicated project groups, sorted by name */
   projectGroups: ProjectGroup[];
   /** timeline events per thread ref, oldest first; only for the threads opened last (`openTimeline`), in the order
@@ -130,6 +133,7 @@ export function initialStore(): Store {
     hosts: {},
     projectOrder: null,
     readOnly: false,
+    lock: {},
     projectGroups: [],
     events: {},
     resumeFrom: {},
@@ -327,6 +331,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
     projectOrder: snap.projectOrder ?? null,
     projectGroups: decodeProjectGroups(hostGroups),
     readOnly: snap.readOnly === true,
+    lock: snap.lock ?? {},
   };
 }
 

@@ -63,7 +63,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 
 var subcommandUsage = map[string]string{
 	"auth":       "status | owner [LOGIN]",
-	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | readonly ID on|off | list",
+	"device":     "add [-name N] | approve CODE | revoke ID | allow ID | readonly ID on|off | unlock-setup ID | unlock-remove ID | list",
 	"host":       "list | busy | remove ID | drive ID on|off",
 	"pair":       "[CODE [-addr host:port]]",
 	"rotate-key": "[-data DIR]",
@@ -194,6 +194,24 @@ func authCommand(word string, args []string) error {
 		} else {
 			fmt.Printf("%v is a full device again.\n", out["device"])
 		}
+	case "device unlock-setup": // V0.passkey-unlock (decision 0042 4)
+		if len(more) != 1 {
+			return fmt.Errorf("usage: fyr device unlock-setup ID")
+		}
+		out, err := ownerCall(*data, "POST", "/device/unlock-setup", map[string]string{"id": more[0]})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%v may set up its passkey unlock for 10 minutes: open Fyr on it and press the lock mark.\n", out["device"])
+	case "device unlock-remove":
+		if len(more) != 1 {
+			return fmt.Errorf("usage: fyr device unlock-remove ID")
+		}
+		out, err := ownerCall(*data, "POST", "/device/unlock-remove", map[string]string{"id": more[0]})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%v can no longer unlock: its passkeys are removed.\n", out["device"])
 	case "host list":
 		out, err := ownerCall(*data, "GET", "/host/list", nil)
 		if err != nil {

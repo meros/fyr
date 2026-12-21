@@ -9,7 +9,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -317,6 +317,50 @@ try {
     await rv.waitFor(`/This device is not signed in/.test(document.body.innerText) && !!document.querySelector('h1')`, `${size.name}: a revoked device to land on the signed-out page`, 30_000);
     check((await rv.evaluate(`document.contentType`)) === "text/html", `${size.name}: the revoked service-worker-controlled navigation renders HTML, not JSON`);
     await rv.close();
+  }));
+
+  // Phase 3 (V0.passkey-unlock, decision 0042 4): a read-only device sets up a passkey and unlocks writes for 5 minutes,
+  // in real Chrome with a virtual platform authenticator, so the front checks the bytes a browser really sends. WebAuthn
+  // needs a name, not an IP: the page is on localhost, which Chrome treats as secure.
+  // FYR_AUTH_SHOTS=<dir> keeps a picture of each step, for a PR's before/after.
+  const shot = async (tab, name) => {
+    if (!process.env.FYR_AUTH_SHOTS) return;
+    await sleep(300); // the overlay's motion
+    const r = await tab.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(process.env.FYR_AUTH_SHOTS, `${name}.png`), Buffer.from(r.result.data, "base64"));
+  };
+  await Promise.all(sizes.map(async (size) => {
+    const link = await owner("POST", "/device/add", { name: `${size.name} passkey` });
+    const u = new URL(link.body.url);
+    u.hostname = "localhost";
+    const t = await newTab(size);
+    await t.send("WebAuthn.enable", { enableUI: false });
+    await t.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    await t.navigate(u.toString());
+    await t.waitFor(app, `${size.name}: the passkey device signs in on localhost`);
+    const dev = (await owner("GET", "/device/list")).body.devices.find((d) => d.name?.includes(`${size.name} passkey`));
+    const ro = await owner("POST", "/device/readonly", { id: dev.id, on: true });
+    check(ro.status === 200, `${size.name}: fyr device readonly switches the device`);
+    const mark = `document.querySelector('.lockmk')`;
+    await t.waitFor(mark, `${size.name}: the lock mark to show on the read-only device`, 30_000);
+    const button = (label) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled)`;
+    await t.evaluate(`${mark}.click()`);
+    await t.waitFor(button("Set up unlock"), `${size.name}: the lock mark to offer Set up unlock (the switch opened the window)`);
+    await shot(t, `${size.name}-setup`);
+    await t.evaluate(`${button("Set up unlock")}.click()`);
+    await t.waitFor(button("Unlock"), `${size.name}: Set up unlock to make a passkey the front takes`);
+    await t.evaluate(`${button("Unlock")}.click()`);
+    await t.waitFor(`document.querySelector('.lockmk.open .lockmk-m')?.textContent === '5m'`, `${size.name}: Unlock to show 5 minutes left on the open lock`);
+    const state = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.lock)`);
+    check(!!state?.until && state.unlock === true, `${size.name}: the front says the device is unlocked (${JSON.stringify(state)})`);
+    await t.evaluate(`${mark}.click()`);
+    await t.waitFor(button("Lock now"), `${size.name}: the open lock to offer Lock now`);
+    await shot(t, `${size.name}-unlocked`);
+    await t.evaluate(`${button("Lock now")}.click()`);
+    await t.waitFor(`${mark} && !document.querySelector('.lockmk.open')`, `${size.name}: Lock now to close the lock`);
+    const after = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.lock)`);
+    check(!after?.until, `${size.name}: the front says the device is locked again (${JSON.stringify(after)})`);
+    await t.close();
   }));
 } catch (e) {
   failures.push(String(e?.stack ?? e));

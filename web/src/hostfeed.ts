@@ -2,6 +2,7 @@
 // snapshot the store reads: one state per host, by install id (slice 2b). A record's host is the host whose state or
 // frame it came in: it is stamped here, by name for what is shown (`host`) and by install id for what is sent
 // (`hostId`). Pure.
+import { decodeLock, type LockState } from "./unlock.ts";
 import type { HostInfo } from "./hosts.ts";
 import { decodeHosts } from "./hosts.ts";
 import { bare, ref, unrefDeep, type HostId } from "./hostid.ts";
@@ -24,6 +25,8 @@ export interface FrontState {
   projectGroups?: ProjectGroup[];
   /** V0.readonly-client: this device is read-only (it reads and changes its own view) */
   readOnly?: boolean;
+  /** V0.passkey-unlock: this read-only device's unlock */
+  lock?: LockState;
 }
 
 export function decodeFront(raw: unknown): FrontState {
@@ -40,6 +43,7 @@ export function decodeFront(raw: unknown): FrontState {
     ...(r.hostMarks && typeof r.hostMarks === "object" ? { hostMarks: r.hostMarks as StateDTO["hostMarks"] } : {}),
     ...(projectGroups ? { projectGroups } : {}),
     ...(r.readOnly === true ? { readOnly: true } : {}),
+    ...(r.readOnly === true && r.lock && typeof r.lock === "object" ? { lock: decodeLock(r.lock) } : {}),
   };
 }
 
@@ -190,6 +194,8 @@ export interface Snapshot {
   projectGroups?: ProjectGroup[];
   /** V0.readonly-client: this device is read-only */
   readOnly?: boolean;
+  /** V0.passkey-unlock: its unlock; never kept in the cache (it ends by itself) */
+  lock?: LockState;
   /** each addressable host's own state, by install id */
   states: Record<string, StateDTO>;
 }
@@ -221,6 +227,7 @@ export function snapshotOf(front: FrontState, results: HostResult[]): Snapshot {
     ...(front.projectOrder ? { projectOrder: front.projectOrder } : {}),
     ...(front.projectGroups ? { projectGroups: front.projectGroups } : {}),
     ...(front.readOnly ? { readOnly: true } : {}),
+    ...(front.lock ? { lock: front.lock } : {}),
     states,
   };
 }

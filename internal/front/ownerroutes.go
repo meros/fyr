@@ -117,6 +117,38 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "id": c.ID, "device": c.Name, "readOnly": *b.On})
 	})
+	// V0.passkey-unlock: the owner socket lets a read-only client set up its
+	// unlock, or takes its unlock away.
+	mux.HandleFunc("POST /device/unlock-setup", func(w http.ResponseWriter, r *http.Request) {
+		if !needAuth(w) {
+			return
+		}
+		var b struct{ ID string }
+		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+			return
+		}
+		until, name, err := f.allowUnlockSetup(b.ID, "owner.sock")
+		if err != nil {
+			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": name, "until": until.UTC()})
+	})
+	mux.HandleFunc("POST /device/unlock-remove", func(w http.ResponseWriter, r *http.Request) {
+		if !needAuth(w) {
+			return
+		}
+		var b struct{ ID string }
+		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+			return
+		}
+		c, err := f.opt.Auth.RemovePasskeys(b.ID, "owner.sock")
+		if err != nil {
+			api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
+	})
 	mux.HandleFunc("GET /device/list", func(w http.ResponseWriter, r *http.Request) {
 		if needAuth(w) {
 			api.WriteJSON(w, 200, map[string]any{"devices": f.opt.Auth.List(), "blocked": f.opt.Auth.Blocked()})

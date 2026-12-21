@@ -87,7 +87,7 @@ func TestTheClassOfACall(t *testing.T) {
 		{"POST", "/api/front/presence", access.View},
 		{"POST", "/api/front/forward", access.Write},
 		{"GET", "/forward/open", access.Write},
-		{"POST", "/api/front/auth/revoke", access.Write},
+		{"POST", "/api/front/auth/revoke", access.Trust},
 		{"POST", "/api/front/command", access.ByKind},
 		{"GET", "/api/h/HOST-0000-0000-0000/threads/t_1", access.Read},
 		{"POST", "/api/h/HOST-0000-0000-0000/threads/t_1/focus", access.View},

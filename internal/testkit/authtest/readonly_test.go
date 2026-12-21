@@ -90,7 +90,7 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 	}
 	n := 0
 	for kind, c := range access.Kinds() {
-		if c != access.Write || strings.HasPrefix(kind, "front.") {
+		if !c.IsWrite() || strings.HasPrefix(kind, "front.") {
 			continue
 		}
 		n++
@@ -106,7 +106,7 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 	}
 	for pat, c := range access.HostRoutes() {
 		method, path := concrete(pat)
-		if c != access.Write || method == "" {
+		if !c.IsWrite() || method == "" {
 			continue
 		}
 		code, body := phone(method, "/api/h/"+bKey.ID()+strings.TrimPrefix(path, "/api"), "{}")
@@ -114,18 +114,28 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 		code, body = peerDo(t, a, b, method, path, silent, strings.NewReader("{}"))
 		locked(pat+" at b from a front that does not say so", code, body)
 	}
+	// A change of who is trusted is refused as such: no unlock would help
+	// (V0.passkey-unlock, rule 5), so the client opens no unlock sheet for it.
+	refused := func(what string, c access.Class, code int, body string) {
+		t.Helper()
+		if c != access.Trust {
+			locked(what, code, body)
+		} else if code != 403 || !strings.Contains(body, `"trust":true`) {
+			t.Errorf("%s: %d %.200s (want 403 trust)", what, code, body)
+		}
+	}
 	for pat, c := range access.FrontRoutes() {
 		method, path := concrete(pat)
-		if c != access.Write || method == "" {
+		if !c.IsWrite() || method == "" {
 			continue
 		}
 		code, body := phone(method, path, "{}")
-		locked(pat+" at a", code, body)
+		refused(pat+" at a", c, code, body)
 	}
 	for kind, c := range access.Kinds() {
-		if c == access.Write && strings.HasPrefix(kind, "front.") {
+		if c.IsWrite() && strings.HasPrefix(kind, "front.") {
 			code, body := phone("POST", "/api/front/command", `{"commandId":"f-`+kind+`","action":"`+kind+`","args":{}}`)
-			locked(kind+" at a", code, body)
+			refused(kind+" at a", c, code, body)
 		}
 	}
 	if got := index(); got != beforeIndex {

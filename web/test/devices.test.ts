@@ -50,5 +50,7 @@ test("the nav's line and count", () => {
 
 
 test("V0.readonly-client: a read-only device says so on its line", () => {
-  assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true }), NOW), "Tailscale · last used 12 min ago · read-only");
+  assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true }), NOW), "Tailscale · last used 12 min ago · read-only, no unlock yet");
+  assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true, unlock: ["phone.example.ts.net"] }), NOW), "Tailscale · last used 12 min ago · read-only, unlock set up");
+  assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true, unlockSetupUntil: new Date(NOW + 60_000).toISOString() }), NOW), "Tailscale · last used 12 min ago · read-only, may set up an unlock now");
 });

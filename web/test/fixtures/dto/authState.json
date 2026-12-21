@@ -24,6 +24,10 @@
         ],
         "blocked": true,
         "readOnly": true,
+        "unlock": [
+          "x"
+        ],
+        "unlockSetupUntil": "2026-01-01T00:00:00Z",
         "pending": true,
         "code": "x",
         "codeUntil": "2026-01-01T00:00:00Z"
@@ -61,6 +65,8 @@
     ".devices[].hosts",
     ".devices[].blocked",
     ".devices[].readOnly",
+    ".devices[].unlock",
+    ".devices[].unlockSetupUntil",
     ".devices[].pending",
     ".devices[].code",
     ".devices[].codeUntil",

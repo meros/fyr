@@ -69,7 +69,9 @@ var routes = map[string]routeClass{
 	"/api/":                 local,
 	"/api/h/{id}/{rest...}": hops, "GET /api/front/state": local, "GET /api/front/stream": local, "POST /api/front/command": local,
 	"POST /api/front/presence": local, "GET /api/front/auth/state": local, "POST /api/front/auth/approve": local, "POST /api/front/auth/deny": local,
-	"POST /api/front/auth/revoke": local, "POST /api/front/auth/allow": local, "POST /api/front/auth/add": local, "POST /api/front/auth/mode": local, "POST /api/front/auth/readonly": local, "/mcp": local, "/": local,
+	"POST /api/front/auth/revoke": local, "POST /api/front/auth/allow": local, "POST /api/front/auth/add": local, "POST /api/front/auth/mode": local, "POST /api/front/auth/readonly": local,
+	"POST /api/front/auth/passkey/challenge": local, "POST /api/front/auth/passkey/enrol": local, "POST /api/front/auth/unlock": local, "POST /api/front/auth/lock": local, "POST /api/front/auth/unlock-setup": local, "POST /api/front/auth/unlock-remove": local, // V0.passkey-unlock
+	"/mcp": local, "/": local,
 	// V0.forwarded-ports: the front makes the forward itself; it asks the host for the thread's ports as the device,
 	// which the forward tests hold (a call that names no host reaches none).
 	"POST /api/front/forward": local, "GET /forward/open": local,
