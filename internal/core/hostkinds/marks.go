@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -23,8 +22,6 @@ import (
 // agent's choice and the fronts lay it under the owner's marks.
 const (
 	KindHostMarksSet = "host.hostMarks"
-	// KindHostSetupRun starts this host's mark setup run (V0.208).
-	KindHostSetupRun = "host.setupRun"
 	// MaxHostIcon bounds an icon: a glyph name or one emoji (a few code points).
 	MaxHostIcon = 24
 )
@@ -92,9 +89,4 @@ func HostIconOK(v string) bool {
 // HostMarkOK checks one mark; empty icon and colour are allowed (automatic).
 func HostMarkOK(id, icon, color string) bool {
 	return id != "" && len(id) <= 64 && utf8.RuneCountInString(icon) <= 8 && len(icon) <= MaxHostIcon && strings.TrimSpace(icon) == icon && (color == "" || hostColor.MatchString(color))
-}
-
-func init() {
-	// V0.208: the engine starts the thread first, as for project.setupRun.
-	core.RegisterKind(&core.InputKind{Name: KindHostSetupRun, On: core.RecHost, From: []string{core.ByOwner, core.ByObserved}, Reduce: func(core.Rec, core.Input, time.Time) (core.Result, error) { return core.Result{}, nil }})
 }

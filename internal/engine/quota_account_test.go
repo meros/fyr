@@ -8,6 +8,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // V0.quota-account-out: one thread's quota stop with a reset time marks its
@@ -135,7 +136,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 
 	// One press moves a set of threads to one provider, each with its own
 	// thread.handover; a thread already on it stays.
-	r := e.Command(api.Cmd{CommandID: NewID("c"), Action: core.KindThreadsHandover, Args: core.Args{"profile": "claude", "threads": []any{
+	r := e.Command(api.Cmd{CommandID: NewID("c"), Action: hostkinds.KindThreadsHandover, Args: core.Args{"profile": "claude", "threads": []any{
 		map[string]any{"id": a}, map[string]any{"id": d, "model": "opus"}, map[string]any{"id": c},
 	}}})
 	res, _ := r.Result.(MoveResult)

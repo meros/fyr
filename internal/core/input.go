@@ -323,7 +323,7 @@ func argsOf[T any](in Input) (T, error) {
 }
 
 // MapArgs reads an Input's map args (a command's or a tool's), for the kinds
-// registered outside core (core/hostkinds, V0.core-hostkinds).
+// registered outside core (the engine's host commands).
 func MapArgs(in Input) Args { return mapArgs(in) }
 
 // mapArgs reads an Input's map args (a command's or a tool's).

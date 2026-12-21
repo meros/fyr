@@ -1,9 +1,9 @@
 // Package hostkinds names the owner's host commands (V0.core-hostkinds) and
 // holds the rules of the host marks. A host command changes the host's own
-// setup, outside the state of any record, and its reply waits for its run.
-// Core never reads them: the engine declares each one, with its typed args,
-// their check and its run, in internal/engine/hostcmd_*.go; the fronts and
-// the tests send them by these names.
+// setup, outside the state of any record. Core never reads them: the engine
+// declares each one, with its typed args, their check and its run, in
+// internal/engine/hostcmd_*.go (host.setupRun and threads.handover in
+// prepare.go); the fronts and the tests send them by these names.
 package hostkinds
 
 // The host's own setup.
@@ -16,6 +16,14 @@ const (
 	KindUpdateNow = "host.updateNow"
 	// KindHostSetupFix runs one setup wizard fix action on the host (decision 0037).
 	KindHostSetupFix = "host.setupFix"
+	// KindHostSetupRun starts this host's mark setup run (V0.208): a thread,
+	// which the owner or the host starts.
+	KindHostSetupRun = "host.setupRun"
+	// KindThreadsHandover is the owner's one press that moves a set of
+	// threads to one provider (V0.quota-account-out (3)): the engine applies
+	// thread.handover to each, so each gets the handover it would get alone.
+	// Its args are {profile, threads: [{id, model?, effort?}]}.
+	KindThreadsHandover = "threads.handover"
 )
 
 // KindRefreshModels asks a provider for its models now (V0.120).

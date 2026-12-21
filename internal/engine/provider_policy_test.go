@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/provider"
 )
 
@@ -288,7 +289,7 @@ func TestProviderIsolationServerSide(t *testing.T) {
 	}
 
 	// 11. Bulk threads.handover skips threads whose project disallows the target profile.
-	rb := h.cmd(core.KindThreadsHandover, "", core.Args{
+	rb := h.cmd(hostkinds.KindThreadsHandover, "", core.Args{
 		"profile": "claude",
 		"threads": []any{map[string]any{"id": workThread}},
 	})

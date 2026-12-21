@@ -156,7 +156,7 @@ func TestHostCommandsGolden(t *testing.T) {
 	for i, k := range cases {
 		calls = nil
 		r := e.Command(api.Cmd{CommandID: fmt.Sprintf("g%d", i), Action: k.kind, Args: k.args})
-		fmt.Fprintf(&out, "%s %s\n  reply %s\n", k.kind, goldenJSON(k.args), goldenJSON(r))
+		fmt.Fprintf(&out, "%s %s\n  reply %d %s\n", k.kind, goldenJSON(k.args), r.Status, goldenJSON(r))
 		for _, c := range calls {
 			fmt.Fprintf(&out, "  %s\n", c)
 		}
