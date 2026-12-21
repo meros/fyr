@@ -1,0 +1,63 @@
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --show-toplevel
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short refs/remotes/origin/HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/master^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off merge-base main HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count <head>..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv -M --name-status -z <head>
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv -M --numstat -z <head>
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off ls-files --others --exclude-standard -z
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-renames --name-only -z HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off ls-tree -r -z HEAD -- a.txt new.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off hash-object --no-filters --stdin-paths
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --show-toplevel
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short refs/remotes/origin/HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/master^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off merge-base main HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count <head>..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv -M --name-status -z <head>
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv -M --numstat -z <head>
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off ls-files --others --exclude-standard -z -- a.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-index -- /dev/null a.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --show-toplevel
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short refs/remotes/origin/HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/master^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off merge-base main HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count <head>..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv -M --name-status -z <head>
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv -M --numstat -z <head>
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off ls-files --others --exclude-standard -z -- new.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-index -- /dev/null new.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off cat-file -e <head>^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off merge-base --is-ancestor <head> HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count <head>..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-renames --name-status -z <head> -- a.txt new.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-renames --numstat -z <head> -- a.txt new.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --show-toplevel
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q HEAD^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off symbolic-ref -q --short refs/remotes/origin/HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q origin/master^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-parse --verify -q main^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off merge-base main HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off rev-list --count <head>..HEAD
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off cat-file -e <head>^{commit}
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-renames <head> -- a.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off ls-files --others --exclude-standard -z -- a.txt
+locks=0 ssh= prompt=0 lc=C | -C $ROOT --literal-pathspecs -c core.fsmonitor=false -c core.quotepath=off diff --no-ext-diff --no-textconv --no-index -- /dev/null a.txt
