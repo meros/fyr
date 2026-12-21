@@ -191,6 +191,9 @@ func authCommand(word string, args []string) error {
 		}
 		if more[1] == "on" {
 			fmt.Printf("%v is read-only on every host: it reads and changes its own view.\n", out["device"])
+			if out["unlockSetupUntil"] != nil {
+				fmt.Printf("It may set up its passkey unlock until %s: open Fyr on it and press the lock mark.\n", formatTimestamp(out["unlockSetupUntil"]))
+			}
 		} else {
 			fmt.Printf("%v is a full device again.\n", out["device"])
 		}

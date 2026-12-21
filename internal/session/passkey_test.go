@@ -208,3 +208,29 @@ func TestAPasskeyBelongsToAnAddress(t *testing.T) {
 		t.Fatalf("another address: %v", err)
 	}
 }
+
+// V0.readonly-reopens-setup: a press of read-only on a client that is
+// read-only already opens its window again, as Allow unlock setup does. The
+// roster's repeat of a switch opens nothing: it is no press.
+func TestReadOnlyAgainOpensTheWindowAgain(t *testing.T) {
+	s, _, c := newTest(t)
+	_, d := s.MintFor(HowTailnet, "Chrome on Android", "n1", "")
+	s.ApplyReadOnly(d.Client(), "phone", true) // switched on another install
+	c.t = c.t.Add(EnrolFor)
+	if !s.EnrolUntil(d.Client()).IsZero() {
+		t.Fatal("the window outlived EnrolFor")
+	}
+	s.ApplyReadOnly(d.Client(), "phone", true)
+	if !s.EnrolUntil(d.Client()).IsZero() {
+		t.Fatal("the roster's repeat opened a window")
+	}
+	if _, err := s.SetReadOnly(d.Client(), true, "owner.sock"); err != nil {
+		t.Fatal(err)
+	}
+	if u := s.EnrolUntil(d.Client()); !u.Equal(c.t.Add(EnrolFor)) {
+		t.Fatalf("read-only again: window until %v", u)
+	}
+	if v := s.List(); len(v) != 1 || !v[0].UnlockSetupUntil.Equal(c.t.Add(EnrolFor)) {
+		t.Fatalf("the row does not show the window: %+v", v)
+	}
+}

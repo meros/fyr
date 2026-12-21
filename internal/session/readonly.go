@@ -49,6 +49,12 @@ func (s *Store) SetReadOnly(id string, on bool, by string) (ClientRef, error) {
 		}
 		s.auditLocked(ev, by, c.ID+" ("+c.Name+")")
 		s.switchedLocked(c.ID, on, by)
+	} else if on {
+		// V0.readonly-reopens-setup: pressing read-only on a client that is
+		// read-only already is still a full client's or the owner socket's
+		// allow (0042 rule 4), so it opens the window again. Only this press
+		// does: the roster's repeat of a switch (ApplyReadOnly) opens nothing.
+		s.allowEnrolLocked(c.ID, by)
 	}
 	fs := append([]func(ClientRef, bool){}, s.onReadOnly...)
 	s.mu.Unlock()
